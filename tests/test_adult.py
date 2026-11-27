@@ -58,6 +58,27 @@ class WhoSaysSo(IsolatedTestCase):
         for name in ("Straw Hat", "Model R180", "Route 18", "Unsfw", "18 colours", "PBR18K textures"):
             self.assertFalse(adult.by_name(name), name)
 
+    def test_the_words_creators_use_in_each_language(self):
+        """Issue #449: the words creators commonly use for adult products, in English, Japanese and Korean, in a tag or
+        a name, so Hoard marks a product as it's read; and words that only look adult (in another sense) are left out,
+        as is a name that says it isn't ("NSFW非対応")."""
+        from hoard.tags import clean_tag
+        for tag in ("Uncensored", "NSFW Version", "18+ only", "成年向け", "成人指定", "18歳未満禁止", "無修正", "エッチ",
+                    "ｴｯﾁ", "NSFW対応", "성인전용", "19세 이상", "청소년 이용불가", "청불"):
+            self.assertTrue(adult.by_tags([clean_tag(tag)]), tag)
+        for tag in ("mature", "sexy", "セクシー", "大人", "大人っぽい", "성인", "섹시", "nude", "lingerie", "下着", "水着",
+                    "swimsuit", "r15", "r-15", "15禁", "15세", "body", "素体", "nsfw非対応", "no nsfw"):
+            self.assertFalse(adult.by_tags([clean_tag(tag)]), tag)
+        self.assertEqual({t for t in adult.TAGS if clean_tag(t) != t}, set(), "each as Hoard keeps a tag")
+        for name in ("Body [Adults Only]", "Outfit (uncensored)", "衣装 成年向け", "素体 18歳以上", "テクスチャ 無修正",
+                     "アバター NSFW対応", "ＮＳＦＷ 衣装", "의상 성인 전용", "바디 19세 이상", "청소년 이용불가 의상",
+                     "의상 미성년자 구매불가"):
+            self.assertTrue(adult.by_name(name), name)
+        for name in ("Mature Look Hair", "Sexy Dress", "Nude Heels", "Lingerie Set", "大人っぽい服", "セクシーな衣装",
+                     "水着セット", "R-15 Outfit", "15禁 衣装", "Avatar (NSFW非対応)", "No NSFW Body", "Body non-R18",
+                     "NSFW-free outfit", "非R18版", "의상 NSFW 미지원", "성인 남성 아바타", "섹시 드레스", "Adult Body Base"):
+            self.assertFalse(adult.by_name(name), name)
+
     def test_what_a_stores_page_says(self):
         self.assertIs(adult.on_a_page("booth", {"is_adult": True}), True)
         self.assertIs(adult.on_a_page("booth", {"is_adult": False}), False)

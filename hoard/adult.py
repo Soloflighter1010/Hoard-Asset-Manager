@@ -7,7 +7,10 @@ A product is for adults when, in this order:
   the only way for a product of your own in Local, which no store describes.
 - its store said so when Hoard read it: a library item's or a wishlist product's "adult" (Booth's is_adult, Jinxxy's
   content warnings Suggestive or Explicit, an R-18 or NSFW badge on a wishlist's card).
-- its creator's tags, your own tags or its name say so: R-18, NSFW, 18+ and the like (TAGS, IN_A_NAME).
+- its creator's tags, your own tags or its name say so: R-18, NSFW, 18+ and the words creators commonly use for it,
+  in English, Japanese and Korean (TAGS, IN_A_NAME; issue #449), so a product named that way is marked as it's read.
+  Words that only look adult are left out: "adult" or "mature" alone (an avatar that looks grown up), "sexy", nude
+  (a colour), lingerie and swimwear, R-15, and "NSFW非対応", "no NSFW" and the like (NOT_ADULT).
 
 A set is for adults while any product in it is: that is worked out each time, never kept, so it goes when the last
 adult product is taken out and can't be taken off by hand before then.
@@ -18,6 +21,7 @@ viewer's own device and sent nowhere.
 from __future__ import annotations
 
 import re
+import unicodedata
 
 # Tags, as Hoard keeps them (tags.clean_tag: lower case, most punctuation gone), that say a product is for adults.
 # "18" alone isn't one (clean_tag takes the + from "18+", and 18 is many things), and neither is "adult" alone, which
@@ -25,11 +29,22 @@ import re
 TAGS = frozenset({
     "r18", "r-18", "r 18", "r18g", "r-18g", "r 18g", "nsfw", "nsfw r18", "adult only", "adults only", "adult content",
     "over 18", "18 only", "explicit", "hentai", "lewd", "erp",
+    "18+ only", "18+ content", "r18 version", "r-18 version", "nsfw version", "nsfw ver", "nsfw support", "nsfw ready",
+    "uncensored", "porn", "pornographic", "sexual", "sex", "erotic", "nudity",
     "18禁", "成人向け", "成人向", "アダルト", "r-18向け", "r18向け", "エロ",
+    "成年向け", "成年向", "成人指定", "成人専用", "18歳未満禁止", "18歳未満閲覧禁止", "18歳以上", "無修正", "全裸",
+    "えっち", "エッチ", "えろ", "nsfw対応", "r18対応", "r-18対応",
     "성인용", "19금", "후방주의",
+    "성인전용", "성인 전용", "19세 이상", "19세이상", "19세 미만 금지", "청소년 이용불가", "청소년이용불가", "청불",
+    "미성년자 구매불가", "nsfw 지원",
 })
 # ...and the same said in a product's name: "[R-18] Outfit", "Body (NSFW)", "18+ version".
-IN_A_NAME = re.compile(r"(?<![a-z0-9])(?:r[-\s]?18g?|nsfw|18\+|18禁|成人向け|アダルト|19금|성인용)(?![a-z0-9])", re.I)
+IN_A_NAME = re.compile(r"(?<![a-z0-9])(?:r[-\s]?18g?|nsfw|18\+|adults?[-\s]only|uncensored|18禁|成人向け|成年向け|成人指定"
+                       r"|成人専用|18歳(?:未満|以上)|無修正|全裸|アダルト|19금|성인용|성인\s?전용|19세\s?(?:이상|미만)"
+                       r"|청소년\s?이용\s?불가|미성년자?\s?(?:구매|이용|관람)\s?불가)(?![a-z0-9])", re.I)
+# ...unless it's said the other way: "NSFW非対応" (no NSFW version), "No NSFW", "non-R18", "NSFW 미지원" and the like.
+NOT_ADULT = re.compile(r"(?<![a-z0-9])(?:non|no|not|without)[-\s]?(?:nsfw|r[-\s]?18)(?![a-z0-9])"
+                       r"|(?:nsfw|r[-\s]?18)[-\s]?(?:free(?![a-z0-9])|非対応|なし|無し|不可|미지원|없음)|非(?:nsfw|r[-\s]?18)", re.I)
 # A store's own word for it in a page's data, as a flag that's on (a page Hoard can't read the product's data from).
 FLAG_ON_A_PAGE = re.compile(r'\\?"(?:nsfw|is_nsfw|isNsfw|is_adult|isAdult|adult|mature|is_mature)\\?"\s*:\s*true\b')
 # Jinxxy rates a product by its content warnings, its "restrictions": Suggestive (suggestive poses, lingerie,
@@ -46,8 +61,11 @@ def by_tags(tags) -> bool:
 
 
 def by_name(name) -> bool:
-    """Whether a product's name says it is for adults."""
-    return bool(isinstance(name, str) and IN_A_NAME.search(name))
+    """Whether a product's name says it is for adults (in full-width letters too: "ＮＳＦＷ"), and not that it isn't."""
+    if not isinstance(name, str):
+        return False
+    text = NOT_ADULT.sub(" ", unicodedata.normalize("NFKC", name))
+    return bool(IN_A_NAME.search(text))
 
 
 def jinxxy_rated(restrictions) -> bool | None:
