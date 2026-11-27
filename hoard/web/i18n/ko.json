@@ -2869,5 +2869,13 @@
  "Projects keeps the same list of projects and package listings": "프로젝트는 같은 프로젝트 목록과 패키지 리스팅을 씁니다",
  "Projects keeps the same list of projects": "프로젝트는 같은 프로젝트 목록을 씁니다",
  "Hoard for Unity is laid out and released as it does": "Hoard for Unity는 그 방식대로 만들어지고 릴리스됩니다",
- "Builds Hoard for Unity's listing for the Creator Companion": "Creator Companion용 Hoard for Unity 리스팅을 만듭니다"
+ "Builds Hoard for Unity's listing for the Creator Companion": "Creator Companion용 Hoard for Unity 리스팅을 만듭니다",
+ "Bring in all 18+ products": "18+ 상품 모두 넣기",
+ "No products marked 18+ are left outside Hidden.": "숨김 밖에 18+ 표시가 된 상품이 남아 있지 않아요.",
+ "Hide 1 product marked 18+? It goes to Hidden, behind your PIN.": "18+ 표시가 된 상품 1개를 숨길까요? PIN으로 잠긴 숨김으로 옮겨져요.",
+ "Hide {0} products marked 18+? They go to Hidden, behind your PIN.": "18+ 표시가 된 상품 {0}개를 숨길까요? PIN으로 잠긴 숨김으로 옮겨져요.",
+ "Products you said aren't for adults stay where they are.": "성인용이 아니라고 정한 상품은 그대로 있어요.",
+ "Hide them": "숨기기",
+ "Hid 1 product marked 18+.": "18+ 표시가 된 상품 1개를 숨겼어요.",
+ "Hid {0} products marked 18+.": "18+ 표시가 된 상품 {0}개를 숨겼어요."
 }

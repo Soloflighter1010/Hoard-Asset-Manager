@@ -175,7 +175,8 @@ function renderViews() {
     : state.view === "archive" ? `<p>Downloads of what you archived in the Library. Their files stay where they are.</p>`
     : state.view === "removed" ? `<p>Downloads of what you removed from the Library. The files stay on disk until you delete them: open one and choose <b>Delete downloaded files</b>.</p>`
     : state.view === "hidden" ? `<p>Downloads of your hidden items, shown while the hidden library is unlocked. Change your PIN in the Library.</p>
-        <button class="ghost sm" data-privacy="lock">Lock now</button>` : "";
+        <button class="ghost sm" data-privacy="lock">Lock now</button>` +
+        (adultToHide().length ? `<button class="ghost sm" data-privacy="adult">Bring in all 18+ products</button>` : "") : "";   // (issue #450)
 }
 /* ---------- updates (issue #26): a check reads your stores without downloading anything, and lists what each
    download is missing that its store has now: files the creator added or changed. Update downloads just those. */
@@ -1710,6 +1711,7 @@ viewListen("downloads", $("#viewBar"), "click", e => {
   const b = e.target.closest("[data-space]"); if (!b) return;
   state.space = state.space === b.dataset.space ? "" : b.dataset.space; sel.ids.clear(); render();
 });
+viewListen("downloads", $("#viewBar"), "click", e => { if (e.target.closest('[data-privacy="adult"]')) hideAllAdult(); });   // (issue #450)
 viewListen("downloads", $("#viewBar"), "click", async e => {
   if (!e.target.closest('[data-privacy="lock"]')) return;
   const open = openId != null && byId.get(openId);

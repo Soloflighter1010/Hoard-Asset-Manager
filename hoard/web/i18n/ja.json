@@ -2869,5 +2869,13 @@
  "Projects keeps the same list of projects and package listings": "プロジェクトは同じプロジェクトの一覧とパッケージのリスティングを使います",
  "Projects keeps the same list of projects": "プロジェクトは同じプロジェクトの一覧を使います",
  "Hoard for Unity is laid out and released as it does": "Hoard for Unityはその形で作られ、リリースされます",
- "Builds Hoard for Unity's listing for the Creator Companion": "Creator Companion向けのHoard for Unityのリスティングを作ります"
+ "Builds Hoard for Unity's listing for the Creator Companion": "Creator Companion向けのHoard for Unityのリスティングを作ります",
+ "Bring in all 18+ products": "18+の商品をすべて入れる",
+ "No products marked 18+ are left outside Hidden.": "非表示の外に18+の印が付いた商品は残っていません。",
+ "Hide 1 product marked 18+? It goes to Hidden, behind your PIN.": "18+の印が付いた商品1件を非表示にしますか?PINで守られた非表示に移ります。",
+ "Hide {0} products marked 18+? They go to Hidden, behind your PIN.": "18+の印が付いた商品{0}件を非表示にしますか?PINで守られた非表示に移ります。",
+ "Products you said aren't for adults stay where they are.": "成人向けではないと指定した商品はそのままです。",
+ "Hide them": "非表示にする",
+ "Hid 1 product marked 18+.": "18+の印が付いた商品1件を非表示にしました。",
+ "Hid {0} products marked 18+.": "18+の印が付いた商品{0}件を非表示にしました。"
 }

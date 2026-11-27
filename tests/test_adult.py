@@ -564,6 +564,46 @@ class InHoard(IsolatedTestCase):
             self.assertEqual(errors, [])
             browser.close()
 
+    @unittest.skipUnless(BROWSER, "needs Playwright's Chromium (python -m playwright install chromium)")
+    def test_bring_in_all_18_products(self):
+        """Issue #450: in Hidden, once it's unlocked, Bring in all 18+ products hides every product marked 18+ (by its
+        store, its tags or you) in one step, after saying how many; one you said isn't for adults stays where it is,
+        and so does the rest. With none left to bring in, the button goes."""
+        lace = tag_key("booth", "Lace Set")
+        MarkStore().set_pin("4821")
+        MarkStore().change("adult", {HAT}, True, {})   # (yours: the hat is, now)
+        MarkStore().change("not_adult", {lace}, True, {})   # (its tags say so, but you said it isn't)
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch()
+            page = browser.new_page(viewport={"width": 1400, "height": 900})
+            errors = []
+            page.on("pageerror", lambda e: errors.append(str(e)))
+            page.goto(self.srv.entry_url())
+            page.locator("#grid .slot", has_text="Straw Hat").wait_for()
+            page.click('#views [data-view="hidden"]')
+            page.fill("#pinInput", "4821")
+            page.click("#pinOk")
+            button = page.locator('#viewBar [data-privacy="adult"]')
+            button.wait_for()
+            self.assertEqual(button.inner_text(), "Bring in all 18+ products")
+            button.click()
+            self.assertIn("Hide 2 products marked 18+?", page.locator("#askDialog").inner_text())
+            self.assertIn("Products you said aren't for adults stay where they are.", page.locator("#askDialog").inner_text())
+            page.locator("#askDialog .primary").click()
+            page.locator(".toast", has_text="Hid 2 products marked 18+.").wait_for()
+            self.assertEqual(MarkStore().keys("hidden"), frozenset({BODY, HAT}), "the store's and yours; not the one you said isn't")
+            self.assertEqual(sorted(page.locator("#grid .slot .nm-t, #grid .slot .nm").all_inner_texts()), ["Night Body", "Straw Hat"],
+                             "both in Hidden")
+            self.assertEqual(button.count(), 0, "none left to bring in")
+            # Downloads' Hidden view has it too (nothing to bring in now, so it isn't there)
+            page.click("nav.apptabs a[href='/downloads']")
+            page.wait_for_function("() => APP.active === 'downloads'")
+            page.click('#views [data-view="hidden"]')
+            page.locator("#viewBar [data-privacy=lock]").wait_for()
+            self.assertEqual(page.locator('#viewBar [data-privacy="adult"]').count(), 0)
+            self.assertEqual(errors, [])
+            browser.close()
+
 
 @unittest.skipUnless(BROWSER, "needs Playwright's Chromium (python -m playwright install chromium)")
 class TheViewerAsks(IsolatedTestCase):

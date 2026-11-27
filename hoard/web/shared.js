@@ -1369,6 +1369,30 @@ async function markAdult(list, kind) {
   toast(kind === "adult" ? (one ? tr("Marked as 18+.") : tr("Marked {0} products as 18+.", keys.length))
                          : (one ? tr("Marked as not for adults.") : tr("Marked {0} products as not for adults.", keys.length)));
 }
+// Issue #450: the products marked 18+ (by you, their store, or their tags and name) that aren't in Hidden yet, by
+// their product keys, from both pages' data: what Bring in all 18+ products moves there. Not one you said isn't for
+// adults (it isn't marked), nor one in Removed, which stays out of the library.
+function adultToHide() {
+  const cache = APP.cache || {}, keys = new Set();
+  for (const a of [...((cache.library || {}).items || []), ...((cache.downloads || {}).assets || [])])
+    if (a && a.adult && a.tag_key && a.mark !== "hidden" && a.mark !== "removed") keys.add(a.tag_key);
+  return [...keys];
+}
+// Bring in all 18+ products (the Hidden view, unlocked): every product marked 18+ is hidden in one step, after saying
+// how many. Whether any were.
+async function hideAllAdult() {
+  const keys = adultToHide(), one = keys.length === 1;
+  if (!keys.length) { toast("No products marked 18+ are left outside Hidden."); return false; }
+  if (!await ask(tr(one ? "Hide 1 product marked 18+? It goes to Hidden, behind your PIN." : "Hide {0} products marked 18+? They go to Hidden, behind your PIN.", keys.length) +
+                 " " + tr("Products you said aren't for adults stay where they are."), "Hide them")) return false;
+  for (let i = 0; i < keys.length; i += 5000) {   // (the most /api/marks takes at once)
+    const r = await apiPost("/api/marks", { kind: "hidden", keys: keys.slice(i, i + 5000), on: true });
+    if (!r.ok) { toast(r.data.error || "That didn't work."); await load(); return false; }
+  }
+  sel.ids.clear(); await load();
+  toast(tr(one ? "Hid 1 product marked 18+." : "Hid {0} products marked 18+.", keys.length));
+  return true;
+}
 // Issue #443: your word on these products (kind: "adult" or "not_adult") shows the moment you give it, on both pages
 // (each tile's blur and 18+ mark, and the details), and Hoard keeps it; the library's read again behind it, not
 // before (that took a few seconds in a large one). Said no to, it goes back as it was. Whether Hoard kept it.

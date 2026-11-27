@@ -1326,7 +1326,8 @@ function renderViews() {
     : state.view === "removed" ? `<p>Removed items stay out of your library, even after a refresh. Restore them, or delete them from Hoard for good. Their downloaded files stay on disk unless you choose <b>Delete downloaded files</b>.</p>`
     : state.view === "hidden" ? `<p>Hidden items only show here, and only in this browser while it's unlocked. It's a privacy screen for Hoard, not encryption.</p>
         <button class="ghost sm" data-privacy="lock">Lock now</button><button class="ghost sm" data-privacy="change">Change PIN</button>
-        <button class="ghost sm" data-privacy="phrase">${(DATA.privacy || {}).recovery_set ? "New recovery phrase" : "Create a recovery phrase"}</button>` : "";
+        <button class="ghost sm" data-privacy="phrase">${(DATA.privacy || {}).recovery_set ? "New recovery phrase" : "Create a recovery phrase"}</button>` +
+        (adultToHide().length ? `<button class="ghost sm" data-privacy="adult">Bring in all 18+ products</button>` : "") : "";   // (issue #450)
   if (selecting()) markSelected();   // (the selection's actions follow the view)
 }
 // A product's buttons to archive, hide or remove it, or undo that.
@@ -1526,6 +1527,7 @@ function wirePrivacy() {
       if (open && open.mark === "hidden") forgetDetail();   // straight away, before the server answers
       await apiPost("/api/lock"); state.view = "library"; await load(); toast("Hidden items locked.");
     }
+    else if (b.dataset.privacy === "adult") await hideAllAdult();   // (every product marked 18+, into Hidden: issue #450)
     else if (b.dataset.privacy === "phrase") {
       if ((DATA.privacy || {}).recovery_set && !await ask("Make a new recovery phrase? The old words will stop working.", "Make a new phrase", true)) return;
       await newPhrase(); await load();
