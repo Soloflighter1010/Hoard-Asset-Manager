@@ -63,6 +63,12 @@ a downloaded product's details in Downloads, lists only the files it has that ar
 same way. To download straight away instead, turn off **Ask which files to save, before a product downloads** in
 [Settings](Settings): what your rules and earlier choices leave out still stays out.
 
+A check for updates doesn't list a file you've left out (5.2.0), new on the store or changed: **Update** wouldn't
+download it either. From 5.2.0, a downloaded product's details in Downloads also have **Delete** beside each of its
+files, to delete just that one (after you confirm; its previous versions go with it) while the rest stays
+downloaded. It's left out of the product from then on, as if you'd unticked it, so Sync doesn't bring it back. The
+details list it under **Left out**, with the others you left out, each with **Download** to get just it again.
+
 ### One thing at a time, in turn
 
 Hoard does one job at a time, but you don't have to wait for it: start a sync, a download, a refresh or a sign-in

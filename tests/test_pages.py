@@ -1208,6 +1208,39 @@ class DiskSpace(IsolatedTestCase):
         self.assertTrue((self.root / "Booth" / "Kitsu Studio" / "Rusk" / "rusk.unitypackage").exists())
         page.close()
 
+    def test_one_file_deleted_and_downloaded_again(self):
+        """Issue #445: one of a download's files, deleted by itself from its details: the rest stays downloaded, and
+        the file is listed under Left out, from where Download asks for just it."""
+        page = self.browser.new_page()
+        goto(page, self.srv.entry_url())
+        page.get_by_text("Tiny Hat").first.wait_for()
+        page.click("nav.apptabs a[href='/downloads']")
+        page.wait_for_url("**/downloads**")
+        page.locator(".slot", has_text="Rusk Bundle").click()
+        row = page.locator("#detail ul.files:not(.left-out) li", has_text="extra.zip")
+        row.locator('[data-act="delete-file"]').click()
+        page.wait_for_function("() => document.querySelector('#askDialog').open")
+        self.assertIn("Delete extra.zip?", page.locator("#askDialog").inner_text())
+        page.click("#askDialog button.danger")
+        page.locator(".toast", has_text="Deleted extra.zip").wait_for()
+        folder = self.root / "Gumroad" / "Kitsu Studio" / "Rusk Bundle"
+        self.assertFalse((folder / "extra.zip").exists())
+        self.assertTrue((folder / "bundle.unitypackage").exists(), "the rest stays")
+        left = page.locator("#detail ul.left-out li")
+        left.first.wait_for()
+        self.assertEqual(left.all_inner_texts()[0].split("\n")[0], "extra.zip")
+        self.assertEqual(page.locator("#detail ul.files:not(.left-out) li").count(), 1, "one file downloaded")
+        key = page.evaluate("() => DATA.assets.find(a => a.name === 'Rusk Bundle').tag_key")
+        self.assertEqual(downloader.remembered_files(self.srv.cfg).get(key), {"extra.zip"}, "left out from now on")
+        asked = []
+        page.route("**/api/download", lambda route: (asked.append(route.request.post_data_json),
+                                                     route.fulfill(status=400, content_type="application/json", body='{"error": "Not now."}')))
+        left.first.locator('[data-act="get-file"]').click()
+        page.locator(".toast", has_text="Not now.").wait_for()
+        self.assertEqual(asked[0]["keys"], [key])
+        self.assertEqual(asked[0]["files"], {key: {"shown": ["extra.zip"], "chosen": ["extra.zip"]}}, "just it, chosen")
+        page.close()
+
 
 class StackingAcrossStores(IsolatedTestCase):
     """One product bought on two stores is one tile, in the Library and in Downloads: by the same name and creator,
