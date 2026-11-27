@@ -267,7 +267,9 @@ def get_api_assets(self, path, body, query):
                            "your_note": tagdata["notes"].get(key, ""),   # (issue #304; "note" is a Local item's own)
                            "stack_key": stacks.get((str(a["store"]).lower(), a["name"]), stacks.get(key, "")),
                            "needs": needed.get(a["id"]), "problems": wrong.get(key, []),
-                           "left_out": sorted(skipped.get(key, ())) if a["store"] != "Local" else [],
+                           # (not one that's on disk again: brought back from the problems list, say)
+                           "left_out": sorted(set(skipped.get(key, ())) - {f.get("path") for f in a.get("files", [])})
+                           if a["store"] != "Local" else [],
                            "own_picture": a.get("catalog_folder") in chosen,
                            "used_in": used.get(a.get("catalog_folder") or a.get("folder"), [])})
     shown = {a["id"] for a in assets}   # a hidden product isn't named as one another needs while it's locked
