@@ -2884,5 +2884,20 @@
  "Only this file goes, with its previous versions: the rest of {0} stays downloaded.": "このファイルとその以前のバージョンだけが削除され、{0}の残りはダウンロード済みのままです。",
  "It's left out of this product's downloads from now on: download it again from Left out, below its files.": "これからはこの商品のダウンロードに含まれません。ファイルの下の「含まれないもの」から、もう一度ダウンロードできます。",
  "Delete file": "ファイルを削除",
- "Deleted {0} ({1}).": "{0}を削除しました({1})。"
+ "Deleted {0} ({1}).": "{0}を削除しました({1})。",
+ "What will you use Hoard for?": "Hoardを何に使いますか?",
+ "Choose a preset, or turn each part on or off. A part that's off leaves the menus and pages; nothing it keeps is deleted, and turning it on again brings it all back.": "プリセットを選ぶか、各機能をオンまたはオフにします。オフにした機能はメニューやページから消えますが、その中身は削除されず、もう一度オンにするとすべて戻ります。",
+ "You can change these later in Settings, under Features.": "あとで設定の「機能」から変更できます。",
+ "Presets": "プリセット",
+ "Avatar creator": "アバターを作る人",
+ "World creator": "ワールドを作る人",
+ "Just my library": "ライブラリーだけ",
+ "Sets and wishlists for the bases, outfits and hair you put together, with their prices, and your Unity projects.": "組み合わせる素体・衣装・髪のためのセットとほしい物リスト(価格つき)、それにUnityプロジェクト。",
+ "Your own textures, materials and packages in Local beside what you bought, sets, and your Unity projects.": "購入したものと並べて、ローカルに自分のテクスチャ・マテリアル・パッケージ、セット、それにUnityプロジェクト。",
+ "Your library and downloads, with notifications: Local, sets, wishlists and Projects off.": "ライブラリーとダウンロード、それに通知。ローカル、セット、ほしい物リスト、プロジェクトはオフ。",
+ "Every part of Hoard on.": "Hoardのすべての機能をオンにします。",
+ "Or turn each part on or off": "または各機能をオン・オフ",
+ "The parts of Hoard": "Hoardの機能",
+ "Show products marked 18+": "18+の印が付いた商品を表示",
+ "A choice of its own: a preset doesn't change it.": "これは別の選択で、プリセットでは変わりません。"
 }

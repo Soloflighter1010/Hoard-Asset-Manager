@@ -2884,5 +2884,20 @@
  "Only this file goes, with its previous versions: the rest of {0} stays downloaded.": "이 파일과 그 이전 버전만 삭제되고, {0}의 나머지는 다운로드된 그대로 있어요.",
  "It's left out of this product's downloads from now on: download it again from Left out, below its files.": "앞으로 이 상품의 다운로드에서 빠져요. 파일 아래의 “빠지는 것”에서 다시 다운로드할 수 있어요.",
  "Delete file": "파일 삭제",
- "Deleted {0} ({1}).": "{0}을(를) 삭제했어요({1})."
+ "Deleted {0} ({1}).": "{0}을(를) 삭제했어요({1}).",
+ "What will you use Hoard for?": "Hoard를 무엇에 쓸 건가요?",
+ "Choose a preset, or turn each part on or off. A part that's off leaves the menus and pages; nothing it keeps is deleted, and turning it on again brings it all back.": "프리셋을 고르거나 기능마다 켜거나 끄세요. 끈 기능은 메뉴와 페이지에서 사라지지만 그 안의 것은 삭제되지 않고, 다시 켜면 모두 돌아와요.",
+ "You can change these later in Settings, under Features.": "나중에 설정의 기능에서 바꿀 수 있어요.",
+ "Presets": "프리셋",
+ "Avatar creator": "아바타 제작자",
+ "World creator": "월드 제작자",
+ "Just my library": "내 라이브러리만",
+ "Sets and wishlists for the bases, outfits and hair you put together, with their prices, and your Unity projects.": "조합하는 바디·의상·헤어를 위한 세트와 위시리스트(가격 포함), 그리고 Unity 프로젝트.",
+ "Your own textures, materials and packages in Local beside what you bought, sets, and your Unity projects.": "산 것 옆에 로컬의 내 텍스처·머티리얼·패키지, 세트, 그리고 Unity 프로젝트.",
+ "Your library and downloads, with notifications: Local, sets, wishlists and Projects off.": "라이브러리와 다운로드, 그리고 알림. 로컬, 세트, 위시리스트, 프로젝트는 꺼요.",
+ "Every part of Hoard on.": "Hoard의 모든 기능을 켜요.",
+ "Or turn each part on or off": "또는 기능마다 켜고 끄기",
+ "The parts of Hoard": "Hoard의 기능",
+ "Show products marked 18+": "18+ 표시가 된 상품 보이기",
+ "A choice of its own: a preset doesn't change it.": "따로 고르는 거라 프리셋으로는 바뀌지 않아요."
 }

@@ -2695,6 +2695,58 @@ class SetupAssistant(IsolatedTestCase):
             self.assertTrue(page.locator('input[name="setupClose"][value="quit"]').is_checked(), "and shown as chosen")
             browser.close()
 
+    def test_the_parts_of_hoard_you_use(self):
+        """Issue #439: a step chooses the parts of Hoard you'll use: a preset (Avatar creator, World creator, Just my
+        library, Everything) that says what it turns on, or each part's switch; Products for adults is its own choice,
+        which no preset changes. Going on saves them, and Settings' Features shows the same."""
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        srv = server.AppServer(("127.0.0.1", 0), {**config.load_config(), "root": tmp.name, "setup_done": True}, lan=False)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        self.addCleanup(srv.server_close)
+        self.addCleanup(srv.shutdown)
+        with sync_playwright() as p, mock.patch.object(server, "save_config"):
+            browser = p.chromium.launch()
+            page = browser.new_page()
+            errors = []
+            page.on("pageerror", lambda e: errors.append(str(e)))
+            goto(page, srv.entry_url())
+            page.wait_for_function("() => DATA && DATA.version")
+            page.evaluate("openSetup().then(() => { SETUP.step = setupSteps().indexOf('features'); renderSetup(); })")
+            page.locator("#setupTitle", has_text="What will you use Hoard for?").wait_for()
+            presets = page.locator("[data-preset]")
+            self.assertIn("Avatar creator", presets.first.inner_text())
+            self.assertIn("your Unity projects", presets.first.inner_text(), "each says what it turns on")
+            self.assertEqual([x.get_attribute("data-preset") for x in presets.all()], ["avatar", "world", "library", "everything"])
+            self.assertTrue(page.is_checked('[data-preset="everything"] input'), "everything's on, to start with")
+            switch = lambda key: page.locator(f'[data-setup-feature="{key}"] input')   # noqa: E731
+            page.check('[data-preset="world"] input')
+            got = {k: switch(k).is_checked() for k in ("local", "sets", "wishlists", "prices", "projects", "notifications", "adult")}
+            self.assertEqual(got, {"local": True, "sets": True, "wishlists": False, "prices": False, "projects": True,
+                                   "notifications": True, "adult": True}, "Products for adults: as it was")
+            self.assertTrue(switch("prices").is_disabled(), "Prices needs Wishlists")
+            switch("adult").uncheck()
+            self.assertTrue(page.is_checked('[data-preset="world"] input'), "Products for adults isn't a preset's")
+            switch("projects").uncheck()   # by hand: no preset is quite it now
+            self.assertEqual(page.locator("[data-preset] input:checked").count(), 0)
+            self.assertEqual(page.evaluate("() => UI.features && UI.features.projects"), None, "nothing saved yet")
+            page.click("#setupNext")
+            page.wait_for_function("() => UI.features && UI.features.projects === false")
+            want = {"local": True, "sets": True, "wishlists": False, "prices": False, "projects": False, "notifications": True, "adult": False}
+            for _ in range(50):
+                if (srv.cfg.get("ui") or {}).get("features") == want:
+                    break
+                page.wait_for_timeout(100)
+            self.assertEqual(srv.cfg["ui"]["features"], want, "saved")
+            self.assertEqual(page.evaluate("() => document.documentElement.dataset.off"), "wishlists prices projects adult")
+            page.evaluate("closeSetup()")
+            menu(page, "#settingsBtn")
+            shown = page.evaluate("() => Object.fromEntries([...document.querySelectorAll('[data-feature-switch]')]"
+                                  ".map(l => [l.dataset.featureSwitch, l.querySelector('input').checked]))")
+            self.assertEqual(shown, want, "Settings' Features shows the same")
+            self.assertEqual(errors, [])
+            browser.close()
+
     def test_choosing_the_browser_in_the_setup_assistant(self):
         """The assistant's browser step offers the browsers on this computer Hoard can sign in with (Edge, Brave...)
         and its own, and saves the one chosen at once."""
