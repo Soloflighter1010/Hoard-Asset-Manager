@@ -268,6 +268,12 @@ class DeletingRemovedDownloads(IsolatedTestCase):
             man.assets["111"]["files"] = {"f1": {"path": "rusk.unitypackage", "size": 3}, "f2": {"path": "Textures/body.png", "size": 4}}
             man.save()
             self.assertEqual(call({"files": {self.key: ["Textures/body.png"]}})[0], 400, "not confirmed")
+            self.assertTrue(srv.jobs.busy.acquire(timeout=5))   # a job is running: refused, never queued as all its files
+            try:
+                self.assertEqual(call({"files": {self.key: ["Textures/body.png"]}, "confirm": True})[0], 409)
+            finally:
+                srv.jobs.busy.release()
+            self.assertTrue((self.folder / "rusk.unitypackage").exists() and (self.folder / "Textures" / "body.png").exists())
             status, done = call({"files": {self.key: ["Textures/body.png"]}, "confirm": True})
             self.assertEqual((status, done["files"], done["left_out"]), (200, 1, {self.key: ["Textures/body.png"]}))
             self.assertTrue((self.folder / "rusk.unitypackage").exists())
