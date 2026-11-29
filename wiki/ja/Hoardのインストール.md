@@ -1,4 +1,4 @@
-<!-- Translated from Installing-Hoard (English 9c193036aa76). When the English page changes: python3 scripts/wiki_translations.py --diff -->
+<!-- Translated from Installing-Hoard (English f5636f8cc906). When the English page changes: python3 scripts/wiki_translations.py --diff -->
 <p><sub><a href="Installing-Hoard">English</a> · <b>日本語</b> · <a href="Hoard-설치">한국어</a> · AIの助けを借りて英語版から翻訳したページです。英語版と内容が違うときは、英語版が正しい情報です。おかしな訳を見つけたら<a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=translation.yml">翻訳の修正</a>で教えてください。</sub></p>
 
 HoardはWindows、macOS、Linux(AppImage、.deb、Flatpak)向けのアプリです。3つのどれでも、ソースから実行することもできます。
