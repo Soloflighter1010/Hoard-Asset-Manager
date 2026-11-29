@@ -13,7 +13,7 @@ library with Hoard run from source, and Hoard for Unity finds it. Only its copy 
 
 | What | What it's for |
 |---|---|
-| `metadata.sqlite3` | Your settings, library list, tags, marks, sets and most of the `.json` files below, kept together in one database (5.2.0 beta 14). A change is saved whole or not at all, even if Hoard is stopped part way through. The `.json` files are still kept up to date beside it, as copies an earlier Hoard can read, so going back to one keeps your library, and what it changes in them comes in the next time this Hoard starts. Close one before starting the other |
+| `metadata.sqlite3` | Your settings, library list, tags, marks, sets and most of the `.json` files below, kept together in one database (5.2.0). A change is saved whole or not at all, even if Hoard is stopped part way through. The `.json` files are still kept up to date beside it, as copies an earlier Hoard can read, so going back to one keeps your library, and what it changes in them comes in the next time this Hoard starts. Close one before starting the other |
 | `<name>.json.pre-sqlite-v1` | Each of those files as it was when Hoard first put it in `metadata.sqlite3`, kept as it was. Hoard never deletes them |
 | `metadata.before-recovery-<id>.sqlite3` | The database as it was, kept when Hoard couldn't verify it (its `integrity.key` lost or replaced) before Hoard went on with what was in it: its links and pictures are hidden until you refresh your stores, and automatic work is turned off until you turn it on again |
 | `<name>.json.legacy-conflict-<time>` | A `.json` copy that something else changed in a way Hoard couldn't bring in (it isn't valid JSON, say), kept as it was |

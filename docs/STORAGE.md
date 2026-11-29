@@ -1,6 +1,6 @@
 # Private metadata
 
-> **On by default since 5.2.0 beta 14** (#320, #348). Hoard keeps its private metadata in `metadata.sqlite3`; a
+> **On by default since 5.2.0** (#320, #348). Hoard keeps its private metadata in `metadata.sqlite3`; a
 > home a JSON-only release kept moves into it as Hoard first reads it. `HOARD_METADATA=json` keeps the JSON files it
 > used before (for development, or to try something with a JSON-only release's behaviour), and with it `managed()` is
 > false for every path, so `read_document`, `write_document`, `exists`, `stat` and `remove` are the file calls they

@@ -3,7 +3,7 @@
 
 Hoard는 Windows, macOS, Linux(AppImage, .deb, Flatpak)용 앱이에요. 세 가지 모두에서 소스로 실행할 수도 있어요.
 
-5.2.0 beta 6부터 Hoard는 새로운 방식(창은 Tauri, 서버는 Nuitka로 컴파일)으로 만들어지고, 파일도 새로워졌어요. 이 페이지는 그 파일들에 대한 설명이에요. 5.2.0이 나오기 전까지의 최신 릴리스인 Hoard 5.1은 지금까지와 같은 방법으로 설치해요. 각 섹션에 5.1에서 다른 점을 적어 두었어요.
+5.2.0 beta 6부터 Hoard는 새로운 방식(창은 Tauri, 서버는 Nuitka로 컴파일)으로 만들어지고, 파일도 새로워졌어요. 이 페이지는 그 파일들에 대한 설명이에요. 이전 버전인 Hoard 5.1은 지금까지와 같은 방법으로 설치해요. 각 섹션에 5.1에서 다른 점을 적어 두었어요.
 
 ## 새 Hoard로 옮기기
 
@@ -24,7 +24,7 @@ Hoard 5.1.4와 5.2.0 beta 5는 지금까지의 방식(PyInstaller)으로 만든 
 2. 릴리스 후 한동안 Windows가 **"Windows의 PC 보호"**를 표시할 수 있어요. Hoard는 코드 서명이 되어 있어요(안의 프로그램과 라이브러리 모두). **추가 정보**를 고르면 게시자로 Hoard 관리자가 보여요. 새 게시자는 설치하는 사람이 늘수록 Microsoft의 신뢰를 얻어서, 이 경고는 시간이 지나면 사라져요. **실행**을 고르세요. 먼저 파일이 진짜인지 확인하고 싶다면 [다운로드한 파일 확인하기](#다운로드한-파일-확인하기)를 보세요.
 3. 시작 메뉴에서 **Hoard**를 여세요. 전용 창에서 열리고, 짧은 설정 도우미가 나머지를 안내해요. [시작하기](시작하기)를 보세요.
 
-Hoard 5.1의 설치 프로그램은 [최신 릴리스](https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases/latest)의 **`Hoard-Setup-<version>.exe`**이고, `%LOCALAPPDATA%\Programs\Hoard`에 설치돼요.
+Hoard 5.1의 설치 프로그램은 [Hoard 5.1.4](https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases/tag/v5.1.4)의 **`Hoard-Setup-<version>.exe`**이고, `%LOCALAPPDATA%\Programs\Hoard`에 설치돼요.
 
 창을 닫으면 Hoard가 종료돼요. 다운로드 중이면 먼저 물어봐요. 멈추고 닫기, 백그라운드에서 계속하기, 바로 닫기 중에서 고를 수 있어요(중간에 멈춘 다운로드는 다음에 이어서 해요).
 
@@ -66,7 +66,7 @@ Hoard는 macOS 11(Big Sur) 이상에서 돌아가요.
 2. 열고, **Hoard**를 **응용 프로그램**으로 끌어다 놓으세요.
 3. 응용 프로그램에서 Hoard를 여세요. Hoard는 아직 Apple의 서명이 없어서(해마다 비용이 들어요), 처음에는 macOS가 **열 수 없음** 또는 **악성 소프트웨어가 있는지 확인할 수 없음**이라고 표시해요. **완료**를 고르고(휴지통으로 이동하지 마세요), **시스템 설정 › 개인정보 보호 및 보안**을 열어 Hoard에 관한 메시지까지 스크롤한 뒤 **그래도 열기**를 고르세요. 먼저 파일이 진짜인지 확인하고 싶다면 [다운로드한 파일 확인하기](#다운로드한-파일-확인하기)를 보세요. 전용 창에서 열리고, 짧은 설정 도우미가 나머지를 안내해요. [시작하기](시작하기)를 보세요.
 
-Hoard 5.1은 대신 패키지예요. [최신 릴리스](https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases/latest)의 **`Hoard-<version>-macos-apple-silicon.pkg`** 또는 **`...-macos-intel.pkg`**를 열고, 위와 같이 **개인정보 보호 및 보안**에서 허용하면 응용 프로그램에 Hoard가 설치돼요.
+Hoard 5.1은 대신 패키지예요. [Hoard 5.1.4](https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases/tag/v5.1.4)의 **`Hoard-<version>-macos-apple-silicon.pkg`** 또는 **`...-macos-intel.pkg`**를 열고, 위와 같이 **개인정보 보호 및 보안**에서 허용하면 응용 프로그램에 Hoard가 설치돼요.
 
 Hoard의 브라우저가 처음 스토어에 로그인할 때, macOS가 키체인을 써도 되는지 물어요. **항상 허용**을 고르세요. Hoard의 브라우저(Chromium, 약 150 MB)는 한 번만 `~/Library/Caches/ms-playwright`에 내려받아요.
 

@@ -14,7 +14,7 @@ See [APP-SHELL.md](APP-SHELL.md) for its scope and measured cost. It runs a smal
 window (or your browser) shows the pages that server serves. Everything else is a part of that program.
 
 Private metadata is the documents in the table below, kept in a sealed SQLite database (`metadata.sqlite3`) since
-5.2.0 beta 14, with each one's JSON file kept beside it for earlier releases: see [STORAGE.md](STORAGE.md).
+5.2.0, with each one's JSON file kept beside it for earlier releases: see [STORAGE.md](STORAGE.md).
 
 | Part | What it does | Code | Its files |
 | --- | --- | --- | --- |
