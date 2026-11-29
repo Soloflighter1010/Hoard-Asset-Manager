@@ -411,7 +411,9 @@ class AccessKey(IsolatedTestCase):
                     # Issue #434: its picture large enough to tell products apart, sized by the tile slider (shown)
                     art = tile.locator(".art").bounding_box()
                     self.assertEqual(round(art["width"]), {120: 48, 300: 120}[size], (size, art))
-                    self.assertGreaterEqual(tile.bounding_box()["height"], art["height"] + 12, "the row fits it")
+                    # Chromium's bounding boxes can differ by tiny fractions of a CSS pixel (on Windows,
+                    # 48px was reported as 48.000015px). Keep the padding check without failing on that noise.
+                    self.assertGreaterEqual(tile.bounding_box()["height"] + .01, art["height"] + 12, "the row fits it")
                     self.assertTrue(page.locator(".zoom input:visible").count(), "the slider shows")
                     continue
                 b, t = got["badge"], got["tick"]

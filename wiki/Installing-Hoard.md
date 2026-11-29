@@ -2,7 +2,7 @@ Hoard is an app for Windows, macOS and Linux (an AppImage, a .deb or a Flatpak).
 three.
 
 From 5.2.0 beta 6, Hoard is built a new way (its window with Tauri, its server compiled by Nuitka), and its files
-are new: this page is about those. Hoard 5.1, the latest release until 5.2.0, is installed as it always was; each
+are new: this page is about those. The older Hoard 5.1 is installed as it always was; each
 section says what's different for it.
 
 ## Moving to the new Hoard
@@ -38,7 +38,7 @@ new Hoard finds them as the old one did.
    through the rest: see [Getting started](Getting-Started).
 
 Hoard 5.1's installer is **`Hoard-Setup-<version>.exe`**, from the
-[latest release](https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases/latest), and it installs into
+[Hoard 5.1.4](https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases/tag/v5.1.4), and it installs into
 `%LOCALAPPDATA%\Programs\Hoard`.
 
 Closing the window quits Hoard. While it's downloading, it asks first: stop and close, keep going in the
@@ -113,7 +113,7 @@ Hoard runs on macOS 11 (Big Sur) or newer.
    in its own window, and a short setup assistant walks you through the rest: see [Getting started](Getting-Started).
 
 Hoard 5.1 is a package instead, **`Hoard-<version>-macos-apple-silicon.pkg`** or **`...-macos-intel.pkg`**, from
-the [latest release](https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases/latest): open it, then allow
+the [Hoard 5.1.4](https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases/tag/v5.1.4): open it, then allow
 it in **Privacy & Security** as above, and it installs Hoard in Applications.
 
 The first time Hoard's browser signs in to a store, macOS asks whether it may use the Keychain. Choose
