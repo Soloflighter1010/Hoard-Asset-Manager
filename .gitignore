@@ -88,3 +88,7 @@ Assets/PackageMakerWindowData.asset*
 node_modules/
 test-results/
 shell/flatpak/hoard.deb
+
+# The capability policy's signing key (scripts/capability_policy.py keygen): never committed
+*.policy-key
+hoard-policy.key

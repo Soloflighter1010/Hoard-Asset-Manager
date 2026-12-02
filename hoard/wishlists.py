@@ -286,9 +286,10 @@ def store_pages():
 def read_store_page(url: str, hosts: tuple) -> tuple[str, str] | None:
     """A store's public page (or Booth's item JSON), as Add products by link reads it: only from those hosts (https,
     redirects included), at public addresses, sending no sign-in, compressed where the store will. (Its text, its
-    content type), or None. One on a store Hoard no longer reaches (stores/policy.py) is never read: None."""
-    from .stores.policy import retired_url
-    if retired_url(url):
+    content type), or None. One on a store Hoard may not read pages of (stores/policy.py: one it no longer reaches,
+    or whose metadata_fetch the signed policy switched off) is never read: None."""
+    from .stores.policy import allowed, retired_url, store_of_url
+    if retired_url(url) or not allowed(store_of_url(url) or "", "metadata_fetch"):
         return None
     accept = {"Accept": "application/json" if url.endswith(".json") else "text/html"}
     kept = getattr(_KEPT, "pages", None)

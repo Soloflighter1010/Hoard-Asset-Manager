@@ -616,8 +616,9 @@ def fetch_picture(url: str, referer: str, hosts: tuple[str, ...] | None = None) 
     The same picture asked for again while it's being fetched waits for that fetch, and is then read from disk. One on a
     store Hoard no longer reaches (stores/policy.py) is only ever read from disk: saved before, it's still shown."""
     h = hashlib.sha1(url.encode(), usedforsecurity=False).hexdigest()
-    from .stores.policy import retired_url
-    if retired_url(url):
+    from .stores.policy import allowed, retired_url, store_of_url
+    store = store_of_url(url)   # (a store's picture, as the signed policy allows: one Hoard saved is still shown)
+    if retired_url(url) or (store and not allowed(store, "metadata_fetch")):
         return _saved_picture(h)
     with _FETCHING_LOCK:
         one = _FETCHING.setdefault(h, threading.Lock())

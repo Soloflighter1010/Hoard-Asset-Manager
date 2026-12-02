@@ -89,6 +89,10 @@ check missing lets a request through:
 - **Sign-ins:** at start, `browser.forget_retired_signins` deletes a kept Jinxxy profile from the computer without
   contacting Jinxxy, and `sign_out` does the same and says so.
 
+Beyond these compiled rules, official builds obey a signed capability policy (docs/CAPABILITY-POLICY.md) through
+the same check, `policy.why_not(store, capability)`: it can switch a store's sign-in, reading, downloads, pages
+and pictures, or wishlists off, one by one, and never switch on what the build doesn't do.
+
 What's already in the library stays as it is: products, files on disk and their records, tags, sets, projects and
 saved pictures. The pages show the store as **Managed by hand**: download on jinxxy.com in your own browser, then
 add the files to Local.
