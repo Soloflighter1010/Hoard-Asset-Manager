@@ -106,6 +106,7 @@ function show() {
   const list = $("mfProblems");
   list.replaceChildren(...problems.map(p => Object.assign(document.createElement("li"), { textContent: p })));
   $("mfSave").disabled = $("mfCopy").disabled = problems.length > 0;
+  $("badge").hidden = problems.length > 0;   // (the Hoard Ready badge: for a manifest that checks out)
   $("mfSaid").textContent = "";
 }
 

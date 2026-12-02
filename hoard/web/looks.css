@@ -192,6 +192,10 @@ textarea.pnote-box:focus { outline: none; box-shadow: inset 0 0 0 2px var(--gold
   background: #b3261e; color: #fff; font: 800 12px/1 var(--body); letter-spacing: .02em; }
 .adult-mark { position: absolute; left: 7px; bottom: 7px; z-index: 2; box-shadow: 0 1px 4px rgba(0, 0, 0, .4); }
 .d-adult { margin: 10px 0 0; font-size: 13.5px; color: var(--dust); }
+/* Hoard ready: a Local product whose creator described it in an asset-manifest.json (asset_manifest.py) */
+.ready-chip { display: inline-grid; place-items: center; height: 22px; padding: 0 8px; border-radius: 7px;
+  background: var(--gold, #F0B429); color: #211C18; font: 800 12px/1 var(--body); letter-spacing: .02em; }
+.d-ready { margin: 8px 0 0; font-size: 13.5px; color: var(--dust); }
 /* Something wrong with a product (issue #334): files missing or changed, a download that didn't finish, a Local
    folder that's gone. A red mark on its tile, beside its note's (which moves over for it); in its details, a list of
    what and what to do. */

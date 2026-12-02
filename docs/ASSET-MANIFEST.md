@@ -83,9 +83,31 @@ When you add a folder or zip to **Local** and it has a manifest that checks out:
 - its first store link (in the order Booth, Gumroad, Payhip, itch.io, Jinxxy) is the product's page on a store,
   unless you gave one;
 - its `category` and `compatible_avatars` are suggested tags, as a store's own tags are;
-- its `version` and `dependencies` are its note, unless you wrote one (`Version 2.4.0. Needs Poiyomi Toon Shader`);
+- its `compatible_avatars` are its note, unless you wrote one (the page says *For Novabeast, Rexouium.*);
 - its `thumbnail` is its tile's picture (a copy, in Hoard's own folder), unless you chose one;
-- its `asset_id`, `version` and `thumbnail` are kept with the product's record (`from_manifest` in Local's
-  `_manifest.json`), for keeping track of versions.
+- its `asset_id`, `version`, `thumbnail` and `dependencies` are kept with the product's record (`from_manifest` in
+  Local's `_manifest.json`), for keeping track of versions.
 
 A manifest that doesn't check out is left aside: the product is added as if it had none, and Hoard's log says why.
+
+In its details (Downloads, Local), such a product shows **Hoard ready**, with the version its creator gives and what
+it needs (*Described by its creator: version 2.4.0. Needs Poiyomi Toon Shader.*).
+
+## The Hoard Ready badge
+
+A creator whose product carries an `asset-manifest.json` that checks out may show this badge on its product page:
+
+![Hoard Ready](../site/img/hoard-ready.png)
+
+- Get it from [the manifest maker](https://hoard.furryup.link/manifest.html) once your manifest checks out, as a PNG
+  (776 x 160, for stores that take only pictures) or an SVG, on dark or light:
+  [hoard-ready.png](../site/img/hoard-ready.png), [hoard-ready-light.png](../site/img/hoard-ready-light.png),
+  [hoard-ready.svg](../site/img/hoard-ready.svg), [hoard-ready-light.svg](../site/img/hoard-ready-light.svg).
+- Only for a product whose files carry a manifest that checks out (the maker, or `hoard-server manifest`). Take it
+  off if a version ships without one.
+- It says Hoard reads the manifest as the creator describes the asset. It isn't Hoard vouching for the product, nor
+  any store.
+- Its words for people who can't see it: "Hoard Ready: this asset comes with an asset-manifest.json Hoard reads".
+
+It's drawn in code from Hoard's logo ([scripts/make_ready_badge.py](../scripts/make_ready_badge.py)); the SVGs carry
+the font they use (Dela Gothic One, SIL Open Font License), so they look the same anywhere.

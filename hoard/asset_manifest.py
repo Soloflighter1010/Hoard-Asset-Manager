@@ -227,26 +227,30 @@ def picture_of(source: Path, rel: str, limit: int) -> tuple[bytes, str] | None:
 def as_local(m: dict) -> dict:
     """What a Local product takes from its manifest: its name, creator and kind; its page (the first of its store
     links, in STORES's order: kept as a link, never read); suggested tags (its kind and the avatars it fits); a note
-    saying its version and what it needs; and its thumbnail's path."""
+    naming the avatars it fits (the page says "For <note>."); its thumbnail's path; and, kept with its record for
+    Hoard ready, its ID, version and what it needs."""
     from .tags import clean_tag
     page = next(((s, m["store_links"][s]) for s in STORES if s in m.get("store_links", {})), None)
     tags = [clean_tag(t) for t in [CATEGORIES.get(m.get("category"), ""), *m.get("compatible_avatars", [])]]
-    note = f"Version {m['version']}"
-    if m.get("dependencies"):
-        note += ". Needs " + ", ".join(m["dependencies"])
+    note = ", ".join(m.get("compatible_avatars", []))
     return {"name": m["name"], "creator": m["creator"], "page": page,
             "type": CATEGORIES.get(m.get("category")), "suggested_tags": [t for t in dict.fromkeys(tags) if t][:30],
             "note": note[:300], "thumbnail": m.get("thumbnail"),
             "from_manifest": {"asset_id": m["asset_id"], "version": m["version"],
-                              **({"thumbnail": m["thumbnail"]} if m.get("thumbnail") else {})}}
+                              **({"thumbnail": m["thumbnail"]} if m.get("thumbnail") else {}),
+                              **({"dependencies": m["dependencies"]} if m.get("dependencies") else {})}}
 
 
 def clean_record(value) -> dict | None:
-    """A Local record's note of its manifest ({"asset_id", "version", "thumbnail"?}), checked as the manifest was,
-    or None (Local's records are read back from a file other programs can change)."""
+    """A Local record's note of its manifest ({"asset_id", "version", "thumbnail"?, "dependencies"?}), checked as the
+    manifest was, or None (Local's records are read back from a file other programs can change)."""
     from .schema import SCHEMAS, _pattern
     props = SCHEMAS[SCHEMA]["properties"]
-    if not isinstance(value, dict) or not set(value) <= {"asset_id", "version", "thumbnail"}:
+    if not isinstance(value, dict) or not set(value) <= {"asset_id", "version", "thumbnail", "dependencies"}:
+        return None
+    needs = value.get("dependencies", [])
+    if not isinstance(needs, list) or len(needs) > 30 or not all(isinstance(d, str) and 0 < len(d) <= 200 and _plain(d)
+                                                                  for d in needs):
         return None
     for key in ("asset_id", "version"):
         v = value.get(key)

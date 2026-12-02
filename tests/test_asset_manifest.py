@@ -162,9 +162,9 @@ class InLocal(IsolatedTestCase):
         self.assertEqual((rec["name"], rec["creator"]), ("Cyber Jacket", "Example Creator"))
         self.assertEqual((rec["page_store"], rec["page"]), ("booth", "https://booth.pm/en/items/1234567"))
         self.assertEqual(rec["suggested_tags"], ["clothing", "novabeast", "rexouium"])
-        self.assertEqual(rec["note"], "Version 2.4.0. Needs Poiyomi Toon Shader")
+        self.assertEqual(rec["note"], "Novabeast, Rexouium", "the page says: For Novabeast, Rexouium.")
         self.assertEqual(rec["from_manifest"], {"asset_id": "example-creator.cyberpunk-jacket", "version": "2.4.0",
-                                                "thumbnail": "preview.png"})
+                                                "thumbnail": "preview.png", "dependencies": ["Poiyomi Toon Shader"]})
         dest = local.local_dir(self.root) / rec["folder"]
         self.assertEqual((dest / "_thumbnail.png").read_bytes(), PNG, "its picture, for its tile")
         kept = Manifest(local.local_dir(self.root)).assets[rec["key"]]
@@ -201,10 +201,26 @@ class InLocal(IsolatedTestCase):
         self.assertEqual(rec["name"], "Cyberpunk Jacket")
         self.assertEqual([f["path"] for f in rec["files"].values()], ["jacket.zip"], "the zip, as it is")
 
+    def test_its_details_say_hoard_ready(self):
+        from hoard import downloads
+        with mock.patch.object(local, "build_catalog", downloader.build_catalog):
+            ready = local.add(self.cfg, self.root, str(folder(manifest())))
+            plain = local.add(self.cfg, self.root, str(folder()), name="Plain")
+        self.assertEqual(downloader.local_manifests(self.root)[ready["folder"]]["version"], "2.4.0")
+        index = downloads.build_index(self.root, downloader.collect_catalog(self.cfg, self.root)[0])
+        by_name = {a["name"]: a for a in index["assets"]}
+        self.assertEqual(by_name["Cyberpunk Jacket"]["manifest"]["version"], "2.4.0")
+        self.assertIsNone(by_name["Plain"]["manifest"])
+        shown = (REPO / "hoard" / "web" / "products.js").read_text("utf-8")
+        self.assertIn('"Hoard ready"', shown, "the details' chip")
+        self.assertNotIn("Hoard ready", plain.get("note") or "")
+
     def test_a_changed_record_is_checked_on_reading(self):
         store_dir = Path(tempfile.mkdtemp()) / "Local"
         good = {"asset_id": "a.b", "version": "1.0"}
         for value, kept in [(good, good), ({**good, "thumbnail": "../x.png"}, None), ({**good, "extra": 1}, None),
+                            ({**good, "dependencies": ["Poiyomi"]}, {**good, "dependencies": ["Poiyomi"]}),
+                            ({**good, "dependencies": ["a\u202eb"]}, None), ({**good, "dependencies": "Poiyomi"}, None),
                             ({"asset_id": "A B", "version": "1"}, None), ("a.b", None)]:
             with self.subTest(value=value):
                 data = {"assets": {"local-0123456789ab": {"name": "x", "creator": "y", "folder": "y/x", "files": {},
@@ -256,10 +272,35 @@ class TheMaker(IsolatedTestCase):
             page.fill("#mfLinks", "https://booth.pm/en/items/1234567?ref=x")
             self.assertFalse(page.locator("#mfSave").is_disabled(), page.locator("#mfProblems").inner_text())
             made = page.input_value("#mfOut")
+            badge = page.locator("#badge")
+            self.assertTrue(badge.is_visible(), "the Hoard Ready badge, once it checks out")
+            for href in badge.locator("a[download]").evaluate_all("els => els.map(e => e.getAttribute('href'))"):
+                self.assertTrue((site / href).is_file(), href)
             self.assertEqual(am.parse(made), am.example(), "what Hoard reads is what was typed")
             page.fill("#mfLinks", "https://gumroad.com/d/0123456789abcdef")
             self.assertIn("isn't a product's public page", page.locator("#mfProblems").inner_text())
             self.assertTrue(page.locator("#mfSave").is_disabled())
+            self.assertFalse(page.locator("#badge").is_visible(), "not for one that doesn't")
             self.assertEqual(errors, [])
             self.assertEqual({u.split("/", 3)[2] for u in requests}, {"hoard.furryup.link"}, "nothing sent anywhere else")
             browser.close()
+
+
+class TheBadge(IsolatedTestCase):
+    """The Hoard Ready badge: drawn by its script, in both versions, and carrying nothing from elsewhere."""
+
+    def test_its_files_are_the_scripts(self):
+        import struct
+        import sys
+        sys.path.insert(0, str(REPO / "scripts"))
+        import make_ready_badge as badge
+        self.assertEqual(badge.check(), 0, "python3 scripts/make_ready_badge.py draws them again")
+        for name in badge.VARIANTS:
+            svg = (REPO / "site" / "img" / f"{name}.svg").read_text("utf-8")
+            self.assertIn(f'aria-label="{badge.LABEL}"', svg)
+            self.assertIn("SIL Open Font License", svg)
+            self.assertNotIn("url(http", svg, "its font is in it")
+            self.assertNotIn("href", svg)
+            png = (REPO / "site" / "img" / f"{name}.png").read_bytes()
+            self.assertEqual(png[:8], b"\x89PNG\r\n\x1a\n")
+            self.assertEqual(struct.unpack(">II", png[16:24]), (badge.WIDTH * 2, badge.HEIGHT * 2))

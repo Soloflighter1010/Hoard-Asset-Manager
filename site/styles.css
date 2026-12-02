@@ -669,6 +669,8 @@ h2.count { font-size: clamp(1.5rem, 2.6vw, 2rem); letter-spacing: .005em; }
 .sv-form select:focus-visible { outline: 3px solid var(--gold); outline-offset: 1px; }
 .mf-problems { margin: 8px 0 0; padding-left: 1.2em; color: var(--no, #FF8A70); display: grid; gap: 4px; }
 .mf-problems:empty { display: none; }
+.mf-badges { display: flex; flex-wrap: wrap; gap: 12px; margin: 12px 0; }
+.mf-badges img { max-width: 100%; height: auto; }
 .mf-form textarea[readonly] { font: 500 .9rem ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
 .sv-form :is(input, textarea):focus-visible { outline: 3px solid var(--gold); outline-offset: 1px; }
 .sv-form .sv-buttons, .sv-form > .small { margin: 4px 0; }

@@ -1103,6 +1103,20 @@ def name_tokens(name: str, min_len: int, stop: set) -> set[str]:
 _warned_changed: set = set()
 
 
+def local_manifests(root: Path) -> dict[str, dict]:
+    """Which Local products came with an asset-manifest.json that checked out (asset_manifest.py), by folder: its note
+    of the manifest ({"asset_id", "version"...}), checked again as Local's records are read. For Hoard ready."""
+    mpath = root / STORE_DIRS["local"] / "_manifest.json"
+    if not mpath.exists():
+        return {}
+    try:
+        raw = read_json_file(mpath)
+    except (DataFileError, PermissionError, OSError):
+        return {}
+    data, _ = clean_manifest(raw, mpath.parent, trust_links=check_seal(raw, mpath) in ("sealed", "unsealed"))
+    return {r["folder"]: r["from_manifest"] for r in data["assets"].values() if r.get("from_manifest")}
+
+
 def read_manifests(root: Path) -> list[dict]:
     """Every downloaded asset from every store's manifest, each tagged with its store."""
     assets = []

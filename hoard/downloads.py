@@ -143,6 +143,9 @@ def build_index(root: Path, catalog: list[dict], libraries: list[Path] | None = 
         for base in libraries:
             for record in read_manifests(base):
                 identities[(str(base), record["store"] + "/" + record["folder"])] = record.get("library_id") or record.get("key")
+    from .downloader import STORE_DIRS, local_manifests   # (Local products whose creator described them: Hoard ready)
+    described = {(str(base), f"{STORE_DIRS['local']}/{folder}"): note   # (by the catalog's folder: Local/<creator>/...)
+                 for base in libraries for folder, note in local_manifests(base).items()}
     assets, gone = [], 0
     # a Local item listed where it is, on a drive or share that doesn't answer now, isn't read at all (hoard/reach.py)
     away = reach.away(e["location"] for e in catalog if e.get("location"))
@@ -215,6 +218,8 @@ def build_index(root: Path, catalog: list[dict], libraries: list[Path] | None = 
             "linked": bool(linked),
             "sync_gone": e.get("sync_gone") is True,   # (taken out of the Local sync folder: issue #388)
             "note": e.get("note"),
+            # Hoard ready: a Local product its creator described in an asset-manifest.json that checked out
+            "manifest": described.get((str(base), e["folder"])) if e["store"] == "Local" else None,
             "tag_key": tag_key(e["store"], e["name"], identities.get((str(base), e["folder"]))),
             "tags": [],
             "suggested": e.get("suggested_tags", []),

@@ -2876,5 +2876,7 @@
  "Open {0}": "{0} 열기",
  "Hoard no longer reads or downloads from {0}. Download it on {0} in your own browser, and add its files to Local.": "Hoard는 이제 {0}에서 읽거나 다운로드하지 않아요. 평소 쓰는 브라우저로 {0}에서 다운로드한 다음 그 파일을 로컬에 추가하세요.",
  "Hoard no longer checks {0} for updates or downloads its files. Download a newer version on {0} in your own browser, and add its files to Local.": "Hoard는 이제 {0}의 업데이트를 확인하거나 파일을 다운로드하지 않아요. 평소 쓰는 브라우저로 {0}에서 새 버전을 다운로드한 다음 그 파일을 로컬에 추가하세요.",
- "Jinxxy doesn't allow apps to sign in to, read or download from its customers' accounts, so Hoard no longer does (5.2.1). What you have from Jinxxy stays in your library. Download new purchases on jinxxy.com in your own browser, and add their files to Local.": "Jinxxy는 앱이 고객의 계정에 로그인하거나 읽거나 다운로드하는 것을 허용하지 않아서, Hoard는 이제 그렇게 하지 않아요(5.2.1). Jinxxy에서 받은 것은 라이브러리에 그대로 남아요. 새로 산 것은 평소 쓰는 브라우저로 jinxxy.com에서 다운로드한 다음 그 파일을 로컬에 추가하세요."
+ "Jinxxy doesn't allow apps to sign in to, read or download from its customers' accounts, so Hoard no longer does (5.2.1). What you have from Jinxxy stays in your library. Download new purchases on jinxxy.com in your own browser, and add their files to Local.": "Jinxxy는 앱이 고객의 계정에 로그인하거나 읽거나 다운로드하는 것을 허용하지 않아서, Hoard는 이제 그렇게 하지 않아요(5.2.1). Jinxxy에서 받은 것은 라이브러리에 그대로 남아요. 새로 산 것은 평소 쓰는 브라우저로 jinxxy.com에서 다운로드한 다음 그 파일을 로컬에 추가하세요.",
+ "Described by its creator: version {0}.": "제작자의 설명: 버전 {0}.",
+ "Needs {0}.": "필요한 것: {0}."
 }
