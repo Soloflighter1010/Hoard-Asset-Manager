@@ -22,7 +22,7 @@ from tests.isolation import IsolatedTestCase
 
 REPO = Path(__file__).resolve().parent.parent
 SHARE = "https://hoard-share.furryup.link"
-IMAGE_HOSTS = ("https://jinxxy-c.jinxxy-cdn.com/", "https://public-files.gumroad.com/", "https://booth.pximg.net/",
+IMAGE_HOSTS = ("https://public-files.gumroad.com/", "https://booth.pximg.net/",
                "https://images.payhip.com/", "https://img.itch.zone/")
 PNG = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==")
 
@@ -122,7 +122,7 @@ class TryHoard(IsolatedTestCase):
         self.page.goto(self.base + "/demo/")
         self.assertTrue(self.page.locator(".demo-cover").is_visible(), "it starts at the pretend sign-in")
         self.assertEqual(self.page.locator(".demo-store input[type=email]").evaluate_all("xs => xs.map(x => x.value)"),
-                         ["demo@jinxxy.example", "demo@gumroad.example"], "the demo's accounts, filled in")
+                         ["demo@gumroad.example"], "the demo's account, filled in (Jinxxy's no longer: 5.2.1)")
         self.page.locator(".demo-go").click()
         self.page.locator(".slot").first.wait_for(timeout=15000)
         owned = [p for p in self.data["products"] if p["place"] == "library"]
@@ -240,8 +240,8 @@ class TryHoard(IsolatedTestCase):
     def test_on_a_phone(self):
         """Try Hoard is mostly opened on a phone: nothing wider than its screen (the page, a product's details, the
         Menu), on a large phone and the smallest; Settings opens without saying something needs Hoard; the demo's note
-        folds away and opens again to say so; and it's light to load (the website's own Latin fonts, Jinxxy's pictures
-        asked for at the size they're shown)."""
+        folds away and opens again to say so; and it's light to load (the website's own Latin fonts), with nothing of
+        Jinxxy's, which Hoard no longer reaches."""
         for device in ("Pixel 7", "iPhone SE"):
             ctx = self.browser.new_context(**self.pw.devices[device])
             self.addCleanup(ctx.close)
@@ -280,8 +280,9 @@ class TryHoard(IsolatedTestCase):
             page.wait_for_timeout(600)
             self.assertEqual(page.evaluate(wide), 0, f"{device}: Downloads, no wider than the screen")
             self.assertTrue(fonts and max(fonts.values()) < 100_000, (device, "the Latin fonts", fonts))
-        jinxxy = [p["thumbnail"] for p in self.data["products"] if p["store"] == "jinxxy"]
-        self.assertTrue(jinxxy and all("/cdn-cgi/image/width=640," in u for u in jinxxy), jinxxy)
+        # 5.2.1: nothing of Jinxxy's, which Hoard no longer reaches (hoard/stores/policy.py): no product, no picture
+        self.assertEqual([p for p in self.data["products"] if p["store"] == "jinxxy"], [])
+        self.assertNotIn("jinxxy-cdn.com", self.root.joinpath("demo", "index.html").read_text("utf-8"))
         self.assertEqual(self.errors, [])
 
     def test_the_policy(self):
