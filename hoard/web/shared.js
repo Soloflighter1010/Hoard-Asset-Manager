@@ -6657,8 +6657,6 @@ const SEND_TO_HOARD = String.raw`(() => {
   const here = new URL(location.href), host = here.hostname.toLowerCase(), path = here.pathname.replace(/\/+$/, "");
   // A site, or a shop on it (shop.booth.pm, creator.gumroad.com).
   const on = site => host === site || host.endsWith("." + site);
-  // Jinxxy's own pages that look like a product's (jinxxy.com/my/wishlist): Hoard's JINXXY_NOT_CREATORS, in wishlists.py.
-  const jinxxyOwn = ["my", "market", "api", "files", "page", "login", "signup", "settings", "search", "discover", "checkout", "cart", "help", "terms", "privacy", "thank-you"];
   if (host === "hoard.furryup.link" && /^\/set(\.html)?$/.test(path)) {
     let code = "";
     try { code = decodeURIComponent(here.hash.slice(1)).replace(/\s+/g, ""); } catch (e) { /* a broken link: said below */ }
@@ -6671,12 +6669,16 @@ const SEND_TO_HOARD = String.raw`(() => {
     }
     return;
   }
+  // Jinxxy: Hoard no longer reads its pages (5.2.1: hoard/stores/policy.py), so nothing's sent from one.
+  if (on("jinxxy.com")) {
+    alert("Send to Hoard: Hoard no longer reads Jinxxy's pages, so it can't add a product from one.");
+    return;
+  }
   const product = on("booth.pm") && path.includes("/items/") || on("gumroad.com") && path.includes("/l/") ||
-    (host === "jinxxy.com" || host === "www.jinxxy.com") && path.split("/").length === 3 && !jinxxyOwn.includes(path.split("/")[1].toLowerCase()) ||
     (host === "payhip.com" || host === "www.payhip.com") && path.startsWith("/b/") ||
     host.endsWith(".itch.io") && path.length > 1;
   if (!product) {
-    alert("Send to Hoard: open a product's page on Booth, Gumroad, Jinxxy, Payhip or itch.io, or a set shared from Hoard, then choose this bookmark again.");
+    alert("Send to Hoard: open a product's page on Booth, Gumroad, Payhip or itch.io, or a set shared from Hoard, then choose this bookmark again.");
     return;
   }
   location.href = "hoard://add?link=" + encodeURIComponent(here.origin + here.pathname);

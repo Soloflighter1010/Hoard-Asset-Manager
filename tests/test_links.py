@@ -296,8 +296,8 @@ class SendToHoard(IsolatedTestCase):
         "https://booth.pm/ja/items/1234567": "hoard://add?link=https%3A%2F%2Fbooth.pm%2Fja%2Fitems%2F1234567",
         "https://kitsu.booth.pm/items/99?ref=x#pics": "hoard://add?link=https%3A%2F%2Fkitsu.booth.pm%2Fitems%2F99",
         "https://kitsu.gumroad.com/l/hat": "hoard://add?link=https%3A%2F%2Fkitsu.gumroad.com%2Fl%2Fhat",
-        "https://jinxxy.com/Kitsu/FoxHat": "hoard://add?link=https%3A%2F%2Fjinxxy.com%2FKitsu%2FFoxHat",
-        "https://jinxxy.com/my/wishlist": None, "https://jinxxy.com/market/new": None,   # (Jinxxy's own pages, not products)
+        # (5.2.1: Hoard no longer reads Jinxxy's pages, so on one it only says so)
+        "https://jinxxy.com/Kitsu/FoxHat": None, "https://www.jinxxy.com/Kitsu/FoxHat": None, "https://jinxxy.com/my/wishlist": None,
         "https://payhip.com/b/AbCd1": "hoard://add?link=https%3A%2F%2Fpayhip.com%2Fb%2FAbCd1",
         "https://kitsu.itch.io/fox-hat": "hoard://add?link=https%3A%2F%2Fkitsu.itch.io%2Ffox-hat",
         "https://hoard.furryup.link/set.html#S1.abcdefghij.abcdefghijklmnopqrstuv": "hoard://set/S1.abcdefghij.abcdefghijklmnopqrstuv",
@@ -307,11 +307,6 @@ class SendToHoard(IsolatedTestCase):
     }
 
 
-    def test_jinxxys_own_pages_are_hoards(self):
-        """The bookmark leaves out the Jinxxy pages Hoard's own check does (wishlists.JINXXY_NOT_CREATORS)."""
-        js = (Path(__file__).resolve().parent.parent / "hoard" / "web" / "shared.js").read_text("utf-8")
-        listed = re.search(r'const jinxxyOwn = \[([^\]]*)\]', js).group(1)
-        self.assertEqual(set(re.findall(r'"([^"]+)"', listed)), set(wishlists.JINXXY_NOT_CREATORS))
     def test_each_kind_of_page(self):
         try:
             from playwright.sync_api import sync_playwright
@@ -334,6 +329,8 @@ class SendToHoard(IsolatedTestCase):
                     if want is None:
                         self.assertEqual(got["href"], href, "it goes nowhere")
                         self.assertTrue(got["said"] and got["said"][0].startswith("Send to Hoard: "))
+                        if "jinxxy.com" in href:
+                            self.assertIn("no longer reads Jinxxy's pages", got["said"][0])
                         continue
                     self.assertEqual((got["href"], got["said"]), (want, []))
                     asked = links.parse(want)   # (and Hoard takes it, as it would from the browser)
