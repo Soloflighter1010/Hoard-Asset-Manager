@@ -7,7 +7,7 @@
 
 <p align="center"><b>Every avatar asset you've bought, in one pile.</b></p>
 
-Hoard brings your Booth, Gumroad, Jinxxy, Payhip and itch.io purchases into one library you can search,
+Hoard brings your Booth, Gumroad, Payhip and itch.io purchases, and what you add by hand, into one library you can search,
 filter and tag. It keeps local copies of your files, up to date when creators update them, and puts them within
 reach in Unity.
 
@@ -38,7 +38,7 @@ New here? Start with [Installing Hoard](Installing-Hoard), then [Getting started
 
 ## What Hoard does
 
-- **Library:** everything you own on Booth, Gumroad, Jinxxy, Payhip and itch.io, in one page you can search,
+- **Library:** everything you own on Booth, Gumroad, Payhip and itch.io, in one page you can search,
   filter and tag, read with your own sign-in or from pages you save yourself. It spots products you own on
   more than one store.
 - **Downloads:** local copies from every store but Payhip (which Hoard only lists), in tidy

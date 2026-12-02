@@ -109,8 +109,8 @@ it). Hoard knows a product is for adults when:
 - **you say so:** **Mark as 18+** in its details, or on a right-click (and in the selection bar's **More**) for all
   the products you've chosen. **It isn't for adults** says otherwise. Your word wins over everything below, and is
   how a product of your own in **Local** gets the mark;
-- **its store says so,** when Hoard reads it: Booth's adult flag, Jinxxy's rating (**Suggestive** or **Explicit**;
-  **General Mature Themes** alone isn't), or an R-18 or NSFW badge on a wishlist;
+- **its store says so,** when Hoard reads it: Booth's adult flag, or an R-18 or NSFW badge on a wishlist (and
+  Jinxxy's rating, **Suggestive** or **Explicit**, for a product Hoard read there before 5.2.1);
 - **its tags or its name say so:** R-18, NSFW, 18+, 成人向け, 19금 and the like, your own tags or its creator's.
 
 Its details say which. To see the pictures unblurred everywhere, turn off **Blur the pictures of products for adults

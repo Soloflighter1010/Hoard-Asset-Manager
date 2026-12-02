@@ -11,7 +11,7 @@ tagged in the other. Filter by any tag from the sidebar; filters combine.
 
 - **One item:** open it, then type a tag under **Tags**, or click a suggestion to add it. Remove a tag with the
   **×** next to it. A tag you add applies to every copy of that product you own on other stores.
-- **Its creator's tags** (5.2.0): on Booth, Jinxxy and itch.io, the tags a creator gave a product on its store's
+- **Its creator's tags** (5.2.0): on Booth and itch.io, the tags a creator gave a product on its store's
   page show in its details, under its suggestions: click one to make it your tag on it. They're among the suggested
   tags beside the grid too, to filter by, and the search finds them (`tag:`). They never change your own tags.
   Hoard reads a few products' pages each time it reads a store, until each one has been read once; turn it off in
