@@ -46,8 +46,9 @@ computer, and contacts nobody. It keeps a list of what you imported through it i
 
 ## Who Hoard talks to
 
-- **The stores you sign in to:** Booth (and pixiv, which Booth uses for sign-in), Gumroad, Jinxxy, Payhip
-  and itch.io. Hoard reads your purchases there (and your wishlists, when you choose **Read my wishlists**) and downloads
+- **The stores you sign in to:** Booth (and pixiv, which Booth uses for sign-in), Gumroad, Payhip
+  and itch.io. (Since 5.2.1 Hoard never contacts Jinxxy, its image server included: a Jinxxy sign-in Hoard kept is
+  deleted from your computer without telling Jinxxy, and what you have from it stays in your library.) Hoard reads your purchases there (and your wishlists, when you choose **Read my wishlists**) and downloads
   your files (from every store but Payhip, which it only reads), as your own browser would, and each store handles those visits under its own privacy
   policy. For itch.io that's its API (`api.itch.io`), with the API key you gave Hoard, and the file hosts its
   downloads come from. Pages you import instead are read on your computer, and nothing is sent anywhere for them.

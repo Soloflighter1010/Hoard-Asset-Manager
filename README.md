@@ -17,14 +17,16 @@
 </p>
 
 <p align="center"><b>Every avatar asset you've bought, and the projects you make with them, in one pile.</b><br>
-Booth, Gumroad, Jinxxy, Payhip and itch.io purchases in a single library you can search, filter and keep, and the
+Booth, Gumroad, Payhip and itch.io purchases, and your own files, in a single library you can search, filter and keep, and the
 Unity projects you build with them.</p>
 
 You bought that hoodie. Was it on Booth or Gumroad? Did the creator update it? Do you still have the
 files? Hoard answers those without opening four tabs.
 
-- **Library:** everything you own on Booth, Gumroad, Jinxxy, Payhip and itch.io, in one page you can search,
-  filter and tag. It spots products you own on more than one store.
+- **Library:** everything you own on Booth, Gumroad, Payhip and itch.io, and the files you add yourself, in one
+  page you can search, filter and tag. It spots products you own on more than one store. (Hoard no longer reaches
+  Jinxxy, since 5.2.1: what you have from it stays, and you add new purchases yourself. See
+  [Jinxxy](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/Stores#jinxxy).)
 - **Downloads:** keep local copies, in tidy `<Store>/<Creator>/<Product>` folders, kept up to date when
   creators update their files. (Payhip is listed, not downloaded: see below.)
 - **Projects:** your Unity projects, the same list as the Creator Companion and ALCOM. Make one from VRChat's
@@ -379,7 +381,7 @@ and leaves your saved library and downloads as they were.
 
 ## Reporting a Problem & Contributing
 
-- **Bugs & Issues:** Found a glitch? Open a [Bug Report](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=bug_report.yml) with what you did and what happened. If a store isn't being read correctly, run `Hoard.bat debug <store>` or `Hoard.bat probe jinxxy` and attach the output, after checking it: those files show your purchases, and screenshots can show your account name.
+- **Bugs & Issues:** Found a glitch? Open a [Bug Report](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=bug_report.yml) with what you did and what happened. If a store isn't being read correctly, run `Hoard.bat debug <store>` and attach the output, after checking it: those files show your purchases, and screenshots can show your account name.
 - **Feature Requests:** Have an idea to improve the workflow? Open a [Feature Request](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=feature_request.yml).
 - **New Storefronts:** Want to see another platform supported? Submit a [Storefront Integration Request](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=storefront_integration.yml).
 - **Discussions & Support:** Have a general question? Start a thread in [Discussions](https://github.com/Soloflighter1010/Hoard-Asset-Manager/discussions).

@@ -1,5 +1,28 @@
 # Changelog
 
+## 5.2.1
+
+Hoard 5.2.1 stops reaching Jinxxy altogether. Jinxxy doesn't allow apps to sign in to, read or download from its customers' accounts, so Hoard no longer does, in any way and with no setting to turn it back on. Everything else is as in 5.2.0.
+
+### Jinxxy
+
+- **What you already have from Jinxxy stays:** its products in your library, the files you downloaded, your tags,
+  sets, projects and the pictures Hoard saved. Nothing is moved or deleted.
+- **Hoard never contacts Jinxxy:** no sign-in, no inventory, gifts or wishlist reads, no update checks, no
+  downloads, no product pages or pictures, in the app, the command line, the routine check or tasks left queued from
+  before. Hoard's connections to Jinxxy's sites are refused before they're made, and Hoard's browser can't reach
+  them either.
+- **The Jinxxy sign-in Hoard kept is deleted** from your computer the first time 5.2.1 starts. Jinxxy isn't told,
+  so sign out on its website too if you'd like that session ended.
+- **Jinxxy shows as Managed by hand** in **Stores**, with **Open Jinxxy** to open your inventory in your own
+  browser. To add something new: download it on jinxxy.com, then add its files to **Local** (**Add to Local**, or
+  your Local sync folder). See [Jinxxy](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/Stores#jinxxy).
+- **Saved Jinxxy pages aren't imported, and Add products by link and Send to Hoard turn Jinxxy links away**, since
+  both read Jinxxy's pages. A shared set's Jinxxy products show their initials instead of a picture from Jinxxy.
+- **`hoard-server probe jinxxy` is gone**, and `login`, `refresh`, `sync` and `debug` for Jinxxy say why they do
+  nothing. Over every store, `refresh` and `sync` leave Jinxxy out.
+- The website, the try-it demo and the wiki (English, Japanese and Korean) no longer describe Jinxxy as supported.
+
 ## 5.2.0
 
 Hoard 5.2.0 brings a new desktop app, richer sets and wishlists, Git and managed assets for Unity projects, and better ways to organise, download and work with your library.
