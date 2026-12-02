@@ -1,4 +1,4 @@
-<!-- Translated from Hoard-and-Other-Tools (English 0c6147b28482). When the English page changes: python3 scripts/wiki_translations.py --diff -->
+<!-- Translated from Hoard-and-Other-Tools (English ae4115ca4712). When the English page changes: python3 scripts/wiki_translations.py --diff -->
 <p><sub><a href="Hoard-and-Other-Tools">English</a> · <a href="Hoardとほかのツール">日本語</a> · <b>한국어</b> · AI의 도움을 받아 영어판에서 번역한 페이지예요. 영어판과 내용이 다르면 영어판이 맞는 정보예요. 이상한 번역을 찾으면 <a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=translation.yml">번역 수정</a>으로 알려 주세요.</sub></p>
 
 VRChat 크리에이터가 쓰는 도구는 Hoard만 있는 게 아니에요. 자주 이야기되는 건 VRChat 공식 **Creator Companion**(VCC), **ALCOM**, **KonoAsset** 세 가지예요. 저마다 하는 일이 다르고, 여러 개를 함께 쓰는 사람도 많아요.
@@ -17,7 +17,7 @@ VRChat 크리에이터가 쓰는 도구는 Hoard만 있는 게 아니에요. 자
 | | Hoard | Creator Companion | ALCOM | KonoAsset |
 |---|---|---|---|---|
 | **무엇을 위한 도구인가** | 산 것: 목록으로 보여 주고, 다운로드하고, 최신으로 유지하고, 프로젝트에 넣기 | VRChat의 Unity 프로젝트와 그 패키지 | Creator Companion이 하는 일을, 더 빠르게, 더 많은 운영체제에서 | 다운로드한 에셋 정리 |
-| **스토어** | Booth, Gumroad, Jinxxy, Payhip, itch.io에서 가진 것을 내 계정으로 로그인해서, 또는 저장한 페이지에서 읽기 | 없음 | 없음 | BOOTH 링크로 상품 정보 채우기 |
+| **스토어** | Booth, Gumroad, Payhip, itch.io에서 가진 것을 내 계정으로 로그인해서, 또는 저장한 페이지에서 읽기(5.2.1부터 Jinxxy는 빠짐) | 없음 | 없음 | BOOTH 링크로 상품 정보 채우기 |
 | **다운로드와 업데이트** | 새것과 바뀐 것을 다운로드하고, 이전 버전도 남기기(Payhip 것은 목록만 보여 주고, 다운로드는 Payhip에서) | VPM 저장소의 패키지 | VPM 저장소의 패키지를, 한꺼번에, 변경 내역과 함께 | 없음: 다운로드한 것을 추가(끌어다 놓기, .zip은 압축 해제) |
 | **정리** | 태그(내 것과 제작자의 것), 종류, 공유할 수 있는 세트, 가격이 붙은 위시리스트, 접두어 검색 | 없음 | 없음 | 종류, 카테고리, 태그, 메모, 의존 관계, 맞는 아바타로 검색 |
 | **Unity 프로젝트** | 라이브러리의 상품을 넣어서 만들기(VRChat 템플릿, 또는 빈 프로젝트), 패키지와 저장소, 백업, Git 소스 관리 | 템플릿으로 만들기, 기존 프로젝트 추가, 마이그레이션, 백업, 패키지, 다른 사람의 저장소(2.1.0부터) | 템플릿으로 만들기(내 템플릿도, 1.1.0부터), 백업, Unity 버전 바꾸기, 마이그레이션, 패키지와 저장소 | 없음 |
