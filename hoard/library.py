@@ -983,6 +983,9 @@ def store_tags_from_pages(lib: "Library", store: str, fetch, progress=lambda m: 
     in your sets come first, those you've shared before the rest (_in_sets). A page is asked for delay seconds after
     the store's last (_wait_for_turn). enough(): stop before the next page, keeping those read. Returns how many
     products' pages were read."""
+    from .stores.policy import online
+    if not online(store):   # (a store Hoard no longer reaches, stores/policy.py: none of its pages are read)
+        return 0
     from .wishlists import ADULT_SAID_BY, TAGGED_STORES, LinkError, from_product_page
     if store not in TAGGED_STORES:
         return 0

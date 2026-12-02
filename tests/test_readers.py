@@ -878,8 +878,9 @@ class JinxxyGifts(IsolatedTestCase):
                 + "</body></html>")
         # 5.2.1: not read, named for Jinxxy or found to be its page (whether Jinxxy allows even that hasn't been said:
         # stores/policy.py); the page's reader is still there, for the day it may be
+        saved_from = "<!-- saved from url=(0031)https://jinxxy.com/my/inventory -->"   # (how it's told apart, unnamed)
         for named in ("jinxxy", None):
-            (result,) = library.import_saved_pages(config.DEFAULT_CONFIG, [("Inventory - Jinxxy.html", html)], named)
+            (result,) = library.import_saved_pages(config.DEFAULT_CONFIG, [("Inventory - Jinxxy.html", saved_from + html)], named)
             self.assertNotIn("items", result, named)
             self.assertIn("Jinxxy doesn't allow apps", result["error"], named)
 

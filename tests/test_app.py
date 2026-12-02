@@ -1570,8 +1570,8 @@ class Sync(IsolatedTestCase):
             if not job.state["running"]:
                 break
             time.sleep(0.05)
-        self.assertEqual(order, [("read", ("booth", "jinxxy"), True), ("download", ("booth", "jinxxy"))],
-                         "pages you imported by hand aren't overwritten")
+        self.assertEqual(order, [("read", ("booth",), True), ("download", ("booth",))],
+                         "pages you imported by hand aren't overwritten (and Jinxxy, which Hoard no longer reaches, left out)")
         self.assertFalse(job.state["sync"])
 
     def test_stop_between_reading_and_downloading(self):
@@ -2735,7 +2735,7 @@ class PayhipIsListedOnly(IsolatedTestCase):
                                  **pretend):
             for asked in ("all", ["payhip", "booth"], ["payhip"]):
                 downloader.cmd_sync(cfg, types.SimpleNamespace(store=asked, dry_run=False, only=None, headed=False))
-        self.assertEqual(synced, ["booth", "gumroad", "jinxxy", "itch", "booth"])
+        self.assertEqual(synced, ["booth", "gumroad", "itch", "booth"], "(nor Jinxxy, which Hoard no longer reaches: 5.2.1)")
         self.assertFalse(hasattr(downloader, "sync_payhip"))
 
     def test_refreshing_without_shops_opens_no_window(self):
@@ -3081,47 +3081,56 @@ class StoreTags(IsolatedTestCase):
 
     def test_a_few_at_a_time_kept_and_not_read_again(self):
         lib = library.Library(Path(tempfile.mkdtemp()) / "library.json")
-        lib.replace_store("jinxxy", [library.item("jinxxy", str(n), name=f"Paw {n}", creator="kitsu",
-                                                  page=f"https://jinxxy.com/kitsu/Paw{n}") for n in range(5)])
-        pages = {"/Paw0": ["Fox", "Quest"], "/Paw2": [], "/Paw3": ["Ears"]}
+        lib.replace_store("itch", [library.item("itch", str(n), name=f"Paw {n}", creator="kitsu",
+                                                page=f"https://kitsu.itch.io/paw{n}") for n in range(5)])
+        pages = {"/paw0": ["Fox", "Quest"], "/paw2": [], "/paw3": ["Ears"]}
         asked = []
 
         def fetch(url, hosts):
             asked.append(url)
             tags = next((v for k, v in pages.items() if url.endswith(k)), None)
-            return None if tags is None else ('<meta property="og:title" content="Paw">"tags":' + json.dumps(tags), "text/html")
-        self.assertEqual(library.store_tags_from_pages(lib, "jinxxy", fetch, limit=3), 2, "Paw 1 couldn't be reached")
+            links = ", ".join('<a href="/t">' + tag + '</a>' for tag in tags or [])
+            row = "<table><tr><td>Tags</td><td>" + links + "</td></tr></table>" if tags else ""
+            return None if tags is None else ('<meta property="og:title" content="Paw">' + row, "text/html")
+        self.assertEqual(library.store_tags_from_pages(lib, "itch", fetch, limit=3), 2, "Paw 1 couldn't be reached")
         got = {i["name"]: i.get("store_tags") for i in lib.data["items"]}
         self.assertEqual(got, {"Paw 0": ["fox", "quest"], "Paw 1": None, "Paw 2": [], "Paw 3": None, "Paw 4": None})
         asked.clear()
-        library.store_tags_from_pages(lib, "jinxxy", fetch, limit=3)
-        self.assertEqual([u.rsplit("/", 1)[1] for u in asked], ["Paw3", "Paw4", "Paw1"],
+        library.store_tags_from_pages(lib, "itch", fetch, limit=3)
+        self.assertEqual([u.rsplit("/", 1)[1] for u in asked], ["paw3", "paw4", "paw1"],
                          "only those not read yet, and the one that couldn't be read after the others")
         # read again from the store: each keeps its tags, and a reload keeps them too
-        lib.replace_store("jinxxy", [library.item("jinxxy", str(n), name=f"Paw {n}", creator="kitsu") for n in range(5)])
+        lib.replace_store("itch", [library.item("itch", str(n), name=f"Paw {n}", creator="kitsu") for n in range(5)])
         again = library.Library(lib.path)
         self.assertEqual({i["name"]: i.get("store_tags") for i in again.data["items"]}["Paw 3"], ["ears"])
         self.assertEqual(library.store_tags_from_pages(lib, "gumroad", fetch), 0, "Gumroad's pages show none")
+        # 5.2.1: none of a Jinxxy product's pages are read (stores/policy.py)
+        lib.replace_store("jinxxy", [library.item("jinxxy", "1", name="Tail", creator="kitsu", page="https://jinxxy.com/kitsu/Tail")])
+        asked.clear()
+        self.assertEqual(library.store_tags_from_pages(lib, "jinxxy", fetch), 0)
+        self.assertEqual(library.store_pages_waiting(lib, "jinxxy"), 0)
+        self.assertEqual(asked, [])
 
     def test_only_a_public_page_is_read(self):
-        """A Jinxxy item Hoard knows only by your inventory (no public page yet) isn't read, and so isn't marked as
-        having no tags: once a refresh finds its page, it's read. A page that can't be read never holds up the rest."""
+        """An itch.io product Hoard knows only by your download page (no public page yet) isn't read, and so isn't marked
+        as having no tags: once a refresh finds its page, it's read. A page that can't be read never holds up the rest."""
         lib = library.Library(Path(tempfile.mkdtemp()) / "library.json")
-        lib.replace_store("jinxxy", [library.item("jinxxy", "1", name="Paw", creator="kitsu", url="https://jinxxy.com/my/inventory/abc")]
-                          + [library.item("jinxxy", str(n), name=f"Gone {n}", creator="kitsu", page=f"https://jinxxy.com/kitsu/Gone{n}")
+        lib.replace_store("itch", [library.item("itch", "1", name="Paw", creator="kitsu", url="https://kitsu.itch.io/paw/download/abc")]
+                          + [library.item("itch", str(n), name=f"Gone {n}", creator="kitsu", page=f"https://kitsu.itch.io/Gone{n}")
                              for n in range(2, 5)]
-                          + [library.item("jinxxy", "9", name="Ears", creator="kitsu", page="https://jinxxy.com/kitsu/Ears")])
+                          + [library.item("itch", "9", name="Ears", creator="kitsu", page="https://kitsu.itch.io/Ears")])
         asked = []
 
         def fetch(url, hosts):
             asked.append(url.rsplit("/", 1)[1])
-            return ('<meta property="og:title" content="Ears">"tags":["ears"]', "text/html") if url.endswith("/Ears") else None
-        library.store_tags_from_pages(lib, "jinxxy", fetch, limit=3)
+            return ('<meta property="og:title" content="Ears"><table><tr><td>Tags</td><td><a href="/t">ears</a></td></tr></table>',
+                    "text/html") if url.endswith("/Ears") else None
+        library.store_tags_from_pages(lib, "itch", fetch, limit=3)
         first = list(asked)
         self.assertEqual(len(first), 3)
-        self.assertNotIn("abc", first, "never the inventory")
+        self.assertNotIn("abc", first, "never the download page")
         asked.clear()
-        library.store_tags_from_pages(lib, "jinxxy", fetch, limit=3)
+        library.store_tags_from_pages(lib, "itch", fetch, limit=3)
         untried = ({"Gone2", "Gone3", "Gone4", "Ears"} - set(first)).pop()
         self.assertEqual(asked[0], untried, "the one not tried yet before those that couldn't be read")
         self.assertEqual(next(i for i in lib.data["items"] if i["name"] == "Ears").get("store_tags"), ["ears"])
@@ -4469,7 +4478,7 @@ class WrongBehaviour(IsolatedTestCase):
         self.srv.cfg["gumroad"] = {**self.srv.cfg["gumroad"], "enabled": False}
         with mock.patch.object(self.srv.jobs, "start", lambda task, stores, **kw: started.append((task, stores, kw)) or "started"):
             self.assertEqual(self.call("POST", "/api/download", {"stores": ["booth", "gumroad", "jinxxy"]})[0], 202)
-            self.assertEqual(started[-1][1], ["booth", "jinxxy"])
+            self.assertEqual(started[-1][1], ["booth"], "(nor Jinxxy, which Hoard no longer reaches: 5.2.1)")
             self.call("POST", "/api/download", {"stores": ["gumroad"], "keys": ["gumroad:hoodie"]})
             self.assertEqual(started[-1][1], ["gumroad"], "a product you chose is downloaded, wherever it is")
             self.assertEqual(self.call("POST", "/api/check-updates", {"stores": ["gumroad"]}),
