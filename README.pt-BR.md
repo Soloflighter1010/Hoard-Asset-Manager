@@ -17,15 +17,17 @@
 </p>
 
 <p align="center"><b>Todos os assets que você comprou para seus avatares e os projetos que criou com eles, juntos na mesma pilha.</b><br>
-Guarde suas compras do Booth, Gumroad, Jinxxy, Payhip e itch.io em uma só biblioteca.
+Guarde suas compras do Booth, Gumroad, Payhip e itch.io, e seus próprios arquivos, em uma só biblioteca.
 Pesquise e filtre seus assets e gerencie os projetos que você cria com eles no Unity.</p>
 
 Você comprou aquele moletom. Foi no Booth ou no Gumroad? O criador lançou alguma atualização? Você ainda tem os
 arquivos?
 Com o Hoard, dá para descobrir tudo isso sem abrir quatro abas.
 
-- Na **Biblioteca**, veja tudo o que você tem no Booth, Gumroad, Jinxxy, Payhip e itch.io em uma só página. Dá
+- Na **Biblioteca**, veja tudo o que você tem no Booth, Gumroad, Payhip e itch.io em uma só página. Dá
   para pesquisar, filtrar e adicionar tags. O Hoard também identifica produtos que você tem em mais de uma loja.
+  (Desde a 5.2.1, o Hoard não acessa mais o Jinxxy: o que você já tem de lá continua na biblioteca, e as compras
+  novas você adiciona por conta própria. Veja [Jinxxy](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/Stores#jinxxy).)
 - Em **Downloads**, guarde cópias locais em pastas organizadas por loja, criador e produto
   (`<Store>/<Creator>/<Product>`). O Hoard mantém as cópias em dia quando os criadores atualizam os arquivos. No
   caso do Payhip, o Hoard lista as compras e você baixa os arquivos pela loja, como explicado mais adiante.
@@ -456,7 +458,7 @@ Quando uma loja está inacessível, o Hoard avisa e preserva a biblioteca e os d
 - **Encontrou uma falha?** Abra um
   [relatório de bug](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=bug_report.yml)
   e descreva o que você fez e o que aconteceu. Se o Hoard não estiver lendo os dados de uma loja corretamente,
-  execute `Hoard.bat debug <store>` ou `Hoard.bat probe jinxxy`. Confira o resultado antes de anexá-lo. Esses
+  execute `Hoard.bat debug <store>`. Confira o resultado antes de anexá-lo. Esses
   arquivos mostram suas compras, e as capturas de tela podem revelar o nome da sua conta.
 - **Tem uma ideia para facilitar o uso do Hoard?** Envie uma
   [sugestão de recurso](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=feature_request.yml).

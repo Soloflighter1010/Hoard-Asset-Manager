@@ -17,7 +17,7 @@
 </p>
 
 <p align="center"><b>구매한 아바타 에셋도, 그걸로 만드는 프로젝트도 전부 한곳에.</b><br>
-Booth, Gumroad, Jinxxy, Payhip, itch.io에서 구매한 것을 검색하고, 거르고, 보관할 수 있는 하나의 라이브러리로 모으고, 그걸로 만드는 Unity 프로젝트도 관리해요.</p>
+Booth, Gumroad, Payhip, itch.io에서 구매한 것과 직접 추가한 파일을 검색하고, 거르고, 보관할 수 있는 하나의 라이브러리로 모으고, 그걸로 만드는 Unity 프로젝트도 관리해요.</p>
 
 그 후드티, Booth에서 샀나요, Gumroad에서 샀나요? 제작자가 업데이트했나요? 파일은 아직 가지고 있나요?
 Hoard가 있으면 탭을 네 개나 열지 않아도 답을 알 수 있어요.
@@ -26,7 +26,7 @@ Hoard가 있으면 탭을 네 개나 열지 않아도 답을 알 수 있어요.
 >
 > 이 페이지는 영어 [README](README.md)의 번역이에요. 내용이 다르면 영어판이 맞는 정보예요. Hoard 앱도 한국어로 쓸 수 있어요(**설정 › 모양 › 언어**, 또는 처음 설정할 때 첫 화면에서 고를 수 있어요).
 
-- **라이브러리:** Booth, Gumroad, Jinxxy, Payhip, itch.io에서 가진 모든 것을 검색하고, 거르고, 태그를 붙일 수 있는 한 페이지에. 여러 스토어에서 가진 상품도 찾아내요.
+- **라이브러리:** Booth, Gumroad, Payhip, itch.io에서 가진 모든 것을 검색하고, 거르고, 태그를 붙일 수 있는 한 페이지에. 여러 스토어에서 가진 상품도 찾아내요. (5.2.1부터 Hoard는 Jinxxy에 접근하지 않아요. Jinxxy에서 받은 것은 그대로 남고, 새로 산 것은 직접 추가해요. [Jinxxy](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/스토어#jinxxy)를 보세요.)
 - **다운로드:** `<스토어>/<제작자>/<상품>`으로 깔끔하게 정리된 폴더에 로컬 사본을 저장하고, 제작자가 파일을 업데이트하면 최신으로 유지해요. (Payhip은 목록만 보여주고 다운로드하지 않아요. 아래를 보세요.)
 - **프로젝트:** Creator Companion, ALCOM과 같은 목록의 내 Unity 프로젝트. VRChat 템플릿으로 라이브러리의 상품을 넣어 만들고, 패키지를 업데이트하고, 백업하고, Git으로 기록을 남겨요.
 - 앱도, 로그인도, 태그도 하나뿐이고, 오프라인에서도 돼요.
@@ -248,7 +248,7 @@ Hoard에는 두 종류의 태그가 있어요:
 
 이슈와 토론은 한국어로 써도 괜찮아요.
 
-- **버그와 문제:** 문제를 찾았다면 무엇을 했고 무슨 일이 일어났는지 적어서 [버그 신고](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=bug_report.yml)를 열어 주세요. 스토어가 제대로 읽히지 않으면 `Hoard.bat debug <스토어>` 또는 `Hoard.bat probe jinxxy`를 실행해 출력을 첨부해 주세요. 단, 먼저 내용을 확인하세요. 이 파일에는 구매품이, 스크린숏에는 계정 이름이 보일 수 있어요.
+- **버그와 문제:** 문제를 찾았다면 무엇을 했고 무슨 일이 일어났는지 적어서 [버그 신고](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=bug_report.yml)를 열어 주세요. 스토어가 제대로 읽히지 않으면 `Hoard.bat debug <스토어>`를 실행해 출력을 첨부해 주세요. 단, 먼저 내용을 확인하세요. 이 파일에는 구매품이, 스크린숏에는 계정 이름이 보일 수 있어요.
 - **기능 요청:** 사용 흐름을 개선할 아이디어가 있다면 [기능 요청](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=feature_request.yml)을 열어 주세요.
 - **새 스토어:** 다른 플랫폼도 지원했으면 한다면 [스토어 지원 요청](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=storefront_integration.yml)을 보내 주세요.
 - **토론과 지원:** 일반적인 질문은 [Discussions](https://github.com/Soloflighter1010/Hoard-Asset-Manager/discussions)에 글을 올려 주세요.
