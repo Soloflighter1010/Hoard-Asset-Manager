@@ -58,7 +58,7 @@ another, just above its products.
 - **Make a set** in **Projects** makes one of the products a Unity project uses.
 - **Add products by link...**, in an open wishlist (from 5.1; from 5.2.0 on wishlists only, as a set is made from
   what's in your library): paste products' links on Booth, Gumroad,
-  Jinxxy, Payhip or itch.io, one a line. Hoard reads each one's page as anyone sees it (no sign-in is sent), from the
+  Payhip or itch.io, one a line (from 5.2.1, not Jinxxy's: Hoard no longer reads its pages). Hoard reads each one's page as anyone sees it (no sign-in is sent), from the
   store's own site, for its name, creator, price and picture, and adds it, owned or not. A link that isn't a
   product's page, or whose page can't be read, is left out, and Hoard says why. Payhip's pages are behind Cloudflare,
   which often refuses that plain request: those are read in Hoard's own browser for Payhip instead, as a task
@@ -101,13 +101,14 @@ under **Sets you added from a link** (5.2.0 beta 2; ones added before then stay 
   page and picture address. Not your library, your downloads, your tags or anything else of yours.
 - **Only public pages:** a product's store page in a shared set is its public page on the store (or, where Hoard
   doesn't know it, its creator's page), never one of yours, such as a Gumroad purchase's download page or your
-  Jinxxy inventory. Gumroad and Jinxxy products get their own page from your next refresh of that store. (Hoard
+  Jinxxy inventory. Gumroad products get their own page from your next refresh of the store. (Hoard
   4.2.0 put your Gumroad download pages in shared links: the viewer no longer shows them, but if you shared a set
   with Gumroad products from 4.2.0, delete those posts and share it again.)
 - **What's never in one:** your own products (**Local**) and hidden products, whether the hidden library is
   locked or not. Sharing says how many were left out.
-- **Pictures:** each product's picture loads from its store's own image host (Booth's, Gumroad's, Jinxxy's and so
-  on), so Hoard hosts nothing; one without a picture shows its initials, as in Hoard. Store pages are only links to
+- **Pictures:** each product's picture loads from its store's own image host (Booth's, Gumroad's and so on), so
+  Hoard hosts nothing; one without a picture shows its initials, as in Hoard. From 5.2.1 a Jinxxy product's picture
+  isn't shared or shown, since Hoard no longer reaches Jinxxy: it shows its initials. Store pages are only links to
   the stores' own websites.
 - **A long link from before 5.0** (`set.html#H1.…`, with the set itself after the `#`) still opens in the viewer,
   and in **Add a shared set...**, as does its code.
@@ -150,6 +151,7 @@ under **Sets you added from a link** (5.2.0 beta 2; ones added before then stay 
 You can make a set without Hoard on Hoard's website, at
 [hoard.furryup.link/set.html#new](https://hoard.furryup.link/set.html#new) (5.2.0). Give it a name and a note if
 you like, paste products' links on Booth, Gumroad, Jinxxy, Payhip or itch.io, one a line, and choose **Add them**.
+(The website only names a product from its link: it never reads a store's page.)
 
 - A web page can't read the stores' own pages, since they don't let other sites read them. So each product starts
   with what its link says (a Booth item's number, say, or the words in a Gumroad link), and you type its name and
@@ -187,7 +189,7 @@ for. The set viewer's and the set maker's **Open in Hoard** button is one.
 - **A long link:** a browser won't hand another program a link much longer than 2,000 characters, so a set made on
   the website with many products has no **Open in Hoard**. Copy its link and paste it into **Add a shared set...**.
 - **Send to Hoard**, a bookmark for your usual browser, sends the page you're on as one of these links: on a product's
-  page on Booth, Gumroad, Jinxxy, Payhip or itch.io, `hoard://add?link=` with that page; on a set shared from Hoard,
+  page on Booth, Gumroad, Payhip or itch.io, `hoard://add?link=` with that page; on a set shared from Hoard,
   `hoard://set/` with it. Anywhere else it says what it works on. Get it from
   [its page](https://hoard.furryup.link/send-to-hoard.html), where you drag it to your bookmarks bar, or under a
   wishlist's **Find more to add**, where **copy it** copies it. It sends only the page's address.
@@ -248,13 +250,14 @@ already in your library show as yours.
 
 - **Read my wishlists...** reads them from the stores you choose (only those you're signed in to are offered; sign
   in to the others in **Stores** first), each in its own signed-in window, as a refresh reads your library: Booth's loved items (all of them as one wishlist, and each list of them you made as one more),
-  each of your Gumroad wishlists, your Jinxxy wishlist, likes and each of your lists, and the wishlists in each Payhip
-  shop you've added. It runs as a task, in **Tasks**. A Payhip shop that shows its sign-in page instead of your
+  each of your Gumroad wishlists, and the wishlists in each Payhip shop you've added. (From 5.2.1 Hoard no longer
+  reads Jinxxy's: the ones it read before stay, as they were.) It runs as a task, in **Tasks**. A Payhip shop that shows its sign-in page instead of your
   wishlist is said, and its wishlist is kept as it was (5.2.0): sign in to Payhip on its row in **Stores**, or save
   that shop's wishlist page from your own browser and import it (below).
 - **Import saved wishlist pages...** reads wishlist pages you saved from your own browser instead (press Ctrl+S and
   save as "Webpage, Single File"), on your computer, with nothing sent anywhere. A long wishlist saved a page at a
-  time comes together as one. Save each Gumroad wishlist's or Jinxxy list's own page, not the page listing them.
+  time comes together as one. Save each Gumroad wishlist's own page, not the page listing them. (A saved Jinxxy
+  page isn't read from 5.2.1.)
 - Each time a wishlist is read again, it holds what the store's list does now, and a product whose price changed
   shows the new price with the old one struck through; one that's cheaper than before is marked (an arrow down,
   in gold), and one that costs more has an arrow up, and **Tasks** lists the cheaper ones. A name, note or picture you gave a wishlist stays.

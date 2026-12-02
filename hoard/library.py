@@ -189,6 +189,9 @@ def _prepare_import(cfg: dict, store: str | None, filename: str, text: str, trus
                              "Stores.")
     elif detected and detected != store:
         raise ValueError(f"that page is from {STORES[detected]['label']}, not {STORES[store]['label']}")
+    from .stores.policy import online, why   # (a store Hoard no longer reaches: whether even a saved page may be read
+    if not online(store):                     #  hasn't been said, so it isn't, stores/policy.py)
+        raise ValueError(why(store))
     if store not in IMPORTABLE:
         raise ValueError(f"{STORES[store]['label']} doesn't need importing; its refresh reads everything")
     base = source_url or IMPORT_BASES[store]
@@ -610,8 +613,12 @@ _FETCHING_LOCK = threading.Lock()
 def fetch_picture(url: str, referer: str, hosts: tuple[str, ...] | None = None) -> tuple[bytes, str] | None:
     """A picture from a store's image host (an item's, or one a set remembers), fetched once with the store's
     referrer and cached on disk: (its bytes, its type), or None. Given hosts, only from those, redirects included.
-    The same picture asked for again while it's being fetched waits for that fetch, and is then read from disk."""
+    The same picture asked for again while it's being fetched waits for that fetch, and is then read from disk. One on a
+    store Hoard no longer reaches (stores/policy.py) is only ever read from disk: saved before, it's still shown."""
     h = hashlib.sha1(url.encode(), usedforsecurity=False).hexdigest()
+    from .stores.policy import retired_url
+    if retired_url(url):
+        return _saved_picture(h)
     with _FETCHING_LOCK:
         one = _FETCHING.setdefault(h, threading.Lock())
     try:
@@ -621,6 +628,18 @@ def fetch_picture(url: str, referer: str, hosts: tuple[str, ...] | None = None) 
         with _FETCHING_LOCK:
             if not one.locked():
                 _FETCHING.pop(h, None)
+
+
+def _saved_picture(h: str) -> tuple[bytes, str] | None:
+    """A picture saved on disk (h: its address's hash), as fetch_picture saved it: (its bytes, its type), or None."""
+    for p in THUMB_DIR.glob(h + ".*"):
+        ctype = next((t for t, e in IMAGE_TYPES.items() if e == p.suffix.lstrip(".")), None)
+        if ctype:
+            try:
+                return p.read_bytes(), ctype
+            except OSError:
+                return None
+    return None
 
 
 def _fetch_picture(url: str, referer: str, hosts, h: str) -> tuple[bytes, str] | None:
@@ -947,7 +966,8 @@ def store_pages_waiting(lib: "Library", store: str) -> int:
     """How many of the store's products' pages are still to be read, not counting those that couldn't be read this
     run (they're tried again with the store's next refresh)."""
     from .wishlists import TAGGED_STORES
-    if store not in TAGGED_STORES:
+    from .stores.policy import online
+    if store not in TAGGED_STORES or not online(store):   # (one Hoard no longer reaches: none are read)
         return 0
     return sum(1 for key, *_ in _pages_waiting(lib, store) if not _TAG_PAGE_FAILS.get(key))
 
@@ -963,6 +983,9 @@ def store_tags_from_pages(lib: "Library", store: str, fetch, progress=lambda m: 
     in your sets come first, those you've shared before the rest (_in_sets). A page is asked for delay seconds after
     the store's last (_wait_for_turn). enough(): stop before the next page, keeping those read. Returns how many
     products' pages were read."""
+    from .stores.policy import online
+    if not online(store):   # (a store Hoard no longer reaches, stores/policy.py: none of its pages are read)
+        return 0
     from .wishlists import ADULT_SAID_BY, TAGGED_STORES, LinkError, from_product_page
     if store not in TAGGED_STORES:
         return 0

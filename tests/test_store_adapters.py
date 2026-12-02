@@ -11,6 +11,7 @@ from unittest import mock
 from tests.isolation import IsolatedTestCase
 from tests.test_packages import BROWSER
 from hoard import config, downloader, library, storage
+from hoard.stores.base import RetiredStore
 from hoard.common import Cancelled, NotLoggedIn
 from hoard.paths import data_dir
 from hoard.stores import adapters, health
@@ -147,6 +148,10 @@ class Recordings(IsolatedTestCase):
                         expected = json.loads((folder / "expected.json").read_text())
                         html = (folder / "library.html").read_text()
                         cfg = copy.deepcopy(config.DEFAULT_CONFIG)
+                        if not adapter.online:   # (a store Hoard no longer reaches: its recording isn't read, 5.2.1)
+                            with self.assertRaises(RetiredStore):
+                                adapter.read_saved(None, cfg, {"base": expected["url"], **expected})
+                            continue
                         if key == "gumroad":
                             # Gumroad returns this HTML to its request API; no live account is needed.
                             response = SimpleNamespace(url=expected["url"], ok=True, text=lambda: html)

@@ -6,11 +6,14 @@ const STORE_ORDER = ["booth", "gumroad", "jinxxy", "payhip", "itch"];
 const shown = s => (DATA.enabled || {})[s] !== false;   // stores you don't use (Settings, or setup) are hidden
 // The stores shown, in the page's order.
 const usedStores = () => STORE_ORDER.filter(shown);
+// A store Hoard no longer reaches (5.2.1: hoard/stores/policy.py), and why: its products stay, managed by hand. The
+// server says which; Jinxxy, for before it has.
+const retired = s => (DATA.retired || { jinxxy: true })[s] ? (DATA.retired || {})[s] || true : "";
 // The stores you can import saved pages for, and the ones Hoard downloads from (Payhip is only read). The server
-// says which; these are the same, for before it has.
-const importable = s => (DATA.importable || ["booth", "jinxxy", "payhip", "itch"]).includes(s);
+// says which; these are the same, for before it has. Neither is a store Hoard no longer reaches.
+const importable = s => (DATA.importable || ["booth", "payhip", "itch"]).includes(s) && !retired(s);
 // Whether Hoard downloads from a store.
-const downloadable = s => (DATA.downloadable || ["booth", "gumroad", "jinxxy", "itch"]).includes(s);
+const downloadable = s => (DATA.downloadable || ["booth", "gumroad", "itch"]).includes(s) && !retired(s);
 let importStore = null, importing = null;
 const state = { view: "library", q: "", store: "", set: "", tags: new Set(), creator: "", sort: "name", allTags: false, creatorFind: "", copies: null, disk: "", fresh: false, ptype: "" };
 // Downloaded, or not yet (issue #17): "yes", "no", or "" for both
@@ -142,6 +145,7 @@ function renderStores() {
   $("#storeRows").innerHTML = usedStores().map(s => {
     const info = DATA.stores[s] || {};
     const busy = job.running;
+    if (retired(s)) return retiredRow(s, info);   // (no sign-in, reading or downloading: why, and its products kept)
     // Sign in or Sign out, whichever applies (itch.io's sign-in is its API key)
     const signedIn = s === "itch" ? !!DATA.itch_key : !!(DATA.signed_in || {})[s];
     const meta = (info.updated ? `${plural(info.count, "item", "items")}, ${info.source === "import" ? "imported" : "refreshed"} ${ago(info.updated)}` : "Not refreshed yet")
@@ -177,6 +181,18 @@ function renderStores() {
   $("#menuDot").hidden = $("#warnDot").hidden;   // (Stores is in the Menu)
   showSpots();   // (what's new here, after an update: issue #244)
 }
+// A store Hoard no longer reaches, in Stores (5.2.1): why, how many of its products Hoard keeps, and its own site,
+// which opens in your browser, to download from by hand. Nothing to sign in to, read or download here.
+function retiredRow(s, info) {
+  const kept = info.count ? tr(info.count === 1 ? "1 product kept from before." : "{0} products kept from before.", info.count) : "";
+  return `<div class="store-row retired" data-retired="${s}"><span class="nm"><span class="dot ${s}"></span>${label(s)}</span>` +
+    `<span class="meta">${esc(tr("Managed by hand"))}${kept ? ` · ${esc(kept)}` : ""}</span>` +
+    `<span class="btns"><a class="ghost sm" href="${esc(safeUrl(RETIRED_SITES[s]) || "#")}" target="_blank" rel="noopener noreferrer">` +
+    `${esc(tr("Open {0}", label(s)))}<span class="visually-hidden"> ${esc(tr("(opens in your browser)"))}</span></a></span>` +
+    `<span class="err info">${esc(typeof retired(s) === "string" ? tr(retired(s)) : "")}</span></div>`;
+}
+// A retired store's own site, to open in your browser (never by Hoard).
+const RETIRED_SITES = { jinxxy: "https://jinxxy.com/my/inventory" };
 // Health is made from bounded server categories. Use text nodes for every displayed value.
 function renderStoreHealth() {
   const operations = { library: tr("Library"), wishlists: tr("Wishlists"), list_files: tr("Files"),
@@ -185,6 +201,7 @@ function renderStoreHealth() {
     network: tr("The store could not be reached."), layout: tr("The store page could not be read."),
     empty: tr("The store returned no items; the previous library was kept."), partial: tr("Some items could not be read or downloaded.") };
   for (const [index, store] of usedStores().entries()) {
+    if (retired(store)) continue;   // (never read now: nothing to say)
     const row = $("#storeRows").children[index], health = (DATA.store_health || {})[store] || {};
     const readings = Object.entries(health.operations || {});
     const success = readings.map(([, info]) => info.last_success).filter(Boolean).sort().pop();
@@ -412,6 +429,7 @@ function showDetail(a, focus = true) {
     `<div class="actions">${main}</div>` +
     `<p class="copy">${onDisk(a) ? `<span class="ondisk">On disk${a.update ? ", with an update" : ""}</span>`
       : downloadable(a.store) ? `<span class="muted">Not downloaded yet. Hoard keeps the copy in your downloads folder.</span>`
+      : retired(a.store) ? `<span class="muted">${esc(tr("Hoard no longer reads or downloads from {0}. Download it on {0} in your own browser, and add its files to Local.", store))}</span>`
       : `<span class="muted">Hoard lists what you own on ${store}, and doesn't download it: get the files on ${store}.</span>`}</p>` +
     shopNote(a) +
     (links ? `<div class="actions links">${links}</div>` : "") +
@@ -986,10 +1004,11 @@ const SETUP_VIEWS = {
     ${st.browser.note ? `<p class="muted">${esc(st.browser.note)}</p>` : ""}`,
   stores: st => `<h2 id="setupTitle">Which stores have you bought from?</h2>
     <p>Hoard only shows and reads the stores you pick. You can change this later in Settings.</p>
-    <div class="storepick">${STORE_ORDER.map(s => `<label><input type="checkbox" data-pick="${s}"${setupPicked(st, s) ? " checked" : ""}>
+    <div class="storepick">${STORE_ORDER.filter(s => !st.stores[s].retired).map(s => `<label><input type="checkbox" data-pick="${s}"${setupPicked(st, s) ? " checked" : ""}>
       <span class="dot ${s}"></span>${esc(st.stores[s].label)}</label>`).join("")}</div>
     <p class="muted">Hoard lists what you own on each of them, and keeps copies from all but Payhip: for Payhip, it lists
-      what you bought and where to download it, and you download it from Payhip yourself.</p>`,
+      what you bought and where to download it, and you download it from Payhip yourself.</p>
+    ${STORE_ORDER.filter(s => st.stores[s].retired).map(s => `<p class="muted retired-pick" data-retired="${s}"><span class="dot ${s}"></span>${esc(tr(st.stores[s].retired))}</p>`).join("")}`,
   payhip: st => `<h2 id="setupTitle">Your Payhip shops</h2>
     <p>Payhip keeps your purchases in each shop you bought from, not in one library. Add each shop's address, one per line.
       It's in your purchase email: a shop's own address such as <code>myshop.store</code>, or <code>payhip.com/ShopName</code>.</p>
@@ -999,7 +1018,7 @@ const SETUP_VIEWS = {
       page adds that shop for you too.</p>`,
   signin: st => `<h2 id="setupTitle">Sign in to your stores</h2>
     <p>Each store opens in Hoard's own window. Sign in there as usual, then close the window, and Hoard reads what you own.</p>
-    ${STORE_ORDER.filter(s => st.stores[s].enabled).map(s => `<div class="signrow"><span class="who"><span class="dot ${s}"></span>${esc(st.stores[s].label)}</span>
+    ${STORE_ORDER.filter(s => st.stores[s].enabled && !st.stores[s].retired).map(s => `<div class="signrow"><span class="who"><span class="dot ${s}"></span>${esc(st.stores[s].label)}</span>
       <span class="state${st.stores[s].signed_in ? " ok" : ""}">${st.stores[s].signed_in ? "Signed in" : "Not signed in yet"}</span>
       <button class="ghost sm" data-signin="${s}">${s === "itch" ? (st.stores[s].signed_in ? "Change API key" : "Add API key") : st.stores[s].signed_in ? "Sign in again" : "Sign in"}</button></div>`).join("")
       || `<p class="muted">You haven't picked any stores. Go back a step to choose some.</p>`}
@@ -1263,7 +1282,7 @@ function wireSetup() {
         await apiPost("/api/setup/done", { done: true });
         closeSetup();
         await load();
-        const on = STORE_ORDER.filter(s => SETUP.st.stores[s].enabled);
+        const on = STORE_ORDER.filter(s => SETUP.st.stores[s].enabled && !SETUP.st.stores[s].retired);
         if (on.length) await runJob("/api/refresh", on, true);
         if (SETUP.kono && SETUP.konoLocal && !await featureNeeded("local")) SETUP.kono = "";   // (Local off: not brought in)
         if (SETUP.kono) {   // (queued after reading the stores, so what's in your library is matched)
@@ -1696,8 +1715,8 @@ viewListen("library", $("#sort"), "change", e => { state.sort = e.target.value; 
 viewListen("library", $("#creatorFind"), "input", e => { state.creatorFind = e.target.value; render(); });
 viewListen("library", $("#moreTags"), "click", () => { state.allTags = !state.allTags; render(); });
 viewListen("library", $("#storesBtn"), "click", () => openStores());
-viewListen("library", $("#refreshAll"), "click", () => runJob("/api/refresh", usedStores(), true));
-viewListen("library", $("#quickRefresh"), "click", () => runJob("/api/refresh", usedStores(), true, { quick: true }));
+viewListen("library", $("#refreshAll"), "click", () => runJob("/api/refresh", usedStores().filter(s => !retired(s)), true));
+viewListen("library", $("#quickRefresh"), "click", () => runJob("/api/refresh", usedStores().filter(s => !retired(s)), true, { quick: true }));
 viewListen("library", $("#downloadAll"), "click", () => downloadNew(usedStores().filter(downloadable)));
 viewListen("library", $("#signOutAll"), "click", async () => {
   if (await ask("Sign out of every store? Hoard signs out on each store's side where it can, then deletes all its saved sign-ins. Your library list stays.", "Sign out of all", true)) runJob("/api/logout", ["all"]);

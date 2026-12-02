@@ -121,6 +121,10 @@ def post_api_refresh(self, path, body, query):
     if path in ("/api/download", "/api/check-updates") and stores and not any(s in app.DOWNLOADABLE for s in stores):
         return self._json({"error": "Hoard lists what you own on Payhip, and doesn't download from it. Open the "
                                     "product's download page from its details, and download it there."}, 400)
+    from ..stores import policy   # (a store Hoard no longer reaches is left out, and asked for alone, refused: why)
+    if stores and not policy.online_stores(stores) and path != "/api/logout":   # (signing out of one only deletes
+        return self._json({"error": policy.why(stores[0]), "retired": stores[0]}, 400)   # its sign-in here)
+    stores = stores if path == "/api/logout" else policy.online_stores(stores)
     if not stores:
         return self._json({"error": "No stores are switched on in Settings." if path == "/api/sync" or bulk else "Unknown store."}, 400)
     task = {"/api/login": "login", "/api/logout": "logout", "/api/download": "download",

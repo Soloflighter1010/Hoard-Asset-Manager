@@ -474,8 +474,9 @@ class TheOtherPages(IsolatedTestCase):
 
     def test_how_it_works_covers_every_store_and_step(self):
         page = (SITE / "how-it-works.html").read_text("utf-8")
-        for store in ("booth", "gumroad", "jinxxy", "payhip", "itch"):
+        for store in ("booth", "gumroad", "payhip", "itch"):   # (not Jinxxy, which Hoard no longer reaches: 5.2.1)
             self.assertIn(f'class="store {store}"', page)
+        self.assertNotIn('class="store jinxxy"', page)
         steps = re.findall(r"<li>\s*<h3>([^<]+)</h3>", page)
         self.assertEqual(len(steps), 7, steps)
         self.assertIn("It looks after your projects", steps)

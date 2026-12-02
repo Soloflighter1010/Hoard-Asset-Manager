@@ -22,7 +22,7 @@ hoard/                 the app (python -m hoard); each piece of code exists once
   browser.py           store sign-ins and the store browser
   tags.py              your tags
   library.py           the library list and shared import orchestration
-  stores/              one store adapter each, capabilities and health (STORES.md)
+  stores/              one store adapter each, capabilities and health; policy.py, the stores Hoard no longer reaches (STORES.md)
   downloader.py        shared transfers, download records, catalog files and verification
   scheduler.py         owned workers, priority, progress and restart checkpoints (SCHEDULER.md)
   downloads.py         the Downloads view's index of what's on disk
@@ -123,7 +123,7 @@ all in `browser.py`):
 - `sign_out()` asks the store to end the session (Gumroad's `/logout`, or the store's own sign-out
   control via `SIGN_OUT_JS`), deletes the store's profile, checks no other profile holds its cookies,
   and returns a sentence saying what happened.
-- Only store cookies are ever copied out of the browser (Gumroad, Booth and Jinxxy downloads use them for
+- Only store cookies are ever copied out of the browser (Gumroad and Booth downloads use them for
   resumable HTTP), and those copies are cleared when the run ends.
 
 ## Reading stores
@@ -132,12 +132,12 @@ all in `browser.py`):
 |---|---|---|
 | Gumroad | The library page's embedded Inertia data (`data-page` JSON), 15 purchases a page, archived ones read separately | The most dependable reader; the data shapes follow Gumroad's open-source code |
 | Booth | `BOOTH_JS` reads each card on `accounts.booth.pm/library`, `/library/gifts` and `/library/free_downloads`, page by page | Files come from the download-button placeholders' `data-href` (`test=downloadable`). They redirect to a short-lived address; if Booth refuses the direct request, `booth_fetch` downloads that file through the browser (and, refused twice running, the rest of the run); a dropped connection is retried directly. The reader and the downloader page through the library with the same `library.booth_cards` |
-| Jinxxy | `JX_CARDS_JS` reads the inventory cards, scrolling and clicking "load more" until nothing new appears | No buyer API. Card text skips buttons, menus and screen-reader labels |
+| Jinxxy | Retired in 5.2.1: never read (see STORES.md, Retired stores). Before, `JX_CARDS_JS` read the inventory cards | Jinxxy doesn't allow apps to reach its customers' accounts |
 | Payhip | Purchases live in each shop (`<shop>/b-account`, often on the shop's own domain). `PAYHIP_SHOP_JS` reads each shop listed in settings (`payhip.shops`), crediting each card to the shop its link is in; on a creator's own shop (its menu's Creator/Customer switch leads back to the page) the cards are their purchases from everywhere, with no creator on them, so they're left as Unknown creator (issue #25). `config.apply_store_sites` adds the listed shops to Payhip's trusted sites | Read only: Hoard lists Payhip purchases and never downloads them (`DOWNLOADABLE` leaves it out). Payhip shows automated browsers a bot check, so a refresh uses a visible window and waits for the user to complete it; most people import each shop's saved pages instead |
 | itch.io | Its API (`itch.py`), with an API key kept by `vault.py` (DPAPI, the Keychain or the Secret Service), since its website stops automated browsers with a Cloudflare check: `/profile/owned-keys`, then `/games/<id>/uploads` and `/uploads/<id>/download` per project. The key is sent only to `api.itch.io` (egress keeps it off the file hosts). For imports, `ITCH_JS` reads `itch.io/my-purchases` by its addresses rather than its layout: a project is `<creator>.itch.io/<project>`, and one you own has a download page, `<creator>.itch.io/<project>/download/<key>`. Items are known by itch.io's project number, from the API or a saved page alike | `KEY_FORMAT` checks a pasted key before it's sent anywhere; `POST /api/itch-key` checks it with itch.io (`/profile`) before keeping it. Game builds are files whose `traits` include an operating system |
 
 The readers are JavaScript strings evaluated inside the store page, so they see what the user sees.
-When a store changes its layout, the `debug <store>` and `probe jinxxy` commands save the
+When a store changes its layout, the `debug <store>` command saves the
 page, its links and what the reader found, which is usually enough to fix a reader.
 
 **Importing saved pages** (`import_saved_pages` in `library.py`): the user saves store pages from their
@@ -381,7 +381,7 @@ Wishlists are sets of kind `wishlist` in `sets.json`; the page shows them, with 
   `state.creator` as the page does, plus a price range (in one currency); `wishScope()` starts them again on the way
   into or out of one. The page's sort orders its two groups (`WISH_SORTS`; Recently added keeps the store's order).
 - **Add products by link** (`/api/sets`, `add-links`, at most 30): `wishlists.from_product_page()` takes only a
-  product's page on Booth, Gumroad, Jinxxy, Payhip or itch.io (`LINK_HOSTS`) and reads it through
+  product's page on Booth, Gumroad, Payhip or itch.io (`LINK_HOSTS`; a Jinxxy link is refused, 5.2.1) and reads it through
   `server.read_store_page()`, which is `fetch_public` held to that store's hosts, redirects included, sending no
   sign-in. Booth's item JSON (`booth.pm/<lang>/items/<id>.json`) gives a Booth product; other pages give it from
   their schema.org Product (JSON-LD) or their Open Graph tags. `SetStore.add_products()` keeps what's read through

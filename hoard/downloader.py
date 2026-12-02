@@ -1978,7 +1978,8 @@ def cmd_sync(cfg: dict, args) -> None:
     previous.set_keep(cfg.get("keep_previous", 1))   # what an update replaces is kept (hoard/previous.py)
     report = Report(retries=download_retries(cfg))
     asked = list(DOWNLOADABLE) if args.store == "all" else ([args.store] if isinstance(args.store, str) else list(args.store))
-    stores = [s for s in asked if s in DOWNLOADABLE]   # Payhip is read, never downloaded from
+    from .stores.policy import online   # (Payhip is read, never downloaded from; a store Hoard no longer reaches, never)
+    stores = [s for s in asked if s in DOWNLOADABLE and online(s)]
     from .stores import adapters
     syncers = {key: a.transfer for key, a in adapters().items() if a.downloads}
     try:

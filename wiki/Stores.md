@@ -1,5 +1,6 @@
-Hoard reads your purchases from **Booth**, **Gumroad**, **Jinxxy**, **Payhip** and **itch.io**, signed in as you
-or from pages you save yourself, and keeps copies of your files from all of them but Payhip. Everything here
+Hoard reads your purchases from **Booth**, **Gumroad**, **Payhip** and **itch.io**, signed in as you or from pages
+you save yourself, and keeps copies of your files from all of them but Payhip. From 5.2.1, Hoard no longer reaches
+**Jinxxy**: what you buy there, you add by hand (see [Jinxxy](#jinxxy)). Everything here
 happens in the **Stores** panel (in the **Menu**, top right).
 
 ## The Stores panel
@@ -10,7 +11,7 @@ Each store you use has a row:
 - **Refresh** reads what you've bought. Nothing is downloaded.
 - **Download** keeps local copies of everything new from that store. See [Downloads](Downloads). Payhip has
   none: Hoard lists what you bought there, and you download it from Payhip (see [Payhip](#payhip)).
-- **Import pages** (Booth, Jinxxy, Payhip and itch.io) adds library pages you saved from your usual browser,
+- **Import pages** (Booth, Payhip and itch.io) adds library pages you saved from your usual browser,
   any number at once: for when a store blocks the automatic refresh, or you'd rather not sign in. See
   [Importing saved pages](#importing-saved-pages).
 - **Sign out** signs you out of that store in Hoard.
@@ -20,7 +21,7 @@ right in the Library, outside the panel) does both in one go: it reads what you 
 
 **Quick refresh** (5.2.0 beta 4) looks for what's new without reading every page. It reads only the start of each
 library: the first 2 pages, or the first 50 products, whichever is fewer. Each listing counts on its own, such as
-Booth's gifts, each Payhip shop or Jinxxy's Gifts tab. Then it reads the start of the wishlists you keep from those
+Booth's gifts or each Payhip shop. Then it reads the start of the wishlists you keep from those
 stores the same way. A store whose wishlists you've never read isn't started on. What it doesn't reach stays as it
 was, so it never takes a product out of your library or a wishlist: only **Refresh** does that, when a product is
 gone from the store. It's a task of its own in Tasks, **Quick refresh**.
@@ -94,20 +95,23 @@ person to sign in on this computer never sees what you bought. Your downloaded f
 
 ## Jinxxy
 
-- Hoard reads your inventory, then downloads each file by clicking its download button in the browser,
-  because that's the only way Jinxxy hands files out.
-- Each product's public page (what a [set you share](Sets#sharing-a-set) links to) comes from what your inventory
-  page loads about each item as it shows it, so a refresh no longer opens each item's own page (5.2.0 beta 4).
-  Only an item that data leaves out is opened, once, at most 150 in one refresh, with the usual pause between
-  pages; a page it found is kept.
-- **Gifts:** a refresh also reads your inventory's **Gifts** tab. A gift is marked as one in your library (wrapped
-  until you first open it), its details say who sent it, and a gift that's only on the Gifts tab is added too
-  (5.2.0 beta 4). A page saved from the Gifts tab can be imported as well.
-- Jinxxy shows its own banner where a product has no picture. Hoard doesn't keep that banner as the
-  product's picture.
-- Hoard never sends Jinxxy more than 120 requests a minute, the limit Jinxxy's API sets for creators: the requests
-  its pages make themselves are counted too, and when a minute's are used up, Hoard waits (and says so) before the
-  next page or file (5.2.0 beta 2).
+From 5.2.1, Hoard no longer reaches Jinxxy at all. Asked for permission, Jinxxy said that automated access to its
+customers' accounts, including reading their inventory, scheduled checks and automated downloads, isn't allowed on
+Jinxxy. So Hoard doesn't sign in to it, read your inventory, gifts or wishlists, read a product's page or picture, or
+download or check files there, from the app, the command line or the routine check. Hoard's saved Jinxxy sign-in is
+deleted on your computer when 5.2.1 first starts. Jinxxy itself isn't told, so sign out on its website if you want
+that session ended too.
+
+What you have from Jinxxy stays, as it was: its products in your library, their downloaded files, your tags, sets,
+projects and the pictures Hoard saved. In **Stores**, Jinxxy's row says **Managed by hand**, with **Open Jinxxy** to go
+to your inventory in your own browser. To add something new from Jinxxy:
+
+1. Download it on [jinxxy.com](https://jinxxy.com/my/inventory) in your usual browser.
+2. Add its files to **Local** (**Add to Local**, or drop them in the Local sync folder: see
+   [Your own packages](Your-Own-Packages)).
+
+Hoard then keeps it with everything else, in your projects too. It doesn't check Jinxxy for updates: download a newer
+version the same way when a creator tells you there is one.
 
 ## Payhip
 

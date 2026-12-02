@@ -376,7 +376,7 @@ class AccessKey(IsolatedTestCase):
                     break
                 page.wait_for_timeout(100)
         self.assertEqual(started, [("download", ["booth"], [rusk]), ("check-updates", ["booth"], [rusk]),
-                                   ("check-updates", list(server.STORES), None)])
+                                   ("check-updates", [s for s in server.STORES if s != "jinxxy"], None)])   # (5.2.1)
         self.assertEqual(refused, [])
         page.close()   # (left open, it carried on beside the tests after it)
 
@@ -1378,6 +1378,39 @@ class StackingAcrossStores(IsolatedTestCase):
         again.get_by_role("button", name="Show it with its copies again").click()
         page.wait_for_function("() => document.querySelectorAll('.slot').length === 4")
         self.assertEqual(MarkStore().load()["apart"], set())
+        page.close()
+
+    def test_jinxxy_is_managed_by_hand(self):
+        """5.2.1: Hoard no longer reaches Jinxxy (hoard/stores/policy.py). Its products and downloads stay, shown as
+        ever; Stores says why, with nothing to sign in to, read or download, only Jinxxy's own site to open in your
+        browser; a Jinxxy product's details offer no Download, and its download no Check for updates."""
+        page = self.browser.new_page()
+        errors = []
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        goto(page, self.srv.entry_url())
+        page.get_by_text("Hoodie").first.wait_for()
+        menu(page, "#storesBtn")
+        row = page.locator('#storeRows [data-retired="jinxxy"]')
+        row.wait_for()
+        self.assertIn("Managed by hand", row.inner_text())
+        self.assertIn("Jinxxy doesn't allow apps", row.inner_text())
+        self.assertEqual(row.locator("button").count(), 0, "nothing to sign in to, read or download")
+        self.assertEqual(row.locator("a").get_attribute("href"), "https://jinxxy.com/my/inventory")
+        self.assertEqual(row.locator("a").get_attribute("target"), "_blank", "in your own browser")
+        gumroad = page.locator("#storeRows .store-row", has_text="Gumroad")
+        self.assertEqual(gumroad.locator("[data-refresh]").count(), 1, "the others as before")
+        page.keyboard.press("Escape")
+        page.locator(".slot", has_text="Someone Else").click()   # (Jinxxy's own hoodie: downloaded before)
+        detail = page.locator("#detail")
+        detail.get_by_text("Show in Downloads").wait_for()
+        self.assertEqual(detail.locator('[data-act="download"]').count(), 0)
+        page.click("#detail .x")
+        page.click("nav.apptabs a[href='/downloads']")
+        page.wait_for_url("**/downloads**")
+        page.locator(".slot", has_text="Someone Else").click()
+        detail.get_by_text("Hoard no longer checks Jinxxy for updates").wait_for()
+        self.assertEqual(detail.locator('[data-act="check-one"], [data-act="more"]').count(), 0)
+        self.assertEqual(errors, [])
         page.close()
 
     def test_the_sort_stays(self):
@@ -3523,7 +3556,7 @@ class WindowsTabsAndTasks(IsolatedTestCase):
         dialog = page.locator("#askDialog[open]")
         dialog.wait_for()
         self.assertRegex(dialog.inner_text(),   # (the list in the language's own way: Intl.ListFormat)
-                         r"Sync reads what you own on Booth, Gumroad, Jinxxy, Payhip,? and itch\.io, then downloads anything new\.")
+                         r"Sync reads what you own on Booth, Gumroad, Payhip,? and itch\.io, then downloads anything new\.")
         dialog.locator('button[value="no"]').click()
         page.wait_for_timeout(200)
         self.assertEqual(asked, [], "Cancel: no sync")

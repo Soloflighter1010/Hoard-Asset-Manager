@@ -111,7 +111,7 @@ Stores change their websites, and a reader can stop working until Hoard is updat
 1. Check you're on the [latest version](https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases/latest).
 2. Meanwhile, you can usually import pages you saved yourself: see
    [Stores](Stores#importing-saved-pages).
-3. Run `hoard-cli debug <store>` (or `hoard-cli probe jinxxy`). It saves the library page and a summary of what
+3. Run `hoard-cli debug <store>`. It saves the library page and a summary of what
    Hoard read into the `debug` folder in Hoard's app-data folder, with personal details removed.
 4. [Open an issue](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues) and attach it, **after reading
    it**: it still shows what you've bought, and GitHub issues are public.
@@ -262,7 +262,7 @@ The easiest way is to let Hoard prepare the technical details for you:
 3. Read the report preview, then save it. Hoard builds the ZIP on your computer and sanitizes it before it is exported; nothing is uploaded automatically.
 4. [Open an issue](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues) and attach the ZIP. It is still a public issue, so review the ZIP yourself before sharing it.
 
-The older `hoard-cli debug <store>` and `hoard-cli probe jinxxy` commands are still available when a maintainer asks for deeper troubleshooting.
+The older `hoard-cli debug <store>` command is still available when a maintainer asks for deeper troubleshooting.
 
 Found a security problem? Report it privately instead: see
 [Security and privacy](Security-and-Privacy#reporting-a-security-problem).

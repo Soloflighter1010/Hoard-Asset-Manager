@@ -79,9 +79,13 @@ def _product_link(query: str) -> str:
     if len(links) != 1 or len(pairs) != 1:
         raise Refused("That link doesn't name one product to add. It needs ?link= and a product's page on a store.")
     try:
-        return product_page_link(links[0])[1]
+        store, page = product_page_link(links[0])
     except LinkError:
-        raise Refused("That link's product isn't a product's page on Booth, Gumroad, Jinxxy, Payhip or itch.io.") from None
+        raise Refused("That link's product isn't a product's page on Booth, Gumroad, Payhip or itch.io.") from None
+    from .stores.policy import online, why
+    if not online(store):   # (a store Hoard no longer reaches: its page would never be read, stores/policy.py)
+        raise Refused(why(store))
+    return page
 
 
 def _product_key(store: str, id_: str) -> str:

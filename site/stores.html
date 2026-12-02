@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Hoard and your store</title>
-  <meta name="description" content="How Hoard works with Jinxxy, Gumroad, Payhip, itch.io and Booth: what it does on each store, what it never does, how it protects accounts and servers, and our request for a customer API.">
+  <meta name="description" content="How Hoard works with Gumroad, Payhip, itch.io and Booth: what it does on each store, what it never does, how it protects accounts and servers, and our request for a customer API. Hoard no longer reaches Jinxxy.">
   <meta property="og:site_name" content="Hoard">
   <meta property="og:title" content="Hoard and your store">
-  <meta property="og:description" content="How Hoard works with Jinxxy, Gumroad, Payhip, itch.io and Booth: what it does on each store, what it never does, how it protects accounts and servers, and our request for a customer API.">
+  <meta property="og:description" content="How Hoard works with Gumroad, Payhip, itch.io and Booth: what it does on each store, what it never does, how it protects accounts and servers, and our request for a customer API. Hoard no longer reaches Jinxxy.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://hoard.furryup.link/stores.html">
   <meta property="og:image" content="https://hoard.furryup.link/img/social-stores.jpg">
@@ -128,8 +128,7 @@
       <table class="cards">
         <thead><tr><th scope="col">Store</th><th scope="col">Signing in</th><th scope="col">Reading the library</th><th scope="col">Getting files</th></tr></thead>
         <tbody>
-          <tr><th scope="row">Jinxxy</th><td data-label="Signing in">Jinxxy's own sign-in page</td><td data-label="Reading the library">The customer's inventory page, and each item's own page once (for the link to its public product page)<br><a class="src" href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/blob/6f2dd811564ef22bb0f49394bac248119c031a89/hoard/library.py#L470-L474" title="Each item's product page, read once"><code>library.py</code> L470–474</a></td>
-            <td data-label="Getting files">Clicks each product's download button in the browser, since that's how Jinxxy hands files out. One file at a time.<br><a class="src" href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/blob/6f2dd811564ef22bb0f49394bac248119c031a89/hoard/downloader.py#L1255" title="Reading and downloading from Jinxxy"><code>downloader.py</code> L1255</a>, <a class="src" href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/blob/6f2dd811564ef22bb0f49394bac248119c031a89/hoard/downloader.py#L981" title="Only links on jinxxy.com count as Jinxxy's"><code>downloader.py</code> L981</a></td></tr>
+          <tr><th scope="row">Jinxxy</th><td data-label="Signing in">None. Hoard no longer reaches Jinxxy (5.2.1)</td><td data-label="Reading the library">None: not the inventory, wishlists, gifts nor any product's page</td><td data-label="Getting files">None. Customers download from Jinxxy themselves, in their own browser, and add the files to Hoard by hand.<br><a class="src" href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/blob/main/hoard/stores/policy.py"><code>stores/policy.py</code></a></td></tr>
           <tr><th scope="row">Gumroad</th><td data-label="Signing in">Gumroad's own sign-in page</td><td data-label="Reading the library">The customer's library, including purchases they archived</td>
             <td data-label="Getting files">Each purchase's download page. Refunded or ended purchases, and files Gumroad only streams, are skipped.<br><a class="src" href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/blob/6f2dd811564ef22bb0f49394bac248119c031a89/hoard/downloader.py#L763" title="Reading and downloading from Gumroad"><code>downloader.py</code> L763</a></td></tr>
           <tr><th scope="row">Payhip</th><td data-label="Signing in">Each shop's own library sign-in</td><td data-label="Reading the library">Each shop's library page (<code>/b-account</code>), in a visible window. Customers can also save the pages in their own browser and import them.</td>
@@ -151,12 +150,12 @@
         the start of their library and lists: the first 2 pages or the first 50 products, whichever is fewer. They
         can do it for every store at once, for one store, or for one wishlist. What it doesn't reach is left as it
         was, so a quick look never takes a purchase off their list, and it reads no product pages.</li>
-      <li><strong>Their wishlists.</strong> On Booth, Gumroad, Jinxxy and Payhip, a customer can have Hoard read the
+      <li><strong>Their wishlists.</strong> On Booth, Gumroad and Payhip, a customer can have Hoard read the
         wishlists, likes and lists they keep in their account, in the same signed-in window, with each product's
         price as the page shows it. Hoard reads them only when asked (or with a quick refresh of a store whose lists
         they read before), changes nothing on them, and buys nothing: <strong>Buy on</strong> opens your product page
         in their everyday browser.</li>
-      <li><strong>The tags creators give their products.</strong> On Booth, Jinxxy and itch.io, Hoard reads each owned
+      <li><strong>The tags creators give their products.</strong> On Booth and itch.io, Hoard reads each owned
         product's public page once, as anyone sees it, for the tags its creator gave it and, where your page says
         so, whether it's for adults (so its picture can be blurred and it can carry an 18+ mark). It reads at most 40 of those pages
         each time a store is refreshed, paced like every other page, until each has been read once. A quick refresh
@@ -182,7 +181,7 @@
       <li><strong>Only public pages, on your own addresses.</strong> A product's link is its public page on your
         website, or its creator's, never a page of the customer's own, such as a purchase's download page or their
         library. Its picture has to be on your own image host (<code>booth.pximg.net</code>,
-        <code>public-files.gumroad.com</code>, <code>jinxxy-c.jinxxy-cdn.com</code>, <code>images.payhip.com</code>,
+        <code>public-files.gumroad.com</code>, <code>images.payhip.com</code>,
         <code>img.itch.zone</code>). Anything else is dropped, when the set is shared and again when it's opened. <span class="refs">Code: <a class="src" href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/blob/6f2dd811564ef22bb0f49394bac248119c031a89/hoard/sets.py#L52-L55" title="Each store's own image host"><code>sets.py</code> L52–55</a>, <a class="src" href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/blob/6f2dd811564ef22bb0f49394bac248119c031a89/hoard/sets.py#L142-L176" title="Only a public page on the store's own website"><code>sets.py</code> L142–176</a>, <a class="src" href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/blob/6f2dd811564ef22bb0f49394bac248119c031a89/site/set.js#L44-L62" title="The viewer takes only a public page, as Hoard does"><code>set.js</code> L44–62</a></span></li>
       <li><strong>Nothing readable hosted, nothing collected.</strong> A set is shared as a short link, which keeps
         it on Hoard's share server for 14 days, locked on the customer's computer first with a key that's only in the
@@ -250,7 +249,7 @@
       <li><strong>Paced requests.</strong> One second between page loads by default. People can only set it between
         0.3 and 10 seconds, and Hoard's terms ask them to keep the built-in delays. <span class="refs">Code: <a class="src" href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/blob/6f2dd811564ef22bb0f49394bac248119c031a89/hoard/config.py#L21"><code>config.py</code> L21</a>, <a class="src" href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/blob/6f2dd811564ef22bb0f49394bac248119c031a89/hoard/server.py#L329-L330"><code>server.py</code> L329–330</a></span></li>
       <li><strong>Your own published limit, kept.</strong> Where a store publishes one, Hoard keeps under it, across
-        its browser and its direct requests together: Jinxxy's 120 requests a minute, say.</li>
+        its browser and its direct requests together.</li>
       <li><strong>One download at a time</strong>, resuming an interrupted file where it stopped rather than starting
         over. A failed file is tried again twice by default, and three times at most, after a short wait. <span class="refs">Code: <a class="src" href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/blob/6f2dd811564ef22bb0f49394bac248119c031a89/hoard/config.py#L34"><code>config.py</code> L34</a>, <a class="src" href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/blob/6f2dd811564ef22bb0f49394bac248119c031a89/hoard/downloader.py#L211"><code>downloader.py</code> L211</a></span></li>
       <li><strong>Nothing fetched twice.</strong> Hoard keeps a record of every file it saved, so routine syncs only
@@ -324,8 +323,9 @@
         <li>Keep to your published limits</li>
       </ul></div>
     </div>
-    <p>For Jinxxy especially, this would replace the heaviest thing Hoard does today: opening a browser and
-      clicking each download button.</p>
+    <p>Where a store doesn't allow apps to reach its customers' accounts at all, Hoard doesn't: since 5.2.1 it no
+      longer reaches Jinxxy, whose customers add their files to Hoard by hand. An API, there too, would let Hoard
+      help them again.</p>
   </section>
 
   <section id="together">
@@ -381,9 +381,7 @@
           <tr><td>The record of every file saved, so nothing is downloaded twice</td><td><a class="src" href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/blob/6f2dd811564ef22bb0f49394bac248119c031a89/hoard/downloader.py#L375"><code>hoard/downloader.py</code> L375</a></td></tr>
           <tr><td>Automatic checks off unless the customer turns them on</td><td><a class="src" href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/blob/6f2dd811564ef22bb0f49394bac248119c031a89/hoard/config.py#L37"><code>hoard/config.py</code> L37</a></td></tr>
           <tr><td>A session carrying the sign-in browser's cookies and user agent</td><td><a class="src" href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/blob/6f2dd811564ef22bb0f49394bac248119c031a89/hoard/downloader.py#L1397-L1400"><code>hoard/downloader.py</code> L1397–1400</a></td></tr>
-          <tr><td>Jinxxy: reading the inventory and downloading</td><td><a class="src" href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/blob/6f2dd811564ef22bb0f49394bac248119c031a89/hoard/downloader.py#L1255"><code>hoard/downloader.py</code> L1255</a></td></tr>
-          <tr><td>Jinxxy: each item's own page read once, for its public product page</td><td><a class="src" href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/blob/6f2dd811564ef22bb0f49394bac248119c031a89/hoard/library.py#L470-L474"><code>hoard/library.py</code> L470–474</a></td></tr>
-          <tr><td>Jinxxy: only links on jinxxy.com count as Jinxxy's</td><td><a class="src" href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/blob/6f2dd811564ef22bb0f49394bac248119c031a89/hoard/downloader.py#L981"><code>hoard/downloader.py</code> L981</a></td></tr>
+          <tr><td>Jinxxy: not reached at all, by any part of Hoard (5.2.1)</td><td><a class="src" href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/blob/main/hoard/stores/policy.py"><code>hoard/stores/policy.py</code></a></td></tr>
           <tr><td>Gumroad: reading the library and downloading</td><td><a class="src" href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/blob/6f2dd811564ef22bb0f49394bac248119c031a89/hoard/downloader.py#L763"><code>hoard/downloader.py</code> L763</a></td></tr>
           <tr><td>Payhip: listed, never downloaded from</td><td><a class="src" href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/blob/6f2dd811564ef22bb0f49394bac248119c031a89/hoard/library.py#L39"><code>hoard/library.py</code> L39</a><br><a class="src" href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/blob/6f2dd811564ef22bb0f49394bac248119c031a89/hoard/downloader.py#L2546-L2547"><code>hoard/downloader.py</code> L2546–2547</a></td></tr>
           <tr><td>itch.io: the API key, only ever sent to api.itch.io</td><td><a class="src" href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/blob/6f2dd811564ef22bb0f49394bac248119c031a89/hoard/itch.py#L1-L7"><code>hoard/itch.py</code> L1–7</a></td></tr>

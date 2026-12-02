@@ -17,7 +17,7 @@
 </p>
 
 <p align="center"><b>買ったアバターアセットも、それで作るプロジェクトも、ぜんぶひとつの場所に。</b><br>
-Booth、Gumroad、Jinxxy、Payhip、itch.ioで購入したものを、検索・絞り込み・保管ができるひとつのライブラリにまとめ、それで作るUnityプロジェクトも管理します。</p>
+Booth、Gumroad、Payhip、itch.ioで購入したものと自分で追加したファイルを、検索・絞り込み・保管ができるひとつのライブラリにまとめ、それで作るUnityプロジェクトも管理します。</p>
 
 あのパーカー、買ったのはBoothでしたか、それともGumroad?クリエイターはアップデートしましたか?ファイルはまだ手元にありますか?
 Hoardなら、タブを4つも開かずに答えが分かります。
@@ -26,7 +26,7 @@ Hoardなら、タブを4つも開かずに答えが分かります。
 >
 > このページは英語版の[README](README.md)の翻訳です。内容が異なる場合は英語版が正しい情報です。Hoardのアプリ自体も日本語で使えます(**設定 › 外観 › 言語**、または初回セットアップの最初の画面で選べます)。
 
-- **ライブラリ:** Booth、Gumroad、Jinxxy、Payhip、itch.ioで持っているものを、検索・絞り込み・タグづけができる1つのページに。複数のストアで持っている商品も見つけます。
+- **ライブラリ:** Booth、Gumroad、Payhip、itch.ioで持っているものを、検索・絞り込み・タグづけができる1つのページに。複数のストアで持っている商品も見つけます。(5.2.1から、HoardはJinxxyにアクセスしません。Jinxxyで手に入れたものはそのまま残り、新しい購入品は自分で追加します。[Jinxxy](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/ストア#jinxxy)を見てください。)
 - **ダウンロード:** `<ストア>/<クリエイター>/<商品>` の整ったフォルダーにローカルコピーを保存し、クリエイターがファイルを更新したら最新に保ちます(Payhipは一覧表示のみで、ダウンロードはしません。下記参照)。
 - **プロジェクト:** Creator CompanionやALCOMと同じ一覧の、自分のUnityプロジェクト。VRChatのテンプレートからライブラリの商品入りで作り、パッケージを更新し、バックアップし、Gitで履歴を残せます。
 - アプリもサインインもタグもひとつだけ。オフラインでも使えます。
@@ -248,7 +248,7 @@ Hoardには2種類のタグがあります:
 
 Issueやディスカッションは日本語でもかまいません。
 
-- **バグと問題:** 不具合を見つけたら、何をして何が起きたかを書いて[バグ報告](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=bug_report.yml)を開いてください。ストアが正しく読み込まれない場合は、`Hoard.bat debug <ストア>` または `Hoard.bat probe jinxxy` を実行して出力を添付してください。ただし、先に中身を確認してください。これらのファイルには購入品が、スクリーンショットにはアカウント名が写ることがあります。
+- **バグと問題:** 不具合を見つけたら、何をして何が起きたかを書いて[バグ報告](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=bug_report.yml)を開いてください。ストアが正しく読み込まれない場合は、`Hoard.bat debug <ストア>` を実行して出力を添付してください。ただし、先に中身を確認してください。これらのファイルには購入品が、スクリーンショットにはアカウント名が写ることがあります。
 - **機能の要望:** 使い勝手を良くするアイデアがあれば、[機能の要望](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=feature_request.yml)を開いてください。
 - **新しいストア:** ほかのストアに対応してほしい場合は、[ストア対応の要望](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=storefront_integration.yml)を送ってください。
 - **ディスカッションとサポート:** 一般的な質問は[Discussions](https://github.com/Soloflighter1010/Hoard-Asset-Manager/discussions)でスレッドを立ててください。

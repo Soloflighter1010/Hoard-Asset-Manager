@@ -3,7 +3,8 @@
   "Try Hoard's products (issue #394): the maintainer's own, or ones whose creators agreed to be shown.",
   "Read from each store's public page by scripts/build_site_demo.py --read-products: name, creator,",
   "price, and its picture's address on the store's own image host. place: in the demo's library, or",
-  "on its wishlist."
+  "on its wishlist.",
+  "Jinxxy's stay listed, and aren't shown or read: Hoard no longer reaches Jinxxy (5.2.1, hoard/stores/policy.py)."
  ],
  "products": [
   {

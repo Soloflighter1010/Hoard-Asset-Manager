@@ -1,5 +1,6 @@
-Hoard keeps local copies of what you own on Booth, Gumroad, Jinxxy and itch.io, and keeps them up to date when
-creators update their files. Payhip is listed, not downloaded: see [Payhip](#payhip).
+Hoard keeps local copies of what you own on Booth, Gumroad and itch.io, and keeps them up to date when creators
+update their files. Payhip is listed, not downloaded: see [Payhip](#payhip). From 5.2.1 Hoard no longer reaches
+Jinxxy: your downloads from it stay, and you add new ones by hand (see [Jinxxy](Stores#jinxxy)).
 
 ## Downloading
 
@@ -31,7 +32,7 @@ creators update their files. Payhip is listed, not downloaded: see [Payhip](#pay
 - **Download** in an item's details (in the Library) downloads just that product, and so do **Update** in
   Downloads and **Download** for several selected products in the Library. A product you always skip still
   downloads when you choose it like this. For one product, Hoard first asks which of its files to save: see
-  [Which files to save](#which-files-to-save). Hoard goes straight to it on Jinxxy (its item page) and Gumroad (its download
+  [Which files to save](#which-files-to-save). Hoard goes straight to it on Gumroad (its download
   page). On Booth it still reads your library list (Booth lists the files there), and on itch.io it asks
   itch.io's API.
 
@@ -50,7 +51,7 @@ project, and 3 compressed files", then:
   untick what you don't want this time; **Download these** gets the rest.
 - **Download everything** gets all of it.
 
-Where the store doesn't list a product's files before downloading (Gumroad, Jinxxy and itch.io, and Booth when
+Where the store doesn't list a product's files before downloading (Gumroad and itch.io, and Booth when
 your library list doesn't have them), Hoard looks at its download page first, as a short task of its own (**See
 what's in it** in Tasks). Nothing is downloaded. From 5.2.0 beta 11 you can download once its whole list is in, so
 you choose from all of it. When that task waits its turn behind another (a download that's running), **Download
@@ -92,14 +93,14 @@ and the rest change at once: turning off a store a download isn't from, say. A s
 whatever runs.
 
 **Stop** pauses safely within a few seconds, even part way through a big file. A file Hoard downloads itself
-(Gumroad, itch.io, and Booth and Jinxxy unless they turn Hoard away) resumes where it stopped next time; one the
-browser downloads (Booth or Jinxxy when they do) starts again. Everything that finished is recorded. If the store's
+(Gumroad, itch.io, and Booth unless it turns Hoard away) resumes where it stopped next time; one the
+browser downloads (Booth when it does) starts again. Everything that finished is recorded. If the store's
 browser has stopped answering, so the job can't notice Stop, Hoard closes that browser after 20 seconds and the
 job ends; Hoard's log notes where it was waiting. A job that goes 5 minutes without any progress says so, and
 the log notes where it is (**Open logs folder** in [Settings](Settings); see
 [Where Hoard keeps things](Where-Hoard-Keeps-Things)).
 
-If a store's browser closes by itself part way through (Jinxxy, or Booth through the browser), Hoard opens it
+If a store's browser closes by itself part way through (Booth through the browser, say), Hoard opens it
 again and tries the product it was on once more, then carries on. If it keeps closing, Hoard leaves the rest of
 that store for next time, with one message saying so, rather than a failure for every product left.
 
@@ -182,8 +183,7 @@ one library: Downloads, Hoard for Unity, the routine checks and syncing cover ev
 ## Updates from creators
 
 A file counts as **updated** when the store offers a new version of it: a different size or file link on
-Gumroad or Booth, the same file name under a new label on Jinxxy, or a new name or size shown for the same file
-on itch.io. Updated files are downloaded again and listed as updated in the summary. (When the new version has
+Gumroad or Booth, or a new name or size shown for the same file on itch.io. Updated files are downloaded again and listed as updated in the summary. (When the new version has
 a different name, the old file stays in the folder too; Hoard never deletes your files.)
 
 ### Sets
@@ -219,10 +219,8 @@ download just that one. Each item's details also have **Check for updates**, to 
 an item with updates says **Update available**, with a link to it in Downloads.
 
 What counts as changed depends on what each store shows: a new file, size or file link on Booth and Gumroad,
-itch.io's checksum (or else the name, size and date it shows), and on Jinxxy a new or renamed download button.
-Jinxxy doesn't show sizes, so a file the creator replaced under the same button name isn't spotted there.
-A file you deleted from your computer isn't counted as an update; **Download new** fetches it again. Payhip isn't
-checked, because Hoard doesn't download from it.
+itch.io's checksum (or else the name, size and date it shows). A file you deleted from your computer isn't counted as an update; **Download new** fetches it again. Payhip isn't
+checked, because Hoard doesn't download from it, and nor is Jinxxy, which Hoard no longer reaches (5.2.1).
 
 ## Resuming
 

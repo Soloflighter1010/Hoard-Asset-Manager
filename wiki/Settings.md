@@ -63,8 +63,8 @@ the field. The title bar says **Saved**.
 - **Payhip shops:** the shops you've bought from on Payhip, one per line, such as `myshop.store` or
   `payhip.com/ShopName`. Importing a shop's saved page adds it for you. Hoard lists what you bought there, and
   you download it from Payhip yourself. See [Stores](Stores#payhip).
-- **Store tags:** **Read the tags creators give their products** (5.2.0, on unless you turn it off): on Booth,
-  Jinxxy and itch.io, a few products' public pages each time a store is read. See [Tags](Tags).
+- **Store tags:** **Read the tags creators give their products** (5.2.0, on unless you turn it off): on Booth
+  and itch.io, a few products' public pages each time a store is read. See [Tags](Tags).
 - **Offline:** **Save product images, so the library works offline**.
 - **Ask which files to save, before a product downloads** (5.2.0, on unless you turn it off): **Download** in an
   item's details, **Update** and **Download more of it...** ask **What files do you want to save?** first. See

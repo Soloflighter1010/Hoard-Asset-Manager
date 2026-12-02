@@ -151,8 +151,9 @@ class ProductPages(IsolatedTestCase):
         self.assertEqual(items[3]["page"], "https://jinxxy.com/kitsu/item-4")
 
     def test_a_product_shown_by_its_video_gets_a_picture(self):
-        """Issue #212: an inventory card showing a video (no picture) gets the picture its public page gives; one a refresh
-        found before is kept without reading the page again; a card that simply has no picture isn't read for one."""
+        """Issue #212: an inventory card showing a video (no picture) got the picture its public page gives. From 5.2.1
+        no Jinxxy page is read at all (stores/policy.py), even by Jinxxy's own reader: one a refresh found before is
+        still kept."""
         found = {f"/my/inventory/{n}": {"key": f"/my/inventory/{n}", "url": f"https://jinxxy.com/my/inventory/{n}", "name": f"Item {n}",
                                         "creator_url": "https://jinxxy.com/kitsu", "page": f"https://jinxxy.com/kitsu/Item{n}"}
                  for n in range(1, 4)}
@@ -167,9 +168,8 @@ class ProductPages(IsolatedTestCase):
         from hoard import wishlists
         with mock.patch.object(wishlists, "read_store_page", fetch), mock.patch.object(library, "goto", lambda page, url: self.fail(url)):
             library.jinxxy_product_pages(object(), found, cfg, lambda m: None)
-        self.assertEqual(asked, ["https://jinxxy.com/kitsu/Item1"])
-        self.assertEqual([c.get("thumbnail") for c in found.values()],
-                         ["https://jinxxy-c.jinxxy-cdn.com/a/1/still.webp", "https://jinxxy-c.jinxxy-cdn.com/a/2/before.png", None])
+        self.assertEqual(asked, [], "no Jinxxy page read")
+        self.assertEqual([c.get("thumbnail") for c in found.values()], [None, "https://jinxxy-c.jinxxy-cdn.com/a/2/before.png", None])
         self.assertNotIn("_known_pictures", cfg)
 
     def test_a_page_found_once_is_kept(self):
@@ -869,18 +869,20 @@ class JinxxyGifts(IsolatedTestCase):
         self.assertEqual([u for u in asked if "/my/inventory/" in u], [], "no item's own page opened")
 
     def test_a_saved_gifts_page(self):
-        """A page saved from the Gifts tab: its links left relative, its cards where its scripts would have put them
-        (hidden, as Jinxxy streams them), and its data in a script; read offline, with none of it run."""
+        """A page saved from Jinxxy's Gifts tab (its links left relative, its cards where its scripts would have put
+        them, and its data in a script) was read offline, with none of it run. From 5.2.1 it isn't read at all."""
         html = (f'<html>{HEAD}<body>{TOP}<div>{SIDE}<main><h1>Inventory</h1><div id="panel"></div></main></div>'
                 f'<div hidden id="S:1">{jx_card(1004, "Warm Scarf", sender="Puzzle Cat")}{jx_card(1010, "Bell Collar", sender="kitsu")}</div>'
                 + jx_ssr({"data": {"auth_user": {"gifts_received": {"payload": [jx_gift("1004", SCARF, "Puzzle Cat"),
                                                                                   jx_gift("1010", jx_listing("Bell Collar", "kitsu", "Bell"), "kitsu")]}}}})
                 + "</body></html>")
-        (result,) = library.import_saved_pages(config.DEFAULT_CONFIG, [("Inventory - Jinxxy.html", html)], "jinxxy")
-        items = {i["id"]: i for i in result["items"]}
-        self.assertEqual({k: (i["name"], i["creator"], i["gift"], i.get("gift_from"), i["page"]) for k, i in items.items()},
-                         {"1004": ("Warm Scarf", "Nova Two", True, "Puzzle Cat", "https://jinxxy.com/nova2/Scarf"),
-                          "1010": ("Bell Collar", "kitsu", True, "kitsu", "https://jinxxy.com/kitsu/Bell")})
+        # 5.2.1: not read, named for Jinxxy or found to be its page (whether Jinxxy allows even that hasn't been said:
+        # stores/policy.py); the page's reader is still there, for the day it may be
+        saved_from = "<!-- saved from url=(0031)https://jinxxy.com/my/inventory -->"   # (how it's told apart, unnamed)
+        for named in ("jinxxy", None):
+            (result,) = library.import_saved_pages(config.DEFAULT_CONFIG, [("Inventory - Jinxxy.html", saved_from + html)], named)
+            self.assertNotIn("items", result, named)
+            self.assertIn("Jinxxy doesn't allow apps", result["error"], named)
 
 
 class JinxxyPaging(IsolatedTestCase):
