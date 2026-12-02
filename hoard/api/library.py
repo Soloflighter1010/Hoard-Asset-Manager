@@ -222,7 +222,9 @@ def get_api_library(self, path, body, query):
     return self._json({"items": shown, "tagset": app.tag_overview(tagdata, counted), "stores": stores, "store_health": health.snapshot(),
                        "privacy": privacy, "sets": mine,
                        "labels": {k: v["label"] for k, v in app.STORES.items()}, "job": app.public_job(srv.jobs.state, self._hidden_names()),
-                       "downloadable": list(app.DOWNLOADABLE), "importable": list(app.IMPORTABLE),
+                       # (never a store Hoard no longer reaches: stores/policy.py)
+                       "downloadable": [s for s in app.DOWNLOADABLE if s not in app.RETIRED],
+                       "importable": [s for s in app.IMPORTABLE if s not in app.RETIRED],
                        "itch_key": app.vault.has_key(srv.cfg, "itch"),
                        # which stores Hoard holds a sign-in for, so Stores offers Sign in or Sign out, not both
                        "signed_in": {s: app.signed_in(srv.cfg, s) for s in app.STORES if srv.cfg[s].get("enabled", True)},
