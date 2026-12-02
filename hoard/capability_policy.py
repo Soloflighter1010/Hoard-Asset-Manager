@@ -224,11 +224,13 @@ def refresh(force: bool = False, now: float | None = None) -> str:
     with _lock:
         if not force and current(now) is not None and now - _cache.get("checked_at", 0) < REFRESH:
             return "fresh"
-        headers = {"Accept": "application/json", "Cache-Control": "no-cache"}
-        got = fetch_public(URL, headers, MAX_POLICY, timeout=15, hosts=(HOST,))
-        sig = fetch_public(SIG_URL, headers, MAX_SIGNATURE, timeout=15, hosts=(HOST,)) if got else None
-        if not got or not sig:
-            return "kept: Hoard's website didn't answer"
+    # (fetched without holding the lock: a page asking what's allowed never waits on the network)
+    headers = {"Accept": "application/json", "Cache-Control": "no-cache"}
+    got = fetch_public(URL, headers, MAX_POLICY, timeout=15, hosts=(HOST,))
+    sig = fetch_public(SIG_URL, headers, MAX_SIGNATURE, timeout=15, hosts=(HOST,)) if got else None
+    if not got or not sig:
+        return "kept: Hoard's website didn't answer"
+    with _lock:
         seen = _seen()
         try:
             policy = check(got[0], sig[0], now, seen)
