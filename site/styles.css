@@ -661,6 +661,13 @@ h2.count { font-size: clamp(1.5rem, 2.6vw, 2rem); letter-spacing: .005em; }
 .sv-form input:not([type=checkbox]), .sv-form textarea { width: 100%; box-sizing: border-box; padding: 10px 12px; border-radius: 12px;
   border: 1px solid var(--seam); background: var(--cave); color: var(--bone); font: 500 1rem var(--body); }
 .sv-form textarea { resize: vertical; }
+/* The asset manifest maker (manifest.html): a choice of kind, and what's wrong with what's typed so far */
+.sv-form select { width: 100%; box-sizing: border-box; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--seam);
+  background: var(--cave); color: var(--bone); font: 500 1rem var(--body); }
+.sv-form select:focus-visible { outline: 3px solid var(--gold); outline-offset: 1px; }
+.mf-problems { margin: 8px 0 0; padding-left: 1.2em; color: var(--no, #FF8A70); display: grid; gap: 4px; }
+.mf-problems:empty { display: none; }
+.mf-form textarea[readonly] { font: 500 .9rem ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
 .sv-form :is(input, textarea):focus-visible { outline: 3px solid var(--gold); outline-offset: 1px; }
 .sv-form .sv-buttons, .sv-form > .small { margin: 4px 0; }
 .sv-make-items { list-style: none; margin: 4px 0; padding: 0; display: grid; gap: 10px; }

@@ -1,0 +1,91 @@
+# The open asset manifest (version 1)
+
+An asset's creator says what it is in one small file, `asset-manifest.json`, at the top of the folder or zip they
+sell. Hoard reads it when you add the asset to **Local**, and any other tool can read the same file. It's the
+creator's own description of their asset: nothing in it comes from a store, a buyer or an account.
+
+- Its shape: [schemas/asset-manifest-v1.schema.json](schemas/asset-manifest-v1.schema.json) (JSON Schema 2020-12).
+- Make one: [hoard.furryup.link/manifest.html](https://hoard.furryup.link/manifest.html), in your browser.
+- Check one: `hoard-server manifest <file, folder or zip>` (from source, `python -m hoard manifest ...`).
+- Hoard's reader: [hoard/asset_manifest.py](../hoard/asset_manifest.py).
+
+## An example
+
+```json
+{
+  "schema_version": 1,
+  "asset_id": "example-creator.cyberpunk-jacket",
+  "name": "Cyberpunk Jacket",
+  "creator": "Example Creator",
+  "version": "2.4.0",
+  "category": "Clothing",
+  "compatible_avatars": ["Novabeast", "Rexouium"],
+  "store_links": {"booth": "https://booth.pm/en/items/1234567"},
+  "dependencies": ["Poiyomi Toon Shader"],
+  "thumbnail": "preview.png",
+  "files": ["CyberpunkJacket.unitypackage"]
+}
+```
+
+## Where it goes
+
+- In a folder, at its top: `Cyberpunk Jacket/asset-manifest.json`.
+- In a zip, at its top, or at the top of the zip's one folder (`jacket.zip` holding `Cyberpunk Jacket/...`).
+- Every path in it is from that same place.
+
+## Fields
+
+| Field | Required | What it is |
+|---|---|---|
+| `schema_version` | yes | `1`. A later version of the format changes this number; a reader skips a version it doesn't know. |
+| `asset_id` | yes | The asset's own ID, the same in every version of it. Lower case letters, digits and `-`, in two or more parts joined by dots: yours first, then the asset's (`example-creator.cyberpunk-jacket`). At most 120 characters. |
+| `name` | yes | Its name, as on its product page. At most 300 characters. |
+| `creator` | yes | Your name as a creator. At most 200 characters. |
+| `version` | yes | This version: letters, digits, `.`, `+` and `-`, starting and ending with a letter or digit (`2.4.0`, `1.0-beta.2`). At most 40 characters. |
+| `category` | no | What it is: one of `Avatar`, `Clothing`, `Accessory`, `Hair`, `Texture`, `Shader`, `Gimmick`, `Script`, `Tool`, `Animation`, `World`, `Other`. |
+| `compatible_avatars` | no | The avatars it fits, by name: at most 50, each at most 100 characters. |
+| `store_links` | no | Its public product pages, by store: `booth`, `gumroad`, `payhip`, `itch`, `jinxxy`. Each an `https` address of a product's own page on that store (or of its creator's shop). |
+| `dependencies` | no | What it needs that it doesn't include (a shader, a tool, another asset), by name: at most 30, each at most 200 characters. |
+| `thumbnail` | no | A PNG, JPEG, WebP or GIF picture of it, by its path in the asset. |
+| `files` | yes | The files it ships, by their paths in the asset: 1 to 500. |
+
+No other field is allowed in version 1, so a typing mistake is caught rather than ignored.
+
+## What a reader checks, beyond the shape
+
+- **Plain text.** `name`, `creator`, each avatar and each dependency have no control characters and no invisible
+  formatting characters (right-to-left overrides, zero-width spaces: they can make a name look like another), no
+  spaces at their ends and none in runs. No name is given twice in a list. No JSON member is given twice.
+- **Plain paths.** Every path in `files` and `thumbnail` is relative and written with `/`: no `..`, `.` or empty
+  parts, no drive letter, no `:` and none of `<>"\|?*`. `files` doesn't list a file twice (letter case aside), nor
+  `asset-manifest.json` itself.
+- **What's there.** Every file listed, and the thumbnail, is in the folder or zip (letter case aside, as Windows and
+  macOS compare names). A zip is read without extracting it: only the manifest, at most 64 KB of it.
+- **Public pages only.** Each store link is a product's public page on that store's own website, never a page of a
+  buyer's own: not a Gumroad download page (`gumroad.com/d/...`), a library, a Jinxxy inventory or an itch.io
+  download page. A link's query and anything after `#` are dropped.
+
+A manifest that fails any check isn't used at all, and the reader says why. One larger than 64 KB isn't read.
+
+## What never goes in one
+
+No buyer's details, no download links, no license keys, nothing that proves someone bought the asset, and nothing
+private of the creator's. The manifest ships with the asset, to everyone who gets it.
+
+## What Hoard does with one
+
+Hoard reads a manifest on this computer only. **It never fetches a store link from one**, nor its page, nor its
+picture: links are kept for you to open, as a Local product's page on a store is.
+
+When you add a folder or zip to **Local** and it has a manifest that checks out:
+
+- its `name` and `creator` are the product's, unless you typed your own;
+- its first store link (in the order Booth, Gumroad, Payhip, itch.io, Jinxxy) is the product's page on a store,
+  unless you gave one;
+- its `category` and `compatible_avatars` are suggested tags, as a store's own tags are;
+- its `version` and `dependencies` are its note, unless you wrote one (`Version 2.4.0. Needs Poiyomi Toon Shader`);
+- its `thumbnail` is its tile's picture (a copy, in Hoard's own folder), unless you chose one;
+- its `asset_id`, `version` and `thumbnail` are kept with the product's record (`from_manifest` in Local's
+  `_manifest.json`), for keeping track of versions.
+
+A manifest that doesn't check out is left aside: the product is added as if it had none, and Hoard's log says why.

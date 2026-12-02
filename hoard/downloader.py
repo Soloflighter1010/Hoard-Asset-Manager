@@ -89,6 +89,13 @@ def clean_manifest(data, store_dir: Path, trust_links: bool = True) -> tuple[dic
                 rec["suggested_tags"] = tidy
             else:
                 rec.pop("suggested_tags")
+        if "from_manifest" in rec:   # which asset its asset-manifest.json says a Local product is (asset_manifest.py)
+            from .asset_manifest import clean_record
+            kept_note = clean_record(rec["from_manifest"]) if store == "local" else None
+            if kept_note:
+                rec["from_manifest"] = kept_note
+            else:
+                rec.pop("from_manifest")
         if "page" in rec or "page_store" in rec:   # a Local product's page on a store (issue #416): a public one only
             from .sets import product_link
             ps = rec.get("page_store")

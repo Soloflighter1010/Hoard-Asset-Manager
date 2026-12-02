@@ -30,7 +30,7 @@ FOOT_LINKS = [("docs/", "Docs"), ("how-it-works.html", "How it works"), (COMPARE
               ("testers.html", "Testers"), ("credits.html", "Picture credits"), (f"{GITHUB}/issues", "Report a problem"),
               (f"{GITHUB}/blob/main/PRIVACY.md", "Privacy"), (f"{GITHUB}/blob/main/TERMS.md", "Terms"),
               ("vcc/", "VCC listing"), ("trust.html", "How you can trust Hoard"),
-              ("stores.html", "For stores"),
+              ("stores.html", "For stores"), ("manifest.html", "For creators"),
               ("ai.html", "AI disclosure"), ("acknowledgements.html", "Acknowledgements"), ("press.html", "Press kit"),
               (DISCORD, "Discord"), (GITHUB, "GitHub")]
 # which tab each page is (the rest are none, or are in docs/)

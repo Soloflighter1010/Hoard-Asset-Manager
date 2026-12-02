@@ -207,20 +207,26 @@ def added_sources(root: Path) -> set[str]:
 @_writes
 def add(cfg: dict, root: Path, path: str, name: str = "", creator: str = "", note: str = "", copy: bool = True,
         progress=None, catalog: bool = True, manifest: Manifest | None = None, page: tuple[str, str] | None = None,
-        leave_out: frozenset = frozenset()) -> dict:
+        leave_out: frozenset = frozenset(), guessed_creator: str = "") -> dict:
     """Add a folder or file to Local: copied into Hoard's Local folder, or listed where it is. Returns the record.
     Raises ValueError with a plain explanation. manifest: Local's records, open, to add this to and leave for the
     caller to save (another tool's library brought in saves them once, not once each); page: its page on a store,
     (store, page), as edit keeps it; leave_out: names of files at the top of the folder that aren't the product's (the
-    other tool's own). """
+    other tool's own); guessed_creator: who made it, as a folder's name suggests (below what you typed, and what
+    the asset's own asset-manifest.json says). """
     say = progress or (lambda line: None)
     source = check_source(root, path, copy)
     single = source.is_file()
     files = [source.name] if single else [f for f in walk(source) if f.lower() not in leave_out]
     if not files:
         raise ValueError("There are no files in that folder.")
-    name = clean_text(name, 300) or clean_text(source.stem if single else source.name, 300) or "Untitled"
-    creator = clean_text(creator, 200) or "You"
+    given = _from_manifest(source, None if single else files)   # (what its creator says of it: asset-manifest.json)
+    name = (clean_text(name, 300) or (given or {}).get("name")
+            or clean_text(source.stem if single else source.name, 300) or "Untitled")
+    creator = (clean_text(creator, 200) or (given or {}).get("creator") or clean_text(guessed_creator, 200)
+               or "You")
+    note = clean_text(note, 300) or (given or {}).get("note") or ""
+    page = page or (given or {}).get("page")
     sdir = local_dir(root)
     sdir.mkdir(parents=True, exist_ok=True)
     keep = manifest is None
@@ -231,6 +237,10 @@ def add(cfg: dict, root: Path, path: str, name: str = "", creator: str = "", not
                source=str(source.resolve()))   # where it came from: adding a folder of folders again skips it (#109)
     if page:
         rec["page_store"], rec["page"] = page
+    if given:   # (its kind and the avatars it fits, as a store's own tags are: suggestions; and which asset it is)
+        if given["suggested_tags"]:
+            rec["suggested_tags"] = given["suggested_tags"]
+        rec["from_manifest"] = given["from_manifest"]
     base = source.parent if single else source
     if copy:
         dest = rel_to_path(sdir, rec["folder"])
@@ -252,6 +262,11 @@ def add(cfg: dict, root: Path, path: str, name: str = "", creator: str = "", not
                 continue
             st = os.stat(target)
             rec["files"][f"f{n}"] = {"path": rel, "size": st.st_size, "sha256": digest.hexdigest(), "mtime_ns": st.st_mtime_ns}
+        if (given or {}).get("thumbnail"):   # (the picture its manifest names, for its tile, as a store's is kept)
+            from .asset_manifest import picture_of
+            got = picture_of(source, given["thumbnail"], MAX_PICTURE)
+            if got:
+                write_file_safely(dest / f"_thumbnail.{got[1]}", got[0], root=sdir)
     else:
         rec["folder"], rec["location"] = f"_linked/{key}", str(source)
         rec["files"] = _listing(source, files)
@@ -267,6 +282,18 @@ def add(cfg: dict, root: Path, path: str, name: str = "", creator: str = "", not
     n = len(rec["files"])
     log(f"Local: added {name} ({n:,} {'file' if n == 1 else 'files'}, {'copied in' if copy else 'listed where it is'})")
     return rec
+
+
+def _from_manifest(source: Path, files: list[str] | None) -> dict | None:
+    """What a folder's or zip's asset-manifest.json says of it, for Local (asset_manifest.as_local), or None when it
+    has none, or one that doesn't check out (then why is logged, and it's added as if it had none)."""
+    from . import asset_manifest
+    try:
+        found = asset_manifest.find(source, files)
+    except asset_manifest.ManifestError as e:
+        log(f"Local: {source.name}'s {asset_manifest.NAME} isn't used: {e}")
+        return None
+    return asset_manifest.as_local(found) if found else None
 
 
 def keep_picture(sdir: Path, rec: dict, source: Path, key: str = "") -> None:
@@ -286,6 +313,16 @@ def keep_picture(sdir: Path, rec: dict, source: Path, key: str = "") -> None:
             except OSError:
                 pass
         return
+    preferred = (rec.get("from_manifest") or {}).get("thumbnail")   # (the one its manifest names, first)
+    if preferred:
+        from .asset_manifest import picture_of
+        got = picture_of(source, preferred, MAX_PICTURE)
+        if got:
+            for old in dest.glob("_thumbnail.*") if dest.is_dir() else []:
+                old.unlink(missing_ok=True)
+            dest.mkdir(parents=True, exist_ok=True)
+            write_file_safely(dest / f"_thumbnail.{got[1]}", got[0], root=sdir)
+            return
     images = [f["path"] for f in rec.get("files", {}).values() if Path(f["path"]).suffix.lower() in IMAGE_EXT
               and (f.get("size") or 0) <= MAX_PICTURE]
     images.sort(key=lambda rel: (not PREVIEW_HINT.search(Path(rel).stem), rel.count("/"), rel.lower()))
