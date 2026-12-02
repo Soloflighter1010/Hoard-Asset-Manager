@@ -526,7 +526,9 @@ class InHoard(IsolatedTestCase):
                                    ".some(s => s.querySelector('.adult-mark') && s.textContent.includes('Straw Hat'))",
                                    timeout=2500)
             self.assertLess(time.monotonic() - started, 1.5, "at once, not after the library's read")
-            page.locator(".toast", has_text="Marked as 18+.").wait_for(timeout=2500)
+            # (the toast says Hoard kept it, once the server has: a round trip, which a busy Windows runner can take
+            # longer than 2.5 s over; what shows at once is the tile, above)
+            page.locator(".toast", has_text="Marked as 18+.").wait_for(timeout=15000)
             self.assertIn(HAT, MarkStore().keys("adult"))
             # and in the details: It isn't for adults, at once
             read = "() => !APP.pending && !APP.dirty"   # (the read behind it, done: both answers, each slowed)
