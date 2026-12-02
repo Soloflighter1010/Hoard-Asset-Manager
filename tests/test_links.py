@@ -57,6 +57,7 @@ class Parse(IsolatedTestCase):
                      "hoard://add?link=https://booth.pm/ja/items/1&link=https://booth.pm/ja/items/2",
                      "hoard://add?link=http://booth.pm/ja/items/1", "hoard://add?link=https://evil.example/items/1",
                      "hoard://add?link=https://gumroad.com/d/abcdef", "hoard://add?link=file:///etc/passwd",
+                     "hoard://add?link=https://jinxxy.com/kitsu/products/abc",   # (5.2.1: never read)
                      "hoard://add?link=https://[x/", "hoard://add?link=https://booth.pm:99999/items/1",
                      "hoard://add/more?link=https://booth.pm/ja/items/1",
                      "hoard://product/booth", "hoard://product/local/x", "hoard://product/steam/1",

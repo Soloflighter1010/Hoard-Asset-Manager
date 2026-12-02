@@ -187,7 +187,7 @@ function retiredRow(s, info) {
   const kept = info.count ? tr(info.count === 1 ? "1 product kept from before." : "{0} products kept from before.", info.count) : "";
   return `<div class="store-row retired" data-retired="${s}"><span class="nm"><span class="dot ${s}"></span>${label(s)}</span>` +
     `<span class="meta">${esc(tr("Managed by hand"))}${kept ? ` · ${esc(kept)}` : ""}</span>` +
-    `<span class="btns"><a class="ghost sm" href="${esc(RETIRED_SITES[s] || "#")}" target="_blank" rel="noopener noreferrer">` +
+    `<span class="btns"><a class="ghost sm" href="${esc(safeUrl(RETIRED_SITES[s]) || "#")}" target="_blank" rel="noopener noreferrer">` +
     `${esc(tr("Open {0}", label(s)))}<span class="visually-hidden"> ${esc(tr("(opens in your browser)"))}</span></a></span>` +
     `<span class="err info">${esc(typeof retired(s) === "string" ? tr(retired(s)) : "")}</span></div>`;
 }

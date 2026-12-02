@@ -2721,7 +2721,7 @@
  "That link's short link is cut short, or has been changed: copy all of it, and try again.": "그 링크의 짧은 링크가 잘렸거나 바뀌었어요. 전부 복사해서 다시 시도하세요.",
  "That link has no set in it. A set's code starts with H1. or S1.": "그 링크에는 세트가 없어요. 세트 코드는 H1. 이나 S1. 로 시작해요.",
  "That link doesn't name one product to add. It needs ?link= and a product's page on a store.": "그 링크는 추가할 상품 하나를 가리키지 않아요. ?link= 와 스토어의 상품 페이지가 있어야 해요.",
- "That link's product isn't a product's page on Booth, Gumroad, Jinxxy, Payhip or itch.io.": "그 링크의 상품은 Booth, Gumroad, Jinxxy, Payhip, itch.io의 상품 페이지가 아니에요.",
+ "That link's product isn't a product's page on Booth, Gumroad, Payhip or itch.io.": "그 링크의 상품은 Booth, Gumroad, Payhip, itch.io의 상품 페이지가 아니에요.",
  "That link doesn't name a product on Booth, Gumroad, Jinxxy, Payhip or itch.io.": "그 링크는 Booth, Gumroad, Jinxxy, Payhip, itch.io의 상품을 가리키지 않아요.",
  "1 file was changed after it was downloaded": "파일 1개가 다운로드한 뒤에 바뀌었어요",
  "{0} files were changed after they were downloaded": "파일 {0}개가 다운로드한 뒤에 바뀌었어요",

@@ -2721,7 +2721,7 @@
  "That link's short link is cut short, or has been changed: copy all of it, and try again.": "そのリンクの短縮リンクは途中で切れているか、変更されています。全体をコピーして、もう一度試してください。",
  "That link has no set in it. A set's code starts with H1. or S1.": "そのリンクにはセットが入っていません。セットのコードはH1.かS1.で始まります。",
  "That link doesn't name one product to add. It needs ?link= and a product's page on a store.": "そのリンクは、追加する商品を1つ示していません。?link= と、ストアの商品のページが必要です。",
- "That link's product isn't a product's page on Booth, Gumroad, Jinxxy, Payhip or itch.io.": "そのリンクの商品は、Booth、Gumroad、Jinxxy、Payhip、itch.ioの商品のページではありません。",
+ "That link's product isn't a product's page on Booth, Gumroad, Payhip or itch.io.": "そのリンクの商品は、Booth、Gumroad、Payhip、itch.ioの商品のページではありません。",
  "That link doesn't name a product on Booth, Gumroad, Jinxxy, Payhip or itch.io.": "そのリンクは、Booth、Gumroad、Jinxxy、Payhip、itch.ioの商品を示していません。",
  "1 file was changed after it was downloaded": "1個のファイルがダウンロード後に変更されました",
  "{0} files were changed after they were downloaded": "{0}個のファイルがダウンロード後に変更されました",
