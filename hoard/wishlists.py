@@ -190,9 +190,14 @@ def from_product_page(link: str, fetch) -> dict:
     """A product added to a set or wishlist by its link (Add products by link): read from its public page, as anyone
     can see it (no sign-in is sent). fetch(url, hosts) gives (text, content type) or None, from those hosts only.
     Booth's item has its JSON beside its page; the other stores' pages say what they sell in their JSON-LD or Open
-    Graph tags. Returns product()'s shape; raises LinkError saying why not."""
+    Graph tags. Returns product()'s shape; raises LinkError saying why not (a store Hoard no longer reaches,
+    stores/policy.py: its page isn't read)."""
     import json
+    from .stores.policy import online
     store, url = product_page_link(link)
+    if not online(store):
+        from .stores import adapters
+        raise LinkError(f"Hoard no longer reads {adapters()[store].label}'s pages, so it can't add a product from one")
     path = urlparse(url).path
     host = urlparse(url).hostname
     if store == "booth":   # https://booth.pm/en/items/<id>.json: its name, price, shop and pictures
@@ -281,7 +286,10 @@ def store_pages():
 def read_store_page(url: str, hosts: tuple) -> tuple[str, str] | None:
     """A store's public page (or Booth's item JSON), as Add products by link reads it: only from those hosts (https,
     redirects included), at public addresses, sending no sign-in, compressed where the store will. (Its text, its
-    content type), or None."""
+    content type), or None. One on a store Hoard no longer reaches (stores/policy.py) is never read: None."""
+    from .stores.policy import retired_url
+    if retired_url(url):
+        return None
     accept = {"Accept": "application/json" if url.endswith(".json") else "text/html"}
     kept = getattr(_KEPT, "pages", None)
     if kept is not None:

@@ -26,7 +26,9 @@ from urllib.parse import parse_qs, quote, unquote, urlparse
 from . import __version__, alerts, backup, credits, diagnostics, i18n, itch, libraries, loading, needs, packages, places, previous, projects, sets, shortlinks, space, themes, updater, vault, wishlists
 from .changelog import whats_new
 from .asset_updates import AssetUpdates
-from .browser import SigninsUnprotected, browser_name, custom_program, not_chromium, signin_protection, signins_root, use_channel
+from .browser import (SigninsUnprotected, browser_name, custom_program, forget_retired_signins, not_chromium, signin_protection,
+                      signins_root, use_channel)
+from .stores.policy import RETIRED
 from .config import DEFAULT_CONFIG, FEATURES, apply_store_sites, clean_payhip_shop, deep_merge, feature_on, payhip_shops, root_dir, save_config
 from .downloader import (build_catalog, catalog_seal, collect_catalog, delete_downloaded_files, download_retries, integrity_summary,
                          restore_previous, file_rules, remembered_files, ruled_out, MAX_REMEMBERED, MAX_PROBLEMS, STORE_DIRS,
@@ -274,7 +276,7 @@ def public_settings(cfg: dict) -> dict:
         # for by Hoard's own), so Settings can say so rather than leave it to a surprise at sign-in (issue #20)
         "browsers": {choice: use_channel({**cfg, "browser_channel": choice}) for choice in BROWSER_CHOICES},
         "browser_name": browser_name("custom", cfg) if custom_program(cfg.get("browser_path")) else "",
-        "stores": {s: {"enabled": bool(cfg[s].get("enabled", True)),
+        "stores": {s: {"enabled": bool(cfg[s].get("enabled", True)), "retired": RETIRED.get(s, ""),
                        **({"include_gifts": bool(cfg[s].get("include_gifts", True)),
                            "include_free": bool(cfg[s].get("include_free", True))} if s == "booth" else {}),
                        **({"include_archived": bool(cfg[s].get("include_archived", True))} if s == "gumroad" else {}),
@@ -1282,6 +1284,8 @@ def serve(cfg: dict, host: str = "127.0.0.1", port: int = 0, open_browser: bool 
     if store_python():
         print(STORE_PYTHON_NOTE)
     srv.start_worker("Checking Unity catalog", reseal_in_background, srv, cfg)
+    # a store Hoard no longer reaches (stores/policy.py): its saved sign-in deleted on this computer, the store never asked
+    srv.start_worker("Deleting a sign-in Hoard no longer uses", forget_retired_signins, cfg)
     srv.needs_reader.register(srv.scheduler)
     srv.jobs.kick()
     srv.project_jobs.kick()

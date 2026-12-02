@@ -2958,7 +2958,7 @@ class CommandLine(IsolatedTestCase):
     def test_commands(self):
         import contextlib
         import io
-        for cmd in ("login", "logout", "refresh", "import", "sync", "tags", "verify", "migrate", "debug", "probe"):
+        for cmd in ("login", "logout", "refresh", "import", "sync", "tags", "verify", "migrate", "debug"):
             out = io.StringIO()
             with contextlib.redirect_stdout(out), self.assertRaises(SystemExit):
                 cli.main([cmd, "--help"])

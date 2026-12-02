@@ -10,7 +10,7 @@ from functools import lru_cache
 def modules() -> dict:
     """A new store needs one module exposing STORE, plus its recorded-page fixtures."""
     found = [importlib.import_module(__name__ + "." + entry.name)
-             for entry in pkgutil.iter_modules(__path__) if entry.name not in {"base", "health", "services"}]
+             for entry in pkgutil.iter_modules(__path__) if entry.name not in {"base", "health", "policy", "services"}]
     return {module.STORE.key: module for module in sorted(found, key=lambda module: module.STORE.order)}
 
 

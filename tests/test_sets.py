@@ -461,7 +461,7 @@ class PublicPagesOnly(IsolatedTestCase):
         s = store.load()["sets"][0]
         self.assertNotIn("url", s["products"]["gumroad:ears"])
         self.assertNotIn("url", s["products"]["jinxxy:tail"])
-        self.assertTrue(s["products"]["jinxxy:tail"]["thumbnail"].startswith("https://jinxxy-c.jinxxy-cdn.com/"), "Jinxxy's pictures")
+        self.assertNotIn("thumbnail", s["products"]["jinxxy:tail"], "nor Jinxxy's picture: Hoard no longer reaches Jinxxy (5.2.1)")
         now = {"gumroad:ears": {"store": "gumroad", "name": "Ears", "url": "https://kitsu.gumroad.com/l/ears"}}
         code, n = sets.share_code(s, now.get)
         self.assertEqual(n, 2, "(Rusk: nothing known of it, so it isn't in it)")

@@ -591,6 +591,24 @@ def driven_switches(channel: str, cfg: dict) -> list[str]:
     return ["--disable-vivaldi"] if channel == "vivaldi" or "vivaldi" in Path(program).name.lower() else []
 
 
+def _refuse_retired(store: str) -> None:
+    """A store Hoard no longer reaches (stores/policy.py): its browser is never opened, nor its sign-in."""
+    from .stores.policy import Retired, online
+    if not online(store):
+        raise Retired(store)
+
+
+def _host_rules() -> str:
+    """Chromium's switch that makes the hosts of stores Hoard no longer reaches (stores/policy.py) unknown to the store
+    browser, so no page it opens, nor anything a page loads, ever reaches them."""
+    from .stores.policy import HOSTS
+    rules = [f"MAP {pattern} ~NOTFOUND" for domains in HOSTS.values() for d in domains for pattern in (d, "*." + d)]
+    return "--host-resolver-rules=" + ", ".join(rules)
+
+
+HOST_RULES = _host_rules()
+
+
 def _launch(p, cfg: dict, profile: Path, headless: bool, timeout: float | None = None):
     """Start Chromium on a profile with the strongest cookie protection this computer offers. timeout: the most
     seconds to wait for it to start (otherwise Playwright's own limit, 3 minutes; FOUND_START_SECONDS for a browser
@@ -602,7 +620,7 @@ def _launch(p, cfg: dict, profile: Path, headless: bool, timeout: float | None =
     timeout = timeout or (FOUND_START_SECONDS if by_program else None)
     if timeout:
         kwargs["timeout"] = timeout * 1000
-    args = _key_args(cfg) + driven_switches(channel, cfg)
+    args = _key_args(cfg) + driven_switches(channel, cfg) + [HOST_RULES]
     if args:
         kwargs["args"] = args
     # Always named, "chromium" too: without it, Playwright starts a different program when there's no window, its
@@ -925,6 +943,7 @@ def _migrate_old_signins(p, cfg: dict) -> None:
 def launch_context(p, cfg: dict, headless: bool, store: str):
     """Open Hoard's browser with one store's saved sign-in: the browser it was made with, while that one is
     installed (see for_signin). Close it with ctx.close()."""
+    _refuse_retired(store)
     _migrate_old_signins(p, cfg)
     target = profile_dir(cfg, store)
     lock = ProfileLock(target)
@@ -1058,6 +1077,7 @@ class SignInWindow:
     it's closed."""
 
     def __init__(self, p, cfg: dict, store: str, urls: list[str], popen=subprocess.Popen):
+        _refuse_retired(store)
         _migrate_old_signins(p, cfg)
         self.profile = profile_dir(cfg, store)
         self.popen = popen
@@ -1067,7 +1087,7 @@ class SignInWindow:
             _lock_down(self.profile)
             program = browser_program(p, cfg)
             self.base = [program, f"--user-data-dir={self.profile}", "--no-first-run",
-                         "--no-default-browser-check", *_key_args(cfg)]
+                         "--no-default-browser-check", *_key_args(cfg), HOST_RULES]
             channel = use_channel(cfg)
             if _without_sandbox(channel) or (channel == "chromium" and not _let_sandbox_read(program)):
                 self.base.append("--no-sandbox")
@@ -1143,7 +1163,10 @@ def _signed_out_page(page) -> bool:
 def _end_store_session(p, cfg: dict, profile: Path, store: str) -> bool:
     """Ask the store to end the session (best effort), with the browser the sign-in was made with: another may not
     be able to read it, and would see itself as signed out already. True when the store then shows this browser as
-    signed out."""
+    signed out. A store Hoard no longer reaches (stores/policy.py) isn't asked: False, as offline."""
+    from .stores.policy import online
+    if not online(store):
+        return False
     try:
         ctx = _launch(p, for_signin(cfg, store), profile, headless=True, timeout=45)
     except Exception:
@@ -1198,8 +1221,11 @@ def sign_out(p, cfg: dict, store: str, online: bool | None = None) -> str:
         from . import kept_pages
         kept_pages.forget(store)
         return f"{label}: no saved sign-in."
+    from .stores.policy import online as store_online
+    retired = not store_online(store)   # (one Hoard no longer reaches: its sign-in is deleted here, the store never asked)
     if online is None:
-        online = reachable(store)
+        online = reachable(store) and not retired
+    online = online and not retired
     # made with a browser that isn't installed any more, it can't be read: the store isn't told, and that's said (the
     # browser chosen now would find itself signed out, and say the store had confirmed it)
     gone = made_with_another(cfg, store) if for_signin(cfg, store) is cfg else None
@@ -1245,12 +1271,42 @@ def sign_out(p, cfg: dict, store: str, online: bool | None = None) -> str:
                        "its website to end that session.")
     if remote:
         return said + f" {label} also confirmed you're signed out."
+    if retired:
+        return said + f" Hoard no longer contacts {label}, so it wasn't told; sign out on its website to end that session."
     if remote is None:
         return said + f" You're offline, so {label} wasn't told; sign out on its website to end that session."
     return said + f" Couldn't sign out on {label}'s side; sign out on its website to end that session there too."
 
 
 launch = launch_context
+
+
+def forget_retired_signins(cfg: dict) -> list[str]:
+    """Delete Hoard's saved sign-in for each store it no longer reaches (stores/policy.py), on this computer alone: the
+    store is never asked to end the session (that would be reaching it). A browser still on it is ended first. Run as
+    Hoard starts; nothing to do once they're gone. Returns the stores whose sign-in was deleted."""
+    from .stores.policy import RETIRED
+    from . import kept_pages
+    done = []
+    for store in RETIRED:
+        try:
+            target = profile_dir(cfg, store)
+        except SigninsUnprotected:
+            continue
+        if not target.exists():
+            continue
+        end_left_behind([target], grace=0)
+        _remove_signin(target)
+        if not target.exists():
+            _made_with_file(cfg, store).unlink(missing_ok=True)
+            kept_pages.forget(store)
+            done.append(store)
+            print(f"Deleted Hoard's saved {store_label(store)} sign-in: Hoard no longer reaches {store_label(store)}. "
+                  f"Sign out on its website to end that session.", flush=True)
+        else:
+            print(f"Couldn't delete Hoard's saved {store_label(store)} sign-in ({target}): it's tried again next time.",
+                  flush=True)
+    return done
 
 
 def settle(page, ms: int = 700) -> None:

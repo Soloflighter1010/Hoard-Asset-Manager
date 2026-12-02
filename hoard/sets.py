@@ -61,9 +61,11 @@ MAX_CODE = 256 * 1024             # characters of a code (a set of 500 products 
 MAX_CODE_JSON = 1024 * 1024       # what a code may unpack to: a bomb stops here
 STORES = tuple(STORE_LINK_SITES)  # the stores a shared product can be from (not Local: your own files stay yours)
 STORE_LABELS = {"booth": "Booth", "gumroad": "Gumroad", "jinxxy": "Jinxxy", "payhip": "Payhip", "itch": "itch.io"}
-# where store pictures come from: a shared product's picture is shown only from its store's own image host
+# where store pictures come from: a shared product's picture is shown only from its store's own image host. None from a
+# store Hoard no longer reaches (stores/policy.py): a set shared with one of its products carries no picture of it, and
+# none is fetched for it (its name and its page's link stay)
 STORE_IMAGE_HOSTS = {"booth": ("booth.pximg.net",), "gumroad": ("public-files.gumroad.com",),
-                     "jinxxy": ("jinxxy-c.jinxxy-cdn.com",), "payhip": ("images.payhip.com",), "itch": ("img.itch.zone",)}
+                     "jinxxy": (), "payhip": ("images.payhip.com",), "itch": ("img.itch.zone",)}
 # the photo sites a sharer's own photos can be on (Hoard hosts nothing): links to pictures, https only
 PHOTO_HOSTS = ("i.imgur.com", "i.gyazo.com", "pbs.twimg.com", "cdn.bsky.app", "i.redd.it", "i.postimg.cc", "i.ibb.co",
                "cdn.discordapp.com", "media.discordapp.net", "booth.pximg.net", "img.itch.zone",

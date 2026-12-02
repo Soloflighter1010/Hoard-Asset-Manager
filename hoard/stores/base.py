@@ -11,6 +11,10 @@ class UnsupportedOperation(ValueError):
     """A store explicitly does not offer this operation through Hoard."""
 
 
+class RetiredStore(UnsupportedOperation):
+    """A store Hoard no longer reaches online (stores/policy.py): every operation on it is refused, saying why."""
+
+
 @dataclass(frozen=True)
 class Adapter:
     """One store's identity and supported operations, independent of browser ownership.
@@ -31,8 +35,24 @@ class Adapter:
     requests_per_minute: int | None = None
 
     @property
+    def online(self) -> bool:
+        """Whether Hoard may reach this store at all (stores/policy.py): a retired one is refused everything here."""
+        from . import policy
+        return policy.online(self.key)
+
+    def _reach(self) -> None:
+        """Refuse any operation on a retired store, saying why (stores/policy.py), before anything is opened."""
+        if not self.online:
+            from . import policy
+            raise RetiredStore(policy.why(self.key))
+
+    @property
     def capabilities(self) -> dict[str, bool]:
-        """Explicit feature flags for callers; an unsupported operation never silently succeeds."""
+        """Explicit feature flags for callers; an unsupported operation never silently succeeds. A retired store has
+        none: what Hoard has of it stays, managed by hand."""
+        if not self.online:
+            return {k: False for k in ("library", "quick", "wishlists", "saved_pages", "list_files", "download_file",
+                                       "check_updates")}
         return {"library": True, "quick": True, "wishlists": self.wishlists,
                 "saved_pages": self.saved_pages, "list_files": self.downloads,
                 "download_file": self.downloads, "check_updates": self.downloads}
@@ -63,6 +83,7 @@ class Adapter:
 
     def read_library(self, ctx, cfg: dict, progress, *, quick: bool = False) -> list[dict]:
         """Read purchases in full, or only the start; preserve reader hand-back fields in cfg."""
+        self._reach()
         if quick:
             cfg["_quick"] = True
         return self._call("library", getattr(lib, "fetch_" + self.key), ctx, cfg, progress,
@@ -71,6 +92,7 @@ class Adapter:
 
     def read_wishlists(self, ctx, cfg: dict, progress, *, quick: bool = False) -> list[dict]:
         """Read supported wishlists, preserving each list's partial marker during Quick refresh."""
+        self._reach()
         if not self.wishlists:
             raise UnsupportedOperation(f"{self.label} wishlists aren't supported")
         if quick:
@@ -79,6 +101,7 @@ class Adapter:
 
     def transfer(self, cfg: dict, root, args, report) -> None:
         """Run the shared engine's chosen-file selection in download, list or check mode."""
+        self._reach()
         if not self.downloads:
             raise UnsupportedOperation(f"{self.label} lists purchases; download from its website")
         operation = "list_files" if getattr(args, "listing", False) else "check_updates" if args.dry_run else "download_file"
@@ -104,14 +127,18 @@ class Adapter:
         self.transfer(cfg, root, SimpleNamespace(**{**vars(args), "dry_run": False, "listing": False}), report)
 
     def read_saved(self, page, cfg: dict, prep: dict) -> list[dict]:
-        """Read an already isolated saved library page using this store's parser."""
+        """Read an already isolated saved library page using this store's parser. A retired store's saved pages aren't
+        read either: whether its terms allow even that hasn't been said (stores/policy.py)."""
+        self._reach()
         if not self.saved_pages:
             raise UnsupportedOperation(f"{self.label} saved library pages aren't supported")
         from . import modules
         return modules()[self.key].read_saved(page, cfg, prep)
 
     def saved_wishlist(self, page, kind: str, url: str, html: str, name: str) -> list[dict]:
-        """Read an already isolated saved wishlist page, without opening a network connection."""
+        """Read an already isolated saved wishlist page, without opening a network connection (a retired store's
+        isn't read: see read_saved)."""
+        self._reach()
         if not self.wishlists:
             raise UnsupportedOperation(f"{self.label} wishlists aren't supported")
         from . import modules
@@ -125,6 +152,7 @@ class Adapter:
 
     def login_pages(self, cfg: dict) -> list[str]:
         """Return the store-specific sign-in pages, or its standard login page."""
+        self._reach()
         from . import modules
         reader = getattr(modules()[self.key], "login_pages", None)
         return reader(cfg) if reader else [lib.STORES[self.key]["login"]]

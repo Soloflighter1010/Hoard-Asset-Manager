@@ -15,8 +15,12 @@ NETWORK_ERRORS = ("ERR_INTERNET_DISCONNECTED", "ERR_NAME_NOT_RESOLVED", "ERR_NAM
 
 
 def reachable(store: str, timeout: float = 5.0) -> bool:
-    """True when a connection to the store's website can be opened right now."""
+    """True when a connection to the store's website can be opened right now. A store Hoard no longer reaches
+    (stores/policy.py) is never tried: False, as if offline."""
     import socket
+    from .stores.policy import online
+    if not online(store):
+        return False
     try:
         with socket.create_connection((STORE_HOSTS[store], 443), timeout=timeout):
             return True
