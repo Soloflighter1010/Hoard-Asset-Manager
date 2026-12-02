@@ -1282,7 +1282,7 @@ function wireSetup() {
         await apiPost("/api/setup/done", { done: true });
         closeSetup();
         await load();
-        const on = STORE_ORDER.filter(s => SETUP.st.stores[s].enabled);
+        const on = STORE_ORDER.filter(s => SETUP.st.stores[s].enabled && !SETUP.st.stores[s].retired);
         if (on.length) await runJob("/api/refresh", on, true);
         if (SETUP.kono && SETUP.konoLocal && !await featureNeeded("local")) SETUP.kono = "";   // (Local off: not brought in)
         if (SETUP.kono) {   // (queued after reading the stores, so what's in your library is matched)
@@ -1715,8 +1715,8 @@ viewListen("library", $("#sort"), "change", e => { state.sort = e.target.value; 
 viewListen("library", $("#creatorFind"), "input", e => { state.creatorFind = e.target.value; render(); });
 viewListen("library", $("#moreTags"), "click", () => { state.allTags = !state.allTags; render(); });
 viewListen("library", $("#storesBtn"), "click", () => openStores());
-viewListen("library", $("#refreshAll"), "click", () => runJob("/api/refresh", usedStores(), true));
-viewListen("library", $("#quickRefresh"), "click", () => runJob("/api/refresh", usedStores(), true, { quick: true }));
+viewListen("library", $("#refreshAll"), "click", () => runJob("/api/refresh", usedStores().filter(s => !retired(s)), true));
+viewListen("library", $("#quickRefresh"), "click", () => runJob("/api/refresh", usedStores().filter(s => !retired(s)), true, { quick: true }));
 viewListen("library", $("#downloadAll"), "click", () => downloadNew(usedStores().filter(downloadable)));
 viewListen("library", $("#signOutAll"), "click", async () => {
   if (await ask("Sign out of every store? Hoard signs out on each store's side where it can, then deletes all its saved sign-ins. Your library list stays.", "Sign out of all", true)) runJob("/api/logout", ["all"]);

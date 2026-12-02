@@ -61,11 +61,12 @@ MAX_CODE = 256 * 1024             # characters of a code (a set of 500 products 
 MAX_CODE_JSON = 1024 * 1024       # what a code may unpack to: a bomb stops here
 STORES = tuple(STORE_LINK_SITES)  # the stores a shared product can be from (not Local: your own files stay yours)
 STORE_LABELS = {"booth": "Booth", "gumroad": "Gumroad", "jinxxy": "Jinxxy", "payhip": "Payhip", "itch": "itch.io"}
-# where store pictures come from: a shared product's picture is shown only from its store's own image host. None from a
-# store Hoard no longer reaches (stores/policy.py): a set shared with one of its products carries no picture of it, and
-# none is fetched for it (its name and its page's link stay)
+# where store pictures come from: a shared product's picture is shown only from its store's own image host. One of a
+# store Hoard no longer reaches (stores/policy.py) is kept as it was, and shown only as Hoard saved it before
+# (library.fetch_picture never fetches it); a set shared with one of its products carries no picture of it
+# (share_rows), and the website's viewer loads none
 STORE_IMAGE_HOSTS = {"booth": ("booth.pximg.net",), "gumroad": ("public-files.gumroad.com",),
-                     "jinxxy": (), "payhip": ("images.payhip.com",), "itch": ("img.itch.zone",)}
+                     "jinxxy": ("jinxxy-c.jinxxy-cdn.com",), "payhip": ("images.payhip.com",), "itch": ("img.itch.zone",)}
 # the photo sites a sharer's own photos can be on (Hoard hosts nothing): links to pictures, https only
 PHOTO_HOSTS = ("i.imgur.com", "i.gyazo.com", "pbs.twimg.com", "cdn.bsky.app", "i.redd.it", "i.postimg.cc", "i.ibb.co",
                "cdn.discordapp.com", "media.discordapp.net", "booth.pximg.net", "img.itch.zone",
@@ -911,7 +912,9 @@ def share_rows(s: dict, details=None) -> list[list | None]:
             continue
         if now and now.get("url"):   # its page as Hoard knows it now: its own, once a refresh has found it, not
             p["url"] = now["url"]    # the creator's page remembered before then
-        row = [p["store"], p.get("id", ""), p["name"], p.get("creator", ""), p.get("url", ""), p.get("thumbnail", ""),
+        from .stores.policy import online   # (no picture of a store Hoard no longer reaches is shared: stores/policy.py)
+        row = [p["store"], p.get("id", ""), p["name"], p.get("creator", ""), p.get("url", ""),
+               p.get("thumbnail", "") if online(p["store"]) else "",
                1 if not said_not and ((now or {}).get("adult") or (remembered or {}).get("adult")) else ""]   # (1: for adults, #337)
         while row and row[-1] == "":   # (what's left out at the end costs nothing)
             row.pop()

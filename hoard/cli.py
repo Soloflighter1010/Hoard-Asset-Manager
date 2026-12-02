@@ -245,7 +245,7 @@ def main(argv=None) -> None:
     s.add_argument("--store", choices=[*DOWNLOADABLE, "all"], default="all")
     s.add_argument("--dry-run", action="store_true", help="list what would download, download nothing")
     s.add_argument("--only", help="only products whose name or creator contains this text")
-    s.add_argument("--headed", action="store_true", help="show the browser while downloading from Booth or Jinxxy")
+    s.add_argument("--headed", action="store_true", help="show the browser while downloading from Booth")
     sub.add_parser("tags", help="rebuild catalog.json and tags.json from what's downloaded")
     sub.add_parser("verify", help="check whether any data file was changed outside Hoard, and rebuild the catalog")
     s = sub.add_parser("debug", help="save a store's library page, for troubleshooting (scrubbed of personal details)")

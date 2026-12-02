@@ -10,8 +10,8 @@ Hoard 5.2.1 stops reaching Jinxxy altogether. Jinxxy doesn't allow apps to sign 
   sets, projects and the pictures Hoard saved. Nothing is moved or deleted.
 - **Hoard never contacts Jinxxy:** no sign-in, no inventory, gifts or wishlist reads, no update checks, no
   downloads, no product pages or pictures, in the app, the command line, the routine check or tasks left queued from
-  before. Hoard's connections to Jinxxy's sites are refused before they're made, and Hoard's browser can't reach
-  them either.
+  before. Hoard's connections to Jinxxy's sites are refused before they're made, and Hoard never opens its browser
+  for Jinxxy.
 - **The Jinxxy sign-in Hoard kept is deleted** from your computer the first time 5.2.1 starts. Jinxxy isn't told,
   so sign out on its website too if you'd like that session ended.
 - **Jinxxy shows as Managed by hand** in **Stores**, with **Open Jinxxy** to open your inventory in your own

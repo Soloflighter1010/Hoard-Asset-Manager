@@ -141,6 +141,34 @@ class TheNetwork(IsolatedTestCase):
             self.assertFalse(browser._end_store_session(None, cfg, profile, "jinxxy"))
 
 
+    def test_a_sign_in_held_by_another_hoard_program_is_left_for_next_time(self):
+        cfg = config.load_config()
+        profile = browser.profile_dir(cfg, "jinxxy")
+        profile.mkdir(parents=True, exist_ok=True)
+        held = browser.ProfileLock(profile)
+        held.acquire()
+        try:
+            with mock.patch.object(browser, "_launch", never):
+                self.assertEqual(browser.forget_retired_signins(cfg), [])
+            self.assertTrue(profile.exists(), "not deleted from under the program that has it")
+        finally:
+            held.release()
+        self.assertEqual(browser.forget_retired_signins(cfg), ["jinxxy"])
+
+    def test_signing_out_of_another_store_deletes_a_leftover_sign_in_holding_its_cookies(self):
+        cfg = config.load_config()
+        jinxxy, booth = browser.profile_dir(cfg, "jinxxy"), browser.profile_dir(cfg, "booth")
+        for d in (jinxxy, booth):
+            d.mkdir(parents=True, exist_ok=True)
+        hosts = lambda d: {".booth.pm"} if d == jinxxy else set()   # noqa: E731  (Booth's cookies in Jinxxy's folder)
+        with mock.patch.object(browser, "_cookie_hosts", hosts), mock.patch.object(browser, "_cookie_rows", lambda *a: [(0,)]), \
+                mock.patch.object(browser, "_launch", never), mock.patch.object(browser, "_end_store_session", lambda *a: None):
+            said = browser.sign_out(None, cfg, "booth", online=False)
+        self.assertIn("Booth: deleted the saved sign-in", said)
+        self.assertFalse(booth.exists())
+        self.assertFalse(jinxxy.exists(), "deleted, never opened")
+
+
 class TheJobs(IsolatedTestCase):
     def jobs(self, persistent=False):
         cfg = config.load_config()
@@ -183,6 +211,13 @@ class TheJobs(IsolatedTestCase):
         self.assertNotIn("jinxxy", cleared, "its products stay: Hoard can't read them again")
         self.assertIn("booth", cleared)
 
+    def test_its_sign_in_alone_can_be_deleted_here(self):
+        runner, _ = self.jobs()
+        started = []
+        with mock.patch.object(runner, "_launch", lambda spec: started.append(spec) or runner.busy.release()):
+            self.assertEqual(runner.start("logout", ["jinxxy"]), "started", "only deleted on this computer")
+        self.assertEqual(started[0]["stores"], ["jinxxy"])
+
     def test_the_routine_check_leaves_it_out(self):
         runner, _ = self.jobs()
         routine = jobs.Schedule(runner.cfg, runner)
@@ -221,6 +256,18 @@ class TheApiAndCommandLine(IsolatedTestCase):
             got = json.loads(c.getresponse().read())
             c.close()
             self.assertIn("Jinxxy doesn't allow apps", got["retired"]["jinxxy"], kind)
+
+    def test_the_setup_assistant_and_download_new_leave_it_out(self):
+        from hoard import setup
+        cfg = config.load_config()
+        self.assertIn("Jinxxy doesn't allow apps", setup.setup_status(cfg)["stores"]["jinxxy"]["retired"])
+        self.assertEqual(setup.setup_status(cfg)["stores"]["booth"]["retired"], "")
+        srv = server.AppServer(("127.0.0.1", 0), {**cfg, "root": tempfile.mkdtemp()}, lan=False)
+        self.addCleanup(srv.server_close)
+        srv.lib.replace_store("jinxxy", [library.item("jinxxy", "j1", name="Tail")])
+        srv.lib.replace_store("booth", [library.item("booth", "1", name="Rusk", url="https://booth.pm/ja/items/1")])
+        got = srv.download_choices(False)
+        self.assertEqual([p["store"] for p in got["new"]], ["booth"], "nothing Hoard would never download")
 
     def test_the_command_line_refuses_it(self):
         with mock.patch.object(cli, "cmd_login", never), mock.patch.object(cli, "cmd_sync", never), \

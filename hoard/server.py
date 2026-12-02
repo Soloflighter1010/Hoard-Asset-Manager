@@ -773,7 +773,8 @@ class AppServer(TLSServerMixin, ThreadingHTTPServer):
         on_disk = {a["tag_key"] for a in srv.index(stale_ok=True)["assets"]}
         marks = MarkStore().view()
         updates, skip = AssetUpdates().load()["items"], download_skip(srv.cfg)
-        enabled = {s for s in DOWNLOADABLE if srv.cfg[s].get("enabled", True)}
+        # (never a store Hoard no longer reaches: it can't download from one, stores/policy.py; what's on disk stays)
+        enabled = {s for s in DOWNLOADABLE if srv.cfg[s].get("enabled", True) and s not in RETIRED}
         out_of_view = lambda k: k in marks["removed"] or (k in marks["hidden"] and not unlocked)  # noqa: E731
         known, new = {}, {}
         rules, kept = file_rules(srv.cfg), remembered_files(srv.cfg)   # what's left out, unticked to begin with (#225)

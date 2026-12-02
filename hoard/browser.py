@@ -600,7 +600,9 @@ def _refuse_retired(store: str) -> None:
 
 def _host_rules() -> str:
     """Chromium's switch that makes the hosts of stores Hoard no longer reaches (stores/policy.py) unknown to the store
-    browser, so no page it opens, nor anything a page loads, ever reaches them."""
+    browser, as well as the store adapters never opening one for them: a page that links to or loads from them gets
+    nothing. Where the computer sends the browser through a proxy, the proxy looks names up instead, and this switch
+    doesn't apply; the adapters' refusal still does."""
     from .stores.policy import HOSTS
     rules = [f"MAP {pattern} ~NOTFOUND" for domains in HOSTS.values() for d in domains for pattern in (d, "*." + d)]
     return "--host-resolver-rules=" + ", ".join(rules)
@@ -1224,7 +1226,7 @@ def sign_out(p, cfg: dict, store: str, online: bool | None = None) -> str:
     from .stores.policy import online as store_online
     retired = not store_online(store)   # (one Hoard no longer reaches: its sign-in is deleted here, the store never asked)
     if online is None:
-        online = reachable(store) and not retired
+        online = not retired and reachable(store)
     online = online and not retired
     # made with a browser that isn't installed any more, it can't be read: the store isn't told, and that's said (the
     # browser chosen now would find itself signed out, and say the store had confirmed it)
@@ -1257,7 +1259,9 @@ def sign_out(p, cfg: dict, store: str, online: bool | None = None) -> str:
             theirs = other != store and other_dir.exists() and any(_on_sites(h, STORE_SITES[store]) for h in _cookie_hosts(other_dir))
         except CookiesInUse:   # in use by a browser: it's open for that store, so its cookies are that store's
             theirs = False
-        if theirs:
+        if theirs and not store_online(other):   # (a sign-in Hoard no longer uses, stores/policy.py: deleted, not opened)
+            _forget_signin(cfg, other)
+        elif theirs:
             ctx = launch_context(p, cfg, True, other)
             try:
                 for site in STORE_SITES[store]:
@@ -1286,27 +1290,41 @@ def forget_retired_signins(cfg: dict) -> list[str]:
     store is never asked to end the session (that would be reaching it). A browser still on it is ended first. Run as
     Hoard starts; nothing to do once they're gone. Returns the stores whose sign-in was deleted."""
     from .stores.policy import RETIRED
-    from . import kept_pages
     done = []
     for store in RETIRED:
         try:
-            target = profile_dir(cfg, store)
-        except SigninsUnprotected:
+            gone = _forget_signin(cfg, store)
+        except (SigninsUnprotected, ProfileBusy):   # (being deleted by a sign-out right now, or nowhere safe to look)
             continue
-        if not target.exists():
-            continue
-        end_left_behind([target], grace=0)
-        _remove_signin(target)
-        if not target.exists():
-            _made_with_file(cfg, store).unlink(missing_ok=True)
-            kept_pages.forget(store)
+        if gone:
             done.append(store)
             print(f"Deleted Hoard's saved {store_label(store)} sign-in: Hoard no longer reaches {store_label(store)}. "
                   f"Sign out on its website to end that session.", flush=True)
-        else:
-            print(f"Couldn't delete Hoard's saved {store_label(store)} sign-in ({target}): it's tried again next time.",
-                  flush=True)
+        elif gone is False:
+            print(f"Couldn't delete Hoard's saved {store_label(store)} sign-in: it's tried again next time.", flush=True)
     return done
+
+
+def _forget_signin(cfg: dict, store: str) -> bool | None:
+    """Delete a store's saved sign-in on this computer alone, holding its lock, without opening a browser on it or
+    asking the store: True once it's gone, False if it couldn't be, None if there was none. Raises ProfileBusy if
+    another Hoard program has it."""
+    from . import kept_pages
+    target = profile_dir(cfg, store)
+    if not target.exists():
+        return None
+    lock = ProfileLock(target)
+    lock.acquire()
+    try:
+        end_left_behind([target], grace=0)
+        _remove_signin(target)
+        if target.exists():
+            return False
+        _made_with_file(cfg, store).unlink(missing_ok=True)
+        kept_pages.forget(store)
+        return True
+    finally:
+        lock.release()
 
 
 def settle(page, ms: int = 700) -> None:

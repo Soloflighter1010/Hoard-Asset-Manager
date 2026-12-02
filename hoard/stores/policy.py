@@ -9,7 +9,8 @@ the routine check, a link or a shared set. It's refused at every layer that coul
 - the job runner (jobs.py), which leaves the store out of every online task, and doesn't start again one that was
   waiting for it when Hoard closed;
 - the network itself: every https connection Hoard makes (safety._connect_public) refuses the store's hosts, and the
-  store browser can't look them up (browser.HOST_RULES).
+  store browser can't look them up (browser.HOST_RULES; not behind a proxy, which looks names up itself, where the
+  adapter's refusal to open its browser for the store is what holds).
 
 What Hoard has of the store already stays yours, as it was: its products in your library, their downloaded files,
 tags, sets, projects and pictures Hoard saved. They're managed by hand from now on: you download a purchase on the

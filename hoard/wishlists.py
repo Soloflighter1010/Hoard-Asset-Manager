@@ -463,7 +463,7 @@ def from_saved_pages(pages) -> list[dict]:
             kind = page_kind(url)
             if not kind:
                 raise ValueError("that isn't a wishlist page Hoard can read (Booth's loved items, a Gumroad wishlist, "
-                                 "Jinxxy's wishlist, likes or a list, or a Payhip shop's wishlists)")
+                                 "or a Payhip shop's wishlists)")
             ready.append((result, kind, url, html))
         except Exception as e:
             result["error"] = str(e) or type(e).__name__

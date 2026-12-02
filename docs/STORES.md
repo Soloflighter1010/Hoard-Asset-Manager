@@ -83,7 +83,8 @@ check missing lets a request through:
   naming only Jinxxy say why and stop, and with every store they leave it out. `probe jinxxy` is gone.
 - **The network:** `safety._connect_public` (egress, `fetch_public`, and the public opener) refuses its hosts and
   their subdomains before connecting, and Hoard's Chromium is started with `--host-resolver-rules` mapping them to
-  nothing, so neither a page nor a redirect reaches them. `library.fetch_picture` serves only a picture already on
+  nothing, so a page that links to or loads from them gets nothing (a backstop: behind a proxy, which looks names up
+  itself, the rule doesn't apply, and the adapter never opening a browser for the store is what holds). `library.fetch_picture` serves only a picture already on
   disk; the shared-set viewer, the demo and `sets.STORE_IMAGE_HOSTS` load no picture from it.
 - **Sign-ins:** at start, `browser.forget_retired_signins` deletes a kept Jinxxy profile from the computer without
   contacting Jinxxy, and `sign_out` does the same and says so.

@@ -232,8 +232,9 @@ RESUMED = {"refresh", "quick-refresh", "sync", "download", "check-updates", "ver
            "quick-wishlist", "list-files", "add-local", "rescan-local"}
 RESUMED_PROJECT = {"backup", "refresh", "git-fetch"}   # (a Projects task's "op")
 # The tasks that reach a store online: a store Hoard no longer reaches (stores/policy.py) is left out of each of them,
-# however it was asked for (the pages, the command line, the routine check, one waiting from before).
-ONLINE_TASKS = {"refresh", "quick-refresh", "sync", "download", "check-updates", "login", "logout", "wishlists",
+# however it was asked for (the pages, the command line, the routine check, one waiting from before). Not logout: for
+# such a store it only deletes Hoard's saved sign-in on this computer, never asking the store (browser.sign_out).
+ONLINE_TASKS = {"refresh", "quick-refresh", "sync", "download", "check-updates", "login", "wishlists",
                 "quick-wishlist", "links", "list-files", "routine"}
 
 

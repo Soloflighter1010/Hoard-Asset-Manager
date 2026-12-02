@@ -11,7 +11,7 @@ import unittest
 from tests.isolation import IsolatedTestCase
 from pathlib import Path
 from unittest import mock
-
+from hoard import library, safety, sets, wishlists
 
 from hoard import library, sets, wishlists
 from hoard.tags import tag_key
@@ -188,7 +188,9 @@ class SavedPages(IsolatedTestCase):
         self.assertEqual(asked, ["https://kitsu.gumroad.com/l/tailwag", "https://kitsu.gumroad.com/l/gone"],
                          "only those without a picture, and never Jinxxy's")
         self.assertNotIn("thumbnail", items[4])
-        self.assertIsNone(sets.product_picture("jinxxy", "https://jinxxy-c.jinxxy-cdn.com/a/has.png"), "nor a picture of Jinxxy's shown")
+        with mock.patch.object(safety, "_connect_public", lambda *a: self.fail("fetched")):   # (one saved before is shown)
+            self.assertIsNone(library.fetch_picture("https://jinxxy-c.jinxxy-cdn.com/a/has.png", "https://jinxxy.com/"),
+                              "nor a picture of Jinxxy's fetched")
         self.assertEqual(wishlists.pictures_from_pages([dict(items[0], thumbnail=None)] * 3, fetch, limit=2), 2)
         self.assertIsNone(wishlists.product("jinxxy", "Clip", thumbnail="https://jinxxy-c.jinxxy-cdn.com/a/clip.MP4?x=1").get("thumbnail"))
         self.assertIsNone(library.item("jinxxy", "9", name="Clip", thumbnail="https://jinxxy-c.jinxxy-cdn.com/a/clip.webm")["thumbnail"])

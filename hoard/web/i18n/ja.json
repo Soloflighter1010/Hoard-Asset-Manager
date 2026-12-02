@@ -1724,7 +1724,7 @@
  "{0} wishlists imported.": "ほしい物リストを{0}個取り込みました。",
  "Not imported:": "取り込めなかったもの:",
  "Choose the stores to read your wishlists from.": "ほしい物リストを読み込むストアを選んでください。",
- "that isn't a wishlist page Hoard can read (Booth's loved items, a Gumroad wishlist, Jinxxy's wishlist, likes or a list, or a Payhip shop's wishlists)": "Hoardが読めるほしい物リストのページではありません（Boothのスキ、Gumroadのウィッシュリスト、Jinxxyのほしい物リスト・いいね・リスト、Payhipショップのウィッシュリスト）",
+ "that isn't a wishlist page Hoard can read (Booth's loved items, a Gumroad wishlist, or a Payhip shop's wishlists)": "Hoardが読めるほしい物リストのページではありません（Boothのスキ、Gumroadのウィッシュリスト、Payhipショップのウィッシュリスト）",
  "that's the list of your Gumroad wishlists: save each wishlist's own page instead": "これはGumroadのウィッシュリストの一覧です。それぞれのリストのページを保存してください",
  "that's the list of your Jinxxy lists: save each list's own page instead": "これはJinxxyのリストの一覧です。それぞれのリストのページを保存してください",
  "Read wishlists": "ほしい物リストの読み込み",
