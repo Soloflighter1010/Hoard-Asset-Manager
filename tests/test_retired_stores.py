@@ -171,6 +171,18 @@ class TheJobs(IsolatedTestCase):
         runner, _ = self.jobs(persistent=True)
         self.assertEqual([(j["task"], j["stores"]) for j in runner._queue], [("refresh", ["booth"])])
 
+    def test_signing_out_of_every_store_keeps_what_you_have_from_it(self):
+        import contextlib
+        runner, _ = self.jobs()
+        signed_out, cleared = [], []
+        with mock.patch.object(jobs, "_playwright", lambda: contextlib.nullcontext), \
+                mock.patch.object(jobs, "sign_out", lambda p, cfg, store: signed_out.append(store) or f"{store}: done."), \
+                mock.patch.object(runner.lib, "clear_store", lambda store, why: cleared.append(store) or 0):
+            runner._logout(["all"])
+        self.assertIn("jinxxy", signed_out, "its sign-in is deleted (sign_out never reaches it: TheAdapter)")
+        self.assertNotIn("jinxxy", cleared, "its products stay: Hoard can't read them again")
+        self.assertIn("booth", cleared)
+
     def test_the_routine_check_leaves_it_out(self):
         runner, _ = self.jobs()
         routine = jobs.Schedule(runner.cfg, runner)

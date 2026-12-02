@@ -1401,6 +1401,8 @@ class Jobs:
                 label = STORES[store]["label"]
                 self._set(task="logout", store=store, message=f"Signing out of {label}")
                 done = sign_out(p, self.cfg, store)   # (a page kept for a report goes with it)
+                if not policy.online(store):   # (stores/policy.py: what you have from it stays, as Hoard can't read
+                    continue                   # it again; its sign-in went, on this computer alone)
                 # The list of what that account owns goes too, so whoever signs in next never sees it.
                 # Downloaded files stay where they are.
                 forgot = self.lib.clear_store(store, "Signed out. " + done.split(": ", 1)[-1])
