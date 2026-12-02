@@ -12,6 +12,7 @@ from pathlib import Path
 from unittest import mock
 
 from hoard import links, sets, wishlists
+from hoard.stores.policy import retired_url
 from tests.isolation import IsolatedTestCase
 
 SET = {"name": "Fox outfit", "items": ["booth:1"],
@@ -330,7 +331,7 @@ class SendToHoard(IsolatedTestCase):
                     if want is None:
                         self.assertEqual(got["href"], href, "it goes nowhere")
                         self.assertTrue(got["said"] and got["said"][0].startswith("Send to Hoard: "))
-                        if "jinxxy.com" in href:
+                        if retired_url(href):   # (its host, parsed: stores/policy.py)
                             self.assertIn("no longer reads Jinxxy's pages", got["said"][0])
                         continue
                     self.assertEqual((got["href"], got["said"]), (want, []))
