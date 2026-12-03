@@ -3311,6 +3311,22 @@ function timeLeft(s) {
   s = Math.max(0, Math.round(s));
   return s < 60 ? tr("{0} s", s) : s < 3600 ? tr("{0} min", Math.round(s / 60)) : tr("{0} h {1} min", Math.floor(s / 3600), Math.round(s % 3600 / 60));
 }
+// Issue #475: about how long a task's own count has left ("" before Hoard can tell, and while it waits).
+function paceText(p) {
+  if (!p || p.left == null || p.waiting) return "";
+  return p.left < 10 ? tr("almost done") : tr("about {0} left", timeLeft(p.left));
+}
+// What a running task says, with about how long its count has left: the bar's pill.
+const jobSaid = j => [j.message || "", paceText(j.pace)].filter(Boolean).join(" · ");
+// A task's own count (jobs.pace: "7 of 40" in what it says), as a bar with how far and about how long is left. While
+// it waits (a store slowing Hoard down, a big file), its message says what for, and the bar is dimmed.
+function paceHtml(p) {
+  if (!p || !p.total) return "";
+  const of = tr("{0} of {1}", p.done.toLocaleString(), p.total.toLocaleString());
+  return `<div class="xfer pace${p.waiting ? " waiting" : ""}"><div class="xfer-bar" role="progressbar" aria-label="${esc(of)}" ` +
+    `aria-valuemin="0" aria-valuemax="${p.total}" aria-valuenow="${p.done}"><span style="width: ${Math.min(100, p.done * 100 / p.total).toFixed(1)}%"></span></div>` +
+    `<div class="xfer-stats"><span>${esc(of)}</span><span>${esc(paceText(p))}</span></div></div>`;
+}
 // A file's transfer: its name, a bar, how much of it, how fast and how long is left.
 function transferHtml(t) {
   if (!t || !t.file) return "";
@@ -3403,7 +3419,7 @@ function renderTasks(t) {
       (lane === "projects" ? `<button class="ghost sm" data-task="stop" data-lane="${lane}" title="${esc(tr("Stop it at its next step: what it was changing is put back as it was"))}">Stop</button>`
         : (STOPPABLE.includes(c.task) ? `<button class="ghost sm" data-task="stop" data-lane="${lane || ""}">Stop</button>` : "") +
           `<button class="ghost sm" data-task="force" data-lane="${lane || ""}" title="End it now, whatever it's doing">Force stop</button>`) + `</div>` +
-      (c.transfer ? transferHtml(c.transfer) : `<p class="task-msg">${esc(c.message || "Starting")}</p>`) +
+      (c.transfer ? transferHtml(c.transfer) : `<p class="task-msg">${esc(c.message || "Starting")}</p>`) + paceHtml(c.pace) +
       `<details class="live" data-id="${esc(c.id)}"${open.has(c.id) ? " open data-kept" : ""}><summary>Progress</summary><pre>${esc((c.log || []).join("\n"))}</pre></details></div>`;
   $("#tasksBody").innerHTML =
     `<h3>Running</h3>` + (cur || pj || side ? (cur ? running(cur) : "") + (side ? running(side, "side") : "") + (pj ? running(pj, "projects") : "")

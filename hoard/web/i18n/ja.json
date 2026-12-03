@@ -2918,6 +2918,8 @@
  "Rename folder...": "フォルダーの名前を変更...",
  "Take its projects out": "プロジェクトをフォルダーから出す",
  "Rename the folder": "フォルダーの名前を変更",
+ "about {0} left": "残り約{0}",
+ "almost done": "まもなく完了",
  "To paste in a chat, with the set's name and when the link stops working:": "チャットに貼り付ける、セットの名前とリンクの期限つきのメッセージ:",
  "Copied a message for Discord: paste it there.": "Discord用のメッセージをコピーしました。そこに貼り付けてください。",
  "Copied a message: paste it where you share the set.": "メッセージをコピーしました。セットを共有する場所に貼り付けてください。",

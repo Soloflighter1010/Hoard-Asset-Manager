@@ -174,6 +174,8 @@ function showDownload(job) {
   $("#dlMessage").textContent = xfer ? "" : job.message || "";
   $("#dlMessage").hidden = !!xfer;
   showTransfer($("#dlXfer"), xfer);
+  $("#dlPace").innerHTML = job.running ? paceHtml(job.pace) : "";   // (the sync's own count, and how long it has left: #475)
+  $("#dlPace").hidden = !$("#dlPace").innerHTML;
   $("#dlLog").textContent = (job.log || []).join("\n");
   $("#dlStop").hidden = !job.running;
   $("#dlClose").hidden = !!job.running;
@@ -268,7 +270,7 @@ async function watchJobs() {
       taskCount(jobCount(st));
       const pill = $("#job");   // what's running, on the shelf (the main lane's, else the one beside it)
       const said = (j.running && j.message) ? j : (side.running && side.message) ? side : null;
-      if (pill) { pill.hidden = !said; pill.textContent = said ? said.message : ""; }
+      if (pill) { pill.hidden = !said; pill.textContent = said ? jobSaid(said) : ""; }
       if (j.running && (j.sync || j.task === "download" || j.task === "check-updates") && !dlActive) pollDownload();
       if (st.link) takeLink();   // (a hoard:// link waiting, issue #396)
     }
