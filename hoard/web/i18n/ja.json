@@ -2884,5 +2884,19 @@
  "Hoard no longer reads or downloads from {0}. Download it on {0} in your own browser, and add its files to Local.": "Hoardは{0}からの読み込みやダウンロードを行わなくなりました。いつものブラウザで{0}からダウンロードし、そのファイルをローカルに追加してください。",
  "Hoard no longer checks {0} for updates or downloads its files. Download a newer version on {0} in your own browser, and add its files to Local.": "Hoardは{0}のアップデートの確認やファイルのダウンロードを行わなくなりました。いつものブラウザで{0}から新しいバージョンをダウンロードし、そのファイルをローカルに追加してください。",
  "Jinxxy doesn't allow apps to sign in to, read or download from its customers' accounts, so Hoard no longer does (5.2.1). What you have from Jinxxy stays in your library. Download new purchases on jinxxy.com in your own browser, and add their files to Local.": "Jinxxyは、アプリがお客様のアカウントにサインインしたり、読み込んだり、ダウンロードしたりすることを認めていないため、Hoardはこれらを行わなくなりました(5.2.1)。Jinxxyで手に入れたものはライブラリーに残ります。新しく購入したものは、いつものブラウザでjinxxy.comからダウンロードし、そのファイルをローカルに追加してください。",
- "Show product tags": "商品のタグを表示"
+ "Show product tags": "商品のタグを表示",
+ "Adding a shared set": "共有されたセットを追加中",
+ "Opening the short link...": "短縮リンクを開いています...",
+ "Reading the set, and adding its products...": "セットを読み込み、商品を追加しています...",
+ "Opening it...": "開いています...",
+ "Added the shared set.": "共有されたセットを追加しました。",
+ "{0}: 1 product.": "{0}: 1個の商品。",
+ "{0}: {1} products.": "{0}: {1}個の商品。",
+ "1 product couldn't be read, so it was left out.": "1個の商品を読み込めなかったため、除きました。",
+ "{0} products couldn't be read, so they were left out.": "{0}個の商品を読み込めなかったため、除きました。",
+ "Products you don't own yet show where to buy them.": "まだ持っていない商品には購入先が表示されます。",
+ "That set couldn't be added.": "そのセットを追加できませんでした。",
+ "Importing sets and wishlists": "セットとほしい物リストをインポート中",
+ "Reading {0}...": "{0}を読み込み中...",
+ "Importing {0}...": "{0}をインポート中..."
 }

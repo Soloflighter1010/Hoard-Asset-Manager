@@ -370,7 +370,9 @@ def post_api_sets(self, path, body, query):
         except ValueError as e:
             return self._json({"error": str(e)}, 400)
         srv.start_worker("Updating Unity catalog", app.rebuild_catalog_quietly, srv)
-        return self._json({"ok": True, "made": data["made"]})
+        made = next(x for x in data["sets"] if x["id"] == data["made"])   # (what came in, for the page: issue #470)
+        return self._json({"ok": True, "made": data["made"],
+                           "imported": {"name": made["name"], "items": len(made["items"]), "left_out": 0}})
     gone = None
     if body.get("action") == "delete":   # its short link goes with it, once the set has
         gone = next((x for x in app.sets.SetStore().load()["sets"] if x["id"] == body.get("id")), None)
@@ -389,7 +391,8 @@ def post_api_sets(self, path, body, query):
         except app.shortlinks.ShortLinkError:
             kept_short = gone["short"]["expires"]   # (it runs out by itself)
     srv.start_worker("Updating Unity catalog", app.rebuild_catalog_quietly, srv)   # (Unity's Import set)
-    return self._json({"ok": True, "made": data.get("made"), **({"kept_short": kept_short} if kept_short else {})})
+    return self._json({"ok": True, "made": data.get("made"), **({"kept_short": kept_short} if kept_short else {}),
+                       **({"imported": data["imported"]} if data.get("imported") else {})})
 
 
 def post_api_wishlists_read(self, path, body, query):

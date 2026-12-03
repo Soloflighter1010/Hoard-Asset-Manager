@@ -3,6 +3,7 @@ import json
 import os
 import tempfile
 import threading
+import time
 import unittest
 from tests.isolation import IsolatedTestCase
 from pathlib import Path
@@ -768,6 +769,7 @@ class Tab(IsolatedTestCase):
         self.assertTrue(from_disk["ok"])
         imported = self.api("/api/sets", {"action": "import-json", "file": exported["file"]})
         self.assertTrue(imported["ok"])
+        self.assertEqual(imported["imported"], {"name": "From file", "items": 1, "left_out": 0}, "what came in (#470)")
         self.assertNotEqual(imported["made"], made)
         self.assertEqual(self.api("/api/sets", {"action": "import-json", "file": {}})["status"], 400)
         # with every name taken, it's refused, and nothing is written over
@@ -815,10 +817,11 @@ class Tab(IsolatedTestCase):
                                   ["Broken.json", json.dumps({"format": "hoard-set", "version": 1, "set": {"name": "B", "items": [42]}}),
                                    "application/json"],
                                   ["Booth.html", "<html><body>not a library</body></html>", "text/html"]], "#grid"])
-            # what came in and what was refused, said together (one never hides the other)
-            page.locator("#toast", has_text="Imported 2 sets and wishlists.").wait_for()
-            self.assertIn("Broken.json: That JSON file contains too many products or invalid product keys.",
-                          page.locator("#toast").inner_text())
+            # what came in and what was refused, said together in how it went (one never hides the other: #470)
+            card = page.locator(".hoard-progress section", has_text="Imported 2 sets and wishlists.")
+            card.wait_for()
+            self.assertIn("Broken.json: That JSON file contains too many products or invalid product keys.", card.inner_text())
+            self.assertIn("warn", card.get_attribute("class"), "with one left out, it stays until it's closed")
             page.wait_for_function("() => document.title === 'Hoard: Sets'")
             names = [s["name"] for s in self.api("/api/sets")["sets"]]
             self.assertEqual(sorted(names), ["Fox outfit", "Fox outfit", "Wanted"], "both came in, as new ones")
@@ -831,10 +834,61 @@ class Tab(IsolatedTestCase):
             page.wait_for_function("() => document.title === 'Hoard: Downloads'")
             page.evaluate(drop, [[["Fox outfit.json", json.dumps(fox), "application/json"],
                                   ["photo.png", "x", "image/png"]], "main"])
-            page.locator("#toast", has_text="Saved store pages are imported in the Library").wait_for()
-            self.assertIn("Imported Fox outfit.", page.locator("#toast").inner_text(), "with what came in")
+            card = page.locator(".hoard-progress section", has_text="Imported Fox outfit.")
+            card.wait_for()
+            self.assertIn("Saved store pages are imported in the Library", card.inner_text(), "with what came in")
             self.assertEqual(len(self.api("/api/sets")["sets"]), 4)
             self.assertEqual(len(imported), 1, "Downloads imports no pages")
+            self.assertEqual(errors, [])
+            browser.close()
+
+    def test_how_adding_a_shared_set_is_going(self):
+        """Issue #470: adding a shared set shows at once in a card: what it's doing, then how it went (how many came
+        in, any left out because they couldn't be read), or why it couldn't be, and the card always ends."""
+        from playwright.sync_api import sync_playwright
+        mixed = packed({"v": 1, "n": "Mixed bag", "i": [
+            ["booth", "1", "Rusk", "Kitsu", "https://booth.pm/ja/items/1", "", 0],
+            ["booth", "9", "Tail", "Kitsu", "https://booth.pm/ja/items/9", "", 0],
+            ["nowhere", "2", "Mystery", "Who", "https://example.com/2", "", 0], "not a row"]})
+        self.assertEqual(sets.from_code(mixed)["left_out"], 2)
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch()
+            page = browser.new_page(viewport={"width": 1280, "height": 900})
+            errors = []
+            page.on("pageerror", lambda e: errors.append(str(e)))
+            page.goto(self.srv.entry_url().split("#")[0] + "#store=Sets")
+            page.locator('#setView [data-setx="import"]').wait_for()
+            # the server's answer held back: the card is there before it, saying what it's doing
+            held = []
+            page.route("**/api/sets", lambda route: held.append(route) if route.request.method == "POST" else route.continue_())
+            page.click('#setView [data-setx="import"]')
+            page.fill("dialog[open] #askName", mixed)
+            page.keyboard.press("Enter")
+            card = page.locator(".hoard-progress section").last
+            card.locator("progress").wait_for()
+            while not held:
+                page.wait_for_timeout(50)
+            self.assertIn("Reading the set, and adding its products...", card.inner_text())
+            held[0].continue_()
+            page.unroute("**/api/sets")
+            card.filter(has_text="Added the shared set.").wait_for()
+            said = card.inner_text()
+            self.assertIn("Mixed bag: 2 products.", said)
+            self.assertIn("2 products couldn't be read, so they were left out.", said)
+            self.assertIn("warn", card.get_attribute("class"))
+            self.assertEqual(card.locator("progress").count(), 0, "it ended")
+            page.locator("#setView h2", has_text="Mixed bag").wait_for()
+            card.locator(".hp-x").click()
+            card.wait_for(state="detached")
+            # one that can't be added says why, and ends
+            page.click('#setView [data-setx="back"]')
+            page.click('#setView [data-setx="import"]')
+            page.fill("dialog[open] #askName", "H1.not-a-real-code")
+            page.keyboard.press("Enter")
+            failed = page.locator(".hoard-progress section.error")
+            failed.wait_for()
+            self.assertIn("That set code is damaged, or cut short", failed.inner_text())
+            self.assertEqual(failed.get_attribute("role"), "alert")
             self.assertEqual(errors, [])
             browser.close()
 

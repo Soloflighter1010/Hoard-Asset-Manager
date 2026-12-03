@@ -2884,5 +2884,19 @@
  "Hoard no longer reads or downloads from {0}. Download it on {0} in your own browser, and add its files to Local.": "Hoard는 이제 {0}에서 읽거나 다운로드하지 않아요. 평소 쓰는 브라우저로 {0}에서 다운로드한 다음 그 파일을 로컬에 추가하세요.",
  "Hoard no longer checks {0} for updates or downloads its files. Download a newer version on {0} in your own browser, and add its files to Local.": "Hoard는 이제 {0}의 업데이트를 확인하거나 파일을 다운로드하지 않아요. 평소 쓰는 브라우저로 {0}에서 새 버전을 다운로드한 다음 그 파일을 로컬에 추가하세요.",
  "Jinxxy doesn't allow apps to sign in to, read or download from its customers' accounts, so Hoard no longer does (5.2.1). What you have from Jinxxy stays in your library. Download new purchases on jinxxy.com in your own browser, and add their files to Local.": "Jinxxy는 앱이 고객의 계정에 로그인하거나 읽거나 다운로드하는 것을 허용하지 않아서, Hoard는 이제 그렇게 하지 않아요(5.2.1). Jinxxy에서 받은 것은 라이브러리에 그대로 남아요. 새로 산 것은 평소 쓰는 브라우저로 jinxxy.com에서 다운로드한 다음 그 파일을 로컬에 추가하세요.",
- "Show product tags": "상품 태그 보기"
+ "Show product tags": "상품 태그 보기",
+ "Adding a shared set": "공유된 세트 추가 중",
+ "Opening the short link...": "짧은 링크를 여는 중...",
+ "Reading the set, and adding its products...": "세트를 읽고 상품을 추가하는 중...",
+ "Opening it...": "여는 중...",
+ "Added the shared set.": "공유된 세트를 추가했어요.",
+ "{0}: 1 product.": "{0}: 상품 1개.",
+ "{0}: {1} products.": "{0}: 상품 {1}개.",
+ "1 product couldn't be read, so it was left out.": "상품 1개를 읽을 수 없어서 뺐어요.",
+ "{0} products couldn't be read, so they were left out.": "상품 {0}개를 읽을 수 없어서 뺐어요.",
+ "Products you don't own yet show where to buy them.": "아직 없는 상품에는 어디서 살 수 있는지 나와요.",
+ "That set couldn't be added.": "그 세트를 추가하지 못했어요.",
+ "Importing sets and wishlists": "세트와 위시리스트를 가져오는 중",
+ "Reading {0}...": "{0} 읽는 중...",
+ "Importing {0}...": "{0} 가져오는 중..."
 }

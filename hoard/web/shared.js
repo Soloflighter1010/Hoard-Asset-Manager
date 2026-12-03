@@ -6242,14 +6242,15 @@ const NO_LOCK = "This browser can't lock a set for a short link here. Share it f
 const NO_UNLOCK = "This browser can't open a short link here. Add the set from Hoard on the computer it runs on.";
 // A date, written out.
 const day = seconds => new Date(seconds * 1000).toLocaleDateString(document.documentElement.lang || "en", { year: "numeric", month: "long", day: "numeric" });
-// The set behind a short link someone shared (Add a shared set): its code, or "" when it can't be had (said why)
-async function openShortLink(text) {
+// The set behind a short link someone shared (Add a shared set): its code, or "" when it can't be had (said why,
+// with say: a toast, or how the import is going's card)
+async function openShortLink(text, say = toast) {
   const m = text.replace(/\s+/g, "").match(SHORT_LINK);
-  if (!canLock()) { toast(NO_UNLOCK); return ""; }
+  if (!canLock()) { say(tr(NO_UNLOCK)); return ""; }
   const r = await apiPost("/api/sets", { action: "open-short", short: m[1] });
-  if (!r.ok) { toast(r.data.error || "That short link couldn't be opened."); return ""; }
+  if (!r.ok) { say(tr(r.data.error || "That short link couldn't be opened.")); return ""; }
   try { return await unlockSet(r.data.data, m[2]); }
-  catch (e) { toast("That short link's key doesn't open its set. Copy all of the link, and try again."); return ""; }
+  catch (e) { say(tr("That short link's key doesn't open its set. Copy all of the link, and try again.")); return ""; }
 }
 // A set's link to share (issue #162: only a short link, as a set's own long link was too long to pass around): made
 // here, then copied, opened, updated (which keeps it {days} more days, by hand) or deleted
@@ -6389,18 +6390,23 @@ const SET_TILE_ACTIONS = () => {
    in and what didn't is said at the end, together, so one message never hides another. */
 const SET_FILE_MOST = 16000000, SET_FILES_LOOKED_IN = 50;
 // Import the sets and wishlists among these files, open the one imported last, and say what came in and what was
-// refused (with also, when there are files that aren't sets); returns the files that aren't sets.
+// refused (with also, when there are files that aren't sets); returns the files that aren't sets. How it's going
+// shows in a card from the first set's file found (issue #470): each file in turn, of how many, then how it went.
 async function importSetFiles(files, also = "") {
   const rest = [], refused = [], off = new Set();   // (off: a part asked to be turned on, and left off)
-  let looked = 0, made = null, n = 0;
+  let looked = 0, made = null, n = 0, card = null;
+  const jsons = Math.min(files.filter(f => /\.json$/i.test(f.name)).length, SET_FILES_LOOKED_IN);
+  const shown = () => card || (card = HoardUI.progress.start({ title: tr("Importing sets and wishlists"), tr }));
   for (const file of files) {
     const json = /\.json$/i.test(file.name);
-    if (json && file.size > SET_FILE_MOST) { refused.push(`${file.name}: ${tr("That JSON file is too large.")}`); continue; }
+    if (json && file.size > SET_FILE_MOST) { shown(); refused.push(`${file.name}: ${tr("That JSON file is too large.")}`); continue; }
     let raw = null;
     if (json && looked++ < SET_FILES_LOOKED_IN) {
+      if (card) card.stage(tr("Reading {0}...", file.name), looked - 1, jsons);
       try { raw = JSON.parse(await file.text()); } catch (e) { raw = null; }   // (not JSON: not a set)
     }
     if (!raw || typeof raw !== "object" || raw.format !== "hoard-set") { rest.push(file); continue; }
+    shown().stage(tr("Importing {0}...", file.name), looked - 1, jsons);
     const needs = raw.set && raw.set.kind === "wishlist" ? "wishlists" : "sets";   // (a set's file: its part, on)
     if (!featureOn(needs) && (off.has(featureAsked(needs)) || !await featureNeeded(needs))) {
       const asked = featureAsked(needs);   // (the part asked about, and left off: not asked about again in this drop)
@@ -6410,16 +6416,20 @@ async function importSetFiles(files, also = "") {
     }
     const r = await apiPost("/api/sets", { action: "import-json", file: raw });
     if (!r.ok) { refused.push(`${file.name}: ${tr(r.data.error || "The set couldn't be imported.")}`); continue; }
-    made = { id: r.data.made, name: String((raw.set || {}).name || "") };
+    made = { id: r.data.made, name: (r.data.imported || {}).name || String((raw.set || {}).name || "") };
     n++;
   }
   if (n) {
-    await T.reload();   // (the Sets tab reads its sets again with the page)
-    showSet(made.id);
+    card.stage(tr("Opening it..."), jsons, jsons);
+    try { await T.reload(); showSet(made.id); }   // (the Sets tab reads its sets again with the page)
+    catch (e) { /* (imported all the same: it shows when the page next reads its sets) */ }
   }
-  const said = [n === 1 ? tr("Imported {0}.", made.name) : n ? tr("Imported {0} sets and wishlists.", n) : "", ...refused,
-                rest.length ? also : ""].filter(Boolean);
-  if (said.length) toast(said.join(" "));
+  if (card) {   // (what came in and what didn't, together: one never hides another)
+    const last = made;
+    card.finish({ said: n === 1 ? tr("Imported {0}.", made.name) : n ? tr("Imported {0} sets and wishlists.", n) : tr("Nothing was imported."),
+                  more: [...refused, rest.length ? also : ""], how: !refused.length ? "ok" : n ? "warn" : "error",
+                  act: n === 1 ? { label: tr("Open it"), run: () => showSet(last.id) } : null });
+  } else if (rest.length && also) toast(also);   // (no set's file among them: what the rest are for, as before)
   return rest;
 }
 // Do what a click in Sets and Wishlists says: open a set, select one, or one of its buttons.
@@ -6653,13 +6663,35 @@ function wireSets() {
     wishChanged();
   });
 }
-// Add a shared set...: its link or code pasted (or given by a hoard:// link, already in the box), then kept.
+// Add a shared set...: its link or code pasted (or given by a hoard:// link, already in the box), then kept. How it's
+// going shows at once, in a card (issue #470): the short link opened, the set read and its products added, then how
+// it went (how many came in, any left out, or why it couldn't be added), whatever happens on the way.
 async function addSharedSet(given = "") {
   let code = await askName("Paste the set's link or code", given, { max: 262144 });
-  if (code && SHORT_LINK.test(code.replace(/\s+/g, ""))) code = await openShortLink(code);
   if (!code) return;
-  const done = await changeSets({ action: "import", code });
-  if (done && done.made) { showSet(done.made); toast("Added the shared set. Products you don't own yet show where to buy them."); }
+  const card = HoardUI.progress.start({ title: tr("Adding a shared set"), tr });
+  let why = "";
+  try {
+    if (SHORT_LINK.test(code.replace(/\s+/g, ""))) {
+      card.stage(tr("Opening the short link..."));
+      code = await openShortLink(code, said => { why = said; });
+      if (!code) { card.finish({ said: why || tr("That short link couldn't be opened."), how: "error" }); return; }
+    }
+    card.stage(tr("Reading the set, and adding its products..."));
+    const r = await apiPost("/api/sets", { action: "import", code });
+    if (!r.ok) { card.finish({ said: tr(r.data.error || "That set couldn't be added."), how: "error" }); return; }
+    card.stage(tr("Opening it..."));
+    await T.reload();   // (the Sets tab reads its sets again with the page)
+    showSet(r.data.made);
+    const got = r.data.imported || { name: (setById(r.data.made) || {}).name || "", items: 0, left_out: 0 };
+    card.finish({ said: tr("Added the shared set."), how: got.left_out ? "warn" : "ok",
+      more: [got.items ? tr(got.items === 1 ? "{0}: 1 product." : "{0}: {1} products.", got.name, got.items) : "",
+             got.left_out ? tr(got.left_out === 1 ? "1 product couldn't be read, so it was left out." : "{0} products couldn't be read, so they were left out.", got.left_out) : "",
+             tr("Products you don't own yet show where to buy them.")],
+      act: { label: tr("Open it"), run: () => showSet(r.data.made) } });
+  } catch (e) {
+    card.finish({ said: tr("That set couldn't be added."), more: [String(e && e.message || "")], how: "error" });
+  }
 }
 // Send to Hoard (issue #413): a bookmark for your usual browser that sends the page you're on to Hoard as a hoard://
 // link (issue #396): a product's page on a store, to add to a wishlist you choose, or a set shared from Hoard's
