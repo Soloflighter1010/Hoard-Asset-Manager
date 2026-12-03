@@ -245,7 +245,6 @@ except ImportError:
     BROWSER = False
 
 
-@unittest.skipUnless(BROWSER, "needs Playwright's Chromium (python -m playwright install chromium)")
 class BringBack(IsolatedTestCase):
     """5.2.2: Jinxxy's products, which 5.2.1 removed from the library when Hoard started again, from a backup made
     before: that store's list alone, with each product's picture from what was downloaded (Jinxxy's own can't be
@@ -304,6 +303,25 @@ class BringBack(IsolatedTestCase):
         self.assertEqual(self.lib.data["stores"]["jinxxy"]["source"], "import")
         self.assertEqual(backup.bring_back(self.doc, self.lib, "jinxxy", [self.root]), {"items": 0, "pictures": 0}, "once")
 
+    def test_a_damaged_backup_brings_back_nothing(self):
+        for library_part in ([], "items", {"items": "x"}, {"items": [None, 3, {"store": "jinxxy"}]}):
+            with self.subTest(library_part=library_part):
+                doc = {**self.doc, "library": library_part}
+                self.assertEqual(backup.store_items(doc, "jinxxy"), 1 if isinstance(library_part, dict) and isinstance(library_part.get("items"), list) else 0)
+                self.assertEqual(backup.bring_back(doc, self.lib, "jinxxy", [self.root])["items"], 0)
+
+    def test_a_namesake_by_someone_else_doesnt_lend_its_picture(self):
+        """A download whose record has no library id is matched by name and creator, never by name alone."""
+        manifest = self.root / "Jinxxy" / "_manifest.json"
+        data = json.loads(manifest.read_text("utf-8"))
+        data["assets"]["j2"].pop("library_id")
+        data["assets"]["j2"]["creator"] = "Someone Else"
+        manifest.write_text(json.dumps(data), "utf-8")
+        self.assertEqual(backup.bring_back(self.doc, self.lib, "jinxxy", [self.root])["pictures"], 0)
+        data["assets"]["j2"]["creator"] = "Maker"
+        manifest.write_text(json.dumps(data), "utf-8")
+        self.assertEqual(backup.bring_back(self.doc, self.lib, "jinxxy", [self.root])["pictures"], 1)
+
     def test_a_picture_is_never_read_through_a_link(self):
         coat = self.root / "Jinxxy" / "Maker" / "Coat"
         (coat / "_thumbnail.png").unlink()
@@ -342,6 +360,7 @@ class BringBack(IsolatedTestCase):
         self.assertEqual(sorted(self.listed()), ["Coat", "Hat", "Rusk", "Scarf"])
 
 
+@unittest.skipUnless(BROWSER, "needs Playwright's Chromium (python -m playwright install chromium)")
 class Page(IsolatedTestCase):
     def test_make_and_restore_from_settings(self):
         import threading

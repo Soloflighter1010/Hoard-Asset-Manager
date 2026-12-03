@@ -198,7 +198,11 @@ const RETIRED_SITES = { jinxxy: "https://jinxxy.com/my/inventory" };
 // when Hoard started again), with pictures from your downloads: asked first, with how many the backup has.
 async function bringBack(store) {
   const pick = Object.assign(document.createElement("input"), { type: "file", accept: ".json,application/json" });
-  const file = await new Promise(ok => { pick.addEventListener("change", () => ok(pick.files[0])); pick.click(); });
+  const file = await new Promise(ok => {
+    pick.addEventListener("change", () => ok(pick.files[0]));
+    pick.addEventListener("cancel", () => ok(null));
+    pick.click();
+  });
   if (!file) return;
   let content;
   try { content = await file.text(); } catch (err) { toast("That file couldn't be read."); return; }

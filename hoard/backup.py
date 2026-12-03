@@ -138,9 +138,14 @@ def summary(doc: dict) -> dict:
 
 def store_items(doc: dict, store: str) -> int:
     """How many of one store's products a backup's library list has (to ask before bring_back)."""
+    return len(_store_items(doc, store))
+
+
+def _store_items(doc: dict, store: str) -> list[dict]:
+    """One store's products in a backup's library list, as the file has them (checked by bring_back)."""
     lib_doc = doc.get("library") if isinstance(doc.get("library"), dict) else {}
     items = lib_doc.get("items") if isinstance(lib_doc.get("items"), list) else []
-    return sum(1 for i in items if isinstance(i, dict) and i.get("store") == store)
+    return [i for i in items if isinstance(i, dict) and i.get("store") == store]
 
 
 def bring_back(doc: dict, lib, store: str, folders: list[Path]) -> dict:
@@ -150,8 +155,7 @@ def bring_back(doc: dict, lib, store: str, folders: list[Path]) -> dict:
     picture, which can't be fetched from that store, is taken from its downloaded folder (folders: the downloads
     folder and the other library folders), where there is one: for each of its products listed, so one brought back
     before gets its picture too. Returns {"items": added, "pictures": given one}."""
-    clean = lib.sanitize({"items": [i for i in (doc.get("library") or {}).get("items") or []
-                                    if isinstance(i, dict) and i.get("store") == store], "stores": {}})
+    clean = lib.sanitize({"items": _store_items(doc, store), "stores": {}})
     have, _ = lib.snapshot()
     here = {i["key"] for i in have if i["store"] == store}
     new = [i for i in clean["items"] if i["store"] == store and i["key"] not in here]
@@ -164,14 +168,15 @@ def bring_back(doc: dict, lib, store: str, folders: list[Path]) -> dict:
 def _pictures_from_downloads(store: str, items: list[dict], folders: list[Path]) -> int:
     """Give each item a picture from its downloaded folder (the downloader's _thumbnail, else a preview-looking image
     among its files), saved where the library keeps the picture at its address: matched by its library id, else by
-    its name. Never through a link out of a folder; one already saved stays. Returns how many were given one."""
+    its name and creator. Never through a link out of a folder; one already saved stays. Returns how many were given
+    one."""
     import hashlib
     from .downloader import STORE_DIRS, read_manifests
     from .downloads import _thumbnail
     from .library import IMAGE_TYPES, picture_type
     from .paths import THUMB_DIR
     from .safety import UnsafePath, open_under, safe_join, write_file_safely
-    found = {}   # library id, or "name:" + its name, folded -> (folder, the picture's path in it)
+    found = {}   # library id, or "name:" + its name and creator, folded -> (folder, the picture's path in it)
     for base in folders:
         for rec in read_manifests(base):
             if rec["store"] != STORE_DIRS[store] or rec.get("location") or not rec.get("folder"):
@@ -183,13 +188,14 @@ def _pictures_from_downloads(store: str, items: list[dict], folders: list[Path])
             picture = _thumbnail(folder, files) if folder is not None and folder.is_dir() else None
             if not picture:
                 continue
-            for key in (str(rec.get("library_id") or ""), "name:" + str(rec.get("name") or "").casefold()):
-                if key and key != "name:":
+            named = "name:" + _who(rec.get("name"), rec.get("creator")) if rec.get("name") else ""
+            for key in (str(rec.get("library_id") or ""), named):
+                if key:
                     found.setdefault(key, (folder, picture))
     given = 0
     for item in items:
         url = item.get("thumbnail")
-        got = found.get(str(item.get("id") or "")) or found.get("name:" + item["name"].casefold())
+        got = found.get(str(item.get("id") or "")) or found.get("name:" + _who(item["name"], item.get("creator")))
         if not url or not got:
             continue
         h = hashlib.sha1(url.encode(), usedforsecurity=False).hexdigest()
@@ -207,6 +213,11 @@ def _pictures_from_downloads(store: str, items: list[dict], folders: list[Path])
         write_file_safely(THUMB_DIR / f"{h}.{IMAGE_TYPES[ctype]}", data)
         given += 1
     return given
+
+
+def _who(name, creator) -> str:
+    """A product's name and creator, folded, to match a download to a listed product that has no id in common."""
+    return f"{str(name or '').casefold()}\n{str(creator or '').casefold()}"
 
 
 def restore(doc: dict, cfg: dict, lib, apply_settings, add_folder, dropped_short=None) -> dict:
