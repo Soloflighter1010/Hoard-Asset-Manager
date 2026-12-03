@@ -176,7 +176,8 @@ function renderProductDetail(a, model, sections, focus = true) {
   const needs = a.manifest && Array.isArray(a.manifest.dependencies) ? a.manifest.dependencies.join(", ") : "";
   const ready = a.manifest && a.manifest.version ? productElement("p", { class: "d-ready" },
     productElement("span", { class: "ready-chip", translate: "no" }, "Hoard ready"), " ",
-    tr("Described by its creator: version {0}.", a.manifest.version), needs ? " " + tr("Needs {0}.", needs) : "") : null;
+    a.manifest.generator ? tr("Described by {0} from its store page: version {1}.", a.manifest.generator, a.manifest.version)
+                         : tr("Described by its creator: version {0}.", a.manifest.version), needs ? " " + tr("Needs {0}.", needs) : "") : null;
   // what's wrong with it, and what to do (issue #334), each with its own mark (#400)
   const wrong = productElement("ul", { class: `d-problems${onlyChanged(a.problems) ? " changed-only" : ""}` });
   for (const p of a.problems || []) wrong.append(productElement("li", {}, problemMark([], p.kind === "changed"), problemAdvice(p)));

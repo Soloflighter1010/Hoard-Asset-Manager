@@ -1173,8 +1173,10 @@ def read_library(cfg: dict, root: Path) -> list[dict]:
     return assets
 
 
-def collect_catalog(cfg: dict, root: Path) -> tuple[list, dict]:
-    """Catalog entries + tag index, computed from the manifests on disk, in every library folder. Writes nothing."""
+def collect_catalog(cfg: dict, root: Path, ids: dict | None = None) -> tuple[list, dict]:
+    """Catalog entries + tag index, computed from the manifests on disk, in every library folder. Writes nothing.
+    ids, when given, is filled with each entry's (its library folder or "", its folder) -> (its product id, the
+    product type you gave it or None), for the asset-manifest.json Hoard writes beside it."""
     tcfg = cfg["tags"]
     stop = STOPWORDS | {w.lower() for w in tcfg.get("extra_stopwords", [])}
     tagdata = TagStore().load()
@@ -1226,6 +1228,10 @@ def collect_catalog(cfg: dict, root: Path) -> tuple[list, dict]:
                         **({"your_note": tagdata["notes"][key]} if tagdata.get("notes", {}).get(key) else {})})
         for t in a_tags:
             index.setdefault(t, []).append(folder)
+        if ids is not None:   # (a type you gave it, or one of your tags' kinds, never Hoard's guess from its name)
+            from .tags import product_type
+            kind, why = product_type(tagdata, key, a["name"], mine)
+            ids[(a.get("library") or "", folder)] = (a.get("library_id") or a.get("key"), kind if why in ("yours", "tag") else None)
     catalog.sort(key=lambda e: (e["store"], e["creator"].lower(), e["name"].lower()))
     return catalog, dict(sorted(index.items(), key=lambda kv: (-len(kv[1]), kv[0])))
 
@@ -1254,7 +1260,8 @@ def delete_downloaded_files(cfg: dict, root: Path, keys: set) -> dict:
             paths = [f.get("path") for f in rec.get("files", {}).values()]
             gone = set()
             try:
-                paths += [p.name for p in folder.glob("_thumbnail.*")] + ["asset.json"]
+                from .asset_manifest import NAME, hoards_own   # (Hoard's own, never one that came with the files)
+                paths += [p.name for p in folder.glob("_thumbnail.*")] + ["asset.json"] + ([NAME] if hoards_own(folder) else [])
             except OSError:
                 pass
             dirs, count = set(), 0
@@ -1397,7 +1404,8 @@ def move_product(cfg: dict, root: Path, key: str, to: int, progress=None, commit
     if committed:
         committed()
     dirs = set()
-    for rel in [f.get("path") for f in rec["files"].values()] + extras + ["asset.json"]:
+    from .asset_manifest import NAME, hoards_own   # (Hoard's own goes too; the next catalog writes it where it went)
+    for rel in [f.get("path") for f in rec["files"].values()] + extras + ["asset.json"] + ([NAME] if hoards_own(src) else []):
         try:
             target = rel_to_path(src, rel)
             st = os.stat(target, follow_symlinks=False)
@@ -1849,7 +1857,8 @@ def validate_catalog_entry(entry: dict) -> list[str]:
 
 def build_catalog(cfg: dict, root: Path) -> None:
     """Write catalog.json, tags.json and each product's asset.json."""
-    catalog, ordered = collect_catalog(cfg, root)
+    ids: dict = {}
+    catalog, ordered = collect_catalog(cfg, root, ids)
     if catalog:   # what each product needs, as far as its packages have been read (hoard/needs.py)
         from .needs import add_to_catalog
         try:
@@ -1871,6 +1880,7 @@ def build_catalog(cfg: dict, root: Path) -> None:
         log(f"Left {len(left_out)} assets out of the catalog because their records failed the check, "
             f"for example: {left_out[0]}")
     catalog = [entry for entry, problems in checked if not problems]
+    wrote = 0
     for entry in catalog:
         base = Path(entry["library"]) if entry.get("library") else root
         try:
@@ -1882,10 +1892,42 @@ def build_catalog(cfg: dict, root: Path) -> None:
             write_file_safely(adir / "asset.json", json.dumps(require(seal({**CATALOG_FORMAT["asset"], **entry}),
                                                                     "asset-v3.schema.json"), indent=2,
                                                               ensure_ascii=False), base)
+            if not entry.get("location"):
+                wrote += _write_asset_manifest(adir, entry, ids.get((entry.get("library") or "", entry["folder"])), base)
+    if wrote:
+        log(f"Wrote {wrote} asset-manifest.json file{'s' if wrote != 1 else ''} beside the downloads they describe.")
     write_catalog_files(root, catalog, ordered)
     top = ", ".join(f"{t} ({len(v)})" for t, v in list(ordered.items())[:25])
     log(f"\nTagged {len(catalog)} assets with {len(ordered)} suggested tags. Top: {top or '-'}")
     log("Hide suggestions you don't want in the Tags panel.")
+
+
+def _write_asset_manifest(adir: Path, entry: dict, known, base: Path) -> int:
+    """The asset-manifest.json Hoard writes beside a product downloaded from a store it still reads (hoard/
+    asset_manifest.py): from its catalog entry, its picture and its files' names (or, for its version, the date its
+    newest file came). Not when the creator shipped one with its files, nor over one that isn't Hoard's. Returns 1
+    when it was written or changed, else 0; a problem is only logged."""
+    from . import asset_manifest as am
+    from .downloads import _thumbnail
+    if entry.get("store") not in am.GENERATED_STORES or any(f.casefold() == am.NAME for f in entry.get("files") or []):
+        return 0
+    product_id, category = known or (None, None)
+    newest = 0.0
+    for rel in (entry.get("files") or [])[:500]:
+        try:
+            newest = max(newest, os.stat(rel_to_path(adir, rel), follow_symlinks=False).st_mtime)
+        except (UnsafePath, OSError):
+            continue
+    day = time.localtime(newest or time.time())
+    m = am.from_catalog(entry, product_id, category, am.guess_version(entry.get("files") or [], f"{day.tm_year}.{day.tm_mon}.{day.tm_mday}"),
+                        _thumbnail(adir, entry.get("files") or []))
+    if not m:
+        return 0
+    try:
+        return 1 if am.write_beside(adir, m, base) == "written" else 0
+    except (OSError, UnsafePath) as e:
+        log(f"{entry['folder']}: its asset-manifest.json couldn't be written ({e})")
+        return 0
 
 
 def write_catalog_files(root: Path, catalog: list, ordered: dict) -> None:

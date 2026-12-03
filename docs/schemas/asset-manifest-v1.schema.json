@@ -25,7 +25,8 @@
     },
     "dependencies": {"type": "array", "items": {"type": "string", "minLength": 1, "maxLength": 200}, "maxItems": 30},
     "thumbnail": {"type": "string", "minLength": 1, "maxLength": 1000},
-    "files": {"type": "array", "items": {"type": "string", "minLength": 1, "maxLength": 1000}, "minItems": 1, "maxItems": 500}
+    "files": {"type": "array", "items": {"type": "string", "minLength": 1, "maxLength": 1000}, "minItems": 1, "maxItems": 500},
+    "generator": {"type": "string", "minLength": 1, "maxLength": 100}
   },
   "required": ["schema_version", "asset_id", "name", "creator", "version", "files"],
   "additionalProperties": false

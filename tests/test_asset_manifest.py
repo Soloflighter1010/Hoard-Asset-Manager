@@ -276,6 +276,100 @@ class InLocal(IsolatedTestCase):
                          "only Local's")
 
 
+class BesideTheDownloads(IsolatedTestCase):
+    """The asset-manifest.json Hoard writes beside each product downloaded from a store it still reads, so the folder
+    says what it is if the store can't be reached one day."""
+
+    def setUp(self):
+        super().setUp()
+        self.root = Path(tempfile.mkdtemp())
+        self.cfg = {**config.load_config(), "root": str(self.root)}
+        patches = [mock.patch.object(safety, "_connect_public", never), mock.patch.object(safety, "fetch_public", never)]
+        for patch in patches:
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def product(self, store, key, name, files, url=None, creator="Kitsu"):
+        """A downloaded product: its record in its store's _manifest.json, and its files on disk."""
+        m = Manifest(self.root / store)
+        rec = m.record(key, creator, name)
+        rec.update(url=url, library_id=key, files={f"f{i}": {"path": f, "size": 7} for i, f in enumerate(files)})
+        m.save()
+        folder = self.root / store / rec["folder"]
+        for f in files:
+            (folder / f).parent.mkdir(parents=True, exist_ok=True)
+            (folder / f).write_bytes(PNG if f.endswith(".png") else b"package")
+        return folder
+
+    def written(self, folder):
+        return json.loads((folder / am.NAME).read_text("utf-8")) if (folder / am.NAME).exists() else None
+
+    def test_one_from_a_store_hoard_still_reads(self):
+        jacket = self.product("Booth", "1234567", "Cyber Jacket", ["Jacket_v2.4.unitypackage", "readme.txt"],
+                              url="https://booth.pm/ja/items/1234567")
+        (jacket / "_thumbnail.png").write_bytes(PNG)
+        downloader.build_catalog(self.cfg, self.root)
+        m = self.written(jacket)
+        self.assertEqual({k: m[k] for k in ("asset_id", "name", "creator", "version", "thumbnail", "files")},
+                         {"asset_id": "booth.1234567", "name": "Cyber Jacket", "creator": "Kitsu", "version": "2.4",
+                          "thumbnail": "_thumbnail.png", "files": ["Jacket_v2.4.unitypackage", "readme.txt"]})
+        self.assertEqual(m["store_links"], {"booth": "https://booth.pm/ja/items/1234567"})
+        self.assertTrue(m["generator"].startswith("Hoard "), "marked as Hoard's, not the creator's")
+        self.assertNotIn("category", m, "Hoard's guess from its name isn't said for the creator")
+        self.assertEqual(am.in_folder(jacket)["asset_id"], "booth.1234567", "it checks out as any manifest does")
+        self.assertTrue(am.hoards_own(jacket))
+
+    def test_no_version_in_its_names_is_the_day_its_files_came(self):
+        pack = self.product("Gumroad", "abc_DEF", "Pack", ["pack.zip"])
+        os.utime(pack / "pack.zip", (1767225600, 1767225600))   # 2026-01-01, around midnight UTC
+        downloader.build_catalog(self.cfg, self.root)
+        m = self.written(pack)
+        self.assertEqual(m["asset_id"], "gumroad.abc-def")
+        self.assertRegex(m["version"], r"^(2025\.12\.31|2026\.1\.1)$")
+
+    def test_none_for_jinxxy_or_local(self):
+        hat = self.product("Jinxxy", "j1", "Hat", ["hat.unitypackage"])
+        mine = local.add(self.cfg, self.root, str(folder()))
+        downloader.build_catalog(self.cfg, self.root)
+        self.assertIsNone(self.written(hat), "a store Hoard no longer reads")
+        self.assertFalse((local.local_dir(self.root) / mine["folder"] / am.NAME).exists(), "your own: yours to describe")
+
+    def test_never_over_the_creators_or_yours(self):
+        shipped = self.product("Booth", "1", "Shipped", ["a.unitypackage", am.NAME])
+        (shipped / am.NAME).write_text(json.dumps(manifest(files=["a.unitypackage"])), "utf-8")
+        yours = self.product("Booth", "2", "Yours", ["b.unitypackage"])
+        (yours / am.NAME).write_text("{ my notes }", "utf-8")
+        before = [(shipped / am.NAME).read_bytes(), (yours / am.NAME).read_bytes()]
+        downloader.build_catalog(self.cfg, self.root)
+        self.assertEqual([(shipped / am.NAME).read_bytes(), (yours / am.NAME).read_bytes()], before)
+        self.assertFalse(am.hoards_own(shipped))
+
+    def test_kept_up_to_date_and_deleted_with_hoards_files(self):
+        jacket = self.product("Booth", "1234567", "Cyber Jacket", ["Jacket_v2.4.unitypackage"])
+        downloader.build_catalog(self.cfg, self.root)
+        stamp = (jacket / am.NAME).stat().st_mtime_ns
+        downloader.build_catalog(self.cfg, self.root)
+        self.assertEqual((jacket / am.NAME).stat().st_mtime_ns, stamp, "unchanged: not written again")
+        m = Manifest(self.root / "Booth")
+        m.assets["1234567"]["files"] = {"f0": {"path": "Jacket_v2.5.unitypackage", "size": 7}}
+        m.save()
+        (jacket / "Jacket_v2.5.unitypackage").write_bytes(b"package")
+        downloader.build_catalog(self.cfg, self.root)
+        self.assertEqual(self.written(jacket)["version"], "2.5", "a new version's files: its manifest follows")
+        from hoard.tags import tag_key
+        downloader.delete_downloaded_files(self.cfg, self.root, {tag_key("Booth", "Cyber Jacket", "1234567")})
+        self.assertFalse((jacket / am.NAME).exists(), "Hoard's own goes with the files it describes")
+
+    def test_added_to_local_it_says_hoard_described_it(self):
+        jacket = self.product("Booth", "1234567", "Cyber Jacket", ["Jacket_v2.4.unitypackage"])
+        downloader.build_catalog(self.cfg, self.root)
+        elsewhere = Path(tempfile.mkdtemp()) / "Cyber Jacket"
+        __import__("shutil").copytree(jacket, elsewhere)
+        rec = local.add(self.cfg, self.root, str(elsewhere))
+        self.assertEqual(rec["name"], "Cyber Jacket")
+        self.assertTrue(rec["from_manifest"]["generator"].startswith("Hoard "))
+
+
 class TheMaker(IsolatedTestCase):
     """manifest.html makes, in the browser, a manifest Hoard's own reader takes."""
 

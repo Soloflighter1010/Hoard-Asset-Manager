@@ -2878,6 +2878,7 @@
  "Hoard no longer checks {0} for updates or downloads its files. Download a newer version on {0} in your own browser, and add its files to Local.": "Hoardは{0}のアップデートの確認やファイルのダウンロードを行わなくなりました。いつものブラウザで{0}から新しいバージョンをダウンロードし、そのファイルをローカルに追加してください。",
  "Jinxxy doesn't allow apps to sign in to, read or download from its customers' accounts, so Hoard no longer does (5.2.1). What you have from Jinxxy stays in your library. Download new purchases on jinxxy.com in your own browser, and add their files to Local.": "Jinxxyは、アプリがお客様のアカウントにサインインしたり、読み込んだり、ダウンロードしたりすることを認めていないため、Hoardはこれらを行わなくなりました(5.2.1)。Jinxxyで手に入れたものはライブラリーに残ります。新しく購入したものは、いつものブラウザでjinxxy.comからダウンロードし、そのファイルをローカルに追加してください。",
  "Described by its creator: version {0}.": "制作者による説明: バージョン{0}。",
+ "Described by {0} from its store page: version {1}.": "{0}がストアのページから説明: バージョン{1}。",
  "Its asset-manifest.json says what it is. Leave a field empty to use what it says.": "asset-manifest.jsonに、これが何かが書かれています。空欄のままにすると、そこに書かれた内容が使われます。",
  "Needs {0}.": "必要なもの: {0}。"
 }

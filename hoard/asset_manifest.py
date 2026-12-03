@@ -89,8 +89,8 @@ def parse(data) -> dict:
     problems = errors(m, SCHEMA)
     if problems:
         raise ManifestError(problems)
-    for key in ("name", "creator"):
-        if not _plain(m[key]):
+    for key in ("name", "creator", "generator"):
+        if key in m and not _plain(m[key]):
             problems.append(f"$.{key}: has hidden or control characters, or extra spaces")
     for key in ("compatible_avatars", "dependencies"):
         for i, value in enumerate(m.get(key, [])):
@@ -237,16 +237,20 @@ def as_local(m: dict) -> dict:
             "type": CATEGORIES.get(m.get("category")), "suggested_tags": [t for t in dict.fromkeys(tags) if t][:30],
             "note": note[:300], "thumbnail": m.get("thumbnail"),
             "from_manifest": {"asset_id": m["asset_id"], "version": m["version"],
+                              **({"generator": m["generator"]} if m.get("generator") else {}),
                               **({"thumbnail": m["thumbnail"]} if m.get("thumbnail") else {}),
                               **({"dependencies": m["dependencies"]} if m.get("dependencies") else {})}}
 
 
 def clean_record(value) -> dict | None:
-    """A Local record's note of its manifest ({"asset_id", "version", "thumbnail"?, "dependencies"?}), checked as the
-    manifest was, or None (Local's records are read back from a file other programs can change)."""
+    """A Local record's note of its manifest ({"asset_id", "version", "thumbnail"?, "dependencies"?, "generator"?}),
+    checked as the manifest was, or None (Local's records are read back from a file other programs can change)."""
     from .schema import SCHEMAS, _pattern
     props = SCHEMAS[SCHEMA]["properties"]
-    if not isinstance(value, dict) or not set(value) <= {"asset_id", "version", "thumbnail", "dependencies"}:
+    if not isinstance(value, dict) or not set(value) <= {"asset_id", "version", "thumbnail", "dependencies", "generator"}:
+        return None
+    if "generator" in value and not (isinstance(value["generator"], str) and 0 < len(value["generator"]) <= 100
+                                     and _plain(value["generator"])):
         return None
     needs = value.get("dependencies", [])
     if not isinstance(needs, list) or len(needs) > 30 or not all(isinstance(d, str) and 0 < len(d) <= 200 and _plain(d)
@@ -259,6 +263,96 @@ def clean_record(value) -> dict | None:
     if "thumbnail" in value and not (valid_rel(value["thumbnail"]) and value["thumbnail"].lower().endswith(IMAGE_EXT)):
         return None
     return value
+
+
+# ---------------------------------------------------------------- the manifests Hoard writes beside your downloads
+# For the stores Hoard still reads, each downloaded product's folder gets an asset-manifest.json Hoard writes from what
+# it knows (the catalog entry: its store page, name, creator, files, picture), so the folder still says what it is if
+# the store can't be reached one day (as Jinxxy can't, since 5.2.1). It's marked as Hoard's ("generator"), never
+# written over one the creator shipped or one you wrote, and kept up to date as the files change.
+GENERATED_STORES = {"Booth": "booth", "Gumroad": "gumroad", "Payhip": "payhip", "Itch": "itch"}
+GENERATOR = "Hoard"   # (its version follows: "Hoard 5.3.0")
+_VERSION_IN_NAME = re.compile(r"(?<![0-9A-Za-z.])[vV]?(\d{1,4}(?:\.\d{1,4}){1,3})(?![0-9])")
+
+
+def _id_part(text: str) -> str:
+    """Text as one part of an asset_id: lower case letters, digits and -, at most 63 characters."""
+    part = re.sub(r"[^a-z0-9]+", "-", unicodedata.normalize("NFKD", str(text)).encode("ascii", "ignore").decode().lower())
+    return part.strip("-")[:63].strip("-")
+
+
+def _tidy(text) -> str:
+    """Text as a manifest keeps a name: NFC, single spaces, no control characters."""
+    text = unicodedata.normalize("NFC", str(text or ""))
+    return " ".join("".join(c for c in text if unicodedata.category(c)[0] != "C").split())
+
+
+def guess_version(files: list[str], fallback: str) -> str:
+    """A version from the product's file names (Jacket_v2.4.unitypackage: 2.4), the highest one there; else fallback
+    (the date its newest file was downloaded, as Hoard writes it)."""
+    found = [m.group(1) for f in files for m in _VERSION_IN_NAME.finditer(PurePosixPath(f).stem)]
+    if not found:
+        return fallback
+    return max(found, key=lambda v: tuple(int(n) for n in v.split(".")))
+
+
+def from_catalog(entry: dict, product_id, category: str | None, version: str, thumbnail: str | None) -> dict | None:
+    """The manifest Hoard writes for a downloaded product (a catalog entry from a store it still reads), checked as
+    any manifest is; None when it can't be one (a name that isn't plain text, no files that can be listed)."""
+    from . import __version__
+    store = GENERATED_STORES.get(entry.get("store"))
+    if not store:
+        return None
+    files = [f for f in entry.get("files") or [] if valid_rel(f) and f.casefold() != NAME][:500]
+    own = _id_part(product_id or "") or _id_part(entry.get("name") or "")
+    m = {"schema_version": 1, "asset_id": f"{store}.{own}"[:120].rstrip("-."), "name": _tidy(entry.get("name"))[:300],
+         "creator": _tidy(entry.get("creator"))[:200], "version": version,
+         **({"category": category.capitalize()} if category and category.capitalize() in CATEGORIES else {}),
+         **({"store_links": {store: entry["page"]}} if entry.get("page") else {}),
+         **({"thumbnail": thumbnail} if thumbnail else {}),
+         "files": files, "generator": f"{GENERATOR} {__version__}"}
+    try:
+        parse(json.dumps(m))
+    except ManifestError:
+        if "store_links" not in m:
+            return None
+        m.pop("store_links")   # (a page that isn't a product's own public one: the manifest goes without it)
+        try:
+            parse(json.dumps(m))
+        except ManifestError:
+            return None
+    return m
+
+
+def hoards_own(folder: Path) -> bool:
+    """Whether the asset-manifest.json at the top of a folder is one Hoard wrote (so Hoard may replace or delete it):
+    a manifest that checks out as a shape, whose generator is Hoard. Never through a link."""
+    from .safety import UnsafePath, open_under
+    try:
+        with open_under(folder, NAME) as fh:
+            raw = fh.read(MAX_BYTES + 1)
+        m = parse(raw)
+    except (UnsafePath, OSError, ManifestError):
+        return False
+    return str(m.get("generator") or "").split(" ", 1)[0] == GENERATOR
+
+
+def write_beside(folder: Path, m: dict, base: Path) -> str:
+    """Write Hoard's manifest at the top of a downloaded product's folder: "written", "same" (it's there already),
+    or "kept" (one that isn't Hoard's is there: the creator's, or yours, which is never written over). base: the
+    library folder it's in, which the write never leaves."""
+    from .safety import write_file_safely
+    there = folder / NAME
+    if there.is_symlink() or (there.exists() and not hoards_own(folder)):
+        return "kept"
+    text = json.dumps(m, indent=2, ensure_ascii=False) + "\n"
+    try:
+        if there.exists() and there.read_text("utf-8") == text:
+            return "same"
+    except (OSError, UnicodeDecodeError):
+        pass
+    write_file_safely(there, text, base)
+    return "written"
 
 
 def example() -> dict:

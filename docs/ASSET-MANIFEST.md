@@ -48,6 +48,7 @@ creator's own description of their asset: nothing in it comes from a store, a bu
 | `dependencies` | no | What it needs that it doesn't include (a shader, a tool, another asset), by name: at most 30, each at most 200 characters. |
 | `thumbnail` | no | A PNG, JPEG, WebP or GIF picture of it, by its path in the asset. |
 | `files` | yes | The files it ships, by their paths in the asset: 1 to 500. |
+| `generator` | no | Set only by a tool that wrote the manifest itself, from somewhere other than the creator: its name and version (Hoard writes `Hoard 5.3.0`, from a store page). A creator leaves it out. At most 100 characters. |
 
 No other field is allowed in version 1, so a typing mistake is caught rather than ignored.
 
@@ -91,7 +92,26 @@ When you add a folder or zip to **Local** and it has a manifest that checks out:
 A manifest that doesn't check out is left aside: the product is added as if it had none, and Hoard's log says why.
 
 In its details (Downloads, Local), such a product shows **Hoard ready**, with the version its creator gives and what
-it needs (*Described by its creator: version 2.4.0. Needs Poiyomi Toon Shader.*).
+it needs (*Described by its creator: version 2.4.0. Needs Poiyomi Toon Shader.*). One a tool wrote (`generator`) says
+so instead (*Described by Hoard 5.3.0 from its store page: version 2.4.*).
+
+## The manifests Hoard writes beside your downloads
+
+For the stores Hoard still reads (Booth, Gumroad, Payhip, itch.io), each product Hoard downloads gets an
+`asset-manifest.json` at the top of its folder, beside the `asset.json` and `_thumbnail` Hoard keeps there. If a store
+can't be reached one day (as Jinxxy can't, since 5.2.1), the folder still says what it is, and any tool that reads the
+format can use it.
+
+- It's written from what Hoard knows: the product's name and creator, its public store page, its picture
+  (`_thumbnail`) and its files. Its `asset_id` is the store and the store's id for it (`booth.1234567`).
+- Its `version` is the highest version in its files' names (`Jacket_v2.4.unitypackage`: `2.4`), else the day its
+  newest file was downloaded (`2026.12.3`).
+- Its `category` is the product type you gave it, if you did. Hoard's own guess from its name isn't written.
+- It says `generator: "Hoard <version>"`, so no one takes it for the creator's.
+- It's never written over a manifest the creator shipped with the files, or one you wrote. It's written again when the
+  catalog is (after a download, a check, or a change to your tags), and only when what it says changed.
+- Deleting a product's files in Hoard deletes it with them; moving a product to another library folder writes it
+  there. Jinxxy's products and your own (Local) don't get one.
 
 ## The Hoard Ready badge
 
