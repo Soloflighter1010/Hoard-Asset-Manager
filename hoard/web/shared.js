@@ -5800,7 +5800,8 @@ function setHead(s) {
       (isWish(s) && s.source ? `<p class="muted">${esc(tr("Your wishlist from {0} ({1}), read {2}.", STORE_NAMES[s.source.store] || s.source.store, s.source.list, s.read ? ago(s.read) : "?"))} ` +
         `<button class="linkish" data-setx="reread" data-store="${esc(s.source.store)}">${esc(tr("Read it again"))}</button> · ` +
         `<button class="linkish" data-setx="quickwish" data-store="${esc(s.source.store)}" data-list="${esc(s.source.list)}">${esc(tr("Quick refresh"))}</button></p>` : "") +
-      `<div class="set-main"><button class="primary" data-setx="share">${esc(tr("Share..."))}</button></div>` +
+      `<div class="set-main"><button class="primary" data-setx="share">${esc(tr("Share..."))}</button>` +
+        `<label class="check set-tagsshow"><input type="checkbox" data-settags${UI.set_tags ? " checked" : ""}> ${esc(tr("Show product tags"))}</label></div>` +
       `<div class="set-quiet" role="group" aria-label="${esc(tr(isWish(s) ? "More for this wishlist" : "More for this set"))}">${quiet.join("")}</div>` +
     `</div></div>` +
     `<details class="setextra card"${open ? " open" : ""}><summary>${esc(tr("Note and photos"))}` +
@@ -6138,6 +6139,12 @@ const outsideUrl = u => {
 };
 const BIN_ICON = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
   '<path d="M2.5 4.5h11M6.5 4.5V3h3v1.5M4 4.5l.7 8.6a1 1 0 0 0 1 .9h4.6a1 1 0 0 0 1-.9l.7-8.6"/></svg>';
+// Issue #469: a product's tags on its tile in an open set, with Show product tags on: yours, then its creator's (a
+// product you don't have: the creator's tags the set remembered, or was shared with). null otherwise.
+function setTags(a) {
+  if (!UI.set_tags || !inSets() || !state.set) return null;
+  return [...new Set([...(a.tags || []), ...(a.store_tags || [])])];
+}
 // A product in a set or wishlist: its store, whether you own it, and where to buy it when you don't.
 function setExtraTile(s, i) {
   const away = !i.owned && !i.local && !storeUrl(i.store, i.url) ? outsideUrl(i.elsewhere) : "";
@@ -6147,8 +6154,10 @@ function setExtraTile(s, i) {
     : i.owned && i.lib ? `/#store=Sets&set=${encodeURIComponent(s.id)}&open=${encodeURIComponent(i.lib)}` : buy;
   const what = i.placeholder ? "" : i.download != null ? tr("Downloaded") : i.owned ? tr("In your library") : i.local ? tr("Not in Local now") : buy ? tr("Buy on {0}", store) : tr("No store link");
   const price = !i.owned && !i.local ? priceHTML(i) : "";
+  const tags = setTags({ store_tags: i.tags });
   const inner = `<span class="art">${i.pic ? setPic(i.pic) : setPlaceholder(i.name, i.creator)}${i.placeholder ? "" : notch(i.store || "local", [])}${i.adult ? ADULT_MARK : ""}</span>` +
-    `<span class="nm-t" translate="no">${esc(i.name)}</span><span class="cr" translate="no">${esc(i.creator ? tr("by {0}", i.creator) + " · " : "")}${esc(store)}</span>`;
+    `<span class="nm-t" translate="no">${esc(i.name)}</span><span class="cr" translate="no">${esc(i.creator ? tr("by {0}", i.creator) + " · " : "")}${esc(store)}</span>` +
+    (tags && tags.length ? `<span class="tile-tags" translate="no">${tags.map(t => `<span>${esc(t)}</span>`).join("")}</span>` : "");
   return `<div class="slot ext${buy ? " wanted" : ""}${i.placeholder ? " planned" : ""}${i.adult ? " adult" : ""}">` +
     (href === buy && buy ? `<a class="ext-main" href="${esc(safeUrl(buy))}" target="_blank" rel="noopener noreferrer">${inner}</a>`
       : href ? `<a class="ext-main" href="${esc(safeUrl(new URL(href, location.href).href))}">${inner}</a>` : `<span class="ext-main">${inner}</span>`) +
@@ -6616,6 +6625,11 @@ function wireSets() {
       e.target.outerHTML = tile && !e.target.closest(".collage") ? setPlaceholder((tile.querySelector(".nm-t, h2") || {}).textContent || "?") : "";
     }, true);
   }
+  $("#setView").addEventListener("change", e => {   // Show product tags (issue #469): kept with the pages' other choices
+    if (!e.target.matches("[data-settags]")) return;
+    uiSave({ set_tags: e.target.checked });
+    T.render();
+  });
   $("#setView").addEventListener("toggle", e => {   // (folded or opened by you, not as it was drawn: kept for the next set)
     if (e.target.matches && e.target.matches("details.setextra") && e.target.open !== setExtraDrawnOpen) setExtraOpen = setExtraDrawnOpen = e.target.open;
   }, true);

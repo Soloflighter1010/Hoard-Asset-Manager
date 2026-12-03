@@ -513,7 +513,7 @@ const slotHTML = a => {
   const [status, statusKind] = a.away ? [tr("Drive not connected"), "bad"] : a.folder_gone ? [tr("Folder gone"), "bad"] : a.missing ? [tr("Missing files"), "bad"]
     : a.sync_gone ? [tr("Not in the sync folder any more"), "bad"] : hasUpdate(a) ? [tr("Update"), "upd"]   // (issue #388)
     : [tr(a.files.length === 1 ? "{0} file, {1}" : "{0} files, {1}", a.files.length, fmtSize(a.size)), ""];
-  return productTile(a, { key: "id", id: a.id, current: a.id === openId, store: a.store.toLowerCase(), storeName: store,
+  return productTile(a, { key: "id", id: a.id, current: a.id === openId, store: a.store.toLowerCase(), storeName: store, tags: setTags(a),
     src: a.thumb ? fileUrl(a.thumb, a.thumb_v) : "", type: a.types[0], count: n, others: others.map(o => o.store.toLowerCase()),
     description: [tr("{0}, by {1}, from {2}", a.name, a.creator, store), n > 1 && tr("{0} copies", n),
       also.length && tr("also from {0}", listed(also)), a.your_note && tr("has a note")],
