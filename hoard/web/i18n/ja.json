@@ -2918,6 +2918,8 @@
  "Rename folder...": "フォルダーの名前を変更...",
  "Take its projects out": "プロジェクトをフォルダーから出す",
  "Rename the folder": "フォルダーの名前を変更",
+ "about {0} left": "残り約{0}",
+ "almost done": "まもなく完了",
  "Add this file to Local?": "このファイルをローカルに追加しますか?",
  "Add these {0} files to Local?": "この{0}個のファイルをローカルに追加しますか?",
  "It becomes a product of your own in Local, beside what you bought.": "購入したものと並んで、ローカルにあなた自身の商品として入ります。",

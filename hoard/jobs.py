@@ -224,6 +224,11 @@ TASK_NAMES = {"refresh": "Refresh", "quick-refresh": "Quick refresh", "sync": "S
 MAX_QUEUE = 50       # jobs waiting at once
 MAX_HISTORY = 60     # finished jobs kept in the Tasks tab (tasks.json)
 MAX_TRAIL = 400      # lines kept of each job's progress
+# Issue #475: a task's own count, in what it says ("Booth: item 7 of 40", "Product pages, 3 of 12"), and how long
+# it's gone at before it's said how long is left (PACE_AFTER seconds, PACE_SEEN steps of it). With nothing counted for
+# PACE_STILL seconds (or four steps' time), it's waiting (a store slowing Hoard down, a big file): its message says why.
+COUNTED = re.compile(r"(\d[\d,]*) of (\d[\d,]*)")
+PACE_AFTER, PACE_SEEN, PACE_STILL = 3.0, 2, 30.0
 FORCE_AFTER = 20.0   # seconds after Stop before a store browser that stopped answering is ended
 WATCH_INTERVAL = 15.0  # scheduler cadence; one cheap progress check, never a polling thread
 STUCK_AFTER = 300.0  # seconds without any progress before a job's whereabouts are written to Hoard's log
@@ -396,11 +401,13 @@ class Jobs:
         self.pending_link: str | None = None   # a sign-in link from an email, for the open sign-in window
         self.state = {"running": False, "task": None, "store": None, "message": "", "error": None,
                       "log": [], "report": None, "sync": False, "scheduled": False, "diagnostic": None,
-                      "queue": [], "job_id": None, "transfer": None, "partial": None}
+                      "queue": [], "job_id": None, "transfer": None, "partial": None, "pace": None}
         self._queue: list[dict] = []        # jobs waiting their turn, oldest first
         self._qlock = threading.Lock()      # the queue, and taking the runner from it
         self._current: dict | None = None
         self._trail: list[str] = []         # the running job's progress, line by line
+        self._pace: dict | None = None      # the running job's count, as pace() last saw it (issue #475)
+        self._pace_lock = threading.Lock()  # (pace() is asked by each page's requests, at once)
         self._job_thread: int | None = None   # the running job's thread, to say where it is when it's stuck
         self._moved = time.monotonic()      # when the running job last said anything
         self._ids = 0
@@ -856,12 +863,51 @@ class Jobs:
         with self._qlock:
             return {k for q in self._queue if q.get("task") == task for k in (q.get("keys") or ())}
 
+    def pace(self) -> dict | None:
+        """Issue #475: how far the running task has got by its own count (its message's "7 of 40"), and about how long
+        that count has left, from how fast it has gone since the count began: {"done", "total", "left" (seconds, or
+        None: not known yet, or while it waits), "waiting" (nothing counted for a while)}. Worked out whenever the page
+        asks how the task is going (and kept in its state as "pace"), so it follows every way a task says how far it
+        has got. A new count (another store, another step, another total) starts again; a count that's finished,
+        followed by something without one, is over. None with no count, and once the task has ended."""
+        with self._pace_lock:
+            return self._paced()
+
+    def _paced(self) -> dict | None:
+        """pace(), with its lock held."""
+        now, said = time.monotonic(), str(self.state.get("message") or "")
+        if not self.state.get("running"):
+            self._pace = self.state["pace"] = None
+            return None
+        m, p = COUNTED.search(said), self._pace
+        if m:
+            n, total = int(m.group(1).replace(",", "")), int(m.group(2).replace(",", ""))
+            step = (said[:m.start()].strip(), total, (self._current or {}).get("id"))
+            if not p or p["step"] != step or n < p["n"] or n > total:
+                p = self._pace = {"step": step, "n0": n, "t0": now, "n": n, "t": now, "total": total}
+            elif n != p["n"]:
+                p["n"], p["t"] = n, now
+        elif p and (p["n"] >= p["total"] or p["step"][2] != (self._current or {}).get("id")):
+            p = self._pace = None   # (that count is done: what's said now is the next thing)
+        if not p:
+            self.state["pace"] = None
+            return None
+        done, spent, since = p["n"] - p["n0"], p["t"] - p["t0"], now - p["t"]
+        per = spent / done if done > 0 else None
+        waiting = since > max(PACE_STILL, 4 * (per or 0))
+        left = None
+        if per is not None and done >= PACE_SEEN and spent >= PACE_AFTER and not waiting:
+            left = round(max(0.0, (p["total"] - p["n"]) * per - since))
+        self.state["pace"] = {"done": p["n"], "total": p["total"], "left": left, "waiting": waiting}
+        return self.state["pace"]
+
     def tasks(self) -> dict:
         """The Tasks tab: what's running (with its progress so far), what's waiting, and what finished, newest
         first."""
         current = None
         if self.state.get("running") and self._current:
             current = {**self._current, "message": self.state.get("message") or "", "transfer": self.state.get("transfer"),
+                       "pace": self.pace(),
                        "log": (self._trail + [x for x in (self.state.get("log") or []) if x not in self._trail])[-MAX_TRAIL:]}
         return {"current": current, "queue": list(self.state["queue"]), "history": list(reversed(self.history))}
 
