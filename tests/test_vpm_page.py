@@ -403,7 +403,7 @@ class ProjectsPanel(IsolatedTestCase):
     def test_folders_and_tags(self):
         """Issue #190: Hoard's own folders and tags for the projects on the list (the Creator Companion and ALCOM have
         only a favourite): one folder shown at a time, a project's folder and tags changed in its details, and each tag
-        shows those with it."""
+        shows those with it. The folders are in a sidebar at the list's left (#437), where a right-click renames one."""
         page = self.page
         pj_folder(page, "Rusk Avatar", "Avatars WIP")
         tags = page.locator(".pj-detail .tagpill .chip")
@@ -414,27 +414,39 @@ class ProjectsPanel(IsolatedTestCase):
                      1 if typed == "Quest" else 2)   # (saved: one action at a time, as you'd see it)
         bar = page.locator("#projectsBody .pj-folders")
         bar.wait_for()
-        self.assertEqual(bar.locator(".chip").all_inner_texts(), ["All projects2", "Avatars WIP1", "Not in a folder1"])
+        side = lambda: [" ".join(t.split()) for t in bar.locator(".pj-side-item").all_inner_texts()]  # noqa: E731
+        self.assertEqual(side(), ["All projects 2", "Avatars WIP 1", "Not in a folder 1"])
+        at, items = bar.bounding_box(), page.locator(".pj-items").bounding_box()
+        self.assertLess(at["x"] + at["width"], items["x"], "a sidebar at the list's left")
         rusk = page.locator(".pj-row", has_text="Rusk Avatar")
         self.assertEqual(tags.all_inner_texts(), ["quest", "poiyomi"], "as tags are kept")
         self.assertEqual(page.locator("#pjDFolder").input_value(), "Avatars WIP")
         self.assertIn("Avatars WIP", rusk.locator(".pj-what").inner_text())
-        bar.locator(".chip", has_text="Avatars WIP").click()
+        bar.locator(".pj-side-item", has_text="Avatars WIP").click()
         page.wait_for_function("() => document.querySelectorAll('.pj-items .pj-list .pj-row').length === 1")
         self.assertEqual(page.locator(".pj-list").first.locator(".pj-row b").all_inner_texts(), ["Rusk Avatar"])
         self.assertNotIn("Avatars WIP", rusk.locator(".pj-what").inner_text(), "not said again in its own folder")
-        bar.locator(".chip", has_text="Not in a folder").click()
+        bar.locator(".pj-side-item", has_text="Not in a folder").click()
         page.wait_for_function("() => document.querySelector('.pj-items .pj-list .pj-row b').textContent === 'Old World'")
-        bar.locator(".chip", has_text="All projects").click()
+        bar.locator(".pj-side-item", has_text="All projects").click()
         # a tag: the projects that have it
         tags.filter(has_text="poiyomi").click()
         page.wait_for_function("() => document.querySelectorAll('.pj-items .pj-list .pj-row').length === 1")
-        self.assertEqual(bar.locator(".chip[aria-pressed=true]").all_inner_texts(), ["All projects2", "poiyomi ×"])
+        self.assertEqual([" ".join(t.split()) for t in bar.locator(".pj-side-item[aria-pressed=true]").all_inner_texts()],
+                         ["All projects 2", "poiyomi ×"])
         page.fill("#pjFind", "wip")   # Find a project looks at its folder and tags too
         self.assertEqual(page.locator(".pj-list").first.locator(".pj-row:visible").count(), 1)
         page.fill("#pjFind", "")
-        bar.locator(".chip", has_text="poiyomi ×").click()
+        bar.locator(".pj-side-item", has_text="poiyomi").click()
         page.wait_for_function("() => document.querySelectorAll('.pj-items .pj-list .pj-row').length === 2")
+        # a right-click on a folder in the sidebar: renamed, its project with it
+        bar.locator(".pj-side-item", has_text="Avatars WIP").click(button="right")
+        page.locator(".selmenu [role=menuitem]", has_text="Rename folder...").click()
+        page.locator("dialog[open] #askName").wait_for()
+        page.fill("dialog[open] #askName", "Avatars")
+        page.keyboard.press("Enter")
+        pj_saved(page, "() => PJ.data.projects.find(p => p.name === 'Rusk Avatar').folder === 'Avatars' && !PJ.busy")
+        page.wait_for_function("() => [...document.querySelectorAll('#projectsBody .pj-side-item')].some(b => b.dataset.folder === 'Avatars')")
         # emptied: out of the folder, and with no folder left, no folders to choose from; its tags taken off one by one
         pj_folder(page, "Rusk Avatar", "")
         page.wait_for_function("() => !document.querySelector('#projectsBody .pj-folders')")

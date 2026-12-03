@@ -2913,5 +2913,8 @@
  "Open {0}": "{0}を開く",
  "Hoard no longer reads or downloads from {0}. Download it on {0} in your own browser, and add its files to Local.": "Hoardは{0}からの読み込みやダウンロードを行わなくなりました。いつものブラウザで{0}からダウンロードし、そのファイルをローカルに追加してください。",
  "Hoard no longer checks {0} for updates or downloads its files. Download a newer version on {0} in your own browser, and add its files to Local.": "Hoardは{0}のアップデートの確認やファイルのダウンロードを行わなくなりました。いつものブラウザで{0}から新しいバージョンをダウンロードし、そのファイルをローカルに追加してください。",
- "Jinxxy doesn't allow apps to sign in to, read or download from its customers' accounts, so Hoard no longer does (5.2.1). What you have from Jinxxy stays in your library. Download new purchases on jinxxy.com in your own browser, and add their files to Local.": "Jinxxyは、アプリがお客様のアカウントにサインインしたり、読み込んだり、ダウンロードしたりすることを認めていないため、Hoardはこれらを行わなくなりました(5.2.1)。Jinxxyで手に入れたものはライブラリーに残ります。新しく購入したものは、いつものブラウザでjinxxy.comからダウンロードし、そのファイルをローカルに追加してください。"
+ "Jinxxy doesn't allow apps to sign in to, read or download from its customers' accounts, so Hoard no longer does (5.2.1). What you have from Jinxxy stays in your library. Download new purchases on jinxxy.com in your own browser, and add their files to Local.": "Jinxxyは、アプリがお客様のアカウントにサインインしたり、読み込んだり、ダウンロードしたりすることを認めていないため、Hoardはこれらを行わなくなりました(5.2.1)。Jinxxyで手に入れたものはライブラリーに残ります。新しく購入したものは、いつものブラウザでjinxxy.comからダウンロードし、そのファイルをローカルに追加してください。",
+ "Rename folder...": "フォルダーの名前を変更...",
+ "Take its projects out": "プロジェクトをフォルダーから出す",
+ "Rename the folder": "フォルダーの名前を変更"
 }
