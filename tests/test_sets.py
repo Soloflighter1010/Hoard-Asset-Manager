@@ -856,7 +856,8 @@ class Tab(IsolatedTestCase):
             page = browser.new_page(viewport={"width": 1280, "height": 900})
             errors = []
             page.on("pageerror", lambda e: errors.append(str(e)))
-            page.goto(self.srv.entry_url().split("#")[0] + "#store=Sets")
+            page.goto(self.srv.entry_url())
+            page.click('#storeSeg [data-store="Sets"]')
             page.locator('#setView [data-setx="import"]').wait_for()
             # the server's answer held back: the card is there before it, saying what it's doing
             held = []

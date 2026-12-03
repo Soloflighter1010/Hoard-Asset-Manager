@@ -6396,6 +6396,7 @@ async function importSetFiles(files, also = "") {
   const rest = [], refused = [], off = new Set();   // (off: a part asked to be turned on, and left off)
   let looked = 0, made = null, n = 0, card = null;
   const jsons = Math.min(files.filter(f => /\.json$/i.test(f.name)).length, SET_FILES_LOOKED_IN);
+  // The card, shown from the first set's file found (a .json that isn't one is left to the rest of the drop, without it).
   const shown = () => card || (card = HoardUI.progress.start({ title: tr("Importing sets and wishlists"), tr }));
   for (const file of files) {
     const json = /\.json$/i.test(file.name);
