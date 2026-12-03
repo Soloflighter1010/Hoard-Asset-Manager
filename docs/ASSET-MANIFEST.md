@@ -104,6 +104,14 @@ as it reads any manifest, and saves `asset-manifest.json` at the folder's top. I
 creator wrote; one Hoard wrote is simply replaced, and once you save it, it's yours, so Hoard never writes over it.
 The maker is `ui/ManifestMaker.svelte`; `hoard/api/manifest.py` reads, checks and saves.
 
+## The browser extension
+
+For a creator on their own product page: `extension/` (Chrome and Firefox, in English, Japanese and Korean) reads the
+page you click its button on (the store, the product's name, your name, its public page, a version it mentions) and
+opens a guide: your files (a folder or a zip, read by name in your browser), what it is, then Hoard's own checks
+(`site/manifest-rules.js`, shared with the website's maker) and saving the file. It may only read the tab you click
+on, then, and sends nothing anywhere. `extension/README.md` says how to build and try it.
+
 ## The manifests Hoard writes beside your downloads
 
 For the stores Hoard still reads (Booth, Gumroad, Payhip, itch.io), each product Hoard downloads gets an

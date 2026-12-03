@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Asset manifest</title>
+  <link rel="stylesheet" href="guide.css">
+</head>
+<body>
+  <main class="guide">
+    <header class="top">
+      <img src="icons/hoard-48.png" width="40" height="40" alt="">
+      <div>
+        <h1 data-i18n="guideTitle">Asset manifest</h1>
+        <p class="sub" data-i18n="guideAbout">An asset-manifest.json says what your product is, for Hoard and any tool that reads the format. Put it at the top of the folder or zip you sell.</p>
+      </div>
+    </header>
+
+    <ol class="steps" aria-label="Steps">
+      <li><button type="button" data-go="0" data-i18n="stepPage">The page</button></li>
+      <li><button type="button" data-go="1" data-i18n="stepFiles">Your files</button></li>
+      <li><button type="button" data-go="2" data-i18n="stepAbout">About it</button></li>
+      <li><button type="button" data-go="3" data-i18n="stepSave">Check and save</button></li>
+    </ol>
+
+    <section class="step" id="step0">
+      <h2 data-i18n="stepPage">The page</h2>
+      <p class="note" id="pageSaid"></p>
+      <label for="fStore" data-i18n="store">Store</label>
+      <input id="fStore" readonly translate="no">
+      <label for="fLink" data-i18n="link">Its page</label>
+      <input id="fLink" spellcheck="false" autocomplete="off" translate="no">
+      <label for="fName" data-i18n="name">Its name</label>
+      <input id="fName" maxlength="300" autocomplete="off">
+      <label for="fCreator" data-i18n="creator">Your name, as a creator</label>
+      <input id="fCreator" maxlength="200" autocomplete="off">
+    </section>
+
+    <section class="step" id="step1" hidden>
+      <h2 data-i18n="stepFiles">Your files</h2>
+      <p class="note" data-i18n="filesIntro">Choose the folder you ship, or the zip you sell. Only the files' names are read, here in your browser: nothing is uploaded.</p>
+      <p class="row">
+        <label class="button" for="fFolder"><span data-i18n="chooseFolder">Choose a folder</span></label>
+        <input type="file" id="fFolder" webkitdirectory multiple hidden>
+        <label class="button ghost" for="fZip"><span data-i18n="chooseZip">Choose a zip</span></label>
+        <input type="file" id="fZip" accept=".zip,application/zip" hidden>
+      </p>
+      <p class="warn" id="filesSaid" role="status"></p>
+      <div id="filesBox" hidden>
+        <p class="row"><span id="filesCount"></span>
+          <button type="button" class="linkish" id="filesAll" data-i18n="all">All</button>
+          <button type="button" class="linkish" id="filesNone" data-i18n="none">None</button></p>
+        <ul class="files" id="filesList"></ul>
+        <label for="fThumb" data-i18n="picture">Its picture</label>
+        <select id="fThumb"><option value="" data-i18n="noPicture">(none)</option></select>
+      </div>
+    </section>
+
+    <section class="step" id="step2" hidden>
+      <h2 data-i18n="stepAbout">About it</h2>
+      <p class="note" data-i18n="aboutIntro">What Hoard and other tools show for it. Its ID stays the same in every version: yours, then the product's.</p>
+      <label for="fId" data-i18n="id">Its ID</label>
+      <input id="fId" maxlength="120" spellcheck="false" autocomplete="off" translate="no">
+      <label for="fVersion" data-i18n="version">This version</label>
+      <input id="fVersion" maxlength="40" spellcheck="false" autocomplete="off" placeholder="2.4.0">
+      <p class="hint" id="versionSaid"></p>
+      <label for="fCategory" data-i18n="category">What kind</label>
+      <select id="fCategory">
+        <option value="" data-i18n="notSaid">(not said)</option>
+        <option>Avatar</option><option>Clothing</option><option>Accessory</option><option>Hair</option>
+        <option>Texture</option><option>Shader</option><option>Gimmick</option><option>Script</option>
+        <option>Tool</option><option>Animation</option><option>World</option><option>Other</option>
+      </select>
+      <label for="fAvatars"><span data-i18n="avatars">Avatars it fits</span> <span class="hint" data-i18n="oneALine">(one a line)</span></label>
+      <textarea id="fAvatars" rows="3"></textarea>
+      <label for="fNeeds"><span data-i18n="needs">What it needs</span> <span class="hint" data-i18n="needsHint">(shaders, tools, other assets: one a line)</span></label>
+      <textarea id="fNeeds" rows="2"></textarea>
+    </section>
+
+    <section class="step" id="step3" hidden>
+      <h2 data-i18n="stepSave">Check and save</h2>
+      <p class="note" data-i18n="saveIntro">Hoard's own checks, the same as when Hoard reads a manifest.</p>
+      <ul class="problems" id="problems" aria-live="polite"></ul>
+      <p class="ok" id="checksOut" data-i18n="checksOut" hidden>It checks out.</p>
+      <textarea id="out" rows="14" readonly spellcheck="false" translate="no" aria-label="asset-manifest.json"></textarea>
+      <p class="row"><button type="button" class="button" id="save" data-i18n="save">Save asset-manifest.json</button>
+        <button type="button" class="button ghost" id="copy" data-i18n="copy">Copy it</button>
+        <span id="saveSaid" role="status"></span></p>
+      <p class="note" id="badge" hidden><span data-i18n="badge">Your product can show the Hoard Ready badge.</span>
+        <a href="https://hoard.furryup.link/manifest.html#badge" target="_blank" rel="noopener noreferrer" data-i18n="badgeLink">Get it on Hoard's website</a></p>
+    </section>
+
+    <nav class="nav">
+      <button type="button" class="button ghost" id="back" data-i18n="back">Back</button>
+      <button type="button" class="button" id="next" data-i18n="next">Next</button>
+    </nav>
+    <p class="foot" data-i18n="privacy">This extension reads only the page you click its button on, and sends nothing anywhere.</p>
+  </main>
+  <script src="manifest-rules.js"></script>
+  <script src="zip.js"></script>
+  <script src="guide.js"></script>
+</body>
+</html>

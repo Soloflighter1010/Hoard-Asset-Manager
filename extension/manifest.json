@@ -1,0 +1,28 @@
+{
+  "manifest_version": 3,
+  "name": "__MSG_extName__",
+  "description": "__MSG_extDescription__",
+  "default_locale": "en",
+  "version": "0.1.0",
+  "homepage_url": "https://hoard.furryup.link/manifest.html",
+  "icons": {
+    "16": "icons/hoard-16.png",
+    "32": "icons/hoard-32.png",
+    "48": "icons/hoard-48.png",
+    "128": "icons/hoard-128.png"
+  },
+  "action": {
+    "default_title": "__MSG_extAction__",
+    "default_icon": {
+      "16": "icons/hoard-16.png",
+      "32": "icons/hoard-32.png"
+    }
+  },
+  "permissions": [
+    "activeTab",
+    "scripting"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  }
+}
