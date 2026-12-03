@@ -103,7 +103,7 @@ class WhoSaysSo(IsolatedTestCase):
         self.assertEqual((store.keys("adult"), store.keys("not_adult")), (frozenset({BODY}), frozenset()))
 
 
-class TheListedWords(unittest.TestCase):
+class TheListedWords(IsolatedTestCase):
     """The List of Dirty, Naughty, Obscene, and Otherwise Bad Words (LDNOOBW, CC BY 4.0), as Hoard takes it: its entries
     that say a product is for adults, in names and tags, and not those with an everyday meaning in a product's name."""
 
