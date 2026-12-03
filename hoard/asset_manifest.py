@@ -355,6 +355,90 @@ def write_beside(folder: Path, m: dict, base: Path) -> str:
     return "written"
 
 
+# ---------------------------------------------------------------- the manifest maker in Hoard's window
+# (ui/ManifestMaker.svelte, hoard/api/manifest.py): a folder's files, the manifest there, a draft checked as any manifest
+# is, and saved at the folder's top. The same checks as everywhere else: the maker never has rules of its own.
+HOARDS_OWN = {"asset.json", "_manifest.json", NAME}   # Hoard's files beside a download (and _thumbnail.*): not the asset's
+
+
+def listing(folder: Path) -> dict:
+    """What the maker offers for a folder: its files (the asset's, Hoard's own left out, at most 500, "more" saying how
+    many weren't listed) and the pictures among them, with the _thumbnail Hoard saved for a download. Never through a
+    link. Raises ValueError for a folder with far too many files."""
+    from .local import walk
+    every = [f for f in walk(folder) if f.casefold() not in HOARDS_OWN and not f.startswith("_thumbnail.")]
+    pictures = [f for f in every if f.lower().endswith(IMAGE_EXT)]
+    pictures += sorted(p.name for p in folder.glob("_thumbnail.*")
+                       if p.suffix.lower() in IMAGE_EXT and p.is_file() and not p.is_symlink())
+    return {"files": every[:500], "more": max(0, len(every) - 500), "pictures": pictures[:200]}
+
+
+def already(folder: Path) -> dict | None:
+    """The manifest at the top of a folder, for the maker to start from: {"manifest": what it says (as far as it's
+    JSON), "problems": why it doesn't check out ([] when it does), "hoards": whether Hoard wrote it}; None when
+    there's none. Never through a link."""
+    from .safety import UnsafePath, open_under
+    if not (folder / NAME).exists() and not (folder / NAME).is_symlink():
+        return None
+    try:
+        with open_under(folder, NAME) as fh:
+            raw = fh.read(MAX_BYTES + 1)
+    except (UnsafePath, OSError) as e:
+        return {"manifest": None, "problems": [f"$: couldn't be read ({e})"], "hoards": False}
+    try:
+        shape = json.loads(raw.decode("utf-8-sig"))
+    except (ValueError, UnicodeDecodeError):
+        shape = None
+    try:
+        m = parse(raw)
+        check(m, walk_present(folder))
+        problems = []
+    except ManifestError as e:
+        problems = e.problems
+    return {"manifest": shape if isinstance(shape, dict) else None, "problems": problems,
+            "hoards": not problems and str(shape.get("generator") or "").split(" ", 1)[0] == GENERATOR}
+
+
+def walk_present(folder: Path) -> list[str]:
+    """Every file in a folder, as a manifest's files are checked against (Hoard's _thumbnail among them)."""
+    from .local import walk
+    return walk(folder) + [p.name for p in folder.glob("_thumbnail.*") if p.is_file() and not p.is_symlink()]
+
+
+def draft(value, folder: Path | None) -> tuple[dict | None, list[str]]:
+    """A manifest the maker made (as an object), checked: (the manifest as it's saved, []) when it checks out
+    against the folder (when there is one), else (None, what's wrong)."""
+    if not isinstance(value, dict):
+        return None, ["$: not a manifest"]
+    try:
+        m = parse(json.dumps(value, ensure_ascii=False))
+        if folder is not None:
+            check(m, walk_present(folder))
+    except ManifestError as e:
+        return None, e.problems
+    except (TypeError, ValueError) as e:
+        return None, [f"$: {e}"]
+    return m, []
+
+
+def save(folder: Path, value, replace: bool = False) -> dict:
+    """Save a manifest the maker made at the top of folder. Raises ManifestError for one that doesn't check out, and
+    FileExistsError when another manifest is there that isn't Hoard's, unless replace. A manifest you save is yours:
+    any generator is dropped, so Hoard never writes over it after."""
+    from .safety import write_file_safely
+    value = {k: v for k, v in value.items() if k != "generator"} if isinstance(value, dict) else value
+    m, problems = draft(value, folder)
+    if problems:
+        raise ManifestError(problems)
+    there = folder / NAME
+    if there.is_symlink():
+        raise ManifestError([f"$: {NAME} there is a link; Hoard doesn't write through one"])
+    if there.exists() and not replace and not hoards_own(folder):
+        raise FileExistsError(str(there))
+    write_file_safely(there, json.dumps(m, indent=2, ensure_ascii=False) + "\n", folder)
+    return m
+
+
 def example() -> dict:
     """A small manifest that checks out, for the docs and the tests."""
     return {"schema_version": 1, "asset_id": "example-creator.cyberpunk-jacket", "name": "Cyberpunk Jacket",

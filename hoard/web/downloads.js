@@ -719,6 +719,7 @@ function showDetail(a, focus = true) {
     `<div class="actions"><button class="primary" data-act="open" data-path="${esc(a.folder)}">Open folder</button>` +
       `<button class="ghost" data-act="copy">Copy path</button>` +
       `<button class="ghost" data-act="edit-copy">Make an editable copy</button>` +
+      (a.away || a.folder_gone ? "" : `<button class="ghost" data-act="manifest">Asset manifest…</button>`) +
       (isLocal(a) ? "" : `<button class="ghost" data-act="delete-files">Delete downloaded files</button>`) + `</div>` +
       (isLocal(a) ? localSection(a)
         : `<p class="sub">Want to change a texture or a file? Make an editable copy and change that: Hoard checks the files
@@ -1832,6 +1833,10 @@ viewListen("downloads", detail, "click", e => {
   else if (act === "check-one") checkUpdates([byId.get(openId)]);
   else if (act === "delete-files") deleteFiles(byId.get(openId));
   else if (act === "edit-copy") editableCopy(byId.get(openId), b);
+  else if (act === "manifest") {   // its asset-manifest.json, made or changed in the maker (ui/ManifestMaker.svelte)
+    const a = byId.get(openId);
+    openManifest({ folder: a.folder }, { name: a.name, creator: a.creator, page: a.public || a.page || "", category: a.type || "" });
+  }
   else if (act === "move") moveProduct(byId.get(openId), b);
   else if (act === "projects") openProjects(true);
   else if (act.startsWith("local-")) localAction(act, byId.get(openId));

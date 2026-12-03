@@ -370,6 +370,127 @@ class BesideTheDownloads(IsolatedTestCase):
         self.assertTrue(rec["from_manifest"]["generator"].startswith("Hoard "))
 
 
+class TheAppsMaker(IsolatedTestCase):
+    """The maker in Hoard's window (ui/ManifestMaker.svelte, hoard/api/manifest.py): a folder's files and the manifest
+    there, a draft checked as any manifest is, saved at the folder's top, never over yours unasked."""
+
+    def setUp(self):
+        super().setUp()
+        import threading
+        from hoard import server
+        self.root = Path(tempfile.mkdtemp())
+        self.cfg = {**config.load_config(), "root": str(self.root)}
+        self.srv = server.AppServer(("127.0.0.1", 0), self.cfg, lan=False)
+        threading.Thread(target=self.srv.serve_forever, daemon=True).start()
+        self.addCleanup(self.srv.server_close)
+        self.addCleanup(self.srv.shutdown)
+
+    def post(self, path, body):
+        import http.client
+        c = http.client.HTTPConnection("127.0.0.1", self.srv.server_port, timeout=20)
+        c.request("POST", path, body=json.dumps(body), headers={"Content-Type": "application/json", safety.ACCESS_HEADER: self.srv.key})
+        r = c.getresponse()
+        data = json.loads(r.read() or b"{}")
+        c.close()
+        return r.status, data
+
+    def test_a_folder_of_yours(self):
+        mine = folder(files=("CyberpunkJacket.unitypackage", "preview.png", "docs/readme.txt"))
+        status, data = self.post("/api/manifest/open", {"path": str(mine)})
+        self.assertEqual(status, 200, data)
+        self.assertEqual((data["files"], data["pictures"], data["existing"]),
+                         (["CyberpunkJacket.unitypackage", "preview.png", "docs/readme.txt"], ["preview.png"], None))
+        wrong = {**manifest(), "files": ["Nope.unitypackage"]}
+        status, data = self.post("/api/manifest/check", {"path": str(mine), "manifest": wrong})
+        self.assertIn("not in the asset: Nope.unitypackage", data["problems"][0])
+        self.assertEqual(self.post("/api/manifest/save", {"path": str(mine), "manifest": wrong})[0], 400)
+        status, data = self.post("/api/manifest/save", {"path": str(mine), "manifest": {**manifest(), "generator": "Hoard 9"}})
+        self.assertEqual(status, 200, data)
+        saved = json.loads((mine / am.NAME).read_text("utf-8"))
+        self.assertEqual(saved["asset_id"], "example-creator.cyberpunk-jacket")
+        self.assertNotIn("generator", saved, "one you save is yours")
+        status, data = self.post("/api/manifest/save", {"path": str(mine), "manifest": {**manifest(), "version": "2.5.0"}})
+        self.assertEqual((status, data.get("exists")), (409, True), "never over yours, unasked")
+        status, _ = self.post("/api/manifest/save", {"path": str(mine), "manifest": {**manifest(), "version": "2.5.0"}, "replace": True})
+        self.assertEqual(json.loads((mine / am.NAME).read_text("utf-8"))["version"], "2.5.0")
+        self.assertEqual(self.post("/api/manifest/open", {"path": str(mine)})[1]["existing"]["problems"], [])
+
+    def test_a_downloaded_products_starts_from_hoards(self):
+        m = Manifest(self.root / "Booth")
+        rec = m.record("1234567", "Kitsu", "Cyber Jacket")
+        rec.update(library_id="1234567", url="https://booth.pm/ja/items/1234567",
+                   files={"f0": {"path": "Jacket_v2.4.unitypackage", "size": 7}})
+        m.save()
+        there = self.root / "Booth" / rec["folder"]
+        there.mkdir(parents=True)
+        (there / "Jacket_v2.4.unitypackage").write_bytes(b"package")
+        downloader.build_catalog(self.cfg, self.root)
+        status, data = self.post("/api/manifest/open", {"folder": "Booth/" + rec["folder"]})
+        self.assertEqual(status, 200, data)
+        self.assertTrue(data["existing"]["hoards"])
+        self.assertEqual(data["existing"]["manifest"]["asset_id"], "booth.1234567")
+        mine = {**data["existing"]["manifest"], "compatible_avatars": ["Rusk"]}
+        self.assertEqual(self.post("/api/manifest/save", {"folder": "Booth/" + rec["folder"], "manifest": mine})[0], 200,
+                         "Hoard's own is replaced without asking")
+        downloader.build_catalog(self.cfg, self.root)
+        self.assertEqual(json.loads((there / am.NAME).read_text("utf-8"))["compatible_avatars"], ["Rusk"],
+                         "saved, it's yours: Hoard doesn't write over it")
+
+    def test_never_a_link_or_hoards_own_folder(self):
+        from hoard.paths import data_dir
+        data_dir().mkdir(parents=True, exist_ok=True)
+        for path, why in ((data_dir(), "Hoard's own folder"), ("relative/path", "not a full path"),
+                          (str(self.root / "nowhere"), "not there")):
+            with self.subTest(why):
+                self.assertEqual(self.post("/api/manifest/open", {"path": str(path)})[0], 400)
+        mine = folder()
+        link = mine.parent / "link"
+        try:
+            os.symlink(mine, link, target_is_directory=True)
+        except (OSError, NotImplementedError):
+            self.skipTest("this system can't make links")
+        self.assertEqual(self.post("/api/manifest/open", {"path": str(link)})[0], 400)
+        (mine / am.NAME).symlink_to(mine / "preview.png")
+        self.assertEqual(self.post("/api/manifest/save", {"path": str(mine), "manifest": manifest()})[0], 400,
+                         "never written through a link")
+
+    def test_in_the_window(self):
+        try:
+            from playwright.sync_api import sync_playwright
+            with sync_playwright() as pw:
+                pw.chromium.launch().close()
+        except Exception:
+            self.skipTest("no Playwright browser here")
+        mine = folder(files=("CyberpunkJacket.unitypackage", "preview.png"))
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch()
+            page = browser.new_page()
+            errors = []
+            page.on("pageerror", lambda e: errors.append(str(e)))
+            page.goto(self.srv.entry_url())
+            page.wait_for_function("() => window.HoardUI && document.querySelector('#manifestBtn')")
+            page.evaluate("() => document.querySelector('#manifestBtn').click()")
+            page.fill("#mfmPath", str(mine))
+            page.click("#mfmRead")
+            page.wait_for_selector("#mfmName")
+            self.assertEqual(page.input_value("#mfmName"), "Cyberpunk Jacket", "the folder's name, to start from")
+            page.fill("#mfmCreator", "Example Creator")
+            page.fill("#mfmVersion", "2.4.0")
+            self.assertEqual(page.get_attribute("#mfmId", "placeholder"), "example-creator.cyberpunk-jacket")
+            page.wait_for_selector(".mf-ok")
+            page.click("#mfmSave")
+            page.wait_for_selector("text=Saved:")
+            saved = am.in_folder(mine)
+            self.assertEqual((saved["asset_id"], saved["version"], saved["thumbnail"]),
+                             ("example-creator.cyberpunk-jacket", "2.4.0", "preview.png"), "its picture: the one in it")
+            self.assertEqual(sorted(saved["files"]), ["CyberpunkJacket.unitypackage", "preview.png"])
+            page.fill("#mfmVersion", "not a version!")
+            page.wait_for_selector(".mf-problems li")
+            self.assertTrue(page.locator("#mfmSave").is_disabled())
+            self.assertEqual(errors, [])
+            browser.close()
+
+
 class TheMaker(IsolatedTestCase):
     """manifest.html makes, in the browser, a manifest Hoard's own reader takes."""
 

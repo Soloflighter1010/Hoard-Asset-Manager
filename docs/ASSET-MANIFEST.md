@@ -95,6 +95,15 @@ In its details (Downloads, Local), such a product shows **Hoard ready**, with th
 it needs (*Described by its creator: version 2.4.0. Needs Poiyomi Toon Shader.*). One a tool wrote (`generator`) says
 so instead (*Described by Hoard 5.3.0 from its store page: version 2.4.*).
 
+## Making one in Hoard
+
+**Menu** › **Make an asset manifest…** makes one for a folder you choose (the folder you ship, or the one you'll zip),
+and **Asset manifest…** in a product's details makes or changes the one in that product's folder. Hoard reads the
+folder's files and the manifest already there, starts from it (or from the product's details), checks what you type
+as it reads any manifest, and saves `asset-manifest.json` at the folder's top. It asks before replacing one you or the
+creator wrote; one Hoard wrote is simply replaced, and once you save it, it's yours, so Hoard never writes over it.
+The maker is `ui/ManifestMaker.svelte`; `hoard/api/manifest.py` reads, checks and saves.
+
 ## The manifests Hoard writes beside your downloads
 
 For the stores Hoard still reads (Booth, Gumroad, Payhip, itch.io), each product Hoard downloads gets an

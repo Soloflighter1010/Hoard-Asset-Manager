@@ -2415,6 +2415,16 @@ const canPick = () => !!(typeof DATA === "object" && DATA && DATA.can_pick);
 const inOwnWindow = () => !!(typeof DATA === "object" && DATA && (DATA.can_quit || DATA.can_background || DATA.can_pick));
 // Show the Browse buttons only where Hoard can show its own picker.
 function syncBrowse() { for (const b of document.querySelectorAll("[data-browse]")) b.hidden = !canPick(); }
+// The asset manifest maker (ui/ManifestMaker.svelte): for a product's folder (start {folder}, its details as prefill),
+// or a folder you choose (start {}). Hoard checks and saves it (hoard/api/manifest.py).
+function openManifest(start = {}, prefill = {}) {
+  return HoardUI.manifest.open({ start, prefill, tr, ask, canPick: canPick(), api: {
+    open: t => apiPost("/api/manifest/open", { ...t }),
+    check: (t, manifest) => apiPost("/api/manifest/check", { ...t, manifest }),
+    save: (t, manifest, replace) => apiPost("/api/manifest/save", { ...t, manifest, replace }),
+    pick: async () => { const r = await apiPost("/api/pick", { kind: "folder" }); return r.ok ? r.data.path || "" : ""; },
+  } });
+}
 // Pick a folder (or file) in Hoard's window, and put its path in input. False when none was picked.
 async function browseInto(input, kind = "folder") {
   const r = await apiPost("/api/pick", { kind });
