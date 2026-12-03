@@ -3932,6 +3932,7 @@ async function pjFolderChange(name, to) {
   if (PJ.folder === name) PJ.folder = to || null;
   return loadProjects();
 }
+// A folder of projects renamed, as you name it (Rename folder... on a right-click: issue #437).
 async function pjRenameFolder(name) {
   const to = (await askName("Rename the folder", name, { max: 60 })).trim();
   if (to && to !== name) await pjFolderChange(name, to);
