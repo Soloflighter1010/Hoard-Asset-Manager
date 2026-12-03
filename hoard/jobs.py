@@ -5,6 +5,7 @@ from . import storage
 
 import contextlib
 import json
+import re
 import sys
 import threading
 import time
@@ -1676,6 +1677,13 @@ class Jobs:
                         got.append(from_product_page(link, lambda url, hosts: browser_page(page, url, hosts, wait, said)))
                     except (LinkError, Blocked, PageLoadError) as e:   # (that page: the rest are still read)
                         failed.append(f"{link[:200]}: {e}")
+                    except Exception as e:   # (an error page, HTTP 404, or one that never loaded: issue #478. The
+                        # pages read before it are still added, and the rest are still read)
+                        if self._forced or self.stop.is_set():
+                            break
+                        gone = re.search(r"answered HTTP (404|410)\b", str(e))
+                        failed.append(f"{link[:200]}: " + ("the store says it isn't there (it may have been taken down)"
+                                                           if gone else str(e).splitlines()[0][:300] or type(e).__name__))
             finally:
                 ctx.close()
         if got and fill:

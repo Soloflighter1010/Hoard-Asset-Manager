@@ -1385,6 +1385,9 @@ def browser_page(page, url: str, hosts: tuple, wait_s: float, progress=lambda m:
     end = urlparse(page.url)
     if end.scheme != "https" or (end.hostname or "").lower() not in hosts:
         return None
+    if end.path.rstrip("/") != parts.path.rstrip("/"):   # (a product taken down: its store shows another page, #478)
+        raise PageLoadError(f"{end.hostname} showed another page instead ({end.path or '/'}): the product may have been "
+                            "taken down", "moved")
     return page.content()[:MAX_PAGE_TEXT], "text/html"
 
 
