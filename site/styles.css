@@ -639,6 +639,15 @@ h2.count { font-size: clamp(1.5rem, 2.6vw, 2rem); letter-spacing: .005em; }
 .sv-text { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1; }
 .sv-text b { overflow-wrap: anywhere; }
 .sv-by { color: var(--dust); font-size: .9rem; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+/* a product's price when the set was shared (issue #468), and its creator's tags, shown when asked (#469) */
+.sv-price { font-weight: 700; font-size: .95rem; font-variant-numeric: tabular-nums; }
+.sv-price small { font-weight: 400; color: var(--dust); }
+.sv-tags { display: none; list-style: none; margin: 2px 0 0; padding: 0; flex-wrap: wrap; gap: 4px; }
+.sv-items.with-tags .sv-tags { display: flex; }
+.sv-tags li { padding: 1px 8px; border-radius: 999px; background: var(--stone); color: var(--dust); font-size: .8rem;
+  overflow-wrap: anywhere; }
+.sv-tagsshow { display: inline-flex; align-items: center; gap: 8px; margin: 0 0 12px; font-size: .92rem; cursor: pointer; }
+.sv-tagsshow[hidden] { display: none; }
 .sv-by .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--c); display: inline-block; }
 .sv-none { color: var(--dust); font-size: .9rem; }
 /* An Adult set (issue #337): the question asked first, and an 18+ mark on each product for adults */

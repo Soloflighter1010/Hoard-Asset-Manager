@@ -1369,6 +1369,30 @@ async function markAdult(list, kind) {
   toast(kind === "adult" ? (one ? tr("Marked as 18+.") : tr("Marked {0} products as 18+.", keys.length))
                          : (one ? tr("Marked as not for adults.") : tr("Marked {0} products as not for adults.", keys.length)));
 }
+// Issue #450: the products marked 18+ (by you, their store, or their tags and name) that aren't in Hidden yet, by
+// their product keys, from both pages' data: what Bring in all 18+ products moves there. Not one you said isn't for
+// adults (it isn't marked), nor one in Removed, which stays out of the library.
+function adultToHide() {
+  const cache = APP.cache || {}, keys = new Set();
+  for (const a of [...((cache.library || {}).items || []), ...((cache.downloads || {}).assets || [])])
+    if (a && a.adult && a.tag_key && a.mark !== "hidden" && a.mark !== "removed") keys.add(a.tag_key);
+  return [...keys];
+}
+// Bring in all 18+ products (the Hidden view, unlocked): every product marked 18+ is hidden in one step, after saying
+// how many. Whether any were.
+async function hideAllAdult() {
+  const keys = adultToHide(), one = keys.length === 1;
+  if (!keys.length) { toast("No products marked 18+ are left outside Hidden."); return false; }
+  if (!await ask(tr(one ? "Hide 1 product marked 18+? It goes to Hidden, behind your PIN." : "Hide {0} products marked 18+? They go to Hidden, behind your PIN.", keys.length) +
+                 " " + tr("Products you said aren't for adults stay where they are."), "Hide them")) return false;
+  for (let i = 0; i < keys.length; i += 5000) {   // (the most /api/marks takes at once)
+    const r = await apiPost("/api/marks", { kind: "hidden", keys: keys.slice(i, i + 5000), on: true });
+    if (!r.ok) { toast(r.data.error || "That didn't work."); await load(); return false; }
+  }
+  sel.ids.clear(); await load();
+  toast(tr(one ? "Hid 1 product marked 18+." : "Hid {0} products marked 18+.", keys.length));
+  return true;
+}
 // Issue #443: your word on these products (kind: "adult" or "not_adult") shows the moment you give it, on both pages
 // (each tile's blur and 18+ mark, and the details), and Hoard keeps it; the library's read again behind it, not
 // before (that took a few seconds in a large one). Said no to, it goes back as it was. Whether Hoard kept it.
@@ -3661,9 +3685,10 @@ function drawProjects() {
   // keeps where you are while it's still empty: what's typed just then went nowhere, and Enter added nothing)
   const tagBox = $("#pjTagInput"), tagFocused = !!tagBox && document.activeElement === tagBox;
   const tagTyped = tagBox && (tagBox.value || tagFocused) ? [tagBox.value, tagFocused] : null;
-  PJ.folderTiles = [];
+  PJ.folderTiles = []; PJ.side = null;
   body.innerHTML = (views[PJ.view] || pjList)();
   HoardUI.projects.folders(body, PJ.folderTiles, tr);   // (the folders' tiles in their places, before Find looks at them)
+  HoardUI.projects.sidebar(body, PJ.side, tr);   // (and their sidebar: issue #437)
   pjDrawn = PJ.view;
   for (const [id, v] of typed) {
     const el = document.getElementById(id);
@@ -3743,9 +3768,11 @@ function pjList() {
         `${p.exists ? `${pjChips(p)}${p.opened ? ` · ${esc(tr("opened {0}", ago(new Date(p.opened).toISOString())))}` : ""}` : esc(tr("The folder isn't there"))}</span>` +
       pjUpdateMarks(p) + `</button></li>`).join("")}</ul>`;
   }
-  const chosen = PJ.selected && list.find(p => p.path === PJ.selected);
-  return top + note + pjFolderBar(list) + (shown.length ? "" : `<p class="none">${esc(tr("No projects here."))}</p>`) +
-    `<div class="pj-split${chosen ? " with-detail" : ""}"><div class="pj-items">${body}</div>${chosen ? pjDetail(chosen) : ""}</div>` + others;
+  const chosen = PJ.selected && list.find(p => p.path === PJ.selected), side = pjFolderBar(list);
+  // (the folders in a sidebar at the list's left, issue #437)
+  return top + note + `<div class="pj-area${side ? " with-side" : ""}">${side}<div class="pj-main">` +
+    (shown.length ? "" : `<p class="none">${esc(tr("No projects here."))}</p>`) +
+    `<div class="pj-split${chosen ? " with-detail" : ""}"><div class="pj-items">${body}</div>${chosen ? pjDetail(chosen) : ""}</div></div></div>` + others;
 }
 /* Issue #253: what's new for a project, two ways apart: its VPM packages with newer versions (Projects reads them for
    the list: /api/vpm/updates), and products from your library in it with updates (Hoard for Unity's report of it) */
@@ -3892,22 +3919,33 @@ function pjFolders(list) {   // [[folder, how many projects]], by name
 }
 // The projects in the folder and with the tag chosen.
 const pjOrganised = list => list.filter(p => (PJ.folder == null || (p.folder || "") === PJ.folder) && (!PJ.tag || (p.tags || []).includes(PJ.tag)));
-// The folders to choose from, with how many projects each has.
+// The folders to choose from, with how many projects each has: a place for their sidebar, which is Svelte's
+// (ui/ProjectFolders.svelte, issue #437), filled once the list is drawn (PJ.side: what it shows).
 function pjFolderBar(list) {
   const folders = pjFolders(list), loose = list.filter(p => !p.folder).length;
   if (PJ.folder && !folders.some(([f]) => f === PJ.folder)) PJ.folder = null;   // (its last project was moved out)
   if (PJ.folder === "" && (!loose || !folders.length)) PJ.folder = null;
   if (PJ.tag && !list.some(p => (p.tags || []).includes(PJ.tag))) PJ.tag = "";
   if (!folders.length && !PJ.tag) return "";
-  // A folder's button.
-  const chip = (i, label, n, on, raw) => `<button class="chip" data-pj="folderpick" data-i="${i}" aria-pressed="${on}"` +
-    `${raw ? ` translate="no" data-folder="${esc(label)}"` : ""}>${esc(label)}<span class="n">${n}</span></button>`;   // (a folder's takes a project dropped on it)
-  return `<div class="pj-folders chips" role="group" aria-label="${esc(tr("Folders"))}">` +
-    (folders.length ? chip(-1, tr("All projects"), list.length, PJ.folder == null) +
-      folders.map(([f, n], i) => chip(i, f, n, PJ.folder === f, true)).join("") +
-      (loose ? chip(-2, tr("Not in a folder"), loose, PJ.folder === "") : "") : "") +
-    (PJ.tag ? `<button class="chip" data-pj="tagpick" data-tag="${esc(PJ.tag)}" aria-pressed="true" translate="no" ` +
-      `aria-label="${esc(tr("Stop showing only {0}", PJ.tag))}">${esc(PJ.tag)} ×</button>` : "") + `</div>`;
+  PJ.side = { folders: folders.map(([name, count], index) => ({ name, count, index })), all: list.length, loose,
+              current: PJ.folder == null ? null : PJ.folder, tag: PJ.tag || "" };
+  return `<div data-pj-side hidden></div>`;
+}
+// Issue #437: a folder renamed (each of its projects moved to the new name), or its projects taken out of it (so it
+// goes), from a right-click on it in the sidebar or on its tile.
+async function pjFolderChange(name, to) {
+  const inside = (PJ.data.projects || []).filter(p => p.folder === name);
+  for (const p of inside) {
+    const r = await apiPost("/api/vpm/organize", { path: p.path, folder: to });
+    if (!r.ok) { toast(r.data.error || tr("That can't be done.")); break; }
+  }
+  if (PJ.folder === name) PJ.folder = to || null;
+  return loadProjects();
+}
+// A folder of projects renamed, as you name it (Rename folder... on a right-click: issue #437).
+async function pjRenameFolder(name) {
+  const to = (await askName("Rename the folder", name, { max: 60 })).trim();
+  if (to && to !== name) await pjFolderChange(name, to);
 }
 // Projects Hoard for Unity reported (opened in Unity with Hoard's window) that aren't on the list: what's in them,
 // and their credits, with a button to list them
@@ -5408,6 +5446,16 @@ function wireProjects() {
     PJ.busy = true;
     try { await pjAct(b); } finally { PJ.busy = false; }
   });
+  win.addEventListener("contextmenu", e => {   // a folder of projects, in the sidebar or as a tile (issue #437)
+    const folder = e.target.closest("#projectsBody [data-folder]");
+    if (!folder || PJ.view !== "list") return;
+    e.preventDefault();
+    const name = folder.dataset.folder;
+    openSelMenu([{ name: "", items: [
+      { label: "Rename folder...", free: true, run: () => pjWhenFree(() => pjRenameFolder(name)) },
+      { label: "Take its projects out", free: true, run: () => pjWhenFree(() => pjFolderChange(name, "")) }] }],
+      null, { x: e.clientX, y: e.clientY });
+  });
   win.addEventListener("contextmenu", e => {   // a product put in a project: Take out of this project... (#378)
     const tile = e.target.closest("[data-takeout]");
     if (!tile || !PJ.project) return;
@@ -5810,7 +5858,8 @@ function setHead(s) {
       (isWish(s) && s.source ? `<p class="muted">${esc(tr("Your wishlist from {0} ({1}), read {2}.", STORE_NAMES[s.source.store] || s.source.store, s.source.list, s.read ? ago(s.read) : "?"))} ` +
         `<button class="linkish" data-setx="reread" data-store="${esc(s.source.store)}">${esc(tr("Read it again"))}</button> · ` +
         `<button class="linkish" data-setx="quickwish" data-store="${esc(s.source.store)}" data-list="${esc(s.source.list)}">${esc(tr("Quick refresh"))}</button></p>` : "") +
-      `<div class="set-main"><button class="primary" data-setx="share">${esc(tr("Share..."))}</button></div>` +
+      `<div class="set-main"><button class="primary" data-setx="share">${esc(tr("Share..."))}</button>` +
+        `<label class="check set-tagsshow"><input type="checkbox" data-settags${UI.set_tags ? " checked" : ""}> ${esc(tr("Show product tags"))}</label></div>` +
       `<div class="set-quiet" role="group" aria-label="${esc(tr(isWish(s) ? "More for this wishlist" : "More for this set"))}">${quiet.join("")}</div>` +
     `</div></div>` +
     `<details class="setextra card"${open ? " open" : ""}><summary>${esc(tr("Note and photos"))}` +
@@ -6148,6 +6197,12 @@ const outsideUrl = u => {
 };
 const BIN_ICON = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
   '<path d="M2.5 4.5h11M6.5 4.5V3h3v1.5M4 4.5l.7 8.6a1 1 0 0 0 1 .9h4.6a1 1 0 0 0 1-.9l.7-8.6"/></svg>';
+// Issue #469: a product's tags on its tile in an open set, with Show product tags on: yours, then its creator's (a
+// product you don't have: the creator's tags the set remembered, or was shared with). null otherwise.
+function setTags(a) {
+  if (!UI.set_tags || !inSets() || !state.set) return null;
+  return [...new Set([...(a.tags || []), ...(a.store_tags || [])])];
+}
 // A product in a set or wishlist: its store, whether you own it, and where to buy it when you don't.
 function setExtraTile(s, i) {
   const away = !i.owned && !i.local && !storeUrl(i.store, i.url) ? outsideUrl(i.elsewhere) : "";
@@ -6157,8 +6212,10 @@ function setExtraTile(s, i) {
     : i.owned && i.lib ? `/#store=Sets&set=${encodeURIComponent(s.id)}&open=${encodeURIComponent(i.lib)}` : buy;
   const what = i.placeholder ? "" : i.download != null ? tr("Downloaded") : i.owned ? tr("In your library") : i.local ? tr("Not in Local now") : buy ? tr("Buy on {0}", store) : tr("No store link");
   const price = !i.owned && !i.local ? priceHTML(i) : "";
+  const tags = setTags({ store_tags: i.tags });
   const inner = `<span class="art">${i.pic ? setPic(i.pic) : setPlaceholder(i.name, i.creator)}${i.placeholder ? "" : notch(i.store || "local", [])}${i.adult ? ADULT_MARK : ""}</span>` +
-    `<span class="nm-t" translate="no">${esc(i.name)}</span><span class="cr" translate="no">${esc(i.creator ? tr("by {0}", i.creator) + " · " : "")}${esc(store)}</span>`;
+    `<span class="nm-t" translate="no">${esc(i.name)}</span><span class="cr" translate="no">${esc(i.creator ? tr("by {0}", i.creator) + " · " : "")}${esc(store)}</span>` +
+    (tags && tags.length ? `<span class="tile-tags" translate="no">${tags.map(t => `<span>${esc(t)}</span>`).join("")}</span>` : "");
   return `<div class="slot ext${buy ? " wanted" : ""}${i.placeholder ? " planned" : ""}${i.adult ? " adult" : ""}">` +
     (href === buy && buy ? `<a class="ext-main" href="${esc(safeUrl(buy))}" target="_blank" rel="noopener noreferrer">${inner}</a>`
       : href ? `<a class="ext-main" href="${esc(safeUrl(new URL(href, location.href).href))}">${inner}</a>` : `<span class="ext-main">${inner}</span>`) +
@@ -6626,6 +6683,11 @@ function wireSets() {
       e.target.outerHTML = tile && !e.target.closest(".collage") ? setPlaceholder((tile.querySelector(".nm-t, h2") || {}).textContent || "?") : "";
     }, true);
   }
+  $("#setView").addEventListener("change", e => {   // Show product tags (issue #469): kept with the pages' other choices
+    if (!e.target.matches("[data-settags]")) return;
+    uiSave({ set_tags: e.target.checked });
+    T.render();
+  });
   $("#setView").addEventListener("toggle", e => {   // (folded or opened by you, not as it was drawn: kept for the next set)
     if (e.target.matches && e.target.matches("details.setextra") && e.target.open !== setExtraDrawnOpen) setExtraOpen = setExtraDrawnOpen = e.target.open;
   }, true);

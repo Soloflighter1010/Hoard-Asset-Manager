@@ -238,7 +238,8 @@ class TheSite(IsolatedTestCase):
 
     def test_downloads_work_without_its_script(self):
         buttons = re.findall(r'<a class="button[^"]*" data-file="([^"]+)" href="([^"]+)"', self.html)
-        self.assertEqual({f for f, _ in buttons}, {"Hoard-Setup-", "-macos-apple-silicon.pkg", "-macos-intel.pkg", "-linux-x86_64.flatpak"})
+        self.assertEqual({f for f, _ in buttons}, {"-windows-setup.exe", "-macos-apple-silicon.dmg", "-macos-intel.dmg",
+                                                   "-linux-x86_64.AppImage", "-linux-amd64.deb", "-linux-x86_64.flatpak"})
         self.assertTrue(all(h == RELEASES for _, h in buttons), "each opens the latest release until the script finds its file")
 
     def test_it_adds_the_real_listing(self):
@@ -751,6 +752,41 @@ class InABrowser(IsolatedTestCase):
                 page.click(".brand")
             page.get_by_text("somebody's treasure").wait_for()
             browser.close()
+
+    def test_each_download_button_gets_its_own_file(self):
+        """Issue #464: each button, the Linux card's three among them, links straight to its file on the latest
+        release (as GitHub names them), and the version it says is that release's. The Windows and Mac buttons
+        looked for names releases stopped using (Hoard-Setup-, .pkg), so they opened the releases page instead."""
+        import functools
+        import http.server
+        import threading
+        from playwright.sync_api import sync_playwright
+        names = ["Hoard-5.2.1-linux-amd64.deb", "Hoard-5.2.1-linux-x86_64.AppImage", "Hoard-5.2.1-linux-x86_64.flatpak",
+                 "Hoard-5.2.1-macos-apple-silicon.app.tar.gz", "Hoard-5.2.1-macos-apple-silicon.dmg",
+                 "Hoard-5.2.1-macos-intel.app.tar.gz", "Hoard-5.2.1-macos-intel.dmg", "Hoard-5.2.1-windows-setup.exe",
+                 "Hoard-5.2.1.zip", "Hoard-update.json", "SHA256SUMS-flatpak.txt", "SHA256SUMS.txt"]
+        dl = "https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases/download/v5.2.1/"
+        latest = json.dumps({"tag_name": "v5.2.1", "assets": [{"name": n, "browser_download_url": dl + n} for n in names]})
+        quiet = type("Quiet", (http.server.SimpleHTTPRequestHandler,), {"log_message": lambda *a: None})
+        srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(quiet, directory=str(SITE)))
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        self.addCleanup(srv.server_close)
+        self.addCleanup(srv.shutdown)
+        with sync_playwright() as p:
+            browser = p.chromium.launch()
+            page = browser.new_page()
+            page.route("https://**", lambda route: route.abort())
+            page.route("**/latest.json", lambda route: route.fulfill(body=latest, content_type="application/json"))
+            page.goto(f"http://127.0.0.1:{srv.server_address[1]}/index.html")
+            page.wait_for_function("() => document.getElementById('latest').textContent.startsWith('Hoard 5.2.1')")
+            got = dict(page.eval_on_selector_all("a[data-file]", "as => as.map(a => [a.dataset.file, a.href])"))
+            browser.close()
+        self.assertEqual(got, {"-windows-setup.exe": dl + "Hoard-5.2.1-windows-setup.exe",
+                               "-macos-apple-silicon.dmg": dl + "Hoard-5.2.1-macos-apple-silicon.dmg",
+                               "-macos-intel.dmg": dl + "Hoard-5.2.1-macos-intel.dmg",
+                               "-linux-x86_64.AppImage": dl + "Hoard-5.2.1-linux-x86_64.AppImage",
+                               "-linux-amd64.deb": dl + "Hoard-5.2.1-linux-amd64.deb",
+                               "-linux-x86_64.flatpak": dl + "Hoard-5.2.1-linux-x86_64.flatpak"})
 
     def test_the_front_pages_videos(self):
         """Which video, and in which language, plays in the front page's player (each pick a link to its video, so it

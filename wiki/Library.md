@@ -111,7 +111,13 @@ it). Hoard knows a product is for adults when:
   how a product of your own in **Local** gets the mark;
 - **its store says so,** when Hoard reads it: Booth's adult flag, or an R-18 or NSFW badge on a wishlist (and
   Jinxxy's rating, **Suggestive** or **Explicit**, for a product Hoard read there before 5.2.1);
-- **its tags or its name say so:** R-18, NSFW, 18+, 成人向け, 19금 and the like, your own tags or its creator's.
+- **its tags or its name say so:** R-18, NSFW, 18+, uncensored, 成人向け, 成年向け, 無修正, 19금, 성인 전용 and the
+  other words creators commonly use for it in English, Japanese and Korean, your own tags or its creator's. Words
+  that only look adult don't count: *mature* or *sexy*, *nude* (a colour), lingerie or swimwear, R-15, or a name
+  that says it isn't, such as *NSFW非対応* or *No NSFW*. Hoard also reads the words of the
+  [List of Dirty, Naughty, Obscene, and Otherwise Bad Words](https://github.com/LDNOOBW/List-of-Dirty-Naughty-Obscene-and-Otherwise-Bad-Words) (CC BY 4.0) that say a product is for adults: in a
+  name in English, Japanese, Korean and Chinese, and as a whole tag in every language the list has. Its swearing,
+  slurs and everyday words (a size, a colour, a fashion such as *Lolita*) aren't taken.
 
 Its details say which. To see the pictures unblurred everywhere, turn off **Blur the pictures of products for adults
 (18+)** in [Settings](Settings), under **Accessibility**. A set with a product for adults in it is an Adult set:

@@ -175,7 +175,8 @@ function renderViews() {
     : state.view === "archive" ? `<p>Downloads of what you archived in the Library. Their files stay where they are.</p>`
     : state.view === "removed" ? `<p>Downloads of what you removed from the Library. The files stay on disk until you delete them: open one and choose <b>Delete downloaded files</b>.</p>`
     : state.view === "hidden" ? `<p>Downloads of your hidden items, shown while the hidden library is unlocked. Change your PIN in the Library.</p>
-        <button class="ghost sm" data-privacy="lock">Lock now</button>` : "";
+        <button class="ghost sm" data-privacy="lock">Lock now</button>` +
+        (adultToHide().length ? `<button class="ghost sm" data-privacy="adult">Bring in all 18+ products</button>` : "") : "";   // (issue #450)
 }
 /* ---------- updates (issue #26): a check reads your stores without downloading anything, and lists what each
    download is missing that its store has now: files the creator added or changed. Update downloads just those. */
@@ -513,7 +514,7 @@ const slotHTML = a => {
   const [status, statusKind] = a.away ? [tr("Drive not connected"), "bad"] : a.folder_gone ? [tr("Folder gone"), "bad"] : a.missing ? [tr("Missing files"), "bad"]
     : a.sync_gone ? [tr("Not in the sync folder any more"), "bad"] : hasUpdate(a) ? [tr("Update"), "upd"]   // (issue #388)
     : [tr(a.files.length === 1 ? "{0} file, {1}" : "{0} files, {1}", a.files.length, fmtSize(a.size)), ""];
-  return productTile(a, { key: "id", id: a.id, current: a.id === openId, store: a.store.toLowerCase(), storeName: store,
+  return productTile(a, { key: "id", id: a.id, current: a.id === openId, store: a.store.toLowerCase(), storeName: store, tags: setTags(a),
     src: a.thumb ? fileUrl(a.thumb, a.thumb_v) : "", type: a.types[0], count: n, others: others.map(o => o.store.toLowerCase()),
     description: [tr("{0}, by {1}, from {2}", a.name, a.creator, store), n > 1 && tr("{0} copies", n),
       also.length && tr("also from {0}", listed(also)), a.your_note && tr("has a note")],
@@ -730,8 +731,10 @@ function showDetail(a, focus = true) {
       `<span class="fs">${f.missing ? (a.away ? "Drive not connected" : "Missing on disk") : fmtSize(f.size)}</span>` +
       (f.missing ? "<span></span>" : `<span class="fb">` + (canLookInside(f.path)
         ? `<button class="ghost sm" data-act="inside" data-path="${esc(a.folder + "/" + f.path)}">Look inside</button>` : "") +
-        `<button class="ghost sm" data-act="open" data-path="${esc(a.folder + "/" + f.path)}">Show in folder</button></span>`) +
+        `<button class="ghost sm" data-act="open" data-path="${esc(a.folder + "/" + f.path)}">Show in folder</button>` +
+        (isLocal(a) ? "" : `<button class="ghost sm" data-act="delete-file" data-path="${esc(f.path)}">Delete</button>`) + `</span>`) +   // (#445)
       `</li>`).join("")}</ul>` +
+    leftOutSection(a) +
     spaceSection(a) +
     updateSection(a) +
     needsSection(a) +
@@ -1457,6 +1460,37 @@ async function moveProduct(a, button) {
     return;
   }
 }
+// Issue #445: the files of a download you deleted by themselves, or left out when choosing what to download: Sync and
+// updates leave them out, and each can be downloaded again from here.
+function leftOutSection(a) {
+  const names = isLocal(a) ? [] : a.left_out || [];
+  if (!names.length) return "";
+  return `<h3>Left out<span class="muted">${names.length} ${names.length === 1 ? "file" : "files"}</span></h3>` +
+    `<p class="sub">Not downloaded, as you chose: Sync and updates leave them out.</p>` +
+    `<ul class="files left-out">${names.map(n => `<li><span class="fn" translate="no">${esc(n)}</span><span class="fs">Not downloaded</span>` +
+      `<span class="fb">${canDownload(a) ? `<button class="ghost sm" data-act="get-file" data-file="${esc(n)}">Download</button>` : ""}</span></li>`).join("")}</ul>`;
+}
+// Issue #445: one of a download's files deleted by itself, after you confirm: the product stays downloaded with the
+// rest, and the file is left out of its downloads from now on (under Left out, to download again).
+async function deleteOneFile(a, path) {
+  if (!a || isLocal(a) || !path) return;
+  if (!await ask(tr("Delete {0}?", path) + "\n\n" +
+               [tr("Only this file goes, with its previous versions: the rest of {0} stays downloaded.", a.name), tr("This can't be undone."),
+                tr("It's left out of this product's downloads from now on: download it again from Left out, below its files.")].join(" "),
+               "Delete file", true)) return;
+  const r = await apiPost("/api/delete-files", { files: { [a.tag_key]: [path] }, confirm: true });
+  if (!r.ok) { toast(r.data.error || "That didn't work."); return; }
+  await load();
+  const again = DATA.assets.find(x => x.tag_key === a.tag_key && x.folder === a.folder);
+  if (again) showDetail(again, false); else closeDetail();
+  toast(tr("Deleted {0} ({1}).", path, sizeText(r.data.bytes)));
+}
+// Download a file you left out again (Left out, issue #445): just it, and it isn't left out from then on.
+function getLeftOut(a, name) {
+  if (!a || !name || !canDownload(a)) return;
+  DL_FILES = { [a.tag_key]: { shown: [name], chosen: [name] } };
+  updateItems([a]);
+}
 // issue #81: a download can be deleted from disk, after you confirm
 async function deleteFiles(a) {   // issue #81; and since 3.0, for anything downloaded, whether or not it's removed
   if (!a || isLocal(a)) return;   // (your own packages: Take out of Local)
@@ -1733,6 +1767,7 @@ viewListen("downloads", $("#viewBar"), "click", e => {
   const b = e.target.closest("[data-space]"); if (!b) return;
   state.space = state.space === b.dataset.space ? "" : b.dataset.space; sel.ids.clear(); render();
 });
+viewListen("downloads", $("#viewBar"), "click", e => { if (e.target.closest('[data-privacy="adult"]')) hideAllAdult(); });   // (issue #450)
 viewListen("downloads", $("#viewBar"), "click", async e => {
   if (!e.target.closest('[data-privacy="lock"]')) return;
   const open = openId != null && byId.get(openId);
@@ -1832,6 +1867,8 @@ viewListen("downloads", detail, "click", e => {
   }
   else if (act === "check-one") checkUpdates([byId.get(openId)]);
   else if (act === "delete-files") deleteFiles(byId.get(openId));
+  else if (act === "delete-file") deleteOneFile(byId.get(openId), b.dataset.path);   // (issue #445)
+  else if (act === "get-file") getLeftOut(byId.get(openId), b.dataset.file);
   else if (act === "edit-copy") editableCopy(byId.get(openId), b);
   else if (act === "manifest") {   // its asset-manifest.json, made or changed in the maker (ui/ManifestMaker.svelte)
     const a = byId.get(openId);

@@ -40,8 +40,8 @@
       const assets = Array.isArray(release.assets) ? release.assets : [];
       for (const a of document.querySelectorAll("a[data-file]")) {
         const want = a.dataset.file;
-        const hit = assets.find(x => typeof x.name === "string" && x.name.includes(want) &&
-                                     (want.endsWith(".pkg") || want.endsWith(".flatpak") || x.name.endsWith(".exe")));
+        // (each button names the end of its file's name: "-windows-setup.exe", "-linux-amd64.deb", ...; issue #464)
+        const hit = assets.find(x => typeof x.name === "string" && x.name.startsWith("Hoard-") && x.name.endsWith(want));
         if (hit && /^https:\/\/github\.com\//.test(hit.browser_download_url)) a.href = hit.browser_download_url;
       }
       if (card && getIt) getIt.href = card.querySelector("a.button.primary").href;
