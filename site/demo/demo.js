@@ -243,14 +243,27 @@
                pic: "", picture: (mine && mine.thumbnail) || p.picture, owned: !!mine, lib: null, download: null, local: false,
                placeholder: false, mark: null, adult: !!(p.adult || (mine && mine.adult)) };
     }).filter(i => !seen.has(i.key) && seen.add(i.key));   // (each product once, as Hoard keeps a set)
-    view.sets.push({ id, name, note: got.note || "", dependencies: [], photos: got.photos || [], marks: {}, photo_p: [],
-                     cover: null, short: null, short_ended: null, items, ...(got.kind === "wishlist" ? { kind: "wishlist" } : {}),
-                     ...(fromLink ? { from_link: true } : {}) });
+    const made = { id, name, note: got.note || "", dependencies: [], photos: got.photos || [], marks: {}, photo_p: [],
+                   cover: null, short: null, short_ended: null, items, ...(got.kind === "wishlist" ? { kind: "wishlist" } : {}),
+                   ...(fromLink ? { from_link: true } : {}) };
+    view.sets.push(pictured(made));
     summary.push({ id, name, kind: got.kind === "wishlist" ? "wishlist" : null, items: items.map(i => i.key),
                    owned: items.filter(i => i.owned).length, adult: items.some(i => i.adult) });
     downloadsSets();
     keep("/api/sets", "/api/library", "/api/assets");
     return id;
+  }
+
+  // Each of a set's products' picture, as Hoard gives it (hoard/api/sets.py): the library's own picture for one in
+  // the library, else the one the set brought (a shared set's, from its store's own host), else none, and its
+  // initials show. A set brought in or changed here had none, so every product showed its initials (issue #460).
+  function pictured(s) {
+    const library = new Map(((at("/api/library") || {}).items || []).filter(p => p.thumbnail).map(p => [p.tag_key, p]));
+    s.items.forEach((i, n) => {   // (a /setpic/ address is the product's place in the list: given again after a change)
+      i.pic = library.has(i.key) ? "/thumb/" + encodeURIComponent(i.key).replace(/%3A/g, ":")
+            : i.picture || String(i.pic || "").startsWith("/setpic/") ? `/setpic/${s.id}/${n}` : i.pic || "";
+    });
+    return s;
   }
 
   // Sets' own changes: made, renamed, deleted, noted, and products in and out.
@@ -281,6 +294,7 @@
       const keys = new Set(body.items || []);
       if (body.action === "add") { for (const k of keys) if (!one.items.some(i => i.key === k)) one.items.push(entry(k)); }
       else one.items = one.items.filter(i => !keys.has(i.key));
+      pictured(one);   // (each picture's place in the list, again)
       short.items = one.items.map(i => i.key);
       short.owned = short.items.filter(k => byKey.has(k)).length;
     } else return needs("That change to a set");
@@ -300,19 +314,31 @@
                                            adult: s.items.some(i => i.adult) }));
   }
 
-  // Settings: how Hoard looks (its theme, style, text and the rest) changes here; the rest needs Hoard.
+  // Settings: how Hoard looks (its theme, style, text and the rest) changes here, as do the page's own choices it
+  // keeps (a sort, a layout, the tour taken: "ui"); the rest needs Hoard.
   function settingsChange(body) {
     const settings = at("/api/settings");
     if (!settings) return needs("Settings");
     const language = body.display && "language" in body.display;
-    if (Object.keys(body).some(k => k !== "display") || language)
+    if (Object.keys(body).some(k => k !== "display" && k !== "ui") || language)
       return needs(language ? "Hoard in Japanese or Korean" : "That setting");
+    if (body.ui && typeof body.ui === "object") {   // (as Hoard keeps them: each part merged into what's there)
+      for (const path of ["/api/library", "/api/assets"]) {
+        const view = at(path);
+        if (!view) continue;
+        view.ui = view.ui || {};
+        for (const [k, v] of Object.entries(body.ui))
+          view.ui[k] = v && typeof v === "object" && !Array.isArray(v) ? { ...(view.ui[k] || {}), ...v } : v;
+      }
+      keep("/api/library", "/api/assets");
+      if (!body.display) return json({ ok: true, settings });
+    }
     const d = settings.display = { ...settings.display, ...body.display };
     const theme = (DATA.themes || {})[d.theme];
     if (theme) d.theme_css = theme[d.mode] || theme.system;
-    const lib = at("/api/library");
-    if (lib) lib.display = d;
-    keep("/api/settings", "/api/library");
+    // (the Library reads it from /api/library, Downloads and Local from /api/assets: issue #459)
+    for (const path of ["/api/library", "/api/assets"]) { const view = at(path); if (view) view.display = d; }
+    keep("/api/settings", "/api/library", "/api/assets");
     return json({ ok: true, settings });
   }
 
@@ -428,13 +454,16 @@
 .demo-note a { padding: 6px 12px; border-radius: 999px; background: var(--accent, #F2A93B); color: var(--on-accent, #211C18);
   font-weight: 700; text-decoration: none; white-space: nowrap; }
 .demo-note.said { outline: 2px solid var(--accent, #F2A93B); }
+.demo-again { flex: none; padding: 6px 10px; border: 1px solid color-mix(in srgb, currentColor 30%, transparent); border-radius: 999px;
+  background: transparent; color: inherit; font: inherit; font-weight: 700; cursor: pointer; white-space: nowrap; }
+.demo-tour { margin-top: 8px; font-size: .92em; opacity: .85; }
 .demo-fold { display: none; flex: none; width: 28px; height: 28px; margin-left: -4px; border: 0; border-radius: 50%; padding: 0;
   background: transparent; color: inherit; font: 20px/1 system-ui, sans-serif; cursor: pointer; opacity: .75; }
 @media (max-width: 600px) {
   .demo-note { right: 16px; border-radius: 14px; font-size: 12.5px; padding: 6px 6px 6px 12px; }
   .demo-fold { display: inline-block; }
   .demo-note.folded { left: auto; right: 12px; bottom: 12px; padding: 4px; }   /* (Download Hoard alone, at the corner) */
-  .demo-note.folded > span, .demo-note.folded .demo-fold { display: none; }
+  .demo-note.folded > span, .demo-note.folded .demo-fold, .demo-note.folded .demo-again { display: none; }
   body { padding-bottom: 72px; }   /* (the note never covers the last row) */
   .demo-cover { padding: 10px; }
   .demo-card { padding: 20px 18px; border-radius: 16px; font-size: 14px; }
@@ -454,6 +483,18 @@
     return e;
   }
 
+  // Start over (issue #461): the demo as a first visit has it (signed out, the sample library, sets, tags and look,
+  // the tour offered), in this tab. Only the demo's own: what it kept for the tab, and the pages' choices it keeps.
+  async function startOver() {
+    const said = "Start the demo over? What you've changed and brought in goes, and you're signed out of the demo.";
+    if (!(typeof window.ask === "function" ? await window.ask(said, "Start over", true) : confirm(said))) return;   // (Hoard's own ask)
+    try {
+      for (const key of [KEPT, "hoard-tour", "hoard-setup-step", "hoard-pick-for"]) sessionStorage.removeItem(key);
+      for (const key of ["hoard-tile-size", "hoard-dl-tile-size", "hoard-pj-log-levels"]) localStorage.removeItem(key);
+    } catch (e) { /* none kept */ }
+    location.replace(BASE + "/");   // (the demo's own page, without a set to bring in)
+  }
+
   let note = null, noteText = null, noteTimer = 0;
   const SAYS = "This is the demo: nothing leaves your browser.";
   // The demo's note, at the page's corner: that it's the demo, with Download Hoard.
@@ -463,7 +504,10 @@
     const fold = el("button", { className: "demo-fold", type: "button", textContent: "×", title: "Hide this note" });
     fold.setAttribute("aria-label", "Hide this note");
     fold.addEventListener("click", () => note.classList.add("folded"));
-    note = el("div", { className: "demo-note", role: "status" }, noteText,
+    const again = el("button", { className: "demo-again", type: "button", textContent: "Start over",
+                                 title: "The demo as it was when you came: your changes go" });
+    again.addEventListener("click", startOver);
+    note = el("div", { className: "demo-note", role: "status" }, noteText, again,
               el("a", { href: DOWNLOAD, textContent: "Download Hoard", target: "_top" }), fold);
     document.body.append(note);
   }
@@ -513,8 +557,31 @@
   // in the box, once the library's shown. Nothing's added until it's said so.
   if (bringIn) shown.then(() => setTimeout(() => { if (typeof window.addSharedSet === "function") window.addSharedSet(bringIn); }, 900));
 
+  // The tour (issue #463), offered as Hoard offers it the first time: each step that shows something only Hoard on
+  // your computer does says so, here (its words are the app's, escaped as the app's are).
+  const ONLY_IN_HOARD = { sync: "In the demo, Sync doesn't read any store: the library is the demo's own.",
+                          inside: "Looking inside a file needs the file: in Hoard, on your computer.",
+                          "inside-win": "Looking inside a file needs the file: in Hoard, on your computer.",
+                          local: "Adding your own files needs Hoard on your computer: here you can look around.",
+                          projects: "Projects are your Unity projects, on your computer: this needs Hoard.",
+                          space: "Disk space is your own drives': here it's the demo's." };
+  // Each of those steps, with its note after the app's own words.
+  function tourNotes() {
+    if (typeof TOUR_STEPS === "undefined" || !Array.isArray(TOUR_STEPS)) return;
+    for (const step of TOUR_STEPS) {
+      const said = ONLY_IN_HOARD[step.id];
+      if (!said || typeof step.body !== "function" || step.body.demo) continue;
+      const body = step.body;
+      step.body = Object.assign(() => body() + `<p class="demo-tour">${said.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</p>`, { demo: true });
+    }
+  }
+
   document.addEventListener("DOMContentLoaded", () => {
     document.head.append(el("style", { textContent: STYLE }));
+    // The page keeps its own choices (the tour taken, a sort, a layout) only with a key to send them with; the demo's
+    // requests are all answered here, so any will do (it was none, and those choices went nowhere: issue #463)
+    if (typeof ACCESS === "object" && ACCESS && !ACCESS.key) ACCESS.key = "demo";
+    tourNotes();
     if (state.signedIn) drawNote(); else drawSignIn();
   });
 })();

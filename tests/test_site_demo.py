@@ -9,6 +9,7 @@ import base64
 import functools
 import http.server
 import json
+import re
 import os
 import shutil
 import subprocess
@@ -45,6 +46,10 @@ class TryHoard(IsolatedTestCase):
             raise unittest.SkipTest("no Playwright browser here")
         cls.root = Path(tempfile.mkdtemp(prefix="hoard-site-demo-"))
         env = {k: v for k, v in os.environ.items() if k not in ("HOARD_DATA_DIR", "HOARD_VCC_DIR")}
+        # the rates Convert prices to uses (issue #462), the same each time: read from Frankfurter on a real build
+        rates = cls.root / "rates.json"
+        rates.write_text(json.dumps({"base": "EUR", "date": "2026-11-27", "rates": {"USD": 1.05, "JPY": 160.0, "GBP": 0.84}}))
+        env["HOARD_DEMO_RATES"] = str(rates)
         done = subprocess.run([sys.executable, str(REPO / "scripts" / "build_site_demo.py"), str(cls.root / "demo")],
                               capture_output=True, text=True, timeout=900, env=env, cwd=str(REPO))
         if done.returncode:
@@ -155,6 +160,24 @@ class TryHoard(IsolatedTestCase):
         fresh.goto(self.base + "/demo/")
         self.assertTrue(fresh.locator(".demo-cover").is_visible(), "a new tab starts afresh")
 
+    def test_a_look_chosen_shows_in_every_view(self):
+        """Issue #459: a theme, light or dark, and a style chosen in Settings showed in the Library only: Downloads and
+        Local read how Hoard looks from their own answer, which the demo didn't change. Every view, past a reload."""
+        self.signed_in()
+        themes = sorted(self.data["themes"])
+        theme = next(t for t in themes if t != self.data["answers"]["/api/settings"]["display"].get("theme"))
+        want = self.data["themes"][theme]["light"]
+        self.evaluate("t => { savePart({display: {theme: t, mode: 'light', style: 'workbench'}}); return saving; }", theme)   # (as Settings saves it)
+        look = "() => [document.getElementById('theme').textContent.trim(), document.documentElement.dataset.style || '']"
+        for n, view in enumerate(("Library", "Downloads", "Local", "Library") * 2):
+            if n == 4:
+                self.page.reload()
+                self.page.locator(".slot").first.wait_for(timeout=15000)
+            self.page.locator("nav.apptabs a", has_text=view).first.click()
+            self.page.wait_for_timeout(300)
+            self.assertEqual(self.evaluate(look), [want.strip(), "workbench"], f"{view} ({'after a reload' if n >= 4 else 'first'})")
+        self.assertEqual(self.errors, [])
+
     def test_a_shared_set_from_the_set_viewer(self):
         code = self.code()
         self.page.goto(self.base + "/demo/#import=" + code)
@@ -169,6 +192,129 @@ class TryHoard(IsolatedTestCase):
         self.assertEqual([i["owned"] for i in party["items"]], [True, False], "what's in the library is yours")
         self.assertTrue(party["from_link"], "kept apart from your own, its photos shown when you ask, as in Hoard")
         self.assertEqual(self.elsewhere(), [])
+
+    def test_a_shared_sets_pictures(self):
+        """Issue #460: a set shared from Hoard showed every product it brought as its initials in the demo, even those
+        whose picture it carries (from their store's own image host). Each shows its picture now: the library's own
+        for one you have, the set's for one you don't, and initials only for one without (Jinxxy's: Hoard loads no
+        picture from Jinxxy since 5.2.1). As it is after going to Downloads and back, and after a product's taken out."""
+        from hoard import sets
+        owned = next(p for p in self.data["products"] if p["place"] == "library")
+        code, _ = sets.share_code({"name": "Druffle Fluff", "items": ["a", "b", "c", "d"], "products": {
+            "a": {"store": owned["store"], "id": owned["id"], "name": owned["name"], "creator": owned["creator"],
+                  "url": owned["url"], "thumbnail": owned["thumbnail"]},
+            "b": {"store": "gumroad", "id": "fluff", "name": "Fluff Tail", "creator": "Druffle",
+                  "url": "https://druffle.gumroad.com/l/fluff", "thumbnail": "https://public-files.gumroad.com/fluff.png"},
+            "c": {"store": "booth", "id": "77", "name": "No Picture Hat", "creator": "A Shop", "url": "https://booth.pm/en/items/77"},
+            "d": {"store": "jinxxy", "id": "j1", "name": "Jinxxy Paws", "creator": "Kit", "url": "https://jinxxy.com/kit/paws"}}})
+        self.signed_in()
+        self.evaluate(f"() => {{ addSharedSet({json.dumps(code)}); }}")
+        self.page.locator("dialog[open] input:visible").first.wait_for(timeout=10000)
+        self.page.keyboard.press("Enter")
+        self.page.get_by_text("Added the shared set.").wait_for(timeout=10000)
+
+        def shown():
+            """Each product of the set, as its tile shows it: the picture's address, or its initials."""
+            self.page.locator('#storeSeg [data-store="Sets"]').click()
+            self.page.locator("[data-setopen]", has_text="Druffle Fluff").first.click()
+            self.page.get_by_text("Fluff Tail").first.wait_for(timeout=10000)
+            return self.evaluate("""names => Object.fromEntries(names.map(name => {
+                const tile = [...document.querySelectorAll('.slot')].find(t => t.offsetParent && t.textContent.includes(name));
+                return [name, tile ? (tile.querySelector('.art img') || {}).src || 'initials' : 'not shown']; }))""",
+                                 [owned["name"], "Fluff Tail", "No Picture Hat", "Jinxxy Paws"])
+        first = shown()
+        self.assertEqual(first.get("Fluff Tail"), "https://public-files.gumroad.com/fluff.png", first)
+        self.assertEqual(first.get(owned["name"]), owned["thumbnail"], "the library's own picture")
+        self.assertEqual((first.get("No Picture Hat"), first.get("Jinxxy Paws")), ("initials", "initials"))
+        self.page.locator("nav.apptabs a", has_text="Downloads").click()
+        self.page.wait_for_timeout(300)
+        self.page.locator("nav.apptabs a", has_text="Library").click()
+        self.page.wait_for_timeout(300)
+        self.assertEqual(shown(), first, "the same, after going away and back")
+        made = next(s for s in self.evaluate("fetch('/api/sets').then(r => r.json()).then(d => d.sets)") if s["name"] == "Druffle Fluff")
+        self.evaluate("([id, key]) => apiPost('/api/sets', {action: 'remove', id, items: [key]})", [made["id"], made["items"][0]["key"]])
+        self.page.reload()
+        self.page.locator(".slot").first.wait_for(timeout=15000)
+        self.assertEqual(shown().get("Fluff Tail"), "https://public-files.gumroad.com/fluff.png", "its picture, in its new place")
+        self.assertFalse(any("jinxxy" in u for u in self.asked), "nothing asked of Jinxxy")
+        self.assertEqual(self.errors, [])
+
+    def test_the_tour_is_offered_and_says_what_needs_hoard(self):
+        """Issue #463: a first visit is offered the tour, as Hoard's first start is; its steps that show what only
+        Hoard on your computer does say so; taken (or put off), it isn't offered again in that tab, and the page's
+        own choices it keeps (the tour taken, a sort) are kept without a word that they need Hoard."""
+        self.signed_in()
+        self.page.locator("#tourNote:not([hidden])").wait_for(timeout=10000)
+        self.page.locator('[data-tour-note="go"]').click()
+        body = self.page.locator("#tourBody")
+        body.wait_for(timeout=10000)
+        for _ in range(40):   # on through the Library's steps, to Sync's
+            if self.page.locator("#tourTitle").text_content() == "Sync":
+                break
+            self.page.locator('[data-tour="next"]').click()
+            self.page.wait_for_timeout(150)
+        self.assertEqual(self.page.locator("#tourTitle").text_content(), "Sync")
+        self.assertIn("In the demo, Sync doesn't read any store", body.text_content())
+        self.page.locator('[data-tour="end"]').click()
+        self.page.wait_for_timeout(700)   # (the page's choices, saved a moment after)
+        self.assertNotIn("needs Hoard", self.page.locator(".demo-note").text_content(), "the tour taken: kept, not refused")
+        self.page.reload()
+        self.page.locator(".slot").first.wait_for(timeout=15000)
+        self.page.wait_for_timeout(1500)
+        self.assertTrue(self.page.locator("#tourNote").is_hidden(), "taken: not offered again in this tab")
+        self.assertEqual(self.errors, [])
+
+    def test_start_over(self):
+        """Issue #461: Start over puts the demo back as a first visit has it (signed out, the sample library's sets and
+        look, the tour offered), from the demo's own page, without bringing a set in again; and only the demo's own."""
+        self.page.on("dialog", lambda d: d.accept())
+        self.page.goto(self.base + "/demo/#import=" + self.code())
+        self.page.locator(".demo-go").click()
+        self.page.locator("dialog[open] input:visible").first.wait_for(timeout=15000)
+        self.page.keyboard.press("Enter")
+        self.page.get_by_text("Added the shared set.").wait_for(timeout=10000)
+        theme = next(t for t in sorted(self.data["themes"]) if t != self.data["answers"]["/api/settings"]["display"].get("theme"))
+        self.evaluate("t => { savePart({display: {theme: t, mode: 'light'}}); return saving; }", theme)
+        self.evaluate("() => { localStorage.setItem('hoard-tile-size', '3'); localStorage.setItem('website-own', 'kept'); }")
+        self.assertIn("Party night", self.sets_named())
+        self.page.locator(".demo-again").click()
+        self.page.locator("dialog[open]").get_by_role("button", name="Start over").click()
+        self.page.locator(".demo-cover").wait_for(timeout=15000)
+        self.assertTrue(self.page.url.endswith("/demo/"), self.page.url)
+        self.page.locator(".demo-go").click()
+        self.page.locator(".slot").first.wait_for(timeout=15000)
+        self.page.wait_for_timeout(1200)
+        self.assertEqual(self.page.locator("dialog[open]").count(), 0, "the set isn't offered again")
+        self.assertNotIn("Party night", self.sets_named())
+        self.assertEqual(self.evaluate("fetch('/api/settings').then(r => r.json()).then(d => d.display.theme)"),
+                         self.data["answers"]["/api/settings"]["display"].get("theme"))
+        self.assertFalse(self.page.locator("#tourNote").is_hidden(), "the tour, offered again")
+        self.assertEqual(self.evaluate("[localStorage.getItem('hoard-tile-size'), localStorage.getItem('website-own')]"),
+                         [None, "kept"], "only the demo's own")
+        self.assertEqual(self.errors, [])
+
+    def test_convert_prices_to(self):
+        """Issue #462: Convert prices to, on a wishlist, gave nothing in the demo (its rates are Hoard's to read). The
+        demo has the rates its build read, dated: each price's estimate beside it, and the total's; a currency with
+        no rate says so and the prices stay; Original prices puts them back."""
+        self.signed_in()
+        self.page.locator('#storeSeg [data-store="Sets"]').click()
+        self.page.locator("[data-setopen]", has_text="Wishlist").first.click()
+        convert = self.page.locator("select[data-wishconvert]")
+        convert.wait_for(timeout=10000)
+        before = self.page.locator(".ext-price").all_text_contents()
+        self.assertTrue(before, "the wishlist's prices")
+        currencies = {re.sub(r"[\d.,\s]", "", t) for t in before}
+        target = next(c for c in ("GBP", "USD", "JPY") if c not in "".join(currencies) and {"GBP": "£", "USD": "$", "JPY": "¥"}[c] not in "".join(currencies))
+        convert.select_option(target)
+        self.page.get_by_text("Estimates using Frankfurter reference rates dated 2026-11-27").wait_for(timeout=10000)
+        self.assertTrue(any(t.startswith("≈") for t in self.page.locator(".ext-price").all_text_contents()), "the estimates")
+        self.page.locator("select[data-wishconvert]").select_option("KRW")
+        self.page.get_by_text("No rate for this currency. Original prices are shown.").wait_for(timeout=10000)
+        self.page.locator("select[data-wishconvert]").select_option("")
+        self.page.wait_for_timeout(300)
+        self.assertEqual(self.page.locator(".ext-price").all_text_contents(), before, "the original prices again")
+        self.assertEqual(self.errors, [])
 
     def test_a_short_link_and_a_file(self):
         self.signed_in()

@@ -229,6 +229,22 @@ def answer_key(url: str) -> str:
     return u.path + ("?" + urlencode(query) if query else "")
 
 
+def demo_rates() -> dict | None:
+    """Issue #462: the reference rates Convert prices to uses in the demo, as Hoard serves them (/api/wishlists/rates):
+    Frankfurter's, read once as the demo's built (dated, and said so on the page), or the file HOARD_DEMO_RATES names
+    (Frankfurter's shape: a build that has to be the same each time, as the tests' is). None when neither can be had:
+    the demo then says rates are unavailable, and the original prices stay, as Hoard does offline."""
+    from hoard import exchange
+    given = os.environ.get("HOARD_DEMO_RATES")
+    try:
+        if given:
+            return {**exchange.validate(json.loads(Path(given).read_text("utf-8"))), "stale": False}
+        return {**exchange.latest(), "stale": False}
+    except (OSError, ValueError) as e:
+        print(f"  No exchange rates for Convert prices to ({e}): the demo says they're unavailable.", file=sys.stderr)
+        return None
+
+
 def record(srv) -> dict:
     """Walk the pages (STEPS) against the server, in a browser, and keep every answer it gave them ({key: answer});
     no picture is fetched (the demo loads them from the stores)."""
@@ -320,6 +336,9 @@ def build(out: Path, root: Path) -> None:
             srv.shutdown()
             srv.server_close()
         cfg = srv.cfg
+    rates = demo_rates()
+    if rates:   # (Convert prices to, on a wishlist or set: issue #462)
+        answers["/api/wishlists/rates"] = rates
     for need in ("/api/library", "/api/sets", "/api/settings", "/api/vpm"):
         if need not in answers:
             raise SystemExit(f"The walk through the pages never asked for {need}: see STEPS (scripts/build_site_demo.py)")
@@ -338,11 +357,13 @@ def build(out: Path, root: Path) -> None:
     shown = {rekeyed(k): homed(v, forms) for k, v in answers.items()}
     if any(root.name in t for t in texts(shown)):   # (its name: hoard-demo-..., in any of its forms)
         raise SystemExit("The build's own folder is still in the demo's answers (scripts/build_site_demo.py)")
-    # "New here" notes (shared.js's NEW_SPOTS) are for someone who's updated Hoard: seen, in the demo
+    # "New here" notes (shared.js's NEW_SPOTS) are for someone who's updated Hoard: seen, in the demo. The tour is
+    # offered, as it is the first time Hoard opens (issue #463: the demo's own notes say which steps need Hoard)
     spots = re.findall(r'\{ id: "([a-z0-9-]+)", at:', (REPO / "hoard" / "web" / "shared.js").read_text("utf-8"))
     for got in (shown.get("/api/library"), shown.get("/api/assets")):
         if isinstance(got, dict) and isinstance(got.get("ui"), dict):
             got["ui"]["spots_seen"] = spots
+            got["ui"]["toured"] = False
     # Downloads' pictures are files in each product's folder, which the demo hasn't: each downloaded product's is its
     # store picture instead (demo.js gives _demo/<n> its address)
     pictures = {i["tag_key"]: i["thumbnail"] for i in shown["/api/library"]["items"] if i.get("thumbnail")}
