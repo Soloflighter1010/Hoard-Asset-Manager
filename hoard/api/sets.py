@@ -122,7 +122,7 @@ def _add_links(self, sid: str, links):
     if found.get("kind") != "wishlist":
         return self._json({"error": "Products are added by link to wishlists. A set is made from what's in your library."}, 400)
     got, said, refused = [], [], []
-    for link in [str(x)[:2000] for x in links[:30]]:
+    for link in [wishlists.pasted_link(str(x)[:2000]) for x in links[:30]]:   # (pasted without https://: #478)
         try:
             p = wishlists.from_product_page(link, app.read_store_page)
         except wishlists.PageRefused:   # (issue #387: read in Hoard's browser for the store instead, as a task)
