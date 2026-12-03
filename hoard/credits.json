@@ -306,6 +306,13 @@
      "in": "all"
     },
     {
+     "name": "List of Dirty, Naughty, Obscene, and Otherwise Bad Words (the words that mark a product 18+)",
+     "license": "CC-BY-4.0",
+     "url": "https://github.com/LDNOOBW/List-of-Dirty-Naughty-Obscene-and-Otherwise-Bad-Words",
+     "in": "all",
+     "text": "hoard/ldnoobw-LICENSE.txt"
+    },
+    {
      "name": "Svelte",
      "license": "MIT",
      "url": "https://svelte.dev",

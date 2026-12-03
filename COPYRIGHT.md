@@ -24,6 +24,14 @@ For **Font: OpenDyslexic** (Settings, Accessibility), Hoard also includes the Op
 Gonzalez (Reserved Font Name OpenDyslexic), its Latin regular and bold, as WOFF2 from Fontsource without other
 changes. It's licensed under the SIL Open Font License 1.1: `fonts/OpenDyslexic-OFL.txt`.
 
+## Words that mark a product 18+
+
+Hoard marks a product for adults by its tags and its name using some of the entries of the
+[List of Dirty, Naughty, Obscene, and Otherwise Bad Words](https://github.com/LDNOOBW/List-of-Dirty-Naughty-Obscene-and-Otherwise-Bad-Words),
+by Shutterstock and its contributors, licensed under the Creative Commons Attribution 4.0 International License
+(`hoard/ldnoobw-LICENSE.txt`). The lists are kept unchanged in `third_party/ldnoobw/`; which entries Hoard uses, and
+why the rest are left out, is in `scripts/build_adult_words.py`.
+
 ## Software Hoard uses
 
 Everything Hoard uses or ships is listed, with its license, in Hoard's Settings (**Acknowledgements**, where each

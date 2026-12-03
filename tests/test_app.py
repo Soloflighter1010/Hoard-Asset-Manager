@@ -160,6 +160,44 @@ class DeletingRemovedDownloads(IsolatedTestCase):
         catalog = json.loads((self.root / "catalog.json").read_text("utf-8"))
         self.assertEqual([a["name"] for a in catalog["assets"]], ["Anko"])
 
+    def test_one_file_alone(self):
+        """Issue #445: one of a product's files, deleted by itself (and its previous versions): the product stays
+        downloaded with the rest, its picture and asset.json with it. The file is left out of its downloads from now
+        on, so a check doesn't call it an update (#446) and an update the last check found to it goes; the others
+        stay. All of a product's files, chosen so, are its whole download."""
+        from hoard.asset_updates import AssetUpdates
+        from types import SimpleNamespace
+        (self.folder / "asset.json").write_text("{}", "utf-8")
+        AssetUpdates().record_check(["booth"], None, [{"store": "booth", "key": self.key, "name": "Rusk", "creator": "Kitsu Studio",
+                                                       "file": n, "kind": "changed"} for n in ("Textures/body.png", "rusk.unitypackage")])
+        done = downloader.delete_downloaded_files(config.load_config(), self.root, {self.key}, {self.key: {"Textures/body.png"}})
+        self.assertEqual((done["products"], done["files"], done["bytes"]), (1, 1, 4))
+        self.assertEqual(done["left_out"], {self.key: ["Textures/body.png"]}, "by the name it's left out by")
+        self.assertFalse((self.folder / "Textures" / "body.png").exists())
+        for kept in ("rusk.unitypackage", "_thumbnail.png", "asset.json"):
+            self.assertTrue((self.folder / kept).exists(), kept)
+        self.assertEqual(downloader.Manifest(self.root / "Booth").assets["111"]["files"],
+                         {"f1": {"path": "rusk.unitypackage", "size": 3}}, "the record lists the rest")
+        catalog = json.loads((self.root / "catalog.json").read_text("utf-8"))
+        self.assertEqual({a["name"]: a["files"] for a in catalog["assets"]}["Rusk"], ["rusk.unitypackage"], "still downloaded")
+        self.assertEqual([f["file"] for f in AssetUpdates().load()["items"][self.key]["files"]], ["rusk.unitypackage"],
+                         "its update goes; the other file's stays")
+        # a check for updates, with it left out as the server keeps it: not an update, new or changed
+        report = downloader.Report()
+        args = SimpleNamespace(dry_run=True, remembered={self.key: set(done["left_out"][self.key])})
+        rec = downloader.Manifest(self.root / "Booth").assets["111"]
+        with common.capture_log(lambda line: None):
+            downloader.would_get(args, report, "booth", rec, "Rusk", "Kitsu Studio", "Textures/body.png", False)
+            downloader.would_get(args, report, "booth", rec, "Rusk", "Kitsu Studio", "Textures/body.png", True)
+        self.assertEqual(report.available, [])
+        # a path that isn't one of its files: nothing
+        self.assertEqual(downloader.delete_downloaded_files(config.load_config(), self.root, {self.key}, {self.key: {"../Anko/anko.zip"}})["files"], 0)
+        self.assertTrue((self.root / "Booth" / "Kitsu Studio" / "Anko" / "anko.zip").exists())
+        # the last one: its whole download, picture and all, and nothing left out
+        done = downloader.delete_downloaded_files(config.load_config(), self.root, {self.key}, {self.key: {"rusk.unitypackage"}})
+        self.assertEqual((done["files"], done["left_out"]), (3, {}))
+        self.assertFalse(self.folder.exists())
+
     def test_an_emptied_folder_goes(self):
         downloader.delete_downloaded_files(config.load_config(), self.root, {self.key})
         self.assertFalse(self.folder.exists())
@@ -223,6 +261,24 @@ class DeletingRemovedDownloads(IsolatedTestCase):
             (self.folder / "rusk.unitypackage").write_bytes(b"pkg")
             status, done = call({"keys": [self.key], "confirm": True})
             self.assertEqual((status, done["files"]), (200, 0), "at once when nothing runs")
+            # issue #445: one file by itself, left out of the product's downloads from now on
+            (self.folder / "Textures").mkdir()
+            (self.folder / "Textures" / "body.png").write_bytes(b"png!")
+            man = downloader.Manifest(self.root / "Booth")
+            man.assets["111"]["files"] = {"f1": {"path": "rusk.unitypackage", "size": 3}, "f2": {"path": "Textures/body.png", "size": 4}}
+            man.save()
+            self.assertEqual(call({"files": {self.key: ["Textures/body.png"]}})[0], 400, "not confirmed")
+            self.assertTrue(srv.jobs.busy.acquire(timeout=5))   # a job is running: refused, never queued as all its files
+            try:
+                self.assertEqual(call({"files": {self.key: ["Textures/body.png"]}, "confirm": True})[0], 409)
+            finally:
+                srv.jobs.busy.release()
+            self.assertTrue((self.folder / "rusk.unitypackage").exists() and (self.folder / "Textures" / "body.png").exists())
+            status, done = call({"files": {self.key: ["Textures/body.png"]}, "confirm": True})
+            self.assertEqual((status, done["files"], done["left_out"]), (200, 1, {self.key: ["Textures/body.png"]}))
+            self.assertTrue((self.folder / "rusk.unitypackage").exists())
+            self.assertEqual(srv.cfg["file_skip"].get(self.key), ["Textures/body.png"], "left out from now on")
+            self.assertEqual(downloader.remembered_files(srv.cfg).get(self.key), {"Textures/body.png"})
         finally:
             srv.shutdown()
             srv.server_close()
