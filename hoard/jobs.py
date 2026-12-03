@@ -1123,8 +1123,11 @@ class Jobs:
                     break
                 self._set(message=f"Adding {n} of {len(plan['packages'])} to Local: {pkg['name']}")
                 try:
-                    local.add(self.cfg, root, pkg["path"], pkg["name"], what.get("creator") or pkg["creator"],
-                              what.get("note", ""), bool(what.get("copy", True)), progress=self._quietly, catalog=False)
+                    # (its folder's name is the one it gets, as it would be anyway, unless its asset-manifest.json
+                    # names it; the creator you typed, else its manifest's, else its folder's)
+                    local.add(self.cfg, root, pkg["path"], "", what.get("creator") or "", what.get("note", ""),
+                              bool(what.get("copy", True)), progress=self._quietly, catalog=False,
+                              guessed_creator=pkg["creator"])
                     added += 1
                 except ValueError as e:
                     left.append(f"{pkg['rel']}: {e}")

@@ -1,0 +1,624 @@
+"""The open asset manifest (docs/ASSET-MANIFEST.md): what a creator says of an asset, checked, read from a folder or a
+zip without extracting it, used by Local, and never a reason to reach a store."""
+from __future__ import annotations
+
+import io
+import json
+import os
+import tempfile
+import zipfile
+from pathlib import Path
+from unittest import mock
+
+from tests.isolation import IsolatedTestCase
+from hoard import asset_manifest as am, cli, config, downloader, local, safety
+from hoard.downloader import Manifest
+
+PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 32
+REPO = Path(__file__).resolve().parent.parent
+
+
+def manifest(**changes) -> dict:
+    """The docs' example, with changes (a value of None takes that field out)."""
+    m = {**am.example(), **changes}
+    return {k: v for k, v in m.items() if v is not None}
+
+
+def problems(m) -> list[str]:
+    """What's wrong with a manifest ([] when it checks out)."""
+    try:
+        am.parse(m if isinstance(m, (str, bytes)) else json.dumps(m))
+        return []
+    except am.ManifestError as e:
+        return e.problems
+
+
+def folder(m=None, files=("CyberpunkJacket.unitypackage", "preview.png")) -> Path:
+    """An asset's folder with its files (and its manifest, when given)."""
+    d = Path(tempfile.mkdtemp()) / "Cyberpunk Jacket"
+    d.mkdir()
+    for f in files:
+        (d / f).parent.mkdir(parents=True, exist_ok=True)
+        (d / f).write_bytes(PNG if f.endswith(".png") else b"package")
+    if m is not None:
+        (d / am.NAME).write_text(m if isinstance(m, str) else json.dumps(m), "utf-8")
+    return d
+
+
+def never(*a, **k):
+    """A stand-in for anything that would reach the network."""
+    raise AssertionError("a manifest is never a reason to reach a store")
+
+
+class TheFormat(IsolatedTestCase):
+    def test_the_example_checks_out_and_its_link_is_kept_as_a_public_page(self):
+        self.assertEqual(problems(manifest()), [])
+        got = am.parse(json.dumps(manifest(store_links={"booth": "https://booth.pm/en/items/1234567?ref=x#pics"})))
+        self.assertEqual(got["store_links"], {"booth": "https://booth.pm/en/items/1234567"})
+        self.assertEqual(am.parse(b"\xef\xbb\xbf" + json.dumps(manifest()).encode())["name"], "Cyberpunk Jacket",
+                         "a byte-order mark, as some editors write")
+
+    def test_the_docs_example_is_the_readers(self):
+        doc = (REPO / "docs" / "ASSET-MANIFEST.md").read_text("utf-8")
+        shown = json.loads(doc.split("```json", 1)[1].split("```", 1)[0])
+        self.assertEqual(shown, am.example())
+
+    def test_what_is_refused(self):
+        for name, m in [
+            ("not JSON", "{"), ("not UTF-8", b"\xff\xfe{}"), ("too large", b" " * (am.MAX_BYTES + 1)),
+            ("a member twice", '{"name": "A", "name": "B"}'),
+            ("a later version", manifest(schema_version=2)), ("a field of its own", manifest(price="10")),
+            ("no files", manifest(files=[])), ("no version", manifest(version=None)),
+            ("an ID with capitals", manifest(asset_id="Example.Jacket")), ("an ID in one part", manifest(asset_id="jacket")),
+            ("a version with spaces", manifest(version="2 4")), ("an unknown kind", manifest(category="Hat")),
+            ("a hidden character", manifest(name="Cyberpunk\u202eJacket")), ("spaces in a run", manifest(creator="A  B")),
+            ("an avatar twice", manifest(compatible_avatars=["Rusk", "rusk"])),
+            ("a path up", manifest(files=["../x.unitypackage"])), ("an absolute path", manifest(files=["/x"])),
+            ("a backslash", manifest(files=["a\\b"])), ("a drive", manifest(files=["C:/x"])),
+            ("a file twice", manifest(files=["A.zip", "a.zip"])), ("the manifest itself", manifest(files=["asset-manifest.json"])),
+            ("a picture that isn't one", manifest(thumbnail="readme.txt")),
+            ("a Gumroad download page", manifest(store_links={"gumroad": "https://gumroad.com/d/0123456789abcdef"})),
+            ("a Jinxxy inventory", manifest(store_links={"jinxxy": "https://jinxxy.com/my/inventory/123"})),
+            ("an itch.io download page", manifest(store_links={"itch": "https://kitsu.itch.io/paw/download/abc"})),
+            ("another site as Booth", manifest(store_links={"booth": "https://example.com/items/1"})),
+            ("plain http", manifest(store_links={"booth": "http://booth.pm/en/items/1"})),
+            ("a store Hoard doesn't know", manifest(store_links={"steam": "https://store.steampowered.com/app/1"})),
+        ]:
+            with self.subTest(name):
+                self.assertTrue(problems(m), name)
+
+    def test_its_shape_is_a_published_schema(self):
+        published = json.loads((REPO / "docs" / "schemas" / am.SCHEMA).read_text("utf-8"))
+        self.assertEqual(published["$id"], f"https://hoard.furryup.link/schemas/{am.SCHEMA}")
+        self.assertEqual(sorted(published["properties"]["category"]["enum"]), sorted(am.CATEGORIES))
+        self.assertEqual(sorted(published["properties"]["store_links"]["properties"]), sorted(am.STORES))
+
+
+class ReadingIt(IsolatedTestCase):
+    def test_a_folder_and_what_it_lists(self):
+        self.assertEqual(am.find(folder(manifest()))["version"], "2.4.0")
+        self.assertIsNone(am.find(folder()), "none there")
+        with self.assertRaises(am.ManifestError) as said:
+            am.find(folder(manifest(), files=["preview.png"]))
+        self.assertIn("CyberpunkJacket.unitypackage", str(said.exception))
+        with self.assertRaises(am.ManifestError):
+            am.find(folder(manifest(), files=["CyberpunkJacket.unitypackage"]))   # (its thumbnail isn't there)
+        self.assertTrue(am.find(folder(manifest(files=["cyberpunkjacket.UNITYPACKAGE"]))), "letter case aside")
+
+    def test_a_link_out_of_the_folder_isnt_followed(self):
+        outside = Path(tempfile.mkdtemp()) / "elsewhere.json"
+        outside.write_text(json.dumps(manifest()), "utf-8")
+        d = folder()
+        try:
+            os.symlink(outside, d / am.NAME)
+        except (OSError, NotImplementedError):
+            self.skipTest("no symbolic links here")
+        with self.assertRaises(am.ManifestError):
+            am.find(d)
+
+    def test_a_zip_read_without_extracting_it(self):
+        for base in ("", "Cyberpunk Jacket/"):
+            with self.subTest(base=base or "at its top"):
+                path = Path(tempfile.mkdtemp()) / "jacket.zip"
+                with zipfile.ZipFile(path, "w") as z:
+                    z.writestr(base + am.NAME, json.dumps(manifest()))
+                    z.writestr(base + "CyberpunkJacket.unitypackage", b"package")
+                    z.writestr(base + "preview.png", PNG)
+                before = set(path.parent.iterdir())
+                self.assertEqual(am.find(path)["asset_id"], "example-creator.cyberpunk-jacket")
+                self.assertEqual(am.picture_of(path, "preview.png", 1024), (PNG, "png"))
+                self.assertEqual(set(path.parent.iterdir()), before, "nothing extracted")
+        path = Path(tempfile.mkdtemp()) / "big.zip"
+        with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
+            z.writestr(am.NAME, " " * (am.MAX_BYTES * 50))
+        with self.assertRaises(am.ManifestError):
+            am.find(path)
+
+    def test_the_command_line_says_what_is_wrong(self):
+        good, bad = folder(manifest()), folder(manifest(), files=["preview.png"])
+        with mock.patch("sys.stdout", new_callable=io.StringIO) as out, self.assertRaises(SystemExit) as code:
+            cli.main(["manifest", str(good), str(good / am.NAME)])
+        self.assertEqual(code.exception.code, 0)
+        self.assertIn("OK (Cyberpunk Jacket 2.4.0 by Example Creator", out.getvalue())
+        with mock.patch("sys.stdout", new_callable=io.StringIO) as out, self.assertRaises(SystemExit) as code:
+            cli.main(["manifest", str(bad)])
+        self.assertEqual(code.exception.code, 2)
+        self.assertIn("not in the asset: CyberpunkJacket.unitypackage", out.getvalue())
+
+
+class InLocal(IsolatedTestCase):
+    def setUp(self):
+        super().setUp()
+        self.root = Path(tempfile.mkdtemp())
+        self.cfg = {**config.load_config(), "root": str(self.root)}
+        patches = [mock.patch.object(safety, "_connect_public", never), mock.patch.object(safety, "fetch_public", never),
+                   mock.patch.object(local, "build_catalog", lambda *a, **k: None)]
+        for p in patches:
+            p.start()
+            self.addCleanup(p.stop)
+
+    def test_what_its_creator_says_fills_it_in(self):
+        rec = local.add(self.cfg, self.root, str(folder(manifest(name="Cyber Jacket"))))
+        self.assertEqual((rec["name"], rec["creator"]), ("Cyber Jacket", "Example Creator"))
+        self.assertEqual((rec["page_store"], rec["page"]), ("booth", "https://booth.pm/en/items/1234567"))
+        self.assertEqual(rec["suggested_tags"], ["clothing", "novabeast", "rexouium"])
+        self.assertEqual(rec["note"], "Novabeast, Rexouium", "the page says: For Novabeast, Rexouium.")
+        self.assertEqual(rec["from_manifest"], {"asset_id": "example-creator.cyberpunk-jacket", "version": "2.4.0",
+                                                "thumbnail": "preview.png", "dependencies": ["Poiyomi Toon Shader"]})
+        dest = local.local_dir(self.root) / rec["folder"]
+        self.assertEqual((dest / "_thumbnail.png").read_bytes(), PNG, "its picture, for its tile")
+        kept = Manifest(local.local_dir(self.root)).assets[rec["key"]]
+        self.assertEqual(kept["from_manifest"]["version"], "2.4.0", "kept with its record")
+
+    def test_what_you_typed_wins(self):
+        rec = local.add(self.cfg, self.root, str(folder(manifest())), name="My jacket", creator="Me", note="Mine")
+        self.assertEqual((rec["name"], rec["creator"], rec["note"]), ("My jacket", "Me", "Mine"))
+        guessed = local.add(self.cfg, self.root, str(folder(manifest(asset_id="x.y"))), guessed_creator="Some Folder")
+        self.assertEqual(guessed["creator"], "Example Creator", "over a folder's name")
+        plain = local.add(self.cfg, self.root, str(folder()), guessed_creator="Some Folder")
+        self.assertEqual(plain["creator"], "Some Folder")
+
+    def test_one_that_doesnt_check_out_is_left_aside(self):
+        rec = local.add(self.cfg, self.root, str(folder(manifest(store_links={"gumroad": "https://gumroad.com/d/abc"}))))
+        self.assertEqual((rec["name"], rec["creator"]), ("Cyberpunk Jacket", "You"), "added as if it had none")
+        self.assertNotIn("from_manifest", rec)
+        self.assertNotIn("page", rec)
+
+    def test_listed_where_it_is(self):
+        rec = local.add(self.cfg, self.root, str(folder(manifest(thumbnail="art/cover.png"),
+                                                       files=["CyberpunkJacket.unitypackage", "preview.png", "art/cover.png"])),
+                        copy=False)
+        own = local.local_dir(self.root) / rec["folder"]
+        self.assertEqual([p.name for p in own.glob("_thumbnail.*")], ["_thumbnail.png"], "the one it names, copied")
+
+    def test_a_zip(self):
+        path = Path(tempfile.mkdtemp()) / "jacket.zip"
+        with zipfile.ZipFile(path, "w") as z:
+            z.writestr(am.NAME, json.dumps(manifest()))
+            z.writestr("CyberpunkJacket.unitypackage", b"package")
+            z.writestr("preview.png", PNG)
+        rec = local.add(self.cfg, self.root, str(path))
+        self.assertEqual(rec["name"], "Cyberpunk Jacket")
+        self.assertEqual([f["path"] for f in rec["files"].values()], ["jacket.zip"], "the zip, as it is")
+
+    def test_add_to_local_says_what_it_names_it(self):
+        """Add to Local's preview names each package as adding it does (its manifest first) and marks it Hoard
+        ready: for a folder of folders, and for one folder added whole."""
+        import http.client
+        import threading
+        from hoard import server
+        from hoard.safety import ACCESS_HEADER
+        parent = Path(tempfile.mkdtemp())
+        folder(manifest()).rename(parent / "jacket_v2.4")
+        (parent / "Fox Base").mkdir()
+        (parent / "Fox Base" / "Fox.unitypackage").write_bytes(b"package")
+        (parent / "Broken").mkdir()
+        (parent / "Broken" / am.NAME).write_text(json.dumps(manifest()), "utf-8")   # (its files aren't there)
+        got = local.split(self.root, str(parent), 1, True)["packages"]
+        self.assertEqual([(p["name"], p["creator"], p["ready"]) for p in got],
+                         [("Broken", "", False), ("Fox Base", "", False), ("Cyberpunk Jacket", "Example Creator", True)])
+        self.assertEqual(got[2]["note"], "Novabeast, Rexouium")
+        rec = local.add(self.cfg, self.root, got[2]["path"], guessed_creator=got[2]["creator"])
+        self.assertEqual((rec["name"], rec["creator"]), (got[2]["name"], got[2]["creator"]), "what it said is what it adds")
+
+        srv = server.AppServer(("127.0.0.1", 0), self.cfg, lan=False)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        self.addCleanup(srv.server_close)
+        self.addCleanup(srv.shutdown)
+
+        def preview(path, depth):
+            c = http.client.HTTPConnection("127.0.0.1", srv.server_port, timeout=20)
+            c.request("POST", "/api/local/preview", body=json.dumps({"path": str(path), "depth": depth}),
+                      headers={"Content-Type": "application/json", ACCESS_HEADER: srv.key})
+            r = c.getresponse()
+            data = json.loads(r.read() or b"{}")
+            c.close()
+            return r.status, data
+        status, data = preview(parent / "jacket_v2.4", 0)
+        self.assertEqual(status, 200, data)
+        self.assertEqual(data["packages"], [{"rel": "", "name": "Cyberpunk Jacket", "creator": "Example Creator",
+                                             "added": False, "ready": True, "note": "Novabeast, Rexouium"}])
+        status, data = preview(parent / "Fox Base", 0)
+        self.assertEqual(data["packages"], [{"rel": "", "name": "Fox Base", "creator": "", "added": False, "ready": False}])
+        self.assertEqual(preview(parent / "nowhere", 0)[0], 400)
+        self.assertEqual(preview(parent, False)[0], 400, "not a choice")
+        status, data = preview(parent, 1)
+        self.assertEqual([p["ready"] for p in data["packages"]], [False, False, True])
+
+    def test_its_details_say_hoard_ready(self):
+        from hoard import downloads
+        with mock.patch.object(local, "build_catalog", downloader.build_catalog):
+            ready = local.add(self.cfg, self.root, str(folder(manifest())))
+            plain = local.add(self.cfg, self.root, str(folder()), name="Plain")
+        self.assertEqual(downloader.local_manifests(self.root)[ready["folder"]]["version"], "2.4.0")
+        index = downloads.build_index(self.root, downloader.collect_catalog(self.cfg, self.root)[0])
+        by_name = {a["name"]: a for a in index["assets"]}
+        self.assertEqual(by_name["Cyberpunk Jacket"]["manifest"]["version"], "2.4.0")
+        self.assertIsNone(by_name["Plain"]["manifest"])
+        shown = (REPO / "hoard" / "web" / "products.js").read_text("utf-8")
+        self.assertIn('"Hoard ready"', shown, "the details' chip")
+        self.assertNotIn("Hoard ready", plain.get("note") or "")
+
+    def test_a_changed_record_is_checked_on_reading(self):
+        store_dir = Path(tempfile.mkdtemp()) / "Local"
+        good = {"asset_id": "a.b", "version": "1.0"}
+        for value, kept in [(good, good), ({**good, "thumbnail": "../x.png"}, None), ({**good, "extra": 1}, None),
+                            ({**good, "dependencies": ["Poiyomi"]}, {**good, "dependencies": ["Poiyomi"]}),
+                            ({**good, "dependencies": ["a\u202eb"]}, None), ({**good, "dependencies": "Poiyomi"}, None),
+                            ({"asset_id": "A B", "version": "1"}, None), ("a.b", None)]:
+            with self.subTest(value=value):
+                data = {"assets": {"local-0123456789ab": {"name": "x", "creator": "y", "folder": "y/x", "files": {},
+                                                          "from_manifest": value}}}
+                rec = downloader.clean_manifest(data, store_dir)[0]["assets"]["local-0123456789ab"]
+                self.assertEqual(rec.get("from_manifest"), kept)
+        data = {"assets": {"1": {"name": "x", "creator": "y", "folder": "y/x", "files": {}, "from_manifest": good}}}
+        self.assertNotIn("from_manifest", downloader.clean_manifest(data, Path(tempfile.mkdtemp()) / "Booth")[0]["assets"]["1"],
+                         "only Local's")
+
+
+class BesideTheDownloads(IsolatedTestCase):
+    """The asset-manifest.json Hoard writes beside each product downloaded from a store it still reads, so the folder
+    says what it is if the store can't be reached one day."""
+
+    def setUp(self):
+        super().setUp()
+        self.root = Path(tempfile.mkdtemp())
+        self.cfg = {**config.load_config(), "root": str(self.root)}
+        patches = [mock.patch.object(safety, "_connect_public", never), mock.patch.object(safety, "fetch_public", never)]
+        for patch in patches:
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def product(self, store, key, name, files, url=None, creator="Kitsu"):
+        """A downloaded product: its record in its store's _manifest.json, and its files on disk."""
+        m = Manifest(self.root / store)
+        rec = m.record(key, creator, name)
+        rec.update(url=url, library_id=key, files={f"f{i}": {"path": f, "size": 7} for i, f in enumerate(files)})
+        m.save()
+        folder = self.root / store / rec["folder"]
+        for f in files:
+            (folder / f).parent.mkdir(parents=True, exist_ok=True)
+            (folder / f).write_bytes(PNG if f.endswith(".png") else b"package")
+        return folder
+
+    def written(self, folder):
+        return json.loads((folder / am.NAME).read_text("utf-8")) if (folder / am.NAME).exists() else None
+
+    def test_one_from_a_store_hoard_still_reads(self):
+        jacket = self.product("Booth", "1234567", "Cyber Jacket", ["Jacket_v2.4.unitypackage", "readme.txt"],
+                              url="https://booth.pm/ja/items/1234567")
+        (jacket / "_thumbnail.png").write_bytes(PNG)
+        downloader.build_catalog(self.cfg, self.root)
+        m = self.written(jacket)
+        self.assertEqual({k: m[k] for k in ("asset_id", "name", "creator", "version", "thumbnail", "files")},
+                         {"asset_id": "booth.1234567", "name": "Cyber Jacket", "creator": "Kitsu", "version": "2.4",
+                          "thumbnail": "_thumbnail.png", "files": ["Jacket_v2.4.unitypackage", "readme.txt"]})
+        self.assertEqual(m["store_links"], {"booth": "https://booth.pm/ja/items/1234567"})
+        self.assertTrue(m["generator"].startswith("Hoard "), "marked as Hoard's, not the creator's")
+        self.assertNotIn("category", m, "Hoard's guess from its name isn't said for the creator")
+        self.assertEqual(am.in_folder(jacket)["asset_id"], "booth.1234567", "it checks out as any manifest does")
+        self.assertTrue(am.hoards_own(jacket))
+
+    def test_no_version_in_its_names_is_the_day_its_files_came(self):
+        pack = self.product("Gumroad", "abc_DEF", "Pack", ["pack.zip"])
+        os.utime(pack / "pack.zip", (1767225600, 1767225600))   # 2026-01-01, around midnight UTC
+        downloader.build_catalog(self.cfg, self.root)
+        m = self.written(pack)
+        self.assertEqual(m["asset_id"], "gumroad.abc-def")
+        self.assertRegex(m["version"], r"^(2025\.12\.31|2026\.1\.1)$")
+
+    def test_none_for_jinxxy_or_local(self):
+        hat = self.product("Jinxxy", "j1", "Hat", ["hat.unitypackage"])
+        mine = local.add(self.cfg, self.root, str(folder()))
+        downloader.build_catalog(self.cfg, self.root)
+        self.assertIsNone(self.written(hat), "a store Hoard no longer reads")
+        self.assertFalse((local.local_dir(self.root) / mine["folder"] / am.NAME).exists(), "your own: yours to describe")
+
+    def test_never_over_the_creators_or_yours(self):
+        shipped = self.product("Booth", "1", "Shipped", ["a.unitypackage", am.NAME])
+        (shipped / am.NAME).write_text(json.dumps(manifest(files=["a.unitypackage"])), "utf-8")
+        yours = self.product("Booth", "2", "Yours", ["b.unitypackage"])
+        (yours / am.NAME).write_text("{ my notes }", "utf-8")
+        before = [(shipped / am.NAME).read_bytes(), (yours / am.NAME).read_bytes()]
+        downloader.build_catalog(self.cfg, self.root)
+        self.assertEqual([(shipped / am.NAME).read_bytes(), (yours / am.NAME).read_bytes()], before)
+        self.assertFalse(am.hoards_own(shipped))
+
+    def test_kept_up_to_date_and_deleted_with_hoards_files(self):
+        jacket = self.product("Booth", "1234567", "Cyber Jacket", ["Jacket_v2.4.unitypackage"])
+        downloader.build_catalog(self.cfg, self.root)
+        stamp = (jacket / am.NAME).stat().st_mtime_ns
+        downloader.build_catalog(self.cfg, self.root)
+        self.assertEqual((jacket / am.NAME).stat().st_mtime_ns, stamp, "unchanged: not written again")
+        m = Manifest(self.root / "Booth")
+        m.assets["1234567"]["files"] = {"f0": {"path": "Jacket_v2.5.unitypackage", "size": 7}}
+        m.save()
+        (jacket / "Jacket_v2.5.unitypackage").write_bytes(b"package")
+        downloader.build_catalog(self.cfg, self.root)
+        self.assertEqual(self.written(jacket)["version"], "2.5", "a new version's files: its manifest follows")
+        from hoard.tags import tag_key
+        downloader.delete_downloaded_files(self.cfg, self.root, {tag_key("Booth", "Cyber Jacket", "1234567")})
+        self.assertFalse((jacket / am.NAME).exists(), "Hoard's own goes with the files it describes")
+
+    def test_added_to_local_it_says_hoard_described_it(self):
+        jacket = self.product("Booth", "1234567", "Cyber Jacket", ["Jacket_v2.4.unitypackage"])
+        downloader.build_catalog(self.cfg, self.root)
+        elsewhere = Path(tempfile.mkdtemp()) / "Cyber Jacket"
+        __import__("shutil").copytree(jacket, elsewhere)
+        rec = local.add(self.cfg, self.root, str(elsewhere))
+        self.assertEqual(rec["name"], "Cyber Jacket")
+        self.assertTrue(rec["from_manifest"]["generator"].startswith("Hoard "))
+
+
+class WhatItsManifestSays(IsolatedTestCase):
+    """What the Downloads index makes of manifests: a download's own (its creator's or Hoard's), the same asset on
+    two stores by its creator's asset_id, and what each needs, looked for among your downloads."""
+
+    def setUp(self):
+        super().setUp()
+        self.root = Path(tempfile.mkdtemp())
+        self.cfg = {**config.load_config(), "root": str(self.root)}
+
+    def product(self, store, key, name, files, creator="Kitsu"):
+        m = Manifest(self.root / store)
+        rec = m.record(key, creator, name)
+        rec.update(library_id=key, files={f"f{i}": {"path": f, "size": 7} for i, f in enumerate(files)})
+        m.save()
+        folder = self.root / store / rec["folder"]
+        folder.mkdir(parents=True, exist_ok=True)
+        for f in files:
+            (folder / f).write_bytes(b"package")
+        return folder
+
+    def index(self):
+        from hoard import downloads
+        downloader.build_catalog(self.cfg, self.root)
+        catalog = downloader.collect_catalog(self.cfg, self.root)[0]
+        return {a["name"]: a for a in downloads.build_index(self.root, catalog)["assets"]}
+
+    def test_the_same_asset_on_two_stores_and_what_it_needs(self):
+        theirs = {**manifest(name="Cyber Jacket", files=["a.unitypackage"], dependencies=["Poiyomi Toon Shader", "Some Tool"])}
+        booth = self.product("Booth", "1", "サイバージャケット", ["a.unitypackage"])
+        (booth / am.NAME).write_text(json.dumps(theirs), "utf-8")
+        gum = self.product("Gumroad", "x", "Cyber Jacket (EN)", ["a.unitypackage"], creator="Kitsu Studio")
+        (gum / am.NAME).write_text(json.dumps(theirs), "utf-8")
+        self.product("Booth", "2", "Poiyomi Toon Shader 9.0", ["poi.unitypackage"], creator="Poiyomi")
+        by = self.index()
+        jp, en = by["サイバージャケット"], by["Cyber Jacket (EN)"]
+        self.assertEqual(jp["also_in"], [{"id": en["id"], "store": "Gumroad"}], "one asset, by its creator's ID, whatever its names")
+        self.assertEqual(jp["manifest"]["needs"], [{"name": "Poiyomi Toon Shader", "have": [{"id": by["Poiyomi Toon Shader 9.0"]["id"], "store": "Booth"}]},
+                                                   {"name": "Some Tool", "have": []}])
+        poi = by["Poiyomi Toon Shader 9.0"]
+        self.assertTrue(poi["manifest"]["generator"].startswith("Hoard "), "Hoard's own, beside it")
+        self.assertEqual(poi["also_in"], [], "never matched by the IDs Hoard writes")
+
+    def test_the_schema_is_where_its_id_says(self):
+        """The schema's $id is its address on Hoard's website, where the website publishes the same file."""
+        schema = json.loads((REPO / "docs/schemas" / am.SCHEMA).read_text("utf-8"))
+        self.assertEqual(schema["$id"], f"https://hoard.furryup.link/schemas/{am.SCHEMA}")
+        self.assertEqual((REPO / "site/schemas" / am.SCHEMA).read_bytes(), (REPO / "docs/schemas" / am.SCHEMA).read_bytes())
+
+
+class TheAppsMaker(IsolatedTestCase):
+    """The maker in Hoard's window (ui/ManifestMaker.svelte, hoard/api/manifest.py): a folder's files and the manifest
+    there, a draft checked as any manifest is, saved at the folder's top, never over yours unasked."""
+
+    def setUp(self):
+        super().setUp()
+        import threading
+        from hoard import server
+        self.root = Path(tempfile.mkdtemp())
+        self.cfg = {**config.load_config(), "root": str(self.root)}
+        self.srv = server.AppServer(("127.0.0.1", 0), self.cfg, lan=False)
+        threading.Thread(target=self.srv.serve_forever, daemon=True).start()
+        self.addCleanup(self.srv.server_close)
+        self.addCleanup(self.srv.shutdown)
+
+    def post(self, path, body):
+        import http.client
+        c = http.client.HTTPConnection("127.0.0.1", self.srv.server_port, timeout=20)
+        c.request("POST", path, body=json.dumps(body), headers={"Content-Type": "application/json", safety.ACCESS_HEADER: self.srv.key})
+        r = c.getresponse()
+        data = json.loads(r.read() or b"{}")
+        c.close()
+        return r.status, data
+
+    def test_a_folder_of_yours(self):
+        mine = folder(files=("CyberpunkJacket.unitypackage", "preview.png", "docs/readme.txt"))
+        status, data = self.post("/api/manifest/open", {"path": str(mine)})
+        self.assertEqual(status, 200, data)
+        self.assertEqual((data["files"], data["pictures"], data["existing"]),
+                         (["CyberpunkJacket.unitypackage", "preview.png", "docs/readme.txt"], ["preview.png"], None))
+        wrong = {**manifest(), "files": ["Nope.unitypackage"]}
+        status, data = self.post("/api/manifest/check", {"path": str(mine), "manifest": wrong})
+        self.assertIn("not in the asset: Nope.unitypackage", data["problems"][0])
+        self.assertEqual(self.post("/api/manifest/save", {"path": str(mine), "manifest": wrong})[0], 400)
+        status, data = self.post("/api/manifest/save", {"path": str(mine), "manifest": {**manifest(), "generator": "Hoard 9"}})
+        self.assertEqual(status, 200, data)
+        saved = json.loads((mine / am.NAME).read_text("utf-8"))
+        self.assertEqual(saved["asset_id"], "example-creator.cyberpunk-jacket")
+        self.assertNotIn("generator", saved, "one you save is yours")
+        status, data = self.post("/api/manifest/save", {"path": str(mine), "manifest": {**manifest(), "version": "2.5.0"}})
+        self.assertEqual((status, data.get("exists")), (409, True), "never over yours, unasked")
+        status, _ = self.post("/api/manifest/save", {"path": str(mine), "manifest": {**manifest(), "version": "2.5.0"}, "replace": True})
+        self.assertEqual(json.loads((mine / am.NAME).read_text("utf-8"))["version"], "2.5.0")
+        self.assertEqual(self.post("/api/manifest/open", {"path": str(mine)})[1]["existing"]["problems"], [])
+
+    def test_a_downloaded_products_starts_from_hoards(self):
+        m = Manifest(self.root / "Booth")
+        rec = m.record("1234567", "Kitsu", "Cyber Jacket")
+        rec.update(library_id="1234567", url="https://booth.pm/ja/items/1234567",
+                   files={"f0": {"path": "Jacket_v2.4.unitypackage", "size": 7}})
+        m.save()
+        there = self.root / "Booth" / rec["folder"]
+        there.mkdir(parents=True)
+        (there / "Jacket_v2.4.unitypackage").write_bytes(b"package")
+        downloader.build_catalog(self.cfg, self.root)
+        status, data = self.post("/api/manifest/open", {"folder": "Booth/" + rec["folder"]})
+        self.assertEqual(status, 200, data)
+        self.assertTrue(data["existing"]["hoards"])
+        self.assertEqual(data["existing"]["manifest"]["asset_id"], "booth.1234567")
+        mine = {**data["existing"]["manifest"], "compatible_avatars": ["Rusk"]}
+        self.assertEqual(self.post("/api/manifest/save", {"folder": "Booth/" + rec["folder"], "manifest": mine})[0], 200,
+                         "Hoard's own is replaced without asking")
+        downloader.build_catalog(self.cfg, self.root)
+        self.assertEqual(json.loads((there / am.NAME).read_text("utf-8"))["compatible_avatars"], ["Rusk"],
+                         "saved, it's yours: Hoard doesn't write over it")
+
+    def test_never_a_link_or_hoards_own_folder(self):
+        from hoard.paths import data_dir
+        data_dir().mkdir(parents=True, exist_ok=True)
+        for path, why in ((data_dir(), "Hoard's own folder"), ("relative/path", "not a full path"),
+                          (str(self.root / "nowhere"), "not there")):
+            with self.subTest(why):
+                self.assertEqual(self.post("/api/manifest/open", {"path": str(path)})[0], 400)
+        mine = folder()
+        link = mine.parent / "link"
+        try:
+            os.symlink(mine, link, target_is_directory=True)
+        except (OSError, NotImplementedError):
+            self.skipTest("this system can't make links")
+        self.assertEqual(self.post("/api/manifest/open", {"path": str(link)})[0], 400)
+        (mine / am.NAME).symlink_to(mine / "preview.png")
+        self.assertEqual(self.post("/api/manifest/save", {"path": str(mine), "manifest": manifest()})[0], 400,
+                         "never written through a link")
+
+    def test_in_the_window(self):
+        try:
+            from playwright.sync_api import sync_playwright
+            with sync_playwright() as pw:
+                pw.chromium.launch().close()
+        except Exception:
+            self.skipTest("no Playwright browser here")
+        mine = folder(files=("CyberpunkJacket.unitypackage", "preview.png"))
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch()
+            page = browser.new_page()
+            errors = []
+            page.on("pageerror", lambda e: errors.append(str(e)))
+            page.goto(self.srv.entry_url())
+            page.wait_for_function("() => window.HoardUI && document.querySelector('#manifestBtn')")
+            page.evaluate("() => document.querySelector('#manifestBtn').click()")
+            page.fill("#mfmPath", str(mine))
+            page.click("#mfmRead")
+            page.wait_for_selector("#mfmName")
+            self.assertEqual(page.input_value("#mfmName"), "Cyberpunk Jacket", "the folder's name, to start from")
+            page.fill("#mfmCreator", "Example Creator")
+            page.fill("#mfmVersion", "2.4.0")
+            self.assertEqual(page.get_attribute("#mfmId", "placeholder"), "example-creator.cyberpunk-jacket")
+            page.wait_for_selector(".mf-ok")
+            page.click("#mfmSave")
+            page.wait_for_selector("text=Saved:")
+            saved = am.in_folder(mine)
+            self.assertEqual((saved["asset_id"], saved["version"], saved["thumbnail"]),
+                             ("example-creator.cyberpunk-jacket", "2.4.0", "preview.png"), "its picture: the one in it")
+            self.assertEqual(sorted(saved["files"]), ["CyberpunkJacket.unitypackage", "preview.png"])
+            page.fill("#mfmVersion", "not a version!")
+            page.wait_for_selector(".mf-problems li")
+            self.assertTrue(page.locator("#mfmSave").is_disabled())
+            self.assertEqual(errors, [])
+            browser.close()
+
+
+class TheMaker(IsolatedTestCase):
+    """manifest.html makes, in the browser, a manifest Hoard's own reader takes."""
+
+    def test_what_it_makes_checks_out(self):
+        try:
+            from playwright.sync_api import sync_playwright
+            with sync_playwright() as pw:
+                pw.chromium.launch().close()
+        except Exception:
+            self.skipTest("no Playwright browser here")
+        site = REPO / "site"
+
+        def serve(route):
+            name = route.request.url.split("hoard.furryup.link/", 1)[-1].split("#")[0].split("?")[0]
+            kind = {"html": "text/html", "js": "text/javascript", "css": "text/css"}.get(name.rsplit(".", 1)[-1], "application/octet-stream")
+            if route.request.url.startswith("https://hoard.furryup.link/") and (site / name).is_file():
+                return route.fulfill(path=str(site / name), content_type=kind)
+            return route.fulfill(status=404)
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch()
+            page = browser.new_page(permissions=["clipboard-read", "clipboard-write"])
+            errors = []
+            page.on("pageerror", lambda e: errors.append(str(e)))
+            requests = []
+            page.on("request", lambda r: requests.append(r.url))
+            page.route("**/*", serve)
+            page.goto("https://hoard.furryup.link/manifest.html")
+            self.assertTrue(page.locator("#mfSave").is_disabled(), "nothing typed yet")
+            page.fill("#mfName", "Cyberpunk Jacket")
+            page.fill("#mfCreator", "Example Creator")
+            page.fill("#mfId", "example-creator.cyberpunk-jacket")
+            page.fill("#mfVersion", "2.4.0")
+            page.select_option("#mfCategory", "Clothing")
+            page.fill("#mfAvatars", "Novabeast\nRexouium")
+            page.fill("#mfNeeds", "Poiyomi Toon Shader")
+            page.fill("#mfFiles", "CyberpunkJacket.unitypackage")
+            page.fill("#mfThumb", "preview.png")
+            page.fill("#mfLinks", "https://booth.pm/en/items/1234567?ref=x")
+            self.assertFalse(page.locator("#mfSave").is_disabled(), page.locator("#mfProblems").inner_text())
+            made = page.input_value("#mfOut")
+            badge = page.locator("#badge")
+            self.assertTrue(badge.is_visible(), "the Hoard Ready badge, once it checks out")
+            for href in badge.locator("a[download]").evaluate_all("els => els.map(e => e.getAttribute('href'))"):
+                self.assertTrue((site / href).is_file(), href)
+            self.assertEqual(page.input_value("#mfEmbed"),
+                             "[![Hoard Ready: this asset comes with an asset-manifest.json Hoard reads]"
+                             "(https://hoard.furryup.link/img/hoard-ready.svg)](https://hoard.furryup.link/)")
+            page.select_option("#mfLook", "hoard-ready-light")
+            light = page.input_value("#mfEmbed")
+            self.assertIn("(https://hoard.furryup.link/img/hoard-ready-light.svg)", light)
+            self.assertTrue((site / "img" / "hoard-ready-light.svg").is_file(), "the Markdown's picture is on the website")
+            page.click("#mfEmbedCopy")
+            page.wait_for_selector("#mfEmbedSaid:not(:empty)")
+            self.assertEqual(page.evaluate("navigator.clipboard.readText()"), light, "Copy the Markdown")
+            self.assertEqual(am.parse(made), am.example(), "what Hoard reads is what was typed")
+            page.fill("#mfLinks", "https://gumroad.com/d/0123456789abcdef")
+            self.assertIn("isn't a product's public page", page.locator("#mfProblems").inner_text())
+            self.assertTrue(page.locator("#mfSave").is_disabled())
+            self.assertFalse(page.locator("#badge").is_visible(), "not for one that doesn't")
+            self.assertEqual(errors, [])
+            self.assertEqual({u.split("/", 3)[2] for u in requests}, {"hoard.furryup.link"}, "nothing sent anywhere else")
+            browser.close()
+
+
+class TheBadge(IsolatedTestCase):
+    """The Hoard Ready badge: drawn by its script, in both versions, and carrying nothing from elsewhere."""
+
+    def test_its_files_are_the_scripts(self):
+        import struct
+        import sys
+        sys.path.insert(0, str(REPO / "scripts"))
+        import make_ready_badge as badge
+        self.assertEqual(badge.check(), 0, "python3 scripts/make_ready_badge.py draws them again")
+        for name in badge.VARIANTS:
+            svg = (REPO / "site" / "img" / f"{name}.svg").read_text("utf-8")
+            self.assertIn(f'aria-label="{badge.LABEL}"', svg)
+            self.assertIn("SIL Open Font License", svg)
+            self.assertNotIn("url(http", svg, "its font is in it")
+            self.assertNotIn("href", svg)
+            png = (REPO / "site" / "img" / f"{name}.png").read_bytes()
+            self.assertEqual(png[:8], b"\x89PNG\r\n\x1a\n")
+            self.assertEqual(struct.unpack(">II", png[16:24]), (badge.WIDTH * 2, badge.HEIGHT * 2))

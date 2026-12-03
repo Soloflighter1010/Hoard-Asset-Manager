@@ -255,6 +255,8 @@ def main(argv=None) -> None:
     sub.add_parser("install-browser", help="download Hoard's own browser (only needed without Microsoft Edge)")
     s = sub.add_parser("migrate", help="bring over the library list and downloads folder from Hoard 1.x")
     s.add_argument("folder", type=Path, help="the folder you ran Hoard 1.x from")
+    s = sub.add_parser("manifest", help="check an asset's asset-manifest.json: the file, or the folder or zip it's in")
+    s.add_argument("paths", nargs="+", type=Path, help="manifests, or folders or zips with one at their top")
     argv = sys.argv[1:] if argv is None else list(argv)
     if len(argv) == 1 and links.is_link(argv[0]):   # (a desktop entry's %u: a hoard:// link alone, issue #396)
         argv = [f"--open={argv[0]}"]
@@ -295,6 +297,9 @@ def main(argv=None) -> None:
             print("Hoard's browser is installed.")
         elif args.cmd == "migrate":
             cmd_migrate(cfg, args.folder, args.config)
+        elif args.cmd == "manifest":   # (read on this computer only: a store link in one is never fetched)
+            from .asset_manifest import _main as check_manifests
+            sys.exit(check_manifests([str(p) for p in args.paths]))
     except KeyboardInterrupt:
         log("\nStopped. Anything half-downloaded resumes next time.")
     except (ProfileBusy, SigninsUnprotected) as e:
