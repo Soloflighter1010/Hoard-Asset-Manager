@@ -150,6 +150,7 @@
  "Match my computer": "컴퓨터 설정 따르기",
  "Light or dark": "라이트 또는 다크",
  "Light": "라이트",
+ "New deal": "새 할인",
  "Dark": "다크",
  "Theme": "테마",
  "Accessibility": "접근성",
@@ -2919,6 +2920,5 @@
  "Take its projects out": "프로젝트를 폴더에서 빼기",
  "Rename the folder": "폴더 이름 바꾸기",
  "about {0} left": "약 {0} 남음",
- "almost done": "거의 끝났어요",
- "New deal": "새 할인"
+ "almost done": "거의 끝났어요"
 }
