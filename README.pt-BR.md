@@ -24,6 +24,12 @@ Você comprou aquele moletom. Foi no Booth ou no Gumroad? O criador lançou algu
 arquivos?
 Com o Hoard, dá para descobrir tudo isso sem abrir quatro abas.
 
+> [!IMPORTANT]
+> **Usa o Jinxxy? Atualize para a 5.2.2.** Desde a 5.2.1, o Hoard não acessa mais o Jinxxy. Além disso, a 5.2.1 tirou
+> seus produtos do Jinxxy da lista da biblioteca na vez seguinte em que o Hoard abriu. Os arquivos baixados
+> continuaram no lugar. A 5.2.2 corrige isso e pode trazer a lista de volta de um backup: veja
+> [Jinxxy: o que mudou e como recuperar sua lista](#jinxxy-o-que-mudou-e-como-recuperar-sua-lista).
+
 - Na **Biblioteca**, veja tudo o que você tem no Booth, Gumroad, Payhip e itch.io em uma só página. Dá
   para pesquisar, filtrar e adicionar tags. O Hoard também identifica produtos que você tem em mais de uma loja.
   (Desde a 5.2.1, o Hoard não acessa mais o Jinxxy: o que você já tem de lá continua na biblioteca, e as compras
@@ -90,6 +96,8 @@ solução de problemas. Ela também está disponível em
 
 ## 📖 Sumário
 
+- [Jinxxy: o que mudou e como recuperar sua lista](#jinxxy-o-que-mudou-e-como-recuperar-sua-lista)
+- [Backups](#backups)
 - [Instalação (Windows)](#instalação-windows)
 - [Instalação (macOS e Linux)](#instalação-macos-e-linux)
 - [Como usar o Hoard](#como-usar-o-hoard)
@@ -115,6 +123,65 @@ solução de problemas. Ela também está disponível em
 </a>
 
 ---
+
+## Jinxxy: o que mudou e como recuperar sua lista
+
+Quando pedimos permissão, o Jinxxy disse que não permite que aplicativos entrem, leiam ou baixem nada nas contas dos
+clientes. Por isso, desde a **5.2.1**, o Hoard não acessa o Jinxxy de forma nenhuma: não entra na conta, não lê seu
+inventário, presentes ou listas de desejos, não lê imagens nem páginas de produtos, e não baixa arquivos nem procura
+atualizações. O Hoard apaga o login do Jinxxy que tinha salvo no seu computador (saia também em jinxxy.com, se quiser
+encerrar essa sessão). O que você já tem do Jinxxy continua com você: os arquivos baixados, suas tags, sets e
+projetos. Em **Stores**, a linha do Jinxxy diz **Managed by hand**. Para adicionar algo novo, baixe em
+[jinxxy.com](https://jinxxy.com/my/inventory) no seu navegador e depois adicione os arquivos em **Local**. Mais na
+wiki: [Jinxxy](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/Stores#jinxxy) (em inglês).
+
+**A 5.2.1 tirou sua lista do Jinxxy quando o Hoard abriu de novo, e a 5.2.2 corrige isso.** Na primeira vez que
+abriu, a 5.2.1 apagou o login do Jinxxy, como planejado. Na vez seguinte, uma verificação mais antiga entendeu o login
+ausente como uma saída da conta. Ela removeu todos os produtos do Jinxxy da lista da biblioteca, junto com as imagens
+que o Hoard tinha salvo. Os arquivos baixados não foram tocados, e **Downloads** ainda mostra todos eles. A 5.2.2
+nunca remove a lista de uma loja que o Hoard não consegue mais ler.
+
+### Como recuperar sua lista do Jinxxy
+
+Você precisa de um backup feito antes de a lista sumir (veja [Backups](#backups); eles ficam em Documentos › Hoard
+backups).
+
+1. Atualize para a **5.2.2**: **Settings** › **Check now**, ou pela [versão mais recente](https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases/latest).
+2. Abra **Menu** › **Stores**. Na linha do Jinxxy, escolha **Bring back from a backup…** e selecione o arquivo de backup.
+3. O Hoard mostra quantos produtos do Jinxxy o backup tem e pergunta antes de mudar qualquer coisa.
+
+Só os produtos do Jinxxy voltam. O que está na lista agora fica como está, e nada mais do backup é usado: suas
+configurações, tags e sets continuam iguais. Um produto que você baixou ganha a imagem da pasta dele nos seus
+downloads, já que o Hoard não consegue buscar imagens no Jinxxy. Um produto que você nunca baixou aparece com as
+iniciais, e **Open Jinxxy** leva você até lá para baixá-lo.
+
+Sem um backup, seus produtos do Jinxxy baixados continuam no disco e em **Downloads**, e suas tags e sets ainda os
+incluem. Só a lista do que você tem no Jinxxy não volta, porque o Hoard não consegue mais lê-la no Jinxxy.
+
+### Nenhuma responsabilidade pelo que uma loja faz com sua conta
+
+O Hoard é software livre sob a [Licença MIT](LICENSE), fornecido "no estado em que se encontra", sem garantia de
+nenhum tipo. Como dizem os [TERMS.md](TERMS.md), o mantenedor e os colaboradores não são responsáveis por ações que
+uma loja tome na sua conta. Isso inclui o Jinxxy, ou qualquer outra loja, limitar, suspender, banir ou apagar uma
+conta, ou o que se perde com ela. Usar o Hoard com suas contas é escolha e responsabilidade sua, então confira os
+termos de cada loja. Desde a 5.2.2, o instalador do Windows mostra a licença e só instala depois que você a aceita.
+As versões para macOS e Linux vêm com a mesma [LICENSE](LICENSE) e os mesmos [TERMS.md](TERMS.md).
+
+## Backups
+
+Um backup é um arquivo com o que você configurou no Hoard: configurações, tags, sets, escolhas de arquivamento e a
+lista da biblioteca. Ele nunca guarda seus logins, chaves ou arquivos baixados: copie a pasta de downloads por conta
+própria se quiser guardá-los também. Faça um de vez em quando, e antes de atualizar.
+
+- **Fazer um:** **Menu** › **Settings** › **Backup** › **Make a backup**. Ele é salvo em Documentos › Hoard backups,
+  com a data e a hora no nome, e nunca por cima de outro. Produtos ocultos só entram enquanto a biblioteca oculta
+  está desbloqueada.
+- **Restaurar um:** **Restore a backup...** no mesmo lugar, e escolha o arquivo. O Hoard mostra o que ele contém e
+  pergunta antes. Ele salva como as coisas estão agora em um backup próprio, para você poder desfazer. Depois, suas
+  configurações, tags, sets e escolhas são trocados pelos do backup, e a lista da biblioteca só é preenchida para
+  lojas que ainda não têm nada listado.
+- **Só a lista do Jinxxy:** **Bring back from a backup…** na linha do Jinxxy em **Stores** (acima) usa apenas os
+  produtos do Jinxxy do backup, e nada mais.
 
 **Experimente primeiro, no navegador:** o [Try Hoard](https://hoard.furryup.link/demo/) mostra as telas do próprio Hoard com uma biblioteca de produtos reais e um login de mentira (em inglês). Nada do que você faz lá sai do seu navegador.
 
@@ -509,7 +576,8 @@ inicial do repositório, crie a variável `PACKAGE_NAME` com o valor `soloflight
 
 ## Informações legais
 
-- Licença MIT — [LICENSE](LICENSE)
+- Licença MIT — [LICENSE](LICENSE). O Hoard vem no estado em que se encontra, sem garantia, e seus autores não
+  são responsáveis pelo que uma loja faz com sua conta (veja [acima](#nenhuma-responsabilidade-pelo-que-uma-loja-faz-com-sua-conta)).
 - Termos de uso — [TERMS.md](TERMS.md)
 - Política de privacidade — [PRIVACY.md](PRIVACY.md)
 - Direitos autorais, uso do nome e do logotipo, software de terceiros e créditos — [COPYRIGHT.md](COPYRIGHT.md)

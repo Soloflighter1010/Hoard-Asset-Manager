@@ -87,7 +87,14 @@ check missing lets a request through:
   itself, the rule doesn't apply, and the adapter never opening a browser for the store is what holds). `library.fetch_picture` serves only a picture already on
   disk; the shared-set viewer, the demo and `sets.STORE_IMAGE_HOSTS` load no picture from it.
 - **Sign-ins:** at start, `browser.forget_retired_signins` deletes a kept Jinxxy profile from the computer without
-  contacting Jinxxy, and `sign_out` does the same and says so.
+  contacting Jinxxy, and `sign_out` does the same and says so. `jobs.forget_deleted_signins` (issue #31: a sign-in
+  folder deleted by hand is a sign-out, and its list goes) leaves retired stores out: in 5.2.1 it took the profile
+  Hoard had deleted itself for a sign-out and removed Jinxxy's list on the next start (fixed in 5.2.2).
+- **Bringing a list back:** `backup.bring_back` (**Bring back from a backup…** on the store's row, POST
+  `/api/backup/bring-back`, a retired store only) puts a backup's products of that store back, beside what's listed,
+  and nothing else from it. Each one's picture is saved from its downloaded folder (`_thumbnail.*`, else a preview
+  image, read with `open_under`), keyed by its picture address as `fetch_picture` keeps them, since none can be
+  fetched.
 
 What's already in the library stays as it is: products, files on disk and their records, tags, sets, projects and
 saved pictures. The pages show the store as **Managed by hand**: download on jinxxy.com in your own browser, then
