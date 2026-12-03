@@ -3957,6 +3957,52 @@ class WindowsTabsAndTasks(IsolatedTestCase):
                 self.srv.jobs._spec = was
             page.close()
 
+    def test_on_or_off_settings_are_switches(self):
+        """Issue #480: each setting that's one thing on or off is a switch, as Features' are (its words first, the switch
+        at the end of the line, said to be a switch), and saves as it did; a list of boxes to tick (what notifications
+        send) stays boxes. In the dark and in the light."""
+        from unittest import mock
+        self.addCleanup(self.srv.cfg.update, offline_images=self.srv.cfg.get("offline_images", True))
+        with mock.patch.object(server, "save_config"):
+            for scheme in ("dark", "light"):
+                ctx = self.browser.new_context(viewport={"width": 1400, "height": 900}, color_scheme=scheme)
+                page = self.open(ctx)
+                menu(page, "#settingsBtn")
+                box = page.locator("#setOffline")
+                box.wait_for(state="attached")
+                for one in ("#setOffline", "#setStoreTags", "#setAskFiles", "#setMotion", "#setGlowOn", "#setUpdates"):
+                    self.assertEqual(page.get_attribute(one, "role"), "switch", one)
+                self.assertEqual(page.locator('[data-apprise-event][role="switch"]').count(), 0, "a list to tick stays boxes")
+                box.scroll_into_view_if_needed()
+                label = page.locator("label.set-toggle", has=box)
+                words, switch = label.bounding_box(), box.bounding_box()
+                self.assertGreater(switch["x"], words["x"] + words["width"] - switch["width"] - 2, "the switch at the line's end")
+                self.assertEqual((round(switch["width"]), round(switch["height"])), (42, 24), "Features' switch")
+                on = box.is_checked()
+                label.click()
+                for _ in range(50):
+                    if self.srv.cfg.get("offline_images") is (not on):
+                        break
+                    page.wait_for_timeout(100)
+                self.assertIs(self.srv.cfg.get("offline_images"), not on, "saved as it was")
+                page.wait_for_timeout(400)   # (its colour's change, done)
+                rgb = "c => { const d = document.createElement('i'); d.style.color = `var(${c})`; document.body.append(d); const v = getComputedStyle(d).color; d.remove(); return v; }"
+                lit = page.locator("#settingsPanel .set-toggle > input:checked").first
+                self.assertEqual(lit.evaluate("b => getComputedStyle(b).backgroundColor"), page.evaluate(rgb, "--gold"), f"on: gold ({scheme})")
+                unlit = page.locator("#settingsPanel .set-toggle > input:not(:checked)").first
+                self.assertEqual(unlit.evaluate("b => getComputedStyle(b).backgroundColor"), page.evaluate(rgb, "--seam"), f"off ({scheme})")
+                page.reload()
+                menu(page, "#settingsBtn")
+                page.locator("#setOffline").wait_for(state="attached")
+                self.assertIs(page.locator("#setOffline").is_checked(), not on, "as it was saved")
+                label = page.locator("label.set-toggle", has=page.locator("#setOffline"))
+                label.click()   # (back as it was)
+                for _ in range(50):
+                    if self.srv.cfg.get("offline_images") is on:
+                        break
+                    page.wait_for_timeout(100)
+                ctx.close()
+
     def test_the_sidebar_folds(self):
         ctx = self.browser.new_context(viewport={"width": 1400, "height": 860})
         page = self.open(ctx)

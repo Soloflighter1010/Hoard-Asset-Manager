@@ -296,6 +296,7 @@ def dl_sync_booth(cfg: dict, root: dl.Path, args, report: dl.Report) -> None:
                                 raise
                             except Exception as e:
                                 dl.log(f"    couldn't read the {what}'s page for its files: {e}")
+                                report.network_trouble("booth", e)   # (Booth gone partway through: issue #474)
                     if not b["files"]:
                         report.skipped.append(f"Booth: {name} - no files listed in your library or on its page")
                         continue
