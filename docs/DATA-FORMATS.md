@@ -166,13 +166,14 @@ The same fields as one `<asset>` above, plus `"format": "hoard-asset"` and `"ver
   "version": 2,
   "generated_at": "...",
   "total_assets": 612,
-  "tags":      { "<your tag>":   { "count": 12, "assets": ["<folder>", ...], "type": "clothing" } },
+  "tags":      { "<your tag>":   { "count": 12, "assets": ["<folder>", ...] } },
   "suggested": { "<suggestion>": { "count": 30, "assets": ["<folder>", ...] } }
 }
 ```
 
-`type` (5.0) is what a tag of yours is about, when you've said: `avatar`, `world`, `clothing`, `gimmick`, `script`,
-`texture` or `other`. A tag with no kind has no `type`.
+`type` (5.0 to 5.2) was what a tag of yours was about, when you'd said: `avatar`, `world`, `clothing`, `gimmick`,
+`script`, `texture` or `other`. Tags have no kinds now (issue #440), so Hoard no longer writes it; the schema still
+allows it, for files from before.
 
 ## `marks.json` (in Hoard's app-data folder)
 
@@ -226,7 +227,8 @@ says so). `style` is `List`, `Markdown` or `ByCreator`. `folder` matches the pro
 ## Version history
 
 - **4** or **3**, still, in 5.2.0: `your_note` and `code`, which readers that don't know them ignore.
-- **2**, still, in 5.0: a tag's `type` in `tags.json`, which readers that don't know it ignore.
+- **2**, still, in 5.0: a tag's `type` in `tags.json`, which readers that don't know it ignore (no longer written
+  since tags lost their kinds, issue #440).
 - **4** or **3**, still, in 4.3.3: `page`, which readers that don't know it ignore.
 - **4** or **3**, still, in 4.0: `needs`, which readers that don't know it ignore.
 - **4** (3.0): `library`, for products in another library folder. Only written when there are some; otherwise

@@ -938,11 +938,10 @@ class AccessKey(IsolatedTestCase):
                          ["booth:111", "gumroad:ab-c"], "keys only")
 
     def test_every_dropdown_in_the_themes_colours(self):
-        """Issues #241, #243: every dropdown, on both pages, in each place the app makes one (the tag manager's kind,
-        Projects', Settings', a set's, the dialogs'), is drawn in the theme's colours with Sort's arrow and room for
+        """Issues #241, #243: every dropdown, on both pages, in each place the app makes one (Projects', Settings', a
+        set's, a product's type, the dialogs'), is drawn in the theme's colours with Sort's arrow and room for
         it, never the system's grey; and its open list is in the theme's colours too."""
-        places = ['<ul class="tagrows"><li><span class="tbtns"><select class="ttype"><option>Clothing</option></select></span></li></ul>',
-                  '<div class="projects"><div class="pj-field"><select><option>2022</option></select></div></div>',
+        places = ['<div class="projects"><div class="pj-field"><select><option>2022</option></select></div></div>',
                   '<div class="projects"><div class="proj"><div class="row"><select data-proj-style><option>A</option></select></div></div></div>',
                   '<div class="settings"><div class="field"><select><option>English</option></select></div></div>',
                   '<div class="tagadd"><select><option>Add it to a set</option></select></div>',

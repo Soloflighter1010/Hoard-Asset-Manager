@@ -33,7 +33,9 @@ TAG_MAX_LENGTH = 40
 
 # What a tag is about (issue #157): a few kinds, so the filters can group them and Mix and match knows avatars from
 # clothes. A tag has one, or none.
-TAG_TYPES = ("avatar", "world", "clothing", "gimmick", "script", "texture", "other")   # as issue #157 lists them
+# The kinds a tag could be given before issue #440 (as issue #157 listed them). Tags have none now: what a product is
+# is its type (PRODUCT_TYPES), and a kind kept from before is carried over to its products' types (carry_kinds)
+TAG_TYPES = ("avatar", "world", "clothing", "gimmick", "script", "texture", "other")
 # What a product is (issue #223), a field of its own rather than a tag: every kind a tag can have, and a few more
 PRODUCT_TYPES = ("avatar", "clothing", "accessory", "hair", "texture", "shader", "gimmick", "script", "tool",
                  "animation", "world", "other")
@@ -233,8 +235,8 @@ class TagStore:
     """Your tags. Every change re-reads tags.json under a lock, so both tools can edit them safely.
 
     tags.json holds:
-      tags      {name: {"match": word or null,    every tag you have, even ones on no items yet, and what kind of
-                       "type": one of TAG_TYPES}}   thing it's about (no "type" when it has none)
+      tags      {name: {"match": word or null}}  every tag you have, even ones on no items yet (one kept from before
+                                                   issue #440 may have a "type", one of TAG_TYPES, until carry_kinds)
       items     {tag_key: [tag, ...]}              tags you put on items
       excluded  {tag_key: [tag, ...]}              matched tags you took off an item
       hidden    [word, ...]                        suggestions you hid
@@ -362,6 +364,36 @@ class TagStore:
                 self._save(data)
             return changed
 
+    def carry_kinds(self, products: dict[str, str]) -> int:
+        """Issue #440: tags have no kinds now. Each kind you gave a tag before becomes the type of the products that
+        have the tag (given it, or matched by its word), where you hadn't set one, as their type was taken from it;
+        then the tags' kinds go, so nothing you set is lost. products: {tag key: name} of the products Hoard lists
+        (a tag's word matches their names); one you tagged that isn't listed is carried over too. Returns how many
+        products were given a type."""
+        with _tag_lock, _file_lock(self.path.with_suffix(".lock")):
+            if not storage.exists(self.path):
+                return 0
+            try:
+                data = self.sanitize(read_json_file(self.path, 16 * 1024 * 1024))
+            except DataFileError:
+                return 0   # (a damaged file is left for change to set aside)
+            if not any(info.get("type") for info in data["tags"].values()):
+                return 0
+            matcher, given = TagMatcher(data["tags"]), 0
+            for key in {**dict.fromkeys(data["items"], ""), **products}:
+                if key in data["types"] or len(data["types"]) >= TAG_LIMITS["tagged_items"]:
+                    continue
+                kinds = {(data["tags"].get(t) or {}).get("type") for t in self.tags_for(data, key, products.get(key, ""), matcher)}
+                # (in the types' own order, as the Library took it: a hoodie tagged Clothing and Avatar is clothing)
+                kind = next((k for k in PRODUCT_TYPES if k in kinds and k != "other"), None)
+                if kind:
+                    data["types"][key] = kind
+                    given += 1
+            for info in data["tags"].values():
+                info.pop("type", None)
+            self._save(data)
+            return given
+
     def change_all(self, bodies: list[dict]) -> list[str]:
         """Several changes, read and saved once (bringing in another tool's library: hoard/konoasset.py). One that
         doesn't make sense is left out, not the rest: returns why each left out wasn't made."""
@@ -443,15 +475,6 @@ class TagStore:
             if need(name) not in tags:
                 raise ValueError(f"There's no tag called {name}.")
             tags[name] = {**tags[name], "match": clean_tag(body.get("match")) or None}
-        elif action == "type":   # what kind of thing the tag is about, or none
-            if need(name) not in tags:
-                raise ValueError(f"There's no tag called {name}.")
-            kind = body.get("type")
-            if kind not in (*TAG_TYPES, None, ""):
-                raise ValueError("That isn't a kind of tag Hoard knows.")
-            tags[name] = {k: v for k, v in tags[name].items() if k != "type"}
-            if kind:
-                tags[name]["type"] = kind
         elif action == "set-type":   # what these products are (issue #223), or "" for Hoard's guess again
             given = body.get("keys") if isinstance(body.get("keys"), list) else []
             keys = [k for k in given[:TAG_LIMITS["keys_per_change"]] if isinstance(k, str) and TAG_KEY_RX.match(k)]
@@ -529,15 +552,11 @@ def guess_type(name: str, store_tags=()) -> str | None:
 
 
 def product_type(data: dict, key: str, name: str, mine=(), store_tags=()) -> tuple[str | None, str | None]:
-    """What a product is, and how Hoard knows: ("clothing", "yours") as you set it; from one of your tags' kinds
-    ("tag": a tag of kind Avatar, before 5.2.0 the way to say so); or Hoard's guess ("guess"). (None, None) when
-    nothing says."""
+    """What a product is, and how Hoard knows: ("clothing", "yours") as you set it (or as a tag's kind said, before
+    issue #440: carried over); or Hoard's guess ("guess"). (None, None) when nothing says. mine: its tags (unused
+    since tags have no kinds; kept for callers)."""
     if data.get("types", {}).get(key) in PRODUCT_TYPES:
         return data["types"][key], "yours"
-    kinds = [(data["tags"].get(t) or {}).get("type") for t in mine]
-    for kind in PRODUCT_TYPES:   # (in the types' own order, so a hoodie tagged Clothing and Avatar is clothing)
-        if kind in kinds and kind != "other":
-            return kind, "tag"
     kind = guess_type(name, store_tags)
     return (kind, "guess") if kind else (None, None)
 
@@ -553,8 +572,7 @@ def tag_overview(data: dict, entries: list[dict]) -> dict:
             sugg[t] = sugg.get(t, 0) + 1
     return {
         "file": str(tags_file()),
-        "tags": sorted(({"name": t, "match": (info or {}).get("match"), "type": (info or {}).get("type"),
-                         "count": counts.get(t, 0)}
+        "tags": sorted(({"name": t, "match": (info or {}).get("match"), "count": counts.get(t, 0)}
                         for t, info in data["tags"].items()), key=lambda x: (-x["count"], x["name"])),
         "suggestions": sorted(({"name": t, "count": n} for t, n in sugg.items()), key=lambda x: (-x["count"], x["name"])),
         "hidden": sorted(data["hidden"]),
