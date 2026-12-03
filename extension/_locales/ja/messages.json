@@ -1,0 +1,203 @@
+{
+ "extName": {
+  "message": "Hoard アセットマニフェスト"
+ },
+ "extDescription": {
+  "message": "ストアの商品ページから、Hoardやこの形式を読むツールのためのasset-manifest.jsonを、手順に沿って作ります。"
+ },
+ "extAction": {
+  "message": "この商品のアセットマニフェストを作る"
+ },
+ "guideTitle": {
+  "message": "アセットマニフェスト"
+ },
+ "guideAbout": {
+  "message": "asset-manifest.jsonは、Hoardやこの形式を読むツールに、あなたの商品が何かを伝えます。販売するフォルダーやzipのいちばん上に入れてください。"
+ },
+ "stepPage": {
+  "message": "ページ"
+ },
+ "stepFiles": {
+  "message": "ファイル"
+ },
+ "stepAbout": {
+  "message": "詳細"
+ },
+ "stepSave": {
+  "message": "確認して保存"
+ },
+ "store": {
+  "message": "ストア"
+ },
+ "link": {
+  "message": "商品ページ"
+ },
+ "name": {
+  "message": "名前"
+ },
+ "creator": {
+  "message": "制作者名"
+ },
+ "pageIntro": {
+  "message": "開いていたページから読み取りました。確認してください。ストアはページを変えることがあり、正しいかどうかはあなたにしか分かりません。"
+ },
+ "notProduct": {
+  "message": "Booth、Gumroad、Payhip、itch.io、Jinxxyの商品ページではありません。そこで商品のページを開いてから、もう一度Hoardのボタンを押してください。"
+ },
+ "unreadable": {
+  "message": "ブラウザーがそのページを拡張機能に読ませません。"
+ },
+ "fillYourself": {
+  "message": "すべて自分で入力することもできます。"
+ },
+ "filesIntro": {
+  "message": "配布するフォルダー、または販売するzipを選んでください。読むのはファイル名だけで、このブラウザーの中で行います。何もアップロードされません。"
+ },
+ "chooseFolder": {
+  "message": "フォルダーを選ぶ"
+ },
+ "chooseZip": {
+  "message": "zipを選ぶ"
+ },
+ "all": {
+  "message": "すべて"
+ },
+ "none": {
+  "message": "なし"
+ },
+ "picture": {
+  "message": "画像"
+ },
+ "noPicture": {
+  "message": "(なし)"
+ },
+ "aboutIntro": {
+  "message": "Hoardやほかのツールが表示する内容です。IDはどのバージョンでも同じです。あなたの名前、そのあとに商品の名前です。"
+ },
+ "id": {
+  "message": "ID"
+ },
+ "version": {
+  "message": "このバージョン"
+ },
+ "category": {
+  "message": "種類"
+ },
+ "notSaid": {
+  "message": "(指定なし)"
+ },
+ "avatars": {
+  "message": "対応アバター"
+ },
+ "oneALine": {
+  "message": "(1行に1つ)"
+ },
+ "needs": {
+  "message": "必要なもの"
+ },
+ "needsHint": {
+  "message": "(シェーダー、ツール、ほかのアセット: 1行に1つ)"
+ },
+ "saveIntro": {
+  "message": "Hoardがマニフェストを読むときと同じ確認です。"
+ },
+ "checksOut": {
+  "message": "問題ありません。"
+ },
+ "save": {
+  "message": "asset-manifest.jsonを保存"
+ },
+ "copy": {
+  "message": "コピー"
+ },
+ "saved": {
+  "message": "ダウンロードに保存しました。販売するフォルダーやzipのいちばん上に入れてください。"
+ },
+ "copied": {
+  "message": "コピーしました。"
+ },
+ "copyByHand": {
+  "message": "選んでCtrl+C(MacはCmd+C)でコピーしてください。"
+ },
+ "badge": {
+  "message": "あなたの商品にHoard Readyバッジを表示できます。"
+ },
+ "badgeLink": {
+  "message": "Hoardのウェブサイトで入手"
+ },
+ "back": {
+  "message": "戻る"
+ },
+ "next": {
+  "message": "次へ"
+ },
+ "privacy": {
+  "message": "この拡張機能は、ボタンを押したページだけを読み、どこにも何も送りません。"
+ },
+ "zipTooBig": {
+  "message": "そのzipはここでは読めません。代わりにフォルダーを選んでください。"
+ },
+ "notZip": {
+  "message": "zipではありません。"
+ },
+ "pId": {
+  "message": "ID: 小文字、数字、-を使い、点でつなぎます。例: your-name.asset-name"
+ },
+ "pNoName": {
+  "message": "名前を入力してください。"
+ },
+ "pNoCreator": {
+  "message": "制作者名を入力してください。"
+ },
+ "pNoFiles": {
+  "message": "ファイルを選んでください。"
+ },
+ "pVersion": {
+  "message": "バージョン: 英字、数字、点、+、-を使います。例: 2.4.0"
+ },
+ "pTooMany": {
+  "message": "ファイルは500個までです。"
+ },
+ "pPath": {
+  "message": "フォルダーやzipのいちばん上からの普通のパスではないファイルがあります(/区切り、..は使えません)。"
+ },
+ "pTwice": {
+  "message": "同じファイルが2回あります。"
+ },
+ "pSelf": {
+  "message": "asset-manifest.json自体は入れないでください。"
+ },
+ "pPicture": {
+  "message": "画像: アセット内のPNG、JPEG、WebP、GIFファイルのパスです。"
+ },
+ "pTwoPages": {
+  "message": "同じストアのページが2つあります。1つにしてください。"
+ },
+ "filesCount": {
+  "message": "$ALL$個のうち$CHOSEN$個のファイルを載せます。",
+  "placeholders": {
+   "chosen": {
+    "content": "$1"
+   },
+   "all": {
+    "content": "$2"
+   }
+  }
+ },
+ "versionFromPage": {
+  "message": "商品ページで見つけたバージョン: $V$。このバージョンか確認してください。",
+  "placeholders": {
+   "v": {
+    "content": "$1"
+   }
+  }
+ },
+ "versionFromFiles": {
+  "message": "ファイル名で見つけたバージョン: $V$。",
+  "placeholders": {
+   "v": {
+    "content": "$1"
+   }
+  }
+ }
+}

@@ -1,0 +1,203 @@
+{
+ "extName": {
+  "message": "Hoard asset manifest"
+ },
+ "extDescription": {
+  "message": "Make an asset-manifest.json for your product from its store page, step by step, for Hoard and any tool that reads the format."
+ },
+ "extAction": {
+  "message": "Make an asset manifest for this product"
+ },
+ "guideTitle": {
+  "message": "Asset manifest"
+ },
+ "guideAbout": {
+  "message": "An asset-manifest.json says what your product is, for Hoard and any tool that reads the format. Put it at the top of the folder or zip you sell."
+ },
+ "stepPage": {
+  "message": "The page"
+ },
+ "stepFiles": {
+  "message": "Your files"
+ },
+ "stepAbout": {
+  "message": "About it"
+ },
+ "stepSave": {
+  "message": "Check and save"
+ },
+ "store": {
+  "message": "Store"
+ },
+ "link": {
+  "message": "Its page"
+ },
+ "name": {
+  "message": "Its name"
+ },
+ "creator": {
+  "message": "Your name, as a creator"
+ },
+ "pageIntro": {
+  "message": "Read from the page you were on. Check them: stores change their pages, and only you know what's right."
+ },
+ "notProduct": {
+  "message": "That isn't a product's own page on Booth, Gumroad, Payhip, itch.io or Jinxxy. Open your product's page there, then click Hoard's button again."
+ },
+ "unreadable": {
+  "message": "The browser doesn't let extensions read that page."
+ },
+ "fillYourself": {
+  "message": "You can still fill everything in yourself."
+ },
+ "filesIntro": {
+  "message": "Choose the folder you ship, or the zip you sell. Only the files' names are read, here in your browser: nothing is uploaded."
+ },
+ "chooseFolder": {
+  "message": "Choose a folder"
+ },
+ "chooseZip": {
+  "message": "Choose a zip"
+ },
+ "all": {
+  "message": "All"
+ },
+ "none": {
+  "message": "None"
+ },
+ "picture": {
+  "message": "Its picture"
+ },
+ "noPicture": {
+  "message": "(none)"
+ },
+ "aboutIntro": {
+  "message": "What Hoard and other tools show for it. Its ID stays the same in every version: yours, then the product's."
+ },
+ "id": {
+  "message": "Its ID"
+ },
+ "version": {
+  "message": "This version"
+ },
+ "category": {
+  "message": "What kind"
+ },
+ "notSaid": {
+  "message": "(not said)"
+ },
+ "avatars": {
+  "message": "Avatars it fits"
+ },
+ "oneALine": {
+  "message": "(one a line)"
+ },
+ "needs": {
+  "message": "What it needs"
+ },
+ "needsHint": {
+  "message": "(shaders, tools, other assets: one a line)"
+ },
+ "saveIntro": {
+  "message": "Hoard's own checks, the same as when Hoard reads a manifest."
+ },
+ "checksOut": {
+  "message": "It checks out."
+ },
+ "save": {
+  "message": "Save asset-manifest.json"
+ },
+ "copy": {
+  "message": "Copy it"
+ },
+ "saved": {
+  "message": "Saved in your downloads. Put it at the top of the folder or zip you sell."
+ },
+ "copied": {
+  "message": "Copied."
+ },
+ "copyByHand": {
+  "message": "Select it and copy with Ctrl+C (Cmd+C on a Mac)."
+ },
+ "badge": {
+  "message": "Your product can show the Hoard Ready badge."
+ },
+ "badgeLink": {
+  "message": "Get it on Hoard's website"
+ },
+ "back": {
+  "message": "Back"
+ },
+ "next": {
+  "message": "Next"
+ },
+ "privacy": {
+  "message": "This extension reads only the page you click its button on, and sends nothing anywhere."
+ },
+ "zipTooBig": {
+  "message": "That zip can't be read here. Choose its folder instead."
+ },
+ "notZip": {
+  "message": "That isn't a zip."
+ },
+ "pId": {
+  "message": "Its ID: lower case letters, digits and -, in parts joined by dots, such as your-name.asset-name."
+ },
+ "pNoName": {
+  "message": "Give its name."
+ },
+ "pNoCreator": {
+  "message": "Give your name."
+ },
+ "pNoFiles": {
+  "message": "List its files."
+ },
+ "pVersion": {
+  "message": "Its version: letters, digits, dots, + and -, such as 2.4.0."
+ },
+ "pTooMany": {
+  "message": "At most 500 files."
+ },
+ "pPath": {
+  "message": "A file isn't a plain path from the top of the folder or zip (with /, no ..)."
+ },
+ "pTwice": {
+  "message": "A file is listed twice."
+ },
+ "pSelf": {
+  "message": "Don't list asset-manifest.json itself."
+ },
+ "pPicture": {
+  "message": "Its picture: a PNG, JPEG, WebP or GIF file's path in the asset."
+ },
+ "pTwoPages": {
+  "message": "Two pages on the same store: give one."
+ },
+ "filesCount": {
+  "message": "$CHOSEN$ of $ALL$ files listed.",
+  "placeholders": {
+   "chosen": {
+    "content": "$1"
+   },
+   "all": {
+    "content": "$2"
+   }
+  }
+ },
+ "versionFromPage": {
+  "message": "Found on the product's page: $V$. Check it's this version.",
+  "placeholders": {
+   "v": {
+    "content": "$1"
+   }
+  }
+ },
+ "versionFromFiles": {
+  "message": "Found in your files' names: $V$.",
+  "placeholders": {
+   "v": {
+    "content": "$1"
+   }
+  }
+ }
+}
