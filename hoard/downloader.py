@@ -110,6 +110,21 @@ def clean_manifest(data, store_dir: Path, trust_links: bool = True) -> tuple[dic
     return {**rest, "assets": kept}, dropped
 
 
+# Issue #474: how many of a store's downloads in a row may fail for want of a connection before Hoard looks whether the
+# store can be reached at all; when it can't, the sync stops reading that store (StoreUnreachable) and goes on to the
+# next, rather than trying every product left, each failing the same way, for hours.
+UNREACHABLE_AFTER = 3
+
+
+class StoreUnreachable(Exception):
+    """A store stopped answering partway through a sync (issue #474): failed downloads in a row, and its website then
+    couldn't be reached. Its failures so far stay in the report; cmd_sync says once that the store was stopped."""
+
+    def __init__(self, store: str, failed: int):
+        super().__init__(f"{store}: unreachable after {failed} failed downloads in a row")
+        self.store, self.failed = store, failed
+
+
 @dataclass
 class Report:
     """Tally of one sync: new, updated, skipped and failed items, printed as a summary at the end."""
@@ -133,6 +148,19 @@ class Report:
         self.failed.append(line)
         if name:
             self.failed_keys[tag_key(store, name)] = {"store": store.lower(), "why": why}
+        self.network_trouble(store, why)
+
+    def network_trouble(self, store: str, error) -> None:
+        """Count a failure of one of a store's products (issue #474): one that isn't for want of a connection starts
+        the count again. Every UNREACHABLE_AFTER in a row, Hoard looks whether the store can be reached at all, and
+        raises StoreUnreachable when it can't (a file of one product that won't come is no reason to stop)."""
+        store = store.lower()
+        if not any(code in str(error) for code in NETWORK_ERRORS):
+            self.offline[store] = 0
+            return
+        self.offline[store] = n = self.offline.get(store, 0) + 1
+        if n % UNREACHABLE_AFTER == 0 and store in STORE_HOSTS and not reachable(store):
+            raise StoreUnreachable(store, n)
 
     def saved(self, store: str, name: str, file: str, *also: str | None) -> None:
         """A file saved: its product, and the file as Check for updates names it, so only what came is taken off
@@ -141,7 +169,9 @@ class Report:
             if n:
                 self.got.add(tag_key(store, n))
                 self.got_files.add((tag_key(store, n), file))
+        self.offline[store.lower()] = 0   # (it answered: failures before this one aren't in a row)
     stores_done: list = field(default_factory=list)   # stores read to the end, without an error
+    offline: dict = field(default_factory=dict)   # each store's failures in a row for want of a connection (#474)
     retries: int = 2   # how many more times a failed file download is tried (Settings; see with_retries)
 
     def print(self) -> None:
@@ -2032,6 +2062,14 @@ def unreachable_message(store: str) -> str:
             "store may be down. Your downloads are unchanged; try again when you're connected.")
 
 
+def stopped_message(store: str, failed: int) -> str:
+    """What to tell you when a store stopped answering partway through a sync (issue #474)."""
+    host = STORE_HOSTS[store].replace("accounts.", "").replace("app.", "").replace("api.", "")
+    return (f"{STORES[store]['label']}: couldn't reach {host} partway through, after {failed} downloads in a row failed, "
+            "so the sync stopped reading it there. What it downloaded before then is kept, and the next sync tries "
+            "the rest again. You may be offline, or the store may be down.")
+
+
 def cmd_sync(cfg: dict, args) -> None:
     """Sync the chosen stores, then rebuild the catalog and print a summary, even after Ctrl+C."""
     root = root_dir(cfg)
@@ -2056,6 +2094,8 @@ def cmd_sync(cfg: dict, args) -> None:
             try:
                 syncers[store](cfg, root, args, report)
                 report.stores_done.append(store)
+            except StoreUnreachable as e:   # (said first, above the downloads that failed before it stopped)
+                report.failed.insert(0, stopped_message(store, e.failed))
             except SigninsUnprotected as e:
                 report.failed.append(str(e))
                 break
