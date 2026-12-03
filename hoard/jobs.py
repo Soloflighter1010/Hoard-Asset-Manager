@@ -1036,6 +1036,8 @@ class Jobs:
         self._set(task="add-local", message="Adding to Local")
         if what.get("depth"):
             return self._add_local_folders(what)
+        if what.get("dropped"):
+            return self._add_dropped(what["dropped"])
         try:
             rec = local.add(self.cfg, root_dir(self.cfg), what.get("path", ""), what.get("name", ""), what.get("creator", ""),
                             what.get("note", ""), bool(what.get("copy", True)), progress=self._quietly)
@@ -1102,6 +1104,48 @@ class Jobs:
             message += f" Couldn't be brought in: {'; '.join(done['refused'][:5])}" + (
                 f" and {len(done['refused']) - 5} more." if len(done["refused"]) > 5 else ".")
         self._set(message=message, partial=bool(done["refused"]) or None)
+
+    def _add_dropped(self, files: list) -> None:
+        """Issue #456: files dropped on Hoard's window, as the page sent them in (hoard/dropped.py), each added to Local
+        as a product of its own. Only a file in Hoard's staging folder is ever moved (a task read back from the queue
+        file names no other). Stop leaves the rest out, and deletes what was sent of them."""
+        from pathlib import Path
+        from .config import root_dir
+        from .downloader import build_catalog
+        from . import dropped, local
+        root = root_dir(self.cfg)
+        files = [f for f in files if isinstance(f, dict)] if isinstance(files, list) else []
+        added, left = [], []
+        try:
+            for n, f in enumerate(files, 1):
+                staged, label = Path(str(f.get("path") or "")), str(f.get("file") or "")
+                if not dropped.is_staged(root, staged):
+                    left.append(f"{label}: it isn't there any more. Drop it again.")
+                    continue
+                if self.stop.is_set():
+                    staged.unlink(missing_ok=True)
+                    left.append(f"{label}: stopped before it was added.")
+                    continue
+                self._set(message=f"Adding {n} of {len(files)} to Local: {label}")
+                page = f.get("page")
+                page = (str(page[0]), str(page[1])) if isinstance(page, list) and len(page) == 2 else None
+                try:
+                    rec = local.add_dropped(self.cfg, root, staged, label, str(f.get("name") or ""),
+                                            str(f.get("creator") or ""), str(f.get("note") or ""), page=page, catalog=False)
+                    added.append(rec["name"])
+                except ValueError as e:
+                    left.append(str(e))
+        finally:
+            if added:
+                build_catalog(self.cfg, root)
+        said = (f"Added {added[0]} to Local." if len(added) == 1 else
+                f"Added {plural(len(added), 'file')} to Local." if added else "Nothing was added to Local.")
+        if left:
+            said += f" Left out {len(left)}: " + " ".join(left[:5]) + ("…" if len(left) > 5 else "")
+        self._counted(added=len(added), left_out=len(left))
+        self._set(message=said, log=[f"Left out {x}" for x in left][-200:], partial=bool(left) and bool(added) or None,
+                  **({"error": said} if left and not added else {}))
+        self.on_download_done()
 
     def _add_local_folders(self, what: dict) -> None:
         """Issue #109: each folder some levels down in a folder of folders, added to Local as a package of its own."""

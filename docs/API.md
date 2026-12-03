@@ -55,6 +55,7 @@ are JSON objects with an `error` string. See the handler for action-specific fie
 | POST | `/api/link` | key | yes | — | object |
 | GET | `/api/loading` | key | no | — | object |
 | POST | `/api/local/add` | key | yes | `confirm: boolean`, `copy: any`, `creator: any`, `depth: any`, `folder: string`, `image: any`, `name: string`, `note: any`, `path: string` | object |
+| POST | `/api/local/drop` | key | yes | `action: string`, `at: integer`, `data: string`, `files: array`, `name: string`, `size: integer`, `token: string`, `tokens: array` | object |
 | POST | `/api/local/edit` | key | yes | `creator: any`, `folder: string`, `link: any`, `name: any`, `note: any` | object |
 | POST | `/api/local/from-page` | key | yes | `folder: string` | object |
 | POST | `/api/local/picture` | key | yes | `confirm: boolean`, `copy: any`, `creator: any`, `depth: any`, `folder: string`, `image: any`, `name: string`, `note: any`, `path: string` | object |
