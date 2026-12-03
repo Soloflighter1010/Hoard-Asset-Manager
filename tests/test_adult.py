@@ -13,6 +13,8 @@ from hoard import adult, config, library, server, sets, storage, wishlists
 from hoard.marks import MarkStore
 from hoard.tags import TagStore, tag_key
 
+REPO = Path(__file__).resolve().parent.parent
+
 try:
     from playwright.sync_api import sync_playwright
     with sync_playwright() as _pw:
@@ -99,6 +101,47 @@ class WhoSaysSo(IsolatedTestCase):
         self.assertEqual((store.keys("adult"), store.keys("not_adult")), (frozenset(), frozenset({BODY})))
         store.change("adult", {BODY}, True)
         self.assertEqual((store.keys("adult"), store.keys("not_adult")), (frozenset({BODY}), frozenset()))
+
+
+class TheListedWords(unittest.TestCase):
+    """The List of Dirty, Naughty, Obscene, and Otherwise Bad Words (LDNOOBW, CC BY 4.0), as Hoard takes it: its entries
+    that say a product is for adults, in names and tags, and not those with an everyday meaning in a product's name."""
+
+    def test_the_table_is_what_the_lists_and_the_script_say(self):
+        import sys
+        sys.path.insert(0, str(REPO / "scripts"))
+        import build_adult_words as build
+        self.assertEqual(build.main([]), 0, "run python3 scripts/build_adult_words.py --write")
+        for lang, left_out in build.NOT_ADULT.items():   # (each one left out is one of the list's: no misspelling)
+            self.assertEqual(left_out - set(build.entries(lang)), set(), lang)
+        self.assertEqual(len(build.languages()), 28)
+        self.assertIn("Attribution 4.0 International", (REPO / "hoard" / "ldnoobw-LICENSE.txt").read_text("utf-8"))
+        self.assertEqual((REPO / "hoard" / "ldnoobw-LICENSE.txt").read_bytes(), (REPO / "third_party" / "ldnoobw" / "LICENSE").read_bytes())
+
+    def test_names_that_say_so(self):
+        for name in ("Hentai Pose Pack", "BDSM Harness", "Shibari Rope Set", "Big  Tits body edit", "ふたなり化パッチ",
+                     "巨根 Body", "중년 섹스 의상", "色情 衣服", "Gangbang poses", "Ｈｅｎｔａｉ"):
+            with self.subTest(name=name):
+                self.assertTrue(adult.by_name(name))
+
+    def test_names_that_dont(self):
+        """Words the lists have that a product's name uses for something else, or inside other words."""
+        for name in ("Display Plate ディスプレイプレート", "Etching エッチング texture", "Size S & M Hoodie", "Big Black Boots",
+                     "Nude Lipstick", "Gothic Lolita Dress", "Sexy Bunny Suit", "Turtle 乌龟头 hat", "Unisex Hoodie",
+                     "Fan Edition", "Trio Pack", "Cocktail Glass", "Analog Watch", "Tied Up Hair", "Escort Uniform",
+                     "Hair 스와핑 pack", "おっぱい Edit", "Kinky Curls hair", "Shota avatar base", "女の子 Outfit", "グロー glow",
+                     "裸足 Barefoot", "Butt physics", "Grape グレイプ"):
+            with self.subTest(name=name):
+                self.assertFalse(adult.by_name(name))
+
+    def test_tags(self):
+        """Every language's words as a whole tag (a creator's or yours), but everyday ones."""
+        for tag in ("hentai", "muschi", "Bondage", "ポルノ", "섹스"):
+            with self.subTest(tag=tag):
+                self.assertTrue(adult.by_tags([tag]))
+        for tag in ("satan", "fan", "trio", "poot", "muts", "pesce", "lolita", "nude", "sexy", "sm", "xx"):
+            with self.subTest(tag=tag):
+                self.assertFalse(adult.by_tags([tag]))
 
 
 class ReadFromTheStores(IsolatedTestCase):

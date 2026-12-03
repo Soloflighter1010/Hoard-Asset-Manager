@@ -8,7 +8,8 @@ A product is for adults when, in this order:
 - its store said so when Hoard read it: a library item's or a wishlist product's "adult" (Booth's is_adult, Jinxxy's
   content warnings Suggestive or Explicit, an R-18 or NSFW badge on a wishlist's card).
 - its creator's tags, your own tags or its name say so: R-18, NSFW, 18+ and the words creators commonly use for it,
-  in English, Japanese and Korean (TAGS, IN_A_NAME; issue #449), so a product named that way is marked as it's read.
+  in English, Japanese and Korean (TAGS, IN_A_NAME; issue #449), and the List of Dirty, Naughty, Obscene, and Otherwise
+  Bad Words' that say it (LISTED: hoard/adult_words.py), so a product named that way is marked as it's read.
   Words that only look adult are left out: "adult" or "mature" alone (an avatar that looks grown up), "sexy", nude
   (a colour), lingerie and swimwear, R-15, and "NSFW非対応", "no NSFW" and the like (NOT_ADULT).
 
@@ -22,6 +23,8 @@ from __future__ import annotations
 
 import re
 import unicodedata
+
+from .adult_words import JOINED_UP, TAGS_ONLY, WHOLE_WORDS
 
 # Tags, as Hoard keeps them (tags.clean_tag: lower case, most punctuation gone), that say a product is for adults.
 # "18" alone isn't one (clean_tag takes the + from "18+", and 18 is many things), and neither is "adult" alone, which
@@ -45,6 +48,14 @@ IN_A_NAME = re.compile(r"(?<![a-z0-9])(?:r[-\s]?18g?|nsfw|18\+|adults?[-\s]only|
 # ...unless it's said the other way: "NSFW非対応" (no NSFW version), "No NSFW", "non-R18", "NSFW 미지원" and the like.
 NOT_ADULT = re.compile(r"(?<![a-z0-9])(?:non|no|not|without)[-\s]?(?:nsfw|r[-\s]?18)(?![a-z0-9])"
                        r"|(?:nsfw|r[-\s]?18)[-\s]?(?:free(?![a-z0-9])|非対応|なし|無し|不可|미지원|없음)|非(?:nsfw|r[-\s]?18)", re.I)
+# ...and the List of Dirty, Naughty, Obscene, and Otherwise Bad Words' (LDNOOBW, CC BY 4.0: hoard/adult_words.py, which
+# scripts/build_adult_words.py writes from it, taking only the entries that say a product is for adults): English as
+# whole words, Japanese, Korean and Chinese anywhere in a name, every language as a tag.
+_FORM = lambda w: re.sub(r"\s+", " ", unicodedata.normalize("NFKC", w).lower()).strip()  # noqa: E731
+LISTED = frozenset(_FORM(w) for w in (*WHOLE_WORDS, *JOINED_UP, *TAGS_ONLY))
+_LISTED_IN_A_NAME = re.compile(
+    r"(?<![a-z0-9])(?:" + "|".join(re.escape(w).replace(r"\ ", r"[\s_-]+") for w in sorted(WHOLE_WORDS, key=len, reverse=True))
+    + r")(?![a-z0-9])|" + "|".join(re.escape(w) for w in sorted(JOINED_UP, key=len, reverse=True)))
 # A store's own word for it in a page's data, as a flag that's on (a page Hoard can't read the product's data from).
 FLAG_ON_A_PAGE = re.compile(r'\\?"(?:nsfw|is_nsfw|isNsfw|is_adult|isAdult|adult|mature|is_mature)\\?"\s*:\s*true\b')
 # Jinxxy rates a product by its content warnings, its "restrictions": Suggestive (suggestive poses, lingerie,
@@ -57,7 +68,7 @@ _PUBLIC_PRODUCT = re.compile(r'\{\s*"__typename"\s*:\s*"PublicProduct"')
 
 def by_tags(tags) -> bool:
     """Whether one of these tags says a product is for adults."""
-    return any(isinstance(t, str) and t.strip().lower() in TAGS for t in tags or ())
+    return any(isinstance(t, str) and (t.strip().lower() in TAGS or _FORM(t) in LISTED) for t in tags or ())
 
 
 def by_name(name) -> bool:
@@ -65,7 +76,7 @@ def by_name(name) -> bool:
     if not isinstance(name, str):
         return False
     text = NOT_ADULT.sub(" ", unicodedata.normalize("NFKC", name))
-    return bool(IN_A_NAME.search(text))
+    return bool(IN_A_NAME.search(text) or _LISTED_IN_A_NAME.search(text.lower()))
 
 
 def jinxxy_rated(restrictions) -> bool | None:
