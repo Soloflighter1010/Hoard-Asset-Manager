@@ -31,8 +31,6 @@ from .storage import read_document as read_json_file, archive_document as set_as
 
 TAG_MAX_LENGTH = 40
 
-# What a tag is about (issue #157): a few kinds, so the filters can group them and Mix and match knows avatars from
-# clothes. A tag has one, or none.
 # The kinds a tag could be given before issue #440 (as issue #157 listed them). Tags have none now: what a product is
 # is its type (PRODUCT_TYPES), and a kind kept from before is carried over to its products' types (carry_kinds)
 TAG_TYPES = ("avatar", "world", "clothing", "gimmick", "script", "texture", "other")
@@ -384,7 +382,7 @@ class TagStore:
                 if key in data["types"] or len(data["types"]) >= TAG_LIMITS["tagged_items"]:
                     continue
                 kinds = {(data["tags"].get(t) or {}).get("type") for t in self.tags_for(data, key, products.get(key, ""), matcher)}
-                # (in the types' own order, as the Library took it: a hoodie tagged Clothing and Avatar is clothing)
+                # (in the types' own order, as the Library took it: one tagged both Avatar and Clothing is an avatar)
                 kind = next((k for k in PRODUCT_TYPES if k in kinds and k != "other"), None)
                 if kind:
                     data["types"][key] = kind
