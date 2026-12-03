@@ -2917,5 +2917,12 @@
  "Show product tags": "상품 태그 보기",
  "Rename folder...": "폴더 이름 바꾸기...",
  "Take its projects out": "프로젝트를 폴더에서 빼기",
- "Rename the folder": "폴더 이름 바꾸기"
+ "Rename the folder": "폴더 이름 바꾸기",
+ "To paste in a chat, with the set's name and when the link stops working:": "채팅에 붙여 넣을, 세트 이름과 링크 기한이 든 메시지:",
+ "Copied a message for Discord: paste it there.": "Discord용 메시지를 복사했어요. 거기에 붙여 넣으세요.",
+ "Copied a message: paste it where you share the set.": "메시지를 복사했어요. 세트를 공유할 곳에 붙여 넣으세요.",
+ "This link works until {0} ({1}).": "이 링크는 {0}({1})까지 쓸 수 있어요.",
+ "This link works until {0}.": "이 링크는 {0}까지 쓸 수 있어요.",
+ "Copy a message for Discord": "Discord용 메시지 복사",
+ "Copy a message": "메시지 복사"
 }

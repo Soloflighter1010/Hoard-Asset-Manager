@@ -2917,5 +2917,12 @@
  "Show product tags": "商品のタグを表示",
  "Rename folder...": "フォルダーの名前を変更...",
  "Take its projects out": "プロジェクトをフォルダーから出す",
- "Rename the folder": "フォルダーの名前を変更"
+ "Rename the folder": "フォルダーの名前を変更",
+ "To paste in a chat, with the set's name and when the link stops working:": "チャットに貼り付ける、セットの名前とリンクの期限つきのメッセージ:",
+ "Copied a message for Discord: paste it there.": "Discord用のメッセージをコピーしました。そこに貼り付けてください。",
+ "Copied a message: paste it where you share the set.": "メッセージをコピーしました。セットを共有する場所に貼り付けてください。",
+ "This link works until {0} ({1}).": "このリンクは{0}({1})まで使えます。",
+ "This link works until {0}.": "このリンクは{0}まで使えます。",
+ "Copy a message for Discord": "Discord用のメッセージをコピー",
+ "Copy a message": "メッセージをコピー"
 }
