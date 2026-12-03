@@ -1,5 +1,29 @@
 # Changelog
 
+## 5.2.2
+
+Hoard 5.2.2 fixes 5.2.1 taking your Jinxxy products off your library list the next time it started, and can bring
+them back from a backup. Everything else is as in 5.2.1.
+
+### Jinxxy
+
+- **5.2.1 removed your Jinxxy list when Hoard started again.** Its first start deleted Hoard's saved Jinxxy sign-in,
+  as planned. On the next start, an older check (for a sign-in folder deleted by hand, issue #31) took that for a
+  sign-out and removed every Jinxxy product from the library list, with the pictures Hoard had saved for them. Your
+  downloaded files weren't touched. 5.2.2 never removes the list of a store Hoard no longer reaches.
+- **Bring back from a backup…**, on Jinxxy's row in **Stores**: pick a Hoard backup made before, and Hoard puts its
+  Jinxxy products back. It says how many there are and asks first. What's listed now stays as it is, and nothing else
+  in the backup is used (your settings, tags and sets stay as they are). Each product you downloaded gets its picture
+  from its folder in your downloads, since Hoard can't fetch pictures from Jinxxy. See
+  [Jinxxy](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/Stores#jinxxy).
+
+### Installing
+
+- The Windows installer and the Mac's disk image show Hoard's license (MIT: as is, without warranty), and go on only
+  once you accept it.
+- The README says what changed for Jinxxy, how to get your list back, how to make and restore backups, and that Hoard's
+  authors aren't liable for what a store does to your account ([TERMS.md](TERMS.md)).
+
 ## 5.2.1
 
 Hoard 5.2.1 stops reaching Jinxxy altogether. Jinxxy doesn't allow apps to sign in to, read or download from its customers' accounts, so Hoard no longer does, in any way and with no setting to turn it back on. Everything else is as in 5.2.0.
