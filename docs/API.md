@@ -116,6 +116,7 @@ are JSON objects with an `error` string. See the handler for action-specific fie
 | GET | `/api/vpm` | key | no | — | object |
 | GET | `/api/vpm/about` | key | no | — | object |
 | POST | `/api/vpm/add-project` | key | yes | — | object |
+| POST | `/api/vpm/add-projects` | key | yes | — | object |
 | POST | `/api/vpm/apply` | key | yes | — | object |
 | POST | `/api/vpm/auto-update` | key | yes | `path: string`, `mode: string` | object |
 | POST | `/api/vpm/backup` | key | yes | — | object |
@@ -128,6 +129,7 @@ are JSON objects with an `error` string. See the handler for action-specific fie
 | POST | `/api/vpm/create` | key | yes | — | object |
 | POST | `/api/vpm/delete-project` | key | yes | — | object |
 | POST | `/api/vpm/favorite` | key | yes | — | object |
+| POST | `/api/vpm/find-projects` | key | no | — | object |
 | POST | `/api/vpm/from-backup` | key | yes | `backup: string`, `name: string`, `location: string` | object |
 | GET | `/api/vpm/git` | key | no | — | object |
 | POST | `/api/vpm/git/abort` | key | yes | — | object |

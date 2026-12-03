@@ -2884,5 +2884,22 @@
  "Hoard no longer reads or downloads from {0}. Download it on {0} in your own browser, and add its files to Local.": "Hoard는 이제 {0}에서 읽거나 다운로드하지 않아요. 평소 쓰는 브라우저로 {0}에서 다운로드한 다음 그 파일을 로컬에 추가하세요.",
  "Hoard no longer checks {0} for updates or downloads its files. Download a newer version on {0} in your own browser, and add its files to Local.": "Hoard는 이제 {0}의 업데이트를 확인하거나 파일을 다운로드하지 않아요. 평소 쓰는 브라우저로 {0}에서 새 버전을 다운로드한 다음 그 파일을 로컬에 추가하세요.",
  "Jinxxy doesn't allow apps to sign in to, read or download from its customers' accounts, so Hoard no longer does (5.2.1). What you have from Jinxxy stays in your library. Download new purchases on jinxxy.com in your own browser, and add their files to Local.": "Jinxxy는 앱이 고객의 계정에 로그인하거나 읽거나 다운로드하는 것을 허용하지 않아서, Hoard는 이제 그렇게 하지 않아요(5.2.1). Jinxxy에서 받은 것은 라이브러리에 그대로 남아요. 새로 산 것은 평소 쓰는 브라우저로 jinxxy.com에서 다운로드한 다음 그 파일을 로컬에 추가하세요.",
- "Show product tags": "상품 태그 보기"
+ "Show product tags": "상품 태그 보기",
+ "The project's folder, or a folder of projects (its full path)": "프로젝트 폴더, 또는 프로젝트가 든 폴더(전체 경로)",
+ "A project you have, or a folder of them to add at once": "가지고 있는 프로젝트, 또는 한꺼번에 추가할 프로젝트가 든 폴더",
+ "There are no Unity projects in that folder, or in the folders in it.": "그 폴더에도, 그 안의 폴더에도 Unity 프로젝트가 없어요.",
+ "Add the project in {0}?": "{0}에 있는 프로젝트를 추가할까요?",
+ "Add the projects in {0}?": "{0}에 있는 프로젝트들을 추가할까요?",
+ "It's in the list already.": "이미 목록에 있어요.",
+ "Each of them is in the list already.": "모두 이미 목록에 있어요.",
+ "In the list already": "이미 목록에 있는 것",
+ "1 folder in it isn't a Unity project, and has none in it.": "안의 폴더 1개는 Unity 프로젝트가 아니고, 그 안에도 없어요.",
+ "{0} folders in it aren't Unity projects, and have none in them.": "안의 폴더 {0}개는 Unity 프로젝트가 아니고, 그 안에도 없어요.",
+ "Hoard stopped looking after 2,000 folders: choose a folder with fewer in it to find the rest.": "Hoard가 폴더 2,000개를 본 뒤 찾기를 멈췄어요. 나머지를 찾으려면 안에 든 것이 적은 폴더를 고르세요.",
+ "Added 1 project to the list.": "프로젝트 1개를 목록에 추가했어요.",
+ "Added {0} projects to the list.": "프로젝트 {0}개를 목록에 추가했어요.",
+ "1 was in the list already.": "1개는 이미 목록에 있었어요.",
+ "{0} were in the list already.": "{0}개는 이미 목록에 있었어요.",
+ "That folder isn't there.": "그 폴더가 없어요.",
+ "Choose the projects to add.": "추가할 프로젝트를 고르세요."
 }

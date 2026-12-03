@@ -2884,5 +2884,22 @@
  "Hoard no longer reads or downloads from {0}. Download it on {0} in your own browser, and add its files to Local.": "Hoardは{0}からの読み込みやダウンロードを行わなくなりました。いつものブラウザで{0}からダウンロードし、そのファイルをローカルに追加してください。",
  "Hoard no longer checks {0} for updates or downloads its files. Download a newer version on {0} in your own browser, and add its files to Local.": "Hoardは{0}のアップデートの確認やファイルのダウンロードを行わなくなりました。いつものブラウザで{0}から新しいバージョンをダウンロードし、そのファイルをローカルに追加してください。",
  "Jinxxy doesn't allow apps to sign in to, read or download from its customers' accounts, so Hoard no longer does (5.2.1). What you have from Jinxxy stays in your library. Download new purchases on jinxxy.com in your own browser, and add their files to Local.": "Jinxxyは、アプリがお客様のアカウントにサインインしたり、読み込んだり、ダウンロードしたりすることを認めていないため、Hoardはこれらを行わなくなりました(5.2.1)。Jinxxyで手に入れたものはライブラリーに残ります。新しく購入したものは、いつものブラウザでjinxxy.comからダウンロードし、そのファイルをローカルに追加してください。",
- "Show product tags": "商品のタグを表示"
+ "Show product tags": "商品のタグを表示",
+ "The project's folder, or a folder of projects (its full path)": "プロジェクトのフォルダー、またはプロジェクトの入ったフォルダー(フルパス)",
+ "A project you have, or a folder of them to add at once": "手元のプロジェクト、またはまとめて追加するプロジェクトの入ったフォルダー",
+ "There are no Unity projects in that folder, or in the folders in it.": "そのフォルダーにも、その中のフォルダーにも、Unityプロジェクトはありません。",
+ "Add the project in {0}?": "{0}にあるプロジェクトを追加しますか?",
+ "Add the projects in {0}?": "{0}にあるプロジェクトを追加しますか?",
+ "It's in the list already.": "すでに一覧にあります。",
+ "Each of them is in the list already.": "どれもすでに一覧にあります。",
+ "In the list already": "一覧にあるもの",
+ "1 folder in it isn't a Unity project, and has none in it.": "中の1個のフォルダーはUnityプロジェクトではなく、中にもありません。",
+ "{0} folders in it aren't Unity projects, and have none in them.": "中の{0}個のフォルダーはUnityプロジェクトではなく、中にもありません。",
+ "Hoard stopped looking after 2,000 folders: choose a folder with fewer in it to find the rest.": "Hoardは2,000個のフォルダーを見たところで探すのをやめました。残りを見つけるには、中身の少ないフォルダーを選んでください。",
+ "Added 1 project to the list.": "1個のプロジェクトを一覧に追加しました。",
+ "Added {0} projects to the list.": "{0}個のプロジェクトを一覧に追加しました。",
+ "1 was in the list already.": "1個はすでに一覧にありました。",
+ "{0} were in the list already.": "{0}個はすでに一覧にありました。",
+ "That folder isn't there.": "そのフォルダーはありません。",
+ "Choose the projects to add.": "追加するプロジェクトを選んでください。"
 }
