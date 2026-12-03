@@ -2918,6 +2918,8 @@
  "Rename folder...": "フォルダーの名前を変更...",
  "Take its projects out": "プロジェクトをフォルダーから出す",
  "Rename the folder": "フォルダーの名前を変更",
+ "about {0} left": "残り約{0}",
+ "almost done": "まもなく完了",
  "Adding a shared set": "共有されたセットを追加中",
  "Opening the short link...": "短縮リンクを開いています...",
  "Reading the set, and adding its products...": "セットを読み込み、商品を追加しています...",
