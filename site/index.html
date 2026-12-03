@@ -321,23 +321,28 @@
         <article data-os="windows">
           <h3>Windows</h3>
           <p>Windows 10 or 11. Installs for you only, with no administrator prompt, and updates itself.</p>
-          <a class="button primary" data-file="Hoard-Setup-" href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases/latest">Download the installer</a>
+          <a class="button primary" data-file="-windows-setup.exe" href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases/latest">Download the installer</a>
           <p class="small">Code-signed. Windows may still say it "protected your PC" while Hoard earns Microsoft's trust:
             choose <strong>More info</strong> (the publisher shows as Hoard's maintainer), then <strong>Run anyway</strong>.</p>
         </article>
         <article data-os="mac">
           <h3>macOS</h3>
-          <p>macOS 11 or newer. A package for your Mac's chip; Hoard goes in Applications.</p>
-          <a class="button primary" data-file="-macos-apple-silicon.pkg" href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases/latest">Apple Silicon (M1 and newer)</a>
-          <a class="button" data-file="-macos-intel.pkg" href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases/latest">Intel</a>
+          <p>macOS 11 or newer. A disk image for your Mac's chip: open it and drag Hoard to Applications.</p>
+          <a class="button primary" data-file="-macos-apple-silicon.dmg" href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases/latest">Apple Silicon (M1 and newer)</a>
+          <a class="button" data-file="-macos-intel.dmg" href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases/latest">Intel</a>
           <p class="small">It isn't signed by Apple yet: open it, choose <strong>Done</strong>, then <strong>System
             Settings › Privacy &amp; Security › Open Anyway</strong>.</p>
         </article>
         <article data-os="linux">
           <h3>Linux</h3>
-          <p>A Flatpak for x86_64. Open it with your software centre, or <code>flatpak install --user</code> it.</p>
-          <a class="button primary" data-file="-linux-x86_64.flatpak" href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases/latest">Download the Flatpak</a>
-          <p class="small">Uses the GNOME runtime from <a href="https://flathub.org/setup">Flathub</a>.</p>
+          <p>For x86_64, three ways. The AppImage runs on most systems and updates itself: make it executable, then
+            open it.</p>
+          <a class="button primary" data-file="-linux-x86_64.AppImage" href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases/latest">Download the AppImage</a>
+          <a class="button" data-file="-linux-amd64.deb" href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases/latest">Debian, Ubuntu (.deb)</a>
+          <a class="button" data-file="-linux-x86_64.flatpak" href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases/latest">Flatpak</a>
+          <p class="small">The .deb: open it with your software centre, or <code>sudo apt install ./</code> it. The
+            Flatpak: <code>flatpak install --user</code> it (it uses the GNOME runtime from
+            <a href="https://flathub.org/setup">Flathub</a>). <a href="docs/Installing-Hoard.html#linux">Which one?</a></p>
         </article>
       </div>
       <p class="small">Every file is built on GitHub from this project's code, with a signed record of how, and checked
