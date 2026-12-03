@@ -266,7 +266,7 @@ const slotHTML = a => {
   const n = stackSize.get(a.key) || 0, wrapped = isWrapped(a), store = label(a.store);
   const [status, statusKind] = onDisk(a) ? (a.update ? ["Update", "upd"] : ["Downloaded", "ok"])
     : !downloadable(a.store) ? ["Listed", ""] : a.new ? ["New", "new"] : ["Not downloaded yet", ""];
-  return productTile(a, { key: "key", id: a.key, current: a.key === openKey, store: a.store, storeName: store,
+  return productTile(a, { key: "key", id: a.key, current: a.key === openKey, store: a.store, storeName: store, tags: setTags(a),
     src: a.thumbnail ? keyed("/thumb/" + encodeURIComponent(a.key)) : "", count: n, wrapped, downloaded: onDisk(a),
     others: n > 1 ? [...a.also_in, ...(stackStores.get(a.key) || [])] : a.also_in,
     description: [tr("{0}, by {1}, from {2}", a.name, a.creator, store), n > 1 && tr("{0} copies: choose to see them all", n),
@@ -902,9 +902,14 @@ function setupPicked(st, s) {
 }
 // The setup assistant's steps (Payhip's, notifications and closing only when they apply).
 const setupSteps = () => ["language", "access", "look", "welcome", "browser", "stores",
-  ...(SETUP.st && SETUP.st.stores.payhip.enabled ? ["payhip"] : []), "signin", "folder",
-  ...(SETUP.st && (SETUP.st.apprise || {}).available ? ["notifications"] : []),   // (issue #288: Apprise, where it's installed)
+  ...(SETUP.st && SETUP.st.stores.payhip.enabled ? ["payhip"] : []), "signin", "folder", "features",   // (#439)
+  // (issue #288: Apprise, where it's installed, and Notifications on: #439's step can turn it off)
+  ...(SETUP.st && (SETUP.st.apprise || {}).available && setupFeatureOn("notifications") ? ["notifications"] : []),
   ...(DATA.can_background ? ["closing"] : []), "done"];   // (Hoard's own window: in a browser, closing is the browser's)
+// Whether a part of Hoard is on, as the setup assistant's features step has it so far (#439): what you chose there
+// (not saved until you go on from it), else what Hoard has.
+const setupFeatureOn = key => SETUP.features ? SETUP.features[key] !== false && (!featureNeeds(key) || setupFeatureOn(featureNeeds(key)))
+                                             : featureOn(key);
 // What the setup assistant needs to know (the stores, the browser, the folders...).
 async function setupStatus() {
   SETUP.st = await (await api("/api/setup", { cache: "no-store" })).json();
@@ -914,7 +919,7 @@ async function setupStatus() {
 async function openSetup() {
   try { await setupStatus(); } catch (e) { toast("Hoard isn't running. Open it again."); return; }
   closeSettings(); openStores(false); openTagPanel(false);
-  SETUP.step = 0; SETUP.picked = false;
+  SETUP.step = 0; SETUP.picked = false; SETUP.features = null;
   try {   // back after choosing a language (the page comes again in it): on to the next step
     const at = setupSteps().indexOf(sessionStorage.getItem("hoard-setup-step"));
     if (at > 0) SETUP.step = at;
@@ -1013,6 +1018,11 @@ const SETUP_VIEWS = {
     <p class="muted">There's more, and you can change these later, in Settings, under Appearance and Accessibility.</p>`;
   },
   // how Hoard lays everything out (issue #159): shown as it's chosen, and saved at once
+  // the parts of Hoard you'll use (issue #439): presets, or each one's switch, drawn in Svelte (HoardUI.setup)
+  features: () => `<h2 id="setupTitle">What will you use Hoard for?</h2>
+    <p>Choose a preset, or turn each part on or off. A part that's off leaves the menus and pages; nothing it keeps is deleted, and turning it on again brings it all back.</p>
+    <div id="setupFeatures"></div>
+    <p class="muted">You can change these later in Settings, under Features.</p>`,
   look: () => `<h2 id="setupTitle">Choose a style</h2>
     <p>How Hoard lays out your library, downloads and everything else. You see each one as you choose it.</p>
     <div class="style-choices" role="radiogroup" aria-labelledby="setupTitle">${styleChoices("setupStyle", (DATA.display || {}).style)}</div>
@@ -1113,6 +1123,11 @@ function pollSetup(onDone, show) {
   }, 1000);
 }
 const SETUP_WIRES = {
+  // the features step, in Svelte: what's chosen is kept until you go on (setupSave), as Next's steps follow it
+  features: () => HoardUI.setup.features($("#setupFeatures"), {
+    features: featureList(), on: SETUP.features || UI.features || {}, tr,
+    change: next => { SETUP.features = next; $("#setupSteps").innerHTML = setupSteps().map((_, i) =>
+      `<span class="${i <= SETUP.step ? "done" : ""}"></span>`).join(""); } }),   // (a step more or less: Notifications)
   look: () => {
     viewListen("library", $("#setupBody .style-choices"), "change", async e => {
       const r = await apiPost("/api/settings", { display: { style: e.target.value } });
@@ -1254,6 +1269,16 @@ async function setupSave(name) {   // what leaving a step saves; false keeps you
     location.reload();
     return false;
   }
+  if (name === "features") {   // (issue #439: as Settings' Features saves them, each part turned on or off)
+    if (!SETUP.features) return true;
+    const next = Object.fromEntries(featureList().map(f => [f.key, SETUP.features[f.key] !== false]));
+    if (featureList().every(f => ((UI.features || {})[f.key] !== false) === next[f.key])) return true;
+    uiSave({ features: next });
+    uiFlush();   // (saved now: what comes next, the steps after and the first read, has them)
+    applyFeatures();
+    load(false, true);
+    return true;
+  }
   if (name === "stores") {
     body = { stores: {} };
     for (const c of document.querySelectorAll("#setupBody [data-pick]")) body.stores[c.dataset.pick] = { enabled: c.checked };
@@ -1370,7 +1395,8 @@ function renderViews() {
     : state.view === "removed" ? `<p>Removed items stay out of your library, even after a refresh. Restore them, or delete them from Hoard for good. Their downloaded files stay on disk unless you choose <b>Delete downloaded files</b>.</p>`
     : state.view === "hidden" ? `<p>Hidden items only show here, and only in this browser while it's unlocked. It's a privacy screen for Hoard, not encryption.</p>
         <button class="ghost sm" data-privacy="lock">Lock now</button><button class="ghost sm" data-privacy="change">Change PIN</button>
-        <button class="ghost sm" data-privacy="phrase">${(DATA.privacy || {}).recovery_set ? "New recovery phrase" : "Create a recovery phrase"}</button>` : "";
+        <button class="ghost sm" data-privacy="phrase">${(DATA.privacy || {}).recovery_set ? "New recovery phrase" : "Create a recovery phrase"}</button>` +
+        (adultToHide().length ? `<button class="ghost sm" data-privacy="adult">Bring in all 18+ products</button>` : "") : "";   // (issue #450)
   if (selecting()) markSelected();   // (the selection's actions follow the view)
 }
 // A product's buttons to archive, hide or remove it, or undo that.
@@ -1570,6 +1596,7 @@ function wirePrivacy() {
       if (open && open.mark === "hidden") forgetDetail();   // straight away, before the server answers
       await apiPost("/api/lock"); state.view = "library"; await load(); toast("Hidden items locked.");
     }
+    else if (b.dataset.privacy === "adult") await hideAllAdult();   // (every product marked 18+, into Hidden: issue #450)
     else if (b.dataset.privacy === "phrase") {
       if ((DATA.privacy || {}).recovery_set && !await ask("Make a new recovery phrase? The old words will stop working.", "Make a new phrase", true)) return;
       await newPhrase(); await load();

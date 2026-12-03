@@ -134,6 +134,8 @@ function productTile(a, model) {
       productElement("span", { class: "rm-store" }, productElement("span", { class: `dot ${model.store}` }), model.storeName),
       productElement("span", { class: `rm-state ${model.statusKind || ""}` }, model.status),
       productElement("span", { class: "rm-when" }, model.added)));
+  if (model.tags && model.tags.length)   // (in an open set, with Show product tags: issue #469)
+    button.append(productElement("span", { class: "tile-tags", translate: "no" }, ...model.tags.slice(0, 12).map(t => productElement("span", {}, t))));
   return button;
 }
 // Make a change that lays the grid out again (the details opening or closing changes how many tiles fit a row), then

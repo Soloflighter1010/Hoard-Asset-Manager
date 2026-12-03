@@ -1212,6 +1212,39 @@ class DiskSpace(IsolatedTestCase):
         self.assertTrue((self.root / "Booth" / "Kitsu Studio" / "Rusk" / "rusk.unitypackage").exists())
         page.close()
 
+    def test_one_file_deleted_and_downloaded_again(self):
+        """Issue #445: one of a download's files, deleted by itself from its details: the rest stays downloaded, and
+        the file is listed under Left out, from where Download asks for just it."""
+        page = self.browser.new_page()
+        goto(page, self.srv.entry_url())
+        page.get_by_text("Tiny Hat").first.wait_for()
+        page.click("nav.apptabs a[href='/downloads']")
+        page.wait_for_url("**/downloads**")
+        page.locator(".slot", has_text="Rusk Bundle").click()
+        row = page.locator("#detail ul.files:not(.left-out) li", has_text="extra.zip")
+        row.locator('[data-act="delete-file"]').click()
+        page.wait_for_function("() => document.querySelector('#askDialog').open")
+        self.assertIn("Delete extra.zip?", page.locator("#askDialog").inner_text())
+        page.click("#askDialog button.danger")
+        page.locator(".toast", has_text="Deleted extra.zip").wait_for()
+        folder = self.root / "Gumroad" / "Kitsu Studio" / "Rusk Bundle"
+        self.assertFalse((folder / "extra.zip").exists())
+        self.assertTrue((folder / "bundle.unitypackage").exists(), "the rest stays")
+        left = page.locator("#detail ul.left-out li")
+        left.first.wait_for()
+        self.assertEqual(left.all_inner_texts()[0].split("\n")[0], "extra.zip")
+        self.assertEqual(page.locator("#detail ul.files:not(.left-out) li").count(), 1, "one file downloaded")
+        key = page.evaluate("() => DATA.assets.find(a => a.name === 'Rusk Bundle').tag_key")
+        self.assertEqual(downloader.remembered_files(self.srv.cfg).get(key), {"extra.zip"}, "left out from now on")
+        asked = []
+        page.route("**/api/download", lambda route: (asked.append(route.request.post_data_json),
+                                                     route.fulfill(status=400, content_type="application/json", body='{"error": "Not now."}')))
+        left.first.locator('[data-act="get-file"]').click()
+        page.locator(".toast", has_text="Not now.").wait_for()
+        self.assertEqual(asked[0]["keys"], [key])
+        self.assertEqual(asked[0]["files"], {key: {"shown": ["extra.zip"], "chosen": ["extra.zip"]}}, "just it, chosen")
+        page.close()
+
 
 class StackingAcrossStores(IsolatedTestCase):
     """One product bought on two stores is one tile, in the Library and in Downloads: by the same name and creator,
@@ -2700,6 +2733,58 @@ class SetupAssistant(IsolatedTestCase):
             self.assertTrue(page.locator('input[name="setupClose"][value="quit"]').is_checked(), "and shown as chosen")
             browser.close()
 
+    def test_the_parts_of_hoard_you_use(self):
+        """Issue #439: a step chooses the parts of Hoard you'll use: a preset (Avatar creator, World creator, Just my
+        library, Everything) that says what it turns on, or each part's switch; Products for adults is its own choice,
+        which no preset changes. Going on saves them, and Settings' Features shows the same."""
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        srv = server.AppServer(("127.0.0.1", 0), {**config.load_config(), "root": tmp.name, "setup_done": True}, lan=False)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        self.addCleanup(srv.server_close)
+        self.addCleanup(srv.shutdown)
+        with sync_playwright() as p, mock.patch.object(server, "save_config"):
+            browser = p.chromium.launch()
+            page = browser.new_page()
+            errors = []
+            page.on("pageerror", lambda e: errors.append(str(e)))
+            goto(page, srv.entry_url())
+            page.wait_for_function("() => DATA && DATA.version")
+            page.evaluate("openSetup().then(() => { SETUP.step = setupSteps().indexOf('features'); renderSetup(); })")
+            page.locator("#setupTitle", has_text="What will you use Hoard for?").wait_for()
+            presets = page.locator("[data-preset]")
+            self.assertIn("Avatar creator", presets.first.inner_text())
+            self.assertIn("your Unity projects", presets.first.inner_text(), "each says what it turns on")
+            self.assertEqual([x.get_attribute("data-preset") for x in presets.all()], ["avatar", "world", "library", "everything"])
+            self.assertTrue(page.is_checked('[data-preset="everything"] input'), "everything's on, to start with")
+            switch = lambda key: page.locator(f'[data-setup-feature="{key}"] input')   # noqa: E731
+            page.check('[data-preset="world"] input')
+            got = {k: switch(k).is_checked() for k in ("local", "sets", "wishlists", "prices", "projects", "notifications", "adult")}
+            self.assertEqual(got, {"local": True, "sets": True, "wishlists": False, "prices": False, "projects": True,
+                                   "notifications": True, "adult": True}, "Products for adults: as it was")
+            self.assertTrue(switch("prices").is_disabled(), "Prices needs Wishlists")
+            switch("adult").uncheck()
+            self.assertTrue(page.is_checked('[data-preset="world"] input'), "Products for adults isn't a preset's")
+            switch("projects").uncheck()   # by hand: no preset is quite it now
+            self.assertEqual(page.locator("[data-preset] input:checked").count(), 0)
+            self.assertEqual(page.evaluate("() => UI.features && UI.features.projects"), None, "nothing saved yet")
+            page.click("#setupNext")
+            page.wait_for_function("() => UI.features && UI.features.projects === false")
+            want = {"local": True, "sets": True, "wishlists": False, "prices": False, "projects": False, "notifications": True, "adult": False}
+            for _ in range(50):
+                if (srv.cfg.get("ui") or {}).get("features") == want:
+                    break
+                page.wait_for_timeout(100)
+            self.assertEqual(srv.cfg["ui"]["features"], want, "saved")
+            self.assertEqual(page.evaluate("() => document.documentElement.dataset.off"), "wishlists prices projects adult")
+            page.evaluate("closeSetup()")
+            menu(page, "#settingsBtn")
+            shown = page.evaluate("() => Object.fromEntries([...document.querySelectorAll('[data-feature-switch]')]"
+                                  ".map(l => [l.dataset.featureSwitch, l.querySelector('input').checked]))")
+            self.assertEqual(shown, want, "Settings' Features shows the same")
+            self.assertEqual(errors, [])
+            browser.close()
+
     def test_choosing_the_browser_in_the_setup_assistant(self):
         """The assistant's browser step offers the browsers on this computer Hoard can sign in with (Edge, Brave...)
         and its own, and saves the one chosen at once."""
@@ -3873,6 +3958,52 @@ class WindowsTabsAndTasks(IsolatedTestCase):
                 self.srv.jobs.state["running"] = False
                 self.srv.jobs._spec = was
             page.close()
+
+    def test_on_or_off_settings_are_switches(self):
+        """Issue #480: each setting that's one thing on or off is a switch, as Features' are (its words first, the switch
+        at the end of the line, said to be a switch), and saves as it did; a list of boxes to tick (what notifications
+        send) stays boxes. In the dark and in the light."""
+        from unittest import mock
+        self.addCleanup(self.srv.cfg.update, offline_images=self.srv.cfg.get("offline_images", True))
+        with mock.patch.object(server, "save_config"):
+            for scheme in ("dark", "light"):
+                ctx = self.browser.new_context(viewport={"width": 1400, "height": 900}, color_scheme=scheme)
+                page = self.open(ctx)
+                menu(page, "#settingsBtn")
+                box = page.locator("#setOffline")
+                box.wait_for(state="attached")
+                for one in ("#setOffline", "#setStoreTags", "#setAskFiles", "#setMotion", "#setGlowOn", "#setUpdates"):
+                    self.assertEqual(page.get_attribute(one, "role"), "switch", one)
+                self.assertEqual(page.locator('[data-apprise-event][role="switch"]').count(), 0, "a list to tick stays boxes")
+                box.scroll_into_view_if_needed()
+                label = page.locator("label.set-toggle", has=box)
+                words, switch = label.bounding_box(), box.bounding_box()
+                self.assertGreater(switch["x"], words["x"] + words["width"] - switch["width"] - 2, "the switch at the line's end")
+                self.assertEqual((round(switch["width"]), round(switch["height"])), (42, 24), "Features' switch")
+                on = box.is_checked()
+                label.click()
+                for _ in range(50):
+                    if self.srv.cfg.get("offline_images") is (not on):
+                        break
+                    page.wait_for_timeout(100)
+                self.assertIs(self.srv.cfg.get("offline_images"), not on, "saved as it was")
+                page.wait_for_timeout(400)   # (its colour's change, done)
+                rgb = "c => { const d = document.createElement('i'); d.style.color = `var(${c})`; document.body.append(d); const v = getComputedStyle(d).color; d.remove(); return v; }"
+                lit = page.locator("#settingsPanel .set-toggle > input:checked").first
+                self.assertEqual(lit.evaluate("b => getComputedStyle(b).backgroundColor"), page.evaluate(rgb, "--gold"), f"on: gold ({scheme})")
+                unlit = page.locator("#settingsPanel .set-toggle > input:not(:checked)").first
+                self.assertEqual(unlit.evaluate("b => getComputedStyle(b).backgroundColor"), page.evaluate(rgb, "--seam"), f"off ({scheme})")
+                page.reload()
+                menu(page, "#settingsBtn")
+                page.locator("#setOffline").wait_for(state="attached")
+                self.assertIs(page.locator("#setOffline").is_checked(), not on, "as it was saved")
+                label = page.locator("label.set-toggle", has=page.locator("#setOffline"))
+                label.click()   # (back as it was)
+                for _ in range(50):
+                    if self.srv.cfg.get("offline_images") is on:
+                        break
+                    page.wait_for_timeout(100)
+                ctx.close()
 
     def test_the_sidebar_folds(self):
         ctx = self.browser.new_context(viewport={"width": 1400, "height": 860})

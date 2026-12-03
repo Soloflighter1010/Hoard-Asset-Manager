@@ -56,6 +56,7 @@ def _sets_view(self) -> dict:
                          "adult": bool(adult.why(key, name=(i or a or p).get("name") or "", marks=marks,
                                                  tags=[*((i or {}).get("store_tags") or []), *mine.get(key, [])],
                                                  flagged=(i or {}).get("adult") is True or p.get("adult") is True)),
+                         "tags": p.get("store_tags") or [],   # its creator's tags, remembered or shared (issue #469)
                          **{k: p[k] for k in ("price", "was", "elsewhere") if p.get(k)}})   # on a wishlist: what it
                                                                                             # costs, and its page elsewhere
         if s.get("kind") == "wishlist":   # suggested tags, from words its products' names share, to narrow it down
@@ -122,7 +123,7 @@ def _add_links(self, sid: str, links):
     if found.get("kind") != "wishlist":
         return self._json({"error": "Products are added by link to wishlists. A set is made from what's in your library."}, 400)
     got, said, refused = [], [], []
-    for link in [str(x)[:2000] for x in links[:30]]:
+    for link in [wishlists.pasted_link(str(x)[:2000]) for x in links[:30]]:   # (pasted without https://: #478)
         try:
             p = wishlists.from_product_page(link, app.read_store_page)
         except wishlists.PageRefused:   # (issue #387: read in Hoard's browser for the store instead, as a task)

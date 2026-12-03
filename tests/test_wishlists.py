@@ -743,6 +743,63 @@ class InHoard(IsolatedTestCase):
         self.assertTrue(wishlists.refused_page(cloudflare[0]))
         self.assertFalse(wishlists.refused_page(product[0]))
 
+    def test_a_payhip_page_that_wont_load_leaves_the_others_added(self):
+        """Issue #478: a link whose page the browser couldn't load (Payhip's 404 for a listing taken down, a page that
+        timed out) used to end the whole task, so the links read before it weren't added either. Now it's named in
+        the log, and the rest are read and added."""
+        from hoard import jobs, server
+        made = self.api("/api/sets", {"action": "create", "name": "Want", "items": [], "kind": "wishlist"})["made"]
+        cloudflare = ("<html><head><title>Attention Required! | Cloudflare</title></head><body></body></html>", "text/html")
+
+        def product(name):
+            return (f'<html><head><meta property="og:title" content="{name}">'
+                    '<meta property="og:site_name" content="TorWorks"></head></html>', "text/html")
+
+        class Ctx:
+            def new_page(self):
+                return object()
+
+            def close(self):
+                pass
+
+        def in_browser(page, url, hosts, wait, said):
+            if url.endswith("/Gone1"):
+                raise RuntimeError("payhip.com answered HTTP 404")
+            if url.endswith("/Slow1"):
+                raise TimeoutError("Timeout 30000ms exceeded.\nCall log: ...")
+            return product(url.rsplit("/", 1)[1])
+        links = ["payhip.com/b/Willow", "https://payhip.com/b/Gone1", "http://payhip.com/b/Slow1", "https://payhip.com/b/Tail"]
+        with mock.patch.object(server, "read_store_page", lambda url, hosts: cloudflare), \
+                mock.patch.object(jobs, "launch", lambda *a: Ctx()), mock.patch.object(jobs, "_playwright", lambda: contextlib.nullcontext), \
+                mock.patch.object(jobs, "browser_page", in_browser):
+            got = self.api("/api/sets", {"action": "add-links", "id": made, "links": links})
+            self.assertEqual([x.get("browser") for x in got["links"]], [True] * 4, "pasted without https:// too")
+            for _ in range(200):
+                if not self.srv.jobs.state["running"] and self.srv.jobs.history:
+                    break
+                time.sleep(0.05)
+        done = self.srv.jobs.history[0]
+        self.assertEqual(done["message"], "Added 2 products; 2 couldn't be read (see the log)")
+        self.assertIn("https://payhip.com/b/Gone1: the store says it isn't there (it may have been taken down)", done["log"])
+        self.assertIn("https://payhip.com/b/Slow1: Timeout 30000ms exceeded.", done["log"], "(read as https)")
+        view = next(s for s in self.api("/api/sets")["sets"] if s["id"] == made)
+        self.assertEqual(sorted(x["name"] for x in view["items"]), ["Tail", "Willow"])
+
+    def test_a_payhip_page_that_shows_another_page_isnt_added(self):
+        """Issue #478: when Payhip shows another page for a product's link (one taken down), that page isn't added as
+        the product."""
+        from hoard import browser
+        page = mock.Mock(url="https://payhip.com/TorWorks")
+        page.title.return_value = "TorWorks - Payhip"
+        page.content.return_value = "<html></html>"
+        with mock.patch.object(browser, "goto_past_check", lambda *a: None), mock.patch.object(browser, "settle", lambda *a: None), \
+                mock.patch.object(browser, "still_checking", lambda p: False):
+            with self.assertRaises(browser.PageLoadError) as said:
+                browser.browser_page(page, "https://payhip.com/b/ADn4p", ("payhip.com",), 0)
+            self.assertIn("the product may have been taken down", str(said.exception))
+            page.url = "https://payhip.com/b/ADn4p/"
+            self.assertEqual(browser.browser_page(page, "https://payhip.com/b/ADn4p", ("payhip.com",), 0), ("<html></html>", "text/html"))
+
     def test_quick_refresh_of_one_wishlist(self):
         """Issue #331: Quick refresh on a wishlist's page reads the start of that list alone (the reader is told which,
         and that it's quick), keeps what it didn't reach, and leaves the store's other lists as they were; a list

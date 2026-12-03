@@ -41,6 +41,10 @@ html:not([data-style]) .slot.adult:is(:hover, :focus-visible) .notch[data-all]::
    and what's new: packages outlined, products filled), and choosing one opens its details beside the list */
 .pj-layout { display: inline-flex; gap: 4px; margin-left: auto; }
 .pj-layout [aria-checked="true"] { color: var(--bone); background: var(--ledge); box-shadow: inset 0 0 0 1px var(--gold); }
+/* the folders in a sidebar at the list's left (issue #437: ui/ProjectFolders.svelte); above it in a narrow window */
+.pj-area.with-side { display: grid; grid-template-columns: minmax(170px, 220px) minmax(0, 1fr); gap: 22px; align-items: start; }
+.pj-main { min-width: 0; }
+@media (max-width: 760px) { .pj-area.with-side { grid-template-columns: minmax(0, 1fr); gap: 10px; } }
 .pj-split { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; align-items: start; }
 .pj-split.with-detail { grid-template-columns: minmax(0, 1fr) min(470px, 40%); }
 @media (max-width: 900px) {
@@ -712,3 +716,8 @@ html[data-app-view="downloads"] [data-app-view="library"] { display: none !impor
 :root[data-off~="wishlists"] [data-feature~="wishlists"], :root[data-off~="prices"] [data-feature~="prices"],
 :root[data-off~="projects"] [data-feature~="projects"], :root[data-off~="notifications"] [data-feature~="notifications"],
 :root[data-off~="adult"] [data-feature~="adult"] { display: none !important; }
+/* a product's tags on its tile, in an open set with Show product tags on (issue #469) */
+.slot .tile-tags { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 4px; min-width: 0; }
+.slot .tile-tags span { padding: 0 7px; border-radius: 999px; background: var(--stone); color: var(--dust); font-size: 11.5px;
+  line-height: 18px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.set-main .set-tagsshow { display: inline-flex; margin-left: 12px; font-size: 13.5px; }
