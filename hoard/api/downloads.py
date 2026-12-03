@@ -167,20 +167,38 @@ def _delete_files(self, body: dict):
         return self._json({"error": "Confirm first."}, 400)
     raw = body.get("keys")
     keys = {k for k in raw[:5000] if isinstance(k, str)} if isinstance(raw, list) else set()
+    # issue #445: some of a product's files, by their paths in it ({tag key: [paths]}); it stays downloaded with the rest
+    raw = body.get("files")
+    only = {k: {p for p in v[:500] if isinstance(p, str) and 0 < len(p) <= 1000} for k, v in list(raw.items())[:500]
+            if isinstance(k, str) and 0 < len(k) <= 400 and isinstance(v, list)} if isinstance(raw, dict) else None
+    if only is not None:
+        only = {k: v for k, v in only.items() if v}
+        keys = set(only)
     marks = app.MarkStore().view()
     if keys & marks["hidden"] and not self._unlocked():
         return self._json({"error": "Unlock your hidden library first."}, 403)
     if not keys:
         return self._json({"error": "Choose the downloads to delete."}, 400)
+    if only is not None and srv.task_running():   # (a sync or check holds its own copy of a store's records, and saves it)
+        return self._json({"error": "Wait for Hoard to finish what it's doing, then try again."}, 409)
     if not srv.jobs.busy.acquire(blocking=False):   # a job is running: this waits its turn after it
+        if only is not None:   # (some of a product's files: never queued as a deletion of all of them)
+            return self._json({"error": "Wait for Hoard to finish what it's doing, then try again."}, 409)
         names = sorted({a["name"] for a in srv.index(stale_ok=True)["assets"] if a.get("tag_key") in keys})
         name = names[0] if len(names) == 1 and len(keys) == 1 else f"{len(keys):,} {'product' if len(keys) == 1 else 'products'}"
         return self._queued(srv.jobs.start("delete-files", [], files={"keys": sorted(keys), "name": name}))
     try:
-        done = app.delete_downloaded_files(srv.cfg, app.root_dir(srv.cfg), keys)
+        done = app.delete_downloaded_files(srv.cfg, app.root_dir(srv.cfg), keys, only)
     finally:
         srv.jobs.busy.release()
         srv.jobs.kick()
+    if done["left_out"]:   # each file deleted by itself is left out of its product's downloads from now on (#445)
+        with srv.cfg_lock:
+            kept = app.remembered_files(srv.cfg)
+            for k, names in done["left_out"].items():
+                kept.setdefault(k, set()).update(names)
+            srv.cfg["file_skip"] = {k: sorted(v) for k, v in kept.items()}
+            srv.save_settings()
     srv.forget_index()
     return self._json({"ok": True, **done})
 
@@ -233,6 +251,7 @@ def get_api_assets(self, path, body, query):
     chosen = local.chosen_folders(app.root_dir(srv.cfg))   # Local items with a picture you chose
     from ..downloads import problems
     wrong = problems(index["assets"], app.last_integrity(), updates.get("failed"))   # (its error mark: issue #334)
+    skipped = app.remembered_files(srv.cfg)   # the files left out of each (deleted by themselves, or not chosen: #445)
     for a in index["assets"]:
         key = a.get("tag_key")
         mark = ("removed" if key in marks["removed"] else "hidden" if key in marks["hidden"]
@@ -248,6 +267,9 @@ def get_api_assets(self, path, body, query):
                            "your_note": tagdata["notes"].get(key, ""),   # (issue #304; "note" is a Local item's own)
                            "stack_key": stacks.get((str(a["store"]).lower(), a["name"]), stacks.get(key, "")),
                            "needs": needed.get(a["id"]), "problems": wrong.get(key, []),
+                           # (not one that's on disk again: brought back from the problems list, say)
+                           "left_out": sorted(set(skipped.get(key, ())) - {f.get("path") for f in a.get("files", [])})
+                           if a["store"] != "Local" else [],
                            "own_picture": a.get("catalog_folder") in chosen,
                            "used_in": used.get(a.get("catalog_folder") or a.get("folder"), [])})
     shown = {a["id"] for a in assets}   # a hidden product isn't named as one another needs while it's locked
@@ -519,5 +541,5 @@ ROUTES = [
     Route('POST', '/api/edit-copy', post_api_edit_copy, changes=True, auth='key', image_key=False, max_body=1048576, request=(('key', 'string'), ('local', 'boolean'), ('open', 'boolean')), response='object'),
     Route('POST', '/api/integrity/resolve', post_api_integrity_resolve, changes=True, auth='key', image_key=False, max_body=1048576, request=(('action', 'string'), ('problems', 'any')), response='object'),
     Route('POST', '/api/product-files', post_api_product_files, changes=False, auth='key', image_key=False, max_body=1048576, request=(('keys', 'array'), ('names', 'any'), ('read', 'any')), response='object'),
-    Route('POST', '/api/delete-files', post_api_delete_files, changes=True, auth='key', image_key=False, max_body=1048576, request=(('confirm', 'boolean'), ('keys', 'array')), response='object'),
+    Route('POST', '/api/delete-files', post_api_delete_files, changes=True, auth='key', image_key=False, max_body=1048576, request=(('confirm', 'boolean'), ('files', 'object'), ('keys', 'array')), response='object'),
 ]
