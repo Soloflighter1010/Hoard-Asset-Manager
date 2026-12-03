@@ -788,6 +788,8 @@ dialog.pin .row { display: flex; justify-content: space-between; align-items: ce
 @keyframes xfer-slide { from { left: -30%; } to { left: 100%; } }
 @media (prefers-reduced-motion: reduce) { .xfer-bar span { transition: none; } .xfer-bar.unknown span { animation: none; width: 100%; opacity: .45; } }
 body.less-motion .xfer-bar.unknown span { width: 100%; opacity: .45; }
+/* a task's own count (issue #475): its bar dimmed while it waits */
+.xfer.pace.waiting .xfer-bar span { opacity: .45; }
 .xfer-stats { display: flex; gap: 10px; justify-content: space-between; color: var(--dust); font-variant-numeric: tabular-nums; }
 /* ---------- store folder tabs, the panel (Tags, Stores, Settings, Tasks), the sidebar that folds, and the
    Tasks window, in Hoard's own colours. The same in both views. */
@@ -1828,6 +1830,7 @@ body.less-motion .tour-try::before { animation: none; }
     <button class="ghost sm" id="dlStop">Stop</button><button class="ghost sm" id="dlClose" hidden>Close</button></div>
   <p id="dlMessage" class="dlmsg" aria-live="polite"></p>
   <div id="dlXfer" hidden></div>
+  <div id="dlPace" hidden></div>
   <ul id="dlProblems" class="problems" hidden></ul>
   <button class="ghost sm" id="dlReport" hidden>Create support report</button>
   <details><summary>Details</summary><pre id="dlLog"></pre></details>
