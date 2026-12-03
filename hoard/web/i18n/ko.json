@@ -2917,5 +2917,7 @@
  "Show product tags": "상품 태그 보기",
  "Rename folder...": "폴더 이름 바꾸기...",
  "Take its projects out": "프로젝트를 폴더에서 빼기",
- "Rename the folder": "폴더 이름 바꾸기"
+ "Rename the folder": "폴더 이름 바꾸기",
+ "about {0} left": "약 {0} 남음",
+ "almost done": "거의 끝났어요"
 }

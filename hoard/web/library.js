@@ -353,7 +353,7 @@ function syncControls() {
 function showJob(job) {
   const el = $("#job");
   el.hidden = !(job && job.running && job.message);
-  el.textContent = job && job.message || "";
+  el.textContent = job ? jobSaid(job) : "";
   taskCount(job && job.running ? 1 + (job.queue || []).length : 0);
 }
 // Follow a job while it runs, reading the library again when its counts change.

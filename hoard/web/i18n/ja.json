@@ -2917,5 +2917,7 @@
  "Show product tags": "商品のタグを表示",
  "Rename folder...": "フォルダーの名前を変更...",
  "Take its projects out": "プロジェクトをフォルダーから出す",
- "Rename the folder": "フォルダーの名前を変更"
+ "Rename the folder": "フォルダーの名前を変更",
+ "about {0} left": "残り約{0}",
+ "almost done": "まもなく完了"
 }
