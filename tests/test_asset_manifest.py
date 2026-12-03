@@ -252,7 +252,7 @@ class TheMaker(IsolatedTestCase):
             return route.fulfill(status=404)
         with sync_playwright() as pw:
             browser = pw.chromium.launch()
-            page = browser.new_page()
+            page = browser.new_page(permissions=["clipboard-read", "clipboard-write"])
             errors = []
             page.on("pageerror", lambda e: errors.append(str(e)))
             requests = []
@@ -276,6 +276,16 @@ class TheMaker(IsolatedTestCase):
             self.assertTrue(badge.is_visible(), "the Hoard Ready badge, once it checks out")
             for href in badge.locator("a[download]").evaluate_all("els => els.map(e => e.getAttribute('href'))"):
                 self.assertTrue((site / href).is_file(), href)
+            self.assertEqual(page.input_value("#mfEmbed"),
+                             "[![Hoard Ready: this asset comes with an asset-manifest.json Hoard reads]"
+                             "(https://hoard.furryup.link/img/hoard-ready.svg)](https://hoard.furryup.link/)")
+            page.select_option("#mfLook", "hoard-ready-light")
+            light = page.input_value("#mfEmbed")
+            self.assertIn("(https://hoard.furryup.link/img/hoard-ready-light.svg)", light)
+            self.assertTrue((site / "img" / "hoard-ready-light.svg").is_file(), "the Markdown's picture is on the website")
+            page.click("#mfEmbedCopy")
+            page.wait_for_selector("#mfEmbedSaid:not(:empty)")
+            self.assertEqual(page.evaluate("navigator.clipboard.readText()"), light, "Copy the Markdown")
             self.assertEqual(am.parse(made), am.example(), "what Hoard reads is what was typed")
             page.fill("#mfLinks", "https://gumroad.com/d/0123456789abcdef")
             self.assertIn("isn't a product's public page", page.locator("#mfProblems").inner_text())

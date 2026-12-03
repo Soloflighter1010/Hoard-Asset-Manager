@@ -115,9 +115,25 @@
         <a class="button ghost" href="img/hoard-ready-light.png" download>Save it (light)</a>
         <a class="button ghost" href="img/hoard-ready.svg" download>SVG (dark)</a>
         <a class="button ghost" href="img/hoard-ready-light.svg" download>SVG (light)</a></p>
+      <h3>Or show it with Markdown</h3>
+      <p>For a README, or a store page that takes Markdown: it shows the badge, linked to Hoard's website.</p>
+      <div class="sv-form mf-embed">
+        <label for="mfLook">Its look</label>
+        <select id="mfLook">
+          <option value="hoard-ready">Dark</option>
+          <option value="hoard-ready-light">Light</option>
+        </select>
+        <label for="mfEmbed">Its Markdown</label>
+        <textarea id="mfEmbed" rows="3" readonly spellcheck="false"></textarea>
+        <p class="sv-buttons"><button class="button ghost" id="mfEmbedCopy" type="button">Copy the Markdown</button>
+          <span id="mfEmbedSaid" class="small" role="status"></span></p>
+      </div>
       <p class="small">Only on a product whose files carry an asset-manifest.json that checks out, here or with
         <code>hoard-server manifest</code>. It says Hoard reads your manifest: it isn't Hoard vouching for the product,
-        and no store's. Its words for people who can't see it: “Hoard Ready: this asset comes with an asset-manifest.json Hoard reads”.</p>
+        and no store's. Its words for people who can't see it: “Hoard Ready: this asset comes with an asset-manifest.json Hoard reads”.
+        The Markdown shows the badge from Hoard's website and links to it, so the website's hosts (GitHub Pages, through
+        Cloudflare) see the IP address of whoever views your page, as with any picture from another site. To keep it
+        all on your own page, save the badge and put your copy's address in its place.</p>
     </section>
 
     <section id="what">

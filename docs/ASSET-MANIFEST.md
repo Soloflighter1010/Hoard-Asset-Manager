@@ -103,6 +103,15 @@ A creator whose product carries an `asset-manifest.json` that checks out may sho
   (776 x 160, for stores that take only pictures) or an SVG, on dark or light:
   [hoard-ready.png](../site/img/hoard-ready.png), [hoard-ready-light.png](../site/img/hoard-ready-light.png),
   [hoard-ready.svg](../site/img/hoard-ready.svg), [hoard-ready-light.svg](../site/img/hoard-ready-light.svg).
+- Or show it with Markdown (a README, or a store page that takes Markdown): the maker gives it to copy, on dark or
+  light. It shows the SVG from Hoard's website, linked to it:
+
+  ```markdown
+  [![Hoard Ready: this asset comes with an asset-manifest.json Hoard reads](https://hoard.furryup.link/img/hoard-ready.svg)](https://hoard.furryup.link/)
+  ```
+
+  The website's hosts (GitHub Pages, through Cloudflare) then see the IP address of whoever views the page, as with
+  any picture from another site. To keep it all on your own page, save the badge and use your copy's address.
 - Only for a product whose files carry a manifest that checks out (the maker, or `hoard-server manifest`). Take it
   off if a version ships without one.
 - It says Hoard reads the manifest as the creator describes the asset. It isn't Hoard vouching for the product, nor

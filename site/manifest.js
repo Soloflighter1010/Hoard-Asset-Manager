@@ -14,6 +14,7 @@ const STORES = {
 const ID = /^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?)+$/;
 const VERSION = /^[0-9A-Za-z](?:[0-9A-Za-z.+-]{0,38}[0-9A-Za-z])?$/;
 const PICTURE = /\.(png|jpe?g|webp|gif)$/i;
+const SITE = "https://hoard.furryup.link";   // (where the badge's Markdown shows it from, and links to)
 // An element of the page, by its id.
 const $ = id => document.getElementById(id);
 
@@ -121,19 +122,30 @@ function save() {
   $("mfSaid").textContent = "Saved. Put it at the top of your asset's folder or zip.";
 }
 
-// Copy the manifest's text.
-async function copy() {
+// The Hoard Ready badge's Markdown, in the look chosen: its SVG from Hoard's website, with its words for people who
+// can't see it, linked to the website.
+function embed() {
+  const alt = document.querySelector(".mf-badges img").alt;
+  $("mfEmbed").value = `[![${alt}](${SITE}/img/${$("mfLook").value}.svg)](${SITE}/)`;
+  $("mfEmbedSaid").textContent = "";
+}
+
+// Copy a box's text (the manifest's, or the badge's Markdown), saying so beside its button.
+async function copy(box, said) {
   try {
-    await navigator.clipboard.writeText($("mfOut").value);
-    $("mfSaid").textContent = "Copied.";
+    await navigator.clipboard.writeText($(box).value);
+    $(said).textContent = "Copied.";
   } catch (e) {
-    $("mfOut").select();
-    $("mfSaid").textContent = "Select it and copy with Ctrl+C (Cmd+C on a Mac).";
+    $(box).select();
+    $(said).textContent = "Select it and copy with Ctrl+C (Cmd+C on a Mac).";
   }
 }
 
 for (const el of document.querySelectorAll(".mf-form input, .mf-form textarea:not([readonly]), .mf-form select"))
   el.addEventListener("input", show);
 $("mfSave").addEventListener("click", save);
-$("mfCopy").addEventListener("click", copy);
+$("mfCopy").addEventListener("click", () => copy("mfOut", "mfSaid"));
+$("mfLook").addEventListener("change", embed);
+$("mfEmbedCopy").addEventListener("click", () => copy("mfEmbed", "mfEmbedSaid"));
 show();
+embed();
