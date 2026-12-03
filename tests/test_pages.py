@@ -1046,20 +1046,22 @@ class AccessKey(IsolatedTestCase):
     def test_each_page_ends_its_header_with_its_one_thing_to_press(self):
         """The gold button is the last in the header, as the one thing to press: Sync in the Library, and Download new
         in Downloads, which has no Sync (issue #216). Tags, Stores or Rescan, and Settings are in the Menu (#219);
-        Bring in from KonoAsset... (#305) is in Settings, not the Menu."""
+        Bring in from KonoAsset... (#305) is in Settings, not the Menu. Make an asset manifest... is in the Menu on both."""
         page, refused = self.open(self.srv.entry_url())
         page.get_by_text("Rusk").first.wait_for()
         shown = "() => [...document.querySelectorAll('header .tools button')].filter(b => b.offsetParent).map(b => b.id)"
         self.assertEqual(page.evaluate(shown), ["menuBtn", "syncBtn"])
         page.click("#menuBtn")
-        self.assertEqual(page.locator("#barMenu > button:visible").all_inner_texts(), ["Tags", "Stores", "Settings"])
+        self.assertEqual(page.locator("#barMenu > button:visible").all_inner_texts(),
+                         ["Tags", "Stores", "Make an asset manifest…", "Settings"])
         page.click("nav.apptabs a[href='/downloads']")
         page.wait_for_url("**/downloads**")
         page.get_by_text("Rusk").first.wait_for()
         self.assertEqual(page.evaluate(shown), ["menuBtn", "downloadNew"])
         self.assertTrue(page.locator("#syncBtn").is_hidden())
         page.click("#menuBtn")
-        self.assertEqual(page.locator("#barMenu > button:visible").all_inner_texts(), ["Tags", "Stores", "Rescan", "Settings"])
+        self.assertEqual(page.locator("#barMenu > button:visible").all_inner_texts(),
+                         ["Tags", "Stores", "Rescan", "Make an asset manifest…", "Settings"])
         page.close()
 
     def test_search_prefixes_in_downloads(self):
@@ -1394,7 +1396,8 @@ class StackingAcrossStores(IsolatedTestCase):
         row.wait_for()
         self.assertIn("Managed by hand", row.inner_text())
         self.assertIn("Jinxxy doesn't allow apps", row.inner_text())
-        self.assertEqual(row.locator("button").count(), 0, "nothing to sign in to, read or download")
+        self.assertEqual(row.locator("button:not([data-bring-back])").count(), 0, "nothing to sign in to, read or download")
+        self.assertEqual(row.locator("button[data-bring-back]").count(), 1, "only its list, from a backup (5.2.2)")
         self.assertEqual(row.locator("a").get_attribute("href"), "https://jinxxy.com/my/inventory")
         self.assertEqual(row.locator("a").get_attribute("target"), "_blank", "in your own browser")
         gumroad = page.locator("#storeRows .store-row", has_text="Gumroad")

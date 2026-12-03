@@ -1721,9 +1721,11 @@ class DeletedSignIns(IsolatedTestCase):
         self.assertEqual(jobs.forget_deleted_signins(self.cfg, self.lib), [], "once")
 
     def test_every_sign_in_deleted(self):
+        """Every sign-in folder gone: each store's list goes, but never Jinxxy's, which Hoard no longer reaches
+        (5.2.1 deletes its sign-in itself, and what you have from it stays)."""
         shutil.rmtree(self.signins)
-        self.assertEqual(sorted(jobs.forget_deleted_signins(self.cfg, self.lib)), ["gumroad", "jinxxy"])
-        self.assertEqual(self.names(), ["Imported", "Tool"])
+        self.assertEqual(sorted(jobs.forget_deleted_signins(self.cfg, self.lib)), ["gumroad"])
+        self.assertEqual(self.names(), ["Hat", "Imported", "Tool"])
 
     def test_sign_ins_on_a_drive_thats_not_plugged_in(self):
         """Sign-ins kept elsewhere (advanced_signin_location) with that whole folder missing: the drive may just be

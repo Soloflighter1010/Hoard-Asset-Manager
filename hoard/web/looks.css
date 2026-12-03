@@ -196,6 +196,10 @@ textarea.pnote-box:focus { outline: none; box-shadow: inset 0 0 0 2px var(--gold
 .ready-chip { display: inline-grid; place-items: center; height: 22px; padding: 0 8px; border-radius: 7px;
   background: var(--gold, #F0B429); color: #211C18; font: 800 12px/1 var(--body); letter-spacing: .02em; }
 .d-ready { margin: 8px 0 0; font-size: 13.5px; color: var(--dust); }
+.d-ready p { margin: 0; }
+.d-needs { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 3px; }
+.d-needs li::before { content: "• "; color: var(--dust); }
+.d-needs .has { color: var(--bone); }
 /* Something wrong with a product (issue #334): files missing or changed, a download that didn't finish, a Local
    folder that's gone. A red mark on its tile, beside its note's (which moves over for it); in its details, a list of
    what and what to do. */
