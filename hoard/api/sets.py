@@ -56,6 +56,7 @@ def _sets_view(self) -> dict:
                          "adult": bool(adult.why(key, name=(i or a or p).get("name") or "", marks=marks,
                                                  tags=[*((i or {}).get("store_tags") or []), *mine.get(key, [])],
                                                  flagged=(i or {}).get("adult") is True or p.get("adult") is True)),
+                         "tags": p.get("store_tags") or [],   # its creator's tags, remembered or shared (issue #469)
                          **{k: p[k] for k in ("price", "was", "dropped", "elsewhere") if p.get(k)}})   # on a wishlist: what it
                                                                                             # costs, and its page elsewhere
         if s.get("kind") == "wishlist":   # suggested tags, from words its products' names share, to narrow it down

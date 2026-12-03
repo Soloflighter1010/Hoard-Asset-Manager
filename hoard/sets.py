@@ -332,6 +332,22 @@ def outside_link(value) -> str | None:
     return urlunparse(("https", host, u.path or "/", "", u.query, ""))
 
 
+MAX_SHARED_TAGS = 8   # a product's own tags (its creator's, from its store) a set keeps and shares, at most (#469)
+
+
+def shared_tags(value) -> list[str]:
+    """A product's tags as a set keeps and shares them (issue #469): its creator's own, from its store, never yours;
+    each one's words at most 30 characters, each once, MAX_SHARED_TAGS at most."""
+    out: list[str] = []
+    for t in value if isinstance(value, list) else []:
+        t = clean_text(t, 30).strip() if isinstance(t, str) else ""
+        if t and t not in out:
+            out.append(t)
+        if len(out) >= MAX_SHARED_TAGS:
+            break
+    return out
+
+
 _WHEN = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})?")
 
 
@@ -387,6 +403,8 @@ def clean_product(p) -> dict | None:
         out["dropped"] = p["dropped"]   # (when a read found it cheaper: issue #472)
     if p.get("adult") is True:   # its store, or whoever shared it, says it's for adults (hoard/adult.py)
         out["adult"] = True
+    if shared_tags(p.get("store_tags")):   # its creator's tags, as its store has them (issue #469)
+        out["store_tags"] = shared_tags(p["store_tags"])
     return out
 
 
@@ -917,7 +935,8 @@ def _b64(data: bytes) -> str:
 
 
 def share_rows(s: dict, details=None) -> list[list | None]:
-    """Each of a set's products as its share code holds it ([store, id, name, creator, store page, picture]), in the
+    """Each of a set's products as its share code holds it ([store, id, name, creator, store page, picture, for adults,
+    price when shared, its creator's tags]: the last three only when it has them), in the
     set's order, or None for one that isn't shared: one of your own (Local), or one Hoard knows nothing about.
     details(key) fills in what the set doesn't remember of a product; its "not_adult" (you said It isn't for adults)
     wins over the set's own word that it is."""
@@ -935,9 +954,13 @@ def share_rows(s: dict, details=None) -> list[list | None]:
         if now and now.get("url"):   # its page as Hoard knows it now: its own, once a refresh has found it, not
             p["url"] = now["url"]    # the creator's page remembered before then
         from .stores.policy import online   # (no picture of a store Hoard no longer reaches is shared: stores/policy.py)
+        price = (remembered or {}).get("price") or (now or {}).get("price")   # (what it cost when it was last read: #468)
+        tags = shared_tags((now or {}).get("store_tags")) or shared_tags((remembered or {}).get("store_tags"))
         row = [p["store"], p.get("id", ""), p["name"], p.get("creator", ""), p.get("url", ""),
                p.get("thumbnail", "") if online(p["store"]) else "",
-               1 if not said_not and ((now or {}).get("adult") or (remembered or {}).get("adult")) else ""]   # (1: for adults, #337)
+               1 if not said_not and ((now or {}).get("adult") or (remembered or {}).get("adult")) else "",   # (1: for adults, #337)
+               [price["text"], price["amount"], price["currency"]] if price else "",   # (its price, then: issue #468)
+               tags or ""]   # (its creator's own tags, never yours: issue #469)
         while row and row[-1] == "":   # (what's left out at the end costs nothing)
             row.pop()
         rows.append(row)
@@ -1014,9 +1037,10 @@ def from_code(text) -> dict:
     for n, row in enumerate(doc["i"][:MAX_ITEMS]):
         if not isinstance(row, list):
             continue
-        row = (row + ["", "", "", "", "", "", ""])[:7]
+        row = (row + [""] * 9)[:9]
+        price = clean_price(dict(zip(("text", "amount", "currency"), row[7]))) if isinstance(row[7], list) and len(row[7]) == 3 else None
         p = clean_product({"store": row[0], "id": row[1] or None, "name": row[2], "creator": row[3], "url": row[4],
-                           "thumbnail": row[5], "adult": row[6] in (1, True)})
+                           "thumbnail": row[5], "adult": row[6] in (1, True), "price": price, "store_tags": row[8]})
         if not p or p["store"] not in STORES:
             continue
         key = tag_key(p["store"], p["name"], p.get("id"))

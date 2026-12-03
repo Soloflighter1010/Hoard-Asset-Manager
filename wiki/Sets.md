@@ -98,7 +98,11 @@ already shows as theirs, and what they don't says where to buy it. Sets added fr
 under **Sets you added from a link** (5.2.0 beta 2; ones added before then stay with yours).
 
 - **What's in it:** the set's name, note and photo links, and each product's store, name, creator, public store
-  page and picture address. Not your library, your downloads, your tags or anything else of yours.
+  page and picture address; its price, when Hoard has read one (a wishlist's, or a set's prices), which the set
+  viewer shows as what it cost when the set was shared; and its creator's own tags, from its store, at most 8. Not
+  your library, your downloads, your own tags or anything else of yours.
+- **Show product tags** (beside **Share...**, and on the set viewer when the set has any) shows each product's tags
+  on its tile: yours and its creator's in Hoard, its creator's on the website. Off, the list is as compact as before.
 - **Only public pages:** a product's store page in a shared set is its public page on the store (or, where Hoard
   doesn't know it, its creator's page), never one of yours, such as a Gumroad purchase's download page or your
   Jinxxy inventory. Gumroad products get their own page from your next refresh of the store. (Hoard
