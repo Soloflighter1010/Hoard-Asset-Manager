@@ -316,6 +316,24 @@ class TryHoard(IsolatedTestCase):
         self.assertEqual(self.page.locator(".ext-price").all_text_contents(), before, "the original prices again")
         self.assertEqual(self.errors, [])
 
+    def test_a_link_to_it_shows_hoard(self):
+        """Issue #458: a link to the demo, shared, shows Hoard's picture and gold and says it's the demo (in the HTML a
+        link's preview is made from, before any script), and a first visit's sign-in is in the website's colours."""
+        for name, address in (("index.html", "https://hoard.furryup.link/demo/"), ("downloads.html", "https://hoard.furryup.link/demo/downloads")):
+            html = self.root.joinpath("demo", name).read_text("utf-8")
+            head = html.split("</head>", 1)[0]
+            meta = dict(re.findall(r'<meta (?:property|name)="([^"]+)" content="([^"]*)"', head))
+            self.assertEqual((meta["og:title"], meta["og:url"], meta["og:image"], meta["twitter:card"], meta["theme-color"]),
+                             ("Try Hoard: the demo", address, "https://hoard.furryup.link/img/social.jpg", "summary_large_image", "#F0B429"), name)
+            self.assertIn("in your browser", meta["og:description"])
+            self.assertEqual(head.count('name="description"'), 1, "one description")
+        self.page.emulate_media(color_scheme="dark")
+        self.page.goto(self.base + "/demo/")
+        go = self.page.locator(".demo-go")
+        go.wait_for(timeout=15000)
+        self.assertEqual(go.evaluate("b => getComputedStyle(b).backgroundColor"), "rgb(240, 180, 41)", "the website's gold")
+        self.assertEqual(self.page.locator(".demo-card").evaluate("c => getComputedStyle(c).backgroundColor"), "rgb(43, 37, 32)")
+
     def test_a_short_link_and_a_file(self):
         self.signed_in()
         # the set locked as Hoard locks one for a short link (AES-GCM, by its key), here with the browser's own crypto

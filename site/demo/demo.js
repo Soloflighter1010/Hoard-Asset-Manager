@@ -432,11 +432,12 @@
 
   // ---- what's drawn: the pretend sign-in, the demo's note, and what needs Hoard
 
+  // (the app's own colours, the website's too: as the theme chosen has them, issue #458)
   const STYLE = `
 .demo-cover { position: fixed; inset: 0; z-index: 2147483000; display: grid; place-items: center; padding: 16px;
   background: color-mix(in srgb, var(--cave, #211C18) 88%, transparent); backdrop-filter: blur(6px); }
 .demo-card { width: min(520px, 100%); max-height: calc(100vh - 32px); overflow: auto; padding: 28px; border-radius: 18px;
-  background: var(--panel, #2B2420); color: var(--text, #F4EDE3); box-shadow: 0 20px 60px rgba(0,0,0,.45);
+  background: var(--ledge, #2B2520); color: var(--bone, #F4EDE3); box-shadow: 0 20px 60px rgba(0,0,0,.45);
   font: 15px/1.5 "Zen Maru Gothic", system-ui, sans-serif; }
 .demo-card h1 { margin: 0 0 6px; font: 28px "Dela Gothic One", system-ui, sans-serif; }
 .demo-card p { margin: 0 0 14px; opacity: .85; }
@@ -446,14 +447,14 @@
 .demo-store input { min-width: 0; font: inherit; padding: 6px 10px; border-radius: 8px;
   border: 1px solid color-mix(in srgb, currentColor 22%, transparent); background: transparent; color: inherit; }
 .demo-go { width: 100%; margin-top: 12px; padding: 12px; border: 0; border-radius: 12px; cursor: pointer;
-  font: 700 16px "Zen Maru Gothic", system-ui, sans-serif; background: var(--accent, #F2A93B); color: var(--on-accent, #211C18); }
+  font: 700 16px "Zen Maru Gothic", system-ui, sans-serif; background: var(--gold, #F0B429); color: var(--gold-ink, #2A1D00); }
 .demo-go[disabled] { opacity: .7; cursor: progress; }
 .demo-note { position: fixed; left: 16px; bottom: 16px; z-index: 2147482000; display: flex; gap: 10px; align-items: center;
-  max-width: calc(100vw - 32px); padding: 8px 10px 8px 14px; border-radius: 999px; background: var(--panel, #2B2420);
-  color: var(--text, #F4EDE3); box-shadow: 0 6px 24px rgba(0,0,0,.35); font: 13px/1.3 "Zen Maru Gothic", system-ui, sans-serif; }
-.demo-note a { padding: 6px 12px; border-radius: 999px; background: var(--accent, #F2A93B); color: var(--on-accent, #211C18);
+  max-width: calc(100vw - 32px); padding: 8px 10px 8px 14px; border-radius: 999px; background: var(--ledge, #2B2520);
+  color: var(--bone, #F4EDE3); box-shadow: 0 6px 24px rgba(0,0,0,.35); font: 13px/1.3 "Zen Maru Gothic", system-ui, sans-serif; }
+.demo-note a { padding: 6px 12px; border-radius: 999px; background: var(--gold, #F0B429); color: var(--gold-ink, #2A1D00);
   font-weight: 700; text-decoration: none; white-space: nowrap; }
-.demo-note.said { outline: 2px solid var(--accent, #F2A93B); }
+.demo-note.said { outline: 2px solid var(--gold, #F0B429); }
 .demo-again { flex: none; padding: 6px 10px; border: 1px solid color-mix(in srgb, currentColor 30%, transparent); border-radius: 999px;
   background: transparent; color: inherit; font: inherit; font-weight: 700; cursor: pointer; white-space: nowrap; }
 .demo-tour { margin-top: 8px; font-size: .92em; opacity: .85; }

@@ -39,6 +39,7 @@ from unittest import mock
 from urllib.parse import parse_qsl, urlencode, urlparse
 
 REPO = Path(__file__).resolve().parent.parent
+SITE = "https://hoard.furryup.link"   # the website the demo is part of (its link previews' addresses)
 sys.path.insert(0, str(REPO))
 PRODUCTS = REPO / "site" / "demo" / "products.json"
 STAND_IN = "demo.js"   # site/demo/demo.js, beside the pages it's built into
@@ -316,6 +317,20 @@ def page(name: str, cfg: dict, data: dict) -> bytes:
     meta = (f'<meta http-equiv="Content-Security-Policy" content="{policy}">\n'
             '<meta name="robots" content="noindex">\n' + early).encode()
     src = src.replace(b'<meta charset="utf-8">', b'<meta charset="utf-8">\n' + meta, 1)
+    # what a link to the demo shows where it's shared (issue #458): Hoard's own picture and gold, as the website's
+    # pages have them, and that it's the demo
+    address = SITE + "/demo/" + ("downloads" if name == "downloads.html" else "")
+    said = ("Hoard in your browser, with a library of real VRChat products: look around, make sets, try the look. "
+            "Nothing you do leaves your browser.")
+    card = "\n".join(f'<meta {kind}="{key}" content="{value}">' for kind, key, value in (
+        ("name", "description", said), ("property", "og:site_name", "Hoard"), ("property", "og:title", "Try Hoard: the demo"),
+        ("property", "og:description", said), ("property", "og:type", "website"), ("property", "og:url", address),
+        ("property", "og:image", SITE + "/img/social.jpg"), ("property", "og:image:type", "image/jpeg"),
+        ("property", "og:image:width", "1200"), ("property", "og:image:height", "630"),
+        ("property", "og:image:alt", "Hoard's logo and \u201cYour assets and projects, in one hoard\u201d, beside a shelf of tiles in each store's colour"),
+        ("name", "twitter:card", "summary_large_image"), ("name", "theme-color", "#F0B429")))
+    src = re.sub(rb'<meta name="(?:description|theme-color)"[^>]*>\n?', b"", src)   # (the app's own, if it has them)
+    src = src.replace(b"<title>", card.encode() + b"\n<title>", 1)
     return re.sub(rb"<title>[^<]*</title>", b"<title>Try Hoard</title>", src, count=1)
 
 
