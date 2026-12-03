@@ -22,6 +22,7 @@ datas = [
     (str(REPO / "hoard" / "recovery_words.txt"), "hoard"),                # the hidden library's recovery words
     (str(REPO / "hoard" / "known_tools.json"), "hoard"),                  # What it needs: the tools Hoard knows (hoard/needs.py)
     (str(REPO / "hoard" / "credits.json"), "hoard"),                      # Acknowledgements (hoard/credits.py: issue #227)
+    (str(REPO / "hoard" / "ldnoobw-LICENSE.txt"), "hoard"),               # the 18+ words' license (CC BY 4.0: hoard/adult_words.py)
     (str(REPO / "hoard" / "vpm" / "templates"), "hoard/vpm/templates"),   # Projects: VRChat's templates, from vrc-get (MIT)
     (str(REPO / "CHANGELOG.md"), "."),                                    # What's new, in the app (hoard/changelog.py)
 ]
