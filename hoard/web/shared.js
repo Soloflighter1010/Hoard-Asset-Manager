@@ -5622,6 +5622,12 @@ const isWish = s => s.kind === "wishlist";
 const cheaper = i => i.was && i.price && i.was.currency === i.price.currency && i.price.amount < i.was.amount;
 // Whether a wishlist's product costs more than it did.
 const dearer = i => i.was && i.price && i.was.currency === i.price.currency && i.price.amount > i.was.amount;
+const DEAL_DAYS = 7;   // how long a product found cheaper is a new deal (issue #472)
+// Issue #472: a new deal, one a read of its wishlist (or its set's prices) found cheaper in the last week, and still is.
+const newDeal = i => !!(cheaper(i) && i.dropped && Date.now() - Date.parse(i.dropped) < DEAL_DAYS * 864e5);
+// The new deals first, the latest found first; everything else as it was, in its order (the set's own order is kept).
+const dealsFirst = list => [...list.filter(newDeal).sort((a, b) => Date.parse(b.dropped) - Date.parse(a.dropped)),
+                            ...list.filter(i => !newDeal(i))];
 const WISH_FX = { target: "", data: null, error: "" };
 // Format a wishlist estimate using the selected currency and cached reference rates.
 function convertedPrice(price) {
@@ -5651,9 +5657,10 @@ function priceHTML(i) {
   if (!i.price || !featureOn("prices")) return "";
   const amount = convertedPrice(i.price), trend = cheaper(i) ? " down" : dearer(i) ? " up" : "";
   const was = i.was ? ` <s class="was" translate="no"><span class="visually-hidden">${esc(tr("was"))} </span>${esc(i.was.text)}</s>` : "";
-  if (amount == null) return `<span class="price${trend}" translate="no">${esc(i.price.text)}</span>` + was;
+  const deal = newDeal(i) ? ` <span class="deal-new">${esc(tr("New deal"))}</span>` : "";   // (issue #472)
+  if (amount == null) return `<span class="price${trend}" translate="no">${esc(i.price.text)}</span>` + was + deal;
   return `<span class="price${trend}" translate="no">≈ ${esc(money(amount, WISH_FX.target))}</span>` +
-    ` <span class="store-price" translate="no">${esc(i.price.text)}</span>` + was;
+    ` <span class="store-price" translate="no">${esc(i.price.text)}</span>` + was + deal;
 }
 // What a set (or wishlist) has: how many downloaded, owned but not downloaded, and still to buy, in words.
 function setCounts(s) {
@@ -5981,7 +5988,7 @@ function setMoreHTML(s) {
   if (isWish(s)) return `<div id="wishGroups">${wishGroups(s)}</div>`;   // (its tools: above, with its head)
   const here = new Set(T.all().map(a => a.tag_key)), words = norm(state.q).split(/\s+/).filter(Boolean);
   const rest = s.items.filter(i => !here.has(i.key) && words.every(w => norm([i.name, i.creator, i.store].join(" ")).includes(w)));
-  const groups = [[tr("In your library, not downloaded"), rest.filter(i => i.owned)], [tr("Not yours yet"), rest.filter(i => !i.owned && !i.local)],
+  const groups = [[tr("In your library, not downloaded"), rest.filter(i => i.owned)], [tr("Not yours yet"), dealsFirst(rest.filter(i => !i.owned && !i.local))],
                   [tr("Your own packages (Local)"), rest.filter(i => !i.owned && i.local && !i.placeholder)],
                   [tr("Placeholders"), rest.filter(i => i.placeholder)]];
   readSetPrices(s);   // (issue #384: the prices of what isn't yours yet, read in the background)
@@ -6117,7 +6124,8 @@ function wishGroups(s) {
       (id === "buy" ? priceTotal(list, narrowed) : "") +
       (list.length ? `<div class="grid">${list.map(i => setExtraTile(s, i)).join("")}</div>` : `<p class="none">${esc(tr("Nothing here matches."))}</p>`) + `</details>`;
   };
-  return group("buy", tr("Not yours yet"), shown.filter(i => !i.owned && !i.local)) + group("yours", tr("Yours already"), shown.filter(i => i.owned || i.local));
+  return group("buy", tr("Not yours yet"), dealsFirst(shown.filter(i => !i.owned && !i.local))) +   // (new deals first: #472)
+    group("yours", tr("Yours already"), shown.filter(i => i.owned || i.local));
 }
 function wishChanged() {   // the price range changed: the groups and filters again (the bar stays as it is, so typing
   const s = openWish(), box = $("#wishGroups");   // isn't interrupted)

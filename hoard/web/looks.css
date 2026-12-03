@@ -704,3 +704,6 @@ html[data-app-view="downloads"] [data-app-view="library"] { display: none !impor
 :root[data-off~="wishlists"] [data-feature~="wishlists"], :root[data-off~="prices"] [data-feature~="prices"],
 :root[data-off~="projects"] [data-feature~="projects"], :root[data-off~="notifications"] [data-feature~="notifications"],
 :root[data-off~="adult"] [data-feature~="adult"] { display: none !important; }
+/* a new deal on a wishlist or a set: found cheaper in the last week (issue #472), with the deals first */
+.deal-new { display: inline-block; padding: 0 7px; border-radius: 999px; background: var(--gold); color: var(--gold-ink);
+  font: 800 11px/18px var(--body); letter-spacing: .02em; vertical-align: middle; }
