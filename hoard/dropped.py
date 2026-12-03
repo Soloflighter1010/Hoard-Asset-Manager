@@ -78,6 +78,8 @@ def start(root: Path, name, size) -> str:
         if len(_SENT) >= MAX_FILES:
             raise ValueError("Hoard is taking in enough dropped files for now. Add those first.")
         folder.mkdir(parents=True, exist_ok=True)
+        if folder.is_symlink() or not folder.is_dir():   # (only ever its own folder: never tidied through a link)
+            raise ValueError(f"Hoard can't use {folder} for dropped files. Delete it, and drop them again.")
         _tidy(root)
         waiting = sum(x["size"] - x["got"] for x in _SENT.values())
         try:
@@ -143,7 +145,7 @@ def is_staged(root: Path, path) -> bool:
     a task that adds dropped files only ever moves one of these."""
     p = Path(str(path or ""))
     name = p.name
-    return (p.parent == staging(root) and name.endswith(".part") and len(name) == 37
+    return (p.parent == staging(root) and not staging(root).is_symlink() and name.endswith(".part") and len(name) == 37
             and all(c in "0123456789abcdef" for c in name[:32]) and p.is_file() and not p.is_symlink())
 
 

@@ -6,7 +6,7 @@ import { open as dialog } from './dialogs.js';
 import LocalDrop from './LocalDrop.svelte';
 
 // Offer files to Local. post: the pages' apiPost; size: a size in bytes as words. Resolves with Hoard's answer to
-// adding them (its add-local task, started or queued), or null when the window was closed without adding them.
+// adding them (its add-local task, started or queued), or null when the window was closed before they were added.
 export async function open({ files, tr, post, size }) {
   const box = document.createElement('div'), control = {};
   let part, added = null;
@@ -22,7 +22,7 @@ export async function open({ files, tr, post, size }) {
                    : 'Each becomes a product of your own in Local, beside what you bought.'),
     cancel: tr('Cancel'), ok: '',
     buttons: [{ label: tr('Add to Local'), primary: true, attrs: { 'data-localdrop': 'go' }, act: () => part.go() }] });
-  if (!added) part.stop();
+  if (!added) added = await part.settle();   // (closed: sending stops, unless they were already being added)
   setTimeout(() => unmount(part), 0);
   return added;
 }

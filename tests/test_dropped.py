@@ -130,6 +130,21 @@ class Staging(IsolatedTestCase):
             os.symlink(other, link)
             self.assertFalse(dropped.is_staged(self.root, link), "never a link to a file elsewhere")
 
+    @unittest.skipUnless(hasattr(os, "symlink") and os.name != "nt", "needs symlinks")
+    def test_a_staging_folder_that_is_a_link_is_never_used(self):
+        elsewhere = self.root / "elsewhere"
+        elsewhere.mkdir()
+        old = elsewhere / "old.txt"
+        old.write_bytes(b"keep")
+        os.utime(old, (time.time() - dropped.STALE - 60,) * 2)
+        os.symlink(elsewhere, dropped.staging(self.root))
+        with self.assertRaises(ValueError):
+            dropped.start(self.root, "a.zip", 1)
+        self.assertEqual(old.read_bytes(), b"keep", "nothing tidied through the link")
+        planted = elsewhere / ("2" * 32 + ".part")
+        planted.write_bytes(b"x")
+        self.assertFalse(dropped.is_staged(self.root, dropped.staging(self.root) / planted.name))
+
 
 class AddDropped(IsolatedTestCase):
     """local.add_dropped: a staged file moved into Local, as a product of its own."""

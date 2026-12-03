@@ -16,7 +16,7 @@
   // (the files dropped, once: the window is opened for them, and closed for the next drop)
   let rows = $state(untrack(() => files.map((file, id) => ({ id, file, name: stem(file.name), link: "", token: "", sent: 0, going: false }))));
   let creator = $state(""), note = $state(""), sending = $state(false), said = $state(""), wrongLink = $state(-1);
-  let stopped = false;
+  let stopped = false, adding = null;   // (adding: the request to add them, once it's on its way)
   const tokens = [];   // every file Hoard was asked to take in: deleted there if the window closes before they're added
 
   const total = $derived(rows.reduce((n, r) => n + r.file.size, 0));
@@ -58,8 +58,10 @@
     sending = true; said = ""; wrongLink = -1; busy(true);
     try {
       for (const row of rows) if (!await send(row)) return;
-      const r = await post("/api/local/drop", { action: "add", files: rows.map(row => ({
+      adding = post("/api/local/drop", { action: "add", files: rows.map(row => ({
         token: row.token, name: row.name.trim(), link: row.link.trim(), creator: creator.trim(), note: note.trim() })) });
+      const r = await adding;
+      adding = null;
       if (!r.ok) {
         said = r.data.error || tr("That didn't work.");
         if (r.data.link) wrongLink = rows.findIndex(row => row.link.trim().slice(0, 200) === r.data.link);
@@ -75,10 +77,14 @@
       for (const row of rows) row.going = false;
     }
   }
-  // The window closed: stop sending, and have Hoard delete what was sent of files it won't add.
-  export function stop() {
+  // The window closed: stop sending, and have Hoard delete what was sent of files it won't add. Closed while they
+  // were already being added, they're added all the same: resolves with Hoard's answer then, else null.
+  export async function settle() {
     stopped = true;
+    const r = adding && await adding;
+    if (r && r.ok) return r;
     if (tokens.length) post("/api/local/drop", { action: "cancel", tokens: [...tokens] });
+    return null;
   }
   // Enter in a box: Add to Local (not while an input method is putting a word together).
   function enter(e) {
