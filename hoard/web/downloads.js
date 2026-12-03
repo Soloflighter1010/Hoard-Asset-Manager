@@ -3,7 +3,7 @@
 function createDownloadsView() {
 // first, or it applies to nothing
 const grid = $("#grid"), detail = $("#detail");
-const state = { view: "downloads", space: "", q: "", store: "", lib: "", source: "", tags: new Set(), types: new Set(), creator: "", sort: "name", allTags: false, creatorFind: "", set: "", ptype: "" };
+const state = { view: "downloads", space: "", q: "", store: "", lib: "", source: "", group: null, tags: new Set(), types: new Set(), creator: "", sort: "name", allTags: false, creatorFind: "", set: "", ptype: "" };
 let DATA = { assets: [] }, byId = new Map(), openId = null, lastFocus = null;
 
 // A store's name, from its folder's.
@@ -33,7 +33,7 @@ const art = a => a.thumb ? `<img src="${fileUrl(a.thumb, a.thumb_v)}" alt="" loa
 async function refreshView(response) {
   DATA = featureData(response, "assets");   // (what a part of Hoard turned off has is left out: issue #422)
   for (const a of DATA.assets) {
-    withStoreTags(a).hay = norm([a.name, a.creator, a.store, storeName(a.store), a.variants, ...a.tags, ...a.suggested, ...a.files.map(f => f.path), a.your_note].join(" "));
+    withStoreTags(a).hay = norm([a.name, a.creator, a.store, storeName(a.store), a.variants, ...a.tags, ...a.suggested, ...a.files.map(f => f.path), a.your_note, a.group].join(" "));
   }
   byId = new Map(DATA.assets.map(a => [a.id, a]));
   stackMembers = new Map();
@@ -99,6 +99,7 @@ function matches(a, skip) {
   if (state.store && !inSets() && a.store !== state.store) return false;   // (Sets: every set's tile, or the one open)
   if (state.lib !== "" && String(a.library || 0) !== state.lib) return false;   // a library folder's tab
   if (state.source && (a.store !== "Local" || (a.source || "none") !== state.source)) return false;   // Local's (#416)
+  if (state.group !== null && (a.store !== "Local" || (a.group || "") !== state.group)) return false;   // Local's folders (#479)
   if (skip !== "creator" && state.creator && a.creator !== state.creator) return false;
   if (skip !== "ptype" && state.ptype && a.type !== state.ptype) return false;   // what it is (issue #223)
   for (const t of state.tags) if (!a.tags.includes(t) && !a.suggested.includes(t)) return false;
@@ -133,6 +134,10 @@ function render() {
   // (Local's tab by store, issue #416: only in Local, and only while one of its products is from that store)
   if (state.source && (state.store !== "Local" ||
       !DATA.assets.some(a => a.store === "Local" && inView(a) && (a.source || "none") === state.source))) state.source = "";
+  // (one of Local's folders, issue #479: only in Local, and only while something is in it)
+  if (state.group !== null && (state.store !== "Local" ||
+      !DATA.assets.some(a => a.store === "Local" && inView(a) && (a.group || "") === state.group))) state.group = null;
+  drawLocalFolders();
   const list = DATA.assets.filter(a => matches(a)).sort(SORTS[state.sort]);
   renderViews(); renderGrid(stacked(list)); markSelected(); renderFacets(list); renderStatus(list); syncControls(); saveHash(); renderTagPanel();
   drawSets();
@@ -661,6 +666,7 @@ function renderStatus(list) {
   if (state.store && !inSets()) pills.push(["store", "", "Store", storeName(state.store)]);   // (Sets says where you are)
   if (state.lib !== "") pills.push(["lib", "", "Folder", libName(state.lib)]);
   if (state.source) pills.push(["source", "", "Where it's from", tr(LOCAL_SOURCES[state.source] || "")]);
+  if (state.group !== null) pills.push(["group", "", "Folder", state.group || tr("Not in a folder")]);
   if (state.creator) pills.push(["creator", "", "Creator", state.creator]);
   for (const t of state.tags) pills.push(["tag", t, "Tag", t]);
   for (const t of state.types) pills.push(["type", t, "Type", "." + t]);
@@ -1053,6 +1059,7 @@ function saveHash() {
   if (state.store) p.set("store", state.store);
   if (state.lib !== "") p.set("lib", state.lib);
   if (state.source) p.set("from", state.source);
+  if (state.group !== null) p.set("folder", state.group || "-");   // (one of Local's folders; "-": in none)
   if (state.creator) p.set("creator", state.creator);
   if (state.tags.size) p.set("tags", [...state.tags].join(","));
   if (state.types.size) p.set("types", [...state.types].join(","));
@@ -1071,6 +1078,7 @@ function readHash() {
   state.lib = /^\d+$/.test(p.get("lib") || "") ? p.get("lib") : "";
   state.source = state.store === "Local" && Object.prototype.hasOwnProperty.call(LOCAL_SOURCES, p.get("from") || "") ? p.get("from") : "";
   if (state.store === "Local") state.lib = "";   // (Local's tabs are by store, not by library folder)
+  state.group = state.store === "Local" && p.get("folder") != null ? (p.get("folder") === "-" ? "" : p.get("folder").slice(0, 60)) : null;
   state.tags = new Set((p.get("tags") || "").split(",").filter(Boolean));
   state.types = new Set((p.get("types") || "").split(",").filter(Boolean));
   state.set = /^[0-9A-Za-z]{1,16}$/.test(p.get("set") || "") ? p.get("set") : "";
@@ -1165,6 +1173,60 @@ function renderDrives() {
 
 // Local's tabs (issue #416): by the store each product's page is on (Edit..., or brought in from another tool), and one
 // for those with none. Shown once one has a page.
+/* ---------- issue #479: Local's folders, as Projects' are: a way of keeping your own things together. A folder is only a
+   name a Local product keeps (its record's group): its files, and where they are, never change, and taking a folder
+   away leaves what's in it in Local, in no folder. Search finds a product by its folder's name too. */
+// Every one of Local's folders, by name.
+const localFolderNames = () => [...new Set(DATA.assets.filter(a => a.store === "Local" && a.group).map(a => a.group))].sort(coll.compare);
+// The folders at the top of Local's filters (ui/LocalFolders.svelte), while Local is shown and has any.
+function drawLocalFolders() {
+  const box = $("#localFolders");
+  if (!box) return;
+  const here = state.store === "Local" ? DATA.assets.filter(a => a.store === "Local" && inView(a)) : [];
+  const counts = new Map();
+  let loose = 0;
+  for (const a of here) if (a.group) counts.set(a.group, (counts.get(a.group) || 0) + 1); else loose++;
+  box.hidden = !counts.size;
+  HoardUI.localfolders.draw(box, counts.size ? { folders: [...counts].sort((x, y) => coll.compare(x[0], y[0])).map(([name, count]) => ({ name, count })),
+                                                 all: here.length, loose, current: state.group } : null, tr);
+}
+// Put these Local products in a folder (by name; "" takes them out of theirs), then show the list again.
+async function moveToLocalFolder(group, list) {
+  const folders = (list || []).filter(a => a && isLocal(a)).map(a => a.folder);
+  if (!folders.length) return;
+  const r = await apiPost("/api/local/group", { folders, group });
+  if (!r.ok) { toast(tr(r.data.error || "That didn't work.")); return; }
+  await load(true);
+  toast(group ? tr(folders.length === 1 ? "Moved to {0}." : "Moved {1} to {0}.", group, folders.length)
+              : tr(folders.length === 1 ? "Taken out of its folder." : "Taken {0} out of their folders.", folders.length));
+}
+// A new folder, named now, with these Local products in it.
+async function newLocalFolder(list) {
+  const name = await askName("Name the new folder", "", { max: 60 });
+  if (name) await moveToLocalFolder(name, list);
+}
+// Rename one of Local's folders (or put what's in it into another of that name), or take it away (to: "").
+async function localFolderChange(from, to) {
+  const r = await apiPost("/api/local/group-rename", { from, to });
+  if (!r.ok) { toast(tr(r.data.error || "That didn't work.")); return; }
+  if (state.group === from) state.group = to || null;
+  await load(true);
+  toast(to ? tr("Renamed the folder {0}.", to) : tr("Took the folder {0} away. What was in it stays in Local.", from));
+}
+// Rename one of Local's folders, asked for its new name.
+async function renameLocalFolder(name) {
+  const to = await askName("Rename the folder", name, { max: 60 });
+  if (to && to !== name) await localFolderChange(name, to);
+}
+// A right-click on one of Local's folders: rename it, or take it away (what's in it stays in Local).
+viewListen("downloads", $("#filters"), "contextmenu", e => {
+  const f = e.target.closest("[data-lgroup]");
+  if (!f) return;
+  e.preventDefault();
+  const name = f.dataset.lgroup;
+  openSelMenu([{ name: "", items: [{ label: "Rename folder...", run: () => renameLocalFolder(name) },
+                                   { label: "Take what's in it out", run: () => localFolderChange(name, "") }] }], null, { x: e.clientX, y: e.clientY });
+});
 const LOCAL_SOURCES = { booth: "Booth", gumroad: "Gumroad", jinxxy: "Jinxxy", payhip: "Payhip", itch: "itch.io", none: "No store page" };
 // The tabs above Local's list, one for each store its products' pages are on, with how many.
 function renderSources() {
@@ -1530,6 +1592,11 @@ const T = {
     const libs = (DATA.libraries || []).filter(l => l.available);
     if ((DATA.libraries || []).length > 1 && libs.length)
       groups.push({ name: "Move", items: libs.map(l => ({ label: tr("Move to {0}", libText(l)), raw: true, run: () => bulkMove(l.n) })) });
+    const own = [...sel.ids].map(T.byId).filter(a => a && isLocal(a));   // (Local's folders, issue #479)
+    if (own.length) groups.push({ name: "Folder", items: [
+      ...localFolderNames().filter(f => !own.every(a => a.group === f)).map(f => ({ label: tr("Move to {0}", f), raw: true, run: () => moveToLocalFolder(f, own) })),
+      { label: "New folder...", run: () => newLocalFolder(own) },
+      ...(own.some(a => a.group) ? [{ label: "Take out of its folder", run: () => moveToLocalFolder("", own) }] : [])] });
     groups.push({ name: "More", items: [{ label: "Archive", run: bulkArchive }, ...ADULT_ACTIONS(),
                                         { label: "Delete downloaded files", run: bulkDelete, danger: true }] });
     return { main: [], groups };
@@ -1798,7 +1865,9 @@ viewListen("downloads", zoom, "change", () => uiSave({ dl_tile_size: Number(zoom
 try { const z = localStorage.getItem("hoard-dl-tile-size"); if (z) setZoom(z); } catch (e) {}
 viewListen("downloads", $("#filters"), "click", e => {
   const t = e.target.closest("[data-tag]"), ty = e.target.closest("[data-type]"), c = e.target.closest("[data-creator]");
-  if (t) toggle(state.tags, t.dataset.tag);
+  const lg = e.target.closest("[data-lg]");   // one of Local's folders (issue #479), all of Local, or what's in none
+  if (lg) state.group = lg.dataset.lg === "-1" ? null : lg.dataset.lg === "-2" ? "" : lg.dataset.lgroup;
+  else if (t) toggle(state.tags, t.dataset.tag);
   else if (ty) toggle(state.types, ty.dataset.type);
   else if (c) state.creator = state.creator === c.dataset.creator ? "" : c.dataset.creator;
   else return;
@@ -1807,8 +1876,9 @@ viewListen("downloads", $("#filters"), "click", e => {
 viewListen("downloads", document, "click", e => {
   const b = e.target.closest("[data-clear]"); if (!b) return;
   const k = b.dataset.clear, v = b.dataset.v;
-  if (k === "all") { state.q = ""; state.store = ""; state.lib = ""; state.source = ""; state.creator = ""; state.tags.clear(); state.types.clear(); state.set = ""; state.ptype = ""; }
-  else if (k === "q") state.q = ""; else if (k === "lib") state.lib = ""; else if (k === "source") state.source = ""; else if (k === "store") state.store = ""; else if (k === "creator") state.creator = "";
+  if (k === "all") { state.q = ""; state.store = ""; state.lib = ""; state.source = ""; state.group = null; state.creator = ""; state.tags.clear(); state.types.clear(); state.set = ""; state.ptype = ""; }
+  else if (k === "q") state.q = ""; else if (k === "lib") state.lib = ""; else if (k === "source") state.source = "";
+  else if (k === "group") state.group = null; else if (k === "store") state.store = ""; else if (k === "creator") state.creator = "";
   else if (k === "tag") state.tags.delete(v); else if (k === "type") state.types.delete(v);
   else if (k === "ptype") state.ptype = "";
   render();

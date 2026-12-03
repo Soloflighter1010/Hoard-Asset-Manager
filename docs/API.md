@@ -57,6 +57,8 @@ are JSON objects with an `error` string. See the handler for action-specific fie
 | POST | `/api/local/add` | key | yes | `confirm: boolean`, `copy: any`, `creator: any`, `depth: any`, `folder: string`, `image: any`, `name: string`, `note: any`, `path: string` | object |
 | POST | `/api/local/edit` | key | yes | `creator: any`, `folder: string`, `link: any`, `name: any`, `note: any` | object |
 | POST | `/api/local/from-page` | key | yes | `folder: string` | object |
+| POST | `/api/local/group` | key | yes | `folders: array`, `group: string` | object |
+| POST | `/api/local/group-rename` | key | yes | `from: string`, `to: string` | object |
 | POST | `/api/local/picture` | key | yes | `confirm: boolean`, `copy: any`, `creator: any`, `depth: any`, `folder: string`, `image: any`, `name: string`, `note: any`, `path: string` | object |
 | POST | `/api/local/preview` | key | no | `confirm: boolean`, `copy: any`, `creator: any`, `depth: any`, `folder: string`, `image: any`, `name: string`, `note: any`, `path: string` | object |
 | POST | `/api/local/remove` | key | yes | `confirm: boolean`, `copy: any`, `creator: any`, `depth: any`, `folder: string`, `image: any`, `name: string`, `note: any`, `path: string` | object |

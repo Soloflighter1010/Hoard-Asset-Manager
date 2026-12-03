@@ -135,6 +135,20 @@ With a page, **Fill in from its page** reads it, as anyone can see it, and fills
 creator gave it (as suggestions), and its picture. A product its store marks for adults is marked 18+. Hoard asks
 whether to, as soon as you give an item a page.
 
+## Folders
+
+Keep your own things together in folders, as Projects keeps projects. Choose some in Local (click with Ctrl, or
+**Select**), then right-click one, and under **Folder** choose **New folder...**, or **Move to** a folder you have.
+You can also drag them onto a folder. Local's folders show at the top of its filters, each with how many it holds,
+with **All of Local** and **Not in a folder**. Choose one to see only what's in it. Search finds a product by its
+folder's name too.
+
+A folder only keeps things together. What's in it stays where it always was: a copy stays in Hoard's Local folder,
+and something listed where it is stays in your folder. Right-click a folder to **Rename folder...** (renamed to the
+name of another, they become one), or **Take what's in it out**, which takes the folder away and leaves everything in
+Local, in no folder. To take one product out, choose it and use **Take out of its folder**. Folders are kept with
+Local's records, so they're there after a restart.
+
 ## Using it
 
 - Local items are in Downloads under **Local**, with your tags, search and **Make an editable copy**. Once one has a

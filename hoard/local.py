@@ -582,6 +582,55 @@ def remove(cfg: dict, root: Path, key: str) -> dict:
     return {"deleted": deleted, "listed": bool(rec.get("location"))}
 
 
+MAX_GROUP = 60   # a Local folder's name, at most (issue #479)
+
+
+def group_name(value) -> str:
+    """A Local folder's name, as kept (issue #479): one line, at most MAX_GROUP characters; "" for none."""
+    return clean_text(value, MAX_GROUP) if isinstance(value, str) else ""
+
+
+@_writes
+def set_group(root: Path, folders: list, group) -> int:
+    """Issue #479: Local products (by their catalog folders, "Local/...", as the page names them) put in one of Local's
+    folders, group by name, or taken out of theirs (""). A folder only keeps them together: a product's files, and
+    where they are (copied in, or listed where they are), don't change, and one in no folder is as it always was.
+    Returns how many changed."""
+    group = group_name(group)
+    wanted = {f[len(LOCAL) + 1:] for f in folders if isinstance(f, str) and f.startswith(LOCAL + "/")}
+    manifest = Manifest(local_dir(root))
+    n = 0
+    for rec in manifest.assets.values():
+        if rec.get("folder") in wanted and (rec.get("group") or "") != group:
+            if group:
+                rec["group"] = group
+            else:
+                rec.pop("group", None)
+            n += 1
+    if n:
+        manifest.save()   # (only Local's records keep it: catalog.json, which Hoard for Unity reads, doesn't change)
+    return n
+
+
+@_writes
+def rename_group(root: Path, old, new) -> int:
+    """Issue #479: one of Local's folders renamed (into another, when it has that name: they're one then), or removed
+    (new ""): what's in it stays in Local, in no folder. Returns how many products it held."""
+    old, new = group_name(old), group_name(new)
+    manifest = Manifest(local_dir(root))
+    n = 0
+    for rec in manifest.assets.values():
+        if old and rec.get("group") == old:
+            if new:
+                rec["group"] = new
+            else:
+                rec.pop("group", None)
+            n += 1
+    if n and old != new:
+        manifest.save()
+    return n
+
+
 def by_folder(root: Path, folder: str) -> tuple[str, dict] | None:
     """The Local item a catalog folder ("Local/...") names, as (key, record), or None."""
     if not isinstance(folder, str) or not folder.startswith(LOCAL + "/"):

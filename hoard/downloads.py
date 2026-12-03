@@ -129,6 +129,19 @@ def problems(assets: list[dict], checked: dict | None = None, failed: dict | Non
     return out
 
 
+def _local_records(root: Path) -> dict:
+    """Local's records, by their catalog folders ("Local/..."): what only they keep, which catalog.json (read by Hoard
+    for Unity, to its schema) doesn't carry: a product's folder in Local (issue #479), and whether it was taken out of
+    the Local sync folder (issue #388). Empty when there's no Local, or its records can't be read."""
+    from .downloader import Manifest
+    try:
+        if not (root / "Local" / "_manifest.json").is_file():
+            return {}
+        return {f"Local/{r['folder']}": r for r in Manifest(root / "Local").assets.values() if isinstance(r.get("folder"), str)}
+    except (DataFileError, OSError, ValueError):
+        return {}
+
+
 def build_index(root: Path, catalog: list[dict], libraries: list[Path] | None = None, progress=None) -> dict:
     """The data behind the page: every downloaded asset with its files, sizes, image and matches. libraries: every
     library folder, the downloads folder (root) first (hoard/libraries.py); an asset in another one is named by its
@@ -144,6 +157,7 @@ def build_index(root: Path, catalog: list[dict], libraries: list[Path] | None = 
             for record in read_manifests(base):
                 identities[(str(base), record["store"] + "/" + record["folder"])] = record.get("library_id") or record.get("key")
     assets, gone = [], 0
+    local_recs = _local_records(root)   # (what only Local's records keep, by folder: its folder in Local, #479; #388's mark)
     # a Local item listed where it is, on a drive or share that doesn't answer now, isn't read at all (hoard/reach.py)
     away = reach.away(e["location"] for e in catalog if e.get("location"))
     for i, e in enumerate(catalog):
@@ -195,6 +209,7 @@ def build_index(root: Path, catalog: list[dict], libraries: list[Path] | None = 
             except OSError:
                 pass
         source = store_for_url(e.get("page")) if e["store"] == "Local" else None
+        mine = local_recs.get(e["folder"], {}) if e["store"] == "Local" and not lib else {}
         assets.append({
             "id": i,
             "store": e["store"],
@@ -213,8 +228,9 @@ def build_index(root: Path, catalog: list[dict], libraries: list[Path] | None = 
             "library": lib,
             "abs_folder": str(folder),
             "linked": bool(linked),
-            "sync_gone": e.get("sync_gone") is True,   # (taken out of the Local sync folder: issue #388)
+            "sync_gone": mine.get("sync_gone") is True,   # (taken out of the Local sync folder: issue #388)
             "note": e.get("note"),
+            "group": mine.get("group") if isinstance(mine.get("group"), str) else "",   # (one of Local's folders: #479)
             "tag_key": tag_key(e["store"], e["name"], identities.get((str(base), e["folder"]))),
             "tags": [],
             "suggested": e.get("suggested_tags", []),
