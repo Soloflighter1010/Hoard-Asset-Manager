@@ -154,8 +154,8 @@ Hoard is free software under the [MIT License](LICENSE), provided "as is", witho
 [TERMS.md](TERMS.md) says, the maintainer and contributors aren't liable for actions a store takes on your account.
 That includes Jinxxy, or any other store, limiting, suspending, banning or deleting an account, or what's lost with
 one. Using Hoard with your accounts is your choice and your responsibility, so check each store's terms. From 5.2.2,
-the Windows installer shows the license and installs only once you accept it. The macOS and Linux downloads come
-with the same [LICENSE](LICENSE) and [TERMS.md](TERMS.md).
+the Windows installer and the macOS disk image show the license and go on only once you accept it. The Linux
+downloads come with the same [LICENSE](LICENSE) and [TERMS.md](TERMS.md).
 
 ## Backups
 

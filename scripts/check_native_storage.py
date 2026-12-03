@@ -528,8 +528,10 @@ def install(package: Path, work: Path) -> tuple[App, callable]:
     if name.endswith(".dmg"):
         mount = work / "mount"
         mount.mkdir()
+        # (from 5.2.2 the disk image shows Hoard's license and opens once it's accepted: Y, with the license not paged)
         subprocess.run(["hdiutil", "attach", "-nobrowse", "-readonly", "-noautoopen", "-mountpoint", str(mount),
-                        str(package)], check=True, timeout=300, capture_output=True)
+                        str(package)], check=True, timeout=300, capture_output=True, input=b"Y\n" * 50,
+                       env={**os.environ, "PAGER": "true"})
         try:
             bundle = next(mount.glob("*.app"))
             subprocess.run(["ditto", str(bundle), str(work / bundle.name)], check=True, timeout=300)

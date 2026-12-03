@@ -19,7 +19,8 @@ them back from a backup. Everything else is as in 5.2.1.
 
 ### Installing
 
-- The Windows installer shows Hoard's license (MIT: as is, without warranty) and installs only once you accept it.
+- The Windows installer and the Mac's disk image show Hoard's license (MIT: as is, without warranty), and go on only
+  once you accept it.
 - The README says what changed for Jinxxy, how to get your list back, how to make and restore backups, and that Hoard's
   authors aren't liable for what a store does to your account ([TERMS.md](TERMS.md)).
 

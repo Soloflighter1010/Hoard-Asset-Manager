@@ -164,8 +164,8 @@ O Hoard é software livre sob a [Licença MIT](LICENSE), fornecido "no estado em
 nenhum tipo. Como dizem os [TERMS.md](TERMS.md), o mantenedor e os colaboradores não são responsáveis por ações que
 uma loja tome na sua conta. Isso inclui o Jinxxy, ou qualquer outra loja, limitar, suspender, banir ou apagar uma
 conta, ou o que se perde com ela. Usar o Hoard com suas contas é escolha e responsabilidade sua, então confira os
-termos de cada loja. Desde a 5.2.2, o instalador do Windows mostra a licença e só instala depois que você a aceita.
-As versões para macOS e Linux vêm com a mesma [LICENSE](LICENSE) e os mesmos [TERMS.md](TERMS.md).
+termos de cada loja. Desde a 5.2.2, o instalador do Windows e a imagem de disco do macOS mostram a licença e só
+seguem depois que você a aceita. As versões para Linux vêm com a mesma [LICENSE](LICENSE) e os mesmos [TERMS.md](TERMS.md).
 
 ## Backups
 
