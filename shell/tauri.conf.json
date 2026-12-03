@@ -29,6 +29,7 @@
     "longDescription": "Hoard lists everything you've bought for VRChat on Booth, Gumroad, Jinxxy, Payhip and itch.io, downloads it and keeps it up to date, and manages the Unity projects you make with it.",
     "homepage": "https://hoard.furryup.link",
     "license": "MIT",
+    "licenseFile": "../LICENSE",
     "icon": [
       "../packaging/icons/hoard-128.png",
       "../packaging/icons/hoard-256.png",

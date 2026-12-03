@@ -12,7 +12,8 @@ from .browser import (PlaywrightMissing, ProfileBusy, SigninsUnprotected, _playw
                       profile_dir, sign_out, signin_protection, start_afresh)
 from .common import log
 from .config import clean_payhip_shop, load_config, payhip_shops, root_dir, save_config
-from .downloader import build_catalog, cmd_probe, cmd_sync, cmd_verify, file_rules, remembered_files
+from .downloader import build_catalog, cmd_sync, cmd_verify, file_rules, remembered_files
+from .stores import policy
 from .jobs import Jobs
 from . import itch, vault
 from .library import (DOWNLOADABLE, IMPORTABLE, Library, STORES, import_saved_pages, open_sign_in_pages,
@@ -28,6 +29,14 @@ from .setup import install_browser, migrate_from
 
 
 # ----------------------------------------------------------------------------- CLI
+
+def retired_asked(args) -> str:
+    """What Hoard says when a command names only stores it no longer reaches (stores/policy.py), else "". A command
+    for every store leaves those out itself."""
+    named = args.store if isinstance(args.store, list) else [args.store] if isinstance(args.store, str) else []
+    named = [s for s in named if s != "all"]
+    return policy.why(named[0]) if named and not policy.online_stores(named) else ""
+
 
 def cmd_login(cfg, store):
     """Open Hoard's browser at a store's sign-in page and wait while you sign in. For itch.io: ask for an API key."""
@@ -236,7 +245,7 @@ def main(argv=None) -> None:
     s.add_argument("--store", choices=[*DOWNLOADABLE, "all"], default="all")
     s.add_argument("--dry-run", action="store_true", help="list what would download, download nothing")
     s.add_argument("--only", help="only products whose name or creator contains this text")
-    s.add_argument("--headed", action="store_true", help="show the browser while downloading from Booth or Jinxxy")
+    s.add_argument("--headed", action="store_true", help="show the browser while downloading from Booth")
     sub.add_parser("tags", help="rebuild catalog.json and tags.json from what's downloaded")
     sub.add_parser("verify", help="check whether any data file was changed outside Hoard, and rebuild the catalog")
     s = sub.add_parser("debug", help="save a store's library page, for troubleshooting (scrubbed of personal details)")
@@ -246,9 +255,6 @@ def main(argv=None) -> None:
     sub.add_parser("install-browser", help="download Hoard's own browser (only needed without Microsoft Edge)")
     s = sub.add_parser("migrate", help="bring over the library list and downloads folder from Hoard 1.x")
     s.add_argument("folder", type=Path, help="the folder you ran Hoard 1.x from")
-    s = sub.add_parser("probe", help="record what the Jinxxy site loads, for troubleshooting (scrubbed of personal details)")
-    s.add_argument("store", choices=["jinxxy"])
-    s.add_argument("--raw", action="store_true", help="save pages as they are, with screenshots (contains your details)")
     argv = sys.argv[1:] if argv is None else list(argv)
     if len(argv) == 1 and links.is_link(argv[0]):   # (a desktop entry's %u: a hoard:// link alone, issue #396)
         argv = [f"--open={argv[0]}"]
@@ -265,12 +271,14 @@ def main(argv=None) -> None:
             sys.exit(run_app(cfg, args.config, browser=args.browser, shell=args.shell, link=args.open))   # the app, in its own window
         elif args.cmd == "self-test":
             sys.exit(self_test())
+        elif args.cmd in ("login", "debug", "refresh", "sync") and retired_asked(args):
+            sys.exit(retired_asked(args))   # (a store Hoard no longer reaches: stores/policy.py)
         elif args.cmd == "login":
             cmd_login(cfg, args.store)
         elif args.cmd == "logout":
             cmd_logout(cfg, args)
         elif args.cmd == "refresh":
-            cmd_refresh(cfg, args.store or list(STORES))
+            cmd_refresh(cfg, policy.online_stores(args.store or list(STORES)))
         elif args.cmd == "import":
             sys.exit(cmd_import(cfg, args))
         elif args.cmd == "sync":   # the files to leave out, as in the app (issue #225: Settings, and each product's)
@@ -287,8 +295,6 @@ def main(argv=None) -> None:
             print("Hoard's browser is installed.")
         elif args.cmd == "migrate":
             cmd_migrate(cfg, args.folder, args.config)
-        elif args.cmd == "probe":
-            cmd_probe(cfg, args)
     except KeyboardInterrupt:
         log("\nStopped. Anything half-downloaded resumes next time.")
     except (ProfileBusy, SigninsUnprotected) as e:

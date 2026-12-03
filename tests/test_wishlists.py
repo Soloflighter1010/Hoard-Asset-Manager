@@ -11,7 +11,7 @@ import unittest
 from tests.isolation import IsolatedTestCase
 from pathlib import Path
 from unittest import mock
-
+from hoard import library, safety, sets, wishlists
 
 from hoard import library, sets, wishlists
 from hoard.tags import tag_key
@@ -158,48 +158,47 @@ class SavedPages(IsolatedTestCase):
                          [("Snow Cap", "https://mochi.gumroad.com/l/snowcap", "12.50 USD"),
                           ("Mittens", "https://kitsu.gumroad.com/l/mittens", "20.00 EUR+"),
                           ("Yuki Hair", "https://shiro.gumroad.com/l/yuki", "1,500 JPY")])
-        (likes,) = got["jinxxy-likes.html"]["lists"]
-        self.assertEqual(likes["list"], "Likes", "a page saved as HTML only: its own address from its canonical link")
-        self.assertEqual([(p["store"], p["name"], p["url"]) for p in likes["products"]],
-                         [("jinxxy", "Fox Ears", "https://jinxxy.com/kitsu/FoxEars"),
-                          ("jinxxy", "Paw Grab", "https://jinxxy.com/kitsu/PawGrab"),
-                          ("jinxxy", "Tail Wag", "https://jinxxy.com/kitsu/TailWag"),
-                          ("gumroad", "Snowflakes", "https://snowy.gumroad.com/l/flakes")])
-        self.assertEqual(likes["products"][0]["creator"], "kitsu")
-        self.assertIn("foxears.png", likes["products"][0]["thumbnail"], "its picture, not its creator's")
-        # issue #212: a product shown by its video: the video's still, or (none given) no picture rather than the video
-        self.assertTrue(likes["products"][1]["thumbnail"].endswith("/pawgrab-still.png"))
-        self.assertNotIn("thumbnail", likes["products"][2])
+        # 5.2.1: a Jinxxy page, even saved, isn't read (whether Jinxxy allows that hasn't been said: stores/policy.py)
+        self.assertNotIn("lists", got["jinxxy-likes.html"])
+        self.assertIn("Jinxxy doesn't allow apps", got["jinxxy-likes.html"]["error"])
         (pay,) = got["payhip.html"]["lists"]
         self.assertEqual((pay["list"], pay["products"][0]["name"], pay["products"][0]["price"]["amount"]), ("citrus.example: Summer", "Citrus Hat", 5.0))
 
     def test_a_product_shown_by_a_video_gets_its_pages_picture(self):
-        """Issue #212: a product whose first picture is a video (Jinxxy's IK Grab) had no picture, so its tile showed its
-        initials and its wishlist's cover a gap. Its public page gives one (Open Graph), which Hoard takes instead."""
+        """Issue #212: a product whose first picture is a video had no picture, so its tile showed its initials and its
+        wishlist's cover a gap. Its public page gives one (Open Graph), which Hoard takes instead. A Jinxxy product's
+        page isn't read for one (5.2.1: stores/policy.py)."""
         page = ('<meta property="og:title" content="Tail Wag"><meta property="og:image" '
-                'content="https://jinxxy-c.jinxxy-cdn.com/cdn-cgi/image/format=auto/aaa/3/tailwag.webp">'
-                '<video src="https://jinxxy-c.jinxxy-cdn.com/aaa/3/tailwag.mp4"></video>')
+                'content="https://public-files.gumroad.com/aaa/tailwag.png">'
+                '<video src="https://public-files.gumroad.com/aaa/tailwag.mp4"></video>')
         asked = []
 
         def fetch(url, hosts):
             asked.append(url)
-            return (page, "text/html") if url.endswith("/TailWag") else None
-        items = [{"store": "jinxxy", "name": "Tail Wag", "url": "https://jinxxy.com/kitsu/TailWag"},
-                 {"store": "jinxxy", "name": "Video Only", "url": "https://jinxxy.com/kitsu/Gone", "thumbnail": "https://jinxxy-c.jinxxy-cdn.com/a/b.mp4"},
-                 {"store": "jinxxy", "name": "Has One", "url": "https://jinxxy.com/kitsu/Has", "thumbnail": "https://jinxxy-c.jinxxy-cdn.com/a/has.png"},
-                 {"store": "jinxxy", "name": "Elsewhere", "elsewhere": "https://ko-fi.com/s/x"}]
+            return (page, "text/html") if url.endswith("/tailwag") else None
+        items = [{"store": "gumroad", "name": "Tail Wag", "url": "https://kitsu.gumroad.com/l/tailwag"},
+                 {"store": "gumroad", "name": "Video Only", "url": "https://kitsu.gumroad.com/l/gone", "thumbnail": "https://public-files.gumroad.com/a/b.mp4"},
+                 {"store": "gumroad", "name": "Has One", "url": "https://kitsu.gumroad.com/l/has", "thumbnail": "https://public-files.gumroad.com/a/has.png"},
+                 {"store": "gumroad", "name": "Elsewhere", "elsewhere": "https://ko-fi.com/s/x"},
+                 {"store": "jinxxy", "name": "Jinxxy's", "url": "https://jinxxy.com/kitsu/TailWag"}]
         self.assertEqual(wishlists.pictures_from_pages(items, fetch), 1)
-        self.assertEqual(items[0]["thumbnail"], "https://jinxxy-c.jinxxy-cdn.com/cdn-cgi/image/format=auto/aaa/3/tailwag.webp")
-        self.assertTrue(sets.product_picture("jinxxy", items[0]["thumbnail"]), "from Jinxxy's own picture host, so it shows")
-        self.assertEqual(items[1]["thumbnail"], "https://jinxxy-c.jinxxy-cdn.com/a/b.mp4", "a page that can't be read: left as it was")
-        self.assertEqual(asked, ["https://jinxxy.com/kitsu/TailWag", "https://jinxxy.com/kitsu/Gone"], "only those without a picture")
+        self.assertEqual(items[0]["thumbnail"], "https://public-files.gumroad.com/aaa/tailwag.png")
+        self.assertTrue(sets.product_picture("gumroad", items[0]["thumbnail"]), "from Gumroad's own picture host, so it shows")
+        self.assertEqual(items[1]["thumbnail"], "https://public-files.gumroad.com/a/b.mp4", "a page that can't be read: left as it was")
+        self.assertEqual(asked, ["https://kitsu.gumroad.com/l/tailwag", "https://kitsu.gumroad.com/l/gone"],
+                         "only those without a picture, and never Jinxxy's")
+        self.assertNotIn("thumbnail", items[4])
+        with mock.patch.object(safety, "_connect_public", lambda *a: self.fail("fetched")):   # (one saved before is shown)
+            self.assertIsNone(library.fetch_picture("https://jinxxy-c.jinxxy-cdn.com/a/has.png", "https://jinxxy.com/"),
+                              "nor a picture of Jinxxy's fetched")
         self.assertEqual(wishlists.pictures_from_pages([dict(items[0], thumbnail=None)] * 3, fetch, limit=2), 2)
         self.assertIsNone(wishlists.product("jinxxy", "Clip", thumbnail="https://jinxxy-c.jinxxy-cdn.com/a/clip.MP4?x=1").get("thumbnail"))
         self.assertIsNone(library.item("jinxxy", "9", name="Clip", thumbnail="https://jinxxy-c.jinxxy-cdn.com/a/clip.webm")["thumbnail"])
 
     def test_the_tags_creators_give_their_products(self):
-        """Issue #206: the tags a product's creator gave it on its store's page: Booth's item JSON (and its category),
-        Jinxxy's page data and itch.io's Tags row, kept as Hoard keeps tags. Gumroad's and Payhip's pages show none."""
+        """Issue #206: the tags a product's creator gave it on its store's page: Booth's item JSON (and its category)
+        and itch.io's Tags row, kept as Hoard keeps tags. Gumroad's and Payhip's pages show none. Jinxxy's page isn't
+        read at all (5.2.1: stores/policy.py), though its reader still knows its page data's tags."""
         booth = {"name": "Fox Tail", "price": "¥ 600", "shop": {"name": "Kitsu"}, "images": [],
                  "tags": [{"name": "VRChat"}, {"name": "しっぽ"}, {"name": "VRChat"}, {"name": "#Fox, Tail"}],
                  "category": {"name": "3D Accessories", "parent": {"name": "3D Models"}}}
@@ -212,14 +211,17 @@ class SavedPages(IsolatedTestCase):
                  "https://jinxxy.com/kitsu/FoxEars": (jinxxy, "text/html"),
                  "https://kitsu.itch.io/tail-pack": (itch, "text/html"),
                  "https://kitsu.gumroad.com/l/hat": ('<meta property="og:title" content="Hat">', "text/html")}
-        fetch = lambda url, hosts: pages.get(url)   # noqa: E731
+        asked = []
+        fetch = lambda url, hosts: asked.append(url) or pages.get(url)   # noqa: E731
         got = {link: wishlists.from_product_page(link, fetch)["store_tags"] for link in
-               ("https://booth.pm/en/items/77", "https://jinxxy.com/kitsu/FoxEars", "https://kitsu.itch.io/tail-pack",
-                "https://kitsu.gumroad.com/l/hat")}
+               ("https://booth.pm/en/items/77", "https://kitsu.itch.io/tail-pack", "https://kitsu.gumroad.com/l/hat")}
         self.assertEqual(got, {"https://booth.pm/en/items/77": ["vrchat", "しっぽ", "fox tail", "3d accessories", "3d models"],
-                               "https://jinxxy.com/kitsu/FoxEars": ["furry", "face_tracking", "quest"],
                                "https://kitsu.itch.io/tail-pack": ["3d", "low-poly", "tails & ears"],
                                "https://kitsu.gumroad.com/l/hat": []})
+        with self.assertRaisesRegex(wishlists.LinkError, "no longer reads Jinxxy's pages"):
+            wishlists.from_product_page("https://jinxxy.com/kitsu/FoxEars", fetch)
+        self.assertNotIn("https://jinxxy.com/kitsu/FoxEars", asked, "never asked for")
+        self.assertEqual(wishlists.store_tags_in("jinxxy", jinxxy), ["furry", "face_tracking", "quest"])
         self.assertEqual(len(wishlists.store_tags_in("booth", {"tags": [{"name": f"t{n}"} for n in range(80)]})), 30, "30 at most")
         self.assertEqual(wishlists.store_tags_in("jinxxy", '"tags":[not json]'), [])
 

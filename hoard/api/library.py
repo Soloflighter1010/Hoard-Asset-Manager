@@ -222,13 +222,16 @@ def get_api_library(self, path, body, query):
     return self._json({"items": shown, "tagset": app.tag_overview(tagdata, counted), "stores": stores, "store_health": health.snapshot(),
                        "privacy": privacy, "sets": mine,
                        "labels": {k: v["label"] for k, v in app.STORES.items()}, "job": app.public_job(srv.jobs.state, self._hidden_names()),
-                       "downloadable": list(app.DOWNLOADABLE), "importable": list(app.IMPORTABLE),
+                       # (never a store Hoard no longer reaches: stores/policy.py)
+                       "downloadable": [s for s in app.DOWNLOADABLE if s not in app.RETIRED],
+                       "importable": [s for s in app.IMPORTABLE if s not in app.RETIRED],
                        "itch_key": app.vault.has_key(srv.cfg, "itch"),
                        # which stores Hoard holds a sign-in for, so Stores offers Sign in or Sign out, not both
                        "signed_in": {s: app.signed_in(srv.cfg, s) for s in app.STORES if srv.cfg[s].get("enabled", True)},
                        "signins": str(app.signins_root(srv.cfg)), "signins_note": app.signin_protection(srv.cfg),
                        "store_sites": app.store_sites(), "version": app.__version__,
                        "enabled": {s: bool(srv.cfg[s].get("enabled", True)) for s in app.STORES},
+                       "retired": dict(app.RETIRED),   # (stores Hoard no longer reaches, and why: stores/policy.py)
                        "setup_done": bool(srv.cfg.get("setup_done")), "can_quit": srv.quit_app is not None, "can_background": srv.hide_window is not None, "can_notify": srv.can_notify, "can_pick": srv.pick_path is not None,
                        "display": app.display_settings(srv.cfg), "ui": app.ui_settings(srv.cfg),
                        "ask_files": bool(srv.cfg.get("ask_files", True)),   # (issue #225)

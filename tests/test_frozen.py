@@ -218,12 +218,12 @@ class ChoosingProducts(IsolatedTestCase):
             import urllib.request
             from hoard.safety import ACCESS_HEADER
             req = urllib.request.Request(f"http://127.0.0.1:{srv.server_port}/api/download", method="POST",
-                                         data=json.dumps({"stores": ["jinxxy"], "only": "Tail Ball", "item": "jinxxy:1"}).encode(),
+                                         data=json.dumps({"stores": ["booth"], "only": "Tail Ball", "item": "booth:1"}).encode(),
                                          headers={"Content-Type": "application/json", ACCESS_HEADER: srv.key,
                                                   "Origin": f"http://127.0.0.1:{srv.server_port}"})
             with urllib.request.urlopen(req, timeout=10) as r:
                 self.assertIn(r.status, (200, 202))
-        self.assertEqual((seen["task"], seen["items"]), ("download", ["jinxxy:1"]))
+        self.assertEqual((seen["task"], seen["items"]), ("download", ["booth:1"]))
 
 
 @unittest.skipUnless(BROWSER, "needs Playwright's Chromium (python -m playwright install chromium)")
@@ -298,7 +298,7 @@ class StuckJobs(IsolatedTestCase):
                 mock.patch.object(jobs, "FORCE_AFTER", 0.5), \
                 mock.patch.object(jobs, "end_browsers", lambda: ended.append(1) or freed.set() or 1), \
                 contextlib.redirect_stdout(out):
-            self.job.start("download", ["jinxxy"])
+            self.job.start("download", ["booth"])
             self.assertTrue(self.run_until(lambda: self.job.state["message"] == "downloading Big.zip"))
             self.assertTrue(self.job.cancel())
             self.assertTrue(self.run_until(lambda: not self.job.state["running"]), "the job finished")
@@ -334,7 +334,7 @@ class StuckJobs(IsolatedTestCase):
         with mock.patch.object(self.job, "_download", quiet), mock.patch.object(jobs, "STUCK_AFTER", 0.5), \
                 mock.patch.object(jobs, "WATCH_INTERVAL", 0.1), \
                 contextlib.redirect_stdout(out):
-            self.job.start("download", ["jinxxy"])
+            self.job.start("download", ["booth"])
             self.assertTrue(self.run_until(lambda: "No progress" in out.getvalue()))
             self.assertIn("No progress", self.job.state["message"])
             self.assertIn("opening Item 222", self.job.state["message"], "and what it last said")

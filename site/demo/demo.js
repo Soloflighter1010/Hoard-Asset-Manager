@@ -26,7 +26,7 @@
   const SHORT_ID = /^[0-9A-Za-z]{10}$/;
   // where each store keeps its products' pictures, and the photo sites a shared set's photos may be on (as the set
   // viewer and Hoard take them: site/set.js, hoard/sets.py)
-  const PICTURE_HOSTS = { booth: ["booth.pximg.net"], gumroad: ["public-files.gumroad.com"], jinxxy: ["jinxxy-c.jinxxy-cdn.com"],
+  const PICTURE_HOSTS = { booth: ["booth.pximg.net"], gumroad: ["public-files.gumroad.com"], jinxxy: [],
                           payhip: ["images.payhip.com"], itch: ["img.itch.zone"] };
   const STORE_SITES = { booth: "booth.pm", gumroad: "gumroad.com", jinxxy: "jinxxy.com", payhip: "payhip.com", itch: "itch.io" };
   const PHOTO_HOSTS = ["i.imgur.com", "i.gyazo.com", "pbs.twimg.com", "cdn.bsky.app", "i.redd.it", "i.postimg.cc", "i.ibb.co",

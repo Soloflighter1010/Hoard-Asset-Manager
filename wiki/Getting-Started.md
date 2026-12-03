@@ -24,7 +24,8 @@ shows around it for a moment instead).
 5. **The browser Hoard signs in with.** Hoard reads your stores through a browser it controls, kept apart from
    the one you browse with: Microsoft Edge on Windows, and Hoard's own browser elsewhere (or on Windows without
    Edge). If that isn't installed yet, **Install Hoard's browser** downloads it (about 150 MB, once).
-6. **Which stores have you bought from?** Booth, Gumroad, Jinxxy, Payhip and itch.io. Tick the ones you use
+6. **Which stores have you bought from?** Booth, Gumroad, Payhip and itch.io (from 5.2.1, not Jinxxy, which
+   Hoard no longer reaches: see [Jinxxy](Stores#jinxxy)). Tick the ones you use
    (the first time, only stores you already have items from are ticked). Hoard only shows and
    reads the stores you pick. You can change this later in [Settings](Settings). Hoard keeps copies of your
    files from all of them but Payhip, which it lists: you download from Payhip yourself.

@@ -1,0 +1,199 @@
+# Marks Hoard's desktop releases older than a compliant one (5.2.1, the first that no longer reaches Jinxxy) as
+# unsupported. Run by hand only: a dry run (the default) lists what it would change, changing nothing; a real run is
+# confirmed by typing WITHDRAW. Two modes:
+#   notices (the default): puts a notice at the top of each older release's notes, saying it's unsupported and to
+#     upgrade. Its files stay. GitHub lets an immutable release's notes change, so this works on all of them.
+#   withdraw: the notice, and deletes each older release's installers, archives and update manifest. GitHub doesn't
+#     let an immutable release lose its files (turning immutability off doesn't change ones already published), so
+#     a plan with one in it stops before changing anything.
+# Release pages, tags, checksums, source archives and Hoard for Unity's releases are always kept.
+name: Withdraw legacy Hoard desktop releases
+
+on:
+  workflow_dispatch:
+    inputs:
+      compliant_tag:
+        description: 'Published compliant desktop release to protect (e.g. v5.2.1)'
+        required: true
+        type: string
+      mode:
+        description: 'notices: a notice on each older release, its files kept. withdraw: the notice, and its downloads deleted'
+        type: choice
+        options: [notices, withdraw]
+        default: notices
+      dry_run:
+        description: 'Preview only (no modifications)'
+        type: boolean
+        default: true
+      confirmation:
+        description: 'Type WITHDRAW to authorize the changes when dry_run is off'
+        type: string
+        default: ''
+
+permissions:
+  contents: write
+
+concurrency:
+  group: withdraw-legacy-hoard-releases
+  cancel-in-progress: false
+
+jobs:
+  withdraw:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      COMPLIANT_TAG: ${{ inputs.compliant_tag }}
+      DRY_RUN: ${{ inputs.dry_run }}
+      MODE: ${{ inputs.mode }}
+      CONFIRMATION: ${{ inputs.confirmation }}
+    steps:
+      - name: Preview or withdraw old desktop assets
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import re
+          import subprocess
+          from datetime import datetime
+          from urllib.parse import quote
+
+          repo = os.environ['REPO']
+          tag = os.environ['COMPLIANT_TAG'].strip()
+          dry = os.environ['DRY_RUN'].lower() == 'true'
+          notices_only = os.environ.get('MODE', 'notices') != 'withdraw'   # (anything but withdraw deletes nothing)
+          base = f'repos/{repo}/releases'
+          marker = '<!-- hoard-legacy-withdrawal -->'
+          extensions = ('.exe', '.msi', '.msix', '.appx', '.dmg', '.pkg',
+                        '.deb', '.rpm', '.appimage', '.flatpak', '.flatpakref',
+                        '.snap', '.zip', '.tar.gz', '.tar.xz', '.tgz', '.7z')
+
+          def api(path, method='GET', body=None, paginate=False):
+              cmd = ['gh', 'api', '--method', method, path]
+              if paginate:
+                  cmd += ['--paginate', '--slurp']
+              if body is not None:
+                  cmd += ['--input', '-']
+              result = subprocess.run(cmd, input=json.dumps(body) if body is not None else None,
+                                      text=True, capture_output=True, check=False)
+              if result.returncode:
+                  raise RuntimeError(f'{method} {path}: {result.stderr.strip()}')
+              return json.loads(result.stdout) if result.stdout.strip() else None
+
+          def pages(path):
+              return [item for page in api(path, paginate=True) for item in page]
+
+          def date(value):
+              return datetime.fromisoformat(value.replace('Z', '+00:00'))
+
+          def binary(name):
+              low = name.lower()
+              return (low.startswith(('hoard-', 'hoard_', 'hoard.'))
+                      and low.endswith(extensions)
+                      and not re.search(r'(^|[-_.])(source|src|symbols|debug|sbom)([-_.]|$)', low))
+
+          def managed(tag):
+              return bool(re.fullmatch(r'v?\d+\.\d+\.\d+(?:[-+][\w.+-]+)?', tag, re.I)
+                          or re.fullmatch(r'tauri-nuitka-beta\.\d+', tag, re.I))
+
+          def assets(release):
+              return pages(f'{base}/{release["id"]}/assets?per_page=100')
+
+          def summary(line):
+              with open(os.environ['GITHUB_STEP_SUMMARY'], 'a', encoding='utf-8') as f:
+                  f.write(line + '\n')
+              print(line, flush=True)
+
+          if not re.fullmatch(r'v?\d+\.\d+\.\d+', tag):
+              raise SystemExit('Provide an exact stable desktop tag, e.g. v5.2.1.')
+          if not dry and os.environ['CONFIRMATION'] != 'WITHDRAW':
+              raise SystemExit('Changes require confirmation WITHDRAW.')
+
+          protected = api(f'{base}/tags/{quote(tag, safe="")}')
+          if protected['draft'] or protected['prerelease'] or not protected.get('published_at'):
+              raise SystemExit('Protected release must be a published stable release.')
+          if not any(binary(a['name']) for a in assets(protected)):
+              raise SystemExit('Protected release has no recognized desktop downloads.')
+          cutoff = date(protected['published_at'])
+          all_releases = pages(f'{base}?per_page=100')
+          plan = []
+          review = []
+          blockers = []
+          summary(f'# {"DRY RUN" if dry else "NOTICES" if notices_only else "WITHDRAWAL"}: protect `{tag}`'
+                  + (' (notices only: no file is deleted)' if notices_only else ''))
+          summary(f'Published cutoff: {protected["published_at"]} (strictly older releases only)')
+
+          for release in all_releases:
+              rt = release['tag_name']
+              if release['id'] == protected['id'] or rt.lower().startswith('unity-'):
+                  continue
+              if release['draft'] or not release.get('published_at'):
+                  continue
+              if date(release['published_at']) >= cutoff:
+                  continue
+              if not managed(rt):
+                  review.append(f'Unrecognized release tag: {rt}')
+                  continue
+              current = assets(release)
+              downloads = [a for a in current if binary(a['name'])]
+              # Retire the old updater manifest as well, but keep historical checksums.
+              manifests = [a for a in current if a['name'].lower() == 'hoard-update.json']
+              selected = downloads + manifests
+              for a in current:
+                  if a not in selected and not a['name'].lower().startswith('sha256sums'):
+                      review.append(f'{rt}: retained {a["name"]}')
+              if not selected:
+                  continue
+              plan.append((release, selected))
+              if release.get('immutable') and not notices_only:
+                  blockers.append(rt)
+              summary(f'\n### {rt}')
+              for a in selected:
+                  summary(f'- `{a["name"]}` ({a["size"]:,} bytes)')
+
+          if notices_only:
+              summary(f'\n**Planned:** a notice on {len(plan)} releases; their {sum(len(a) for _, a in plan)} '
+                      'downloads stay.')
+          else:
+              summary(f'\n**Planned:** {len(plan)} releases, {sum(len(a) for _, a in plan)} assets.')
+          if review:
+              summary('\n### Review separately (not deleted)')
+              for item in review:
+                  summary(f'- {item}')
+          if blockers:
+              summary('\nImmutable releases block withdrawal: ' + ', '.join(blockers))
+              raise SystemExit('No changes made: immutable releases in plan.')
+          if dry:
+              summary('\nNo changes made. Review this plan before running with dry_run disabled.')
+              raise SystemExit(0)
+
+          target_url = f'https://github.com/{repo}/releases/tag/{quote(tag, safe="")}'
+          notice = (f'{marker}\n> [!WARNING]\n'
+                    + ('> This desktop release is unsupported. ' if notices_only else
+                       '> This desktop release is unsupported and its official downloads are being withdrawn. ')
+                    + 'It may contain marketplace functionality that is no longer supported. '
+                    f'Please upgrade to [{tag}]({target_url}) or a newer supported release.'
+                    + ('' if notices_only else
+                       ' Release notes, Git tags, source history and historical checksums are retained.')
+                    + '\n\n')
+          summary('\n### Execution')
+          for release, selected in plan:
+              rid = release['id']
+              # Re-read just before writing; keep any intervening edits to release notes.
+              fresh = api(f'{base}/{rid}')
+              if (fresh.get('immutable') and not notices_only) or fresh['tag_name'] != release['tag_name']:
+                  raise SystemExit(f'Release changed during run: {release["tag_name"]}')
+              body = fresh.get('body') or ''
+              if marker not in body:
+                  api(f'{base}/{rid}', method='PATCH', body={'body': notice + body})
+              summary(f'- Notice present: {release["tag_name"]}')
+              if notices_only:
+                  continue
+              for a in selected:
+                  api(f'{base}/assets/{a["id"]}', method='DELETE')
+                  summary(f'- Deleted {release["tag_name"]}: `{a["name"]}`')
+          summary('\nNotices added; no file was deleted.' if notices_only else
+                  '\nWithdrawal completed. Source archives and Unity releases were not modified.')
+          PY

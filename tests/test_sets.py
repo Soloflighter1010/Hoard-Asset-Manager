@@ -379,21 +379,23 @@ class Sharing(IsolatedTestCase):
         self.assertEqual(store.load()["sets"][0]["photos"], ["https://i.gyazo.com/a.png"])
 
     def test_the_viewer_checks_as_hoard_does(self):
-        """The viewer (site/set.js) and its page's Content-Security-Policy allow the same hosts Hoard does."""
+        """The viewer (site/set.js) and its page's Content-Security-Policy allow the same hosts Hoard does (but a store's
+        Hoard no longer reaches: Hoard keeps the pictures it saved of one, and shares none, stores/policy.py)."""
         import re
+        from hoard.stores import policy
+        shown = {h for s, hs in sets.STORE_IMAGE_HOSTS.items() if policy.online(s) for h in hs}
         site = Path(__file__).resolve().parent.parent / "site"
         js = (site / "set.js").read_text("utf-8")
         def js_list(name):
             return set(re.findall(r'"([a-z0-9.-]+\.[a-z]+)"', re.search(name + r" = (.*?);", js, re.S).group(1)))
         self.assertEqual(js_list("PHOTO_HOSTS"), set(sets.PHOTO_HOSTS))
-        self.assertEqual(js_list("STORE_IMAGE_HOSTS"), {h for hs in sets.STORE_IMAGE_HOSTS.values() for h in hs})
+        self.assertEqual(js_list("STORE_IMAGE_HOSTS"), shown)
         self.assertIn('"H1."', js)
         self.assertNotIn("innerHTML", js, "nothing from a code becomes page markup")
         html = (site / "set.html").read_text("utf-8")
         csp = re.search(r'http-equiv="Content-Security-Policy" content="([^"]+)"', html).group(1)
         img = re.search(r"img-src ([^;]+)", csp).group(1).split()
-        self.assertEqual(set(img) - {"'self'"}, {"https://" + h for h in set(sets.PHOTO_HOSTS) |
-                                                 {h for hs in sets.STORE_IMAGE_HOSTS.values() for h in hs}})
+        self.assertEqual(set(img) - {"'self'"}, {"https://" + h for h in set(sets.PHOTO_HOSTS) | shown})
         self.assertIn("script-src 'self'", csp)
         self.assertIn("default-src 'none'", csp)
 
@@ -461,12 +463,15 @@ class PublicPagesOnly(IsolatedTestCase):
         s = store.load()["sets"][0]
         self.assertNotIn("url", s["products"]["gumroad:ears"])
         self.assertNotIn("url", s["products"]["jinxxy:tail"])
-        self.assertTrue(s["products"]["jinxxy:tail"]["thumbnail"].startswith("https://jinxxy-c.jinxxy-cdn.com/"), "Jinxxy's pictures")
+        self.assertTrue(s["products"]["jinxxy:tail"]["thumbnail"].startswith("https://jinxxy-c.jinxxy-cdn.com/"),
+                        "Jinxxy's pictures are kept, shown as Hoard saved them (5.2.1)")
         now = {"gumroad:ears": {"store": "gumroad", "name": "Ears", "url": "https://kitsu.gumroad.com/l/ears"}}
         code, n = sets.share_code(s, now.get)
         self.assertEqual(n, 2, "(Rusk: nothing known of it, so it isn't in it)")
         self.assertNotIn("/d/", json.dumps(sets.from_code(code)))
         self.assertEqual(sets.from_code(code)["products"]["gumroad:ears"]["url"], "https://kitsu.gumroad.com/l/ears")
+        self.assertNotIn("thumbnail", sets.from_code(code)["products"]["jinxxy:tail"],
+                         "a Jinxxy picture isn't shared: Hoard no longer reaches Jinxxy (5.2.1)")
 
     def test_its_own_page_once_known(self):
         """A product added before a refresh found its own page is remembered with its creator's; shared after it,

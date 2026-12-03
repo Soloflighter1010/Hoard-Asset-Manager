@@ -20,7 +20,7 @@ the bottom.
 | | Hoard | Creator Companion | ALCOM | KonoAsset |
 |---|---|---|---|---|
 | **What it's for** | What you've bought: listed, downloaded, kept up to date, and put into projects | VRChat's Unity projects and their packages | The Creator Companion's job, faster, on more systems | Organising the assets you've downloaded |
-| **Your stores** | Reads what you own on Booth, Gumroad, Jinxxy, Payhip and itch.io: signed in as you, or from pages you saved | No | No | Fills in a product's details from its BOOTH link |
+| **Your stores** | Reads what you own on Booth, Gumroad, Payhip and itch.io: signed in as you, or from pages you saved (not Jinxxy, from 5.2.1) | No | No | Fills in a product's details from its BOOTH link |
 | **Downloads and updates** | Downloads what's new and what's changed, keeping the version before (Payhip's are listed, and you download them there) | Packages from VPM repositories | Packages from VPM repositories, several at once, with their changelogs | No: you add what you've downloaded (drag and drop; a .zip is unpacked) |
 | **Organising** | Tags (yours and the creators'), kinds, sets you can share, wishlists with their prices, a search with prefixes | No | No | Types, categories, tags, notes and dependencies; search by the avatar an asset fits |
 | **Unity projects** | Make one (VRChat's templates, or blank) with products from your library; packages and repositories; back up; Git source control | Make one from a template, add your own, migrate, back up; packages; other people's repositories (from 2.1.0) | Make one from a template (and your own templates, from 1.1.0), back up, change its Unity version, migrate; packages and repositories | No |

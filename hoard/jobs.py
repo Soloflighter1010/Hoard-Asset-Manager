@@ -29,6 +29,7 @@ from .safety import DataFileError, cut_connections
 from .storage import read_document as read_json_file, write_document as write_file_safely
 from .common import now_iso
 from .scheduler import Again, Scheduler, ROUTINE, USER
+from .stores import policy
 
 
 NO_BROWSER = ("itch",)   # read through an API with a key, rather than with a sign-in in a browser
@@ -38,7 +39,9 @@ def forget_deleted_signins(cfg: dict, lib: Library) -> list[str]:
     """A store whose sign-in folder was deleted (by hand, from Hoard's app data) is signed out, so its list goes
     too, as when you choose Sign out: whoever signs in next never sees what that account owned (issue #31).
     Downloaded files stay. Only lists read from a signed-in store count: imported pages don't need a sign-in, and
-    neither does itch.io (an API key). Returns the stores whose lists were removed."""
+    neither does itch.io (an API key). A store Hoard no longer reaches (stores/policy.py) is never one: Hoard
+    deletes its sign-in itself (browser.forget_retired_signins), and what you have from it stays, as Sign out
+    leaves it (5.2.1 removed Jinxxy's list here, on the start after). Returns the stores whose lists were removed."""
     try:
         if old_signins_waiting(cfg):   # an older version's shared sign-in, not split up yet: they may be in there
             return []
@@ -49,7 +52,7 @@ def forget_deleted_signins(cfg: dict, lib: Library) -> list[str]:
             print(f"The sign-ins folder ({signins_root(cfg)}) isn't there (a drive not plugged in?), so Hoard left "
                   "your stores' lists as they are.", flush=True)
             return []
-        folders = {store: profile_dir(cfg, store) for store in STORES if store not in NO_BROWSER}
+        folders = {store: profile_dir(cfg, store) for store in STORES if store not in NO_BROWSER and policy.online(store)}
     except (SigninsUnprotected, OSError):
         return []
     forgot = []
@@ -162,7 +165,7 @@ class Schedule:
     def stores(self) -> list[str]:
         """The stores the routine check reads: those switched on, but Payhip (which needs you there for its bot
         check)."""
-        return [s for s in STORES if self.cfg[s].get("enabled", True) and s not in UNATTENDED]
+        return [s for s in STORES if self.cfg[s].get("enabled", True) and s not in UNATTENDED and policy.online(s)]
 
     def _downloaded(self) -> bool:
         """Has anything been downloaded yet (a store's records in the downloads folder)?"""
@@ -230,6 +233,11 @@ WATCHED = ("download", "check-updates", "sync", "refresh", "quick-refresh", "ver
 RESUMED = {"refresh", "quick-refresh", "sync", "download", "check-updates", "verify", "routine", "wishlists",
            "quick-wishlist", "list-files", "add-local", "rescan-local"}
 RESUMED_PROJECT = {"backup", "refresh", "git-fetch"}   # (a Projects task's "op")
+# The tasks that reach a store online: a store Hoard no longer reaches (stores/policy.py) is left out of each of them,
+# however it was asked for (the pages, the command line, the routine check, one waiting from before). Not logout: for
+# such a store it only deletes Hoard's saved sign-in on this computer, never asking the store (browser.sign_out).
+ONLINE_TASKS = {"refresh", "quick-refresh", "sync", "download", "check-updates", "login", "wishlists",
+                "quick-wishlist", "links", "list-files", "routine"}
 
 
 # How a finished job went, in the Tasks tab. Partly done: it finished, but a store couldn't be read or a file
@@ -415,6 +423,11 @@ class Jobs:
             stores = entry.get("stores")
             if not isinstance(stores, list) or any(not isinstance(store, str) or store not in STORES and store != "all" for store in stores):
                 continue
+            if entry["task"] in ONLINE_TASKS and stores:   # (a store Hoard no longer reaches: left out, stores/policy.py)
+                if not policy.online_stores(stores):
+                    continue   # (for it alone: never started again)
+                entry = {**entry, "stores": policy.online_stores(stores)}
+                stores = entry["stores"]
             if any(entry.get(k) is not None and not isinstance(entry[k], list) for k in ("keys", "items")):
                 continue
             if any(entry.get(k) is not None and not isinstance(entry[k], dict) for k in ("local", "move", "files", "chosen", "project")):
@@ -539,7 +552,12 @@ class Jobs:
         download is for, when it's for chosen ones, so it can go straight to them. files: what a rescan, a take-out
         of Local or a deletion of downloaded files is for, when it waits its turn. chosen: of a download, the files
         chosen of each product ({tag_key: [file names]}) when you left some out. then_refresh: a sign-in reads the
-        store once its window is closed (the setup assistant's don't: Finish reads every store, issue #373)."""
+        store once its window is closed (the setup assistant's don't: Finish reads every store, issue #373). A store
+        Hoard no longer reaches (stores/policy.py) is left out of an online task; one that was for it alone isn't
+        started (None)."""
+        if task in ONLINE_TASKS and stores and not policy.online_stores(stores):
+            return None
+        stores = policy.online_stores(stores) if task in ONLINE_TASKS else stores
         spec = {"task": task, "stores": list(stores), "skip_imported": skip_imported, "only": only,
                 "scheduled": scheduled, "keys": list(keys) if keys else None, "items": list(items) if items else None,
                 "local": dict(local) if local else None, "move": dict(move) if move else None,
@@ -1386,6 +1404,8 @@ class Jobs:
                 label = STORES[store]["label"]
                 self._set(task="logout", store=store, message=f"Signing out of {label}")
                 done = sign_out(p, self.cfg, store)   # (a page kept for a report goes with it)
+                if not policy.online(store):   # (stores/policy.py: what you have from it stays, as Hoard can't read
+                    continue                   # it again; its sign-in went, on this computer alone)
                 # The list of what that account owns goes too, so whoever signs in next never sees it.
                 # Downloaded files stay where they are.
                 forgot = self.lib.clear_store(store, "Signed out. " + done.split(": ", 1)[-1])

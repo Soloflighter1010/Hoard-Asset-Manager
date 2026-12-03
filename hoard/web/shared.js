@@ -2276,7 +2276,7 @@ async function routineSeen() {
 }
 $("#routineLater").addEventListener("click", routineSeen);
 $("#routineChoose").addEventListener("click", () => {
-  const stores = (DATA.downloadable || ["booth", "gumroad", "jinxxy", "itch"]).slice();
+  const stores = (DATA.downloadable || ["booth", "gumroad", "itch"]).slice();
   routineSeen();
   downloadNew(stores);
 });
@@ -2653,7 +2653,8 @@ async function installUpdate() {
 let dlFade;
 /** The bar's Sync (issue #214): what it does, and on which stores, before it starts. */
 async function confirmSync() {
-  const on = Object.keys(STORE_NAMES).filter(s => ((typeof DATA === "object" && DATA && DATA.enabled) || {})[s] !== false);
+  const data = (typeof DATA === "object" && DATA) || {};   // (not a store Hoard no longer reaches: 5.2.1)
+  const on = Object.keys(STORE_NAMES).filter(s => (data.enabled || {})[s] !== false && !(data.retired || { jinxxy: true })[s]);
   if (!on.length) { toast("No stores are switched on in Settings."); return; }
   if (!await ask(tr("Sync reads what you own on {0}, then downloads anything new.", listed(on.map(s => STORE_NAMES[s]))) + "\n\n" +
                  tr("It can take a while. You can keep using Hoard, and stop it from Tasks."), "Start")) return;
@@ -5786,7 +5787,7 @@ function setsRoot() {
     `<button class="ghost sm" data-setx="importwish">${esc(tr("Import saved wishlist pages..."))}</button>` +
     `<button class="ghost sm" data-setx="newwish">${esc(tr("New wishlist"))}</button></div>` +
     (wishes.length ? `<div class="grid setgrid">${wishes.map(setTile).join("")}</div>`
-      : `<p class="none">${esc(tr("Your wishlists from Booth (your loved items), Gumroad, Jinxxy (your wishlist, likes and lists) and Payhip, with what each product costs. Read them from the stores you're signed in to, or import wishlist pages you saved from your own browser. Each time they're read again, a price that changed shows what it was."))}</p>`));
+      : `<p class="none">${esc(tr("Your wishlists from Booth (your loved items), Gumroad and Payhip, with what each product costs. Read them from the stores you're signed in to, or import wishlist pages you saved from your own browser. Each time they're read again, a price that changed shows what it was."))}</p>`));
 }
 // Finding more for a wishlist (issue #187): your words searched on Nexyy (a search across the stores) and on the stores'
 // own sites, in your browser; you copy a product's link from there into Add products by link. Hoard doesn't read these
@@ -6570,8 +6571,9 @@ async function setAct(e) {
     SETEDIT.photos = SETEDIT.photos.filter((u, n) => n !== +b.dataset.n); drawSets();
   }
 }
-// Read my wishlists: from each store chosen, in its own signed-in window, as a task (hoard/wishlists.py)
-const WISH_STORES = ["booth", "gumroad", "jinxxy", "payhip"];
+// Read my wishlists: from each store chosen, in its own signed-in window, as a task (hoard/wishlists.py). Not from
+// Jinxxy, which Hoard no longer reaches (5.2.1): its wishlists read before stay, as they were.
+const WISH_STORES = ["booth", "gumroad", "payhip"];
 // Read your wishlists from the stores (asking which, unless only names them); with list, a quick refresh of that one
 // wishlist on only's store (issue #331): the start of it, the rest kept.
 async function readWishlists(only, list) {
@@ -6583,7 +6585,7 @@ async function readWishlists(only, list) {
     const not = WISH_STORES.filter(st => !can.includes(st));
     if (!can.length) {
       await askForm({ icon: "heart", title: tr("Read my wishlists"), ok: tr("OK"), cancel: "",
-        detail: tr("You aren't signed in to a store with wishlists yet (Booth, Gumroad, Jinxxy or Payhip). Sign in to one in Stores, then read them."),
+        detail: tr("You aren't signed in to a store with wishlists yet (Booth, Gumroad or Payhip). Sign in to one in Stores, then read them."),
         blocks: [] });
       return;
     }
@@ -6702,8 +6704,6 @@ const SEND_TO_HOARD = String.raw`(() => {
   const here = new URL(location.href), host = here.hostname.toLowerCase(), path = here.pathname.replace(/\/+$/, "");
   // A site, or a shop on it (shop.booth.pm, creator.gumroad.com).
   const on = site => host === site || host.endsWith("." + site);
-  // Jinxxy's own pages that look like a product's (jinxxy.com/my/wishlist): Hoard's JINXXY_NOT_CREATORS, in wishlists.py.
-  const jinxxyOwn = ["my", "market", "api", "files", "page", "login", "signup", "settings", "search", "discover", "checkout", "cart", "help", "terms", "privacy", "thank-you"];
   if (host === "hoard.furryup.link" && /^\/set(\.html)?$/.test(path)) {
     let code = "";
     try { code = decodeURIComponent(here.hash.slice(1)).replace(/\s+/g, ""); } catch (e) { /* a broken link: said below */ }
@@ -6716,12 +6716,16 @@ const SEND_TO_HOARD = String.raw`(() => {
     }
     return;
   }
+  // Jinxxy: Hoard no longer reads its pages (5.2.1: hoard/stores/policy.py), so nothing's sent from one.
+  if (on("jinxxy.com")) {
+    alert("Send to Hoard: Hoard no longer reads Jinxxy's pages, so it can't add a product from one.");
+    return;
+  }
   const product = on("booth.pm") && path.includes("/items/") || on("gumroad.com") && path.includes("/l/") ||
-    (host === "jinxxy.com" || host === "www.jinxxy.com") && path.split("/").length === 3 && !jinxxyOwn.includes(path.split("/")[1].toLowerCase()) ||
     (host === "payhip.com" || host === "www.payhip.com") && path.startsWith("/b/") ||
     host.endsWith(".itch.io") && path.length > 1;
   if (!product) {
-    alert("Send to Hoard: open a product's page on Booth, Gumroad, Jinxxy, Payhip or itch.io, or a set shared from Hoard, then choose this bookmark again.");
+    alert("Send to Hoard: open a product's page on Booth, Gumroad, Payhip or itch.io, or a set shared from Hoard, then choose this bookmark again.");
     return;
   }
   location.href = "hoard://add?link=" + encodeURIComponent(here.origin + here.pathname);
@@ -6733,7 +6737,7 @@ const sendToHoardUrl = () => "javascript:void " + encodeURIComponent(SEND_TO_HOA
 // hoard:// link's, already in the box.
 async function addByLinks(s, given = "") {
   const res = await askForm({ icon: "link", title: tr("Add products by link"), ok: tr("Add them"),
-    detail: tr("Paste the links of products on Booth, Gumroad, Jinxxy, Payhip or itch.io, one a line. Hoard reads each product's page, as anyone can see it, for its name, creator, price and picture."),
+    detail: tr("Paste the links of products on Booth, Gumroad, Payhip or itch.io, one a line. Hoard reads each product's page, as anyone can see it, for its name, creator, price and picture."),
     blocks: [{ type: "field", id: "addLinks", label: tr("Links"), rows: 6, value: given, placeholder: "https://booth.pm/en/items/..." }] });
   const links = res.ok ? res.fields.addLinks.split(/\s+/).map(x => x.trim()).filter(Boolean) : [];
   if (!links.length) return;

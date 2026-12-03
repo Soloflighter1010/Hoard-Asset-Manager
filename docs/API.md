@@ -18,9 +18,10 @@ are JSON objects with an `error` string. See the handler for action-specific fie
 | POST | `/api/apprise` | key | yes | `action: string`, `forget: boolean`, `id: string`, `urls: any` | object |
 | POST | `/api/apprise/test` | key | yes | `id: string` | object |
 | GET | `/api/assets` | key | no | — | object |
-| POST | `/api/backup/check` | key | no | `content: string` | object |
+| POST | `/api/backup/bring-back` | key | yes | `content: string`, `store: string` | object |
+| POST | `/api/backup/check` | key | no | `content: string`, `store: string` | object |
 | POST | `/api/backup/make` | key | yes | — | object |
-| POST | `/api/backup/restore` | key | yes | `content: string` | object |
+| POST | `/api/backup/restore` | key | yes | `content: string`, `store: string` | object |
 | POST | `/api/backup/show` | key | yes | — | object |
 | POST | `/api/bblm/bring-in` | key | yes | `confirm: boolean`, `path: string` | object |
 | POST | `/api/bblm/preview` | key | no | `confirm: boolean`, `path: string` | object |

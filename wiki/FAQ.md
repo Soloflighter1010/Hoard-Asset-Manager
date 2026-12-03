@@ -34,8 +34,14 @@ updated. See [Downloads](Downloads).
 
 ## Which stores does Hoard work with?
 
-Booth, Gumroad, Jinxxy, Payhip and itch.io. Hoard lists what you own on all of them, and downloads from all but
-Payhip, where you download the files yourself from each product's download page. See [Stores](Stores).
+Booth, Gumroad, Payhip and itch.io. Hoard lists what you own on all of them, and downloads from all but Payhip,
+where you download the files yourself from each product's download page. See [Stores](Stores).
+
+## What about Jinxxy?
+
+From 5.2.1, Hoard no longer reaches Jinxxy: Jinxxy doesn't allow apps to sign in to, read or download from its
+customers' accounts. What you have from Jinxxy stays in your library, and you add new purchases by hand: download
+them on Jinxxy in your own browser, then add their files to Local. See [Jinxxy](Stores#jinxxy).
 
 ## Can I choose which files of a product to download?
 

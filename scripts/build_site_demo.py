@@ -20,8 +20,10 @@ Downloads, Sets and Wishlists, Projects, Settings, Stores, Tags, Tasks) and ever
 Pictures aren't fetched: the demo loads them from the stores themselves, as the website's set viewer does.
 
 products.json lists the products to show (the maintainer's own, or ones whose creators agreed: issue #394), as their
-stores' pages say them: name, creator, price, and the picture's address on the store's own image host. Needs
-Hoard's requirements and Playwright's Chromium (as the tests do).
+stores' pages say them: name, creator, price, and the picture's address on the store's own image host. A product on a
+store Hoard no longer reaches (5.2.1: hoard/stores/policy.py, Jinxxy) stays listed there, and isn't shown or read:
+the demo never has a visitor's browser load anything from that store. Needs Hoard's requirements and Playwright's
+Chromium (as the tests do).
 """
 from __future__ import annotations
 
@@ -42,8 +44,8 @@ PRODUCTS = REPO / "site" / "demo" / "products.json"
 STAND_IN = "demo.js"   # site/demo/demo.js, beside the pages it's built into
 # where the stores keep their products' pictures (the set viewer's own list: site/set.html): the only places the demo
 # loads anything from, but the website itself
-IMAGE_HOSTS = ("https://booth.pximg.net", "https://public-files.gumroad.com", "https://jinxxy-c.jinxxy-cdn.com",
-               "https://images.payhip.com", "https://img.itch.zone")
+IMAGE_HOSTS = ("https://booth.pximg.net", "https://public-files.gumroad.com", "https://images.payhip.com",
+               "https://img.itch.zone")   # (not Jinxxy's: Hoard no longer reaches Jinxxy, hoard/stores/policy.py)
 # a shared set's photos may be on these (the set viewer's, and Hoard's, list: site/set.js, hoard/sets.py)
 PHOTO_HOSTS = ("https://i.imgur.com", "https://i.gyazo.com", "https://pbs.twimg.com", "https://cdn.bsky.app", "https://i.redd.it",
                "https://i.postimg.cc", "https://i.ibb.co", "https://cdn.discordapp.com", "https://media.discordapp.net")
@@ -64,27 +66,18 @@ STEPS = {
 }
 
 
-def lighter(url: str) -> str:
-    """A store picture's address asking for one no bigger than the demo shows it, where the store's image host can make
-    one (Jinxxy's: Cloudflare's image resizing, which it already asks for its format): a phone opening Try Hoard loads
-    a fraction of each picture. Gumroad's have no size to ask for."""
-    u = urlparse(url)
-    prefix = "/cdn-cgi/image/"
-    if u.hostname == "jinxxy-c.jinxxy-cdn.com" and u.path.startswith(prefix) and "/" in u.path[len(prefix):]:
-        options = u.path[len(prefix):].split("/", 1)[0]
-        if "width=" not in options:
-            return url.replace(f"{prefix}{options}/", f"{prefix}width=640,{options}/", 1)
-    return url
-
-
 def products() -> list[dict]:
-    """The demo's products (products.json), each checked: a store Hoard reads, a link to its own page there."""
+    """The demo's products (products.json), each checked: a store Hoard reads, a link to its own page there. One on a
+    store Hoard no longer reaches (stores/policy.py) is left out."""
     from hoard import library
+    from hoard.stores.policy import online
     out = []
     for p in json.loads(PRODUCTS.read_text("utf-8"))["products"]:
+        if not online(p["store"]):
+            continue
         if library.store_link(p["store"], p["url"]) != p["url"] or not library.safe_url(p.get("thumbnail")):
             raise SystemExit(f"products.json: {p.get('url')} isn't a store page with a picture on its store's host")
-        out.append({**p, "thumbnail": lighter(p["thumbnail"])})
+        out.append(p)
     return out
 
 
@@ -102,8 +95,11 @@ def read_products() -> int:
         with urllib.request.urlopen(req, timeout=30) as r:
             return r.read().decode("utf-8", "replace"), r.headers.get("Content-Type", "")
 
+    from hoard.stores.policy import online
     doc = json.loads(PRODUCTS.read_text("utf-8"))
     for p in doc["products"]:
+        if not online(p["store"]):   # (a store Hoard no longer reaches: its page isn't read, its entry kept as it is)
+            continue
         got = wishlists.from_product_page(p["url"], fetch)
         p.update({k: got[k] for k in ("name", "creator", "price", "thumbnail") if got.get(k)},
                  store_tags=got.get("store_tags") or [])
@@ -183,14 +179,15 @@ def made_up_project(root: Path, chosen: list[dict]) -> dict:
         "name": "Official", "id": "com.vrchat.repos.official", "url": "https://packages.vrchat.com/official?download",
         "packages": packages}}), "utf-8")
     (vcc / "settings.json").write_text(json.dumps({"userProjects": [str(project)]}), "utf-8")
-    used = [p for p in chosen if p["place"] == "library" and p["store"] == "jinxxy"][:2]
+    used = [p for p in chosen if p["place"] == "library"][:2]
+    from hoard.downloader import STORE_DIRS
     reports = Path(os.environ["HOARD_DATA_DIR"]) / "projects"
     reports.mkdir(parents=True, exist_ok=True)
     (reports / "aaaaaaaaaaaaaaaa.json").write_text(json.dumps({
         "format": "hoard-project", "version": 1, "name": "My Avatar", "path": str(project), "unity": "2022.3.22f1",
         "updated": OLD, "credits": {"style": "List"},
-        "assets": [{"store": "Jinxxy", "name": p["name"], "creator": p["creator"],
-                    "folder": f"Jinxxy/{p['creator']}/{p['name']}", "status": "yes"} for p in used]}), "utf-8")
+        "assets": [{"store": STORE_DIRS[p["store"]], "name": p["name"], "creator": p["creator"],
+                    "folder": f"{STORE_DIRS[p['store']]}/{p['creator']}/{p['name']}", "status": "yes"} for p in used]}), "utf-8")
     return {"HOARD_VCC_DIR": str(vcc)}
 
 
@@ -356,7 +353,7 @@ def build(out: Path, root: Path) -> None:
     from hoard import themes
     data = {"answers": shown, "products": chosen, "pictures": pictures,
             "themes": {t: {m: themes.css(t, m) for m in themes.MODES} for t in themes.THEMES},
-            "signin": [{"store": s, "label": label} for s, label in (("jinxxy", "Jinxxy"), ("gumroad", "Gumroad"))
+            "signin": [{"store": s, "label": label} for s, label in (("booth", "Booth"), ("gumroad", "Gumroad"))
                        if any(p["store"] == s for p in chosen)]}
     for name, file in (("library.html", "index.html"), ("downloads.html", "downloads.html")):
         (out / file).write_bytes(page(name, cfg, data))

@@ -184,7 +184,10 @@ const STORE_IDS = { booth: "booth", gumroad: "gumroad", jinxxy: "jinxxy", itch: 
 // A download's store, as Hoard's settings name it.
 const storeId = a => STORE_IDS[a.store.toLowerCase()] || a.store.toLowerCase();
 // Whether Hoard can download a product again (not Payhip's or your own).
-const canDownload = a => storeId(a) !== "payhip" && !isLocal(a);
+// A store Hoard no longer reaches (5.2.1: hoard/stores/policy.py), and why: its downloads stay, managed by hand.
+const retiredWhy = a => (DATA.retired || { jinxxy: true })[storeId(a)] ? (DATA.retired || {})[storeId(a)] || " " : "";
+// Whether Hoard downloads a product's files: not Payhip's (listed only), Local's (yours), nor a retired store's.
+const canDownload = a => storeId(a) !== "payhip" && !isLocal(a) && !retiredWhy(a);
 // When updates were last checked, in words.
 function whenChecked() {
   const times = Object.values(DATA.updates_checked || {}).filter(Boolean).sort();
@@ -247,6 +250,8 @@ function needsSection(a) {
 }
 // A download's details: its update (what's newer, to download), or a button to check for one.
 function updateSection(a) {
+  if (retiredWhy(a) && !isLocal(a))   // (never checked now: said so, with what to do instead)
+    return `<p class="sub retired-note">${esc(tr("Hoard no longer checks {0} for updates or downloads its files. Download a newer version on {0} in your own browser, and add its files to Local.", storeName(a.store)))}</p>`;
   if (!canDownload(a)) return "";
   if (!hasUpdate(a)) return `<div class="update"><button class="ghost sm" data-act="check-one">Check for updates</button>` +
     `<span class="muted">Reads ${storeName(a.store)} for this one, without downloading anything.</span></div>` +

@@ -11,7 +11,9 @@ download records and metadata remain outside the adapters. `list_files` and
 `check_updates` force read-only mode while retaining the caller's selected
 products and files. Quick reads use the existing bounded pagination rules.
 The Jinxxy adapter declares its 120 requests/minute limit; `pace.py` still
-enforces it across browser and HTTP requests together.
+enforces it across browser and HTTP requests together. Since 5.2.1 Jinxxy is
+retired (below): its adapter's code stays for reading records Hoard already
+has, but nothing runs it.
 
 Existing imports such as `library.fetch_booth`, `downloader.sync_gumroad` and
 `itch.owned_keys` remain available. They refer to the store implementations;
@@ -65,6 +67,38 @@ pinned at Hoard 4.3.1. These are the newer ones, by where they're done:
 - **Each store's record** (issue #322): `stores/health.py`, from the results of
   what was done anyway. It sends nothing.
 - **Pacing**: `pace.py`, with each adapter's `requests_per_minute` (Jinxxy's 120).
+
+## Retired stores (5.2.1)
+
+`stores/policy.py` names the stores Hoard no longer reaches at all, with the reason the pages show: Jinxxy, whose
+support said automated access to customers' accounts (inventory reads, scheduled checks, automated downloads) isn't
+allowed there. There is no setting or switch that turns it back on. Every layer refuses it on its own, so no one
+check missing lets a request through:
+
+- **The adapter:** a retired store's capabilities are all off, and `read_library`, `read_wishlists`, `transfer`,
+  `read_saved`, `saved_wishlist` and `login_pages` raise `RetiredStore` before doing anything.
+- **Tasks:** `Jobs.start` drops a retired store from an online task, and turns away one that names nothing else; a
+  queue restored from `job-queue.json` loses those entries; the routine check (`Schedule.stores()`) skips it.
+- **The API and command line:** `/api/stores` answers 400 with the reason; `login`, `debug`, `refresh` and `sync`
+  naming only Jinxxy say why and stop, and with every store they leave it out. `probe jinxxy` is gone.
+- **The network:** `safety._connect_public` (egress, `fetch_public`, and the public opener) refuses its hosts and
+  their subdomains before connecting, and Hoard's Chromium is started with `--host-resolver-rules` mapping them to
+  nothing, so a page that links to or loads from them gets nothing (a backstop: behind a proxy, which looks names up
+  itself, the rule doesn't apply, and the adapter never opening a browser for the store is what holds). `library.fetch_picture` serves only a picture already on
+  disk; the shared-set viewer, the demo and `sets.STORE_IMAGE_HOSTS` load no picture from it.
+- **Sign-ins:** at start, `browser.forget_retired_signins` deletes a kept Jinxxy profile from the computer without
+  contacting Jinxxy, and `sign_out` does the same and says so. `jobs.forget_deleted_signins` (issue #31: a sign-in
+  folder deleted by hand is a sign-out, and its list goes) leaves retired stores out: in 5.2.1 it took the profile
+  Hoard had deleted itself for a sign-out and removed Jinxxy's list on the next start (fixed in 5.2.2).
+- **Bringing a list back:** `backup.bring_back` (**Bring back from a backup…** on the store's row, POST
+  `/api/backup/bring-back`, a retired store only) puts a backup's products of that store back, beside what's listed,
+  and nothing else from it. Each one's picture is saved from its downloaded folder (`_thumbnail.*`, else a preview
+  image, read with `open_under`), keyed by its picture address as `fetch_picture` keeps them, since none can be
+  fetched.
+
+What's already in the library stays as it is: products, files on disk and their records, tags, sets, projects and
+saved pictures. The pages show the store as **Managed by hand**: download on jinxxy.com in your own browser, then
+add the files to Local.
 
 ## Store policy hooks
 

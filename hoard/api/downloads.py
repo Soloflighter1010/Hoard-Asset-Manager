@@ -288,6 +288,7 @@ def get_api_assets(self, path, body, query):
     return self._json({**index, "version": app.__version__, "job": app.public_job(srv.jobs.state, self._hidden_names()), "store_sites": app.store_sites(),
                        # the logo's boxes: the stores you use (issue #278)
                        "enabled": {s: bool(srv.cfg[s].get("enabled", True)) for s in app.STORES},
+                       "retired": dict(app.RETIRED),   # (stores Hoard no longer reaches, and why: stores/policy.py)
                        "can_quit": srv.quit_app is not None, "can_background": srv.hide_window is not None, "can_notify": srv.can_notify, "can_pick": srv.pick_path is not None, "display": app.display_settings(srv.cfg), "ask_files": bool(srv.cfg.get("ask_files", True)),
                        "ui": app.ui_settings(srv.cfg), "routine": app.routine_record()["found"]}, compress=True)
 

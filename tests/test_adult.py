@@ -112,25 +112,24 @@ class ReadFromTheStores(IsolatedTestCase):
             "https://kitsu.gumroad.com/l/hat", lambda url, hosts: ('<meta property="og:title" content="Hat">', "text/html")),
             "Gumroad's page doesn't say")
 
-    def test_a_jinxxy_page_that_doesnt_say(self):
-        """A Jinxxy page that doesn't carry its product's data (Jinxxy keeps mature products from those signed out,
-        it says) gives its tags, but isn't taken for one saying the product isn't for adults: it's asked again with
-        the next refresh, not in the same run."""
+    def test_a_jinxxy_page_isnt_read(self):
+        """5.2.1: Hoard no longer reaches Jinxxy (stores/policy.py), so its products' pages aren't read for their tags or
+        whether they're for adults, and what Hoard read of them before stays as it was."""
         lib = library.Library(Path(tempfile.mkdtemp()) / "library.json")
-        lib.replace_store("jinxxy", [library.item("jinxxy", "a1", name="Lace Set", page="https://jinxxy.com/kitsu/lace"),
+        lib.replace_store("jinxxy", [library.item("jinxxy", "a1", name="Lace Set", page="https://jinxxy.com/kitsu/lace",
+                                                  adult=True, store_tags=["lace"]),
                                      library.item("jinxxy", "a2", name="Straw Hat", page="https://jinxxy.com/kitsu/hat")])
-        pages = {"https://jinxxy.com/kitsu/lace": '<meta property="og:title" content="Lace Set">',
-                 "https://jinxxy.com/kitsu/hat": jinxxy_page([], name="Straw Hat")}
+        asked = []
         library._TAG_PAGE_FAILS.clear()
         self.addCleanup(library._TAG_PAGE_FAILS.clear)
-        self.assertEqual(library.store_tags_from_pages(lib, "jinxxy", lambda url, hosts: (pages[url], "text/html")), 2)
+        fetch = lambda url, hosts: asked.append(url) or (jinxxy_page([], name="Straw Hat"), "text/html")
+        self.assertEqual(library.store_tags_from_pages(lib, "jinxxy", fetch), 0)
+        self.assertEqual(asked, [])
+        self.assertEqual(library.store_pages_waiting(lib, "jinxxy"), 0, "none waiting: none ever will be read")
         by = {i["id"]: i for i in lib.data["items"]}
-        self.assertIs(by["a2"]["adult"], False, "its page said")
-        self.assertNotIn("adult", by["a1"], "its page didn't")
-        self.assertIn("store_tags", by["a1"])
-        self.assertEqual(library.store_pages_waiting(lib, "jinxxy"), 0, "not again this run")
-        library._TAG_PAGE_FAILS.clear()   # (the next run)
-        self.assertEqual(library.store_pages_waiting(lib, "jinxxy"), 1)
+        self.assertIs(by["a1"]["adult"], True, "what was said before stays")
+        self.assertEqual(by["a1"]["store_tags"], ["lace"])
+        self.assertNotIn("adult", by["a2"])
 
     def test_the_library_keeps_it_and_asks_once(self):
         lib = library.Library(Path(tempfile.mkdtemp()) / "library.json")
@@ -250,7 +249,7 @@ class ReadFromTheStores(IsolatedTestCase):
 
     def test_the_stores_side_by_side(self):
         """Each store's pages are read beside the others' (different sites, each at its own pace), not one store after
-        another."""
+        another. (Booth and itch.io: Hoard no longer reads Jinxxy's, 5.2.1.)"""
         import time
         from unittest import mock
         from hoard import jobs
@@ -258,18 +257,21 @@ class ReadFromTheStores(IsolatedTestCase):
         lib = library.Library(Path(tempfile.mkdtemp()) / "library.json")
         lib.replace_store("booth", [library.item("booth", str(n), name=f"Outfit {n}", url=f"https://booth.pm/ja/items/{n}")
                                     for n in range(1, 5)])
+        lib.replace_store("itch", [library.item("itch", f"i{n}", name=f"Hat {n}", creator="kitsu",
+                                                page=f"https://kitsu.itch.io/hat{n}") for n in range(1, 5)])
         lib.replace_store("jinxxy", [library.item("jinxxy", f"j{n}", name=f"Hat {n}", page=f"https://jinxxy.com/kitsu/hat{n}")
                                      for n in range(1, 5)])
-        spans = {"booth": [], "jinxxy": []}
+        spans = {"booth": [], "itch": [], "jinxxy": []}
 
         def fetch(url, hosts):
             start = time.monotonic()
             time.sleep(0.15)
-            store = "booth" if "booth" in url else "jinxxy"
+            store = "booth" if "booth" in url else "jinxxy" if "jinxxy" in url else "itch"
             spans[store].append((start, time.monotonic()))
             if store == "booth":
                 return json.dumps({"name": "x", "is_adult": False, "tags": []}), "application/json"
-            return jinxxy_page([], name="Hat"), "text/html"
+            return ('<meta property="og:title" content="Hat"><table><tr><td>Tags</td><td><a href="/t">hat</a></td></tr>'
+                    '</table>', "text/html")
         scheduler = Scheduler(persistent=False)
         self.addCleanup(scheduler.close)
         lane = jobs.Jobs({**config.load_config(), "request_delay": 0}, lib, scheduler=scheduler)
@@ -281,9 +283,9 @@ class ReadFromTheStores(IsolatedTestCase):
                         t["id"] == "store-pages" and t["status"] == "running" for t in scheduler.snapshot()):
                     break
                 threading.Event().wait(0.05)
-        self.assertEqual({s: len(v) for s, v in spans.items()}, {"booth": 4, "jinxxy": 4})
-        overlap = any(a0 < b1 and b0 < a1 for a0, a1 in spans["booth"] for b0, b1 in spans["jinxxy"])
-        self.assertTrue(overlap, "a Booth page and a Jinxxy page at the same time")
+        self.assertEqual({s: len(v) for s, v in spans.items()}, {"booth": 4, "itch": 4, "jinxxy": 0})
+        overlap = any(a0 < b1 and b0 < a1 for a0, a1 in spans["booth"] for b0, b1 in spans["itch"])
+        self.assertTrue(overlap, "a Booth page and an itch.io page at the same time")
 
     def test_a_wishlists_cards(self):
         from hoard.stores import booth, jinxxy
@@ -545,7 +547,9 @@ class InHoard(IsolatedTestCase):
                                    ".some(s => s.querySelector('.adult-mark') && s.textContent.includes('Straw Hat'))",
                                    timeout=2500)
             self.assertLess(time.monotonic() - started, 1.5, "at once, not after the library's read")
-            page.locator(".toast", has_text="Marked as 18+.").wait_for(timeout=2500)
+            # (the toast says Hoard kept it, once the server has: a round trip, which a busy Windows runner can take
+            # longer than 2.5 s over; what shows at once is the tile, above)
+            page.locator(".toast", has_text="Marked as 18+.").wait_for(timeout=15000)
             self.assertIn(HAT, MarkStore().keys("adult"))
             # and in the details: It isn't for adults, at once
             read = "() => !APP.pending && !APP.dirty"   # (the read behind it, done: both answers, each slowed)

@@ -16,6 +16,7 @@ from .config import payhip_shops, root_dir, save_config
 from .library import STORES, Library
 from .paths import LIBRARY_FILE, default_downloads
 from .safety import DataFileError, read_json_file
+from .stores import policy
 
 
 
@@ -137,8 +138,9 @@ def setup_status(cfg: dict) -> dict:
     return {
         "done": bool(cfg.get("setup_done")),
         "browser": browser_status(cfg),
+        # (a store Hoard no longer reaches says why, in its place: it isn't offered, stores/policy.py)
         "stores": {s: {"label": STORES[s]["label"], "enabled": bool(cfg[s].get("enabled", True)),
-                       "signed_in": signed_in(cfg, s)} for s in STORES},
+                       "signed_in": signed_in(cfg, s), "retired": policy.why(s)} for s in STORES},
         "payhip_shops": payhip_shops(cfg),
         "root": str(root_dir(cfg)), "default_root": str(default_downloads()),
     }

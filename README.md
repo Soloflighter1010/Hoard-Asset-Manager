@@ -17,14 +17,21 @@
 </p>
 
 <p align="center"><b>Every avatar asset you've bought, and the projects you make with them, in one pile.</b><br>
-Booth, Gumroad, Jinxxy, Payhip and itch.io purchases in a single library you can search, filter and keep, and the
+Booth, Gumroad, Payhip and itch.io purchases, and your own files, in a single library you can search, filter and keep, and the
 Unity projects you build with them.</p>
+
+> [!IMPORTANT]
+> **Jinxxy users: update to 5.2.2.** Hoard no longer reaches Jinxxy (5.2.1). 5.2.1 also took your Jinxxy products off
+> your library list the next time it started. Your downloaded files stayed. 5.2.2 fixes that and can bring the list back
+> from a backup: see [Jinxxy: what changed, and getting your list back](#jinxxy-what-changed-and-getting-your-list-back).
 
 You bought that hoodie. Was it on Booth or Gumroad? Did the creator update it? Do you still have the
 files? Hoard answers those without opening four tabs.
 
-- **Library:** everything you own on Booth, Gumroad, Jinxxy, Payhip and itch.io, in one page you can search,
-  filter and tag. It spots products you own on more than one store.
+- **Library:** everything you own on Booth, Gumroad, Payhip and itch.io, and the files you add yourself, in one
+  page you can search, filter and tag. It spots products you own on more than one store. (Hoard no longer reaches
+  Jinxxy, since 5.2.1: what you have from it stays, and you add new purchases yourself. See
+  [Jinxxy](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/Stores#jinxxy).)
 - **Downloads:** keep local copies, in tidy `<Store>/<Creator>/<Product>` folders, kept up to date when
   creators update their files. (Payhip is listed, not downloaded: see below.)
 - **Projects:** your Unity projects, the same list as the Creator Companion and ALCOM. Make one from VRChat's
@@ -83,6 +90,8 @@ Guides for everything, from installing to fixing a problem, are in the
 ---
 
 ## 📖 Table of Contents
+- [Jinxxy: what changed, and getting your list back](#jinxxy-what-changed-and-getting-your-list-back)
+- [Backups](#backups)
 - [Install (Windows)](#install-windows)
 - [Install (macOS and Linux)](#install-macos-and-linux)
 - [Using Hoard](#using-hoard)
@@ -106,6 +115,61 @@ Guides for everything, from installing to fixing a problem, are in the
  </picture>
 </a>
 ---
+
+## Jinxxy: what changed, and getting your list back
+
+Asked for permission, Jinxxy said it doesn't allow apps to sign in to, read or download from its customers' accounts.
+So from **5.2.1**, Hoard doesn't reach Jinxxy at all: no sign-in, no reading your inventory, gifts or wishlists, no
+pictures or product pages, no downloads or update checks. Hoard deletes its saved Jinxxy sign-in on your computer
+(sign out on jinxxy.com too, if you want that session ended). What you have from Jinxxy stays: its downloaded files,
+your tags, sets and projects. In **Stores**, Jinxxy's row says **Managed by hand**. To add something new, download it on
+[jinxxy.com](https://jinxxy.com/my/inventory) in your own browser, then add its files to **Local**. More in the wiki:
+[Jinxxy](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/Stores#jinxxy).
+
+**5.2.1 took your Jinxxy list away when Hoard started again, and 5.2.2 fixes that.** On its first start, 5.2.1
+deleted the Jinxxy sign-in, as planned. The next time Hoard started, an older check took the missing sign-in for a
+sign-out. It removed every Jinxxy product from your library list, with the pictures Hoard had saved for them. Your
+downloaded files weren't touched, and **Downloads** still lists them. 5.2.2 never removes the list of a store Hoard
+can't read again.
+
+### Getting your Jinxxy list back
+
+You need a backup made before the list was removed (see [Backups](#backups); they're in Documents › Hoard backups).
+
+1. Update to **5.2.2**: **Settings** › **Check now**, or [the latest release](https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases/latest).
+2. Open **Menu** › **Stores**. On Jinxxy's row, choose **Bring back from a backup…** and pick the backup file.
+3. Hoard says how many Jinxxy products the backup has, and asks before it changes anything.
+
+Only Jinxxy's products come back. Anything listed now stays as it is, and nothing else in the backup is used: your
+settings, tags and sets stay as they are. A product you downloaded gets its picture from its folder in your downloads,
+since Hoard can't fetch pictures from Jinxxy. One you never downloaded shows its initials, and **Open Jinxxy** takes you
+there to download it.
+
+Without a backup, your downloaded Jinxxy products are still on disk and in **Downloads**, and your tags and sets still
+have them. Only the list of what you own on Jinxxy can't come back, since Hoard can't read it from Jinxxy now.
+
+### No liability for what a store does to your account
+
+Hoard is free software under the [MIT License](LICENSE), provided "as is", without warranty of any kind. As
+[TERMS.md](TERMS.md) says, the maintainer and contributors aren't liable for actions a store takes on your account.
+That includes Jinxxy, or any other store, limiting, suspending, banning or deleting an account, or what's lost with
+one. Using Hoard with your accounts is your choice and your responsibility, so check each store's terms. From 5.2.2,
+the Windows installer and the macOS disk image show the license and go on only once you accept it. The Linux
+downloads come with the same [LICENSE](LICENSE) and [TERMS.md](TERMS.md).
+
+## Backups
+
+A backup is one file with what you've set up in Hoard: your settings, tags, sets, archive choices and library list.
+It never holds your sign-ins, keys or downloaded files: copy the downloads folder yourself if you want those kept too.
+Make one now and then, and before updating.
+
+- **Make one:** **Menu** › **Settings** › **Backup** › **Make a backup**. It's saved in Documents › Hoard backups, named
+  for the date and time, and never over another. Hidden products go in only while your hidden library is unlocked.
+- **Restore one:** **Restore a backup...** in the same place, then pick the file. Hoard says what it holds and asks
+  first. It saves how things are now as a backup of its own, so you can undo it. Then your settings, tags, sets and
+  choices are replaced with the backup's, and the library list is filled in only for stores with nothing listed yet.
+- **Just Jinxxy's list:** **Bring back from a backup…** on Jinxxy's row in **Stores** (above) uses the backup's Jinxxy
+  products alone, and nothing else.
 
 **Try it first, in your browser:** [Try Hoard](https://hoard.furryup.link/demo/) runs Hoard's own pages with a
 library of real products and a pretend sign-in. Nothing you do there leaves your browser.
@@ -379,7 +443,7 @@ and leaves your saved library and downloads as they were.
 
 ## Reporting a Problem & Contributing
 
-- **Bugs & Issues:** Found a glitch? Open a [Bug Report](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=bug_report.yml) with what you did and what happened. If a store isn't being read correctly, run `Hoard.bat debug <store>` or `Hoard.bat probe jinxxy` and attach the output, after checking it: those files show your purchases, and screenshots can show your account name.
+- **Bugs & Issues:** Found a glitch? Open a [Bug Report](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=bug_report.yml) with what you did and what happened. If a store isn't being read correctly, run `Hoard.bat debug <store>` and attach the output, after checking it: those files show your purchases, and screenshots can show your account name.
 - **Feature Requests:** Have an idea to improve the workflow? Open a [Feature Request](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=feature_request.yml).
 - **New Storefronts:** Want to see another platform supported? Submit a [Storefront Integration Request](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=storefront_integration.yml).
 - **Discussions & Support:** Have a general question? Start a thread in [Discussions](https://github.com/Soloflighter1010/Hoard-Asset-Manager/discussions).
@@ -418,7 +482,8 @@ it, raise `version` in its `package.json` and add a section to its `CHANGELOG.md
 
 ## Legal
 
-- [LICENSE](LICENSE): MIT
+- [LICENSE](LICENSE): MIT. Hoard comes as is, without warranty, and its authors aren't liable for what a store does
+  to your account (see [above](#no-liability-for-what-a-store-does-to-your-account)).
 - [TERMS.md](TERMS.md): terms of use
 - [PRIVACY.md](PRIVACY.md): privacy policy
 - [COPYRIGHT.md](COPYRIGHT.md): copyright, the name and logo, third-party software and credits

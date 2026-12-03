@@ -453,8 +453,12 @@ def _connect_public(host: str, port: int, timeout) -> socket.socket:
     """Connect to one of the public addresses host resolved to, using exactly the address that was checked.
 
     Checking a name and then letting the connection look it up again would leave a gap that DNS rebinding
-    can use (a name that answers with a public address for the check and a private one for the connection).
+    can use (a name that answers with a public address for the check and a private one for the connection). A
+    retired store's host (stores/policy.py) is refused before it's even looked up.
     """
+    from .stores.policy import retired_host, why
+    if retired_host(host):   # a store Hoard no longer reaches (stores/policy.py): never, whatever asked for it
+        raise OSError(f"Hoard doesn't connect to {host}: {why(retired_host(host))}")
     last: Exception | None = None
     tried = []
     for family, sockaddr in _public_addresses(host, port):

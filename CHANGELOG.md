@@ -1,5 +1,349 @@
 # Changelog
 
+## 5.2.2
+
+Hoard 5.2.2 fixes 5.2.1 taking your Jinxxy products off your library list the next time it started, and can bring
+them back from a backup. Everything else is as in 5.2.1.
+
+### Jinxxy
+
+- **5.2.1 removed your Jinxxy list when Hoard started again.** Its first start deleted Hoard's saved Jinxxy sign-in,
+  as planned. On the next start, an older check (for a sign-in folder deleted by hand, issue #31) took that for a
+  sign-out and removed every Jinxxy product from the library list, with the pictures Hoard had saved for them. Your
+  downloaded files weren't touched. 5.2.2 never removes the list of a store Hoard no longer reaches.
+- **Bring back from a backup…**, on Jinxxy's row in **Stores**: pick a Hoard backup made before, and Hoard puts its
+  Jinxxy products back. It says how many there are and asks first. What's listed now stays as it is, and nothing else
+  in the backup is used (your settings, tags and sets stay as they are). Each product you downloaded gets its picture
+  from its folder in your downloads, since Hoard can't fetch pictures from Jinxxy. See
+  [Jinxxy](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/Stores#jinxxy).
+
+### Installing
+
+- The Windows installer and the Mac's disk image show Hoard's license (MIT: as is, without warranty), and go on only
+  once you accept it.
+- The README says what changed for Jinxxy, how to get your list back, how to make and restore backups, and that Hoard's
+  authors aren't liable for what a store does to your account ([TERMS.md](TERMS.md)).
+
+## 5.2.1
+
+Hoard 5.2.1 stops reaching Jinxxy altogether. Jinxxy doesn't allow apps to sign in to, read or download from its customers' accounts, so Hoard no longer does, in any way and with no setting to turn it back on. Everything else is as in 5.2.0.
+
+### Jinxxy
+
+- **What you already have from Jinxxy stays:** its products in your library, the files you downloaded, your tags,
+  sets, projects and the pictures Hoard saved. Nothing is moved or deleted.
+- **Hoard never contacts Jinxxy:** no sign-in, no inventory, gifts or wishlist reads, no update checks, no
+  downloads, no product pages or pictures, in the app, the command line, the routine check or tasks left queued from
+  before. Hoard's connections to Jinxxy's sites are refused before they're made, and Hoard never opens its browser
+  for Jinxxy.
+- **The Jinxxy sign-in Hoard kept is deleted** from your computer the first time 5.2.1 starts. Jinxxy isn't told,
+  so sign out on its website too if you'd like that session ended.
+- **Jinxxy shows as Managed by hand** in **Stores**, with **Open Jinxxy** to open your inventory in your own
+  browser. To add something new: download it on jinxxy.com, then add its files to **Local** (**Add to Local**, or
+  your Local sync folder). See [Jinxxy](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/Stores#jinxxy).
+- **Saved Jinxxy pages aren't imported, and Add products by link and Send to Hoard turn Jinxxy links away**, since
+  both read Jinxxy's pages. A shared set's Jinxxy products show their initials instead of a picture from Jinxxy.
+- **`hoard-server probe jinxxy` is gone**, and `login`, `refresh`, `sync` and `debug` for Jinxxy say why they do
+  nothing. Over every store, `refresh` and `sync` leave Jinxxy out.
+- The website, the try-it demo and the wiki (English, Japanese and Korean) no longer describe Jinxxy as supported.
+
+## 5.2.0
+
+Hoard 5.2.0 brings a new desktop app, richer sets and wishlists, Git and managed assets for Unity projects, and better ways to organise, download and work with your library.
+
+This is the stable release of the work in **5.2.0 beta 1 through beta 13**, with the fixes and additions made
+since beta 13. The notes below collect those changes by feature; the
+[individual beta releases](https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases?q=5.2.0-beta&expanded=true)
+retain their full chronological notes.
+
+### Installing and updating
+
+- **A new desktop app, built with Tauri and Nuitka.** If you're coming from **5.1 or 5.2.0 beta 5 or earlier**,
+  uninstall that Hoard before installing 5.2.0; your library, settings, sign-ins and downloads stay. On Linux,
+  the Flatpak installs over the old one. If you're already on beta 6 or later, use Hoard's update normally.
+  [Installing Hoard](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/Installing-Hoard#moving-to-the-new-hoard)
+  has the steps.
+- **Installers for each system:** a Windows installer for your own account, without an administrator prompt;
+  disk images for Apple silicon and Intel Macs; and an AppImage, Debian/Ubuntu package and Flatpak for Linux.
+  Every program and library in the Windows build is signed, not only Hoard's own (#327).
+- **Updates install from Hoard** on Windows, macOS, and Linux's AppImage and `.deb`: the download must carry
+  Hoard's update signature, Hoard closes to install it, then opens again. The `.deb` asks for your password;
+  update the Flatpak by installing the new `.flatpak`.
+- **Command-line tools are in `hoard-server`**, in the `server` folder beside the window, replacing `hoard-cli`.
+  The Flatpak's `flatpak run io.github.soloflighter1010.Hoard <command>` stays the same. See
+  [Command line](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/Command-Line).
+- **The Linux AppImage opens again after its window is closed**, including on Wayland. WebKit avoids the
+  graphics-buffer path that crashed or blanked the page on some drivers; a stopped page reloads, and repeated
+  failures say where the log is before Hoard quits (#423). Hoard also stops its tasks when the system shuts
+  down or signs out, instead of holding that up (#205).
+
+### Finding and organising your library
+
+- **One bar, one Menu, and Back and Forward throughout Hoard.** Library, Downloads, Local, Sets and Wishlists,
+  Tasks and Projects share the bar with search and the tools. Links move into Menu when space is tight, and
+  the layout fits a phone-sized window. Mouse back/forward buttons and Alt+Left/Right retrace tabs, products,
+  projects and panels. Library and Downloads keep their loaded data, theme and shared windows when you switch
+  (#203, #211, #219, #236, #270, #315). Only the active tab is marked, and when tabs are clicked quickly the
+  last one wins (#420, #435).
+- **Search by what you mean:** `creator:` (`by:`), `tag:` (`#`), `store:` (`on:`), `type:` (`kind:`), `set:`
+  (`in:`), `project:` (`pj:`) and `settings:` (`s:`), with examples and suggestions. Sets, projects and settings
+  in the results take you there. `nexyy:`, `booth:`, `gumroad:`, `jinxxy:` and `itch:` open a search on that site
+  in your browser (#220, #221, #271). Searching also closes panels that would hide its results (#249).
+- **Product types** such as avatar, clothing, texture, shader and tool can be inferred from names and store
+  tags, chosen in details, filtered or searched. **Creators' own tags** from Booth, Jinxxy and itch.io appear as
+  suggestions without changing yours; Store tags in Settings turns them off (#206, #223).
+- **Your own note on any product** is kept with its tags through refreshes, marked on its tile and shown in
+  details in Library, Downloads and Hoard for Unity. Search finds its words, or use `note:` to search notes
+  alone. A shared set leaves your private product notes out (#304).
+- **Copies with similar names stack across stores.** Version labels, brackets and other extras no longer
+  separate the same creator's product; meaningful numbers and avatar names still do. Details explain a match,
+  and **Not a copy** separates it. Stacks count only the copies in the current view, leaving archived, removed
+  or hidden copies out (#215, #217, #247). Hovering or focusing a tile names its stores, and Treasure's frame
+  uses all their colours (#193, #251).
+- **Drag products into sets and projects into folders.** Dropping a product on another makes a set; dropping
+  it on Sets and Wishlists lets you choose one. Dropping a project on another makes a folder, or onto a folder
+  moves it there. A preview follows the pointer, including with larger text, and Escape cancels. Products drag
+  by their tiles, with a pointer-event fallback in the desktop app (#281, #313, #419, #436).
+- **Pictures stay put and recover when a read fails.** Loaded pictures are reused when the library is redrawn;
+  failed ones retry instead of becoming initials permanently. Video thumbnails, AVIF and pictures sent without
+  a correct content type are recognised. The opened tile stays in place, glows while its details are open and
+  is easy to find again (#212, #329, #406).
+- **Seasonal touches:** Winter Hoard joins Spooky Hoard in light and dark; Seasonal sort brings the season's
+  products forward; optional snow, ice, dust and cobwebs collect at the edges while Hoard is in the background.
+  Reduce motion disables the moving effects (#191, #260, #261). Booth gifts come wrapped until you open them;
+  Jinxxy gifts and their senders are shown too (#263, #275).
+- **Clearer views and tiles:** Library, Archive, Removed, Hidden, Downloads, Asset updates, Problems and Disk
+  space have their own icons. Workbench's list pictures are larger and respond to the tile-size slider.
+  Product-card outlines, themed dropdowns, readable text over the glow and fewer overlapping marks improve
+  every style (#222, #240, #241, #243, #257, #284, #418, #434, #448).
+- **Removed, archived and hidden products follow their store IDs**, so a rename doesn't bring them back.
+  Hidden locks after 15 minutes without use; background checks no longer keep it unlocked (#224, #248).
+
+### Downloads, stores and tasks
+
+- **Choose a product's files before downloading**, updating or choosing **Download more of it...**. Hoard reads
+  the whole list first, shows the kinds of files, and remembers what you leave out. **Download everything**
+  still works while a list waits its turn. **Files to leave out** applies rules by file kind or name, for one
+  store or all, including command-line sync (#225, #401). PawPaint's `.pawpaint` files have their own kind
+  (#425), and files you declined are no longer offered as asset updates (#446).
+- **Deal with missing or changed downloads** from **See what it found**: download again with the old file kept
+  in Previous versions, keep your edited file as it is, forget a missing file, or show it in its folder.
+  Problems has a view of its own; changed files have a blue pencil mark distinct from an error, and details
+  explain what to do. Removed products aren't checked, and missing files don't offer Show in folder
+  (#231, #259, #334, #400).
+- **See what code a package contains** in Look inside: scripts, DLLs and other plugins, which run in the
+  Unity editor, and which belong to recognised tools. **Only code** filters the files, packages inside ZIPs
+  are inspected too, and Downloads and Hoard for Unity mark code before import. This describes the contents;
+  it doesn't certify a package as safe or upload it for inspection (#303).
+- **Sync explains what it will do and asks before starting.** In Downloads, **Download new** goes straight to
+  the products found by the routine check. The download panel tucks away after 10 seconds and can be reopened
+  from the bar; problems bring it back when the download ends (#202, #214, #216, #402).
+- **Quick refresh** reads only the beginning of each library and wishlist, keeping everything it hasn't
+  reached. Use it for all stores, one store or one wishlist; a full refresh still finds removals. Jinxxy gifts,
+  lists and product pages are read more efficiently, within its limit of 120 requests a minute
+  (#262, #275, #276, #300, #331).
+- **Independent tasks can run together** with their own progress, Pause, Stop and Force stop. Work using the
+  same store or downloads still takes turns; settings wait only for the work they affect. Background product
+  readers use different stores side by side, preserve each store's delay and resume from checkpoints
+  (#315, #403). After a restart, safe reading, downloading and adding jobs can resume; destructive work,
+  sign-ins, moves and project changes wait for you to ask again.
+- **Use your preferred Chromium browser for store sign-ins:** Chrome and Edge, plus installed Brave, Vivaldi,
+  Opera, Opera GX or another Chromium browser you choose. Each store remembers the browser that created its
+  sign-in; choosing a different browser doesn't silently break existing sign-ins. Signing in again moves the
+  store to the newly chosen browser, with Hoard's profiles kept apart from your everyday browsing.
+- **Browser starts, stops and downloads recover more reliably.** Vivaldi's reading window uses plain Chromium
+  mode on its existing profile. A browser that won't start is given up on after 90 seconds, Force stop reaches
+  browsers still starting, and leftover processes no longer block sign-out. Slow-starting Booth downloads are
+  waited for with a limit and retried; Booth file lists are also read from order pages when needed
+  (#201, #267).
+- **Public product links stay public.** Gumroad refreshes recover the product's own page; **Copy store link**,
+  shared sets, backups and Unity credits never substitute a purchase's private download page. Pasted links are
+  rebuilt from checked hosts and paths, and store-page parsing avoids pathological slowdowns (#232, #339).
+- **Useful, private support reports for changed store pages.** When a store can't be read, Hoard can keep its
+  page layout with words, numbers, addresses and values replaced. Create report includes that layout and shows
+  a preview; nothing is uploaded automatically. Reports also explain blocked connections and include counts
+  and status for metadata recovery without including your library (#196).
+
+### Local products and your folders
+
+- **Edit a Local product's name, creator, note and store page.** A public Booth, Gumroad, Jinxxy, Payhip or
+  itch.io link can **Fill in from its page** with a name, creator, suggested tags, picture and 18+ mark.
+  Renaming keeps its annotations and sets. Local has tabs by linked store, plus products without a page (#416).
+- **Bring in from BB's Library Manager or KonoAsset** in Settings, with KonoAsset also offered at setup.
+  Matching BOOTH products receive their tags; other products become Local entries where their files already
+  are. KonoAsset's pictures, categories, supported avatars and memos come too, without replacing a note you
+  wrote; repeating the import adds only new items, and Stop cancels the task. BB's pictures, pages and 18+
+  marks are preserved too. Hoard only reads the other tool's folder (#305, #344, #416).
+- **A Local sync folder** adds its contents automatically: folders are listed where they are, files copied in.
+  The choice survives restarts. Files over 100 MB, folders over 1 GB and network/NAS locations aren't accepted
+  as sync-folder inputs; Settings explains omissions. Removing an item from the folder marks its tile instead
+  of silently removing it from Hoard (#388).
+- **Add to Hoard from your file manager.** Windows File Explorer, macOS Finder and supported Linux file
+  managers (GNOME Files, Nemo and Dolphin) have actions for adding files/folders, syncing and opening Hoard.
+  The sync folder gets Hoard's icon where supported, without replacing a custom icon of yours. Windows 11
+  places the actions under Show more options; Finder uses Quick Actions, and Linux uses each manager's scripts
+  or actions. In the Flatpak, only Dolphin shows the folder icon (#410, #411).
+- **Make an editable copy** lists and opens it in Local. **Make a Unity package** writes a `.unitypackage`
+  without Unity, preserving existing `.meta` files, GUIDs and import settings (#328, #382). Local entries on
+  an unavailable drive or NAS show **Drive not connected** without holding up the library, and keep their
+  tags and sets until the drive returns (#368).
+- **Change where Hoard keeps things** from Settings, with an explanation before each change. New downloads
+  use the new folder while the old one remains a library folder; editable copies, backups and reports can
+  move their existing files too. App data, logs and sign-ins move after restart, with copies checked before
+  originals are removed. Sign-ins stay within your user folder, and the Creator Companion's folder is only
+  pointed at, never moved (#385, #399).
+
+### Sets, wishlists and sharing
+
+- **Richer set and wishlist pages**, with a large cover, source and counts, Share on its own, editable notes
+  and photos, and a find field and sort for the shelf. Sets added from others' links are grouped apart from
+  your own. Add to another set shows searchable tiles; the right-click menu offers recent sets. Removing a
+  product asks first (#195, #228, #242, #256, #258, #272).
+- **Export and import JSON** preserves notes, photos and product marks, your own products, dependencies,
+  wishlist prices and cover pictures, without short-link keys or locked hidden products. In the app, exports
+  are saved safely under **Exported sets** in the editable-copies folder and shown there; dropping one or
+  several set files onto Hoard imports them (#405, #417).
+- **Dependencies and placeholders:** a set can list what its products need as a whole. Add a placeholder for
+  something missing, yours or not yet made, then Replace it with the real product without duplicating its
+  place. Dependencies travel through JSON, short links and sets split into parts.
+- **Mark products on a set's photos** with numbered marks and a matching list. Marks work by pointer or
+  keyboard, open the product, and travel with the shared set. Photos appear as previews with Show larger;
+  editing marks shows them large. Shared photos wait for **Show the photos**, come only from supported photo
+  sites, and locked hidden products' marks are preserved (#255, #346, #404).
+- **See link expiry** on a shared set's tile and page (#333). **New project with this set...** starts a Unity
+  project with the downloaded products already selected (#195).
+- **Find products for wishlists** with Nexyy, Booth, Gumroad, Jinxxy or itch.io, then add their links, including
+  Nexyy links. Payhip links are read through Hoard's Payhip browser when Cloudflare needs it. Read my wishlists
+  offers signed-in stores and keeps a Payhip wishlist intact if the shop sends a sign-in page instead
+  (#187, #208, #213, #245, #372, #387).
+- **Prices are easier to compare:** drops and rises show the old and new prices, wishlists and sets total what
+  you don't own, and **Convert prices to** estimates one currency from Frankfurter reference rates. Your
+  chosen currency is the main badge, with the store's original price beside it. Totals follow the current
+  filters and say how many products have no price (#381, #451). Shared sets can fill missing prices, pictures
+  and creators from public pages in the background, up to 30 products and once a day (#384).
+- **Make a set on the website without installing Hoard**, with links, names, creators and 18+ marks; its share
+  link carries the set without storing it on a server (#379). **Send to Hoard**, a browser bookmark, opens
+  products in a wishlist or shared sets in Hoard, asking before adding anything (#413).
+- **`hoard://` links** open a shared set, a product to add or a product in your library. The website's set
+  viewer and maker offer **Open in Hoard**; no link adds anything without your confirmation (#396).
+
+### Products for adults
+
+- **18+ marks and blurred pictures** use the store's rating, tags and name, with **Mark as 18+** and
+  **It isn't for adults** in details, right-click and selection actions. Your choice wins, including in
+  shared sets, and shows immediately in the tiles and details. Pictures reveal when clicked in details;
+  blurring can be changed in Settings (#311, #337, #338, #443).
+- **Background reading fills in missing ratings**, prioritising shared sets, without waiting for repeated
+  refreshes. Jinxxy's Suggestive and Explicit ratings count as adult; General Mature Themes alone doesn't.
+  After a set's ratings change, update its shared link so the viewer gets the current marks (#311).
+- **Shared adult sets ask the viewer's age.** An under-18 answer hides adult products and the sharer's photos
+  until the browser session ends; an adult answer is remembered for a year in that browser. The viewer says
+  when products are hidden and offers Change your answer. No answer is sent anywhere, and no ID is requested
+  (#337).
+
+### Unity projects and Git
+
+- **Projects have folders, tags, list or tile views and full details.** See where a project is, its size,
+  kind, last-opened time, packages, backups, products from your library and what takes its disk space. Package
+  updates and asset updates are counted separately. Folders look like folders and preview their projects;
+  **Rename...** keeps the project's favourite, folder, tags and asset history (#190, #198, #199, #246, #250,
+  #253, #282, #283, #290, #294, #424).
+- **Add Assets in steps:** choose a product's Unity packages with sizes and PC/Quest marks, then dependencies.
+  A new project's selected products are tiles with Leave out; Add packages lists those used most across your
+  projects first. Package changes show before/after versions and are checked against the saved result,
+  including dependency-only changes; each package continues to show its own version (#199, #335, #375,
+  #376, #398).
+- **Take out...** previews the files Hoard put in a project, keeps your changes unless you choose otherwise,
+  backs up first and waits for Unity to close. **Keep this project up to date** is opt-in for its assets,
+  repository packages or both: hourly checks download updates before applying them while Unity is closed,
+  with interrupted changes journaled and conflicts left for you. See
+  [Managed assets](https://github.com/Soloflighter1010/Hoard-Asset-Manager/blob/main/docs/MANAGED-ASSETS.md)
+  for its limits (#378).
+- **New project from this...** restores a backup as a new project, including its Git branch/history and
+  packages, as a task you can stop (#386). Backup and deletion actions make clear what can't be restored
+  (#197, #252).
+- **Git source control inside Projects**, using your installed Git: set up Unity/VRChat ignore rules after
+  reviewing them, stage and unstage changes, inspect diffs, commit, browse history, manage remotes, fetch,
+  pull, push and create, switch or delete branches. See ahead/behind counts, conflicts, Abort the merge and
+  missing Git LFS. Clone a project from a Git address, open your Git app, or include Git history in backups
+  (#296, #297, #298, #299).
+- **Git keeps its own authentication** through Git Credential Manager or SSH; Hoard stores no Git passwords
+  and refuses credential-bearing addresses. Project hooks and filters that run programs require your trust
+  before Git is used there; switching branches and pulling wait for Unity to close. The Git tab also has an
+  introduction to source control.
+
+### Settings, notifications and help
+
+- **Settings in searchable cards:** Folders, Stores, How Hoard downloads, Notifications, Look and feel,
+  Features, Hoard itself and Help, with a side index and **Find a setting**. Wide windows use two columns;
+  scrolling stays inside Settings (#264, #421, #433).
+- **Turn off features you don't use:** Local, Sets and Wishlists, Wishlists alone, Prices, Projects,
+  Notifications and Products for adults. Their controls and background work are removed while disabled;
+  your data stays. A link or imported file needing a disabled feature explains it and offers Turn it on
+  (#422).
+- **Notifications through Apprise** can send selected news to Discord, Telegram, ntfy, email and many other
+  services: store updates, cheaper wishlist products, completed/failed tasks, routine checks and other news.
+  Each destination has Send a test, Change and Remove, and an address builder helps with common services.
+  Tokens stay in protected credential storage; errors explain why a service refused a message, and logs
+  remove the addresses (#230, #237, #238, #239, #285, #286, #287, #288).
+- **Messages fit their destination**, including Discord cards with Hoard's name, colours and icon. Cheaper
+  wishlist products include their name, old/new price, link and picture, while finished tasks report counts.
+  Notifications are also offered in setup where Apprise is available (#330, #342).
+- **Consistent pop-ups throughout Hoard**, with searchable set pickers and tag chips. Japanese and Korean
+  text entry doesn't accidentally submit a button, questions translate as a whole, and a browser's
+  translation doesn't alter paths, filenames or package IDs. The tour gives each step time to be seen,
+  loading splashes show progress, and short What's new hints point out features once (#200, #244, #265).
+- **Setup finishes before reading every store**, instead of doing a full refresh after each sign-in. It
+  offers installed browsers, accessible controls and a gentle reminder if left waiting, and no longer has
+  the obsolete Hoard 1.x step (#345, #373, #374, #383).
+- **Acknowledgements and support** list bundled dependencies and licenses, plus the tools Hoard works with,
+  in the app and on the website. Support Hoard links to Ko-fi; GitHub, Discord and help are easy to find
+  (#204, #226, #227, #343, #380, #438). Windows Memory integrity and Smart App Control can remain enabled;
+  support reports record their state (#229).
+
+### Data, reliability and development
+
+- **Private metadata now uses sealed SQLite by default** (#320, #348). Existing settings, library, tags and
+  related documents migrate together, with original `.pre-sqlite-v1` recovery copies retained and current
+  JSON mirrors kept for older releases. Distinct products keep separate identities even when their names
+  match. Public downloads metadata and Unity exports keep their JSON formats. Close one release before
+  running another; after a crash, reopen this release to finish pending mirrors before returning to an older
+  one. See [Storage](https://github.com/Soloflighter1010/Hoard-Asset-Manager/blob/main/docs/STORAGE.md).
+- **Recovery preserves the original database** when a recognised database loses its seal/key. Recovered
+  library links and pictures stay untrusted until refreshed, automatic work stays off, and Hoard explains
+  what happened. Unknown or structurally invalid databases aren't silently replaced. Installed-app checks
+  exercise migration, interrupted writes, older-release compatibility and key loss on Windows, both Mac
+  architectures and Linux.
+- **A shared app shell, store adapters and task scheduler** reduce repeated reads and work. HTTP routes have
+  a generated reference, public data has versioned schemas shared with Unity, and JavaScript/Svelte syntax
+  parsing finds translation keys. Tests use isolated homes and parallel, shuffled shards (#315).
+- **Reliability fixes throughout:** project tags retain focus and typed text during redraws, Windows page
+  requests share connections instead of exhausting them, malformed store-health records don't block the
+  library, deleted downloads clear stale error marks, and background reads don't hold up unrelated saves.
+  OAuthlib was updated for an upstream security fix; Hoard's notification use wasn't affected.
+- **Development documentation** covers the architecture, a sync from start to finish, store readers,
+  contributions and troubleshooting. Module, function and class comments are checked by the tests
+  (#194, #209, #210). macOS Developer ID signing and notarization remain deferred.
+
+### Website and Hoard for Unity
+
+- **The Heap, Hoard's new logo**, appears across the app, desktop icons, website and Unity window, with boxes
+  for the stores you use and Projects, and motion that respects Reduce motion (#277, #278, #279, #280).
+- **Try Hoard on the website** uses Hoard's own pages with real example products and a pretend sign-in, so
+  you can explore without installing or sharing credentials. It fits phones, keeps shared-set photos behind
+  Show the photos, and explains which actions need the installed app (#394).
+- **Updated screenshots, comparisons, help and media** show the current app and Unity projects. The
+  website/wiki compare Hoard with the Creator Companion, ALCOM and KonoAsset, and include English, Japanese
+  and Korean help videos, promos, posters and a press kit with creators credited (#210, #273, #274, #291,
+  #292, #293, #312, #336).
+- **Companion updates released during this beta series:** Hoard for Unity 0.10.0 through 0.12.1 improve
+  detection of products actually in a project and preview removal to the trash without removing shared
+  files (#188, #189); keep pictures at a useful size, retry failures and use Hoard's PNG/JPEG copies of WebP
+  or AVIF (#407); omit bundled lilToon, Poiyomi Toon, Modular Avatar or VRCFury when the project already has
+  that tool at the same or a newer version, while preserving creator files (#414); and include Local
+  products' public store pages in credits (#416). These are separate
+  [Hoard for Unity releases](https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases?q=unity-v&expanded=true).
+
 ## 5.2.0-beta.13
 
 ### Settings
@@ -431,6 +775,21 @@
     desktop measurements. macOS signing and notarization remain deferred.
   - oauthlib 4.0.1, for a security fix in the part of it that runs a sign-in server (Hoard's notifications use
     only the other part, so Hoard wasn't affected).
+- **A note on a product** ([#304](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/304)), in its details in the Library and in Downloads. It's kept with
+  your tags, so a refresh never clears it, and a shared set leaves it out. The search finds its words (`note:`
+  searches notes alone), a product with a note has a small mark on its tile, and Hoard for Unity 0.11.0 shows it in
+  the product's details.
+- **Bring in a KonoAsset library** ([#305](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/305)): **Bring in from KonoAsset...** in the Menu and in Settings,
+  and offered at the end of the setup assistant. Hoard only reads KonoAsset's folder and never writes to it. An asset
+  whose BOOTH item is in your library is matched to that product; the rest become Local products where they are, with
+  KonoAsset's picture. Its tags, category and the avatars a wearable fits become your tags, and its memo the
+  product's note (a note you wrote stays). Bringing it in again adds only what's new; it's a task in Tasks, and
+  **Stop** stops it.
+- **What code a package holds** ([#303](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/303)). Look inside says it above a package's files: its scripts and its
+  DLLs and other plugins, which of them run in the Unity editor, and which are from a tool Hoard knows. **Only code**
+  lists just them, and in a .zip it's said for each package in it. In Downloads, a file with code has a Code mark,
+  and Hoard for Unity says so in its warning before importing. It's information, not a verdict: Hoard never calls a
+  package safe or unsafe, or sends it anywhere to be checked.
 
 ## 5.2.0-beta.4
 
