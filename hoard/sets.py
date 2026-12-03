@@ -240,6 +240,40 @@ def product_picture(store, value) -> str | None:
     return _https_on(value, STORE_IMAGE_HOSTS.get(store, ())) if isinstance(store, str) else None
 
 
+def cache_pictures(ids=None, progress=lambda line: None, stop=lambda: False) -> dict:
+    """Issue #471: the pictures of the products in these sets and wishlists (by id; every one, without ids), yours or
+    not, fetched now and kept, so they show without a connection, and in a list you've never opened. Each is fetched
+    from its store's own image host and kept on disk by library.fetch_picture (once, whichever lists it's in: the
+    same picture is never fetched twice), which reads one it has kept before asking again. One that can't be had
+    now (offline, gone) is left for the next time: nothing is kept for it. A store Hoard no longer reaches is only
+    read from disk. Returns {"pictures", "saved"}: how many there are, and how many are kept now."""
+    from concurrent.futures import ThreadPoolExecutor
+    from .library import STORES, fetch_picture
+    wanted = None if ids is None else set(ids)
+    urls: dict[str, str] = {}   # (each picture once, by its address: its store's)
+    for s in SetStore().load()["sets"]:
+        if wanted is not None and s.get("id") not in wanted:
+            continue
+        for key in s.get("items") or []:
+            p = (s.get("products") or {}).get(key)
+            store = p.get("store") if isinstance(p, dict) else None
+            url = product_picture(store, p.get("thumbnail")) if store in STORES else None
+            if url:
+                urls.setdefault(url, store)
+    done = saved = 0
+
+    def one(url: str, store: str):
+        """One picture, from its store's image host (redirects too), or None (stopped, or it couldn't be had)."""
+        return None if stop() else fetch_picture(url, STORES[store]["referer"], hosts=STORE_IMAGE_HOSTS[store])
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        for got in pool.map(lambda item: one(*item), urls.items()):
+            done += 1
+            saved += bool(got)
+            if done % 10 == 0 or done == len(urls):
+                progress(f"Saving the pictures of sets and wishlists for offline use: {done} of {len(urls)}")
+    return {"pictures": len(urls), "saved": saved}
+
+
 def clean_note(value) -> str:
     """A set's note: its lines, each made safe as a name is, at most 20 of them and NOTE_LENGTH characters."""
     if not isinstance(value, str):

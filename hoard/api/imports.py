@@ -27,6 +27,8 @@ def _import_wishlists(self, body: dict):
         done = app.sets.SetStore().put_wishlists(lists) if lists else {"lists": 0, "cheaper": []}
     except ValueError as e:
         return self._json({"error": str(e)}, 400)
+    if lists:   # (issue #471: their products' pictures, kept for offline use)
+        self.server.keep_set_pictures()
     return self._json({"ok": True, "lists": done["lists"],
                        "pages": [{"filename": r["filename"], **({"error": r["error"]} if "error" in r else
                                   {"lists": [{"list": x["list"], "store": x["store"], "products": len(x["products"])}
