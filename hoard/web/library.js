@@ -266,7 +266,7 @@ const slotHTML = a => {
   const n = stackSize.get(a.key) || 0, wrapped = isWrapped(a), store = label(a.store);
   const [status, statusKind] = onDisk(a) ? (a.update ? ["Update", "upd"] : ["Downloaded", "ok"])
     : !downloadable(a.store) ? ["Listed", ""] : a.new ? ["New", "new"] : ["Not downloaded yet", ""];
-  return productTile(a, { key: "key", id: a.key, current: a.key === openKey, store: a.store, storeName: store,
+  return productTile(a, { key: "key", id: a.key, current: a.key === openKey, store: a.store, storeName: store, tags: setTags(a),
     src: a.thumbnail ? keyed("/thumb/" + encodeURIComponent(a.key)) : "", count: n, wrapped, downloaded: onDisk(a),
     others: n > 1 ? [...a.also_in, ...(stackStores.get(a.key) || [])] : a.also_in,
     description: [tr("{0}, by {1}, from {2}", a.name, a.creator, store), n > 1 && tr("{0} copies: choose to see them all", n),

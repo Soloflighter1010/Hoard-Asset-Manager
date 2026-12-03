@@ -88,8 +88,7 @@
   "boothmeta": "#storeRows .store-row .meta",
   "refresh": "#storeRows [data-refresh=booth]",
   "signin": "#storeRows [data-login=booth]",
-  "all": "#refreshAll",
-  "quick": "#quickRefresh"
+  "quick": "#storeRows [data-quick=booth]"
  },
  "settings": {
   "panel": "#settingsPanel"

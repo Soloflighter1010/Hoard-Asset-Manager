@@ -121,7 +121,8 @@ def _product_details(self):
         if i:
             return {"store": i["store"], "id": i.get("id"), "name": i["name"], "creator": i.get("creator"),
                     "url": public(i["store"], i.get("page"), i.get("url"), i.get("creator_url")),
-                    "thumbnail": i.get("thumbnail"), "adult": for_adults(key, i["name"], i)}
+                    "thumbnail": i.get("thumbnail"), "adult": for_adults(key, i["name"], i),
+                    "store_tags": i.get("store_tags") or []}   # (its creator's, a set shares: issue #469)
         a = dl.get(key)
         if a:
             store = str(a["store"]).lower()
