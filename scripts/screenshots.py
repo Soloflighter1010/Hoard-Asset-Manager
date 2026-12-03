@@ -5,11 +5,12 @@
 
 PRODUCTS_FOLDER holds each product's picture (PNG, JPEG, WebP or GIF) and products.json, listing them:
 
-    [{"image": "fox-ears.png", "name": "Fox Ears", "creator": "Your Shop", "store": "jinxxy",
-      "url": "https://jinxxy.com/...", "tags": ["ears", "accessory"]}, ...]
+    [{"image": "fox-ears.png", "name": "Fox Ears", "creator": "Your Shop", "store": "booth",
+      "url": "https://booth.pm/...", "tags": ["ears", "accessory"]}, ...]
 
 "store" is booth, gumroad, jinxxy, payhip or itch; "url" and "tags" are optional. Without products.json, every
-picture in the folder is a product named after its file, from Jinxxy. A product whose picture isn't there is
+picture in the folder is a product named after its file, from Booth. A Jinxxy product is shown as Hoard shows one from
+5.2.1, kept and managed by hand: Hoard reads nothing from Jinxxy. A product whose picture isn't there is
 skipped. scripts/export_screenshot_products.py makes this folder from your own Hoard library. A product can also be
 on a wishlist instead of in the library: "wishlist": {"list": "Loved items", "price": ["¥2,500", 2500, "JPY"],
 "was": ["¥3,000", 3000, "JPY"]} ("was" optional: an older, higher price, so it shows as cheaper now). Tags named in
@@ -79,7 +80,7 @@ def products(folder: Path) -> list[dict]:
         found = json.loads(listed.read_text("utf-8"))
     else:
         found = [{"image": p.name, "name": p.stem.replace("-", " ").replace("_", " ").title(), "creator": "Your shop",
-                  "store": "jinxxy"} for p in sorted(folder.iterdir()) if p.suffix.lower() in PICTURES]
+                  "store": "booth"} for p in sorted(folder.iterdir()) if p.suffix.lower() in PICTURES]
     out = []
     for n, p in enumerate(found):
         pic = folder / p["image"]
@@ -88,7 +89,7 @@ def products(folder: Path) -> list[dict]:
             continue
         if pic.suffix.lower() not in PICTURES:
             sys.exit(f"{p['image']}: not a picture in {folder}")
-        store = p.get("store", "jinxxy")
+        store = p.get("store", "booth")
         if store not in STORES:
             sys.exit(f"{p['name']}: store must be one of {', '.join(STORES)}")
         if p.get("wishlist") and store not in PICTURE_HOST:
@@ -402,7 +403,9 @@ def video_shots(page, browser, srv, snap, click, theme: str, lang: str, made: di
     page.evaluate("p => askFiles(p, () => {})", {"key": tag_key("booth", e["name"]), "store": "booth", "name": e["name"],
                                                  "creator": e["creator"], "names": names})
     page.wait_for_timeout(700)
-    page.locator("#filesPick").click()
+    if page.locator("#filesPick").is_visible():   # (from issue #401 its list opens by itself when there's a choice)
+        page.locator("#filesPick").click()
+    page.locator(f'#filesList input[data-file="{names[1]}"]').wait_for()
     for n in (names[1], names[3]):   # the Quest version and the PSD, left out
         page.locator(f'#filesList input[data-file="{n}"]').uncheck()
     snap("files", 600)
@@ -488,6 +491,9 @@ def video_shots(page, browser, srv, snap, click, theme: str, lang: str, made: di
     # A download that partly failed, in Tasks: what didn't come, and why
     hide = [tag_key(x["store"], x["name"]) for x in made["items"][4:7]]   # (hidden below: not named in the log)
     booth = [x for x in booth if tag_key("booth", x["name"]) not in hide]
+    if len(booth) < 4:   # (said here, before half the pictures are taken, rather than as an IndexError)
+        sys.exit(f"The help films need at least 4 downloaded Booth products besides the three the hidden-library film "
+                 f"hides; {len(booth)} are left. Add more Booth products to the products folder (promo/REMAKE.md).")
     gum = [x for x in catalog if str(x["store"]).lower() == "gumroad" and tag_key("gumroad", x["name"]) not in hide] or booth
     stopped = f"Booth: {booth[3]['creator']} / {booth[3]['name']} / {safe_name(booth[3]['name'])}.zip - the download stopped at 31457280 of 52428800 bytes; the next sync resumes it"
     no_page = f"Gumroad: {gum[0]['name']} - no download page (refunded or membership inactive)"
@@ -576,8 +582,12 @@ def shoot(items: list[dict], out: Path, style: str = "standard", themes=("dark",
             if n:
                 srv.lib.data["stores"][s] = {"count": n, "error": None, "source": "refresh", "updated": now.isoformat(),
                                              "first_read": (now - timedelta(days=90)).isoformat()}
+    from hoard.stores import health, policy   # (each store read fine just now, as a library in use says in Stores)
+    for s in {i["store"] for i in made["items"]}:
+        if s in STORES and policy.online(s):
+            health.record(s, "library")
     srv.jobs.history = [
-        {"id": "j1", "task": "sync", "label": "Sync: Booth, Gumroad, Jinxxy", "stores": ["booth", "gumroad", "jinxxy"],
+        {"id": "j1", "task": "sync", "label": "Sync: Booth, Gumroad, itch.io", "stores": ["booth", "gumroad", "itch"],
          "started": (now - timedelta(minutes=40)).isoformat(), "ended": (now - timedelta(minutes=36)).isoformat(),
          "outcome": "done", "message": "Downloaded 3 new files.", "report": None, "log": ["Reading Booth", "Downloaded 3 new files."]},
         {"id": "j2", "task": "wishlists", "label": "Read wishlists: Booth, Gumroad", "stores": ["booth", "gumroad"],
