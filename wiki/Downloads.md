@@ -73,7 +73,9 @@ while something is running, and it's **queued**, and starts when its turn comes.
 finished, newest first, each with how it went (**Done**, **Partly done** when a store couldn't be read or a file
 couldn't be downloaded, **Failed** or **Stopped**), how long it took, any problems and its full progress. A sync
 that can't read any of your stores (offline, say, or signed out of them all) fails and says which, without trying
-to download. While a download runs, its panel tucks itself away after 10 seconds (5.2.0 beta 11), so **Stop** isn't
+to download. A store that stops answering partway through (your connection drops, or the store goes down) is
+stopped once three of its downloads in a row have failed and Hoard can't reach it: the sync says so at the top of its
+problems and goes on to your other stores, what came before is kept, and the next sync tries the rest. While a download runs, its panel tucks itself away after 10 seconds (5.2.0 beta 11), so **Stop** isn't
 always under your hand: what's downloading stays in the bar, and choosing it there brings the panel back. The panel
 closes by itself a few seconds after a job that went well; one with problems comes back, and stays until you close
 it. Take a

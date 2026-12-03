@@ -45,8 +45,16 @@
   });
   const none = $derived(q.trim() !== '' && !found.some(f => f.any));
 
-  // Move a setting's own markup into its row (it stays there: Settings is drawn once).
-  function adopt(el, nodes) { el.append(...nodes); }
+  // Move a setting's own markup into its row (it stays there: Settings is drawn once). Each setting that's one thing on
+  // or off (a box of its own, with its own id) is a switch, as Features' are (issue #480): the same box underneath,
+  // so what fills and saves it stays as it was. A list of boxes to tick (what notifications send) stays boxes.
+  function adopt(el, nodes) {
+    el.append(...nodes);
+    for (const box of el.querySelectorAll('label.check > input[type="checkbox"][id]')) {
+      box.setAttribute('role', 'switch');
+      box.parentElement.classList.add('set-toggle');
+    }
+  }
   // A part turned on or off: shared.js keeps it, and shows or hides that part of Hoard.
   function flip(key, value) {
     on = { ...on, [key]: value };
@@ -119,18 +127,27 @@
   .set-switch-words { display: grid; gap: 2px; min-width: 0; }
   .set-switch-words b { font: 700 14px var(--body); color: var(--bone); }
   .set-switch-words small { font-size: 13px; color: var(--dust); line-height: 1.45; }
-  .set-switch input { appearance: none; -webkit-appearance: none; flex: none; position: relative; width: 42px; height: 24px; margin: 0;
-    border-radius: 999px; background: var(--seam); cursor: pointer; transition: background .15s; }
-  .set-switch input::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%;
-    background: var(--bone); transition: transform .15s; }
-  .set-switch input:checked { background: var(--gold); }
-  .set-switch input:checked::after { transform: translateX(18px); background: var(--gold-ink); }
-  .set-switch input:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+  /* the switch itself: Features', and every other setting that's one thing on or off (issue #480: set-toggle) */
+  .set-switch input, .set-row :global(.set-toggle > input) { appearance: none; -webkit-appearance: none; flex: none;
+    position: relative; width: 42px; height: 24px; margin: 0; border-radius: 999px; background: var(--seam); cursor: pointer;
+    transition: background .15s; }
+  .set-switch input::after, .set-row :global(.set-toggle > input::after) { content: ""; position: absolute; top: 3px; left: 3px;
+    width: 18px; height: 18px; border-radius: 50%; background: var(--bone); transition: transform .15s; }
+  .set-switch input:checked, .set-row :global(.set-toggle > input:checked) { background: var(--gold); }
+  .set-switch input:checked::after, .set-row :global(.set-toggle > input:checked::after) { transform: translateX(18px); background: var(--gold-ink); }
+  .set-switch input:focus-visible, .set-row :global(.set-toggle > input:focus-visible) { outline: 2px solid var(--gold); outline-offset: 2px; }
+  .set-row :global(.set-toggle > input:disabled) { opacity: .5; cursor: default; }
+  /* its words first, the switch at the end of the line, as in Features */
+  .set-row :global(label.set-toggle) { flex-direction: row-reverse; justify-content: space-between; gap: 18px; padding: 8px 0; cursor: pointer; }
+  .set-row :global(label.set-toggle > :not(input)) { flex: 1; min-width: 0; }
   .set-switch.needs { cursor: default; }
   .set-switch.needs input { opacity: .5; cursor: default; }
   .set-switch-words .set-needs { color: var(--gold-text); }
-  @media (prefers-reduced-motion: reduce) { .set-switch input, .set-switch input::after { transition: none; } }
-  :global(body.less-motion) .set-switch input, :global(body.less-motion) .set-switch input::after { transition: none; }
+  @media (prefers-reduced-motion: reduce) {
+    .set-switch input, .set-switch input::after, .set-row :global(.set-toggle > input), .set-row :global(.set-toggle > input::after) { transition: none; }
+  }
+  :global(body.less-motion) .set-switch input, :global(body.less-motion) .set-switch input::after,
+  :global(body.less-motion .set-row .set-toggle > input), :global(body.less-motion .set-row .set-toggle > input::after) { transition: none; }
   .set-none { margin: 30px 0; }
   /* Issue #433: a wide window's room used: the cards in two columns, each card whole in one (not one narrow column
      with the rest of the window empty), and Settings centred in the window (the page's own .win-body). By Settings'
