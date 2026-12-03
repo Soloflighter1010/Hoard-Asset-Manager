@@ -716,6 +716,39 @@ class Tab(IsolatedTestCase):
         except urllib.error.HTTPError as e:
             return {"status": e.code, **json.loads(e.read() or b"{}")}
 
+    def test_show_product_tags(self):
+        """Issue #469: Show product tags, in an open set: each tile with its tags (yours and its creator's; a product
+        you don't have, the creator's the set remembers), kept as you leave it; off, the tiles as they were."""
+        from playwright.sync_api import sync_playwright
+        with self.srv.lib.lock:
+            self.srv.lib.data["items"][0]["store_tags"] = ["fox", "avatar"]
+        made = self.api("/api/sets", {"action": "import", "code": sets.share_code({"name": "Tagged", "items": [RUSK, "booth:hat"], "products": {
+            RUSK: {"store": "booth", "name": "Rusk", "creator": "Kitsu", "url": "https://booth.pm/ja/items/1"},
+            "booth:hat": {"store": "booth", "name": "Big Hat", "creator": "Mochi", "url": "https://booth.pm/ja/items/9",
+                          "store_tags": ["hat", "winter"]}}})[0]})["made"]
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch()
+            page = browser.new_page(viewport={"width": 1400, "height": 900})
+            errors = []
+            page.on("pageerror", lambda e: errors.append(str(e)))
+            page.goto(self.srv.entry_url().replace("/#", f"/#store=Sets&set={made}&"))
+            box = page.locator("#setView [data-settags]")
+            box.wait_for()
+            self.assertEqual(page.locator(".tile-tags").count(), 0, "off to begin with")
+            box.check()
+            page.locator(".slot .tile-tags").first.wait_for()
+            tags = lambda name: page.locator(".slot", has_text=name).locator(".tile-tags span").all_inner_texts()  # noqa: E731
+            self.assertEqual(tags("Rusk"), ["fox", "avatar"])
+            self.assertEqual(tags("Big Hat"), ["hat", "winter"])
+            page.wait_for_timeout(600)   # (kept a moment after, with the pages' other choices)
+            page.reload()
+            page.locator(".slot .tile-tags").first.wait_for()
+            self.assertTrue(page.locator("#setView [data-settags]").is_checked(), "kept")
+            page.locator("#setView [data-settags]").uncheck()
+            page.wait_for_function("() => !document.querySelector('.tile-tags')")
+            browser.close()
+        self.assertEqual(errors, [])
+
     def test_json_file_api_round_trip(self):
         from hoard import server
         made = self.api("/api/sets", {"action": "create", "name": "From file", "items": [RUSK]})["made"]
@@ -1100,6 +1133,55 @@ class Tab(IsolatedTestCase):
             browser.close()
         self.assertEqual(sets.SetStore().load()["sets"], [], "both deleted, from the menu")
 
+    def test_prices_and_tags_shared(self):
+        """Issues #468 and #469: a shared set carries each product's price when it was shared and its creator's own tags
+        (never yours, at most 8, each once); the set viewer shows the price as that, Free for a free one and nothing for
+        one without, and the tags only when Show product tags is on (and the box only when there are any). A code
+        from before them reads as it did."""
+        from playwright.sync_api import sync_playwright
+        from hoard.tags import TagStore
+        TagStore().change({"action": "assign", "keys": [RUSK], "add": ["my-private-tag"]})   # (yours: never shared)
+        site = Path(__file__).resolve().parent.parent / "site"
+        code = sets.share_code({"name": "Wants", "items": [RUSK, "booth:hat", "gumroad:tail"], "products": {
+            RUSK: {"store": "booth", "name": "Rusk", "creator": "Kitsu", "url": "https://booth.pm/ja/items/1",
+                   "price": {"text": "¥2,500", "amount": 2500, "currency": "JPY"},
+                   "store_tags": ["avatar", "fox", "avatar", *[f"tag{n}" for n in range(12)]]},
+            "booth:hat": {"store": "booth", "name": "Hat", "price": {"text": "Free", "amount": 0, "currency": ""}},
+            "gumroad:tail": {"store": "gumroad", "name": "Tail", "creator": "Fox", "url": "https://fox.gumroad.com/l/tail"}}})[0]
+        got = sets.from_code(code)["products"]
+        self.assertEqual(got[RUSK]["store_tags"], ["avatar", "fox", "tag0", "tag1", "tag2", "tag3", "tag4", "tag5"])
+        self.assertEqual((got[RUSK]["price"]["amount"], got["booth:hat"]["price"]["amount"]), (2500.0, 0.0))
+        self.assertNotIn("price", got["gumroad:tail"])
+        self.assertNotIn("my-private-tag", json.dumps(got))
+        old = sets.share_code({"name": "Old", "items": ["booth:hat"], "products": {"booth:hat": {"store": "booth", "name": "Hat"}}})[0]
+
+        def serve(route):
+            """The website, served from site/; no picture is asked for here."""
+            url = route.request.url
+            name = url.split("hoard.furryup.link/", 1)[-1].split("#")[0].split("?")[0]
+            kind = {"html": "text/html", "js": "text/javascript", "css": "text/css"}.get(name.rsplit(".", 1)[-1], "application/octet-stream")
+            return route.fulfill(path=str(site / name), content_type=kind) if (site / name).is_file() else route.fulfill(status=404)
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch()
+            page = browser.new_page()
+            page.route("**/*", serve)
+            page.goto(sets.share_link(code))
+            page.locator("#setView").wait_for()
+            self.assertEqual(page.locator(".sv-item .sv-price").all_inner_texts(), ["¥2,500 when shared", "Free when shared"])
+            self.assertIn("when the set was shared", page.locator(".sv-item .sv-price").first.get_attribute("title"))
+            box = page.locator("#setTagsShow")
+            self.assertTrue(box.is_visible())
+            self.assertFalse(page.locator(".sv-tags").first.is_visible(), "a compact list to begin with")
+            box.check()
+            self.assertEqual(page.locator(".sv-tags").first.locator("li").all_inner_texts()[:2], ["avatar", "fox"])
+            self.assertEqual(page.locator(".sv-tags").count(), 1, "only a product with tags has them")
+            page.goto("https://hoard.furryup.link/blank.html")
+            page.goto(sets.share_link(old))
+            page.locator("#setView").wait_for()
+            self.assertTrue(page.locator(".sv-tagsshow").is_hidden(), "no tags in the set: no box")
+            self.assertEqual(page.locator(".sv-price").count(), 0, "an older link: no prices")
+            browser.close()
+
     def test_the_viewer(self):
         """The set viewer (site/set.html), with its pictures served here: no network, no Hoard."""
         from playwright.sync_api import sync_playwright
@@ -1265,8 +1347,10 @@ class PricesOfASet(IsolatedTestCase):
                              "a wishlist's prices come from reading the wishlist")
             self.assertEqual(self.call("POST", "/api/sets/prices", {"id": "nope"}), (200, {"started": False}))
             self.assertEqual(len(read), 2)
-        self.assertNotIn("price", json.dumps(sets.from_code(sets.share_code(store.load()["sets"][0])[0])),
-                         "what's shared still carries no prices")
+        # shared, each read price goes with it, as what it cost when it was shared (issue #468: the set's page says so)
+        shared = sets.from_code(sets.share_code(store.load()["sets"][0])[0])["products"]
+        self.assertEqual({k: p.get("price") for k, p in shared.items()},
+                         {"booth:rusk": {"text": "¥500", "amount": 500.0, "currency": "JPY"}, "booth:hoodieforrusk": None})
 
     def test_what_a_set_made_on_the_website_lacks_is_filled_in(self):
         """Issue #379: a set made on the website has only what its links say. Reading its prices fills in a product's
