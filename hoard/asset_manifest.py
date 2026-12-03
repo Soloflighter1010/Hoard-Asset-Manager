@@ -439,6 +439,24 @@ def save(folder: Path, value, replace: bool = False) -> dict:
     return m
 
 
+def summary_of(folder: Path) -> dict | None:
+    """What the Downloads index keeps of a download's own asset-manifest.json (its creator's, or the one Hoard
+    wrote): its asset_id, version, generator and what it needs, as a Local product's from_manifest is; None when it
+    has none, or one whose shape doesn't check out. Its files aren't checked against the folder here (the index reads
+    every product's each time it's built): it's what the manifest says, never more. Never through a link."""
+    from .safety import UnsafePath, open_under
+    there = folder / NAME
+    try:
+        if there.is_symlink() or not there.is_file():
+            return None
+        with open_under(folder, NAME) as fh:
+            m = parse(fh.read(MAX_BYTES + 1))
+    except (UnsafePath, OSError, ManifestError):
+        return None
+    return {"asset_id": m["asset_id"], "version": m["version"], **({"generator": m["generator"]} if m.get("generator") else {}),
+            **({"dependencies": m["dependencies"]} if m.get("dependencies") else {})}
+
+
 def example() -> dict:
     """A small manifest that checks out, for the docs and the tests."""
     return {"schema_version": 1, "asset_id": "example-creator.cyberpunk-jacket", "name": "Cyberpunk Jacket",

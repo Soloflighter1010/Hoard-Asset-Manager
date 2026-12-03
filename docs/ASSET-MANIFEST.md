@@ -95,6 +95,23 @@ In its details (Downloads, Local), such a product shows **Hoard ready**, with th
 it needs (*Described by its creator: version 2.4.0. Needs Poiyomi Toon Shader.*). One a tool wrote (`generator`) says
 so instead (*Described by Hoard 5.3.0 from its store page: version 2.4.*).
 
+## Across your library
+
+Hoard reads the manifest at the top of every download too (one its creator shipped, or the one Hoard writes
+beside it), and uses what creators say there:
+
+- **What it needs, from your downloads.** Each of a product's `dependencies` is looked for among your downloads,
+  by name (*Poiyomi Toon Shader* is *Poiyomi Toon Shader 9.0*): its details say *in your downloads (Booth)*, with
+  **View**, or *not in your downloads*. Only your own downloads are looked in; nothing is fetched.
+- **The same asset on two stores.** Products whose creators' manifests give the same `asset_id` are the same asset,
+  whatever each store calls it (a Japanese name on Booth, an English one on Gumroad): each says *You also have this
+  from…*, as a copy found by its name does. The IDs Hoard writes (`booth.1234567`) are never matched.
+- **The schema at its address.** `https://hoard.furryup.link/schemas/asset-manifest-v1.schema.json`, the schema's
+  `$id`, is on Hoard's website, for any tool to check a manifest against.
+
+The **Hoard ready** chip is for a creator's manifest (and, on your own Local products, the one that came with the
+files): the ones Hoard writes beside downloads are its record of them, and aren't shown as the creator's.
+
 ## Making one in Hoard
 
 **Menu** › **Make an asset manifest…** makes one for a folder you choose (the folder you ship, or the one you'll zip),

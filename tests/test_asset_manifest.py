@@ -370,6 +370,55 @@ class BesideTheDownloads(IsolatedTestCase):
         self.assertTrue(rec["from_manifest"]["generator"].startswith("Hoard "))
 
 
+class WhatItsManifestSays(IsolatedTestCase):
+    """What the Downloads index makes of manifests: a download's own (its creator's or Hoard's), the same asset on
+    two stores by its creator's asset_id, and what each needs, looked for among your downloads."""
+
+    def setUp(self):
+        super().setUp()
+        self.root = Path(tempfile.mkdtemp())
+        self.cfg = {**config.load_config(), "root": str(self.root)}
+
+    def product(self, store, key, name, files, creator="Kitsu"):
+        m = Manifest(self.root / store)
+        rec = m.record(key, creator, name)
+        rec.update(library_id=key, files={f"f{i}": {"path": f, "size": 7} for i, f in enumerate(files)})
+        m.save()
+        folder = self.root / store / rec["folder"]
+        folder.mkdir(parents=True, exist_ok=True)
+        for f in files:
+            (folder / f).write_bytes(b"package")
+        return folder
+
+    def index(self):
+        from hoard import downloads
+        downloader.build_catalog(self.cfg, self.root)
+        catalog = downloader.collect_catalog(self.cfg, self.root)[0]
+        return {a["name"]: a for a in downloads.build_index(self.root, catalog)["assets"]}
+
+    def test_the_same_asset_on_two_stores_and_what_it_needs(self):
+        theirs = {**manifest(name="Cyber Jacket", files=["a.unitypackage"], dependencies=["Poiyomi Toon Shader", "Some Tool"])}
+        booth = self.product("Booth", "1", "サイバージャケット", ["a.unitypackage"])
+        (booth / am.NAME).write_text(json.dumps(theirs), "utf-8")
+        gum = self.product("Gumroad", "x", "Cyber Jacket (EN)", ["a.unitypackage"], creator="Kitsu Studio")
+        (gum / am.NAME).write_text(json.dumps(theirs), "utf-8")
+        self.product("Booth", "2", "Poiyomi Toon Shader 9.0", ["poi.unitypackage"], creator="Poiyomi")
+        by = self.index()
+        jp, en = by["サイバージャケット"], by["Cyber Jacket (EN)"]
+        self.assertEqual(jp["also_in"], [{"id": en["id"], "store": "Gumroad"}], "one asset, by its creator's ID, whatever its names")
+        self.assertEqual(jp["manifest"]["needs"], [{"name": "Poiyomi Toon Shader", "have": [{"id": by["Poiyomi Toon Shader 9.0"]["id"], "store": "Booth"}]},
+                                                   {"name": "Some Tool", "have": []}])
+        poi = by["Poiyomi Toon Shader 9.0"]
+        self.assertTrue(poi["manifest"]["generator"].startswith("Hoard "), "Hoard's own, beside it")
+        self.assertEqual(poi["also_in"], [], "never matched by the IDs Hoard writes")
+
+    def test_the_schema_is_where_its_id_says(self):
+        """The schema's $id is its address on Hoard's website, where the website publishes the same file."""
+        schema = json.loads((REPO / "docs/schemas" / am.SCHEMA).read_text("utf-8"))
+        self.assertEqual(schema["$id"], f"https://hoard.furryup.link/schemas/{am.SCHEMA}")
+        self.assertEqual((REPO / "site/schemas" / am.SCHEMA).read_bytes(), (REPO / "docs/schemas" / am.SCHEMA).read_bytes())
+
+
 class TheAppsMaker(IsolatedTestCase):
     """The maker in Hoard's window (ui/ManifestMaker.svelte, hoard/api/manifest.py): a folder's files and the manifest
     there, a draft checked as any manifest is, saved at the folder's top, never over yours unasked."""
