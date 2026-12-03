@@ -39,7 +39,9 @@ def forget_deleted_signins(cfg: dict, lib: Library) -> list[str]:
     """A store whose sign-in folder was deleted (by hand, from Hoard's app data) is signed out, so its list goes
     too, as when you choose Sign out: whoever signs in next never sees what that account owned (issue #31).
     Downloaded files stay. Only lists read from a signed-in store count: imported pages don't need a sign-in, and
-    neither does itch.io (an API key). Returns the stores whose lists were removed."""
+    neither does itch.io (an API key). A store Hoard no longer reaches (stores/policy.py) is never one: Hoard
+    deletes its sign-in itself (browser.forget_retired_signins), and what you have from it stays, as Sign out
+    leaves it (5.2.1 removed Jinxxy's list here, on the start after). Returns the stores whose lists were removed."""
     try:
         if old_signins_waiting(cfg):   # an older version's shared sign-in, not split up yet: they may be in there
             return []
@@ -50,7 +52,7 @@ def forget_deleted_signins(cfg: dict, lib: Library) -> list[str]:
             print(f"The sign-ins folder ({signins_root(cfg)}) isn't there (a drive not plugged in?), so Hoard left "
                   "your stores' lists as they are.", flush=True)
             return []
-        folders = {store: profile_dir(cfg, store) for store in STORES if store not in NO_BROWSER}
+        folders = {store: profile_dir(cfg, store) for store in STORES if store not in NO_BROWSER and policy.online(store)}
     except (SigninsUnprotected, OSError):
         return []
     forgot = []

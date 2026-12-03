@@ -188,11 +188,36 @@ function retiredRow(s, info) {
   return `<div class="store-row retired" data-retired="${s}"><span class="nm"><span class="dot ${s}"></span>${label(s)}</span>` +
     `<span class="meta">${esc(tr("Managed by hand"))}${kept ? ` · ${esc(kept)}` : ""}</span>` +
     `<span class="btns"><a class="ghost sm" href="${esc(safeUrl(RETIRED_SITES[s]) || "#")}" target="_blank" rel="noopener noreferrer">` +
-    `${esc(tr("Open {0}", label(s)))}<span class="visually-hidden"> ${esc(tr("(opens in your browser)"))}</span></a></span>` +
+    `${esc(tr("Open {0}", label(s)))}<span class="visually-hidden"> ${esc(tr("(opens in your browser)"))}</span></a>` +
+    `<button class="ghost sm" data-bring-back="${s}">${esc(tr("Bring back from a backup…"))}</button></span>` +
     `<span class="err info">${esc(typeof retired(s) === "string" ? tr(retired(s)) : "")}</span></div>`;
 }
 // A retired store's own site, to open in your browser (never by Hoard).
 const RETIRED_SITES = { jinxxy: "https://jinxxy.com/my/inventory" };
+// 5.2.2: a retired store's products from a backup you choose, put back in the library alone (5.2.1 removed Jinxxy's
+// when Hoard started again), with pictures from your downloads: asked first, with how many the backup has.
+async function bringBack(store) {
+  const pick = Object.assign(document.createElement("input"), { type: "file", accept: ".json,application/json" });
+  const file = await new Promise(ok => {
+    pick.addEventListener("change", () => ok(pick.files[0]));
+    pick.addEventListener("cancel", () => ok(null));
+    pick.click();
+  });
+  if (!file) return;
+  let content;
+  try { content = await file.text(); } catch (err) { toast("That file couldn't be read."); return; }
+  const check = await apiPost("/api/backup/check", { content, store });
+  if (!check.ok) { toast(check.data.error || "That isn't a Hoard backup."); return; }
+  const n = check.data.store_items || 0, when = check.data.made ? new Date(check.data.made).toLocaleString(document.documentElement.lang || undefined) : file.name;
+  if (!n) { toast(tr("That backup has no {0} products.", label(store))); return; }
+  if (!await ask(tr("Bring back {0}'s products from the backup made {1}? It has {2}.", label(store), when,
+                    tr(n === 1 ? "1 product" : "{0} products", n.toLocaleString())) + "\n\n" +
+                 tr("What's listed now stays as it is, and nothing else in the backup is used. Pictures come from what you downloaded."), "Bring back")) return;
+  const r = await apiPost("/api/backup/bring-back", { content, store });
+  if (!r.ok) { toast(r.data.error || "They couldn't be brought back."); return; }
+  toast(tr("Brought back: {0}. Pictures from your downloads: {1}.", tr(r.data.items === 1 ? "1 product" : "{0} products", r.data.items.toLocaleString()), r.data.pictures.toLocaleString()));
+  await load(true);
+}
 // Health is made from bounded server categories. Use text nodes for every displayed value.
 function renderStoreHealth() {
   const operations = { library: tr("Library"), wishlists: tr("Wishlists"), list_files: tr("Files"),
@@ -1724,8 +1749,9 @@ viewListen("library", $("#signOutAll"), "click", async () => {
 viewListen("library", $("#storeRows"), "click", e => {
   const l = e.target.closest("[data-login]"), r = e.target.closest("[data-refresh]"), i = e.target.closest("[data-import]");
   const o = e.target.closest("[data-logout]"), q = e.target.closest("[data-quick]");
-  const d = e.target.closest("[data-download]");
-  if (d) downloadNew([d.dataset.download]);
+  const d = e.target.closest("[data-download]"), b = e.target.closest("[data-bring-back]");
+  if (b) bringBack(b.dataset.bringBack);
+  else if (d) downloadNew([d.dataset.download]);
   else if (o) runJob("/api/logout", [o.dataset.logout]);
   else if (l && l.dataset.login === "itch") openItchKey();
   else if (l) runJob("/api/login", [l.dataset.login]);

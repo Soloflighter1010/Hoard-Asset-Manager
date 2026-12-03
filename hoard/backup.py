@@ -136,6 +136,90 @@ def summary(doc: dict) -> dict:
     }
 
 
+def store_items(doc: dict, store: str) -> int:
+    """How many of one store's products a backup's library list has (to ask before bring_back)."""
+    return len(_store_items(doc, store))
+
+
+def _store_items(doc: dict, store: str) -> list[dict]:
+    """One store's products in a backup's library list, as the file has them (checked by bring_back)."""
+    lib_doc = doc.get("library") if isinstance(doc.get("library"), dict) else {}
+    items = lib_doc.get("items") if isinstance(lib_doc.get("items"), list) else []
+    return [i for i in items if isinstance(i, dict) and i.get("store") == store]
+
+
+def bring_back(doc: dict, lib, store: str, folders: list[Path]) -> dict:
+    """One store's products from a backup's library list, put back in the library and nothing else from it: for a
+    store Hoard no longer reaches (stores/policy.py), whose list can't be read again (5.2.1 removed Jinxxy's when Hoard
+    started again). A product listed here now stays as it is; the backup's others are added, as imported. Each one's
+    picture, which can't be fetched from that store, is taken from its downloaded folder (folders: the downloads
+    folder and the other library folders), where there is one: for each of its products listed, so one brought back
+    before gets its picture too. Returns {"items": added, "pictures": given one}."""
+    clean = lib.sanitize({"items": _store_items(doc, store), "stores": {}})
+    have, _ = lib.snapshot()
+    here = {i["key"] for i in have if i["store"] == store}
+    new = [i for i in clean["items"] if i["store"] == store and i["key"] not in here]
+    if new:
+        lib.merge_store(store, new)
+    listed = [i for i in lib.snapshot()[0] if i["store"] == store]   # (again: one brought back before gets its picture too)
+    return {"items": len(new), "pictures": _pictures_from_downloads(store, listed, folders)}
+
+
+def _pictures_from_downloads(store: str, items: list[dict], folders: list[Path]) -> int:
+    """Give each item a picture from its downloaded folder (the downloader's _thumbnail, else a preview-looking image
+    among its files), saved where the library keeps the picture at its address: matched by its library id, else by
+    its name and creator. Never through a link out of a folder; one already saved stays. Returns how many were given
+    one."""
+    import hashlib
+    from .downloader import STORE_DIRS, read_manifests
+    from .downloads import _thumbnail
+    from .library import IMAGE_TYPES, picture_type
+    from .paths import THUMB_DIR
+    from .safety import UnsafePath, open_under, safe_join, write_file_safely
+    found = {}   # library id, or "name:" + its name and creator, folded -> (folder, the picture's path in it)
+    for base in folders:
+        for rec in read_manifests(base):
+            if rec["store"] != STORE_DIRS[store] or rec.get("location") or not rec.get("folder"):
+                continue
+            folder = safe_join(base / rec["store"], rec["folder"])
+            files = rec.get("files") or {}
+            files = [f.get("path") if isinstance(f, dict) else f for f in (files.values() if isinstance(files, dict) else files)]
+            files = [f for f in files if isinstance(f, str) and f]
+            picture = _thumbnail(folder, files) if folder is not None and folder.is_dir() else None
+            if not picture:
+                continue
+            named = "name:" + _who(rec.get("name"), rec.get("creator")) if rec.get("name") else ""
+            for key in (str(rec.get("library_id") or ""), named):
+                if key:
+                    found.setdefault(key, (folder, picture))
+    given = 0
+    for item in items:
+        url = item.get("thumbnail")
+        got = found.get(str(item.get("id") or "")) or found.get("name:" + _who(item["name"], item.get("creator")))
+        if not url or not got:
+            continue
+        h = hashlib.sha1(url.encode(), usedforsecurity=False).hexdigest()
+        if any(THUMB_DIR.glob(h + ".*")):
+            continue
+        try:
+            with open_under(got[0], got[1]) as fh:
+                data = fh.read(15 * 1024 * 1024 + 1)
+        except (UnsafePath, OSError):
+            continue
+        ctype = picture_type(data)
+        if len(data) > 15 * 1024 * 1024 or ctype not in IMAGE_TYPES:
+            continue
+        THUMB_DIR.mkdir(parents=True, exist_ok=True)
+        write_file_safely(THUMB_DIR / f"{h}.{IMAGE_TYPES[ctype]}", data)
+        given += 1
+    return given
+
+
+def _who(name, creator) -> str:
+    """A product's name and creator, folded, to match a download to a listed product that has no id in common."""
+    return f"{str(name or '').casefold()}\n{str(creator or '').casefold()}"
+
+
 def restore(doc: dict, cfg: dict, lib, apply_settings, add_folder, dropped_short=None) -> dict:
     """Put a backup's contents in place. apply_settings(cfg, change) checks settings as Settings does (raising
     ValueError), returning the change to make; add_folder(path) adds a library folder (raising ValueError);
