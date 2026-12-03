@@ -360,7 +360,7 @@
  "Each folder inside it is a package": "中のフォルダーをそれぞれパッケージにする",
  "Each folder two levels down is a package, made by the folder above it": "2階層下のフォルダーをそれぞれパッケージにし、その上のフォルダーを制作者にする",
  "Each folder three levels down is a package, made by the folder above it": "3階層下のフォルダーをそれぞれパッケージにし、その上のフォルダーを制作者にする",
- "Handy for what you already keep in folders, such as one per creator with a folder per product inside. Each package is named for its folder.": "すでにフォルダーで整理しているもの(クリエイターごとのフォルダーの中に商品ごとのフォルダーがある、など)に便利です。各パッケージの名前はフォルダー名になります。",
+ "Handy for what you already keep in folders, such as one per creator with a folder per product inside. Each package is named for its folder, or as its asset-manifest.json says.": "すでにフォルダーで整理しているもの(クリエイターごとのフォルダーの中に商品ごとのフォルダーがある、など)に便利です。各パッケージの名前はフォルダー名か、asset-manifest.jsonに書かれた名前になります。",
  "The folder's name": "フォルダーの名前",
  "Made by": "制作者",
  "You": "あなた",
@@ -2878,5 +2878,6 @@
  "Hoard no longer checks {0} for updates or downloads its files. Download a newer version on {0} in your own browser, and add its files to Local.": "Hoardは{0}のアップデートの確認やファイルのダウンロードを行わなくなりました。いつものブラウザで{0}から新しいバージョンをダウンロードし、そのファイルをローカルに追加してください。",
  "Jinxxy doesn't allow apps to sign in to, read or download from its customers' accounts, so Hoard no longer does (5.2.1). What you have from Jinxxy stays in your library. Download new purchases on jinxxy.com in your own browser, and add their files to Local.": "Jinxxyは、アプリがお客様のアカウントにサインインしたり、読み込んだり、ダウンロードしたりすることを認めていないため、Hoardはこれらを行わなくなりました(5.2.1)。Jinxxyで手に入れたものはライブラリーに残ります。新しく購入したものは、いつものブラウザでjinxxy.comからダウンロードし、そのファイルをローカルに追加してください。",
  "Described by its creator: version {0}.": "制作者による説明: バージョン{0}。",
+ "Its asset-manifest.json says what it is. Leave a field empty to use what it says.": "asset-manifest.jsonに、これが何かが書かれています。空欄のままにすると、そこに書かれた内容が使われます。",
  "Needs {0}.": "必要なもの: {0}。"
 }

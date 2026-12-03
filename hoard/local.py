@@ -143,10 +143,22 @@ MAX_SPLIT = 500   # packages one folder of folders can add at once (issue #109)
 DEPTHS = (1, 2, 3)
 
 
+def package(source: Path, guessed_creator: str = "") -> dict:
+    """What adding a folder (or zip, or file) as one package names it, as add() does when nothing is typed: its
+    asset-manifest.json's name and creator first, else its own name and guessed_creator; with "ready" when it has a
+    manifest that checks out (Hoard ready), and then "note", what that fills in under For."""
+    given = _from_manifest(source, None)
+    name = clean_text(source.stem if source.is_file() else source.name, 300) or "Untitled"
+    if not given:
+        return {"name": name, "creator": clean_text(guessed_creator, 200), "ready": False}
+    return {"name": given["name"], "creator": given["creator"], "ready": True, "note": given["note"]}
+
+
 def split(root: Path, path: str, depth: int, copy: bool) -> dict:
     """Issue #109: the packages in a folder of folders. Each folder depth levels down is one package, named for
-    itself; from two levels down, the folder above it is who made it (a Creator/Product layout). Files in the
-    folders above are left out, and counted in "loose". Links are never followed. Raises ValueError."""
+    itself; from two levels down, the folder above it is who made it (a Creator/Product layout). A package whose
+    asset-manifest.json checks out is named as it says (package()). Files in the folders above are left out, and
+    counted in "loose". Links are never followed. Raises ValueError."""
     if depth not in DEPTHS or isinstance(depth, bool):
         raise ValueError("Choose how many levels down each package is.")
     source = check_source(root, path, copy, around_ok=True)
@@ -175,8 +187,8 @@ def split(root: Path, path: str, depth: int, copy: bool) -> dict:
     if not level:
         raise ValueError(f"There are no folders {'inside it' if depth == 1 else f'{depth} levels down'}.")
     have = added_sources(root)
-    return {"packages": [{"path": str(f), "rel": f.relative_to(source).as_posix(), "name": clean_text(f.name, 300) or "Untitled",
-                          "creator": clean_text(f.parent.name, 200) if depth >= 2 else "",
+    return {"packages": [{"path": str(f), "rel": f.relative_to(source).as_posix(),
+                          **package(f, f.parent.name if depth >= 2 else ""),
                           "added": str(f.resolve()) in have} for f in level],
             "loose": loose}
 

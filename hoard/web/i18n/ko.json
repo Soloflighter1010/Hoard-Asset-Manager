@@ -360,7 +360,7 @@
  "Each folder inside it is a package": "안에 있는 폴더를 각각 패키지로",
  "Each folder two levels down is a package, made by the folder above it": "두 단계 아래 폴더를 각각 패키지로, 그 위 폴더를 제작자로",
  "Each folder three levels down is a package, made by the folder above it": "세 단계 아래 폴더를 각각 패키지로, 그 위 폴더를 제작자로",
- "Handy for what you already keep in folders, such as one per creator with a folder per product inside. Each package is named for its folder.": "이미 폴더로 정리해 둔 것(제작자별 폴더 안에 상품별 폴더가 있는 등)에 편리해요. 각 패키지 이름은 폴더 이름이 돼요.",
+ "Handy for what you already keep in folders, such as one per creator with a folder per product inside. Each package is named for its folder, or as its asset-manifest.json says.": "이미 폴더로 정리해 둔 것(제작자별 폴더 안에 상품별 폴더가 있는 등)에 편리해요. 각 패키지 이름은 폴더 이름이나 asset-manifest.json에 적힌 이름이 돼요.",
  "The folder's name": "폴더 이름",
  "Made by": "제작자",
  "You": "나",
@@ -2878,5 +2878,6 @@
  "Hoard no longer checks {0} for updates or downloads its files. Download a newer version on {0} in your own browser, and add its files to Local.": "Hoard는 이제 {0}의 업데이트를 확인하거나 파일을 다운로드하지 않아요. 평소 쓰는 브라우저로 {0}에서 새 버전을 다운로드한 다음 그 파일을 로컬에 추가하세요.",
  "Jinxxy doesn't allow apps to sign in to, read or download from its customers' accounts, so Hoard no longer does (5.2.1). What you have from Jinxxy stays in your library. Download new purchases on jinxxy.com in your own browser, and add their files to Local.": "Jinxxy는 앱이 고객의 계정에 로그인하거나 읽거나 다운로드하는 것을 허용하지 않아서, Hoard는 이제 그렇게 하지 않아요(5.2.1). Jinxxy에서 받은 것은 라이브러리에 그대로 남아요. 새로 산 것은 평소 쓰는 브라우저로 jinxxy.com에서 다운로드한 다음 그 파일을 로컬에 추가하세요.",
  "Described by its creator: version {0}.": "제작자의 설명: 버전 {0}.",
+ "Its asset-manifest.json says what it is. Leave a field empty to use what it says.": "asset-manifest.json에 이것이 무엇인지 적혀 있습니다. 칸을 비워 두면 거기 적힌 내용이 쓰입니다.",
  "Needs {0}.": "필요한 것: {0}."
 }

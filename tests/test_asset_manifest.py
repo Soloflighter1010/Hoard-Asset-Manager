@@ -201,6 +201,50 @@ class InLocal(IsolatedTestCase):
         self.assertEqual(rec["name"], "Cyberpunk Jacket")
         self.assertEqual([f["path"] for f in rec["files"].values()], ["jacket.zip"], "the zip, as it is")
 
+    def test_add_to_local_says_what_it_names_it(self):
+        """Add to Local's preview names each package as adding it does (its manifest first) and marks it Hoard
+        ready: for a folder of folders, and for one folder added whole."""
+        import http.client
+        import threading
+        from hoard import server
+        from hoard.safety import ACCESS_HEADER
+        parent = Path(tempfile.mkdtemp())
+        folder(manifest()).rename(parent / "jacket_v2.4")
+        (parent / "Fox Base").mkdir()
+        (parent / "Fox Base" / "Fox.unitypackage").write_bytes(b"package")
+        (parent / "Broken").mkdir()
+        (parent / "Broken" / am.NAME).write_text(json.dumps(manifest()), "utf-8")   # (its files aren't there)
+        got = local.split(self.root, str(parent), 1, True)["packages"]
+        self.assertEqual([(p["name"], p["creator"], p["ready"]) for p in got],
+                         [("Broken", "", False), ("Fox Base", "", False), ("Cyberpunk Jacket", "Example Creator", True)])
+        self.assertEqual(got[2]["note"], "Novabeast, Rexouium")
+        rec = local.add(self.cfg, self.root, got[2]["path"], guessed_creator=got[2]["creator"])
+        self.assertEqual((rec["name"], rec["creator"]), (got[2]["name"], got[2]["creator"]), "what it said is what it adds")
+
+        srv = server.AppServer(("127.0.0.1", 0), self.cfg, lan=False)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        self.addCleanup(srv.server_close)
+        self.addCleanup(srv.shutdown)
+
+        def preview(path, depth):
+            c = http.client.HTTPConnection("127.0.0.1", srv.server_port, timeout=20)
+            c.request("POST", "/api/local/preview", body=json.dumps({"path": str(path), "depth": depth}),
+                      headers={"Content-Type": "application/json", ACCESS_HEADER: srv.key})
+            r = c.getresponse()
+            data = json.loads(r.read() or b"{}")
+            c.close()
+            return r.status, data
+        status, data = preview(parent / "jacket_v2.4", 0)
+        self.assertEqual(status, 200, data)
+        self.assertEqual(data["packages"], [{"rel": "", "name": "Cyberpunk Jacket", "creator": "Example Creator",
+                                             "added": False, "ready": True, "note": "Novabeast, Rexouium"}])
+        status, data = preview(parent / "Fox Base", 0)
+        self.assertEqual(data["packages"], [{"rel": "", "name": "Fox Base", "creator": "", "added": False, "ready": False}])
+        self.assertEqual(preview(parent / "nowhere", 0)[0], 400)
+        self.assertEqual(preview(parent, False)[0], 400, "not a choice")
+        status, data = preview(parent, 1)
+        self.assertEqual([p["ready"] for p in data["packages"]], [False, False, True])
+
     def test_its_details_say_hoard_ready(self):
         from hoard import downloads
         with mock.patch.object(local, "build_catalog", downloader.build_catalog):

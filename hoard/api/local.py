@@ -101,14 +101,18 @@ def _local(self, path: str, body: dict):
     it is, or take one out."""
     from .. import local
     srv = self.server
-    if path == "/api/local/preview":   # issue #109: the packages a folder of folders would add
+    if path == "/api/local/preview":   # issue #109: the packages a folder of folders would add; or the one a folder is
+        where, copy = str(body.get("path") or "")[:1000], body.get("copy") is not False
         try:
-            plan = local.split(app.root_dir(srv.cfg), str(body.get("path") or "")[:1000], body.get("depth"),
-                               body.get("copy") is not False)
+            if body.get("depth") == 0 and not isinstance(body.get("depth"), bool):   # (added whole: what its manifest names it)
+                source = local.check_source(app.root_dir(srv.cfg), where, copy)
+                plan = {"packages": [{"rel": "", **local.package(source), "added": False}], "loose": 0}
+            else:
+                plan = local.split(app.root_dir(srv.cfg), where, body.get("depth"), copy)
         except ValueError as e:
             return self._json({"error": str(e)}, 400)
-        return self._json({"packages": [{k: p[k] for k in ("rel", "name", "creator", "added")} for p in plan["packages"]],
-                           "loose": plan["loose"]})
+        keep = ("rel", "name", "creator", "added", "ready", "note")
+        return self._json({"packages": [{k: p[k] for k in keep if k in p} for p in plan["packages"]], "loose": plan["loose"]})
     if path == "/api/local/add":
         copy = body.get("copy") is not False
         depth = body.get("depth") if body.get("depth") in local.DEPTHS and not isinstance(body.get("depth"), bool) else 0
