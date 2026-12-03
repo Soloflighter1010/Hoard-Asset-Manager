@@ -2918,6 +2918,8 @@
  "Rename folder...": "폴더 이름 바꾸기...",
  "Take its projects out": "프로젝트를 폴더에서 빼기",
  "Rename the folder": "폴더 이름 바꾸기",
+ "about {0} left": "약 {0} 남음",
+ "almost done": "거의 끝났어요",
  "The project's folder, or a folder of projects (its full path)": "프로젝트 폴더, 또는 프로젝트가 든 폴더(전체 경로)",
  "A project you have, or a folder of them to add at once": "가지고 있는 프로젝트, 또는 한꺼번에 추가할 프로젝트가 든 폴더",
  "There are no Unity projects in that folder, or in the folders in it.": "그 폴더에도, 그 안의 폴더에도 Unity 프로젝트가 없어요.",

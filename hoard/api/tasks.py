@@ -43,6 +43,8 @@ def get_api_status(self, path, body, query):
     """GET /api/status. Serve this endpoint through the shared HTTP boundary."""
     srv = self.server
     u = app.urlparse(self.path)
+    for lane in (srv.jobs, srv.project_jobs, srv.side_jobs):   # (how far each has got, and how long is left: #475)
+        lane.pace()
     said = {"job": app.public_job(srv.jobs.state, self._hidden_names()), "stores": srv.lib.snapshot()[1],
             "project_job": app.public_job(srv.project_jobs.state, self._hidden_names()),
             "side_job": app.public_job(srv.side_jobs.state, self._hidden_names()),   # (issue #403)

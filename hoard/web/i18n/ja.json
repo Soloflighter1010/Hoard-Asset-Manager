@@ -2918,6 +2918,8 @@
  "Rename folder...": "フォルダーの名前を変更...",
  "Take its projects out": "プロジェクトをフォルダーから出す",
  "Rename the folder": "フォルダーの名前を変更",
+ "about {0} left": "残り約{0}",
+ "almost done": "まもなく完了",
  "The project's folder, or a folder of projects (its full path)": "プロジェクトのフォルダー、またはプロジェクトの入ったフォルダー(フルパス)",
  "A project you have, or a folder of them to add at once": "手元のプロジェクト、またはまとめて追加するプロジェクトの入ったフォルダー",
  "There are no Unity projects in that folder, or in the folders in it.": "そのフォルダーにも、その中のフォルダーにも、Unityプロジェクトはありません。",
