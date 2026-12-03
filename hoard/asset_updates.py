@@ -106,6 +106,28 @@ class AssetUpdates:
             if gone:
                 self.save(data)
 
+    def forget_files(self, gone: dict) -> None:
+        """Files you deleted from a product, or left out of it ({tag key: their names}, issue #445): an update the last
+        check found to one of them isn't one now (the product's update goes once none are left)."""
+        if not gone:
+            return
+        with _lock:
+            data = self.load()
+            changed = False
+            for k, names in gone.items():
+                e = data["items"].get(k)
+                if not e:
+                    continue
+                left = [f for f in e["files"] if f["file"] not in set(names)]
+                if len(left) != len(e["files"]):
+                    changed = True
+                    if left:
+                        e["files"] = left
+                    else:
+                        del data["items"][k]
+            if changed:
+                self.save(data)
+
     def after_download(self, got: set, failed: list[str], got_files: set | None = None,
                        failed_keys: dict | None = None) -> None:
         """Take what came off the list. With got_files ((tag_key, file) saved), each update's files that came are
