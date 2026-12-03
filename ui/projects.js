@@ -1,9 +1,10 @@
-// Projects' parts drawn in Svelte (HoardUI.projects): a folder's tile (ui/FolderTile.svelte, issue #424). shared.js
-// draws the list as markup with a placeholder for each folder's tile, then puts the tiles in their places here; the
-// tiles drawn before (a list drawn again replaces them) are let go first.
+// Projects' parts drawn in Svelte (HoardUI.projects): a folder's tile (ui/FolderTile.svelte, issue #424), and the
+// folders' sidebar (ui/ProjectFolders.svelte, issue #437). shared.js draws the list as markup with a placeholder for
+// each, then puts them in their places here; those drawn before (a list drawn again replaces them) are let go first.
 import { mount, unmount, flushSync } from 'svelte';
 import FolderTile from './FolderTile.svelte';
-let shown = [];
+import ProjectFolders from './ProjectFolders.svelte';
+let shown = [], side = null;
 
 // Put each folder's tile in place of its placeholder ([data-folder-slot] with the folder's number) in box: tiles[i] is
 // the folder's {name, index, hay, count, projects: [{initials, hue}], updates}.
@@ -17,8 +18,20 @@ export function folders(box, tiles, tr) {
     }
   });
 }
-// Let go of the folders' tiles (the list is drawn again, or put away).
+// Put the folders' sidebar in place of its placeholder ([data-pj-side]) in box: {folders: [{name, index, count}], all,
+// loose (how many are in no folder), current (null: all; '': in none; a folder's name), tag}.
+export function sidebar(box, props, tr) {
+  if (side) unmount(side);
+  side = null;
+  const slot = box.querySelector('[data-pj-side]');
+  if (!slot) return;
+  if (props) flushSync(() => { side = mount(ProjectFolders, { target: slot.parentNode, anchor: slot, props: { ...props, tr } }); });
+  slot.remove();
+}
+// Let go of the folders' tiles and sidebar (the list is drawn again, or put away).
 export function clear() {
   for (const tile of shown) unmount(tile);
   shown = [];
+  if (side) unmount(side);
+  side = null;
 }

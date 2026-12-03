@@ -41,6 +41,10 @@ html:not([data-style]) .slot.adult:is(:hover, :focus-visible) .notch[data-all]::
    and what's new: packages outlined, products filled), and choosing one opens its details beside the list */
 .pj-layout { display: inline-flex; gap: 4px; margin-left: auto; }
 .pj-layout [aria-checked="true"] { color: var(--bone); background: var(--ledge); box-shadow: inset 0 0 0 1px var(--gold); }
+/* the folders in a sidebar at the list's left (issue #437: ui/ProjectFolders.svelte); above it in a narrow window */
+.pj-area.with-side { display: grid; grid-template-columns: minmax(170px, 220px) minmax(0, 1fr); gap: 22px; align-items: start; }
+.pj-main { min-width: 0; }
+@media (max-width: 760px) { .pj-area.with-side { grid-template-columns: minmax(0, 1fr); gap: 10px; } }
 .pj-split { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; align-items: start; }
 .pj-split.with-detail { grid-template-columns: minmax(0, 1fr) min(470px, 40%); }
 @media (max-width: 900px) {
