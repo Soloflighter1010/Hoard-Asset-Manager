@@ -246,6 +246,102 @@ except ImportError:
 
 
 @unittest.skipUnless(BROWSER, "needs Playwright's Chromium (python -m playwright install chromium)")
+class BringBack(IsolatedTestCase):
+    """5.2.2: Jinxxy's products, which 5.2.1 removed from the library when Hoard started again, from a backup made
+    before: that store's list alone, with each product's picture from what was downloaded (Jinxxy's own can't be
+    fetched), and nothing reached."""
+    PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 40
+    COAT = "https://jinxxy-c.jinxxy-cdn.com/images/coat.png"
+
+    def setUp(self):
+        import hashlib
+        from hoard import safety
+        from hoard.paths import THUMB_DIR
+        self.tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(__import__("shutil").rmtree, self.tmp, True)
+        self.root = self.tmp / "Hoard downloads"
+        self.lib = library.Library(self.tmp / "library.json")
+        self.lib.replace_store("booth", [library.item("booth", "1", name="Rusk", creator="Kitsu")])
+        self.lib.replace_store("jinxxy", [
+            library.item("jinxxy", "j1", name="Hat", creator="Maker", thumbnail="https://jinxxy-c.jinxxy-cdn.com/images/hat.png"),
+            library.item("jinxxy", "j2", name="Coat", creator="Maker", thumbnail=self.COAT),
+            library.item("jinxxy", "j3", name="Scarf", creator="Maker", thumbnail="https://jinxxy-c.jinxxy-cdn.com/images/scarf.png")])
+        self.doc = backup.make({**config.load_config(), "root": str(self.root)},
+                               server.public_settings(config.load_config()), self.lib, False)
+        self.lib.clear_store("jinxxy", "Signed out")   # (as 5.2.1 did when Hoard started again)
+        self.lib.merge_store("jinxxy", [library.item("jinxxy", "j1", name="Hat", creator="Renamed since")])
+        coat = self.root / "Jinxxy" / "Maker" / "Coat"   # downloaded: its files, and the downloader's picture
+        coat.mkdir(parents=True)
+        (coat / "Coat.unitypackage").write_bytes(b"package")
+        (coat / "_thumbnail.png").write_bytes(self.PNG)
+        (self.root / "Jinxxy" / "_manifest.json").write_text(json.dumps({"assets": {"j2": {
+            "folder": "Maker/Coat", "name": "Coat", "creator": "Maker", "library_id": "j2",
+            "files": {"f0": {"path": "Coat.unitypackage", "size": 7}}}}}), "utf-8")
+        self.saved = THUMB_DIR / (hashlib.sha1(self.COAT.encode(), usedforsecurity=False).hexdigest() + ".png")
+        self.addCleanup(self.saved.unlink, missing_ok=True)
+
+        def never(*a, **k):
+            raise AssertionError("reached the network")
+        for patch in (mock.patch.object(safety, "_connect_public", never), mock.patch.object(safety, "fetch_public", never),
+                      mock.patch.object(library, "fetch_public", never)):
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def listed(self):
+        return {i["name"]: i for i in library.Library(self.lib.path).data["items"]}
+
+    def test_its_list_comes_back_alone_with_pictures_from_the_downloads(self):
+        TagStore().change({"action": "create", "name": "made since"})
+        self.assertEqual(backup.store_items(self.doc, "jinxxy"), 3)
+        self.assertEqual(backup.bring_back(self.doc, self.lib, "jinxxy", [self.root]), {"items": 2, "pictures": 1})
+        listed = self.listed()
+        self.assertEqual(sorted(listed), ["Coat", "Hat", "Rusk", "Scarf"])
+        self.assertEqual(listed["Hat"]["creator"], "Renamed since", "one listed now stays as it is")
+        self.assertEqual(self.saved.read_bytes(), self.PNG, "its picture, from its downloaded folder")
+        self.assertEqual(library.fetch_picture(self.COAT, ""), (self.PNG, "image/png"), "and shown from there")
+        self.assertIsNone(library.fetch_picture(listed["Scarf"]["thumbnail"], ""), "never downloaded: none, and nothing fetched")
+        self.assertIn("made since", TagStore().load()["tags"], "nothing else in the backup is used")
+        self.assertEqual(self.lib.data["stores"]["jinxxy"]["source"], "import")
+        self.assertEqual(backup.bring_back(self.doc, self.lib, "jinxxy", [self.root]), {"items": 0, "pictures": 0}, "once")
+
+    def test_a_picture_is_never_read_through_a_link(self):
+        coat = self.root / "Jinxxy" / "Maker" / "Coat"
+        (coat / "_thumbnail.png").unlink()
+        secret = self.tmp / "secret.png"
+        secret.write_bytes(self.PNG)
+        try:
+            os.symlink(secret, coat / "_thumbnail.png")
+        except (OSError, NotImplementedError):
+            self.skipTest("this system can't make links")
+        self.assertEqual(backup.bring_back(self.doc, self.lib, "jinxxy", [self.root])["pictures"], 0)
+        self.assertFalse(self.saved.exists())
+
+    def test_only_a_store_hoard_no_longer_reads(self):
+        import http.client
+        import threading
+        from hoard.safety import ACCESS_HEADER
+        srv = server.AppServer(("127.0.0.1", 0), {**config.load_config(), "root": str(self.root)}, lan=False)
+        srv.lib = self.lib
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        self.addCleanup(srv.server_close)
+        self.addCleanup(srv.shutdown)
+
+        def post(path, body):
+            c = http.client.HTTPConnection("127.0.0.1", srv.server_port, timeout=20)
+            c.request("POST", path, body=json.dumps(body), headers={"Content-Type": "application/json", ACCESS_HEADER: srv.key})
+            r = c.getresponse()
+            data = json.loads(r.read() or b"{}")
+            c.close()
+            return r.status, data
+        content = json.dumps(self.doc)
+        status, data = post("/api/backup/check", {"content": content, "store": "jinxxy"})
+        self.assertEqual((status, data["store_items"]), (200, 3))
+        self.assertEqual(post("/api/backup/bring-back", {"content": content, "store": "booth"})[0], 400)
+        status, data = post("/api/backup/bring-back", {"content": content, "store": "jinxxy"})
+        self.assertEqual((status, data["items"], data["pictures"]), (200, 2, 1), data)
+        self.assertEqual(sorted(self.listed()), ["Coat", "Hat", "Rusk", "Scarf"])
+
+
 class Page(IsolatedTestCase):
     def test_make_and_restore_from_settings(self):
         import threading
