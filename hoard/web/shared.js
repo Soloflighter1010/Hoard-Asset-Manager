@@ -6299,8 +6299,6 @@ async function openShortLink(text) {
   try { return await unlockSet(r.data.data, m[2]); }
   catch (e) { toast("That short link's key doesn't open its set. Copy all of the link, and try again."); return ""; }
 }
-// A set's link to share (issue #162: only a short link, as a set's own long link was too long to pass around): made
-// here, then copied, opened, updated (which keeps it {days} more days, by hand) or deleted
 /* Issue #467: a message to paste where you share a set, since a link pasted in a chat can't show the set's name (its
    key is after the "#", which a link preview never gets, and the share server can't read the set): its name, how many
    products, its link, and when the link stops working. For Discord, the time in Discord's own markup, which each
@@ -6317,6 +6315,8 @@ function shareMessage(name, count, link, expires, discord) {
   return [`${discord ? `**${discordText(name)}**` : name} · ${tr(count === 1 ? "1 product" : "{0} products", count)}`, link, until]
     .filter(Boolean).join("\n");
 }
+// A set's link to share (issue #162: only a short link, as a set's own long link was too long to pass around): made
+// here, then copied, opened, updated (which keeps it {days} more days, by hand) or deleted
 function showShare(s, got) {
   const d = document.createElement("div");   // (what's in Hoard's pop-up, drawn here)
   const left = got.left_out ? `<p class="hint">${esc(tr(got.left_out === 1 ? "1 product isn't included: your own packages (Local) and hidden products stay on this computer."

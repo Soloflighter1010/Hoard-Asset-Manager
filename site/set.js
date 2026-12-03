@@ -322,6 +322,7 @@
   // short link stops working: in Discord's markup (each reader sees it in their own time zone, and "in 13 days"), or
   // written out with its time zone.
   function shareMessage(name, count, link, expires, discord) {
+    // A moment (in seconds), written out with its time zone.
     const zoned = s => new Date(s * 1000).toLocaleString(undefined, { year: "numeric", month: "long", day: "numeric", hour: "numeric",
                                                                       minute: "2-digit", timeZoneName: "short" });
     const until = !expires ? "" : discord ? `This link works until <t:${expires}:F> (<t:${expires}:R>).` : `This link works until ${zoned(expires)}.`;
