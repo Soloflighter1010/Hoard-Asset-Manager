@@ -254,6 +254,31 @@ def post_api_local_add(self, path, body, query):
     return self._local(path, body)
 
 
+def post_api_local_group(self, path, body, query):
+    """POST /api/local/group {folders, group}: Local products put in one of Local's folders, or out of theirs ("");
+    /api/local/group-rename {from, to}: a folder renamed, or removed ("": what's in it stays, in no folder). Issue
+    #479. Only while nothing else is changing Local's (local.WRITING)."""
+    from .. import local
+    srv = self.server
+    if _local_busy(srv) or not local.WRITING.acquire(timeout=2):
+        return self._json({"error": "Wait for Hoard to finish with Local, then try again."}, 409)
+    try:
+        root = app.root_dir(srv.cfg)
+        if path == "/api/local/group":
+            folders = body.get("folders")
+            if not isinstance(folders, list) or not folders or len(folders) > 5000:
+                return self._json({"error": "Choose what to put in the folder."}, 400)
+            changed = local.set_group(root, folders, str(body.get("group") or ""))
+        else:
+            if not local.group_name(body.get("from")):
+                return self._json({"error": "Choose a folder."}, 400)
+            changed = local.rename_group(root, body.get("from"), str(body.get("to") or ""))
+    finally:
+        local.WRITING.release()
+    srv.forget_index()
+    return self._json({"ok": True, "changed": changed})
+
+
 def post_api_local_drop(self, path, body, query):
     """POST /api/local/drop: files dropped on Hoard's window (issue #456), each sent in a part at a time (start, then
     part after part), then added to Local together (add: each its name, creator, note and store page), or not (cancel:
@@ -319,6 +344,8 @@ ROUTES = [
     Route('POST', '/api/local/sync', post_api_local_sync, changes=True, auth='key', image_key=False, max_body=1048576, request=(('explorer', 'boolean'), ('folder', 'string'), ('look', 'boolean')), response='object'),
     Route('POST', '/api/local/unitypackage', post_api_local_add, changes=False, auth='key', image_key=False, max_body=1048576, request=(('folder', 'string'),), response='object'),
     Route('POST', '/api/local/edit', post_api_local_add, changes=True, auth='key', image_key=False, max_body=65536, request=(('creator', 'any'), ('folder', 'string'), ('link', 'any'), ('name', 'any'), ('note', 'any')), response='object'),
+    Route('POST', '/api/local/group', post_api_local_group, changes=True, auth='key', image_key=False, max_body=1048576, request=(('folders', 'array'), ('from', 'string'), ('group', 'string'), ('to', 'string')), response='object'),
+    Route('POST', '/api/local/group-rename', post_api_local_group, changes=True, auth='key', image_key=False, max_body=1048576, request=(('folders', 'array'), ('from', 'string'), ('group', 'string'), ('to', 'string')), response='object'),
     Route('POST', '/api/local/drop', post_api_local_drop, changes=True, auth='key', image_key=False, max_body=6291456, request=(('action', 'string'), ('at', 'integer'), ('data', 'string'), ('files', 'array'), ('name', 'string'), ('size', 'integer'), ('token', 'string'), ('tokens', 'array')), response='object'),
     Route('POST', '/api/local/from-page', post_api_local_add, changes=True, auth='key', image_key=False, max_body=65536, request=(('folder', 'string'),), response='object'),
     Route('POST', '/api/local/picture', post_api_local_add, changes=True, auth='key', image_key=False, max_body=1048576, request=(('confirm', 'boolean'), ('copy', 'any'), ('creator', 'any'), ('depth', 'any'), ('folder', 'string'), ('image', 'any'), ('name', 'string'), ('note', 'any'), ('path', 'string')), response='object'),
