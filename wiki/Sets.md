@@ -96,6 +96,14 @@ page. Pasting the link into **Add a shared set...** in their Sets tab adds the s
 already shows as theirs, and what they don't says where to buy it. Sets added from a link show apart from your own,
 under **Sets you added from a link** (5.2.0 beta 2; ones added before then stay with yours).
 
+A short link pasted in a chat shows only "A set shared from Hoard": the key that opens the set is after the link's
+"#", which a link preview never gets, so the preview can't read the set's name. To say it anyway, Share has **Copy a
+message for Discord** and **Copy a message**, and the set viewer on the website has both too. Each copies the set's
+name, how many products it has, its link, and when the link stops working. The Discord one writes that time in
+Discord's own way, so everyone sees it in their own time zone, with how long is left ("in 13 days"), and it keeps a
+name with `*`, `_` or `@everyone` in it from turning into formatting or a mention. The other writes the date and time
+out, with your time zone.
+
 - **What's in it:** the set's name, note and photo links, and each product's store, name, creator, public store
   page and picture address; its price, when Hoard has read one (a wishlist's, or a set's prices), which the set
   viewer shows as what it cost when the set was shared; and its creator's own tags, from its store, at most 8. Not

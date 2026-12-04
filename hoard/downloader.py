@@ -10,6 +10,7 @@ import json
 import os
 import re
 import shutil
+import stat
 import time
 import unicodedata
 from collections import Counter
@@ -58,19 +59,21 @@ def clean_manifest(data, store_dir: Path, trust_links: bool = True) -> tuple[dic
     store = store_dir.name.lower()
     assets = data.get("assets") if isinstance(data, dict) and isinstance(data.get("assets"), dict) else {}
     kept, dropped = {}, 0
+    store_inside = store_dir.resolve()   # (each folder resolved once, not again for every file in it: issue #476)
     for key, rec in assets.items():
         try:
             if not isinstance(key, str) or len(key) > 500 or not isinstance(rec, dict):
                 raise UnsafePath("malformed record")
-            folder_path = rel_to_path(store_dir, rec.get("folder"))
+            folder_path = rel_to_path(store_dir, rec.get("folder"), store_inside)
         except UnsafePath:
             dropped += 1
             continue
-        files = {}
+        files, folder_inside = {}, None
         for fk, f in (rec.get("files") if isinstance(rec.get("files"), dict) else {}).items():
             if isinstance(fk, str) and len(fk) <= 500 and isinstance(f, dict):
                 try:
-                    rel_to_path(folder_path, f.get("path"))
+                    folder_inside = folder_inside or folder_path.resolve()
+                    rel_to_path(folder_path, f.get("path"), folder_inside)
                     files[fk] = f
                 except UnsafePath:
                     dropped += 1
@@ -1907,9 +1910,17 @@ def build_catalog(cfg: dict, root: Path) -> None:
             continue
         if adir.is_dir():
             from .schema import require
-            write_file_safely(adir / "asset.json", json.dumps(require(seal({**CATALOG_FORMAT["asset"], **entry}),
-                                                                    "asset-v3.schema.json"), indent=2,
-                                                              ensure_ascii=False), base)
+            data = json.dumps(require(seal({**CATALOG_FORMAT["asset"], **entry}), "asset-v3.schema.json"), indent=2,
+                              ensure_ascii=False)
+            target, encoded = adir / "asset.json", data.encode("utf-8")
+            try:   # (as it is already: not written again, so a change to one product writes one, issue #476; a file of
+                #     another size, or not a plain file, isn't read)
+                st = target.lstat()
+                if stat.S_ISREG(st.st_mode) and st.st_size == len(encoded) and target.read_bytes() == encoded:
+                    continue
+            except OSError:
+                pass
+            write_file_safely(target, data, base)
     write_catalog_files(root, catalog, ordered)
     top = ", ".join(f"{t} ({len(v)})" for t, v in list(ordered.items())[:25])
     log(f"\nTagged {len(catalog)} assets with {len(ordered)} suggested tags. Top: {top or '-'}")

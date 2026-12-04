@@ -876,15 +876,16 @@ def valid_rel(rel) -> bool:
     return True
 
 
-def rel_to_path(base: Path, rel: str) -> Path:
+def rel_to_path(base: Path, rel: str, inside: Path | None = None) -> Path:
     """Turn a path from a data file (always written with /) into a real path inside base.
 
-    Raises UnsafePath when the path isn't plain, or leads outside base, including through a symlink.
+    Raises UnsafePath when the path isn't plain, or leads outside base, including through a symlink. inside: base
+    resolved already, by a caller checking many paths in one folder (each file of a record: issue #476).
     """
     if not valid_rel(rel):
         raise UnsafePath(f"refused the path {rel!r}")
     path = base.joinpath(*rel.split("/"))
-    inside, target = base.resolve(), path.resolve()
+    inside, target = inside or base.resolve(), path.resolve()
     if target != inside and inside not in target.parents:
         raise UnsafePath(f"refused {rel!r}: it leads outside {base}")
     return path
@@ -1220,11 +1221,12 @@ def no_link(path: Path) -> Path:
     return path
 
 
-def safe_join(root: Path, rel: str) -> Path | None:
-    """Resolve a /-separated path inside root; None if it would escape root."""
+def safe_join(root: Path, rel: str, resolved: Path | None = None) -> Path | None:
+    """Resolve a /-separated path inside root; None if it would escape root. resolved: root resolved already, by a
+    caller joining many paths to one folder (each file of a product: issue #476)."""
     parts = [s for s in rel.replace("\\", "/").split("/") if s not in ("", ".", "..")]
     try:
-        base = root.resolve()
+        base = resolved or root.resolve()
         p = base.joinpath(*parts).resolve()
     except (OSError, ValueError):
         return None
