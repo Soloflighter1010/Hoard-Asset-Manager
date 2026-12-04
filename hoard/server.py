@@ -618,9 +618,11 @@ class AppServer(TLSServerMixin, ThreadingHTTPServer):
 
     def keep_set_pictures(self, ids=None) -> None:
         """Issue #471: the pictures of these sets' and wishlists' products (every one's, without ids) fetched and kept
-        for offline use, in the background (sets.cache_pictures), while Save images for offline use is on."""
+        for offline use, in the background (sets.cache_pictures), while Save images for offline use is on. It stops
+        with this server: once it's closed, no more are fetched (the rest are left for the next run)."""
         if self.cfg.get("offline_images", True):
-            self.start_worker("Saving the pictures of sets and wishlists for offline use", sets.cache_pictures, ids)
+            self.start_worker("Saving the pictures of sets and wishlists for offline use", sets.cache_pictures, ids,
+                              lambda line: None, self._background_stop.is_set)   # (no progress said: it says its own)
 
     def keep_set_pictures_once(self) -> None:
         """Every list's pictures kept, once a run, when the Sets tab is first read: those of lists from before, and any

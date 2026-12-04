@@ -105,7 +105,8 @@ class WhenListsComeIn(IsolatedTestCase):
         return data
 
     def kept(self):
-        return [args for name, target, args in self.started if target is sets.cache_pictures]
+        """The lists whose pictures were set to be kept (cache_pictures' ids), each time."""
+        return [args[:1] for name, target, args in self.started if target is sets.cache_pictures]
 
     def test_imported_from_a_code_or_a_file(self):
         made = self.call({"action": "import", "code": code("Fox", ("1", "Rusk", PIC(1)))})["made"]
@@ -125,6 +126,19 @@ class WhenListsComeIn(IsolatedTestCase):
             c.getresponse().read()
             c.close()
         self.assertEqual(self.kept(), [(None,)])
+
+    def test_it_stops_with_the_server(self):
+        """Once the server's closed, its picture keeping fetches no more (another test's, or the next run, has them)."""
+        self.call({"action": "import", "code": code("Fox", ("1", "Rusk", PIC(1)))})
+        (_, _, args), = [x for x in self.started if x[1] is sets.cache_pictures]
+        stop = args[2]
+        self.assertFalse(stop())
+        self.srv.server_close()
+        self.assertTrue(stop(), "closed: stopped")
+        net = Network()
+        with mock.patch.object(library, "fetch_public", net):
+            self.assertEqual(sets.cache_pictures(*args)["saved"], 0)
+        self.assertEqual(net.asked, [], "nothing fetched after")
 
     def test_off_keeps_nothing(self):
         self.srv.cfg["offline_images"] = False
