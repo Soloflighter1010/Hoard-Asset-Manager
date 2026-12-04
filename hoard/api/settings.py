@@ -373,17 +373,37 @@ def post_api_apprise(self, path, body, query):
 
 
 def post_api_apprise_test(self, path, body, query):
-    """POST /api/apprise/test. a test notification, now: to one address (its id), or to every one kept"""
+    """POST /api/apprise/test. a test notification, now: to one address (its id), or to every one kept; sample: what
+    it's a test of (issue #457): "prices" (a product on a wishlist that got cheaper), "partial" (a download partly
+    done), or the plain test"""
     srv = self.server
-    u = app.urlparse(self.path)
     if not app.alerts.available():
         return self._json({"error": "Apprise isn't installed. Run Setup again to install it."}, 400)
     addresses = app.alerts.by_id(srv.cfg, str(body.get("id"))) if body.get("id") else app.alerts.urls(srv.cfg)
     if not addresses:
         return self._json({"error": "Add an Apprise address first." if not body.get("id") else "That address isn't kept any more."}, 400)
-    problem = app.alerts.deliver(addresses, "This is a test from **Hoard**: notifications through Apprise work.",
-                             title="A test from Hoard", link=app.alerts.HOARD_URL)
+    sample = app.alerts.sample(body.get("sample"), app.alerts.counts_only(srv.cfg))
+    if sample:
+        problem = app.alerts.deliver(addresses, sample["body"], title=sample["title"], event="test", link=sample.get("link"),
+                                     discord=sample.get("discord"), fields={**sample["fields"], "test": "yes"})
+    else:
+        problem = app.alerts.deliver(addresses, "This is a test from **Hoard**: notifications through Apprise work.",
+                                     title="A test from Hoard", link=app.alerts.HOARD_URL)
     return self._json({"ok": problem is None, "error": problem})
+
+
+def post_api_notify_test(self, path, body, query):
+    """POST /api/notify/test. issue #457: a sample of this device's notifications, shown now by the system (a price
+    drop, a download partly done, or a plain test), in the pages' language, as Counts only says"""
+    srv = self.server
+    if not srv.can_notify:
+        return self._json({"error": "This device's notifications come from Hoard's app: open Hoard's window to see them."}, 400)
+    lang = app.i18n.language(srv.cfg, srv.accept_language)
+    sample = app.alerts.sample(body.get("sample"), app.alerts.counts_only(srv.cfg), lang)
+    from .. import notify
+    title, text = sample["device"] if sample else (app.i18n.say(lang, "A test from Hoard"),
+                                                     app.i18n.say(lang, "Notifications on this device work."))
+    return self._json({"ok": notify.show(text, title)})
 
 
 def post_api_show(self, path, body, query):
@@ -493,7 +513,8 @@ ROUTES = [
     Route('POST', '/api/update/install', post_api_update_install, changes=True, auth='key', image_key=False, max_body=1048576, request=(), response='object'),
     Route('POST', '/api/pick', post_api_pick, changes=True, auth='key', image_key=False, max_body=1048576, request=(('kind', 'any'), ('start', 'any')), response='object'),
     Route('POST', '/api/apprise', post_api_apprise, changes=True, auth='key', image_key=False, max_body=1048576, request=(('action', 'string'), ('forget', 'boolean'), ('id', 'string'), ('urls', 'any')), response='object'),
-    Route('POST', '/api/apprise/test', post_api_apprise_test, changes=True, auth='key', image_key=False, max_body=1048576, request=(('id', 'string'),), response='object'),
+    Route('POST', '/api/apprise/test', post_api_apprise_test, changes=True, auth='key', image_key=False, max_body=1048576, request=(('id', 'string'), ('sample', 'string')), response='object'),
+    Route('POST', '/api/notify/test', post_api_notify_test, changes=True, auth='key', image_key=False, max_body=1048576, request=(('sample', 'string'),), response='object'),
     Route('POST', '/api/show', post_api_show, changes=False, auth='instance', image_key=False, max_body=4194304, request=(('actions', 'array'), ('open', 'string'), ('token', 'string')), response='object'),
     Route('POST', '/api/quit', post_api_quit, changes=True, auth='key', image_key=False, max_body=1048576, request=(('anyway', 'boolean'),), response='object'),
     Route('POST', '/api/app/close', post_api_app_close, changes=True, auth='key', image_key=False, max_body=1048576, request=(('how', 'string'),), response='object'),

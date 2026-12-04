@@ -16,7 +16,7 @@ are JSON objects with an `error` string. See the handler for action-specific fie
 | GET | `/` | public | no | — | text/html |
 | POST | `/api/app/close` | key | yes | `how: string` | object |
 | POST | `/api/apprise` | key | yes | `action: string`, `forget: boolean`, `id: string`, `urls: any` | object |
-| POST | `/api/apprise/test` | key | yes | `id: string` | object |
+| POST | `/api/apprise/test` | key | yes | `id: string`, `sample: string` | object |
 | GET | `/api/assets` | key | no | — | object |
 | POST | `/api/backup/bring-back` | key | yes | `content: string`, `store: string` | object |
 | POST | `/api/backup/check` | key | no | `content: string`, `store: string` | object |
@@ -73,6 +73,7 @@ are JSON objects with an `error` string. See the handler for action-specific fie
 | POST | `/api/look-inside/extract` | key | yes | `metas: any`, `open: boolean`, `path: string`, `picks: any` | object |
 | POST | `/api/marks` | key | yes | `confirm: boolean`, `current: any`, `keys: array`, `kind: any`, `on: any`, `phrase: string`, `pin: string` | object |
 | POST | `/api/move` | key | yes | `key: string`, `to: string` | object |
+| POST | `/api/notify/test` | key | yes | `sample: string` | object |
 | POST | `/api/open` | key | yes | `path: string` | object |
 | POST | `/api/open-logs` | key | yes | — | object |
 | POST | `/api/pick` | key | yes | `kind: any`, `start: any` | object |
