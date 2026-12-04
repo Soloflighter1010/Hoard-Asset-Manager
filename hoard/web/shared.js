@@ -6352,6 +6352,22 @@ async function openShortLink(text) {
   try { return await unlockSet(r.data.data, m[2]); }
   catch (e) { toast("That short link's key doesn't open its set. Copy all of the link, and try again."); return ""; }
 }
+/* Issue #467: a message to paste where you share a set, since a link pasted in a chat can't show the set's name (its
+   key is after the "#", which a link preview never gets, and the share server can't read the set): its name, how many
+   products, its link, and when the link stops working. For Discord, the time in Discord's own markup, which each
+   reader sees in their own time zone, as a date and as "in 13 days"; anywhere else, written out with its time zone. */
+// A set's name as Discord shows it: its own markdown taken as letters, and @everyone or @here never a mention.
+const discordText = name => String(name).replace(/[\\*_~|`>#\[\]()-]/g, c => "\\" + c).replace(/@(everyone|here)/gi, "@\u200b$1");
+// A moment (in seconds), written out with its time zone, in the page's language.
+const whenZoned = seconds => new Date(seconds * 1000).toLocaleString(document.documentElement.lang || "en",
+  { year: "numeric", month: "long", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short" });
+// The message for a set: discord, with Discord's markup; else plain.
+function shareMessage(name, count, link, expires, discord) {
+  const until = !expires ? "" : discord ? tr("This link works until {0} ({1}).", `<t:${expires}:F>`, `<t:${expires}:R>`)
+                                        : tr("This link works until {0}.", whenZoned(expires));
+  return [`${discord ? `**${discordText(name)}**` : name} · ${tr(count === 1 ? "1 product" : "{0} products", count)}`, link, until]
+    .filter(Boolean).join("\n");
+}
 // A set's link to share (issue #162: only a short link, as a set's own long link was too long to pass around): made
 // here, then copied, opened, updated (which keeps it {days} more days, by hand) or deleted
 function showShare(s, got) {
@@ -6376,7 +6392,10 @@ function showShare(s, got) {
         `<div class="ask-row"><button class="ghost danger" type="button" data-short="delete">Delete the short link</button>` +
         `<a class="ghost" href="${esc(safeUrl(sh.link))}" target="_blank" rel="noopener noreferrer">Open it</a>` +
         (big ? "" : `<button class="${sh.changed ? "primary" : "ghost"}" type="button" data-short="update">Update the link</button>`) +
-        `<button class="${sh.changed || big ? "ghost" : "primary"}" type="button" data-copy="short">Copy the short link</button></div>` + split
+        `<button class="${sh.changed || big ? "ghost" : "primary"}" type="button" data-copy="short">Copy the short link</button></div>` +
+        `<div class="ask-row share-msg"><span class="hint">${esc(tr("To paste in a chat, with the set's name and when the link stops working:"))}</span>` +
+        `<button class="ghost sm" type="button" data-copy="discord">Copy a message for Discord</button>` +
+        `<button class="ghost sm" type="button" data-copy="message">Copy a message</button></div>` + split
       : big ? split
       : `<p class="hint">${esc(tr("A set is shared as a short link, which you can update to keep it going."))} ` +
         `${esc(tr("A short link keeps a locked copy of the set on Hoard's share server for {0} days. Only the link opens it: the key is in the link, and never sent to the server. You can delete it whenever you like.", days))}</p>` +
@@ -6387,7 +6406,12 @@ function showShare(s, got) {
   d.addEventListener("click", async e => {
     const c = e.target.closest("[data-copy]"), act = e.target.closest("[data-short]");
     if (c) {
-      try { await navigator.clipboard.writeText(got.short.link); toast("Copied the short link."); }
+      const how = c.dataset.copy, sh = got.short;
+      const text = how === "short" ? sh.link : shareMessage(s.name, got.count, sh.link, sh.expires, how === "discord");
+      try {
+        await navigator.clipboard.writeText(text);
+        toast(how === "short" ? "Copied the short link." : how === "discord" ? tr("Copied a message for Discord: paste it there.") : tr("Copied a message: paste it where you share the set."));
+      }
       catch (err) { box.querySelector("input").select(); }
       return;
     }
