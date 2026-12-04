@@ -347,21 +347,37 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": 
 // Text folded for searching: the same width, lower case.
 const norm = s => String(s || "").normalize("NFKC").toLowerCase();
 const coll = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
-/* The Seasonal sort (issue #261): the season's products first, by words in their names and tags, then the rest as
-   Recently added. From November until early January, Christmas's and winter's; the rest of the year, Halloween's. */
+/* The Seasonal sort (issues #261, #441): the season's products first, by words in their names and tags (in English,
+   Japanese and Korean), then the rest as Recently added. Spring's from March, summer's from June, autumn's in
+   September, Halloween's in October, Christmas's and winter's from November until early January, then winter's. */
+const WINTER_WORDS = ["winter", "冬", "겨울", "snow", "雪", "눈사람", "knit", "ニット", "니트", "scarf", "マフラー", "머플러",
+  "mitten", "ミトン", "earmuff", "耳あて", "귀마개"];
 const SEASON_WORDS = {
+  spring: ["spring", "春", "봄", "sakura", "cherry blossom", "桜", "さくら", "サクラ", "벚꽃", "blossom", "flower", "floral",
+    "フラワー", "花柄", "花冠", "플라워", "꽃무늬", "꽃잎", "easter", "イースター", "부활절", "pastel", "パステル", "파스텔",
+    "tulip", "チューリップ", "튤립", "daisy", "デイジー", "데이지"],
+  summer: ["summer", "夏", "여름", "swimsuit", "swimwear", "bikini", "水着", "ビキニ", "수영복", "비키니", "beach", "ビーチ",
+    "비치", "해변", "festival", "祭り", "축제", "yukata", "浴衣", "유카타", "tropical", "トロピカル", "트로피컬", "aloha", "アロハ",
+    "알로하", "sunglasses", "サングラス", "선글라스", "firework", "花火", "불꽃놀이", "watermelon", "スイカ", "수박",
+    "rash guard", "ラッシュガード", "래시가드"],
+  autumn: ["autumn", "秋", "가을", "maple", "紅葉", "もみじ", "단풍", "fallen leaves", "落ち葉", "낙엽", "harvest", "収穫",
+    "수확", "acorn", "どんぐり", "도토리", "chestnut", "栗", "cardigan", "カーディガン", "가디건"],
   halloween: ["halloween", "ハロウィン", "ハロウィーン", "할로윈", "핼러윈", "pumpkin", "かぼちゃ", "カボチャ", "호박", "witch", "魔女",
     "마녀", "vampire", "吸血鬼", "뱀파이어", "ghost", "おばけ", "お化け", "유령", "spooky", "skeleton", "骸骨", "zombie", "ゾンビ",
     "좀비", "jack-o", "trick or treat"],
   christmas: ["christmas", "xmas", "x'mas", "クリスマス", "크리스마스", "santa", "サンタ", "산타", "reindeer", "トナカイ", "순록",
-    "snowman", "雪だるま", "눈사람", "gingerbread", "mistletoe", "noel", "winter", "冬", "겨울", "snow", "雪", "knit", "ニット", "니트"],
+    "gingerbread", "mistletoe", "noel", ...WINTER_WORDS],
+  winter: WINTER_WORDS,
 };
-// The season now: Christmas from November 1 until January 6, else Halloween (the one coming).
-const seasonNow = (d = new Date()) => d.getMonth() >= 10 || (d.getMonth() === 0 && d.getDate() <= 6) ? "christmas" : "halloween";
+// The season on a day (today's unless given), as SEASON_WORDS names them. Christmas runs until January 6.
+function seasonNow(d = new Date()) {
+  if (d.getMonth() >= 10 || (d.getMonth() === 0 && d.getDate() <= 6)) return "christmas";
+  return ["winter", "winter", "spring", "spring", "spring", "summer", "summer", "summer", "autumn", "halloween"][d.getMonth()];
+}
 const seasonSeen = new WeakMap();   // product -> [season, whether it's the season's], worked out once
-// Whether a product is the season's (by its name and tags: the words it's searched by).
-function inSeason(a) {
-  const now = seasonNow(), got = seasonSeen.get(a);
+// Whether a product is the season's (by its name and tags: the words it's searched by), now or in the season given.
+function inSeason(a, now = seasonNow()) {
+  const got = seasonSeen.get(a);
   if (got && got[0] === now) return got[1];
   const hay = a.hay || norm(a.name), yes = SEASON_WORDS[now].some(w => hay.includes(norm(w)));
   seasonSeen.set(a, [now, yes]);
@@ -369,11 +385,12 @@ function inSeason(a) {
 }
 // A page's Seasonal sort, from its Recently added.
 const seasonSort = added => (a, b) => (inSeason(b) - inSeason(a)) || added(a, b);
-// The Seasonal sort's name says which season it puts first.
-function seasonLabel() {
+// The Seasonal sort's name says which season it puts first (now's, or the season given).
+function seasonLabel(now = seasonNow()) {
   const o = document.querySelector('#sort option[value="season"]');
-  const winter = seasonNow() === "christmas";
-  if (o) o.textContent = winter ? tr("Seasonal: Christmas and winter first") : tr("Seasonal: Halloween first");
+  if (o) o.textContent = { spring: tr("Seasonal: Spring first"), summer: tr("Seasonal: Summer first"),
+    autumn: tr("Seasonal: Autumn first"), halloween: tr("Seasonal: Halloween first"),
+    christmas: tr("Seasonal: Christmas and winter first"), winter: tr("Seasonal: Winter first") }[now];
 }
 // A hue from a name, the same each time, for a tile with no picture.
 const hue = s => { let h = 7; for (const c of s) h = (h * 31 + c.codePointAt(0)) % 360; return h; };
@@ -558,7 +575,8 @@ function applyDisplay(d) {
   if (d.card_outlines) html.dataset.cards = "outlined"; else delete html.dataset.cards;   // (issue #222: looks.css)
   if (d.blur_adult === false) html.dataset.adult = "show"; else delete html.dataset.adult;   // (issue #311: looks.css)
   document.body.classList.toggle("no-glow", d.glow === false);
-  SECRETS.kind = d.seasonal !== false && SECRET_THEMES.includes(d.theme) ? d.theme : "";   // (issue #260)
+  const today = d.look || d.theme;   // (today's colours: Spooky Hoard is Fall Hoard outside October, issue #441)
+  SECRETS.kind = d.seasonal !== false && SECRET_THEMES.includes(today) ? today : "";   // (issue #260)
   secretsDraw();
   const root = document.documentElement;
   if (d.colours === "standard" || !d.colours) delete root.dataset.colours; else root.dataset.colours = d.colours;
@@ -587,11 +605,12 @@ function freeze(img) {
 }
 document.addEventListener("load", e => { if (e.target.tagName === "IMG") freeze(e.target); }, true);
 
-/* ---------- Seasonal Secrets (issue #260): while Hoard's window isn't the one you're using, Spooky Hoard slowly
-   gathers dust and cobwebs round the page's edges, and Winter Hoard snow and ice. Moving the mouse about clears it
+/* ---------- Seasonal Secrets (issues #260, #441): while Hoard's window isn't the one you're using, the seasons'
+   themes slowly gather things round the page's edges: Spring Hoard blossoms and petals, Summer Hoard sun and sand,
+   Fall Hoard leaves, Spooky Hoard dust and cobwebs, and Winter Hoard snow and ice. Moving the mouse about clears it
    away, a little at a time, and switching tabs clears it at once. It keeps to the edges, nothing in it can be pointed
    at or read out, and it's off with Reduce motion, or in Settings, Accessibility. */
-const SECRET_THEMES = ["spooky", "winter"];
+const SECRET_THEMES = ["spring", "summer", "fall", "spooky", "winter"];
 const SECRET_WAIT = 20000, SECRET_GROW = 240000, SECRET_SWEEP = 2400;   // ms away before it starts, and to gather it all;
                                                                         // px of the mouse's movement to clear it all
 const SECRETS = { kind: "", level: 0, from: 0, since: 0, timer: null, frame: 0 };
@@ -608,7 +627,34 @@ function cobweb() {
   }
   return `<svg viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width=".7"><path d="${d}"/></svg>`;
 }
+// A blossoming branch from a corner: five-petalled flowers along it, and buds.
+function blossoms() {
+  // One flower at (x, y), its petals r across, round a yellow middle.
+  const flower = ([x, y, r]) => [0, 72, 144, 216, 288].map(a => `<circle cx="${(x + r * Math.cos(a * Math.PI / 180)).toFixed(1)}" ` +
+    `cy="${(y + r * Math.sin(a * Math.PI / 180)).toFixed(1)}" r="${(r * .95).toFixed(1)}"/>`).join("") +
+    `<circle cx="${x}" cy="${y}" r="${(r * .4).toFixed(1)}" fill="#F5D85A"/>`;
+  const at = [[12, 9, 3.4], [31, 17, 4], [50, 26, 3.6], [70, 33, 3.2], [24, 33, 3], [88, 37, 2.6], [42, 8, 2.4]];
+  return `<svg viewBox="0 0 100 60" fill="#F9C7DA"><path d="M0 4C18 6 30 16 50 25S80 38 98 37M24 13C26 20 25 27 24 33M36 19C39 13 41 10 42 8" ` +
+    `fill="none" stroke="#7A5240" stroke-width="1.6" stroke-linecap="round"/>${at.map(flower).join("")}</svg>`;
+}
+// A heap of fallen leaves for a bottom corner: each an almond with its middle vein, in the autumn's reds and golds.
+function leafPile() {
+  const colours = ["#D9512C", "#E8862E", "#E0B43A", "#A4532A", "#C93A2E"];
+  let d = "", seed = 11;
+  const next = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;   // (the same heap every time)
+  for (let i = 0; i < 26; i++) {
+    const x = next() * 118, y = 58 - next() * 30 * (1 - x / 140), r = next() * 360, k = .8 + next() * .7;
+    d += `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${r.toFixed(0)}) scale(${k.toFixed(2)})" fill="${colours[i % colours.length]}">` +
+      `<path d="M0-7C5-4 5 4 0 7C-5 4-5-4 0-7Z"/><path d="M0-7V9" stroke="rgb(60 30 10 / .45)" stroke-width=".7"/></g>`;
+  }
+  return `<svg viewBox="0 0 120 60">${d}</svg>`;
+}
 const SECRET_ART = {
+  spring: () => `<i class="sec-petals"></i><i class="sec-bloom tl">${blossoms()}</i><i class="sec-bloom tr">${blossoms()}</i>`,
+  summer: () => `<i class="sec-sun"></i><i class="sec-sand"><svg viewBox="0 0 1200 60" preserveAspectRatio="none">` +
+    `<path d="M0 60V30C120 14 260 26 400 22S640 8 800 20 1060 34 1200 18V60Z"/>` +
+    `<path d="M0 60V44C160 34 300 44 470 40S760 30 930 40 1110 46 1200 38V60Z" fill="#D9B97E"/></svg></i>`,
+  fall: () => `<i class="sec-fallen"></i><i class="sec-pile bl">${leafPile()}</i><i class="sec-pile br">${leafPile()}</i>`,
   spooky: () => `<i class="sec-dust"></i>${["tl", "tr", "bl", "br"].map(c => `<i class="sec-web ${c}">${cobweb()}</i>`).join("")}`,
   winter: () => `<i class="sec-frost"></i><i class="sec-flakes"></i><i class="sec-snow"><svg viewBox="0 0 1200 60" preserveAspectRatio="none">` +
     `<path d="M0 60V26C80 8 150 30 240 22S390 4 480 18 640 34 730 20 880 2 980 16 1120 30 1200 14V60Z"/></svg></i>`,
