@@ -731,16 +731,12 @@ async function changeTags(body, done) {
   if (done) toast(done);
   return true;
 }
-// What a tag is about (hoard/tags.py, issue #157): the filters group your tags by it, and Mix and match takes avatars
-// and clothes from it
-const TAG_TYPES = { avatar: "Avatar", world: "World", clothing: "Clothing", gimmick: "Gimmick", script: "Script", texture: "Texture", other: "Other" };
-// Each tag's kind (Avatar, Clothing...), by its name.
-const tagTypes = () => new Map(((DATA.tagset || {}).tags || []).filter(x => x.type).map(x => [x.name, x.type]));
 // A tag's button in the filter, with how many products have it.
 const tagChip = ([t, n], kind) =>
   `<button class="chip ${kind}" data-tag="${esc(t)}" aria-pressed="${state.tags.has(t)}">${esc(t)}<span class="n">${n}</span></button>`;
 
-// Draw the tag filter for the products shown: your tags (by kind, when they have one) and Hoard's suggestions.
+// Draw the tag filter for the products shown: your tags and Hoard's suggestions. (What a product is, its type, has a
+// filter of its own: renderTypeFacet. Tags have no kinds since issue #440.)
 function renderTagFacets(list) {
   const wish = openWish();   // (a wishlist open: its products', as they're narrowed down: wishTagItems)
   if (wish) list = wishTagItems(wish);
@@ -754,11 +750,7 @@ function renderTagFacets(list) {
   // Chosen tags first, then the most used, then by name.
   const order = (x, y) => state.tags.has(y[0]) - state.tags.has(x[0]) || y[1] - x[1] || coll.compare(x[0], y[0]);
   const m = [...mine].sort(order), s = [...sugg].sort(order);
-  const kinds = tagTypes(), grouped = kinds.size && m.some(x => kinds.has(x[0]));
-  $("#myTags").innerHTML = (grouped   // your tags by what they're about, those with no kind last
-    ? [...Object.keys(TAG_TYPES), ""].map(k => { const these = m.filter(x => (kinds.get(x[0]) || "") === k);
-        return these.length ? `<span class="tgroup">${esc(tr(k ? TAG_TYPES[k] : "Other tags"))}</span>` + these.map(x => tagChip(x, "mine")).join("") : ""; }).join("")
-    : m.map(x => tagChip(x, "mine")).join("")) ||
+  $("#myTags").innerHTML = m.map(x => tagChip(x, "mine")).join("") ||
     `<span class="none">${yours.size ? "None on these items" : "Add tags from an item's details, or select several items at once."}</span>`;
   $("#tags").innerHTML = (state.allTags ? s : s.slice(0, 36)).map(x => tagChip(x, "sugg")).join("") ||
     `<span class="none">No suggestions here</span>`;
@@ -775,13 +767,14 @@ function withStoreTags(a) {
   if (theirs.length) a.suggested = [...new Set([...a.suggested, ...theirs])];
   return a;
 }
-// What a product is (issue #223): a field of its own, not a tag. Hoard guesses it from the name and the store's tags
-// (or one of your tags' kinds says); you set it in the product's details, and filter by it beside the grid (or type:)
+// What a product is (issue #223): a field of its own, not a tag. Hoard guesses it from the name and the store's tags;
+// you set it in the product's details (a tag's kind from before issue #440 became it), and filter by it beside the
+// grid (or type:). Mix and match picks by it.
 const PRODUCT_TYPES = { avatar: "Avatar", clothing: "Clothing", accessory: "Accessory", hair: "Hair", texture: "Texture",
   shader: "Shader", gimmick: "Gimmick", script: "Script", tool: "Tool", animation: "Animation", world: "World", other: "Other" };
 // A product's details: what it is (its type), and how Hoard knows.
 function typeSection(a) {
-  const how = { guess: tr("Hoard's guess"), tag: tr("from your tag's kind") }[a.type_from] || "";
+  const how = a.type_from === "guess" ? tr("Hoard's guess") : "";
   const first = a.type_from === "yours" ? tr("Let Hoard guess") : a.type ? tr("{0} ({1})", tr(PRODUCT_TYPES[a.type] || a.type), how) : tr("Not known yet");
   return `<h3>${esc(tr("Product type"))}</h3><div class="typepick"><select data-ptypeset aria-label="${esc(tr("What {0} is", a.name))}">` +
     `<option value="">${esc(first)}</option>` + Object.entries(PRODUCT_TYPES).map(([k, label]) =>
@@ -1486,7 +1479,7 @@ function searchTail(q) {
   if (!kind) return null;
   return { kind, value: norm(last[1] ? (last[3] ?? last[4]) : last[6].slice(1)).trim(), at: last.index };
 }
-let searchMemo = { q: null, of: null, s: null }, kindsMemo = { of: null, map: null };
+let searchMemo = { q: null, of: null, s: null };
 function searchFor(q) {   // (once for each search, not each product)
   if (searchMemo.q !== q || searchMemo.of !== DATA.sets) {
     const s = parseSearch(q);
@@ -1497,14 +1490,10 @@ function searchFor(q) {   // (once for each search, not each product)
 }
 // The words a product's store is found by (its id and its name).
 const storeWords = a => [norm(a.store), norm(STORE_NAMES[String(a.store).toLowerCase()] || a.store)];
-/** A product's kinds: its tags' kinds (Avatar, Clothing...: in the tag manager), in English and as shown, and its
- *  kinds of file (Downloads). */
+/** A product's kinds, for type: in the search box: what it is (its type: Avatar, Clothing...), in English and as
+ *  shown, and its kinds of file (Downloads). */
 function itemKinds(a) {
-  const tags = DATA.tagset || {};
-  if (kindsMemo.of !== tags) kindsMemo = { of: tags, map: tagTypes() };
-  const kinds = [...(a.tags || []), ...(a.suggested || [])].map(t => kindsMemo.map.get(t)).filter(Boolean);
-  return [...kinds.flatMap(k => [k, norm(tr(TAG_TYPES[k] || k))]), ...(a.types || []).map(norm),
-          ...(a.type ? [a.type, norm(tr(PRODUCT_TYPES[a.type] || a.type))] : [])];
+  return [...(a.types || []).map(norm), ...(a.type ? [a.type, norm(tr(PRODUCT_TYPES[a.type] || a.type))] : [])];
 }
 /** Does a product answer the search box? Plain words anywhere in it; a prefix's value in that one part of it. */
 function searchMatches(a, q) {
@@ -1765,7 +1754,7 @@ function openTagPanel(open) {
   $("#tagsBtn").setAttribute("aria-expanded", String(show));
   if (show) { T.closeOtherPanels(); renderTagPanel(); }
 }
-// Draw the tag manager: your tags with their counts and kinds, Hoard's suggestions and those hidden.
+// Draw the tag manager: your tags with their counts, Hoard's suggestions and those hidden.
 function renderTagPanel() {
   if ($("#tagPanel").hidden) return;
   const ts = DATA.tagset || { tags: [], suggestions: [], hidden: [] };
@@ -1775,9 +1764,7 @@ function renderTagPanel() {
   const items = n => `${n} ${n === 1 ? "item" : "items"}`;
   $("#tagRows").innerHTML = ts.tags.map(x => `<li><span class="tname">${esc(x.name)}</span>` +
     `<span class="tmeta">${items(x.count)}${x.match ? `, including every name with “${esc(x.match)}”` : ""}</span>` +
-    `<span class="tbtns"><select class="ttype" data-ttype="${esc(x.name)}" aria-label="${esc(tr("What {0} is about", x.name))}">` +
-    `<option value="">${esc(tr("No kind"))}</option>${Object.entries(TAG_TYPES).map(([k, label]) => `<option value="${k}"${x.type === k ? " selected" : ""}>${esc(tr(label))}</option>`).join("")}</select>` +
-    `${btn("rename", x.name, "Rename")}` +
+    `<span class="tbtns">${btn("rename", x.name, "Rename")}` +
     `${btn("match", x.name, x.match ? "Change match" : "Match names", `data-match="${esc(x.match || "")}"`)}` +
     `${btn("delete", x.name, "Delete", `data-count="${x.count}"`)}</span></li>`).join("") ||
     `<li class="none">No tags yet. Create one above, keep a suggestion below, or add one from an item's details.</li>`;
@@ -5620,71 +5607,24 @@ async function addToAnotherSet(list) {
   if (!await ask(tr(items.length === 1 ? "Add it to {0}?" : "Add {1} products to {0}?", s.name, items.length), tr("Add"))) return;
   return addToSet(list, s.id);
 }
-/* Mix and match (issue #156): an outfit picked at random from what you own, to try something new with what you have.
-   An avatar from your tags whose kind is Avatar, and one product from each tag whose kind is Clothing (tops, shoes,
-   hair...), only those tagged for that avatar too when you like; keep the picks you want and pick the rest again, then
-   make a set of them. */
-const MIX = { picks: [], held: new Set(), fit: true };
-// What Mix and match picks from: your avatars, and your clothing by its tag.
-function mixPools() {
-  const kinds = tagTypes(), items = T.all().filter(a => a.tag_key);
-  // Whether a product has a tag of that kind.
-  const has = (a, kind) => (a.tags || []).some(t => kinds.get(t) === kind);
-  const avatars = items.filter(a => has(a, "avatar"));
-  const slots = [...kinds].filter(([, k]) => k === "clothing").map(([t]) => t).sort(coll.compare)
-    .map(t => ({ tag: t, items: items.filter(a => (a.tags || []).includes(t) && !has(a, "avatar")) })).filter(s => s.items.length);
-  return { avatars, slots };
-}
-// Pick an avatar and something for each clothing tag at random, keeping those held.
-function mixRoll() {
-  const { avatars, slots } = mixPools(), any = list => list[Math.floor(Math.random() * list.length)];
-  const kept = new Map(MIX.picks.filter(p => MIX.held.has(p.slot)).map(p => [p.slot, p]));
-  const avatar = kept.get("") ? kept.get("").item : any(avatars);
-  const avatarTags = new Set((avatar.tags || []).filter(t => tagTypes().get(t) !== "clothing"));
-  const taken = new Set([avatar.tag_key, ...[...kept.values()].map(p => p.item.tag_key)]);   // (a kept pick isn't picked again for another slot)
-  MIX.picks = [{ slot: "", label: tr("Avatar"), item: avatar }];
-  MIX.unfit = [];
-  for (const s of slots) {
-    if (kept.get(s.tag)) { MIX.picks.push(kept.get(s.tag)); taken.add(kept.get(s.tag).item.tag_key); continue; }
-    const fits = s.items.filter(a => (a.tags || []).some(t => avatarTags.has(t)));
-    const pool = (MIX.fit && fits.length ? fits : s.items).filter(a => !taken.has(a.tag_key));
-    if (MIX.fit && !fits.length) MIX.unfit.push(s.tag);
-    const item = any(pool);
-    if (item) { MIX.picks.push({ slot: s.tag, label: s.tag, item }); taken.add(item.tag_key); }
-  }
-}
-// Mix and match's picks: each one, with a tick to keep it; and whether clothes share a tag with the avatar.
-function mixHTML() {
-  return `<ul class="mixlist">${MIX.picks.map(p => `<li><span class="mixart">${T.art(p.item)}</span><span class="mixtext">` +
-      `<small>${esc(p.label)}</small><b translate="no">${esc(p.item.name)}</b><span class="muted" translate="no">${esc(p.item.creator || "")}</span></span>` +
-      `<label class="check"><input type="checkbox" data-mixhold="${esc(p.slot)}"${MIX.held.has(p.slot) ? " checked" : ""}> ${esc(tr("Keep"))}</label></li>`).join("")}</ul>` +
-    `<label class="check"><input type="checkbox" id="mixFit"${MIX.fit ? " checked" : ""}> ${esc(tr("Only clothes that share a tag with the avatar"))}</label>` +
-    ((MIX.unfit || []).length ? `<p class="hint">${esc(tr("Nothing in {0} shares a tag with this avatar, so that pick is from all of them.", MIX.unfit.join(", ")))}</p>` : "");
-}
-// Mix and match: an outfit picked at random from what you own (or how to tag for it, when there's nothing to pick).
+/* Mix and match (issues #156, #440): an outfit picked at random from what you own, to try something new with what you
+   have, by each product's type: an avatar, then clothing, hair and an accessory that suit it (ui/mix.js picks, and
+   ui/MixMatch.svelte draws them); keep the picks you want and pick the rest again, then make a set of them. */
 async function mixAndMatch() {
-  const { avatars, slots } = mixPools();
-  if (!avatars.length || !slots.length) {
-    await ask(tr("Mix and match picks an avatar and an outfit from your tags. Give your tags a kind first, in Tags: an Avatar tag on your avatars, and Clothing tags on your clothes (a tag for each kind of thing, such as tops, shoes or hair, gives a pick of each)."), tr("OK"), false, "");
+  const pools = HoardUI.mix.pools(T.all().filter(a => a.tag_key));
+  if (!pools.avatars.length || !pools.slots.length) {
+    await ask(tr("Mix and match picks an avatar, then clothing, hair and an accessory to go with it, by what each product is. Hoard guesses most; set one in a product's details, under Product type, where it hasn't."), tr("OK"), false, "");
     return;
   }
-  MIX.picks = []; MIX.held = new Set();
-  mixRoll();
   const box = document.createElement("div");
   box.className = "mixbody";
-  // Draw the picks again.
-  const redraw = () => { box.innerHTML = mixHTML(); };
-  box.addEventListener("change", e => {
-    const hold = e.target.closest("[data-mixhold]");
-    if (hold) { hold.checked ? MIX.held.add(hold.dataset.mixhold) : MIX.held.delete(hold.dataset.mixhold); return; }
-    if (e.target.id === "mixFit") { MIX.fit = e.target.checked; mixRoll(); redraw(); }
-  });
-  redraw();
+  const drawn = HoardUI.mix.show(box, { pools, art: a => T.art(a), tr,
+    label: slot => tr(PRODUCT_TYPES[slot] || slot) });
   const res = await HoardUI.dialogs.open({ kind: "host", cls: "mixdlg", icon: "shuffle", title: tr("Mix and match"), content: box, tr,
     detail: tr("An outfit from what you own, picked at random. Keep the picks you like, and pick the rest again."),
     cancel: tr("Close"), ok: featureOn("sets") ? tr("Make a set of them") : "",   // (none with Sets turned off: #422)
-    buttons: [{ label: tr("Pick again"), attrs: { "data-mix": "again" }, act: () => { mixRoll(); redraw(); } }] });
-  if (res.ok && featureOn("sets")) await addToSet(MIX.picks.map(p => p.item), "new");
+    buttons: [{ label: tr("Pick again"), attrs: { "data-mix": "again" }, act: () => drawn.again() }] });
+  if (res.ok && featureOn("sets")) await addToSet(drawn.items(), "new");
 }
 async function takeOutOfSet(list) {   // from the set that's open
   const s = setById(state.set), items = keysOf(list.filter(Boolean));

@@ -59,10 +59,6 @@ function wireTags() {
   $("#tagsBtn").addEventListener("click", () => openTagPanel());
   $("#manageTags").addEventListener("click", () => openTagPanel(true));
   $("#tagPanel").addEventListener("click", e => { const b = e.target.closest("[data-tact]"); if (b) tagPanelAction(b); });
-  $("#tagPanel").addEventListener("change", e => {   // what a tag is about (issue #157)
-    const s = e.target.closest("[data-ttype]");
-    if (s) changeTags({ action: "type", name: s.dataset.ttype, type: s.value || null }, s.value ? tr("{0} is now about: {1}.", "#" + s.dataset.ttype, tr(TAG_TYPES[s.value])) : "");
-  });
   $("#newTagBtn").addEventListener("click", createTag);
   $("#newTag").addEventListener("keydown", e => { if (e.key === "Enter") createTag(); });
   wireSelection();

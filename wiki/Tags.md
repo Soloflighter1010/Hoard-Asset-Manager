@@ -29,22 +29,17 @@ tagged in the other. Filter by any tag from the sidebar; filters combine.
 - **Rename** a tag. Renaming it to an existing tag's name merges the two.
 - **Match names** gives any tag that automatic matching, and **Delete** removes a tag.
 
-## Kinds of tags
-
-A tag of yours can say what it's about: **Avatar**, **World**, **Clothing**, **Gimmick**, **Script**, **Texture** or
-**Other** (5.0). Choose it beside the tag in the **Tags** panel; a tag has one kind, or none. Your tags in the filters
-are then grouped by kind, and [Mix and match](Sets#mix-and-match) takes avatars and clothes from them: tag your bases
-with an Avatar tag, and your outfits with Clothing tags (one tag for each kind of thing, such as tops, shoes or hair, if
-you'd like a pick of each).
-
 ## Product types
 
 What a product is (**Avatar**, **Clothing**, **Accessory**, **Hair**, **Texture**, **Shader**, **Gimmick**,
 **Script**, **Tool**, **Animation**, **World** or **Other**) is a field of its own, not a tag (5.2.0). Hoard guesses
-it from the product's name and its creator's tags on its store, or one of your tags says (a tag of kind Avatar, as
-you said it before 5.2.0). Set it yourself in a product's details, under **Product type**; **Let Hoard guess** goes
-back. Filter by it with **Product type** beside the grid, or search for `type:avatar`. Your tags stay for your own
-words.
+it from the product's name and its creator's tags on its store. Set it yourself in a product's details, under
+**Product type**; **Let Hoard guess** goes back. Filter by it with **Product type** beside the grid, or search for
+`type:avatar`. [Mix and match](Sets#mix-and-match) picks by it. Your tags stay for your own words.
+
+Tags no longer have kinds of their own. From 5.0 a tag could say what it was about (**Avatar**, **Clothing**...);
+the first time Hoard starts after that changed, each kind you gave a tag became the product type of the products that
+had the tag (by hand, or by its matched word), wherever you hadn't set one yourself, so nothing you set is lost.
 
 ## What a tag can be
 

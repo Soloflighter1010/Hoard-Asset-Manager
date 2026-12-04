@@ -16,7 +16,7 @@ stays still.
 
 - **Search** (at the top: after the logo and the pages, or in the middle of a wide window) matches names, creators, stores, variants, tags and your notes. A prefix
   searches one kind of thing (5.2.0): `creator:` (or `by:`), `tag:` (or `#`), `store:` (or `on:`) and `type:` (or
-  `kind:`: a tag's kind, such as avatar, or in Downloads a kind of file) narrow the products; `set:` (or `in:`)
+  `kind:`: a product type, such as avatar, or in Downloads a kind of file) narrow the products; `set:` (or `in:`)
   narrows them to a set's and offers to go to it; `note:` finds words in your notes alone (5.2.0 beta 5); `project:` (or `pj:`) opens a project, and `settings:` (or `s:`)
   a setting: `settings:language` opens Settings at Language. Put a name with spaces in quotes, as in
   `creator:"Kitsu Studio"`. Click in the empty box, or press **/**, to see them all with an example: choose one and
