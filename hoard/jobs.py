@@ -1719,6 +1719,7 @@ class Jobs:
         done = SetStore().put_wishlists(got) if got else {"lists": 0, "cheaper": []}
         if stopped is not None:   # (kept: now it ends as stopped)
             raise stopped
+        self._keep_set_pictures(got)
         cheaper = done.get("cheaper") or []
         if cheaper:
             self._news("cheaper", {"count": len(cheaper), "items": done.get("cheaper_items") or []})   # (the news names 10)
@@ -1781,6 +1782,7 @@ class Jobs:
             return
         if got:
             SetStore().add_products(sid, got)
+            self._keep_set_pictures(got, [sid])
         self._set(log=failed[-200:])
         added = f"Added {len(got)} {'product' if len(got) == 1 else 'products'}"
         if failed and not got:
@@ -1788,6 +1790,14 @@ class Jobs:
         else:
             self._set(message=added + (f"; {len(failed)} couldn't be read (see the log)" if failed else "."),
                       partial=bool(failed) or None)
+
+    def _keep_set_pictures(self, got, ids=None) -> None:
+        """Issue #471: once lists or products have come in (got), their pictures kept for offline use (sets.
+        cache_pictures), as a refresh keeps the library's, while Save images for offline use is on. Force stop leaves
+        the rest for next time."""
+        from .sets import cache_pictures
+        if got and self.cfg.get("offline_images", True) and not self._forced:
+            cache_pictures(ids, progress=lambda line: self._set(message=line), stop=lambda: self._forced)
 
     def _fill_local(self, folder: str, got: dict, label: str) -> None:
         """A Local product filled in from its page, read in Hoard's browser for its store (issue #416), as Fill in from

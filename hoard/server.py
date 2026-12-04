@@ -515,6 +515,7 @@ class AppServer(TLSServerMixin, ThreadingHTTPServer):
         self.quit_app = None
         self.show_token = None
         self._link, self._link_lock = None, threading.Lock()   # a hoard:// link for the page, once (ask_open)
+        self._set_pictures_kept, self._set_pictures_lock = False, threading.Lock()   # (keep_set_pictures_once: #471)
         self.explorer_exe = None   # (issue #410) the program Explorer's right-click menu runs: the shell's, from its hello
         self.explorer_state = {"icon": False, "menu": False}   # what's in File Explorer, or Finder or Linux's file
         #   managers (#411): explorer.apply
@@ -620,6 +621,23 @@ class AppServer(TLSServerMixin, ThreadingHTTPServer):
     def start_worker(self, name: str, target, *args) -> None:
         """Submit maintenance through the server's single worker owner."""
         self.scheduler.call(name, lambda: target(*args), priority=20, foreground=False, visible=True)
+
+    def keep_set_pictures(self, ids=None) -> None:
+        """Issue #471: the pictures of these sets' and wishlists' products (every one's, without ids) fetched and kept
+        for offline use, in the background (sets.cache_pictures), while Save images for offline use is on. It stops
+        with this server: once it's closed, no more are fetched (the rest are left for the next run)."""
+        if self.cfg.get("offline_images", True):
+            self.start_worker("Saving the pictures of sets and wishlists for offline use", sets.cache_pictures, ids,
+                              lambda line: None, self._background_stop.is_set)   # (no progress said: it says its own)
+
+    def keep_set_pictures_once(self) -> None:
+        """Every list's pictures kept, once a run, when the Sets tab is first read: those of lists from before, and any
+        that couldn't be had last time (only those not kept already are fetched)."""
+        with self._set_pictures_lock:
+            if self._set_pictures_kept:
+                return
+            self._set_pictures_kept = True
+        self.keep_set_pictures()
 
     def start_beside(self, name: str, target, *args) -> None:
         """Something you asked for that runs beside your tasks at once, rather than as maintenance, which waits for
