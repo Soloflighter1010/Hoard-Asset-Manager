@@ -22,11 +22,18 @@ What can be sent (EVENTS), each only when you tick it in Settings:
   said, with every address and anything from one taken out (issue #238). Apprise's own log goes nowhere else.
 - Apprise reaches each service directly, wherever you said it is (your own ntfy on your network, say): these requests
   don't go through egress.py's rules, which are for stores.
+- Issue #457: each says what happened in its title ("Galaxy Fit dropped to $20.13", "Download partly done"). A
+  wishlist's cheaper products reach Discord as an embed each, its picture large under its old and new prices and how
+  much less; a service that shows only text gets the same as text; a JSON, form or XML webhook gets the event and its
+  count as fields of their own. The same news can be shown on this device by the system itself (device_chosen,
+  hoard/notify.py), with no address kept at all, and Counts only (counts_only) leaves out every name, price, link and
+  picture, for a lock screen or a shared channel.
 """
 from __future__ import annotations
 
 import hashlib
 import importlib.util
+import json
 import logging
 import queue
 import re
@@ -214,6 +221,22 @@ def chosen(cfg: dict) -> set[str]:
     return {e for e in raw if e in EVENTS} if isinstance(raw, list) else set()
 
 
+def device_chosen(cfg: dict) -> set[str]:
+    """What this device shows, as the system's own notifications, while Hoard runs (issue #457): config.json's
+    "device_events"; until they're chosen, the routine check's finds (new products and updates), as before, unless
+    "notify_found" was turned off."""
+    raw = cfg.get("device_events")
+    if isinstance(raw, list):
+        return {e for e in raw if e in EVENTS}
+    return {"new", "updates"} if cfg.get("notify_found", True) is not False else set()
+
+
+def counts_only(cfg: dict) -> bool:
+    """Whether notifications say how many alone (issue #457): no product's name, price, link or picture, for a lock
+    screen or a channel others read. Off unless you turn it on."""
+    return cfg.get("notify_counts_only") is True
+
+
 class _Heard(logging.Handler):
     """What Apprise's services say went wrong (its warnings and errors), kept for the thread sending, so a failure
     can say why. Apprise's log goes only here: it can hold an address."""
@@ -287,26 +310,71 @@ def rich(url: str, link: str | None = None) -> str:
     return url + ("&" if "?" in url else "?") + "&".join(add) if add else url
 
 
+STRUCTURED = ("json", "jsons", "form", "forms", "xml", "xmls")   # webhooks Apprise sends fields of their own to
+
+
+def structured(url: str, fields: dict | None = None) -> str:
+    """An address as it's sent to (issue #457): a JSON, form or XML webhook's is given the news's fields as fields of
+    their own beside Apprise's title and message (Apprise's ":name=value"), so what reads it needn't read the words:
+    the event, how many, and how a task went. A field you set on the address yourself stays as you set it."""
+    if not fields or url.split("://", 1)[0].lower() not in STRUCTURED:
+        return url
+    from urllib.parse import quote
+    have = {k.lower() for k in parse_qs(urlsplit(url).query, keep_blank_values=True)}
+    add = [f":{k}={quote(str(v), safe='')}" for k, v in fields.items()
+           if re.fullmatch(r"[a-z_]{1,20}", k) and f":{k}" not in have and v not in (None, "")]
+    return url + ("&" if "?" in url else "?") + "&".join(add) if add else url
+
+
+def templated(url: str, path: str) -> str:
+    """A Discord address that sends the payload in the file at path as it is (Apprise's template), not an embed it
+    makes itself: the cheaper products' embeds, each with its own picture (issue #457)."""
+    from urllib.parse import quote
+    return url + ("&" if "?" in url else "?") + "template=" + quote(path, safe="")
+
+
 def deliver(addresses: list[str], body: str, title: str = TITLE, event: str = "test", link: str | None = None,
-            picture=None, picture_url: str | None = None) -> str | None:
+            picture=None, picture_url: str | None = None, discord: dict | None = None,
+            fields: dict | None = None) -> str | None:
     """Send now, to each service in turn, noting in Hoard's log what it was for (event) and how each service took it
     (issue #238). body is Markdown: each service gets it as it shows best (issue #285); link is what a Discord embed
     links to. picture (its bytes and type, or what fetches them) goes with it where a service takes pictures, as a
     file; a Discord embed shows the picture at picture_url itself (its https address on a store's image host), in
     the embed with everything else, and is sent no file: Discord posts a file as a message of its own, under the
-    embed (issue #330). None when every service took it, or what went wrong, in what each service said (never an
-    address: they hold tokens)."""
+    embed (issue #330). discord: the payload a Discord webhook is sent instead, as it is (embeds of Hoard's own, each
+    with its picture: issue #457); fields: what a JSON, form or XML webhook is sent as fields of their own
+    (structured). None when every service took it, or what went wrong, in what each service said (never an address:
+    they hold tokens)."""
     try:
         import apprise
     except ImportError:
         log(f"A notification through Apprise ({event}) wasn't sent: Apprise isn't installed.")
         return "Apprise isn't installed."
+    payload_file = None
+    if isinstance(discord, dict) and discord.get("embeds") and any(embeds(u) for u in addresses):
+        # Apprise reads it from a file of its own, sent as it is (issue #457). It opens the file in the computer's own
+        # encoding (Windows': cp1252, where ¥ would come out as Â¥), so the file is plain ASCII, every other letter
+        # escaped as JSON does (\u00a5); and it fills in {{placeholders}}, so a name's {{ is escaped too.
+        text = json.dumps(discord, ensure_ascii=True).replace("{{", "{\\u007b")
+        try:
+            with tempfile.NamedTemporaryFile("w", prefix="hoard-discord-", suffix=".json", delete=False, encoding="ascii") as fh:
+                fh.write(text)
+                payload_file = Path(fh.name)
+        except OSError:
+            payload_file = None   # (Apprise's own embed, as before)
     try:   # (a service Apprise can't find, as when its services weren't packed with Hoard's app: issue #237)
         sender = apprise.Apprise(asset=_asset(apprise))
         shown = picture_url if isinstance(picture_url, str) and re.fullmatch(r"https://[^\s{}]+", picture_url) else None
-        pictured = _asset(apprise, shown) if shown and any(embeds(u) for u in addresses) else None
-        added = sum(bool(sender.add(rich(u, link), asset=pictured) if pictured is not None and embeds(u)
-                         else sender.add(rich(u, link))) for u in addresses)
+        pictured = _asset(apprise, shown) if shown and any(embeds(u) for u in addresses) and payload_file is None else None
+
+        def address(u: str) -> str:
+            """One address as it's sent to: Discord's with its embed (or Hoard's own payload), a webhook's with its
+            fields, the rest as they are."""
+            if embeds(u):
+                return templated(rich(u, link), str(payload_file)) if payload_file is not None else rich(u, link)
+            return structured(u, fields)
+        added = sum(bool(sender.add(address(u), asset=pictured) if pictured is not None and embeds(u)
+                         else sender.add(address(u))) for u in addresses)
         services = list(sender)
     except Exception as e:  # noqa: BLE001 - Apprise's own problem, said in Hoard's words
         log(f"A notification through Apprise ({event}) wasn't sent: Apprise couldn't start ({type(e).__name__}).")
@@ -319,8 +387,9 @@ def deliver(addresses: list[str], body: str, title: str = TITLE, event: str = "t
     attach, pic_file = None, None
 
     def in_embed(service) -> bool:
-        """Whether this service's message shows the picture itself."""
-        return pictured is not None and getattr(service, "asset", None) is pictured
+        """Whether this service's message shows the picture itself (Apprise's embed, or Hoard's own)."""
+        return (pictured is not None and getattr(service, "asset", None) is pictured) or \
+            (payload_file is not None and bool(getattr(service, "template", None)))
     if picture and any(getattr(s, "attachment_support", False) and not in_embed(s) for s in services):
         try:   # (fetched only now there's a service to send it to as a file)
             picture = picture() if callable(picture) else picture
@@ -358,11 +427,12 @@ def deliver(addresses: list[str], body: str, title: str = TITLE, event: str = "t
         else:
             why = scrub(said[-1], addresses) if said else "it didn't answer as it should"
             problems.append(f"{name} didn't take it: {why}")
-    if pic_file is not None:
-        try:
-            pic_file.unlink()
-        except OSError:
-            pass
+    for left in (pic_file, payload_file):
+        if left is not None:
+            try:
+                left.unlink()
+            except OSError:
+                pass
     if took:
         log(f"A notification through Apprise ({event}) was sent: {', '.join(took)} took it.")
     for p in problems:
@@ -383,9 +453,9 @@ _lock = threading.Lock()
 
 
 def send(cfg: dict, event: str, body: str, title: str = TITLE, link: str | None = None, picture=None,
-         picture_url: str | None = None) -> bool:
+         picture_url: str | None = None, discord: dict | None = None, fields: dict | None = None) -> bool:
     """Send this news in the background, if it's an event you chose and there may be addresses kept. True when it's
-    on its way. picture and picture_url are deliver's. Never raises: notifications never get in the way of what Hoard is doing. The addresses are read by
+    on its way. picture, picture_url, discord and fields are deliver's. Never raises: notifications never get in the way of what Hoard is doing. The addresses are read by
     the worker, not here: reading the Keychain or the keyring starts a program, and a task that sends news (as it
     finishes) would wait for it."""
     global _worker
@@ -398,7 +468,7 @@ def send(cfg: dict, event: str, body: str, title: str = TITLE, link: str | None 
             _worker = threading.Thread(target=_work, name="apprise", daemon=True)
             _worker.start()
     try:
-        _out.put_nowait((cfg, event, body, title, link, picture, picture_url))
+        _out.put_nowait((cfg, event, body, title, link, picture, picture_url, discord, fields))
     except queue.Full:
         return False
     return True
@@ -409,12 +479,12 @@ def _work() -> None:
     log). Nothing stops it: a notification that can't be sent is noted, and the next one is sent."""
     global _kept
     while True:
-        cfg, event, body, title, link, picture, picture_url = _out.get()
+        cfg, event, body, title, link, picture, picture_url, discord, fields = _out.get()
         try:
             addresses = urls(cfg)
             _kept = len(addresses)
             if addresses:
-                deliver(addresses, body, title, event, link, picture, picture_url)
+                deliver(addresses, body, title, event, link, picture, picture_url, discord, fields)
         except Exception as e:  # noqa: BLE001 - the worker carries on with the next
             log(f"A notification through Apprise ({event}) wasn't sent ({type(e).__name__}).")
 
@@ -446,56 +516,194 @@ def plain(text: str) -> str:
     return re.sub(r"\\([\\`*_{}\[\]()#+\-.!|~>])", r"\1", text)
 
 
-def cheaper_text(count: int, items: list[dict]) -> tuple[str, str | None]:
-    """Wishlist products that got cheaper (issue #285), in Markdown: how many, then each of the first few by its name
-    (linked to its store page), its old price struck out and its new one; and the first one's page, to link."""
+GOLD_INT = int(GOLD[1:], 16)   # (Hoard's colour as Discord's embeds take it)
+SHOWN_ITEMS = 5   # cheaper products named in a message (Discord: an embed each, up to 9; the rest are counted)
+
+
+def _say(lang: str, english: str, *values) -> str:
+    """Hoard's words in a language (hoard/i18n.py): this device's notifications are in the pages' language."""
+    from .i18n import say
+    return say(lang, english, *values)
+
+
+def money(like: str, amount: float) -> str:
+    """An amount written as a price was written (like): its currency's sign or code where it had it, its separators and
+    as many decimals ("$20.13" makes 0.02 "$0.02"; "¥1,500" makes 300 "¥300"; "20,13 €" makes 0.02 "0,02 €")."""
+    like = str(like or "")
+    m = re.search(r"\d(?:[\d,.\s]*\d)?", like)
+    if not m:
+        return f"{amount:,.2f}"
+    number = m.group(0)
+    dec = re.search(r"[.,](\d{1,2})$", number)
+    places = len(dec.group(1)) if dec else 0
+    text = f"{amount:,.{places}f}"
+    if dec and number[-places - 1] == ",":   # (a comma for decimals: dots, or the price's own spaces, for thousands)
+        text = text.replace(",", " " if " " in number else ".").rsplit(".", 1)
+        text = ",".join(text) if places else text[0]
+    return like[:m.start()] + text + like[m.end():]
+
+
+def price_change(item: dict) -> dict:
+    """A wishlist product that got cheaper (issue #457): its old and new prices as its store wrote them, its currency's
+    code where they don't say it, and how much less, in the price's own form and as a share of what it was (only when
+    both prices are in one currency)."""
+    was, now = str(item.get("was") or ""), str(item.get("now") or "")
+    a, b, code = item.get("was_amount"), item.get("now_amount"), item.get("currency")
+    known = isinstance(code, str) and re.fullmatch(r"[A-Z]{3}", code) is not None   # (both in it: sets.put_wishlists)
+    out = {"was": was, "now": now, "cur": code if known and code not in now else "", "down": "", "pct": ""}
+    if known and all(isinstance(x, (int, float)) and not isinstance(x, bool) for x in (a, b)) and a > b >= 0:
+        share = (a - b) / a * 100
+        out["down"] = money(now, a - b)
+        out["pct"] = f"{share:.{2 if share < 1 else 1 if share < 10 else 0}f}%"
+    return out
+
+
+def cheaper_message(count: int, items: list[dict], private: bool = False, lang: str = "en") -> dict:
+    """Wishlist products that got cheaper (issues #285, #457), told so the change shows at a glance:
+    - title: the product's new price when it's one ("Galaxy Fit dropped to $20.13"), or how many;
+    - body (Markdown, for Apprise): each of the first few, its name linked to its store page, its old price struck out,
+      then its new one, and how much less ("↓ Down $0.02 (0.10%)"), and how many more;
+    - link: the first one's page; picture_url: its picture;
+    - discord: a Discord webhook's payload, an embed for each (up to 9), its picture large under its own prices;
+    - device: (title, text) for this device's notification, in the pages' language (lang).
+    private (Counts only): how many alone: no names, prices, links or pictures."""
     from .safety import store_link
-    lines = [f"**{plural(count, 'product')}** on your wishlists {'is' if count == 1 else 'are'} cheaper than before."]
-    first = None
-    for i in items[:5]:
-        url = store_link(i.get("store"), i.get("url")) if i.get("store") else None
-        name = md(i.get("name"))
-        lines.append(f"- {f'[{name}]({url})' if url else name}: ~~{md(i.get('was'))}~~ **{md(i.get('now'))}**")
-        first = first or url
-    if items and count > len(items[:5]):
-        lines.append(f"- and {count - len(items[:5]):,} more")
-    return "\n".join(lines), first
+    shown = [i for i in items if isinstance(i, dict)][:SHOWN_ITEMS]
+    first_line = f"**{plural(count, 'product')}** on your wishlists {'is' if count == 1 else 'are'} cheaper than before."
+    if private or not shown:
+        return {"title": "Cheaper on your wishlists", "body": first_line, "link": None, "picture_url": None, "discord": None,
+                "device": (_say(lang, "A product on your wishlists got cheaper") if count == 1 else
+                           _say(lang, "{0} products on your wishlists got cheaper", f"{count:,}"),
+                           _say(lang, "Open Hoard to see it." if count == 1 else "Open Hoard to see them."))}
+    rows, embeds_ = [], []
+    for i in shown:
+        c, url = price_change(i), (store_link(i.get("store"), i.get("url")) if i.get("store") else None)
+        name = str(i.get("name") or "")
+        prices = f"~~{md(c['was'])}~~ → **{md(c['now'])}**" + (f" {c['cur']}" if c["cur"] else "")
+        down = f"↓ Down {md(c['down'])} ({c['pct']})" if c["down"] else ""
+        rows.append((name, url, prices, down.replace("Down", "down", 1), c))
+        embed = {"title": f"{name} dropped to {c['now']}"[:256], "color": GOLD_INT,
+                 "description": prices + (f"\n**{down}**" if down else "")}
+        if url:
+            embed["url"] = url
+        pic = i.get("picture_url")
+        if isinstance(pic, str) and re.fullmatch(r"https://[^\s{}]+", pic):
+            embed["image"] = {"url": pic}   # (large, under the prices; none: the text alone)
+        embeds_.append(embed)
+    name, url, prices, down, c = rows[0]
+    more = count - len(rows)
+    if count == 1:
+        title = f"{name} dropped to {c['now']}"
+        body = "\n".join([f"[{md(name)}]({url})" if url else md(name), prices] + ([f"**{down.replace('down', 'Down', 1)}**"] if down else []))
+        device = (_say(lang, "{0} dropped to {1}", name, c["now"]),
+                  _say(lang, "Was {0}. Down {1} ({2}).", (c["was"] + " " + c["cur"]).strip(), c["down"], c["pct"])
+                  if c["down"] else _say(lang, "Was {0}.", (c["was"] + " " + c["cur"]).strip()))
+    else:
+        title = f"{count:,} products on your wishlists are cheaper"
+        body = "\n".join([first_line] + [f"- {f'[{md(n)}]({u})' if u else md(n)}: {pr}" + (f", {d}" if d else "")
+                                          for n, u, pr, d, _ in rows] + ([f"- and {more:,} more"] if more > 0 else []))
+        device = (_say(lang, "{0} products on your wishlists got cheaper", f"{count:,}"),
+                  _say(lang, "{0} dropped to {1}, and {2} more.", name, c["now"], f"{count - 1:,}"))
+    content = (first_line if count > 1 else "") + (f"\nAnd {more:,} more: open Hoard to see them." if more > 0 else "")
+    discord = {"username": "Hoard", "avatar_url": HOARD_ICON, "embeds": embeds_}
+    if content.strip():
+        discord["content"] = content.strip()
+    return {"title": title[:250], "body": body, "link": rows[0][1] or next((r[1] for r in rows if r[1]), None),
+            "picture_url": next((i.get("picture_url") for i in shown if i.get("picture_url")), None),
+            "discord": discord, "device": device}
 
 
-# What a task counted (jobs.Jobs._counted), as its news says each, in this order (issue #342). Those in SAID_AT_NONE
-# are said at 0 too: "0 new" is news, "0 left out" isn't.
-COUNTED = (("read", lambda n: plural(n, "product") + " read"), ("new", lambda n: f"{n:,} new"),
-           ("added", lambda n: f"{n:,} added"), ("already", lambda n: f"{n:,} already there"),
-           ("taken_out", lambda n: f"{n:,} taken out"), ("moved", lambda n: f"{n:,} moved"),
-           ("deleted", lambda n: plural(n, "file") + " deleted"),
-           ("matched", lambda n: f"{n:,} matched to your library"), ("local", lambda n: plural(n, "Local product")),
-           ("notes", lambda n: plural(n, "note")), ("files", lambda n: plural(n, "file")),
-           ("lists", lambda n: plural(n, "wishlist") + " read"), ("cheaper", lambda n: f"{n:,} cheaper than before"),
-           ("left_out", lambda n: f"{n:,} left out"))
+# What a task counted (jobs.Jobs._counted), as its news says each, in this order (issue #342): one, then many (each
+# in the pages' language on this device: issue #457). Those in SAID_AT_NONE are said at 0 too: "0 new" is news,
+# "0 left out" isn't.
+COUNTED = (("read", "1 product read", "{0} products read"), ("new", "{0} new", "{0} new"), ("added", "{0} added", "{0} added"),
+           ("already", "{0} already there", "{0} already there"), ("taken_out", "{0} taken out", "{0} taken out"),
+           ("moved", "{0} moved", "{0} moved"), ("deleted", "1 file deleted", "{0} files deleted"),
+           ("matched", "{0} matched to your library", "{0} matched to your library"),
+           ("local", "1 Local product", "{0} Local products"), ("notes", "1 note", "{0} notes"), ("files", "1 file", "{0} files"),
+           ("lists", "1 wishlist read", "{0} wishlists read"), ("cheaper", "{0} cheaper than before", "{0} cheaper than before"),
+           ("left_out", "{0} left out", "{0} left out"))
 SAID_AT_NONE = ("new", "added", "taken_out", "deleted")
+DOWNLOADED = (("new_assets", "{0} new"), ("updated", "{0} updated"), ("failed", "{0} couldn't be downloaded"))
+OUTCOMES = {"done": "{0} finished", "partial": "{0} partly done", "failed": "{0} failed", "stopped": "{0} stopped"}
+
+
+def task_counts(record: dict, lang: str = "en") -> list[str]:
+    """What a finished task counted (from its report), each as its news says it: how many, never which."""
+    report = record.get("report") if isinstance(record.get("report"), dict) else {}
+    counted = report.get("counts") if isinstance(report.get("counts"), dict) else {}
+    downloaded = [report.get(k) for k, _ in DOWNLOADED]
+    out = []
+    for key, one, many in COUNTED:
+        n = counted.get(key)
+        if isinstance(n, int) and not isinstance(n, bool) and (n > 0 or (n == 0 and key in SAID_AT_NONE)) \
+                and not (key == "new" and isinstance(downloaded[0], int)):   # (a sync says what it downloaded, below)
+            out.append(_say(lang, one if n == 1 else many, f"{n:,}"))
+    for key, words in DOWNLOADED:
+        if isinstance(report.get(key), int) and report[key]:
+            out.append(_say(lang, words, f"{report[key]:,}"))
+    if all(isinstance(n, int) for n in downloaded) and not any(downloaded):
+        out.append(_say(lang, "nothing new"))
+    if isinstance(report.get("updates"), int):
+        out.append(_say(lang, "1 product with updates" if report["updates"] == 1 else "{0} products with updates",
+                        f"{report['updates']:,}"))
+    return out
+
+
+def task_title(record: dict, lang: str = "en") -> str:
+    """A finished task's news's title, saying how it went ("Download partly done"), in a language (issue #457)."""
+    from .jobs import TASK_NAMES
+    name = _say(lang, TASK_NAMES.get(record.get("task"), "A task"))
+    return _say(lang, OUTCOMES.get(record.get("outcome"), OUTCOMES["done"]), name)
+
+
+def task_next(record: dict, lang: str = "en") -> str:
+    """What to do next about a task that didn't all go (issue #457): a download some of whose files didn't come, tried
+    again from Tasks. "" when Hoard doesn't know of anything."""
+    report = record.get("report") if isinstance(record.get("report"), dict) else {}
+    if record.get("outcome") in ("partial", "failed") and record.get("task") in ("download", "sync") and report.get("failed"):
+        return _say(lang, "Open Tasks in Hoard to try again what couldn't be downloaded.")
+    return ""
 
 
 def task_text(record: dict) -> str:
     """A finished task, as the news says it: its name, how it went, and its counts (from its report): how many, never
-    which. A download that found nothing says so."""
+    which; and what to do next, when Hoard knows. A download that found nothing says so."""
     from .jobs import TASK_NAMES
     name = TASK_NAMES.get(record.get("task"), "A task")
-    outcome = record.get("outcome")
-    report = record.get("report") if isinstance(record.get("report"), dict) else {}
-    counts = []
-    counted = report.get("counts") if isinstance(report.get("counts"), dict) else {}
-    downloaded = [report.get(k) for k in ("new_assets", "updated", "failed")]
-    for key, say in COUNTED:
-        n = counted.get(key)
-        if isinstance(n, int) and not isinstance(n, bool) and (n > 0 or (n == 0 and key in SAID_AT_NONE)) \
-                and not (key == "new" and isinstance(downloaded[0], int)):   # (a sync says what it downloaded, below)
-            counts.append(say(n))
-    for key, one in (("new_assets", "new"), ("updated", "updated"), ("failed", "couldn't be downloaded")):
-        if isinstance(report.get(key), int) and report[key]:
-            counts.append(f"{report[key]:,} {one}")
-    if all(isinstance(n, int) for n in downloaded) and not any(downloaded):
-        counts.append("nothing new")
-    if isinstance(report.get("updates"), int):
-        counts.append(plural(report["updates"], "product") + " with updates")
-    said = {"failed": "failed", "partial": "partly done", "stopped": "stopped"}.get(outcome, "done")
-    return f"**{name}**: {said}" + (f" ({', '.join(counts)})." if counts else ".")
+    counts, step = task_counts(record), task_next(record)
+    said = {"failed": "failed", "partial": "partly done", "stopped": "stopped"}.get(record.get("outcome"), "done")
+    return f"**{name}**: {said}" + (f" ({', '.join(counts)})." if counts else ".") + (f" {step}" if step else "")
+
+
+def task_device(record: dict, lang: str = "en") -> tuple[str, str]:
+    """A finished task as this device's notification says it (issue #457): its title saying how it went, then its
+    counts and what to do next, in the pages' language."""
+    counts, step = task_counts(record, lang), task_next(record, lang)
+    text = ", ".join(counts)
+    text = (text[:1].upper() + text[1:] + ".") if text else _say(lang, "Open Hoard to see what it did.")
+    return task_title(record, lang), (text + (" " + step if step else ""))
+
+
+SAMPLE_ITEM = {"store": "", "name": "Galaxy Fit", "url": None, "was": "$20.15", "now": "$20.13", "was_amount": 20.15,
+               "now_amount": 20.13, "currency": "USD", "picture_url": HOARD_ICON}   # (issue #457's own example)
+
+
+def sample(kind, private: bool = False, lang: str = "en") -> dict | None:
+    """What Send a test sends as a sample of a kind of news (issue #457), as that news would be (Counts only too):
+    "prices", a product on a wishlist two cents cheaper (Hoard's icon where its picture would be); "partial", a
+    download partly done. Its title says it's a test. None for the plain test."""
+    if kind == "prices":
+        msg = cheaper_message(1, [SAMPLE_ITEM], private, lang)
+        msg["fields"] = {"event": "prices", "count": 1}
+    elif kind == "partial":
+        record = {"task": "download", "outcome": "partial", "report": {"new_assets": 3, "updated": 1, "failed": 1}}
+        msg = {"title": task_title(record), "body": task_text(record), "link": None, "discord": None,
+               "device": task_device(record, lang), "fields": {"event": "task", "task": "download", "outcome": "partial"}}
+    else:
+        return None
+    test = _say(lang, "Test: {0}", msg["device"][0])
+    msg["title"], msg["device"] = "Test: " + msg["title"], (test, msg["device"][1])
+    for embed in (msg.get("discord") or {}).get("embeds") or []:
+        embed["title"] = ("Test: " + embed["title"])[:256]
+    return msg
