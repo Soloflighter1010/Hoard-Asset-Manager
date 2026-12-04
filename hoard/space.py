@@ -1,4 +1,5 @@
-"""Disk space (Downloads, Disk space): the same file kept more than once, across products and library folders.
+"""Disk space (Downloads, Disk space): the same file kept more than once, across products and library folders, and
+how full each library folder's drive is (issue #447).
 
 Read from the fingerprints the integrity check keeps in each store's _manifest.json (sha256, with the file's size and
 modification time when it was read): nothing is read or hashed here, and a file whose fingerprint is missing or out
@@ -7,6 +8,7 @@ of date is only counted, so the page can say a check would find more. Writes not
 from __future__ import annotations
 
 import os
+import shutil
 import stat as _stat
 from pathlib import Path
 
@@ -66,3 +68,24 @@ def copies(roots: list[Path], hidden: frozenset | set = frozenset(), min_size: i
         groups.append({"size": size, "copies": [{k: c[k] for k in ("library", "folder", "file", "store", "name")} for c in found]})
     groups.sort(key=lambda g: -g["size"] * (len(g["copies"]) - 1))
     return {"groups": groups[:MAX_GROUPS], "unchecked": unchecked}
+
+
+def drives(roots: list[Path]) -> list[dict]:
+    """Each library folder's drive, for Disk space's By drive (issue #447): its size and the room left on it
+    (shutil.disk_usage), the rest being in use. roots as copies takes them; a folder names itself by its number there.
+
+    Returns [{"library", "drive", "total", "free"}], the folders on one drive with the same "drive" number (the
+    first such folder's), so the page shows each drive once; a folder whose drive isn't connected (or can't be read)
+    is {"library", "away": True}. Reads only the drive's figures: no folder is listed or measured."""
+    found, seen = [], {}
+    for n, base in enumerate(roots):
+        try:
+            if not available(base):
+                raise OSError
+            device = os.stat(base).st_dev
+            usage = shutil.disk_usage(base)
+        except OSError:
+            found.append({"library": n, "away": True})
+            continue
+        found.append({"library": n, "drive": seen.setdefault(device, n), "total": usage.total, "free": usage.free})
+    return found

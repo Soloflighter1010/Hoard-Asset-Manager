@@ -325,7 +325,30 @@ editing safely.
 ### Disk space
 
 **Disk space** (beside Downloads, Updates and the rest; from 3.1) lists every download biggest first, with how much
-it takes, and how much they take in all. Two ways to narrow it down:
+it takes, and how much they take in all.
+
+**At a glance** (from 5.3), above the downloads, counts the same downloads in four ways. Its totals are those of the
+downloads below it.
+
+- **What takes the room:** the biggest kinds of file, stores or creators, as bars, biggest first. Choose which with the
+  tabs above the chart (or the arrow keys, once one has focus). Unity packages, 3D models, layered images and the rest
+  are the kinds the file chooser names. Past the eighth, the rest are summed under the chart.
+- **Drives:** each drive a library folder is on, with what Hoard's downloads take on it, what everything else takes,
+  and what's free. Two library folders on one drive are one drive here. A library folder whose drive isn't connected
+  says so.
+- **What could be freed:** each with the room it would free and **Show them**, which shows just those downloads below
+  (as the choices under the bar do):
+  - the same file kept twice;
+  - products from more than one store, if you kept the biggest copy of each;
+  - downloads in no Unity project;
+  - archived products.
+- **How it grew:** what the downloads here now take, by when Hoard first saw each one. What you've deleted isn't
+  counted. A download from before Hoard noted the date is left out, and the chart says how many.
+
+Every chart has **The figures** under it, its values as a table. **Hide** folds it all away, and Hoard remembers that
+next time.
+
+Ways to narrow the downloads down:
 
 - **Same file kept twice:** files of 1 MB or more you have more than once: in two products (a bundle and the
   product also sold on its own, the same package bought from two stores) or in two library folders. It says how
@@ -344,6 +367,7 @@ it takes, and how much they take in all. Two ways to narrow it down:
   it would take that with it.
 - **Not in any Unity project:** downloads none of your projects use, as Hoard for Unity reports them (see
   [Projects](Hoard-for-Unity#projects-in-hoard)).
+- **Archived** (from 5.3): downloads of what you archived in the Library. Their files are still on disk.
 
 Choose several (tick their boxes, Ctrl- or Shift-click, or **Select** on a touch screen), then use the selection
 bar or right-click: **Tags**, **Sets**, **Projects** (put them in a Unity project, or start a new one with them: see

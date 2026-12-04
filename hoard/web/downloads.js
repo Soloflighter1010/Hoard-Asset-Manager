@@ -177,6 +177,7 @@ function renderViews() {
     : state.view === "hidden" ? `<p>Downloads of your hidden items, shown while the hidden library is unlocked. Change your PIN in the Library.</p>
         <button class="ghost sm" data-privacy="lock">Lock now</button>` +
         (adultToHide().length ? `<button class="ghost sm" data-privacy="adult">Bring in all 18+ products</button>` : "") : "";   // (issue #450)
+  renderGlance();
 }
 /* ---------- updates (issue #26): a check reads your stores without downloading anything, and lists what each
    download is missing that its store has now: files the creator added or changed. Update downloads just those. */
@@ -292,6 +293,7 @@ function inSpace(a) {
   if (state.space === "copies") return !!copiesOf(a);
   if (state.space === "unused") return !isLocal(a) && !(a.used_in || []).length;
   if (state.space === "dupes") return dupeIds().has(a.id);
+  if (state.space === "archived") return a.mark === "archived";
   return true;
 }
 /* products you have from more than one store, each downloaded (the same product, as Hoard stacks copies): keep
@@ -418,8 +420,70 @@ function spaceBar() {
   return `<p>${esc(tr(here.length === 1 ? "1 download takes {1}." : "{0} downloads take {1}, biggest first.", here.length.toLocaleString(), sizeText(total)))} ` +
     `<span>To free some, choose them (tick their boxes, or right-click): move them to another library folder, archive them, or delete their files.</span></p>` +
     `<div class="chips">${chip("", "Everything")}${copies}${chip("dupes", "From more than one store", dupeGroups().length.toLocaleString())}` +
-    `${chip("unused", "Not in any Unity project", unused.length.toLocaleString())}</div>` +
+    `${chip("unused", "Not in any Unity project", unused.length.toLocaleString())}` +
+    `${chip("archived", "Archived", here.filter(a => a.mark === "archived").length.toLocaleString())}</div>` +
     notes.map(t => `<p class="muted">${t}</p>`).join("") + (state.space === "dupes" ? dupesPanel() : "");
+}
+/* Disk space at a glance (HoardUI.space, ui/SpaceOverview.svelte, issue #447): above the tiles, what takes the
+   room by file type, store and creator, each drive, what could be freed and how it grew, from the downloads the tiles
+   count, so the totals agree. */
+// Each kind of file (CONTENT_KINDS), named as a group: what takes the room, by file type.
+const kindNames = () => ({ unitypackage: tr("Unity packages"), substance: tr("Substance Painter projects"),
+  pawpaint: tr("PawPaint projects"), blender: tr("Blender files"), model: tr("3D models"), layered: tr("Layered images"),
+  picture: tr("Pictures"), archive: tr("Compressed files"), audio: tr("Sound files"), video: tr("Videos"),
+  document: tr("Documents"), other: tr("Other files") });
+const glanceOf = new WeakMap();   // a download: its figures (the downloads are read again, as new objects, when they change)
+// A download as the overview counts it: its size, its files' bytes by kind, its store, creator, date and folder.
+function glanceFigures(a) {
+  let g = glanceOf.get(a);
+  if (!g) {
+    const kinds = {};
+    for (const f of a.files || []) if (!f.missing && f.size > 0) { const k = kindOfFile(f.path); kinds[k] = (kinds[k] || 0) + f.size; }
+    g = { size: a.size, kinds, store: storeName(a.store), creator: a.creator || tr("Unknown"), added: a.added, library: a.library || 0 };
+    glanceOf.set(a, g);
+  }
+  return g;
+}
+// What could be freed, each with its size and a button that shows those downloads (the chips' own choices).
+function glanceFreeable(here) {
+  // The size downloads take together.
+  const sum = list => list.reduce((t, a) => t + a.size, 0);
+  // "1 download", "3 downloads".
+  const downloads = n => tr(n === 1 ? "1 download" : "{0} downloads", n.toLocaleString());
+  const groups = dupeGroups(), unused = here.filter(a => !isLocal(a) && !(a.used_in || []).length);
+  const archived = here.filter(a => a.mark === "archived");
+  const projects = !SPACE || SPACE.projects;   // (with no Unity project found, every download is in none)
+  return [
+    { key: "copies", label: tr("Same file kept twice"), count: SPACE ? SPACE.of.size : 0, bytes: SPACE ? SPACE.saving : null,
+      detail: !SPACE ? tr("Looking for copies…") : !SPACE.of.size ? tr("None here.")
+        : tr("In {0}; the room the extra copies take", downloads(SPACE.of.size)) },
+    { key: "dupes", label: tr("From more than one store"), count: groups.length,
+      bytes: groups.reduce((t, g) => t + sum(g) - Math.max(...g.map(a => a.size)), 0),
+      detail: !groups.length ? tr("None here.")
+        : tr(groups.length === 1 ? "1 product; keeping the biggest copy of each" : "{0} products; keeping the biggest copy of each", groups.length.toLocaleString()) },
+    { key: "unused", label: tr("Not in any Unity project"), count: projects ? unused.length : 0, bytes: projects ? sum(unused) : 0,
+      detail: !projects ? tr("Hoard hasn't found any Unity projects yet.") : unused.length ? downloads(unused.length) : tr("None here.") },
+    { key: "archived", label: tr("Archived"), count: archived.length, bytes: sum(archived),
+      detail: archived.length ? downloads(archived.length) : tr("None here.") },
+  ].map(f => ({ ...f, pressed: state.space === f.key }));
+}
+// Draw the overview while Disk space is shown (and only then: its charts are built from every download).
+function renderGlance() {
+  const box = $("#spaceGlance");
+  box.hidden = state.view !== "space";
+  if (box.hidden || typeof HoardUI !== "object") return;
+  const here = DATA.assets.filter(takesSpace);
+  HoardUI.space.show(box, {
+    downloads: here.map(glanceFigures),
+    kinds: Object.entries(kindNames()),
+    libraries: (DATA.libraries || []).map(l => ({ n: l.n, name: libText(l) })),
+    drives: SPACE ? SPACE.drives || [] : null,
+    freeable: glanceFreeable(here),
+    open: UI.space_glance !== false,
+    size: sizeText,
+    onOpen: open => { uiSave({ space_glance: open }); renderGlance(); },
+    onFree: key => { state.space = state.space === key ? "" : key; sel.ids.clear(); render(); },
+  });
 }
 // A download's details: the files of it that are kept elsewhere too.
 function spaceSection(a) {
@@ -1080,7 +1144,7 @@ function readHash() {
   state.sort = sortFrom(p.get("sort"), SORTS);
   state.ptype = PRODUCT_TYPES[p.get("type")] ? p.get("type") : "";
   state.view = VIEWS[p.get("view")] ? p.get("view") : "downloads";
-  state.space = ["copies", "unused"].includes(p.get("space")) ? p.get("space") : "";
+  state.space = ["copies", "unused", "archived"].includes(p.get("space")) ? p.get("space") : "";
   if (/^\d+$/.test(p.get("open") || "")) openId = +p.get("open");  // "Show it in Downloads" from the Library
 }
 
@@ -1633,6 +1697,8 @@ const showConnection = () => { $("#offline").hidden = navigator.onLine; };
     get updateItems() { return updateItems; },
     get checkUpdates() { return checkUpdates; },
     get SPACE() { return SPACE; }, set SPACE(value) { SPACE = value; },
+    get glanceFigures() { return glanceFigures; },
+    get renderGlance() { return renderGlance; },
     get takesSpace() { return takesSpace; },
     get copiesOf() { return copiesOf; },
     get inSpace() { return inSpace; },

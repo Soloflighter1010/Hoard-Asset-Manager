@@ -80,6 +80,15 @@ a view's script stays there. The parts so far:
   `featureData` leaves what's its own out of each view's data, and the server (`config.feature_on`) stops what it
   sends and reads for it.
 
+- **Disk space at a glance** (`ui/SpaceOverview.svelte`, `ui/space.js`, `ui/spacefigures.js`, `HoardUI.space`, issues
+  #447 and #465): above Disk space's downloads, what takes the room (by file type, store or creator), each drive, what
+  could be freed and how the room grew. `downloads.js` (`renderGlance`) gives it the downloads its tiles count, so the
+  totals agree. Its charts are LayerChart's and its tabs Hoard's own (`ui/kit/tabs`), shadcn-svelte's parts on Bits UI.
+  `ui/kit/README.md` has their states and the theme colours each takes, for later screens to reuse. The bundle grew
+  from 153 KB to about 827 KB with them (LayerChart brings d3); the pull request for #447 measured the time it adds.
+  `build_ui.mjs` compiles the libraries' `*.svelte.js` rune modules too, and credits only packages with code in the
+  bundle.
+
 None uses `{@html}` or accepts user text as markup. `node scripts/build_ui.mjs` compiles `ui/main.js` into
 `hoard/web/ui.generated.js` and copies the licenses of the bundled runtime packages to `hoard/web/ui.LICENSE.txt`. The
 bundle is checked in; Python launches and the Nuitka builds need no Node runtime. Changes to the components require

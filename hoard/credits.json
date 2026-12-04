@@ -335,6 +335,214 @@
      "in": "all",
      "text": "hoard/web/ui.LICENSE.txt",
      "npm": "esm-env"
+    },
+    {
+     "name": "LayerChart's @layerstack/svelte-actions",
+     "license": "MIT",
+     "url": "https://github.com/techniq/layerstack",
+     "in": "all",
+     "text": "hoard/web/ui.LICENSE.txt",
+     "npm": "@layerstack/svelte-actions"
+    },
+    {
+     "name": "LayerChart's @layerstack/svelte-state",
+     "license": "MIT",
+     "url": "https://github.com/techniq/layerstack",
+     "in": "all",
+     "text": "hoard/web/ui.LICENSE.txt",
+     "npm": "@layerstack/svelte-state"
+    },
+    {
+     "name": "LayerChart's @layerstack/utils",
+     "license": "MIT",
+     "url": "https://github.com/techniq/layerstack",
+     "in": "all",
+     "text": "hoard/web/ui.LICENSE.txt",
+     "npm": "@layerstack/utils"
+    },
+    {
+     "name": "Bits UI",
+     "license": "MIT",
+     "url": "https://github.com/huntabyte/bits-ui",
+     "in": "all",
+     "text": "hoard/web/ui.LICENSE.txt",
+     "npm": "bits-ui"
+    },
+    {
+     "name": "LayerChart's d3-array",
+     "license": "ISC",
+     "url": "https://d3js.org/d3-array/",
+     "in": "all",
+     "text": "hoard/web/ui.LICENSE.txt",
+     "npm": "d3-array"
+    },
+    {
+     "name": "LayerChart's d3-color",
+     "license": "ISC",
+     "url": "https://d3js.org/d3-color/",
+     "in": "all",
+     "text": "hoard/web/ui.LICENSE.txt",
+     "npm": "d3-color"
+    },
+    {
+     "name": "LayerChart's d3-delaunay",
+     "license": "ISC",
+     "url": "https://github.com/d3/d3-delaunay",
+     "in": "all",
+     "text": "hoard/web/ui.LICENSE.txt",
+     "npm": "d3-delaunay"
+    },
+    {
+     "name": "LayerChart's d3-format",
+     "license": "ISC",
+     "url": "https://d3js.org/d3-format/",
+     "in": "all",
+     "text": "hoard/web/ui.LICENSE.txt",
+     "npm": "d3-format"
+    },
+    {
+     "name": "LayerChart's d3-geo",
+     "license": "ISC",
+     "url": "https://d3js.org/d3-geo/",
+     "in": "all",
+     "text": "hoard/web/ui.LICENSE.txt",
+     "npm": "d3-geo"
+    },
+    {
+     "name": "LayerChart's d3-geo-voronoi",
+     "license": "ISC",
+     "url": "https://github.com/Fil/d3-geo-voronoi",
+     "in": "all",
+     "text": "hoard/web/ui.LICENSE.txt",
+     "npm": "d3-geo-voronoi"
+    },
+    {
+     "name": "LayerChart's d3-interpolate",
+     "license": "ISC",
+     "url": "https://d3js.org/d3-interpolate/",
+     "in": "all",
+     "text": "hoard/web/ui.LICENSE.txt",
+     "npm": "d3-interpolate"
+    },
+    {
+     "name": "LayerChart's d3-interpolate-path",
+     "license": "BSD-3-Clause",
+     "url": "https://pbeshai.github.io/d3-interpolate-path",
+     "in": "all",
+     "text": "hoard/web/ui.LICENSE.txt",
+     "npm": "d3-interpolate-path"
+    },
+    {
+     "name": "LayerChart's d3-path",
+     "license": "ISC",
+     "url": "https://d3js.org/d3-path/",
+     "in": "all",
+     "text": "hoard/web/ui.LICENSE.txt",
+     "npm": "d3-path"
+    },
+    {
+     "name": "LayerChart's d3-polygon",
+     "license": "ISC",
+     "url": "https://d3js.org/d3-polygon/",
+     "in": "all",
+     "text": "hoard/web/ui.LICENSE.txt",
+     "npm": "d3-polygon"
+    },
+    {
+     "name": "LayerChart's d3-quadtree",
+     "license": "ISC",
+     "url": "https://d3js.org/d3-quadtree/",
+     "in": "all",
+     "text": "hoard/web/ui.LICENSE.txt",
+     "npm": "d3-quadtree"
+    },
+    {
+     "name": "d3-shape",
+     "license": "ISC",
+     "url": "https://d3js.org/d3-shape/",
+     "in": "all",
+     "text": "hoard/web/ui.LICENSE.txt",
+     "npm": "d3-shape"
+    },
+    {
+     "name": "LayerChart's d3-scale",
+     "license": "ISC",
+     "url": "https://d3js.org/d3-scale/",
+     "in": "all",
+     "text": "hoard/web/ui.LICENSE.txt",
+     "npm": "d3-scale"
+    },
+    {
+     "name": "LayerChart's d3-time",
+     "license": "ISC",
+     "url": "https://d3js.org/d3-time/",
+     "in": "all",
+     "text": "hoard/web/ui.LICENSE.txt",
+     "npm": "d3-time"
+    },
+    {
+     "name": "LayerChart's d3-time-format",
+     "license": "ISC",
+     "url": "https://d3js.org/d3-time-format/",
+     "in": "all",
+     "text": "hoard/web/ui.LICENSE.txt",
+     "npm": "d3-time-format"
+    },
+    {
+     "name": "Bits UI's inline-style-parser",
+     "license": "MIT",
+     "url": "https://github.com/remarkablemark/inline-style-parser",
+     "in": "all",
+     "text": "hoard/web/ui.LICENSE.txt",
+     "npm": "inline-style-parser"
+    },
+    {
+     "name": "LayerChart",
+     "license": "MIT",
+     "url": "https://layerchart.com",
+     "in": "all",
+     "text": "hoard/web/ui.LICENSE.txt",
+     "npm": "layerchart"
+    },
+    {
+     "name": "LayerChart's memoize",
+     "license": "MIT",
+     "url": "https://github.com/sindresorhus/memoize",
+     "in": "all",
+     "text": "hoard/web/ui.LICENSE.txt",
+     "npm": "memoize"
+    },
+    {
+     "name": "LayerChart's mimic-function",
+     "license": "MIT",
+     "url": "https://github.com/sindresorhus/mimic-function",
+     "in": "all",
+     "text": "hoard/web/ui.LICENSE.txt",
+     "npm": "mimic-function"
+    },
+    {
+     "name": "Bits UI's runed",
+     "license": "MIT",
+     "url": "https://github.com/svecosystem/runed",
+     "in": "all",
+     "text": "hoard/web/ui.LICENSE.txt",
+     "npm": "runed"
+    },
+    {
+     "name": "Bits UI's style-to-object",
+     "license": "MIT",
+     "url": "https://github.com/remarkablemark/style-to-object",
+     "in": "all",
+     "text": "hoard/web/ui.LICENSE.txt",
+     "npm": "style-to-object"
+    },
+    {
+     "name": "Bits UI's svelte-toolbelt",
+     "license": "MIT",
+     "url": "https://github.com/huntabyte/svelte-toolbelt",
+     "in": "all",
+     "text": "hoard/web/ui.LICENSE.txt",
+     "npm": "svelte-toolbelt"
     }
    ]
   },
@@ -533,6 +741,223 @@
      "npm": "zimmerframe",
      "license": "MIT",
      "url": "https://github.com/sveltejs/zimmerframe",
+     "in": "build"
+    },
+    {
+     "name": "LayerChart's @dagrejs/dagre (installed with it; not in Hoard)",
+     "npm": "@dagrejs/dagre",
+     "license": "MIT",
+     "url": "https://github.com/dagrejs/dagre",
+     "in": "build"
+    },
+    {
+     "name": "LayerChart's @dagrejs/graphlib (installed with it; not in Hoard)",
+     "npm": "@dagrejs/graphlib",
+     "license": "MIT",
+     "url": "https://github.com/dagrejs/graphlib",
+     "in": "build"
+    },
+    {
+     "name": "Bits UI's @floating-ui/core (installed with it; not in Hoard)",
+     "npm": "@floating-ui/core",
+     "license": "MIT",
+     "url": "https://floating-ui.com",
+     "in": "build"
+    },
+    {
+     "name": "Bits UI's @floating-ui/dom (installed with it; not in Hoard)",
+     "npm": "@floating-ui/dom",
+     "license": "MIT",
+     "url": "https://floating-ui.com",
+     "in": "build"
+    },
+    {
+     "name": "Bits UI's @floating-ui/utils (installed with it; not in Hoard)",
+     "npm": "@floating-ui/utils",
+     "license": "MIT",
+     "url": "https://floating-ui.com",
+     "in": "build"
+    },
+    {
+     "name": "Bits UI's @internationalized/date (installed with it; not in Hoard)",
+     "npm": "@internationalized/date",
+     "license": "Apache-2.0",
+     "url": "https://github.com/adobe/react-spectrum/tree/main/packages/@internationalized/date",
+     "in": "build"
+    },
+    {
+     "name": "Bits UI's @swc/helpers (installed with it; not in Hoard)",
+     "npm": "@swc/helpers",
+     "license": "Apache-2.0",
+     "url": "https://swc.rs",
+     "in": "build"
+    },
+    {
+     "name": "LayerChart's commander (installed with it; not in Hoard)",
+     "npm": "commander",
+     "license": "MIT",
+     "url": "https://github.com/tj/commander.js",
+     "in": "build"
+    },
+    {
+     "name": "LayerChart's d3-chord (installed with it; not in Hoard)",
+     "npm": "d3-chord",
+     "license": "ISC",
+     "url": "https://d3js.org/d3-chord/",
+     "in": "build"
+    },
+    {
+     "name": "LayerChart's d3-contour (installed with it; not in Hoard)",
+     "npm": "d3-contour",
+     "license": "ISC",
+     "url": "https://d3js.org/d3-contour/",
+     "in": "build"
+    },
+    {
+     "name": "LayerChart's d3-dispatch (installed with it; not in Hoard)",
+     "npm": "d3-dispatch",
+     "license": "ISC",
+     "url": "https://d3js.org/d3-dispatch/",
+     "in": "build"
+    },
+    {
+     "name": "LayerChart's d3-dsv (installed with it; not in Hoard)",
+     "npm": "d3-dsv",
+     "license": "ISC",
+     "url": "https://d3js.org/d3-dsv/",
+     "in": "build"
+    },
+    {
+     "name": "LayerChart's d3-force (installed with it; not in Hoard)",
+     "npm": "d3-force",
+     "license": "ISC",
+     "url": "https://d3js.org/d3-force/",
+     "in": "build"
+    },
+    {
+     "name": "LayerChart's d3-geo-polygon (installed with it; not in Hoard)",
+     "npm": "d3-geo-polygon",
+     "license": "ISC",
+     "url": "https://github.com/d3/d3-geo-polygon",
+     "in": "build"
+    },
+    {
+     "name": "LayerChart's d3-geo-projection (installed with it; not in Hoard)",
+     "npm": "d3-geo-projection",
+     "license": "ISC",
+     "url": "https://d3js.org/d3-geo-projection/",
+     "in": "build"
+    },
+    {
+     "name": "LayerChart's d3-hierarchy (installed with it; not in Hoard)",
+     "npm": "d3-hierarchy",
+     "license": "ISC",
+     "url": "https://d3js.org/d3-hierarchy/",
+     "in": "build"
+    },
+    {
+     "name": "LayerChart's d3-random (installed with it; not in Hoard)",
+     "npm": "d3-random",
+     "license": "ISC",
+     "url": "https://d3js.org/d3-random/",
+     "in": "build"
+    },
+    {
+     "name": "LayerChart's d3-sankey (installed with it; not in Hoard)",
+     "npm": "d3-sankey",
+     "license": "BSD-3-Clause",
+     "url": "https://github.com/d3/d3-sankey",
+     "in": "build"
+    },
+    {
+     "name": "LayerChart's internmap (installed with it; not in Hoard)",
+     "npm": "internmap",
+     "license": "ISC",
+     "url": "https://github.com/mbostock/internmap/",
+     "in": "build"
+    },
+    {
+     "name": "LayerChart's d3-scale-chromatic (installed with it; not in Hoard)",
+     "npm": "d3-scale-chromatic",
+     "license": "ISC",
+     "url": "https://d3js.org/d3-scale-chromatic/",
+     "in": "build"
+    },
+    {
+     "name": "LayerChart's d3-tile (installed with it; not in Hoard)",
+     "npm": "d3-tile",
+     "license": "BSD-3-Clause",
+     "url": "https://d3js.org/d3-tile/",
+     "in": "build"
+    },
+    {
+     "name": "LayerChart's d3-timer (installed with it; not in Hoard)",
+     "npm": "d3-timer",
+     "license": "ISC",
+     "url": "https://d3js.org/d3-timer/",
+     "in": "build"
+    },
+    {
+     "name": "LayerChart's d3-tricontour (installed with it; not in Hoard)",
+     "npm": "d3-tricontour",
+     "license": "ISC",
+     "url": "https://github.com/Fil/d3-tricontour",
+     "in": "build"
+    },
+    {
+     "name": "LayerChart's delaunator (installed with it; not in Hoard)",
+     "npm": "delaunator",
+     "license": "ISC",
+     "url": "https://github.com/mapbox/delaunator",
+     "in": "build"
+    },
+    {
+     "name": "Bits UI's dequal (installed with it; not in Hoard)",
+     "npm": "dequal",
+     "license": "MIT",
+     "url": "https://github.com/lukeed/dequal",
+     "in": "build"
+    },
+    {
+     "name": "LayerChart's iconv-lite (installed with it; not in Hoard)",
+     "npm": "iconv-lite",
+     "license": "MIT",
+     "url": "https://github.com/ashtuchkin/iconv-lite",
+     "in": "build"
+    },
+    {
+     "name": "LayerChart's lz-string (installed with it; not in Hoard)",
+     "npm": "lz-string",
+     "license": "MIT",
+     "url": "https://github.com/pieroxy/lz-string",
+     "in": "build"
+    },
+    {
+     "name": "LayerChart's robust-predicates (installed with it; not in Hoard)",
+     "npm": "robust-predicates",
+     "license": "Unlicense",
+     "url": "https://github.com/mourner/robust-predicates",
+     "in": "build"
+    },
+    {
+     "name": "LayerChart's rw (installed with it; not in Hoard)",
+     "npm": "rw",
+     "license": "BSD-3-Clause",
+     "url": "https://github.com/mbostock/rw",
+     "in": "build"
+    },
+    {
+     "name": "LayerChart's safer-buffer (installed with it; not in Hoard)",
+     "npm": "safer-buffer",
+     "license": "MIT",
+     "url": "https://github.com/ChALkeR/safer-buffer",
+     "in": "build"
+    },
+    {
+     "name": "Bits UI's tabbable (installed with it; not in Hoard)",
+     "npm": "tabbable",
+     "license": "MIT",
+     "url": "https://github.com/focus-trap/tabbable",
      "in": "build"
     }
    ]
