@@ -1048,8 +1048,12 @@ function dragProducts(slot) {
 function dropTarget(el) {
   if (!el || !el.closest) return null;
   if (DRAG.what === "products") {
-    if (!featureOn("sets")) return null;   // (a drop makes a set, or adds to one)
     const list = DRAG.ids.map(T.byId).filter(Boolean);
+    // your own (Local's) dropped on one of Local's folders goes in it (issue #479)
+    const folder = el.closest("#localFolders [data-lgroup]"), own = list.filter(a => a.store === "Local");
+    if (folder && own.length && typeof moveToLocalFolder === "function")
+      return { el: folder, hint: tr("Put in {0}", folder.dataset.lgroup), run: () => moveToLocalFolder(folder.dataset.lgroup, own) };
+    if (!featureOn("sets")) return null;   // (a drop makes a set, or adds to one)
     const slot = el.closest("#grid .slot[draggable=true]");
     if (slot && !DRAG.ids.includes(tileId(slot)) && T.byId(tileId(slot)))
       return { el: slot, hint: tr("Make a set with these"), run: () => addToSet([...list, T.byId(tileId(slot))], "new") };
