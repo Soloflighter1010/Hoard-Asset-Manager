@@ -3718,7 +3718,7 @@ function pjList() {
   const d = PJ.data, list = d.projects || [], tiles = UI.pj_layout === "tiles";
   const top = pjTabs() + `<div class="pj-top"><input type="search" id="pjFind" placeholder="${esc(tr("Find a project"))}" aria-label="${esc(tr("Find a project"))}">` +
     `<button class="primary sm" data-pj="new">${esc(tr("New project"))}</button>` +
-    `<button class="ghost sm" data-pj="add">${esc(tr("Add a project..."))}</button>` +
+    `<button class="ghost sm" data-pj="add" title="${esc(tr("A project you have, or a folder of them to add at once"))}">${esc(tr("Add a project..."))}</button>` +
     `<button class="ghost sm" data-pj="gitclone">${esc(tr("Get from a Git address..."))}</button>` +   // (issue #299)
     `<span class="pj-layout" role="radiogroup" aria-label="${esc(tr("Show projects as"))}">` +
     [["list", "List"], ["tiles", "Tiles"]].map(([v, label]) => `<button class="ghost sm" role="radio" data-pj="layout" data-v="${v}" ` +
@@ -4503,6 +4503,35 @@ const askForm = spec => HoardUI.dialogs.open({ kind: "form", tr, norm, browse: c
 const askChoice = spec => HoardUI.dialogs.open({ kind: "pick", tr, norm, cancel: tr("Cancel"), ...spec });
 // A question's own title and what follows it (dialogs.heading), for a form's title and the line under it.
 const titled = text => { const h = HoardUI.dialogs.heading(text); return { title: h.title, detail: h.detail }; };
+// Issue #477: the Unity projects in a folder of them (it, or the folders in it, two down), added at once: each one
+// that isn't in the list yet ticked, the ones that are shown apart, and how many folders in it aren't projects. Each
+// is added on its own, so one that can't be doesn't stop the rest; what came in, and what didn't with why, is said.
+async function pjAddFound(where, notOne) {
+  const f = await apiPost("/api/vpm/find-projects", { path: where });
+  if (!f.ok) { toast(tr(f.data.error || notOne || "That folder isn't a Unity project.")); return; }
+  const found = f.data.projects || [], fresh = found.filter(p => !p.listed), old = found.filter(p => p.listed);
+  if (!found.length) { toast(tr("There are no Unity projects in that folder, or in the folders in it.")); return; }
+  const res = await askForm({ cls: "pj-dlg pj-addmany", width: "wide", icon: "folder", keep: [where], ok: tr("Add them"),
+    ...titled(tr(found.length === 1 ? "Add the project in {0}?" : "Add the projects in {0}?", where)),
+    blocks: [
+      ...(fresh.length ? [{ type: "checks", id: "pjAddMany", cls: "pj-picklist", allNone: fresh.length > 1, required: true,
+            items: fresh.map(p => ({ label: p.name, sub: p.path, tags: p.unity ? [{ text: `Unity ${p.unity}` }] : [], checked: true, keep: [p.name, p.path] })) }]
+        : [{ type: "text", text: tr(old.length === 1 ? "It's in the list already." : "Each of them is in the list already.") }]),
+      ...(old.length && fresh.length ? [{ type: "heading", text: tr("In the list already") }] : []),
+      ...(old.length ? [{ type: "list", cls: "pj-already", items: old.map(p => ({ name: p.name, sub: p.path })) }] : []),
+      ...(f.data.others ? [{ type: "text", tone: "hint", text: tr(f.data.others === 1 ? "1 folder in it isn't a Unity project, and has none in it." : "{0} folders in it aren't Unity projects, and have none in them.", f.data.others) }] : []),
+      ...(f.data.more ? [{ type: "text", tone: "warn", text: tr("Hoard stopped looking after 2,000 folders: choose a folder with fewer in it to find the rest.") }] : [])] });
+  if (!res.ok || !fresh.length) return;
+  const paths = fresh.filter((p, i) => res.fields.pjAddMany[i]).map(p => p.path);
+  if (!paths.length) return;
+  const r = await apiPost("/api/vpm/add-projects", { paths });
+  if (!r.ok) { toast(tr(r.data.error || "That can't be done.")); return; }
+  await loadProjects();
+  const d = r.data, said = [d.added.length === 1 ? tr("Added 1 project to the list.") : tr("Added {0} projects to the list.", d.added.length),
+    d.already.length ? tr(d.already.length === 1 ? "1 was in the list already." : "{0} were in the list already.", d.already.length) : ""].filter(Boolean).join(" ");
+  if (d.failed.length) await ask(said + "\n\n" + tr("Not added:") + "\n" + d.failed.map(x => `${x.path}: ${tr(x.why)}`).join("\n"), "OK", false, "Close");
+  else toast(said);
+}
 // A set to choose in a list: its name, what's in it, and its picture (the one you chose, else its first product's), or
 // its letters on its colour.
 const setRow = (s, sub) => { const pic = s.cover || ((s.items || []).find(i => i.pic) || {}).pic;
@@ -5229,17 +5258,17 @@ async function pjAct(b) {
     PJ.view = "list"; PJ.project = null;
     return loadProjects();
   }
-  if (act === "add") {   // a project you have: chosen with the system's folder picker (typed, in a web browser)
+  if (act === "add") {   // a project you have, or a folder of them (#477): the system's folder picker (typed, in a web browser)
     let where = "";
     if (canPick()) {
       const r = await apiPost("/api/pick", { kind: "folder", start: "projects" });
       if (!r.ok) { toast(r.data.error || tr("The picker didn't open. Type the path instead.")); return; }
       where = r.data.path || "";
-    } else where = await askName("The project's folder (its full path)", "", { max: 1000 });
+    } else where = await askName("The project's folder, or a folder of projects (its full path)", "", { max: 1000 });
     if (!where) return;
     const r = await apiPost("/api/vpm/add-project", { path: where });
-    if (!r.ok) { toast(r.data.error || tr("That folder isn't a Unity project.")); return; }
-    return loadProjects();
+    if (r.ok) return loadProjects();
+    return pjAddFound(where, r.data.error);   // (not a project itself: the projects in it, to add at once)
   }
   if (act === "backup") {
     const res = await askForm({ cls: "pj-dlg", icon: "archive", ok: tr("Back up"),
@@ -5626,6 +5655,12 @@ const isWish = s => s.kind === "wishlist";
 const cheaper = i => i.was && i.price && i.was.currency === i.price.currency && i.price.amount < i.was.amount;
 // Whether a wishlist's product costs more than it did.
 const dearer = i => i.was && i.price && i.was.currency === i.price.currency && i.price.amount > i.was.amount;
+const DEAL_DAYS = 7;   // how long a product found cheaper is a new deal (issue #472)
+// Issue #472: a new deal, one a read of its wishlist (or its set's prices) found cheaper in the last week, and still is.
+const newDeal = i => !!(cheaper(i) && i.dropped && Date.now() - Date.parse(i.dropped) < DEAL_DAYS * 864e5);
+// The new deals first, the latest found first; everything else as it was, in its order (the set's own order is kept).
+const dealsFirst = list => [...list.filter(newDeal).sort((a, b) => Date.parse(b.dropped) - Date.parse(a.dropped)),
+                            ...list.filter(i => !newDeal(i))];
 const WISH_FX = { target: "", data: null, error: "" };
 // Format a wishlist estimate using the selected currency and cached reference rates.
 function convertedPrice(price) {
@@ -5655,9 +5690,10 @@ function priceHTML(i) {
   if (!i.price || !featureOn("prices")) return "";
   const amount = convertedPrice(i.price), trend = cheaper(i) ? " down" : dearer(i) ? " up" : "";
   const was = i.was ? ` <s class="was" translate="no"><span class="visually-hidden">${esc(tr("was"))} </span>${esc(i.was.text)}</s>` : "";
-  if (amount == null) return `<span class="price${trend}" translate="no">${esc(i.price.text)}</span>` + was;
+  const deal = newDeal(i) ? ` <span class="deal-new">${esc(tr("New deal"))}</span>` : "";   // (issue #472)
+  if (amount == null) return `<span class="price${trend}" translate="no">${esc(i.price.text)}</span>` + was + deal;
   return `<span class="price${trend}" translate="no">≈ ${esc(money(amount, WISH_FX.target))}</span>` +
-    ` <span class="store-price" translate="no">${esc(i.price.text)}</span>` + was;
+    ` <span class="store-price" translate="no">${esc(i.price.text)}</span>` + was + deal;
 }
 // What a set (or wishlist) has: how many downloaded, owned but not downloaded, and still to buy, in words.
 function setCounts(s) {
@@ -5986,7 +6022,7 @@ function setMoreHTML(s) {
   if (isWish(s)) return `<div id="wishGroups">${wishGroups(s)}</div>`;   // (its tools: above, with its head)
   const here = new Set(T.all().map(a => a.tag_key)), words = norm(state.q).split(/\s+/).filter(Boolean);
   const rest = s.items.filter(i => !here.has(i.key) && words.every(w => norm([i.name, i.creator, i.store].join(" ")).includes(w)));
-  const groups = [[tr("In your library, not downloaded"), rest.filter(i => i.owned)], [tr("Not yours yet"), rest.filter(i => !i.owned && !i.local)],
+  const groups = [[tr("In your library, not downloaded"), rest.filter(i => i.owned)], [tr("Not yours yet"), dealsFirst(rest.filter(i => !i.owned && !i.local))],
                   [tr("Your own packages (Local)"), rest.filter(i => !i.owned && i.local && !i.placeholder)],
                   [tr("Placeholders"), rest.filter(i => i.placeholder)]];
   readSetPrices(s);   // (issue #384: the prices of what isn't yours yet, read in the background)
@@ -6122,7 +6158,8 @@ function wishGroups(s) {
       (id === "buy" ? priceTotal(list, narrowed) : "") +
       (list.length ? `<div class="grid">${list.map(i => setExtraTile(s, i)).join("")}</div>` : `<p class="none">${esc(tr("Nothing here matches."))}</p>`) + `</details>`;
   };
-  return group("buy", tr("Not yours yet"), shown.filter(i => !i.owned && !i.local)) + group("yours", tr("Yours already"), shown.filter(i => i.owned || i.local));
+  return group("buy", tr("Not yours yet"), dealsFirst(shown.filter(i => !i.owned && !i.local))) +   // (new deals first: #472)
+    group("yours", tr("Yours already"), shown.filter(i => i.owned || i.local));
 }
 function wishChanged() {   // the price range changed: the groups and filters again (the bar stays as it is, so typing
   const s = openWish(), box = $("#wishGroups");   // isn't interrupted)
@@ -6425,6 +6462,15 @@ async function importSetFiles(files, also = "") {
                 rest.length ? also : ""].filter(Boolean);
   if (said.length) toast(said.join(" "));
   return rest;
+}
+/* Issue #456: files dropped on Hoard's window from a file manager (File Explorer, Finder, Files...) that aren't a
+   set's JSON file or a saved store page (an asset's .zip, a .unitypackage) are offered to Local, each as a product of
+   its own, with its name and its page on a store if you like (HoardUI.localdrop, in Svelte). Hoard keeps its own copy:
+   the files dropped stay where they are. Works from the Library and from Downloads, with or without a sync folder. */
+async function dropToLocal(files) {
+  if (!files.length || !await featureNeeded("local")) return;
+  const added = await HoardUI.localdrop.open({ files, tr, post: apiPost, size: sizeText });
+  if (added) await afterQueuedJob(added, "add-local", () => load(true));   // (closed: nothing was added)
 }
 // Do what a click in Sets and Wishlists says: open a set, select one, or one of its buttons.
 async function setAct(e) {
