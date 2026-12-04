@@ -30,10 +30,11 @@ export function ranked(downloads, kinds) {
   return { kind: top(sorted(byKind, true)), store: top(sorted(byStore)), creator: top(sorted(byCreator)) };
 }
 
-// Each drive Hoard keeps downloads on: how big it is, what Hoard's downloads take, what else does, and what's free.
-// drives: /api/space's [{library, drive, total, free}] or [{library, away}]; libraries: [{n, name}]; downloads by
-// library. Returns [{key, names, total, free, hoard, other}] and [{names, hoard}] for folders whose drive isn't
-// connected, the drives in the library folders' order.
+// Each drive Hoard keeps downloads on: the room on it, what Hoard's downloads take, what else does, and what's free.
+// drives: /api/space's [{library, drive, total, used, free}] or [{library, away}]; libraries: [{n, name}]; downloads
+// by library. The room is what's in use and what's free (on Linux and macOS, less than the drive's size: the system
+// keeps some for itself, which no one can use). Returns [{key, names, total, free, hoard, other}] and [{names,
+// hoard}] for folders whose drive isn't connected, the drives in the library folders' order.
 export function drives(list, libraries, downloads) {
   const name = n => (libraries.find(l => l.n === n) || { name: String(n) }).name;
   const takes = new Map();
@@ -41,7 +42,8 @@ export function drives(list, libraries, downloads) {
   const on = new Map(), away = [];
   for (const f of list || []) {
     if (f.away) { away.push({ names: [name(f.library)], hoard: takes.get(f.library) || 0 }); continue; }
-    const drive = on.get(f.drive) || { key: f.drive, names: [], total: f.total, free: f.free, hoard: 0 };
+    const room = Number.isFinite(f.used) ? f.used + f.free : f.total;
+    const drive = on.get(f.drive) || { key: f.drive, names: [], total: room, free: f.free, hoard: 0 };
     drive.names.push(name(f.library));
     drive.hoard += takes.get(f.library) || 0;
     on.set(f.drive, drive);

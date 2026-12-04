@@ -11,15 +11,21 @@
   import * as Tabs from './kit/tabs/index.js';
   import { ranked, drives, growth } from './spacefigures.js';
   let { model: first } = $props();
-  let model = $state(untrack(() => first));
+  // (as given, not made deeply reactive: thousands of downloads aren't watched one by one)
+  let model = $state.raw(untrack(() => first));
+  let downloads = $state.raw(untrack(() => first.downloads));
   let by = $state('kind');
 
-  // The overview as it is now (the page gives it again as the downloads change).
-  export function set(next) { model = next; }
+  // The overview as it is now (the page gives it again as it draws; its downloads are new only when they changed,
+  // and only then are the charts worked out and drawn again).
+  export function set(next) {
+    model = next;
+    if (next.downloads !== downloads) downloads = next.downloads;
+  }
 
-  const lists = $derived(ranked(model.downloads, model.kinds));
-  const disks = $derived(drives(model.drives, model.libraries, model.downloads));
-  const grew = $derived(growth(model.downloads, model.now));
+  const lists = $derived(ranked(downloads, untrack(() => model.kinds)));
+  const disks = $derived(drives(model.drives, model.libraries, downloads));
+  const grew = $derived(growth(downloads, untrack(() => model.now)));
   const size = $derived(model.size);
   const lang = typeof document === 'object' ? document.documentElement.lang || undefined : undefined;
   const TABS = [['kind', tr('File type')], ['store', tr('Store')], ['creator', tr('Creator')]];
@@ -34,7 +40,7 @@
 <section class="so" aria-labelledby="soHead">
   <header class="so-head">
     <h3 id="soHead">{tr('At a glance')}</h3>
-    <button type="button" class="linkish" aria-expanded={!!model.open} aria-controls="soBody" data-so-open
+    <button type="button" class="linkish" aria-expanded={!!model.open} aria-controls={model.open ? 'soBody' : undefined} data-so-open
             onclick={() => model.onOpen(!model.open)}>{model.open ? tr('Hide') : tr('Show')}</button>
   </header>
   {#if model.open}
@@ -79,7 +85,9 @@
 
       <article class="so-card" aria-labelledby="soDrives">
         <h4 id="soDrives">{tr('Drives')}</h4>
-        {#if model.drives == null}
+        {#if model.drivesFailed}
+          <p class="so-note">{tr("Couldn't look at the drives just now.")}</p>
+        {:else if model.drives == null}
           <p class="so-note">{tr('Looking at the drives…')}</p>
         {:else}
           <ul class="so-drives">

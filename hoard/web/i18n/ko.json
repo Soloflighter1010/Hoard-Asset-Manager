@@ -3016,5 +3016,7 @@
  "In {0}; the room the extra copies take": "{0}에 있어요. 남는 사본이 차지하는 공간이에요",
  "1 product; keeping the biggest copy of each": "상품 1개. 각각 가장 큰 사본을 남길 때",
  "{0} products; keeping the biggest copy of each": "상품 {0}개. 각각 가장 큰 사본을 남길 때",
- "Hoard hasn't found any Unity projects yet.": "Hoard가 아직 Unity 프로젝트를 찾지 못했어요."
+ "Hoard hasn't found any Unity projects yet.": "Hoard가 아직 Unity 프로젝트를 찾지 못했어요.",
+ "Couldn't look for Unity projects just now.": "지금은 Unity 프로젝트를 찾을 수 없었어요.",
+ "Couldn't look at the drives just now.": "지금은 드라이브를 확인할 수 없었어요."
 }

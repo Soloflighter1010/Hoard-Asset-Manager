@@ -3016,5 +3016,7 @@
  "In {0}; the room the extra copies take": "{0}に含まれています。余分なコピーが使う容量です",
  "1 product; keeping the biggest copy of each": "1件の商品。それぞれ一番大きいコピーを残した場合",
  "{0} products; keeping the biggest copy of each": "{0}件の商品。それぞれ一番大きいコピーを残した場合",
- "Hoard hasn't found any Unity projects yet.": "HoardはまだUnityプロジェクトを見つけていません。"
+ "Hoard hasn't found any Unity projects yet.": "HoardはまだUnityプロジェクトを見つけていません。",
+ "Couldn't look for Unity projects just now.": "今はUnityプロジェクトを探せませんでした。",
+ "Couldn't look at the drives just now.": "今はドライブを確認できませんでした。"
 }

@@ -74,9 +74,14 @@ def drives(roots: list[Path]) -> list[dict]:
     """Each library folder's drive, for Disk space's By drive (issue #447): its size and the room left on it
     (shutil.disk_usage), the rest being in use. roots as copies takes them; a folder names itself by its number there.
 
-    Returns [{"library", "drive", "total", "free"}], the folders on one drive with the same "drive" number (the
-    first such folder's), so the page shows each drive once; a folder whose drive isn't connected (or can't be read)
-    is {"library", "away": True}. Reads only the drive's figures: no folder is listed or measured."""
+    Returns [{"library", "drive", "total", "used", "free"}], the folders on one drive with the same "drive" number
+    (the first such folder's), so the page shows each drive once; a folder whose drive isn't connected (or can't be
+    read) is {"library", "away": True}. Reads only the drive's figures: no folder is listed or measured.
+
+    A drive is known by its device number and its size together: Windows' device number is the volume's serial,
+    which two drives can share (0 on some virtual and network drives, the same on a cloned disk); one of 0 isn't
+    trusted at all. free is what can still be used; used is what's in use, which on Linux and macOS leaves out the
+    room the system keeps for itself, so used and free can add up to less than total."""
     found, seen = [], {}
     for n, base in enumerate(roots):
         try:
@@ -87,5 +92,7 @@ def drives(roots: list[Path]) -> list[dict]:
         except OSError:
             found.append({"library": n, "away": True})
             continue
-        found.append({"library": n, "drive": seen.setdefault(device, n), "total": usage.total, "free": usage.free})
+        same = (device, usage.total) if device else ("folder", n)
+        found.append({"library": n, "drive": seen.setdefault(same, n), "total": usage.total, "used": usage.used,
+                      "free": usage.free})
     return found

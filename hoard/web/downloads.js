@@ -457,32 +457,43 @@ function glanceFreeable(here) {
   const downloads = n => tr(n === 1 ? "1 download" : "{0} downloads", n.toLocaleString());
   const groups = dupeGroups(), unused = here.filter(a => !isLocal(a) && !(a.used_in || []).length);
   const archived = here.filter(a => a.mark === "archived");
+  const failed = !!(SPACE && SPACE.failed);   // (/api/space couldn't be read: nothing it would say is known)
   const projects = !SPACE || SPACE.projects;   // (with no Unity project found, every download is in none)
   return [
-    { key: "copies", label: tr("Same file kept twice"), count: SPACE ? SPACE.of.size : 0, bytes: SPACE ? SPACE.saving : null,
-      detail: !SPACE ? tr("Looking for copies…") : !SPACE.of.size ? tr("None here.")
+    { key: "copies", label: tr("Same file kept twice"), count: SPACE && !failed ? SPACE.of.size : 0,
+      bytes: SPACE && !failed ? SPACE.saving : null,
+      detail: !SPACE ? tr("Looking for copies…") : failed ? tr("Couldn't look for copies just now.") : !SPACE.of.size ? tr("None here.")
         : tr("In {0}; the room the extra copies take", downloads(SPACE.of.size)) },
     { key: "dupes", label: tr("From more than one store"), count: groups.length,
       bytes: groups.reduce((t, g) => t + sum(g) - Math.max(...g.map(a => a.size)), 0),
       detail: !groups.length ? tr("None here.")
         : tr(groups.length === 1 ? "1 product; keeping the biggest copy of each" : "{0} products; keeping the biggest copy of each", groups.length.toLocaleString()) },
-    { key: "unused", label: tr("Not in any Unity project"), count: projects ? unused.length : 0, bytes: projects ? sum(unused) : 0,
-      detail: !projects ? tr("Hoard hasn't found any Unity projects yet.") : unused.length ? downloads(unused.length) : tr("None here.") },
+    { key: "unused", label: tr("Not in any Unity project"), count: projects && !failed ? unused.length : 0,
+      bytes: failed ? null : projects ? sum(unused) : 0,
+      detail: failed ? tr("Couldn't look for Unity projects just now.") : !projects ? tr("Hoard hasn't found any Unity projects yet.")
+        : unused.length ? downloads(unused.length) : tr("None here.") },
     { key: "archived", label: tr("Archived"), count: archived.length, bytes: sum(archived),
       detail: archived.length ? downloads(archived.length) : tr("None here.") },
   ].map(f => ({ ...f, pressed: state.space === f.key }));
 }
+const glanceList = { assets: null, figures: [] };   // the downloads, as the overview counts them (glanceFigures)
+let glanceKinds = null;   // the kinds of file, named (the page's language is set once)
 // Draw the overview while Disk space is shown (and only then: its charts are built from every download).
 function renderGlance() {
   const box = $("#spaceGlance");
   box.hidden = state.view !== "space";
   if (box.hidden || typeof HoardUI !== "object") return;
   const here = DATA.assets.filter(takesSpace);
+  // the downloads' figures, made again only when the downloads are read again (not on every search or sort): the
+  // overview redraws its charts only when they're new
+  if (glanceList.assets !== DATA.assets) Object.assign(glanceList, { assets: DATA.assets, figures: here.map(glanceFigures) });
+  glanceKinds = glanceKinds || Object.entries(kindNames());
   HoardUI.space.show(box, {
-    downloads: here.map(glanceFigures),
-    kinds: Object.entries(kindNames()),
+    downloads: glanceList.figures,
+    kinds: glanceKinds,
     libraries: (DATA.libraries || []).map(l => ({ n: l.n, name: libText(l) })),
-    drives: SPACE ? SPACE.drives || [] : null,
+    drives: SPACE && !SPACE.failed ? SPACE.drives || [] : null,
+    drivesFailed: !!(SPACE && SPACE.failed),
     freeable: glanceFreeable(here),
     open: UI.space_glance !== false,
     size: sizeText,
@@ -1152,7 +1163,7 @@ function readHash() {
   state.sort = sortFrom(p.get("sort"), SORTS);
   state.ptype = PRODUCT_TYPES[p.get("type")] ? p.get("type") : "";
   state.view = VIEWS[p.get("view")] ? p.get("view") : "downloads";
-  state.space = ["copies", "unused", "archived"].includes(p.get("space")) ? p.get("space") : "";
+  state.space = ["copies", "unused", "dupes", "archived"].includes(p.get("space")) ? p.get("space") : "";
   if (/^\d+$/.test(p.get("open") || "")) openId = +p.get("open");  // "Show it in Downloads" from the Library
 }
 

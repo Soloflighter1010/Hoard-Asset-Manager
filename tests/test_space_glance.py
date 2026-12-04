@@ -164,6 +164,37 @@ class Glance(IsolatedTestCase):
         self.assertIn("Hoard's downloads 7.3 MB", meter.get_attribute("aria-label"))
         page.close()
 
+    def test_when_disk_space_cant_be_read(self):
+        """A /api/space that fails says so in the overview, never that there's nothing: no copies, no projects."""
+        page = self.browser.new_page(viewport={"width": 1400, "height": 1000})
+        page.route("**/api/space", lambda route: route.fulfill(status=500, body="no"))
+        goto(page, self.srv.entry_url())
+        page.get_by_text("Tiny Hat").first.wait_for()
+        page.click("nav.apptabs a[href='/downloads']")
+        page.wait_for_url("**/downloads**")
+        page.get_by_text("Tiny Hat").first.wait_for()
+        page.click('#views [data-view="space"]')
+        page.wait_for_function("() => SPACE && SPACE.failed && document.querySelector('#spaceGlance [data-so-free]')")
+        glance = page.locator("#spaceGlance")
+        self.assertIn("Couldn't look at the drives just now.", glance.inner_text())
+        self.assertIn("Couldn't look for copies just now.", page.locator("[data-so-free=copies]").inner_text())
+        self.assertIn("Couldn't look for Unity projects just now.", page.locator("[data-so-free=unused]").inner_text())
+        self.assertNotIn("None here", page.locator("[data-so-free=copies]").inner_text())
+        page.close()
+
+    def test_only_in_disk_space(self):
+        """It goes with Disk space: not on the Library's page after it, and From more than one store, chosen from
+        it, is kept in the page's address."""
+        page = self.open()
+        page.click("[data-space=dupes]")   # (none here: the chip, which the overview's Show them does the same as)
+        page.wait_for_function("() => state.space === 'dupes' && location.href.includes('space=dupes')")
+        page.reload()
+        page.wait_for_function("() => state.view === 'space' && state.space === 'dupes'")
+        page.click("nav.apptabs a[href='/']")
+        page.wait_for_function("() => document.documentElement.dataset.appView === 'library'")
+        self.assertTrue(page.locator("#spaceGlance").is_hidden(), "not on the Library's page")
+        page.close()
+
     def test_hidden_until_shown_again(self):
         page = self.open()
         with page.expect_response(lambda r: r.url.endswith("/api/settings") and r.request.method == "POST"):   # (saved)

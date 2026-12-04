@@ -106,8 +106,8 @@ class Drives(IsolatedTestCase):
         self.assertEqual((found[0]["library"], found[0]["drive"]), (0, 0))
         self.assertEqual((found[2]["library"], found[2]["drive"]), (2, 0), "the same drive as the first, named by it")
         usage = __import__("shutil").disk_usage(self.main)
-        self.assertEqual((found[0]["total"], found[0]["free"]), (usage.total, usage.free))
-        self.assertEqual(set(found[0]), {"library", "drive", "total", "free"}, "only the drive's figures")
+        self.assertEqual((found[0]["total"], found[0]["used"], found[0]["free"]), (usage.total, usage.used, usage.free))
+        self.assertEqual(set(found[0]), {"library", "drive", "total", "used", "free"}, "only the drive's figures")
 
     def test_another_drive_and_a_link(self):
         real_stat = os.stat
@@ -122,6 +122,27 @@ class Drives(IsolatedTestCase):
             found = space.drives([self.main, self.other, link])
         self.assertEqual([f.get("drive") for f in found], [0, 1, None])
         self.assertTrue(found[2]["away"], "a link in place of a library folder isn't read, as copies doesn't")
+
+    def test_a_drive_is_known_by_its_number_and_size(self):
+        """Windows' device number is the volume's serial: two drives can share it (0 on some virtual and network
+        drives, the same on a cloned disk), so a drive is known by its number and its size, and 0 by neither."""
+        import collections
+        usage = collections.namedtuple("usage", "total used free")
+        sizes = {self.main: usage(500, 100, 400), self.other: usage(900, 100, 800)}
+        real_stat = os.stat
+        for serial in (7, 0):
+            def stat(path, *a, **k):   # (both folders on drives with this serial)
+                st = real_stat(path, *a, **k)
+                return os.stat_result((st.st_mode, st.st_ino, serial) + tuple(st)[3:]) if Path(path) in sizes else st
+            with self.subTest(serial=serial), unittest.mock.patch.object(space.os, "stat", stat), \
+                    unittest.mock.patch.object(space.shutil, "disk_usage", lambda p: sizes[Path(p)]):
+                found = space.drives([self.main, self.other])
+                self.assertEqual([f["drive"] for f in found], [0, 1], "two drives, each with its own size and room")
+                self.assertEqual([f["total"] for f in found], [500, 900])
+        same = {self.main: usage(500, 100, 400), self.other: usage(500, 100, 400)}
+        with unittest.mock.patch.object(space.os, "stat", lambda p, *a, **k: os.stat_result((0o40755, 1, 0) + (0,) * 7)), \
+                unittest.mock.patch.object(space.shutil, "disk_usage", lambda p: same[Path(p)]):
+            self.assertEqual([f["drive"] for f in space.drives([self.main, self.other])], [0, 1], "0 is never trusted")
 
     def test_from_the_server(self):
         from hoard import config, server
