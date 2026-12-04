@@ -46,6 +46,10 @@ def a_code(**extra) -> str:
         RUSK: {"store": "booth", "name": "Rusk", "creator": "Kitsu", "url": "https://booth.pm/ja/items/1"}}, **extra})[0]
 
 
+# What's on the clipboard, a line to a line: Windows keeps text there with \r\n between lines, and it's pasted as it
+# was copied (with \n) everywhere
+CLIPBOARD = "navigator.clipboard.readText().then(t => t.replace(/\\r\\n/g, '\\n'))"
+
 class Worker(IsolatedTestCase):
     def test_the_workers_own_tests(self):
         if not NODE:
@@ -343,11 +347,11 @@ class EndToEnd(IsolatedTestCase):
             expires = kept["expires"]
             dialog.get_by_role("button", name="Copy a message for Discord").click()
             page.get_by_text("Copied a message for Discord").wait_for()
-            self.assertEqual(page.evaluate("navigator.clipboard.readText()"),
+            self.assertEqual(page.evaluate(CLIPBOARD),
                              f"**Rusk, winter** · 2 products\n{link}\nThis link works until <t:{expires}:F> (<t:{expires}:R>).")
             dialog.get_by_role("button", name="Copy a message", exact=True).click()
             page.get_by_text("Copied a message: paste it").wait_for()
-            plain = page.evaluate("navigator.clipboard.readText()").split("\n")
+            plain = page.evaluate(CLIPBOARD).split("\n")
             self.assertEqual(plain[:2], ["Rusk, winter · 2 products", link])
             self.assertRegex(plain[2], r"^This link works until .*\d{4}.*\d:\d\d.*\.$", "written out, with its time zone")
             self.assertNotIn("<t:", plain[2])
@@ -368,7 +372,7 @@ class EndToEnd(IsolatedTestCase):
             self.assertFalse(any(key in u or "#" in u for u in asked), "the key never leaves the page")
             view.click("#setMessageDiscord")
             view.locator("#setCopied", has_text="Copied a message for Discord.").wait_for()
-            self.assertEqual(view.evaluate("navigator.clipboard.readText()"),
+            self.assertEqual(view.evaluate(CLIPBOARD),
                              f"**Rusk, winter** · 2 products\n{link}\nThis link works until <t:{expires}:F> (<t:{expires}:R>).",
                              "the viewer's message is Hoard's")
 
