@@ -1376,9 +1376,14 @@ class PricesOfASet(IsolatedTestCase):
                          HOODIE: {"store": "booth", "name": "Hoodie for Rusk", "creator": "Typed by its maker",
                                   "url": "https://booth.pm/ja/items/222"}}}]}))
         found = {"price": {"text": "¥500", "amount": 500, "currency": "JPY"}, "thumbnail": BOOTH_PIC, "creator": "Kitsu"}
+        kept = []
+        # (the picture its page gave is kept for offline use, issue #471: fetched here by a stand-in, never from the
+        # store's image host, which a test mustn't wait on)
         with mock.patch("hoard.wishlists.from_product_page", lambda link, fetch: found), mock.patch("hoard.common.pause", lambda s: None), \
-                mock.patch.object(self.srv, "start_beside", lambda name, target, *a: target(*a)):
+                mock.patch.object(self.srv, "start_beside", lambda name, target, *a: target(*a)), \
+                mock.patch("hoard.library.fetch_picture", lambda url, *a, **k: kept.append(url)):
             self.assertEqual(self.call("POST", "/api/sets/prices", {"id": "a1"}), (200, {"started": True}))
+        self.assertIn(BOOTH_PIC, kept, "its picture, kept for offline use")
         products = store.load()["sets"][0]["products"]
         self.assertEqual((products[RUSK]["creator"], products[RUSK]["thumbnail"]), ("Kitsu", BOOTH_PIC))
         self.assertEqual(products[HOODIE]["creator"], "Typed by its maker", "what it had is kept")
