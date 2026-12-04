@@ -622,6 +622,51 @@ class AccessKey(IsolatedTestCase):
         self.assertEqual(refused, [])
         page.close()
 
+    def test_notifications_on_this_device(self):
+        """Issue #457: Settings' Notifications on this device (ui/DeviceAlerts.svelte): in Hoard's app, each kind of news
+        ticked on its own and saved at once, with samples to show; in a browser, where they come from; Counts only
+        either way. Send a sample to Apprise's addresses is beside Send a test."""
+        from hoard import alerts
+        self.addCleanup(self.srv.cfg.update, {"device_events": None, "notify_counts_only": False, "notify_found": True})
+        self.addCleanup(setattr, self.srv, "can_notify", False)
+        asked = []
+        with mock.patch.object(server, "save_config"), mock.patch.object(alerts, "deliver", lambda *a, **k: None), \
+                mock.patch("hoard.notify.show", lambda text, title="Hoard": asked.append((title, text)) or True):
+            page, refused = self.open(self.srv.entry_url())
+            page.get_by_text("Rusk").first.wait_for()
+            menu(page, "#settingsBtn")
+            box = page.locator("#deviceAlerts")
+            box.get_by_text("Your system's own notifications come from Hoard's app").wait_for()
+            self.assertEqual(box.locator("[data-device-event]").count(), 0, "a browser: nothing to tick here")
+            with page.expect_response(lambda r: r.url.endswith("/api/settings") and r.request.method == "POST"):
+                page.check("#notifyCountsOnly")
+            self.assertIs(self.srv.cfg["notify_counts_only"], True)
+            page.close()
+            self.srv.can_notify = True
+            page, refused2 = self.open(self.srv.entry_url())
+            page.get_by_text("Rusk").first.wait_for()
+            menu(page, "#settingsBtn")
+            box = page.locator("#deviceAlerts")
+            box.locator("[data-device-event]").first.wait_for()
+            self.assertEqual([box.locator("[data-device-event]").nth(i).get_attribute("data-device-event") for i in range(6)],
+                             ["new", "updates", "prices", "tasks", "routine", "other"])
+            self.assertEqual([box.locator("[data-device-event]").nth(i).is_checked() for i in range(6)],
+                             [True, True, False, False, False, False], "as before: the routine check's finds")
+            self.assertTrue(page.is_checked("#notifyCountsOnly"), "kept")
+            with page.expect_response(lambda r: r.url.endswith("/api/settings") and r.request.method == "POST"):
+                box.locator("[data-device-event='tasks']").check()
+            self.assertEqual(self.srv.cfg["device_events"], ["new", "updates", "tasks"])
+            with page.expect_response(lambda r: r.url.endswith("/api/settings") and r.request.method == "POST"):
+                box.locator("[data-device-event='new']").uncheck()
+            self.assertEqual(self.srv.cfg["device_events"], ["updates", "tasks"])
+            box.locator("[data-device-test='partial']").click()
+            page.locator(".toast", has_text="Shown. Check that it came.").wait_for()
+            self.assertEqual(asked, [("Test: Download partly done", "3 new, 1 updated, 1 couldn't be downloaded. "
+                                      "Open Tasks in Hoard to try again what couldn't be downloaded.")])
+            self.assertTrue(page.locator("[data-apprise-sample]").first.is_hidden(), "no address: no sample to send")
+        self.assertEqual(refused + refused2, [])
+        page.close()
+
     def test_each_view_has_its_icon(self):
         """Issue #448: the filters' views (Library, Archive...; Downloads, Asset updates, Disk space...) were words only:
         each has its icon before it, from Hoard's own set, on both pages, and is chosen as before."""

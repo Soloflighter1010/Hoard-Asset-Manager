@@ -4,6 +4,7 @@
 // serve the checked-in bundle without Node. A part of the pages that's redone is redone here, so the pages move over
 // to Svelte a part at a time.
 export * as inside from './inside.js';
+export * as device from './device.js';   // and this device's notifications (issue #457)
 export * as dialogs from './dialogs.js';
 export * as projects from './projects.js';
 export * as drag from './drag.js';
