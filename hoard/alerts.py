@@ -352,9 +352,13 @@ def deliver(addresses: list[str], body: str, title: str = TITLE, event: str = "t
         return "Apprise isn't installed."
     payload_file = None
     if isinstance(discord, dict) and discord.get("embeds") and any(embeds(u) for u in addresses):
-        try:   # (Apprise reads it from a file of its own, sent as it is: issue #457)
-            with tempfile.NamedTemporaryFile("w", prefix="hoard-discord-", suffix=".json", delete=False, encoding="utf-8") as fh:
-                json.dump(discord, fh, ensure_ascii=False)
+        # Apprise reads it from a file of its own, sent as it is (issue #457). It opens the file in the computer's own
+        # encoding (Windows': cp1252, where ¥ would come out as Â¥), so the file is plain ASCII, every other letter
+        # escaped as JSON does (\u00a5); and it fills in {{placeholders}}, so a name's {{ is escaped too.
+        text = json.dumps(discord, ensure_ascii=True).replace("{{", "{\\u007b")
+        try:
+            with tempfile.NamedTemporaryFile("w", prefix="hoard-discord-", suffix=".json", delete=False, encoding="ascii") as fh:
+                fh.write(text)
                 payload_file = Path(fh.name)
         except OSError:
             payload_file = None   # (Apprise's own embed, as before)

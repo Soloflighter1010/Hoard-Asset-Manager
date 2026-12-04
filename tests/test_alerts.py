@@ -621,19 +621,26 @@ class RealApprise(IsolatedTestCase):
         # issue #457: cheaper products as Hoard's own embeds (Apprise's template), each with its picture, large
         fox = {"store": "booth", "name": "Fox Ears", "url": "https://booth.pm/en/items/1", "was": "¥1,500", "now": "¥1,200",
                "was_amount": 1500, "now_amount": 1200, "currency": "JPY", "picture_url": where}
-        tail = {"store": "booth", "name": "Tail", "url": "https://booth.pm/en/items/2", "was": "¥900", "now": "¥800",
+        tail = {"store": "booth", "name": "Tail {{app_title}}", "url": "https://booth.pm/en/items/2", "was": "¥900", "now": "¥800",
                 "was_amount": 900, "now_amount": 800, "currency": "JPY"}
         msg = alerts.cheaper_message(2, [fox, tail])
         posted.clear()
         heard.clear()
-        with mock.patch("requests.post", post), mock.patch.object(alerts, "log"):
+        import apprise.plugins.discord as discord_plugin
+        real_open = open
+
+        def windows_open(path, *args, **kw):   # (Apprise opens the payload's file in the computer's own encoding)
+            return real_open(path, *args, **{**kw, "encoding": kw.get("encoding") or "cp1252"})
+        with mock.patch("requests.post", post), mock.patch.object(alerts, "log"), \
+                mock.patch.object(discord_plugin, "open", windows_open, create=True):
             self.assertIsNone(alerts.deliver(["discord://123456789012345678/WebhookToken_abc", f"json://127.0.0.1:{hook.server_port}/ok"],
                                              msg["body"], title=msg["title"], event="prices", link=msg["link"],
                                              picture=(b"\x89PNG\r\n", "image/png"), picture_url=msg["picture_url"],
                                              discord=msg["discord"], fields={"event": "prices", "count": 2}))
         (url, payload), = [x for x in posted if "discord" in x[0]]
         payload = payload if isinstance(payload, dict) else json.loads(payload)
-        self.assertEqual(payload["embeds"], msg["discord"]["embeds"], "as Hoard made them")
+        self.assertEqual(payload["embeds"], msg["discord"]["embeds"], "as Hoard made them, ¥ and all, on Windows too")
+        self.assertIn("Tail {{app_title}}", json.dumps(payload["embeds"], ensure_ascii=False), "a name's braces aren't filled in")
         self.assertEqual([e.get("image", {}).get("url") for e in payload["embeds"]], [where, None], "each its own picture")
         self.assertEqual((payload["username"], payload["avatar_url"]), ("Hoard", alerts.HOARD_ICON))
         self.assertEqual(payload["content"], "**2 products** on your wishlists are cheaper than before.")
