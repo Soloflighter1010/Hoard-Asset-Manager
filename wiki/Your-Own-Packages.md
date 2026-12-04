@@ -29,6 +29,23 @@ whose name your system can't take is left out, and the rest are still added.
 
 Copying a large folder takes a while: it runs as a task, so Tasks shows how far it's got.
 
+### Dropping files on Hoard's window
+
+Drag files from File Explorer, Finder or your file manager onto Hoard's window, in the Library or in Downloads. A
+product's `.zip` or a `.unitypackage` works, and so does any other file of your own. Hoard asks before adding
+anything:
+
+- Each file becomes a product of its own, named after the file. Change its name if you like, and paste its page on a
+  store (Booth, Gumroad, Jinxxy, Payhip or itch.io) if it has one: **Fill in from its page** can then bring in its
+  picture and its creator's tags.
+- **Made by** and **Note** go with all of them. Take a file out of the list with its **×**.
+- **Add to Local** sends each file into Hoard, showing how far it's got, then adds them as a task. **Cancel**, at any
+  point, adds nothing, and what was sent is deleted.
+
+Hoard keeps its own copy, as **Copy it into Hoard** does: the files you dropped stay where they are, untouched. This
+works with or without a sync folder. A set's or wishlist's JSON file still comes in as a set, and saved store pages
+dropped on the Library are still imported. A folder you drop isn't added this way: use **Add your own** to pick it.
+
 ### The Local sync folder
 
 Choose a folder in [Settings](Settings), under **Local sync folder** (5.2.0), and whatever you put in it is added

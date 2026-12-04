@@ -826,11 +826,12 @@ class Tab(IsolatedTestCase):
             page.locator("#impProblems", has_text="1 file isn't a saved page").wait_for()   # (settings.json, left alone)
             self.assertEqual([f["filename"] for f in imported[0]["files"]], ["Booth.html"], "only the page went to be imported")
             page.click("#impClose")
-            # in Downloads: the set comes in; anything else is left alone, and it says where saved pages go
+            # in Downloads: the set comes in; a saved page is left alone, and it says where saved pages go (files of
+            # your own, with no saved page among them, are offered to Local: tests/test_dropped.py)
             page.click("nav.apptabs a[href='/downloads']")
             page.wait_for_function("() => document.title === 'Hoard: Downloads'")
             page.evaluate(drop, [[["Fox outfit.json", json.dumps(fox), "application/json"],
-                                  ["photo.png", "x", "image/png"]], "main"])
+                                  ["Booth.html", "<html></html>", "text/html"]], "main"])
             page.locator("#toast", has_text="Saved store pages are imported in the Library").wait_for()
             self.assertIn("Imported Fox outfit.", page.locator("#toast").inner_text(), "with what came in")
             self.assertEqual(len(self.api("/api/sets")["sets"]), 4)

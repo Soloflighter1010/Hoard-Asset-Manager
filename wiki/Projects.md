@@ -54,6 +54,14 @@ the project follows the pointer as you drag (5.2.0 beta 13), and a folder's tile
 projects folder (in a web browser, you type the folder's full path). **Take off the list** leaves its folder as it is;
 to delete a project from your computer, see [Managing a project](#managing-a-project).
 
+To add many at once, choose the folder they're in. Hoard looks in it and in the folders in it, two down, and lists the
+Unity projects it finds, with their Unity versions. Each one that isn't in the list yet is ticked, and the ones that
+are already in it are shown apart. Hoard also says how many folders in it aren't projects. Untick any you don't
+want, and **Add them** lists the rest together, each with its folder where it is. Each one is checked on its own, so
+one that can't be added (gone since, or not a project after all) doesn't stop the others: Hoard says which were
+added, which were in the list already, and which couldn't be, and why. Adding the same folder again adds nothing
+twice. Hidden folders, links, and the folders inside a project aren't looked in.
+
 Projects you've opened Hoard's window in ([Hoard for Unity](Hoard-for-Unity)) that aren't on the list show below it,
 with what they use and their credits, and **Add to the list**.
 

@@ -382,6 +382,29 @@ def shared_tags(value) -> list[str]:
     return out
 
 
+_WHEN = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})?")
+
+
+def note_price(new: dict, old: dict, when: str) -> bool:
+    """A product read again (a wishlist's, or a set's prices: issue #472): what it cost before a change is kept as
+    "was", and a drop in its own currency found by this read as "dropped" (when). The same price read again keeps
+    both as they were, so a sale isn't found again; a dearer price, or one in another currency, is no drop. Returns
+    whether this read found it cheaper."""
+    price, before = new.get("price"), old.get("price")
+    if before and price and (before["amount"], before["currency"]) != (price["amount"], price["currency"]):
+        new["was"] = before
+        new.pop("dropped", None)
+        if price["currency"] == before["currency"] and price["amount"] < before["amount"]:
+            new["dropped"] = when
+            return True
+        return False
+    if old.get("was") and price:
+        new["was"] = old["was"]
+        if old.get("dropped"):
+            new["dropped"] = old["dropped"]
+    return False
+
+
 def clean_product(p) -> dict | None:
     """What a set remembers of one product, checked: its store, id, name, creator, store page and picture, and its
     page elsewhere when it has none on its store (outside_link)."""
@@ -410,6 +433,8 @@ def clean_product(p) -> dict | None:
         price = clean_price(p.get(k))
         if price:
             out[k] = price
+    if out.get("was") and isinstance(p.get("dropped"), str) and _WHEN.fullmatch(p["dropped"]):
+        out["dropped"] = p["dropped"]   # (when a read found it cheaper: issue #472)
     if p.get("adult") is True:   # its store, or whoever shared it, says it's for adults (hoard/adult.py)
         out["adult"] = True
     if shared_tags(p.get("store_tags")):   # its creator's tags, as its store has them (issue #469)
@@ -748,7 +773,9 @@ class SetStore:
             for key, price in prices.items():
                 clean = clean_price(price)
                 if key in s["items"] and key in known and clean:
+                    was = dict(known[key])
                     known[key]["price"] = clean
+                    note_price(known[key], was, when)   # (what it cost before, and a drop: issue #472)
             for key, got in (details or {}).items():
                 if key in s["items"] and key in known and isinstance(got, dict):
                     for field in ("thumbnail", "creator"):
@@ -810,16 +837,11 @@ class SetStore:
                     if k in products:
                         continue
                     old = before.get(k) or {}
-                    if old.get("price") and clean.get("price") and (old["price"]["amount"], old["price"]["currency"]) != \
-                            (clean["price"]["amount"], clean["price"]["currency"]):
-                        clean["was"] = old["price"]
-                        if clean["price"]["currency"] == old["price"]["currency"] and clean["price"]["amount"] < old["price"]["amount"]:
-                            cheaper.append((s["name"], clean["name"], old["price"]["text"], clean["price"]["text"]))
-                            cheaper_items.append({"key": k, "store": clean["store"], "name": clean["name"], "url": clean.get("url"),
-                                                  "thumbnail": clean.get("thumbnail"), "was": old["price"]["text"],
-                                                  "now": clean["price"]["text"], "adult": clean.get("adult") is True})
-                    elif old.get("was") and clean.get("price"):
-                        clean["was"] = old["was"]
+                    if note_price(clean, old, when):   # (cheaper since the last read: for the news, issue #285)
+                        cheaper.append((s["name"], clean["name"], old["price"]["text"], clean["price"]["text"]))
+                        cheaper_items.append({"key": k, "store": clean["store"], "name": clean["name"], "url": clean.get("url"),
+                                              "thumbnail": clean.get("thumbnail"), "was": old["price"]["text"],
+                                              "now": clean["price"]["text"], "adult": clean.get("adult") is True})
                     added += k not in s["items"]
                     keys.append(k)
                     products[k] = clean
