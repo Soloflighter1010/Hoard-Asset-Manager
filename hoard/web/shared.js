@@ -2464,9 +2464,8 @@ function fillSettings() {   // the controls, as the settings are now
   $("#setBetas").checked = !!SETTINGS.beta_updates;
   $("#setBackground").checked = !!SETTINGS.close_to_taskbar;
   $("#backgroundRow").hidden = !DATA.can_background;
-  $("#setNotify").checked = SETTINGS.notify_found !== false;
   fillApprise();
-  $("#notifyRow").hidden = !DATA.can_notify;
+  drawDeviceAlerts();
   showUpdate();
   fillBrowser();
   $("#setRoutine").value = String(SETTINGS.routine_hours ?? 0);
@@ -2893,6 +2892,24 @@ function wireSidebar() {
   setFold(!!UI.side_folded, false);
 }
 
+// What this device can show, as Apprise's choices name them (issue #457): [event, its words, the feature it needs].
+const DEVICE_EVENTS = [["new", "New products the routine check finds"], ["updates", "Updates the routine check finds"],
+  ["prices", "Products on my wishlists that got cheaper", "prices"], ["tasks", "Tasks that finish or fail"],
+  ["routine", "The routine check, when it's done"],
+  ["other", "Other news: a new version of Hoard, files the check of my downloads found changed or missing"]];
+// Notifications on this device (issue #457; ui/DeviceAlerts.svelte): what the system itself shows while Hoard's app
+// runs (no Apprise address needed), samples of them, and Counts only (theirs and Apprise's).
+function drawDeviceAlerts() {
+  const box = $("#deviceAlerts");
+  if (!box || !SETTINGS) return;
+  HoardUI.device.show(box, { canNotify: !!DATA.can_notify, chosen: SETTINGS.device_events || [], countsOnly: !!SETTINGS.notify_counts_only,
+    events: DEVICE_EVENTS.filter(([, , needs]) => !needs || featureOn(needs)).map(([key, label]) => ({ key, label: tr(label) })),
+    save: part => savePart(part), tr,
+    test: async sample => {
+      const r = await apiPost("/api/notify/test", { sample });
+      toast(r.ok && r.data.ok ? tr("Shown. Check that it came.") : tr(r.data.error || "That can't be done."));
+    } });
+}
 // Notifications through Apprise (issues #230, #287): its addresses go to /api/apprise (kept as API keys are, and never
 // shown again: Settings learns each one's service and what tells it apart, and an id to name it by), each tested,
 // changed or removed on its own; what's sent is a setting like any other
@@ -2911,6 +2928,7 @@ function fillApprise() {
     `<button class="ghost sm" data-apprise-do="remove">${esc(tr("Remove"))}</button></span></li>`).join("");
   $("#appriseTest").disabled = $("#appriseForget").hidden = !list.length;
   $("#appriseTest").hidden = list.length < 2;   // (one: its own Send a test)
+  for (const b of document.querySelectorAll("[data-apprise-sample]")) b.hidden = !list.length;   // (issue #457)
   $("#appriseEvents").setAttribute("aria-disabled", String(!list.length));
   const was = list.find(x => x.id === APPRISE_REPLACING);
   if (!was) APPRISE_REPLACING = "";
@@ -3092,6 +3110,14 @@ document.addEventListener("click", e => {
   const b = e.target.closest("#appriseSave, #appriseTest, #appriseForget");
   if (b) appriseAct(b.id);
 });
+document.addEventListener("click", async e => {   // a sample of a kind of news, sent to every address (issue #457)
+  const b = e.target.closest("[data-apprise-sample]");
+  if (!b) return;
+  winNote("settingsPanel", tr("Sending a test..."));
+  const r = await apiPost("/api/apprise/test", { sample: b.dataset.appriseSample });
+  winNote("settingsPanel", "");
+  toast(r.ok && r.data.ok ? tr("Sent. Check that it came.") : (r.data.error || tr("That can't be done.")));
+});
 // The part of the settings a control changes, as it's saved (null for one that isn't saved on its own).
 function settingsPart(el) {
   if (el.dataset.appriseEvent) return { apprise_events: [...document.querySelectorAll("[data-apprise-event]:checked")].map(b => b.dataset.appriseEvent) };
@@ -3113,7 +3139,6 @@ function settingsPart(el) {
     case "setUpdates": return { check_for_updates: el.checked };
     case "setBetas": return { beta_updates: el.checked };
     case "setBackground": return { close_to_taskbar: el.checked };
-    case "setNotify": return { notify_found: el.checked };
     case "setBrowser": return { browser_channel: el.value };
     case "setBrowserPath": return { browser_path: el.value.trim() };
     case "setRoutine": return { routine_hours: Number(el.value) };

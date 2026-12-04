@@ -68,7 +68,10 @@ def _gvariant(s: str) -> str:
 
 
 def _linux(title: str, text: str) -> None:
-    """A Linux desktop notification, through notify-send, or straight to the notification service without it."""
+    """A Linux desktop notification, through notify-send, or straight to the notification service without it. Its
+    text can hold a store's product's name (issue #457), and a notification service may read the text as markup (a
+    link, say): <, > and & are shown as look-alikes that are only letters."""
+    text = text.replace("&", "＆").replace("<", "‹").replace(">", "›")
     if shutil.which("notify-send"):
         _run(["notify-send", "--app-name=Hoard", "--icon=io.github.soloflighter1010.Hoard", "--", title, text])
     else:   # (the Flatpak, and desktops without libnotify's tools): the same, straight to the notification service

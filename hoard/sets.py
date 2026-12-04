@@ -745,7 +745,8 @@ class SetStore:
         read keeps the old one as "was". A name, note, photos or picture you gave a wishlist stay. A list read only
         partly ("partial": a quick refresh, issue #300) keeps the products it didn't reach, after the ones it did. Returns
         {"lists", "added", "cheaper": [(wishlist name, product name, was, now)], "cheaper_items": each of those as
-        {"key", "store", "name", "url", "thumbnail", "was", "now"} (for the news: issue #285)} and the sets after it."""
+        {"key", "store", "name", "url", "thumbnail", "was", "now", "was_amount", "now_amount", "currency"} (for the
+        news: issues #285, #457)} and the sets after it."""
         when = when or time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
         added, cheaper, cheaper_items = 0, [], []
         with _lock:
@@ -783,7 +784,10 @@ class SetStore:
                             cheaper.append((s["name"], clean["name"], old["price"]["text"], clean["price"]["text"]))
                             cheaper_items.append({"key": k, "store": clean["store"], "name": clean["name"], "url": clean.get("url"),
                                                   "thumbnail": clean.get("thumbnail"), "was": old["price"]["text"],
-                                                  "now": clean["price"]["text"], "adult": clean.get("adult") is True})
+                                                  "now": clean["price"]["text"], "adult": clean.get("adult") is True,
+                                                  # (how much less, said in the news: issue #457)
+                                                  "was_amount": old["price"]["amount"], "now_amount": clean["price"]["amount"],
+                                                  "currency": clean["price"]["currency"]})
                     elif old.get("was") and clean.get("price"):
                         clean["was"] = old["was"]
                     added += k not in s["items"]

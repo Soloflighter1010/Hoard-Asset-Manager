@@ -390,7 +390,7 @@ class Jobs:
         self.on_download_done = on_download_done or (lambda: None)
         self.find_choices = None   # how many new products and updates there are to download (the server sets it)
         self.project_runner = None   # Projects' work (hoard/vpm/api.py: the server sets it)
-        self.on_found = None   # the routine check found more to download than before: Hoard's app tells you (hoard/notify.py)
+        self.on_found = None   # the routine check found more to download than before (told as news: _news("found"), #457)
         self.on_news = None    # (kind, what): news for notifications through Apprise (issue #230: hoard/alerts.py)
         self._spec: dict | None = None   # what the running job was started with, to start an automatic one again
         self._made_way = False   # the running automatic job was stopped for one of yours (issue #110)
