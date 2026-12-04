@@ -6523,6 +6523,15 @@ async function importSetFiles(files, also = "") {
   if (said.length) toast(said.join(" "));
   return rest;
 }
+/* Issue #456: files dropped on Hoard's window from a file manager (File Explorer, Finder, Files...) that aren't a
+   set's JSON file or a saved store page (an asset's .zip, a .unitypackage) are offered to Local, each as a product of
+   its own, with its name and its page on a store if you like (HoardUI.localdrop, in Svelte). Hoard keeps its own copy:
+   the files dropped stay where they are. Works from the Library and from Downloads, with or without a sync folder. */
+async function dropToLocal(files) {
+  if (!files.length || !await featureNeeded("local")) return;
+  const added = await HoardUI.localdrop.open({ files, tr, post: apiPost, size: sizeText });
+  if (added) await afterQueuedJob(added, "add-local", () => load(true));   // (closed: nothing was added)
+}
 // Do what a click in Sets and Wishlists says: open a set, select one, or one of its buttons.
 async function setAct(e) {
   const open = e.target.closest("[data-setopen]");

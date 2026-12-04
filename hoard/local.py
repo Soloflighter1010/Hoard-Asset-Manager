@@ -17,11 +17,13 @@ Unity can import it. Records are kept in Local/_manifest.json, as each store's a
 """
 from __future__ import annotations
 
+import contextlib
 import functools
 import hashlib
 import os
 import re
 import secrets
+import shutil
 import stat
 import threading
 from pathlib import Path
@@ -266,6 +268,49 @@ def add(cfg: dict, root: Path, path: str, name: str = "", creator: str = "", not
         build_catalog(cfg, root)
     n = len(rec["files"])
     log(f"Local: added {name} ({n:,} {'file' if n == 1 else 'files'}, {'copied in' if copy else 'listed where it is'})")
+    return rec
+
+
+@_writes
+def add_dropped(cfg: dict, root: Path, staged: Path, filename: str, name: str = "", creator: str = "", note: str = "",
+                page: tuple[str, str] | None = None, catalog: bool = True) -> dict:
+    """Issue #456: a file dropped on Hoard's window, as the page sent it in (hoard/dropped.py's staged copy), added to
+    Local as a product of its own: moved into its folder there (copied only when Local is on another drive), under
+    the file's own name. name: the product's (its file's name without its ending, when it's left empty); page: its
+    page on a store, (store, page). Returns the record; raises ValueError. The staged copy is gone either way."""
+    try:
+        filename = clean_text(filename, 150) or "file"
+        name = clean_text(name, 300) or clean_text(Path(filename).stem, 300) or "Untitled"
+        creator = clean_text(creator, 200) or "You"
+        sdir = local_dir(root)
+        sdir.mkdir(parents=True, exist_ok=True)
+        manifest = Manifest(sdir)
+        key = "local-" + secrets.token_hex(6)
+        rec = manifest.record(key, creator, name)
+        rec.update(name=name, creator=creator, note=clean_text(note, 300) or None, url=None)
+        if page:
+            rec["page_store"], rec["page"] = page
+        dest = rel_to_path(sdir, rec["folder"])
+        dest.mkdir(parents=True, exist_ok=True)
+        target = rel_to_path(dest, filename)
+        if os.path.lexists(target):   # (a new folder, so never: but a file is never put over another)
+            raise ValueError(f"{filename} is there already.")
+        shutil.move(str(staged), str(target))
+        digest = hashlib.sha256()
+        with open(target, "rb") as got:
+            for block in iter(lambda: got.read(1024 * 1024), b""):
+                digest.update(block)
+        st = os.stat(target)
+        rec["files"]["f1"] = {"path": filename, "size": st.st_size, "sha256": digest.hexdigest(), "mtime_ns": st.st_mtime_ns}
+    except (UnsafePath, OSError) as e:
+        raise ValueError(f"{filename} couldn't be added: {getattr(e, 'strerror', None) or e}") from None
+    finally:
+        with contextlib.suppress(OSError):
+            staged.unlink()   # (moved already, unless it couldn't be)
+    manifest.save()
+    if catalog:
+        build_catalog(cfg, root)
+    log(f"Local: added {name} (dropped on Hoard's window)")
     return rec
 
 
