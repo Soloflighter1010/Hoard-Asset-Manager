@@ -186,7 +186,13 @@ class Alerts(IsolatedTestCase):
         record = {"task": "download", "outcome": "partial", "label": "Download Secret Product",
                   "report": {"new_assets": 2, "updated": 1, "failed": 1, "problems": ["Secret Product: gone"]}}
         text = alerts.task_text(record)
-        self.assertEqual(text, "**Download**: partly done (2 new, 1 updated, 1 couldn't be downloaded).")
+        self.assertEqual(text, "**Download**: partly done (2 new, 1 updated, 1 couldn't be downloaded). "
+                               "Open Tasks in Hoard to try again what couldn't be downloaded.", "issue #457: what to do next")
+        self.assertEqual(alerts.task_title(record), "Download partly done", "issue #457: how it went, in its title")
+        self.assertEqual(alerts.task_device(record), ("Download partly done", "2 new, 1 updated, 1 couldn't be downloaded. "
+                                                      "Open Tasks in Hoard to try again what couldn't be downloaded."))
+        self.assertEqual([alerts.task_title({"task": "refresh", "outcome": o}) for o in ("done", "failed", "stopped")],
+                         ["Refresh finished", "Refresh failed", "Refresh stopped"])
         self.assertNotIn("Secret", text, "never a product's name")
         self.assertEqual(alerts.task_text({"task": "check-updates", "outcome": "done", "report": {"updates": 1}}),
                          "**Check for updates**: done (1 product with updates).")
@@ -375,6 +381,63 @@ class AlertsInHoard(IsolatedTestCase):
         self.assertEqual(FakeApprise.sent, [], "tasks aren't ticked: nothing sent")
 
 
+    def test_this_devices_news(self):
+        """Issue #457: news shown on this device by the system itself, while Hoard runs as its app: what's chosen for
+        it, with no Apprise address at all, in the pages' language; each saying in its title what happened; Counts only
+        naming nothing; one notification where the routine check's finds were told already. Chosen in Settings, with
+        a sample of each to see; Send a test sends a sample too."""
+        from hoard import notify
+        shown = []
+        patch = mock.patch.object(notify, "show", lambda text, title=notify.TITLE: shown.append((title, text)) or True)
+        patch.start()
+        self.addCleanup(patch.stop)
+        self.srv._news("found", {"new": 2, "updates": 1})
+        self.assertEqual(shown, [], "not Hoard's app: the system shows nothing")
+        self.srv.can_notify = True
+        self.srv._news("found", {"new": 2, "updates": 1})
+        self.assertEqual(shown, [("Hoard", "Found 2 new products and 1 update. Open Hoard to choose what to download.")],
+                         "as before: the routine check's finds, unless turned off, with no address kept")
+        shown.clear()
+        status, _ = self.call("POST", "/api/settings", {"device_events": ["tasks", "prices", "nonsense", "routine"]})
+        self.assertEqual((status, self.srv.cfg["device_events"], self.srv.cfg["notify_found"]), (200, ["prices", "tasks", "routine"], False))
+        self.assertEqual(self.call("GET", "/api/settings")[1]["device_events"], ["prices", "tasks", "routine"])
+        self.srv._news("found", {"new": 2, "updates": 0})
+        self.srv._news("finished", {"task": "download", "outcome": "partial", "report": {"new_assets": 2, "failed": 1}})
+        fox = {"key": "booth:foxears", "store": "booth", "name": "Fox Ears", "url": "https://booth.pm/en/items/1", "was": "¥1,500",
+               "now": "¥1,200", "was_amount": 1500, "now_amount": 1200, "currency": "JPY"}
+        self.srv._news("cheaper", {"count": 1, "items": [fox]})
+        self.srv._news("finished", {"task": "routine", "outcome": "done", "report": {"routine": {"new": 2, "updates": 0}}})
+        self.assertEqual(shown, [("Download partly done", "2 new, 1 couldn't be downloaded. Open Tasks in Hoard to try again what couldn't be downloaded."),
+                                 ("Fox Ears dropped to ¥1,200", "Was ¥1,500 JPY. Down ¥300 (20%)."),
+                                 ("The routine check", "Found 2 new products. Open Hoard to choose what to download.")],
+                         "what's chosen, each saying what happened (new products aren't chosen: the routine check says them)")
+        shown.clear()
+        self.srv.cfg["device_events"] = ["new", "routine"]
+        self.srv._news("found", {"new": 2, "updates": 0})
+        self.srv._news("finished", {"task": "routine", "outcome": "done", "report": {"routine": {"new": 2, "updates": 0}}})
+        self.assertEqual(len(shown), 1, "told once, not twice")
+        shown.clear()
+        self.assertEqual(self.call("POST", "/api/settings", {"notify_counts_only": True, "device_events": ["prices", "tasks"]})[0], 200)
+        self.srv._news("cheaper", {"count": 1, "items": [fox]})
+        self.assertEqual(shown, [("A product on your wishlists got cheaper", "Open Hoard to see it.")], "Counts only: no name")
+        shown.clear()
+        self.srv.cfg["notify_counts_only"] = False
+        self.srv.cfg["display"] = {**self.srv.cfg.get("display", {}), "language": "ja"}
+        self.srv._news("finished", {"task": "download", "outcome": "failed", "report": {}})
+        self.assertEqual(shown[-1][0], "ダウンロードが失敗しました", "in the pages' language")
+        self.srv.cfg["display"]["language"] = "en"
+        self.assertEqual(self.call("POST", "/api/notify/test", {"sample": "prices"}), (200, {"ok": True}))
+        self.assertEqual(shown[-1], ("Test: Galaxy Fit dropped to $20.13", "Was $20.15 USD. Down $0.02 (0.10%)."))
+        self.srv.can_notify = False
+        self.assertEqual(self.call("POST", "/api/notify/test", {"sample": "partial"})[0], 400, "only Hoard's app")
+        # Send a test, with a sample of a kind of news
+        self.assertEqual(self.call("POST", "/api/apprise", {"urls": "json://example.com/hook"})[0], 200)
+        self.assertEqual(self.call("POST", "/api/apprise/test", {"sample": "partial"}), (200, {"ok": True, "error": None}))
+        self.assertEqual(FakeApprise.sent[-1][1:], ("Test: Download partly done",
+                                                    "**Download**: partly done (3 new, 1 updated, 1 couldn't be downloaded). "
+                                                    "Open Tasks in Hoard to try again what couldn't be downloaded."))
+
+
 class Addresses(IsolatedTestCase):
     """Issues #285, #287: what Settings is shown of an address (never a secret), and how one is sent to."""
 
@@ -404,13 +467,71 @@ class Addresses(IsolatedTestCase):
         self.assertEqual(alerts.rich("tgram://1:a/2", "https://booth.pm/x"), "tgram://1:a/2", "others as they are")
         self.assertEqual(alerts.rich("discord://1/abc", "javascript:alert(1)"), "discord://1/abc?format=markdown&footer=yes&image=yes")
 
-    def test_a_wishlists_cheaper_products_named(self):
-        text, link = alerts.cheaper_text(7, [{"store": "booth", "name": "Fox [Ears]", "url": "https://booth.pm/en/items/1", "was": "¥1,500", "now": "¥1,200"},
-                                             {"store": "booth", "name": "Tail", "url": "https://evil.example/x", "was": "¥900", "now": "¥800"}])
-        self.assertEqual(text.splitlines(), ["**7 products** on your wishlists are cheaper than before.",
-                                             "- [Fox \\[Ears\\]](https://booth.pm/en/items/1): ~~¥1,500~~ **¥1,200**",
-                                             "- Tail: ~~¥900~~ **¥800**", "- and 5 more"])
-        self.assertEqual(link, "https://booth.pm/en/items/1", "only a store's own page")
+    def test_a_wishlists_cheaper_products_at_a_glance(self):
+        """Issues #285, #457: the title says the new price (or how many), each product its old price struck out, its new
+        one and how much less, linked to its store page only; on Discord an embed each with its own picture, large;
+        Counts only names none."""
+        self.assertEqual(alerts.price_change({"was": "$20.15", "now": "$20.13", "was_amount": 20.15, "now_amount": 20.13, "currency": "USD"}),
+                         {"was": "$20.15", "now": "$20.13", "cur": "USD", "down": "$0.02", "pct": "0.10%"}, "the issue's own example")
+        self.assertEqual([alerts.money(like, n) for like, n in (("¥1,500", 300), ("20,13 €", 0.02), ("1.234,56 €", 1000), ("£1,234.50", 1000.5))],
+                         ["¥300", "0,02 €", "1.000,00 €", "£1,000.50"])
+        self.assertEqual(alerts.price_change({"was": "¥1,500", "now": "$9", "was_amount": 1500, "now_amount": 9})["down"], "",
+                         "no amount without one currency")
+        fox = {"store": "booth", "name": "Fox [Ears]", "url": "https://booth.pm/en/items/1", "was": "¥1,500", "now": "¥1,200",
+               "was_amount": 1500, "now_amount": 1200, "currency": "JPY", "picture_url": "https://booth.pximg.net/c/300x300/fox.jpg"}
+        tail = {"store": "booth", "name": "Tail", "url": "https://evil.example/x", "was": "¥900", "now": "¥800",
+                "was_amount": 900, "now_amount": 800, "currency": "JPY"}
+        one = alerts.cheaper_message(1, [fox])
+        self.assertEqual(one["title"], "Fox [Ears] dropped to ¥1,200")
+        self.assertEqual(one["body"].splitlines(), ["[Fox \\[Ears\\]](https://booth.pm/en/items/1)", "~~¥1,500~~ → **¥1,200** JPY",
+                                                    "**↓ Down ¥300 (20%)**"])
+        self.assertEqual(one["device"], ("Fox [Ears] dropped to ¥1,200", "Was ¥1,500 JPY. Down ¥300 (20%)."))
+        (embed,) = one["discord"]["embeds"]
+        self.assertEqual((embed["title"], embed["url"], embed["image"]["url"], embed["color"]),
+                         ("Fox [Ears] dropped to ¥1,200", fox["url"], fox["picture_url"], int("F0B429", 16)))
+        self.assertEqual((one["discord"]["username"], one["discord"]["avatar_url"]), ("Hoard", alerts.HOARD_ICON), "Hoard's own avatar")
+        many = alerts.cheaper_message(7, [fox, tail])
+        self.assertEqual(many["title"], "7 products on your wishlists are cheaper")
+        self.assertEqual(many["body"].splitlines(), ["**7 products** on your wishlists are cheaper than before.",
+                                                     "- [Fox \\[Ears\\]](https://booth.pm/en/items/1): ~~¥1,500~~ → **¥1,200** JPY, ↓ down ¥300 (20%)",
+                                                     "- Tail: ~~¥900~~ → **¥800** JPY, ↓ down ¥100 (11%)", "- and 5 more"])
+        self.assertEqual(many["link"], "https://booth.pm/en/items/1", "only a store's own page")
+        first, second = many["discord"]["embeds"]
+        self.assertEqual((first["image"]["url"], "image" in second, "url" in second), (fox["picture_url"], False, False),
+                         "each its own picture (none: the text alone), and no link that isn't a store's")
+        self.assertEqual(many["discord"]["content"], "**7 products** on your wishlists are cheaper than before.\nAnd 5 more: open Hoard to see them.")
+        private = alerts.cheaper_message(7, [fox, tail], private=True)
+        self.assertEqual((private["title"], private["body"], private["link"], private["discord"]),
+                         ("Cheaper on your wishlists", "**7 products** on your wishlists are cheaper than before.", None, None))
+        self.assertEqual(private["device"], ("7 products on your wishlists got cheaper", "Open Hoard to see them."))
+        self.assertNotIn("Fox", json.dumps(private), "Counts only: no names")
+        self.assertEqual(alerts.plain(many["body"]).splitlines()[1],
+                         "- Fox [Ears] (https://booth.pm/en/items/1): ¥1,500 → ¥1,200 JPY, ↓ down ¥300 (20%)", "plain text")
+
+    def test_a_webhook_gets_fields_of_its_own(self):
+        """Issue #457: a JSON, form or XML webhook is sent the event and its counts as fields (Apprise's :name=value);
+        one set on the address stays; other services are as they were."""
+        self.assertEqual(alerts.structured("json://example.com/hook", {"event": "prices", "count": 3}),
+                         "json://example.com/hook?:event=prices&:count=3")
+        self.assertEqual(alerts.structured("jsons://example.com/hook?:event=mine", {"event": "prices", "count": 3}),
+                         "jsons://example.com/hook?:event=mine&:count=3", "yours stays")
+        self.assertEqual(alerts.structured("tgram://1:a/2", {"event": "prices"}), "tgram://1:a/2")
+        self.assertEqual(alerts.structured("json://example.com/hook", {"Bad Name": 1, "outcome": None}), "json://example.com/hook")
+
+    def test_this_devices_choices(self):
+        """Issue #457: what this device shows: as chosen, or, before that, the routine check's finds unless they were
+        turned off; Counts only is off unless turned on."""
+        self.assertEqual(alerts.device_chosen({}), {"new", "updates"})
+        self.assertEqual(alerts.device_chosen({"notify_found": False}), set())
+        self.assertEqual(alerts.device_chosen({"device_events": ["prices", "nonsense", "tasks"]}), {"prices", "tasks"})
+        self.assertEqual(alerts.device_chosen({"device_events": [], "notify_found": True}), set())
+        self.assertFalse(alerts.counts_only({}))
+        self.assertTrue(alerts.counts_only({"notify_counts_only": True}))
+        test = alerts.sample("prices")
+        self.assertEqual((test["title"], test["device"][0]), ("Test: Galaxy Fit dropped to $20.13", "Test: Galaxy Fit dropped to $20.13"))
+        self.assertEqual(test["device"][1], "Was $20.15 USD. Down $0.02 (0.10%).")
+        self.assertEqual(alerts.sample("partial")["title"], "Test: Download partly done")
+        self.assertIsNone(alerts.sample("nonsense"))
 
 
 @unittest.skipUnless(importlib.util.find_spec("apprise"), "Apprise isn't installed here")
@@ -445,8 +566,9 @@ class RealApprise(IsolatedTestCase):
         self.assertNotIn("SECRET1234", said)
 
     def test_discord_gets_an_embed_and_a_plain_service_text(self):
-        """Issue #285: a stand-in Discord webhook is sent an embed in Hoard's colour, with its title, what happened and
-        the link; a plain webhook gets the same as text."""
+        """Issues #285, #330, #457: a stand-in Discord webhook is sent an embed in Hoard's colour, with its title, what
+        happened and the link, and a plain webhook the same, with the news's fields of its own; cheaper products go to
+        Discord as Hoard's own embeds, each with its picture, large; a service that shows only text gets text."""
         posted, heard = [], []
 
         class Answer:
@@ -469,32 +591,62 @@ class RealApprise(IsolatedTestCase):
         threading.Thread(target=hook.serve_forever, daemon=True).start()
         self.addCleanup(hook.server_close)
         self.addCleanup(hook.shutdown)
-        body, link = alerts.cheaper_text(1, [{"store": "booth", "name": "Fox Ears", "url": "https://booth.pm/en/items/1", "was": "¥1,500", "now": "¥1,200"}])
+        record = {"task": "download", "outcome": "done", "report": {"new_assets": 2}}
         with mock.patch("requests.post", post), mock.patch.object(alerts, "log"):
             said = alerts.deliver(["discord://123456789012345678/WebhookToken_abc", f"json://127.0.0.1:{hook.server_port}/ok"],
-                                  body, title="Cheaper on your wishlists", event="prices", link=link)
+                                  alerts.task_text(record), title=alerts.task_title(record), event="tasks", link=alerts.HOARD_URL,
+                                  fields={"event": "task", "task": "download", "outcome": "done"})
         self.assertIsNone(said)
         (url, payload), = [x for x in posted if "discord" in x[0]]
         payload = payload if isinstance(payload, dict) else json.loads(payload)
         (embed,) = payload["embeds"]
-        self.assertEqual((embed["title"], embed["color"], embed["url"]), ("Cheaper on your wishlists", int("F0B429", 16), link))
-        self.assertIn("Fox Ears", embed["description"])
+        self.assertEqual((embed["title"], embed["color"], embed["url"]), ("Download finished", int("F0B429", 16), alerts.HOARD_URL))
+        self.assertIn("2 new", embed["description"])
         self.assertEqual(embed["author"]["name"], "Hoard")
         self.assertIn("hoard-256.png", embed["thumbnail"]["url"])
-        self.assertEqual(heard[0]["title"], "Cheaper on your wishlists")
-        # issue #330: with a product's picture, the embed shows it itself, and no file is posted under the embed
+        self.assertEqual((heard[0]["title"], heard[0]["event"], heard[0]["task"], heard[0]["outcome"]),
+                         ("Download finished", "task", "download", "done"), "a webhook's fields of its own (issue #457)")
+        # issue #330: with a product's picture, Apprise's embed shows it itself, and no file is posted under the embed
         posted.clear()
         where = "https://booth.pximg.net/c/300x300/fox.jpg"
         with mock.patch("requests.post", post), mock.patch.object(alerts, "log"):
-            self.assertIsNone(alerts.deliver(["discord://123456789012345678/WebhookToken_abc"], body, title="Cheaper on your wishlists",
-                                             event="prices", link=link, picture=(b"\x89PNG\r\n", "image/png"), picture_url=where))
+            self.assertIsNone(alerts.deliver(["discord://123456789012345678/WebhookToken_abc"], "**Fox Ears** is cheaper.",
+                                             title="Cheaper on your wishlists", event="prices", picture=(b"\x89PNG\r\n", "image/png"),
+                                             picture_url=where))
         self.assertEqual(len(posted), 1, "the embed alone: nothing posted beside it")
         payload = posted[0][1] if isinstance(posted[0][1], dict) else json.loads(posted[0][1])
         (embed,) = payload["embeds"]
         self.assertEqual(embed["thumbnail"]["url"], where)
         self.assertIn("hoard-256.png", embed["footer"]["icon_url"], "Hoard's icon stays in the footer")
-        self.assertIn("Fox Ears", embed["description"])
-        self.assertIn("Fox Ears", heard[0]["message"], "a webhook gets it too (as Markdown, which it takes)")
+        # issue #457: cheaper products as Hoard's own embeds (Apprise's template), each with its picture, large
+        fox = {"store": "booth", "name": "Fox Ears", "url": "https://booth.pm/en/items/1", "was": "¥1,500", "now": "¥1,200",
+               "was_amount": 1500, "now_amount": 1200, "currency": "JPY", "picture_url": where}
+        tail = {"store": "booth", "name": "Tail {{app_title}}", "url": "https://booth.pm/en/items/2", "was": "¥900", "now": "¥800",
+                "was_amount": 900, "now_amount": 800, "currency": "JPY"}
+        msg = alerts.cheaper_message(2, [fox, tail])
+        posted.clear()
+        heard.clear()
+        import apprise.plugins.discord as discord_plugin
+        real_open = open
+
+        def windows_open(path, *args, **kw):   # (Apprise opens the payload's file in the computer's own encoding)
+            return real_open(path, *args, **{**kw, "encoding": kw.get("encoding") or "cp1252"})
+        with mock.patch("requests.post", post), mock.patch.object(alerts, "log"), \
+                mock.patch.object(discord_plugin, "open", windows_open, create=True):
+            self.assertIsNone(alerts.deliver(["discord://123456789012345678/WebhookToken_abc", f"json://127.0.0.1:{hook.server_port}/ok"],
+                                             msg["body"], title=msg["title"], event="prices", link=msg["link"],
+                                             picture=(b"\x89PNG\r\n", "image/png"), picture_url=msg["picture_url"],
+                                             discord=msg["discord"], fields={"event": "prices", "count": 2}))
+        (url, payload), = [x for x in posted if "discord" in x[0]]
+        payload = payload if isinstance(payload, dict) else json.loads(payload)
+        self.assertEqual(payload["embeds"], msg["discord"]["embeds"], "as Hoard made them, ¥ and all, on Windows too")
+        self.assertIn("Tail {{app_title}}", json.dumps(payload["embeds"], ensure_ascii=False), "a name's braces aren't filled in")
+        self.assertEqual([e.get("image", {}).get("url") for e in payload["embeds"]], [where, None], "each its own picture")
+        self.assertEqual((payload["username"], payload["avatar_url"]), ("Hoard", alerts.HOARD_ICON))
+        self.assertEqual(payload["content"], "**2 products** on your wishlists are cheaper than before.")
+        self.assertEqual(len([x for x in posted if "discord" in x[0]]), 1, "one message, no file under it")
+        self.assertEqual((heard[0]["title"], heard[0]["event"], heard[0]["count"]), ("2 products on your wishlists are cheaper", "prices", "2"))
+        self.assertFalse(list(Path(tempfile.gettempdir()).glob("hoard-discord-*.json")), "the payload's file is gone after")
         # a service that shows only plain text gets it as text
         sent = []
 
@@ -510,8 +662,8 @@ class RealApprise(IsolatedTestCase):
         import apprise
         with mock.patch.object(apprise.Apprise, "__iter__", lambda self: iter([TextOnly()])), \
                 mock.patch.object(apprise.Apprise, "add", lambda self, u: True), mock.patch.object(alerts, "log"):
-            alerts.deliver(["text://x"], body, title="Cheaper on your wishlists")
-        self.assertEqual(sent[0][0].splitlines()[1], "- Fox Ears (https://booth.pm/en/items/1): ¥1,500 → ¥1,200")
+            alerts.deliver(["text://x"], msg["body"], title=msg["title"])
+        self.assertEqual(sent[0][0].splitlines()[1], "- Fox Ears (https://booth.pm/en/items/1): ¥1,500 → ¥1,200 JPY, ↓ down ¥300 (20%)")
         self.assertNotIn("**", sent[0][0])
 
     def test_built_addresses_are_ones_apprise_takes(self):

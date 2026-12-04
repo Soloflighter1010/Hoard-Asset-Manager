@@ -25,14 +25,27 @@ class Notify(IsolatedTestCase):
                          "업데이트 3개를 찾았어요. Hoard를 열어 다운로드할 것을 고르세요.")
         self.assertEqual(notify.found_text({"new": 1, "updates": 0}, "fr"), "Found 1 new product. Open Hoard to choose what to download.")
 
-    def sent(self, platform, which=lambda name: "/usr/bin/" + name):
+    def sent(self, platform, which=lambda name: "/usr/bin/" + name, text="Found 'it'; $(rm -rf ~)"):
         """The command each system is sent, run straight away rather than in the background."""
         runs = []
         with mock.patch.object(notify.sys, "platform", platform), mock.patch.object(notify.shutil, "which", which), \
                 mock.patch.object(notify.subprocess, "run", lambda args, **k: runs.append((args, k))), \
                 mock.patch.object(notify.threading, "Thread", lambda target, args, **k: mock.Mock(start=lambda: target(*args))):
-            shown = notify.show("Found 'it'; $(rm -rf ~)", "Hoard")
+            shown = notify.show(text, "Hoard")
         return shown, runs
+
+    def test_a_name_is_never_markup_on_linux(self):
+        """Issue #457: a store's product's name can be in the text, and a Linux notification service may read it as
+        markup (a link): <, > and & are shown as look-alikes."""
+        name = 'Fox <a href="https://evil.example">Ears</a> & Tail dropped to $5.'
+        for which in (lambda name: "/usr/bin/" + name, lambda name: "/usr/bin/gdbus" if name == "gdbus" else None):
+            shown, [(args, k)] = self.sent("linux", which, name)
+            said = " ".join(args)
+            self.assertNotIn("<", said)
+            self.assertNotIn("&", said)
+            self.assertIn("Fox ‹a href=", said)
+        shown, [(args, k)] = self.sent("darwin", text=name)
+        self.assertEqual(args[-1], name, "elsewhere it's text as it is")
 
     def test_the_text_is_an_argument_never_a_script(self):
         shown, [(args, k)] = self.sent("darwin")

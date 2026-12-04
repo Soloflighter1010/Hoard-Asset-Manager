@@ -263,6 +263,8 @@ def public_settings(cfg: dict) -> dict:
         "beta_updates": bool(cfg.get("beta_updates")),
         "close_to_taskbar": bool(cfg.get("close_to_taskbar", True)),
         "notify_found": cfg.get("notify_found", True) is not False,
+        # issue #457: what this device shows as the system's own notifications, and whether they all say counts alone
+        "device_events": [e for e in alerts.EVENTS if e in alerts.device_chosen(cfg)], "notify_counts_only": alerts.counts_only(cfg),
         # notifications through Apprise (issue #230): how many addresses are kept (never the addresses), and what's sent
         "apprise": {"available": alerts.available(), "kept": alerts.kept(cfg), "addresses": alerts.described(cfg),
                     "events": sorted(alerts.chosen(cfg))},
@@ -338,6 +340,12 @@ def apply_settings(cfg: dict, body: dict) -> dict:
         change["close_to_taskbar"] = bool(body["close_to_taskbar"])
     if "notify_found" in body:
         change["notify_found"] = bool(body["notify_found"])
+    if "device_events" in body:   # issue #457: what this device shows (notify_found kept as it says, for older versions)
+        events = body["device_events"] if isinstance(body["device_events"], list) else []
+        change["device_events"] = [e for e in alerts.EVENTS if e in events]
+        change["notify_found"] = bool({"new", "updates"} & set(change["device_events"]))
+    if "notify_counts_only" in body:
+        change["notify_counts_only"] = body["notify_counts_only"] is True
     if "apprise_events" in body:   # issue #230: what's sent through Apprise (the addresses go to /api/apprise)
         events = body["apprise_events"] if isinstance(body["apprise_events"], list) else []
         change["apprise_events"] = [e for e in alerts.EVENTS if e in events]
@@ -536,9 +544,7 @@ class AppServer(TLSServerMixin, ThreadingHTTPServer):
         self.updates.scheduler = self.scheduler
         # news, sent through Apprise as you chose (issue #230): counts, never a product's name
         self.jobs.on_news = self.project_jobs.on_news = self.side_jobs.on_news = self._news
-        self.updates.on_available = lambda version: alerts.send(
-            self.cfg, "other", f"**Hoard {version}** is available. Open Hoard to update.", title="A new version of Hoard",
-            link=f"{alerts.HOARD_URL}/releases")
+        self.updates.on_available = self._new_version
         self.schedule = Schedule(cfg, self.jobs)
         previous.set_keep(keep_previous(cfg))
         # What it needs (hoard/needs.py): every downloaded package read once, in the background (started by serve())
@@ -843,13 +849,31 @@ class AppServer(TLSServerMixin, ThreadingHTTPServer):
             pass
         return [{**f, "products": counts.get(f["n"], 0)} for f in libraries.view(self.cfg)]
 
+    def _device(self, event: str, title: str, text: str) -> bool:
+        """Issue #457: news shown on this device by the system itself (hoard/notify.py), while Hoard runs as its app,
+        for what you chose to see here (alerts.device_chosen): no Apprise address needed. True when it was shown."""
+        if not self.can_notify or event not in alerts.device_chosen(self.cfg) or not feature_on(self.cfg, "notifications"):
+            return False
+        if event == "prices" and not feature_on(self.cfg, "prices"):
+            return False
+        from . import notify
+        return notify.show(text, title)
+
     def _news(self, kind: str, what) -> None:
-        """Issue #230: news from the tasks, sent through Apprise as you chose (hoard/alerts.py): how many, never names."""
+        """Issues #230, #457: news from the tasks, as you chose: sent through Apprise (hoard/alerts.py), and shown on
+        this device by the system. Each says what happened in its title; how many, never a library product's name
+        (a wishlist's cheaper products are a store's, named unless you chose Counts only)."""
+        lang, private = i18n.language(self.cfg, self.accept_language), alerts.counts_only(self.cfg)
         if kind == "found":
             for event, title in (("new", "New products to download"), ("updates", "Updates to download")):
                 text = alerts.found_text(what, event)
                 if text:
-                    alerts.send(self.cfg, event, text, title=title)
+                    alerts.send(self.cfg, event, text, title=title, fields={"event": event, "count": what.get(event)})
+            told = {e: (what.get(e) or 0) if e in alerts.device_chosen(self.cfg) else 0 for e in ("new", "updates")}
+            if any(told.values()):   # (one notification for both, as the routine check's always was)
+                from . import notify
+                if self._device("new" if told["new"] else "updates", notify.TITLE, notify.found_text(told, lang)):
+                    self._found_shown = (what.get("new") or 0, what.get("updates") or 0)   # (the routine check's, said)
         elif kind == "cheaper":   # (issue #285: a wishlist's products, which are a store's, with their picture and link)
             count, items = (what.get("count", 0), what.get("items") or []) if isinstance(what, dict) else (what, [])
             marks = MarkStore().view()
@@ -861,25 +885,51 @@ class AppServer(TLSServerMixin, ThreadingHTTPServer):
                 count, items = max(0, count - (len(items) - len(kept))), kept
                 if not count:
                     return
-            items = items[:10]
-            text, link = alerts.cheaper_text(count, items)
-            first = next((i for i in items if i.get("thumbnail") and i.get("store") in STORES), None)
-            pic_url = sets.product_picture(first["store"], first["thumbnail"]) if first else None
-            picture = (lambda: fetch_picture(pic_url, STORES[first["store"]]["referer"])) if pic_url else None   # (fetched as it's sent)
-            alerts.send(self.cfg, "prices", text, title="Cheaper on your wishlists", link=link, picture=picture,
-                        picture_url=pic_url)   # (a Discord embed shows it from the store itself: issue #330)
+            items = [{**i, "picture_url": sets.product_picture(i["store"], i["thumbnail"])
+                      if i.get("thumbnail") and i.get("store") in STORES else None} for i in items[:10]]
+            msg = alerts.cheaper_message(count, items, private, lang)
+            first = next((i for i in items if i.get("picture_url")), None) if not private else None
+            picture = (lambda: fetch_picture(first["picture_url"], STORES[first["store"]]["referer"])) if first else None   # (fetched as it's sent)
+            alerts.send(self.cfg, "prices", msg["body"], title=msg["title"], link=msg["link"], picture=picture,
+                        picture_url=msg["picture_url"], discord=msg["discord"],   # (Discord: an embed for each, issue #457)
+                        fields={"event": "prices", "count": count})
+            self._device("prices", *msg["device"])
         elif kind == "checked":
             parts = [alerts.plural(what[k], f"file {k}", f"files {k}") for k in ("changed", "missing") if what.get(k)]
             alerts.send(self.cfg, "other", f"The check of your downloads found **{' and '.join(parts)}**. "
-                                           "Open Hoard to see what it found.", title="The check of your downloads")
+                                           "Open Hoard to see what it found.", title="The check of your downloads",
+                        fields={"event": "checked", "changed": what.get("changed") or 0, "missing": what.get("missing") or 0})
+            self._device("other", i18n.say(lang, "The check of your downloads"),
+                         i18n.say(lang, "{0} files changed and {1} missing. Open Hoard to see what it found.",
+                                  f"{what.get('changed') or 0:,}", f"{what.get('missing') or 0:,}"))
         elif kind == "finished" and what.get("task") == "routine":
             counts = (what.get("report") or {}).get("routine") or {}
+            failed = what.get("outcome") == "failed"
             found = [alerts.plural(counts[k], one) for k, one in (("new", "new product"), ("updates", "update")) if counts.get(k)]
-            alerts.send(self.cfg, "routine", "The routine check **failed**." if what.get("outcome") == "failed" else
+            alerts.send(self.cfg, "routine", "The routine check **failed**." if failed else
                         f"The routine check found **{' and '.join(found)}**." if found else "The routine check found nothing new.",
-                        title="The routine check")
+                        title="The routine check failed" if failed else "The routine check found something" if found
+                        else "The routine check found nothing new",
+                        fields={"event": "routine", "outcome": what.get("outcome"), "new": counts.get("new") or 0,
+                                "updates": counts.get("updates") or 0})
+            told = bool(found) and getattr(self, "_found_shown", None) == (counts.get("new") or 0, counts.get("updates") or 0)
+            self._found_shown = None
+            if not told:   # (what it found was shown already, as its own news: one notification, not two)
+                from . import notify
+                self._device("routine", i18n.say(lang, "The routine check"),
+                             i18n.say(lang, "The routine check failed.") if failed else
+                             notify.found_text(counts, lang) if found else i18n.say(lang, "The routine check found nothing new."))
         elif kind == "finished" and what.get("task") not in ("list-files",):
-            alerts.send(self.cfg, "tasks", alerts.task_text(what), title="A task finished")
+            alerts.send(self.cfg, "tasks", alerts.task_text(what), title=alerts.task_title(what),
+                        fields={"event": "task", "task": what.get("task"), "outcome": what.get("outcome") or "done"})
+            self._device("tasks", *alerts.task_device(what, lang))
+
+    def _new_version(self, version: str) -> None:
+        """A new version of Hoard is out: news, as you chose (issue #230), through Apprise and on this device (#457)."""
+        alerts.send(self.cfg, "other", f"**Hoard {version}** is available. Open Hoard to update.", title=f"Hoard {version} is available",
+                    link=f"{alerts.HOARD_URL}/releases", fields={"event": "version", "version": version})
+        lang = i18n.language(self.cfg, self.accept_language)
+        self._device("other", i18n.say(lang, "Hoard {0} is available", version), i18n.say(lang, "Open Hoard to update."))
 
     def index(self, rescan: bool = False, stale_ok: bool = False) -> dict:
         """What's on disk, rebuilt from the records on the first call, after a download, and on every rescan.
