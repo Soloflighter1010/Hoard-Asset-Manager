@@ -270,7 +270,10 @@ already in your library show as yours.
   page isn't read from 5.2.1.)
 - Each time a wishlist is read again, it holds what the store's list does now, and a product whose price changed
   shows the new price with the old one struck through; one that's cheaper than before is marked (an arrow down,
-  in gold), and one that costs more has an arrow up, and **Tasks** lists the cheaper ones. A name, note or picture you gave a wishlist stays.
+  in gold), and one that costs more has an arrow up, and **Tasks** lists the cheaper ones. A product a read finds
+  cheaper is a **New deal** for a week, and the new deals come first among what isn't yours yet (the latest found
+  first; the rest in the page's sort), in a wishlist and in a set whose prices Hoard reads. The same sale read again
+  isn't a new deal again, and neither is a price in another currency. A name, note or picture you gave a wishlist stays.
 - **Read it again** and **Quick refresh** (5.2), on a wishlist read from a store, read that store's lists again:
   **Read it again** all of them, and **Quick refresh** only the start of this one (its first 2 pages, or its first
   50 products, whichever is fewer), keeping what it doesn't reach, and leaving the store's other lists as they are.

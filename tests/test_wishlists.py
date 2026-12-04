@@ -109,6 +109,41 @@ class Kept(IsolatedTestCase):
 
 
 @unittest.skipUnless(BROWSER, "needs Playwright's Chromium (python -m playwright install chromium)")
+class NewDeals(IsolatedTestCase):
+    """Issue #472: a read that finds a product cheaper (in its own currency) says when; the same sale read again keeps
+    that, so it isn't a new deal again; dearer, or in another currency, is no deal. A set's prices too."""
+
+    def setUp(self):
+        self.store = sets.SetStore(Path(tempfile.mkdtemp()) / "sets.json")
+
+    def read(self, when, *prices):
+        """The list read at when, with Fox Hoodie and Tail Bow at these prices; its products, and what was cheaper."""
+        got = self.store.put_wishlists([{"store": "booth", "list": "Loved items", "products": [
+            product("Fox Hoodie", prices[0]), product("Tail Bow", prices[1])]}], when)
+        w = got["sets"][0]
+        return {p["name"]: p for p in w["products"].values()}, [c[1] for c in got["cheaper"]]
+
+    def test_when_it_was_found_cheaper(self):
+        self.read("2026-12-01T10:00:00Z", "1,200 JPY", "800 JPY")
+        now, cheaper = self.read("2026-12-02T10:00:00Z", "900 JPY", "800 JPY")
+        self.assertEqual(cheaper, ["Fox Hoodie"])
+        self.assertEqual(now["Fox Hoodie"]["dropped"], "2026-12-02T10:00:00Z")
+        self.assertNotIn("dropped", now["Tail Bow"], "an item with no change")
+        now, cheaper = self.read("2026-12-03T10:00:00Z", "900 JPY", "800 JPY")
+        self.assertEqual((cheaper, now["Fox Hoodie"]["dropped"]), ([], "2026-12-02T10:00:00Z"), "the same sale: not found again")
+        now, _ = self.read("2026-12-04T10:00:00Z", "1,000 JPY", "8 USD")
+        self.assertNotIn("dropped", now["Fox Hoodie"], "dearer since: no deal")
+        self.assertNotIn("dropped", now["Tail Bow"], "another currency: no deal")
+
+    def test_a_sets_prices_too(self):
+        made = self.store.change({"action": "create", "name": "Outfit", "items": ["booth:hat"]},
+                                 lambda key: {"store": "booth", "name": "Hat", "url": "https://booth.pm/ja/items/9"})["made"]
+        self.store.put_prices(made, {"booth:hat": {"text": "¥500", "amount": 500, "currency": "JPY"}}, "2026-12-01T10:00:00Z")
+        self.store.put_prices(made, {"booth:hat": {"text": "¥300", "amount": 300, "currency": "JPY"}}, "2026-12-02T10:00:00Z")
+        hat = self.store.load()["sets"][0]["products"]["booth:hat"]
+        self.assertEqual((hat["was"]["amount"], hat["price"]["amount"], hat["dropped"]), (500.0, 300.0, "2026-12-02T10:00:00Z"))
+
+
 class JinxxyElsewhere(IsolatedTestCase):
     """A Jinxxy list can send you to a product on a site that isn't one of the stores: it keeps that page as its link,
     instead of showing No store link; one on a store Hoard knows is that store's, as before."""
@@ -411,6 +446,47 @@ class InHoard(IsolatedTestCase):
                 return json.loads(r.read())
         except urllib.error.HTTPError as e:
             return {"status": e.code, **json.loads(e.read() or b"{}")}
+
+    def test_new_deals_first(self):
+        """Issue #472: a wishlist's new deals (found cheaper this week) first, the latest first, each said to be one; the
+        rest as they were, in the page's sort: an older sale, one with no earlier price, one unchanged. With a word to find
+        typed, the same order of what's left."""
+        import datetime
+        from playwright.sync_api import sync_playwright
+        days = lambda n: (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=n)).strftime("%Y-%m-%dT%H:%M:%SZ")  # noqa: E731
+        store = sets.SetStore()
+        names = ["Plain Scarf", "Old Sale Hat", "Fresh Deal Tail", "No Price Before", "Newest Deal Ears"]
+        before = [product(n, "1,000 JPY") for n in names[:4]] + [product(names[4], "1,000 JPY")]
+        store.put_wishlists([{"store": "booth", "list": "Deals", "products": before}], days(20))
+        store.put_wishlists([{"store": "booth", "list": "Deals", "products": [
+            product("Plain Scarf", "1,000 JPY"), product("Old Sale Hat", "700 JPY"), product("Fresh Deal Tail", "1,000 JPY"),
+            product("No Price Before", "500 JPY"), product("Newest Deal Ears", "1,000 JPY")]}], days(10))
+        store.put_wishlists([{"store": "booth", "list": "Deals", "products": [
+            product("Plain Scarf", "1,000 JPY"), product("Old Sale Hat", "700 JPY"), product("Fresh Deal Tail", "800 JPY"),
+            product("No Price Before", "500 JPY"), product("Newest Deal Ears", "1,000 JPY")]}], days(3))
+        made = store.put_wishlists([{"store": "booth", "list": "Deals", "products": [
+            product("Plain Scarf", "1,000 JPY"), product("Old Sale Hat", "700 JPY"), product("Fresh Deal Tail", "800 JPY"),
+            product("No Price Before", "500 JPY"), product("Newest Deal Ears", "600 JPY")]}], days(1))["sets"][0]["id"]
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch()
+            page = browser.new_page(viewport={"width": 1280, "height": 900})
+            errors = []
+            page.on("pageerror", lambda e: errors.append(str(e)))
+            page.goto(self.srv.entry_url())
+            page.wait_for_function("() => localStorage.getItem('hoard-key')")
+            page.goto(self.srv.entry_url().split("/#")[0] + f"/#store=Sets&set={made}")
+            page.locator(".wishgroup .slot.ext").first.wait_for()
+            order = lambda: [t.split("\n")[0] for t in page.locator('.wishgroup[data-fold="wish-buy"] .slot.ext .nm-t').all_inner_texts()]  # noqa: E731
+            self.assertEqual(order(), ["Newest Deal Ears", "Fresh Deal Tail", "No Price Before", "Old Sale Hat", "Plain Scarf"],
+                             "the deals, then the rest in the page's sort (by name)")
+            self.assertEqual(page.locator(".deal-new").count(), 2)
+            page.fill("#q", "deal")   # (a word to find: what's left, in the same order)
+            page.wait_for_function("() => document.querySelectorAll('.wishgroup[data-fold=\"wish-buy\"] .slot.ext').length === 2")
+            self.assertEqual(order(), ["Newest Deal Ears", "Fresh Deal Tail"])
+            browser.close()
+        self.assertEqual(errors, [])
+        w = store.load()["sets"][0]
+        self.assertEqual([w["products"][k]["name"] for k in w["items"]], names, "the list's own order is kept")
 
     def test_import_and_show(self):
         got = self.api("/api/wishlists/import", {"files": [{"filename": n, "content": c} for n, c in saved("booth.html", "gumroad.html")]
