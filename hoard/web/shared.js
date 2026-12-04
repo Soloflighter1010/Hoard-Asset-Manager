@@ -4809,7 +4809,7 @@ async function pjWatch() {
       pjShowJob();
       if (!j.running && !(j.queue || []).length) break;
       changed = true;
-      await new Promise(res => setTimeout(res, 1500));
+      await new Promise(res => setTimeout(res, 500));   // (a short task's end seen soon after it: issue #476)
     }
   } catch (e) { /* the next look shows it */ }
   PJ.watching = false;

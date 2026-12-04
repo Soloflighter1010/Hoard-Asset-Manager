@@ -162,11 +162,15 @@ def build_index(root: Path, catalog: list[dict], libraries: list[Path] | None = 
         if folder is None:  # a folder that would lead outside the downloads isn't shown
             continue
         files, total, missing, newest = [], 0, 0, 0.0
+        try:   # (resolved once, not again for each file: issue #476; safe_join does it itself if this can't)
+            inside = folder.resolve() if e.get("files") and not not_here else None
+        except (OSError, ValueError):
+            inside = None
         if not_here:   # each of its files as it was recorded, none of them looked at
             files = [{"path": rel, "size": None, "missing": True} for rel in e.get("files", [])]
         for rel in [] if not_here else e.get("files", []):
             try:
-                target = safe_join(folder, rel)
+                target = safe_join(folder, rel, inside)
                 if target is None:
                     continue
                 st = target.stat()
