@@ -198,3 +198,10 @@ crypto wallet phrase, and Hoard never asks for one.
 Hoard saves every product picture after each refresh, so your whole library, its search and its pictures work
 without a connection. Refreshing, signing in, downloading and store links need one. Turn picture saving off in
 [Settings](Settings) if you'd rather not keep them.
+
+The pictures of the products in your sets and wishlists are saved the same way, including products you don't own and
+lists you've never opened. Hoard saves them when a set or wishlist is imported, read from your stores, or given more
+products by link, and once each time you first open Sets, for lists from before. Each picture is saved once, whichever
+lists it's in. One that can't be had (you're offline, or the store has taken it down) is left out, and tried again
+next time. Products marked 18+ and hidden products are shown as they are everywhere else: blurred, or kept out of
+view while Hidden is locked.
