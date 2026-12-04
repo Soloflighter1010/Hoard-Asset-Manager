@@ -40,11 +40,13 @@ class Adapter:
         from . import policy
         return policy.online(self.key)
 
-    def _reach(self) -> None:
-        """Refuse any operation on a retired store, saying why (stores/policy.py), before anything is opened."""
-        if not self.online:
-            from . import policy
-            raise RetiredStore(policy.why(self.key))
+    def _reach(self, capability: str | None = None) -> None:
+        """Refuse an operation Hoard may not do with this store now, saying why, before anything is opened: a retired
+        store's (stores/policy.py), or, for a capability, one the signed policy switched off (capability_policy.py)."""
+        from . import policy
+        reason = policy.why_not(self.key, capability)
+        if reason:
+            raise RetiredStore(reason)
 
     @property
     def capabilities(self) -> dict[str, bool]:
@@ -53,9 +55,11 @@ class Adapter:
         if not self.online:
             return {k: False for k in ("library", "quick", "wishlists", "saved_pages", "list_files", "download_file",
                                        "check_updates")}
-        return {"library": True, "quick": True, "wishlists": self.wishlists,
-                "saved_pages": self.saved_pages, "list_files": self.downloads,
-                "download_file": self.downloads, "check_updates": self.downloads}
+        from . import policy   # (and what the signed policy has switched off for now: capability_policy.py)
+        on = {cap: policy.allowed(self.key, cap) for cap in ("inventory_sync", "wishlist_sync", "downloads")}
+        return {"library": on["inventory_sync"], "quick": on["inventory_sync"], "wishlists": self.wishlists and on["wishlist_sync"],
+                "saved_pages": self.saved_pages, "list_files": self.downloads and on["downloads"],
+                "download_file": self.downloads and on["downloads"], "check_updates": self.downloads and on["downloads"]}
 
     def limits(self, cfg: dict) -> dict:
         """The configured request spacing and the store's published upper bound, if known."""
@@ -83,7 +87,7 @@ class Adapter:
 
     def read_library(self, ctx, cfg: dict, progress, *, quick: bool = False) -> list[dict]:
         """Read purchases in full, or only the start; preserve reader hand-back fields in cfg."""
-        self._reach()
+        self._reach("inventory_sync")
         if quick:
             cfg["_quick"] = True
         return self._call("library", getattr(lib, "fetch_" + self.key), ctx, cfg, progress,
@@ -92,7 +96,7 @@ class Adapter:
 
     def read_wishlists(self, ctx, cfg: dict, progress, *, quick: bool = False) -> list[dict]:
         """Read supported wishlists, preserving each list's partial marker during Quick refresh."""
-        self._reach()
+        self._reach("wishlist_sync")
         if not self.wishlists:
             raise UnsupportedOperation(f"{self.label} wishlists aren't supported")
         if quick:
@@ -101,7 +105,7 @@ class Adapter:
 
     def transfer(self, cfg: dict, root, args, report) -> None:
         """Run the shared engine's chosen-file selection in download, list or check mode."""
-        self._reach()
+        self._reach("downloads")
         if not self.downloads:
             raise UnsupportedOperation(f"{self.label} lists purchases; download from its website")
         operation = "list_files" if getattr(args, "listing", False) else "check_updates" if args.dry_run else "download_file"
@@ -152,7 +156,7 @@ class Adapter:
 
     def login_pages(self, cfg: dict) -> list[str]:
         """Return the store-specific sign-in pages, or its standard login page."""
-        self._reach()
+        self._reach("authentication")
         from . import modules
         reader = getattr(modules()[self.key], "login_pages", None)
         return reader(cfg) if reader else [lib.STORES[self.key]["login"]]
