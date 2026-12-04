@@ -209,6 +209,35 @@ def _vpm_post(self, path: str, body: dict):
             listing.add(str(app.Path(where)))
             app.vpm_log.info(f"Added {app.Path(where).name} to the list ({app.Path(where)})")
             return self._json({"ok": True})
+        if path == "/api/vpm/find-projects":   # issue #477: the projects in a folder of them, to add at once
+            try:
+                return self._json({"ok": True, **listing.find_projects(app.Path(str(body.get("path") or "")[:2000]))})
+            except ValueError as e:
+                return self._json({"error": str(e)}, 400)
+        if path == "/api/vpm/add-projects":   # issue #477: several at once, each on its own; listed once, together
+            given = body.get("paths")
+            if not isinstance(given, list) or not given or len(given) > 500:
+                return self._json({"error": "Choose the projects to add."}, 400)
+            seen = listing.listed_keys()
+            added, already, failed = [], [], []
+            for raw in given:
+                where = app.Path(str(raw or "")[:2000])
+                try:
+                    if not where.is_absolute() or not where.is_dir():
+                        failed.append({"path": str(where), "why": "That folder isn't there."})
+                    elif not is_project(where):
+                        failed.append({"path": str(where), "why": "That folder isn't a Unity project."})
+                    elif listing.path_key(str(where)) in seen:
+                        already.append(str(where))
+                    else:
+                        added.append(str(where))
+                        seen.add(listing.path_key(str(where)))
+                except OSError as e:
+                    failed.append({"path": str(where), "why": f"It can't be read: {e.strerror or e}."})
+            if added:
+                listing.add_many(added)
+                app.vpm_log.info(f"Added {len(added)} projects to the list: " + ", ".join(app.Path(p).name for p in added))
+            return self._json({"ok": True, "added": added, "already": already, "failed": failed})
         if path == "/api/vpm/remove-project":
             where = srv.vpm.listed(body.get("path"))
             ok = listing.remove(where)
@@ -357,7 +386,7 @@ def get_api_vpm(self, path, body, query):
 
 
 def post_api_vpm_preview(self, path, body, query):
-    """POST /api/vpm/preview, /api/vpm/apply, /api/vpm/create, /api/vpm/preload, /api/vpm/backup, /api/vpm/refresh, /api/vpm/open, /api/vpm/add-project, /api/vpm/remove-project, /api/vpm/favorite, /api/vpm/organize, /api/vpm/rename, /api/vpm/git/init, /api/vpm/git/ignore, /api/vpm/git/stage, /api/vpm/git/unstage, /api/vpm/git/commit, /api/vpm/git/identity, /api/vpm/git/remote, /api/vpm/git/branch, /api/vpm/git/abort, /api/vpm/git/open-app, /api/vpm/git/app, /api/vpm/git/sync, /api/vpm/git/clone, /api/vpm/git/trust, /api/vpm/repos/add, /api/vpm/repos/remove, /api/vpm/settings, /api/vpm/check-name, /api/vpm/presets, /api/vpm/open-folder, /api/vpm/backups, /api/vpm/backups/settings, /api/vpm/backups/delete, /api/vpm/backups/move, /api/vpm/backups/show, /api/vpm/from-backup, /api/vpm/take-out, /api/vpm/delete-project. Projects (hoard/vpm)"""
+    """POST /api/vpm/preview, /api/vpm/apply, /api/vpm/create, /api/vpm/preload, /api/vpm/backup, /api/vpm/refresh, /api/vpm/open, /api/vpm/add-project, /api/vpm/find-projects, /api/vpm/add-projects, /api/vpm/remove-project, /api/vpm/favorite, /api/vpm/organize, /api/vpm/rename, /api/vpm/git/init, /api/vpm/git/ignore, /api/vpm/git/stage, /api/vpm/git/unstage, /api/vpm/git/commit, /api/vpm/git/identity, /api/vpm/git/remote, /api/vpm/git/branch, /api/vpm/git/abort, /api/vpm/git/open-app, /api/vpm/git/app, /api/vpm/git/sync, /api/vpm/git/clone, /api/vpm/git/trust, /api/vpm/repos/add, /api/vpm/repos/remove, /api/vpm/settings, /api/vpm/check-name, /api/vpm/presets, /api/vpm/open-folder, /api/vpm/backups, /api/vpm/backups/settings, /api/vpm/backups/delete, /api/vpm/backups/move, /api/vpm/backups/show, /api/vpm/from-backup, /api/vpm/take-out, /api/vpm/delete-project. Projects (hoard/vpm)"""
     srv = self.server
     u = app.urlparse(self.path)
     return self._vpm_logged(path, self._vpm_post, body)
@@ -397,6 +426,8 @@ ROUTES = [
     Route('POST', '/api/vpm/refresh', post_api_vpm_preview, changes=True, auth='key', image_key=False, max_body=1048576, request=(), response='object'),
     Route('POST', '/api/vpm/open', post_api_vpm_preview, changes=True, auth='key', image_key=False, max_body=1048576, request=(), response='object'),
     Route('POST', '/api/vpm/add-project', post_api_vpm_preview, changes=True, auth='key', image_key=False, max_body=1048576, request=(), response='object'),
+    Route('POST', '/api/vpm/find-projects', post_api_vpm_preview, changes=False, auth='key', image_key=False, max_body=65536, request=(), response='object'),
+    Route('POST', '/api/vpm/add-projects', post_api_vpm_preview, changes=True, auth='key', image_key=False, max_body=1048576, request=(), response='object'),
     Route('POST', '/api/vpm/remove-project', post_api_vpm_preview, changes=True, auth='key', image_key=False, max_body=1048576, request=(), response='object'),
     Route('POST', '/api/vpm/favorite', post_api_vpm_preview, changes=True, auth='key', image_key=False, max_body=1048576, request=(), response='object'),
     Route('POST', '/api/vpm/organize', post_api_vpm_preview, changes=True, auth='key', image_key=False, max_body=1048576, request=(), response='object'),

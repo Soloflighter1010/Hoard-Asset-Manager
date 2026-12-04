@@ -1859,7 +1859,9 @@ viewListen("downloads", detail, "click", e => {
 });
 viewListen("downloads", $("#scrim"), "click", closeDetail);
 // Files brought in from outside the window (issue #417): a set's or wishlist's JSON file comes in as one, as it does
-// in the Library; saved store pages are imported there, so they're left alone here, and it says so
+// in the Library; saved store pages are imported there, so they're left alone here, and it says so. Files without
+// any are your own (an asset's .zip, a .unitypackage): offered to Local (issue #456); a folder of them is added with
+// Add your own.
 let dropDepth = 0;
 // Whether a drag is of files from outside the window (never a product or project dragged in Hoard).
 const fromOutside = e => !DRAG.what && e.dataTransfer.types.includes("Files");
@@ -1869,8 +1871,11 @@ viewListen("downloads", document, "dragover", e => { if (fromOutside(e)) e.preve
 viewListen("downloads", document, "drop", e => {
   if (DRAG.what || !e.dataTransfer.files.length) return;
   e.preventDefault(); dropDepth = 0; $("#drop").hidden = true;
-  importSetFiles([...e.dataTransfer.files],
-                 tr("Downloads takes a set's or wishlist's JSON file. Saved store pages are imported in the Library: drop them there."));
+  const files = [...e.dataTransfer.files], pages = files.some(f => /\.(mhtml|mht|html|htm)$/i.test(f.name));
+  const folders = [...e.dataTransfer.items].some(i => i.webkitGetAsEntry && (i.webkitGetAsEntry() || {}).isDirectory);
+  importSetFiles(files, pages ? tr("Saved store pages are imported in the Library: drop them there.")
+                       : folders ? tr("To add a folder of your own, choose Add your own in Local, and choose the folder.") : "")
+    .then(rest => { if (!pages && !folders) dropToLocal(rest); });
 });
 viewListen("downloads", document, "keydown", e => {
   const typing = /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName);

@@ -152,6 +152,37 @@ class ProjectsPanel(IsolatedTestCase):
         page.wait_for_function("() => ![...document.querySelectorAll('.pj-row b')].some(b => b.textContent === 'Old World')")
         self.assertEqual([Path(p).name for p in self.settings()["userProjects"]], ["Rusk Avatar"])
 
+    def test_add_a_folder_of_projects(self):
+        """Issue #477: Add a project... with a folder of projects: those in it found, the new ones ticked, the one
+        listed already said apart, and the ones chosen added at once."""
+        from tests.test_add_projects import project
+        page, unity = self.page, self.tmp / "Unity"
+        project(unity / "Fox World")
+        project(unity / "Avatars" / "Cat Avatar")
+        project(unity / "Avatars" / "Dog Avatar")
+        (unity / "Notes").mkdir()
+        page.click('#projectsBody [data-pj="add"]')
+        page.fill("dialog[open] #askName", str(unity))
+        page.keyboard.press("Enter")
+        dlg = page.locator("dialog.pj-addmany")
+        dlg.wait_for()
+        self.assertIn(str(unity), dlg.locator(".hd-text").inner_text())
+        rows = dlg.locator(".pj-picklist label")
+        names = rows.all_inner_texts()
+        self.assertTrue(any("Cat Avatar" in n for n in names) and any("Fox World" in n for n in names), names)
+        self.assertFalse(any("Rusk Avatar" in n for n in names), "listed already: not to tick")
+        self.assertIn("Rusk Avatar", dlg.locator(".pj-already").inner_text())
+        self.assertIn("1 folder in it isn't a Unity project", dlg.inner_text())
+        self.assertEqual(dlg.locator(".pj-picklist input:checked").count(), rows.count(), "each new one ticked")
+        dlg.locator(".pj-picklist label", has_text="Dog Avatar").locator("input").uncheck()
+        dlg.locator("footer .primary").click()
+        page.locator("#toast", has_text="Added 2 projects to the list.").wait_for()
+        listed = self.settings()["userProjects"]
+        self.assertIn(str(unity / "Fox World"), listed)
+        self.assertIn(str(unity / "Avatars" / "Cat Avatar"), listed)
+        self.assertNotIn(str(unity / "Avatars" / "Dog Avatar"), listed, "left unticked: left out")
+        page.locator("#projectsBody .pj-row", has_text="Fox World").wait_for()
+
     def test_a_projects_details(self):
         """Issue #246: a row says what's needed at a glance; choosing it opens its details beside the list, as a
         product's open beside the Library: its picture (its letters, in its kind's colour), what it is, its size on
