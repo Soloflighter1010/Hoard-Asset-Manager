@@ -259,6 +259,87 @@ def add(path: str) -> None:
         settings.save()
 
 
+def path_key(path: str) -> str:
+    """A project's folder as the list compares it (_key), for another module."""
+    return _key(path)
+
+
+def listed_keys() -> set[str]:
+    """The projects listed now, as the list compares them."""
+    return {_key(p) for p in shared_paths()[0]}
+
+
+def add_many(paths: list[str]) -> None:
+    """List several projects at once (issue #477): first, in the order given, as add() lists one; saved once."""
+    with _lock:
+        settings = environment.Settings.load()
+        listed, _ = shared_paths(settings)
+        new = list({_key(p): p for p in paths}.values())
+        keys = {_key(p) for p in new}
+        settings.set_projects(new + [p for p in listed if _key(p) not in keys])
+        settings.save()
+
+
+# Issue #477: the Unity projects in a folder of them, looked for this many folders down, and in this many folders at
+# most (a project's own folders aren't looked in; nor are hidden ones, nor links).
+FIND_DEPTH, FIND_MOST = 2, 2000
+
+
+def find_projects(folder: Path) -> dict:
+    """The Unity projects in a folder (it, or the folders in it, FIND_DEPTH down), for adding them all at once (issue
+    #477): {"projects": [{"path", "name", "unity", "listed"}], "others": folders in it with no project in them,
+    "more": whether it stopped at FIND_MOST folders}. Raises ValueError for a folder that can't be read."""
+    from .project import is_project, read_unity_version
+    if not folder.is_absolute() or not folder.is_dir():
+        raise ValueError("Choose a folder, by its full path.")
+    listed = listed_keys()
+    found, looked, others, more = [], 0, 0, False
+
+    def one(path: Path) -> None:
+        """A project found: its name, Unity version, and whether it's listed already."""
+        version, _ = read_unity_version(path)
+        found.append({"path": str(path), "name": path.name, "unity": str(version) if version else "",
+                      "listed": _key(str(path)) in listed})
+
+    def walk(here: Path, level: int) -> bool:
+        """Look in here's folders; whether any project was found under it."""
+        nonlocal looked, others, more
+        try:
+            entries = sorted((e for e in os.scandir(here) if not e.name.startswith(".")), key=lambda e: e.name.casefold())
+        except OSError:
+            return False
+        any_here = False
+        for e in entries:
+            try:
+                if not e.is_dir(follow_symlinks=False):
+                    continue
+            except OSError:
+                continue
+            if looked >= FIND_MOST:
+                more = True
+                return any_here
+            looked += 1
+            path = Path(e.path)
+            if is_project(path):
+                one(path)
+                any_here = True
+            elif level < FIND_DEPTH and walk(path, level + 1):
+                any_here = True
+            elif level == 1:
+                others += 1
+        return any_here
+
+    if is_project(folder):
+        one(folder)
+    else:
+        try:
+            os.scandir(folder).close()
+        except OSError as e:
+            raise ValueError(f"That folder can't be read: {e.strerror or e}.") from None
+        walk(folder, 1)
+    return {"projects": found, "others": others, "more": more}
+
+
 def remove(path: str) -> bool:
     """Take a project off the list (its folder is left alone)."""
     with _lock:

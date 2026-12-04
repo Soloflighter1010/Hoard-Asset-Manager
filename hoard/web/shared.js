@@ -3731,7 +3731,7 @@ function pjList() {
   const d = PJ.data, list = d.projects || [], tiles = UI.pj_layout === "tiles";
   const top = pjTabs() + `<div class="pj-top"><input type="search" id="pjFind" placeholder="${esc(tr("Find a project"))}" aria-label="${esc(tr("Find a project"))}">` +
     `<button class="primary sm" data-pj="new">${esc(tr("New project"))}</button>` +
-    `<button class="ghost sm" data-pj="add">${esc(tr("Add a project..."))}</button>` +
+    `<button class="ghost sm" data-pj="add" title="${esc(tr("A project you have, or a folder of them to add at once"))}">${esc(tr("Add a project..."))}</button>` +
     `<button class="ghost sm" data-pj="gitclone">${esc(tr("Get from a Git address..."))}</button>` +   // (issue #299)
     `<span class="pj-layout" role="radiogroup" aria-label="${esc(tr("Show projects as"))}">` +
     [["list", "List"], ["tiles", "Tiles"]].map(([v, label]) => `<button class="ghost sm" role="radio" data-pj="layout" data-v="${v}" ` +
@@ -4516,6 +4516,35 @@ const askForm = spec => HoardUI.dialogs.open({ kind: "form", tr, norm, browse: c
 const askChoice = spec => HoardUI.dialogs.open({ kind: "pick", tr, norm, cancel: tr("Cancel"), ...spec });
 // A question's own title and what follows it (dialogs.heading), for a form's title and the line under it.
 const titled = text => { const h = HoardUI.dialogs.heading(text); return { title: h.title, detail: h.detail }; };
+// Issue #477: the Unity projects in a folder of them (it, or the folders in it, two down), added at once: each one
+// that isn't in the list yet ticked, the ones that are shown apart, and how many folders in it aren't projects. Each
+// is added on its own, so one that can't be doesn't stop the rest; what came in, and what didn't with why, is said.
+async function pjAddFound(where, notOne) {
+  const f = await apiPost("/api/vpm/find-projects", { path: where });
+  if (!f.ok) { toast(tr(f.data.error || notOne || "That folder isn't a Unity project.")); return; }
+  const found = f.data.projects || [], fresh = found.filter(p => !p.listed), old = found.filter(p => p.listed);
+  if (!found.length) { toast(tr("There are no Unity projects in that folder, or in the folders in it.")); return; }
+  const res = await askForm({ cls: "pj-dlg pj-addmany", width: "wide", icon: "folder", keep: [where], ok: tr("Add them"),
+    ...titled(tr(found.length === 1 ? "Add the project in {0}?" : "Add the projects in {0}?", where)),
+    blocks: [
+      ...(fresh.length ? [{ type: "checks", id: "pjAddMany", cls: "pj-picklist", allNone: fresh.length > 1, required: true,
+            items: fresh.map(p => ({ label: p.name, sub: p.path, tags: p.unity ? [{ text: `Unity ${p.unity}` }] : [], checked: true, keep: [p.name, p.path] })) }]
+        : [{ type: "text", text: tr(old.length === 1 ? "It's in the list already." : "Each of them is in the list already.") }]),
+      ...(old.length && fresh.length ? [{ type: "heading", text: tr("In the list already") }] : []),
+      ...(old.length ? [{ type: "list", cls: "pj-already", items: old.map(p => ({ name: p.name, sub: p.path })) }] : []),
+      ...(f.data.others ? [{ type: "text", tone: "hint", text: tr(f.data.others === 1 ? "1 folder in it isn't a Unity project, and has none in it." : "{0} folders in it aren't Unity projects, and have none in them.", f.data.others) }] : []),
+      ...(f.data.more ? [{ type: "text", tone: "warn", text: tr("Hoard stopped looking after 2,000 folders: choose a folder with fewer in it to find the rest.") }] : [])] });
+  if (!res.ok || !fresh.length) return;
+  const paths = fresh.filter((p, i) => res.fields.pjAddMany[i]).map(p => p.path);
+  if (!paths.length) return;
+  const r = await apiPost("/api/vpm/add-projects", { paths });
+  if (!r.ok) { toast(tr(r.data.error || "That can't be done.")); return; }
+  await loadProjects();
+  const d = r.data, said = [d.added.length === 1 ? tr("Added 1 project to the list.") : tr("Added {0} projects to the list.", d.added.length),
+    d.already.length ? tr(d.already.length === 1 ? "1 was in the list already." : "{0} were in the list already.", d.already.length) : ""].filter(Boolean).join(" ");
+  if (d.failed.length) await ask(said + "\n\n" + tr("Not added:") + "\n" + d.failed.map(x => `${x.path}: ${tr(x.why)}`).join("\n"), "OK", false, "Close");
+  else toast(said);
+}
 // A set to choose in a list: its name, what's in it, and its picture (the one you chose, else its first product's), or
 // its letters on its colour.
 const setRow = (s, sub) => { const pic = s.cover || ((s.items || []).find(i => i.pic) || {}).pic;
@@ -5242,17 +5271,17 @@ async function pjAct(b) {
     PJ.view = "list"; PJ.project = null;
     return loadProjects();
   }
-  if (act === "add") {   // a project you have: chosen with the system's folder picker (typed, in a web browser)
+  if (act === "add") {   // a project you have, or a folder of them (#477): the system's folder picker (typed, in a web browser)
     let where = "";
     if (canPick()) {
       const r = await apiPost("/api/pick", { kind: "folder", start: "projects" });
       if (!r.ok) { toast(r.data.error || tr("The picker didn't open. Type the path instead.")); return; }
       where = r.data.path || "";
-    } else where = await askName("The project's folder (its full path)", "", { max: 1000 });
+    } else where = await askName("The project's folder, or a folder of projects (its full path)", "", { max: 1000 });
     if (!where) return;
     const r = await apiPost("/api/vpm/add-project", { path: where });
-    if (!r.ok) { toast(r.data.error || tr("That folder isn't a Unity project.")); return; }
-    return loadProjects();
+    if (r.ok) return loadProjects();
+    return pjAddFound(where, r.data.error);   // (not a project itself: the projects in it, to add at once)
   }
   if (act === "backup") {
     const res = await askForm({ cls: "pj-dlg", icon: "archive", ok: tr("Back up"),
