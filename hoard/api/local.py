@@ -5,6 +5,8 @@ references keep dependency overrides working while HTTP plumbing stays in server
 """
 from __future__ import annotations
 
+from pathlib import Path
+
 from .. import server as app
 from .routing import Route
 
@@ -277,6 +279,48 @@ def post_api_local_group(self, path, body, query):
     return self._json({"ok": True, "changed": changed})
 
 
+def post_api_local_drop(self, path, body, query):
+    """POST /api/local/drop: files dropped on Hoard's window (issue #456), each sent in a part at a time (start, then
+    part after part), then added to Local together (add: each its name, creator, note and store page), or not (cancel:
+    deleted). What's said about one that can't be is a sentence for the page."""
+    from .. import dropped
+    from ..wishlists import LinkError, product_page_link
+    srv, action = self.server, body.get("action")
+    root = app.root_dir(srv.cfg)
+    try:
+        if action == "start":
+            return self._json({"token": dropped.start(root, body.get("name"), body.get("size"))})
+        if action == "part":
+            return self._json({"got": dropped.part(body.get("token"), body.get("at"), body.get("data"))})
+        if action == "cancel":
+            return self._json({"ok": True, "gone": dropped.cancel(body.get("tokens"))})
+        if action != "add":
+            return self._json({"error": "Bad request."}, 400)
+        files = body.get("files")
+        if not isinstance(files, list) or not files or len(files) > dropped.MAX_FILES or not all(isinstance(f, dict) for f in files):
+            return self._json({"error": "Bad request."}, 400)
+        pages = []
+        for f in files:   # (each link checked before anything is added: one that isn't a store's page is said)
+            link = str(f.get("link") or "").strip()[:2000]
+            try:
+                pages.append(list(product_page_link(app.wishlists.pasted_link(link))) if link else None)
+            except LinkError:
+                return self._json({"error": "That isn't a product's page on Booth, Gumroad, Jinxxy, Payhip or itch.io: "
+                                            f"{link[:200]}", "link": link[:200]}, 400)
+        got = dropped.taken([f.get("token") for f in files])
+    except ValueError as e:
+        return self._json({"error": str(e)}, 400)
+    what = {"dropped": [{"path": str(g["path"]), "file": g["name"], "name": str(f.get("name") or "")[:300],
+                         "creator": str(f.get("creator") or "")[:200], "note": str(f.get("note") or "")[:300], "page": page}
+                        for f, g, page in zip(files, got, pages)]}
+    started = srv.jobs.start("add-local", [], local=what)
+    if not started:
+        for g in got:
+            Path(g["path"]).unlink(missing_ok=True)
+        return self._json({"error": "Hoard has too much waiting to add them now. Drop them again in a while."}, 409)
+    return self._json({"ok": True, "queued": started == "queued"})
+
+
 def post_api_bblm_preview(self, path, body, query):
     """POST /api/bblm/preview, /api/bblm/bring-in. a BB's Library Manager library, brought in (issue #416)"""
     return self._bblm(path, body)
@@ -302,6 +346,7 @@ ROUTES = [
     Route('POST', '/api/local/edit', post_api_local_add, changes=True, auth='key', image_key=False, max_body=65536, request=(('creator', 'any'), ('folder', 'string'), ('link', 'any'), ('name', 'any'), ('note', 'any')), response='object'),
     Route('POST', '/api/local/group', post_api_local_group, changes=True, auth='key', image_key=False, max_body=1048576, request=(('folders', 'array'), ('from', 'string'), ('group', 'string'), ('to', 'string')), response='object'),
     Route('POST', '/api/local/group-rename', post_api_local_group, changes=True, auth='key', image_key=False, max_body=1048576, request=(('folders', 'array'), ('from', 'string'), ('group', 'string'), ('to', 'string')), response='object'),
+    Route('POST', '/api/local/drop', post_api_local_drop, changes=True, auth='key', image_key=False, max_body=6291456, request=(('action', 'string'), ('at', 'integer'), ('data', 'string'), ('files', 'array'), ('name', 'string'), ('size', 'integer'), ('token', 'string'), ('tokens', 'array')), response='object'),
     Route('POST', '/api/local/from-page', post_api_local_add, changes=True, auth='key', image_key=False, max_body=65536, request=(('folder', 'string'),), response='object'),
     Route('POST', '/api/local/picture', post_api_local_add, changes=True, auth='key', image_key=False, max_body=1048576, request=(('confirm', 'boolean'), ('copy', 'any'), ('creator', 'any'), ('depth', 'any'), ('folder', 'string'), ('image', 'any'), ('name', 'string'), ('note', 'any'), ('path', 'string')), response='object'),
     Route('POST', '/api/bblm/preview', post_api_bblm_preview, changes=False, auth='key', image_key=False, max_body=1048576, request=(('confirm', 'boolean'), ('path', 'string')), response='object'),
