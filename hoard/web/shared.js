@@ -2596,9 +2596,9 @@ document.addEventListener("click", e => {
    same text: a test holds the two to it), so the logo the page starts with is the one it draws. Each box is placed
    where it lands, around a <g class="hb"> that the animations move: stacking up, falling over, building up again. */
 const HEAP = { gold: "#F0B429", spark: "#FFF8E6", cave: "#211C18",
-  colours: { jinxxy: "#56D1DC", gumroad: "#FF8AD8", payhip: "#95A0FF", booth: "#FF6259", itch: "#7ED67A", projects: "#EDE4D3" },
-  order: ["jinxxy", "gumroad", "payhip", "booth", "itch", "projects"],   // nearest the gold first
-  tilt: { jinxxy: -9, gumroad: 7, payhip: -8, booth: 3, itch: -5, projects: 5, gold: -4 },
+  colours: { gumroad: "#FF8AD8", payhip: "#95A0FF", booth: "#FF6259", itch: "#7ED67A", projects: "#EDE4D3" },
+  order: ["gumroad", "payhip", "booth", "itch", "projects"],   // nearest the gold first (no Jinxxy: Hoard doesn't read it)
+  tilt: { gumroad: 7, payhip: -8, booth: 3, itch: -5, projects: 5, gold: -4 },
   box: 17, goldBox: 18, line: 2.6, round: 4.6, pitch: 18.8, rise: 15.4, most: 1.6 };
 // How many boxes in each row, the bottom first, for n under the gold one: a pyramid, each row one fewer; a box that
 // would be alone on top falls down beside the bottom row instead (heap.py's rows).

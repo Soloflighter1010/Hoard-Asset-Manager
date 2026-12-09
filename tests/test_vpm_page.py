@@ -445,7 +445,9 @@ class ProjectsPanel(IsolatedTestCase):
                      1 if typed == "Quest" else 2)   # (saved: one action at a time, as you'd see it)
         bar = page.locator("#projectsBody .pj-folders")
         bar.wait_for()
-        side = lambda: [" ".join(t.split()) for t in bar.locator(".pj-side-item").all_inner_texts()]  # noqa: E731
+        # (each item's name and count, as written: innerText runs them together while the list is drawn again)
+        side = lambda: bar.locator(".pj-side-item").evaluate_all(  # noqa: E731
+            "items => items.map(i => i.querySelector('.nm').textContent.trim() + ' ' + i.querySelector('.n').textContent.trim())")
         self.assertEqual(side(), ["All projects 2", "Avatars WIP 1", "Not in a folder 1"])
         at, items = bar.bounding_box(), page.locator(".pj-items").bounding_box()
         self.assertLess(at["x"] + at["width"], items["x"], "a sidebar at the list's left")

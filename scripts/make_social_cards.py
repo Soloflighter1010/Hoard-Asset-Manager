@@ -34,12 +34,12 @@ CARDS = {
     "press": ("Press kit", "Hoard press kit", "What Hoard is, the facts, its logo, colours and screenshots, free to use."),
 }
 
-STORES = [("Booth", "#FF6259"), ("Gumroad", "#FF8AD8"), ("Jinxxy", "#56D1DC"), ("Payhip", "#95A0FF"), ("itch.io", "#7ED67A")]
+STORES = [("Booth", "#FF6259"), ("Gumroad", "#FF8AD8"), ("Payhip", "#95A0FF"), ("itch.io", "#7ED67A")]   # (the stores Hoard reads)
 # the shelf: (hue of the picture, its letters, its store, a badge)
-TILES = [(14, "OL", "#FF6259", "New"), (186, "UN", "#56D1DC", "Update"), (320, "DF", "#FF8AD8", ""),
+TILES = [(14, "OL", "#FF6259", "New"), (186, "UN", "#7ED67A", "Update"), (320, "DF", "#FF8AD8", ""),
          (232, "TH", "#95A0FF", ""), (110, "SI", "#7ED67A", "New"), (40, "YC", "#FF6259", ""),
-         (270, "AV", "#95A0FF", ""), (160, "PR", "#56D1DC", "Update"), (350, "WO", "#FF8AD8", ""),
-         (200, "CL", "#56D1DC", ""), (60, "GE", "#7ED67A", "")]
+         (270, "AV", "#95A0FF", ""), (160, "PR", "#FF6259", "Update"), (350, "WO", "#FF8AD8", ""),
+         (200, "CL", "#95A0FF", ""), (60, "GE", "#7ED67A", "")]
 
 
 def card(tab: str, title: str, line: str) -> str:
@@ -60,9 +60,8 @@ body {{ width: 1200px; height: 630px; overflow: hidden; position: relative; colo
   --cave: #211C18; background: #211C18; }}
 .glow {{ position: absolute; inset: 0;
   background: radial-gradient(ellipse 16% 70% at 6% 112%, #FF625988, transparent 75%),
-    radial-gradient(ellipse 16% 70% at 24% 112%, #FF8AD888, transparent 75%),
-    radial-gradient(ellipse 16% 70% at 42% 112%, #56D1DC88, transparent 75%),
-    radial-gradient(ellipse 16% 70% at 60% 112%, #95A0FF88, transparent 75%),
+    radial-gradient(ellipse 16% 70% at 30% 112%, #FF8AD888, transparent 75%),
+    radial-gradient(ellipse 16% 70% at 54% 112%, #95A0FF88, transparent 75%),
     radial-gradient(ellipse 16% 70% at 78% 112%, #7ED67A88, transparent 75%),
     radial-gradient(ellipse 30% 50% at 96% -10%, #F0B42933, transparent 70%); }}
 .left {{ position: absolute; left: 68px; top: 56px; bottom: 56px; width: 600px; display: flex; flex-direction: column; }}
