@@ -593,7 +593,8 @@ class SetStore:
         {"action": "import", "code"} (a set someone shared). details(key) gives what Hoard knows of a product added (clean_product's shape, or None), to
         keep with it. kept: products whose marks on a photo stay as they are whatever "marks" says (the hidden ones,
         while the hidden library is locked: the page never had them). Returns the sets after it, and the new set's id
-        for "create" and "import". Raises ValueError for one that can't be made."""
+        for "create" and "import" (and for "import", what came in: {"name", "items", "left_out"}, issue #470). Raises
+        ValueError for one that can't be made."""
         action = body.get("action")
         details = details or (lambda key: None)
         with _lock:
@@ -601,7 +602,7 @@ class SetStore:
             sets = data["sets"]
             items = [k for k in body.get("items", []) if isinstance(k, str) and TAG_KEY_RX.match(k)] \
                 if isinstance(body.get("items"), list) else []
-            made = None
+            made, imported = None, None
 
             def remember(s: dict, keys) -> None:   # what each product added is, for showing and sharing the set
                 known = s.setdefault("products", {})
@@ -625,6 +626,7 @@ class SetStore:
                        "items": list(dict.fromkeys(given["items"] if given else items))[:MAX_ITEMS]}
                 if given:
                     one.update({k: given[k] for k in ("note", "photos", "products", "marks", "dependencies") if given.get(k)}, from_link=True)
+                    imported = {"name": name, "items": len(one["items"]), "left_out": given["left_out"]}
                 else:
                     one.update(note=clean_note(body.get("note")), photos=body.get("photos") or [])
                     if body.get("kind") == "wishlist":   # one of your own, product by product (issue #158)
@@ -703,7 +705,7 @@ class SetStore:
             self._save(data)
             if action in ("picture", "delete"):
                 _tidy_pictures(data["sets"])
-        return {**data, **({"made": made} if made else {})}
+        return {**data, **({"made": made} if made else {}), **({"imported": imported} if imported else {})}
 
     def rekey(self, old: str, new: str, keep: bool = False) -> bool:
         """A product renamed in Hoard (a Local product, issue #416): each set that has it keeps it under its new name,
@@ -1044,8 +1046,9 @@ def share_link(code: str) -> str:
 
 def from_code(text) -> dict:
     """A shared set, from its code or a link with it: {"name", "note", "photos", "items": [product key, ...],
-    "products": {key: product}}, every part checked as Hoard checks a set it reads from its own file. Raises
-    ValueError for anything that isn't one."""
+    "products": {key: product}, "left_out": how many of its rows couldn't be read (a store Hoard doesn't know, say)},
+    every part checked as Hoard checks a set it reads from its own file. Raises ValueError for anything that isn't
+    one."""
     from .tags import tag_key
     if not isinstance(text, str):
         raise ValueError("Paste a set's code, or its link.")
@@ -1072,14 +1075,17 @@ def from_code(text) -> dict:
     if not isinstance(doc, dict) or doc.get("v") != 1 or not isinstance(doc.get("i"), list):
         raise ValueError("That set code was made by a newer Hoard, or isn't one. Update Hoard, then try again.")
     items, products, row_keys = [], {}, {}
+    left_out = max(0, len(doc["i"]) - MAX_ITEMS)   # (rows past what a set holds, or that can't be read: issue #470)
     for n, row in enumerate(doc["i"][:MAX_ITEMS]):
         if not isinstance(row, list):
+            left_out += 1
             continue
         row = (row + [""] * 9)[:9]
         price = clean_price(dict(zip(("text", "amount", "currency"), row[7]))) if isinstance(row[7], list) and len(row[7]) == 3 else None
         p = clean_product({"store": row[0], "id": row[1] or None, "name": row[2], "creator": row[3], "url": row[4],
                            "thumbnail": row[5], "adult": row[6] in (1, True), "price": price, "store_tags": row[8]})
         if not p or p["store"] not in STORES:
+            left_out += 1
             continue
         key = tag_key(p["store"], p["name"], p.get("id"))
         row_keys[n] = key
@@ -1096,7 +1102,7 @@ def from_code(text) -> dict:
         if isinstance(m, list) and len(m) == 4 and all(isinstance(v, int) and not isinstance(v, bool) for v in m) \
                 and 0 <= m[0] < len(given) and given[m[0]] and m[1] in row_keys:
             marks.setdefault(given[m[0]], []).append([row_keys[m[1]], m[2], m[3]])
-    return {"name": name, "note": clean_note(doc.get("d")), "photos": photos, "items": items,
+    return {"name": name, "note": clean_note(doc.get("d")), "photos": photos, "items": items, "left_out": left_out,
             "products": products, "marks": clean_marks(marks, photos, items),
             **({"dependencies": clean_dependencies(doc["r"])} if clean_dependencies(doc.get("r")) else {})}
 
