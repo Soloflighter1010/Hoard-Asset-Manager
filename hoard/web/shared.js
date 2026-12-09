@@ -2254,6 +2254,11 @@ $("#pickDialog").addEventListener("change", e => {
   if (e.target.checked && item && off && off.size >= fileNames(item).length) PICK.offFiles.set(k, new Set());
   drawPick();
 });
+document.addEventListener("toggle", e => {   // a product's packages, in Projects, stay open as it's drawn again
+  const k = e.target.classList && e.target.classList.contains("pj-files") ? e.target.dataset.filesOf : null;
+  if (k == null) return;
+  if (e.target.open) PJ.filesOpen.add(k); else PJ.filesOpen.delete(k);
+}, true);
 $("#pickDialog").addEventListener("toggle", e => {   // a product's files stay open as the list is drawn again
   const k = e.target.dataset && e.target.dataset.filesOf; if (k == null) return;
   if (e.target.open) PICK.openFiles.add(k); else PICK.openFiles.delete(k);
@@ -3682,6 +3687,7 @@ document.addEventListener("click", e => { if (e.target.closest("[data-bblm]")) b
    as a task, so they show in Tasks and Stop stops them. */
 const PJ = { view: "list", data: null, project: null, find: "", form: null, assets: null, busy: false, watching: false,
   reports: [], report: null, hiddenLeftOut: false,
+  filesOpen: new Set(),  // From your library: the products whose packages you opened, kept open as Projects is drawn again
   sub: "packages",       // a project's tab: packages, add (Add packages), library (From your library) or report
   pick: new Map(),       // Add packages: the ones ticked, each with the version chosen ("" for the newest)
   pkgs: null, pkFind: "", vers: {},   // the packages there are to add (for one Unity), and each one's versions
@@ -4257,12 +4263,14 @@ function pjTile(item, known, below, attrs = "") {
     : `<span class="ext-main">${inner}</span>`) + (below ? `<span class="pj-below">${below}</span>` : "") + `</div>`;
 }
 // What went into a project from your library, newest first: a tile for each product, with its files and when beneath
-// (and the folders each added, for a pointer that rests on it)
+// (and the folders each added, for a pointer that rests on it). Files you opened stay open when Projects is drawn
+// again (as it is when a task of its own ends), as Download's chooser keeps them.
 function pjPutInTiles(pre) {
   const items = pjItemsByKey(), by = new Map();
   for (const x of pre) { if (!by.has(x.tag_key)) by.set(x.tag_key, []); by.get(x.tag_key).push(x); }
   return `<div class="grid pj-tiles">${[...by.values()].map(xs => pjTile(items.get(xs[0].tag_key), xs[0],
-    `<details class="pj-files"><summary>${esc(tr(xs.length === 1 ? "1 package" : "{0} packages", xs.length))}` +
+    `<details class="pj-files" data-files-of="${esc(xs[0].tag_key)}"${PJ.filesOpen.has(xs[0].tag_key) ? " open" : ""}>` +
+      `<summary>${esc(tr(xs.length === 1 ? "1 package" : "{0} packages", xs.length))}` +
       `${xs[0].when ? ` · ${esc(ago(xs[0].when))}` : ""}</summary>` +
     xs.map(x => `<span class="pj-file" translate="no"${(x.added || []).length ? ` title="${esc(tr("Added:") + " " + x.added.join(", "))}"` : ""}>${esc(x.label || x.file)}</span>`).join("") +
     `</details><button class="ghost sm" data-pj="takeout" data-key="${esc(xs[0].tag_key)}">${esc(tr("Take out..."))}</button>`,   // (#378)

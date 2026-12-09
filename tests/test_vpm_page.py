@@ -856,6 +856,9 @@ class ProjectsPanel(IsolatedTestCase):
         self.assertEqual(tile.locator(".cr").inner_text(), page.evaluate("T.all().find(a => a.name === 'Rusk').creator"),
                          "the Library's own tile (#198): its creator as the Library shows it")
         tile.locator(".pj-files summary").click()   # its packages, in its details
+        page.evaluate("loadProjects()")   # (Projects drawn again, as when a task of its own ends: they stay open)
+        page.locator(".pj-part .pj-tile .pj-files[open]").wait_for()
+        tile = page.locator(".pj-part .pj-tile", has_text="Rusk")
         self.assertIn("rusk.unitypackage", tile.inner_text())
         self.assertIn("rusk-quest.unitypackage", tile.inner_text())
         self.assertEqual(tile.locator(".pj-file", has_text="rusk.unitypackage").first.get_attribute("title"), "Added: Assets/Rusk")
