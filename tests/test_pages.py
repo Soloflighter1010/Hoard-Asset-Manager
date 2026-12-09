@@ -3376,9 +3376,24 @@ class WindowsTabsAndTasks(IsolatedTestCase):
         page.clock.set_fixed_time("2026-10-20T12:00:00")
         goto(page, self.srv.entry_url())
         page.locator(".slot", has_text="Mochi").wait_for()
-        self.assertEqual(page.evaluate("[new Date(2026, 9, 31), new Date(2026, 10, 1), new Date(2027, 0, 6), new Date(2027, 0, 7)].map(seasonNow)"),
-                         ["halloween", "christmas", "christmas", "halloween"])
+        self.assertEqual(page.evaluate("""[[2026, 1, 28], [2026, 2, 1], [2026, 4, 31], [2026, 5, 1], [2026, 7, 31], [2026, 8, 1],
+            [2026, 8, 30], [2026, 9, 1], [2026, 9, 31], [2026, 10, 1], [2027, 0, 6], [2027, 0, 7]].map(([y, m, d]) => seasonNow(new Date(y, m, d)))"""),
+                         ["winter", "spring", "spring", "summer", "summer", "autumn", "autumn", "halloween", "halloween",
+                          "christmas", "christmas", "winter"], "issue #441: each season's dates")
         self.assertEqual(page.locator('#sort option[value="season"]').inner_text(), "Seasonal: Halloween first")
+        # each season's words, in English, Japanese and Korean, and its sort's name
+        seasons = {"spring": (["Sakura Dress", "花柄ワンピース", "벚꽃 머리핀"], "Seasonal: Spring first"),
+                   "summer": (["Beach Shorts", "浴衣セット", "여름 수영복"], "Seasonal: Summer first"),
+                   "autumn": (["Maple Leaf Hairpin", "紅葉の髪飾り", "가을 코트"], "Seasonal: Autumn first"),
+                   "halloween": (["Witch Hat", "ハロウィン衣装", "할로윈 망토"], "Seasonal: Halloween first"),
+                   "christmas": (["Santa Coat", "クリスマスツリー", "크리스마스 니트"], "Seasonal: Christmas and winter first"),
+                   "winter": (["Snow Boots", "冬のコート", "겨울 장갑"], "Seasonal: Winter first")}
+        for season, (names, label) in seasons.items():
+            got = page.evaluate("""([season, names]) => { seasonLabel(season);
+              return [names.filter(n => inSeason({ name: n }, season)), inSeason({ name: 'Plain Hat' }, season),
+                      document.querySelector('#sort option[value="season"]').textContent]; }""", [season, names])
+            self.assertEqual(got, [names, False, label], season)
+        page.evaluate("seasonLabel()")
         order = page.evaluate("""() => {
           const a = [{ name: 'Plain Hat', added: '2026-10-09' }, { name: 'Pumpkin Hat', added: '2026-01-02' },
                      { name: 'Winter Coat', added: '2026-10-08' }, { name: 'Cape', added: '2026-03-01', hay: 'cape kitsu ハロウィン' }];
@@ -3396,11 +3411,11 @@ class WindowsTabsAndTasks(IsolatedTestCase):
 
     def test_seasonal_secrets(self):
         """Issue #260: while Hoard's window is in the background, Spooky Hoard gathers dust and cobwebs round the edges
-        (Winter Hoard snow and ice); moving the mouse about clears it a little at a time, switching tabs at once. Never
+        (Winter Hoard snow and ice; issue #441: Spring Hoard blossoms, Summer Hoard sand, Fall Hoard leaves); moving the mouse about clears it a little at a time, switching tabs at once. Never
         in the way (nothing in it can be pointed at or read out), and off with Reduce motion or Seasonal Secrets off."""
         page = self.open()
         secrets = page.locator("#secrets")
-        away = """kind => { applyDisplay({ ...DATA.display, theme: kind, seasonal: true });
+        away = """kind => { applyDisplay({ ...DATA.display, theme: kind === 'fall' ? 'spooky' : kind, look: kind, seasonal: true });
             window.dispatchEvent(new Event('blur')); SECRETS.since = Date.now() - SECRET_WAIT - SECRET_GROW * .8; secretsGrow();
             window.dispatchEvent(new Event('focus')); return SECRETS.level; }"""
         self.assertAlmostEqual(page.evaluate(away, "spooky"), .8, delta=.02)
@@ -3420,6 +3435,11 @@ class WindowsTabsAndTasks(IsolatedTestCase):
         page.evaluate(away, "winter")
         self.assertEqual(secrets.get_attribute("data-kind"), "winter")
         self.assertEqual(secrets.locator(".sec-snow").count(), 1)
+        for kind, art in (("spring", ".sec-bloom"), ("summer", ".sec-sand"), ("fall", ".sec-pile")):   # (issue #441)
+            page.evaluate("SECRETS.level = 0")
+            page.evaluate(away, kind)
+            self.assertEqual((secrets.get_attribute("data-kind"), secrets.locator(art).count()), (kind, 1 if kind == "summer" else 2), kind)
+            self.assertTrue(secrets.is_visible(), kind)
         page.locator("#storeSeg button[aria-checked=\"false\"]").first.click()   # a tab: cleared at once
         page.wait_for_function("() => SECRETS.level === 0")
         secrets.wait_for(state="hidden")

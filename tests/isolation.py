@@ -11,6 +11,8 @@ import contextlib
 import os
 import sys
 import tempfile
+import threading
+import traceback
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -81,7 +83,11 @@ def _audit(event, args) -> None:
             continue
         path = Path(os.path.abspath(os.fsdecode(name)))
         if any(_inside(path, root) for root in _protected) and not any(_inside(path, root) for root in _active):
-            message = f"Test wrote outside its own app-data folder: {path} (active: {sorted(map(str, _active))})"
+            # who wrote it, and from where: a write from a thread an earlier class left running lands in whichever
+            # class is running now, so its stack is what names the class it came from
+            where = "".join(traceback.format_stack(sys._getframe(1), limit=12))
+            message = (f"Test wrote outside its own app-data folder: {path} (active: {sorted(map(str, _active))}), "
+                       f"by the thread {threading.current_thread().name!r}, from:\n{where}")
             _violations.append(message)
             raise AssertionError(message)
 

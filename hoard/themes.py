@@ -9,6 +9,8 @@ far enough from the accent not to be taken for it. Standard library only.
 """
 from __future__ import annotations
 
+import datetime
+
 MODES = ("system", "light", "dark")
 DEFAULT = "hoard"
 # How the pages are laid out (Settings, Appearance, issue #159), apart from their colours: Standard, as Hoard has
@@ -80,7 +82,7 @@ THEMES = {
                         "local": "#FFFFFF", "warn": "#FFB38A"},
                        {"booth": "#B01E17", "gumroad": "#A11F7A", "jinxxy": "#006670", "payhip": "#3A46B8", "itch": "#1E6428",
                         "local": "#000000", "warn": "#9A3F0C"}),
-    "spooky": _theme("Spooky Hoard", "Seasonal", "Pumpkin orange on a dusk purple.",
+    "spooky": _theme("Spooky Hoard", "Seasonal", "Pumpkin orange on a dusk purple, for Halloween: Fall Hoard the rest of the year.",
                      ("#140F1C", "#1F1729", "#2A2037", "#43345A", "#F5EEDF", "#B5A8C4", "#FF8A1F", "#2B1300", "#FF9A3C"),
                      ("#F4EFE6", "#FFFDF8", "#E9E1D2", "#D6CAB4", "#241A2E", "#6B5E75", "#B5520A", "#FFFFFF", "#9A4508"),
                      {"booth": "#FF4F7A"}, {"booth": "#C41E50"}),
@@ -88,7 +90,21 @@ THEMES = {
                      ("#0F161D", "#17212B", "#202C38", "#33465A", "#F2F7FA", "#A9B8C6", "#FF6F7E", "#2E0008", "#FF8794"),
                      ("#EEF3F6", "#FFFFFF", "#E0E8EE", "#C8D4DE", "#13202B", "#566573", "#B3243A", "#FFFFFF", "#9E1D31"),
                      {"booth": "#FFA552", "gumroad": "#D9A0FF"}, {"booth": "#A85300", "gumroad": "#8A3FC4"}),
+    "spring": _theme("Spring Hoard", "Seasonal", "New leaves and daffodils.",   # (issue #441)
+                     ("#131A14", "#1B241C", "#243026", "#384A3A", "#F0F6EE", "#A6B8A6", "#F5D85A", "#2A2200", "#F5D85A"),
+                     ("#F0F5EE", "#FFFFFF", "#E1EADF", "#C9D7C6", "#15201A", "#56685A", "#8A6F00", "#FFFFFF", "#6B5600")),
+    "summer": _theme("Summer Hoard", "Seasonal", "A deep blue sea under a coral sun.",   # (issue #441)
+                     ("#0D1820", "#13222C", "#1B2E3A", "#2C4555", "#EEF6FA", "#9DB4C2", "#FF8A65", "#2E0D00", "#FF9A7A"),
+                     ("#EDF4F7", "#FFFFFF", "#DCE8EE", "#C3D5DF", "#0F202B", "#536877", "#B83E1F", "#FFFFFF", "#9E3518"),
+                     {"booth": "#FF5C9A"}, {"booth": "#C21E6A"}),
 }
+# Spooky Hoard is Fall Hoard until October (issue #441): one choice in Settings, "spooky" as before, that shows autumn
+# leaves (these colours) the rest of the year and turns Spooky for Halloween in October. Kept out of THEMES, so it
+# isn't a choice of its own; it keeps the same promises (tests/test_themes.py checks it with the rest).
+FALL = _theme("Fall Hoard", "Seasonal", "Autumn leaves, until October: then Spooky Hoard, for Halloween.",
+              ("#17150F", "#211E16", "#2C281E", "#443D2E", "#F5EFE3", "#B9AE98", "#EE6A3A", "#2A0B00", "#F27D50"),
+              ("#F4F0E6", "#FFFDF8", "#E8E2D3", "#D5CCB7", "#231D12", "#6C6350", "#B23C12", "#FFFFFF", "#9A3410"),
+              {"booth": "#FF5C93"}, {"booth": "#C21E5C"})
 
 # Store colours easier to tell apart with colour blindness (Okabe and Ito's palette), as Settings offers them: the
 # same in every theme, for the mode shown.
@@ -99,6 +115,19 @@ COLOURBLIND = {"dark": {"booth": "#E69F00", "gumroad": "#CC79A7", "jinxxy": "#56
 def theme_id(value) -> str:
     """The theme a setting names, or the default theme for anything that isn't one."""
     return value if isinstance(value, str) and value in THEMES else DEFAULT
+
+
+def look_id(theme, day: datetime.date | None = None) -> str:
+    """Which colours a theme shows on a day (today's, unless given): Spooky Hoard's are Fall Hoard's outside October
+    (issue #441), and every other theme's are its own. Seasonal Secrets go by it too (shared.js)."""
+    theme = theme_id(theme)
+    return "fall" if theme == "spooky" and (day or datetime.date.today()).month != 10 else theme
+
+
+def look(theme, day: datetime.date | None = None) -> dict:
+    """A theme's colours, name and mood on a day (look_id)."""
+    key = look_id(theme, day)
+    return FALL if key == "fall" else THEMES[key]
 
 
 def mode_id(value) -> str:
@@ -123,17 +152,20 @@ def _mode_css(t: dict, mode: str) -> list[str]:
             _block(':root[data-colours="colourblind"]', COLOURBLIND[mode])]
 
 
-def css(theme: str, mode: str) -> str:
+def css(theme: str, mode: str, day: datetime.date | None = None) -> str:
     """The chosen theme's colours for a page, after its own (which are Hoard's, following the computer): the same
-    selectors, so these win by coming later. Match my computer keeps both modes; Light or Dark only the one."""
-    t, mode = THEMES[theme_id(theme)], mode_id(mode)
+    selectors, so these win by coming later. Match my computer keeps both modes; Light or Dark only the one. A
+    seasonal theme's are the day's (look)."""
+    t, mode = look(theme, day), mode_id(mode)
     if mode != "system":
         return "\n".join(_mode_css(t, mode))
     return "\n".join(_mode_css(t, "dark") + ["@media (prefers-color-scheme: light) {"] + _mode_css(t, "light") + ["}"])
 
 
-def choices() -> list[dict]:
-    """The themes as Settings lists them: name, a word about it, and a swatch of each mode (page, panel, accent)."""
+def choices(day: datetime.date | None = None) -> list[dict]:
+    """The themes as Settings lists them: name, a word about it, and a swatch of each mode (page, panel, accent), each
+    as it looks on the day (Spooky Hoard is Fall Hoard outside October)."""
     return [{"id": k, "name": t["name"], "tag": t["tag"], "mood": t["mood"],
              "dark": [t["dark"]["cave"], t["dark"]["ledge"], t["dark"]["gold"]],
-             "light": [t["light"]["cave"], t["light"]["ledge"], t["light"]["gold"]]} for k, t in THEMES.items()]
+             "light": [t["light"]["cave"], t["light"]["ledge"], t["light"]["gold"]]}
+            for k, t in ((k, look(k, day)) for k in THEMES)]

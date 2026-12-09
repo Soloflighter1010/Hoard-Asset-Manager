@@ -265,7 +265,7 @@ textarea.pnote-box:focus { outline: none; box-shadow: inset 0 0 0 2px var(--gold
 .new-spot { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin: 4px 0 12px; padding: 10px 12px;
   border-radius: 10px; background: var(--ledge); box-shadow: inset 0 0 0 1.5px var(--gold); font-size: 13px; line-height: 1.45; }
 .new-spot p { margin: 0; }
-/* Seasonal Secrets (issue #260, shared.js): what Spooky and Winter Hoard gather round the page's edges while you're
+/* Seasonal Secrets (issues #260, #441, shared.js): what the seasons' themes gather round the page's edges while you're
    away, as much as --level says (0 to 1). Over the page, under its panels, windows, menus and dialogs; never pointed at */
 .secrets { position: fixed; inset: 0; z-index: 18; pointer-events: none; overflow: hidden; --level: 0;
   opacity: min(1, calc(var(--level) * 1.6)); transition: opacity .35s ease-out; }
@@ -277,7 +277,7 @@ textarea.pnote-box:focus { outline: none; box-shadow: inset 0 0 0 2px var(--gold
 .sec-web.tr { right: 0; top: 0; transform: scaleX(-1); }
 .sec-web.bl { left: 0; bottom: 0; transform: scaleY(-1); }
 .sec-web.br { right: 0; bottom: 0; transform: scale(-1); }
-.sec-dust, .sec-flakes, .sec-frost { inset: 0; }
+.sec-dust, .sec-flakes, .sec-frost, .sec-petals, .sec-sun, .sec-fallen { inset: 0; }
 .sec-dust { background-image: radial-gradient(circle, rgb(176 164 142 / .6) 0 1px, transparent 1.6px),
     radial-gradient(circle, rgb(150 138 120 / .45) 0 1.5px, transparent 2.1px);
   background-size: 23px 19px, 41px 37px; background-position: 0 0, 11px 7px;
@@ -299,6 +299,29 @@ textarea.pnote-box:focus { outline: none; box-shadow: inset 0 0 0 2px var(--gold
 .sec-snow { left: 0; right: 0; bottom: 0; height: calc(6px + 46px * var(--level)); color: #F3F9FF;
   filter: drop-shadow(0 -2px 3px rgb(110 150 190 / .4)); }
 .sec-snow svg { display: block; width: 100%; height: 100%; fill: currentColor; }
+/* Spring: a blossoming branch in each top corner, and petals drifting in at the edges */
+.sec-bloom { top: 0; width: calc(56px + 124px * var(--level)); aspect-ratio: 5 / 3; opacity: .9; }
+.sec-bloom svg, .sec-pile svg { display: block; width: 100%; height: 100%; }
+.sec-bloom.tl { left: 0; }
+.sec-bloom.tr { right: 0; transform: scaleX(-1); }
+.sec-petals { background-image: radial-gradient(ellipse 3.5px 2.2px, rgb(255 200 222 / .85) 55%, transparent 100%),
+    radial-gradient(ellipse 2.6px 1.8px, rgb(255 236 244 / .75) 55%, transparent 100%);
+  background-size: 37px 33px, 61px 53px; background-position: 0 0, 19px 11px;
+  -webkit-mask-image: radial-gradient(ellipse at center, transparent 55%, #000 100%); mask-image: radial-gradient(ellipse at center, transparent 55%, #000 100%); }
+/* Summer: the sun's warmth in a top corner, and sand drifting up along the bottom */
+.sec-sun { --r: calc(90px + 300px * var(--level));
+  background: radial-gradient(circle at 100% 0, rgb(255 216 120 / .55), rgb(255 170 90 / .2) calc(var(--r) * .55), transparent var(--r)); }
+.sec-sand { left: 0; right: 0; bottom: 0; height: calc(6px + 40px * var(--level)); color: #EBD3A2;
+  filter: drop-shadow(0 -2px 3px rgb(150 110 50 / .35)); }
+.sec-sand svg { display: block; width: 100%; height: 100%; fill: currentColor; }
+/* Fall: leaves heaped in the bottom corners, and more scattered along the bottom */
+.sec-pile { bottom: 0; width: calc(70px + 190px * var(--level)); aspect-ratio: 2; }
+.sec-pile.bl { left: 0; }
+.sec-pile.br { right: 0; transform: scaleX(-1); }
+.sec-fallen { background-image: radial-gradient(ellipse 4px 2.5px, rgb(217 81 44 / .8) 55%, transparent 100%),
+    radial-gradient(ellipse 3.5px 2.4px, rgb(232 160 50 / .75) 55%, transparent 100%);
+  background-size: 47px 43px, 71px 61px; background-position: 0 0, 23px 17px;
+  -webkit-mask-image: linear-gradient(transparent 60%, #000); mask-image: linear-gradient(transparent 60%, #000); }
 /* Text over the glow (issues #240, #257). The glow rises behind the page in the stores' colours, so what's written where
    it shows (the sidebar, the footer, a tile's name and creator, a Workbench row) sits on the page's own colour with the
    glow faint through it, never on the glow itself: tests/test_themes.py checks it reads at 4.5:1 over the brightest
