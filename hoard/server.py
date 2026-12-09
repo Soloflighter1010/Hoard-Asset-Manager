@@ -45,7 +45,7 @@ from .safety import (LOOPBACK, SECURITY_HEADERS, TLSServerMixin, check_access, c
 from .app import token_matches
 from .marks import MarkStore, PinError, is_archived
 from .setup import browser_problem, migrate_from, setup_status, signed_in
-from .tags import TagStore, product_type, tag_key, tag_overview
+from .tags import TagStore, key_resolver, product_type, tag_key, tag_overview
 from .vpm import api as vpm_api, logbook as vpm_log
 
 PAGES = {"/": "library.html", "/index.html": "library.html", "/downloads": "downloads.html"}
@@ -774,6 +774,20 @@ class AppServer(TLSServerMixin, ThreadingHTTPServer):
                 code = needs.file_code(self.needs_index.get(os.path.join(a["abs_folder"], *f["path"].split("/"))))
             out.append({**f, "code": code} if code else f)
         return out
+
+    def tags_now(self) -> dict:
+        """Your tags (tags.json), the kinds tags had before issue #440 carried over to their products' types first
+        whenever there are any (the first start since, or a backup from before restored): each product as the Library
+        and Downloads name it, so a tag's word finds the ones it matched."""
+        store = TagStore()
+        data = store.load()
+        if not any(info.get("type") for info in data["tags"].values()):
+            return data
+        resolve = key_resolver()
+        names = {resolve(i["store"], i["name"], i.get("id")): i["name"] for i in self.lib.snapshot()[0]}
+        names.update({a["tag_key"]: a["name"] for a in self.index(stale_ok=True)["assets"] if a.get("tag_key")})
+        store.carry_kinds(names)
+        return store.load()
 
     def needs_view(self, index: dict) -> dict:
         """What each product in the downloads index needs (hoard/needs.py), worked out again only when the index or
