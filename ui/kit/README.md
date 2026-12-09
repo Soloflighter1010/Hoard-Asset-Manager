@@ -63,14 +63,16 @@ the page.
   import { BarList, StepArea } from './kit/charts/index.js';
 </script>
 
-<BarList rows={[{ key: 'unity', name: 'Unity packages', value: 4194304 }]} format={sizeText} />
+<BarList rows={[{ key: 'unitypackage', name: 'Unity packages', value: 4194304, color: 'var(--kind-unitypackage)' }]}
+         format={sizeText} />
 <StepArea points={[{ date, value }, …]} format={sizeText} when={d => d.toLocaleDateString()} by="month" />
 ```
 
 - **`BarList`** ranks things by size: one row each, biggest first, with the name before the bar and the value at its
   end. It's an HTML list, not a drawing. Its names and values are text, so a screen reader reads them, the page's
   search finds them, and a translator translates them (`translate="no"` on it keeps names such as stores' and
-  creators' as they are). Only the bars' lengths are drawn.
+  creators' as they are). Only the bars' lengths are drawn. A row's `color` gives its bar a colour of its own; without
+  one, the bar is in the accent.
 - **`StepArea`** shows a total over time, as a step line over its area, in SVG. It's as wide as its box. The left axis
   has round sizes in the binary units Hoard writes sizes in (1, 2, 2.5 or 5 times a power of ten of KB, MB or GB). The
   bottom axis has the starts of days or months (`by`), about one per 80px. Under the pointer, a dashed line and a dot
@@ -79,23 +81,59 @@ the page.
 
 | Part | Colour |
 |---|---|
-| A bar (`.hk-bar`), the line (`.hk-step-line`), the point under the pointer (ringed in `--ledge`) | `--gold` |
+| A bar (`.hk-bar`) | its row's `color`: by file type, the kind's own (below); otherwise `--gold` |
+| The line (`.hk-step-line`), the point under the pointer (ringed in `--ledge`) | `--gold` |
 | The area under the line (`.hk-step-fill`) | `--gold` at 12% |
 | A bar's value (`.hk-bar-value`), the tooltip's value | `--bone` |
 | A bar's name (`.hk-bar-name`), the axes' text (`.hk-step-tick`), the tooltip's date | `--dust` |
 | The gridlines (`.hk-step-grid`) | `--seam`, 1px |
 | The row under the pointer; the tooltip's ground | `--stone` |
-| Forced colours (Windows contrast themes) | the bars, the line and its area in `Highlight` |
+| Forced colours (Windows contrast themes) | the bars, the line and its area in `Highlight` (the names say which is which) |
 
 `SpaceOverview.svelte` also colours the drives' bars: Hoard's share in `--gold`, everything else in `--dust`, and the
 free room in `--stone`.
+
+### Kinds of file
+
+By file type, each kind of file has a colour of its own. A kind keeps its colour wherever it ranks, so Unity packages
+are always the same blue. `hoard/themes.py` (`KIND_COLOURS`) sets them, the same in every theme, for the mode shown:
+
+| Kind | Token | Light | Dark |
+|---|---|---|---|
+| Unity packages | `--kind-unitypackage` | `#09ABFE` | `#15A8F8` |
+| Substance Painter projects | `--kind-substance` | `#AB3377` | `#B53C80` |
+| PawPaint projects | `--kind-pawpaint` | `#BF81F2` | `#BC7EEF` |
+| Blender files | `--kind-blender` | `#EB8312` | `#E88008` |
+| 3D models | `--kind-model` | `#A34D00` | `#AF5408` |
+| Layered images | `--kind-layered` | `#734DBE` | `#7C56C8` |
+| Pictures | `--kind-picture` | `#3CBE65` | `#38BB61` |
+| Compressed files | `--kind-archive` | `#407A01` | `#47840A` |
+| Sound files | `--kind-audio` | `#F56D96` | `#F16A93` |
+| Videos | `--kind-video` | `#01739A` | `#057CA6` |
+| Documents | `--kind-document` | `#8C857D` | `#9A928A` |
+| Other files | `--kind-other` | `#8C857D` | `#9A928A` |
+
+They were chosen this way:
+- **Ten hues on two lightness rings.** Neighbouring hues are on different rings, so they differ in lightness too.
+- **One grey for Documents and Other files.** These are the smallest kinds, and seldom the ones taking the room.
+- **Every two colours differ by at least 15** (OKLab ΔE × 100), in both modes, the grey included. Any two kinds can sit
+  side by side, as the bars are ranked by size, so every pair is held apart, not only neighbours. No more than ten
+  hues can all be this far apart, which is why two kinds share the grey.
+- **Each one shows at 2.3:1 or more on every theme's panels.** Half of them are under 3:1 in one of the two modes, so
+  every bar is named beside it, and the figures are in a table too.
+- **Some still look alike with colour blindness.** No set of ten hues avoids that, so a bar's name, not its colour,
+  says what it is.
+
+`tests/test_themes.py` checks the distances and contrast. It also checks that every kind the pages name
+(`downloads.js`'s `kindNames`) has a colour.
 
 Every theme sets each of these colours, in light and in dark. `tests/test_themes.py` checks their contrast.
 `tests/test_space_glance.py` checks that the charts take them in every theme, mode and style.
 
 What the charts follow:
-- **One colour per chart.** Each chart is one series, in the accent, so it needs no legend. A chart with more than
-  one series needs a legend.
+- **One colour per chart, except for kinds of file.** By store or creator, and for growth, a chart is one series in
+  the accent, so it needs no legend. By file type, each kind of file has its own colour, and its name beside its bar
+  stands in for a legend. Any other chart with more than one series needs a legend.
 - **Ranked bars, biggest first,** at most 8 of them. The rest are summed in a line under the chart.
 - **Each bar says its value at its end,** so the bar charts have no value axis.
 - **Bars have no outline.** They are 18px thick, with 4px corners at the end away from the names.

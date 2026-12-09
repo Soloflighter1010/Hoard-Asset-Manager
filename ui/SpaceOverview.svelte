@@ -25,9 +25,12 @@
   const lists = $derived(ranked(downloads, untrack(() => model.kinds)));
   const disks = $derived(drives(model.drives, model.libraries, downloads));
   const grew = $derived(growth(downloads, untrack(() => model.now)));
-  // (the charts take each value as `value`)
+  const kindKeys = new Set(untrack(() => model.kinds).map(([k]) => k));
+  // The charts' rows, each value as `value`: by file type, each kind in its own colour (the theme's --kind-…, the same
+  // whichever place it takes), by store or creator all in the accent.
   const bars = $derived(Object.fromEntries(Object.entries(lists).map(([key, list]) =>
-    [key, list.rows.map(r => ({ key: r.key, name: r.name, value: r.bytes }))])));
+    [key, list.rows.map(r => ({ key: r.key, name: r.name, value: r.bytes,
+                                color: key === 'kind' && kindKeys.has(r.key) ? `var(--kind-${r.key})` : undefined }))])));
   const steps = $derived(grew.points.map(p => ({ date: p.date, value: p.bytes })));
   const size = $derived(model.size);
   const lang = typeof document === 'object' ? document.documentElement.lang || undefined : undefined;

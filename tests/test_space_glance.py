@@ -132,6 +132,10 @@ class Glance(IsolatedTestCase):
                          "and only its chart is drawn")
         self.assertEqual(panel.get_attribute("aria-labelledby"), tabs.nth(1).get_attribute("id"), "labelled by its tab")
         self.assertIn("Booth", panel.inner_text())
+        self.assertTrue(page.evaluate("() => { const p = document.createElement('i'); p.style.color = 'var(--gold)'; document.body.append(p);"
+                                      " const gold = getComputedStyle(p).color; p.remove(); return [...document.querySelectorAll("
+                                      "'[data-so-chart=store] .hk-bar')].every(b => getComputedStyle(b).backgroundColor === gold); }"),
+                        "by store, every bar is the accent: only kinds of file have colours of their own")
         page.keyboard.press("End")
         page.wait_for_function("() => document.querySelector('[data-so-chart=creator]')")
         self.assertIn("Kitsu Studio", page.locator("[data-so-chart=creator]").inner_text())
@@ -212,8 +216,9 @@ class Glance(IsolatedTestCase):
         page.close()
 
     def test_in_every_theme_mode_and_style(self):
-        """The charts take the theme's colours (ui/kit/README.md): the bars and line in the accent, values in the
-        text colour, names in the quieter one; in every theme, light and dark, and every style, nothing spills out."""
+        """The charts take the theme's colours (ui/kit/README.md): by file type each bar in its kind's colour, and by
+        store in the accent, as the line is; values in the text colour, names in the quieter one; in every theme, light
+        and dark, and every style, nothing spills out."""
         from hoard import themes
         page = self.open()
         page.click('[data-so-by="kind"]')
@@ -221,7 +226,9 @@ class Glance(IsolatedTestCase):
             document.body.append(p); const v = getComputedStyle(p).color; p.remove(); return v; };
           const css = (s, p) => getComputedStyle(document.querySelector('#spaceGlance ' + s))[p];
           const cards = [...document.querySelectorAll('#spaceGlance .so-card')];
-          return [css('.hk-bar', 'backgroundColor') === token('gold'), css('.hk-bar-value', 'color') === token('bone'),
+          const bars = [...document.querySelectorAll('#spaceGlance [data-so-chart=kind] [data-bar]')];
+          return [bars.length > 2 && bars.every(b => css(`[data-bar="${b.dataset.bar}"] .hk-bar`, 'backgroundColor') === token('kind-' + b.dataset.bar)),
+                  css('.hk-bar-value', 'color') === token('bone'),
                   css('.hk-bar-name', 'color') === token('dust'), css('.hk-step-line', 'stroke') === token('gold'),
                   css('.hk-step-tick', 'fill') === token('dust'), css('.hk-step-grid', 'stroke') === token('seam'),
                   cards.every(c => c.scrollWidth <= c.clientWidth + 1)]; }"""
