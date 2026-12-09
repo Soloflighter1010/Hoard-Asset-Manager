@@ -107,6 +107,26 @@ template:
 The saving that matters is (1) minus the open in (2). If it's under a minute, the
 background preparation isn't worth its complexity.
 
+`scripts/measure_new_projects.py` does steps 1 and 2 for both templates, on the computer
+it's run on:
+
+1. Set up Hoard from its source, as the README's **From source** says: Python 3.10 or
+   newer, this repository, then `python -m pip install -r requirements.txt` in it.
+2. Have the Creator Companion (or ALCOM) set up, and Unity 2022.3 installed through
+   Unity Hub, signed in so its licence is active.
+3. Run `python scripts/measure_new_projects.py`, and leave the computer otherwise idle.
+   With the defaults it takes 30 to 90 minutes, mostly Unity importing. `--runs 1`
+   is quicker, `--templates avatars` measures one template, and `--folder` says where
+   to make the projects (on the drive you keep projects on).
+
+It makes each project as Hoard's New project does, times each open until Unity has had
+nothing to import or compile for 5 seconds (a small editor script in the project notes
+the time and closes Unity), and deletes the projects afterwards. It also reads batch
+mode's log for what would stop Get it ready: a licence that isn't active, compile errors,
+and dialogs a package tried to show. The results are saved beside the projects as
+Markdown, with the saving and the verdict, to paste into #390. Step 3, the Accelerator,
+isn't part of it.
+
 ## Recommendation
 
 - **Build:** a "Get it ready" Projects task that imports a new project in batch mode,
