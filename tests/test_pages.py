@@ -1999,9 +1999,11 @@ class CopiesAndActions(IsolatedTestCase):
 
 
     def after(self, page, seen, before, dialog="#pickDialog"):
-        """The job the page started once its dialog closed (asked for just after it closes, so waited for)."""
+        """The job the page started once its dialog closed (asked for just after it closes, so waited for: up to 30
+        seconds, as long as Playwright waits for anything else; the server notes the files chosen before it starts
+        the job, which took more than the 5 seconds this used to allow on a busy Windows runner)."""
         page.wait_for_function(f"() => !document.querySelector('{dialog}').open")
-        for _ in range(100):
+        for _ in range(600):
             if len(seen) > before:
                 return seen[-1]
             page.wait_for_timeout(50)
