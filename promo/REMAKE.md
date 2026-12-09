@@ -9,10 +9,11 @@ the last Media run, what remakes each piece, and the order to do it in.
 - [ ] **`promo/products` is there.** The Media workflow stops at once without `promo/products/products.json` and
       the products' pictures; they aren't in the repository. Add the folder (`scripts/export_screenshot_products.py`
       makes it from a Hoard library), or put it in place in the run some other way, before running Media.
-- [ ] **The Heap's boxes.** The logo has a box for each store Hoard read when it was drawn, one of them Jinxxy's
-      (`hoard/heap.py`, and the banners' scattered boxes in `scripts/make_banners.py`). Whether it stays (as the
-      stores Hoard has known), or changes, is the maintainer's call: the logo files, banners, press kit, social cards
-      and every film's Heap follow from `hoard/heap.py` and `scripts/heap_files.py --write`.
+- [x] **The Heap's boxes.** Jinxxy's box left the logo with Jinxxy's support: the Heap is Gumroad and Payhip under
+      the gold, then Booth, itch.io and Projects (`hoard/heap.py`). The logo files, icons, installer art, banners,
+      press kit and social cards are drawn again; the films' intro pops up four stores' chips, says "Four stores", and
+      its glows and the stills' have no Jinxxy cyan. The films, thumbnails and posters themselves are made again by
+      the next Media run.
 - [ ] **What's released.** Films show only what's in a release: the asset manifest (#485), Hoard Ready and the
       browser extension (#489) are drafts until Jinxxy clarifies. Re-film after they're released, or now without them.
 
@@ -20,13 +21,13 @@ the last Media run, what remakes each piece, and the order to do it in.
 
 | Piece | Made by | Stale since | What changes |
 |---|---|---|---|
-| `promo-short`, `promo-long` (en, ja, ko; landscape, portrait) | `promo/build.py`, `promo/films/` | 5.2.1 | Jinxxy is no longer a store Hoard reads (`promo-long`'s Library scene said so: fixed). The screens show 5.2's look: Settings as cards, the Svelte pop-ups. |
+| `promo-short`, `promo-long` (en, ja, ko; landscape, portrait) | `promo/build.py`, `promo/films/` | 5.2.1 | Jinxxy is no longer a store Hoard reads (`promo-long`'s Library scene said so: fixed). The Heap has no Jinxxy box, and the intro says "Four stores" (fixed). The screens show 5.2's look: Settings as cards, the Svelte pop-ups. |
 | 9 help films | `promo/build.py` | 5.2.0 | The screens they film; their words still match the wiki. |
-| Thumbnails, posters | `promo/thumbs.py`, `promo/posters.py` | with the films | Drawn from the same screens. |
+| Thumbnails, posters | `promo/thumbs.py`, `promo/posters.py` | with the films | Drawn from the same screens; the Heap and the stores' chips without Jinxxy. |
 | Website screenshots (`site/img/*-dark/light*.webp`) | `scripts/screenshots.py` | 5.2.1 | Stores shows Jinxxy managed by hand; the screenshots' sync task no longer lists Jinxxy (fixed). |
-| Press kit (`site/img/press/`, its zip) | `scripts/make_press_kit.py`, `scripts/build_press_kit.py` | with the logo | Only if the Heap changes. |
-| Banners (`brand/banners/`) | `scripts/make_banners.py` | with the logo | Only if the Heap changes. |
-| Social cards (`site/img/social*.jpg`) | `scripts/make_social_cards.py` | with the logo | Only if the Heap changes. |
+| Press kit (`site/img/press/`, its zip) | `scripts/make_press_kit.py`, `scripts/build_press_kit.py` | up to date | Drawn again with the Heap without Jinxxy; the zip is made when the site is built. |
+| Banners (`brand/banners/`) | `scripts/make_banners.py` | up to date | Drawn again with the Heap without Jinxxy. |
+| Social cards (`site/img/social*.jpg`) | `scripts/make_social_cards.py` | up to date | Drawn again with the Heap without Jinxxy. |
 | Hoard Ready badge (`site/img/hoard-ready*`) | `scripts/make_ready_badge.py` (draft #485) | new | Drawn already; comes with the manifest. |
 
 ## New scenes, once they're released
