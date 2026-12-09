@@ -5,7 +5,7 @@ import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import { performance } from 'node:perf_hooks';
-import { compile } from 'svelte/compiler';
+import { compile, compileModule } from 'svelte/compiler';
 import { build } from 'esbuild';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..'), started = performance.now();
 const result = await build({ absWorkingDir: root, entryPoints: ['ui/main.js'], bundle: true, write: false,
@@ -14,14 +14,33 @@ const result = await build({ absWorkingDir: root, entryPoints: ['ui/main.js'], b
   plugins: [{ name: 'svelte', setup(build) {
     build.onLoad({ filter: /\.svelte$/ }, args => {
       const compiled = compile(readFileSync(args.path, 'utf8'), { filename: args.path, generate: 'client', dev: false, css: 'injected' });
-      if (compiled.warnings.length) throw new Error(compiled.warnings.map(warning => warning.message).join('\n'));
+      // (Hoard's own parts build without a warning; a package's, such as Bits UI's, are its makers' to mind)
+      if (compiled.warnings.length && !args.path.includes('node_modules')) throw new Error(compiled.warnings.map(warning => warning.message).join('\n'));
+      return { contents: compiled.js.code, resolveDir: dirname(args.path) };
+    });
+    // a module that uses Svelte's runes ($state...) outside a component: Bits UI's *.svelte.js, and runed's
+    build.onLoad({ filter: /\.svelte\.js$/ }, args => {
+      const compiled = compileModule(readFileSync(args.path, 'utf8'), { filename: args.path, generate: 'client', dev: false });
+      if (compiled.warnings.length && !args.path.includes('node_modules')) throw new Error(compiled.warnings.map(warning => warning.message).join('\n'));
       return { contents: compiled.js.code, resolveDir: dirname(args.path) };
     });
   } }],
 });
-const bundled = [...new Set(Object.keys(result.metafile.inputs).filter(path => path.startsWith('node_modules/')).map(path => path.split('/')[1]))].sort();
+// each package with code in the bundle, by its name in node_modules (a scoped one's is two parts: @scope/name);
+// one whose code is all left out, as unused, isn't shipped
+const bundled = [...new Set(Object.entries(Object.values(result.metafile.outputs)[0].inputs)
+  .filter(([path, used]) => path.startsWith('node_modules/') && used.bytesInOutput > 0)
+  .map(([path]) => path.split('/').slice(1, path.split('/')[1].startsWith('@') ? 3 : 2).join('/')))].sort();
 const output = result.outputFiles[0].text, path = resolve(root, 'hoard/web/ui.generated.js');
-const licenses = { clsx: 'license', 'esm-env': 'LICENSE', svelte: 'LICENSE.md' };
+const licenses = {   // each bundled package's license file, shipped beside the bundle (and credited: hoard/credits.json)
+  'bits-ui': 'LICENSE',
+  clsx: 'license',
+  'esm-env': 'LICENSE',
+  'inline-style-parser': 'LICENSE',
+  runed: 'LICENSE',
+  'style-to-object': 'LICENSE',
+  svelte: 'LICENSE.md',
+  'svelte-toolbelt': 'LICENSE' };
 const licenseText = bundled.map(name => {
   if (!licenses[name]) throw new Error(`Add the bundled license for ${name}`);
   return name + '\n' + readFileSync(resolve(root, 'node_modules', name, licenses[name]), 'utf8');

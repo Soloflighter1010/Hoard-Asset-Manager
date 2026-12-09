@@ -1260,12 +1260,16 @@ class SupplyChain(IsolatedTestCase):
         self.assertIn("--require-hashes", (REPO / "setup.sh").read_text("utf-8"))
 
     def test_no_hidden_characters_in_the_project(self):
-        """Invisible formatting characters can make code or text read differently from how it runs ("Trojan Source")."""
+        """Invisible formatting characters can make code or text read differently from how it runs ("Trojan Source").
+        Hoard's own files, its pages' scripts and Svelte parts, and the bundle built from npm's packages, which is what
+        of them ships (hoard/web/ui.generated.js); not the packages as npm installed them (node_modules, from the lock
+        file's hashes, as .venv is from pip's), whose own data has them: iconv-lite's Korean table, a soft hyphen."""
         import unicodedata
         found = []
         for path in REPO.rglob("*"):
-            if (path.is_file() and path.suffix in (".py", ".html", ".md", ".yml", ".bat", ".sh", ".json", ".in", ".txt")
-                    and not {"dist", ".git", ".venv", "__pycache__"} & set(path.parts)):
+            if (path.is_file() and path.suffix in (".py", ".html", ".md", ".yml", ".bat", ".sh", ".json", ".in", ".txt",
+                                                    ".js", ".mjs", ".svelte", ".css")
+                    and not {"dist", ".git", ".venv", "__pycache__", "node_modules"} & set(path.parts)):
                 for n, line in enumerate(path.read_text("utf-8", errors="replace").splitlines(), 1):
                     found += [f"{path.relative_to(REPO)}:{n} U+{ord(c):04X}" for c in line if unicodedata.category(c) == "Cf"]
         self.assertEqual(found, [], "hidden characters found")

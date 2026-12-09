@@ -294,13 +294,15 @@ def get_api_assets(self, path, body, query):
 
 
 def get_api_space(self, path, body, query):
-    """GET /api/space. Downloads, Disk space: the same file kept more than once (hoard/space.py)"""
+    """GET /api/space. Downloads, Disk space: the same file kept more than once, and each library folder's drive
+    (hoard/space.py)"""
     srv = self.server
     u = app.urlparse(self.path)
     hidden = frozenset() if self._unlocked() else frozenset(app.MarkStore().keys("hidden"))
     with srv.cfg_lock:
         roots = app.libraries.roots(srv.cfg, app.root_dir(srv.cfg))
-    return self._json({**app.space.copies(roots, hidden), "projects": len(self._visible_projects())}, compress=True)
+    return self._json({**app.space.copies(roots, hidden), "drives": app.space.drives(roots),
+                       "projects": len(self._visible_projects())}, compress=True)
 
 
 def get_inside(self, path, body, query):

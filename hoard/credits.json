@@ -335,6 +335,46 @@
      "in": "all",
      "text": "hoard/web/ui.LICENSE.txt",
      "npm": "esm-env"
+    },
+    {
+     "name": "Bits UI",
+     "license": "MIT",
+     "url": "https://github.com/huntabyte/bits-ui",
+     "in": "all",
+     "text": "hoard/web/ui.LICENSE.txt",
+     "npm": "bits-ui"
+    },
+    {
+     "name": "Bits UI's inline-style-parser",
+     "license": "MIT",
+     "url": "https://github.com/remarkablemark/inline-style-parser",
+     "in": "all",
+     "text": "hoard/web/ui.LICENSE.txt",
+     "npm": "inline-style-parser"
+    },
+    {
+     "name": "Bits UI's runed",
+     "license": "MIT",
+     "url": "https://github.com/svecosystem/runed",
+     "in": "all",
+     "text": "hoard/web/ui.LICENSE.txt",
+     "npm": "runed"
+    },
+    {
+     "name": "Bits UI's style-to-object",
+     "license": "MIT",
+     "url": "https://github.com/remarkablemark/style-to-object",
+     "in": "all",
+     "text": "hoard/web/ui.LICENSE.txt",
+     "npm": "style-to-object"
+    },
+    {
+     "name": "Bits UI's svelte-toolbelt",
+     "license": "MIT",
+     "url": "https://github.com/huntabyte/svelte-toolbelt",
+     "in": "all",
+     "text": "hoard/web/ui.LICENSE.txt",
+     "npm": "svelte-toolbelt"
     }
    ]
   },
@@ -533,6 +573,62 @@
      "npm": "zimmerframe",
      "license": "MIT",
      "url": "https://github.com/sveltejs/zimmerframe",
+     "in": "build"
+    },
+    {
+     "name": "Bits UI's @floating-ui/core (installed with it; not in Hoard)",
+     "npm": "@floating-ui/core",
+     "license": "MIT",
+     "url": "https://floating-ui.com",
+     "in": "build"
+    },
+    {
+     "name": "Bits UI's @floating-ui/dom (installed with it; not in Hoard)",
+     "npm": "@floating-ui/dom",
+     "license": "MIT",
+     "url": "https://floating-ui.com",
+     "in": "build"
+    },
+    {
+     "name": "Bits UI's @floating-ui/utils (installed with it; not in Hoard)",
+     "npm": "@floating-ui/utils",
+     "license": "MIT",
+     "url": "https://floating-ui.com",
+     "in": "build"
+    },
+    {
+     "name": "Bits UI's @internationalized/date (installed with it; not in Hoard)",
+     "npm": "@internationalized/date",
+     "license": "Apache-2.0",
+     "url": "https://github.com/adobe/react-spectrum/tree/main/packages/@internationalized/date",
+     "in": "build"
+    },
+    {
+     "name": "Bits UI's @swc/helpers (installed with it; not in Hoard)",
+     "npm": "@swc/helpers",
+     "license": "Apache-2.0",
+     "url": "https://swc.rs",
+     "in": "build"
+    },
+    {
+     "name": "Bits UI's dequal (installed with it; not in Hoard)",
+     "npm": "dequal",
+     "license": "MIT",
+     "url": "https://github.com/lukeed/dequal",
+     "in": "build"
+    },
+    {
+     "name": "Bits UI's lz-string (installed with it; not in Hoard)",
+     "npm": "lz-string",
+     "license": "MIT",
+     "url": "https://github.com/pieroxy/lz-string",
+     "in": "build"
+    },
+    {
+     "name": "Bits UI's tabbable (installed with it; not in Hoard)",
+     "npm": "tabbable",
+     "license": "MIT",
+     "url": "https://github.com/focus-trap/tabbable",
      "in": "build"
     }
    ]

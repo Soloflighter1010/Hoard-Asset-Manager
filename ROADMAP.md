@@ -140,7 +140,7 @@ currency conversion and the others above) was done in PR #365.
 - [x] [#443](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/443) — Marking as 18+ shows at once.
 - [ ] [#445](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/445) — Delete one downloaded file, not all of a product's.
 - [x] [#446](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/446) — Files you chose not to download aren't updates.
-- [ ] [#447](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/447) — Disk space, reworked: charts by file type, drive and more.
+- [x] [#447](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/447) — Disk space, reworked: charts by file type, drive and more (Svelte, with Hoard's own charts and Bits UI's tabs: #465).
 - [x] [#448](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/448) — An icon beside each of the views in the filters.
 - [ ] [#449](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/449) — 18+: common words in English, Japanese and Korean, so Hoard marks products ahead of time.
 - [ ] [#450](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/450) — Hidden: Bring in all 18+ products.
@@ -150,6 +150,7 @@ currency conversion and the others above) was done in PR #365.
 
 - [ ] [#442](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/442) — Hoard 6.0 comes out with VRChat's move to Unity 6.
 - [ ] [#444](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/444) — Hoard 6's pages in Svelte wherever they can be.
+- [x] [#465](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/465) — shadcn-svelte and Bits UI for tabs, and charts drawn by Hoard itself (LayerChart was tried, and cost too much), in Hoard's colours, piloted on Disk space (ui/kit/README.md).
 
 ## Later and research
 

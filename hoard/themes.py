@@ -106,6 +106,22 @@ FALL = _theme("Fall Hoard", "Seasonal", "Autumn leaves, until October: then Spoo
               ("#F4F0E6", "#FFFDF8", "#E8E2D3", "#D5CCB7", "#231D12", "#6C6350", "#B23C12", "#FFFFFF", "#9A3410"),
               {"booth": "#FF5C93"}, {"booth": "#C21E5C"})
 
+# Each kind of file's colour (the kinds downloads.js's kindOfFile names), for the charts that set them apart: Disk
+# space's What takes the room, by file type (issue #447). The same in every theme, in the mode shown. Ten hues on two
+# lightness rings, and one grey for Documents and Other files, chosen so that every two of them differ by at least 15
+# (OKLab ΔE × 100) in both modes: no more than ten hues can be, and any two kinds can sit side by side, as the bars
+# are ranked by size. Some still look alike with colour blindness, so a chart names every bar beside it, and its
+# figures are in a table too (ui/kit/README.md).
+KINDS = ("unitypackage", "substance", "pawpaint", "blender", "model", "layered", "picture", "archive", "audio",
+         "video", "document", "other")
+KIND_COLOURS = {
+    "dark": {"unitypackage": "#15A8F8", "substance": "#B53C80", "pawpaint": "#BC7EEF", "blender": "#E88008",
+             "model": "#AF5408", "layered": "#7C56C8", "picture": "#38BB61", "archive": "#47840A", "audio": "#F16A93",
+             "video": "#057CA6", "document": "#9A928A", "other": "#9A928A"},
+    "light": {"unitypackage": "#09ABFE", "substance": "#AB3377", "pawpaint": "#BF81F2", "blender": "#EB8312",
+              "model": "#A34D00", "layered": "#734DBE", "picture": "#3CBE65", "archive": "#407A01", "audio": "#F56D96",
+              "video": "#01739A", "document": "#8C857D", "other": "#8C857D"}}
+
 # Store colours easier to tell apart with colour blindness (Okabe and Ito's palette), as Settings offers them: the
 # same in every theme, for the mode shown.
 COLOURBLIND = {"dark": {"booth": "#E69F00", "gumroad": "#CC79A7", "jinxxy": "#56B4E9", "payhip": "#F0E442", "itch": "#2BB58C", "local": "#D8D8D8"},
@@ -147,8 +163,9 @@ def _block(selector: str, values: dict, scheme: str | None = None) -> str:
 
 
 def _mode_css(t: dict, mode: str) -> list[str]:
-    """The rules for one theme in dark or light: its colours, and the colour-blind colours over them when chosen."""
-    return [_block(":root", {k: t[mode][k] for k in KEYS}, mode),
+    """The rules for one theme in dark or light: its colours and the kinds of file's (--kind-unitypackage...), and
+    the colour-blind colours over them when chosen."""
+    return [_block(":root", {**{k: t[mode][k] for k in KEYS}, **{"kind-" + k: v for k, v in KIND_COLOURS[mode].items()}}, mode),
             _block(':root[data-colours="colourblind"]', COLOURBLIND[mode])]
 
 
