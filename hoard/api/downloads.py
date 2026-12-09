@@ -221,6 +221,7 @@ def get_api_assets(self, path, body, query):
     """GET /api/assets. Serve this endpoint through the shared HTTP boundary."""
     srv = self.server
     u = app.urlparse(self.path)
+    tagdata = srv.tags_now()   # (for each product's type, as the Library has it: issue #223; kinds carried over, #440)
     index = app.with_tags(srv.index(rescan="rescan" in app.parse_qs(u.query)))
     app.loading.finished("library")   # (the splash's count: issue #200)
     # each download carries its product's mark from the Library (archived, removed, hidden), so the Downloads
@@ -234,7 +235,6 @@ def get_api_assets(self, path, body, query):
     store_tags = {app.tag_key(i["store"], i["name"], i.get("id")): i["store_tags"] for i in listed if i.get("store_tags")}   # (#206)
     from .. import adult
     flagged = {app.tag_key(i["store"], i["name"], i.get("id")) for i in listed if i.get("adult") is True}   # (its store says: #311)
-    tagdata = app.TagStore().load()   # (for each product's type, as the Library has it: issue #223)
     app.stack_by_picture(listed, apart=marks["apart"])
     for i in listed:
         # a download's stack is its own product's (by store and name), even one that stacks with nothing:

@@ -622,6 +622,51 @@ class AccessKey(IsolatedTestCase):
         self.assertEqual(refused, [])
         page.close()
 
+    def test_notifications_on_this_device(self):
+        """Issue #457: Settings' Notifications on this device (ui/DeviceAlerts.svelte): in Hoard's app, each kind of news
+        ticked on its own and saved at once, with samples to show; in a browser, where they come from; Counts only
+        either way. Send a sample to Apprise's addresses is beside Send a test."""
+        from hoard import alerts
+        self.addCleanup(self.srv.cfg.update, {"device_events": None, "notify_counts_only": False, "notify_found": True})
+        self.addCleanup(setattr, self.srv, "can_notify", False)
+        asked = []
+        with mock.patch.object(server, "save_config"), mock.patch.object(alerts, "deliver", lambda *a, **k: None), \
+                mock.patch("hoard.notify.show", lambda text, title="Hoard": asked.append((title, text)) or True):
+            page, refused = self.open(self.srv.entry_url())
+            page.get_by_text("Rusk").first.wait_for()
+            menu(page, "#settingsBtn")
+            box = page.locator("#deviceAlerts")
+            box.get_by_text("Your system's own notifications come from Hoard's app").wait_for()
+            self.assertEqual(box.locator("[data-device-event]").count(), 0, "a browser: nothing to tick here")
+            with page.expect_response(lambda r: r.url.endswith("/api/settings") and r.request.method == "POST"):
+                page.check("#notifyCountsOnly")
+            self.assertIs(self.srv.cfg["notify_counts_only"], True)
+            page.close()
+            self.srv.can_notify = True
+            page, refused2 = self.open(self.srv.entry_url())
+            page.get_by_text("Rusk").first.wait_for()
+            menu(page, "#settingsBtn")
+            box = page.locator("#deviceAlerts")
+            box.locator("[data-device-event]").first.wait_for()
+            self.assertEqual([box.locator("[data-device-event]").nth(i).get_attribute("data-device-event") for i in range(6)],
+                             ["new", "updates", "prices", "tasks", "routine", "other"])
+            self.assertEqual([box.locator("[data-device-event]").nth(i).is_checked() for i in range(6)],
+                             [True, True, False, False, False, False], "as before: the routine check's finds")
+            self.assertTrue(page.is_checked("#notifyCountsOnly"), "kept")
+            with page.expect_response(lambda r: r.url.endswith("/api/settings") and r.request.method == "POST"):
+                box.locator("[data-device-event='tasks']").check()
+            self.assertEqual(self.srv.cfg["device_events"], ["new", "updates", "tasks"])
+            with page.expect_response(lambda r: r.url.endswith("/api/settings") and r.request.method == "POST"):
+                box.locator("[data-device-event='new']").uncheck()
+            self.assertEqual(self.srv.cfg["device_events"], ["updates", "tasks"])
+            box.locator("[data-device-test='partial']").click()
+            page.locator(".toast", has_text="Shown. Check that it came.").wait_for()
+            self.assertEqual(asked, [("Test: Download partly done", "3 new, 1 updated, 1 couldn't be downloaded. "
+                                      "Open Tasks in Hoard to try again what couldn't be downloaded.")])
+            self.assertTrue(page.locator("[data-apprise-sample]").first.is_hidden(), "no address: no sample to send")
+        self.assertEqual(refused + refused2, [])
+        page.close()
+
     def test_each_view_has_its_icon(self):
         """Issue #448: the filters' views (Library, Archive...; Downloads, Asset updates, Disk space...) were words only:
         each has its icon before it, from Hoard's own set, on both pages, and is chosen as before."""
@@ -938,11 +983,10 @@ class AccessKey(IsolatedTestCase):
                          ["booth:111", "gumroad:ab-c"], "keys only")
 
     def test_every_dropdown_in_the_themes_colours(self):
-        """Issues #241, #243: every dropdown, on both pages, in each place the app makes one (the tag manager's kind,
-        Projects', Settings', a set's, the dialogs'), is drawn in the theme's colours with Sort's arrow and room for
+        """Issues #241, #243: every dropdown, on both pages, in each place the app makes one (Projects', Settings', a
+        set's, a product's type, the dialogs'), is drawn in the theme's colours with Sort's arrow and room for
         it, never the system's grey; and its open list is in the theme's colours too."""
-        places = ['<ul class="tagrows"><li><span class="tbtns"><select class="ttype"><option>Clothing</option></select></span></li></ul>',
-                  '<div class="projects"><div class="pj-field"><select><option>2022</option></select></div></div>',
+        places = ['<div class="projects"><div class="pj-field"><select><option>2022</option></select></div></div>',
                   '<div class="projects"><div class="proj"><div class="row"><select data-proj-style><option>A</option></select></div></div></div>',
                   '<div class="settings"><div class="field"><select><option>English</option></select></div></div>',
                   '<div class="tagadd"><select><option>Add it to a set</option></select></div>',
@@ -3333,9 +3377,24 @@ class WindowsTabsAndTasks(IsolatedTestCase):
         page.clock.set_fixed_time("2026-10-20T12:00:00")
         goto(page, self.srv.entry_url())
         page.locator(".slot", has_text="Mochi").wait_for()
-        self.assertEqual(page.evaluate("[new Date(2026, 9, 31), new Date(2026, 10, 1), new Date(2027, 0, 6), new Date(2027, 0, 7)].map(seasonNow)"),
-                         ["halloween", "christmas", "christmas", "halloween"])
+        self.assertEqual(page.evaluate("""[[2026, 1, 28], [2026, 2, 1], [2026, 4, 31], [2026, 5, 1], [2026, 7, 31], [2026, 8, 1],
+            [2026, 8, 30], [2026, 9, 1], [2026, 9, 31], [2026, 10, 1], [2027, 0, 6], [2027, 0, 7]].map(([y, m, d]) => seasonNow(new Date(y, m, d)))"""),
+                         ["winter", "spring", "spring", "summer", "summer", "autumn", "autumn", "halloween", "halloween",
+                          "christmas", "christmas", "winter"], "issue #441: each season's dates")
         self.assertEqual(page.locator('#sort option[value="season"]').inner_text(), "Seasonal: Halloween first")
+        # each season's words, in English, Japanese and Korean, and its sort's name
+        seasons = {"spring": (["Sakura Dress", "花柄ワンピース", "벚꽃 머리핀"], "Seasonal: Spring first"),
+                   "summer": (["Beach Shorts", "浴衣セット", "여름 수영복"], "Seasonal: Summer first"),
+                   "autumn": (["Maple Leaf Hairpin", "紅葉の髪飾り", "가을 코트"], "Seasonal: Autumn first"),
+                   "halloween": (["Witch Hat", "ハロウィン衣装", "할로윈 망토"], "Seasonal: Halloween first"),
+                   "christmas": (["Santa Coat", "クリスマスツリー", "크리스마스 니트"], "Seasonal: Christmas and winter first"),
+                   "winter": (["Snow Boots", "冬のコート", "겨울 장갑"], "Seasonal: Winter first")}
+        for season, (names, label) in seasons.items():
+            got = page.evaluate("""([season, names]) => { seasonLabel(season);
+              return [names.filter(n => inSeason({ name: n }, season)), inSeason({ name: 'Plain Hat' }, season),
+                      document.querySelector('#sort option[value="season"]').textContent]; }""", [season, names])
+            self.assertEqual(got, [names, False, label], season)
+        page.evaluate("seasonLabel()")
         order = page.evaluate("""() => {
           const a = [{ name: 'Plain Hat', added: '2026-10-09' }, { name: 'Pumpkin Hat', added: '2026-01-02' },
                      { name: 'Winter Coat', added: '2026-10-08' }, { name: 'Cape', added: '2026-03-01', hay: 'cape kitsu ハロウィン' }];
@@ -3353,11 +3412,11 @@ class WindowsTabsAndTasks(IsolatedTestCase):
 
     def test_seasonal_secrets(self):
         """Issue #260: while Hoard's window is in the background, Spooky Hoard gathers dust and cobwebs round the edges
-        (Winter Hoard snow and ice); moving the mouse about clears it a little at a time, switching tabs at once. Never
+        (Winter Hoard snow and ice; issue #441: Spring Hoard blossoms, Summer Hoard sand, Fall Hoard leaves); moving the mouse about clears it a little at a time, switching tabs at once. Never
         in the way (nothing in it can be pointed at or read out), and off with Reduce motion or Seasonal Secrets off."""
         page = self.open()
         secrets = page.locator("#secrets")
-        away = """kind => { applyDisplay({ ...DATA.display, theme: kind, seasonal: true });
+        away = """kind => { applyDisplay({ ...DATA.display, theme: kind === 'fall' ? 'spooky' : kind, look: kind, seasonal: true });
             window.dispatchEvent(new Event('blur')); SECRETS.since = Date.now() - SECRET_WAIT - SECRET_GROW * .8; secretsGrow();
             window.dispatchEvent(new Event('focus')); return SECRETS.level; }"""
         self.assertAlmostEqual(page.evaluate(away, "spooky"), .8, delta=.02)
@@ -3377,6 +3436,11 @@ class WindowsTabsAndTasks(IsolatedTestCase):
         page.evaluate(away, "winter")
         self.assertEqual(secrets.get_attribute("data-kind"), "winter")
         self.assertEqual(secrets.locator(".sec-snow").count(), 1)
+        for kind, art in (("spring", ".sec-bloom"), ("summer", ".sec-sand"), ("fall", ".sec-pile")):   # (issue #441)
+            page.evaluate("SECRETS.level = 0")
+            page.evaluate(away, kind)
+            self.assertEqual((secrets.get_attribute("data-kind"), secrets.locator(art).count()), (kind, 1 if kind == "summer" else 2), kind)
+            self.assertTrue(secrets.is_visible(), kind)
         page.locator("#storeSeg button[aria-checked=\"false\"]").first.click()   # a tab: cleared at once
         page.wait_for_function("() => SECRETS.level === 0")
         secrets.wait_for(state="hidden")

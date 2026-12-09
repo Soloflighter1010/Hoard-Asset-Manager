@@ -135,8 +135,8 @@ currency conversion and the others above) was done in PR #365.
 - [ ] [#437](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/437) — Projects: folders in a sidebar.
 - [x] [#438](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/438) — Acknowledgements: up to date, with BB's Library Manager and KonoAsset.
 - [ ] [#439](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/439) — Setup assistant: features on or off, and presets.
-- [ ] [#440](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/440) — Mix and match by product type; tags without their own kinds.
-- [ ] [#441](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/441) — Spring and Summer themes and seasonal sorts; Spooky becomes Fall until October.
+- [x] [#440](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/440) — Mix and match by product type; tags without their own kinds.
+- [x] [#441](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/441) — Spring and Summer themes and seasonal sorts; Spooky becomes Fall until October.
 - [x] [#443](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/443) — Marking as 18+ shows at once.
 - [ ] [#445](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/445) — Delete one downloaded file, not all of a product's.
 - [x] [#446](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/446) — Files you chose not to download aren't updates.

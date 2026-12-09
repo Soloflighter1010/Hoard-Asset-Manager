@@ -147,6 +147,19 @@ def _what_it_needs(assets: list[dict]) -> None:
         a["manifest"] = {**m, "needs": needs}
 
 
+def _local_records(root: Path) -> dict:
+    """Local's records, by their catalog folders ("Local/..."): what only they keep, which catalog.json (read by Hoard
+    for Unity, to its schema) doesn't carry: a product's folder in Local (issue #479), and whether it was taken out of
+    the Local sync folder (issue #388). Empty when there's no Local, or its records can't be read."""
+    from .downloader import Manifest
+    try:
+        if not (root / "Local" / "_manifest.json").is_file():
+            return {}
+        return {f"Local/{r['folder']}": r for r in Manifest(root / "Local").assets.values() if isinstance(r.get("folder"), str)}
+    except (DataFileError, OSError, ValueError):
+        return {}
+
+
 def build_index(root: Path, catalog: list[dict], libraries: list[Path] | None = None, progress=None) -> dict:
     """The data behind the page: every downloaded asset with its files, sizes, image and matches. libraries: every
     library folder, the downloads folder (root) first (hoard/libraries.py); an asset in another one is named by its
@@ -166,6 +179,7 @@ def build_index(root: Path, catalog: list[dict], libraries: list[Path] | None = 
     described = {(str(base), f"{STORE_DIRS['local']}/{folder}"): note   # (by the catalog's folder: Local/<creator>/...)
                  for base in libraries for folder, note in local_manifests(base).items()}
     assets, gone = [], 0
+    local_recs = _local_records(root)   # (what only Local's records keep, by folder: its folder in Local, #479; #388's mark)
     # a Local item listed where it is, on a drive or share that doesn't answer now, isn't read at all (hoard/reach.py)
     away = reach.away(e["location"] for e in catalog if e.get("location"))
     for i, e in enumerate(catalog):
@@ -184,11 +198,15 @@ def build_index(root: Path, catalog: list[dict], libraries: list[Path] | None = 
         if folder is None:  # a folder that would lead outside the downloads isn't shown
             continue
         files, total, missing, newest = [], 0, 0, 0.0
+        try:   # (resolved once, not again for each file: issue #476; safe_join does it itself if this can't)
+            inside = folder.resolve() if e.get("files") and not not_here else None
+        except (OSError, ValueError):
+            inside = None
         if not_here:   # each of its files as it was recorded, none of them looked at
             files = [{"path": rel, "size": None, "missing": True} for rel in e.get("files", [])]
         for rel in [] if not_here else e.get("files", []):
             try:
-                target = safe_join(folder, rel)
+                target = safe_join(folder, rel, inside)
                 if target is None:
                     continue
                 st = target.stat()
@@ -217,6 +235,7 @@ def build_index(root: Path, catalog: list[dict], libraries: list[Path] | None = 
             except OSError:
                 pass
         source = store_for_url(e.get("page")) if e["store"] == "Local" else None
+        mine = local_recs.get(e["folder"], {}) if e["store"] == "Local" and not lib else {}
         assets.append({
             "id": i,
             "store": e["store"],
@@ -235,13 +254,14 @@ def build_index(root: Path, catalog: list[dict], libraries: list[Path] | None = 
             "library": lib,
             "abs_folder": str(folder),
             "linked": bool(linked),
-            "sync_gone": e.get("sync_gone") is True,   # (taken out of the Local sync folder: issue #388)
+            "sync_gone": mine.get("sync_gone") is True,   # (taken out of the Local sync folder: issue #388)
             "note": e.get("note"),
             # Hoard ready: a Local product its creator described in an asset-manifest.json that checked out
             # what its asset-manifest.json says (asset_manifest.py): a Local product's, as it was added; a download's,
             # its creator's or the one Hoard writes beside it
             "manifest": described.get((str(base), e["folder"])) if e["store"] == "Local"
                         else (summary_of(folder) if folder is not None and not not_here else None),
+            "group": mine.get("group") if isinstance(mine.get("group"), str) else "",   # (one of Local's folders: #479)
             "tag_key": tag_key(e["store"], e["name"], identities.get((str(base), e["folder"]))),
             "tags": [],
             "suggested": e.get("suggested_tags", []),

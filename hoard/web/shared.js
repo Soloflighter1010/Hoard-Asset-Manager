@@ -347,21 +347,37 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": 
 // Text folded for searching: the same width, lower case.
 const norm = s => String(s || "").normalize("NFKC").toLowerCase();
 const coll = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
-/* The Seasonal sort (issue #261): the season's products first, by words in their names and tags, then the rest as
-   Recently added. From November until early January, Christmas's and winter's; the rest of the year, Halloween's. */
+/* The Seasonal sort (issues #261, #441): the season's products first, by words in their names and tags (in English,
+   Japanese and Korean), then the rest as Recently added. Spring's from March, summer's from June, autumn's in
+   September, Halloween's in October, Christmas's and winter's from November until early January, then winter's. */
+const WINTER_WORDS = ["winter", "冬", "겨울", "snow", "雪", "눈사람", "knit", "ニット", "니트", "scarf", "マフラー", "머플러",
+  "mitten", "ミトン", "earmuff", "耳あて", "귀마개"];
 const SEASON_WORDS = {
+  spring: ["spring", "春", "봄", "sakura", "cherry blossom", "桜", "さくら", "サクラ", "벚꽃", "blossom", "flower", "floral",
+    "フラワー", "花柄", "花冠", "플라워", "꽃무늬", "꽃잎", "easter", "イースター", "부활절", "pastel", "パステル", "파스텔",
+    "tulip", "チューリップ", "튤립", "daisy", "デイジー", "데이지"],
+  summer: ["summer", "夏", "여름", "swimsuit", "swimwear", "bikini", "水着", "ビキニ", "수영복", "비키니", "beach", "ビーチ",
+    "비치", "해변", "festival", "祭り", "축제", "yukata", "浴衣", "유카타", "tropical", "トロピカル", "트로피컬", "aloha", "アロハ",
+    "알로하", "sunglasses", "サングラス", "선글라스", "firework", "花火", "불꽃놀이", "watermelon", "スイカ", "수박",
+    "rash guard", "ラッシュガード", "래시가드"],
+  autumn: ["autumn", "秋", "가을", "maple", "紅葉", "もみじ", "단풍", "fallen leaves", "落ち葉", "낙엽", "harvest", "収穫",
+    "수확", "acorn", "どんぐり", "도토리", "chestnut", "栗", "cardigan", "カーディガン", "가디건"],
   halloween: ["halloween", "ハロウィン", "ハロウィーン", "할로윈", "핼러윈", "pumpkin", "かぼちゃ", "カボチャ", "호박", "witch", "魔女",
     "마녀", "vampire", "吸血鬼", "뱀파이어", "ghost", "おばけ", "お化け", "유령", "spooky", "skeleton", "骸骨", "zombie", "ゾンビ",
     "좀비", "jack-o", "trick or treat"],
   christmas: ["christmas", "xmas", "x'mas", "クリスマス", "크리스마스", "santa", "サンタ", "산타", "reindeer", "トナカイ", "순록",
-    "snowman", "雪だるま", "눈사람", "gingerbread", "mistletoe", "noel", "winter", "冬", "겨울", "snow", "雪", "knit", "ニット", "니트"],
+    "gingerbread", "mistletoe", "noel", ...WINTER_WORDS],
+  winter: WINTER_WORDS,
 };
-// The season now: Christmas from November 1 until January 6, else Halloween (the one coming).
-const seasonNow = (d = new Date()) => d.getMonth() >= 10 || (d.getMonth() === 0 && d.getDate() <= 6) ? "christmas" : "halloween";
+// The season on a day (today's unless given), as SEASON_WORDS names them. Christmas runs until January 6.
+function seasonNow(d = new Date()) {
+  if (d.getMonth() >= 10 || (d.getMonth() === 0 && d.getDate() <= 6)) return "christmas";
+  return ["winter", "winter", "spring", "spring", "spring", "summer", "summer", "summer", "autumn", "halloween"][d.getMonth()];
+}
 const seasonSeen = new WeakMap();   // product -> [season, whether it's the season's], worked out once
-// Whether a product is the season's (by its name and tags: the words it's searched by).
-function inSeason(a) {
-  const now = seasonNow(), got = seasonSeen.get(a);
+// Whether a product is the season's (by its name and tags: the words it's searched by), now or in the season given.
+function inSeason(a, now = seasonNow()) {
+  const got = seasonSeen.get(a);
   if (got && got[0] === now) return got[1];
   const hay = a.hay || norm(a.name), yes = SEASON_WORDS[now].some(w => hay.includes(norm(w)));
   seasonSeen.set(a, [now, yes]);
@@ -369,11 +385,12 @@ function inSeason(a) {
 }
 // A page's Seasonal sort, from its Recently added.
 const seasonSort = added => (a, b) => (inSeason(b) - inSeason(a)) || added(a, b);
-// The Seasonal sort's name says which season it puts first.
-function seasonLabel() {
+// The Seasonal sort's name says which season it puts first (now's, or the season given).
+function seasonLabel(now = seasonNow()) {
   const o = document.querySelector('#sort option[value="season"]');
-  const winter = seasonNow() === "christmas";
-  if (o) o.textContent = winter ? tr("Seasonal: Christmas and winter first") : tr("Seasonal: Halloween first");
+  if (o) o.textContent = { spring: tr("Seasonal: Spring first"), summer: tr("Seasonal: Summer first"),
+    autumn: tr("Seasonal: Autumn first"), halloween: tr("Seasonal: Halloween first"),
+    christmas: tr("Seasonal: Christmas and winter first"), winter: tr("Seasonal: Winter first") }[now];
 }
 // A hue from a name, the same each time, for a tile with no picture.
 const hue = s => { let h = 7; for (const c of s) h = (h * 31 + c.codePointAt(0)) % 360; return h; };
@@ -558,7 +575,8 @@ function applyDisplay(d) {
   if (d.card_outlines) html.dataset.cards = "outlined"; else delete html.dataset.cards;   // (issue #222: looks.css)
   if (d.blur_adult === false) html.dataset.adult = "show"; else delete html.dataset.adult;   // (issue #311: looks.css)
   document.body.classList.toggle("no-glow", d.glow === false);
-  SECRETS.kind = d.seasonal !== false && SECRET_THEMES.includes(d.theme) ? d.theme : "";   // (issue #260)
+  const today = d.look || d.theme;   // (today's colours: Spooky Hoard is Fall Hoard outside October, issue #441)
+  SECRETS.kind = d.seasonal !== false && SECRET_THEMES.includes(today) ? today : "";   // (issue #260)
   secretsDraw();
   const root = document.documentElement;
   if (d.colours === "standard" || !d.colours) delete root.dataset.colours; else root.dataset.colours = d.colours;
@@ -587,11 +605,12 @@ function freeze(img) {
 }
 document.addEventListener("load", e => { if (e.target.tagName === "IMG") freeze(e.target); }, true);
 
-/* ---------- Seasonal Secrets (issue #260): while Hoard's window isn't the one you're using, Spooky Hoard slowly
-   gathers dust and cobwebs round the page's edges, and Winter Hoard snow and ice. Moving the mouse about clears it
+/* ---------- Seasonal Secrets (issues #260, #441): while Hoard's window isn't the one you're using, the seasons'
+   themes slowly gather things round the page's edges: Spring Hoard blossoms and petals, Summer Hoard sun and sand,
+   Fall Hoard leaves, Spooky Hoard dust and cobwebs, and Winter Hoard snow and ice. Moving the mouse about clears it
    away, a little at a time, and switching tabs clears it at once. It keeps to the edges, nothing in it can be pointed
    at or read out, and it's off with Reduce motion, or in Settings, Accessibility. */
-const SECRET_THEMES = ["spooky", "winter"];
+const SECRET_THEMES = ["spring", "summer", "fall", "spooky", "winter"];
 const SECRET_WAIT = 20000, SECRET_GROW = 240000, SECRET_SWEEP = 2400;   // ms away before it starts, and to gather it all;
                                                                         // px of the mouse's movement to clear it all
 const SECRETS = { kind: "", level: 0, from: 0, since: 0, timer: null, frame: 0 };
@@ -608,7 +627,34 @@ function cobweb() {
   }
   return `<svg viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width=".7"><path d="${d}"/></svg>`;
 }
+// A blossoming branch from a corner: five-petalled flowers along it, and buds.
+function blossoms() {
+  // One flower at (x, y), its petals r across, round a yellow middle.
+  const flower = ([x, y, r]) => [0, 72, 144, 216, 288].map(a => `<circle cx="${(x + r * Math.cos(a * Math.PI / 180)).toFixed(1)}" ` +
+    `cy="${(y + r * Math.sin(a * Math.PI / 180)).toFixed(1)}" r="${(r * .95).toFixed(1)}"/>`).join("") +
+    `<circle cx="${x}" cy="${y}" r="${(r * .4).toFixed(1)}" fill="#F5D85A"/>`;
+  const at = [[12, 9, 3.4], [31, 17, 4], [50, 26, 3.6], [70, 33, 3.2], [24, 33, 3], [88, 37, 2.6], [42, 8, 2.4]];
+  return `<svg viewBox="0 0 100 60" fill="#F9C7DA"><path d="M0 4C18 6 30 16 50 25S80 38 98 37M24 13C26 20 25 27 24 33M36 19C39 13 41 10 42 8" ` +
+    `fill="none" stroke="#7A5240" stroke-width="1.6" stroke-linecap="round"/>${at.map(flower).join("")}</svg>`;
+}
+// A heap of fallen leaves for a bottom corner: each an almond with its middle vein, in the autumn's reds and golds.
+function leafPile() {
+  const colours = ["#D9512C", "#E8862E", "#E0B43A", "#A4532A", "#C93A2E"];
+  let d = "", seed = 11;
+  const next = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;   // (the same heap every time)
+  for (let i = 0; i < 26; i++) {
+    const x = next() * 118, y = 58 - next() * 30 * (1 - x / 140), r = next() * 360, k = .8 + next() * .7;
+    d += `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${r.toFixed(0)}) scale(${k.toFixed(2)})" fill="${colours[i % colours.length]}">` +
+      `<path d="M0-7C5-4 5 4 0 7C-5 4-5-4 0-7Z"/><path d="M0-7V9" stroke="rgb(60 30 10 / .45)" stroke-width=".7"/></g>`;
+  }
+  return `<svg viewBox="0 0 120 60">${d}</svg>`;
+}
 const SECRET_ART = {
+  spring: () => `<i class="sec-petals"></i><i class="sec-bloom tl">${blossoms()}</i><i class="sec-bloom tr">${blossoms()}</i>`,
+  summer: () => `<i class="sec-sun"></i><i class="sec-sand"><svg viewBox="0 0 1200 60" preserveAspectRatio="none">` +
+    `<path d="M0 60V30C120 14 260 26 400 22S640 8 800 20 1060 34 1200 18V60Z"/>` +
+    `<path d="M0 60V44C160 34 300 44 470 40S760 30 930 40 1110 46 1200 38V60Z" fill="#D9B97E"/></svg></i>`,
+  fall: () => `<i class="sec-fallen"></i><i class="sec-pile bl">${leafPile()}</i><i class="sec-pile br">${leafPile()}</i>`,
   spooky: () => `<i class="sec-dust"></i>${["tl", "tr", "bl", "br"].map(c => `<i class="sec-web ${c}">${cobweb()}</i>`).join("")}`,
   winter: () => `<i class="sec-frost"></i><i class="sec-flakes"></i><i class="sec-snow"><svg viewBox="0 0 1200 60" preserveAspectRatio="none">` +
     `<path d="M0 60V26C80 8 150 30 240 22S390 4 480 18 640 34 730 20 880 2 980 16 1120 30 1200 14V60Z"/></svg></i>`,
@@ -731,16 +777,12 @@ async function changeTags(body, done) {
   if (done) toast(done);
   return true;
 }
-// What a tag is about (hoard/tags.py, issue #157): the filters group your tags by it, and Mix and match takes avatars
-// and clothes from it
-const TAG_TYPES = { avatar: "Avatar", world: "World", clothing: "Clothing", gimmick: "Gimmick", script: "Script", texture: "Texture", other: "Other" };
-// Each tag's kind (Avatar, Clothing...), by its name.
-const tagTypes = () => new Map(((DATA.tagset || {}).tags || []).filter(x => x.type).map(x => [x.name, x.type]));
 // A tag's button in the filter, with how many products have it.
 const tagChip = ([t, n], kind) =>
   `<button class="chip ${kind}" data-tag="${esc(t)}" aria-pressed="${state.tags.has(t)}">${esc(t)}<span class="n">${n}</span></button>`;
 
-// Draw the tag filter for the products shown: your tags (by kind, when they have one) and Hoard's suggestions.
+// Draw the tag filter for the products shown: your tags and Hoard's suggestions. (What a product is, its type, has a
+// filter of its own: renderTypeFacet. Tags have no kinds since issue #440.)
 function renderTagFacets(list) {
   const wish = openWish();   // (a wishlist open: its products', as they're narrowed down: wishTagItems)
   if (wish) list = wishTagItems(wish);
@@ -754,11 +796,7 @@ function renderTagFacets(list) {
   // Chosen tags first, then the most used, then by name.
   const order = (x, y) => state.tags.has(y[0]) - state.tags.has(x[0]) || y[1] - x[1] || coll.compare(x[0], y[0]);
   const m = [...mine].sort(order), s = [...sugg].sort(order);
-  const kinds = tagTypes(), grouped = kinds.size && m.some(x => kinds.has(x[0]));
-  $("#myTags").innerHTML = (grouped   // your tags by what they're about, those with no kind last
-    ? [...Object.keys(TAG_TYPES), ""].map(k => { const these = m.filter(x => (kinds.get(x[0]) || "") === k);
-        return these.length ? `<span class="tgroup">${esc(tr(k ? TAG_TYPES[k] : "Other tags"))}</span>` + these.map(x => tagChip(x, "mine")).join("") : ""; }).join("")
-    : m.map(x => tagChip(x, "mine")).join("")) ||
+  $("#myTags").innerHTML = m.map(x => tagChip(x, "mine")).join("") ||
     `<span class="none">${yours.size ? "None on these items" : "Add tags from an item's details, or select several items at once."}</span>`;
   $("#tags").innerHTML = (state.allTags ? s : s.slice(0, 36)).map(x => tagChip(x, "sugg")).join("") ||
     `<span class="none">No suggestions here</span>`;
@@ -775,13 +813,14 @@ function withStoreTags(a) {
   if (theirs.length) a.suggested = [...new Set([...a.suggested, ...theirs])];
   return a;
 }
-// What a product is (issue #223): a field of its own, not a tag. Hoard guesses it from the name and the store's tags
-// (or one of your tags' kinds says); you set it in the product's details, and filter by it beside the grid (or type:)
+// What a product is (issue #223): a field of its own, not a tag. Hoard guesses it from the name and the store's tags;
+// you set it in the product's details (a tag's kind from before issue #440 became it), and filter by it beside the
+// grid (or type:). Mix and match picks by it.
 const PRODUCT_TYPES = { avatar: "Avatar", clothing: "Clothing", accessory: "Accessory", hair: "Hair", texture: "Texture",
   shader: "Shader", gimmick: "Gimmick", script: "Script", tool: "Tool", animation: "Animation", world: "World", other: "Other" };
 // A product's details: what it is (its type), and how Hoard knows.
 function typeSection(a) {
-  const how = { guess: tr("Hoard's guess"), tag: tr("from your tag's kind") }[a.type_from] || "";
+  const how = a.type_from === "guess" ? tr("Hoard's guess") : "";
   const first = a.type_from === "yours" ? tr("Let Hoard guess") : a.type ? tr("{0} ({1})", tr(PRODUCT_TYPES[a.type] || a.type), how) : tr("Not known yet");
   return `<h3>${esc(tr("Product type"))}</h3><div class="typepick"><select data-ptypeset aria-label="${esc(tr("What {0} is", a.name))}">` +
     `<option value="">${esc(first)}</option>` + Object.entries(PRODUCT_TYPES).map(([k, label]) =>
@@ -1048,8 +1087,12 @@ function dragProducts(slot) {
 function dropTarget(el) {
   if (!el || !el.closest) return null;
   if (DRAG.what === "products") {
-    if (!featureOn("sets")) return null;   // (a drop makes a set, or adds to one)
     const list = DRAG.ids.map(T.byId).filter(Boolean);
+    // your own (Local's) dropped on one of Local's folders goes in it (issue #479)
+    const folder = el.closest("#localFolders [data-lgroup]"), own = list.filter(a => a.store === "Local");
+    if (folder && own.length && typeof moveToLocalFolder === "function")
+      return { el: folder, hint: tr("Put in {0}", folder.dataset.lgroup), run: () => moveToLocalFolder(folder.dataset.lgroup, own) };
+    if (!featureOn("sets")) return null;   // (a drop makes a set, or adds to one)
     const slot = el.closest("#grid .slot[draggable=true]");
     if (slot && !DRAG.ids.includes(tileId(slot)) && T.byId(tileId(slot)))
       return { el: slot, hint: tr("Make a set with these"), run: () => addToSet([...list, T.byId(tileId(slot))], "new") };
@@ -1482,7 +1525,7 @@ function searchTail(q) {
   if (!kind) return null;
   return { kind, value: norm(last[1] ? (last[3] ?? last[4]) : last[6].slice(1)).trim(), at: last.index };
 }
-let searchMemo = { q: null, of: null, s: null }, kindsMemo = { of: null, map: null };
+let searchMemo = { q: null, of: null, s: null };
 function searchFor(q) {   // (once for each search, not each product)
   if (searchMemo.q !== q || searchMemo.of !== DATA.sets) {
     const s = parseSearch(q);
@@ -1493,14 +1536,10 @@ function searchFor(q) {   // (once for each search, not each product)
 }
 // The words a product's store is found by (its id and its name).
 const storeWords = a => [norm(a.store), norm(STORE_NAMES[String(a.store).toLowerCase()] || a.store)];
-/** A product's kinds: its tags' kinds (Avatar, Clothing...: in the tag manager), in English and as shown, and its
- *  kinds of file (Downloads). */
+/** A product's kinds, for type: in the search box: what it is (its type: Avatar, Clothing...), in English and as
+ *  shown, and its kinds of file (Downloads). */
 function itemKinds(a) {
-  const tags = DATA.tagset || {};
-  if (kindsMemo.of !== tags) kindsMemo = { of: tags, map: tagTypes() };
-  const kinds = [...(a.tags || []), ...(a.suggested || [])].map(t => kindsMemo.map.get(t)).filter(Boolean);
-  return [...kinds.flatMap(k => [k, norm(tr(TAG_TYPES[k] || k))]), ...(a.types || []).map(norm),
-          ...(a.type ? [a.type, norm(tr(PRODUCT_TYPES[a.type] || a.type))] : [])];
+  return [...(a.types || []).map(norm), ...(a.type ? [a.type, norm(tr(PRODUCT_TYPES[a.type] || a.type))] : [])];
 }
 /** Does a product answer the search box? Plain words anywhere in it; a prefix's value in that one part of it. */
 function searchMatches(a, q) {
@@ -1761,7 +1800,7 @@ function openTagPanel(open) {
   $("#tagsBtn").setAttribute("aria-expanded", String(show));
   if (show) { T.closeOtherPanels(); renderTagPanel(); }
 }
-// Draw the tag manager: your tags with their counts and kinds, Hoard's suggestions and those hidden.
+// Draw the tag manager: your tags with their counts, Hoard's suggestions and those hidden.
 function renderTagPanel() {
   if ($("#tagPanel").hidden) return;
   const ts = DATA.tagset || { tags: [], suggestions: [], hidden: [] };
@@ -1771,9 +1810,7 @@ function renderTagPanel() {
   const items = n => `${n} ${n === 1 ? "item" : "items"}`;
   $("#tagRows").innerHTML = ts.tags.map(x => `<li><span class="tname">${esc(x.name)}</span>` +
     `<span class="tmeta">${items(x.count)}${x.match ? `, including every name with “${esc(x.match)}”` : ""}</span>` +
-    `<span class="tbtns"><select class="ttype" data-ttype="${esc(x.name)}" aria-label="${esc(tr("What {0} is about", x.name))}">` +
-    `<option value="">${esc(tr("No kind"))}</option>${Object.entries(TAG_TYPES).map(([k, label]) => `<option value="${k}"${x.type === k ? " selected" : ""}>${esc(tr(label))}</option>`).join("")}</select>` +
-    `${btn("rename", x.name, "Rename")}` +
+    `<span class="tbtns">${btn("rename", x.name, "Rename")}` +
     `${btn("match", x.name, x.match ? "Change match" : "Match names", `data-match="${esc(x.match || "")}"`)}` +
     `${btn("delete", x.name, "Delete", `data-count="${x.count}"`)}</span></li>`).join("") ||
     `<li class="none">No tags yet. Create one above, keep a suggestion below, or add one from an item's details.</li>`;
@@ -2204,6 +2241,11 @@ $("#pickDialog").addEventListener("change", e => {
   if (e.target.checked && item && off && off.size >= fileNames(item).length) PICK.offFiles.set(k, new Set());
   drawPick();
 });
+document.addEventListener("toggle", e => {   // a product's packages, in Projects, stay open as it's drawn again
+  const k = e.target.classList && e.target.classList.contains("pj-files") ? e.target.dataset.filesOf : null;
+  if (k == null) return;
+  if (e.target.open) PJ.filesOpen.add(k); else PJ.filesOpen.delete(k);
+}, true);
 $("#pickDialog").addEventListener("toggle", e => {   // a product's files stay open as the list is drawn again
   const k = e.target.dataset && e.target.dataset.filesOf; if (k == null) return;
   if (e.target.open) PICK.openFiles.add(k); else PICK.openFiles.delete(k);
@@ -2474,9 +2516,8 @@ function fillSettings() {   // the controls, as the settings are now
   $("#setBetas").checked = !!SETTINGS.beta_updates;
   $("#setBackground").checked = !!SETTINGS.close_to_taskbar;
   $("#backgroundRow").hidden = !DATA.can_background;
-  $("#setNotify").checked = SETTINGS.notify_found !== false;
   fillApprise();
-  $("#notifyRow").hidden = !DATA.can_notify;
+  drawDeviceAlerts();
   showUpdate();
   fillBrowser();
   $("#setRoutine").value = String(SETTINGS.routine_hours ?? 0);
@@ -2903,6 +2944,24 @@ function wireSidebar() {
   setFold(!!UI.side_folded, false);
 }
 
+// What this device can show, as Apprise's choices name them (issue #457): [event, its words, the feature it needs].
+const DEVICE_EVENTS = [["new", "New products the routine check finds"], ["updates", "Updates the routine check finds"],
+  ["prices", "Products on my wishlists that got cheaper", "prices"], ["tasks", "Tasks that finish or fail"],
+  ["routine", "The routine check, when it's done"],
+  ["other", "Other news: a new version of Hoard, files the check of my downloads found changed or missing"]];
+// Notifications on this device (issue #457; ui/DeviceAlerts.svelte): what the system itself shows while Hoard's app
+// runs (no Apprise address needed), samples of them, and Counts only (theirs and Apprise's).
+function drawDeviceAlerts() {
+  const box = $("#deviceAlerts");
+  if (!box || !SETTINGS) return;
+  HoardUI.device.show(box, { canNotify: !!DATA.can_notify, chosen: SETTINGS.device_events || [], countsOnly: !!SETTINGS.notify_counts_only,
+    events: DEVICE_EVENTS.filter(([, , needs]) => !needs || featureOn(needs)).map(([key, label]) => ({ key, label: tr(label) })),
+    save: part => savePart(part), tr,
+    test: async sample => {
+      const r = await apiPost("/api/notify/test", { sample });
+      toast(r.ok && r.data.ok ? tr("Shown. Check that it came.") : tr(r.data.error || "That can't be done."));
+    } });
+}
 // Notifications through Apprise (issues #230, #287): its addresses go to /api/apprise (kept as API keys are, and never
 // shown again: Settings learns each one's service and what tells it apart, and an id to name it by), each tested,
 // changed or removed on its own; what's sent is a setting like any other
@@ -2921,6 +2980,7 @@ function fillApprise() {
     `<button class="ghost sm" data-apprise-do="remove">${esc(tr("Remove"))}</button></span></li>`).join("");
   $("#appriseTest").disabled = $("#appriseForget").hidden = !list.length;
   $("#appriseTest").hidden = list.length < 2;   // (one: its own Send a test)
+  for (const b of document.querySelectorAll("[data-apprise-sample]")) b.hidden = !list.length;   // (issue #457)
   $("#appriseEvents").setAttribute("aria-disabled", String(!list.length));
   const was = list.find(x => x.id === APPRISE_REPLACING);
   if (!was) APPRISE_REPLACING = "";
@@ -3102,6 +3162,14 @@ document.addEventListener("click", e => {
   const b = e.target.closest("#appriseSave, #appriseTest, #appriseForget");
   if (b) appriseAct(b.id);
 });
+document.addEventListener("click", async e => {   // a sample of a kind of news, sent to every address (issue #457)
+  const b = e.target.closest("[data-apprise-sample]");
+  if (!b) return;
+  winNote("settingsPanel", tr("Sending a test..."));
+  const r = await apiPost("/api/apprise/test", { sample: b.dataset.appriseSample });
+  winNote("settingsPanel", "");
+  toast(r.ok && r.data.ok ? tr("Sent. Check that it came.") : (r.data.error || tr("That can't be done.")));
+});
 // The part of the settings a control changes, as it's saved (null for one that isn't saved on its own).
 function settingsPart(el) {
   if (el.dataset.appriseEvent) return { apprise_events: [...document.querySelectorAll("[data-apprise-event]:checked")].map(b => b.dataset.appriseEvent) };
@@ -3123,7 +3191,6 @@ function settingsPart(el) {
     case "setUpdates": return { check_for_updates: el.checked };
     case "setBetas": return { beta_updates: el.checked };
     case "setBackground": return { close_to_taskbar: el.checked };
-    case "setNotify": return { notify_found: el.checked };
     case "setBrowser": return { browser_channel: el.value };
     case "setBrowserPath": return { browser_path: el.value.trim() };
     case "setRoutine": return { routine_hours: Number(el.value) };
@@ -3321,6 +3388,22 @@ function timeLeft(s) {
   s = Math.max(0, Math.round(s));
   return s < 60 ? tr("{0} s", s) : s < 3600 ? tr("{0} min", Math.round(s / 60)) : tr("{0} h {1} min", Math.floor(s / 3600), Math.round(s % 3600 / 60));
 }
+// Issue #475: about how long a task's own count has left ("" before Hoard can tell, and while it waits).
+function paceText(p) {
+  if (!p || p.left == null || p.waiting) return "";
+  return p.left < 10 ? tr("almost done") : tr("about {0} left", timeLeft(p.left));
+}
+// What a running task says, with about how long its count has left: the bar's pill.
+const jobSaid = j => [j.message || "", paceText(j.pace)].filter(Boolean).join(" · ");
+// A task's own count (jobs.pace: "7 of 40" in what it says), as a bar with how far and about how long is left. While
+// it waits (a store slowing Hoard down, a big file), its message says what for, and the bar is dimmed.
+function paceHtml(p) {
+  if (!p || !p.total) return "";
+  const of = tr("{0} of {1}", p.done.toLocaleString(), p.total.toLocaleString());
+  return `<div class="xfer pace${p.waiting ? " waiting" : ""}"><div class="xfer-bar" role="progressbar" aria-label="${esc(of)}" ` +
+    `aria-valuemin="0" aria-valuemax="${p.total}" aria-valuenow="${p.done}"><span style="width: ${Math.min(100, p.done * 100 / p.total).toFixed(1)}%"></span></div>` +
+    `<div class="xfer-stats"><span>${esc(of)}</span><span>${esc(paceText(p))}</span></div></div>`;
+}
 // A file's transfer: its name, a bar, how much of it, how fast and how long is left.
 function transferHtml(t) {
   if (!t || !t.file) return "";
@@ -3413,7 +3496,7 @@ function renderTasks(t) {
       (lane === "projects" ? `<button class="ghost sm" data-task="stop" data-lane="${lane}" title="${esc(tr("Stop it at its next step: what it was changing is put back as it was"))}">Stop</button>`
         : (STOPPABLE.includes(c.task) ? `<button class="ghost sm" data-task="stop" data-lane="${lane || ""}">Stop</button>` : "") +
           `<button class="ghost sm" data-task="force" data-lane="${lane || ""}" title="End it now, whatever it's doing">Force stop</button>`) + `</div>` +
-      (c.transfer ? transferHtml(c.transfer) : `<p class="task-msg">${esc(c.message || "Starting")}</p>`) +
+      (c.transfer ? transferHtml(c.transfer) : `<p class="task-msg">${esc(c.message || "Starting")}</p>`) + paceHtml(c.pace) +
       `<details class="live" data-id="${esc(c.id)}"${open.has(c.id) ? " open data-kept" : ""}><summary>Progress</summary><pre>${esc((c.log || []).join("\n"))}</pre></details></div>`;
   $("#tasksBody").innerHTML =
     `<h3>Running</h3>` + (cur || pj || side ? (cur ? running(cur) : "") + (side ? running(side, "side") : "") + (pj ? running(pj, "projects") : "")
@@ -3601,6 +3684,7 @@ document.addEventListener("click", e => { if (e.target.closest("[data-bblm]")) b
    as a task, so they show in Tasks and Stop stops them. */
 const PJ = { view: "list", data: null, project: null, find: "", form: null, assets: null, busy: false, watching: false,
   reports: [], report: null, hiddenLeftOut: false,
+  filesOpen: new Set(),  // From your library: the products whose packages you opened, kept open as Projects is drawn again
   sub: "packages",       // a project's tab: packages, add (Add packages), library (From your library) or report
   pick: new Map(),       // Add packages: the ones ticked, each with the version chosen ("" for the newest)
   pkgs: null, pkFind: "", vers: {},   // the packages there are to add (for one Unity), and each one's versions
@@ -3725,7 +3809,7 @@ function pjList() {
   const d = PJ.data, list = d.projects || [], tiles = UI.pj_layout === "tiles";
   const top = pjTabs() + `<div class="pj-top"><input type="search" id="pjFind" placeholder="${esc(tr("Find a project"))}" aria-label="${esc(tr("Find a project"))}">` +
     `<button class="primary sm" data-pj="new">${esc(tr("New project"))}</button>` +
-    `<button class="ghost sm" data-pj="add">${esc(tr("Add a project..."))}</button>` +
+    `<button class="ghost sm" data-pj="add" title="${esc(tr("A project you have, or a folder of them to add at once"))}">${esc(tr("Add a project..."))}</button>` +
     `<button class="ghost sm" data-pj="gitclone">${esc(tr("Get from a Git address..."))}</button>` +   // (issue #299)
     `<span class="pj-layout" role="radiogroup" aria-label="${esc(tr("Show projects as"))}">` +
     [["list", "List"], ["tiles", "Tiles"]].map(([v, label]) => `<button class="ghost sm" role="radio" data-pj="layout" data-v="${v}" ` +
@@ -4176,12 +4260,14 @@ function pjTile(item, known, below, attrs = "") {
     : `<span class="ext-main">${inner}</span>`) + (below ? `<span class="pj-below">${below}</span>` : "") + `</div>`;
 }
 // What went into a project from your library, newest first: a tile for each product, with its files and when beneath
-// (and the folders each added, for a pointer that rests on it)
+// (and the folders each added, for a pointer that rests on it). Files you opened stay open when Projects is drawn
+// again (as it is when a task of its own ends), as Download's chooser keeps them.
 function pjPutInTiles(pre) {
   const items = pjItemsByKey(), by = new Map();
   for (const x of pre) { if (!by.has(x.tag_key)) by.set(x.tag_key, []); by.get(x.tag_key).push(x); }
   return `<div class="grid pj-tiles">${[...by.values()].map(xs => pjTile(items.get(xs[0].tag_key), xs[0],
-    `<details class="pj-files"><summary>${esc(tr(xs.length === 1 ? "1 package" : "{0} packages", xs.length))}` +
+    `<details class="pj-files" data-files-of="${esc(xs[0].tag_key)}"${PJ.filesOpen.has(xs[0].tag_key) ? " open" : ""}>` +
+      `<summary>${esc(tr(xs.length === 1 ? "1 package" : "{0} packages", xs.length))}` +
       `${xs[0].when ? ` · ${esc(ago(xs[0].when))}` : ""}</summary>` +
     xs.map(x => `<span class="pj-file" translate="no"${(x.added || []).length ? ` title="${esc(tr("Added:") + " " + x.added.join(", "))}"` : ""}>${esc(x.label || x.file)}</span>`).join("") +
     `</details><button class="ghost sm" data-pj="takeout" data-key="${esc(xs[0].tag_key)}">${esc(tr("Take out..."))}</button>`,   // (#378)
@@ -4510,6 +4596,35 @@ const askForm = spec => HoardUI.dialogs.open({ kind: "form", tr, norm, browse: c
 const askChoice = spec => HoardUI.dialogs.open({ kind: "pick", tr, norm, cancel: tr("Cancel"), ...spec });
 // A question's own title and what follows it (dialogs.heading), for a form's title and the line under it.
 const titled = text => { const h = HoardUI.dialogs.heading(text); return { title: h.title, detail: h.detail }; };
+// Issue #477: the Unity projects in a folder of them (it, or the folders in it, two down), added at once: each one
+// that isn't in the list yet ticked, the ones that are shown apart, and how many folders in it aren't projects. Each
+// is added on its own, so one that can't be doesn't stop the rest; what came in, and what didn't with why, is said.
+async function pjAddFound(where, notOne) {
+  const f = await apiPost("/api/vpm/find-projects", { path: where });
+  if (!f.ok) { toast(tr(f.data.error || notOne || "That folder isn't a Unity project.")); return; }
+  const found = f.data.projects || [], fresh = found.filter(p => !p.listed), old = found.filter(p => p.listed);
+  if (!found.length) { toast(tr("There are no Unity projects in that folder, or in the folders in it.")); return; }
+  const res = await askForm({ cls: "pj-dlg pj-addmany", width: "wide", icon: "folder", keep: [where], ok: tr("Add them"),
+    ...titled(tr(found.length === 1 ? "Add the project in {0}?" : "Add the projects in {0}?", where)),
+    blocks: [
+      ...(fresh.length ? [{ type: "checks", id: "pjAddMany", cls: "pj-picklist", allNone: fresh.length > 1, required: true,
+            items: fresh.map(p => ({ label: p.name, sub: p.path, tags: p.unity ? [{ text: `Unity ${p.unity}` }] : [], checked: true, keep: [p.name, p.path] })) }]
+        : [{ type: "text", text: tr(old.length === 1 ? "It's in the list already." : "Each of them is in the list already.") }]),
+      ...(old.length && fresh.length ? [{ type: "heading", text: tr("In the list already") }] : []),
+      ...(old.length ? [{ type: "list", cls: "pj-already", items: old.map(p => ({ name: p.name, sub: p.path })) }] : []),
+      ...(f.data.others ? [{ type: "text", tone: "hint", text: tr(f.data.others === 1 ? "1 folder in it isn't a Unity project, and has none in it." : "{0} folders in it aren't Unity projects, and have none in them.", f.data.others) }] : []),
+      ...(f.data.more ? [{ type: "text", tone: "warn", text: tr("Hoard stopped looking after 2,000 folders: choose a folder with fewer in it to find the rest.") }] : [])] });
+  if (!res.ok || !fresh.length) return;
+  const paths = fresh.filter((p, i) => res.fields.pjAddMany[i]).map(p => p.path);
+  if (!paths.length) return;
+  const r = await apiPost("/api/vpm/add-projects", { paths });
+  if (!r.ok) { toast(tr(r.data.error || "That can't be done.")); return; }
+  await loadProjects();
+  const d = r.data, said = [d.added.length === 1 ? tr("Added 1 project to the list.") : tr("Added {0} projects to the list.", d.added.length),
+    d.already.length ? tr(d.already.length === 1 ? "1 was in the list already." : "{0} were in the list already.", d.already.length) : ""].filter(Boolean).join(" ");
+  if (d.failed.length) await ask(said + "\n\n" + tr("Not added:") + "\n" + d.failed.map(x => `${x.path}: ${tr(x.why)}`).join("\n"), "OK", false, "Close");
+  else toast(said);
+}
 // A set to choose in a list: its name, what's in it, and its picture (the one you chose, else its first product's), or
 // its letters on its colour.
 const setRow = (s, sub) => { const pic = s.cover || ((s.items || []).find(i => i.pic) || {}).pic;
@@ -4774,7 +4889,7 @@ async function pjWatch() {
       pjShowJob();
       if (!j.running && !(j.queue || []).length) break;
       changed = true;
-      await new Promise(res => setTimeout(res, 1500));
+      await new Promise(res => setTimeout(res, 500));   // (a short task's end seen soon after it: issue #476)
     }
   } catch (e) { /* the next look shows it */ }
   PJ.watching = false;
@@ -5236,17 +5351,17 @@ async function pjAct(b) {
     PJ.view = "list"; PJ.project = null;
     return loadProjects();
   }
-  if (act === "add") {   // a project you have: chosen with the system's folder picker (typed, in a web browser)
+  if (act === "add") {   // a project you have, or a folder of them (#477): the system's folder picker (typed, in a web browser)
     let where = "";
     if (canPick()) {
       const r = await apiPost("/api/pick", { kind: "folder", start: "projects" });
       if (!r.ok) { toast(r.data.error || tr("The picker didn't open. Type the path instead.")); return; }
       where = r.data.path || "";
-    } else where = await askName("The project's folder (its full path)", "", { max: 1000 });
+    } else where = await askName("The project's folder, or a folder of projects (its full path)", "", { max: 1000 });
     if (!where) return;
     const r = await apiPost("/api/vpm/add-project", { path: where });
-    if (!r.ok) { toast(r.data.error || tr("That folder isn't a Unity project.")); return; }
-    return loadProjects();
+    if (r.ok) return loadProjects();
+    return pjAddFound(where, r.data.error);   // (not a project itself: the projects in it, to add at once)
   }
   if (act === "backup") {
     const res = await askForm({ cls: "pj-dlg", icon: "archive", ok: tr("Back up"),
@@ -5556,71 +5671,24 @@ async function addToAnotherSet(list) {
   if (!await ask(tr(items.length === 1 ? "Add it to {0}?" : "Add {1} products to {0}?", s.name, items.length), tr("Add"))) return;
   return addToSet(list, s.id);
 }
-/* Mix and match (issue #156): an outfit picked at random from what you own, to try something new with what you have.
-   An avatar from your tags whose kind is Avatar, and one product from each tag whose kind is Clothing (tops, shoes,
-   hair...), only those tagged for that avatar too when you like; keep the picks you want and pick the rest again, then
-   make a set of them. */
-const MIX = { picks: [], held: new Set(), fit: true };
-// What Mix and match picks from: your avatars, and your clothing by its tag.
-function mixPools() {
-  const kinds = tagTypes(), items = T.all().filter(a => a.tag_key);
-  // Whether a product has a tag of that kind.
-  const has = (a, kind) => (a.tags || []).some(t => kinds.get(t) === kind);
-  const avatars = items.filter(a => has(a, "avatar"));
-  const slots = [...kinds].filter(([, k]) => k === "clothing").map(([t]) => t).sort(coll.compare)
-    .map(t => ({ tag: t, items: items.filter(a => (a.tags || []).includes(t) && !has(a, "avatar")) })).filter(s => s.items.length);
-  return { avatars, slots };
-}
-// Pick an avatar and something for each clothing tag at random, keeping those held.
-function mixRoll() {
-  const { avatars, slots } = mixPools(), any = list => list[Math.floor(Math.random() * list.length)];
-  const kept = new Map(MIX.picks.filter(p => MIX.held.has(p.slot)).map(p => [p.slot, p]));
-  const avatar = kept.get("") ? kept.get("").item : any(avatars);
-  const avatarTags = new Set((avatar.tags || []).filter(t => tagTypes().get(t) !== "clothing"));
-  const taken = new Set([avatar.tag_key, ...[...kept.values()].map(p => p.item.tag_key)]);   // (a kept pick isn't picked again for another slot)
-  MIX.picks = [{ slot: "", label: tr("Avatar"), item: avatar }];
-  MIX.unfit = [];
-  for (const s of slots) {
-    if (kept.get(s.tag)) { MIX.picks.push(kept.get(s.tag)); taken.add(kept.get(s.tag).item.tag_key); continue; }
-    const fits = s.items.filter(a => (a.tags || []).some(t => avatarTags.has(t)));
-    const pool = (MIX.fit && fits.length ? fits : s.items).filter(a => !taken.has(a.tag_key));
-    if (MIX.fit && !fits.length) MIX.unfit.push(s.tag);
-    const item = any(pool);
-    if (item) { MIX.picks.push({ slot: s.tag, label: s.tag, item }); taken.add(item.tag_key); }
-  }
-}
-// Mix and match's picks: each one, with a tick to keep it; and whether clothes share a tag with the avatar.
-function mixHTML() {
-  return `<ul class="mixlist">${MIX.picks.map(p => `<li><span class="mixart">${T.art(p.item)}</span><span class="mixtext">` +
-      `<small>${esc(p.label)}</small><b translate="no">${esc(p.item.name)}</b><span class="muted" translate="no">${esc(p.item.creator || "")}</span></span>` +
-      `<label class="check"><input type="checkbox" data-mixhold="${esc(p.slot)}"${MIX.held.has(p.slot) ? " checked" : ""}> ${esc(tr("Keep"))}</label></li>`).join("")}</ul>` +
-    `<label class="check"><input type="checkbox" id="mixFit"${MIX.fit ? " checked" : ""}> ${esc(tr("Only clothes that share a tag with the avatar"))}</label>` +
-    ((MIX.unfit || []).length ? `<p class="hint">${esc(tr("Nothing in {0} shares a tag with this avatar, so that pick is from all of them.", MIX.unfit.join(", ")))}</p>` : "");
-}
-// Mix and match: an outfit picked at random from what you own (or how to tag for it, when there's nothing to pick).
+/* Mix and match (issues #156, #440): an outfit picked at random from what you own, to try something new with what you
+   have, by each product's type: an avatar, then clothing, hair and an accessory that suit it (ui/mix.js picks, and
+   ui/MixMatch.svelte draws them); keep the picks you want and pick the rest again, then make a set of them. */
 async function mixAndMatch() {
-  const { avatars, slots } = mixPools();
-  if (!avatars.length || !slots.length) {
-    await ask(tr("Mix and match picks an avatar and an outfit from your tags. Give your tags a kind first, in Tags: an Avatar tag on your avatars, and Clothing tags on your clothes (a tag for each kind of thing, such as tops, shoes or hair, gives a pick of each)."), tr("OK"), false, "");
+  const pools = HoardUI.mix.pools(T.all().filter(a => a.tag_key));
+  if (!pools.avatars.length || !pools.slots.length) {
+    await ask(tr("Mix and match picks an avatar, then clothing, hair and an accessory to go with it, by what each product is. Hoard guesses most; set one in a product's details, under Product type, where it hasn't."), tr("OK"), false, "");
     return;
   }
-  MIX.picks = []; MIX.held = new Set();
-  mixRoll();
   const box = document.createElement("div");
   box.className = "mixbody";
-  // Draw the picks again.
-  const redraw = () => { box.innerHTML = mixHTML(); };
-  box.addEventListener("change", e => {
-    const hold = e.target.closest("[data-mixhold]");
-    if (hold) { hold.checked ? MIX.held.add(hold.dataset.mixhold) : MIX.held.delete(hold.dataset.mixhold); return; }
-    if (e.target.id === "mixFit") { MIX.fit = e.target.checked; mixRoll(); redraw(); }
-  });
-  redraw();
+  const drawn = HoardUI.mix.show(box, { pools, art: a => T.art(a), tr,
+    label: slot => tr(PRODUCT_TYPES[slot] || slot) });
   const res = await HoardUI.dialogs.open({ kind: "host", cls: "mixdlg", icon: "shuffle", title: tr("Mix and match"), content: box, tr,
     detail: tr("An outfit from what you own, picked at random. Keep the picks you like, and pick the rest again."),
     cancel: tr("Close"), ok: featureOn("sets") ? tr("Make a set of them") : "",   // (none with Sets turned off: #422)
-    buttons: [{ label: tr("Pick again"), attrs: { "data-mix": "again" }, act: () => { mixRoll(); redraw(); } }] });
-  if (res.ok && featureOn("sets")) await addToSet(MIX.picks.map(p => p.item), "new");
+    buttons: [{ label: tr("Pick again"), attrs: { "data-mix": "again" }, act: () => drawn.again() }] });
+  if (res.ok && featureOn("sets")) await addToSet(drawn.items(), "new");
 }
 async function takeOutOfSet(list) {   // from the set that's open
   const s = setById(state.set), items = keysOf(list.filter(Boolean));
@@ -5680,6 +5748,12 @@ const isWish = s => s.kind === "wishlist";
 const cheaper = i => i.was && i.price && i.was.currency === i.price.currency && i.price.amount < i.was.amount;
 // Whether a wishlist's product costs more than it did.
 const dearer = i => i.was && i.price && i.was.currency === i.price.currency && i.price.amount > i.was.amount;
+const DEAL_DAYS = 7;   // how long a product found cheaper is a new deal (issue #472)
+// Issue #472: a new deal, one a read of its wishlist (or its set's prices) found cheaper in the last week, and still is.
+const newDeal = i => !!(cheaper(i) && i.dropped && Date.now() - Date.parse(i.dropped) < DEAL_DAYS * 864e5);
+// The new deals first, the latest found first; everything else as it was, in its order (the set's own order is kept).
+const dealsFirst = list => [...list.filter(newDeal).sort((a, b) => Date.parse(b.dropped) - Date.parse(a.dropped)),
+                            ...list.filter(i => !newDeal(i))];
 const WISH_FX = { target: "", data: null, error: "" };
 // Format a wishlist estimate using the selected currency and cached reference rates.
 function convertedPrice(price) {
@@ -5709,9 +5783,10 @@ function priceHTML(i) {
   if (!i.price || !featureOn("prices")) return "";
   const amount = convertedPrice(i.price), trend = cheaper(i) ? " down" : dearer(i) ? " up" : "";
   const was = i.was ? ` <s class="was" translate="no"><span class="visually-hidden">${esc(tr("was"))} </span>${esc(i.was.text)}</s>` : "";
-  if (amount == null) return `<span class="price${trend}" translate="no">${esc(i.price.text)}</span>` + was;
+  const deal = newDeal(i) ? ` <span class="deal-new">${esc(tr("New deal"))}</span>` : "";   // (issue #472)
+  if (amount == null) return `<span class="price${trend}" translate="no">${esc(i.price.text)}</span>` + was + deal;
   return `<span class="price${trend}" translate="no">≈ ${esc(money(amount, WISH_FX.target))}</span>` +
-    ` <span class="store-price" translate="no">${esc(i.price.text)}</span>` + was;
+    ` <span class="store-price" translate="no">${esc(i.price.text)}</span>` + was + deal;
 }
 // What a set (or wishlist) has: how many downloaded, owned but not downloaded, and still to buy, in words.
 function setCounts(s) {
@@ -6040,7 +6115,7 @@ function setMoreHTML(s) {
   if (isWish(s)) return `<div id="wishGroups">${wishGroups(s)}</div>`;   // (its tools: above, with its head)
   const here = new Set(T.all().map(a => a.tag_key)), words = norm(state.q).split(/\s+/).filter(Boolean);
   const rest = s.items.filter(i => !here.has(i.key) && words.every(w => norm([i.name, i.creator, i.store].join(" ")).includes(w)));
-  const groups = [[tr("In your library, not downloaded"), rest.filter(i => i.owned)], [tr("Not yours yet"), rest.filter(i => !i.owned && !i.local)],
+  const groups = [[tr("In your library, not downloaded"), rest.filter(i => i.owned)], [tr("Not yours yet"), dealsFirst(rest.filter(i => !i.owned && !i.local))],
                   [tr("Your own packages (Local)"), rest.filter(i => !i.owned && i.local && !i.placeholder)],
                   [tr("Placeholders"), rest.filter(i => i.placeholder)]];
   readSetPrices(s);   // (issue #384: the prices of what isn't yours yet, read in the background)
@@ -6176,7 +6251,8 @@ function wishGroups(s) {
       (id === "buy" ? priceTotal(list, narrowed) : "") +
       (list.length ? `<div class="grid">${list.map(i => setExtraTile(s, i)).join("")}</div>` : `<p class="none">${esc(tr("Nothing here matches."))}</p>`) + `</details>`;
   };
-  return group("buy", tr("Not yours yet"), shown.filter(i => !i.owned && !i.local)) + group("yours", tr("Yours already"), shown.filter(i => i.owned || i.local));
+  return group("buy", tr("Not yours yet"), dealsFirst(shown.filter(i => !i.owned && !i.local))) +   // (new deals first: #472)
+    group("yours", tr("Yours already"), shown.filter(i => i.owned || i.local));
 }
 function wishChanged() {   // the price range changed: the groups and filters again (the bar stays as it is, so typing
   const s = openWish(), box = $("#wishGroups");   // isn't interrupted)
@@ -6300,14 +6376,31 @@ const NO_LOCK = "This browser can't lock a set for a short link here. Share it f
 const NO_UNLOCK = "This browser can't open a short link here. Add the set from Hoard on the computer it runs on.";
 // A date, written out.
 const day = seconds => new Date(seconds * 1000).toLocaleDateString(document.documentElement.lang || "en", { year: "numeric", month: "long", day: "numeric" });
-// The set behind a short link someone shared (Add a shared set): its code, or "" when it can't be had (said why)
-async function openShortLink(text) {
+// The set behind a short link someone shared (Add a shared set): its code, or "" when it can't be had (said why,
+// with say: a toast, or how the import is going's card)
+async function openShortLink(text, say = toast) {
   const m = text.replace(/\s+/g, "").match(SHORT_LINK);
-  if (!canLock()) { toast(NO_UNLOCK); return ""; }
+  if (!canLock()) { say(tr(NO_UNLOCK)); return ""; }
   const r = await apiPost("/api/sets", { action: "open-short", short: m[1] });
-  if (!r.ok) { toast(r.data.error || "That short link couldn't be opened."); return ""; }
+  if (!r.ok) { say(tr(r.data.error || "That short link couldn't be opened.")); return ""; }
   try { return await unlockSet(r.data.data, m[2]); }
-  catch (e) { toast("That short link's key doesn't open its set. Copy all of the link, and try again."); return ""; }
+  catch (e) { say(tr("That short link's key doesn't open its set. Copy all of the link, and try again.")); return ""; }
+}
+/* Issue #467: a message to paste where you share a set, since a link pasted in a chat can't show the set's name (its
+   key is after the "#", which a link preview never gets, and the share server can't read the set): its name, how many
+   products, its link, and when the link stops working. For Discord, the time in Discord's own markup, which each
+   reader sees in their own time zone, as a date and as "in 13 days"; anywhere else, written out with its time zone. */
+// A set's name as Discord shows it: its own markdown taken as letters, and @everyone or @here never a mention.
+const discordText = name => String(name).replace(/[\\*_~|`>#\[\]()-]/g, c => "\\" + c).replace(/@(everyone|here)/gi, "@\u200b$1");
+// A moment (in seconds), written out with its time zone, in the page's language.
+const whenZoned = seconds => new Date(seconds * 1000).toLocaleString(document.documentElement.lang || "en",
+  { year: "numeric", month: "long", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short" });
+// The message for a set: discord, with Discord's markup; else plain.
+function shareMessage(name, count, link, expires, discord) {
+  const until = !expires ? "" : discord ? tr("This link works until {0} ({1}).", `<t:${expires}:F>`, `<t:${expires}:R>`)
+                                        : tr("This link works until {0}.", whenZoned(expires));
+  return [`${discord ? `**${discordText(name)}**` : name} · ${tr(count === 1 ? "1 product" : "{0} products", count)}`, link, until]
+    .filter(Boolean).join("\n");
 }
 // A set's link to share (issue #162: only a short link, as a set's own long link was too long to pass around): made
 // here, then copied, opened, updated (which keeps it {days} more days, by hand) or deleted
@@ -6333,7 +6426,10 @@ function showShare(s, got) {
         `<div class="ask-row"><button class="ghost danger" type="button" data-short="delete">Delete the short link</button>` +
         `<a class="ghost" href="${esc(safeUrl(sh.link))}" target="_blank" rel="noopener noreferrer">Open it</a>` +
         (big ? "" : `<button class="${sh.changed ? "primary" : "ghost"}" type="button" data-short="update">Update the link</button>`) +
-        `<button class="${sh.changed || big ? "ghost" : "primary"}" type="button" data-copy="short">Copy the short link</button></div>` + split
+        `<button class="${sh.changed || big ? "ghost" : "primary"}" type="button" data-copy="short">Copy the short link</button></div>` +
+        `<div class="ask-row share-msg"><span class="hint">${esc(tr("To paste in a chat, with the set's name and when the link stops working:"))}</span>` +
+        `<button class="ghost sm" type="button" data-copy="discord">Copy a message for Discord</button>` +
+        `<button class="ghost sm" type="button" data-copy="message">Copy a message</button></div>` + split
       : big ? split
       : `<p class="hint">${esc(tr("A set is shared as a short link, which you can update to keep it going."))} ` +
         `${esc(tr("A short link keeps a locked copy of the set on Hoard's share server for {0} days. Only the link opens it: the key is in the link, and never sent to the server. You can delete it whenever you like.", days))}</p>` +
@@ -6344,7 +6440,12 @@ function showShare(s, got) {
   d.addEventListener("click", async e => {
     const c = e.target.closest("[data-copy]"), act = e.target.closest("[data-short]");
     if (c) {
-      try { await navigator.clipboard.writeText(got.short.link); toast("Copied the short link."); }
+      const how = c.dataset.copy, sh = got.short;
+      const text = how === "short" ? sh.link : shareMessage(s.name, got.count, sh.link, sh.expires, how === "discord");
+      try {
+        await navigator.clipboard.writeText(text);
+        toast(how === "short" ? "Copied the short link." : how === "discord" ? tr("Copied a message for Discord: paste it there.") : tr("Copied a message: paste it where you share the set."));
+      }
       catch (err) { box.querySelector("input").select(); }
       return;
     }
@@ -6447,18 +6548,24 @@ const SET_TILE_ACTIONS = () => {
    in and what didn't is said at the end, together, so one message never hides another. */
 const SET_FILE_MOST = 16000000, SET_FILES_LOOKED_IN = 50;
 // Import the sets and wishlists among these files, open the one imported last, and say what came in and what was
-// refused (with also, when there are files that aren't sets); returns the files that aren't sets.
+// refused (with also, when there are files that aren't sets); returns the files that aren't sets. How it's going
+// shows in a card from the first set's file found (issue #470): each file in turn, of how many, then how it went.
 async function importSetFiles(files, also = "") {
   const rest = [], refused = [], off = new Set();   // (off: a part asked to be turned on, and left off)
-  let looked = 0, made = null, n = 0;
+  let looked = 0, made = null, n = 0, card = null;
+  const jsons = Math.min(files.filter(f => /\.json$/i.test(f.name)).length, SET_FILES_LOOKED_IN);
+  // The card, shown from the first set's file found (a .json that isn't one is left to the rest of the drop, without it).
+  const shown = () => card || (card = HoardUI.progress.start({ title: tr("Importing sets and wishlists"), tr }));
   for (const file of files) {
     const json = /\.json$/i.test(file.name);
-    if (json && file.size > SET_FILE_MOST) { refused.push(`${file.name}: ${tr("That JSON file is too large.")}`); continue; }
+    if (json && file.size > SET_FILE_MOST) { shown(); refused.push(`${file.name}: ${tr("That JSON file is too large.")}`); continue; }
     let raw = null;
     if (json && looked++ < SET_FILES_LOOKED_IN) {
+      if (card) card.stage(tr("Reading {0}...", file.name), looked - 1, jsons);
       try { raw = JSON.parse(await file.text()); } catch (e) { raw = null; }   // (not JSON: not a set)
     }
     if (!raw || typeof raw !== "object" || raw.format !== "hoard-set") { rest.push(file); continue; }
+    shown().stage(tr("Importing {0}...", file.name), looked - 1, jsons);
     const needs = raw.set && raw.set.kind === "wishlist" ? "wishlists" : "sets";   // (a set's file: its part, on)
     if (!featureOn(needs) && (off.has(featureAsked(needs)) || !await featureNeeded(needs))) {
       const asked = featureAsked(needs);   // (the part asked about, and left off: not asked about again in this drop)
@@ -6468,17 +6575,30 @@ async function importSetFiles(files, also = "") {
     }
     const r = await apiPost("/api/sets", { action: "import-json", file: raw });
     if (!r.ok) { refused.push(`${file.name}: ${tr(r.data.error || "The set couldn't be imported.")}`); continue; }
-    made = { id: r.data.made, name: String((raw.set || {}).name || "") };
+    made = { id: r.data.made, name: (r.data.imported || {}).name || String((raw.set || {}).name || "") };
     n++;
   }
   if (n) {
-    await T.reload();   // (the Sets tab reads its sets again with the page)
-    showSet(made.id);
+    card.stage(tr("Opening it..."), jsons, jsons);
+    try { await T.reload(); showSet(made.id); }   // (the Sets tab reads its sets again with the page)
+    catch (e) { /* (imported all the same: it shows when the page next reads its sets) */ }
   }
-  const said = [n === 1 ? tr("Imported {0}.", made.name) : n ? tr("Imported {0} sets and wishlists.", n) : "", ...refused,
-                rest.length ? also : ""].filter(Boolean);
-  if (said.length) toast(said.join(" "));
+  if (card) {   // (what came in and what didn't, together: one never hides another)
+    const last = made;
+    card.finish({ said: n === 1 ? tr("Imported {0}.", made.name) : n ? tr("Imported {0} sets and wishlists.", n) : tr("Nothing was imported."),
+                  more: [...refused, rest.length ? also : ""], how: !refused.length ? "ok" : n ? "warn" : "error",
+                  act: n === 1 ? { label: tr("Open it"), run: () => showSet(last.id) } : null });
+  } else if (rest.length && also) toast(also);   // (no set's file among them: what the rest are for, as before)
   return rest;
+}
+/* Issue #456: files dropped on Hoard's window from a file manager (File Explorer, Finder, Files...) that aren't a
+   set's JSON file or a saved store page (an asset's .zip, a .unitypackage) are offered to Local, each as a product of
+   its own, with its name and its page on a store if you like (HoardUI.localdrop, in Svelte). Hoard keeps its own copy:
+   the files dropped stay where they are. Works from the Library and from Downloads, with or without a sync folder. */
+async function dropToLocal(files) {
+  if (!files.length || !await featureNeeded("local")) return;
+  const added = await HoardUI.localdrop.open({ files, tr, post: apiPost, size: sizeText });
+  if (added) await afterQueuedJob(added, "add-local", () => load(true));   // (closed: nothing was added)
 }
 // Do what a click in Sets and Wishlists says: open a set, select one, or one of its buttons.
 async function setAct(e) {
@@ -6711,13 +6831,35 @@ function wireSets() {
     wishChanged();
   });
 }
-// Add a shared set...: its link or code pasted (or given by a hoard:// link, already in the box), then kept.
+// Add a shared set...: its link or code pasted (or given by a hoard:// link, already in the box), then kept. How it's
+// going shows at once, in a card (issue #470): the short link opened, the set read and its products added, then how
+// it went (how many came in, any left out, or why it couldn't be added), whatever happens on the way.
 async function addSharedSet(given = "") {
   let code = await askName("Paste the set's link or code", given, { max: 262144 });
-  if (code && SHORT_LINK.test(code.replace(/\s+/g, ""))) code = await openShortLink(code);
   if (!code) return;
-  const done = await changeSets({ action: "import", code });
-  if (done && done.made) { showSet(done.made); toast("Added the shared set. Products you don't own yet show where to buy them."); }
+  const card = HoardUI.progress.start({ title: tr("Adding a shared set"), tr });
+  let why = "";
+  try {
+    if (SHORT_LINK.test(code.replace(/\s+/g, ""))) {
+      card.stage(tr("Opening the short link..."));
+      code = await openShortLink(code, said => { why = said; });
+      if (!code) { card.finish({ said: why || tr("That short link couldn't be opened."), how: "error" }); return; }
+    }
+    card.stage(tr("Reading the set, and adding its products..."));
+    const r = await apiPost("/api/sets", { action: "import", code });
+    if (!r.ok) { card.finish({ said: tr(r.data.error || "That set couldn't be added."), how: "error" }); return; }
+    card.stage(tr("Opening it..."));
+    await T.reload();   // (the Sets tab reads its sets again with the page)
+    showSet(r.data.made);
+    const got = r.data.imported || { name: (setById(r.data.made) || {}).name || "", items: 0, left_out: 0 };
+    card.finish({ said: tr("Added the shared set."), how: got.left_out ? "warn" : "ok",
+      more: [got.items ? tr(got.items === 1 ? "{0}: 1 product." : "{0}: {1} products.", got.name, got.items) : "",
+             got.left_out ? tr(got.left_out === 1 ? "1 product couldn't be read, so it was left out." : "{0} products couldn't be read, so they were left out.", got.left_out) : "",
+             tr("Products you don't own yet show where to buy them.")],
+      act: { label: tr("Open it"), run: () => showSet(r.data.made) } });
+  } catch (e) {
+    card.finish({ said: tr("That set couldn't be added."), more: [String(e && e.message || "")], how: "error" });
+  }
 }
 // Send to Hoard (issue #413): a bookmark for your usual browser that sends the page you're on to Hoard as a hoard://
 // link (issue #396): a product's page on a store, to add to a wishlist you choose, or a set shared from Hoard's

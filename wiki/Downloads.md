@@ -132,6 +132,13 @@ big it is). A download that stops coming in
 (the store stops sending it but doesn't hang up) is given up on after 2 minutes with nothing new, and tried again
 like any other failed download, so it can't hold up the job, or the jobs waiting after it.
 
+A sync, a refresh and a full refresh count as they go (Booth's items, Gumroad's purchases, each store's product
+pages), and the download panel, Tasks and the task in the bar show that count as a bar, "7 of 40". Once a few have
+gone by, they also say about how long that count has left, from how fast it's gone so far. Each store, and each step,
+is counted again from its start. While Hoard waits (a store asking it to slow down, a big file coming in), no time is
+said: what it's waiting for is what the task says, and the bar is dimmed until the count moves again. When the task
+finishes, stops or fails, the time left goes with it.
+
 Hoard waits a moment between pages on a store (1 second from the start of one to the next, `request_delay` in
 [`config.json`](Settings#settings-only-in-configjson)) to stay polite. Products' own pages (their creators' tags,
 and whether they're for adults) are read from each store beside the others, since they're different sites.

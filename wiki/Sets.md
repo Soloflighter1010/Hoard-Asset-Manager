@@ -75,15 +75,14 @@ another library folder.
 
 ## Mix and match
 
-**Mix and match...**, at the top of the Sets tab, picks an outfit at random from what you own (5.0): an avatar, and
-one product from each of your Clothing tags (tops, shoes, hair...), for something new from what you have. It takes
-them from your [kinds of tags](Tags#kinds-of-tags): avatars are what has a tag whose kind is **Avatar**, and clothes
-are what has a tag whose kind is **Clothing**. Until you have both, it says how to set them up.
+**Mix and match...**, at the top of the Sets tab, picks an outfit at random from what you own (5.0): an avatar, then
+one piece of **Clothing**, one **Hair** and one **Accessory** to go with it, for something new from what you have. It
+goes by each product's [type](Tags#product-types): Hoard guesses most, and you can set one in a product's details.
+Until you have an avatar and something to go with it, it says how to set them up.
 
 - **Keep** beside a pick keeps it; **Pick again** picks the rest again.
-- **Only clothes that share a tag with the avatar** (on to begin with) picks clothes that have one of the avatar's
-  other tags too, such as its name, so they're made for it. When nothing of a Clothing tag does, that pick is from
-  all of them, and Hoard says which.
+- **Only what shares a tag with the avatar** (on to begin with) picks what has one of the avatar's tags too, such as
+  its name, so it's made for it. When nothing of a type does, that pick is from all of it, and Hoard says which.
 - **Make a set of them** makes a new set of the avatar and its outfit.
 
 ## Sharing a set
@@ -96,6 +95,20 @@ opens the link sees the set's name, your note and photos, and each product with 
 page. Pasting the link into **Add a shared set...** in their Sets tab adds the set to their Hoard: what they own
 already shows as theirs, and what they don't says where to buy it. Sets added from a link show apart from your own,
 under **Sets you added from a link** (5.2.0 beta 2; ones added before then stay with yours).
+
+While a set is being added, a card in the corner of the window shows what Hoard is doing: opening the short link,
+then reading the set and adding its products. It then says how it went: how many products came in, how many
+couldn't be read and were left out (a product from a store Hoard doesn't know, say), or why the set couldn't be
+added. A card that went well goes by itself after a few seconds. One with something left out, or that failed, stays
+until you close it.
+
+A short link pasted in a chat shows only "A set shared from Hoard": the key that opens the set is after the link's
+"#", which a link preview never gets, so the preview can't read the set's name. To say it anyway, Share has **Copy a
+message for Discord** and **Copy a message**, and the set viewer on the website has both too. Each copies the set's
+name, how many products it has, its link, and when the link stops working. The Discord one writes that time in
+Discord's own way, so everyone sees it in their own time zone, with how long is left ("in 13 days"), and it keeps a
+name with `*`, `_` or `@everyone` in it from turning into formatting or a mention. The other writes the date and time
+out, with your time zone.
 
 - **What's in it:** the set's name, note and photo links, and each product's store, name, creator, public store
   page and picture address; its price, when Hoard has read one (a wishlist's, or a set's prices), which the set
@@ -264,7 +277,10 @@ already in your library show as yours.
   page isn't read from 5.2.1.)
 - Each time a wishlist is read again, it holds what the store's list does now, and a product whose price changed
   shows the new price with the old one struck through; one that's cheaper than before is marked (an arrow down,
-  in gold), and one that costs more has an arrow up, and **Tasks** lists the cheaper ones. A name, note or picture you gave a wishlist stays.
+  in gold), and one that costs more has an arrow up, and **Tasks** lists the cheaper ones. A product a read finds
+  cheaper is a **New deal** for a week, and the new deals come first among what isn't yours yet (the latest found
+  first; the rest in the page's sort), in a wishlist and in a set whose prices Hoard reads. The same sale read again
+  isn't a new deal again, and neither is a price in another currency. A name, note or picture you gave a wishlist stays.
 - **Read it again** and **Quick refresh** (5.2), on a wishlist read from a store, read that store's lists again:
   **Read it again** all of them, and **Quick refresh** only the start of this one (its first 2 pages, or its first
   50 products, whichever is fewer), keeping what it doesn't reach, and leaving the store's other lists as they are.
@@ -311,7 +327,8 @@ the folder for editable copies (beside **Unity packages**), named after the set,
 gets a new name, so nothing is written over (5.2.0 beta 11). Use
 **Import JSON...** in Sets and Wishlists to load one, or drop the file anywhere on Hoard's window (5.2.0 beta 13):
 several at once each come in, and Hoard opens the last. Import always creates a new entry, leaving existing sets and
-lists unchanged.
+lists unchanged. The same card in the corner shows each file as it's read and imported, of how many, then what came
+in and any file that didn't, with why.
 
 Files preserve product order, local product entries, notes, photos, photo marks,
 wishlist prices and the chosen cover picture. Short-link credentials are excluded;
