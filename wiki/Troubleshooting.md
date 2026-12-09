@@ -17,13 +17,23 @@ Another copy of Hoard is open but not responding. Close it (in Task Manager, end
 **hoard-server** in your system monitor, or run `pkill -f hoard-server`), or restart your computer, then open Hoard
 again.
 
-### Hoard's window is blank, or closes by itself (Linux)
+### Hoard's window is blank, freezes, or closes by itself (Linux)
 
 The AppImage carries its own WebKit, which can't draw through some graphics drivers (NVIDIA's, and some Wayland
 desktops): its window stayed blank or closed, and Hoard couldn't be opened again (issue #423). Since 5.2.0 beta 13
-the AppImage draws without them. If Hoard's window stops working all the same, it opens Hoard's page again; if it
-keeps stopping, Hoard says so, with where its log is, and quits, so it opens again next time. To try the graphics
-card's way again, start the AppImage with `WEBKIT_DISABLE_DMABUF_RENDERER=0` before it.
+the AppImage doesn't use the graphics card's buffers (DMA-BUF). To try them again, start the AppImage with
+`WEBKIT_DISABLE_DMABUF_RENDERER=0` before it.
+
+Some drivers still froze the window when you scrolled, then crashed its page (issue #473). Now, the first time
+Hoard's page stops while it draws with the graphics card, Hoard opens the page again and draws it without the card.
+It keeps drawing that way on later starts, which is a little slower, but steady. The file `plain-drawing.txt` in
+Hoard's folder (`~/.local/share/Hoard`) says so. To try the graphics card again, delete that file, or start Hoard
+with `HOARD_PLAIN_DRAWING=0` before it. `HOARD_PLAIN_DRAWING=1` draws without the card from the start.
+
+If the page keeps stopping all the same, Hoard says so, with where its log is, and quits, so it opens again next
+time. Hoard's log (in `~/.local/share/Hoard/logs`) says what the window draws with: WebKitGTK's version, the desktop
+session and the graphics drivers. It also notes each time the page stopped or stopped answering. Attach it when you
+report the problem.
 
 ### "Hoard's window couldn't open on this PC"
 
