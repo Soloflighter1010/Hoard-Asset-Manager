@@ -15,12 +15,24 @@
   canvas.width = canvas.height = 1;
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
   const hex = (r, g, b) => '#' + [r, g, b].map(v => Math.round(v).toString(16).padStart(2, '0')).join('').toUpperCase();
-  function colour(c) {
+  const colour = c => snap(rawColour(c));
+  function rawColour(c) {
     if (!c || c === 'transparent' || c === 'none') return null;
     const m = c.match(/^rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)(?:\s*[,/]\s*([\d.]+%?))?\s*\)$/);
     if (m) {
       const a = m[4] === undefined ? 1 : m[4].endsWith('%') ? px(m[4]) / 100 : px(m[4]);
       return a > 0 ? { hex: hex(+m[1], +m[2], +m[3]), a: n(a) } : null;
+    }
+    const ok = c.match(/^oklab\(\s*([-\d.e]+)\s+([-\d.e]+)\s+([-\d.e]+)(?:\s*\/\s*([\d.]+%?))?\s*\)$/);
+    if (ok) {   // (color-mix's colours, as Chrome gives them: to sRGB exactly, not through a canvas's rounding)
+      const [L, A, B] = [+ok[1], +ok[2], +ok[3]];
+      const l = (L + 0.3963377774 * A + 0.2158037573 * B) ** 3, m = (L - 0.1055613458 * A - 0.0638541728 * B) ** 3,
+        s = (L - 0.0894841775 * A - 1.2914855480 * B) ** 3;
+      const lin = [4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s, -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+        -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s];
+      const srgb = lin.map(v => 255 * Math.min(1, Math.max(0, v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055)));
+      const a = ok[4] === undefined ? 1 : ok[4].endsWith('%') ? px(ok[4]) / 100 : px(ok[4]);
+      return a > 0 ? { hex: hex(...srgb), a: n(a) } : null;
     }
     ctx.clearRect(0, 0, 1, 1);
     ctx.fillStyle = '#000';
@@ -29,6 +41,20 @@
     const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data;
     return a ? { hex: hex(r, g, b), a: n(a / 255) } : null;
   }
+  // The page's own colours (--gold and the rest): one computed a unit off them (a colour mixed with transparent comes
+  // back through another colour space) is that colour, as it was set.
+  let own = [];
+  const ownColours = () => {
+    const cs = getComputedStyle(document.documentElement);
+    own = [...cs].filter(p => p.startsWith('--')).map(p => cs.getPropertyValue(p).trim()).filter(v => /^#[0-9a-f]{6}$/i.test(v))
+      .map(v => v.toUpperCase());
+  };
+  const channels = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+  const snap = c => {
+    if (!c) return c;
+    const near = own.find(o => channels(o).every((v, i) => Math.abs(v - channels(c.hex)[i]) <= 2));
+    return near ? { ...c, hex: near } : c;
+  };
   const faded = (c, alpha) => c && alpha < 1 ? { ...c, a: n(c.a * alpha) } : c;
   const paint = (attr, c) => c ? ` ${attr}="${c.hex}"` + (c.a < 1 ? ` ${attr}-opacity="${c.a}"` : '') : ` ${attr}="none"`;
 
@@ -226,6 +252,7 @@
   window.hoardSvg = (root, { title = '', meta = {} } = {}) => {
     ids = new Map();
     unsupported.clear();
+    ownColours();
     const r = root.getBoundingClientRect(), defs = [];
     const body = draw(root, r.left, r.top, defs);
     if (unsupported.size) throw new Error('Not drawn: ' + [...unsupported].join('; '));
