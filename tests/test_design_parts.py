@@ -81,6 +81,10 @@ class Parts(IsolatedTestCase):
         svg = export.SVG["dark"].read_text("utf-8")
         older = re.sub(r"Hoard \d+\.\d+\.\d+", "Hoard 1.0.0", svg).replace('"commit": "', '"commit": "0')
         self.assertTrue(export.current({"dark": svg, "light": svg}, {"dark": older, "light": older}))
+        rewrapped = svg.replace(">Your own packages, textures and materials, and<", ">Your own packages, textures and materials,<") \
+                       .replace(">the Local sync folder.<", ">and the Local sync folder.<")
+        self.assertNotEqual(rewrapped, svg)   # (a browser breaking a line a word sooner isn't a change either)
+        self.assertTrue(export.current({"dark": svg, "light": svg}, {"dark": rewrapped, "light": svg}))
         self.assertFalse(export.current({"dark": svg, "light": svg}, {"dark": svg.replace(">Local<", ">Nearby<"), "light": svg}))
         self.assertFalse(export.current({"dark": svg, "light": svg}, {"dark": svg.replace("#F0B429", "#000000"), "light": svg}))
 

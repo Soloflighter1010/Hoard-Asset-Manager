@@ -188,7 +188,13 @@ def essence(svg: str) -> dict:
     every colour in it. Not the version it says it was drawn in, nor where each part lands to the pixel."""
     svg = re.sub(r"<metadata>.*?</metadata>|<title>.*?</title>", "", svg, flags=re.S)
     svg = re.sub(r'<g id="Stamp">.*?</g>', "", svg, flags=re.S)
-    words = re.findall(r'<text [^>]*font-family="([^"]+)" font-size="([\d.]+)" font-weight="(\d+)"[^>]*fill="(#\w+)"[^>]*>([^<]*)</text>', svg)
+    lines = re.findall(r'<text [^>]*font-family="([^"]+)" font-size="([\d.]+)" font-weight="(\d+)"[^>]*fill="(#\w+)"[^>]*>([^<]*)</text>', svg)
+    words = []   # (a run of lines in one style is one run of words: where a browser breaks the lines can differ by a word)
+    for *style, text in lines:
+        if words and words[-1][:4] == tuple(style):
+            words[-1] = (*style, words[-1][4] + " " + text)
+        else:
+            words.append((*style, text))
     return {"layers": re.findall(r'<g id="([^"]+)"', svg), "words": words,
             "colours": sorted(set(re.findall(r'(?:fill|stroke)="(#[0-9A-F]{6})"', svg)))}
 
