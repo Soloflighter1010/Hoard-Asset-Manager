@@ -3314,37 +3314,57 @@ class CopiesStack(IsolatedTestCase):
             self.assertEqual(library.picture_looks(), {"a" * 64: "0123456789abcdef"})
 
 
-class TagKinds(IsolatedTestCase):
-    """What a tag is about (issue #157): one of a few kinds, or none, kept through a rename, a match and a keep, and
-    nothing else accepted."""
+class TagsHaveNoKinds(IsolatedTestCase):
+    """Issue #440: tags no longer have kinds (issue #157 gave them one); what a product is is its type. A kind kept
+    from before becomes its products' type where you hadn't set one, and then goes: nothing you set is lost."""
 
-    def test_a_tag_has_a_kind(self):
+    def kept(self, tmp, given, items, types=None):
+        """A tags.json from before: these tags ({name: (kind or None, match word or "")}), products' tags and types."""
+        Path(tmp, "tags.json").write_text(json.dumps({"version": 1, "items": items, "types": types or {},
+            "tags": {n: {"match": m or None, **({"type": k} if k else {})} for n, (k, m) in given.items()}}), "utf-8")
+        return tags.TagStore(Path(tmp) / "tags.json")
+
+    def test_a_tag_has_no_kind(self):
         with tempfile.TemporaryDirectory() as tmp:
             store = tags.TagStore(Path(tmp) / "tags.json")
             store.change({"action": "create", "name": "Hoodies"})
-            store.change({"action": "type", "name": "hoodies", "type": "clothing"})
-            self.assertEqual(store.load()["tags"]["hoodies"], {"match": None, "type": "clothing"})
-            store.change({"action": "match", "name": "hoodies", "match": "hoodie"})
-            store.change({"action": "rename", "name": "hoodies", "to": "tops"})
-            self.assertEqual(store.load()["tags"]["tops"], {"match": "hoodie", "type": "clothing"})
-            with self.assertRaises(ValueError):
-                store.change({"action": "type", "name": "tops", "type": "vehicle"})
-            with self.assertRaises(ValueError):
-                store.change({"action": "type", "name": "nowhere", "type": "avatar"})
-            store.change({"action": "type", "name": "tops", "type": None})
-            self.assertNotIn("type", store.load()["tags"]["tops"])
-            self.assertEqual(tags.TagStore.sanitize({"tags": {"rusk": {"match": None, "type": "avatar"},
-                                                              "odd": {"match": None, "type": "<b>"}}})["tags"],
-                             {"rusk": {"match": None, "type": "avatar"}, "odd": {"match": None}})
-            store.change({"action": "type", "name": "tops", "type": "clothing"})
-            over = tags.tag_overview(store.load(), [{"tags": ["tops"], "suggested": []}])
-            self.assertEqual(over["tags"], [{"name": "tops", "match": "hoodie", "type": "clothing", "count": 1}])
-        self.assertEqual(tags.TAG_TYPES, ("avatar", "world", "clothing", "gimmick", "script", "texture", "other"))
+            with self.assertRaisesRegex(ValueError, "Unknown tag change"):
+                store.change({"action": "type", "name": "hoodies", "type": "clothing"})
+            self.assertEqual(store.load()["tags"]["hoodies"], {"match": None})
+            over = tags.tag_overview(store.load(), [{"tags": ["hoodies"], "suggested": []}])
+            self.assertEqual(over["tags"], [{"name": "hoodies", "match": None, "count": 1}], "no kind to show")
+
+    def test_a_kind_becomes_its_products_type(self):
+        rusk, hoodie, cap, tee, mine, gone = (tags.tag_key("booth", n) for n in ("Rusk", "Hoodie", "Cap", "Plain Tee", "Mine", "Gone"))
+        with tempfile.TemporaryDirectory() as tmp:
+            store = self.kept(tmp, {"bases": ("avatar", ""), "tops": ("clothing", "tee"), "both": ("avatar", ""),
+                                    "misc": ("other", ""), "plain": (None, "")},
+                              {rusk: ["bases"], hoodie: ["tops", "both"], mine: ["bases"], cap: ["misc", "plain"],
+                               gone: ["tops"]},
+                              {mine: "hair"})
+            self.assertEqual(tags.product_type(store.load(), rusk, "Rusk", ["bases"]), (None, None),
+                             "a tag's kind no longer says what a product is: it's carried over")
+            names = {rusk: "Rusk", hoodie: "Hoodie", cap: "Cap", tee: "Plain Tee", mine: "Mine"}   # (Gone isn't listed now)
+            self.assertEqual(store.carry_kinds(names), 4)
+            data = store.load()
+            self.assertEqual(data["types"], {rusk: "avatar", hoodie: "avatar", tee: "clothing", mine: "hair", gone: "clothing"},
+                             "given it or matched by its word (Plain Tee); avatar before clothing, as the Library took it; "
+                             "yours kept; Other says nothing; one no longer listed carried too")
+            self.assertEqual(data["tags"], {n: {"match": m} for n, m in (("bases", None), ("tops", "tee"), ("both", None),
+                                                                          ("misc", None), ("plain", None))}, "the kinds go")
+            self.assertEqual(data["items"][rusk], ["bases"], "the tags stay on their products")
+            self.assertEqual(tags.product_type(data, rusk, "Rusk", ["bases"]), ("avatar", "yours"))
+            self.assertEqual(store.carry_kinds(names), 0, "once")
+            store.change({"action": "set-type", "keys": [rusk], "type": ""})   # (Hoard's guess again: it isn't put back)
+            self.assertEqual(store.carry_kinds(names), 0)
+            self.assertNotIn(rusk, store.load()["types"])
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertEqual(tags.TagStore(Path(tmp) / "tags.json").carry_kinds({rusk: "Rusk"}), 0, "no tags yet")
 
 
 class ProductTypes(IsolatedTestCase):
-    """Issue #223: what a product is, a field of its own: set by you, from one of your tags' kinds (how it was said
-    before 5.2.0), or Hoard's guess from its name and its store's tags; never by adding a tag."""
+    """Issue #223: what a product is, a field of its own: set by you (or carried over from a tag's kind, issue #440), or
+    Hoard's guess from its name and its store's tags; never by adding a tag."""
 
     def test_hoards_guess(self):
         guess = tags.guess_type
@@ -3358,21 +3378,20 @@ class ProductTypes(IsolatedTestCase):
         self.assertEqual(guess("Quick Lighting", ["shader", "vrchat"]), "shader", "from its store's tags")
         self.assertIsNone(guess("Mochi"))
 
-    def test_yours_first_then_a_tags_kind_then_the_guess(self):
+    def test_yours_first_then_the_guess(self):
         with tempfile.TemporaryDirectory() as tmp:
             store = tags.TagStore(Path(tmp) / "tags.json")
             hoodie, rusk = tags.tag_key("booth", "Hoodie"), tags.tag_key("booth", "Rusk")
             store.change({"action": "create", "name": "bases"})
-            store.change({"action": "type", "name": "bases", "type": "avatar"})
             data = store.load()
-            self.assertEqual(tags.product_type(data, rusk, "Rusk", ["bases"]), ("avatar", "tag"), "a type tag you have")
+            self.assertEqual(tags.product_type(data, rusk, "Rusk", ["bases"]), (None, None), "a tag says nothing (#440)")
             self.assertEqual(tags.product_type(data, hoodie, "Hoodie", []), ("clothing", "guess"))
             self.assertEqual(tags.product_type(data, rusk, "Rusk", []), (None, None))
             store.change({"action": "set-type", "keys": [hoodie, rusk], "type": "accessory"})
             data = store.load()
             self.assertEqual(tags.product_type(data, hoodie, "Hoodie", []), ("accessory", "yours"))
-            self.assertEqual(tags.product_type(data, rusk, "Rusk", ["bases"]), ("accessory", "yours"), "yours over a tag's")
-            self.assertEqual(data["tags"], {"bases": {"match": None, "type": "avatar"}}, "no tag added")
+            self.assertEqual(tags.product_type(data, rusk, "Rusk", ["bases"]), ("accessory", "yours"))
+            self.assertEqual(data["tags"], {"bases": {"match": None}}, "no tag added")
             store.change({"action": "set-type", "keys": [hoodie], "type": ""})   # Hoard's guess again
             self.assertEqual(tags.product_type(store.load(), hoodie, "Hoodie", []), ("clothing", "guess"))
             for bad in ({"keys": [hoodie], "type": "vehicle"}, {"keys": [], "type": "hair"}, {"keys": ["x"], "type": "hair"}):

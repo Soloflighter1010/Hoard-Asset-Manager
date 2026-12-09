@@ -173,7 +173,7 @@ def get_api_library(self, path, body, query):
     u = app.urlparse(self.path)
     from .. import adult
     items, stores = srv.lib.snapshot()   # enrich() makes new items, so the library's own are never changed
-    tagdata = app.TagStore().load()
+    tagdata = srv.tags_now()   # (a tag's kind from before issue #440 carried over to its products first)
     items = app.enrich(items, srv.cfg["tags"], tagdata, apart=app.MarkStore().keys("apart"),
                    progress=app.loading.counter("library", "products", len(items)))   # (counted on the splash: #200)
     downloaded = srv.index(stale_ok=True)["assets"]   # never waits for a rebuild; read once, for both below

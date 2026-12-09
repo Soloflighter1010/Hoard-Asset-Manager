@@ -75,15 +75,14 @@ another library folder.
 
 ## Mix and match
 
-**Mix and match...**, at the top of the Sets tab, picks an outfit at random from what you own (5.0): an avatar, and
-one product from each of your Clothing tags (tops, shoes, hair...), for something new from what you have. It takes
-them from your [kinds of tags](Tags#kinds-of-tags): avatars are what has a tag whose kind is **Avatar**, and clothes
-are what has a tag whose kind is **Clothing**. Until you have both, it says how to set them up.
+**Mix and match...**, at the top of the Sets tab, picks an outfit at random from what you own (5.0): an avatar, then
+one piece of **Clothing**, one **Hair** and one **Accessory** to go with it, for something new from what you have. It
+goes by each product's [type](Tags#product-types): Hoard guesses most, and you can set one in a product's details.
+Until you have an avatar and something to go with it, it says how to set them up.
 
 - **Keep** beside a pick keeps it; **Pick again** picks the rest again.
-- **Only clothes that share a tag with the avatar** (on to begin with) picks clothes that have one of the avatar's
-  other tags too, such as its name, so they're made for it. When nothing of a Clothing tag does, that pick is from
-  all of them, and Hoard says which.
+- **Only what shares a tag with the avatar** (on to begin with) picks what has one of the avatar's tags too, such as
+  its name, so it's made for it. When nothing of a type does, that pick is from all of it, and Hoard says which.
 - **Make a set of them** makes a new set of the avatar and its outfit.
 
 ## Sharing a set
