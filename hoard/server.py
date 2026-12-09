@@ -252,6 +252,15 @@ def integrity_view(cfg: dict) -> dict:
     return view
 
 
+def digest_waiting() -> int:
+    """How many pieces of news wait for the daily digest (issue #457), for Settings: 0 when that can't be read."""
+    from . import digest
+    try:
+        return digest.waiting()
+    except Exception:  # noqa: BLE001 - a count Settings shows, never a reason it doesn't open
+        return 0
+
+
 def public_settings(cfg: dict) -> dict:
     """The settings the page can show and change, with the downloads folder spelled out."""
     return {
@@ -266,6 +275,12 @@ def public_settings(cfg: dict) -> dict:
         "notify_found": cfg.get("notify_found", True) is not False,
         # issue #457: what this device shows as the system's own notifications, and whether they all say counts alone
         "device_events": [e for e in alerts.EVENTS if e in alerts.device_chosen(cfg)], "notify_counts_only": alerts.counts_only(cfg),
+        # and when each place has the news (right away, in the daily digest, or not), the digest's time, how much news
+        # is waiting for it, and which of a wishlist's price drops are news
+        "notify_delivery": {place: alerts.delivery(cfg, place)
+                            for place in [alerts.DEVICE] + [a["id"] for a in alerts.described(cfg)]},
+        "notify_digest_at": alerts.digest_at(cfg), "digest_waiting": digest_waiting(),
+        "price_rule": alerts.price_rule(cfg)[0], "price_min_pct": alerts.price_rule(cfg)[1],
         # notifications through Apprise (issue #230): how many addresses are kept (never the addresses), and what's sent
         "apprise": {"available": alerts.available(), "kept": alerts.kept(cfg), "addresses": alerts.described(cfg),
                     "events": sorted(alerts.chosen(cfg))},
@@ -347,6 +362,22 @@ def apply_settings(cfg: dict, body: dict) -> dict:
         change["notify_found"] = bool({"new", "updates"} & set(change["device_events"]))
     if "notify_counts_only" in body:
         change["notify_counts_only"] = body["notify_counts_only"] is True
+    if "notify_delivery" in body:   # issue #457: this device's, and each address's (by its id: never the address)
+        change["notify_delivery"] = alerts.clean_delivery(body["notify_delivery"],
+                                                          [alerts.DEVICE] + [a["id"] for a in alerts.described(cfg)])
+    if "notify_digest_at" in body:
+        if not isinstance(body["notify_digest_at"], str) or not alerts.DIGEST_AT.fullmatch(body["notify_digest_at"]):
+            raise ValueError("Choose a time for the digest, such as 09:00.")
+        change["notify_digest_at"] = body["notify_digest_at"]
+    if "price_rule" in body:
+        if body["price_rule"] not in alerts.PRICE_RULES:
+            raise ValueError("Hoard doesn't know that.")
+        change["price_rule"] = body["price_rule"]
+    if "price_min_pct" in body:
+        pct = body["price_min_pct"]
+        if isinstance(pct, bool) or not isinstance(pct, int) or not alerts.MIN_PCT[0] <= pct <= alerts.MIN_PCT[1]:
+            raise ValueError(f"Choose a share from {alerts.MIN_PCT[0]}% to {alerts.MIN_PCT[1]}%.")
+        change["price_min_pct"] = pct
     if "apprise_events" in body:   # issue #230: what's sent through Apprise (the addresses go to /api/apprise)
         events = body["apprise_events"] if isinstance(body["apprise_events"], list) else []
         change["apprise_events"] = [e for e in alerts.EVENTS if e in events]
@@ -617,6 +648,9 @@ class AppServer(TLSServerMixin, ThreadingHTTPServer):
         from . import localsync   # (issue #388: the Local sync folder, as Hoard starts and every few minutes)
         self.scheduler.add("local-sync", "Look at the Local sync folder", lambda context: localsync.tick(self),
                            delay=20, every=localsync.EVERY, priority=PACKAGES)
+        # issue #457: the daily digest, looked at each minute (sent when its time has come, or soon after Hoard opens)
+        self.scheduler.add("notify-digest", "The daily digest", lambda context: self.send_digest(),
+                           delay=30, every=60, priority=PACKAGES, visible=False)
         return self._background_stop
 
     def start_worker(self, name: str, target, *args) -> None:
@@ -852,13 +886,40 @@ class AppServer(TLSServerMixin, ThreadingHTTPServer):
 
     def _device(self, event: str, title: str, text: str) -> bool:
         """Issue #457: news shown on this device by the system itself (hoard/notify.py), while Hoard runs as its app,
-        for what you chose to see here (alerts.device_chosen): no Apprise address needed. True when it was shown."""
+        for what you chose to see here (alerts.device_chosen): no Apprise address needed. As you chose for this device
+        (alerts.delivery): shown now, kept for the daily digest (hoard/digest.py), or not at all. True when it was
+        shown or kept."""
         if not self.can_notify or event not in alerts.device_chosen(self.cfg) or not feature_on(self.cfg, "notifications"):
             return False
         if event == "prices" and not feature_on(self.cfg, "prices"):
             return False
+        how = alerts.delivery(self.cfg, alerts.DEVICE)
+        if how == "off":
+            return False
+        if how == "digest":
+            from . import digest
+            digest.keep(event, title, "", [alerts.DEVICE], device=(title, text))
+            return True
         from . import notify
         return notify.show(text, title)
+
+    def send_digest(self, now: float | None = None, force: bool = False) -> bool:
+        """Issue #457: the daily digest, once its time has come (alerts.digest_at, on this computer's clock), or now
+        (force: Settings' Send it now): what's waiting, sent to each address that has it once a day (in the
+        background) and shown on this device. True when one was sent."""
+        from . import digest
+        if not force and not digest.due(alerts.digest_at(self.cfg), now):
+            return False
+        news = digest.take(now)
+        if not news or not feature_on(self.cfg, "notifications"):
+            return False
+        alerts.send_digest(self.cfg, [n for n in news if any(t != alerts.DEVICE for t in n["to"])])
+        mine = digest.for_place(news, alerts.DEVICE)
+        if mine and self.can_notify:
+            from . import notify
+            title, text = digest.device_message(mine, i18n.language(self.cfg, self.accept_language))
+            notify.show(text, title)
+        return True
 
     def _news(self, kind: str, what) -> None:
         """Issues #230, #457: news from the tasks, as you chose: sent through Apprise (hoard/alerts.py), and shown on
@@ -877,6 +938,10 @@ class AppServer(TLSServerMixin, ThreadingHTTPServer):
                     self._found_shown = (what.get("new") or 0, what.get("updates") or 0)   # (the routine check's, said)
         elif kind == "cheaper":   # (issue #285: a wishlist's products, which are a store's, with their picture and link)
             count, items = (what.get("count", 0), what.get("items") or []) if isinstance(what, dict) else (what, [])
+            news = alerts.newsworthy(self.cfg, items)   # (issue #457: the drops you chose to hear about)
+            count, items = max(0, count - (len(items) - len(news))), news
+            if not count:
+                return
             marks = MarkStore().view()
             items = [i for i in items if isinstance(i, dict) and i.get("key") not in marks["hidden"]]
             if not feature_on(self.cfg, "adult"):   # (Products for adults turned off, issue #422: none named, nor counted)

@@ -281,6 +281,10 @@ already in your library show as yours.
   cheaper is a **New deal** for a week, and the new deals come first among what isn't yours yet (the latest found
   first; the rest in the page's sort), in a wishlist and in a set whose prices Hoard reads. The same sale read again
   isn't a new deal again, and neither is a price in another currency. A name, note or picture you gave a wishlist stays.
+- **Target** (5.4), on a product's tile in a wishlist: a target price for it, in its price's own currency. The button
+  shows it, in gold once the product costs that or less. When a read finds it at that price or less, after it cost
+  more, that's news, whichever price drops you chose to hear about ([Settings](Settings), **When the news comes**).
+  Leave it empty to take it off. A target price stays in Hoard: a set you share never carries it.
 - **Read it again** and **Quick refresh** (5.2), on a wishlist read from a store, read that store's lists again:
   **Read it again** all of them, and **Quick refresh** only the start of this one (its first 2 pages, or its first
   50 products, whichever is fewer), keeping what it doesn't reach, and leaving the store's other lists as they are.

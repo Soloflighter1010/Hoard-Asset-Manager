@@ -1172,6 +1172,14 @@ body.no-glow .projects.win { background: var(--cave); }
 .ext-out { display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 8px; border: 0; border-radius: 7px; flex: none;
   background: var(--ledge); box-shadow: inset 0 0 0 1px var(--seam); color: var(--dust); font: 600 12px var(--body); cursor: pointer; }
 .ext-out svg { width: 13px; height: 13px; }
+/* its target price (issue #457): Target, or the price you set, in gold once it costs that or less */
+.ext-target { display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 8px; border: 0; border-radius: 999px;
+  flex: none; align-self: center; background: var(--ledge); box-shadow: inset 0 0 0 1px var(--seam); color: var(--dust);
+  font: 600 12px var(--body); font-variant-numeric: tabular-nums; cursor: pointer; }
+.ext-target svg { width: 13px; height: 13px; }
+.ext-target.set { color: var(--bone); }
+.ext-target.met { color: var(--gold-text); box-shadow: inset 0 0 0 2px var(--gold); }
+.ext-target:hover, .ext-target:focus-visible { color: var(--bone); background: var(--stone); }
 /* a wishlist's Find more to add (#187): your words, then the sites to search them on, in your browser */
 .wish-find { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 12px; }
 .wish-find input { flex: 1 1 200px; min-width: 0; height: var(--btn-h-sm); padding: 0 12px; border: 0; border-radius: 8px;
@@ -1681,6 +1689,8 @@ body.less-motion .tour-try::before { animation: none; }
     <label class="check"><input type="checkbox" data-apprise-event="routine"> The routine check, when it's done</label>
     <label class="check"><input type="checkbox" data-apprise-event="other"> Other news: a new version of Hoard, files the check of my downloads found changed or missing</label>
   </div>
+  <h4 id="part-when">When the news comes</h4>
+  <div id="notifyWhen" class="notify-when"></div>
   <h4 id="part-look">Appearance</h4>
   <label class="check">Language
     <select id="setLanguage" aria-label="Language">

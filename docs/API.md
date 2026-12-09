@@ -73,6 +73,7 @@ are JSON objects with an `error` string. See the handler for action-specific fie
 | POST | `/api/look-inside/extract` | key | yes | `metas: any`, `open: boolean`, `path: string`, `picks: any` | object |
 | POST | `/api/marks` | key | yes | `confirm: boolean`, `current: any`, `keys: array`, `kind: any`, `on: any`, `phrase: string`, `pin: string` | object |
 | POST | `/api/move` | key | yes | `key: string`, `to: string` | object |
+| POST | `/api/notify/digest` | key | yes | — | object |
 | POST | `/api/notify/test` | key | yes | `sample: string` | object |
 | POST | `/api/open` | key | yes | `path: string` | object |
 | POST | `/api/open-logs` | key | yes | — | object |
@@ -92,7 +93,7 @@ are JSON objects with an `error` string. See the handler for action-specific fie
 | POST | `/api/refresh` | key | yes | `all: boolean`, `files: object`, `item: object`, `keys: array`, `only: string`, `quick: boolean`, `refresh: boolean`, `stores: array` | object |
 | POST | `/api/routine/seen` | key | yes | — | object |
 | GET | `/api/sets` | key | no | — | object |
-| POST | `/api/sets` | key | yes | `target: string`, `dependencies: array`, `file: object`, `action: string`, `code: string`, `data: string`, `id: string`, `items: array`, `key: string`, `links: array`, `marks: array`, `photo: string`, `photos: array`, `short: string` | object |
+| POST | `/api/sets` | key | yes | `target: string`, `dependencies: array`, `file: object`, `action: string`, `amount: number`, `code: string`, `data: string`, `id: string`, `items: array`, `key: string`, `links: array`, `marks: array`, `photo: string`, `photos: array`, `short: string` | object |
 | POST | `/api/sets/prices` | key | yes | `id: string` | object |
 | GET | `/api/settings` | key | no | — | object |
 | POST | `/api/settings` | key | yes | — | object |

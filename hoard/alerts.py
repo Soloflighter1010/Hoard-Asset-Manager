@@ -237,6 +237,64 @@ def counts_only(cfg: dict) -> bool:
     return cfg.get("notify_counts_only") is True
 
 
+DELIVERY = ("immediate", "digest", "off")
+DEVICE = "device"   # this device's own notifications, as a place the news goes (beside each address's id)
+
+
+def delivery(cfg: dict, place: str) -> str:
+    """When a place gets the news (issue #457): "immediate" (as it happens), "digest" (in one message a day, at
+    digest_at: hoard/digest.py) or "off". place: DEVICE, or an address's id. One not chosen: right away, as before."""
+    raw = cfg.get("notify_delivery")
+    got = raw.get(place) if isinstance(raw, dict) else None
+    return got if got in DELIVERY else "immediate"
+
+
+def clean_delivery(raw, places) -> dict:
+    """notify_delivery as Settings sends it, checked: only these places (DEVICE, and the addresses' ids), each with a
+    choice Hoard knows. Right away is kept as it's said too: a change is merged into what's kept (deep_merge), and a
+    place set back to it must lose its digest or off."""
+    if not isinstance(raw, dict):
+        return {}
+    return {p: raw[p] for p in places if raw.get(p) in DELIVERY}
+
+
+DIGEST_AT = re.compile(r"([01]\d|2[0-3]):[0-5]\d")
+
+
+def digest_at(cfg: dict) -> str:
+    """The daily digest's time, "HH:MM" on this computer's clock: 09:00 until it's chosen."""
+    at = cfg.get("notify_digest_at")
+    return at if isinstance(at, str) and DIGEST_AT.fullmatch(at) else "09:00"
+
+
+PRICE_RULES = ("any", "min", "target")
+MIN_PCT = (1, 90)   # the least and most a price drop can be asked to be, in percent
+
+
+def price_rule(cfg: dict) -> tuple[str, int]:
+    """Which of a wishlist's price drops are news (issue #457): ("any", _), every one; ("min", percent), those that
+    take percent or more off; ("target", _), only those that reach the target price you set on a product."""
+    rule, pct = cfg.get("price_rule"), cfg.get("price_min_pct")
+    ok = isinstance(pct, int) and not isinstance(pct, bool) and MIN_PCT[0] <= pct <= MIN_PCT[1]
+    return (rule if rule in PRICE_RULES else "any", pct if ok else 10)
+
+
+def newsworthy(cfg: dict, items: list) -> list[dict]:
+    """The cheaper products (put_wishlists' cheaper_items) that are news by your rule (price_rule). One that reached
+    the target price you set on it ("reached") always is."""
+    rule, pct = price_rule(cfg)
+    out = []
+    for i in items:
+        if not isinstance(i, dict):
+            continue
+        a, b = i.get("was_amount"), i.get("now_amount")
+        numbers = all(isinstance(x, (int, float)) and not isinstance(x, bool) for x in (a, b))
+        if i.get("reached") is True or rule == "any" or \
+                (rule == "min" and numbers and a > b >= 0 and (a - b) / a * 100 >= pct - 1e-9):
+            out.append(i)
+    return out
+
+
 class _Heard(logging.Handler):
     """What Apprise's services say went wrong (its warnings and errors), kept for the thread sending, so a failure
     can say why. Apprise's log goes only here: it can hold an address."""
@@ -457,34 +515,63 @@ def send(cfg: dict, event: str, body: str, title: str = TITLE, link: str | None 
     """Send this news in the background, if it's an event you chose and there may be addresses kept. True when it's
     on its way. picture, picture_url, discord and fields are deliver's. Never raises: notifications never get in the way of what Hoard is doing. The addresses are read by
     the worker, not here: reading the Keychain or the keyring starts a program, and a task that sends news (as it
-    finishes) would wait for it."""
-    global _worker
+    finishes) would wait for it. Each address has it as you chose (delivery): right away, in the digest, or not."""
     if event not in chosen(cfg) or not available() or _kept == 0:   # (none kept, as far as Hoard knows)
         return False
     if not feature_on(cfg, "notifications") or (event == "prices" and not feature_on(cfg, "prices")):
         return False   # (turned off in Settings, Features: issue #422)
+    return _queue({"cfg": cfg, "event": event, "body": body, "title": title, "link": link, "picture": picture,
+                   "picture_url": picture_url, "discord": discord, "fields": fields})
+
+
+def send_digest(cfg: dict, news: list[dict]) -> bool:
+    """Send the daily digest (hoard/digest.py's news, taken) to each address it's for, in the background: one message
+    each, of its own news. True when it's on its way."""
+    if not news or not available():
+        return False
+    return _queue({"cfg": cfg, "event": "digest", "news": news})
+
+
+def _queue(job: dict) -> bool:
+    """Put a notification in the worker's queue, starting the worker if it isn't running."""
+    global _worker
     with _lock:
         if _worker is None or not _worker.is_alive():
             _worker = threading.Thread(target=_work, name="apprise", daemon=True)
             _worker.start()
     try:
-        _out.put_nowait((cfg, event, body, title, link, picture, picture_url, discord, fields))
+        _out.put_nowait(job)
     except queue.Full:
         return False
     return True
 
 
 def _work() -> None:
-    """The background worker: send each notification waiting, to the addresses kept (deliver notes each in Hoard's
-    log). Nothing stops it: a notification that can't be sent is noted, and the next one is sent."""
+    """The background worker: send each notification waiting to the addresses kept that have it right away
+    (deliver notes each in Hoard's log), and keep it for the digest of those that have it once a day (issue #457);
+    or send a digest. Nothing stops it: a notification that can't be sent is noted, and the next one is sent."""
     global _kept
+    from . import digest
     while True:
-        cfg, event, body, title, link, picture, picture_url, discord, fields = _out.get()
+        job = _out.get()
+        cfg, event = job["cfg"], job["event"]
         try:
             addresses = urls(cfg)
             _kept = len(addresses)
-            if addresses:
-                deliver(addresses, body, title, event, link, picture, picture_url, discord, fields)
+            if event == "digest":
+                for u in addresses:
+                    mine = digest.for_place(job["news"], address_id(u))
+                    if mine:
+                        title, body = digest.message(mine)
+                        deliver([u], body, title, "digest", fields={"event": "digest", "count": len(mine)})
+                continue
+            now = [u for u in addresses if delivery(cfg, address_id(u)) == "immediate"]
+            later = [address_id(u) for u in addresses if delivery(cfg, address_id(u)) == "digest"]
+            if now:
+                deliver(now, job["body"], job["title"], event, job["link"], job["picture"], job["picture_url"],
+                        job["discord"], job["fields"])
+            if later:
+                digest.keep(event, job["title"], job["body"], later)
         except Exception as e:  # noqa: BLE001 - the worker carries on with the next
             log(f"A notification through Apprise ({event}) wasn't sent ({type(e).__name__}).")
 
@@ -546,15 +633,21 @@ def money(like: str, amount: float) -> str:
 def price_change(item: dict) -> dict:
     """A wishlist product that got cheaper (issue #457): its old and new prices as its store wrote them, its currency's
     code where they don't say it, and how much less, in the price's own form and as a share of what it was (only when
-    both prices are in one currency)."""
+    both prices are in one currency); and, when this took it to the target price you set on it, that target ("target")
+    and the words that say so ("goal")."""
     was, now = str(item.get("was") or ""), str(item.get("now") or "")
     a, b, code = item.get("was_amount"), item.get("now_amount"), item.get("currency")
     known = isinstance(code, str) and re.fullmatch(r"[A-Z]{3}", code) is not None   # (both in it: sets.put_wishlists)
-    out = {"was": was, "now": now, "cur": code if known and code not in now else "", "down": "", "pct": ""}
+    out = {"was": was, "now": now, "cur": code if known and code not in now else "", "down": "", "pct": "", "target": "",
+           "goal": ""}
     if known and all(isinstance(x, (int, float)) and not isinstance(x, bool) for x in (a, b)) and a > b >= 0:
         share = (a - b) / a * 100
         out["down"] = money(now, a - b)
         out["pct"] = f"{share:.{2 if share < 1 else 1 if share < 10 else 0}f}%"
+    goal = item.get("target")
+    if item.get("reached") is True and isinstance(goal, (int, float)) and not isinstance(goal, bool):
+        out["target"] = money(now, goal)   # (it reached the target price you set on it: issue #457)
+        out["goal"] = f"At or below your target of {out['target']}."
     return out
 
 
@@ -583,7 +676,7 @@ def cheaper_message(count: int, items: list[dict], private: bool = False, lang: 
         down = f"↓ Down {md(c['down'])} ({c['pct']})" if c["down"] else ""
         rows.append((name, url, prices, down.replace("Down", "down", 1), c))
         embed = {"title": f"{name} dropped to {c['now']}"[:256], "color": GOLD_INT,
-                 "description": prices + (f"\n**{down}**" if down else "")}
+                 "description": prices + (f"\n**{down}**" if down else "") + (f"\n{md(c['goal'])}" if c["goal"] else "")}
         if url:
             embed["url"] = url
         pic = i.get("picture_url")
@@ -594,14 +687,17 @@ def cheaper_message(count: int, items: list[dict], private: bool = False, lang: 
     more = count - len(rows)
     if count == 1:
         title = f"{name} dropped to {c['now']}"
-        body = "\n".join([f"[{md(name)}]({url})" if url else md(name), prices] + ([f"**{down.replace('down', 'Down', 1)}**"] if down else []))
+        body = "\n".join([f"[{md(name)}]({url})" if url else md(name), prices] + ([f"**{down.replace('down', 'Down', 1)}**"] if down else [])
+                         + ([md(c["goal"])] if c["goal"] else []))
         device = (_say(lang, "{0} dropped to {1}", name, c["now"]),
-                  _say(lang, "Was {0}. Down {1} ({2}).", (c["was"] + " " + c["cur"]).strip(), c["down"], c["pct"])
-                  if c["down"] else _say(lang, "Was {0}.", (c["was"] + " " + c["cur"]).strip()))
+                  (_say(lang, "Was {0}. Down {1} ({2}).", (c["was"] + " " + c["cur"]).strip(), c["down"], c["pct"])
+                   if c["down"] else _say(lang, "Was {0}.", (c["was"] + " " + c["cur"]).strip()))
+                  + (" " + _say(lang, "At or below your target of {0}.", c["target"]) if c["goal"] else ""))
     else:
         title = f"{count:,} products on your wishlists are cheaper"
         body = "\n".join([first_line] + [f"- {f'[{md(n)}]({u})' if u else md(n)}: {pr}" + (f", {d}" if d else "")
-                                          for n, u, pr, d, _ in rows] + ([f"- and {more:,} more"] if more > 0 else []))
+                                          + (f". {md(x['goal'])}" if x["goal"] else "")
+                                          for n, u, pr, d, x in rows] + ([f"- and {more:,} more"] if more > 0 else []))
         device = (_say(lang, "{0} products on your wishlists got cheaper", f"{count:,}"),
                   _say(lang, "{0} dropped to {1}, and {2} more.", name, c["now"], f"{count - 1:,}"))
     content = (first_line if count > 1 else "") + (f"\nAnd {more:,} more: open Hoard to see them." if more > 0 else "")

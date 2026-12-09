@@ -30,6 +30,7 @@ The version 1 migration imports these logical documents:
 | Organization | tags, marks, sets |
 | Readers and imports | package-needs, konoasset, bblm, picture-looks |
 | Work and checks | asset-updates, routine, sync, tasks, project-tasks, integrity, update, scheduler, job-queue, store-health |
+| Notifications | notify-digest (the news waiting for the daily digest, issue #457) |
 | Desktop and projects | window-place, vpm-projects, vpm-presets |
 | Integrity bookkeeping | sealed-files |
 

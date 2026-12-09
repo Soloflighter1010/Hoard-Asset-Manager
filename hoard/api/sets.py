@@ -25,7 +25,9 @@ def _sets_view(self) -> dict:
     from .. import adult
     mine = app.TagStore().load()["items"]
     out, left_out = [], False
-    for s in app.sets.SetStore().load()["sets"]:
+    kept = app.sets.SetStore().load()
+    targets = kept.get("targets") or {}   # (the target prices you set on wishlists' products: issue #457)
+    for s in kept["sets"]:
         known, rows = s.get("products") or {}, []
         for n, key in enumerate(s["items"]):
             if key in hidden:
@@ -57,8 +59,9 @@ def _sets_view(self) -> dict:
                                                  tags=[*((i or {}).get("store_tags") or []), *mine.get(key, [])],
                                                  flagged=(i or {}).get("adult") is True or p.get("adult") is True)),
                          "tags": p.get("store_tags") or [],   # its creator's tags, remembered or shared (issue #469)
-                         **{k: p[k] for k in ("price", "was", "dropped", "elsewhere") if p.get(k)}})   # on a wishlist: what it
-                                                                                            # costs, and its page elsewhere
+                         **{k: p[k] for k in ("price", "was", "dropped", "elsewhere") if p.get(k)},   # on a wishlist: what
+                         # it costs, and its page elsewhere; and the target price you set on it (issue #457)
+                         **({"target": targets[key]} if s.get("kind") == "wishlist" and key in targets else {})})
         if s.get("kind") == "wishlist":   # suggested tags, from words its products' names share, to narrow it down
             block = {str(w).lower() for w in (srv.cfg.get("tags") or {}).get("blocklist", [])}
             for row, words in zip(rows, app.common_words([r["name"] for r in rows], 2, 0.5, block)):
@@ -346,6 +349,17 @@ def post_api_sets(self, path, body, query):
                                        for u in body["photos"][:app.sets.MAX_PHOTOS + 1]]}
         except ValueError as e:
             return self._json({"error": str(e)}, 400)
+    if body.get("action") == "price-target":   # issue #457: a wishlist product's target price, or none (no amount)
+        amount, key = body.get("amount"), str(body.get("key") or "")
+        if amount is not None and (isinstance(amount, bool) or not isinstance(amount, (int, float))):
+            return self._json({"error": "Type a price above 0."}, 400)
+        if not self._unlocked() and key in app.MarkStore().keys("hidden"):   # (the page never had it while locked)
+            return self._json({"error": "That product isn't on a wishlist any more."}, 400)
+        try:
+            app.sets.SetStore().set_target(key, amount)
+        except ValueError as e:
+            return self._json({"error": str(e)}, 400)
+        return self._json({"ok": True})
     if body.get("action") == "add-links":   # Add products by link: each product's public page, read
         return self._add_links(str(body.get("id", "")), body.get("links"))
     if body.get("action") == "share":
@@ -504,7 +518,7 @@ ROUTES = [
     Route('GET', '/setpic/*', get_setpic, changes=False, auth='key', image_key=True, max_body=1048576, request=(), response='application/octet-stream'),
     Route('GET', '/setphoto/*', get_setphoto, changes=False, auth='key', image_key=True, max_body=1048576, request=(), response='application/octet-stream'),
     Route('GET', '/setcover/*', get_setcover, changes=False, auth='key', image_key=True, max_body=1048576, request=(), response='application/octet-stream'),
-    Route('POST', '/api/sets', post_api_sets, changes=True, auth='key', image_key=False, max_body=16777216, request=(('target', 'string'), ('dependencies', 'array'), ('file', 'object'), ('action', 'string'), ('code', 'string'), ('data', 'string'), ('id', 'string'), ('items', 'array'), ('key', 'string'), ('links', 'array'), ('marks', 'array'), ('photo', 'string'), ('photos', 'array'), ('short', 'string')), response='object'),
+    Route('POST', '/api/sets', post_api_sets, changes=True, auth='key', image_key=False, max_body=16777216, request=(('target', 'string'), ('dependencies', 'array'), ('file', 'object'), ('action', 'string'), ('amount', 'number'), ('code', 'string'), ('data', 'string'), ('id', 'string'), ('items', 'array'), ('key', 'string'), ('links', 'array'), ('marks', 'array'), ('photo', 'string'), ('photos', 'array'), ('short', 'string')), response='object'),
     Route('POST', '/api/sets/prices', post_api_sets_prices, changes=True, auth='key', image_key=False, max_body=1048576, request=(('id', 'string'),), response='object'),
     Route('POST', '/api/wishlists/read', post_api_wishlists_read, changes=True, auth='key', image_key=False, max_body=1048576, request=(('stores', 'array'), ('list', 'string')), response='object'),
     Route('POST', '/api/wishlists/import', post_api_wishlists_import, changes=True, auth='key', image_key=False, max_body=83886080, request=(('files', 'array'),), response='object'),
