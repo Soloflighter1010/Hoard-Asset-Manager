@@ -43,12 +43,13 @@ Next, from the compliance plan (no issues yet):
 - [x] [#327](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/327) — Windows Defender quarantined the Tauri experiment; investigate the detection.
 - [x] [#335](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/335) — Project package updates reported complete without the expected result.
 - [x] [#368](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/368) — Local products listed on a NAS or drive that doesn't answer stopped the library from loading; fixed in PR #369 (#366 is the offline rescue for a library that already stopped).
+- [ ] [#473](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/473) — The Linux AppImage froze on scrolling, then its page crashed: the window now draws without the graphics card once its page stops, and Hoard's log says what it draws with; a Linux tester checks it.
 
 ## Architecture and rollout
 
 - [x] [#316](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/316) — Test isolation and parallel CI: each test its own folders, shuffled and run twice in six shards per system; one run of the suite takes about a third of the 16 to 19 minutes it did.
 - [x] [#322](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/322) — Store adapters and health checks: the store-specific branches moved behind each store's adapter (PR #365).
-- [x] [#324](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/324) — Choose one desktop shell using cross-platform measurements and tester results; Mac signing remains outstanding.
+- [x] [#324](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/324) — Choose one desktop shell using cross-platform measurements and tester results; Mac signing is shelved (Later and research).
 - [x] [#320](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/320) — SQLite metadata and stable product IDs: on by default in beta 14 (PR #431), with `HOARD_METADATA=json` to keep the JSON files.
 - [x] [#348](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/348) — JSON compatibility, recovery, sealing cost and identity collisions are addressed in PR #365; the installed app is checked on Windows, macOS and Linux, and SQLite is on from beta 14 (PR #431).
 
@@ -140,7 +141,7 @@ currency conversion and the others above) was done in PR #365.
 - [x] [#443](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/443) — Marking as 18+ shows at once.
 - [ ] [#445](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/445) — Delete one downloaded file, not all of a product's.
 - [x] [#446](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/446) — Files you chose not to download aren't updates.
-- [ ] [#447](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/447) — Disk space, reworked: charts by file type, drive and more.
+- [x] [#447](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/447) — Disk space, reworked: charts by file type, drive and more (Svelte, with Hoard's own charts and Bits UI's tabs: #465).
 - [x] [#448](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/448) — An icon beside each of the views in the filters.
 - [ ] [#449](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/449) — 18+: common words in English, Japanese and Korean, so Hoard marks products ahead of time.
 - [ ] [#450](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/450) — Hidden: Bring in all 18+ products.
@@ -150,10 +151,12 @@ currency conversion and the others above) was done in PR #365.
 
 - [ ] [#442](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/442) — Hoard 6.0 comes out with VRChat's move to Unity 6.
 - [ ] [#444](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/444) — Hoard 6's pages in Svelte wherever they can be.
+- [x] [#465](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/465) — shadcn-svelte and Bits UI for tabs, and charts drawn by Hoard itself (LayerChart was tried, and cost too much), in Hoard's colours, piloted on Disk space (ui/kit/README.md).
 
 ## Later and research
 
 - [ ] [#306](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/306) — New products and sales from followed creators; previously deferred to Hoard V6.
+- [ ] [#324](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/324) — Shelved (December 2026): signing and notarizing the Mac app, so it opens with a double-click the first time, waits for an Apple Developer ID.
 - [x] [#332](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/332) — Research a Hoard domain and self-hosted Kutt links: the recommendation is in [docs/DOMAIN-AND-SHARING.md](docs/DOMAIN-AND-SHARING.md) (PR #365); nothing bought or moved.
 
 ## Legacy work awaiting review

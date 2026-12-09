@@ -3,6 +3,7 @@ import hashlib
 import os
 import tempfile
 import unittest
+import unittest.mock
 from tests.isolation import IsolatedTestCase
 from pathlib import Path
 
@@ -84,6 +85,84 @@ class Copies(IsolatedTestCase):
         (folder / "a.zip").symlink_to(self.main / "Booth" / "K" / "A" / "a.zip")
         found = space.copies([self.main, Path(self.tmp.name) / "unplugged"])
         self.assertEqual(found, {"groups": [], "unchecked": 0})
+
+
+
+class Drives(IsolatedTestCase):
+    """Issue #447: each library folder's drive, for Disk space's At a glance: its size and the room left, once per
+    drive; a folder whose drive isn't connected says so, and nothing is listed or measured inside any folder."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.main, self.other = Path(self.tmp.name) / "main", Path(self.tmp.name) / "other"
+        self.main.mkdir(), self.other.mkdir()
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_two_folders_on_one_drive_and_one_away(self):
+        found = space.drives([self.main, Path(self.tmp.name) / "unplugged", self.other])
+        self.assertEqual(found[1], {"library": 1, "away": True})
+        self.assertEqual((found[0]["library"], found[0]["drive"]), (0, 0))
+        self.assertEqual((found[2]["library"], found[2]["drive"]), (2, 0), "the same drive as the first, named by it")
+        usage = __import__("shutil").disk_usage(self.main)
+        self.assertEqual((found[0]["total"], found[0]["used"], found[0]["free"]), (usage.total, usage.used, usage.free))
+        self.assertEqual(set(found[0]), {"library", "drive", "total", "used", "free"}, "only the drive's figures")
+
+    def test_another_drive_and_a_link(self):
+        real_stat = os.stat
+        def stat(path, *a, **k):   # (the second folder on a drive of its own)
+            st = real_stat(path, *a, **k)
+            if Path(path) == self.other:
+                return os.stat_result((st.st_mode, st.st_ino, st.st_dev + 1) + tuple(st)[3:])
+            return st
+        link = Path(self.tmp.name) / "link"
+        link.symlink_to(self.main)
+        with unittest.mock.patch.object(space.os, "stat", stat):
+            found = space.drives([self.main, self.other, link])
+        self.assertEqual([f.get("drive") for f in found], [0, 1, None])
+        self.assertTrue(found[2]["away"], "a link in place of a library folder isn't read, as copies doesn't")
+
+    def test_a_drive_is_known_by_its_number_and_size(self):
+        """Windows' device number is the volume's serial: two drives can share it (0 on some virtual and network
+        drives, the same on a cloned disk), so a drive is known by its number and its size, and 0 by neither."""
+        import collections
+        usage = collections.namedtuple("usage", "total used free")
+        sizes = {self.main: usage(500, 100, 400), self.other: usage(900, 100, 800)}
+        real_stat = os.stat
+        for serial in (7, 0):
+            def stat(path, *a, **k):   # (both folders on drives with this serial)
+                st = real_stat(path, *a, **k)
+                return os.stat_result((st.st_mode, st.st_ino, serial) + tuple(st)[3:]) if Path(path) in sizes else st
+            with self.subTest(serial=serial), unittest.mock.patch.object(space.os, "stat", stat), \
+                    unittest.mock.patch.object(space.shutil, "disk_usage", lambda p: sizes[Path(p)]):
+                found = space.drives([self.main, self.other])
+                self.assertEqual([f["drive"] for f in found], [0, 1], "two drives, each with its own size and room")
+                self.assertEqual([f["total"] for f in found], [500, 900])
+        same = {self.main: usage(500, 100, 400), self.other: usage(500, 100, 400)}
+        with unittest.mock.patch.object(space.os, "stat", lambda p, *a, **k: os.stat_result((0o40755, 1, 0) + (0,) * 7)), \
+                unittest.mock.patch.object(space.shutil, "disk_usage", lambda p: same[Path(p)]):
+            self.assertEqual([f["drive"] for f in space.drives([self.main, self.other])], [0, 1], "0 is never trusted")
+
+    def test_from_the_server(self):
+        from hoard import config, server
+        import threading, json, urllib.request
+        srv = server.AppServer(("127.0.0.1", 0), {**config.load_config(), "root": str(self.main), "setup_done": True},
+                               lan=False)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        try:
+            req = urllib.request.Request(f"http://127.0.0.1:{srv.server_address[1]}/api/space",
+                                         headers={"X-Hoard-Key": srv.key, "Origin": f"http://127.0.0.1:{srv.server_address[1]}"})
+            with urllib.request.urlopen(req) as r:
+                body = r.read()
+                if r.headers.get("Content-Encoding") == "gzip":
+                    body = __import__("gzip").decompress(body)
+            got = json.loads(body)
+        finally:
+            srv.shutdown()
+            srv.server_close()
+        self.assertEqual(got["drives"][0]["library"], 0)
+        self.assertGreater(got["drives"][0]["total"], 0)
 
 
 if __name__ == "__main__":

@@ -156,7 +156,8 @@ jobs:
         run: |
           npx tauri bundle --verbose --bundles ${{ matrix.bundles }} --config "{\"version\": \"$NUMBERS\"}"
       # Issue #423: the AppImage opened once, then not again. It starts (unpacked: no FUSE here), a second start hands
-      # over to it, and it starts again after its window ends and after its window is killed outright.
+      # over to it, and it starts again after its window ends and after its window is killed outright. Issue #473: its
+      # page crashing leaves Hoard running, drawing without the graphics card from then on.
       - name: The AppImage starts, hands over, and starts again
         if: matrix.name == 'linux-x86_64'
         working-directory: shell
@@ -184,6 +185,15 @@ jobs:
           else
             "${check[@]}"
           fi
+      # (issue #473: a Linux tester tries a pull request's AppImage before it's released)
+      - name: Keep the AppImage, for testers
+        if: matrix.name == 'linux-x86_64'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: hoard-appimage
+          path: shell/target/release/bundle/appimage/*.AppImage
+          retention-days: 14
+          if-no-files-found: error
       - name: Keep the .deb, for the Flatpak
         if: matrix.name == 'linux-x86_64'
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1

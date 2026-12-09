@@ -17,7 +17,8 @@ are on the Releases page.) Run from source, Hoard still opens in pywebview's win
 
 ## On Linux
 
-Issue #423: the AppImage opened once, then wouldn't open again. Four things keep that from happening:
+Issue #423: the AppImage opened once, then wouldn't open again; issue #473: its page froze on scrolling, then crashed.
+These keep that from happening:
 
 - **Background on Wayland:** closing the window while Hoard carries on in the background hides it. Elsewhere the
   window is minimized, but on Wayland a program can't bring back a window it minimized, so starting Hoard again
@@ -28,6 +29,13 @@ Issue #423: the AppImage opened once, then wouldn't open again. Four things keep
 - **A page that stops:** WebKit's page process ending on its own (a crash, or out of memory) loads the page again. If
   it ends twice more within two minutes, Hoard says so, with where its log is, and quits, so nothing is left running
   for the next start to hand over to.
+- **Drawing without the graphics card (issue #473):** the first time the page ends while drawing with the graphics
+  card, the window draws without it (WebKit's hardware acceleration policy `NEVER`) and loads the page again. It
+  keeps doing so on later starts: `plain-drawing.txt` in Hoard's folder says so, and the shell sets
+  `WEBKIT_DISABLE_COMPOSITING_MODE=1` before WebKit starts. `HOARD_PLAIN_DRAWING=0` forgets it, and `=1` draws
+  without the card from the start. Hoard's log notes what the window draws with as it starts (WebKitGTK's version,
+  the session, the graphics drivers), each time its page ends, and the page not answering for a while.
+  `scripts/check_appimage.py` crashes the page in CI and checks each of these.
 - **Why it couldn't start:** Hoard tells the window where this start's log is, and why it couldn't start (already
   running and not answering, say), so the window's dialog says that instead of "a log somewhere".
 

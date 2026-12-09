@@ -1,5 +1,7 @@
-"""The Heap, Hoard's logo (issues #277, #278): its gold box with the sparkle on top of a box for each store, in the
-store's colour, and the Projects box with a small cube on it, always there (Projects isn't something you switch off).
+"""The Heap, Hoard's logo (issues #277, #278): its gold box with the sparkle on top of a box for each store Hoard
+reads, in the store's colour, and the Projects box with a small cube on it, always there (Projects isn't something you
+switch off). Jinxxy's box left the heap with Jinxxy's support (5.2.1): Hoard no longer reads Jinxxy, so its products
+are added by hand, as any other shop's are.
 The full heap (every store, and Projects) is the logo everywhere Hoard's logo is: the brand files, the website, the
 press kit, the apps' icons. In the app, the heap has the stores you use; shared.js draws it the same way
 (heapMarkup), and a test holds the two to the same boxes.
@@ -13,11 +15,11 @@ import math
 from html import escape
 
 GOLD, SPARK, CAVE = "#F0B429", "#FFF8E6", "#211C18"
-COLOURS = {"jinxxy": "#56D1DC", "gumroad": "#FF8AD8", "payhip": "#95A0FF", "booth": "#FF6259", "itch": "#7ED67A",
+COLOURS = {"gumroad": "#FF8AD8", "payhip": "#95A0FF", "booth": "#FF6259", "itch": "#7ED67A",
            "projects": "#EDE4D3"}
-ORDER = ("jinxxy", "gumroad", "payhip", "booth", "itch", "projects")   # nearest the gold first: today's two under it
-FULL = ORDER   # the logo as Hoard's own: every store, and Projects
-TILT = {"jinxxy": -9, "gumroad": 7, "payhip": -8, "booth": 3, "itch": -5, "projects": 5, "gold": -4}   # each its own
+ORDER = ("gumroad", "payhip", "booth", "itch", "projects")   # nearest the gold first: the first two under it
+FULL = ORDER   # the logo as Hoard's own: every store it reads, and Projects
+TILT = {"gumroad": 7, "payhip": -8, "booth": 3, "itch": -5, "projects": 5, "gold": -4}   # each its own
 BOX, GOLD_BOX, LINE, ROUND = 17.0, 18.0, 2.6, 4.6   # a box's side, the gold one's, the outline, the corners
 PITCH, RISE = 18.8, 15.4   # from one box to the next in a row, and from one row to the one above
 MOST = 1.6   # a small heap is drawn larger, but never more than this
@@ -48,7 +50,7 @@ def layout(boxes) -> list[dict]:
     sizes = rows(len(chosen))
     placed, taken = [], 0
     by_row: list[list[str]] = [[] for _ in sizes]
-    for r in range(len(sizes) - 1, -1, -1):   # the top row takes the first: Jinxxy's and Gumroad's under the gold
+    for r in range(len(sizes) - 1, -1, -1):   # the top row takes the first: Gumroad's and Payhip's under the gold
         by_row[r] = chosen[taken:taken + sizes[r]]
         taken += sizes[r]
     for r, row in enumerate(by_row):

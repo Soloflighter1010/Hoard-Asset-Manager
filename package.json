@@ -3,7 +3,9 @@
   "private": true,
   "description": "Build and validation tools; never needed to run the Python app",
   "devDependencies": {
+    "@internationalized/date": "3.12.4",
     "acorn": "8.15.0",
+    "bits-ui": "2.21.0",
     "esbuild": "0.28.2",
     "svelte": "5.57.3"
   }

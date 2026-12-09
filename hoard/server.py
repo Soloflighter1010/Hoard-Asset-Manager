@@ -186,8 +186,8 @@ def ui_settings(cfg: dict) -> dict:
         if isinstance(name, str) and len(name) <= 40 and isinstance(open_, bool):
             out["sections"][name] = open_
     # the sidebar folded; copies stacked (issue #111); the tour offered; the last PyInstaller build's note read (5.2.0b5);
-    # Show product tags, in an open set (issue #469)
-    for k in ("side_folded", "stack", "toured", "moving_seen", "set_tags"):
+    # Show product tags, in an open set (issue #469); Disk space's At a glance shown or hidden (issue #447)
+    for k in ("side_folded", "stack", "toured", "moving_seen", "set_tags", "space_glance"):
         if isinstance(ui.get(k), bool):
             out[k] = ui[k]
     for k in ("tile_size", "dl_tile_size"):   # the Library's and the Downloads page's
