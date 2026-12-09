@@ -150,7 +150,7 @@ def dl_sync_itch(cfg: dict, root: dl.Path, args, report: dl.Report) -> None:
             dl.pause(delay)
             try:
                 dl._itch_project(sess, k, g, name, creator, man, store_dir, cfg["itch"], args, report)
-            except dl.NotLoggedIn:
+            except (dl.NotLoggedIn, dl.StoreUnreachable):   # (itch.io gone partway through: issue #474)
                 raise
             except Exception as e:
                 report.failed_product("itch", name, f"itch.io: {creator} / {name} - {e}", str(e))

@@ -382,6 +382,10 @@ class Updates(IsolatedTestCase):
             self.assertIn(needed, rust)
         conf = json.loads((root / "tauri.conf.json").read_text("utf-8"))
         self.assertEqual(conf["plugins"]["updater"]["pubkey"], "", "the key is the shell's own, from updater.pub")
+        # 5.2.2: Windows' installer and the Mac's disk image show the license (MIT: as is, no warranty or liability)
+        # and go on only once it's accepted; a silent install (/S) takes no answers, and Check accepts the disk image's
+        self.assertEqual((root / conf["bundle"]["licenseFile"]).resolve(), (root.parent / "LICENSE").resolve())
+        self.assertIn("WITHOUT WARRANTY", (root.parent / "LICENSE").read_text("utf-8"))
         self.assertIn('tauri-plugin-updater = "=', (root / "Cargo.toml").read_text("utf-8"))
         key = (root / "updater.pub").read_text("utf-8").strip()
         self.assertNotIn("PRIVATE", key.upper(), "only ever the public half")

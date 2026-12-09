@@ -186,6 +186,21 @@ def product_page_link(link) -> tuple[str, str]:
     return store, url
 
 
+_PASTED = re.compile(r"(?:http://)?((?:[a-z0-9-]{1,63}\.)*(?:booth\.pm|gumroad\.com|jinxxy\.com|payhip\.com|itch\.io))"
+                     r"(?=[/?#]|$)", re.I)
+
+
+def pasted_link(text) -> str:
+    """A store link as it's often pasted into Add products by link (issue #478), made the https address it's read as:
+    without https:// ("payhip.com/b/..."), or with http://. Anything else is left as it is, for product_page_link to
+    take or refuse (a hoard:// link's is never changed: it's taken only as https)."""
+    text = text.strip() if isinstance(text, str) else ""
+    bare = _PASTED.match(text)
+    if bare and not text.lower().startswith("https://"):
+        return "https://" + text[text.lower().index(bare.group(1).lower()):]
+    return text
+
+
 def from_product_page(link: str, fetch) -> dict:
     """A product added to a set or wishlist by its link (Add products by link): read from its public page, as anyone
     can see it (no sign-in is sent). fetch(url, hosts) gives (text, content type) or None, from those hosts only.

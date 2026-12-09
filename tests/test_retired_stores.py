@@ -141,6 +141,28 @@ class TheNetwork(IsolatedTestCase):
             self.assertFalse(browser._end_store_session(None, cfg, profile, "jinxxy"))
 
 
+    def test_its_list_stays_when_hoard_starts_again(self):
+        """5.2.1: the first start deleted Jinxxy's sign-in, and the next start took that for a sign-out (issue #31's
+        check, jobs.forget_deleted_signins) and removed every Jinxxy product from the library. As server.py starts,
+        start after start: the check, then deleting the sign-in. The list stays; another store's goes as before."""
+        cfg = config.load_config()
+        lib = library.Library(data_dir() / "library.json")
+        lib.replace_store("jinxxy", [library.item("jinxxy", "2", name="Hat")])
+        lib.replace_store("booth", [library.item("booth", "3", name="Coat")])
+        lib.replace_store("gumroad", [library.item("gumroad", "4", name="Suit")])
+        for store in ("jinxxy", "booth", "gumroad"):
+            browser.profile_dir(cfg, store).mkdir(parents=True, exist_ok=True)
+        for start in range(3):
+            with self.subTest(start=start):
+                self.assertEqual(jobs.forget_deleted_signins(cfg, lib), [])
+                with mock.patch.object(browser, "_launch", never), mock.patch.object(browser, "_end_store_session", never):
+                    browser.forget_retired_signins(cfg)
+                self.assertFalse(browser.profile_dir(cfg, "jinxxy").exists())
+                self.assertEqual(sorted(i["name"] for i in library.Library(lib.path).data["items"]), ["Coat", "Hat", "Suit"])
+        browser._remove_signin(browser.profile_dir(cfg, "gumroad"))   # (deleted by hand: a sign-out, issue #31)
+        self.assertEqual(jobs.forget_deleted_signins(cfg, lib), ["gumroad"])
+        self.assertEqual(sorted(i["name"] for i in library.Library(lib.path).data["items"]), ["Coat", "Hat"])
+
     def test_a_sign_in_held_by_another_hoard_program_is_left_for_next_time(self):
         cfg = config.load_config()
         profile = browser.profile_dir(cfg, "jinxxy")

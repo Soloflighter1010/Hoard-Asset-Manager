@@ -152,6 +152,37 @@ class ProjectsPanel(IsolatedTestCase):
         page.wait_for_function("() => ![...document.querySelectorAll('.pj-row b')].some(b => b.textContent === 'Old World')")
         self.assertEqual([Path(p).name for p in self.settings()["userProjects"]], ["Rusk Avatar"])
 
+    def test_add_a_folder_of_projects(self):
+        """Issue #477: Add a project... with a folder of projects: those in it found, the new ones ticked, the one
+        listed already said apart, and the ones chosen added at once."""
+        from tests.test_add_projects import project
+        page, unity = self.page, self.tmp / "Unity"
+        project(unity / "Fox World")
+        project(unity / "Avatars" / "Cat Avatar")
+        project(unity / "Avatars" / "Dog Avatar")
+        (unity / "Notes").mkdir()
+        page.click('#projectsBody [data-pj="add"]')
+        page.fill("dialog[open] #askName", str(unity))
+        page.keyboard.press("Enter")
+        dlg = page.locator("dialog.pj-addmany")
+        dlg.wait_for()
+        self.assertIn(str(unity), dlg.locator(".hd-text").inner_text())
+        rows = dlg.locator(".pj-picklist label")
+        names = rows.all_inner_texts()
+        self.assertTrue(any("Cat Avatar" in n for n in names) and any("Fox World" in n for n in names), names)
+        self.assertFalse(any("Rusk Avatar" in n for n in names), "listed already: not to tick")
+        self.assertIn("Rusk Avatar", dlg.locator(".pj-already").inner_text())
+        self.assertIn("1 folder in it isn't a Unity project", dlg.inner_text())
+        self.assertEqual(dlg.locator(".pj-picklist input:checked").count(), rows.count(), "each new one ticked")
+        dlg.locator(".pj-picklist label", has_text="Dog Avatar").locator("input").uncheck()
+        dlg.locator("footer .primary").click()
+        page.locator("#toast", has_text="Added 2 projects to the list.").wait_for()
+        listed = self.settings()["userProjects"]
+        self.assertIn(str(unity / "Fox World"), listed)
+        self.assertIn(str(unity / "Avatars" / "Cat Avatar"), listed)
+        self.assertNotIn(str(unity / "Avatars" / "Dog Avatar"), listed, "left unticked: left out")
+        page.locator("#projectsBody .pj-row", has_text="Fox World").wait_for()
+
     def test_a_projects_details(self):
         """Issue #246: a row says what's needed at a glance; choosing it opens its details beside the list, as a
         product's open beside the Library: its picture (its letters, in its kind's colour), what it is, its size on
@@ -403,7 +434,7 @@ class ProjectsPanel(IsolatedTestCase):
     def test_folders_and_tags(self):
         """Issue #190: Hoard's own folders and tags for the projects on the list (the Creator Companion and ALCOM have
         only a favourite): one folder shown at a time, a project's folder and tags changed in its details, and each tag
-        shows those with it."""
+        shows those with it. The folders are in a sidebar at the list's left (#437), where a right-click renames one."""
         page = self.page
         pj_folder(page, "Rusk Avatar", "Avatars WIP")
         tags = page.locator(".pj-detail .tagpill .chip")
@@ -414,27 +445,39 @@ class ProjectsPanel(IsolatedTestCase):
                      1 if typed == "Quest" else 2)   # (saved: one action at a time, as you'd see it)
         bar = page.locator("#projectsBody .pj-folders")
         bar.wait_for()
-        self.assertEqual(bar.locator(".chip").all_inner_texts(), ["All projects2", "Avatars WIP1", "Not in a folder1"])
+        side = lambda: [" ".join(t.split()) for t in bar.locator(".pj-side-item").all_inner_texts()]  # noqa: E731
+        self.assertEqual(side(), ["All projects 2", "Avatars WIP 1", "Not in a folder 1"])
+        at, items = bar.bounding_box(), page.locator(".pj-items").bounding_box()
+        self.assertLess(at["x"] + at["width"], items["x"], "a sidebar at the list's left")
         rusk = page.locator(".pj-row", has_text="Rusk Avatar")
         self.assertEqual(tags.all_inner_texts(), ["quest", "poiyomi"], "as tags are kept")
         self.assertEqual(page.locator("#pjDFolder").input_value(), "Avatars WIP")
         self.assertIn("Avatars WIP", rusk.locator(".pj-what").inner_text())
-        bar.locator(".chip", has_text="Avatars WIP").click()
+        bar.locator(".pj-side-item", has_text="Avatars WIP").click()
         page.wait_for_function("() => document.querySelectorAll('.pj-items .pj-list .pj-row').length === 1")
         self.assertEqual(page.locator(".pj-list").first.locator(".pj-row b").all_inner_texts(), ["Rusk Avatar"])
         self.assertNotIn("Avatars WIP", rusk.locator(".pj-what").inner_text(), "not said again in its own folder")
-        bar.locator(".chip", has_text="Not in a folder").click()
+        bar.locator(".pj-side-item", has_text="Not in a folder").click()
         page.wait_for_function("() => document.querySelector('.pj-items .pj-list .pj-row b').textContent === 'Old World'")
-        bar.locator(".chip", has_text="All projects").click()
+        bar.locator(".pj-side-item", has_text="All projects").click()
         # a tag: the projects that have it
         tags.filter(has_text="poiyomi").click()
         page.wait_for_function("() => document.querySelectorAll('.pj-items .pj-list .pj-row').length === 1")
-        self.assertEqual(bar.locator(".chip[aria-pressed=true]").all_inner_texts(), ["All projects2", "poiyomi ×"])
+        self.assertEqual([" ".join(t.split()) for t in bar.locator(".pj-side-item[aria-pressed=true]").all_inner_texts()],
+                         ["All projects 2", "poiyomi ×"])
         page.fill("#pjFind", "wip")   # Find a project looks at its folder and tags too
         self.assertEqual(page.locator(".pj-list").first.locator(".pj-row:visible").count(), 1)
         page.fill("#pjFind", "")
-        bar.locator(".chip", has_text="poiyomi ×").click()
+        bar.locator(".pj-side-item", has_text="poiyomi").click()
         page.wait_for_function("() => document.querySelectorAll('.pj-items .pj-list .pj-row').length === 2")
+        # a right-click on a folder in the sidebar: renamed, its project with it
+        bar.locator(".pj-side-item", has_text="Avatars WIP").click(button="right")
+        page.locator(".selmenu [role=menuitem]", has_text="Rename folder...").click()
+        page.locator("dialog[open] #askName").wait_for()
+        page.fill("dialog[open] #askName", "Avatars")
+        page.keyboard.press("Enter")
+        pj_saved(page, "() => PJ.data.projects.find(p => p.name === 'Rusk Avatar').folder === 'Avatars' && !PJ.busy")
+        page.wait_for_function("() => [...document.querySelectorAll('#projectsBody .pj-side-item')].some(b => b.dataset.folder === 'Avatars')")
         # emptied: out of the folder, and with no folder left, no folders to choose from; its tags taken off one by one
         pj_folder(page, "Rusk Avatar", "")
         page.wait_for_function("() => !document.querySelector('#projectsBody .pj-folders')")
@@ -813,6 +856,9 @@ class ProjectsPanel(IsolatedTestCase):
         self.assertEqual(tile.locator(".cr").inner_text(), page.evaluate("T.all().find(a => a.name === 'Rusk').creator"),
                          "the Library's own tile (#198): its creator as the Library shows it")
         tile.locator(".pj-files summary").click()   # its packages, in its details
+        page.evaluate("loadProjects()")   # (Projects drawn again, as when a task of its own ends: they stay open)
+        page.locator(".pj-part .pj-tile .pj-files[open]").wait_for()
+        tile = page.locator(".pj-part .pj-tile", has_text="Rusk")
         self.assertIn("rusk.unitypackage", tile.inner_text())
         self.assertIn("rusk-quest.unitypackage", tile.inner_text())
         self.assertEqual(tile.locator(".pj-file", has_text="rusk.unitypackage").first.get_attribute("title"), "Added: Assets/Rusk")

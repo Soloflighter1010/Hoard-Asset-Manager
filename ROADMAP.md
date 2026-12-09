@@ -7,17 +7,48 @@ This document consolidates roadmap issues
 Individual issues own requirements, discussion and completion status. Sections group
 work; they do not promise release dates or rank the new requests.
 
+## Jinxxy (5.2.1)
+
+Jinxxy doesn't allow apps to reach its customers' accounts: no inventory reads, scheduled checks or automated downloads. It won't make an exception for Hoard, or list it.
+
+- [x] Hoard no longer contacts Jinxxy in any way: no sign-in, library, gift or wishlist reads, update checks, downloads, product pages or pictures. Everything people already have from Jinxxy stays, now managed by hand: download on jinxxy.com, then add to Local (PR #481, [v5.2.1](https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases/tag/v5.2.1)).
+- [x] Every release before 5.2.1 says it's unsupported and to upgrade. Their files stay, since GitHub doesn't let an immutable release lose its files (PR #483).
+- [ ] Waiting on clarification from Jinxxy:
+  - reading saved Jinxxy pages offline, or receipts or an inventory export;
+  - public listing links in libraries and shared sets;
+  - listing Hoard.
+
+  Until Jinxxy answers, saved Jinxxy pages aren't imported.
+- Issues updated for it:
+  - #306: followed creators, but not on Jinxxy.
+  - #449: Jinxxy's ratings only from before 5.2.1.
+  - #460: Jinxxy products keep their initials in the demo.
+  - #474: now about any store a sync can't reach.
+
+Next, from the compliance plan (no issues yet):
+
+- [ ] Manual workflow (proposed for 5.3.0):
+  - each store's capabilities as flags;
+  - a download watcher for purchases downloaded in your own browser;
+  - metadata editing;
+  - file matching, checksums and local version history.
+- [ ] Compatibility control: a signed capability policy for official builds, with a minimum online version. What works offline keeps working.
+- [ ] Ecosystem:
+  - an open asset manifest and a generator for creators;
+  - a proposal for an approved buyer inventory export or API;
+  - a check of each other store's terms on automated access.
+
 ## Open bugs and investigations
 
-- [ ] [#327](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/327) — Windows Defender quarantined the Tauri experiment; investigate the detection.
-- [ ] [#335](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/335) — Project package updates reported complete without the expected result.
+- [x] [#327](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/327) — Windows Defender quarantined the Tauri experiment; investigate the detection.
+- [x] [#335](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/335) — Project package updates reported complete without the expected result.
 - [x] [#368](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/368) — Local products listed on a NAS or drive that doesn't answer stopped the library from loading; fixed in PR #369 (#366 is the offline rescue for a library that already stopped).
 
 ## Architecture and rollout
 
 - [x] [#316](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/316) — Test isolation and parallel CI: each test its own folders, shuffled and run twice in six shards per system; one run of the suite takes about a third of the 16 to 19 minutes it did.
 - [x] [#322](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/322) — Store adapters and health checks: the store-specific branches moved behind each store's adapter (PR #365).
-- [ ] [#324](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/324) — Choose one desktop shell using cross-platform measurements and tester results; Mac signing remains outstanding.
+- [x] [#324](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/324) — Choose one desktop shell using cross-platform measurements and tester results; Mac signing remains outstanding.
 - [x] [#320](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/320) — SQLite metadata and stable product IDs: on by default in beta 14 (PR #431), with `HOARD_METADATA=json` to keep the JSON files.
 - [x] [#348](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/348) — JSON compatibility, recovery, sealing cost and identity collisions are addressed in PR #365; the installed app is checked on Windows, macOS and Linux, and SQLite is on from beta 14 (PR #431).
 
@@ -97,23 +128,23 @@ currency conversion and the others above) was done in PR #365.
 
 ## Requested after beta 13
 
-- [ ] [#433](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/433) — Settings uses a wide window: two columns, or centred.
-- [ ] [#434](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/434) — Workbench style: bigger pictures in the list.
-- [ ] [#435](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/435) — Switching tabs quickly ends on the last one clicked.
-- [ ] [#436](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/436) — A dragged product's or project's ghost stays by the pointer at any scaling.
+- [x] [#433](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/433) — Settings uses a wide window: two columns, or centred.
+- [x] [#434](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/434) — Workbench style: bigger pictures in the list.
+- [x] [#435](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/435) — Switching tabs quickly ends on the last one clicked.
+- [x] [#436](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/436) — A dragged product's or project's ghost stays by the pointer at any scaling.
 - [ ] [#437](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/437) — Projects: folders in a sidebar.
-- [ ] [#438](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/438) — Acknowledgements: up to date, with BB's Library Manager and KonoAsset.
+- [x] [#438](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/438) — Acknowledgements: up to date, with BB's Library Manager and KonoAsset.
 - [ ] [#439](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/439) — Setup assistant: features on or off, and presets.
-- [ ] [#440](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/440) — Mix and match by product type; tags without their own kinds.
-- [ ] [#441](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/441) — Spring and Summer themes and seasonal sorts; Spooky becomes Fall until October.
-- [ ] [#443](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/443) — Marking as 18+ shows at once.
+- [x] [#440](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/440) — Mix and match by product type; tags without their own kinds.
+- [x] [#441](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/441) — Spring and Summer themes and seasonal sorts; Spooky becomes Fall until October.
+- [x] [#443](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/443) — Marking as 18+ shows at once.
 - [ ] [#445](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/445) — Delete one downloaded file, not all of a product's.
-- [ ] [#446](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/446) — Files you chose not to download aren't updates.
+- [x] [#446](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/446) — Files you chose not to download aren't updates.
 - [ ] [#447](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/447) — Disk space, reworked: charts by file type, drive and more.
-- [ ] [#448](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/448) — An icon beside each of the views in the filters.
+- [x] [#448](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/448) — An icon beside each of the views in the filters.
 - [ ] [#449](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/449) — 18+: common words in English, Japanese and Korean, so Hoard marks products ahead of time.
 - [ ] [#450](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/450) — Hidden: Bring in all 18+ products.
-- [ ] [#451](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/451) — A converted price is easy to see.
+- [x] [#451](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/451) — A converted price is easy to see.
 
 ## Hoard 6
 

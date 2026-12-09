@@ -40,16 +40,27 @@ project's width, its first projects tucked into it and how many it holds (5.2.0 
 
 A project's details (5.2.0) put it in a folder of your own (**Folder**: one you have, **New folder...**, or **Not in
 a folder**) and give it tags (**Tags**: type one and **Add**, or **×** to take one off): words to find it by, such as
-`quest` or `poiyomi`. They're Hoard's own (the Creator Companion and ALCOM have only a favourite). Once a project is in a folder, the folders show above the list: choose one to see just its projects,
-**Not in a folder** for the rest, or **All projects**. Choose a tag in a project's details to see those that have it,
-and choose it again, or its **×** above the list, to see them all. **Find a project** looks at folders and tags too.
-Or drag (5.2.0 beta 4): drop a project on another to make a folder of them, named as it's made (on one that's in a
-folder, it goes in that folder), or on a folder's tile or its button above the list to move it in. A small copy of
+`quest` or `poiyomi`. They're Hoard's own (the Creator Companion and ALCOM have only a favourite). Once a project is
+in a folder, the folders show in a sidebar at the list's left (5.2.0; a row above the list in a narrow window), each
+with how many projects it holds: choose one to see just its projects, **Not in a folder** for the rest, or **All
+projects**. Right-click a folder there, or its tile, to **Rename folder...** (its projects move with it) or **Take
+its projects out** (so it goes). Choose a tag in a project's details to see those that have it, and choose it again,
+or its **×** in the sidebar, to see them all. **Find a project** looks at folders and tags too. Or drag (5.2.0
+beta 4): drop a project on another to make a folder of them, named as it's made (on one that's in a folder, it goes
+in that folder), or on a folder's tile or its name in the sidebar to move it in. A small copy of
 the project follows the pointer as you drag (5.2.0 beta 13), and a folder's tile opens a little as it's dragged over.
 
 **Add a project...** lists one you already have: in Hoard's own window it opens your computer's folder picker, in your
 projects folder (in a web browser, you type the folder's full path). **Take off the list** leaves its folder as it is;
 to delete a project from your computer, see [Managing a project](#managing-a-project).
+
+To add many at once, choose the folder they're in. Hoard looks in it and in the folders in it, two down, and lists the
+Unity projects it finds, with their Unity versions. Each one that isn't in the list yet is ticked, and the ones that
+are already in it are shown apart. Hoard also says how many folders in it aren't projects. Untick any you don't
+want, and **Add them** lists the rest together, each with its folder where it is. Each one is checked on its own, so
+one that can't be added (gone since, or not a project after all) doesn't stop the others: Hoard says which were
+added, which were in the list already, and which couldn't be, and why. Adding the same folder again adds nothing
+twice. Hidden folders, links, and the folders inside a project aren't looked in.
 
 Projects you've opened Hoard's window in ([Hoard for Unity](Hoard-for-Unity)) that aren't on the list show below it,
 with what they use and their credits, and **Add to the list**.

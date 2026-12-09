@@ -109,6 +109,41 @@ class Kept(IsolatedTestCase):
 
 
 @unittest.skipUnless(BROWSER, "needs Playwright's Chromium (python -m playwright install chromium)")
+class NewDeals(IsolatedTestCase):
+    """Issue #472: a read that finds a product cheaper (in its own currency) says when; the same sale read again keeps
+    that, so it isn't a new deal again; dearer, or in another currency, is no deal. A set's prices too."""
+
+    def setUp(self):
+        self.store = sets.SetStore(Path(tempfile.mkdtemp()) / "sets.json")
+
+    def read(self, when, *prices):
+        """The list read at when, with Fox Hoodie and Tail Bow at these prices; its products, and what was cheaper."""
+        got = self.store.put_wishlists([{"store": "booth", "list": "Loved items", "products": [
+            product("Fox Hoodie", prices[0]), product("Tail Bow", prices[1])]}], when)
+        w = got["sets"][0]
+        return {p["name"]: p for p in w["products"].values()}, [c[1] for c in got["cheaper"]]
+
+    def test_when_it_was_found_cheaper(self):
+        self.read("2026-12-01T10:00:00Z", "1,200 JPY", "800 JPY")
+        now, cheaper = self.read("2026-12-02T10:00:00Z", "900 JPY", "800 JPY")
+        self.assertEqual(cheaper, ["Fox Hoodie"])
+        self.assertEqual(now["Fox Hoodie"]["dropped"], "2026-12-02T10:00:00Z")
+        self.assertNotIn("dropped", now["Tail Bow"], "an item with no change")
+        now, cheaper = self.read("2026-12-03T10:00:00Z", "900 JPY", "800 JPY")
+        self.assertEqual((cheaper, now["Fox Hoodie"]["dropped"]), ([], "2026-12-02T10:00:00Z"), "the same sale: not found again")
+        now, _ = self.read("2026-12-04T10:00:00Z", "1,000 JPY", "8 USD")
+        self.assertNotIn("dropped", now["Fox Hoodie"], "dearer since: no deal")
+        self.assertNotIn("dropped", now["Tail Bow"], "another currency: no deal")
+
+    def test_a_sets_prices_too(self):
+        made = self.store.change({"action": "create", "name": "Outfit", "items": ["booth:hat"]},
+                                 lambda key: {"store": "booth", "name": "Hat", "url": "https://booth.pm/ja/items/9"})["made"]
+        self.store.put_prices(made, {"booth:hat": {"text": "¥500", "amount": 500, "currency": "JPY"}}, "2026-12-01T10:00:00Z")
+        self.store.put_prices(made, {"booth:hat": {"text": "¥300", "amount": 300, "currency": "JPY"}}, "2026-12-02T10:00:00Z")
+        hat = self.store.load()["sets"][0]["products"]["booth:hat"]
+        self.assertEqual((hat["was"]["amount"], hat["price"]["amount"], hat["dropped"]), (500.0, 300.0, "2026-12-02T10:00:00Z"))
+
+
 class JinxxyElsewhere(IsolatedTestCase):
     """A Jinxxy list can send you to a product on a site that isn't one of the stores: it keeps that page as its link,
     instead of showing No store link; one on a store Hoard knows is that store's, as before."""
@@ -411,6 +446,47 @@ class InHoard(IsolatedTestCase):
                 return json.loads(r.read())
         except urllib.error.HTTPError as e:
             return {"status": e.code, **json.loads(e.read() or b"{}")}
+
+    def test_new_deals_first(self):
+        """Issue #472: a wishlist's new deals (found cheaper this week) first, the latest first, each said to be one; the
+        rest as they were, in the page's sort: an older sale, one with no earlier price, one unchanged. With a word to find
+        typed, the same order of what's left."""
+        import datetime
+        from playwright.sync_api import sync_playwright
+        days = lambda n: (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=n)).strftime("%Y-%m-%dT%H:%M:%SZ")  # noqa: E731
+        store = sets.SetStore()
+        names = ["Plain Scarf", "Old Sale Hat", "Fresh Deal Tail", "No Price Before", "Newest Deal Ears"]
+        before = [product(n, "1,000 JPY") for n in names[:4]] + [product(names[4], "1,000 JPY")]
+        store.put_wishlists([{"store": "booth", "list": "Deals", "products": before}], days(20))
+        store.put_wishlists([{"store": "booth", "list": "Deals", "products": [
+            product("Plain Scarf", "1,000 JPY"), product("Old Sale Hat", "700 JPY"), product("Fresh Deal Tail", "1,000 JPY"),
+            product("No Price Before", "500 JPY"), product("Newest Deal Ears", "1,000 JPY")]}], days(10))
+        store.put_wishlists([{"store": "booth", "list": "Deals", "products": [
+            product("Plain Scarf", "1,000 JPY"), product("Old Sale Hat", "700 JPY"), product("Fresh Deal Tail", "800 JPY"),
+            product("No Price Before", "500 JPY"), product("Newest Deal Ears", "1,000 JPY")]}], days(3))
+        made = store.put_wishlists([{"store": "booth", "list": "Deals", "products": [
+            product("Plain Scarf", "1,000 JPY"), product("Old Sale Hat", "700 JPY"), product("Fresh Deal Tail", "800 JPY"),
+            product("No Price Before", "500 JPY"), product("Newest Deal Ears", "600 JPY")]}], days(1))["sets"][0]["id"]
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch()
+            page = browser.new_page(viewport={"width": 1280, "height": 900})
+            errors = []
+            page.on("pageerror", lambda e: errors.append(str(e)))
+            page.goto(self.srv.entry_url())
+            page.wait_for_function("() => localStorage.getItem('hoard-key')")
+            page.goto(self.srv.entry_url().split("/#")[0] + f"/#store=Sets&set={made}")
+            page.locator(".wishgroup .slot.ext").first.wait_for()
+            order = lambda: [t.split("\n")[0] for t in page.locator('.wishgroup[data-fold="wish-buy"] .slot.ext .nm-t').all_inner_texts()]  # noqa: E731
+            self.assertEqual(order(), ["Newest Deal Ears", "Fresh Deal Tail", "No Price Before", "Old Sale Hat", "Plain Scarf"],
+                             "the deals, then the rest in the page's sort (by name)")
+            self.assertEqual(page.locator(".deal-new").count(), 2)
+            page.fill("#q", "deal")   # (a word to find: what's left, in the same order)
+            page.wait_for_function("() => document.querySelectorAll('.wishgroup[data-fold=\"wish-buy\"] .slot.ext').length === 2")
+            self.assertEqual(order(), ["Newest Deal Ears", "Fresh Deal Tail"])
+            browser.close()
+        self.assertEqual(errors, [])
+        w = store.load()["sets"][0]
+        self.assertEqual([w["products"][k]["name"] for k in w["items"]], names, "the list's own order is kept")
 
     def test_import_and_show(self):
         got = self.api("/api/wishlists/import", {"files": [{"filename": n, "content": c} for n, c in saved("booth.html", "gumroad.html")]
@@ -742,6 +818,63 @@ class InHoard(IsolatedTestCase):
                          ("Willow - A Wickerbeast Halloween Edit", "Tor-Tal Chaos", 15.0))
         self.assertTrue(wishlists.refused_page(cloudflare[0]))
         self.assertFalse(wishlists.refused_page(product[0]))
+
+    def test_a_payhip_page_that_wont_load_leaves_the_others_added(self):
+        """Issue #478: a link whose page the browser couldn't load (Payhip's 404 for a listing taken down, a page that
+        timed out) used to end the whole task, so the links read before it weren't added either. Now it's named in
+        the log, and the rest are read and added."""
+        from hoard import jobs, server
+        made = self.api("/api/sets", {"action": "create", "name": "Want", "items": [], "kind": "wishlist"})["made"]
+        cloudflare = ("<html><head><title>Attention Required! | Cloudflare</title></head><body></body></html>", "text/html")
+
+        def product(name):
+            return (f'<html><head><meta property="og:title" content="{name}">'
+                    '<meta property="og:site_name" content="TorWorks"></head></html>', "text/html")
+
+        class Ctx:
+            def new_page(self):
+                return object()
+
+            def close(self):
+                pass
+
+        def in_browser(page, url, hosts, wait, said):
+            if url.endswith("/Gone1"):
+                raise RuntimeError("payhip.com answered HTTP 404")
+            if url.endswith("/Slow1"):
+                raise TimeoutError("Timeout 30000ms exceeded.\nCall log: ...")
+            return product(url.rsplit("/", 1)[1])
+        links = ["payhip.com/b/Willow", "https://payhip.com/b/Gone1", "http://payhip.com/b/Slow1", "https://payhip.com/b/Tail"]
+        with mock.patch.object(server, "read_store_page", lambda url, hosts: cloudflare), \
+                mock.patch.object(jobs, "launch", lambda *a: Ctx()), mock.patch.object(jobs, "_playwright", lambda: contextlib.nullcontext), \
+                mock.patch.object(jobs, "browser_page", in_browser):
+            got = self.api("/api/sets", {"action": "add-links", "id": made, "links": links})
+            self.assertEqual([x.get("browser") for x in got["links"]], [True] * 4, "pasted without https:// too")
+            for _ in range(200):
+                if not self.srv.jobs.state["running"] and self.srv.jobs.history:
+                    break
+                time.sleep(0.05)
+        done = self.srv.jobs.history[0]
+        self.assertEqual(done["message"], "Added 2 products; 2 couldn't be read (see the log)")
+        self.assertIn("https://payhip.com/b/Gone1: the store says it isn't there (it may have been taken down)", done["log"])
+        self.assertIn("https://payhip.com/b/Slow1: Timeout 30000ms exceeded.", done["log"], "(read as https)")
+        view = next(s for s in self.api("/api/sets")["sets"] if s["id"] == made)
+        self.assertEqual(sorted(x["name"] for x in view["items"]), ["Tail", "Willow"])
+
+    def test_a_payhip_page_that_shows_another_page_isnt_added(self):
+        """Issue #478: when Payhip shows another page for a product's link (one taken down), that page isn't added as
+        the product."""
+        from hoard import browser
+        page = mock.Mock(url="https://payhip.com/TorWorks")
+        page.title.return_value = "TorWorks - Payhip"
+        page.content.return_value = "<html></html>"
+        with mock.patch.object(browser, "goto_past_check", lambda *a: None), mock.patch.object(browser, "settle", lambda *a: None), \
+                mock.patch.object(browser, "still_checking", lambda p: False):
+            with self.assertRaises(browser.PageLoadError) as said:
+                browser.browser_page(page, "https://payhip.com/b/ADn4p", ("payhip.com",), 0)
+            self.assertIn("the product may have been taken down", str(said.exception))
+            page.url = "https://payhip.com/b/ADn4p/"
+            self.assertEqual(browser.browser_page(page, "https://payhip.com/b/ADn4p", ("payhip.com",), 0), ("<html></html>", "text/html"))
 
     def test_quick_refresh_of_one_wishlist(self):
         """Issue #331: Quick refresh on a wishlist's page reads the start of that list alone (the reader is told which,

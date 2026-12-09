@@ -204,17 +204,28 @@ def post_api_backup_show(self, path, body, query):
 
 
 def post_api_backup_check(self, path, body, query):
-    """POST /api/backup/check, /api/backup/restore. Serve this endpoint through the shared HTTP boundary."""
+    """POST /api/backup/check, /api/backup/restore, /api/backup/bring-back. Serve this endpoint through the shared HTTP
+    boundary."""
     srv = self.server
     u = app.urlparse(self.path)
     try:
         doc = app.backup.read(str(body.get("content") or ""))
     except app.backup.BackupError as e:
         return self._json({"error": str(e)}, 400)
+    store = str(body.get("store") or "")
     if path == "/api/backup/check":
-        return self._json({"ok": True, **app.backup.summary(doc)})
+        return self._json({"ok": True, **app.backup.summary(doc),
+                           **({"store_items": app.backup.store_items(doc, store)} if store in app.RETIRED else {})})
     if srv.task_running(waiting=True):
         return self._json({"error": "Wait for Hoard to finish what it's doing, then try again."}, 409)
+    if path == "/api/backup/bring-back":   # one store's products alone, for one Hoard no longer reads (5.2.2: Jinxxy's,
+        if store not in app.RETIRED:       # removed when 5.2.1 started again); a store Hoard reads lists them itself
+            return self._json({"error": "Only a store Hoard no longer reads has its products brought back this way."}, 400)
+        root = app.root_dir(srv.cfg)
+        folders = [root, *(f for f in app.libraries.other_folders(srv.cfg) if app.libraries.available(f))]
+        done = app.backup.bring_back(doc, srv.lib, store, folders)
+        srv.forget_index()
+        return self._json({"ok": True, **done})
     replaces_hidden = isinstance((doc.get("marks") or {}).get("pin"), dict) if isinstance(doc.get("marks"), dict) else False
     if replaces_hidden and app.MarkStore().view()["pin"] and not self._unlocked():
         return self._json({"error": "This backup has hidden items, which take the place of yours: unlock your "
@@ -362,17 +373,37 @@ def post_api_apprise(self, path, body, query):
 
 
 def post_api_apprise_test(self, path, body, query):
-    """POST /api/apprise/test. a test notification, now: to one address (its id), or to every one kept"""
+    """POST /api/apprise/test. a test notification, now: to one address (its id), or to every one kept; sample: what
+    it's a test of (issue #457): "prices" (a product on a wishlist that got cheaper), "partial" (a download partly
+    done), or the plain test"""
     srv = self.server
-    u = app.urlparse(self.path)
     if not app.alerts.available():
         return self._json({"error": "Apprise isn't installed. Run Setup again to install it."}, 400)
     addresses = app.alerts.by_id(srv.cfg, str(body.get("id"))) if body.get("id") else app.alerts.urls(srv.cfg)
     if not addresses:
         return self._json({"error": "Add an Apprise address first." if not body.get("id") else "That address isn't kept any more."}, 400)
-    problem = app.alerts.deliver(addresses, "This is a test from **Hoard**: notifications through Apprise work.",
-                             title="A test from Hoard", link=app.alerts.HOARD_URL)
+    sample = app.alerts.sample(body.get("sample"), app.alerts.counts_only(srv.cfg))
+    if sample:
+        problem = app.alerts.deliver(addresses, sample["body"], title=sample["title"], event="test", link=sample.get("link"),
+                                     discord=sample.get("discord"), fields={**sample["fields"], "test": "yes"})
+    else:
+        problem = app.alerts.deliver(addresses, "This is a test from **Hoard**: notifications through Apprise work.",
+                                     title="A test from Hoard", link=app.alerts.HOARD_URL)
     return self._json({"ok": problem is None, "error": problem})
+
+
+def post_api_notify_test(self, path, body, query):
+    """POST /api/notify/test. issue #457: a sample of this device's notifications, shown now by the system (a price
+    drop, a download partly done, or a plain test), in the pages' language, as Counts only says"""
+    srv = self.server
+    if not srv.can_notify:
+        return self._json({"error": "This device's notifications come from Hoard's app: open Hoard's window to see them."}, 400)
+    lang = app.i18n.language(srv.cfg, srv.accept_language)
+    sample = app.alerts.sample(body.get("sample"), app.alerts.counts_only(srv.cfg), lang)
+    from .. import notify
+    title, text = sample["device"] if sample else (app.i18n.say(lang, "A test from Hoard"),
+                                                     app.i18n.say(lang, "Notifications on this device work."))
+    return self._json({"ok": notify.show(text, title)})
 
 
 def post_api_show(self, path, body, query):
@@ -473,15 +504,17 @@ ROUTES = [
     Route('POST', '/api/diagnostics/report', post_api_diagnostics_report, changes=True, auth='key', image_key=False, max_body=1048576, request=(('context', 'string'), ('notes', 'string')), response='object'),
     Route('POST', '/api/backup/make', post_api_backup_make, changes=True, auth='key', image_key=False, max_body=1048576, request=(), response='object'),
     Route('POST', '/api/backup/show', post_api_backup_show, changes=True, auth='key', image_key=False, max_body=1048576, request=(), response='object'),
-    Route('POST', '/api/backup/check', post_api_backup_check, changes=False, auth='key', image_key=False, max_body=83886080, request=(('content', 'string'),), response='object'),
-    Route('POST', '/api/backup/restore', post_api_backup_check, changes=True, auth='key', image_key=False, max_body=83886080, request=(('content', 'string'),), response='object'),
+    Route('POST', '/api/backup/check', post_api_backup_check, changes=False, auth='key', image_key=False, max_body=83886080, request=(('content', 'string'), ('store', 'string')), response='object'),
+    Route('POST', '/api/backup/restore', post_api_backup_check, changes=True, auth='key', image_key=False, max_body=83886080, request=(('content', 'string'), ('store', 'string')), response='object'),
+    Route('POST', '/api/backup/bring-back', post_api_backup_check, changes=True, auth='key', image_key=False, max_body=83886080, request=(('content', 'string'), ('store', 'string')), response='object'),
     Route('POST', '/api/folders/change', post_api_folders_change, changes=True, auth='key', image_key=False, max_body=1048576, request=(('id', 'string'), ('path', 'string'), ('default', 'boolean'), ('confirm', 'boolean'), ('move', 'boolean')), response='object'),
     Route('POST', '/api/folders/open', post_api_folders_open, changes=True, auth='key', image_key=False, max_body=1048576, request=(('id', 'string'),), response='object'),
     Route('POST', '/api/update/check', post_api_update_check, changes=True, auth='key', image_key=False, max_body=1048576, request=(), response='object'),
     Route('POST', '/api/update/install', post_api_update_install, changes=True, auth='key', image_key=False, max_body=1048576, request=(), response='object'),
     Route('POST', '/api/pick', post_api_pick, changes=True, auth='key', image_key=False, max_body=1048576, request=(('kind', 'any'), ('start', 'any')), response='object'),
     Route('POST', '/api/apprise', post_api_apprise, changes=True, auth='key', image_key=False, max_body=1048576, request=(('action', 'string'), ('forget', 'boolean'), ('id', 'string'), ('urls', 'any')), response='object'),
-    Route('POST', '/api/apprise/test', post_api_apprise_test, changes=True, auth='key', image_key=False, max_body=1048576, request=(('id', 'string'),), response='object'),
+    Route('POST', '/api/apprise/test', post_api_apprise_test, changes=True, auth='key', image_key=False, max_body=1048576, request=(('id', 'string'), ('sample', 'string')), response='object'),
+    Route('POST', '/api/notify/test', post_api_notify_test, changes=True, auth='key', image_key=False, max_body=1048576, request=(('sample', 'string'),), response='object'),
     Route('POST', '/api/show', post_api_show, changes=False, auth='instance', image_key=False, max_body=4194304, request=(('actions', 'array'), ('open', 'string'), ('token', 'string')), response='object'),
     Route('POST', '/api/quit', post_api_quit, changes=True, auth='key', image_key=False, max_body=1048576, request=(('anyway', 'boolean'),), response='object'),
     Route('POST', '/api/app/close', post_api_app_close, changes=True, auth='key', image_key=False, max_body=1048576, request=(('how', 'string'),), response='object'),

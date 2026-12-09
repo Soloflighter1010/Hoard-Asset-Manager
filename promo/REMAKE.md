@@ -1,0 +1,62 @@
+# Remaking the videos and promo materials
+
+Everything here is made in code from Hoard's own screens, with the products in `promo/products` (the maintainer's
+own, credited on the website's credits page): no diffusion, no made-up product pictures. This is what's stale since
+the last Media run, what remakes each piece, and the order to do it in.
+
+## Before a run
+
+- [ ] **`promo/products` is there.** The Media workflow stops at once without `promo/products/products.json` and
+      the products' pictures; they aren't in the repository. Add the folder (`scripts/export_screenshot_products.py`
+      makes it from a Hoard library), or put it in place in the run some other way, before running Media.
+- [ ] **The Heap's boxes.** The logo has a box for each store Hoard read when it was drawn, one of them Jinxxy's
+      (`hoard/heap.py`, and the banners' scattered boxes in `scripts/make_banners.py`). Whether it stays (as the
+      stores Hoard has known), or changes, is the maintainer's call: the logo files, banners, press kit, social cards
+      and every film's Heap follow from `hoard/heap.py` and `scripts/heap_files.py --write`.
+- [ ] **What's released.** Films show only what's in a release: the asset manifest (#485), Hoard Ready and the
+      browser extension (#489) are drafts until Jinxxy clarifies. Re-film after they're released, or now without them.
+
+## What's stale
+
+| Piece | Made by | Stale since | What changes |
+|---|---|---|---|
+| `promo-short`, `promo-long` (en, ja, ko; landscape, portrait) | `promo/build.py`, `promo/films/` | 5.2.1 | Jinxxy is no longer a store Hoard reads (`promo-long`'s Library scene said so: fixed). The screens show 5.2's look: Settings as cards, the Svelte pop-ups. |
+| 9 help films | `promo/build.py` | 5.2.0 | The screens they film; their words still match the wiki. |
+| Thumbnails, posters | `promo/thumbs.py`, `promo/posters.py` | with the films | Drawn from the same screens. |
+| Website screenshots (`site/img/*-dark/light*.webp`) | `scripts/screenshots.py` | 5.2.1 | Stores shows Jinxxy managed by hand; the screenshots' sync task no longer lists Jinxxy (fixed). |
+| Press kit (`site/img/press/`, its zip) | `scripts/make_press_kit.py`, `scripts/build_press_kit.py` | with the logo | Only if the Heap changes. |
+| Banners (`brand/banners/`) | `scripts/make_banners.py` | with the logo | Only if the Heap changes. |
+| Social cards (`site/img/social*.jpg`) | `scripts/make_social_cards.py` | with the logo | Only if the Heap changes. |
+| Hoard Ready badge (`site/img/hoard-ready*`) | `scripts/make_ready_badge.py` (draft #485) | new | Drawn already; comes with the manifest. |
+
+## New scenes, once they're released
+
+- **Asset manifests:** a Local product added from a folder with one (Add to Local's preview, the Hoard ready chip),
+  the manifest Hoard writes beside each download, and the maker (Menu › Make an asset manifest…).
+- **For creators:** the website's maker, the Hoard Ready badge, and the browser extension's guide.
+- **Bring back from a backup…** (5.2.2), in the help films: a store's list put back, with its pictures.
+
+## A dry run
+
+`scripts/screenshots.py` can be run with any folder of pictures to check the pipeline before the real one: its
+screens, and the regions the films point at (`promo/regions.json`), each found again in every language. A run with
+stand-in pictures (never committed or published) found:
+
+- **Stores outgrew its screenshot.** Jinxxy's explanation and a "No successful read recorded yet." line under each
+  store pushed **Refresh all stores** and **Quick refresh** (the regions `all` and `quick`, which `promo-long` points
+  at) out of view. The screenshots' library now records each store's last read, as a library in use shows.
+- **Sets need matching products.** The sample sets (`SETS` in `scripts/screenshots.py`) are made from products whose
+  names contain the words listed there; with none of them in the products folder, there are no sets to photograph and
+  the run stops. Keep those products in `promo/products`, or change `SETS` to products that are.
+- **Booth needs four products.** The screenshots' sample updates, the stopped download and the Booth-only screens
+  use the first four Booth products; with fewer, the run now stops at once and says so (it stopped with an
+  IndexError partway through).
+- **The Library's Files button had moved.** **Pick files…** is folded away since #401, so the run clicked something
+  hidden and waited forever; it now waits for the file list itself.
+
+With those fixed, the run makes every screenshot (48 for one theme). Two regions still came out empty with stand-in
+pictures, and neither is used by a film: the same picture on every product made Hoard treat them as copies of each
+other, so the Library's first tile was a stack (which opens its copies, not its details) and a download's details
+said "You also have this again" above its files, pushing **Look inside** below the fold. Real pictures don't do
+this; if a run with them still reports `library-details` or `downloads-details`, look there first.
+

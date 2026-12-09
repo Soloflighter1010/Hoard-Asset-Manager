@@ -240,6 +240,40 @@ def product_picture(store, value) -> str | None:
     return _https_on(value, STORE_IMAGE_HOSTS.get(store, ())) if isinstance(store, str) else None
 
 
+def cache_pictures(ids=None, progress=lambda line: None, stop=lambda: False) -> dict:
+    """Issue #471: the pictures of the products in these sets and wishlists (by id; every one, without ids), yours or
+    not, fetched now and kept, so they show without a connection, and in a list you've never opened. Each is fetched
+    from its store's own image host and kept on disk by library.fetch_picture (once, whichever lists it's in: the
+    same picture is never fetched twice), which reads one it has kept before asking again. One that can't be had
+    now (offline, gone) is left for the next time: nothing is kept for it. A store Hoard no longer reaches is only
+    read from disk. Returns {"pictures", "saved"}: how many there are, and how many are kept now."""
+    from concurrent.futures import ThreadPoolExecutor
+    from .library import STORES, fetch_picture
+    wanted = None if ids is None else set(ids)
+    urls: dict[str, str] = {}   # (each picture once, by its address: its store's)
+    for s in SetStore().load()["sets"]:
+        if wanted is not None and s.get("id") not in wanted:
+            continue
+        for key in s.get("items") or []:
+            p = (s.get("products") or {}).get(key)
+            store = p.get("store") if isinstance(p, dict) else None
+            url = product_picture(store, p.get("thumbnail")) if store in STORES else None
+            if url:
+                urls.setdefault(url, store)
+    done = saved = 0
+
+    def one(url: str, store: str):
+        """One picture, from its store's image host (redirects too), or None (stopped, or it couldn't be had)."""
+        return None if stop() else fetch_picture(url, STORES[store]["referer"], hosts=STORE_IMAGE_HOSTS[store])
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        for got in pool.map(lambda item: one(*item), urls.items()):
+            done += 1
+            saved += bool(got)
+            if done % 10 == 0 or done == len(urls):
+                progress(f"Saving the pictures of sets and wishlists for offline use: {done} of {len(urls)}")
+    return {"pictures": len(urls), "saved": saved}
+
+
 def clean_note(value) -> str:
     """A set's note: its lines, each made safe as a name is, at most 20 of them and NOTE_LENGTH characters."""
     if not isinstance(value, str):
@@ -332,6 +366,45 @@ def outside_link(value) -> str | None:
     return urlunparse(("https", host, u.path or "/", "", u.query, ""))
 
 
+MAX_SHARED_TAGS = 8   # a product's own tags (its creator's, from its store) a set keeps and shares, at most (#469)
+
+
+def shared_tags(value) -> list[str]:
+    """A product's tags as a set keeps and shares them (issue #469): its creator's own, from its store, never yours;
+    each one's words at most 30 characters, each once, MAX_SHARED_TAGS at most."""
+    out: list[str] = []
+    for t in value if isinstance(value, list) else []:
+        t = clean_text(t, 30).strip() if isinstance(t, str) else ""
+        if t and t not in out:
+            out.append(t)
+        if len(out) >= MAX_SHARED_TAGS:
+            break
+    return out
+
+
+_WHEN = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})?")
+
+
+def note_price(new: dict, old: dict, when: str) -> bool:
+    """A product read again (a wishlist's, or a set's prices: issue #472): what it cost before a change is kept as
+    "was", and a drop in its own currency found by this read as "dropped" (when). The same price read again keeps
+    both as they were, so a sale isn't found again; a dearer price, or one in another currency, is no drop. Returns
+    whether this read found it cheaper."""
+    price, before = new.get("price"), old.get("price")
+    if before and price and (before["amount"], before["currency"]) != (price["amount"], price["currency"]):
+        new["was"] = before
+        new.pop("dropped", None)
+        if price["currency"] == before["currency"] and price["amount"] < before["amount"]:
+            new["dropped"] = when
+            return True
+        return False
+    if old.get("was") and price:
+        new["was"] = old["was"]
+        if old.get("dropped"):
+            new["dropped"] = old["dropped"]
+    return False
+
+
 def clean_product(p) -> dict | None:
     """What a set remembers of one product, checked: its store, id, name, creator, store page and picture, and its
     page elsewhere when it has none on its store (outside_link)."""
@@ -360,8 +433,12 @@ def clean_product(p) -> dict | None:
         price = clean_price(p.get(k))
         if price:
             out[k] = price
+    if out.get("was") and isinstance(p.get("dropped"), str) and _WHEN.fullmatch(p["dropped"]):
+        out["dropped"] = p["dropped"]   # (when a read found it cheaper: issue #472)
     if p.get("adult") is True:   # its store, or whoever shared it, says it's for adults (hoard/adult.py)
         out["adult"] = True
+    if shared_tags(p.get("store_tags")):   # its creator's tags, as its store has them (issue #469)
+        out["store_tags"] = shared_tags(p["store_tags"])
     return out
 
 
@@ -516,7 +593,8 @@ class SetStore:
         {"action": "import", "code"} (a set someone shared). details(key) gives what Hoard knows of a product added (clean_product's shape, or None), to
         keep with it. kept: products whose marks on a photo stay as they are whatever "marks" says (the hidden ones,
         while the hidden library is locked: the page never had them). Returns the sets after it, and the new set's id
-        for "create" and "import". Raises ValueError for one that can't be made."""
+        for "create" and "import" (and for "import", what came in: {"name", "items", "left_out"}, issue #470). Raises
+        ValueError for one that can't be made."""
         action = body.get("action")
         details = details or (lambda key: None)
         with _lock:
@@ -524,7 +602,7 @@ class SetStore:
             sets = data["sets"]
             items = [k for k in body.get("items", []) if isinstance(k, str) and TAG_KEY_RX.match(k)] \
                 if isinstance(body.get("items"), list) else []
-            made = None
+            made, imported = None, None
 
             def remember(s: dict, keys) -> None:   # what each product added is, for showing and sharing the set
                 known = s.setdefault("products", {})
@@ -548,6 +626,7 @@ class SetStore:
                        "items": list(dict.fromkeys(given["items"] if given else items))[:MAX_ITEMS]}
                 if given:
                     one.update({k: given[k] for k in ("note", "photos", "products", "marks", "dependencies") if given.get(k)}, from_link=True)
+                    imported = {"name": name, "items": len(one["items"]), "left_out": given["left_out"]}
                 else:
                     one.update(note=clean_note(body.get("note")), photos=body.get("photos") or [])
                     if body.get("kind") == "wishlist":   # one of your own, product by product (issue #158)
@@ -626,7 +705,7 @@ class SetStore:
             self._save(data)
             if action in ("picture", "delete"):
                 _tidy_pictures(data["sets"])
-        return {**data, **({"made": made} if made else {})}
+        return {**data, **({"made": made} if made else {}), **({"imported": imported} if imported else {})}
 
     def rekey(self, old: str, new: str, keep: bool = False) -> bool:
         """A product renamed in Hoard (a Local product, issue #416): each set that has it keeps it under its new name,
@@ -696,7 +775,9 @@ class SetStore:
             for key, price in prices.items():
                 clean = clean_price(price)
                 if key in s["items"] and key in known and clean:
+                    was = dict(known[key])
                     known[key]["price"] = clean
+                    note_price(known[key], was, when)   # (what it cost before, and a drop: issue #472)
             for key, got in (details or {}).items():
                 if key in s["items"] and key in known and isinstance(got, dict):
                     for field in ("thumbnail", "creator"):
@@ -727,7 +808,8 @@ class SetStore:
         read keeps the old one as "was". A name, note, photos or picture you gave a wishlist stay. A list read only
         partly ("partial": a quick refresh, issue #300) keeps the products it didn't reach, after the ones it did. Returns
         {"lists", "added", "cheaper": [(wishlist name, product name, was, now)], "cheaper_items": each of those as
-        {"key", "store", "name", "url", "thumbnail", "was", "now"} (for the news: issue #285)} and the sets after it."""
+        {"key", "store", "name", "url", "thumbnail", "was", "now", "was_amount", "now_amount", "currency"} (for the
+        news: issues #285, #457)} and the sets after it."""
         when = when or time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
         added, cheaper, cheaper_items = 0, [], []
         with _lock:
@@ -758,16 +840,14 @@ class SetStore:
                     if k in products:
                         continue
                     old = before.get(k) or {}
-                    if old.get("price") and clean.get("price") and (old["price"]["amount"], old["price"]["currency"]) != \
-                            (clean["price"]["amount"], clean["price"]["currency"]):
-                        clean["was"] = old["price"]
-                        if clean["price"]["currency"] == old["price"]["currency"] and clean["price"]["amount"] < old["price"]["amount"]:
-                            cheaper.append((s["name"], clean["name"], old["price"]["text"], clean["price"]["text"]))
-                            cheaper_items.append({"key": k, "store": clean["store"], "name": clean["name"], "url": clean.get("url"),
-                                                  "thumbnail": clean.get("thumbnail"), "was": old["price"]["text"],
-                                                  "now": clean["price"]["text"], "adult": clean.get("adult") is True})
-                    elif old.get("was") and clean.get("price"):
-                        clean["was"] = old["was"]
+                    if note_price(clean, old, when):   # (cheaper since the last read: for the news, issue #285)
+                        cheaper.append((s["name"], clean["name"], old["price"]["text"], clean["price"]["text"]))
+                        cheaper_items.append({"key": k, "store": clean["store"], "name": clean["name"], "url": clean.get("url"),
+                                              "thumbnail": clean.get("thumbnail"), "was": old["price"]["text"],
+                                              "now": clean["price"]["text"], "adult": clean.get("adult") is True,
+                                              # (how much less, said in the news: issue #457)
+                                              "was_amount": old["price"]["amount"], "now_amount": clean["price"]["amount"],
+                                              "currency": clean["price"]["currency"]})
                     added += k not in s["items"]
                     keys.append(k)
                     products[k] = clean
@@ -895,7 +975,8 @@ def _b64(data: bytes) -> str:
 
 
 def share_rows(s: dict, details=None) -> list[list | None]:
-    """Each of a set's products as its share code holds it ([store, id, name, creator, store page, picture]), in the
+    """Each of a set's products as its share code holds it ([store, id, name, creator, store page, picture, for adults,
+    price when shared, its creator's tags]: the last three only when it has them), in the
     set's order, or None for one that isn't shared: one of your own (Local), or one Hoard knows nothing about.
     details(key) fills in what the set doesn't remember of a product; its "not_adult" (you said It isn't for adults)
     wins over the set's own word that it is."""
@@ -913,9 +994,13 @@ def share_rows(s: dict, details=None) -> list[list | None]:
         if now and now.get("url"):   # its page as Hoard knows it now: its own, once a refresh has found it, not
             p["url"] = now["url"]    # the creator's page remembered before then
         from .stores.policy import online   # (no picture of a store Hoard no longer reaches is shared: stores/policy.py)
+        price = (remembered or {}).get("price") or (now or {}).get("price")   # (what it cost when it was last read: #468)
+        tags = shared_tags((now or {}).get("store_tags")) or shared_tags((remembered or {}).get("store_tags"))
         row = [p["store"], p.get("id", ""), p["name"], p.get("creator", ""), p.get("url", ""),
                p.get("thumbnail", "") if online(p["store"]) else "",
-               1 if not said_not and ((now or {}).get("adult") or (remembered or {}).get("adult")) else ""]   # (1: for adults, #337)
+               1 if not said_not and ((now or {}).get("adult") or (remembered or {}).get("adult")) else "",   # (1: for adults, #337)
+               [price["text"], price["amount"], price["currency"]] if price else "",   # (its price, then: issue #468)
+               tags or ""]   # (its creator's own tags, never yours: issue #469)
         while row and row[-1] == "":   # (what's left out at the end costs nothing)
             row.pop()
         rows.append(row)
@@ -961,8 +1046,9 @@ def share_link(code: str) -> str:
 
 def from_code(text) -> dict:
     """A shared set, from its code or a link with it: {"name", "note", "photos", "items": [product key, ...],
-    "products": {key: product}}, every part checked as Hoard checks a set it reads from its own file. Raises
-    ValueError for anything that isn't one."""
+    "products": {key: product}, "left_out": how many of its rows couldn't be read (a store Hoard doesn't know, say)},
+    every part checked as Hoard checks a set it reads from its own file. Raises ValueError for anything that isn't
+    one."""
     from .tags import tag_key
     if not isinstance(text, str):
         raise ValueError("Paste a set's code, or its link.")
@@ -989,13 +1075,17 @@ def from_code(text) -> dict:
     if not isinstance(doc, dict) or doc.get("v") != 1 or not isinstance(doc.get("i"), list):
         raise ValueError("That set code was made by a newer Hoard, or isn't one. Update Hoard, then try again.")
     items, products, row_keys = [], {}, {}
+    left_out = max(0, len(doc["i"]) - MAX_ITEMS)   # (rows past what a set holds, or that can't be read: issue #470)
     for n, row in enumerate(doc["i"][:MAX_ITEMS]):
         if not isinstance(row, list):
+            left_out += 1
             continue
-        row = (row + ["", "", "", "", "", "", ""])[:7]
+        row = (row + [""] * 9)[:9]
+        price = clean_price(dict(zip(("text", "amount", "currency"), row[7]))) if isinstance(row[7], list) and len(row[7]) == 3 else None
         p = clean_product({"store": row[0], "id": row[1] or None, "name": row[2], "creator": row[3], "url": row[4],
-                           "thumbnail": row[5], "adult": row[6] in (1, True)})
+                           "thumbnail": row[5], "adult": row[6] in (1, True), "price": price, "store_tags": row[8]})
         if not p or p["store"] not in STORES:
+            left_out += 1
             continue
         key = tag_key(p["store"], p["name"], p.get("id"))
         row_keys[n] = key
@@ -1012,7 +1102,7 @@ def from_code(text) -> dict:
         if isinstance(m, list) and len(m) == 4 and all(isinstance(v, int) and not isinstance(v, bool) for v in m) \
                 and 0 <= m[0] < len(given) and given[m[0]] and m[1] in row_keys:
             marks.setdefault(given[m[0]], []).append([row_keys[m[1]], m[2], m[3]])
-    return {"name": name, "note": clean_note(doc.get("d")), "photos": photos, "items": items,
+    return {"name": name, "note": clean_note(doc.get("d")), "photos": photos, "items": items, "left_out": left_out,
             "products": products, "marks": clean_marks(marks, photos, items),
             **({"dependencies": clean_dependencies(doc["r"])} if clean_dependencies(doc.get("r")) else {})}
 

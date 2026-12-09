@@ -46,6 +46,10 @@ def a_code(**extra) -> str:
         RUSK: {"store": "booth", "name": "Rusk", "creator": "Kitsu", "url": "https://booth.pm/ja/items/1"}}, **extra})[0]
 
 
+# What's on the clipboard, a line to a line: Windows keeps text there with \r\n between lines, and it's pasted as it
+# was copied (with \n) everywhere
+CLIPBOARD = "navigator.clipboard.readText().then(t => t.replace(/\\r\\n/g, '\\n'))"
+
 class Worker(IsolatedTestCase):
     def test_the_workers_own_tests(self):
         if not NODE:
@@ -298,7 +302,7 @@ class EndToEnd(IsolatedTestCase):
         site = REPO / "site"
         png = bytes.fromhex("89504e470d0a1a0a0000000d4948445200000001000000010806000000"
                             "1f15c4890000000d49444154789c6360000002000154a24f5d0000000049454e44ae426082")
-        page = browser.new_page()
+        page = browser.new_page(permissions=["clipboard-read", "clipboard-write"])
 
         def serve(route):
             url = route.request.url
@@ -318,7 +322,7 @@ class EndToEnd(IsolatedTestCase):
         made = self.api("/api/sets", {"action": "create", "name": "Rusk, winter", "items": [RUSK, HOODIE]})["made"]
         with sync_playwright() as pw:
             browser = pw.chromium.launch()
-            page = browser.new_page(viewport={"width": 1280, "height": 900})
+            page = browser.new_page(viewport={"width": 1280, "height": 900}, permissions=["clipboard-read", "clipboard-write"])
             errors = []
             page.on("pageerror", lambda e: errors.append(str(e)))
             page.goto(self.srv.entry_url())
@@ -339,6 +343,21 @@ class EndToEnd(IsolatedTestCase):
             self.assertNotIn("Rusk", locked)
             self.assertNotIn(key, locked)
             self.assertIn("It works until", dialog.locator(".shortlink").inner_text())
+            # issue #467: a message to paste in a chat, with the set's name and when the link stops working
+            expires = kept["expires"]
+            dialog.get_by_role("button", name="Copy a message for Discord").click()
+            page.get_by_text("Copied a message for Discord").wait_for()
+            self.assertEqual(page.evaluate(CLIPBOARD),
+                             f"**Rusk, winter** · 2 products\n{link}\nThis link works until <t:{expires}:F> (<t:{expires}:R>).")
+            dialog.get_by_role("button", name="Copy a message", exact=True).click()
+            page.get_by_text("Copied a message: paste it").wait_for()
+            plain = page.evaluate(CLIPBOARD).split("\n")
+            self.assertEqual(plain[:2], ["Rusk, winter · 2 products", link])
+            self.assertRegex(plain[2], r"^This link works until .*\d{4}.*\d:\d\d.*\.$", "written out, with its time zone")
+            self.assertNotIn("<t:", plain[2])
+            self.assertEqual(page.evaluate("discordText('Rusk *winter* _v2_ @everyone @here [x](y)')"),
+                             "Rusk \\*winter\\* \\_v2\\_ @\u200beveryone @\u200bhere \\[x\\]\\(y\\)",
+                             "Discord's markdown taken as letters; never a mention of everyone")
             dialog.locator('button[value="no"]').click()   # (Close: the one under it, as the close button at its top does)
 
             # the viewer: fetched by its id, unlocked with its key, which is never sent
@@ -351,6 +370,11 @@ class EndToEnd(IsolatedTestCase):
             self.assertIn("This short link works until", view.locator("#setWhere").inner_text())
             self.assertIn(f"https://hoard-share.furryup.link/v1/sets/{sid}", asked)
             self.assertFalse(any(key in u or "#" in u for u in asked), "the key never leaves the page")
+            view.click("#setMessageDiscord")
+            view.locator("#setCopied", has_text="Copied a message for Discord.").wait_for()
+            self.assertEqual(view.evaluate(CLIPBOARD),
+                             f"**Rusk, winter** · 2 products\n{link}\nThis link works until <t:{expires}:F> (<t:{expires}:R>).",
+                             "the viewer's message is Hoard's")
 
             # changed since: updated, the same link shows it as it is now
             self.api("/api/sets", {"action": "note", "id": made, "note": "Snowy worlds"})

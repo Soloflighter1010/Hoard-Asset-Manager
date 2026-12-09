@@ -60,7 +60,8 @@ def metadata() -> list[str]:
 def command() -> list[str]:
     """Nuitka's command line for hoard-server."""
     data = [("hoard/recovery_words.txt", "hoard/recovery_words.txt"), ("hoard/known_tools.json", "hoard/known_tools.json"),
-            ("hoard/credits.json", "hoard/credits.json"), ("CHANGELOG.md", "CHANGELOG.md")]
+            ("hoard/credits.json", "hoard/credits.json"), ("hoard/ldnoobw-LICENSE.txt", "hoard/ldnoobw-LICENSE.txt"),
+            ("CHANGELOG.md", "CHANGELOG.md")]
     cmd = [sys.executable, "-m", "nuitka", "--mode=standalone", f"--output-dir={OUT}", "--output-filename=hoard-server",
            "--assume-yes-for-downloads", "--remove-output", "--no-deployment-flag=self-execution",
            "--include-package=hoard", "--include-package=apprise", "--include-package-data=apprise",

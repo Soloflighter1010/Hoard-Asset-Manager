@@ -160,6 +160,44 @@ class DeletingRemovedDownloads(IsolatedTestCase):
         catalog = json.loads((self.root / "catalog.json").read_text("utf-8"))
         self.assertEqual([a["name"] for a in catalog["assets"]], ["Anko"])
 
+    def test_one_file_alone(self):
+        """Issue #445: one of a product's files, deleted by itself (and its previous versions): the product stays
+        downloaded with the rest, its picture and asset.json with it. The file is left out of its downloads from now
+        on, so a check doesn't call it an update (#446) and an update the last check found to it goes; the others
+        stay. All of a product's files, chosen so, are its whole download."""
+        from hoard.asset_updates import AssetUpdates
+        from types import SimpleNamespace
+        (self.folder / "asset.json").write_text("{}", "utf-8")
+        AssetUpdates().record_check(["booth"], None, [{"store": "booth", "key": self.key, "name": "Rusk", "creator": "Kitsu Studio",
+                                                       "file": n, "kind": "changed"} for n in ("Textures/body.png", "rusk.unitypackage")])
+        done = downloader.delete_downloaded_files(config.load_config(), self.root, {self.key}, {self.key: {"Textures/body.png"}})
+        self.assertEqual((done["products"], done["files"], done["bytes"]), (1, 1, 4))
+        self.assertEqual(done["left_out"], {self.key: ["Textures/body.png"]}, "by the name it's left out by")
+        self.assertFalse((self.folder / "Textures" / "body.png").exists())
+        for kept in ("rusk.unitypackage", "_thumbnail.png", "asset.json"):
+            self.assertTrue((self.folder / kept).exists(), kept)
+        self.assertEqual(downloader.Manifest(self.root / "Booth").assets["111"]["files"],
+                         {"f1": {"path": "rusk.unitypackage", "size": 3}}, "the record lists the rest")
+        catalog = json.loads((self.root / "catalog.json").read_text("utf-8"))
+        self.assertEqual({a["name"]: a["files"] for a in catalog["assets"]}["Rusk"], ["rusk.unitypackage"], "still downloaded")
+        self.assertEqual([f["file"] for f in AssetUpdates().load()["items"][self.key]["files"]], ["rusk.unitypackage"],
+                         "its update goes; the other file's stays")
+        # a check for updates, with it left out as the server keeps it: not an update, new or changed
+        report = downloader.Report()
+        args = SimpleNamespace(dry_run=True, remembered={self.key: set(done["left_out"][self.key])})
+        rec = downloader.Manifest(self.root / "Booth").assets["111"]
+        with common.capture_log(lambda line: None):
+            downloader.would_get(args, report, "booth", rec, "Rusk", "Kitsu Studio", "Textures/body.png", False)
+            downloader.would_get(args, report, "booth", rec, "Rusk", "Kitsu Studio", "Textures/body.png", True)
+        self.assertEqual(report.available, [])
+        # a path that isn't one of its files: nothing
+        self.assertEqual(downloader.delete_downloaded_files(config.load_config(), self.root, {self.key}, {self.key: {"../Anko/anko.zip"}})["files"], 0)
+        self.assertTrue((self.root / "Booth" / "Kitsu Studio" / "Anko" / "anko.zip").exists())
+        # the last one: its whole download, picture and all, and nothing left out
+        done = downloader.delete_downloaded_files(config.load_config(), self.root, {self.key}, {self.key: {"rusk.unitypackage"}})
+        self.assertEqual((done["files"], done["left_out"]), (3, {}))
+        self.assertFalse(self.folder.exists())
+
     def test_an_emptied_folder_goes(self):
         downloader.delete_downloaded_files(config.load_config(), self.root, {self.key})
         self.assertFalse(self.folder.exists())
@@ -223,6 +261,24 @@ class DeletingRemovedDownloads(IsolatedTestCase):
             (self.folder / "rusk.unitypackage").write_bytes(b"pkg")
             status, done = call({"keys": [self.key], "confirm": True})
             self.assertEqual((status, done["files"]), (200, 0), "at once when nothing runs")
+            # issue #445: one file by itself, left out of the product's downloads from now on
+            (self.folder / "Textures").mkdir()
+            (self.folder / "Textures" / "body.png").write_bytes(b"png!")
+            man = downloader.Manifest(self.root / "Booth")
+            man.assets["111"]["files"] = {"f1": {"path": "rusk.unitypackage", "size": 3}, "f2": {"path": "Textures/body.png", "size": 4}}
+            man.save()
+            self.assertEqual(call({"files": {self.key: ["Textures/body.png"]}})[0], 400, "not confirmed")
+            self.assertTrue(srv.jobs.busy.acquire(timeout=5))   # a job is running: refused, never queued as all its files
+            try:
+                self.assertEqual(call({"files": {self.key: ["Textures/body.png"]}, "confirm": True})[0], 409)
+            finally:
+                srv.jobs.busy.release()
+            self.assertTrue((self.folder / "rusk.unitypackage").exists() and (self.folder / "Textures" / "body.png").exists())
+            status, done = call({"files": {self.key: ["Textures/body.png"]}, "confirm": True})
+            self.assertEqual((status, done["files"], done["left_out"]), (200, 1, {self.key: ["Textures/body.png"]}))
+            self.assertTrue((self.folder / "rusk.unitypackage").exists())
+            self.assertEqual(srv.cfg["file_skip"].get(self.key), ["Textures/body.png"], "left out from now on")
+            self.assertEqual(downloader.remembered_files(srv.cfg).get(self.key), {"Textures/body.png"})
         finally:
             srv.shutdown()
             srv.server_close()
@@ -1721,9 +1777,11 @@ class DeletedSignIns(IsolatedTestCase):
         self.assertEqual(jobs.forget_deleted_signins(self.cfg, self.lib), [], "once")
 
     def test_every_sign_in_deleted(self):
+        """Every sign-in folder gone: each store's list goes, but never Jinxxy's, which Hoard no longer reaches
+        (5.2.1 deletes its sign-in itself, and what you have from it stays)."""
         shutil.rmtree(self.signins)
-        self.assertEqual(sorted(jobs.forget_deleted_signins(self.cfg, self.lib)), ["gumroad", "jinxxy"])
-        self.assertEqual(self.names(), ["Imported", "Tool"])
+        self.assertEqual(sorted(jobs.forget_deleted_signins(self.cfg, self.lib)), ["gumroad"])
+        self.assertEqual(self.names(), ["Hat", "Imported", "Tool"])
 
     def test_sign_ins_on_a_drive_thats_not_plugged_in(self):
         """Sign-ins kept elsewhere (advanced_signin_location) with that whole folder missing: the drive may just be
@@ -3256,37 +3314,57 @@ class CopiesStack(IsolatedTestCase):
             self.assertEqual(library.picture_looks(), {"a" * 64: "0123456789abcdef"})
 
 
-class TagKinds(IsolatedTestCase):
-    """What a tag is about (issue #157): one of a few kinds, or none, kept through a rename, a match and a keep, and
-    nothing else accepted."""
+class TagsHaveNoKinds(IsolatedTestCase):
+    """Issue #440: tags no longer have kinds (issue #157 gave them one); what a product is is its type. A kind kept
+    from before becomes its products' type where you hadn't set one, and then goes: nothing you set is lost."""
 
-    def test_a_tag_has_a_kind(self):
+    def kept(self, tmp, given, items, types=None):
+        """A tags.json from before: these tags ({name: (kind or None, match word or "")}), products' tags and types."""
+        Path(tmp, "tags.json").write_text(json.dumps({"version": 1, "items": items, "types": types or {},
+            "tags": {n: {"match": m or None, **({"type": k} if k else {})} for n, (k, m) in given.items()}}), "utf-8")
+        return tags.TagStore(Path(tmp) / "tags.json")
+
+    def test_a_tag_has_no_kind(self):
         with tempfile.TemporaryDirectory() as tmp:
             store = tags.TagStore(Path(tmp) / "tags.json")
             store.change({"action": "create", "name": "Hoodies"})
-            store.change({"action": "type", "name": "hoodies", "type": "clothing"})
-            self.assertEqual(store.load()["tags"]["hoodies"], {"match": None, "type": "clothing"})
-            store.change({"action": "match", "name": "hoodies", "match": "hoodie"})
-            store.change({"action": "rename", "name": "hoodies", "to": "tops"})
-            self.assertEqual(store.load()["tags"]["tops"], {"match": "hoodie", "type": "clothing"})
-            with self.assertRaises(ValueError):
-                store.change({"action": "type", "name": "tops", "type": "vehicle"})
-            with self.assertRaises(ValueError):
-                store.change({"action": "type", "name": "nowhere", "type": "avatar"})
-            store.change({"action": "type", "name": "tops", "type": None})
-            self.assertNotIn("type", store.load()["tags"]["tops"])
-            self.assertEqual(tags.TagStore.sanitize({"tags": {"rusk": {"match": None, "type": "avatar"},
-                                                              "odd": {"match": None, "type": "<b>"}}})["tags"],
-                             {"rusk": {"match": None, "type": "avatar"}, "odd": {"match": None}})
-            store.change({"action": "type", "name": "tops", "type": "clothing"})
-            over = tags.tag_overview(store.load(), [{"tags": ["tops"], "suggested": []}])
-            self.assertEqual(over["tags"], [{"name": "tops", "match": "hoodie", "type": "clothing", "count": 1}])
-        self.assertEqual(tags.TAG_TYPES, ("avatar", "world", "clothing", "gimmick", "script", "texture", "other"))
+            with self.assertRaisesRegex(ValueError, "Unknown tag change"):
+                store.change({"action": "type", "name": "hoodies", "type": "clothing"})
+            self.assertEqual(store.load()["tags"]["hoodies"], {"match": None})
+            over = tags.tag_overview(store.load(), [{"tags": ["hoodies"], "suggested": []}])
+            self.assertEqual(over["tags"], [{"name": "hoodies", "match": None, "count": 1}], "no kind to show")
+
+    def test_a_kind_becomes_its_products_type(self):
+        rusk, hoodie, cap, tee, mine, gone = (tags.tag_key("booth", n) for n in ("Rusk", "Hoodie", "Cap", "Plain Tee", "Mine", "Gone"))
+        with tempfile.TemporaryDirectory() as tmp:
+            store = self.kept(tmp, {"bases": ("avatar", ""), "tops": ("clothing", "tee"), "both": ("avatar", ""),
+                                    "misc": ("other", ""), "plain": (None, "")},
+                              {rusk: ["bases"], hoodie: ["tops", "both"], mine: ["bases"], cap: ["misc", "plain"],
+                               gone: ["tops"]},
+                              {mine: "hair"})
+            self.assertEqual(tags.product_type(store.load(), rusk, "Rusk", ["bases"]), (None, None),
+                             "a tag's kind no longer says what a product is: it's carried over")
+            names = {rusk: "Rusk", hoodie: "Hoodie", cap: "Cap", tee: "Plain Tee", mine: "Mine"}   # (Gone isn't listed now)
+            self.assertEqual(store.carry_kinds(names), 4)
+            data = store.load()
+            self.assertEqual(data["types"], {rusk: "avatar", hoodie: "avatar", tee: "clothing", mine: "hair", gone: "clothing"},
+                             "given it or matched by its word (Plain Tee); avatar before clothing, as the Library took it; "
+                             "yours kept; Other says nothing; one no longer listed carried too")
+            self.assertEqual(data["tags"], {n: {"match": m} for n, m in (("bases", None), ("tops", "tee"), ("both", None),
+                                                                          ("misc", None), ("plain", None))}, "the kinds go")
+            self.assertEqual(data["items"][rusk], ["bases"], "the tags stay on their products")
+            self.assertEqual(tags.product_type(data, rusk, "Rusk", ["bases"]), ("avatar", "yours"))
+            self.assertEqual(store.carry_kinds(names), 0, "once")
+            store.change({"action": "set-type", "keys": [rusk], "type": ""})   # (Hoard's guess again: it isn't put back)
+            self.assertEqual(store.carry_kinds(names), 0)
+            self.assertNotIn(rusk, store.load()["types"])
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertEqual(tags.TagStore(Path(tmp) / "tags.json").carry_kinds({rusk: "Rusk"}), 0, "no tags yet")
 
 
 class ProductTypes(IsolatedTestCase):
-    """Issue #223: what a product is, a field of its own: set by you, from one of your tags' kinds (how it was said
-    before 5.2.0), or Hoard's guess from its name and its store's tags; never by adding a tag."""
+    """Issue #223: what a product is, a field of its own: set by you (or carried over from a tag's kind, issue #440), or
+    Hoard's guess from its name and its store's tags; never by adding a tag."""
 
     def test_hoards_guess(self):
         guess = tags.guess_type
@@ -3300,21 +3378,20 @@ class ProductTypes(IsolatedTestCase):
         self.assertEqual(guess("Quick Lighting", ["shader", "vrchat"]), "shader", "from its store's tags")
         self.assertIsNone(guess("Mochi"))
 
-    def test_yours_first_then_a_tags_kind_then_the_guess(self):
+    def test_yours_first_then_the_guess(self):
         with tempfile.TemporaryDirectory() as tmp:
             store = tags.TagStore(Path(tmp) / "tags.json")
             hoodie, rusk = tags.tag_key("booth", "Hoodie"), tags.tag_key("booth", "Rusk")
             store.change({"action": "create", "name": "bases"})
-            store.change({"action": "type", "name": "bases", "type": "avatar"})
             data = store.load()
-            self.assertEqual(tags.product_type(data, rusk, "Rusk", ["bases"]), ("avatar", "tag"), "a type tag you have")
+            self.assertEqual(tags.product_type(data, rusk, "Rusk", ["bases"]), (None, None), "a tag says nothing (#440)")
             self.assertEqual(tags.product_type(data, hoodie, "Hoodie", []), ("clothing", "guess"))
             self.assertEqual(tags.product_type(data, rusk, "Rusk", []), (None, None))
             store.change({"action": "set-type", "keys": [hoodie, rusk], "type": "accessory"})
             data = store.load()
             self.assertEqual(tags.product_type(data, hoodie, "Hoodie", []), ("accessory", "yours"))
-            self.assertEqual(tags.product_type(data, rusk, "Rusk", ["bases"]), ("accessory", "yours"), "yours over a tag's")
-            self.assertEqual(data["tags"], {"bases": {"match": None, "type": "avatar"}}, "no tag added")
+            self.assertEqual(tags.product_type(data, rusk, "Rusk", ["bases"]), ("accessory", "yours"))
+            self.assertEqual(data["tags"], {"bases": {"match": None}}, "no tag added")
             store.change({"action": "set-type", "keys": [hoodie], "type": ""})   # Hoard's guess again
             self.assertEqual(tags.product_type(store.load(), hoodie, "Hoodie", []), ("clothing", "guess"))
             for bad in ({"keys": [hoodie], "type": "vehicle"}, {"keys": [], "type": "hair"}, {"keys": ["x"], "type": "hair"}):

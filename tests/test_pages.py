@@ -622,6 +622,51 @@ class AccessKey(IsolatedTestCase):
         self.assertEqual(refused, [])
         page.close()
 
+    def test_notifications_on_this_device(self):
+        """Issue #457: Settings' Notifications on this device (ui/DeviceAlerts.svelte): in Hoard's app, each kind of news
+        ticked on its own and saved at once, with samples to show; in a browser, where they come from; Counts only
+        either way. Send a sample to Apprise's addresses is beside Send a test."""
+        from hoard import alerts
+        self.addCleanup(self.srv.cfg.update, {"device_events": None, "notify_counts_only": False, "notify_found": True})
+        self.addCleanup(setattr, self.srv, "can_notify", False)
+        asked = []
+        with mock.patch.object(server, "save_config"), mock.patch.object(alerts, "deliver", lambda *a, **k: None), \
+                mock.patch("hoard.notify.show", lambda text, title="Hoard": asked.append((title, text)) or True):
+            page, refused = self.open(self.srv.entry_url())
+            page.get_by_text("Rusk").first.wait_for()
+            menu(page, "#settingsBtn")
+            box = page.locator("#deviceAlerts")
+            box.get_by_text("Your system's own notifications come from Hoard's app").wait_for()
+            self.assertEqual(box.locator("[data-device-event]").count(), 0, "a browser: nothing to tick here")
+            with page.expect_response(lambda r: r.url.endswith("/api/settings") and r.request.method == "POST"):
+                page.check("#notifyCountsOnly")
+            self.assertIs(self.srv.cfg["notify_counts_only"], True)
+            page.close()
+            self.srv.can_notify = True
+            page, refused2 = self.open(self.srv.entry_url())
+            page.get_by_text("Rusk").first.wait_for()
+            menu(page, "#settingsBtn")
+            box = page.locator("#deviceAlerts")
+            box.locator("[data-device-event]").first.wait_for()
+            self.assertEqual([box.locator("[data-device-event]").nth(i).get_attribute("data-device-event") for i in range(6)],
+                             ["new", "updates", "prices", "tasks", "routine", "other"])
+            self.assertEqual([box.locator("[data-device-event]").nth(i).is_checked() for i in range(6)],
+                             [True, True, False, False, False, False], "as before: the routine check's finds")
+            self.assertTrue(page.is_checked("#notifyCountsOnly"), "kept")
+            with page.expect_response(lambda r: r.url.endswith("/api/settings") and r.request.method == "POST"):
+                box.locator("[data-device-event='tasks']").check()
+            self.assertEqual(self.srv.cfg["device_events"], ["new", "updates", "tasks"])
+            with page.expect_response(lambda r: r.url.endswith("/api/settings") and r.request.method == "POST"):
+                box.locator("[data-device-event='new']").uncheck()
+            self.assertEqual(self.srv.cfg["device_events"], ["updates", "tasks"])
+            box.locator("[data-device-test='partial']").click()
+            page.locator(".toast", has_text="Shown. Check that it came.").wait_for()
+            self.assertEqual(asked, [("Test: Download partly done", "3 new, 1 updated, 1 couldn't be downloaded. "
+                                      "Open Tasks in Hoard to try again what couldn't be downloaded.")])
+            self.assertTrue(page.locator("[data-apprise-sample]").first.is_hidden(), "no address: no sample to send")
+        self.assertEqual(refused + refused2, [])
+        page.close()
+
     def test_each_view_has_its_icon(self):
         """Issue #448: the filters' views (Library, Archive...; Downloads, Asset updates, Disk space...) were words only:
         each has its icon before it, from Hoard's own set, on both pages, and is chosen as before."""
@@ -938,11 +983,10 @@ class AccessKey(IsolatedTestCase):
                          ["booth:111", "gumroad:ab-c"], "keys only")
 
     def test_every_dropdown_in_the_themes_colours(self):
-        """Issues #241, #243: every dropdown, on both pages, in each place the app makes one (the tag manager's kind,
-        Projects', Settings', a set's, the dialogs'), is drawn in the theme's colours with Sort's arrow and room for
+        """Issues #241, #243: every dropdown, on both pages, in each place the app makes one (Projects', Settings', a
+        set's, a product's type, the dialogs'), is drawn in the theme's colours with Sort's arrow and room for
         it, never the system's grey; and its open list is in the theme's colours too."""
-        places = ['<ul class="tagrows"><li><span class="tbtns"><select class="ttype"><option>Clothing</option></select></span></li></ul>',
-                  '<div class="projects"><div class="pj-field"><select><option>2022</option></select></div></div>',
+        places = ['<div class="projects"><div class="pj-field"><select><option>2022</option></select></div></div>',
                   '<div class="projects"><div class="proj"><div class="row"><select data-proj-style><option>A</option></select></div></div></div>',
                   '<div class="settings"><div class="field"><select><option>English</option></select></div></div>',
                   '<div class="tagadd"><select><option>Add it to a set</option></select></div>',
@@ -1210,6 +1254,39 @@ class DiskSpace(IsolatedTestCase):
         self.assertTrue((self.root / "Booth" / "Kitsu Studio" / "Rusk" / "rusk.unitypackage").exists())
         page.close()
 
+    def test_one_file_deleted_and_downloaded_again(self):
+        """Issue #445: one of a download's files, deleted by itself from its details: the rest stays downloaded, and
+        the file is listed under Left out, from where Download asks for just it."""
+        page = self.browser.new_page()
+        goto(page, self.srv.entry_url())
+        page.get_by_text("Tiny Hat").first.wait_for()
+        page.click("nav.apptabs a[href='/downloads']")
+        page.wait_for_url("**/downloads**")
+        page.locator(".slot", has_text="Rusk Bundle").click()
+        row = page.locator("#detail ul.files:not(.left-out) li", has_text="extra.zip")
+        row.locator('[data-act="delete-file"]').click()
+        page.wait_for_function("() => document.querySelector('#askDialog').open")
+        self.assertIn("Delete extra.zip?", page.locator("#askDialog").inner_text())
+        page.click("#askDialog button.danger")
+        page.locator(".toast", has_text="Deleted extra.zip").wait_for()
+        folder = self.root / "Gumroad" / "Kitsu Studio" / "Rusk Bundle"
+        self.assertFalse((folder / "extra.zip").exists())
+        self.assertTrue((folder / "bundle.unitypackage").exists(), "the rest stays")
+        left = page.locator("#detail ul.left-out li")
+        left.first.wait_for()
+        self.assertEqual(left.all_inner_texts()[0].split("\n")[0], "extra.zip")
+        self.assertEqual(page.locator("#detail ul.files:not(.left-out) li").count(), 1, "one file downloaded")
+        key = page.evaluate("() => DATA.assets.find(a => a.name === 'Rusk Bundle').tag_key")
+        self.assertEqual(downloader.remembered_files(self.srv.cfg).get(key), {"extra.zip"}, "left out from now on")
+        asked = []
+        page.route("**/api/download", lambda route: (asked.append(route.request.post_data_json),
+                                                     route.fulfill(status=400, content_type="application/json", body='{"error": "Not now."}')))
+        left.first.locator('[data-act="get-file"]').click()
+        page.locator(".toast", has_text="Not now.").wait_for()
+        self.assertEqual(asked[0]["keys"], [key])
+        self.assertEqual(asked[0]["files"], {key: {"shown": ["extra.zip"], "chosen": ["extra.zip"]}}, "just it, chosen")
+        page.close()
+
 
 class StackingAcrossStores(IsolatedTestCase):
     """One product bought on two stores is one tile, in the Library and in Downloads: by the same name and creator,
@@ -1394,7 +1471,8 @@ class StackingAcrossStores(IsolatedTestCase):
         row.wait_for()
         self.assertIn("Managed by hand", row.inner_text())
         self.assertIn("Jinxxy doesn't allow apps", row.inner_text())
-        self.assertEqual(row.locator("button").count(), 0, "nothing to sign in to, read or download")
+        self.assertEqual(row.locator("button:not([data-bring-back])").count(), 0, "nothing to sign in to, read or download")
+        self.assertEqual(row.locator("button[data-bring-back]").count(), 1, "only its list, from a backup (5.2.2)")
         self.assertEqual(row.locator("a").get_attribute("href"), "https://jinxxy.com/my/inventory")
         self.assertEqual(row.locator("a").get_attribute("target"), "_blank", "in your own browser")
         gumroad = page.locator("#storeRows .store-row", has_text="Gumroad")
@@ -2697,6 +2775,58 @@ class SetupAssistant(IsolatedTestCase):
             self.assertTrue(page.locator('input[name="setupClose"][value="quit"]').is_checked(), "and shown as chosen")
             browser.close()
 
+    def test_the_parts_of_hoard_you_use(self):
+        """Issue #439: a step chooses the parts of Hoard you'll use: a preset (Avatar creator, World creator, Just my
+        library, Everything) that says what it turns on, or each part's switch; Products for adults is its own choice,
+        which no preset changes. Going on saves them, and Settings' Features shows the same."""
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        srv = server.AppServer(("127.0.0.1", 0), {**config.load_config(), "root": tmp.name, "setup_done": True}, lan=False)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        self.addCleanup(srv.server_close)
+        self.addCleanup(srv.shutdown)
+        with sync_playwright() as p, mock.patch.object(server, "save_config"):
+            browser = p.chromium.launch()
+            page = browser.new_page()
+            errors = []
+            page.on("pageerror", lambda e: errors.append(str(e)))
+            goto(page, srv.entry_url())
+            page.wait_for_function("() => DATA && DATA.version")
+            page.evaluate("openSetup().then(() => { SETUP.step = setupSteps().indexOf('features'); renderSetup(); })")
+            page.locator("#setupTitle", has_text="What will you use Hoard for?").wait_for()
+            presets = page.locator("[data-preset]")
+            self.assertIn("Avatar creator", presets.first.inner_text())
+            self.assertIn("your Unity projects", presets.first.inner_text(), "each says what it turns on")
+            self.assertEqual([x.get_attribute("data-preset") for x in presets.all()], ["avatar", "world", "library", "everything"])
+            self.assertTrue(page.is_checked('[data-preset="everything"] input'), "everything's on, to start with")
+            switch = lambda key: page.locator(f'[data-setup-feature="{key}"] input')   # noqa: E731
+            page.check('[data-preset="world"] input')
+            got = {k: switch(k).is_checked() for k in ("local", "sets", "wishlists", "prices", "projects", "notifications", "adult")}
+            self.assertEqual(got, {"local": True, "sets": True, "wishlists": False, "prices": False, "projects": True,
+                                   "notifications": True, "adult": True}, "Products for adults: as it was")
+            self.assertTrue(switch("prices").is_disabled(), "Prices needs Wishlists")
+            switch("adult").uncheck()
+            self.assertTrue(page.is_checked('[data-preset="world"] input'), "Products for adults isn't a preset's")
+            switch("projects").uncheck()   # by hand: no preset is quite it now
+            self.assertEqual(page.locator("[data-preset] input:checked").count(), 0)
+            self.assertEqual(page.evaluate("() => UI.features && UI.features.projects"), None, "nothing saved yet")
+            page.click("#setupNext")
+            page.wait_for_function("() => UI.features && UI.features.projects === false")
+            want = {"local": True, "sets": True, "wishlists": False, "prices": False, "projects": False, "notifications": True, "adult": False}
+            for _ in range(50):
+                if (srv.cfg.get("ui") or {}).get("features") == want:
+                    break
+                page.wait_for_timeout(100)
+            self.assertEqual(srv.cfg["ui"]["features"], want, "saved")
+            self.assertEqual(page.evaluate("() => document.documentElement.dataset.off"), "wishlists prices projects adult")
+            page.evaluate("closeSetup()")
+            menu(page, "#settingsBtn")
+            shown = page.evaluate("() => Object.fromEntries([...document.querySelectorAll('[data-feature-switch]')]"
+                                  ".map(l => [l.dataset.featureSwitch, l.querySelector('input').checked]))")
+            self.assertEqual(shown, want, "Settings' Features shows the same")
+            self.assertEqual(errors, [])
+            browser.close()
+
     def test_choosing_the_browser_in_the_setup_assistant(self):
         """The assistant's browser step offers the browsers on this computer Hoard can sign in with (Edge, Brave...)
         and its own, and saves the one chosen at once."""
@@ -3245,9 +3375,24 @@ class WindowsTabsAndTasks(IsolatedTestCase):
         page.clock.set_fixed_time("2026-10-20T12:00:00")
         goto(page, self.srv.entry_url())
         page.locator(".slot", has_text="Mochi").wait_for()
-        self.assertEqual(page.evaluate("[new Date(2026, 9, 31), new Date(2026, 10, 1), new Date(2027, 0, 6), new Date(2027, 0, 7)].map(seasonNow)"),
-                         ["halloween", "christmas", "christmas", "halloween"])
+        self.assertEqual(page.evaluate("""[[2026, 1, 28], [2026, 2, 1], [2026, 4, 31], [2026, 5, 1], [2026, 7, 31], [2026, 8, 1],
+            [2026, 8, 30], [2026, 9, 1], [2026, 9, 31], [2026, 10, 1], [2027, 0, 6], [2027, 0, 7]].map(([y, m, d]) => seasonNow(new Date(y, m, d)))"""),
+                         ["winter", "spring", "spring", "summer", "summer", "autumn", "autumn", "halloween", "halloween",
+                          "christmas", "christmas", "winter"], "issue #441: each season's dates")
         self.assertEqual(page.locator('#sort option[value="season"]').inner_text(), "Seasonal: Halloween first")
+        # each season's words, in English, Japanese and Korean, and its sort's name
+        seasons = {"spring": (["Sakura Dress", "花柄ワンピース", "벚꽃 머리핀"], "Seasonal: Spring first"),
+                   "summer": (["Beach Shorts", "浴衣セット", "여름 수영복"], "Seasonal: Summer first"),
+                   "autumn": (["Maple Leaf Hairpin", "紅葉の髪飾り", "가을 코트"], "Seasonal: Autumn first"),
+                   "halloween": (["Witch Hat", "ハロウィン衣装", "할로윈 망토"], "Seasonal: Halloween first"),
+                   "christmas": (["Santa Coat", "クリスマスツリー", "크리스마스 니트"], "Seasonal: Christmas and winter first"),
+                   "winter": (["Snow Boots", "冬のコート", "겨울 장갑"], "Seasonal: Winter first")}
+        for season, (names, label) in seasons.items():
+            got = page.evaluate("""([season, names]) => { seasonLabel(season);
+              return [names.filter(n => inSeason({ name: n }, season)), inSeason({ name: 'Plain Hat' }, season),
+                      document.querySelector('#sort option[value="season"]').textContent]; }""", [season, names])
+            self.assertEqual(got, [names, False, label], season)
+        page.evaluate("seasonLabel()")
         order = page.evaluate("""() => {
           const a = [{ name: 'Plain Hat', added: '2026-10-09' }, { name: 'Pumpkin Hat', added: '2026-01-02' },
                      { name: 'Winter Coat', added: '2026-10-08' }, { name: 'Cape', added: '2026-03-01', hay: 'cape kitsu ハロウィン' }];
@@ -3265,11 +3410,11 @@ class WindowsTabsAndTasks(IsolatedTestCase):
 
     def test_seasonal_secrets(self):
         """Issue #260: while Hoard's window is in the background, Spooky Hoard gathers dust and cobwebs round the edges
-        (Winter Hoard snow and ice); moving the mouse about clears it a little at a time, switching tabs at once. Never
+        (Winter Hoard snow and ice; issue #441: Spring Hoard blossoms, Summer Hoard sand, Fall Hoard leaves); moving the mouse about clears it a little at a time, switching tabs at once. Never
         in the way (nothing in it can be pointed at or read out), and off with Reduce motion or Seasonal Secrets off."""
         page = self.open()
         secrets = page.locator("#secrets")
-        away = """kind => { applyDisplay({ ...DATA.display, theme: kind, seasonal: true });
+        away = """kind => { applyDisplay({ ...DATA.display, theme: kind === 'fall' ? 'spooky' : kind, look: kind, seasonal: true });
             window.dispatchEvent(new Event('blur')); SECRETS.since = Date.now() - SECRET_WAIT - SECRET_GROW * .8; secretsGrow();
             window.dispatchEvent(new Event('focus')); return SECRETS.level; }"""
         self.assertAlmostEqual(page.evaluate(away, "spooky"), .8, delta=.02)
@@ -3289,6 +3434,11 @@ class WindowsTabsAndTasks(IsolatedTestCase):
         page.evaluate(away, "winter")
         self.assertEqual(secrets.get_attribute("data-kind"), "winter")
         self.assertEqual(secrets.locator(".sec-snow").count(), 1)
+        for kind, art in (("spring", ".sec-bloom"), ("summer", ".sec-sand"), ("fall", ".sec-pile")):   # (issue #441)
+            page.evaluate("SECRETS.level = 0")
+            page.evaluate(away, kind)
+            self.assertEqual((secrets.get_attribute("data-kind"), secrets.locator(art).count()), (kind, 1 if kind == "summer" else 2), kind)
+            self.assertTrue(secrets.is_visible(), kind)
         page.locator("#storeSeg button[aria-checked=\"false\"]").first.click()   # a tab: cleared at once
         page.wait_for_function("() => SECRETS.level === 0")
         secrets.wait_for(state="hidden")
@@ -3870,6 +4020,52 @@ class WindowsTabsAndTasks(IsolatedTestCase):
                 self.srv.jobs.state["running"] = False
                 self.srv.jobs._spec = was
             page.close()
+
+    def test_on_or_off_settings_are_switches(self):
+        """Issue #480: each setting that's one thing on or off is a switch, as Features' are (its words first, the switch
+        at the end of the line, said to be a switch), and saves as it did; a list of boxes to tick (what notifications
+        send) stays boxes. In the dark and in the light."""
+        from unittest import mock
+        self.addCleanup(self.srv.cfg.update, offline_images=self.srv.cfg.get("offline_images", True))
+        with mock.patch.object(server, "save_config"):
+            for scheme in ("dark", "light"):
+                ctx = self.browser.new_context(viewport={"width": 1400, "height": 900}, color_scheme=scheme)
+                page = self.open(ctx)
+                menu(page, "#settingsBtn")
+                box = page.locator("#setOffline")
+                box.wait_for(state="attached")
+                for one in ("#setOffline", "#setStoreTags", "#setAskFiles", "#setMotion", "#setGlowOn", "#setUpdates"):
+                    self.assertEqual(page.get_attribute(one, "role"), "switch", one)
+                self.assertEqual(page.locator('[data-apprise-event][role="switch"]').count(), 0, "a list to tick stays boxes")
+                box.scroll_into_view_if_needed()
+                label = page.locator("label.set-toggle", has=box)
+                words, switch = label.bounding_box(), box.bounding_box()
+                self.assertGreater(switch["x"], words["x"] + words["width"] - switch["width"] - 2, "the switch at the line's end")
+                self.assertEqual((round(switch["width"]), round(switch["height"])), (42, 24), "Features' switch")
+                on = box.is_checked()
+                label.click()
+                for _ in range(50):
+                    if self.srv.cfg.get("offline_images") is (not on):
+                        break
+                    page.wait_for_timeout(100)
+                self.assertIs(self.srv.cfg.get("offline_images"), not on, "saved as it was")
+                page.wait_for_timeout(400)   # (its colour's change, done)
+                rgb = "c => { const d = document.createElement('i'); d.style.color = `var(${c})`; document.body.append(d); const v = getComputedStyle(d).color; d.remove(); return v; }"
+                lit = page.locator("#settingsPanel .set-toggle > input:checked").first
+                self.assertEqual(lit.evaluate("b => getComputedStyle(b).backgroundColor"), page.evaluate(rgb, "--gold"), f"on: gold ({scheme})")
+                unlit = page.locator("#settingsPanel .set-toggle > input:not(:checked)").first
+                self.assertEqual(unlit.evaluate("b => getComputedStyle(b).backgroundColor"), page.evaluate(rgb, "--seam"), f"off ({scheme})")
+                page.reload()
+                menu(page, "#settingsBtn")
+                page.locator("#setOffline").wait_for(state="attached")
+                self.assertIs(page.locator("#setOffline").is_checked(), not on, "as it was saved")
+                label = page.locator("label.set-toggle", has=page.locator("#setOffline"))
+                label.click()   # (back as it was)
+                for _ in range(50):
+                    if self.srv.cfg.get("offline_images") is on:
+                        break
+                    page.wait_for_timeout(100)
+                ctx.close()
 
     def test_the_sidebar_folds(self):
         ctx = self.browser.new_context(viewport={"width": 1400, "height": 860})

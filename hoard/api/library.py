@@ -121,7 +121,8 @@ def _product_details(self):
         if i:
             return {"store": i["store"], "id": i.get("id"), "name": i["name"], "creator": i.get("creator"),
                     "url": public(i["store"], i.get("page"), i.get("url"), i.get("creator_url")),
-                    "thumbnail": i.get("thumbnail"), "adult": for_adults(key, i["name"], i)}
+                    "thumbnail": i.get("thumbnail"), "adult": for_adults(key, i["name"], i),
+                    "store_tags": i.get("store_tags") or []}   # (its creator's, a set shares: issue #469)
         a = dl.get(key)
         if a:
             store = str(a["store"]).lower()
@@ -172,7 +173,7 @@ def get_api_library(self, path, body, query):
     u = app.urlparse(self.path)
     from .. import adult
     items, stores = srv.lib.snapshot()   # enrich() makes new items, so the library's own are never changed
-    tagdata = app.TagStore().load()
+    tagdata = srv.tags_now()   # (a tag's kind from before issue #440 carried over to its products first)
     items = app.enrich(items, srv.cfg["tags"], tagdata, apart=app.MarkStore().keys("apart"),
                    progress=app.loading.counter("library", "products", len(items)))   # (counted on the splash: #200)
     downloaded = srv.index(stale_ok=True)["assets"]   # never waits for a rebuild; read once, for both below

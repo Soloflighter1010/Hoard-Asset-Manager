@@ -69,9 +69,10 @@
         <p class="small">Shown from the photo sites the sharer put them on.</p>
       </section>
       <h2>What's in it</h2>
+      <label class="sv-tagsshow" hidden><input type="checkbox" id="setTagsShow"> Show product tags</label>
       <ul id="setItems" class="sv-items"></ul>
-      <p class="small">Each picture comes from the product's store, and each link opens the product there. Prices and
-        what's in each product are as the store shows them now.</p>
+      <p class="small">Each picture comes from the product's store, and each link opens the product there. A price here
+        is what the product cost when the set was shared: its store page has today's, and what's in it.</p>
       <section class="sv-get" aria-labelledby="getTitle">
         <h2 id="getTitle">Use it in Hoard</h2>
         <p>Have <a href="./#download">Hoard</a>? <strong>Open in Hoard</strong> asks it to add the set, once you say so.
@@ -82,6 +83,8 @@
         <p><input id="setCode" readonly aria-label="This set's link"></p>
         <p class="sv-buttons"><a class="button primary" id="setHoard" href="hoard://">Open in Hoard</a>
           <button class="button ghost" id="setCopy" type="button">Copy the link</button>
+          <button class="button ghost" id="setMessageDiscord" type="button" title="The set's name, its link, and when the link stops working, for Discord">Copy a message for Discord</button>
+          <button class="button ghost" id="setMessage" type="button" title="The set's name, its link, and when the link stops working">Copy a message</button>
           <a class="button ghost" id="setDemo" href="demo/">Try it in Hoard's demo</a>
           <span id="setCopied" class="small" aria-live="polite"></span></p>
         <p class="small" id="setHoardNote">Nothing happens? Open in Hoard needs Hoard 5.2.0 beta 11 or later: copy the

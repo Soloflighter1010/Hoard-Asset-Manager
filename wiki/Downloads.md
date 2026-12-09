@@ -64,6 +64,12 @@ a downloaded product's details in Downloads, lists only the files it has that ar
 same way. To download straight away instead, turn off **Ask which files to save, before a product downloads** in
 [Settings](Settings): what your rules and earlier choices leave out still stays out.
 
+A check for updates doesn't list a file you've left out (5.2.0), new on the store or changed: **Update** wouldn't
+download it either. From 5.2.0, a downloaded product's details in Downloads also have **Delete** beside each of its
+files, to delete just that one (after you confirm; its previous versions go with it) while the rest stays
+downloaded. It's left out of the product from then on, as if you'd unticked it, so Sync doesn't bring it back. The
+details list it under **Left out**, with the others you left out, each with **Download** to get just it again.
+
 ### One thing at a time, in turn
 
 Hoard does one job at a time, but you don't have to wait for it: start a sync, a download, a refresh or a sign-in
@@ -73,7 +79,9 @@ while something is running, and it's **queued**, and starts when its turn comes.
 finished, newest first, each with how it went (**Done**, **Partly done** when a store couldn't be read or a file
 couldn't be downloaded, **Failed** or **Stopped**), how long it took, any problems and its full progress. A sync
 that can't read any of your stores (offline, say, or signed out of them all) fails and says which, without trying
-to download. While a download runs, its panel tucks itself away after 10 seconds (5.2.0 beta 11), so **Stop** isn't
+to download. A store that stops answering partway through (your connection drops, or the store goes down) is
+stopped once three of its downloads in a row have failed and Hoard can't reach it: the sync says so at the top of its
+problems and goes on to your other stores, what came before is kept, and the next sync tries the rest. While a download runs, its panel tucks itself away after 10 seconds (5.2.0 beta 11), so **Stop** isn't
 always under your hand: what's downloading stays in the bar, and choosing it there brings the panel back. The panel
 closes by itself a few seconds after a job that went well; one with problems comes back, and stays until you close
 it. Take a
@@ -123,6 +131,13 @@ and how long is left (for a file coming through the browser, how much and how fa
 big it is). A download that stops coming in
 (the store stops sending it but doesn't hang up) is given up on after 2 minutes with nothing new, and tried again
 like any other failed download, so it can't hold up the job, or the jobs waiting after it.
+
+A sync, a refresh and a full refresh count as they go (Booth's items, Gumroad's purchases, each store's product
+pages), and the download panel, Tasks and the task in the bar show that count as a bar, "7 of 40". Once a few have
+gone by, they also say about how long that count has left, from how fast it's gone so far. Each store, and each step,
+is counted again from its start. While Hoard waits (a store asking it to slow down, a big file coming in), no time is
+said: what it's waiting for is what the task says, and the bar is dimmed until the count moves again. When the task
+finishes, stops or fails, the time left goes with it.
 
 Hoard waits a moment between pages on a store (1 second from the start of one to the next, `request_delay` in
 [`config.json`](Settings#settings-only-in-configjson)) to stay polite. Products' own pages (their creators' tags,

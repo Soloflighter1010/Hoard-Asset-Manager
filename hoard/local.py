@@ -17,11 +17,13 @@ Unity can import it. Records are kept in Local/_manifest.json, as each store's a
 """
 from __future__ import annotations
 
+import contextlib
 import functools
 import hashlib
 import os
 import re
 import secrets
+import shutil
 import stat
 import threading
 from pathlib import Path
@@ -266,6 +268,49 @@ def add(cfg: dict, root: Path, path: str, name: str = "", creator: str = "", not
         build_catalog(cfg, root)
     n = len(rec["files"])
     log(f"Local: added {name} ({n:,} {'file' if n == 1 else 'files'}, {'copied in' if copy else 'listed where it is'})")
+    return rec
+
+
+@_writes
+def add_dropped(cfg: dict, root: Path, staged: Path, filename: str, name: str = "", creator: str = "", note: str = "",
+                page: tuple[str, str] | None = None, catalog: bool = True) -> dict:
+    """Issue #456: a file dropped on Hoard's window, as the page sent it in (hoard/dropped.py's staged copy), added to
+    Local as a product of its own: moved into its folder there (copied only when Local is on another drive), under
+    the file's own name. name: the product's (its file's name without its ending, when it's left empty); page: its
+    page on a store, (store, page). Returns the record; raises ValueError. The staged copy is gone either way."""
+    try:
+        filename = clean_text(filename, 150) or "file"
+        name = clean_text(name, 300) or clean_text(Path(filename).stem, 300) or "Untitled"
+        creator = clean_text(creator, 200) or "You"
+        sdir = local_dir(root)
+        sdir.mkdir(parents=True, exist_ok=True)
+        manifest = Manifest(sdir)
+        key = "local-" + secrets.token_hex(6)
+        rec = manifest.record(key, creator, name)
+        rec.update(name=name, creator=creator, note=clean_text(note, 300) or None, url=None)
+        if page:
+            rec["page_store"], rec["page"] = page
+        dest = rel_to_path(sdir, rec["folder"])
+        dest.mkdir(parents=True, exist_ok=True)
+        target = rel_to_path(dest, filename)
+        if os.path.lexists(target):   # (a new folder, so never: but a file is never put over another)
+            raise ValueError(f"{filename} is there already.")
+        shutil.move(str(staged), str(target))
+        digest = hashlib.sha256()
+        with open(target, "rb") as got:
+            for block in iter(lambda: got.read(1024 * 1024), b""):
+                digest.update(block)
+        st = os.stat(target)
+        rec["files"]["f1"] = {"path": filename, "size": st.st_size, "sha256": digest.hexdigest(), "mtime_ns": st.st_mtime_ns}
+    except (UnsafePath, OSError) as e:
+        raise ValueError(f"{filename} couldn't be added: {getattr(e, 'strerror', None) or e}") from None
+    finally:
+        with contextlib.suppress(OSError):
+            staged.unlink()   # (moved already, unless it couldn't be)
+    manifest.save()
+    if catalog:
+        build_catalog(cfg, root)
+    log(f"Local: added {name} (dropped on Hoard's window)")
     return rec
 
 
@@ -580,6 +625,55 @@ def remove(cfg: dict, root: Path, key: str) -> dict:
     manifest.save()
     build_catalog(cfg, root)
     return {"deleted": deleted, "listed": bool(rec.get("location"))}
+
+
+MAX_GROUP = 60   # a Local folder's name, at most (issue #479)
+
+
+def group_name(value) -> str:
+    """A Local folder's name, as kept (issue #479): one line, at most MAX_GROUP characters; "" for none."""
+    return clean_text(value, MAX_GROUP) if isinstance(value, str) else ""
+
+
+@_writes
+def set_group(root: Path, folders: list, group) -> int:
+    """Issue #479: Local products (by their catalog folders, "Local/...", as the page names them) put in one of Local's
+    folders, group by name, or taken out of theirs (""). A folder only keeps them together: a product's files, and
+    where they are (copied in, or listed where they are), don't change, and one in no folder is as it always was.
+    Returns how many changed."""
+    group = group_name(group)
+    wanted = {f[len(LOCAL) + 1:] for f in folders if isinstance(f, str) and f.startswith(LOCAL + "/")}
+    manifest = Manifest(local_dir(root))
+    n = 0
+    for rec in manifest.assets.values():
+        if rec.get("folder") in wanted and (rec.get("group") or "") != group:
+            if group:
+                rec["group"] = group
+            else:
+                rec.pop("group", None)
+            n += 1
+    if n:
+        manifest.save()   # (only Local's records keep it: catalog.json, which Hoard for Unity reads, doesn't change)
+    return n
+
+
+@_writes
+def rename_group(root: Path, old, new) -> int:
+    """Issue #479: one of Local's folders renamed (into another, when it has that name: they're one then), or removed
+    (new ""): what's in it stays in Local, in no folder. Returns how many products it held."""
+    old, new = group_name(old), group_name(new)
+    manifest = Manifest(local_dir(root))
+    n = 0
+    for rec in manifest.assets.values():
+        if old and rec.get("group") == old:
+            if new:
+                rec["group"] = new
+            else:
+                rec.pop("group", None)
+            n += 1
+    if n and old != new:
+        manifest.save()
+    return n
 
 
 def by_folder(root: Path, folder: str) -> tuple[str, dict] | None:

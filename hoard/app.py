@@ -246,12 +246,7 @@ def run_app(cfg: dict, config_path: Path | None, browser: bool = False, shell: b
         from . import updater
         updater.tidy()
         srv.updates.check_in_background()
-        from . import notify
-        from . import i18n
-        from .config import feature_on
-        srv.jobs.on_found = lambda counts: srv.cfg.get("notify_found", True) is not False and feature_on(srv.cfg, "notifications") and notify.show(
-            notify.found_text(counts, i18n.language(srv.cfg, srv.accept_language)))   # in the pages' language
-        srv.can_notify = True
+        srv.can_notify = True   # (the system's own notifications, for what you chose to see on this device: issue #457)
         srv.start_schedule()
         from .storage import write_document as write_file_safely
         write_file_safely(running_file(), json.dumps({"url": url, "token": token, "pid": os.getpid()}))

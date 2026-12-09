@@ -29,6 +29,23 @@ whose name your system can't take is left out, and the rest are still added.
 
 Copying a large folder takes a while: it runs as a task, so Tasks shows how far it's got.
 
+### Dropping files on Hoard's window
+
+Drag files from File Explorer, Finder or your file manager onto Hoard's window, in the Library or in Downloads. A
+product's `.zip` or a `.unitypackage` works, and so does any other file of your own. Hoard asks before adding
+anything:
+
+- Each file becomes a product of its own, named after the file. Change its name if you like, and paste its page on a
+  store (Booth, Gumroad, Jinxxy, Payhip or itch.io) if it has one: **Fill in from its page** can then bring in its
+  picture and its creator's tags.
+- **Made by** and **Note** go with all of them. Take a file out of the list with its **×**.
+- **Add to Local** sends each file into Hoard, showing how far it's got, then adds them as a task. **Cancel**, at any
+  point, adds nothing, and what was sent is deleted.
+
+Hoard keeps its own copy, as **Copy it into Hoard** does: the files you dropped stay where they are, untouched. This
+works with or without a sync folder. A set's or wishlist's JSON file still comes in as a set, and saved store pages
+dropped on the Library are still imported. A folder you drop isn't added this way: use **Add your own** to pick it.
+
 ### The Local sync folder
 
 Choose a folder in [Settings](Settings), under **Local sync folder** (5.2.0), and whatever you put in it is added
@@ -134,6 +151,20 @@ has a name of its own: one another item has is refused.
 With a page, **Fill in from its page** reads it, as anyone can see it, and fills in its name, who made it, the tags its
 creator gave it (as suggestions), and its picture. A product its store marks for adults is marked 18+. Hoard asks
 whether to, as soon as you give an item a page.
+
+## Folders
+
+Keep your own things together in folders, as Projects keeps projects. Choose some in Local (click with Ctrl, or
+**Select**), then right-click one, and under **Folder** choose **New folder...**, or **Move to** a folder you have.
+You can also drag them onto a folder. Local's folders show at the top of its filters, each with how many it holds,
+with **All of Local** and **Not in a folder**. Choose one to see only what's in it. Search finds a product by its
+folder's name too.
+
+A folder only keeps things together. What's in it stays where it always was: a copy stays in Hoard's Local folder,
+and something listed where it is stays in your folder. Right-click a folder to **Rename folder...** (renamed to the
+name of another, they become one), or **Take what's in it out**, which takes the folder away and leaves everything in
+Local, in no folder. To take one product out, choose it and use **Take out of its folder**. Folders are kept with
+Local's records, so they're there after a restart.
 
 ## Using it
 

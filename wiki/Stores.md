@@ -104,7 +104,16 @@ that session ended too.
 
 What you have from Jinxxy stays, as it was: its products in your library, their downloaded files, your tags, sets,
 projects and the pictures Hoard saved. In **Stores**, Jinxxy's row says **Managed by hand**, with **Open Jinxxy** to go
-to your inventory in your own browser. To add something new from Jinxxy:
+to your inventory in your own browser.
+
+5.2.1 itself took that list out of your library the next time Hoard started: it took the sign-in it had deleted for
+a sign-out, and removed every Jinxxy product, with its saved picture. Your downloaded files stayed. 5.2.2 never does
+that, and brings the list back from a backup made before (**Settings** › **Backup** makes one, in Documents › Hoard
+backups): on Jinxxy's row in **Stores**, choose **Bring back from a backup…** and pick the file. Only Jinxxy's products
+come back, beside what's listed now, and nothing else in the backup is used. A product you downloaded gets its picture
+from its folder in your downloads; one you never downloaded shows its initials.
+
+To add something new from Jinxxy:
 
 1. Download it on [jinxxy.com](https://jinxxy.com/my/inventory) in your usual browser.
 2. Add its files to **Local** (**Add to Local**, or drop them in the Local sync folder: see

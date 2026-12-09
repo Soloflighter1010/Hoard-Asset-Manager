@@ -89,6 +89,25 @@
     }
     return JSON.parse(new TextDecoder().decode(await new Blob(parts).arrayBuffer()));
   }
+  // A product's price when the set was shared (issue #468): [its words, the amount, the currency], as hoard/sets.py's
+  // clean_price checks it; null for none (an older link, or one Hoard hadn't read a price for).
+  function price(given) {
+    if (!Array.isArray(given) || given.length !== 3) return null;
+    const [words, amount, currency] = given;
+    if (!text(words, 40) || typeof amount !== "number" || !(amount >= 0 && amount < 1e9) || typeof currency !== "string" ||
+        !/^([A-Z]{3})?$/.test(currency)) return null;
+    return { text: text(words, 40), amount, currency };
+  }
+  // A product's own tags (its creator's, from its store: issue #469), as hoard/sets.py's shared_tags keeps them.
+  function tagsOf(given) {
+    const out = [];
+    for (const t of Array.isArray(given) ? given : []) {
+      const tag = text(t, 30);
+      if (tag && !out.includes(tag)) out.push(tag);
+      if (out.length >= 8) break;
+    }
+    return out;
+  }
   function check(doc) {   // as hoard/sets.py's from_code checks it
     if (!doc || doc.v !== 1 || !Array.isArray(doc.i)) throw new Error("not a set");
     const items = [], rowAt = new Map();   // (each product by its place in the code, for the marks on the photos)
@@ -99,7 +118,8 @@
       if (!STORES[store] || !name) continue;
       items.push({ store, name, creator: text(row[3], 200), url: storePage(store, row[4]),
                    picture: https(row[5], STORE_IMAGE_HOSTS[store], false),
-                   adult: row[6] === 1 || row[6] === true });   // (for adults: hoard/adult.py)
+                   adult: row[6] === 1 || row[6] === true,   // (for adults: hoard/adult.py)
+                   price: price(row[7]), tags: tagsOf(row[8]) });   // (its price when shared, its creator's tags: #468, #469)
       rowAt.set(n, items[items.length - 1]);
     }
     if (!items.length) throw new Error("empty");
@@ -242,13 +262,29 @@
       $("#setPhotos").hidden = false;
     }
     const grid = $("#setItems");
+    // Show product tags (issue #469): each product's creator's tags, or the list without them (remembered here)
+    const tagsBox = $("#setTagsShow");
+    if (tagsBox) {
+      tagsBox.parentElement.hidden = !set.items.some(i => i.tags.length);
+      try { tagsBox.checked = localStorage.getItem("hoard-set-tags") === "1"; } catch (e) { /* none kept */ }
+      // The tags shown, or not, as the box says.
+      const shown = () => grid.classList.toggle("with-tags", tagsBox.checked);
+      tagsBox.addEventListener("change", () => {
+        shown();
+        try { localStorage.setItem("hoard-set-tags", tagsBox.checked ? "1" : "0"); } catch (e) { /* this time only */ }
+      });
+      shown();
+    }
     for (const i of set.items) {
       const store = STORES[i.store];
       grid.append(el("li", { class: "sv-item" },
         el("span", { class: "art" }, i.picture ? picture(i.picture, "", "pic", () => lettered(i)) : lettered(i),
            el("i", { class: `notch ${i.store}`, "aria-hidden": "true" }), i.adult ? el("span", { class: "adult-mark", title: "For adults (18+)" }, "18+") : ""),
         el("span", { class: "sv-text" }, el("b", {}, i.name),
-          el("span", { class: "sv-by" }, (i.creator ? "by " + i.creator + " · " : ""), el("span", { class: `dot ${i.store}`, "aria-hidden": "true" }), store)),
+          el("span", { class: "sv-by" }, (i.creator ? "by " + i.creator + " · " : ""), el("span", { class: `dot ${i.store}`, "aria-hidden": "true" }), store),
+          i.price ? el("span", { class: "sv-price", title: "Its price when the set was shared: its store page has today's" },
+                       i.price.amount === 0 ? "Free" : i.price.text, el("small", {}, " when shared")) : "",
+          i.tags.length ? el("ul", { class: "sv-tags", "aria-label": "Its creator's tags" }, ...i.tags.map(t => el("li", {}, t))) : ""),
         i.url ? el("a", { class: "button ghost", href: i.url, target: "_blank", rel: "noopener noreferrer" }, "On " + store)
               : el("span", { class: "sv-none" }, "No store link")));
     }
@@ -268,6 +304,30 @@
       try { await navigator.clipboard.writeText(location.href); $("#setCopied").textContent = "Copied."; }
       catch (e) { $("#setCode").select(); $("#setCopied").textContent = "Copy it from the box."; }
     });
+    // A message to paste in a chat (issue #467): a link pasted there can't show the set's name (its key never leaves
+    // this browser), so the message says it, and when a short link stops working.
+    for (const [id, discord] of [["setMessageDiscord", true], ["setMessage", false]])
+      $("#" + id).addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(shareMessage(set.name, set.items.length, location.href, expires, discord));
+          $("#setCopied").textContent = discord ? "Copied a message for Discord." : "Copied a message.";
+        } catch (e) { $("#setCode").select(); $("#setCopied").textContent = "Copy the link from the box."; }
+      });
+  }
+  // A set's name as Discord shows it: its own markdown taken as letters, and @everyone or @here never a mention.
+  function discordText(name) {
+    return String(name).replace(/[\\*_~|`>#\[\]()-]/g, c => "\\" + c).replace(/@(everyone|here)/gi, "@\u200b$1");
+  }
+  // The message to paste for a set (as Hoard's own Share makes it): its name, how many products, its link, and when a
+  // short link stops working: in Discord's markup (each reader sees it in their own time zone, and "in 13 days"), or
+  // written out with its time zone.
+  function shareMessage(name, count, link, expires, discord) {
+    // A moment (in seconds), written out with its time zone.
+    const zoned = s => new Date(s * 1000).toLocaleString(undefined, { year: "numeric", month: "long", day: "numeric", hour: "numeric",
+                                                                      minute: "2-digit", timeZoneName: "short" });
+    const until = !expires ? "" : discord ? `This link works until <t:${expires}:F> (<t:${expires}:R>).` : `This link works until ${zoned(expires)}.`;
+    return [`${discord ? "**" + discordText(name) + "**" : name} · ${count === 1 ? "1 product" : count + " products"}`, link, until]
+      .filter(Boolean).join("\n");
   }
   // Open in Hoard (issue #396): a hoard://set/ link with the set's code, which Hoard asks about before it adds the set.
   // A browser won't hand a longer link than about 2,000 characters to another program (Chromium's limit on Windows),

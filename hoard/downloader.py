@@ -10,6 +10,7 @@ import json
 import os
 import re
 import shutil
+import stat
 import time
 import unicodedata
 from collections import Counter
@@ -58,19 +59,21 @@ def clean_manifest(data, store_dir: Path, trust_links: bool = True) -> tuple[dic
     store = store_dir.name.lower()
     assets = data.get("assets") if isinstance(data, dict) and isinstance(data.get("assets"), dict) else {}
     kept, dropped = {}, 0
+    store_inside = store_dir.resolve()   # (each folder resolved once, not again for every file in it: issue #476)
     for key, rec in assets.items():
         try:
             if not isinstance(key, str) or len(key) > 500 or not isinstance(rec, dict):
                 raise UnsafePath("malformed record")
-            folder_path = rel_to_path(store_dir, rec.get("folder"))
+            folder_path = rel_to_path(store_dir, rec.get("folder"), store_inside)
         except UnsafePath:
             dropped += 1
             continue
-        files = {}
+        files, folder_inside = {}, None
         for fk, f in (rec.get("files") if isinstance(rec.get("files"), dict) else {}).items():
             if isinstance(fk, str) and len(fk) <= 500 and isinstance(f, dict):
                 try:
-                    rel_to_path(folder_path, f.get("path"))
+                    folder_inside = folder_inside or folder_path.resolve()
+                    rel_to_path(folder_path, f.get("path"), folder_inside)
                     files[fk] = f
                 except UnsafePath:
                     dropped += 1
@@ -103,6 +106,21 @@ def clean_manifest(data, store_dir: Path, trust_links: bool = True) -> tuple[dic
     return {**rest, "assets": kept}, dropped
 
 
+# Issue #474: how many of a store's downloads in a row may fail for want of a connection before Hoard looks whether the
+# store can be reached at all; when it can't, the sync stops reading that store (StoreUnreachable) and goes on to the
+# next, rather than trying every product left, each failing the same way, for hours.
+UNREACHABLE_AFTER = 3
+
+
+class StoreUnreachable(Exception):
+    """A store stopped answering partway through a sync (issue #474): failed downloads in a row, and its website then
+    couldn't be reached. Its failures so far stay in the report; cmd_sync says once that the store was stopped."""
+
+    def __init__(self, store: str, failed: int):
+        super().__init__(f"{store}: unreachable after {failed} failed downloads in a row")
+        self.store, self.failed = store, failed
+
+
 @dataclass
 class Report:
     """Tally of one sync: new, updated, skipped and failed items, printed as a summary at the end."""
@@ -126,6 +144,19 @@ class Report:
         self.failed.append(line)
         if name:
             self.failed_keys[tag_key(store, name)] = {"store": store.lower(), "why": why}
+        self.network_trouble(store, why)
+
+    def network_trouble(self, store: str, error) -> None:
+        """Count a failure of one of a store's products (issue #474): one that isn't for want of a connection starts
+        the count again. Every UNREACHABLE_AFTER in a row, Hoard looks whether the store can be reached at all, and
+        raises StoreUnreachable when it can't (a file of one product that won't come is no reason to stop)."""
+        store = store.lower()
+        if not any(code in str(error) for code in NETWORK_ERRORS):
+            self.offline[store] = 0
+            return
+        self.offline[store] = n = self.offline.get(store, 0) + 1
+        if n % UNREACHABLE_AFTER == 0 and store in STORE_HOSTS and not reachable(store):
+            raise StoreUnreachable(store, n)
 
     def saved(self, store: str, name: str, file: str, *also: str | None) -> None:
         """A file saved: its product, and the file as Check for updates names it, so only what came is taken off
@@ -134,7 +165,9 @@ class Report:
             if n:
                 self.got.add(tag_key(store, n))
                 self.got_files.add((tag_key(store, n), file))
+        self.offline[store.lower()] = 0   # (it answered: failures before this one aren't in a row)
     stores_done: list = field(default_factory=list)   # stores read to the end, without an error
+    offline: dict = field(default_factory=dict)   # each store's failures in a row for want of a connection (#474)
     retries: int = 2   # how many more times a failed file download is tried (Settings; see with_retries)
 
     def print(self) -> None:
@@ -1209,9 +1242,14 @@ def collect_catalog(cfg: dict, root: Path) -> tuple[list, dict]:
     return catalog, dict(sorted(index.items(), key=lambda kv: (-len(kv[1]), kv[0])))
 
 
-def delete_downloaded_files(cfg: dict, root: Path, keys: set) -> dict:
-    """Delete the files Hoard downloaded for these products (tag keys) (issue #81). The caller makes sure they're
-    products you removed from your library, and that nothing is downloading.
+def delete_downloaded_files(cfg: dict, root: Path, keys: set, only: dict[str, set] | None = None) -> dict:
+    """Delete the files Hoard downloaded for these products (tag keys) (issue #81). The caller makes sure nothing is
+    downloading.
+
+    only: {tag key: the paths of some of its files} (issue #445): just those files of that product, and their previous
+    versions; it stays downloaded with what's left, and each is named in "left_out" ({tag key: [the names it's left
+    out by]}) for the caller to leave out of its downloads from now on, so a check doesn't call it an update and Sync
+    doesn't bring it back. Those that are all of its files are its whole download, deleted as without only.
 
     Only the files Hoard's records list are deleted, with the picture and asset.json Hoard saved beside them; anything
     else in the folder (files of your own) stays, and a folder is removed only when that leaves it empty. Nothing is
@@ -1220,20 +1258,28 @@ def delete_downloaded_files(cfg: dict, root: Path, keys: set) -> dict:
     you restore is downloaded again); the record itself keeps its folder name. Returns what was deleted and kept."""
     import stat as _stat
     from .safety import _is_link
-    done = {"products": 0, "files": 0, "bytes": 0, "kept": []}
+    done = {"products": 0, "files": 0, "bytes": 0, "kept": [], "left_out": {}}
     for _base, store, sdir in library_store_dirs(cfg, root):
         manifest = Manifest(sdir)
         for rec in manifest.assets.values():
-            if tag_key(store, rec.get("name") or "", rec.get("library_id") or rec.get("key")) not in keys or rec.get("location"):
+            key = tag_key(store, rec.get("name") or "", rec.get("library_id") or rec.get("key"))
+            if key not in keys or rec.get("location"):
                 continue   # (a Local item listed where it is: its files are yours, never deleted here)
             try:
                 folder = rel_to_path(sdir, rec["folder"])
             except UnsafePath:
                 continue
             paths = [f.get("path") for f in rec.get("files", {}).values()]
+            some = set((only or {}).get(key) or ()) & set(paths)
+            if (only or {}).get(key) is not None and not some:
+                continue   # (none of the files named is one of its own)
+            whole = not some or set(paths) <= some
+            if not whole:
+                paths = sorted(some)   # (just those: its picture and asset.json stay with the rest)
             gone = set()
             try:
-                paths += [p.name for p in folder.glob("_thumbnail.*")] + ["asset.json"]
+                if whole:
+                    paths += [p.name for p in folder.glob("_thumbnail.*")] + ["asset.json"]
             except OSError:
                 pass
             dirs, count = set(), 0
@@ -1257,7 +1303,12 @@ def delete_downloaded_files(cfg: dict, root: Path, keys: set) -> dict:
                         dirs.add(folder / parent)
             if not rec.get("location"):   # its previous versions (hoard/previous.py) were Hoard's too
                 from . import previous
-                done["files"] += previous.delete_all(folder, [f.get("path") for f in rec["files"].values()])
+                done["files"] += previous.delete_all(folder, [f.get("path") for f in rec["files"].values()
+                                                              if whole or f.get("path") in some])
+            if not whole:   # each file deleted, by the name it's left out by from now on
+                store_key = next((s for s, d in STORE_DIRS.items() if d == store), store.lower())
+                done["left_out"][key] = sorted({chosen_name(store_key, k, f) for k, f in rec.get("files", {}).items()
+                                                if f.get("path") in some and (f.get("path") in gone or not _still_there(folder, f.get("path")))})
             for d in sorted(dirs, key=lambda d: len(d.parts), reverse=True) + [folder, folder.parent]:
                 if d != sdir and sdir in d.parents:
                     try:
@@ -1273,10 +1324,11 @@ def delete_downloaded_files(cfg: dict, root: Path, keys: set) -> dict:
                 done["kept"].append(f"{store}/{rec['folder']}")
         manifest.save_changes()
     if done["files"] or done["products"]:
-        log(f"Deleted {done['files']} downloaded files of {done['products']} removed products.")
+        log(f"Deleted {done['files']} downloaded files of {done['products']} products.")
         build_catalog(cfg, root)
     from .asset_updates import AssetUpdates
-    AssetUpdates().forget_failed(keys)   # (a download of theirs that didn't finish is no longer wrong: #334)
+    AssetUpdates().forget_failed(keys - set(done["left_out"]))   # (a download that didn't finish isn't wrong now: #334)
+    AssetUpdates().forget_files(done["left_out"])   # (one deleted by itself isn't an update to it now: #445)
     return done
 
 
@@ -1858,9 +1910,17 @@ def build_catalog(cfg: dict, root: Path) -> None:
             continue
         if adir.is_dir():
             from .schema import require
-            write_file_safely(adir / "asset.json", json.dumps(require(seal({**CATALOG_FORMAT["asset"], **entry}),
-                                                                    "asset-v3.schema.json"), indent=2,
-                                                              ensure_ascii=False), base)
+            data = json.dumps(require(seal({**CATALOG_FORMAT["asset"], **entry}), "asset-v3.schema.json"), indent=2,
+                              ensure_ascii=False)
+            target, encoded = adir / "asset.json", data.encode("utf-8")
+            try:   # (as it is already: not written again, so a change to one product writes one, issue #476; a file of
+                #     another size, or not a plain file, isn't read)
+                st = target.lstat()
+                if stat.S_ISREG(st.st_mode) and st.st_size == len(encoded) and target.read_bytes() == encoded:
+                    continue
+            except OSError:
+                pass
+            write_file_safely(target, data, base)
     write_catalog_files(root, catalog, ordered)
     top = ", ".join(f"{t} ({len(v)})" for t, v in list(ordered.items())[:25])
     log(f"\nTagged {len(catalog)} assets with {len(ordered)} suggested tags. Top: {top or '-'}")
@@ -1883,11 +1943,9 @@ def write_catalog_files(root: Path, catalog: list, ordered: dict) -> None:
     for entry in catalog:
         for t in entry["tags"]:
             yours.setdefault(t, []).append(entry["folder"])
-    from .tags import TagStore
-    kinds = {t: info["type"] for t, info in TagStore().load()["tags"].items() if info.get("type")}   # (issue #157)
     write_file_safely(root / "tags.json", json.dumps(require(seal({
         **CATALOG_FORMAT["tags"], "generated_at": now_iso(), "total_assets": len(catalog),
-        "tags": {t: {"count": len(v), "assets": v, **({"type": kinds[t]} if t in kinds else {})}
+        "tags": {t: {"count": len(v), "assets": v}   # (no "type": tags have no kinds now, issue #440)
                  for t, v in sorted(yours.items(), key=lambda kv: (-len(kv[1]), kv[0]))},
         "suggested": {t: {"count": len(v), "assets": v} for t, v in ordered.items()},
     }), "tags-v3.schema.json"), indent=2, ensure_ascii=False), root)
@@ -1969,6 +2027,14 @@ def unreachable_message(store: str) -> str:
             "store may be down. Your downloads are unchanged; try again when you're connected.")
 
 
+def stopped_message(store: str, failed: int) -> str:
+    """What to tell you when a store stopped answering partway through a sync (issue #474)."""
+    host = STORE_HOSTS[store].replace("accounts.", "").replace("app.", "").replace("api.", "")
+    return (f"{STORES[store]['label']}: couldn't reach {host} partway through, after {failed} downloads in a row failed, "
+            "so the sync stopped reading it there. What it downloaded before then is kept, and the next sync tries "
+            "the rest again. You may be offline, or the store may be down.")
+
+
 def cmd_sync(cfg: dict, args) -> None:
     """Sync the chosen stores, then rebuild the catalog and print a summary, even after Ctrl+C."""
     root = root_dir(cfg)
@@ -1993,6 +2059,8 @@ def cmd_sync(cfg: dict, args) -> None:
             try:
                 syncers[store](cfg, root, args, report)
                 report.stores_done.append(store)
+            except StoreUnreachable as e:   # (said first, above the downloads that failed before it stopped)
+                report.failed.insert(0, stopped_message(store, e.failed))
             except SigninsUnprotected as e:
                 report.failed.append(str(e))
                 break

@@ -16,11 +16,12 @@ are JSON objects with an `error` string. See the handler for action-specific fie
 | GET | `/` | public | no | — | text/html |
 | POST | `/api/app/close` | key | yes | `how: string` | object |
 | POST | `/api/apprise` | key | yes | `action: string`, `forget: boolean`, `id: string`, `urls: any` | object |
-| POST | `/api/apprise/test` | key | yes | `id: string` | object |
+| POST | `/api/apprise/test` | key | yes | `id: string`, `sample: string` | object |
 | GET | `/api/assets` | key | no | — | object |
-| POST | `/api/backup/check` | key | no | `content: string` | object |
+| POST | `/api/backup/bring-back` | key | yes | `content: string`, `store: string` | object |
+| POST | `/api/backup/check` | key | no | `content: string`, `store: string` | object |
 | POST | `/api/backup/make` | key | yes | — | object |
-| POST | `/api/backup/restore` | key | yes | `content: string` | object |
+| POST | `/api/backup/restore` | key | yes | `content: string`, `store: string` | object |
 | POST | `/api/backup/show` | key | yes | — | object |
 | POST | `/api/bblm/bring-in` | key | yes | `confirm: boolean`, `path: string` | object |
 | POST | `/api/bblm/preview` | key | no | `confirm: boolean`, `path: string` | object |
@@ -29,7 +30,7 @@ are JSON objects with an `error` string. See the handler for action-specific fie
 | POST | `/api/check-updates` | key | yes | `all: boolean`, `files: object`, `item: object`, `keys: array`, `only: string`, `quick: boolean`, `refresh: boolean`, `stores: array` | object |
 | GET | `/api/credits` | key | no | — | object |
 | GET | `/api/credits/license` | key | no | — | object |
-| POST | `/api/delete-files` | key | yes | `confirm: boolean`, `keys: array` | object |
+| POST | `/api/delete-files` | key | yes | `confirm: boolean`, `files: object`, `keys: array` | object |
 | POST | `/api/diagnostics/open-folder` | key | yes | — | object |
 | POST | `/api/diagnostics/report` | key | yes | `context: string`, `notes: string` | object |
 | POST | `/api/download` | key | yes | `all: boolean`, `files: object`, `item: object`, `keys: array`, `only: string`, `quick: boolean`, `refresh: boolean`, `stores: array` | object |
@@ -54,8 +55,11 @@ are JSON objects with an `error` string. See the handler for action-specific fie
 | POST | `/api/link` | key | yes | — | object |
 | GET | `/api/loading` | key | no | — | object |
 | POST | `/api/local/add` | key | yes | `confirm: boolean`, `copy: any`, `creator: any`, `depth: any`, `folder: string`, `image: any`, `name: string`, `note: any`, `path: string` | object |
+| POST | `/api/local/drop` | key | yes | `action: string`, `at: integer`, `data: string`, `files: array`, `name: string`, `size: integer`, `token: string`, `tokens: array` | object |
 | POST | `/api/local/edit` | key | yes | `creator: any`, `folder: string`, `link: any`, `name: any`, `note: any` | object |
 | POST | `/api/local/from-page` | key | yes | `folder: string` | object |
+| POST | `/api/local/group` | key | yes | `folders: array`, `from: string`, `group: string`, `to: string` | object |
+| POST | `/api/local/group-rename` | key | yes | `folders: array`, `from: string`, `group: string`, `to: string` | object |
 | POST | `/api/local/picture` | key | yes | `confirm: boolean`, `copy: any`, `creator: any`, `depth: any`, `folder: string`, `image: any`, `name: string`, `note: any`, `path: string` | object |
 | POST | `/api/local/preview` | key | no | `confirm: boolean`, `copy: any`, `creator: any`, `depth: any`, `folder: string`, `image: any`, `name: string`, `note: any`, `path: string` | object |
 | POST | `/api/local/remove` | key | yes | `confirm: boolean`, `copy: any`, `creator: any`, `depth: any`, `folder: string`, `image: any`, `name: string`, `note: any`, `path: string` | object |
@@ -69,6 +73,7 @@ are JSON objects with an `error` string. See the handler for action-specific fie
 | POST | `/api/look-inside/extract` | key | yes | `metas: any`, `open: boolean`, `path: string`, `picks: any` | object |
 | POST | `/api/marks` | key | yes | `confirm: boolean`, `current: any`, `keys: array`, `kind: any`, `on: any`, `phrase: string`, `pin: string` | object |
 | POST | `/api/move` | key | yes | `key: string`, `to: string` | object |
+| POST | `/api/notify/test` | key | yes | `sample: string` | object |
 | POST | `/api/open` | key | yes | `path: string` | object |
 | POST | `/api/open-logs` | key | yes | — | object |
 | POST | `/api/pick` | key | yes | `kind: any`, `start: any` | object |
@@ -115,6 +120,7 @@ are JSON objects with an `error` string. See the handler for action-specific fie
 | GET | `/api/vpm` | key | no | — | object |
 | GET | `/api/vpm/about` | key | no | — | object |
 | POST | `/api/vpm/add-project` | key | yes | — | object |
+| POST | `/api/vpm/add-projects` | key | yes | — | object |
 | POST | `/api/vpm/apply` | key | yes | — | object |
 | POST | `/api/vpm/auto-update` | key | yes | `path: string`, `mode: string` | object |
 | POST | `/api/vpm/backup` | key | yes | — | object |
@@ -127,6 +133,7 @@ are JSON objects with an `error` string. See the handler for action-specific fie
 | POST | `/api/vpm/create` | key | yes | — | object |
 | POST | `/api/vpm/delete-project` | key | yes | — | object |
 | POST | `/api/vpm/favorite` | key | yes | — | object |
+| POST | `/api/vpm/find-projects` | key | no | — | object |
 | POST | `/api/vpm/from-backup` | key | yes | `backup: string`, `name: string`, `location: string` | object |
 | GET | `/api/vpm/git` | key | no | — | object |
 | POST | `/api/vpm/git/abort` | key | yes | — | object |

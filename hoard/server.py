@@ -45,7 +45,7 @@ from .safety import (LOOPBACK, SECURITY_HEADERS, TLSServerMixin, check_access, c
 from .app import token_matches
 from .marks import MarkStore, PinError, is_archived
 from .setup import browser_problem, migrate_from, setup_status, signed_in
-from .tags import TagStore, product_type, tag_key, tag_overview
+from .tags import TagStore, key_resolver, product_type, tag_key, tag_overview
 from .vpm import api as vpm_api, logbook as vpm_log
 
 PAGES = {"/": "library.html", "/index.html": "library.html", "/downloads": "downloads.html"}
@@ -128,6 +128,7 @@ def display_settings(cfg: dict) -> dict:
             "custom_colours": custom_colours(d.get("custom_colours")),
             # the theme and Light or Dark (Settings, Appearance), with its colours for the page to put in place
             "theme": themes.theme_id(d.get("theme")), "mode": themes.mode_id(d.get("mode")),
+            "look": themes.look_id(d.get("theme")),   # (today's: Spooky Hoard is Fall Hoard outside October, #441)
             "theme_css": themes.css(d.get("theme"), d.get("mode")), "themes": themes.choices(),
             "style": themes.style_id(d.get("style")),
             "language": i18n.setting(d.get("language"))}
@@ -184,8 +185,9 @@ def ui_settings(cfg: dict) -> dict:
     for name, open_ in list((ui.get("sections") or {}).items())[:30] if isinstance(ui.get("sections"), dict) else ():
         if isinstance(name, str) and len(name) <= 40 and isinstance(open_, bool):
             out["sections"][name] = open_
-    # the sidebar folded; copies stacked (issue #111); the tour offered; the last PyInstaller build's note read (5.2.0b5)
-    for k in ("side_folded", "stack", "toured", "moving_seen"):
+    # the sidebar folded; copies stacked (issue #111); the tour offered; the last PyInstaller build's note read (5.2.0b5);
+    # Show product tags, in an open set (issue #469)
+    for k in ("side_folded", "stack", "toured", "moving_seen", "set_tags"):
         if isinstance(ui.get(k), bool):
             out[k] = ui[k]
     for k in ("tile_size", "dl_tile_size"):   # the Library's and the Downloads page's
@@ -262,6 +264,8 @@ def public_settings(cfg: dict) -> dict:
         "beta_updates": bool(cfg.get("beta_updates")),
         "close_to_taskbar": bool(cfg.get("close_to_taskbar", True)),
         "notify_found": cfg.get("notify_found", True) is not False,
+        # issue #457: what this device shows as the system's own notifications, and whether they all say counts alone
+        "device_events": [e for e in alerts.EVENTS if e in alerts.device_chosen(cfg)], "notify_counts_only": alerts.counts_only(cfg),
         # notifications through Apprise (issue #230): how many addresses are kept (never the addresses), and what's sent
         "apprise": {"available": alerts.available(), "kept": alerts.kept(cfg), "addresses": alerts.described(cfg),
                     "events": sorted(alerts.chosen(cfg))},
@@ -337,6 +341,12 @@ def apply_settings(cfg: dict, body: dict) -> dict:
         change["close_to_taskbar"] = bool(body["close_to_taskbar"])
     if "notify_found" in body:
         change["notify_found"] = bool(body["notify_found"])
+    if "device_events" in body:   # issue #457: what this device shows (notify_found kept as it says, for older versions)
+        events = body["device_events"] if isinstance(body["device_events"], list) else []
+        change["device_events"] = [e for e in alerts.EVENTS if e in events]
+        change["notify_found"] = bool({"new", "updates"} & set(change["device_events"]))
+    if "notify_counts_only" in body:
+        change["notify_counts_only"] = body["notify_counts_only"] is True
     if "apprise_events" in body:   # issue #230: what's sent through Apprise (the addresses go to /api/apprise)
         events = body["apprise_events"] if isinstance(body["apprise_events"], list) else []
         change["apprise_events"] = [e for e in alerts.EVENTS if e in events]
@@ -506,6 +516,7 @@ class AppServer(TLSServerMixin, ThreadingHTTPServer):
         self.quit_app = None
         self.show_token = None
         self._link, self._link_lock = None, threading.Lock()   # a hoard:// link for the page, once (ask_open)
+        self._set_pictures_kept, self._set_pictures_lock = False, threading.Lock()   # (keep_set_pictures_once: #471)
         self.explorer_exe = None   # (issue #410) the program Explorer's right-click menu runs: the shell's, from its hello
         self.explorer_state = {"icon": False, "menu": False}   # what's in File Explorer, or Finder or Linux's file
         #   managers (#411): explorer.apply
@@ -534,9 +545,7 @@ class AppServer(TLSServerMixin, ThreadingHTTPServer):
         self.updates.scheduler = self.scheduler
         # news, sent through Apprise as you chose (issue #230): counts, never a product's name
         self.jobs.on_news = self.project_jobs.on_news = self.side_jobs.on_news = self._news
-        self.updates.on_available = lambda version: alerts.send(
-            self.cfg, "other", f"**Hoard {version}** is available. Open Hoard to update.", title="A new version of Hoard",
-            link=f"{alerts.HOARD_URL}/releases")
+        self.updates.on_available = self._new_version
         self.schedule = Schedule(cfg, self.jobs)
         previous.set_keep(keep_previous(cfg))
         # What it needs (hoard/needs.py): every downloaded package read once, in the background (started by serve())
@@ -618,6 +627,23 @@ class AppServer(TLSServerMixin, ThreadingHTTPServer):
     def start_worker(self, name: str, target, *args) -> None:
         """Submit maintenance through the server's single worker owner."""
         self.scheduler.call(name, lambda: target(*args), priority=20, foreground=False, visible=True)
+
+    def keep_set_pictures(self, ids=None) -> None:
+        """Issue #471: the pictures of these sets' and wishlists' products (every one's, without ids) fetched and kept
+        for offline use, in the background (sets.cache_pictures), while Save images for offline use is on. It stops
+        with this server: once it's closed, no more are fetched (the rest are left for the next run)."""
+        if self.cfg.get("offline_images", True):
+            self.start_worker("Saving the pictures of sets and wishlists for offline use", sets.cache_pictures, ids,
+                              lambda line: None, self._background_stop.is_set)   # (no progress said: it says its own)
+
+    def keep_set_pictures_once(self) -> None:
+        """Every list's pictures kept, once a run, when the Sets tab is first read: those of lists from before, and any
+        that couldn't be had last time (only those not kept already are fetched)."""
+        with self._set_pictures_lock:
+            if self._set_pictures_kept:
+                return
+            self._set_pictures_kept = True
+        self.keep_set_pictures()
 
     def start_beside(self, name: str, target, *args) -> None:
         """Something you asked for that runs beside your tasks at once, rather than as maintenance, which waits for
@@ -754,6 +780,20 @@ class AppServer(TLSServerMixin, ThreadingHTTPServer):
             out.append({**f, "code": code} if code else f)
         return out
 
+    def tags_now(self) -> dict:
+        """Your tags (tags.json), the kinds tags had before issue #440 carried over to their products' types first
+        whenever there are any (the first start since, or a backup from before restored): each product as the Library
+        and Downloads name it, so a tag's word finds the ones it matched."""
+        store = TagStore()
+        data = store.load()
+        if not any(info.get("type") for info in data["tags"].values()):
+            return data
+        resolve = key_resolver()
+        names = {resolve(i["store"], i["name"], i.get("id")): i["name"] for i in self.lib.snapshot()[0]}
+        names.update({a["tag_key"]: a["name"] for a in self.index(stale_ok=True)["assets"] if a.get("tag_key")})
+        store.carry_kinds(names)
+        return store.load()
+
     def needs_view(self, index: dict) -> dict:
         """What each product in the downloads index needs (hoard/needs.py), worked out again only when the index or
         what's been read changes."""
@@ -815,13 +855,31 @@ class AppServer(TLSServerMixin, ThreadingHTTPServer):
             pass
         return [{**f, "products": counts.get(f["n"], 0)} for f in libraries.view(self.cfg)]
 
+    def _device(self, event: str, title: str, text: str) -> bool:
+        """Issue #457: news shown on this device by the system itself (hoard/notify.py), while Hoard runs as its app,
+        for what you chose to see here (alerts.device_chosen): no Apprise address needed. True when it was shown."""
+        if not self.can_notify or event not in alerts.device_chosen(self.cfg) or not feature_on(self.cfg, "notifications"):
+            return False
+        if event == "prices" and not feature_on(self.cfg, "prices"):
+            return False
+        from . import notify
+        return notify.show(text, title)
+
     def _news(self, kind: str, what) -> None:
-        """Issue #230: news from the tasks, sent through Apprise as you chose (hoard/alerts.py): how many, never names."""
+        """Issues #230, #457: news from the tasks, as you chose: sent through Apprise (hoard/alerts.py), and shown on
+        this device by the system. Each says what happened in its title; how many, never a library product's name
+        (a wishlist's cheaper products are a store's, named unless you chose Counts only)."""
+        lang, private = i18n.language(self.cfg, self.accept_language), alerts.counts_only(self.cfg)
         if kind == "found":
             for event, title in (("new", "New products to download"), ("updates", "Updates to download")):
                 text = alerts.found_text(what, event)
                 if text:
-                    alerts.send(self.cfg, event, text, title=title)
+                    alerts.send(self.cfg, event, text, title=title, fields={"event": event, "count": what.get(event)})
+            told = {e: (what.get(e) or 0) if e in alerts.device_chosen(self.cfg) else 0 for e in ("new", "updates")}
+            if any(told.values()):   # (one notification for both, as the routine check's always was)
+                from . import notify
+                if self._device("new" if told["new"] else "updates", notify.TITLE, notify.found_text(told, lang)):
+                    self._found_shown = (what.get("new") or 0, what.get("updates") or 0)   # (the routine check's, said)
         elif kind == "cheaper":   # (issue #285: a wishlist's products, which are a store's, with their picture and link)
             count, items = (what.get("count", 0), what.get("items") or []) if isinstance(what, dict) else (what, [])
             marks = MarkStore().view()
@@ -833,25 +891,51 @@ class AppServer(TLSServerMixin, ThreadingHTTPServer):
                 count, items = max(0, count - (len(items) - len(kept))), kept
                 if not count:
                     return
-            items = items[:10]
-            text, link = alerts.cheaper_text(count, items)
-            first = next((i for i in items if i.get("thumbnail") and i.get("store") in STORES), None)
-            pic_url = sets.product_picture(first["store"], first["thumbnail"]) if first else None
-            picture = (lambda: fetch_picture(pic_url, STORES[first["store"]]["referer"])) if pic_url else None   # (fetched as it's sent)
-            alerts.send(self.cfg, "prices", text, title="Cheaper on your wishlists", link=link, picture=picture,
-                        picture_url=pic_url)   # (a Discord embed shows it from the store itself: issue #330)
+            items = [{**i, "picture_url": sets.product_picture(i["store"], i["thumbnail"])
+                      if i.get("thumbnail") and i.get("store") in STORES else None} for i in items[:10]]
+            msg = alerts.cheaper_message(count, items, private, lang)
+            first = next((i for i in items if i.get("picture_url")), None) if not private else None
+            picture = (lambda: fetch_picture(first["picture_url"], STORES[first["store"]]["referer"])) if first else None   # (fetched as it's sent)
+            alerts.send(self.cfg, "prices", msg["body"], title=msg["title"], link=msg["link"], picture=picture,
+                        picture_url=msg["picture_url"], discord=msg["discord"],   # (Discord: an embed for each, issue #457)
+                        fields={"event": "prices", "count": count})
+            self._device("prices", *msg["device"])
         elif kind == "checked":
             parts = [alerts.plural(what[k], f"file {k}", f"files {k}") for k in ("changed", "missing") if what.get(k)]
             alerts.send(self.cfg, "other", f"The check of your downloads found **{' and '.join(parts)}**. "
-                                           "Open Hoard to see what it found.", title="The check of your downloads")
+                                           "Open Hoard to see what it found.", title="The check of your downloads",
+                        fields={"event": "checked", "changed": what.get("changed") or 0, "missing": what.get("missing") or 0})
+            self._device("other", i18n.say(lang, "The check of your downloads"),
+                         i18n.say(lang, "{0} files changed and {1} missing. Open Hoard to see what it found.",
+                                  f"{what.get('changed') or 0:,}", f"{what.get('missing') or 0:,}"))
         elif kind == "finished" and what.get("task") == "routine":
             counts = (what.get("report") or {}).get("routine") or {}
+            failed = what.get("outcome") == "failed"
             found = [alerts.plural(counts[k], one) for k, one in (("new", "new product"), ("updates", "update")) if counts.get(k)]
-            alerts.send(self.cfg, "routine", "The routine check **failed**." if what.get("outcome") == "failed" else
+            alerts.send(self.cfg, "routine", "The routine check **failed**." if failed else
                         f"The routine check found **{' and '.join(found)}**." if found else "The routine check found nothing new.",
-                        title="The routine check")
+                        title="The routine check failed" if failed else "The routine check found something" if found
+                        else "The routine check found nothing new",
+                        fields={"event": "routine", "outcome": what.get("outcome"), "new": counts.get("new") or 0,
+                                "updates": counts.get("updates") or 0})
+            told = bool(found) and getattr(self, "_found_shown", None) == (counts.get("new") or 0, counts.get("updates") or 0)
+            self._found_shown = None
+            if not told:   # (what it found was shown already, as its own news: one notification, not two)
+                from . import notify
+                self._device("routine", i18n.say(lang, "The routine check"),
+                             i18n.say(lang, "The routine check failed.") if failed else
+                             notify.found_text(counts, lang) if found else i18n.say(lang, "The routine check found nothing new."))
         elif kind == "finished" and what.get("task") not in ("list-files",):
-            alerts.send(self.cfg, "tasks", alerts.task_text(what), title="A task finished")
+            alerts.send(self.cfg, "tasks", alerts.task_text(what), title=alerts.task_title(what),
+                        fields={"event": "task", "task": what.get("task"), "outcome": what.get("outcome") or "done"})
+            self._device("tasks", *alerts.task_device(what, lang))
+
+    def _new_version(self, version: str) -> None:
+        """A new version of Hoard is out: news, as you chose (issue #230), through Apprise and on this device (#457)."""
+        alerts.send(self.cfg, "other", f"**Hoard {version}** is available. Open Hoard to update.", title=f"Hoard {version} is available",
+                    link=f"{alerts.HOARD_URL}/releases", fields={"event": "version", "version": version})
+        lang = i18n.language(self.cfg, self.accept_language)
+        self._device("other", i18n.say(lang, "Hoard {0} is available", version), i18n.say(lang, "Open Hoard to update."))
 
     def index(self, rescan: bool = False, stale_ok: bool = False) -> dict:
         """What's on disk, rebuilt from the records on the first call, after a download, and on every rescan.

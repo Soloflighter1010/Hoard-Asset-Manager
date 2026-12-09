@@ -3,6 +3,7 @@ import json
 import os
 import tempfile
 import threading
+import time
 import unittest
 from tests.isolation import IsolatedTestCase
 from pathlib import Path
@@ -716,6 +717,39 @@ class Tab(IsolatedTestCase):
         except urllib.error.HTTPError as e:
             return {"status": e.code, **json.loads(e.read() or b"{}")}
 
+    def test_show_product_tags(self):
+        """Issue #469: Show product tags, in an open set: each tile with its tags (yours and its creator's; a product
+        you don't have, the creator's the set remembers), kept as you leave it; off, the tiles as they were."""
+        from playwright.sync_api import sync_playwright
+        with self.srv.lib.lock:
+            self.srv.lib.data["items"][0]["store_tags"] = ["fox", "avatar"]
+        made = self.api("/api/sets", {"action": "import", "code": sets.share_code({"name": "Tagged", "items": [RUSK, "booth:hat"], "products": {
+            RUSK: {"store": "booth", "name": "Rusk", "creator": "Kitsu", "url": "https://booth.pm/ja/items/1"},
+            "booth:hat": {"store": "booth", "name": "Big Hat", "creator": "Mochi", "url": "https://booth.pm/ja/items/9",
+                          "store_tags": ["hat", "winter"]}}})[0]})["made"]
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch()
+            page = browser.new_page(viewport={"width": 1400, "height": 900})
+            errors = []
+            page.on("pageerror", lambda e: errors.append(str(e)))
+            page.goto(self.srv.entry_url().replace("/#", f"/#store=Sets&set={made}&"))
+            box = page.locator("#setView [data-settags]")
+            box.wait_for()
+            self.assertEqual(page.locator(".tile-tags").count(), 0, "off to begin with")
+            box.check()
+            page.locator(".slot .tile-tags").first.wait_for()
+            tags = lambda name: page.locator(".slot", has_text=name).locator(".tile-tags span").all_inner_texts()  # noqa: E731
+            self.assertEqual(tags("Rusk"), ["fox", "avatar"])
+            self.assertEqual(tags("Big Hat"), ["hat", "winter"])
+            page.wait_for_timeout(600)   # (kept a moment after, with the pages' other choices)
+            page.reload()
+            page.locator(".slot .tile-tags").first.wait_for()
+            self.assertTrue(page.locator("#setView [data-settags]").is_checked(), "kept")
+            page.locator("#setView [data-settags]").uncheck()
+            page.wait_for_function("() => !document.querySelector('.tile-tags')")
+            browser.close()
+        self.assertEqual(errors, [])
+
     def test_json_file_api_round_trip(self):
         from hoard import server
         made = self.api("/api/sets", {"action": "create", "name": "From file", "items": [RUSK]})["made"]
@@ -735,6 +769,7 @@ class Tab(IsolatedTestCase):
         self.assertTrue(from_disk["ok"])
         imported = self.api("/api/sets", {"action": "import-json", "file": exported["file"]})
         self.assertTrue(imported["ok"])
+        self.assertEqual(imported["imported"], {"name": "From file", "items": 1, "left_out": 0}, "what came in (#470)")
         self.assertNotEqual(imported["made"], made)
         self.assertEqual(self.api("/api/sets", {"action": "import-json", "file": {}})["status"], 400)
         # with every name taken, it's refused, and nothing is written over
@@ -782,10 +817,11 @@ class Tab(IsolatedTestCase):
                                   ["Broken.json", json.dumps({"format": "hoard-set", "version": 1, "set": {"name": "B", "items": [42]}}),
                                    "application/json"],
                                   ["Booth.html", "<html><body>not a library</body></html>", "text/html"]], "#grid"])
-            # what came in and what was refused, said together (one never hides the other)
-            page.locator("#toast", has_text="Imported 2 sets and wishlists.").wait_for()
-            self.assertIn("Broken.json: That JSON file contains too many products or invalid product keys.",
-                          page.locator("#toast").inner_text())
+            # what came in and what was refused, said together in how it went (one never hides the other: #470)
+            card = page.locator(".hoard-progress section", has_text="Imported 2 sets and wishlists.")
+            card.wait_for()
+            self.assertIn("Broken.json: That JSON file contains too many products or invalid product keys.", card.inner_text())
+            self.assertIn("warn", card.get_attribute("class"), "with one left out, it stays until it's closed")
             page.wait_for_function("() => document.title === 'Hoard: Sets'")
             names = [s["name"] for s in self.api("/api/sets")["sets"]]
             self.assertEqual(sorted(names), ["Fox outfit", "Fox outfit", "Wanted"], "both came in, as new ones")
@@ -793,15 +829,68 @@ class Tab(IsolatedTestCase):
             page.locator("#impProblems", has_text="1 file isn't a saved page").wait_for()   # (settings.json, left alone)
             self.assertEqual([f["filename"] for f in imported[0]["files"]], ["Booth.html"], "only the page went to be imported")
             page.click("#impClose")
-            # in Downloads: the set comes in; anything else is left alone, and it says where saved pages go
+            # in Downloads: the set comes in; a saved page is left alone, and it says where saved pages go (files of
+            # your own, with no saved page among them, are offered to Local: tests/test_dropped.py)
             page.click("nav.apptabs a[href='/downloads']")
             page.wait_for_function("() => document.title === 'Hoard: Downloads'")
             page.evaluate(drop, [[["Fox outfit.json", json.dumps(fox), "application/json"],
-                                  ["photo.png", "x", "image/png"]], "main"])
-            page.locator("#toast", has_text="Saved store pages are imported in the Library").wait_for()
-            self.assertIn("Imported Fox outfit.", page.locator("#toast").inner_text(), "with what came in")
+                                  ["Booth.html", "<html></html>", "text/html"]], "main"])
+            card = page.locator(".hoard-progress section", has_text="Imported Fox outfit.")
+            card.wait_for()
+            self.assertIn("Saved store pages are imported in the Library", card.inner_text(), "with what came in")
             self.assertEqual(len(self.api("/api/sets")["sets"]), 4)
             self.assertEqual(len(imported), 1, "Downloads imports no pages")
+            self.assertEqual(errors, [])
+            browser.close()
+
+    def test_how_adding_a_shared_set_is_going(self):
+        """Issue #470: adding a shared set shows at once in a card: what it's doing, then how it went (how many came
+        in, any left out because they couldn't be read), or why it couldn't be, and the card always ends."""
+        from playwright.sync_api import sync_playwright
+        mixed = packed({"v": 1, "n": "Mixed bag", "i": [
+            ["booth", "1", "Rusk", "Kitsu", "https://booth.pm/ja/items/1", "", 0],
+            ["booth", "9", "Tail", "Kitsu", "https://booth.pm/ja/items/9", "", 0],
+            ["nowhere", "2", "Mystery", "Who", "https://example.com/2", "", 0], "not a row"]})
+        self.assertEqual(sets.from_code(mixed)["left_out"], 2)
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch()
+            page = browser.new_page(viewport={"width": 1280, "height": 900})
+            errors = []
+            page.on("pageerror", lambda e: errors.append(str(e)))
+            page.goto(self.srv.entry_url())
+            page.click('#storeSeg [data-store="Sets"]')
+            page.locator('#setView [data-setx="import"]').wait_for()
+            # the server's answer held back: the card is there before it, saying what it's doing
+            held = []
+            page.route("**/api/sets", lambda route: held.append(route) if route.request.method == "POST" else route.continue_())
+            page.click('#setView [data-setx="import"]')
+            page.fill("dialog[open] #askName", mixed)
+            page.keyboard.press("Enter")
+            card = page.locator(".hoard-progress section").last
+            card.locator("progress").wait_for()
+            while not held:
+                page.wait_for_timeout(50)
+            self.assertIn("Reading the set, and adding its products...", card.inner_text())
+            held[0].continue_()
+            page.unroute("**/api/sets")
+            card.filter(has_text="Added the shared set.").wait_for()
+            said = card.inner_text()
+            self.assertIn("Mixed bag: 2 products.", said)
+            self.assertIn("2 products couldn't be read, so they were left out.", said)
+            self.assertIn("warn", card.get_attribute("class"))
+            self.assertEqual(card.locator("progress").count(), 0, "it ended")
+            page.locator("#setView h2", has_text="Mixed bag").wait_for()
+            card.locator(".hp-x").click()
+            card.wait_for(state="detached")
+            # one that can't be added says why, and ends
+            page.click('#setView [data-setx="back"]')
+            page.click('#setView [data-setx="import"]')
+            page.fill("dialog[open] #askName", "H1.not-a-real-code")
+            page.keyboard.press("Enter")
+            failed = page.locator(".hoard-progress section.error")
+            failed.wait_for()
+            self.assertIn("That set code is damaged, or cut short", failed.inner_text())
+            self.assertEqual(failed.get_attribute("role"), "alert")
             self.assertEqual(errors, [])
             browser.close()
 
@@ -909,23 +998,21 @@ class Tab(IsolatedTestCase):
         self.assertEqual(sets.SetStore().load()["sets"][0]["photos"], ["https://i.imgur.com/fOJAk3L.jpeg"], "unchanged")
 
     def test_mix_and_match(self):
-        """Issue #156: an avatar from the Avatar tags and one product from each Clothing tag, only clothes that share a
-        tag with the avatar when asked; a kept pick stays (and isn't picked again for another slot), and the picks
-        make a set."""
+        """Issues #156, #440: by each product's type, an avatar, then a pick of clothing, hair and an accessory; only
+        what shares a tag with the avatar when asked (all of a kind, when none of it does); a kept pick stays, and the
+        picks make a set."""
         from playwright.sync_api import sync_playwright
         from hoard import library
-        names = {"4": "Rusk Cap", "5": "Rusk Cap and Tee", "6": "Plain Tee", "7": "Other Avatar"}
+        names = {"4": "Rusk Cap", "5": "Rusk Cap and Tee", "6": "Plain Tee", "7": "Other Avatar", "8": "Fluffy Hair"}
         with self.srv.lib.lock:
             self.srv.lib.data["items"] += [library.item("booth", k, name=n, creator="Mochi", url=f"https://booth.pm/ja/items/{k}")
                                            for k, n in names.items()]
         key = {n: tag_key("Booth", n) for n in ["Rusk", "Hoodie for Rusk", *names.values()]}
-        for keys, add in (([key["Rusk"], key["Other Avatar"]], ["avatars"]), ([key["Rusk"]], ["rusk"]),
-                          ([key["Hoodie for Rusk"], key["Rusk Cap and Tee"], key["Plain Tee"]], ["tops"]),
-                          ([key["Rusk Cap"], key["Rusk Cap and Tee"]], ["hats"]),
-                          ([key["Hoodie for Rusk"], key["Rusk Cap"], key["Rusk Cap and Tee"]], ["rusk"])):
-            self.assertEqual(self.api("/api/tags", {"action": "assign", "keys": keys, "add": add}).get("ok"), True)
-        for name, kind in (("avatars", "avatar"), ("tops", "clothing"), ("hats", "clothing")):
-            self.assertEqual(self.api("/api/tags", {"action": "type", "name": name, "type": kind}).get("ok"), True)
+        for kind, these in (("avatar", ["Rusk", "Other Avatar"]), ("clothing", ["Hoodie for Rusk", "Rusk Cap and Tee", "Plain Tee"]),
+                            ("accessory", ["Rusk Cap"]), ("hair", ["Fluffy Hair"])):
+            self.assertEqual(self.api("/api/tags", {"action": "set-type", "keys": [key[n] for n in these], "type": kind}).get("ok"), True)
+        rusk = [key[n] for n in ("Rusk", "Hoodie for Rusk", "Rusk Cap", "Rusk Cap and Tee")]
+        self.assertEqual(self.api("/api/tags", {"action": "assign", "keys": rusk, "add": ["rusk"]}).get("ok"), True)
         with sync_playwright() as pw:
             browser = pw.chromium.launch()
             page = browser.new_page(viewport={"width": 1280, "height": 900})
@@ -934,47 +1021,63 @@ class Tab(IsolatedTestCase):
             page.goto(self.srv.entry_url())
             page.wait_for_function("() => localStorage.getItem('hoard-key')")
             page.locator("#grid .slot").first.wait_for()
-            picks = page.evaluate("""() => {   // the rules, with the dice fixed
-                const avatar = T.all().find(a => a.name === 'Rusk'), both = T.all().find(a => a.name === 'Rusk Cap and Tee');
-                const hats = T.all().filter(a => a.name.startsWith('Rusk Cap')).map(a => a.name);
-                const rnd = Math.random; Math.random = () => hats[0] === both.name ? 0 : 0.99;   // the kept one, were it allowed
-                MIX.fit = true; MIX.held = new Set(['tops']);
-                MIX.picks = [{ slot: '', item: avatar }, { slot: 'tops', label: 'tops', item: both }];
-                mixRoll();
-                const kept = MIX.picks.map(p => [p.slot, p.item.name]);
-                MIX.held = new Set(); MIX.fit = false; mixRoll();
-                const loose = MIX.picks.map(p => p.slot);
-                Math.random = rnd;
-                return { kept, loose };
+            rules = page.evaluate("""() => {   // the rules, with the dice fixed
+                const pools = HoardUI.mix.pools(T.all().filter(a => a.tag_key)), named = n => T.all().find(a => a.name === n);
+                const names = r => r.picks.map(p => [p.slot, p.item.name]);
+                const fit = HoardUI.mix.roll(pools, { picks: [{ slot: 'avatar', item: named('Rusk') }], held: ['avatar'] }, () => 0.99);
+                const kept = HoardUI.mix.roll(pools, { picks: fit.picks, held: ['avatar', 'clothing'] }, () => 0);
+                const loose = HoardUI.mix.roll(pools, { picks: fit.picks, held: ['avatar'], fit: false }, () => 0.99);
+                return { avatars: pools.avatars.map(a => a.name).sort(), slots: pools.slots.map(s => s.type),
+                         fit: names(fit), unfit: fit.unfit, kept: names(kept), loose: names(loose), none: HoardUI.mix.pools([]) };
             }""")
-            slots = dict(picks["kept"])
-            self.assertEqual(slots["tops"], "Rusk Cap and Tee", "a kept pick stays")
-            self.assertEqual(slots["hats"], "Rusk Cap", "and isn't picked again for another slot")
-            self.assertNotIn(slots[""], ("Rusk Cap", "Rusk Cap and Tee"))
-            self.assertEqual(picks["loose"], ["", "hats", "tops"], "an avatar, then a pick from each Clothing tag")
+            self.assertEqual(rules["avatars"], ["Other Avatar", "Rusk"], "by type: what's tagged avatar says nothing")
+            self.assertEqual(rules["slots"], ["clothing", "hair", "accessory"])
+            fit = dict(rules["fit"])
+            self.assertEqual(list(fit), ["avatar", "clothing", "hair", "accessory"])
+            self.assertIn(fit["clothing"], ("Hoodie for Rusk", "Rusk Cap and Tee"), "only clothes that share a tag with Rusk")
+            self.assertEqual((fit["accessory"], fit["hair"], rules["unfit"]), ("Rusk Cap", "Fluffy Hair", ["hair"]),
+                             "no hair shares one: from all of it, and said")
+            self.assertEqual(dict(rules["kept"])["clothing"], fit["clothing"], "a kept pick stays")
+            self.assertEqual(dict(rules["loose"])["clothing"], "Plain Tee", "from all of them")
+            self.assertEqual(rules["none"], {"avatars": [], "slots": []})
             # on the page: the Sets tab's Mix and match, a pick kept, the rest picked again, a set made of them
             page.click('#storeSeg [data-store="Sets"]')
             page.locator("[data-setx=mix]").click()
             dlg = page.locator("dialog.mixdlg[open]")
             dlg.wait_for()
-            self.assertEqual(dlg.locator(".mixlist li").count(), 3)
-            self.assertEqual(dlg.locator(".mixlist small").all_inner_texts(), ["Avatar", "hats", "tops"])
+            self.assertEqual(dlg.locator(".mixlist small").all_inner_texts(), ["Avatar", "Clothing", "Hair", "Accessory"])
             avatar = dlg.locator(".mixlist .mixtext b").first.inner_text()
             self.assertIn(avatar, ("Rusk", "Other Avatar"))
-            dlg.locator('[data-mixhold=""]').check()
+            dlg.locator('[data-mixhold="avatar"]').check()
             for _ in range(4):
                 dlg.locator("[data-mix=again]").click()
                 self.assertEqual(dlg.locator(".mixlist .mixtext b").first.inner_text(), avatar, "the kept avatar stays")
+            dlg.locator("#mixFit").uncheck()
+            self.assertEqual(dlg.locator(".hint").count(), 0, "everything to pick from")
             chosen = dlg.locator(".mixlist .mixtext b").all_inner_texts()
-            self.assertEqual(len(set(chosen)), 3, "three different products")
+            self.assertEqual(len(set(chosen)), 4, "four different products")
             dlg.locator("button[value=yes]").click()
             page.fill("dialog[open] #askName", "Mixed")
             page.keyboard.press("Enter")
-            page.get_by_text("Made the set Mixed, with 3 products in it.").wait_for()
+            page.get_by_text("Made the set Mixed, with 4 products in it.").wait_for()
             self.assertEqual(errors, [])
             browser.close()
         [s] = sets.SetStore().load()["sets"]
         self.assertEqual((s["name"], sorted(s["items"])), ("Mixed", sorted(key[n] for n in chosen)))
+
+    def test_tag_kinds_from_before_become_types(self):
+        """Issue #440: the first time the Library's read, each kind your tags had becomes the type of the products
+        that have them (by hand or by a tag's word), where you hadn't set one; the kinds are gone from the tag manager."""
+        from hoard import storage, tags as tagmod
+        rusk, hoodie = tag_key("Booth", "Rusk"), tag_key("Booth", "Hoodie for Rusk")
+        storage.write_document(tagmod.tags_file(), json.dumps({"version": 1, "items": {rusk: ["bases"]}, "types": {},
+            "tags": {"bases": {"match": None, "type": "avatar"}, "tops": {"match": "hoodie", "type": "clothing"}}}))
+        listed = {i["name"]: (i["type"], i["type_from"]) for i in self.api("/api/library")["items"]}
+        self.assertEqual((listed["Rusk"], listed["Hoodie for Rusk"]), (("avatar", "yours"), ("clothing", "yours")))
+        data = tagmod.TagStore().load()
+        self.assertEqual(data["types"], {rusk: "avatar", hoodie: "clothing"})
+        self.assertEqual(data["tags"], {"bases": {"match": None}, "tops": {"match": "hoodie"}})
+        self.assertNotIn("type", self.api("/api/assets")["tagset"]["tags"][0])
 
     def test_make_share_and_add_a_set(self):
         from playwright.sync_api import sync_playwright
@@ -1098,6 +1201,55 @@ class Tab(IsolatedTestCase):
             self.assertEqual(errors, [])
             browser.close()
         self.assertEqual(sets.SetStore().load()["sets"], [], "both deleted, from the menu")
+
+    def test_prices_and_tags_shared(self):
+        """Issues #468 and #469: a shared set carries each product's price when it was shared and its creator's own tags
+        (never yours, at most 8, each once); the set viewer shows the price as that, Free for a free one and nothing for
+        one without, and the tags only when Show product tags is on (and the box only when there are any). A code
+        from before them reads as it did."""
+        from playwright.sync_api import sync_playwright
+        from hoard.tags import TagStore
+        TagStore().change({"action": "assign", "keys": [RUSK], "add": ["my-private-tag"]})   # (yours: never shared)
+        site = Path(__file__).resolve().parent.parent / "site"
+        code = sets.share_code({"name": "Wants", "items": [RUSK, "booth:hat", "gumroad:tail"], "products": {
+            RUSK: {"store": "booth", "name": "Rusk", "creator": "Kitsu", "url": "https://booth.pm/ja/items/1",
+                   "price": {"text": "¥2,500", "amount": 2500, "currency": "JPY"},
+                   "store_tags": ["avatar", "fox", "avatar", *[f"tag{n}" for n in range(12)]]},
+            "booth:hat": {"store": "booth", "name": "Hat", "price": {"text": "Free", "amount": 0, "currency": ""}},
+            "gumroad:tail": {"store": "gumroad", "name": "Tail", "creator": "Fox", "url": "https://fox.gumroad.com/l/tail"}}})[0]
+        got = sets.from_code(code)["products"]
+        self.assertEqual(got[RUSK]["store_tags"], ["avatar", "fox", "tag0", "tag1", "tag2", "tag3", "tag4", "tag5"])
+        self.assertEqual((got[RUSK]["price"]["amount"], got["booth:hat"]["price"]["amount"]), (2500.0, 0.0))
+        self.assertNotIn("price", got["gumroad:tail"])
+        self.assertNotIn("my-private-tag", json.dumps(got))
+        old = sets.share_code({"name": "Old", "items": ["booth:hat"], "products": {"booth:hat": {"store": "booth", "name": "Hat"}}})[0]
+
+        def serve(route):
+            """The website, served from site/; no picture is asked for here."""
+            url = route.request.url
+            name = url.split("hoard.furryup.link/", 1)[-1].split("#")[0].split("?")[0]
+            kind = {"html": "text/html", "js": "text/javascript", "css": "text/css"}.get(name.rsplit(".", 1)[-1], "application/octet-stream")
+            return route.fulfill(path=str(site / name), content_type=kind) if (site / name).is_file() else route.fulfill(status=404)
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch()
+            page = browser.new_page()
+            page.route("**/*", serve)
+            page.goto(sets.share_link(code))
+            page.locator("#setView").wait_for()
+            self.assertEqual(page.locator(".sv-item .sv-price").all_inner_texts(), ["¥2,500 when shared", "Free when shared"])
+            self.assertIn("when the set was shared", page.locator(".sv-item .sv-price").first.get_attribute("title"))
+            box = page.locator("#setTagsShow")
+            self.assertTrue(box.is_visible())
+            self.assertFalse(page.locator(".sv-tags").first.is_visible(), "a compact list to begin with")
+            box.check()
+            self.assertEqual(page.locator(".sv-tags").first.locator("li").all_inner_texts()[:2], ["avatar", "fox"])
+            self.assertEqual(page.locator(".sv-tags").count(), 1, "only a product with tags has them")
+            page.goto("https://hoard.furryup.link/blank.html")
+            page.goto(sets.share_link(old))
+            page.locator("#setView").wait_for()
+            self.assertTrue(page.locator(".sv-tagsshow").is_hidden(), "no tags in the set: no box")
+            self.assertEqual(page.locator(".sv-price").count(), 0, "an older link: no prices")
+            browser.close()
 
     def test_the_viewer(self):
         """The set viewer (site/set.html), with its pictures served here: no network, no Hoard."""
@@ -1264,8 +1416,10 @@ class PricesOfASet(IsolatedTestCase):
                              "a wishlist's prices come from reading the wishlist")
             self.assertEqual(self.call("POST", "/api/sets/prices", {"id": "nope"}), (200, {"started": False}))
             self.assertEqual(len(read), 2)
-        self.assertNotIn("price", json.dumps(sets.from_code(sets.share_code(store.load()["sets"][0])[0])),
-                         "what's shared still carries no prices")
+        # shared, each read price goes with it, as what it cost when it was shared (issue #468: the set's page says so)
+        shared = sets.from_code(sets.share_code(store.load()["sets"][0])[0])["products"]
+        self.assertEqual({k: p.get("price") for k, p in shared.items()},
+                         {"booth:rusk": {"text": "¥500", "amount": 500.0, "currency": "JPY"}, "booth:hoodieforrusk": None})
 
     def test_what_a_set_made_on_the_website_lacks_is_filled_in(self):
         """Issue #379: a set made on the website has only what its links say. Reading its prices fills in a product's
@@ -1277,9 +1431,14 @@ class PricesOfASet(IsolatedTestCase):
                          HOODIE: {"store": "booth", "name": "Hoodie for Rusk", "creator": "Typed by its maker",
                                   "url": "https://booth.pm/ja/items/222"}}}]}))
         found = {"price": {"text": "¥500", "amount": 500, "currency": "JPY"}, "thumbnail": BOOTH_PIC, "creator": "Kitsu"}
+        kept = []
+        # (the picture its page gave is kept for offline use, issue #471: fetched here by a stand-in, never from the
+        # store's image host, which a test mustn't wait on)
         with mock.patch("hoard.wishlists.from_product_page", lambda link, fetch: found), mock.patch("hoard.common.pause", lambda s: None), \
-                mock.patch.object(self.srv, "start_beside", lambda name, target, *a: target(*a)):
+                mock.patch.object(self.srv, "start_beside", lambda name, target, *a: target(*a)), \
+                mock.patch("hoard.library.fetch_picture", lambda url, *a, **k: kept.append(url)):
             self.assertEqual(self.call("POST", "/api/sets/prices", {"id": "a1"}), (200, {"started": True}))
+        self.assertIn(BOOTH_PIC, kept, "its picture, kept for offline use")
         products = store.load()["sets"][0]["products"]
         self.assertEqual((products[RUSK]["creator"], products[RUSK]["thumbnail"]), ("Kitsu", BOOTH_PIC))
         self.assertEqual(products[HOODIE]["creator"], "Typed by its maker", "what it had is kept")

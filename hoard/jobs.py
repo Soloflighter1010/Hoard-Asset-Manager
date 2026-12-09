@@ -5,6 +5,7 @@ from . import storage
 
 import contextlib
 import json
+import re
 import sys
 import threading
 import time
@@ -39,7 +40,9 @@ def forget_deleted_signins(cfg: dict, lib: Library) -> list[str]:
     """A store whose sign-in folder was deleted (by hand, from Hoard's app data) is signed out, so its list goes
     too, as when you choose Sign out: whoever signs in next never sees what that account owned (issue #31).
     Downloaded files stay. Only lists read from a signed-in store count: imported pages don't need a sign-in, and
-    neither does itch.io (an API key). Returns the stores whose lists were removed."""
+    neither does itch.io (an API key). A store Hoard no longer reaches (stores/policy.py) is never one: Hoard
+    deletes its sign-in itself (browser.forget_retired_signins), and what you have from it stays, as Sign out
+    leaves it (5.2.1 removed Jinxxy's list here, on the start after). Returns the stores whose lists were removed."""
     try:
         if old_signins_waiting(cfg):   # an older version's shared sign-in, not split up yet: they may be in there
             return []
@@ -50,7 +53,7 @@ def forget_deleted_signins(cfg: dict, lib: Library) -> list[str]:
             print(f"The sign-ins folder ({signins_root(cfg)}) isn't there (a drive not plugged in?), so Hoard left "
                   "your stores' lists as they are.", flush=True)
             return []
-        folders = {store: profile_dir(cfg, store) for store in STORES if store not in NO_BROWSER}
+        folders = {store: profile_dir(cfg, store) for store in STORES if store not in NO_BROWSER and policy.online(store)}
     except (SigninsUnprotected, OSError):
         return []
     forgot = []
@@ -221,6 +224,11 @@ TASK_NAMES = {"refresh": "Refresh", "quick-refresh": "Quick refresh", "sync": "S
 MAX_QUEUE = 50       # jobs waiting at once
 MAX_HISTORY = 60     # finished jobs kept in the Tasks tab (tasks.json)
 MAX_TRAIL = 400      # lines kept of each job's progress
+# Issue #475: a task's own count, in what it says ("Booth: item 7 of 40", "Product pages, 3 of 12"), and how long
+# it's gone at before it's said how long is left (PACE_AFTER seconds, PACE_SEEN steps of it). With nothing counted for
+# PACE_STILL seconds (or four steps' time), it's waiting (a store slowing Hoard down, a big file): its message says why.
+COUNTED = re.compile(r"(\d[\d,]*) of (\d[\d,]*)")
+PACE_AFTER, PACE_SEEN, PACE_STILL = 3.0, 2, 30.0
 FORCE_AFTER = 20.0   # seconds after Stop before a store browser that stopped answering is ended
 WATCH_INTERVAL = 15.0  # scheduler cadence; one cheap progress check, never a polling thread
 STUCK_AFTER = 300.0  # seconds without any progress before a job's whereabouts are written to Hoard's log
@@ -382,7 +390,7 @@ class Jobs:
         self.on_download_done = on_download_done or (lambda: None)
         self.find_choices = None   # how many new products and updates there are to download (the server sets it)
         self.project_runner = None   # Projects' work (hoard/vpm/api.py: the server sets it)
-        self.on_found = None   # the routine check found more to download than before: Hoard's app tells you (hoard/notify.py)
+        self.on_found = None   # the routine check found more to download than before (told as news: _news("found"), #457)
         self.on_news = None    # (kind, what): news for notifications through Apprise (issue #230: hoard/alerts.py)
         self._spec: dict | None = None   # what the running job was started with, to start an automatic one again
         self._made_way = False   # the running automatic job was stopped for one of yours (issue #110)
@@ -393,11 +401,13 @@ class Jobs:
         self.pending_link: str | None = None   # a sign-in link from an email, for the open sign-in window
         self.state = {"running": False, "task": None, "store": None, "message": "", "error": None,
                       "log": [], "report": None, "sync": False, "scheduled": False, "diagnostic": None,
-                      "queue": [], "job_id": None, "transfer": None, "partial": None}
+                      "queue": [], "job_id": None, "transfer": None, "partial": None, "pace": None}
         self._queue: list[dict] = []        # jobs waiting their turn, oldest first
         self._qlock = threading.Lock()      # the queue, and taking the runner from it
         self._current: dict | None = None
         self._trail: list[str] = []         # the running job's progress, line by line
+        self._pace: dict | None = None      # the running job's count, as pace() last saw it (issue #475)
+        self._pace_lock = threading.Lock()  # (pace() is asked by each page's requests, at once)
         self._job_thread: int | None = None   # the running job's thread, to say where it is when it's stuck
         self._moved = time.monotonic()      # when the running job last said anything
         self._ids = 0
@@ -874,12 +884,51 @@ class Jobs:
         with self._qlock:
             return {k for q in self._queue if q.get("task") == task for k in (q.get("keys") or ())}
 
+    def pace(self) -> dict | None:
+        """Issue #475: how far the running task has got by its own count (its message's "7 of 40"), and about how long
+        that count has left, from how fast it has gone since the count began: {"done", "total", "left" (seconds, or
+        None: not known yet, or while it waits), "waiting" (nothing counted for a while)}. Worked out whenever the page
+        asks how the task is going (and kept in its state as "pace"), so it follows every way a task says how far it
+        has got. A new count (another store, another step, another total) starts again; a count that's finished,
+        followed by something without one, is over. None with no count, and once the task has ended."""
+        with self._pace_lock:
+            return self._paced()
+
+    def _paced(self) -> dict | None:
+        """pace(), with its lock held."""
+        now, said = time.monotonic(), str(self.state.get("message") or "")
+        if not self.state.get("running"):
+            self._pace = self.state["pace"] = None
+            return None
+        m, p = COUNTED.search(said), self._pace
+        if m:
+            n, total = int(m.group(1).replace(",", "")), int(m.group(2).replace(",", ""))
+            step = (said[:m.start()].strip(), total, (self._current or {}).get("id"))
+            if not p or p["step"] != step or n < p["n"] or n > total:
+                p = self._pace = {"step": step, "n0": n, "t0": now, "n": n, "t": now, "total": total}
+            elif n != p["n"]:
+                p["n"], p["t"] = n, now
+        elif p and (p["n"] >= p["total"] or p["step"][2] != (self._current or {}).get("id")):
+            p = self._pace = None   # (that count is done: what's said now is the next thing)
+        if not p:
+            self.state["pace"] = None
+            return None
+        done, spent, since = p["n"] - p["n0"], p["t"] - p["t0"], now - p["t"]
+        per = spent / done if done > 0 else None
+        waiting = since > max(PACE_STILL, 4 * (per or 0))
+        left = None
+        if per is not None and done >= PACE_SEEN and spent >= PACE_AFTER and not waiting:
+            left = round(max(0.0, (p["total"] - p["n"]) * per - since))
+        self.state["pace"] = {"done": p["n"], "total": p["total"], "left": left, "waiting": waiting}
+        return self.state["pace"]
+
     def tasks(self) -> dict:
         """The Tasks tab: what's running (with its progress so far), what's waiting, and what finished, newest
         first."""
         current = None
         if self.state.get("running") and self._current:
             current = {**self._current, "message": self.state.get("message") or "", "transfer": self.state.get("transfer"),
+                       "pace": self.pace(),
                        "log": (self._trail + [x for x in (self.state.get("log") or []) if x not in self._trail])[-MAX_TRAIL:]}
         return {"current": current, "queue": list(self.state["queue"]), "history": list(reversed(self.history))}
 
@@ -1054,6 +1103,8 @@ class Jobs:
         self._set(task="add-local", message="Adding to Local")
         if what.get("depth"):
             return self._add_local_folders(what)
+        if what.get("dropped"):
+            return self._add_dropped(what["dropped"])
         try:
             rec = local.add(self.cfg, root_dir(self.cfg), what.get("path", ""), what.get("name", ""), what.get("creator", ""),
                             what.get("note", ""), bool(what.get("copy", True)), progress=self._quietly)
@@ -1120,6 +1171,48 @@ class Jobs:
             message += f" Couldn't be brought in: {'; '.join(done['refused'][:5])}" + (
                 f" and {len(done['refused']) - 5} more." if len(done["refused"]) > 5 else ".")
         self._set(message=message, partial=bool(done["refused"]) or None)
+
+    def _add_dropped(self, files: list) -> None:
+        """Issue #456: files dropped on Hoard's window, as the page sent them in (hoard/dropped.py), each added to Local
+        as a product of its own. Only a file in Hoard's staging folder is ever moved (a task read back from the queue
+        file names no other). Stop leaves the rest out, and deletes what was sent of them."""
+        from pathlib import Path
+        from .config import root_dir
+        from .downloader import build_catalog
+        from . import dropped, local
+        root = root_dir(self.cfg)
+        files = [f for f in files if isinstance(f, dict)] if isinstance(files, list) else []
+        added, left = [], []
+        try:
+            for n, f in enumerate(files, 1):
+                staged, label = Path(str(f.get("path") or "")), str(f.get("file") or "")
+                if not dropped.is_staged(root, staged):
+                    left.append(f"{label}: it isn't there any more. Drop it again.")
+                    continue
+                if self.stop.is_set():
+                    staged.unlink(missing_ok=True)
+                    left.append(f"{label}: stopped before it was added.")
+                    continue
+                self._set(message=f"Adding {n} of {len(files)} to Local: {label}")
+                page = f.get("page")
+                page = (str(page[0]), str(page[1])) if isinstance(page, list) and len(page) == 2 else None
+                try:
+                    rec = local.add_dropped(self.cfg, root, staged, label, str(f.get("name") or ""),
+                                            str(f.get("creator") or ""), str(f.get("note") or ""), page=page, catalog=False)
+                    added.append(rec["name"])
+                except ValueError as e:
+                    left.append(str(e))
+        finally:
+            if added:
+                build_catalog(self.cfg, root)
+        said = (f"Added {added[0]} to Local." if len(added) == 1 else
+                f"Added {plural(len(added), 'file')} to Local." if added else "Nothing was added to Local.")
+        if left:
+            said += f" Left out {len(left)}: " + " ".join(left[:5]) + ("…" if len(left) > 5 else "")
+        self._counted(added=len(added), left_out=len(left))
+        self._set(message=said, log=[f"Left out {x}" for x in left][-200:], partial=bool(left) and bool(added) or None,
+                  **({"error": said} if left and not added else {}))
+        self.on_download_done()
 
     def _add_local_folders(self, what: dict) -> None:
         """Issue #109: each folder some levels down in a folder of folders, added to Local as a package of its own."""
@@ -1647,6 +1740,7 @@ class Jobs:
         done = SetStore().put_wishlists(got) if got else {"lists": 0, "cheaper": []}
         if stopped is not None:   # (kept: now it ends as stopped)
             raise stopped
+        self._keep_set_pictures(got)
         cheaper = done.get("cheaper") or []
         if cheaper:
             self._news("cheaper", {"count": len(cheaper), "items": done.get("cheaper_items") or []})   # (the news names 10)
@@ -1695,6 +1789,13 @@ class Jobs:
                         got.append(from_product_page(link, lambda url, hosts: browser_page(page, url, hosts, wait, said)))
                     except (LinkError, Blocked, PageLoadError) as e:   # (that page: the rest are still read)
                         failed.append(f"{link[:200]}: {e}")
+                    except Exception as e:   # (an error page, HTTP 404, or one that never loaded: issue #478. The
+                        # pages read before it are still added, and the rest are still read)
+                        if self._forced or self.stop.is_set():
+                            break
+                        gone = re.search(r"answered HTTP (404|410)\b", str(e))
+                        failed.append(f"{link[:200]}: " + ("the store says it isn't there (it may have been taken down)"
+                                                           if gone else str(e).splitlines()[0][:300] or type(e).__name__))
             finally:
                 ctx.close()
         if got and fill:
@@ -1702,6 +1803,7 @@ class Jobs:
             return
         if got:
             SetStore().add_products(sid, got)
+            self._keep_set_pictures(got, [sid])
         self._set(log=failed[-200:])
         added = f"Added {len(got)} {'product' if len(got) == 1 else 'products'}"
         if failed and not got:
@@ -1709,6 +1811,14 @@ class Jobs:
         else:
             self._set(message=added + (f"; {len(failed)} couldn't be read (see the log)" if failed else "."),
                       partial=bool(failed) or None)
+
+    def _keep_set_pictures(self, got, ids=None) -> None:
+        """Issue #471: once lists or products have come in (got), their pictures kept for offline use (sets.
+        cache_pictures), as a refresh keeps the library's, while Save images for offline use is on. Force stop leaves
+        the rest for next time."""
+        from .sets import cache_pictures
+        if got and self.cfg.get("offline_images", True) and not self._forced:
+            cache_pictures(ids, progress=lambda line: self._set(message=line), stop=lambda: self._forced)
 
     def _fill_local(self, folder: str, got: dict, label: str) -> None:
         """A Local product filled in from its page, read in Hoard's browser for its store (issue #416), as Fill in from
