@@ -1,12 +1,13 @@
 # Hoard's Svelte kit
 
-Issue #465 sets out how Hoard's Svelte parts use three libraries:
+Issue #465 sets out how Hoard's Svelte parts are built:
 
 - **[Bits UI](https://bits-ui.com)** gives the accessible controls: keyboard use, roles and focus.
 - **[shadcn-svelte](https://www.shadcn-svelte.com)** gives how those controls are put together: their parts and their
   names. Its components are copied into a project, not installed, and they're styled with Tailwind. Hoard has no
   Tailwind, so the kit keeps shadcn-svelte's parts and `data-slot` names and draws them in Hoard's own theme colours.
-- **[LayerChart](https://layerchart.com)** draws the charts.
+- **The charts are Hoard's own** (`ui/kit/charts`). [LayerChart](https://layerchart.com) was tried first, and it drew
+  the same charts, but it made the bundle more than five times as big (see What it costs).
 
 The first screen built this way is Disk space's **At a glance** (issue #447, `ui/SpaceOverview.svelte`). New screens
 reuse what's here, in the same way.
@@ -55,23 +56,39 @@ Give `Tabs.List` an `aria-label` that says what the tabs choose.
 These are the same colours as the sidebar's views (`library.html`, `.views`). A tab reads like the other choices on
 the page.
 
-## Charts: LayerChart
+## Charts: `ui/kit/charts`
 
-LayerChart's parts take their colours from a few CSS variables. Set them on the box around the charts, as
-`SpaceOverview.svelte`'s `.so` does. Set them on `.lc-tooltip-root` too, for a tooltip drawn outside that box:
+```svelte
+<script>
+  import { BarList, StepArea } from './kit/charts/index.js';
+</script>
 
-| LayerChart's variable | Hoard's colour | What it colours |
-|---|---|---|
-| `--color-primary` | `--gold` | the marks: bars, the line and its area (at 12%) |
-| `--color-surface-100` | `--ledge` | the tooltip's ground, and the halo around axis text |
-| `--color-surface-200` | `--stone` | |
-| `--color-surface-300` | `--seam` | |
-| `--color-surface-content` | `--bone` | the text; the gridlines and the band under the pointer, mixed down to 10% and 5% |
+<BarList rows={[{ key: 'unity', name: 'Unity packages', value: 4194304 }]} format={sizeText} />
+<StepArea points={[{ date, value }, …]} format={sizeText} when={d => d.toLocaleDateString()} by="month" />
+```
 
-On top of these, `SpaceOverview.svelte` colours:
-- the axis names in `--dust`;
-- the value at each bar's end in `--bone`;
-- the drives' bars: Hoard's share in `--gold`, everything else in `--dust`, the free room in `--stone`.
+- **`BarList`** ranks things by size: one row each, biggest first, with the name before the bar and the value at its
+  end. It's an HTML list, not a drawing. Its names and values are text, so a screen reader reads them, the page's
+  search finds them, and a translator translates them (`translate="no"` on it keeps names such as stores' and
+  creators' as they are). Only the bars' lengths are drawn.
+- **`StepArea`** shows a total over time, as a step line over its area, in SVG. It's as wide as its box. The left axis
+  has round sizes in the binary units Hoard writes sizes in (1, 2, 2.5 or 5 times a power of ten of KB, MB or GB). The
+  bottom axis has the starts of days or months (`by`), about one per 80px. Under the pointer, a dashed line and a dot
+  mark the point, and a tooltip gives its date and value. The drawing is `aria-hidden`, so put every value in a table
+  beside it.
+
+| Part | Colour |
+|---|---|
+| A bar (`.hk-bar`), the line (`.hk-step-line`), the point under the pointer (ringed in `--ledge`) | `--gold` |
+| The area under the line (`.hk-step-fill`) | `--gold` at 12% |
+| A bar's value (`.hk-bar-value`), the tooltip's value | `--bone` |
+| A bar's name (`.hk-bar-name`), the axes' text (`.hk-step-tick`), the tooltip's date | `--dust` |
+| The gridlines (`.hk-step-grid`) | `--seam`, 1px |
+| The row under the pointer; the tooltip's ground | `--stone` |
+| Forced colours (Windows contrast themes) | the bars, the line and its area in `Highlight` |
+
+`SpaceOverview.svelte` also colours the drives' bars: Hoard's share in `--gold`, everything else in `--dust`, and the
+free room in `--stone`.
 
 Every theme sets each of these colours, in light and in dark. `tests/test_themes.py` checks their contrast.
 `tests/test_space_glance.py` checks that the charts take them in every theme, mode and style.
@@ -81,32 +98,26 @@ What the charts follow:
   one series needs a legend.
 - **Ranked bars, biggest first,** at most 8 of them. The rest are summed in a line under the chart.
 - **Each bar says its value at its end,** so the bar charts have no value axis.
-- **Bars have no outline.** They are at most about 20px thick, with 4px corners at the end away from the axis.
+- **Bars have no outline.** They are 18px thick, with 4px corners at the end away from the names.
 - **Growth is a step line.** A total holds until the next download arrives.
-- **Every value is also in a table** (The figures), under its chart. The chart itself is `aria-hidden`.
+- **Every value is also in a table** (The figures), under its chart.
 - **The tooltip shows what's under the pointer.** Nothing is only in the tooltip.
-
-### Layers
-
-LayerChart puts its styles in the CSS layers `base` and `components`. Their order is declared once, at the top of
-`hoard/web/looks.css`. That sheet is on in both of the page's views, and the declaration comes before any of
-LayerChart's styles. If the order is declared anywhere else, the gridlines and the hover band come out in full text
-colour.
 
 ## What it costs
 
-LayerChart brings d3's scales, shapes and geography with it. Hoard's bundle (`hoard/web/ui.generated.js`) grew:
+The charts and the tabs added to Hoard's bundle (`hoard/web/ui.generated.js`), against main without them:
 
-| | Before #447 | With the charts and tabs |
-|---|---|---|
-| The bundle | 153 KB (52 KB compressed) | 827 KB (260 KB compressed) |
-| Read and run once, in an empty page (median of 15) | 5 ms | 40 ms |
-| Hoard's page opened, to its products shown (median of 8) | 302 ms | 313 ms |
+| | Main, without them | With them | With LayerChart's charts in their place |
+|---|---|---|---|
+| The bundle | 168 KB (57 KB compressed) | 225 KB (76 KB compressed) | 827 KB (260 KB compressed) |
+| Read and run once, in an empty page (median of 15) | 8 ms | 11 ms | 40 ms (against 5 ms) |
+| Hoard's page opened, to its products shown (median of 8) | 362 ms | 374 ms | 313 ms (against 302 ms) |
 
 These were measured in Playwright's Chromium on a 4-core Linux container, as `tests/test_space_glance.py` sets Hoard
-up. The bundle is built into the page, which Hoard serves from this computer, so it's read once, as the window opens.
-
-Loading the overview's code only when Disk space is first opened was tried. It ran in 27 ms in place of 40, but the
-bundle grew to 880 KB: esbuild can't leave out LayerChart's unused parts from code loaded that way.
+up. LayerChart's were measured earlier, against main as it was then, so they're beside their own "against" figures.
+The page's open time varies by more than the difference between them from one run to the next. The bundle is built
+into the page, which Hoard serves from this computer, so it's read once, as the window opens. Of the 57 KB the
+overview adds, Bits UI and its packages (for the tabs) are 23 KB, the overview's own code is 16 KB and the charts are
+8 KB. The rest is the tabs' parts and more of Svelte's own runtime.
 
 Every package built in is credited in `hoard/credits.json`, and its license is shipped in `hoard/web/ui.LICENSE.txt`.

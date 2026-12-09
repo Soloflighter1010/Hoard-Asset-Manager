@@ -6,9 +6,7 @@
     "@internationalized/date": "3.12.4",
     "acorn": "8.15.0",
     "bits-ui": "2.21.0",
-    "d3-shape": "3.2.1",
     "esbuild": "0.28.2",
-    "layerchart": "2.11.0",
     "svelte": "5.57.3"
   }
 }

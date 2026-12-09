@@ -2,9 +2,6 @@
    pages as they're written; Treasure and Workbench lay them out again from here. The server puts this into both pages
    and marks the page with the style you chose (html data-style), from its first moment; Settings changes the mark.
    Everything below is for one of the two, except the parts only they show, which are out of sight in Standard. */
-/* The order of the style layers LayerChart's charts use (Disk space, issue #447), declared here, before any of their
-   styles comes: this sheet is on in both views, where the Library's and Downloads' own are each off in the other. */
-@layer theme, base, components, utilities;
 .row-meta, .d-stats { display: none; }
 .local { --c: var(--local); }
 /* Maintenance stays separate from foreground jobs, with compact progress and no animated attention cue. */

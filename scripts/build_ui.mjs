@@ -14,11 +14,11 @@ const result = await build({ absWorkingDir: root, entryPoints: ['ui/main.js'], b
   plugins: [{ name: 'svelte', setup(build) {
     build.onLoad({ filter: /\.svelte$/ }, args => {
       const compiled = compile(readFileSync(args.path, 'utf8'), { filename: args.path, generate: 'client', dev: false, css: 'injected' });
-      // (Hoard's own parts build without a warning; a package's, such as LayerChart's, are its makers' to mind)
+      // (Hoard's own parts build without a warning; a package's, such as Bits UI's, are its makers' to mind)
       if (compiled.warnings.length && !args.path.includes('node_modules')) throw new Error(compiled.warnings.map(warning => warning.message).join('\n'));
       return { contents: compiled.js.code, resolveDir: dirname(args.path) };
     });
-    // a module that uses Svelte's runes ($state...) outside a component: LayerChart's and Bits UI's *.svelte.js
+    // a module that uses Svelte's runes ($state...) outside a component: Bits UI's *.svelte.js, and runed's
     build.onLoad({ filter: /\.svelte\.js$/ }, args => {
       const compiled = compileModule(readFileSync(args.path, 'utf8'), { filename: args.path, generate: 'client', dev: false });
       if (compiled.warnings.length && !args.path.includes('node_modules')) throw new Error(compiled.warnings.map(warning => warning.message).join('\n'));
@@ -26,38 +26,17 @@ const result = await build({ absWorkingDir: root, entryPoints: ['ui/main.js'], b
     });
   } }],
 });
-// each package with code in the bundle, by its name in node_modules (a scoped one's is two parts: @layerstack/utils);
+// each package with code in the bundle, by its name in node_modules (a scoped one's is two parts: @scope/name);
 // one whose code is all left out, as unused, isn't shipped
 const bundled = [...new Set(Object.entries(Object.values(result.metafile.outputs)[0].inputs)
   .filter(([path, used]) => path.startsWith('node_modules/') && used.bytesInOutput > 0)
   .map(([path]) => path.split('/').slice(1, path.split('/')[1].startsWith('@') ? 3 : 2).join('/')))].sort();
 const output = result.outputFiles[0].text, path = resolve(root, 'hoard/web/ui.generated.js');
 const licenses = {   // each bundled package's license file, shipped beside the bundle (and credited: hoard/credits.json)
-  '@layerstack/svelte-actions': 'LICENSE',
-  '@layerstack/svelte-state': 'LICENSE',
-  '@layerstack/utils': 'LICENSE',
   'bits-ui': 'LICENSE',
   clsx: 'license',
-  'd3-array': 'LICENSE',
-  'd3-color': 'LICENSE',
-  'd3-delaunay': 'LICENSE',
-  'd3-format': 'LICENSE',
-  'd3-geo': 'LICENSE',
-  'd3-geo-voronoi': 'LICENSE',
-  'd3-interpolate': 'LICENSE',
-  'd3-interpolate-path': 'LICENSE',
-  'd3-path': 'LICENSE',
-  'd3-polygon': 'LICENSE',
-  'd3-quadtree': 'LICENSE',
-  'd3-scale': 'LICENSE',
-  'd3-shape': 'LICENSE',
-  'd3-time': 'LICENSE',
-  'd3-time-format': 'LICENSE',
   'esm-env': 'LICENSE',
   'inline-style-parser': 'LICENSE',
-  layerchart: 'LICENSE',
-  memoize: 'license',
-  'mimic-function': 'license',
   runed: 'LICENSE',
   'style-to-object': 'LICENSE',
   svelte: 'LICENSE.md',

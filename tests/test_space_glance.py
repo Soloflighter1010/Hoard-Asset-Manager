@@ -1,4 +1,4 @@
-"""Downloads, Disk space, At a glance (issue #447, and #465's pilot of LayerChart and Bits UI): what takes the room by
+"""Downloads, Disk space, At a glance (issue #447, and #465's pilot of ui/kit: Hoard's charts, Bits UI's tabs): what takes the room by
 file type, store and creator, each drive, what could be freed and how it grew, adding up to what the tiles say."""
 from __future__ import annotations
 
@@ -219,22 +219,22 @@ class Glance(IsolatedTestCase):
         page.click('[data-so-by="kind"]')
         check = """() => { const token = n => { const p = document.createElement('i'); p.style.color = `var(--${n})`;
             document.body.append(p); const v = getComputedStyle(p).color; p.remove(); return v; };
-          const fill = s => getComputedStyle(document.querySelector('#spaceGlance ' + s)).fill;
-          const stroke = s => getComputedStyle(document.querySelector('#spaceGlance ' + s)).stroke;
+          const css = (s, p) => getComputedStyle(document.querySelector('#spaceGlance ' + s))[p];
           const cards = [...document.querySelectorAll('#spaceGlance .so-card')];
-          return [fill('.lc-bars-bar') === token('gold'), fill('.lc-labels-text') === token('bone'),
-                  fill('.lc-axis-tick-label') === token('dust'), stroke('.lc-area-line') === token('gold'),
+          return [css('.hk-bar', 'backgroundColor') === token('gold'), css('.hk-bar-value', 'color') === token('bone'),
+                  css('.hk-bar-name', 'color') === token('dust'), css('.hk-step-line', 'stroke') === token('gold'),
+                  css('.hk-step-tick', 'fill') === token('dust'), css('.hk-step-grid', 'stroke') === token('seam'),
                   cards.every(c => c.scrollWidth <= c.clientWidth + 1)]; }"""
         for theme in themes.THEMES:
             for mode in ("dark", "light"):
                 with self.subTest(theme=theme, mode=mode):
                     page.evaluate("css => { document.querySelector('#theme').textContent = css; }", themes.css(theme, mode))
-                    self.assertEqual(page.evaluate(check), [True] * 5)
+                    self.assertEqual(page.evaluate(check), [True] * 7)
         for look in themes.STYLES:
             with self.subTest(style=look):
                 page.evaluate("look => { if (look === 'standard') delete document.documentElement.dataset.style; "
                               "else document.documentElement.dataset.style = look; }", look)
-                self.assertEqual(page.evaluate(check), [True] * 5)
+                self.assertEqual(page.evaluate(check), [True] * 7)
         page.close()
 
     def test_narrow(self):
