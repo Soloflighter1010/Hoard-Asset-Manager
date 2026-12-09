@@ -41,6 +41,11 @@ const LINKS: &str = r#"(() => {
   }, true);
 })();"#;
 
+/// Linux (issue #473): the file in Hoard's own folder that says the window draws without the graphics card, because
+/// its page stopped while drawing with it (plain_drawing_file).
+#[cfg(target_os = "linux")]
+const PLAIN_DRAWING: &str = "plain-drawing.txt";
+
 /// Hoard's server, as the shell knows it.
 struct Server {
     stdin: Mutex<Option<ChildStdin>>,
@@ -307,19 +312,63 @@ fn put_away(window: &tauri::WebviewWindow) {
 
 /// Linux: WebKit's page process ending on its own (a crash, often in the graphics driver, or out of memory) left the
 /// window blank for good, with Hoard running behind it, so starting it again only handed over to that (issue #423).
-/// The page is loaded again; if it ends twice more within two minutes, Hoard says so, with where its log is, and
-/// quits once that's read, so nothing is left running.
+/// The page is loaded again. If it ended while drawing with the graphics card, it draws without it from then on, and
+/// on later starts too (issue #473: the AppImage froze on scrolling, then its page crashed, twice, with DMA-BUF already
+/// off): plain drawing is slower, but it's the drivers the page most often ends in. If it ends three times within two
+/// minutes, Hoard says so, with where its log is, and quits once that's read, so nothing is left running. Each end,
+/// and the page not answering for a while, goes in Hoard's log, as what the window draws with does as it starts.
 #[cfg(target_os = "linux")]
-fn watch_page(window: &tauri::WebviewWindow, app: AppHandle, server: Arc<Server>) {
+fn watch_page(window: &tauri::WebviewWindow, app: AppHandle, server: Arc<Server>, plain: bool) {
+    let started = std::time::Instant::now();
     let _ = window.with_webview(move |webview| {
-        use webkit2gtk::{WebProcessTerminationReason, WebViewExt};
-        let ended = std::rc::Rc::new(std::cell::RefCell::new(Vec::<std::time::Instant>::new()));
-        webview.inner().connect_web_process_terminated(move |view, reason| {
-            if matches!(reason, WebProcessTerminationReason::TerminatedByApi) {
-                return;   // (the shell's own doing)
+        use webkit2gtk::glib::prelude::ObjectExt;
+        use webkit2gtk::{HardwareAccelerationPolicy, SettingsExt, WebProcessTerminationReason, WebViewExt};
+        let view = webview.inner();
+        let plain = std::rc::Rc::new(std::cell::Cell::new(plain));
+        if plain.get() {   // (WEBKIT_DISABLE_COMPOSITING_MODE, from main, already says so: this says it to the view)
+            if let Some(settings) = view.settings() {
+                settings.set_hardware_acceleration_policy(HardwareAccelerationPolicy::Never);
             }
+        }
+        // (the page not answering, and answering again: noted, not acted on, as a long task can do it too)
+        let quiet = std::rc::Rc::new(std::cell::Cell::new(None::<std::time::Instant>));
+        {
+            let (server, quiet) = (server.clone(), quiet.clone());
+            view.connect_notify_local(Some("is-web-process-responsive"), move |view, _| {
+                if view.property::<bool>("is-web-process-responsive") {
+                    if let Some(since) = quiet.take() {
+                        server.tell(json!({"event": "note", "text": format!(
+                            "The window's page answers again, after {} s.", since.elapsed().as_secs())}));
+                    }
+                } else {
+                    quiet.set(Some(std::time::Instant::now()));
+                    server.tell(json!({"event": "note", "text": format!(
+                        "The window's page stopped answering, {} s after Hoard started.", started.elapsed().as_secs())}));
+                }
+            });
+        }
+        let ended = std::rc::Rc::new(std::cell::RefCell::new(Vec::<std::time::Instant>::new()));
+        view.connect_web_process_terminated(move |view, reason| {
+            let why = match reason {
+                WebProcessTerminationReason::TerminatedByApi => return, // (the shell's own doing)
+                WebProcessTerminationReason::ExceededMemoryLimit => "used more memory than it may",
+                _ => "crashed",
+            };
+            server.tell(json!({"event": "note", "text": format!("The window's page {why}, {} s after Hoard started, \
+                drawing {}.", started.elapsed().as_secs(), drawing(plain.get()))}));
             let now = std::time::Instant::now();
             let mut times = ended.borrow_mut();
+            if !plain.get() {
+                plain.set(true);
+                if let Some(settings) = view.settings() {
+                    settings.set_hardware_acceleration_policy(HardwareAccelerationPolicy::Never);
+                }
+                let kept = remember_plain_drawing(why);
+                server.tell(json!({"event": "note", "text": format!("From now on the window draws without the graphics \
+                    card{}. To try it again, start Hoard with HOARD_PLAIN_DRAWING=0.", kept.map(|f| format!(
+                    " (as {} says)", f.display())).unwrap_or_default())}));
+                times.clear();   // (drawing without it gets its own three tries)
+            }
             times.retain(|t| now.duration_since(*t) < std::time::Duration::from_secs(120));
             times.push(now);
             if times.len() < 3 {
@@ -338,6 +387,102 @@ fn watch_page(window: &tauri::WebviewWindow, app: AppHandle, server: Arc<Server>
             });
         });
     });
+}
+
+/// Linux: how the window draws, for Hoard's log.
+#[cfg(target_os = "linux")]
+fn drawing(plain: bool) -> &'static str {
+    if plain {
+        "without the graphics card"
+    } else {
+        "with the graphics card"
+    }
+}
+
+/// Linux (issue #473): the file that says the window draws without the graphics card, in Hoard's own folder, found as
+/// hoard/paths.py finds it: HOARD_DATA_DIR, else this account's data folder (in the Flatpak, the one outside its
+/// sandbox), with Hoard's folder in it.
+#[cfg(target_os = "linux")]
+fn plain_drawing_file() -> Option<std::path::PathBuf> {
+    use std::path::{Path, PathBuf};
+    let set = |name: &str| std::env::var_os(name).filter(|v| !v.is_empty()).map(PathBuf::from);
+    if let Some(dir) = set("HOARD_DATA_DIR") {
+        return Some(dir.join(PLAIN_DRAWING));
+    }
+    let flatpak = std::env::var_os("FLATPAK_ID").is_some() || Path::new("/.flatpak-info").exists();
+    let base = if flatpak { set("HOST_XDG_DATA_HOME") } else { set("XDG_DATA_HOME") }
+        .or_else(|| set("HOME").map(|home| home.join(".local").join("share")))?;
+    Some(base.join("Hoard").join(PLAIN_DRAWING))
+}
+
+/// Linux (issue #473): does the window draw without the graphics card from its start? HOARD_PLAIN_DRAWING=1 says it
+/// does, and =0 that it doesn't (forgetting the shell's earlier choice); else it does once the shell chose it, after
+/// the page stopped while drawing with the card, or when WebKit's own WEBKIT_DISABLE_COMPOSITING_MODE is set.
+#[cfg(target_os = "linux")]
+fn plain_from_start() -> bool {
+    match std::env::var("HOARD_PLAIN_DRAWING").as_deref() {
+        Ok("1") => true,
+        Ok("0") => {
+            if let Some(file) = plain_drawing_file() {
+                let _ = std::fs::remove_file(file);
+            }
+            false
+        }
+        _ => {
+            std::env::var_os("WEBKIT_DISABLE_COMPOSITING_MODE").is_some_and(|v| !v.is_empty() && v != "0")
+                || plain_drawing_file().is_some_and(|file| file.is_file())
+        }
+    }
+}
+
+/// Linux (issue #473): keep the choice to draw without the graphics card, for later starts: the file that says so, or
+/// None when it couldn't be written (this start draws without it all the same).
+#[cfg(target_os = "linux")]
+fn remember_plain_drawing(why: &str) -> Option<std::path::PathBuf> {
+    let file = plain_drawing_file()?;
+    std::fs::create_dir_all(file.parent()?).ok()?;
+    let text = format!("Hoard's window draws without the graphics card: its page {why} while drawing with it (issue \
+        #473).\nTo try the graphics card again, delete this file, or start Hoard with HOARD_PLAIN_DRAWING=0.\n");
+    std::fs::write(&file, text).ok()?;
+    Some(file)
+}
+
+/// Linux (issue #473): what the window draws with, for Hoard's log, so a report says it: WebKitGTK's version, the
+/// desktop session, the graphics drivers in use (and NVIDIA's version), and how the page draws.
+#[cfg(target_os = "linux")]
+fn graphics(plain: bool) -> String {
+    let var = |name: &str| std::env::var(name).ok().filter(|v| !v.is_empty());
+    // SAFETY: WebKitGTK's version functions take nothing and only return numbers.
+    let version = unsafe {
+        use webkit2gtk::ffi::{webkit_get_major_version, webkit_get_micro_version, webkit_get_minor_version};
+        format!("{}.{}.{}", webkit_get_major_version(), webkit_get_minor_version(), webkit_get_micro_version())
+    };
+    let session = var("XDG_SESSION_TYPE").unwrap_or_else(|| {
+        if var("WAYLAND_DISPLAY").is_some() { "wayland" } else if var("DISPLAY").is_some() { "x11" } else { "unknown" }
+            .to_string()
+    });
+    let mut drivers: Vec<String> = std::fs::read_dir("/sys/class/drm")
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter(|card| card.file_name().to_str().is_some_and(|name| name.starts_with("card") && !name.contains('-')))
+        .filter_map(|card| std::fs::read_link(card.path().join("device").join("driver")).ok())
+        .filter_map(|driver| driver.file_name().map(|name| name.to_string_lossy().into_owned()))
+        .collect();
+    drivers.sort();
+    drivers.dedup();
+    let nvidia = std::fs::read_to_string("/proc/driver/nvidia/version")
+        .ok()
+        .and_then(|text| text.lines().next().map(|line| line.split_whitespace().collect::<Vec<_>>().join(" ")));
+    format!(
+        "WebKitGTK {version}; {session} session ({}); graphics drivers: {}{}; drawing {}{}{}.",
+        var("XDG_CURRENT_DESKTOP").unwrap_or_else(|| "desktop unknown".into()),
+        if drivers.is_empty() { "unknown".to_string() } else { drivers.join(", ") },
+        nvidia.map(|line| format!(" ({line})")).unwrap_or_default(),
+        drawing(plain),
+        if var("APPIMAGE").is_some() { "; the AppImage" } else { "" },
+        if var("WEBKIT_DISABLE_DMABUF_RENDERER").as_deref() == Some("1") { ", DMA-BUF off" } else { "" },
+    )
 }
 
 /// Why Hoard couldn't start, for its dialog: what Hoard said, or that its log says why (and where it is, once Hoard
@@ -437,6 +582,14 @@ fn main() {
     if std::env::var_os("APPIMAGE").is_some() && std::env::var_os("WEBKIT_DISABLE_DMABUF_RENDERER").is_none() {
         std::env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1");
     }
+    // Issue #473: once Hoard's page has stopped while drawing with the graphics card, the window draws without it
+    // (watch_page), from the start (WebKit reads this once too).
+    #[cfg(target_os = "linux")]
+    let plain = plain_from_start();
+    #[cfg(target_os = "linux")]
+    if plain && std::env::var_os("WEBKIT_DISABLE_COMPOSITING_MODE").is_none() {
+        std::env::set_var("WEBKIT_DISABLE_COMPOSITING_MODE", "1");
+    }
     let server = Arc::new(Server {
         stdin: Mutex::new(None),
         origin: Mutex::new(None),
@@ -494,7 +647,7 @@ fn main() {
                 .disable_drag_drop_handler()
                 .build()?;
             #[cfg(target_os = "linux")]
-            watch_page(&window, app.handle().clone(), server.clone());
+            watch_page(&window, app.handle().clone(), server.clone(), plain);
             if let Err(why) = start_server(&handle, &server) {
                 eprintln!("Hoard couldn't start its server ({why}).");   // (and where it was started from)
                 handle
@@ -505,6 +658,8 @@ fn main() {
                     .blocking_show();
                 handle.exit(1);
             }
+            #[cfg(target_os = "linux")]
+            server.tell(json!({"event": "note", "text": graphics(plain)}));   // (what it draws with, for Hoard's log)
             Ok(())
         })
         .on_window_event(|window, event| {
