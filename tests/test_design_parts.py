@@ -87,7 +87,13 @@ class Parts(IsolatedTestCase):
     @unittest.skipUnless(BROWSER, "needs Playwright's Chromium (python -m playwright install chromium)")
     def test_current(self):
         """They're what the pages draw now (run scripts/export_design_parts.py after changing the switch or a tile)."""
-        self.assertEqual(export.main(["--check"]), 0)
+        svgs, _ = export.render()
+        kept = export.kept()
+        self.maxDiff = None
+        for mode in export.MODES:
+            with self.subTest(mode):   # (what differs, part by part, word by word and colour by colour)
+                self.assertEqual(export.essence(kept[mode]), export.essence(svgs[mode]))
+        self.assertTrue(export.PDF.is_file())
 
 
 if __name__ == "__main__":
