@@ -304,6 +304,30 @@
       try { await navigator.clipboard.writeText(location.href); $("#setCopied").textContent = "Copied."; }
       catch (e) { $("#setCode").select(); $("#setCopied").textContent = "Copy it from the box."; }
     });
+    // A message to paste in a chat (issue #467): a link pasted there can't show the set's name (its key never leaves
+    // this browser), so the message says it, and when a short link stops working.
+    for (const [id, discord] of [["setMessageDiscord", true], ["setMessage", false]])
+      $("#" + id).addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(shareMessage(set.name, set.items.length, location.href, expires, discord));
+          $("#setCopied").textContent = discord ? "Copied a message for Discord." : "Copied a message.";
+        } catch (e) { $("#setCode").select(); $("#setCopied").textContent = "Copy the link from the box."; }
+      });
+  }
+  // A set's name as Discord shows it: its own markdown taken as letters, and @everyone or @here never a mention.
+  function discordText(name) {
+    return String(name).replace(/[\\*_~|`>#\[\]()-]/g, c => "\\" + c).replace(/@(everyone|here)/gi, "@\u200b$1");
+  }
+  // The message to paste for a set (as Hoard's own Share makes it): its name, how many products, its link, and when a
+  // short link stops working: in Discord's markup (each reader sees it in their own time zone, and "in 13 days"), or
+  // written out with its time zone.
+  function shareMessage(name, count, link, expires, discord) {
+    // A moment (in seconds), written out with its time zone.
+    const zoned = s => new Date(s * 1000).toLocaleString(undefined, { year: "numeric", month: "long", day: "numeric", hour: "numeric",
+                                                                      minute: "2-digit", timeZoneName: "short" });
+    const until = !expires ? "" : discord ? `This link works until <t:${expires}:F> (<t:${expires}:R>).` : `This link works until ${zoned(expires)}.`;
+    return [`${discord ? "**" + discordText(name) + "**" : name} · ${count === 1 ? "1 product" : count + " products"}`, link, until]
+      .filter(Boolean).join("\n");
   }
   // Open in Hoard (issue #396): a hoard://set/ link with the set's code, which Hoard asks about before it adds the set.
   // A browser won't hand a longer link than about 2,000 characters to another program (Chromium's limit on Windows),

@@ -257,9 +257,6 @@ body.less-motion .brand.has-update svg, body.less-motion .brand .boxes { animati
 .side h2:first-child { margin-top: 6px; }
 .chips { display: flex; flex-wrap: wrap; gap: 4px 12px; }
 /* your tags in the filters, by what they're about (issue #157): each kind's name on a line of its own */
-.chips .tgroup { flex-basis: 100%; margin-top: 6px; font-size: 11.5px; font-weight: 700; color: var(--dust); }
-.chips .tgroup:first-child { margin-top: 0; }
-.tagrows select.ttype { width: auto; height: 32px; padding: 0 30px 0 10px; font-size: 13px; }   /* (the arrow: looks.css) */
 /* Mix and match (issue #156) */
 .mixlist { list-style: none; margin: 12px 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .mixlist li { display: flex; align-items: center; gap: 12px; padding: 8px 10px; border-radius: 10px; background: var(--cave);
@@ -788,6 +785,8 @@ dialog.pin .row { display: flex; justify-content: space-between; align-items: ce
 @keyframes xfer-slide { from { left: -30%; } to { left: 100%; } }
 @media (prefers-reduced-motion: reduce) { .xfer-bar span { transition: none; } .xfer-bar.unknown span { animation: none; width: 100%; opacity: .45; } }
 body.less-motion .xfer-bar.unknown span { width: 100%; opacity: .45; }
+/* a task's own count (issue #475): its bar dimmed while it waits */
+.xfer.pace.waiting .xfer-bar span { opacity: .45; }
 .xfer-stats { display: flex; gap: 10px; justify-content: space-between; color: var(--dust); font-variant-numeric: tabular-nums; }
 /* ---------- store folder tabs, the panel (Tags, Stores, Settings, Tasks), the sidebar that folds, and the
    Tasks window, in Hoard's own colours. The same in both views. */
@@ -1476,12 +1475,13 @@ body.less-motion .tour-try::before { animation: none; }
   <input id="importFile" type="file" accept=".mhtml,.mht,.html,.htm" multiple hidden>
   <input id="importDir" type="file" webkitdirectory multiple hidden>
 </section>
-<div id="drop" class="drop" hidden><span data-app-view="library">Drop saved store pages, or a folder of them, to add them to your hoard, or a set's JSON file to import it</span><span data-app-view="downloads" hidden>Drop a set's or wishlist's JSON file to import it</span></div>
+<div id="drop" class="drop" hidden><span data-app-view="library">Drop files of your own to add them to Local, saved store pages (or a folder of them) to add them to your hoard, or a set's JSON file to import it</span><span data-app-view="downloads" hidden>Drop files of your own to add them to Local, or a set's or wishlist's JSON file to import it</span></div>
 
 <div id="offline" class="offline" role="status" hidden>You're offline. Your library, search and saved images still work; refreshing and store links need a connection.</div>
 <div class="layout">
   <nav id="filters" class="side" aria-label="Filters">
     <div class="views" id="views" role="radiogroup" aria-label="Show"></div>
+    <div id="localFolders" data-app-view="downloads" hidden></div>
     <h2 class="sidehead" data-sec="your-tags">Your tags <button class="linkish" id="manageTags">Manage</button></h2>
     <div id="myTags" class="chips"></div>
     <h2 data-sec="suggested">Suggested</h2>
@@ -1649,7 +1649,8 @@ body.less-motion .tour-try::before { animation: none; }
   <p class="hint">While Hoard is open, it does this often: reads your stores (not Payhip, which needs you there for
     its bot check), checks your downloads are as it downloaded them, and checks for updates. Then it asks you which
     of what it found to download: nothing downloads without you. Anything you start goes first.</p>
-  <label class="check" id="notifyRow" data-feature="notifications" hidden><input type="checkbox" id="setNotify"> Tell me when it finds something to download, with a notification from my system</label>
+  <h4 id="part-device">Notifications on this device</h4>
+  <div id="deviceAlerts" class="device-alerts"></div>
   <h4 id="part-apprise">Notifications through Apprise</h4>
   <p class="hint">Send the news you choose to Discord, Telegram, ntfy, email and many more, through
     <a href="https://appriseit.com/services/" target="_blank" rel="noopener noreferrer">Apprise</a>: an address
@@ -1672,6 +1673,8 @@ body.less-motion .tour-try::before { animation: none; }
     </details>
   </details>
   <div class="apprise-acts"><button class="ghost sm" id="appriseTest">Send a test to them all</button>
+    <button class="ghost sm" data-apprise-sample="prices">Send a sample price drop</button>
+    <button class="ghost sm" data-apprise-sample="partial">Send a sample partial download</button>
     <button class="linkish" id="appriseForget">Forget them all</button></div>
   <div id="appriseEvents" class="apprise-events" role="group" aria-label="What to send">
     <label class="check"><input type="checkbox" data-apprise-event="new"> New products the routine check finds</label>
@@ -1715,7 +1718,7 @@ body.less-motion .tour-try::before { animation: none; }
   <label class="check"><input type="checkbox" id="setPause"> Pause animated pictures</label>
   <label class="check"><input type="checkbox" id="setMotion"> Reduce motion</label>
   <label class="check"><input type="checkbox" id="setGlowOn"> Coloured glow behind the page</label>
-  <label class="check"><input type="checkbox" id="setSeasonal"> Seasonal Secrets: while Hoard is in the background, Spooky Hoard gathers dust and cobwebs, and Winter Hoard snow and ice</label>
+  <label class="check"><input type="checkbox" id="setSeasonal"> Seasonal Secrets: while Hoard is in the background, the seasons' themes gather things round its edges: blossoms in spring, sand in summer, leaves in the fall, cobwebs at Halloween, and snow in winter</label>
   <label class="check">Store colours
     <select id="setColours" aria-label="Store colours">
       <option value="standard">Standard</option>
@@ -1829,6 +1832,7 @@ body.less-motion .tour-try::before { animation: none; }
     <button class="ghost sm" id="dlStop">Stop</button><button class="ghost sm" id="dlClose" hidden>Close</button></div>
   <p id="dlMessage" class="dlmsg" aria-live="polite"></p>
   <div id="dlXfer" hidden></div>
+  <div id="dlPace" hidden></div>
   <ul id="dlProblems" class="problems" hidden></ul>
   <button class="ghost sm" id="dlReport" hidden>Create support report</button>
   <details><summary>Details</summary><pre id="dlLog"></pre></details>

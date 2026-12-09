@@ -11,6 +11,9 @@ from pathlib import Path
 
 from hoard import server, themes
 
+# Every set of colours a theme can show: the themes, and Fall Hoard, Spooky Hoard's look outside October (issue #441)
+LOOKS = {**themes.THEMES, "fall": themes.FALL}
+
 
 def _rgb(h):
     n = int(h[1:], 16)
@@ -43,8 +46,8 @@ class EveryTheme(IsolatedTestCase):
 
     def test_complete(self):
         self.assertIn(themes.DEFAULT, themes.THEMES)
-        self.assertEqual(len(themes.THEMES), 11)
-        for name, t in themes.THEMES.items():
+        self.assertEqual(len(themes.THEMES), 13)
+        for name, t in LOOKS.items():
             for mode in ("dark", "light"):
                 self.assertEqual(set(t[mode]), set(themes.KEYS), f"{name} {mode}")
                 for k, v in t[mode].items():
@@ -53,7 +56,7 @@ class EveryTheme(IsolatedTestCase):
     def test_readable(self):
         """Text 4.5:1 on every background it's set on; the accent as text 4.5:1; text on the accent 4.5:1; the accent
         3:1 on the page and its panels, as a control's edge."""
-        for name, t in themes.THEMES.items():
+        for name, t in LOOKS.items():
             for mode in ("dark", "light"):
                 c = t[mode]
                 at = f"{name} ({mode})"
@@ -83,7 +86,7 @@ class EveryTheme(IsolatedTestCase):
         def mix(base, top, a):
             return "#" + "".join(f"{round(b * (1 - a) + t * a):02X}" for b, t in zip(_rgb(base), _rgb(top)))
         # at the bottom of the window: 79% of the glow's strength under one store's spot, 59% of each where two meet
-        for name, t in themes.THEMES.items():
+        for name, t in LOOKS.items():
             for mode, strength in (("dark", dark / 100), ("light", light / 100)):
                 for colours in (t[mode], {**t[mode], **themes.COLOURBLIND[mode]}):
                     c, stores = colours, [s for s in themes.STORES if s != "local"]
@@ -95,13 +98,35 @@ class EveryTheme(IsolatedTestCase):
 
     def test_stores_stay_stores(self):
         """Each store's colour shows on the page (3:1, as a line or a dot) and isn't taken for the accent."""
-        for name, t in themes.THEMES.items():
+        for name, t in LOOKS.items():
             for mode in ("dark", "light"):
                 c = t[mode]
                 for s in themes.STORES:
                     self.assertGreaterEqual(contrast(c[s], c["cave"]), 3, f"{name} ({mode}): {s}")
                     if s != "local":   # (Local is your own: gold-like on purpose)
                         self.assertGreaterEqual(distance(c[s], c["gold"]), 20, f"{name} ({mode}): {s} looks like the accent")
+
+    def test_the_seasons(self):
+        """Issue #441: Spring Hoard and Summer Hoard are themes of their own; Spooky Hoard shows Fall Hoard's autumn
+        leaves until October, when it turns Spooky for Halloween, and Fall Hoard again from November. It's one choice
+        in Settings, named for how it looks that day, and Seasonal Secrets go by the same look."""
+        from datetime import date
+        days = [date(2026, 9, 30), date(2026, 10, 1), date(2026, 10, 31), date(2026, 11, 1), date(2027, 3, 1)]
+        self.assertEqual([themes.look_id("spooky", d) for d in days], ["fall", "spooky", "spooky", "fall", "fall"])
+        self.assertIn("--cave: #17150F", themes.css("spooky", "dark", date(2026, 9, 30)), "Fall's colours")
+        self.assertIn("--cave: #140F1C", themes.css("spooky", "dark", date(2026, 10, 1)), "Spooky's")
+        self.assertEqual([themes.look_id(t, date(2026, 10, 1)) for t in ("spring", "summer", "winter", "fall", "<b>")],
+                         ["spring", "summer", "winter", "hoard", "hoard"], "Fall isn't a choice of its own")
+        self.assertEqual(themes.look("spooky", date(2026, 9, 1)), themes.FALL)
+        for day, spooky in ((date(2026, 9, 1), "Fall Hoard"), (date(2026, 10, 1), "Spooky Hoard")):
+            named = {c["id"]: (c["name"], c["tag"]) for c in themes.choices(day)}
+            self.assertEqual([named[k] for k in ("spring", "summer", "spooky", "winter")],
+                             [("Spring Hoard", "Seasonal"), ("Summer Hoard", "Seasonal"), (spooky, "Seasonal"), ("Winter Hoard", "Seasonal")])
+        swatch = {c["id"]: c["dark"] for c in themes.choices(date(2026, 9, 1))}["spooky"]
+        self.assertEqual(swatch, [themes.FALL["dark"][k] for k in ("cave", "ledge", "gold")], "its swatch shows it as it looks")
+        d = server.display_settings({"display": {"theme": "spooky"}})
+        self.assertEqual(d["look"], themes.look_id("spooky"), "the page is told today's look, for Seasonal Secrets")
+        self.assertEqual(server.display_settings({"display": {"theme": "summer"}})["look"], "summer")
 
     def test_css(self):
         css = themes.css("frost", "dark")

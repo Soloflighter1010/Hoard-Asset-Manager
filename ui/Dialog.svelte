@@ -30,7 +30,7 @@
     groups = [], find = "", norm = s => s.toLowerCase(),   // a choice's rows, by group, and its box to find one
     steps = null, blocks = null,   // a form's blocks (dialogs.js says what each kind is), in steps or not
     content = null,       // a window's inside, drawn by the page (its own DOM node, moved in whole)
-    control = null,       // given {close(answer)}, for the page to end it from inside
+    control = null,       // given {close(answer), busy(on)}, for the page to end it from inside, or to hold its main button
     inline = false,       // shown in the page as an example (the style guide), not over it
     tr, done,
   } = $props();
@@ -44,9 +44,10 @@
     b.type === "field" ? [[b.id, b.value || ""]] : b.type === "check" ? [[b.id, !!b.checked]]
       : b.type === "checks" ? [[b.id, b.items.map(i => !!i.checked)]] : b.type === "radios" ? [[b.id, b.value || ""]] : []))));
   let finds = $state({});   // what's typed in a list of choices' find box, by its id
+  let busy = $state(false);   // a window's main button held while the page works (files being sent, say)
 
   onMount(() => {
-    if (control) control.close = close;
+    if (control) Object.assign(control, { close, busy: on => { busy = !!on; } });
     if (inline) return;
     dlg.returnValue = "no";
     dlg.showModal();
@@ -233,7 +234,7 @@
 
 {#snippet more()}
   {#each buttons as b}
-    <button type="button" class={b.primary ? "primary" : "ghost"} {...b.attrs || {}}
+    <button type="button" class={b.primary ? "primary" : "ghost"} {...b.attrs || {}} disabled={b.primary && busy}
             onclick={() => { if (b.act) b.act(); else close(b.value); }}>{b.label}</button>
   {/each}
 {/snippet}

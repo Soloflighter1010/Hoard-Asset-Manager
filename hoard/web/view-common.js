@@ -59,10 +59,6 @@ function wireTags() {
   $("#tagsBtn").addEventListener("click", () => openTagPanel());
   $("#manageTags").addEventListener("click", () => openTagPanel(true));
   $("#tagPanel").addEventListener("click", e => { const b = e.target.closest("[data-tact]"); if (b) tagPanelAction(b); });
-  $("#tagPanel").addEventListener("change", e => {   // what a tag is about (issue #157)
-    const s = e.target.closest("[data-ttype]");
-    if (s) changeTags({ action: "type", name: s.dataset.ttype, type: s.value || null }, s.value ? tr("{0} is now about: {1}.", "#" + s.dataset.ttype, tr(TAG_TYPES[s.value])) : "");
-  });
   $("#newTagBtn").addEventListener("click", createTag);
   $("#newTag").addEventListener("keydown", e => { if (e.key === "Enter") createTag(); });
   wireSelection();
@@ -75,10 +71,12 @@ function wireTags() {
   });
 }
 
-// Shared apiPost: one implementation for both Library and Downloads.
+// Shared apiPost: one implementation for both Library and Downloads. Anything asked of Hoard may have started a task,
+// so the page looks at what's running straight after (issue #476: a short one ended before it was seen at all).
 async function apiPost(url, body) {
   try {
     const r = await api(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) });
+    if (r.ok) watchJobsSoon();
     return { ok: r.ok, status: r.status, data: await r.json().catch(() => ({})) };
   } catch (e) {
     return { ok: false, status: 0, data: { error: "Hoard isn't running. Open it again." } };
@@ -144,7 +142,7 @@ async function pollDownload() {
   }
   const running = job.running && (job.task === "download" || job.task === "check-updates" || job.sync);   // a sync counts, refreshing included
   if (running || dlActive) showDownload({ ...job, running });
-  if (running) { dlActive = true; dlTimer = setTimeout(pollDownload, 1000); }
+  if (running) { dlActive = true; dlTimer = setTimeout(pollDownload, JOBS_BUSY_MS); }   // (its end seen soon after: #476)
   else if (dlActive) { dlActive = false; T.reload(); }
 }
 
@@ -174,6 +172,8 @@ function showDownload(job) {
   $("#dlMessage").textContent = xfer ? "" : job.message || "";
   $("#dlMessage").hidden = !!xfer;
   showTransfer($("#dlXfer"), xfer);
+  $("#dlPace").innerHTML = job.running ? paceHtml(job.pace) : "";   // (the sync's own count, and how long it has left: #475)
+  $("#dlPace").hidden = !$("#dlPace").innerHTML;
   $("#dlLog").textContent = (job.log || []).join("\n");
   $("#dlStop").hidden = !job.running;
   $("#dlClose").hidden = !!job.running;
@@ -253,8 +253,22 @@ function applyUi(ui) {   // once, when the page first has its data
   state.sort = sortFrom(new URLSearchParams(location.hash.slice(1)).get("sort"), SORTS);   // the sort last chosen
 }
 
+/* How often the page looks at what's running (issue #476): often while a task runs or waits, so one that ends shows
+   it has (and what it changed is read again) within a moment, not up to four seconds later; seldom while nothing does.
+   Something asked of Hoard looks at once (watchJobsSoon), so a task that starts and ends between looks is still seen. */
+const JOBS_BUSY_MS = 500, JOBS_IDLE_MS = 4000;
+let jobsTimer = 0, jobsLooking = false, jobsAgain = false;
+// Look at what's running soon (in ms): once a look under way is done, if one is.
+function watchJobsSoon(ms = 0) {
+  if (jobsLooking) { jobsAgain = true; return; }
+  clearTimeout(jobsTimer);
+  jobsTimer = setTimeout(watchJobs, ms);
+}
 // Shared watchJobs: one implementation for both Library and Downloads.
 async function watchJobs() {
+  clearTimeout(jobsTimer);
+  jobsLooking = true;
+  let busy = false;
   try {
     const r = await api("/api/status", { cache: "no-store" });
     if (r.ok) {
@@ -267,14 +281,18 @@ async function watchJobs() {
       lastTask = j.running ? j.task : null;
       lastSideTask = side.running ? side.task : null;
       taskCount(jobCount(st));
+      busy = jobCount(st) > 0;
       const pill = $("#job");   // what's running, on the shelf (the main lane's, else the one beside it)
       const said = (j.running && j.message) ? j : (side.running && side.message) ? side : null;
-      if (pill) { pill.hidden = !said; pill.textContent = said ? said.message : ""; }
+      if (pill) { pill.hidden = !said; pill.textContent = said ? jobSaid(said) : ""; }
       if (j.running && (j.sync || j.task === "download" || j.task === "check-updates") && !dlActive) pollDownload();
       if (st.link) takeLink();   // (a hoard:// link waiting, issue #396)
     }
   } catch (e) { /* not running */ }
-  setTimeout(watchJobs, 4000);
+  jobsLooking = false;
+  const again = jobsAgain;
+  jobsAgain = false;
+  jobsTimer = setTimeout(watchJobs, again ? 0 : busy ? JOBS_BUSY_MS : JOBS_IDLE_MS);
 }
 
 // Keep the shared bar measurements in sync with its window.

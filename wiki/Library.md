@@ -16,7 +16,7 @@ stays still.
 
 - **Search** (at the top: after the logo and the pages, or in the middle of a wide window) matches names, creators, stores, variants, tags and your notes. A prefix
   searches one kind of thing (5.2.0): `creator:` (or `by:`), `tag:` (or `#`), `store:` (or `on:`) and `type:` (or
-  `kind:`: a tag's kind, such as avatar, or in Downloads a kind of file) narrow the products; `set:` (or `in:`)
+  `kind:`: a product type, such as avatar, or in Downloads a kind of file) narrow the products; `set:` (or `in:`)
   narrows them to a set's and offers to go to it; `note:` finds words in your notes alone (5.2.0 beta 5); `project:` (or `pj:`) opens a project, and `settings:` (or `s:`)
   a setting: `settings:language` opens Settings at Language. Put a name with spaces in quotes, as in
   `creator:"Kitsu Studio"`. Click in the empty box, or press **/**, to see them all with an example: choose one and
@@ -33,8 +33,10 @@ stays still.
   again. Each section folds away by its heading, and **Hide filters** folds the whole sidebar to a thin strip;
   both stay as you left them.
 - **Sort** by name, creator, store, **Recently added** (the newest first) or **Seasonal** (5.2.0 beta 2: the season's
-  products first, by their names and tags, then the rest as Recently added: Christmas's and winter's from November
-  until early January, Halloween's the rest of the year; the sort's name says which), beside the store tabs. Hoard remembers
+  products first, by their names and tags in English, Japanese or Korean, then the rest as Recently added: spring's
+  from March (flowers, sakura, pastels, Easter), summer's from June (swimwear, beaches, festivals, yukata), autumn's in
+  September (maple, fallen leaves, harvest), Halloween's in October, Christmas's and winter's from November until early
+  January, then winter's until March; the sort's name says which), beside the store tabs. Hoard remembers
   the sort you choose, on this page and in Downloads, and next time it starts (5.0).
 - **Stack copies:** copies of the same product show as one tile with a count on it (×3): bought more than once,
   in several versions, or on two stores (from 3.1). Hoard knows copies by:
@@ -196,3 +198,10 @@ crypto wallet phrase, and Hoard never asks for one.
 Hoard saves every product picture after each refresh, so your whole library, its search and its pictures work
 without a connection. Refreshing, signing in, downloading and store links need one. Turn picture saving off in
 [Settings](Settings) if you'd rather not keep them.
+
+The pictures of the products in your sets and wishlists are saved the same way, including products you don't own and
+lists you've never opened. Hoard saves them when a set or wishlist is imported, read from your stores, or given more
+products by link, and once each time you first open Sets, for lists from before. Each picture is saved once, whichever
+lists it's in. One that can't be had (you're offline, or the store has taken it down) is left out, and tried again
+next time. Products marked 18+ and hidden products are shown as they are everywhere else: blurred, or kept out of
+view while Hidden is locked.

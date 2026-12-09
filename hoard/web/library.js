@@ -353,7 +353,7 @@ function syncControls() {
 function showJob(job) {
   const el = $("#job");
   el.hidden = !(job && job.running && job.message);
-  el.textContent = job && job.message || "";
+  el.textContent = job ? jobSaid(job) : "";
   taskCount(job && job.running ? 1 + (job.queue || []).length : 0);
 }
 // Follow a job while it runs, reading the library again when its counts change.
@@ -1821,10 +1821,16 @@ viewListen("library", document, "drop", e => {
   // What was dropped can only be read while the drop is happening, so take it now; folders are read after
   const entries = [...e.dataTransfer.items].map(i => i.webkitGetAsEntry && i.webkitGetAsEntry()).filter(Boolean);
   const files = [...e.dataTransfer.files];
-  // a set's or wishlist's file comes in as one (issue #417); the rest are imported as saved pages
-  const take = found => importSetFiles(found).then(rest => { if (rest.length || !found.length) importPages(rest, null); });
-  if (entries.some(x => x.isDirectory)) filesIn(entries).then(take);
-  else take(files);
+  // a set's or wishlist's file comes in as one (issue #417); with saved pages among the rest, they're imported (and
+  // anything beside them left alone, as it always was). Files with none are your own (issue #456): offered to Local,
+  // and a folder of them is added with Add your own.
+  const folders = entries.some(x => x.isDirectory);
+  (folders ? filesIn(entries) : Promise.resolve(files)).then(async found => {
+    const pages = found.some(f => PAGE_FILE.test(f.name));
+    const rest = await importSetFiles(found, folders && !pages ? tr("To add a folder of your own, choose Add your own in Local, and choose the folder.") : "");
+    if (pages || !found.length) importPages(rest, null);
+    else if (!folders) dropToLocal(rest);
+  });
 });
 viewListen("library", $("#filtersToggle"), "click", e => {
   const open = $("#filters").classList.toggle("open"); e.currentTarget.setAttribute("aria-expanded", String(open));

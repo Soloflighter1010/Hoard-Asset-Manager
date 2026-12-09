@@ -57,7 +57,7 @@ def _sets_view(self) -> dict:
                                                  tags=[*((i or {}).get("store_tags") or []), *mine.get(key, [])],
                                                  flagged=(i or {}).get("adult") is True or p.get("adult") is True)),
                          "tags": p.get("store_tags") or [],   # its creator's tags, remembered or shared (issue #469)
-                         **{k: p[k] for k in ("price", "was", "elsewhere") if p.get(k)}})   # on a wishlist: what it
+                         **{k: p[k] for k in ("price", "was", "dropped", "elsewhere") if p.get(k)}})   # on a wishlist: what it
                                                                                             # costs, and its page elsewhere
         if s.get("kind") == "wishlist":   # suggested tags, from words its products' names share, to narrow it down
             block = {str(w).lower() for w in (srv.cfg.get("tags") or {}).get("blocklist", [])}
@@ -137,6 +137,7 @@ def _add_links(self, sid: str, links):
     try:
         if got:
             app.sets.SetStore().add_products(sid, got)
+            self.server.keep_set_pictures([sid])   # (issue #471: kept for offline use)
     except ValueError as e:
         return self._json({"error": str(e)}, 400)
     job = None
@@ -274,6 +275,7 @@ def get_api_sets(self, path, body, query):
     """GET /api/sets. the Sets tab: every set, each product as it is here (hoard/sets.py)"""
     srv = self.server
     u = app.urlparse(self.path)
+    srv.keep_set_pictures_once()   # (issue #471: every list's pictures kept for offline use, once a run)
     return self._json(self._sets_view(), compress=True)
 
 
@@ -370,7 +372,10 @@ def post_api_sets(self, path, body, query):
         except ValueError as e:
             return self._json({"error": str(e)}, 400)
         srv.start_worker("Updating Unity catalog", app.rebuild_catalog_quietly, srv)
-        return self._json({"ok": True, "made": data["made"]})
+        srv.keep_set_pictures([data["made"]])   # (issue #471: its products' pictures, kept for offline use)
+        made = next(x for x in data["sets"] if x["id"] == data["made"])   # (what came in, for the page: issue #470)
+        return self._json({"ok": True, "made": data["made"],
+                           "imported": {"name": made["name"], "items": len(made["items"]), "left_out": 0}})
     gone = None
     if body.get("action") == "delete":   # its short link goes with it, once the set has
         gone = next((x for x in app.sets.SetStore().load()["sets"] if x["id"] == body.get("id")), None)
@@ -389,7 +394,10 @@ def post_api_sets(self, path, body, query):
         except app.shortlinks.ShortLinkError:
             kept_short = gone["short"]["expires"]   # (it runs out by itself)
     srv.start_worker("Updating Unity catalog", app.rebuild_catalog_quietly, srv)   # (Unity's Import set)
-    return self._json({"ok": True, "made": data.get("made"), **({"kept_short": kept_short} if kept_short else {})})
+    if body.get("action") == "import" and data.get("made"):   # (issue #471: its products' pictures, kept for offline use)
+        srv.keep_set_pictures([data["made"]])
+    return self._json({"ok": True, "made": data.get("made"), **({"kept_short": kept_short} if kept_short else {}),
+                       **({"imported": data["imported"]} if data.get("imported") else {})})
 
 
 def post_api_wishlists_read(self, path, body, query):
@@ -433,7 +441,7 @@ PRICE_EVERY = 24 * 3600   # a set's prices are read again at most once a day
 _pricing: set = set()     # the sets being priced now (one reader each)
 
 
-def _read_prices(sid: str, todo: list) -> None:
+def _read_prices(sid: str, todo: list, keep: bool = False) -> None:
     """Issue #384: each (product key, public page) of a set read for its price, as Add products by link reads a page
     (wishlists.from_product_page: public, no sign-in, only the store's own site), a second apart, then kept."""
     import time as _time
@@ -452,6 +460,8 @@ def _read_prices(sid: str, todo: list) -> None:
             prices[key] = got.get("price")
             details[key] = {"thumbnail": got.get("thumbnail"), "creator": got.get("creator")}   # (what it lacks: #379)
         app.sets.SetStore().put_prices(sid, prices, _time.strftime("%Y-%m-%dT%H:%M:%SZ", _time.gmtime()), details)
+        if keep:   # (a picture its page gave a product that lacked one, kept for offline use: issue #471)
+            app.sets.cache_pictures([sid])
     finally:
         _pricing.discard(sid)
 
@@ -479,7 +489,7 @@ def post_api_sets_prices(self, path, body, query):
         return self._json({"started": False})
     _pricing.add(sid)
     try:   # (beside whatever runs, not maintenance that waits for it to end: issue #403)
-        self.server.start_beside("Reading prices", _read_prices, sid, todo)
+        self.server.start_beside("Reading prices", _read_prices, sid, todo, bool(self.server.cfg.get("offline_images", True)))
     except Exception:
         _pricing.discard(sid)
         raise

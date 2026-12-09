@@ -87,8 +87,15 @@ the field. The title bar says **Saved**.
   week or once a month, while Hoard is open. It reads your stores (not Payhip), checks your downloads and checks
   for updates, then asks which of what it found to download. It replaces **Sync automatically** and **Check your
   downloads**: a sync you'd turned on keeps its timing. See [Downloads](Downloads#downloading).
-  **Tell me when it finds something to download** (on unless you turn it off, from 3.1) shows a notification from
-  your system when it finds new products or updates while Hoard is open in the background.
+- **Notifications on this device:** while Hoard's app is open, your system can show the news itself, with no
+  Apprise address at all: tick each kind you want (the same as Apprise's, below). New products and updates the
+  routine check finds are ticked to begin with, as **Tell me when it finds something to download** was (from 3.1).
+  Each says what happened in its title: "Galaxy Fit dropped to $20.13", with "Was $20.15 USD. Down $0.02 (0.10%)."
+  under it, or "Download partly done", with what finished and what to do next. They're in Hoard's language, and your
+  system's own settings for notifications (quiet hours, the lock screen) still apply. **Show a sample price drop**
+  and **Show a sample partial download** show one now. **Counts only** says how many alone, here and through Apprise:
+  no product names, prices, links or pictures, for a lock screen or a channel others read. In a browser, the system's
+  notifications come from Hoard's app instead.
 - **Notifications through Apprise** (5.2.0): send the news you choose to Discord, Telegram, ntfy, email and
   [many more](https://appriseit.com/services/), through Apprise. **Add an address**: choose the service (Discord,
   Telegram, ntfy, email, Pushover, Slack, Matrix, Gotify or a webhook), fill in what it gives you, and **Add it**.
@@ -109,6 +116,12 @@ the field. The title bar says **Saved**.
   Discord, inside the card, from 5.2). A new version of Hoard links its releases page. A finished task says how
   many (5.2): products added to Local and how many were there already, wishlists read and products cheaper, files
   moved or deleted, and so on.
+  Each message's title says what happened: a product's new price ("Galaxy Fit dropped to $20.13"), or a task and how
+  it went ("Download partly done"), never just "A task finished". On Discord, products that got cheaper come as a
+  card each: its name linked to its store page, its old price struck out, its new one, how much less ("↓ Down $0.02
+  (0.10%)") and its picture, large, under them; Hoard's icon is the sender's. A service that shows only text gets
+  the same in words, and a JSON, form or XML webhook also gets the news's event and counts as fields of their own.
+  **Send a sample price drop** and **Send a sample partial download** send one to every address.
   The [setup assistant](Getting-Started) has a step for this too.
 - **Appearance** (from 3.2):
   - **Language** (from 3.3): **Match my computer**, **English**, **日本語** (Japanese) or **한국어** (Korean). Match
@@ -120,8 +133,10 @@ the field. The title bar says **Saved**.
     one you choose.
   - **A theme**, each in a light and a dark version: **Hoard** (the cave and its gold), **Dragonfire**, **Frost
     Cave**, **Geode**, **Mossy Ruins**, **Synthwave**, **Sakura**, **Midnight & Paper** (true black, for OLED
-    screens, and white), **High contrast**, and two for the seasons: **Spooky Hoard** and **Winter Hoard** (5.2.0:
-    snow and night skies, with holly red). In a theme whose accent is close to a store's
+    screens, and white), **High contrast**, and four for the seasons: **Spring Hoard** (new leaves and daffodils),
+    **Summer Hoard** (a deep blue sea under a coral sun), **Fall Hoard** (autumn leaves; in October it turns
+    **Spooky Hoard** for Halloween, pumpkin orange on a dusk purple) and **Winter Hoard** (5.2.0: snow and night skies,
+    with holly red). In a theme whose accent is close to a store's
     colour, that store's colour shifts a little, so the two aren't mistaken for each other. **Store colours** (below)
     still apply in every theme.
   - **Style** (5.0): how Hoard lays everything out, apart from its colours. **Standard** is Hoard as it has always
@@ -152,8 +167,9 @@ the field. The title bar says **Saved**.
   - **Coloured glow behind the page:** the stores' colours rising from the bottom of the window. Turn it off for a
     plain background. What's written where it shows (the sidebar, the footer, tiles' names) sits on the page's own
     colour, so it reads as clearly over the glow as without it, in every theme (5.2.0 beta 2).
-  - **Seasonal Secrets** (5.2.0 beta 2): with Spooky Hoard or Winter Hoard, while Hoard is in the background its
-    page slowly gathers dust and cobwebs (Spooky) or snow and ice (Winter) round its edges. Move the mouse about to
+  - **Seasonal Secrets** (5.2.0 beta 2): with one of the seasons' themes, while Hoard is in the background its page
+    slowly gathers things round its edges: blossoms and petals (Spring), the sun's warmth and sand (Summer), fallen
+    leaves (Fall), dust and cobwebs (Spooky, in October) or snow and ice (Winter). Move the mouse about to
     clear it away, or switch tabs to clear it at once. It keeps to the edges and never gets in the way of a click.
     It's off with **Reduce motion**, and you can turn it off here.
   - **Store colours:** **Standard**; **Easier to tell apart (colour blindness)**, a set of colours chosen to stay
@@ -268,9 +284,9 @@ and keep it valid JSON.
 | `display.spacing` | `false` | More space between letters, words and lines (**Accessibility** in Settings) |
 | `display.card_outlines` | `false` | Product cards with an outline and a faint background (**Accessibility** in Settings) |
 | `display.glow` | `true` | The coloured glow behind the page (**Accessibility** in Settings) |
-| `display.seasonal` | `true` | Seasonal Secrets, in Spooky Hoard and Winter Hoard (**Accessibility** in Settings) |
+| `display.seasonal` | `true` | Seasonal Secrets, in the seasons' themes (**Accessibility** in Settings) |
 | `display.colours` | `"standard"` | Store colours: `"standard"`, `"colourblind"` or `"custom"` (**Store colours** in Settings) |
-| `display.theme` | `"hoard"` | The theme: `hoard`, `dragonfire`, `frost`, `geode`, `moss`, `synthwave`, `sakura`, `midnight`, `contrast`, `spooky` or `winter` (**Appearance** in Settings) |
+| `display.theme` | `"hoard"` | The theme: `hoard`, `dragonfire`, `frost`, `geode`, `moss`, `synthwave`, `sakura`, `midnight`, `contrast`, `spring`, `summer`, `spooky` (Fall Hoard, and Spooky Hoard in October) or `winter` (**Appearance** in Settings) |
 | `display.mode` | `"system"` | `"system"` (match your computer), `"light"` or `"dark"` (**Appearance** in Settings) |
 | `display.style` | `"standard"` | The style: `"standard"`, `"treasure"` or `"workbench"` (**Appearance** in Settings) |
 | `display.language` | `"system"` | `"system"` (match your computer), `"en"`, `"ja"` or `"ko"` (**Appearance** in Settings) |

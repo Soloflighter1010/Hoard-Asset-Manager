@@ -112,7 +112,7 @@ class Kept(IsolatedTestCase):
                   "was": "1,000 JPY", "now": "800 JPY", "adult": True},
                  {"key": "booth:foxhoodie", "store": "booth", "name": "Fox Hoodie", "url": "https://booth.pm/ja/items/5",
                   "was": "1,200 JPY", "now": "900 JPY"}]
-        srv = mock.Mock(cfg={"ui": {"features": {"adult": False}}})
+        srv = mock.Mock(cfg={"ui": {"features": {"adult": False}}}, accept_language=None)
         with mock.patch.object(alerts, "send") as send:
             server.AppServer._news(srv, "cheaper", {"count": 2, "items": items})
             text = send.call_args.args[2]
