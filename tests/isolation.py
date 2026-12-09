@@ -150,6 +150,7 @@ class TestHome(contextlib.ExitStack):
         scheduler = sys.modules.get("hoard.scheduler")
         if scheduler is not None:
             scheduler.close_all()
+            _wait_for_tasks(scheduler)
         module = sys.modules.get("hoard.storage")
         if module is not None:
             module.close_all()
@@ -168,6 +169,26 @@ class TestHome(contextlib.ExitStack):
         """Report worker-thread violations as class cleanup failures too."""
         if len(_violations) > start:
             raise AssertionError("\n".join(_violations[start:]))
+
+
+TASK_WAIT = 60   # seconds a test's task threads get to finish as it ends, past Scheduler.close's own ten
+
+
+def _wait_for_tasks(scheduler) -> None:
+    """Wait for the task threads still running once the schedulers are closed, while this test's own folder is still
+    Hoard's home: one running past Scheduler.close's ten seconds (a job finishing slowly on a busy runner) went on to
+    write its history into the shared bootstrap folder, and the guard blamed whichever test was running then. One
+    still running after TASK_WAIT is reported here, by name, against the test that started it."""
+    import time
+    deadline = time.monotonic() + TASK_WAIT
+    for instance in list(scheduler._instances):
+        for worker in list(instance._workers):
+            if worker is threading.current_thread():
+                continue
+            worker.join(timeout=max(0.0, deadline - time.monotonic()))
+            if worker.is_alive():
+                _violations.append(f"A task's thread was still running {TASK_WAIT} s after its test ended: "
+                                   f"{worker.name!r}")
 
 
 class IsolatedTestCase(unittest.TestCase):
