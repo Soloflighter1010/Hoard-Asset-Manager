@@ -347,21 +347,37 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": 
 // Text folded for searching: the same width, lower case.
 const norm = s => String(s || "").normalize("NFKC").toLowerCase();
 const coll = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
-/* The Seasonal sort (issue #261): the season's products first, by words in their names and tags, then the rest as
-   Recently added. From November until early January, Christmas's and winter's; the rest of the year, Halloween's. */
+/* The Seasonal sort (issues #261, #441): the season's products first, by words in their names and tags (in English,
+   Japanese and Korean), then the rest as Recently added. Spring's from March, summer's from June, autumn's in
+   September, Halloween's in October, Christmas's and winter's from November until early January, then winter's. */
+const WINTER_WORDS = ["winter", "冬", "겨울", "snow", "雪", "눈사람", "knit", "ニット", "니트", "scarf", "マフラー", "머플러",
+  "mitten", "ミトン", "earmuff", "耳あて", "귀마개"];
 const SEASON_WORDS = {
+  spring: ["spring", "春", "봄", "sakura", "cherry blossom", "桜", "さくら", "サクラ", "벚꽃", "blossom", "flower", "floral",
+    "フラワー", "花柄", "花冠", "플라워", "꽃무늬", "꽃잎", "easter", "イースター", "부활절", "pastel", "パステル", "파스텔",
+    "tulip", "チューリップ", "튤립", "daisy", "デイジー", "데이지"],
+  summer: ["summer", "夏", "여름", "swimsuit", "swimwear", "bikini", "水着", "ビキニ", "수영복", "비키니", "beach", "ビーチ",
+    "비치", "해변", "festival", "祭り", "축제", "yukata", "浴衣", "유카타", "tropical", "トロピカル", "트로피컬", "aloha", "アロハ",
+    "알로하", "sunglasses", "サングラス", "선글라스", "firework", "花火", "불꽃놀이", "watermelon", "スイカ", "수박",
+    "rash guard", "ラッシュガード", "래시가드"],
+  autumn: ["autumn", "秋", "가을", "maple", "紅葉", "もみじ", "단풍", "fallen leaves", "落ち葉", "낙엽", "harvest", "収穫",
+    "수확", "acorn", "どんぐり", "도토리", "chestnut", "栗", "cardigan", "カーディガン", "가디건"],
   halloween: ["halloween", "ハロウィン", "ハロウィーン", "할로윈", "핼러윈", "pumpkin", "かぼちゃ", "カボチャ", "호박", "witch", "魔女",
     "마녀", "vampire", "吸血鬼", "뱀파이어", "ghost", "おばけ", "お化け", "유령", "spooky", "skeleton", "骸骨", "zombie", "ゾンビ",
     "좀비", "jack-o", "trick or treat"],
   christmas: ["christmas", "xmas", "x'mas", "クリスマス", "크리스마스", "santa", "サンタ", "산타", "reindeer", "トナカイ", "순록",
-    "snowman", "雪だるま", "눈사람", "gingerbread", "mistletoe", "noel", "winter", "冬", "겨울", "snow", "雪", "knit", "ニット", "니트"],
+    "gingerbread", "mistletoe", "noel", ...WINTER_WORDS],
+  winter: WINTER_WORDS,
 };
-// The season now: Christmas from November 1 until January 6, else Halloween (the one coming).
-const seasonNow = (d = new Date()) => d.getMonth() >= 10 || (d.getMonth() === 0 && d.getDate() <= 6) ? "christmas" : "halloween";
+// The season on a day (today's unless given), as SEASON_WORDS names them. Christmas runs until January 6.
+function seasonNow(d = new Date()) {
+  if (d.getMonth() >= 10 || (d.getMonth() === 0 && d.getDate() <= 6)) return "christmas";
+  return ["winter", "winter", "spring", "spring", "spring", "summer", "summer", "summer", "autumn", "halloween"][d.getMonth()];
+}
 const seasonSeen = new WeakMap();   // product -> [season, whether it's the season's], worked out once
-// Whether a product is the season's (by its name and tags: the words it's searched by).
-function inSeason(a) {
-  const now = seasonNow(), got = seasonSeen.get(a);
+// Whether a product is the season's (by its name and tags: the words it's searched by), now or in the season given.
+function inSeason(a, now = seasonNow()) {
+  const got = seasonSeen.get(a);
   if (got && got[0] === now) return got[1];
   const hay = a.hay || norm(a.name), yes = SEASON_WORDS[now].some(w => hay.includes(norm(w)));
   seasonSeen.set(a, [now, yes]);
@@ -369,11 +385,12 @@ function inSeason(a) {
 }
 // A page's Seasonal sort, from its Recently added.
 const seasonSort = added => (a, b) => (inSeason(b) - inSeason(a)) || added(a, b);
-// The Seasonal sort's name says which season it puts first.
-function seasonLabel() {
+// The Seasonal sort's name says which season it puts first (now's, or the season given).
+function seasonLabel(now = seasonNow()) {
   const o = document.querySelector('#sort option[value="season"]');
-  const winter = seasonNow() === "christmas";
-  if (o) o.textContent = winter ? tr("Seasonal: Christmas and winter first") : tr("Seasonal: Halloween first");
+  if (o) o.textContent = { spring: tr("Seasonal: Spring first"), summer: tr("Seasonal: Summer first"),
+    autumn: tr("Seasonal: Autumn first"), halloween: tr("Seasonal: Halloween first"),
+    christmas: tr("Seasonal: Christmas and winter first"), winter: tr("Seasonal: Winter first") }[now];
 }
 // A hue from a name, the same each time, for a tile with no picture.
 const hue = s => { let h = 7; for (const c of s) h = (h * 31 + c.codePointAt(0)) % 360; return h; };
@@ -558,7 +575,8 @@ function applyDisplay(d) {
   if (d.card_outlines) html.dataset.cards = "outlined"; else delete html.dataset.cards;   // (issue #222: looks.css)
   if (d.blur_adult === false) html.dataset.adult = "show"; else delete html.dataset.adult;   // (issue #311: looks.css)
   document.body.classList.toggle("no-glow", d.glow === false);
-  SECRETS.kind = d.seasonal !== false && SECRET_THEMES.includes(d.theme) ? d.theme : "";   // (issue #260)
+  const today = d.look || d.theme;   // (today's colours: Spooky Hoard is Fall Hoard outside October, issue #441)
+  SECRETS.kind = d.seasonal !== false && SECRET_THEMES.includes(today) ? today : "";   // (issue #260)
   secretsDraw();
   const root = document.documentElement;
   if (d.colours === "standard" || !d.colours) delete root.dataset.colours; else root.dataset.colours = d.colours;
@@ -587,11 +605,12 @@ function freeze(img) {
 }
 document.addEventListener("load", e => { if (e.target.tagName === "IMG") freeze(e.target); }, true);
 
-/* ---------- Seasonal Secrets (issue #260): while Hoard's window isn't the one you're using, Spooky Hoard slowly
-   gathers dust and cobwebs round the page's edges, and Winter Hoard snow and ice. Moving the mouse about clears it
+/* ---------- Seasonal Secrets (issues #260, #441): while Hoard's window isn't the one you're using, the seasons'
+   themes slowly gather things round the page's edges: Spring Hoard blossoms and petals, Summer Hoard sun and sand,
+   Fall Hoard leaves, Spooky Hoard dust and cobwebs, and Winter Hoard snow and ice. Moving the mouse about clears it
    away, a little at a time, and switching tabs clears it at once. It keeps to the edges, nothing in it can be pointed
    at or read out, and it's off with Reduce motion, or in Settings, Accessibility. */
-const SECRET_THEMES = ["spooky", "winter"];
+const SECRET_THEMES = ["spring", "summer", "fall", "spooky", "winter"];
 const SECRET_WAIT = 20000, SECRET_GROW = 240000, SECRET_SWEEP = 2400;   // ms away before it starts, and to gather it all;
                                                                         // px of the mouse's movement to clear it all
 const SECRETS = { kind: "", level: 0, from: 0, since: 0, timer: null, frame: 0 };
@@ -608,7 +627,34 @@ function cobweb() {
   }
   return `<svg viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width=".7"><path d="${d}"/></svg>`;
 }
+// A blossoming branch from a corner: five-petalled flowers along it, and buds.
+function blossoms() {
+  // One flower at (x, y), its petals r across, round a yellow middle.
+  const flower = ([x, y, r]) => [0, 72, 144, 216, 288].map(a => `<circle cx="${(x + r * Math.cos(a * Math.PI / 180)).toFixed(1)}" ` +
+    `cy="${(y + r * Math.sin(a * Math.PI / 180)).toFixed(1)}" r="${(r * .95).toFixed(1)}"/>`).join("") +
+    `<circle cx="${x}" cy="${y}" r="${(r * .4).toFixed(1)}" fill="#F5D85A"/>`;
+  const at = [[12, 9, 3.4], [31, 17, 4], [50, 26, 3.6], [70, 33, 3.2], [24, 33, 3], [88, 37, 2.6], [42, 8, 2.4]];
+  return `<svg viewBox="0 0 100 60" fill="#F9C7DA"><path d="M0 4C18 6 30 16 50 25S80 38 98 37M24 13C26 20 25 27 24 33M36 19C39 13 41 10 42 8" ` +
+    `fill="none" stroke="#7A5240" stroke-width="1.6" stroke-linecap="round"/>${at.map(flower).join("")}</svg>`;
+}
+// A heap of fallen leaves for a bottom corner: each an almond with its middle vein, in the autumn's reds and golds.
+function leafPile() {
+  const colours = ["#D9512C", "#E8862E", "#E0B43A", "#A4532A", "#C93A2E"];
+  let d = "", seed = 11;
+  const next = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;   // (the same heap every time)
+  for (let i = 0; i < 26; i++) {
+    const x = next() * 118, y = 58 - next() * 30 * (1 - x / 140), r = next() * 360, k = .8 + next() * .7;
+    d += `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${r.toFixed(0)}) scale(${k.toFixed(2)})" fill="${colours[i % colours.length]}">` +
+      `<path d="M0-7C5-4 5 4 0 7C-5 4-5-4 0-7Z"/><path d="M0-7V9" stroke="rgb(60 30 10 / .45)" stroke-width=".7"/></g>`;
+  }
+  return `<svg viewBox="0 0 120 60">${d}</svg>`;
+}
 const SECRET_ART = {
+  spring: () => `<i class="sec-petals"></i><i class="sec-bloom tl">${blossoms()}</i><i class="sec-bloom tr">${blossoms()}</i>`,
+  summer: () => `<i class="sec-sun"></i><i class="sec-sand"><svg viewBox="0 0 1200 60" preserveAspectRatio="none">` +
+    `<path d="M0 60V30C120 14 260 26 400 22S640 8 800 20 1060 34 1200 18V60Z"/>` +
+    `<path d="M0 60V44C160 34 300 44 470 40S760 30 930 40 1110 46 1200 38V60Z" fill="#D9B97E"/></svg></i>`,
+  fall: () => `<i class="sec-fallen"></i><i class="sec-pile bl">${leafPile()}</i><i class="sec-pile br">${leafPile()}</i>`,
   spooky: () => `<i class="sec-dust"></i>${["tl", "tr", "bl", "br"].map(c => `<i class="sec-web ${c}">${cobweb()}</i>`).join("")}`,
   winter: () => `<i class="sec-frost"></i><i class="sec-flakes"></i><i class="sec-snow"><svg viewBox="0 0 1200 60" preserveAspectRatio="none">` +
     `<path d="M0 60V26C80 8 150 30 240 22S390 4 480 18 640 34 730 20 880 2 980 16 1120 30 1200 14V60Z"/></svg></i>`,
@@ -6312,14 +6358,15 @@ const NO_LOCK = "This browser can't lock a set for a short link here. Share it f
 const NO_UNLOCK = "This browser can't open a short link here. Add the set from Hoard on the computer it runs on.";
 // A date, written out.
 const day = seconds => new Date(seconds * 1000).toLocaleDateString(document.documentElement.lang || "en", { year: "numeric", month: "long", day: "numeric" });
-// The set behind a short link someone shared (Add a shared set): its code, or "" when it can't be had (said why)
-async function openShortLink(text) {
+// The set behind a short link someone shared (Add a shared set): its code, or "" when it can't be had (said why,
+// with say: a toast, or how the import is going's card)
+async function openShortLink(text, say = toast) {
   const m = text.replace(/\s+/g, "").match(SHORT_LINK);
-  if (!canLock()) { toast(NO_UNLOCK); return ""; }
+  if (!canLock()) { say(tr(NO_UNLOCK)); return ""; }
   const r = await apiPost("/api/sets", { action: "open-short", short: m[1] });
-  if (!r.ok) { toast(r.data.error || "That short link couldn't be opened."); return ""; }
+  if (!r.ok) { say(tr(r.data.error || "That short link couldn't be opened.")); return ""; }
   try { return await unlockSet(r.data.data, m[2]); }
-  catch (e) { toast("That short link's key doesn't open its set. Copy all of the link, and try again."); return ""; }
+  catch (e) { say(tr("That short link's key doesn't open its set. Copy all of the link, and try again.")); return ""; }
 }
 /* Issue #467: a message to paste where you share a set, since a link pasted in a chat can't show the set's name (its
    key is after the "#", which a link preview never gets, and the share server can't read the set): its name, how many
@@ -6483,18 +6530,24 @@ const SET_TILE_ACTIONS = () => {
    in and what didn't is said at the end, together, so one message never hides another. */
 const SET_FILE_MOST = 16000000, SET_FILES_LOOKED_IN = 50;
 // Import the sets and wishlists among these files, open the one imported last, and say what came in and what was
-// refused (with also, when there are files that aren't sets); returns the files that aren't sets.
+// refused (with also, when there are files that aren't sets); returns the files that aren't sets. How it's going
+// shows in a card from the first set's file found (issue #470): each file in turn, of how many, then how it went.
 async function importSetFiles(files, also = "") {
   const rest = [], refused = [], off = new Set();   // (off: a part asked to be turned on, and left off)
-  let looked = 0, made = null, n = 0;
+  let looked = 0, made = null, n = 0, card = null;
+  const jsons = Math.min(files.filter(f => /\.json$/i.test(f.name)).length, SET_FILES_LOOKED_IN);
+  // The card, shown from the first set's file found (a .json that isn't one is left to the rest of the drop, without it).
+  const shown = () => card || (card = HoardUI.progress.start({ title: tr("Importing sets and wishlists"), tr }));
   for (const file of files) {
     const json = /\.json$/i.test(file.name);
-    if (json && file.size > SET_FILE_MOST) { refused.push(`${file.name}: ${tr("That JSON file is too large.")}`); continue; }
+    if (json && file.size > SET_FILE_MOST) { shown(); refused.push(`${file.name}: ${tr("That JSON file is too large.")}`); continue; }
     let raw = null;
     if (json && looked++ < SET_FILES_LOOKED_IN) {
+      if (card) card.stage(tr("Reading {0}...", file.name), looked - 1, jsons);
       try { raw = JSON.parse(await file.text()); } catch (e) { raw = null; }   // (not JSON: not a set)
     }
     if (!raw || typeof raw !== "object" || raw.format !== "hoard-set") { rest.push(file); continue; }
+    shown().stage(tr("Importing {0}...", file.name), looked - 1, jsons);
     const needs = raw.set && raw.set.kind === "wishlist" ? "wishlists" : "sets";   // (a set's file: its part, on)
     if (!featureOn(needs) && (off.has(featureAsked(needs)) || !await featureNeeded(needs))) {
       const asked = featureAsked(needs);   // (the part asked about, and left off: not asked about again in this drop)
@@ -6504,16 +6557,20 @@ async function importSetFiles(files, also = "") {
     }
     const r = await apiPost("/api/sets", { action: "import-json", file: raw });
     if (!r.ok) { refused.push(`${file.name}: ${tr(r.data.error || "The set couldn't be imported.")}`); continue; }
-    made = { id: r.data.made, name: String((raw.set || {}).name || "") };
+    made = { id: r.data.made, name: (r.data.imported || {}).name || String((raw.set || {}).name || "") };
     n++;
   }
   if (n) {
-    await T.reload();   // (the Sets tab reads its sets again with the page)
-    showSet(made.id);
+    card.stage(tr("Opening it..."), jsons, jsons);
+    try { await T.reload(); showSet(made.id); }   // (the Sets tab reads its sets again with the page)
+    catch (e) { /* (imported all the same: it shows when the page next reads its sets) */ }
   }
-  const said = [n === 1 ? tr("Imported {0}.", made.name) : n ? tr("Imported {0} sets and wishlists.", n) : "", ...refused,
-                rest.length ? also : ""].filter(Boolean);
-  if (said.length) toast(said.join(" "));
+  if (card) {   // (what came in and what didn't, together: one never hides another)
+    const last = made;
+    card.finish({ said: n === 1 ? tr("Imported {0}.", made.name) : n ? tr("Imported {0} sets and wishlists.", n) : tr("Nothing was imported."),
+                  more: [...refused, rest.length ? also : ""], how: !refused.length ? "ok" : n ? "warn" : "error",
+                  act: n === 1 ? { label: tr("Open it"), run: () => showSet(last.id) } : null });
+  } else if (rest.length && also) toast(also);   // (no set's file among them: what the rest are for, as before)
   return rest;
 }
 /* Issue #456: files dropped on Hoard's window from a file manager (File Explorer, Finder, Files...) that aren't a
@@ -6756,13 +6813,35 @@ function wireSets() {
     wishChanged();
   });
 }
-// Add a shared set...: its link or code pasted (or given by a hoard:// link, already in the box), then kept.
+// Add a shared set...: its link or code pasted (or given by a hoard:// link, already in the box), then kept. How it's
+// going shows at once, in a card (issue #470): the short link opened, the set read and its products added, then how
+// it went (how many came in, any left out, or why it couldn't be added), whatever happens on the way.
 async function addSharedSet(given = "") {
   let code = await askName("Paste the set's link or code", given, { max: 262144 });
-  if (code && SHORT_LINK.test(code.replace(/\s+/g, ""))) code = await openShortLink(code);
   if (!code) return;
-  const done = await changeSets({ action: "import", code });
-  if (done && done.made) { showSet(done.made); toast("Added the shared set. Products you don't own yet show where to buy them."); }
+  const card = HoardUI.progress.start({ title: tr("Adding a shared set"), tr });
+  let why = "";
+  try {
+    if (SHORT_LINK.test(code.replace(/\s+/g, ""))) {
+      card.stage(tr("Opening the short link..."));
+      code = await openShortLink(code, said => { why = said; });
+      if (!code) { card.finish({ said: why || tr("That short link couldn't be opened."), how: "error" }); return; }
+    }
+    card.stage(tr("Reading the set, and adding its products..."));
+    const r = await apiPost("/api/sets", { action: "import", code });
+    if (!r.ok) { card.finish({ said: tr(r.data.error || "That set couldn't be added."), how: "error" }); return; }
+    card.stage(tr("Opening it..."));
+    await T.reload();   // (the Sets tab reads its sets again with the page)
+    showSet(r.data.made);
+    const got = r.data.imported || { name: (setById(r.data.made) || {}).name || "", items: 0, left_out: 0 };
+    card.finish({ said: tr("Added the shared set."), how: got.left_out ? "warn" : "ok",
+      more: [got.items ? tr(got.items === 1 ? "{0}: 1 product." : "{0}: {1} products.", got.name, got.items) : "",
+             got.left_out ? tr(got.left_out === 1 ? "1 product couldn't be read, so it was left out." : "{0} products couldn't be read, so they were left out.", got.left_out) : "",
+             tr("Products you don't own yet show where to buy them.")],
+      act: { label: tr("Open it"), run: () => showSet(r.data.made) } });
+  } catch (e) {
+    card.finish({ said: tr("That set couldn't be added."), more: [String(e && e.message || "")], how: "error" });
+  }
 }
 // Send to Hoard (issue #413): a bookmark for your usual browser that sends the page you're on to Hoard as a hoard://
 // link (issue #396): a product's page on a store, to add to a wishlist you choose, or a set shared from Hoard's

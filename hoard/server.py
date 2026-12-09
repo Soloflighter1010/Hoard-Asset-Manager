@@ -128,6 +128,7 @@ def display_settings(cfg: dict) -> dict:
             "custom_colours": custom_colours(d.get("custom_colours")),
             # the theme and Light or Dark (Settings, Appearance), with its colours for the page to put in place
             "theme": themes.theme_id(d.get("theme")), "mode": themes.mode_id(d.get("mode")),
+            "look": themes.look_id(d.get("theme")),   # (today's: Spooky Hoard is Fall Hoard outside October, #441)
             "theme_css": themes.css(d.get("theme"), d.get("mode")), "themes": themes.choices(),
             "style": themes.style_id(d.get("style")),
             "language": i18n.setting(d.get("language"))}

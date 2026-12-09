@@ -96,6 +96,12 @@ page. Pasting the link into **Add a shared set...** in their Sets tab adds the s
 already shows as theirs, and what they don't says where to buy it. Sets added from a link show apart from your own,
 under **Sets you added from a link** (5.2.0 beta 2; ones added before then stay with yours).
 
+While a set is being added, a card in the corner of the window shows what Hoard is doing: opening the short link,
+then reading the set and adding its products. It then says how it went: how many products came in, how many
+couldn't be read and were left out (a product from a store Hoard doesn't know, say), or why the set couldn't be
+added. A card that went well goes by itself after a few seconds. One with something left out, or that failed, stays
+until you close it.
+
 A short link pasted in a chat shows only "A set shared from Hoard": the key that opens the set is after the link's
 "#", which a link preview never gets, so the preview can't read the set's name. To say it anyway, Share has **Copy a
 message for Discord** and **Copy a message**, and the set viewer on the website has both too. Each copies the set's
@@ -321,7 +327,8 @@ the folder for editable copies (beside **Unity packages**), named after the set,
 gets a new name, so nothing is written over (5.2.0 beta 11). Use
 **Import JSON...** in Sets and Wishlists to load one, or drop the file anywhere on Hoard's window (5.2.0 beta 13):
 several at once each come in, and Hoard opens the last. Import always creates a new entry, leaving existing sets and
-lists unchanged.
+lists unchanged. The same card in the corner shows each file as it's read and imported, of how many, then what came
+in and any file that didn't, with why.
 
 Files preserve product order, local product entries, notes, photos, photo marks,
 wishlist prices and the chosen cover picture. Short-link credentials are excluded;

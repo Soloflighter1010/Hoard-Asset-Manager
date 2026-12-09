@@ -1,8 +1,8 @@
 // Hoard's Svelte parts, in one bundle (hoard/web/ui.generated.js, global HoardUI): Look inside's window, the pop-ups,
 // Projects' folder tiles, what's dragged under the pointer, Settings' frame, the filters' views, the setup
-// assistant's features step, files dropped on the window to add to Local, and Local's folders. Python releases
-// serve the checked-in bundle without Node. A part of the pages that's redone is redone here, so the pages move over
-// to Svelte a part at a time.
+// assistant's features step, files dropped on the window to add to Local, Local's folders, and the cards that show
+// how something the page does is going. Python releases serve the checked-in bundle without Node. A part of the pages
+// that's redone is redone here, so the pages move over to Svelte a part at a time.
 export * as inside from './inside.js';
 export * as mix from './mix.js';   // and Mix and match (issue #440)
 export * as device from './device.js';   // and this device's notifications (issue #457)
@@ -12,5 +12,6 @@ export * as drag from './drag.js';
 export * as settings from './settings.js';
 export * as views from './views.js';
 export * as setup from './setup.js';
+export * as progress from './progress.js';
 export * as localfolders from './localfolders.js';
 export * as localdrop from './localdrop.js';

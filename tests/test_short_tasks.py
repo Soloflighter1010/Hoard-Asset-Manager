@@ -97,7 +97,9 @@ class OneResolvePerFolder(IsolatedTestCase):
 @unittest.skipUnless(BROWSER, "needs a Playwright browser")
 class ThePageSeesItEnd(IsolatedTestCase):
     """A task of about half a second, started from the page: seen running at once, and seen done within a moment of
-    it ending, every time (on main it showed as done up to 4 seconds later, or not at all)."""
+    it ending, every time (before issue #476 it showed as done up to 4 seconds later, or not at all). The moment is
+    counted from when the task really ended, on the computer's own clock, so a busy machine's slowness in starting
+    it isn't counted against the page: CI's Windows runners took up to 1.6 s from the click."""
 
     def test_a_short_task_seen_running_and_done(self):
         from hoard import server
@@ -105,8 +107,9 @@ class ThePageSeesItEnd(IsolatedTestCase):
         self.addCleanup(shutil.rmtree, root, True)
         srv = server.AppServer(("127.0.0.1", 0), {**config.load_config(), "root": str(root), "setup_done": True,
                                                   "ui": {"toured": True}}, lan=False)
+        ends = []   # when each task really ended (ms since the epoch, as the page's clock counts too)
         for lane in (srv.jobs, srv.side_jobs):
-            lane._verify = lambda *a, **k: (time.sleep(0.5), "Checked.")[1]
+            lane._verify = lambda *a, **k: (time.sleep(0.5), ends.append(time.time() * 1000), "Checked.")[2]
         threading.Thread(target=srv.serve_forever, daemon=True).start()
         self.addCleanup(srv.server_close)
         self.addCleanup(srv.shutdown)
@@ -119,17 +122,19 @@ class ThePageSeesItEnd(IsolatedTestCase):
             page.wait_for_function("() => typeof taskCount === 'function' && typeof watchJobsSoon === 'function'")
             page.wait_for_timeout(1500)
             page.evaluate("""() => { window.__counts = []; const was = taskCount;
-                taskCount = n => { __counts.push([performance.now(), n]); return was(n); }; }""")
+                taskCount = n => { __counts.push([performance.timeOrigin + performance.now(), n]); return was(n); }; }""")
             for n in range(3):
                 page.wait_for_timeout(900 * n + 300)   # (at different moments in the page's rhythm)
-                t0 = page.evaluate("() => { __counts.length = 0; const t = performance.now(); apiPost('/api/verify', {}); return t; }")
+                t0 = page.evaluate("() => { __counts.length = 0; const t = performance.timeOrigin + performance.now(); apiPost('/api/verify', {}); return t; }")
                 page.wait_for_function("() => { const c = __counts, i = c.findIndex(x => x[1] > 0); return i >= 0 && c.slice(i).some(x => x[1] === 0); }",
                                        timeout=10000)
                 counts = page.evaluate("__counts")
                 shown = next(t for t, c in counts if c > 0) - t0
-                ended = next(t for t, c in counts if c == 0 and t - t0 > shown) - t0
+                done = next(t for t, c in counts if c == 0 and t - t0 > shown)
+                late = done - ends[-1]
                 self.assertLess(shown, 400, f"seen running at once ({shown:.0f} ms)")
-                self.assertLess(ended, 1500, f"seen done soon after it ended ({ended:.0f} ms; the task takes 500)")
+                # within a few of the page's looks while a task runs (JOBS_BUSY_MS, 500 ms), not its idle 4 seconds
+                self.assertLess(late, 1500, f"seen done soon after it ended ({late:.0f} ms after; {done - t0:.0f} ms from the click)")
             self.assertEqual(errors, [])
             browser.close()
 
