@@ -406,6 +406,15 @@ def post_api_notify_test(self, path, body, query):
     return self._json({"ok": notify.show(text, title)})
 
 
+def post_api_notify_digest(self, path, body, query):
+    """POST /api/notify/digest. issue #457: the daily digest, sent now, whatever its time: what's waiting goes to each
+    place that has it once a day"""
+    srv = self.server
+    if not app.digest_waiting():
+        return self._json({"error": "Nothing is waiting for the digest."}, 400)
+    return self._json({"ok": srv.send_digest(force=True), "waiting": app.digest_waiting()})
+
+
 def post_api_show(self, path, body, query):
     """POST /api/show. a second copy of Hoard, asking this one to come to the front; open: a hoard:// link it was
     started with (issue #396), for this one's page; actions: what File Explorer's right-click menu started it for
@@ -514,6 +523,7 @@ ROUTES = [
     Route('POST', '/api/pick', post_api_pick, changes=True, auth='key', image_key=False, max_body=1048576, request=(('kind', 'any'), ('start', 'any')), response='object'),
     Route('POST', '/api/apprise', post_api_apprise, changes=True, auth='key', image_key=False, max_body=1048576, request=(('action', 'string'), ('forget', 'boolean'), ('id', 'string'), ('urls', 'any')), response='object'),
     Route('POST', '/api/apprise/test', post_api_apprise_test, changes=True, auth='key', image_key=False, max_body=1048576, request=(('id', 'string'), ('sample', 'string')), response='object'),
+    Route('POST', '/api/notify/digest', post_api_notify_digest, changes=True, auth='key', image_key=False, max_body=1024, request=(), response='object'),
     Route('POST', '/api/notify/test', post_api_notify_test, changes=True, auth='key', image_key=False, max_body=1048576, request=(('sample', 'string'),), response='object'),
     Route('POST', '/api/show', post_api_show, changes=False, auth='instance', image_key=False, max_body=4194304, request=(('actions', 'array'), ('open', 'string'), ('token', 'string')), response='object'),
     Route('POST', '/api/quit', post_api_quit, changes=True, auth='key', image_key=False, max_body=1048576, request=(('anyway', 'boolean'),), response='object'),

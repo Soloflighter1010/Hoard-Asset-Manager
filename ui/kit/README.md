@@ -158,4 +158,7 @@ into the page, which Hoard serves from this computer, so it's read once, as the 
 overview adds, Bits UI and its packages (for the tabs) are 23 KB, the overview's own code is 16 KB and the charts are
 8 KB. The rest is the tabs' parts and more of Svelte's own runtime.
 
+Hoard's colours and fonts are also in `design/tokens.json`, for Figma and Canva: see
+[docs/DESIGN-ASSETS.md](../../docs/DESIGN-ASSETS.md) (issue #466).
+
 Every package built in is credited in `hoard/credits.json`, and its license is shipped in `hoard/web/ui.LICENSE.txt`.

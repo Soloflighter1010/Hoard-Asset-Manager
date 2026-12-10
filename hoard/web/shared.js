@@ -2987,6 +2987,24 @@ function fillApprise() {
   $("#appriseReplacing").hidden = $("#appriseNoReplace").hidden = !was;
   if (was) $("#appriseReplacing").textContent = tr("The new address for {0} ({1}): Add it puts it in that one's place.", tr(was.service), was.label || "");
   $("#appriseAdd").textContent = tr(was ? "Put it in its place" : "Add it");
+  drawNotifyWhen();   // (the places the news goes: this device, and these addresses)
+}
+// When the news comes (issue #457; ui/NotifyWhen.svelte): this device and each address, right away, in the daily
+// digest or not at all; the digest's time, what's waiting for it and Send it now; and which price drops are news.
+function drawNotifyWhen() {
+  const box = $("#notifyWhen");
+  if (!box || !SETTINGS) return;
+  const a = SETTINGS.apprise || {};
+  const places = [...(DATA.can_notify ? [{ id: "device", name: tr("This device"), label: "" }] : []),
+    ...(a.addresses || []).map(x => ({ id: x.id, name: tr(x.service), label: x.label || "" }))];
+  HoardUI.notifywhen.show(box, { places, chosen: SETTINGS.notify_delivery || {}, digestAt: SETTINGS.notify_digest_at || "09:00",
+    waiting: SETTINGS.digest_waiting || 0, prices: featureOn("prices"), rule: SETTINGS.price_rule || "any",
+    minPct: SETTINGS.price_min_pct || 10, save: part => savePart(part), tr,
+    sendNow: async () => {
+      const r = await apiPost("/api/notify/digest", {});
+      toast(r.ok && r.data.ok ? tr("The digest is on its way.") : tr(r.data.error || "That can't be done."));
+      if (r.ok) { SETTINGS.digest_waiting = r.data.waiting || 0; drawNotifyWhen(); }
+    } });
 }
 // Keep a change to the addresses (add, replace or remove one), then show them as they are now.
 async function appriseChange(body, said) {
@@ -3854,7 +3872,7 @@ function pjList() {
   }
   const chosen = PJ.selected && list.find(p => p.path === PJ.selected), side = pjFolderBar(list);
   // (the folders in a sidebar at the list's left, issue #437)
-  return top + note + `<div class="pj-area${side ? " with-side" : ""}">${side}<div class="pj-main">` +
+  return top + note + `<div class="pj-area${side ? " with-side" : ""}">${side}<div class="pj-pane">` +
     (shown.length ? "" : `<p class="none">${esc(tr("No projects here."))}</p>`) +
     `<div class="pj-split${chosen ? " with-detail" : ""}"><div class="pj-items">${body}</div>${chosen ? pjDetail(chosen) : ""}</div></div></div>` + others;
 }
@@ -6279,6 +6297,28 @@ function setTags(a) {
   if (!UI.set_tags || !inSets() || !state.set) return null;
   return [...new Set([...(a.tags || []), ...(a.store_tags || [])])];
 }
+const TARGET_ICON = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">' +
+  '<circle cx="8" cy="8" r="5.5"/><circle cx="8" cy="8" r="2.2"/></svg>';
+// Issue #457: a wishlist product's Target button: the target price you set on it (met when it costs that or less now),
+// or Target, to set one. Only for one with a price, not yours yet, while Prices is on.
+function targetButton(s, i) {
+  if (!isWish(s) || i.owned || i.local || !i.price || !featureOn("prices")) return "";
+  const t = i.target, met = t && t.currency === i.price.currency && i.price.amount <= t.amount;
+  const said = t ? (t.currency ? money(t.amount, t.currency) : t.amount.toLocaleString()) : "";
+  return `<button class="ext-target${t ? " set" : ""}${met ? " met" : ""}" data-setx="target" data-key="${esc(i.key)}" ` +
+    `title="${esc(t ? tr("Target price: {0}", said) : tr("Set a target price: news when it's that or less"))}" ` +
+    `aria-label="${esc(t ? tr("Target price for {0}: {1}", i.name, said) : tr("Set a target price for {0}", i.name))}">` +
+    `${TARGET_ICON}<span translate="no">${esc(t ? said : tr("Target"))}</span></button>`;
+}
+// A price as typed (issue #457's target price): "1,500" and "1.500" are thousands, "20,13" and "20.13" a price with
+// cents; NaN when it isn't one.
+function typedPrice(text) {
+  let t = String(text || "").replace(/[\s\u00a0'’]/g, "").replace(/[^\d.,]/g, "");
+  const last = Math.max(t.lastIndexOf(","), t.lastIndexOf("."));
+  if (last >= 0 && t.length - last - 1 > 0 && t.length - last - 1 <= 2) t = t.slice(0, last).replace(/[.,]/g, "") + "." + t.slice(last + 1);
+  else t = t.replace(/[.,]/g, "");
+  return t ? Number(t) : NaN;
+}
 // A product in a set or wishlist: its store, whether you own it, and where to buy it when you don't.
 function setExtraTile(s, i) {
   const away = !i.owned && !i.local && !storeUrl(i.store, i.url) ? outsideUrl(i.elsewhere) : "";
@@ -6296,7 +6336,7 @@ function setExtraTile(s, i) {
     (href === buy && buy ? `<a class="ext-main" href="${esc(safeUrl(buy))}" target="_blank" rel="noopener noreferrer">${inner}</a>`
       : href ? `<a class="ext-main" href="${esc(safeUrl(new URL(href, location.href).href))}">${inner}</a>` : `<span class="ext-main">${inner}</span>`) +
     (i.placeholder ? `<span class="ext-ph"><select data-placeholdertarget aria-label="${esc(tr("Replace with a product in this set"))}"><option value="">${esc(tr("Choose a product"))}</option>${s.items.filter(x => !x.placeholder).map(x => `<option value="${esc(x.key)}">${esc(x.name)}</option>`).join("")}</select><button class="ghost sm" data-setx="resolveplaceholder" data-key="${esc(i.key)}">${esc(tr("Replace placeholder"))}</button></span>` : "") +
-    (price ? `<span class="ext-price">${price}</span>` : "") +
+    (price ? `<span class="ext-price">${price}${targetButton(s, i)}</span>` : "") +
     `<span class="ext-row"><span class="ext-what">${esc(what)}${href === buy && buy ? `<span class="visually-hidden"> ${esc(tr("(opens in your browser)"))}</span>` : ""}</span>` +
     `<button class="ext-out" data-setx="out" data-key="${esc(i.key)}" title="${esc(tr(isWish(s) ? "Take it off this wishlist" : "Take it out of the set"))}" ` +
       `aria-label="${esc(tr(isWish(s) ? "Take {0} off this wishlist" : "Take {0} out of the set", i.name))}">${BIN_ICON}<span>${esc(tr("Remove"))}</span></button></span></div>`;
@@ -6679,7 +6719,25 @@ async function setAct(e) {
   else if (act === "unpicture") changeSets({ action: "picture", id: s.id, image: null });
   else if (act === "rename") renameSet(s);
   else if (act === "delete") deleteSets([s]);
-  else if (act === "out") {   // asked first (issue #213: the × was easy to hit by mistake, and nothing asked)
+  else if (act === "target") {   // issue #457: the price that's news when a read finds it there, or under it
+    const it = s.items.find(i => i.key === b.dataset.key);
+    if (!it || !it.price) return;
+    const cur = it.price.currency, had = it.target ? String(it.target.amount) : "";
+    const res = await askForm({ icon: "heart", title: tr("Target price for {0}", it.name), ok: tr("Keep it"),
+      detail: tr("When a read of this wishlist finds it at this price or less, after it cost more, that's news, whichever price drops you chose to hear about. It costs {0} now.", it.price.text),
+      blocks: [{ type: "field", id: "amount", label: cur ? tr("Target price, in {0}", cur) : tr("Target price"), value: had },
+               { type: "text", tone: "hint", text: tr(had ? "Empty, it has no target price." : "In the same currency as its price.") }] });
+    if (!res.ok) return;
+    const typed = String(res.fields.amount || "").trim(), amount = typed ? typedPrice(typed) : null;
+    if (amount !== null && !(amount > 0)) { toast(tr("Type a price above 0.")); return; }
+    if (amount === null && !had) return;
+    // (one at what it costs now or more is never reached from above it: likely a slip, as 12.345 read as 12345)
+    if (amount !== null && it.price.amount > 0 && amount >= it.price.amount &&
+        !await ask(tr("It costs {0} now, so a target of {1} is met already, and a later drop to it isn't news. Keep it?",
+                      it.price.text, cur ? money(amount, cur) : amount.toLocaleString()), tr("Keep it"))) return;
+    if (await changeSets({ action: "price-target", key: it.key, ...(amount === null ? {} : { amount }) }))
+      toast(amount === null ? tr("{0} has no target price now.", it.name) : tr("Target price for {0} kept.", it.name));
+  } else if (act === "out") {   // asked first (issue #213: the × was easy to hit by mistake, and nothing asked)
     const it = s.items.find(i => i.key === b.dataset.key), name = it ? it.name : "";
     if (!await ask(isWish(s) ? tr("Take {0} off this wishlist?", name) : tr("Take {0} out of {1}?", name, s.name), tr("Take it off"), true)) return;
     changeSets({ action: "remove", id: s.id, items: [b.dataset.key] });

@@ -150,6 +150,24 @@ class RoundTrip(IsolatedTestCase):
         self.assertEqual([s["name"] for s in SetStore().load()["sets"]], ["Rusk, winter"])
         self.assertEqual(dropped, [{**short, "id": "newerABCDE"}])
 
+    def test_target_prices_come_back(self):
+        """Issue #457: the target prices set on wishlists' products are in a backup and come back with it; a backup made
+        before them leaves this computer's as they are."""
+        from hoard import wishlists
+        SetStore().put_wishlists([{"store": "booth", "list": "Wants", "products": [
+            {"store": "booth", "name": "Fox Ears", "url": "https://booth.pm/items/7", "price": wishlists.parse_price("1,200 JPY")}]}])
+        fox = next(k for s in SetStore().load()["sets"] if s.get("kind") == "wishlist" for k in s["items"])
+        SetStore().set_target(fox, 1000)
+        doc = json.loads(json.dumps(self.make(unlocked=True)))
+        self.assertEqual(doc["targets"], {fox: {"amount": 1000.0, "currency": "JPY"}})
+        SetStore().set_target(fox, 900)
+        backup.restore(doc, self.cfg, self.lib, server.apply_settings, lambda p: None)
+        self.assertEqual(SetStore().load()["targets"], {fox: {"amount": 1000.0, "currency": "JPY"}}, "the backup's")
+        SetStore().set_target(fox, 800)
+        older = {k: v for k, v in doc.items() if k != "targets"}
+        backup.restore(older, self.cfg, self.lib, server.apply_settings, lambda p: None)
+        self.assertEqual(SetStore().load()["targets"][fox]["amount"], 800.0, "one made before them: this computer's stay")
+
     def test_a_locked_backup_restored_keeps_the_hidden_ones_as_they_are(self):
         secret = self.hide_one_in_use()
         doc = json.loads(json.dumps(self.make(unlocked=False)))

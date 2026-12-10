@@ -472,6 +472,24 @@ class Server(IsolatedTestCase):
         self.assertEqual(self.wait()["outcome"], "done")
         self.assertFalse((project / "Packages" / "com.vrchat.avatars").exists())
 
+    def test_the_measuring_script_makes_projects_as_new_project_does(self):
+        """Issue #390's measuring (scripts/measure_new_projects.py) makes its projects as New project does: the
+        template, then its packages from the repositories, fetched first where needed; without adding them to your
+        project list."""
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("measure_new_projects", Path(__file__).resolve().parent.parent
+                                                      / "scripts" / "measure_new_projects.py")
+        measure = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(measure)
+        project = measure.make_project("avatars", self.tmp / "Measure", "Hoard measure avatars 1", "2022.3.22f1")
+        self.assertEqual(project, self.tmp / "Measure" / "Hoard measure avatars 1")
+        for package in ("com.vrchat.avatars", "com.vrchat.base"):
+            self.assertTrue((project / "Packages" / package / "package.json").is_file(), package)
+        self.assertEqual(json.loads((self.vcc / "settings.json").read_text())["userProjects"], [],
+                         "not added to your project list")
+        measure.add_timer(project)
+        self.assertIn("[InitializeOnLoad]", (project / "Assets" / "Editor" / "HoardMeasure" / "HoardMeasure.cs").read_text())
+
     def test_hoard_for_unity_in_a_new_project(self):
         """New project has Hoard for Unity in it unless you leave it out: its repository is added first when you
         haven't got it (and a project is still made when it can't be reached, without it)."""
