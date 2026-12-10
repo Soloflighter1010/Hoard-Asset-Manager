@@ -21,9 +21,9 @@ the last Media run, what remakes each piece, and the order to do it in.
 
 | Piece | Made by | Stale since | What changes |
 |---|---|---|---|
-| `promo-short`, `promo-long` (en, ja, ko; landscape, portrait) | `promo/build.py`, `promo/films/` | 5.2.1 | Jinxxy is no longer a store Hoard reads (`promo-long`'s Library scene said so: fixed). The Heap has no Jinxxy box, and the intro says "Four stores" (fixed). The screens show 5.2's look: Settings as cards, the Svelte pop-ups. |
+| `promo-short`, `promo-long` (en, ja, ko; landscape, portrait) | `promo/build.py`, `promo/films/` | 5.2.1 | Jinxxy is no longer a store Hoard reads (`promo-long`'s Library scene said so: fixed). The Heap has no Jinxxy box, the intro says "Four stores", and the end card's fine print no longer names Jinxxy (fixed). The screens show 5.2's look: Settings as cards, the Svelte pop-ups. |
 | 9 help films | `promo/build.py` | 5.2.0 | The screens they film; their words still match the wiki. |
-| Thumbnails, posters | `promo/thumbs.py`, `promo/posters.py` | with the films | Drawn from the same screens; the Heap and the stores' chips without Jinxxy. |
+| Thumbnails, posters | `promo/thumbs.py`, `promo/posters.py` | with the films | Drawn from the same screens; the Heap, the stores' chips and the fine print without Jinxxy. |
 | Website screenshots (`site/img/*-dark/light*.webp`) | `scripts/screenshots.py` | 5.2.1 | Stores shows Jinxxy managed by hand; the screenshots' sync task no longer lists Jinxxy (fixed). |
 | Press kit (`site/img/press/`, its zip) | `scripts/make_press_kit.py`, `scripts/build_press_kit.py` | up to date | Drawn again with the Heap without Jinxxy; the zip is made when the site is built. |
 | Banners (`brand/banners/`) | `scripts/make_banners.py` | up to date | Drawn again with the Heap without Jinxxy. |
