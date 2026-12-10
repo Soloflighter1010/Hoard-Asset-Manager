@@ -7,6 +7,7 @@
 export * as inside from './inside.js';
 export * as mix from './mix.js';   // and Mix and match (issue #440)
 export * as device from './device.js';   // and this device's notifications (issue #457)
+export * as notifywhen from './notifywhen.js';   // and when each place has the news (issue #457)
 export * as dialogs from './dialogs.js';
 export * as projects from './projects.js';
 export * as drag from './drag.js';

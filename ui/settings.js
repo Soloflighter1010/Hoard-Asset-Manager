@@ -17,7 +17,7 @@ export const PARTS = [
     rows: ['part-downloading', 'set-rules', 'set-new', 'set-retries', 'set-previous', 'set-routine'],
     pair: ['set-new', 'set-retries', 'set-previous', 'set-routine'] },
   { id: 'card-notify', title: 'Notifications', about: 'News Hoard gives you: on this device, and through Apprise to Discord, Telegram, email and more.',
-    rows: ['part-device', 'part-apprise'], feature: 'notifications' },
+    rows: ['part-device', 'part-apprise', 'part-when'], feature: 'notifications' },
   { id: 'card-look', title: 'Look and feel', about: 'How Hoard looks, in your language, and how easy it is to read and use.',
     rows: ['part-look', 'set-access'] },
   { id: 'card-features', title: 'Features', features: true,
