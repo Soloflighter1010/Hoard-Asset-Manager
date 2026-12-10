@@ -72,16 +72,16 @@ Wishlists first." stayed gold, as it's gold-text. Both were then put back.
 
 ## In Canva
 
-**Not yet in a design.** `design/parts.pdf` is uploaded to the Canva account Claude is connected to (Uploads,
-`parts.pdf`), but Canva's tools for Claude can't open an uploaded PDF as a design. They can import a PDF only from a
+**Not yet in a design.** Canva's tools for Claude can hand Canva a file, but only for its design maker to work from:
+the file doesn't appear in Uploads or Projects, and they can't open it as a design. They can import a PDF only from a
 public address, and the file isn't published anywhere for that. Their design maker drew a new design *from* it
 instead: different words, colours and fonts. That design, **Hoard design parts (Hoard 5.2.2)**, isn't Hoard's parts
 and should be deleted.
 
 By hand, in Canva:
 
-1. Open **Projects** and select `parts.pdf`, which opens it as a design. If it isn't in Uploads, upload
-   `design/parts.pdf` first. Name the design for the Hoard version, as `Hoard design parts (Hoard 5.2.2, dc1ec70)`.
+1. Upload `design/parts.pdf` to Canva yourself, then open it from **Projects**, which opens it as a
+   design. Name the design for the Hoard version, as `Hoard design parts (Hoard 5.2.2, dc1ec70)`.
 2. Check the fonts: Canva swaps a font it doesn't have for a similar one. Zen Maru Gothic and Dela Gothic One are
    Google Fonts, so they may be kept; if not, choose them in the toolbar.
 3. Change a label, such as "Local", and the colour of a switch's track, then record here what was editable and what
