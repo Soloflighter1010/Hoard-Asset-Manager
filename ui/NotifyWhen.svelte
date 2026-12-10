@@ -51,10 +51,12 @@
       </li>
     {/each}
   </ul>
-  {#if daily}
+  {#if daily || waiting}
     <div class="nw-digest">
-      <label class="nw-at">{tr("The daily digest comes at")}
-        <input type="time" id="notifyDigestAt" value={at} onchange={e => time(e.currentTarget.value)}></label>
+      {#if daily}
+        <label class="nw-at">{tr("The daily digest comes at")}
+          <input type="time" id="notifyDigestAt" value={at} onchange={e => time(e.currentTarget.value)}></label>
+      {/if}
       <p class="hint" aria-live="polite">{waiting === 1 ? tr("1 notification is waiting for it.")
         : waiting ? tr("{0} notifications are waiting for it.", waiting.toLocaleString())
         : tr("Nothing is waiting for it.")}

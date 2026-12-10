@@ -3145,5 +3145,9 @@
  "Nothing is waiting for the digest.": "ダイジェストを待っている通知はありません。",
  "That product isn't on a wishlist any more.": "その商品はもうほしい物リストにありません。",
  "That product has no price yet. Read its wishlist again, then set one.": "その商品にはまだ価格がありません。ほしい物リストをもう一度読んでから設定してください。",
- "Choose a time for the digest, such as 09:00.": "ダイジェストの時刻を選んでください（例：09:00）。"
+ "Choose a time for the digest, such as 09:00.": "ダイジェストの時刻を選んでください（例：09:00）。",
+ "Choose which price drops are news: every drop, a share off, or a target price reached.": "どの値下がりをお知らせするかを選んでください：すべての値下がり、一定の割合以上の値下がり、または目標価格に達したとき。",
+ "Choose a share from 1% to 90%.": "1%から90%の割合を選んでください。",
+ "It costs {0} now, so a target of {1} is met already, and a later drop to it isn't news. Keep it?": "今の価格は{0}なので、目標価格{1}はすでに達しています。これからの値下がりはお知らせになりません。このままにしますか？",
+ "Cheaper on your wishlists": "ほしい物リストの値下がり"
 }

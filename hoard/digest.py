@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import json
 import time
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from . import storage
 from .paths import data_dir
@@ -25,6 +25,7 @@ DEVICE = "device"  # this device's own notifications, as a place news goes (aler
 
 
 def _path():
+    """Where what waits for the digest is kept: one of Hoard's private documents (hoard/storage.py)."""
     return data_dir() / "notify-digest.json"
 
 
@@ -53,6 +54,7 @@ def _load() -> dict:
 
 
 def _save(data: dict) -> None:
+    """Keep what waits for the digest (the newest MAX_KEPT pieces), and when the last one was sent."""
     storage.write_document(_path(), json.dumps({"last": data["last"], "news": data["news"][-MAX_KEPT:]}, ensure_ascii=False))
 
 
@@ -75,16 +77,21 @@ def waiting(place: str | None = None) -> int:
 
 
 def slot(at: str, now: float) -> float:
-    """Today's digest time (at: "HH:MM", on this computer's clock), as a time.time()."""
+    """The digest's last time to come (at: "HH:MM", on this computer's clock), at or before now: today's, once it has
+    come, else yesterday's; as a time.time()."""
     hour, minute = (int(x) for x in at.split(":"))
-    return datetime.fromtimestamp(now).replace(hour=hour, minute=minute, second=0, microsecond=0).timestamp()
+    today = datetime.fromtimestamp(now)
+    when = today.replace(hour=hour, minute=minute, second=0, microsecond=0)
+    if when > today:
+        when = (today - timedelta(days=1)).replace(hour=hour, minute=minute, second=0, microsecond=0)
+    return when.timestamp()
 
 
 def due(at: str, now: float | None = None) -> bool:
-    """Is the digest due: today's time has come, and none has been sent since it did?"""
+    """Is the digest due: none has been sent since its last time came (today's, or yesterday's when Hoard wasn't open
+    then: it's sent soon after Hoard opens)?"""
     now = time.time() if now is None else now
-    when = slot(at, now)
-    return now >= when and _load()["last"] < when
+    return _load()["last"] < slot(at, now)
 
 
 def take(now: float | None = None) -> list[dict]:
@@ -97,15 +104,43 @@ def take(now: float | None = None) -> list[dict]:
     return news
 
 
+def put_back(news: list[dict], place: str | None = None) -> None:
+    """News taken that couldn't be sent (to one place, or to any), waiting again for the next digest, before what came
+    since; when it came and what it says stay as they were."""
+    again = [{**n, "to": [place] if place else n["to"]} for n in news if place is None or place in n["to"]]
+    if not again:
+        return
+    with storage.metadata_lock:
+        data = _load()
+        data["news"] = again + data["news"]
+        _save(data)
+
+
 def for_place(news: list[dict], place: str) -> list[dict]:
     """The pieces of news for one place."""
     return [n for n in news if place in n["to"]]
 
 
-def message(news: list[dict]) -> tuple[str, str]:
+def counted(news: list[dict], lang: str | None = None) -> list[dict]:
+    """The news as Counts only says it, when it's on as the digest is sent (it may have been turned on since): a
+    wishlist's price drops name no product, nor its price (lang: this device's words, in the pages' language)."""
+    out = []
+    for n in news:
+        if n.get("event") == "prices":
+            from .i18n import say
+            n = {**n, "title": "Cheaper on your wishlists", "body": ""}
+            if n.get("device"):
+                n["device"] = [say(lang or "en", "Cheaper on your wishlists"), ""]
+        out.append(n)
+    return out
+
+
+def message(news: list[dict], private: bool = False) -> tuple[str, str]:
     """A digest for an Apprise address: its title, and its words (Markdown): each piece's title in bold and its
-    words under it, oldest first, the first SHOWN of them (and no more than MAX_BODY characters), then how many more."""
+    words under it, oldest first, the first SHOWN of them (and no more than MAX_BODY characters), then how many more.
+    private: Counts only, as it is now (counted)."""
     from .alerts import md
+    news = counted(news) if private else news
     count = len(news)
     title = "Hoard's digest: 1 notification" if count == 1 else f"Hoard's digest: {count:,} notifications"
     parts, size = [], 0
@@ -121,9 +156,11 @@ def message(news: list[dict]) -> tuple[str, str]:
     return title, "\n\n".join(parts)
 
 
-def device_message(news: list[dict], lang: str = "en") -> tuple[str, str]:
-    """A digest for this device's own notification, in the pages' language: how many, then the first few titles."""
+def device_message(news: list[dict], lang: str = "en", private: bool = False) -> tuple[str, str]:
+    """A digest for this device's own notification, in the pages' language: how many, then the first few titles.
+    private: Counts only, as it is now (counted)."""
     from .i18n import say
+    news = counted(news, lang) if private else news
     count = len(news)
     title = say(lang, "Hoard's digest: 1 notification") if count == 1 else \
         say(lang, "Hoard's digest: {0} notifications", f"{count:,}")

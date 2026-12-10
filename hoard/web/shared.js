@@ -6721,6 +6721,10 @@ async function setAct(e) {
     const typed = String(res.fields.amount || "").trim(), amount = typed ? typedPrice(typed) : null;
     if (amount !== null && !(amount > 0)) { toast(tr("Type a price above 0.")); return; }
     if (amount === null && !had) return;
+    // (one at what it costs now or more is never reached from above it: likely a slip, as 12.345 read as 12345)
+    if (amount !== null && it.price.amount > 0 && amount >= it.price.amount &&
+        !await ask(tr("It costs {0} now, so a target of {1} is met already, and a later drop to it isn't news. Keep it?",
+                      it.price.text, cur ? money(amount, cur) : amount.toLocaleString()), tr("Keep it"))) return;
     if (await changeSets({ action: "price-target", key: it.key, ...(amount === null ? {} : { amount }) }))
       toast(amount === null ? tr("{0} has no target price now.", it.name) : tr("Target price for {0} kept.", it.name));
   } else if (act === "out") {   // asked first (issue #213: the × was easy to hit by mistake, and nothing asked)

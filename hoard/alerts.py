@@ -558,12 +558,18 @@ def _work() -> None:
         try:
             addresses = urls(cfg)
             _kept = len(addresses)
-            if event == "digest":
+            if event == "digest":   # (each address its own message; one that isn't sent keeps its news for the next)
                 for u in addresses:
                     mine = digest.for_place(job["news"], address_id(u))
-                    if mine:
-                        title, body = digest.message(mine)
-                        deliver([u], body, title, "digest", fields={"event": "digest", "count": len(mine)})
+                    if not mine:
+                        continue
+                    try:
+                        title, body = digest.message(mine, counts_only(cfg))
+                        problem = deliver([u], body, title, "digest", fields={"event": "digest", "count": len(mine)})
+                    except Exception as e:  # noqa: BLE001 - this address's, never the rest's
+                        problem = type(e).__name__
+                    if problem:
+                        digest.put_back(mine, address_id(u))
                 continue
             now = [u for u in addresses if delivery(cfg, address_id(u)) == "immediate"]
             later = [address_id(u) for u in addresses if delivery(cfg, address_id(u)) == "digest"]
@@ -574,6 +580,11 @@ def _work() -> None:
                 digest.keep(event, job["title"], job["body"], later)
         except Exception as e:  # noqa: BLE001 - the worker carries on with the next
             log(f"A notification through Apprise ({event}) wasn't sent ({type(e).__name__}).")
+            if event == "digest":   # (the addresses couldn't be read: its news waits for the next one)
+                try:
+                    digest.put_back(job["news"])
+                except Exception:  # noqa: BLE001 - nothing more to do
+                    pass
 
 
 # What's sent, in words: counts only, never a product's name.

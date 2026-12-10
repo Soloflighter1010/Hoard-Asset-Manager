@@ -371,12 +371,12 @@ def apply_settings(cfg: dict, body: dict) -> dict:
         change["notify_digest_at"] = body["notify_digest_at"]
     if "price_rule" in body:
         if body["price_rule"] not in alerts.PRICE_RULES:
-            raise ValueError("Hoard doesn't know that.")
+            raise ValueError("Choose which price drops are news: every drop, a share off, or a target price reached.")
         change["price_rule"] = body["price_rule"]
     if "price_min_pct" in body:
         pct = body["price_min_pct"]
         if isinstance(pct, bool) or not isinstance(pct, int) or not alerts.MIN_PCT[0] <= pct <= alerts.MIN_PCT[1]:
-            raise ValueError(f"Choose a share from {alerts.MIN_PCT[0]}% to {alerts.MIN_PCT[1]}%.")
+            raise ValueError("Choose a share from 1% to 90%.")   # (alerts.MIN_PCT, said as it's translated)
         change["price_min_pct"] = pct
     if "apprise_events" in body:   # issue #230: what's sent through Apprise (the addresses go to /api/apprise)
         events = body["apprise_events"] if isinstance(body["apprise_events"], list) else []
@@ -908,18 +908,24 @@ class AppServer(TLSServerMixin, ThreadingHTTPServer):
         (force: Settings' Send it now): what's waiting, sent to each address that has it once a day (in the
         background) and shown on this device. True when one was sent."""
         from . import digest
-        if not force and not digest.due(alerts.digest_at(self.cfg), now):
-            return False
+        if not feature_on(self.cfg, "notifications") or (not force and not digest.due(alerts.digest_at(self.cfg), now)):
+            return False   # (turned off in Settings, Features: what's waiting stays, for when it's on again)
         news = digest.take(now)
-        if not news or not feature_on(self.cfg, "notifications"):
+        if not news:
             return False
-        alerts.send_digest(self.cfg, [n for n in news if any(t != alerts.DEVICE for t in n["to"])])
+        sent = True
+        away = [n for n in news if any(t != alerts.DEVICE for t in n["to"])]
+        if away and not alerts.send_digest(self.cfg, away):   # (Apprise not there, or its queue full: kept for the next)
+            digest.put_back([{**n, "to": [t for t in n["to"] if t != alerts.DEVICE]} for n in away])
+            sent = False
         mine = digest.for_place(news, alerts.DEVICE)
-        if mine and self.can_notify:
+        if mine:
             from . import notify
-            title, text = digest.device_message(mine, i18n.language(self.cfg, self.accept_language))
-            notify.show(text, title)
-        return True
+            title, text = digest.device_message(mine, i18n.language(self.cfg, self.accept_language), alerts.counts_only(self.cfg))
+            if not self.can_notify or not notify.show(text, title):   # (not Hoard's app now, or not shown: kept)
+                digest.put_back(mine, alerts.DEVICE)
+                sent = False
+        return sent
 
     def _news(self, kind: str, what) -> None:
         """Issues #230, #457: news from the tasks, as you chose: sent through Apprise (hoard/alerts.py), and shown on

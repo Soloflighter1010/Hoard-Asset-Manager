@@ -3145,5 +3145,9 @@
  "Nothing is waiting for the digest.": "다이제스트를 기다리는 알림이 없어요.",
  "That product isn't on a wishlist any more.": "그 상품은 더 이상 위시리스트에 없어요.",
  "That product has no price yet. Read its wishlist again, then set one.": "그 상품에는 아직 가격이 없어요. 위시리스트를 다시 읽은 다음 정하세요.",
- "Choose a time for the digest, such as 09:00.": "다이제스트 시각을 고르세요(예: 09:00)."
+ "Choose a time for the digest, such as 09:00.": "다이제스트 시각을 고르세요(예: 09:00).",
+ "Choose which price drops are news: every drop, a share off, or a target price reached.": "어떤 가격 인하를 알릴지 고르세요: 모든 가격 인하, 일정 비율 이상의 인하, 또는 목표 가격 도달.",
+ "Choose a share from 1% to 90%.": "1%에서 90% 사이의 비율을 고르세요.",
+ "It costs {0} now, so a target of {1} is met already, and a later drop to it isn't news. Keep it?": "지금 가격이 {0}이라서 목표 가격 {1}은(는) 이미 달성되었고, 이후의 가격 인하는 소식이 되지 않아요. 그대로 둘까요?",
+ "Cheaper on your wishlists": "위시리스트의 가격 인하"
 }

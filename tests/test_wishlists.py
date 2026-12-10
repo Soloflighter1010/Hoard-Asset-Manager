@@ -559,19 +559,21 @@ class InHoard(IsolatedTestCase):
             aim.wait_for()
             self.assertEqual(aim.inner_text(), "Target")
 
-            def keep(typed):
+            def keep(typed, asked=False):
                 aim.click()
                 dlg = page.locator("dialog[open]")
                 dlg.locator("input").fill(typed)
                 with page.expect_response(lambda r: r.url.endswith("/api/sets") and r.request.method == "POST"):
                     dlg.locator("footer .primary").click()
-                dlg.wait_for(state="detached")
+                    if asked:   # (at what it costs now or more: asked first, as a slip like 12.345 for 12,345 would be)
+                        page.locator("dialog[open]", has_text="is met already").locator("footer .primary").click()
+                page.locator("dialog[open]").wait_for(state="detached")
             keep("1,000")
             self.assertEqual(store.load()["targets"], {key: {"amount": 1000.0, "currency": "JPY"}}, "in its price's currency")
             page.locator(".ext-target.set").wait_for()
             self.assertIn("1,000", aim.inner_text())
             self.assertEqual(page.locator(".ext-target.met").count(), 0, "it costs more than that")
-            keep("1500")
+            keep("1500", asked=True)
             page.locator(".ext-target.met").wait_for()   # (it costs that or less now)
             keep("")
             page.locator(".ext-target:not(.set)").wait_for()
