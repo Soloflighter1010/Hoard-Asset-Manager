@@ -1,6 +1,6 @@
 """The release's VirusTotal gate (scripts/scan_release_virustotal.py, the virustotal job in release.yml), against a
-stand-in VirusTotal: files it knows are only looked up, new ones are uploaded and waited for, the public API's rate
-is kept, a flagged file keeps the release a draft unless a person chose to publish anyway (and then only with the
+stand-in VirusTotal: files it knows are only looked up (scanned again if they were flagged), new ones are uploaded
+and waited for, the public API's rate is kept, a flagged file keeps the release a draft unless a person chose to publish anyway (and then only with the
 flags they were shown), and the key stays out of everything but the scan."""
 from __future__ import annotations
 
@@ -26,9 +26,10 @@ KEY = "test-key-not-real"
 class FakeVirusTotal:
     """Answers as VirusTotal's API v3 does, and records every request and wait."""
 
-    def __init__(self, known=None, verdicts=None, polls_before_done=1):
+    def __init__(self, known=None, verdicts=None, polls_before_done=1, rescans=None):
         self.known = dict(known or {})          # sha256 -> stats VirusTotal already has
         self.verdicts = dict(verdicts or {})    # file name -> stats a new scan finds
+        self.rescans = dict(rescans or {})      # sha256 -> stats scanning a known file again finds (else as before)
         self.polls_before_done = polls_before_done
         self.requests, self.sleeps, self.now = [], [], 1000.0
         self.analyses = {}
@@ -52,6 +53,11 @@ class FakeVirusTotal:
             return self.answer({"data": {"attributes": {"last_analysis_date": 1, "last_analysis_stats": self.known[digest]}}})
         if url.endswith("/files/upload_url"):
             return self.answer({"data": "https://bigfiles.virustotal.test/upload"})
+        if req.get_method() == "POST" and url.endswith("/analyse"):   # a file it has, scanned again
+            digest = url.rsplit("/", 2)[1]
+            aid = f"a{len(self.analyses)}"
+            self.analyses[aid] = [("again", digest), 0]
+            return self.answer({"data": {"type": "analysis", "id": aid}})
         if req.get_method() == "POST":
             name = re.search(rb'filename="([^"]+)"', req.data).group(1).decode()
             aid = f"a{len(self.analyses)}"
@@ -62,7 +68,10 @@ class FakeVirusTotal:
             self.analyses[aid][1] += 1
             name, polls = self.analyses[aid]
             done = polls > self.polls_before_done
-            stats = self.verdicts.get(name, {"malicious": 0, "suspicious": 0, "undetected": 70, "harmless": 0})
+            if isinstance(name, tuple):
+                stats = self.rescans.get(name[1], self.known[name[1]])
+            else:
+                stats = self.verdicts.get(name, {"malicious": 0, "suspicious": 0, "undetected": 70, "harmless": 0})
             return self.answer({"data": {"attributes": {"status": "completed" if done else "queued", "stats": stats}}})
         raise AssertionError(f"unexpected request {req.get_method()} {url}")
 
@@ -112,6 +121,50 @@ class Scanning(IsolatedTestCase):
         fake = FakeVirusTotal(known=known)
         self.assertEqual(run(fake, folder), 0)
         self.assertEqual([r[0] for r in fake.requests], ["GET"], "one lookup, no upload: the daily quota is kept")
+
+    def test_a_flagged_file_virustotal_knows_is_scanned_again(self):
+        """Its last results are a snapshot: running the job again has it scanned again, with today's engines."""
+        import hashlib
+        data = b"AppImage flagged by one engine last time"
+        folder = release_folder({"Hoard-5.3.1-linux-x86_64.AppImage": data, "Hoard-5.3.1.zip": b"PK clean"})
+        digest = hashlib.sha256(data).hexdigest()
+        clean = {"malicious": 0, "suspicious": 0, "undetected": 66}
+        fake = FakeVirusTotal(known={digest: {"malicious": 1, "suspicious": 0, "undetected": 65},
+                                     hashlib.sha256(b"PK clean").hexdigest(): clean}, rescans={digest: clean})
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(run(fake, folder), 0)
+        posts = [r[1] for r in fake.requests if r[0] == "POST"]
+        self.assertEqual(posts, [f"{vt.BASE}/files/{digest}/analyse"], "the flagged one again, not uploaded; the clean one only looked up")
+        self.assertIn("Hoard-5.3.1-linux-x86_64.AppImage: 0 malicious, 0 suspicious (scanned again)", out.getvalue())
+        self.assertIn("0 malicious, 0 suspicious (of 66 engines)", (folder / "VT_REPORT.md").read_text("utf-8"))
+
+    def test_a_file_still_flagged_when_scanned_again_keeps_the_draft(self):
+        import hashlib
+        data = b"Intel dmg"
+        folder = release_folder({"Hoard-5.3.1-macos-intel.dmg": data})
+        digest = hashlib.sha256(data).hexdigest()
+        fake = FakeVirusTotal(known={digest: {"malicious": 1, "suspicious": 0, "undetected": 65}})
+        self.assertEqual(run(fake, folder), 1)
+        self.assertEqual((folder / "VT_FLAGGED.txt").read_text("utf-8"), "Hoard-5.3.1-macos-intel.dmg\n")
+
+    def test_a_file_virustotal_wont_scan_again_keeps_its_last_results(self):
+        import hashlib
+        data = b"Intel dmg"
+        folder = release_folder({"Hoard-5.3.1-macos-intel.dmg": data})
+        digest = hashlib.sha256(data).hexdigest()
+        fake = FakeVirusTotal(known={digest: {"malicious": 1, "suspicious": 0, "undetected": 65}})
+
+        def over_quota(req, timeout=None):
+            if req.full_url.endswith("/analyse"):
+                raise urllib.error.HTTPError(req.full_url, 429, "Too Many Requests", {}, io.BytesIO(b"QuotaExceededError"))
+            return fake.opener(req, timeout)
+        client = vt.VirusTotal(KEY, opener=over_quota, sleep=fake.sleep, clock=fake.clock)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(vt.main(folder, client, env={}), 1, "still flagged, as it was")
+        self.assertIn("couldn't have it scanned again, so its last results stand", out.getvalue())
+        self.assertIn("1 malicious, 0 suspicious", (folder / "VT_REPORT.md").read_text("utf-8"))
 
     def test_the_public_apis_rate_is_kept(self):
         """At most 4 requests a minute: each at least SPACING seconds after the one before."""

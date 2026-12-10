@@ -3,7 +3,9 @@ unity-release.yml for Hoard for Unity).
 
 Every file people download from the release (the zips, the Windows installer, the Mac packages, the Flatpak, and
 Hoard for Unity's .zip and .unitypackage) is
-looked up on VirusTotal by its SHA-256, and uploaded when VirusTotal hasn't seen it. Once every new file is sent,
+looked up on VirusTotal by its SHA-256, and uploaded when VirusTotal hasn't seen it. One it has seen that was flagged
+is scanned again, with the engines as they are now (an engine's false positive is often gone by then), so running the
+job again really scans a flagged file again, rather than reading its last results. Once every new file is sent,
 their scans are waited for together (VirusTotal runs them side by side), up to VT_WAIT_MINUTES (40), saying how
 they're getting on as it goes. A scan still unfinished then fails the job; run it again later and the files already
 scanned are only looked up.
@@ -91,6 +93,10 @@ class VirusTotal:
                 "Content-Type: application/octet-stream\r\n\r\n").encode()
         body = head + path.read_bytes() + f"\r\n--{boundary}--\r\n".encode()
         return self.request("POST", url, body, f"multipart/form-data; boundary={boundary}")["data"]["id"]
+
+    def scan_again(self, digest: str) -> str:
+        """Have VirusTotal scan a file it has again, with its engines as they are now. Returns the analysis id."""
+        return self.request("POST", f"{BASE}/files/{digest}/analyse", b"")["data"]["id"]
 
     def digest(self, path: Path) -> str:
         """A file's SHA-256, which VirusTotal knows files by."""
@@ -193,11 +199,20 @@ def main(folder: Path = Path("dist"), vt: VirusTotal | None = None, env=os.envir
     files = files_to_scan(folder)
     if not files:
         raise RuntimeError(f"No release files in {folder}/ to scan, so the release isn't published")
-    digests, stats, pending = {}, {}, {}
+    digests, stats, pending, again = {}, {}, {}, set()
     for path in files:   # look each one up, and send the ones VirusTotal hasn't seen
         digests[path.name] = vt.digest(path)
         say(f"{path.name}: looking it up")
         known = vt.known(digests[path.name])
+        # flagged when last scanned: scanned again now (not when publishing anyway: that person saw these results)
+        if known is not None and flags(known) and not allowed:
+            say(f"{path.name}: flagged when VirusTotal last scanned it ({flags(known)}): having it scanned again")
+            try:
+                pending[path.name] = vt.scan_again(digests[path.name])
+                again.add(path.name)
+                continue
+            except RuntimeError as exc:   # (its quota, say): its last results stand
+                say(f"{path.name}: couldn't have it scanned again, so its last results stand: {exc}")
         if known is not None:
             stats[path.name] = known
             continue
@@ -209,8 +224,8 @@ def main(folder: Path = Path("dist"), vt: VirusTotal | None = None, env=os.envir
     for path in files:
         name, st = path.name, stats[path.name]
         say(f"{name}: {st.get('malicious', 0)} malicious, {st.get('suspicious', 0)} suspicious"
-            + ("" if name in pending else " (already known to VirusTotal)"))
-        results.append((name, digests[name], st, name not in pending))
+            + (" (scanned again)" if name in again else "" if name in pending else " (already known to VirusTotal)"))
+        results.append((name, digests[name], st, name not in pending or name in again))
     # publishing anyway covers only the flags the person was shown: not a file built since, or more engines' flags
     unchecked = [n for n, d, st, _k in results if flags(st) > shown.get(d, 0)] if allowed else []
     text, flagged = report(results, allowed and not unchecked)
