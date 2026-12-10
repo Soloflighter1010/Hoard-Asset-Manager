@@ -21,7 +21,9 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest]
         shard: [1, 2, 3, 4, 5, 6]
-    runs-on: ${{ matrix.os }}
+    # ubuntu-latest's tests run on Ubuntu 24.04: ubuntu-latest is now Ubuntu 26.04 on some runners, which has no Mono
+    # (mcs and mono) for the Unity package's C# tests. The checks keep their names (check (ubuntu-latest, n)).
+    runs-on: ${{ matrix.os == 'ubuntu-latest' && 'ubuntu-24.04' || matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -40,19 +42,11 @@ jobs:
       - name: Install the locked dependencies
         run: |
           python -m pip install --disable-pip-version-check --require-hashes -r requirements.txt
-      # ubuntu-latest is Ubuntu 26.04 on some runners now: its Mono (6.14) has the compiler in mono-devel (no mono-mcs
-      # package), and its runner may not have universe, where Mono is, turned on. Either way, mcs and mono must be
-      # there after this, or the C# tests would skip themselves (tests/test_unity.py) rather than fail.
+      # (mcs and mono must be there after this, or the C# tests would skip themselves, tests/test_unity.py, not fail)
       - name: C# for the Unity package's tests
         if: matrix.os == 'ubuntu-latest'
         run: |
-          sudo add-apt-repository -y universe > /dev/null 2>&1 || true
-          sudo apt-get update -qq
-          if apt-cache show mono-mcs > /dev/null 2>&1; then
-            sudo apt-get install -y -qq mono-mcs mono-runtime    # (Ubuntu 24.04)
-          else
-            sudo apt-get install -y -qq mono-devel               # (Ubuntu 26.04: mcs is in it)
-          fi
+          sudo apt-get update -qq && sudo apt-get install -y -qq mono-mcs mono-runtime
           command -v mcs && command -v mono
       - name: A browser for the store-reader tests
         run: python -m playwright install ${{ matrix.os == 'ubuntu-latest' && '--with-deps' || '' }} chromium
