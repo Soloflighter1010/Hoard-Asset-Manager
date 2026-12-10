@@ -1,7 +1,7 @@
 """The release's VirusTotal gate (scripts/scan_release_virustotal.py, the virustotal job in release.yml), against a
 stand-in VirusTotal: files it knows are only looked up (scanned again if they were flagged), new ones are uploaded
-and waited for, the public API's rate is kept, a flagged file keeps the release a draft unless a person chose to publish anyway (and then only with the
-flags they were shown), and the key stays out of everything but the scan."""
+and waited for, the public API's rate is kept, a flagged file keeps the release a draft unless a person chose to
+publish anyway (and then only with the flags they were shown), and the key stays out of everything but the scan."""
 from __future__ import annotations
 
 import contextlib
@@ -165,6 +165,34 @@ class Scanning(IsolatedTestCase):
             self.assertEqual(vt.main(folder, client, env={}), 1, "still flagged, as it was")
         self.assertIn("couldn't have it scanned again, so its last results stand", out.getvalue())
         self.assertIn("1 malicious, 0 suspicious", (folder / "VT_REPORT.md").read_text("utf-8"))
+
+    def test_a_scan_again_that_doesnt_finish_leaves_the_last_results(self):
+        """The new files' scans are what's waited for: a file scanned again that isn't done by then keeps its last
+        results, in the report and the flagged list, rather than failing the job with neither."""
+        import hashlib
+        data = b"Intel dmg"
+        folder = release_folder({"Hoard-5.3.1-macos-intel.dmg": data, "Hoard-5.3.1.zip": b"PK new"})
+        digest = hashlib.sha256(data).hexdigest()
+        fake = FakeVirusTotal(known={digest: {"malicious": 1, "suspicious": 0, "undetected": 65}})
+        real = fake.opener
+
+        def never_again(req, timeout=None):   # the scan again stays queued; the new zip's finishes
+            got = real(req, timeout)
+            if "/analyses/" in req.full_url and isinstance(fake.analyses[req.full_url.rsplit("/", 1)[1]][0], tuple):
+                return FakeVirusTotal.answer({"data": {"attributes": {"status": "queued"}}})
+            return got
+        client = vt.VirusTotal(KEY, opener=never_again, sleep=fake.sleep, clock=fake.clock)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(vt.main(folder, client, env={"VT_WAIT_MINUTES": "1"}), 1, "flagged, as it last was")
+        self.assertIn("again after", out.getvalue())
+        self.assertIn("Hoard-5.3.1-macos-intel.dmg: 1 malicious, 0 suspicious (already known to VirusTotal)", out.getvalue())
+        self.assertIn("1 malicious, 0 suspicious", (folder / "VT_REPORT.md").read_text("utf-8"))
+        self.assertEqual((folder / "VT_FLAGGED.txt").read_text("utf-8"), "Hoard-5.3.1-macos-intel.dmg\n")
+        late = release_folder({"Hoard-5.3.1.zip": b"PK new"})
+        slow = FakeVirusTotal(polls_before_done=10 ** 6)
+        with self.assertRaises(RuntimeError, msg="a new file's scan is still waited for, as before"):
+            run(slow, late)
 
     def test_the_public_apis_rate_is_kept(self):
         """At most 4 requests a minute: each at least SPACING seconds after the one before."""

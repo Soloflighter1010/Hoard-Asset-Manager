@@ -5,7 +5,8 @@ Every file people download from the release (the zips, the Windows installer, th
 Hoard for Unity's .zip and .unitypackage) is
 looked up on VirusTotal by its SHA-256, and uploaded when VirusTotal hasn't seen it. One it has seen that was flagged
 is scanned again, with the engines as they are now (an engine's false positive is often gone by then), so running the
-job again really scans a flagged file again, rather than reading its last results. Once every new file is sent,
+job again really scans a flagged file again, rather than reading its last results; if VirusTotal won't, or hasn't
+finished by the time the new files are done, its last results stand. Once every new file is sent,
 their scans are waited for together (VirusTotal runs them side by side), up to VT_WAIT_MINUTES (40), saying how
 they're getting on as it goes. A scan still unfinished then fails the job; run it again later and the files already
 scanned are only looked up.
@@ -106,8 +107,10 @@ class VirusTotal:
                 h.update(block)
         return h.hexdigest()
 
-    def wait_all(self, pending: dict[str, str], minutes: float = WAIT_MINUTES) -> dict[str, dict]:
-        """Each file's finished scan stats, for {file name: analysis id}, checked on in rounds until all are done."""
+    def wait_all(self, pending: dict[str, str], minutes: float = WAIT_MINUTES, optional=()) -> dict[str, dict]:
+        """Each file's finished scan stats, for {file name: analysis id}, checked on in rounds until all are done.
+        Those named in optional (a file scanned again, whose last results it has) aren't waited for past the time:
+        they're left out."""
         done: dict[str, dict] = {}
         start = self.clock()
         while True:
@@ -128,9 +131,14 @@ class VirusTotal:
             if not states:
                 return done
             waited = (self.clock() - start) / 60
+            if waited >= minutes and all(n in optional for n in states):
+                say(f"VirusTotal hadn't finished scanning {', '.join(sorted(states))} again after {waited:.0f} "
+                    "minutes, so their last results stand")
+                return done
             if waited >= minutes:
+                late = sorted(n for n in states if n not in optional)
                 raise RuntimeError(
-                    f"VirusTotal hadn't finished scanning {', '.join(sorted(states))} after {waited:.0f} minutes. The "
+                    f"VirusTotal hadn't finished scanning {', '.join(late)} after {waited:.0f} minutes. The "
                     "files it has keep being scanned there: run this job again later (Re-run failed jobs) and they're "
                     "only looked up, not sent again.")
             say(f"Waiting for VirusTotal ({waited:.0f} min so far): "
@@ -199,33 +207,38 @@ def main(folder: Path = Path("dist"), vt: VirusTotal | None = None, env=os.envir
     files = files_to_scan(folder)
     if not files:
         raise RuntimeError(f"No release files in {folder}/ to scan, so the release isn't published")
-    digests, stats, pending, again = {}, {}, {}, set()
+    digests, stats, pending, last = {}, {}, {}, {}
+    rescan = not allowed   # (not when publishing anyway: that person chose on the results the draft showed)
     for path in files:   # look each one up, and send the ones VirusTotal hasn't seen
         digests[path.name] = vt.digest(path)
         say(f"{path.name}: looking it up")
         known = vt.known(digests[path.name])
-        # flagged when last scanned: scanned again now (not when publishing anyway: that person saw these results)
-        if known is not None and flags(known) and not allowed:
+        if known is not None and flags(known) and rescan:   # flagged when last scanned: scanned again now
             say(f"{path.name}: flagged when VirusTotal last scanned it ({flags(known)}): having it scanned again")
             try:
                 pending[path.name] = vt.scan_again(digests[path.name])
-                again.add(path.name)
+                last[path.name] = known
                 continue
-            except RuntimeError as exc:   # (its quota, say): its last results stand
+            except (RuntimeError, OSError, KeyError, TypeError, ValueError) as exc:   # its quota, the network...
                 say(f"{path.name}: couldn't have it scanned again, so its last results stand: {exc}")
+                rescan = False   # (nor the rest: what stopped this one would stop them)
         if known is not None:
             stats[path.name] = known
             continue
         say(f"{path.name}: sending it to be scanned ({path.stat().st_size / 1024 / 1024:.1f} MB)")
         pending[path.name] = vt.upload(path)
     if pending:          # then wait for all their scans at once
-        stats.update(vt.wait_all(pending, float(env.get("VT_WAIT_MINUTES") or WAIT_MINUTES)))
+        stats.update(vt.wait_all(pending, float(env.get("VT_WAIT_MINUTES") or WAIT_MINUTES), optional=set(last)))
+    again = {n for n in last if n in stats}   # scanned again, and finished: the others' last results stand
+    for name in set(last) - again:
+        stats[name] = last[name]
     results = []
     for path in files:
         name, st = path.name, stats[path.name]
         say(f"{name}: {st.get('malicious', 0)} malicious, {st.get('suspicious', 0)} suspicious"
-            + (" (scanned again)" if name in again else "" if name in pending else " (already known to VirusTotal)"))
-        results.append((name, digests[name], st, name not in pending or name in again))
+            + (" (scanned again)" if name in again else "" if name in pending and name not in last
+               else " (already known to VirusTotal)"))
+        results.append((name, digests[name], st, name not in pending or name in last))
     # publishing anyway covers only the flags the person was shown: not a file built since, or more engines' flags
     unchecked = [n for n, d, st, _k in results if flags(st) > shown.get(d, 0)] if allowed else []
     text, flagged = report(results, allowed and not unchecked)
