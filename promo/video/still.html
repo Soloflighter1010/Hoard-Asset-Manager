@@ -280,10 +280,12 @@ LOOK.feature = (stage, p, tx) => {
   const L0 = Math.min(620 / rw, 430 / rh, 2.2);
   const r = N.ring.getBoundingClientRect(), b = N.body.getBoundingClientRect();
   const cut = (a, q) => Math.max(0, Math.min(a.right, q.right) - Math.max(a.left, q.left)) * Math.max(0, Math.min(a.bottom, q.bottom) - Math.max(a.top, q.top));
-  const spots = [1, .85, .72].flatMap(k => { const lw = rw * L0 * k, lh = rh * L0 * k;
+  const place = sizes => sizes.flatMap(k => { const lw = rw * L0 * k, lh = rh * L0 * k;
     return [[mx, H - 92 - lh], [W - mx - lw, H - 92 - lh], [mx, b.bottom + 40], [W - mx - lw, b.bottom + 40]].map(([x, y]) => {
       const q = { left: x, right: x + lw, top: y, bottom: y + lh }; return { x, y, L: L0 * k, cost: cut(q, r) + cut(q, b) }; }); });
-  const at = spots.find(q => !q.cost) || spots.reduce((a, q) => (q.cost < a.cost ? q : a)), L = at.L;
+  // (.6 only when none of the others is clear: a Japanese title on two lines, so the screen is lower)
+  const spots = place([1, .85, .72]);
+  const at = spots.find(q => !q.cost) || place([.6]).find(q => !q.cost) || spots.reduce((a, q) => (q.cost < a.cost ? q : a)), L = at.L;
   N.lens = el("div", "lens", `left:${at.x}px;top:${at.y}px;width:${rw * L}px;height:${rh * L}px;box-shadow:0 0 0 5px var(--gold),0 30px 70px rgba(0,0,0,.6)`,
     `<img src="${shot(p.image, "dark")}" style="position:absolute;left:0;top:0;width:1600px;height:950px;transform-origin:0 0;` +
     `transform:translate(${-(look[0] - lp) * L}px,${-(look[1] - lp) * L}px) scale(${L})">`);
