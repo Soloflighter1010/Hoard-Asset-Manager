@@ -3844,7 +3844,7 @@ function pjList() {
   }
   const chosen = PJ.selected && list.find(p => p.path === PJ.selected), side = pjFolderBar(list);
   // (the folders in a sidebar at the list's left, issue #437)
-  return top + note + `<div class="pj-area${side ? " with-side" : ""}">${side}<div class="pj-main">` +
+  return top + note + `<div class="pj-area${side ? " with-side" : ""}">${side}<div class="pj-pane">` +
     (shown.length ? "" : `<p class="none">${esc(tr("No projects here."))}</p>`) +
     `<div class="pj-split${chosen ? " with-detail" : ""}"><div class="pj-items">${body}</div>${chosen ? pjDetail(chosen) : ""}</div></div></div>` + others;
 }
