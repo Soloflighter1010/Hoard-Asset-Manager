@@ -101,12 +101,16 @@ class Drives(IsolatedTestCase):
         self.tmp.cleanup()
 
     def test_two_folders_on_one_drive_and_one_away(self):
-        found = space.drives([self.main, Path(self.tmp.name) / "unplugged", self.other])
+        import collections
+        usage = collections.namedtuple("usage", "total used free")(1000, 300, 700)
+        # (the drive's figures as Hoard reads them, fixed: read live again here, a write in between could change them)
+        with unittest.mock.patch.object(space.shutil, "disk_usage", return_value=usage) as read:
+            found = space.drives([self.main, Path(self.tmp.name) / "unplugged", self.other])
         self.assertEqual(found[1], {"library": 1, "away": True})
         self.assertEqual((found[0]["library"], found[0]["drive"]), (0, 0))
         self.assertEqual((found[2]["library"], found[2]["drive"]), (2, 0), "the same drive as the first, named by it")
-        usage = __import__("shutil").disk_usage(self.main)
-        self.assertEqual((found[0]["total"], found[0]["used"], found[0]["free"]), (usage.total, usage.used, usage.free))
+        self.assertEqual((found[0]["total"], found[0]["used"], found[0]["free"]), (1000, 300, 700))
+        self.assertTrue(read.called, "from the drive itself")
         self.assertEqual(set(found[0]), {"library", "drive", "total", "used", "free"}, "only the drive's figures")
 
     def test_another_drive_and_a_link(self):
