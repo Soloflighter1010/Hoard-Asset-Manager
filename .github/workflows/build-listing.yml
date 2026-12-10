@@ -4,7 +4,8 @@ name: Build Repo Listing
 # package-list-action, as the template-package does, and deploys them to GitHub Pages with Hoard's website (site/,
 # issue #27) in front: the site at the root, the docs (from wiki/) at docs/, the listing's page at vcc/, and
 # index.json where VCC knows it. Runs
-# after Build Release, whenever a release changes, when the site or the listing's files change on main, or by hand.
+# after Build Release (the Unity package's) and Release (the app's), whenever a release changes, when the site or the
+# listing's files change on main, or by hand.
 # Needs Settings > Pages > Source: GitHub Actions.
 # The listing's name, id and address are in source.json.
 #
@@ -33,8 +34,9 @@ on:
             "scripts/version_assets.py",    # (each page's links to the stylesheets and scripts, with their version)
             "hoard/**", "scripts/build_site_demo.py", "requirements.txt",   # (Try Hoard: the app's pages, issue #394)
             ".github/workflows/build-listing.yml"]
-  workflow_run:
-    workflows: [Build Release]
+  workflow_run:   # (Release: Hoard's app. It publishes with the workflow's own token, whose release event starts no
+                  # workflow, so its run finishing is what brings the website's download buttons up to date)
+    workflows: [Build Release, Release]
     types: [completed]
   release:
     types: [published, created, edited, unpublished, deleted, released]

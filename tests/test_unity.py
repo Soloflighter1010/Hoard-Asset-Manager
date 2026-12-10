@@ -494,7 +494,10 @@ class TemplateLayout(IsolatedTestCase):
         listing = (REPO / ".github" / "workflows" / "build-listing.yml").read_text()
         self.assertEqual(re.search(r"^name: (.+)$", release, re.M).group(1), "Build Release",
                          "build-listing waits for a workflow by this name")
-        self.assertIn("workflows: [Build Release]", listing)
+        app = (REPO / ".github" / "workflows" / "release.yml").read_text()
+        self.assertEqual(re.search(r"^name: (.+)$", app, re.M).group(1), "Release", "and for the app's, by this name")
+        self.assertIn("workflows: [Build Release, Release]", listing,
+                      "after the Unity package's release, and the app's (its download buttons: latest.json)")
         self.assertRegex(listing, r"repository: vrchat-community/package-list-action\s+ref: [0-9a-f]{40}")
         self.assertIn("--current-listing-url", listing, "rebuild from every release, so no version drops out")
 
