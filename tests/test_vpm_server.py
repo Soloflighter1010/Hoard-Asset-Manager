@@ -666,17 +666,28 @@ class Server(IsolatedTestCase):
         self.assertNotEqual(second, first)
         self.assertEqual(self.call("GET", f"/projectpic/{first}")[0], 404)
         self.assertEqual(sorted(f.name for f in listing.pictures_dir().iterdir()), [second])
-        # only a picture's name: never another of Hoard's files, or one that isn't there
+        # only a picture a project has now: never another of Hoard's files, one that isn't there, or one no project has
         (listing.pictures_dir() / "aaaaaaaaaaaaaaaa.png.json").write_text("{}")
+        (listing.pictures_dir() / "bbbbbbbbbbbbbbbb.png").write_bytes(png)
         for odd in ("../vpm-projects.json", "..%2Fvpm-projects.json", "aaaaaaaaaaaaaaaa.png", "aaaaaaaaaaaaaaaa.png.json",
-                    second.upper(), second + "/"):
+                    "bbbbbbbbbbbbbbbb.png", second.upper(), second + "/"):
             with self.subTest(odd=odd):
                 self.assertEqual(self.call("GET", f"/projectpic/{odd}")[0], 404)
-        # renamed, it keeps its picture
+        # notes that can't be read just now: refused, never saved over, and no picture tidied away
+        from hoard.safety import DataFileError
+        with mock.patch.object(listing, "read_json_file", side_effect=DataFileError("vpm-projects.json is damaged")):
+            status, answer = self.call("POST", "/api/vpm/picture", {"path": str(project), "image": image})
+        self.assertEqual((status, answer.get("error")), (400, "Hoard's notes on your projects can't be read just now. Try again in a moment."))
+        self.assertEqual(sorted(f.name for f in listing.pictures_dir().glob("*.png")), sorted([second, "bbbbbbbbbbbbbbbb.png"]),
+                         "nothing tidied away, and no new one left")
+        self.assertEqual(self.call("GET", "/api/vpm")[1]["projects"][0]["picture"], second, "the notes as they were")
+        # renamed, it keeps its picture (over notes kept for a project taken off the list there: their picture goes)
+        there = listing.set_picture(str(project.parent / "Rusk Two"), image)
         status, answer = self.call("POST", "/api/vpm/rename", {"path": str(project), "name": "Rusk Two"})
         self.assertEqual(status, 200, answer)
         renamed = answer["path"]
         self.assertEqual(self.call("GET", "/api/vpm")[1]["projects"][0]["picture"], second)
+        self.assertFalse((listing.pictures_dir() / there).exists())
         # taken off: its initials again, and the file gone
         status, answer = self.call("POST", "/api/vpm/picture", {"path": renamed, "image": None})
         self.assertEqual((status, answer.get("picture")), (200, None))

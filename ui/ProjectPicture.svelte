@@ -1,20 +1,22 @@
 <script>
   // A project's picture, at the top of its details: one of your choosing for its tile, or its initials in its kind's
-  // colour (the details' own, .pj-detail.k-*) without one. Choose one, drop one on it, or paste one (Ctrl+V, the
-  // picture focused); Take the picture off goes back to its initials. pick(file or null) keeps it: shared.js's
-  // pjPicture, which makes it smaller, sends it, and draws Projects again. Nothing is written in the project: Hoard
-  // keeps the picture in its own folder (hoard/vpm/listing.py). say: a word to you (a toast), when what's dropped isn't
-  // a picture.
+  // colour (the details' own, .pj-detail.k-*) without one. Choose it to pick one, drop one on it, or paste one while
+  // its details are open (Ctrl+V, or Cmd+V on a Mac: anywhere in Projects but a box you type in, as a Mac's web view
+  // never focuses a button that's clicked); Take the picture off goes back to its initials. pick(file or null) keeps
+  // it: shared.js's pjPicture, which makes it smaller, sends it in its turn (one after another: none is dropped), and
+  // draws Projects again. Nothing is written in the project: Hoard keeps the picture in its own folder
+  // (hoard/vpm/listing.py). say: a word to you (a toast), when what's dropped isn't a picture.
   let { name, initials, favorite = false, src = '', pick, say = () => {}, tr = s => s } = $props();
-  let failed = $state(''), over = $state(false), busy = $state(false);
+  let failed = $state(''), over = $state(false), busy = $state(0);
   const shown = $derived(src && failed !== src ? src : '');
 
-  // the first picture among what's dropped or pasted, or null
-  const pictureIn = files => [...(files || [])].find(f => /^image\/(png|jpeg|webp|gif)$/.test(f.type)) || null;
+  // the first picture among what's dropped or pasted, or null: an image's type, or none with a picture's name (some
+  // systems give a .webp or .jfif no type); whether it is one is the picture's own to say, when it's read (pictureData)
+  const pictureIn = files => [...(files || [])].find(f => f.type.startsWith('image/') ||
+    (!f.type && /\.(png|jpe?g|jfif|webp|gif)$/i.test(f.name))) || null;
   async function keep(file) {
-    if (busy) return;
-    busy = true;
-    try { await pick(file); } finally { busy = false; }
+    busy++;
+    try { await pick(file); } finally { busy--; }
   }
   function choose() {
     const input = Object.assign(document.createElement('input'), { type: 'file', accept: 'image/png,image/jpeg,image/webp,image/gif' });
@@ -37,18 +39,27 @@
     if (file) keep(file);
     else say(tr("Choose a PNG, JPEG or WebP picture."));
   }
-  function paste(e) {
-    const file = pictureIn(e.clipboardData && e.clipboardData.files);
-    if (!file) return;
-    e.preventDefault();
-    keep(file);
-  }
+  // A picture pasted while its details are open (Projects shown): never what's pasted into a box you type in, or
+  // what isn't a picture (it goes where it was going).
+  $effect(() => {
+    function paste(e) {
+      const at = e.target && e.target.closest ? e.target : document.activeElement;
+      if (e.defaultPrevented || (at && at.closest && at.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])'))) return;
+      const win = document.getElementById('projectsWin');
+      if (!win || win.hidden || (at && at !== document.body && at !== document.documentElement && !win.contains(at))) return;   // (in another window)
+      const file = pictureIn(e.clipboardData && e.clipboardData.files);
+      if (!file) return;
+      e.preventDefault();
+      keep(file);
+    }
+    document.addEventListener('paste', paste);
+    return () => document.removeEventListener('paste', paste);
+  });
 </script>
 
-<!-- the picture is a button: chosen, it asks for one; it takes one dropped on it, or pasted while it's focused -->
-<button class="pj-d-art" class:has-pic={shown} class:over class:busy aria-label={tr(src ? "Change its picture..." : "Choose a picture...")}
-        aria-busy={busy} disabled={busy} onclick={choose} ondragover={dragover} ondragleave={() => (over = false)} ondrop={drop}
-        onpaste={paste}>
+<!-- the picture is a button: chosen, it asks for one; it takes one dropped on it (and one pasted: above) -->
+<button class="pj-d-art" class:has-pic={shown} class:over class:busy aria-label={tr(shown ? "Change its picture..." : "Choose a picture...")}
+        aria-busy={busy > 0} onclick={choose} ondragover={dragover} ondragleave={() => (over = false)} ondrop={drop}>
   {#if favorite}<i class="pj-fav" aria-label={tr("Favourite")}>★</i>{/if}
   {#if shown}
     <!-- (never dragged on its own: an image dragged out of the window is a file) -->
@@ -56,10 +67,11 @@
   {:else}
     <b translate="no">{initials}</b>
   {/if}
-  <span class="hint" aria-hidden="true">{tr(over ? "Drop it here for its picture" : src ? "Change its picture..." : "Choose a picture...")}</span>
+  <span class="pic-hint" aria-hidden="true">{tr(over ? "Drop it here for its picture" : shown ? "Change its picture..." : "Choose a picture...")}</span>
 </button>
 <div class="pic-acts">
-  {#if src}<button class="ghost sm" onclick={() => keep(null)} disabled={busy}>{tr("Take the picture off")}</button>{/if}
+  <!-- (offered while it has one noted, though it couldn't be shown this time: the way to take it off) -->
+  {#if src}<button class="ghost sm" onclick={() => keep(null)} disabled={busy > 0}>{tr("Take the picture off")}</button>{/if}
   <span class="or">{tr("Choose its picture, or drop or paste one on it.")}</span>
 </div>
 
@@ -74,10 +86,10 @@
   .over { outline: 3px dashed var(--gold); outline-offset: 2px; }
   .busy { opacity: .6; cursor: progress; }
   /* what choosing it does, over it while it's pointed at or focused, and while a picture is dragged over it */
-  .hint { position: absolute; inset: 0; z-index: 2; display: grid; place-items: center; padding: 12px; text-align: center;
+  .pic-hint { position: absolute; inset: 0; z-index: 2; display: grid; place-items: center; padding: 12px; text-align: center;
     font: 700 15px var(--body); color: #F4EDE3; background: rgb(20 16 12 / .6); opacity: 0; transition: opacity .12s; }
-  .pj-d-art:hover .hint, .pj-d-art:focus-visible .hint, .over .hint { opacity: 1; }
-  :global(body.less-motion) .hint { transition: none; }
+  .pj-d-art:hover .pic-hint, .pj-d-art:focus-visible .pic-hint, .over .pic-hint { opacity: 1; }
+  :global(body.less-motion) .pic-hint { transition: none; }
   .pic-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 10px 0 0; }
   .or { font-size: 12.5px; color: var(--dust); }
 </style>

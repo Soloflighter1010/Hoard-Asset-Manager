@@ -46,14 +46,17 @@ def _state_path() -> Path:
     return data_dir() / STATE
 
 
-def load_state() -> dict:
+def load_state(strict: bool = False) -> dict:
     """Hoard's notes on projects (favourites, folders and tags, what went in from your library, backup choices), or
-    none."""
+    none. strict: notes that are there but can't be read raise (DataFileError, OSError) rather than read as none, for
+    a change that deletes what they don't name (a project's pictures)."""
     try:
         raw = read_json_file(_state_path(), 16 << 20)
     except FileNotFoundError:
         return {"projects": {}}
     except (DataFileError, OSError):
+        if strict:
+            raise
         return {"projects": {}}
     projects = raw.get("projects") if isinstance(raw, dict) else None
     return {**(raw if isinstance(raw, dict) else {}), "projects": projects if isinstance(projects, dict) else {}}
@@ -168,6 +171,11 @@ def pictures_dir() -> Path:
     return data_dir() / PICTURES
 
 
+def has_picture(name) -> bool:
+    """Whether a project has this picture now (never one replaced, or left from notes that are gone)."""
+    return any(isinstance(e, dict) and e.get("picture") == name for e in load_state()["projects"].values())
+
+
 def picture_file(name) -> Path | None:
     """A project's picture (its "picture", as noted), if it's a name Hoard gives one and it's there."""
     if not (isinstance(name, str) and PICTURE_NAME.fullmatch(name)):
@@ -182,20 +190,28 @@ def set_picture(path: str, image) -> str | None:
     kept. Raises ValueError with a plain explanation."""
     picture = chosen_picture(image) if image is not None else None
     with _lock:
+        try:   # (notes that can't be read just now are never saved over, nor their pictures tidied away)
+            state = load_state(strict=True)
+        except (DataFileError, OSError):
+            raise ValueError("Hoard's notes on your projects can't be read just now. Try again in a moment.") from None
         name = None
         if picture:
             data, kind = picture
             name = f"{secrets.token_hex(8)}.{kind}"
             pictures_dir().mkdir(parents=True, exist_ok=True)
             write_file_safely(pictures_dir() / name, data)
-        state = load_state()
         entry = state["projects"].setdefault(_key(path), {})
         entry["path"] = path
         if name:
             entry["picture"] = name
         else:
             entry.pop("picture", None)
-        save_state(state)
+        try:
+            save_state(state)
+        except BaseException:
+            if name:   # (not kept: no file left that nothing names)
+                (pictures_dir() / name).unlink(missing_ok=True)
+            raise
         _tidy_pictures(state)
     return name
 
@@ -425,8 +441,9 @@ def rename(old: str, new: str) -> None:
         state = load_state()
         entry = state["projects"].pop(_key(old), None)
         if entry is not None:
-            state["projects"][_key(new)] = {**entry, "path": new}
+            state["projects"][_key(new)] = {**entry, "path": new}   # (over notes kept for one taken off the list there)
             save_state(state)
+            _tidy_pictures(state)
 
 
 def is_listed(path: str) -> bool:

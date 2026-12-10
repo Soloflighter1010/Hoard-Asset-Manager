@@ -404,7 +404,7 @@ def get_projectpic(self, path, body, query):
     """GET /projectpic/*. the picture you chose for a project's tile (hoard/vpm/listing.py)"""
     from ..vpm import listing
     name = path[len("/projectpic/"):]
-    f = listing.picture_file(name)
+    f = listing.picture_file(name) if listing.has_picture(name) else None   # (a project's now, as /setcover's is)
     try:
         data = f.read_bytes() if f else None
     except OSError:

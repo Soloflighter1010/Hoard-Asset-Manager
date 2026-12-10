@@ -3776,6 +3776,7 @@ function drawProjects() {
   // a tag being typed in a project's details, too: the list is drawn again as updates and details come in (and the box
   // keeps where you are while it's still empty: what's typed just then went nowhere, and Enter added nothing)
   const tagBox = $("#pjTagInput"), tagFocused = !!tagBox && document.activeElement === tagBox;
+  const picFocused = !!(document.activeElement && document.activeElement.matches("#projectsBody .pj-d-art"));   // (its picture: there again)
   const tagTyped = tagBox && (tagBox.value || tagFocused) ? [tagBox.value, tagFocused] : null;
   PJ.folderTiles = []; PJ.side = null; PJ.picture = null;
   body.innerHTML = (views[PJ.view] || pjList)();
@@ -3789,6 +3790,7 @@ function drawProjects() {
   }
   const tagAgain = tagTyped && $("#pjTagInput");
   if (tagAgain) { tagAgain.value = tagTyped[0]; if (tagTyped[1]) tagAgain.focus(); }
+  if (picFocused) { const pic = body.querySelector(".pj-d-art"); if (pic) pic.focus({ preventScroll: true }); }
   if (PJ.view === "new") pjFillNew();
   if (PJ.view === "logs") pjLogWire();
   const find = $("#pjFind");
@@ -3848,8 +3850,8 @@ function pjList() {
     });
     body = `<div class="pj-tiles">` + folders.map((f, i) => `<span data-folder-slot="${i}" hidden></span>`).join("") + loose.map(p => `<button class="pj-tile k-${pjHue(p.type)}${p.exists ? "" : " gone"}${PJ.selected === p.path ? " on" : ""}${pjLastMark(p) ? " last" : ""}" ` +
         `data-pj="details" data-path="${esc(p.path)}" data-hay="${hay(p)}" aria-pressed="${PJ.selected === p.path}" draggable="true">` +
-        `<span class="pj-tile-art${p.picture ? " has-pic" : ""}">${p.favorite ? `<i class="pj-fav" aria-label="${esc(tr("Favourite"))}">★</i>` : ""}<b translate="no">${esc(initials(p.name))}</b>` +
-          (p.picture ? `<img class="pj-pic" src="${esc(pjPictureUrl(p))}" alt="" loading="lazy" decoding="async" draggable="false">` : "") + `</span>` +
+        `<span class="pj-tile-art${pjPictureUrl(p) ? " has-pic" : ""}">${p.favorite ? `<i class="pj-fav" aria-label="${esc(tr("Favourite"))}">★</i>` : ""}<b translate="no">${esc(initials(p.name))}</b>` +
+          (pjPictureUrl(p) ? `<img class="pj-pic" src="${esc(pjPictureUrl(p))}" data-pic="${esc(p.picture)}" alt="" loading="lazy" decoding="async" draggable="false">` : "") + `</span>` +
         `<span class="nm-t" translate="no">${esc(p.name)}</span>${pjLastMark(p)}<span class="cr">${p.exists ? pjChips(p) : esc(tr("The folder isn't there"))}</span>` +
         pjUpdateMarks(p) + `</button>`).join("") + `</div>`;
   } else {   // issue #246: a row says what you need at a glance; choosing it opens its details
@@ -3922,16 +3924,24 @@ function pjDetail(p) {
       `<button class="ghost sm" data-pj="tagadd">${esc(tr("Add"))}</button></div>` +
     `<div class="pj-d-about">${pjAboutHTML(p)}</div></aside>`;
 }
-// The address of the picture you chose for a project's tile (hoard/vpm/listing.py keeps it), or "".
-const pjPictureUrl = p => p.picture ? keyed("/projectpic/" + encodeURIComponent(p.picture)) : "";
-// Keep a picture (a file chosen, dropped or pasted: made smaller first) for a project's tile, or take it off (null).
+// The address of the picture you chose for a project's tile (hoard/vpm/listing.py keeps it), or "": none for one that
+// couldn't be shown this time (PJ_NO_PICTURE), so it isn't asked for again at each drawing.
+const PJ_NO_PICTURE = new Set();
+const pjPictureUrl = p => p.picture && !PJ_NO_PICTURE.has(p.picture) ? keyed("/projectpic/" + encodeURIComponent(p.picture)) : "";
+// Keep a picture (a file chosen, dropped or pasted: made smaller first) for a project's tile, or take it off (null):
+// in its turn with Projects' other changes (one at a time, as a rename's is), and the list drawn again.
 async function pjPicture(path, file) {
   const image = file ? await pictureData(file) : null;
   if (file && !image) return;
-  const r = await apiPost("/api/vpm/picture", { path, image });
-  if (!r.ok) { toast(r.data.error || tr("That picture couldn't be kept.")); return; }
-  toast(tr(image ? "Its tile shows that picture now." : "Took the picture off."));
-  return loadProjects();
+  await new Promise(done => pjWhenFree(async () => {
+    PJ.busy = true;
+    try {
+      const r = await apiPost("/api/vpm/picture", { path, image });
+      if (!r.ok) { toast(r.data.error || tr("That picture couldn't be kept.")); return; }
+      toast(tr(image ? "Its tile shows that picture now." : "Took the picture off."));
+      await loadProjects();
+    } finally { PJ.busy = false; done(); }
+  }));
 }
 // What a project's details say at a glance: its size on disk, when it was opened and made, its packages and backups.
 function pjFacts(p) {
@@ -5586,6 +5596,7 @@ function wireProjects() {
   });
   win.addEventListener("error", e => {   // a project's picture that can't be shown (gone): its initials again, on its tile
     if (e.target.tagName !== "IMG" || !e.target.classList.contains("pj-pic")) return;
+    PJ_NO_PICTURE.add(e.target.dataset.pic);   // (and not asked for again: a new one has a new name)
     e.target.parentElement.classList.remove("has-pic");
     e.target.remove();
   }, true);

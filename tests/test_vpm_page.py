@@ -483,6 +483,8 @@ class ProjectsPanel(IsolatedTestCase):
         shown = tile.locator(".pj-tile-art.has-pic img.pj-pic")
         shown.wait_for()
         page.wait_for_function("img => img.complete && img.naturalWidth > 0", arg=shown.element_handle())
+        self.assertEqual(tile.locator(".pj-tile-art b").evaluate("b => getComputedStyle(b).visibility"), "hidden",
+                         "its letters not through a see-through picture")
         page.locator("#projectsBody .pj-detail button.pj-d-art img").wait_for()
         self.assertEqual(page.locator("#projectsBody .pj-detail button.pj-d-art").get_attribute("aria-label"), "Change its picture...")
         # dropped on it: kept in its place (the page's own drop, for Local, lets it be), and the old one's gone
@@ -500,20 +502,43 @@ class ProjectsPanel(IsolatedTestCase):
         self.assertEqual(page.locator("dialog[open]").count(), 0, "not offered to Local")
         self.assertFalse((listing.pictures_dir() / first).exists())
         second = picture()
-        # pasted on it
-        page.evaluate(give, [where, ["paste", png, "image/png"]])
+        # pasted while its details are open (where you are: a Mac's web view never focuses a button that's clicked)
+        page.evaluate("document.activeElement.blur()")
+        page.evaluate(give, ["body", ["paste", png, "image/png"]])
         pj_saved(page, "was => PJ.data.projects.find(p => p.name === 'Rusk Avatar').picture !== was && !PJ.busy", second)
+        # never one pasted into a box you type in
+        pasted = picture()
+        page.evaluate(give, ["#pjTagInput", ["paste", png, "image/png"]])
+        page.wait_for_timeout(400)
+        self.assertEqual(picture(), pasted)
+        # two dropped one after another: both kept in their turn, none dropped
+        sent = []
+        page.on("request", lambda r: r.url.endswith("/api/vpm/picture") and sent.append(r))
+        page.evaluate(give, [where, ["drop", png, "image/png"]])
+        page.evaluate(give, [where, ["drop", png, "image/png"]])
+        page.wait_for_function("() => !PJ.busy")
+        page.wait_for_timeout(300)
+        pj_saved(page, "() => !PJ.busy")
+        self.assertEqual(len(sent), 2)
         # what isn't a picture, dropped: says so, and nothing changes
         third = picture()
         page.evaluate(give, [where, ["drop", base64.b64encode(b"hello").decode(), "text/plain"]])
         page.locator(".toast", has_text="Choose a PNG, JPEG or WebP picture.").wait_for()
         self.assertEqual(picture(), third)
-        # a picture that's gone: its initials on its tile again
+        # a picture that's gone: its initials on its tile again, and not asked for again at each drawing
         (listing.pictures_dir() / third).unlink()
+        asked = []
+        page.on("request", lambda r: "/projectpic/0123456789abcdef.png" in r.url and asked.append(r.url))
         page.evaluate("() => { const p = PJ.data.projects.find(p => p.name === 'Rusk Avatar'); p.picture = '0123456789abcdef.png'; drawProjects(); }")
         page.wait_for_function("() => { const t = [...document.querySelectorAll('.pj-tile')].find(t => t.textContent.includes('Rusk Avatar')); "
                                "return t && !t.querySelector('.pj-pic') && !t.querySelector('.has-pic'); }")
         self.assertEqual(tile.locator(".pj-tile-art b").inner_text(), "RA")
+        self.assertEqual(tile.locator(".pj-tile-art b").evaluate("b => getComputedStyle(b).visibility"), "visible")
+        page.wait_for_timeout(300)
+        once = len(asked)   # (on its tile, and in its details)
+        page.evaluate("drawProjects()")
+        page.wait_for_timeout(300)
+        self.assertEqual(len(asked), once, "not asked for again")
         # taken off
         page.evaluate("loadProjects()")
         pj_saved(page, "() => PJ.data.projects.find(p => p.name === 'Rusk Avatar').picture === null || "
