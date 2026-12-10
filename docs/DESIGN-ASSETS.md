@@ -78,8 +78,8 @@ from `design/parts.pdf`. It has two pages, dark and light, the same size as the 
 **How it got there.** Canva's tools for Claude can't make it: they hand Canva a file only for its design maker to work
 from, and that file never shows up in Uploads or Projects. They import a PDF only from a public address, and only one
 that wasn't generated. So the PDF was uploaded and opened by hand, from **Projects**. An earlier try made a design from
-the PDF with the design maker instead. That design, **Hoard design parts (Hoard 5.2.2)**, has different words,
-colours and fonts. It isn't Hoard's parts and should be deleted.
+the PDF with the design maker instead. That design had different words, colours and
+fonts, so it was deleted.
 
 **What came across:**
 
