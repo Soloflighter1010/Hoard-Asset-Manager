@@ -245,12 +245,38 @@ class Boxes(IsolatedTestCase):
             browser = pw.chromium.launch()
             page = browser.new_page(viewport={"width": 800, "height": 600})
             page.set_content(page_html)
-            boxes = page.evaluate(_region_boxes(), {"row": "#row", "cut": "#cut", "low": "#low", "none": "#nothing"})
+            found = page.evaluate(_region_boxes(), {"row": "#row", "cut": "#cut", "low": "#low", "none": "#nothing"})
             browser.close()
+        boxes = found["boxes"]
         self.assertEqual(boxes["row"], [100, 100, 340, 40])   # the button that sticks out, with its border
         self.assertEqual(boxes["cut"], [100, 300, 200, 40])   # not what its own edge hides
         self.assertEqual(boxes["low"], [10, 580, 100, 20])    # only what's on the page
         self.assertIsNone(boxes["none"])
+        self.assertEqual(found["gaps"], [])
+
+    def test_a_thing_in_parts_is_boxed_in_one_card(self):
+        # a wishlist card's price, and what's on the line under it: the box round the parts of the first card, each
+        # looked for in that card alone (the second card's badge isn't the first's), and the part it hasn't, said
+        from playwright.sync_api import sync_playwright
+        page_html = """<body style="margin:0">
+          <div class="card" style="position:absolute;left:100px;top:100px;width:200px;height:200px">
+            <span class="price" style="position:absolute;left:10px;top:150px;width:60px;height:20px"></span>
+            <span class="was" style="position:absolute;left:80px;top:150px;width:40px;height:20px"></span></div>
+          <div class="card" style="position:absolute;left:400px;top:100px;width:200px;height:200px">
+            <span class="price" style="position:absolute;left:10px;top:150px;width:60px;height:20px"></span>
+            <span class="deal" style="position:absolute;left:10px;top:175px;width:50px;height:20px"></span></div></body>"""
+        parts = {"in": ".card:has(.price)", "parts": [".price", ".was", ".deal"]}
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch()
+            page = browser.new_page(viewport={"width": 800, "height": 600})
+            page.set_content(page_html)
+            found = page.evaluate(_region_boxes(), {"cheaper": parts, "none": {"in": ".card", "parts": [".nothing"]},
+                                                    "nocard": {"in": "#nothing", "parts": [".price"]}})
+            browser.close()
+        self.assertEqual(found["boxes"]["cheaper"], [110, 250, 110, 20])   # the first card's price and was, only
+        self.assertIsNone(found["boxes"]["none"])
+        self.assertIsNone(found["boxes"]["nocard"])
+        self.assertEqual(found["gaps"], ["cheaper (.deal)", "none (.nothing)"])
 
 
 if __name__ == "__main__":

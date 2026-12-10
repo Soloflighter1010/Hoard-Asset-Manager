@@ -67,8 +67,15 @@ A run with the maintainer's own products, for the posters, found what had change
 
 - **Mix and match is Svelte now (#440).** The run set a page variable that's gone; it unticks the dialog's own
   **Only what shares a tag with the avatar** instead.
-- **Tags have no kinds (#440).** Tags named in `KINDS` now set their products' type, which Mix and match picks by.
+- **Tags have no kinds (#440).** Tags named in `KINDS` now set their products' type, which Mix and match picks by,
+  as Hoard would guess it (a hat, glasses or wings: an accessory).
 - **A wishlist card has more under its price:** **New deal** and **Target** (#457, #472). A region can be a list of
-  selectors, ringed together, so `cheaper` takes the price, the old price, New deal and Target (it cut across them).
+  selectors in one card (`{"in": ..., "parts": [...]}`), ringed together, so `cheaper` takes the price, the old price,
+  New deal and Target (it cut across them); a part the card hasn't is said, as a region that shows nothing is.
 - **The Japanese Sync poster's title takes two lines,** so its lens had no clear spot at the three sizes it tried; a
-  fourth, smaller one fits. Every other poster is drawn as before.
+  fourth, smaller one is tried only then. Every other poster is drawn as before.
+- **With no Jinxxy product, Jinxxy is off** in the screenshots' settings, so Stores doesn't show its row (it showed
+  through on the Sync posters).
+
+`downloads-details` still says nothing shows for `inside` (and, in Japanese, `file`) with real products: **Look
+inside** is below the fold there. No film or poster uses that screen; the films use `downloads-files`, scrolled to it.
