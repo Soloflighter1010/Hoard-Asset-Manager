@@ -72,25 +72,42 @@ Wishlists first." stayed gold, as it's gold-text. Both were then put back.
 
 ## In Canva
 
-**Not yet in a design.** Canva's tools for Claude can hand Canva a file, but only for its design maker to work from:
-the file doesn't appear in Uploads or Projects, and they can't open it as a design. They can import a PDF only from a
-public address, and the file isn't published anywhere for that. Their design maker drew a new design *from* it
-instead: different words, colours and fonts. That design, **Hoard design parts (Hoard 5.2.2)**, isn't Hoard's parts
-and should be deleted.
+**Design:** [Hoard design parts (Hoard 5.2.2, dc1ec70)](https://www.canva.com/d/kNw2lEoLkPjhZRR), opened in Canva
+from `design/parts.pdf`. It has two pages, dark and light, the same size as the sheets.
 
-By hand, in Canva:
+**How it got there.** Canva's tools for Claude can't make it: they hand Canva a file only for its design maker to work
+from, and that file never shows up in Uploads or Projects. They import a PDF only from a public address, and only one
+that wasn't generated. So the PDF was uploaded and opened by hand, from **Projects**. An earlier try made a design from
+the PDF with the design maker instead. That design, **Hoard design parts (Hoard 5.2.2)**, has different words,
+colours and fonts. It isn't Hoard's parts and should be deleted.
 
-1. Upload `design/parts.pdf` to Canva yourself, then open it from **Projects**, which opens it as a
-   design. Name the design for the Hoard version, as `Hoard design parts (Hoard 5.2.2, dc1ec70)`.
-2. Check the fonts: Canva swaps a font it doesn't have for a similar one. Zen Maru Gothic and Dela Gothic One are
-   Google Fonts, so they may be kept; if not, choose them in the toolbar.
-3. Change a label, such as "Local", and the colour of a switch's track, then record here what was editable and what
-   came in as a picture. The tile's initials and the "×2" badge print as shapes in the PDF, so expect those to be
-   pictures.
-4. Record the design's link here.
+**What came across:**
 
-**Colours and fonts:** a brand kit holds them: the colours from `design/tokens.json` and the two fonts. Brand kits
-are made in Canva itself; Claude can only read them (the account has none yet).
+- **Words:** every word is its own text box and can be edited. That covers the headings, the Svelte references, the
+  state names, the switches' labels and hints, the tiles' names, stores, badges and initials, and the "×2". Each box
+  keeps its size, weight and colour from the theme. "Turn on Wishlists first." is a gold run inside its hint.
+- **Fonts:** there are two, one for the headings and initials and one for everything else, matching Dela Gothic One and
+  Zen Maru Gothic. Canva's 500 weight reads as "medium".
+- **Shapes:** these are not editable. The page, the cards, the switch tracks and knobs, the tiles and their stripes
+  came in as one picture per page. The chosen tile's glow and its corner are two more pictures. A switch's colour
+  can't be changed in Canva; it needs a new PDF.
+- **No theme colours:** a colour is set on each text box, not shared, so changing the theme's gold means changing
+  every box that uses it.
+
+**The edit check** (10 December 2026, on page 1, in a draft that was then discarded, so the design stays the same as
+Hoard's):
+
+- The label "Local" changed to "Local files" and read back as "Local files". Its box grew to fit and nothing moved.
+- The chosen tile's name, "Shader Pack", went from the theme's gold (#F0B429) to #3B82F6 and read back as #3b82f6.
+  The tile's gold border and glow stayed gold, because they're in the picture.
+
+**Making it again** after the switch or a tile changes: run `scripts/export_design_parts.py`. Upload the new
+`design/parts.pdf`, open it from **Projects**, and name it for the new version and commit. Keep the old design: it's
+the parts as they were in that version.
+
+**Colours and fonts:** a Brand Kit can hold the colours from `design/tokens.json` and the two fonts. Brand Kits are
+made in Canva itself; Claude can only list them. The account's Brand Kits are for other brands. Pro can choose
+Canva's fonts for a Brand Kit but not upload new ones.
 
 ## What's exchanged automatically, and what isn't
 
@@ -100,5 +117,5 @@ are made in Canva itself; Claude can only read them (the account has none yet).
 | The switch and the tile, as the pages draw them | `design/parts-*.svg`, `design/parts.pdf` | `python3 scripts/export_design_parts.py` (needs Playwright's Chromium); the test says when it's due |
 | `design/parts-*.svg` | Figma | importing the SVG: shapes, words, fonts and layers come across; weights and variables are set after |
 | `design/tokens.json` | Figma variables | by a tokens import plugin, or as described above |
-| `design/parts.pdf` | Canva | by hand, from Projects (above) |
+| `design/parts.pdf` | Canva | uploaded and opened by hand, from Projects: the words are editable text, the shapes are pictures |
 | Figma or Canva | Hoard | by hand only: the Svelte component, the page's styles and `hoard/themes.py` |
