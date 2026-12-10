@@ -58,7 +58,7 @@
   "buttons": "#setView .sethead-text"
  },
  "wishlist-prices": {
-  "cheaper": ".price.down",
+  "cheaper": [".price.down", ".slot:has(.price.down) .was", ".slot:has(.price.down) .deal-new", ".slot:has(.price.down) .ext-target"],
   "products": "#setView",
   "share": "#setView [data-setx=share]",
   "card": ".slot:has(.price.down)",

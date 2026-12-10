@@ -24,7 +24,7 @@ the last Media run, what remakes each piece, and the order to do it in.
 | `promo-short`, `promo-long` (en, ja, ko; landscape, portrait) | `promo/build.py`, `promo/films/` | 5.2.1 | Jinxxy is no longer a store Hoard reads (`promo-long`'s Library scene said so: fixed). The Heap has no Jinxxy box, the intro says "Four stores", and the end card's fine print no longer names Jinxxy (fixed). The screens show 5.2's look: Settings as cards, the Svelte pop-ups. |
 | 9 help films | `promo/build.py` | 5.2.0 | The screens they film; their words still match the wiki. |
 | Thumbnails, posters | `promo/thumbs.py`, `promo/posters.py` | with the films | Drawn from the same screens; the Heap, the stores' chips and the fine print without Jinxxy. |
-| Website screenshots (`site/img/*-dark/light*.webp`) | `scripts/screenshots.py` | 5.2.1 | Stores shows Jinxxy managed by hand; the screenshots' sync task no longer lists Jinxxy (fixed). |
+| Website screenshots (`site/img/*-dark/light*.webp`) | `scripts/screenshots.py` | 5.2.1 | With no Jinxxy product, the screenshots' settings turn Jinxxy off, so Stores doesn't show it (fixed); the screenshots' sync task no longer lists Jinxxy (fixed). |
 | Press kit (`site/img/press/`, its zip) | `scripts/make_press_kit.py`, `scripts/build_press_kit.py` | up to date | Drawn again with the Heap without Jinxxy; the zip is made when the site is built. |
 | Banners (`brand/banners/`) | `scripts/make_banners.py` | up to date | Drawn again with the Heap without Jinxxy. |
 | Social cards (`site/img/social*.jpg`) | `scripts/make_social_cards.py` | up to date | Drawn again with the Heap without Jinxxy. |
@@ -61,3 +61,14 @@ other, so the Library's first tile was a stack (which opens its copies, not its 
 said "You also have this again" above its files, pushing **Look inside** below the fold. Real pictures don't do
 this; if a run with them still reports `library-details` or `downloads-details`, look there first.
 
+## The posters for 5.3.1
+
+A run with the maintainer's own products, for the posters, found what had changed since the last Media run:
+
+- **Mix and match is Svelte now (#440).** The run set a page variable that's gone; it unticks the dialog's own
+  **Only what shares a tag with the avatar** instead.
+- **Tags have no kinds (#440).** Tags named in `KINDS` now set their products' type, which Mix and match picks by.
+- **A wishlist card has more under its price:** **New deal** and **Target** (#457, #472). A region can be a list of
+  selectors, ringed together, so `cheaper` takes the price, the old price, New deal and Target (it cut across them).
+- **The Japanese Sync poster's title takes two lines,** so its lens had no clear spot at the three sizes it tried; a
+  fourth, smaller one fits. Every other poster is drawn as before.
