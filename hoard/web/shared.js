@@ -3777,10 +3777,11 @@ function drawProjects() {
   // keeps where you are while it's still empty: what's typed just then went nowhere, and Enter added nothing)
   const tagBox = $("#pjTagInput"), tagFocused = !!tagBox && document.activeElement === tagBox;
   const tagTyped = tagBox && (tagBox.value || tagFocused) ? [tagBox.value, tagFocused] : null;
-  PJ.folderTiles = []; PJ.side = null;
+  PJ.folderTiles = []; PJ.side = null; PJ.picture = null;
   body.innerHTML = (views[PJ.view] || pjList)();
   HoardUI.projects.folders(body, PJ.folderTiles, tr);   // (the folders' tiles in their places, before Find looks at them)
   HoardUI.projects.sidebar(body, PJ.side, tr);   // (and their sidebar: issue #437)
+  HoardUI.projects.picture(body, PJ.picture, tr);   // (and a project's picture in its details)
   pjDrawn = PJ.view;
   for (const [id, v] of typed) {
     const el = document.getElementById(id);
@@ -3847,7 +3848,8 @@ function pjList() {
     });
     body = `<div class="pj-tiles">` + folders.map((f, i) => `<span data-folder-slot="${i}" hidden></span>`).join("") + loose.map(p => `<button class="pj-tile k-${pjHue(p.type)}${p.exists ? "" : " gone"}${PJ.selected === p.path ? " on" : ""}${pjLastMark(p) ? " last" : ""}" ` +
         `data-pj="details" data-path="${esc(p.path)}" data-hay="${hay(p)}" aria-pressed="${PJ.selected === p.path}" draggable="true">` +
-        `<span class="pj-tile-art">${p.favorite ? `<i class="pj-fav" aria-label="${esc(tr("Favourite"))}">★</i>` : ""}<b translate="no">${esc(initials(p.name))}</b></span>` +
+        `<span class="pj-tile-art${p.picture ? " has-pic" : ""}">${p.favorite ? `<i class="pj-fav" aria-label="${esc(tr("Favourite"))}">★</i>` : ""}<b translate="no">${esc(initials(p.name))}</b>` +
+          (p.picture ? `<img class="pj-pic" src="${esc(pjPictureUrl(p))}" alt="" loading="lazy" decoding="async" draggable="false">` : "") + `</span>` +
         `<span class="nm-t" translate="no">${esc(p.name)}</span>${pjLastMark(p)}<span class="cr">${p.exists ? pjChips(p) : esc(tr("The folder isn't there"))}</span>` +
         pjUpdateMarks(p) + `</button>`).join("") + `</div>`;
   } else {   // issue #246: a row says what you need at a glance; choosing it opens its details
@@ -3890,9 +3892,11 @@ function pjUpdateMarks(p) {
    what /api/vpm/about reads once it's open: its size on disk, its packages, what Hoard put in it, and its backups */
 function pjDetail(p) {
   const u = pjUpdates(p), rep = pjReportOf(p), folders = pjFolders(PJ.data.projects || []).map(([f]) => f);
+  PJ.picture = { name: p.name, initials: initials(p.name), favorite: !!p.favorite, src: pjPictureUrl(p),
+                 pick: file => pjPicture(p.path, file), say: toast };
   return `<aside class="pj-detail k-${pjHue(p.type)}" data-path="${esc(p.path)}"${rep ? ` data-report="${esc(rep.id)}"` : ""} aria-label="${esc(p.name)}">` +
     `<button class="win-x" data-pj="undetail" aria-label="${esc(tr("Close details"))}">×</button>` +
-    `<div class="pj-d-art">${p.favorite ? `<i class="pj-fav" aria-label="${esc(tr("Favourite"))}">★</i>` : ""}<b translate="no">${esc(initials(p.name))}</b></div>` +
+    `<div data-pj-picture hidden></div>` +   // (its picture: ui/ProjectPicture.svelte, put in its place by drawProjects)
     `<h2 class="pj-d-name" translate="no">${esc(p.name)}</h2>${pjLastMark(p)}<p class="pj-d-path" translate="no">${esc(p.path)}</p>` +
     `<p class="pj-d-kind">${p.exists ? pjChips(p) : esc(tr("The folder isn't there"))}</p>` +
     pjFacts(p) +
@@ -3917,6 +3921,17 @@ function pjDetail(p) {
     `<div class="tagadd"><input id="pjTagInput" maxlength="40" placeholder="${esc(tr("Add a tag"))}" aria-label="${esc(tr("Add a tag"))}">` +
       `<button class="ghost sm" data-pj="tagadd">${esc(tr("Add"))}</button></div>` +
     `<div class="pj-d-about">${pjAboutHTML(p)}</div></aside>`;
+}
+// The address of the picture you chose for a project's tile (hoard/vpm/listing.py keeps it), or "".
+const pjPictureUrl = p => p.picture ? keyed("/projectpic/" + encodeURIComponent(p.picture)) : "";
+// Keep a picture (a file chosen, dropped or pasted: made smaller first) for a project's tile, or take it off (null).
+async function pjPicture(path, file) {
+  const image = file ? await pictureData(file) : null;
+  if (file && !image) return;
+  const r = await apiPost("/api/vpm/picture", { path, image });
+  if (!r.ok) { toast(r.data.error || tr("That picture couldn't be kept.")); return; }
+  toast(tr(image ? "Its tile shows that picture now." : "Took the picture off."));
+  return loadProjects();
 }
 // What a project's details say at a glance: its size on disk, when it was opened and made, its packages and backups.
 function pjFacts(p) {
@@ -5569,6 +5584,11 @@ function wireProjects() {
     PJ.busy = true;
     try { await pjAct(b); } finally { PJ.busy = false; }
   });
+  win.addEventListener("error", e => {   // a project's picture that can't be shown (gone): its initials again, on its tile
+    if (e.target.tagName !== "IMG" || !e.target.classList.contains("pj-pic")) return;
+    e.target.parentElement.classList.remove("has-pic");
+    e.target.remove();
+  }, true);
   win.addEventListener("contextmenu", e => {   // a folder of projects, in the sidebar or as a tile (issue #437)
     const folder = e.target.closest("#projectsBody [data-folder]");
     if (!folder || PJ.view !== "list") return;
@@ -6359,7 +6379,11 @@ async function choosePicture() {
     input.addEventListener("cancel", () => resolve(null), { once: true });
     input.click();
   });
-  if (!file) return "";
+  return file ? pictureData(file) : "";
+}
+// A picture (a file chosen, dropped or pasted) made small enough to keep, as choosePicture says: a data: address, or ""
+// when it can't be read (and it says so).
+async function pictureData(file) {
   let img;
   try { img = await createImageBitmap(file); } catch (e) { toast("That picture couldn't be read."); return ""; }
   const scale = Math.min(1, 640 / Math.max(img.width, img.height));

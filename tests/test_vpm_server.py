@@ -630,6 +630,64 @@ class Server(IsolatedTestCase):
         self.assertIn("it's on the list", done["message"])
         self.assertIn("Rusk Copy", [p["name"] for p in self.call("GET", "/api/vpm")[1]["projects"]])
 
+    def test_a_projects_picture(self):
+        """Your own picture for a project's tile: kept in Hoard's own folder (nothing written in the project), shown by
+        its address, a new name each time it's chosen; refused for a project not on the list, or what isn't a picture;
+        never a file by any other name; following a renamed project, taken off again, and gone with a deleted
+        project's notes."""
+        import base64
+        from hoard.vpm import listing
+        project = self.tmp / "Unity" / "Rusk"
+        for sub in ("Assets", "Packages", "ProjectSettings"):
+            (project / sub).mkdir(parents=True)
+        (project / "ProjectSettings" / "ProjectVersion.txt").write_text("m_EditorVersion: 2022.3.22f1\n")
+        png = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==")
+        image = "data:image/png;base64," + base64.b64encode(png).decode()
+        status, answer = self.call("POST", "/api/vpm/picture", {"path": str(project), "image": image})
+        self.assertEqual((status, answer.get("error")), (400, "That project isn't on the list any more."))
+        self.assertEqual(self.call("POST", "/api/vpm/add-project", {"path": str(project)})[0], 200)
+        inside = sorted(p.relative_to(project) for p in project.rglob("*"))
+        status, answer = self.call("POST", "/api/vpm/picture", {"path": str(project), "image": image})
+        self.assertEqual(status, 200, answer)
+        first = answer["picture"]
+        self.assertRegex(first, r"^[0-9a-f]{16}\.png$", "its kind read from its bytes")
+        self.assertEqual(self.call("GET", "/api/vpm")[1]["projects"][0]["picture"], first)
+        status, got = self.call("GET", f"/projectpic/{first}")
+        self.assertEqual((status, got["raw"]), (200, png))
+        self.assertEqual(sorted(p.relative_to(project) for p in project.rglob("*")), inside, "nothing written in the project")
+        for bad, why in (("data:image/png;base64," + base64.b64encode(b"not a picture").decode(), "Choose a PNG, JPEG or WebP picture."),
+                         (5, "That isn't a picture."), ("data:image/png;base64,%%%", "That isn't a picture.")):
+            with self.subTest(bad=str(bad)[:30]):
+                status, answer = self.call("POST", "/api/vpm/picture", {"path": str(project), "image": bad})
+                self.assertEqual((status, answer.get("error")), (400, why))
+        self.assertEqual(self.call("GET", "/api/vpm")[1]["projects"][0]["picture"], first, "a refused one changes nothing")
+        # chosen again: a new name (a page never shows the one it kept), and the old one gone
+        second = self.call("POST", "/api/vpm/picture", {"path": str(project), "image": image})[1]["picture"]
+        self.assertNotEqual(second, first)
+        self.assertEqual(self.call("GET", f"/projectpic/{first}")[0], 404)
+        self.assertEqual(sorted(f.name for f in listing.pictures_dir().iterdir()), [second])
+        # only a picture's name: never another of Hoard's files, or one that isn't there
+        (listing.pictures_dir() / "aaaaaaaaaaaaaaaa.png.json").write_text("{}")
+        for odd in ("../vpm-projects.json", "..%2Fvpm-projects.json", "aaaaaaaaaaaaaaaa.png", "aaaaaaaaaaaaaaaa.png.json",
+                    second.upper(), second + "/"):
+            with self.subTest(odd=odd):
+                self.assertEqual(self.call("GET", f"/projectpic/{odd}")[0], 404)
+        # renamed, it keeps its picture
+        status, answer = self.call("POST", "/api/vpm/rename", {"path": str(project), "name": "Rusk Two"})
+        self.assertEqual(status, 200, answer)
+        renamed = answer["path"]
+        self.assertEqual(self.call("GET", "/api/vpm")[1]["projects"][0]["picture"], second)
+        # taken off: its initials again, and the file gone
+        status, answer = self.call("POST", "/api/vpm/picture", {"path": renamed, "image": None})
+        self.assertEqual((status, answer.get("picture")), (200, None))
+        self.assertIsNone(self.call("GET", "/api/vpm")[1]["projects"][0]["picture"])
+        self.assertFalse(any(f.suffix == ".png" for f in listing.pictures_dir().iterdir()))
+        # a deleted project's notes go, and its picture with them
+        third = self.call("POST", "/api/vpm/picture", {"path": renamed, "image": image})[1]["picture"]
+        self.assertTrue((listing.pictures_dir() / third).is_file())
+        listing.forget(renamed)
+        self.assertFalse((listing.pictures_dir() / third).exists())
+
     def test_rename_a_project(self):
         """Issue #290: its folder is renamed where it is, and it's listed where it was under its new name, with Hoard's
         notes on it (favourite, folder, tags, what went in) and what Hoard for Unity reported; refused when it isn't on

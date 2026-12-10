@@ -302,6 +302,14 @@ def _vpm_post(self, path: str, body: dict):
         if path == "/api/vpm/favorite":
             listing.note(srv.vpm.listed(body.get("path")), favorite=body.get("on") is True)
             return self._json({"ok": True})
+        if path == "/api/vpm/picture":   # a picture of your choosing for its tile, or none (kept in Hoard's own folder)
+            try:
+                name = listing.set_picture(srv.vpm.listed(body.get("path")), body.get("image"))
+            except ValueError as e:
+                return self._json({"error": str(e)}, 400)
+            except OSError as e:
+                return self._json({"error": f"Couldn't keep the picture: {e.strerror or e}."}, 500)
+            return self._json({"ok": True, "picture": name})
         if path == "/api/vpm/organize":   # a project's folder and tags on Hoard's list (issue #190)
             kept = listing.organize(srv.vpm.listed(body.get("path")), folder=body.get("folder"), tags=body.get("tags"))
             return self._json({"ok": True, "folder": kept.get("folder"), "tags": kept.get("tags") or []})
@@ -386,10 +394,24 @@ def get_api_vpm(self, path, body, query):
 
 
 def post_api_vpm_preview(self, path, body, query):
-    """POST /api/vpm/preview, /api/vpm/apply, /api/vpm/create, /api/vpm/preload, /api/vpm/backup, /api/vpm/refresh, /api/vpm/open, /api/vpm/add-project, /api/vpm/find-projects, /api/vpm/add-projects, /api/vpm/remove-project, /api/vpm/favorite, /api/vpm/organize, /api/vpm/rename, /api/vpm/git/init, /api/vpm/git/ignore, /api/vpm/git/stage, /api/vpm/git/unstage, /api/vpm/git/commit, /api/vpm/git/identity, /api/vpm/git/remote, /api/vpm/git/branch, /api/vpm/git/abort, /api/vpm/git/open-app, /api/vpm/git/app, /api/vpm/git/sync, /api/vpm/git/clone, /api/vpm/git/trust, /api/vpm/repos/add, /api/vpm/repos/remove, /api/vpm/settings, /api/vpm/check-name, /api/vpm/presets, /api/vpm/open-folder, /api/vpm/backups, /api/vpm/backups/settings, /api/vpm/backups/delete, /api/vpm/backups/move, /api/vpm/backups/show, /api/vpm/from-backup, /api/vpm/take-out, /api/vpm/delete-project. Projects (hoard/vpm)"""
+    """POST /api/vpm/preview, /api/vpm/apply, /api/vpm/create, /api/vpm/preload, /api/vpm/backup, /api/vpm/refresh, /api/vpm/open, /api/vpm/add-project, /api/vpm/find-projects, /api/vpm/add-projects, /api/vpm/remove-project, /api/vpm/favorite, /api/vpm/picture, /api/vpm/organize, /api/vpm/rename, /api/vpm/git/init, /api/vpm/git/ignore, /api/vpm/git/stage, /api/vpm/git/unstage, /api/vpm/git/commit, /api/vpm/git/identity, /api/vpm/git/remote, /api/vpm/git/branch, /api/vpm/git/abort, /api/vpm/git/open-app, /api/vpm/git/app, /api/vpm/git/sync, /api/vpm/git/clone, /api/vpm/git/trust, /api/vpm/repos/add, /api/vpm/repos/remove, /api/vpm/settings, /api/vpm/check-name, /api/vpm/presets, /api/vpm/open-folder, /api/vpm/backups, /api/vpm/backups/settings, /api/vpm/backups/delete, /api/vpm/backups/move, /api/vpm/backups/show, /api/vpm/from-backup, /api/vpm/take-out, /api/vpm/delete-project. Projects (hoard/vpm)"""
     srv = self.server
     u = app.urlparse(self.path)
     return self._vpm_logged(path, self._vpm_post, body)
+
+
+def get_projectpic(self, path, body, query):
+    """GET /projectpic/*. the picture you chose for a project's tile (hoard/vpm/listing.py)"""
+    from ..vpm import listing
+    name = path[len("/projectpic/"):]
+    f = listing.picture_file(name)
+    try:
+        data = f.read_bytes() if f else None
+    except OSError:
+        data = None
+    if not data:
+        return self._send(404, b"Not found", "text/plain")
+    return self._send(200, data, app.SERVED_IMAGE_TYPES["." + name.rsplit(".", 1)[1]], {"Cache-Control": "max-age=86400"})
 
 
 def post_api_projects_forget(self, path, body, query):
@@ -430,6 +452,8 @@ ROUTES = [
     Route('POST', '/api/vpm/add-projects', post_api_vpm_preview, changes=True, auth='key', image_key=False, max_body=1048576, request=(), response='object'),
     Route('POST', '/api/vpm/remove-project', post_api_vpm_preview, changes=True, auth='key', image_key=False, max_body=1048576, request=(), response='object'),
     Route('POST', '/api/vpm/favorite', post_api_vpm_preview, changes=True, auth='key', image_key=False, max_body=1048576, request=(), response='object'),
+    Route('POST', '/api/vpm/picture', post_api_vpm_preview, changes=True, auth='key', image_key=False, max_body=1048576, request=(('path', 'string'), ('image', 'any')), response='object'),
+    Route('GET', '/projectpic/*', get_projectpic, changes=False, auth='key', image_key=True, max_body=1048576, request=(), response='application/octet-stream'),
     Route('POST', '/api/vpm/organize', post_api_vpm_preview, changes=True, auth='key', image_key=False, max_body=1048576, request=(), response='object'),
     Route('POST', '/api/vpm/rename', post_api_vpm_preview, changes=True, auth='key', image_key=False, max_body=1048576, request=(), response='object'),
     Route('POST', '/api/vpm/git/init', post_api_vpm_preview, changes=True, auth='key', image_key=False, max_body=1048576, request=(), response='object'),

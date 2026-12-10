@@ -455,6 +455,78 @@ class ProjectsPanel(IsolatedTestCase):
         page.wait_for_function("() => PJ.data.projects.find(p => p.name === 'Rusk Avatar').tags.includes('while-busy') && !PJ.busy")
         self.assertEqual(page.input_value("#pjTagInput"), "", "added, so not kept as typed")
 
+    def test_a_picture_for_a_projects_tile(self):
+        """Your own picture for a project's tile: chosen in its details (the picture there is the button), or dropped or
+        pasted on it; shown on its tile over its initials, kept in Hoard's folder, and taken off again. A picture
+        that's gone shows its initials again."""
+        import base64
+        from hoard.vpm import listing
+        page = self.page
+        png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg=="
+        (self.tmp / "pic.png").write_bytes(base64.b64decode(png))
+        picture = lambda: page.evaluate("() => PJ.data.projects.find(p => p.name === 'Rusk Avatar').picture")  # noqa: E731
+        page.locator("[data-pj=layout][data-v=tiles]").click()
+        tile = page.locator(".pj-tile", has_text="Rusk Avatar")
+        tile.click()
+        panel = page.locator("#projectsBody .pj-detail", has=page.locator(".pj-d-name", has_text="Rusk Avatar"))
+        art = panel.locator("button.pj-d-art")
+        self.assertEqual(art.get_attribute("aria-label"), "Choose a picture...")
+        self.assertEqual(art.locator("b").inner_text(), "RA")
+        self.assertEqual(tile.locator(".pj-pic").count(), 0, "its initials until it has one")
+        # chosen, from this computer: on its tile and in its details
+        with page.expect_file_chooser() as chooser:
+            art.click()
+        chooser.value.set_files(str(self.tmp / "pic.png"))
+        pj_saved(page, "() => !!PJ.data.projects.find(p => p.name === 'Rusk Avatar').picture && !PJ.busy")
+        first = picture()
+        self.assertTrue((listing.pictures_dir() / first).is_file(), "kept in Hoard's own folder")
+        shown = tile.locator(".pj-tile-art.has-pic img.pj-pic")
+        shown.wait_for()
+        page.wait_for_function("img => img.complete && img.naturalWidth > 0", arg=shown.element_handle())
+        page.locator("#projectsBody .pj-detail button.pj-d-art img").wait_for()
+        self.assertEqual(page.locator("#projectsBody .pj-detail button.pj-d-art").get_attribute("aria-label"), "Change its picture...")
+        # dropped on it: kept in its place (the page's own drop, for Local, lets it be), and the old one's gone
+        give = """([where, [kind, png, type]]) => {
+          const bytes = Uint8Array.from(atob(png), c => c.charCodeAt(0)), dt = new DataTransfer();
+          dt.items.add(new File([bytes], 'p.' + type.split('/')[1], { type }));
+          const el = document.querySelector(where);
+          if (kind === 'paste') { el.focus(); el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true })); }
+          else for (const e of ['dragenter', 'dragover', 'drop']) el.dispatchEvent(new DragEvent(e, { dataTransfer: dt, bubbles: true, cancelable: true }));
+        }"""
+        where = "#projectsBody .pj-detail button.pj-d-art"
+        page.evaluate(give, [where, ["drop", png, "image/png"]])
+        pj_saved(page, "was => PJ.data.projects.find(p => p.name === 'Rusk Avatar').picture !== was && !PJ.busy", first)
+        self.assertTrue(page.locator("#drop").is_hidden(), "the page's drop put away")
+        self.assertEqual(page.locator("dialog[open]").count(), 0, "not offered to Local")
+        self.assertFalse((listing.pictures_dir() / first).exists())
+        second = picture()
+        # pasted on it
+        page.evaluate(give, [where, ["paste", png, "image/png"]])
+        pj_saved(page, "was => PJ.data.projects.find(p => p.name === 'Rusk Avatar').picture !== was && !PJ.busy", second)
+        # what isn't a picture, dropped: says so, and nothing changes
+        third = picture()
+        page.evaluate(give, [where, ["drop", base64.b64encode(b"hello").decode(), "text/plain"]])
+        page.locator(".toast", has_text="Choose a PNG, JPEG or WebP picture.").wait_for()
+        self.assertEqual(picture(), third)
+        # a picture that's gone: its initials on its tile again
+        (listing.pictures_dir() / third).unlink()
+        page.evaluate("() => { const p = PJ.data.projects.find(p => p.name === 'Rusk Avatar'); p.picture = '0123456789abcdef.png'; drawProjects(); }")
+        page.wait_for_function("() => { const t = [...document.querySelectorAll('.pj-tile')].find(t => t.textContent.includes('Rusk Avatar')); "
+                               "return t && !t.querySelector('.pj-pic') && !t.querySelector('.has-pic'); }")
+        self.assertEqual(tile.locator(".pj-tile-art b").inner_text(), "RA")
+        # taken off
+        page.evaluate("loadProjects()")
+        pj_saved(page, "() => PJ.data.projects.find(p => p.name === 'Rusk Avatar').picture === null || "
+                       "PJ.data.projects.find(p => p.name === 'Rusk Avatar').picture === undefined")
+        listing.set_picture(listing.find(page.evaluate("() => PJ.data.projects.find(p => p.name === 'Rusk Avatar').path")),
+                            "data:image/png;base64," + png)
+        page.evaluate("loadProjects()")
+        pj_saved(page, "() => !!PJ.data.projects.find(p => p.name === 'Rusk Avatar').picture")
+        panel.locator("button", has_text="Take the picture off").click()
+        pj_saved(page, "() => !PJ.data.projects.find(p => p.name === 'Rusk Avatar').picture && !PJ.busy")
+        self.assertEqual(tile.locator(".pj-pic").count(), 0)
+        self.assertEqual(list(listing.pictures_dir().iterdir()), [])
+
     def test_folders_and_tags(self):
         """Issue #190: Hoard's own folders and tags for the projects on the list (the Creator Companion and ALCOM have
         only a favourite): one folder shown at a time, a project's folder and tags changed in its details, and each tag
