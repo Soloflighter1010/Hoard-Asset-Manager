@@ -180,7 +180,9 @@ class TheSite(IsolatedTestCase):
         the docs are built (which play them, or link to that release), so they're never in the repository."""
         deploy = WORKFLOW.read_text("utf-8")
         step = deploy.index('gh release download "$tag"')
-        self.assertIn('(.tag_name == "media" or (.tag_name | startswith("media-")))', deploy)
+        self.assertIn('(.tag_name | test("^media(-[0-9-]+)?$"))', deploy, "the rule build_site_docs.py has")
+        self.assertIn("grep -Eqx 'media(-[0-9-]+)?'", deploy)
+        self.assertIn("tag=media", deploy, "the first media release's, when the newest can't be found")
         self.assertIn("sort_by(.published_at) | last", deploy, "the newest published one")
         self.assertIn('echo "MEDIA_TAG=$tag" >> "$GITHUB_ENV"', deploy, "for the docs' links to it")
         self.assertLess(step, deploy.index("python3 scripts/build_site_docs.py"))

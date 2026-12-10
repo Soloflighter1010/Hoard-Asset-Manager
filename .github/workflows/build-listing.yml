@@ -63,7 +63,8 @@ jobs:
 
   build-listing:
     name: build-listing
-    if: github.event_name != 'release'
+    # (after another workflow, only when it worked: a failed one changed nothing here)
+    if: github.event_name != 'release' && (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success')
     concurrency:
       group: pages
       cancel-in-progress: true
@@ -167,15 +168,15 @@ jobs:
         run: |
           mkdir -p "${{ env.listPublishDirectory }}/videos"
           tag=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '[.[] | select((.draft | not)
-            and (.tag_name == "media" or (.tag_name | startswith("media-"))))] | sort_by(.published_at) | last | .tag_name // ""') || tag=""
-          case "$tag" in media|media-[0-9-]*) echo "MEDIA_TAG=$tag" >> "$GITHUB_ENV" ;; *) tag="" ;; esac
-          if [ -n "$tag" ]; then
-            gh release download "$tag" --repo "$GITHUB_REPOSITORY" --dir "${{ env.listPublishDirectory }}/videos" \
-              --pattern 'hoard-*-landscape.mp4' --pattern 'hoard-*-landscape.jpg' \
-              || echo "::warning::The $tag release's videos couldn't be read: the docs link to them on the release instead"
-          else
-            echo "::warning::No media release found: the docs link to the videos on the first one instead"
+            and (.tag_name | test("^media(-[0-9-]+)?$")))] | sort_by(.published_at) | last | .tag_name // ""') || tag=""
+          if ! printf '%s' "$tag" | grep -Eqx 'media(-[0-9-]+)?'; then   # (the same rule as build_site_docs.py's)
+            echo "::warning::The newest media release couldn't be found: the first one's videos are used"
+            tag=media
           fi
+          echo "MEDIA_TAG=$tag" >> "$GITHUB_ENV"
+          gh release download "$tag" --repo "$GITHUB_REPOSITORY" --dir "${{ env.listPublishDirectory }}/videos" \
+            --pattern 'hoard-*-landscape.mp4' --pattern 'hoard-*-landscape.jpg' \
+            || echo "::warning::The $tag release's videos couldn't be read: the docs link to them on the release instead"
           ls "${{ env.listPublishDirectory }}/videos"
 
       # The docs, from the wiki's pages (wiki/): a link to a page or heading that isn't there stops the deploy.
