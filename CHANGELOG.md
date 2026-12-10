@@ -1,5 +1,17 @@
 # Changelog
 
+## 5.3.1
+
+Hoard 5.3.1 fixes the layout of Projects when your projects are in folders. Everything else is as in 5.3.0.
+
+### Projects
+
+- **The list is beside the folders again.** 5.3.0 put Projects' folders in a sidebar at the list's left (#437), but
+  with any folder made, the list (or the tiles) and a project's details started below the sidebar's last folder and
+  well to its right, leaving a wide empty space. The list's new frame shared its name with a project row's own part,
+  whose layout it took. It has a name of its own now: the list and the details start level with the sidebar, beside
+  it, as tiles too, and a narrow window still shows the folders above the list.
+
 ## 5.3.0
 
 Hoard 5.3.0 adds **At a glance** to Disk space, folders in Local, Mix and match by product type, notifications that
