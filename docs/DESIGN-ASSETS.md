@@ -66,8 +66,11 @@ Wishlists first." stayed gold, as it's gold-text. Both were then put back.
   collection with Dark and Light as modes lets a frame switch between them.
 - Only the Hoard theme was brought in. The other themes are in `design/tokens.json`, for a tokens import plugin that
   reads the Design Tokens format (groups are `color/<theme>/<mode>/<name>`).
-- Figma's plugin API can't name a version in the file's history. To mark a revision there, name one by hand: File,
-  Save to version history, with the Hoard version and commit.
+- Figma's plugin API can't name a version in the file's history, so each revision is named by hand: **Save to Version
+  History** (Ctrl+Alt+S, or ⌘⌥S on a Mac), titled with the Hoard version and commit. The parts as drawn in Hoard 5.2.2
+  are the named version **Hoard 5.2.2 (dc1ec70)**; reopen it from **Show Version History** (the arrow by the file's
+  name). The Starter plan shows only the last 30 days of history, so after that `design/parts-*.svg` at the same
+  commit is the archive: importing them rebuilds the sheets.
 - Zen Maru Gothic has no "×", so the tile's "×2" badge falls back to another font, in Hoard as in Figma.
 
 ## In Canva
