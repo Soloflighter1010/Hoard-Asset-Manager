@@ -2,8 +2,9 @@
 
 - Each folder put in it is listed where it is (as Add to Local's "list it where it is"); each file put in it directly
   is copied into Local. Each is a tile of its own.
-- A file over 100 MB, or a folder over 1 GB, isn't added: Hoard says which, and why (Settings, under Local sync
-  folder), and doesn't measure it again until it changes.
+- A file over 800 MB, or a folder or compressed file (an archive, a .unitypackage) over 8 GB, isn't added: Hoard
+  says which, and why (Settings, under Local sync folder), and doesn't measure it again until it changes (or the
+  limits do).
 - It must be on a drive of this computer: a network share or a NAS is refused, as is a drive that doesn't answer
   (#368: a linked folder on a NAS that went away stopped the library loading).
 - Hoard looks at it as it starts and every few minutes while it runs (a scheduled task), reading only what's new:
@@ -20,8 +21,9 @@ from pathlib import Path
 from . import reach
 from .paths import data_dir, on_network
 
-MAX_FILE = 100 * 1024 * 1024        # a file bigger than this isn't added
-MAX_FOLDER = 1024 * 1024 * 1024     # nor a folder bigger than this
+MAX_FILE = 800 * 1024 * 1024        # a file bigger than this isn't added,
+MAX_FOLDER = 8 * 1024 ** 3          # nor a folder bigger than this,
+MAX_COMPRESSED = 8 * 1024 ** 3      # nor a compressed file (an archive, a .unitypackage) bigger than this
 EVERY = 120                         # seconds between looks while Hoard runs
 STATE = "local-sync.json"           # in Hoard's own folder: what was too big (and why), and the last look
 
@@ -58,8 +60,16 @@ def _inside(a: Path, b: Path) -> bool:
     return a == b or b in a.parents
 
 
+def compressed(name: str) -> bool:
+    """Whether a file is a compressed one (an archive, or a .unitypackage, a compressed archive of its own), which may
+    be as big as a folder."""
+    from .downloader import FILE_KINDS
+    return name.lower().endswith(FILE_KINDS["archive"][1] + FILE_KINDS["unitypackage"][1] + (".tgz",))
+
+
 def _load() -> dict:
-    """What the last looks found: {"skipped": {path: [mtime_ns, size, why]}, "last": {...}}."""
+    """What the last looks found: {"skipped": {path: [mtime_ns, size, why]}, "limits": [the limits then], "last":
+    {...}}."""
     try:
         raw = json.loads((data_dir() / STATE).read_text("utf-8"))
         return raw if isinstance(raw, dict) and isinstance(raw.get("skipped"), dict) else {"skipped": {}}
@@ -103,7 +113,9 @@ def scan(cfg: dict, root: Path) -> dict:
         out["error"] = f"The sync folder isn't there, or its drive doesn't answer: {folder}"
         _save({**state, "last": {"added": [], "gone": 0, "error": out["error"]}})   # (Settings says so)
         return out
-    skipped_before, skipped = state.get("skipped") or {}, {}
+    limits = [MAX_FILE, MAX_FOLDER, MAX_COMPRESSED]
+    # (what was too big for other limits, as before they were raised, is measured again)
+    skipped_before, skipped = (state.get("skipped") or {}) if state.get("limits") == limits else {}, {}
     have = local.added_sources(root)
     for entry in sorted(os.scandir(folder), key=lambda e: e.name.lower()):
         if entry.name.startswith(".") or entry.name.lower() in local.SKIP or entry.is_symlink():
@@ -124,11 +136,14 @@ def scan(cfg: dict, root: Path) -> dict:
             skipped[where] = before
             continue
         is_file = entry.is_file(follow_symlinks=False)
-        if is_file and st.st_size > MAX_FILE:
-            skipped[where] = [*stamp, "It's over 100 MB."]
+        if is_file and compressed(entry.name) and st.st_size > MAX_COMPRESSED:
+            skipped[where] = [*stamp, "It's over 8 GB."]
+            continue
+        if is_file and not compressed(entry.name) and st.st_size > MAX_FILE:
+            skipped[where] = [*stamp, "It's over 800 MB."]
             continue
         if not is_file and _folder_size(entry.path, MAX_FOLDER) > MAX_FOLDER:
-            skipped[where] = [*stamp, "It's over 1 GB."]
+            skipped[where] = [*stamp, "It's over 8 GB."]
             continue
         try:
             local.add(cfg, root, entry.path, copy=is_file, catalog=False)
@@ -153,7 +168,7 @@ def scan(cfg: dict, root: Path) -> dict:
     if out["added"] or changed:
         build_catalog(cfg, root)
     out["skipped"] = [{"name": Path(k).name, "why": v[2]} for k, v in skipped.items()]
-    _save({"skipped": skipped, "last": {"added": out["added"][-50:], "gone": out["gone"], "error": out["error"]}})
+    _save({"skipped": skipped, "limits": limits, "last": {"added": out["added"][-50:], "gone": out["gone"], "error": out["error"]}})
     return out
 
 

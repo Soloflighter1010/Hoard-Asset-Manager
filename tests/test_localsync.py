@@ -14,8 +14,23 @@ from hoard import config, local, localsync
 from hoard.downloader import Manifest
 
 
+class Limits(IsolatedTestCase):
+    def test_how_big_what_its_given_can_be(self):
+        """A file up to 800 MB; a folder, or a compressed file (an archive, a .unitypackage), up to 8 GB."""
+        self.assertEqual((localsync.MAX_FILE, localsync.MAX_FOLDER, localsync.MAX_COMPRESSED), (800 << 20, 8 << 30, 8 << 30))
+        for name in ("Outfit.zip", "a.7z", "b.RAR", "c.tar", "d.tar.gz", "e.tgz", "Avatar.unitypackage"):
+            self.assertTrue(localsync.compressed(name), name)
+        for name in ("movie.mp4", "model.fbx", "zip", "notes.zip.txt"):
+            self.assertFalse(localsync.compressed(name), name)
+
+
 class SyncFolder(IsolatedTestCase):
     def setUp(self):
+        # (smaller limits for the test, so the files over them are small: a sparse file isn't one on every drive)
+        for name, size in (("MAX_FILE", 1000), ("MAX_FOLDER", 4000), ("MAX_COMPRESSED", 4000)):
+            limit = mock.patch.object(localsync, name, size)
+            limit.start()
+            self.addCleanup(limit.stop)
         self.tmp = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.tmp, True)
         self.root = self.tmp / "Downloads"
@@ -40,7 +55,7 @@ class SyncFolder(IsolatedTestCase):
         done = localsync.scan(self.cfg, self.root)
         self.assertEqual(sorted(done["added"]), ["Hoodie", "tex.png"])
         self.assertEqual(sorted((x["name"], x["why"]) for x in done["skipped"]),
-                         [("Huge", "It's over 1 GB."), ("big.bin", "It's over 100 MB.")])
+                         [("Huge", "It's over 8 GB."), ("big.bin", "It's over 800 MB.")])
         recs = self.records()
         self.assertEqual(recs["Hoodie"]["location"], str(self.sync / "Hoodie"), "a folder: listed where it is")
         self.assertNotIn("location", recs["tex"], "a file: copied in")
@@ -50,6 +65,33 @@ class SyncFolder(IsolatedTestCase):
         self.assertEqual(len(again["skipped"]), 2, "still said, without being measured again")
         self.assertEqual(len(self.records()), 2, "nothing added twice")
         self.assertEqual(len(localsync.view(self.cfg)["skipped"]), 2)
+
+    def test_a_compressed_file_may_be_as_big_as_a_folder(self):
+        """A compressed file (an archive, a .unitypackage) is added up to a folder's limit, not a file's."""
+        for name, size in (("Outfit.zip", localsync.MAX_FILE + 1), ("Avatar.unitypackage", localsync.MAX_FILE + 1),
+                           ("Giant.7z", localsync.MAX_COMPRESSED + 1)):
+            with open(self.sync / name, "wb") as f:
+                f.truncate(size)
+        done = localsync.scan(self.cfg, self.root)
+        self.assertEqual(sorted(done["added"]), ["Avatar.unitypackage", "Hoodie", "Outfit.zip", "tex.png"])
+        self.assertEqual(sorted((x["name"], x["why"]) for x in done["skipped"]),
+                         [("Giant.7z", "It's over 8 GB."), ("Huge", "It's over 8 GB."), ("big.bin", "It's over 800 MB.")])
+
+    def test_what_was_too_big_is_measured_again_once_the_limits_are_raised(self):
+        """What was too big for the limits then is looked at again once they're raised (as they were from 100 MB and
+        1 GB), and added if it fits; with the same limits, it isn't read again."""
+        self.assertEqual(len(localsync.scan(self.cfg, self.root)["skipped"]), 2)
+        with mock.patch.object(localsync, "MAX_FILE", localsync.MAX_FILE * 2):
+            done = localsync.scan(self.cfg, self.root)
+        self.assertEqual(done["added"], ["big.bin"])
+        self.assertEqual([x["name"] for x in done["skipped"]], ["Huge"])
+        # (a look from before the limits were noted: all of it measured again, once)
+        state = localsync._load()
+        localsync._save({k: v for k, v in state.items() if k != "limits"})
+        with mock.patch.object(localsync, "_folder_size", wraps=localsync._folder_size) as measured:
+            localsync.scan(self.cfg, self.root)
+            localsync.scan(self.cfg, self.root)
+        self.assertEqual(measured.call_count, 1, "Huge measured again once, then not")
 
     def test_a_listings_stale_times_dont_make_it_measure_again(self):
         """On Windows a folder's listing keeps its entries' times as they were, and NTFS brings them up to date late:
