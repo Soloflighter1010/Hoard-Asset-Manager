@@ -852,14 +852,22 @@ class Downloading(IsolatedTestCase):
             release.wait(10)
         downloader.sync_booth = waits
         job = jobs.Jobs(self.cfg, library.Library(Path(tempfile.mkdtemp()) / "library.json"))
-        done = threading.Event()
-        job.on_download_done = done.set
+        done = threading.Semaphore(0)
+        job.on_download_done = done.release
         self.assertEqual(job.start("download", ["booth"]), "started")
         started.wait(5)
         self.assertEqual(job.start("download", ["booth"], only="Rusk"), "queued", "a second job waits its turn")
         self.assertEqual([q["label"] for q in job.state["queue"]], ['Download: Booth ("Rusk")'])
         release.set()
-        done.wait(10)
+        # both, the queued one too: left to run after the test, it ran the real Booth sync (tearDown puts it back),
+        # whose browser kept the class's folder in use on Windows (tearDownClass: WinError 32)
+        for which in ("the first", "the queued one"):
+            self.assertTrue(done.acquire(timeout=10), f"{which} finished")
+        for _ in range(50):   # (the runner frees itself just after the callback)
+            if not job.state["running"] and not job.state["queue"]:
+                break
+            time.sleep(0.05)
+        self.assertFalse(job.state["running"] or job.state["queue"], "nothing left to run after the test")
 
 
 class JobQueue(IsolatedTestCase):
