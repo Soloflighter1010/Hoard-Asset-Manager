@@ -2790,11 +2790,11 @@ function sortFrom(given, sorts) {
   return sorts[given] ? given : sorts[UI.sort] ? UI.sort : "name";
 }
 function uiFlush() {   // also as the page is left (to the other view, or closing), so nothing just changed is lost
-  clearTimeout(uiTimer);
-  if (!uiPending || !ACCESS.key) return;
+  clearTimeout(uiTimer);   // (gives the save, to wait for: what needs it kept first, and the tests, which waited a fixed
+  if (!uiPending || !ACCESS.key) return Promise.resolve();   //  300 ms that a busy Windows runner's save outlasted)
   const ui = uiPending; uiPending = null;
-  api("/api/settings", { method: "POST", keepalive: true, body: JSON.stringify({ ui }),   // keepalive: sent even as the page goes
-                         headers: { "Content-Type": "application/json" } }).catch(() => {});
+  return api("/api/settings", { method: "POST", keepalive: true, body: JSON.stringify({ ui }),   // keepalive: sent even as the page goes
+                                headers: { "Content-Type": "application/json" } }).then(() => {}, () => {});
 }
 addEventListener("pagehide", uiFlush);
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") uiFlush(); });
