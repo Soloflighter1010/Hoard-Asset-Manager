@@ -1,4 +1,4 @@
-<!-- Translated from Where-Hoard-Keeps-Things (English 94728b639e90). When the English page changes: python3 scripts/wiki_translations.py --diff -->
+<!-- Translated from Where-Hoard-Keeps-Things (English 29d8e65a269f). When the English page changes: python3 scripts/wiki_translations.py --diff -->
 <p><sub><a href="Where-Hoard-Keeps-Things">English</a> · <a href="Hoardの保存場所">日本語</a> · <b>한국어</b> · AI의 도움을 받아 영어판에서 번역한 페이지예요. 영어판과 내용이 다르면 영어판이 맞는 정보예요. 이상한 번역을 찾으면 <a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=translation.yml">번역 수정</a>으로 알려 주세요.</sub></p>
 
 Hoard가 보관하는 것은 두 가지로 나뉘어요. 내가 고른 폴더에 있는 다운로드와, 그 밖의 모든 것을 담은 내 사용자 계정 전용의 비공개 앱 데이터 폴더예요.
@@ -38,6 +38,7 @@ Linux Flatpak도 `~/.local/share/Hoard`를 써요(`~/.var/app` 아래의 자기 
 | `sets.json` | 세트. 이름, 메모, 사진 링크, 세트마다 상품(태그와 같은 키로)과 각각이 무엇인지(4.0, 4.2.0). 짧은 링크를 만들었다면 그 키와, Hoard가 그걸 업데이트하거나 지울 수 있게 해 주는 토큰(4.3.0). 그리고 위시리스트와, 상품마다 마지막으로 읽었을 때의 가격, 바뀌었다면 그 전 가격(4.4.0). 세트의 상품이 사진의 어디에 있는지(5.2)와, 짧은 링크가 만료된 때. [세트](세트#위시리스트)를 보세요 |
 | `cache/thumbs/`(세트 사진) | 세트의 사진. Hoard 자체 페이지에서 표시한 상품과 함께 보여 주려고 사진 사이트에서 한 번만 가져와 상품 이미지와 함께 보관해요(5.2). [세트](세트#사진에-있는-것-표시하기)를 보세요 |
 | `set-pictures/` | 세트 타일에 쓰려고 고른 이미지(4.2.0). 백업에는 들어가지 않아요. [세트](세트#세트-이미지)를 보세요 |
+| `project-pictures/` | 프로젝트 타일에 쓰려고 고른 이미지(5.4.0). 백업에는 들어가지 않아요. [프로젝트](프로젝트)를 보세요 |
 | `local-pictures/` | 내 패키지 타일에 쓰려고 고른 이미지. Hoard가 그 옆에도 복사해요(4.2.0). [내 패키지](내-패키지#이미지)를 보세요 |
 | `package-needs.json` | 다운로드한 패키지마다 안에 있는 것과 쓰는 것의 ID. **필요한 것**이 다시 읽지 않고 알 수 있게 하려는 거예요(4.0) |
 | `logs/hoard-<date>_<time>.log` | 콘솔 없이 실행될 때 Hoard가 출력하는 내용. 무엇을 읽었는지, 무엇을 다운로드했는지, 오류(비밀번호, 쿠키, 페이지 내용은 없어요). Hoard를 시작할 때마다 하나씩, 30일 동안 남겨요(오래됐어도 최근 10개는 남겨요). 20 MB 넘게 쓰는 실행은 `-part2`로 이어져요. 설정의 **로그 폴더 열기**가 이 폴더를 열어요. (2.9.2 전에는 모든 실행에 `hoard.log` 하나였어요.) |
