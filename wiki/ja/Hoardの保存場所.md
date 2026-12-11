@@ -1,4 +1,4 @@
-<!-- Translated from Where-Hoard-Keeps-Things (English 94728b639e90). When the English page changes: python3 scripts/wiki_translations.py --diff -->
+<!-- Translated from Where-Hoard-Keeps-Things (English 29d8e65a269f). When the English page changes: python3 scripts/wiki_translations.py --diff -->
 <p><sub><a href="Where-Hoard-Keeps-Things">English</a> · <b>日本語</b> · <a href="Hoard가-저장하는-곳">한국어</a> · AIの助けを借りて英語版から翻訳したページです。英語版と内容が違うときは、英語版が正しい情報です。おかしな訳を見つけたら<a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=translation.yml">翻訳の修正</a>で教えてください。</sub></p>
 
 Hoardが保管するものは2つに分かれます。あなたが選んだフォルダーにあるダウンロードと、それ以外のすべてを入れた、あなたのユーザーアカウント専用の非公開のアプリデータフォルダーです。
@@ -38,6 +38,7 @@ LinuxのFlatpakも `~/.local/share/Hoard` を使います(`~/.var/app` の下の
 | `sets.json` | セット。名前、メモ、写真のリンク、各セットの商品(タグと同じキーで)と、それぞれが何か(4.0、4.2.0)。短縮リンクを作った場合はそのキーと、Hoardがそれを更新・削除するためのトークン(4.3.0)。それに、ほしい物リストと、各商品の前回読み込んだときの価格、変わっていればその前の価格(4.4.0)。各セットの商品が写真のどこにあるか(5.2)と、短いリンクの期限が切れた日時。[セット](セット#ほしい物リスト)をご覧ください |
 | `cache/thumbs/`(セットの写真) | セットの写真。Hoard自身のページで、印を付けた商品と一緒に表示するために、写真サイトから一度だけ取得して商品の画像と一緒に保存します(5.2)。[セット](セット#写真に写っているものに印を付ける)をご覧ください |
 | `set-pictures/` | セットのタイル用に選んだ画像(4.2.0)。バックアップには入りません。[セット](セット#セットの画像)をご覧ください |
+| `project-pictures/` | プロジェクトのタイル用に選んだ画像(5.4.0)。バックアップには入りません。[プロジェクト](プロジェクト)をご覧ください |
 | `local-pictures/` | 自分のパッケージのタイル用に選んだ画像。Hoardはその横にもコピーします(4.2.0)。[自分のパッケージ](自分のパッケージ#画像)をご覧ください |
 | `package-needs.json` | ダウンロードした各パッケージについて、中にあるものと使っているもののID。**必要なもの** がもう一度読まずに分かるようにするためです(4.0) |
 | `logs/hoard-<date>_<time>.log` | コンソールなしで動いているときにHoardが出力する内容。何を読んだか、何をダウンロードしたか、エラー(パスワード、Cookie、ページの内容は入りません)。Hoardの起動ごとに1つで、30日間残します(古さにかかわらず最新10個は残します)。20 MBを超えて書き込む回は `-part2` に続きます。設定の **ログフォルダーを開く** でこのフォルダーが開きます。(2.9.2より前は、すべての回で1つの `hoard.log` でした。) |

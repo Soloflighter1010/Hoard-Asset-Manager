@@ -1816,6 +1816,7 @@ viewListen("library", document, "dragenter", e => { if (fromOutside(e)) { dragDe
 viewListen("library", document, "dragleave", () => { if (--dragDepth <= 0) { dragDepth = 0; $("#drop").hidden = true; } });
 viewListen("library", document, "dragover", e => { if (fromOutside(e)) e.preventDefault(); });
 viewListen("library", document, "drop", e => {
+  if (e.defaultPrevented) { dragDepth = 0; $("#drop").hidden = true; return; }   // (taken where it was dropped: a project's picture)
   if (DRAG.what || !e.dataTransfer.files.length) return;
   e.preventDefault(); dragDepth = 0; $("#drop").hidden = true;
   // What was dropped can only be read while the drop is happening, so take it now; folders are read after

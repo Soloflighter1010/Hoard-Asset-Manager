@@ -2058,6 +2058,7 @@ viewListen("downloads", document, "dragenter", e => { if (fromOutside(e)) { drop
 viewListen("downloads", document, "dragleave", () => { if (--dropDepth <= 0) { dropDepth = 0; $("#drop").hidden = true; } });
 viewListen("downloads", document, "dragover", e => { if (fromOutside(e)) e.preventDefault(); });
 viewListen("downloads", document, "drop", e => {
+  if (e.defaultPrevented) { dropDepth = 0; $("#drop").hidden = true; return; }   // (taken where it was dropped: a project's picture)
   if (DRAG.what || !e.dataTransfer.files.length) return;
   e.preventDefault(); dropDepth = 0; $("#drop").hidden = true;
   const files = [...e.dataTransfer.files], pages = files.some(f => /\.(mhtml|mht|html|htm)$/i.test(f.name));

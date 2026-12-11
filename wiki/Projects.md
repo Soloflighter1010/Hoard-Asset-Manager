@@ -38,6 +38,12 @@ Creator Companion's grid view do, and Hoard remembers it. As tiles, each project
 as wide as it's tall, and (with all projects shown) each folder is one tile drawn as a folder in Hoard's gold, half a
 project's width, its first projects tucked into it and how many it holds (5.2.0 beta 13): choose it to see them.
 
+**A picture for a project** (5.4.0): choose the picture at the top of a project's details (its letters in its kind's
+colour, until it has one) to pick one from your computer, or drop a picture on it, or paste one while its details are
+open (Ctrl+V, or Cmd+V on a Mac). It shows on the project's tile, over its letters, with its kind's colour along its
+foot, and on its paper in its folder's tile. **Take the picture off** goes back to its letters. It's made smaller (at most 640 pixels across) and kept in Hoard's own folder,
+never in the project, and it stays with the project when it's renamed.
+
 A project's details (5.2.0) put it in a folder of your own (**Folder**: one you have, **New folder...**, or **Not in
 a folder**) and give it tags (**Tags**: type one and **Add**, or **×** to take one off): words to find it by, such as
 `quest` or `poiyomi`. They're Hoard's own (the Creator Companion and ALCOM have only a favourite). Once a project is
@@ -285,7 +291,7 @@ The project list, repositories and these settings are the Creator Companion's, i
 on Windows, `~/.local/share/VRChatCreatorCompanion` on macOS and Linux. Hoard reads the Creator Companion's database
 there (`vcc.liteDb`) and never writes to it. Favourites, folders and tags, when you opened a project from Hoard, and what you put in
 each from your library are Hoard's own, in `vpm-projects.json`, with which backups count as old and where you last moved
-some; presets are in `vpm-presets.json` (see
+some; the pictures you chose for projects' tiles are in `project-pictures`; presets are in `vpm-presets.json` (see
 [Where Hoard keeps things](Where-Hoard-Keeps-Things)).
 
 ## Learning source control
