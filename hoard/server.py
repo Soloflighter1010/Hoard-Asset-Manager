@@ -646,6 +646,11 @@ class AppServer(TLSServerMixin, ThreadingHTTPServer):
         from .scheduler import PACKAGES
         self.scheduler.add("project-auto-updates", "Keep projects up to date", lambda context: autoupdate.tick(self),
                            delay=60, every=60, priority=PACKAGES)
+        from . import capability_policy   # (official builds: its signed policy, fetched again every REFRESH)
+        if capability_policy.enforced():
+            self.scheduler.add("capability-policy", "Check which store tasks Hoard may do",
+                               lambda context: capability_policy.refresh(), delay=capability_policy.REFRESH,
+                               every=capability_policy.REFRESH)
         from . import localsync   # (issue #388: the Local sync folder, as Hoard starts and every few minutes)
         self.scheduler.add("local-sync", "Look at the Local sync folder", lambda context: localsync.tick(self),
                            delay=20, every=localsync.EVERY, priority=PACKAGES)
@@ -1446,6 +1451,9 @@ def serve(cfg: dict, host: str = "127.0.0.1", port: int = 0, open_browser: bool 
     srv.start_worker("Checking Unity catalog", reseal_in_background, srv, cfg)
     # a store Hoard no longer reaches (stores/policy.py): its saved sign-in deleted on this computer, the store never asked
     srv.start_worker("Deleting a sign-in Hoard no longer uses", forget_retired_signins, cfg)
+    from . import capability_policy   # (official builds: which store tasks Hoard may do, from its website, as it starts)
+    if capability_policy.enforced():
+        srv.start_worker("Checking which store tasks Hoard may do", capability_policy.refresh)
     srv.needs_reader.register(srv.scheduler)
     srv.jobs.kick()
     srv.project_jobs.kick()

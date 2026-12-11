@@ -96,6 +96,10 @@ check missing lets a request through:
   image, read with `open_under`), keyed by its picture address as `fetch_picture` keeps them, since none can be
   fetched.
 
+Beyond these compiled rules, official builds obey a signed capability policy (docs/CAPABILITY-POLICY.md) through
+the same check, `policy.why_not(store, capability)`: it can switch a store's sign-in, reading, downloads, pages
+and pictures, or wishlists off, one by one, and never switch on what the build doesn't do.
+
 What's already in the library stays as it is: products, files on disk and their records, tags, sets, projects and
 saved pictures. The pages show the store as **Managed by hand**: download on jinxxy.com in your own browser, then
 add the files to Local.
