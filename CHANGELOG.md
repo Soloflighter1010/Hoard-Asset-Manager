@@ -1,5 +1,43 @@
 # Changelog
 
+## 5.3.3
+
+Hoard 5.3.3 adds folder tiles to Local, a picture of your own for each project, larger limits for the Local sync
+folder and a new theme, **Neon Circuit**. It also fixes a search box that could forget what you'd just typed, and the
+message after adding a file dropped on the window.
+
+### Local
+
+- **Folder tiles** (#533). While all of Local is shown, with no search or filter, each of your folders is a tile at
+  the start of the list, as in Projects, with its first products' pictures tucked into it. Click a tile to open the
+  folder, drop products on it to put them in, or right-click it to rename it.
+- **The sync folder takes bigger things** (#535). A file up to 800 MB, and a folder or compressed file (a .zip, a
+  .unitypackage) up to 8 GB, is added (before, 100 MB and 1 GB). A file over 100 MB is copied in as a task of its own,
+  shown in Tasks, and something still being copied into the folder waits until it's done. What was too big for the
+  old limits is tried again.
+- **Adding a dropped file says what it added** (#538). Dropping a second file on the window could end with Hoard
+  naming the one added before, and the list showing the new one only later. It now waits for the add, wherever Hoard
+  runs it, and says how it went.
+
+### Projects
+
+- **A picture for a project** (#534). Choose the picture at the top of a project's details to pick one from your
+  computer, or drop or paste one there. It shows on the project's tile, in its details, and on its paper in its
+  folder's tile. **Take the picture off** goes back to its letters. It's made smaller and kept in Hoard's own folder
+  (`project-pictures`), never in the project, and it stays with the project when it's renamed.
+
+### Look and feel
+
+- **Neon Circuit** (#536), a theme of Hoard's own in a city-after-dark style: electric yellow on black with cyan
+  lines, cut corners and capital letters on the top tabs (in English); yellow paper with a teal accent in Light. Its
+  faint screen lines go with **Coloured glow behind the page** or when your computer asks for more contrast, and
+  nothing in it moves. It works in all three styles.
+
+### Search
+
+- **The search box keeps what you type** (#537). A redraw just after typing (a task finishing, a refresh, a folder
+  renamed) could put the search before back in the box: a search you'd cleared came back, or letters were lost.
+
 ## 5.3.2
 
 Hoard 5.3.2 takes away a note that didn't belong. Everything else is as in 5.3.1.

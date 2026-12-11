@@ -42,7 +42,7 @@ the field. The title bar says **Saved**.
   A network drive is refused for Hoard's own folder, its logs and its sign-ins, and warned about for the others.
 - **Local sync folder** (5.2.0): a folder on this computer whose contents are added to Local by themselves, each as
   a tile of its own: a folder in it is listed where it is, a file in it is copied in. A file over 800 MB, or a
-  folder or compressed file (an archive, such as a .zip, or a .unitypackage) over 8 GB, isn't added (5.4.0; before,
+  folder or compressed file (an archive, such as a .zip, or a .unitypackage) over 8 GB, isn't added (5.3.3; before,
   100 MB and 1 GB); what wasn't, and why, is listed here. A file over 100 MB is copied in as a task of its own, shown
   in Tasks, and something still being copied into the folder waits until it's done. It's off until you choose one, and a network
   drive or NAS can't be one. Hoard looks at it as it starts and every couple of minutes, reading only what's new.
@@ -142,7 +142,7 @@ the field. The title bar says **Saved**.
   - **Match my computer**, **Light** or **Dark**: Hoard follows your computer's light or dark setting, or stays the
     one you choose.
   - **A theme**, each in a light and a dark version: **Hoard** (the cave and its gold), **Dragonfire**, **Frost
-    Cave**, **Geode**, **Mossy Ruins**, **Synthwave**, **Neon Circuit** (5.4.0: electric yellow on black, with cyan
+    Cave**, **Geode**, **Mossy Ruins**, **Synthwave**, **Neon Circuit** (5.3.3: electric yellow on black, with cyan
     lines; its corners cut and its top tabs in capitals, a city's screens after dark, with their faint lines unless
     **Coloured glow behind the page** is off; yellow paper by day), **Sakura**, **Midnight & Paper** (true black, for
     OLED screens, and white), **High contrast**, and four for the seasons: **Spring Hoard** (new leaves and daffodils),
