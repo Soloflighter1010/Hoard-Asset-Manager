@@ -6834,14 +6834,17 @@ async function signedInStores() {
   if (typeof DATA === "object" && DATA && DATA.signed_in) return DATA.signed_in;
   try { return (await (await api("/api/library", { cache: "no-store" })).json()).signed_in || null; } catch (e) { return null; }
 }
+// Is a task running, or waiting its turn, in any of Hoard's lanes (/api/tasks): the main one, Projects', or the side lane
+// beside them, where Local's small tasks run (issue #403). Missing the side lane, a dropped file's Add to Local was taken
+// for done at the first look: the page was read again before it was added, and the last add's message was shown.
+const taskBusy = (t, task) => [t.current, t.project, t.side].some(c => c && c.task === task) || (t.queue || []).some(q => q.task === task);
 // Waits for a task (running or waiting its turn) to end, then gives how it went (Tasks' finished entry), or null
 async function whenTaskEnds(task, every = 1500) {
   for (let n = 0; n < 4800; n++) {
     await new Promise(ok => setTimeout(ok, every));
     let t;
     try { t = await (await api("/api/tasks", { cache: "no-store" })).json(); } catch (e) { return null; }
-    const busy = [t.current, t.project].some(c => c && c.task === task) || (t.queue || []).some(q => q.task === task);
-    if (!busy) return (t.history || []).find(h => h.task === task) || null;
+    if (!taskBusy(t, task)) return (t.history || []).find(h => h.task === task) || null;
   }
   return null;
 }
@@ -7203,7 +7206,7 @@ async function afterQueuedJob(r, task, reload) {
     await new Promise(ok => setTimeout(ok, 1500));
     let t = {};
     try { t = await (await api("/api/tasks", { cache: "no-store" })).json(); } catch (e) { return; }
-    if ([t.current, t.project].some(c => c && c.task === task) || (t.queue || []).some(q => q.task === task)) continue;
+    if (taskBusy(t, task)) continue;
     await reload();
     const done = (t.history || []).find(h => h.task === task);   // how it went (newest first)
     if (done && done.message) toast(done.message);
