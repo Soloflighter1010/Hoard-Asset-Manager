@@ -84,6 +84,7 @@ jobs:
       - name: Test the package's core (C#, against Hoard's own sealed files)
         if: ${{ !inputs.allow_detections }}
         run: |
+          grep -rlsZ packages.microsoft.com /etc/apt/sources.list.d | xargs -0r sudo rm -f   # (Microsoft's repository: unused here; its 403s stopped apt-get update)
           sudo apt-get update -qq
           sudo apt-get install -y -qq mono-mcs mono-runtime
           python3 -m unittest tests.test_unity -v

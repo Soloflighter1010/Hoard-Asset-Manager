@@ -194,6 +194,7 @@ jobs:
       - name: Hoard's requirements and Chromium, for Try Hoard
         run: |
           python -m pip install --disable-pip-version-check --require-hashes -r requirements.txt
+          grep -rlsZ packages.microsoft.com /etc/apt/sources.list.d | xargs -0r sudo rm -f   # (Microsoft's repository: unused here; its 403s stopped apt-get update)
           python -m playwright install --with-deps chromium
       - name: Build Try Hoard
         run: |
