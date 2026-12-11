@@ -2830,6 +2830,8 @@
  "That isn't a PNG or JPEG picture.": "それはPNGやJPEGの画像ではありません。",
  "{0} is in the sync folder: Hoard adds it to Local.": "{0}を同期フォルダーに入れました。Hoardがローカルに追加します。",
  "{0} is in the sync folder already.": "{0}はすでに同期フォルダーにあります。",
+ "{0} is over {1} GB, so the sync folder doesn't take it.": "{0}は{1} GBを超えるため、同期フォルダーには入れません。",
+ "There isn't room for it on the drive Hoard's downloads are on.": "Hoardのダウンロードがあるドライブに、入れる空きがありません。",
  "{0} is over {1} MB, so the sync folder doesn't take it.": "{0}は{1} MBを超えるため、同期フォルダーには入れません。",
  "{0} isn't there any more.": "{0}はもうありません。",
  "Adding {0} to Local.": "{0}をローカルに追加しています。",

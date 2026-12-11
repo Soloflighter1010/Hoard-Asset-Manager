@@ -2830,6 +2830,8 @@
  "That isn't a PNG or JPEG picture.": "PNG나 JPEG 이미지가 아니에요.",
  "{0} is in the sync folder: Hoard adds it to Local.": "{0}을(를) 동기화 폴더에 넣었어요. Hoard가 로컬에 추가해요.",
  "{0} is in the sync folder already.": "{0}은(는) 이미 동기화 폴더에 있어요.",
+ "{0} is over {1} GB, so the sync folder doesn't take it.": "{0}은(는) {1} GB를 넘어서 동기화 폴더에 넣지 않아요.",
+ "There isn't room for it on the drive Hoard's downloads are on.": "Hoard의 다운로드가 있는 드라이브에 넣을 공간이 없어요.",
  "{0} is over {1} MB, so the sync folder doesn't take it.": "{0}은(는) {1} MB를 넘어서 동기화 폴더에 넣지 않아요.",
  "{0} isn't there any more.": "{0}이(가) 더 이상 없어요.",
  "Adding {0} to Local.": "{0}을(를) 로컬에 추가하고 있어요.",

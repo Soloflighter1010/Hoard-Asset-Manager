@@ -22,12 +22,16 @@ class Limits(IsolatedTestCase):
             self.assertTrue(localsync.compressed(name), name)
         for name in ("movie.mp4", "model.fbx", "zip", "notes.zip.txt"):
             self.assertFalse(localsync.compressed(name), name)
+        # what's said of one too big says its limit, as Settings shows it
+        self.assertEqual(localsync.OVER_FILE, f"It's over {localsync.MAX_FILE >> 20} MB.")
+        self.assertEqual(localsync.OVER_BIG, f"It's over {localsync.MAX_FOLDER >> 30} GB.")
+        self.assertEqual(localsync.MAX_COMPRESSED, localsync.MAX_FOLDER, "(OVER_BIG says both)")
 
 
 class SyncFolder(IsolatedTestCase):
     def setUp(self):
         # (smaller limits for the test, so the files over them are small: a sparse file isn't one on every drive)
-        for name, size in (("MAX_FILE", 1000), ("MAX_FOLDER", 4000), ("MAX_COMPRESSED", 4000)):
+        for name, size in (("MAX_FILE", 1000), ("MAX_FOLDER", 4000), ("MAX_COMPRESSED", 4000), ("SETTLE", 0)):
             limit = mock.patch.object(localsync, name, size)
             limit.start()
             self.addCleanup(limit.stop)
@@ -92,6 +96,78 @@ class SyncFolder(IsolatedTestCase):
             localsync.scan(self.cfg, self.root)
             localsync.scan(self.cfg, self.root)
         self.assertEqual(measured.call_count, 1, "Huge measured again once, then not")
+
+    def test_what_may_still_be_being_copied_in_waits(self):
+        """What changed in the last half minute (a big file can take minutes to copy in) waits for a look after, never
+        taken cut short; a browser's download that hasn't finished is left alone, and so is what's still changing in a
+        folder."""
+        import os
+        import time
+        (self.sync / "Fresh.zip").write_bytes(b"part of it")
+        (self.sync / "movie.mp4.crdownload").write_bytes(b"downloading")
+        (self.sync / "Hoodie" / "new.png").write_bytes(b"\x89PNG")
+        with mock.patch.object(localsync, "SETTLE", 30):
+            old = time.time() - 60
+            for p in [self.sync / "tex.png", self.sync / "Hoodie", self.sync / "Hoodie" / "hoodie.unitypackage"]:
+                os.utime(p, (old, old))
+            done = localsync.scan(self.cfg, self.root)
+            self.assertEqual(done["added"], ["tex.png"], "only what's been still")
+            self.assertNotIn("Fresh.zip", [x["name"] for x in done["skipped"]], "not said: just not yet")
+            for p in [self.sync / "Fresh.zip", self.sync / "Hoodie" / "new.png", self.sync / "Hoodie", self.sync / "movie.mp4.crdownload"]:
+                os.utime(p, (old, old))
+            self.assertEqual(sorted(localsync.scan(self.cfg, self.root)["added"]), ["Fresh.zip", "Hoodie"])
+        self.assertNotIn("movie.mp4.crdownload", [r["name"] for r in self.records().values()])
+        self.assertNotIn("movie.mp4", self.records())
+
+    def test_a_big_file_is_copied_by_a_task_of_its_own(self):
+        """A file over 100 MB is handed to Add to Local's task (shown in Tasks, beside a download), not copied by the
+        look, which holds Hoard's tasks while it looks; handed once, and again only if it hasn't arrived an hour on."""
+        import time
+        (self.sync / "Outfit.zip").write_bytes(b"x" * 600)
+        started = []
+        srv = SimpleNamespace(cfg=self.cfg, jobs=SimpleNamespace(busy=threading.Lock(), kick=lambda: None,
+                                                                 start=lambda *a, **k: started.append((a, k)) or "started"),
+                              forget_index=lambda: None)
+        with mock.patch.object(localsync, "TASK_OVER", 500):
+            done = localsync.tick(srv)
+            self.assertNotIn("Outfit.zip", done["added"])
+            self.assertEqual([(a, k["local"]["path"], k["local"]["copy"]) for a, k in started],
+                             [(("add-local", []), str(self.sync / "Outfit.zip"), True)])
+            self.assertEqual(localsync.tick(srv)["tasks"], [], "handed once")
+            self.assertEqual(len(started), 1)
+            later = time.time() + localsync.HANDED_AGAIN + 1
+            with mock.patch.object(localsync.time, "time", lambda: later):
+                self.assertEqual(len(localsync.tick(srv)["tasks"]), 1, "not in Local an hour on: handed again")
+            local.add(self.cfg, self.root, str(self.sync / "Outfit.zip"), copy=True)   # (as the task does)
+            self.assertEqual(localsync.tick(srv)["tasks"], [], "in Local: done")
+
+    def test_no_room_is_said_and_tried_again(self):
+        """A file the downloads' drive has no room for (with 512 MB to spare) isn't copied in: Settings says so, and the
+        next look tries again (once there's room, it's added)."""
+        with mock.patch.object(localsync, "_room_for", lambda root, size: False):
+            done = localsync.scan(self.cfg, self.root)
+        self.assertIn(("tex.png", localsync.NO_ROOM), [(x["name"], x["why"]) for x in done["skipped"]])
+        self.assertNotIn("tex.png", done["added"])
+        self.assertIn("tex.png", localsync.scan(self.cfg, self.root)["added"], "tried again, and there's room")
+
+    def test_add_to_hoards_leftover_copy_goes_after_an_hour(self):
+        """A half-made copy Add to Hoard left (a Hoard stopped mid-copy: explorer.py) goes once it's an hour old."""
+        import os
+        import time
+        old, new = self.sync / ".hoard-adding-1-big.zip", self.sync / ".hoard-adding-2-now.zip"
+        old.write_bytes(b"x")
+        new.write_bytes(b"x")
+        os.utime(old, (time.time() - 7200, time.time() - 7200))
+        localsync.scan(self.cfg, self.root)
+        self.assertEqual((old.exists(), new.exists()), (False, True))
+
+    def test_what_was_too_big_for_older_limits_isnt_said(self):
+        """Settings doesn't say what was too big for the limits before (100 MB and 1 GB), in words that aren't true
+        now, until a look has measured it again."""
+        localsync.scan(self.cfg, self.root)
+        state = localsync._load()
+        localsync._save({**state, "limits": [100 << 20, 1 << 30, 1 << 30]})
+        self.assertEqual(localsync.view(self.cfg)["skipped"], [])
 
     def test_a_listings_stale_times_dont_make_it_measure_again(self):
         """On Windows a folder's listing keeps its entries' times as they were, and NTFS brings them up to date late:

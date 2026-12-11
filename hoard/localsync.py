@@ -8,7 +8,12 @@
 - It must be on a drive of this computer: a network share or a NAS is refused, as is a drive that doesn't answer
   (#368: a linked folder on a NAS that went away stopped the library loading).
 - Hoard looks at it as it starts and every few minutes while it runs (a scheduled task), reading only what's new:
-  what's in Local already, and what was too big before and hasn't changed, isn't read again.
+  what's in Local already, and what was too big before and hasn't changed, isn't read again. What changed in the last
+  half minute (still being copied in, as a big file can be for minutes) waits for a look after, and a browser's
+  download that hasn't finished (.crdownload, .part...) is left alone.
+- A file over 100 MB is copied in by a task of its own (Add to Local, in Tasks, beside a download), not by the look:
+  the look never holds up Hoard's tasks, nor Settings, while gigabytes are copied. One the drive has no room for (with
+  512 MB to spare) is said, and tried again at the next look.
 - Something taken out of the folder marks its tile ("not in the sync folder any more"). It's taken out of Local only
   when you say so (Remove from Local), with its tags and its places in sets kept until then.
 """
@@ -16,6 +21,8 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
+import time
 from pathlib import Path
 
 from . import reach
@@ -24,6 +31,16 @@ from .paths import data_dir, on_network
 MAX_FILE = 800 * 1024 * 1024        # a file bigger than this isn't added,
 MAX_FOLDER = 8 * 1024 ** 3          # nor a folder bigger than this,
 MAX_COMPRESSED = 8 * 1024 ** 3      # nor a compressed file (an archive, a .unitypackage) bigger than this
+OVER_FILE = "It's over 800 MB."     # (what's said of one over MAX_FILE: a test holds the two together)
+OVER_BIG = "It's over 8 GB."        # (of a folder or compressed file over its limit)
+COMPRESSED = (".zip", ".7z", ".rar", ".tar", ".gz", ".tgz", ".xz", ".txz", ".bz2", ".tbz2", ".zst", ".lzh", ".lha",
+              ".unitypackage")      # (a .unitypackage is a compressed archive of its own)
+TASK_OVER = 100 * 1024 * 1024       # a file bigger than this is copied in by a task of its own, not by the look
+SETTLE = 30                         # seconds since it last changed before it's taken (it may still be being copied)
+PARTIAL = (".crdownload", ".part", ".partial", ".download", ".tmp", ".opdownload")   # (a download not finished)
+ROOM = 512 * 1024 ** 2              # bytes left free on the downloads' drive once a file's copied in
+HANDED_AGAIN = 3600                 # seconds before a file handed to a task, and not in Local since, is handed again
+NO_ROOM = "There isn't room for it on the drive Hoard's downloads are on."
 EVERY = 120                         # seconds between looks while Hoard runs
 STATE = "local-sync.json"           # in Hoard's own folder: what was too big (and why), and the last look
 
@@ -60,11 +77,14 @@ def _inside(a: Path, b: Path) -> bool:
     return a == b or b in a.parents
 
 
+def limit_words(limit: int) -> dict:
+    """A limit as the page says it: {"gb": n} from a gigabyte, else {"mb": n}."""
+    return {"gb": limit >> 30} if limit >= 1 << 30 else {"mb": limit >> 20}
+
+
 def compressed(name: str) -> bool:
-    """Whether a file is a compressed one (an archive, or a .unitypackage, a compressed archive of its own), which may
-    be as big as a folder."""
-    from .downloader import FILE_KINDS
-    return name.lower().endswith(FILE_KINDS["archive"][1] + FILE_KINDS["unitypackage"][1] + (".tgz",))
+    """Whether a file is a compressed one (an archive, or a .unitypackage), which may be as big as a folder."""
+    return name.lower().endswith(COMPRESSED)
 
 
 def _load() -> dict:
@@ -81,6 +101,25 @@ def _save(state: dict) -> None:
     """Keep what the last looks found."""
     from .safety import write_file_safely
     write_file_safely(data_dir() / STATE, json.dumps(state, ensure_ascii=False))
+
+
+def _settled(path: str, is_file: bool, st: os.stat_result) -> bool:
+    """Whether a file or folder in the sync folder has been still for SETTLE seconds: not still being copied in (a
+    folder: nothing in it changed lately either)."""
+    lately = time.time_ns() - SETTLE * 1_000_000_000
+    if st.st_mtime_ns > lately:
+        return False
+    if is_file:
+        return True
+    for top, dirs, names in os.walk(path, followlinks=False):
+        dirs[:] = [d for d in dirs if not os.path.islink(os.path.join(top, d))]
+        for n in [*names, *dirs]:
+            try:
+                if os.stat(os.path.join(top, n), follow_symlinks=False).st_mtime_ns > lately:
+                    return False
+            except OSError:
+                continue
+    return True
 
 
 def _folder_size(folder: str, stop_at: int) -> int:
@@ -103,7 +142,7 @@ def scan(cfg: dict, root: Path) -> dict:
     {"added": [names], "skipped": [{"name", "why"}], "gone": n, "error": why it couldn't be looked at, or None}."""
     from . import local
     from .downloader import Manifest, build_catalog
-    out = {"added": [], "skipped": [], "gone": 0, "error": None}
+    out = {"added": [], "skipped": [], "gone": 0, "error": None, "tasks": []}   # (tasks: big files, for tick to hand on)
     value = str(cfg.get("local_sync") or "").strip()
     if not value:
         return out
@@ -116,8 +155,12 @@ def scan(cfg: dict, root: Path) -> dict:
     limits = [MAX_FILE, MAX_FOLDER, MAX_COMPRESSED]
     # (what was too big for other limits, as before they were raised, is measured again)
     skipped_before, skipped = (state.get("skipped") or {}) if state.get("limits") == limits else {}, {}
+    handed_before, handed = state.get("handed") if isinstance(state.get("handed"), dict) else {}, {}
     have = local.added_sources(root)
     for entry in sorted(os.scandir(folder), key=lambda e: e.name.lower()):
+        if entry.name.startswith(".hoard-adding-"):   # (Add to Hoard's copy, left by a Hoard that was stopped: explorer.py)
+            _tidy_leftover(entry.path)
+            continue
         if entry.name.startswith(".") or entry.name.lower() in local.SKIP or entry.is_symlink():
             continue
         try:
@@ -136,20 +179,36 @@ def scan(cfg: dict, root: Path) -> dict:
             skipped[where] = before
             continue
         is_file = entry.is_file(follow_symlinks=False)
+        if is_file and entry.name.lower().endswith(PARTIAL):
+            continue   # (a download not finished: taken once it has, by its own name)
+        if not _settled(entry.path, is_file, st):
+            continue   # (still being copied in, maybe: a look after takes it, whole)
         if is_file and compressed(entry.name) and st.st_size > MAX_COMPRESSED:
-            skipped[where] = [*stamp, "It's over 8 GB."]
+            skipped[where] = [*stamp, OVER_BIG]
             continue
         if is_file and not compressed(entry.name) and st.st_size > MAX_FILE:
-            skipped[where] = [*stamp, "It's over 800 MB."]
+            skipped[where] = [*stamp, OVER_FILE]
             continue
         if not is_file and _folder_size(entry.path, MAX_FOLDER) > MAX_FOLDER:
-            skipped[where] = [*stamp, "It's over 8 GB."]
+            skipped[where] = [*stamp, OVER_BIG]
+            continue
+        if is_file and not _room_for(root, st.st_size):
+            skipped[where] = [0, 0, NO_ROOM]   # (never its stamp: tried again at the next look, once there's room)
+            continue
+        if is_file and st.st_size > TASK_OVER:   # (copied by a task of its own: tick hands it on, once)
+            was = handed_before.get(where)
+            if not (isinstance(was, list) and len(was) > 2 and was[:2] == stamp and time.time() - was[2] < HANDED_AGAIN):
+                out["tasks"].append(entry.path)
+                was = [*stamp, int(time.time())]
+            handed[where] = was
             continue
         try:
             local.add(cfg, root, entry.path, copy=is_file, catalog=False)
             out["added"].append(entry.name)
-        except (ValueError, OSError) as e:
+        except ValueError as e:
             skipped[where] = [*stamp, str(e)]
+        except OSError as e:   # (the drive, not the file: tried again at the next look)
+            skipped[where] = [0, 0, str(e)]
     manifest, changed = Manifest(local.local_dir(root)), False
     for rec in manifest.assets.values():   # what came from the sync folder and has gone from it, marked (not removed)
         source = rec.get("source") or rec.get("location") if isinstance(rec, dict) else None
@@ -168,8 +227,26 @@ def scan(cfg: dict, root: Path) -> dict:
     if out["added"] or changed:
         build_catalog(cfg, root)
     out["skipped"] = [{"name": Path(k).name, "why": v[2]} for k, v in skipped.items()]
-    _save({"skipped": skipped, "limits": limits, "last": {"added": out["added"][-50:], "gone": out["gone"], "error": out["error"]}})
+    _save({"skipped": skipped, "limits": limits, "handed": handed,
+           "last": {"added": out["added"][-50:], "gone": out["gone"], "error": out["error"]}})
     return out
+
+
+def _room_for(root: Path, size: int) -> bool:
+    """Whether the downloads' drive has room for a file this big, with ROOM to spare (when it can't be told: yes)."""
+    try:
+        return shutil.disk_usage(root).free >= size + ROOM
+    except OSError:
+        return True
+
+
+def _tidy_leftover(path: str) -> None:
+    """Delete Add to Hoard's half-made copy (.hoard-adding-*) once it's an hour old: one a stopped Hoard left."""
+    try:
+        if time.time() - os.stat(path, follow_symlinks=False).st_mtime > 3600 and os.path.isfile(path) and not os.path.islink(path):
+            os.unlink(path)
+    except OSError:
+        pass
 
 
 def tick(srv) -> dict | None:
@@ -198,13 +275,16 @@ def tick(srv) -> dict | None:
             side.kick()
     if done["added"] or done["gone"]:
         srv.forget_index()
+    for path in done.get("tasks") or []:   # (big files: copied by Add to Local's task, shown in Tasks, beside a download)
+        srv.jobs.start("add-local", [], local={"path": path, "name": "", "creator": "", "note": "", "copy": True, "depth": 0})
     return done
 
 
 def view(cfg: dict) -> dict:
     """For Settings: the sync folder, what wasn't added and why, and what the last look said."""
     state = _load()
+    now = state.get("limits") == [MAX_FILE, MAX_FOLDER, MAX_COMPRESSED]   # (what was too big for older limits: not said)
     return {"folder": str(cfg.get("local_sync") or ""),
             "skipped": [{"name": Path(k).name, "why": v[2]} for k, v in (state.get("skipped") or {}).items()
-                        if isinstance(v, list) and len(v) > 2][:200],
+                        if now and isinstance(v, list) and len(v) > 2][:200],
             "last": state.get("last") or {}}
