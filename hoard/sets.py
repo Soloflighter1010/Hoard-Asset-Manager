@@ -348,6 +348,21 @@ def clean_price(value) -> dict | None:
     return {"text": clean_text(text, 40), "amount": float(amount), "currency": cur}
 
 
+MAX_TARGETS = 2000   # target prices kept (issue #457): one for each product on your wishlists, at most
+
+
+def clean_target(value) -> dict | None:
+    """A target price you set on a product on a wishlist (issue #457): {"amount", "currency"}, in its price's own
+    currency ("" where its store's price names none), checked."""
+    if not isinstance(value, dict):
+        return None
+    amount, cur = value.get("amount"), value.get("currency")
+    if isinstance(amount, bool) or not isinstance(amount, (int, float)) or amount != amount or not 0 < amount < 10 ** 9 \
+            or not isinstance(cur, str) or not re.fullmatch(r"[A-Z]{3}|", cur):
+        return None
+    return {"amount": round(float(amount), 4), "currency": cur}
+
+
 def outside_link(value) -> str | None:
     """A product's page on a site that isn't one of the stores (one a Jinxxy list sends you to): a plain https
     address on a public name (not a number address, nor this computer's), without anything after #; else None. Shown
@@ -524,6 +539,12 @@ class SetStore:
             if not wish and isinstance(s.get("priced"), str) and re.fullmatch(r"\d{4}-\d\d-\d\dT[\d:]{8}Z", s["priced"]):
                 one["priced"] = s["priced"]   # when its products' prices were read from their pages last (issue #384)
             out["sets"].append(one)
+        # the target prices you set (issue #457): only for products on a wishlist now, never part of a set shared
+        wished = {k for one in out["sets"] if one.get("kind") == "wishlist" for k in one["items"]}
+        given = raw.get("targets") if isinstance(raw, dict) and isinstance(raw.get("targets"), dict) else {}
+        targets = {k: t for k, t in ((k, clean_target(v)) for k, v in list(given.items())[:MAX_TARGETS]) if k in wished and t}
+        if targets:
+            out["targets"] = targets
         return out
 
     def load(self) -> dict:
@@ -802,6 +823,33 @@ class SetStore:
                     raise ValueError("That short link can't be kept.")
             self._save(data)
 
+    def set_target(self, key: str, amount=None) -> dict:
+        """The target price of a product on your wishlists (issue #457), in its price's own currency: a read that
+        finds it at or below it, from above it, is news whatever price drops you chose to hear about. amount None
+        takes it off. Returns the sets after it; ValueError says why it can't be set."""
+        with _lock:
+            data = self.load()
+            product = next(((s.get("products") or {}).get(key) for s in data["sets"]
+                            if s.get("kind") == "wishlist" and key in s["items"] and key in (s.get("products") or {})), None)
+            if product is None:
+                raise ValueError("That product isn't on a wishlist any more.")
+            targets = dict(data.get("targets") or {})
+            if amount is None:
+                targets.pop(key, None)
+            else:
+                if not product.get("price"):
+                    raise ValueError("That product has no price yet. Read its wishlist again, then set one.")
+                target = clean_target({"amount": amount, "currency": product["price"]["currency"]})
+                if target is None:
+                    raise ValueError("Type a price above 0.")
+                if key not in targets and len(targets) >= MAX_TARGETS:
+                    raise ValueError(f"Hoard keeps up to {MAX_TARGETS:,} target prices.")
+                targets[key] = target
+            data["targets"] = targets
+            data = self.sanitize(data)
+            self._save(data)
+        return data
+
     def put_wishlists(self, lists: list[dict], when: str | None = None) -> dict:
         """Wishlists read from the stores (wishlists.py's shape): each store list becomes, or updates, the wishlist
         read from it, holding what the list does now, in its order. A product whose price changed since the last
@@ -809,12 +857,13 @@ class SetStore:
         partly ("partial": a quick refresh, issue #300) keeps the products it didn't reach, after the ones it did. Returns
         {"lists", "added", "cheaper": [(wishlist name, product name, was, now)], "cheaper_items": each of those as
         {"key", "store", "name", "url", "thumbnail", "was", "now", "was_amount", "now_amount", "currency"} (for the
-        news: issues #285, #457)} and the sets after it."""
+        news: issues #285, #457), with "target" and "reached" (whether this read took it from above its target price
+        to it or below) for one you set a target price on} and the sets after it."""
         when = when or time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
         added, cheaper, cheaper_items = 0, [], []
         with _lock:
             data = self.load()
-            sets = data["sets"]
+            sets, targets = data["sets"], data.get("targets") or {}
             for got in lists:
                 store, name = got.get("store"), clean_text(got.get("list") if isinstance(got.get("list"), str) else "", 60)
                 if store not in STORES or not name:
@@ -842,12 +891,17 @@ class SetStore:
                     old = before.get(k) or {}
                     if note_price(clean, old, when):   # (cheaper since the last read: for the news, issue #285)
                         cheaper.append((s["name"], clean["name"], old["price"]["text"], clean["price"]["text"]))
-                        cheaper_items.append({"key": k, "store": clean["store"], "name": clean["name"], "url": clean.get("url"),
-                                              "thumbnail": clean.get("thumbnail"), "was": old["price"]["text"],
-                                              "now": clean["price"]["text"], "adult": clean.get("adult") is True,
-                                              # (how much less, said in the news: issue #457)
-                                              "was_amount": old["price"]["amount"], "now_amount": clean["price"]["amount"],
-                                              "currency": clean["price"]["currency"]})
+                        item = {"key": k, "store": clean["store"], "name": clean["name"], "url": clean.get("url"),
+                                "thumbnail": clean.get("thumbnail"), "was": old["price"]["text"],
+                                "now": clean["price"]["text"], "adult": clean.get("adult") is True,
+                                # (how much less, said in the news: issue #457)
+                                "was_amount": old["price"]["amount"], "now_amount": clean["price"]["amount"],
+                                "currency": clean["price"]["currency"]}
+                        target = targets.get(k)
+                        if target and target["currency"] == clean["price"]["currency"]:   # (its target price: #457)
+                            item["target"] = target["amount"]
+                            item["reached"] = old["price"]["amount"] > target["amount"] >= clean["price"]["amount"]
+                        cheaper_items.append(item)
                     added += k not in s["items"]
                     keys.append(k)
                     products[k] = clean

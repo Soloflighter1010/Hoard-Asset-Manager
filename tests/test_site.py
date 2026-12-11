@@ -176,10 +176,15 @@ class TheSite(IsolatedTestCase):
         self.assertLess(step, deploy.index("actions/upload-pages-artifact"))
 
     def test_the_videos_are_put_on_the_site_when_it_deploys(self):
-        """The videos come from the media release on each deploy, before the docs are built (which play them), so
-        they're never in the repository."""
+        """The videos come from the newest media release on each deploy (each Media run makes one, media-<date>), before
+        the docs are built (which play them, or link to that release), so they're never in the repository."""
         deploy = WORKFLOW.read_text("utf-8")
-        step = deploy.index("gh release download media")
+        step = deploy.index('gh release download "$tag"')
+        self.assertIn('(.tag_name | test("^media(-[0-9-]+)?$"))', deploy, "the rule build_site_docs.py has")
+        self.assertIn("grep -Eqx 'media(-[0-9-]+)?'", deploy)
+        self.assertIn("tag=media", deploy, "the first media release's, when the newest can't be found")
+        self.assertIn("sort_by(.published_at) | last", deploy, "the newest published one")
+        self.assertIn('echo "MEDIA_TAG=$tag" >> "$GITHUB_ENV"', deploy, "for the docs' links to it")
         self.assertLess(step, deploy.index("python3 scripts/build_site_docs.py"))
         self.assertIn("--pattern 'hoard-*-landscape.mp4' --pattern 'hoard-*-landscape.jpg'", deploy)
         self.assertIn('"${{ env.listPublishDirectory }}/videos"', deploy[step - 300:step + 200])
@@ -203,6 +208,22 @@ class TheSite(IsolatedTestCase):
                       'poster="../videos/hoard-help-x-en-landscape.jpg" src="../videos/hoard-help-x-en-landscape.mp4"', out)
         self.assertIn("<figcaption>Video: how to fix it</figcaption>", out)
         self.assertTrue(out.startswith("<p>Before.</p>") and out.endswith("<p>After.</p>"))
+
+    def test_a_video_not_on_the_site_links_the_newest_media_release(self):
+        """Each Media run makes a new release (media-<date>): build-listing.yml gives the newest as MEDIA_TAG, and only
+        a media release's own name is taken from it."""
+        import importlib
+        line = "[![Video: x](https://hoard.furryup.link/videos/hoard-help-x-en-landscape.jpg)](https://hoard.furryup.link/videos/hoard-help-x-en-landscape.mp4)"
+        try:
+            for given, used in (("media-2026-12-10-1140", "media-2026-12-10-1140"), ("media", "media"),
+                                ('media"><script>', "media"), ("v5.3.1", "media"), ("", "media")):
+                with mock.patch.dict(os.environ, {"MEDIA_TAG": given}):
+                    importlib.reload(docs)
+                r = docs.Renderer(lambda t: t, up="../", videos=Path(tempfile.mkdtemp()))
+                self.assertIn(f"/releases/download/{used}/hoard-help-x-en-landscape.mp4", r.blocks([line]), given)
+        finally:
+            with mock.patch.dict(os.environ, {"MEDIA_TAG": ""}):
+                importlib.reload(docs)
 
     def test_every_wiki_video_is_one_the_release_has(self):
         """Each video the wiki shows is a help video's, in its page's language: one promo/ makes and the media release

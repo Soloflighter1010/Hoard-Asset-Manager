@@ -123,6 +123,14 @@ the field. The title bar says **Saved**.
   the same in words, and a JSON, form or XML webhook also gets the news's event and counts as fields of their own.
   **Send a sample price drop** and **Send a sample partial download** send one to every address.
   The [setup assistant](Getting-Started) has a step for this too.
+- **When the news comes** (5.4): each place Hoard sends the news to, this device and each Apprise address, has it
+  **Right away**, **In the daily digest** (one message a day with everything since the last one, at the time you
+  choose: 09:00 to begin with, on this computer's clock; a digest whose time went by while Hoard was closed comes soon
+  after it opens), or **Off**. While one has the digest, Settings says how many notifications are waiting for it,
+  and **Send it now** sends it. Below, choose which of your wishlists' price drops are news: **Every drop**, **Drops
+  that take off at least** a share you choose (10% to begin with), or **Only products that reach the target price I
+  set**. Set a product's target price with **Target** on its tile in a wishlist (see [Sets](Sets)): a product that
+  reaches it, from above it, is always news, and its message says so.
 - **Appearance** (from 3.2):
   - **Language** (from 3.3): **Match my computer**, **English**, **日本語** (Japanese) or **한국어** (Korean). Match
     my computer uses the first of these your system or browser asks for, and English if it asks for none of them.

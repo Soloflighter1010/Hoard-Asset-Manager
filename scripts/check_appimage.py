@@ -5,7 +5,10 @@ it runs from a new place each start, as a mounted one does), and checks that:
 1. it starts: its server answers at the address it notes in running.json;
 2. a second start while it runs hands over to it and ends, starting no other server;
 3. its window ending (killed, as a crash would end it) ends its server, leaving nothing behind (running.json goes);
-4. it starts again after that, and again after its window is killed outright.
+4. it starts again after that, and again after its window is killed outright;
+5. its page crashing (WebKit's page process, killed as a crash in a graphics driver would end it, issue #473) leaves
+   Hoard running, with the page loaded again, drawn without the graphics card from then on, and noted in Hoard's log;
+6. the next start draws without it from the start, and one with HOARD_PLAIN_DRAWING=0 with it again.
 
     xvfb-run -a python scripts/check_appimage.py shell/target/release/bundle/appimage/Hoard_*.AppImage
 """
@@ -63,6 +66,42 @@ def alive(pid: int) -> bool:
 def parent(pid: int) -> int:
     """The process that started this one: Hoard's server's is its window (the Tauri shell)."""
     return int(Path(f"/proc/{pid}/stat").read_text().split(") ", 1)[1].split()[1])
+
+
+def pages(window: int) -> list[int]:
+    """WebKit's page processes (WebKitWebProcess) this window started, however deep (WebKit's sandbox starts them)."""
+    found = []
+    for entry in Path("/proc").iterdir():
+        if not entry.name.isdigit():
+            continue
+        try:
+            if not (entry / "comm").read_text().startswith("WebKitWebProces"):   # (the name, cut to 15 letters)
+                continue
+            pid = int(entry.name)
+            up = pid
+            while up > 1:
+                up = parent(up)
+                if up == window:
+                    found.append(pid)
+                    break
+        except (OSError, ValueError, IndexError):
+            continue
+    return found
+
+
+def logged(data: Path, text: str) -> bool:
+    """Does any of Hoard's logs say this?"""
+    return any(text in log.read_text("utf-8", "replace") for log in (data / "logs").glob("*.log"))
+
+
+def waits_for(what, seconds: float = 90) -> bool:
+    """Wait until what() is true, for up to seconds."""
+    deadline = time.monotonic() + seconds
+    while time.monotonic() < deadline:
+        if what():
+            return True
+        time.sleep(0.5)
+    return False
 
 
 def start(app: Path, env: dict, data: Path, out: Path, n: int) -> tuple[subprocess.Popen, dict]:
@@ -135,6 +174,45 @@ def main(argv: list[str]) -> int:
     proc, info = start(app, env, data, out, 4)
     server = int(info["pid"])
     print("4. It started again, and again after its window was killed outright", flush=True)
+
+    window, plain = parent(server), data / "plain-drawing.txt"
+    if not waits_for(lambda: pages(window)):
+        fail("its window had no page process (WebKitWebProcess) to crash", data, out)
+    if not waits_for(lambda: logged(data, "drawing with the graphics card"), 30):
+        fail("Hoard's log didn't say what the window draws with", data, out)
+    first = pages(window)
+    for pid in first:
+        os.kill(pid, signal.SIGKILL)   # (ended outright, as a crash ends it: WebKit takes SIGSEGV for its own use)
+    if not waits_for(lambda: plain.is_file()):
+        fail("its page crashed, and the window didn't keep drawing without the graphics card", data, out)
+    if not waits_for(lambda: any(pid not in first for pid in pages(window))):
+        fail("its page crashed, and wasn't loaded again", data, out)
+    if not alive(server) or proc.poll() is not None:
+        fail("its page crashed once, and Hoard stopped", data, out)
+    for said in ("The window's page crashed", "From now on the window draws without the graphics card"):
+        if not waits_for(lambda: logged(data, said), 30):
+            fail(f"Hoard's log doesn't say: {said}", data, out)
+    print("5. Its page crashed: Hoard carried on, drawing it again without the graphics card, and its log says so",
+          flush=True)
+    os.kill(window, signal.SIGTERM)
+    ended(proc, server, data, out, "the crashed page's window ended")
+
+    for log in (data / "logs").glob("*.log"):   # (so what the next starts log is theirs alone)
+        log.unlink()
+    proc, info = start(app, env, data, out, 5)
+    server = int(info["pid"])
+    if not waits_for(lambda: logged(data, "drawing without the graphics card"), 30):
+        fail("after its page crashed, the next start didn't draw without the graphics card", data, out)
+    os.kill(parent(server), signal.SIGTERM)
+    ended(proc, server, data, out, "the plain start's window ended")
+    for log in (data / "logs").glob("*.log"):
+        log.unlink()
+    proc, info = start(app, {**env, "HOARD_PLAIN_DRAWING": "0"}, data, out, 6)
+    server = int(info["pid"])
+    if plain.is_file() or not waits_for(lambda: logged(data, "drawing with the graphics card"), 30):
+        fail("HOARD_PLAIN_DRAWING=0 didn't draw with the graphics card again", data, out)
+    print("6. The next start drew without it from the start, and one with HOARD_PLAIN_DRAWING=0 with it again",
+          flush=True)
     os.kill(parent(server), signal.SIGTERM)
     ended(proc, server, data, out, "the last start's window ended")
     return 0

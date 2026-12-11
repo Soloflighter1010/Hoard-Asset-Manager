@@ -44,12 +44,16 @@ class Layout(IsolatedTestCase):
                     self.assertTrue(1 <= p["x"] - p["size"] / 2 and p["x"] + p["size"] / 2 <= 63, (boxes, p))
                     self.assertTrue(1 <= p["y"] - p["size"] / 2 and p["y"] + p["size"] / 2 <= 63, (boxes, p))
 
-    def test_today_s_two_stay_under_the_gold(self):
+    def test_the_first_two_stay_under_the_gold(self):
+        """Hoard's own logo is every store it reads, and Projects, three over two under the gold: Jinxxy's box left
+        with Jinxxy's support, and isn't drawn in the app either."""
         placed = {p["box"]: p for p in heap.layout(heap.FULL)}
         top = min(p["y"] for b, p in placed.items() if b != "gold")
-        self.assertEqual({b for b, p in placed.items() if p["y"] == top}, {"jinxxy", "gumroad"})
-        self.assertEqual(heap.FULL, ("jinxxy", "gumroad", "payhip", "booth", "itch", "projects"),
-                         "Hoard's own logo: every store, and Projects")
+        self.assertEqual({b for b, p in placed.items() if p["y"] == top}, {"gumroad", "payhip"})
+        self.assertEqual(heap.FULL, ("gumroad", "payhip", "booth", "itch", "projects"),
+                         "Hoard's own logo: every store it reads, and Projects")
+        self.assertEqual(heap.rows(len(heap.FULL)), [3, 2])
+        self.assertNotIn("jinxxy", heap.COLOURS)
 
     def test_every_copy_is_the_heap(self):
         """The app's pages (bar, splashes, the tab's icon), the brand files and the website's mark, as heap.py draws it."""
@@ -105,15 +109,18 @@ class InTheApp(IsolatedTestCase):
         page.close()
 
     def test_the_stores_you_use_and_projects(self):
-        """Issue #278: a box for each store you use, Projects always, the gold one on top: one store, three, all five."""
+        """Issue #278: a box for each store you use, Projects always, the gold one on top: one store, three, all four.
+        Jinxxy switched on draws no box: Hoard doesn't read it (5.2.1)."""
         page = self.open()
         shown = "() => [...document.querySelectorAll('.brand .heap .hb')].map(b => b.dataset.box)"
         self.assertEqual(sorted(page.evaluate(shown)), sorted([*heap.FULL, "gold"]))
-        for on in (["booth"], ["booth", "gumroad", "itch"], ["booth", "gumroad", "jinxxy", "payhip", "itch"]):
+        for on in (["booth"], ["booth", "gumroad", "itch"], ["booth", "gumroad", "payhip", "itch"],
+                   ["booth", "gumroad", "jinxxy", "payhip", "itch"]):
             with self.subTest(on=on):
                 page.evaluate("on => { DATA.enabled = Object.fromEntries(['booth', 'gumroad', 'jinxxy', 'payhip', 'itch']"
                               ".map(s => [s, on.includes(s)])); drawHeap(); }", on)
-                self.assertEqual(sorted(page.evaluate(shown)), sorted([*on, "projects", "gold"]))
+                self.assertEqual(sorted(page.evaluate(shown)), sorted([*(s for s in on if s != "jinxxy"), "projects", "gold"]),
+                                 "and never Jinxxy's")
                 self.assertEqual(page.evaluate(shown)[-1], "gold", "drawn last, on top")
         page.close()
 

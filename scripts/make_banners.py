@@ -36,7 +36,7 @@ OUT = REPO / "brand" / "banners"
 GUIDES = REPO / "build" / "banners"
 FONTS = REPO / "site" / "fonts"
 CAVE, BONE, DUST, LEDGE, SEAM = "#211C18", "#F4EDE3", "#C9BDAE", "#2B2520", "#4A4037"
-STORES = [("Booth", "booth"), ("Gumroad", "gumroad"), ("Jinxxy", "jinxxy"), ("Payhip", "payhip"), ("itch.io", "itch")]
+STORES = [("Booth", "booth"), ("Gumroad", "gumroad"), ("Payhip", "payhip"), ("itch.io", "itch")]   # (the stores Hoard reads)
 TAGLINE = ("Your assets and projects,", "in one hoard")
 LINE = "Downloads what you've bought, and manages your Unity projects. Free."
 SITE = "hoard.furryup.link"
@@ -126,8 +126,8 @@ def glow(spots: list[tuple]) -> str:
 
 def store_glow(y: float = 112, strength: int = 0x77, width: float = 16, height: float = 70) -> list[tuple]:
     """The stores' colours along the bottom, as the website's cards have them."""
-    keys = ["booth", "gumroad", "jinxxy", "payhip", "itch"]
-    return [(heap.COLOURS[k], 6 + 18 * i, y, width, height, strength) for i, k in enumerate(keys)]
+    keys = ["booth", "gumroad", "payhip", "itch"]
+    return [(heap.COLOURS[k], 6 + 24 * i, y, width, height, strength) for i, k in enumerate(keys)]
 
 
 def vrchat_group() -> str:
@@ -137,11 +137,11 @@ def vrchat_group() -> str:
     w, h = 1920, 1080
     boxes = [   # around the edges: the gallery shows them all, a nameplate with a short name the top ones
         (150, 150, 120, "booth", -10), (330, 245, 84, "gumroad", 8), (90, 345, 64, "payhip", -6),
-        (1770, 140, 110, "jinxxy", 9), (1600, 255, 78, "itch", -7), (1835, 330, 58, "projects", 5),
+        (1770, 140, 110, "gumroad", 9), (1600, 255, 78, "itch", -7), (1835, 330, 58, "projects", 5),
         (980, 175, 70, "gold", -5, 0.9), (720, 285, 46, "payhip", 12, 0.8), (1250, 300, 52, "booth", -9, 0.8),
-        (210, 860, 150, "jinxxy", 7), (430, 960, 100, "projects", -6), (90, 1010, 80, "gold", 5),
+        (210, 860, 150, "booth", 7), (430, 960, 100, "projects", -6), (90, 1010, 80, "gold", 5),
         (1710, 900, 140, "gumroad", -8), (1500, 990, 96, "itch", 6), (1870, 1010, 70, "booth", -4),
-        (900, 950, 72, "payhip", 9, 0.85), (1180, 880, 54, "jinxxy", -11, 0.8),
+        (900, 950, 72, "payhip", 9, 0.85), (1180, 880, 54, "itch", -11, 0.8),
     ]
     body = (scatter(w, h, boxes)
             + f'<div class="at" style="left:1386px;top:449px">{logo(126)}</div>'
@@ -155,7 +155,7 @@ def vrchat_group() -> str:
 def x_bluesky() -> str:
     """The header for X and Bluesky (1500 x 500): the logo, the tagline and the stores, with the heap on the right."""
     w, h = 1500, 500
-    boxes = [(80, 70, 70, "jinxxy", -8, 0.9), (205, 140, 46, "gold", 6, 0.9), (60, 215, 40, "payhip", 10, 0.8)]
+    boxes = [(80, 70, 70, "booth", -8, 0.9), (205, 140, 46, "gold", 6, 0.9), (60, 215, 40, "payhip", 10, 0.8)]
     body = (scatter(w, h, boxes)
             + f'<div class="at" style="left:1040px;top:46px">{mark(420)}</div>'
             + f'<div class="at" style="left:330px;top:86px;font-size:52px">{logo(70)}'
@@ -170,9 +170,9 @@ def youtube() -> str:
     w, h = 2560, 1440
     boxes = [   # outside the middle: only a TV, or a wide window, shows these
         (180, 200, 190, "booth", -9), (430, 330, 120, "gumroad", 7), (130, 480, 96, "payhip", -6),
-        (2380, 190, 170, "jinxxy", 8), (2170, 320, 110, "itch", -7), (2440, 470, 90, "projects", 6),
+        (2380, 190, 170, "gumroad", 8), (2170, 320, 110, "itch", -7), (2440, 470, 90, "projects", 6),
         (1280, 210, 100, "gold", -5, 0.85), (900, 330, 70, "payhip", 11, 0.7), (1700, 330, 76, "booth", -10, 0.7),
-        (260, 1220, 200, "jinxxy", 6), (560, 1330, 120, "projects", -8), (2300, 1240, 210, "gumroad", -7),
+        (260, 1220, 200, "booth", 6), (560, 1330, 120, "projects", -8), (2300, 1240, 210, "gumroad", -7),
         (2010, 1340, 110, "itch", 9), (1280, 1290, 90, "gold", 4, 0.85),
     ]
     body = (scatter(w, h, boxes)
@@ -187,7 +187,7 @@ def youtube() -> str:
 def discord() -> str:
     """A Discord server's banner (960 x 540): the logo and the tagline in the middle."""
     w, h = 960, 540
-    boxes = [(70, 80, 64, "booth", -9), (180, 150, 40, "gumroad", 8, 0.9), (890, 90, 58, "jinxxy", 8),
+    boxes = [(70, 80, 64, "booth", -9), (180, 150, 40, "gumroad", 8, 0.9), (890, 90, 58, "booth", 8),
              (800, 170, 36, "itch", -6, 0.9), (60, 470, 50, "projects", 6), (900, 460, 48, "payhip", -8)]
     body = (scatter(w, h, boxes)
             + f'<div class="at" style="left:50%;top:150px;transform:translateX(-50%)">{logo(140)}</div>'

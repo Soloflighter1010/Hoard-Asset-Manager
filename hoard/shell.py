@@ -24,6 +24,8 @@ From the shell to Hoard:
     {"event": "picked", "id": n, "path": ... or null}
     {"event": "update", "state": "downloading", "got": bytes, "total": bytes or null}, then "ready", or "failed"
     with "why"
+    {"event": "note", "text": ...}        what happened to the window, for Hoard's log: on Linux, what it draws with,
+                                          and its page stopping (issue #473)
 and the end of its input: the shell has gone, so Hoard quits.
 
 Standard input and output are kept for this alone: claim_pipes() takes them before anything prints, and gives
@@ -137,6 +139,10 @@ class Shell:
             self.on_update(event)
         elif kind == "closing":
             self.on_closing(bool(event.get("quitting")))
+        elif kind == "note":   # (into Hoard's log: one line, of a sensible length)
+            text = event.get("text")
+            if isinstance(text, str) and text.strip():
+                print("The window: " + " ".join(text.split())[:1000], flush=True)
         elif kind == "picked":
             waiting = self._picks.get(event.get("id"))
             if waiting:

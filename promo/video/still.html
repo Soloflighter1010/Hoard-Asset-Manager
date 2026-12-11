@@ -78,7 +78,7 @@ const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const el = (tag, cls, css, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (css) e.style.cssText = css; if (html != null) e.innerHTML = html; return e; };
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const C = { booth: "#FF6259", gumroad: "#FF8AD8", jinxxy: "#56D1DC", payhip: "#95A0FF", itch: "#7ED67A", gold: "#F0B429" };
-const STORES = [["booth", "Booth"], ["gumroad", "Gumroad"], ["jinxxy", "Jinxxy"], ["payhip", "Payhip"], ["itch", "itch.io"]];
+const STORES = [["booth", "Booth"], ["gumroad", "Gumroad"], ["payhip", "Payhip"], ["itch", "itch.io"]];   // (the stores Hoard reads)
 const CUBE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M12 2.8 20 7.4v9.2L12 21.2 4 16.6V7.4z"/><path d="M4 7.4l8 4.6 8-4.6M12 12v9.2"/></svg>';
 const PLAY = '<svg viewBox="0 0 24 24"><path d="M6 3.5v17l14.5-8.5z" fill="currentColor"/></svg>';
 const CURSOR = '<svg viewBox="0 0 24 24" width="56" height="56"><path d="M4 2.5l15.5 11.2-6.6 1.1 3.9 6.7-3 1.7-3.9-6.8-5 4.4z" fill="#FFFFFF" stroke="#211C18" stroke-width="1.6" stroke-linejoin="round"/></svg>';
@@ -150,7 +150,7 @@ function chipsFor(tx, features) {   // the stores, Projects and your own files; 
     `<div class="chip"><i style="background:var(--gold)"></i>${esc(tx.chip)}<span class="tag">${esc(tx.tag)}</span></div>`;
 }
 function backdrop(stage) {   // the cave's warm light: the stores' colours, soft
-  [["gold", .3, .74, .62, 900], ["booth", .16, .06, .16, 760], ["jinxxy", .15, .9, .08, 760], ["payhip", .17, .42, 1.04, 820], ["gumroad", .14, 1.0, .92, 760]]
+  [["gold", .3, .74, .62, 900], ["booth", .16, .06, .16, 760], ["itch", .15, .9, .08, 760], ["payhip", .17, .42, 1.04, 820], ["gumroad", .14, 1.0, .92, 760]]
     .forEach(([c, a, x, y, r]) => {
       const k = PORTRAIT ? 1.5 : 1;
       stage.appendChild(el("div", "glow", `left:${x * W - r * k / 2}px;top:${y * H - r * k / 2}px;width:${r * k}px;height:${r * k}px;opacity:${a};` +
@@ -280,10 +280,12 @@ LOOK.feature = (stage, p, tx) => {
   const L0 = Math.min(620 / rw, 430 / rh, 2.2);
   const r = N.ring.getBoundingClientRect(), b = N.body.getBoundingClientRect();
   const cut = (a, q) => Math.max(0, Math.min(a.right, q.right) - Math.max(a.left, q.left)) * Math.max(0, Math.min(a.bottom, q.bottom) - Math.max(a.top, q.top));
-  const spots = [1, .85, .72].flatMap(k => { const lw = rw * L0 * k, lh = rh * L0 * k;
+  const place = sizes => sizes.flatMap(k => { const lw = rw * L0 * k, lh = rh * L0 * k;
     return [[mx, H - 92 - lh], [W - mx - lw, H - 92 - lh], [mx, b.bottom + 40], [W - mx - lw, b.bottom + 40]].map(([x, y]) => {
       const q = { left: x, right: x + lw, top: y, bottom: y + lh }; return { x, y, L: L0 * k, cost: cut(q, r) + cut(q, b) }; }); });
-  const at = spots.find(q => !q.cost) || spots.reduce((a, q) => (q.cost < a.cost ? q : a)), L = at.L;
+  // (.6 only when none of the others is clear: a Japanese title on two lines, so the screen is lower)
+  const spots = place([1, .85, .72]);
+  const at = spots.find(q => !q.cost) || place([.6]).find(q => !q.cost) || spots.reduce((a, q) => (q.cost < a.cost ? q : a)), L = at.L;
   N.lens = el("div", "lens", `left:${at.x}px;top:${at.y}px;width:${rw * L}px;height:${rh * L}px;box-shadow:0 0 0 5px var(--gold),0 30px 70px rgba(0,0,0,.6)`,
     `<img src="${shot(p.image, "dark")}" style="position:absolute;left:0;top:0;width:1600px;height:950px;transform-origin:0 0;` +
     `transform:translate(${-(look[0] - lp) * L}px,${-(look[1] - lp) * L}px) scale(${L})">`);

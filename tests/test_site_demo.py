@@ -379,10 +379,21 @@ class TryHoard(IsolatedTestCase):
 
     def test_a_tab_opened_in_a_new_tab(self):
         """Ctrl+click on a tab opens the demo's own page in a new tab, and the tab goes on working as one here."""
+        from playwright.sync_api import TimeoutError as PlaywrightTimeout
         self.signed_in()
         tab = self.page.locator("nav.apptabs a", has_text="Downloads")
-        with self.page.context.expect_page() as opened:
-            tab.click(modifiers=["Control"])
+        # Each click as the page's own handlers left it (a listener on the window, after theirs): on CI, once in a while,
+        # no tab opened and nothing said why. This says what the click was, what it reached and where the page went.
+        self.evaluate("""() => { window.clicksSeen = []; addEventListener('click', e => window.clicksSeen.push({
+            ctrl: e.ctrlKey, button: e.button, trusted: e.isTrusted, prevented: e.defaultPrevented,
+            target: e.target.outerHTML.slice(0, 160), href: e.target.closest('a') && e.target.closest('a').getAttribute('href')})); }""")
+        try:
+            with self.page.context.expect_page(timeout=15000) as opened:
+                tab.click(modifiers=["Control"])
+        except PlaywrightTimeout:
+            splash = self.evaluate("() => { const s = document.getElementById('splash'); return s ? s.className : 'gone'; }")
+            self.fail(f"No tab opened. Clicks: {self.evaluate('window.clicksSeen')}; the page is at {self.page.url}; "
+                      f"{len(self.page.context.pages)} tab(s); the splash: {splash!r}")
         self.assertTrue(opened.value.url.endswith("/demo/downloads"), opened.value.url)
         opened.value.close()
         self.page.wait_for_timeout(100)
