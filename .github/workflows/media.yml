@@ -1,10 +1,15 @@
 name: Media
 
 # Makes Hoard's videos, their thumbnails, its posters and the music (promo/: issues #273, #274, #291, #292) and puts them
-# on the "media" release, where their addresses stay the same, so the wiki can link them:
-# https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases/download/media/<file>
+# on a release of their own, media-<date>, never marked Latest. Releases here can't change once published, so each run
+# makes a new one; the website shows the newest's videos (build-listing.yml runs when this finishes), and the wiki
+# links the website's copies, whose addresses stay the same.
 # Run it by hand (Actions > Media > Run workflow) after promo/ changes. It films every video frame by frame, so it
 # takes an hour or two.
+#
+# The products it shows are the maintainer's own, in promo/products, which isn't in the repository: the run takes them
+# from a zip of that folder at the address in the PROMO_PRODUCTS_URL secret (scripts/promo_products.py checks it), so
+# the address is never in the repository or the log.
 #
 # Everything is made in code: Hoard's own screens, photographed from a made-up data folder (scripts/screenshots.py)
 # with the products in promo/products (nothing is made up or drawn for them), shapes and words, and music synthesised
@@ -37,10 +42,19 @@ jobs:
           python -m pip install --disable-pip-version-check --require-hashes -r requirements.txt -r promo/requirements.txt
           sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends ffmpeg fonts-noto-cjk
           python -m playwright install --with-deps chromium
+      - name: The products to show, from the PROMO_PRODUCTS_URL secret
+        env:
+          PRODUCTS_URL: ${{ secrets.PROMO_PRODUCTS_URL }}
+        run: |
+          if [ ! -f promo/products/products.json ] && [ -n "$PRODUCTS_URL" ]; then
+            curl -fsSL --retry 3 --max-filesize 450000000 -o "$RUNNER_TEMP/products.zip" "$PRODUCTS_URL" \
+              || { echo "::error::The products' zip couldn't be downloaded from PROMO_PRODUCTS_URL"; exit 1; }
+            python scripts/promo_products.py "$RUNNER_TEMP/products.zip" promo/products
+          fi
       - name: Photograph Hoard's screens, in English, Japanese and Korean
         run: |
           if [ ! -f promo/products/products.json ]; then
-            echo "::error::promo/products isn't there: the videos show only the products given (promo/README.md)"; exit 1
+            echo "::error::promo/products isn't there, and no PROMO_PRODUCTS_URL secret gives a zip of it: the videos show only the products given (promo/README.md)"; exit 1
           fi
           for lang in en ja ko; do
             python scripts/screenshots.py promo/products build/shots --themes=dark,light --lang=$lang --regions=promo/regions.json
@@ -51,18 +65,19 @@ jobs:
           python promo/build.py $(cd promo/films && ls *.json | sed 's/\.json$//') --lang=en,ja,ko --shape=landscape,portrait --workers=3
           python promo/thumbs.py
           python promo/posters.py
-      - name: Put them on the media release
+      # A new release each run (published releases can't change): made as a draft with every file on it, then
+      # published, never as Latest (that stays the app's).
+      - name: Put them on a new media release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           cp build/promo/music/hoard-loop.wav build/promo/thumbs/*.jpg build/promo/posters/*.jpg build/promo/out/
           files=(build/promo/out/*.mp4 build/promo/out/*.jpg build/promo/out/hoard-loop.wav)
           (cd build/promo/out && sha256sum *.mp4 *.jpg hoard-loop.wav) > build/promo/out/SHA256SUMS.txt
-          notes="Hoard's videos, their thumbnails, its posters and the music, made in code from Hoard's own screens (promo/ in the repository). No diffusion: Hoard's screens, shapes, words and music synthesised note by note. Made from ${GITHUB_SHA::12}."
-          if gh release view media --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
-            gh release upload media "${files[@]}" build/promo/out/SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --clobber
-            gh release edit media --notes "$notes" --latest=false --repo "$GITHUB_REPOSITORY"
-          else
-            gh release create media "${files[@]}" build/promo/out/SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" \
-              --title "Hoard's videos and music" --notes "$notes" --latest=false --target "$GITHUB_SHA"
-          fi
+          now=$(date -u +%Y-%m-%d-%H%M)
+          tag="media-$now"
+          notes="Hoard's videos, their thumbnails, its posters and the music, made in code from Hoard's own screens (promo/ in the repository), with products from the maintainer's own library, pictured by their creators (hoard.furryup.link/credits.html). No diffusion: Hoard's screens, shapes, words and music synthesised note by note. Made from ${GITHUB_SHA::12}."
+          gh release create "$tag" "${files[@]}" build/promo/out/SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --draft \
+            --title "Hoard's videos and music (${now:0:10})" --notes "$notes" --latest=false --target "$GITHUB_SHA"
+          gh release edit "$tag" --draft=false --latest=false --repo "$GITHUB_REPOSITORY"
+          echo "Published $tag" >> "$GITHUB_STEP_SUMMARY"
