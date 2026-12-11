@@ -7045,7 +7045,7 @@ const EXPLORER_SAID = {
 async function openFromExplorer(said) {
   await navigateApp("/downloads#store=Local");
   const words = (Array.isArray(said) ? said : []).filter(x => x && Object.prototype.hasOwnProperty.call(EXPLORER_SAID, x.said))
-    .map(x => EXPLORER_SAID[x.said]({ name: String(x.name || ""), mb: Number(x.mb) || 0, why: x.why,
+    .map(x => EXPLORER_SAID[x.said]({ name: String(x.name || ""), mb: Number(x.mb) || 0, gb: Number(x.gb) || 0, why: x.why,
       count: Number(x.count) || 0, most: Number(x.most) || 0 }));
   if (words.length) toast(words.slice(0, 4).join(" ") + (words.length > 4 ? " " + tr("And {0} more.", words.length - 4) : ""));
 }

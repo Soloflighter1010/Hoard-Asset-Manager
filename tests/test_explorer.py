@@ -555,6 +555,12 @@ class OnThePage(IsolatedTestCase):
                                                           {"said": "never heard of", "name": "x"}, "words"]}
             page.get_by_text("hat.png is in the sync folder: Hoard adds it to Local. Hoard is looking at the sync folder.").wait_for(timeout=10000)
             self.assertEqual(page.evaluate("location.pathname + location.hash"), "/downloads#store=Local")
+            # too big, as the sync folder's limits say it: in MB, or in GB (a compressed file's 8 GB)
+            with self.srv._link_lock:
+                self.srv._link = {"do": "local", "said": [{"said": "big", "name": "big.bin", "mb": 800},
+                                                          {"said": "big", "name": "Huge.zip", "gb": 8}]}
+            page.get_by_text("big.bin is over 800 MB, so the sync folder doesn't take it. "
+                             "Huge.zip is over 8 GB, so the sync folder doesn't take it.").wait_for(timeout=10000)
             self.assertEqual(errors, [])
             browser.close()
 
