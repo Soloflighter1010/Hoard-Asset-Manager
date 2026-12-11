@@ -1,4 +1,4 @@
 """Hoard: everything you've bought for VRChat, from every store, in one place, with local copies; and the Unity
 projects you make with it."""
-__version__ = "5.3.2"
+__version__ = "5.3.3"
 APP_NAME = "Hoard"
