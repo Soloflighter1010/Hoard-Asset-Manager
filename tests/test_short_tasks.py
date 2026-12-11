@@ -97,9 +97,14 @@ class OneResolvePerFolder(IsolatedTestCase):
 @unittest.skipUnless(BROWSER, "needs a Playwright browser")
 class ThePageSeesItEnd(IsolatedTestCase):
     """A task of about half a second, started from the page: seen running at once, and seen done within a moment of
-    it ending, every time (before issue #476 it showed as done up to 4 seconds later, or not at all). The moment is
-    counted from when the task really ended, on the computer's own clock, so a busy machine's slowness in starting
-    it isn't counted against the page: CI's Windows runners took up to 1.6 s from the click."""
+    it ending, every time (before issue #476 it showed as done up to 4 seconds later, or not at all).
+
+    What's measured is the page's own rhythm, not how fast a busy machine answers it. Once Hoard has said yes to the
+    task, the page looks at what's running at once (or as soon as a look already under way is answered), and the first
+    or second answer after that says it's running. Once the task has ended, the page looks again within its busy
+    look's half second of the end or of its last answer (JOBS_BUSY_MS, not its idle 4 seconds), and the first or second
+    answer after the end says it's done. Counting from the click, or the end, to the answer took in the server's
+    slowness too: on CI's Windows runners an answer could take half a second, and the end was seen 1.6 s after it."""
 
     def test_a_short_task_seen_running_and_done(self):
         from hoard import server
@@ -121,20 +126,42 @@ class ThePageSeesItEnd(IsolatedTestCase):
             page.goto(srv.entry_url())
             page.wait_for_function("() => typeof taskCount === 'function' && typeof watchJobsSoon === 'function'")
             page.wait_for_timeout(1500)
-            page.evaluate("""() => { window.__counts = []; const was = taskCount;
-                taskCount = n => { __counts.push([performance.timeOrigin + performance.now(), n]); return was(n); }; }""")
+            # what the page counts, and each look it takes at what's running (/api/status): when it asked, and when the
+            # answer came (ms since the epoch, as the task's end is counted)
+            page.evaluate("""() => { window.__counts = []; window.__looks = []; const was = taskCount, asked = api;
+                const now = () => performance.timeOrigin + performance.now();
+                taskCount = n => { __counts.push([now(), n]); return was(n); };
+                api = (url, ...rest) => {
+                  if (String(url).startsWith('/api/verify')) return asked(url, ...rest).finally(() => { window.__said = now(); });
+                  if (!String(url).startsWith('/api/status')) return asked(url, ...rest);
+                  const look = [now(), null]; __looks.push(look);
+                  return asked(url, ...rest).finally(() => { look[1] = now(); });
+                }; }""")
+            def soon(looks, since):
+                """How long after since (or the answer to a look under way then) the page looked again, and when the
+                second answer after since came (the first may be asked just as what it's about happens)."""
+                after = [(asked, answered) for asked, answered in looks if asked >= since]
+                self.assertTrue(after, f"looked after {since:.0f} ({looks})")
+                answers = [answered for asked, answered in looks if asked < since and answered is not None and answered <= after[0][0]]
+                return after[0][0] - max([since] + answers), after[min(1, len(after) - 1)][1]
+
             for n in range(3):
                 page.wait_for_timeout(900 * n + 300)   # (at different moments in the page's rhythm)
-                t0 = page.evaluate("() => { __counts.length = 0; const t = performance.timeOrigin + performance.now(); apiPost('/api/verify', {}); return t; }")
+                page.evaluate("() => { __counts.length = 0; __looks.length = 0; window.__said = null; apiPost('/api/verify', {}); }")
                 page.wait_for_function("() => { const c = __counts, i = c.findIndex(x => x[1] > 0); return i >= 0 && c.slice(i).some(x => x[1] === 0); }",
                                        timeout=10000)
-                counts = page.evaluate("__counts")
-                shown = next(t for t, c in counts if c > 0) - t0
-                done = next(t for t, c in counts if c == 0 and t - t0 > shown)
-                late = done - ends[-1]
-                self.assertLess(shown, 400, f"seen running at once ({shown:.0f} ms)")
-                # within a few of the page's looks while a task runs (JOBS_BUSY_MS, 500 ms), not its idle 4 seconds
-                self.assertLess(late, 1500, f"seen done soon after it ended ({late:.0f} ms after; {done - t0:.0f} ms from the click)")
+                counts, looks, said, end = page.evaluate("__counts"), page.evaluate("__looks"), page.evaluate("__said"), ends[-1]
+                shown = next(t for t, c in counts if c > 0)
+                done = next(t for t, c in counts if c == 0 and t > shown)
+                # seen running: looked at once once Hoard said yes, and told by the first or second answer after that
+                wait, by = soon(looks, said)
+                self.assertLess(wait, 300, f"looked at once after Hoard said yes ({wait:.0f} ms)")
+                self.assertTrue(by is not None and shown <= by + 50, f"seen running by the second answer ({shown - said:.0f} ms after the yes)")
+                # seen done: looked again within the busy look's time of the end (or its last answer), and told by the
+                # first or second answer after the end
+                wait, by = soon(looks, end)
+                self.assertLess(wait, 1200, f"looked again soon after it ended ({wait:.0f} ms after the end, or its last answer)")
+                self.assertTrue(by is not None and done <= by + 50, f"seen done by the second answer after the end ({done - end:.0f} ms after)")
             self.assertEqual(errors, [])
             browser.close()
 
