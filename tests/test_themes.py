@@ -81,7 +81,7 @@ class EveryTheme(IsolatedTestCase):
         dark, light = map(int, re.search(r"const strength = light \? (\d+) : (\d+);", (root / "shared.js").read_text("utf-8")).groups()[::-1])
         looks = (root / "looks.css").read_text("utf-8")
         backdrop = int(re.search(r"\.side, \.foot, [^{]+\{\s*background-color: color-mix\(in srgb, var\(--cave\) (\d+)%", looks).group(1)) / 100
-        tiles = looks.split(".slot :is(.nm-t, .nm, .cr)")[1].split("}")[0]
+        tiles = looks.split(":is(.slot, .lf-tile) :is(.nm-t, .nm, .cr)")[1].split("}")[0]   # (a product's tile, and a Local folder's)
         self.assertIn(f"var(--cave) {round(backdrop * 100)}%", tiles, "tiles' names on the same")
         self.assertIn("text-shadow", tiles, "issue #284: a drop shadow, not a box")
         self.assertNotIn("background", tiles)
