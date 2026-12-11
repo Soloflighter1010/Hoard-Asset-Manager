@@ -347,5 +347,36 @@ class InTheWindow(IsolatedTestCase):
             browser.close()
 
 
+    def test_waiting_for_a_task_in_the_side_lane(self):
+        """Local's small tasks run in the side lane, beside the main one (issue #403). Waiting for one (a dropped file's
+        Add to Local, a removal) missed that lane: it was taken for done at the first look, the page was read again
+        before it was added, and the last add's message was shown ("Added Fox Kit to Local." for Second, on a slow
+        Windows runner)."""
+        old = {"task": "add-local", "ended": "2026-01-01T00:00:00", "outcome": "done", "message": "Added Fox Kit to Local."}
+        new = {"task": "add-local", "ended": "2026-01-01T00:01:00", "outcome": "done", "message": "Added Second to Local."}
+        looks = []
+
+        def tasks(route):
+            looks.append(1)
+            running = len(looks) <= 2   # (still adding at the first two looks)
+            body = {"current": None, "project": None, "side": {"task": "add-local", "running": True} if running else None,
+                    "queue": [], "history": [old] if running else [new, old], "background": {}}
+            route.fulfill(status=200, content_type="application/json", body=json.dumps(body))
+
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch()
+            page = browser.new_page(viewport={"width": 1280, "height": 900})
+            page.goto(self.srv.entry_url())
+            page.locator("main").wait_for()
+            page.route("**/api/tasks*", tasks)
+            done = page.evaluate("() => whenTaskEnds('add-local', 20)")
+            self.assertEqual(done["message"], "Added Second to Local.", "how the add that was waited for went")
+            self.assertEqual(len(looks), 3, "waited while it was in the side lane")
+            looks.clear()
+            page.evaluate("() => afterQueuedJob({ ok: true, data: { started: 'started' } }, 'add-local', async () => {})")
+            page.locator("#toast", has_text="Added Second to Local.").wait_for(timeout=15000)
+            self.assertEqual(len(looks), 3)
+            browser.close()
+
 if __name__ == "__main__":
     unittest.main()

@@ -1550,11 +1550,13 @@ async function addLocal() {
   // when it's done, show it (a quick one can finish before the tasks poll sees it)
   for (let n = 0; n < 2000; n++) {
     await new Promise(ok => setTimeout(ok, n < 20 ? 300 : 1500));
-    let j = {};
-    try { j = (await (await api("/api/status", { cache: "no-store" })).json()).job || {}; } catch (e) { return; }
-    if (j.running && j.task === "add-local") continue;
+    let st = {};
+    try { st = await (await api("/api/status", { cache: "no-store" })).json(); } catch (e) { return; }
+    const adds = [st.job, st.side_job].filter(j => j && j.task === "add-local");   // (in either lane: issue #403)
+    if (adds.some(j => j.running)) continue;
     await load(true);
-    if (j.error) toast(j.error);
+    const failed = adds.find(j => j.error);
+    if (failed) toast(failed.error);
     return;
   }
 }
