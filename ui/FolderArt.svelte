@@ -2,9 +2,10 @@
   // A folder in Hoard's gold (issue #424): its back with its tab, the first few of what's in it tucked in, and its front
   // with how many it holds. Projects' folder tiles (ui/FolderTile.svelte) and Local's (ui/LocalFolderTile.svelte) draw it
   // inside their own tile's picture; the button round it is what opens it. papers: up to three of what's inside, each
-  // {initials, hue} (a project: its kind's colour, k-<hue>), or {initials, h, src, adult} (a product: its picture, or
-  // its initials on its creator's colour when it has none, or it doesn't load; an 18+ one's picture is blurred as on its
-  // own tile, by looks.css, while 18+ pictures are). square: papers as square as pictures are.
+  // {initials, hue, src} (a project: the picture you chose for its tile, or its initials in its kind's colour, k-<hue>,
+  // when it has none or it doesn't load), or {initials, h, src, adult} (a product: its picture, or its initials on its
+  // creator's colour when it has none, or it doesn't load; an 18+ one's picture is blurred as on its own tile, by
+  // looks.css, while 18+ pictures are). square: papers as square as pictures are.
   let { count, papers = [], square = false } = $props();
   const shown = $derived(papers.slice(0, 3));
   let failed = $state(new Set());

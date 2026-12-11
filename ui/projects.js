@@ -1,10 +1,12 @@
-// Projects' parts drawn in Svelte (HoardUI.projects): a folder's tile (ui/FolderTile.svelte, issue #424), and the
-// folders' sidebar (ui/ProjectFolders.svelte, issue #437). shared.js draws the list as markup with a placeholder for
+// Projects' parts drawn in Svelte (HoardUI.projects): a folder's tile (ui/FolderTile.svelte, issue #424), the
+// folders' sidebar (ui/ProjectFolders.svelte, issue #437), and a project's picture in its details
+// (ui/ProjectPicture.svelte). shared.js draws the list as markup with a placeholder for
 // each, then puts them in their places here; those drawn before (a list drawn again replaces them) are let go first.
 import { mount, unmount, flushSync } from 'svelte';
 import FolderTile from './FolderTile.svelte';
 import ProjectFolders from './ProjectFolders.svelte';
-let shown = [], side = null;
+import ProjectPicture from './ProjectPicture.svelte';
+let shown = [], side = null, pic = null;
 
 // Put each folder's tile in place of its placeholder ([data-folder-slot] with the folder's number) in box: tiles[i] is
 // the folder's {name, index, hay, count, projects: [{initials, hue}], updates}.
@@ -28,10 +30,22 @@ export function sidebar(box, props, tr) {
   if (props) flushSync(() => { side = mount(ProjectFolders, { target: slot.parentNode, anchor: slot, props: { ...props, tr } }); });
   slot.remove();
 }
-// Let go of the folders' tiles and sidebar (the list is drawn again, or put away).
+// Put a project's picture in place of its placeholder ([data-pj-picture]) in its details: {name, initials, favorite,
+// src, pick (file or null: keep it), say}.
+export function picture(box, props, tr) {
+  if (pic) unmount(pic);
+  pic = null;
+  const slot = box.querySelector('[data-pj-picture]');
+  if (!slot) return;
+  if (props) flushSync(() => { pic = mount(ProjectPicture, { target: slot.parentNode, anchor: slot, props: { ...props, tr } }); });
+  slot.remove();
+}
+// Let go of the folders' tiles, their sidebar and a project's picture (the list is drawn again, or put away).
 export function clear() {
   for (const tile of shown) unmount(tile);
   shown = [];
   if (side) unmount(side);
   side = null;
+  if (pic) unmount(pic);
+  pic = null;
 }

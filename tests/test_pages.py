@@ -2624,6 +2624,20 @@ class HighlightsAndAccessibility(IsolatedTestCase):
             page.check("#setModeLight")
             page.wait_for_function(f"() => ({cave})() === '#F3ECE8'")
             self.assertEqual(page.evaluate("getComputedStyle(document.documentElement).colorScheme"), "light")
+            # Neon Circuit: its shapes too (data-look) as soon as it's chosen, and gone with another theme; its
+            # screen's lines go with the coloured glow
+            lines = "() => getComputedStyle(document.body, '::after').backgroundImage"
+            self.assertIsNone(page.evaluate("document.documentElement.dataset.look || null"))
+            page.check('input[name="setTheme"][value="neon"]')
+            page.wait_for_function("() => document.documentElement.dataset.look === 'neon'")
+            self.assertIn("repeating-linear-gradient", page.evaluate(lines))
+            page.uncheck("#setGlowOn")
+            page.wait_for_function(f"() => !({lines})().includes('gradient')")
+            page.check("#setGlowOn")
+            page.wait_for_function(f"() => ({lines})().includes('gradient')")
+            page.check('input[name="setTheme"][value="dragonfire"]')
+            page.wait_for_function("() => !('look' in document.documentElement.dataset)")
+            self.assertNotIn("gradient", page.evaluate(lines))
             page.close()
             page = self.browser.new_page()   # opened again: in the theme from the first moment
             goto(page, self.srv.entry_url())

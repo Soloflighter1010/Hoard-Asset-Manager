@@ -17,6 +17,9 @@ DEFAULT = "hoard"
 # always looked; Treasure, big pictures in frames of their store's colour; Workbench, close-set lists and tables. The
 # server marks the page with it (data-style), and web/looks.css lays it out.
 STYLES = ("standard", "treasure", "workbench")
+# The looks with shapes of their own as well as colours (web/looks.css, [data-look]): Neon Circuit's cut corners,
+# its tabs' capitals and its screen's faint lines. The page is marked with one (data-look) only while it's shown.
+SHAPED = frozenset({"neon"})
 
 # What each colour is for: cave (the page), ledge (panels, tiles' ground), stone (hover), seam (lines), bone (text),
 # dust (quieter text), gold (the accent: "yours" or "do this"), gold-ink (text on the accent), gold-text (the accent as
@@ -67,6 +70,11 @@ THEMES = {
                         ("#110E1D", "#1B1730", "#262043", "#3C3363", "#F3EEFF", "#A99FCC", "#FF4FD8", "#2B0026", "#FF6FE0"),
                         ("#F5F1FA", "#FFFFFF", "#E9E2F3", "#D6CBE8", "#1A1430", "#625880", "#B0158F", "#FFFFFF", "#960D79"),
                         {"gumroad": "#FF8F70"}, {"gumroad": "#C2512E"}),
+    # (a city's neon after dark, of Hoard's own making: its look in shapes too, as SHAPED says)
+    "neon": _theme("Neon Circuit", "", "A city after dark: electric yellow on black, cyan lines and cut corners.",
+                   ("#0B0D12", "#141821", "#1E2430", "#2B4650", "#EDF6F7", "#8FA9B0", "#F2E600", "#141400", "#F5EA3C"),
+                   ("#F6F2CC", "#FFFDEB", "#ECE6B6", "#CFC78E", "#14140F", "#5C5836", "#00707A", "#FFFFFF", "#005F68"),
+                   {"local": "#D6DEE6", "warn": "#FF7A6B"}, {"jinxxy": "#A63AB5"}),
     "sakura": _theme("Sakura", "", "Cherry blossom.",
                      ("#1D1418", "#291C22", "#35252C", "#4E3741", "#F9EDF1", "#C3A5B0", "#FF8FB5", "#3A0718", "#FF9FC0"),
                      ("#FAF0F3", "#FFFFFF", "#F0E1E7", "#E2CCD5", "#2A1820", "#7A5A66", "#B4245A", "#FFFFFF", "#9C1D4C"),
