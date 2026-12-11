@@ -129,6 +129,7 @@ def display_settings(cfg: dict) -> dict:
             # the theme and Light or Dark (Settings, Appearance), with its colours for the page to put in place
             "theme": themes.theme_id(d.get("theme")), "mode": themes.mode_id(d.get("mode")),
             "look": themes.look_id(d.get("theme")),   # (today's: Spooky Hoard is Fall Hoard outside October, #441)
+            "shaped": themes.look_id(d.get("theme")) in themes.SHAPED,   # (its own shapes too: data-look, looks.css)
             "theme_css": themes.css(d.get("theme"), d.get("mode")), "themes": themes.choices(),
             "style": themes.style_id(d.get("style")),
             "language": i18n.setting(d.get("language"))}
@@ -492,7 +493,7 @@ VPM_ACTIONS = {"/api/vpm": "Reading your projects", "/api/vpm/project": "Reading
                "/api/vpm/refresh": "Refreshing the repositories", "/api/vpm/open": "Open in Unity",
                "/api/vpm/open-folder": "Open folder", "/api/vpm/add-project": "Add a project",
                "/api/vpm/remove-project": "Take off the list", "/api/vpm/delete-project": "Delete from this computer",
-               "/api/vpm/favorite": "Favourite", "/api/vpm/organize": "Folders and tags", "/api/vpm/rename": "Rename a project",
+               "/api/vpm/favorite": "Favourite", "/api/vpm/picture": "A project's picture", "/api/vpm/organize": "Folders and tags", "/api/vpm/rename": "Rename a project",
                "/api/vpm/git": "Source control", "/api/vpm/git/plan": "Set up Git", "/api/vpm/git/init": "Set up Git",
                "/api/vpm/git/ignore": "Git's ignore rules", "/api/vpm/git/stage": "Stage", "/api/vpm/git/unstage": "Unstage",
                "/api/vpm/git/commit": "Commit", "/api/vpm/git/identity": "Who commits", "/api/vpm/git/diff": "A file's changes",
@@ -1253,6 +1254,8 @@ def page_source(name: str, cfg: dict | None = None, accept_language: str | None 
     marks += ' data-adult="show"' if d.get("blur_adult") is False else ""   # (adult pictures blurred unless you say: #311)
     if themes.style_id(d.get("style")) != "standard":
         marks += f' data-style="{themes.style_id(d.get("style"))}"'
+    if themes.look_id(d.get("theme")) in themes.SHAPED:   # (a theme with shapes of its own: Neon Circuit's)
+        marks += f' data-look="{themes.look_id(d.get("theme"))}"'
     if marks:
         page = page.replace(b'<html lang="en">', f'<html lang="en"{marks}>'.encode(), 1)
     lang = i18n.language(cfg, accept_language)
@@ -1293,6 +1296,7 @@ def guide_source(query: dict) -> bytes:
               b'<style id="looks">\n' + (WEB / "looks.css").read_bytes() + b"</style>\n" +
               b'<style id="theme">\n' + themes.css(theme, mode).encode() + b"\n</style>\n")
     marks = (f' data-page="{page}"' + (f' data-style="{style}"' if style != "standard" else "") +
+             (f' data-look="{themes.look_id(theme)}"' if themes.look_id(theme) in themes.SHAPED else "") +
              (' data-font="dyslexic"' if font else "") + (' data-spacing="wide"' if spacing else "") +
              (' data-cards="outlined"' if outlined else "") + (' data-colours="colourblind"' if colours else "") +
              (f' style="zoom: {size / 100}; --zoom: {size / 100}"' if size != 100 else ""))

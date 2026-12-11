@@ -177,7 +177,8 @@ class TheIcon(IsolatedTestCase):
         root.mkdir()
         cfg = {**config.load_config(), "root": str(root)}
         cfg["local_sync"] = str(localsync.check_folder(cfg, str(self.folder)))
-        self.assertEqual(localsync.scan(cfg, root)["added"], ["tex.png"], "never desktop.ini or Hoard's icon")
+        with mock.patch.object(localsync, "SETTLE", 0):   # (just written: taken now, not at a look after)
+            self.assertEqual(localsync.scan(cfg, root)["added"], ["tex.png"], "never desktop.ini or Hoard's icon")
 
 
 class TheMenu(IsolatedTestCase):
@@ -333,11 +334,18 @@ class WhatTheMenuAsks(IsolatedTestCase):
         self.assertEqual(self.started, [])
 
     def test_one_too_big_is_said(self):
-        big = self.tmp / "big.bin"
-        with open(big, "wb") as f:   # (sparse: as big as it says, without the disk)
-            f.truncate(localsync.MAX_FILE + 1)
-        self.assertEqual(explorer.add(self.srv, str(big))["said"], "big")
-        self.assertEqual(list(self.sync.iterdir()), [])
+        """A file over the sync folder's limit isn't copied into it: 800 MB, or 8 GB for a compressed one, as its look
+        takes them (smaller limits here, so the files are small)."""
+        with mock.patch.object(localsync, "MAX_FILE", 1000), mock.patch.object(localsync, "MAX_COMPRESSED", 4000):
+            big, pack, huge = self.tmp / "big.bin", self.tmp / "Avatar.unitypackage", self.tmp / "Huge.zip"
+            for f, size in ((big, 1001), (pack, 1001), (huge, 4001)):
+                f.write_bytes(b"x" * size)
+            self.assertEqual(explorer.add(self.srv, str(big)), {"said": "big", "name": "big.bin", "mb": 0})
+            self.assertEqual(explorer.add(self.srv, str(huge))["said"], "big")
+            self.assertEqual(list(self.sync.iterdir()), [])
+            self.assertEqual(explorer.add(self.srv, str(pack))["said"], "copied", "a compressed one, up to a folder's limit")
+        self.assertEqual((localsync.limit_words(800 << 20), localsync.limit_words(8 << 30)), ({"mb": 800}, {"gb": 8}),
+                         "as the page says them: over 800 MB, over 8 GB")
 
     def test_a_folder_is_listed_in_local_where_it_is(self):
         outfit = self.tmp / "Outfit"
@@ -547,6 +555,12 @@ class OnThePage(IsolatedTestCase):
                                                           {"said": "never heard of", "name": "x"}, "words"]}
             page.get_by_text("hat.png is in the sync folder: Hoard adds it to Local. Hoard is looking at the sync folder.").wait_for(timeout=10000)
             self.assertEqual(page.evaluate("location.pathname + location.hash"), "/downloads#store=Local")
+            # too big, as the sync folder's limits say it: in MB, or in GB (a compressed file's 8 GB)
+            with self.srv._link_lock:
+                self.srv._link = {"do": "local", "said": [{"said": "big", "name": "big.bin", "mb": 800},
+                                                          {"said": "big", "name": "Huge.zip", "gb": 8}]}
+            page.get_by_text("big.bin is over 800 MB, so the sync folder doesn't take it. "
+                             "Huge.zip is over 8 GB, so the sync folder doesn't take it.").wait_for(timeout=10000)
             self.assertEqual(errors, [])
             browser.close()
 

@@ -769,7 +769,7 @@ function renderStatus(list) {
 
 // Put the search box, store tabs, library folders and sort as the state says.
 function syncControls() {
-  const q = $("#q"); if (q.value !== state.q) q.value = state.q;
+  const q = $("#q"); if (!qTimer && q.value !== state.q) q.value = state.q;   // (never over what's typed and waiting)
   renderDrives();
   // a store's tab only when there's something of it in this view (Downloads, Archive...), or it's the one you chose
   // (the Local link in the bar, with nothing in Local yet)
@@ -1152,7 +1152,7 @@ function saveHash() {
 // Read the search, filters and place from the address.
 function readHash() {
   const p = new URLSearchParams(location.hash.slice(1));
-  state.q = p.get("q") || ""; state.store = p.get("store") || ""; state.creator = p.get("creator") || "";
+  setSearch(p.get("q") || ""); state.store = p.get("store") || ""; state.creator = p.get("creator") || "";
   state.lib = /^\d+$/.test(p.get("lib") || "") ? p.get("lib") : "";
   state.source = state.store === "Local" && Object.prototype.hasOwnProperty.call(LOCAL_SOURCES, p.get("from") || "") ? p.get("from") : "";
   if (state.store === "Local") state.lib = "";   // (Local's tabs are by store, not by library folder)
@@ -1172,6 +1172,10 @@ function readHash() {
 
 /* ---------- events */
 let qTimer;
+// What's typed in the search box waits a moment (qTimer) before it's searched for, and a redraw meanwhile leaves the
+// box as it is (it put the search before back: a clear, or what was being typed, was lost). A search set any other way
+// (a link, Back, Escape, a filter's ×) is the search at once: what was typed and waiting is dropped.
+function setSearch(q) { clearTimeout(qTimer); qTimer = null; state.q = q; }
 
 
 /* ---------- moving the selected downloads to another library folder, each as a job of its own (Tasks) */
@@ -1974,7 +1978,7 @@ viewListen("downloads", document, "click", e => {
   else if (all) resolveCheck(all.dataset.checkAll, all.dataset.checkAll === "keep" ? CHECK.list.filter(x => x.kind === "changed") : CHECK.list);
 });
 viewListen("downloads", document, "click", e => { if (e.target.closest("#checkNow, [data-checknow]")) checkDownloads(); });
-viewListen("downloads", $("#q"), "input", e => { clearTimeout(qTimer); qTimer = setTimeout(() => { state.q = e.target.value; render(); }, 90); });
+viewListen("downloads", $("#q"), "input", e => { clearTimeout(qTimer); qTimer = setTimeout(() => { qTimer = null; state.q = e.target.value; render(); }, 90); });
 viewListen("downloads", $("#storeSeg"), "click", e => {
   const d = e.target.closest("[data-lib]");   // a library folder's tab: chosen again, it goes back to every folder
   if (d) { state.lib = state.lib === d.dataset.lib ? "" : d.dataset.lib; render(); return; }
@@ -2011,8 +2015,8 @@ viewListen("downloads", $("#filters"), "click", e => {
 viewListen("downloads", document, "click", e => {
   const b = e.target.closest("[data-clear]"); if (!b) return;
   const k = b.dataset.clear, v = b.dataset.v;
-  if (k === "all") { state.q = ""; state.store = ""; state.lib = ""; state.source = ""; state.group = null; state.creator = ""; state.tags.clear(); state.types.clear(); state.set = ""; state.ptype = ""; }
-  else if (k === "q") state.q = ""; else if (k === "lib") state.lib = ""; else if (k === "source") state.source = "";
+  if (k === "all") { setSearch(""); state.store = ""; state.lib = ""; state.source = ""; state.group = null; state.creator = ""; state.tags.clear(); state.types.clear(); state.set = ""; state.ptype = ""; }
+  else if (k === "q") setSearch(""); else if (k === "lib") state.lib = ""; else if (k === "source") state.source = "";
   else if (k === "group") state.group = null; else if (k === "store") state.store = ""; else if (k === "creator") state.creator = "";
   else if (k === "tag") state.tags.delete(v); else if (k === "type") state.types.delete(v);
   else if (k === "ptype") state.ptype = "";
@@ -2080,6 +2084,7 @@ viewListen("downloads", document, "dragenter", e => { if (fromOutside(e)) { drop
 viewListen("downloads", document, "dragleave", () => { if (--dropDepth <= 0) { dropDepth = 0; $("#drop").hidden = true; } });
 viewListen("downloads", document, "dragover", e => { if (fromOutside(e)) e.preventDefault(); });
 viewListen("downloads", document, "drop", e => {
+  if (e.defaultPrevented) { dropDepth = 0; $("#drop").hidden = true; return; }   // (taken where it was dropped: a project's picture)
   if (DRAG.what || !e.dataTransfer.files.length) return;
   e.preventDefault(); dropDepth = 0; $("#drop").hidden = true;
   const files = [...e.dataTransfer.files], pages = files.some(f => /\.(mhtml|mht|html|htm)$/i.test(f.name));
@@ -2096,7 +2101,7 @@ viewListen("downloads", document, "keydown", e => {
     if (closeTopWindow()) return;
     else if (selecting()) clearSelection();
     else if (openId != null) closeDetail();
-    else if (document.activeElement === $("#q")) { state.q = ""; render(); }
+    else if (document.activeElement === $("#q")) { setSearch(""); render(); }
   }
 });
 viewListen("downloads", $("#stackCopies"), "click", e => {
