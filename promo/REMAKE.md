@@ -6,9 +6,12 @@ the last Media run, what remakes each piece, and the order to do it in.
 
 ## Before a run
 
-- [ ] **`promo/products` is there.** The Media workflow stops at once without `promo/products/products.json` and
-      the products' pictures; they aren't in the repository. Add the folder (`scripts/export_screenshot_products.py`
-      makes it from a Hoard library), or put it in place in the run some other way, before running Media.
+- [x] **The products.** They aren't in the repository: the Media workflow downloads a zip of `promo/products` from
+      the address in the `PROMO_PRODUCTS_URL` secret (`scripts/promo_products.py` checks it), and stops at once
+      without it. The zip is the 19 products the 5.3.1 posters show (their pictures at most 1024 pixels), all on the
+      credits page.
+- [x] **A new release each run.** The first media release can't change once published (no release here can), so
+      each run makes `media-<date>`; the website takes the newest one's videos, and runs again when Media finishes.
 - [x] **The Heap's boxes.** Jinxxy's box left the logo with Jinxxy's support: the Heap is Gumroad and Payhip under
       the gold, then Booth, itch.io and Projects (`hoard/heap.py`). The logo files, icons, installer art, banners,
       press kit and social cards are drawn again; the films' intro pops up four stores' chips, says "Four stores", and

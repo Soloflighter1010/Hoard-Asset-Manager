@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import html
 import json
+import os
 import re
 import sys
 from pathlib import Path
@@ -37,6 +38,11 @@ WIKI = REPO / "wiki"
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from site_chrome import COMPARE, GITHUB, footer, header, preloads  # noqa: E402
 from wiki_translations import FIRST, ISSUE, LANGS  # noqa: E402
+
+# The newest media release (build-listing.yml finds it: each Media run makes one, media-<date>), for a video the site
+# hasn't got to link to; the first was "media".
+_MEDIA = os.environ.get("MEDIA_TAG", "")
+MEDIA_TAG = _MEDIA if re.fullmatch(r"media(-[0-9-]+)?", _MEDIA) else "media"
 
 SITE = "https://hoard.furryup.link/docs/"
 # The docs' own words in each language the wiki is in (the site's bar and footer are in English)
@@ -176,7 +182,7 @@ class Renderer:
         media release."""
         label = html.escape(alt, quote=True)
         if not (self.videos and (self.videos / f"{name}.mp4").is_file()):
-            return f'<p><a href="{GITHUB}/releases/download/media/{name}.mp4">{label}</a></p>'
+            return f'<p><a href="{GITHUB}/releases/download/{MEDIA_TAG}/{name}.mp4">{label}</a></p>'
         src = f"{self.up}videos/{name}"
         poster = f' poster="{src}.jpg"' if (self.videos / f"{name}.jpg").is_file() else ""
         return (f'<figure class="doc-video"><video controls preload="none" playsinline width="1920" height="1080"{poster} '
