@@ -719,17 +719,17 @@
     "en": {
      "line": "Free and open source.",
      "platforms": "Windows · macOS · Linux",
-     "fine": "Products shown are from the maintainer's own library, pictured by their creators: hoard.furryup.link/credits.html\nNot affiliated with VRChat, Booth, Gumroad, Jinxxy, Payhip or itch.io."
+     "fine": "Products shown are from the maintainer's own library, pictured by their creators: hoard.furryup.link/credits.html\nNot affiliated with VRChat, Booth, Gumroad, Payhip or itch.io."
     },
     "ja": {
      "line": "無料でオープンソース。",
      "platforms": "Windows · macOS · Linux",
-     "fine": "紹介している商品はメンテナー自身のライブラリのもので、画像は各作者のものです: hoard.furryup.link/credits.html\nVRChat、Booth、Gumroad、Jinxxy、Payhip、itch.ioとは関係ありません。"
+     "fine": "紹介している商品はメンテナー自身のライブラリのもので、画像は各作者のものです: hoard.furryup.link/credits.html\nVRChat、Booth、Gumroad、Payhip、itch.ioとは関係ありません。"
     },
     "ko": {
      "line": "무료이고 오픈 소스예요.",
      "platforms": "Windows · macOS · Linux",
-     "fine": "보여 드린 상품은 관리자 본인의 라이브러리에 있는 것이고, 이미지는 각 제작자의 것이에요: hoard.furryup.link/credits.html\nVRChat, Booth, Gumroad, Jinxxy, Payhip, itch.io와는 관계가 없어요."
+     "fine": "보여 드린 상품은 관리자 본인의 라이브러리에 있는 것이고, 이미지는 각 제작자의 것이에요: hoard.furryup.link/credits.html\nVRChat, Booth, Gumroad, Payhip, itch.io와는 관계가 없어요."
     }
    }
   }

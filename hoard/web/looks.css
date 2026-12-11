@@ -264,7 +264,7 @@ textarea.pnote-box:focus { outline: none; box-shadow: inset 0 0 0 2px var(--gold
 .link-mark.soon { background: var(--gold); color: var(--gold-ink); }
 .link-mark.over { background: rgba(20, 16, 12, .82); color: #cfc6b8; text-decoration: line-through; }
 .set-linkleft svg { vertical-align: -2px; }
-:root:not([data-adult="show"]) :is(.slot.adult .art, .sethead.adult .art, .d-art.adult:not(.seen)) :is(img, video) {
+:root:not([data-adult="show"]) :is(.slot.adult .art, .sethead.adult .art, .d-art.adult:not(.seen), .lf-tile .pic.adult) :is(img, video, canvas) {
   filter: blur(22px) saturate(.6); transform: scale(1.15); }
 :root:not([data-adult="show"]) .d-art.adult { cursor: pointer; overflow: hidden; }
 /* a note on what's new (issue #244, shared.js): beside what it's about, once */
@@ -333,9 +333,9 @@ textarea.pnote-box:focus { outline: none; box-shadow: inset 0 0 0 2px var(--gold
    glow faint through it, never on the glow itself: tests/test_themes.py checks it reads at 4.5:1 over the brightest
    glow, in every theme. (Where there's no glow, it's the page's colour on itself: nothing shows.) A tile's name and
    creator have no box (issue #284): a drop shadow in the page's colour, close around each letter, does it. */
-.side, .foot, [data-style="workbench"] .grid .slot:not(:hover):not([aria-current="true"]) {
+.side, .foot, [data-style="workbench"] .grid .slot:not(:hover):not([aria-current="true"]), [data-style="workbench"] .grid .lf-tile:not(:hover) {
   background-color: color-mix(in srgb, var(--cave) 85%, transparent); }
-html:not([data-style="workbench"]):not([data-cards="outlined"]) .slot :is(.nm-t, .nm, .cr) {
+html:not([data-style="workbench"]):not([data-cards="outlined"]) :is(.slot, .lf-tile) :is(.nm-t, .nm, .cr) {   /* (.lf-tile: a folder's, ui/LocalFolderTile.svelte) */
   text-shadow: 0 1px 2px var(--cave), 0 0 3px var(--cave), 0 1px 7px color-mix(in srgb, var(--cave) 85%, transparent); }
 .foot { padding: 18px 18px 20px; border-top: 0; border-radius: 14px; box-shadow: inset 0 0 0 1px var(--seam); }
 
@@ -404,7 +404,7 @@ html:not([data-style="workbench"]):not([data-cards="outlined"]) .slot :is(.nm-t,
 [data-style="treasure"] .ondisk-mark { border-radius: 999px; }
 [data-style="treasure"] .slot:not(.stacked):is(:hover, [aria-current="true"]) .art { box-shadow: 0 6px 24px -6px var(--c, var(--gold)); }
 [data-style="treasure"] .slot[aria-current="true"] .art { outline-offset: 4px; }
-[data-style="treasure"] :is(.nm-t, .slot .nm) { font-size: 15px; }
+[data-style="treasure"] :is(.nm-t, .slot .nm, .lf-tile .nm) { font-size: 15px; }
 [data-style="treasure"] h2.count { font-size: clamp(26px, 3vw, 36px); }   /* (the page's count: a tile's ×2 stays small, #251) */
 /* every store a tile's product is owned on, named on its picture while it's pointed at or focused (issue #251) */
 [data-style="treasure"] .slot:is(:hover, :focus-visible) .notch[data-all]::before { content: attr(data-all); max-width: calc(100% - 18px); }

@@ -157,8 +157,10 @@ whether to, as soon as you give an item a page.
 Keep your own things together in folders, as Projects keeps projects. Choose some in Local (click with Ctrl, or
 **Select**), then right-click one, and under **Folder** choose **New folder...**, or **Move to** a folder you have.
 You can also drag them onto a folder. Local's folders show at the top of its filters, each with how many it holds,
-with **All of Local** and **Not in a folder**. Choose one to see only what's in it. Search finds a product by its
-folder's name too.
+with **All of Local** and **Not in a folder**. Choose one to see only what's in it. While all of Local is shown,
+with no search or filter, each folder is also a tile at the start of the list, as in Projects, with its first
+products' pictures tucked into it: what's in a folder is in its tile, not beside it. Click a tile to open the folder,
+drop products on it to put them in, or right-click it to rename it. Search finds a product by its folder's name too.
 
 A folder only keeps things together. What's in it stays where it always was: a copy stays in Hoard's Local folder,
 and something listed where it is stays in your folder. Right-click a folder to **Rename folder...** (renamed to the

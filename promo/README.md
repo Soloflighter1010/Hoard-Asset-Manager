@@ -57,8 +57,14 @@ A help video says what its wiki section says: change both together.
 
 `PRODUCTS_FOLDER` is the products the website's screenshots show, the ones listed on its
 [credits page](https://hoard.furryup.link/credits.html) (`scripts/export_screenshot_products.py` makes such a folder
-from a library); the Media workflow in Actions takes them from `promo/products`. Only those products are shown,
-with their own pictures. The videos land in `build/promo/out/`, named `hoard-<film>-<lang>-<shape>.mp4`; a film is
+from a library). Only those products are shown, with their own pictures, and the credits page names them all
+(`scripts/build_picture_credits.py`).
+
+The Media workflow in Actions takes them from `promo/products`, which isn't in the repository: a run downloads a zip
+of that folder (`products.json` and the pictures it names, side by side) from the address in the repository secret
+`PROMO_PRODUCTS_URL`, and `scripts/promo_products.py` checks it before anything is unpacked. The address is only ever
+the secret's. Each run puts what it made on a new release, `media-<date>`, never marked Latest (a published release
+can't change); the website shows the newest one's videos. The videos land in `build/promo/out/`, named `hoard-<film>-<lang>-<shape>.mp4`; a film is
 made only in the languages it has its words in.
 
 `python promo/build.py FILM --preview=2,9.5,14` takes pictures of a few moments instead, to look at while writing a

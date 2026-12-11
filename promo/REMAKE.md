@@ -6,9 +6,12 @@ the last Media run, what remakes each piece, and the order to do it in.
 
 ## Before a run
 
-- [ ] **`promo/products` is there.** The Media workflow stops at once without `promo/products/products.json` and
-      the products' pictures; they aren't in the repository. Add the folder (`scripts/export_screenshot_products.py`
-      makes it from a Hoard library), or put it in place in the run some other way, before running Media.
+- [x] **The products.** They aren't in the repository: the Media workflow downloads a zip of `promo/products` from
+      the address in the `PROMO_PRODUCTS_URL` secret (`scripts/promo_products.py` checks it), and stops at once
+      without it. The zip is the 19 products the 5.3.1 posters show (their pictures at most 1024 pixels), all on the
+      credits page.
+- [x] **A new release each run.** The first media release can't change once published (no release here can), so
+      each run makes `media-<date>`; the website takes the newest one's videos, and runs again when Media finishes.
 - [x] **The Heap's boxes.** Jinxxy's box left the logo with Jinxxy's support: the Heap is Gumroad and Payhip under
       the gold, then Booth, itch.io and Projects (`hoard/heap.py`). The logo files, icons, installer art, banners,
       press kit and social cards are drawn again; the films' intro pops up four stores' chips, says "Four stores", and
@@ -21,10 +24,10 @@ the last Media run, what remakes each piece, and the order to do it in.
 
 | Piece | Made by | Stale since | What changes |
 |---|---|---|---|
-| `promo-short`, `promo-long` (en, ja, ko; landscape, portrait) | `promo/build.py`, `promo/films/` | 5.2.1 | Jinxxy is no longer a store Hoard reads (`promo-long`'s Library scene said so: fixed). The Heap has no Jinxxy box, and the intro says "Four stores" (fixed). The screens show 5.2's look: Settings as cards, the Svelte pop-ups. |
+| `promo-short`, `promo-long` (en, ja, ko; landscape, portrait) | `promo/build.py`, `promo/films/` | 5.2.1 | Jinxxy is no longer a store Hoard reads (`promo-long`'s Library scene said so: fixed). The Heap has no Jinxxy box, the intro says "Four stores", and the end card's fine print no longer names Jinxxy (fixed). The screens show 5.2's look: Settings as cards, the Svelte pop-ups. |
 | 9 help films | `promo/build.py` | 5.2.0 | The screens they film; their words still match the wiki. |
-| Thumbnails, posters | `promo/thumbs.py`, `promo/posters.py` | with the films | Drawn from the same screens; the Heap and the stores' chips without Jinxxy. |
-| Website screenshots (`site/img/*-dark/light*.webp`) | `scripts/screenshots.py` | 5.2.1 | Stores shows Jinxxy managed by hand; the screenshots' sync task no longer lists Jinxxy (fixed). |
+| Thumbnails, posters | `promo/thumbs.py`, `promo/posters.py` | with the films | Drawn from the same screens; the Heap, the stores' chips and the fine print without Jinxxy. |
+| Website screenshots (`site/img/*-dark/light*.webp`) | `scripts/screenshots.py` | 5.2.1 | With no Jinxxy product, the screenshots' settings turn Jinxxy off, so Stores doesn't show it (fixed); the screenshots' sync task no longer lists Jinxxy (fixed). |
 | Press kit (`site/img/press/`, its zip) | `scripts/make_press_kit.py`, `scripts/build_press_kit.py` | up to date | Drawn again with the Heap without Jinxxy; the zip is made when the site is built. |
 | Banners (`brand/banners/`) | `scripts/make_banners.py` | up to date | Drawn again with the Heap without Jinxxy. |
 | Social cards (`site/img/social*.jpg`) | `scripts/make_social_cards.py` | up to date | Drawn again with the Heap without Jinxxy. |
@@ -61,3 +64,21 @@ other, so the Library's first tile was a stack (which opens its copies, not its 
 said "You also have this again" above its files, pushing **Look inside** below the fold. Real pictures don't do
 this; if a run with them still reports `library-details` or `downloads-details`, look there first.
 
+## The posters for 5.3.1
+
+A run with the maintainer's own products, for the posters, found what had changed since the last Media run:
+
+- **Mix and match is Svelte now (#440).** The run set a page variable that's gone; it unticks the dialog's own
+  **Only what shares a tag with the avatar** instead.
+- **Tags have no kinds (#440).** Tags named in `KINDS` now set their products' type, which Mix and match picks by,
+  as Hoard would guess it (a hat, glasses or wings: an accessory).
+- **A wishlist card has more under its price:** **New deal** and **Target** (#457, #472). A region can be a list of
+  selectors in one card (`{"in": ..., "parts": [...]}`), ringed together, so `cheaper` takes the price, the old price,
+  New deal and Target (it cut across them); a part the card hasn't is said, as a region that shows nothing is.
+- **The Japanese Sync poster's title takes two lines,** so its lens had no clear spot at the three sizes it tried; a
+  fourth, smaller one is tried only then. Every other poster is drawn as before.
+- **With no Jinxxy product, Jinxxy is off** in the screenshots' settings, so Stores doesn't show its row (it showed
+  through on the Sync posters).
+
+`downloads-details` still says nothing shows for `inside` (and, in Japanese, `file`) with real products: **Look
+inside** is below the fold there. No film or poster uses that screen; the films use `downloads-files`, scrolled to it.
