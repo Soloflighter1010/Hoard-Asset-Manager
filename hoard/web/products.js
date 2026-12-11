@@ -173,6 +173,23 @@ function renderProductDetail(a, model, sections, focus = true) {
   if (a.adult) grown.append(productElement("span", { class: "adult-chip", translate: "no" }, "18+"), " ", tr(ADULT_SAYS[a.adult_from] || ADULT_SAYS.tags), " ");
   if (a.tag_key) grown.append(productElement("button", { class: "linkish", type: "button", "data-adult-mark": a.adult ? "not_adult" : "adult", "data-key": a.tag_key },
     tr(a.adult ? "It isn't for adults" : "Mark as 18+")));
+  // Hoard ready: a product of yours in Local whose creator described it in an asset-manifest.json that checked out
+  // (asset_manifest.py): which version it says it is, and what it needs that it doesn't include
+  // Hoard ready: what its creator's asset-manifest.json says (or, for one of yours, the one that came with it, even
+  // Hoard's); and what it needs, each looked for in your downloads (downloads.py's _what_it_needs). A manifest Hoard
+  // wrote beside a download is only Hoard's record of it: nothing is said of that one.
+  const own = a.manifest && a.manifest.version && (!a.manifest.generator || model.store === "local") ? a.manifest : null;
+  const needs = own ? (own.needs || (own.dependencies || []).map(name => ({ name, have: null }))) : [];
+  const ready = own ? productElement("div", { class: "d-ready" },
+    productElement("p", {}, productElement("span", { class: "ready-chip", translate: "no" }, "Hoard ready"), " ",
+      own.generator ? tr("Described by {0} from its store page: version {1}.", own.generator, own.version)
+                    : tr("Described by its creator: version {0}.", own.version)),
+    needs.length ? productElement("ul", { class: "d-needs" }, ...needs.map(n => productElement("li", {},
+      productElement("span", { translate: "no" }, n.name), " ",
+      n.have === null ? null
+        : n.have.length ? productElement("span", { class: "has" }, tr("in your downloads ({0})", n.have.map(h => h.store === "Itch" ? "itch.io" : h.store).join(", ")), " ",
+                                         productElement("button", { class: "linkish", "data-act": "goto", "data-id": n.have[0].id }, tr("View")))
+        : productElement("span", { class: "muted" }, tr("not in your downloads"))))) : null) : null;
   // what's wrong with it, and what to do (issue #334), each with its own mark (#400)
   const wrong = productElement("ul", { class: `d-problems${onlyChanged(a.problems) ? " changed-only" : ""}` });
   for (const p of a.problems || []) wrong.append(productElement("li", {}, problemMark([], p.kind === "changed"), problemAdvice(p)));
@@ -180,7 +197,8 @@ function renderProductDetail(a, model, sections, focus = true) {
     detail.replaceChildren(productElement("button", { class: "x", "data-act": "close", "aria-label": tr("Close details") }, "×"),
       productElement("div", { class: `d-art ${model.store}${a.adult ? " adult" : ""}`, title: a.adult && blursAdult() ? tr("Blurred: for adults. Click to show it.") : null },
         productPicture(a, model.src, model.type, false)),
-      productElement("h2", { class: "d-name", translate: "no" }, a.name), by, store, ...(wrong.children.length ? [wrong] : []), facts, grown, legacyFragment(sections));
+      productElement("h2", { class: "d-name", translate: "no" }, a.name), by, store, ...(ready ? [ready] : []),
+      ...(wrong.children.length ? [wrong] : []), facts, grown, legacyFragment(sections));
     detail.classList.add("open"); document.body.classList.add("panel-open");
     $("#scrim").hidden = !matchMedia("(max-width: 860px)").matches;
     if (focus) detail.querySelector(".x").focus({ preventScroll: true });

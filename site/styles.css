@@ -163,6 +163,8 @@ section:first-child { border-top: 0; }
 .button:hover { background: var(--stone); }
 .button.primary { background: var(--gold); color: var(--gold-ink); box-shadow: none; }
 .button.primary:hover { background: var(--gold); filter: brightness(1.06); }
+.button:disabled, .button:disabled:hover { opacity: .45; cursor: not-allowed; filter: none; }   /* (not ready yet: the manifest maker's Save, the set maker's Share) */
+.button.ghost:disabled:hover { background: var(--ledge); }
 
 h2 { font-size: clamp(1.6rem, 3.4vw, 2.2rem); margin: 0 0 .8em; }
 /* a section's heading, as the app counts what's in your hoard ("8 things in your hoard") */
@@ -670,6 +672,17 @@ h2.count { font-size: clamp(1.5rem, 2.6vw, 2rem); letter-spacing: .005em; }
 .sv-form input:not([type=checkbox]), .sv-form textarea { width: 100%; box-sizing: border-box; padding: 10px 12px; border-radius: 12px;
   border: 1px solid var(--seam); background: var(--cave); color: var(--bone); font: 500 1rem var(--body); }
 .sv-form textarea { resize: vertical; }
+/* The asset manifest maker (manifest.html): a choice of kind, and what's wrong with what's typed so far */
+.sv-form select { width: 100%; box-sizing: border-box; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--seam);
+  background: var(--cave); color: var(--bone); font: 500 1rem var(--body); }
+.sv-form select:focus-visible { outline: 3px solid var(--gold); outline-offset: 1px; }
+.mf-problems { margin: 8px 0 0; padding-left: 1.2em; color: var(--no, #FF8A70); display: grid; gap: 4px; }
+.mf-problems:empty { display: none; }
+.mf-badges { display: flex; flex-wrap: wrap; gap: 12px; margin: 12px 0; }
+.mf-badges img { max-width: 100%; height: auto; }
+.mf-embed { margin: 0 0 8px; }
+.mf-embed select { width: auto; min-width: 12em; justify-self: start; }
+:is(.mf-form, .mf-embed) textarea[readonly] { font: 500 .9rem ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
 .sv-form :is(input, textarea):focus-visible { outline: 3px solid var(--gold); outline-offset: 1px; }
 .sv-form .sv-buttons, .sv-form > .small { margin: 4px 0; }
 .sv-make-items { list-style: none; margin: 4px 0; padding: 0; display: grid; gap: 10px; }

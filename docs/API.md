@@ -71,6 +71,9 @@ are JSON objects with an `error` string. See the handler for action-specific fie
 | POST | `/api/logout` | key | yes | `all: boolean`, `files: object`, `item: object`, `keys: array`, `only: string`, `quick: boolean`, `refresh: boolean`, `stores: array` | object |
 | POST | `/api/look-inside` | key | no | `path: string` | object |
 | POST | `/api/look-inside/extract` | key | yes | `metas: any`, `open: boolean`, `path: string`, `picks: any` | object |
+| POST | `/api/manifest/check` | key | no | `folder: string`, `path: string`, `manifest: any`, `replace: boolean` | object |
+| POST | `/api/manifest/open` | key | no | `folder: string`, `path: string`, `manifest: any`, `replace: boolean` | object |
+| POST | `/api/manifest/save` | key | yes | `folder: string`, `path: string`, `manifest: any`, `replace: boolean` | object |
 | POST | `/api/marks` | key | yes | `confirm: boolean`, `current: any`, `keys: array`, `kind: any`, `on: any`, `phrase: string`, `pin: string` | object |
 | POST | `/api/move` | key | yes | `key: string`, `to: string` | object |
 | POST | `/api/notify/digest` | key | yes | — | object |

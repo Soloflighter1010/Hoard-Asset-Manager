@@ -193,9 +193,11 @@ class DeletingRemovedDownloads(IsolatedTestCase):
         # a path that isn't one of its files: nothing
         self.assertEqual(downloader.delete_downloaded_files(config.load_config(), self.root, {self.key}, {self.key: {"../Anko/anko.zip"}})["files"], 0)
         self.assertTrue((self.root / "Booth" / "Kitsu Studio" / "Anko" / "anko.zip").exists())
-        # the last one: its whole download, picture and all, and nothing left out
+        # the last one: its whole download, picture and all (and the asset manifest Hoard wrote for it), nothing left out
+        from hoard.asset_manifest import NAME, hoards_own
+        own = int((self.folder / NAME).is_file() and hoards_own(self.folder))
         done = downloader.delete_downloaded_files(config.load_config(), self.root, {self.key}, {self.key: {"rusk.unitypackage"}})
-        self.assertEqual((done["files"], done["left_out"]), (3, {}))
+        self.assertEqual((done["files"], done["left_out"]), (3 + own, {}))
         self.assertFalse(self.folder.exists())
 
     def test_an_emptied_folder_goes(self):

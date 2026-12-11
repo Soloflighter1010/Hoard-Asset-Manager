@@ -803,6 +803,7 @@ function showDetail(a, focus = true) {
     `<div class="actions"><button class="primary" data-act="open" data-path="${esc(a.folder)}">Open folder</button>` +
       `<button class="ghost" data-act="copy">Copy path</button>` +
       `<button class="ghost" data-act="edit-copy">Make an editable copy</button>` +
+      (a.away || a.folder_gone ? "" : `<button class="ghost" data-act="manifest">Asset manifest…</button>`) +
       (isLocal(a) ? "" : `<button class="ghost" data-act="delete-files">Delete downloaded files</button>`) + `</div>` +
       (isLocal(a) ? localSection(a)
         : `<p class="sub">Want to change a texture or a file? Make an editable copy and change that: Hoard checks the files
@@ -1493,24 +1494,41 @@ function openLocal(open) {
 }
 // issue #109: each folder some levels down as its own package: what that would add, before adding it
 let previewFor = "";
-// Show what adding a folder to Local would add: one product, or one for each folder in it.
+// A package that carries an asset-manifest.json that checks out: Hoard ready's chip (looks.css), before its name.
+const READY_CHIP = '<span class="ready-chip" translate="no">Hoard ready</span> ';
+// Show what adding a folder to Local would add: one product, or one for each folder in it; and, for one whose
+// asset-manifest.json checks out, what it names it, in the fields you'd leave empty to use it.
 async function previewLocal() {
   const depth = Number($("#localDepth").value), path = $("#localPath").value.trim(), list = $("#localPreview");
   $("#localNameRow").hidden = depth > 0;
   $("#localSplitHint").hidden = !depth;
-  $("#localCreator").placeholder = depth >= 2 ? "The folder above each, or type one for all" : "You";
   const key = `${depth}|${path}|${$("#localCopy").checked}`;
-  if (!depth || !path) { list.hidden = true; previewFor = ""; return; }
-  if (key === previewFor) return;
+  if (path && key === previewFor) return;   // (leaving the field says change again: what it shows stays)
+  $("#localName").placeholder = "The folder's name";   // (translated as they're set, as the page's own are)
+  $("#localCreator").placeholder = depth >= 2 ? "The folder above each, or type one for all" : "You";
+  $("#localNote").placeholder = "A commission, a project, a friend";
+  list.hidden = true;
+  if (!path) { previewFor = ""; return; }
   previewFor = key;
   const r = await apiPost("/api/local/preview", { path, depth, copy: $("#localCopy").checked });
   if (previewFor !== key) return;   // changed meanwhile
+  if (!depth) {   // added whole: said only when its manifest names it (a path still being typed says nothing)
+    const one = r.ok && r.data.packages[0];
+    if (!one || !one.ready) return;
+    $("#localName").placeholder = one.name;
+    $("#localCreator").placeholder = one.creator;
+    if (one.note) $("#localNote").placeholder = one.note;
+    list.innerHTML = `<li>${READY_CHIP}<strong>${esc(one.name)}</strong> <span class="muted" translate="no">${esc(tr("by {0}", one.creator))}</span></li>` +
+      `<li class="muted">${esc(tr("Its asset-manifest.json says what it is. Leave a field empty to use what it says."))}</li>`;
+    list.hidden = false;
+    return;
+  }
   list.hidden = false;
   if (!r.ok) { list.innerHTML = `<li class="muted">${esc(r.data.error || "That folder can't be split.")}</li>`; return; }
   const n = r.data.packages.length;
   list.innerHTML = `<li class="muted">${esc(r.data.loose ? tr(r.data.loose === 1 ? "{0} packages; 1 file in the folders above is left out:" : "{0} packages; {1} files in the folders above are left out:", n, r.data.loose)
                                                         : tr(n === 1 ? "1 package:" : "{0} packages:", n))}</li>` +
-    r.data.packages.slice(0, 200).map(p => `<li${p.added ? ' class="muted"' : ""}><strong>${esc(p.name)}</strong>` +
+    r.data.packages.slice(0, 200).map(p => `<li${p.added ? ' class="muted"' : ""}>${p.ready ? READY_CHIP : ""}<strong>${esc(p.name)}</strong>` +
       `${p.creator ? ` <span class="muted" translate="no">${esc(tr("by {0}", p.creator))}</span>` : ""}${p.added ? ` <span>${esc(tr("(already in Local: left as it is)"))}</span>` : ""}</li>`).join("") +
     (n > 200 ? `<li class="muted">${esc(tr("and {0} more", n - 200))}</li>` : "");
 }
@@ -2047,6 +2065,10 @@ viewListen("downloads", detail, "click", e => {
   else if (act === "delete-file") deleteOneFile(byId.get(openId), b.dataset.path);   // (issue #445)
   else if (act === "get-file") getLeftOut(byId.get(openId), b.dataset.file);
   else if (act === "edit-copy") editableCopy(byId.get(openId), b);
+  else if (act === "manifest") {   // its asset-manifest.json, made or changed in the maker (ui/ManifestMaker.svelte)
+    const a = byId.get(openId);
+    openManifest({ folder: a.folder }, { name: a.name, creator: a.creator, page: a.public || a.page || "", category: a.type || "" });
+  }
   else if (act === "move") moveProduct(byId.get(openId), b);
   else if (act === "projects") openProjects(true);
   else if (act.startsWith("local-")) localAction(act, byId.get(openId));
