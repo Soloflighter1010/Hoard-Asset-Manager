@@ -7067,7 +7067,8 @@ async function openFromLink(key) {
 const EXPLORER_SAID = {
   copied: x => tr("{0} is in the sync folder: Hoard adds it to Local.", x.name),
   there: x => tr("{0} is in the sync folder already.", x.name),
-  big: x => tr("{0} is over {1} MB, so the sync folder doesn't take it.", x.name, x.mb),
+  big: x => x.gb ? tr("{0} is over {1} GB, so the sync folder doesn't take it.", x.name, x.gb)
+                 : tr("{0} is over {1} MB, so the sync folder doesn't take it.", x.name, x.mb),
   gone: x => tr("{0} isn't there any more.", x.name),
   adding: x => tr("Adding {0} to Local.", x.name),
   queued: x => tr("{0} is added to Local after what's running now.", x.name),
@@ -7084,7 +7085,7 @@ const EXPLORER_SAID = {
 async function openFromExplorer(said) {
   await navigateApp("/downloads#store=Local");
   const words = (Array.isArray(said) ? said : []).filter(x => x && Object.prototype.hasOwnProperty.call(EXPLORER_SAID, x.said))
-    .map(x => EXPLORER_SAID[x.said]({ name: String(x.name || ""), mb: Number(x.mb) || 0, why: x.why,
+    .map(x => EXPLORER_SAID[x.said]({ name: String(x.name || ""), mb: Number(x.mb) || 0, gb: Number(x.gb) || 0, why: x.why,
       count: Number(x.count) || 0, most: Number(x.most) || 0 }));
   if (words.length) toast(words.slice(0, 4).join(" ") + (words.length > 4 ? " " + tr("And {0} more.", words.length - 4) : ""));
 }

@@ -112,7 +112,7 @@ function stacked(list) {
 // "Copies of": every copy, whatever the filters were: a stack's (stack_key), or the same product on any store ("others").
 function showCopies(a, field = "match_key") {
   state.copies = { field, key: a[field], name: a.name, store: "" };
-  state.q = ""; state.store = ""; state.creator = ""; state.disk = ""; state.fresh = false; state.tags.clear(); render();
+  setSearch(""); state.store = ""; state.creator = ""; state.disk = ""; state.fresh = false; state.tags.clear(); render();
 }
 // Draw the library as it is now: the tiles, filters, counts and status, and the address.
 function render() {
@@ -341,7 +341,7 @@ function renderStatus(list) {
 }
 // Put the search box, tabs and sort as the state says, and the glow in the store's colour.
 function syncControls() {
-  if ($("#q").value !== state.q) $("#q").value = state.q;
+  if (!qTimer && $("#q").value !== state.q) $("#q").value = state.q;   // (never over what's typed and waiting)
   for (const b of $("#storeSeg").children) b.setAttribute("aria-checked", String(b.dataset.store === state.store));
   // the stores you're signed in to (read, and not signed out since), for Everything's glow
   setGlow(inSets() ? "" : state.store, usedStores().filter(s => { const i = DATA.stores[s] || {};
@@ -503,7 +503,7 @@ function saveHash() {
 // Read the search, filters and place from the address.
 function readHash() {
   const p = new URLSearchParams(location.hash.slice(1));
-  state.q = p.get("q") || ""; state.store = p.get("store") || ""; state.creator = p.get("creator") || "";
+  setSearch(p.get("q") || ""); state.store = p.get("store") || ""; state.creator = p.get("creator") || "";
   state.tags = new Set((p.get("tags") || "").split(",").filter(Boolean));
   state.disk = DISK[p.get("downloaded")] ? p.get("downloaded") : "";
   state.fresh = p.get("new") === "1";
@@ -519,6 +519,10 @@ function readHash() {
 
 /* ---------- events */
 let qTimer;
+// What's typed in the search box waits a moment (qTimer) before it's searched for, and a redraw meanwhile leaves the
+// box as it is (it put the search before back: a clear, or what was being typed, was lost). A search set any other way
+// (a link, Back, Escape, a filter's ×) is the search at once: what was typed and waiting is dropped.
+function setSearch(q) { clearTimeout(qTimer); qTimer = null; state.q = q; }
 
 
 
@@ -1761,7 +1765,7 @@ viewListen("library", window, "hashchange", () => {   // the bar's Sets, from he
   readHash(); render();
   if (openKey && openKey !== was && byKey.has(openKey)) showDetail(byKey.get(openKey), true);
 });
-viewListen("library", $("#q"), "input", e => { clearTimeout(qTimer); qTimer = setTimeout(() => { state.q = e.target.value; render(); }, 90); });
+viewListen("library", $("#q"), "input", e => { clearTimeout(qTimer); qTimer = setTimeout(() => { qTimer = null; state.q = e.target.value; render(); }, 90); });
 viewListen("library", $("#storeSeg"), "click", e => { const b = e.target.closest("[data-store]"); if (b) { state.store = b.dataset.store; state.set = ""; render(); } });
 viewListen("library", $("#sort"), "change", e => { state.sort = e.target.value; uiSave({ sort: state.sort }); render(); });
 viewListen("library", $("#creatorFind"), "input", e => { state.creatorFind = e.target.value; render(); });
@@ -1854,11 +1858,11 @@ viewListen("library", document, "click", e => {
   if (e.target.closest("#openStores")) { openStores(true); return; }
   const b = e.target.closest("[data-clear]"); if (!b) return;
   const k = b.dataset.clear, v = b.dataset.v;
-  if (k === "all") { state.q = ""; state.store = ""; state.creator = ""; state.tags.clear(); state.copies = null; state.disk = ""; state.fresh = false; state.ptype = ""; }
+  if (k === "all") { setSearch(""); state.store = ""; state.creator = ""; state.tags.clear(); state.copies = null; state.disk = ""; state.fresh = false; state.ptype = ""; }
   else if (k === "fresh") state.fresh = false;
   else if (k === "copies") state.copies = null;
   else if (k === "disk") state.disk = "";
-  else if (k === "q") state.q = ""; else if (k === "store") state.store = ""; else if (k === "creator") state.creator = "";
+  else if (k === "q") setSearch(""); else if (k === "store") state.store = ""; else if (k === "creator") state.creator = "";
   else if (k === "tag") state.tags.delete(v);
   else if (k === "ptype") state.ptype = "";
   render();
@@ -1906,7 +1910,7 @@ viewListen("library", document, "keydown", e => {
     if (closeTopWindow()) return;
     else if (selecting()) clearSelection();
     else if (openKey) closeDetail();
-    else if (document.activeElement === $("#q")) { state.q = ""; render(); }
+    else if (document.activeElement === $("#q")) { setSearch(""); render(); }
   }
 });
 viewListen("library", window, "online", showConnection);
