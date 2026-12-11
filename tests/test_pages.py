@@ -3258,6 +3258,30 @@ class WindowsTabsAndTasks(IsolatedTestCase):
         page.wait_for_function("() => document.querySelector('.shelf .seg').classList.contains('more-right')")
         page.close()
 
+    def test_a_redraw_never_puts_back_a_search_being_typed(self):
+        """What's typed in the search box waits a moment before it's searched for. A redraw in that moment (a finished
+        task, a refresh, a folder renamed) put the search before back in the box, so a search just cleared came back
+        (Local's test_folders_in_local, on a slow runner) and letters typed were lost. In the Library and Downloads."""
+        for where in ("library", "downloads"):
+            with self.subTest(where):
+                page = self.open()
+                if where == "downloads":
+                    goto(page, self.srv.url + "downloads")
+                    page.wait_for_function("() => document.documentElement.dataset.appView === 'downloads'")
+                q = page.locator("#q")
+                q.fill("mochi")
+                page.wait_for_function("() => state.q === 'mochi'")
+                q.fill("")
+                page.evaluate("render()")   # (before the box's pause is over)
+                self.assertEqual(q.input_value(), "", "the clear stays")
+                page.wait_for_function("() => !qTimer")
+                self.assertEqual(page.evaluate("state.q"), "", "and is what's searched for")
+                q.press_sequentially("kit")
+                page.evaluate("render()")
+                self.assertEqual(q.input_value(), "kit", "what's typed stays")
+                page.wait_for_function("() => state.q === 'kit'")
+                page.close()
+
     def test_search_prefixes(self):
         """Issues #220 and #221: the empty search box shows the prefixes, each with an example, and choosing one puts
         it in the box; then what it could be is offered. creator:, by:, store:, # and set: filter the products; a

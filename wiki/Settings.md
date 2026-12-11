@@ -41,8 +41,10 @@ the field. The title bar says **Saved**.
   - **New projects, Project backups:** the same as Projects' **Unity and folders**.
   A network drive is refused for Hoard's own folder, its logs and its sign-ins, and warned about for the others.
 - **Local sync folder** (5.2.0): a folder on this computer whose contents are added to Local by themselves, each as
-  a tile of its own: a folder in it is listed where it is, a file in it is copied in. A file over 100 MB, or a
-  folder over 1 GB, isn't added; what wasn't, and why, is listed here. It's off until you choose one, and a network
+  a tile of its own: a folder in it is listed where it is, a file in it is copied in. A file over 800 MB, or a
+  folder or compressed file (an archive, such as a .zip, or a .unitypackage) over 8 GB, isn't added (5.4.0; before,
+  100 MB and 1 GB); what wasn't, and why, is listed here. A file over 100 MB is copied in as a task of its own, shown
+  in Tasks, and something still being copied into the folder waits until it's done. It's off until you choose one, and a network
   drive or NAS can't be one. Hoard looks at it as it starts and every couple of minutes, reading only what's new.
   Something taken out of it is marked **Not in the sync folder any more**, and stays in Local (with its tags and
   its places in sets) until you **Remove from Local**. See [Your own packages](Your-Own-Packages).
