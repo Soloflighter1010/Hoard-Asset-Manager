@@ -49,8 +49,9 @@ dropped on the Library are still imported. A folder you drop isn't added this wa
 ### The Local sync folder
 
 Choose a folder in [Settings](Settings), under **Local sync folder** (5.2.0), and whatever you put in it is added
-here by itself: a folder in it is listed where it is, a file in it is copied in. A file over 100 MB or a folder
-over 1 GB isn't added (Settings says which). It has to be on a drive of this computer: not a network drive or a NAS.
+here by itself: a folder in it is listed where it is, a file in it is copied in. A file over 800 MB, or a folder or
+compressed file (an archive, such as a .zip, or a .unitypackage) over 8 GB, isn't added (Settings says which). A
+file over 100 MB is copied in as a task of its own (in Tasks). It has to be on a drive of this computer: not a network drive or a NAS.
 Take something out of the sync folder and its tile says so; it's only taken out of Local when you choose **Remove
 from Local**.
 

@@ -431,8 +431,9 @@ def add(srv, path: str) -> dict:
     except ValueError as e:
         return {"said": "refused", "name": name, "why": str(e)}
     if folder and folder.is_dir() and p.is_file():
-        if p.stat().st_size > localsync.MAX_FILE:
-            return {"said": "big", "name": name, "mb": localsync.MAX_FILE // (1024 * 1024)}
+        limit = localsync.MAX_COMPRESSED if localsync.compressed(p.name) else localsync.MAX_FILE   # (as the folder's look)
+        if p.stat().st_size > limit:
+            return {"said": "big", "name": name, **localsync.limit_words(limit)}
         out = _copy_new(p, folder)
         srv.start_worker("Look at the Local sync folder", localsync.tick, srv)
         return {"said": "copied", "name": out.name}

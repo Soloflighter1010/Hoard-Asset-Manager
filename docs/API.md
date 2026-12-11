@@ -163,6 +163,7 @@ are JSON objects with an `error` string. See the handler for action-specific fie
 | POST | `/api/vpm/open-folder` | key | yes | — | object |
 | POST | `/api/vpm/organize` | key | yes | — | object |
 | GET | `/api/vpm/packages` | key | no | — | object |
+| POST | `/api/vpm/picture` | key | yes | `path: string`, `image: any` | object |
 | POST | `/api/vpm/preload` | key | yes | — | object |
 | POST | `/api/vpm/presets` | key | yes | — | object |
 | POST | `/api/vpm/preview` | key | no | — | object |
@@ -185,6 +186,7 @@ are JSON objects with an `error` string. See the handler for action-specific fie
 | GET | `/fonts/*` | public | no | — | font/woff2 |
 | GET | `/index.html` | public | no | — | text/html |
 | GET | `/inside/*` | key | no | — | application/octet-stream |
+| GET | `/projectpic/*` | key | no | — | application/octet-stream |
 | GET | `/setcover/*` | key | no | — | application/octet-stream |
 | GET | `/setphoto/*` | key | no | — | application/octet-stream |
 | GET | `/setpic/*` | key | no | — | application/octet-stream |

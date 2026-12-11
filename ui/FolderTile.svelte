@@ -1,7 +1,7 @@
 <script>
   // Issue #424: a folder of projects (projects dropped on each other, #281) drawn as a folder in Hoard's gold, with its
-  // first projects' tiles tucked into it (their initials, in their kinds' colours: ui/FolderArt.svelte), its name and
-  // how many it holds.
+  // first projects' tiles tucked into it (each one's own picture, or its initials in its kind's colour:
+  // ui/FolderArt.svelte), its name and how many it holds.
   // It opens and takes a project dropped on it as the plain tile did: the button keeps what Projects' clicks, Find and
   // drops read from it (data-pj, data-i, data-folder, data-hay). A project dragged over it opens it a little.
   import FolderArt from './FolderArt.svelte';

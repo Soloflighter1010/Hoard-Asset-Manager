@@ -6,19 +6,22 @@ the three programs keep one list. When the key is missing, Hoard writes it whole
 the change), as ALCOM does, so neither program loses a project.
 
 What only Hoard keeps (favourites, when you last opened a project from Hoard, and the products from your library you
-put in it) is in vpm-projects.json in Hoard's own folder.
+put in it) is in vpm-projects.json in Hoard's own folder; a picture you chose for a project's tile is beside it, in
+project-pictures/ (never in the project).
 """
 from __future__ import annotations
 
 from .. import storage
 
 import os
+import re
+import secrets
 import threading
 import time
 from pathlib import Path
 
 from ..paths import data_dir
-from ..safety import DataFileError, clean_text
+from ..safety import DataFileError, chosen_picture, clean_text
 from ..storage import read_document as read_json_file, write_document as write_file_safely
 from . import environment
 from .project import TYPE_NAMES, UNKNOWN, summary
@@ -27,6 +30,8 @@ STATE = "vpm-projects.json"
 MAX_PRELOADED = 500
 MAX_PROJECT_TAGS = 12   # a project's tags (issue #190), and its folder: Hoard's own, never the Creator Companion's
 _lock = storage.metadata_lock
+PICTURES = "project-pictures"
+PICTURE_NAME = re.compile(r"[0-9a-f]{16}\.(?:png|jpg|webp)")   # a project's "picture": new each time it's chosen
 
 
 def _key(path: str) -> str:
@@ -41,14 +46,17 @@ def _state_path() -> Path:
     return data_dir() / STATE
 
 
-def load_state() -> dict:
+def load_state(strict: bool = False) -> dict:
     """Hoard's notes on projects (favourites, folders and tags, what went in from your library, backup choices), or
-    none."""
+    none. strict: notes that are there but can't be read raise (DataFileError, OSError) rather than read as none, for
+    a change that deletes what they don't name (a project's pictures)."""
     try:
         raw = read_json_file(_state_path(), 16 << 20)
     except FileNotFoundError:
         return {"projects": {}}
     except (DataFileError, OSError):
+        if strict:
+            raise
         return {"projects": {}}
     projects = raw.get("projects") if isinstance(raw, dict) else None
     return {**(raw if isinstance(raw, dict) else {}), "projects": projects if isinstance(projects, dict) else {}}
@@ -148,11 +156,79 @@ def organize(path: str, folder=None, tags=None) -> dict:
 
 
 def forget(path: str) -> None:
-    """Forget what Hoard noted about a project (a deleted one): its favourite, what was put in it, ..."""
+    """Forget what Hoard noted about a project (a deleted one): its favourite, what was put in it, its picture, ..."""
     with _lock:
         state = load_state()
         if state["projects"].pop(_key(path), None) is not None:
             save_state(state)
+            _tidy_pictures(state)
+
+
+# ---- a picture for a project's tile, of your choosing
+
+def pictures_dir() -> Path:
+    """Where the pictures chosen for projects' tiles are kept (Hoard's own folder: nothing is written in a project)."""
+    return data_dir() / PICTURES
+
+
+def has_picture(name) -> bool:
+    """Whether a project has this picture now (never one replaced, or left from notes that are gone)."""
+    return any(isinstance(e, dict) and e.get("picture") == name for e in load_state()["projects"].values())
+
+
+def picture_file(name) -> Path | None:
+    """A project's picture (its "picture", as noted), if it's a name Hoard gives one and it's there."""
+    if not (isinstance(name, str) and PICTURE_NAME.fullmatch(name)):
+        return None
+    f = pictures_dir() / name
+    return f if f.is_file() and not f.is_symlink() else None
+
+
+def set_picture(path: str, image) -> str | None:
+    """Your own picture for a project's tile (safety.chosen_picture's image: its kind read from its bytes), or None
+    to take it off; returns its name. Each picture chosen has a new name, so the page never shows an older one it
+    kept. Raises ValueError with a plain explanation."""
+    picture = chosen_picture(image) if image is not None else None
+    with _lock:
+        try:   # (notes that can't be read just now are never saved over, nor their pictures tidied away)
+            state = load_state(strict=True)
+        except (DataFileError, OSError):
+            raise ValueError("Hoard's notes on your projects can't be read just now. Try again in a moment.") from None
+        name = None
+        if picture:
+            data, kind = picture
+            name = f"{secrets.token_hex(8)}.{kind}"
+            pictures_dir().mkdir(parents=True, exist_ok=True)
+            write_file_safely(pictures_dir() / name, data)
+        entry = state["projects"].setdefault(_key(path), {})
+        entry["path"] = path
+        if name:
+            entry["picture"] = name
+        else:
+            entry.pop("picture", None)
+        try:
+            save_state(state)
+        except BaseException:
+            if name:   # (not kept: no file left that nothing names)
+                (pictures_dir() / name).unlink(missing_ok=True)
+            raise
+        _tidy_pictures(state)
+    return name
+
+
+def _tidy_pictures(state: dict) -> None:
+    """Delete the pictures no project has any more (replaced, taken off, or their project deleted)."""
+    keep = {e.get("picture") for e in state["projects"].values() if isinstance(e, dict)}
+    try:
+        found = list(pictures_dir().iterdir()) if pictures_dir().is_dir() else []
+    except OSError:
+        return
+    for f in found:
+        if f.name not in keep and PICTURE_NAME.fullmatch(f.name) and f.is_file() and not f.is_symlink():
+            try:
+                f.unlink()
+            except OSError:
+                pass
 
 
 def add_preloaded(path: str, items: list[dict]) -> None:
@@ -229,6 +305,7 @@ def projects(progress=None) -> list[dict]:
             "git": info["exists"] and os.path.exists(os.path.join(path, ".git")),   # (its own repository: issue #296)
             "folder": clean_text(mine.get("folder") if isinstance(mine.get("folder"), str) else "", 60) or None,   # (#190)
             "tags": [t for t in mine.get("tags") or [] if isinstance(t, str)][:MAX_PROJECT_TAGS] if isinstance(mine.get("tags"), list) else [],
+            "picture": mine["picture"] if picture_file(mine.get("picture")) else None,   # (its tile's, as you chose)
         })
     out.sort(key=lambda p: (p["opened"] or 0), reverse=True)
     return out
@@ -364,8 +441,9 @@ def rename(old: str, new: str) -> None:
         state = load_state()
         entry = state["projects"].pop(_key(old), None)
         if entry is not None:
-            state["projects"][_key(new)] = {**entry, "path": new}
+            state["projects"][_key(new)] = {**entry, "path": new}   # (over notes kept for one taken off the list there)
             save_state(state)
+            _tidy_pictures(state)
 
 
 def is_listed(path: str) -> bool:
