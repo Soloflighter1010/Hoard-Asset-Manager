@@ -20,7 +20,7 @@ function readProductPage() {
     jinxxy: /^\/[^/]+\/[^/]+\/?$/.test(path) && !/^\/(my|market|search|login|signup)\b/.test(path),
   }[store] || false;
   // Plain, short text: no control characters, single spaces.
-  const tidy = (s, max = 300) => String(s || "").replace(/[\u0000-\u001f\u007f-\u009f​-‏‪-‮⁠-⁤﻿]/g, " ")
+  const tidy = (s, max = 300) => String(s || "").replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2060-\u2064\ufeff]/g, " ")
     .replace(/\s+/g, " ").trim().slice(0, max);
   // A meta tag's content, by its property or name.
   const meta = n => (document.querySelector(`meta[property="${n}"], meta[name="${n}"]`) || {}).content || "";
