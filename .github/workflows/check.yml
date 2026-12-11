@@ -42,6 +42,11 @@ jobs:
       - name: Install the locked dependencies
         run: |
           python -m pip install --disable-pip-version-check --require-hashes -r requirements.txt
+      # The runner's package lists include Microsoft's repository, which nothing here uses; when it answered 403
+      # (packages.microsoft.com, twice in an hour), apt-get update failed, and the Mono or Playwright step with it.
+      - name: Ubuntu's own package lists only
+        if: matrix.os == 'ubuntu-latest'
+        run: grep -rlsZ packages.microsoft.com /etc/apt/sources.list.d | xargs -0r sudo rm -f
       # (mcs and mono must be there after this, or the C# tests would skip themselves, tests/test_unity.py, not fail)
       - name: C# for the Unity package's tests
         if: matrix.os == 'ubuntu-latest'
@@ -50,6 +55,16 @@ jobs:
           command -v mcs && command -v mono
       - name: A browser for the store-reader tests
         run: python -m playwright install ${{ matrix.os == 'ubuntu-latest' && '--with-deps' || '' }} chromium
+      # Each shard runs its tests twice, with dozens of servers and browsers. Windows holds each closed connection's port
+      # for minutes and lends only 16,384 of them, so a long shard could run out: a page's next request failed with
+      # net::ERR_NO_BUFFER_SPACE (WSAENOBUFS), a few times a week (test_wishlists, test_dialogs). Hoard itself keeps its
+      # connections open (server.py, HTTP/1.1); the runner gets the whole range here.
+      - name: Ports enough for the tests (Windows)
+        if: runner.os == 'Windows'
+        run: |
+          netsh int ipv4 set dynamicport tcp start=10000 num=55535
+          netsh int ipv6 set dynamicport tcp start=10000 num=55535
+          netsh int ipv4 show dynamicport tcp
       - name: Tests
         run: python scripts/test_suite.py --shard ${{ matrix.shard }}/6 --seed ${{ github.run_number }} --repeat 2 --summary test-results/${{ matrix.os }}-${{ matrix.shard }}.json
       - name: Keep test results and timings
@@ -108,6 +123,7 @@ jobs:
       - name: What Tauri and Nuitka need on Linux
         if: runner.os == 'Linux'
         run: |
+          grep -rlsZ packages.microsoft.com /etc/apt/sources.list.d | xargs -0r sudo rm -f   # (Microsoft's repository: unused here; its 403s stopped apt-get update)
           sudo apt-get update -qq
           sudo apt-get install -y -qq libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf ccache
       - name: Install the locked dependencies and Nuitka (every file hash-checked)
