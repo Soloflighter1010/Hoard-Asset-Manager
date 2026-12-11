@@ -740,3 +740,21 @@ html[data-app-view="downloads"] [data-app-view="library"] { display: none !impor
 /* a new deal on a wishlist or a set: found cheaper in the last week (issue #472), with the deals first */
 .deal-new { display: inline-block; padding: 0 7px; border-radius: 999px; background: var(--gold); color: var(--gold-ink);
   font: 800 11px/18px var(--body); letter-spacing: .02em; vertical-align: middle; }
+
+/* ---- Neon Circuit (hoard/themes.py, SHAPED): a city's neon after dark, of Hoard's own making, in shapes as well as
+   colours, while it's the theme (html's data-look). Corners cut, not rounded (corner-shape: where a web view can't,
+   they stay round, as every other theme's), the tabs along the top in capitals, a thin glow on what's yours to press
+   and on what's chosen, and a screen's lines, faint, over the page: gone with the coloured glow (Settings,
+   Accessibility), when your computer asks for more contrast, and on paper. Nothing moves, and the colours' promises
+   hold (tests/test_themes.py): the lines are too faint to change a contrast. */
+:root[data-look="neon"] :is(button, a.ghost, input, select, textarea, .art, .d-art, .pj-tile-art, .pj-d-art, .win,
+  .detail, .pj-detail, .side, .foot, .chip, .tagpill, .toast, .selmenu, dialog, .settile, .problem-mark, .deal-new,
+  .tile-tags span, .pj-last, .link-mark) { corner-shape: bevel; }
+:root[data-look="neon"] .apptabs :is(a, button) { text-transform: uppercase; letter-spacing: .08em; font-size: .92em; }
+:root[data-look="neon"] :is(h1, h2.title) { letter-spacing: .02em; }
+:root[data-look="neon"] .primary { box-shadow: 0 0 0 1px var(--gold), 0 0 14px color-mix(in srgb, var(--gold) 35%, transparent); }
+:root[data-look="neon"] .grid .slot:hover .art,
+:root[data-look="neon"] .pj-tile:hover .pj-tile-art { box-shadow: 0 0 0 1px var(--seam), 0 0 12px color-mix(in srgb, var(--gold) 22%, transparent); }
+:root[data-look="neon"] body:not(.no-glow)::after { content: ""; position: fixed; inset: 0; z-index: 1000; pointer-events: none;   /* (the text's colour, faint: light lines by night, dark by day) */
+  background: repeating-linear-gradient(to bottom, color-mix(in srgb, var(--bone) 2.5%, transparent) 0 1px, transparent 1px 4px); }
+@media print, (prefers-contrast: more) { :root[data-look="neon"] body::after { display: none; } }

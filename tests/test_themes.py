@@ -49,7 +49,7 @@ class EveryTheme(IsolatedTestCase):
 
     def test_complete(self):
         self.assertIn(themes.DEFAULT, themes.THEMES)
-        self.assertEqual(len(themes.THEMES), 13)
+        self.assertEqual(len(themes.THEMES), 14)
         for name, t in LOOKS.items():
             for mode in ("dark", "light"):
                 self.assertEqual(set(t[mode]), set(themes.KEYS), f"{name} {mode}")
@@ -98,6 +98,23 @@ class EveryTheme(IsolatedTestCase):
                     for ground in (mix(g, c["cave"], backdrop) for g in glows):
                         for fg in ("bone", "dust", "gold-text", "warn"):
                             self.assertGreaterEqual(contrast(c[fg], ground), 4.5, f"{name} ({mode}): {fg} over the glow")
+
+    def test_a_theme_with_shapes_of_its_own(self):
+        """Neon Circuit (themes.SHAPED) has shapes of its own as well as colours (looks.css's [data-look]): the page is
+        marked with it while it's the theme, from its first moment, and told so when it changes; any other theme's page
+        isn't marked."""
+        self.assertEqual(themes.SHAPED, {"neon"})
+        def html_tag(theme):
+            page = server.page_source("library.html", {"display": {"theme": theme}}).decode("utf-8")
+            return re.search(r"<html[^>]*>", page).group(0)
+        self.assertIn('data-look="neon"', html_tag("neon"))
+        for other in ("hoard", "synthwave", "contrast"):
+            self.assertNotIn("data-look", html_tag(other))
+        self.assertTrue(server.display_settings({"display": {"theme": "neon"}})["shaped"])
+        self.assertFalse(server.display_settings({"display": {"theme": "synthwave"}})["shaped"])
+        looks = (REPO / "hoard" / "web" / "looks.css").read_text("utf-8")
+        self.assertIn(':root[data-look="neon"]', looks)
+        self.assertNotRegex(looks.split(':root[data-look="neon"]', 1)[1], r"animation|transition", "nothing moves")
 
     def test_stores_stay_stores(self):
         """Each store's colour shows on the page (3:1, as a line or a dot) and isn't taken for the accent."""
