@@ -3924,9 +3924,10 @@ function pjDetail(p) {
       `<button class="ghost sm" data-pj="tagadd">${esc(tr("Add"))}</button></div>` +
     `<div class="pj-d-about">${pjAboutHTML(p)}</div></aside>`;
 }
-// The address of the picture you chose for a project's tile (hoard/vpm/listing.py keeps it), or "": none for one that
-// couldn't be shown this time (PJ_NO_PICTURE), so it isn't asked for again at each drawing.
+// The pictures that couldn't be shown this time, so they aren't asked for again at each drawing.
 const PJ_NO_PICTURE = new Set();
+// The address of the picture you chose for a project's tile (hoard/vpm/listing.py keeps it), or "" for none (or one
+// in PJ_NO_PICTURE).
 const pjPictureUrl = p => p.picture && !PJ_NO_PICTURE.has(p.picture) ? keyed("/projectpic/" + encodeURIComponent(p.picture)) : "";
 // Keep a picture (a file chosen, dropped or pasted: made smaller first) for a project's tile, or take it off (null):
 // in its turn with Projects' other changes (one at a time, as a rename's is), and the list drawn again.
