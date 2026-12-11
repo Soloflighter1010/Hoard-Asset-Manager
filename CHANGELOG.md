@@ -1,5 +1,105 @@
 # Changelog
 
+## 5.3.2
+
+Hoard 5.3.2 takes away a note that didn't belong. Everything else is as in 5.3.1.
+
+- **No more "the last Hoard built this way" note.** The note under the bar about Hoard being built a new way (with
+  Tauri and Nuitka), and uninstalling this one first, was meant only for the last Hoard built the old way (5.2.0
+  beta 5). Every installed copy of the new Hoard showed it too, though it's built the new way already. It doesn't
+  now, and there's nothing to uninstall: your Hoard updates as it is.
+
+## 5.3.1
+
+Hoard 5.3.1 fixes the layout of Projects when your projects are in folders. Everything else is as in 5.3.0.
+
+### Projects
+
+- **The list is beside the folders again.** 5.3.0 put Projects' folders in a sidebar at the list's left (#437), but
+  with any folder made, the list (or the tiles) and a project's details started below the sidebar's last folder and
+  well to its right, leaving a wide empty space. The list's new frame shared its name with a project row's own part,
+  whose layout it took. It has a name of its own now: the list and the details start level with the sidebar, beside
+  it, as tiles too, and a narrow window still shows the folders above the list.
+
+## 5.3.0
+
+Hoard 5.3.0 adds **At a glance** to Disk space, folders in Local, Mix and match by product type, notifications that
+say what happened, two new seasonal themes, and a steadier window on Linux. Hoard's logo is now the stores it reads,
+without Jinxxy's box.
+
+### Disk space
+
+- **At a glance**, above Disk space's downloads (#447):
+  - **What takes the room**, by file type, store or creator. Each file type has a colour of its own, the same
+    wherever it ranks.
+  - **Each drive**, with Hoard's share of it.
+  - **What could be freed**: the same file kept twice, products from more than one store, downloads in no Unity
+    project, and archived products. Each has **Show them**.
+  - **How it grew.**
+
+  Every chart has its figures in a table under it, and **Hide** folds it all away. It's drawn in Svelte, with charts
+  of Hoard's own and Bits UI's tabs (#465). See [Downloads](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/Downloads).
+
+### Library, Local and Downloads
+
+- **Folders in Local**, as Projects has (#479).
+- **Drop files on Hoard's window** to add them to Local (#456).
+- **Delete one downloaded file**, not only the whole download (#445).
+- **About how long a sync or refresh has left** (#475). Short tasks show as done when they are, and do less (#476).
+- **A sync stops reading a store that stops answering**, and keeps what it read before (#474). **Add products by
+  link** keeps what it read when one page fails (#478).
+- **18+:** the words that mark a product 18+ come from a list chosen from LDNOOBW (#449). **Hidden** can bring in all
+  18+ products at once (#450).
+
+### Projects
+
+- **Add a folder of Unity projects** at once (#477).
+- **Folders in a sidebar** at the list's left (#437).
+- A product's packages you opened stay open as Projects is drawn again.
+
+### Sets and wishlists
+
+- **New deals first**, on wishlists and sets (#472).
+- **Sets' and wishlists' pictures are kept for offline use** (#471).
+- **Importing a set** shows how it's going, in a card (#470).
+- **Copy a message to share a set**, with its name and when its link stops working: Discord's timestamps for
+  Discord, and a written-out date for anything else (#467).
+- Shared sets keep the **prices when shared**, and can **show product tags** (#468, #469).
+
+### Mix and match
+
+- **Picks by product type** (#440): an avatar, then one piece of Clothing, one Hair and one Accessory to go with it,
+  each sharing a tag with the avatar if you choose.
+
+### Notifications
+
+- **Titles that say what happened** (#457), and Discord's price drops at a glance, with the product's picture.
+- **Notifications on this device** (Windows, macOS and Linux), with no other address needed.
+- **Counts only**, for lock screens and shared places, and samples to try each one.
+
+### How Hoard looks
+
+- **Spring Hoard** and **Summer Hoard**, new seasonal themes. **Spooky Hoard** is **Fall Hoard** until October
+  (#441).
+- **On/off settings are switches**, as Features' are (#480). The setup assistant has presets for its features (#439).
+- **Hoard's logo** is the stores Hoard reads: Gumroad and Payhip under the gold box, then Booth, itch.io and Projects.
+  Jinxxy's box left with Jinxxy's support. The apps' icons, the installer, the banners and the website are drawn
+  again.
+
+### Linux
+
+- **The window draws without the graphics card once its page crashes** (#473). Some graphics drivers froze the
+  AppImage's window on scrolling, then crashed its page. Hoard now loads the page again without the card, and keeps
+  drawing that way on later starts. Start Hoard with `HOARD_PLAIN_DRAWING=0` to try the card again. Hoard's log says
+  what the window draws with: WebKitGTK's version, the session and the graphics drivers. See
+  [Troubleshooting](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/Troubleshooting).
+
+### Website
+
+- The download buttons link to their files again, and Linux offers the AppImage, the .deb and the Flatpak (#464).
+- **Try Hoard** (the demo in your browser): its own link preview, the look you choose in every view, a shared set's
+  pictures, **Start over**, the tour, and **Convert prices to** (#458 to #463).
+
 ## 5.2.2
 
 Hoard 5.2.2 fixes 5.2.1 taking your Jinxxy products off your library list the next time it started, and can bring

@@ -10,11 +10,12 @@ PRODUCTS_FOLDER holds each product's picture (PNG, JPEG, WebP or GIF) and produc
 
 "store" is booth, gumroad, jinxxy, payhip or itch; "url" and "tags" are optional. Without products.json, every
 picture in the folder is a product named after its file, from Booth. A Jinxxy product is shown as Hoard shows one from
-5.2.1, kept and managed by hand: Hoard reads nothing from Jinxxy. A product whose picture isn't there is
+5.2.1, kept and managed by hand: Hoard reads nothing from Jinxxy. With none, Jinxxy is turned off (Settings), as for
+anyone who doesn't use it, so Stores doesn't show it. A product whose picture isn't there is
 skipped. scripts/export_screenshot_products.py makes this folder from your own Hoard library. A product can also be
 on a wishlist instead of in the library: "wishlist": {"list": "Loved items", "price": ["¥2,500", 2500, "JPY"],
-"was": ["¥3,000", 3000, "JPY"]} ("was" optional: an older, higher price, so it shows as cheaper now). Tags named in
-KINDS get that kind (avatar, clothing...), which Mix and match picks from.
+"was": ["¥3,000", 3000, "JPY"]} ("was" optional: an older, higher price, so it shows as cheaper now). A tag named in
+KINDS makes its product that type (avatar, clothing...), which Mix and match picks by.
 
 Hoard runs on a made-up data folder of its own (never yours): those products are your library, most of them
 downloaded, with a Local item, sets and wishlists of them, two Unity projects (with VRChat's packages, backups, and
@@ -23,8 +24,8 @@ themes, at 1600x950: OUT_FOLDER/<part>-<theme>.png (and .webp, at 1600, 1200 and
 --style takes them in the Treasure or Workbench style (Settings, Appearance), named
 <part>-<style>-<theme>; --themes and --only take fewer of them. --lang takes them in Japanese (ja) or Korean (ko),
 named <part>-<theme>-<lang> (the promo and help videos use them: promo/README.md). --regions names, for some
-parts, things on the page ({"library": {"search": "#q"}}): each one's box (all it draws) is saved beside the
-picture, in <picture>.json ({"search": [x, y, width, height]}), so the videos can point at it in every language; it
+parts, things on the page ({"library": {"search": "#q"}}, or a thing in parts, {"in": a card, "parts": [selectors]}:
+the box round those parts of the first such card): each one's box (all it draws) is saved beside the picture, in <picture>.json ({"search": [x, y, width, height]}), so the videos can point at it in every language; it
 also takes a few pictures for the videos alone: help-booth-library, -stores and -fixed (Booth's sign-in ended, as
 Hoard shows it, and then signed in again), and wishlist-prices and downloads-files, scrolled so what they look at
 closely is whole. Nothing is fetched from the internet: the pictures come from the folder. Paths on the pages are
@@ -58,15 +59,15 @@ from hoard.safety import safe_name  # noqa: E402
 from hoard.vpm import backup, imports, listing, unity  # noqa: E402
 sys.path.insert(0, str(REPO / "scripts"))
 from export_screenshot_products import public_link  # noqa: E402
-from hoard.tags import TagStore, tag_key  # noqa: E402
+from hoard.tags import PRODUCT_TYPES, TagStore, tag_key  # noqa: E402
 
 STORES = ("booth", "gumroad", "jinxxy", "payhip", "itch")
 PICTURES = {".png": "png", ".jpg": "jpg", ".jpeg": "jpg", ".webp": "webp", ".gif": "gif"}
 SIZE = {"width": 1600, "height": 950}
 WIDTHS = (1200, 800)   # the website's smaller copies (srcset), beside the full 1600
 KINDS = {"avatar": "avatar", "world": "world", "gimmick": "gimmick", "textures": "texture", "texture": "texture",
-         "clothing": "clothing", "headphones": "clothing", "eyewear": "clothing", "headwear": "clothing",
-         "wings": "clothing", "accessory": "other", "props": "other"}
+         "clothing": "clothing", "hair": "hair", "headphones": "accessory", "eyewear": "accessory",
+         "headwear": "accessory", "wings": "accessory", "accessory": "accessory", "props": "other"}   # (as Hoard guesses)
 PICTURE_HOST = {"booth": "https://booth.pximg.net/screens/", "gumroad": "https://public-files.gumroad.com/screens/"}
 SETS = (("Photo studio", ("撮影スタジオ", "Mobile Studio", "VRChat Studio Lights", "PIXON400")),   # (name, products: words in their names)
         ("Night world", ("The Deep Dusk", "Moonlit Perch", "ClockCounter", "EDJ")),
@@ -228,12 +229,16 @@ def build(items: list[dict]) -> tuple[Path, dict]:
                 fh.truncate(size)   # sparse: the size shows, nothing is written
             rec["files"][f"f{k}"] = {"path": fname, "size": size}
         man.save()
-    for tag in {t for p in items if not p.get("wishlist") for t in p.get("tags") or ()}:   # what each tag is about
-        if tag in KINDS:
-            tags.change({"action": "type", "name": tag, "type": KINDS[tag]})
+    for p in items:   # what each product is, from its tags (#440: tags have no kinds, a product has a type)
+        kinds = {KINDS[t] for t in p.get("tags") or () if t in KINDS}
+        kind = next((k for k in PRODUCT_TYPES if k in kinds and k != "other"), None)   # (an avatar first; other: Hoard's guess)
+        if kind and not p.get("wishlist"):
+            tags.change({"action": "set-type", "keys": [tag_key(p["store"], p["name"])], "type": kind})
     spots = re.findall(r'\{ id: "([a-z0-9-]+)", at:', (REPO / "hoard" / "web" / "shared.js").read_text("utf-8"))
     cfg = {**config.load_config(), "root": str(root), "setup_done": True,
            "ui": {"toured": True, "spots_seen": spots}}   # (the "new here" notes: the pictures outlast them)
+    if not any(p["store"] == "jinxxy" for p in items):   # a store you don't use, off (Stores and the tabs hide it)
+        cfg["jinxxy"] = {**cfg["jinxxy"], "enabled": False}
     own = WORK / "My Texture Set"   # your own: a texture set, copied into Local (with Hoard's own placeholder picture)
     (own / "Textures").mkdir(parents=True)
     (own / "My Texture Set.unitypackage").write_bytes(texture_package())
@@ -334,11 +339,23 @@ REGION_BOXES = """sels => {
     walk(el, clip);
     return u && [Math.floor(u[0]), Math.floor(u[1]), Math.ceil(u[2]) - Math.floor(u[0]), Math.ceil(u[3]) - Math.floor(u[1])];
   };
-  return Object.fromEntries(Object.entries(sels).map(([k, sel]) => {
-    const el = [...document.querySelectorAll(sel)].find(shows);
-    return [k, el ? box(el) : null];
-  }));
-}"""   # --regions: where each named thing is on the page, the first one that shows
+  const first = (sel, root = document) => [...root.querySelectorAll(sel)].find(shows);
+  // a thing in parts ({in: a card, parts: [its price, the badge under it...]}): the box round the parts of the first
+  // card that shows, each looked for in that card alone (never one card's price and another's badge); a part it
+  // hasn't is a gap, said with the others
+  const gaps = [];
+  const whole = (k, sel) => {
+    if (typeof sel === "string") { const el = first(sel); return el ? box(el) : null; }
+    const card = first(sel.in);
+    if (!card) return null;
+    const got = sel.parts.map(s => { const el = first(s, card), b = el && box(el); if (!b) gaps.push(`${k} (${s})`); return b; })
+      .filter(Boolean).map(g => [g[0], g[1], g[0] + g[2], g[1] + g[3]]);
+    if (!got.length) return null;
+    const [l, t, r, b] = got.reduce((u, v) => [Math.min(u[0], v[0]), Math.min(u[1], v[1]), Math.max(u[2], v[2]), Math.max(u[3], v[3])]);
+    return [l, t, r - l, b - t];
+  };
+  return { boxes: Object.fromEntries(Object.entries(sels).map(([k, sel]) => [k, whole(k, sel)])), gaps };
+}"""   # --regions: where each named thing is on the page (the first one that shows), and the parts it didn't find
 
 
 BRING_INTO_VIEW = """sel => {
@@ -620,8 +637,9 @@ def shoot(items: list[dict], out: Path, style: str = "standard", themes=("dark",
                 pg.screenshot(path=str(path))
                 shots.append(path)
                 if regions and name in regions:
-                    boxes = pg.evaluate(REGION_BOXES, regions[name])
-                    missing = [k for k, v in boxes.items() if v is None]
+                    found = pg.evaluate(REGION_BOXES, regions[name])
+                    boxes = found["boxes"]
+                    missing = [k for k, v in boxes.items() if v is None] + found["gaps"]
                     if missing:
                         print(f"{path.name}: nothing shows for {', '.join(missing)}")
                     path.with_suffix(".json").write_text(json.dumps(boxes, indent=1), "utf-8")
@@ -712,8 +730,8 @@ def shoot(items: list[dict], out: Path, style: str = "standard", themes=("dark",
             snap("wishlist", 1200)
             video_snap("wishlist-prices", ".slot:has(.price.down)")
             click("[data-setx=back]", "[data-setopen]")
-            page.evaluate("MIX.fit = false")   # (the sample's clothes aren't tagged for its avatar)
             click("[data-setx=mix]", "dialog.mixdlg")
+            page.locator("#mixFit").uncheck()   # (the sample's clothes aren't tagged for its avatar: picked again)
             snap("mix", 900)
             page.keyboard.press("Escape")
             page.goto(srv.url + "downloads")

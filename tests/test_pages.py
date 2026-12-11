@@ -667,6 +667,50 @@ class AccessKey(IsolatedTestCase):
         self.assertEqual(refused + refused2, [])
         page.close()
 
+    def test_when_the_news_comes(self):
+        """Issue #457: Settings' When the news comes (ui/NotifyWhen.svelte): this device and each address, right away,
+        in the daily digest or not at all, each saved at once; the digest's time, once one has it; and which of the
+        wishlists' price drops are news."""
+        from hoard import alerts
+        hook = "json://example.com/hook"
+        self.addCleanup(self.srv.cfg.update, {"notify_delivery": {}, "notify_digest_at": "09:00", "price_rule": "any", "price_min_pct": 10})
+        self.addCleanup(setattr, self.srv, "can_notify", False)
+        saved = lambda: page.expect_response(lambda r: r.url.endswith("/api/settings") and r.request.method == "POST")  # noqa: E731
+        kept = [alerts.describe(hook)]   # (an address kept, as Settings knows it: no keyring needed)
+        with mock.patch.object(server, "save_config"), mock.patch.object(alerts, "available", lambda: True), \
+                mock.patch.object(alerts, "described", lambda cfg: kept):
+            self.srv.can_notify = True
+            page, refused = self.open(self.srv.entry_url())
+            page.get_by_text("Rusk").first.wait_for()
+            menu(page, "#settingsBtn")
+            box = page.locator("#notifyWhen")
+            box.locator("[data-notify-when]").first.wait_for()
+            hook_id = alerts.address_id(hook)
+            self.assertEqual(box.locator("[data-notify-when]").evaluate_all("s => s.map(x => [x.dataset.notifyWhen, x.value])"),
+                             [["device", "immediate"], [hook_id, "immediate"]], "this device, then each address")
+            self.assertEqual(box.locator("#notifyDigestAt").count(), 0, "none has the digest: no time to choose")
+            with saved():
+                box.locator(f"[data-notify-when='{hook_id}']").select_option("digest")
+            self.assertEqual(self.srv.cfg["notify_delivery"], {"device": "immediate", hook_id: "digest"})
+            box.get_by_text("Nothing is waiting for it.").wait_for()
+            with saved():
+                box.locator("#notifyDigestAt").fill("18:30")
+            self.assertEqual(self.srv.cfg["notify_digest_at"], "18:30")
+            with saved():
+                box.locator("input[name=priceRule][value=target]").check()
+            self.assertEqual(self.srv.cfg["price_rule"], "target")
+            with saved():
+                box.locator("#priceMinPct").fill("25")
+                box.locator("#priceMinPct").press("Tab")
+            self.assertEqual((self.srv.cfg["price_rule"], self.srv.cfg["price_min_pct"]), ("min", 25), "a share typed: that rule")
+            self.assertTrue(box.locator("input[name=priceRule][value=min]").is_checked())
+            page.evaluate("drawNotifyWhen()")   # (drawn again, as Settings is each time it opens: from what's kept)
+            self.assertEqual(box.locator(f"[data-notify-when='{hook_id}']").input_value(), "digest")
+            self.assertEqual((box.locator("#notifyDigestAt").input_value(), box.locator("#priceMinPct").input_value()), ("18:30", "25"))
+            self.assertTrue(box.locator("input[name=priceRule][value=min]").is_checked())
+        self.assertEqual(refused, [])
+        page.close()
+
     def test_each_view_has_its_icon(self):
         """Issue #448: the filters' views (Library, Archive...; Downloads, Asset updates, Disk space...) were words only:
         each has its icon before it, from Hoard's own set, on both pages, and is chosen as before."""
@@ -1999,9 +2043,11 @@ class CopiesAndActions(IsolatedTestCase):
 
 
     def after(self, page, seen, before, dialog="#pickDialog"):
-        """The job the page started once its dialog closed (asked for just after it closes, so waited for)."""
+        """The job the page started once its dialog closed (asked for just after it closes, so waited for: up to 30
+        seconds, as long as Playwright waits for anything else; the server notes the files chosen before it starts
+        the job, which took more than the 5 seconds this used to allow on a busy Windows runner)."""
         page.wait_for_function(f"() => !document.querySelector('{dialog}').open")
-        for _ in range(100):
+        for _ in range(600):
             if len(seen) > before:
                 return seen[-1]
             page.wait_for_timeout(50)

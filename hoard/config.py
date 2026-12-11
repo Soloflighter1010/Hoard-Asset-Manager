@@ -38,6 +38,12 @@ DEFAULT_CONFIG = {
     "notify_found": True,       # a notification from your system when the routine check finds something to download
     "apprise_events": [],       # what's sent through Apprise (issue #230); its addresses are kept as API keys are
     "notify_counts_only": False,   # notifications say how many alone: no names, prices, links or pictures (issue #457)
+    "notify_delivery": {},      # issue #457: when each place gets the news ("device", or an address's id): "immediate",
+                                # "digest" (once a day, at notify_digest_at) or "off"; one not named: right away
+    "notify_digest_at": "09:00",   # the daily digest's time, on this computer's clock
+    "price_rule": "any",        # a wishlist's price drops that are news: "any", "min" (by price_min_pct or more) or
+                                # "target" (only those that reach the target price you set on a product)
+    "price_min_pct": 10,        # "min": how much cheaper, in percent
     "close_to_taskbar": True,   # closing Hoard's window minimizes it to the taskbar (the Dock), and Hoard carries on
     "auto_sync_hours": 0,          # while Hoard is open, sync by itself this often (0 = only when you choose Sync)
     "new_days": 7,                 # how long something that just appeared in your library is marked New (0 = never)

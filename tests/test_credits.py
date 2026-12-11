@@ -40,10 +40,16 @@ class Acknowledgements(IsolatedTestCase):
         credited = {i["npm"] for i in credits.items() if i.get("npm")}
         self.assertEqual(pinned - credited, set(), "add these to hoard/credits.json, with \"npm\"")
         self.assertEqual(credited - pinned, set(), "credited but no longer used")
+        shipped = (REPO / "hoard" / "web" / "ui.LICENSE.txt").read_text("utf-8")
         for i in credits.items():
             if i.get("npm"):
                 version = lock["packages"][f"node_modules/{i['npm']}"]
-                self.assertEqual(i["license"], version.get("license"), i["name"])
+                if version.get("license"):
+                    self.assertEqual(i["license"], version.get("license"), i["name"])
+                else:   # (svelte-toolbelt's package.json names none: its license file, shipped beside the bundle, does)
+                    self.assertEqual(i["text"], "hoard/web/ui.LICENSE.txt", i["name"])
+                    text = shipped.split(f"\n{i['npm']}\n", 1)[1]
+                    self.assertTrue(text.startswith(f"{i['license']} License"), i["name"])
 
     def test_what_the_svelte_bundle_holds_is_credited_as_shipped(self):
         """The npm packages built into hoard/web/ui.generated.js ship with every copy of Hoard: each is credited

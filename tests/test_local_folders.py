@@ -3,6 +3,7 @@ taken out again. A folder is only a name a product keeps: its files, copied in o
 taking a folder away leaves what's in it in Local, and it all lasts across restarts and is found by search."""
 from __future__ import annotations
 
+import base64
 import http.client
 import json
 import os
@@ -177,6 +178,92 @@ class OnThePage(IsolatedTestCase):
             side.wait_for(state="hidden")
             self.assertEqual(page.locator("#grid .slot").count(), 2)
             self.assertEqual({r.get("group") for r in Folders.records(self).values()}, {None})
+            self.assertEqual(errors, [])
+            browser.close()
+
+    def test_folder_tiles_in_all_of_local(self):
+        """All of Local shown, each folder is a tile at the start of the grid, as Projects' are, with what's in it inside it
+        and only the rest loose beside it: chosen, it opens; a product dropped on it goes in it; its right-click is the
+        folder's; Select all takes only the products shown; a search shows the products again."""
+        Folders.setUp(self)
+        (self.root / Folders.index(self)["Skins"]["thumb"]).write_bytes(base64.b64decode(   # (its picture, one that draws)
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg=="))
+        (self.base / "Bag.unitypackage").write_bytes(b"bag")
+        local.add(self.cfg, self.root, str(self.base / "Bag.unitypackage"), copy=True)
+        self.assertEqual(local.set_group(self.root, self.folders, "Textures"), 2)
+        env = mock.patch.dict(os.environ, {"HOARD_DATA_DIR": str(self.base / "data")})
+        env.start()
+        self.addCleanup(env.stop)
+        srv = server.AppServer(("127.0.0.1", 0), {**self.cfg, "setup_done": True, "ui": {"toured": True}}, lan=False)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        self.addCleanup(srv.server_close)
+        self.addCleanup(srv.shutdown)
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch()
+            page = browser.new_page(viewport={"width": 1280, "height": 900})
+            errors = []
+            page.on("pageerror", lambda e: errors.append(str(e)))
+            page.goto(srv.entry_url().replace("/#", "/downloads#store=Local&"))
+            tile = page.locator("#grid .lf-tile[data-lgroup='Textures']")
+            tile.wait_for()
+            self.assertEqual(tile.get_attribute("aria-label"), "Folder Textures, 2 products")
+            self.assertIn("2", tile.locator(".cr").inner_text())
+            self.assertEqual(tile.locator(".papers i").count(), 2, "what's in it tucked into it")
+            self.assertEqual(page.locator("#grid .slot").count(), 1, "only what's in no folder is loose")
+            self.assertTrue(page.locator("#grid .slot", has_text="Bag").is_visible())
+            self.assertTrue(page.evaluate("""() => !!(document.querySelector('#grid .lf-tile').compareDocumentPosition(
+                document.querySelector('#grid .slot')) & Node.DOCUMENT_POSITION_FOLLOWING)"""), "the folders come first")
+            self.assertTrue(page.locator("#empty").is_hidden())
+            # Select all: the products shown, not what's in the folder's tile
+            page.locator("#grid .slot", has_text="Bag").click(modifiers=["Control"])
+            page.keyboard.press("Control+a")
+            self.assertEqual(page.evaluate("() => sel.ids.size"), 1)
+            page.evaluate("() => clearSelection()")
+            # its right-click is the folder's, not a product's
+            tile.click(button="right")
+            page.get_by_text("Rename folder...").wait_for()
+            self.assertEqual(page.get_by_text("Take what's in it out").count(), 1)
+            page.keyboard.press("Escape")
+            # a product dropped on it goes in it, and is no longer chosen (it's out of sight)
+            page.locator("#grid .slot", has_text="Bag").click(modifiers=["Control"])
+            page.locator("#grid .slot", has_text="Bag").drag_to(tile)
+            page.wait_for_function("() => !document.querySelector('#grid .slot')")
+            self.assertEqual(tile.get_attribute("aria-label"), "Folder Textures, 3 products")
+            self.assertEqual({r.get("group") for r in Folders.records(self).values()}, {"Textures"})
+            self.assertEqual(page.evaluate("() => sel.ids.size"), 0)
+            # a product chosen that's in a folder is shown, so the folders aren't tiles while it is
+            page.fill("#q", "skins")
+            page.locator("#grid .slot", has_text="Skins").click(modifiers=["Control"])
+            page.fill("#q", "")
+            page.wait_for_function("() => document.querySelectorAll('#grid .slot').length === 3")
+            self.assertEqual(page.locator("#grid .lf-tile").count(), 0)
+            page.click("#bulkDone")
+            tile.wait_for()
+            # an 18+ picture in it is blurred as on its own tile, a still of it too (Pause animations); what's wrong
+            # with what's in it is said on it
+            page.evaluate("""() => { for (const a of DATA.assets) if (a.name === 'Skins') { a.adult = true; a.problems = [{ kind: 'folder' }]; }
+                                     render(); }""")
+            picture = tile.locator(".pic.adult img")
+            picture.wait_for()
+            self.assertIn("blur", picture.evaluate("img => getComputedStyle(img).filter"))
+            self.assertEqual(tile.get_attribute("aria-label"), "Folder Textures, 3 products, problems inside")
+            self.assertIn("problems inside", tile.locator(".cr").inner_text())
+            page.evaluate("() => applyDisplay({ pause_animations: true })")
+            still = tile.locator(".pic.adult canvas.still")
+            still.wait_for()
+            self.assertIn("blur", still.evaluate("c => getComputedStyle(c).filter"))
+            page.evaluate("() => applyDisplay({ pause_animations: false })")
+            # a search shows the products themselves, wherever they are
+            page.fill("#q", "bag")
+            page.locator("#grid .slot", has_text="Bag").wait_for()
+            self.assertEqual(page.locator("#grid .lf-tile").count(), 0)
+            page.fill("#q", "")
+            tile.wait_for()
+            # chosen, it shows only what's in it, as its place in the filters does
+            tile.click()
+            page.wait_for_function("() => location.hash.includes('folder=Textures')")
+            self.assertEqual(page.locator("#grid .slot").count(), 3)
+            self.assertEqual(page.locator("#grid .lf-tile").count(), 0)
             self.assertEqual(errors, [])
             browser.close()
 

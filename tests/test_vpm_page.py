@@ -383,6 +383,30 @@ class ProjectsPanel(IsolatedTestCase):
         self.assertEqual(server.ui_settings({"ui": {"pj_layout": "tiles"}})["pj_layout"], "tiles")
         self.assertNotIn("pj_layout", server.ui_settings({"ui": {"pj_layout": "grid"}}))
 
+    def test_the_folders_sidebar_beside_the_list(self):
+        """Issue #437: the folders in a sidebar at the list's left, with the list (or the tiles) and a project's details
+        beside it from the top: in 5.3.0 the list was pushed under the sidebar and to the right of it, as a project row's
+        own class (.pj-main) put it in a grid area of its own. In a narrow window the sidebar is above the list."""
+        page = self.page
+        pj_folder(page, "Rusk Avatar", "Avatars WIP")
+        side = page.locator("#projectsBody .pj-side")
+        side.wait_for()
+        boxes = lambda: page.evaluate("""() => {   // (the sidebar's box, and the list's beside it)
+          const b = e => { const r = document.querySelector(e).getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; };
+          return [b('#projectsBody .pj-side'), b('#projectsBody .pj-area > div:last-child'),
+                  getComputedStyle(document.querySelector('#projectsBody .pj-area')).gridTemplateColumns.split(' ').length]; }""")  # noqa: E731
+        for layout in ("list", "tiles"):
+            page.click(f"[data-pj=layout][data-v={layout}]")
+            page.locator(".pj-tiles" if layout == "tiles" else "#projectsBody .pj-items .pj-row").first.wait_for()
+            (sl, st, sr, sb), (ml, mt, mr, mb), columns = boxes()
+            self.assertEqual(columns, 2, f"{layout}: the sidebar's column, and the list's")
+            self.assertAlmostEqual(mt, st, delta=2, msg=f"{layout}: the list starts level with the sidebar")
+            self.assertGreater(ml, sr, f"{layout}: beside it, at its right")
+        page.set_viewport_size({"width": 700, "height": 900})
+        page.wait_for_function("() => getComputedStyle(document.querySelector('#projectsBody .pj-area')).gridTemplateColumns.split(' ').length === 1")
+        (sl, st, sr, sb), (ml, mt, mr, mb), _ = boxes()
+        self.assertGreaterEqual(mt, sb, "a narrow window: the sidebar above the list")
+
     def test_whats_new_in_a_project(self):
         """Issue #253: a project's row says how many of its packages have newer versions, and, apart from that, how many
         products from your library in it have updates; its details lead to each."""
@@ -445,7 +469,9 @@ class ProjectsPanel(IsolatedTestCase):
                      1 if typed == "Quest" else 2)   # (saved: one action at a time, as you'd see it)
         bar = page.locator("#projectsBody .pj-folders")
         bar.wait_for()
-        side = lambda: [" ".join(t.split()) for t in bar.locator(".pj-side-item").all_inner_texts()]  # noqa: E731
+        # (each item's name and count, as written: innerText runs them together while the list is drawn again)
+        side = lambda: bar.locator(".pj-side-item").evaluate_all(  # noqa: E731
+            "items => items.map(i => i.querySelector('.nm').textContent.trim() + ' ' + i.querySelector('.n').textContent.trim())")
         self.assertEqual(side(), ["All projects 2", "Avatars WIP 1", "Not in a folder 1"])
         at, items = bar.bounding_box(), page.locator(".pj-items").bounding_box()
         self.assertLess(at["x"] + at["width"], items["x"], "a sidebar at the list's left")

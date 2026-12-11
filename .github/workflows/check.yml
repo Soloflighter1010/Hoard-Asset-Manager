@@ -21,7 +21,9 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest]
         shard: [1, 2, 3, 4, 5, 6]
-    runs-on: ${{ matrix.os }}
+    # ubuntu-latest's tests run on Ubuntu 24.04: ubuntu-latest is now Ubuntu 26.04 on some runners, which has no Mono
+    # (mcs and mono) for the Unity package's C# tests. The checks keep their names (check (ubuntu-latest, n)).
+    runs-on: ${{ matrix.os == 'ubuntu-latest' && 'ubuntu-24.04' || matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -40,9 +42,12 @@ jobs:
       - name: Install the locked dependencies
         run: |
           python -m pip install --disable-pip-version-check --require-hashes -r requirements.txt
+      # (mcs and mono must be there after this, or the C# tests would skip themselves, tests/test_unity.py, not fail)
       - name: C# for the Unity package's tests
         if: matrix.os == 'ubuntu-latest'
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq mono-mcs mono-runtime
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq mono-mcs mono-runtime
+          command -v mcs && command -v mono
       - name: A browser for the store-reader tests
         run: python -m playwright install ${{ matrix.os == 'ubuntu-latest' && '--with-deps' || '' }} chromium
       - name: Tests
@@ -156,7 +161,8 @@ jobs:
         run: |
           npx tauri bundle --verbose --bundles ${{ matrix.bundles }} --config "{\"version\": \"$NUMBERS\"}"
       # Issue #423: the AppImage opened once, then not again. It starts (unpacked: no FUSE here), a second start hands
-      # over to it, and it starts again after its window ends and after its window is killed outright.
+      # over to it, and it starts again after its window ends and after its window is killed outright. Issue #473: its
+      # page crashing leaves Hoard running, drawing without the graphics card from then on.
       - name: The AppImage starts, hands over, and starts again
         if: matrix.name == 'linux-x86_64'
         working-directory: shell
@@ -184,6 +190,15 @@ jobs:
           else
             "${check[@]}"
           fi
+      # (issue #473: a Linux tester tries a pull request's AppImage before it's released)
+      - name: Keep the AppImage, for testers
+        if: matrix.name == 'linux-x86_64'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: hoard-appimage
+          path: shell/target/release/bundle/appimage/*.AppImage
+          retention-days: 14
+          if-no-files-found: error
       - name: Keep the .deb, for the Flatpak
         if: matrix.name == 'linux-x86_64'
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1

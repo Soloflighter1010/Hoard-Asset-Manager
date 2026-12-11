@@ -1,5 +1,6 @@
 """The app's themes (hoard/themes.py): every one keeps the promises the default makes, in both modes, and reaches
 the pages."""
+import itertools
 import math
 import os
 import re
@@ -10,6 +11,8 @@ from pathlib import Path
 
 
 from hoard import server, themes
+
+REPO = Path(__file__).resolve().parent.parent
 
 # Every set of colours a theme can show: the themes, and Fall Hoard, Spooky Hoard's look outside October (issue #441)
 LOOKS = {**themes.THEMES, "fall": themes.FALL}
@@ -78,7 +81,7 @@ class EveryTheme(IsolatedTestCase):
         dark, light = map(int, re.search(r"const strength = light \? (\d+) : (\d+);", (root / "shared.js").read_text("utf-8")).groups()[::-1])
         looks = (root / "looks.css").read_text("utf-8")
         backdrop = int(re.search(r"\.side, \.foot, [^{]+\{\s*background-color: color-mix\(in srgb, var\(--cave\) (\d+)%", looks).group(1)) / 100
-        tiles = looks.split(".slot :is(.nm-t, .nm, .cr)")[1].split("}")[0]
+        tiles = looks.split(":is(.slot, .lf-tile) :is(.nm-t, .nm, .cr)")[1].split("}")[0]   # (a product's tile, and a Local folder's)
         self.assertIn(f"var(--cave) {round(backdrop * 100)}%", tiles, "tiles' names on the same")
         self.assertIn("text-shadow", tiles, "issue #284: a drop shadow, not a box")
         self.assertNotIn("background", tiles)
@@ -105,6 +108,31 @@ class EveryTheme(IsolatedTestCase):
                     self.assertGreaterEqual(contrast(c[s], c["cave"]), 3, f"{name} ({mode}): {s}")
                     if s != "local":   # (Local is your own: gold-like on purpose)
                         self.assertGreaterEqual(distance(c[s], c["gold"]), 20, f"{name} ({mode}): {s} looks like the accent")
+
+    def test_kinds_of_file_set_apart(self):
+        """Each kind of file has its colour in both modes, for every kind the pages name (downloads.js's kindNames).
+        Every two different colours differ by at least 15 (OKLab ΔE × 100), as any two kinds can sit side by side on
+        a chart; each shows on every theme's panels at 2.3:1, as a bar named beside it (ui/kit/README.md)."""
+        names = re.search(r"const kindNames = \(\) => \(\{(.*?)\}\);", (REPO / "hoard/web/downloads.js").read_text("utf-8"), re.S)
+        self.assertEqual(sorted(re.findall(r"(\w+): tr\(", names.group(1))), sorted(themes.KINDS))
+
+        def oklab(h):
+            r, g, b = [(v / 255) / 12.92 if v / 255 <= 0.04045 else ((v / 255 + 0.055) / 1.055) ** 2.4 for v in _rgb(h)]
+            lms = [(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b) ** (1 / 3),
+                   (0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b) ** (1 / 3),
+                   (0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b) ** (1 / 3)]
+            return [sum(k * v for k, v in zip(row, lms)) for row in ((0.2104542553, 0.7936177850, -0.0040720468),
+                    (1.9779984951, -2.4285922050, 0.4505937099), (0.0259040371, 0.7827717662, -0.8086757660))]
+        for mode in ("dark", "light"):
+            colours = themes.KIND_COLOURS[mode]
+            self.assertEqual(set(colours), set(themes.KINDS), mode)
+            self.assertEqual(colours["document"], colours["other"], "Documents share Other files' grey")
+            for a, b in itertools.combinations(sorted(set(colours.values())), 2):
+                self.assertGreaterEqual(100 * math.dist(oklab(a), oklab(b)), 15, f"{mode}: {a} and {b}")
+            for name, t in LOOKS.items():
+                for kind, colour in colours.items():
+                    self.assertGreaterEqual(contrast(colour, t[mode]["ledge"]), 2.3, f"{name} ({mode}): {kind}")
+            self.assertIn(f"--kind-model: {colours['model']}", themes.css("hoard", mode))
 
     def test_the_seasons(self):
         """Issue #441: Spring Hoard and Summer Hoard are themes of their own; Spooky Hoard shows Fall Hoard's autumn

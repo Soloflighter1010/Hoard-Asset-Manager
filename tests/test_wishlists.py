@@ -144,6 +144,58 @@ class NewDeals(IsolatedTestCase):
         self.assertEqual((hat["was"]["amount"], hat["price"]["amount"], hat["dropped"]), (500.0, 300.0, "2026-12-02T10:00:00Z"))
 
 
+class TargetPrices(IsolatedTestCase):
+    """Issue #457: a target price you set on a product on a wishlist, kept in its price's own currency, for products on
+    a wishlist only, never in a set you share; a read that takes it from above its target to it or under says so."""
+
+    def setUp(self):
+        self.store = sets.SetStore(Path(tempfile.mkdtemp()) / "sets.json")
+
+    def read(self, *prices, names=("Fox Hoodie", "Tail Bow")):
+        """The list read with these products at these prices: what was cheaper, by name."""
+        got = self.store.put_wishlists([{"store": "booth", "list": "Loved items",
+                                         "products": [product(n, p) for n, p in zip(names, prices)]}])
+        return {i["name"]: i for i in got["cheaper_items"]}
+
+    def key(self, name):
+        w = self.store.load()["sets"][0]
+        return next(k for k, p in w["products"].items() if p["name"] == name)
+
+    def test_reached_from_above(self):
+        self.read("1,200 JPY", "800 JPY")
+        fox = self.key("Fox Hoodie")
+        for bad in (0, -5, float("nan"), float("inf")):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                self.store.set_target(fox, bad)
+        with self.assertRaises(ValueError):
+            self.store.set_target("booth:not on it", 500)
+        self.store.set_target(fox, 1000)
+        self.assertEqual(self.store.load()["targets"], {fox: {"amount": 1000.0, "currency": "JPY"}}, "in its price's currency")
+        got = self.read("1,100 JPY", "700 JPY")
+        self.assertEqual((got["Fox Hoodie"]["target"], got["Fox Hoodie"]["reached"]), (1000.0, False), "cheaper, not there yet")
+        self.assertNotIn("target", got["Tail Bow"], "none set on it")
+        self.assertTrue(self.read("950 JPY", "700 JPY")["Fox Hoodie"]["reached"])
+        self.assertFalse(self.read("900 JPY", "700 JPY")["Fox Hoodie"]["reached"], "under it already: not reached again")
+        self.assertEqual(self.read("1,000 JPY", "700 JPY"), {}, "dearer: no drop at all")
+        w = self.store.load()["sets"][0]
+        code, _ = sets.share_code(w)
+        self.assertNotIn("target", json.dumps(sets.from_code(code)), "never in a set you share")
+        self.store.set_target(fox, None)
+        self.assertNotIn("targets", self.store.load(), "taken off")
+
+    def test_only_while_its_on_a_wishlist(self):
+        self.read("1,200 JPY", "800 JPY")
+        self.store.set_target(self.key("Tail Bow"), 500)
+        self.read("1,200 JPY", names=("Fox Hoodie",))
+        self.assertNotIn("targets", self.store.load(), "off the wishlist: its target goes too")
+        self.store.put_wishlists([{"store": "booth", "list": "Loved items", "products": [product("Hat", "Sold out")]}])
+        with self.assertRaises(ValueError):   # (no price to set one in)
+            self.store.set_target(self.key("Hat"), 100)
+        self.store.path.write_text(json.dumps({"sets": self.store.load()["sets"], "targets": {
+            self.key("Hat"): {"amount": "cheap", "currency": "JPY"}, "booth:elsewhere": {"amount": 5, "currency": "JPY"}}}), "utf-8")
+        self.assertNotIn("targets", self.store.load(), "a damaged one, or one for a product on no wishlist, is dropped")
+
+
 class JinxxyElsewhere(IsolatedTestCase):
     """A Jinxxy list can send you to a product on a site that isn't one of the stores: it keeps that page as its link,
     instead of showing No store link; one on a store Hoard knows is that store's, as before."""
@@ -487,6 +539,47 @@ class InHoard(IsolatedTestCase):
         self.assertEqual(errors, [])
         w = store.load()["sets"][0]
         self.assertEqual([w["products"][k]["name"] for k in w["items"]], names, "the list's own order is kept")
+
+    def test_a_target_price(self):
+        """Issue #457: Target on a wishlist product's tile: a target price, kept in its price's own currency and shown
+        on the button (in gold once it costs that or less), and taken off by leaving it empty."""
+        from playwright.sync_api import sync_playwright
+        store = sets.SetStore()
+        made = store.put_wishlists([{"store": "booth", "list": "Aims", "products": [product("Fox Hoodie", "1,200 JPY")]}])["sets"][0]["id"]
+        key = next(iter(store.load()["sets"][0]["products"]))
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch()
+            page = browser.new_page(viewport={"width": 1280, "height": 900})
+            errors = []
+            page.on("pageerror", lambda e: errors.append(str(e)))
+            page.goto(self.srv.entry_url())
+            page.wait_for_function("() => localStorage.getItem('hoard-key')")
+            page.goto(self.srv.entry_url().split("/#")[0] + f"/#store=Sets&set={made}")
+            aim = page.locator(".slot.ext", has_text="Fox Hoodie").locator("[data-setx=target]")
+            aim.wait_for()
+            self.assertEqual(aim.inner_text(), "Target")
+
+            def keep(typed, asked=False):
+                aim.click()
+                dlg = page.locator("dialog[open]")
+                dlg.locator("input").fill(typed)
+                with page.expect_response(lambda r: r.url.endswith("/api/sets") and r.request.method == "POST"):
+                    dlg.locator("footer .primary").click()
+                    if asked:   # (at what it costs now or more: asked first, as a slip like 12.345 for 12,345 would be)
+                        page.locator("dialog[open]", has_text="is met already").locator("footer .primary").click()
+                page.locator("dialog[open]").wait_for(state="detached")
+            keep("1,000")
+            self.assertEqual(store.load()["targets"], {key: {"amount": 1000.0, "currency": "JPY"}}, "in its price's currency")
+            page.locator(".ext-target.set").wait_for()
+            self.assertIn("1,000", aim.inner_text())
+            self.assertEqual(page.locator(".ext-target.met").count(), 0, "it costs more than that")
+            keep("1500", asked=True)
+            page.locator(".ext-target.met").wait_for()   # (it costs that or less now)
+            keep("")
+            page.locator(".ext-target:not(.set)").wait_for()
+            self.assertNotIn("targets", store.load(), "empty: taken off")
+            browser.close()
+        self.assertEqual(errors, [])
 
     def test_import_and_show(self):
         got = self.api("/api/wishlists/import", {"files": [{"filename": n, "content": c} for n, c in saved("booth.html", "gumroad.html")]

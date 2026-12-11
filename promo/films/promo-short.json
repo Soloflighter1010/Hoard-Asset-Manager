@@ -15,19 +15,19 @@
   "text": {
    "en": {
     "title": [
-     "5 stores.",
+     "4 stores.",
      "1 library."
     ]
    },
    "ja": {
     "title": [
-     "5つのストアが、",
+     "4つのストアが、",
      "ひとつに。"
     ]
    },
    "ko": {
     "title": [
-     "스토어 5곳이",
+     "스토어 4곳이",
      "하나로."
     ]
    }
@@ -39,7 +39,7 @@
    "bars": 5,
    "text": {
     "en": {
-     "stores": "Five stores,",
+     "stores": "Four stores,",
      "projects": "your Unity projects,",
      "local": "and your own files.",
      "chip": "Your own files",
@@ -48,7 +48,7 @@
      "tagline": "One library for everything you own."
     },
     "ja": {
-     "stores": "5つのストア、",
+     "stores": "4つのストア、",
      "projects": "Unityのプロジェクト、",
      "local": "そして自分のファイル。",
      "chip": "自分のファイル",
@@ -57,7 +57,7 @@
      "tagline": "持っているものすべてを、ひとつのライブラリに。"
     },
     "ko": {
-     "stores": "다섯 개의 스토어,",
+     "stores": "네 개의 스토어,",
      "projects": "Unity 프로젝트,",
      "local": "그리고 내 파일까지.",
      "chip": "내 파일",
@@ -219,17 +219,17 @@
     "en": {
      "line": "Free and open source.",
      "platforms": "Windows · macOS · Linux",
-     "fine": "Products shown are from the maintainer's own library, pictured by their creators: hoard.furryup.link/credits.html\nNot affiliated with VRChat, Booth, Gumroad, Jinxxy, Payhip or itch.io."
+     "fine": "Products shown are from the maintainer's own library, pictured by their creators: hoard.furryup.link/credits.html\nNot affiliated with VRChat, Booth, Gumroad, Payhip or itch.io."
     },
     "ja": {
      "line": "無料でオープンソース。",
      "platforms": "Windows · macOS · Linux",
-     "fine": "紹介している商品はメンテナー自身のライブラリのもので、画像は各作者のものです: hoard.furryup.link/credits.html\nVRChat、Booth、Gumroad、Jinxxy、Payhip、itch.ioとは関係ありません。"
+     "fine": "紹介している商品はメンテナー自身のライブラリのもので、画像は各作者のものです: hoard.furryup.link/credits.html\nVRChat、Booth、Gumroad、Payhip、itch.ioとは関係ありません。"
     },
     "ko": {
      "line": "무료이고 오픈 소스예요.",
      "platforms": "Windows · macOS · Linux",
-     "fine": "보여 드린 상품은 관리자 본인의 라이브러리에 있는 것이고, 이미지는 각 제작자의 것이에요: hoard.furryup.link/credits.html\nVRChat, Booth, Gumroad, Jinxxy, Payhip, itch.io와는 관계가 없어요."
+     "fine": "보여 드린 상품은 관리자 본인의 라이브러리에 있는 것이고, 이미지는 각 제작자의 것이에요: hoard.furryup.link/credits.html\nVRChat, Booth, Gumroad, Payhip, itch.io와는 관계가 없어요."
     }
    }
   }

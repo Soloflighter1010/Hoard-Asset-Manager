@@ -27,7 +27,8 @@ FORMAT = {"format": "hoard-backup", "version": 1}
 MAX_BYTES = 64 * 1024 * 1024
 # (never browser_path: a program on one computer, chosen there in Settings, never by restoring a backup)
 SETTINGS = ("browser_channel", "offline_images", "store_tags", "file_rules", "ask_files", "check_for_updates", "beta_updates", "close_to_taskbar",
-            "notify_found", "device_events", "notify_counts_only", "apprise_events", "routine_hours", "download_retries", "keep_previous", "new_days", "display",
+            "notify_found", "device_events", "notify_counts_only", "apprise_events", "notify_delivery", "notify_digest_at",
+            "price_rule", "price_min_pct", "routine_hours", "download_retries", "keep_previous", "new_days", "display",
             "request_delay", "payhip_shops", "stores")
 ITEM_FIELDS = ("store", "id", "name", "creator", "creator_url", "thumbnail", "url", "variants", "archived", "gift",
                "added")   # not download_url or files: those are links to download what you bought
@@ -75,6 +76,8 @@ def make(cfg: dict, settings: dict, lib, unlocked: bool) -> dict:
     counts = {}
     for i in items:
         counts[i["store"]] = counts.get(i["store"], 0) + 1
+    kept_sets = SetStore().load()
+    targets = {k: t for k, t in (kept_sets.get("targets") or {}).items() if k not in out}   # (issue #457's target prices)
     return {
         **FORMAT, "made": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "hoard": __version__,
         "settings": {**{k: settings[k] for k in SETTINGS if k in settings}, "root": str(root_dir(cfg)),
@@ -82,7 +85,8 @@ def make(cfg: dict, settings: dict, lib, unlocked: bool) -> dict:
         "tags": tags,
         "sets": [{**{k: v for k, v in s.items() if k != "short"}, "items": [k for k in s["items"] if k not in out],
                   **({"products": {k: p for k, p in s["products"].items() if k not in out}} if s.get("products") else {})}
-                 for s in SetStore().load()["sets"]],
+                 for s in kept_sets["sets"]],
+        **({"targets": targets} if targets else {}),
         "marks": chosen,
         "library": {"items": [_listed(i) for i in items],
                     "stores": {s: {**{k: v for k, v in info.items() if k in ("updated", "first_read", "source")},
@@ -268,7 +272,8 @@ def restore(doc: dict, cfg: dict, lib, apply_settings, add_folder, dropped_short
             TagStore()._save(TagStore.sanitize(given))
     if isinstance(doc.get("sets"), list):
         with _sets._lock:
-            given, had = SetStore.sanitize({"sets": doc["sets"]}), {s["id"]: s for s in SetStore().load()["sets"]}
+            now = SetStore().load()
+            given, had = SetStore.sanitize({"sets": doc["sets"]}), {s["id"]: s for s in now["sets"]}
             for gone in set(had) - {s["id"] for s in given["sets"]}:
                 if had[gone].get("short") and dropped_short:
                     dropped_short(had[gone]["short"])
@@ -280,6 +285,10 @@ def restore(doc: dict, cfg: dict, lib, apply_settings, add_folder, dropped_short
                 s.pop("short", None)   # (short links aren't in backups: this computer's own stay with their sets)
                 if before.get("short"):
                     s["short"] = before["short"]
+            # the target prices (issue #457): the backup's, or (one made before them) this computer's, with the hidden
+            # products' kept as they are; only those of products on a wishlist stay
+            targets = doc.get("targets") if isinstance(doc.get("targets"), dict) else (now.get("targets") or {})
+            given["targets"] = {**targets, **{k: t for k, t in (now.get("targets") or {}).items() if k in keep}}
             SetStore()._save(SetStore.sanitize(given))
     with MarkStore._lock:
         ms = MarkStore()

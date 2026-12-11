@@ -293,10 +293,10 @@ function screenDraw(s, t, o) {   // o: { tout, move }
 
 // ---------------- the promo's scenes
 const BUILD = {}, DRAW = {};
-const CHIP_ORDER = ["booth", "gumroad", "jinxxy", "payhip", "itch", "projects", "gold"];   // the order they pop up in
+const CHIP_ORDER = ["booth", "gumroad", "payhip", "itch", "projects", "gold"];   // the order they pop up in (the Heap's boxes)
 const CHIP_AT = {   // where each chip pops up: under the Heap, so a box waiting its turn is never where one lands
-  landscape: { booth: [400, 700], gumroad: [930, 760], jinxxy: [1480, 700], payhip: [560, 880], itch: [1180, 890], projects: [1620, 850], gold: [880, 975] },
-  portrait: { booth: [290, 1180], gumroad: [790, 1260], jinxxy: [280, 1380], payhip: [800, 1460], itch: [300, 1580], projects: [790, 1660], gold: [540, 1775] } };
+  landscape: { booth: [400, 700], gumroad: [930, 760], payhip: [560, 880], itch: [1180, 890], projects: [1560, 760], gold: [880, 975] },
+  portrait: { booth: [290, 1180], gumroad: [790, 1260], payhip: [280, 1400], itch: [800, 1500], projects: [300, 1620], gold: [540, 1775] } };
 const HEAP_AT = { landscape: [960, 400, 9.5], portrait: [540, 760, 14] };   // the Heap's middle, and its size
 
 // The opening: the stores one by one, your projects, then your own files; each turns into its box and drops into
@@ -322,7 +322,7 @@ BUILD.intro = (s, root) => {
       `<span class="face">${dot}${esc(name)}` + (c === "gold" ? `<span class="tag">${esc(tx.tag)}</span>` : "") + `</span>`);
     root.appendChild(chip);
     const it = { c, i, drop, chip, face: chip.firstChild, fill: b.fill, at: CHIP_AT[PORTRAIT ? "portrait" : "landscape"][c],
-      r0: [-6, 4, -5, 5, -3, 4, 3][i], rot: b.tilt, slot: [x0 + b.x * k, y0 + b.y * k],
+      r0: [-6, 4, 5, -3, 4, 3][i], rot: b.tilt, slot: [x0 + b.x * k, y0 + b.y * k],
       size: (b.size + b.line) * k, radius: (b.round + b.line / 2) * k, line: b.line * k };
     if (b.extra) {   // the gold box's sparkle, the Projects box's cube
       it.extra = el("div", "abs", `left:50%;top:50%;width:${inner}px;height:${inner}px;margin:${-inner / 2}px 0 0 ${-inner / 2}px;opacity:0`,
@@ -705,7 +705,7 @@ window.setup = function (cfg) {
   const stage = $("stage"); stage.style.width = W + "px"; stage.style.height = H + "px";
   stage.classList.toggle("help", HELP);
   document.body.style.width = W + "px"; document.body.style.height = H + "px";
-  [["gold", .2, .16, .83], ["gumroad", .16, .86, .91], ["jinxxy", .14, .78, .11], ["booth", .15, .1, .19], ["payhip", .16, .5, 1.02]].forEach(([c, a, x, y], i) => {
+  [["gold", .2, .16, .83], ["gumroad", .16, .86, .91], ["itch", .14, .78, .11], ["booth", .15, .1, .19], ["payhip", .16, .5, 1.02]].forEach(([c, a, x, y], i) => {
     const g = el("div", "glow", `background:radial-gradient(circle,${C[c]} 0%,rgba(0,0,0,0) 62%)`); g._a = a; g._x = x * W; g._y = y * H; g._f = [.31, .23, .19, .27, .21][i]; g._ph = [.9, 2.1, 3.7, 5.2, 1.3][i];
     $("bg").appendChild(g);
   });

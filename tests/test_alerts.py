@@ -438,6 +438,137 @@ class AlertsInHoard(IsolatedTestCase):
                                                     "Open Tasks in Hoard to try again what couldn't be downloaded."))
 
 
+    def until(self, check, what="it"):
+        """Wait for the background worker (at most 5 s)."""
+        for _ in range(250):
+            if check():
+                return
+            time.sleep(0.02)
+        self.fail(f"{what} didn't happen")
+
+    def test_when_each_place_has_the_news(self):
+        """Issue #457: each place (this device, each address) has the news right away, in the daily digest, or not at
+        all; the digest comes once a day at its time, or when Settings sends it, each place its own."""
+        from datetime import datetime
+        from hoard import digest, notify
+        shown = []
+        patch = mock.patch.object(notify, "show", lambda text, title=notify.TITLE: shown.append((title, text)) or True)
+        patch.start()
+        self.addCleanup(patch.stop)
+        self.srv.can_notify = True
+        nine = datetime.now().replace(hour=9, minute=0, second=0, microsecond=0).timestamp()
+        digest.take(nine - 86400 + 60)   # (yesterday's digest, sent just after its time)
+        now_hook, later_hook = "json://example.com/now", "json://example.com/later"
+        self.assertEqual(self.call("POST", "/api/apprise", {"action": "add", "urls": now_hook + "\n" + later_hook})[0], 200)
+        now_id, later_id = alerts.address_id(now_hook), alerts.address_id(later_hook)
+        got = self.call("GET", "/api/settings")[1]
+        self.assertEqual((got["notify_delivery"], got["notify_digest_at"], got["digest_waiting"]),
+                         ({"device": "immediate", now_id: "immediate", later_id: "immediate"}, "09:00", 0), "right away, until chosen")
+        status, _ = self.call("POST", "/api/settings", {"apprise_events": ["tasks"], "device_events": ["tasks"], "notify_delivery": {
+            later_id: "digest", "device": "digest", "nonsense": "off", now_id: "sometimes"}})
+        self.assertEqual((status, self.srv.cfg["notify_delivery"]), (200, {"device": "digest", later_id: "digest"}),
+                         "known places and choices only")
+        self.srv._news("finished", {"task": "download", "outcome": "done", "report": {"new_assets": 1}})
+        self.until(lambda: FakeApprise.sent and digest.waiting(later_id) == 1, "sending")
+        where = lambda: [[u.split("?")[0] for u in to] for to, _, _ in FakeApprise.sent]   # noqa: E731 (a webhook's fields after ?)
+        self.assertEqual(where(), [[now_hook]], "right away: only that one")
+        self.assertEqual((shown, digest.waiting("device")), ([], 1), "this device's: kept for the digest")
+        self.assertEqual(self.call("GET", "/api/settings")[1]["digest_waiting"], 2)
+        self.assertFalse(self.srv.send_digest(nine - 60), "not its time yet")
+        self.assertTrue(self.srv.send_digest(nine + 60))
+        self.until(lambda: len(FakeApprise.sent) == 2, "the digest")
+        self.assertEqual((where()[-1], *FakeApprise.sent[-1][1:]), ([later_hook], "Hoard's digest: 1 notification",
+                                                                    "**Download finished**\n**Download**: done (1 new)."))
+        self.assertEqual(shown, [("Hoard's digest: 1 notification", "Download finished")], "this device's, as one")
+        self.assertEqual(digest.waiting(), 0)
+        self.assertFalse(self.srv.send_digest(nine + 3600), "once a day")
+        # Off, and back to right away (a choice set back is kept, not merged away)
+        self.call("POST", "/api/settings", {"notify_delivery": {now_id: "off", later_id: "immediate", "device": "immediate"}})
+        FakeApprise.sent.clear(), shown.clear()
+        self.srv._news("finished", {"task": "download", "outcome": "failed", "report": {}})
+        self.until(lambda: FakeApprise.sent, "sending")
+        time.sleep(0.1)
+        self.assertEqual(where(), [[later_hook]], "off: nothing; back to right away: sent")
+        self.assertEqual([title for title, _ in shown], ["Download failed"])
+        # Settings' checks, and Send it now
+        for bad in ({"notify_digest_at": "25:00"}, {"notify_digest_at": 9}, {"price_rule": "sometimes"}, {"price_min_pct": 0},
+                    {"price_min_pct": True}, {"price_min_pct": 91}):
+            self.assertEqual(self.call("POST", "/api/settings", bad)[0], 400, bad)
+        self.assertEqual(self.call("POST", "/api/notify/digest", {})[0], 400, "nothing waiting")
+        self.call("POST", "/api/settings", {"notify_delivery": {later_id: "digest"}, "notify_digest_at": "18:30"})
+        self.assertEqual(alerts.digest_at(self.srv.cfg), "18:30")
+        self.srv._news("finished", {"task": "download", "outcome": "done", "report": {"new_assets": 2}})
+        self.until(lambda: digest.waiting(later_id) == 1, "keeping it")
+        self.assertEqual(self.call("POST", "/api/notify/digest", {}), (200, {"ok": True, "waiting": 0}))
+        self.until(lambda: where()[-1] == [later_hook] and "digest" in FakeApprise.sent[-1][1], "the digest")
+
+    def test_a_missed_digest_and_nothing_lost(self):
+        """Issue #457: a digest whose time went by while Hoard was closed comes soon after it opens; and what's waiting
+        is never lost: with notifications turned off, Apprise missing or the system not showing it, it stays for the
+        next digest, as an address's news does when that address doesn't take it."""
+        from datetime import datetime, timedelta
+        from hoard import digest, notify
+        at = lambda days, h, m=0: (datetime.now().replace(hour=h, minute=m, second=0, microsecond=0)  # noqa: E731
+                                   + timedelta(days=days)).timestamp()
+        digest.take(at(-2, 9, 1))   # (the last digest: the day before yesterday)
+        digest.keep("tasks", "Download finished", "**Download**: done.", ["abc"])
+        self.assertTrue(digest.due("09:00", at(0, 8, 30)), "yesterday's went by: it's due now, before today's time")
+        self.assertFalse(digest.due("09:00", at(-2, 9, 30)), "sent today already")
+        # what can't be sent stays
+        self.srv.cfg["ui"] = {**self.srv.cfg.get("ui", {}), "features": {"notifications": False}}
+        self.assertFalse(self.srv.send_digest(force=True))
+        self.assertEqual(digest.waiting(), 1, "notifications turned off: it waits")
+        self.srv.cfg["ui"]["features"] = {}
+        with mock.patch.object(alerts, "available", lambda: False):
+            self.assertFalse(self.srv.send_digest(force=True))
+        self.assertEqual(digest.waiting("abc"), 1, "no Apprise: it waits")
+        digest.keep("tasks", "Download failed", "", ["device"], device=("Download failed", "Open Tasks."))
+        self.srv.can_notify = False
+        with mock.patch.object(alerts, "send_digest", lambda cfg, news: True):
+            self.assertFalse(self.srv.send_digest(force=True))
+        self.assertEqual((digest.waiting("device"), digest.waiting("abc")), (1, 0), "not Hoard's app now: this device's waits")
+        # an address that doesn't take it keeps its own news, and the next address still has its digest
+        good, bad = "json://example.com/good", "json://example.com/bad"
+        alerts.save_urls(self.srv.cfg, [bad, good])
+        digest.keep("tasks", "Sync finished", "**Sync**: done.", [alerts.address_id(bad), alerts.address_id(good)])
+        real = alerts.deliver
+        with mock.patch.object(alerts, "deliver", lambda urls, *a, **k: "It didn't answer." if urls == [bad] else real(urls, *a, **k)):
+            alerts.send_digest(self.srv.cfg, digest.take())
+            self.until(lambda: digest.waiting(alerts.address_id(bad)) == 1, "keeping the one not taken")
+        self.assertEqual(digest.waiting(alerts.address_id(good)), 0)
+        self.assertTrue(any(to and to[0].startswith(good) for to, _, _ in FakeApprise.sent), "the next one still sent")
+
+    def test_which_price_drops_are_news(self):
+        """Issue #457: every drop, those that take off at least a share of the price, or only those that reach the
+        target price you set on them; one that reaches its target is always news."""
+        alerts.save_urls(self.srv.cfg, ["json://example.com/hook"])
+        self.srv.cfg["apprise_events"] = ["prices"]
+        fox = {"key": "booth:fox", "store": "booth", "name": "Fox Ears", "was": "¥1,500", "now": "¥1,200", "was_amount": 1500,
+               "now_amount": 1200, "currency": "JPY"}   # (20% off)
+        hat = {"key": "booth:hat", "store": "booth", "name": "Hat", "was": "$20.15", "now": "$20.13", "was_amount": 20.15,
+               "now_amount": 20.13, "currency": "USD"}   # (0.1% off)
+        bow = {"key": "booth:bow", "store": "booth", "name": "Tail Bow", "was": "¥900", "now": "¥850", "was_amount": 900,
+               "now_amount": 850, "currency": "JPY", "target": 860, "reached": True}   # (5.6% off, to its target)
+
+        def heard(**rule):
+            self.assertEqual(self.call("POST", "/api/settings", rule)[0], 200)
+            FakeApprise.sent.clear()
+            self.srv._news("cheaper", {"count": 3, "items": [fox, hat, bow]})
+            time.sleep(0.2)
+            return [title for _, title, _ in FakeApprise.sent]
+        self.assertEqual(heard(price_rule="any"), ["3 products on your wishlists are cheaper"])
+        self.assertEqual(heard(price_rule="min", price_min_pct=10), ["2 products on your wishlists are cheaper"], "Fox Ears, Tail Bow")
+        self.assertEqual(heard(price_rule="target"), ["Tail Bow dropped to ¥850"])
+        self.assertIn("At or below your target of ¥860", FakeApprise.sent[-1][2])
+        self.assertEqual(alerts.newsworthy({"price_rule": "min", "price_min_pct": 50}, [fox, hat, bow]), [bow], "its target: always")
+        self.assertEqual(alerts.newsworthy({"price_rule": "target"}, [fox, hat]), [])
+        FakeApprise.sent.clear()
+        self.srv._news("cheaper", {"count": 2, "items": [fox, hat]})
+        time.sleep(0.2)
+        self.assertEqual(FakeApprise.sent, [], "none of them news: nothing sent")
+        self.assertEqual(alerts.price_rule({"price_rule": "nonsense", "price_min_pct": 500}), ("any", 10))
+
+
 class Addresses(IsolatedTestCase):
     """Issues #285, #287: what Settings is shown of an address (never a secret), and how one is sent to."""
 
@@ -472,7 +603,8 @@ class Addresses(IsolatedTestCase):
         one and how much less, linked to its store page only; on Discord an embed each with its own picture, large;
         Counts only names none."""
         self.assertEqual(alerts.price_change({"was": "$20.15", "now": "$20.13", "was_amount": 20.15, "now_amount": 20.13, "currency": "USD"}),
-                         {"was": "$20.15", "now": "$20.13", "cur": "USD", "down": "$0.02", "pct": "0.10%"}, "the issue's own example")
+                         {"was": "$20.15", "now": "$20.13", "cur": "USD", "down": "$0.02", "pct": "0.10%", "target": "", "goal": ""},
+                         "the issue's own example")
         self.assertEqual([alerts.money(like, n) for like, n in (("¥1,500", 300), ("20,13 €", 0.02), ("1.234,56 €", 1000), ("£1,234.50", 1000.5))],
                          ["¥300", "0,02 €", "1.000,00 €", "£1,000.50"])
         self.assertEqual(alerts.price_change({"was": "¥1,500", "now": "$9", "was_amount": 1500, "now_amount": 9})["down"], "",
@@ -507,6 +639,26 @@ class Addresses(IsolatedTestCase):
         self.assertNotIn("Fox", json.dumps(private), "Counts only: no names")
         self.assertEqual(alerts.plain(many["body"]).splitlines()[1],
                          "- Fox [Ears] (https://booth.pm/en/items/1): ¥1,500 → ¥1,200 JPY, ↓ down ¥300 (20%)", "plain text")
+
+    def test_the_digest_says_it_all_in_one(self):
+        """Issue #457: the daily digest, one message: each piece's title in bold and its words, oldest first, the first
+        SHOWN of them, then how many more; on this device, how many and the first few titles."""
+        from hoard import digest
+        news = [{"title": f"News *{n}*", "body": "Its words.", "to": ["x"], "device": [f"T{n}", "x"]} for n in range(25)]
+        title, body = digest.message(news)
+        self.assertEqual(title, "Hoard's digest: 25 notifications")
+        self.assertTrue(body.startswith("**News \\*0\\***\nIts words.\n\n**News \\*1\\***"), body[:60])
+        self.assertTrue(body.endswith("\n\nAnd 5 more: open Hoard to see what happened."), body[-60:])
+        self.assertEqual(digest.message(news[:1])[0], "Hoard's digest: 1 notification")
+        self.assertEqual(digest.device_message(news), ("Hoard's digest: 25 notifications", "T0 · T1 · T2 · and 22 more"))
+        drop = {"event": "prices", "title": "Galaxy Fit dropped to $20.13", "body": "~~$20.15~~ → **$20.13**", "to": ["x"],
+                "device": ["Galaxy Fit dropped to $20.13", "Was $20.15."]}
+        self.assertEqual(digest.message([drop], private=True)[1], "**Cheaper on your wishlists**",
+                         "Counts only, turned on since: no name, no price")
+        self.assertEqual(digest.device_message([drop], "ja", private=True)[1], "ほしい物リストの値下がり")
+        self.assertIn("Galaxy Fit", digest.message([drop])[1])
+        long = [{**n, "body": "x" * 1500} for n in news[:5]]
+        self.assertLessEqual(len(digest.message(long)[1]), digest.MAX_BODY + 100, "never longer than a message can be")
 
     def test_a_webhook_gets_fields_of_its_own(self):
         """Issue #457: a JSON, form or XML webhook is sent the event and its counts as fields (Apprise's :name=value);

@@ -96,6 +96,22 @@ class Protocol(IsolatedTestCase):
         self.assertTrue(gone.wait(5))
         self.shell.send(do="show")   # nothing to send to: no error
 
+    def test_the_windows_notes_go_in_hoards_log(self):
+        """Issue #473: what the window draws with, and its page stopping, go in Hoard's log (what Hoard prints), each
+        one line of a sensible length; anything else is left out."""
+        import contextlib
+        import io
+        printed = io.StringIO()
+        with contextlib.redirect_stdout(printed):
+            self.shell._handle("note", {"event": "note", "text": "WebKitGTK 2.46.5; wayland session (KDE);\n drawing"})
+            self.shell._handle("note", {"event": "note", "text": "x" * 5000})
+            for text in (None, 7, "", "   ", ["a"]):
+                self.shell._handle("note", {"event": "note", "text": text})
+        lines = printed.getvalue().splitlines()
+        self.assertEqual(lines[0], "The window: WebKitGTK 2.46.5; wayland session (KDE); drawing")
+        self.assertEqual(len(lines), 2)
+        self.assertEqual(len(lines[1]), len("The window: ") + 1000)
+
     def run_hoard(self, srv):
         """open_in_shell on its own thread, as run_app runs it; returns the thread once the page is opened."""
         t = threading.Thread(target=shell.open_in_shell, args=(srv, self.shell), daemon=True)

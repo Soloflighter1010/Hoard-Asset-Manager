@@ -139,7 +139,8 @@ function render() {
       !DATA.assets.some(a => a.store === "Local" && inView(a) && (a.group || "") === state.group))) state.group = null;
   drawLocalFolders();
   const list = DATA.assets.filter(a => matches(a)).sort(SORTS[state.sort]);
-  renderViews(); renderGrid(stacked(list)); markSelected(); renderFacets(list); renderStatus(list); syncControls(); saveHash(); renderTagPanel();
+  const folders = localFolderTiles(list);   // (all of Local shown: each folder a tile, what's in it inside it)
+  renderViews(); renderGrid(stacked(looseOf(list, folders)), folders); markSelected(); renderFacets(list); renderStatus(list); syncControls(); saveHash(); renderTagPanel();
   drawSets();
   showSpots();   // (what's new, after an update: issue #244)
 }
@@ -182,6 +183,7 @@ function renderViews() {
     : state.view === "hidden" ? `<p>Downloads of your hidden items, shown while the hidden library is unlocked. Change your PIN in the Library.</p>
         <button class="ghost sm" data-privacy="lock">Lock now</button>` +
         (adultToHide().length ? `<button class="ghost sm" data-privacy="adult">Bring in all 18+ products</button>` : "") : "";   // (issue #450)
+  renderGlance();
 }
 /* ---------- updates (issue #26): a check reads your stores without downloading anything, and lists what each
    download is missing that its store has now: files the creator added or changed. Update downloads just those. */
@@ -297,6 +299,7 @@ function inSpace(a) {
   if (state.space === "copies") return !!copiesOf(a);
   if (state.space === "unused") return !isLocal(a) && !(a.used_in || []).length;
   if (state.space === "dupes") return dupeIds().has(a.id);
+  if (state.space === "archived") return a.mark === "archived";
   return true;
 }
 /* products you have from more than one store, each downloaded (the same product, as Hoard stacks copies): keep
@@ -423,8 +426,81 @@ function spaceBar() {
   return `<p>${esc(tr(here.length === 1 ? "1 download takes {1}." : "{0} downloads take {1}, biggest first.", here.length.toLocaleString(), sizeText(total)))} ` +
     `<span>To free some, choose them (tick their boxes, or right-click): move them to another library folder, archive them, or delete their files.</span></p>` +
     `<div class="chips">${chip("", "Everything")}${copies}${chip("dupes", "From more than one store", dupeGroups().length.toLocaleString())}` +
-    `${chip("unused", "Not in any Unity project", unused.length.toLocaleString())}</div>` +
+    `${chip("unused", "Not in any Unity project", unused.length.toLocaleString())}` +
+    `${chip("archived", "Archived", here.filter(a => a.mark === "archived").length.toLocaleString())}</div>` +
     notes.map(t => `<p class="muted">${t}</p>`).join("") + (state.space === "dupes" ? dupesPanel() : "");
+}
+/* Disk space at a glance (HoardUI.space, ui/SpaceOverview.svelte, issue #447): above the tiles, what takes the
+   room by file type, store and creator, each drive, what could be freed and how it grew, from the downloads the tiles
+   count, so the totals agree. */
+// Each kind of file (CONTENT_KINDS), named as a group: what takes the room, by file type.
+const kindNames = () => ({ unitypackage: tr("Unity packages"), substance: tr("Substance Painter projects"),
+  pawpaint: tr("PawPaint projects"), blender: tr("Blender files"), model: tr("3D models"), layered: tr("Layered images"),
+  picture: tr("Pictures"), archive: tr("Compressed files"), audio: tr("Sound files"), video: tr("Videos"),
+  document: tr("Documents"), other: tr("Other files") });
+const glanceOf = new WeakMap();   // a download: its figures (the downloads are read again, as new objects, when they change)
+// A download as the overview counts it: its size, its files' bytes by kind, its store, creator, date and folder.
+function glanceFigures(a) {
+  let g = glanceOf.get(a);
+  if (!g) {
+    const kinds = {};
+    for (const f of a.files || []) if (!f.missing && f.size > 0) { const k = kindOfFile(f.path); kinds[k] = (kinds[k] || 0) + f.size; }
+    g = { size: a.size, kinds, store: storeName(a.store), creator: a.creator || tr("Unknown"), added: a.added, library: a.library || 0 };
+    glanceOf.set(a, g);
+  }
+  return g;
+}
+// What could be freed, each with its size and a button that shows those downloads (the chips' own choices).
+function glanceFreeable(here) {
+  // The size downloads take together.
+  const sum = list => list.reduce((t, a) => t + a.size, 0);
+  // "1 download", "3 downloads".
+  const downloads = n => tr(n === 1 ? "1 download" : "{0} downloads", n.toLocaleString());
+  const groups = dupeGroups(), unused = here.filter(a => !isLocal(a) && !(a.used_in || []).length);
+  const archived = here.filter(a => a.mark === "archived");
+  const failed = !!(SPACE && SPACE.failed);   // (/api/space couldn't be read: nothing it would say is known)
+  const projects = !SPACE || SPACE.projects;   // (with no Unity project found, every download is in none)
+  return [
+    { key: "copies", label: tr("Same file kept twice"), count: SPACE && !failed ? SPACE.of.size : 0,
+      bytes: SPACE && !failed ? SPACE.saving : null,
+      detail: !SPACE ? tr("Looking for copies…") : failed ? tr("Couldn't look for copies just now.") : !SPACE.of.size ? tr("None here.")
+        : tr("In {0}; the room the extra copies take", downloads(SPACE.of.size)) },
+    { key: "dupes", label: tr("From more than one store"), count: groups.length,
+      bytes: groups.reduce((t, g) => t + sum(g) - Math.max(...g.map(a => a.size)), 0),
+      detail: !groups.length ? tr("None here.")
+        : tr(groups.length === 1 ? "1 product; keeping the biggest copy of each" : "{0} products; keeping the biggest copy of each", groups.length.toLocaleString()) },
+    { key: "unused", label: tr("Not in any Unity project"), count: projects && !failed ? unused.length : 0,
+      bytes: failed ? null : projects ? sum(unused) : 0,
+      detail: failed ? tr("Couldn't look for Unity projects just now.") : !projects ? tr("Hoard hasn't found any Unity projects yet.")
+        : unused.length ? downloads(unused.length) : tr("None here.") },
+    { key: "archived", label: tr("Archived"), count: archived.length, bytes: sum(archived),
+      detail: archived.length ? downloads(archived.length) : tr("None here.") },
+  ].map(f => ({ ...f, pressed: state.space === f.key }));
+}
+const glanceList = { assets: null, figures: [] };   // the downloads, as the overview counts them (glanceFigures)
+let glanceKinds = null;   // the kinds of file, named (the page's language is set once)
+// Draw the overview while Disk space is shown (and only then: its charts are built from every download).
+function renderGlance() {
+  const box = $("#spaceGlance");
+  box.hidden = state.view !== "space";
+  if (box.hidden || typeof HoardUI !== "object") return;
+  const here = DATA.assets.filter(takesSpace);
+  // the downloads' figures, made again only when the downloads are read again (not on every search or sort): the
+  // overview redraws its charts only when they're new
+  if (glanceList.assets !== DATA.assets) Object.assign(glanceList, { assets: DATA.assets, figures: here.map(glanceFigures) });
+  glanceKinds = glanceKinds || Object.entries(kindNames());
+  HoardUI.space.show(box, {
+    downloads: glanceList.figures,
+    kinds: glanceKinds,
+    libraries: (DATA.libraries || []).map(l => ({ n: l.n, name: libText(l) })),
+    drives: SPACE && !SPACE.failed ? SPACE.drives || [] : null,
+    drivesFailed: !!(SPACE && SPACE.failed),
+    freeable: glanceFreeable(here),
+    open: UI.space_glance !== false,
+    size: sizeText,
+    onOpen: open => { uiSave({ space_glance: open }); renderGlance(); },
+    onFree: key => { state.space = state.space === key ? "" : key; sel.ids.clear(); render(); },
+  });
 }
 // A download's details: the files of it that are kept elsewhere too.
 function spaceSection(a) {
@@ -529,9 +605,10 @@ const slotHTML = a => {
     added: shortDay(a.added || (a.modified && new Date(a.modified * 1000).toISOString())),
   });
 };
-// Draw the tiles (or why there are none).
-function renderGrid(list) {
-  (cards = cards || lazyCards(grid)).show(list, slotHTML);
+// Draw the tiles (or why there are none), Local's folders' tiles first (folders: localFolderTiles's).
+function renderGrid(list, folders = []) {
+  const lead = HoardUI.localfolders.tiles(folders, tr), first = {};   // (Svelte's: ui/LocalFolderTile.svelte)
+  (cards = cards || lazyCards(grid)).show(lead ? [first, ...list] : list, a => a === first ? lead : slotHTML(a));
 
   const empty = $("#empty");
   if (DATA.error) {
@@ -557,7 +634,7 @@ function renderGrid(list) {
   } else if (!list.length) {
     empty.innerHTML = `<h2>Nothing in your downloads matches that</h2><p><button class="linkish" data-clear="all">Clear filters</button></p>`;
   }
-  empty.hidden = list.length > 0 || (inSets() && !DATA.error && DATA.assets.length > 0);   // (Sets says what it has)
+  empty.hidden = list.length > 0 || folders.length > 0 || (inSets() && !DATA.error && DATA.assets.length > 0);   // (Sets says what it has)
 }
 
 // The filters for the downloads shown: tags, file types, library folders and creators.
@@ -1088,7 +1165,7 @@ function readHash() {
   state.sort = sortFrom(p.get("sort"), SORTS);
   state.ptype = PRODUCT_TYPES[p.get("type")] ? p.get("type") : "";
   state.view = VIEWS[p.get("view")] ? p.get("view") : "downloads";
-  state.space = ["copies", "unused"].includes(p.get("space")) ? p.get("space") : "";
+  state.space = ["copies", "unused", "dupes", "archived"].includes(p.get("space")) ? p.get("space") : "";
   if (/^\d+$/.test(p.get("open") || "")) openId = +p.get("open");  // "Show it in Downloads" from the Library
 }
 
@@ -1190,12 +1267,30 @@ function drawLocalFolders() {
   HoardUI.localfolders.draw(box, counts.size ? { folders: [...counts].sort((x, y) => coll.compare(x[0], y[0])).map(([name, count]) => ({ name, count })),
                                                  all: here.length, loose, current: state.group } : null, tr);
 }
+// Local's folders as tiles at the start of its grid, as Projects' are (ui/LocalFolderTile.svelte): while all of Local is
+// shown in Downloads, with no search or filter narrowing it (then each product shows where it is), not in Select mode,
+// and with nothing chosen that's in a folder (what's chosen is always shown); what's in a folder is in its tile, the rest
+// in the grid. Each folder {name, count, papers, problems, updates}: its first three products' pictures (an 18+ one's
+// blurred as on its own tile: looks.css), and how many in it have something wrong, or an update. Else [].
+function localFolderTiles(list) {
+  if (state.store !== "Local" || state.group !== null || state.view !== "downloads" || sel.on || state.q || state.source ||
+      state.lib !== "" || state.creator || state.ptype || state.tags.size || state.types.size) return [];
+  if (sel.kind === "items" && [...sel.ids].some(id => (byId.get(+id) || {}).group)) return [];
+  const inside = new Map();
+  for (const a of list) if (a.group) (inside.get(a.group) || inside.set(a.group, []).get(a.group)).push(a);
+  return [...inside].sort((x, y) => coll.compare(x[0], y[0])).map(([name, them]) => ({ name, count: them.length,
+    papers: them.slice(0, 3).map(a => ({ initials: initials(a.name), h: hue(a.creator), src: a.thumb ? fileUrl(a.thumb, a.thumb_v) : "", adult: !!a.adult })),
+    problems: them.filter(a => hasProblem(a) && !onlyChanged(a.problems)).length, updates: them.filter(hasUpdate).length }));
+}
+// What of a list is drawn as itself while folders' tiles are drawn: what's in none (what's in one is in its tile).
+const looseOf = (list, folders) => folders.length ? list.filter(a => !a.group) : list;
 // Put these Local products in a folder (by name; "" takes them out of theirs), then show the list again.
 async function moveToLocalFolder(group, list) {
-  const folders = (list || []).filter(a => a && isLocal(a)).map(a => a.folder);
+  const moved = (list || []).filter(a => a && isLocal(a)), folders = moved.map(a => a.folder);
   if (!folders.length) return;
   const r = await apiPost("/api/local/group", { folders, group });
   if (!r.ok) { toast(tr(r.data.error || "That didn't work.")); return; }
+  for (const a of moved) sel.ids.delete(T.id(a));   // (done with: moved out of sight, into a folder's tile or out of one)
   await load(true);
   toast(group ? tr(folders.length === 1 ? "Moved to {0}." : "Moved {1} to {0}.", group, folders.length)
               : tr(folders.length === 1 ? "Taken out of its folder." : "Taken {0} out of their folders.", folders.length));
@@ -1218,14 +1313,33 @@ async function renameLocalFolder(name) {
   const to = await askName("Rename the folder", name, { max: 60 });
   if (to && to !== name) await localFolderChange(name, to);
 }
-// A right-click on one of Local's folders: rename it, or take it away (what's in it stays in Local).
-viewListen("downloads", $("#filters"), "contextmenu", e => {
+// A right-click on one of Local's folders, in its filters or a tile: rename it, or take it away (what's in it stays in
+// Local).
+function localFolderMenu(e, at = { x: e.clientX, y: e.clientY }) {
   const f = e.target.closest("[data-lgroup]");
   if (!f) return;
   e.preventDefault();
+  e.stopPropagation();   // (a folder's tile isn't a product: not the grid's own menu)
   const name = f.dataset.lgroup;
-  openSelMenu([{ name: "", items: [{ label: "Rename folder...", run: () => renameLocalFolder(name) },
-                                   { label: "Take what's in it out", run: () => localFolderChange(name, "") }] }], null, { x: e.clientX, y: e.clientY });
+  // (free: the folder's own, whatever's chosen or not)
+  openSelMenu([{ name: "", items: [{ label: "Rename folder...", free: true, run: () => renameLocalFolder(name) },
+                                   { label: "Take what's in it out", free: true, run: () => localFolderChange(name, "") }] }], null, at);
+}
+viewListen("downloads", $("#filters"), "contextmenu", localFolderMenu);
+viewListen("downloads", grid, "contextmenu", e => { if (e.target.closest(".lf-tile")) localFolderMenu(e); }, true);
+viewListen("downloads", grid, "keydown", e => {   // the menu key, or Shift+F10, on a folder's tile (as on a product's)
+  const f = e.target.closest(".lf-tile");
+  if (!f || !(e.key === "ContextMenu" || (e.key === "F10" && e.shiftKey))) return;
+  const r = f.getBoundingClientRect();
+  localFolderMenu(e, { x: r.left + 12, y: r.top + 12 });
+});
+// A folder's tile chosen: only what's in it, as its place in the filters does.
+viewListen("downloads", grid, "click", e => {
+  const f = e.target.closest(".lf-tile[data-lgroup]");
+  if (!f) return;
+  state.group = f.dataset.lgroup;
+  render();
+  grid.querySelector(".slot")?.focus({ preventScroll: true });
 });
 const LOCAL_SOURCES = { booth: "Booth", gumroad: "Gumroad", jinxxy: "Jinxxy", payhip: "Payhip", itch: "itch.io", none: "No store page" };
 // The tabs above Local's list, one for each store its products' pages are on, with how many.
@@ -1563,7 +1677,7 @@ const T = {
   art: a => art(a),   // its picture (from its folder) or its initials
   byId: id => byId.get(+id),
   open: () => (openId != null ? byId.get(openId) : null),
-  shown: () => DATA.assets.filter(a => matches(a)),
+  shown: () => { const list = DATA.assets.filter(a => matches(a)); return looseOf(list, localFolderTiles(list)); },   // (not what's in a folder's tile)
   facets: () => renderFacets(DATA.assets.filter(a => matches(a))),   // the filters drawn again, and nothing else
   reload: () => load(),
   closeDetail: () => closeDetail(),
@@ -1700,6 +1814,8 @@ const showConnection = () => { $("#offline").hidden = navigator.onLine; };
     get updateItems() { return updateItems; },
     get checkUpdates() { return checkUpdates; },
     get SPACE() { return SPACE; }, set SPACE(value) { SPACE = value; },
+    get glanceFigures() { return glanceFigures; },
+    get renderGlance() { return renderGlance; },
     get takesSpace() { return takesSpace; },
     get copiesOf() { return copiesOf; },
     get inSpace() { return inSpace; },
@@ -1786,6 +1902,7 @@ const showConnection = () => { $("#offline").hidden = navigator.onLine; };
     get moveProduct() { return moveProduct; },
     get deleteFiles() { return deleteFiles; },
     get T() { return T; },
+    get moveToLocalFolder() { return moveToLocalFolder; },   // (a drop on one of Local's folders: shared.js's dropTarget)
     get storeLabel() { return storeLabel; },
     get showConnection() { return showConnection; },
     // Install this view's handlers once; viewListen routes events without duplicating shell handlers.
@@ -1890,7 +2007,9 @@ viewListen("downloads", grid, "click", e => {
 });
 viewListen("downloads", grid, "error", e => {  // thumbnail missing or unreadable: fall back to the placeholder
   if (e.target.tagName !== "IMG" || e.target.hasAttribute("data-pic")) return;   // (a product's own asks again: #406)
-  const a = byId.get(+e.target.closest(".slot").dataset.id);
+  const slot = e.target.closest(".slot");
+  if (!slot) return;   // (a picture in a folder's tile: its own initials take its place, ui/FolderArt.svelte)
+  const a = byId.get(+slot.dataset.id);
   e.target.outerHTML = placeholder(a);
 }, true);
 viewListen("downloads", window, "hashchange", () => {   // the Local tab, from the bar or the Library; a download, from Projects
