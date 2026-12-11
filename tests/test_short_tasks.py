@@ -139,9 +139,14 @@ class ThePageSeesItEnd(IsolatedTestCase):
                 }; }""")
             def soon(looks, since):
                 """How long after since (or the answer to a look under way then) the page looked again, and when the
-                second answer after since came (the first may be asked just as what it's about happens)."""
+                second answer after since came (the first may be asked just as what it's about happens). A look asked
+                just before since and answered after it can say it already: the page then has no need to look again
+                (on a Windows runner the end was counted 1.6 ms after such a look was asked, and it said done)."""
                 after = [(asked, answered) for asked, answered in looks if asked >= since]
-                self.assertTrue(after, f"looked after {since:.0f} ({looks})")
+                if not after:
+                    told = [answered for asked, answered in looks if answered is not None and answered >= since]
+                    self.assertTrue(told, f"looked after {since:.0f} ({looks})")
+                    return 0, told[0]
                 answers = [answered for asked, answered in looks if asked < since and answered is not None and answered <= after[0][0]]
                 return after[0][0] - max([since] + answers), after[min(1, len(after) - 1)][1]
 
