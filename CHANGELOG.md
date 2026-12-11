@@ -1,5 +1,14 @@
 # Changelog
 
+## 5.3.2
+
+Hoard 5.3.2 takes away a note that didn't belong. Everything else is as in 5.3.1.
+
+- **No more "the last Hoard built this way" note.** The note under the bar about Hoard being built a new way (with
+  Tauri and Nuitka), and uninstalling this one first, was meant only for the last Hoard built the old way (5.2.0
+  beta 5). Every installed copy of the new Hoard showed it too, though it's built the new way already. It doesn't
+  now, and there's nothing to uninstall: your Hoard updates as it is.
+
 ## 5.3.1
 
 Hoard 5.3.1 fixes the layout of Projects when your projects are in folders. Everything else is as in 5.3.0.

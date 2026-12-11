@@ -586,18 +586,18 @@ function applyDisplay(d) {
   }
   if (!!d.pause_animations === PAUSE) return;
   PAUSE = !!d.pause_animations;
-  if (PAUSE) document.querySelectorAll(".art img, .d-art img").forEach(freeze);
+  if (PAUSE) document.querySelectorAll(".art img, .d-art img, .lf-tile .pic img").forEach(freeze);
   else for (const c of document.querySelectorAll("canvas.still")) c.replaceWith(c.moving);
 }
 // Swap a picture for a still of the frame it's showing (the first, when it's just loaded), drawn the way the
 // picture is: filling a tile, or whole in the details.
 function freeze(img) {
-  if (!PAUSE || !img.complete || !img.naturalWidth || !img.closest(".art, .d-art")) return;
+  if (!PAUSE || !img.complete || !img.naturalWidth || !img.closest(".art, .d-art, .lf-tile .pic")) return;   // (.pic: in a Local folder's tile)
   const w = img.clientWidth, h = img.clientHeight;
   if (!w || !h) return;
   const dpr = window.devicePixelRatio || 1, c = document.createElement("canvas");
   c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
-  const scale = (img.closest(".art") ? Math.max : Math.min)(c.width / img.naturalWidth, c.height / img.naturalHeight);
+  const scale = (img.closest(".art, .lf-tile") ? Math.max : Math.min)(c.width / img.naturalWidth, c.height / img.naturalHeight);
   const dw = img.naturalWidth * scale, dh = img.naturalHeight * scale;
   c.getContext("2d").drawImage(img, (c.width - dw) / 2, (c.height - dh) / 2, dw, dh);
   c.className = "still"; c.moving = img; c.setAttribute("aria-hidden", "true");
@@ -946,7 +946,7 @@ function markSelected() {
     if (on) s.setAttribute("aria-pressed", String(sel.ids.has(tileId(s))));
     else s.removeAttribute("aria-pressed");
   }
-  if (!on) { closeSelMenu(); return; }
+  if (!on) { if (!selMenu || !selMenu.free) closeSelMenu(); return; }   // (a menu of a thing's own stays: a Local folder's)
   $("#bulkAll").hidden = $("#bulkDone").hidden = !!PJPICK.for;   // (choosing for a project: Add to project or Cancel)
   $("#bulkCount").textContent = PJPICK.for
     ? tr(sel.ids.size === 1 ? "1 selected for {1}" : "{0} selected for {1}", sel.ids.size.toLocaleString(), PJPICK.for.name)
@@ -1017,7 +1017,7 @@ function runAction(item) {
   if (!chosen.length) { toast("Select some items first."); return; }
   item.run(chosen);
 }
-let selMenu = null;   // {el, groups, from}: the open menu
+let selMenu = null;   // {el, from, since, free}: the open menu
 // Close the selection's menu, focusing the button that opened it when asked.
 function closeSelMenu(refocus = false) {
   if (!selMenu) return;
@@ -1046,7 +1046,7 @@ function openSelMenu(groups, from, at) {
       `${it.raw ? ' translate="no"' : ""}>${esc(it.raw ? it.label : tr(it.label))}</button>`; }).join("") +
     (gi < groups.length - 1 ? `<hr role="separator">` : "")).join("");
   document.body.appendChild(el);
-  selMenu = { el, from, since: performance.now() };
+  selMenu = { el, from, since: performance.now(), free: items.every(it => it.free) };   // (free: about no selection)
   const r = from ? from.getBoundingClientRect() : { left: at.x, right: at.x, top: at.y, bottom: at.y };
   const z = pageZoom(), w = el.offsetWidth * z, h = el.offsetHeight * z, vw = window.innerWidth, vh = window.innerHeight;
   const below = from ? r.top - h - 6 >= 8 ? r.top - h - 6 : r.bottom + 6 : (r.bottom + h + 8 > vh ? r.top - h : r.bottom);   // the bar is low: open above it
@@ -1088,8 +1088,8 @@ function dropTarget(el) {
   if (!el || !el.closest) return null;
   if (DRAG.what === "products") {
     const list = DRAG.ids.map(T.byId).filter(Boolean);
-    // your own (Local's) dropped on one of Local's folders goes in it (issue #479)
-    const folder = el.closest("#localFolders [data-lgroup]"), own = list.filter(a => a.store === "Local");
+    // your own (Local's) dropped on one of Local's folders, in its filters or a tile in the grid, goes in it (issue #479)
+    const folder = el.closest("#localFolders [data-lgroup], #grid .lf-tile[data-lgroup]"), own = list.filter(a => a.store === "Local");
     if (folder && own.length && typeof moveToLocalFolder === "function")
       return { el: folder, hint: tr("Put in {0}", folder.dataset.lgroup), run: () => moveToLocalFolder(folder.dataset.lgroup, own) };
     if (!featureOn("sets")) return null;   // (a drop makes a set, or adds to one)

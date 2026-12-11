@@ -384,11 +384,21 @@ class WhenHoardAsks(IsolatedTestCase):
                     mock.patch("hoard.paths.in_flatpak", lambda: flatpak), mock.patch.object(updater, "installed_copy", lambda: installed):
                 kinds.append(updater.moving_kind())
         self.assertEqual(kinds, ["windows", "portable", "mac", "flatpak", "", ""], "pip or source: nothing to uninstall")
-        # the Tauri and Nuitka build is built that way already: a newer one isn't "another way", nothing to uninstall
+        # the Tauri and Nuitka build is built that way already: a newer one isn't "another way", nothing to uninstall,
+        # and no note to: though it's frozen too (packaging/hoard_shell.py), installed or not, or a Flatpak
         from hoard import shell
         with mock.patch.object(shell, "BUILD", True), mock.patch.object(updater, "__version__", "5.2.0-beta.5"):
             self.assertFalse(updater.built_another_way("5.2.0-beta.6"))
             self.assertFalse(u.view(False)["moving"])
+            kinds = []
+            for platform, frozen, flatpak, installed in (("win32", True, False, True), ("win32", True, False, False),
+                                                         ("darwin", True, False, False), ("linux", True, True, False),
+                                                         ("linux", True, False, False)):
+                with mock.patch.object(updater.sys, "platform", platform), mock.patch.object(updater.sys, "frozen", frozen, create=True), \
+                        mock.patch("hoard.paths.in_flatpak", lambda: flatpak), mock.patch.object(updater, "installed_copy", lambda: installed):
+                    kinds.append(updater.moving_kind())
+                    self.assertEqual(u.view(True)["moving_kind"], "")
+            self.assertEqual(kinds, [""] * 5, "the new build: no note to uninstall it")
 
     def test_only_the_installed_app_installs(self):
         self.assertFalse(updater.installed_copy(), "running from source")
