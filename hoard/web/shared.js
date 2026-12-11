@@ -574,6 +574,7 @@ function applyDisplay(d) {
   if (d.spacing) html.dataset.spacing = "wide"; else delete html.dataset.spacing;
   if (d.card_outlines) html.dataset.cards = "outlined"; else delete html.dataset.cards;   // (issue #222: looks.css)
   if (d.blur_adult === false) html.dataset.adult = "show"; else delete html.dataset.adult;   // (issue #311: looks.css)
+  if (d.shaped && d.look) html.dataset.look = d.look; else delete html.dataset.look;   // (a theme's own shapes: Neon Circuit's)
   document.body.classList.toggle("no-glow", d.glow === false);
   const today = d.look || d.theme;   // (today's colours: Spooky Hoard is Fall Hoard outside October, issue #441)
   SECRETS.kind = d.seasonal !== false && SECRET_THEMES.includes(today) ? today : "";   // (issue #260)
