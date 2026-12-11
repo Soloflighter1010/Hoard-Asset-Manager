@@ -50,6 +50,16 @@ jobs:
           command -v mcs && command -v mono
       - name: A browser for the store-reader tests
         run: python -m playwright install ${{ matrix.os == 'ubuntu-latest' && '--with-deps' || '' }} chromium
+      # Each shard runs its tests twice, with dozens of servers and browsers. Windows holds each closed connection's port
+      # for minutes and lends only 16,384 of them, so a long shard could run out: a page's next request failed with
+      # net::ERR_NO_BUFFER_SPACE (WSAENOBUFS), a few times a week (test_wishlists, test_dialogs). Hoard itself keeps its
+      # connections open (server.py, HTTP/1.1); the runner gets the whole range here.
+      - name: Ports enough for the tests (Windows)
+        if: runner.os == 'Windows'
+        run: |
+          netsh int ipv4 set dynamicport tcp start=10000 num=55535
+          netsh int ipv6 set dynamicport tcp start=10000 num=55535
+          netsh int ipv4 show dynamicport tcp
       - name: Tests
         run: python scripts/test_suite.py --shard ${{ matrix.shard }}/6 --seed ${{ github.run_number }} --repeat 2 --summary test-results/${{ matrix.os }}-${{ matrix.shard }}.json
       - name: Keep test results and timings
