@@ -3201,5 +3201,6 @@
  "Who made it": "제작자",
  "Described by {0} from its store page: version {1}.": "{0}이(가) 스토어 페이지에서 설명: 버전 {1}.",
  "Its asset-manifest.json says what it is. Leave a field empty to use what it says.": "asset-manifest.json에 이것이 무엇인지 적혀 있습니다. 칸을 비워 두면 거기 적힌 내용이 쓰입니다.",
- "Needs {0}.": "필요한 것: {0}."
+ "Needs {0}.": "필요한 것: {0}.",
+ "Handy for what you already keep in folders, such as one per creator with a folder per product inside. Each package is named for its folder.": "이미 폴더로 정리해 둔 것(제작자별 폴더 안에 상품별 폴더가 있는 등)에 편리해요. 각 패키지 이름은 폴더 이름이 돼요."
 }

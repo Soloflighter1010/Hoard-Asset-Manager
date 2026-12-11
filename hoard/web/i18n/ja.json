@@ -3201,5 +3201,6 @@
  "Who made it": "制作者",
  "Described by {0} from its store page: version {1}.": "{0}がストアのページから説明: バージョン{1}。",
  "Its asset-manifest.json says what it is. Leave a field empty to use what it says.": "asset-manifest.jsonに、これが何かが書かれています。空欄のままにすると、そこに書かれた内容が使われます。",
- "Needs {0}.": "必要なもの: {0}。"
+ "Needs {0}.": "必要なもの: {0}。",
+ "Handy for what you already keep in folders, such as one per creator with a folder per product inside. Each package is named for its folder.": "すでにフォルダーで整理しているもの(クリエイターごとのフォルダーの中に商品ごとのフォルダーがある、など)に便利です。各パッケージの名前はフォルダー名になります。"
 }
