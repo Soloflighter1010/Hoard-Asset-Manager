@@ -11,12 +11,16 @@ import importlib.util
 import json
 import re
 import sys
+import tempfile
 import unittest
+from unittest import mock
 from tests.isolation import IsolatedTestCase
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 PROMO = REPO / "promo"
+if str(REPO / "scripts") not in sys.path:
+    sys.path.insert(0, str(REPO / "scripts"))   # (scripts/promo_products.py)
 FILMS = {p.stem: json.loads(p.read_text("utf-8")) for p in sorted((PROMO / "films").glob("*.json"))}
 REGIONS = json.loads((PROMO / "regions.json").read_text("utf-8"))
 BAR = 4 * 60 / 100   # the music is 100 beats a minute, four to a bar
@@ -277,6 +281,165 @@ class Boxes(IsolatedTestCase):
         self.assertIsNone(found["boxes"]["none"])
         self.assertIsNone(found["boxes"]["nocard"])
         self.assertEqual(found["gaps"], ["cheaper (.deal)", "none (.nothing)"])
+
+
+
+class ProductsZip(IsolatedTestCase):
+    """The Media workflow's products, from a zip at the PROMO_PRODUCTS_URL secret's address (scripts/promo_products.py):
+    checked whole before anything is written, so nothing in it lands outside promo/products."""
+
+    def zipped(self, files: dict) -> Path:
+        import zipfile
+        path = Path(tempfile.mkdtemp()) / "products.zip"
+        with zipfile.ZipFile(path, "w") as z:
+            for name, data in files.items():
+                z.writestr(name, data)
+        return path
+
+    def products(self, **more) -> dict:
+        items = [{"image": "a.png", "name": "Fox Ears", "creator": "Shop", "store": "booth"}]
+        return {"products.json": json.dumps(items), "a.png": b"png", **more}
+
+    def test_a_folder_of_products(self):
+        import promo_products
+        out = Path(tempfile.mkdtemp()) / "products"
+        self.assertEqual(promo_products.unpack(self.zipped(self.products()), out), 1)
+        self.assertEqual(sorted(p.name for p in out.iterdir()), ["a.png", "products.json"])
+        self.assertEqual((out / "a.png").read_bytes(), b"png")
+
+    def test_nothing_is_written_from_a_wrong_zip(self):
+        import promo_products
+        wrong = {
+            "outside": self.products(**{"../evil.png": b"x"}),
+            "a folder": self.products(**{"sub/b.png": b"x"}),
+            "a backslash": self.products(**{"..\\evil.png": b"x"}),
+            "a drive": self.products(**{"C:evil.png": b"x"}),
+            "two folders": {"a/products.json": "[]", "b/a.png": b"x"},
+            "deeper": {"products/products.json": "[]", "products/sub/a.png": b"x"},
+            "no products.json": {"a.png": b"png"},
+            "not JSON": {"products.json": "{", "a.png": b"png"},
+            "a picture missing": {"products.json": json.dumps([{"image": "b.png", "name": "X", "store": "booth"}])},
+            "no store": {"products.json": json.dumps([{"image": "a.png", "name": "X", "store": "ebay"}]), "a.png": b"x"},
+            "no name": {"products.json": json.dumps([{"image": "a.png", "store": "booth"}]), "a.png": b"x"},
+        }
+        for why, files in wrong.items():
+            out = Path(tempfile.mkdtemp()) / "products"
+            with self.assertRaises(ValueError, msg=why):
+                promo_products.unpack(self.zipped(files), out)
+            self.assertFalse(out.exists(), f"{why}: nothing written")
+
+    def test_into_an_empty_folder_only(self):
+        import promo_products
+        out = Path(tempfile.mkdtemp())
+        (out / "yours.txt").write_text("x")
+        with self.assertRaises(ValueError):
+            promo_products.unpack(self.zipped(self.products()), out)
+        self.assertEqual([p.name for p in out.iterdir()], ["yours.txt"])
+
+    def test_sizes(self):
+        import promo_products
+        out = Path(tempfile.mkdtemp()) / "products"
+        with mock.patch.object(promo_products, "MAX_FILE", 2):
+            with self.assertRaises(ValueError):
+                promo_products.unpack(self.zipped(self.products()), out)
+        with mock.patch.object(promo_products, "MAX_FILES", 1):
+            with self.assertRaises(ValueError):
+                promo_products.unpack(self.zipped(self.products()), out)
+        self.assertFalse(out.exists())
+
+    def test_a_zip_that_understates_a_file(self):
+        """A zip's own word for a file's size isn't trusted: no more is read than it says, and a mismatch stops it."""
+        import promo_products
+        path = self.zipped(self.products(**{"b.png": b"0123456789"}))
+        data = bytearray(path.read_bytes())
+        at = data.rfind(b"b.png")   # the central directory's entry: its uncompressed size, 4 bytes, 22 before the name
+        size_at = at - 46 + 24
+        data[size_at:size_at + 4] = (3).to_bytes(4, "little")
+        path.write_bytes(bytes(data))
+        out = Path(tempfile.mkdtemp()) / "products"
+        import zipfile
+        with self.assertRaises(ValueError):   # (its checksum, for the 3 bytes read, fails)
+            promo_products.unpack(path, out)
+        self.assertFalse(out.exists())
+
+    def test_what_isnt_a_picture_is_left_out(self):
+        """The exporter's review.html, and what a computer leaves in a folder by itself, aren't written."""
+        import promo_products
+        out = Path(tempfile.mkdtemp()) / "products"
+        files = self.products(**{"review.html": "<p>", "run.sh": b"x", ".DS_Store": b"x", "__MACOSX/._a.png": b"x"})
+        self.assertEqual(promo_products.unpack(self.zipped(files), out), 1)
+        self.assertEqual(sorted(p.name for p in out.iterdir()), ["a.png", "products.json"])
+
+    def test_a_product_without_its_picture_is_left_out(self):
+        """As screenshots.py leaves it out: the exporter's way to drop one is to delete its picture."""
+        import promo_products
+        items = [{"image": "a.png", "name": "Fox Ears", "store": "booth"}, {"image": "b.png", "name": "Gone", "store": "booth"}]
+        out = Path(tempfile.mkdtemp()) / "products"
+        self.assertEqual(promo_products.unpack(self.zipped({"products.json": json.dumps(items), "a.png": b"x"}), out), 1)
+
+    def test_a_zip_of_the_folder_itself(self):
+        """As Finder's Compress or Windows' Send to > Compressed folder makes it: the folder's files, in it."""
+        import promo_products
+        files = {f"products/{k}": v for k, v in self.products().items()}
+        files["__MACOSX/products/._a.png"] = b"x"
+        out = Path(tempfile.mkdtemp()) / "products"
+        self.assertEqual(promo_products.unpack(self.zipped(files), out), 1)
+        self.assertEqual(sorted(p.name for p in out.iterdir()), ["a.png", "products.json"])
+
+    def test_a_japanese_name_not_marked_utf8(self):
+        """Windows' Explorer writes names in Shift-JIS without the UTF-8 mark; zipfile reads them as cp437."""
+        import promo_products
+        name = "モデル.png"
+        items = [{"image": name, "name": "Model", "store": "booth"}]
+        path = self.zipped({"products.json": json.dumps(items, ensure_ascii=False), "XXXXXX.png": b"x"})
+        raw = name.encode("cp932")
+        self.assertEqual(len(raw), len(b"XXXXXX.png"))
+        path.write_bytes(path.read_bytes().replace(b"XXXXXX.png", raw))   # (its name in both of the zip's lists)
+        out = Path(tempfile.mkdtemp()) / "products"
+        self.assertEqual(promo_products.unpack(path, out), 1)
+        self.assertTrue((out / name).is_file())
+
+    def test_a_zip_that_cant_be_read_is_said_plainly(self):
+        import promo_products
+        import zipfile
+        out = Path(tempfile.mkdtemp()) / "products"
+        for exc in (RuntimeError("File is encrypted"), NotImplementedError("compression type 9"), EOFError()):
+            path = self.zipped(self.products())
+            with mock.patch.object(zipfile.ZipFile, "open", side_effect=exc):
+                with self.assertRaises(ValueError):
+                    promo_products.unpack(path, out)
+            self.assertFalse(out.exists())
+        with self.assertRaises(ValueError):
+            promo_products.unpack(Path(tempfile.mkdtemp()) / "not-there.zip", out)
+        bad = Path(tempfile.mkdtemp()) / "bad.zip"
+        bad.write_bytes(b"not a zip")
+        self.assertEqual(promo_products.main([str(bad), str(out)]), 1)
+
+    def test_all_or_nothing(self):
+        """A write that fails partway leaves no folder, and nothing half-done beside it."""
+        import promo_products
+        parent = Path(tempfile.mkdtemp())
+        real, calls = Path.write_bytes, []
+
+        def fails_second(self_, data):
+            calls.append(self_)
+            if len(calls) == 2:
+                raise OSError("disk full")
+            return real(self_, data)
+        with mock.patch.object(Path, "write_bytes", fails_second):
+            with self.assertRaises(ValueError):
+                promo_products.unpack(self.zipped(self.products()), parent / "products")
+        self.assertEqual(list(parent.iterdir()), [])
+
+    def test_the_workflow_takes_them_from_the_secret(self):
+        flow = (REPO / ".github" / "workflows" / "media.yml").read_text("utf-8")
+        self.assertIn("PRODUCTS_URL: ${{ secrets.PROMO_PRODUCTS_URL }}", flow)
+        self.assertIn('python scripts/promo_products.py "$RUNNER_TEMP/products.zip" promo/products', flow)
+        self.assertNotIn("drive.google", flow, "the address is the secret's, never the repository's")
+        self.assertNotIn("set -x", flow)
+        self.assertIn('tag="media-$now"', flow, "a new release each run: a published one can't change")
+        self.assertIn("--draft", flow)
+        self.assertNotIn("--clobber", flow)
 
 
 if __name__ == "__main__":
