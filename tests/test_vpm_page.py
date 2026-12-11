@@ -547,10 +547,23 @@ class ProjectsPanel(IsolatedTestCase):
                             "data:image/png;base64," + png)
         page.evaluate("loadProjects()")
         pj_saved(page, "() => !!PJ.data.projects.find(p => p.name === 'Rusk Avatar').picture")
+        # in a folder: its picture on its paper in the folder's tile (ui/FolderArt.svelte), as on its own tile
+        pj_folder(page, "Rusk Avatar", "Pictured")
+        page.click("[data-pj=undetail]")
+        paper = page.locator(".pj-folder-tile .papers i.pic img")
+        paper.wait_for()
+        self.assertIn("/projectpic/", paper.get_attribute("src"))
+        page.wait_for_function("img => img.complete && img.naturalWidth > 0", arg=paper.element_handle())
+        self.assertEqual(page.locator(".pj-folder-tile .papers i").count(), 1)
+        page.locator(".pj-folder-tile").click()
+        page.locator(".pj-tile", has_text="Rusk Avatar").click()
         panel.locator("button", has_text="Take the picture off").click()
         pj_saved(page, "() => !PJ.data.projects.find(p => p.name === 'Rusk Avatar').picture && !PJ.busy")
         self.assertEqual(tile.locator(".pj-pic").count(), 0)
         self.assertEqual(list(listing.pictures_dir().iterdir()), [])
+        page.click(".pj-folders [data-pj=folderpick][data-i='-1']")   # (All projects: the folder's tile, its initials again)
+        page.locator(".pj-folder-tile .papers i", has_text="RA").wait_for()
+        self.assertEqual(page.locator(".pj-folder-tile .papers img").count(), 0)
 
     def test_folders_and_tags(self):
         """Issue #190: Hoard's own folders and tags for the projects on the list (the Creator Companion and ALCOM have

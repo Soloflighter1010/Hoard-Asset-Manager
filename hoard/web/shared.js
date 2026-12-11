@@ -3845,7 +3845,7 @@ function pjList() {
     PJ.folderTiles = folders.map(([f, n], i) => {
       const inside = list.filter(p => p.folder === f);
       return { name: f, index: i, count: n, hay: norm([f, ...inside.map(p => p.name)].join(" ")),
-               projects: inside.slice(0, 3).map(p => ({ initials: initials(p.name), hue: pjHue(p.type) })),
+               projects: inside.slice(0, 3).map(p => ({ initials: initials(p.name), hue: pjHue(p.type), src: pjPictureUrl(p) })),
                updates: inside.reduce((t, p) => t + pjUpdateCount(p), 0) };
     });
     body = `<div class="pj-tiles">` + folders.map((f, i) => `<span data-folder-slot="${i}" hidden></span>`).join("") + loose.map(p => `<button class="pj-tile k-${pjHue(p.type)}${p.exists ? "" : " gone"}${PJ.selected === p.path ? " on" : ""}${pjLastMark(p) ? " last" : ""}" ` +

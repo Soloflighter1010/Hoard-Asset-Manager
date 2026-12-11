@@ -40,8 +40,8 @@ project's width, its first projects tucked into it and how many it holds (5.2.0 
 
 **A picture for a project** (5.4.0): choose the picture at the top of a project's details (its letters in its kind's
 colour, until it has one) to pick one from your computer, or drop a picture on it, or paste one while its details are
-open (Ctrl+V, or Cmd+V on a Mac). It shows on the project's tile, over its letters, with its kind's colour along its foot. **Take the
-picture off** goes back to its letters. It's made smaller (at most 640 pixels across) and kept in Hoard's own folder,
+open (Ctrl+V, or Cmd+V on a Mac). It shows on the project's tile, over its letters, with its kind's colour along its
+foot, and on its paper in its folder's tile. **Take the picture off** goes back to its letters. It's made smaller (at most 640 pixels across) and kept in Hoard's own folder,
 never in the project, and it stays with the project when it's renamed.
 
 A project's details (5.2.0) put it in a folder of your own (**Folder**: one you have, **New folder...**, or **Not in
