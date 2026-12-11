@@ -109,8 +109,12 @@ def built_another_way(version: str) -> bool:
 def moving_kind() -> str:
     """Which copy of the last PyInstaller build this is, for what to uninstall before the new Hoard: "windows"
     (installed with Hoard-Setup), "mac" (the .pkg's app), "flatpak", "portable" (a copy from the old portable zip);
-    "" for pip or source, which aren't built this way and have nothing to uninstall."""
+    "" for pip or source, which aren't built this way and have nothing to uninstall, and for the Tauri and Nuitka
+    build, which is the new way already (it's frozen too, and its Flatpak is a Flatpak: the note showed in it)."""
     from .paths import in_flatpak
+    from . import shell
+    if shell.BUILD:
+        return ""
     if in_flatpak():
         return "flatpak"
     if not getattr(sys, "frozen", False):
