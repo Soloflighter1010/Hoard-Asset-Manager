@@ -21,7 +21,7 @@ Booth, Gumroad, Payhip and itch.io purchases, and your own files, in a single li
 Unity projects you build with them.</p>
 
 > [!IMPORTANT]
-> **Jinxxy users: update to 5.2.2.** Hoard no longer reaches Jinxxy (5.2.1). 5.2.1 also took your Jinxxy products off
+> **Jinxxy users: update to 5.2.2 or newer.** Hoard no longer reaches Jinxxy since 5.2.1. 5.2.1 also took your Jinxxy products off
 > your library list the next time it started. Your downloaded files stayed. 5.2.2 fixes that and can bring the list back
 > from a backup: see [Jinxxy: what changed, and getting your list back](#jinxxy-what-changed-and-getting-your-list-back).
 
