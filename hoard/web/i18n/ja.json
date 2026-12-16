@@ -3209,5 +3209,17 @@
  "Described by {0} from its store page: version {1}.": "{0}がストアのページから説明: バージョン{1}。",
  "Its asset-manifest.json says what it is. Leave a field empty to use what it says.": "asset-manifest.jsonに、これが何かが書かれています。空欄のままにすると、そこに書かれた内容が使われます。",
  "Needs {0}.": "必要なもの: {0}。",
- "Handy for what you already keep in folders, such as one per creator with a folder per product inside. Each package is named for its folder.": "すでにフォルダーで整理しているもの(クリエイターごとのフォルダーの中に商品ごとのフォルダーがある、など)に便利です。各パッケージの名前はフォルダー名になります。"
+ "Handy for what you already keep in folders, such as one per creator with a folder per product inside. Each package is named for its folder.": "すでにフォルダーで整理しているもの(クリエイターごとのフォルダーの中に商品ごとのフォルダーがある、など)に便利です。各パッケージの名前はフォルダー名になります。",
+ "Your theme:": "今のテーマ:",
+ "Kinds of theme": "テーマの種類",
+ "Your theme is here": "今のテーマはここ",
+ "Classic": "クラシック",
+ "Nature": "自然",
+ "Neon": "ネオン",
+ "Hoard's own gold, true black for OLED screens, and the most contrast there can be.": "Hoardらしい黄金、OLED画面向けの真っ黒、そしてできる限りのコントラスト。",
+ "Fire, ice, crystal, moss and blossom.": "炎、氷、水晶、苔、そして花。",
+ "Cities after dark, in neon light.": "ネオンに照らされた夜の街。",
+ "The year's seasons: Seasonal Secrets come with them.": "一年の季節。シーズンの秘密もいっしょについてきます。",
+ "Redline": "レッドライン",
+ "A city on the night shift: red type and lines on blue-black, cyan for what you can press, and cut corners.": "夜勤の街:青みがかった黒に赤い文字と線、押せるものはシアン、切り落とした角。"
 }

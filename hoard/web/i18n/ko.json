@@ -3209,5 +3209,17 @@
  "Described by {0} from its store page: version {1}.": "{0}이(가) 스토어 페이지에서 설명: 버전 {1}.",
  "Its asset-manifest.json says what it is. Leave a field empty to use what it says.": "asset-manifest.json에 이것이 무엇인지 적혀 있습니다. 칸을 비워 두면 거기 적힌 내용이 쓰입니다.",
  "Needs {0}.": "필요한 것: {0}.",
- "Handy for what you already keep in folders, such as one per creator with a folder per product inside. Each package is named for its folder.": "이미 폴더로 정리해 둔 것(제작자별 폴더 안에 상품별 폴더가 있는 등)에 편리해요. 각 패키지 이름은 폴더 이름이 돼요."
+ "Handy for what you already keep in folders, such as one per creator with a folder per product inside. Each package is named for its folder.": "이미 폴더로 정리해 둔 것(제작자별 폴더 안에 상품별 폴더가 있는 등)에 편리해요. 각 패키지 이름은 폴더 이름이 돼요.",
+ "Your theme:": "지금 테마:",
+ "Kinds of theme": "테마 종류",
+ "Your theme is here": "지금 테마가 여기 있어요",
+ "Classic": "클래식",
+ "Nature": "자연",
+ "Neon": "네온",
+ "Hoard's own gold, true black for OLED screens, and the most contrast there can be.": "Hoard다운 금색, OLED 화면을 위한 완전한 검정, 그리고 최대한 높은 대비.",
+ "Fire, ice, crystal, moss and blossom.": "불, 얼음, 수정, 이끼, 그리고 꽃.",
+ "Cities after dark, in neon light.": "네온 불빛 속 밤의 도시.",
+ "The year's seasons: Seasonal Secrets come with them.": "한 해의 계절. 계절의 비밀도 함께 찾아와요.",
+ "Redline": "레드라인",
+ "A city on the night shift: red type and lines on blue-black, cyan for what you can press, and cut corners.": "야간 근무 중인 도시: 푸른빛 검정 위에 빨간 글자와 선, 누를 수 있는 건 시안, 그리고 깎인 모서리."
 }

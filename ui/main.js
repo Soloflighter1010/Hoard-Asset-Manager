@@ -19,3 +19,4 @@ export * as progress from './progress.js';
 export * as localfolders from './localfolders.js';
 export * as localdrop from './localdrop.js';
 export * as space from './space.js';
+export * as themes from './themes.js';   // and Settings' themes, a tab for each kind (ThemePicker.svelte)
