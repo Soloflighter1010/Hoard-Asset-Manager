@@ -6710,8 +6710,8 @@ async function setAct(e) {
   if (act === "importwish") { importWishlists(); return; }
   if (act === "import") { addSharedSet(); return; }
   if (act === "copysender") {   // Send to Hoard (issue #413), for a bookmark in your usual browser
-    try { await navigator.clipboard.writeText(sendToHoardUrl()); toast(tr("Copied. Make a bookmark in your usual browser, and paste it as its address.")); }
-    catch (e) { toast(tr("Couldn't copy it here. Get it from its page instead, and drag it to your bookmarks bar there.")); }
+    try { await navigator.clipboard.writeText(sendToHoardUrl()); toast(tr("Copied. Make a bookmark in your usual browser and paste this in as its address.")); }
+    catch (e) { toast(tr("Couldn't copy it here. Get it from its page instead and drag it to your bookmarks bar from there.")); }
     return;
   }
   const s = SETS && SETS.sets.find(x => x.id === state.set); if (!s) return;
