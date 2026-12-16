@@ -244,6 +244,27 @@ class Add(Case):
                                            "C:\\Windows": "", "Assets/./x/../..": ""}))
         self.counts(resolve.add(project, c, [c.get("com.anatawa12.package", "1.0.0")], resolve.INSTALL), 1)
 
+    def test_deny_removing_the_whole_assets_or_packages_folder(self):
+        project = self.project(dirs=["Assets/Keep"], files={"Assets/Keep/precious.txt": "keep me"})
+        c = Collection(pkg("com.anatawa12.package", "1.0.0",
+                           legacy_folders={"Assets": "", "Packages": "", "Assets/": "", "Packages\\": ""}))
+        r = resolve.add(project, c, [c.get("com.anatawa12.package", "1.0.0")], resolve.INSTALL)
+        self.assertEqual((r.legacy_files, r.legacy_folders), ([], []))
+
+    def test_deny_removing_a_package_the_project_uses(self):
+        project = self.project({"com.vrchat.base": "1.0.0"}, {"com.vrchat.base": ("1.0.0", {})},
+                               files={"Packages/com.vrchat.base/package.json":
+                                      json.dumps({"name": "com.vrchat.base", "version": "1.0.0"}),
+                                      "Packages/com.vrchat.avatars/Runtime/a.cs": "// installing"},
+                               dirs=["Packages/old.embedded"])
+        c = Collection(pkg("com.vrchat.avatars", "1.0.0",
+                           legacy_folders={"Packages/com.vrchat.base": "", "Packages/COM.VRChat.Base/Runtime": "",
+                                           "Packages/com.vrchat.avatars": "", "Packages/old.embedded": ""},
+                           legacy_files={"Packages/com.vrchat.base/package.json": ""}))
+        r = resolve.add(project, c, [c.get("com.vrchat.avatars", "1.0.0")], resolve.INSTALL)
+        self.assertEqual(r.legacy_files, [])
+        self.assertEqual(r.legacy_folders, [("Packages/old.embedded", "com.vrchat.avatars")])
+
     def test_deny_a_path_that_leads_outside_through_a_link(self):
         outside = self.root / "outside"
         outside.mkdir()

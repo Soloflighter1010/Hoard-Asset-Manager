@@ -2706,6 +2706,7 @@
  "Keep projects up to date": "프로젝트를 최신 상태로 유지",
  "Projects: Keep {0} up to date": "프로젝트: {0} 최신 상태로 유지",
  "Automatic updates are off for this project.": "이 프로젝트의 자동 업데이트가 꺼져 있어요.",
+ "Automatic package updates need review: an update would delete old files or folders in this project.": "자동 패키지 업데이트는 확인이 필요해요: 업데이트하면 이 프로젝트의 오래된 파일이나 폴더가 삭제돼요.",
  "Automatic update: {0} package changes and {1} managed assets updated. {2} untracked, edited or unsupported items were left as they were.": "자동 업데이트: 패키지 변경 {0}개, 관리 에셋 업데이트 {1}개. 추적하지 않거나 편집했거나 지원되지 않는 항목 {2}개는 그대로 두었어요.",
  "Placeholders": "자리 표시자",
  "Say what the placeholder is for.": "자리 표시자가 무엇인지 적어 주세요.",

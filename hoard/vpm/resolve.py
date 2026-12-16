@@ -621,11 +621,11 @@ def _repair_unlocked(project, env, changes: Changes, missing: _Missing) -> None:
 # ---- old files a package replaces (find_legacy_assets.rs)
 
 def _inside(project: Path, rel: str) -> Path | None:
-    """A path a package names in the project, if it's a plain one under Assets or Packages that really is inside the
-    project once links are followed."""
+    """A path a package names in the project, if it's a plain one inside Assets or Packages (never those folders
+    themselves) that really is inside the project once links are followed."""
     rel = rel.replace("\\", "/")
     parts = PurePosixPath(rel).parts
-    if not parts or parts[0] not in ("Assets", "Packages") or rel.startswith("/") or ":" in rel \
+    if len(parts) < 2 or parts[0] not in ("Assets", "Packages") or rel.startswith("/") or ":" in rel \
             or any(p in ("", ".", "..") for p in rel.split("/")):
         return None
     path = project.joinpath(*parts)
@@ -661,9 +661,14 @@ def legacy_assets(project: UnityProject, installs: list[Info]):
             for path, guid in entries.items():
                 if path not in old:
                     wanted.append((p.name, path, (guid or "").strip().lower() or None, is_file))
+    # a package's folder in Packages (or anything in it) is never a legacy path while the project uses that package
+    kept = {n.casefold() for n in [*project.locked, *project.dependencies, *project.installed, *(p.name for p in installs)]}
     files, folders, by_guid = {}, {}, {}
     for name, rel, guid, is_file in wanted:
         path = _inside(project.folder, rel)
+        under = path.relative_to(project.folder).parts if path is not None else ()
+        if under[:1] == ("Packages",) and under[1].casefold() in kept:
+            continue
         if path is not None and (path.is_file() if is_file else path.is_dir()) and (
                 rel.replace("\\", "/") != "Assets/UdonSharp" or not guid
                 or _meta_guid(Path(str(path) + ".meta")) in (None, guid)):
