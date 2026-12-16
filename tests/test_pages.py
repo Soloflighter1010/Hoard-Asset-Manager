@@ -2631,6 +2631,16 @@ class HighlightsAndAccessibility(IsolatedTestCase):
             page.wait_for_function(f"() => ({cave})() === '#1A1210'")
             expect(page.locator('.tp-card.chosen')).to_have_attribute("data-theme", "dragonfire")
             expect(page.locator('[data-tp-group="nature"] .tp-here')).to_be_visible()
+            # a theme whose save is refused: Settings, filled again as the settings are (the server's answer has them),
+            # unchecks it
+            import json as _json
+            refused = _json.dumps({"ok": False, "error": "Not saved", "settings": page.evaluate("SETTINGS")})
+            page.route("**/api/settings", lambda route: route.fulfill(status=400, content_type="application/json", body=refused)
+                       if route.request.method == "POST" else route.continue_())
+            page.check('input[name="setTheme"][value="geode"]')
+            expect(page.locator('input[name="setTheme"][value="dragonfire"]')).to_be_checked()
+            expect(page.locator('input[name="setTheme"][value="geode"]')).not_to_be_checked()
+            page.unroute("**/api/settings")
             expect(page.locator('[data-tp-group="classic"] .tp-here')).to_have_count(0)
             self.assertEqual((self.srv.cfg["display"]["theme"], self.srv.cfg["display"]["mode"]), ("dragonfire", "dark"))
             page.check("#setModeLight")
