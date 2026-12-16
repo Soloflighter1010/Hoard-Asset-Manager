@@ -199,7 +199,7 @@ class Kept(IsolatedTestCase):
             self.assertNotIn(part, json.dumps(sets.from_code(code)))
         with self.assertRaisesRegex(ValueError, "Add a shared set, in Hoard 4.3"):
             sets.from_code(f"https://hoard.furryup.link/set.html#S1.{self.rec['id']}.{self.rec['key']}")
-        with self.assertRaisesRegex(ValueError, "cut short"):
+        with self.assertRaisesRegex(ValueError, "cut off"):
             sets.from_code(f"https://hoard.furryup.link/set.html#S1.{self.rec['id']}.{self.rec['key'][:-3]}")
 
     def test_the_mark_of_a_code(self):
