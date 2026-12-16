@@ -757,7 +757,7 @@
  "Deleted {0} product from Hoard's library.": "Hoardのライブラリから{0}件を削除しました。",
  "Deleted {0} products from Hoard's library.": "Hoardのライブラリから{0}件を削除しました。",
  "{0} product": "{0}商品",
- "{0} products": "{0}商品",
+ "{0} products": "商品{0}件",
  "{0} free": "空き{0}",
  "Added {0}: {1} found there.": "{0}を追加しました。{1}が見つかりました。",
  "Added {0}: nothing downloaded there yet.": "{0}を追加しました。まだ何もダウンロードされていません。",

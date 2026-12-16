@@ -133,7 +133,7 @@ class Selecting(IsolatedTestCase):
         page.locator(".selmenu [role=menuitem]", has_text="Add a tag...").click()
         page.fill("dialog[open] #askName", "boots-and-skirts")
         page.locator("dialog[open] button", has_text="OK").click()
-        page.get_by_text("Added #boots-and-skirts to 2 items.").wait_for()
+        page.get_by_text("Added #boots-and-skirts to 2 products.").wait_for()
         tagged = page.evaluate("DATA.assets.filter(a => a.tags.includes('boots-and-skirts')).map(a => a.name).sort()")
         self.assertEqual(tagged, ["Boots", "Skirt"])
         page.close()

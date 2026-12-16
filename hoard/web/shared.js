@@ -1385,7 +1385,7 @@ async function bulkTag(mode) {   // a tag to add to, or take off, what's selecte
                            { max: 40, icon: "tag", prefix: "#", suggest, create: mode === "add",
                              hint: tr("{0} selected", chosen.length) })).trim();
   if (!t) return;
-  const n = mode === "remove" ? on.get(t) || chosen.length : chosen.length, what = `${n} ${n === 1 ? "item" : "items"}`, tag = "#" + t.toLowerCase();
+  const n = mode === "remove" ? on.get(t) || chosen.length : chosen.length, what = tr(n === 1 ? "1 product" : "{0} products", n), tag = "#" + t.toLowerCase();
   await changeTags({ action: "assign", keys: keysOf(chosen), [mode]: [t] },
                    mode === "add" ? `Added ${tag} to ${what}.` : `Removed ${tag} from ${what}.`);
 }

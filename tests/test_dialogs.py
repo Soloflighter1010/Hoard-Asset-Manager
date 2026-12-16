@@ -192,7 +192,7 @@ class Popups(IsolatedTestCase):
         self.assertEqual(d.locator(".hd-chip.new").count(), 0, "it's one of yours")
         d.locator("#askName").fill("w")
         d.locator(".hd-chip", has_text="#wings").click()
-        page.locator(".toast", has_text="Added #wings to 1 item.").wait_for()
+        page.locator(".toast", has_text="Added #wings to 1 product.").wait_for()
 
     def test_a_tag_typed(self):
         """Typed with its "#", or with other capitals than yours: your tag, as you wrote it. Taking one off: only one of
