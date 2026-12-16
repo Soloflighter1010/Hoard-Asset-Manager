@@ -115,7 +115,7 @@ FALL = _theme("Fall Hoard", "Seasonal", "Autumn leaves, until October: then Spoo
               {"booth": "#FF5C93"}, {"booth": "#C21E5C"})
 
 # Each kind of file's colour (the kinds downloads.js's kindOfFile names), for the charts that set them apart: Disk
-# space's What takes the room, by file type (issue #447). The same in every theme, in the mode shown. Ten hues on two
+# space's What takes up space, by file type (issue #447). The same in every theme, in the mode shown. Ten hues on two
 # lightness rings, and one grey for Documents and Other files, chosen so that every two of them differ by at least 15
 # (OKLab ΔE × 100) in both modes: no more than ten hues can be, and any two kinds can sit side by side, as the bars
 # are ranked by size. Some still look alike with colour blindness, so a chart names every bar beside it, and its

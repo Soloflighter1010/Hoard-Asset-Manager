@@ -397,7 +397,7 @@ def post_api_notify_test(self, path, body, query):
     drop, a download partly done, or a plain test), in the pages' language, as Counts only says"""
     srv = self.server
     if not srv.can_notify:
-        return self._json({"error": "This device's notifications come from Hoard's app: open Hoard's window to see them."}, 400)
+        return self._json({"error": "This device's notifications come from Hoard's app. Open Hoard's window to see them."}, 400)
     lang = app.i18n.language(srv.cfg, srv.accept_language)
     sample = app.alerts.sample(body.get("sample"), app.alerts.counts_only(srv.cfg), lang)
     from .. import notify

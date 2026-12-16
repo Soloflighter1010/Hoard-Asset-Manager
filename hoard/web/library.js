@@ -986,7 +986,7 @@ function setupBrowserPick(st) {
   const chosen = found.includes(st.browser.channel) ? st.browser.channel : "chromium";
   return `<label class="setup-browser">Sign in with <select id="setupBrowser">${[...found, "chromium"].map(c =>
       `<option value="${c}"${c === chosen ? " selected" : ""}${c !== "chromium" ? ' translate="no"' : ""}>${esc(names[c])}</option>`).join("")}</select></label>
-    <p class="muted">Any browser built on Chromium can be it; Settings, under Browser for store sign-ins, can choose another by its program.</p>`;
+    <p class="muted">Any browser built on Chromium works. To pick another one by its program, go to Settings, under Browser for store sign-ins.</p>`;
 }
 const SETUP_VIEWS = {
   language: () => {
@@ -1024,7 +1024,7 @@ const SETUP_VIEWS = {
   // how Hoard lays everything out (issue #159): shown as it's chosen, and saved at once
   // the parts of Hoard you'll use (issue #439): presets, or each one's switch, drawn in Svelte (HoardUI.setup)
   features: () => `<h2 id="setupTitle">What will you use Hoard for?</h2>
-    <p>Choose a preset, or turn each part on or off. A part that's off leaves the menus and pages; nothing it keeps is deleted, and turning it on again brings it all back.</p>
+    <p>Choose a preset, or turn each part on or off. A part that's off disappears from the menus and pages, but nothing in it is deleted, and turning it on again brings it all back.</p>
     <div id="setupFeatures"></div>
     <p class="muted">You can change these later in Settings, under Features.</p>`,
   look: () => `<h2 id="setupTitle">Choose a style</h2>
@@ -1187,7 +1187,7 @@ const SETUP_WIRES = {
         b.disabled = true;   // (only this store's: the others can be signed in to as well)
         const name = SETUP.st.stores[b.dataset.signin].label;
         $("#signinProgress").textContent = r.data.queued
-          ? tr("{0}'s sign-in window opens when what Hoard is doing now is done (see Tasks). You can go on with setup meanwhile.", name)
+          ? tr("{0}'s sign-in window opens once Hoard finishes what it's doing (see Tasks). You can carry on with setup in the meantime.", name)
           : tr("Opening {0}'s sign-in window...", name);
         $("#linkBox").hidden = false;
         pollSetup(st => { if (st.job && st.job.error) toast(st.job.error); renderSetup(); load(); },

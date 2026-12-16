@@ -98,7 +98,7 @@ def _save_set_json(cfg: dict, doc: dict) -> dict:
             except FileExistsError:
                 continue
         else:
-            raise ValueError("There are too many exports of this set in Exported sets: move some out, and try again.")
+            raise ValueError("There are too many exports of this set in Exported sets. Move some out and try again.")
         try:
             write_file_safely(out, json.dumps(doc, ensure_ascii=False, indent=2), root=out_dir)
         except OSError:
@@ -147,7 +147,7 @@ def _add_links(self, sid: str, links):
     if refused:
         job = self.server.jobs.start("links", list(wishlists.BROWSER_READ[:1]), local={"set": sid, "links": refused})
         said += [{"link": x[:200], **({"browser": True} if job else
-                                      {"error": "Hoard has too much waiting to read it in its browser now: try again later"})}
+                                      {"error": "Too much is waiting to be read in Hoard's browser right now. Try again later"})}
                  for x in refused]
     self.server.start_worker("Updating Unity catalog", app.rebuild_catalog_quietly, self.server)
     return self._json({"ok": True, "links": said, **({"job": job} if job else {})})
@@ -419,7 +419,7 @@ def post_api_wishlists_read(self, path, body, query):
     srv = self.server
     u = app.urlparse(self.path)
     if not app.feature_on(srv.cfg, "wishlists"):   # (turned off in Settings, Features: issue #422)
-        return self._json({"error": "Wishlists are turned off in Settings, Features."}, 409)
+        return self._json({"error": "Wishlists are turned off in Settings, under Features."}, 409)
     stores = [x for x in body.get("stores") or [] if x in app.wishlists.READERS] if isinstance(body.get("stores"), list) else []
     if not stores:
         return self._json({"error": "Choose the stores to read your wishlists from."}, 400)

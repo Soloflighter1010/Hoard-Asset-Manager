@@ -660,7 +660,7 @@ class AccessKey(IsolatedTestCase):
                 box.locator("[data-device-event='new']").uncheck()
             self.assertEqual(self.srv.cfg["device_events"], ["updates", "tasks"])
             box.locator("[data-device-test='partial']").click()
-            page.locator(".toast", has_text="Shown. Check that it came.").wait_for()
+            page.locator(".toast", has_text="Shown. Check that it appeared.").wait_for()
             self.assertEqual(asked, [("Test: Download partly done", "3 new, 1 updated, 1 couldn't be downloaded. "
                                       "Open Tasks in Hoard to try again what couldn't be downloaded.")])
             self.assertTrue(page.locator("[data-apprise-sample]").first.is_hidden(), "no address: no sample to send")
@@ -743,7 +743,7 @@ class AccessKey(IsolatedTestCase):
         self.assertEqual(page.locator("#acksList h4").first.inner_text(), "What Hoard runs on")
         # issue #438: the tools Hoard works with, each with what Hoard does with it (none of them is in Hoard)
         kono = page.locator("#acksList li", has_text="KonoAsset")
-        self.assertIn("Hoard brings in its library", kono.inner_text())
+        self.assertIn("Hoard can bring in its library", kono.inner_text())
         self.assertEqual(kono.locator("a").get_attribute("href"), "https://github.com/siloneco/KonoAsset")
         self.assertEqual(page.locator("#acksList li", has_text="BB's Library Manager").locator("a").get_attribute("href"),
                          "https://github.com/BunBnnuy/BBLM")

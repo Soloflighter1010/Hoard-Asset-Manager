@@ -338,7 +338,7 @@ def apply_settings(cfg: dict, body: dict) -> dict:
             raise ValueError("The browser for store sign-ins has to be built on Chromium (Edge, Chrome, Brave, "
                              "Vivaldi, Opera, Arc...), not Firefox or Safari.")
         if value and not custom_program(value):
-            raise ValueError("That isn't a browser's program on this computer: choose the program itself (its .exe, "
+            raise ValueError("That isn't a browser program on this computer. Choose the program itself (its .exe, "
                              "or a Mac's .app).")
         change["browser_path"] = value
     if "offline_images" in body:
@@ -372,12 +372,12 @@ def apply_settings(cfg: dict, body: dict) -> dict:
         change["notify_digest_at"] = body["notify_digest_at"]
     if "price_rule" in body:
         if body["price_rule"] not in alerts.PRICE_RULES:
-            raise ValueError("Choose which price drops are news: every drop, a share off, or a target price reached.")
+            raise ValueError("Choose which price drops you hear about: every drop, drops of a certain percentage, or a target price reached.")
         change["price_rule"] = body["price_rule"]
     if "price_min_pct" in body:
         pct = body["price_min_pct"]
         if isinstance(pct, bool) or not isinstance(pct, int) or not alerts.MIN_PCT[0] <= pct <= alerts.MIN_PCT[1]:
-            raise ValueError("Choose a share from 1% to 90%.")   # (alerts.MIN_PCT, said as it's translated)
+            raise ValueError("Choose a percentage from 1% to 90%.")   # (alerts.MIN_PCT, said as it's translated)
         change["price_min_pct"] = pct
     if "apprise_events" in body:   # issue #230: what's sent through Apprise (the addresses go to /api/apprise)
         events = body["apprise_events"] if isinstance(body["apprise_events"], list) else []

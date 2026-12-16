@@ -1018,7 +1018,7 @@ class ProjectsPanel(IsolatedTestCase):
         tile.locator("[data-pj=takeout]").click()
         plan = page.locator("dialog.pj-dlg", has_text="Take Rusk out of this project?")
         plan.wait_for()
-        self.assertIn("1 file Hoard put in for it is deleted, with its .meta file:", plan.inner_text())
+        self.assertIn("1 file Hoard put in for it will be deleted, along with its .meta file:", plan.inner_text())
         self.assertIn("Assets/Rusk/rusk.prefab", plan.inner_text())
         self.assertTrue(plan.locator("#pjOutBackup").is_checked(), "backed up first unless you say")
         plan.locator("button[value=no]").click()

@@ -598,7 +598,7 @@ class OnThePage(IsolatedTestCase):
             page.evaluate("showSyncFolder({ folder: '/home/me/Sync', skipped: [], last: {}, "
                           "explorer: { here: true, kind: 'files', on: true, icon: true, cant: ['gvfs'] } })")
             self.assertEqual(page.locator("#syncMsg").text_content(),
-                             "In the Flatpak, GNOME Files and Nemo can't show Hoard's icon on the folder; Dolphin can.")
+                             "In the Flatpak, GNOME Files and Nemo can't show Hoard's icon on the folder, but Dolphin can.")
             page.evaluate("showSyncFolder({ folder: '/home/me/Sync', skipped: [], last: {}, "
                           "explorer: { here: true, kind: 'files', on: true, icon: true, menu: true } })")
             self.assertEqual(page.locator("#syncMsg").text_content(), "")

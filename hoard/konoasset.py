@@ -79,8 +79,8 @@ def check_folder(path: str) -> Path:
         raise ValueError("There's no folder there. Check the path.")
     meta = folder / "metadata"
     if not meta.is_dir() or meta.is_symlink() or not any((meta / name).is_file() for name, _kind in FILES):
-        raise ValueError("That isn't KonoAsset's data folder: it has no metadata folder with KonoAsset's lists in it. "
-                         "KonoAsset's Settings say where its data folder is.")
+        raise ValueError("That isn't KonoAsset's data folder, because it has no metadata folder with KonoAsset's lists "
+                         "in it. KonoAsset's Settings show where its data folder is.")
     return folder
 
 

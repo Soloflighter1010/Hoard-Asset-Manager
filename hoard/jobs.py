@@ -1672,7 +1672,7 @@ class Jobs:
         from .wishlists import READERS, pictures_from_pages, read_store_page, store_pages
         stores = [s for s in stores if s in READERS]
         if not feature_on(self.cfg, "wishlists"):   # (turned off while it waited its turn, or before Hoard started again)
-            self._set(task="wishlists", message="Wishlists are turned off in Settings, Features, so they weren't read.")
+            self._set(task="wishlists", message="Wishlists are turned off in Settings, under Features, so they weren't read.")
             return
         self._set(task="wishlists", message="Checking your connection")
         online = [s for s in stores if reachable(s)]
@@ -1750,7 +1750,7 @@ class Jobs:
         target = next((x for x in SetStore().load()["sets"] if x.get("id") == sid), {})
         part = "local" if fill else "wishlists" if target.get("kind") == "wishlist" else "sets"
         if not feature_on(self.cfg, part):   # (turned off since: #422)
-            self._set(task="links", message="That's turned off in Settings, Features, so nothing was added.")
+            self._set(task="links", message="That's turned off in Settings, under Features, so nothing was added.")
             return
         wait = float(self.cfg.get(store, {}).get("check_wait", 60))
         got, failed = [], []

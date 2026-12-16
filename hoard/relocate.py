@@ -130,7 +130,7 @@ def plan(srv, pid: str, value: str | None) -> dict:
         raise ValueError("That isn't a Creator Companion folder (it has no settings.json).")
     files, total = size(now) if how in ("move-later", "move-now") and now.is_dir() else (0, 0)
     return {"id": pid, "from": str(now), "to": str(to), "how": how, "files": files, "bytes": total,
-            "warning": "It's on a network drive: it's only there while that drive is." if network else None}
+            "warning": "It's on a network drive, so it's only available while that drive is connected." if network else None}
 
 
 def change(srv, pid: str, value: str | None, move: bool = False) -> dict:

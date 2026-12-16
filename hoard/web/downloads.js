@@ -177,7 +177,7 @@ function renderViews() {
   const bar = $("#viewBar");
   bar.hidden = state.view === "downloads";
   bar.innerHTML = state.view === "updates" ? updatesBar(n("updates")) : state.view === "space" ? spaceBar()
-    : state.view === "problems" ? `<p>${esc(tr("Downloads with something wrong: files missing or changed on disk, a download that didn't finish, or a Local folder that's gone. Open one to see what to do."))}</p>`
+    : state.view === "problems" ? `<p>${esc(tr("Downloads with a problem: files missing or changed on disk, a download that didn't finish, or a Local folder that's gone. Open one to see what to do."))}</p>`
     : state.view === "archive" ? `<p>Downloads of what you archived in the Library. Their files stay where they are.</p>`
     : state.view === "removed" ? `<p>Downloads of what you removed from the Library. The files stay on disk until you delete them: open one and choose <b>Delete downloaded files</b>.</p>`
     : state.view === "hidden" ? `<p>Downloads of your hidden items, shown while the hidden library is unlocked. Change your PIN in the Library.</p>
@@ -464,11 +464,11 @@ function glanceFreeable(here) {
     { key: "copies", label: tr("Same file kept twice"), count: SPACE && !failed ? SPACE.of.size : 0,
       bytes: SPACE && !failed ? SPACE.saving : null,
       detail: !SPACE ? tr("Looking for copies…") : failed ? tr("Couldn't look for copies just now.") : !SPACE.of.size ? tr("None here.")
-        : tr("In {0}; the room the extra copies take", downloads(SPACE.of.size)) },
+        : tr("In {0}: the space the extra copies take up", downloads(SPACE.of.size)) },
     { key: "dupes", label: tr("From more than one store"), count: groups.length,
       bytes: groups.reduce((t, g) => t + sum(g) - Math.max(...g.map(a => a.size)), 0),
       detail: !groups.length ? tr("None here.")
-        : tr(groups.length === 1 ? "1 product; keeping the biggest copy of each" : "{0} products; keeping the biggest copy of each", groups.length.toLocaleString()) },
+        : tr(groups.length === 1 ? "1 product, keeping the biggest copy of each" : "{0} products, keeping the biggest copy of each", groups.length.toLocaleString()) },
     { key: "unused", label: tr("Not in any Unity project"), count: projects && !failed ? unused.length : 0,
       bytes: failed ? null : projects ? sum(unused) : 0,
       detail: failed ? tr("Couldn't look for Unity projects just now.") : !projects ? tr("Hoard hasn't found any Unity projects yet.")
@@ -1401,8 +1401,8 @@ async function localPackage(a) {
     blocks: [{ type: "text", text: tr(d.assets === 1 ? "1 file is in it, in its own folder under Assets." : "{0} files are in it, in their own folder under Assets.", d.assets) },
              { type: "pre", text: d.path },
              ...(d.new_ids ? [{ type: "text", tone: "hint", text: tr(d.new_ids === 1
-               ? "1 file had no .meta file beside it, so it has a new ID: anything that referred to it by an older one won't find it."
-               : "{0} files had no .meta file beside them, so they have new IDs: anything that referred to them by older ones won't find them.", d.new_ids) }] : []),
+               ? "1 file had no .meta file next to it, so it got a new ID. Anything that referred to it by its old ID won't find it."
+               : "{0} files had no .meta file next to them, so they got new IDs. Anything that referred to them by their old IDs won't find them.", d.new_ids) }] : []),
              ...(d.left_out.length ? [{ type: "text", tone: "warn", text: tr("Left out:") },
                                      { type: "list", items: d.left_out.map(x => ({ name: x.path, sub: tr(x.why) })) }] : [])] });
 }
@@ -1445,7 +1445,7 @@ async function localEdit(a) {
              { type: "field", id: "editNote", label: tr("Note"), value: a.note || "", rows: 3 },
              { type: "field", id: "editLink", label: tr("Its page on a store"), value: a.page || "", max: 2000,
                placeholder: "https://booth.pm/en/items/..." },
-             { type: "text", tone: "hint", text: tr("A product's page on Booth, Gumroad, Jinxxy, Payhip or itch.io: Local's tabs go by its store, and its details open it.") }] });
+             { type: "text", tone: "hint", text: tr("A product's page on Booth, Gumroad, Jinxxy, Payhip or itch.io. Local puts the product in that store's tab, and its details can open the page.") }] });
   if (!res.ok) return;
   const f = res.fields;
   const r = await apiPost("/api/local/edit", { folder: a.folder, name: f.editName, creator: f.editCreator,
@@ -1465,8 +1465,8 @@ async function localFill(a) {
   const r = await apiPost("/api/local/from-page", { folder: a.folder });
   if (!r.ok) { toast(tr(r.data.error || "That didn't work.")); return; }
   if (r.data.browser) {   // (a page its store shows only to a browser, as Payhip's: read in Hoard's, as a task)
-    toast(tr(r.data.queued ? "Its page is read in Hoard's browser once what's running has finished. Follow it in Tasks."
-                           : "Reading its page in Hoard's browser. Follow it in Tasks."));
+    toast(tr(r.data.queued ? "Its page will be read in Hoard's browser once what's running is done. You can follow it in Tasks."
+                           : "Reading its page in Hoard's browser. You can follow it in Tasks."));
     return;
   }
   await load();
@@ -1630,7 +1630,7 @@ function leftOutSection(a) {
   const names = isLocal(a) ? [] : a.left_out || [];
   if (!names.length) return "";
   return `<h3>Left out<span class="muted">${names.length} ${names.length === 1 ? "file" : "files"}</span></h3>` +
-    `<p class="sub">Not downloaded, as you chose: Sync and updates leave them out.</p>` +
+    `<p class="sub">Not downloaded, as you chose. Sync and updates leave them out.</p>` +
     `<ul class="files left-out">${names.map(n => `<li><span class="fn" translate="no">${esc(n)}</span><span class="fs">Not downloaded</span>` +
       `<span class="fb">${canDownload(a) ? `<button class="ghost sm" data-act="get-file" data-file="${esc(n)}">Download</button>` : ""}</span></li>`).join("")}</ul>`;
 }
@@ -1639,8 +1639,8 @@ function leftOutSection(a) {
 async function deleteOneFile(a, path) {
   if (!a || isLocal(a) || !path) return;
   if (!await ask(tr("Delete {0}?", path) + "\n\n" +
-               [tr("Only this file goes, with its previous versions: the rest of {0} stays downloaded.", a.name), tr("This can't be undone."),
-                tr("It's left out of this product's downloads from now on: download it again from Left out, below its files.")].join(" "),
+               [tr("Only this file and its previous versions are deleted. The rest of {0} stays downloaded.", a.name), tr("This can't be undone."),
+                tr("It's left out of this product's downloads from now on. To download it again, use Left out, below its files.")].join(" "),
                "Delete file", true)) return;
   const r = await apiPost("/api/delete-files", { files: { [a.tag_key]: [path] }, confirm: true });
   if (!r.ok) { toast(r.data.error || "That didn't work."); return; }

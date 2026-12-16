@@ -36,7 +36,7 @@ def latest():
         if time.monotonic() < _retry_after:
             if _cache is not None:
                 return {**_cache, "stale": True}
-            raise ValueError("Exchange rates are unavailable. Original prices are still shown.")
+            raise ValueError("Exchange rates aren't available right now, so original prices are shown.")
         try:
             with egress.fetch(URL, timeout=8, stream=True) as response:
                 response.raise_for_status()
@@ -55,4 +55,4 @@ def latest():
             _retry_after = time.monotonic() + 60
             if _cache is not None:
                 return {**_cache, "stale": True}
-            raise ValueError("Exchange rates are unavailable. Original prices are still shown.") from None
+            raise ValueError("Exchange rates aren't available right now, so original prices are shown.") from None

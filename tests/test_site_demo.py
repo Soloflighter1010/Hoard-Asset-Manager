@@ -310,7 +310,7 @@ class TryHoard(IsolatedTestCase):
         self.page.get_by_text("Estimates using Frankfurter reference rates dated 2026-11-27").wait_for(timeout=10000)
         self.assertTrue(any(t.startswith("≈") for t in self.page.locator(".ext-price").all_text_contents()), "the estimates")
         self.page.locator("select[data-wishconvert]").select_option("KRW")
-        self.page.get_by_text("No rate for this currency. Original prices are shown.").wait_for(timeout=10000)
+        self.page.get_by_text("There's no rate for this currency, so original prices are shown.").wait_for(timeout=10000)
         self.page.locator("select[data-wishconvert]").select_option("")
         self.page.wait_for_timeout(300)
         self.assertEqual(self.page.locator(".ext-price").all_text_contents(), before, "the original prices again")

@@ -1426,7 +1426,7 @@ function adultToHide() {
 // how many. Whether any were.
 async function hideAllAdult() {
   const keys = adultToHide(), one = keys.length === 1;
-  if (!keys.length) { toast("No products marked 18+ are left outside Hidden."); return false; }
+  if (!keys.length) { toast("All products marked 18+ are already in Hidden."); return false; }
   if (!await ask(tr(one ? "Hide 1 product marked 18+? It goes to Hidden, behind your PIN." : "Hide {0} products marked 18+? They go to Hidden, behind your PIN.", keys.length) +
                  " " + tr("Products you said aren't for adults stay where they are."), "Hide them")) return false;
   for (let i = 0; i < keys.length; i += 5000) {   // (the most /api/marks takes at once)
@@ -1869,7 +1869,7 @@ async function loadPlaces() {
   try { const r = await api("/api/folders", { cache: "no-store" }); if (r.ok) { got = await r.json(); found = got.folders; } } catch (e) { /* said below */ }
   if (!found) { box.innerHTML = `<p class="hint">${esc(tr("Hoard's folders couldn't be read just now."))}</p>`; return; }
   PLACES_SEEN = found;
-  const note = (got.pending ? `<p class="pj-warn">${esc(tr("{0} moves to {1} when Hoard next starts: quit Hoard and open it again.", tr((PLACES[got.pending.what] || [got.pending.what])[0]), got.pending.to))}</p>` : "") +
+  const note = (got.pending ? `<p class="pj-warn">${esc(tr("{0} moves to {1} the next time Hoard starts. Quit Hoard and open it again.", tr((PLACES[got.pending.what] || [got.pending.what])[0]), got.pending.to))}</p>` : "") +
     (got.failed ? `<p class="pj-warn">${esc(got.failed)}</p>` : "");
   box.innerHTML = note + found.map(p => {
     const [name, what] = PLACES[p.id.startsWith("library-") ? "library" : p.id] || [p.id, ""], opens = p.exists || PLACES_OWN.has(p.id);
@@ -1897,12 +1897,12 @@ function showSyncFolder(v) {
   if (ex.here && ex.on !== false && v.folder && !$("#syncMsg").textContent) {
     if (!ex.icon) $("#syncMsg").textContent = (ICON_REFUSED[kind] || ICON_REFUSED.files)();
     else if (Array.isArray(ex.cant) && ex.cant.includes("gvfs"))
-      $("#syncMsg").textContent = tr("In the Flatpak, GNOME Files and Nemo can't show Hoard's icon on the folder; Dolphin can.");
+      $("#syncMsg").textContent = tr("In the Flatpak, GNOME Files and Nemo can't show Hoard's icon on the folder, but Dolphin can.");
   }
 }
 // Why the sync folder hasn't Hoard's icon, by the file manager (explorer.where).
 const ICON_REFUSED = {
-  explorer: () => tr("Windows didn't let Hoard put its icon on this folder (a desktop.ini of another program's is in it, or the folder can't be changed)."),
+  explorer: () => tr("Windows didn't let Hoard put its icon on this folder (another program's desktop.ini is in it, or the folder can't be changed)."),
   finder: () => tr("macOS didn't let Hoard put its icon on this folder (it has a custom icon of its own, or the folder can't be changed)."),
   files: () => tr("Hoard couldn't put its icon on this folder (it has a custom icon of its own, or the folder can't be changed)."),
 };
@@ -1910,7 +1910,7 @@ async function loadSyncFolder(body = {}) {   // (body: a change, or a look now)
   const r = await apiPost("/api/local/sync", body);
   if (!r.ok) { $("#syncMsg").textContent = r.data.error || tr("That folder can't be used."); return false; }
   showSyncFolder(r.data);
-  if (r.data.busy) $("#syncMsg").textContent = tr("Hoard looks at it once what it's doing now is done.");
+  if (r.data.busy) $("#syncMsg").textContent = tr("Hoard looks at it once it finishes what it's doing.");
   return true;
 }
 // Settings' Local sync folder: choose one (typed, or picked in Hoard's window), or turn it off.
@@ -1919,7 +1919,7 @@ function wireSyncFolder() {
   $("#syncBrowse").addEventListener("click", async () => { if (await browseInto($("#syncPath"))) $("#syncUse").click(); });
   $("#syncUse").addEventListener("click", async () => {
     const folder = $("#syncPath").value.trim();
-    if (folder && await loadSyncFolder({ folder })) toast(tr("Hoard adds what's in it to Local, and keeps looking."));
+    if (folder && await loadSyncFolder({ folder })) toast(tr("Hoard adds what's in it to Local and keeps watching it."));
   });
   $("#syncPath").addEventListener("keydown", e => { if (e.key === "Enter") $("#syncUse").click(); });
   $("#syncOff").addEventListener("click", async () => {
@@ -2145,7 +2145,7 @@ function drawFiles() {
   // behind what's running now, when Download everything waits there too
   const waiting = names === null && !FILES.queued;
   $("#filesHas").textContent = names === null ? tr("Looking at what it contains...") + " " + tr(FILES.queued
-      ? "Hoard reads its list when what's running now is done (see Tasks). Download everything waits its turn too."
+      ? "Hoard reads its list once what's running now is done (see Tasks). Download everything waits its turn too."
       : "You can download once its whole list is in.")
     : names.length ? tr(p.more ? "Not downloaded yet: {0}." : "It contains {0}.", contentsText(names))
     : p.more ? tr("Everything it has is downloaded already.")
@@ -2443,7 +2443,7 @@ function showBrowserInUse() {   // what the chosen browser really is on this com
   const chosen = $("#setBrowser").value, used = ((SETTINGS && SETTINGS.browsers) || {})[chosen];
   $("#browserPathRow").hidden = chosen !== "custom";
   $("#browserInUse").textContent = !used ? ""
-    : chosen === "custom" && used !== chosen ? tr("Choose its program: its .exe, or a Mac's .app. Until then, Hoard signs in with its own browser.")
+    : chosen === "custom" && used !== chosen ? tr("Choose its program (its .exe, or a Mac's .app). Until you do, Hoard signs in with its own browser.")
     : chosen && used !== chosen ? tr("{0} isn't installed on this computer, so Hoard signs in with its own browser.", browserName(chosen))
     : tr("Hoard signs in with {0}.", browserName(used));
 }
@@ -2567,7 +2567,7 @@ async function showUpdate(u) {
    install as a new app, so this one never installs them itself: a note under the bar says to uninstall this Hoard
    first (until Got it), and once a newer one is out, says it again, with how, for good. */
 const MOVING_HOW = {
-  windows: "First uninstall this Hoard (Windows Settings, Apps, Installed apps: Hoard, then Uninstall), then download the new Hoard's installer from its release and run it.",
+  windows: "First uninstall this Hoard (in Windows Settings, go to Apps, then Installed apps, and choose Uninstall for Hoard). Then download the new Hoard's installer from its release and run it.",
   mac: "First quit Hoard and move it from Applications to the Bin, then download the new Hoard's .dmg for this Mac from its release, open it, and drag Hoard to Applications.",
   flatpak: "First uninstall this Hoard (in your software centre, or flatpak uninstall io.github.soloflighter1010.Hoard), then download the new Hoard's AppImage or .deb from its release.",
   portable: "Download the new Hoard's installer from its release and run it, then delete this folder.",
@@ -2580,9 +2580,9 @@ function showMoving(u) {
   note.hidden = !kind || !MOVING_HOW[kind] || (!out && UI.moving_seen === true);
   if (note.hidden) return;
   $("#movingText").textContent = (out
-    ? tr("Hoard {0} is out, built a new way (with Tauri and Nuitka): it installs as a new app, so this one can't update to it.", verText(u.latest.version))
+    ? tr("Hoard {0} is out. It's built a new way (with Tauri and Nuitka) and installs as a new app, so this one can't update to it.", verText(u.latest.version))
     : tr("This is the last Hoard built this way. The next versions are built with Tauri and Nuitka, and install as a new app."))
-    + " " + tr(MOVING_HOW[kind]) + " " + tr("Your library, settings, sign-ins and downloads stay: uninstalling never removes them.");
+    + " " + tr(MOVING_HOW[kind]) + " " + tr("Your library, settings, sign-ins and downloads stay. Uninstalling never removes them.");
   if (out) $("#movingHow").href = u.latest.url;
   $("#movingHow").textContent = tr(out ? "Get it" : "How");
   $("#movingOk").hidden = out;   // (once it's out: until this Hoard is uninstalled)
@@ -2950,7 +2950,7 @@ function drawDeviceAlerts() {
     save: part => savePart(part), tr,
     test: async sample => {
       const r = await apiPost("/api/notify/test", { sample });
-      toast(r.ok && r.data.ok ? tr("Shown. Check that it came.") : tr(r.data.error || "That can't be done."));
+      toast(r.ok && r.data.ok ? tr("Shown. Check that it appeared.") : tr(r.data.error || "That can't be done."));
     } });
 }
 // Notifications through Apprise (issues #230, #287): its addresses go to /api/apprise (kept as API keys are, and never
@@ -3361,7 +3361,7 @@ async function featureNeeded(key) {
   if (featureOn(key)) return true;
   const want = featureAsked(key);   // (the part it's in first, when that's off)
   const f = featureList().find(x => x.key === want);
-  if (!await ask(tr("{0} is turned off, in Settings, Features. Turn it on?", tr(f.title)), "Turn it on")) return false;
+  if (!await ask(tr("{0} is turned off in Settings, under Features. Turn it on?", tr(f.title)), "Turn it on")) return false;
   setFeature(want, true);
   return featureNeeded(key);
 }
@@ -3655,7 +3655,7 @@ function bblmSummary(s) {
   if (s.in_local) lines.push(tr("Already in Local, from its folder: {0}. Their tags go on those products.", s.in_local));
   if (s.local) lines.push(tr("New Local products: {0}. Their files stay where they are, in its folder, and each keeps the page it came from.", s.local));
   if (s.tags) lines.push(tr("Tags: {0}, of which {1} are new to you.", s.tags, s.new_tags));
-  if (s.adult) lines.push(tr("Marked for adults (18+), as it marks them: {0}.", s.adult) +   // (unless you said one isn't)
+  if (s.adult) lines.push(tr("Marked for adults (18+), as BB's Library Manager marks them: {0}.", s.adult) +   // (unless you said one isn't)
     (featureOn("adult") ? "" : " " + tr("They're hidden while Products for adults is turned off.")));
   if (s.before) lines.push(tr("Brought in before, and left as they are: {0}.", s.before));
   if (s.left_out) lines.push(tr("Left out, with no files and not in your library: {0} ({1}).", s.left_out, s.left_out_names.join(", ")));
@@ -3666,7 +3666,7 @@ function bblmSummary(s) {
 }
 // Settings' Bring in from BB's Library Manager...: choose its root folder, see what it would do, then bring it in.
 async function bblmBringIn(path = "") {
-  path = await askFolder("BB's Library Manager's root folder", "The folder with a folder for each product in it, each with its meta.json. Its Settings say where it is. Hoard only reads it.", path);
+  path = await askFolder("BB's Library Manager's root folder", "The folder that holds a folder for each product, each with its own meta.json. BB's Library Manager's Settings show where it is. Hoard only reads it.", path);
   if (!path) return;
   const r = await apiPost("/api/bblm/preview", { path });
   if (!r.ok) { toast(tr(r.data.error || "That folder couldn't be read.")); return bblmBringIn(path); }
@@ -3681,8 +3681,8 @@ async function bblmBringIn(path = "") {
   if (s.local && !await featureNeeded("local")) return;
   const go = await apiPost("/api/bblm/bring-in", { path, confirm: true });
   if (!go.ok) { toast(go.data.error || "It didn't start."); return; }
-  toast(go.data.queued ? "Bringing in from BB's Library Manager once what's running has finished. Follow it in Tasks."
-                       : "Bringing in from BB's Library Manager. Follow it in Tasks.");
+  toast(go.data.queued ? "Hoard will bring in your library from BB's Library Manager once what's running is done. You can follow it in Tasks."
+                       : "Bringing in your library from BB's Library Manager. You can follow it in Tasks.");
 }
 document.addEventListener("click", e => { if (e.target.closest("[data-bblm]")) bblmBringIn(); });
 
@@ -4009,7 +4009,7 @@ async function pjLoadAbout(path) {
 // slow drive, a big project); after 10 seconds it says it's waiting.
 async function pjWhenFree(run) {
   for (let n = 0; PJ.busy; n++) {
-    if (n === 200) toast(tr("Projects is still saving a change: what you asked for is done once it's finished."));
+    if (n === 200) toast(tr("Projects is still saving a change. What you asked for will happen once it's done."));
     await new Promise(ok => setTimeout(ok, 50));
   }
   run();
@@ -4123,7 +4123,7 @@ document.addEventListener("change", async e => {
 // Save the chosen automatic project update mode and redraw project details.
 function pjAutoUpdate(p) {
   return `<div class="pj-field pj-auto"><label for="pjAutoUpdate">${esc(tr("Keep this project up to date"))}</label><select id="pjAutoUpdate">${[["off",tr("Off")],["packages",tr("Packages only")],["assets",tr("Assets only")],["both",tr("Assets and packages")]].map(([value,label]) => `<option value="${value}"${(p.auto_update || "off") === value ? " selected" : ""}>${esc(label)}</option>`).join("")}</select></div>` +
-    `<p class="hint">${esc(tr("Checked hourly while Hoard is open; changes wait until Unity is closed. Local edits are kept. Older imports are tracked only when they exactly match the package. See Tasks for results."))}</p>`;
+    `<p class="hint">${esc(tr("Hoard checks every hour while it's open, and waits until Unity is closed to make changes. Your own edits are kept. Earlier imports are tracked only if they match the package exactly. Results appear in Tasks."))}</p>`;
 }
 // Show a project with its packages, imported assets and update preferences.
 function pjProject() {
@@ -4323,12 +4323,12 @@ async function pjTakeOut(path, key) {
   }
   const res = await askForm({ cls: "pj-dlg", icon: "trash", tone: "warn", danger: true, title: tr("Take {0} out of this project?", p.name),
     ok: tr("Take it out"), blocks: [
-      ...(p.unchanged.length ? [{ type: "text", text: tr(p.unchanged.length === 1 ? "1 file Hoard put in for it is deleted, with its .meta file:" : "{0} files Hoard put in for it are deleted, each with its .meta file:", p.unchanged.length) },
+      ...(p.unchanged.length ? [{ type: "text", text: tr(p.unchanged.length === 1 ? "1 file Hoard put in for it will be deleted, along with its .meta file:" : "{0} files Hoard put in for it will be deleted, each along with its .meta file:", p.unchanged.length) },
                                 { type: "pre", cls: "pj-diff-text pj-plan", text: list(p.unchanged) }] : []),
-      ...(p.changed.length ? [{ type: "text", tone: "warn", text: tr(p.changed.length === 1 ? "1 file you changed since is kept:" : "{0} files you changed since are kept:", p.changed.length) },
+      ...(p.changed.length ? [{ type: "text", tone: "warn", text: tr(p.changed.length === 1 ? "1 file you've changed since then will be kept:" : "{0} files you've changed since then will be kept:", p.changed.length) },
                               { type: "pre", cls: "pj-diff-text pj-plan", text: list(p.changed) },
                               { type: "check", id: "pjOutChanged", label: tr("Delete those too") }] : []),
-      ...(p.packages.length ? [{ type: "text", tone: "hint", text: tr("Its packages stay ({0}): remove them in Packages if nothing else needs them.", p.packages.join(", ")) }] : []),
+      ...(p.packages.length ? [{ type: "text", tone: "hint", text: tr("Its packages ({0}) stay. Remove them in Packages if nothing else needs them.", p.packages.join(", ")) }] : []),
       { type: "check", id: "pjOutBackup", checked: true, label: tr("Back it up first, into your backups folder") }] });
   if (!res.ok) return;
   await pjRun("/api/vpm/take-out", { path, key, confirm: true, backup: res.fields.pjOutBackup, changed_too: !!res.fields.pjOutChanged });
@@ -4494,7 +4494,7 @@ function pjBackupRow(b) {
 async function pjFromBackup(b) {
   const where = (PJ.data.settings || {}).projects_folder || "";
   const res = await askForm({ cls: "pj-dlg", icon: "archive", title: tr("New project from this backup"), ok: tr("Make it"), keep: [b.name],
-    detail: tr("Unpacks the backup into a new folder and puts it on the list, with its Git history when the backup has it, and installs its packages as it lists them. The project it was made from isn't touched."),
+    detail: tr("Unpacks the backup into a new folder and adds it to the list, with its Git history if the backup has one, then installs the packages the backup lists. The project it was made from isn't touched."),
     blocks: [{ type: "text", text: b.name, translate: false },
              { type: "field", id: "pjBkName", label: tr("Its folder's name"), value: `${b.project} ${String(b.when).slice(0, 10)}`, max: 255 },
              { type: "field", id: "pjBkWhere", label: tr("In the folder"), value: where, max: 1000 }] });
@@ -4988,13 +4988,13 @@ async function pjGitDiff(path, file, staged, ref) {
 // The Source control tab: Git missing, a project not set up, or a repository's branch, changes, commits and remotes.
 function pjGitHTML(p) {
   const guide = `<details class="pj-git-guide"><summary>${esc(tr("New to source control?"))}</summary>` +
-    `<p>${esc(tr("Git records checkpoints of your project on this computer. A commit saves a checkpoint; saving files in Unity alone does not make one."))}</p>` +
-    `<ol><li>${esc(tr("Review Changes and choose the files you want to keep in the next checkpoint."))}</li>` +
-    `<li>${esc(tr("Stage prepares those files for the next commit. Unstage removes them from that selection and keeps your edits."))}</li>` +
-    `<li>${esc(tr("Write a short message, then Commit to save the staged files in local history."))}</li></ol>` +
+    `<p>${esc(tr("Git keeps checkpoints of your project on this computer. A commit saves a checkpoint. Saving files in Unity doesn't make one on its own."))}</p>` +
+    `<ol><li>${esc(tr("Look over Changes and choose the files to include in the next checkpoint."))}</li>` +
+    `<li>${esc(tr("Stage gets those files ready for the next commit. Unstage takes them back out and keeps your edits."))}</li>` +
+    `<li>${esc(tr("Write a short message, then choose Commit to save the staged files in your local history."))}</li></ol>` +
     `<p>${esc(tr("A branch is a separate line of checkpoints. Switching branches can change the files in your project."))}</p>` +
-    `<p>${esc(tr("A remote is another copy of the repository. Fetch checks for new checkpoints; Pull brings them into your files; Push sends your committed checkpoints there. Uncommitted edits are not pushed."))}</p>` +
-    `<p>${esc(tr("For an independent recovery copy, use project backups too. Git only records files included in commits."))}</p></details>`;
+    `<p>${esc(tr("A remote is another copy of the repository. Fetch checks it for new checkpoints, Pull brings them into your files, and Push sends your committed checkpoints to it. Edits you haven't committed aren't pushed."))}</p>` +
+    `<p>${esc(tr("Git only keeps files you've committed, so use project backups too for a separate copy you can restore from."))}</p></details>`;
   return guide + pjGitBody(p);
 }
 // Draw source-control status, actions and beginner guidance for this project.
@@ -5718,7 +5718,7 @@ async function addToAnotherSet(list) {
 async function mixAndMatch() {
   const pools = HoardUI.mix.pools(T.all().filter(a => a.tag_key));
   if (!pools.avatars.length || !pools.slots.length) {
-    await ask(tr("Mix and match picks an avatar, then clothing, hair and an accessory to go with it, by what each product is. Hoard guesses most; set one in a product's details, under Product type, where it hasn't."), tr("OK"), false, "");
+    await ask(tr("Mix and match picks an avatar, then clothing, hair and an accessory to go with it, based on each product's type. Hoard guesses most types. For any it misses, set it in the product's details under Product type."), tr("OK"), false, "");
     return;
   }
   const box = document.createElement("div");
@@ -5812,8 +5812,8 @@ document.addEventListener("change", async e => {
       const data = await r.json();
       if (!r.ok) throw new Error(data.error);
       WISH_FX.data = data;
-      if (!data.rates[WISH_FX.target]) WISH_FX.error = tr("No rate for this currency. Original prices are shown.");
-    } catch (error) { WISH_FX.data = null; WISH_FX.error = tr("Exchange rates are unavailable. Original prices are still shown."); }
+      if (!data.rates[WISH_FX.target]) WISH_FX.error = tr("There's no rate for this currency, so original prices are shown.");
+    } catch (error) { WISH_FX.data = null; WISH_FX.error = tr("Exchange rates aren't available right now, so original prices are shown."); }
   }
   setViewShown = null; drawSets();
 });
@@ -5850,7 +5850,7 @@ function linkLeft(s) {
     return { days, mark: days <= 1 ? tr(days ? "1 day" : "Today") : tr("{0} days", days),
              text: days === 0 ? tr("Its link runs out today.") : tr(days === 1 ? "Its link works for 1 more day, until {1}." : "Its link works for {0} more days, until {1}.", days, day(s.short)) };
   }
-  return s.short_ended ? { days: -1, mark: tr("Ran out"), text: tr("Its link ran out on {0}. Share... makes a new one.", day(s.short_ended)) } : null;
+  return s.short_ended ? { days: -1, mark: tr("Ran out"), text: tr("Its link ran out on {0}. Choose Share... to make a new one.", day(s.short_ended)) } : null;
 }
 const LINK_ICON = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.8 9.2a3 3 0 0 0 4.2 0l2-2a3 3 0 0 0-4.2-4.2l-.9.9M9.2 6.8a3 3 0 0 0-4.2 0l-2 2a3 3 0 0 0 4.2 4.2l.9-.9"/></svg>';
 // A set's link mark on its tile: how long its link still works, or that it has run out.
@@ -5944,8 +5944,8 @@ function wishFindHTML() {
       STORE_SEARCHES.map(([k, name]) => `<a class="ghost sm" data-findon="${k}" href="${esc(safeUrl(storeSearch(k, "")))}" target="_blank" ` +
         `rel="noopener noreferrer" translate="no">${esc(name)}</a>`).join("") + `</div>` +
     `<p class="hint">${esc(tr("Searches in your browser. Copy the link of a product you want there, then add it here with Add products by link."))}</p>` +
-    `<p class="hint">Or send a product's page here from your browser with the Send to Hoard bookmark: ` +
-    `<a class="bookmarklet" href="https://hoard.furryup.link/send-to-hoard.html" target="_blank" rel="noopener noreferrer">get it from its page</a>, ` +
+    `<p class="hint">Or send a product's page here from your browser with the Send to Hoard bookmark. ` +
+    `<a class="bookmarklet" href="https://hoard.furryup.link/send-to-hoard.html" target="_blank" rel="noopener noreferrer">Get it from its page</a>, ` +
     `or <button class="linkish" data-setx="copysender">copy it</button> and make a bookmark with it as the address.</p>`;
 }
 // An open set's heading: where you are, its counts and its buttons.
@@ -6048,7 +6048,7 @@ const PHOTOS_BIG = new Set();   // the photos shown larger ("<set id> <photo>"),
 function setPhotosHTML(s) {
   if (s.from_link && !PHOTOS_SHOWN.has(s.id)) {
     const sites = [...new Set(s.photos.map(u => { try { return new URL(u).hostname; } catch (e) { return ""; } }).filter(Boolean))];
-    return `<div class="setphotos-held"><p class="hint">${esc(tr("This set came from someone else's link. Its photos are on {0}: Hoard fetches them from there when you choose to see them.", sites.join(", ")))}</p>` +
+    return `<div class="setphotos-held"><p class="hint">${esc(tr("This set came from someone else's link. Its photos are on {0}, and Hoard fetches them from there only when you choose to see them.", sites.join(", ")))}</p>` +
       `<div class="row"><button class="ghost sm" data-setx="showphotos">${esc(tr(s.photos.length === 1 ? "Show the photo" : "Show the photos"))}</button></div></div>`;
   }
   return `<div class="setphotos-shown">` + s.photos.map((u, n) => {
@@ -6230,7 +6230,7 @@ function wishBar(s) {
   // A price field.
   const num = (k, hint, label) => `<input type="number" min="0" step="any" inputmode="decimal" data-wish="${k}" placeholder="${esc(hint)}" aria-label="${esc(label)}">`;
   const conversion = `<label class="wish-price"><span class="wish-l">${esc(tr("Convert prices to"))}</span><select data-wishconvert><option value="">${esc(tr("Original prices"))}</option>${[...new Set(["USD","EUR","GBP","JPY","KRW","CAD","AUD","CHF","CNY",...curs.filter(c => /^[A-Z]{3}$/.test(c))])].map(c => `<option value="${c}"${WISH_FX.target === c ? " selected" : ""}>${c}</option>`).join("")}</select></label>`;
-  const said = (WISH_FX.error ? `<p class="hint" role="status">${esc(WISH_FX.error)}</p>` : WISH_FX.target && WISH_FX.data ? `<p class="hint">${esc(tr("Estimates using Frankfurter reference rates dated {0}. Checkout prices and fees may differ.", WISH_FX.data.date))}${WISH_FX.data.stale ? " " + esc(tr("Using older cached rates.")) : ""}</p>` : "");
+  const said = (WISH_FX.error ? `<p class="hint" role="status">${esc(WISH_FX.error)}</p>` : WISH_FX.target && WISH_FX.data ? `<p class="hint">${esc(tr("Estimated with Frankfurter's reference rates from {0}. The price and fees at checkout may differ.", WISH_FX.data.date))}${WISH_FX.data.stale ? " " + esc(tr("Using older saved rates.")) : ""}</p>` : "");
   return !curs.length ? "" : `<div class="wishbar">` + conversion +
     (`<div class="wish-price" role="group" aria-label="${esc(tr("Price range"))}"><span class="wish-l">${esc(tr("Price"))}</span>` +
       num("min", tr("From"), tr("Lowest price")) + `<span aria-hidden="true">–</span>` + num("max", tr("To"), tr("Highest price")) +
@@ -6329,7 +6329,7 @@ function targetButton(s, i) {
   const t = i.target, met = t && t.currency === i.price.currency && i.price.amount <= t.amount;
   const said = t ? (t.currency ? money(t.amount, t.currency) : t.amount.toLocaleString()) : "";
   return `<button class="ext-target${t ? " set" : ""}${met ? " met" : ""}" data-setx="target" data-key="${esc(i.key)}" ` +
-    `title="${esc(t ? tr("Target price: {0}", said) : tr("Set a target price: news when it's that or less"))}" ` +
+    `title="${esc(t ? tr("Target price: {0}", said) : tr("Set a target price, and hear when it's that or less"))}" ` +
     `aria-label="${esc(t ? tr("Target price for {0}: {1}", i.name, said) : tr("Set a target price for {0}", i.name))}">` +
     `${TARGET_ICON}<span translate="no">${esc(t ? said : tr("Target"))}</span></button>`;
 }
@@ -6751,19 +6751,19 @@ async function setAct(e) {
     if (!it || !it.price) return;
     const cur = it.price.currency, had = it.target ? String(it.target.amount) : "";
     const res = await askForm({ icon: "heart", title: tr("Target price for {0}", it.name), ok: tr("Keep it"),
-      detail: tr("When a read of this wishlist finds it at this price or less, after it cost more, that's news, whichever price drops you chose to hear about. It costs {0} now.", it.price.text),
+      detail: tr("If reading this wishlist finds it at this price or less after it cost more, you're told, whichever price drops you chose to hear about. It costs {0} now.", it.price.text),
       blocks: [{ type: "field", id: "amount", label: cur ? tr("Target price, in {0}", cur) : tr("Target price"), value: had },
-               { type: "text", tone: "hint", text: tr(had ? "Empty, it has no target price." : "In the same currency as its price.") }] });
+               { type: "text", tone: "hint", text: tr(had ? "Leave it empty for no target price." : "In the same currency as its price.") }] });
     if (!res.ok) return;
     const typed = String(res.fields.amount || "").trim(), amount = typed ? typedPrice(typed) : null;
     if (amount !== null && !(amount > 0)) { toast(tr("Type a price above 0.")); return; }
     if (amount === null && !had) return;
     // (one at what it costs now or more is never reached from above it: likely a slip, as 12.345 read as 12345)
     if (amount !== null && it.price.amount > 0 && amount >= it.price.amount &&
-        !await ask(tr("It costs {0} now, so a target of {1} is met already, and a later drop to it isn't news. Keep it?",
+        !await ask(tr("It costs {0} now, so a target of {1} is already met, and you won't be told about later drops to it. Keep it?",
                       it.price.text, cur ? money(amount, cur) : amount.toLocaleString()), tr("Keep it"))) return;
     if (await changeSets({ action: "price-target", key: it.key, ...(amount === null ? {} : { amount }) }))
-      toast(amount === null ? tr("{0} has no target price now.", it.name) : tr("Target price for {0} kept.", it.name));
+      toast(amount === null ? tr("{0} has no target price now.", it.name) : tr("Target price for {0} saved.", it.name));
   } else if (act === "out") {   // asked first (issue #213: the × was easy to hit by mistake, and nothing asked)
     const it = s.items.find(i => i.key === b.dataset.key), name = it ? it.name : "";
     if (!await ask(isWish(s) ? tr("Take {0} off this wishlist?", name) : tr("Take {0} out of {1}?", name, s.name), tr("Take it off"), true)) return;
@@ -6810,7 +6810,7 @@ async function readWishlists(only, list) {
     const not = WISH_STORES.filter(st => !can.includes(st));
     if (!can.length) {
       await askForm({ icon: "heart", title: tr("Read my wishlists"), ok: tr("OK"), cancel: "",
-        detail: tr("You aren't signed in to a store with wishlists yet (Booth, Gumroad or Payhip). Sign in to one in Stores, then read them."),
+        detail: tr("You aren't signed in to a store with wishlists yet (Booth, Gumroad or Payhip). Sign in to one in Stores, then read your wishlists."),
         blocks: [] });
       return;
     }
@@ -6823,7 +6823,7 @@ async function readWishlists(only, list) {
   }
   const r = await apiPost("/api/wishlists/read", list ? { stores, list } : { stores });
   if (!r.ok) { toast(r.data.error || "Hoard is busy. Try again when it's done."); return; }
-  toast(r.data.started === "queued" ? (list ? "Refreshing this wishlist after what Hoard is doing now. See Tasks." : "Hoard will read your wishlists once it finishes what it's doing now. See Tasks.")
+  toast(r.data.started === "queued" ? (list ? "This wishlist will refresh once Hoard finishes what it's doing. See Tasks." : "Hoard will read your wishlists once it finishes what it's doing now. See Tasks.")
     : list ? "Refreshing the start of this wishlist. See Tasks for how it's going." : "Reading your wishlists. See Tasks for how it's going.");
   const done = await whenTaskEnds(list ? "quick-wishlist" : "wishlists");   // then they show as read, without opening them again
   await loadSets();
@@ -7002,8 +7002,8 @@ async function addByLinks(s, given = "") {
   const added = (done.links || []).filter(x => x.added), failed = (done.links || []).filter(x => x.error);
   const later = (done.links || []).filter(x => x.browser);   // (refused to a plain request: read in Hoard's browser, #387)
   toast([added.length ? tr(added.length === 1 ? "Added {0}." : "Added {0} products.", added.length === 1 ? added[0].added : added.length) : "",
-         later.length ? tr(later.length === 1 ? "Its store refused Hoard's request, so its page is read in Hoard's browser (see Tasks): it's added when that's done."
-                                              : "Their store refused Hoard's request, so {0} pages are read in Hoard's browser (see Tasks): they're added when that's done.", later.length) : "",
+         later.length ? tr(later.length === 1 ? "Its store refused Hoard's request, so its page is being read in Hoard's browser (see Tasks). It'll be added once that's done."
+                                              : "Their store refused Hoard's request, so {0} pages are being read in Hoard's browser (see Tasks). They'll be added once that's done.", later.length) : "",
          failed.length ? tr("Not added: {0}", failed.map(x => `${x.link} (${tr(x.error)})`).join("; ")) : ""].filter(Boolean).join(" "));
 }
 /* hoard:// links (issue #396): what a link asked Hoard to open, given once by /api/link when /api/status says one is
@@ -7065,21 +7065,21 @@ async function openFromLink(key) {
 // Issue #410: what Hoard did for File Explorer's right-click menu (Add to Hoard, Sync with Hoard now), or Finder's or
 // a Linux file manager's (#411), by its code (hoard/explorer.py's do), in your language.
 const EXPLORER_SAID = {
-  copied: x => tr("{0} is in the sync folder: Hoard adds it to Local.", x.name),
+  copied: x => tr("{0} is now in the sync folder. Hoard will add it to Local.", x.name),
   there: x => tr("{0} is in the sync folder already.", x.name),
-  big: x => x.gb ? tr("{0} is over {1} GB, so the sync folder doesn't take it.", x.name, x.gb)
-                 : tr("{0} is over {1} MB, so the sync folder doesn't take it.", x.name, x.mb),
+  big: x => x.gb ? tr("{0} is over {1} GB, so the sync folder can't take it.", x.name, x.gb)
+                 : tr("{0} is over {1} MB, so the sync folder can't take it.", x.name, x.mb),
   gone: x => tr("{0} isn't there any more.", x.name),
   adding: x => tr("Adding {0} to Local.", x.name),
-  queued: x => tr("{0} is added to Local after what's running now.", x.name),
-  waiting: x => tr("{0} is waiting to be added already.", x.name),
+  queued: x => tr("{0} will be added to Local once what's running now is done.", x.name),
+  waiting: x => tr("{0} is already waiting to be added.", x.name),
   refused: x => tr("{0} couldn't be added: {1}", x.name, tr(String(x.why || ""))),
   failed: x => tr("{0} couldn't be added.", x.name),
   looking: () => tr("Hoard is looking at the sync folder."),
-  "no-sync": () => tr("There's no sync folder yet: choose one in Settings, under Local sync folder."),
+  "no-sync": () => tr("There's no sync folder yet. Choose one in Settings, under Local sync folder."),
   "not-sync": () => tr("That folder isn't Hoard's sync folder."),
-  "local-off": () => tr("Local was turned off, so nothing was added. Turn it on in Settings, Features, and choose Add to Hoard again."),
-  more: x => tr("{0} more weren't added: Hoard takes {1} at a time. Choose them again.", x.count, x.most),
+  "local-off": () => tr("Local was turned off, so nothing was added. Turn it on in Settings, under Features, and choose Add to Hoard again."),
+  more: x => tr("{0} more weren't added, because Hoard takes {1} at a time. Choose them again.", x.count, x.most),
 };
 // File Explorer's menu brought Hoard to the front: Local, and what it did (the first few, when it was many).
 async function openFromExplorer(said) {
@@ -7617,9 +7617,9 @@ const NEW_SPOTS = [
   { id: "problems", at: "#views",
     text: "New: a product with something wrong (files missing or changed on disk, a download that didn't finish) has a red mark on its tile, and its details say what to do. Downloads' Problems lists them all." },
   { id: "adult", at: "#detail .d-adult",
-    text: "New: a product for adults has an 18+ mark, and its picture is blurred until you click it (Settings, Accessibility, turns that off). Mark as 18+ or It isn't for adults when Hoard gets it wrong: your word wins." },
+    text: "New: a product for adults has an 18+ mark, and its picture is blurred until you click it (you can turn that off in Settings, under Accessibility). If Hoard gets it wrong, choose Mark as 18+ or It isn't for adults, and your choice wins." },
   { id: "photo-marks", at: ".setphotos-shown",
-    text: "New: mark where each product is on a photo, with Mark products on it... under it. The marks go with the set when you share it." },
+    text: "New: show where each product is on a photo with Mark products on it..., under the photo. The marks go with the set when you share it." },
   { id: "quick-store", at: "#storeRows .store-row",
     text: "New: Quick refresh for one store reads only the start of its library and of the wishlists you keep from it." },
 ];

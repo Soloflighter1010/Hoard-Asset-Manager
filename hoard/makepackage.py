@@ -98,7 +98,7 @@ def plan(folder: Path, files: list[str]) -> dict:
             out["left_out"].append((rel, "Unity leaves out hidden files and those ending in ~"))
         elif rel.lower().endswith(".meta"):
             if rel[:-5] not in have and not (folder / rel[:-5]).is_dir():
-                out["left_out"].append((rel, "a .meta file with nothing beside it"))
+                out["left_out"].append((rel, "a .meta file with no file next to it"))
         elif not _plain(folder, rel):
             out["left_out"].append((rel, "it's a link to somewhere outside its folder"))
         else:

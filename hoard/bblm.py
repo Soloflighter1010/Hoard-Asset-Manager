@@ -94,8 +94,8 @@ def check_folder(path: str) -> Path:
     if (folder / "meta.json").is_file() and not _products(folder):   # one product's folder: its root is above it
         folder = folder.parent
     if not _products(folder):
-        raise ValueError("That isn't BB's Library Manager's root folder: there are no products in it with a meta.json. "
-                         "Its Settings say where its root folder is.")
+        raise ValueError("That isn't BB's Library Manager's root folder, because it has no products with a meta.json in "
+                         "it. BB's Library Manager's Settings show where its root folder is.")
     return folder
 
 
