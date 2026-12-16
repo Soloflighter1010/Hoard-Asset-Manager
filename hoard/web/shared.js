@@ -4586,7 +4586,7 @@ function pjBackups() {
     `<p class="hint">${esc(tr(list.length === 1 ? "{0} backup, {1}, in" : "{0} backups, {1}, in", list.length, sizeText(k.size)))} <span translate="no">${esc(k.folder)}</span>` +
     (room.total ? `. ${esc(tr("Its drive has {0} free of {1}.", sizeText(room.free), sizeText(room.total)))}` : "") +
     ` <button class="linkish" data-pj="bkopen">${esc(tr("Open folder"))}</button></p>` +
-    (room.low ? `<p class="pj-warn">${esc(tr("That drive is low on room: delete old backups, or move them to another drive."))}</p>` : "") +
+    (room.low ? `<p class="pj-warn">${esc(tr("That drive is running low on space. Delete old backups or move them to another drive."))}</p>` : "") +
     `<div class="pj-field pj-bkrule"><label for="pjBkKeep">${esc(tr("Old means past the newest"))}</label>` +
     sel("pjBkKeep", PJ_KEEP.map(n => [n, tr(n === 1 ? "{0} backup of a project" : "{0} backups of a project", n)]), k.keep) +
     `<label for="pjBkDays">${esc(tr("and older than"))}</label>` + sel("pjBkDays", Object.entries(PJ_DAYS).map(([d, label]) => [Number(d), tr(label)]), k.days) + `</div>` +
@@ -4614,8 +4614,8 @@ async function pjBackupsDelete(paths) {
 async function pjBackupsMove(paths) {
   if (!paths.length) { toast(tr("Choose the backups first.")); return; }
   const res = await askForm({ cls: "pj-dlg", icon: "archive", ok: tr("Move"),
-    ...titled(tr(paths.length === 1 ? "Move {0} backup to another folder, a drive with more room say? It's copied, checked, and only then deleted here."
-      : "Move {0} backups to another folder, a drive with more room say? Each is copied, checked, and only then deleted here.", paths.length)),
+    ...titled(tr(paths.length === 1 ? "Move {0} backup to another folder, such as one on a drive with more room? It's copied and checked before it's deleted here."
+      : "Move {0} backups to another folder, such as one on a drive with more room? Each is copied and checked before it's deleted here.", paths.length)),
     blocks: [{ type: "field", id: "pjBkTo", label: tr("Move them to"), value: PJ.backups.moved_to || "", placeholder: "E:\\Old backups", browse: true }] });
   if (!res.ok) return;
   const to = res.fields.pjBkTo.trim();
@@ -5914,7 +5914,7 @@ function setsRoot() {
     `<button class="ghost sm" data-setx="importwish">${esc(tr("Import saved wishlist pages..."))}</button>` +
     `<button class="ghost sm" data-setx="newwish">${esc(tr("New wishlist"))}</button></div>` +
     (wishes.length ? `<div class="grid setgrid">${wishes.map(setTile).join("")}</div>`
-      : `<p class="none">${esc(tr("Your wishlists from Booth (your loved items), Gumroad and Payhip, with what each product costs. Read them from the stores you're signed in to, or import wishlist pages you saved from your own browser. Each time they're read again, a price that changed shows what it was."))}</p>`));
+      : `<p class="none">${esc(tr("Your wishlists from Booth (your loved items), Gumroad and Payhip, with what each product costs. Read them from the stores you're signed in to, or import wishlist pages you saved from your own browser. Each time they're read again, any price that changed shows what it used to be."))}</p>`));
 }
 // Finding more for a wishlist (issue #187): your words searched on Nexyy (a search across the stores) and on the stores'
 // own sites, in your browser; you copy a product's link from there into Add products by link. Hoard doesn't read these
@@ -6823,7 +6823,7 @@ async function readWishlists(only, list) {
   }
   const r = await apiPost("/api/wishlists/read", list ? { stores, list } : { stores });
   if (!r.ok) { toast(r.data.error || "Hoard is busy. Try again when it's done."); return; }
-  toast(r.data.started === "queued" ? (list ? "Refreshing this wishlist after what Hoard is doing now. See Tasks." : "Reading your wishlists after what Hoard is doing now. See Tasks.")
+  toast(r.data.started === "queued" ? (list ? "Refreshing this wishlist after what Hoard is doing now. See Tasks." : "Hoard will read your wishlists once it finishes what it's doing now. See Tasks.")
     : list ? "Refreshing the start of this wishlist. See Tasks for how it's going." : "Reading your wishlists. See Tasks for how it's going.");
   const done = await whenTaskEnds(list ? "quick-wishlist" : "wishlists");   // then they show as read, without opening them again
   await loadSets();
@@ -6857,7 +6857,7 @@ async function importWishlists() {
     input.click();
   });
   const pages = files.filter(f => /\.(mhtml|mht|html|htm)$/i.test(f.name));
-  if (!pages.length) { if (files.length) toast('Those aren\'t saved pages. Save the wishlist page as "Webpage, Single File" (.mhtml), and import that.'); return; }
+  if (!pages.length) { if (files.length) toast('Those aren\'t saved pages. Save the wishlist page as "Webpage, Single File" (.mhtml) and import that.'); return; }
   const said = [], problems = [];
   let lists = 0;
   for (let i = 0; i < pages.length;) {
@@ -7424,7 +7424,7 @@ const TOUR_STEPS = [
   // in the Sets tab, once it's open (else these two are passed by)
   { id: "wishlists", page: "downloads", at: () => { const b = $('[data-setx="readwish"]'); return b && b.closest(".sets-top"); }, when: inSets,
     title: () => tr("Wishlists"),
-    body: () => esc(tr("Your wishlists from the stores live here too, with what each product costs: Read my wishlists brings them in from the stores you're signed in to. Read them again later, and what got cheaper is marked.")) },
+    body: () => esc(tr("Your wishlists from the stores live here too, with what each product costs. Read my wishlists brings them in from the stores you're signed in to. Read them again later, and anything that got cheaper is marked.")) },
   { id: "mix", page: "downloads", at: () => $('[data-setx="mix"]'), when: inSets,
     title: () => tr("Mix and match"),
     body: () => esc(tr("Mix and match picks an avatar and an outfit at random from what you own, by your tags' kinds: an Avatar tag on your bases, and Clothing tags on your clothes. Keep the picks you like, pick the rest again, and make a set of them.")),
@@ -7446,7 +7446,7 @@ const TOUR_STEPS = [
   { id: "projects", page: "downloads", at: () => $("#projectsTab"),
     title: () => tr("Projects"),
     body: () => esc(tr("Projects lists your Unity projects, the same list ALCOM and the VRChat Creator Companion use. Make one from a template, with the packages and library products it needs, open it in Unity, and change its packages. With Hoard for Unity in a project, it also shows what the project uses and its credits.")) + " " +
-      esc(tr("Backups, in Projects, lists your projects' backups, and deletes or moves the old ones when the drive runs low on room.")) },
+      esc(tr("Backups, in Projects, lists your projects' backups, and deletes or moves the old ones when the drive runs low on space.")) },
   { id: "tasks", page: "downloads", at: () => $("#tasksTab"),
     title: () => tr("Tasks"),
     body: () => esc(tr("Everything Hoard does, such as a sync or a download, shows up here while it runs, along with what it found. You can keep working in the meantime.")) },
