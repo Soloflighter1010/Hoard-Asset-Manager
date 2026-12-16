@@ -564,7 +564,7 @@ def rescan(cfg: dict, root: Path, key: str) -> dict:
     manifest = Manifest(local_dir(root))
     rec = find(manifest, key)
     if not rec.get("location"):
-        raise ValueError("Only items listed where they are can be rescanned: a copy in Hoard only changes when you add it again.")
+        raise ValueError("Only things listed where they are can be rescanned. A copy in Hoard only changes when you add it again.")
     if reach.is_away(rec["location"]):
         raise ValueError(f"Its folder is on a drive that isn't connected now: {rec['location']}")
     try:

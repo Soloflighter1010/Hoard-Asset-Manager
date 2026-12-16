@@ -1495,7 +1495,7 @@ const PIN_TEXT = {
   set: ["Choose a PIN", "Hidden items stay out of view until you enter this PIN. It's a privacy screen for Hoard, not encryption: anyone who can open your files can still find them."],
   unlock: ["Unlock hidden items", "Enter your PIN to show hidden items in this browser for a while."],
   change: ["Change your PIN", "Enter your current PIN, then the new one twice."],
-  recover: ["Reset your PIN", "Enter your 6 recovery words, then choose a new PIN. Your hidden items stay hidden."],
+  recover: ["Reset your PIN", "Enter your 6 recovery words, then choose a new PIN. Your hidden products stay hidden."],
   phrase: ["Your recovery phrase", "Write these 6 words down, in order, and keep them somewhere safe away from this computer. They're the only way to reset your PIN, and Hoard won't show them again."],
 };
 // Set the PIN dialog out for what it's doing: setting, changing or checking the PIN, or the recovery phrase.
@@ -1558,7 +1558,7 @@ async function pinSubmit() {
     // Whether a word typed is the phrase's (its first four letters are enough).
     const same = (typed, word) => { const t = typed.trim().toLowerCase(); return t === word || (t.length >= 4 && word.startsWith(t)); };
     if (!same($("#checkWordA").value, PIN.words[PIN.checks[0]]) || !same($("#checkWordB").value, PIN.words[PIN.checks[1]])) {
-      note.textContent = "Those don't match the words above. Check them, and try again."; return;
+      note.textContent = "Those don't match the words above. Check them and try again."; return;
     }
     PIN.words = null;
     toast("Recovery phrase saved. Keep those words safe.");
@@ -1570,7 +1570,7 @@ async function pinSubmit() {
     const r = await apiPost("/api/pin/recover", { phrase: $("#recoverWords").value, pin });
     if (!r.ok) { note.textContent = r.data.error || "That didn't work."; return; }
     await apiPost("/api/unlock", { pin });
-    toast("New PIN set. Your hidden items are still hidden, and unlocked in this browser.");
+    toast("New PIN set. Your hidden products are still hidden, and unlocked in this browser.");
     pinDone(true); return;
   }
   if (PIN.mode !== "unlock") {
@@ -1600,7 +1600,7 @@ function wirePrivacy() {
     if (b.dataset.privacy === "lock") {
       const open = openKey && byKey.get(openKey);
       if (open && open.mark === "hidden") forgetDetail();   // straight away, before the server answers
-      await apiPost("/api/lock"); state.view = "library"; await load(); toast("Hidden items locked.");
+      await apiPost("/api/lock"); state.view = "library"; await load(); toast("Hidden products locked.");
     }
     else if (b.dataset.privacy === "adult") await hideAllAdult();   // (every product marked 18+, into Hidden: issue #450)
     else if (b.dataset.privacy === "phrase") {
@@ -1624,7 +1624,7 @@ function wirePrivacy() {
     const r = await apiPost("/api/hidden/forget", { confirm: true });
     pinDone(false);
     state.view = "library"; await load();
-    toast(r.ok ? tr(r.data.deleted === 1 ? "Deleted {0} hidden item and removed the PIN." : "Deleted {0} hidden items and removed the PIN.", r.data.deleted)
+    toast(r.ok ? tr(r.data.deleted === 1 ? "Deleted {0} hidden product and removed the PIN." : "Deleted {0} hidden products and removed the PIN.", r.data.deleted)
                : (r.data.error || "That didn't work."));
   });
   viewListen("library", $("#storeRows"), "click", async e => {

@@ -629,7 +629,7 @@ class Jobs:
             return
         self._made_way = True   # first: a quick job can be over as soon as it's stopped
         if self.cancel():
-            self._set(message="Making way for your task: this carries on after it")
+            self._set(message="Making way for your task. This will carry on after it")
         else:
             self._made_way = False
 
@@ -947,7 +947,7 @@ class Jobs:
             install_browser(progress, stop=self.stop)
         except RuntimeError as e:   # already a plain explanation
             if self._forced:   # ended by Force stop, not by a failed download
-                self._set(message="Stopped. Hoard's browser wasn't installed; installing it starts again next time.")
+                self._set(message="Stopped before Hoard's browser was installed. The install will start again next time.")
                 return
             why = str(e)[:1].upper() + str(e)[1:]
             print(why, flush=True)
@@ -982,7 +982,7 @@ class Jobs:
                 done = move_product(self.cfg, root_dir(self.cfg), str(what.get("key") or ""), what.get("to"),
                                     committed=lambda: moved.append(True))
         except Cancelled:
-            self._set(message="Stopped. Nothing was moved: it's where it was.")
+            self._set(message="Stopped. Nothing was moved, so everything is where it was.")
             return
         except (ValueError, OSError) as e:
             why = str(e) if isinstance(e, ValueError) else f"Couldn't move it ({e}). Nothing was moved: it's where it was."
@@ -1301,7 +1301,7 @@ class Jobs:
         try:
             unread = self._refresh(stores, skip_imported=True)
             if self.stop.is_set():
-                self._set(message="Stopped. Anything half-downloaded resumes next time.")
+                self._set(message="Stopped. Anything half-downloaded picks up where it left off next time.")
                 return
             if self.state.get("error"):   # no store could be read: downloading would only fail the same way
                 return
@@ -1482,7 +1482,7 @@ class Jobs:
                       message=(f"Done: {summary['new_assets']} new, {summary['updated']} updated"
                                + (f", {summary['failed']} couldn't be downloaded" if summary["failed"] else "") + "."))
         except Cancelled:
-            self._set(message="Stopped checking for updates." if check else "Stopped. Anything half-downloaded resumes next time.")
+            self._set(message="Stopped checking for updates." if check else "Stopped. Anything half-downloaded picks up where it left off next time.")
             return False   # (Stop was used up raising Cancelled: a caller carrying on after this checks for False)
         finally:
             self.on_download_done()   # a check can record files it finds already on disk, too
@@ -1656,9 +1656,9 @@ class Jobs:
             why = f"Couldn't read {_names(unread)}. Each store's row in Stores says why."
             self._set(message=why, error=why)
         elif unread:
-            self._set(message=f"Library updated, except {_names(unread)}: see Stores.", partial=True)
+            self._set(message=f"Library updated, except {_names(unread)}. See Stores for details.", partial=True)
         elif some_shops:
-            self._set(message="Library updated, except some Payhip shops: see Stores.", partial=True)
+            self._set(message="Library updated, except some Payhip shops. See Stores for details.", partial=True)
         else:
             self._set(message="Library updated")
         return unread

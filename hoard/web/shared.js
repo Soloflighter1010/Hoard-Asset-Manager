@@ -4647,8 +4647,8 @@ async function pjAddFound(where, notOne) {
         : [{ type: "text", text: tr(old.length === 1 ? "It's in the list already." : "Each of them is in the list already.") }]),
       ...(old.length && fresh.length ? [{ type: "heading", text: tr("In the list already") }] : []),
       ...(old.length ? [{ type: "list", cls: "pj-already", items: old.map(p => ({ name: p.name, sub: p.path })) }] : []),
-      ...(f.data.others ? [{ type: "text", tone: "hint", text: tr(f.data.others === 1 ? "1 folder in it isn't a Unity project, and has none in it." : "{0} folders in it aren't Unity projects, and have none in them.", f.data.others) }] : []),
-      ...(f.data.more ? [{ type: "text", tone: "warn", text: tr("Hoard stopped looking after 2,000 folders: choose a folder with fewer in it to find the rest.") }] : [])] });
+      ...(f.data.others ? [{ type: "text", tone: "hint", text: tr(f.data.others === 1 ? "1 folder in it isn't a Unity project and doesn't contain one." : "{0} folders in it aren't Unity projects and don't contain any.", f.data.others) }] : []),
+      ...(f.data.more ? [{ type: "text", tone: "warn", text: tr("Hoard stopped looking after 2,000 folders. To find the rest, choose a folder with fewer folders in it.") }] : [])] });
   if (!res.ok || !fresh.length) return;
   const paths = fresh.filter((p, i) => res.fields.pjAddMany[i]).map(p => p.path);
   if (!paths.length) return;

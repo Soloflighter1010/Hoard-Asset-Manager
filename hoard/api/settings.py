@@ -132,7 +132,7 @@ def post_api_settings(self, path, body, query):
     busy = [k for k in app.JOB_SETTINGS if k in body]
     if busy and srv.in_use(app.setting_uses(body)):
         return self._json({"error": "That setting can't change while Hoard is refreshing or downloading. It's "
-                                    "put back: change it again once the current job has finished.",
+                                    "been put back, so change it again once the current job has finished.",
                            "settings": app.public_settings(srv.cfg)}, 409)
     try:
         change = app.apply_settings(srv.cfg, body)
@@ -439,7 +439,7 @@ def post_api_quit(self, path, body, query):
     srv = self.server
     u = app.urlparse(self.path)
     if not srv.quit_app:
-        return self._json({"error": "Hoard is running as a server; stop it where it was started."}, 409)
+        return self._json({"error": "Hoard is running as a server. Stop it where you started it."}, 409)
     if srv.working() and not body.get("anyway"):
         return self._json({"busy": True, "error": "Hoard is still working."}, 409)   # the page asks what to do
     app.threading.Timer(0.3, srv.quit_app).start()   # after this answer is on its way
@@ -453,7 +453,7 @@ def post_api_app_close(self, path, body, query):
     from ..app import quit_now, quit_when_done
     how = body.get("how")
     if not srv.quit_app:
-        return self._json({"error": "Hoard is running as a server; stop it where it was started."}, 409)
+        return self._json({"error": "Hoard is running as a server. Stop it where you started it."}, 409)
     if how == "background":
         if not srv.hide_window:
             return self._json({"error": "Hoard carries on in the background only in its own window."}, 409)

@@ -205,8 +205,8 @@ function whenChecked() {
 // The Updates view's bar: how many have newer files, when they were checked, and its buttons.
 function updatesBar(n) {
   const when = whenChecked();
-  const say = [n ? tr(n === 1 ? "1 download has newer files on the store: files the creator added or changed since you downloaded them."
-                               : "{0} downloads have newer files on the store: files the creator added or changed since you downloaded them.", n)
+  const say = [n ? tr(n === 1 ? "1 download has newer files on the store, added or changed by the creator since you downloaded it."
+                               : "{0} downloads have newer files on the store, added or changed by the creator since you downloaded them.", n)
                  : tr("Nothing to update."), when ? tr("Last checked {0}.", when) : tr("Not checked yet.")];
   return `<p>${say.map(esc).join(" ")}</p>` +
     `<button class="ghost sm" data-upd="check">Check for updates</button>` +
@@ -422,9 +422,9 @@ function spaceBar() {
                                                                             : "{0} files haven't been checked yet, so copies of them aren't shown.",
                                                      SPACE.unchecked.toLocaleString())) + ` <button class="linkish" data-checknow>Check now</button>`);
   if (state.space === "unused" && SPACE && !SPACE.projects)
-    notes.push("Hoard hasn't found any Unity projects yet: open a project with Hoard for Unity, or add one in Projects.");
-  return `<p>${esc(tr(here.length === 1 ? "1 download takes {1}." : "{0} downloads take {1}, biggest first.", here.length.toLocaleString(), sizeText(total)))} ` +
-    `<span>To free some, choose them (tick their boxes, or right-click): move them to another library folder, archive them, or delete their files.</span></p>` +
+    notes.push("Hoard hasn't found any Unity projects yet. Open a project with Hoard for Unity, or add one in Projects.");
+  return `<p>${esc(tr(here.length === 1 ? "1 download takes up {1}." : "{0} downloads take up {1}, shown biggest first.", here.length.toLocaleString(), sizeText(total)))} ` +
+    `<span>To free up space, choose them (tick their boxes or right-click), then move them to another library folder, archive them or delete their files.</span></p>` +
     `<div class="chips">${chip("", "Everything")}${copies}${chip("dupes", "From more than one store", dupeGroups().length.toLocaleString())}` +
     `${chip("unused", "Not in any Unity project", unused.length.toLocaleString())}` +
     `${chip("archived", "Archived", here.filter(a => a.mark === "archived").length.toLocaleString())}</div>` +
@@ -622,11 +622,11 @@ function renderGrid(list, folders = []) {
       (Object.values(st.stores).some(i => i.found)
         ? `<p>Looking in <code>${esc(DATA.root)}</code>.</p><ul>${rows}${other}</ul>`
         : `<p>Sign in to your stores (in the Library, choose <strong>Stores</strong>), then choose <strong>Download new</strong>. ` +
-          `Files go to <code>${esc(DATA.root)}</code>; you can pick another folder in Settings.</p>` + (other ? `<ul>${other}</ul>` : "")) +
+          `Files go to <code>${esc(DATA.root)}</code>. You can pick another folder in Settings.</p>` + (other ? `<ul>${other}</ul>` : "")) +
       (Object.values(st.stores).some(i => i.found) ? `<p>Choose <strong>Download new</strong> to download everything you own.</p>` : "");
   } else if (!list.length && !filtersActive() && state.view === "space") {
     empty.innerHTML = `<h2>${{ copies: "No file is kept twice", unused: "Every download is in a Unity project" }[state.space] || "Nothing here"}</h2>` +
-      (state.space === "copies" && SPACE && SPACE.unchecked ? `<p>Some files haven't been checked yet: check now to look at those too.</p>` : "");
+      (state.space === "copies" && SPACE && SPACE.unchecked ? `<p>Some files haven't been checked yet. Check now to include them too.</p>` : "");
   } else if (!list.length && !filtersActive()) {
     empty.innerHTML = `<h2>${{ updates: "Nothing to update", archive: "Nothing archived is downloaded", removed: "Nothing removed is downloaded",
                                hidden: "Nothing hidden is downloaded" }[state.view] || "Nothing here"}</h2>` +
@@ -661,8 +661,8 @@ function renderFacets(list) {
   $("#totals").textContent = [
     DATA.assets.length && tr(DATA.assets.length === 1 ? "1 thing, {1} on disk." : "{0} things, {1} on disk.", DATA.assets.length, fmtSize(total)),
     DATA.assets.length && missing && tr(missing === 1 ? "1 file missing." : "{0} files missing.", missing),
-    gone && tr(gone === 1 ? "1 download was deleted from disk and isn't shown; the library offers it to download again."
-                          : "{0} downloads were deleted from disk and aren't shown; the library offers them to download again.", gone),
+    gone && tr(gone === 1 ? "1 download was deleted from disk, so it isn't shown here. You can download it again from the library."
+                          : "{0} downloads were deleted from disk, so they aren't shown here. You can download them again from the library.", gone),
   ].filter(Boolean).join(" ");
 }
 
@@ -676,7 +676,7 @@ function renderIntegrity() {
   const found = !v.checked || !v.complete ? "" : (v.changed || v.missing || v.data_changed)
     ? ` <strong class="warn">${esc(v.summary)}</strong> ` + (v.listed ? `<button class="linkish" data-check-open>${esc(tr("See what it found"))}</button>`
       : esc(tr("Tasks lists which files."))) : ` ${esc(v.summary)}`;
-  el.innerHTML = `${esc(when)}${found} ${esc(every ? tr("Hoard checks {0}, in its routine check (Settings).", tr(every)) : tr("Hoard checks only when you ask (Settings)."))} ` +
+  el.innerHTML = `${esc(when)}${found} ${esc(every ? tr("Hoard checks {0} as part of its routine check (Settings).", tr(every)) : tr("Hoard checks only when you ask (Settings)."))} ` +
     `<button class="linkish" id="checkNow">Check now</button>`;
 }
 // Issue #231: the files the last check found changed or missing, each with what can be done about it: a change kept as
@@ -796,7 +796,7 @@ function showDetail(a, focus = true) {
   const sections =
     ((a.used_in || []).length && featureOn("projects") ? `<p class="also"><span translate="no">${esc(tr("Used in {0}.", listed(a.used_in)))}</span> ` +
       `<button class="linkish" data-act="projects">See Projects</button></p>` : "") +
-    otherCopies(a).map(o => `<p class="also"><span translate="no">${esc(tr(o.store === a.store ? (o.creator !== a.creator ? "You also have this again (by {1})." : "You also have this again.")
+    otherCopies(a).map(o => `<p class="also"><span translate="no">${esc(tr(o.store === a.store ? (o.creator !== a.creator ? "You have another copy of this (by {1})." : "You have another copy of this.")
                                                                          : (o.creator !== a.creator ? "You also have this from {0} (by {1})." : "You also have this from {0}."),
                                                      storeName(o.store), o.creator))}</span> ` +
       `<button class="linkish" data-act="goto" data-id="${o.id}">View that copy</button></p>`).join("") +
@@ -1185,8 +1185,8 @@ async function bulkMove(to) {
   if (!chosen.length) { toast(tr("Those are already in {0}, or are your own packages (which stay in Local).", libText(lib))); return; }
   if (!await ask(tr(chosen.length === 1 ? "Move {0} to {1} ({2})?" : "Move {0} products to {1} ({2})?",
                     chosen.length === 1 ? chosen[0].name : chosen.length, libText(lib), lib.path) + "\n\n" +
-                 tr("Hoard copies the files there, checks every one, then deletes them where they were. Anything of your own " +
-                    "in their folders stays. Each move is a task of its own: follow them in Tasks."), "Move them")) return;
+                 tr("Hoard copies the files there, checks every one, then deletes the originals. Anything of your own in their " +
+                    "folders stays put. Each move is a separate task, so you can follow them in Tasks."), "Move them")) return;
   let started = 0, refused = 0;
   for (const a of chosen) {
     const r = await apiPost("/api/move", { key: a.tag_key, to });
@@ -1194,7 +1194,7 @@ async function bulkMove(to) {
   }
   setSelecting(false);
   toast([tr(started === 1 ? "Moving 1 product to {1}. Follow it in Tasks." : "Moving {0} products to {1}. Follow them in Tasks.", started, libText(lib)),
-         refused && tr("{0} couldn't start (the queue may be full): try those again when it's done.", refused)].filter(Boolean).join(" "));
+         refused && tr("{0} couldn't start (the queue may be full). Try those again once it's done.", refused)].filter(Boolean).join(" "));
   for (let n = 0; started && n < 4000; n++) {   // when they're done, show where they are now (quick ones too)
     await new Promise(ok => setTimeout(ok, n < 20 ? 300 : 1500));
     let t = {};
@@ -1211,7 +1211,7 @@ async function bulkArchive() {
   const r = await apiPost("/api/marks", { kind: "archived", keys: [...new Set(chosen.map(a => a.tag_key))], on: true });
   if (!r.ok) { toast(r.data.error || "That didn't work."); return; }
   setSelecting(false); await load();
-  toast(tr(chosen.length === 1 ? "Archived {0}. Its files stay where they are: find it in Archive." : "Archived {0} products. Their files stay where they are: find them in Archive.",
+  toast(tr(chosen.length === 1 ? "Archived {0}. Its files stay where they are, and you'll find it in Archive." : "Archived {0} products. Their files stay where they are, and you'll find them in Archive.",
            chosen.length === 1 ? chosen[0].name : chosen.length));
 }
 // Delete the selected downloads' files, once you say so.
@@ -1380,7 +1380,7 @@ function toggle(set, v) { set.has(v) ? set.delete(v) : set.add(v); }
 function localSection(a) {
   return (a.sync_gone ? `<p class="pj-warn">${esc(tr("It isn't in your Local sync folder any more. It stays in Local, with its tags and its places in sets, until you remove it."))}</p>` : "") +
     `<p class="sub">${a.note ? `${esc(tr("For {0}.", a.note))} ` : ""}${a.linked
-      ? "Listed where it is: Hoard never changes anything in this folder."
+      ? "Listed where it is. Hoard never changes anything in this folder."
       : "A copy in Hoard, checked like your downloads."}</p>` +
     `<div class="actions"><button class="ghost" data-act="local-edit">${esc(tr("Edit..."))}</button>` +   // (issue #416)
     (a.page ? `<button class="ghost" data-act="local-fill">${esc(tr("Fill in from its page"))}</button>` : "") +
@@ -1572,8 +1572,8 @@ async function editableCopy(a, button) {
   if (!r.ok) { toast(r.data.error || "That didn't work."); return; }
   const left = r.data.skipped.length;
   const said = [tr(r.data.files === 1 ? "Copied 1 file to {1}." : "Copied {0} files to {1}.", r.data.files, r.data.folder),
-         left && tr(left === 1 ? "Left out 1 that has changed or gone since Hoard downloaded it (listed in the read-me there)."
-                               : "Left out {0} that have changed or gone since Hoard downloaded them (listed in the read-me there).", left)].filter(Boolean).join(" ");
+         left && tr(left === 1 ? "Left out 1 file that has changed or gone missing since Hoard downloaded it (the read-me there lists it)."
+                               : "Left out {0} files that have changed or gone missing since Hoard downloaded them (the read-me there lists them).", left)].filter(Boolean).join(" ");
   if (!r.data.local) { toast(said); return; }
   // issue #328: the copy is in Local once its task is done: its tile is opened there, with what was copied said
   await afterQueuedJob(r, "add-local", async () => {
@@ -1944,14 +1944,14 @@ viewListen("downloads", $("#viewBar"), "click", async e => {
   if (!e.target.closest('[data-privacy="lock"]')) return;
   const open = openId != null && byId.get(openId);
   if (open && open.mark === "hidden") closeDetail();   // straight away, before the server answers
-  await apiPost("/api/lock"); state.view = "downloads"; sel.ids.clear(); await load(); toast("Hidden items locked.");
+  await apiPost("/api/lock"); state.view = "downloads"; sel.ids.clear(); await load(); toast("Hidden products locked.");
 });
 viewListen("downloads", $("#pinOk"), "click", pinSubmit);
 viewListen("downloads", $("#pinCancel"), "click", () => pinDone(false));
 viewListen("downloads", $("#pinDialog"), "cancel", e => { e.preventDefault(); pinDone(false); });
 viewListen("downloads", $("#pinDialog"), "keydown", e => { if (e.key === "Enter") { e.preventDefault(); pinSubmit(); } });
 viewListen("downloads", $("#pinForgot"), "click", () => {
-  $("#pinNote").textContent = "Reset it in the Library: choose Hidden there, then Forgot your PIN?";
+  $("#pinNote").textContent = "You can reset it in the Library: choose Hidden, then Forgot your PIN?";
 });
 viewListen("downloads", $("#views"), "click", e => { const b = e.target.closest("[data-view]"); if (b) showView(b.dataset.view); });
 viewListen("downloads", document, "click", e => {

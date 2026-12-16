@@ -2519,7 +2519,7 @@ class HighlightsAndAccessibility(IsolatedTestCase):
         page.locator(".slot", has_text="Mochi").click()
         page.locator("#detail.open").wait_for()
         page.click('#viewBar [data-privacy="lock"]')
-        page.get_by_text("Hidden items locked.").wait_for()
+        page.get_by_text("Hidden products locked.").wait_for()
         self.assertEqual(page.locator("#detail.open").count(), 0, "the details closed with the lock")
         self.assertNotIn("Mochi", page.locator("#detail").inner_html(), "and nothing of the item is left in them")
         self.assertEqual(page.get_by_text("Mochi").count(), 0)
