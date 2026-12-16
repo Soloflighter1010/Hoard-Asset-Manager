@@ -141,16 +141,21 @@ the field. The title bar says **Saved**.
     with AI help, so some wording may be off: [tell us](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=translation.yml) when something reads wrong.
   - **Match my computer**, **Light** or **Dark**: Hoard follows your computer's light or dark setting, or stays the
     one you choose.
-  - **A theme**, each in a light and a dark version: **Hoard** (the cave and its gold), **Dragonfire**, **Frost
-    Cave**, **Geode**, **Mossy Ruins**, **Synthwave**, **Neon Circuit** (5.3.3: electric yellow on black, with cyan
-    lines; its corners cut and its top tabs in capitals, a city's screens after dark, with their faint lines unless
-    **Coloured glow behind the page** is off; yellow paper by day), **Sakura**, **Midnight & Paper** (true black, for
-    OLED screens, and white), **High contrast**, and four for the seasons: **Spring Hoard** (new leaves and daffodils),
-    **Summer Hoard** (a deep blue sea under a coral sun), **Fall Hoard** (autumn leaves; in October it turns
-    **Spooky Hoard** for Halloween, pumpkin orange on a dusk purple) and **Winter Hoard** (5.2.0: snow and night skies,
-    with holly red). In a theme whose accent is close to a store's
-    colour, that store's colour shifts a little, so the two aren't mistaken for each other. **Store colours** (below)
-    still apply in every theme.
+  - **A theme**, each in a light and a dark version. Settings shows them in four tabs (5.3.4), each theme a card with
+    a small picture of Hoard in its colours, in the mode you'll see, and its tab marked with a dot while it's yours:
+    - **Classic**: **Hoard** (the cave and its gold), **Midnight & Paper** (true black, for OLED screens, and white)
+      and **High contrast**.
+    - **Nature**: **Dragonfire**, **Frost Cave**, **Geode**, **Mossy Ruins** and **Sakura**.
+    - **Neon**: **Synthwave**, **Neon Circuit** (5.3.3: electric yellow on black, with cyan lines; yellow paper by
+      day) and **Redline** (5.3.4: red type and lines on blue-black, with cyan for what you can press; by day, deep red
+      on pale blue-grey, with blue). Neon Circuit and Redline have shapes of their own too: corners cut, the top tabs
+      in capitals, and a screen's faint lines, unless **Coloured glow behind the page** is off.
+    - **Seasonal**: **Spring Hoard** (new leaves and daffodils), **Summer Hoard** (a deep blue sea under a coral
+      sun), **Fall Hoard** (autumn leaves; in October it turns **Spooky Hoard** for Halloween, pumpkin orange on a
+      dusk purple) and **Winter Hoard** (5.2.0: snow and night skies, with holly red).
+
+    In a theme whose accent is close to a store's colour, that store's colour shifts a little, so the two aren't
+    mistaken for each other. **Store colours** (below) still apply in every theme.
   - **Style** (5.0): how Hoard lays everything out, apart from its colours. **Standard** is Hoard as it has always
     looked: tiles with their store's colour along the bottom. **Treasure** shows bigger pictures, each in a frame of
     its store's colour with the store's name on it, with round buttons and tabs, and a product's details with its
@@ -298,7 +303,7 @@ and keep it valid JSON.
 | `display.glow` | `true` | The coloured glow behind the page (**Accessibility** in Settings) |
 | `display.seasonal` | `true` | Seasonal Secrets, in the seasons' themes (**Accessibility** in Settings) |
 | `display.colours` | `"standard"` | Store colours: `"standard"`, `"colourblind"` or `"custom"` (**Store colours** in Settings) |
-| `display.theme` | `"hoard"` | The theme: `hoard`, `dragonfire`, `frost`, `geode`, `moss`, `synthwave`, `sakura`, `midnight`, `contrast`, `spring`, `summer`, `spooky` (Fall Hoard, and Spooky Hoard in October) or `winter` (**Appearance** in Settings) |
+| `display.theme` | `"hoard"` | The theme: `hoard`, `dragonfire`, `frost`, `geode`, `moss`, `synthwave`, `neon`, `redline`, `sakura`, `midnight`, `contrast`, `spring`, `summer`, `spooky` (Fall Hoard, and Spooky Hoard in October) or `winter` (**Appearance** in Settings) |
 | `display.mode` | `"system"` | `"system"` (match your computer), `"light"` or `"dark"` (**Appearance** in Settings) |
 | `display.style` | `"standard"` | The style: `"standard"`, `"treasure"` or `"workbench"` (**Appearance** in Settings) |
 | `display.language` | `"system"` | `"system"` (match your computer), `"en"`, `"ja"` or `"ko"` (**Appearance** in Settings) |

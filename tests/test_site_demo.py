@@ -176,6 +176,12 @@ class TryHoard(IsolatedTestCase):
             self.page.locator("nav.apptabs a", has_text=view).first.click()
             self.page.wait_for_timeout(300)
             self.assertEqual(self.evaluate(look), [want.strip(), "workbench"], f"{view} ({'after a reload' if n >= 4 else 'first'})")
+        # a theme with shapes of its own (Redline's cut corners) has them in the demo too, and another theme hasn't
+        shaped = "() => document.documentElement.dataset.look || ''"
+        self.evaluate("t => { savePart({display: {theme: t}}); return saving; }", "redline")
+        self.page.wait_for_function(f"() => ({shaped})() === 'redline'")
+        self.evaluate("t => { savePart({display: {theme: t}}); return saving; }", "hoard")
+        self.page.wait_for_function(f"() => ({shaped})() === ''")
         self.assertEqual(self.errors, [])
 
     def test_a_shared_set_from_the_set_viewer(self):
