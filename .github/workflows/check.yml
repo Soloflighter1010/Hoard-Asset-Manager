@@ -73,6 +73,9 @@ jobs:
         with:
           name: tests-${{ matrix.os }}-${{ matrix.shard }}
           path: test-results/*.json
+          # (a shard run again takes its first try's place: both were kept, and test-summary, which merges them into
+          # one folder, read the first try's failure over the second's pass, so a re-run could never turn it green)
+          overwrite: true
       - name: Build the zips
         if: matrix.shard == 1
         run: python scripts/build_release.py
