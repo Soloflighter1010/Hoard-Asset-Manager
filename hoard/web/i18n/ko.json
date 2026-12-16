@@ -3160,5 +3160,17 @@
  "Choose a percentage from 1% to 90%.": "1%에서 90% 사이의 비율을 고르세요.",
  "It costs {0} now, so a target of {1} is already met, and you won't be told about later drops to it. Keep it?": "지금 가격이 {0}이라서 목표 가격 {1}은(는) 이미 달성되었고, 나중에 그 가격으로 내려가도 알리지 않아요. 그대로 둘까요?",
  "Cheaper on your wishlists": "위시리스트의 가격 인하",
- "It stays out of your library even if a store lists it again. Downloaded files stay on disk.": "스토어에 다시 나와도 라이브러리에 돌아오지 않아요. 다운로드한 파일은 디스크에 남아요."
+ "It stays out of your library even if a store lists it again. Downloaded files stay on disk.": "스토어에 다시 나와도 라이브러리에 돌아오지 않아요. 다운로드한 파일은 디스크에 남아요.",
+ "Your theme:": "지금 테마:",
+ "Kinds of theme": "테마 종류",
+ "Your theme is here": "지금 테마가 여기 있어요",
+ "Classic": "클래식",
+ "Nature": "자연",
+ "Neon": "네온",
+ "Hoard's own gold, true black for OLED screens, and the most contrast there can be.": "Hoard다운 금색, OLED 화면을 위한 완전한 검정, 그리고 최대한 높은 대비.",
+ "Fire, ice, crystal, moss and blossom.": "불, 얼음, 수정, 이끼, 그리고 꽃.",
+ "Cities after dark, in neon light.": "네온 불빛 속 밤의 도시.",
+ "The year's seasons: Seasonal Secrets come with them.": "한 해의 계절. 계절의 비밀도 함께 찾아와요.",
+ "Redline": "레드라인",
+ "A city on the night shift: red type and lines on blue-black, cyan for what you can press, and cut corners.": "야간 근무 중인 도시: 푸른빛 검정 위에 빨간 글자와 선, 누를 수 있는 건 시안, 그리고 깎인 모서리."
 }
