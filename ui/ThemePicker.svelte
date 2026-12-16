@@ -54,7 +54,7 @@
     <Tabs.List aria-label={tr('Kinds of theme')}>
       {#each kinds as g (g.id)}
         <Tabs.Trigger value={g.id} data-tp-group={g.id} title={inGroup(g.id).map(t => tr(t.name)).join(', ')}>
-          {tr(g.name)}{#if g.id === current.group}<span class="tp-here" role="img" aria-label={tr('Your theme is here')}></span>{/if}
+          {tr(g.name)}{#if g.id === current.group}<span class="tp-here" role="img" aria-label={tr('Your theme is in here')}></span>{/if}
         </Tabs.Trigger>
       {/each}
     </Tabs.List>
