@@ -13,9 +13,9 @@
     { key: 'avatar', title: tr('Avatar creator'), on: ['sets', 'wishlists', 'prices', 'projects', 'notifications'],
       about: tr('Sets and wishlists for the bases, outfits and hair you put together, with their prices, and your Unity projects.') },
     { key: 'world', title: tr('World creator'), on: ['local', 'sets', 'projects', 'notifications'],
-      about: tr('Your own textures, materials and packages in Local beside what you bought, sets, and your Unity projects.') },
+      about: tr('Your own textures, materials and packages in Local alongside what you bought, plus sets and your Unity projects.') },
     { key: 'library', title: tr('Just my library'), on: ['notifications'],
-      about: tr('Your library and downloads, with notifications: Local, sets, wishlists and Projects off.') },
+      about: tr('Your library and downloads, with notifications. Local, sets, wishlists and Projects are off.') },
     { key: 'everything', title: tr('Everything'), on: ['local', 'sets', 'wishlists', 'prices', 'projects', 'notifications'],
       about: tr('Every part of Hoard on.') },
   ];
@@ -58,7 +58,7 @@
   <h3 class="feat-head">{tr(adult.title)}</h3>
   <div class="feat-switches">
     <label class="feat-switch" data-setup-feature="adult">
-      <span class="feat-words"><b>{tr('Show products marked 18+')}</b><small>{tr(adult.about)} {tr("A choice of its own: a preset doesn't change it.")}</small></span>
+      <span class="feat-words"><b>{tr('Show products marked 18+')}</b><small>{tr(adult.about)} {tr("This is a separate choice. Presets don't change it.")}</small></span>
       <input type="checkbox" role="switch" checked={isOn('adult')} onchange={e => flip('adult', e.currentTarget.checked)}>
     </label>
   </div>

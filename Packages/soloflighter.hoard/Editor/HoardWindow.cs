@@ -773,7 +773,7 @@ namespace SoloFlighter.Hoard.Editor
                               "Open Hoard and choose Sync (or run Hoard.bat verify) to rebuild it.", Look.Warn);
             else if (catalog.SealStatus == SealState.Foreign)
                 y = Notice(y, "catalog.json was sealed with a Hoard key this account doesn't have (Hoard on another computer, " +
-                              "or an earlier Hoard install), so it can't be checked here. Opening Hoard seals it again with this " +
+                              "or an earlier Hoard install), so it can't be checked here. Open Hoard to seal it again with this " +
                               "computer's key, then choose Reload.", Look.Gold);
             if (catalog.Problem == null && catalog.LeftOut > 0)
                 y = Notice(y, catalog.LeftOut + " entries in catalog.json didn't look right and were left out.", Look.Dust);
@@ -875,15 +875,15 @@ namespace SoloFlighter.Hoard.Editor
             string message = (items.Count == 0 ? "The rest of " + set.Name + " is in this project already."
                               : "Import " + items.Count + (items.Count == 1 ? " package" : " packages") + " from " + set.Name + ", in this order: " +
                                 string.Join(", ", names.ToArray()) + ".") +
-                             "\n\nUnity's import dialog opens for each in turn: choose what comes in, or Cancel to skip one. " +
-                             "Packages already all in this project are left out" +
-                             (older > 0 ? ", and so are older versions of a package (" + older + "): only the newest of each comes in." : ".") +
+                             "\n\nUnity's import dialog opens for each one in turn. Choose what comes in, or Cancel to skip that package. " +
+                             "Packages that are already fully in this project are left out" +
+                             (older > 0 ? ", and so are older versions of a package (" + older + "). Only the newest of each comes in." : ".") +
                              (faceTracking.Count > 0 ? "\n\nFace tracking add-ons (" + string.Join(", ", faceTracking.ConvertAll(i => PackageFile.Name(i.Path)).ToArray()) +
-                                                       ") are left out: their animations are named like the avatar's own. Choose Import with face tracking to bring them in too." : "") +
-                             (tools.Count > 0 ? "\n\nNot in this project yet, and not in the set: " + string.Join(", ", tools.ToArray()) +
+                                                       ") are left out, because their animations have the same names as the avatar's own. Choose Import with face tracking to bring them in too." : "") +
+                             (tools.Count > 0 ? "\n\nNeeded, but not in this project or the set: " + string.Join(", ", tools.ToArray()) +
                                                 ". Import " + (tools.Count == 1 ? "it" : "them") + " first, or parts may be pink or missing." : "") +
-                             (withCode.Count > 0 ? "\n\nWith code that Unity runs once it's imported (scripts or DLLs): " + string.Join(", ", withCode.ToArray()) +
-                                                   ". Their details say what, and where it goes." : "");
+                             (withCode.Count > 0 ? "\n\nThese have code that Unity runs once it's imported (scripts or DLLs): " + string.Join(", ", withCode.ToArray()) +
+                                                   ". Their details say what it is and where it goes." : "");
             if (faceTracking.Count == 0)
             {
                 if (EditorUtility.DisplayDialog("Hoard", message, "Import", "Cancel")) ImportQueue.Start(items);
@@ -1114,7 +1114,7 @@ namespace SoloFlighter.Hoard.Editor
             if (newer != null)
             {
                 GUILayout.BeginVertical(Look.Box("update", Look.Alpha(Look.Gold, 0.16f), Look.Alpha(Look.Gold, 0.6f)), GUILayout.Width(width));
-                GUILayout.Label("A newer download than the one in this project: " + PackageFile.Label(newer) + ".", Look.Style(Look.Styles.Wrapped));
+                GUILayout.Label("There's a newer download than the one in this project: " + PackageFile.Label(newer) + ".", Look.Style(Look.Styles.Wrapped));
                 GUILayout.Space(6);
                 EditorGUI.BeginDisabledGroup(paused);
                 if (Look.LayoutButton("Import update", Look.Kind.Primary)) Import(a, newer);
@@ -1184,11 +1184,11 @@ namespace SoloFlighter.Hoard.Editor
                         GUILayout.EndHorizontal();
                     }
                     else if (went.Count > 0)
-                        GUILayout.Label("Not in the project now: moved, renamed or deleted since.", small, GUILayout.Width(inner));
+                        GUILayout.Label("No longer in the project: it's been moved, renamed or deleted since.", small, GUILayout.Width(inner));
                     GUILayout.EndVertical();
                 }
                 if (putIn.Count > 3)
-                    GUILayout.Label("And " + (putIn.Count - 3) + " more times before: see Hoard imports.md, beside Assets.",
+                    GUILayout.Label("Imported " + (putIn.Count - 3) + " more times before. See Hoard imports.md, next to Assets.",
                                     Look.Style("putin", Look.Styles.Small), GUILayout.Width(width));
             }
 
@@ -1409,7 +1409,7 @@ namespace SoloFlighter.Hoard.Editor
             string toolNames = Listed(tools);
             string stays = tools.Count == 0 ? "" : " " + toolNames + (tools.Count == 1 ? " stays" : " stay") + " (" + held.Count +
                     (held.Count == 1 ? " file" : " files") + " of " + a.Name + "'s in " + (tools.Count == 1 ? "its folder" : "their folders") +
-                    "), as other things here may use " + (tools.Count == 1 ? "it" : "them") + ".";
+                    "), since other things here may use " + (tools.Count == 1 ? "it" : "them") + ".";
             if (all.Count == 0)
             {
                 EditorUtility.DisplayDialog("Hoard", "Nothing of " + a.Name + " is in this project's Assets folder to take out.", "OK");
@@ -1421,8 +1421,8 @@ namespace SoloFlighter.Hoard.Editor
             if (listed.Count > 12) shown.Append("\n...and ").Append(listed.Count - 12).Append(" more");
             if (tools.Count == 0)
             {
-                if (!EditorUtility.DisplayDialog("Hoard", "Take " + a.Name + " out of this project? " + paths.Count + (paths.Count == 1 ? " file goes" : " files go") +
-                        ", and the folders that leaves empty. Files another product here also uses stay." + shown, "Take it out", "Cancel"))
+                if (!EditorUtility.DisplayDialog("Hoard", "Take " + a.Name + " out of this project? This removes " + paths.Count + (paths.Count == 1 ? " file" : " files") +
+                        ", plus any folders left empty. Files that another product here also uses stay." + shown, "Take it out", "Cancel"))
                     return;
             }
             else if (paths.Count == 0)   // all that's left of it is in a tool's folder
@@ -1436,8 +1436,8 @@ namespace SoloFlighter.Hoard.Editor
             else
             {
                 // 0: without the tools, 1: cancel, 2: with them (what's in their folders goes too)
-                int chosen = EditorUtility.DisplayDialogComplex("Hoard", "Take " + a.Name + " out of this project? " + paths.Count +
-                        (paths.Count == 1 ? " file goes" : " files go") + ", and the folders that leaves empty. Files another product here also uses stay." +
+                int chosen = EditorUtility.DisplayDialogComplex("Hoard", "Take " + a.Name + " out of this project? This removes " + paths.Count +
+                        (paths.Count == 1 ? " file" : " files") + ", plus any folders left empty. Files that another product here also uses stay." +
                         stays + shown, "Take it out", "Cancel", "Take it out, with " + toolNames);
                 if (chosen == 1) return;
                 if (chosen == 2) paths = all;
@@ -1455,7 +1455,7 @@ namespace SoloFlighter.Hoard.Editor
             packages.ProjectChanged(); Forget(); Repaint(); ReportSoon();
             if (failed.Count > 0)
                 EditorUtility.DisplayDialog("Hoard", failed.Count + (failed.Count == 1 ? " file" : " files") + " of " + a.Name +
-                    " couldn't be taken out (open elsewhere, or read-only), for example " + failed[0] + ".", "OK");
+                    " couldn't be taken out (they're open elsewhere or read-only), for example " + failed[0] + ".", "OK");
         }
 
         /// <summary>A small file in the project (a tool's package.json), or null when there's none.</summary>

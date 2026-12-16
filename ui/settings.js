@@ -16,15 +16,15 @@ export const PARTS = [
   { id: 'card-downloading', title: 'How Hoard downloads', about: "What's saved, what's left out, and when Hoard looks for more.",
     rows: ['part-downloading', 'set-rules', 'set-new', 'set-retries', 'set-previous', 'set-routine'],
     pair: ['set-new', 'set-retries', 'set-previous', 'set-routine'] },
-  { id: 'card-notify', title: 'Notifications', about: 'News Hoard gives you: on this device, and through Apprise to Discord, Telegram, email and more.',
+  { id: 'card-notify', title: 'Notifications', about: 'News from Hoard, on this device and through Apprise to Discord, Telegram, email and more.',
     rows: ['part-device', 'part-apprise', 'part-when'], feature: 'notifications' },
   { id: 'card-look', title: 'Look and feel', about: 'How Hoard looks, in your language, and how easy it is to read and use.',
     rows: ['part-look', 'set-access'] },
   { id: 'card-features', title: 'Features', features: true,
-    about: "Turn off the parts of Hoard you don't use, so they're out of your way. Nothing they keep is deleted: turned on again, they're as you left them." },
-  { id: 'card-hoard', title: 'Hoard itself', about: "Closing it, its updates, backups, and another tool's library brought in.",
+    about: "Turn off the parts of Hoard you don't use to keep them out of your way. Nothing in them is deleted, and when you turn them on again they're just as you left them." },
+  { id: 'card-hoard', title: 'Hoard itself', about: "Closing Hoard, updates, backups, and bringing in another tool's library.",
     rows: ['set-closing', 'part-updates', 'part-backup', 'set-import'] },
-  { id: 'card-help', title: 'Help', about: "When something isn't working, supporting Hoard, and who it thanks.",
+  { id: 'card-help', title: 'Help', about: "Help when something isn't working, supporting Hoard, and the people it thanks.",
     rows: ['part-help', 'part-tip', 'part-thanks'] },
 ];
 
@@ -37,7 +37,7 @@ export const FEATURES = [
   { key: 'prices', title: 'Prices', needs: 'wishlists', about: "Wishlists' prices, and the news when a product on one gets cheaper." },
   { key: 'projects', title: 'Projects', about: 'Your Unity projects, and the parts of Hoard that are for them.' },
   { key: 'notifications', title: 'Notifications', about: "Your system's notifications, and the news sent through Apprise." },
-  { key: 'adult', title: 'Products for adults', about: "Products marked 18+, and everything that's about them. Off, they aren't shown anywhere." },
+  { key: 'adult', title: 'Products for adults', about: "Products marked 18+, and everything to do with them. When this is off, they aren't shown anywhere." },
 ];
 
 let shown = null;

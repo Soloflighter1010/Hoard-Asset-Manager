@@ -430,7 +430,7 @@ def _why(e: BaseException) -> str:
         return "It's packed in a way Hoard can't read (an unusual kind of compression)."
     if isinstance(e, RuntimeError) and "password" in str(e).lower():
         return "This zip is locked with a password, so what's in this package can't be read."
-    return "It couldn't be read: it may be damaged."
+    return "It couldn't be read. It may be damaged."
 
 
 # ----------------------------------------------------------------------------- the cache, and the page's view
@@ -623,12 +623,12 @@ class Writer:
         for part in folder.relative_to(self.dest).parts:
             here = here / part
             if os.path.islink(here):
-                raise CantExtract("A path in it leads outside the folder it's taken out to, so it wasn't.")
+                raise CantExtract("A path in it leads outside the folder it's being taken out to, so it wasn't taken out.")
             try:
                 here.mkdir()
             except FileExistsError:
                 if os.path.islink(here):
-                    raise CantExtract("A path in it leads outside the folder it's taken out to, so it wasn't.") from None
+                    raise CantExtract("A path in it leads outside the folder it's being taken out to, so it wasn't taken out.") from None
                 if not here.is_dir():
                     raise _Skip("a file of the same name is in the way") from None
             except OSError as e:

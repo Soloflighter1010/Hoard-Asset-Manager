@@ -509,7 +509,7 @@ def edit(cfg: dict, root: Path, key: str, *, name=None, creator=None, note=None,
                 (new_key != legacy_tag_key("local", was) and any(legacy_tag_key("local", n) == new_key for n in others)):
             # (kept in JSON, a product is known by its name with its version and punctuation left out: "Fox Kit v2" is
             # "Fox Kit", whose tags and marks it would take on)
-            raise ValueError("Another product in Local has that name. Give it another one.")
+            raise ValueError("Another product in Local already has that name. Choose a different one.")
         rec["name"] = name
     if creator is not None:
         rec["creator"] = clean_text(creator, 200) or "You"
@@ -613,7 +613,7 @@ def rescan(cfg: dict, root: Path, key: str) -> dict:
     manifest = Manifest(local_dir(root))
     rec = find(manifest, key)
     if not rec.get("location"):
-        raise ValueError("Only items listed where they are can be rescanned: a copy in Hoard only changes when you add it again.")
+        raise ValueError("Only things listed where they are can be rescanned. A copy in Hoard only changes when you add it again.")
     if reach.is_away(rec["location"]):
         raise ValueError(f"Its folder is on a drive that isn't connected now: {rec['location']}")
     try:

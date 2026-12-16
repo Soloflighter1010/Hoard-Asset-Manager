@@ -27,7 +27,7 @@ TOKEN = re.compile(r"[A-Za-z0-9_-]{43}")            # 256 bits, base64url
 DATA = re.compile(r"[A-Za-z0-9_-]{42,65536}")       # a locked set, base64url: 31 bytes to 48 KiB
 CODE = re.compile(r"S1\.([0-9A-Za-z]{10})\.([A-Za-z0-9_-]{22})")
 MAX_DATA = 48 * 1024                                # the share server's most for a locked set, in bytes (MAX_BYTES in worker.mjs)
-OFFLINE = "Couldn't reach Hoard's share server. Check your connection, and try again."
+OFFLINE = "Couldn't reach Hoard's share server. Check your connection and try again."
 TOO_BIG = "This set is too big for one short link. Choose Share... again to split it into sets that each fit."
 
 

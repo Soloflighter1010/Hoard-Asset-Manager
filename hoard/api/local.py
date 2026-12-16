@@ -68,14 +68,14 @@ def _edit(srv, path: str, found: tuple, body: dict) -> tuple[dict, int]:
     got = None
     if path == "/api/local/from-page":
         if not found[1].get("page"):
-            return {"error": "Give it its page on a store first, with Edit..."}, 400
+            return {"error": "Add its store page first, with Edit..."}, 400
         try:
             got = app.wishlists.from_product_page(found[1]["page"], app.read_store_page)
         except app.wishlists.PageRefused:   # (Payhip's, behind Cloudflare: read in Hoard's browser, as a task, #387)
             job = srv.jobs.start("links", list(app.wishlists.BROWSER_READ[:1]),
                                  local={"fill": str(body.get("folder") or "")[:1000], "links": [found[1]["page"]]})
             if not job:
-                return {"error": "Hoard has too much waiting to read it in its browser now: try again later."}, 409
+                return {"error": "Too much is waiting to be read in Hoard's browser right now. Try again later."}, 409
             return {"ok": True, "browser": True, "queued": job == "queued"}, 200
         except app.wishlists.LinkError as e:   # (its reason, as a sentence the translations have)
             return {"error": f"{str(e)[:1].upper()}{str(e)[1:]}."}, 400
@@ -199,7 +199,7 @@ def post_api_local_sync(self, path, body, query):
     kind = explorer.where()
     shown = {"explorer": {"here": kind is not None, "kind": kind, "on": explorer.on(srv.cfg), **srv.explorer_state}}
     if body.get("look") is True and not app.feature_on(srv.cfg, "local"):   # (turned off in Settings, Features: #422)
-        return self._json({"error": "Local is turned off in Settings, Features."}, 409)
+        return self._json({"error": "Local is turned off in Settings, under Features."}, 409)
     if srv.cfg.get("local_sync") and (body.get("look") is True or "folder" in body):
         if localsync.tick(srv) is None:
             return self._json({"ok": True, "busy": True, **localsync.view(srv.cfg), **shown})

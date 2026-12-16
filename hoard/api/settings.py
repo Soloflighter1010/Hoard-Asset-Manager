@@ -132,7 +132,7 @@ def post_api_settings(self, path, body, query):
     busy = [k for k in app.JOB_SETTINGS if k in body]
     if busy and srv.in_use(app.setting_uses(body)):
         return self._json({"error": "That setting can't change while Hoard is refreshing or downloading. It's "
-                                    "put back: change it again once the current job has finished.",
+                                    "been put back, so change it again once the current job has finished.",
                            "settings": app.public_settings(srv.cfg)}, 409)
     try:
         change = app.apply_settings(srv.cfg, body)
@@ -228,7 +228,7 @@ def post_api_backup_check(self, path, body, query):
         return self._json({"ok": True, **done})
     replaces_hidden = isinstance((doc.get("marks") or {}).get("pin"), dict) if isinstance(doc.get("marks"), dict) else False
     if replaces_hidden and app.MarkStore().view()["pin"] and not self._unlocked():
-        return self._json({"error": "This backup has hidden items, which take the place of yours: unlock your "
+        return self._json({"error": "This backup has hidden products, which would replace yours. Unlock your "
                                     "hidden library first, then restore it."}, 409)
     try:   # how things are now, kept first, so a restore can be undone
         with srv.cfg_lock:
@@ -397,7 +397,7 @@ def post_api_notify_test(self, path, body, query):
     drop, a download partly done, or a plain test), in the pages' language, as Counts only says"""
     srv = self.server
     if not srv.can_notify:
-        return self._json({"error": "This device's notifications come from Hoard's app: open Hoard's window to see them."}, 400)
+        return self._json({"error": "This device's notifications come from Hoard's app. Open Hoard's window to see them."}, 400)
     lang = app.i18n.language(srv.cfg, srv.accept_language)
     sample = app.alerts.sample(body.get("sample"), app.alerts.counts_only(srv.cfg), lang)
     from .. import notify
@@ -439,7 +439,7 @@ def post_api_quit(self, path, body, query):
     srv = self.server
     u = app.urlparse(self.path)
     if not srv.quit_app:
-        return self._json({"error": "Hoard is running as a server; stop it where it was started."}, 409)
+        return self._json({"error": "Hoard is running as a server. Stop it where you started it."}, 409)
     if srv.working() and not body.get("anyway"):
         return self._json({"busy": True, "error": "Hoard is still working."}, 409)   # the page asks what to do
     app.threading.Timer(0.3, srv.quit_app).start()   # after this answer is on its way
@@ -453,10 +453,10 @@ def post_api_app_close(self, path, body, query):
     from ..app import quit_now, quit_when_done
     how = body.get("how")
     if not srv.quit_app:
-        return self._json({"error": "Hoard is running as a server; stop it where it was started."}, 409)
+        return self._json({"error": "Hoard is running as a server. Stop it where you started it."}, 409)
     if how == "background":
         if not srv.hide_window:
-            return self._json({"error": "Hoard carries on in the background only in its own window."}, 409)
+            return self._json({"error": "Hoard can only keep working in the background when it runs in its own window."}, 409)
         app.threading.Timer(0.3, srv.hide_window).start()
     elif how == "wait":
         app.threading.Thread(target=quit_when_done, args=(srv,), daemon=True).start()

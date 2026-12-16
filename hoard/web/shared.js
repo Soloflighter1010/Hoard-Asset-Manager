@@ -771,7 +771,7 @@ async function changeTags(body, done) {
     const r = await api("/api/tags", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) { toast(j.error || "That tag change wasn't saved."); return false; }
-  } catch (e) { toast("That tag change wasn't saved, because the tool isn't running."); return false; }
+  } catch (e) { toast("That tag change wasn't saved because Hoard isn't running."); return false; }
   await T.reload();
   if (done) toast(done);
   return true;
@@ -796,7 +796,7 @@ function renderTagFacets(list) {
   const order = (x, y) => state.tags.has(y[0]) - state.tags.has(x[0]) || y[1] - x[1] || coll.compare(x[0], y[0]);
   const m = [...mine].sort(order), s = [...sugg].sort(order);
   $("#myTags").innerHTML = m.map(x => tagChip(x, "mine")).join("") ||
-    `<span class="none">${yours.size ? "None on these items" : "Add tags from an item's details, or select several items at once."}</span>`;
+    `<span class="none">${yours.size ? "None on these products" : "Add tags from a product's details, or select several products to tag them all at once."}</span>`;
   $("#tags").innerHTML = (state.allTags ? s : s.slice(0, 36)).map(x => tagChip(x, "sugg")).join("") ||
     `<span class="none">No suggestions here</span>`;
   const more = $("#moreTags"); more.hidden = s.length <= 36;
@@ -861,7 +861,7 @@ function tagSection(a) {
     `<button class="untag" data-act="untag" data-tag="${esc(t)}" aria-label="${esc(tr("Remove the tag {0}", t))}">×</button></span>`).join("");
   const sugg = a.suggested.filter(t => !fromStore.has(t)).map(chip).join("");
   return typeSection(a) + `<h3>Tags</h3><div class="chips">${mine || '<span class="none">No tags yet</span>'}</div>` +
-    (sugg ? `<p class="sub">Suggested for this item</p><div class="chips">${sugg}</div>` : "") +
+    (sugg ? `<p class="sub">Suggested for this product</p><div class="chips">${sugg}</div>` : "") +
     (theirs ? `<p class="sub">${esc(tr("Its creator's tags on {0}", STORE_NAMES[String(a.store).toLowerCase()] || a.store))}</p><div class="chips">${theirs}</div>` : "") +
     `<div class="tagadd"><input id="tagInput" list="tagList" maxlength="40" placeholder="Add a tag" aria-label="Add a tag">` +
     `<button class="ghost sm" data-act="addtyped">Add</button></div>` +
@@ -923,7 +923,7 @@ async function noteAction(act, a) {
     const was = NOTEEDIT;
     NOTEEDIT = null;
     if (text.trim() === (a.your_note || "").trim()) { redraw("[data-act=noteedit]"); return; }
-    if (!await changeTags({ action: "note", keys: keysOf([a]), note: text }, text.trim() ? tr("Saved the note.") : tr("Took the note off."))) {
+    if (!await changeTags({ action: "note", keys: keysOf([a]), note: text }, text.trim() ? tr("Saved the note.") : tr("Removed the note."))) {
       NOTEEDIT = { ...was, text }; redraw("textarea[data-pnote]");
     }
   }
@@ -1013,7 +1013,7 @@ function runAction(item) {
   closeSelMenu();
   if (item.free) return item.run();   // (one that isn't about the chosen products: a project's own, say)
   const chosen = chosenItems();
-  if (!chosen.length) { toast("Select some items first."); return; }
+  if (!chosen.length) { toast("Select some products first."); return; }
   item.run(chosen);
 }
 let selMenu = null;   // {el, from, since, free}: the open menu
@@ -1376,16 +1376,16 @@ function wireBar() {
 }
 async function bulkTag(mode) {   // a tag to add to, or take off, what's selected
   const chosen = chosenItems();
-  if (!chosen.length) { toast("Select some items first."); return; }
+  if (!chosen.length) { toast("Select some products first."); return; }
   const on = new Map();   // (taking one off: the tags they have, and how many of them have each)
   if (mode === "remove") for (const a of chosen) for (const x of a.tags || []) on.set(x, (on.get(x) || 0) + 1);
   const suggest = mode === "add" ? ((DATA.tagset || {}).tags || []).map(x => ({ name: x.name, count: x.count }))
     : [...on].map(([name, count]) => ({ name, count })).sort((x, y) => y.count - x.count || coll.compare(x.name, y.name));
-  const t = (await askName(mode === "add" ? "Add a tag to the selected" : "Take a tag off the selected", "",
+  const t = (await askName(mode === "add" ? "Add a tag to the selected products" : "Take a tag off the selected products", "",
                            { max: 40, icon: "tag", prefix: "#", suggest, create: mode === "add",
                              hint: tr("{0} selected", chosen.length) })).trim();
   if (!t) return;
-  const n = mode === "remove" ? on.get(t) || chosen.length : chosen.length, what = `${n} ${n === 1 ? "item" : "items"}`, tag = "#" + t.toLowerCase();
+  const n = mode === "remove" ? on.get(t) || chosen.length : chosen.length, what = tr(n === 1 ? "1 product" : "{0} products", n), tag = "#" + t.toLowerCase();
   await changeTags({ action: "assign", keys: keysOf(chosen), [mode]: [t] },
                    mode === "add" ? `Added ${tag} to ${what}.` : `Removed ${tag} from ${what}.`);
 }
@@ -1404,7 +1404,7 @@ function ADULT_ACTIONS() {
 // Keep your word for these products: for adults ("adult") or not ("not_adult").
 async function markAdult(list, kind) {
   const keys = [...new Set(list.filter(a => a && a.tag_key).map(a => a.tag_key))];
-  if (!keys.length) { toast("Select some items first."); return; }
+  if (!keys.length) { toast("Select some products first."); return; }
   if (!(await adultMarked(keys, kind))) return;   // (said no to: they stay chosen, to try again)
   sel.ids.clear(); T.render();   // (done with them, as with Archive and Hide)
   const one = keys.length === 1;
@@ -1424,7 +1424,7 @@ function adultToHide() {
 // how many. Whether any were.
 async function hideAllAdult() {
   const keys = adultToHide(), one = keys.length === 1;
-  if (!keys.length) { toast("No products marked 18+ are left outside Hidden."); return false; }
+  if (!keys.length) { toast("All products marked 18+ are already in Hidden."); return false; }
   if (!await ask(tr(one ? "Hide 1 product marked 18+? It goes to Hidden, behind your PIN." : "Hide {0} products marked 18+? They go to Hidden, behind your PIN.", keys.length) +
                  " " + tr("Products you said aren't for adults stay where they are."), "Hide them")) return false;
   for (let i = 0; i < keys.length; i += 5000) {   // (the most /api/marks takes at once)
@@ -1479,7 +1479,7 @@ const SEARCH_KINDS = [   // [kind, its prefixes (the first is the one shown), wh
   ["tag", ["tag", "#"], "Products with a tag", "tag:hoodie"],
   ["store", ["store", "on"], "Products from a store", "store:booth"],
   ["type", ["type", "kind"], "Products of a kind: avatars, clothing, or a kind of file", "type:avatar"],
-  ["note", ["note"], "Products with these words in your note on them", "note:quest"],
+  ["note", ["note"], "Products whose notes contain these words", "note:quest"],
   ["set", ["set", "in"], "A set or wishlist: go to it, or see what's in it", "set:winter"],
   ["project", ["project", "pj"], "A project, to open", "project:my avatar"],
   ["settings", ["settings", "s"], "A setting, to change", "settings:language"],
@@ -1812,7 +1812,7 @@ function renderTagPanel() {
     `<span class="tbtns">${btn("rename", x.name, "Rename")}` +
     `${btn("match", x.name, x.match ? "Change match" : "Match names", `data-match="${esc(x.match || "")}"`)}` +
     `${btn("delete", x.name, "Delete", `data-count="${x.count}"`)}</span></li>`).join("") ||
-    `<li class="none">No tags yet. Create one above, keep a suggestion below, or add one from an item's details.</li>`;
+    `<li class="none">No tags yet. Create one above, keep one of the suggestions below, or add one from a product's details.</li>`;
   $("#suggRows").innerHTML = ts.suggestions.slice(0, 60).map(x => `<li><span class="tname">${esc(x.name)}</span>` +
     `<span class="tmeta">${esc(tr(x.count === 1 ? "in 1 name" : "in {0} names", x.count))}</span>` +
     `<span class="tbtns">${btn("keep", x.name, "Keep")}${btn("hide", x.name, "Hide")}</span></li>`).join("") ||
@@ -1867,7 +1867,7 @@ async function loadPlaces() {
   try { const r = await api("/api/folders", { cache: "no-store" }); if (r.ok) { got = await r.json(); found = got.folders; } } catch (e) { /* said below */ }
   if (!found) { box.innerHTML = `<p class="hint">${esc(tr("Hoard's folders couldn't be read just now."))}</p>`; return; }
   PLACES_SEEN = found;
-  const note = (got.pending ? `<p class="pj-warn">${esc(tr("{0} moves to {1} when Hoard next starts: quit Hoard and open it again.", tr((PLACES[got.pending.what] || [got.pending.what])[0]), got.pending.to))}</p>` : "") +
+  const note = (got.pending ? `<p class="pj-warn">${esc(tr("{0} moves to {1} the next time Hoard starts. Quit Hoard and open it again.", tr((PLACES[got.pending.what] || [got.pending.what])[0]), got.pending.to))}</p>` : "") +
     (got.failed ? `<p class="pj-warn">${esc(got.failed)}</p>` : "");
   box.innerHTML = note + found.map(p => {
     const [name, what] = PLACES[p.id.startsWith("library-") ? "library" : p.id] || [p.id, ""], opens = p.exists || PLACES_OWN.has(p.id);
@@ -1895,12 +1895,12 @@ function showSyncFolder(v) {
   if (ex.here && ex.on !== false && v.folder && !$("#syncMsg").textContent) {
     if (!ex.icon) $("#syncMsg").textContent = (ICON_REFUSED[kind] || ICON_REFUSED.files)();
     else if (Array.isArray(ex.cant) && ex.cant.includes("gvfs"))
-      $("#syncMsg").textContent = tr("In the Flatpak, GNOME Files and Nemo can't show Hoard's icon on the folder; Dolphin can.");
+      $("#syncMsg").textContent = tr("In the Flatpak, GNOME Files and Nemo can't show Hoard's icon on the folder, but Dolphin can.");
   }
 }
 // Why the sync folder hasn't Hoard's icon, by the file manager (explorer.where).
 const ICON_REFUSED = {
-  explorer: () => tr("Windows didn't let Hoard put its icon on this folder (a desktop.ini of another program's is in it, or the folder can't be changed)."),
+  explorer: () => tr("Windows didn't let Hoard put its icon on this folder (another program's desktop.ini is in it, or the folder can't be changed)."),
   finder: () => tr("macOS didn't let Hoard put its icon on this folder (it has a custom icon of its own, or the folder can't be changed)."),
   files: () => tr("Hoard couldn't put its icon on this folder (it has a custom icon of its own, or the folder can't be changed)."),
 };
@@ -1908,7 +1908,7 @@ async function loadSyncFolder(body = {}) {   // (body: a change, or a look now)
   const r = await apiPost("/api/local/sync", body);
   if (!r.ok) { $("#syncMsg").textContent = r.data.error || tr("That folder can't be used."); return false; }
   showSyncFolder(r.data);
-  if (r.data.busy) $("#syncMsg").textContent = tr("Hoard looks at it once what it's doing now is done.");
+  if (r.data.busy) $("#syncMsg").textContent = tr("Hoard looks at it once it finishes what it's doing.");
   return true;
 }
 // Settings' Local sync folder: choose one (typed, or picked in Hoard's window), or turn it off.
@@ -1917,7 +1917,7 @@ function wireSyncFolder() {
   $("#syncBrowse").addEventListener("click", async () => { if (await browseInto($("#syncPath"))) $("#syncUse").click(); });
   $("#syncUse").addEventListener("click", async () => {
     const folder = $("#syncPath").value.trim();
-    if (folder && await loadSyncFolder({ folder })) toast(tr("Hoard adds what's in it to Local, and keeps looking."));
+    if (folder && await loadSyncFolder({ folder })) toast(tr("Hoard adds what's in it to Local and keeps watching it."));
   });
   $("#syncPath").addEventListener("keydown", e => { if (e.key === "Enter") $("#syncUse").click(); });
   $("#syncOff").addEventListener("click", async () => {
@@ -2143,7 +2143,7 @@ function drawFiles() {
   // behind what's running now, when Download everything waits there too
   const waiting = names === null && !FILES.queued;
   $("#filesHas").textContent = names === null ? tr("Looking at what it contains...") + " " + tr(FILES.queued
-      ? "Hoard reads its list when what's running now is done (see Tasks). Download everything waits its turn too."
+      ? "Hoard reads its list once what's running now is done (see Tasks). Download everything waits its turn too."
       : "You can download once its whole list is in.")
     : names.length ? tr(p.more ? "Not downloaded yet: {0}." : "It contains {0}.", contentsText(names))
     : p.more ? tr("Everything it has is downloaded already.")
@@ -2334,7 +2334,7 @@ function openSupportReport(context = {}) {
   if (!d) return;
   SUPPORT_CONTEXT = context || {};
   $("#supportResult").hidden = true;
-  $("#supportStatus").textContent = "The report is built locally and sanitized before it is saved.";
+  $("#supportStatus").textContent = "The report is made on this computer, and personal details are removed before it's saved.";
   $("#supportCreate").disabled = false;
   $("#supportNotes").value = "";
   if (d.showModal) d.showModal();
@@ -2380,7 +2380,7 @@ function wireBackup() {
     const r = await apiPost("/api/backup/make");
     if (!r.ok) { toast(r.data.error || "The backup couldn't be made."); return; }
     note.innerHTML = `${esc(tr("Saved {0}.", r.data.path))} ` +
-      (r.data.pin_set && !r.data.hidden ? esc(tr("Your hidden items were left out: unlock them first to include them.")) + " " : "") +
+      (r.data.pin_set && !r.data.hidden ? esc(tr("Your hidden products were left out. Unlock them first to include them.")) + " " : "") +
       `<button class="linkish" id="backupShow">Show in folder</button>`;
     toast("Backup saved.");
   });
@@ -2403,9 +2403,9 @@ function wireBackup() {
     const count = (n, one, many) => tr(n === 1 ? one : many, n.toLocaleString());
     if (!await ask(tr("Restore the backup from {0}? It has {1}, {2} and {3}.", when, count(b.tags, "{0} tag", "{0} tags"),
                       count(b.sets, "{0} set", "{0} sets"), count(b.items, "{0} product in its library list", "{0} products in its library list")) + "\n\n" +
-                   tr(b.hidden ? "Your settings, tags, sets and archive choices are replaced with the backup's, and so are your hidden items and PIN."
+                   tr(b.hidden ? "Your settings, tags, sets and archive choices are replaced with the backup's, and so are your hidden products and PIN."
                                : "Your settings, tags, sets and archive choices are replaced with the backup's.") + " " +
-                   tr("Hoard saves how things are now first, in the same folder, so you can put them back."), "Restore")) return;
+                   tr("Hoard first saves how things are now in the same folder, so you can go back."), "Restore")) return;
     const r = await apiPost("/api/backup/restore", { content });
     if (!r.ok) { toast(r.data.error || "The backup couldn't be restored."); return; }
     toast(r.data.skipped.length ? tr("Restored. Left as they are: {0}.", r.data.skipped.join("; ")) : "Restored.");
@@ -2441,7 +2441,7 @@ function showBrowserInUse() {   // what the chosen browser really is on this com
   const chosen = $("#setBrowser").value, used = ((SETTINGS && SETTINGS.browsers) || {})[chosen];
   $("#browserPathRow").hidden = chosen !== "custom";
   $("#browserInUse").textContent = !used ? ""
-    : chosen === "custom" && used !== chosen ? tr("Choose its program: its .exe, or a Mac's .app. Until then, Hoard signs in with its own browser.")
+    : chosen === "custom" && used !== chosen ? tr("Choose its program (its .exe, or a Mac's .app). Until you do, Hoard signs in with its own browser.")
     : chosen && used !== chosen ? tr("{0} isn't installed on this computer, so Hoard signs in with its own browser.", browserName(chosen))
     : tr("Hoard signs in with {0}.", browserName(used));
 }
@@ -2575,7 +2575,7 @@ async function showUpdate(u) {
    install as a new app, so this one never installs them itself: a note under the bar says to uninstall this Hoard
    first (until Got it), and once a newer one is out, says it again, with how, for good. */
 const MOVING_HOW = {
-  windows: "First uninstall this Hoard (Windows Settings, Apps, Installed apps: Hoard, then Uninstall), then download the new Hoard's installer from its release and run it.",
+  windows: "First uninstall this Hoard (in Windows Settings, go to Apps, then Installed apps, and choose Uninstall for Hoard). Then download the new Hoard's installer from its release and run it.",
   mac: "First quit Hoard and move it from Applications to the Bin, then download the new Hoard's .dmg for this Mac from its release, open it, and drag Hoard to Applications.",
   flatpak: "First uninstall this Hoard (in your software centre, or flatpak uninstall io.github.soloflighter1010.Hoard), then download the new Hoard's AppImage or .deb from its release.",
   portable: "Download the new Hoard's installer from its release and run it, then delete this folder.",
@@ -2588,9 +2588,9 @@ function showMoving(u) {
   note.hidden = !kind || !MOVING_HOW[kind] || (!out && UI.moving_seen === true);
   if (note.hidden) return;
   $("#movingText").textContent = (out
-    ? tr("Hoard {0} is out, built a new way (with Tauri and Nuitka): it installs as a new app, so this one can't update to it.", verText(u.latest.version))
+    ? tr("Hoard {0} is out. It's built a new way (with Tauri and Nuitka) and installs as a new app, so this one can't update to it.", verText(u.latest.version))
     : tr("This is the last Hoard built this way. The next versions are built with Tauri and Nuitka, and install as a new app."))
-    + " " + tr(MOVING_HOW[kind]) + " " + tr("Your library, settings, sign-ins and downloads stay: uninstalling never removes them.");
+    + " " + tr(MOVING_HOW[kind]) + " " + tr("Your library, settings, sign-ins and downloads stay. Uninstalling never removes them.");
   if (out) $("#movingHow").href = u.latest.url;
   $("#movingHow").textContent = tr(out ? "Get it" : "How");
   $("#movingOk").hidden = out;   // (once it's out: until this Hoard is uninstalled)
@@ -2678,7 +2678,7 @@ function markBrand() {
   if (!b) return;
   const on = !!(UPDATE && UPDATE.available);
   b.classList.toggle("has-update", on);
-  if (on) b.title = `Hoard ${verText(UPDATE.latest.version)} is ready: choose to update`; else b.removeAttribute("title");
+  if (on) b.title = `Hoard ${verText(UPDATE.latest.version)} is ready to install`; else b.removeAttribute("title");
   b.querySelector("svg").setAttribute("aria-label", on ? `Hoard: version ${verText(UPDATE.latest.version)} is ready to install` : "Hoard");
 }
 // Check for a new version of Hoard now.
@@ -2958,7 +2958,7 @@ function drawDeviceAlerts() {
     save: part => savePart(part), tr,
     test: async sample => {
       const r = await apiPost("/api/notify/test", { sample });
-      toast(r.ok && r.data.ok ? tr("Shown. Check that it came.") : tr(r.data.error || "That can't be done."));
+      toast(r.ok && r.data.ok ? tr("Shown. Check that it appeared.") : tr(r.data.error || "That can't be done."));
     } });
 }
 // Notifications through Apprise (issues #230, #287): its addresses go to /api/apprise (kept as API keys are, and never
@@ -2971,7 +2971,7 @@ function fillApprise() {
   for (const b of document.querySelectorAll("[data-apprise-event]")) b.checked = chosen.has(b.dataset.appriseEvent);
   $("#appriseKept").textContent = !a.available ? tr("Apprise isn't installed. Run Setup again to install it.")
     : list.length ? tr(list.length === 1 ? "1 address is kept." : "{0} addresses are kept.", list.length)
-    : tr("No addresses yet: nothing is sent.");
+    : tr("No addresses yet, so nothing is sent.");
   $("#appriseList").innerHTML = list.map(x => `<li data-apprise-id="${esc(x.id)}"><b>${esc(tr(x.service))}</b>` +
     (x.label ? ` <span class="muted" translate="no">${esc(x.label)}</span>` : "") +
     `<span class="row"><button class="ghost sm" data-apprise-do="test">${esc(tr("Send a test"))}</button>` +
@@ -2984,7 +2984,7 @@ function fillApprise() {
   const was = list.find(x => x.id === APPRISE_REPLACING);
   if (!was) APPRISE_REPLACING = "";
   $("#appriseReplacing").hidden = $("#appriseNoReplace").hidden = !was;
-  if (was) $("#appriseReplacing").textContent = tr("The new address for {0} ({1}): Add it puts it in that one's place.", tr(was.service), was.label || "");
+  if (was) $("#appriseReplacing").textContent = tr("A new address for {0} ({1}). Choose Put it in its place to replace the old one.", tr(was.service), was.label || "");
   $("#appriseAdd").textContent = tr(was ? "Put it in its place" : "Add it");
   drawNotifyWhen();   // (the places the news goes: this device, and these addresses)
 }
@@ -3096,7 +3096,7 @@ document.addEventListener("toggle", e => { if (e.target.id === "appriseBuild" &&
 document.addEventListener("click", async e => {   // the builder's Add it: kept at once, on its own (issue #287)
   if (!e.target.closest("#appriseAdd")) return;
   const made = buildApprise();
-  if (!made) { $("#appriseBuilt").textContent = tr("Fill in its fields as the service gives them: that isn't an address yet."); return; }
+  if (!made) { $("#appriseBuilt").textContent = tr("Fill in the fields with what the service gives you. That isn't an address yet."); return; }
   const replacing = APPRISE_REPLACING;
   const ok = await appriseChange(replacing ? { action: "replace", id: replacing, urls: made } : { action: "add", urls: made },
                                  tr(replacing ? "Changed. Send it a test to check it." : "Added. Send it a test to check it."));
@@ -3118,7 +3118,7 @@ document.addEventListener("click", async e => {   // one address's Send a test, 
     winNote("settingsPanel", tr("Sending a test..."));
     const r = await apiPost("/api/apprise/test", { id });
     winNote("settingsPanel", "");
-    toast(r.ok && r.data.ok ? tr("Sent. Check that it came.") : (r.data.error || tr("That can't be done.")));
+    toast(r.ok && r.data.ok ? tr("Sent. Check that it arrived.") : (r.data.error || tr("That can't be done.")));
   } else if (b.dataset.appriseDo === "remove") {
     if (!await ask(tr("Remove {0}? Nothing more is sent to it.", named), tr("Remove"))) return;
     appriseChange({ action: "remove", id }, tr("Removed."));
@@ -3162,7 +3162,7 @@ async function appriseAct(id) {
     winNote("settingsPanel", tr("Sending a test..."));
     const r = await apiPost("/api/apprise/test", {});
     winNote("settingsPanel", "");
-    toast(r.ok && r.data.ok ? tr("Sent. Check that it came.") : (r.data.error || tr("That can't be done.")));
+    toast(r.ok && r.data.ok ? tr("Sent. Check that it arrived.") : (r.data.error || tr("That can't be done.")));
     return;
   }
   const forget = id === "appriseForget";
@@ -3185,7 +3185,7 @@ document.addEventListener("click", async e => {   // a sample of a kind of news,
   winNote("settingsPanel", tr("Sending a test..."));
   const r = await apiPost("/api/apprise/test", { sample: b.dataset.appriseSample });
   winNote("settingsPanel", "");
-  toast(r.ok && r.data.ok ? tr("Sent. Check that it came.") : (r.data.error || tr("That can't be done.")));
+  toast(r.ok && r.data.ok ? tr("Sent. Check that it arrived.") : (r.data.error || tr("That can't be done.")));
 });
 // The part of the settings a control changes, as it's saved (null for one that isn't saved on its own).
 function settingsPart(el) {
@@ -3370,7 +3370,7 @@ async function featureNeeded(key) {
   if (featureOn(key)) return true;
   const want = featureAsked(key);   // (the part it's in first, when that's off)
   const f = featureList().find(x => x.key === want);
-  if (!await ask(tr("{0} is turned off, in Settings, Features. Turn it on?", tr(f.title)), "Turn it on")) return false;
+  if (!await ask(tr("{0} is turned off in Settings, under Features. Turn it on?", tr(f.title)), "Turn it on")) return false;
   setFeature(want, true);
   return featureNeeded(key);
 }
@@ -3511,7 +3511,7 @@ function renderTasks(t) {
   const problems = h => ((h.report && h.report.problems) || []);
   // A running task, with its progress and its Stop and Force stop buttons.
   const running = (c, lane) => `<div class="task run"><div class="task-top"><span class="spin" aria-hidden="true"></span><b>${esc(c.label)}</b>` +
-      (lane === "projects" ? `<button class="ghost sm" data-task="stop" data-lane="${lane}" title="${esc(tr("Stop it at its next step: what it was changing is put back as it was"))}">Stop</button>`
+      (lane === "projects" ? `<button class="ghost sm" data-task="stop" data-lane="${lane}" title="${esc(tr("Stop it at its next step. Anything it was changing is put back as it was"))}">Stop</button>`
         : (STOPPABLE.includes(c.task) ? `<button class="ghost sm" data-task="stop" data-lane="${lane || ""}">Stop</button>` : "") +
           `<button class="ghost sm" data-task="force" data-lane="${lane || ""}" title="End it now, whatever it's doing">Force stop</button>`) + `</div>` +
       (c.transfer ? transferHtml(c.transfer) : `<p class="task-msg">${esc(c.message || "Starting")}</p>`) + paceHtml(c.pace) +
@@ -3523,7 +3523,7 @@ function renderTasks(t) {
     (t.queue.length
       ? `<ol class="tasklist">${t.queue.map(q => `<li class="task"><span>${esc(q.label)}</span>` +
           `<button class="untag" data-task="remove" data-id="${esc(q.id)}" aria-label="Take ${esc(q.label)} off the queue">×</button></li>`).join("")}</ol>`
-      : `<p class="none">Nothing is waiting. What you start while something runs waits here for its turn.</p>`) +
+      : `<p class="none">Nothing is waiting. Anything you start while something else is running waits here for its turn.</p>`) +
     `<h3>Finished${t.history.length ? `<button class="linkish" data-task="clear-history">Clear</button>` : ""}</h3>` +
     (t.history.length ? t.history.map(h =>
       `<details class="task done-${esc(h.outcome)}" data-id="${esc(h.id)}"${open.has(h.id) ? " open" : ""}>` +
@@ -3575,7 +3575,7 @@ function renderBackgroundTasks(tasks) {
     }
     if (task.error) {
       const error = document.createElement("p"); error.className = "err";
-      error.textContent = tr("Background task could not finish. Retry or create a diagnostic report."); row.append(error);
+      error.textContent = tr("A background task couldn't finish. Try again, or create a support report."); row.append(error);
     }
     group.append(row);
   }
@@ -3664,7 +3664,7 @@ function bblmSummary(s) {
   if (s.in_local) lines.push(tr("Already in Local, from its folder: {0}. Their tags go on those products.", s.in_local));
   if (s.local) lines.push(tr("New Local products: {0}. Their files stay where they are, in its folder, and each keeps the page it came from.", s.local));
   if (s.tags) lines.push(tr("Tags: {0}, of which {1} are new to you.", s.tags, s.new_tags));
-  if (s.adult) lines.push(tr("Marked for adults (18+), as it marks them: {0}.", s.adult) +   // (unless you said one isn't)
+  if (s.adult) lines.push(tr("Marked for adults (18+), as BB's Library Manager marks them: {0}.", s.adult) +   // (unless you said one isn't)
     (featureOn("adult") ? "" : " " + tr("They're hidden while Products for adults is turned off.")));
   if (s.before) lines.push(tr("Brought in before, and left as they are: {0}.", s.before));
   if (s.left_out) lines.push(tr("Left out, with no files and not in your library: {0} ({1}).", s.left_out, s.left_out_names.join(", ")));
@@ -3675,7 +3675,7 @@ function bblmSummary(s) {
 }
 // Settings' Bring in from BB's Library Manager...: choose its root folder, see what it would do, then bring it in.
 async function bblmBringIn(path = "") {
-  path = await askFolder("BB's Library Manager's root folder", "The folder with a folder for each product in it, each with its meta.json. Its Settings say where it is. Hoard only reads it.", path);
+  path = await askFolder("BB's Library Manager's root folder", "The folder that holds a folder for each product, each with its own meta.json. BB's Library Manager's Settings show where it is. Hoard only reads it.", path);
   if (!path) return;
   const r = await apiPost("/api/bblm/preview", { path });
   if (!r.ok) { toast(tr(r.data.error || "That folder couldn't be read.")); return bblmBringIn(path); }
@@ -3690,8 +3690,8 @@ async function bblmBringIn(path = "") {
   if (s.local && !await featureNeeded("local")) return;
   const go = await apiPost("/api/bblm/bring-in", { path, confirm: true });
   if (!go.ok) { toast(go.data.error || "It didn't start."); return; }
-  toast(go.data.queued ? "Bringing in from BB's Library Manager once what's running has finished. Follow it in Tasks."
-                       : "Bringing in from BB's Library Manager. Follow it in Tasks.");
+  toast(go.data.queued ? "Hoard will bring in your library from BB's Library Manager once what's running is done. You can follow it in Tasks."
+                       : "Bringing in your library from BB's Library Manager. You can follow it in Tasks.");
 }
 document.addEventListener("click", e => { if (e.target.closest("[data-bblm]")) bblmBringIn(); });
 
@@ -3715,7 +3715,7 @@ const PJ = { view: "list", data: null, project: null, find: "", form: null, asse
 const PJ_KINDS = { 0: "Unknown", 1: "Legacy SDK2", 2: "Legacy Worlds", 3: "Legacy Avatars", 4: "UPM Worlds", 5: "UPM Avatars",
   6: "UPM Starter", 7: "Worlds", 8: "Avatars", 9: "VPM Starter" };
 const PJ_WHY = { requested: "Removed", legacy: "Replaced by a newer package", unused: "Nothing uses it any more" };
-const PROJECT_STATUS = { yes: "In the project", partly: "Partly in the project", imported: "Imported, not found now" };
+const PROJECT_STATUS = { yes: "In the project", partly: "Partly in the project", imported: "Imported, but not found now" };
 const CREDIT_STYLES = { List: "List", Markdown: "Markdown", ByCreator: "By creator" };
 // A project's kind, in words.
 const pjKind = n => tr(PJ_KINDS[n] || "Unknown");
@@ -3987,7 +3987,7 @@ function pjAboutHTML(p) {
   const b = a.backups;
   return `<h3>${esc(tr("Size on disk"))}</h3><ul class="pj-sizes">` + parts.map(([k, n]) =>
       `<li><span>${esc(tr(k))}</span><b>${esc(sizeText(n))}</b><i style="--w:${(100 * n / most).toFixed(1)}%" aria-hidden="true"></i></li>`).join("") + `</ul>` +
-    `<p class="sub">${esc(tr("Unity's cache (Library and Temp) is made again when the project's opened, and isn't in a backup."))}</p>` +
+    `<p class="sub">${esc(tr("Unity's cache (Library and Temp) is rebuilt when the project is opened, so it isn't backed up."))}</p>` +
     `<h3>${esc(tr("Packages"))}</h3>` + (shown.length ? `<ul class="pj-d-list">` + shown.map(x => `<li><span translate="no">${esc(x.label || x.name)}</span>` +
       `<span class="v" translate="no">${esc(x.version)}${x.latest ? ` <b class="pj-up pkg">→ ${esc(x.latest)}</b>` : ""}</span></li>`).join("") + `</ul>` +
       (a.packages.length > shown.length ? `<p class="sub"><button class="linkish" data-pj="manage">${esc(tr("All {0} in Manage", a.packages.length))}</button></p>` : "")
@@ -4018,7 +4018,7 @@ async function pjLoadAbout(path) {
 // slow drive, a big project); after 10 seconds it says it's waiting.
 async function pjWhenFree(run) {
   for (let n = 0; PJ.busy; n++) {
-    if (n === 200) toast(tr("Projects is still saving a change: what you asked for is done once it's finished."));
+    if (n === 200) toast(tr("Projects is still saving a change. What you asked for will happen once it's done."));
     await new Promise(ok => setTimeout(ok, 50));
   }
   run();
@@ -4132,7 +4132,7 @@ document.addEventListener("change", async e => {
 // Save the chosen automatic project update mode and redraw project details.
 function pjAutoUpdate(p) {
   return `<div class="pj-field pj-auto"><label for="pjAutoUpdate">${esc(tr("Keep this project up to date"))}</label><select id="pjAutoUpdate">${[["off",tr("Off")],["packages",tr("Packages only")],["assets",tr("Assets only")],["both",tr("Assets and packages")]].map(([value,label]) => `<option value="${value}"${(p.auto_update || "off") === value ? " selected" : ""}>${esc(label)}</option>`).join("")}</select></div>` +
-    `<p class="hint">${esc(tr("Checked hourly while Hoard is open; changes wait until Unity is closed. Local edits are kept. Older imports are tracked only when they exactly match the package. See Tasks for results."))}</p>`;
+    `<p class="hint">${esc(tr("Hoard checks every hour while it's open, and waits until Unity is closed to make changes. Your own edits are kept. Earlier imports are tracked only if they match the package exactly. Results appear in Tasks."))}</p>`;
 }
 // Show a project with its packages, imported assets and update preferences.
 function pjProject() {
@@ -4164,14 +4164,14 @@ function pjProject() {
       (updates ? `<div class="row"><button class="ghost sm" data-pj="updateall">${esc(tr(updates === 1 ? "Update {0} package" : "Update {0} packages", updates))}</button></div>` : "") +
       (pk.length ? `<table class="pj-pk">${head}<tbody>${rows}</tbody></table>` : `<p class="none">${esc(tr("No VPM packages in it yet. Add some in Add packages."))}</p>`),
     add: () => pjAddList(p.unity, new Set(pk.map(x => x.name))),
-    library: () => pre.length ? `<div class="row"><button class="ghost sm" data-pj="addprod">${esc(tr("Add Assets"))}</button>` +
+    library: () => pre.length ? `<div class="row"><button class="ghost sm" data-pj="addprod">${esc(tr("Add assets"))}</button>` +
       `<button class="ghost sm" data-pj="importlist">${esc(tr("Show the list in the project"))}</button></div>` + pjPutInTiles(pre)
       : pjNothingYet(),   // (issue #283: empty, it reads as the Library does)
     report: () => pjReport(p.report),
     git: () => pjGitHTML(p) };   // (issues #296 to #299)
   return pjBack() + `<h3 class="pj-h" translate="no">${esc(p.name)}</h3><p class="meta" translate="no">${esc(p.path)}</p>` +
     `<p class="pj-facts">${pjChips(p)}</p>` +
-    (p.open_in_unity ? `<p class="pj-warn">${esc(tr("Unity has this project open. Close it before changing packages, so nothing it has open is replaced under it."))}</p>` : "") +
+    (p.open_in_unity ? `<p class="pj-warn">${esc(tr("Unity has this project open. Close it before changing packages, so nothing it's using gets replaced underneath it."))}</p>` : "") +
     `<div class="row">${unity}<button class="ghost sm" data-pj="folder">${esc(tr("Open folder"))}</button>` +
     `<button class="ghost sm" data-pj="backup">${esc(tr("Back up"))}</button>` +
     `<button class="ghost sm" data-pj="forget">${esc(tr("Take off the list"))}</button>` +
@@ -4196,7 +4196,7 @@ async function pjLoadPkgs(unityVersion) {
 function pjAddList(unityVersion, have) {
   const k = PJ.pkgs;
   if (!k || k.for !== pjPkgKey(unityVersion)) { pjLoadPkgs(unityVersion); return `<p class="none">${esc(tr("Reading the packages..."))}</p>`; }
-  if (!k.list.length) return `<p class="none">${esc(tr("No packages yet: refresh the repositories first (Repositories, Refresh them all)."))}</p>`;
+  if (!k.list.length) return `<p class="none">${esc(tr("No packages yet. Refresh the repositories first (Repositories, Refresh them all)."))}</p>`;
   const chosen = PJ.pick.size;
   // issue #375: the packages your projects ask for most, first, in a group of their own (each once: not in its
   // repository's group too); not those a project has already, nor VRChat's own that its template gives it
@@ -4279,7 +4279,7 @@ async function pjPickChanged(box) {   // a package ticked or not, in place (the 
 function pjAddNew() {   // New project's Add packages
   const f = PJ.form;
   return `<button class="linkish pj-back" data-pj="backnew">${esc(tr("‹ The new project"))}</button><h3 class="pj-h">${esc(tr("Add packages"))}</h3>` +
-    `<p class="hint">${esc(tr("For Unity {0}. Each one ticked goes into the new project, with what it needs.", f.unity || "?"))}</p>` +
+    `<p class="hint">${esc(tr("For Unity {0}. Everything you tick goes into the new project, along with what it needs.", f.unity || "?"))}</p>` +
     pjAddList(f.unity, new Set(Object.keys(f.packages)));
 }
 // What Hoard for Unity reported about the project: what it uses, with updates, and its credits list
@@ -4332,12 +4332,12 @@ async function pjTakeOut(path, key) {
   }
   const res = await askForm({ cls: "pj-dlg", icon: "trash", tone: "warn", danger: true, title: tr("Take {0} out of this project?", p.name),
     ok: tr("Take it out"), blocks: [
-      ...(p.unchanged.length ? [{ type: "text", text: tr(p.unchanged.length === 1 ? "1 file Hoard put in for it is deleted, with its .meta file:" : "{0} files Hoard put in for it are deleted, each with its .meta file:", p.unchanged.length) },
+      ...(p.unchanged.length ? [{ type: "text", text: tr(p.unchanged.length === 1 ? "1 file Hoard put in for it will be deleted, along with its .meta file:" : "{0} files Hoard put in for it will be deleted, each along with its .meta file:", p.unchanged.length) },
                                 { type: "pre", cls: "pj-diff-text pj-plan", text: list(p.unchanged) }] : []),
-      ...(p.changed.length ? [{ type: "text", tone: "warn", text: tr(p.changed.length === 1 ? "1 file you changed since is kept:" : "{0} files you changed since are kept:", p.changed.length) },
+      ...(p.changed.length ? [{ type: "text", tone: "warn", text: tr(p.changed.length === 1 ? "1 file you've changed since then will be kept:" : "{0} files you've changed since then will be kept:", p.changed.length) },
                               { type: "pre", cls: "pj-diff-text pj-plan", text: list(p.changed) },
                               { type: "check", id: "pjOutChanged", label: tr("Delete those too") }] : []),
-      ...(p.packages.length ? [{ type: "text", tone: "hint", text: tr("Its packages stay ({0}): remove them in Packages if nothing else needs them.", p.packages.join(", ")) }] : []),
+      ...(p.packages.length ? [{ type: "text", tone: "hint", text: tr("Its packages ({0}) stay. Remove them in Packages if nothing else needs them.", p.packages.join(", ")) }] : []),
       { type: "check", id: "pjOutBackup", checked: true, label: tr("Back it up first, into your backups folder") }] });
   if (!res.ok) return;
   await pjRun("/api/vpm/take-out", { path, key, confirm: true, backup: res.fields.pjOutBackup, changed_too: !!res.fields.pjOutChanged });
@@ -4396,7 +4396,7 @@ function pjNew() {
       `<option value="${esc(x.id)}"${x.id === t.id ? " selected" : ""}>${esc(tr(x.name))}</option>`).join("")}</select></div>` +
     `<div class="pj-field"><label for="pjUnity">${esc(tr("Unity"))}</label><select id="pjUnity">${(t.unity || []).map(u =>
       `<option value="${esc(u)}"${u === f.unity ? " selected" : ""} translate="no">${esc(u)}${installed.has(u) ? "" : " ✕"}</option>`).join("")}</select></div>` +
-    `<p class="hint">${esc(tr("✕: not installed here. The project is made either way; install that Unity with Unity Hub to open it."))}</p>` +
+    `<p class="hint">${esc(tr("✕: not installed here. The project is created either way. To open it, install that version of Unity with Unity Hub."))}</p>` +
     `<h4>${esc(tr("Packages"))}</h4><div class="pj-chips">${Object.entries(f.packages).map(([n, v]) =>
       `<button class="pill" data-pj="unpkg" data-name="${esc(n)}" title="${esc(tr("Leave out"))}"><span translate="no">${esc(n === (d.hoard_for_unity || {}).package ? "Hoard for Unity" : n)}</span> <b translate="no">${esc(v)}</b><span aria-hidden="true">×</span></button>`).join("") ||
       `<span class="muted">${esc(tr("Only the template's own."))}</span>`}</div>` +
@@ -4404,7 +4404,7 @@ function pjNew() {
     `<div id="pjSuggest"></div>` +
     `<h4>${esc(tr("From your library"))}</h4>` +
     (f.picks.length ? pjPickTiles(f.picks) : `<p class="none">${esc(tr("Nothing yet."))}</p>`) +
-    `<div class="row"><button class="ghost sm" data-pj="addprod">${esc(tr("Add Assets"))}</button>` +
+    `<div class="row"><button class="ghost sm" data-pj="addprod">${esc(tr("Add assets"))}</button>` +
     `<button class="ghost sm" data-pj="addset">${esc(tr("Put in a set"))}</button></div>` +
     `<div class="row pj-go"><button class="ghost sm" data-pj="savepreset">${esc(tr("Save as a preset"))}</button>` +
     (f.preset ? `<button class="ghost sm" data-pj="exportpreset">${esc(tr("Save it for ALCOM too"))}</button><button class="ghost sm" data-pj="delpreset">${esc(tr("Delete the preset"))}</button>` : "") +
@@ -4472,7 +4472,7 @@ function pjSettings() {
   return pjTabs() +
     `<h4>${esc(tr("Unity editors"))}</h4>` + (eds.length ? `<ul class="pj-pre">${eds.map(e => `<li translate="no"><b>Unity ${esc(e.version)}</b> <span class="muted">${esc(e.path)}</span></li>`).join("")}</ul>`
       : `<p class="none">${esc(tr("No Unity found. Install Unity with Unity Hub (the VRChat SDK's own version is 2022.3.22f1)."))}</p>`) +
-    `<p class="hint">${esc(tr("Found the way ALCOM finds them: those Unity Hub installed or was told about."))}</p>` +
+    `<p class="hint">${esc(tr("Found the same way ALCOM finds them: the ones Unity Hub installed or knows about."))}</p>` +
     `<h4>${esc(tr("Folders"))}</h4>` +
     `<div class="pj-field"><label for="pjProjectsFolder">${esc(tr("New projects go in"))}</label><input id="pjProjectsFolder" value="${esc(s.projects_folder)}" translate="no"></div>` +
     `<div class="pj-field"><label for="pjBackupsFolder">${esc(tr("Backups go in"))}</label><input id="pjBackupsFolder" value="${esc(s.backups_folder)}" translate="no"></div>` +
@@ -4503,7 +4503,7 @@ function pjBackupRow(b) {
 async function pjFromBackup(b) {
   const where = (PJ.data.settings || {}).projects_folder || "";
   const res = await askForm({ cls: "pj-dlg", icon: "archive", title: tr("New project from this backup"), ok: tr("Make it"), keep: [b.name],
-    detail: tr("Unpacks the backup into a new folder and puts it on the list, with its Git history when the backup has it, and installs its packages as it lists them. The project it was made from isn't touched."),
+    detail: tr("Unpacks the backup into a new folder and adds it to the list, with its Git history if the backup has one, then installs the packages the backup lists. The project it was made from isn't touched."),
     blocks: [{ type: "text", text: b.name, translate: false },
              { type: "field", id: "pjBkName", label: tr("Its folder's name"), value: `${b.project} ${String(b.when).slice(0, 10)}`, max: 255 },
              { type: "field", id: "pjBkWhere", label: tr("In the folder"), value: where, max: 1000 }] });
@@ -4529,7 +4529,7 @@ function pjLogs() {
       `${PJLOG.levels.has(k) ? " checked" : ""}> ${esc(tr(label))}</label>`).join("")}</span>` +
     `<button class="ghost sm" data-pj="logfollow" aria-pressed="${PJLOG.follow}">${esc(tr("Follow new entries"))}</button>` +
     `<button class="ghost sm" data-pj="logfolder">${esc(tr("Open logs folder"))}</button></div>` +
-    `<p class="hint">${esc(tr("What Hoard did to your projects, packages and repositories since it started, and what went wrong, as ALCOM and the Creator Companion each keep a log of their own. Each time Hoard starts, it writes them to a log in the logs folder."))}</p>` +
+    `<p class="hint">${esc(tr("What Hoard has done to your projects, packages and repositories since it started, and anything that went wrong, just as ALCOM and the Creator Companion each keep a log of their own. Each time Hoard starts, it also writes these to a log in the logs folder."))}</p>` +
     `<div class="pj-logbox" id="pjLogBox" tabindex="0" role="region" aria-label="${esc(tr("Logs"))}"><table class="pj-log">` +
     `<thead><tr><th>${esc(tr("Time"))}</th><th>${esc(tr("Level"))}</th><th>${esc(tr("Message"))}</th></tr></thead>` +
     `<tbody id="pjLogRows"></tbody></table><p class="none" id="pjLogNone" hidden></p></div>`;
@@ -4595,7 +4595,7 @@ function pjBackups() {
     `<p class="hint">${esc(tr(list.length === 1 ? "{0} backup, {1}, in" : "{0} backups, {1}, in", list.length, sizeText(k.size)))} <span translate="no">${esc(k.folder)}</span>` +
     (room.total ? `. ${esc(tr("Its drive has {0} free of {1}.", sizeText(room.free), sizeText(room.total)))}` : "") +
     ` <button class="linkish" data-pj="bkopen">${esc(tr("Open folder"))}</button></p>` +
-    (room.low ? `<p class="pj-warn">${esc(tr("That drive is low on room: delete old backups, or move them to another drive."))}</p>` : "") +
+    (room.low ? `<p class="pj-warn">${esc(tr("That drive is running low on space. Delete old backups or move them to another drive."))}</p>` : "") +
     `<div class="pj-field pj-bkrule"><label for="pjBkKeep">${esc(tr("Old means past the newest"))}</label>` +
     sel("pjBkKeep", PJ_KEEP.map(n => [n, tr(n === 1 ? "{0} backup of a project" : "{0} backups of a project", n)]), k.keep) +
     `<label for="pjBkDays">${esc(tr("and older than"))}</label>` + sel("pjBkDays", Object.entries(PJ_DAYS).map(([d, label]) => [Number(d), tr(label)]), k.days) + `</div>` +
@@ -4605,8 +4605,8 @@ function pjBackups() {
       : `<p class="muted">${esc(tr("No old backups."))}</p>`) +
     (list.length ? `<ul class="pj-list">${list.map(pjBackupRow).join("")}</ul>` : `<p class="none">${esc(tr("No project backups here yet. Back up a project from Manage."))}</p>`) +
     (moved.length ? `<h4>${esc(tr("Moved to"))} <span translate="no">${esc(k.moved_to)}</span></h4><ul class="pj-list">${moved.map(pjBackupRow).join("")}</ul>` : "") +
-    (list.length || moved.length ? `<div class="row"><button class="ghost sm" data-pj="bkdel">${esc(tr("Delete Selected"))}</button>` +
-      `<button class="ghost sm" data-pj="bkmove">${esc(tr("Move Selected"))}</button></div>` : "");
+    (list.length || moved.length ? `<div class="row"><button class="ghost sm" data-pj="bkdel">${esc(tr("Delete selected"))}</button>` +
+      `<button class="ghost sm" data-pj="bkmove">${esc(tr("Move selected"))}</button></div>` : "");
 }
 // Delete the backups chosen, once you say so.
 async function pjBackupsDelete(paths) {
@@ -4623,8 +4623,8 @@ async function pjBackupsDelete(paths) {
 async function pjBackupsMove(paths) {
   if (!paths.length) { toast(tr("Choose the backups first.")); return; }
   const res = await askForm({ cls: "pj-dlg", icon: "archive", ok: tr("Move"),
-    ...titled(tr(paths.length === 1 ? "Move {0} backup to another folder, a drive with more room say? It's copied, checked, and only then deleted here."
-      : "Move {0} backups to another folder, a drive with more room say? Each is copied, checked, and only then deleted here.", paths.length)),
+    ...titled(tr(paths.length === 1 ? "Move {0} backup to another folder, such as one on a drive with more room? It's copied and checked before it's deleted here."
+      : "Move {0} backups to another folder, such as one on a drive with more room? Each is copied and checked before it's deleted here.", paths.length)),
     blocks: [{ type: "field", id: "pjBkTo", label: tr("Move them to"), value: PJ.backups.moved_to || "", placeholder: "E:\\Old backups", browse: true }] });
   if (!res.ok) return;
   const to = res.fields.pjBkTo.trim();
@@ -4656,8 +4656,8 @@ async function pjAddFound(where, notOne) {
         : [{ type: "text", text: tr(old.length === 1 ? "It's in the list already." : "Each of them is in the list already.") }]),
       ...(old.length && fresh.length ? [{ type: "heading", text: tr("In the list already") }] : []),
       ...(old.length ? [{ type: "list", cls: "pj-already", items: old.map(p => ({ name: p.name, sub: p.path })) }] : []),
-      ...(f.data.others ? [{ type: "text", tone: "hint", text: tr(f.data.others === 1 ? "1 folder in it isn't a Unity project, and has none in it." : "{0} folders in it aren't Unity projects, and have none in them.", f.data.others) }] : []),
-      ...(f.data.more ? [{ type: "text", tone: "warn", text: tr("Hoard stopped looking after 2,000 folders: choose a folder with fewer in it to find the rest.") }] : [])] });
+      ...(f.data.others ? [{ type: "text", tone: "hint", text: tr(f.data.others === 1 ? "1 folder in it isn't a Unity project and doesn't contain one." : "{0} folders in it aren't Unity projects and don't contain any.", f.data.others) }] : []),
+      ...(f.data.more ? [{ type: "text", tone: "warn", text: tr("Hoard stopped looking after 2,000 folders. To find the rest, choose a folder with fewer folders in it.") }] : [])] });
   if (!res.ok || !fresh.length) return;
   const paths = fresh.filter((p, i) => res.fields.pjAddMany[i]).map(p => p.path);
   if (!paths.length) return;
@@ -4685,7 +4685,7 @@ async function pjChooseVersion(name, label, current, unityVersion) {
   const list = await pjVersions(name, unityVersion, current);
   if (!list.some(v => v.version !== current)) { toast(tr("No other version of {0} works with this project's Unity.", label)); return ""; }
   const res = await askForm({ cls: "pj-dlg", width: "wide", icon: "package", title: label, detail: name, nameTitle: true, keep: [name], ok: tr("Use this version"),
-    blocks: [{ type: "text", tone: "hint", text: tr("Choose the version to install. An older one replaces the one it has, and the packages it needs change to match.") },
+    blocks: [{ type: "text", tone: "hint", text: tr("Choose the version to install. An older version replaces the current one, and the packages it needs change to match.") },
              { type: "radios", id: "pjVer", cls: "pj-picklist pj-vers", label: tr("Versions"), value: current,
                find: list.length > 12 ? tr("Find a version") : "", findId: "pjVerFind",
                items: list.map(v => ({ value: v.version, label: v.version, tags: [v.version === current && { text: tr("Installed now") },
@@ -4701,11 +4701,11 @@ async function pjProductContents(key) {
   return data;
 }
 // A project's From your library, with nothing put in from Hoard yet: as the Library reads with nothing to show (issue #283),
-// a heading in the middle, what goes there, and Add Assets.
+// a heading in the middle, what goes there, and Add assets.
 const pjNothingYet = () => `<div class="empty pj-empty"><h2>${esc(tr("Nothing from your library in it yet"))}</h2>` +
   `<p>${esc(tr("Add assets you've downloaded, and Hoard puts them in the project, with the packages they need."))}</p>` +
-  `<button class="primary" data-pj="addprod">${esc(tr("Add Assets"))}</button></div>`;
-// ---- Add Assets (a project's From your library, and New project's; issue #282): the Downloads page, in
+  `<button class="primary" data-pj="addprod">${esc(tr("Add assets"))}</button></div>`;
+// ---- Add assets (a project's From your library, and New project's; issue #282): the Downloads page, in
 // Select mode for that project, with nothing to do there but Add to project or Cancel. What's chosen goes in as Put in a
 // project... puts it; both go back to the project. From the Library page it's Downloads that opens (sessionStorage
 // carries what it's for, and a new project's form as far as it's filled in).
@@ -4769,7 +4769,7 @@ async function pjChooseContents(product) {
   const kindOf = c => [tr(c.kind === "unitypackage" ? "Unity package" : "VPM package"), c.size && sizeText(c.size), c.member && c.file].filter(Boolean).join(" · ");
   const res = await askForm({ cls: "pj-dlg", width: "wide", icon: "package", title: product.name, nameTitle: true, ok: tr("Put these in"), steps: [
     { label: needs ? tr("Step {0} of {1}: its packages", 1, 2) : tr("Its packages"), blocks: [
-      ...(many ? [{ type: "text", tone: "hint", text: tr("It has more than one package: choose the ones this project needs (one for PC, say, not every variant).") }] : []),
+      ...(many ? [{ type: "text", tone: "hint", text: tr("It has more than one package. Choose the ones this project needs (just the PC one, say, not every variant).") }] : []),
       { type: "checks", id: "pjContents", cls: "pj-picklist pj-contents", allNone: true, required: true, items: product.contents.map(c => {
         const v = pjVariant(c.member || c.label);
         return { label: c.label, tags: v ? [{ text: v }] : [], sub: kindOf(c), keep: [c.member && c.file], checked: !(many && c.kind === "unitypackage") };
@@ -4823,7 +4823,7 @@ async function pjPicksFor(list, where = {}) {
     picks.push(...got.picks);
     for (const s of got.suggested) suggested.set(s.package, s);
   }
-  if (skipped.length) toast(tr("Left out, with no Unity package or VPM package downloaded: {0}.", listed(skipped)));
+  if (skipped.length) toast(tr("Left out because no Unity package or VPM package is downloaded: {0}.", listed(skipped)));
   return { picks, suggested: [...suggested.values()], already: [...already.values()], skipped };
 }
 async function pjLoaded() {   // the projects, for the menus (read when Projects hasn't been opened yet)
@@ -4838,7 +4838,7 @@ async function putInProject(list) {
   const d = await pjLoaded();
   const projects = ((d && d.projects) || []).filter(p => p.exists);
   if (!projects.length) {
-    toast(tr("No projects yet: New project with these makes one with them in it."));
+    toast(tr("No projects yet. New project with these makes one with them in it."));
     return;
   }
   const order = [...projects.filter(p => p.favorite), ...projects.filter(p => !p.favorite)];
@@ -4908,7 +4908,7 @@ async function pjShowChanges(body) {
     ...(c.conflicts.length ? [{ type: "text", tone: "warn", text: tr("Not every package's needs can be met at once:") },
       { type: "list", cls: "pj-picklist", items: c.conflicts.map(x => ({ name: x.name + (x.with.length ? " ← " + x.with.filter(Boolean).join(", ") : "") })) },
       ...(c.conflicts.some(x => x.unlocked.length) ? [{ type: "text", tone: "hint", text: tr("A package the project had of its own, with the same name, is replaced.") }] : [])] : []),
-    ...(c.legacy.length ? [{ type: "text", text: tr("Old files these packages replace, deleted:") },
+    ...(c.legacy.length ? [{ type: "text", text: tr("Old files these packages replace, which will be deleted:") },
       { type: "list", cls: "pj-picklist", items: c.legacy.map(x => ({ name: x })) }] : [])] });
   if (!res.ok) return false;
   return pjRun("/api/vpm/apply", body);
@@ -4997,13 +4997,13 @@ async function pjGitDiff(path, file, staged, ref) {
 // The Source control tab: Git missing, a project not set up, or a repository's branch, changes, commits and remotes.
 function pjGitHTML(p) {
   const guide = `<details class="pj-git-guide"><summary>${esc(tr("New to source control?"))}</summary>` +
-    `<p>${esc(tr("Git records checkpoints of your project on this computer. A commit saves a checkpoint; saving files in Unity alone does not make one."))}</p>` +
-    `<ol><li>${esc(tr("Review Changes and choose the files you want to keep in the next checkpoint."))}</li>` +
-    `<li>${esc(tr("Stage prepares those files for the next commit. Unstage removes them from that selection and keeps your edits."))}</li>` +
-    `<li>${esc(tr("Write a short message, then Commit to save the staged files in local history."))}</li></ol>` +
+    `<p>${esc(tr("Git keeps checkpoints of your project on this computer. A commit saves a checkpoint. Saving files in Unity doesn't make one on its own."))}</p>` +
+    `<ol><li>${esc(tr("Look over Changes and choose the files to include in the next checkpoint."))}</li>` +
+    `<li>${esc(tr("Stage gets those files ready for the next commit. Unstage takes them back out and keeps your edits."))}</li>` +
+    `<li>${esc(tr("Write a short message, then choose Commit to save the staged files in your local history."))}</li></ol>` +
     `<p>${esc(tr("A branch is a separate line of checkpoints. Switching branches can change the files in your project."))}</p>` +
-    `<p>${esc(tr("A remote is another copy of the repository. Fetch checks for new checkpoints; Pull brings them into your files; Push sends your committed checkpoints there. Uncommitted edits are not pushed."))}</p>` +
-    `<p>${esc(tr("For an independent recovery copy, use project backups too. Git only records files included in commits."))}</p></details>`;
+    `<p>${esc(tr("A remote is another copy of the repository. Fetch checks it for new checkpoints, Pull brings them into your files, and Push sends your committed checkpoints to it. Edits you haven't committed aren't pushed."))}</p>` +
+    `<p>${esc(tr("Git only keeps files you've committed, so use project backups too for a separate copy you can restore from."))}</p></details>`;
   return guide + pjGitBody(p);
 }
 // Draw source-control status, actions and beginner guidance for this project.
@@ -5015,7 +5015,7 @@ function pjGitBody(p) {
   const missing = g.state === "missing";
   if (missing || g.state === "old") {
     return `<div class="pj-git-none"><h4>${esc(tr(missing ? "Git isn't installed" : "This Git is too old"))}</h4>` +
-      `<p>${esc(tr(missing ? "Hoard uses the Git you have installed, for a project's history: what changed, and when. Get Git, then check again." : "Hoard needs Git 2.28 or newer. Get a newer one, then check again."))}</p>` +
+      `<p>${esc(tr(missing ? "Hoard uses the Git installed on your computer to keep a project's history: what changed and when. Get Git, then check again." : "Hoard needs Git 2.28 or newer. Get a newer one, then check again."))}</p>` +
       `<div class="row">${link(g.git.get, tr("Get Git"))}<button class="ghost sm" data-pj="gitagain">${esc(tr("Check again"))}</button></div></div>`;
   }
   if (g.state === "error") return `<p class="pj-warn">${esc(g.error)}</p><div class="row"><button class="ghost sm" data-pj="gitagain">${esc(tr("Check again"))}</button></div>`;
@@ -5030,7 +5030,7 @@ function pjGitBody(p) {
   }
   if (g.state === "none") {
     return `<div class="pj-git-none"><h4>${esc(tr("Not set up"))}</h4>` +
-      `<p>${esc(tr("Git keeps the project's history on this computer: what changed, and when, to look back on or go back to. It needs no account; a repository online (GitHub, GitLab...) is up to you, later."))}</p>` +
+      `<p>${esc(tr("Git keeps the project's history on this computer: what changed and when, so you can look back or go back. It doesn't need an account. Putting it online (GitHub, GitLab...) is up to you, later."))}</p>` +
       (g.parent ? `<p class="pj-warn">${esc(tr("This project is inside another Git repository ({0}).", g.parent))}</p>` : "") +
       `<div class="row"><button class="primary sm" data-pj="gitsetup">${esc(tr("Set up Git..."))}</button>` +
       `<button class="ghost sm" data-pj="gitagain">${esc(tr("Check again"))}</button></div></div>`;
@@ -5038,9 +5038,9 @@ function pjGitBody(p) {
   const files = g.files || [], picked = files.filter(f => PJG.pick.has(f.path));
   const remote = (g.remotes || [])[0];
   const warn = [
-    g.open_in_unity && tr("Unity has this project open: what's shown can change as it saves. Switching branches and pulling wait until it's closed."),
-    g.lfs && g.lfs.used && !g.lfs.installed && tr("This project uses Git LFS for its big files, and Git LFS isn't installed: get it before you pull or push."),
-    g.worktree && tr("This folder is a worktree of another repository: commits here are that repository's too."),
+    g.open_in_unity && tr("Unity has this project open, so what's shown can change as it saves. Switching branches and pulling wait until it's closed."),
+    g.lfs && g.lfs.used && !g.lfs.installed && tr("This project uses Git LFS for its big files, but Git LFS isn't installed. Get it before you pull or push."),
+    g.worktree && tr("This folder is a worktree of another repository, so commits here belong to that repository too."),
   ].filter(Boolean).map(t => `<p class="pj-warn">${esc(t)}${t.includes("Git LFS") ? " " + link(g.lfs.get, tr("Get Git LFS")) : ""}</p>`).join("");
   const head = `<div class="pj-git-head">` +
     `<label class="pj-git-branch">${esc(tr("Branch"))} <select id="pjGitBranch" aria-label="${esc(tr("Branch"))}">` +
@@ -5056,7 +5056,7 @@ function pjGitBody(p) {
       `<button class="ghost sm" data-pj="gitapp">${esc(tr(g.app ? "Open in your Git app" : "Choose your Git app..."))}</button>` +
       `<button class="ghost sm" data-pj="gitreload" title="${esc(tr("Reads the project's changes again (Unity may have saved some since)"))}">${esc(tr("Look again"))}</button></span></div>`;
   const conflicts = g.state === "conflicts" || g.merging ? `<div class="pj-git-conflict"><h4>${esc(tr("Conflicts"))}</h4>` +
-    `<p>${esc(tr("Some files changed both here and on the remote. Sort them out in your Git app (or Unity), stage them, and commit; or give up the merge, and your files go back to how they were before the pull."))}</p>` +
+    `<p>${esc(tr("Some files changed both here and on the remote. Sort them out in your Git app (or Unity), stage them and commit. Or give up the merge, and your files go back to how they were before the pull."))}</p>` +
     `<div class="row"><button class="ghost sm" data-pj="gitapp">${esc(tr("Open in your Git app"))}</button><button class="ghost sm danger" data-pj="gitabort">${esc(tr("Abort the merge..."))}</button></div></div>` : "";
   const ignore = (g.ignore_missing || []).length ? `<p class="pj-note">${esc(tr("Some of what's installed since it was set up isn't in its ignore rules yet."))} ` +
     `<button class="linkish" data-pj="gitignore">${esc(tr("Add them..."))}</button></p>` : "";
@@ -5067,11 +5067,11 @@ function pjGitBody(p) {
       (f.staged ? `<button class="linkish" data-pj="gitdiff" data-file="${esc(f.path)}" data-staged="1">${esc(tr("Staged changes"))}</button>` : "") +
       (f.unstaged ? `<button class="linkish" data-pj="gitdiff" data-file="${esc(f.path)}">${esc(tr(f.untracked ? "See it" : "Changes"))}</button>` : "") +
       `</li>`).join("")}</ul>${g.more ? `<p class="none">${esc(tr("And {0} more.", g.more))}</p>` : ""}`
-    : `<p class="none">${esc(tr("No changes: everything is committed."))}</p>`;
+    : `<p class="none">${esc(tr("No changes. Everything is committed."))}</p>`;
   const changes = `<h4>${esc(tr("Changes"))} <span class="n">${files.length}</span></h4>` +
     (files.length ? `<div class="row"><label class="check"><input type="checkbox" data-gitall${picked.length === files.length ? " checked" : ""}> ${esc(tr("Choose all"))}</label>` +
       `<button class="ghost sm" data-pj="gitstage"${picked.some(f => f.unstaged) ? "" : " disabled"} title="${esc(tr("Puts the chosen files in the next commit (nothing else is staged)"))}">${esc(tr("Stage"))}</button>` +
-      `<button class="ghost sm" data-pj="gitunstage"${picked.some(f => f.staged) ? "" : " disabled"} title="${esc(tr("Takes them out of the next commit: their changes are kept"))}">${esc(tr("Unstage"))}</button></div>` : "") +
+      `<button class="ghost sm" data-pj="gitunstage"${picked.some(f => f.staged) ? "" : " disabled"} title="${esc(tr("Takes them out of the next commit, keeping their changes"))}">${esc(tr("Unstage"))}</button></div>` : "") +
     list + pjGitDiffHTML();
   const who = g.identity || {};
   const commitBox = `<h4>${esc(tr("Commit"))}</h4>` + (!who.name || !who.email
@@ -5093,7 +5093,7 @@ function pjGitBody(p) {
       (PJG.commits.length % 50 === 0 ? `<div class="row"><button class="ghost sm" data-pj="githistory" data-more="1">${esc(tr("Older commits"))}</button></div>` : "")
     : `<p class="none">${esc(tr("No commits yet."))}</p>`);
   const remotes = `<h4>${esc(tr("Remotes"))}</h4>` +
-    `<p class="hint">${esc(tr("A repository online to sync with: GitHub, GitLab, Gitea or your own. Signing in is Git's own (Git Credential Manager, or your SSH key): Hoard keeps no Git passwords."))}</p>` +
+    `<p class="hint">${esc(tr("A repository online to sync with: GitHub, GitLab, Gitea or your own. Git handles signing in itself (with Git Credential Manager or your SSH key), so Hoard keeps no Git passwords."))}</p>` +
     ((g.remotes || []).length ? `<ul class="pj-git-remotes">${g.remotes.map(r => `<li data-remote="${esc(r.name)}"><b translate="no">${esc(r.name)}</b> <span translate="no">${esc(r.url)}</span>` +
       `<button class="ghost sm" data-pj="gitremote" data-act="set">${esc(tr("Change..."))}</button>` +
       `<button class="ghost sm" data-pj="gitremote" data-act="remove">${esc(tr("Remove"))}</button></li>`).join("")}</ul>` : "") +
@@ -5136,18 +5136,18 @@ async function pjGitAct(act, b, path) {
     const files = d.plan.flatMap(f => [{ type: "text", strong: true, text: `${f.path}: ${tr(f.exists ? "these lines are added at its end (it's never replaced):" : "a new file, with:")}`, keep: [f.path] },
                                        { type: "pre", cls: "pj-diff-text pj-plan", text: f.exists ? f.add.join("\n") : f.text }]);
     const res = await askForm({ cls: "pj-dlg", width: "wide", icon: "git", title: tr("Set up Git for {0}?", pjNamed(path)), keep: [pjNamed(path), parent], ok: tr("Set up Git"), blocks: [
-      { type: "text", text: tr("It changes only the project's folder: its ignore rules are written first, then Git starts keeping its history there. Nothing is committed yet, and nothing goes online.") },
+      { type: "text", text: tr("It only changes the project's folder. Its ignore rules are written first, then Git starts keeping its history there. Nothing is committed yet, and nothing goes online.") },
       { type: "text", text: tr("Kept: the project's own files, as VRChat recommends. Left out: what Unity makes again, and the VPM packages the resolver restores when the project is opened in Unity.") },
       { type: "columns", cls: "pj-plan-cols", cols: [{ heading: tr("Kept, for example"), items: d.examples.kept, none: tr("None here.") },
                                                    { heading: tr("Left out, for example"), items: d.examples.left_out, none: tr("None here.") }] },
       ...(files.length ? files : [{ type: "text", text: tr("Its ignore rules have everything already.") }]),
-      { type: "text", tone: "hint", text: tr("A copy of it made from Git (on another computer, say) opens without its VPM packages: Unity's resolver offers to restore them.") },
-      ...(parent ? [{ type: "text", tone: "warn", text: tr("This project is inside another Git repository ({0}): it would have a repository of its own inside that one.", parent) },
+      { type: "text", tone: "hint", text: tr("A copy made from Git (on another computer, say) opens without its VPM packages, and Unity's resolver offers to restore them.") },
+      ...(parent ? [{ type: "text", tone: "warn", text: tr("This project is inside another Git repository ({0}), so it would have its own repository inside that one.", parent) },
                     { type: "check", id: "pjGitNested", label: tr("Set it up inside that repository anyway") }] : [])] });
     if (!res.ok) return;
     const nested = !!(parent && res.fields.pjGitNested);
-    if (parent && !nested) { toast(tr("It's inside another repository: tick the box to set it up anyway.")); return; }
-    return done(await apiPost("/api/vpm/git/init", { path, nested }), tr("Git is set up. Choose what to commit first, and Stage it."));
+    if (parent && !nested) { toast(tr("It's inside another repository. Tick the box to set it up anyway.")); return; }
+    return done(await apiPost("/api/vpm/git/init", { path, nested }), tr("Git is set up. First choose what to commit, then Stage it."));
   }
   if (act === "gitignore") {
     const r = await api(`/api/vpm/git/plan?path=${encodeURIComponent(path)}`, { cache: "no-store" });
@@ -5192,7 +5192,7 @@ async function pjGitAct(act, b, path) {
   }
   if (act === "gitsync") {
     const op = b.dataset.op;
-    if (op === "pull" && g_unityOpen()) { toast(tr("Unity has this project open. Close it before you pull, so nothing it has open is changed under it.")); return; }
+    if (op === "pull" && g_unityOpen()) { toast(tr("Unity has this project open. Close it before you pull, so nothing it's using changes underneath it.")); return; }
     if (op === "push" && !await ask(tr("Send this branch's commits to {0}? Anyone who can see that repository sees them.", (PJG.data.remotes[0] || {}).name || ""), tr("Push"))) return;
     return pjRun("/api/vpm/git/sync", { path, op });
   }
@@ -5228,7 +5228,7 @@ async function pjGitAct(act, b, path) {
       app = r.data.path || "";
     } else app = (await askName("Your Git app's program (its full path: GitHub Desktop, Fork, SourceTree...)", "", { max: 1000 }) || "").trim();
     if (!app) return;
-    return done(await apiPost("/api/vpm/git/app", { app }), tr("Chosen. Open in your Git app opens the project in it."));
+    return done(await apiPost("/api/vpm/git/app", { app }), tr("Chosen. Open in your Git app now opens the project there."));
   }
 }
 // Whether Unity has the project shown open (as its source control last read).
@@ -5273,7 +5273,7 @@ async function pjAct(b) {
   if (act === "backnew") { PJ.view = "new"; return drawProjects(); }
   if (act === "stopjob") {
     const r = await apiPost("/api/cancel", { lane: "projects" });
-    if (r.ok && r.data.ok) toast(tr("Stopping: what it was changing is put back as it was."));
+    if (r.ok && r.data.ok) toast(tr("Stopping. Anything it was changing is put back as it was."));
     return;
   }
   if (act === "repos" || act === "settings" || act === "logs") { PJ.view = act; return drawProjects(); }
@@ -5320,7 +5320,7 @@ async function pjAct(b) {
   }
   if (act === "forgetreport") {
     const name = (row.querySelector("b") || {}).textContent || "";
-    if (!await ask(tr("Forget {0}? It comes back next time you open it in Unity with Hoard's window.", name), tr("Forget"))) return;
+    if (!await ask(tr("Forget {0}? It'll come back the next time you open it in Unity with Hoard's window open.", name), tr("Forget"))) return;
     await apiPost("/api/projects/forget", { id: row.dataset.report });
     return loadProjects();
   }
@@ -5379,7 +5379,7 @@ async function pjAct(b) {
   }
   if (act === "rename") {   // its folder, where it is (issue #290): the list and Hoard's notes follow it
     const was = pjNamed(path);
-    const name = (await askName("Rename {0}: its folder is renamed, and the list and Hoard's notes on it follow it. Unity Hub's list and its backups keep the old name.", was, { max: 255, fill: [was] })).trim();
+    const name = (await askName("Rename {0}. Its folder is renamed, and the list and Hoard's notes follow along. Unity Hub's list and its backups keep the old name.", was, { max: 255, fill: [was] })).trim();
     if (!name || name === was) return;
     const r = await apiPost("/api/vpm/rename", { path, name });
     if (!r.ok) { toast(r.data.error || tr("That can't be done.")); return; }
@@ -5409,9 +5409,9 @@ async function pjAct(b) {
   }
   if (act === "backup") {
     const res = await askForm({ cls: "pj-dlg", icon: "archive", ok: tr("Back up"),
-      ...titled(tr("Back up {0}? Everything but what Unity makes again by itself goes into a zip, in your backups folder.", pjNamed(path))), keep: [pjNamed(path)],
+      ...titled(tr("Back up {0}? Everything except what Unity rebuilds by itself goes into a zip in your backups folder.", pjNamed(path))), keep: [pjNamed(path)],
       blocks: [{ type: "check", id: "pjLeaveOut", label: tr("Leave out packages from repositories (they're downloaded again when it's opened)") },
-               ...(pjGitOf(path) ? [{ type: "text", tone: "hint", text: tr("Its .git folder is left out: it can be most of a project.") },
+               ...(pjGitOf(path) ? [{ type: "text", tone: "hint", text: tr("Its .git folder is left out, since it can be most of a project.") },
                                     { type: "check", id: "pjBundle", label: tr("Put its Git history in, as a bundle (its commits, branches and tags in one file; not Git LFS files)") }] : [])] });
     if (res.ok) pjRun("/api/vpm/backup", { path, leave_out_packages: res.fields.pjLeaveOut, git_bundle: !!res.fields.pjBundle });
     return;
@@ -5467,7 +5467,7 @@ async function pjAct(b) {
       if (!product) continue;
       for (const c of product.contents) f.picks.push({ key: product.key, kind: c.kind, file: c.file, member: c.member, label: c.label, product: product.name });
     }
-    toast(tr("Put in what's downloaded of {0}. Leave out any package this project doesn't need.", set.name));
+    toast(tr("Added what's downloaded from {0}. Leave out any package this project doesn't need.", set.name));
     return drawProjects();
   }
   if (act === "browse") { await browseInto($("#pjWhere")); f.location = $("#pjWhere").value; return; }
@@ -5496,7 +5496,7 @@ async function pjAct(b) {
   if (act === "exportpreset") {
     const r = await apiPost("/api/vpm/presets", { action: "export", id: f.preset });
     if (!r.ok) { toast(r.data.error || tr("That can't be done.")); return; }
-    toast(r.data.left_out.length ? tr("ALCOM has it as a template now, without {0}: ALCOM can't open a package inside a zip.", listed(r.data.left_out))
+    toast(r.data.left_out.length ? tr("ALCOM has it as a template now, but without {0}, because ALCOM can't open a package inside a zip.", listed(r.data.left_out))
       : tr("ALCOM has it as a template now."));
     return;
   }
@@ -5594,7 +5594,7 @@ function wireProjects() {
         if (!name) return;
         const r = await apiPost("/api/sets", { action: "create", name, items });
         if (!r.ok) { toast(r.data.error || tr("That set couldn't be made.")); return; }
-        toast(tr(items.length === 1 ? "Made the set {0}, with this in it." : "Made the set {0}, with {1} products in it.", name, items.length));
+        toast(tr(items.length === 1 ? "Created the set {0} with this in it." : "Created the set {0} with {1} products in it.", name, items.length));
         if (afterSetMade) afterSetMade();
       }
       return;
@@ -5683,7 +5683,7 @@ async function addToSet(list, id) {
     const name = await askName("Name the new set");
     if (!name) return;
     const done = await changeSets({ action: "create", name, items });
-    if (done) toast(tr(items.length === 1 ? "Made the set {0}, with this in it." : "Made the set {0}, with {1} products in it.", name, items.length));
+    if (done) toast(tr(items.length === 1 ? "Created the set {0} with this in it." : "Created the set {0} with {1} products in it.", name, items.length));
     if (done && done.made) setUsed(done.made);
     return;
   }
@@ -5727,7 +5727,7 @@ async function addToAnotherSet(list) {
 async function mixAndMatch() {
   const pools = HoardUI.mix.pools(T.all().filter(a => a.tag_key));
   if (!pools.avatars.length || !pools.slots.length) {
-    await ask(tr("Mix and match picks an avatar, then clothing, hair and an accessory to go with it, by what each product is. Hoard guesses most; set one in a product's details, under Product type, where it hasn't."), tr("OK"), false, "");
+    await ask(tr("Mix and match picks an avatar, then clothing, hair and an accessory to go with it, based on each product's type. Hoard guesses most types. For any it misses, set it in the product's details under Product type."), tr("OK"), false, "");
     return;
   }
   const box = document.createElement("div");
@@ -5821,8 +5821,8 @@ document.addEventListener("change", async e => {
       const data = await r.json();
       if (!r.ok) throw new Error(data.error);
       WISH_FX.data = data;
-      if (!data.rates[WISH_FX.target]) WISH_FX.error = tr("No rate for this currency. Original prices are shown.");
-    } catch (error) { WISH_FX.data = null; WISH_FX.error = tr("Exchange rates are unavailable. Original prices are still shown."); }
+      if (!data.rates[WISH_FX.target]) WISH_FX.error = tr("There's no rate for this currency, so original prices are shown.");
+    } catch (error) { WISH_FX.data = null; WISH_FX.error = tr("Exchange rates aren't available right now, so original prices are shown."); }
   }
   setViewShown = null; drawSets();
 });
@@ -5859,7 +5859,7 @@ function linkLeft(s) {
     return { days, mark: days <= 1 ? tr(days ? "1 day" : "Today") : tr("{0} days", days),
              text: days === 0 ? tr("Its link runs out today.") : tr(days === 1 ? "Its link works for 1 more day, until {1}." : "Its link works for {0} more days, until {1}.", days, day(s.short)) };
   }
-  return s.short_ended ? { days: -1, mark: tr("Ran out"), text: tr("Its link ran out on {0}. Share... makes a new one.", day(s.short_ended)) } : null;
+  return s.short_ended ? { days: -1, mark: tr("Ran out"), text: tr("Its link ran out on {0}. Choose Share... to make a new one.", day(s.short_ended)) } : null;
 }
 const LINK_ICON = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.8 9.2a3 3 0 0 0 4.2 0l2-2a3 3 0 0 0-4.2-4.2l-.9.9M9.2 6.8a3 3 0 0 0-4.2 0l-2 2a3 3 0 0 0 4.2 4.2l.9-.9"/></svg>';
 // A set's link mark on its tile: how long its link still works, or that it has run out.
@@ -5923,7 +5923,7 @@ function setsRoot() {
     `<button class="ghost sm" data-setx="importwish">${esc(tr("Import saved wishlist pages..."))}</button>` +
     `<button class="ghost sm" data-setx="newwish">${esc(tr("New wishlist"))}</button></div>` +
     (wishes.length ? `<div class="grid setgrid">${wishes.map(setTile).join("")}</div>`
-      : `<p class="none">${esc(tr("Your wishlists from Booth (your loved items), Gumroad and Payhip, with what each product costs. Read them from the stores you're signed in to, or import wishlist pages you saved from your own browser. Each time they're read again, a price that changed shows what it was."))}</p>`));
+      : `<p class="none">${esc(tr("Your wishlists from Booth (your loved items), Gumroad and Payhip, with what each product costs. Read them from the stores you're signed in to, or import wishlist pages you saved from your own browser. Each time they're read again, any price that changed shows what it used to be."))}</p>`));
 }
 // Finding more for a wishlist (issue #187): your words searched on Nexyy (a search across the stores) and on the stores'
 // own sites, in your browser; you copy a product's link from there into Add products by link. Hoard doesn't read these
@@ -5953,8 +5953,8 @@ function wishFindHTML() {
       STORE_SEARCHES.map(([k, name]) => `<a class="ghost sm" data-findon="${k}" href="${esc(safeUrl(storeSearch(k, "")))}" target="_blank" ` +
         `rel="noopener noreferrer" translate="no">${esc(name)}</a>`).join("") + `</div>` +
     `<p class="hint">${esc(tr("Searches in your browser. Copy the link of a product you want there, then add it here with Add products by link."))}</p>` +
-    `<p class="hint">Or send a product's page here from your browser with the Send to Hoard bookmark: ` +
-    `<a class="bookmarklet" href="https://hoard.furryup.link/send-to-hoard.html" target="_blank" rel="noopener noreferrer">get it from its page</a>, ` +
+    `<p class="hint">Or send a product's page here from your browser with the Send to Hoard bookmark. ` +
+    `<a class="bookmarklet" href="https://hoard.furryup.link/send-to-hoard.html" target="_blank" rel="noopener noreferrer">Get it from its page</a>, ` +
     `or <button class="linkish" data-setx="copysender">copy it</button> and make a bookmark with it as the address.</p>`;
 }
 // An open set's heading: where you are, its counts and its buttons.
@@ -5966,7 +5966,7 @@ function setHead(s) {
   const quiet = [
     isWish(s) && `<button class="linkish" data-setx="addlinks">${esc(tr("Add products by link..."))}</button>`,   // (a set: from your library, #208)
     setDownloaded(s).length && featureOn("projects") && `<button class="linkish" data-setx="project">${esc(tr("New project with this set..."))}</button>`,
-    c.owned && `<button class="linkish" data-setx="download">${esc(tr(c.owned === 1 ? "Download the 1 not downloaded" : "Download the {0} not downloaded", c.owned))}</button>`,
+    c.owned && `<button class="linkish" data-setx="download">${esc(tr(c.owned === 1 ? "Download the 1 not yet downloaded" : "Download the {0} not yet downloaded", c.owned))}</button>`,
     `<button class="linkish" data-setx="picture">${esc(tr(s.cover ? "Change its picture..." : "Choose a picture..."))}</button>`,
     s.cover && `<button class="linkish" data-setx="unpicture">${esc(tr("Take the picture off"))}</button>`,
     `<button class="linkish" data-setx="exportjson">${esc(tr("Export JSON"))}</button>`,
@@ -6057,7 +6057,7 @@ const PHOTOS_BIG = new Set();   // the photos shown larger ("<set id> <photo>"),
 function setPhotosHTML(s) {
   if (s.from_link && !PHOTOS_SHOWN.has(s.id)) {
     const sites = [...new Set(s.photos.map(u => { try { return new URL(u).hostname; } catch (e) { return ""; } }).filter(Boolean))];
-    return `<div class="setphotos-held"><p class="hint">${esc(tr("This set came from someone else's link. Its photos are on {0}: Hoard fetches them from there when you choose to see them.", sites.join(", ")))}</p>` +
+    return `<div class="setphotos-held"><p class="hint">${esc(tr("This set came from someone else's link. Its photos are on {0}, and Hoard fetches them from there only when you choose to see them.", sites.join(", ")))}</p>` +
       `<div class="row"><button class="ghost sm" data-setx="showphotos">${esc(tr(s.photos.length === 1 ? "Show the photo" : "Show the photos"))}</button></div></div>`;
   }
   return `<div class="setphotos-shown">` + s.photos.map((u, n) => {
@@ -6239,7 +6239,7 @@ function wishBar(s) {
   // A price field.
   const num = (k, hint, label) => `<input type="number" min="0" step="any" inputmode="decimal" data-wish="${k}" placeholder="${esc(hint)}" aria-label="${esc(label)}">`;
   const conversion = `<label class="wish-price"><span class="wish-l">${esc(tr("Convert prices to"))}</span><select data-wishconvert><option value="">${esc(tr("Original prices"))}</option>${[...new Set(["USD","EUR","GBP","JPY","KRW","CAD","AUD","CHF","CNY",...curs.filter(c => /^[A-Z]{3}$/.test(c))])].map(c => `<option value="${c}"${WISH_FX.target === c ? " selected" : ""}>${c}</option>`).join("")}</select></label>`;
-  const said = (WISH_FX.error ? `<p class="hint" role="status">${esc(WISH_FX.error)}</p>` : WISH_FX.target && WISH_FX.data ? `<p class="hint">${esc(tr("Estimates using Frankfurter reference rates dated {0}. Checkout prices and fees may differ.", WISH_FX.data.date))}${WISH_FX.data.stale ? " " + esc(tr("Using older cached rates.")) : ""}</p>` : "");
+  const said = (WISH_FX.error ? `<p class="hint" role="status">${esc(WISH_FX.error)}</p>` : WISH_FX.target && WISH_FX.data ? `<p class="hint">${esc(tr("Estimated with Frankfurter's reference rates from {0}. The price and fees at checkout may differ.", WISH_FX.data.date))}${WISH_FX.data.stale ? " " + esc(tr("Using older saved rates.")) : ""}</p>` : "");
   return !curs.length ? "" : `<div class="wishbar">` + conversion +
     (`<div class="wish-price" role="group" aria-label="${esc(tr("Price range"))}"><span class="wish-l">${esc(tr("Price"))}</span>` +
       num("min", tr("From"), tr("Lowest price")) + `<span aria-hidden="true">–</span>` + num("max", tr("To"), tr("Highest price")) +
@@ -6338,7 +6338,7 @@ function targetButton(s, i) {
   const t = i.target, met = t && t.currency === i.price.currency && i.price.amount <= t.amount;
   const said = t ? (t.currency ? money(t.amount, t.currency) : t.amount.toLocaleString()) : "";
   return `<button class="ext-target${t ? " set" : ""}${met ? " met" : ""}" data-setx="target" data-key="${esc(i.key)}" ` +
-    `title="${esc(t ? tr("Target price: {0}", said) : tr("Set a target price: news when it's that or less"))}" ` +
+    `title="${esc(t ? tr("Target price: {0}", said) : tr("Set a target price, and hear when it's that or less"))}" ` +
     `aria-label="${esc(t ? tr("Target price for {0}: {1}", i.name, said) : tr("Set a target price for {0}", i.name))}">` +
     `${TARGET_ICON}<span translate="no">${esc(t ? said : tr("Target"))}</span></button>`;
 }
@@ -6460,7 +6460,7 @@ async function openShortLink(text, say = toast) {
   const r = await apiPost("/api/sets", { action: "open-short", short: m[1] });
   if (!r.ok) { say(tr(r.data.error || "That short link couldn't be opened.")); return ""; }
   try { return await unlockSet(r.data.data, m[2]); }
-  catch (e) { say(tr("That short link's key doesn't open its set. Copy all of the link, and try again.")); return ""; }
+  catch (e) { say(tr("That short link's key doesn't open its set. Copy the whole link and try again.")); return ""; }
 }
 /* Issue #467: a message to paste where you share a set, since a link pasted in a chat can't show the set's name (its
    key is after the "#", which a link preview never gets, and the share server can't read the set): its name, how many
@@ -6482,8 +6482,8 @@ function shareMessage(name, count, link, expires, discord) {
 // here, then copied, opened, updated (which keeps it {days} more days, by hand) or deleted
 function showShare(s, got) {
   const d = document.createElement("div");   // (what's in Hoard's pop-up, drawn here)
-  const left = got.left_out ? `<p class="hint">${esc(tr(got.left_out === 1 ? "1 product isn't included: your own packages (Local) and hidden products stay on this computer."
-    : "{0} products aren't included: your own packages (Local) and hidden products stay on this computer.", got.left_out))}</p>` : "";
+  const left = got.left_out ? `<p class="hint">${esc(tr(got.left_out === 1 ? "1 product isn't included, because your own packages (Local) and hidden products stay on this computer."
+    : "{0} products aren't included, because your own packages (Local) and hidden products stay on this computer.", got.left_out))}</p>` : "";
   d.innerHTML = left + `<section class="shortlink" aria-label="${esc(tr("Short link"))}"></section>`;
   const box = d.querySelector(".shortlink");
   // Draw the short link (or why there's none, and splitting the set so each part fits).
@@ -6498,17 +6498,17 @@ function showShare(s, got) {
     box.innerHTML = sh
       ? `<p><input readonly value="${esc(sh.link)}" aria-label="${esc(tr("The set's short link"))}" style="width:100%;box-sizing:border-box" translate="no"></p>` +
         `<p class="hint">${esc(tr("It works until {0}.", day(sh.expires)))} ${esc(big ? "" : tr(sh.changed
-          ? "The set has changed since: update the link to share it as it is now." : "Updating it keeps it {0} days from today.", days))}</p>` +
+          ? "The set has changed since then. Update the link to share it as it is now." : "Updating it keeps it {0} days from today.", days))}</p>` +
         `<div class="ask-row"><button class="ghost danger" type="button" data-short="delete">Delete the short link</button>` +
         `<a class="ghost" href="${esc(safeUrl(sh.link))}" target="_blank" rel="noopener noreferrer">Open it</a>` +
         (big ? "" : `<button class="${sh.changed ? "primary" : "ghost"}" type="button" data-short="update">Update the link</button>`) +
         `<button class="${sh.changed || big ? "ghost" : "primary"}" type="button" data-copy="short">Copy the short link</button></div>` +
-        `<div class="ask-row share-msg"><span class="hint">${esc(tr("To paste in a chat, with the set's name and when the link stops working:"))}</span>` +
+        `<div class="ask-row share-msg"><span class="hint">${esc(tr("A message to paste into a chat, with the set's name and when the link expires:"))}</span>` +
         `<button class="ghost sm" type="button" data-copy="discord">Copy a message for Discord</button>` +
         `<button class="ghost sm" type="button" data-copy="message">Copy a message</button></div>` + split
       : big ? split
       : `<p class="hint">${esc(tr("A set is shared as a short link, which you can update to keep it going."))} ` +
-        `${esc(tr("A short link keeps a locked copy of the set on Hoard's share server for {0} days. Only the link opens it: the key is in the link, and never sent to the server. You can delete it whenever you like.", days))}</p>` +
+        `${esc(tr("A short link keeps a locked copy of the set on Hoard's share server for {0} days. Only the link opens it, because the key is in the link and is never sent to the server. You can delete it whenever you like.", days))}</p>` +
         `<div class="ask-row"><button class="primary" type="button" data-short="make">Make a short link</button></div>`;
   };
   drawShort();
@@ -6520,7 +6520,7 @@ function showShare(s, got) {
       const text = how === "short" ? sh.link : shareMessage(s.name, got.count, sh.link, sh.expires, how === "discord");
       try {
         await navigator.clipboard.writeText(text);
-        toast(how === "short" ? "Copied the short link." : how === "discord" ? tr("Copied a message for Discord: paste it there.") : tr("Copied a message: paste it where you share the set."));
+        toast(how === "short" ? "Copied the short link." : how === "discord" ? tr("Copied a message for Discord. Paste it there.") : tr("Copied a message. Paste it wherever you're sharing the set."));
       }
       catch (err) { box.querySelector("input").select(); }
       return;
@@ -6541,7 +6541,7 @@ function showShare(s, got) {
       act.disabled = false;
       if (!r.ok) { toast(r.data.error || "That set couldn't be split."); return; }
       control.close("no");
-      toast(tr("Made {0} sets from {1}, each small enough to share: share each one from its tile.", r.data.made.length, s.name));
+      toast(tr("Made {0} sets from {1}, each small enough to share. Share each one from its tile.", r.data.made.length, s.name));
       await T.reload();
       return;
     }
@@ -6593,7 +6593,7 @@ async function deleteSets(list) {
   if (!list.length || !await ask((list.length === 1 ? tr("Delete the set {0}? The products in it stay as they are.", list[0].name)
                                   : tr("Delete these {0} sets? The products in them stay as they are.", list.length)) +
                                  (shorts ? " " + tr(shorts > 1 ? "Their short links are deleted too." : list.length === 1 ? "Its short link is deleted too."
-                                                     : "One of them has a short link: it's deleted too.") : ""),
+                                                     : "One of them has a short link, which is deleted too.") : ""),
                                  "Delete", true)) return;
   let kept = 0;
   for (const s of list) {
@@ -6611,7 +6611,7 @@ const SET_TILE_ACTIONS = () => {
   const one = sel.ids.size === 1, got = chosenItems(), missing = notDownloaded(got);
   return { main: [], groups: [{ name: "Sets", items: [
     ...(one ? [{ label: "Open", run: list => showSet(list[0].id) }, { label: "Share...", run: list => shareSet(list[0]) }] : []),
-    ...(missing.length ? [{ label: tr(missing.length === 1 ? "Download the 1 not downloaded" : "Download the {0} not downloaded", missing.length),
+    ...(missing.length ? [{ label: tr(missing.length === 1 ? "Download the 1 not yet downloaded" : "Download the {0} not yet downloaded", missing.length),
                             raw: true, run: list => T.download(notDownloaded(list)) }] : []),
     ...(one && featureOn("projects") && setDownloaded(got[0]).length ? [{ label: "New project with this set...", run: list => newProjectWithSet(list[0]) }] : []),
     ...(one ? [{ label: "Choose a picture...", run: list => setPicture(list[0]) }, { label: "Rename", run: list => renameSet(list[0]) }] : []),
@@ -6719,8 +6719,8 @@ async function setAct(e) {
   if (act === "importwish") { importWishlists(); return; }
   if (act === "import") { addSharedSet(); return; }
   if (act === "copysender") {   // Send to Hoard (issue #413), for a bookmark in your usual browser
-    try { await navigator.clipboard.writeText(sendToHoardUrl()); toast(tr("Copied. Make a bookmark in your usual browser, and paste it as its address.")); }
-    catch (e) { toast(tr("Couldn't copy it here. Get it from its page instead, and drag it to your bookmarks bar there.")); }
+    try { await navigator.clipboard.writeText(sendToHoardUrl()); toast(tr("Copied. Make a bookmark in your usual browser and paste this in as its address.")); }
+    catch (e) { toast(tr("Couldn't copy it here. Get it from its page instead and drag it to your bookmarks bar from there.")); }
     return;
   }
   const s = SETS && SETS.sets.find(x => x.id === state.set); if (!s) return;
@@ -6760,19 +6760,19 @@ async function setAct(e) {
     if (!it || !it.price) return;
     const cur = it.price.currency, had = it.target ? String(it.target.amount) : "";
     const res = await askForm({ icon: "heart", title: tr("Target price for {0}", it.name), ok: tr("Keep it"),
-      detail: tr("When a read of this wishlist finds it at this price or less, after it cost more, that's news, whichever price drops you chose to hear about. It costs {0} now.", it.price.text),
+      detail: tr("If reading this wishlist finds it at this price or less after it cost more, you're told, whichever price drops you chose to hear about. It costs {0} now.", it.price.text),
       blocks: [{ type: "field", id: "amount", label: cur ? tr("Target price, in {0}", cur) : tr("Target price"), value: had },
-               { type: "text", tone: "hint", text: tr(had ? "Empty, it has no target price." : "In the same currency as its price.") }] });
+               { type: "text", tone: "hint", text: tr(had ? "Leave it empty for no target price." : "In the same currency as its price.") }] });
     if (!res.ok) return;
     const typed = String(res.fields.amount || "").trim(), amount = typed ? typedPrice(typed) : null;
     if (amount !== null && !(amount > 0)) { toast(tr("Type a price above 0.")); return; }
     if (amount === null && !had) return;
     // (one at what it costs now or more is never reached from above it: likely a slip, as 12.345 read as 12345)
     if (amount !== null && it.price.amount > 0 && amount >= it.price.amount &&
-        !await ask(tr("It costs {0} now, so a target of {1} is met already, and a later drop to it isn't news. Keep it?",
+        !await ask(tr("It costs {0} now, so a target of {1} is already met, and you won't be told about later drops to it. Keep it?",
                       it.price.text, cur ? money(amount, cur) : amount.toLocaleString()), tr("Keep it"))) return;
     if (await changeSets({ action: "price-target", key: it.key, ...(amount === null ? {} : { amount }) }))
-      toast(amount === null ? tr("{0} has no target price now.", it.name) : tr("Target price for {0} kept.", it.name));
+      toast(amount === null ? tr("{0} has no target price now.", it.name) : tr("Target price for {0} saved.", it.name));
   } else if (act === "out") {   // asked first (issue #213: the × was easy to hit by mistake, and nothing asked)
     const it = s.items.find(i => i.key === b.dataset.key), name = it ? it.name : "";
     if (!await ask(isWish(s) ? tr("Take {0} off this wishlist?", name) : tr("Take {0} out of {1}?", name, s.name), tr("Take it off"), true)) return;
@@ -6819,7 +6819,7 @@ async function readWishlists(only, list) {
     const not = WISH_STORES.filter(st => !can.includes(st));
     if (!can.length) {
       await askForm({ icon: "heart", title: tr("Read my wishlists"), ok: tr("OK"), cancel: "",
-        detail: tr("You aren't signed in to a store with wishlists yet (Booth, Gumroad or Payhip). Sign in to one in Stores, then read them."),
+        detail: tr("You aren't signed in to a store with wishlists yet (Booth, Gumroad or Payhip). Sign in to one in Stores, then read your wishlists."),
         blocks: [] });
       return;
     }
@@ -6832,7 +6832,7 @@ async function readWishlists(only, list) {
   }
   const r = await apiPost("/api/wishlists/read", list ? { stores, list } : { stores });
   if (!r.ok) { toast(r.data.error || "Hoard is busy. Try again when it's done."); return; }
-  toast(r.data.started === "queued" ? (list ? "Refreshing this wishlist after what Hoard is doing now. See Tasks." : "Reading your wishlists after what Hoard is doing now. See Tasks.")
+  toast(r.data.started === "queued" ? (list ? "This wishlist will refresh once Hoard finishes what it's doing. See Tasks." : "Hoard will read your wishlists once it finishes what it's doing now. See Tasks.")
     : list ? "Refreshing the start of this wishlist. See Tasks for how it's going." : "Reading your wishlists. See Tasks for how it's going.");
   const done = await whenTaskEnds(list ? "quick-wishlist" : "wishlists");   // then they show as read, without opening them again
   await loadSets();
@@ -6866,7 +6866,7 @@ async function importWishlists() {
     input.click();
   });
   const pages = files.filter(f => /\.(mhtml|mht|html|htm)$/i.test(f.name));
-  if (!pages.length) { if (files.length) toast('Those aren\'t saved pages. Save the wishlist page as "Webpage, Single File" (.mhtml), and import that.'); return; }
+  if (!pages.length) { if (files.length) toast('Those aren\'t saved pages. Save the wishlist page as "Webpage, Single File" (.mhtml) and import that.'); return; }
   const said = [], problems = [];
   let lists = 0;
   for (let i = 0; i < pages.length;) {
@@ -7001,7 +7001,7 @@ const sendToHoardUrl = () => "javascript:void " + encodeURIComponent(SEND_TO_HOA
 // hoard:// link's, already in the box.
 async function addByLinks(s, given = "") {
   const res = await askForm({ icon: "link", title: tr("Add products by link"), ok: tr("Add them"),
-    detail: tr("Paste the links of products on Booth, Gumroad, Payhip or itch.io, one a line. Hoard reads each product's page, as anyone can see it, for its name, creator, price and picture."),
+    detail: tr("Paste links to products on Booth, Gumroad, Payhip or itch.io, one per line. Hoard reads each product's public page for its name, creator, price and picture."),
     blocks: [{ type: "field", id: "addLinks", label: tr("Links"), rows: 6, value: given, placeholder: "https://booth.pm/en/items/..." }] });
   const links = res.ok ? res.fields.addLinks.split(/\s+/).map(x => x.trim()).filter(Boolean) : [];
   if (!links.length) return;
@@ -7011,8 +7011,8 @@ async function addByLinks(s, given = "") {
   const added = (done.links || []).filter(x => x.added), failed = (done.links || []).filter(x => x.error);
   const later = (done.links || []).filter(x => x.browser);   // (refused to a plain request: read in Hoard's browser, #387)
   toast([added.length ? tr(added.length === 1 ? "Added {0}." : "Added {0} products.", added.length === 1 ? added[0].added : added.length) : "",
-         later.length ? tr(later.length === 1 ? "Its store refused Hoard's request, so its page is read in Hoard's browser (see Tasks): it's added when that's done."
-                                              : "Their store refused Hoard's request, so {0} pages are read in Hoard's browser (see Tasks): they're added when that's done.", later.length) : "",
+         later.length ? tr(later.length === 1 ? "Its store refused Hoard's request, so its page is being read in Hoard's browser (see Tasks). It'll be added once that's done."
+                                              : "Their store refused Hoard's request, so {0} pages are being read in Hoard's browser (see Tasks). They'll be added once that's done.", later.length) : "",
          failed.length ? tr("Not added: {0}", failed.map(x => `${x.link} (${tr(x.error)})`).join("; ")) : ""].filter(Boolean).join(" "));
 }
 /* hoard:// links (issue #396): what a link asked Hoard to open, given once by /api/link when /api/status says one is
@@ -7074,21 +7074,21 @@ async function openFromLink(key) {
 // Issue #410: what Hoard did for File Explorer's right-click menu (Add to Hoard, Sync with Hoard now), or Finder's or
 // a Linux file manager's (#411), by its code (hoard/explorer.py's do), in your language.
 const EXPLORER_SAID = {
-  copied: x => tr("{0} is in the sync folder: Hoard adds it to Local.", x.name),
+  copied: x => tr("{0} is now in the sync folder. Hoard will add it to Local.", x.name),
   there: x => tr("{0} is in the sync folder already.", x.name),
-  big: x => x.gb ? tr("{0} is over {1} GB, so the sync folder doesn't take it.", x.name, x.gb)
-                 : tr("{0} is over {1} MB, so the sync folder doesn't take it.", x.name, x.mb),
+  big: x => x.gb ? tr("{0} is over {1} GB, so the sync folder can't take it.", x.name, x.gb)
+                 : tr("{0} is over {1} MB, so the sync folder can't take it.", x.name, x.mb),
   gone: x => tr("{0} isn't there any more.", x.name),
   adding: x => tr("Adding {0} to Local.", x.name),
-  queued: x => tr("{0} is added to Local after what's running now.", x.name),
-  waiting: x => tr("{0} is waiting to be added already.", x.name),
+  queued: x => tr("{0} will be added to Local once what's running now is done.", x.name),
+  waiting: x => tr("{0} is already waiting to be added.", x.name),
   refused: x => tr("{0} couldn't be added: {1}", x.name, tr(String(x.why || ""))),
   failed: x => tr("{0} couldn't be added.", x.name),
   looking: () => tr("Hoard is looking at the sync folder."),
-  "no-sync": () => tr("There's no sync folder yet: choose one in Settings, under Local sync folder."),
+  "no-sync": () => tr("There's no sync folder yet. Choose one in Settings, under Local sync folder."),
   "not-sync": () => tr("That folder isn't Hoard's sync folder."),
-  "local-off": () => tr("Local was turned off, so nothing was added. Turn it on in Settings, Features, and choose Add to Hoard again."),
-  more: x => tr("{0} more weren't added: Hoard takes {1} at a time. Choose them again.", x.count, x.most),
+  "local-off": () => tr("Local was turned off, so nothing was added. Turn it on in Settings, under Features, and choose Add to Hoard again."),
+  more: x => tr("{0} more weren't added, because Hoard takes {1} at a time. Choose them again.", x.count, x.most),
 };
 // File Explorer's menu brought Hoard to the front: Local, and what it did (the first few, when it was many).
 async function openFromExplorer(said) {
@@ -7142,8 +7142,9 @@ function wireTasks() {
       if (!r.ok) toast(r.data.error || "Hoard didn't answer. Try again."); else if (!r.data.ok) toast("That job can't be stopped part-way.");
     }
     else if (act === "force") {   // any task, now: its store browser or sign-in window is closed at once
-      if (!await ask("Force stop this task now? Hoard closes its store browser or sign-in window straight away. What " +
-                     "finished is kept, and a file part way through resumes next time where it can.", "Force stop", true)) return;
+      if (!await ask("Force stop this task now? Hoard closes its store browser or sign-in window straight away. Anything " +
+                     "that finished is kept, and a half-downloaded file picks up where it left off next time, where possible.",
+                     "Force stop", true)) return;
       const r = await apiPost("/api/force-stop", { lane: b.dataset.lane || "" });
       if (!r.ok) toast(r.data.error || "Hoard didn't answer. Try again."); else if (!r.data.ok) toast("Nothing is running.");
     }
@@ -7171,7 +7172,7 @@ async function askClose() {
   const lanes = [st.job || {}, st.project_job || {}], on = lanes.filter(j => j.running);   // (and a project's task)
   const waiting = lanes.reduce((n, j) => n + (j.queue || []).length, 0);
   $("#closeWhat").textContent = (on.length ? `${on.map(j => j.job_label || "A job").join(" and ")} ${on.length === 1 ? "is" : "are"} running` : "Nothing is running")
-    + (waiting ? `, and ${waiting} more ${waiting === 1 ? "is" : "are"} waiting their turn.` : ".");
+    + (waiting ? `, and ${waiting} more ${waiting === 1 ? "is waiting its turn" : "are waiting their turn"}.` : ".");
   $("#closeChoices").hidden = false;
   d.querySelector('[data-close="wait"]').hidden = false;
   d.querySelector('[data-close="background"]').hidden = !DATA.can_background;
@@ -7200,7 +7201,7 @@ function wireClose() {
     if (!r.ok) { toast(r.data.error || "That didn't work."); return; }
     if (how === "background") { d.close(); return; }
     if (how === "wait") {   // only Close now is left, for when stopping takes too long
-      $("#closeWhat").textContent = "Stopping what's running. Hoard closes as soon as it has.";
+      $("#closeWhat").textContent = "Stopping what's running. Hoard will close as soon as it's done.";
       d.querySelector('[data-close="wait"]').hidden = d.querySelector('[data-close="background"]').hidden = true;
       return;
     }
@@ -7224,7 +7225,7 @@ async function afterQueuedJob(r, task, reload) {
   }
 }
 function queuedToast(r) {   // a job started while another runs waits its turn
-  if (r && r.data && r.data.queued) { toast("Queued: it starts when what's running now is done. See Tasks."); return true; }
+  if (r && r.data && r.data.queued) { toast("Queued. It'll start once what's running now is done. See Tasks."); return true; }
   return false;
 }
 
@@ -7379,12 +7380,12 @@ const TOUR_STEPS = [
   { id: "choose", page: "library", at: () => $("#grid"), when: () => TOUR.pick.item,
     enter: () => T.closeDetail(),
     title: () => tr("Choose several"),
-    body: () => esc(ON_MAC ? tr("⌘-click two or three items, or tick the box in a tile's corner. Shift-click chooses everything in between, and ⌘A everything shown.")
-                           : tr("Ctrl-click two or three items, or tick the box in a tile's corner. Shift-click chooses everything in between, and Ctrl+A everything shown.")),
+    body: () => esc(ON_MAC ? tr("⌘-click two or three products, or tick the box in a tile's corner. Shift-click chooses everything in between, and ⌘A everything shown.")
+                           : tr("Ctrl-click two or three products, or tick the box in a tile's corner. Shift-click chooses everything in between, and Ctrl+A everything shown.")),
     done: () => chosenItems().length >= 2 },
   { id: "bar", page: "library", at: () => $("#bulk:not([hidden])"), when: () => chosenItems().length,
     title: () => tr("Do it to all of them"),
-    body: () => esc(tr("This bar works on everything you chose: download them, tag them, or archive, hide or remove them. Right-click a tile for the same menu, and Esc lets go of them.")),
+    body: () => esc(tr("This bar works on everything you chose: download them, tag them, or archive, hide or remove them. Right-click a tile for the same menu, and press Esc to deselect them.")),
     leave: () => clearSelection() },
   { id: "views", page: "library", at: () => $("#views"),
     title: () => tr("Archive, Removed and Hidden"),
@@ -7394,13 +7395,13 @@ const TOUR_STEPS = [
     body: () => esc(tr("Sync reads what you own from your stores, then downloads anything new. Stores, in the Menu, is where you sign in, read one store again, or import saved pages instead. In Settings, a routine check can do this for you, and asks before it downloads anything.")) },
   { id: "to-downloads", page: "library", go: "downloads", at: () => $('.apptabs a[href="/downloads"]'),
     title: () => tr("On to your downloads"),
-    body: () => esc(tr("Downloads is what Hoard has saved on this computer, with a lot more to do with each one. Click Downloads, or Next.")) },
+    body: () => esc(tr("Downloads shows what Hoard has saved on this computer, and there's a lot more you can do with each one. Click Downloads, or Next.")) },
 
   { id: "downloads", page: "downloads", at: () => (tourCount() ? $("#grid") : null),
     title: () => tr("Your downloads"),
     body: () => tourCount()
       ? esc(tr("{0} products, {1} on this computer, in folders by store, creator and product.", tourCount().toLocaleString(), sizeText(DATA.assets.reduce((t, a) => t + (a.size || 0), 0))))
-      : esc(tr("Nothing's downloaded yet. Sync, or Download new, saves copies of what you own here. The rest of the tour shows what you can do with them then.")) },
+      : esc(tr("Nothing's downloaded yet. Sync or Download new saves copies of what you own here, and the rest of the tour shows what you can do with them.")) },
   { id: "dl-open", page: "downloads", at: tourTile, when: () => TOUR.pick.item,
     title: () => tr("Open one"),
     body: () => trHTML("Click {0} to see its files.", tourName(TOUR.pick.item.name)),
@@ -7421,7 +7422,7 @@ const TOUR_STEPS = [
   { id: "tags", page: "downloads", at: () => tourSection($("#detail.open #tagInput")), when: () => TOUR.pick.item,
     enter: () => { tourEnsureDetail(); TOUR.tags = ((tourOpen() || {}).tags || []).length; },
     title: () => tr("Tags"),
-    body: () => esc(tr("Tags are your own words for things: an outfit, a base, a style. Add one here, or to many at once from the selection bar. Suggested tags come from words in your items' names. In Tags, give a tag a kind, such as Avatar or Clothing, and your tags are grouped by it.")),
+    body: () => esc(tr("Tags are your own words for things: an outfit, a base, a style. Add one here, or to many at once from the selection bar. Suggested tags come from words in your products' names. In Tags, give a tag a kind, such as Avatar or Clothing, and your tags are grouped by it.")),
     done: () => ((tourOpen() || {}).tags || []).length > TOUR.tags },
   { id: "sets", page: "downloads", at: () => $('#storeSeg [data-store="Sets"]'),
     enter: () => T.closeDetail(),
@@ -7432,7 +7433,7 @@ const TOUR_STEPS = [
   // in the Sets tab, once it's open (else these two are passed by)
   { id: "wishlists", page: "downloads", at: () => { const b = $('[data-setx="readwish"]'); return b && b.closest(".sets-top"); }, when: inSets,
     title: () => tr("Wishlists"),
-    body: () => esc(tr("Your wishlists from the stores live here too, with what each product costs: Read my wishlists brings them in from the stores you're signed in to. Read them again later, and what got cheaper is marked.")) },
+    body: () => esc(tr("Your wishlists from the stores live here too, with what each product costs. Read my wishlists brings them in from the stores you're signed in to. Read them again later, and anything that got cheaper is marked.")) },
   { id: "mix", page: "downloads", at: () => $('[data-setx="mix"]'), when: inSets,
     title: () => tr("Mix and match"),
     body: () => esc(tr("Mix and match picks an avatar and an outfit at random from what you own, by your tags' kinds: an Avatar tag on your bases, and Clothing tags on your clothes. Keep the picks you like, pick the rest again, and make a set of them.")),
@@ -7450,14 +7451,14 @@ const TOUR_STEPS = [
     leave: () => showView("downloads") },
   { id: "local", page: "downloads", at: () => $('.apptabs a[href="/downloads#store=Local"]'),
     title: () => tr("Local"),
-    body: () => esc(tr("Your own packages, textures and materials can live here beside what you bought: tagged, searched and imported into Unity like the rest, each with a picture of your choosing. Add your own, in Local, brings them in.")) },
+    body: () => esc(tr("Your own packages, textures and materials can live here alongside what you've bought. Tag, search and import them into Unity like everything else, each with a picture of your choosing. Add your own, in Local, brings them in.")) },
   { id: "projects", page: "downloads", at: () => $("#projectsTab"),
     title: () => tr("Projects"),
-    body: () => esc(tr("Projects is your Unity projects, the same list as ALCOM's and the VRChat Creator Companion's: make one from a template with the packages and products from your library it needs, open it in Unity, and change its packages. With Hoard for Unity in a project, it shows what the project uses, and its credits.")) + " " +
-      esc(tr("Backups, in Projects, lists your projects' backups, and deletes or moves the old ones when the drive runs low on room.")) },
+    body: () => esc(tr("Projects lists your Unity projects, the same list ALCOM and the VRChat Creator Companion use. Make one from a template, with the packages and library products it needs, open it in Unity, and change its packages. With Hoard for Unity in a project, it also shows what the project uses and its credits.")) + " " +
+      esc(tr("Backups, in Projects, lists your projects' backups, and deletes or moves the old ones when the drive runs low on space.")) },
   { id: "tasks", page: "downloads", at: () => $("#tasksTab"),
     title: () => tr("Tasks"),
-    body: () => esc(tr("Everything Hoard does, such as a sync or a download, shows here as it runs, and what it found. You can carry on meanwhile.")) },
+    body: () => esc(tr("Everything Hoard does, such as a sync or a download, shows up here while it runs, along with what it found. You can keep working in the meantime.")) },
   { id: "settings", page: "downloads", at: () => $("#menuBtn"),
     title: () => tr("Menu"),
     body: () => esc(tr("Tags, Rescan and Settings. Settings has your language, light or dark, themes, styles and text size; the routine check; previous versions; more library folders; and Backup, for your tags, sets and settings. This tour is there too.")) },
@@ -7620,14 +7621,14 @@ function tourTick() {
    answering the tour's offer counts every note as seen. */
 const NEW_SPOTS = [
   { id: "product-type", at: '[data-sec="product-type"]',
-    text: "New: Product type. Show only avatars, clothing, hair and the rest, as Hoard works out what each thing is. Change one in its details." },
+    text: "New: Product type. Hoard works out what each product is, so you can show only avatars, clothing, hair and so on. To change one, open its details." },
   // 5.2.0 beta 5: each placed where it is, as that's drawn (showSpots runs there too)
   { id: "problems", at: "#views",
     text: "New: a product with something wrong (files missing or changed on disk, a download that didn't finish) has a red mark on its tile, and its details say what to do. Downloads' Problems lists them all." },
   { id: "adult", at: "#detail .d-adult",
-    text: "New: a product for adults has an 18+ mark, and its picture is blurred until you click it (Settings, Accessibility, turns that off). Mark as 18+ or It isn't for adults when Hoard gets it wrong: your word wins." },
+    text: "New: a product for adults has an 18+ mark, and its picture is blurred until you click it (you can turn that off in Settings, under Accessibility). If Hoard gets it wrong, choose Mark as 18+ or It isn't for adults, and your choice wins." },
   { id: "photo-marks", at: ".setphotos-shown",
-    text: "New: mark where each product is on a photo, with Mark products on it... under it. The marks go with the set when you share it." },
+    text: "New: show where each product is on a photo with Mark products on it..., under the photo. The marks go with the set when you share it." },
   { id: "quick-store", at: "#storeRows .store-row",
     text: "New: Quick refresh for one store reads only the start of its library and of the wishlists you keep from it." },
 ];

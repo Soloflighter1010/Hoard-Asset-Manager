@@ -56,11 +56,11 @@ Open **Hoard › Open Hoard** (Hoard has its own menu in Unity's menu bar, from 
   which Unity runs once they're imported, **Import** says so in the same warning: how many, how many run in the
   editor, which are from a tool Hoard knows, and where the rest goes; then **Import** or **Cancel**. **Import set**
   names the products in it with code. A product with none, or one Hoard hasn't read yet, says nothing of it. Hoard
-  says what's there; it doesn't call it safe or unsafe. (Look inside, in Hoard's Downloads, lists each file.)
+  only says what's there; it doesn't judge whether it's safe. (Look inside, in Hoard's Downloads, lists each file.)
 - **A tool the project has already** (0.12.0). Many products carry their own copy of a shader or tool (lilToon,
   Poiyomi Toon, Modular Avatar, VRCFury). When this project already has it at the same version or a newer one,
   through the VCC or in `Assets`, **Import** and **Import set** leave the product's copy out, and the window says so
-  ("lilToon 1.7.3 in Rusk.unitypackage was left out: this project has 1.10.3."). Unity's import dialog offers the
+  ("lilToon 1.7.3 in Rusk.unitypackage was left out because this project already has 1.10.3."). Unity's import dialog offers the
   rest of the package, from a copy in the project's `Library/Hoard/Trimmed` folder (never in `Assets`). Importing the
   older copy over the newer one, or beside the VCC's, made Unity and the tool warn. A tool the project doesn't have,
   or has an older version of, comes in with the product as before. A tool's copy is known by its own `package.json`,

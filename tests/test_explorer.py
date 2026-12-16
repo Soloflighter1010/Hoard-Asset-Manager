@@ -553,14 +553,14 @@ class OnThePage(IsolatedTestCase):
             with self.srv._link_lock:   # (as explorer_do leaves it)
                 self.srv._link = {"do": "local", "said": [{"said": "copied", "name": "hat.png"}, {"said": "looking"},
                                                           {"said": "never heard of", "name": "x"}, "words"]}
-            page.get_by_text("hat.png is in the sync folder: Hoard adds it to Local. Hoard is looking at the sync folder.").wait_for(timeout=10000)
+            page.get_by_text("hat.png is now in the sync folder. Hoard will add it to Local. Hoard is looking at the sync folder.").wait_for(timeout=10000)
             self.assertEqual(page.evaluate("location.pathname + location.hash"), "/downloads#store=Local")
             # too big, as the sync folder's limits say it: in MB, or in GB (a compressed file's 8 GB)
             with self.srv._link_lock:
                 self.srv._link = {"do": "local", "said": [{"said": "big", "name": "big.bin", "mb": 800},
                                                           {"said": "big", "name": "Huge.zip", "gb": 8}]}
-            page.get_by_text("big.bin is over 800 MB, so the sync folder doesn't take it. "
-                             "Huge.zip is over 8 GB, so the sync folder doesn't take it.").wait_for(timeout=10000)
+            page.get_by_text("big.bin is over 800 MB, so the sync folder can't take it. "
+                             "Huge.zip is over 8 GB, so the sync folder can't take it.").wait_for(timeout=10000)
             self.assertEqual(errors, [])
             browser.close()
 
@@ -587,8 +587,8 @@ class OnThePage(IsolatedTestCase):
                      "macOS didn't let Hoard put its icon on this folder (it has a custom icon of its own, or the folder "
                      "can't be changed)."),
                     ("files", ["files:Show it in your file manager: Hoard's icon on the folder, and Add to Hoard when you "
-                               "right-click a file or folder", "files:GNOME Files has Hoard's options under Scripts; Dolphin "
-                               "and Nemo show them with their own."],
+                               "right-click a file or folder", "files:In GNOME Files, Hoard's options are under Scripts. Dolphin "
+                               "and Nemo show them alongside their own."],
                      "Hoard couldn't put its icon on this folder (it has a custom icon of its own, or the folder can't be "
                      "changed).")):
                 page.evaluate("k => showSyncFolder({ folder: '/home/me/Sync', skipped: [], last: {}, "
@@ -598,7 +598,7 @@ class OnThePage(IsolatedTestCase):
             page.evaluate("showSyncFolder({ folder: '/home/me/Sync', skipped: [], last: {}, "
                           "explorer: { here: true, kind: 'files', on: true, icon: true, cant: ['gvfs'] } })")
             self.assertEqual(page.locator("#syncMsg").text_content(),
-                             "In the Flatpak, GNOME Files and Nemo can't show Hoard's icon on the folder; Dolphin can.")
+                             "In the Flatpak, GNOME Files and Nemo can't show Hoard's icon on the folder, but Dolphin can.")
             page.evaluate("showSyncFolder({ folder: '/home/me/Sync', skipped: [], last: {}, "
                           "explorer: { here: true, kind: 'files', on: true, icon: true, menu: true } })")
             self.assertEqual(page.locator("#syncMsg").text_content(), "")
