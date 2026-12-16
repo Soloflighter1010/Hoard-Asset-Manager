@@ -1380,7 +1380,7 @@ def move_product(cfg: dict, root: Path, key: str, to: int, progress=None, commit
         raise ValueError("Choose one of your library folders.")
     dest_base = folders[to]
     if not libraries.available(dest_base):
-        raise ValueError(f"{dest_base} isn't there: connect its drive, then try again.")
+        raise ValueError(f"{dest_base} isn't there. Connect its drive, then try again.")
     found = None
     for base, store, sdir in library_store_dirs(cfg, root):
         manifest = Manifest(sdir)
@@ -1401,7 +1401,7 @@ def move_product(cfg: dict, root: Path, key: str, to: int, progress=None, commit
     total = sum(int(f.get("size") or 0) for f in rec["files"].values())
     free = libraries.free_space(dest_base)
     if free is not None and free < total + 64 * 1024 * 1024:
-        raise ValueError(f"There isn't room on that drive: it needs {amount(total)}, and has {amount(free)} free.")
+        raise ValueError(f"There isn't enough room on that drive. It needs {amount(total)} and has {amount(free)} free.")
     dest_dir = dest_base / store
     dest_dir.mkdir(parents=True, exist_ok=True)
     dest_man = Manifest(dest_dir)
@@ -1437,7 +1437,7 @@ def move_product(cfg: dict, root: Path, key: str, to: int, progress=None, commit
                 continue
             got = os.stat(target, follow_symlinks=False)
             if (f.get("size") is not None and got.st_size != f["size"]) or (f.get("sha256") and f["sha256"] != digest.hexdigest()):
-                raise ValueError(f"{rel} didn't arrive as it was: it may have been changed. Check your downloads first.")
+                raise ValueError(f"{rel} didn't arrive intact and may have been changed. Check your downloads first.")
             f.update(sha256=digest.hexdigest(), mtime_ns=got.st_mtime_ns)
     except BaseException:
         for t in reversed(made):

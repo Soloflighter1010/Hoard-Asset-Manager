@@ -148,7 +148,7 @@ def how_to_update(version: str) -> str:
         return (f"Download Hoard-Setup-{version}.exe from the releases page and run it: the portable zip isn't "
                 "published any more. Your settings, library and downloads carry over, and from then on Hoard "
                 "updates itself. Delete this folder afterwards.")
-    return "Download it from the releases page, and install it over this one."
+    return "Download it from the releases page and install it over this one."
 
 
 def _session():

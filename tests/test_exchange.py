@@ -33,7 +33,7 @@ class Exchange(IsolatedTestCase):
     def test_failed_first_fetch_reports_unavailable_and_backs_off(self):
         with mock.patch.object(exchange.egress, "fetch", side_effect=exchange.requests.ConnectionError) as get:
             for _ in range(2):
-                with self.assertRaisesRegex(ValueError, "Original prices"):
+                with self.assertRaisesRegex(ValueError, "original prices"):
                     exchange.latest()
             self.assertEqual(get.call_count, 1)
 

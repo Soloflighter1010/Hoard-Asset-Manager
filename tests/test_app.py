@@ -1568,7 +1568,7 @@ class RecoveryPhrase(IsolatedTestCase):
         self.assertEqual(st.load()["failures"], 1, "a typo is pointed out without counting as a wrong try")
         st.recover(phrase.upper(), "7777")
         st.check_pin("7777")
-        self.assertEqual(st.load()["hidden"], {"booth:secret"}, "hidden items stay hidden")
+        self.assertEqual(st.load()["hidden"], {"booth:secret"}, "hidden products stay hidden")
         self.assertEqual(st.load()["failures"], 0)
 
     def test_lockout_covers_phrases(self):

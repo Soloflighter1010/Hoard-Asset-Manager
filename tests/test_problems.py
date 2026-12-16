@@ -171,7 +171,7 @@ class OnTheTiles(IsolatedTestCase):
             self.assertIn("Its last download didn't finish (anko.unitypackage: timed out). Download it again.",
                           page.locator("#detail .d-problems").inner_text())
             tile("Rusk").click()
-            page.locator("#detail .d-problems li", has_text="1 file is missing on disk. Download it again").wait_for()
+            page.locator("#detail .d-problems li", has_text="1 file is missing on disk. Download the product again").wait_for()
             tile("Kumo").click()
             said = page.locator("#detail .d-problems.changed-only li", has_text="1 file was changed after it was downloaded")
             said.wait_for()

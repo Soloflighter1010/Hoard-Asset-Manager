@@ -313,10 +313,10 @@ class TryHoard(IsolatedTestCase):
         currencies = {re.sub(r"[\d.,\s]", "", t) for t in before}
         target = next(c for c in ("GBP", "USD", "JPY") if c not in "".join(currencies) and {"GBP": "£", "USD": "$", "JPY": "¥"}[c] not in "".join(currencies))
         convert.select_option(target)
-        self.page.get_by_text("Estimates using Frankfurter reference rates dated 2026-11-27").wait_for(timeout=10000)
+        self.page.get_by_text("Estimated with Frankfurter's reference rates from 2026-11-27").wait_for(timeout=10000)
         self.assertTrue(any(t.startswith("≈") for t in self.page.locator(".ext-price").all_text_contents()), "the estimates")
         self.page.locator("select[data-wishconvert]").select_option("KRW")
-        self.page.get_by_text("No rate for this currency. Original prices are shown.").wait_for(timeout=10000)
+        self.page.get_by_text("There's no rate for this currency, so original prices are shown.").wait_for(timeout=10000)
         self.page.locator("select[data-wishconvert]").select_option("")
         self.page.wait_for_timeout(300)
         self.assertEqual(self.page.locator(".ext-price").all_text_contents(), before, "the original prices again")
@@ -412,7 +412,7 @@ class TryHoard(IsolatedTestCase):
     def test_a_damaged_code_says_so(self):
         self.signed_in()
         got = self.evaluate("fetch('/api/sets', {method: 'POST', body: JSON.stringify({action: 'import', code: 'H1.abc$'})}).then(r => r.json())")
-        self.assertEqual(got["error"], "That set code is damaged, or cut short: copy all of it, and try again.")
+        self.assertEqual(got["error"], "That set code is damaged or cut short. Copy all of it and try again.")
         twice = self.code()
         self.evaluate("code => fetch('/api/sets', {method: 'POST', body: JSON.stringify({action: 'import', code})})", twice)
         party = self.evaluate("fetch('/api/sets').then(r => r.json()).then(d => d.sets.find(s => s.name === 'Party night'))")

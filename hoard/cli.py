@@ -301,7 +301,7 @@ def main(argv=None) -> None:
             from .asset_manifest import _main as check_manifests
             sys.exit(check_manifests([str(p) for p in args.paths]))
     except KeyboardInterrupt:
-        log("\nStopped. Anything half-downloaded resumes next time.")
+        log("\nStopped. Anything half-downloaded picks up where it left off next time.")
     except (ProfileBusy, SigninsUnprotected) as e:
         log(f"\n{e}")
     except PlaywrightMissing as e:

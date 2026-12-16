@@ -50,9 +50,9 @@
   {#if model.open}
     <div class="so-grid" id="soBody">
       <article class="so-card so-what" aria-labelledby="soWhat">
-        <h4 id="soWhat">{tr('What takes the room')}</h4>
+        <h4 id="soWhat">{tr('What takes up space')}</h4>
         <Tabs.Root bind:value={by}>
-          <Tabs.List aria-label={tr('What takes the room, by')}>
+          <Tabs.List aria-label={tr('What takes up space, by')}>
             {#each TABS as [key, label] (key)}<Tabs.Trigger value={key} data-so-by={key}>{label}</Tabs.Trigger>{/each}
           </Tabs.List>
           {#each TABS as [key] (key)}
@@ -139,10 +139,10 @@
             </table>
           </details>
         {:else}
-          <p class="so-note">{tr("Once Hoard has seen downloads arrive on more than one day, this shows how the room they take grew.")}</p>
+          <p class="so-note">{tr("Once Hoard has seen downloads arrive on more than one day, this shows how the space they take up has grown.")}</p>
         {/if}
-        <p class="so-note">{tr("From when Hoard first saw each download that's here now: what you deleted isn't counted.")}
-          {#if grew.undated.count}{' '}{tr(grew.undated.count === 1 ? "1 download ({1}) is from before Hoard noted the date, and isn't in the chart." : "{0} downloads ({1}) are from before Hoard noted the date, and aren't in the chart.", grew.undated.count.toLocaleString(), size(grew.undated.bytes))}{/if}</p>
+        <p class="so-note">{tr("Counted from when Hoard first saw each download that's here now. What you deleted isn't counted.")}
+          {#if grew.undated.count}{' '}{tr(grew.undated.count === 1 ? "1 download ({1}) is from before Hoard started noting dates, so it isn't in the chart." : "{0} downloads ({1}) are from before Hoard started noting dates, so they aren't in the chart.", grew.undated.count.toLocaleString(), size(grew.undated.bytes))}{/if}</p>
       </article>
     </div>
   {/if}

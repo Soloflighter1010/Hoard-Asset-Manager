@@ -28,8 +28,8 @@
     <button class="ghost sm" data-device-test="partial" onclick={() => test("partial")}>{tr("Show a sample partial download")}</button>
   </div>
 {:else}
-  <p class="hint">{tr("Your system's own notifications come from Hoard's app: open Hoard's window to choose them.")}</p>
+  <p class="hint">{tr("Your system's own notifications come from Hoard's app. Open Hoard's window to choose them.")}</p>
 {/if}
 <label class="check"><input type="checkbox" id="notifyCountsOnly" checked={counts}
   onchange={ev => { counts = ev.currentTarget.checked; save({ notify_counts_only: counts }); }}>
-  {tr("Counts only: no product names, prices, links or pictures, here or through Apprise (for a lock screen, or a channel others read)")}</label>
+  {tr("Counts only: no product names, prices, links or pictures here or through Apprise (good for a lock screen, or a channel others read)")}</label>

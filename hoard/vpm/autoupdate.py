@@ -143,4 +143,5 @@ def run(service, path, assets_by_key):
             log(f"Managed asset update: {result['updated']} updated, {result['skipped']} left unchanged.")
             updated += result["updated"]
             skipped += result["skipped"]
-    return f"Automatic update: {packages} package changes, {updated} managed assets updated; {skipped} untracked, modified or unsupported entries left unchanged."
+    return (f"Automatic update: {packages} package changes and {updated} managed assets updated. {skipped} untracked, edited or "
+            f"unsupported items were left as they were.")

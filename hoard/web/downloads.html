@@ -1306,8 +1306,8 @@ body.less-motion .tour-try::before { animation: none; }
   </template>
 <section id="localPanel" class="stores settings" hidden aria-labelledby="localTitle">
   <h2 id="localTitle">Add to Local</h2>
-  <p>Your own packages, textures and materials, beside what you bought: tagged, searched and imported
-    into Unity like the rest. They're under <strong>Local</strong>.</p>
+  <p>Keep your own packages, textures and materials alongside what you've bought, and tag, search and import them into
+    Unity like everything else. You'll find them under <strong>Local</strong>.</p>
   <h3>Folder or file on this computer</h3>
   <div class="field"><input id="localPath" spellcheck="false" autocomplete="off" placeholder="D:\Packages\My Textures"
     aria-label="Folder or file to add">
@@ -1317,8 +1317,8 @@ body.less-motion .tour-try::before { animation: none; }
   <select id="localDepth" aria-label="Folders inside it">
     <option value="0">Add it as one package</option>
     <option value="1">Each folder inside it is a package</option>
-    <option value="2">Each folder two levels down is a package, made by the folder above it</option>
-    <option value="3">Each folder three levels down is a package, made by the folder above it</option>
+    <option value="2">Each folder two levels down is a package, with the folder above it as its creator</option>
+    <option value="3">Each folder three levels down is a package, with the folder above it as its creator</option>
   </select>
   <p class="hint sub" id="localSplitHint" hidden>Handy for what you already keep in folders, such as one per creator
     with a folder per product inside. Each package is named for its folder, or as its asset-manifest.json says.</p>
@@ -1334,8 +1334,8 @@ body.less-motion .tour-try::before { animation: none; }
   <p class="hint sub">Hoard keeps a copy in its downloads folder, and checks it like your downloads. Changing the
     original later doesn't change the copy.</p>
   <label class="check"><input type="radio" name="localKeep" value="link" id="localLink"> List it where it is</label>
-  <p class="hint sub">Nothing is copied: Hoard lists the folder and never changes anything in it. <strong>Rescan</strong>
-    picks up files you add later. Its routine checks leave it alone, since it's yours to change.</p>
+  <p class="hint sub">Nothing is copied. Hoard lists the folder and never changes anything in it.
+    <strong>Rescan</strong> picks up files you add later, and routine checks leave it alone, since it's yours to change.</p>
   <div class="actions"><button class="primary" id="localGo">Add</button></div>
   <p class="hint" id="localMsg" role="status"></p>
 </section>

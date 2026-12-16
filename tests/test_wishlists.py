@@ -566,7 +566,7 @@ class InHoard(IsolatedTestCase):
                 with page.expect_response(lambda r: r.url.endswith("/api/sets") and r.request.method == "POST"):
                     dlg.locator("footer .primary").click()
                     if asked:   # (at what it costs now or more: asked first, as a slip like 12.345 for 12,345 would be)
-                        page.locator("dialog[open]", has_text="is met already").locator("footer .primary").click()
+                        page.locator("dialog[open]", has_text="is already met").locator("footer .primary").click()
                 page.locator("dialog[open]").wait_for(state="detached")
             keep("1,000")
             self.assertEqual(store.load()["targets"], {key: {"amount": 1000.0, "currency": "JPY"}}, "in its price's currency")

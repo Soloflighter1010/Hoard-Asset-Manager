@@ -95,7 +95,7 @@
     const known = name => { if (name && !tagset.tags.some(t => t.name === name)) tagset.tags.push({ name, match: null, type: null, count: 0 }); };
     if (body.action === "assign") {
       const add = (body.add || []).map(tidy).filter(Boolean), remove = (body.remove || []).map(tidy).filter(Boolean);
-      if (!add.length && !remove.length) return json({ error: "Choose items and a tag." }, 400);
+      if (!add.length && !remove.length) return json({ error: "Choose products and a tag." }, 400);
       add.forEach(known);
       for (const p of named(body.keys)) p.tags = [...new Set([...(p.tags || []), ...add])].filter(t => !remove.includes(t)).sort();
     } else if (body.action === "create") {
@@ -147,7 +147,7 @@
   async function unpack(code) {
     if (!code.startsWith("H1.") || code.length > 256 * 1024) throw new Error("That isn't a Hoard set code. A set's code starts with H1.");
     try { return await unpacked(code); }
-    catch (e) { throw e instanceof TooLarge ? e : new Error("That set code is damaged, or cut short: copy all of it, and try again."); }
+    catch (e) { throw e instanceof TooLarge ? e : new Error("That set code is damaged or cut short. Copy all of it and try again."); }
   }
   class TooLarge extends Error {}
   // A set code's JSON (unpack, which says what's wrong with one in Hoard's words).

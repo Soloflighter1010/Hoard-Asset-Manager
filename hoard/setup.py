@@ -46,7 +46,7 @@ def browser_status(cfg: dict) -> dict:
     note = ""
     if channel != "chromium":
         note = (f"{browser_name(channel, cfg)} isn't installed on this computer, so Hoard uses its own browser"
-                + ("." if ready else " once it's installed."))
+                + ("." if ready else " once that's installed."))
     if not ready and sys.platform.startswith("linux"):
         note += (" " if note else "") + "On Linux the browser may also need system libraries: python -m playwright install-deps chromium"
     return {"channel": "chromium", "name": BROWSER_NAMES["chromium"], "ready": ready, "can_install": not ready, "note": note,

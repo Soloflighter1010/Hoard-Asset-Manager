@@ -479,7 +479,7 @@ class Service:
         if done["kept"]:
             said += f" Kept {len(done['kept']):,} you changed since, so it's still listed as in the project."
         if plan["packages"]:
-            said += " Its packages stay (" + ", ".join(plan["packages"][:5]) + "): remove them in Packages if nothing else needs them."
+            said += " Its packages (" + ", ".join(plan["packages"][:5]) + ") stay. Remove them in Packages if nothing else needs them."
         return said
 
     # ---- source control (hoard/vpm/git.py, issues #296 to #299): only for a project on the list
@@ -563,7 +563,7 @@ class Service:
         try:
             real = folder.resolve(strict=True)
         except OSError:
-            raise ProjectsError("Its folder isn't there any more: take it off the list instead.") from None
+            raise ProjectsError("Its folder isn't there any more. Take it off the list instead.") from None
         if not real.is_dir() or not is_project(real):
             raise ProjectsError(f"That folder isn't a Unity project, so Hoard won't {doing} it.")
         if real.parent == real or real == Path.home().resolve() or len(real.parts) < 3:

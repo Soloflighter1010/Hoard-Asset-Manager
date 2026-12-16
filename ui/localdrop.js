@@ -18,8 +18,8 @@ export async function open({ files, tr, post, size }) {
   const one = files.length === 1;
   await dialog({ kind: 'host', cls: 'localdrop', width: 'wide', icon: 'package', tr, content: box, control,
     title: tr(one ? 'Add this file to Local?' : 'Add these {0} files to Local?', files.length),
-    detail: tr(one ? 'It becomes a product of your own in Local, beside what you bought.'
-                   : 'Each becomes a product of your own in Local, beside what you bought.'),
+    detail: tr(one ? "It's added to Local as your own product, alongside what you've bought."
+                   : "Each one is added to Local as your own product, alongside what you've bought."),
     cancel: tr('Cancel'), ok: '',
     buttons: [{ label: tr('Add to Local'), primary: true, attrs: { 'data-localdrop': 'go' }, act: () => part.go() }] });
   if (!added) added = await part.settle();   // (closed: sending stops, unless they were already being added)

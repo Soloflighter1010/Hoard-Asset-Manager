@@ -55,7 +55,7 @@ namespace SoloFlighter.Hoard.Editor
             catch (OperationCanceledException) { return Outcome.Cancelled; }
             catch (Exception e)   // not a package Hoard can read: Unity's dialog offers it as it is, and says what's wrong
             {
-                UnityEngine.Debug.LogWarning("Hoard: couldn't look at the tools " + name + " carries (" + e.Message + "), so all of it is offered.");
+                UnityEngine.Debug.LogWarning("Hoard: couldn't check which tools " + name + " includes (" + e.Message + "), so all of it is offered.");
                 return Outcome.AsItIs;
             }
             finally { EditorUtility.ClearProgressBar(); }
@@ -72,8 +72,8 @@ namespace SoloFlighter.Hoard.Editor
                 EditorUtility.ClearProgressBar();
                 var older = left.ConvertAll(t => t.Name + " " + t.Version + " (this project has " + t.InProject + ")");
                 return EditorUtility.DisplayDialog("Hoard", "Hoard couldn't make a copy of " + name + " without " + string.Join(", ", older.ToArray()) +
-                        ": " + e.Message + "\n\nImporting all of it offers the package's copy over this project's in Unity's dialog, where you can " +
-                        "untick it. Import all of it?", "Import all of it", "Cancel") ? Outcome.AsItIs : Outcome.Cancelled;
+                        ": " + e.Message + "\n\nIf you import all of it, Unity's import dialog offers the package's copy in place of this " +
+                        "project's, and you can untick it there. Import all of it?", "Import all of it", "Cancel") ? Outcome.AsItIs : Outcome.Cancelled;
             }
             finally { EditorUtility.ClearProgressBar(); }
             string said = BundledTools.Words(left, name);
