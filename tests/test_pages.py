@@ -2606,7 +2606,9 @@ class HighlightsAndAccessibility(IsolatedTestCase):
             page.close()
 
     def test_themes_and_light_or_dark(self):
-        """Settings, Appearance: a theme and Light or Dark change the page at once, and the page is served in them."""
+        """Settings, Appearance: a theme and Light or Dark change the page at once, and the page is served in them. The
+        themes are in tabs by kind (ui/ThemePicker.svelte): the chosen one's tab is open, and marked, and its card is
+        ticked; each card's picture is in the mode you'll see."""
         from unittest import mock
         from playwright.sync_api import expect
         cave = "() => getComputedStyle(document.documentElement).getPropertyValue('--cave').trim().toUpperCase()"
@@ -2614,20 +2616,37 @@ class HighlightsAndAccessibility(IsolatedTestCase):
             page = self.open()
             menu(page, "#settingsBtn")
             expect(page.locator('input[name="setTheme"][value="hoard"]')).to_be_checked()
-            self.assertEqual(page.locator('input[name="setTheme"]').count(), len(themes.THEMES))
+            self.assertEqual(page.locator('input[name="setTheme"]').count(), len(themes.THEMES), "one for each, in every tab")
+            expect(page.locator('[data-tp-group="classic"]')).to_have_attribute("data-state", "active")
+            expect(page.locator('[data-tp-group="classic"] .tp-here')).to_be_visible()
+            expect(page.locator('.tp-card.chosen')).to_have_attribute("data-theme", "hoard")
+            self.assertIn("Dragonfire", page.locator('[data-tp-group="nature"]').get_attribute("title"), "its themes, named")
             expect(page.locator("#setModeSystem")).to_be_checked()
             page.check("#setModeDark")
             page.wait_for_function(f"() => ({cave})() === '#211C18'")
+            picture = "t => getComputedStyle(document.querySelector(`.tp-card[data-theme=\"${t}\"] .tp-shot`)).getPropertyValue('--p-cave').trim().toUpperCase()"
+            self.assertEqual(page.evaluate(picture, "dragonfire"), "#1A1210", "in the mode you'll see")
+            page.click('[data-tp-group="nature"]')
             page.check('input[name="setTheme"][value="dragonfire"]')
             page.wait_for_function(f"() => ({cave})() === '#1A1210'")
+            expect(page.locator('.tp-card.chosen')).to_have_attribute("data-theme", "dragonfire")
+            expect(page.locator('[data-tp-group="nature"] .tp-here')).to_be_visible()
+            expect(page.locator('[data-tp-group="classic"] .tp-here')).to_have_count(0)
             self.assertEqual((self.srv.cfg["display"]["theme"], self.srv.cfg["display"]["mode"]), ("dragonfire", "dark"))
             page.check("#setModeLight")
             page.wait_for_function(f"() => ({cave})() === '#F3ECE8'")
             self.assertEqual(page.evaluate("getComputedStyle(document.documentElement).colorScheme"), "light")
+            page.wait_for_function(f"() => ({picture})('dragonfire') === '#F3ECE8'")
             # Neon Circuit: its shapes too (data-look) as soon as it's chosen, and gone with another theme; its
             # screen's lines go with the coloured glow
             lines = "() => getComputedStyle(document.body, '::after').backgroundImage"
             self.assertIsNone(page.evaluate("document.documentElement.dataset.look || null"))
+            page.click('[data-tp-group="neon"]')
+            self.assertTrue(page.locator('.tp-card[data-theme="redline"] .tp-shot').evaluate("e => e.classList.contains('shaped')"))
+            box = page.locator('.tp-card[data-theme="redline"] .tp-shot').bounding_box()   # (its picture, clicked: a
+            page.mouse.click(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)      # shaped one's cut corners lifted it over its button)
+            page.wait_for_function("() => document.documentElement.dataset.look === 'redline'")
+            self.assertIn("repeating-linear-gradient", page.evaluate(lines), "Redline's shapes are Neon Circuit's")
             page.check('input[name="setTheme"][value="neon"]')
             page.wait_for_function("() => document.documentElement.dataset.look === 'neon'")
             self.assertIn("repeating-linear-gradient", page.evaluate(lines))
@@ -2635,6 +2654,7 @@ class HighlightsAndAccessibility(IsolatedTestCase):
             page.wait_for_function(f"() => !({lines})().includes('gradient')")
             page.check("#setGlowOn")
             page.wait_for_function(f"() => ({lines})().includes('gradient')")
+            page.click('[data-tp-group="nature"]')
             page.check('input[name="setTheme"][value="dragonfire"]')
             page.wait_for_function("() => !('look' in document.documentElement.dataset)")
             self.assertNotIn("gradient", page.evaluate(lines))

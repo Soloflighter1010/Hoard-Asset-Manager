@@ -131,6 +131,7 @@ def display_settings(cfg: dict) -> dict:
             "look": themes.look_id(d.get("theme")),   # (today's: Spooky Hoard is Fall Hoard outside October, #441)
             "shaped": themes.look_id(d.get("theme")) in themes.SHAPED,   # (its own shapes too: data-look, looks.css)
             "theme_css": themes.css(d.get("theme"), d.get("mode")), "themes": themes.choices(),
+            "theme_groups": themes.groups(),   # (Settings' tabs of them: ui/ThemePicker.svelte)
             "style": themes.style_id(d.get("style")),
             "language": i18n.setting(d.get("language"))}
 

@@ -49,7 +49,7 @@ class EveryTheme(IsolatedTestCase):
 
     def test_complete(self):
         self.assertIn(themes.DEFAULT, themes.THEMES)
-        self.assertEqual(len(themes.THEMES), 14)
+        self.assertEqual(len(themes.THEMES), 15)
         for name, t in LOOKS.items():
             for mode in ("dark", "light"):
                 self.assertEqual(set(t[mode]), set(themes.KEYS), f"{name} {mode}")
@@ -100,21 +100,26 @@ class EveryTheme(IsolatedTestCase):
                             self.assertGreaterEqual(contrast(c[fg], ground), 4.5, f"{name} ({mode}): {fg} over the glow")
 
     def test_a_theme_with_shapes_of_its_own(self):
-        """Neon Circuit (themes.SHAPED) has shapes of its own as well as colours (looks.css's [data-look]): the page is
-        marked with it while it's the theme, from its first moment, and told so when it changes; any other theme's page
-        isn't marked."""
-        self.assertEqual(themes.SHAPED, {"neon"})
+        """Neon Circuit and Redline (themes.SHAPED) have shapes of their own as well as colours (looks.css's
+        [data-look]): the page is marked with one while it's the theme, from its first moment, and told so when it
+        changes; any other theme's page isn't marked."""
+        self.assertEqual(themes.SHAPED, {"neon", "redline"})
         def html_tag(theme):
             page = server.page_source("library.html", {"display": {"theme": theme}}).decode("utf-8")
             return re.search(r"<html[^>]*>", page).group(0)
         self.assertIn('data-look="neon"', html_tag("neon"))
+        self.assertIn('data-look="redline"', html_tag("redline"))
         for other in ("hoard", "synthwave", "contrast"):
             self.assertNotIn("data-look", html_tag(other))
         self.assertTrue(server.display_settings({"display": {"theme": "neon"}})["shaped"])
+        self.assertTrue(server.display_settings({"display": {"theme": "redline"}})["shaped"])
         self.assertFalse(server.display_settings({"display": {"theme": "synthwave"}})["shaped"])
         looks = (REPO / "hoard" / "web" / "looks.css").read_text("utf-8")
-        self.assertIn(':root[data-look="neon"]', looks)
-        self.assertNotRegex(looks.split(':root[data-look="neon"]', 1)[1], r"animation|transition", "nothing moves")
+        shapes = looks.split("/* ---- Neon Circuit and Redline", 1)[1]
+        self.assertIn(":root[data-look] ", shapes, "the same shapes for every theme that has them")
+        self.assertNotRegex(shapes, r"animation|transition", "nothing moves")
+        # (only a shaped theme's page is marked, so [data-look] alone is theirs)
+        self.assertNotRegex(looks.split("/* ---- Neon Circuit and Redline", 1)[0], r"data-look")
 
     def test_stores_stay_stores(self):
         """Each store's colour shows on the page (3:1, as a line or a dot) and isn't taken for the accent."""
@@ -168,7 +173,7 @@ class EveryTheme(IsolatedTestCase):
             self.assertEqual([named[k] for k in ("spring", "summer", "spooky", "winter")],
                              [("Spring Hoard", "Seasonal"), ("Summer Hoard", "Seasonal"), (spooky, "Seasonal"), ("Winter Hoard", "Seasonal")])
         swatch = {c["id"]: c["dark"] for c in themes.choices(date(2026, 9, 1))}["spooky"]
-        self.assertEqual(swatch, [themes.FALL["dark"][k] for k in ("cave", "ledge", "gold")], "its swatch shows it as it looks")
+        self.assertEqual(swatch, {k: themes.FALL["dark"][k] for k in themes.PREVIEW}, "its picture shows it as it looks")
         d = server.display_settings({"display": {"theme": "spooky"}})
         self.assertEqual(d["look"], themes.look_id("spooky"), "the page is told today's look, for Seasonal Secrets")
         self.assertEqual(server.display_settings({"display": {"theme": "summer"}})["look"], "summer")
@@ -184,6 +189,28 @@ class EveryTheme(IsolatedTestCase):
         self.assertIn(':root[data-colours="colourblind"]', both, "colour blindness's colours, in the mode shown")
         self.assertEqual(themes.css("nonsense", "nonsense"), themes.css("hoard", "system"))
         self.assertNotRegex(themes.css("hoard", "light"), r"[<>{]\s*/?style", "nothing that could end the page's style")
+
+
+    def test_settings_shows_them_by_kind(self):
+        """Settings shows the themes in groups, a tab each (ui/ThemePicker.svelte), not one long list: every theme is
+        in one of them, each group has some, and each theme comes with what its card's picture is drawn in."""
+        ids = [g["id"] for g in themes.groups()]
+        self.assertEqual(ids, [g[0] for g in themes.GROUPS])
+        self.assertEqual(len(set(ids)), len(ids))
+        for g in themes.groups():
+            self.assertTrue(g["name"] and g["about"], g)
+        for name, t in LOOKS.items():
+            self.assertIn(t["group"], ids, name)
+        self.assertEqual(themes.FALL["group"], themes.THEMES["spooky"]["group"], "Fall is Spooky's, outside October")
+        self.assertTrue(all(any(t["group"] == g for t in themes.THEMES.values()) for g in ids), "no empty tab")
+        self.assertEqual({t: themes.THEMES[t]["group"] for t in ("hoard", "neon", "redline", "summer")},
+                         {"hoard": "classic", "neon": "neon", "redline": "neon", "summer": "seasonal"})
+        for c in themes.choices():
+            self.assertEqual(c["shaped"], c["id"] in themes.SHAPED, c["id"])
+            for mode in ("dark", "light"):
+                self.assertEqual(set(c[mode]), set(themes.PREVIEW), c["id"])
+                self.assertTrue(all(re.fullmatch(r"#[0-9A-F]{6}", v) for v in c[mode].values()), c["id"])
+        self.assertEqual(server.display_settings({})["theme_groups"], themes.groups())
 
 
 class ThePages(IsolatedTestCase):

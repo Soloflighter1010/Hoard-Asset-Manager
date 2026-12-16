@@ -389,6 +389,9 @@ def build(out: Path, root: Path) -> None:
     from hoard import themes
     data = {"answers": shown, "products": chosen, "pictures": pictures,
             "themes": {t: {m: themes.css(t, m) for m in themes.MODES} for t in themes.THEMES},
+            # each theme's look today (Spooky Hoard's is Fall Hoard's outside October), and the looks with shapes of
+            # their own (Neon Circuit's and Redline's): a theme chosen in the demo shows them, as Hoard's own answer says
+            "looks": {t: themes.look_id(t) for t in themes.THEMES}, "shaped": sorted(themes.SHAPED),
             "signin": [{"store": s, "label": label} for s, label in (("booth", "Booth"), ("gumroad", "Gumroad"))
                        if any(p["store"] == s for p in chosen)]}
     for name, file in (("library.html", "index.html"), ("downloads.html", "downloads.html")):
