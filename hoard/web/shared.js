@@ -525,14 +525,12 @@ function fillColours() {
     return `<label class="check"><input type="color" data-colour="${c}" value="${/^#[0-9a-f]{6}$/i.test(v) ? v : "#888888"}"> ${COLOUR_NAMES[c]}</label>`;
   }).join("");
 }
-// Appearance (hoard/themes.py): the themes, each with a swatch of its dark and light pages and their accent
+// Appearance (hoard/themes.py): the themes, a tab for each kind and a card with a small picture of Hoard for each
+// theme (HoardUI.themes, ui/ThemePicker.svelte), each card a radio button named setTheme, saved as any setting is
 function fillThemes() {
   const d = SETTINGS.display, box = $("#themeChoices");
   if (!box) return;
-  // Half of a theme's swatch: its background, with its accent.
-  const half = c => `<span style="background:${c[0]}"><i style="background:${c[2]}"></i></span>`;
-  box.innerHTML = (d.themes || []).map(t => `<label class="theme-choice" title="${esc(t.mood)}"><input type="radio" name="setTheme" value="${esc(t.id)}"${t.id === d.theme ? " checked" : ""}>` +
-    `<span class="theme-swatch" aria-hidden="true">${half(t.dark)}${half(t.light)}</span><span>${esc(t.name)}${t.tag ? `<small>${esc(t.tag)}</small>` : ""}</span></label>`).join("");
+  HoardUI.themes.show(box, { themes: d.themes || [], groups: d.theme_groups || [], theme: d.theme, mode: d.mode, tr });
   for (const r of document.querySelectorAll('input[name="setMode"]')) r.checked = r.value === d.mode;
 }
 // Styles (Settings, Appearance; issue #159): how the pages are laid out (web/looks.css), each with a small picture
@@ -3243,6 +3241,7 @@ function savePart(part) {
     applyDisplay(SETTINGS.display);
     if ("display" in part) refitWindows();
     if (part.display && "colours" in part.display) fillColours();
+    if (part.display && ("theme" in part.display || "mode" in part.display)) fillThemes();   // (the tick, and its pictures' mode)
     if ("browser_channel" in part || "browser_path" in part) fillBrowser();
     if ("beta_updates" in part) showUpdate();   // a beta found earlier shows, or stops showing, as an update
     if ("file_rules" in part) drawFileRules();
