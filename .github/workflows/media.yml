@@ -40,6 +40,7 @@ jobs:
       - name: Install the locked dependencies (every file hash-checked), ffmpeg, and fonts for Japanese and Korean
         run: |
           python -m pip install --disable-pip-version-check --require-hashes -r requirements.txt -r promo/requirements.txt
+          grep -rlsZ packages.microsoft.com /etc/apt/sources.list.d | xargs -0r sudo rm -f   # (Microsoft's repository: unused here; its 403s stopped apt-get update)
           sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends ffmpeg fonts-noto-cjk
           python -m playwright install --with-deps chromium
       - name: The products to show, from the PROMO_PRODUCTS_URL secret
