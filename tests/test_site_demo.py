@@ -313,7 +313,7 @@ class TryHoard(IsolatedTestCase):
         currencies = {re.sub(r"[\d.,\s]", "", t) for t in before}
         target = next(c for c in ("GBP", "USD", "JPY") if c not in "".join(currencies) and {"GBP": "£", "USD": "$", "JPY": "¥"}[c] not in "".join(currencies))
         convert.select_option(target)
-        self.page.get_by_text("Estimates using Frankfurter reference rates dated 2026-11-27").wait_for(timeout=10000)
+        self.page.get_by_text("Estimated with Frankfurter's reference rates from 2026-11-27").wait_for(timeout=10000)
         self.assertTrue(any(t.startswith("≈") for t in self.page.locator(".ext-price").all_text_contents()), "the estimates")
         self.page.locator("select[data-wishconvert]").select_option("KRW")
         self.page.get_by_text("There's no rate for this currency, so original prices are shown.").wait_for(timeout=10000)

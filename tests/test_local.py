@@ -430,7 +430,7 @@ class LocalPage(IsolatedTestCase):
             try:
                 page.locator("[data-act='local-remove']").click()
                 page.click("#askDialog[open] button[value=yes]")   # Hoard's own question, not the browser's
-                page.get_by_text("Queued: it starts when what's running now is done").wait_for()
+                page.get_by_text("Queued. It'll start once what's running now is done").wait_for()
                 self.assertEqual([q["task"] for q in srv.jobs.state["queue"]], ["remove-local"])
             finally:
                 srv.jobs.busy.release()

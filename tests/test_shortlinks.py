@@ -350,7 +350,7 @@ class EndToEnd(IsolatedTestCase):
             self.assertEqual(page.evaluate(CLIPBOARD),
                              f"**Rusk, winter** · 2 products\n{link}\nThis link works until <t:{expires}:F> (<t:{expires}:R>).")
             dialog.get_by_role("button", name="Copy a message", exact=True).click()
-            page.get_by_text("Copied a message: paste it").wait_for()
+            page.get_by_text("Copied a message. Paste it").wait_for()
             plain = page.evaluate(CLIPBOARD).split("\n")
             self.assertEqual(plain[:2], ["Rusk, winter · 2 products", link])
             self.assertRegex(plain[2], r"^This link works until .*\d{4}.*\d:\d\d.*\.$", "written out, with its time zone")
