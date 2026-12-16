@@ -1372,7 +1372,7 @@ function stackNote(a) {
   if (!a.stack_key || !(a.stack_why || []).length) return "";
   // (only when its tile stands for them: a copy archived, say, is on its own here, issue #247)
   if (!state.copies && ((stacksHere(DATA.items.filter(o => matches(o))).get(a.stack_key) || []).length < 2)) return "";
-  return `<p class="note">${esc(tr("Shown with its copies, as they have {0}.", listed(a.stack_why.map(w => tr(STACK_WHY[w])))))} ` +
+  return `<p class="note">${esc(tr("Shown with its copies, because they have {0}.", listed(a.stack_why.map(w => tr(STACK_WHY[w])))))} ` +
     `<button class="linkish" data-act="apart" data-on="true">${esc(tr("Not a copy"))}</button></p>`;
 }
 
@@ -1429,7 +1429,7 @@ const MARK_DONE = {   // [one, many]
   "removed false": ["Restored 1 product.", "Restored {0} products."],
   "hidden true": ["Hid 1 product. You'll find it in Hidden, behind your PIN.", "Hid {0} products. You'll find them in Hidden, behind your PIN."],
   "hidden false": ["1 product is no longer hidden.", "{0} products are no longer hidden."],
-  "apart true": ["Shown on its own now: it isn't stacked with other products.", "{0} products are shown on their own now."],
+  "apart true": ["Shown on its own now, not stacked with other products.", "{0} products are shown on their own now."],
   "apart false": ["It's stacked with its copies again.", "{0} products are stacked with their copies again."],
 };
 // Archive, hide or remove products, or undo that (a PIN is set first, the first time anything is hidden).

@@ -623,12 +623,12 @@ class Writer:
         for part in folder.relative_to(self.dest).parts:
             here = here / part
             if os.path.islink(here):
-                raise CantExtract("A path in it leads outside the folder it's taken out to, so it wasn't.")
+                raise CantExtract("A path in it leads outside the folder it's being taken out to, so it wasn't taken out.")
             try:
                 here.mkdir()
             except FileExistsError:
                 if os.path.islink(here):
-                    raise CantExtract("A path in it leads outside the folder it's taken out to, so it wasn't.") from None
+                    raise CantExtract("A path in it leads outside the folder it's being taken out to, so it wasn't taken out.") from None
                 if not here.is_dir():
                     raise _Skip("a file of the same name is in the way") from None
             except OSError as e:

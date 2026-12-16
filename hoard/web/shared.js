@@ -3502,7 +3502,7 @@ function renderTasks(t) {
   const problems = h => ((h.report && h.report.problems) || []);
   // A running task, with its progress and its Stop and Force stop buttons.
   const running = (c, lane) => `<div class="task run"><div class="task-top"><span class="spin" aria-hidden="true"></span><b>${esc(c.label)}</b>` +
-      (lane === "projects" ? `<button class="ghost sm" data-task="stop" data-lane="${lane}" title="${esc(tr("Stop it at its next step: what it was changing is put back as it was"))}">Stop</button>`
+      (lane === "projects" ? `<button class="ghost sm" data-task="stop" data-lane="${lane}" title="${esc(tr("Stop it at its next step. Anything it was changing is put back as it was"))}">Stop</button>`
         : (STOPPABLE.includes(c.task) ? `<button class="ghost sm" data-task="stop" data-lane="${lane || ""}">Stop</button>` : "") +
           `<button class="ghost sm" data-task="force" data-lane="${lane || ""}" title="End it now, whatever it's doing">Force stop</button>`) + `</div>` +
       (c.transfer ? transferHtml(c.transfer) : `<p class="task-msg">${esc(c.message || "Starting")}</p>`) + paceHtml(c.pace) +
@@ -4270,7 +4270,7 @@ async function pjPickChanged(box) {   // a package ticked or not, in place (the 
 function pjAddNew() {   // New project's Add packages
   const f = PJ.form;
   return `<button class="linkish pj-back" data-pj="backnew">${esc(tr("‹ The new project"))}</button><h3 class="pj-h">${esc(tr("Add packages"))}</h3>` +
-    `<p class="hint">${esc(tr("For Unity {0}. Each one ticked goes into the new project, with what it needs.", f.unity || "?"))}</p>` +
+    `<p class="hint">${esc(tr("For Unity {0}. Everything you tick goes into the new project, along with what it needs.", f.unity || "?"))}</p>` +
     pjAddList(f.unity, new Set(Object.keys(f.packages)));
 }
 // What Hoard for Unity reported about the project: what it uses, with updates, and its credits list
@@ -4520,7 +4520,7 @@ function pjLogs() {
       `${PJLOG.levels.has(k) ? " checked" : ""}> ${esc(tr(label))}</label>`).join("")}</span>` +
     `<button class="ghost sm" data-pj="logfollow" aria-pressed="${PJLOG.follow}">${esc(tr("Follow new entries"))}</button>` +
     `<button class="ghost sm" data-pj="logfolder">${esc(tr("Open logs folder"))}</button></div>` +
-    `<p class="hint">${esc(tr("What Hoard did to your projects, packages and repositories since it started, and what went wrong, as ALCOM and the Creator Companion each keep a log of their own. Each time Hoard starts, it writes them to a log in the logs folder."))}</p>` +
+    `<p class="hint">${esc(tr("What Hoard has done to your projects, packages and repositories since it started, and anything that went wrong, just as ALCOM and the Creator Companion each keep a log of their own. Each time Hoard starts, it also writes these to a log in the logs folder."))}</p>` +
     `<div class="pj-logbox" id="pjLogBox" tabindex="0" role="region" aria-label="${esc(tr("Logs"))}"><table class="pj-log">` +
     `<thead><tr><th>${esc(tr("Time"))}</th><th>${esc(tr("Level"))}</th><th>${esc(tr("Message"))}</th></tr></thead>` +
     `<tbody id="pjLogRows"></tbody></table><p class="none" id="pjLogNone" hidden></p></div>`;
@@ -5264,7 +5264,7 @@ async function pjAct(b) {
   if (act === "backnew") { PJ.view = "new"; return drawProjects(); }
   if (act === "stopjob") {
     const r = await apiPost("/api/cancel", { lane: "projects" });
-    if (r.ok && r.data.ok) toast(tr("Stopping: what it was changing is put back as it was."));
+    if (r.ok && r.data.ok) toast(tr("Stopping. Anything it was changing is put back as it was."));
     return;
   }
   if (act === "repos" || act === "settings" || act === "logs") { PJ.view = act; return drawProjects(); }
@@ -6494,7 +6494,7 @@ function showShare(s, got) {
         `<a class="ghost" href="${esc(safeUrl(sh.link))}" target="_blank" rel="noopener noreferrer">Open it</a>` +
         (big ? "" : `<button class="${sh.changed ? "primary" : "ghost"}" type="button" data-short="update">Update the link</button>`) +
         `<button class="${sh.changed || big ? "ghost" : "primary"}" type="button" data-copy="short">Copy the short link</button></div>` +
-        `<div class="ask-row share-msg"><span class="hint">${esc(tr("To paste in a chat, with the set's name and when the link stops working:"))}</span>` +
+        `<div class="ask-row share-msg"><span class="hint">${esc(tr("A message to paste into a chat, with the set's name and when the link expires:"))}</span>` +
         `<button class="ghost sm" type="button" data-copy="discord">Copy a message for Discord</button>` +
         `<button class="ghost sm" type="button" data-copy="message">Copy a message</button></div>` + split
       : big ? split
@@ -6511,7 +6511,7 @@ function showShare(s, got) {
       const text = how === "short" ? sh.link : shareMessage(s.name, got.count, sh.link, sh.expires, how === "discord");
       try {
         await navigator.clipboard.writeText(text);
-        toast(how === "short" ? "Copied the short link." : how === "discord" ? tr("Copied a message for Discord: paste it there.") : tr("Copied a message: paste it where you share the set."));
+        toast(how === "short" ? "Copied the short link." : how === "discord" ? tr("Copied a message for Discord. Paste it there.") : tr("Copied a message. Paste it wherever you're sharing the set."));
       }
       catch (err) { box.querySelector("input").select(); }
       return;
@@ -6532,7 +6532,7 @@ function showShare(s, got) {
       act.disabled = false;
       if (!r.ok) { toast(r.data.error || "That set couldn't be split."); return; }
       control.close("no");
-      toast(tr("Made {0} sets from {1}, each small enough to share: share each one from its tile.", r.data.made.length, s.name));
+      toast(tr("Made {0} sets from {1}, each small enough to share. Share each one from its tile.", r.data.made.length, s.name));
       await T.reload();
       return;
     }
@@ -6992,7 +6992,7 @@ const sendToHoardUrl = () => "javascript:void " + encodeURIComponent(SEND_TO_HOA
 // hoard:// link's, already in the box.
 async function addByLinks(s, given = "") {
   const res = await askForm({ icon: "link", title: tr("Add products by link"), ok: tr("Add them"),
-    detail: tr("Paste the links of products on Booth, Gumroad, Payhip or itch.io, one a line. Hoard reads each product's page, as anyone can see it, for its name, creator, price and picture."),
+    detail: tr("Paste links to products on Booth, Gumroad, Payhip or itch.io, one per line. Hoard reads each product's public page for its name, creator, price and picture."),
     blocks: [{ type: "field", id: "addLinks", label: tr("Links"), rows: 6, value: given, placeholder: "https://booth.pm/en/items/..." }] });
   const links = res.ok ? res.fields.addLinks.split(/\s+/).map(x => x.trim()).filter(Boolean) : [];
   if (!links.length) return;

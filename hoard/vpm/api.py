@@ -563,7 +563,7 @@ class Service:
         try:
             real = folder.resolve(strict=True)
         except OSError:
-            raise ProjectsError("Its folder isn't there any more: take it off the list instead.") from None
+            raise ProjectsError("Its folder isn't there any more. Take it off the list instead.") from None
         if not real.is_dir() or not is_project(real):
             raise ProjectsError(f"That folder isn't a Unity project, so Hoard won't {doing} it.")
         if real.parent == real or real == Path.home().resolve() or len(real.parts) < 3:

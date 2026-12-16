@@ -1361,7 +1361,7 @@ class Jobs:
         """Stop Projects' task at its next step, which puts back what it was changing; False when nothing's running."""
         if not self.state["running"]:
             return False
-        self._set(message="Stopping: what it was changing is put back as it was")
+        self._set(message="Stopping. Anything it was changing is put back as it was")
         self.stop.set()
         return True
 

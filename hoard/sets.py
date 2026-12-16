@@ -931,7 +931,7 @@ class SetStore:
                 raise ValueError("That set isn't there anymore.")
             parts = [p for p in (parts(s) if callable(parts) else parts) if p]
             if len(parts) < 2:
-                raise ValueError("That set fits in one short link: it doesn't need splitting.")
+                raise ValueError("That set fits in one short link, so it doesn't need splitting.")
             if len(sets) + len(parts) > MAX_SETS:
                 raise ValueError(f"Hoard keeps up to {MAX_SETS} sets and wishlists, so this one can't be split into "
                                  f"{len(parts)} more. Delete some first.")
