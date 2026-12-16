@@ -876,7 +876,7 @@ class ProjectsPanel(IsolatedTestCase):
         page.wait_for_function("() => document.querySelector('#pjNameNote').textContent.includes(\"can't be used\")")
         # a product from the library: chosen in Downloads (from the Library page, it goes there), then back to the
         # new project as it was, with it in
-        self.assertEqual(page.locator("[data-pj=addprod]").inner_text(), "Add Assets")
+        self.assertEqual(page.locator("[data-pj=addprod]").inner_text(), "Add assets")
         page.click("[data-pj=addprod]")
         page.wait_for_url("**/downloads*")
         page.locator("#bulk [data-main]", has_text="Add to project").wait_for()
@@ -927,7 +927,7 @@ class ProjectsPanel(IsolatedTestCase):
         self.assertEqual(page.input_value("#pjName"), "CON", "what was typed is kept")
 
     def test_put_in_products_from_your_library(self):
-        """A project's Add Assets (issue #282) opens Downloads (from the Library page, it goes there) in Select mode for
+        """A project's Add assets (issue #282) opens Downloads (from the Library page, it goes there) in Select mode for
         that project, where all there is to do is Add to project or Cancel; both go back to it. With nothing in it
         yet, its tab reads as an empty Library does (issue #283)."""
         page = self.page
@@ -938,7 +938,7 @@ class ProjectsPanel(IsolatedTestCase):
         empty = page.locator("#projectsWin .pj-empty")
         self.assertEqual(empty.locator("h2").inner_text(), "Nothing from your library in it yet")
         self.assertIn("Hoard puts them in the project", empty.inner_text())
-        self.assertEqual(empty.locator("button.primary").inner_text(), "Add Assets")
+        self.assertEqual(empty.locator("button.primary").inner_text(), "Add assets")
         page.click("[data-pj=addprod]")
         page.wait_for_url("**/downloads*")
         bar = page.locator("#bulk")

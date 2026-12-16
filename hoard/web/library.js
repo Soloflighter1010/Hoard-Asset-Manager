@@ -1213,7 +1213,7 @@ const SETUP_WIRES = {
     fill(); list();
     viewListen("library", $("#setupNotifyAdd"), "click", async () => {
       const made = appriseBuilt(pick.value, fields);
-      if (!made) { note.textContent = tr("Fill in its fields as the service gives them: that isn't an address yet."); return; }
+      if (!made) { note.textContent = tr("Fill in the fields with what the service gives you. That isn't an address yet."); return; }
       const r = await apiPost("/api/apprise", { action: "add", urls: made });
       if (!r.ok) { note.textContent = r.data.error || tr("That can't be done."); return; }
       st.apprise.addresses = r.data.addresses;
@@ -1227,7 +1227,7 @@ const SETUP_WIRES = {
       note.textContent = tr("Sending a test...");
       const r = await apiPost("/api/apprise/test", { id: b.dataset.setupTest });
       b.disabled = false;
-      note.textContent = r.ok && r.data.ok ? tr("Sent. Check that it came.") : (r.data.error || tr("That can't be done."));
+      note.textContent = r.ok && r.data.ok ? tr("Sent. Check that it arrived.") : (r.data.error || tr("That can't be done."));
     });
   },
   folder: st => {
@@ -1589,7 +1589,7 @@ async function hiddenLocked() {
   const open = openKey && byKey.get(openKey);
   if (open && open.mark === "hidden") forgetDetail();
   if (state.view === "hidden") state.view = "library";
-  await load(); toast("Hidden items locked again: they hadn't been used for a while.");
+  await load(); toast("Hidden products locked again, since they hadn't been used for a while.");
 }
 // The views, and the PIN, lock and phrase buttons.
 function wirePrivacy() {

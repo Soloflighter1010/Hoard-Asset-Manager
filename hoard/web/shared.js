@@ -2963,7 +2963,7 @@ function fillApprise() {
   for (const b of document.querySelectorAll("[data-apprise-event]")) b.checked = chosen.has(b.dataset.appriseEvent);
   $("#appriseKept").textContent = !a.available ? tr("Apprise isn't installed. Run Setup again to install it.")
     : list.length ? tr(list.length === 1 ? "1 address is kept." : "{0} addresses are kept.", list.length)
-    : tr("No addresses yet: nothing is sent.");
+    : tr("No addresses yet, so nothing is sent.");
   $("#appriseList").innerHTML = list.map(x => `<li data-apprise-id="${esc(x.id)}"><b>${esc(tr(x.service))}</b>` +
     (x.label ? ` <span class="muted" translate="no">${esc(x.label)}</span>` : "") +
     `<span class="row"><button class="ghost sm" data-apprise-do="test">${esc(tr("Send a test"))}</button>` +
@@ -3088,7 +3088,7 @@ document.addEventListener("toggle", e => { if (e.target.id === "appriseBuild" &&
 document.addEventListener("click", async e => {   // the builder's Add it: kept at once, on its own (issue #287)
   if (!e.target.closest("#appriseAdd")) return;
   const made = buildApprise();
-  if (!made) { $("#appriseBuilt").textContent = tr("Fill in its fields as the service gives them: that isn't an address yet."); return; }
+  if (!made) { $("#appriseBuilt").textContent = tr("Fill in the fields with what the service gives you. That isn't an address yet."); return; }
   const replacing = APPRISE_REPLACING;
   const ok = await appriseChange(replacing ? { action: "replace", id: replacing, urls: made } : { action: "add", urls: made },
                                  tr(replacing ? "Changed. Send it a test to check it." : "Added. Send it a test to check it."));
@@ -3110,7 +3110,7 @@ document.addEventListener("click", async e => {   // one address's Send a test, 
     winNote("settingsPanel", tr("Sending a test..."));
     const r = await apiPost("/api/apprise/test", { id });
     winNote("settingsPanel", "");
-    toast(r.ok && r.data.ok ? tr("Sent. Check that it came.") : (r.data.error || tr("That can't be done.")));
+    toast(r.ok && r.data.ok ? tr("Sent. Check that it arrived.") : (r.data.error || tr("That can't be done.")));
   } else if (b.dataset.appriseDo === "remove") {
     if (!await ask(tr("Remove {0}? Nothing more is sent to it.", named), tr("Remove"))) return;
     appriseChange({ action: "remove", id }, tr("Removed."));
@@ -3154,7 +3154,7 @@ async function appriseAct(id) {
     winNote("settingsPanel", tr("Sending a test..."));
     const r = await apiPost("/api/apprise/test", {});
     winNote("settingsPanel", "");
-    toast(r.ok && r.data.ok ? tr("Sent. Check that it came.") : (r.data.error || tr("That can't be done.")));
+    toast(r.ok && r.data.ok ? tr("Sent. Check that it arrived.") : (r.data.error || tr("That can't be done.")));
     return;
   }
   const forget = id === "appriseForget";
@@ -3177,7 +3177,7 @@ document.addEventListener("click", async e => {   // a sample of a kind of news,
   winNote("settingsPanel", tr("Sending a test..."));
   const r = await apiPost("/api/apprise/test", { sample: b.dataset.appriseSample });
   winNote("settingsPanel", "");
-  toast(r.ok && r.data.ok ? tr("Sent. Check that it came.") : (r.data.error || tr("That can't be done.")));
+  toast(r.ok && r.data.ok ? tr("Sent. Check that it arrived.") : (r.data.error || tr("That can't be done.")));
 });
 // The part of the settings a control changes, as it's saved (null for one that isn't saved on its own).
 function settingsPart(el) {
@@ -3978,7 +3978,7 @@ function pjAboutHTML(p) {
   const b = a.backups;
   return `<h3>${esc(tr("Size on disk"))}</h3><ul class="pj-sizes">` + parts.map(([k, n]) =>
       `<li><span>${esc(tr(k))}</span><b>${esc(sizeText(n))}</b><i style="--w:${(100 * n / most).toFixed(1)}%" aria-hidden="true"></i></li>`).join("") + `</ul>` +
-    `<p class="sub">${esc(tr("Unity's cache (Library and Temp) is made again when the project's opened, and isn't in a backup."))}</p>` +
+    `<p class="sub">${esc(tr("Unity's cache (Library and Temp) is rebuilt when the project is opened, so it isn't backed up."))}</p>` +
     `<h3>${esc(tr("Packages"))}</h3>` + (shown.length ? `<ul class="pj-d-list">` + shown.map(x => `<li><span translate="no">${esc(x.label || x.name)}</span>` +
       `<span class="v" translate="no">${esc(x.version)}${x.latest ? ` <b class="pj-up pkg">→ ${esc(x.latest)}</b>` : ""}</span></li>`).join("") + `</ul>` +
       (a.packages.length > shown.length ? `<p class="sub"><button class="linkish" data-pj="manage">${esc(tr("All {0} in Manage", a.packages.length))}</button></p>` : "")
@@ -4155,7 +4155,7 @@ function pjProject() {
       (updates ? `<div class="row"><button class="ghost sm" data-pj="updateall">${esc(tr(updates === 1 ? "Update {0} package" : "Update {0} packages", updates))}</button></div>` : "") +
       (pk.length ? `<table class="pj-pk">${head}<tbody>${rows}</tbody></table>` : `<p class="none">${esc(tr("No VPM packages in it yet. Add some in Add packages."))}</p>`),
     add: () => pjAddList(p.unity, new Set(pk.map(x => x.name))),
-    library: () => pre.length ? `<div class="row"><button class="ghost sm" data-pj="addprod">${esc(tr("Add Assets"))}</button>` +
+    library: () => pre.length ? `<div class="row"><button class="ghost sm" data-pj="addprod">${esc(tr("Add assets"))}</button>` +
       `<button class="ghost sm" data-pj="importlist">${esc(tr("Show the list in the project"))}</button></div>` + pjPutInTiles(pre)
       : pjNothingYet(),   // (issue #283: empty, it reads as the Library does)
     report: () => pjReport(p.report),
@@ -4395,7 +4395,7 @@ function pjNew() {
     `<div id="pjSuggest"></div>` +
     `<h4>${esc(tr("From your library"))}</h4>` +
     (f.picks.length ? pjPickTiles(f.picks) : `<p class="none">${esc(tr("Nothing yet."))}</p>`) +
-    `<div class="row"><button class="ghost sm" data-pj="addprod">${esc(tr("Add Assets"))}</button>` +
+    `<div class="row"><button class="ghost sm" data-pj="addprod">${esc(tr("Add assets"))}</button>` +
     `<button class="ghost sm" data-pj="addset">${esc(tr("Put in a set"))}</button></div>` +
     `<div class="row pj-go"><button class="ghost sm" data-pj="savepreset">${esc(tr("Save as a preset"))}</button>` +
     (f.preset ? `<button class="ghost sm" data-pj="exportpreset">${esc(tr("Save it for ALCOM too"))}</button><button class="ghost sm" data-pj="delpreset">${esc(tr("Delete the preset"))}</button>` : "") +
@@ -4596,8 +4596,8 @@ function pjBackups() {
       : `<p class="muted">${esc(tr("No old backups."))}</p>`) +
     (list.length ? `<ul class="pj-list">${list.map(pjBackupRow).join("")}</ul>` : `<p class="none">${esc(tr("No project backups here yet. Back up a project from Manage."))}</p>`) +
     (moved.length ? `<h4>${esc(tr("Moved to"))} <span translate="no">${esc(k.moved_to)}</span></h4><ul class="pj-list">${moved.map(pjBackupRow).join("")}</ul>` : "") +
-    (list.length || moved.length ? `<div class="row"><button class="ghost sm" data-pj="bkdel">${esc(tr("Delete Selected"))}</button>` +
-      `<button class="ghost sm" data-pj="bkmove">${esc(tr("Move Selected"))}</button></div>` : "");
+    (list.length || moved.length ? `<div class="row"><button class="ghost sm" data-pj="bkdel">${esc(tr("Delete selected"))}</button>` +
+      `<button class="ghost sm" data-pj="bkmove">${esc(tr("Move selected"))}</button></div>` : "");
 }
 // Delete the backups chosen, once you say so.
 async function pjBackupsDelete(paths) {
@@ -4692,11 +4692,11 @@ async function pjProductContents(key) {
   return data;
 }
 // A project's From your library, with nothing put in from Hoard yet: as the Library reads with nothing to show (issue #283),
-// a heading in the middle, what goes there, and Add Assets.
+// a heading in the middle, what goes there, and Add assets.
 const pjNothingYet = () => `<div class="empty pj-empty"><h2>${esc(tr("Nothing from your library in it yet"))}</h2>` +
   `<p>${esc(tr("Add assets you've downloaded, and Hoard puts them in the project, with the packages they need."))}</p>` +
-  `<button class="primary" data-pj="addprod">${esc(tr("Add Assets"))}</button></div>`;
-// ---- Add Assets (a project's From your library, and New project's; issue #282): the Downloads page, in
+  `<button class="primary" data-pj="addprod">${esc(tr("Add assets"))}</button></div>`;
+// ---- Add assets (a project's From your library, and New project's; issue #282): the Downloads page, in
 // Select mode for that project, with nothing to do there but Add to project or Cancel. What's chosen goes in as Put in a
 // project... puts it; both go back to the project. From the Library page it's Downloads that opens (sessionStorage
 // carries what it's for, and a new project's form as far as it's filled in).
@@ -5370,7 +5370,7 @@ async function pjAct(b) {
   }
   if (act === "rename") {   // its folder, where it is (issue #290): the list and Hoard's notes follow it
     const was = pjNamed(path);
-    const name = (await askName("Rename {0}: its folder is renamed, and the list and Hoard's notes on it follow it. Unity Hub's list and its backups keep the old name.", was, { max: 255, fill: [was] })).trim();
+    const name = (await askName("Rename {0}. Its folder is renamed, and the list and Hoard's notes follow along. Unity Hub's list and its backups keep the old name.", was, { max: 255, fill: [was] })).trim();
     if (!name || name === was) return;
     const r = await apiPost("/api/vpm/rename", { path, name });
     if (!r.ok) { toast(r.data.error || tr("That can't be done.")); return; }
@@ -7612,7 +7612,7 @@ function tourTick() {
    answering the tour's offer counts every note as seen. */
 const NEW_SPOTS = [
   { id: "product-type", at: '[data-sec="product-type"]',
-    text: "New: Product type. Show only avatars, clothing, hair and the rest, as Hoard works out what each thing is. Change one in its details." },
+    text: "New: Product type. Hoard works out what each product is, so you can show only avatars, clothing, hair and so on. To change one, open its details." },
   // 5.2.0 beta 5: each placed where it is, as that's drawn (showSpots runs there too)
   { id: "problems", at: "#views",
     text: "New: a product with something wrong (files missing or changed on disk, a download that didn't finish) has a red mark on its tile, and its details say what to do. Downloads' Problems lists them all." },

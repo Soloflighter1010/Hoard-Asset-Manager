@@ -530,7 +530,7 @@ async function hiddenLocked() {
   const open = openId != null && byId.get(openId);
   if (open && open.mark === "hidden") closeDetail();
   if (state.view === "hidden") { state.view = "downloads"; sel.ids.clear(); }
-  await load(); toast("Hidden items locked again: they hadn't been used for a while.");
+  await load(); toast("Hidden products locked again, since they hadn't been used for a while.");
 }
 
 /* unlocking hidden items: setting, changing or resetting the PIN is the Library's */
@@ -707,20 +707,20 @@ function drawCheck() {
           : `<button class="ghost sm" data-check="forget" data-i="${i}">${esc(tr("Forget it"))}</button>`) +
         (x.kind === "changed" ? `<button class="ghost sm" data-check="show" data-i="${i}">${esc(tr("Show in folder"))}</button>` : "") +
         `</span></li>`).join("") + `</ul>`).join("") +   // (a missing file: nothing there to show, issue #259)
-    (CHECK.more ? `<p class="muted">${esc(tr("{0} more are named in the check's log, in Tasks.", CHECK.more))}</p>` : "");
+    (CHECK.more ? `<p class="muted">${esc(tr("The other {0} are listed in the check's log, in Tasks.", CHECK.more))}</p>` : "");
   $("#checkKeepAll").hidden = !CHECK.list.some(x => x.kind === "changed");
   $("#checkAgainAll").hidden = CHECK.list.length < 2;
 }
 // Deal with files the check found (forgetting them once you say so).
 async function resolveCheck(action, list) {
-  if (action === "forget" && !await ask(tr(list.length === 1 ? "Forget {0}? Hoard stops expecting it, and leaves it out of that product's downloads from now on."
-      : "Forget these {0} files? Hoard stops expecting them, and leaves them out of their products' downloads from now on.",
+  if (action === "forget" && !await ask(tr(list.length === 1 ? "Forget {0}? Hoard will stop looking for it and leave it out of that product's downloads from now on."
+      : "Forget these {0} files? Hoard will stop looking for them and leave them out of their products' downloads from now on.",
       list.length === 1 ? list[0].path : list.length), tr("Forget"))) return;
   const r = await apiPost("/api/integrity/resolve", { action, problems: list });
   if (!r.ok) { toast(r.data.error || tr("That can't be done.")); return; }
   if (action === "show") return;
   if (r.data.failed && r.data.failed.length) toast(r.data.failed[0].error);
-  else if (action === "again") toast(r.data.started === "queued" ? tr("Downloading them again: it starts when what's running now is done.")
+  else if (action === "again") toast(r.data.started === "queued" ? tr("Downloading them again once what's running now is done.")
     : tr("Downloading them again. Follow it in Tasks."));
   await openCheck();
   load();
@@ -1696,7 +1696,7 @@ const T = {
     render();
     if (want && byId.has(+want) && (+want !== was || !detail.classList.contains("open"))) showDetail(byId.get(+want), false);
   },
-  pickHere: () => {   // Projects' Add Assets: what's downloaded, to choose from (pickStart)
+  pickHere: () => {   // Projects' Add assets: what's downloaded, to choose from (pickStart)
     if (state.store === "Sets") { state.store = ""; state.set = ""; }
     state.view = "downloads";
     closeDetail();
@@ -1781,7 +1781,7 @@ const showConnection = () => { $("#offline").hidden = navigator.onLine; };
 
 
    // the tour, carried on from the Library,
-// or choosing products for a project there (Projects' Add Assets)
+// or choosing products for a project there (Projects' Add assets)
   return {
     get grid() { return grid; },
     get detail() { return detail; },
