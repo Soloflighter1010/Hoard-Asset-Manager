@@ -82,6 +82,61 @@ class Contract(IsolatedTestCase):
         for secret in ("customer", "SECRET", "private?", "token="):
             self.assertNotIn(secret, raw)
 
+    def test_a_report_says_what_kind_of_error_and_asks_for_the_support_report(self):
+        """Issue #542: a Payhip report said only "layout". It now names the error's kind (its class and the browser's
+        own code), never its message, and asks for the support report Create report makes."""
+        from urllib.parse import parse_qs, urlsplit
+        from hoard.browser import PageLoadError
+
+        class TimeoutError(Exception):   # (as Playwright names its own)
+            pass
+        private = "Timeout 30000ms exceeded at https://shop.example/b-account?code=SECRET for customer@example.com"
+        with mock.patch.object(library, "fetch_payhip", side_effect=TimeoutError(private)):
+            with self.assertRaises(TimeoutError):
+                adapters()["payhip"].read_library(None, {}, lambda message: None)
+        state = health.snapshot()["payhip"]["operations"]["library"]
+        self.assertEqual((state["problem"], state["detail"]), ("layout", "TimeoutError"))
+        body = parse_qs(urlsplit(state["report_url"]).query)["body"][0]
+        self.assertIn("Failure: layout\nError: TimeoutError\n", body)
+        self.assertIn("Create report", body)
+        raw = json.dumps(storage.read_document(data_dir() / "store-health.json")) + json.dumps(state)
+        for secret in ("customer", "SECRET", "shop.example", "30000"):
+            self.assertNotIn(secret, raw)
+
+        # a page that didn't load: the browser's own code is kept, its addresses never are
+        hops = [(302, "https://shop.example/b-account"), (302, "https://payhip.com/global-identity?r=SECRET")]
+        failed = PageLoadError("shop.example: ERR_TOO_MANY_REDIRECTS after shop.example", "net::ERR_TOO_MANY_REDIRECTS", hops)
+        with mock.patch.object(library, "fetch_payhip", side_effect=failed):
+            with self.assertRaises(PageLoadError):
+                adapters()["payhip"].read_library(None, {}, lambda message: None)
+        self.assertEqual(health.snapshot()["payhip"]["operations"]["library"]["detail"],
+                         "PageLoadError ERR_TOO_MANY_REDIRECTS")
+        # a code that's anything else (an address, words) isn't kept
+        with mock.patch.object(library, "fetch_payhip", side_effect=PageLoadError("x", "https://shop.example/SECRET")):
+            with self.assertRaises(PageLoadError):
+                adapters()["payhip"].read_library(None, {}, lambda message: None)
+        self.assertEqual(health.snapshot()["payhip"]["operations"]["library"]["detail"], "PageLoadError")
+
+        # Payhip's sign-in check going round in a loop is a sign-in to do, not a page Hoard couldn't read
+        loop = library.PayhipSignInLoop(library.PAYHIP_SIGN_IN_LOOP, "ERR_TOO_MANY_REDIRECTS", hops)
+        with mock.patch.object(library, "fetch_payhip", side_effect=loop):
+            with self.assertRaises(library.PayhipSignInLoop):
+                adapters()["payhip"].read_library(None, {}, lambda message: None)
+        state = health.snapshot()["payhip"]["operations"]["library"]
+        self.assertEqual((state["problem"], state["detail"]), ("signin", "PayhipSignInLoop ERR_TOO_MANY_REDIRECTS"))
+
+        # a success says no kind; and a kind edited into store-health.json is shown only while it's plain names
+        with mock.patch.object(library, "fetch_payhip", return_value=[]):
+            adapters()["payhip"].read_library(None, {}, lambda message: None)
+        self.assertEqual(health.snapshot()["payhip"]["operations"]["library"]["detail"], "")
+        for edited, shown in (("TimeoutError", "TimeoutError"), ("customer@example.com", ""), ("a b c", ""),
+                              (["TimeoutError"], ""), ("Timeout\nError", "")):
+            storage.write_document(data_dir() / "store-health.json", json.dumps(
+                {"payhip": {"library": {"last_attempt": "", "last_success": "", "problem": "layout", "detail": edited}}}))
+            state = health.snapshot()["payhip"]["operations"]["library"]
+            self.assertEqual(state["detail"], shown, edited)
+            self.assertEqual("Error: " in parse_qs(urlsplit(state["report_url"]).query)["body"][0], bool(shown), edited)
+
     def test_stop_is_not_recorded_as_store_failure(self):
         with mock.patch.object(library, "fetch_booth", side_effect=Cancelled):
             with self.assertRaises(Cancelled):

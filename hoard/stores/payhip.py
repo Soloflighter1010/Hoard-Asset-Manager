@@ -356,7 +356,8 @@ class PayhipSignInLoop(PageLoadError):
     """A shop's page went back and forth with Payhip's sign-in check (payhip.com/global-identity) until the browser
     gave up. A shop on its own address, and one on payhip.com that has moved to its own address, asks payhip.com
     whether you're signed in to Payhip itself on every visit: when that never comes back as yes, the two send the
-    page to each other in a loop."""
+    page to each other in a loop. In Stores it's a sign-in to do, not a page Hoard couldn't read (issue #542)."""
+    health_problem = "signin"
 
 LIBRARY_EXPORTS['PayhipSignInLoop'] = PayhipSignInLoop
 
