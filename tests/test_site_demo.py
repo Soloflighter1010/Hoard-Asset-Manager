@@ -406,7 +406,7 @@ class TryHoard(IsolatedTestCase):
     def test_a_damaged_code_says_so(self):
         self.signed_in()
         got = self.evaluate("fetch('/api/sets', {method: 'POST', body: JSON.stringify({action: 'import', code: 'H1.abc$'})}).then(r => r.json())")
-        self.assertEqual(got["error"], "That set code is damaged, or cut short: copy all of it, and try again.")
+        self.assertEqual(got["error"], "That set code is damaged or cut short. Copy all of it and try again.")
         twice = self.code()
         self.evaluate("code => fetch('/api/sets', {method: 'POST', body: JSON.stringify({action: 'import', code})})", twice)
         party = self.evaluate("fetch('/api/sets').then(r => r.json()).then(d => d.sets.find(s => s.name === 'Party night'))")

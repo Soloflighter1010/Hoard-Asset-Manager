@@ -1125,7 +1125,7 @@ def from_code(text) -> dict:
             raise ValueError("too large")
         doc = json.loads(raw.decode("utf-8"))
     except (ValueError, zlib.error, UnicodeDecodeError, RecursionError):
-        raise ValueError("That set code is damaged, or cut short: copy all of it, and try again.") from None
+        raise ValueError("That set code is damaged or cut short. Copy all of it and try again.") from None
     if not isinstance(doc, dict) or doc.get("v") != 1 or not isinstance(doc.get("i"), list):
         raise ValueError("That set code was made by a newer Hoard, or isn't one. Update Hoard, then try again.")
     items, products, row_keys = [], {}, {}

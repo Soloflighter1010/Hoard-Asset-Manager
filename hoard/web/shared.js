@@ -925,7 +925,7 @@ async function noteAction(act, a) {
     const was = NOTEEDIT;
     NOTEEDIT = null;
     if (text.trim() === (a.your_note || "").trim()) { redraw("[data-act=noteedit]"); return; }
-    if (!await changeTags({ action: "note", keys: keysOf([a]), note: text }, text.trim() ? tr("Saved the note.") : tr("Took the note off."))) {
+    if (!await changeTags({ action: "note", keys: keysOf([a]), note: text }, text.trim() ? tr("Saved the note.") : tr("Removed the note."))) {
       NOTEEDIT = { ...was, text }; redraw("textarea[data-pnote]");
     }
   }
@@ -1481,7 +1481,7 @@ const SEARCH_KINDS = [   // [kind, its prefixes (the first is the one shown), wh
   ["tag", ["tag", "#"], "Products with a tag", "tag:hoodie"],
   ["store", ["store", "on"], "Products from a store", "store:booth"],
   ["type", ["type", "kind"], "Products of a kind: avatars, clothing, or a kind of file", "type:avatar"],
-  ["note", ["note"], "Products with these words in your note on them", "note:quest"],
+  ["note", ["note"], "Products whose notes contain these words", "note:quest"],
   ["set", ["set", "in"], "A set or wishlist: go to it, or see what's in it", "set:winter"],
   ["project", ["project", "pj"], "A project, to open", "project:my avatar"],
   ["settings", ["settings", "s"], "A setting, to change", "settings:language"],
@@ -5957,7 +5957,7 @@ function setHead(s) {
   const quiet = [
     isWish(s) && `<button class="linkish" data-setx="addlinks">${esc(tr("Add products by link..."))}</button>`,   // (a set: from your library, #208)
     setDownloaded(s).length && featureOn("projects") && `<button class="linkish" data-setx="project">${esc(tr("New project with this set..."))}</button>`,
-    c.owned && `<button class="linkish" data-setx="download">${esc(tr(c.owned === 1 ? "Download the 1 not downloaded" : "Download the {0} not downloaded", c.owned))}</button>`,
+    c.owned && `<button class="linkish" data-setx="download">${esc(tr(c.owned === 1 ? "Download the 1 not yet downloaded" : "Download the {0} not yet downloaded", c.owned))}</button>`,
     `<button class="linkish" data-setx="picture">${esc(tr(s.cover ? "Change its picture..." : "Choose a picture..."))}</button>`,
     s.cover && `<button class="linkish" data-setx="unpicture">${esc(tr("Take the picture off"))}</button>`,
     `<button class="linkish" data-setx="exportjson">${esc(tr("Export JSON"))}</button>`,
@@ -6473,8 +6473,8 @@ function shareMessage(name, count, link, expires, discord) {
 // here, then copied, opened, updated (which keeps it {days} more days, by hand) or deleted
 function showShare(s, got) {
   const d = document.createElement("div");   // (what's in Hoard's pop-up, drawn here)
-  const left = got.left_out ? `<p class="hint">${esc(tr(got.left_out === 1 ? "1 product isn't included: your own packages (Local) and hidden products stay on this computer."
-    : "{0} products aren't included: your own packages (Local) and hidden products stay on this computer.", got.left_out))}</p>` : "";
+  const left = got.left_out ? `<p class="hint">${esc(tr(got.left_out === 1 ? "1 product isn't included, because your own packages (Local) and hidden products stay on this computer."
+    : "{0} products aren't included, because your own packages (Local) and hidden products stay on this computer.", got.left_out))}</p>` : "";
   d.innerHTML = left + `<section class="shortlink" aria-label="${esc(tr("Short link"))}"></section>`;
   const box = d.querySelector(".shortlink");
   // Draw the short link (or why there's none, and splitting the set so each part fits).
@@ -6489,7 +6489,7 @@ function showShare(s, got) {
     box.innerHTML = sh
       ? `<p><input readonly value="${esc(sh.link)}" aria-label="${esc(tr("The set's short link"))}" style="width:100%;box-sizing:border-box" translate="no"></p>` +
         `<p class="hint">${esc(tr("It works until {0}.", day(sh.expires)))} ${esc(big ? "" : tr(sh.changed
-          ? "The set has changed since: update the link to share it as it is now." : "Updating it keeps it {0} days from today.", days))}</p>` +
+          ? "The set has changed since then. Update the link to share it as it is now." : "Updating it keeps it {0} days from today.", days))}</p>` +
         `<div class="ask-row"><button class="ghost danger" type="button" data-short="delete">Delete the short link</button>` +
         `<a class="ghost" href="${esc(safeUrl(sh.link))}" target="_blank" rel="noopener noreferrer">Open it</a>` +
         (big ? "" : `<button class="${sh.changed ? "primary" : "ghost"}" type="button" data-short="update">Update the link</button>`) +
@@ -6499,7 +6499,7 @@ function showShare(s, got) {
         `<button class="ghost sm" type="button" data-copy="message">Copy a message</button></div>` + split
       : big ? split
       : `<p class="hint">${esc(tr("A set is shared as a short link, which you can update to keep it going."))} ` +
-        `${esc(tr("A short link keeps a locked copy of the set on Hoard's share server for {0} days. Only the link opens it: the key is in the link, and never sent to the server. You can delete it whenever you like.", days))}</p>` +
+        `${esc(tr("A short link keeps a locked copy of the set on Hoard's share server for {0} days. Only the link opens it, because the key is in the link and is never sent to the server. You can delete it whenever you like.", days))}</p>` +
         `<div class="ask-row"><button class="primary" type="button" data-short="make">Make a short link</button></div>`;
   };
   drawShort();
@@ -6602,7 +6602,7 @@ const SET_TILE_ACTIONS = () => {
   const one = sel.ids.size === 1, got = chosenItems(), missing = notDownloaded(got);
   return { main: [], groups: [{ name: "Sets", items: [
     ...(one ? [{ label: "Open", run: list => showSet(list[0].id) }, { label: "Share...", run: list => shareSet(list[0]) }] : []),
-    ...(missing.length ? [{ label: tr(missing.length === 1 ? "Download the 1 not downloaded" : "Download the {0} not downloaded", missing.length),
+    ...(missing.length ? [{ label: tr(missing.length === 1 ? "Download the 1 not yet downloaded" : "Download the {0} not yet downloaded", missing.length),
                             raw: true, run: list => T.download(notDownloaded(list)) }] : []),
     ...(one && featureOn("projects") && setDownloaded(got[0]).length ? [{ label: "New project with this set...", run: list => newProjectWithSet(list[0]) }] : []),
     ...(one ? [{ label: "Choose a picture...", run: list => setPicture(list[0]) }, { label: "Rename", run: list => renameSet(list[0]) }] : []),

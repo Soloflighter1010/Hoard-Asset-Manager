@@ -162,7 +162,7 @@ def _set_code(self, sid: str):
     hidden = app.MarkStore().keys("hidden")
     code, count = app.sets.share_code({**s, "items": [k for k in s["items"] if k not in hidden]}, self._product_details())
     if not count:
-        return self._json({"error": "There's nothing in this set to share: products of your own (Local) and "
+        return self._json({"error": "There's nothing in this set to share, because your own products (Local) and "
                                     "hidden ones stay on this computer."}, 400)
     return s, code, count
 

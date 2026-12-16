@@ -147,7 +147,7 @@
   async function unpack(code) {
     if (!code.startsWith("H1.") || code.length > 256 * 1024) throw new Error("That isn't a Hoard set code. A set's code starts with H1.");
     try { return await unpacked(code); }
-    catch (e) { throw e instanceof TooLarge ? e : new Error("That set code is damaged, or cut short: copy all of it, and try again."); }
+    catch (e) { throw e instanceof TooLarge ? e : new Error("That set code is damaged or cut short. Copy all of it and try again."); }
   }
   class TooLarge extends Error {}
   // A set code's JSON (unpack, which says what's wrong with one in Hoard's words).
