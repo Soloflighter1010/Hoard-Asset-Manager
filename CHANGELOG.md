@@ -1,5 +1,47 @@
 # Changelog
 
+## 5.3.4
+
+Hoard 5.3.4 adds **Redline**, a red-and-blue theme, and shows Settings' themes in tabs by kind, each with a picture of
+Hoard in its colours. Its words read more naturally in English, Japanese and Korean, and a store's problem report now
+says what kind of error it was.
+
+### Look and feel
+
+- **Redline** (#545), a theme of Hoard's own in a city-on-the-night-shift style: red type and lines on blue-black,
+  with cyan for what you can press and cut corners; by day, deep red on pale grey with blue. Like Neon Circuit, it
+  works in all three styles.
+- **Themes in tabs** (#545). Settings shows the themes in four tabs (Classic, Nature, Neon and Seasonal), and opens
+  the one with your theme, marked with a dot. Each theme is a card with a small picture of Hoard in its colours, in
+  light or dark as your mode is. Your theme is ticked, with its name and mood above. It's drawn in Svelte.
+
+### Words
+
+- **Text that reads naturally** (#546). Every message, button and hint was read through in English, Japanese and
+  Korean. English says things in plain sentences. Japanese counts things as ファイル1個 or 商品3件 and uses one word
+  for each thing (ほしい物リスト, ライブラリ, ブラウザー). Korean is in 해요체 throughout, including the messages
+  about stores, background work, Git, exchange rates and project updates.
+- **Tagging selected products says how many in your language.** It said "2 items" in English, inside a sentence in
+  Japanese or Korean.
+
+### Stores
+
+- **A store's problem report says what kind of error it was** (#543, for #542). Stores keeps the error's kind (a name
+  such as `TimeoutError`, and the browser's own code such as `ERR_TOO_MANY_REDIRECTS`), never its message. The
+  report it opens on GitHub says it, and asks you to attach the support report that **Create report** makes.
+- **Payhip's sign-in going round in a loop shows as a sign-in**, not as a page Hoard couldn't read, and a refresh
+  doesn't open that page again to keep its layout.
+
+### Security
+
+- **serde_json 1.0.157** in the desktop shell (#544), for RUSTSEC-2026-0649, -0650 and -0659.
+
+### Hoard for Unity 0.12.2
+
+- **Plainer words** in the window's dialogs and notices: importing a set, taking a product out of a project (which
+  now says it removes the files, plus any folders left empty), what a package's code is and whose, and a tool left
+  out of an import because the project already has it.
+
 ## 5.3.3
 
 Hoard 5.3.3 adds folder tiles to Local, a picture of your own for each project, larger limits for the Local sync
