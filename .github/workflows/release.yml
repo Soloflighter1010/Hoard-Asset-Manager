@@ -184,6 +184,7 @@ jobs:
       - name: What Tauri and Nuitka need on Linux
         if: runner.os == 'Linux'
         run: |
+          grep -rlsZ packages.microsoft.com /etc/apt/sources.list.d | xargs -0r sudo rm -f   # (Microsoft's repository: unused here; its 403s stopped apt-get update)
           sudo apt-get update -qq
           sudo apt-get install -y -qq libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf
 
