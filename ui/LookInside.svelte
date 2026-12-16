@@ -22,7 +22,7 @@
   <div class:has={model.hasCode} class="code-sum">
     <p>{model.code}</p>
     {#if model.hasCode}
-      <p class="hint">{tr("Hoard says what's here; it doesn't call a package safe or unsafe, and sends nothing anywhere to be checked.")}</p>
+      <p class="hint">{tr("Hoard only says what's here. It doesn't judge whether a package is safe, and it never sends anything off to be checked.")}</p>
       <button class="ghost sm" data-only-code aria-pressed={!!model.onlyCode}>{tr("Only code")}</button>
     {/if}
   </div>

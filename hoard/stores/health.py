@@ -14,8 +14,8 @@ PROBLEMS = {
     "blocked": "The store blocked its automated browser.",
     "network": "The store could not be reached.",
     "layout": "The store page could not be read.",
-    "empty": "The store returned no items; the previous library was kept.",
-    "partial": "Some items could not be read or downloaded.",
+    "empty": "The store returned no items, so the previous library was kept.",
+    "partial": "Some products couldn't be read or downloaded.",
 }
 OPERATIONS = ("library", "wishlists", "list_files", "download_file", "check_updates")
 

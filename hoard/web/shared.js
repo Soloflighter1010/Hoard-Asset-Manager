@@ -2976,7 +2976,7 @@ function fillApprise() {
   const was = list.find(x => x.id === APPRISE_REPLACING);
   if (!was) APPRISE_REPLACING = "";
   $("#appriseReplacing").hidden = $("#appriseNoReplace").hidden = !was;
-  if (was) $("#appriseReplacing").textContent = tr("The new address for {0} ({1}): Add it puts it in that one's place.", tr(was.service), was.label || "");
+  if (was) $("#appriseReplacing").textContent = tr("A new address for {0} ({1}). Choose Put it in its place to replace the old one.", tr(was.service), was.label || "");
   $("#appriseAdd").textContent = tr(was ? "Put it in its place" : "Add it");
   drawNotifyWhen();   // (the places the news goes: this device, and these addresses)
 }
@@ -3566,7 +3566,7 @@ function renderBackgroundTasks(tasks) {
     }
     if (task.error) {
       const error = document.createElement("p"); error.className = "err";
-      error.textContent = tr("Background task could not finish. Retry or create a diagnostic report."); row.append(error);
+      error.textContent = tr("A background task couldn't finish. Try again, or create a support report."); row.append(error);
     }
     group.append(row);
   }
@@ -5006,7 +5006,7 @@ function pjGitBody(p) {
   const missing = g.state === "missing";
   if (missing || g.state === "old") {
     return `<div class="pj-git-none"><h4>${esc(tr(missing ? "Git isn't installed" : "This Git is too old"))}</h4>` +
-      `<p>${esc(tr(missing ? "Hoard uses the Git you have installed, for a project's history: what changed, and when. Get Git, then check again." : "Hoard needs Git 2.28 or newer. Get a newer one, then check again."))}</p>` +
+      `<p>${esc(tr(missing ? "Hoard uses the Git installed on your computer to keep a project's history: what changed and when. Get Git, then check again." : "Hoard needs Git 2.28 or newer. Get a newer one, then check again."))}</p>` +
       `<div class="row">${link(g.git.get, tr("Get Git"))}<button class="ghost sm" data-pj="gitagain">${esc(tr("Check again"))}</button></div></div>`;
   }
   if (g.state === "error") return `<p class="pj-warn">${esc(g.error)}</p><div class="row"><button class="ghost sm" data-pj="gitagain">${esc(tr("Check again"))}</button></div>`;
@@ -5021,7 +5021,7 @@ function pjGitBody(p) {
   }
   if (g.state === "none") {
     return `<div class="pj-git-none"><h4>${esc(tr("Not set up"))}</h4>` +
-      `<p>${esc(tr("Git keeps the project's history on this computer: what changed, and when, to look back on or go back to. It needs no account; a repository online (GitHub, GitLab...) is up to you, later."))}</p>` +
+      `<p>${esc(tr("Git keeps the project's history on this computer: what changed and when, so you can look back or go back. It doesn't need an account. Putting it online (GitHub, GitLab...) is up to you, later."))}</p>` +
       (g.parent ? `<p class="pj-warn">${esc(tr("This project is inside another Git repository ({0}).", g.parent))}</p>` : "") +
       `<div class="row"><button class="primary sm" data-pj="gitsetup">${esc(tr("Set up Git..."))}</button>` +
       `<button class="ghost sm" data-pj="gitagain">${esc(tr("Check again"))}</button></div></div>`;
@@ -5029,9 +5029,9 @@ function pjGitBody(p) {
   const files = g.files || [], picked = files.filter(f => PJG.pick.has(f.path));
   const remote = (g.remotes || [])[0];
   const warn = [
-    g.open_in_unity && tr("Unity has this project open: what's shown can change as it saves. Switching branches and pulling wait until it's closed."),
-    g.lfs && g.lfs.used && !g.lfs.installed && tr("This project uses Git LFS for its big files, and Git LFS isn't installed: get it before you pull or push."),
-    g.worktree && tr("This folder is a worktree of another repository: commits here are that repository's too."),
+    g.open_in_unity && tr("Unity has this project open, so what's shown can change as it saves. Switching branches and pulling wait until it's closed."),
+    g.lfs && g.lfs.used && !g.lfs.installed && tr("This project uses Git LFS for its big files, but Git LFS isn't installed. Get it before you pull or push."),
+    g.worktree && tr("This folder is a worktree of another repository, so commits here belong to that repository too."),
   ].filter(Boolean).map(t => `<p class="pj-warn">${esc(t)}${t.includes("Git LFS") ? " " + link(g.lfs.get, tr("Get Git LFS")) : ""}</p>`).join("");
   const head = `<div class="pj-git-head">` +
     `<label class="pj-git-branch">${esc(tr("Branch"))} <select id="pjGitBranch" aria-label="${esc(tr("Branch"))}">` +
@@ -5047,7 +5047,7 @@ function pjGitBody(p) {
       `<button class="ghost sm" data-pj="gitapp">${esc(tr(g.app ? "Open in your Git app" : "Choose your Git app..."))}</button>` +
       `<button class="ghost sm" data-pj="gitreload" title="${esc(tr("Reads the project's changes again (Unity may have saved some since)"))}">${esc(tr("Look again"))}</button></span></div>`;
   const conflicts = g.state === "conflicts" || g.merging ? `<div class="pj-git-conflict"><h4>${esc(tr("Conflicts"))}</h4>` +
-    `<p>${esc(tr("Some files changed both here and on the remote. Sort them out in your Git app (or Unity), stage them, and commit; or give up the merge, and your files go back to how they were before the pull."))}</p>` +
+    `<p>${esc(tr("Some files changed both here and on the remote. Sort them out in your Git app (or Unity), stage them and commit. Or give up the merge, and your files go back to how they were before the pull."))}</p>` +
     `<div class="row"><button class="ghost sm" data-pj="gitapp">${esc(tr("Open in your Git app"))}</button><button class="ghost sm danger" data-pj="gitabort">${esc(tr("Abort the merge..."))}</button></div></div>` : "";
   const ignore = (g.ignore_missing || []).length ? `<p class="pj-note">${esc(tr("Some of what's installed since it was set up isn't in its ignore rules yet."))} ` +
     `<button class="linkish" data-pj="gitignore">${esc(tr("Add them..."))}</button></p>` : "";
@@ -5058,11 +5058,11 @@ function pjGitBody(p) {
       (f.staged ? `<button class="linkish" data-pj="gitdiff" data-file="${esc(f.path)}" data-staged="1">${esc(tr("Staged changes"))}</button>` : "") +
       (f.unstaged ? `<button class="linkish" data-pj="gitdiff" data-file="${esc(f.path)}">${esc(tr(f.untracked ? "See it" : "Changes"))}</button>` : "") +
       `</li>`).join("")}</ul>${g.more ? `<p class="none">${esc(tr("And {0} more.", g.more))}</p>` : ""}`
-    : `<p class="none">${esc(tr("No changes: everything is committed."))}</p>`;
+    : `<p class="none">${esc(tr("No changes. Everything is committed."))}</p>`;
   const changes = `<h4>${esc(tr("Changes"))} <span class="n">${files.length}</span></h4>` +
     (files.length ? `<div class="row"><label class="check"><input type="checkbox" data-gitall${picked.length === files.length ? " checked" : ""}> ${esc(tr("Choose all"))}</label>` +
       `<button class="ghost sm" data-pj="gitstage"${picked.some(f => f.unstaged) ? "" : " disabled"} title="${esc(tr("Puts the chosen files in the next commit (nothing else is staged)"))}">${esc(tr("Stage"))}</button>` +
-      `<button class="ghost sm" data-pj="gitunstage"${picked.some(f => f.staged) ? "" : " disabled"} title="${esc(tr("Takes them out of the next commit: their changes are kept"))}">${esc(tr("Unstage"))}</button></div>` : "") +
+      `<button class="ghost sm" data-pj="gitunstage"${picked.some(f => f.staged) ? "" : " disabled"} title="${esc(tr("Takes them out of the next commit, keeping their changes"))}">${esc(tr("Unstage"))}</button></div>` : "") +
     list + pjGitDiffHTML();
   const who = g.identity || {};
   const commitBox = `<h4>${esc(tr("Commit"))}</h4>` + (!who.name || !who.email
@@ -5084,7 +5084,7 @@ function pjGitBody(p) {
       (PJG.commits.length % 50 === 0 ? `<div class="row"><button class="ghost sm" data-pj="githistory" data-more="1">${esc(tr("Older commits"))}</button></div>` : "")
     : `<p class="none">${esc(tr("No commits yet."))}</p>`);
   const remotes = `<h4>${esc(tr("Remotes"))}</h4>` +
-    `<p class="hint">${esc(tr("A repository online to sync with: GitHub, GitLab, Gitea or your own. Signing in is Git's own (Git Credential Manager, or your SSH key): Hoard keeps no Git passwords."))}</p>` +
+    `<p class="hint">${esc(tr("A repository online to sync with: GitHub, GitLab, Gitea or your own. Git handles signing in itself (with Git Credential Manager or your SSH key), so Hoard keeps no Git passwords."))}</p>` +
     ((g.remotes || []).length ? `<ul class="pj-git-remotes">${g.remotes.map(r => `<li data-remote="${esc(r.name)}"><b translate="no">${esc(r.name)}</b> <span translate="no">${esc(r.url)}</span>` +
       `<button class="ghost sm" data-pj="gitremote" data-act="set">${esc(tr("Change..."))}</button>` +
       `<button class="ghost sm" data-pj="gitremote" data-act="remove">${esc(tr("Remove"))}</button></li>`).join("")}</ul>` : "") +
@@ -5127,18 +5127,18 @@ async function pjGitAct(act, b, path) {
     const files = d.plan.flatMap(f => [{ type: "text", strong: true, text: `${f.path}: ${tr(f.exists ? "these lines are added at its end (it's never replaced):" : "a new file, with:")}`, keep: [f.path] },
                                        { type: "pre", cls: "pj-diff-text pj-plan", text: f.exists ? f.add.join("\n") : f.text }]);
     const res = await askForm({ cls: "pj-dlg", width: "wide", icon: "git", title: tr("Set up Git for {0}?", pjNamed(path)), keep: [pjNamed(path), parent], ok: tr("Set up Git"), blocks: [
-      { type: "text", text: tr("It changes only the project's folder: its ignore rules are written first, then Git starts keeping its history there. Nothing is committed yet, and nothing goes online.") },
+      { type: "text", text: tr("It only changes the project's folder. Its ignore rules are written first, then Git starts keeping its history there. Nothing is committed yet, and nothing goes online.") },
       { type: "text", text: tr("Kept: the project's own files, as VRChat recommends. Left out: what Unity makes again, and the VPM packages the resolver restores when the project is opened in Unity.") },
       { type: "columns", cls: "pj-plan-cols", cols: [{ heading: tr("Kept, for example"), items: d.examples.kept, none: tr("None here.") },
                                                    { heading: tr("Left out, for example"), items: d.examples.left_out, none: tr("None here.") }] },
       ...(files.length ? files : [{ type: "text", text: tr("Its ignore rules have everything already.") }]),
-      { type: "text", tone: "hint", text: tr("A copy of it made from Git (on another computer, say) opens without its VPM packages: Unity's resolver offers to restore them.") },
-      ...(parent ? [{ type: "text", tone: "warn", text: tr("This project is inside another Git repository ({0}): it would have a repository of its own inside that one.", parent) },
+      { type: "text", tone: "hint", text: tr("A copy made from Git (on another computer, say) opens without its VPM packages, and Unity's resolver offers to restore them.") },
+      ...(parent ? [{ type: "text", tone: "warn", text: tr("This project is inside another Git repository ({0}), so it would have its own repository inside that one.", parent) },
                     { type: "check", id: "pjGitNested", label: tr("Set it up inside that repository anyway") }] : [])] });
     if (!res.ok) return;
     const nested = !!(parent && res.fields.pjGitNested);
-    if (parent && !nested) { toast(tr("It's inside another repository: tick the box to set it up anyway.")); return; }
-    return done(await apiPost("/api/vpm/git/init", { path, nested }), tr("Git is set up. Choose what to commit first, and Stage it."));
+    if (parent && !nested) { toast(tr("It's inside another repository. Tick the box to set it up anyway.")); return; }
+    return done(await apiPost("/api/vpm/git/init", { path, nested }), tr("Git is set up. First choose what to commit, then Stage it."));
   }
   if (act === "gitignore") {
     const r = await api(`/api/vpm/git/plan?path=${encodeURIComponent(path)}`, { cache: "no-store" });
@@ -5183,7 +5183,7 @@ async function pjGitAct(act, b, path) {
   }
   if (act === "gitsync") {
     const op = b.dataset.op;
-    if (op === "pull" && g_unityOpen()) { toast(tr("Unity has this project open. Close it before you pull, so nothing it has open is changed under it.")); return; }
+    if (op === "pull" && g_unityOpen()) { toast(tr("Unity has this project open. Close it before you pull, so nothing it's using changes underneath it.")); return; }
     if (op === "push" && !await ask(tr("Send this branch's commits to {0}? Anyone who can see that repository sees them.", (PJG.data.remotes[0] || {}).name || ""), tr("Push"))) return;
     return pjRun("/api/vpm/git/sync", { path, op });
   }
@@ -5219,7 +5219,7 @@ async function pjGitAct(act, b, path) {
       app = r.data.path || "";
     } else app = (await askName("Your Git app's program (its full path: GitHub Desktop, Fork, SourceTree...)", "", { max: 1000 }) || "").trim();
     if (!app) return;
-    return done(await apiPost("/api/vpm/git/app", { app }), tr("Chosen. Open in your Git app opens the project in it."));
+    return done(await apiPost("/api/vpm/git/app", { app }), tr("Chosen. Open in your Git app now opens the project there."));
   }
 }
 // Whether Unity has the project shown open (as its source control last read).
@@ -5402,7 +5402,7 @@ async function pjAct(b) {
     const res = await askForm({ cls: "pj-dlg", icon: "archive", ok: tr("Back up"),
       ...titled(tr("Back up {0}? Everything except what Unity rebuilds by itself goes into a zip in your backups folder.", pjNamed(path))), keep: [pjNamed(path)],
       blocks: [{ type: "check", id: "pjLeaveOut", label: tr("Leave out packages from repositories (they're downloaded again when it's opened)") },
-               ...(pjGitOf(path) ? [{ type: "text", tone: "hint", text: tr("Its .git folder is left out: it can be most of a project.") },
+               ...(pjGitOf(path) ? [{ type: "text", tone: "hint", text: tr("Its .git folder is left out, since it can be most of a project.") },
                                     { type: "check", id: "pjBundle", label: tr("Put its Git history in, as a bundle (its commits, branches and tags in one file; not Git LFS files)") }] : [])] });
     if (res.ok) pjRun("/api/vpm/backup", { path, leave_out_packages: res.fields.pjLeaveOut, git_bundle: !!res.fields.pjBundle });
     return;

@@ -224,7 +224,7 @@ function renderStoreHealth() {
     download_file: tr("Downloads"), check_updates: tr("Updates") };
   const problems = { signin: tr("Sign in again, then retry."), blocked: tr("The store blocked its automated browser."),
     network: tr("The store could not be reached."), layout: tr("The store page could not be read."),
-    empty: tr("The store returned no items; the previous library was kept."), partial: tr("Some items could not be read or downloaded.") };
+    empty: tr("The store returned no items, so the previous library was kept."), partial: tr("Some products couldn't be read or downloaded.") };
   for (const [index, store] of usedStores().entries()) {
     if (retired(store)) continue;   // (never read now: nothing to say)
     const row = $("#storeRows").children[index], health = (DATA.store_health || {})[store] || {};
@@ -1088,7 +1088,7 @@ const SETUP_VIEWS = {
       ${event("new", "New products the routine check finds")}${event("updates", "Updates the routine check finds")}
       ${event("prices", "Products on my wishlists that got cheaper")}${event("tasks", "Tasks that finish or fail")}
     </div>
-    <p class="muted">Not now? Choose Next: nothing is sent until you add an address. You can change this later in
+    <p class="muted">Not now? Choose Next. Nothing is sent until you add an address. You can change this later in
     Settings, under Notifications through Apprise.</p>`;
   },
   closing: st => `<h2 id="setupTitle">When you close Hoard's window</h2>
@@ -1106,7 +1106,7 @@ const SETUP_VIEWS = {
     <p>When you choose Finish, Hoard reads what you own from your stores. After that, whenever you want local copies, choose <strong>Download everything new</strong> in Stores or <strong>Download new</strong> in Downloads.</p>
     <p>Once Hoard has read your library, a short tour can show you what else it does.</p>
     <details class="setup-kono"${SETUP.kono ? " open" : ""}><summary>Coming from KonoAsset?</summary>
-      <p>Hoard can bring in your KonoAsset library once it's read your stores: what's in your library is matched by its BOOTH item, and the rest come in as Local products, left where they are. Its tags and memos come too. Nothing in KonoAsset's folder is changed.</p>
+      <p>Hoard can bring in your KonoAsset library once it has read your stores. Products already in your library are matched by their BOOTH item, and the rest come in as Local products, left where they are. Their tags and memos come too. Nothing in KonoAsset's folder is changed.</p>
       <div class="field"><input id="setupKono" spellcheck="false" aria-label="KonoAsset's data folder" placeholder="KonoAsset's data folder (its Settings say where)">
         <button class="ghost sm" id="setupKonoBrowse" data-browse ${canPick() ? "" : "hidden"}>Browse…</button><button class="ghost sm" id="setupKonoCheck">Check</button></div>
       <p class="progress" id="setupKonoResult" aria-live="polite"></p>

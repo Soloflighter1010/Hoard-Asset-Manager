@@ -207,5 +207,5 @@ document.addEventListener("click", async e => {
   const b = e.target.closest ? e.target.closest("[data-store-link]") : null;
   if (!b) return;
   try { await navigator.clipboard.writeText(b.dataset.storeLink); toast("Copied the store link."); }
-  catch (x) { toast("That couldn't be copied here: choose Open on the store, and copy its address there."); }
+  catch (x) { toast("That couldn't be copied here. Open it on the store and copy the address there."); }
 });
