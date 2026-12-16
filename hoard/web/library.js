@@ -224,7 +224,7 @@ function renderStoreHealth() {
     download_file: tr("Downloads"), check_updates: tr("Updates") };
   const problems = { signin: tr("Sign in again, then retry."), blocked: tr("The store blocked its automated browser."),
     network: tr("The store could not be reached."), layout: tr("The store page could not be read."),
-    empty: tr("The store returned no items; the previous library was kept."), partial: tr("Some items could not be read or downloaded.") };
+    empty: tr("The store returned no items, so the previous library was kept."), partial: tr("Some products couldn't be read or downloaded.") };
   for (const [index, store] of usedStores().entries()) {
     if (retired(store)) continue;   // (never read now: nothing to say)
     const row = $("#storeRows").children[index], health = (DATA.store_health || {})[store] || {};
@@ -284,8 +284,8 @@ function renderGrid(list) {
   if (DATA.error) {
     empty.innerHTML = `<h2>Can't reach your hoard</h2><p>${esc(DATA.error)}</p>`;
   } else if (!DATA.items.length) {
-    empty.innerHTML = `<svg viewBox="0 0 64 64" aria-hidden="true"><g class="boxes heap">${heapMarkup(heapBoxes())}</g></svg><h2>Your hoard is empty</h2><p>Sign in to the stores you buy from and refresh them. ` +
-      `Hoard reads what you've bought with your own login and doesn't download anything.</p>` +
+    empty.innerHTML = `<svg viewBox="0 0 64 64" aria-hidden="true"><g class="boxes heap">${heapMarkup(heapBoxes())}</g></svg><h2>Your hoard is empty</h2><p>Sign in to the stores you buy from, then refresh them. ` +
+      `Hoard reads what you've bought using your own login, without downloading anything.</p>` +
       `<p><button class="primary" id="openStores">Set up stores</button></p>`;
   } else if (!list.length) {
     empty.innerHTML = `<h2>Nothing in your hoard matches that</h2><p><button class="linkish" data-clear="all">Clear filters</button></p>`;
@@ -386,7 +386,7 @@ async function runJob(url, stores, all = false, more = {}) {   // more: what els
   }
   try {
     const answer = await post(url, { ...more, stores, all });
-    if (answer.queued) { toast("Queued: it starts when what's running now is done. See Tasks."); startPolling(); return; }
+    if (answer.queued) { toast("Queued. It'll start once what's running now is done. See Tasks."); startPolling(); return; }
     DATA.job = { running: true, message: url.endsWith("/login") ? "Opening a browser window" : url.endsWith("logout") ? "Signing out" : "Starting" };
     showJob(DATA.job); renderStores(); startPolling();
     if (url.endsWith("/login")) toast(`Sign in to ${label(stores[0])} in the window that opened, then close it.`);
@@ -405,7 +405,7 @@ function shopNote(a) {
   if (!a.payhip_shop) return "";
   const host = a.payhip_shop.replace(/^https:\/\//, "");
   return `<p class="note">${a.payhip_shop_added
-    ? esc(tr("{0} is in your Payhip shops now: refresh Payhip to open this from here.", host))
+    ? esc(tr("{0} is in your Payhip shops now. Refresh Payhip to open this from here.", host))
     : esc(tr("This is from {0}, a Payhip shop on its own address that isn't in your Payhip shops, so Hoard doesn't open its links.", host)) +
       ` <button class="linkish" data-act="add-shop">${esc(tr("Add this shop"))}</button>`}</p>`;
 }
@@ -453,9 +453,9 @@ function showDetail(a, focus = true) {
     stackNote(a) +
     `<div class="actions">${main}</div>` +
     `<p class="copy">${onDisk(a) ? `<span class="ondisk">On disk${a.update ? ", with an update" : ""}</span>`
-      : downloadable(a.store) ? `<span class="muted">Not downloaded yet. Hoard keeps the copy in your downloads folder.</span>`
+      : downloadable(a.store) ? `<span class="muted">Not downloaded yet. When it is, Hoard keeps the copy in your downloads folder.</span>`
       : retired(a.store) ? `<span class="muted">${esc(tr("Hoard no longer reads or downloads from {0}. Download it on {0} in your own browser, and add its files to Local.", store))}</span>`
-      : `<span class="muted">Hoard lists what you own on ${store}, and doesn't download it: get the files on ${store}.</span>`}</p>` +
+      : `<span class="muted">Hoard lists what you own on ${store} but doesn't download it. Get the files from ${store}.</span>`}</p>` +
     shopNote(a) +
     (links ? `<div class="actions links">${links}</div>` : "") +
     `<h3>Organise</h3><div class="marks">${markButtons(a)}</div>` +
@@ -537,7 +537,7 @@ const downloadNew = stores => pickNew(stores, keys => keys ? startDownload(store
 // issue #106: download what's selected, from every store it's on, as one job
 function downloadSelected(list) {
   const chosen = list.filter(a => downloadable(a.store));
-  if (!chosen.length) { toast("Hoard can't download those: Payhip's are listed, and you download them on Payhip."); return; }
+  if (!chosen.length) { toast("Hoard can't download those. Payhip purchases are only listed, so download them from Payhip."); return; }
   const keys = [...new Set(chosen.map(a => a.tag_key))];
   startDownload(storesOf(keys), null, null, keys);
 }
@@ -658,7 +658,7 @@ const shopName = s => String(s).replace(/^https:\/\//, "");
 async function importPages(files, store) {
   const all = files.filter(f => PAGE_FILE.test(f.name)), pages = all.slice(0, MOST_PAGES);
   if (!pages.length) {
-    toast(files.length ? 'Those aren\'t saved pages. Save your library page as "Webpage, Single File" (.mhtml), and import that.'
+    toast(files.length ? 'Those aren\'t saved pages. Save your library page as "Webpage, Single File" (.mhtml) and import that.'
                        : "There are no saved pages there.");
     return;
   }
@@ -684,7 +684,7 @@ async function importPages(files, store) {
           "Add and import")) {
         await sendPages(again, store, shops, done);
       } else {
-        done.problems.push(tr("{0}: from {1}, which you didn't add to your Payhip shops, so not imported.", listed(again.map(f => f.name)), listed(shops.map(shopName))));
+        done.problems.push(tr("{0}: not imported, because it's from {1}, which isn't one of your Payhip shops.", listed(again.map(f => f.name)), listed(shops.map(shopName))));
       }
     }
   } finally {
@@ -968,7 +968,7 @@ const PASSWORD_HELP = `<details><summary>Where are my saved passwords?</summary>
   <li><strong>Firefox:</strong> go to <code>about:logins</code>.</li>
   <li><strong>Safari or iPhone:</strong> open the Passwords app.</li>
   <li><strong>A password manager</strong> such as Bitwarden or 1Password: open it and search for the store.</li></ul>
-  <p class="muted">Paste it into the store's page in Hoard's window. It goes straight to the store; Hoard doesn't read or keep it.</p></details>
+  <p class="muted">Paste it into the store's page in Hoard's window. It goes straight to the store, and Hoard never reads or keeps it.</p></details>
   <details><summary>Other ways to sign in</summary><ul>
   <li><strong>Forgot the password?</strong> Use the store's own "Forgot password" link in Hoard's window. The new password works everywhere.</li>
   <li><strong>Signed up with Google, Discord or X?</strong> Try the same button in Hoard's window. If it says the browser isn't supported, set a password for your store account in your usual browser, then sign in here with that.</li>
@@ -986,7 +986,7 @@ function setupBrowserPick(st) {
   const chosen = found.includes(st.browser.channel) ? st.browser.channel : "chromium";
   return `<label class="setup-browser">Sign in with <select id="setupBrowser">${[...found, "chromium"].map(c =>
       `<option value="${c}"${c === chosen ? " selected" : ""}${c !== "chromium" ? ' translate="no"' : ""}>${esc(names[c])}</option>`).join("")}</select></label>
-    <p class="muted">Any browser built on Chromium can be it; Settings, under Browser for store sign-ins, can choose another by its program.</p>`;
+    <p class="muted">Any browser built on Chromium works. To pick another one by its program, go to Settings, under Browser for store sign-ins.</p>`;
 }
 const SETUP_VIEWS = {
   language: () => {
@@ -1024,7 +1024,7 @@ const SETUP_VIEWS = {
   // how Hoard lays everything out (issue #159): shown as it's chosen, and saved at once
   // the parts of Hoard you'll use (issue #439): presets, or each one's switch, drawn in Svelte (HoardUI.setup)
   features: () => `<h2 id="setupTitle">What will you use Hoard for?</h2>
-    <p>Choose a preset, or turn each part on or off. A part that's off leaves the menus and pages; nothing it keeps is deleted, and turning it on again brings it all back.</p>
+    <p>Choose a preset, or turn each part on or off. A part that's off disappears from the menus and pages, but nothing in it is deleted, and turning it on again brings it all back.</p>
     <div id="setupFeatures"></div>
     <p class="muted">You can change these later in Settings, under Features.</p>`,
   look: () => `<h2 id="setupTitle">Choose a style</h2>
@@ -1045,18 +1045,19 @@ const SETUP_VIEWS = {
     <p>Hoard only shows and reads the stores you pick. You can change this later in Settings.</p>
     <div class="storepick">${STORE_ORDER.filter(s => !st.stores[s].retired).map(s => `<label><input type="checkbox" data-pick="${s}"${setupPicked(st, s) ? " checked" : ""}>
       <span class="dot ${s}"></span>${esc(st.stores[s].label)}</label>`).join("")}</div>
-    <p class="muted">Hoard lists what you own on each of them, and keeps copies from all but Payhip: for Payhip, it lists
-      what you bought and where to download it, and you download it from Payhip yourself.</p>
+    <p class="muted">Hoard lists what you own on each one and keeps copies of everything except Payhip purchases. For
+      Payhip, it lists what you bought and where to download it, and you download it from Payhip yourself.</p>
     ${STORE_ORDER.filter(s => st.stores[s].retired).map(s => `<p class="muted retired-pick" data-retired="${s}"><span class="dot ${s}"></span>${esc(tr(st.stores[s].retired))}</p>`).join("")}`,
   payhip: st => `<h2 id="setupTitle">Your Payhip shops</h2>
-    <p>Payhip keeps your purchases in each shop you bought from, not in one library. Add each shop's address, one per line.
-      It's in your purchase email: a shop's own address such as <code>myshop.store</code>, or <code>payhip.com/ShopName</code>.</p>
+    <p>Payhip keeps your purchases in each shop you bought from rather than in one library. Add each shop's address, one
+      per line. You'll find it in your purchase email: either the shop's own address, such as <code>myshop.store</code>,
+      or <code>payhip.com/ShopName</code>.</p>
     <textarea id="setupShops" spellcheck="false" aria-label="Payhip shops" placeholder="myshop.store">${esc(st.payhip_shops.map(s => s.replace(/^https:\/\//, "")).join("\n"))}</textarea>
-    <p class="muted">Rather not sign in to Payhip? Save each shop's library from your usual browser, and import them all
-      from the Stores panel: the Save for Hoard bookmark there saves every page of a shop in one go. Importing a shop's
-      page adds that shop for you too.</p>`,
+    <p class="muted">Rather not sign in to Payhip? Save each shop's library from your usual browser and import them all
+      from the Stores panel. The Save for Hoard bookmark there saves every page of a shop in one go, and importing a
+      shop's page adds that shop for you too.</p>`,
   signin: st => `<h2 id="setupTitle">Sign in to your stores</h2>
-    <p>Each store opens in Hoard's own window. Sign in there as usual, then close the window, and Hoard reads what you own.</p>
+    <p>Each store opens in Hoard's own window. Sign in as usual, then close the window, and Hoard will read what you own.</p>
     ${STORE_ORDER.filter(s => st.stores[s].enabled && !st.stores[s].retired).map(s => `<div class="signrow"><span class="who"><span class="dot ${s}"></span>${esc(st.stores[s].label)}</span>
       <span class="state${st.stores[s].signed_in ? " ok" : ""}">${st.stores[s].signed_in ? "Signed in" : "Not signed in yet"}</span>
       <button class="ghost sm" data-signin="${s}">${s === "itch" ? (st.stores[s].signed_in ? "Change API key" : "Add API key") : st.stores[s].signed_in ? "Sign in again" : "Sign in"}</button></div>`).join("")
@@ -1068,7 +1069,7 @@ const SETUP_VIEWS = {
   folder: st => `<h2 id="setupTitle">Where should downloads go?</h2>
     <p>Hoard keeps local copies of what you own, in folders by store, creator and product.</p>
     <div class="field"><input id="setupRoot" spellcheck="false" aria-label="Downloads folder" value="${esc(st.root)}"><button class="ghost sm" id="setupRootBrowse" data-browse ${canPick() ? "" : "hidden"}>Browse…</button><button class="ghost sm" id="setupRootDefault">Default</button></div>
-    <p class="muted">Pick a drive with room to spare; VRChat assets add up. You can change this later in Settings.</p>`,
+    <p class="muted">Pick a drive with plenty of room, as VRChat assets add up. You can change this later in Settings.</p>`,
   // Issue #288: where Hoard can send its news, through Apprise (a service, its fields, a test); nothing until one's added.
   notifications: st => {
     const chosen = new Set(st.apprise.events.length ? st.apprise.events : ["new", "updates", "prices"]);
@@ -1087,25 +1088,25 @@ const SETUP_VIEWS = {
       ${event("new", "New products the routine check finds")}${event("updates", "Updates the routine check finds")}
       ${event("prices", "Products on my wishlists that got cheaper")}${event("tasks", "Tasks that finish or fail")}
     </div>
-    <p class="muted">Not now? Choose Next: nothing is sent until you add an address. You can change this later in
+    <p class="muted">Not now? Choose Next. Nothing is sent until you add an address. You can change this later in
     Settings, under Notifications through Apprise.</p>`;
   },
   closing: st => `<h2 id="setupTitle">When you close Hoard's window</h2>
     <div class="closepick" role="radiogroup" aria-labelledby="setupTitle">
       <label><input type="radio" name="setupClose" value="background"${st.close_to_taskbar !== false ? " checked" : ""}>
-        <span><strong>Keep Hoard running</strong><span class="muted">The window minimizes to the taskbar (the Dock on a Mac).
-        Downloads, syncs and the routine check carry on, and the routine check can tell you what it found. Quit with
-        <strong>Quit Hoard</strong> in Settings.</span></span></label>
+        <span><strong>Keep Hoard running</strong><span class="muted">The window minimizes to the taskbar (the Dock on a
+        Mac). Downloads, syncs and the routine check keep going, and the routine check can let you know what it finds.
+        To quit, use <strong>Quit Hoard</strong> in Settings.</span></span></label>
       <label><input type="radio" name="setupClose" value="quit"${st.close_to_taskbar === false ? " checked" : ""}>
-        <span><strong>Quit Hoard</strong><span class="muted">Closing the window quits it. While something's running, Hoard
-        asks first.</span></span></label>
+        <span><strong>Quit Hoard</strong><span class="muted">Closing the window quits Hoard. If something's running,
+        Hoard asks first.</span></span></label>
     </div>
     <p class="muted">You can change this later in Settings, under Closing Hoard.</p>`,
   done: () => `<h2 id="setupTitle">Hoard's ready</h2>
-    <p>When you choose Finish, Hoard reads what you own from your stores. After that, choose <strong>Download everything new</strong> in Stores, or <strong>Download new</strong> in Downloads, whenever you want local copies.</p>
+    <p>When you choose Finish, Hoard reads what you own from your stores. After that, whenever you want local copies, choose <strong>Download everything new</strong> in Stores or <strong>Download new</strong> in Downloads.</p>
     <p>Once Hoard has read your library, a short tour can show you what else it does.</p>
     <details class="setup-kono"${SETUP.kono ? " open" : ""}><summary>Coming from KonoAsset?</summary>
-      <p>Hoard can bring in your KonoAsset library once it's read your stores: what's in your library is matched by its BOOTH item, and the rest come in as Local products, left where they are. Its tags and memos come too. Nothing in KonoAsset's folder is changed.</p>
+      <p>Hoard can bring in your KonoAsset library once it has read your stores. Products already in your library are matched by their BOOTH item, and the rest come in as Local products, left where they are. Their tags and memos come too. Nothing in KonoAsset's folder is changed.</p>
       <div class="field"><input id="setupKono" spellcheck="false" aria-label="KonoAsset's data folder" placeholder="KonoAsset's data folder (its Settings say where)">
         <button class="ghost sm" id="setupKonoBrowse" data-browse ${canPick() ? "" : "hidden"}>Browse…</button><button class="ghost sm" id="setupKonoCheck">Check</button></div>
       <p class="progress" id="setupKonoResult" aria-live="polite"></p>
@@ -1186,7 +1187,7 @@ const SETUP_WIRES = {
         b.disabled = true;   // (only this store's: the others can be signed in to as well)
         const name = SETUP.st.stores[b.dataset.signin].label;
         $("#signinProgress").textContent = r.data.queued
-          ? tr("{0}'s sign-in window opens when what Hoard is doing now is done (see Tasks). You can go on with setup meanwhile.", name)
+          ? tr("{0}'s sign-in window opens once Hoard finishes what it's doing (see Tasks). You can carry on with setup in the meantime.", name)
           : tr("Opening {0}'s sign-in window...", name);
         $("#linkBox").hidden = false;
         pollSetup(st => { if (st.job && st.job.error) toast(st.job.error); renderSetup(); load(); },
@@ -1212,7 +1213,7 @@ const SETUP_WIRES = {
     fill(); list();
     viewListen("library", $("#setupNotifyAdd"), "click", async () => {
       const made = appriseBuilt(pick.value, fields);
-      if (!made) { note.textContent = tr("Fill in its fields as the service gives them: that isn't an address yet."); return; }
+      if (!made) { note.textContent = tr("Fill in the fields with what the service gives you. That isn't an address yet."); return; }
       const r = await apiPost("/api/apprise", { action: "add", urls: made });
       if (!r.ok) { note.textContent = r.data.error || tr("That can't be done."); return; }
       st.apprise.addresses = r.data.addresses;
@@ -1226,7 +1227,7 @@ const SETUP_WIRES = {
       note.textContent = tr("Sending a test...");
       const r = await apiPost("/api/apprise/test", { id: b.dataset.setupTest });
       b.disabled = false;
-      note.textContent = r.ok && r.data.ok ? tr("Sent. Check that it came.") : (r.data.error || tr("That can't be done."));
+      note.textContent = r.ok && r.data.ok ? tr("Sent. Check that it arrived.") : (r.data.error || tr("That can't be done."));
     });
   },
   folder: st => {
@@ -1312,7 +1313,7 @@ async function setupSave(name) {   // what leaving a step saves; false keeps you
 function setupNotDone(name) {
   const st = SETUP.st;
   if (name === "browser" && !st.browser.ready && st.browser.can_install)
-    return { stop: "Install Hoard's browser first: Hoard reads your stores with it." };
+    return { stop: "Install Hoard's browser first. Hoard uses it to read your stores." };
   if (name === "stores" && ![...document.querySelectorAll("#setupBody [data-pick]")].some(c => c.checked))
     return { stop: "Pick at least one store you've bought from." };
   if (name === "payhip" && !$("#setupShops").value.trim())
@@ -1371,7 +1372,7 @@ function stackNote(a) {
   if (!a.stack_key || !(a.stack_why || []).length) return "";
   // (only when its tile stands for them: a copy archived, say, is on its own here, issue #247)
   if (!state.copies && ((stacksHere(DATA.items.filter(o => matches(o))).get(a.stack_key) || []).length < 2)) return "";
-  return `<p class="note">${esc(tr("Shown with its copies, as they have {0}.", listed(a.stack_why.map(w => tr(STACK_WHY[w])))))} ` +
+  return `<p class="note">${esc(tr("Shown with its copies, because they have {0}.", listed(a.stack_why.map(w => tr(STACK_WHY[w])))))} ` +
     `<button class="linkish" data-act="apart" data-on="true">${esc(tr("Not a copy"))}</button></p>`;
 }
 
@@ -1395,9 +1396,9 @@ function renderViews() {
     ({ key: v, label: VIEWS[v], icon: VIEW_ICONS[v], count: n(v), checked: state.view === v, locked: v === "hidden" && !p.unlocked })));
   const bar = $("#viewBar");
   bar.hidden = state.view === "library";
-  bar.innerHTML = state.view === "archive" ? `<p>Your archive: older products set aside, out of your main library but still yours. Gumroad's archived purchases start here too.</p>`
+  bar.innerHTML = state.view === "archive" ? `<p>Your archive: older products you've set aside. They're out of your main library but still yours. Purchases you archived on Gumroad start out here too.</p>`
     : state.view === "removed" ? `<p>Removed items stay out of your library, even after a refresh. Restore them, or delete them from Hoard for good. Their downloaded files stay on disk unless you choose <b>Delete downloaded files</b>.</p>`
-    : state.view === "hidden" ? `<p>Hidden items only show here, and only in this browser while it's unlocked. It's a privacy screen for Hoard, not encryption.</p>
+    : state.view === "hidden" ? `<p>Hidden products only show here, and only in this browser while it's unlocked. It's a privacy screen, not encryption.</p>
         <button class="ghost sm" data-privacy="lock">Lock now</button><button class="ghost sm" data-privacy="change">Change PIN</button>
         <button class="ghost sm" data-privacy="phrase">${(DATA.privacy || {}).recovery_set ? "New recovery phrase" : "Create a recovery phrase"}</button>` +
         (adultToHide().length ? `<button class="ghost sm" data-privacy="adult">Bring in all 18+ products</button>` : "") : "";   // (issue #450)
@@ -1422,19 +1423,19 @@ function markActions(v) {   // Archive, Hide and Remove, or their undoing, for t
   return [v === "archive" ? m("unarchived", true, "Unarchive") : m("archived", true, "Archive"), m("hidden", true, "Hide"), m("removed", true, "Remove")];
 }
 const MARK_DONE = {   // [one, many]
-  "archived true": ["Archived 1 item. It's in Archive.", "Archived {0} items. They're in Archive."],
-  "unarchived true": ["Moved 1 item back to your library.", "Moved {0} items back to your library."],
-  "removed true": ["Removed 1 item. Restore it from Removed if you change your mind.", "Removed {0} items. Restore them from Removed if you change your mind."],
-  "removed false": ["Restored 1 item.", "Restored {0} items."],
-  "hidden true": ["Hidden 1 item. It's in Hidden, behind your PIN.", "Hidden {0} items. They're in Hidden, behind your PIN."],
-  "hidden false": ["1 item is no longer hidden.", "{0} items are no longer hidden."],
-  "apart true": ["Shown on its own now: it isn't stacked with other products.", "{0} items are shown on their own now."],
-  "apart false": ["It's stacked with its copies again.", "{0} items are stacked with their copies again."],
+  "archived true": ["Archived 1 product. You'll find it in Archive.", "Archived {0} products. You'll find them in Archive."],
+  "unarchived true": ["Moved 1 product back to your library.", "Moved {0} products back to your library."],
+  "removed true": ["Removed 1 product. You can restore it from Removed if you change your mind.", "Removed {0} products. You can restore them from Removed if you change your mind."],
+  "removed false": ["Restored 1 product.", "Restored {0} products."],
+  "hidden true": ["Hid 1 product. You'll find it in Hidden, behind your PIN.", "Hid {0} products. You'll find them in Hidden, behind your PIN."],
+  "hidden false": ["1 product is no longer hidden.", "{0} products are no longer hidden."],
+  "apart true": ["Shown on its own now, not stacked with other products.", "{0} products are shown on their own now."],
+  "apart false": ["It's stacked with its copies again.", "{0} products are stacked with their copies again."],
 };
 // Archive, hide or remove products, or undo that (a PIN is set first, the first time anything is hidden).
 async function markItems(list, kind, on) {
   const keys = [...new Set(list.filter(Boolean).map(a => a.tag_key))];
-  if (!keys.length) { toast("Select some items first."); return; }
+  if (!keys.length) { toast("Select some products first."); return; }
   if (kind === "hidden" && on && !(DATA.privacy || {}).pin_set && !(await pinDialog("set"))) return;
   const r = await apiPost("/api/marks", { kind, keys, on });
   if (!r.ok) { toast(r.data.error || "That didn't work."); return; }
@@ -1453,9 +1454,9 @@ async function deleteFiles(list, justRemoved = false) {
   if (!keys.length) { toast("None of those are downloaded."); return; }
   const kept = list.some(a => a && onDisk(a) && a.mark !== "removed");   // still in your library: downloadable again
   const one = keys.length === 1;
-  const head = one ? tr(justRemoved ? "It's downloaded. Delete its downloaded files too?" : "This item is downloaded. Delete its downloaded files?")
+  const head = one ? tr(justRemoved ? "It's downloaded. Delete its downloaded files too?" : "This product is downloaded. Delete its downloaded files?")
                    : tr(justRemoved ? "{0} of them are downloaded. Delete their downloaded files too?" : "{0} of them are downloaded. Delete their downloaded files?", keys.length);
-  const body = [tr("Only the files Hoard downloaded are deleted; anything of your own in the same folder stays."), tr("This can't be undone."),
+  const body = [tr("Only the files Hoard downloaded are deleted. Anything of your own in the same folder stays."), tr("This can't be undone."),
                 justRemoved ? tr("If you keep them, they stay under Removed in Downloads.")
                 : kept ? tr(one ? "It stays in your library, so you can download it again." : "They stay in your library, so you can download them again.") : ""];
   if (!await ask(head + "\n\n" + body.filter(Boolean).join(" "), "Delete files", true, "Keep the files")) return;
@@ -1471,12 +1472,13 @@ async function deleteFiles(list, justRemoved = false) {
 async function purgeItems(list) {
   const keys = [...new Set(list.filter(Boolean).map(a => a.tag_key))];
   if (!keys.length) return;
-  if (!await ask(tr(keys.length === 1 ? "Delete this item from Hoard for good?" : "Delete {0} items from Hoard for good?", keys.length) + " " +
-                 tr("They stay out of your library even if a store lists them again. Downloaded files stay on disk."), "Delete for good", true)) return;
+  if (!await ask(tr(keys.length === 1 ? "Delete this product from Hoard for good?" : "Delete {0} products from Hoard for good?", keys.length) + " " +
+                 tr(keys.length === 1 ? "It stays out of your library even if a store lists it again. Downloaded files stay on disk."
+                    : "They stay out of your library even if a store lists them again. Downloaded files stay on disk."), "Delete for good", true)) return;
   const r = await apiPost("/api/purge", { keys });
   if (!r.ok) { toast(r.data.error || "That didn't work."); return; }
   sel.ids.clear(); T.closeDetail(); await load();
-  toast(tr(r.data.deleted === 1 ? "Deleted {0} item from Hoard's library." : "Deleted {0} items from Hoard's library.", r.data.deleted));
+  toast(tr(r.data.deleted === 1 ? "Deleted {0} product from Hoard's library." : "Deleted {0} products from Hoard's library.", r.data.deleted));
 }
 // Show a view (Hidden only once it's unlocked with the PIN).
 async function showView(v) {
@@ -1493,7 +1495,7 @@ const PIN_TEXT = {
   set: ["Choose a PIN", "Hidden items stay out of view until you enter this PIN. It's a privacy screen for Hoard, not encryption: anyone who can open your files can still find them."],
   unlock: ["Unlock hidden items", "Enter your PIN to show hidden items in this browser for a while."],
   change: ["Change your PIN", "Enter your current PIN, then the new one twice."],
-  recover: ["Reset your PIN", "Enter your 6 recovery words, then choose a new PIN. Your hidden items stay hidden."],
+  recover: ["Reset your PIN", "Enter your 6 recovery words, then choose a new PIN. Your hidden products stay hidden."],
   phrase: ["Your recovery phrase", "Write these 6 words down, in order, and keep them somewhere safe away from this computer. They're the only way to reset your PIN, and Hoard won't show them again."],
 };
 // Set the PIN dialog out for what it's doing: setting, changing or checking the PIN, or the recovery phrase.
@@ -1556,7 +1558,7 @@ async function pinSubmit() {
     // Whether a word typed is the phrase's (its first four letters are enough).
     const same = (typed, word) => { const t = typed.trim().toLowerCase(); return t === word || (t.length >= 4 && word.startsWith(t)); };
     if (!same($("#checkWordA").value, PIN.words[PIN.checks[0]]) || !same($("#checkWordB").value, PIN.words[PIN.checks[1]])) {
-      note.textContent = "Those don't match the words above. Check them, and try again."; return;
+      note.textContent = "Those don't match the words above. Check them and try again."; return;
     }
     PIN.words = null;
     toast("Recovery phrase saved. Keep those words safe.");
@@ -1568,7 +1570,7 @@ async function pinSubmit() {
     const r = await apiPost("/api/pin/recover", { phrase: $("#recoverWords").value, pin });
     if (!r.ok) { note.textContent = r.data.error || "That didn't work."; return; }
     await apiPost("/api/unlock", { pin });
-    toast("New PIN set. Your hidden items are still hidden, and unlocked in this browser.");
+    toast("New PIN set. Your hidden products are still hidden, and unlocked in this browser.");
     pinDone(true); return;
   }
   if (PIN.mode !== "unlock") {
@@ -1587,7 +1589,7 @@ async function hiddenLocked() {
   const open = openKey && byKey.get(openKey);
   if (open && open.mark === "hidden") forgetDetail();
   if (state.view === "hidden") state.view = "library";
-  await load(); toast("Hidden items locked again: they hadn't been used for a while.");
+  await load(); toast("Hidden products locked again, since they hadn't been used for a while.");
 }
 // The views, and the PIN, lock and phrase buttons.
 function wirePrivacy() {
@@ -1598,7 +1600,7 @@ function wirePrivacy() {
     if (b.dataset.privacy === "lock") {
       const open = openKey && byKey.get(openKey);
       if (open && open.mark === "hidden") forgetDetail();   // straight away, before the server answers
-      await apiPost("/api/lock"); state.view = "library"; await load(); toast("Hidden items locked.");
+      await apiPost("/api/lock"); state.view = "library"; await load(); toast("Hidden products locked.");
     }
     else if (b.dataset.privacy === "adult") await hideAllAdult();   // (every product marked 18+, into Hidden: issue #450)
     else if (b.dataset.privacy === "phrase") {
@@ -1622,7 +1624,7 @@ function wirePrivacy() {
     const r = await apiPost("/api/hidden/forget", { confirm: true });
     pinDone(false);
     state.view = "library"; await load();
-    toast(r.ok ? tr(r.data.deleted === 1 ? "Deleted {0} hidden item and removed the PIN." : "Deleted {0} hidden items and removed the PIN.", r.data.deleted)
+    toast(r.ok ? tr(r.data.deleted === 1 ? "Deleted {0} hidden product and removed the PIN." : "Deleted {0} hidden products and removed the PIN.", r.data.deleted)
                : (r.data.error || "That didn't work."));
   });
   viewListen("library", $("#storeRows"), "click", async e => {
@@ -1795,8 +1797,8 @@ viewListen("library", $("#itchKey"), "keydown", e => { if (e.key === "Enter") sa
 viewListen("library", $("#itchCancel"), "click", () => { $("#itchKey").value = ""; $("#itchDialog").close(); });
 viewListen("library", $("#itchDialog"), "close", () => { $("#itchKey").value = ""; });
 viewListen("library", $("#payhipSaverCopy"), "click", async () => {
-  try { await navigator.clipboard.writeText(payhipSaverUrl()); toast("Copied. Make a bookmark in your usual browser, and paste it as its address."); }
-  catch (e) { toast("Couldn't copy it here. Get it from its page instead, and drag it to your bookmarks bar there."); }
+  try { await navigator.clipboard.writeText(payhipSaverUrl()); toast("Copied. Make a bookmark in your usual browser and paste this in as its address."); }
+  catch (e) { toast("Couldn't copy it here. Get it from its page instead and drag it to your bookmarks bar from there."); }
 });
 viewListen("library", $("#impStop"), "click", () => {
   if (importing) { importing.stop = true; $("#impMessage").textContent = "Stopping after the pages being read now"; }
@@ -1832,7 +1834,7 @@ viewListen("library", document, "drop", e => {
   const folders = entries.some(x => x.isDirectory);
   (folders ? filesIn(entries) : Promise.resolve(files)).then(async found => {
     const pages = found.some(f => PAGE_FILE.test(f.name));
-    const rest = await importSetFiles(found, folders && !pages ? tr("To add a folder of your own, choose Add your own in Local, and choose the folder.") : "");
+    const rest = await importSetFiles(found, folders && !pages ? tr("To add a folder of your own, choose Add your own in Local, then pick the folder.") : "");
     if (pages || !found.length) importPages(rest, null);
     else if (!folders) dropToLocal(rest);
   });

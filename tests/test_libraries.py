@@ -266,7 +266,7 @@ class Server(IsolatedTestCase):
         self.assertIn("1 product", page.locator("#setLibs .librow").inner_text())
         page.fill("#libPath", str(self.root / "Booth"))
         page.click("#libAdd")
-        page.get_by_text("inside it, or around it").wait_for()
+        page.get_by_text("inside or containing it").wait_for()
         self.srv.pick_path = lambda kind, start: str(self.drive)   # as Hoard's window does: one step
         page.reload()
         page.get_by_text("Rusk").first.wait_for()

@@ -32,9 +32,9 @@ function problemWords(list) {
 // ...and in its details, with what to do about it.
 function problemAdvice(p) {
   return p.kind === "folder" ? tr("Its folder isn't there any more. If you moved it, take it out of Local and add it again from where it is now.")
-    : p.kind === "away" ? tr("Its folder is on a drive or network share that isn't connected now, so Hoard isn't reading it. Connect it, and it's shown as before.")
-    : p.kind === "missing" ? tr(p.n === 1 ? "1 file is missing on disk. Download it again, or deal with it in Check downloads."
-                                          : "{0} files are missing on disk. Download it again, or deal with them in Check downloads.", p.n)
+    : p.kind === "away" ? tr("Its folder is on a drive or network share that isn't connected right now, so Hoard isn't reading it. Connect it and it shows up as before.")
+    : p.kind === "missing" ? tr(p.n === 1 ? "1 file is missing on disk. Download the product again, or deal with it in Check downloads."
+                                          : "{0} files are missing on disk. Download the product again, or deal with them in Check downloads.", p.n)
     : p.kind === "changed" ? tr(p.n === 1 ? "1 file was changed after it was downloaded, by you or by another program. In Check downloads, choose Keep it as it is, or Download again for the original."
                                           : "{0} files were changed after they were downloaded, by you or by another program. In Check downloads, choose Keep it as it is, or Download again for the originals.", p.n)
     : tr("Its last download didn't finish ({0}). Download it again.", p.why || tr("no reason given"));
@@ -207,5 +207,5 @@ document.addEventListener("click", async e => {
   const b = e.target.closest ? e.target.closest("[data-store-link]") : null;
   if (!b) return;
   try { await navigator.clipboard.writeText(b.dataset.storeLink); toast("Copied the store link."); }
-  catch (x) { toast("That couldn't be copied here: choose Open on the store, and copy its address there."); }
+  catch (x) { toast("That couldn't be copied here. Open it on the store and copy the address there."); }
 });

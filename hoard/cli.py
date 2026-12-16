@@ -296,7 +296,7 @@ def main(argv=None) -> None:
         elif args.cmd == "migrate":
             cmd_migrate(cfg, args.folder, args.config)
     except KeyboardInterrupt:
-        log("\nStopped. Anything half-downloaded resumes next time.")
+        log("\nStopped. Anything half-downloaded picks up where it left off next time.")
     except (ProfileBusy, SigninsUnprotected) as e:
         log(f"\n{e}")
     except PlaywrightMissing as e:

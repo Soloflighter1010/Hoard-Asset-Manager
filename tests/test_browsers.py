@@ -228,7 +228,7 @@ class SettingsAndSetup(IsolatedTestCase):
         self.assertEqual(server.apply_settings(self.cfg, {"browser_path": ""}), {"browser_path": ""}, "none")
         with self.assertRaisesRegex(ValueError, "built on Chromium"):
             server.apply_settings(self.cfg, {"browser_path": str(program(tmp / "firefox"))})
-        with self.assertRaisesRegex(ValueError, "isn't a browser's program"):
+        with self.assertRaisesRegex(ValueError, "isn't a browser program"):
             server.apply_settings(self.cfg, {"browser_path": str(tmp / "missing")})
         shown = server.public_settings({**self.cfg, "browser_channel": "custom", "browser_path": str(thorium)})
         self.assertEqual((shown["browser_path"], shown["browser_name"], shown["browsers"]["custom"]),

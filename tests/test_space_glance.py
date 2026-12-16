@@ -112,7 +112,7 @@ class Glance(IsolatedTestCase):
         glance.locator(".so-what summary").click()
         rows = glance.locator(".so-what tbody tr").all_inner_texts()
         self.assertEqual(rows[0].split("\t"), ["Unity packages", "2", "4.0 MB"], "and the table under it, every value")
-        self.assertIn("1 download (512.0 KB) is from before Hoard noted the date", glance.inner_text())
+        self.assertIn("1 download (512.0 KB) is from before Hoard started noting dates", glance.inner_text())
         page.close()
 
     def test_the_tabs_by_keyboard(self):

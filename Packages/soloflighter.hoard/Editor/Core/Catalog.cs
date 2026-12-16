@@ -53,9 +53,9 @@ namespace SoloFlighter.Hoard
             if (Editor > 0) sb.Append(Editor == Scripts + Plugins ? (Editor == 1 ? ", which runs in the editor" : ", all of which run in the editor")
                                                                   : " (" + Editor + " of them run in the editor)");
             sb.Append(".");
-            if (Tools.Count > 0) sb.Append(" Some of it is " + string.Join(", ", Tools.ToArray()) + "'s.");
+            if (Tools.Count > 0) sb.Append(" Some of it belongs to " + string.Join(", ", Tools.ToArray()) + ".");
             if (Folders.Count > 0) sb.Append(" " + (Tools.Count > 0 ? "The rest goes" : "It goes") + " in " + string.Join(", ", Folders.ToArray()) + ".");
-            sb.Append(" Hoard says what's there; it doesn't call it safe or unsafe.");
+            sb.Append(" Hoard only says what's there. It doesn't judge whether it's safe.");
             return sb.ToString();
         }
     }

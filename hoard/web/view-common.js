@@ -29,12 +29,12 @@ function setZoom(v) { document.documentElement.style.setProperty("--slot-size", 
 // Shared tagPanelAction: one implementation for both Library and Downloads.
 async function tagPanelAction(b) {
   const t = b.dataset.tag, act = b.dataset.tact;
-  if (act === "keep") return changeTags({ action: "keep", name: t }, `#${t} is now yours, on every item whose name has “${t}”.`);
+  if (act === "keep") return changeTags({ action: "keep", name: t }, `#${t} is now one of your tags, on every product whose name contains “${t}”.`);
   if (act === "hide") return changeTags({ action: "hide", name: t }, `#${t} won't be suggested again.`);
   if (act === "unhide") return changeTags({ action: "unhide", name: t });
   if (act === "delete") {
     const n = +b.dataset.count;
-    if (!await ask(tr("Delete #{0}?", t) + (n ? " " + tr(n === 1 ? "It comes off 1 item." : "It comes off {0} items.", n) : ""), "Delete", true)) return;
+    if (!await ask(tr("Delete #{0}?", t) + (n ? " " + tr(n === 1 ? "It'll be removed from 1 product." : "It'll be removed from {0} products.", n) : ""), "Delete", true)) return;
     const filtered = state.tags.delete(t);
     const ok = await changeTags({ action: "delete", name: t }, `Deleted #${t}.`);
     if (!ok && filtered) { state.tags.add(t); render(); }   // not deleted: still filtered by it
@@ -49,7 +49,7 @@ async function tagPanelAction(b) {
     return;
   }
   if (act === "match") {
-    const word = prompt(tr("Also tag every item whose name contains this word, including ones you buy later. Leave it empty to stop."), b.dataset.match || t);
+    const word = prompt(tr("Also tag every product whose name contains this word, including ones you buy later. Leave it empty to stop."), b.dataset.match || t);
     if (word !== null) return changeTags({ action: "match", name: t, match: word });
   }
 }
@@ -112,7 +112,7 @@ function describeUpdate(u) {
   if (u.error) return u.error;
   if (u.busy) return u.message || tr("Getting the update");
   if (u.available) return tr("Hoard {0} is available (you have {1}).", verText(u.latest.version), verText(u.current)) +
-    (u.can_install ? "" : " " + (u.how ? tr(u.how) : tr("Download it from the releases page, and install it over this one.")));
+    (u.can_install ? "" : " " + (u.how ? tr(u.how) : tr("Download it from the releases page and install it over this one.")));
   if (u.checked) return tr("Hoard {0} is the newest version.", verText(u.current)) + " " + tr("Last checked {0}.", ago(new Date(u.checked * 1000).toISOString()));
   return tr("You have Hoard {0}.", verText(u.current));
 }

@@ -273,7 +273,7 @@ ETag, date and size, in `.part-info`), and only resumes when the store says it's
   **DLL**, and **Editor**), and **Only code** lists just them. A package with none says "No scripts or DLLs". In a
   `.zip`, the same for each package in it, and for scripts and DLLs loose in it. A file with code has a **Code** mark
   in its product's details, saying what when you point at it, once Hoard has read it in the background (as it does
-  for what it needs). It's information, not a verdict: Hoard doesn't call a package safe or unsafe, and sends nothing
+  for what it needs). It's information, not a verdict: Hoard doesn't judge whether a package is safe, and sends nothing
   anywhere to be checked. Most code is what a product needs (lilToon's, Modular Avatar's); it's worth knowing what's
   there before importing, from any creator.
 - **Extract** (from 5.1.1, in **Look inside**) takes files out. Tick the files and folders you want (a folder brings

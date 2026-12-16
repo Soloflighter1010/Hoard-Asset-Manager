@@ -464,7 +464,7 @@ class InHoard(IsolatedTestCase):
             self.assertIn("works for 12 more days, until", mark(long_).get_attribute("title"))
             page.locator(f'#setView .settile[data-setopen="{over}"]').click()
             page.locator(".set-linkleft", has_text="Its link ran out on").wait_for()
-            self.assertIn("Share... makes a new one.", page.locator(".set-linkleft").inner_text())
+            self.assertIn("Choose Share... to make a new one.", page.locator(".set-linkleft").inner_text())
             browser.close()
 
     def test_blurring_is_a_setting(self):

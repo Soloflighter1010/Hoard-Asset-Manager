@@ -288,7 +288,7 @@ class Scheduler:
             with self._condition:
                 task = self._tasks[key]
                 task["running"] = False
-                task["error"] = "Background task could not finish. Retry or create a diagnostic report." if failed else ""
+                task["error"] = "A background task couldn't finish. Try again, or create a support report." if failed else ""
                 if self._closed or task["stopped"]:
                     task["status"] = "waiting"
                 elif task["rerun"] or isinstance(again, Again) or task["every"] is not None or failed:

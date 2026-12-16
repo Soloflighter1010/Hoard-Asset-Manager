@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.12.2
+
+- **Plainer words** in the window's dialogs and notices: importing a set, taking a product out of a project (which
+  now says it removes the files, plus any folders left empty), what a package's code is and whose, a tool left out
+  of an import because the project already has it, and a catalog sealed on another computer. Nothing else changed.
+
 ## 0.12.1
 
 - **A Local product's page in its credits** (Hoard's issue #416). Hoard 5.2 beta 13 lets a Local product have its

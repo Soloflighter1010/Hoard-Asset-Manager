@@ -613,7 +613,7 @@ class Page(IsolatedTestCase):
             page.locator(".selmenu [role=menuitem]").first.click()   # a set made of what's selected
             page.fill("dialog[open] #askName", "Rusk, winter")
             page.locator("dialog[open] button", has_text="OK").click()
-            page.get_by_text("Made the set Rusk, winter, with 2 products in it.").wait_for()
+            page.get_by_text("Created the set Rusk, winter with 2 products in it.").wait_for()
             page.click("#bulkActs [data-group='Sets']")
             self.assertEqual(page.locator(".selmenu [role=menuitem]").all_inner_texts(),
                              ["New set from these...", "Add to Rusk, winter"])
@@ -889,7 +889,7 @@ class Tab(IsolatedTestCase):
             page.keyboard.press("Enter")
             failed = page.locator(".hoard-progress section.error")
             failed.wait_for()
-            self.assertIn("That set code is damaged, or cut short", failed.inner_text())
+            self.assertIn("That set code is damaged or cut short", failed.inner_text())
             self.assertEqual(failed.get_attribute("role"), "alert")
             self.assertEqual(errors, [])
             browser.close()
@@ -1059,7 +1059,7 @@ class Tab(IsolatedTestCase):
             dlg.locator("button[value=yes]").click()
             page.fill("dialog[open] #askName", "Mixed")
             page.keyboard.press("Enter")
-            page.get_by_text("Made the set Mixed, with 4 products in it.").wait_for()
+            page.get_by_text("Created the set Mixed with 4 products in it.").wait_for()
             self.assertEqual(errors, [])
             browser.close()
         [s] = sets.SetStore().load()["sets"]
@@ -1099,7 +1099,7 @@ class Tab(IsolatedTestCase):
             page.get_by_role("menuitem", name="New set from these...").click()
             page.fill("dialog[open] #askName", "Rusk, winter")
             page.keyboard.press("Enter")
-            page.get_by_text("Made the set Rusk, winter, with 2 products in it.").wait_for()
+            page.get_by_text("Created the set Rusk, winter with 2 products in it.").wait_for()
             page.keyboard.press("Escape")
             # the Sets tab, beside the stores: each set a big tile; opened, a folder of its products
             page.click('#storeSeg [data-store="Sets"]')
@@ -1189,7 +1189,7 @@ class Tab(IsolatedTestCase):
             page.click('#storeSeg [data-store="Sets"]')
             page.locator("#setView .settile", has_text="Rusk, winter").click(button="right")
             self.assertEqual(page.locator(".selmenu [role=menuitem]").all_inner_texts(),
-                             ["Open", "Share...", "Download the 1 not downloaded", "New project with this set...", "Choose a picture...", "Rename", "Delete"])
+                             ["Open", "Share...", "Download the 1 not yet downloaded", "New project with this set...", "Choose a picture...", "Rename", "Delete"])
             page.keyboard.press("Escape")
             page.locator("#setView .settile", has_text="Fox outfit").click(modifiers=["Control"])
             self.assertEqual(page.locator("#bulkCount").inner_text(), "2 selected")

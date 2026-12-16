@@ -639,7 +639,7 @@ class TakingOut(Temp):
         with mock.patch.object(UnityProject, "unity_running", return_value=False):
             said = projects._take_out(str(path), "booth:hoodie", backup_first=True, changed_too=False)
         self.assertIn("Took Hoodie out of Project: 2 files deleted.", said)
-        self.assertIn("Its packages stay (com.kitsu.shader)", said)
+        self.assertIn("Its packages (com.kitsu.shader) stay.", said)
         self.assertEqual(len(list((self.tmp / "Backups").glob("Project-*.zip"))), 1, "backed up first")
         self.assertEqual(listing.load_state()["projects"][listing._key(str(path))]["preloaded"], [])
         log = _json.loads(path.joinpath(*imports.LOG_FILE).read_text("utf-8"))["imports"]
