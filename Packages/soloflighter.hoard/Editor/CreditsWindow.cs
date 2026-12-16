@@ -128,7 +128,7 @@ namespace SoloFlighter.Hoard.Editor
             wantsMouseMove = true;
             if (source == null)
             {
-                Note("Open Hoard (Hoard › Open Hoard): the credits list is made from what it finds in this project.");
+                Note("Open Hoard (Hoard › Open Hoard). The credits list is made from what it finds in this project.");
                 if (Look.LayoutButton("Open Hoard", Look.Kind.Primary)) { HoardWindow.Open(); Refresh(); }
                 return;
             }

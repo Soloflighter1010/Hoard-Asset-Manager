@@ -164,7 +164,7 @@ namespace SoloFlighter.Hoard
             return all;
         }
 
-        /// <summary>What the window says: "lilToon 1.7.3 in Rusk.unitypackage was left out: this project has
+        /// <summary>What the window says: "lilToon 1.7.3 in Rusk.unitypackage was left out because this project already has
         /// 1.10.3.", one line for each.</summary>
         public static string Words(List<BundledTool> left, string package)
         {
@@ -173,12 +173,12 @@ namespace SoloFlighter.Hoard
             {
                 int c;
                 bool same = TryCompare(t.InProject, t.Version, out c) && c == 0;
-                string line = t.Name + " " + t.Version + " in " + package + " was left out: this project has " + (same ? "it already." : t.InProject + ".");
+                string line = t.Name + " " + t.Version + " in " + package + " was left out because this project already has " + (same ? "it." : t.InProject + ".");
                 if (t.Kept.Count > 0)   // a creator's own files in its folder came in all the same: said, so none goes unseen
                 {
                     var names = t.Kept.GetRange(0, Math.Min(3, t.Kept.Count)).ConvertAll(p => p.Substring(Math.Min(p.Length, t.Folder.Length + 1)));
-                    line += " " + (t.Kept.Count == 1 ? "1 file in its folder that this project hasn't got came in with the product: "
-                                                       : t.Kept.Count + " files in its folder that this project hasn't got came in with the product: ") +
+                    line += " " + (t.Kept.Count == 1 ? "1 file from its folder that this project didn't have came in with the product: "
+                                                       : t.Kept.Count + " files from its folder that this project didn't have came in with the product: ") +
                             string.Join(", ", names.ToArray()) + (t.Kept.Count > 3 ? " and " + (t.Kept.Count - 3) + " more." : ".");
                 }
                 lines.Add(line);

@@ -650,7 +650,7 @@ class LookInsidePage(IsolatedTestCase):
         said = win.locator(".code-sum")
         said.wait_for()
         for words in ("Code that Unity runs once it's imported: 4 scripts and 3 DLLs or plugins.", "4 of them run in the editor.",
-                      "1 from tools Hoard knows: Modular Avatar.", "doesn't call a package safe or unsafe"):
+                      "1 from tools Hoard knows: Modular Avatar.", "doesn't judge whether a package is safe"):
             self.assertIn(words, said.inner_text())
         win.locator("[data-only-code]").click()
         found = win.locator(".found li")

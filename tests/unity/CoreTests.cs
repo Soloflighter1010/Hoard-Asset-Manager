@@ -335,12 +335,12 @@ public static class CoreTests
         poi.InProject = "9.1.0";
         var left = BundledTools.LeftOut(found);
         Check("left out: only what the project has newer", left.Count == 1 && left[0] == lil);
-        Check("left out: said", BundledTools.Words(left, "Rusk.unitypackage") == "lilToon 1.7.3 in Rusk.unitypackage was left out: this project has 1.10.3.",
+        Check("left out: said", BundledTools.Words(left, "Rusk.unitypackage") == "lilToon 1.7.3 in Rusk.unitypackage was left out because this project already has 1.10.3.",
               BundledTools.Words(left, "Rusk.unitypackage"));
         poi.InProject = "9.2.0";
         Check("left out: the same version, said", BundledTools.Words(BundledTools.LeftOut(found), "Rusk.unitypackage") ==
-              "Poiyomi Toon 9.2.0 in Rusk.unitypackage was left out: this project has it already.\n" +
-              "lilToon 1.7.3 in Rusk.unitypackage was left out: this project has 1.10.3.", BundledTools.Words(BundledTools.LeftOut(found), "Rusk.unitypackage"));
+              "Poiyomi Toon 9.2.0 in Rusk.unitypackage was left out because this project already has it.\n" +
+              "lilToon 1.7.3 in Rusk.unitypackage was left out because this project already has 1.10.3.", BundledTools.Words(BundledTools.LeftOut(found), "Rusk.unitypackage"));
 
         // taking a product out leaves a tool's own folder (one with its package.json), wherever it is
         var files = new Dictionary<string, byte[]>
@@ -388,7 +388,7 @@ public static class CoreTests
         Check("divide: a creator's own files come in, said", string.Join(",", mixedTool.Kept.ToArray()) ==
               "Assets/lilToon/Presets/Rusk.asset,Assets/lilToon/Rusk Extras/Body.mat", string.Join(",", mixedTool.Kept.ToArray()));
         Check("divide: and named in what the window says", BundledTools.Words(new List<BundledTool> { mixedTool }, "Rusk.unitypackage") ==
-              "lilToon 1.7.3 in Rusk.unitypackage was left out: this project has 1.10.3. 2 files in its folder that this project hasn't got " +
+              "lilToon 1.7.3 in Rusk.unitypackage was left out because this project already has 1.10.3. 2 files from its folder that this project didn't have " +
               "came in with the product: Presets/Rusk.asset, Rusk Extras/Body.mat.", BundledTools.Words(new List<BundledTool> { mixedTool }, "Rusk.unitypackage"));
         var lonely = new BundledTool { Name = "lilToon", Version = "1.7.3", InProject = "1.7.3", Folder = "Assets/lilToon", Guids = new List<string>(mixed.Keys) };
         BundledTools.Divide(lonely, mixed, mixedFiles, g => false);   // a project with lilToon through the VCC: none of these GUIDs in Assets
@@ -396,7 +396,7 @@ public static class CoreTests
               lonely.Guids.Contains("66666666666666666666666666666664") && !lonely.Guids.Contains("66666666666666666666666666666661")
               && !lonely.Guids.Contains("66666666666666666666666666666665") && lonely.Guids.Contains("66666666666666666666666666666662"),
               string.Join(",", lonely.Guids.ToArray()));
-        Check("divide: what the project hasn't got that isn't code comes in, each said", lonely.Kept.Count == 3 && BundledTools.Words(new List<BundledTool> { lonely }, "R.unitypackage").Contains("3 files in its folder"),
+        Check("divide: what the project hasn't got that isn't code comes in, each said", lonely.Kept.Count == 3 && BundledTools.Words(new List<BundledTool> { lonely }, "R.unitypackage").Contains("3 files from its folder"),
               string.Join(",", lonely.Kept.ToArray()));
 
         // reading and copying say how far they've got, and stop when asked
@@ -595,8 +595,8 @@ public static class CoreTests
         var itch = cat.Assets.Find(a => a.Name == "Paw Suit");
         Check("the code its packages hold (Hoard's issue #303)", itch != null && itch.Code != null && itch.Code.Scripts == 3
               && itch.Code.Words("Paw Suit") == "Paw Suit's packages have code that Unity runs once it's imported: 3 scripts and 1 DLL or plugin " +
-                 "(2 of them run in the editor). Some of it is lilToon's. The rest goes in Assets/Kitsu/Scripts, Assets/Kitsu/Editor. " +
-                 "Hoard says what's there; it doesn't call it safe or unsafe.", itch == null || itch.Code == null ? "none" : itch.Code.Words("Paw Suit"));
+                 "(2 of them run in the editor). Some of it belongs to lilToon. The rest goes in Assets/Kitsu/Scripts, Assets/Kitsu/Editor. " +
+                 "Hoard only says what's there. It doesn't judge whether it's safe.", itch == null || itch.Code == null ? "none" : itch.Code.Words("Paw Suit"));
         Check("code that breaks a promise is left out, not the product", cat.Assets.Find(a => a.Name == "Linked Away") != null
               && cat.Assets.Find(a => a.Name == "Linked Away").Code == null && cat.Assets.Find(a => a.Name == "Rusk Avatar Base").Code == null);
         Check("an itch.io asset, with its link", itch != null && itch.Store == "Itch" && itch.Url == "https://kitsu.itch.io/paw-suit"
