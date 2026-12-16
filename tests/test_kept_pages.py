@@ -275,6 +275,15 @@ class WhenAReadFails(IsolatedTestCase):
         self.refresh(signed_out)
         self.assertEqual(self.kept, [])
 
+    def test_not_payhips_sign_in_loop(self):
+        """Issue #542: a shop's page going round Payhip's sign-in check is a sign-in to do; opening it again to keep
+        its layout would only go round again."""
+        def loops(ctx, cfg, progress):
+            raise library.PayhipSignInLoop(library.PAYHIP_SIGN_IN_LOOP, "ERR_TOO_MANY_REDIRECTS")
+        self.refresh(loops)
+        self.assertEqual(self.kept, [])
+        self.assertIn("Sign in to Payhip itself", self.lib.data["stores"]["booth"]["error"])
+
     def test_a_force_stopped_task_just_says_stopped(self):
         """What Force stop ends fails with "Connection closed" or the like: the task says it was stopped, never that."""
         self.job._forced = True

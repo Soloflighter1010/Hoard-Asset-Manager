@@ -1,4 +1,4 @@
-<!-- Translated from Where-Hoard-Keeps-Things (English 551ace2adcd1). When the English page changes: python3 scripts/wiki_translations.py --diff -->
+<!-- Translated from Where-Hoard-Keeps-Things (English 5d13982be6b8). When the English page changes: python3 scripts/wiki_translations.py --diff -->
 <p><sub><a href="Where-Hoard-Keeps-Things">English</a> · <a href="Hoardの保存場所">日本語</a> · <b>한국어</b> · AI의 도움을 받아 영어판에서 번역한 페이지예요. 영어판과 내용이 다르면 영어판이 맞는 정보예요. 이상한 번역을 찾으면 <a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=translation.yml">번역 수정</a>으로 알려 주세요.</sub></p>
 
 Hoard가 보관하는 것은 두 가지로 나뉘어요. 내가 고른 폴더에 있는 다운로드와, 그 밖의 모든 것을 담은 내 사용자 계정 전용의 비공개 앱 데이터 폴더예요.
@@ -50,7 +50,7 @@ Linux Flatpak도 `~/.local/share/Hoard`를 써요(`~/.var/app` 아래의 자기 
 | `sync.json` | 마지막 동기화를 시작한 때 |
 | `job-queue.json` | 작업에서 차례를 기다리는 작업(5.2). Hoard를 닫았다가 다시 열어도 시작되게 해요. 삭제나 꺼내기, 로그인이나 로그아웃, 라이브러리 이동, 프로젝트 변경을 하는 작업은 다시 시작되지 않아요. 작업에 그렇게 표시되니 다시 요청해 주세요 |
 | `scheduler.json` | 다시 시작해도 이어지는 Hoard의 백그라운드 작업(5.2). 일시 정지한 것, 어디까지 했는지, 다음에 언제 실행할지 |
-| `store-health.json` | 스토어마다 최근 상황(5.2). 마지막으로 읽거나 다운로드한 때, 잘됐는지, 안 됐다면 어떤 종류의 문제였는지(메시지, 상품, 주소는 기록하지 않아요). **스토어**에 **문제 보고**와 함께 나와요. [스토어](스토어)를 보세요 |
+| `store-health.json` | 스토어마다 최근 상황(5.2). 마지막으로 읽거나 다운로드한 때, 잘됐는지, 안 됐다면 어떤 종류의 문제였는지와 오류 자체의 이름(메시지, 상품, 주소는 기록하지 않아요). **스토어**에 **문제 보고**와 함께 나와요. [스토어](스토어)를 보세요 |
 | `routine.json` | 정기 점검을 마지막으로 실행한 때(다음이 언제인지 알기 위해)와, 찾은 것 중 아직 보지 않은 것의 수 |
 | `update.json` | Hoard가 마지막으로 업데이트를 확인한 때와, 찾은 가장 새 버전 |
 | `updates/` | 업데이트하는 동안 다운로드하고 확인한 새 버전의 설치 프로그램. 업데이트가 설치되면 지워요 |

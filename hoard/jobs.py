@@ -1623,7 +1623,8 @@ class Jobs:
                         if not self._forced:   # (its browser was closed by Force stop: not the store's fault)
                             self.lib.set_error(store, unreachable_message(store, error=e) if is_network_error(e)
                                                else f"Couldn't read the library: {plain_error(e)}")
-                            if not is_network_error(e):
+                            from .stores import health
+                            if health.classify(e) == "layout":   # (not the network, nor Payhip's sign-in loop)
                                 self._keep_store_page(ctx, store, "layout", e)
                 finally:
                     if ctx:
