@@ -71,16 +71,16 @@ class Adapter:
         one that can't be kept (a full disk, say) never costs the read its result, nor hides the store's own error."""
         from . import health
 
-        def note(problem: str) -> None:
+        def note(problem: str, error: BaseException | None = None) -> None:
             """Keep how this operation went: a note that can't be kept is said in the log, never raised."""
             try:
-                health.record(self.key, operation, problem)
+                health.record(self.key, operation, problem, error)
             except Exception as e:  # noqa: BLE001 (a note, never the read)
                 print(f"Couldn't note how {self.label} went: {type(e).__name__}", flush=True)
         try:
             result = function(*args)
         except Exception as error:
-            note(health.classify(error))
+            note(health.classify(error), error)
             raise
         note(result_problem(result) if result_problem else "")
         return result
@@ -114,7 +114,7 @@ class Adapter:
         try:
             getattr(dl, "sync_" + self.key)(cfg, root, args, report)
         except Exception as error:
-            health.record(self.key, operation, health.classify(error))
+            health.record(self.key, operation, health.classify(error), error)
             raise
         health.record(self.key, operation, "partial" if len(report.failed) > failed else "")
 

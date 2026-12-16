@@ -35,16 +35,22 @@ account data only. See their README for how to capture a layout change.
 ## Health and reporting
 
 The private SQLite document `store-health.json` keeps each operation's last
-attempt, last success and fixed failure category. A failed attempt preserves
-the previous successful timestamp. Partial downloads do not claim success;
-cancellation does not count as a store failure.
+attempt, last success and fixed failure category. With a failure, it also keeps
+the error's kind: its class name (`TimeoutError`, `PayhipSignInLoop`) and the
+browser's own error code when there is one (`ERR_TOO_MANY_REDIRECTS`), each
+checked to be a plain name. A failed attempt preserves the previous successful
+timestamp. Partial downloads do not claim success; cancellation does not count
+as a store failure. An error class can name its category itself
+(`health_problem`): Payhip's sign-in loop is `signin`, not `layout`.
 
 Stores shows this state and provides a **Report a problem** link. The prefilled
-GitHub issue contains only Hoard's version, the store, the operation and a
-fixed failure code. Exception messages, purchase names, local paths, addresses,
-cookies and download tokens are never copied into that report. The user can
-review and add a description before submitting it. Hoard does not submit the
-issue itself.
+GitHub issue contains only Hoard's version, the store, the operation, a fixed
+failure code and the error's kind, then asks for the support report that
+**Create report** makes beside the store's message (issue #542: `layout` alone
+could not be acted on). Exception messages, purchase names, local paths,
+addresses, cookies and download tokens are never copied into that report. The
+user can review and add a description before submitting it. Hoard does not
+submit the issue itself.
 
 ## What each store is read for
 
