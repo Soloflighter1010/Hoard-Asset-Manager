@@ -261,7 +261,7 @@ function updateSection(a) {
     return `<p class="sub retired-note">${esc(tr("Hoard no longer checks {0} for updates or downloads its files. Download a newer version on {0} in your own browser, and add its files to Local.", storeName(a.store)))}</p>`;
   if (!canDownload(a)) return "";
   if (!hasUpdate(a)) return `<div class="update"><button class="ghost sm" data-act="check-one">Check for updates</button>` +
-    `<span class="muted">Reads ${storeName(a.store)} for this one, without downloading anything.</span></div>` +
+    `<span class="muted">Checks ${storeName(a.store)} for this product, without downloading anything.</span></div>` +
     `<div class="update"><button class="ghost sm" data-act="more">${esc(tr("Download more of it..."))}</button>` +
     `<span class="muted">${esc(tr("Its files you haven't downloaded, to choose from."))}</span></div>`;
   return `<div class="update"><strong>Update available</strong><ul>${a.update.map(f =>
@@ -805,8 +805,8 @@ function showDetail(a, focus = true) {
       `<button class="ghost" data-act="edit-copy">Make an editable copy</button>` +
       (isLocal(a) ? "" : `<button class="ghost" data-act="delete-files">Delete downloaded files</button>`) + `</div>` +
       (isLocal(a) ? localSection(a)
-        : `<p class="sub">Want to change a texture or a file? Make an editable copy and change that: Hoard checks the files
-        here, and replaces one that was changed.</p>`) +
+        : `<p class="sub">Want to change a texture or another file? Make an editable copy and change that instead. Hoard
+        checks the files here and puts back any that were changed.</p>`) +
     `<h3>Files<span class="muted">${a.files.length} ${a.files.length === 1 ? "file" : "files"}, ${fmtSize(a.size)}</span></h3>` +
     `<ul class="files">${a.files.map(f => `<li class="${f.missing ? "miss" : ""}"><span class="fn">${esc(f.path)}${f.code ? ` <span class="codemark" ` +
       `title="${esc(codeWords(f.code, f.code.loose).join(" "))}">${esc(tr("Code"))}</span>` : ""}</span>` +
@@ -2070,7 +2070,7 @@ viewListen("downloads", document, "drop", e => {
   const files = [...e.dataTransfer.files], pages = files.some(f => /\.(mhtml|mht|html|htm)$/i.test(f.name));
   const folders = [...e.dataTransfer.items].some(i => i.webkitGetAsEntry && (i.webkitGetAsEntry() || {}).isDirectory);
   importSetFiles(files, pages ? tr("Saved store pages are imported in the Library: drop them there.")
-                       : folders ? tr("To add a folder of your own, choose Add your own in Local, and choose the folder.") : "")
+                       : folders ? tr("To add a folder of your own, choose Add your own in Local, then pick the folder.") : "")
     .then(rest => { if (!pages && !folders) dropToLocal(rest); });
 });
 viewListen("downloads", document, "keydown", e => {

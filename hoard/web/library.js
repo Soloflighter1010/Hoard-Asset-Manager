@@ -386,7 +386,7 @@ async function runJob(url, stores, all = false, more = {}) {   // more: what els
   }
   try {
     const answer = await post(url, { ...more, stores, all });
-    if (answer.queued) { toast("Queued: it starts when what's running now is done. See Tasks."); startPolling(); return; }
+    if (answer.queued) { toast("Queued. It'll start once what's running now is done. See Tasks."); startPolling(); return; }
     DATA.job = { running: true, message: url.endsWith("/login") ? "Opening a browser window" : url.endsWith("logout") ? "Signing out" : "Starting" };
     showJob(DATA.job); renderStores(); startPolling();
     if (url.endsWith("/login")) toast(`Sign in to ${label(stores[0])} in the window that opened, then close it.`);
@@ -453,7 +453,7 @@ function showDetail(a, focus = true) {
     stackNote(a) +
     `<div class="actions">${main}</div>` +
     `<p class="copy">${onDisk(a) ? `<span class="ondisk">On disk${a.update ? ", with an update" : ""}</span>`
-      : downloadable(a.store) ? `<span class="muted">Not downloaded yet. Hoard keeps the copy in your downloads folder.</span>`
+      : downloadable(a.store) ? `<span class="muted">Not downloaded yet. When it is, Hoard keeps the copy in your downloads folder.</span>`
       : retired(a.store) ? `<span class="muted">${esc(tr("Hoard no longer reads or downloads from {0}. Download it on {0} in your own browser, and add its files to Local.", store))}</span>`
       : `<span class="muted">Hoard lists what you own on ${store}, and doesn't download it: get the files on ${store}.</span>`}</p>` +
     shopNote(a) +
@@ -1395,7 +1395,7 @@ function renderViews() {
     ({ key: v, label: VIEWS[v], icon: VIEW_ICONS[v], count: n(v), checked: state.view === v, locked: v === "hidden" && !p.unlocked })));
   const bar = $("#viewBar");
   bar.hidden = state.view === "library";
-  bar.innerHTML = state.view === "archive" ? `<p>Your archive: older products set aside, out of your main library but still yours. Gumroad's archived purchases start here too.</p>`
+  bar.innerHTML = state.view === "archive" ? `<p>Your archive: older products you've set aside. They're out of your main library but still yours. Purchases you archived on Gumroad start out here too.</p>`
     : state.view === "removed" ? `<p>Removed items stay out of your library, even after a refresh. Restore them, or delete them from Hoard for good. Their downloaded files stay on disk unless you choose <b>Delete downloaded files</b>.</p>`
     : state.view === "hidden" ? `<p>Hidden items only show here, and only in this browser while it's unlocked. It's a privacy screen for Hoard, not encryption.</p>
         <button class="ghost sm" data-privacy="lock">Lock now</button><button class="ghost sm" data-privacy="change">Change PIN</button>
@@ -1434,7 +1434,7 @@ const MARK_DONE = {   // [one, many]
 // Archive, hide or remove products, or undo that (a PIN is set first, the first time anything is hidden).
 async function markItems(list, kind, on) {
   const keys = [...new Set(list.filter(Boolean).map(a => a.tag_key))];
-  if (!keys.length) { toast("Select some items first."); return; }
+  if (!keys.length) { toast("Select some products first."); return; }
   if (kind === "hidden" && on && !(DATA.privacy || {}).pin_set && !(await pinDialog("set"))) return;
   const r = await apiPost("/api/marks", { kind, keys, on });
   if (!r.ok) { toast(r.data.error || "That didn't work."); return; }
@@ -1832,7 +1832,7 @@ viewListen("library", document, "drop", e => {
   const folders = entries.some(x => x.isDirectory);
   (folders ? filesIn(entries) : Promise.resolve(files)).then(async found => {
     const pages = found.some(f => PAGE_FILE.test(f.name));
-    const rest = await importSetFiles(found, folders && !pages ? tr("To add a folder of your own, choose Add your own in Local, and choose the folder.") : "");
+    const rest = await importSetFiles(found, folders && !pages ? tr("To add a folder of your own, choose Add your own in Local, then pick the folder.") : "");
     if (pages || !found.length) importPages(rest, null);
     else if (!folders) dropToLocal(rest);
   });

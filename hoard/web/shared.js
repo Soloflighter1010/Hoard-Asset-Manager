@@ -773,7 +773,7 @@ async function changeTags(body, done) {
     const r = await api("/api/tags", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) { toast(j.error || "That tag change wasn't saved."); return false; }
-  } catch (e) { toast("That tag change wasn't saved, because the tool isn't running."); return false; }
+  } catch (e) { toast("That tag change wasn't saved because Hoard isn't running."); return false; }
   await T.reload();
   if (done) toast(done);
   return true;
@@ -798,7 +798,7 @@ function renderTagFacets(list) {
   const order = (x, y) => state.tags.has(y[0]) - state.tags.has(x[0]) || y[1] - x[1] || coll.compare(x[0], y[0]);
   const m = [...mine].sort(order), s = [...sugg].sort(order);
   $("#myTags").innerHTML = m.map(x => tagChip(x, "mine")).join("") ||
-    `<span class="none">${yours.size ? "None on these items" : "Add tags from an item's details, or select several items at once."}</span>`;
+    `<span class="none">${yours.size ? "None on these products" : "Add tags from a product's details, or select several products to tag them all at once."}</span>`;
   $("#tags").innerHTML = (state.allTags ? s : s.slice(0, 36)).map(x => tagChip(x, "sugg")).join("") ||
     `<span class="none">No suggestions here</span>`;
   const more = $("#moreTags"); more.hidden = s.length <= 36;
@@ -863,7 +863,7 @@ function tagSection(a) {
     `<button class="untag" data-act="untag" data-tag="${esc(t)}" aria-label="${esc(tr("Remove the tag {0}", t))}">×</button></span>`).join("");
   const sugg = a.suggested.filter(t => !fromStore.has(t)).map(chip).join("");
   return typeSection(a) + `<h3>Tags</h3><div class="chips">${mine || '<span class="none">No tags yet</span>'}</div>` +
-    (sugg ? `<p class="sub">Suggested for this item</p><div class="chips">${sugg}</div>` : "") +
+    (sugg ? `<p class="sub">Suggested for this product</p><div class="chips">${sugg}</div>` : "") +
     (theirs ? `<p class="sub">${esc(tr("Its creator's tags on {0}", STORE_NAMES[String(a.store).toLowerCase()] || a.store))}</p><div class="chips">${theirs}</div>` : "") +
     `<div class="tagadd"><input id="tagInput" list="tagList" maxlength="40" placeholder="Add a tag" aria-label="Add a tag">` +
     `<button class="ghost sm" data-act="addtyped">Add</button></div>` +
@@ -1015,7 +1015,7 @@ function runAction(item) {
   closeSelMenu();
   if (item.free) return item.run();   // (one that isn't about the chosen products: a project's own, say)
   const chosen = chosenItems();
-  if (!chosen.length) { toast("Select some items first."); return; }
+  if (!chosen.length) { toast("Select some products first."); return; }
   item.run(chosen);
 }
 let selMenu = null;   // {el, from, since, free}: the open menu
@@ -1378,7 +1378,7 @@ function wireBar() {
 }
 async function bulkTag(mode) {   // a tag to add to, or take off, what's selected
   const chosen = chosenItems();
-  if (!chosen.length) { toast("Select some items first."); return; }
+  if (!chosen.length) { toast("Select some products first."); return; }
   const on = new Map();   // (taking one off: the tags they have, and how many of them have each)
   if (mode === "remove") for (const a of chosen) for (const x of a.tags || []) on.set(x, (on.get(x) || 0) + 1);
   const suggest = mode === "add" ? ((DATA.tagset || {}).tags || []).map(x => ({ name: x.name, count: x.count }))
@@ -1406,7 +1406,7 @@ function ADULT_ACTIONS() {
 // Keep your word for these products: for adults ("adult") or not ("not_adult").
 async function markAdult(list, kind) {
   const keys = [...new Set(list.filter(a => a && a.tag_key).map(a => a.tag_key))];
-  if (!keys.length) { toast("Select some items first."); return; }
+  if (!keys.length) { toast("Select some products first."); return; }
   if (!(await adultMarked(keys, kind))) return;   // (said no to: they stay chosen, to try again)
   sel.ids.clear(); T.render();   // (done with them, as with Archive and Hide)
   const one = keys.length === 1;
@@ -1814,7 +1814,7 @@ function renderTagPanel() {
     `<span class="tbtns">${btn("rename", x.name, "Rename")}` +
     `${btn("match", x.name, x.match ? "Change match" : "Match names", `data-match="${esc(x.match || "")}"`)}` +
     `${btn("delete", x.name, "Delete", `data-count="${x.count}"`)}</span></li>`).join("") ||
-    `<li class="none">No tags yet. Create one above, keep a suggestion below, or add one from an item's details.</li>`;
+    `<li class="none">No tags yet. Create one above, keep one of the suggestions below, or add one from a product's details.</li>`;
   $("#suggRows").innerHTML = ts.suggestions.slice(0, 60).map(x => `<li><span class="tname">${esc(x.name)}</span>` +
     `<span class="tmeta">${esc(tr(x.count === 1 ? "in 1 name" : "in {0} names", x.count))}</span>` +
     `<span class="tbtns">${btn("keep", x.name, "Keep")}${btn("hide", x.name, "Hide")}</span></li>`).join("") ||
@@ -2336,7 +2336,7 @@ function openSupportReport(context = {}) {
   if (!d) return;
   SUPPORT_CONTEXT = context || {};
   $("#supportResult").hidden = true;
-  $("#supportStatus").textContent = "The report is built locally and sanitized before it is saved.";
+  $("#supportStatus").textContent = "The report is made on this computer, and personal details are removed before it's saved.";
   $("#supportCreate").disabled = false;
   $("#supportNotes").value = "";
   if (d.showModal) d.showModal();
@@ -2670,7 +2670,7 @@ function markBrand() {
   if (!b) return;
   const on = !!(UPDATE && UPDATE.available);
   b.classList.toggle("has-update", on);
-  if (on) b.title = `Hoard ${verText(UPDATE.latest.version)} is ready: choose to update`; else b.removeAttribute("title");
+  if (on) b.title = `Hoard ${verText(UPDATE.latest.version)} is ready to install`; else b.removeAttribute("title");
   b.querySelector("svg").setAttribute("aria-label", on ? `Hoard: version ${verText(UPDATE.latest.version)} is ready to install` : "Hoard");
 }
 // Check for a new version of Hoard now.
@@ -3514,7 +3514,7 @@ function renderTasks(t) {
     (t.queue.length
       ? `<ol class="tasklist">${t.queue.map(q => `<li class="task"><span>${esc(q.label)}</span>` +
           `<button class="untag" data-task="remove" data-id="${esc(q.id)}" aria-label="Take ${esc(q.label)} off the queue">×</button></li>`).join("")}</ol>`
-      : `<p class="none">Nothing is waiting. What you start while something runs waits here for its turn.</p>`) +
+      : `<p class="none">Nothing is waiting. Anything you start while something else is running waits here for its turn.</p>`) +
     `<h3>Finished${t.history.length ? `<button class="linkish" data-task="clear-history">Clear</button>` : ""}</h3>` +
     (t.history.length ? t.history.map(h =>
       `<details class="task done-${esc(h.outcome)}" data-id="${esc(h.id)}"${open.has(h.id) ? " open" : ""}>` +
@@ -3706,7 +3706,7 @@ const PJ = { view: "list", data: null, project: null, find: "", form: null, asse
 const PJ_KINDS = { 0: "Unknown", 1: "Legacy SDK2", 2: "Legacy Worlds", 3: "Legacy Avatars", 4: "UPM Worlds", 5: "UPM Avatars",
   6: "UPM Starter", 7: "Worlds", 8: "Avatars", 9: "VPM Starter" };
 const PJ_WHY = { requested: "Removed", legacy: "Replaced by a newer package", unused: "Nothing uses it any more" };
-const PROJECT_STATUS = { yes: "In the project", partly: "Partly in the project", imported: "Imported, not found now" };
+const PROJECT_STATUS = { yes: "In the project", partly: "Partly in the project", imported: "Imported, but not found now" };
 const CREDIT_STYLES = { List: "List", Markdown: "Markdown", ByCreator: "By creator" };
 // A project's kind, in words.
 const pjKind = n => tr(PJ_KINDS[n] || "Unknown");
@@ -5311,7 +5311,7 @@ async function pjAct(b) {
   }
   if (act === "forgetreport") {
     const name = (row.querySelector("b") || {}).textContent || "";
-    if (!await ask(tr("Forget {0}? It comes back next time you open it in Unity with Hoard's window.", name), tr("Forget"))) return;
+    if (!await ask(tr("Forget {0}? It'll come back the next time you open it in Unity with Hoard's window open.", name), tr("Forget"))) return;
     await apiPost("/api/projects/forget", { id: row.dataset.report });
     return loadProjects();
   }
@@ -7133,8 +7133,9 @@ function wireTasks() {
       if (!r.ok) toast(r.data.error || "Hoard didn't answer. Try again."); else if (!r.data.ok) toast("That job can't be stopped part-way.");
     }
     else if (act === "force") {   // any task, now: its store browser or sign-in window is closed at once
-      if (!await ask("Force stop this task now? Hoard closes its store browser or sign-in window straight away. What " +
-                     "finished is kept, and a file part way through resumes next time where it can.", "Force stop", true)) return;
+      if (!await ask("Force stop this task now? Hoard closes its store browser or sign-in window straight away. Anything " +
+                     "that finished is kept, and a half-downloaded file picks up where it left off next time, where possible.",
+                     "Force stop", true)) return;
       const r = await apiPost("/api/force-stop", { lane: b.dataset.lane || "" });
       if (!r.ok) toast(r.data.error || "Hoard didn't answer. Try again."); else if (!r.data.ok) toast("Nothing is running.");
     }
@@ -7162,7 +7163,7 @@ async function askClose() {
   const lanes = [st.job || {}, st.project_job || {}], on = lanes.filter(j => j.running);   // (and a project's task)
   const waiting = lanes.reduce((n, j) => n + (j.queue || []).length, 0);
   $("#closeWhat").textContent = (on.length ? `${on.map(j => j.job_label || "A job").join(" and ")} ${on.length === 1 ? "is" : "are"} running` : "Nothing is running")
-    + (waiting ? `, and ${waiting} more ${waiting === 1 ? "is" : "are"} waiting their turn.` : ".");
+    + (waiting ? `, and ${waiting} more ${waiting === 1 ? "is waiting its turn" : "are waiting their turn"}.` : ".");
   $("#closeChoices").hidden = false;
   d.querySelector('[data-close="wait"]').hidden = false;
   d.querySelector('[data-close="background"]').hidden = !DATA.can_background;
@@ -7191,7 +7192,7 @@ function wireClose() {
     if (!r.ok) { toast(r.data.error || "That didn't work."); return; }
     if (how === "background") { d.close(); return; }
     if (how === "wait") {   // only Close now is left, for when stopping takes too long
-      $("#closeWhat").textContent = "Stopping what's running. Hoard closes as soon as it has.";
+      $("#closeWhat").textContent = "Stopping what's running. Hoard will close as soon as it's done.";
       d.querySelector('[data-close="wait"]').hidden = d.querySelector('[data-close="background"]').hidden = true;
       return;
     }
@@ -7215,7 +7216,7 @@ async function afterQueuedJob(r, task, reload) {
   }
 }
 function queuedToast(r) {   // a job started while another runs waits its turn
-  if (r && r.data && r.data.queued) { toast("Queued: it starts when what's running now is done. See Tasks."); return true; }
+  if (r && r.data && r.data.queued) { toast("Queued. It'll start once what's running now is done. See Tasks."); return true; }
   return false;
 }
 
