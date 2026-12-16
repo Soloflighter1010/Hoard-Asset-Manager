@@ -4162,7 +4162,7 @@ function pjProject() {
     git: () => pjGitHTML(p) };   // (issues #296 to #299)
   return pjBack() + `<h3 class="pj-h" translate="no">${esc(p.name)}</h3><p class="meta" translate="no">${esc(p.path)}</p>` +
     `<p class="pj-facts">${pjChips(p)}</p>` +
-    (p.open_in_unity ? `<p class="pj-warn">${esc(tr("Unity has this project open. Close it before changing packages, so nothing it has open is replaced under it."))}</p>` : "") +
+    (p.open_in_unity ? `<p class="pj-warn">${esc(tr("Unity has this project open. Close it before changing packages, so nothing it's using gets replaced underneath it."))}</p>` : "") +
     `<div class="row">${unity}<button class="ghost sm" data-pj="folder">${esc(tr("Open folder"))}</button>` +
     `<button class="ghost sm" data-pj="backup">${esc(tr("Back up"))}</button>` +
     `<button class="ghost sm" data-pj="forget">${esc(tr("Take off the list"))}</button>` +
@@ -4187,7 +4187,7 @@ async function pjLoadPkgs(unityVersion) {
 function pjAddList(unityVersion, have) {
   const k = PJ.pkgs;
   if (!k || k.for !== pjPkgKey(unityVersion)) { pjLoadPkgs(unityVersion); return `<p class="none">${esc(tr("Reading the packages..."))}</p>`; }
-  if (!k.list.length) return `<p class="none">${esc(tr("No packages yet: refresh the repositories first (Repositories, Refresh them all)."))}</p>`;
+  if (!k.list.length) return `<p class="none">${esc(tr("No packages yet. Refresh the repositories first (Repositories, Refresh them all)."))}</p>`;
   const chosen = PJ.pick.size;
   // issue #375: the packages your projects ask for most, first, in a group of their own (each once: not in its
   // repository's group too); not those a project has already, nor VRChat's own that its template gives it
@@ -4387,7 +4387,7 @@ function pjNew() {
       `<option value="${esc(x.id)}"${x.id === t.id ? " selected" : ""}>${esc(tr(x.name))}</option>`).join("")}</select></div>` +
     `<div class="pj-field"><label for="pjUnity">${esc(tr("Unity"))}</label><select id="pjUnity">${(t.unity || []).map(u =>
       `<option value="${esc(u)}"${u === f.unity ? " selected" : ""} translate="no">${esc(u)}${installed.has(u) ? "" : " ✕"}</option>`).join("")}</select></div>` +
-    `<p class="hint">${esc(tr("✕: not installed here. The project is made either way; install that Unity with Unity Hub to open it."))}</p>` +
+    `<p class="hint">${esc(tr("✕: not installed here. The project is created either way. To open it, install that version of Unity with Unity Hub."))}</p>` +
     `<h4>${esc(tr("Packages"))}</h4><div class="pj-chips">${Object.entries(f.packages).map(([n, v]) =>
       `<button class="pill" data-pj="unpkg" data-name="${esc(n)}" title="${esc(tr("Leave out"))}"><span translate="no">${esc(n === (d.hoard_for_unity || {}).package ? "Hoard for Unity" : n)}</span> <b translate="no">${esc(v)}</b><span aria-hidden="true">×</span></button>`).join("") ||
       `<span class="muted">${esc(tr("Only the template's own."))}</span>`}</div>` +
@@ -4463,7 +4463,7 @@ function pjSettings() {
   return pjTabs() +
     `<h4>${esc(tr("Unity editors"))}</h4>` + (eds.length ? `<ul class="pj-pre">${eds.map(e => `<li translate="no"><b>Unity ${esc(e.version)}</b> <span class="muted">${esc(e.path)}</span></li>`).join("")}</ul>`
       : `<p class="none">${esc(tr("No Unity found. Install Unity with Unity Hub (the VRChat SDK's own version is 2022.3.22f1)."))}</p>`) +
-    `<p class="hint">${esc(tr("Found the way ALCOM finds them: those Unity Hub installed or was told about."))}</p>` +
+    `<p class="hint">${esc(tr("Found the same way ALCOM finds them: the ones Unity Hub installed or knows about."))}</p>` +
     `<h4>${esc(tr("Folders"))}</h4>` +
     `<div class="pj-field"><label for="pjProjectsFolder">${esc(tr("New projects go in"))}</label><input id="pjProjectsFolder" value="${esc(s.projects_folder)}" translate="no"></div>` +
     `<div class="pj-field"><label for="pjBackupsFolder">${esc(tr("Backups go in"))}</label><input id="pjBackupsFolder" value="${esc(s.backups_folder)}" translate="no"></div>` +
@@ -4676,7 +4676,7 @@ async function pjChooseVersion(name, label, current, unityVersion) {
   const list = await pjVersions(name, unityVersion, current);
   if (!list.some(v => v.version !== current)) { toast(tr("No other version of {0} works with this project's Unity.", label)); return ""; }
   const res = await askForm({ cls: "pj-dlg", width: "wide", icon: "package", title: label, detail: name, nameTitle: true, keep: [name], ok: tr("Use this version"),
-    blocks: [{ type: "text", tone: "hint", text: tr("Choose the version to install. An older one replaces the one it has, and the packages it needs change to match.") },
+    blocks: [{ type: "text", tone: "hint", text: tr("Choose the version to install. An older version replaces the current one, and the packages it needs change to match.") },
              { type: "radios", id: "pjVer", cls: "pj-picklist pj-vers", label: tr("Versions"), value: current,
                find: list.length > 12 ? tr("Find a version") : "", findId: "pjVerFind",
                items: list.map(v => ({ value: v.version, label: v.version, tags: [v.version === current && { text: tr("Installed now") },
@@ -4760,7 +4760,7 @@ async function pjChooseContents(product) {
   const kindOf = c => [tr(c.kind === "unitypackage" ? "Unity package" : "VPM package"), c.size && sizeText(c.size), c.member && c.file].filter(Boolean).join(" · ");
   const res = await askForm({ cls: "pj-dlg", width: "wide", icon: "package", title: product.name, nameTitle: true, ok: tr("Put these in"), steps: [
     { label: needs ? tr("Step {0} of {1}: its packages", 1, 2) : tr("Its packages"), blocks: [
-      ...(many ? [{ type: "text", tone: "hint", text: tr("It has more than one package: choose the ones this project needs (one for PC, say, not every variant).") }] : []),
+      ...(many ? [{ type: "text", tone: "hint", text: tr("It has more than one package. Choose the ones this project needs (just the PC one, say, not every variant).") }] : []),
       { type: "checks", id: "pjContents", cls: "pj-picklist pj-contents", allNone: true, required: true, items: product.contents.map(c => {
         const v = pjVariant(c.member || c.label);
         return { label: c.label, tags: v ? [{ text: v }] : [], sub: kindOf(c), keep: [c.member && c.file], checked: !(many && c.kind === "unitypackage") };
@@ -4814,7 +4814,7 @@ async function pjPicksFor(list, where = {}) {
     picks.push(...got.picks);
     for (const s of got.suggested) suggested.set(s.package, s);
   }
-  if (skipped.length) toast(tr("Left out, with no Unity package or VPM package downloaded: {0}.", listed(skipped)));
+  if (skipped.length) toast(tr("Left out because no Unity package or VPM package is downloaded: {0}.", listed(skipped)));
   return { picks, suggested: [...suggested.values()], already: [...already.values()], skipped };
 }
 async function pjLoaded() {   // the projects, for the menus (read when Projects hasn't been opened yet)
@@ -4829,7 +4829,7 @@ async function putInProject(list) {
   const d = await pjLoaded();
   const projects = ((d && d.projects) || []).filter(p => p.exists);
   if (!projects.length) {
-    toast(tr("No projects yet: New project with these makes one with them in it."));
+    toast(tr("No projects yet. New project with these makes one with them in it."));
     return;
   }
   const order = [...projects.filter(p => p.favorite), ...projects.filter(p => !p.favorite)];
@@ -4899,7 +4899,7 @@ async function pjShowChanges(body) {
     ...(c.conflicts.length ? [{ type: "text", tone: "warn", text: tr("Not every package's needs can be met at once:") },
       { type: "list", cls: "pj-picklist", items: c.conflicts.map(x => ({ name: x.name + (x.with.length ? " ← " + x.with.filter(Boolean).join(", ") : "") })) },
       ...(c.conflicts.some(x => x.unlocked.length) ? [{ type: "text", tone: "hint", text: tr("A package the project had of its own, with the same name, is replaced.") }] : [])] : []),
-    ...(c.legacy.length ? [{ type: "text", text: tr("Old files these packages replace, deleted:") },
+    ...(c.legacy.length ? [{ type: "text", text: tr("Old files these packages replace, which will be deleted:") },
       { type: "list", cls: "pj-picklist", items: c.legacy.map(x => ({ name: x })) }] : [])] });
   if (!res.ok) return false;
   return pjRun("/api/vpm/apply", body);
@@ -5400,7 +5400,7 @@ async function pjAct(b) {
   }
   if (act === "backup") {
     const res = await askForm({ cls: "pj-dlg", icon: "archive", ok: tr("Back up"),
-      ...titled(tr("Back up {0}? Everything but what Unity makes again by itself goes into a zip, in your backups folder.", pjNamed(path))), keep: [pjNamed(path)],
+      ...titled(tr("Back up {0}? Everything except what Unity rebuilds by itself goes into a zip in your backups folder.", pjNamed(path))), keep: [pjNamed(path)],
       blocks: [{ type: "check", id: "pjLeaveOut", label: tr("Leave out packages from repositories (they're downloaded again when it's opened)") },
                ...(pjGitOf(path) ? [{ type: "text", tone: "hint", text: tr("Its .git folder is left out: it can be most of a project.") },
                                     { type: "check", id: "pjBundle", label: tr("Put its Git history in, as a bundle (its commits, branches and tags in one file; not Git LFS files)") }] : [])] });
@@ -5458,7 +5458,7 @@ async function pjAct(b) {
       if (!product) continue;
       for (const c of product.contents) f.picks.push({ key: product.key, kind: c.kind, file: c.file, member: c.member, label: c.label, product: product.name });
     }
-    toast(tr("Put in what's downloaded of {0}. Leave out any package this project doesn't need.", set.name));
+    toast(tr("Added what's downloaded from {0}. Leave out any package this project doesn't need.", set.name));
     return drawProjects();
   }
   if (act === "browse") { await browseInto($("#pjWhere")); f.location = $("#pjWhere").value; return; }
@@ -5487,7 +5487,7 @@ async function pjAct(b) {
   if (act === "exportpreset") {
     const r = await apiPost("/api/vpm/presets", { action: "export", id: f.preset });
     if (!r.ok) { toast(r.data.error || tr("That can't be done.")); return; }
-    toast(r.data.left_out.length ? tr("ALCOM has it as a template now, without {0}: ALCOM can't open a package inside a zip.", listed(r.data.left_out))
+    toast(r.data.left_out.length ? tr("ALCOM has it as a template now, but without {0}, because ALCOM can't open a package inside a zip.", listed(r.data.left_out))
       : tr("ALCOM has it as a template now."));
     return;
   }
@@ -6451,7 +6451,7 @@ async function openShortLink(text, say = toast) {
   const r = await apiPost("/api/sets", { action: "open-short", short: m[1] });
   if (!r.ok) { say(tr(r.data.error || "That short link couldn't be opened.")); return ""; }
   try { return await unlockSet(r.data.data, m[2]); }
-  catch (e) { say(tr("That short link's key doesn't open its set. Copy all of the link, and try again.")); return ""; }
+  catch (e) { say(tr("That short link's key doesn't open its set. Copy the whole link and try again.")); return ""; }
 }
 /* Issue #467: a message to paste where you share a set, since a link pasted in a chat can't show the set's name (its
    key is after the "#", which a link preview never gets, and the share server can't read the set): its name, how many
@@ -6584,7 +6584,7 @@ async function deleteSets(list) {
   if (!list.length || !await ask((list.length === 1 ? tr("Delete the set {0}? The products in it stay as they are.", list[0].name)
                                   : tr("Delete these {0} sets? The products in them stay as they are.", list.length)) +
                                  (shorts ? " " + tr(shorts > 1 ? "Their short links are deleted too." : list.length === 1 ? "Its short link is deleted too."
-                                                     : "One of them has a short link: it's deleted too.") : ""),
+                                                     : "One of them has a short link, which is deleted too.") : ""),
                                  "Delete", true)) return;
   let kept = 0;
   for (const s of list) {
@@ -7442,10 +7442,10 @@ const TOUR_STEPS = [
     leave: () => showView("downloads") },
   { id: "local", page: "downloads", at: () => $('.apptabs a[href="/downloads#store=Local"]'),
     title: () => tr("Local"),
-    body: () => esc(tr("Your own packages, textures and materials can live here beside what you bought: tagged, searched and imported into Unity like the rest, each with a picture of your choosing. Add your own, in Local, brings them in.")) },
+    body: () => esc(tr("Your own packages, textures and materials can live here alongside what you've bought. Tag, search and import them into Unity like everything else, each with a picture of your choosing. Add your own, in Local, brings them in.")) },
   { id: "projects", page: "downloads", at: () => $("#projectsTab"),
     title: () => tr("Projects"),
-    body: () => esc(tr("Projects is your Unity projects, the same list as ALCOM's and the VRChat Creator Companion's: make one from a template with the packages and products from your library it needs, open it in Unity, and change its packages. With Hoard for Unity in a project, it shows what the project uses, and its credits.")) + " " +
+    body: () => esc(tr("Projects lists your Unity projects, the same list ALCOM and the VRChat Creator Companion use. Make one from a template, with the packages and library products it needs, open it in Unity, and change its packages. With Hoard for Unity in a project, it also shows what the project uses and its credits.")) + " " +
       esc(tr("Backups, in Projects, lists your projects' backups, and deletes or moves the old ones when the drive runs low on room.")) },
   { id: "tasks", page: "downloads", at: () => $("#tasksTab"),
     title: () => tr("Tasks"),

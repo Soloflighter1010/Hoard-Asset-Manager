@@ -1310,7 +1310,7 @@ async function localFolderChange(from, to) {
   if (!r.ok) { toast(tr(r.data.error || "That didn't work.")); return; }
   if (state.group === from) state.group = to || null;
   await load(true);
-  toast(to ? tr("Renamed the folder {0}.", to) : tr("Took the folder {0} away. What was in it stays in Local.", from));
+  toast(to ? tr("Renamed the folder {0}.", to) : tr("Removed the folder {0}. What was in it stays in Local.", from));
 }
 // Rename one of Local's folders, asked for its new name.
 async function renameLocalFolder(name) {

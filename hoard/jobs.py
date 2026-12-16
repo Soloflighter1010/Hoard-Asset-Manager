@@ -1023,13 +1023,13 @@ class Jobs:
             with capture_log(sink):
                 done = self.project_runner(what) if self.project_runner else "Projects aren't available here."
         except Cancelled:
-            self._set(message="Stopped. What was being changed was put back as it was.")
+            self._set(message="Stopped. Anything that was being changed has been put back as it was.")
             logbook.warning(f"{label}: stopped. What was being changed was put back as it was.")
             return
         except (ProjectsError, ResolveError, ProjectError, FetchError, ValueError, OSError) as e:
             if self.stop.is_set():   # a download cut by Force stop: stopped, not failed (put back all the same)
                 self.stop.clear()
-                self._set(message="Stopped. What was being changed was put back as it was.")
+                self._set(message="Stopped. Anything that was being changed has been put back as it was.")
                 logbook.warning(f"{label}: stopped. What was being changed was put back as it was.")
                 return
             why = str(e) if not isinstance(e, OSError) else f"That couldn't be done ({e.strerror or e})."

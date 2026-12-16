@@ -1111,9 +1111,9 @@ def from_code(text) -> dict:
         text = text.split("#", 1)[1]
     text = re.sub(r"\s+", "", text)
     if text.startswith(SHORT_PREFIX):   # (Hoard's page opens a whole one itself, before it gets here)
-        raise ValueError("That's a short link: open it with Add a shared set, in Hoard 4.3 or later."
+        raise ValueError("That's a short link. Open it with Add a shared set, in Hoard 4.3 or later."
                          if SHORT_CODE.fullmatch(text) else
-                         "That short link is cut short, or has been changed: copy all of it, and try again.")
+                         "That short link is cut off or has been changed. Copy the whole link and try again.")
     if not text.startswith(CODE_PREFIX) or len(text) > MAX_CODE:
         raise ValueError("That isn't a Hoard set code. A set's code starts with H1.")
     body = text[len(CODE_PREFIX):]

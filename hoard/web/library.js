@@ -405,7 +405,7 @@ function shopNote(a) {
   if (!a.payhip_shop) return "";
   const host = a.payhip_shop.replace(/^https:\/\//, "");
   return `<p class="note">${a.payhip_shop_added
-    ? esc(tr("{0} is in your Payhip shops now: refresh Payhip to open this from here.", host))
+    ? esc(tr("{0} is in your Payhip shops now. Refresh Payhip to open this from here.", host))
     : esc(tr("This is from {0}, a Payhip shop on its own address that isn't in your Payhip shops, so Hoard doesn't open its links.", host)) +
       ` <button class="linkish" data-act="add-shop">${esc(tr("Add this shop"))}</button>`}</p>`;
 }
