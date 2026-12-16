@@ -395,7 +395,7 @@ class Popups(IsolatedTestCase):
         examples = page.locator(".sg-ex dialog.hd")
         examples.first.wait_for()
         self.assertEqual(examples.count(), 2)
-        self.assertEqual(page.locator(".sg-ex dialog.hd h2").all_inner_texts(), ["Delete 2 backups (1.3 GB)?", "Add a tag to the selected"])
+        self.assertEqual(page.locator(".sg-ex dialog.hd h2").all_inner_texts(), ["Delete 2 backups (1.3 GB)?", "Add a tag to the selected products"])
         self.assertFalse(page.evaluate("[...document.querySelectorAll('.sg-ex dialog.hd')].some(d => d.matches(':modal'))"), "in the page, not over it")
         self.assertEqual(errors, [])
 

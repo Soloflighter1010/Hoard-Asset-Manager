@@ -95,7 +95,7 @@
     const known = name => { if (name && !tagset.tags.some(t => t.name === name)) tagset.tags.push({ name, match: null, type: null, count: 0 }); };
     if (body.action === "assign") {
       const add = (body.add || []).map(tidy).filter(Boolean), remove = (body.remove || []).map(tidy).filter(Boolean);
-      if (!add.length && !remove.length) return json({ error: "Choose items and a tag." }, 400);
+      if (!add.length && !remove.length) return json({ error: "Choose products and a tag." }, 400);
       add.forEach(known);
       for (const p of named(body.keys)) p.tags = [...new Set([...(p.tags || []), ...add])].filter(t => !remove.includes(t)).sort();
     } else if (body.action === "create") {

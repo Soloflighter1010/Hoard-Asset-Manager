@@ -228,7 +228,7 @@ def post_api_backup_check(self, path, body, query):
         return self._json({"ok": True, **done})
     replaces_hidden = isinstance((doc.get("marks") or {}).get("pin"), dict) if isinstance(doc.get("marks"), dict) else False
     if replaces_hidden and app.MarkStore().view()["pin"] and not self._unlocked():
-        return self._json({"error": "This backup has hidden items, which take the place of yours: unlock your "
+        return self._json({"error": "This backup has hidden products, which would replace yours. Unlock your "
                                     "hidden library first, then restore it."}, 409)
     try:   # how things are now, kept first, so a restore can be undone
         with srv.cfg_lock:
@@ -456,7 +456,7 @@ def post_api_app_close(self, path, body, query):
         return self._json({"error": "Hoard is running as a server. Stop it where you started it."}, 409)
     if how == "background":
         if not srv.hide_window:
-            return self._json({"error": "Hoard carries on in the background only in its own window."}, 409)
+            return self._json({"error": "Hoard can only keep working in the background when it runs in its own window."}, 409)
         app.threading.Timer(0.3, srv.hide_window).start()
     elif how == "wait":
         app.threading.Thread(target=quit_when_done, args=(srv,), daemon=True).start()

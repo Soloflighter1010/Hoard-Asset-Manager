@@ -225,7 +225,7 @@ function previousSection(a) {
     `<ul class="files">${list.map(v => `<li><span class="fn"><span translate="no">${esc(v.file)}</span>` +
       `<br><span class="muted">${esc(tr("Replaced {0}", when(v.stamp)))}</span></span><span class="fs">${fmtSize(v.size)}</span>` +
       `<button class="ghost sm" data-act="restore" data-stamp="${esc(v.stamp)}" data-file="${esc(v.file)}">Restore</button></li>`).join("")}</ul>` +
-    `<p class="sub">Restore puts it back, and keeps the one it replaces here, so you can change your mind.</p>`;
+    `<p class="sub">Restore puts it back and keeps the one it replaces here, so you can change your mind.</p>`;
 }
 // Put a previous version of a file back, once you say so (the current one is kept as a previous version).
 async function restorePrevious(a, b) {
@@ -252,7 +252,7 @@ function needsSection(a) {
       `<button class="ghost sm" data-act="goto" data-id="${o.id}">View</button></li>`),
   ];
   const unknown = n.unknown ? `<p class="sub">${esc(tr("It also uses files from other products, such as a base avatar or a shader."))}</p>` : "";
-  if (!rows.length && !unknown) return head + `<p class="sub">${esc(tr("Nothing from elsewhere: everything it uses is in it."))}</p>`;
+  if (!rows.length && !unknown) return head + `<p class="sub">${esc(tr("Nothing from elsewhere. Everything it uses is included."))}</p>`;
   return head + (rows.length ? `<ul class="needs">${rows.join("")}</ul>` : "") + unknown;
 }
 // A download's details: its update (what's newer, to download), or a button to check for one.
@@ -338,7 +338,7 @@ function dupesPanel() {
   const stores = [...new Set(groups.flat().map(a => a.store))].sort((x, y) => coll.compare(storeName(x), storeName(y)));
   const going = dupeRemovals(groups), bytes = going.reduce((t, a) => t + a.size, 0);
   return `<div class="dupes"><p>${esc(tr(groups.length === 1 ? "1 product is downloaded from more than one store." : "{0} products are downloaded from more than one store.", groups.length.toLocaleString()))} ` +
-    `${esc(tr("Choose the copy to keep: the others are removed from your library, so a sync doesn't download them again, and their files are deleted. Restore, under Removed in the Library, brings one back."))}</p>` +
+    `${esc(tr("Choose the copy to keep. The others are removed from your library, so a sync won't download them again, and their files are deleted. You can bring one back with Restore, under Removed in the Library."))}</p>` +
     `<div class="row"><label for="dupeStore">${esc(tr("Keep the copy from"))}</label> <select id="dupeStore">` +
     stores.map(st => `<option value="${esc(st)}">${esc(storeName(st))}</option>`).join("") + `</select>` +
     `<button class="ghost sm" data-dupe="apply">${esc(tr("In every one"))}</button>` +
@@ -368,7 +368,7 @@ async function removeDupes() {
   if (!await ask(tr(going.length === 1 ? "Remove 1 copy, and delete its downloaded files ({1})?" : "Remove {0} copies, and delete their downloaded files ({1})?",
                     going.length.toLocaleString(), sizeText(bytes)) + "\n\n" +
                  going.map(a => `${a.name} (${storeName(a.store)})`).slice(0, 12).join("\n") + (going.length > 12 ? "\n..." : "") + "\n\n" +
-                 tr("They leave your library, so syncing doesn't download them again; the copy you keep stays. Restore, under Removed in the Library, brings one back."),
+                 tr("They're removed from your library, so syncing won't download them again, and the copy you keep stays. You can bring one back with Restore, under Removed in the Library."),
                  "Remove them", true)) return;
   const keys = [...new Set(going.map(a => a.tag_key))];
   const marked = await apiPost("/api/marks", { kind: "removed", keys, on: true });   // first: a sync never brings them back
@@ -960,7 +960,7 @@ function insideFound(q, onlyCode = false) {
     `<ul class="found">${found.slice(0, 500).map(f => `<li class="f">${pickBox(f.zip ? `z:${f.path}` : `${f.size == null ? "d" : "p"}:${f.n}:${f.path}`, 1, f.path)}` +
       `${f.zip ? `<span class="pv" aria-hidden="true">zip</span>` : previewImg(f, f.n)}` +
       `<span class="nm" translate="no">${esc(f.path)}${codeTag(f)}${f.where ? `<small>${esc(f.where)}</small>` : ""}</span><span class="sz">${f.size == null ? "" : esc(sizeText(f.size))}</span></li>`).join("")}</ul>` +
-    (found.length > 500 ? `<p class="more">${esc(tr("The first 500 are shown: search for more words to narrow it down."))}</p>` : "");
+    (found.length > 500 ? `<p class="more">${esc(tr("Showing the first 500. Add more words to your search to narrow it down."))}</p>` : "");
 }
 /* What code a package holds (issue #303): its scripts and plugins, which of them run in the editor, which are a tool's
    Hoard knows by their GUIDs (so the rest stands out), and where the rest goes. It's information, not a verdict. */
@@ -1015,7 +1015,7 @@ function drawInside(q = "") {
   else if (I.kind === "zip") {
     const total = I.files.reduce((t, f) => t + f.size, 0);
     html = `<p class="sum">${esc(tr(I.files.length === 1 ? "This zip holds {0} file, {1}." : "This zip holds {0} files, {1}.", I.files.length.toLocaleString(), sizeText(total)))} ` +
-      esc(I.packages.length ? tr(I.packages.length === 1 ? "One of them is a Unity package: open it to see what's in it." : "{0} of them are Unity packages: open one to see what's in it.", I.packages.length) : "") + `</p>` +
+      esc(I.packages.length ? tr(I.packages.length === 1 ? "One of them is a Unity package. Open it to see what's inside." : "{0} of them are Unity packages. Open one to see what's inside.", I.packages.length) : "") + `</p>` +
       (I.files.some(f => f.locked) ? `<p class="note">${esc(tr("This zip is locked with a password. The store page usually says what it is."))}</p>` : "") +
       I.packages.map((p, n) => `<details class="pkg"${I.packages.length === 1 ? " open" : ""} data-pkg="${n}"><summary translate="no">${esc(p.name)}</summary>` +
         (p.error ? `<p class="note">${esc(tr(p.error))}</p>` : insidePackage(p.items, n, false)) + `</details>`).join("") +

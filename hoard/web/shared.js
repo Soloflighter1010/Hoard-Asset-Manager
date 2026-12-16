@@ -1383,7 +1383,7 @@ async function bulkTag(mode) {   // a tag to add to, or take off, what's selecte
   if (mode === "remove") for (const a of chosen) for (const x of a.tags || []) on.set(x, (on.get(x) || 0) + 1);
   const suggest = mode === "add" ? ((DATA.tagset || {}).tags || []).map(x => ({ name: x.name, count: x.count }))
     : [...on].map(([name, count]) => ({ name, count })).sort((x, y) => y.count - x.count || coll.compare(x.name, y.name));
-  const t = (await askName(mode === "add" ? "Add a tag to the selected" : "Take a tag off the selected", "",
+  const t = (await askName(mode === "add" ? "Add a tag to the selected products" : "Take a tag off the selected products", "",
                            { max: 40, icon: "tag", prefix: "#", suggest, create: mode === "add",
                              hint: tr("{0} selected", chosen.length) })).trim();
   if (!t) return;
@@ -2382,7 +2382,7 @@ function wireBackup() {
     const r = await apiPost("/api/backup/make");
     if (!r.ok) { toast(r.data.error || "The backup couldn't be made."); return; }
     note.innerHTML = `${esc(tr("Saved {0}.", r.data.path))} ` +
-      (r.data.pin_set && !r.data.hidden ? esc(tr("Your hidden items were left out: unlock them first to include them.")) + " " : "") +
+      (r.data.pin_set && !r.data.hidden ? esc(tr("Your hidden products were left out. Unlock them first to include them.")) + " " : "") +
       `<button class="linkish" id="backupShow">Show in folder</button>`;
     toast("Backup saved.");
   });
@@ -2405,9 +2405,9 @@ function wireBackup() {
     const count = (n, one, many) => tr(n === 1 ? one : many, n.toLocaleString());
     if (!await ask(tr("Restore the backup from {0}? It has {1}, {2} and {3}.", when, count(b.tags, "{0} tag", "{0} tags"),
                       count(b.sets, "{0} set", "{0} sets"), count(b.items, "{0} product in its library list", "{0} products in its library list")) + "\n\n" +
-                   tr(b.hidden ? "Your settings, tags, sets and archive choices are replaced with the backup's, and so are your hidden items and PIN."
+                   tr(b.hidden ? "Your settings, tags, sets and archive choices are replaced with the backup's, and so are your hidden products and PIN."
                                : "Your settings, tags, sets and archive choices are replaced with the backup's.") + " " +
-                   tr("Hoard saves how things are now first, in the same folder, so you can put them back."), "Restore")) return;
+                   tr("Hoard first saves how things are now in the same folder, so you can go back."), "Restore")) return;
     const r = await apiPost("/api/backup/restore", { content });
     if (!r.ok) { toast(r.data.error || "The backup couldn't be restored."); return; }
     toast(r.data.skipped.length ? tr("Restored. Left as they are: {0}.", r.data.skipped.join("; ")) : "Restored.");
@@ -5585,7 +5585,7 @@ function wireProjects() {
         if (!name) return;
         const r = await apiPost("/api/sets", { action: "create", name, items });
         if (!r.ok) { toast(r.data.error || tr("That set couldn't be made.")); return; }
-        toast(tr(items.length === 1 ? "Made the set {0}, with this in it." : "Made the set {0}, with {1} products in it.", name, items.length));
+        toast(tr(items.length === 1 ? "Created the set {0} with this in it." : "Created the set {0} with {1} products in it.", name, items.length));
         if (afterSetMade) afterSetMade();
       }
       return;
@@ -5674,7 +5674,7 @@ async function addToSet(list, id) {
     const name = await askName("Name the new set");
     if (!name) return;
     const done = await changeSets({ action: "create", name, items });
-    if (done) toast(tr(items.length === 1 ? "Made the set {0}, with this in it." : "Made the set {0}, with {1} products in it.", name, items.length));
+    if (done) toast(tr(items.length === 1 ? "Created the set {0} with this in it." : "Created the set {0} with {1} products in it.", name, items.length));
     if (done && done.made) setUsed(done.made);
     return;
   }
@@ -7371,12 +7371,12 @@ const TOUR_STEPS = [
   { id: "choose", page: "library", at: () => $("#grid"), when: () => TOUR.pick.item,
     enter: () => T.closeDetail(),
     title: () => tr("Choose several"),
-    body: () => esc(ON_MAC ? tr("⌘-click two or three items, or tick the box in a tile's corner. Shift-click chooses everything in between, and ⌘A everything shown.")
-                           : tr("Ctrl-click two or three items, or tick the box in a tile's corner. Shift-click chooses everything in between, and Ctrl+A everything shown.")),
+    body: () => esc(ON_MAC ? tr("⌘-click two or three products, or tick the box in a tile's corner. Shift-click chooses everything in between, and ⌘A everything shown.")
+                           : tr("Ctrl-click two or three products, or tick the box in a tile's corner. Shift-click chooses everything in between, and Ctrl+A everything shown.")),
     done: () => chosenItems().length >= 2 },
   { id: "bar", page: "library", at: () => $("#bulk:not([hidden])"), when: () => chosenItems().length,
     title: () => tr("Do it to all of them"),
-    body: () => esc(tr("This bar works on everything you chose: download them, tag them, or archive, hide or remove them. Right-click a tile for the same menu, and Esc lets go of them.")),
+    body: () => esc(tr("This bar works on everything you chose: download them, tag them, or archive, hide or remove them. Right-click a tile for the same menu, and press Esc to deselect them.")),
     leave: () => clearSelection() },
   { id: "views", page: "library", at: () => $("#views"),
     title: () => tr("Archive, Removed and Hidden"),
@@ -7386,13 +7386,13 @@ const TOUR_STEPS = [
     body: () => esc(tr("Sync reads what you own from your stores, then downloads anything new. Stores, in the Menu, is where you sign in, read one store again, or import saved pages instead. In Settings, a routine check can do this for you, and asks before it downloads anything.")) },
   { id: "to-downloads", page: "library", go: "downloads", at: () => $('.apptabs a[href="/downloads"]'),
     title: () => tr("On to your downloads"),
-    body: () => esc(tr("Downloads is what Hoard has saved on this computer, with a lot more to do with each one. Click Downloads, or Next.")) },
+    body: () => esc(tr("Downloads shows what Hoard has saved on this computer, and there's a lot more you can do with each one. Click Downloads, or Next.")) },
 
   { id: "downloads", page: "downloads", at: () => (tourCount() ? $("#grid") : null),
     title: () => tr("Your downloads"),
     body: () => tourCount()
       ? esc(tr("{0} products, {1} on this computer, in folders by store, creator and product.", tourCount().toLocaleString(), sizeText(DATA.assets.reduce((t, a) => t + (a.size || 0), 0))))
-      : esc(tr("Nothing's downloaded yet. Sync, or Download new, saves copies of what you own here. The rest of the tour shows what you can do with them then.")) },
+      : esc(tr("Nothing's downloaded yet. Sync or Download new saves copies of what you own here, and the rest of the tour shows what you can do with them.")) },
   { id: "dl-open", page: "downloads", at: tourTile, when: () => TOUR.pick.item,
     title: () => tr("Open one"),
     body: () => trHTML("Click {0} to see its files.", tourName(TOUR.pick.item.name)),
@@ -7413,7 +7413,7 @@ const TOUR_STEPS = [
   { id: "tags", page: "downloads", at: () => tourSection($("#detail.open #tagInput")), when: () => TOUR.pick.item,
     enter: () => { tourEnsureDetail(); TOUR.tags = ((tourOpen() || {}).tags || []).length; },
     title: () => tr("Tags"),
-    body: () => esc(tr("Tags are your own words for things: an outfit, a base, a style. Add one here, or to many at once from the selection bar. Suggested tags come from words in your items' names. In Tags, give a tag a kind, such as Avatar or Clothing, and your tags are grouped by it.")),
+    body: () => esc(tr("Tags are your own words for things: an outfit, a base, a style. Add one here, or to many at once from the selection bar. Suggested tags come from words in your products' names. In Tags, give a tag a kind, such as Avatar or Clothing, and your tags are grouped by it.")),
     done: () => ((tourOpen() || {}).tags || []).length > TOUR.tags },
   { id: "sets", page: "downloads", at: () => $('#storeSeg [data-store="Sets"]'),
     enter: () => T.closeDetail(),
@@ -7449,7 +7449,7 @@ const TOUR_STEPS = [
       esc(tr("Backups, in Projects, lists your projects' backups, and deletes or moves the old ones when the drive runs low on room.")) },
   { id: "tasks", page: "downloads", at: () => $("#tasksTab"),
     title: () => tr("Tasks"),
-    body: () => esc(tr("Everything Hoard does, such as a sync or a download, shows here as it runs, and what it found. You can carry on meanwhile.")) },
+    body: () => esc(tr("Everything Hoard does, such as a sync or a download, shows up here while it runs, along with what it found. You can keep working in the meantime.")) },
   { id: "settings", page: "downloads", at: () => $("#menuBtn"),
     title: () => tr("Menu"),
     body: () => esc(tr("Tags, Rescan and Settings. Settings has your language, light or dark, themes, styles and text size; the routine check; previous versions; more library folders; and Backup, for your tags, sets and settings. This tour is there too.")) },
