@@ -3827,6 +3827,7 @@ const PJ_TABS = [["list", "Projects"], ["repos", "Repositories"], ["backups", "B
 // Projects' tabs, the one shown marked: drawn by ui/ProjectTabs.svelte (issue #444), here where they're to go (PJ.tabs:
 // their model), or as part of a view drawn in Svelte (pjTabsModel).
 const pjTabsModel = () => ({ tabs: PJ_TABS.map(([view, label]) => ({ view, label })), current: PJ.view });
+// Where Projects' tabs go in a view still drawn here: a place marked for them, and their model kept to draw them in it.
 const pjTabs = () => { PJ.tabs = pjTabsModel(); return `<span data-pj-tabs hidden></span>`; };
 // What Projects' own lane is doing now, above every view: its task, with Stop (what it was changing is put back)
 function pjShowJob() {   // (drawn by ui/ProjectJob.svelte, issue #444)
@@ -4412,6 +4413,7 @@ function pjBackups() {   // (drawn by ui/ProjectBackups.svelte, issue #444)
   const k = PJ.backups;
   if (!k) return pjTabs() + `<p class="none">${esc(tr("Reading your backups..."))}</p>`;
   const room = k.room || {};
+  // One backup, as its row shows it.
   const row = b => ({ project: b.project, path: b.path, when: whenDone(b.when), size: sizeText(b.size), old: !!b.old });
   PJ.screen = ["backups", { tabs: pjTabsModel(), folder: k.folder, size: sizeText(k.size), free: room.total ? sizeText(room.free) : "",
     total: room.total ? sizeText(room.total) : "", low: !!room.low,
