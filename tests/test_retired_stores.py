@@ -291,6 +291,44 @@ class TheApiAndCommandLine(IsolatedTestCase):
         got = srv.download_choices(False)
         self.assertEqual([p["store"] for p in got["new"]], ["booth"], "nothing Hoard would never download")
 
+    def test_the_setup_assistant_explains_it_only_to_someone_with_its_products(self):
+        """Someone new to Hoard isn't told about a store Hoard no longer reaches: its note in the stores step is for
+        someone whose library has products from it."""
+        from hoard import setup
+        cfg = config.load_config()
+        lib = library.Library(Path(tempfile.mkdtemp()) / "library.json")
+        lib.replace_store("booth", [library.item("booth", "1", name="Rusk", url="https://booth.pm/ja/items/1")])
+        self.assertEqual(setup.setup_status(cfg, lib)["stores"]["jinxxy"]["kept"], 0, "new to Hoard: nothing to say")
+        lib.replace_store("jinxxy", [library.item("jinxxy", "j1", name="Tail"), library.item("jinxxy", "j2", name="Ears")])
+        got = setup.setup_status(cfg, lib)["stores"]
+        self.assertEqual(got["jinxxy"]["kept"], 2)
+        self.assertIn("Jinxxy doesn't allow apps", got["jinxxy"]["retired"])
+        self.assertEqual(got["booth"]["kept"], 0, "only a store Hoard no longer reaches is counted")
+        srv = server.AppServer(("127.0.0.1", 0), {**cfg, "root": tempfile.mkdtemp()}, lan=False)
+        self.addCleanup(srv.server_close)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        self.addCleanup(srv.shutdown)
+        srv.lib.replace_store("jinxxy", [library.item("jinxxy", "j1", name="Tail")])
+        c = http.client.HTTPConnection("127.0.0.1", srv.server_port, timeout=20)
+        c.request("GET", "/api/setup", headers={ACCESS_HEADER: srv.key})
+        self.assertEqual(json.loads(c.getresponse().read())["stores"]["jinxxy"]["kept"], 1, "the assistant is told")
+        c.close()
+
+    def test_no_rule_for_files_to_leave_out_names_it(self):
+        """Nothing is ever downloaded from it, so a rule for its files is dropped (and Settings doesn't offer one)."""
+        from hoard import downloader
+        rules = downloader.file_rules({"file_rules": [{"store": "jinxxy", "kind": "layered"},
+                                                      {"store": "jinxxy", "words": "quest"}, {"store": "booth", "kind": "layered"}]})
+        self.assertEqual(rules, [{"store": "booth", "kind": "layered"}])
+        shared = (Path(__file__).resolve().parent.parent / "hoard" / "web" / "shared.js").read_text("utf-8")
+        self.assertNotIn("jinxxy", next(line for line in shared.splitlines() if line.startswith("const RULE_STORES")))
+
+    def test_a_link_that_isnt_a_products_page_doesnt_offer_it(self):
+        """Add products by link and Fill in from its page say which stores' pages they read: not Jinxxy's."""
+        with self.assertRaises(wishlists.LinkError) as said:
+            wishlists.product_page_link("https://example.com/not-a-store")
+        self.assertEqual(str(said.exception), "not a product's page on Booth, Gumroad, Payhip or itch.io")
+
     def test_the_command_line_refuses_it(self):
         with mock.patch.object(cli, "cmd_login", never), mock.patch.object(cli, "cmd_sync", never), \
                 mock.patch.object(cli, "cmd_refresh", never), mock.patch.object(cli, "cmd_debug", never):
