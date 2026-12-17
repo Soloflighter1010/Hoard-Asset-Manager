@@ -7454,7 +7454,10 @@ const TOUR_STEPS = [
     body: () => esc(tr("Tags, Rescan and Settings. Settings has your language, light or dark, themes, styles and text size; the routine check; previous versions; more library folders; and Backup, for your tags, sets and settings. This tour is there too.")) },
   { id: "end", page: "downloads",
     title: () => tr("That's the tour"),
-    body: () => esc(tr("You've seen the main things. Hoard's wiki has the rest, and What's new, in Settings, lists every change.")),
+    // (the wiki a link, Help in the Menu's: its words translated around it, as a sentence in the page is)
+    body: () => esc(tr("You've seen the main things. <0>Hoard's wiki</0> has the rest (Help, in the Menu, opens it too), and What's new, in Settings, lists every change."))
+      .replace(/&lt;0&gt;(.*?)&lt;\/0&gt;/, (_, words) => !$("#helpLink") ? words
+        : `<a href="${esc($("#helpLink").href)}" target="_blank" rel="noopener noreferrer">${words}</a>`),
     next: () => tr("Finish") },
 ];
 TOUR.steps = TOUR_STEPS;

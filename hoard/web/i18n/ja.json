@@ -1387,7 +1387,7 @@
  "Everything Hoard does, such as a sync or a download, shows up here while it runs, along with what it found. You can keep working in the meantime.": "同期やダウンロードなど、Hoardがしていることは実行中ここに表示され、見つけたものも分かります。その間もほかの作業を続けられます。",
  "Your language, light or dark, themes, styles and text size; the routine check; previous versions; more library folders; and Backup, for your tags, sets and settings. This tour is there too.": "言語、ライト・ダーク、テーマ、スタイル、文字の大きさ。定期チェック。以前のバージョン。ライブラリフォルダーの追加。タグ・セット・設定のバックアップ。このツアーもここにあります。",
  "That's the tour": "ツアーはここまでです",
- "You've seen the main things. Hoard's wiki has the rest, and What's new, in Settings, lists every change.": "主な機能はこれでひと通りです。そのほかはHoardのwikiに、すべての変更は設定の「更新内容」にあります。",
+ "You've seen the main things. <0>Hoard's wiki</0> has the rest (Help, in the Menu, opens it too), and What's new, in Settings, lists every change.": "主な機能はこれでひと通りです。そのほかは<0>Hoardのwiki</0>に(メニューの「ヘルプ」からも開けます)、すべての変更は設定の「更新内容」にあります。",
  "Font": "フォント",
  "OpenDyslexic, for dyslexia": "OpenDyslexic(ディスレクシア向け)",
  "More space between letters, words and lines": "文字・単語・行の間隔を広げる",
@@ -3172,5 +3172,6 @@
  "Cities after dark, in neon light.": "ネオンに照らされた夜の街。",
  "The seasons of the year, each with its Seasonal Secrets.": "一年の季節。それぞれにシーズンの秘密があります。",
  "Redline": "レッドライン",
- "A city on the night shift: red type and lines on blue-black, cyan for what you can press, and cut corners.": "夜勤の街:青みがかった黒に赤い文字と線、押せるものはシアン、切り落とした角。"
+ "A city on the night shift: red type and lines on blue-black, cyan for what you can press, and cut corners.": "夜勤の街:青みがかった黒に赤い文字と線、押せるものはシアン、切り落とした角。",
+ "Hoard's wiki: how to use each part of Hoard": "Hoardのwiki:Hoardの各機能の使い方"
 }

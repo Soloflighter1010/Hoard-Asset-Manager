@@ -1387,7 +1387,7 @@
  "Everything Hoard does, such as a sync or a download, shows up here while it runs, along with what it found. You can keep working in the meantime.": "동기화나 다운로드처럼 Hoard가 하는 일은 실행되는 동안 여기에 나오고, 찾은 것도 함께 보여요. 그동안 다른 일을 계속할 수 있어요.",
  "Your language, light or dark, themes, styles and text size; the routine check; previous versions; more library folders; and Backup, for your tags, sets and settings. This tour is there too.": "언어, 밝게·어둡게, 테마, 스타일, 글자 크기. 정기 점검. 이전 버전. 라이브러리 폴더 추가. 태그·세트·설정 백업. 이 둘러보기도 여기 있어요.",
  "That's the tour": "둘러보기는 여기까지예요",
- "You've seen the main things. Hoard's wiki has the rest, and What's new, in Settings, lists every change.": "주요 기능은 다 봤어요. 나머지는 Hoard 위키에, 모든 변경 사항은 설정의 '새 소식'에 있어요.",
+ "You've seen the main things. <0>Hoard's wiki</0> has the rest (Help, in the Menu, opens it too), and What's new, in Settings, lists every change.": "주요 기능은 다 봤어요. 나머지는 <0>Hoard 위키</0>에 있고(메뉴의 '도움말'로도 열 수 있어요), 모든 변경 사항은 설정의 '새 소식'에 있어요.",
  "Font": "글꼴",
  "OpenDyslexic, for dyslexia": "OpenDyslexic(난독증용)",
  "More space between letters, words and lines": "글자, 낱말, 줄 사이를 넓게",
@@ -3172,5 +3172,6 @@
  "Cities after dark, in neon light.": "네온 불빛 속 밤의 도시.",
  "The seasons of the year, each with its Seasonal Secrets.": "한 해의 계절. 계절마다 계절의 비밀이 있어요.",
  "Redline": "레드라인",
- "A city on the night shift: red type and lines on blue-black, cyan for what you can press, and cut corners.": "야간 근무 중인 도시: 푸른빛 검정 위에 빨간 글자와 선, 누를 수 있는 건 시안, 그리고 깎인 모서리."
+ "A city on the night shift: red type and lines on blue-black, cyan for what you can press, and cut corners.": "야간 근무 중인 도시: 푸른빛 검정 위에 빨간 글자와 선, 누를 수 있는 건 시안, 그리고 깎인 모서리.",
+ "Hoard's wiki: how to use each part of Hoard": "Hoard 위키: Hoard의 각 기능을 쓰는 방법"
 }

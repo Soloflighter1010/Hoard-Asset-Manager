@@ -241,3 +241,31 @@ class Tour(IsolatedTestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class HelpAtTheEnd(IsolatedTestCase):
+    """Where the tour sends you for the rest: Hoard's wiki, a link in its last step and Help in the Menu."""
+
+    def test_the_last_step_links_to_the_wiki_and_the_menu_has_help(self):
+        """The last step said "Hoard's wiki has the rest" with no link, and the Menu had no way to the wiki. Now the
+        Menu has Help, which opens the wiki, and the last step's words link to the same page."""
+        import json
+        import shutil
+        import subprocess
+        web = Path(server.__file__).parent / "web"
+        html = (web / "library.html").read_text(encoding="utf-8")
+        menu_html = html[html.index('<div id="barMenu"'):html.index('<div class="barmenu-links"')]
+        help_link = re.search(r'<a id="helpLink" href="([^"]+)" target="_blank" rel="noopener noreferrer"[^>]*>Help</a>', menu_html)
+        self.assertIsNotNone(help_link, "Help is in the Menu, beside Settings")
+        self.assertEqual(help_link.group(1), "https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki")
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("needs Node.js")
+        page = (web / "shared.js").read_text(encoding="utf-8")
+        end = re.search(r'^  (\{ id: "end",.*?\}),\n\];$', page, re.S | re.M).group(1)
+        script = ("const tr = k => k, esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\n"
+                  f"const $ = () => ({{ href: {json.dumps(help_link.group(1))} }});\n"
+                  f"const step = {end};\nconsole.log(JSON.stringify(step.body()));")
+        body = json.loads(subprocess.run([node, "-e", script], capture_output=True, text=True, check=True).stdout)
+        self.assertIn(f'<a href="{help_link.group(1)}" target="_blank" rel="noopener noreferrer">Hoard\'s wiki</a>', body)
+        self.assertIn("Help, in the Menu", body)
