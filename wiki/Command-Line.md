@@ -46,7 +46,7 @@ The examples below say `hoard-cli`; use whichever of these fits. Without a comma
 From 5.2.1, Hoard no longer reaches Jinxxy (see [Jinxxy](Stores#jinxxy)): a command for Jinxxy alone says so and
 does nothing, `refresh` and `sync` for every store leave it out, and `probe jinxxy` is gone.
 
-A command that changes your library (every one but `self-test` and `debug`) doesn't run while Hoard is open, and
+A command that changes your library (every one but `self-test`, `debug` and `manifest`) doesn't run while Hoard is open, and
 Hoard doesn't open while one runs: the two would change the same records at once, each writing over what the other
 saved. It says so and changes nothing; close Hoard, or do it in Hoard's window.
 
