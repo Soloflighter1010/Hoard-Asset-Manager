@@ -39,7 +39,7 @@ Private metadata is the documents in the table below, kept in a sealed SQLite da
 | Notifications | The system's own, and Apprise's (to services you give addresses for): counts, never names | `hoard/notify.py`: `show()`; `hoard/alerts.py`: `send()`, `deliver()` | Apprise's addresses: `hoard/vault.py` |
 | Secrets | API keys and Apprise's addresses, kept by the operating system | `hoard/vault.py`: `save_key()`, `save_secret()` | `keys/` (Windows), Keychain, keyring |
 | Backups | Settings, tags, sets, choices and the library list in one file | `hoard/backup.py`: `make()`, `restore()` | `Hoard backups/` in your Documents |
-| Updates | A newer release from GitHub, checked against its published checksums before it runs | `hoard/updater.py`: `Updates`, `fetch_latest()`, `download_installer()` | `updates/` |
+| Updates | A newer release from GitHub; in the apps, the window downloads it and checks its signature before it installs it | `hoard/updater.py`: `Updates`, `fetch_latest()`; `shell/src/main.rs` | `update.json` |
 
 Where the app-data folder is: `%LOCALAPPDATA%\Hoard` on Windows, `~/Library/Application Support/Hoard` on macOS,
 `~/.local/share/Hoard` on Linux (`hoard/paths.py`: `data_dir()`). The downloads folder is yours to choose

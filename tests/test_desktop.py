@@ -569,24 +569,12 @@ class ClosingTheWindow(_Harness):
 
 
 class Packaging(IsolatedTestCase):
-    """The Windows app's build: PyInstaller spec, installer, locked dependencies, icon and workflows."""
-
-    def test_spec_and_entry_points(self):
-        spec = (REPO / "packaging" / "hoard.spec").read_text()
-        for needed in ('"hoard" / "web"', "recovery_words.txt", 'collect_data_files("playwright")',
-                       'program(app, "Hoard", console=False)', 'program(cli, "hoard-cli", console=True)'):
-            self.assertIn(needed, spec)
-        self.assertIn("from hoard.cli import main", (REPO / "packaging" / "hoard_app.py").read_text())
-        self.assertIn("from hoard.cli import main", (REPO / "packaging" / "hoard_cli.py").read_text())
+    """The desktop app's build: installer, locked dependencies, icon and workflows."""
 
     def test_installer(self):
-        iss = (REPO / "packaging" / "hoard.iss").read_text()
-        for needed in ("AppId={{E17FA814-69F9-5056-A999-C60F80574E31}", "PrivilegesRequired=lowest",
-                       'Type: filesandordirs; Name: "{app}\\_internal"', "CloseApplications=force", "Source: \"..\\dist\\Hoard\\*\"",
-                       "DisableDirPage=yes", "UsePreviousAppDir=no"):
-            self.assertIn(needed, iss, "the installer keeps its safe settings")
-        self.assertIn("DefaultDirName={autopf}\\Hoard", iss, "always in the user's own programs folder (issue #21)")
-        self.assertNotIn("{localappdata}\\Hoard", iss, "never touches Hoard's own data folder")
+        """The Windows installer installs for the user alone, never in a shared folder (issue #21)."""
+        nsis = json.loads((REPO / "shell" / "tauri.conf.json").read_text())["bundle"]["windows"]["nsis"]
+        self.assertEqual(nsis["installMode"], "currentUser")
 
     def test_app_dependencies_are_locked_and_match(self):
         import re

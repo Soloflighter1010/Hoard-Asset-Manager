@@ -16,7 +16,7 @@ propose a change is in
 | `tests/` | Every test (see below) |
 | `scripts/` | `build_release.py` (the source zip) and `build_vpm.py` (the Unity package) |
 | `shell/` | The apps, from 5.2.0 beta 6: Hoard's window (a Tauri app, `src/main.rs`), how it's built and updated (`README.md`), Windows' installer pictures, and `flatpak/` (the Flatpak, from the .deb). `scripts/build_nuitka.py` compiles the server it runs |
-| `packaging/` | Icons, the Flatpak's desktop file and metainfo, the server's entry point for Nuitka (`hoard_shell.py`), and how Hoard 5.1 was built (PyInstaller spec, Inno Setup installer, the old Flatpak manifest) |
+| `packaging/` | Icons, the Flatpak's desktop file and metainfo, and the server's entry point for Nuitka (`hoard_shell.py`). How Hoard 5.1 was built (PyInstaller, Inno Setup, the old Flatpak manifest) is in the tag `v5.2.0-beta.5` |
 | `docs/` | How Hoard works, architecture, command line, data formats, and responses to security reviews |
 | `wiki/` | This wiki, and its Japanese and Korean translations in `wiki/ja/` and `wiki/ko/`. It's published from here (see [Releasing](Releasing#the-wiki)) |
 | `share/` | Hoard's share server, for [short links](Sets#short-links) to shared sets: a Cloudflare Worker (`worker.mjs`), its configuration and its setup guide ([share/README.md](https://github.com/Soloflighter1010/Hoard-Asset-Manager/blob/main/share/README.md)). See [Forks and the share server](#forks-and-the-share-server) |
