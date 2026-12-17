@@ -623,7 +623,17 @@ class Service:
         folder = self.deletable(path)
         if backup_first:
             log(f"Backing up {name} first")
-            out = backup.back_up(folder, self.backups_folder(), set(), keep_git=True)   # (its Git history too: never lost)
+            skipped = []
+            out = backup.back_up(folder, self.backups_folder(), set(), keep_git=True,   # (its Git history too: never lost)
+                                 skipped=skipped)
+            if skipped:   # (a backup that's missing files is no backup to delete a project after: nothing is deleted)
+                try:
+                    out.unlink()
+                except OSError:
+                    pass
+                shown = ", ".join(skipped[:5]) + (f" and {len(skipped) - 5:,} more" if len(skipped) > 5 else "")
+                raise ProjectsError(f"{name} wasn't deleted: {len(skipped):,} of its files couldn't be backed up "
+                                    f"({shown}). Close Unity, or anything else that has them open, then try again.")
             log(f"Backed up to {out}")
         log(f"Deleting {name}")   # (the last word Stop can come at)
         listed = self.listed(path)   # (as the list has it: on Windows, a short name like RUNNER~1 resolves to another)

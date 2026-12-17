@@ -478,6 +478,22 @@ class Backups(Temp):
         with zipfile.ZipFile(kept) as zf:
             self.assertIn(".git/HEAD", zf.namelist())
 
+    def test_files_that_cant_be_read_are_named(self):
+        p = self.project()
+        (p / "Assets" / "a.txt").write_text("a")
+        (p / "Assets" / "locked.png").write_text("held open by Unity")
+        real = zipfile.ZipFile.write
+        def write(zf, full, name=None, *a, **k):
+            if name == "Assets/locked.png":
+                raise PermissionError(13, "in use")
+            return real(zf, full, name, *a, **k)
+        skipped = []
+        with mock.patch.object(zipfile.ZipFile, "write", write):
+            out = backup.back_up(p, self.tmp / "Backups", skipped=skipped)
+        self.assertEqual(skipped, ["Assets/locked.png"])
+        with zipfile.ZipFile(out) as zf:
+            self.assertNotIn("Assets/locked.png", zf.namelist())
+
     def test_a_backups_folder_in_the_project_is_left_out(self):
         p = self.project()
         (p / "Assets" / "a.txt").write_text("a")
