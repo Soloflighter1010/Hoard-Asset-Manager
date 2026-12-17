@@ -64,12 +64,13 @@ a view's script stays there. The parts so far:
   (`web/looks.css`). The pages' own dialogs in their HTML (the support report, PIN, the itch.io key, closing Hoard,
   a download's files, the check's results) take the same ground, outline, corners and backdrop from the pages' CSS.
   The style guide draws the component itself, in place (`dialogs.example`).
-- **Projects' list and a project's details** (`ui/ProjectItems.svelte`, `ui/ProjectDetail.svelte`, `ui/projects.js`,
+- **Projects' list, a project's details and its page** (`ui/ProjectItems.svelte`, `ui/ProjectDetail.svelte`, `ui/projects.js`,
   `HoardUI.projects`, issue #444): each project as a row or a tile (with `ui/ProjectChips.svelte` for its kind and Unity
   and `ui/ProjectUpdates.svelte` for its updates), each folder's tile among them (`ui/FolderTile.svelte`, issue #424: single wide, a folder in
   Hoard's gold with its first projects' tiles tucked into it, its name and how many it holds), the folders' sidebar
   (`ui/ProjectFolders.svelte`, issue #437), and the details beside the list, with the project's picture
-  (`ui/ProjectPicture.svelte`). `shared.js` draws the view around them with a placeholder for each and makes their
+  (`ui/ProjectPicture.svelte`), and a project's own page (`ui/ProjectPage.svelte`: its buttons, how it keeps itself up to
+  date, its tabs and its Packages tab; the other tabs are still drawn by `shared.js` into its `.pj-part`). `shared.js` draws the view around them with a placeholder for each and makes their
   models (`pjList`, `pjDetail`); `projects.items`, `projects.sidebar` and `projects.detail(box, model, tr)` put them in
   their places, letting go of the ones drawn before, and `projects.about(data, error)` gives the details what
   `/api/vpm/about` read without drawing the rest again (a tag being typed stays). They keep the ids, classes and data

@@ -45,7 +45,7 @@
     <option value="+" data-new="">{tr('New folder...')}</option>
   </select>
   <h3>{tr('Tags')}</h3>
-  <div class="chips">{#each tags as t (t)}<span class="tagpill"><button class="chip" data-pj="tagpick" data-tag={t} aria-pressed={String(tag === t)} translate="no">{t}</button><button class="untag" data-pj="untag" data-tag={t} aria-label={tr('Remove the tag {0}', t)}>×</button></span>{:else}<span class="none">{tr('No tags yet')}</span>{/each}</div>
+  <div class="chips">{#each tags as t, i (i)}<span class="tagpill"><button class="chip" data-pj="tagpick" data-tag={t} aria-pressed={String(tag === t)} translate="no">{t}</button><button class="untag" data-pj="untag" data-tag={t} aria-label={tr('Remove the tag {0}', t)}>×</button></span>{:else}<span class="none">{tr('No tags yet')}</span>{/each}</div>
   <div class="tagadd"><input id="pjTagInput" maxlength="40" placeholder={tr('Add a tag')} aria-label={tr('Add a tag')}><button class="ghost sm" data-pj="tagadd">{tr('Add')}</button></div>
   <div class="pj-d-about">
     {#if exists && !a}

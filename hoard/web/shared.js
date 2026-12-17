@@ -3789,13 +3789,16 @@ function drawProjects() {
   const tagBox = $("#pjTagInput"), tagFocused = !!tagBox && document.activeElement === tagBox;
   const picFocused = !!(document.activeElement && document.activeElement.matches("#projectsBody .pj-d-art"));   // (its picture: there again)
   const tagTyped = tagBox && (tagBox.value || tagFocused) ? [tagBox.value, tagFocused] : null;
-  PJ.items = null; PJ.side = null; PJ.detail = null;
+  PJ.items = null; PJ.side = null; PJ.detail = null; PJ.page = null; PJ.part = null;
   body.innerHTML = (views[PJ.view] || pjList)();
   // the list's Svelte parts in their places (issue #444), before Find looks at them: the projects (and folders' tiles),
   // the folders' sidebar (issue #437), and a project's details
   HoardUI.projects.items(body, PJ.items, tr);
   HoardUI.projects.sidebar(body, PJ.side, tr);
   HoardUI.projects.detail(body, PJ.detail, tr);
+  HoardUI.projects.page(body, PJ.page, tr);   // (a project's own page, and the tab it doesn't draw yet)
+  const part = PJ.part != null && body.querySelector(".pj-part");
+  if (part) part.innerHTML = PJ.part;
   pjDrawn = PJ.view;
   for (const [id, v] of typed) {
     const el = document.getElementById(id);
@@ -4044,56 +4047,25 @@ document.addEventListener("change", async e => {
     else project.auto_update = r.data.mode;
   } finally { e.target.disabled = false; }
 });
-// Save the chosen automatic project update mode and redraw project details.
-function pjAutoUpdate(p) {
-  return `<div class="pj-field pj-auto"><label for="pjAutoUpdate">${esc(tr("Keep this project up to date"))}</label><select id="pjAutoUpdate">${[["off",tr("Off")],["packages",tr("Packages only")],["assets",tr("Assets only")],["both",tr("Assets and packages")]].map(([value,label]) => `<option value="${value}"${(p.auto_update || "off") === value ? " selected" : ""}>${esc(label)}</option>`).join("")}</select></div>` +
-    `<p class="hint">${esc(tr("Hoard checks every hour while it's open, and waits until Unity is closed to make changes. Your own edits are kept. Earlier imports are tracked only if they match the package exactly. Results appear in Tasks."))}</p>`;
-}
-// Show a project with its packages, imported assets and update preferences.
+// Show a project with its packages, imported assets and update preferences: its page is Svelte's
+// (ui/ProjectPage.svelte, issue #444), a place for it here, filled once it's drawn (PJ.page: its model). A tab it
+// doesn't draw yet (Add packages, From your library, the report, Source control) is drawn here into its .pj-part
+// (PJ.part), once it's in place.
 function pjProject() {
-  const p = PJ.project;
-  const editors = p.editors || [];
-  const unity = p.editor ? `<button class="primary sm" data-pj="unity">${esc(tr("Open in Unity"))}</button>`
-    : `<span class="pj-warn">${esc(tr("Unity {0} isn't installed. Install it with Unity Hub.", p.unity || "?"))}</span>` +
-      (editors.length ? ` <select id="pjOther" aria-label="${esc(tr("Open in another version"))}"><option value="">${esc(tr("Open in another version…"))}</option>` +
-        editors.map(e => `<option value="${esc(e.path)}" translate="no">Unity ${esc(e.version)}</option>`).join("") + `</select>` : "");
-  const pk = p.packages || [], updates = pk.filter(x => x.latest).length;
-  const rows = pk.map(x => `<tr data-name="${esc(x.name)}"><td><b translate="no">${esc(x.label)}</b><br><span class="muted" translate="no">${esc(x.name)}</span>` +
-      (x.own ? ` <span class="pj-tag">${esc(tr("The project's own"))}</span>` : "") +
-      (x.missing ? ` <span class="pj-tag warn">${esc(tr("Not installed"))}</span>` : "") + `</td>` +
-    `<td class="v">${x.own || x.missing ? `<span translate="no">${esc(x.version)}</span>`
-      : `<button class="ghost sm pj-ver" data-pj="versions" data-version="${esc(x.version)}" aria-label="${esc(tr("{0}, version {1}: choose another version", x.label, x.version))}">` +
-        `<span translate="no">${esc(x.version)}</span> <span aria-hidden="true">▾</span></button>`}</td>` +
-    `<td class="v">${x.latest ? `<button class="ghost sm" data-pj="update" data-version="${esc(x.latest)}">${esc(tr("Update to {0}", x.latest))}</button>` : ""}</td>` +
-    `<td class="from" translate="no">${x.own ? "" : esc(x.repo || "")}</td>` +
-    `<td class="v">${x.own ? "" : `<button class="ghost sm" data-pj="remove">${esc(tr("Remove"))}</button>`}</td></tr>`).join("");
-  const head = `<thead><tr><th scope="col">${esc(tr("Package"))}</th><th scope="col" class="v">${esc(tr("Installed"))}</th>` +
-    `<th scope="col" class="v">${esc(tr("Update"))}</th><th scope="col">${esc(tr("Comes from"))}</th>` +
-    `<th scope="col" class="v"><span class="visually-hidden">${esc(tr("Remove"))}</span></th></tr></thead>`;
-  const pre = (p.preloaded || []).slice().reverse();
-  const subs = [["packages", tr("Packages")], ["add", tr("Add packages")], ["library", tr("From your library")],
-                ...(p.report ? [["report", tr("What Hoard for Unity found")]] : []), ["git", tr("Source control")]];
-  if (!subs.some(([k]) => k === PJ.sub)) PJ.sub = "packages";
+  const p = PJ.project, pk = p.packages || [], pre = (p.preloaded || []).slice().reverse();
+  if (![...["packages", "add", "library", "git"], ...(p.report ? ["report"] : [])].includes(PJ.sub)) PJ.sub = "packages";
+  PJ.page = { name: p.name, path: p.path, hue: pjHue(p.type), kind: pjKind(p.type), unity: p.unity || "", open: !!p.open_in_unity,
+    editor: !!p.editor, editors: p.editors || [], auto: p.auto_update || "off", repair: !!p.needs_repair, sub: PJ.sub, report: !!p.report,
+    packages: pk.map(x => ({ name: x.name, label: x.label, version: x.version, latest: x.latest || "", repo: x.repo || "", own: !!x.own, missing: !!x.missing })) };
   const part = {
-    packages: () => (p.needs_repair ? `<p class="pj-warn">${esc(tr("Some packages aren't installed the way the project says."))} <button class="ghost sm" data-pj="repair">${esc(tr("Put it right"))}</button></p>` : "") +
-      (updates ? `<div class="row"><button class="ghost sm" data-pj="updateall">${esc(tr(updates === 1 ? "Update {0} package" : "Update {0} packages", updates))}</button></div>` : "") +
-      (pk.length ? `<table class="pj-pk">${head}<tbody>${rows}</tbody></table>` : `<p class="none">${esc(tr("No VPM packages in it yet. Add some in Add packages."))}</p>`),
     add: () => pjAddList(p.unity, new Set(pk.map(x => x.name))),
     library: () => pre.length ? `<div class="row"><button class="ghost sm" data-pj="addprod">${esc(tr("Add assets"))}</button>` +
       `<button class="ghost sm" data-pj="importlist">${esc(tr("Show the list in the project"))}</button></div>` + pjPutInTiles(pre)
       : pjNothingYet(),   // (issue #283: empty, it reads as the Library does)
     report: () => pjReport(p.report),
     git: () => pjGitHTML(p) };   // (issues #296 to #299)
-  return pjBack() + `<h3 class="pj-h" translate="no">${esc(p.name)}</h3><p class="meta" translate="no">${esc(p.path)}</p>` +
-    `<p class="pj-facts">${pjChips(p)}</p>` +
-    (p.open_in_unity ? `<p class="pj-warn">${esc(tr("Unity has this project open. Close it before changing packages, so nothing it's using gets replaced underneath it."))}</p>` : "") +
-    `<div class="row">${unity}<button class="ghost sm" data-pj="folder">${esc(tr("Open folder"))}</button>` +
-    `<button class="ghost sm" data-pj="backup">${esc(tr("Back up"))}</button>` +
-    `<button class="ghost sm" data-pj="forget">${esc(tr("Take off the list"))}</button>` +
-    `<button class="ghost sm danger" data-pj="delete">${esc(tr("Delete from this computer..."))}</button></div>` + pjAutoUpdate(p) +
-    `<nav class="pj-tabs pj-subs" aria-label="${esc(tr("This project"))}">${subs.map(([k, label]) =>
-      `<button class="pj-tab" data-pj="sub" data-sub="${k}"${PJ.sub === k ? ' aria-current="page"' : ""}>${esc(label)}${k === "packages" ? ` <span class="n">${pk.length}</span>` : ""}</button>`).join("")}</nav>` +
-    `<div class="pj-part">${part[PJ.sub]()}</div>`;
+  PJ.part = part[PJ.sub] ? part[PJ.sub]() : null;
+  return `<span data-pj-page hidden></span>`;
 }
 // ---- Add packages: a tab of its own (a project's, or New project's), every package from your repositories that works
 // in its Unity, each with a tick and, once ticked, the version to put in (the newest unless you choose another, #160)
