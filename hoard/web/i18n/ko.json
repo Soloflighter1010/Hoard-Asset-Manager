@@ -3172,5 +3172,14 @@
  "Cities after dark, in neon light.": "네온 불빛 속 밤의 도시.",
  "The seasons of the year, each with its Seasonal Secrets.": "한 해의 계절. 계절마다 계절의 비밀이 있어요.",
  "Redline": "레드라인",
- "A city on the night shift: red type and lines on blue-black, cyan for what you can press, and cut corners.": "야간 근무 중인 도시: 푸른빛 검정 위에 빨간 글자와 선, 누를 수 있는 건 시안, 그리고 깎인 모서리."
+ "A city on the night shift: red type and lines on blue-black, cyan for what you can press, and cut corners.": "야간 근무 중인 도시: 푸른빛 검정 위에 빨간 글자와 선, 누를 수 있는 건 시안, 그리고 깎인 모서리.",
+ "1 set and 1 wishlist": "세트 1개와 위시리스트 1개",
+ "1 set and {1} wishlists": "세트 1개와 위시리스트 {1}개",
+ "{0} sets and 1 wishlist": "세트 {0}개와 위시리스트 1개",
+ "{0} sets and {1} wishlists": "세트 {0}개와 위시리스트 {1}개",
+ "Import JSON brings back a set or wishlist saved with Export JSON.": "JSON 가져오기는 JSON 내보내기로 저장한 세트나 위시리스트를 다시 가져와요.",
+ "Add a shared set adds one from a short link someone sent you.": "공유된 세트 추가는 누군가 보내 준 짧은 링크로 세트를 추가해요.",
+ "Mix and match picks an outfit at random from what you own.": "조합하기는 가지고 있는 것 중에서 무작위로 코디를 골라요.",
+ "Share the set as a short link. A locked copy of it is kept on Hoard's share server for 14 days, and only the link opens it.": "세트를 짧은 링크로 공유해요. 잠긴 사본이 Hoard의 공유 서버에 14일 동안 보관되고, 그 링크로만 열 수 있어요.",
+ "Until then, a locked copy of the set is kept on Hoard's share server, and only this link opens it.": "그때까지 잠긴 세트 사본이 Hoard의 공유 서버에 보관되고, 이 링크로만 열 수 있어요."
 }

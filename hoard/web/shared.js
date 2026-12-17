@@ -5885,12 +5885,19 @@ document.addEventListener("input", e => {
 document.addEventListener("change", e => {
   if (e.target.matches("#setSort")) { SET_SORT = e.target.value; drawSets(); }
 });
+// What Sets' buttons beside New set do, said under them (and as each one's tooltip).
+const SETS_HOW = {
+  importjson: "Import JSON brings back a set or wishlist saved with Export JSON.",
+  import: "Add a shared set adds one from a short link someone sent you.",
+  mix: "Mix and match picks an outfit at random from what you own.",
+};
 // Draw the sets and wishlists overview with search, sorting and import actions.
 function setsRoot() {
   const top = `<div class="row sets-top"><button class="primary sm" data-setx="new">New set</button>` +
-    `<button class="ghost sm" data-setx="importjson">${esc(tr("Import JSON..."))}</button>` +
-    `<button class="ghost sm" data-setx="import">Add a shared set...</button>` +
-    `<button class="ghost sm" data-setx="mix">${esc(tr("Mix and match..."))}</button></div>` +
+    `<button class="ghost sm" data-setx="importjson" title="${esc(tr(SETS_HOW.importjson))}">${esc(tr("Import JSON..."))}</button>` +
+    `<button class="ghost sm" data-setx="import" title="${esc(tr(SETS_HOW.import))}">Add a shared set...</button>` +
+    `<button class="ghost sm" data-setx="mix" title="${esc(tr(SETS_HOW.mix))}">${esc(tr("Mix and match..."))}</button></div>` +
+    `<p class="hint sets-how">${["importjson", "import", "mix"].map(k => esc(tr(SETS_HOW[k]))).join(" ")}</p>` +
     (SETS.hidden_left_out ? `<p class="hint">Hidden items are left out while your hidden library is locked.</p>` : "");
   if (SETS.error) return top + `<p class="none">${esc(tr("Your sets couldn't be read just now."))}</p>`;
   // your own sets, then the ones you added from someone's link (issue #258), then your wishlists
@@ -5973,7 +5980,7 @@ function setHead(s) {
       (isWish(s) && s.source ? `<p class="muted">${esc(tr("Your wishlist from {0} ({1}), read {2}.", STORE_NAMES[s.source.store] || s.source.store, s.source.list, s.read ? ago(s.read) : "?"))} ` +
         `<button class="linkish" data-setx="reread" data-store="${esc(s.source.store)}">${esc(tr("Read it again"))}</button> · ` +
         `<button class="linkish" data-setx="quickwish" data-store="${esc(s.source.store)}" data-list="${esc(s.source.list)}">${esc(tr("Quick refresh"))}</button></p>` : "") +
-      `<div class="set-main"><button class="primary" data-setx="share">${esc(tr("Share..."))}</button>` +
+      `<div class="set-main"><button class="primary" data-setx="share" title="${esc(tr(SHARE_HOW))}">${esc(tr("Share..."))}</button>` +
         `<label class="check set-tagsshow"><input type="checkbox" data-settags${UI.set_tags ? " checked" : ""}> ${esc(tr("Show product tags"))}</label></div>` +
       `<div class="set-quiet" role="group" aria-label="${esc(tr(isWish(s) ? "More for this wishlist" : "More for this set"))}">${quiet.join("")}</div>` +
     `</div></div>` +
@@ -6381,7 +6388,14 @@ function drawSets() {
   showSpots();   // (what's new on a set's page, after an update: issue #244)
 }
 // How many sets you have, in words.
-const setsCountText = () => { const n = (DATA.sets || []).filter(s => !isWish(s)).length; return tr(n === 1 ? "1 set" : "{0} sets", n.toLocaleString()); };
+// Sets and Wishlists' heading: what's there, as its tab counts it (wishlists too, when there are any: the tab said 2
+// over a heading that said "1 set").
+function setsCountText() {
+  const all = DATA.sets || [], w = all.filter(isWish).length, n = all.length - w;
+  const sets = tr(n === 1 ? "1 set" : "{0} sets", n.toLocaleString());
+  return !w ? sets : tr(n === 1 ? (w === 1 ? "1 set and 1 wishlist" : "1 set and {1} wishlists")
+                                : (w === 1 ? "{0} sets and 1 wishlist" : "{0} sets and {1} wishlists"), n.toLocaleString(), w.toLocaleString());
+}
 // A picture from this computer, made small enough to keep (at most 640 pixels across): a data: address, or "". PNG when
 // it has see-through parts, else JPEG: both show in Hoard for Unity too.
 async function choosePicture() {
@@ -6468,6 +6482,8 @@ function shareMessage(name, count, link, expires, discord) {
   return [`${discord ? `**${discordText(name)}**` : name} · ${tr(count === 1 ? "1 product" : "{0} products", count)}`, link, until]
     .filter(Boolean).join("\n");
 }
+// What Share does, before it's chosen: the set goes to Hoard's share server, for a while.
+const SHARE_HOW = "Share the set as a short link. A locked copy of it is kept on Hoard's share server for 14 days, and only the link opens it.";
 // A set's link to share (issue #162: only a short link, as a set's own long link was too long to pass around): made
 // here, then copied, opened, updated (which keeps it {days} more days, by hand) or deleted
 function showShare(s, got) {
@@ -6487,7 +6503,7 @@ function showShare(s, got) {
         `<div class="ask-row"><button class="primary" type="button" data-short="split">${esc(tr("Split into {0} sets", got.parts))}</button></div>`;
     box.innerHTML = sh
       ? `<p><input readonly value="${esc(sh.link)}" aria-label="${esc(tr("The set's short link"))}" style="width:100%;box-sizing:border-box" translate="no"></p>` +
-        `<p class="hint">${esc(tr("It works until {0}.", day(sh.expires)))} ${esc(big ? "" : tr(sh.changed
+        `<p class="hint">${esc(tr("It works until {0}.", day(sh.expires)))} ${esc(tr("Until then, a locked copy of the set is kept on Hoard's share server, and only this link opens it."))} ${esc(big ? "" : tr(sh.changed
           ? "The set has changed since then. Update the link to share it as it is now." : "Updating it keeps it {0} days from today.", days))}</p>` +
         `<div class="ask-row"><button class="ghost danger" type="button" data-short="delete">Delete the short link</button>` +
         `<a class="ghost" href="${esc(safeUrl(sh.link))}" target="_blank" rel="noopener noreferrer">Open it</a>` +

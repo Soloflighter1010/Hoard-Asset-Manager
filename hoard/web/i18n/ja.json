@@ -3172,5 +3172,14 @@
  "Cities after dark, in neon light.": "ネオンに照らされた夜の街。",
  "The seasons of the year, each with its Seasonal Secrets.": "一年の季節。それぞれにシーズンの秘密があります。",
  "Redline": "レッドライン",
- "A city on the night shift: red type and lines on blue-black, cyan for what you can press, and cut corners.": "夜勤の街:青みがかった黒に赤い文字と線、押せるものはシアン、切り落とした角。"
+ "A city on the night shift: red type and lines on blue-black, cyan for what you can press, and cut corners.": "夜勤の街:青みがかった黒に赤い文字と線、押せるものはシアン、切り落とした角。",
+ "1 set and 1 wishlist": "セット1個とほしい物リスト1個",
+ "1 set and {1} wishlists": "セット1個とほしい物リスト{1}個",
+ "{0} sets and 1 wishlist": "セット{0}個とほしい物リスト1個",
+ "{0} sets and {1} wishlists": "セット{0}個とほしい物リスト{1}個",
+ "Import JSON brings back a set or wishlist saved with Export JSON.": "「JSONをインポート」は、「JSONをエクスポート」で保存したセットやほしい物リストを戻します。",
+ "Add a shared set adds one from a short link someone sent you.": "「共有されたセットを追加」は、誰かが送ってくれた短いリンクからセットを追加します。",
+ "Mix and match picks an outfit at random from what you own.": "「組み合わせ」は、持っているものからランダムにコーディネートを選びます。",
+ "Share the set as a short link. A locked copy of it is kept on Hoard's share server for 14 days, and only the link opens it.": "セットを短いリンクで共有します。鍵をかけたコピーがHoardの共有サーバーに14日間保存され、そのリンクでしか開けません。",
+ "Until then, a locked copy of the set is kept on Hoard's share server, and only this link opens it.": "それまでは、鍵をかけたセットのコピーがHoardの共有サーバーに保存され、このリンクでしか開けません。"
 }
