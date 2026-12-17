@@ -374,7 +374,7 @@ class TryHoard(IsolatedTestCase):
         self.assertGreater(self.page.locator(".demo-note").bounding_box()["y"], note["y"], "back at the corner")
         self.evaluate("fetch('/api/look-inside', {method: 'POST', body: JSON.stringify({path: 'x.unitypackage'})})")
         self.assertEqual(self.page.locator(".demo-note > span").inner_text(), "That needs Hoard on your computer.")
-        self.page.goto(self.base + "/demo/downloads")
+        self.page.goto(self.base + "/demo/downloads.html")   # (the file: this test serves the site without GitHub Pages)
         self.page.locator(".slot").first.wait_for(timeout=15000)
         self.assertGreaterEqual(self.page.locator("#filters").evaluate("e => parseFloat(getComputedStyle(e).paddingBottom)"), 72)
         self.assertEqual(self.errors, [])
