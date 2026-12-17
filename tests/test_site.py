@@ -646,7 +646,8 @@ class TheOtherPages(IsolatedTestCase):
         href = re.search(r'<a class="bookmarklet" id="sender" href="([^"]+)"', page).group(1)
         self.assertTrue(unquote(href).startswith("javascript:void (() =>"), href[:40])
         self.assertIn("hoard://add?link=", unquote(href), "Send to Hoard itself")
-        app = (REPO / "hoard" / "web" / "shared.js").read_text("utf-8")
+        # (the link is in a Svelte part now, Sets and Wishlists' head: issue #444)
+        app = "".join(f.read_text("utf-8") for f in [REPO / "hoard" / "web" / "shared.js", *sorted((REPO / "ui").glob("*.svelte"))])
         self.assertIn('href="https://hoard.furryup.link/send-to-hoard.html" target="_blank"', app, "Hoard opens it in the browser")
 
     def test_the_changelog_has_every_release_newest_first(self):
