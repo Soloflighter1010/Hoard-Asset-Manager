@@ -3789,7 +3789,7 @@ function drawProjects() {
   const tagBox = $("#pjTagInput"), tagFocused = !!tagBox && document.activeElement === tagBox;
   const picFocused = !!(document.activeElement && document.activeElement.matches("#projectsBody .pj-d-art"));   // (its picture: there again)
   const tagTyped = tagBox && (tagBox.value || tagFocused) ? [tagBox.value, tagFocused] : null;
-  PJ.items = null; PJ.side = null; PJ.detail = null; PJ.page = null; PJ.part = null; PJ.add = null;
+  PJ.items = null; PJ.side = null; PJ.detail = null; PJ.page = null; PJ.part = null; PJ.add = null; PJ.git = null;
   body.innerHTML = (views[PJ.view] || pjList)();
   // the list's Svelte parts in their places (issue #444), before Find looks at them: the projects (and folders' tiles),
   // the folders' sidebar (issue #437), and a project's details
@@ -3800,6 +3800,7 @@ function drawProjects() {
   const part = PJ.part != null && body.querySelector(".pj-part");
   if (part) part.innerHTML = PJ.part;
   HoardUI.projects.add(body, PJ.add, tr);   // (Add packages, a project's tab or New project's page)
+  HoardUI.projects.git(body, PJ.git, tr);   // (a project's Source control tab)
   pjDrawn = PJ.view;
   for (const [id, v] of typed) {
     const el = document.getElementById(id);
@@ -4846,21 +4847,19 @@ function pjGitFileState(f) {
   if (f.unstaged) parts.push(tr("{0}, not staged", what[f.y] || tr("Changed")));
   return parts.join(" · ");
 }
-// A file's changes, as Git shows them: lines added and taken out, or what a binary file is.
-function pjGitDiffHTML() {
+// A file's changes, as Git shows them (for ui/ProjectGit.svelte): lines added and taken out, or what a binary file is.
+function pjGitDiffModel() {
   const d = PJG.diff;
-  if (!d) return "";
-  const head = `<div class="pj-diff-head"><b translate="no">${esc(d.path)}</b><button class="ghost sm" data-pj="gitdiffclose">${esc(tr("Close"))}</button></div>`;
-  if (!d.data) return `<div class="pj-diff">${head}<p class="none">${esc(tr("Reading its changes..."))}</p></div>`;
+  if (!d) return null;
+  if (!d.data) return { path: d.path, loading: true };
   const x = d.data;
-  if (x.error) return `<div class="pj-diff">${head}<p class="pj-warn">${esc(x.error)}</p></div>`;
-  if (x.binary) return `<div class="pj-diff">${head}<p class="none">${esc(tr(x.size != null ? "A binary file ({0}): Git doesn't show its changes line by line." : "A binary file: Git doesn't show its changes line by line.", x.size != null ? sizeText(x.size) : ""))}</p></div>`;
-  if (x.folder) return `<div class="pj-diff">${head}<p class="none">${esc(tr("A new folder, with:"))}</p><pre class="pj-diff-text" translate="no">${esc(x.folder.join("\n"))}</pre></div>`;
+  if (x.error) return { path: d.path, error: x.error };
+  if (x.binary) return { path: d.path, binary: true, size: x.size != null ? sizeText(x.size) : "" };
+  if (x.folder) return { path: d.path, folder: x.folder.join("\n") };
   // (Git's own header lines left out: the file's name is above)
   const shown = x.text.replace(/\n$/, "").split("\n").filter(l => !/^(diff --git |index |--- |\+\+\+ |new file mode |deleted file mode |similarity index |rename (from|to) )/.test(l));
-  const lines = shown.map(l => `<span class="${l.startsWith("+") ? "add" : l.startsWith("-") ? "del" : l.startsWith("@@") ? "hunk" : ""}">${esc(l) || " "}</span>`).join("");
-  return `<div class="pj-diff">${head}<p class="muted">${esc(tr("{0} lines added, {1} taken out", x.added, x.removed))}</p>` +
-    `<pre class="pj-diff-text" translate="no">${lines}</pre>${x.truncated ? `<p class="none">${esc(tr("Only the first part is shown."))}</p>` : ""}</div>`;
+  return { path: d.path, added: x.added, removed: x.removed, truncated: !!x.truncated,
+    lines: shown.map(l => ({ kind: l.startsWith("+") ? "add" : l.startsWith("-") ? "del" : l.startsWith("@@") ? "hunk" : "", text: l })) };
 }
 // Show one file's changes: in what's staged, in what isn't, or in a commit.
 async function pjGitDiff(path, file, staged, ref) {
@@ -4872,115 +4871,39 @@ async function pjGitDiff(path, file, staged, ref) {
   if (PJG.diff && PJG.diff.path === file) { PJG.diff.data = r.ok ? d : { error: d.error || tr("That can't be read.") }; drawProjects(); }
 }
 // The Source control tab: Git missing, a project not set up, or a repository's branch, changes, commits and remotes.
+// Drawn by ui/ProjectGit.svelte (issue #444), here where it's to go (PJ.git: its model).
 function pjGitHTML(p) {
-  const guide = `<details class="pj-git-guide"><summary>${esc(tr("New to source control?"))}</summary>` +
-    `<p>${esc(tr("Git keeps checkpoints of your project on this computer. A commit saves a checkpoint. Saving files in Unity doesn't make one on its own."))}</p>` +
-    `<ol><li>${esc(tr("Look over Changes and choose the files to include in the next checkpoint."))}</li>` +
-    `<li>${esc(tr("Stage gets those files ready for the next commit. Unstage takes them back out and keeps your edits."))}</li>` +
-    `<li>${esc(tr("Write a short message, then choose Commit to save the staged files in your local history."))}</li></ol>` +
-    `<p>${esc(tr("A branch is a separate line of checkpoints. Switching branches can change the files in your project."))}</p>` +
-    `<p>${esc(tr("A remote is another copy of the repository. Fetch checks it for new checkpoints, Pull brings them into your files, and Push sends your committed checkpoints to it. Edits you haven't committed aren't pushed."))}</p>` +
-    `<p>${esc(tr("Git only keeps files you've committed, so use project backups too for a separate copy you can restore from."))}</p></details>`;
-  return guide + pjGitBody(p);
-}
-// Draw source-control status, actions and beginner guidance for this project.
-function pjGitBody(p) {
   const g = PJG.for === p.path ? PJG.data : null;
-  if (!g) { pjGitLoad(p.path); return `<p class="none">${esc(tr("Reading its source control..."))}</p>`; }
-  // A link to a site (Git's, Git LFS's), opened in your browser.
-  const link = (href, text) => `<a href="${esc(safeUrl(href))}" target="_blank" rel="noopener noreferrer">${esc(text)}<span class="visually-hidden"> ${esc(tr("(opens in your browser)"))}</span></a>`;
-  const missing = g.state === "missing";
-  if (missing || g.state === "old") {
-    return `<div class="pj-git-none"><h4>${esc(tr(missing ? "Git isn't installed" : "This Git is too old"))}</h4>` +
-      `<p>${esc(tr(missing ? "Hoard uses the Git installed on your computer to keep a project's history: what changed and when. Get Git, then check again." : "Hoard needs Git 2.28 or newer. Get a newer one, then check again."))}</p>` +
-      `<div class="row">${link(g.git.get, tr("Get Git"))}<button class="ghost sm" data-pj="gitagain">${esc(tr("Check again"))}</button></div></div>`;
-  }
-  if (g.state === "error") return `<p class="pj-warn">${esc(g.error)}</p><div class="row"><button class="ghost sm" data-pj="gitagain">${esc(tr("Check again"))}</button></div>`;
-  if (g.state === "untrusted") {   // its own settings run programs: shown, and Git not used here until you trust them
-    const items = (g.concerns || []).map(c => `<li><b translate="no">${esc(c.kind === "hook" ? tr("Hook: {0}", c.name) : c.name)}</b>` +
-      `<pre class="pj-diff-text pj-plan" translate="no">${esc(c.value)}</pre></li>`).join("");
-    return `<div class="pj-git-none"><h4>${esc(tr("Its Git settings run programs"))}</h4>` +
-      `<p>${esc(tr("This project's own Git settings have Git run these programs. A project made by someone else can carry settings like these, so Hoard doesn't use Git here until you've looked at them and trust them."))}</p>` +
-      `<ul class="pj-plan-list pj-git-concerns">${items}</ul>` +
-      `<div class="row"><button class="ghost sm" data-pj="gittrust">${esc(tr("Trust them..."))}</button>` +
-      `<button class="ghost sm" data-pj="gitagain">${esc(tr("Check again"))}</button></div></div>`;
-  }
-  if (g.state === "none") {
-    return `<div class="pj-git-none"><h4>${esc(tr("Not set up"))}</h4>` +
-      `<p>${esc(tr("Git keeps the project's history on this computer: what changed and when, so you can look back or go back. It doesn't need an account. Putting it online (GitHub, GitLab...) is up to you, later."))}</p>` +
-      (g.parent ? `<p class="pj-warn">${esc(tr("This project is inside another Git repository ({0}).", g.parent))}</p>` : "") +
-      `<div class="row"><button class="primary sm" data-pj="gitsetup">${esc(tr("Set up Git..."))}</button>` +
-      `<button class="ghost sm" data-pj="gitagain">${esc(tr("Check again"))}</button></div></div>`;
-  }
-  const files = g.files || [], picked = files.filter(f => PJG.pick.has(f.path));
-  const remote = (g.remotes || [])[0];
-  const warn = [
-    g.open_in_unity && tr("Unity has this project open, so what's shown can change as it saves. Switching branches and pulling wait until it's closed."),
-    g.lfs && g.lfs.used && !g.lfs.installed && tr("This project uses Git LFS for its big files, but Git LFS isn't installed. Get it before you pull or push."),
-    g.worktree && tr("This folder is a worktree of another repository, so commits here belong to that repository too."),
-  ].filter(Boolean).map(t => `<p class="pj-warn">${esc(t)}${t.includes("Git LFS") ? " " + link(g.lfs.get, tr("Get Git LFS")) : ""}</p>`).join("");
-  const head = `<div class="pj-git-head">` +
-    `<label class="pj-git-branch">${esc(tr("Branch"))} <select id="pjGitBranch" aria-label="${esc(tr("Branch"))}">` +
-      (g.detached ? `<option value="" selected>${esc(tr("(no branch)"))}</option>` : "") +
-      (g.branches || []).map(b => `<option value="${esc(b.name)}"${b.current ? " selected" : ""} translate="no">${esc(b.name)}</option>`).join("") +
-      (!(g.branches || []).length && g.branch ? `<option selected translate="no">${esc(g.branch)}</option>` : "") +
-      `<option value="+" data-new>${esc(tr("New branch..."))}</option></select></label>` +
-    `<span class="pj-git-sync">${g.upstream ? esc(tr("{0}: {1} ahead, {2} behind", g.upstream, g.ahead, g.behind)) : esc(tr(remote ? "Not linked to a branch on {0} yet" : "Only on this computer", remote ? remote.name : ""))}</span>` +
-    (g.last ? `<span class="pj-git-last">${esc(tr("Last commit: {0}", g.last.subject))} · ${esc(g.last.author)} · ${esc(ago(g.last.when))}</span>` : `<span class="pj-git-last">${esc(tr("No commits yet"))}</span>`) +
-    `<span class="row">` + (remote ? `<button class="ghost sm" data-pj="gitsync" data-op="fetch" title="${esc(tr("Only looks: it changes nothing here"))}">${esc(tr("Fetch"))}</button>` +
-      `<button class="ghost sm" data-pj="gitsync" data-op="pull" title="${esc(tr("Brings the remote's commits into your branch and your files"))}">${esc(tr("Pull"))}</button>` +
-      `<button class="ghost sm" data-pj="gitsync" data-op="push" title="${esc(tr("Sends your commits to {0}", remote.name))}">${esc(tr("Push"))}</button>` : "") +
-      `<button class="ghost sm" data-pj="gitapp">${esc(tr(g.app ? "Open in your Git app" : "Choose your Git app..."))}</button>` +
-      `<button class="ghost sm" data-pj="gitreload" title="${esc(tr("Reads the project's changes again (Unity may have saved some since)"))}">${esc(tr("Look again"))}</button></span></div>`;
-  const conflicts = g.state === "conflicts" || g.merging ? `<div class="pj-git-conflict"><h4>${esc(tr("Conflicts"))}</h4>` +
-    `<p>${esc(tr("Some files changed both here and on the remote. Sort them out in your Git app (or Unity), stage them and commit. Or give up the merge, and your files go back to how they were before the pull."))}</p>` +
-    `<div class="row"><button class="ghost sm" data-pj="gitapp">${esc(tr("Open in your Git app"))}</button><button class="ghost sm danger" data-pj="gitabort">${esc(tr("Abort the merge..."))}</button></div></div>` : "";
-  const ignore = (g.ignore_missing || []).length ? `<p class="pj-note">${esc(tr("Some of what's installed since it was set up isn't in its ignore rules yet."))} ` +
-    `<button class="linkish" data-pj="gitignore">${esc(tr("Add them..."))}</button></p>` : "";
-  const list = files.length ? `<ul class="pj-git-files">${files.map(f => `<li class="${f.conflict ? "conflict" : ""}">` +
-      `<input type="checkbox" data-gitpick value="${esc(f.path)}"${PJG.pick.has(f.path) ? " checked" : ""} aria-label="${esc(tr("Choose {0}", f.path))}">` +
-      `<span class="pj-git-path" translate="no">${f.from ? `${esc(f.from)} → ` : ""}${esc(f.path)}</span>` +
-      `<span class="pj-git-state">${esc(pjGitFileState(f))}</span>` +
-      (f.staged ? `<button class="linkish" data-pj="gitdiff" data-file="${esc(f.path)}" data-staged="1">${esc(tr("Staged changes"))}</button>` : "") +
-      (f.unstaged ? `<button class="linkish" data-pj="gitdiff" data-file="${esc(f.path)}">${esc(tr(f.untracked ? "See it" : "Changes"))}</button>` : "") +
-      `</li>`).join("")}</ul>${g.more ? `<p class="none">${esc(tr("And {0} more.", g.more))}</p>` : ""}`
-    : `<p class="none">${esc(tr("No changes. Everything is committed."))}</p>`;
-  const changes = `<h4>${esc(tr("Changes"))} <span class="n">${files.length}</span></h4>` +
-    (files.length ? `<div class="row"><label class="check"><input type="checkbox" data-gitall${picked.length === files.length ? " checked" : ""}> ${esc(tr("Choose all"))}</label>` +
-      `<button class="ghost sm" data-pj="gitstage"${picked.some(f => f.unstaged) ? "" : " disabled"} title="${esc(tr("Puts the chosen files in the next commit (nothing else is staged)"))}">${esc(tr("Stage"))}</button>` +
-      `<button class="ghost sm" data-pj="gitunstage"${picked.some(f => f.staged) ? "" : " disabled"} title="${esc(tr("Takes them out of the next commit, keeping their changes"))}">${esc(tr("Unstage"))}</button></div>` : "") +
-    list + pjGitDiffHTML();
-  const who = g.identity || {};
-  const commitBox = `<h4>${esc(tr("Commit"))}</h4>` + (!who.name || !who.email
-    ? `<p>${esc(tr("Git needs a name and email to sign this project's commits with (they're in each commit, and seen by anyone you share it with)."))}</p>` +
-      `<div class="row"><input id="pjGitName" placeholder="${esc(tr("Name"))}" aria-label="${esc(tr("Name"))}" value="${esc(who.name || "")}">` +
-      `<input id="pjGitEmail" type="email" placeholder="${esc(tr("Email"))}" aria-label="${esc(tr("Email"))}" value="${esc(who.email || "")}">` +
-      `<button class="ghost sm" data-pj="gitwho">${esc(tr("Save"))}</button></div>` : "") +
-    `<textarea id="pjGitMsg" rows="2" maxlength="10000" placeholder="${esc(tr("What changed, in a few words"))}" aria-label="${esc(tr("Commit message"))}">${esc(PJG.msg)}</textarea>` +
-    `<div class="row"><button class="primary sm" data-pj="gitcommit"${g.counts && g.counts.staged ? "" : " disabled"} title="${esc(tr("Saves what's staged in the project's history, on this computer"))}">` +
-      `${esc(tr(g.counts && g.counts.staged ? (g.counts.staged === 1 ? "Commit 1 file" : "Commit {0} files") : "Commit", g.counts ? g.counts.staged : 0))}</button></div>`;
-  const history = `<h4>${esc(tr("History"))}</h4>` + (PJG.commits == null
-    ? `<div class="row"><button class="ghost sm" data-pj="githistory">${esc(tr("Show the history"))}</button></div>`
-    : PJG.commits.length ? `<ul class="pj-git-log">${PJG.commits.map(c => `<li${PJG.ref === c.hash ? ' class="on"' : ""}>` +
-        `<button class="linkish" data-pj="gitref" data-ref="${esc(c.hash)}" translate="no">${esc(c.subject)}</button>` +
-        `<span class="muted"><code translate="no">${esc(c.short)}</code> · ${esc(c.author)} · ${esc(ago(c.when))}${c.refs ? ` · <span translate="no">${esc(c.refs)}</span>` : ""}</span>` +
-        (PJG.ref === c.hash && PJG.refFiles ? `<ul class="pj-git-cfiles">${PJG.refFiles.map(f => `<li><span class="pj-git-st">${esc(f.status)}</span>` +
-          `<button class="linkish" data-pj="gitdiff" data-file="${esc(f.path)}" data-ref="${esc(c.hash)}" translate="no">${esc(f.path)}</button></li>`).join("")}</ul>` : "") +
-        `</li>`).join("")}</ul>` +
-      (PJG.commits.length % 50 === 0 ? `<div class="row"><button class="ghost sm" data-pj="githistory" data-more="1">${esc(tr("Older commits"))}</button></div>` : "")
-    : `<p class="none">${esc(tr("No commits yet."))}</p>`);
-  const remotes = `<h4>${esc(tr("Remotes"))}</h4>` +
-    `<p class="hint">${esc(tr("A repository online to sync with: GitHub, GitLab, Gitea or your own. Git handles signing in itself (with Git Credential Manager or your SSH key), so Hoard keeps no Git passwords."))}</p>` +
-    ((g.remotes || []).length ? `<ul class="pj-git-remotes">${g.remotes.map(r => `<li data-remote="${esc(r.name)}"><b translate="no">${esc(r.name)}</b> <span translate="no">${esc(r.url)}</span>` +
-      `<button class="ghost sm" data-pj="gitremote" data-act="set">${esc(tr("Change..."))}</button>` +
-      `<button class="ghost sm" data-pj="gitremote" data-act="remove">${esc(tr("Remove"))}</button></li>`).join("")}</ul>` : "") +
-    `<div class="row"><button class="ghost sm" data-pj="gitremote" data-act="add">${esc(tr("Add a remote..."))}</button></div>`;
-  const others = (g.branches || []).filter(b => !b.current);
-  const branchList = others.length ? `<h4>${esc(tr("Other branches"))}</h4><ul class="pj-git-remotes">${others.map(b => `<li data-branch="${esc(b.name)}"><b translate="no">${esc(b.name)}</b>` +
-    (b.track ? ` <span class="muted" translate="no">${esc(b.track)}</span>` : "") +
-    `<button class="ghost sm" data-pj="gitbranch" data-act="switch">${esc(tr("Switch to it"))}</button>` +
-    `<button class="ghost sm" data-pj="gitbranch" data-act="delete">${esc(tr("Delete"))}</button></li>`).join("")}</ul>` : "";
-  return `<div class="pj-git">${warn}${head}${conflicts}${ignore}${changes}${commitBox}${history}${remotes}${branchList}</div>`;
+  if (!g) pjGitLoad(p.path);
+  PJ.git = pjGitModel(g);
+  return `<span data-pj-git hidden></span>`;
+}
+// Source control's model: what's read of the project's Git (null: not yet), with what's chosen, open and typed here.
+function pjGitModel(g) {
+  if (!g) return { state: "loading" };
+  const base = { state: g.state };
+  if (g.state === "missing" || g.state === "old") return { ...base, get: safeUrl(g.git.get) };
+  if (g.state === "error") return { ...base, error: g.error };
+  if (g.state === "untrusted") return { ...base, concerns: (g.concerns || []).map(c => ({ kind: c.kind, name: c.name, value: c.value })) };   // (its own settings run programs: shown, and Git not used here until you trust them)
+  if (g.state === "none") return { ...base, parent: g.parent || "" };
+  const files = g.files || [], remote = (g.remotes || [])[0], who = g.identity || {};
+  const lfs = g.lfs && g.lfs.used && !g.lfs.installed;
+  return { ...base,
+    warns: [g.open_in_unity && { text: tr("Unity has this project open, so what's shown can change as it saves. Switching branches and pulling wait until it's closed.") },
+      lfs && { text: tr("This project uses Git LFS for its big files, but Git LFS isn't installed. Get it before you pull or push."), href: safeUrl(g.lfs.get) },
+      g.worktree && { text: tr("This folder is a worktree of another repository, so commits here belong to that repository too.") }].filter(Boolean),
+    detached: !!g.detached, branches: (g.branches || []).map(b => ({ name: b.name, current: !!b.current })), branch: g.branch || "",
+    upstream: g.upstream || "", ahead: g.ahead, behind: g.behind, remote: remote ? remote.name : "",
+    last: g.last ? { subject: g.last.subject, author: g.last.author, when: ago(g.last.when) } : null, app: !!g.app,
+    conflicts: g.state === "conflicts" || !!g.merging, ignore: !!(g.ignore_missing || []).length,
+    files: files.map(f => ({ path: f.path, from: f.from || "", conflict: !!f.conflict, picked: PJG.pick.has(f.path), state: pjGitFileState(f),
+      staged: !!f.staged, unstaged: !!f.unstaged, untracked: !!f.untracked })), more: g.more || 0, diff: pjGitDiffModel(),
+    identity: !!(who.name && who.email), name: who.name || "", email: who.email || "", msg: PJG.msg, staged: g.counts ? g.counts.staged || 0 : 0,
+    commits: PJG.commits == null ? null : PJG.commits.map(c => ({ hash: c.hash, subject: c.subject, short: c.short, author: c.author, when: ago(c.when),
+      refs: c.refs || "", on: PJG.ref === c.hash, files: PJG.ref === c.hash && PJG.refFiles ? PJG.refFiles.map(f => ({ status: f.status, path: f.path })) : null })),
+    olderCommits: PJG.commits != null && PJG.commits.length > 0 && PJG.commits.length % 50 === 0,
+    remotes: (g.remotes || []).map(r => ({ name: r.name, url: r.url })),
+    others: (g.branches || []).filter(b => !b.current).map(b => ({ name: b.name, track: b.track || "" })) };
 }
 // What the Source control tab's buttons do.
 async function pjGitAct(act, b, path) {
