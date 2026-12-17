@@ -228,6 +228,13 @@ class ThePages(IsolatedTestCase):
             for own in ('<style id="libraryStyles"', '<style id="downloadsStyles"'):   # (one page for both views)
                 self.assertLess(html.index(own), html.index('<style id="looks">'), own)
 
+    def test_seasonal_secrets_is_with_the_looks_not_accessibility(self):
+        """Seasonal Secrets changes how Hoard looks, so it's under Appearance, not Accessibility."""
+        html = (Path(server.__file__).parent / "web" / "library.html").read_text(encoding="utf-8")
+        look, access, seasonal = html.index('id="part-look"'), html.index('id="set-access"'), html.index('id="setSeasonal"')
+        self.assertLess(look, seasonal)
+        self.assertLess(seasonal, access)
+
     def test_settings(self):
         d = server.display_settings({"display": {"theme": "sakura", "mode": "dark"}})
         self.assertEqual((d["theme"], d["mode"]), ("sakura", "dark"))

@@ -277,6 +277,13 @@ class WhenHoardAsks(IsolatedTestCase):
             time.sleep(0.2)
             fetch.assert_not_called()
 
+    def test_its_notes_say_checks_are_on_to_begin_with(self):
+        """The module's own notes say what the setting does: on unless you turn it off, at start and once a day."""
+        self.assertTrue(config.DEFAULT_CONFIG["check_for_updates"])
+        notes = " ".join(updater.__doc__.split())
+        self.assertNotIn("off unless you do", notes)
+        self.assertIn("it is unless you turn it off", notes)
+
     def test_the_setting(self):
         cfg = config.load_config()
         self.assertEqual(server.apply_settings(cfg, {"check_for_updates": 0}), {"check_for_updates": False})

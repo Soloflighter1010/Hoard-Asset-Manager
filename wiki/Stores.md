@@ -16,7 +16,7 @@ Each store you use has a row:
   [Importing saved pages](#importing-saved-pages).
 - **Sign out** signs you out of that store in Hoard.
 
-At the top, **Refresh all stores** and **Download everything new** do every store at once. **Sync** (top
+At the top, **Refresh all stores** and **Download new** do every store at once. **Sync** (top
 right in the Library, outside the panel) does both in one go: it reads what you own, then downloads anything new.
 
 **Quick refresh** (5.2.0 beta 4) looks for what's new without reading every page. It reads only the start of each

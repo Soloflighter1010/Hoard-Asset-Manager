@@ -52,7 +52,10 @@ PHOTO_HOSTS = ("https://i.imgur.com", "https://i.gyazo.com", "https://pbs.twimg.
                "https://i.postimg.cc", "https://i.ibb.co", "https://cdn.discordapp.com", "https://media.discordapp.net")
 SHARE_SERVER = "https://hoard-share.furryup.link"   # a short link's locked set, fetched when one's added (demo.js)
 OLD = "2026-09-01T10:00:00+00:00"   # when the demo's products were bought (and its stores first read)
-SHOWN_HOME = "C:/Users/You"   # where the demo's folders seem to be (the build's own folder is never shown)
+SHOWN_HOME = "C:/Users/You"   # where the demo's folders seem to be (the build's own folder is never shown, nor the
+                              # home folder of the computer that built it: its backups, reports and ALCOM folders)
+SHOWN_SIGNINS = "encrypted by your Windows account"   # how the demo's sign-ins seem kept (browser.signin_protection's
+                                                      # words on Windows), whatever computer built it
 READS = ("/api/local/sync",)   # what the pages ask for with a POST and nothing in it, only to read (demo.js answers them)
 # what the walk through the pages does on each, as scripts/i18n_strings.py does: a selector to click, "Escape", or ""
 STEPS = {
@@ -111,10 +114,13 @@ def read_products() -> int:
 
 def seed(root: Path, chosen: list[dict]):
     """A Hoard to record: the products in its library and on a wishlist, two products downloaded, two tags, a set and
-    a made-up project. Returns the server (not yet serving)."""
+    a made-up project, and tags suggested from words two names share. Returns the server (not yet serving)."""
     from hoard import common, config, downloader, library, server, sets, tags
-    srv = server.AppServer(("127.0.0.1", 0), {**config.load_config(), "root": str(root / "Hoard"), "setup_done": True,
-                                              "ui": {"toured": True}}, lan=False)
+    # Suggested tags are words that 3 or more names share: the demo's few products share them in twos, so it suggests
+    # at 2 (else its suggestions were always "No suggestions here", while the tour talks about them)
+    cfg = config.load_config()
+    srv = server.AppServer(("127.0.0.1", 0), {**cfg, "root": str(root / "Hoard"), "setup_done": True, "ui": {"toured": True},
+                                              "tags": {**cfg["tags"], "min_count": 2}}, lan=False)
     owned = [p for p in chosen if p["place"] == "library"]
     with srv.lib.lock:
         srv.lib.data["items"] = [library.item(p["store"], p["id"], name=p["name"], creator=p["creator"], url=p["url"],
@@ -208,6 +214,19 @@ def homed(value, forms: list[str]):
             return {walk(k) if isinstance(k, str) else k: walk(x) for k, x in v.items()}
         return v
     return walk(value)
+
+
+def hidden(root: Path) -> list[str]:
+    """Every form (as given, with /, and its real path, as a Mac's /var is /private/var) of the folders the demo never
+    shows, and shows as SHOWN_HOME: the build's own (root), and the home and Documents folders of the computer building
+    it, where Hoard keeps its backups and support reports and ALCOM its backups (they showed as /home/runner/..., the
+    build machine's, beside C:/Users/You). Never a whole drive, which would be every path."""
+    from hoard.paths import documents_dir
+    out = []
+    for folder in (root, documents_dir(), Path.home()):
+        if folder.parent != folder:
+            out += [str(folder), folder.as_posix(), str(folder.resolve()), folder.resolve().as_posix()]
+    return out
 
 
 def texts(value):
@@ -340,8 +359,10 @@ def build(out: Path, root: Path) -> None:
     from hoard import alerts, server
     chosen = products()
     out.mkdir(parents=True, exist_ok=True)
+    # (sign-ins kept as on Windows: on Linux without a keyring, Stores would say they can't be saved)
     with mock.patch.object(server, "save_config"), mock.patch.object(alerts, "available", lambda: False), \
-            mock.patch.object(server.Jobs, "start", return_value="started"):
+            mock.patch.object(server.Jobs, "start", return_value="started"), \
+            mock.patch.object(server, "signin_protection", lambda cfg: SHOWN_SIGNINS):
         os.environ.update(made_up_project(root, chosen))
         srv = seed(root, chosen)
         threading.Thread(target=srv.serve_forever, daemon=True).start()
@@ -357,7 +378,7 @@ def build(out: Path, root: Path) -> None:
     for need in ("/api/library", "/api/sets", "/api/settings", "/api/vpm"):
         if need not in answers:
             raise SystemExit(f"The walk through the pages never asked for {need}: see STEPS (scripts/build_site_demo.py)")
-    forms = [str(root), root.as_posix(), str(root.resolve()), root.resolve().as_posix()]
+    forms = hidden(root)
 
     def home(text: str) -> str:
         """The build's folder, in what's shown, as SHOWN_HOME."""
@@ -372,6 +393,8 @@ def build(out: Path, root: Path) -> None:
     shown = {rekeyed(k): homed(v, forms) for k, v in answers.items()}
     if any(root.name in t for t in texts(shown)):   # (its name: hoard-demo-..., in any of its forms)
         raise SystemExit("The build's own folder is still in the demo's answers (scripts/build_site_demo.py)")
+    if any(f in t for t in texts(shown) for f in forms):
+        raise SystemExit("The build's home folder is still in the demo's answers (scripts/build_site_demo.py)")
     # "New here" notes (shared.js's NEW_SPOTS) are for someone who's updated Hoard: seen, in the demo. The tour is
     # offered, as it is the first time Hoard opens (issue #463: the demo's own notes say which steps need Hoard)
     spots = re.findall(r'\{ id: "([a-z0-9-]+)", at:', (REPO / "hoard" / "web" / "shared.js").read_text("utf-8"))

@@ -108,7 +108,7 @@ def get_api_setup(self, path, body, query):
     """GET /api/setup. Serve this endpoint through the shared HTTP boundary."""
     srv = self.server
     u = app.urlparse(self.path)
-    return self._json({**app.setup_status(srv.cfg), "job": app.public_job(srv.jobs.state, self._hidden_names()),
+    return self._json({**app.setup_status(srv.cfg, srv.lib), "job": app.public_job(srv.jobs.state, self._hidden_names()),
                        "close_to_taskbar": bool(srv.cfg.get("close_to_taskbar", True)),
                        # issue #288: its notifications step (the addresses described, as Settings has them)
                        "apprise": {"available": app.alerts.available(), "addresses": app.alerts.described(srv.cfg),
@@ -378,7 +378,7 @@ def post_api_apprise_test(self, path, body, query):
     done), or the plain test"""
     srv = self.server
     if not app.alerts.available():
-        return self._json({"error": "Apprise isn't installed. Run Setup again to install it."}, 400)
+        return self._json({"error": app.alerts.NOT_INSTALLED}, 400)
     addresses = app.alerts.by_id(srv.cfg, str(body.get("id"))) if body.get("id") else app.alerts.urls(srv.cfg)
     if not addresses:
         return self._json({"error": "Add an Apprise address first." if not body.get("id") else "That address isn't kept any more."}, 400)

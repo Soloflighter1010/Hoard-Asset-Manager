@@ -141,6 +141,65 @@ class Wiki(IsolatedTestCase):
                         self.assertIn(f'<a href="{names[other][en]}">', first.group("bar"))
                 self.assertIn("translation.yml", first.group("bar"))
 
+    def newcomer_pages(self) -> dict[str, str]:
+        """Installing Hoard, Getting started and Troubleshooting, in each language, by where each is."""
+        names = wiki_translations.names()
+        out = {}
+        for page in ("Installing-Hoard", "Getting-Started", "Troubleshooting"):
+            out[page] = (WIKI / f"{page}.md").read_text("utf-8")
+            for lang in names:
+                out[f"{lang}/{names[lang][page]}"] = translated(lang)[names[lang][page]]
+        return out
+
+    def test_the_pages_for_newcomers_carry_no_version_tags(self):
+        """Someone installing Hoard for the first time reads what it does, not which version each part came in:
+        no "(4.1.0)", "(5.2.0 beta 4)", "From 2.11" or "Since 5.2.0 beta 13" in the steps. Only the section for
+        people moving from Hoard 5.1 names versions, as it's about them."""
+        tag = re.compile(r"\d+\.\d+\.\d+|beta \d+|\(\d+\.\d+\)|(?:[Ff]rom|[Ss]ince) \d+\.\d+|\d+\.\d+(?:から|부터)")
+        moving = re.compile(r"^## (?:Moving to the new Hoard|新しいHoardに移る|새 Hoard로 옮기기)\n.*?(?=^## |\Z)", re.M | re.S)
+        for name, text in self.newcomer_pages().items():
+            self.assertEqual(tag.findall(moving.sub("", text)), [], name)
+        for name, text in self.newcomer_pages().items():
+            self.assertNotRegex(text, r"shake|揺れ|흔들", f"{name}: how long before Next moves isn't a newcomer's concern")
+
+    def test_installing_says_what_the_warnings_mean_and_how_to_go_on(self):
+        """Windows and macOS warn about a new or unsigned app. Installing Hoard says what each warning looks like,
+        that it doesn't mean anything was found, how to go on, and how to tell the real installer, in each language;
+        the front page links to both explanations."""
+        said = {"": "doesn't mean anything was found", "ja": "見つかったという意味ではありません", "ko": "발견됐다는 뜻은 아니에요"}
+        names = wiki_translations.names()
+        for lang in said:
+            page = "Installing-Hoard" if not lang else f"{lang}/{names[lang]['Installing-Hoard']}"
+            text = self.newcomer_pages()[page]
+            self.assertEqual(text.count(said[lang]), 2, page)
+            headings = re.findall(r"^### (.+)$", text, re.M)
+            self.assertEqual(len(headings), 6, f"{page}: Windows' warning, updating, uninstalling, checking, the Mac's warning, the Flatpak")
+        english = anchors((WIKI / "Installing-Hoard.md").read_text("utf-8"))
+        front = (REPO / "site" / "index.html").read_text("utf-8")
+        for warning in ("if-windows-says-it-protected-your-pc", "if-macos-says-hoard-cant-be-opened"):
+            self.assertIn(warning, english)
+            self.assertIn(f'href="docs/Installing-Hoard.html#{warning}"', front)
+        for jargon in ("Tauri", "Nuitka", "PyInstaller"):
+            self.assertNotIn(jargon, self.newcomer_pages()["Installing-Hoard"])
+
+    def test_troubleshooting_has_one_way_to_report_a_problem(self):
+        """Troubleshooting sends every problem to Report a problem, as the app names it in each language, not to
+        commands (hoard-cli debug, hoard-cli verify, pkill) where the app has a button."""
+        labels = {"": {k: k for k in ("Report a problem", "Create report", "Open GitHub bug report")}}
+        for lang in wiki_translations.LANGS:
+            strings = json.loads((REPO / "hoard" / "web" / "i18n" / f"{lang}.json").read_text("utf-8"))
+            labels[lang] = {k: strings[k] for k in labels[""]}
+        app = (REPO / "hoard" / "web" / "library.html").read_text("utf-8")
+        names = wiki_translations.names()
+        for lang, said in labels.items():
+            page = "Troubleshooting" if not lang else f"{lang}/{names[lang]['Troubleshooting']}"
+            text = self.newcomer_pages()[page]
+            for english, label in said.items():
+                self.assertIn(english, app)
+                self.assertIn(f"**{label}**", text, page)
+            for command in ("hoard-cli debug", "hoard-cli verify", "pkill", "/issues)"):
+                self.assertNotIn(command, text, page)
+
     def test_commands_are_real(self):
         """Every command the wiki shows exists, and the Command line page lists every one."""
         commands = cli_commands()

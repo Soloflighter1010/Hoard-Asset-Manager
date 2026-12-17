@@ -31,6 +31,7 @@ on:
             "hoard/changelog.py", "hoard/versions.py",   # (the changelog page's renderer and its beta rule)
             "wiki/**", "scripts/build_site_docs.py", "scripts/site_chrome.py",   # (the docs, and every page's bar)
             "scripts/build_press_kit.py",   # (the press kit's download)
+            "scripts/build_vcc_page.py", "Packages/soloflighter.hoard/package.json",   # (the listing's page)
             "scripts/version_assets.py",    # (each page's links to the stylesheets and scripts, with their version)
             "hoard/**", "scripts/build_site_demo.py", "requirements.txt",   # (Try Hoard: the app's pages, issue #394)
             ".github/workflows/build-listing.yml"]
@@ -85,6 +86,11 @@ jobs:
           path: ${{ env.pathToCi }}
           clean: false
           persist-credentials: false
+
+      # What the listing's page says about Hoard for Unity that the builder has nothing for (the Unity version it
+      # needs), filled in from the package's own package.json before the builder renders the page.
+      - name: Fill in the listing's page from the package
+        run: python3 scripts/build_vcc_page.py "${{ env.listPublishDirectory }}"
 
       # Tried up to 4 times, 30 seconds apart: a run can start while a release is still being made (a push to main
       # during Build Release, or Build Release's own run starting the moment it finishes), when its tag exists but

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>VCC Listing</title>
+  <title>@HOARD_NAME@ for Unity: add it with VRChat Creator Companion</title>
   <script type="module" src="./vendor/fluent-web-components-2.6.1.min.js"></script>
   <link rel="stylesheet" href="styles.css">
   <link rel="icon" href="./favicon.ico">
@@ -29,11 +29,39 @@
         <div class="caption1 mb-2" id="publishedByText">Published by <a href="{{listingInfo.Author.Url}}" target="_blank">{{ listingInfo.Author.Name }}</a></div>
         {{~ if listingInfo.InfoLink.Url ~}}
           <div class="caption1" id="publishedByText">
-            <a href="{{listingInfo.InfoLink.Url}}" target="_blank">{{ if listingInfo.InfoLink.Text; listingInfo.InfoLink.Text; else; "Lean More"; end; }}</a>
+            <a href="{{listingInfo.InfoLink.Url}}" target="_blank">{{ if listingInfo.InfoLink.Text; listingInfo.InfoLink.Text; else; "Learn more"; end; }}</a>
           </div>
         {{~ end; ~}}
       </div>
     </div>
+    <section id="gettingStarted" class="gettingStarted col mb-2">
+      {{~ for package in packages ~}}
+        {{~ if package.Name == "soloflighter.hoard" ~}}
+      <h2 class="m-0 mb-1">{{ package.DisplayName }} for Unity</h2>
+      <div class="caption1" id="hoardPackageVersion">Version {{ package.Version }}, for Unity @HOARD_UNITY@ (the version VRChat uses)</div>
+        {{~ end ~}}
+      {{~ end ~}}
+      <p>It shows the VRChat assets you've downloaded with the Hoard app inside Unity, marks the ones already in your
+        project, and imports them without downloading them again.</p>
+      <p><strong>You need the Hoard app first.</strong> Hoard for Unity reads what the app has downloaded, so
+        <a href="../#download">get Hoard</a> and download your products with it before you add this.</p>
+      <h3 class="m-0 mb-1">How to add it</h3>
+      <ol class="mt-1">
+        <li class="mb-1">Install the Hoard app and download your products with it.</li>
+        <li class="mb-1">Choose <strong>Add to VCC</strong> below. VCC (VRChat Creator Companion) opens and asks to
+          add this listing: choose <strong>I Understand</strong>.</li>
+        <li class="mb-1">In VCC, choose <strong>Manage Project</strong> beside your project, then the
+          <strong>+</strong> beside <strong>Hoard</strong>.</li>
+        <li class="mb-1">Open the project in Unity and choose <strong>Hoard › Open Hoard</strong> in the menu bar.</li>
+      </ol>
+      {{~ for package in packages ~}}
+        {{~ if package.Name == "soloflighter.hoard" ~}}
+      <div class="caption1">Not using VCC? Download the <strong>.unitypackage</strong> from
+        <a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases/tag/unity-v{{ package.Version }}" target="_blank">its release</a>
+        and open it with your project open in Unity.</div>
+        {{~ end ~}}
+      {{~ end ~}}
+    </section>
     <div class="addToVccBlock mt-4 row align-items-center">
       <fluent-text-field aria-readonly="true" id="vccUrlField" class="vccUrlField" readonly value="{{ listingInfo.Url }}">
       </fluent-text-field>
@@ -188,6 +216,7 @@
                 <div class="packageName">{{ package.DisplayName }}</div>
                 <div class="caption1">{{ package.Description }}</div>
                 <div class="caption2">{{ package.Name }}</div>
+                <div class="caption2">Version {{ package.Version }}</div>
               </div>
             </fluent-data-grid-cell>
             <fluent-data-grid-cell grid-column="2" class="row align-items-center">
@@ -212,7 +241,7 @@
     </fluent-card>
     {{~ if listingInfo.InfoLink.Url ~}}
       <div class="caption1" id="publishedByText">
-        <a href="{{listingInfo.InfoLink.Url}}" target="_blank">{{ if listingInfo.InfoLink.Text; listingInfo.InfoLink.Text; else; "Lean More"; end; }}</a>
+        <a href="{{listingInfo.InfoLink.Url}}" target="_blank">{{ if listingInfo.InfoLink.Text; listingInfo.InfoLink.Text; else; "Learn more"; end; }}</a>
       </div>
     {{~ end; ~}}
   </div>

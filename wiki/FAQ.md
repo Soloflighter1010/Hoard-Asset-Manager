@@ -101,7 +101,8 @@ to begin with in a new Hoard (one you had before keeps your choice). See
 ## Can Hoard tell me about new things on my phone?
 
 Yes, through Apprise: in **Settings**, **Notifications through Apprise**, add an address for Discord, Telegram,
-ntfy, email or many more, then tick what to send. Only counts are sent, never a product's name. See
+ntfy, email or many more, then tick what to send. News about your library says how many, never a product's name.
+A price drop on your wishlists names the product, with its price and picture, unless you tick **Counts only**. See
 [Settings](Settings).
 
 ## Why does my antivirus or Windows warn about Hoard?
