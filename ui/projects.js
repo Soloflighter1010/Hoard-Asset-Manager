@@ -5,7 +5,7 @@
 // picture: ui/ProjectPicture.svelte), those opened with Hoard for Unity and not on the list (ui/ProjectUnlisted.svelte),
 // a project's own page (ui/ProjectPage.svelte), Add packages (ui/ProjectAddList.svelte), Source control
 // (ui/ProjectGit.svelte), and Repositories, Unity and folders, Logs and Backups (ui/ProjectRepos.svelte,
-// ui/ProjectSettings.svelte, ui/ProjectLogs.svelte, ui/ProjectBackups.svelte). shared.js draws the view around them,
+// ui/ProjectSettings.svelte, ui/ProjectLogs.svelte, ui/ProjectBackups.svelte), and New project (ui/ProjectNew.svelte). shared.js draws the view around them,
 // with a placeholder for each, and makes their models, then puts them in their places here; those drawn before (a
 // view drawn again replaces them) are let go first.
 import { mount, unmount, flushSync } from 'svelte';
@@ -22,7 +22,8 @@ import ProjectRepos from './ProjectRepos.svelte';
 import ProjectSettings from './ProjectSettings.svelte';
 import ProjectLogs from './ProjectLogs.svelte';
 import ProjectBackups from './ProjectBackups.svelte';
-const SCREENS = { repos: ProjectRepos, settings: ProjectSettings, logs: ProjectLogs, backups: ProjectBackups };
+import ProjectNew from './ProjectNew.svelte';
+const SCREENS = { repos: ProjectRepos, settings: ProjectSettings, logs: ProjectLogs, backups: ProjectBackups, new: ProjectNew };
 // Each part: its placeholder, and the one drawn now (null: none).
 const parts = {
   tabs: ['[data-pj-tabs]', null], top: ['[data-pj-top]', null], items: ['[data-pj-items]', null],
@@ -60,7 +61,7 @@ export function page(box, props, tr) { put('page', box, ProjectPage, props, tr);
 export function add(box, props, tr) { put('add', box, ProjectAddList, props, tr); }
 // A project's Source control tab, as ProjectGit.svelte says.
 export function git(box, props, tr) { put('git', box, ProjectGit, props, tr); }
-// One of Projects' own views: [which, model], which being repos, settings, logs or backups (null: none).
+// One of Projects' own views: [which, model], which being repos, settings, logs, backups or new (null: none).
 export function screen(box, which, tr) { put('screen', box, which ? SCREENS[which[0]] : null, which ? which[1] : null, tr); }
 // What /api/vpm/about read of the project whose details are shown (or that it couldn't be read: error).
 export function about(data, error) { const panel = parts.detail[1]; if (panel) flushSync(() => panel.about(data, error)); }

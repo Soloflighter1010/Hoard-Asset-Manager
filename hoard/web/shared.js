@@ -3789,12 +3789,14 @@ function drawProjects() {
   const tagBox = $("#pjTagInput"), tagFocused = !!tagBox && document.activeElement === tagBox;
   const picFocused = !!(document.activeElement && document.activeElement.matches("#projectsBody .pj-d-art"));   // (its picture: there again)
   const tagTyped = tagBox && (tagBox.value || tagFocused) ? [tagBox.value, tagFocused] : null;
-  PJ.items = null; PJ.side = null; PJ.detail = null; PJ.page = null; PJ.part = null; PJ.add = null; PJ.git = null; PJ.tabs = null; PJ.screen = null; PJ.top = null; PJ.unlisted = null;
+  PJ.items = null; PJ.side = null; PJ.detail = null; PJ.page = null; PJ.part = null; PJ.add = null; PJ.git = null; PJ.tabs = null; PJ.screen = null; PJ.top = null; PJ.unlisted = null; PJ.picks = null;
   body.innerHTML = (views[PJ.view] || pjList)();
   // the list's Svelte parts in their places (issue #444), before Find looks at them: the projects (and folders' tiles),
   // the folders' sidebar (issue #437), and a project's details
   HoardUI.projects.tabs(body, PJ.tabs, tr);   // (Projects' tabs, where a view drawn here has them)
-  HoardUI.projects.screen(body, PJ.screen, tr);   // (Repositories, Unity and folders, Logs)
+  HoardUI.projects.screen(body, PJ.screen, tr);   // (Repositories, Unity and folders, Logs, Backups, New project)
+  const picks = PJ.picks != null && body.querySelector("[data-pj-picks]");
+  if (picks) picks.outerHTML = PJ.picks;   // (New project's From your library: the library's own tiles)
   HoardUI.projects.top(body, PJ.top, tr);   // (above the list)
   HoardUI.projects.items(body, PJ.items, tr);
   HoardUI.projects.unlisted(body, PJ.unlisted, tr);   // (under it: those opened with Hoard for Unity, not on it)
@@ -4244,37 +4246,21 @@ function pjNewForm(preset) {
            packages: { ...(preset ? preset.packages : hoard ? { [hoard]: "*" } : {}) }, picks: (preset ? preset.products : []).map(x => ({ ...x })),
            preset: preset ? preset.id : "" };
 }
-// The New project form: its template, Unity version, name, where it goes, and packages and products to put in.
+// The New project form: its template, Unity version, name, where it goes, and packages and products to put in. Drawn
+// by ui/ProjectNew.svelte (issue #444); what goes in from your library is its tiles (pjPickTiles), put in once it's
+// drawn (PJ.picks).
 function pjNew() {
   const d = PJ.data, f = PJ.form;
   const templates = (d.templates || []).filter(x => x.available);
   const t = templates.find(x => x.id === f.template) || templates[0] || { unity: [] };
-  const installed = new Set((d.editors || []).map(e => e.version));
-  const presets = d.presets || [];
-  return pjBack() + `<h3 class="pj-h">${esc(tr("New project"))}</h3>` +
-    (presets.length ? `<div class="pj-field"><label for="pjPreset">${esc(tr("Start from a preset"))}</label><select id="pjPreset"><option value="">${esc(tr("None"))}</option>` +
-      presets.map(x => `<option value="${esc(x.id)}"${x.id === f.preset ? " selected" : ""}>${esc(x.name)}</option>`).join("") + `</select></div>` : "") +
-    `<div class="pj-field"><label for="pjName">${esc(tr("Name"))}</label><input id="pjName" maxlength="200" value="${esc(f.name)}"></div>` +
-    `<p class="hint" id="pjNameNote" aria-live="polite"></p>` +
-    `<div class="pj-field"><label for="pjWhere">${esc(tr("In the folder"))}</label><input id="pjWhere" value="${esc(f.location)}" translate="no">` +
-    `<button class="ghost sm" data-browse data-pj="browse">${esc(tr("Browse…"))}</button></div>` +
-    `<div class="pj-field"><label for="pjTemplate">${esc(tr("Template"))}</label><select id="pjTemplate">${templates.map(x =>
-      `<option value="${esc(x.id)}"${x.id === t.id ? " selected" : ""}>${esc(tr(x.name))}</option>`).join("")}</select></div>` +
-    `<div class="pj-field"><label for="pjUnity">${esc(tr("Unity"))}</label><select id="pjUnity">${(t.unity || []).map(u =>
-      `<option value="${esc(u)}"${u === f.unity ? " selected" : ""} translate="no">${esc(u)}${installed.has(u) ? "" : " ✕"}</option>`).join("")}</select></div>` +
-    `<p class="hint">${esc(tr("✕: not installed here. The project is created either way. To open it, install that version of Unity with Unity Hub."))}</p>` +
-    `<h4>${esc(tr("Packages"))}</h4><div class="pj-chips">${Object.entries(f.packages).map(([n, v]) =>
-      `<button class="pill" data-pj="unpkg" data-name="${esc(n)}" title="${esc(tr("Leave out"))}"><span translate="no">${esc(n === (d.hoard_for_unity || {}).package ? "Hoard for Unity" : n)}</span> <b translate="no">${esc(v)}</b><span aria-hidden="true">×</span></button>`).join("") ||
-      `<span class="muted">${esc(tr("Only the template's own."))}</span>`}</div>` +
-    `<div class="row"><button class="ghost sm" data-pj="addpkg">${esc(tr("Add packages"))}</button></div>` +
-    `<div id="pjSuggest"></div>` +
-    `<h4>${esc(tr("From your library"))}</h4>` +
-    (f.picks.length ? pjPickTiles(f.picks) : `<p class="none">${esc(tr("Nothing yet."))}</p>`) +
-    `<div class="row"><button class="ghost sm" data-pj="addprod">${esc(tr("Add assets"))}</button>` +
-    `<button class="ghost sm" data-pj="addset">${esc(tr("Put in a set"))}</button></div>` +
-    `<div class="row pj-go"><button class="ghost sm" data-pj="savepreset">${esc(tr("Save as a preset"))}</button>` +
-    (f.preset ? `<button class="ghost sm" data-pj="exportpreset">${esc(tr("Save it for ALCOM too"))}</button><button class="ghost sm" data-pj="delpreset">${esc(tr("Delete the preset"))}</button>` : "") +
-    `<button class="primary" data-pj="make">${esc(tr("Make the project"))}</button></div>`;
+  const installed = new Set((d.editors || []).map(e => e.version)), hoard = (d.hoard_for_unity || {}).package;
+  PJ.screen = ["new", { presets: (d.presets || []).map(x => ({ id: x.id, name: x.name })), preset: f.preset || "", name: f.name, location: f.location,
+    templates: templates.map(x => ({ id: x.id, name: x.name })), template: t.id, unity: f.unity || "",
+    unitys: (t.unity || []).map(u => ({ version: u, installed: installed.has(u) })),
+    packages: Object.entries(f.packages).map(([n, v]) => ({ name: n, label: n === hoard ? "Hoard for Unity" : n, version: v })),
+    picks: !!f.picks.length }];
+  PJ.picks = f.picks.length ? pjPickTiles(f.picks) : null;
+  return `<span data-pj-screen hidden></span>`;
 }
 // Fill and wire the New project form, checking the name as it's typed.
 function pjFillNew() {
@@ -4306,16 +4292,17 @@ function pjFillNew() {
 }
 // the VPM packages the chosen products need (lilToon, Modular Avatar...), to add with a tick
 async function pjSuggest() {
-  const box = $("#pjSuggest"), f = PJ.form;
-  if (!box || !f.picks.length) return;
+  const f = PJ.form;
+  if (!$("#pjSuggest") || !f.picks.length) return;
   const found = new Map();
   for (const key of [...new Set(f.picks.map(x => x.key))]) {
     const r = await api(`/api/vpm/product?key=${encodeURIComponent(key)}`);
     if (!r.ok) continue;
     for (const s of (await r.json()).suggested || []) if (!(s.package in f.packages)) found.set(s.package, s);
   }
-  if (!found.size || !$("#pjSuggest")) return;
-  box.innerHTML = `<p class="hint">${esc(tr("What you're putting in needs these:"))}</p><div class="pj-chips">` +
+  const there = $("#pjSuggest");   // (New project may have been drawn again meanwhile)
+  if (!found.size || !there) return;
+  there.innerHTML = `<p class="hint">${esc(tr("What you're putting in needs these:"))}</p><div class="pj-chips">` +
     [...found.values()].map(s => `<button class="chip pj-sugg" data-pj="sugg" data-name="${esc(s.package)}" data-repo="${esc(s.repo || "")}" data-added="${s.repo_added}" translate="no">${esc(s.package)}</button>`).join("") + `</div>`;
 }
 // ---- repositories, and Unity and folders
