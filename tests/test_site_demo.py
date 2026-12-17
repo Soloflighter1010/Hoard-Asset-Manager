@@ -393,13 +393,28 @@ class TryHoard(IsolatedTestCase):
         self.evaluate("""() => { window.clicksSeen = []; addEventListener('click', e => window.clicksSeen.push({
             ctrl: e.ctrlKey, button: e.button, trusted: e.isTrusted, prevented: e.defaultPrevented,
             target: e.target.outerHTML.slice(0, 160), href: e.target.closest('a') && e.target.closest('a').getAttribute('href')})); }""")
-        try:
-            with self.page.context.expect_page(timeout=15000) as opened:
-                tab.click(modifiers=["Control"])
-        except PlaywrightTimeout:
-            splash = self.evaluate("() => { const s = document.getElementById('splash'); return s ? s.className : 'gone'; }")
-            self.fail(f"No tab opened. Clicks: {self.evaluate('window.clicksSeen')}; the page is at {self.page.url}; "
-                      f"{len(self.page.context.pages)} tab(s); the splash: {splash!r}")
+        # The demo's part is the click: the link's address is the demo's own while the browser acts on it, and nothing
+        # stops it. Opening the tab is the browser's. On CI, twice in an hour (each time in a shard's first pass, its
+        # second passing), headless Chromium made no tab for a click that had all of that: so when the demo did its
+        # part and no tab came, the click is made once more, and only a second miss fails. A demo that didn't do its
+        # part fails at once.
+        tries = []
+        for attempt in (1, 2):
+            asked, seen = len(self.asked), len(self.evaluate("window.clicksSeen"))
+            try:
+                with self.page.context.expect_page(timeout=15000) as opened:
+                    tab.click(modifiers=["Control"])
+                break
+            except PlaywrightTimeout:
+                clicks = self.evaluate("window.clicksSeen")[seen:]
+                splash = self.evaluate("() => { const s = document.getElementById('splash'); return s ? s.className : 'gone'; }")
+                tries.append(f"try {attempt}: clicks {clicks}; the page is at {self.page.url}; it asked for "
+                             f"{self.asked[asked:]}; {len(self.page.context.pages)} tab(s); the splash: {splash!r}")
+                did_its_part = (len(clicks) == 1 and clicks[0]["ctrl"] and clicks[0]["trusted"] and not clicks[0]["prevented"]
+                                and clicks[0]["href"] == "/demo/downloads" and self.page.url.endswith("/demo/")
+                                and tab.get_attribute("href") == "/downloads")
+                if attempt == 2 or not did_its_part:
+                    self.fail("No tab opened. " + " | ".join(tries))
         self.assertTrue(opened.value.url.endswith("/demo/downloads"), opened.value.url)
         opened.value.close()
         self.page.wait_for_timeout(100)

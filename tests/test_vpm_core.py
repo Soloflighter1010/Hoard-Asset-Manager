@@ -356,6 +356,24 @@ class Projects(IsolatedTestCase):
         self.assertEqual(saved["extra"], 1, "anything else in the manifest stays")
         self.assertEqual(saved["locked"]["com.vrchat.base"], {"version": "3.10.5", "dependencies": {}})
 
+    def test_saving_keeps_entries_it_didnt_change_or_couldnt_read(self):
+        """vpm-manifest.json's entries Hoard can't read (a version it doesn't know, an empty one) are kept by a save,
+        and those it didn't change are written as they were; only what it changed or took out is different."""
+        from hoard.vpm.version import DependencyRange
+        deps = {"com.latest.tool": {"version": "latest"}, "com.empty.tool": {}, "com.ranged.tool": {"version": ">= 1.0.0"},
+                "com.short.tool": {"version": "1.2"}, "com.going.tool": {"version": "1.0.0"}, "com.odd.going": {"version": "x"}}
+        locked = {"com.short.tool": {"version": "1.2"}, "com.ranged.tool": {"version": "1.0.0", "dependencies": {"com.base": "~>1.0"}},
+                  "com.going.tool": {"version": "1.0.0", "dependencies": {}}}
+        folder = self.make({"dependencies": deps, "locked": locked})
+        p = UnityProject.load(folder)
+        p.remove(["com.going.tool", "com.odd.going"])
+        p.add_dependency("com.new.tool", DependencyRange.version(Version.parse("2.0.0")))
+        p.save()
+        saved = json.loads((folder / "Packages" / "vpm-manifest.json").read_text())
+        kept = {n: e for n, e in deps.items() if n not in ("com.going.tool", "com.odd.going")}
+        self.assertEqual(saved["dependencies"], {**kept, "com.new.tool": {"version": "2.0.0"}})
+        self.assertEqual(saved["locked"], {n: e for n, e in locked.items() if n != "com.going.tool"})
+
     def test_kinds(self):
         self.assertEqual(UnityProject.load(self.make({"locked": {"com.vrchat.worlds": {"version": "3.0.0"}}})).project_type(), WORLDS)
         self.assertEqual(UnityProject.load(self.make({"dependencies": {"x.y": {"version": "1.0.0"}}})).project_type(), VPM_STARTER)

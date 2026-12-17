@@ -4,6 +4,7 @@ Run from the repository root:  python -m unittest discover -s tests -v
 """
 from __future__ import annotations
 
+import errno
 import http.client
 import json
 import os
@@ -1039,7 +1040,8 @@ class Retries(IsolatedTestCase):
         gone = requests.HTTPError("404 Not Found", response=mock_response(404))
         busy = requests.HTTPError("503", response=mock_response(503))
         for e, again in ((gone, False), (common.NotLoggedIn("signed out"), False),
-                         (egress.UnsafeRequest("refused"), False), (busy, True), (ConnectionError(), True)):
+                         (egress.UnsafeRequest("refused"), False), (busy, True), (ConnectionError(), True),
+                         (OSError(errno.ENAMETOOLONG, "File name too long"), False), (OSError(errno.EIO, "I/O"), True)):
             calls = []
 
             def fails(e=e):
@@ -2559,6 +2561,25 @@ class ItchAPI(IsolatedTestCase):
         self.assertIn("didn't match itch.io's checksum", report.failed[0])
         self.assertFalse((root / "Itch" / "Kitsu Studio" / "Paw Suit" / "PawSuit_v1.2.unitypackage").exists())
 
+    def test_an_update_that_doesnt_match_its_checksum_leaves_the_copy_you_have(self):
+        from unittest import mock
+        cfg = _ItchStandIn.use(self)
+        root = Path(tempfile.mkdtemp())
+        folder = root / "Itch" / "Kitsu Studio" / "Paw Suit"
+        with mock.patch.object(downloader, "save_thumbnail", lambda *a, **k: None):
+            self.sync(cfg, root)
+            _ItchStandIn.DATA[5550001] = b"PAW2" * 1000   # the creator updates it, under the same name
+            try:
+                with mock.patch.object(downloader, "md5_of", lambda path: "0" * 32):
+                    report = self.sync(cfg, root)
+            finally:
+                _ItchStandIn.DATA[5550001] = b"PAW" * 1000
+        self.assertIn("didn't match itch.io's checksum", report.failed[0])
+        self.assertEqual((folder / "PawSuit_v1.2.unitypackage").read_bytes(), b"PAW" * 1000, "the good copy is kept")
+        self.assertEqual(sorted(p.name for p in folder.iterdir() if ".part" in p.name), [], "the bad download is gone")
+        self.assertFalse(any("PawSuit" in p.name for p in root.rglob("*") if p.is_file() and p.parent != folder),
+                         "nothing was moved into previous versions")
+
     def test_a_refused_key(self):
         from hoard import itch, vault
         cfg = _ItchStandIn.use(self)
@@ -3031,6 +3052,46 @@ class CommandLine(IsolatedTestCase):
             with contextlib.redirect_stdout(out), self.assertRaises(SystemExit):
                 cli.main([cmd, "--help"])
             self.assertIn("usage", out.getvalue().lower(), cmd)
+
+    def test_a_command_that_changes_the_library_doesnt_run_while_hoard_is_open(self):
+        """CORE-5: a command run beside the open app would write over the download records it saves, and it over
+        the command's. It says so, before it opens anything."""
+        from unittest import mock
+        from hoard.app import InstanceLock
+        app_lock = InstanceLock(paths.data_dir() / "running.lock")
+        self.assertTrue(app_lock.acquire())
+        self.addCleanup(app_lock.release)
+        for argv in (["tags"], ["sync"], ["sync", "--dry-run"], ["refresh"], ["verify"], ["logout", "all"]):
+            with self.subTest(argv=argv), mock.patch.object(cli, "load_config", side_effect=AssertionError("opened")), \
+                    self.assertRaises(SystemExit) as said:
+                cli.main(argv)
+            self.assertEqual(str(said.exception), f"Hoard is open, so {argv[0]} didn't run: the two would change the "
+                             "same records at once. Close Hoard (or let its other command finish) and run it again, "
+                             "or do it in Hoard's window.")
+
+    def test_a_command_that_only_reads_runs_while_hoard_is_open(self):
+        from unittest import mock
+        from hoard.app import InstanceLock
+        app_lock = InstanceLock(paths.data_dir() / "running.lock")
+        self.assertTrue(app_lock.acquire())
+        self.addCleanup(app_lock.release)
+        with mock.patch.object(cli, "self_test", return_value=0), self.assertRaises(SystemExit) as said:
+            cli.main(["self-test"])
+        self.assertEqual(said.exception.code, 0)
+        with mock.patch.object(cli, "cmd_debug") as debug:
+            cli.main(["debug", "booth"])
+        debug.assert_called_once()
+
+    def test_hoard_doesnt_open_while_a_command_changes_the_library_and_can_once_it_ends(self):
+        from unittest import mock
+        from hoard.app import InstanceLock
+        app_lock = InstanceLock(paths.data_dir() / "running.lock")
+        held = []
+        with mock.patch.object(cli, "build_catalog", side_effect=lambda *a: held.append(app_lock.acquire())):
+            cli.main(["tags"])
+        self.assertEqual(held, [False], "the app's lock was held while the command ran")
+        self.assertTrue(app_lock.acquire(), "and let go when it ended")
+        app_lock.release()
 
 
 class CatalogSeal(IsolatedTestCase):
