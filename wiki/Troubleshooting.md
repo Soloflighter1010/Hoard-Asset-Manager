@@ -111,7 +111,10 @@ Service turned on, or KWallet. Install and unlock one, then sign in again. See [
 Signing in to a store downloads Hoard's browser first when it needs to (about 150 MB, once). Anything else that
 needs it: open **Settings**, choose **Set up Hoard again**, and choose **Install Hoard's browser**. If
 the message names a browser you chose in **Settings**, choose another there instead. On Linux, if the browser
-still won't start: `.venv/bin/python -m playwright install-deps chromium` in Hoard's folder (from source).
+still won't start, it may be missing libraries it needs, such as libnss3 and libgbm1. With the AppImage or the .deb,
+install them with your system's package manager, or install Google Chrome, Microsoft Edge or Brave (whose packages
+bring them in) and choose it in **Settings**. From source, run `.venv/bin/python -m playwright install-deps
+chromium` in Hoard's folder.
 
 ## Stores
 
@@ -241,7 +244,8 @@ version: remove it again, and Hoard remembers it by the store's own number for i
 Choose **Send a test** in **Settings**. If it says a service didn't take it, it says what the service answered
 (401 is a wrong token, 404 an address that isn't there): check that address against the service's page in
 [Apprise's documentation](https://appriseit.com/services/), and that the service can be reached from this computer.
-If Settings says Apprise isn't installed (running Hoard from its source), run Setup again. In 5.2.0 beta 1 the apps
+If Settings says Apprise isn't part of this copy of Hoard (running Hoard from its source), run `Setup.bat` (on
+Windows) or `setup.sh` again in Hoard's folder. In 5.2.0 beta 1 the apps
 sent nothing at all, as Apprise couldn't find its services in them; 5.2.0 beta 2 fixes that. Hoard's log notes each
 notification: what it was for, which services took it, and why one didn't, without its address (from 5.2.0 beta 2).
 

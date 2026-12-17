@@ -1471,3 +1471,45 @@ class PricesOfASet(IsolatedTestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class WhatSetsSays(IsolatedTestCase):
+    """What Sets and Wishlists says of itself (shared.js), run in Node where it can be."""
+
+    def page(self) -> str:
+        """shared.js, where Sets and Wishlists is drawn."""
+        return (Path(sets.__file__).parent / "web" / "shared.js").read_text(encoding="utf-8")
+
+    def test_the_heading_counts_what_the_tab_does(self):
+        """The tab said 2 (a set and a wishlist) over a heading that said "1 set". Now the heading counts both."""
+        import re
+        import shutil
+        import subprocess
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("needs Node.js")
+        page = self.page()
+        count = re.search(r"^(?:const setsCountText = .*?;|function setsCountText\(\) \{.*?^\})$", page, re.S | re.M).group(0)
+        cases = [[], ["set"], ["set", "wish"], ["set", "set", "wish"], ["set", "wish", "wish"], ["wish"]]
+        script = ("const isWish = s => s.kind === 'wishlist', tr = (k, ...v) => k.replace(/\\{(\\d)\\}/g, (_, i) => v[i]);\n"
+                  f"let DATA;\n{count}\nconsole.log(JSON.stringify({json.dumps(cases)}.map(c => {{\n"
+                  "  DATA = { sets: c.map(k => ({ kind: k === 'wish' ? 'wishlist' : '' })) }; return setsCountText(); })));")
+        said = json.loads(subprocess.run([node, "-e", script], capture_output=True, text=True, check=True).stdout)
+        self.assertEqual(said, ["0 sets", "1 set", "1 set and 1 wishlist", "2 sets and 1 wishlist", "1 set and 2 wishlists",
+                                "0 sets and 1 wishlist"])
+
+    def test_the_buttons_and_sharing_say_what_they_do(self):
+        """Import JSON, Add a shared set and Mix and match had no word on what they do, and sharing didn't say up front
+        that the set goes to Hoard's share server for 14 days. Now each says so, beside it."""
+        page = self.page()
+        root = page[page.index("function setsRoot()"):page.index("function setsRoot()") + 2000]
+        for key in ("importjson", "import", "mix"):
+            self.assertIn(f'title="${{esc(tr(SETS_HOW.{key}))}}"', root, key)
+        self.assertIn('<p class="hint sets-how">', root, "said under the buttons, not only as tooltips")
+        self.assertIn("Import JSON brings back a set or wishlist saved with Export JSON.", page)
+        self.assertIn("Add a shared set adds one from a short link someone sent you.", page)
+        self.assertIn("Mix and match picks an outfit at random from what you own.", page)
+        self.assertRegex(page, r'data-setx="share" title="\$\{esc\(tr\(SHARE_HOW\)\)\}"')
+        self.assertRegex(page, r'const SHARE_HOW = "[^"]*share server for 14 days')
+        self.assertIn("Until then, a locked copy of the set is kept on Hoard's share server", page,
+                      "said beside a link already made, too")

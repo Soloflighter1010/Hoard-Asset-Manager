@@ -534,7 +534,7 @@ function fillThemes() {
   for (const r of document.querySelectorAll('input[name="setMode"]')) r.checked = r.value === d.mode;
 }
 // Styles (Settings, Appearance; issue #159): how the pages are laid out (web/looks.css), each with a small picture
-const STYLES = [["standard", "Standard", "Hoard as it has always looked: tiles with their store's colour along the bottom."],
+const STYLES = [["standard", "Standard", "Tiles with a picture of each product, and its store's colour along the bottom."],
                 ["treasure", "Treasure", "Big pictures, each in a frame of its store's colour, and round buttons."],
                 ["workbench", "Workbench", "Close-set lists and tables, in your computer's own font: more at a glance."]];
 // A small picture of a style's tiles, for its choice in Settings.
@@ -1846,7 +1846,7 @@ function renderLibs(list) {   // every library folder, the downloads folder firs
 // Settings' Hoard's folders (hoard/places.py): every folder Hoard uses, what each is for, where it is, and Open. They're
 // opened by their name, never their path; Hoard's own are made when you open one that isn't there yet.
 const PLACES = {
-  downloads: ["Downloads folder", "Where downloaded files are saved."],
+  downloads: ["Downloads folder", "Where downloaded files are saved, as the stores sent them. To change one, make an editable copy (in its details in Downloads)."],
   library: ["", "A library folder on another drive."],
   edits: ["Editable copies", "Copies of downloads you can change, and the files Look inside takes out (in its Extracted folder)."],
   data: ["Hoard's own folder", "Your settings, library list, tags, sets, and what Hoard keeps track of."],
@@ -2445,9 +2445,16 @@ function showBrowserInUse() {   // what the chosen browser really is on this com
     : chosen && used !== chosen ? tr("{0} isn't installed on this computer, so Hoard signs in with its own browser.", browserName(chosen))
     : tr("Hoard signs in with {0}.", browserName(used));
 }
+// Automatic, in the list of browsers, named for the one it is on this computer (used: what each choice starts here):
+// "Automatic (Microsoft Edge on Windows)" read wrong where it's Hoard's own browser, beside "Hoard signs in with
+// Hoard's own browser." under it. "" when that isn't known.
+function automaticBrowser(used) {
+  return BROWSER_NAMES[used[""]] ? tr("Automatic ({0})", tr(BROWSER_NAMES[used[""]])) : "";
+}
 // Offer Brave, Vivaldi and Opera where they're installed (or chosen), and put the chosen browser and its program in.
 function fillBrowser() {
-  const used = SETTINGS.browsers || {};
+  const used = SETTINGS.browsers || {}, auto = $('#setBrowser option[value=""]');
+  if (auto && automaticBrowser(used)) auto.textContent = automaticBrowser(used);
   for (const c of FOUND_BROWSERS) {
     const o = $(`#setBrowser option[value="${c}"]`);
     if (o) o.hidden = used[c] !== c && SETTINGS.browser_channel !== c;
@@ -2969,7 +2976,7 @@ let APPRISE_REPLACING = "";   // the id of the address being changed (the builde
 function fillApprise() {
   const a = SETTINGS.apprise || {}, chosen = new Set(a.events || []), list = a.addresses || [];
   for (const b of document.querySelectorAll("[data-apprise-event]")) b.checked = chosen.has(b.dataset.appriseEvent);
-  $("#appriseKept").textContent = !a.available ? tr("Apprise isn't installed. Run Setup again to install it.")
+  $("#appriseKept").textContent = !a.available ? tr("Apprise, which sends Hoard's news to Discord, Telegram, email and more, isn't part of this copy of Hoard. The Hoard app comes with it. Running Hoard from its source? Run Setup.bat (on Windows) or setup.sh again in Hoard's folder to install it.")
     : list.length ? tr(list.length === 1 ? "1 address is kept." : "{0} addresses are kept.", list.length)
     : tr("No addresses yet, so nothing is sent.");
   $("#appriseList").innerHTML = list.map(x => `<li data-apprise-id="${esc(x.id)}"><b>${esc(tr(x.service))}</b>` +
@@ -3265,7 +3272,8 @@ const FILE_KINDS = { unitypackage: "Unity packages", archive: "Archives (ZIP, 7z
   layered: "Layered images (Photoshop, Clip Studio, Krita, SAI)", picture: "Pictures and textures", blender: "Blender files",
   substance: "Substance Painter projects", pawpaint: "PawPaint projects",
   model: "3D models (FBX, OBJ, VRM, glTF)", audio: "Sound", video: "Video", document: "Documents (PDF, text)" };
-const RULE_STORES = { all: "from every store", booth: "from Booth", gumroad: "from Gumroad", jinxxy: "from Jinxxy", itch: "from itch.io" };
+// (the stores Hoard downloads from: not Payhip, nor Jinxxy, which Hoard no longer reaches: stores/policy.py)
+const RULE_STORES = { all: "from every store", booth: "from Booth", gumroad: "from Gumroad", itch: "from itch.io" };
 // Draw the rules for which files to download.
 function drawFileRules() {
   const box = $("#fileRules");
@@ -3401,10 +3409,11 @@ function sizeText(n) {
   while (n >= 1024 && i < units.length - 1) { n /= 1024; i++; }
   return i ? `${n.toFixed(1)} ${units[i]}` : tr("{0} bytes", Math.round(n));
 }
-// A time in seconds, minutes or hours and minutes.
+// A time in seconds, minutes or hours and minutes (the minutes rounded first, so never "60 min" or "1 h 60 min").
 function timeLeft(s) {
   s = Math.max(0, Math.round(s));
-  return s < 60 ? tr("{0} s", s) : s < 3600 ? tr("{0} min", Math.round(s / 60)) : tr("{0} h {1} min", Math.floor(s / 3600), Math.round(s % 3600 / 60));
+  const m = Math.round(s / 60);
+  return s < 60 ? tr("{0} s", s) : m < 60 ? tr("{0} min", m) : tr("{0} h {1} min", Math.floor(m / 60), m % 60);
 }
 // Issue #475: about how long a task's own count has left ("" before Hoard can tell, and while it waits).
 function paceText(p) {
@@ -5895,12 +5904,19 @@ document.addEventListener("input", e => {
 document.addEventListener("change", e => {
   if (e.target.matches("#setSort")) { SET_SORT = e.target.value; drawSets(); }
 });
+// What Sets' buttons beside New set do, said under them (and as each one's tooltip).
+const SETS_HOW = {
+  importjson: "Import JSON brings back a set or wishlist saved with Export JSON.",
+  import: "Add a shared set adds one from a short link someone sent you.",
+  mix: "Mix and match picks an outfit at random from what you own.",
+};
 // Draw the sets and wishlists overview with search, sorting and import actions.
 function setsRoot() {
   const top = `<div class="row sets-top"><button class="primary sm" data-setx="new">New set</button>` +
-    `<button class="ghost sm" data-setx="importjson">${esc(tr("Import JSON..."))}</button>` +
-    `<button class="ghost sm" data-setx="import">Add a shared set...</button>` +
-    `<button class="ghost sm" data-setx="mix">${esc(tr("Mix and match..."))}</button></div>` +
+    `<button class="ghost sm" data-setx="importjson" title="${esc(tr(SETS_HOW.importjson))}">${esc(tr("Import JSON..."))}</button>` +
+    `<button class="ghost sm" data-setx="import" title="${esc(tr(SETS_HOW.import))}">Add a shared set...</button>` +
+    `<button class="ghost sm" data-setx="mix" title="${esc(tr(SETS_HOW.mix))}">${esc(tr("Mix and match..."))}</button></div>` +
+    `<p class="hint sets-how">${["importjson", "import", "mix"].map(k => esc(tr(SETS_HOW[k]))).join(" ")}</p>` +
     (SETS.hidden_left_out ? `<p class="hint">Hidden items are left out while your hidden library is locked.</p>` : "");
   if (SETS.error) return top + `<p class="none">${esc(tr("Your sets couldn't be read just now."))}</p>`;
   // your own sets, then the ones you added from someone's link (issue #258), then your wishlists
@@ -5983,7 +5999,7 @@ function setHead(s) {
       (isWish(s) && s.source ? `<p class="muted">${esc(tr("Your wishlist from {0} ({1}), read {2}.", STORE_NAMES[s.source.store] || s.source.store, s.source.list, s.read ? ago(s.read) : "?"))} ` +
         `<button class="linkish" data-setx="reread" data-store="${esc(s.source.store)}">${esc(tr("Read it again"))}</button> · ` +
         `<button class="linkish" data-setx="quickwish" data-store="${esc(s.source.store)}" data-list="${esc(s.source.list)}">${esc(tr("Quick refresh"))}</button></p>` : "") +
-      `<div class="set-main"><button class="primary" data-setx="share">${esc(tr("Share..."))}</button>` +
+      `<div class="set-main"><button class="primary" data-setx="share" title="${esc(tr(SHARE_HOW))}">${esc(tr("Share..."))}</button>` +
         `<label class="check set-tagsshow"><input type="checkbox" data-settags${UI.set_tags ? " checked" : ""}> ${esc(tr("Show product tags"))}</label></div>` +
       `<div class="set-quiet" role="group" aria-label="${esc(tr(isWish(s) ? "More for this wishlist" : "More for this set"))}">${quiet.join("")}</div>` +
     `</div></div>` +
@@ -6391,7 +6407,14 @@ function drawSets() {
   showSpots();   // (what's new on a set's page, after an update: issue #244)
 }
 // How many sets you have, in words.
-const setsCountText = () => { const n = (DATA.sets || []).filter(s => !isWish(s)).length; return tr(n === 1 ? "1 set" : "{0} sets", n.toLocaleString()); };
+// Sets and Wishlists' heading: what's there, as its tab counts it (wishlists too, when there are any: the tab said 2
+// over a heading that said "1 set").
+function setsCountText() {
+  const all = DATA.sets || [], w = all.filter(isWish).length, n = all.length - w;
+  const sets = tr(n === 1 ? "1 set" : "{0} sets", n.toLocaleString());
+  return !w ? sets : tr(n === 1 ? (w === 1 ? "1 set and 1 wishlist" : "1 set and {1} wishlists")
+                                : (w === 1 ? "{0} sets and 1 wishlist" : "{0} sets and {1} wishlists"), n.toLocaleString(), w.toLocaleString());
+}
 // A picture from this computer, made small enough to keep (at most 640 pixels across): a data: address, or "". PNG when
 // it has see-through parts, else JPEG: both show in Hoard for Unity too.
 async function choosePicture() {
@@ -6478,6 +6501,8 @@ function shareMessage(name, count, link, expires, discord) {
   return [`${discord ? `**${discordText(name)}**` : name} · ${tr(count === 1 ? "1 product" : "{0} products", count)}`, link, until]
     .filter(Boolean).join("\n");
 }
+// What Share does, before it's chosen: the set goes to Hoard's share server, for a while.
+const SHARE_HOW = "Share the set as a short link. A locked copy of it is kept on Hoard's share server for 14 days, and only the link opens it.";
 // A set's link to share (issue #162: only a short link, as a set's own long link was too long to pass around): made
 // here, then copied, opened, updated (which keeps it {days} more days, by hand) or deleted
 function showShare(s, got) {
@@ -6497,7 +6522,7 @@ function showShare(s, got) {
         `<div class="ask-row"><button class="primary" type="button" data-short="split">${esc(tr("Split into {0} sets", got.parts))}</button></div>`;
     box.innerHTML = sh
       ? `<p><input readonly value="${esc(sh.link)}" aria-label="${esc(tr("The set's short link"))}" style="width:100%;box-sizing:border-box" translate="no"></p>` +
-        `<p class="hint">${esc(tr("It works until {0}.", day(sh.expires)))} ${esc(big ? "" : tr(sh.changed
+        `<p class="hint">${esc(tr("It works until {0}.", day(sh.expires)))} ${esc(tr("Until then, a locked copy of the set is kept on Hoard's share server, and only this link opens it."))} ${esc(big ? "" : tr(sh.changed
           ? "The set has changed since then. Update the link to share it as it is now." : "Updating it keeps it {0} days from today.", days))}</p>` +
         `<div class="ask-row"><button class="ghost danger" type="button" data-short="delete">Delete the short link</button>` +
         `<a class="ghost" href="${esc(safeUrl(sh.link))}" target="_blank" rel="noopener noreferrer">Open it</a>` +
@@ -7297,7 +7322,7 @@ if (new Date().getMonth() === 3 && new Date().getDate() === 1) document.document
    the page it's about, the rest dimmed but still yours to use; a step that asks you to try something (open one of your
    own items, choose two) goes on by itself once you have. It carries on from the Library to Downloads (in
    sessionStorage), and a step about something you don't have yet (nothing downloaded, no updates) is passed by. */
-const TOUR = { i: -1, steps: [], timer: null, card: null, ring: null, pick: null, ready: 0, tags: 0, offered: false, drawn: -1, follow: null };
+const TOUR = { i: -1, timer: null, card: null, ring: null, pick: null, ready: 0, tags: 0, offered: false, drawn: -1, follow: null };
 // Moving between the tour's steps is slow enough to follow by eye (issue #265): the page scrolls smoothly to what's
 // next, the ring moves to it, and the card shows a moment later, beside it. With Reduce motion (motionOk), all at once.
 const TOUR_FOLLOW = 650;   // ms: the ring's move (.tour-ring's transition), and a moment to take it in
@@ -7351,6 +7376,16 @@ function tourSection(el) {
 }
 // Whether Look inside is open.
 const tourInsideOpen = () => { const w = $("#insideWin"); return !!w && !w.hidden; };
+// Open Sets and Wishlists, for the steps about what's in it: as its tab does, when you went on without opening it, or
+// came back to them (Skip on Sets and Wishlists passed them by, and Back from Asset updates went past them).
+function tourSetsOn() {
+  const tab = $('#storeSeg [data-store="Sets"]');
+  if (!inSets() && tab) tab.click();
+}
+// Back to every store, from Sets and Wishlists.
+function tourSetsOff() {
+  if (inSets()) { state.store = ""; state.set = ""; T.render(); }
+}
 
 const TOUR_STEPS = [
   { id: "welcome", page: "library",
@@ -7375,7 +7410,7 @@ const TOUR_STEPS = [
     done: () => !!T.open() },
   { id: "detail", page: "library", at: () => $("#detail.open"), when: () => T.open(),
     title: () => tr("Its details"),
-    body: () => esc(tr("Download it from here, or open its store page. Once you have it, Show in Downloads takes you to its files. Tag it to find it again, and if you own it on another store too, it says so.")),
+    body: () => esc(tr("Download it from here, or open its store page. Once it's downloaded, its details also have Show in Downloads, which takes you to its files. Tag it to find it again, and if you own it on another store too, it says so.")),
     leave: () => T.closeDetail() },
   { id: "choose", page: "library", at: () => $("#grid"), when: () => TOUR.pick.item,
     enter: () => T.closeDetail(),
@@ -7389,7 +7424,8 @@ const TOUR_STEPS = [
     leave: () => clearSelection() },
   { id: "views", page: "library", at: () => $("#views"),
     title: () => tr("Archive, Removed and Hidden"),
-    body: () => esc(tr("Archive puts away what you're done with, without losing it. Removed is for what doesn't belong: a sync never downloads it again. Hidden keeps things behind a PIN.")) },
+    // (Removed shows once something's in it, Hidden once there's a PIN: renderViews)
+    body: () => esc(tr("Archive puts away what you're done with, without losing it. Removed is for what doesn't belong: a sync never downloads it again. Hidden keeps things behind a PIN. Removed and Hidden show up here once you've removed or hidden something.")) },
   { id: "sync", page: "library", at: () => $("#syncBtn"),
     title: () => tr("Sync"),
     body: () => esc(tr("Sync reads what you own from your stores, then downloads anything new. Stores, in the Menu, is where you sign in, read one store again, or import saved pages instead. In Settings, a routine check can do this for you, and asks before it downloads anything.")) },
@@ -7424,20 +7460,23 @@ const TOUR_STEPS = [
     title: () => tr("Tags"),
     body: () => esc(tr("Tags are your own words for things: an outfit, a base, a style. Add one here, or to many at once from the selection bar. Suggested tags come from words in your products' names. In Tags, give a tag a kind, such as Avatar or Clothing, and your tags are grouped by it.")),
     done: () => ((tourOpen() || {}).tags || []).length > TOUR.tags },
-  { id: "sets", page: "downloads", at: () => $('#storeSeg [data-store="Sets"]'),
+  { id: "sets", page: "downloads", feature: "sets", at: () => $('#storeSeg [data-store="Sets"]'),
     enter: () => T.closeDetail(),
     title: () => tr("Sets and Wishlists"),
     body: () => esc(tr("A set gathers products that go together, such as an avatar and its outfits, downloaded or not, with a picture of your choosing. Make one in Sets, from the selection bar, or from a project in Projects. Share it as a short link that shows what's in it and where to buy each, for 14 days. Hoard for Unity imports a whole set at once.")) +
       " " + esc(tr("Try it: open Sets and Wishlists.")),
     done: inSets },
   // in the Sets tab, once it's open (else these two are passed by)
-  { id: "wishlists", page: "downloads", at: () => { const b = $('[data-setx="readwish"]'); return b && b.closest(".sets-top"); }, when: inSets,
+  { id: "wishlists", page: "downloads", feature: "wishlists", at: () => { const b = $('[data-setx="readwish"]'); return b && b.closest(".sets-top"); }, when: inSets,
     title: () => tr("Wishlists"),
+    // (opened for you when it isn't, as Skip on Sets and Wishlists passed it by; closed again on the way back to it)
+    open: tourSetsOn, leave: () => { if (TOUR.back) tourSetsOff(); },
     body: () => esc(tr("Your wishlists from the stores live here too, with what each product costs. Read my wishlists brings them in from the stores you're signed in to. Read them again later, and anything that got cheaper is marked.")) },
-  { id: "mix", page: "downloads", at: () => $('[data-setx="mix"]'), when: inSets,
+  { id: "mix", page: "downloads", feature: "sets", at: () => $('[data-setx="mix"]'), when: inSets,
     title: () => tr("Mix and match"),
+    open: tourSetsOn,
     body: () => esc(tr("Mix and match picks an avatar and an outfit at random from what you own, by your tags' kinds: an Avatar tag on your bases, and Clothing tags on your clothes. Keep the picks you like, pick the rest again, and make a set of them.")),
-    leave: () => { if (inSets()) { state.store = ""; state.set = ""; T.render(); } } },
+    leave: tourSetsOff },
   { id: "updates", page: "downloads", at: () => $('#views [data-view="updates"]'),
     title: () => tr("Asset updates"),
     body: () => esc(tr("When a store has newer files for something you downloaded, it's listed here. Settings can keep the previous version too, so you can go back.")) },
@@ -7449,25 +7488,30 @@ const TOUR_STEPS = [
     title: () => tr("Free some room"),
     body: () => esc(tr("Choose from any of these lists to move things to another library folder, archive them or delete their files. From more than one store keeps one store's copy, and the others won't download again.")),
     leave: () => showView("downloads") },
-  { id: "local", page: "downloads", at: () => $('.apptabs a[href="/downloads#store=Local"]'),
+  { id: "local", page: "downloads", feature: "local", at: () => $('.apptabs a[href="/downloads#store=Local"]'),
     title: () => tr("Local"),
     body: () => esc(tr("Your own packages, textures and materials can live here alongside what you've bought. Tag, search and import them into Unity like everything else, each with a picture of your choosing. Add your own, in Local, brings them in.")) },
-  { id: "projects", page: "downloads", at: () => $("#projectsTab"),
+  { id: "projects", page: "downloads", feature: "projects", at: () => $("#projectsTab"),
     title: () => tr("Projects"),
-    body: () => esc(tr("Projects lists your Unity projects, the same list ALCOM and the VRChat Creator Companion use. Make one from a template, with the packages and library products it needs, open it in Unity, and change its packages. With Hoard for Unity in a project, it also shows what the project uses and its credits.")) + " " +
-      esc(tr("Backups, in Projects, lists your projects' backups, and deletes or moves the old ones when the drive runs low on space.")) },
+    body: () => esc(tr("Projects lists your Unity projects: the same list as VRChat's Creator Companion and ALCOM (another app for managing VRChat projects). Make one from a template, with the packages and library products it needs, open it in Unity, and change its packages. With Hoard for Unity in a project, it also shows what the project uses and its credits.")) + " " +
+      esc(tr("Backups, in Projects, lists your projects' backups, marks the old ones, and says when their drive is low on space. You choose which to delete or move to another drive: Hoard never does it by itself.")) },
   { id: "tasks", page: "downloads", at: () => $("#tasksTab"),
     title: () => tr("Tasks"),
     body: () => esc(tr("Everything Hoard does, such as a sync or a download, shows up here while it runs, along with what it found. You can keep working in the meantime.")) },
   { id: "settings", page: "downloads", at: () => $("#menuBtn"),
     title: () => tr("Menu"),
-    body: () => esc(tr("Tags, Rescan and Settings. Settings has your language, light or dark, themes, styles and text size; the routine check; previous versions; more library folders; and Backup, for your tags, sets and settings. This tour is there too.")) },
+    body: () => esc(tr("Tags, Stores, Rescan and Settings. Settings has your language, light or dark, themes, styles and text size; the routine check; previous versions; more library folders; and Backup, for your tags, sets and settings. This tour is there too.")) },
   { id: "end", page: "downloads",
     title: () => tr("That's the tour"),
-    body: () => esc(tr("You've seen the main things. Hoard's wiki has the rest, and What's new, in Settings, lists every change.")),
+    // (the wiki a link, Help in the Menu's: its words translated around it, as a sentence in the page is)
+    body: () => esc(tr("You've seen the main things. <0>Hoard's wiki</0> has the rest (Help, in the Menu, opens it too), and What's new, in Settings, lists every change."))
+      .replace(/&lt;0&gt;(.*?)&lt;\/0&gt;/, (_, words) => !$("#helpLink") ? words
+        : `<a href="${esc($("#helpLink").href)}" target="_blank" rel="noopener noreferrer">${words}</a>`),
     next: () => tr("Finish") },
 ];
-TOUR.steps = TOUR_STEPS;
+// The tour's steps, leaving out those for a part of Hoard turned off in Features (its tab isn't there to show, and
+// the count of steps doesn't count them), as Features has it each time it's read.
+Object.defineProperty(TOUR, "steps", { get: () => TOUR_STEPS.filter(s => !s.feature || featureOn(s.feature)) });
 
 function tourSave(id) { try { if (id) sessionStorage.setItem("hoard-tour", id); else sessionStorage.removeItem("hoard-tour"); } catch (e) { /* this page only */ } }
 // Make the tour's ring and card, once.
@@ -7524,6 +7568,8 @@ function tourShow(n, dir) {
     if (s.page !== here) break;
     let ok = true;
     try { ok = !s.when || !!s.when(); } catch (e) { ok = false; }
+    // a step about something the page can show for you (Sets and Wishlists' own steps): shown, not passed by
+    if (!ok && s.open) try { s.open(); ok = !!s.when(); } catch (e) { ok = false; }
     if (ok) break;
   }
   if (n < 0) n = TOUR.steps.findIndex(s => s.page === here);
@@ -7545,6 +7591,7 @@ function tourShow(n, dir) {
 function tourMove(how) {
   const s = TOUR.steps[TOUR.i];
   if (how === "end") { tourEnd(false); return; }
+  TOUR.back = how === "back";   // (which way, for a step's leave)
   if (s && s.leave) try { s.leave(); } catch (e) { /* gone already */ }
   if (how === "next" && s && s.go) { tourSave(s.id); navigateApp(s.go === "downloads" ? "/downloads" : "/"); return; }
   tourShow(TOUR.i + (how === "back" ? -1 : 1), how === "back" ? -1 : 1);
@@ -7559,6 +7606,7 @@ function tourDraw() {
   c.querySelector("#tourBody").innerHTML = s.body();
   c.querySelector("#tourTry").hidden = !s.done;
   c.querySelector("#tourTry").textContent = tr("Try it, and the tour goes on by itself.");
+  c.querySelector("#tourTry").classList.remove("done");
   c.querySelector('[data-tour="end"]').textContent = last ? "" : tr("End the tour");
   c.querySelector('[data-tour="end"]').hidden = last;
   const back = c.querySelector('[data-tour="back"]');
@@ -7614,7 +7662,13 @@ function tourTick() {
   tourPlace();
   let done = false;
   try { done = !!(s.done && Date.now() > TOUR.ready && s.done()); } catch (e) { done = false; }
-  if (done) { TOUR.ready = Infinity; setTimeout(() => { if (TOUR.steps[TOUR.i] === s) tourMove("next"); }, 700); }
+  if (done) {   // said on the card at once, then on to the next step a moment later
+    TOUR.ready = Infinity;
+    const said = TOUR.card.querySelector("#tourTry");
+    said.textContent = tr("Done: on to the next step.");
+    said.classList.add("done");
+    setTimeout(() => { if (TOUR.steps[TOUR.i] === s) tourMove("next"); }, 700);
+  }
 }
 /* ---------- New here (issue #244): the first time Hoard opens after an update that brings something easy to miss, a
    short note beside it says so, once; Got it puts it away for good. Never on a new install: the tour shows it all, and

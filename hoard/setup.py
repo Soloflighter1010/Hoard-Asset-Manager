@@ -48,9 +48,38 @@ def browser_status(cfg: dict) -> dict:
         note = (f"{browser_name(channel, cfg)} isn't installed on this computer, so Hoard uses its own browser"
                 + ("." if ready else " once that's installed."))
     if not ready and sys.platform.startswith("linux"):
-        note += (" " if note else "") + "On Linux the browser may also need system libraries: python -m playwright install-deps chromium"
+        hint = linux_libraries_hint()
+        if hint:
+            note += (" " if note else "") + hint
     return {"channel": "chromium", "name": BROWSER_NAMES["chromium"], "ready": ready, "can_install": not ready, "note": note,
             "found": found, "names": {c: browser_name(c, cfg) for c in found}}
+
+
+def linux_libraries_hint() -> str:
+    """What to do on Linux when Hoard's browser won't start for want of the system libraries Chromium needs, for how
+    this Hoard was installed. A command only works from source (the AppImage and the .deb carry their own Python, so
+    `python -m playwright install-deps` isn't there to run); the Flatpak's libraries come with its runtime, so there's
+    nothing to say."""
+    from .paths import in_flatpak
+    from . import shell
+    if in_flatpak():
+        return ""
+    if shell.BUILD or getattr(sys, "frozen", False):   # the AppImage or the .deb
+        return ("If Hoard's browser won't start, Linux may be missing libraries it needs, such as libnss3 and libgbm1: "
+                "install them with your system's package manager. Or install Google Chrome, Microsoft Edge or Brave, "
+                "whose packages bring them in, and choose it here instead.")
+    return ("If Hoard's browser won't start, Linux may be missing libraries it needs. To install them, run "
+            ".venv/bin/python -m playwright install-deps chromium in Hoard's folder.")
+
+
+def install_reason(lines: list[str]) -> str:
+    """Why the browser download failed, in the installer's own words: its last line that names an error, or else its
+    last line ("" when it said nothing). Shown under Hoard's own explanation, for someone to look up or report."""
+    said = [line.strip() for line in lines if line and line.strip()]
+    for line in reversed(said):
+        if "error" in line.lower() or "failed" in line.lower():
+            return line[:300]
+    return said[-1][:300] if said else ""
 
 
 _installing: list = []   # the browser download running now, for Force stop (stop_install)
@@ -133,14 +162,17 @@ def signed_in(cfg: dict, store: str) -> bool:
     return answer
 
 
-def setup_status(cfg: dict) -> dict:
-    """Everything the assistant shows, in one go."""
+def setup_status(cfg: dict, lib: Library | None = None) -> dict:
+    """Everything the assistant shows, in one go. Given the library, a store Hoard no longer reaches also says how
+    many of your products are from it ("kept"), so its note is shown only to someone who has some."""
+    items = lib.snapshot()[0] if lib else []
     return {
         "done": bool(cfg.get("setup_done")),
         "browser": browser_status(cfg),
         # (a store Hoard no longer reaches says why, in its place: it isn't offered, stores/policy.py)
         "stores": {s: {"label": STORES[s]["label"], "enabled": bool(cfg[s].get("enabled", True)),
-                       "signed_in": signed_in(cfg, s), "retired": policy.why(s)} for s in STORES},
+                       "signed_in": signed_in(cfg, s), "retired": policy.why(s),
+                       "kept": sum(1 for i in items if i["store"] == s) if policy.why(s) else 0} for s in STORES},
         "payhip_shops": payhip_shops(cfg),
         "root": str(root_dir(cfg)), "default_root": str(default_downloads()),
     }
