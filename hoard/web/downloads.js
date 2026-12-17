@@ -830,12 +830,12 @@ async function lookInside(path) {
   const body = $("#insideBody"), name = path.split("/").pop();
   INSIDE = null;
   HoardUI.inside.clear(body);
-  body.innerHTML = `<p class="file-name" translate="no">${esc(name)}</p><p class="sum">${esc(tr("Reading it. A large package takes a few seconds."))}</p>`;
+  HoardUI.inside.render(body, { name, say: { cls: "sum", text: tr("Reading it. A large package takes a few seconds.") } }, tr);
   openInside(true);
   const r = await apiPost("/api/look-inside", { path });
   if (!$("#insideWin").hidden && body.querySelector(".file-name") && body.querySelector(".file-name").textContent === name) {
     if (!r.ok || r.data.error) {
-      body.innerHTML = `<p class="file-name" translate="no">${esc(name)}</p><p class="note">${esc(tr((r.data && r.data.error) || "That file couldn't be read."))}</p>`;
+      HoardUI.inside.render(body, { name, say: { cls: "note", text: tr((r.data && r.data.error) || "That file couldn't be read.") } }, tr);
       return;
     }
     INSIDE = { ...r.data, name, path, nodes: [], pick: new Map() };   // pick: what's chosen to take out, and how many files each is
@@ -860,27 +860,28 @@ function insideTree(items) {
   })(root);
   return root;
 }
-// A file's preview in Look inside (its type, when it has no picture).
+// A file's preview in Look inside: its picture's address (src), or its type when it has none (ext).
 function previewImg(it, n) {
   const ext = (it.name || it.path).split(".").pop();
-  return it.preview ? `<img class="pv" loading="lazy" alt="" src="${esc(keyed(`/inside/${encodeURIComponent(INSIDE.id)}/${encodeURIComponent(n)}-${encodeURIComponent(it.guid)}.png`))}">`
-    : `<span class="pv" aria-hidden="true">${esc(ext.length <= 6 ? ext : "")}</span>`;
+  return it.preview ? { src: keyed(`/inside/${encodeURIComponent(INSIDE.id)}/${encodeURIComponent(n)}-${encodeURIComponent(it.guid)}.png`) }
+    : { ext: ext.length <= 6 ? ext : "" };
 }
-function insideFolder(node, n) {   // one folder's contents: its folders (closed), then its files
+// One folder's contents, as Look inside's parts (ui/InsideBlocks.svelte): its folders (closed), then its files.
+function insideFolder(node, n) {
   const dirs = [...node.dirs.entries()].sort((a, b) => a[0].localeCompare(b[0]));
-  return `<ul>` + dirs.map(([name, d]) => {
+  return [{ list: { items: [...dirs.map(([name, d]) => {
     INSIDE.nodes.push({ node: d, n });   // (kept with its element once it's drawn: holdNodes)
-    return `<li><details data-node><summary>${pickBox(`d:${n}:${d.path}`, d.count, name)}<span translate="no">${esc(name)}</span>` +
-      `<span class="n">${esc(tr(d.count === 1 ? "{0} file, {1}" : "{0} files, {1}", d.count.toLocaleString(), sizeText(d.size)))}</span></summary></details></li>`;
-  }).join("") + node.files.sort((a, b) => a.name.localeCompare(b.name)).map(f =>
-    `<li class="f">${pickBox(`p:${n}:${f.path}`, 1, f.name)}${previewImg(f, n)}<span class="nm" translate="no">${esc(f.name)}${codeTag(f)}</span><span class="sz">${esc(sizeText(f.size))}</span></li>`).join("") + `</ul>`;
+    return { dir: name, pick: pickBox(`d:${n}:${d.path}`, d.count, name),
+             n: tr(d.count === 1 ? "{0} file, {1}" : "{0} files, {1}", d.count.toLocaleString(), sizeText(d.size)) };
+  }), ...node.files.sort((a, b) => a.name.localeCompare(b.name)).map(f =>
+    ({ f: true, pick: pickBox(`p:${n}:${f.path}`, 1, f.name), ...previewImg(f, n), name: f.name, code: codeTag(f), size: sizeText(f.size) }))] } }];
 }
 // What's in a package, as a tree of folders, with how many files and their size.
 function insidePackage(items, n, open) {
   const tree = insideTree(items);
-  if (!tree.count) return `<p class="sum">${esc(tr("No files in it."))}</p>`;
-  const sum = `<p class="sum">${esc(tr(tree.count === 1 ? "{0} file, {1}" : "{0} files, {1}", tree.count.toLocaleString(), sizeText(tree.size)))}</p>`;
-  return sum + (open ? insideFolder(tree, n) : (INSIDE.nodes.push({ node: tree, n }), `<div data-pkg-node></div>`));
+  if (!tree.count) return [{ sum: tr("No files in it.") }];
+  const sum = { sum: tr(tree.count === 1 ? "{0} file, {1}" : "{0} files, {1}", tree.count.toLocaleString(), sizeText(tree.size)) };
+  return [sum, ...(open ? insideFolder(tree, n) : (INSIDE.nodes.push({ node: tree, n }), [{ slot: true }]))];
 }
 // searching: every file whose path has these words, wherever it is (with Only code, only scripts and plugins)
 function insideFound(q, onlyCode = false) {
@@ -893,25 +894,24 @@ function insideFound(q, onlyCode = false) {
   else look(INSIDE.items, 0, "");
   if (INSIDE.kind === "zip")
     for (const f of INSIDE.files) if ((!onlyCode || f.code) && words.every(w => f.name.toLowerCase().includes(w))) found.push({ path: f.name, size: f.size, zip: true, code: f.code, editor: f.editor });
-  if (!found.length) return `<p class="sum">${esc(tr(onlyCode && !words.length ? "No scripts or DLLs." : "Nothing in it matches."))}</p>`;
-  return `<p class="sum">${esc(tr(found.length === 1 ? "{0} file matches." : "{0} files match.", found.length.toLocaleString()))}</p>` +
-    `<ul class="found">${found.slice(0, 500).map(f => `<li class="f">${pickBox(f.zip ? `z:${f.path}` : `${f.size == null ? "d" : "p"}:${f.n}:${f.path}`, 1, f.path)}` +
-      `${f.zip ? `<span class="pv" aria-hidden="true">zip</span>` : previewImg(f, f.n)}` +
-      `<span class="nm" translate="no">${esc(f.path)}${codeTag(f)}${f.where ? `<small>${esc(f.where)}</small>` : ""}</span><span class="sz">${f.size == null ? "" : esc(sizeText(f.size))}</span></li>`).join("")}</ul>` +
-    (found.length > 500 ? `<p class="more">${esc(tr("Showing the first 500. Add more words to your search to narrow it down."))}</p>` : "");
+  if (!found.length) return [{ sum: tr(onlyCode && !words.length ? "No scripts or DLLs." : "Nothing in it matches.") }];
+  return [{ sum: tr(found.length === 1 ? "{0} file matches." : "{0} files match.", found.length.toLocaleString()) },
+    { list: { cls: "found", items: found.slice(0, 500).map(f => ({ f: true, pick: pickBox(f.zip ? `z:${f.path}` : `${f.size == null ? "d" : "p"}:${f.n}:${f.path}`, 1, f.path),
+      ...(f.zip ? { zip: true } : previewImg(f, f.n)), name: f.path, code: codeTag(f), where: f.where || "", size: f.size == null ? "" : sizeText(f.size) })) } },
+    ...(found.length > 500 ? [{ more: tr("Showing the first 500. Add more words to your search to narrow it down.") }] : [])];
 }
 /* What code a package holds (issue #303): its scripts and plugins, which of them run in the editor, which are a tool's
    Hoard knows by their GUIDs (so the rest stands out), and where the rest goes. It's information, not a verdict. */
 const CODE_KINDS = { script: "Script", plugin: "DLL" };
 // What each kind is, said when you point at its mark.
 const CODE_SAYS = { script: "A script: Unity compiles it when it's imported.", plugin: "A DLL or plugin: Unity loads it when it's imported." };
-// A file's mark in Look inside, when it's a script or a plugin.
+// A file's mark in Look inside, when it's a script or a plugin (else null).
 function codeTag(it) {
-  if (!it.code) return "";
+  if (!it.code) return null;
   const what = [tr(CODE_SAYS[it.code]),
                 it.editor && tr("It runs in the editor."), it.tool && tr("It's {0}'s.", it.tool)].filter(Boolean).join(" ");
-  return ` <span class="codetag${it.editor ? " ed" : ""}${it.tool ? " known" : ""}" title="${esc(what)}">${esc(tr(CODE_KINDS[it.code]))}` +
-    `${it.editor ? ` · ${esc(tr("Editor"))}` : ""}${it.tool ? ` · <span translate="no">${esc(it.tool)}</span>` : ""}</span>`;
+  return { cls: `codetag${it.editor ? " ed" : ""}${it.tool ? " known" : ""}`, title: what, kind: tr(CODE_KINDS[it.code]),
+           editor: it.editor ? tr("Editor") : "", tool: it.tool || "" };
 }
 // The code in a package (or all of a .zip's), in words: one sentence each.
 function codeWords(c, loose) {
@@ -948,21 +948,21 @@ function insideCode(I) {
 function drawInside(q = "") {
   const I = INSIDE, body = $("#insideBody");
   I.nodes = [];
-  let html;
-  if (q.trim() || I.onlyCode) html = insideFound(q, !!I.onlyCode);
+  let tree;
+  if (q.trim() || I.onlyCode) tree = insideFound(q, !!I.onlyCode);
   else if (I.kind === "zip") {
     const total = I.files.reduce((t, f) => t + f.size, 0);
-    html = `<p class="sum">${esc(tr(I.files.length === 1 ? "This zip holds {0} file, {1}." : "This zip holds {0} files, {1}.", I.files.length.toLocaleString(), sizeText(total)))} ` +
-      esc(I.packages.length ? tr(I.packages.length === 1 ? "One of them is a Unity package. Open it to see what's inside." : "{0} of them are Unity packages. Open one to see what's inside.", I.packages.length) : "") + `</p>` +
-      (I.files.some(f => f.locked) ? `<p class="note">${esc(tr("This zip is locked with a password. The store page usually says what it is."))}</p>` : "") +
-      I.packages.map((p, n) => `<details class="pkg"${I.packages.length === 1 ? " open" : ""} data-pkg="${n}"><summary translate="no">${esc(p.name)}</summary>` +
-        (p.error ? `<p class="note">${esc(tr(p.error))}</p>` : insidePackage(p.items, n, false)) + `</details>`).join("") +
-      `<details><summary>${esc(tr("Every file in the zip"))}</summary><ul class="zipfiles">${I.files.map(f =>
-        `<li>${pickBox(`z:${f.name}`, 1, f.name)}<span class="nm" translate="no">${esc(f.name)}${codeTag(f)}</span><span class="sz">${esc(sizeText(f.size))}</span></li>`).join("")}</ul>` +
-      (I.more ? `<p class="more">${esc(tr("And {0} more.", I.more.toLocaleString()))}</p>` : "") + `</details>`;
-  } else html = insidePackage(I.items, 0, true);
+    tree = [{ sum: tr(I.files.length === 1 ? "This zip holds {0} file, {1}." : "This zip holds {0} files, {1}.", I.files.length.toLocaleString(), sizeText(total)) + " " +
+      (I.packages.length ? tr(I.packages.length === 1 ? "One of them is a Unity package. Open it to see what's inside." : "{0} of them are Unity packages. Open one to see what's inside.", I.packages.length) : "") },
+      ...(I.files.some(f => f.locked) ? [{ note: tr("This zip is locked with a password. The store page usually says what it is.") }] : []),
+      ...I.packages.map((p, n) => ({ fold: { cls: "pkg", open: I.packages.length === 1, n, own: true, summary: p.name,
+        blocks: p.error ? [{ note: tr(p.error) }] : insidePackage(p.items, n, false) } })),
+      { fold: { summary: tr("Every file in the zip"), blocks: [{ list: { cls: "zipfiles", items: I.files.map(f =>
+        ({ pick: pickBox(`z:${f.name}`, 1, f.name), name: f.name, code: codeTag(f), size: sizeText(f.size) })) } },
+        ...(I.more ? [{ more: tr("And {0} more.", I.more.toLocaleString()) }] : [])] } }];
+  } else tree = insidePackage(I.items, 0, true);
   HoardUI.inside.render(body, { name: I.name, query: q, onlyCode: !!I.onlyCode, ...insideCode(I), ...insideBar(),
-    controls: I.kind !== "zip" || !!I.files.length, content: legacyFragment(html) }, tr);
+    controls: I.kind !== "zip" || !!I.files.length, tree }, tr);
   holdNodes(body);
   for (const d of body.querySelectorAll("details.pkg[open]")) fillPackage(d);
 }
@@ -975,8 +975,7 @@ function pickedUnder(key) {   // in a folder that's chosen (so chosen with it)
 // A file's or folder's tick, to take it out (one in a folder ticked is ticked with it).
 function pickBox(key, count, name) {
   const under = pickedUnder(key), on = under || INSIDE.pick.has(key);
-  return `<input type="checkbox" class="pick" data-pick="${esc(key)}" data-count="${count}"${on ? " checked" : ""}${under ? " disabled" : ""}` +
-    ` aria-label="${esc(tr("Choose {0}", name))}">`;
+  return { key, count, on, under, label: tr("Choose {0}", name) };
 }
 // Selection and extraction progress for Svelte; the lazy file tree stays mounted when only these change.
 function insideBar() {
@@ -1022,7 +1021,7 @@ async function extractInside(what) {
 // Fill a folder of the package's tree, the first time it's opened.
 function fillPackage(d) {
   const slot = d.querySelector("[data-pkg-node]"), held = slot && INSIDE_HELD.get(slot);
-  if (held && !slot.childElementCount) { INSIDE.nodes = []; slot.innerHTML = insideFolder(held.node, held.n); holdNodes(slot); }
+  if (held && !slot.childElementCount) { INSIDE.nodes = []; HoardUI.inside.folder($("#insideBody"), slot, insideFolder(held.node, held.n), tr); holdNodes(slot); }
 }
 // Look inside's window, its search, ticks and buttons.
 function wireInside() {
@@ -1035,7 +1034,7 @@ function wireInside() {
     const held = INSIDE_HELD.get(d);
     if (held && d.matches("[data-node]") && d.childElementCount === 1) {
       INSIDE.nodes = [];
-      d.insertAdjacentHTML("beforeend", insideFolder(held.node, held.n));
+      HoardUI.inside.folder($("#insideBody"), d, insideFolder(held.node, held.n), tr);
       holdNodes(d);
     } else if (d.classList.contains("pkg")) fillPackage(d);
   }, true);
@@ -1432,13 +1431,12 @@ async function previewLocal() {
   const r = await apiPost("/api/local/preview", { path, depth, copy: $("#localCopy").checked });
   if (previewFor !== key) return;   // changed meanwhile
   list.hidden = false;
-  if (!r.ok) { list.innerHTML = `<li class="muted">${esc(r.data.error || "That folder can't be split.")}</li>`; return; }
+  if (!r.ok) { HoardUI.lists.show(list, "split", { head: r.data.error || "That folder can't be split.", rows: [] }, tr); return; }
   const n = r.data.packages.length;
-  list.innerHTML = `<li class="muted">${esc(r.data.loose ? tr(r.data.loose === 1 ? "{0} packages; 1 file in the folders above is left out:" : "{0} packages; {1} files in the folders above are left out:", n, r.data.loose)
-                                                        : tr(n === 1 ? "1 package:" : "{0} packages:", n))}</li>` +
-    r.data.packages.slice(0, 200).map(p => `<li${p.added ? ' class="muted"' : ""}><strong>${esc(p.name)}</strong>` +
-      `${p.creator ? ` <span class="muted" translate="no">${esc(tr("by {0}", p.creator))}</span>` : ""}${p.added ? ` <span>${esc(tr("(already in Local: left as it is)"))}</span>` : ""}</li>`).join("") +
-    (n > 200 ? `<li class="muted">${esc(tr("and {0} more", n - 200))}</li>` : "");
+  HoardUI.lists.show(list, "split", { head: r.data.loose ? tr(r.data.loose === 1 ? "{0} packages; 1 file in the folders above is left out:" : "{0} packages; {1} files in the folders above are left out:", n, r.data.loose)
+                                                        : tr(n === 1 ? "1 package:" : "{0} packages:", n),
+    rows: r.data.packages.slice(0, 200).map(p => ({ name: p.name, creator: p.creator ? tr("by {0}", p.creator) : "", added: !!p.added })),
+    more: n > 200 ? tr("and {0} more", n - 200) : "" }, tr);
 }
 // Add a folder (or each of its folders) to Local.
 async function addLocal() {
@@ -1938,7 +1936,7 @@ viewListen("downloads", grid, "error", e => {  // thumbnail missing or unreadabl
   const slot = e.target.closest(".slot");
   if (!slot) return;   // (a picture in a folder's tile: its own initials take its place, ui/FolderArt.svelte)
   const a = byId.get(+slot.dataset.id);
-  e.target.outerHTML = placeholder(a);
+  e.target.replaceWith(productPicture(a, "", a.types[0] || ""));   // (its initials and type)
 }, true);
 viewListen("downloads", window, "hashchange", () => {   // the Local tab, from the bar or the Library; a download, from Projects
   const was = openId;

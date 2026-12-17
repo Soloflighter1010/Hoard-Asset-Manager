@@ -2020,14 +2020,11 @@ function fileChoice(e) {
   const names = fileNames(e), count = {};
   for (const n of e.names || []) count[n] = (count[n] || 0) + 1;
   if (!names.length && !PICK.off.has(e.key))   // (issue #225: its files, looked at first)
-    return `<p class="pk-files">${PICK.reading.has(e.key) ? esc(tr("Looking at what it contains...")) :
-      `<button class="linkish" data-pick-read="${esc(e.key)}">${esc(tr("Choose files..."))}</button>`}</p>`;
-  if (names.length < 2 || PICK.off.has(e.key)) return names.length ? `<p class="pk-files muted">${esc(tr("It contains {0}.", contentsText(e.names)))}</p>` : "";
+    return PICK.reading.has(e.key) ? { reading: true } : { read: true };
+  if (names.length < 2 || PICK.off.has(e.key)) return names.length ? { contains: tr("It contains {0}.", contentsText(e.names)) } : null;
   const off = PICK.offFiles.get(e.key) || new Set();
-  return `<details class="pk-files" data-files-of="${esc(e.key)}"${PICK.openFiles.has(e.key) ? " open" : ""}>` +
-    `<summary>${esc(tr("Choose files ({0} of {1})", names.length - off.size, names.length))} <span class="muted">${esc(contentsText(e.names))}</span></summary>` +
-    names.map(n => `<label><input type="checkbox" data-file-of="${esc(e.key)}" data-file="${esc(n)}"${off.has(n) ? "" : " checked"}>` +
-      ` <span>${esc(n)}${count[n] > 1 ? ` <span class="muted">(${count[n]} files)</span>` : ""}</span></label>`).join("") + `</details>`;
+  return { open: PICK.openFiles.has(e.key), summary: tr("Choose files ({0} of {1})", names.length - off.size, names.length), kinds: contentsText(e.names),
+           names: names.map(n => ({ name: n, on: !off.has(n), count: count[n] || 0 })) };
 }
 let DL_FILES = null;   // the files chosen of each product, for the download about to start
 // The files chosen for the download about to start, given once.
@@ -2110,11 +2107,10 @@ function drawFiles() {
   $("#filesPick").hidden = FILES.picking || !(names && names.length > 1);
   const list = $("#filesList");
   list.hidden = !FILES.picking;
-  if (FILES.picking) list.innerHTML = CONTENT_KINDS.filter(([k]) => names.some(n => kindOfFile(n) === k)).map(([k, , one, many]) => {
+  if (FILES.picking) HoardUI.lists.show(list, "fileKinds", { kinds: CONTENT_KINDS.filter(([k]) => names.some(n => kindOfFile(n) === k)).map(([k, , one, many]) => {
     const these = names.filter(n => kindOfFile(n) === k);
-    return `<p class="files-kind">${esc(tr(these.length === 1 ? one : many, these.length))}</p>` + these.map(n =>
-      `<label class="check"><input type="checkbox" data-file="${esc(n)}"${FILES.off.has(n) ? "" : " checked"}> <span translate="no">${esc(n)}</span></label>`).join("");
-  }).join("");
+    return { label: tr(these.length === 1 ? one : many, these.length), files: these.map(n => ({ name: n, on: !FILES.off.has(n) })) };
+  }) }, tr);
   const n = names ? names.filter(x => !FILES.off.has(x)).length : 0;
   $("#filesAll").textContent = FILES.picking && n < names.length ? tr(n === 1 ? "Download this one" : "Download these {0}", n) : tr("Download everything");
   $("#filesAll").disabled = waiting || (FILES.picking && n === 0) || (!!p.more && !!names && !names.length);
@@ -2147,18 +2143,13 @@ function wireFiles() {
 function drawPick() {
   // ", 1 file" or ", n files", or nothing.
   const files = n => n ? tr(n === 1 ? ", {0} file" : ", {0} files", n) : "";
-  // One product's row in the downloads dialog (a skipped one's says so, with a button to stop skipping it).
-  const row = (e, skipped) => `<li>` + (skipped
-    ? `<span class="dot ${esc(e.store)}"></span><span class="pk-nm" translate="no">${esc(e.name)}</span><span class="muted" translate="no">${esc(e.creator)}</span>` +
-      `<button class="linkish" data-unskip="${esc(e.key)}">Stop skipping</button>`
-    : `<label><input type="checkbox" data-pick="${esc(e.key)}"${PICK.off.has(e.key) ? "" : " checked"}> <span class="dot ${esc(e.store)}"></span>` +
-      `<span class="pk-nm" translate="no">${esc(e.name)}</span><span class="muted" translate="no">${esc(e.creator)}${esc(files(e.files))}</span></label>` +
-      `<button class="linkish" data-skip="${esc(e.key)}">Always skip</button>` + fileChoice(e)) + `</li>`;
-  $("#pickList").innerHTML = PICK.items.map(e => row(e, false)).join("") ||
-    `<li class="muted">Nothing here to download, apart from what you always skip.</li>`;
+  // One product's row in the downloads dialog (ui/PickRows.svelte; a skipped one's has a button to stop skipping it).
+  const row = (e, skipped) => skipped ? { skipped, key: e.key, store: e.store, name: e.name, creator: e.creator }
+    : { key: e.key, store: e.store, name: e.name, creator: e.creator + files(e.files), on: !PICK.off.has(e.key), files: fileChoice(e) };
+  HoardUI.lists.show($("#pickList"), "pickRows", { rows: PICK.items.map(e => row(e, false)), none: true }, tr);
   $("#pickSkipped").hidden = !PICK.skipped.length;
   $("#pickSkipN").textContent = PICK.skipped.length;
-  $("#pickSkipped ul").innerHTML = PICK.skipped.map(e => row(e, true)).join("");
+  HoardUI.lists.show($("#pickSkipped ul"), "pickRows", { rows: PICK.skipped.map(e => row(e, true)) }, tr);
   const n = PICK.items.length - PICK.off.size;
   $("#pickGo").textContent = !PICK.off.size ? tr(`${PICK.verb} all`) : tr(`${PICK.verb} {0}`, n);
   // (a product's files being read: nothing downloads until its whole list is in, issue #401)
@@ -2337,9 +2328,8 @@ function wireBackup() {
   $("#backupMake").addEventListener("click", async () => {
     const r = await apiPost("/api/backup/make");
     if (!r.ok) { toast(r.data.error || "The backup couldn't be made."); return; }
-    note.innerHTML = `${esc(tr("Saved {0}.", r.data.path))} ` +
-      (r.data.pin_set && !r.data.hidden ? esc(tr("Your hidden products were left out. Unlock them first to include them.")) + " " : "") +
-      `<button class="linkish" id="backupShow">Show in folder</button>`;
+    HoardUI.lists.show(note, "savedNote", { text: tr("Saved {0}.", r.data.path) + " " +
+      (r.data.pin_set && !r.data.hidden ? tr("Your hidden products were left out. Unlock them first to include them.") + " " : "") }, tr);
     toast("Backup saved.");
   });
   note.addEventListener("click", async e => {
