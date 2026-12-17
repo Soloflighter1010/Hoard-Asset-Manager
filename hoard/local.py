@@ -18,6 +18,7 @@ Unity can import it. Records are kept in Local/_manifest.json, as each store's a
 from __future__ import annotations
 
 import contextlib
+import errno
 import functools
 import hashlib
 import os
@@ -41,6 +42,16 @@ MAX_FILES = 20000
 MAX_PICTURE = 20 * 1024 * 1024   # bytes: a bigger image isn't copied for the picture
 # system clutter (Finder's Icon\r holds a folder's custom icon: issue #411), and Hoard's own
 SKIP = {".ds_store", "thumbs.db", "desktop.ini", "icon\r", "_manifest.json", "asset.json"}
+
+
+class CopyFailed(ValueError):
+    """Copying a product into Local stopped part way (the disk filled up, say): nothing of it was kept or recorded,
+    and adding it again later may work, unlike a ValueError about what was chosen."""
+
+
+# a file's name the place it's copied to can't take (too long, say), or one that clashes with another file's on a
+# system that ignores case: that file is left out, not the rest
+NAME_ERRORS = (errno.EINVAL, errno.ENAMETOOLONG, errno.EEXIST)
 
 
 # Local's records are read, changed and saved whole (_manifest.json): one change at a time, so none is saved over
@@ -237,6 +248,7 @@ def add(cfg: dict, root: Path, path: str, name: str = "", creator: str = "", not
     if copy:
         dest = rel_to_path(sdir, rec["folder"])
         dest.mkdir(parents=True, exist_ok=True)
+        made = []   # (each file this copied in, taken back if it can't all be)
         for n, rel in enumerate(files, 1):
             say(f"Copying {n:,} of {len(files):,}: {rel}")
             digest, target = hashlib.sha256(), None
@@ -244,12 +256,20 @@ def add(cfg: dict, root: Path, path: str, name: str = "", creator: str = "", not
                 target = rel_to_path(dest, rel)
                 target.parent.mkdir(parents=True, exist_ok=True)
                 with open_under(base, rel) as src, open(target, "xb") as out:
+                    made.append(target)
                     for block in iter(lambda: src.read(1024 * 1024), b""):
                         digest.update(block)
                         out.write(block)
             except (UnsafePath, OSError, ValueError) as e:
+                if isinstance(e, OSError) and e.errno not in NAME_ERRORS:   # (the disk, not the name: a full one, say)
+                    _take_back(made, dest, sdir)
+                    manifest.assets.pop(key, None)
+                    raise CopyFailed(f"There isn't room to copy {name} into Hoard's Local folder, so nothing was added. "
+                                     "Make some room on that drive, then add it again."
+                                     if e.errno in (errno.ENOSPC, getattr(errno, "EDQUOT", errno.ENOSPC)) else
+                                     f"{rel} couldn't be copied ({e.strerror or e}), so nothing was added.") from None
                 log(f"Local: left out {rel} ({e})")
-                if target is not None:
+                if made and made[-1] is target:   # (only this one's own copy, never a file it clashed with)
                     target.unlink(missing_ok=True)
                 continue
             st = os.stat(target)
@@ -269,6 +289,21 @@ def add(cfg: dict, root: Path, path: str, name: str = "", creator: str = "", not
     n = len(rec["files"])
     log(f"Local: added {name} ({n:,} {'file' if n == 1 else 'files'}, {'copied in' if copy else 'listed where it is'})")
     return rec
+
+
+def _take_back(made: list[Path], dest: Path, sdir: Path) -> None:
+    """The files a copy into Local made, deleted, with the product's folder (dest) and those made for them that are
+    left empty (never one with anything else in it, nor Local's own folder)."""
+    for target in made:
+        with contextlib.suppress(OSError):
+            target.unlink(missing_ok=True)
+    for folder in sorted({t.parent for t in made} | {dest}, key=lambda f: len(f.parts), reverse=True):
+        while folder != sdir and sdir in folder.parents:
+            try:
+                folder.rmdir()   # (only when it's empty)
+            except OSError:
+                break
+            folder = folder.parent
 
 
 @_writes
