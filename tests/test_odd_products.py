@@ -294,6 +294,19 @@ class BoothDirectRoute(IsolatedTestCase):
             self.fetch(route, requests.ConnectionError("reset"))
         self.assertTrue(route["direct"])
 
+    def test_a_connection_that_breaks_part_way_is_not_booth_turning_it_away(self):
+        """A download cut off mid-file (IncompleteRead, or fewer bytes than Booth said) went through the browser from
+        the start, and twice of it sent the rest of the run there, leaving the direct route's .part file behind."""
+        import requests
+        from hoard import egress
+        route = {"direct": True}
+        for broke in (requests.exceptions.ChunkedEncodingError("IncompleteRead(1024 bytes read)"),
+                      requests.exceptions.ContentDecodingError("cut short"),
+                      egress.Incomplete("the download stopped at 1024 of 4096 bytes; the next sync resumes it")):
+            with self.subTest(broke=type(broke).__name__), self.assertRaises(type(broke)):
+                self.fetch(route, broke)
+        self.assertEqual(route, {"direct": True}, "no file was sent through the browser")
+
     def test_turned_away_twice_running(self):
         route = {"direct": True}
         self.assertEqual(self.fetch(route, RuntimeError("403")), ("x.zip", 1))

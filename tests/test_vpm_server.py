@@ -561,6 +561,30 @@ class Server(IsolatedTestCase):
         self.assertEqual([z.name.startswith("Old Idea-") for z in backups.glob("*.zip")], [True], "backed up first")
         self.assertNotIn(str(project), [p["path"] for p in self.call("GET", "/api/vpm")[1]["projects"]])
 
+    def test_a_project_isnt_deleted_when_its_backup_is_missing_files(self):
+        project = self.tmp / "Unity" / "Busy Idea"
+        for sub in ("Assets", "Packages", "ProjectSettings"):
+            (project / sub).mkdir(parents=True)
+        (project / "Assets" / "locked.png").write_text("held open by Unity")
+        (project / "ProjectSettings" / "ProjectVersion.txt").write_text("m_EditorVersion: 2022.3.22f1\n")
+        backups = self.tmp / "Backups"
+        settings = json.loads((self.vcc / "settings.json").read_text())
+        (self.vcc / "settings.json").write_text(json.dumps({**settings, "projectBackupPath": str(backups)}))
+        self.assertEqual(self.call("POST", "/api/vpm/add-project", {"path": str(project)})[0], 200)
+        real = zipfile.ZipFile.write
+        def write(zf, full, name=None, *a, **k):
+            if name == "Assets/locked.png":
+                raise PermissionError(13, "in use")
+            return real(zf, full, name, *a, **k)
+        with mock.patch.object(zipfile.ZipFile, "write", write):
+            self.call("POST", "/api/vpm/delete-project", {"path": str(project), "confirm": "Busy Idea"})
+            done = self.wait()
+        self.assertEqual(done["outcome"], "failed", done["message"])
+        self.assertIn("1 of its files couldn't be backed up (Assets/locked.png)", done["message"])
+        self.assertTrue((project / "Assets" / "locked.png").is_file(), "nothing deleted")
+        self.assertEqual(list(backups.glob("*.zip")), [], "the incomplete backup isn't kept")
+        self.assertIn(str(project), [p["path"] for p in self.call("GET", "/api/vpm")[1]["projects"]])
+
     @unittest.skipUnless(shutil.which("git"), "needs Git installed")
     def test_source_control(self):
         """Issues #296 to #299, through the server: only a listed project; set up with its ignore rules, files staged

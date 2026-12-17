@@ -45,8 +45,11 @@ remain interoperable files.
 
 `PRAGMA user_version` records the migration version. On the first open, every
 existing known document is read into a single transaction, preserving its shape
-and unknown fields. A malformed or oversized source aborts migration without
-moving any original. Only after commit are originals renamed to
+and unknown fields. An oversized source, or a symlink or directory in place of
+one, aborts migration without moving any original. A source that isn't valid
+JSON (cut short, say) is left out, and after commit kept as
+`<name>.json.legacy-conflict-<timestamp>`, so one damaged file can't stop Hoard
+starting. Only after commit are originals renamed to
 `<name>.json.pre-sqlite-v1`. A sealed import manifest makes those renames
 restartable without overwriting a different backup. Keep these files for the
 first release using SQLite; Hoard does not automatically delete them.
@@ -105,6 +108,14 @@ project auto-updates, clears pending jobs/scheduler state and repository executi
 original JSON conflicts and migration backups. The library's visible notice explains that links/images
 are hidden until a store refresh, automatic work is off, and the original database was preserved.
 A trusted refresh restores store links; it does not silently re-enable automatic work.
+
+A `metadata.sqlite3` that SQLite can't read at all ("file is not a database" or "database disk image is
+malformed", never a busy or locked one) is moved aside as `metadata.damaged-<unique>.sqlite3`, with its journal
+if one was left, and made again from the current JSON mirrors, as a first migration does, but leaving the mirrors
+in place and making no `.pre-sqlite-v1` files. Mirrors keep their seals, so trust is kept as it was. With no
+mirror to rebuild from, or when the rebuild fails, the damaged file is put back and the error stands. A first
+migration also leaves out of its rename manifest any document whose `.pre-sqlite-v1` original already exists, so
+a database moved aside by hand is rebuilt the same way.
 
 Live external tampering still stops the current connection; recovery is an explicit startup policy,
 not a way for a running process to bless external edits. A migrated document retains its original
