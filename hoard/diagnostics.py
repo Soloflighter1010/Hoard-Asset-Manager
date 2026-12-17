@@ -954,7 +954,8 @@ def _metadata_text(state: dict) -> str:
     text = f"SQLite ({', '.join(said)})"
     for key, one, many in (("originals_kept", "original kept from the move", "originals kept from the move"),
                            ("conflict_copies", "conflict copy", "conflict copies"),
-                           ("recovery_copies", "database kept aside by a recovery", "databases kept aside by a recovery")):
+                           ("recovery_copies", "database kept aside by a recovery", "databases kept aside by a recovery"),
+                           ("damaged_copies", "damaged database kept aside", "damaged databases kept aside")):
         if state.get(key):
             text += f"; {state[key]} {one if state[key] == 1 else many}"
     if state.get("library_trust") in ("changed", "foreign"):

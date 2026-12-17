@@ -659,6 +659,73 @@ class OnByDefault(IsolatedTestCase):
         self.assertTrue(storage.managed(home / "config.json"))
 
 
+class DamagedDatabase(IsolatedTestCase):
+    """A metadata.sqlite3 SQLite can't read is moved aside, never deleted, and made again from the JSON copies Hoard
+    keeps beside it (CORE-1), so Hoard starts with everything it had."""
+
+    def setUp(self):
+        from hoard import config, paths, safety, storage
+        self.home = paths.data_dir()
+        storage.close_all()
+        for left in [*self.home.glob("metadata*"), *self.home.glob("*.json*")]:   # (one home for the class: a fresh start)
+            left.unlink()
+        config.save_config({**config.load_config(), "setup_done": True, "new_days": 9})
+        storage.database().write("tags.json", {"notes": {"booth:hoodie": "keep"}})
+        storage.database().write("library.json", safety.seal({"items": [], "stores": {}}))
+        storage.close_all()
+
+    def damage(self, data=b"not a database at all" * 100):
+        from hoard import storage
+        storage.close_all()
+        (self.home / "metadata.sqlite3").write_bytes(data)
+
+    def test_a_damaged_database_is_made_again_from_its_copies_and_kept_aside(self):
+        from hoard import config, storage
+        self.damage()
+        self.assertEqual(config.load_config()["new_days"], 9)
+        self.assertEqual(storage.database().read("tags.json"), {"notes": {"booth:hoodie": "keep"}})
+        self.assertEqual(storage.database().trust("library.json"), "sealed", "still trusted: its copy was sealed")
+        [aside] = self.home.glob("metadata.damaged-*.sqlite3")
+        self.assertEqual(aside.read_bytes(), b"not a database at all" * 100, "kept as it was")
+        self.assertEqual(sorted(p.name for p in self.home.glob("*.pre-sqlite-v1")), [], "the copies stay where they are")
+        self.assertTrue((self.home / "tags.json").is_file())
+        self.assertEqual(storage.report_state()["damaged_copies"], 1)
+
+    def test_a_database_renamed_by_hand_is_made_again_beside_the_originals_kept_from_the_move(self):
+        from hoard import config, storage
+        (self.home / "config.json.pre-sqlite-v1").write_text('{"from_the_move": true}', "utf-8")
+        storage.close_all()
+        (self.home / "metadata.sqlite3").rename(self.home / "metadata.damaged.sqlite3")
+        self.assertEqual(config.load_config()["new_days"], 9)
+        self.assertEqual(json.loads((self.home / "config.json.pre-sqlite-v1").read_text("utf-8")), {"from_the_move": True})
+
+    def test_without_copies_the_damaged_database_stays_where_it_is(self):
+        from hoard import storage
+        self.damage()
+        for name in storage.FILES:
+            (self.home / name).unlink(missing_ok=True)
+        with self.assertRaises(sqlite3.DatabaseError):
+            storage.database()
+        self.assertEqual((self.home / "metadata.sqlite3").read_bytes(), b"not a database at all" * 100)
+        self.assertEqual(list(self.home.glob("metadata.damaged-*")), [])
+
+    def test_a_copy_that_cannot_be_imported_puts_everything_back(self):
+        from hoard import storage
+        self.damage()
+        with mock.patch.object(storage.Database, "_migrate_v1", side_effect=ValueError("a copy cut short")):
+            with self.assertRaises(sqlite3.DatabaseError):
+                storage.database()
+        self.assertEqual((self.home / "metadata.sqlite3").read_bytes(), b"not a database at all" * 100)
+        self.assertEqual(list(self.home.glob("metadata.damaged-*")), [])
+
+    def test_only_damage_moves_a_database_never_a_busy_or_locked_one(self):
+        from hoard import storage
+        self.assertTrue(storage.damaged(sqlite3.DatabaseError("file is not a database")))
+        self.assertTrue(storage.damaged(sqlite3.DatabaseError("database disk image is malformed")))
+        self.assertFalse(storage.damaged(sqlite3.OperationalError("database is locked")))
+        self.assertFalse(storage.damaged(sqlite3.DatabaseError("something else")))
+
+
 class JsonWhenAsked(IsolatedTestCase):
     """With HOARD_METADATA=json, private metadata stays the JSON files it was: nothing is moved, and no database is
     made."""
