@@ -9,6 +9,7 @@ import threading
 import time
 import unittest
 from tests.isolation import IsolatedTestCase
+from tests.installed import needs
 from pathlib import Path
 from unittest import mock
 from hoard import library, safety, sets, wishlists
@@ -230,6 +231,7 @@ class JinxxyElsewhere(IsolatedTestCase):
 
 
 class SavedPages(IsolatedTestCase):
+    @needs("playwright")
     def test_each_stores_page(self):
         got = {r["filename"]: r for r in wishlists.from_saved_pages(saved("booth.html", "gumroad.html", "jinxxy-likes.html", "payhip.html"))}
         (booth,) = got["booth.html"]["lists"]

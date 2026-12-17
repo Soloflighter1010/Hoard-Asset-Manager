@@ -12,6 +12,7 @@ import time
 import types
 import unittest
 from tests.isolation import IsolatedTestCase
+from tests.installed import needs
 from hoard import storage
 import unittest.mock
 from pathlib import Path
@@ -403,6 +404,7 @@ class DesktopApp(_Harness):
             self.assertEqual(app.run_app(config.load_config(), None), 0)
         self.assertEqual(set(paths.log_files()), before)
 
+    @needs("playwright", "apprise")
     def test_self_test(self):
         # The stand-in, as the tests run from requirements.txt, which has no pywebview. The built app's own
         # self-test (hoard-cli.exe self-test, in both workflows) checks the real one.
