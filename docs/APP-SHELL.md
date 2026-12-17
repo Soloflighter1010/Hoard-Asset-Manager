@@ -68,6 +68,14 @@ a view's script stays there. The parts so far:
   with its first projects' tiles tucked into it, its name and how many it holds. `shared.js` draws Projects' list as
   markup with a placeholder for each folder's tile, and `projects.folders(box, tiles, tr)` puts the tiles in their
   places (letting go of the ones drawn before). The tile keeps the data Projects' clicks, Find and drops read from it.
+- **Sets and Wishlists** (`ui/sets.js`, `HoardUI.sets`, issue #444): before a set is opened, its buttons, Find and Sort
+  and the tiles of your sets and wishlists (`ui/SetsRoot.svelte`, `ui/SetTile.svelte`); a set or wishlist opened, its
+  head, its note and photos and a wishlist's tools (`ui/SetHead.svelte`, `ui/SetExtra.svelte`, `ui/SetPhotos.svelte`),
+  and its products the page has no tile of its own for, with their prices (`ui/SetMore.svelte`, `ui/SetItem.svelte`,
+  `ui/SetPrice.svelte`), their pictures (`ui/SetArt.svelte`) and icons (`ui/SetIcon.svelte`). `shared.js` makes their
+  models (`drawSets`), and `sets.view(box, kind, model, tr)` and `sets.more(box, model, tr)` draw each part again only
+  when its model changes, so a note being written isn't lost when the page is drawn again. The buttons and fields are
+  `shared.js`'s, by their data attributes, as before.
 - **What's dragged** (`ui/DragGhost.svelte`, `HoardUI.drag`, issue #419): a small copy of a dragged product's or
   project's tile under the pointer, with how many more go with it. `shared.js`'s pointer drag starts, moves and ends
   it; it never takes the pointer, so what's under it still says what a drop will do.

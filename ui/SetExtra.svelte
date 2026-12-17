@@ -1,0 +1,11 @@
+<script>
+  // A set's note, dependencies and photos (issues #256, #346): once saved, shown as they're shared, with Edit; being
+  // changed (editing, or with nothing saved yet), the note's and dependencies' boxes and the photos' links, each with
+  // its ×, with Save and Cancel. Nothing's sent until Save, which is shared.js's (it reads the boxes). shared.js's
+  // setExtraModel makes the model: {editing, saved, name, note, deps (a list, shown) or depsText (being changed),
+  // links: [{href, text}] (being changed), shown (SetPhotos', or null: none)}.
+  import SetPhotos from './SetPhotos.svelte';
+  let { editing = false, saved = false, name = '', note = '', deps = [], depsText = '', links = [], shown = null, tr = s => s } = $props();
+</script>
+
+{#if saved && !editing}{#if deps.length}<div class="setdeps"><h4>{tr('Set dependencies')}</h4><ul>{#each deps as d, i (i)}<li translate="no">{d}</li>{/each}</ul></div>{/if}{#if note}<p class="setnote-full" translate="no">{note}</p>{:else}<p class="none">{tr('No note.')}</p>{/if}{#if shown}<SetPhotos {...shown} {tr} />{:else}<p class="none">{tr('No photos.')}</p>{/if}<div class="row"><button class="ghost sm" data-setx="edit">{tr('Edit')}</button></div>{:else}<textarea data-setnote maxlength="1000" rows="2" placeholder={tr("What it's for, or how to put it together. It's shared with the set.")} aria-label={tr('Note for {0}', name)} value={note}></textarea><label>{tr('Set dependencies')}<textarea data-setdeps maxlength="4000" rows="3" placeholder={tr('One requirement per line, for the whole set.')} value={depsText}></textarea></label>{#if links.length}<ul class="setphotos">{#each links as l, n (n)}<li><a href={l.href} target="_blank" rel="noopener noreferrer" translate="no">{l.text}</a><button class="untag" data-setx="unphoto" data-n={n} aria-label={tr('Take this photo out')}>×</button></li>{/each}</ul>{/if}<p class="hint">{tr("Photos to show off the set: links from Imgur, Gyazo, X, Bluesky, Reddit, Postimages, ImgBB, Discord, or a store's own pictures.")}</p><div class="row"><button class="ghost sm" data-setx="photo">{tr('Add a photo link...')}</button></div><div class="row"><button class="primary sm" data-setx="save">{tr('Save')}</button>{#if saved}<button class="ghost sm" data-setx="cancel">{tr('Cancel')}</button>{/if}</div>{/if}
