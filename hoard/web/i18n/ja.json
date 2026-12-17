@@ -1857,7 +1857,7 @@
  "Style": "スタイル",
  "Treasure": "トレジャー",
  "Workbench": "ワークベンチ",
- "Hoard as it has always looked: tiles with their store's colour along the bottom.": "これまでどおりのHoardです。タイルの下にストアの色の帯が付きます。",
+ "Tiles with a picture of each product, and its store's colour along the bottom.": "商品ごとの画像のタイルです。下にストアの色の帯が付きます。",
  "Big pictures, each in a frame of its store's colour, and round buttons.": "大きな画像を、ストアの色の枠で囲みます。ボタンは丸くなります。",
  "Close-set lists and tables, in your computer's own font: more at a glance.": "詰めたリストと表を、コンピューターのフォントで表示します。一度に多くを見渡せます。",
  "Listed": "一覧のみ",
@@ -3171,5 +3171,12 @@
  "Cities after dark, in neon light.": "ネオンに照らされた夜の街。",
  "The seasons of the year, each with its Seasonal Secrets.": "一年の季節。それぞれにシーズンの秘密があります。",
  "Redline": "レッドライン",
- "A city on the night shift: red type and lines on blue-black, cyan for what you can press, and cut corners.": "夜勤の街:青みがかった黒に赤い文字と線、押せるものはシアン、切り落とした角。"
+ "A city on the night shift: red type and lines on blue-black, cyan for what you can press, and cut corners.": "夜勤の街:青みがかった黒に赤い文字と線、押せるものはシアン、切り落とした角。",
+ "Hoard's browser didn't install.": "Hoardのブラウザーをインストールできませんでした。",
+ "The browser download didn't finish. Check your connection and try again.": "ブラウザーのダウンロードが終わりませんでした。接続を確認して、もう一度試してください。",
+ "What the download said:": "ダウンロードのメッセージ:",
+ "Try again": "もう一度試す",
+ "Follows your computer's language. Now: {0}": "コンピューターの言語に合わせます。現在:{0}",
+ "If Hoard's browser won't start, Linux may be missing libraries it needs, such as libnss3 and libgbm1: install them with your system's package manager. Or install Google Chrome, Microsoft Edge or Brave, whose packages bring them in, and choose it here instead.": "Hoardのブラウザーが起動しない場合は、Linuxに必要なライブラリ(libnss3やlibgbm1など)が入っていないのかもしれません。システムのパッケージマネージャーでインストールしてください。または、Google Chrome、Microsoft Edge、Braveのどれかをインストールすると、そのパッケージと一緒にライブラリが入ります。その場合は、代わりにここでそのブラウザーを選んでください。",
+ "If Hoard's browser won't start, Linux may be missing libraries it needs. To install them, run .venv/bin/python -m playwright install-deps chromium in Hoard's folder.": "Hoardのブラウザーが起動しない場合は、Linuxに必要なライブラリが入っていないのかもしれません。インストールするには、Hoardのフォルダーで .venv/bin/python -m playwright install-deps chromium を実行してください。"
 }

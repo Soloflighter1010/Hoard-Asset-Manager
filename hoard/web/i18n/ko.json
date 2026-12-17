@@ -1857,7 +1857,7 @@
  "Style": "스타일",
  "Treasure": "트레저",
  "Workbench": "워크벤치",
- "Hoard as it has always looked: tiles with their store's colour along the bottom.": "지금까지의 Hoard 그대로예요. 타일 아래쪽에 스토어 색이 들어가요.",
+ "Tiles with a picture of each product, and its store's colour along the bottom.": "상품마다 그림이 있는 타일이에요. 아래쪽에 스토어 색이 들어가요.",
  "Big pictures, each in a frame of its store's colour, and round buttons.": "큰 그림을 스토어 색 테두리로 감싸고, 버튼은 둥글어져요.",
  "Close-set lists and tables, in your computer's own font: more at a glance.": "촘촘한 목록과 표를 컴퓨터의 글꼴로 보여 줘요. 한눈에 더 많이 볼 수 있어요.",
  "Listed": "목록만",
@@ -3171,5 +3171,12 @@
  "Cities after dark, in neon light.": "네온 불빛 속 밤의 도시.",
  "The seasons of the year, each with its Seasonal Secrets.": "한 해의 계절. 계절마다 계절의 비밀이 있어요.",
  "Redline": "레드라인",
- "A city on the night shift: red type and lines on blue-black, cyan for what you can press, and cut corners.": "야간 근무 중인 도시: 푸른빛 검정 위에 빨간 글자와 선, 누를 수 있는 건 시안, 그리고 깎인 모서리."
+ "A city on the night shift: red type and lines on blue-black, cyan for what you can press, and cut corners.": "야간 근무 중인 도시: 푸른빛 검정 위에 빨간 글자와 선, 누를 수 있는 건 시안, 그리고 깎인 모서리.",
+ "Hoard's browser didn't install.": "Hoard 브라우저를 설치하지 못했어요.",
+ "The browser download didn't finish. Check your connection and try again.": "브라우저 다운로드가 끝나지 않았어요. 연결을 확인하고 다시 해 보세요.",
+ "What the download said:": "다운로드 메시지:",
+ "Try again": "다시 해 보기",
+ "Follows your computer's language. Now: {0}": "컴퓨터의 언어를 따라요. 지금: {0}",
+ "If Hoard's browser won't start, Linux may be missing libraries it needs, such as libnss3 and libgbm1: install them with your system's package manager. Or install Google Chrome, Microsoft Edge or Brave, whose packages bring them in, and choose it here instead.": "Hoard 브라우저가 시작되지 않으면 Linux에 필요한 라이브러리(libnss3, libgbm1 등)가 없는 걸 수도 있어요. 시스템의 패키지 관리자로 설치하세요. 또는 Google Chrome, Microsoft Edge, Brave 중 하나를 설치하면 그 패키지와 함께 라이브러리가 들어와요. 그러면 대신 여기서 그 브라우저를 고르세요.",
+ "If Hoard's browser won't start, Linux may be missing libraries it needs. To install them, run .venv/bin/python -m playwright install-deps chromium in Hoard's folder.": "Hoard 브라우저가 시작되지 않으면 Linux에 필요한 라이브러리가 없는 걸 수도 있어요. 설치하려면 Hoard 폴더에서 .venv/bin/python -m playwright install-deps chromium을 실행하세요."
 }

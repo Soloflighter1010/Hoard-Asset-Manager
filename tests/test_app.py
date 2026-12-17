@@ -4219,6 +4219,40 @@ class ForceStopInstall(IsolatedTestCase):
         self.assertEqual(setup._installing, [], "let go of")
 
 
+class BrowserInstallFails(IsolatedTestCase):
+    """T-SETUP-1: when Hoard's browser doesn't download, the setup assistant can say why."""
+
+    def test_a_failed_download_keeps_the_installers_own_words_for_why(self):
+        """The job carries Hoard's explanation and, beside it, the installer's line that names the error (it was only
+        in the log, so the assistant had nothing to show but a toast behind it)."""
+        import contextlib
+        import io
+        from unittest import mock
+        from hoard import diagnostics
+
+        def fails(progress, stop=None):
+            for line in ("Downloading Chromium 131.0 from https://example.invalid/chromium.zip",
+                         "Error: getaddrinfo ENOTFOUND example.invalid", "    at whatever (node:internal)"):
+                progress(line)
+            raise RuntimeError("the browser download didn't finish. Check your connection and try again.")
+        job = jobs.Jobs(config.load_config(), library.Library(Path(tempfile.mkdtemp()) / "library.json"))
+        with mock.patch.object(jobs, "install_browser", fails), \
+                mock.patch.object(diagnostics, "record_note", lambda **kw: {}), \
+                contextlib.redirect_stdout(io.StringIO()):
+            job._install_browser([])
+        self.assertEqual(job.state["error"], "The browser download didn't finish. Check your connection and try again.")
+        self.assertEqual(job.state["reason"], "Error: getaddrinfo ENOTFOUND example.invalid")
+        self.assertIn("reason", server.public_job(job.state), "and the page is given it")
+
+    def test_the_reason_is_the_last_line_that_names_an_error(self):
+        from hoard import setup
+        self.assertEqual(setup.install_reason(["a", "Failed to install browsers", "Error: no space left", "  at x"]),
+                         "Error: no space left")
+        self.assertEqual(setup.install_reason(["Downloading", "", "  half way  "]), "half way", "or else the last it said")
+        self.assertEqual(setup.install_reason([]), "")
+        self.assertEqual(len(setup.install_reason(["Error: " + "x" * 1000])), 300)
+
+
 class ChosenFiles(IsolatedTestCase):
     """Choosing what to download, file by file: what the page sends, and what the downloader leaves out."""
 
