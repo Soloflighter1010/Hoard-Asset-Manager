@@ -106,7 +106,8 @@ Other ways in:
   go, once you've said **Start**. See [Downloads](Downloads).
 - **Library** shows everything you own; **Downloads** shows what's on your computer. See
   [Your library](Library).
-- **Menu** (top right) holds **Tags**, **Stores** (**Rescan** in Downloads) and **Settings**.
+- **Menu** (top right) holds **Tags**, **Stores** (**Rescan** in Downloads), **Settings** and **Help**, which opens
+  this wiki.
 - **Stores** is where you sign in again, refresh one store, or sign out. See [Stores](Stores).
 - **Tags** organises things your way. See [Tags](Tags).
 - Want your assets in Unity? See [Hoard for Unity](Hoard-for-Unity).

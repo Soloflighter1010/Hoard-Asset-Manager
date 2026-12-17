@@ -1386,7 +1386,6 @@
  "Everything Hoard does, such as a sync or a download, shows up here while it runs, along with what it found. You can keep working in the meantime.": "同期やダウンロードなど、Hoardがしていることは実行中ここに表示され、見つけたものも分かります。その間もほかの作業を続けられます。",
  "Your language, light or dark, themes, styles and text size; the routine check; previous versions; more library folders; and Backup, for your tags, sets and settings. This tour is there too.": "言語、ライト・ダーク、テーマ、スタイル、文字の大きさ。定期チェック。以前のバージョン。ライブラリフォルダーの追加。タグ・セット・設定のバックアップ。このツアーもここにあります。",
  "That's the tour": "ツアーはここまでです",
- "You've seen the main things. Hoard's wiki has the rest, and What's new, in Settings, lists every change.": "主な機能はこれでひと通りです。そのほかはHoardのwikiに、すべての変更は設定の「更新内容」にあります。",
  "Font": "フォント",
  "OpenDyslexic, for dyslexia": "OpenDyslexic(ディスレクシア向け)",
  "More space between letters, words and lines": "文字・単語・行の間隔を広げる",
@@ -3192,5 +3191,7 @@
  "Add a shared set adds one from a short link someone sent you.": "「共有されたセットを追加」は、誰かが送ってくれた短いリンクからセットを追加します。",
  "Mix and match picks an outfit at random from what you own.": "「組み合わせ」は、持っているものからランダムにコーディネートを選びます。",
  "Share the set as a short link. A locked copy of it is kept on Hoard's share server for 14 days, and only the link opens it.": "セットを短いリンクで共有します。鍵をかけたコピーがHoardの共有サーバーに14日間保存され、そのリンクでしか開けません。",
- "Until then, a locked copy of the set is kept on Hoard's share server, and only this link opens it.": "それまでは、鍵をかけたセットのコピーがHoardの共有サーバーに保存され、このリンクでしか開けません。"
+ "Until then, a locked copy of the set is kept on Hoard's share server, and only this link opens it.": "それまでは、鍵をかけたセットのコピーがHoardの共有サーバーに保存され、このリンクでしか開けません。",
+ "You've seen the main things. <0>Hoard's wiki</0> has the rest (Help, in the Menu, opens it too), and What's new, in Settings, lists every change.": "主な機能はこれでひと通りです。そのほかは<0>Hoardのwiki</0>に(メニューの「ヘルプ」からも開けます)、すべての変更は設定の「更新内容」にあります。",
+ "Hoard's wiki: how to use each part of Hoard": "Hoardのwiki:Hoardの各機能の使い方"
 }
