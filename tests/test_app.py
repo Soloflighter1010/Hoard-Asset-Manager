@@ -4,6 +4,7 @@ Run from the repository root:  python -m unittest discover -s tests -v
 """
 from __future__ import annotations
 
+import errno
 import http.client
 import json
 import os
@@ -1037,7 +1038,8 @@ class Retries(IsolatedTestCase):
         gone = requests.HTTPError("404 Not Found", response=mock_response(404))
         busy = requests.HTTPError("503", response=mock_response(503))
         for e, again in ((gone, False), (common.NotLoggedIn("signed out"), False),
-                         (egress.UnsafeRequest("refused"), False), (busy, True), (ConnectionError(), True)):
+                         (egress.UnsafeRequest("refused"), False), (busy, True), (ConnectionError(), True),
+                         (OSError(errno.ENAMETOOLONG, "File name too long"), False), (OSError(errno.EIO, "I/O"), True)):
             calls = []
 
             def fails(e=e):

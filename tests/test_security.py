@@ -795,6 +795,31 @@ class Files(IsolatedTestCase):
             self.assertNotIn("..", name.strip("_"))
             self.assertNotEqual(name.split(".")[0].upper(), "CON")
 
+    def test_every_reserved_windows_name_is_made_safe(self):
+        for bad in ("CON .txt", "con . zip", "COM\u00b9", "lpt\u00b3.zip", "CONIN$", "conout$.log", "LPT9 .unitypackage"):
+            self.assertTrue(safety.safe_name(bad).startswith("_"), bad)
+        # cutting a long name short can't leave one either
+        self.assertEqual(safety.safe_name("NUL" + " x" * 100 + ".zip", 7), "_NU.zip")
+        for fine in ("CONSOLE.txt", "COM10", "Auxiliary hat.zip"):
+            self.assertEqual(safety.safe_name(fine), fine)
+
+    def test_long_japanese_and_korean_names_fit_the_file_system(self):
+        # ext4 and APFS take 255 bytes, and a Japanese or Korean character is 3 of them
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(safety, "NAME_IN_UTF16", False):
+            for long, ext in (("【VRChat想定】オリジナル3Dモデル用パーカー" * 8 + ".unitypackage", ".unitypackage"),
+                              ("한국어 의상 " * 40 + ".zip", ".zip"), ("パーカー" * 60, ""), ("\U0001f98a" * 100 + ".png", ".png")):
+                name = safety.safe_name(long, 150)
+                self.assertLessEqual(len(name.encode("utf-8")), 245, name)
+                self.assertTrue(name.endswith(ext), name)
+                (Path(tmp) / (name + ".part-info")).write_bytes(b"")   # (what a download writes beside it)
+            # a name that already fits is left as it was, so a file already downloaded is still found by it
+            fits = "【VRChat想定】パーカー Ver1.2.unitypackage"
+            self.assertEqual(safety.safe_name(fits, 150), fits)
+            self.assertEqual(safety.safe_name("パーカー" * 20), "パーカー" * 20)   # (a folder: 240 bytes)
+            self.assertEqual(safety.safe_name("x" * 200 + ".zip", 150), "x" * 146 + ".zip")
+        with mock.patch.object(safety, "NAME_IN_UTF16", True):   # Windows counts characters, so its names are unchanged
+            self.assertEqual(safety.safe_name("パーカー" * 60 + ".zip", 150), "パーカー" * 36 + "パー.zip")
+
     def test_downloads_browser_stays_inside_the_folder(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp).resolve()
