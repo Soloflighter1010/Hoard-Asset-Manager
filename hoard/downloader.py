@@ -407,13 +407,14 @@ def amount(n: int) -> str:
 
 
 def duration(s: float) -> str:
-    """Seconds, as people read a time left."""
+    """Seconds, as people read a time left (the minutes rounded first, so never "60 min" or "1 h 60 min")."""
     s = max(0, round(s))
     if s < 60:
         return f"{s} s"
-    if s < 3600:
-        return f"{round(s / 60)} min"
-    return f"{s // 3600} h {round(s % 3600 / 60)} min"
+    m = round(s / 60)
+    if m < 60:
+        return f"{m} min"
+    return f"{m // 60} h {m % 60} min"
 
 
 class Transfer:

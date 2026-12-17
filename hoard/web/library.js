@@ -309,9 +309,12 @@ function renderFacets(list) {
   $("#creators").innerHTML = [...cc].filter(([c]) => !f || norm(c).includes(f)).sort((x, y) => coll.compare(x[0], y[0]))
     .map(([c, n]) => `<li><button data-creator="${esc(c)}" aria-pressed="${state.creator === c}"><span>${esc(c)}</span><span class="n">${n}</span></button></li>`).join("");
   const both = DATA.items.filter(a => a.also_in.length).length;
-  $("#totals").textContent = DATA.items.length
-    ? `${DATA.items.filter(a => inView(a) && shown(a.store)).length} things from ${Object.keys(DATA.stores).filter(s => DATA.stores[s].count).length} stores.` +
-      (both ? ` ${both} are owned on more than one store.` : "")
+  const count = DATA.items.filter(a => inView(a) && shown(a.store)).length, from = Object.keys(DATA.stores).filter(s => DATA.stores[s].count).length;
+  $("#totals").textContent = DATA.items.length   // (one thing, one store: not "1 things from 1 stores.")
+    ? [tr(count === 1 ? (from === 1 ? "{0} thing from {1} store." : "{0} thing from {1} stores.")
+                      : (from === 1 ? "{0} things from {1} store." : "{0} things from {1} stores."), count, from),
+       both ? tr(both === 1 ? "{0} is owned on more than one store." : "{0} are owned on more than one store.", both) : ""]
+      .filter(Boolean).join(" ")
     : "";
 }
 // The status line: what's searched and filtered (each to clear), and how many things are shown.
