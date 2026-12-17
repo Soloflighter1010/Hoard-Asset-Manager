@@ -257,6 +257,21 @@ class TheSite(IsolatedTestCase):
         self.assertRegex(css, r"@media \(prefers-reduced-motion: reduce\) \{ \.glow-in \{ animation: none; \} \}")
         self.assertRegex(css, r"\.glow \{[^}]*pointer-events: none")
 
+    def test_the_front_page_says_what_it_means_to_a_newcomer(self):
+        """The front page reads to someone who has never used Hoard: the feature cards carry no made-up initials
+        and file types ("OL .library"), the Everything tab no number that isn't the library's, no half-sentences
+        ("your products put in", "What takes its room"), and the heading over the services Hoard talks to says what
+        the list does ("Nothing is sent anywhere" sat over seven of them)."""
+        self.assertNotRegex(self.html, r'<span class="ph[^"]*"><b>', "no made-up codes on the feature cards")
+        self.assertIn('data-store="">Everything</button>', self.html)
+        for awkward in ("your products put in", "What takes its room", "what went in from your library",
+                        "products put in from the library", "Nothing is sent anywhere"):
+            self.assertNotIn(awkward, self.html)
+        trust = re.search(r'<section class="trust".*?</section>', self.html, re.S).group(0)
+        self.assertIn("<strong>It talks only to what you use.</strong>", trust)
+        self.assertIn("GitHub to check for a newer Hoard (you can turn that off in Settings)", trust,
+                      "update checks are on unless you turn them off (hoard/config.py)")
+
     def test_downloads_work_without_its_script(self):
         buttons = re.findall(r'<a class="button[^"]*" data-file="([^"]+)" href="([^"]+)"', self.html)
         self.assertEqual({f for f, _ in buttons}, {"-windows-setup.exe", "-macos-apple-silicon.dmg", "-macos-intel.dmg",
@@ -375,6 +390,15 @@ class TheOtherPages(IsolatedTestCase):
         self.assertIn(("gumroad", "petra.synth"), names)
         self.assertIn(("jinxxy", "xkittygoddessx"), names)
         self.assertTrue({c for c, _ in names} <= {"booth", "gumroad", "jinxxy", "payhip", "itch"})
+
+    def test_the_testers_link_says_its_a_thank_you(self):
+        """The testers page thanks the people who tested Hoard, so its link says so: "Testers" on its own read like a
+        page to sign up on."""
+        page = (SITE / "testers.html").read_text("utf-8")
+        self.assertIn("<h1>Thank you, testers</h1>", page)
+        self.assertIn(("testers.html", "Thanks to testers"), site_chrome.TABS)
+        self.assertIn(("testers.html", "Thanks to testers"), site_chrome.FOOT_LINKS)
+        self.assertNotIn(">Testers</a>", (SITE / "index.html").read_text("utf-8"))
 
     def test_every_page_has_the_same_header_and_the_glow(self):
         site = built_site()
