@@ -18,17 +18,33 @@ from .jobs import Jobs
 from . import itch, vault
 from .library import (DOWNLOADABLE, IMPORTABLE, Library, STORES, import_saved_pages, open_sign_in_pages,
                       saved_pages_in)
-from .paths import CONFIG_FILE, DEBUG_DIR, LIBRARY_FILE
+from .paths import CONFIG_FILE, DEBUG_DIR, LIBRARY_FILE, data_dir
 
 from .safety import scrub
 from .kept_pages import open_library, read_found, reader_summary
-from .app import run_app, self_test
+from .app import InstanceLock, run_app, self_test
 from . import links
 from .server import serve
 from .setup import install_browser, migrate_from
 
 
 # ----------------------------------------------------------------------------- CLI
+
+READS_ONLY = {"self-test", "debug"}   # commands that change nothing of Hoard's: they run while Hoard is open too
+
+
+def hold_lock(command: str) -> InstanceLock | None:
+    """Hold the lock an open Hoard holds (app.py's running.lock) while a command that changes Hoard's records runs,
+    so the two never change the same ones at once: each would write over what the other saved (CORE-5). Exits, having
+    changed nothing, when Hoard is open. None for a command that only reads."""
+    if command in READS_ONLY:
+        return None
+    lock = InstanceLock(data_dir() / "running.lock")
+    if not lock.acquire():
+        sys.exit(f"Hoard is open, so {command} didn't run: the two would change the same records at once. Close Hoard "
+                 "(or let its other command finish) and run it again, or do it in Hoard's window.")
+    return lock
+
 
 def retired_asked(args) -> str:
     """What Hoard says when a command names only stores it no longer reaches (stores/policy.py), else "". A command
@@ -261,8 +277,9 @@ def main(argv=None) -> None:
     args = ap.parse_args(argv)
     if args.open and args.cmd:
         ap.error("--open opens a link in Hoard's window: give it without a command")
-    cfg = load_config(args.config)
+    lock = hold_lock(args.cmd) if args.cmd else None   # (before the records are opened: nothing is changed)
     try:
+        cfg = load_config(args.config)
         if args.cmd is None and (args.no_open or args.host not in ("127.0.0.1", "localhost", "::1") or args.port):
             # a server: for other devices, a fixed port, or no page (stop it with Ctrl+C where it runs)
             serve(cfg, args.host, args.port, not args.no_open, args.tls_cert, args.tls_key, args.plain_http,
@@ -301,6 +318,9 @@ def main(argv=None) -> None:
         log(f"\n{e}")
     except PlaywrightMissing as e:
         sys.exit(str(e))
+    finally:
+        if lock:
+            lock.release()
 
 
 def cmd_migrate(cfg: dict, folder: Path, config_path: Path) -> None:

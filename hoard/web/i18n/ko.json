@@ -990,7 +990,7 @@
  "Hidden": "숨긴 것",
  "The Japanese and Korean translations were made with AI help, so some wording may be off. <0>Tell us what reads wrong</0>.": "일본어와 한국어 번역은 AI의 도움을 받아 만들어서 어색한 표현이 있을 수 있어요. 이상한 곳은 <0>알려 주세요</0>.",
  "only Hoard's own server on this computer": "이 컴퓨터의 Hoard 자체 서버만",
- "Hoard is already running, but isn't answering. Close it (or restart your computer) and open it again.": "Hoard가 이미 실행 중이지만 응답하지 않아요. 닫고(또는 컴퓨터를 다시 시작하고) 다시 여세요.",
+ "Hoard is already running, but isn't answering. If a Hoard command is running (a scheduled sync, say), let it finish; otherwise close Hoard (or restart your computer) and open it again.": "Hoard가 이미 실행 중이지만 응답하지 않아요. Hoard 명령(예약해 둔 동기화 등)이 실행 중이면 끝날 때까지 기다리세요. 그렇지 않으면 Hoard를 닫고(또는 컴퓨터를 다시 시작하고) 다시 여세요.",
  "Hoard's window couldn't open on this PC, so Hoard opens in your web browser instead.": "이 PC에서 Hoard 창을 열 수 없어서, 대신 웹 브라우저에서 열어요.",
  "This computer has no keyring to protect store sign-ins, so Hoard won't save them. Install and unlock one (GNOME Keyring, KeePassXC with Secret Service turned on, or KWallet), then try again. On a computer without a desktop you can instead set \"allow_unprotected_signins\": true in config.json; sign-ins are then protected only by your user account's folder permissions.": "이 컴퓨터에는 스토어 로그인을 보호할 키링이 없어서 Hoard가 로그인을 저장하지 않아요. 키링(GNOME Keyring, Secret Service를 켠 KeePassXC, 또는 KWallet)을 설치하고 잠금을 푼 뒤 다시 해 보세요. 데스크톱이 없는 컴퓨터에서는 대신 config.json에 \"allow_unprotected_signins\": true를 설정할 수 있어요. 그러면 로그인은 사용자 계정의 폴더 권한으로만 보호돼요.",
  "Your {0} sign-in was saved without your keyring's protection (the keyring may be locked), so Hoard deleted it. Unlock your keyring and sign in again.": "{0} 로그인이 키링의 보호 없이 저장되어서(키링이 잠겨 있었을 수 있어요) Hoard가 삭제했어요. 키링 잠금을 풀고 다시 로그인하세요.",
