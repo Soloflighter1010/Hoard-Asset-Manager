@@ -176,14 +176,13 @@ library of real products and a pretend sign-in. Nothing you do there leaves your
 
 ## Install (Windows)
 
-From 5.2.0 beta 6, Hoard is built a new way (its window with Tauri, its server compiled by Nuitka) and installs as a
-new app: uninstall the Hoard you have first. [Installing Hoard](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/Installing-Hoard#moving-to-the-new-hoard)
-says how; your library, settings and sign-ins stay.
+Coming from Hoard 5.1, or a 5.2.0 beta before beta 6? That Hoard was built a different way and can't update itself to
+this one: uninstall it first ([Installing Hoard](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/Installing-Hoard#moving-to-the-new-hoard)
+says how). Your library, settings and sign-ins stay. Anyone on a newer Hoard just updates (below).
 
-1. Download **`Hoard-<version>-windows-setup.exe`** from [Releases](https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases)
-   and run it. It installs for you only, with no administrator prompt, and adds Hoard to the Start menu. (Hoard 5.1,
-   the [latest release](https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases/latest), is
-   `Hoard-Setup-<version>.exe`.)
+1. Download **`Hoard-<version>-windows-setup.exe`** from the
+   [latest release](https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases/latest) and run it. It installs
+   for you only, with no administrator prompt, and adds Hoard to the Start menu.
 2. Windows may say **"Windows protected your PC"** for a while after a release. Hoard is code-signed (choose
    **More info** and it names the publisher, Hoard's maintainer), but a new publisher has to earn Microsoft's trust first:
    see [CODE_SIGNING.md](CODE_SIGNING.md). Choose **Run anyway**. To check the download really came from
@@ -208,7 +207,7 @@ Hoard's window uses Microsoft Edge WebView2, part of Windows 11 and kept up to d
 - **macOS 11 or newer:** download `Hoard-<version>-macos-apple-silicon.dmg` (M-series Macs) or
   `Hoard-<version>-macos-intel.dmg` from [Releases](https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases),
   open it and drag Hoard to **Applications**. It isn't signed by Apple yet, so macOS won't open it at first: choose
-  **Done**, then **System Settings › Privacy & Security › Open Anyway**. (Hoard 5.1 is a `.pkg` instead.)
+  **Done**, then **System Settings › Privacy & Security › Open Anyway**.
 - **Linux (x86_64):** the AppImage (`Hoard-<version>-linux-x86_64.AppImage`: make it executable and open it), the
   `.deb` for Debian and Ubuntu (`Hoard-<version>-linux-amd64.deb`), or the Flatpak
   (`Hoard-<version>-linux-x86_64.flatpak`: open it with your software centre, or
@@ -443,7 +442,7 @@ and leaves your saved library and downloads as they were.
 
 ## Reporting a Problem & Contributing
 
-- **Bugs & Issues:** Found a glitch? Open a [Bug Report](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=bug_report.yml) with what you did and what happened. If a store isn't being read correctly, run `Hoard.bat debug <store>` and attach the output, after checking it: those files show your purchases, and screenshots can show your account name.
+- **Bugs & Issues:** Found a glitch? Open a [Bug Report](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=bug_report.yml) with what you did and what happened. If a store isn't being read correctly, choose **Create report** beside its problem in **Stores** (or **Report a problem** at the top of Hoard) and attach the report it saves. For more, `hoard-server debug <store>` saves the store's page ([Command line](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/Command-Line) says where it is; from source, `Hoard.bat debug <store>` or `./run.sh debug <store>`): check what it saved before you attach it, since those files can show your purchases, and screenshots can show your account name.
 - **Feature Requests:** Have an idea to improve the workflow? Open a [Feature Request](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=feature_request.yml).
 - **New Storefronts:** Want to see another platform supported? Submit a [Storefront Integration Request](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=storefront_integration.yml).
 - **Discussions & Support:** Have a general question? Start a thread in [Discussions](https://github.com/Soloflighter1010/Hoard-Asset-Manager/discussions).
