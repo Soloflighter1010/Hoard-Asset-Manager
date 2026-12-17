@@ -3,7 +3,7 @@
 function createDownloadsView() {
 // first, or it applies to nothing
 const grid = $("#grid"), detail = $("#detail");
-const state = { view: "downloads", space: "", q: "", store: "", lib: "", source: "", group: null, tags: new Set(), types: new Set(), creator: "", sort: "name", allTags: false, creatorFind: "", set: "", ptype: "" };
+const state = { view: "downloads", space: "", q: "", store: "", lib: "", source: "", group: null, tags: new Set(), types: new Set(), creator: "", sort: "name", spaceSort: "size", allTags: false, creatorFind: "", set: "", ptype: "" };
 let DATA = { assets: [] }, byId = new Map(), openId = null, lastFocus = null;
 
 // A store's name, from its folder's.
@@ -116,6 +116,8 @@ const SORTS = {
   size: (a, b) => b.size - a.size,
 };
 SORTS.season = seasonSort(SORTS.added);   // the season's first (issue #261: shared.js)
+// The sort the list is shown in: Disk space's own (biggest first, unless another is chosen there), else the one chosen.
+const sortShown = () => state.view === "space" ? state.spaceSort : state.sort;
 // How many of a list have each value of a list-valued field (types, tags...).
 const countBy = (list, key) => {
   const m = new Map();
@@ -138,7 +140,7 @@ function render() {
   if (state.group !== null && (state.store !== "Local" ||
       !DATA.assets.some(a => a.store === "Local" && inView(a) && (a.group || "") === state.group))) state.group = null;
   drawLocalFolders();
-  const list = DATA.assets.filter(a => matches(a)).sort(SORTS[state.sort]);
+  const list = DATA.assets.filter(a => matches(a)).sort(SORTS[sortShown()]);
   const folders = localFolderTiles(list);   // (all of Local shown: each folder a tile, what's in it inside it)
   renderViews(); renderGrid(stacked(looseOf(list, folders)), folders); markSelected(); renderFacets(list); renderStatus(list); syncControls(); saveHash(); renderTagPanel();
   drawSets();
@@ -423,7 +425,9 @@ function spaceBar() {
                                                      SPACE.unchecked.toLocaleString())) + ` <button class="linkish" data-checknow>Check now</button>`);
   if (state.space === "unused" && SPACE && !SPACE.projects)
     notes.push("Hoard hasn't found any Unity projects yet. Open a project with Hoard for Unity, or add one in Projects.");
-  return `<p>${esc(tr(here.length === 1 ? "1 download takes up {1}." : "{0} downloads take up {1}, shown biggest first.", here.length.toLocaleString(), sizeText(total)))} ` +
+  const said = here.length === 1 ? "1 download takes up {1}." : state.spaceSort === "size" ? "{0} downloads take up {1}, shown biggest first."
+    : "{0} downloads take up {1}.";   // (biggest first unless another sort is chosen here)
+  return `<p>${esc(tr(said, here.length.toLocaleString(), sizeText(total)))} ` +
     `<span>To free up space, choose them (tick their boxes or right-click), then move them to another library folder, archive them or delete their files.</span></p>` +
     `<div class="chips">${chip("", "Everything")}${copies}${chip("dupes", "From more than one store", dupeGroups().length.toLocaleString())}` +
     `${chip("unused", "Not in any Unity project", unused.length.toLocaleString())}` +
@@ -463,7 +467,9 @@ function glanceFreeable(here) {
   return [
     { key: "copies", label: tr("Same file kept twice"), count: SPACE && !failed ? SPACE.of.size : 0,
       bytes: SPACE && !failed ? SPACE.saving : null,
-      detail: !SPACE ? tr("Looking for copies…") : failed ? tr("Couldn't look for copies just now.") : !SPACE.of.size ? tr("None here.")
+      // (none found, while some files haven't been checked: not known yet, not none)
+      detail: !SPACE ? tr("Looking for copies…") : failed ? tr("Couldn't look for copies just now.")
+        : !SPACE.of.size && SPACE.unchecked ? tr("None found so far. Some files haven't been checked yet.") : !SPACE.of.size ? tr("None here.")
         : tr("In {0}: the space the extra copies take up", downloads(SPACE.of.size)) },
     { key: "dupes", label: tr("From more than one store"), count: groups.length,
       bytes: groups.reduce((t, g) => t + sum(g) - Math.max(...g.map(a => a.size)), 0),
@@ -521,8 +527,8 @@ async function showView(v) {
     await load();
     if (!(DATA.privacy || {}).unlocked) return;
   }
-  if (v === "space" && state.view !== "space") { state.sort = "size"; state.space = ""; SPACE = null; loadSpace(); }
-  else if (v !== "space" && state.view === "space" && state.sort === "size") state.sort = sortFrom("", SORTS);   // the one you chose
+  // (Disk space starts biggest first, in a sort of its own: the one you chose is never changed, so it's there as you leave)
+  if (v === "space" && state.view !== "space") { state.spaceSort = "size"; state.space = ""; SPACE = null; loadSpace(); }
   state.view = v; sel.ids.clear(); closeDetail(); render();
 }
 // Hidden locked itself again, nobody having used it for a while (shared.js, issue #248): out of view, details and all.
@@ -625,8 +631,9 @@ function renderGrid(list, folders = []) {
           `Files go to <code>${esc(DATA.root)}</code>. You can pick another folder in Settings.</p>` + (other ? `<ul>${other}</ul>` : "")) +
       (Object.values(st.stores).some(i => i.found) ? `<p>Choose <strong>Download new</strong> to download everything you own.</p>` : "");
   } else if (!list.length && !filtersActive() && state.view === "space") {
-    empty.innerHTML = `<h2>${{ copies: "No file is kept twice", unused: "Every download is in a Unity project" }[state.space] || "Nothing here"}</h2>` +
-      (state.space === "copies" && SPACE && SPACE.unchecked ? `<p>Some files haven't been checked yet. Check now to include them too.</p>` : "");
+    const unchecked = SPACE && SPACE.unchecked;   // (some files not checked yet: no copies found so far, not none)
+    empty.innerHTML = `<h2>${{ copies: unchecked ? "No copies found so far" : "No file is kept twice", unused: "Every download is in a Unity project" }[state.space] || "Nothing here"}</h2>` +
+      (state.space === "copies" && unchecked ? `<p>Some files haven't been checked yet. Check now to include them too.</p>` : "");
   } else if (!list.length && !filtersActive()) {
     empty.innerHTML = `<h2>${{ updates: "Nothing to update", archive: "Nothing archived is downloaded", removed: "Nothing removed is downloaded",
                                hidden: "Nothing hidden is downloaded" }[state.view] || "Nothing here"}</h2>` +
@@ -676,8 +683,10 @@ function renderIntegrity() {
   const found = !v.checked || !v.complete ? "" : (v.changed || v.missing || v.data_changed)
     ? ` <strong class="warn">${esc(v.summary)}</strong> ` + (v.listed ? `<button class="linkish" data-check-open>${esc(tr("See what it found"))}</button>`
       : esc(tr("Tasks lists which files."))) : ` ${esc(v.summary)}`;
-  el.innerHTML = `${esc(when)}${found} ${esc(every ? tr("Hoard checks {0} as part of its routine check (Settings).", tr(every)) : tr("Hoard checks only when you ask (Settings)."))} ` +
-    `<button class="linkish" id="checkNow">Check now</button>`;
+  // (Disk space's own note on files not checked yet has the same Check now: one is enough)
+  const offered = state.view === "space" && SPACE && !SPACE.failed && SPACE.unchecked;
+  el.innerHTML = `${esc(when)}${found} ${esc(every ? tr("Hoard checks {0} as part of its routine check (Settings).", tr(every)) : tr("Hoard checks only when you ask (Settings)."))}` +
+    (offered ? "" : ` <button class="linkish" id="checkNow">Check now</button>`);
 }
 // Issue #231: the files the last check found changed or missing, each with what can be done about it: a change kept as
 // it is (it's fine from then on), a missing file forgotten (and left out of its product's downloads), either
@@ -786,7 +795,7 @@ function syncControls() {
   for (const b of $("#drives").querySelectorAll("[data-source]")) b.setAttribute("aria-checked", String(b.dataset.source === state.source));
   // the stores you have downloads from, for Everything's glow
   setGlow(inSets() ? "" : state.store.toLowerCase(), GLOW_COLORS.filter(s => DATA.assets.some(a => a.store.toLowerCase() === s)));
-  $("#sort").value = state.sort;
+  $("#sort").value = sortShown();
 }
 
 /* ---------- detail */
@@ -1141,7 +1150,7 @@ function saveHash() {
   if (state.tags.size) p.set("tags", [...state.tags].join(","));
   if (state.types.size) p.set("types", [...state.types].join(","));
   if (state.set) p.set("set", state.set);
-  if (state.sort !== "name") p.set("sort", state.sort);
+  if (sortShown() !== (state.view === "space" ? "size" : "name")) p.set("sort", sortShown());
   if (state.ptype) p.set("type", state.ptype);
   if (state.view !== "downloads") p.set("view", state.view);
   if (state.view === "space" && state.space) p.set("space", state.space);
@@ -1162,9 +1171,11 @@ function readHash() {
   if (state.set) state.store = "Sets";   // (a set's folder; and "Show in Downloads" from 4.1)
   // (an address for a part turned off in Settings, Features, as Back gives one: Everything instead, issue #422)
   if ((state.store === "Local" && !featureOn("local")) || (state.store === "Sets" && !featureOn("sets"))) { state.store = ""; state.set = ""; }
-  state.sort = sortFrom(p.get("sort"), SORTS);
   state.ptype = PRODUCT_TYPES[p.get("type")] ? p.get("type") : "";
   state.view = VIEWS[p.get("view")] ? p.get("view") : "downloads";
+  // (in Disk space, the address's sort is Disk space's own: the one you chose stays as it was)
+  state.sort = sortFrom(state.view === "space" ? "" : p.get("sort"), SORTS);
+  state.spaceSort = state.view === "space" && SORTS[p.get("sort")] ? p.get("sort") : "size";
   state.space = ["copies", "unused", "dupes", "archived"].includes(p.get("space")) ? p.get("space") : "";
   if (/^\d+$/.test(p.get("open") || "")) openId = +p.get("open");  // "Show it in Downloads" from the Library
 }
@@ -1972,7 +1983,11 @@ viewListen("downloads", $("#storeSeg"), "click", e => {
   // (Sets: every set. Local has its own tabs, by store, in place of the library folders': neither carries over, #416)
   if (b) { state.store = b.dataset.store; state.set = ""; state.source = ""; if (!b.dataset.store || b.dataset.store === "Local") state.lib = ""; render(); }
 });
-viewListen("downloads", $("#sort"), "change", e => { state.sort = e.target.value; if (state.view !== "space") uiSave({ sort: state.sort }); render(); });
+viewListen("downloads", $("#sort"), "change", e => {   // (one chosen in Disk space is Disk space's alone)
+  if (state.view === "space") state.spaceSort = e.target.value;
+  else { state.sort = e.target.value; uiSave({ sort: state.sort }); }
+  render();
+});
 viewListen("downloads", $("#creatorFind"), "input", e => { state.creatorFind = e.target.value; render(); });
 viewListen("downloads", $("#moreTags"), "click", () => { state.allTags = !state.allTags; render(); });
 viewListen("downloads", $("#downloadNew"), "click", () => downloadNew(Object.keys(STORE_NAMES)));

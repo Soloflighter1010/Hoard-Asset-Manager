@@ -3172,5 +3172,8 @@
  "Cities after dark, in neon light.": "ネオンに照らされた夜の街。",
  "The seasons of the year, each with its Seasonal Secrets.": "一年の季節。それぞれにシーズンの秘密があります。",
  "Redline": "レッドライン",
- "A city on the night shift: red type and lines on blue-black, cyan for what you can press, and cut corners.": "夜勤の街:青みがかった黒に赤い文字と線、押せるものはシアン、切り落とした角。"
+ "A city on the night shift: red type and lines on blue-black, cyan for what you can press, and cut corners.": "夜勤の街:青みがかった黒に赤い文字と線、押せるものはシアン、切り落とした角。",
+ "{0} downloads take up {1}.": "{0}件のダウンロードが{1}を使っています。",
+ "None found so far. Some files haven't been checked yet.": "今のところ見つかっていません。まだ確認していないファイルがあります。",
+ "No copies found so far": "今のところ2つあるファイルは見つかっていません"
 }

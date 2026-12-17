@@ -325,7 +325,8 @@ editing safely.
 ### Disk space
 
 **Disk space** (beside Downloads, Updates and the rest; from 3.1) lists every download biggest first, with how much
-it takes, and how much they take in all.
+it takes, and how much they take in all. You can sort it another way there too. That sort is Disk space's own: the
+sort you chose for the rest of Downloads stays as it was.
 
 **At a glance** (from 5.3), above the downloads, counts the same downloads in four ways. Its totals are those of the
 downloads below it.

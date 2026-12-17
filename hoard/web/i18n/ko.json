@@ -3172,5 +3172,8 @@
  "Cities after dark, in neon light.": "네온 불빛 속 밤의 도시.",
  "The seasons of the year, each with its Seasonal Secrets.": "한 해의 계절. 계절마다 계절의 비밀이 있어요.",
  "Redline": "레드라인",
- "A city on the night shift: red type and lines on blue-black, cyan for what you can press, and cut corners.": "야간 근무 중인 도시: 푸른빛 검정 위에 빨간 글자와 선, 누를 수 있는 건 시안, 그리고 깎인 모서리."
+ "A city on the night shift: red type and lines on blue-black, cyan for what you can press, and cut corners.": "야간 근무 중인 도시: 푸른빛 검정 위에 빨간 글자와 선, 누를 수 있는 건 시안, 그리고 깎인 모서리.",
+ "{0} downloads take up {1}.": "다운로드 {0}개가 {1}을(를) 차지해요.",
+ "None found so far. Some files haven't been checked yet.": "아직 찾은 게 없어요. 아직 확인하지 않은 파일이 있어요.",
+ "No copies found so far": "아직 두 번 저장된 파일을 찾지 못했어요"
 }
