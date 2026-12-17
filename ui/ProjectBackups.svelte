@@ -1,0 +1,15 @@
+<script>
+  // Projects' Backups: how many there are and where (and its drive's room), what counts as old (past the newest few
+  // of a project, and older than), deleting or moving the old ones, and each backup (those moved to another drive
+  // too) to tick, delete, move or make a new project from. shared.js's pjBackups makes the model (and shows
+  // "Reading..." itself); its buttons and ticks are shared.js's, by their data attributes, classes and ids.
+  // backup: {project, path, when, size, old} (when and size in words); keeps: [[n, label]]; days: [[n, label]]
+  import ProjectTabs from './ProjectTabs.svelte';
+  let { tabs, folder = '', size = '', free = '', total = '', low = false, keeps = [], keep, days = [], day,
+        oldCount = 0, oldSize = '', backups = [], moved = [], movedTo = '', tr = s => s } = $props();
+</script>
+
+{#snippet row(b)}<li class="pj-row pj-bk{b.old ? ' old' : ''}"><label class="pj-main check"><input type="checkbox" class="pj-bkpick" value={b.path}><span><b translate="no">{b.project}</b><span class="meta">{b.when}{' · '}{b.size}</span></span></label><span class="pj-what">{b.old ? tr('Old') : ''}</span><span class="pj-acts"><button class="ghost sm" data-pj="bkproject" data-backup={b.path}>{tr('New project from this...')}</button></span></li>{/snippet}
+{#snippet pick(id, opts, value)}<select {id}>{#each opts as [v, label] (v)}<option value={v} selected={v === value}>{label}</option>{/each}</select>{/snippet}
+
+<ProjectTabs {...tabs} {tr} /><p class="hint">{tr(backups.length === 1 ? '{0} backup, {1}, in' : '{0} backups, {1}, in', backups.length, size)}{' '}<span translate="no">{folder}</span>{#if total}{'. '}{tr('Its drive has {0} free of {1}.', free, total)}{/if}{' '}<button class="linkish" data-pj="bkopen">{tr('Open folder')}</button></p>{#if low}<p class="pj-warn">{tr('That drive is running low on space. Delete old backups or move them to another drive.')}</p>{/if}<div class="pj-field pj-bkrule"><label for="pjBkKeep">{tr('Old means past the newest')}</label>{@render pick('pjBkKeep', keeps, keep)}<label for="pjBkDays">{tr('and older than')}</label>{@render pick('pjBkDays', days, day)}</div>{#if oldCount}<p>{tr(oldCount === 1 ? '{0} old backup takes {1}.' : '{0} old backups take {1}.', oldCount, oldSize)}</p><div class="row"><button class="ghost sm" data-pj="bkdelold">{tr('Delete the old ones')}</button><button class="ghost sm" data-pj="bkmoveold">{tr('Move the old ones...')}</button></div>{:else}<p class="muted">{tr('No old backups.')}</p>{/if}{#if backups.length}<ul class="pj-list">{#each backups as b, i (i)}{@render row(b)}{/each}</ul>{:else}<p class="none">{tr('No project backups here yet. Back up a project from Manage.')}</p>{/if}{#if moved.length}<h4>{tr('Moved to')}{' '}<span translate="no">{movedTo}</span></h4><ul class="pj-list">{#each moved as b, i (i)}{@render row(b)}{/each}</ul>{/if}{#if backups.length || moved.length}<div class="row"><button class="ghost sm" data-pj="bkdel">{tr('Delete selected')}</button><button class="ghost sm" data-pj="bkmove">{tr('Move selected')}</button></div>{/if}

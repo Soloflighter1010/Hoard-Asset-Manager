@@ -4357,12 +4357,6 @@ async function pjLoadBackups() {
   return true;
 }
 // One backup, to tick.
-function pjBackupRow(b) {
-  return `<li class="pj-row pj-bk${b.old ? " old" : ""}"><label class="pj-main check"><input type="checkbox" class="pj-bkpick" value="${esc(b.path)}">` +
-    `<span><b translate="no">${esc(b.project)}</b><span class="meta">${esc(whenDone(b.when))} · ${esc(sizeText(b.size))}</span></span></label>` +
-    `<span class="pj-what">${b.old ? esc(tr("Old")) : ""}</span>` +
-    `<span class="pj-acts"><button class="ghost sm" data-pj="bkproject" data-backup="${esc(b.path)}">${esc(tr("New project from this..."))}</button></span></li>`;   // (#386)
-}
 // Issue #386: a new project from a backup: a name (the project's, with the backup's date) and a folder (New projects
 // by default), then unpacked there as a task, with its Git history and packages; never over the original project or
 // any folder that's there.
@@ -4444,28 +4438,18 @@ async function pjLogPoll() {   // while Logs is open: what's new, every second o
   if (mine === PJLOG.gen && open()) PJLOG.timer = setTimeout(pjLogPoll, 1500);
 }
 // The project backups: how much room they take, and deleting or moving them.
-function pjBackups() {
+function pjBackups() {   // (drawn by ui/ProjectBackups.svelte, issue #444)
   const k = PJ.backups;
   if (!k) return pjTabs() + `<p class="none">${esc(tr("Reading your backups..."))}</p>`;
-  const room = k.room || {}, list = k.backups || [], moved = k.moved || [];
-  // A dropdown, its value chosen.
-  const sel = (id, opts, value) => `<select id="${id}">${opts.map(([v, label]) => `<option value="${v}"${v === value ? " selected" : ""}>${esc(label)}</option>`).join("")}</select>`;
-  return pjTabs() +
-    `<p class="hint">${esc(tr(list.length === 1 ? "{0} backup, {1}, in" : "{0} backups, {1}, in", list.length, sizeText(k.size)))} <span translate="no">${esc(k.folder)}</span>` +
-    (room.total ? `. ${esc(tr("Its drive has {0} free of {1}.", sizeText(room.free), sizeText(room.total)))}` : "") +
-    ` <button class="linkish" data-pj="bkopen">${esc(tr("Open folder"))}</button></p>` +
-    (room.low ? `<p class="pj-warn">${esc(tr("That drive is running low on space. Delete old backups or move them to another drive."))}</p>` : "") +
-    `<div class="pj-field pj-bkrule"><label for="pjBkKeep">${esc(tr("Old means past the newest"))}</label>` +
-    sel("pjBkKeep", PJ_KEEP.map(n => [n, tr(n === 1 ? "{0} backup of a project" : "{0} backups of a project", n)]), k.keep) +
-    `<label for="pjBkDays">${esc(tr("and older than"))}</label>` + sel("pjBkDays", Object.entries(PJ_DAYS).map(([d, label]) => [Number(d), tr(label)]), k.days) + `</div>` +
-    (k.old_count ? `<p>${esc(tr(k.old_count === 1 ? "{0} old backup takes {1}." : "{0} old backups take {1}.", k.old_count, sizeText(k.old_size)))}</p>` +
-      `<div class="row"><button class="ghost sm" data-pj="bkdelold">${esc(tr("Delete the old ones"))}</button>` +
-      `<button class="ghost sm" data-pj="bkmoveold">${esc(tr("Move the old ones..."))}</button></div>`
-      : `<p class="muted">${esc(tr("No old backups."))}</p>`) +
-    (list.length ? `<ul class="pj-list">${list.map(pjBackupRow).join("")}</ul>` : `<p class="none">${esc(tr("No project backups here yet. Back up a project from Manage."))}</p>`) +
-    (moved.length ? `<h4>${esc(tr("Moved to"))} <span translate="no">${esc(k.moved_to)}</span></h4><ul class="pj-list">${moved.map(pjBackupRow).join("")}</ul>` : "") +
-    (list.length || moved.length ? `<div class="row"><button class="ghost sm" data-pj="bkdel">${esc(tr("Delete selected"))}</button>` +
-      `<button class="ghost sm" data-pj="bkmove">${esc(tr("Move selected"))}</button></div>` : "");
+  const room = k.room || {};
+  const row = b => ({ project: b.project, path: b.path, when: whenDone(b.when), size: sizeText(b.size), old: !!b.old });
+  PJ.screen = ["backups", { tabs: pjTabsModel(), folder: k.folder, size: sizeText(k.size), free: room.total ? sizeText(room.free) : "",
+    total: room.total ? sizeText(room.total) : "", low: !!room.low,
+    keeps: PJ_KEEP.map(n => [n, tr(n === 1 ? "{0} backup of a project" : "{0} backups of a project", n)]), keep: k.keep,
+    days: Object.entries(PJ_DAYS).map(([d, label]) => [Number(d), tr(label)]), day: k.days,
+    oldCount: k.old_count || 0, oldSize: k.old_count ? sizeText(k.old_size) : "",
+    backups: (k.backups || []).map(row), moved: (k.moved || []).map(row), movedTo: k.moved_to || "" }];
+  return `<span data-pj-screen hidden></span>`;
 }
 // Delete the backups chosen, once you say so.
 async function pjBackupsDelete(paths) {

@@ -2,7 +2,8 @@
 // folder's tile among them (ui/ProjectItems.svelte, ui/FolderTile.svelte: issues #246, #250 and #424), the folders'
 // sidebar (ui/ProjectFolders.svelte, issue #437), and a project's details beside the list (ui/ProjectDetail.svelte, with
 // its picture: ui/ProjectPicture.svelte), a project's own page (ui/ProjectPage.svelte) Add packages (ui/ProjectAddList.svelte) Source control (ui/ProjectGit.svelte), Projects' tabs (ui/ProjectTabs.svelte), and Repositories, Unity and
-// folders and Logs (ui/ProjectRepos.svelte, ui/ProjectSettings.svelte, ui/ProjectLogs.svelte). shared.js draws the view around them and makes their models, then puts them
+// folders, Logs and Backups (ui/ProjectRepos.svelte, ui/ProjectSettings.svelte, ui/ProjectLogs.svelte,
+// ui/ProjectBackups.svelte). shared.js draws the view around them and makes their models, then puts them
 // in their places here; those drawn before (a view drawn again replaces them) are let go first.
 import { mount, unmount, flushSync } from 'svelte';
 import ProjectItems from './ProjectItems.svelte';
@@ -15,7 +16,8 @@ import ProjectTabs from './ProjectTabs.svelte';
 import ProjectRepos from './ProjectRepos.svelte';
 import ProjectSettings from './ProjectSettings.svelte';
 import ProjectLogs from './ProjectLogs.svelte';
-const SCREENS = { repos: ProjectRepos, settings: ProjectSettings, logs: ProjectLogs };
+import ProjectBackups from './ProjectBackups.svelte';
+const SCREENS = { repos: ProjectRepos, settings: ProjectSettings, logs: ProjectLogs, backups: ProjectBackups };
 let list = null, side = null, panel = null, page_ = null, adds = null, git_ = null, tabs_ = null, screen_ = null;
 
 // Put a part in place of its placeholder (selector) in box, the one drawn before let go first; null when there's none.
@@ -46,7 +48,8 @@ export function git(box, props, tr) { git_ = put(git_, box, '[data-pj-git]', Pro
 // Put Projects' tabs in place of their placeholder ([data-pj-tabs]) in box: {tabs: [{view, label}], current}.
 export function tabs(box, props, tr) { tabs_ = put(tabs_, box, '[data-pj-tabs]', ProjectTabs, props, tr); }
 // Put one of Projects' own views in place of its placeholder ([data-pj-screen]) in box: [which, model], which being
-// repos (ProjectRepos.svelte), settings (ProjectSettings.svelte) or logs (ProjectLogs.svelte); null: none.
+// repos (ProjectRepos.svelte), settings (ProjectSettings.svelte), logs (ProjectLogs.svelte) or backups
+// (ProjectBackups.svelte); null: none.
 export function screen(box, which, tr) {
   screen_ = put(screen_, box, '[data-pj-screen]', which ? SCREENS[which[0]] : null, which ? which[1] : null, tr);
 }
