@@ -1069,7 +1069,9 @@ const SETUP_VIEWS = {
   folder: st => `<h2 id="setupTitle">Where should downloads go?</h2>
     <p>Hoard keeps local copies of what you own, in folders by store, creator and product.</p>
     <div class="field"><input id="setupRoot" spellcheck="false" aria-label="Downloads folder" value="${esc(st.root)}"><button class="ghost sm" id="setupRootBrowse" data-browse ${canPick() ? "" : "hidden"}>Browse…</button><button class="ghost sm" id="setupRootDefault">Default</button></div>
-    <p class="muted">Pick a drive with plenty of room, as VRChat assets add up. You can change this later in Settings.</p>`,
+    <p class="muted">Pick a drive with plenty of room, as VRChat assets add up. You can change this later in Settings.</p>
+    <p class="muted">Hoard keeps the files there as the stores sent them, and can replace one that was changed. To change a
+      texture or anything else, open the product in Downloads and choose <strong>Make an editable copy</strong>.</p>`,
   // Issue #288: where Hoard can send its news, through Apprise (a service, its fields, a test); nothing until one's added.
   notifications: st => {
     const chosen = new Set(st.apprise.events.length ? st.apprise.events : ["new", "updates", "prices"]);

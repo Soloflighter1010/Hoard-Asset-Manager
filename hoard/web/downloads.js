@@ -804,9 +804,12 @@ function showDetail(a, focus = true) {
       `<button class="ghost" data-act="copy">Copy path</button>` +
       `<button class="ghost" data-act="edit-copy">Make an editable copy</button>` +
       (isLocal(a) ? "" : `<button class="ghost" data-act="delete-files">Delete downloaded files</button>`) + `</div>` +
+      // (a warning, not small print, beside the folder people open to change a file: edits there are lost, T-DL-1)
       (isLocal(a) ? localSection(a)
-        : `<p class="sub">Want to change a texture or another file? Make an editable copy and change that instead. Hoard
-        checks the files here and puts back any that were changed.</p>`) +
+        : `<p class="edit-warn"><strong>Don't change the files here.</strong> Hoard keeps them as the store sent them: a
+        check finds a file that was changed, and a sync or the creator's update can replace it. To change a texture or
+        anything else, choose <b>Make an editable copy</b> and change the copy instead. It's yours, and Hoard never
+        replaces it.</p>`) +
     `<h3>Files<span class="muted">${a.files.length} ${a.files.length === 1 ? "file" : "files"}, ${fmtSize(a.size)}</span></h3>` +
     `<ul class="files">${a.files.map(f => `<li class="${f.missing ? "miss" : ""}"><span class="fn">${esc(f.path)}${f.code ? ` <span class="codemark" ` +
       `title="${esc(codeWords(f.code, f.code.loose).join(" "))}">${esc(tr("Code"))}</span>` : ""}</span>` +
