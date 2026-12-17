@@ -733,7 +733,8 @@ function lazyCards(box, batch = 120) {
   return {
     show(items, cardFor) {
       const keep = Math.max(batch, shown);
-      list = items; card = cardFor; shown = 0; box.replaceChildren();
+      list = items; card = cardFor; shown = 0;
+      HoardUI.tiles.release(box); box.replaceChildren();   // (the tiles drawn before let go first)
       more(keep);
     },
     get drawn() { return shown; },
