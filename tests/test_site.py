@@ -29,6 +29,7 @@ import build_site_docs as docs  # noqa: E402
 import build_press_kit as press  # noqa: E402
 import version_assets  # noqa: E402
 import site_chrome  # noqa: E402
+import build_vcc_page  # noqa: E402
 
 
 # a picture in place of each video's thumbnail (a 1 x 1 GIF: a browser shows it, whatever its name says)
@@ -730,6 +731,52 @@ class TheDeploy(IsolatedTestCase):
         for f in ("index.json", "vpm/index.json", "banner.png", "site.js", "img/library-dark.webp"):
             self.assertTrue((pub / f).exists(), f)
 
+
+
+class TheListingPage(IsolatedTestCase):
+    """The Unity listing's page (Website/, deployed at vcc/): it says what Hoard for Unity is, which version and which
+    Unity it's for, that the Hoard app comes first and how to add it, from the package's own data."""
+
+    PACKAGE = REPO / "Packages" / "soloflighter.hoard" / "package.json"
+
+    def page(self) -> str:
+        """The page as the deploy leaves it for the listing builder: filled in from the package's package.json."""
+        work = Path(tempfile.mkdtemp())
+        shutil.copytree(REPO / "Website", work / "Website")
+        self.assertEqual(build_vcc_page.main([str(work / "Website"), str(self.PACKAGE)]), 0)
+        return (work / "Website" / "index.html").read_text("utf-8")
+
+    def test_it_says_what_a_newcomer_needs_from_the_packages_own_data(self):
+        package = json.loads(self.PACKAGE.read_text("utf-8"))
+        page = self.page()
+        self.assertNotIn("@HOARD_", page, "every marker filled in")
+        self.assertNotIn("<title>VCC Listing</title>", page)
+        self.assertIn(f"<title>{package['displayName']} for Unity", page)
+        started = page.split('id="gettingStarted"', 1)[1].split("</section>", 1)[0]
+        self.assertIn("Version {{ package.Version }}", started, "the released version, as the listing builder has it")
+        self.assertIn(f"for Unity {package['unity']}", started, "the Unity version, from package.json")
+        self.assertIn('package.Name == "' + package["name"] + '"', started)
+        self.assertIn("You need the Hoard app first", started)
+        self.assertIn('href="../#download"', started, "with where to get it")
+        self.assertIn("/releases/tag/unity-v{{ package.Version }}", started, "and, without VCC, the release to download")
+        for step in ("<strong>Add to VCC</strong>", "<strong>Manage Project</strong>", "<strong>Hoard › Open Hoard</strong>"):
+            self.assertIn(step, started)
+        self.assertLess(page.index('id="gettingStarted"'), page.index('id="vccAddRepoButton"'), "above the button it names")
+        row = page.split("{{~ for package in packages ~}}")[-1]
+        self.assertIn("Version {{ package.Version }}", row, "each package's row says its version")
+        self.assertNotIn("Lean More", page)
+
+    def test_a_marker_it_doesnt_know_stops_the_deploy(self):
+        with self.assertRaises(ValueError):
+            build_vcc_page.fill("<p>@HOARD_UNTIY@</p>", {"name": "x", "unity": "2022.3"})
+
+    def test_the_deploy_fills_it_in_before_the_listing_builder_renders_it(self):
+        deploy = WORKFLOW.read_text("utf-8")
+        fill = deploy.index('python3 scripts/build_vcc_page.py "${{ env.listPublishDirectory }}"')
+        self.assertLess(fill, deploy.index("- name: Build the listing from every release"))
+        paths = re.search(r"paths: \[([^\]]*)\]", deploy).group(1)
+        self.assertIn('"scripts/build_vcc_page.py"', paths)
+        self.assertIn('"Packages/soloflighter.hoard/package.json"', paths, "a new Unity version shows on the page")
 
 
 def _browser() -> bool:
