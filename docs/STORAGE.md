@@ -45,8 +45,11 @@ remain interoperable files.
 
 `PRAGMA user_version` records the migration version. On the first open, every
 existing known document is read into a single transaction, preserving its shape
-and unknown fields. A malformed or oversized source aborts migration without
-moving any original. Only after commit are originals renamed to
+and unknown fields. An oversized source, or a symlink or directory in place of
+one, aborts migration without moving any original. A source that isn't valid
+JSON (cut short, say) is left out, and after commit kept as
+`<name>.json.legacy-conflict-<timestamp>`, so one damaged file can't stop Hoard
+starting. Only after commit are originals renamed to
 `<name>.json.pre-sqlite-v1`. A sealed import manifest makes those renames
 restartable without overwriting a different backup. Keep these files for the
 first release using SQLite; Hoard does not automatically delete them.

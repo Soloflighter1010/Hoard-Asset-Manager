@@ -604,11 +604,29 @@ class Metadata(IsolatedTestCase):
 
     def test_failed_migration_leaves_every_original_in_place(self):
         (self.home / "tags.json").write_text('{"tags":{}}')
-        (self.home / "sets.json").write_text("not JSON")
-        with self.assertRaises(ValueError):
+        (self.home / "sets.json").mkdir()   # (not a file Hoard will read: the move into SQLite stops)
+        with self.assertRaises(DatabaseIntegrityError):
             Database(self.home, KEY)
         self.assertTrue((self.home / "tags.json").is_file())
         self.assertFalse(list(self.home.glob("*.pre-sqlite-v1")))
+
+    def test_one_damaged_json_file_is_set_aside_and_the_rest_moves_into_sqlite(self):
+        """An old Hoard's tags.json cut short stopped the move into SQLite, and so Hoard, at every start."""
+        (self.home / "config.json").write_text('{"new_days": 9}')
+        (self.home / "tags.json").write_bytes(b'{"notes": {"booth:hood')
+        (self.home / "sets.json").write_bytes(b"\xff\xfe not text")
+        with self.assertLogs("hoard.storage", level="WARNING") as said:
+            db = self.open()
+        self.assertEqual(db.read("config.json"), {"new_days": 9})
+        self.assertFalse(db.exists("tags.json"))
+        self.assertFalse(db.exists("sets.json"))
+        for name, kept in (("tags.json", b'{"notes": {"booth:hood'), ("sets.json", b"\xff\xfe not text")):
+            conflicts = list(self.home.glob(name + ".legacy-conflict-*"))
+            self.assertEqual([c.read_bytes() for c in conflicts], [kept], "kept as it was, beside the database")
+            self.assertFalse((self.home / name).exists())
+        self.assertTrue(any("tags.json is malformed" in line for line in said.output))
+        db.close()
+        self.assertEqual(self.open().read("config.json"), {"new_days": 9}, "and it opens again")
 
 
 class OnByDefault(IsolatedTestCase):
