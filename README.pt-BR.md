@@ -187,18 +187,16 @@ própria se quiser guardá-los também. Faça um de vez em quando, e antes de at
 
 ## Instalação (Windows)
 
-A partir da versão 5.2.0 beta 6, o Hoard usa o Tauri para a janela do aplicativo e o Nuitka para compilar o
-servidor. O Windows o instala como um novo aplicativo. Se você já usa o Hoard, desinstale primeiro a versão
-anterior. O
+Você usa o Hoard 5.1 ou uma versão 5.2.0 beta anterior à beta 6? Essa versão foi feita de outro jeito e não
+consegue se atualizar sozinha para esta. Desinstale-a primeiro. O
 [guia de instalação](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/Installing-Hoard#moving-to-the-new-hoard)
-explica como fazer isso. Sua biblioteca, suas configurações e seus logins são preservados.
+explica como fazer isso. Sua biblioteca, suas configurações e seus logins são preservados. Se você usa uma versão
+mais nova, basta atualizar (veja abaixo).
 
 1. Baixe **`Hoard-<version>-windows-setup.exe`** na
-   [página de versões](https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases) e execute o instalador.
-   Ele instala o Hoard só para a sua conta, sem pedir permissão de administrador, e adiciona o aplicativo ao
-   menu Iniciar. No Hoard 5.1, a
-   [versão mais recente](https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases/latest), o instalador
-   se chama `Hoard-Setup-<version>.exe`.
+   [versão mais recente](https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases/latest) e execute o
+   instalador. Ele instala o Hoard só para a sua conta, sem pedir permissão de administrador, e adiciona o
+   aplicativo ao menu Iniciar.
 2. Por algum tempo após o lançamento de uma versão, o Windows pode mostrar a mensagem
    **“O Windows protegeu o computador”**. O código do Hoard tem assinatura digital. Selecione
    **Mais informações** para ver o nome do fornecedor, que é a pessoa que mantém o projeto. Leva um tempo para
@@ -231,8 +229,7 @@ A janela do Hoard usa o Microsoft Edge WebView2, que já faz parte do Windows 11
   [página de versões](https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases). Abra o arquivo e
   arraste o Hoard para **Aplicativos**. Como o app ainda não tem assinatura da Apple, o macOS bloqueia a
   primeira tentativa de abri-lo. Selecione **Concluído** e depois
-  **Ajustes do Sistema › Privacidade e Segurança › Abrir Mesmo Assim**. A versão 5.1 do Hoard usa um instalador
-  `.pkg`.
+  **Ajustes do Sistema › Privacidade e Segurança › Abrir Mesmo Assim**.
 - **No Linux (x86_64)**, você pode usar o AppImage (`Hoard-<version>-linux-x86_64.AppImage`, que você precisa
   tornar executável antes de abrir), o pacote `.deb` para Debian e Ubuntu (`Hoard-<version>-linux-amd64.deb`) ou
   o Flatpak (`Hoard-<version>-linux-x86_64.flatpak`). Para instalar o Flatpak, abra o arquivo na central de
@@ -525,8 +522,12 @@ Quando uma loja está inacessível, o Hoard avisa e preserva a biblioteca e os d
 - **Encontrou uma falha?** Abra um
   [relatório de bug](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=bug_report.yml)
   e descreva o que você fez e o que aconteceu. Se o Hoard não estiver lendo os dados de uma loja corretamente,
-  execute `Hoard.bat debug <store>`. Confira o resultado antes de anexá-lo. Esses
-  arquivos mostram suas compras, e as capturas de tela podem revelar o nome da sua conta.
+  selecione **Create report** ao lado do problema dessa loja em **Stores** (ou **Report a problem**, no alto do
+  Hoard) e anexe o relatório salvo. Para ir mais a fundo, `hoard-server debug <store>` salva a página da loja (a
+  página [Command line](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/Command-Line) diz onde ele
+  fica; a partir do código-fonte, use `Hoard.bat debug <store>` ou `./run.sh debug <store>`). Confira o que foi
+  salvo antes de anexar. Esses arquivos podem mostrar suas compras, e as capturas de tela podem revelar o nome da
+  sua conta.
 - **Tem uma ideia para facilitar o uso do Hoard?** Envie uma
   [sugestão de recurso](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=feature_request.yml).
 - **Quer usar o Hoard com outra loja?** Faça um

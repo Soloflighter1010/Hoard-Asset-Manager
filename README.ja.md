@@ -139,9 +139,9 @@ Hoardは[MITライセンス](LICENSE)のフリーソフトウェアで、「現�
 
 ## インストール(Windows)
 
-5.2.0 beta 6から、Hoardは新しい作り方(ウィンドウはTauri、サーバーはNuitkaでコンパイル)で作られていて、新しいアプリとしてインストールされます。先に今のHoardをアンインストールしてください。方法は[Hoardのインストール](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/Hoardのインストール#新しいhoardに移る)にあります。ライブラリ、設定、サインインはそのまま残ります。
+Hoard 5.1、またはbeta 6より前の5.2.0 betaを使っている場合、そのHoardは別の作り方で作られているため、このHoardへ自分でアップデートできません。先にアンインストールしてください(方法は[Hoardのインストール](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/Hoardのインストール#新しいhoardに移る)にあります)。ライブラリ、設定、サインインはそのまま残ります。それより新しいHoardを使っている場合は、アップデートするだけです(下を参照)。
 
-1. [Releases](https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases)から **`Hoard-<バージョン>-windows-setup.exe`** をダウンロードして実行します。自分のアカウントだけにインストールされ、管理者の確認は出ません。スタートメニューにHoardが追加されます。(Hoard 5.1、[最新リリース](https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases/latest)は `Hoard-Setup-<バージョン>.exe` です。)
+1. [最新リリース](https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases/latest)から **`Hoard-<バージョン>-windows-setup.exe`** をダウンロードして実行します。自分のアカウントだけにインストールされ、管理者の確認は出ません。スタートメニューにHoardが追加されます。
 2. リリース直後はしばらく **「WindowsによってPCが保護されました」** と表示されることがあります。Hoardはコード署名されています(**詳細情報**を選ぶと、発行元としてHoardのメンテナーが表示されます)が、新しい発行元はまずMicrosoftの信頼を得る必要があります。[CODE_SIGNING.md](CODE_SIGNING.md)(英語)をご覧ください。**実行**を選んでください。ダウンロードがこのプロジェクトのGitHubビルドから来たものか確かめるには:`gh attestation verify Hoard-<バージョン>-windows-setup.exe -R Soloflighter1010/Hoard-Asset-Manager`
 3. スタートメニューから **Hoard** を開きます。専用のウィンドウで開きます。短いセットアップアシスタントが、言語、使いやすさ(文字の大きさ、ディスレクシア向けフォント、間隔、色、動き)、使うストア、各ストアへのサインイン、Payhipのショップ、ダウンロードの保存先を順番に案内します。**設定** の **Hoardをもう一度セットアップ** からいつでもやり直せます。ライブラリを読み込んだあとは、短いツアーがあなた自身のものを使ってほかにできることを紹介します(**設定** の **ツアーを見る** からいつでも)。
 
@@ -152,7 +152,7 @@ HoardのウィンドウはMicrosoft Edge WebView2を使います(Windows 11に�
 <a id="install-macos-linux"></a>
 ## インストール(macOS・Linux)
 
-- **macOS 11以降:** [Releases](https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases)から `Hoard-<バージョン>-macos-apple-silicon.dmg`(MシリーズのMac)または `Hoard-<バージョン>-macos-intel.dmg` をダウンロードして開き、Hoardを **アプリケーション** にドラッグします。まだAppleの署名がないため、最初は開けません。**完了** を選び、**システム設定 › プライバシーとセキュリティ › このまま開く** を選んでください。(Hoard 5.1は代わりに `.pkg` です。)
+- **macOS 11以降:** [Releases](https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases)から `Hoard-<バージョン>-macos-apple-silicon.dmg`(MシリーズのMac)または `Hoard-<バージョン>-macos-intel.dmg` をダウンロードして開き、Hoardを **アプリケーション** にドラッグします。まだAppleの署名がないため、最初は開けません。**完了** を選び、**システム設定 › プライバシーとセキュリティ › このまま開く** を選んでください。
 - **Linux(x86_64):** AppImage(`Hoard-<バージョン>-linux-x86_64.AppImage`。実行できるようにして開きます)、DebianとUbuntu向けの `.deb`(`Hoard-<バージョン>-linux-amd64.deb`)、またはFlatpak(`Hoard-<バージョン>-linux-x86_64.flatpak`。ソフトウェアセンターで開くか、`flatpak install --user Hoard-<バージョン>-linux-x86_64.flatpak` を実行します。[Flathub](https://flathub.org/setup)のGNOMEランタイムを使い、以前のHoardのFlatpakに上書きでインストールされます)。
 
 どれもHoard専用のウィンドウで開きます。Mac版、AppImage、.debはWindowsと同じように自分でアップデートします。Flatpakは、新しい `.flatpak` を同じ方法でインストールしてアップデートします(どれを使うかは **設定 › Hoardのアップデート** に表示されます)。詳しくは[Hoardのインストール](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/Hoardのインストール)をご覧ください。
@@ -286,7 +286,7 @@ Hoardには2種類のタグがあります:
 
 Issueやディスカッションは日本語でもかまいません。
 
-- **バグと問題:** 不具合を見つけたら、何をして何が起きたかを書いて[バグ報告](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=bug_report.yml)を開いてください。ストアが正しく読み込まれない場合は、`Hoard.bat debug <ストア>` を実行して出力を添付してください。ただし、先に中身を確認してください。これらのファイルには購入品が、スクリーンショットにはアカウント名が写ることがあります。
+- **バグと問題:** 不具合を見つけたら、何をして何が起きたかを書いて[バグ報告](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=bug_report.yml)を開いてください。ストアが正しく読み込まれない場合は、**ストア** でそのストアの問題の横にある **レポートを作成**(またはHoardの上部の **問題を報告**)を選び、保存されたレポートを添付してください。さらに詳しく調べるときは、`hoard-server debug <ストア>` でストアのページを保存できます(場所は[コマンドライン](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/コマンドライン)にあります。ソースからは `Hoard.bat debug <ストア>` または `./run.sh debug <ストア>`)。添付する前に、保存された中身を確認してください。これらのファイルには購入品が、スクリーンショットにはアカウント名が写ることがあります。
 - **機能の要望:** 使い勝手を良くするアイデアがあれば、[機能の要望](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=feature_request.yml)を開いてください。
 - **新しいストア:** ほかのストアに対応してほしい場合は、[ストア対応の要望](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=storefront_integration.yml)を送ってください。
 - **ディスカッションとサポート:** 一般的な質問は[Discussions](https://github.com/Soloflighter1010/Hoard-Asset-Manager/discussions)でスレッドを立ててください。
