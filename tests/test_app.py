@@ -15,6 +15,7 @@ import threading
 import time
 import unittest
 from tests.isolation import IsolatedTestCase
+from tests.installed import needs, require
 from hoard import storage
 from pathlib import Path
 
@@ -1859,6 +1860,8 @@ class SetupAssistant(IsolatedTestCase):
                                               ({"chrome", "msedge"}, "msedge", "msedge", "Microsoft Edge"),
                                               ({"msedge"}, "chrome", "chromium", "Hoard's own browser")):
             with self.subTest(choice=choice, installed=sorted(installed)):
+                if used == "chromium":   # (installing Hoard's own browser is Playwright's)
+                    require(self, "playwright")
                 job = jobs.Jobs({**config.load_config(), "browser_channel": choice, "automated_sign_in": True}, lib)
                 said, out = [], io.StringIO()
                 with mock.patch("hoard.browser.channel_installed", lambda channel, cfg=None: channel in installed), \
@@ -4192,6 +4195,7 @@ class SameButtonAgain(IsolatedTestCase):
         self.assertTrue(any("no longer on the page" in f for f in report.failed), report.failed)
 
 
+@needs("playwright")
 class ForceStopInstall(IsolatedTestCase):
 
     def test_a_stop_that_comes_as_the_download_starts(self):

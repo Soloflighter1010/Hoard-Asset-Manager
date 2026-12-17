@@ -12,6 +12,7 @@ import time
 import unittest
 from unittest import mock
 from tests.isolation import IsolatedTestCase
+from tests.installed import needs
 from hoard import storage
 from pathlib import Path
 
@@ -376,6 +377,7 @@ class FolderOfFolders(IsolatedTestCase):
 
 class LocalPage(IsolatedTestCase):
 
+    @needs("playwright")
     def test_add_your_own(self):
         base = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, base, True)
