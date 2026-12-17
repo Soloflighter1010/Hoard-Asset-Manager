@@ -3829,14 +3829,12 @@ const PJ_TABS = [["list", "Projects"], ["repos", "Repositories"], ["backups", "B
 const pjTabsModel = () => ({ tabs: PJ_TABS.map(([view, label]) => ({ view, label })), current: PJ.view });
 const pjTabs = () => { PJ.tabs = pjTabsModel(); return `<span data-pj-tabs hidden></span>`; };
 // What Projects' own lane is doing now, above every view: its task, with Stop (what it was changing is put back)
-function pjShowJob() {
+function pjShowJob() {   // (drawn by ui/ProjectJob.svelte, issue #444)
   const box = $("#pjJob"), j = PJ.job || {};
   if (!box) return;
   const waiting = (j.queue || []).length;
   box.hidden = !j.running && !waiting;
-  box.innerHTML = box.hidden ? "" : (j.running ? `<span class="spin" aria-hidden="true"></span><span class="pj-job-msg">${esc(j.message || j.job_label || "")}</span>` +
-      `<button class="ghost sm" data-pj="stopjob">${esc(tr("Stop"))}</button>` : "") +
-    (waiting ? `<span class="muted">${esc(tr("{0} more waiting", waiting))}</span>` : "");
+  HoardUI.projects.job(box, box.hidden ? null : { running: !!j.running, message: j.message || j.job_label || "", waiting }, tr);
 }
 // The link back to all projects.
 const pjBack = () => `<button class="linkish pj-back" data-pj="back">${esc(tr("‹ All projects"))}</button>`;

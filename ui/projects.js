@@ -5,7 +5,8 @@
 // picture: ui/ProjectPicture.svelte), those opened with Hoard for Unity and not on the list (ui/ProjectUnlisted.svelte),
 // a project's own page (ui/ProjectPage.svelte), Add packages (ui/ProjectAddList.svelte), Source control
 // (ui/ProjectGit.svelte), and Repositories, Unity and folders, Logs and Backups (ui/ProjectRepos.svelte,
-// ui/ProjectSettings.svelte, ui/ProjectLogs.svelte, ui/ProjectBackups.svelte), and New project (ui/ProjectNew.svelte). shared.js draws the view around them,
+// ui/ProjectSettings.svelte, ui/ProjectLogs.svelte, ui/ProjectBackups.svelte), New project (ui/ProjectNew.svelte), and what its own lane is doing
+// (ui/ProjectJob.svelte). shared.js draws the view around them,
 // with a placeholder for each, and makes their models, then puts them in their places here; those drawn before (a
 // view drawn again replaces them) are let go first.
 import { mount, unmount, flushSync } from 'svelte';
@@ -23,6 +24,8 @@ import ProjectSettings from './ProjectSettings.svelte';
 import ProjectLogs from './ProjectLogs.svelte';
 import ProjectBackups from './ProjectBackups.svelte';
 import ProjectNew from './ProjectNew.svelte';
+import ProjectJob from './ProjectJob.svelte';
+let job_ = null;
 const SCREENS = { repos: ProjectRepos, settings: ProjectSettings, logs: ProjectLogs, backups: ProjectBackups, new: ProjectNew };
 // Each part: its placeholder, and the one drawn now (null: none).
 const parts = {
@@ -63,6 +66,14 @@ export function add(box, props, tr) { put('add', box, ProjectAddList, props, tr)
 export function git(box, props, tr) { put('git', box, ProjectGit, props, tr); }
 // One of Projects' own views: [which, model], which being repos, settings, logs, backups or new (null: none).
 export function screen(box, which, tr) { put('screen', box, which ? SCREENS[which[0]] : null, which ? which[1] : null, tr); }
+// What Projects' own lane is doing now, in box (#pjJob, above every view): {running, message, waiting}, or null
+// for nothing; the one shown before is let go first.
+export function job(box, props, tr) {
+  if (job_) unmount(job_);
+  job_ = null;
+  box.textContent = '';
+  if (props) flushSync(() => { job_ = mount(ProjectJob, { target: box, props: { ...props, tr } }); });
+}
 // What /api/vpm/about read of the project whose details are shown (or that it couldn't be read: error).
 export function about(data, error) { const panel = parts.detail[1]; if (panel) flushSync(() => panel.about(data, error)); }
 // Let go of every part (Projects is drawn again, or put away).
