@@ -161,6 +161,11 @@ const hasProblem = a => !!(a.problems && a.problems.length);
 const inView = a => state.view === "updates" ? hasUpdate(a) && a.mark !== "removed"
   : state.view === "problems" ? hasProblem(a) && a.mark !== "removed"
   : state.view === "space" ? inSpace(a) : viewOf(a) === state.view;
+// A view's count, as its button shows it: Disk space's is the room downloads take, and Asset updates has none until
+// updates have been checked (its 0 read as "checked, nothing new" beside "Not checked yet").
+function viewCount(view, n, checked, onDisk) {
+  return view === "space" ? sizeText(onDisk) : view === "updates" && !checked ? "" : n;
+}
 // The views to choose from, with their counts (Disk space's: the size downloads take).
 function renderViews() {
   const p = DATA.privacy || {}, count = {};
@@ -172,7 +177,7 @@ function renderViews() {
   const onDisk = DATA.assets.filter(takesSpace).reduce((t, a) => t + a.size, 0);   // Disk space: its count is the size
   HoardUI.views.show($("#views"), Object.keys(VIEWS).filter(v => v === "downloads" || v === "updates" || v === state.view || n(v)
       || (v === "hidden" && p.pin_set) || (v === "space" && onDisk)).map(v =>
-    ({ key: v, label: VIEWS[v], icon: VIEW_ICONS[v], count: v === "space" ? sizeText(onDisk) : n(v), checked: state.view === v,
+    ({ key: v, label: VIEWS[v], icon: VIEW_ICONS[v], count: viewCount(v, n(v), !!whenChecked(), onDisk), checked: state.view === v,
        locked: v === "hidden" && !p.unlocked })));
   const bar = $("#viewBar");
   bar.hidden = state.view === "downloads";

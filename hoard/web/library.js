@@ -218,6 +218,17 @@ async function bringBack(store) {
   toast(tr("Brought back: {0}. Pictures from your downloads: {1}.", tr(r.data.items === 1 ? "1 product" : "{0} products", r.data.items.toLocaleString()), r.data.pictures.toLocaleString()));
   await load(true);
 }
+// What Stores says under a store's row about how its reads went (store health): only when one went wrong, with when
+// it was last read successfully, counting the refresh the library itself records. Said every time, it disagreed with
+// the row ("refreshed 34 minutes ago" beside "No successful read recorded yet.", for a read from before store health
+// was kept, or an import), or said the same thing twice.
+function storeReadNote(info, health) {
+  const readings = Object.values((health || {}).operations || {});
+  if (!readings.some(r => r.problem)) return "";
+  const refreshed = info && info.source !== "import" ? info.updated || "" : "";
+  const success = [...readings.map(r => r.last_success), refreshed].filter(Boolean).sort().pop();
+  return success ? tr("Last read successfully: {0}", ago(success)) : tr("No successful read recorded yet.");
+}
 // Health is made from bounded server categories. Use text nodes for every displayed value.
 function renderStoreHealth() {
   const operations = { library: tr("Library"), wishlists: tr("Wishlists"), list_files: tr("Files"),
@@ -228,11 +239,12 @@ function renderStoreHealth() {
   for (const [index, store] of usedStores().entries()) {
     if (retired(store)) continue;   // (never read now: nothing to say)
     const row = $("#storeRows").children[index], health = (DATA.store_health || {})[store] || {};
-    const readings = Object.entries(health.operations || {});
-    const success = readings.map(([, info]) => info.last_success).filter(Boolean).sort().pop();
-    const status = document.createElement("span"); status.className = "store-health meta";
-    status.textContent = success ? tr("Last read successfully: {0}", ago(success)) : tr("No successful read recorded yet.");
-    row.append(status);
+    const readings = Object.entries(health.operations || {}), note = storeReadNote(DATA.stores[store], health);
+    if (note) {
+      const status = document.createElement("span"); status.className = "store-health meta";
+      status.textContent = note;
+      row.append(status);
+    }
     for (const [operation, info] of readings) {
       if (!info.problem || !problems[info.problem]) continue;
       const detail = document.createElement("span"); detail.className = "store-health err";
