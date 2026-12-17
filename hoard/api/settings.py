@@ -256,7 +256,7 @@ def post_api_backup_check(self, path, body, query):
 
 
 def post_api_folders_change(self, path, body, query):
-    """POST /api/folders/change {id, path (none: back where it started), confirm, move}. Issue #385: one of Hoard's
+    """POST /api/folders/change {id, path (none: back where it started), confirm, move, move_extras}. Issue #385: one of Hoard's
     folders somewhere else; without confirm, what that would do (relocate.plan), nothing changed."""
     from .. import paths, relocate
     srv = self.server
@@ -265,7 +265,8 @@ def post_api_folders_change(self, path, body, query):
     try:
         if body.get("confirm") is not True:
             return self._json({"ok": True, "plan": relocate.plan(srv, pid, value)})
-        done = relocate.change(srv, pid, value, move=body.get("move") is True)
+        done = relocate.change(srv, pid, value, move=body.get("move") is True,
+                               move_extras=body.get("move_extras") is True)
     except ValueError as e:
         return self._json({"error": str(e)}, 400)
     except OSError as e:
@@ -516,7 +517,7 @@ ROUTES = [
     Route('POST', '/api/backup/check', post_api_backup_check, changes=False, auth='key', image_key=False, max_body=83886080, request=(('content', 'string'), ('store', 'string')), response='object'),
     Route('POST', '/api/backup/restore', post_api_backup_check, changes=True, auth='key', image_key=False, max_body=83886080, request=(('content', 'string'), ('store', 'string')), response='object'),
     Route('POST', '/api/backup/bring-back', post_api_backup_check, changes=True, auth='key', image_key=False, max_body=83886080, request=(('content', 'string'), ('store', 'string')), response='object'),
-    Route('POST', '/api/folders/change', post_api_folders_change, changes=True, auth='key', image_key=False, max_body=1048576, request=(('id', 'string'), ('path', 'string'), ('default', 'boolean'), ('confirm', 'boolean'), ('move', 'boolean')), response='object'),
+    Route('POST', '/api/folders/change', post_api_folders_change, changes=True, auth='key', image_key=False, max_body=1048576, request=(('id', 'string'), ('path', 'string'), ('default', 'boolean'), ('confirm', 'boolean'), ('move', 'boolean'), ('move_extras', 'boolean')), response='object'),
     Route('POST', '/api/folders/open', post_api_folders_open, changes=True, auth='key', image_key=False, max_body=1048576, request=(('id', 'string'),), response='object'),
     Route('POST', '/api/update/check', post_api_update_check, changes=True, auth='key', image_key=False, max_body=1048576, request=(), response='object'),
     Route('POST', '/api/update/install', post_api_update_install, changes=True, auth='key', image_key=False, max_body=1048576, request=(), response='object'),

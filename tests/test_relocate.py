@@ -166,15 +166,65 @@ class Moving(IsolatedTestCase):
         srv = self.srv()
         old = backups_dir()
         old.mkdir(parents=True)
-        (old / "a.hoard-backup").write_text("a")
+        (old / "Hoard backup 2026-12-17 0900.json").write_text("a")
         to = self.tmp / "Backups elsewhere"
         done = relocate.change(srv, "backups", str(to), move=True)
         self.assertEqual((done["how"], done["moving"]), ("move-now", True))
         self.assertEqual(backups_dir(), to)
-        self.assertEqual((to / "a.hoard-backup").read_text(), "a")
-        self.assertFalse((old / "a.hoard-backup").exists())
+        self.assertEqual((to / "Hoard backup 2026-12-17 0900.json").read_text(), "a")
+        self.assertFalse((old / "Hoard backup 2026-12-17 0900.json").exists())
         relocate.change(srv, "backups", None)
         self.assertEqual(backups_dir(), old)
+
+    def test_things_hoard_didn_t_make_are_listed_and_stay_unless_you_say(self):
+        from hoard.backup import backups_dir
+        srv = self.srv()
+        old = backups_dir()
+        old.mkdir(parents=True)
+        (old / "Hoard backup 2026-12-17 0900.json").write_text("ours")
+        (old / "Tax return.pdf").write_text("theirs")
+        (old / "Photos").mkdir()
+        to = self.tmp / "Backups elsewhere"
+        plan = relocate.plan(srv, "backups", str(to))
+        self.assertEqual((plan["extras"], plan["extra_count"]), (["Photos", "Tax return.pdf"], 2))
+        relocate.change(srv, "backups", str(to), move=True)
+        self.assertTrue((to / "Hoard backup 2026-12-17 0900.json").is_file(), "Hoard's own backup moved")
+        self.assertEqual((old / "Tax return.pdf").read_text(), "theirs", "what Hoard didn't make stays")
+        self.assertTrue((old / "Photos").is_dir())
+        self.assertFalse((to / "Tax return.pdf").exists())
+
+    def test_things_hoard_didn_t_make_move_too_when_you_tick_that(self):
+        from hoard.backup import backups_dir
+        srv = self.srv()
+        old = backups_dir()
+        old.mkdir(parents=True)
+        (old / "Hoard backup 2026-12-17 0900.json").write_text("ours")
+        (old / "Tax return.pdf").write_text("theirs")
+        to = self.tmp / "Backups elsewhere"
+        relocate.change(srv, "backups", str(to), move=True, move_extras=True)
+        self.assertEqual((to / "Tax return.pdf").read_text(), "theirs")
+        self.assertFalse((old / "Tax return.pdf").exists())
+
+    def test_a_long_list_of_extras_is_cut_short_but_counted(self):
+        from hoard.backup import backups_dir
+        srv = self.srv()
+        old = backups_dir()
+        old.mkdir(parents=True)
+        for n in range(relocate.MAX_LISTED + 5):
+            (old / f"note {n:02}.txt").write_text("x")
+        plan = relocate.plan(srv, "backups", str(self.tmp / "Elsewhere"))
+        self.assertEqual(len(plan["extras"]), relocate.MAX_LISTED)
+        self.assertEqual(plan["extra_count"], relocate.MAX_LISTED + 5)
+
+    def test_what_hoard_makes_is_told_by_its_name(self):
+        self.assertTrue(relocate.made_by_hoard("backups", "Hoard backup 2026-12-17 0900 (2).json"))
+        self.assertFalse(relocate.made_by_hoard("backups", "holiday.json"))
+        self.assertTrue(relocate.made_by_hoard("reports", "Hoard-Support-Report-2026-12-17-090000-ab12.zip"))
+        self.assertTrue(relocate.made_by_hoard("reports", ".hoard-report-x1y2"))
+        self.assertFalse(relocate.made_by_hoard("reports", "notes.zip"))
+        self.assertTrue(relocate.made_by_hoard("edits", "Booth"))
+        self.assertTrue(relocate.made_by_hoard("edits", "Local"))
+        self.assertFalse(relocate.made_by_hoard("edits", "My shaders"))
 
     def test_the_downloads_folder_keeps_the_old_one_as_a_library(self):
         srv = self.srv()
