@@ -692,6 +692,29 @@ class TakingOut(Temp):
         self.assertIn("**Hoodie**, by Kitsu (Booth): taken out", (path / imports.NOTE_NAME).read_text("utf-8"))
 
 
+    def test_nothing_is_taken_out_when_the_backup_couldnt_take_every_file(self):
+        """UNITY-3: a file the backup couldn't read (held open, say) left out of it without a word, and the product's
+        files deleted after. Now nothing is taken out, the incomplete backup isn't kept, and the files are named."""
+        import json as _json
+        from hoard.vpm import api, managed
+        path = self.put_in()
+        self.vcc.mkdir()
+        (self.vcc / "settings.json").write_text(_json.dumps({"userProjects": [str(path)], "projectBackupPath": str(self.tmp / "Backups")}))
+        real = zipfile.ZipFile.write
+
+        def write(zf, full, name=None, *a, **k):
+            if name == "Assets/Creator/Hoodie.prefab":
+                raise PermissionError(13, "in use")
+            return real(zf, full, name, *a, **k)
+        with mock.patch.object(UnityProject, "unity_running", return_value=False), \
+                mock.patch.object(zipfile.ZipFile, "write", write), self.assertRaises(api.ProjectsError) as said:
+            api.Service()._take_out(str(path), "booth:hoodie", backup_first=True, changed_too=False)
+        self.assertEqual(str(said.exception), "Hoodie wasn't taken out of Project: 1 of the project's files couldn't be "
+                         "backed up (Assets/Creator/Hoodie.prefab). Close anything that has them open, then try again.")
+        self.assertTrue((path / "Assets/Creator/Hoodie.prefab").exists(), "nothing taken out")
+        self.assertTrue(managed.load(path), "and still recorded")
+        self.assertEqual(list((self.tmp / "Backups").glob("*.zip")), [], "the incomplete backup isn't kept")
+
 class FromABackup(Temp):
     """Issue #386: a new project from a backup: unpacked into a new folder (never over one that's there), its Git
     history back, and on the list."""

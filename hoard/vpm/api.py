@@ -466,7 +466,16 @@ class Service:
             raise ProjectsError(f"Unity has {name} open. Close it, then take the product out.")
         if backup_first:
             log(f"Backing up {name} first")
-            out = backup.back_up(Path(path), self.backups_folder(), set())
+            skipped = []
+            out = backup.back_up(Path(path), self.backups_folder(), set(), skipped=skipped)
+            if skipped:   # (a backup that's missing files is no backup to take files out after: nothing is taken out)
+                try:
+                    out.unlink()
+                except OSError:
+                    pass
+                shown = ", ".join(skipped[:5]) + (f" and {len(skipped) - 5:,} more" if len(skipped) > 5 else "")
+                raise ProjectsError(f"{plan['name']} wasn't taken out of {name}: {len(skipped):,} of the project's files "
+                                    f"couldn't be backed up ({shown}). Close anything that has them open, then try again.")
             listing.note(path, backed_up=time.strftime("%Y-%m-%dT%H:%M:%S"))
             log(f"Backed up to {out}")
         log(f"Taking {plan['name']} out of {name}")
