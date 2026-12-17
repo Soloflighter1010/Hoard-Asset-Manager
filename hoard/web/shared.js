@@ -406,6 +406,7 @@ function notchModel(store, others) {   // (as a Svelte part draws it: {cls, s, a
   return { cls: `notch ${store}${other ? " dup" : ""}`, s: COLOUR_NAMES[store] ? tr(COLOUR_NAMES[store]) : undefined,
            all: every || undefined, style: other ? `--c2: var(--${other})` : undefined };
 }
+// A store's notch on a tile's spine, as HTML, for the tiles still drawn here (issue #444's last piece moves them).
 function notch(store, others) {
   const n = notchModel(store, others);
   return `<i class="${n.cls}"${n.s ? ` data-s="${esc(n.s)}"` : ""}${n.all ? ` data-all="${esc(n.all)}"` : ""}${n.style ? ` style="${n.style}"` : ""}></i>`;
