@@ -14,7 +14,8 @@ export * as drag from './drag.js';
 export * as settings from './settings.js';
 export * as fields from './fields.js';   // and Settings' own fields, filled from what Hoard has (issue #444)
 export * as views from './views.js';
-export * as setup from './setup.js';
+export * as setup from './setup.js';   // and every step of the setup assistant (issue #444)
+export * as tour from './tour.js';   // and the tour's card, and the New here notes
 export * as progress from './progress.js';
 export * as localfolders from './localfolders.js';
 export * as localdrop from './localdrop.js';

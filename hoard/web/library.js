@@ -982,164 +982,46 @@ function closeSetup() {
   if (SETUP.watching) { SETUP.watching = false; startPolling(); }
 }
 
-const PASSWORD_HELP = `<details><summary>Where are my saved passwords?</summary>
-  <p class="muted">Hoard's window is its own browser, so it doesn't have the passwords your usual browser saved. Copy yours from there:</p>
-  <ul><li><strong>Chrome:</strong> type <code>chrome://password-manager</code> in Chrome's address bar and search for the store.</li>
-  <li><strong>Edge:</strong> go to <code>edge://settings/passwords</code> in Edge.</li>
-  <li><strong>Firefox:</strong> go to <code>about:logins</code>.</li>
-  <li><strong>Safari or iPhone:</strong> open the Passwords app.</li>
-  <li><strong>A password manager</strong> such as Bitwarden or 1Password: open it and search for the store.</li></ul>
-  <p class="muted">Paste it into the store's page in Hoard's window. It goes straight to the store, and Hoard never reads or keeps it.</p></details>
-  <details><summary>Other ways to sign in</summary><ul>
-  <li><strong>Forgot the password?</strong> Use the store's own "Forgot password" link in Hoard's window. The new password works everywhere.</li>
-  <li><strong>Signed up with Google, Discord or X?</strong> Try the same button in Hoard's window. If it says the browser isn't supported, set a password for your store account in your usual browser, then sign in here with that.</li>
-  <li><strong>Passkeys</strong> on Windows Hello or your phone work in Hoard's window too: choose the passkey option and follow the prompt.</li></ul></details>`;
-
 // the first step, so someone who doesn't read English can set Hoard up in their own language. Each language is
 // named in its own words; "Match my computer" says which one that is here.
 const LANGUAGE_NAMES = { en: "English", ja: "日本語", ko: "한국어" };
-// The browsers on this computer Hoard can sign in with (Edge, Chrome, Brave, Vivaldi, Opera...), and its own: one to
-// choose in the setup assistant, saved at once. Settings can choose another by its program.
-function setupBrowserPick(st) {
-  const found = st.browser.found || [];
-  if (!found.length) return "";
-  const names = { ...BROWSER_NAMES, ...(st.browser.names || {}) };
-  const chosen = found.includes(st.browser.channel) ? st.browser.channel : "chromium";
-  return `<label class="setup-browser">Sign in with <select id="setupBrowser">${[...found, "chromium"].map(c =>
-      `<option value="${c}"${c === chosen ? " selected" : ""}${c !== "chromium" ? ' translate="no"' : ""}>${esc(names[c])}</option>`).join("")}</select></label>
-    <p class="muted">Any browser built on Chromium works. To pick another one by its program, go to Settings, under Browser for store sign-ins.</p>`;
-}
-const SETUP_VIEWS = {
-  language: () => {
-    const now = (DATA.display || {}).language || "system", here = LANGUAGE_NAMES[document.documentElement.lang] || "English";
-    // A language to choose, in its own words.
-    const choice = (v, label, own) => `<label><input type="radio" name="setupLang" value="${v}"${now === v ? " checked" : ""}>` +
-      `<span>${own ? `<strong translate="no" lang="${v}">${label}</strong>` : `<strong>${label}</strong>`}</span></label>`;
-    // (Match my computer says what it does, and which language that is now: shown as only the name, beside the
-    // same name as a choice of its own, it read as English twice, T-SETUP-4)
-    return `<h2 id="setupTitle">Choose your language</h2>
-    <p class="muted" translate="no"><span lang="en">Choose your language</span> · <span lang="ja">言語を選んでください</span> · <span lang="ko">언어를 선택하세요</span></p>
-    <div class="closepick langpick">
-      <label><input type="radio" name="setupLang" value="system"${now === "system" ? " checked" : ""}><span><strong>Match my computer</strong>
-        <span class="muted" translate="no">${esc(tr("Follows your computer's language. Now: {0}", here))}</span></span></label>
-      ${choice("en", "English", true)}${choice("ja", "日本語", true)}${choice("ko", "한국어", true)}
-    </div>
-    <p class="muted">The Japanese and Korean translations were made with AI help, so some wording may be off. <a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=translation.yml" target="_blank" rel="noopener noreferrer">Tell us what reads wrong</a>.</p>
-    <p class="muted">You can change it later in Settings, under Appearance.</p>`;
-  },
+// What each of the setup assistant's steps shows (ui/SetupStep.svelte, by the step's name), from what Hoard has now
+// (st: /api/setup); a step with none shows only its words.
+const SETUP_MODELS = {
+  // the first step: Match my computer says which language that is now (shown as only the name, beside the same name as
+  // a choice of its own, it read as English twice, T-SETUP-4)
+  language: () => ({ now: (DATA.display || {}).language || "system", here: LANGUAGE_NAMES[document.documentElement.lang] || "English" }),
   // easier to read and use, from the start: each choice shows at once, and is saved as it's made
   access: () => {
-    const d = DATA.display || {}, opt = (v, label, now) => `<option value="${v}"${String(now) === String(v) ? " selected" : ""}>${label}</option>`;
-    return `<h2 id="setupTitle">Make Hoard easier to use</h2>
-    <p>Choose whatever helps. You see each one as you choose it.</p>
-    <div class="access-pick">
-      <label><span>Text size</span><select id="setupTextSize">${opt(100, "Normal", d.text_size)}${opt(115, "Larger", d.text_size)}${opt(130, "Large", d.text_size)}${opt(150, "Largest", d.text_size)}</select></label>
-      <label><span>Font</span><select id="setupFont">${opt("standard", "Standard", d.font || "standard")}${opt("dyslexic", "OpenDyslexic, for dyslexia", d.font)}</select></label>
-      <label><span>Light or dark</span><select id="setupMode">${opt("system", "Match my computer", d.mode || "system")}${opt("light", "Light", d.mode)}${opt("dark", "Dark", d.mode)}</select></label>
-      <label><span>Store colours</span><select id="setupColours">${opt("standard", "Standard", d.colours === "custom" ? "standard" : d.colours)}${opt("colourblind", "Easier to tell apart (colour blindness)", d.colours)}</select></label>
-      <label class="tick"><input type="checkbox" id="setupSpacing"${d.spacing ? " checked" : ""}> More space between letters, words and lines</label>
-      <label class="tick"><input type="checkbox" id="setupCardOutlines"${d.card_outlines ? " checked" : ""}> Give product cards an outline and a faint background</label>
-      <label class="tick"><input type="checkbox" id="setupMotion"${d.reduce_motion ? " checked" : ""}> Reduce motion</label>
-      <label class="tick"><input type="checkbox" id="setupPause"${d.pause_animations ? " checked" : ""}> Pause animated pictures</label>
-    </div>
-    <p class="muted">There's more, and you can change these later, in Settings, under Appearance and Accessibility.</p>`;
+    const d = DATA.display || {};
+    return { text_size: d.text_size, font: d.font || "standard", mode: d.mode || "system",
+             colours: d.colours === "custom" ? "standard" : d.colours, spacing: !!d.spacing, card_outlines: !!d.card_outlines,
+             reduce_motion: !!d.reduce_motion, pause_animations: !!d.pause_animations };
   },
   // how Hoard lays everything out (issue #159): shown as it's chosen, and saved at once
-  // the parts of Hoard you'll use (issue #439): presets, or each one's switch, drawn in Svelte (HoardUI.setup)
-  features: () => `<h2 id="setupTitle">What will you use Hoard for?</h2>
-    <p>Choose a preset, or turn each part on or off. A part that's off disappears from the menus and pages, but nothing in it is deleted, and turning it on again brings it all back.</p>
-    <div id="setupFeatures"></div>
-    <p class="muted">You can change these later in Settings, under Features.</p>`,
-  look: () => `<h2 id="setupTitle">Choose a style</h2>
-    <p>How Hoard lays out your library, downloads and everything else. You see each one as you choose it.</p>
-    <div class="style-choices" role="radiogroup" aria-labelledby="setupTitle">${styleChoices("setupStyle", (DATA.display || {}).style)}</div>
-    <p class="muted">You can change it later in Settings, under Appearance.</p>`,
-  welcome: () => `<h2 id="setupTitle">Welcome to Hoard</h2>
-    <p>Let's get Hoard ready: choose your stores, sign in to them, and pick where downloads go. It takes a few minutes, and you can run this again from Settings.</p>
-    <p class="muted">Hoard runs only on this computer. It never sees your passwords: you sign in on each store's own page, in a browser window that belongs to Hoard alone.</p>`,
-  browser: st => `<h2 id="setupTitle">The browser Hoard signs in with</h2>
-    <p>Hoard reads your stores through a browser it controls, kept apart from the one you browse with.</p>
-    ${setupBrowserPick(st)}
-    <div class="status${st.browser.ready ? " ok" : ""}">${esc(st.browser.name)} ${st.browser.ready ? "is ready." : "isn't installed yet."}</div>
-    ${!st.browser.ready && SETUP.installFailed ? `<div class="setup-failed" role="alert"><p><strong>Hoard's browser didn't install.</strong></p>
-      <p>${esc(SETUP.installFailed.error)}</p>
-      ${SETUP.installFailed.reason ? `<p class="muted">What the download said: <code translate="no">${esc(SETUP.installFailed.reason)}</code></p>` : ""}</div>` : ""}
-    ${!st.browser.ready && st.browser.can_install ? `<button class="primary" id="installBrowser">${SETUP.installFailed ? "Try again" : "Install Hoard's browser"}</button>
-      <span class="muted">About 150 MB, downloaded once.</span><div class="progress" id="installProgress" aria-live="polite"></div>` : ""}
-    ${st.browser.note ? `<p class="muted">${esc(st.browser.note)}</p>` : ""}`,
-  stores: st => `<h2 id="setupTitle">Which stores have you bought from?</h2>
-    <p>Hoard only shows and reads the stores you pick. You can change this later in Settings.</p>
-    <div class="storepick">${STORE_ORDER.filter(s => !st.stores[s].retired).map(s => `<label><input type="checkbox" data-pick="${s}"${setupPicked(st, s) ? " checked" : ""}>
-      <span class="dot ${s}"></span>${esc(st.stores[s].label)}</label>`).join("")}</div>
-    <p class="muted">Hoard lists what you own on each one and keeps copies of everything except Payhip purchases. For
-      Payhip, it lists what you bought and where to download it, and you download it from Payhip yourself.</p>
-    ${STORE_ORDER.filter(s => st.stores[s].retired && st.stores[s].kept).map(s => `<p class="muted retired-pick" data-retired="${s}"><span class="dot ${s}"></span>${esc(tr(st.stores[s].retired))}</p>`).join("")}`,
-  payhip: st => `<h2 id="setupTitle">Your Payhip shops</h2>
-    <p>Payhip keeps your purchases in each shop you bought from rather than in one library. Add each shop's address, one
-      per line. You'll find it in your purchase email: either the shop's own address, such as <code>myshop.store</code>,
-      or <code>payhip.com/ShopName</code>.</p>
-    <textarea id="setupShops" spellcheck="false" aria-label="Payhip shops" placeholder="myshop.store">${esc(st.payhip_shops.map(s => s.replace(/^https:\/\//, "")).join("\n"))}</textarea>
-    <p class="muted">Rather not sign in to Payhip? Save each shop's library from your usual browser and import them all
-      from the Stores panel. The Save for Hoard bookmark there saves every page of a shop in one go, and importing a
-      shop's page adds that shop for you too.</p>`,
-  signin: st => `<h2 id="setupTitle">Sign in to your stores</h2>
-    <p>Each store opens in Hoard's own window. Sign in as usual, then close the window, and Hoard will read what you own.</p>
-    ${STORE_ORDER.filter(s => st.stores[s].enabled && !st.stores[s].retired).map(s => `<div class="signrow"><span class="who"><span class="dot ${s}"></span>${esc(st.stores[s].label)}</span>
-      <span class="state${st.stores[s].signed_in ? " ok" : ""}">${st.stores[s].signed_in ? "Signed in" : "Not signed in yet"}</span>
-      <button class="ghost sm" data-signin="${s}">${s === "itch" ? (st.stores[s].signed_in ? "Change API key" : "Add API key") : st.stores[s].signed_in ? "Sign in again" : "Sign in"}</button></div>`).join("")
-      || `<p class="muted">You haven't picked any stores. Go back a step to choose some.</p>`}
-    <div class="progress" id="signinProgress" aria-live="polite"></div>
-    <div id="linkBox" hidden><p class="muted">Did the store email you a link to sign in, or to confirm it's you? Paste it here instead of clicking it, and Hoard opens it in its window.</p>
-      <div class="field"><input id="signinLink" placeholder="Paste the link from the email" aria-label="Link from the email"><button class="ghost" id="openLink">Open</button></div></div>
-    ${PASSWORD_HELP}`,
-  folder: st => `<h2 id="setupTitle">Where should downloads go?</h2>
-    <p>Hoard keeps local copies of what you own, in folders by store, creator and product.</p>
-    <div class="field"><input id="setupRoot" spellcheck="false" aria-label="Downloads folder" value="${esc(st.root)}"><button class="ghost sm" id="setupRootBrowse" data-browse ${canPick() ? "" : "hidden"}>Browse…</button><button class="ghost sm" id="setupRootDefault">Default</button></div>
-    <p class="muted">Pick a drive with plenty of room, as VRChat assets add up. You can change this later in Settings.</p>
-    <p class="muted">Hoard keeps the files there as the stores sent them, and can replace one that was changed. To change a
-      texture or anything else, open the product in Downloads and choose <strong>Make an editable copy</strong>.</p>`,
-  // Issue #288: where Hoard can send its news, through Apprise (a service, its fields, a test); nothing until one's added.
-  notifications: st => {
-    const chosen = new Set(st.apprise.events.length ? st.apprise.events : ["new", "updates", "prices"]);
-    // One of what can be sent, ticked as chosen (or, the first time, the routine check's finds and cheaper wishes).
-    const event = (id, label) => `<label class="check"><input type="checkbox" data-setup-event="${id}"${chosen.has(id) ? " checked" : ""}> ${label}</label>`;
-    return `<h2 id="setupTitle">Get Hoard's news where you are</h2>
-    <p>Hoard can tell you what it finds on Discord, Telegram, ntfy, by email and more, through Apprise. Choose a
-    service, fill in what it gives you, and add it. Hoard keeps the address as it keeps API keys, never in config.json.</p>
-    <ul id="setupNotifyList" class="apprise-list" aria-label="Addresses kept"></ul>
-    <div class="apprise-fields"><label class="field-row"><span>Service</span>
-      <select id="setupNotifyService" aria-label="Service">${appriseServiceOptions()}</select></label></div>
-    <div id="setupNotifyFields" class="apprise-fields"></div>
-    <div class="row"><button class="ghost sm" id="setupNotifyAdd">Add it</button></div>
-    <p class="progress" id="setupNotifyNote" aria-live="polite"></p>
-    <div class="apprise-events" role="group" aria-label="What to send">
-      ${event("new", "New products the routine check finds")}${event("updates", "Updates the routine check finds")}
-      ${event("prices", "Products on my wishlists that got cheaper")}${event("tasks", "Tasks that finish or fail")}
-    </div>
-    <p class="muted">Not now? Choose Next. Nothing is sent until you add an address. You can change this later in
-    Settings, under Notifications through Apprise.</p>`;
+  look: () => ({ style: (DATA.display || {}).style, styles: styleList() }),
+  // The browsers on this computer Hoard can sign in with (Edge, Chrome, Brave, Vivaldi, Opera...), and its own: one to
+  // choose, saved at once (Settings can choose another by its program); whether it's ready, and why an install failed.
+  browser: st => {
+    const found = st.browser.found || [], names = { ...BROWSER_NAMES, ...(st.browser.names || {}) };
+    return { browsers: found.length ? [...found, "chromium"].map(c => ({ value: c, label: names[c] })) : [],
+             chosen: found.includes(st.browser.channel) ? st.browser.channel : "chromium", name: st.browser.name,
+             ready: !!st.browser.ready, failed: SETUP.installFailed, canInstall: !!st.browser.can_install, note: st.browser.note || "" };
   },
-  closing: st => `<h2 id="setupTitle">When you close Hoard's window</h2>
-    <div class="closepick" role="radiogroup" aria-labelledby="setupTitle">
-      <label><input type="radio" name="setupClose" value="background"${st.close_to_taskbar !== false ? " checked" : ""}>
-        <span><strong>Keep Hoard running</strong><span class="muted">The window minimizes to the taskbar (the Dock on a
-        Mac). Downloads, syncs and the routine check keep going, and the routine check can let you know what it finds.
-        To quit, use <strong>Quit Hoard</strong> in Settings.</span></span></label>
-      <label><input type="radio" name="setupClose" value="quit"${st.close_to_taskbar === false ? " checked" : ""}>
-        <span><strong>Quit Hoard</strong><span class="muted">Closing the window quits Hoard. If something's running,
-        Hoard asks first.</span></span></label>
-    </div>
-    <p class="muted">You can change this later in Settings, under Closing Hoard.</p>`,
-  done: () => `<h2 id="setupTitle">Hoard's ready</h2>
-    <p>When you choose Finish, Hoard reads what you own from your stores. After that, choose <strong>Sync</strong> to read your stores and download what's new. Stores and Downloads have finer controls.</p>
-    <p>Once Hoard has read your library, a short tour can show you what else it does.</p>
-    <details class="setup-kono"${SETUP.kono ? " open" : ""}><summary>Coming from KonoAsset?</summary>
-      <p>Hoard can bring in your KonoAsset library once it has read your stores. Products already in your library are matched by their BOOTH item, and the rest come in as Local products, left where they are. Their tags and memos come too. Nothing in KonoAsset's folder is changed.</p>
-      <div class="field"><input id="setupKono" spellcheck="false" aria-label="KonoAsset's data folder" placeholder="KonoAsset's data folder (its Settings say where)">
-        <button class="ghost sm" id="setupKonoBrowse" data-browse ${canPick() ? "" : "hidden"}>Browse…</button><button class="ghost sm" id="setupKonoCheck">Check</button></div>
-      <p class="progress" id="setupKonoResult" aria-live="polite"></p>
-    </details>
-    <p class="muted">Run this again any time from Settings.</p>`,
+  stores: st => ({ stores: STORE_ORDER.filter(s => !st.stores[s].retired).map(s => ({ store: s, label: st.stores[s].label, picked: setupPicked(st, s) })),
+                   retired: STORE_ORDER.filter(s => st.stores[s].retired && st.stores[s].kept).map(s => ({ store: s, text: tr(st.stores[s].retired) })) }),
+  payhip: st => ({ shops: st.payhip_shops.map(s => s.replace(/^https:\/\//, "")).join("\n") }),
+  signin: st => ({ stores: STORE_ORDER.filter(s => st.stores[s].enabled && !st.stores[s].retired).map(s => {
+    const on = !!st.stores[s].signed_in;
+    return { store: s, label: st.stores[s].label, signedIn: on,
+             button: s === "itch" ? (on ? "Change API key" : "Add API key") : on ? "Sign in again" : "Sign in" };
+  }) }),
+  folder: st => ({ root: st.root, canPick: canPick() }),
+  // Issue #288: where Hoard can send its news, through Apprise; what's sent is ticked as chosen (or, the first time,
+  // the routine check's finds and cheaper wishes)
+  notifications: st => ({ services: appriseServices(), events: st.apprise.events.length ? st.apprise.events : ["new", "updates", "prices"] }),
+  closing: st => ({ background: st.close_to_taskbar !== false }),
+  done: () => ({ kono: !!SETUP.kono, canPick: canPick() }),   // (issue #305: a KonoAsset library)
 };
 
 // Follow a sign-in or install the assistant started, drawing its step again as it goes, until onDone.
@@ -1159,8 +1041,7 @@ const SETUP_WIRES = {
   // the features step, in Svelte: what's chosen is kept until you go on (setupSave), as Next's steps follow it
   features: () => HoardUI.setup.features($("#setupFeatures"), {
     features: featureList(), on: SETUP.features || UI.features || {}, tr,
-    change: next => { SETUP.features = next; $("#setupSteps").innerHTML = setupSteps().map((_, i) =>
-      `<span class="${i <= SETUP.step ? "done" : ""}"></span>`).join(""); } }),   // (a step more or less: Notifications)
+    change: next => { SETUP.features = next; HoardUI.setup.dots($("#setupSteps"), setupSteps().length, SETUP.step); } }),   // (a step more or less: Notifications)
   look: () => {
     viewListen("library", $("#setupBody .style-choices"), "change", async e => {
       const r = await apiPost("/api/settings", { display: { style: e.target.value } });
@@ -1239,11 +1120,10 @@ const SETUP_WIRES = {
   notifications: st => {
     const pick = $("#setupNotifyService"), fields = $("#setupNotifyFields"), note = $("#setupNotifyNote");
     // The addresses kept, each with its own Send a test.
-    const list = () => { $("#setupNotifyList").innerHTML = st.apprise.addresses.map(x => `<li data-apprise-id="${esc(x.id)}"><b>${esc(tr(x.service))}</b>` +
-      (x.label ? ` <span class="muted" translate="no">${esc(x.label)}</span>` : "") +
-      `<span class="row"><button class="ghost sm" data-setup-test="${esc(x.id)}">${esc(tr("Send a test"))}</button></span></li>`).join(""); };
+    const list = () => HoardUI.fields.show($("#setupNotifyList"), "apprise",   // (ui/AppriseList.svelte)
+      { rows: st.apprise.addresses.map(x => ({ id: x.id, service: tr(x.service), label: x.label || "" })), setup: true }, tr);
     // The chosen service's fields.
-    const fill = () => { fields.innerHTML = appriseFieldsHTML(pick.value); note.textContent = ""; };
+    const fill = () => { HoardUI.fields.show(fields, "appriseFields", appriseFields(pick.value), tr); note.textContent = ""; };
     viewListen("library", pick, "change", fill);
     fill(); list();
     viewListen("library", $("#setupNotifyAdd"), "click", async () => {
@@ -1287,8 +1167,8 @@ const SETUP_WIRES = {
 // Draw the setup assistant's step.
 function renderSetup() {
   const list = setupSteps(), name = list[Math.min(SETUP.step, list.length - 1)];
-  $("#setupSteps").innerHTML = list.map((_, i) => `<span class="${i <= SETUP.step ? "done" : ""}"></span>`).join("");
-  $("#setupBody").innerHTML = SETUP_VIEWS[name](SETUP.st);
+  HoardUI.setup.dots($("#setupSteps"), list.length, SETUP.step);
+  HoardUI.setup.step($("#setupBody"), name, (SETUP_MODELS[name] || (() => ({})))(SETUP.st), tr);   // (ui/SetupStep.svelte)
   $("#setupBack").hidden = SETUP.step === 0;
   $("#setupSkip").hidden = name === "done" || SETUP.firstRun;
   $("#setupNext").textContent = name === "welcome" ? "Start" : name === "done" ? "Finish" : "Next";
@@ -1761,9 +1641,8 @@ const showConnection = () => { $("#offline").hidden = navigator.onLine; };
     get setupStatus() { return setupStatus; },
     get openSetup() { return openSetup; },
     get closeSetup() { return closeSetup; },
-    get PASSWORD_HELP() { return PASSWORD_HELP; },
     get LANGUAGE_NAMES() { return LANGUAGE_NAMES; },
-    get SETUP_VIEWS() { return SETUP_VIEWS; },
+    get SETUP_MODELS() { return SETUP_MODELS; },
     get pollSetup() { return pollSetup; },
     get SETUP_WIRES() { return SETUP_WIRES; },
     get renderSetup() { return renderSetup; },

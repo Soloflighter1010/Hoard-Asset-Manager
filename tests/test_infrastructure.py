@@ -26,7 +26,7 @@ class TranslationParser(IsolatedTestCase):
           // tr("Not a call")
           const fake = 'tr("Nor this")';
           tr(kind === "script" ? "A script" : flag ? "A plugin" : "Neither");
-          trHTML("One " + (ok ? "file" : "folder"), "Not a key");
+          trParts("One " + (ok ? "file" : "folder"), "Not a key");
           tr(`Back up`); tr(value || "Fallback");
           tr("Escaped \\\"quotes\\\"");
         '''), {"A script", "A plugin", "Neither", "One file", "One folder", "Back up", "Fallback", 'Escaped "quotes"'})
