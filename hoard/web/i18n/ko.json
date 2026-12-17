@@ -2062,6 +2062,7 @@
  "Take {0} off this wishlist": "{0}을(를) 위시리스트에서 빼기",
  "Take {0} off this wishlist?": "{0}을(를) 이 위시리스트에서 뺄까요?",
  "Take {0} out of {1}?": "{0}을(를) {1}에서 뺄까요?",
+ "{0} wasn't taken out of {1}: {2} of the project's files couldn't be backed up ({3}). Close anything that has them open, then try again.": "{0}을(를) {1}에서 빼지 않았어요. 프로젝트 파일 {2}개를 백업하지 못했어요({3}). 그 파일을 열고 있는 것을 닫은 뒤 다시 해 보세요.",
  "Take it off": "빼기",
  "Find more to add": "추가할 것 찾기",
  "Words to search the stores for": "스토어에서 검색할 말",
