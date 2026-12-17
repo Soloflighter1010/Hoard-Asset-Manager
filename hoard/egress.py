@@ -246,7 +246,8 @@ STALL_SECONDS = 120    # a download that sends nothing for this long has stalled
 PROGRESS_EVERY = 1.0   # seconds between progress reports while downloading
 
 
-def download(store_sess: requests.Session, url: str, dest: Path, sites, desc: str = "", progress=None) -> int:
+def download(store_sess: requests.Session, url: str, dest: Path, sites, desc: str = "", progress=None,
+             verify=None) -> int:
     """Download url to dest through a .part file (resuming one left from last time), following redirects one checked
     hop at a time. Returns the file's size. Refuses anything that isn't https to a public address.
 
@@ -258,7 +259,9 @@ def download(store_sess: requests.Session, url: str, dest: Path, sites, desc: st
 
     A store that sends nothing for STALL_SECONDS is given up on (the .part file is kept). progress(bytes so far,
     whole size or None) is called as the file starts coming in and every PROGRESS_EVERY seconds after; it may raise
-    to stop."""
+    to stop. verify(path of the finished .part file), when given, is called before the file is put in place; it may
+    raise to refuse it (a checksum that doesn't match), and then the .part file is deleted and the file already in
+    place, if any, is left as it was."""
     dest.parent.mkdir(parents=True, exist_ok=True)
     part = dest.with_name(dest.name + ".part")
     anon = _anon_for(store_sess)
@@ -283,6 +286,7 @@ def download(store_sess: requests.Session, url: str, dest: Path, sites, desc: st
                 if _whole_size(r) == have:      # and the store says the file ends there: the .part file is all of it
                     fh, identity = open_part(part, resume=True)
                     fh.close()
+                    _check(part, verify)
                     move_into_place(part, dest, identity)
                     return dest.stat().st_size
                 have = 0    # the file on the store isn't the one the .part file was part of: start again
@@ -331,10 +335,24 @@ def download(store_sess: requests.Session, url: str, dest: Path, sites, desc: st
                 bar.close()
             if expected is not None and written != expected:
                 raise RuntimeError(f"the download stopped at {written} of {expected} bytes; the next sync resumes it")
+            _check(part, verify)
             move_into_place(part, dest, identity)
             _info_path(part).unlink(missing_ok=True)
             return dest.stat().st_size
     raise UnsafeRequest("too many redirects")
+
+
+def _check(part: Path, verify) -> None:
+    """Run verify on a finished .part file. When it refuses the file, the .part file (and what's noted about it)
+    goes, so the next try downloads the file whole rather than resuming the bad one."""
+    if verify is None:
+        return
+    try:
+        verify(part)
+    except Exception:
+        part.unlink(missing_ok=True)
+        _info_path(part).unlink(missing_ok=True)
+        raise
 
 
 def _info_path(part: Path) -> Path:

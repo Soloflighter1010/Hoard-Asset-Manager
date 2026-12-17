@@ -2557,6 +2557,25 @@ class ItchAPI(IsolatedTestCase):
         self.assertIn("didn't match itch.io's checksum", report.failed[0])
         self.assertFalse((root / "Itch" / "Kitsu Studio" / "Paw Suit" / "PawSuit_v1.2.unitypackage").exists())
 
+    def test_an_update_that_doesnt_match_its_checksum_leaves_the_copy_you_have(self):
+        from unittest import mock
+        cfg = _ItchStandIn.use(self)
+        root = Path(tempfile.mkdtemp())
+        folder = root / "Itch" / "Kitsu Studio" / "Paw Suit"
+        with mock.patch.object(downloader, "save_thumbnail", lambda *a, **k: None):
+            self.sync(cfg, root)
+            _ItchStandIn.DATA[5550001] = b"PAW2" * 1000   # the creator updates it, under the same name
+            try:
+                with mock.patch.object(downloader, "md5_of", lambda path: "0" * 32):
+                    report = self.sync(cfg, root)
+            finally:
+                _ItchStandIn.DATA[5550001] = b"PAW" * 1000
+        self.assertIn("didn't match itch.io's checksum", report.failed[0])
+        self.assertEqual((folder / "PawSuit_v1.2.unitypackage").read_bytes(), b"PAW" * 1000, "the good copy is kept")
+        self.assertEqual(sorted(p.name for p in folder.iterdir() if ".part" in p.name), [], "the bad download is gone")
+        self.assertFalse(any("PawSuit" in p.name for p in root.rglob("*") if p.is_file() and p.parent != folder),
+                         "nothing was moved into previous versions")
+
     def test_a_refused_key(self):
         from hoard import itch, vault
         cfg = _ItchStandIn.use(self)
