@@ -218,6 +218,17 @@ async function bringBack(store) {
   toast(tr("Brought back: {0}. Pictures from your downloads: {1}.", tr(r.data.items === 1 ? "1 product" : "{0} products", r.data.items.toLocaleString()), r.data.pictures.toLocaleString()));
   await load(true);
 }
+// What Stores says under a store's row about how its reads went (store health): only when one went wrong, with when
+// it was last read successfully, counting the refresh the library itself records. Said every time, it disagreed with
+// the row ("refreshed 34 minutes ago" beside "No successful read recorded yet.", for a read from before store health
+// was kept, or an import), or said the same thing twice.
+function storeReadNote(info, health) {
+  const readings = Object.values((health || {}).operations || {});
+  if (!readings.some(r => r.problem)) return "";
+  const refreshed = info && info.source !== "import" ? info.updated || "" : "";
+  const success = [...readings.map(r => r.last_success), refreshed].filter(Boolean).sort().pop();
+  return success ? tr("Last read successfully: {0}", ago(success)) : tr("No successful read recorded yet.");
+}
 // Health is made from bounded server categories. Use text nodes for every displayed value.
 function renderStoreHealth() {
   const operations = { library: tr("Library"), wishlists: tr("Wishlists"), list_files: tr("Files"),
@@ -228,11 +239,12 @@ function renderStoreHealth() {
   for (const [index, store] of usedStores().entries()) {
     if (retired(store)) continue;   // (never read now: nothing to say)
     const row = $("#storeRows").children[index], health = (DATA.store_health || {})[store] || {};
-    const readings = Object.entries(health.operations || {});
-    const success = readings.map(([, info]) => info.last_success).filter(Boolean).sort().pop();
-    const status = document.createElement("span"); status.className = "store-health meta";
-    status.textContent = success ? tr("Last read successfully: {0}", ago(success)) : tr("No successful read recorded yet.");
-    row.append(status);
+    const readings = Object.entries(health.operations || {}), note = storeReadNote(DATA.stores[store], health);
+    if (note) {
+      const status = document.createElement("span"); status.className = "store-health meta";
+      status.textContent = note;
+      row.append(status);
+    }
     for (const [operation, info] of readings) {
       if (!info.problem || !problems[info.problem]) continue;
       const detail = document.createElement("span"); detail.className = "store-health err";
@@ -309,9 +321,12 @@ function renderFacets(list) {
   $("#creators").innerHTML = [...cc].filter(([c]) => !f || norm(c).includes(f)).sort((x, y) => coll.compare(x[0], y[0]))
     .map(([c, n]) => `<li><button data-creator="${esc(c)}" aria-pressed="${state.creator === c}"><span>${esc(c)}</span><span class="n">${n}</span></button></li>`).join("");
   const both = DATA.items.filter(a => a.also_in.length).length;
-  $("#totals").textContent = DATA.items.length
-    ? `${DATA.items.filter(a => inView(a) && shown(a.store)).length} things from ${Object.keys(DATA.stores).filter(s => DATA.stores[s].count).length} stores.` +
-      (both ? ` ${both} are owned on more than one store.` : "")
+  const count = DATA.items.filter(a => inView(a) && shown(a.store)).length, from = Object.keys(DATA.stores).filter(s => DATA.stores[s].count).length;
+  $("#totals").textContent = DATA.items.length   // (one thing, one store: not "1 things from 1 stores.")
+    ? [tr(count === 1 ? (from === 1 ? "{0} thing from {1} store." : "{0} thing from {1} stores.")
+                      : (from === 1 ? "{0} things from {1} store." : "{0} things from {1} stores."), count, from),
+       both ? tr(both === 1 ? "{0} is owned on more than one store." : "{0} are owned on more than one store.", both) : ""]
+      .filter(Boolean).join(" ")
     : "";
 }
 // The status line: what's searched and filtered (each to clear), and how many things are shown.
@@ -356,13 +371,15 @@ function showJob(job) {
   el.textContent = job ? jobSaid(job) : "";
   taskCount(job && job.running ? 1 + (job.queue || []).length : 0);
 }
+const POLL_MISSES = 5;   // status reads in a row that can fail (Hoard busy or restarting, the computer waking) before it stops
 // Follow a job while it runs, reading the library again when its counts change.
 function startPolling() {
   if (polling) return;
-  let lastCounts = JSON.stringify(DATA.stores);
+  let lastCounts = JSON.stringify(DATA.stores), misses = 0;
   polling = setInterval(async () => {
     try {
       const r = await api("/api/status"); const s = await r.json();
+      misses = 0;
       DATA.job = s.job; showJob(s.job);
       const counts = JSON.stringify(s.stores);
       if (counts !== lastCounts) { lastCounts = counts; await load(); }
@@ -375,7 +392,10 @@ function startPolling() {
         else toast(errs.length ? `Updated. ${errs.join(" and ")} need attention in Stores.` : "Hoard updated");
         if ((errs.length || s.job.error) && $("#setup").hidden) openStores(true);   // (never over setup: issue #373)
       }
-    } catch (e) { clearInterval(polling); polling = null; showJob(null); }
+    } catch (e) {   // one that fails is tried again next second; only after several in a row does it stop
+      misses += 1;
+      if (misses >= POLL_MISSES) { clearInterval(polling); polling = null; showJob(null); }
+    }
   }, 1000);
 }
 // Start a sign-in, refresh or sign-out for some stores (all: every product, not only what's new).
@@ -897,7 +917,8 @@ const storeLabel = s => s === "Itch" ? "itch.io" : s;
 /* ---------- closing Hoard while it's working: stop it first, carry on in the background, or close at once */
 /* ---------- the setup assistant: on first start, and from Settings (Set up Hoard) */
 const SETUP = { step: 0, st: null, timer: null, busy: false, watching: false, firstRun: false, picked: false,
-  kono: "" };   // kono: a KonoAsset data folder to bring in once the stores are read (issue #305)
+  kono: "", installFailed: null };   // kono: a KonoAsset data folder to bring in once the stores are read (issue #305);
+                                     // installFailed: the browser download's failure, {error, reason}, shown on its step
 // Which stores the stores step ticks. The first time, only the ones you already have items from (all of them used to
 // be ticked, so someone who'd never used Payhip was asked for Payhip shops); after that, the ones you chose.
 function setupPicked(st, s) {
@@ -923,7 +944,7 @@ async function setupStatus() {
 async function openSetup() {
   try { await setupStatus(); } catch (e) { toast("Hoard isn't running. Open it again."); return; }
   closeSettings(); openStores(false); openTagPanel(false);
-  SETUP.step = 0; SETUP.picked = false; SETUP.features = null;
+  SETUP.step = 0; SETUP.picked = false; SETUP.features = null; SETUP.installFailed = null;
   try {   // back after choosing a language (the page comes again in it): on to the next step
     const at = setupSteps().indexOf(sessionStorage.getItem("hoard-setup-step"));
     if (at > 0) SETUP.step = at;
@@ -994,11 +1015,13 @@ const SETUP_VIEWS = {
     // A language to choose, in its own words.
     const choice = (v, label, own) => `<label><input type="radio" name="setupLang" value="${v}"${now === v ? " checked" : ""}>` +
       `<span>${own ? `<strong translate="no" lang="${v}">${label}</strong>` : `<strong>${label}</strong>`}</span></label>`;
+    // (Match my computer says what it does, and which language that is now: shown as only the name, beside the
+    // same name as a choice of its own, it read as English twice, T-SETUP-4)
     return `<h2 id="setupTitle">Choose your language</h2>
     <p class="muted" translate="no"><span lang="en">Choose your language</span> · <span lang="ja">言語を選んでください</span> · <span lang="ko">언어를 선택하세요</span></p>
     <div class="closepick langpick">
       <label><input type="radio" name="setupLang" value="system"${now === "system" ? " checked" : ""}><span><strong>Match my computer</strong>
-        <span class="muted" translate="no">${esc(here)}</span></span></label>
+        <span class="muted" translate="no">${esc(tr("Follows your computer's language. Now: {0}", here))}</span></span></label>
       ${choice("en", "English", true)}${choice("ja", "日本語", true)}${choice("ko", "한국어", true)}
     </div>
     <p class="muted">The Japanese and Korean translations were made with AI help, so some wording may be off. <a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=translation.yml" target="_blank" rel="noopener noreferrer">Tell us what reads wrong</a>.</p>
@@ -1038,7 +1061,10 @@ const SETUP_VIEWS = {
     <p>Hoard reads your stores through a browser it controls, kept apart from the one you browse with.</p>
     ${setupBrowserPick(st)}
     <div class="status${st.browser.ready ? " ok" : ""}">${esc(st.browser.name)} ${st.browser.ready ? "is ready." : "isn't installed yet."}</div>
-    ${!st.browser.ready && st.browser.can_install ? `<button class="primary" id="installBrowser">Install Hoard's browser</button>
+    ${!st.browser.ready && SETUP.installFailed ? `<div class="setup-failed" role="alert"><p><strong>Hoard's browser didn't install.</strong></p>
+      <p>${esc(SETUP.installFailed.error)}</p>
+      ${SETUP.installFailed.reason ? `<p class="muted">What the download said: <code translate="no">${esc(SETUP.installFailed.reason)}</code></p>` : ""}</div>` : ""}
+    ${!st.browser.ready && st.browser.can_install ? `<button class="primary" id="installBrowser">${SETUP.installFailed ? "Try again" : "Install Hoard's browser"}</button>
       <span class="muted">About 150 MB, downloaded once.</span><div class="progress" id="installProgress" aria-live="polite"></div>` : ""}
     ${st.browser.note ? `<p class="muted">${esc(st.browser.note)}</p>` : ""}`,
   stores: st => `<h2 id="setupTitle">Which stores have you bought from?</h2>
@@ -1047,7 +1073,7 @@ const SETUP_VIEWS = {
       <span class="dot ${s}"></span>${esc(st.stores[s].label)}</label>`).join("")}</div>
     <p class="muted">Hoard lists what you own on each one and keeps copies of everything except Payhip purchases. For
       Payhip, it lists what you bought and where to download it, and you download it from Payhip yourself.</p>
-    ${STORE_ORDER.filter(s => st.stores[s].retired).map(s => `<p class="muted retired-pick" data-retired="${s}"><span class="dot ${s}"></span>${esc(tr(st.stores[s].retired))}</p>`).join("")}`,
+    ${STORE_ORDER.filter(s => st.stores[s].retired && st.stores[s].kept).map(s => `<p class="muted retired-pick" data-retired="${s}"><span class="dot ${s}"></span>${esc(tr(st.stores[s].retired))}</p>`).join("")}`,
   payhip: st => `<h2 id="setupTitle">Your Payhip shops</h2>
     <p>Payhip keeps your purchases in each shop you bought from rather than in one library. Add each shop's address, one
       per line. You'll find it in your purchase email: either the shop's own address, such as <code>myshop.store</code>,
@@ -1069,7 +1095,9 @@ const SETUP_VIEWS = {
   folder: st => `<h2 id="setupTitle">Where should downloads go?</h2>
     <p>Hoard keeps local copies of what you own, in folders by store, creator and product.</p>
     <div class="field"><input id="setupRoot" spellcheck="false" aria-label="Downloads folder" value="${esc(st.root)}"><button class="ghost sm" id="setupRootBrowse" data-browse ${canPick() ? "" : "hidden"}>Browse…</button><button class="ghost sm" id="setupRootDefault">Default</button></div>
-    <p class="muted">Pick a drive with plenty of room, as VRChat assets add up. You can change this later in Settings.</p>`,
+    <p class="muted">Pick a drive with plenty of room, as VRChat assets add up. You can change this later in Settings.</p>
+    <p class="muted">Hoard keeps the files there as the stores sent them, and can replace one that was changed. To change a
+      texture or anything else, open the product in Downloads and choose <strong>Make an editable copy</strong>.</p>`,
   // Issue #288: where Hoard can send its news, through Apprise (a service, its fields, a test); nothing until one's added.
   notifications: st => {
     const chosen = new Set(st.apprise.events.length ? st.apprise.events : ["new", "updates", "prices"]);
@@ -1103,7 +1131,7 @@ const SETUP_VIEWS = {
     </div>
     <p class="muted">You can change this later in Settings, under Closing Hoard.</p>`,
   done: () => `<h2 id="setupTitle">Hoard's ready</h2>
-    <p>When you choose Finish, Hoard reads what you own from your stores. After that, whenever you want local copies, choose <strong>Download everything new</strong> in Stores or <strong>Download new</strong> in Downloads.</p>
+    <p>When you choose Finish, Hoard reads what you own from your stores. After that, choose <strong>Sync</strong> to read your stores and download what's new. Stores and Downloads have finer controls.</p>
     <p>Once Hoard has read your library, a short tour can show you what else it does.</p>
     <details class="setup-kono"${SETUP.kono ? " open" : ""}><summary>Coming from KonoAsset?</summary>
       <p>Hoard can bring in your KonoAsset library once it has read your stores. Products already in your library are matched by their BOOTH item, and the rest come in as Local products, left where they are. Their tags and memos come too. Nothing in KonoAsset's folder is changed.</p>
@@ -1172,8 +1200,15 @@ const SETUP_WIRES = {
       const r = await apiPost("/api/setup/browser");
       if (!r.ok) { toast(r.data.error || "The browser didn't start installing."); return; }
       b.disabled = true;
-      pollSetup(st => { if (st.browser.ready) toast("Hoard's browser is installed."); else toast((st.job && (st.job.error || st.job.message)) || "The browser didn't install."); renderSetup(); },
-                job => { const p = $("#installProgress"); if (p) p.textContent = job.message || ""; });
+      SETUP.installFailed = null;
+      // A download that fails stays on the step, with Hoard's explanation and the installer's own words for it, until
+      // it's tried again (T-SETUP-1: a toast behind the assistant was all there was, and the reason was only in the log).
+      pollSetup(st => {
+        const job = st.job || {};
+        if (st.browser.ready) toast("Hoard's browser is installed.");
+        else SETUP.installFailed = { error: job.error || job.message || "The browser didn't install.", reason: job.error ? job.reason || "" : "" };
+        renderSetup();
+      }, job => { const p = $("#installProgress"); if (p) p.textContent = job.message || ""; });
     });
   },
   signin: () => {
@@ -1308,14 +1343,15 @@ async function setupSave(name) {   // what leaving a step saves; false keeps you
   await setupStatus();
   return true;
 }
-// The first time through, a step that isn't done yet holds you there (or, where going on without it can make sense,
-// asks first), so nobody ends up in an empty Hoard without knowing why (issue #21).
+// The first time through, a step that isn't done yet asks before going on without it, and says what won't work until
+// it is and where to do it later, so nobody ends up in an empty Hoard without knowing why (issue #21), and nobody whose
+// browser won't install, or who hasn't bought from any of the stores yet, is kept out of Hoard.
 function setupNotDone(name) {
   const st = SETUP.st;
   if (name === "browser" && !st.browser.ready && st.browser.can_install)
-    return { stop: "Install Hoard's browser first. Hoard uses it to read your stores." };
+    return { ask: "Hoard's browser isn't installed, so Hoard can't sign in to or read your stores until it is. To install it later, open Settings and choose Set up Hoard again. Go on anyway?" };
   if (name === "stores" && ![...document.querySelectorAll("#setupBody [data-pick]")].some(c => c.checked))
-    return { stop: "Pick at least one store you've bought from." };
+    return { ask: "You haven't picked a store, so Hoard won't read any purchases until you do. To pick one later, open Settings and look under Stores. Go on anyway?" };
   if (name === "payhip" && !$("#setupShops").value.trim())
     return { ask: "You haven't added a Payhip shop, so Hoard won't find your Payhip purchases until you do (in Settings, or by importing a shop's page). Go on anyway?" };
   if (name === "signin" && !STORE_ORDER.some(s => st.stores[s].enabled && st.stores[s].signed_in))
@@ -1330,7 +1366,6 @@ function wireSetup() {
     try {
       const list = setupSteps(), name = list[SETUP.step];
       const missing = SETUP.firstRun && setupNotDone(name);
-      if (missing && missing.stop) { toast(missing.stop); return; }
       if (missing && missing.ask && !await ask(missing.ask, "Go on anyway")) return;
       if (!(await setupSave(name))) return;
       if (name === "done") {
@@ -1772,7 +1807,8 @@ viewListen("library", $("#storeSeg"), "click", e => { const b = e.target.closest
 viewListen("library", $("#sort"), "change", e => { state.sort = e.target.value; uiSave({ sort: state.sort }); render(); });
 viewListen("library", $("#creatorFind"), "input", e => { state.creatorFind = e.target.value; render(); });
 viewListen("library", $("#moreTags"), "click", () => { state.allTags = !state.allTags; render(); });
-viewListen("library", $("#storesBtn"), "click", () => openStores());
+// (on Downloads too: the Menu has Stores on both pages, and it did nothing there)
+$("#storesBtn").addEventListener("click", () => openStores());
 viewListen("library", $("#refreshAll"), "click", () => runJob("/api/refresh", usedStores().filter(s => !retired(s)), true));
 viewListen("library", $("#quickRefresh"), "click", () => runJob("/api/refresh", usedStores().filter(s => !retired(s)), true, { quick: true }));
 viewListen("library", $("#downloadAll"), "click", () => downloadNew(usedStores().filter(downloadable)));

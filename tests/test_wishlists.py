@@ -661,7 +661,7 @@ class InHoard(IsolatedTestCase):
             page.goto(self.srv.entry_url().split("/#")[0] + "/#store=Sets")
             self.assertIn("Sets and Wishlists", page.locator('#storeSeg [data-store="Sets"]').inner_text())
             page.locator(".settile", has_text="Booth: Loved items").wait_for()
-            self.assertEqual(page.locator("#count").inner_text(), "0 sets", "a wishlist is counted under Wishlists")
+            self.assertEqual(page.locator("#count").inner_text(), "0 sets and 1 wishlist", "as the tab counts them")
             page.locator(".settile", has_text="Booth: Loved items").click()
             buy, yours = page.locator('details[data-fold="wish-buy"]'), page.locator('details[data-fold="wish-yours"]')
             buy.wait_for()

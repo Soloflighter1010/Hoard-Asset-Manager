@@ -317,6 +317,18 @@ class AlertsInHoard(IsolatedTestCase):
             return r.status, data
         self.call = call
 
+    def test_without_apprise_hoard_says_what_it_is_and_how_to_get_it(self):
+        """ "Apprise isn't installed. Run Setup again" didn't say what Apprise is for, and read as Settings' own Set up
+        Hoard again, which doesn't install it. Now the test button and Settings say what it does and what to run."""
+        with mock.patch.object(alerts, "available", lambda: False):
+            status, answer = self.call("POST", "/api/apprise/test", {})
+        self.assertEqual((status, answer["error"]), (400, alerts.NOT_INSTALLED))
+        for words in ("Discord", "Setup.bat", "setup.sh"):
+            self.assertIn(words, alerts.NOT_INSTALLED)
+        page = (Path(alerts.__file__).parent / "web" / "shared.js").read_text(encoding="utf-8")
+        self.assertIn(alerts.NOT_INSTALLED, page, "Settings says the same")
+        self.assertNotIn("Run Setup again to install it", page)
+
     def test_addresses_kept_and_tested(self):
         """Issue #287: added, tested, changed and removed one at a time; the page only ever sees each one's service and
         what tells it apart, never a token."""

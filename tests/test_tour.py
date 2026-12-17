@@ -36,7 +36,7 @@ class Tour(IsolatedTestCase):
         self.browser = self.pw.chromium.launch()
         self.addCleanup(self.browser.close)
 
-    def serve(self, downloaded=True):
+    def serve(self, downloaded=True, features=None):
         root = self.root
         for key, name in NAMES if downloaded else ():
             folder = root / "Booth" / "Kitsu" / name
@@ -48,7 +48,8 @@ class Tour(IsolatedTestCase):
             rec["files"]["f"] = {"path": f"{name}.unitypackage", "size": 1}
             man.save()
         root.mkdir(parents=True, exist_ok=True)
-        self.srv = server.AppServer(("127.0.0.1", 0), {**config.load_config(), "root": str(root), "setup_done": True, "ui": {}}, lan=False)
+        ui = {"features": features} if features else {}   # (features: the parts of Hoard turned off)
+        self.srv = server.AppServer(("127.0.0.1", 0), {**config.load_config(), "root": str(root), "setup_done": True, "ui": ui}, lan=False)
         with self.srv.lib.lock:   # in memory only
             self.srv.lib.data["items"] = [library.item("booth", k, name=n, creator="Kitsu", url=f"https://booth.pm/ja/items/{k}")
                                           for k, n in NAMES]
@@ -183,6 +184,61 @@ class Tour(IsolatedTestCase):
         self.assertEqual(self.errors, [])
         page.close()
 
+    def test_trying_it_says_so_before_going_on(self):
+        """The first-time tester: a step that asks you to try something went on by itself a moment after you had,
+        with nothing said in between. It says it's done, then goes on."""
+        self.serve()
+        page = self.open()
+        page.locator("#tourNote").get_by_role("button", name="Take the tour").click()
+        self.title(page, "A quick tour of Hoard")
+        self.nxt(page)
+        self.nxt(page)
+        self.title(page, "Search")
+        self.assertEqual(page.locator("#tourTry").inner_text(), "Try it, and the tour goes on by itself.")
+        page.fill("#q", self.picked(page))
+        page.locator("#tourTry.done", has_text="Done: on to the next step.").wait_for(timeout=3000)
+        self.title(page, "Open one")
+        self.assertFalse(page.locator("#tourTry").evaluate("p => p.classList.contains('done')"), "not on the next step")
+        self.assertEqual(self.errors, [])
+        page.close()
+
+    def test_skip_on_sets_shows_its_steps_and_back_comes_back_to_them(self):
+        """The first-time tester: Wishlists and Mix and match were never shown. Skip on Sets and Wishlists passed them
+        both by, and Back from Asset updates went past them to Sets and Wishlists. Skip opens Sets and Wishlists to
+        show them, Back comes back to each, and Back to Sets and Wishlists closes it again (or it would go on by
+        itself)."""
+        self.serve()
+        page = self.open()
+        page.locator("#tourNote").get_by_role("button", name="Take the tour").click()
+        self.title(page, "A quick tour of Hoard")
+        page.evaluate("tourShow(TOUR.steps.findIndex(s => s.id === 'to-downloads'), 1)")
+        self.nxt(page)
+        self.title(page, "Your downloads")
+        page.evaluate("tourShow(TOUR.steps.findIndex(s => s.id === 'sets'), 1)")
+        self.title(page, "Sets and Wishlists")
+        self.assertEqual(page.locator('.tour-card [data-tour="next"]').inner_text(), "Skip")
+        self.nxt(page)
+        self.title(page, re.compile(r"^Wishlists$"))
+        self.assertTrue(page.evaluate("inSets()"), "opened for you")
+        self.nxt(page)
+        self.title(page, "Mix and match")
+        self.nxt(page)
+        self.title(page, "Asset updates")
+        page.wait_for_function("() => !inSets()")
+        back = '.tour-card [data-tour="back"]'
+        page.click(back)
+        self.title(page, "Mix and match")
+        self.assertTrue(page.evaluate("inSets()"))
+        page.click(back)
+        self.title(page, re.compile(r"^Wishlists$"))
+        page.click(back)
+        self.title(page, "Sets and Wishlists")
+        page.wait_for_function("() => !inSets()")
+        page.wait_for_timeout(1500)
+        self.assertEqual(page.locator(".tour-card #tourTitle").inner_text(), "Sets and Wishlists", "still there: not gone on")
+        self.assertEqual(self.errors, [])
+        page.close()
+
     def test_nothing_downloaded_yet(self):
         """Steps about what you don't have yet are passed by, and the tour says what Downloads will hold."""
         self.serve(downloaded=False)
@@ -196,6 +252,26 @@ class Tour(IsolatedTestCase):
         self.assertTrue(page.locator(".tour-card").evaluate("c => c.classList.contains('middle')"), "nothing to point at")
         self.nxt(page)
         self.title(page, "Sets")   # no item to open, look inside or tag
+        self.assertEqual(self.errors, [])
+        page.close()
+
+    def test_parts_turned_off_are_left_out(self):
+        """With Sets and Wishlists, Local and Projects turned off in Features, the tour has no steps for them (their tabs
+        aren't there to point at), and its count of steps doesn't count them."""
+        self.serve(downloaded=False, features={"sets": False, "local": False, "projects": False})
+        page = self.open()
+        page.locator("#tourNote").get_by_role("button", name="Take the tour").click()
+        self.title(page, "A quick tour of Hoard")
+        ids = page.evaluate("TOUR.steps.map(s => s.id)")
+        for gone in ("sets", "wishlists", "mix", "local", "projects"):
+            self.assertNotIn(gone, ids)
+        self.assertIn("tasks", ids)
+        self.assertEqual(page.locator(".tour-card #tourN").inner_text(), f"1 of {len(ids)}")
+        page.evaluate("tourShow(TOUR.steps.findIndex(s => s.id === 'to-downloads'), 1)")
+        self.nxt(page)
+        self.title(page, "Your downloads")
+        self.nxt(page)
+        self.title(page, "Asset updates")   # straight on: no Sets and Wishlists step
         self.assertEqual(self.errors, [])
         page.close()
 
@@ -241,3 +317,31 @@ class Tour(IsolatedTestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class HelpAtTheEnd(IsolatedTestCase):
+    """Where the tour sends you for the rest: Hoard's wiki, a link in its last step and Help in the Menu."""
+
+    def test_the_last_step_links_to_the_wiki_and_the_menu_has_help(self):
+        """The last step said "Hoard's wiki has the rest" with no link, and the Menu had no way to the wiki. Now the
+        Menu has Help, which opens the wiki, and the last step's words link to the same page."""
+        import json
+        import shutil
+        import subprocess
+        web = Path(server.__file__).parent / "web"
+        html = (web / "library.html").read_text(encoding="utf-8")
+        menu_html = html[html.index('<div id="barMenu"'):html.index('<div class="barmenu-links"')]
+        help_link = re.search(r'<a id="helpLink" href="([^"]+)" target="_blank" rel="noopener noreferrer"[^>]*>Help</a>', menu_html)
+        self.assertIsNotNone(help_link, "Help is in the Menu, beside Settings")
+        self.assertEqual(help_link.group(1), "https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki")
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("needs Node.js")
+        page = (web / "shared.js").read_text(encoding="utf-8")
+        end = re.search(r'^  (\{ id: "end",.*?\}),\n\];$', page, re.S | re.M).group(1)
+        script = ("const tr = k => k, esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\n"
+                  f"const $ = () => ({{ href: {json.dumps(help_link.group(1))} }});\n"
+                  f"const step = {end};\nconsole.log(JSON.stringify(step.body()));")
+        body = json.loads(subprocess.run([node, "-e", script], capture_output=True, text=True, check=True).stdout)
+        self.assertIn(f'<a href="{help_link.group(1)}" target="_blank" rel="noopener noreferrer">Hoard\'s wiki</a>', body)
+        self.assertIn("Help, in the Menu", body)

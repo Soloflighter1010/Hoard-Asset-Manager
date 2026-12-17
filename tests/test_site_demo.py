@@ -270,6 +270,19 @@ class TryHoard(IsolatedTestCase):
         self.assertTrue(self.page.locator("#tourNote").is_hidden(), "taken: not offered again in this tab")
         self.assertEqual(self.errors, [])
 
+    def test_the_tours_notes_on_disk_space_and_projects_read_plainly(self):
+        """The first-time tester: the demo's note on the tour's Disk space step read "Disk space is your own drives':
+        here it's the demo's.", and its note on Projects said they need Hoard while a product showed "Used in My
+        Avatar". They say plainly what Hoard shows and what the demo does (My Avatar is its made-up project)."""
+        self.signed_in()
+        said = self.evaluate("TOUR_STEPS.find(s => s.id === 'space').body()")
+        self.assertIn("In Hoard, Disk space shows what's on your own drives. Here it shows the demo's sample files.", said)
+        self.assertNotIn("drives'", said)
+        projects = self.evaluate("TOUR_STEPS.find(s => s.id === 'projects').body()")
+        self.assertIn("a made-up project, My Avatar", projects)
+        self.assertNotIn("this needs Hoard", projects)
+        self.assertEqual(self.errors, [])
+
     def test_start_over(self):
         """Issue #461: Start over puts the demo back as a first visit has it (signed out, the sample library's sets and
         look, the tour offered), from the demo's own page, without bringing a set in again; and only the demo's own."""

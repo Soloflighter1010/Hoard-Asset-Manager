@@ -295,6 +295,27 @@ class EditableCopies(IsolatedTestCase):
     told from a tampered one. An editable copy goes to a folder of its own that Hoard never checks or replaces;
     only files still as Hoard downloaded them are copied, so a changed one isn't passed on as the store's."""
 
+    def test_the_pages_warn_where_people_would_change_a_file(self):
+        """T-DL-1: a product's details in Downloads (beside Open folder), Settings' Downloads folder and the setup
+        assistant's folder step say plainly not to change the files there, and point to Make an editable copy. The
+        details said "puts back any that were changed" in small print, which nobody took for a warning."""
+        web = REPO / "hoard" / "web"
+        details = (web / "downloads.js").read_text("utf-8")
+        self.assertFalse("puts back any that were changed" in details, "the old small print is gone")
+        warning = re.search(r'<p class="edit-warn">(.*?)</p>', details, re.S)
+        self.assertIsNotNone(warning, "a warning of its own, not the faint small print")
+        self.assertIn("Don't change the files here.", warning.group(1))
+        self.assertIn("<b>Make an editable copy</b>", warning.group(1))
+        self.assertIn(".detail .edit-warn", (web / "downloads.html").read_text("utf-8"))
+        self.assertIn("To change one, make an editable copy", (web / "shared.js").read_text("utf-8"))
+        self.assertIn("choose <strong>Make an editable copy</strong>", (web / "library.js").read_text("utf-8"))
+        key = re.sub(r"\s+", " ", re.sub(r"<(strong|b)>(.*?)</\1>", "", warning.group(1))).strip()
+        for lang in ("ja", "ko"):   # (translated as one sentence, its two marked parts in it)
+            catalog = json.loads((web / "i18n" / f"{lang}.json").read_text("utf-8"))
+            sentence = next((k for k in catalog if k.startswith("<0>Don't change the files here.</0>")), None)
+            self.assertIsNotNone(sentence, lang)
+            self.assertEqual(re.sub(r"\s+", " ", re.sub(r"<(\d)>(.*?)</\1>", "", sentence)).strip(), key, lang)
+
     def setUp(self):
         from hoard import tags
         self.base = Path(tempfile.mkdtemp())
@@ -4278,6 +4299,40 @@ class ForceStopInstall(IsolatedTestCase):
                 setup.install_browser(lambda line: None, stop=stop)
         self.assertEqual(killed, [True])
         self.assertEqual(setup._installing, [], "let go of")
+
+
+class BrowserInstallFails(IsolatedTestCase):
+    """T-SETUP-1: when Hoard's browser doesn't download, the setup assistant can say why."""
+
+    def test_a_failed_download_keeps_the_installers_own_words_for_why(self):
+        """The job carries Hoard's explanation and, beside it, the installer's line that names the error (it was only
+        in the log, so the assistant had nothing to show but a toast behind it)."""
+        import contextlib
+        import io
+        from unittest import mock
+        from hoard import diagnostics
+
+        def fails(progress, stop=None):
+            for line in ("Downloading Chromium 131.0 from https://example.invalid/chromium.zip",
+                         "Error: getaddrinfo ENOTFOUND example.invalid", "    at whatever (node:internal)"):
+                progress(line)
+            raise RuntimeError("the browser download didn't finish. Check your connection and try again.")
+        job = jobs.Jobs(config.load_config(), library.Library(Path(tempfile.mkdtemp()) / "library.json"))
+        with mock.patch.object(jobs, "install_browser", fails), \
+                mock.patch.object(diagnostics, "record_note", lambda **kw: {}), \
+                contextlib.redirect_stdout(io.StringIO()):
+            job._install_browser([])
+        self.assertEqual(job.state["error"], "The browser download didn't finish. Check your connection and try again.")
+        self.assertEqual(job.state["reason"], "Error: getaddrinfo ENOTFOUND example.invalid")
+        self.assertIn("reason", server.public_job(job.state), "and the page is given it")
+
+    def test_the_reason_is_the_last_line_that_names_an_error(self):
+        from hoard import setup
+        self.assertEqual(setup.install_reason(["a", "Failed to install browsers", "Error: no space left", "  at x"]),
+                         "Error: no space left")
+        self.assertEqual(setup.install_reason(["Downloading", "", "  half way  "]), "half way", "or else the last it said")
+        self.assertEqual(setup.install_reason([]), "")
+        self.assertEqual(len(setup.install_reason(["Error: " + "x" * 1000])), 300)
 
 
 class ChosenFiles(IsolatedTestCase):

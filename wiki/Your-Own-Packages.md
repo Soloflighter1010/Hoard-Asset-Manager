@@ -38,8 +38,8 @@ product's `.zip` or a `.unitypackage` works, and so does any other file of your 
 anything:
 
 - Each file becomes a product of its own, named after the file. Change its name if you like, and paste its page on a
-  store (Booth, Gumroad, Jinxxy, Payhip or itch.io) if it has one: **Fill in from its page** can then bring in its
-  picture and its creator's tags.
+  store (Booth, Gumroad, Payhip or itch.io; a Jinxxy page can be kept as its link, but Hoard can't read it) if it has
+  one: **Fill in from its page** can then bring in its picture and its creator's tags.
 - **Made by** and **Note** go with all of them. Take a file out of the list with its **×**.
 - **Add to Local** sends each file into Hoard, showing how far it's got, then adds them as a task. **Cancel**, at any
   point, adds nothing, and what was sent is deleted.

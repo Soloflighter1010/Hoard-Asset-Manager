@@ -1,9 +1,9 @@
 The first time you open Hoard, a setup assistant walks you through everything. It takes a few minutes, and
 you can run it again any time from **Settings**, then **Set up Hoard again**.
 
-The first time, the assistant goes through to the end: it can't be skipped or closed, a step that isn't done
-(Hoard's browser not installed yet, no store picked) keeps you on it, and going on without signing in to any
-store, or without a Payhip shop, asks first. Run again from Settings, it can be skipped or closed at any step.
+The first time, the assistant goes through to the end: it can't be skipped or closed, and going on from a step that
+isn't done (Hoard's browser not installed yet, no store picked, no store signed in to, no Payhip shop) asks first and
+says where to do it later. Run again from Settings, it can be skipped or closed at any step.
 Left for three minutes, **Next** gives a small shake to say the assistant is waiting (with **Reduce motion**, a ring
 shows around it for a moment instead).
 
@@ -16,14 +16,15 @@ shows around it for a moment instead).
    **Store colours** (**Easier to tell apart (colour blindness)**), **More space between letters, words and lines**,
    **Reduce motion** and **Pause animated pictures**. Each shows as you choose it, for the rest of setup too, and
    it's saved at once; they're all in [Settings](Settings) later, under **Appearance** and **Accessibility**.
-3. **Choose a style** (5.0). **Standard** (Hoard as it has always looked), **Treasure** (big pictures, each in a
+3. **Choose a style** (5.0). **Standard** (tiles with a picture of each product, and its store's colour along the bottom), **Treasure** (big pictures, each in a
    frame of its store's colour) or **Workbench** (close-set lists and tables). Each shows as you choose it, and it's
    saved at once; change it later in [Settings](Settings), under **Appearance**.
 4. **Welcome to Hoard.** What's about to happen. Hoard runs only on your computer and never sees your
    passwords.
 5. **The browser Hoard signs in with.** Hoard reads your stores through a browser it controls, kept apart from
    the one you browse with: Microsoft Edge on Windows, and Hoard's own browser elsewhere (or on Windows without
-   Edge). If that isn't installed yet, **Install Hoard's browser** downloads it (about 150 MB, once).
+   Edge). If that isn't installed yet, **Install Hoard's browser** downloads it (about 150 MB, once). If the
+   download fails, the step says so, with the download's own words for why, and **Try again** starts it again.
 6. **Which stores have you bought from?** Booth, Gumroad, Payhip and itch.io (from 5.2.1, not Jinxxy, which
    Hoard no longer reaches: see [Jinxxy](Stores#jinxxy)). Tick the ones you use
    (the first time, only stores you already have items from are ticked). Hoard only shows and
@@ -37,7 +38,8 @@ shows around it for a moment instead).
    window. You can sign in to the next store, or go on, straight away: what you own is read when you choose
    **Finish** (5.2.0). If Hoard is busy with something else, the window opens when that's done (see **Tasks**).
 9. **Where should downloads go?** A `Hoard` folder in your Documents unless you choose another. Pick a drive
-   with room to spare: VRChat assets add up.
+   with room to spare: VRChat assets add up. Hoard keeps the files there as the stores sent them, so don't change
+   them there: to change one, make an editable copy (see [Downloads](Downloads#changing-a-download-make-an-editable-copy)).
 10. **What will you use Hoard for?** (5.2.0) A preset chooses the parts of Hoard for you, saying what each turns on:
    **Avatar creator** (sets and wishlists, with prices, and Projects), **World creator** (Local, sets and Projects),
    **Just my library** (your library and downloads, with notifications) or **Everything**. Or turn each part on or
@@ -55,7 +57,8 @@ shows around it for a moment instead).
    taskbar (the Dock on a Mac), so downloads, syncs and the routine check carry on, or **Quit Hoard**. It's the
    same choice as **Closing Hoard** in [Settings](Settings), where you can change it later. Hoard in your web
    browser doesn't ask: closing the tab is the browser's.
-13. **Hoard's ready.** When you choose **Finish**, Hoard reads what you own from your stores.
+13. **Hoard's ready.** When you choose **Finish**, Hoard reads what you own from your stores. After that, **Sync**
+   reads your stores and downloads what's new; **Stores** and **Downloads** have finer controls.
 
 ## The tour
 
@@ -103,7 +106,8 @@ Other ways in:
   go, once you've said **Start**. See [Downloads](Downloads).
 - **Library** shows everything you own; **Downloads** shows what's on your computer. See
   [Your library](Library).
-- **Menu** (top right) holds **Tags**, **Stores** (**Rescan** in Downloads) and **Settings**.
+- **Menu** (top right) holds **Tags**, **Stores** (**Rescan** in Downloads), **Settings** and **Help**, which opens
+  this wiki.
 - **Stores** is where you sign in again, refresh one store, or sign out. See [Stores](Stores).
 - **Tags** organises things your way. See [Tags](Tags).
 - Want your assets in Unity? See [Hoard for Unity](Hoard-for-Unity).
