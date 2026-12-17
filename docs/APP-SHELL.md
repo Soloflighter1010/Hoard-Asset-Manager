@@ -64,10 +64,16 @@ a view's script stays there. The parts so far:
   (`web/looks.css`). The pages' own dialogs in their HTML (the support report, PIN, the itch.io key, closing Hoard,
   a download's files, the check's results) take the same ground, outline, corners and backdrop from the pages' CSS.
   The style guide draws the component itself, in place (`dialogs.example`).
-- **A folder's tile in Projects** (`ui/FolderTile.svelte`, `HoardUI.projects`, issue #424): single wide, a folder in Hoard's gold
-  with its first projects' tiles tucked into it, its name and how many it holds. `shared.js` draws Projects' list as
-  markup with a placeholder for each folder's tile, and `projects.folders(box, tiles, tr)` puts the tiles in their
-  places (letting go of the ones drawn before). The tile keeps the data Projects' clicks, Find and drops read from it.
+- **Projects' list and a project's details** (`ui/ProjectItems.svelte`, `ui/ProjectDetail.svelte`, `ui/projects.js`,
+  `HoardUI.projects`, issue #444): each project as a row or a tile (with `ui/ProjectChips.svelte` for its kind and Unity
+  and `ui/ProjectUpdates.svelte` for its updates), each folder's tile among them (`ui/FolderTile.svelte`, issue #424: single wide, a folder in
+  Hoard's gold with its first projects' tiles tucked into it, its name and how many it holds), the folders' sidebar
+  (`ui/ProjectFolders.svelte`, issue #437), and the details beside the list, with the project's picture
+  (`ui/ProjectPicture.svelte`). `shared.js` draws the view around them with a placeholder for each and makes their
+  models (`pjList`, `pjDetail`); `projects.items`, `projects.sidebar` and `projects.detail(box, model, tr)` put them in
+  their places, letting go of the ones drawn before, and `projects.about(data, error)` gives the details what
+  `/api/vpm/about` read without drawing the rest again (a tag being typed stays). They keep the ids, classes and data
+  Projects' clicks, drags and Find read from them.
 - **What's dragged** (`ui/DragGhost.svelte`, `HoardUI.drag`, issue #419): a small copy of a dragged product's or
   project's tile under the pointer, with how many more go with it. `shared.js`'s pointer drag starts, moves and ends
   it; it never takes the pointer, so what's under it still says what a drop will do.

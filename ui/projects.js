@@ -1,51 +1,37 @@
-// Projects' parts drawn in Svelte (HoardUI.projects): a folder's tile (ui/FolderTile.svelte, issue #424), the
-// folders' sidebar (ui/ProjectFolders.svelte, issue #437), and a project's picture in its details
-// (ui/ProjectPicture.svelte). shared.js draws the list as markup with a placeholder for
-// each, then puts them in their places here; those drawn before (a list drawn again replaces them) are let go first.
+// Projects' parts drawn in Svelte (HoardUI.projects, issue #444): its list of projects, as rows or tiles with each
+// folder's tile among them (ui/ProjectItems.svelte, ui/FolderTile.svelte: issues #246, #250 and #424), the folders'
+// sidebar (ui/ProjectFolders.svelte, issue #437), and a project's details beside the list (ui/ProjectDetail.svelte, with
+// its picture: ui/ProjectPicture.svelte). shared.js draws the view around them and makes their models, then puts them
+// in their places here; those drawn before (a view drawn again replaces them) are let go first.
 import { mount, unmount, flushSync } from 'svelte';
-import FolderTile from './FolderTile.svelte';
+import ProjectItems from './ProjectItems.svelte';
 import ProjectFolders from './ProjectFolders.svelte';
-import ProjectPicture from './ProjectPicture.svelte';
-let shown = [], side = null, pic = null;
+import ProjectDetail from './ProjectDetail.svelte';
+let list = null, side = null, panel = null;
 
-// Put each folder's tile in place of its placeholder ([data-folder-slot] with the folder's number) in box: tiles[i] is
-// the folder's {name, index, hay, count, projects: [{initials, hue}], updates}.
-export function folders(box, tiles, tr) {
-  clear();
-  flushSync(() => {
-    for (const slot of box.querySelectorAll('[data-folder-slot]')) {
-      const props = tiles[+slot.dataset.folderSlot];
-      if (props) shown.push(mount(FolderTile, { target: slot.parentNode, anchor: slot, props: { ...props, tr } }));
-      slot.remove();
-    }
-  });
+// Put a part in place of its placeholder (selector) in box, the one drawn before let go first; null when there's none.
+function put(was, box, selector, Part, props, tr) {
+  if (was) unmount(was);
+  const slot = box.querySelector(selector);
+  if (!slot) return null;
+  let part = null;
+  if (props) flushSync(() => { part = mount(Part, { target: slot.parentNode, anchor: slot, props: { ...props, tr } }); });
+  slot.remove();
+  return part;
 }
+
+// Put the list of projects in place of its placeholder ([data-pj-items]) in box: {projects, folders, tiles}, as
+// ProjectItems.svelte says.
+export function items(box, props, tr) { list = put(list, box, '[data-pj-items]', ProjectItems, props, tr); }
 // Put the folders' sidebar in place of its placeholder ([data-pj-side]) in box: {folders: [{name, index, count}], all,
 // loose (how many are in no folder), current (null: all; '': in none; a folder's name), tag}.
-export function sidebar(box, props, tr) {
-  if (side) unmount(side);
-  side = null;
-  const slot = box.querySelector('[data-pj-side]');
-  if (!slot) return;
-  if (props) flushSync(() => { side = mount(ProjectFolders, { target: slot.parentNode, anchor: slot, props: { ...props, tr } }); });
-  slot.remove();
-}
-// Put a project's picture in place of its placeholder ([data-pj-picture]) in its details: {name, initials, favorite,
-// src, pick (file or null: keep it), say}.
-export function picture(box, props, tr) {
-  if (pic) unmount(pic);
-  pic = null;
-  const slot = box.querySelector('[data-pj-picture]');
-  if (!slot) return;
-  if (props) flushSync(() => { pic = mount(ProjectPicture, { target: slot.parentNode, anchor: slot, props: { ...props, tr } }); });
-  slot.remove();
-}
-// Let go of the folders' tiles, their sidebar and a project's picture (the list is drawn again, or put away).
+export function sidebar(box, props, tr) { side = put(side, box, '[data-pj-side]', ProjectFolders, props, tr); }
+// Put a project's details in place of their placeholder ([data-pj-detail]) in box, as ProjectDetail.svelte says.
+export function detail(box, props, tr) { panel = put(panel, box, '[data-pj-detail]', ProjectDetail, props, tr); }
+// What /api/vpm/about read of the project whose details are shown (or that it couldn't be read: error).
+export function about(data, error) { if (panel) flushSync(() => panel.about(data, error)); }
+// Let go of the list, its sidebar and a project's details (Projects is drawn again, or put away).
 export function clear() {
-  for (const tile of shown) unmount(tile);
-  shown = [];
-  if (side) unmount(side);
-  side = null;
-  if (pic) unmount(pic);
-  pic = null;
+  for (const part of [list, side, panel]) if (part) unmount(part);
+  list = side = panel = null;
 }
