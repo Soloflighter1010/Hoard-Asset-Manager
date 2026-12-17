@@ -1700,6 +1700,8 @@ const T = {
   slotKey: "id",
   id: a => String(a.id),
   art: a => art(a),   // its picture (from its folder) or its initials
+  // the same, as the page's node (products.js), for a tile drawn in Svelte (Projects' tiles: ui/ProjectTiles.svelte)
+  picture: a => productPicture(a, a.thumb ? fileUrl(a.thumb, a.thumb_v) : "", a.types[0] || ""),
   byId: id => byId.get(+id),
   open: () => (openId != null ? byId.get(openId) : null),
   shown: () => { const list = DATA.assets.filter(a => matches(a)); return looseOf(list, localFolderTiles(list)); },   // (not what's in a folder's tile)

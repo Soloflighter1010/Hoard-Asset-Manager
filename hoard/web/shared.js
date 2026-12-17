@@ -3721,15 +3721,10 @@ const pjKind = n => tr(PJ_KINDS[n] || "Unknown");
 // issue #198: Projects in the Library's colours: each kind of project a colour of its own (avatars, worlds, others),
 // shown down its row's side and on its chip, with its Unity beside it
 const pjHue = n => [3, 5, 8].includes(n) ? "avatars" : [2, 4, 7].includes(n) ? "worlds" : "other";
-// A project's chips: its kind, in its colour, and its Unity version.
-const pjChips = p => `<span class="pj-chip k-${pjHue(p.type)}">${esc(pjKind(p.type))}</span>` +
-  (p.unity ? ` <span class="pj-chip unity" translate="no">Unity ${esc(p.unity)}</span>` : "");
 // A project's path, for a request's address.
 const pjQ = path => `?path=${encodeURIComponent(path)}`;
 // The project opened last (issue #294): the one with the latest time opened, from Hoard, the Creator Companion or ALCOM.
 const pjLastOpened = () => (PJ.data && PJ.data.projects || []).reduce((a, p) => p.opened && (!a || p.opened > a.opened) ? p : a, null);
-// Its mark: "Last opened", beside its name.
-const pjLastMark = p => p === pjLastOpened() ? `<span class="pj-last">${esc(tr("Last opened"))}</span>` : "";
 // Whether it's the one opened last (ui/ProjectItems.svelte and ui/ProjectDetail.svelte mark it so).
 const pjIsLast = p => p === pjLastOpened();
 // A project's name, by its path (the list's, or the project open).
@@ -3766,7 +3761,7 @@ async function loadProjects(view) {
     drawProjects();
     pjLoadUpdates();   // (issue #253: read after the list, which shows at once)
     if (PJ.selected && PJ.view === "list") pjLoadAbout(PJ.selected);   // (its details: what a task may have changed)
-  } catch (e) { body.innerHTML = `<p class="none">${esc(tr("Projects couldn't be read just now."))} ${esc(e.message || "")}</p>`; }
+  } catch (e) { HoardUI.projects.frame(body, [{ none: tr("Projects couldn't be read just now.") + " " + (e.message || "") }], tr); }
   finally { if (pjSplashing) pjSplashing(); }
 }
 let pjDrawn = "";
@@ -3790,21 +3785,19 @@ function drawProjects() {
   const picFocused = !!(document.activeElement && document.activeElement.matches("#projectsBody .pj-d-art"));   // (its picture: there again)
   const tagTyped = tagBox && (tagBox.value || tagFocused) ? [tagBox.value, tagFocused] : null;
   PJ.items = null; PJ.side = null; PJ.detail = null; PJ.page = null; PJ.part = null; PJ.add = null; PJ.git = null; PJ.tabs = null; PJ.screen = null; PJ.top = null; PJ.unlisted = null; PJ.picks = null;
-  body.innerHTML = (views[PJ.view] || pjList)();
+  HoardUI.projects.frame(body, (views[PJ.view] || pjList)(), tr);   // (the view around its parts: ui/ProjectFrame.svelte)
   // the list's Svelte parts in their places (issue #444), before Find looks at them: the projects (and folders' tiles),
   // the folders' sidebar (issue #437), and a project's details
   HoardUI.projects.tabs(body, PJ.tabs, tr);   // (Projects' tabs, where a view drawn here has them)
   HoardUI.projects.screen(body, PJ.screen, tr);   // (Repositories, Unity and folders, Logs, Backups, New project)
-  const picks = PJ.picks != null && body.querySelector("[data-pj-picks]");
-  if (picks) picks.outerHTML = PJ.picks;   // (New project's From your library: the library's own tiles)
+  HoardUI.projects.picks(body, PJ.picks, tr);   // (New project's From your library: the library's own tiles)
   HoardUI.projects.top(body, PJ.top, tr);   // (above the list)
   HoardUI.projects.items(body, PJ.items, tr);
   HoardUI.projects.unlisted(body, PJ.unlisted, tr);   // (under it: those opened with Hoard for Unity, not on it)
   HoardUI.projects.sidebar(body, PJ.side, tr);
   HoardUI.projects.detail(body, PJ.detail, tr);
   HoardUI.projects.page(body, PJ.page, tr);   // (a project's own page, and the tab it doesn't draw yet)
-  const part = PJ.part != null && body.querySelector(".pj-part");
-  if (part) part.innerHTML = PJ.part;
+  HoardUI.projects.part(body, PJ.part, tr);   // (a project's tab its page doesn't draw: ui/ProjectFrame.svelte)
   HoardUI.projects.add(body, PJ.add, tr);   // (Add packages, a project's tab or New project's page)
   HoardUI.projects.git(body, PJ.git, tr);   // (a project's Source control tab)
   pjDrawn = PJ.view;
@@ -3828,7 +3821,7 @@ const PJ_TABS = [["list", "Projects"], ["repos", "Repositories"], ["backups", "B
 // their model), or as part of a view drawn in Svelte (pjTabsModel).
 const pjTabsModel = () => ({ tabs: PJ_TABS.map(([view, label]) => ({ view, label })), current: PJ.view });
 // Where Projects' tabs go in a view still drawn here: a place marked for them, and their model kept to draw them in it.
-const pjTabs = () => { PJ.tabs = pjTabsModel(); return `<span data-pj-tabs hidden></span>`; };
+const pjTabs = () => { PJ.tabs = pjTabsModel(); return { mark: "tabs" }; };
 // What Projects' own lane is doing now, above every view: its task, with Stop (what it was changing is put back)
 function pjShowJob() {   // (drawn by ui/ProjectJob.svelte, issue #444)
   const box = $("#pjJob"), j = PJ.job || {};
@@ -3838,16 +3831,16 @@ function pjShowJob() {   // (drawn by ui/ProjectJob.svelte, issue #444)
   HoardUI.projects.job(box, box.hidden ? null : { running: !!j.running, message: j.message || j.job_label || "", waiting }, tr);
 }
 // The link back to all projects.
-const pjBack = () => `<button class="linkish pj-back" data-pj="back">${esc(tr("‹ All projects"))}</button>`;
+const pjBack = () => ({ back: ["back", tr("‹ All projects")] });
 // Projects' list: favourites first, each with its kind, Unity, folder and tags, found by what's typed.
 function pjList() {
   const d = PJ.data, list = d.projects || [], tiles = UI.pj_layout === "tiles";
   // above it (ui/ProjectListTop.svelte, issue #444): its tabs, Find, its buttons, and the backups' drive low on space
   const bk = d.backups || {}, room = bk.room || {};
   PJ.top = { tabs: pjTabsModel(), tiles, low: room.low && bk.old_count ? { free: sizeText(room.free), count: bk.old_count, size: sizeText(bk.old_size) } : null };
-  const top = `<span data-pj-top hidden></span>`;
+  const top = { mark: "top" };
   const others = pjUnlisted();
-  if (!list.length) return top + `<p class="none">${esc(tr("No projects yet. Make one with New project, or add one you have."))}</p>` + others;
+  if (!list.length) return [top, { none: tr("No projects yet. Make one with New project, or add one you have.") }, ...others];
   const shown = pjOrganised(list), fav = shown.filter(p => p.favorite), rest = shown.filter(p => !p.favorite);
   const ordered = [...fav, ...rest];
   if (PJ.selected && !list.some(p => p.path === PJ.selected)) PJ.selected = null;   // (taken off the list since)
@@ -3869,9 +3862,8 @@ function pjList() {
     }) };
   const chosen = PJ.selected && list.find(p => p.path === PJ.selected), side = pjFolderBar(list);
   // (the folders in a sidebar at the list's left, issue #437)
-  return top + `<div class="pj-area${side ? " with-side" : ""}">${side}<div class="pj-pane">` +
-    (shown.length ? "" : `<p class="none">${esc(tr("No projects here."))}</p>`) +
-    `<div class="pj-split${chosen ? " with-detail" : ""}"><div class="pj-items"><span data-pj-items hidden></span></div>${chosen ? pjDetail(chosen) : ""}</div></div></div>` + others;
+  if (chosen) pjDetail(chosen);
+  return [top, { area: { side, empty: shown.length ? "" : tr("No projects here."), chosen: !!chosen } }, ...others];
 }
 /* Issue #253: what's new for a project, two ways apart: its VPM packages with newer versions (Projects reads them for
    the list: /api/vpm/updates), and products from your library in it with updates (Hoard for Unity's report of it) */
@@ -3892,7 +3884,6 @@ function pjDetail(p) {
     opened: p.opened ? ago(new Date(p.opened).toISOString()) : "", made: p.created ? shortDay(new Date(p.created).toISOString()) : "",
     picture: { name: p.name, initials: initials(p.name), favorite: !!p.favorite, src: pjPictureUrl(p), pick: file => pjPicture(p.path, file), say: toast },
     about: a, aboutError: !a && PJ.aboutError, fmt: { size: sizeText, day: shortDay, git: pjGitWords } };
-  return `<span data-pj-detail hidden></span>`;
 }
 // The pictures that couldn't be shown this time, so they aren't asked for again at each drawing.
 const PJ_NO_PICTURE = new Set();
@@ -3973,10 +3964,10 @@ function pjFolderBar(list) {
   if (PJ.folder && !folders.some(([f]) => f === PJ.folder)) PJ.folder = null;   // (its last project was moved out)
   if (PJ.folder === "" && (!loose || !folders.length)) PJ.folder = null;
   if (PJ.tag && !list.some(p => (p.tags || []).includes(PJ.tag))) PJ.tag = "";
-  if (!folders.length && !PJ.tag) return "";
+  if (!folders.length && !PJ.tag) return false;
   PJ.side = { folders: folders.map(([name, count], index) => ({ name, count, index })), all: list.length, loose,
               current: PJ.folder == null ? null : PJ.folder, tag: PJ.tag || "" };
-  return `<div data-pj-side hidden></div>`;
+  return true;
 }
 // Issue #437: a folder renamed (each of its projects moved to the new name), or its projects taken out of it (so it
 // goes), from a right-click on it in the sidebar or on its tile.
@@ -4001,16 +3992,15 @@ const pjSame = (a, b) => String(a).replace(/\\/g, "/").replace(/\/+$/, "").toLow
 function pjUnlisted() {   // (drawn by ui/ProjectUnlisted.svelte, issue #444)
   const listedPaths = (PJ.data.projects || []).map(p => p.path);
   const rest = PJ.reports.filter(r => !listedPaths.some(p => pjSame(p, r.path)));
-  if (!rest.length) return "";
+  if (!rest.length) return [];
   PJ.unlisted = { hiddenLeftOut: !!PJ.hiddenLeftOut, reports: rest.map(r => ({ id: r.id, name: r.name, path: r.path, hay: norm(r.name + " " + r.path),
     used: r.assets.length, updates: r.assets.filter(a => a.update).length, opened: r.updated ? ago(r.updated) : "" })) };
-  return `<span data-pj-unlisted hidden></span>`;
+  return [{ mark: "unlisted" }];
 }
 // A report from a project that isn't in the list.
 function pjReportView() {
   const r = PJ.report;
-  return pjBack() + `<h3 class="pj-h" translate="no">${esc(r.name)}</h3><p class="meta" translate="no">${esc(r.path)}</p>` +
-    `<div class="row"><button class="ghost sm" data-pj="list" data-path="${esc(r.path)}">${esc(tr("Add to the list"))}</button></div>` + pjReport(r);
+  return [pjBack(), { h3: [r.name, true] }, { meta: r.path }, { row: [{ pj: "list", path: r.path, text: tr("Add to the list") }] }, { report: pjReport(r) }];
 }
 // The report showing: a project's, or one from outside the list.
 const pjShownReport = () => PJ.view === "report" ? PJ.report : (PJ.project || {}).report;
@@ -4050,13 +4040,13 @@ function pjProject() {
     packages: pk.map(x => ({ name: x.name, label: x.label, version: x.version, latest: x.latest || "", repo: x.repo || "", own: !!x.own, missing: !!x.missing })) };
   const part = {
     add: () => pjAddList(p.unity, new Set(pk.map(x => x.name))),
-    library: () => pre.length ? `<div class="row"><button class="ghost sm" data-pj="addprod">${esc(tr("Add assets"))}</button>` +
-      `<button class="ghost sm" data-pj="importlist">${esc(tr("Show the list in the project"))}</button></div>` + pjPutInTiles(pre)
-      : pjNothingYet(),   // (issue #283: empty, it reads as the Library does)
-    report: () => pjReport(p.report),
+    library: () => pre.length ? [{ row: [{ pj: "addprod", text: tr("Add assets") }, { pj: "importlist", text: tr("Show the list in the project") }] },
+      { tiles: pjPutInTiles(pre) }]
+      : [{ empty: true }],   // (issue #283: empty, it reads as the Library does: ProjectFrame.svelte)
+    report: () => [{ report: pjReport(p.report) }],
     git: () => pjGitHTML(p) };   // (issues #296 to #299)
   PJ.part = part[PJ.sub] ? part[PJ.sub]() : null;
-  return `<span data-pj-page hidden></span>`;
+  return [{ mark: "page" }];
 }
 // ---- Add packages: a tab of its own (a project's, or New project's), every package from your repositories that works
 // in its Unity, each with a tick and, once ticked, the version to put in (the newest unless you choose another, #160)
@@ -4073,8 +4063,8 @@ async function pjLoadPkgs(unityVersion) {
 // The packages to add to a project, by repository, found by what's typed.
 function pjAddList(unityVersion, have) {
   const k = PJ.pkgs;
-  if (!k || k.for !== pjPkgKey(unityVersion)) { pjLoadPkgs(unityVersion); return `<p class="none">${esc(tr("Reading the packages..."))}</p>`; }
-  if (!k.list.length) return `<p class="none">${esc(tr("No packages yet. Refresh the repositories first (Repositories, Refresh them all)."))}</p>`;
+  if (!k || k.for !== pjPkgKey(unityVersion)) { pjLoadPkgs(unityVersion); return [{ none: tr("Reading the packages...") }]; }
+  if (!k.list.length) return [{ none: tr("No packages yet. Refresh the repositories first (Repositories, Refresh them all).") }];
   const chosen = PJ.pick.size;
   // issue #375: the packages your projects ask for most, first, in a group of their own (each once: not in its
   // repository's group too); not those a project has already, nor VRChat's own that its template gives it
@@ -4099,7 +4089,7 @@ function pjAddList(unityVersion, have) {
     already: have.has(x.name), used: mostNames.has(x.name) ? used.get(x.name) : 0, versions: PJ.vers[x.name] || [], picked: PJ.pick.get(x.name) || "" });
   PJ.add = { find: PJ.pkFind, most: most.map(item), mostGroup: PJ_MOST_GROUP, mostOpen: !PJ.repoShut.has(PJ_MOST_GROUP), chosen,
     groups: [...groups.keys()].sort((a, b) => rank(a) - rank(b) || coll.compare(a, b)).map(r => ({ repo: r, open: !PJ.repoShut.has(r), items: groups.get(r).map(item) })) };
-  return `<span data-pj-add hidden></span>`;
+  return [{ mark: "add" }];
 }
 const PJ_MOST_USED = 8;   // (Add packages' Used most: at most this many, issue #375)
 const PJ_MOST_GROUP = "hoard:used-most";   // (its group's name for folding, as a repository's label never is)
@@ -4111,10 +4101,10 @@ function pjPackagesUsed() {
   for (const p of (PJ.data && PJ.data.projects) || []) for (const n of p.packages || []) used.set(n, (used.get(n) || 0) + 1);
   return used;
 }
-function pjVerPick(name, label) {   // which version of a ticked package, once it's ticked (as ui/ProjectAddList.svelte draws it)
-  const versions = PJ.vers[name] || [], picked = PJ.pick.get(name) || "";
-  return `<select class="pj-pick-ver" data-name="${esc(name)}" aria-label="${esc(tr("Version of {0}", label))}"><option value="">${esc(tr("Newest"))}</option>` +
-    versions.map(v => `<option value="${esc(v.version)}"${v.version === picked ? " selected" : ""} translate="no">${esc(v.version)}${v.pre ? ` (${esc(tr("prerelease"))})` : ""}</option>`).join("") + `</select>`;
+// Which version of a ticked package, once it's ticked: drawn at the end of its row li by ui/ProjectVerPick.svelte (as
+// ui/ProjectAddList.svelte draws it for one ticked before the list was drawn).
+function pjVerPick(li, name) {
+  HoardUI.projects.verPick(li, { name, label: li.querySelector("b").textContent, versions: PJ.vers[name] || [], picked: PJ.pick.get(name) || "" }, tr);
 }
 function pjPkFilter() {   // (a repository with nothing found in it is left out while you look)
   const words = norm(PJ.pkFind).split(/\s+/).filter(Boolean);
@@ -4129,15 +4119,15 @@ async function pjPickChanged(box) {   // a package ticked or not, in place (the 
   const li = box.closest("li"), name = box.value, unityVersion = PJ.view === "addnew" ? PJ.form.unity : PJ.project.unity;
   if (box.checked) {
     PJ.pick.set(name, "");
-    li.insertAdjacentHTML("beforeend", pjVerPick(name, li.querySelector("b").textContent));
+    pjVerPick(li, name);
     if (!PJ.vers[name]) {
       PJ.vers[name] = await pjVersions(name, unityVersion);
-      const sel = li.querySelector(".pj-pick-ver");
-      if (sel && PJ.pick.has(name)) sel.outerHTML = pjVerPick(name, li.querySelector("b").textContent);
+      if (li.querySelector(".pj-pick-ver") && PJ.pick.has(name)) pjVerPick(li, name);
     }
   } else {
     PJ.pick.delete(name);
-    li.querySelector(".pj-pick-ver")?.remove();
+    HoardUI.projects.verPick(li, null);
+    li.querySelector(".pj-pick-ver")?.remove();   // (one the list drew, ticked before it was drawn)
   }
   const n = PJ.pick.size, go = $("[data-pj=addchosen]");
   $("#pjChosen").textContent = tr(n === 1 ? "{0} chosen" : "{0} chosen", n);
@@ -4145,9 +4135,9 @@ async function pjPickChanged(box) {   // a package ticked or not, in place (the 
 }
 function pjAddNew() {   // New project's Add packages
   const f = PJ.form;
-  return `<button class="linkish pj-back" data-pj="backnew">${esc(tr("‹ The new project"))}</button><h3 class="pj-h">${esc(tr("Add packages"))}</h3>` +
-    `<p class="hint">${esc(tr("For Unity {0}. Everything you tick goes into the new project, along with what it needs.", f.unity || "?"))}</p>` +
-    pjAddList(f.unity, new Set(Object.keys(f.packages)));
+  return [{ back: ["backnew", tr("‹ The new project")] }, { h3: [tr("Add packages")] },
+    { hint: tr("For Unity {0}. Everything you tick goes into the new project, along with what it needs.", f.unity || "?") },
+    ...pjAddList(f.unity, new Set(Object.keys(f.packages)))];
 }
 // What Hoard for Unity reported about the project: what it uses, with updates, and its credits list
 const inSet = p => [...new Set(p.assets.filter(a => a.tag_key && (a.status === "yes" || a.status === "partly")).map(a => a.tag_key))];
@@ -4160,15 +4150,15 @@ function pjItemsByKey() {
   for (const a of T.all() || []) if (a.tag_key && !by.has(a.tag_key)) by.set(a.tag_key, a);
   return by;
 }
-// A product's tile in a report: its picture, name and creator, from your library when it's there.
-function pjTile(item, known, below, attrs = "") {
+// A product's tile in Projects (ui/ProjectTiles.svelte): its picture, name and creator, from your library when it's
+// there (it opens it), else what's known of it (its initials in its creator's colour); its store's colour.
+function pjTile(item, known) {
   const name = item ? item.name : known.name || "", creator = item ? item.creator : known.creator || "";
   const fromKey = String(known.tag_key || "").split("/")[0];   // (one not in your library now: its store, from its key)
   const store = String((item || known).store || (STRIPE_STORES.includes(fromKey) ? fromKey : "local")).toLowerCase();
-  const inner = `<span class="art">${item ? T.art(item) : setPlaceholder(name, creator)}${notch(store, [])}</span>` +
-    `<span class="nm-t" translate="no">${esc(name)}</span><span class="cr" translate="no">${esc(creator)}</span>`;   // (as the Library's: #198)
-  return `<div class="slot ext pj-tile ${esc(store)}"${attrs}>` + (item ? `<button class="ext-main" data-pj="showitem" data-id="${esc(T.id(item))}">${inner}</button>`
-    : `<span class="ext-main">${inner}</span>`) + (below ? `<span class="pj-below">${below}</span>` : "") + `</div>`;
+  const named = COLOUR_NAMES[store] ? tr(COLOUR_NAMES[store]) : undefined;   // (as notch's: #251)
+  return { store, id: item ? T.id(item) : null, picture: item ? T.picture(item) : null, hue: hue(creator || name), initials: initials(name),
+           notch: { cls: "notch " + store, s: named, all: named }, name, creator };   // (as the Library's: #198)
 }
 // What went into a project from your library, newest first: a tile for each product, with its files and when beneath
 // (and the folders each added, for a pointer that rests on it). Files you opened stay open when Projects is drawn
@@ -4176,13 +4166,10 @@ function pjTile(item, known, below, attrs = "") {
 function pjPutInTiles(pre) {
   const items = pjItemsByKey(), by = new Map();
   for (const x of pre) { if (!by.has(x.tag_key)) by.set(x.tag_key, []); by.get(x.tag_key).push(x); }
-  return `<div class="grid pj-tiles">${[...by.values()].map(xs => pjTile(items.get(xs[0].tag_key), xs[0],
-    `<details class="pj-files" data-files-of="${esc(xs[0].tag_key)}"${PJ.filesOpen.has(xs[0].tag_key) ? " open" : ""}>` +
-      `<summary>${esc(tr(xs.length === 1 ? "1 package" : "{0} packages", xs.length))}` +
-      `${xs[0].when ? ` · ${esc(ago(xs[0].when))}` : ""}</summary>` +
-    xs.map(x => `<span class="pj-file" translate="no"${(x.added || []).length ? ` title="${esc(tr("Added:") + " " + x.added.join(", "))}"` : ""}>${esc(x.label || x.file)}</span>`).join("") +
-    `</details><button class="ghost sm" data-pj="takeout" data-key="${esc(xs[0].tag_key)}">${esc(tr("Take out..."))}</button>`,   // (#378)
-    ` data-takeout="${esc(xs[0].tag_key)}"`)).join("")}</div>`;
+  return { tiles: [...by.values()].map(xs => ({ ...pjTile(items.get(xs[0].tag_key), xs[0]), takeout: xs[0].tag_key,   // (#378)
+    files: { open: PJ.filesOpen.has(xs[0].tag_key),
+      summary: tr(xs.length === 1 ? "1 package" : "{0} packages", xs.length) + (xs[0].when ? " · " + ago(xs[0].when) : ""),
+      items: xs.map(x => ({ label: x.label || x.file, title: (x.added || []).length ? tr("Added:") + " " + x.added.join(", ") : undefined })) } })) };
 }
 // Issue #378: a product taken out of a project again. What would go is said first: the files Hoard put in for it (from
 // its record of them, so nothing that was in the project before is named), those you changed since kept unless you
@@ -4214,27 +4201,14 @@ async function pjTakeOut(path, key) {
 function pjPickTiles(picks) {
   const items = pjItemsByKey(), by = new Map();
   picks.forEach((x, i) => { if (!by.has(x.key)) by.set(x.key, []); by.get(x.key).push([x, i]); });
-  return `<div class="grid pj-tiles">${[...by].map(([key, xs]) => pjTile(items.get(key), { name: xs[0][0].product || "", tag_key: key },
-    (xs.length > 1
-      ? `<details class="pj-files"><summary>${esc(tr("{0} packages", xs.length))}</summary><span class="pj-chips">` +
-        xs.map(([x, i]) => `<button class="pill" data-pj="unpick" data-i="${i}" title="${esc(tr("Leave out"))}"><span translate="no">${esc(x.label || x.file)}</span><span aria-hidden="true">×</span></button>`).join("") +
-        `</span></details>`
-      : `<span class="pj-file" translate="no">${esc(xs[0][0].label || xs[0][0].file)}</span>`) +
-    `<button class="ghost sm" data-pj="unpickall" data-key="${esc(key)}">${esc(tr("Leave out"))}</button>`)).join("")}</div>`;
+  return { tiles: [...by].map(([key, xs]) => ({ ...pjTile(items.get(key), { name: xs[0][0].product || "", tag_key: key }),
+    picks: { key, summary: tr("{0} packages", xs.length), items: xs.map(([x, i]) => ({ i, label: x.label || x.file })) } })) };
 }
 // What Hoard for Unity found in a project: its products, and the credits to give.
-function pjReport(p) {
-  const used = p.assets.length, style = p.credits.style, items = pjItemsByKey();
-  return `<div class="proj"><h4>${esc(tr("What Hoard for Unity found in it"))}</h4>` +
-    (used ? `<div class="grid pj-tiles">${p.assets.map(a => pjTile(items.get(a.tag_key), a,
-        `<span class="st ${esc(a.status)}">${esc(tr(PROJECT_STATUS[a.status] || ""))}</span>${a.update ? ` <span class="upd">${esc(tr("Update"))}</span>` : ""}`)).join("")}</div>`
-      : `<p class="none">${esc(tr("Nothing from Hoard is in it yet."))}</p>`) +
-    `<h4>${esc(tr("Credits"))}</h4><div class="row"><select data-proj-style aria-label="${esc(tr("Credits style"))}">${Object.entries(CREDIT_STYLES).map(([k, v]) =>
-      `<option value="${k}"${k === style ? " selected" : ""}>${esc(tr(v))}</option>`).join("")}</select>` +
-    `<button class="ghost sm" data-proj="copy">${esc(tr("Copy"))}</button>` +
-    (inSet(p).length ? `<button class="ghost sm" data-proj="set">${esc(tr("Make a set"))}</button>` : "") + `</div>` +
-    `<textarea readonly aria-label="${esc(tr("Credits"))}">${esc(p.credits_text[style])}</textarea>` +
-    `<p class="hint">The same list as <strong>Create Credits List</strong> in Unity, with what you changed there.</p></div>`;
+function pjReport(p) {   // (ui/ProjectReport.svelte)
+  const style = p.credits.style, items = pjItemsByKey();
+  return { tiles: p.assets.map(a => ({ ...pjTile(items.get(a.tag_key), a), used: { status: a.status, text: tr(PROJECT_STATUS[a.status] || ""), update: !!a.update } })),
+           styles: Object.entries(CREDIT_STYLES).map(([k, v]) => [k, tr(v)]), style, set: inSet(p).length > 0, text: p.credits_text[style] };
 }
 // ---- a new project
 function pjNewForm(preset) {
@@ -4259,7 +4233,7 @@ function pjNew() {
     packages: Object.entries(f.packages).map(([n, v]) => ({ name: n, label: n === hoard ? "Hoard for Unity" : n, version: v })),
     picks: !!f.picks.length }];
   PJ.picks = f.picks.length ? pjPickTiles(f.picks) : null;
-  return `<span data-pj-screen hidden></span>`;
+  return [{ mark: "screen" }];
 }
 // Fill and wire the New project form, checking the name as it's typed.
 function pjFillNew() {
@@ -4301,21 +4275,20 @@ async function pjSuggest() {
   }
   const there = $("#pjSuggest");   // (New project may have been drawn again meanwhile)
   if (!found.size || !there) return;
-  there.innerHTML = `<p class="hint">${esc(tr("What you're putting in needs these:"))}</p><div class="pj-chips">` +
-    [...found.values()].map(s => `<button class="chip pj-sugg" data-pj="sugg" data-name="${esc(s.package)}" data-repo="${esc(s.repo || "")}" data-added="${s.repo_added}" translate="no">${esc(s.package)}</button>`).join("") + `</div>`;
+  HoardUI.projects.suggest(there, { found: [...found.values()].map(s => ({ package: s.package, repo: s.repo || "", added: s.repo_added })) }, tr);   // (ui/ProjectSuggest.svelte)
 }
 // ---- repositories, and Unity and folders
 function pjRepos() {   // (drawn by ui/ProjectRepos.svelte, issue #444)
   PJ.screen = ["repos", { tabs: pjTabsModel(), repos: (PJ.data.repos || []).map(r => ({ label: r.label, url: r.url || "", path: r.path || "", error: r.error || "",
     loaded: !!r.loaded, packages: r.packages, builtin: !!r.builtin })) }];
-  return `<span data-pj-screen hidden></span>`;
+  return [{ mark: "screen" }];
 }
 // Projects' settings: the Unity editors found, and where projects and backups go.
 function pjSettings() {   // (drawn by ui/ProjectSettings.svelte, issue #444)
   const d = PJ.data, st = d.settings;
   PJ.screen = ["settings", { tabs: pjTabsModel(), editors: (d.editors || []).map(e => ({ version: e.version, path: e.path })),
     projects: st.projects_folder || "", backups: st.backups_folder || "", prerelease: !!st.prerelease }];
-  return `<span data-pj-screen hidden></span>`;
+  return [{ mark: "screen" }];
 }
 // ---- backups (vpm/backup.py): every project backup, which are old (past the newest few of a project, and older
 // than some days), and the room left on their drive, to delete the old ones or move them to a drive with more room
@@ -4356,7 +4329,7 @@ try {   // (which levels you show is kept, in this browser)
 // Projects' log, found by words and by level.
 function pjLogs() {   // (drawn by ui/ProjectLogs.svelte, issue #444; its rows by pjLogRows)
   PJ.screen = ["logs", { tabs: pjTabsModel(), levels: PJ_LEVELS.map(([key, label]) => ({ key, label, on: PJLOG.levels.has(key) })), follow: !!PJLOG.follow }];
-  return `<span data-pj-screen hidden></span>`;
+  return [{ mark: "screen" }];
 }
 // The log's search box and its levels' ticks.
 function pjLogWire() {
@@ -4371,16 +4344,16 @@ function pjLogWire() {
   pjLogRows(true);
   pjLogPoll();
 }
-// One line of the log.
-const pjLogRow = e => `<tr class="lv-${e.level}"><td class="t">${esc(new Date(e.time).toLocaleString(document.documentElement.lang || undefined))}</td>` +
-  `<td class="lv">${esc(tr(PJ_LEVEL_NAMES[e.level] || "Info"))}</td><td class="m" translate="no">${esc(e.message)}</td></tr>`;
+// One line of the log, as ui/ProjectLogRows.svelte draws it.
+const pjLogRow = e => ({ level: e.level, time: new Date(e.time).toLocaleString(document.documentElement.lang || undefined),
+                         levelName: tr(PJ_LEVEL_NAMES[e.level] || "Info"), message: e.message });
 // Draw the log's lines that match (scrolled to the end when asked).
 function pjLogRows(toEnd = false) {
   const rows = $("#pjLogRows"), box = $("#pjLogBox");
   if (!rows) return;
   const words = norm(PJLOG.find).split(/\s+/).filter(Boolean);
   const shown = PJLOG.entries.filter(e => PJLOG.levels.has(e.level) && words.every(w => norm(e.message).includes(w)));
-  rows.innerHTML = shown.map(pjLogRow).join("");
+  HoardUI.projects.logRows(rows, { rows: shown.map(pjLogRow) });
   const none = $("#pjLogNone");
   none.hidden = shown.length > 0;
   none.textContent = tr(PJLOG.entries.length ? "Nothing in the log matches." : "Nothing has been logged since Hoard started.");
@@ -4411,7 +4384,7 @@ async function pjLogPoll() {   // while Logs is open: what's new, every second o
 // The project backups: how much room they take, and deleting or moving them.
 function pjBackups() {   // (drawn by ui/ProjectBackups.svelte, issue #444)
   const k = PJ.backups;
-  if (!k) return pjTabs() + `<p class="none">${esc(tr("Reading your backups..."))}</p>`;
+  if (!k) return [pjTabs(), { none: tr("Reading your backups...") }];
   const room = k.room || {};
   // One backup, as its row shows it.
   const row = b => ({ project: b.project, path: b.path, when: whenDone(b.when), size: sizeText(b.size), old: !!b.old });
@@ -4421,7 +4394,7 @@ function pjBackups() {   // (drawn by ui/ProjectBackups.svelte, issue #444)
     days: Object.entries(PJ_DAYS).map(([d, label]) => [Number(d), tr(label)]), day: k.days,
     oldCount: k.old_count || 0, oldSize: k.old_count ? sizeText(k.old_size) : "",
     backups: (k.backups || []).map(row), moved: (k.moved || []).map(row), movedTo: k.moved_to || "" }];
-  return `<span data-pj-screen hidden></span>`;
+  return [{ mark: "screen" }];
 }
 // Delete the backups chosen, once you say so.
 async function pjBackupsDelete(paths) {
@@ -4517,9 +4490,6 @@ async function pjProductContents(key) {
 }
 // A project's From your library, with nothing put in from Hoard yet: as the Library reads with nothing to show (issue #283),
 // a heading in the middle, what goes there, and Add assets.
-const pjNothingYet = () => `<div class="empty pj-empty"><h2>${esc(tr("Nothing from your library in it yet"))}</h2>` +
-  `<p>${esc(tr("Add assets you've downloaded, and Hoard puts them in the project, with the packages they need."))}</p>` +
-  `<button class="primary" data-pj="addprod">${esc(tr("Add assets"))}</button></div>`;
 // ---- Add assets (a project's From your library, and New project's; issue #282): the Downloads page, in
 // Select mode for that project, with nothing to do there but Add to project or Cancel. What's chosen goes in as Put in a
 // project... puts it; both go back to the project. From the Library page it's Downloads that opens (sessionStorage
@@ -4813,7 +4783,7 @@ function pjGitHTML(p) {
   const g = PJG.for === p.path ? PJG.data : null;
   if (!g) pjGitLoad(p.path);
   PJ.git = pjGitModel(g);
-  return `<span data-pj-git hidden></span>`;
+  return [{ mark: "git" }];
 }
 // Source control's model: what's read of the project's Git (null: not yet), with what's chosen, open and typed here.
 function pjGitModel(g) {
