@@ -837,11 +837,46 @@ def check_access(handler, key: str | None, in_address: bool = False) -> bool:
     return bool(key and given) and hmac.compare_digest(given.encode("utf-8", "surrogateescape"), key.encode("utf-8"))
 
 
-WIN_RESERVED = {"CON", "PRN", "AUX", "NUL", *(f"COM{i}" for i in range(1, 10)), *(f"LPT{i}" for i in range(1, 10))}
+WIN_RESERVED = {"CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$",
+                *(f"COM{i}" for i in (*range(1, 10), "\u00b9", "\u00b2", "\u00b3")),
+                *(f"LPT{i}" for i in (*range(1, 10), "\u00b9", "\u00b2", "\u00b3"))}   # (¹ ² ³ are reserved too)
+
+# Most file systems take a name of at most 255 bytes (ext4, APFS: in UTF-8) or 255 characters (NTFS: in UTF-16).
+# A name is kept 10 shorter, so the ".part-info" a download keeps beside it while it's under way fits too.
+NAME_ROOM = 245
+NAME_IN_UTF16 = os.name == "nt"
+
+
+def name_size(s: str) -> int:
+    """How long a name is as this system's file systems count it: UTF-16 code units on Windows, UTF-8 bytes
+    elsewhere (where a Japanese or Korean character takes 3)."""
+    return len(s.encode("utf-16-le")) // 2 if NAME_IN_UTF16 else len(s.encode("utf-8"))
+
+
+def _reserved(s: str) -> bool:
+    """Is s a name Windows keeps for a device (CON, NUL.txt, "CON .txt": Windows ignores the space)?"""
+    return s.split(".")[0].rstrip(" ").upper() in WIN_RESERVED
+
+
+def _shorten(s: str, maxlen: int) -> str:
+    """s cut to at most maxlen characters and NAME_ROOM in name_size, keeping a short extension."""
+    def cut(text: str, chars: int, room: int) -> str:
+        """text's first chars characters, without as many more from its end as it takes to fit room in name_size."""
+        text = text[:chars]
+        while text and name_size(text) > room:
+            text = text[:-1]
+        return text.rstrip(" .")
+    if len(s) <= maxlen and name_size(s) <= NAME_ROOM:
+        return s   # (every name that fits stays as it was: a name already downloaded is found again by it)
+    stem, dot, ext = s.rpartition(".")
+    if dot and stem and 0 < len(ext) <= 16:
+        return cut(stem, maxlen - len(ext) - 1, NAME_ROOM - name_size(ext) - 1) + "." + ext
+    return cut(s, maxlen, NAME_ROOM)
 
 
 def safe_name(value, maxlen: int = 80) -> str:
-    """Make a string safe as a single Windows/Linux path component."""
+    """Make a string safe as a single Windows/Linux path component: no more than maxlen characters, and short
+    enough for the file system however many bytes its characters take."""
     s = unicodedata.normalize("NFC", str(value or ""))
     # Invisible formatting characters go entirely: a right-to-left override could make "photo\u202egpj.exe"
     # show as "photoexe.jpg". Control characters and characters Windows forbids become "_".
@@ -850,14 +885,11 @@ def safe_name(value, maxlen: int = 80) -> str:
     s = re.sub(r"\s+", " ", s).strip().strip(".").strip()
     if not s:
         s = "_"
-    if s.split(".")[0].upper() in WIN_RESERVED:
+    if _reserved(s):
         s = "_" + s
-    if len(s) > maxlen:
-        stem, dot, ext = s.rpartition(".")
-        if dot and stem and 0 < len(ext) <= 16:
-            s = stem[: maxlen - len(ext) - 1].rstrip(" .") + "." + ext
-        else:
-            s = s[:maxlen].rstrip(" .")
+    s = _shorten(s, maxlen)
+    if _reserved(s):   # shortening can leave one ("CON something.txt" cut to "CON.txt")
+        s = _shorten("_" + s, maxlen)
     return s
 
 

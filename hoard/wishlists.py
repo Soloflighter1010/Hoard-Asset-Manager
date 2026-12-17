@@ -43,13 +43,35 @@ def wanted(cfg: dict, name: str) -> bool:
 
 # ----------------------------------------------------------------------------- prices
 
-_AMOUNT = r"\d[\d,]*(?:\.\d+)?"
-_SYMBOLS = {"$": "USD", "€": "EUR", "£": "GBP", "¥": "JPY", "￥": "JPY", "₩": "KRW"}
+# an amount as a store shows it: "1,000", "15.00", "1.234,56", "12,50", or grouped with spaces ("1 000"; a no-break
+# or thin space is a space by the time it's read)
+_AMOUNT = r"\d{1,3}(?: \d{3}(?!\d))+(?:[.,]\d+)?|\d[\d,.]*\d|\d"
+_SYMBOLS = {"$": "USD", "€": "EUR", "£": "GBP", "¥": "JPY", "￥": "JPY", "₩": "KRW",
+            "US$": "USD", "CA$": "CAD", "A$": "AUD", "AU$": "AUD", "NZ$": "NZD", "HK$": "HKD", "R$": "BRL", "MX$": "MXN"}
+_PREFIX = r"(?<![A-Za-z])(US\$|CA\$|AU\$|A\$|NZ\$|HK\$|R\$|MX\$)|([$€£¥￥₩])"
+# codes read in lower case too ("12.99 usd"); any three capitals count, as they always have
+_CODES = ("USD EUR GBP JPY KRW CAD AUD NZD HKD BRL MXN CNY TWD SGD CHF SEK NOK DKK PLN CZK HUF INR RUB THB PHP IDR "
+          "MYR ZAR TRY ILS AED SAR CLP COP ARS PEN VND UAH RON BGN").split()
+
+
+def _number(digits: str) -> float:
+    """An amount's digits as a number: when both "," and "." appear the last is the decimal point; a lone "," with
+    one or two digits after it is one too ("12,50"), and otherwise "," "." and spaces group thousands."""
+    s = digits.replace(" ", "")
+    if "," in s and "." in s:
+        point = "," if s.rfind(",") > s.rfind(".") else "."
+        s = s.replace("." if point == "," else ",", "").replace(",", ".")
+    elif "," in s:
+        s = s.replace(",", ".") if s.count(",") == 1 and re.search(r",\d{1,2}$", s) else s.replace(",", "")
+    elif s.count(".") > 1:
+        s = s.replace(".", "")
+    return float(s)
 
 
 def parse_price(text) -> dict | None:
-    """A price as a store shows it ("1,000 JPY", "15.00 - 50.00 USD", "$22.46+", "¥1,000", "Free"), as
-    {"text", "amount", "currency"}: amount is the lowest it's sold for. None when there's no price in it."""
+    """A price as a store shows it ("1,000 JPY", "15.00 - 50.00 USD", "$22.46+", "¥1,000", "€12,50", "CA$15",
+    "12,50 €", "Free"), as {"text", "amount", "currency"}: amount is the lowest it's sold for. None when there's no
+    price in it."""
     if not isinstance(text, str):
         return None
     t = re.sub(r"\s+", " ", text).strip()[:60]
@@ -57,16 +79,29 @@ def parse_price(text) -> dict | None:
         return None
     if re.fullmatch(r"(?i)free|無料|0", t):
         return {"text": t, "amount": 0.0, "currency": ""}
-    m = re.search(rf"({_AMOUNT})\s*(?:-\s*{_AMOUNT}\s*)?([A-Z]{{3}})\b", t) or re.search(rf"({_AMOUNT})\s*(円)", t)
-    if m:
-        currency = "JPY" if m.group(2) == "円" else m.group(2)
+    code = r"\s*(?:-\s*(?:{a})\s*)?({c})\b"
+    found = None
+    # in this order, so a price read before is read the same: a code in capitals, 円, a symbol before the amount,
+    # a code in lower case, then a symbol after the amount
+    for pattern, which in ((rf"({_AMOUNT})" + code.format(a=_AMOUNT, c="[A-Z]{3}"), "code"),
+                           (rf"({_AMOUNT})\s*(円)", "code"),
+                           (rf"(?:{_PREFIX})\s*({_AMOUNT})", "before"),
+                           (rf"({_AMOUNT})" + code.format(a=_AMOUNT, c="(?i:" + "|".join(_CODES) + ")"), "code"),
+                           (rf"({_AMOUNT})\s*([$€£¥￥₩])", "after")):
+        m = re.search(pattern, t)
+        if m:
+            found = which
+            break
+    if not m:
+        return None
+    if found == "before":
+        digits, currency = m.group(3), _SYMBOLS[m.group(1) or m.group(2)]
+    elif found == "after":
+        digits, currency = m.group(1), _SYMBOLS[m.group(2)]
     else:
-        m = re.search(rf"([$€£¥￥₩])\s*({_AMOUNT})", t)
-        if not m:
-            return None
-        currency, m = _SYMBOLS[m.group(1)], re.match(r"(.*)", m.group(2))
+        digits, currency = m.group(1), "JPY" if m.group(2) == "円" else m.group(2).upper()
     try:
-        amount = float(m.group(1).replace(",", ""))
+        amount = _number(digits)
     except ValueError:
         return None
     return {"text": t, "amount": amount, "currency": currency}
