@@ -3180,5 +3180,8 @@
  "Where downloaded files are saved, as the stores sent them. To change one, make an editable copy (in its details in Downloads).": "ダウンロードしたファイルを、ストアから届いたままに保存する場所です。変えたいときは、編集用のコピーを作ってください(ダウンロードでその詳細から)。",
  "Hoard keeps the files there as the stores sent them, and can replace one that was changed. To change a texture or anything else, open the product in Downloads and choose <0>Make an editable copy</0>.": "Hoardはそこにあるファイルをストアから届いたままに保ち、変更されたファイルを置き換えることがあります。テクスチャなどを変えたいときは、ダウンロードで商品を開いて<0>編集用のコピーを作る</0>を選んでください。",
  "Apprise, which sends Hoard's news to Discord, Telegram, email and more, isn't part of this copy of Hoard. The Hoard app comes with it. Running Hoard from its source? Run Setup.bat (on Windows) or setup.sh again in Hoard's folder to install it.": "Appriseは、Hoardのお知らせをDiscord、Telegram、メールなどに送るツールですが、このHoardには入っていません。Hoardのアプリには含まれています。ソースからHoardを動かしている場合は、HoardのフォルダーでSetup.bat(Windows)またはsetup.shをもう一度実行するとインストールされます。",
- "Automatic ({0})": "自動({0})"
+ "Automatic ({0})": "自動({0})",
+ "{0} downloads take up {1}.": "{0}件のダウンロードが{1}を使っています。",
+ "None found so far. Some files haven't been checked yet.": "今のところ見つかっていません。まだ確認していないファイルがあります。",
+ "No copies found so far": "今のところ2つあるファイルは見つかっていません"
 }

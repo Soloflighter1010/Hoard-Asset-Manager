@@ -3180,5 +3180,8 @@
  "Where downloaded files are saved, as the stores sent them. To change one, make an editable copy (in its details in Downloads).": "다운로드한 파일을 스토어에서 받은 그대로 저장하는 곳이에요. 바꾸려면 편집용 사본을 만드세요(다운로드에서 그 상세 정보에서).",
  "Hoard keeps the files there as the stores sent them, and can replace one that was changed. To change a texture or anything else, open the product in Downloads and choose <0>Make an editable copy</0>.": "Hoard는 거기 있는 파일을 스토어에서 받은 그대로 두고, 바뀐 파일을 대체할 수 있어요. 텍스처 같은 것을 바꾸려면 다운로드에서 상품을 열고 <0>편집용 사본 만들기</0>를 고르세요.",
  "Apprise, which sends Hoard's news to Discord, Telegram, email and more, isn't part of this copy of Hoard. The Hoard app comes with it. Running Hoard from its source? Run Setup.bat (on Windows) or setup.sh again in Hoard's folder to install it.": "Apprise는 Hoard 소식을 Discord, Telegram, 이메일 등으로 보내는 도구인데, 이 Hoard에는 들어 있지 않아요. Hoard 앱에는 들어 있어요. 소스에서 Hoard를 실행한다면 Hoard 폴더에서 Setup.bat(Windows) 또는 setup.sh를 다시 실행해 설치하세요.",
- "Automatic ({0})": "자동({0})"
+ "Automatic ({0})": "자동({0})",
+ "{0} downloads take up {1}.": "다운로드 {0}개가 {1}을(를) 차지해요.",
+ "None found so far. Some files haven't been checked yet.": "아직 찾은 게 없어요. 아직 확인하지 않은 파일이 있어요.",
+ "No copies found so far": "아직 두 번 저장된 파일을 찾지 못했어요"
 }
