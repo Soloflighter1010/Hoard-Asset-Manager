@@ -250,7 +250,8 @@ function applyUi(ui) {   // once, when the page first has its data
   if (tile && typeof setZoom === "function") setZoom(tile);
   if (typeof applyStack === "function") applyStack(UI.stack);   // the Library draws itself next
   applyFeatures();   // (the parts of Hoard turned off in Settings, Features: issue #422)
-  state.sort = sortFrom(new URLSearchParams(location.hash.slice(1)).get("sort"), SORTS);   // the sort last chosen
+  const hash = new URLSearchParams(location.hash.slice(1));   // the sort last chosen (Disk space's is its own: downloads.js)
+  state.sort = sortFrom(hash.get("view") === "space" ? "" : hash.get("sort"), SORTS);
 }
 
 /* How often the page looks at what's running (issue #476): often while a task runs or waits, so one that ends shows

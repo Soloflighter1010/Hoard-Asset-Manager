@@ -18,7 +18,7 @@ from .browser import (Blocked, LEGACY_PROFILE, PageLoadError, ProfileBusy, Signi
 from .safety import store_link
 from . import kept_pages
 from .tags import tag_key
-from .setup import browser_problem, install_browser, own_browser_installed, stop_install
+from .setup import browser_problem, install_browser, install_reason, own_browser_installed, stop_install
 from .common import Cancelled, NotLoggedIn, Progress, capture_log, set_lane, stoppable
 from . import diagnostics
 from .config import feature_on, payhip_shops
@@ -705,7 +705,7 @@ class Jobs:
         self.stop.clear()
         self._forced = False   # (a Force stop that came as the last job ended isn't this one's)
         self.state.update(error=None, partial=None, log=[], report=None, diagnostic=None, scheduled=scheduled, message="",
-                          transfer=None,
+                          transfer=None, reason=None,
                           job_id=self._current["id"], job_label=self._current["label"])
         if task == "download":
             target = lambda s: self._download(s, only, keys, items=items, chosen=spec.get("chosen"))  # noqa: E731
@@ -951,7 +951,8 @@ class Jobs:
                 return
             why = str(e)[:1].upper() + str(e)[1:]
             print(why, flush=True)
-            self._set(message=why, error=why, diagnostic=diagnostics.record_note(
+            # (and the installer's own words for it, for the setup assistant to show beside it: T-SETUP-1)
+            self._set(message=why, error=why, reason=install_reason(lines), diagnostic=diagnostics.record_note(
                 area="browser-install", task="install-browser", message=why))
             return
         self._set(message="Hoard's browser is installed.")

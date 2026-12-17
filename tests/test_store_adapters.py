@@ -190,6 +190,53 @@ class Contract(IsolatedTestCase):
                     adapters()["booth"].read_library(None, {}, lambda message: None)
 
 
+def run_page_function(page: str, name: str, cases: list) -> list:
+    """Run one of a page's own functions (top-level in hoard/web/<page>, written `function name(...) {...}`) on each
+    case's arguments in Node, with tr() filling in {0} and ago() saying the time as it is, and give back what each
+    returned. Skips when Node.js isn't installed."""
+    import re
+    import shutil
+    import subprocess
+    node = shutil.which("node")
+    if not node:
+        raise unittest.SkipTest("needs Node.js")
+    js = (Path(__file__).resolve().parent.parent / "hoard" / "web" / page).read_text("utf-8")
+    fn = re.search(r"^function " + name + r"\(.*?^}\n", js, re.S | re.M).group(0)
+    script = ("const tr = (s, ...v) => s.replace(/\\{(\\d)\\}/g, (_, n) => v[n]);\nconst ago = iso => `ago(${iso})`;\n"
+              "const sizeText = n => `${n} B`;\n" + fn + "\nconst cases = " + json.dumps(cases) +
+              f";\nprocess.stdout.write(JSON.stringify(cases.map(c => {name}(...c))));")
+    return json.loads(subprocess.run([node, "-e", script], capture_output=True, text=True, check=True).stdout)
+
+
+class WhatStoresSays(IsolatedTestCase):
+    """Stores and Downloads say one thing about a read or a check, not two that disagree (a tester saw "refreshed 34
+    minutes ago" beside "No successful read recorded yet.", and "Asset updates 0" beside "Not checked yet")."""
+
+    def test_a_stores_read_note_agrees_with_its_row(self):
+        fine = {"operations": {"library": {"last_success": "2026-12-16T10:00:00+00:00", "problem": ""}}}
+        failed = {"operations": {"library": {"last_success": "2026-12-16T10:00:00+00:00", "problem": "layout"}}}
+        never = {"operations": {"library": {"last_success": "", "problem": "network"}}}
+        refreshed = {"updated": "2026-12-17T09:00:00+00:00", "source": "refresh"}
+        imported = {"updated": "2026-12-17T09:00:00+00:00", "source": "import"}
+        got = run_page_function("library.js", "storeReadNote", [
+            [refreshed, {}],                           # read before store health was kept: the row says it all
+            [refreshed, fine],                         # all well: the row says when, so nothing more
+            [{}, {}],                                  # never read: the row says "Not refreshed yet"
+            [refreshed, never],                        # a failure now: the library's own read counts
+            [{"updated": "2026-12-15T09:00:00+00:00", "source": "refresh"}, failed],   # the later of the two
+            [imported, never],                         # an import isn't a read
+        ])
+        self.assertEqual(got, ["", "", "", "Last read successfully: ago(2026-12-17T09:00:00+00:00)",
+                               "Last read successfully: ago(2026-12-16T10:00:00+00:00)",
+                               "No successful read recorded yet."])
+
+    def test_asset_updates_has_no_count_until_updates_are_checked(self):
+        got = run_page_function("downloads.js", "viewCount", [
+            ["updates", 0, False, 0], ["updates", 0, True, 0], ["updates", 3, True, 0], ["downloads", 5, False, 0],
+            ["space", 9, False, 2048]])
+        self.assertEqual(got, ["", 0, 3, 5, "2048 B"])
+
+
 @unittest.skipUnless(BROWSER, "needs Playwright's Chromium")
 class Recordings(IsolatedTestCase):
     def test_each_library_recording_still_reads(self):

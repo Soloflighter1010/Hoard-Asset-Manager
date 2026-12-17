@@ -217,7 +217,7 @@ def product_page_link(link) -> tuple[str, str]:
                           or store == "payhip" and "/b/" in path
                           or store == "itch" and len(path) > 1)
     if not is_product:
-        raise LinkError("not a product's page on Booth, Gumroad, Jinxxy, Payhip or itch.io")
+        raise LinkError("not a product's page on Booth, Gumroad, Payhip or itch.io")   # (Jinxxy's are never read: stores/policy.py)
     return store, url
 
 
