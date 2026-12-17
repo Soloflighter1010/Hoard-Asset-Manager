@@ -1103,6 +1103,8 @@
  "There are no folders {0}.": "{0} 폴더가 없어요.",
  "There are no files in that folder.": "그 폴더에 파일이 없어요.",
  "None of those files could be read.": "어느 파일도 읽지 못했어요.",
+ "There isn't room to copy {0} into Hoard's Local folder, so nothing was added. Make some room on that drive, then add it again.": "{0}을(를) Hoard의 로컬 폴더에 복사할 공간이 없어서 아무것도 추가하지 않았어요. 그 드라이브의 공간을 확보한 다음 다시 추가하세요.",
+ "{0} couldn't be copied ({1}), so nothing was added.": "{0}을(를) 복사하지 못해서({1}) 아무것도 추가하지 않았어요.",
  "That isn't in Local any more.": "그것은 이제 로컬에 없어요.",
  "Only things listed where they are can be rescanned. A copy in Hoard only changes when you add it again.": "다시 검사할 수 있는 것은 있는 곳 그대로 목록에 넣은 것뿐이에요. Hoard 안의 사본은 다시 추가할 때만 바뀌어요.",
  "Its folder isn't there any more: {0}": "폴더가 이제 없어요: {0}",

@@ -1103,6 +1103,8 @@
  "There are no folders {0}.": "{0}フォルダーはありません。",
  "There are no files in that folder.": "そのフォルダーにはファイルがありません。",
  "None of those files could be read.": "どのファイルも読み込めませんでした。",
+ "There isn't room to copy {0} into Hoard's Local folder, so nothing was added. Make some room on that drive, then add it again.": "{0}をHoardのローカルフォルダーにコピーする空きがないため、何も追加しませんでした。そのドライブの空きを増やしてから、もう一度追加してください。",
+ "{0} couldn't be copied ({1}), so nothing was added.": "{0}をコピーできなかったため({1})、何も追加しませんでした。",
  "That isn't in Local any more.": "それはもうローカルにありません。",
  "Only things listed where they are can be rescanned. A copy in Hoard only changes when you add it again.": "再スキャンできるのは、その場所のまま一覧に入れたものだけです。Hoard内のコピーは、もう一度追加したときにだけ変わります。",
  "Its folder isn't there any more: {0}": "フォルダーがもうありません:{0}",
