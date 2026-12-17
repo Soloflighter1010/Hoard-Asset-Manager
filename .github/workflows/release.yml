@@ -30,8 +30,12 @@ name: Release
 # Windows' programs, libraries and setup are signed with Azure Artifact Signing (Trusted Signing) when the repository
 # has it set up (the AZURE_SIGNING_* variables and the AZURE_* secrets of the release-signing environment; see the
 # wiki's Releasing page); elsewhere, such as a fork, the build is unsigned. Azure is signed in to with GitHub's OIDC
-# token, so no password or key is stored here, and only the Windows build, in the release-signing environment, can
+# token, so no password or key is stored here, and only Windows' signing jobs, in the release-signing environment, can
 # ask Azure to sign. The Macs' aren't signed (see the wiki).
+#
+# Building and signing are separate jobs: the builds run every build tool, crate and package with no Azure sign-in,
+# no OIDC token, no updates' key and no way to change the release, and pass their files on as artifacts; the signing
+# jobs (sign-windows-programs and sign) run only GitHub's and Azure's actions and the Tauri CLI's signer.
 #
 # Every action is pinned to an exact commit (the version tag is in the comment), so a changed or
 # compromised tag upstream can't alter what runs here. Update them deliberately. Python's packages and Nuitka are
@@ -144,9 +148,12 @@ jobs:
               --title "$TITLE" --prerelease="$PRERELEASE" --notes-file dist/RELEASE_NOTES.md --verify-tag --draft
           fi
 
-  # Hoard for each system: the server compiled by Nuitka and checked with its self-test, the window built by Tauri with
-  # the server in its resources, then its installer; on Windows each program and library signed first (and the
-  # installer after), then each file the updater installs signed for it, and everything added to the release.
+  # Hoard for each system, built with no way to sign anything: the server compiled by Nuitka and checked with its
+  # self-test, the window built by Tauri with the server in its resources, then (but on Windows) its installer. These
+  # jobs run every build tool, crate and package, so they hold no Azure sign-in, no OIDC token, no updates' key and
+  # can't change the release: their files go on as artifacts, and the jobs after them sign and publish.
+  # Windows' installer is made from programs already signed, so Windows goes build, sign-windows-programs,
+  # bundle-windows, then sign; the other systems go build, then sign.
   # Linux's is build-linux, below: the same steps, on their own so the Flatpak can start as soon as its .deb is there.
   # Nothing is cached from earlier builds: every release is compiled from scratch.
   build:
@@ -159,25 +166,22 @@ jobs:
           - { os: macos-15, name: macos-apple-silicon, bundles: "app,dmg" }
           - { os: macos-15-intel, name: macos-intel, bundles: "app,dmg" }
     runs-on: ${{ matrix.os }}
-    environment: ${{ matrix.name == 'windows-x86_64' && 'release-signing' || '' }}
     permissions: &build-permissions
-      contents: write        # add the files to the release
-      id-token: write        # sign the build provenance, and sign in to Azure to sign the programs
-      attestations: write   # store the provenance with the repository
+      contents: read
     env: &build-env
-      TAG: ${{ inputs.tag || github.ref_name }}
-      # (not SIGN: linuxdeploy's AppImage plugin reads that, and signs the AppImage with GPG if it's set to anything)
-      SIGN_WINDOWS: ${{ matrix.name == 'windows-x86_64' && vars.AZURE_SIGNING_ACCOUNT != '' }}
-      SIGN_UPDATES: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
+      # (Windows' installer is made in bundle-windows, from the programs once they're signed)
+      BUNDLE: ${{ matrix.name != 'windows-x86_64' }}
     defaults: &build-defaults
       run:
         shell: bash
     steps: &build-steps
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - &checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.tag || github.ref }}
           persist-credentials: false
-      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+      - &setup-python
+        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
         with:
           python-version: "3.12"
 
@@ -197,6 +201,121 @@ jobs:
       - name: Check the server has everything it needs
         run: build/nuitka/server/hoard-server self-test
 
+      - &tauri-cli
+        name: The Tauri CLI (its lockfile's, every file hash-checked)
+        working-directory: shell
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
+      - &rust-and-version
+        name: Rust, and Hoard's version as Tauri takes it
+        working-directory: shell
+        run: |
+          rustup toolchain install stable --profile minimal --no-self-update
+          numbers=$(python -c "import re; v=open('../hoard/__init__.py').read(); print('.'.join(re.findall(r'\d+', re.search(r'__version__ = \"([^\"]+)\"', v).group(1))[:3]))")
+          echo "NUMBERS=$numbers" >> "$GITHUB_ENV"
+
+      - name: Build the window (Hoard, with the server in its resources)
+        working-directory: shell
+        run: |
+          npx tauri build --no-bundle --config "{\"version\": \"$NUMBERS\"}"
+
+      - name: Keep Windows' programs, to be signed before its installer is made from them
+        if: env.BUNDLE != 'true'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: programs-${{ matrix.name }}
+          path: |
+            build/nuitka/server/
+            shell/target/release/Hoard.exe
+          include-hidden-files: true
+          retention-days: 3
+          if-no-files-found: error
+
+      - &make-installer
+        name: Make the installer
+        if: env.BUNDLE == 'true'
+        working-directory: shell
+        env:   # (Linux: linuxdeploy's strip can't read newer libraries, and its tools run unpacked, without FUSE)
+          NO_STRIP: "true"
+          APPIMAGE_EXTRACT_AND_RUN: "1"
+        run: |
+          npx tauri bundle --verbose --bundles ${{ matrix.bundles }} --config "{\"version\": \"$NUMBERS\"}"
+
+      - &name-files
+        name: Name the files, and list their checksums
+        if: env.BUNDLE == 'true'
+        run: |
+          version=$(sed -n 's/^__version__ = "\(.*\)"/\1/p' hoard/__init__.py)
+          mkdir -p dist
+          b=shell/target/release/bundle
+          case "${{ matrix.name }}" in
+            windows-x86_64) cp $b/nsis/*-setup.exe "dist/Hoard-$version-windows-setup.exe" ;;
+            macos-*)        cp $b/dmg/*.dmg "dist/Hoard-$version-${{ matrix.name }}.dmg"
+                            # (what the updater installs on a Mac: the app itself, replaced where it is)
+                            tar -C $b/macos -czf "dist/Hoard-$version-${{ matrix.name }}.app.tar.gz" Hoard.app ;;
+            linux-x86_64)   cp $b/appimage/*.AppImage "dist/Hoard-$version-linux-x86_64.AppImage"
+                            cp $b/deb/*.deb "dist/Hoard-$version-linux-amd64.deb" ;;
+          esac
+          cd dist
+          python -c "import hashlib, pathlib; print(''.join(f'{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.name}\n' for p in sorted(pathlib.Path('.').iterdir()) if p.is_file()), end='')" > "SHA256SUMS-${{ matrix.name }}.txt"
+          cat "SHA256SUMS-${{ matrix.name }}.txt"
+          ls -la
+
+      - &keep-files
+        name: Keep the files, for signing and the release
+        if: env.BUNDLE == 'true'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: built-${{ matrix.name }}
+          path: dist/
+          retention-days: 3
+          if-no-files-found: error
+
+      - name: Keep the .deb, for the Flatpak
+        if: matrix.name == 'linux-x86_64'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: hoard-deb
+          path: dist/*.deb
+          retention-days: 3
+          if-no-files-found: error
+
+  # Linux's build: build's steps (the same, by their anchor), on their own so the Flatpak needs only this one, not
+  # Windows' or the Macs', which take longer. Named as build's are.
+  build-linux:
+    name: build (${{ matrix.os }}, ${{ matrix.name }}, ${{ matrix.bundles }})
+    needs: release
+    strategy:
+      matrix:
+        include:
+          - { os: ubuntu-22.04, name: linux-x86_64, bundles: "appimage,deb" }   # (22.04: the AppImage runs on older systems too)
+    runs-on: ${{ matrix.os }}
+    permissions: *build-permissions
+    env: *build-env
+    defaults: *build-defaults
+    steps: *build-steps
+
+  # Windows' server, its libraries and Hoard.exe, signed with Azure Artifact Signing before the installer is made from
+  # them (issue #327: Defender took an early build, whose libraries weren't, for a trojan). Only where Azure signing is
+  # set up; elsewhere, such as a fork, they go on unsigned. This job runs nothing but GitHub's artifact actions and
+  # Azure's: no build tool, crate or package.
+  sign-windows-programs:
+    needs: build
+    runs-on: windows-latest
+    environment: release-signing
+    permissions:
+      contents: read
+      id-token: write        # sign in to Azure to sign the programs
+    env:
+      SIGN_WINDOWS: ${{ vars.AZURE_SIGNING_ACCOUNT != '' }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: programs-windows-x86_64
+
       - name: Sign in to Azure, to sign the programs
         if: env.SIGN_WINDOWS == 'true'
         uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
@@ -205,8 +324,6 @@ jobs:
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
 
-      # Issue #327: Windows Defender took experiment 2 for a trojan. Its server folder held hoard-server.exe, signed,
-      # beside a great many libraries Nuitka compiled (.dll, .pyd) that weren't: every one of those is signed now too.
       # Libraries already signed by whoever made them (Python's, Microsoft's) are left as they are.
       - name: List the server's programs and libraries that aren't signed yet
         if: env.SIGN_WINDOWS == 'true'
@@ -242,18 +359,6 @@ jobs:
           exclude-azure-developer-cli-credential: true
           exclude-interactive-browser-credential: true
 
-      - name: The Tauri CLI (its lockfile's, every file hash-checked)
-        working-directory: shell
-        run: npm ci --ignore-scripts --no-audit --no-fund
-
-      - name: Build the window (Hoard, with the server in its resources)
-        working-directory: shell
-        run: |
-          rustup toolchain install stable --profile minimal --no-self-update
-          numbers=$(python -c "import re; v=open('../hoard/__init__.py').read(); print('.'.join(re.findall(r'\d+', re.search(r'__version__ = \"([^\"]+)\"', v).group(1))[:3]))")
-          echo "NUMBERS=$numbers" >> "$GITHUB_ENV"
-          npx tauri build --no-bundle --config "{\"version\": \"$numbers\"}"
-
       - name: Sign Hoard.exe
         if: env.SIGN_WINDOWS == 'true'
         uses: azure/artifact-signing-action@c7ab2a863ab5f9a846ddb8265964877ef296ee82 # v2.0.0
@@ -275,31 +380,101 @@ jobs:
           exclude-azure-developer-cli-credential: true
           exclude-interactive-browser-credential: true
 
-      - name: Make the installer
-        working-directory: shell
-        env:   # (Linux: linuxdeploy's strip can't read newer libraries, and its tools run unpacked, without FUSE)
-          NO_STRIP: "true"
-          APPIMAGE_EXTRACT_AND_RUN: "1"
-        run: |
-          npx tauri bundle --verbose --bundles ${{ matrix.bundles }} --config "{\"version\": \"$NUMBERS\"}"
+      - name: Keep the programs, signed
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: signed-programs-windows-x86_64
+          path: |
+            build/nuitka/server/
+            shell/target/release/Hoard.exe
+          include-hidden-files: true
+          retention-days: 3
+          if-no-files-found: error
 
-      - name: Name the files, and list their checksums
-        run: |
-          version=$(sed -n 's/^__version__ = "\(.*\)"/\1/p' hoard/__init__.py)
-          mkdir -p dist
-          b=shell/target/release/bundle
-          case "${{ matrix.name }}" in
-            windows-x86_64) cp $b/nsis/*-setup.exe "dist/Hoard-$version-windows-setup.exe" ;;
-            macos-*)        cp $b/dmg/*.dmg "dist/Hoard-$version-${{ matrix.name }}.dmg"
-                            # (what the updater installs on a Mac: the app itself, replaced where it is)
-                            tar -C $b/macos -czf "dist/Hoard-$version-${{ matrix.name }}.app.tar.gz" Hoard.app ;;
-            linux-x86_64)   cp $b/appimage/*.AppImage "dist/Hoard-$version-linux-x86_64.AppImage"
-                            cp $b/deb/*.deb "dist/Hoard-$version-linux-amd64.deb" ;;
-          esac
-          cd dist
-          python -c "import hashlib, pathlib; print(''.join(f'{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.name}\n' for p in sorted(pathlib.Path('.').iterdir()) if p.is_file()), end='')" > "SHA256SUMS-${{ matrix.name }}.txt"
-          cat "SHA256SUMS-${{ matrix.name }}.txt"
-          ls -la
+  # Windows' installer, made from the signed programs, with no way to sign anything (as build): sign signs it.
+  bundle-windows:
+    needs: sign-windows-programs
+    strategy:
+      matrix:
+        include:
+          - { os: windows-latest, name: windows-x86_64, bundles: nsis }
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+    env:
+      BUNDLE: "true"
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - *checkout
+      - *setup-python
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: signed-programs-windows-x86_64
+      - *tauri-cli
+      - *rust-and-version
+      - *make-installer
+      - *name-files
+      - *keep-files
+      - name: Keep the programs as the installer was made from them, for sign to check their signatures
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: bundled-programs-windows-x86_64
+          path: |
+            build/nuitka/server/
+            shell/target/release/Hoard.exe
+          include-hidden-files: true
+          retention-days: 3
+          if-no-files-found: error
+
+  # Each system's files, signed and added to the release: on Windows the installer signed with Azure (in the
+  # release-signing environment) and every signature checked as Windows sees it, then on every system each file the
+  # updater installs signed with the updates' key, once it's final. This job runs nothing but GitHub's and Azure's
+  # actions and the Tauri CLI from its lockfile (for its signer): no build tool, crate or other package.
+  sign:
+    needs: [build, build-linux, bundle-windows]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, name: windows-x86_64 }
+          - { os: ubuntu-latest, name: macos-apple-silicon }
+          - { os: ubuntu-latest, name: macos-intel }
+          - { os: ubuntu-latest, name: linux-x86_64 }
+    runs-on: ${{ matrix.os }}
+    environment: ${{ matrix.name == 'windows-x86_64' && 'release-signing' || '' }}
+    permissions:
+      contents: write        # add the files to the release
+      id-token: write        # sign the build provenance, and sign in to Azure to sign the installer
+      attestations: write   # store the provenance with the repository
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+      # (never SIGN, in any job: linuxdeploy's AppImage plugin reads that, and signs the AppImage with GPG if it's set)
+      SIGN_WINDOWS: ${{ matrix.name == 'windows-x86_64' && vars.AZURE_SIGNING_ACCOUNT != '' }}
+      SIGN_UPDATES: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - *checkout
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: built-${{ matrix.name }}
+          path: dist
+      - name: Windows' programs as its installer was made from them, to check their signatures
+        if: matrix.name == 'windows-x86_64'
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: bundled-programs-windows-x86_64
+
+      - name: Sign in to Azure, to sign the installer
+        if: env.SIGN_WINDOWS == 'true'
+        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
 
       - name: Sign the installer
         if: env.SIGN_WINDOWS == 'true'
@@ -344,6 +519,11 @@ jobs:
           Get-ChildItem dist\*.exe | ForEach-Object {
             "{0}  {1}" -f (Get-FileHash $_ -Algorithm SHA256).Hash.ToLower(), $_.Name } | Set-Content dist\SHA256SUMS-windows-x86_64.txt
 
+      - name: The Tauri CLI, for its signer (its lockfile's, every file hash-checked)
+        if: env.SIGN_UPDATES == 'true'
+        working-directory: shell
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
       # Each file the updater installs, signed once it's final (Windows' after Authenticode, which changes it), and
       # its part of Hoard-update.json: what Tauri's updater looks up for this system, the file's address and signature
       - name: Sign the updates
@@ -379,15 +559,6 @@ jobs:
           retention-days: 3
           if-no-files-found: error
 
-      - name: Keep the .deb, for the Flatpak
-        if: matrix.name == 'linux-x86_64'
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
-        with:
-          name: hoard-deb
-          path: dist/*.deb
-          retention-days: 3
-          if-no-files-found: error
-
       - name: Sign build provenance
         if: ${{ !github.event.repository.private }}
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
@@ -398,21 +569,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release upload "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --clobber
-
-  # Linux's build: build's steps (the same, by their anchor), on their own so the Flatpak needs only this one, not
-  # Windows' or the Macs', which take longer. Named as build's are.
-  build-linux:
-    name: build (${{ matrix.os }}, ${{ matrix.name }}, ${{ matrix.bundles }})
-    needs: release
-    strategy:
-      matrix:
-        include:
-          - { os: ubuntu-22.04, name: linux-x86_64, bundles: "appimage,deb" }   # (22.04: the AppImage runs on older systems too)
-    runs-on: ${{ matrix.os }}
-    permissions: *build-permissions
-    env: *build-env
-    defaults: *build-defaults
-    steps: *build-steps
 
 
   # The Flatpak (shell/flatpak): the .deb's files on the GNOME runtime, as a bundle. Its build checks every library the
@@ -475,7 +631,7 @@ jobs:
   # Hoard-update.json, from each system's part: what Hoard's window updates from (Tauri's updater's own format).
   # Only when the updates' key is there; without it, the window doesn't update itself, and Hoard says where to go.
   update-manifest:
-    needs: [build, build-linux]
+    needs: [build, build-linux, sign]
     runs-on: ubuntu-latest
     permissions:
       contents: write        # add it to the release
@@ -510,7 +666,7 @@ jobs:
   # made it, so the fix can be released with the same tag by running the workflow again. Not when VirusTotal is what
   # stopped it (that draft waits for a person to check the report, below), nor with "keep its draft" ticked.
   clean-up:
-    needs: [release, build, build-linux, flatpak, flatpak-release, update-manifest]
+    needs: [release, build, build-linux, sign-windows-programs, bundle-windows, sign, flatpak, flatpak-release, update-manifest]
     if: ${{ failure() && !inputs.keep_draft }}
     runs-on: ubuntu-latest
     permissions:
@@ -544,7 +700,7 @@ jobs:
   # has checked the reports, and only with the flags its notes showed them. Needs the VT_API_KEY repository secret
   # (a free VirusTotal account's API key).
   virustotal:
-    needs: [release, build, build-linux, flatpak-release, update-manifest]
+    needs: [release, build, build-linux, sign-windows-programs, bundle-windows, sign, flatpak-release, update-manifest]
     if: ${{ !failure() && !cancelled() }}   # after the builds, or with none (publishing anyway)
     runs-on: ubuntu-latest
     timeout-minutes: 60      # the scans are waited for up to 40 minutes (VT_WAIT_MINUTES); never GitHub's 6 hours
@@ -612,7 +768,7 @@ jobs:
 
   # Last: publishing makes the release immutable, so it waits until every file is attached and scanned.
   publish:
-    needs: [release, build, build-linux, flatpak-release, update-manifest, virustotal]
+    needs: [release, build, build-linux, sign-windows-programs, bundle-windows, sign, flatpak-release, update-manifest, virustotal]
     if: ${{ !failure() && !cancelled() }}   # the builds and the scan passed (or, publishing anyway, the scan)
     runs-on: ubuntu-latest
     permissions:

@@ -85,6 +85,17 @@ h1 {
   margin: 0.25rem 0;
 }
 
+/* What Hoard for Unity is, what it needs and how to add it, above the listing's address. */
+.gettingStarted {
+  width: 100%;
+  max-width: 90%;
+  line-height: 1.5;
+}
+
+.gettingStarted a {
+  color: var(--accent-foreground-rest);
+}
+
 .searchBlock {
   margin-top: 1rem;
   width: 100%;

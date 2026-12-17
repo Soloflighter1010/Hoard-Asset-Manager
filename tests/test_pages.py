@@ -17,6 +17,7 @@ import threading
 import time
 import unittest
 from tests.isolation import IsolatedTestCase
+from tests.installed import needs
 from hoard import storage
 from unittest import mock
 import zlib
@@ -1209,6 +1210,7 @@ class AccessKey(IsolatedTestCase):
         again.close()
 
 
+@needs("playwright")
 class DiskSpace(IsolatedTestCase):
     """Downloads, Disk space: the biggest downloads first, the same file kept twice (from the integrity check's
     fingerprints), what no Unity project uses, and Select to archive or delete several."""
@@ -1353,6 +1355,7 @@ class DiskSpace(IsolatedTestCase):
         page.close()
 
 
+@needs("playwright")
 class StackingAcrossStores(IsolatedTestCase):
     """One product bought on two stores is one tile, in the Library and in Downloads: by the same name and creator,
     or, from one shop under two names, by the same name and a picture that looks the same, though each store saved
@@ -1600,6 +1603,7 @@ class StackingAcrossStores(IsolatedTestCase):
         page.close()
 
 
+@needs("playwright")
 class Delights(IsolatedTestCase):
     """The logo glows and shakes while an update to Hoard is waiting, and opens Updates when chosen; and a few
     things for people to find."""

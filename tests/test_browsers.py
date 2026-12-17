@@ -20,6 +20,7 @@ from pathlib import Path
 from unittest import mock
 
 from tests.isolation import IsolatedTestCase
+from tests.installed import needs
 
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO))
@@ -410,6 +411,7 @@ class ForceStop(IsolatedTestCase):
                 pass
         self.addCleanup(kill)
 
+    @needs("playwright")
     def test_a_browser_still_starting(self):
         never = self.process("exec sleep 300")   # never answers Playwright: it waits for its first tab
         cfg = {**config.load_config(), "browser_channel": "custom", "browser_path": str(never),

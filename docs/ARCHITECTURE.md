@@ -67,10 +67,10 @@ shell/                 the apps, from 5.2.0 beta 6: Hoard's window, a Tauri app 
                        flatpak/ (the Flatpak, built from the .deb); README.md says how it's built and updated
 scripts/build_nuitka.py   compiles the server (packaging/hoard_shell.py) into build/nuitka/server/ for the window
 scripts/update_manifest.py   makes Hoard-update.json, what the window updates from
-packaging/             the icons, the Flatpak's .desktop and metainfo; and how Hoard 5.1 was built: hoard.spec
-                       (PyInstaller), hoard.iss (Inno Setup), flatpak/'s old manifest. release.yml builds the apps;
-                       check.yml builds them for every change
-requirements-nuitka.txt   Nuitka, hash-locked (requirements-app/-mac/-flatpak.in/.txt: Hoard 5.1's apps)
+packaging/             the icons, the Flatpak's .desktop and metainfo, and the server's entry point for Nuitka
+                       (hoard_shell.py). release.yml builds the apps; check.yml builds them for every change.
+                       Hoard 5.1's build files (PyInstaller, Inno Setup, the old Flatpak) are in tag v5.2.0-beta.5
+requirements-nuitka.txt   Nuitka, hash-locked (requirements-app/-mac.in/.txt: what Hoard 5.1's apps shipped)
 scripts/build_vpm.py   builds Hoard for Unity's release files: the .zip, a .unitypackage and package.json
 Packages/soloflighter.hoard/  Hoard for Unity (a VPM package, editor-only). Editor/Core is plain C# with no
                        Unity references (catalog, seal, .unitypackage GUIDs), tested by tests/test_unity.py
@@ -641,12 +641,10 @@ and once a day after that (`Updates.check_in_background`, a daemon thread); the 
 `update.json`. `check_for_updates` is on for new installs (5.1.0); a settings file that already says `false` keeps
 it off. A copy that can't install an update gets `how` in `/api/update` (`updater.how_to_update`): the
 Mac app's `.pkg` for its chip, the Flatpak's `.flatpak` (`paths.in_flatpak`), or the releases page.
-`POST /api/update/install` works only in the installed Windows app (an `unins*.exe` beside
-`Hoard.exe`) and never during a job: it downloads `Hoard-Setup-<version>.exe` into `updates/`, requires its SHA-256
-to match the release's `SHA256SUMS-windows.txt` and the asset's `digest` (when GitHub lists one) and its size to
-match, then quits. `app.run_app` runs the installer only after the server has stopped and the instance lock is
-released, re-checking the hash first, with `/SILENT /SP- /NORESTART /RELAUNCH=1`; `hoard.iss` opens Hoard again
-when it sees `/RELAUNCH=1`. The next start deletes installers for its own version or older.
+`POST /api/update/install` works only in the Tauri and Nuitka build, when its window can update (it has the
+updates' key, and isn't the Flatpak), and never during a job: the window downloads the file the release's
+`Hoard-update.json` lists for this system, checks its signature against `shell/updater.pub`, and installs it once
+Hoard has quit. Each start deletes any installer Hoard 5.1's own updater left in `updates/`.
 
 ## Conventions
 

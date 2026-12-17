@@ -14,6 +14,7 @@ from pathlib import Path
 from unittest import mock
 
 from tests.isolation import IsolatedTestCase
+from tests.installed import needs
 from hoard import config, library, server, sets, storage
 from hoard.tags import tag_key
 
@@ -215,6 +216,7 @@ class InHoard(IsolatedTestCase):
             self.assertGreater(edit.bounding_box()["width"], 360, "marking: as large as before")
             browser.close()
 
+    @needs("playwright")
     def test_marked_shown_and_changed_by_keyboard(self):
         sets.SetStore().change({"action": "marks", "id": self.sid, "photo": PHOTO, "marks": [[HAIR, 250, 750]]})
         with mock.patch.object(server, "fetch_picture", lambda url, referer, hosts=None: (PNG, "image/png")), sync_playwright() as pw:

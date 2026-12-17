@@ -14,6 +14,7 @@ from unittest import mock
 from hoard import links, sets, wishlists
 from hoard.stores.policy import retired_url
 from tests.isolation import IsolatedTestCase
+from tests.installed import needs
 
 SET = {"name": "Fox outfit", "items": ["booth:1"],
        "products": {"booth:1": {"store": "booth", "id": "1", "name": "Rusk", "creator": "Kitsu",
@@ -236,6 +237,7 @@ class Page(IsolatedTestCase):
         self.addCleanup(self.srv.server_close)
         self.addCleanup(self.srv.shutdown)
 
+    @needs("playwright")
     def test_each_link_in_the_page(self):
         from playwright.sync_api import sync_playwright
         made = sets.SetStore().change({"action": "create", "name": "Want", "items": [], "kind": "wishlist"})["made"]
@@ -380,6 +382,7 @@ class Website(IsolatedTestCase):
         page.goto("https://hoard.furryup.link/set.html#" + code_)
         page.locator("#setView").wait_for()
 
+    @needs("playwright")
     def test_open_in_hoard(self):
         import random
         import string
