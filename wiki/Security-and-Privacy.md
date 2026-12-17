@@ -61,8 +61,8 @@ is in [PRIVACY.md](https://github.com/Soloflighter1010/Hoard-Asset-Manager/blob/
   The addresses hold those services' tokens, so they're kept as API keys are: Windows encrypts them with your
   account, macOS keeps them in your Keychain, Linux in your keyring. What's sent says how many (3 new products, a
   task done), never a product's name.
-- **Updates are checked before they run.** Hoard only runs an installer whose SHA-256 matches both the
-  release's `SHA256SUMS-windows.txt` and the checksum GitHub lists for the file.
+- **Updates are checked before they're installed.** Hoard's window only installs an update whose signature matches
+  the key built into it, which only Hoard's release workflow can sign with.
 - **It works offline** for everything except refreshing, signing in and downloading.
 - **Hoard doesn't use AI,** and your data never goes to one. (It was largely written with an AI assistant: see
   [AI-DISCLOSURE.md](https://github.com/Soloflighter1010/Hoard-Asset-Manager/blob/main/AI-DISCLOSURE.md).)

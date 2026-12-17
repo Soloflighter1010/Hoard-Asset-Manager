@@ -176,15 +176,15 @@ once.
 
 `requirements.txt` (what Hoard runs on) is locked with hashes, made from `requirements.in` by the `uv pip compile`
 command at its top; `requirements-nuitka.txt` pins Nuitka, which compiles the server, by its hash. The window's Rust crates
-are locked by `shell/Cargo.lock`, and the Tauri command line by `shell/package-lock.json`. (`requirements-app.txt`,
-`requirements-mac.txt` and `requirements-flatpak.txt`, with `packaging/hoard.spec` and `packaging/hoard.iss`, built
-Hoard 5.1 and the 5.2.0 betas before beta 6.)
+are locked by `shell/Cargo.lock`, and the Tauri command line by `shell/package-lock.json`. (`requirements-app.txt`
+and `requirements-mac.txt` are what Hoard 5.1 and the 5.2.0 betas before beta 6 shipped; the files that built them,
+such as `packaging/hoard.spec` and `packaging/hoard.iss`, are in the tag `v5.2.0-beta.5`.)
 
 ### Flathub
 
 `shell/flatpak/io.github.soloflighter1010.Hoard.yml` builds the Flatpak from the release's .deb. Before Flathub
 would take it, it needs to build from source (Flathub builds offline, from pinned sources), as
-`packaging/flatpak/io.github.soloflighter1010.Hoard.yml` did for the Hoard before.
+`packaging/flatpak/io.github.soloflighter1010.Hoard.yml` did for the Hoard before (in the tag `v5.2.0-beta.5`).
 
 ## Hoard for Unity
 
