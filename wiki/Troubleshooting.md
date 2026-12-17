@@ -110,7 +110,10 @@ Service turned on, or KWallet. Install and unlock one, then sign in again. See [
 Signing in to a store downloads Hoard's browser first when it needs to (about 150 MB, once). Anything else that
 needs it: open **Settings**, choose **Set up Hoard again**, and choose **Install Hoard's browser**. If
 the message names a browser you chose in **Settings**, choose another there instead. On Linux, if the browser
-still won't start: `.venv/bin/python -m playwright install-deps chromium` in Hoard's folder (from source).
+still won't start, it may be missing libraries it needs, such as libnss3 and libgbm1. With the AppImage or the .deb,
+install them with your system's package manager, or install Google Chrome, Microsoft Edge or Brave (whose packages
+bring them in) and choose it in **Settings**. From source, run `.venv/bin/python -m playwright install-deps
+chromium` in Hoard's folder.
 
 ## Stores
 

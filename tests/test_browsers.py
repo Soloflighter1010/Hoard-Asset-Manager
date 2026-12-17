@@ -246,6 +246,26 @@ class SettingsAndSetup(IsolatedTestCase):
         self.assertEqual(st["found"], ["msedge", "vivaldi"])
         self.assertEqual(st["names"], {"msedge": "Microsoft Edge", "vivaldi": "Vivaldi"})
 
+    def test_the_linux_hint_fits_how_hoard_was_installed(self):
+        """T-SETUP-2: the AppImage and the .deb carry their own Python, so `python -m playwright install-deps` isn't
+        something their users can run: they're told which libraries, or a browser that brings them. Only from source
+        is it the command; the Flatpak's come with its runtime."""
+        from hoard import paths, shell
+        cfg = {**self.cfg, "browser_channel": "chromium"}
+        cases = {"source": (False, False), "app": (True, False), "flatpak": (True, True)}
+        notes = {}
+        for kind, (built, flatpak) in cases.items():
+            with mock.patch.object(setup, "channel_installed", lambda channel, cfg=None: False), \
+                    mock.patch.object(setup, "own_browser_installed", lambda: False), \
+                    mock.patch.object(setup.sys, "platform", "linux"), mock.patch.object(shell, "BUILD", built), \
+                    mock.patch.object(paths, "in_flatpak", lambda: flatpak):
+                notes[kind] = setup.browser_status(cfg)["note"]
+        self.assertIn(".venv/bin/python -m playwright install-deps chromium", notes["source"])
+        self.assertNotIn("install-deps", notes["app"])
+        self.assertIn("libnss3", notes["app"])
+        self.assertIn("Google Chrome", notes["app"])
+        self.assertEqual(notes["flatpak"], "")
+
 
 class SignInsKeepTheirBrowser(IsolatedTestCase):
     """A store's sign-in is a browser's own folder, and another browser can't always use it: Hoard reads and signs

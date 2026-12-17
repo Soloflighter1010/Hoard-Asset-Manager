@@ -16,14 +16,15 @@ shows around it for a moment instead).
    **Store colours** (**Easier to tell apart (colour blindness)**), **More space between letters, words and lines**,
    **Reduce motion** and **Pause animated pictures**. Each shows as you choose it, for the rest of setup too, and
    it's saved at once; they're all in [Settings](Settings) later, under **Appearance** and **Accessibility**.
-3. **Choose a style** (5.0). **Standard** (Hoard as it has always looked), **Treasure** (big pictures, each in a
+3. **Choose a style** (5.0). **Standard** (tiles with a picture of each product, and its store's colour along the bottom), **Treasure** (big pictures, each in a
    frame of its store's colour) or **Workbench** (close-set lists and tables). Each shows as you choose it, and it's
    saved at once; change it later in [Settings](Settings), under **Appearance**.
 4. **Welcome to Hoard.** What's about to happen. Hoard runs only on your computer and never sees your
    passwords.
 5. **The browser Hoard signs in with.** Hoard reads your stores through a browser it controls, kept apart from
    the one you browse with: Microsoft Edge on Windows, and Hoard's own browser elsewhere (or on Windows without
-   Edge). If that isn't installed yet, **Install Hoard's browser** downloads it (about 150 MB, once).
+   Edge). If that isn't installed yet, **Install Hoard's browser** downloads it (about 150 MB, once). If the
+   download fails, the step says so, with the download's own words for why, and **Try again** starts it again.
 6. **Which stores have you bought from?** Booth, Gumroad, Payhip and itch.io (from 5.2.1, not Jinxxy, which
    Hoard no longer reaches: see [Jinxxy](Stores#jinxxy)). Tick the ones you use
    (the first time, only stores you already have items from are ticked). Hoard only shows and

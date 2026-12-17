@@ -156,8 +156,8 @@ the field. The title bar says **Saved**.
 
     In a theme whose accent is close to a store's colour, that store's colour shifts a little, so the two aren't
     mistaken for each other. **Store colours** (below) still apply in every theme.
-  - **Style** (5.0): how Hoard lays everything out, apart from its colours. **Standard** is Hoard as it has always
-    looked: tiles with their store's colour along the bottom. **Treasure** shows bigger pictures, each in a frame of
+  - **Style** (5.0): how Hoard lays everything out, apart from its colours. **Standard** has tiles with a picture of
+    each product, and its store's colour along the bottom. **Treasure** shows bigger pictures, each in a frame of
     its store's colour with the store's name on it, with round buttons and tabs, and a product's details with its
     picture large and a row of what it is. **Workbench** makes the Library, Downloads and sets close-set lists (a
     small picture, the name and creator, the store, whether it's downloaded or what's in it, and when it came), in

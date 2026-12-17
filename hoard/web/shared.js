@@ -534,7 +534,7 @@ function fillThemes() {
   for (const r of document.querySelectorAll('input[name="setMode"]')) r.checked = r.value === d.mode;
 }
 // Styles (Settings, Appearance; issue #159): how the pages are laid out (web/looks.css), each with a small picture
-const STYLES = [["standard", "Standard", "Hoard as it has always looked: tiles with their store's colour along the bottom."],
+const STYLES = [["standard", "Standard", "Tiles with a picture of each product, and its store's colour along the bottom."],
                 ["treasure", "Treasure", "Big pictures, each in a frame of its store's colour, and round buttons."],
                 ["workbench", "Workbench", "Close-set lists and tables, in your computer's own font: more at a glance."]];
 // A small picture of a style's tiles, for its choice in Settings.

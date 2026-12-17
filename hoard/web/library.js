@@ -897,7 +897,8 @@ const storeLabel = s => s === "Itch" ? "itch.io" : s;
 /* ---------- closing Hoard while it's working: stop it first, carry on in the background, or close at once */
 /* ---------- the setup assistant: on first start, and from Settings (Set up Hoard) */
 const SETUP = { step: 0, st: null, timer: null, busy: false, watching: false, firstRun: false, picked: false,
-  kono: "" };   // kono: a KonoAsset data folder to bring in once the stores are read (issue #305)
+  kono: "", installFailed: null };   // kono: a KonoAsset data folder to bring in once the stores are read (issue #305);
+                                     // installFailed: the browser download's failure, {error, reason}, shown on its step
 // Which stores the stores step ticks. The first time, only the ones you already have items from (all of them used to
 // be ticked, so someone who'd never used Payhip was asked for Payhip shops); after that, the ones you chose.
 function setupPicked(st, s) {
@@ -923,7 +924,7 @@ async function setupStatus() {
 async function openSetup() {
   try { await setupStatus(); } catch (e) { toast("Hoard isn't running. Open it again."); return; }
   closeSettings(); openStores(false); openTagPanel(false);
-  SETUP.step = 0; SETUP.picked = false; SETUP.features = null;
+  SETUP.step = 0; SETUP.picked = false; SETUP.features = null; SETUP.installFailed = null;
   try {   // back after choosing a language (the page comes again in it): on to the next step
     const at = setupSteps().indexOf(sessionStorage.getItem("hoard-setup-step"));
     if (at > 0) SETUP.step = at;
@@ -994,11 +995,13 @@ const SETUP_VIEWS = {
     // A language to choose, in its own words.
     const choice = (v, label, own) => `<label><input type="radio" name="setupLang" value="${v}"${now === v ? " checked" : ""}>` +
       `<span>${own ? `<strong translate="no" lang="${v}">${label}</strong>` : `<strong>${label}</strong>`}</span></label>`;
+    // (Match my computer says what it does, and which language that is now: shown as only the name, beside the
+    // same name as a choice of its own, it read as English twice, T-SETUP-4)
     return `<h2 id="setupTitle">Choose your language</h2>
     <p class="muted" translate="no"><span lang="en">Choose your language</span> · <span lang="ja">言語を選んでください</span> · <span lang="ko">언어를 선택하세요</span></p>
     <div class="closepick langpick">
       <label><input type="radio" name="setupLang" value="system"${now === "system" ? " checked" : ""}><span><strong>Match my computer</strong>
-        <span class="muted" translate="no">${esc(here)}</span></span></label>
+        <span class="muted" translate="no">${esc(tr("Follows your computer's language. Now: {0}", here))}</span></span></label>
       ${choice("en", "English", true)}${choice("ja", "日本語", true)}${choice("ko", "한국어", true)}
     </div>
     <p class="muted">The Japanese and Korean translations were made with AI help, so some wording may be off. <a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=translation.yml" target="_blank" rel="noopener noreferrer">Tell us what reads wrong</a>.</p>
@@ -1038,7 +1041,10 @@ const SETUP_VIEWS = {
     <p>Hoard reads your stores through a browser it controls, kept apart from the one you browse with.</p>
     ${setupBrowserPick(st)}
     <div class="status${st.browser.ready ? " ok" : ""}">${esc(st.browser.name)} ${st.browser.ready ? "is ready." : "isn't installed yet."}</div>
-    ${!st.browser.ready && st.browser.can_install ? `<button class="primary" id="installBrowser">Install Hoard's browser</button>
+    ${!st.browser.ready && SETUP.installFailed ? `<div class="setup-failed" role="alert"><p><strong>Hoard's browser didn't install.</strong></p>
+      <p>${esc(SETUP.installFailed.error)}</p>
+      ${SETUP.installFailed.reason ? `<p class="muted">What the download said: <code translate="no">${esc(SETUP.installFailed.reason)}</code></p>` : ""}</div>` : ""}
+    ${!st.browser.ready && st.browser.can_install ? `<button class="primary" id="installBrowser">${SETUP.installFailed ? "Try again" : "Install Hoard's browser"}</button>
       <span class="muted">About 150 MB, downloaded once.</span><div class="progress" id="installProgress" aria-live="polite"></div>` : ""}
     ${st.browser.note ? `<p class="muted">${esc(st.browser.note)}</p>` : ""}`,
   stores: st => `<h2 id="setupTitle">Which stores have you bought from?</h2>
@@ -1172,8 +1178,15 @@ const SETUP_WIRES = {
       const r = await apiPost("/api/setup/browser");
       if (!r.ok) { toast(r.data.error || "The browser didn't start installing."); return; }
       b.disabled = true;
-      pollSetup(st => { if (st.browser.ready) toast("Hoard's browser is installed."); else toast((st.job && (st.job.error || st.job.message)) || "The browser didn't install."); renderSetup(); },
-                job => { const p = $("#installProgress"); if (p) p.textContent = job.message || ""; });
+      SETUP.installFailed = null;
+      // A download that fails stays on the step, with Hoard's explanation and the installer's own words for it, until
+      // it's tried again (T-SETUP-1: a toast behind the assistant was all there was, and the reason was only in the log).
+      pollSetup(st => {
+        const job = st.job || {};
+        if (st.browser.ready) toast("Hoard's browser is installed.");
+        else SETUP.installFailed = { error: job.error || job.message || "The browser didn't install.", reason: job.error ? job.reason || "" : "" };
+        renderSetup();
+      }, job => { const p = $("#installProgress"); if (p) p.textContent = job.message || ""; });
     });
   },
   signin: () => {
