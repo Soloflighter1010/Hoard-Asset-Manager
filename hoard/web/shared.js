@@ -2446,8 +2446,15 @@ function showBrowserInUse() {   // what the chosen browser really is on this com
     : tr("Hoard signs in with {0}.", browserName(used));
 }
 // Offer Brave, Vivaldi and Opera where they're installed (or chosen), and put the chosen browser and its program in.
+// Automatic, in the list of browsers, named for the one it is on this computer (used: what each choice starts here):
+// "Automatic (Microsoft Edge on Windows)" read wrong where it's Hoard's own browser, beside "Hoard signs in with
+// Hoard's own browser." under it. "" when that isn't known.
+function automaticBrowser(used) {
+  return BROWSER_NAMES[used[""]] ? tr("Automatic ({0})", tr(BROWSER_NAMES[used[""]])) : "";
+}
 function fillBrowser() {
-  const used = SETTINGS.browsers || {};
+  const used = SETTINGS.browsers || {}, auto = $('#setBrowser option[value=""]');
+  if (auto && automaticBrowser(used)) auto.textContent = automaticBrowser(used);
   for (const c of FOUND_BROWSERS) {
     const o = $(`#setBrowser option[value="${c}"]`);
     if (o) o.hidden = used[c] !== c && SETTINGS.browser_channel !== c;
@@ -2959,7 +2966,7 @@ let APPRISE_REPLACING = "";   // the id of the address being changed (the builde
 function fillApprise() {
   const a = SETTINGS.apprise || {}, chosen = new Set(a.events || []), list = a.addresses || [];
   for (const b of document.querySelectorAll("[data-apprise-event]")) b.checked = chosen.has(b.dataset.appriseEvent);
-  $("#appriseKept").textContent = !a.available ? tr("Apprise isn't installed. Run Setup again to install it.")
+  $("#appriseKept").textContent = !a.available ? tr("Apprise, which sends Hoard's news to Discord, Telegram, email and more, isn't part of this copy of Hoard. The Hoard app comes with it. Running Hoard from its source? Run Setup.bat (on Windows) or setup.sh again in Hoard's folder to install it.")
     : list.length ? tr(list.length === 1 ? "1 address is kept." : "{0} addresses are kept.", list.length)
     : tr("No addresses yet, so nothing is sent.");
   $("#appriseList").innerHTML = list.map(x => `<li data-apprise-id="${esc(x.id)}"><b>${esc(tr(x.service))}</b>` +

@@ -53,6 +53,13 @@ URL = re.compile(r"[a-z][a-z0-9+.-]{0,30}://[^\s]+", re.I)
 TITLE = "Hoard"
 
 
+# What Settings says when Apprise isn't there (a copy of Hoard run from its source, before Setup has run again): what
+# Apprise is for, and what to do, in plain words ("Run Setup again" read as Settings' own Set up Hoard again).
+NOT_INSTALLED = ("Apprise, which sends Hoard's news to Discord, Telegram, email and more, isn't part of this copy of "
+                 "Hoard. The Hoard app comes with it. Running Hoard from its source? Run Setup.bat (on Windows) or "
+                 "setup.sh again in Hoard's folder to install it.")
+
+
 def available() -> bool:
     """Is Apprise installed? (Hoard's apps include it; a source install has it once Setup has run again.)"""
     return importlib.util.find_spec("apprise") is not None

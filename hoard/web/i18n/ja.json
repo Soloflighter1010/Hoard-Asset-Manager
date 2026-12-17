@@ -2203,7 +2203,7 @@
  "Tasks that finish or fail": "タスクが終わったときや失敗したとき",
  "The routine check, when it's done": "定期チェックが終わったとき",
  "Other news: a new version of Hoard, files the check of my downloads found changed or missing": "そのほかのお知らせ:Hoardの新しいバージョン、ダウンロードのチェックで変わったファイルや見つからないファイルが見つかったとき",
- "Apprise isn't installed. Run Setup again to install it.": "Appriseがインストールされていません。もう一度セットアップを実行してインストールしてください。",
+ "Apprise, which sends Hoard's news to Discord, Telegram, email and more, isn't part of this copy of Hoard. The Hoard app comes with it. Running Hoard from its source? Run Setup.bat (on Windows) or setup.sh again in Hoard's folder to install it.": "Appriseは、Hoardのお知らせをDiscord、Telegram、メールなどに送るツールですが、このHoardには入っていません。Hoardのアプリには含まれています。ソースからHoardを動かしている場合は、HoardのフォルダーでSetup.bat(Windows)またはsetup.shをもう一度実行するとインストールされます。",
  "No addresses yet, so nothing is sent.": "アドレスはまだありません。何も送りません。",
  "Sending a test...": "テストを送っています...",
  "Sent. Check that it arrived.": "送りました。届いたか確かめてください。",
@@ -3172,5 +3172,6 @@
  "Cities after dark, in neon light.": "ネオンに照らされた夜の街。",
  "The seasons of the year, each with its Seasonal Secrets.": "一年の季節。それぞれにシーズンの秘密があります。",
  "Redline": "レッドライン",
- "A city on the night shift: red type and lines on blue-black, cyan for what you can press, and cut corners.": "夜勤の街:青みがかった黒に赤い文字と線、押せるものはシアン、切り落とした角。"
+ "A city on the night shift: red type and lines on blue-black, cyan for what you can press, and cut corners.": "夜勤の街:青みがかった黒に赤い文字と線、押せるものはシアン、切り落とした角。",
+ "Automatic ({0})": "自動({0})"
 }

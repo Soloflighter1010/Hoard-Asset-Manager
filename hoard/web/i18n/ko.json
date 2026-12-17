@@ -2203,7 +2203,7 @@
  "Tasks that finish or fail": "작업이 끝나거나 실패했을 때",
  "The routine check, when it's done": "정기 점검이 끝났을 때",
  "Other news: a new version of Hoard, files the check of my downloads found changed or missing": "그 밖의 소식: Hoard의 새 버전, 다운로드 점검이 바뀐 파일이나 없는 파일을 찾았을 때",
- "Apprise isn't installed. Run Setup again to install it.": "Apprise가 설치되어 있지 않아요. 설치하려면 설정 프로그램을 다시 실행하세요.",
+ "Apprise, which sends Hoard's news to Discord, Telegram, email and more, isn't part of this copy of Hoard. The Hoard app comes with it. Running Hoard from its source? Run Setup.bat (on Windows) or setup.sh again in Hoard's folder to install it.": "Apprise는 Hoard 소식을 Discord, Telegram, 이메일 등으로 보내는 도구인데, 이 Hoard에는 들어 있지 않아요. Hoard 앱에는 들어 있어요. 소스에서 Hoard를 실행한다면 Hoard 폴더에서 Setup.bat(Windows) 또는 setup.sh를 다시 실행해 설치하세요.",
  "No addresses yet, so nothing is sent.": "아직 주소가 없어요. 아무것도 보내지 않아요.",
  "Sending a test...": "테스트를 보내는 중...",
  "Sent. Check that it arrived.": "보냈어요. 도착했는지 확인하세요.",
@@ -3172,5 +3172,6 @@
  "Cities after dark, in neon light.": "네온 불빛 속 밤의 도시.",
  "The seasons of the year, each with its Seasonal Secrets.": "한 해의 계절. 계절마다 계절의 비밀이 있어요.",
  "Redline": "레드라인",
- "A city on the night shift: red type and lines on blue-black, cyan for what you can press, and cut corners.": "야간 근무 중인 도시: 푸른빛 검정 위에 빨간 글자와 선, 누를 수 있는 건 시안, 그리고 깎인 모서리."
+ "A city on the night shift: red type and lines on blue-black, cyan for what you can press, and cut corners.": "야간 근무 중인 도시: 푸른빛 검정 위에 빨간 글자와 선, 누를 수 있는 건 시안, 그리고 깎인 모서리.",
+ "Automatic ({0})": "자동({0})"
 }
