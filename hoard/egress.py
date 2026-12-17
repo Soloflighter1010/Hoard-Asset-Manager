@@ -48,6 +48,11 @@ class UnsafeRequest(Exception):
     """A request, or a redirect, that Hoard refuses to make."""
 
 
+class Incomplete(RuntimeError):
+    """A download that stopped before the whole file came (the connection dropped part way): its .part file is kept,
+    so trying it again carries on from there rather than counting as the store turning it away."""
+
+
 class _PublicConnection(HTTPSConnection):
     """An HTTPS connection that reaches only an address checked to be public, then verifies the certificate
     for the host name as usual."""
@@ -330,7 +335,7 @@ def download(store_sess: requests.Session, url: str, dest: Path, sites, desc: st
             if bar:
                 bar.close()
             if expected is not None and written != expected:
-                raise RuntimeError(f"the download stopped at {written} of {expected} bytes; the next sync resumes it")
+                raise Incomplete(f"the download stopped at {written} of {expected} bytes; the next sync resumes it")
             move_into_place(part, dest, identity)
             _info_path(part).unlink(missing_ok=True)
             return dest.stat().st_size
