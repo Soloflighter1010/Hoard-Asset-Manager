@@ -106,6 +106,14 @@ original JSON conflicts and migration backups. The library's visible notice expl
 are hidden until a store refresh, automatic work is off, and the original database was preserved.
 A trusted refresh restores store links; it does not silently re-enable automatic work.
 
+A `metadata.sqlite3` that SQLite can't read at all ("file is not a database" or "database disk image is
+malformed", never a busy or locked one) is moved aside as `metadata.damaged-<unique>.sqlite3`, with its journal
+if one was left, and made again from the current JSON mirrors, as a first migration does, but leaving the mirrors
+in place and making no `.pre-sqlite-v1` files. Mirrors keep their seals, so trust is kept as it was. With no
+mirror to rebuild from, or when the rebuild fails, the damaged file is put back and the error stands. A first
+migration also leaves out of its rename manifest any document whose `.pre-sqlite-v1` original already exists, so
+a database moved aside by hand is rebuilt the same way.
+
 Live external tampering still stops the current connection; recovery is an explicit startup policy,
 not a way for a running process to bless external edits. A migrated document retains its original
 trust status: moving a foreign or altered library into SQLite does not authorize its links.
