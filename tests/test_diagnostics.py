@@ -278,6 +278,8 @@ class Sanitizing(IsolatedTestCase):
         self.assertRegex(line, r"^SQLite \(version 2, [\d.]+ MB\); 1 conflict copy$")
         self.assertEqual(diagnostics._metadata_text({**state, "library_trust": "changed", "recovery_copies": 2}),
                          line + "; 2 databases kept aside by a recovery; its library untrusted until a refresh")
+        self.assertEqual(diagnostics._metadata_text({**state, "damaged_copies": 1}),
+                         line + "; 1 damaged database kept aside", "one rebuilt from its copies (CORE-1)")
         self.assertTrue(diagnostics._metadata_text({**state, "database_version": 0}).startswith("SQLite (version 0, "),
                         "a move that never finished, said")
         storage.close_all()

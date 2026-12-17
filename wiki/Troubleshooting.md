@@ -13,9 +13,10 @@ the front), or, if you started it as a server, open the address it printed. See
 
 ### "Hoard is already running, but isn't answering"
 
-Another copy of Hoard is open but not responding. Close it (in Task Manager, end **Hoard**; on Linux, end
-**hoard-server** in your system monitor, or run `pkill -f hoard-server`), or restart your computer, then open Hoard
-again.
+Another copy of Hoard is open but not responding, or a Hoard command is running (a scheduled `sync`, say): Hoard
+doesn't open beside a command that changes your library, so let it finish. Otherwise close it (in Task Manager, end
+**Hoard**; on Linux, end **hoard-server** in your system monitor, or run `pkill -f hoard-server`), or restart your
+computer, then open Hoard again.
 
 ### Hoard's window is blank, freezes, or closes by itself (Linux)
 

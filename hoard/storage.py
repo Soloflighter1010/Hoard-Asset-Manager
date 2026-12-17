@@ -56,8 +56,9 @@ def _json(value) -> str:
 class Database:
     """One serialized SQLite connection; nested operations use rollback savepoints."""
 
-    def __init__(self, home: Path, key: bytes, *, recover: bool = False):
+    def __init__(self, home: Path, key: bytes, *, recover: bool = False, rebuilding: bool = False):
         self.home, self.path, self.key = home, home / "metadata.sqlite3", key
+        self.rebuilding = rebuilding   # (made again from its JSON copies, which stay where they are: rebuild())
         self.lock, self.depth = metadata_lock, 0
         self._dirty_documents = set()
         self._identity_dirty = False
@@ -69,17 +70,17 @@ class Database:
         if os.name == "posix":
             os.chmod(home, 0o700)
         self.connection = sqlite3.connect(self.path, timeout=30, isolation_level=None, check_same_thread=False)
-        self.connection.execute("PRAGMA busy_timeout=30000")
-        self.connection.execute("PRAGMA foreign_keys=ON")
-        self.connection.execute("PRAGMA trusted_schema=OFF")
-        # A rollback journal is deliberately used: the database and its committed
-        # seal are one file, so copying it while Hoard is closed needs no WAL files.
-        self.connection.execute("PRAGMA journal_mode=DELETE")
-        self.connection.execute("PRAGMA synchronous=FULL")
-        try:
+        try:   # (a file that isn't a database fails here: its connection is closed, so it can be renamed on Windows)
+            self.connection.execute("PRAGMA busy_timeout=30000")
+            self.connection.execute("PRAGMA foreign_keys=ON")
+            self.connection.execute("PRAGMA trusted_schema=OFF")
+            # A rollback journal is deliberately used: the database and its committed
+            # seal are one file, so copying it while Hoard is closed needs no WAL files.
+            self.connection.execute("PRAGMA journal_mode=DELETE")
+            self.connection.execute("PRAGMA synchronous=FULL")
             version = self.connection.execute("PRAGMA user_version").fetchone()[0]
             if version > VERSION:
-                raise DatabaseIntegrityError("This metadata database needs a newer Hoard.")
+                raise DatabaseIntegrityError("These records were saved by a newer Hoard: open that version, or a newer one, instead.")
             if version == 0:
                 self._migrate_v1()
                 version = 1
@@ -129,7 +130,7 @@ class Database:
             self.connection.execute("CREATE TABLE documents (name TEXT PRIMARY KEY, body TEXT NOT NULL, revision INTEGER NOT NULL, trust TEXT NOT NULL)")
             self.connection.execute("CREATE TABLE products (uid TEXT PRIMARY KEY, store TEXT NOT NULL, store_id TEXT NOT NULL, name_key TEXT NOT NULL, creator TEXT NOT NULL, UNIQUE(store,store_id))")
             self.connection.execute("CREATE TABLE aliases (alias TEXT NOT NULL, uid TEXT NOT NULL REFERENCES products(uid), PRIMARY KEY(alias,uid))")
-            pending = {}
+            pending, unreadable = {}, []
             for name in sorted(FILES):
                 path = self.home / name
                 if not path.exists():
@@ -139,10 +140,16 @@ class Database:
                 data = path.read_bytes()
                 # Preserve the current document shape, including unknown fields
                 # and its old seal. Domain sanitizers still decide what to use.
-                value = json.loads(data)
+                try:
+                    value = json.loads(data)
+                except ValueError:   # (cut short, say: one file can't stop Hoard starting; it's kept, set aside)
+                    unreadable.append(name)
+                    continue
                 trust = self._legacy_trust(value, path)
                 self.connection.execute("INSERT INTO documents VALUES (?, ?, 1, ?)", (name, _json(value), trust))
-                pending[name] = hashlib.sha256(data).hexdigest()
+                if not self.rebuilding and not (self.home / (name + ".pre-sqlite-v1")).exists():
+                    pending[name] = hashlib.sha256(data).hexdigest()   # (else it's a copy, kept where it is: its
+                                                                       # original, if any, was set aside already)
             library = self.connection.execute("SELECT body,trust FROM documents WHERE name='library.json'").fetchone()
             if library and library[1] not in {"changed", "foreign"}:
                 self._identify(json.loads(library[0]))
@@ -155,6 +162,16 @@ class Database:
         except BaseException:
             self.connection.execute("ROLLBACK")
             raise
+        for name in unreadable:   # (as _flush_mirrors keeps a copy it can't use, once nothing else can fail)
+            import time
+            path = self.home / name
+            aside = path.with_name(name + ".legacy-conflict-" + str(time.time_ns()))
+            try:
+                path.rename(aside)
+            except OSError:   # (left where it is: the next open's import finds it malformed and sets it aside then)
+                _log.warning("Legacy metadata %s is malformed; started without it.", name)
+                continue
+            _log.warning("Legacy metadata %s is malformed; preserved it as %s and started without it.", name, aside.name)
         if pending:
             _log.info("Imported %d private JSON documents into metadata.sqlite3; keeping originals for one release.", len(pending))
 
@@ -750,6 +767,7 @@ def report_state() -> dict:
         state["originals_kept"] = sum(1 for _ in home.glob("*.json.pre-sqlite-v1"))
         state["conflict_copies"] = sum(1 for _ in home.glob("*.json.legacy-conflict-*"))
         state["recovery_copies"] = sum(1 for _ in home.glob("metadata.before-recovery-*.sqlite3"))
+        state["damaged_copies"] = sum(1 for _ in home.glob("metadata.damaged-*.sqlite3"))
         with _instances_lock:   # (only one Hoard has open: a report never opens it, which could move or recover it)
             open_db = _instances.get(home) if enabled() else None
         if open_db is not None:
@@ -765,13 +783,62 @@ def managed(path: Path) -> bool:
 
 
 def database() -> Database:
-    """Get the database for the current home; never cache it across a moved data directory."""
+    """Get the database for the current home; never cache it across a moved data directory. A damaged
+    metadata.sqlite3 is made again from its JSON copies (rebuild)."""
     from .safety import integrity_key
     home = data_dir().absolute()
     with _instances_lock:
         if home not in _instances:
-            _instances[home] = Database(home, integrity_key(), recover=True)
+            try:
+                _instances[home] = Database(home, integrity_key(), recover=True)
+            except sqlite3.DatabaseError as e:
+                if not damaged(e):
+                    raise
+                _instances[home] = rebuild(home, integrity_key(), e)
         return _instances[home]
+
+
+def damaged(error: Exception) -> bool:
+    """Is this SQLite saying metadata.sqlite3 itself is damaged (not a database at all, or a malformed one), rather
+    than busy, locked or out of space? Only then is it moved aside and made again."""
+    if isinstance(error, sqlite3.OperationalError):
+        return False
+    code = getattr(error, "sqlite_errorcode", None)   # (Python 3.11 and later)
+    if code is not None:
+        return code & 0xFF in (11, 26)   # SQLITE_CORRUPT, SQLITE_NOTADB
+    return any(words in str(error) for words in ("file is not a database", "database disk image is malformed"))
+
+
+def rebuild(home: Path, key: bytes, error: Exception) -> Database:
+    """Make Hoard's records again when metadata.sqlite3 is damaged (CORE-1): move it aside as
+    metadata.damaged-<time>.sqlite3, never deleting it, and import the JSON copy of each document Hoard keeps beside
+    it, as a first start after the move from JSON files does. With no copy to rebuild from, or when the new database
+    can't be made, everything is put back as it was and the original error is raised."""
+    import time
+    path = home / "metadata.sqlite3"
+    if not any((home / name).is_file() and not (home / name).is_symlink() for name in FILES):
+        raise error
+    stamp = time.time_ns()
+    moved = [(path, home / f"metadata.damaged-{stamp}.sqlite3")]
+    journal = home / "metadata.sqlite3-journal"   # (an unfinished write belongs with the file it was for)
+    if journal.is_file() and not journal.is_symlink():
+        moved.append((journal, home / f"metadata.damaged-{stamp}.sqlite3-journal"))
+    done = []
+    try:
+        for old, new in moved:
+            old.rename(new)
+            done.append((old, new))
+        db = Database(home, key, recover=True, rebuilding=True)
+    except BaseException:
+        path.unlink(missing_ok=True)   # (only what this rebuild began: the damaged file is put back in its place)
+        for old, new in reversed(done):
+            new.rename(old)
+        raise error
+    aside = moved[0][1].name
+    _log.warning("metadata.sqlite3 was damaged (%s); kept it as %s and rebuilt it from the JSON copies.", error, aside)
+    print(f"Hoard's records (metadata.sqlite3) were damaged, so Hoard made them again from the copies it keeps beside "
+          f"them. The damaged file is kept as {aside}.", flush=True)
+    return db
 
 
 def close_all():

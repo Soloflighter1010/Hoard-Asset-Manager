@@ -4,6 +4,7 @@ from __future__ import annotations
 from . import reach, storage
 
 import asyncio
+import errno
 import hashlib
 import inspect
 import json
@@ -377,8 +378,10 @@ def tab_closed(e: BaseException) -> bool:
 def worth_retrying(e: BaseException) -> bool:
     """Could trying the same file again go differently? Not after a refusal Hoard made itself (an unsafe address or
     path), a sign-in that's gone, or a store saying the file isn't there or isn't yours; nor in a tab that has gone
-    (the store's loop opens a new one and tries the whole product again)."""
+    (the store's loop opens a new one and tries the whole product again); nor a name too long for the system."""
     if isinstance(e, (NotLoggedIn, egress.UnsafeRequest, UnsafePath, SigninsUnprotected)) or tab_closed(e):
+        return False
+    if isinstance(e, OSError) and (e.errno == errno.ENAMETOOLONG or getattr(e, "winerror", None) == 206):
         return False
     status = getattr(getattr(e, "response", None), "status_code", None)
     return status not in NO_RETRY_STATUS

@@ -304,6 +304,59 @@ class Scheduling(IsolatedTestCase):
         self.assertEqual((state["status"], state["progress"]["done"]), ("stopped", 2))
         self.assertEqual(state["error"], "")
 
+    def wait_until_idle(self, scheduler):
+        """Until no worker of this scheduler is running (a call's end is published after its callback returns)."""
+        with scheduler._condition:
+            while scheduler._workers:
+                scheduler._condition.wait(0.1)
+
+    def test_a_one_off_call_that_fails_isnt_run_again_every_minute(self):
+        """Issue: a failed one-off call (a folder move with a file in use) was rescheduled every 60 s, forever."""
+        scheduler = self.scheduler(persistent=False)
+        tries = []
+
+        def move():
+            tries.append(1)
+            raise OSError("in use")
+
+        with mock.patch("hoard.diagnostics.record_exception"):
+            scheduler.call("Moving your library", move, visible=True)
+            scheduler.call("Clearing a cache", move)   # (one nobody sees in Tasks)
+            for _ in range(50):
+                self.wait_until_idle(scheduler)
+                if len(tries) == 2:
+                    break
+                threading.Event().wait(0.1)
+            self.wait_until_idle(scheduler)
+            with scheduler._condition:
+                tasks = list(scheduler._tasks.values())
+            self.assertEqual([(t["label"], t["stopped"], t["finished"]) for t in tasks], [("Moving your library", True, False)])
+            state = scheduler.snapshot()[0]
+            self.assertEqual(state["status"], "stopped")
+            self.assertIn("couldn't finish", state["error"])
+            with scheduler._condition:   # (were it rescheduled, a minute from now would be its next run)
+                for task in tasks:
+                    task["due"] = 0
+                scheduler._condition.notify_all()
+            threading.Event().wait(0.5)
+            self.assertEqual(len(tries), 2)
+            scheduler.action(state["id"], "resume")   # Resume in Tasks tries it once more
+            for _ in range(50):
+                if len(tries) == 3:
+                    break
+                threading.Event().wait(0.1)
+            self.wait_until_idle(scheduler)
+            self.assertEqual(len(tries), 3)
+            self.assertEqual(scheduler.snapshot()[0]["status"], "stopped")
+            scheduler.call("Moving your library", lambda: tries.append(1))   # asked again, it takes the failed one's place
+            for _ in range(50):
+                if len(tries) == 4:
+                    break
+                threading.Event().wait(0.1)
+            self.wait_until_idle(scheduler)
+            with scheduler._condition:
+                self.assertEqual(scheduler._tasks, {})
+
     def test_shutdown_interrupts_preempted_readers(self):
         scheduler = self.scheduler(persistent=False)
         paused, ended = threading.Event(), threading.Event()
