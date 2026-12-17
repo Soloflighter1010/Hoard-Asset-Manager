@@ -3051,6 +3051,46 @@ class CommandLine(IsolatedTestCase):
                 cli.main([cmd, "--help"])
             self.assertIn("usage", out.getvalue().lower(), cmd)
 
+    def test_a_command_that_changes_the_library_doesnt_run_while_hoard_is_open(self):
+        """CORE-5: a command run beside the open app would write over the download records it saves, and it over
+        the command's. It says so, before it opens anything."""
+        from unittest import mock
+        from hoard.app import InstanceLock
+        app_lock = InstanceLock(paths.data_dir() / "running.lock")
+        self.assertTrue(app_lock.acquire())
+        self.addCleanup(app_lock.release)
+        for argv in (["tags"], ["sync"], ["sync", "--dry-run"], ["refresh"], ["verify"], ["logout", "all"]):
+            with self.subTest(argv=argv), mock.patch.object(cli, "load_config", side_effect=AssertionError("opened")), \
+                    self.assertRaises(SystemExit) as said:
+                cli.main(argv)
+            self.assertEqual(str(said.exception), f"Hoard is open, so {argv[0]} didn't run: the two would change the "
+                             "same records at once. Close Hoard (or let its other command finish) and run it again, "
+                             "or do it in Hoard's window.")
+
+    def test_a_command_that_only_reads_runs_while_hoard_is_open(self):
+        from unittest import mock
+        from hoard.app import InstanceLock
+        app_lock = InstanceLock(paths.data_dir() / "running.lock")
+        self.assertTrue(app_lock.acquire())
+        self.addCleanup(app_lock.release)
+        with mock.patch.object(cli, "self_test", return_value=0), self.assertRaises(SystemExit) as said:
+            cli.main(["self-test"])
+        self.assertEqual(said.exception.code, 0)
+        with mock.patch.object(cli, "cmd_debug") as debug:
+            cli.main(["debug", "booth"])
+        debug.assert_called_once()
+
+    def test_hoard_doesnt_open_while_a_command_changes_the_library_and_can_once_it_ends(self):
+        from unittest import mock
+        from hoard.app import InstanceLock
+        app_lock = InstanceLock(paths.data_dir() / "running.lock")
+        held = []
+        with mock.patch.object(cli, "build_catalog", side_effect=lambda *a: held.append(app_lock.acquire())):
+            cli.main(["tags"])
+        self.assertEqual(held, [False], "the app's lock was held while the command ran")
+        self.assertTrue(app_lock.acquire(), "and let go when it ended")
+        app_lock.release()
+
 
 class CatalogSeal(IsolatedTestCase):
     """The Unity window reads catalog.json: when it isn't sealed with this install's key, Hoard seals it again."""
