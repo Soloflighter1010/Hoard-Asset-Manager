@@ -3789,10 +3789,12 @@ function drawProjects() {
   const tagBox = $("#pjTagInput"), tagFocused = !!tagBox && document.activeElement === tagBox;
   const picFocused = !!(document.activeElement && document.activeElement.matches("#projectsBody .pj-d-art"));   // (its picture: there again)
   const tagTyped = tagBox && (tagBox.value || tagFocused) ? [tagBox.value, tagFocused] : null;
-  PJ.items = null; PJ.side = null; PJ.detail = null; PJ.page = null; PJ.part = null; PJ.add = null; PJ.git = null;
+  PJ.items = null; PJ.side = null; PJ.detail = null; PJ.page = null; PJ.part = null; PJ.add = null; PJ.git = null; PJ.tabs = null; PJ.screen = null;
   body.innerHTML = (views[PJ.view] || pjList)();
   // the list's Svelte parts in their places (issue #444), before Find looks at them: the projects (and folders' tiles),
   // the folders' sidebar (issue #437), and a project's details
+  HoardUI.projects.tabs(body, PJ.tabs, tr);   // (Projects' tabs, where a view drawn here has them)
+  HoardUI.projects.screen(body, PJ.screen, tr);   // (Repositories, Unity and folders, Logs)
   HoardUI.projects.items(body, PJ.items, tr);
   HoardUI.projects.sidebar(body, PJ.side, tr);
   HoardUI.projects.detail(body, PJ.detail, tr);
@@ -3818,9 +3820,10 @@ function drawProjects() {
 }
 // Projects' views, as tabs along its top; a project, a new one, and Add packages open below them, with a way back
 const PJ_TABS = [["list", "Projects"], ["repos", "Repositories"], ["backups", "Backups"], ["settings", "Unity and folders"], ["logs", "Logs"]];
-// Projects' tabs, the one shown marked.
-const pjTabs = () => `<nav class="pj-tabs" aria-label="${esc(tr("Projects"))}">${PJ_TABS.map(([v, label]) =>
-  `<button class="pj-tab t-${v}" data-pj="${v === "list" ? "back" : v}"${PJ.view === v ? ' aria-current="page"' : ""}><span class="dot" aria-hidden="true"></span>${esc(tr(label))}</button>`).join("")}</nav>`;
+// Projects' tabs, the one shown marked: drawn by ui/ProjectTabs.svelte (issue #444), here where they're to go (PJ.tabs:
+// their model), or as part of a view drawn in Svelte (pjTabsModel).
+const pjTabsModel = () => ({ tabs: PJ_TABS.map(([view, label]) => ({ view, label })), current: PJ.view });
+const pjTabs = () => { PJ.tabs = pjTabsModel(); return `<span data-pj-tabs hidden></span>`; };
 // What Projects' own lane is doing now, above every view: its task, with Stop (what it was changing is put back)
 function pjShowJob() {
   const box = $("#pjJob"), j = PJ.job || {};
@@ -4331,32 +4334,17 @@ async function pjSuggest() {
     [...found.values()].map(s => `<button class="chip pj-sugg" data-pj="sugg" data-name="${esc(s.package)}" data-repo="${esc(s.repo || "")}" data-added="${s.repo_added}" translate="no">${esc(s.package)}</button>`).join("") + `</div>`;
 }
 // ---- repositories, and Unity and folders
-function pjRepos() {
-  const rs = PJ.data.repos || [];
-  return pjTabs() + `<h4>${esc(tr("Add a repository"))}</h4><div class="pj-field"><label for="pjRepoUrl">${esc(tr("Its address"))}</label>` +
-    `<input id="pjRepoUrl" placeholder="https://" translate="no"><button class="primary sm" data-pj="addrepo">${esc(tr("Add"))}</button></div>` +
-    `<details class="pj-more"><summary>${esc(tr("For a private repository"))}</summary><p class="hint">${esc(tr("Headers it asks for, one a line (Name: value). They're sent to its own address only."))}</p>` +
-    `<textarea id="pjRepoHeaders" rows="3" translate="no"></textarea></details>` +
-    `<h4>${esc(tr(rs.length === 1 ? "{0} repository" : "{0} repositories", rs.length))}</h4>` +
-    `<ul class="pj-list">${rs.map(r => `<li class="pj-row"><span class="pj-main"><b translate="no">${esc(r.label)}</b><span class="meta" translate="no">${esc(r.url || r.path)}</span>` +
-      (r.error ? `<span class="pj-warn">${esc(r.error)}</span>` : "") + `</span>` +
-      `<span class="pj-what">${r.loaded ? esc(tr(r.packages === 1 ? "{0} package" : "{0} packages", r.packages)) : esc(tr("Not fetched yet"))}</span>` +
-      `<span class="pj-acts">${r.builtin ? `<span class="muted">${esc(tr("VRChat's"))}</span>` : `<button class="ghost sm" data-pj="unrepo" data-path="${esc(r.path)}">${esc(tr("Remove"))}</button>`}</span></li>`).join("")}</ul>` +
-    `<div class="row"><button class="ghost sm" data-pj="refresh">${esc(tr("Refresh them all"))}</button></div>`;
+function pjRepos() {   // (drawn by ui/ProjectRepos.svelte, issue #444)
+  PJ.screen = ["repos", { tabs: pjTabsModel(), repos: (PJ.data.repos || []).map(r => ({ label: r.label, url: r.url || "", path: r.path || "", error: r.error || "",
+    loaded: !!r.loaded, packages: r.packages, builtin: !!r.builtin })) }];
+  return `<span data-pj-screen hidden></span>`;
 }
 // Projects' settings: the Unity editors found, and where projects and backups go.
-function pjSettings() {
-  const d = PJ.data, s = d.settings, eds = d.editors || [];
-  return pjTabs() +
-    `<h4>${esc(tr("Unity editors"))}</h4>` + (eds.length ? `<ul class="pj-pre">${eds.map(e => `<li translate="no"><b>Unity ${esc(e.version)}</b> <span class="muted">${esc(e.path)}</span></li>`).join("")}</ul>`
-      : `<p class="none">${esc(tr("No Unity found. Install Unity with Unity Hub (the VRChat SDK's own version is 2022.3.22f1)."))}</p>`) +
-    `<p class="hint">${esc(tr("Found the same way ALCOM finds them: the ones Unity Hub installed or knows about."))}</p>` +
-    `<h4>${esc(tr("Folders"))}</h4>` +
-    `<div class="pj-field"><label for="pjProjectsFolder">${esc(tr("New projects go in"))}</label><input id="pjProjectsFolder" value="${esc(s.projects_folder)}" translate="no"></div>` +
-    `<div class="pj-field"><label for="pjBackupsFolder">${esc(tr("Backups go in"))}</label><input id="pjBackupsFolder" value="${esc(s.backups_folder)}" translate="no"></div>` +
-    `<label class="check"><input type="checkbox" id="pjPrerelease"${s.prerelease ? " checked" : ""}> ${esc(tr("Offer prerelease versions of packages"))}</label>` +
-    `<div class="row"><button class="primary sm" data-pj="savesettings">${esc(tr("Save"))}</button></div>` +
-    `<p class="hint">${esc(tr("Kept in the Creator Companion's settings, so ALCOM and the Creator Companion use them too."))}</p>`;
+function pjSettings() {   // (drawn by ui/ProjectSettings.svelte, issue #444)
+  const d = PJ.data, st = d.settings;
+  PJ.screen = ["settings", { tabs: pjTabsModel(), editors: (d.editors || []).map(e => ({ version: e.version, path: e.path })),
+    projects: st.projects_folder || "", backups: st.backups_folder || "", prerelease: !!st.prerelease }];
+  return `<span data-pj-screen hidden></span>`;
 }
 // ---- backups (vpm/backup.py): every project backup, which are old (past the newest few of a project, and older
 // than some days), and the room left on their drive, to delete the old ones or move them to a drive with more room
@@ -4401,16 +4389,9 @@ try {   // (which levels you show is kept, in this browser)
   if (Array.isArray(kept)) PJLOG.levels = new Set(kept.filter(k => PJ_LEVEL_NAMES[k]));
 } catch (e) { /* every level, then */ }
 // Projects' log, found by words and by level.
-function pjLogs() {
-  return pjTabs() + `<div class="pj-top pj-logtop"><input type="search" id="pjLogFind" placeholder="${esc(tr("Find in the log"))}" aria-label="${esc(tr("Find in the log"))}">` +
-    `<span class="pj-levels">${PJ_LEVELS.map(([k, label]) => `<label class="check lv-${k}"><input type="checkbox" data-pjlevel="${k}"` +
-      `${PJLOG.levels.has(k) ? " checked" : ""}> ${esc(tr(label))}</label>`).join("")}</span>` +
-    `<button class="ghost sm" data-pj="logfollow" aria-pressed="${PJLOG.follow}">${esc(tr("Follow new entries"))}</button>` +
-    `<button class="ghost sm" data-pj="logfolder">${esc(tr("Open logs folder"))}</button></div>` +
-    `<p class="hint">${esc(tr("What Hoard has done to your projects, packages and repositories since it started, and anything that went wrong, just as ALCOM and the Creator Companion each keep a log of their own. Each time Hoard starts, it also writes these to a log in the logs folder."))}</p>` +
-    `<div class="pj-logbox" id="pjLogBox" tabindex="0" role="region" aria-label="${esc(tr("Logs"))}"><table class="pj-log">` +
-    `<thead><tr><th>${esc(tr("Time"))}</th><th>${esc(tr("Level"))}</th><th>${esc(tr("Message"))}</th></tr></thead>` +
-    `<tbody id="pjLogRows"></tbody></table><p class="none" id="pjLogNone" hidden></p></div>`;
+function pjLogs() {   // (drawn by ui/ProjectLogs.svelte, issue #444; its rows by pjLogRows)
+  PJ.screen = ["logs", { tabs: pjTabsModel(), levels: PJ_LEVELS.map(([key, label]) => ({ key, label, on: PJLOG.levels.has(key) })), follow: !!PJLOG.follow }];
+  return `<span data-pj-screen hidden></span>`;
 }
 // The log's search box and its levels' ticks.
 function pjLogWire() {

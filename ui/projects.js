@@ -1,7 +1,8 @@
 // Projects' parts drawn in Svelte (HoardUI.projects, issue #444): its list of projects, as rows or tiles with each
 // folder's tile among them (ui/ProjectItems.svelte, ui/FolderTile.svelte: issues #246, #250 and #424), the folders'
 // sidebar (ui/ProjectFolders.svelte, issue #437), and a project's details beside the list (ui/ProjectDetail.svelte, with
-// its picture: ui/ProjectPicture.svelte), a project's own page (ui/ProjectPage.svelte) Add packages (ui/ProjectAddList.svelte) and Source control (ui/ProjectGit.svelte). shared.js draws the view around them and makes their models, then puts them
+// its picture: ui/ProjectPicture.svelte), a project's own page (ui/ProjectPage.svelte) Add packages (ui/ProjectAddList.svelte) Source control (ui/ProjectGit.svelte), Projects' tabs (ui/ProjectTabs.svelte), and Repositories, Unity and
+// folders and Logs (ui/ProjectRepos.svelte, ui/ProjectSettings.svelte, ui/ProjectLogs.svelte). shared.js draws the view around them and makes their models, then puts them
 // in their places here; those drawn before (a view drawn again replaces them) are let go first.
 import { mount, unmount, flushSync } from 'svelte';
 import ProjectItems from './ProjectItems.svelte';
@@ -10,7 +11,12 @@ import ProjectDetail from './ProjectDetail.svelte';
 import ProjectPage from './ProjectPage.svelte';
 import ProjectAddList from './ProjectAddList.svelte';
 import ProjectGit from './ProjectGit.svelte';
-let list = null, side = null, panel = null, page_ = null, adds = null, git_ = null;
+import ProjectTabs from './ProjectTabs.svelte';
+import ProjectRepos from './ProjectRepos.svelte';
+import ProjectSettings from './ProjectSettings.svelte';
+import ProjectLogs from './ProjectLogs.svelte';
+const SCREENS = { repos: ProjectRepos, settings: ProjectSettings, logs: ProjectLogs };
+let list = null, side = null, panel = null, page_ = null, adds = null, git_ = null, tabs_ = null, screen_ = null;
 
 // Put a part in place of its placeholder (selector) in box, the one drawn before let go first; null when there's none.
 function put(was, box, selector, Part, props, tr) {
@@ -37,10 +43,17 @@ export function page(box, props, tr) { page_ = put(page_, box, '[data-pj-page]',
 export function add(box, props, tr) { adds = put(adds, box, '[data-pj-add]', ProjectAddList, props, tr); }
 // Put a project's Source control tab in place of its placeholder ([data-pj-git]) in box, as ProjectGit.svelte says.
 export function git(box, props, tr) { git_ = put(git_, box, '[data-pj-git]', ProjectGit, props, tr); }
+// Put Projects' tabs in place of their placeholder ([data-pj-tabs]) in box: {tabs: [{view, label}], current}.
+export function tabs(box, props, tr) { tabs_ = put(tabs_, box, '[data-pj-tabs]', ProjectTabs, props, tr); }
+// Put one of Projects' own views in place of its placeholder ([data-pj-screen]) in box: [which, model], which being
+// repos (ProjectRepos.svelte), settings (ProjectSettings.svelte) or logs (ProjectLogs.svelte); null: none.
+export function screen(box, which, tr) {
+  screen_ = put(screen_, box, '[data-pj-screen]', which ? SCREENS[which[0]] : null, which ? which[1] : null, tr);
+}
 // What /api/vpm/about read of the project whose details are shown (or that it couldn't be read: error).
 export function about(data, error) { if (panel) flushSync(() => panel.about(data, error)); }
 // Let go of the list, its sidebar and a project's details (Projects is drawn again, or put away).
 export function clear() {
-  for (const part of [list, side, panel, page_, adds, git_]) if (part) unmount(part);
-  list = side = panel = page_ = adds = git_ = null;
+  for (const part of [list, side, panel, page_, adds, git_, tabs_, screen_]) if (part) unmount(part);
+  list = side = panel = page_ = adds = git_ = tabs_ = screen_ = null;
 }
