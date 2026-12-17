@@ -322,6 +322,43 @@ class TryHoard(IsolatedTestCase):
         self.assertEqual(self.page.locator(".ext-price").all_text_contents(), before, "the original prices again")
         self.assertEqual(self.errors, [])
 
+    def test_suggested_tags_and_look_inside_match_the_demo(self):
+        """The first-time tester: the tour talks about Suggested tags, and the demo's were always "No suggestions
+        here" (its few products share words in twos, and Hoard suggests at three); and it asked you to try Look inside,
+        which the demo can't do. The demo suggests tags, and Look inside's step doesn't wait for you to try it and says
+        it works in Hoard."""
+        self.signed_in()
+        self.assertGreater(self.page.locator("#tags .chip.sugg").count(), 0, "suggestions")
+        self.assertNotIn("No suggestions here", self.page.locator("#tags").inner_text())
+        inside = self.evaluate("(() => { const s = TOUR_STEPS.find(s => s.id === 'inside'); return [!!s.done, s.body()]; })()")
+        self.assertEqual(inside[0], False, "Next, not Skip: nothing to wait for")
+        self.assertIn("In Hoard, it opens your own downloads.", inside[1])
+        self.assertEqual(self.errors, [])
+
+    def test_the_demos_note_keeps_out_of_the_way(self):
+        """The first-time tester: the demo's note at the corner covered the selection bar and Downloads' Check now, and
+        after Look inside it said "that needs Hoard..." in lower case. It moves above the selection bar while that's
+        shown, the filters leave room under their last line for it, and it starts with a capital."""
+        self.signed_in()
+        slots = self.page.locator("#grid .slot")
+        slots.nth(0).click(modifiers=["Control"])
+        slots.nth(1).click(modifiers=["Control"])
+        self.page.locator("#bulk:not([hidden])").wait_for(timeout=5000)
+        self.page.wait_for_timeout(200)
+        bar = self.page.locator("#bulk").bounding_box()
+        note = self.page.locator(".demo-note").bounding_box()
+        self.assertLessEqual(note["y"] + note["height"], bar["y"], "the note is above the bar")
+        self.page.keyboard.press("Escape")
+        self.page.locator("#bulk").wait_for(state="hidden", timeout=5000)
+        self.page.wait_for_timeout(200)
+        self.assertGreater(self.page.locator(".demo-note").bounding_box()["y"], note["y"], "back at the corner")
+        self.evaluate("fetch('/api/look-inside', {method: 'POST', body: JSON.stringify({path: 'x.unitypackage'})})")
+        self.assertEqual(self.page.locator(".demo-note > span").inner_text(), "That needs Hoard on your computer.")
+        self.page.goto(self.base + "/demo/downloads")
+        self.page.locator(".slot").first.wait_for(timeout=15000)
+        self.assertGreaterEqual(self.page.locator("#filters").evaluate("e => parseFloat(getComputedStyle(e).paddingBottom)"), 72)
+        self.assertEqual(self.errors, [])
+
     def test_a_link_to_it_shows_hoard(self):
         """Issue #458: a link to the demo, shared, shows Hoard's picture and gold and says it's the demo (in the HTML a
         link's preview is made from, before any script), and a first visit's sign-in is in the website's colours."""

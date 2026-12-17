@@ -462,6 +462,7 @@
 .demo-again { flex: none; padding: 6px 10px; border: 1px solid color-mix(in srgb, currentColor 30%, transparent); border-radius: 999px;
   background: transparent; color: inherit; font: inherit; font-weight: 700; cursor: pointer; white-space: nowrap; }
 .demo-tour { margin-top: 8px; font-size: .92em; opacity: .85; }
+.side { padding-bottom: 72px; }   /* (the filters' last line, Downloads' Check now, scrolls clear of the note) */
 .demo-fold { display: none; flex: none; width: 28px; height: 28px; margin-left: -4px; border: 0; border-radius: 50%; padding: 0;
   background: transparent; color: inherit; font: 20px/1 system-ui, sans-serif; cursor: pointer; opacity: .75; }
 @media (max-width: 600px) {
@@ -515,11 +516,22 @@
     note = el("div", { className: "demo-note", role: "status" }, noteText, again,
               el("a", { href: DOWNLOAD, textContent: "Download Hoard", target: "_top" }), fold);
     document.body.append(note);
+    const bar = document.getElementById("bulk");
+    if (bar) new MutationObserver(liftNote).observe(bar, { attributes: true, attributeFilter: ["hidden"], childList: true, subtree: true });
+    window.addEventListener("resize", liftNote);
+    liftNote();
+  }
+  // The note, above the selection bar while that's shown (it sat over the bar's buttons), else at the corner.
+  function liftNote() {
+    if (!note) return;
+    const bar = document.getElementById("bulk"), r = bar && !bar.hidden ? bar.getBoundingClientRect() : null;
+    const zoom = typeof pageZoom === "function" ? pageZoom() : 1;   // (the window's pixels, the page's own: shared.js)
+    note.style.bottom = r && r.height ? `${Math.round((innerHeight - r.top + 10) / zoom)}px` : "";
   }
   // Say on the note what needs Hoard itself, for a while.
   function notice(what) {
     if (!note) return;
-    noteText.textContent = (what ? what + ": " : "") + "that needs Hoard on your computer.";
+    noteText.textContent = what ? what + ": that needs Hoard on your computer." : "That needs Hoard on your computer.";
     note.classList.add("said");
     note.classList.remove("folded");
     clearTimeout(noteTimer);
@@ -562,11 +574,14 @@
   // in the box, once the library's shown. Nothing's added until it's said so.
   if (bringIn) shown.then(() => setTimeout(() => { if (typeof window.addSharedSet === "function") window.addSharedSet(bringIn); }, 900));
 
+  // Steps that ask you to try what only Hoard on your computer does (Look inside: the demo has no files): here they
+  // don't wait for you to try it (their button is Next, not Skip), and their note says it works in Hoard.
+  const TRY_IN_HOARD = new Set(["inside"]);
   // The tour (issue #463), offered as Hoard offers it the first time: each step that shows something only Hoard on
   // your computer does says so, here (its words are the app's, escaped as the app's are).
   const ONLY_IN_HOARD = { sync: "In the demo, Sync doesn't read any store: the library is the demo's own.",
-                          inside: "Looking inside a file needs the file: in Hoard, on your computer.",
-                          "inside-win": "Looking inside a file needs the file: in Hoard, on your computer.",
+                          inside: "The demo has no files to look inside, so here Look inside says it needs Hoard. In Hoard, it opens your own downloads.",
+                          "inside-win": "The demo has no files to look inside: in Hoard, this shows what's in your own package.",
                           local: "Adding your own files needs Hoard on your computer: here you can look around.",
                           projects: "Projects are your Unity projects, on your computer: this needs Hoard.",
                           space: "Disk space is your own drives': here it's the demo's." };
@@ -574,6 +589,7 @@
   function tourNotes() {
     if (typeof TOUR_STEPS === "undefined" || !Array.isArray(TOUR_STEPS)) return;
     for (const step of TOUR_STEPS) {
+      if (TRY_IN_HOARD.has(step.id)) delete step.done;
       const said = ONLY_IN_HOARD[step.id];
       if (!said || typeof step.body !== "function" || step.body.demo) continue;
       const body = step.body;

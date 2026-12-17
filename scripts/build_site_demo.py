@@ -111,10 +111,13 @@ def read_products() -> int:
 
 def seed(root: Path, chosen: list[dict]):
     """A Hoard to record: the products in its library and on a wishlist, two products downloaded, two tags, a set and
-    a made-up project. Returns the server (not yet serving)."""
+    a made-up project, and tags suggested from words two names share. Returns the server (not yet serving)."""
     from hoard import common, config, downloader, library, server, sets, tags
-    srv = server.AppServer(("127.0.0.1", 0), {**config.load_config(), "root": str(root / "Hoard"), "setup_done": True,
-                                              "ui": {"toured": True}}, lan=False)
+    # Suggested tags are words that 3 or more names share: the demo's few products share them in twos, so it suggests
+    # at 2 (else its suggestions were always "No suggestions here", while the tour talks about them)
+    cfg = config.load_config()
+    srv = server.AppServer(("127.0.0.1", 0), {**cfg, "root": str(root / "Hoard"), "setup_done": True, "ui": {"toured": True},
+                                              "tags": {**cfg["tags"], "min_count": 2}}, lan=False)
     owned = [p for p in chosen if p["place"] == "library"]
     with srv.lib.lock:
         srv.lib.data["items"] = [library.item(p["store"], p["id"], name=p["name"], creator=p["creator"], url=p["url"],
