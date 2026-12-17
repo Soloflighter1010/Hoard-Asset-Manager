@@ -7366,6 +7366,16 @@ function tourSection(el) {
 }
 // Whether Look inside is open.
 const tourInsideOpen = () => { const w = $("#insideWin"); return !!w && !w.hidden; };
+// Open Sets and Wishlists, for the steps about what's in it: as its tab does, when you went on without opening it, or
+// came back to them (Skip on Sets and Wishlists passed them by, and Back from Asset updates went past them).
+function tourSetsOn() {
+  const tab = $('#storeSeg [data-store="Sets"]');
+  if (!inSets() && tab) tab.click();
+}
+// Back to every store, from Sets and Wishlists.
+function tourSetsOff() {
+  if (inSets()) { state.store = ""; state.set = ""; T.render(); }
+}
 
 const TOUR_STEPS = [
   { id: "welcome", page: "library",
@@ -7390,7 +7400,7 @@ const TOUR_STEPS = [
     done: () => !!T.open() },
   { id: "detail", page: "library", at: () => $("#detail.open"), when: () => T.open(),
     title: () => tr("Its details"),
-    body: () => esc(tr("Download it from here, or open its store page. Once you have it, Show in Downloads takes you to its files. Tag it to find it again, and if you own it on another store too, it says so.")),
+    body: () => esc(tr("Download it from here, or open its store page. Once it's downloaded, its details also have Show in Downloads, which takes you to its files. Tag it to find it again, and if you own it on another store too, it says so.")),
     leave: () => T.closeDetail() },
   { id: "choose", page: "library", at: () => $("#grid"), when: () => TOUR.pick.item,
     enter: () => T.closeDetail(),
@@ -7404,7 +7414,8 @@ const TOUR_STEPS = [
     leave: () => clearSelection() },
   { id: "views", page: "library", at: () => $("#views"),
     title: () => tr("Archive, Removed and Hidden"),
-    body: () => esc(tr("Archive puts away what you're done with, without losing it. Removed is for what doesn't belong: a sync never downloads it again. Hidden keeps things behind a PIN.")) },
+    // (Removed shows once something's in it, Hidden once there's a PIN: renderViews)
+    body: () => esc(tr("Archive puts away what you're done with, without losing it. Removed is for what doesn't belong: a sync never downloads it again. Hidden keeps things behind a PIN. Removed and Hidden show up here once you've removed or hidden something.")) },
   { id: "sync", page: "library", at: () => $("#syncBtn"),
     title: () => tr("Sync"),
     body: () => esc(tr("Sync reads what you own from your stores, then downloads anything new. Stores, in the Menu, is where you sign in, read one store again, or import saved pages instead. In Settings, a routine check can do this for you, and asks before it downloads anything.")) },
@@ -7448,11 +7459,14 @@ const TOUR_STEPS = [
   // in the Sets tab, once it's open (else these two are passed by)
   { id: "wishlists", page: "downloads", feature: "wishlists", at: () => { const b = $('[data-setx="readwish"]'); return b && b.closest(".sets-top"); }, when: inSets,
     title: () => tr("Wishlists"),
+    // (opened for you when it isn't, as Skip on Sets and Wishlists passed it by; closed again on the way back to it)
+    open: tourSetsOn, leave: () => { if (TOUR.back) tourSetsOff(); },
     body: () => esc(tr("Your wishlists from the stores live here too, with what each product costs. Read my wishlists brings them in from the stores you're signed in to. Read them again later, and anything that got cheaper is marked.")) },
   { id: "mix", page: "downloads", feature: "sets", at: () => $('[data-setx="mix"]'), when: inSets,
     title: () => tr("Mix and match"),
+    open: tourSetsOn,
     body: () => esc(tr("Mix and match picks an avatar and an outfit at random from what you own, by your tags' kinds: an Avatar tag on your bases, and Clothing tags on your clothes. Keep the picks you like, pick the rest again, and make a set of them.")),
-    leave: () => { if (inSets()) { state.store = ""; state.set = ""; T.render(); } } },
+    leave: tourSetsOff },
   { id: "updates", page: "downloads", at: () => $('#views [data-view="updates"]'),
     title: () => tr("Asset updates"),
     body: () => esc(tr("When a store has newer files for something you downloaded, it's listed here. Settings can keep the previous version too, so you can go back.")) },
@@ -7469,14 +7483,14 @@ const TOUR_STEPS = [
     body: () => esc(tr("Your own packages, textures and materials can live here alongside what you've bought. Tag, search and import them into Unity like everything else, each with a picture of your choosing. Add your own, in Local, brings them in.")) },
   { id: "projects", page: "downloads", feature: "projects", at: () => $("#projectsTab"),
     title: () => tr("Projects"),
-    body: () => esc(tr("Projects lists your Unity projects, the same list ALCOM and the VRChat Creator Companion use. Make one from a template, with the packages and library products it needs, open it in Unity, and change its packages. With Hoard for Unity in a project, it also shows what the project uses and its credits.")) + " " +
-      esc(tr("Backups, in Projects, lists your projects' backups, and deletes or moves the old ones when the drive runs low on space.")) },
+    body: () => esc(tr("Projects lists your Unity projects: the same list as VRChat's Creator Companion and ALCOM (another app for managing VRChat projects). Make one from a template, with the packages and library products it needs, open it in Unity, and change its packages. With Hoard for Unity in a project, it also shows what the project uses and its credits.")) + " " +
+      esc(tr("Backups, in Projects, lists your projects' backups, marks the old ones, and says when their drive is low on space. You choose which to delete or move to another drive: Hoard never does it by itself.")) },
   { id: "tasks", page: "downloads", at: () => $("#tasksTab"),
     title: () => tr("Tasks"),
     body: () => esc(tr("Everything Hoard does, such as a sync or a download, shows up here while it runs, along with what it found. You can keep working in the meantime.")) },
   { id: "settings", page: "downloads", at: () => $("#menuBtn"),
     title: () => tr("Menu"),
-    body: () => esc(tr("Tags, Rescan and Settings. Settings has your language, light or dark, themes, styles and text size; the routine check; previous versions; more library folders; and Backup, for your tags, sets and settings. This tour is there too.")) },
+    body: () => esc(tr("Tags, Stores, Rescan and Settings. Settings has your language, light or dark, themes, styles and text size; the routine check; previous versions; more library folders; and Backup, for your tags, sets and settings. This tour is there too.")) },
   { id: "end", page: "downloads",
     title: () => tr("That's the tour"),
     // (the wiki a link, Help in the Menu's: its words translated around it, as a sentence in the page is)
@@ -7544,6 +7558,8 @@ function tourShow(n, dir) {
     if (s.page !== here) break;
     let ok = true;
     try { ok = !s.when || !!s.when(); } catch (e) { ok = false; }
+    // a step about something the page can show for you (Sets and Wishlists' own steps): shown, not passed by
+    if (!ok && s.open) try { s.open(); ok = !!s.when(); } catch (e) { ok = false; }
     if (ok) break;
   }
   if (n < 0) n = TOUR.steps.findIndex(s => s.page === here);
@@ -7565,6 +7581,7 @@ function tourShow(n, dir) {
 function tourMove(how) {
   const s = TOUR.steps[TOUR.i];
   if (how === "end") { tourEnd(false); return; }
+  TOUR.back = how === "back";   // (which way, for a step's leave)
   if (s && s.leave) try { s.leave(); } catch (e) { /* gone already */ }
   if (how === "next" && s && s.go) { tourSave(s.id); navigateApp(s.go === "downloads" ? "/downloads" : "/"); return; }
   tourShow(TOUR.i + (how === "back" ? -1 : 1), how === "back" ? -1 : 1);
@@ -7579,6 +7596,7 @@ function tourDraw() {
   c.querySelector("#tourBody").innerHTML = s.body();
   c.querySelector("#tourTry").hidden = !s.done;
   c.querySelector("#tourTry").textContent = tr("Try it, and the tour goes on by itself.");
+  c.querySelector("#tourTry").classList.remove("done");
   c.querySelector('[data-tour="end"]').textContent = last ? "" : tr("End the tour");
   c.querySelector('[data-tour="end"]').hidden = last;
   const back = c.querySelector('[data-tour="back"]');
@@ -7634,7 +7652,13 @@ function tourTick() {
   tourPlace();
   let done = false;
   try { done = !!(s.done && Date.now() > TOUR.ready && s.done()); } catch (e) { done = false; }
-  if (done) { TOUR.ready = Infinity; setTimeout(() => { if (TOUR.steps[TOUR.i] === s) tourMove("next"); }, 700); }
+  if (done) {   // said on the card at once, then on to the next step a moment later
+    TOUR.ready = Infinity;
+    const said = TOUR.card.querySelector("#tourTry");
+    said.textContent = tr("Done: on to the next step.");
+    said.classList.add("done");
+    setTimeout(() => { if (TOUR.steps[TOUR.i] === s) tourMove("next"); }, 700);
+  }
 }
 /* ---------- New here (issue #244): the first time Hoard opens after an update that brings something easy to miss, a
    short note beside it says so, once; Got it puts it away for good. Never on a new install: the tour shows it all, and

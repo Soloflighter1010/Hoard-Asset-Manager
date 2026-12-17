@@ -1807,7 +1807,8 @@ viewListen("library", $("#storeSeg"), "click", e => { const b = e.target.closest
 viewListen("library", $("#sort"), "change", e => { state.sort = e.target.value; uiSave({ sort: state.sort }); render(); });
 viewListen("library", $("#creatorFind"), "input", e => { state.creatorFind = e.target.value; render(); });
 viewListen("library", $("#moreTags"), "click", () => { state.allTags = !state.allTags; render(); });
-viewListen("library", $("#storesBtn"), "click", () => openStores());
+// (on Downloads too: the Menu has Stores on both pages, and it did nothing there)
+$("#storesBtn").addEventListener("click", () => openStores());
 viewListen("library", $("#refreshAll"), "click", () => runJob("/api/refresh", usedStores().filter(s => !retired(s)), true));
 viewListen("library", $("#quickRefresh"), "click", () => runJob("/api/refresh", usedStores().filter(s => !retired(s)), true, { quick: true }));
 viewListen("library", $("#downloadAll"), "click", () => downloadNew(usedStores().filter(downloadable)));
