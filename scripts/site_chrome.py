@@ -26,7 +26,7 @@ DISCORD = "https://discord.gg/psNsAGj75Q"   # Hoard's Discord server (issue #204
 COMPARE = "docs/Hoard-and-Other-Tools.html"   # Hoard with the Creator Companion, ALCOM and KonoAsset (issue #293)
 TABS = [("./", "Home"), ("demo/", "Try it"), ("how-it-works.html", "How it works"), (COMPARE, "Compare"), ("trust.html", "Trust"), ("./#unity", "Unity"),
         ("docs/", "Docs"), ("changelog.html", "What's new"), ("testers.html", "Testers")]
-FOOT_LINKS = [("docs/", "Docs"), ("how-it-works.html", "How it works"), (COMPARE, "Hoard and other tools"), ("changelog.html", "What's new"),
+FOOT_LINKS = [("docs/", "Docs"), ("how-it-works.html", "How it works"), (COMPARE, "Hoard compared with other tools"), ("changelog.html", "What's new"),
               ("testers.html", "Testers"), ("credits.html", "Picture credits"), (f"{GITHUB}/issues", "Report a problem"),
               (f"{GITHUB}/blob/main/PRIVACY.md", "Privacy"), (f"{GITHUB}/blob/main/TERMS.md", "Terms"),
               ("vcc/", "VCC listing"), ("trust.html", "How you can trust Hoard"),
