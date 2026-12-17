@@ -1,7 +1,7 @@
 """Acknowledgements (issue #227): everything Hoard uses or ships, with its license, for Settings and the website.
 
 The list is credits.json, beside this file. Each library's license text is read from its own package's details,
-installed with it (the apps copy them in: packaging/hoard.spec), and the fonts' and the Projects templates' from the
+installed with it (the apps copy them in: scripts/build_nuitka.py), and the fonts' and the Projects templates' from the
 files Hoard ships with them. tests/test_credits.py checks that every package the lock files pin is in the list.
 """
 from __future__ import annotations

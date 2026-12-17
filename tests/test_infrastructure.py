@@ -8,10 +8,12 @@ import tempfile
 from pathlib import Path
 
 from tests.isolation import IsolatedTestCase
+from tests.installed import needs
 
 ROOT = Path(__file__).resolve().parent.parent
 
 
+@needs("acorn")
 class TranslationParser(IsolatedTestCase):
     def parse(self, source):
         result = subprocess.run(["node", str(ROOT / "scripts/i18n_keys.mjs")],
@@ -128,3 +130,31 @@ class Shards(IsolatedTestCase):
         shards = partition(names, 2, {"a": 10, "b": 9, "c": 2, "d": 1})
         self.assertEqual(sorted(name for shard in shards for name in shard), names)
         self.assertEqual(shards, [["a", "d"], ["b", "c"]])
+
+
+class MissingTools(IsolatedTestCase):
+    """A test that needs Playwright, Apprise or Node's tools is skipped where one isn't installed, saying what to
+    install, and never on CI, where everything is installed and a missing one must fail."""
+
+    def test_skipped_here_saying_what_to_install_but_never_on_ci(self):
+        import os
+        from unittest import mock
+        from tests import installed
+
+        def test():
+            """A stand-in test."""
+        said = mock.Mock()
+        with mock.patch.multiple(installed, PLAYWRIGHT=False, ACORN=False), mock.patch.dict(os.environ, {"CI": ""}):
+            skipped = installed.needs("playwright")(test)
+            installed.require(said, "acorn")
+        self.assertTrue(skipped.__unittest_skip__)
+        self.assertEqual(skipped.__unittest_skip_why__, "needs Playwright (pip install -r requirements.txt, then "
+                         "python -m playwright install chromium)")
+        said.skipTest.assert_called_once_with("needs Node.js and the JavaScript tools (npm ci)")
+        said = mock.Mock()
+        with mock.patch.multiple(installed, PLAYWRIGHT=False, ACORN=False), mock.patch.dict(os.environ, {"CI": "true"}):
+            self.assertIs(installed.needs("playwright")(test), test, "on CI it runs: a missing one fails there")
+            installed.require(said, "acorn")
+        said.skipTest.assert_not_called()
+        with mock.patch.multiple(installed, PLAYWRIGHT=True), mock.patch.dict(os.environ, {"CI": ""}):
+            self.assertIs(installed.needs("playwright")(test), test, "installed here: it runs")

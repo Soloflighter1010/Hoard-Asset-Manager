@@ -244,7 +244,7 @@ def run_app(cfg: dict, config_path: Path | None, browser: bool = False, shell: b
             return 1
         url, srv = state["url"], state["srv"]
         from . import updater
-        updater.tidy()
+        updater.tidy()   # (installers Hoard 5.1's own updater left behind)
         srv.updates.check_in_background()
         srv.can_notify = True   # (the system's own notifications, for what you chose to see on this device: issue #457)
         srv.start_schedule()
@@ -280,9 +280,6 @@ def run_app(cfg: dict, config_path: Path | None, browser: bool = False, shell: b
         except OSError:
             pass
         lock.release()
-        if state.get("srv") is not None:   # an update Hoard quit for: its installer runs now that Hoard has stopped
-            from . import updater
-            updater.finish(state["srv"].updates)
 
 
 DEFAULT_SIZE, MIN_SIZE = (1440, 920), (900, 600)

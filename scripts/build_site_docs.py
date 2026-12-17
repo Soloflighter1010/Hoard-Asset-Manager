@@ -37,7 +37,7 @@ REPO = Path(__file__).resolve().parent.parent
 WIKI = REPO / "wiki"
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from site_chrome import COMPARE, GITHUB, footer, header, preloads  # noqa: E402
-from wiki_translations import FIRST, ISSUE, LANGS  # noqa: E402
+from wiki_translations import FIRST, ISSUE, LANGS, UNTRANSLATED  # noqa: E402
 
 # The newest media release (build-listing.yml finds it: each Media run makes one, media-<date>), for a video the site
 # hasn't got to link to; the first was "media".
@@ -322,6 +322,8 @@ def sidebar(pages: Pages, current: str, lang: str = "en") -> tuple[str, dict[str
                 href[name] = "../" + href[name]
     parts = []
     for label, names in groups:
+        if current not in names and set(names) <= UNTRANSLATED:
+            continue   # (Development and Releasing, for people working on Hoard itself: linked from Home, not listed)
         if label:
             parts.append(f"<h2>{html.escape(LANGS[lang]['groups'].get(label, label) if pages.english else label)}</h2>")
         here = ' aria-current="page"'
@@ -410,6 +412,26 @@ def plain(fragment: str) -> str:
     return re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", fragment))).strip()
 
 
+def describe(text: str, limit: int = 200) -> str:
+    """A page's description, for search engines and link previews, from its opening text: the whole sentences that
+    fit in limit characters, so it never stops part way through one ("...up to date when creators"). A first sentence
+    longer than that ends at a word, with an ellipsis."""
+    text = re.sub(r"\s+([,.;:!?)、。])(?=\s|$)", r"\1", text)   # (no space left before a comma where a link was)
+    sentences = re.split(r"(?<=[.!?])\s+|(?<=[。！？])\s*", text)
+    out = ""
+    for sentence in filter(None, sentences):
+        joined = f"{out} {sentence}".strip() if not re.search(r"[。！？]$", out) else out + sentence
+        if len(joined) > limit:
+            break
+        out = joined
+    if out or len(text) <= limit:
+        return out or text
+    cut = text[:limit - 1]
+    if " " in cut and not text[limit - 1].isspace():   # (not part way through a word)
+        cut = cut.rsplit(" ", 1)[0]
+    return cut.rstrip(",;: ") + "…"
+
+
 def build(out: Path, folder: Path = WIKI) -> list[str]:
     """Write every page to out (a folder: docs/ on the site) with search.json, and each translation's to its own
     folder in it (docs/ja/). Returns the pages written. Raises BrokenLink for a link to a page or heading that isn't
@@ -438,7 +460,7 @@ def _build(lang: str, pages: Pages, out: Path, have: dict[str, set[str]], videos
         body = r.blocks(text.splitlines())
         side, titles = sidebar(pages, page, lang)
         title = ui["docs"] if page == "Home" else titles.get(page, name.replace("-", " "))
-        intro = plain(body.split("<h2", 1)[0])[:200] or f"{title}: Hoard's documentation."
+        intro = describe(plain(body.split("<h2", 1)[0])) or f"{title}: Hoard's documentation."
         toc = "".join(f'<a class="l{lvl}" href="#{html.escape(a, quote=True)}">{html.escape(t)}</a>'
                       for lvl, a, t in r.headings if lvl <= 3)
         toc = f"<h2>{ui['toc']}</h2>{toc}" if toc else ""

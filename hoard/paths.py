@@ -15,7 +15,7 @@ WEB = PACKAGE / "web"   # the pages, and their fonts
 
 
 def in_flatpak() -> bool:
-    """Is this Hoard the Flatpak (packaging/flatpak), running in its sandbox?"""
+    """Is this Hoard the Flatpak (shell/flatpak), running in its sandbox?"""
     return bool(os.environ.get("FLATPAK_ID")) or Path("/.flatpak-info").exists()
 
 
