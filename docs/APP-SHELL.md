@@ -101,6 +101,11 @@ a view's script stays there. The parts so far:
   keeps each open log open and scrolled where it was, and adds the background work under it. A file's bar
   (`ui/Transfer.svelte`) and a task's count (`ui/Pace.svelte`) are parts of it, and Downloads' panel keeps each in a box
   of its own with `transfer(box, model)` and `pace(box, model)`, changed in place so the bar slides.
+- **A product's details** (`ui/LibraryDetail.svelte`, `ui/DownloadDetail.svelte`, `ui/detail.js`, `HoardUI.detail`,
+  issue #444): what each page shows under the details' frame, by `show(detail, "library" | "downloads", model, tr)`.
+  Your note (`ui/ProductNote.svelte`), its type and tags (`ui/ProductTags.svelte`) and its sets
+  (`ui/ProductSets.svelte`) are the same on both pages. `products.js` still draws the frame (picture, name, store,
+  facts, 18+), and each page's `showDetail` makes the model from the same helpers as before, which now return data.
 
 - **Disk space at a glance** (`ui/SpaceOverview.svelte`, `ui/space.js`, `ui/spacefigures.js`, `HoardUI.space`, issues
   #447 and #465): above Disk space's downloads, what takes the room (by file type, store or creator), each drive, what

@@ -422,12 +422,7 @@ function openStores(open) {
 // A Payhip purchase from a shop on its own address that isn't in your Payhip shops: Hoard opens no link of a shop you
 // haven't added, so it has no Open on Payhip. Say why, and offer to add the shop (or, once added, to refresh).
 function shopNote(a) {
-  if (!a.payhip_shop) return "";
-  const host = a.payhip_shop.replace(/^https:\/\//, "");
-  return `<p class="note">${a.payhip_shop_added
-    ? esc(tr("{0} is in your Payhip shops now. Refresh Payhip to open this from here.", host))
-    : esc(tr("This is from {0}, a Payhip shop on its own address that isn't in your Payhip shops, so Hoard doesn't open its links.", host)) +
-      ` <button class="linkish" data-act="add-shop">${esc(tr("Add this shop"))}</button>`}</p>`;
+  return a.payhip_shop ? { host: a.payhip_shop.replace(/^https:\/\//, ""), added: !!a.payhip_shop_added } : null;
 }
 // Add Payhip shops to the ones in your settings, read first: if they can't be, nothing is saved (it would replace them
 // all). The response, or null.
@@ -458,36 +453,24 @@ function showDetail(a, focus = true) {
   const store = label(a.store);
   // issue #108: one thing to do, in gold (download it, or see it in Downloads); the store's own pages, which open in
   // your browser, beside it and named for the store; archiving and the like under their own heading
-  const outside = (raw, text) => `<a class="ghost" href="${esc(storeUrl(a.store, raw))}" target="_blank" rel="noopener noreferrer">${text}<span class="visually-hidden"> (opens in your browser)</span></a>`;
   const dlPage = storeUrl(a.store, a.download_url), page = storeUrl(a.store, a.url);
-  const main = onDisk(a)
-    ? `<a class="primary" href="/downloads#open=${a.on_disk}">Show in Downloads</a>` +
-      (a.update ? `<a class="ghost" href="/downloads#view=updates&amp;open=${a.on_disk}">See the update</a>` : "")
-    : downloadable(a.store) ? `<button class="primary" data-act="download">Download</button>`
-    : dlPage ? `<a class="primary" href="${esc(storeUrl(a.store, a.download_url))}" target="_blank" rel="noopener noreferrer">Open on ${store}<span class="visually-hidden"> (opens in your browser)</span></a>` : "";
-  const links = [downloadable(a.store) && dlPage && outside(a.download_url, `Open on ${store}`),
-                 page && a.url !== a.download_url && outside(a.url, "Store page")].filter(Boolean).join("");
-  const sections =
-    (a.also_in.length ? `<p class="note">You also own this on ${a.also_in.map(label).join(" and ")}. ` +
-      `<button class="linkish" data-act="others">Show all copies</button></p>` : "") +
-    stackNote(a) +
-    `<div class="actions">${main}</div>` +
-    `<p class="copy">${onDisk(a) ? `<span class="ondisk">On disk${a.update ? ", with an update" : ""}</span>`
-      : downloadable(a.store) ? `<span class="muted">Not downloaded yet. When it is, Hoard keeps the copy in your downloads folder.</span>`
-      : retired(a.store) ? `<span class="muted">${esc(tr("Hoard no longer reads or downloads from {0}. Download it on {0} in your own browser, and add its files to Local.", store))}</span>`
-      : `<span class="muted">Hoard lists what you own on ${store} but doesn't download it. Get the files from ${store}.</span>`}</p>` +
-    shopNote(a) +
-    (links ? `<div class="actions links">${links}</div>` : "") +
-    `<h3>Organise</h3><div class="marks">${markButtons(a)}</div>` +
-    noteSection(a) + tagSection(a) + setsSection(a) +
-    (a.files.length ? `<h3>Files</h3><ul class="files">${a.files.filter(f => storeUrl(a.store, f.url)).map(f =>
-      `<li><span class="fn">${esc(f.name)}</span><a class="ghost sm" href="${esc(storeUrl(a.store, f.url))}" target="_blank" rel="noopener noreferrer">Download</a></li>`).join("")}</ul>` : "");
+  const main = onDisk(a) ? { kind: "disk", id: a.on_disk, update: !!a.update }
+    : downloadable(a.store) ? { kind: "download" } : dlPage ? { kind: "page", href: dlPage } : { kind: "" };
+  const links = [downloadable(a.store) && dlPage && { href: dlPage, text: `Open on ${store}` },
+                 page && a.url !== a.download_url && { href: page, text: "Store page" }].filter(Boolean);
+  const sections = {
+    alsoIn: a.also_in.length ? a.also_in.map(label).join(" and ") : "",
+    stack: stackNote(a), main, store, shop: shopNote(a), links,
+    copy: { kind: onDisk(a) ? "disk" : downloadable(a.store) ? "download" : retired(a.store) ? "retired" : "listed", update: !!a.update },
+    marks: markButtons(a), note: noteModel(a), tags: tagModel(a), sets: setsModel(a),
+    files: a.files.length ? a.files.filter(f => storeUrl(a.store, f.url)).map(f => ({ name: f.name, href: storeUrl(a.store, f.url) })) : null,
+  };
   saveHash();   // (first: the step left behind keeps the page's place as it was, for Back to return to, issue #329)
   renderProductDetail(a, { store: a.store, storeName: store, creatorUrl: storeUrl(a.store, a.creator_url), extra,
     copyUrl: a.public,   // (its public page: never the purchase's own link, which opens its files)
     src: a.thumbnail ? keyed("/thumb/" + encodeURIComponent(a.key)) : "",
     facts: [["Store", store], ["Files", a.files.length || "—"], ["Added", shortDay(a.added) || "—"], ["Tags", a.tags.length]],
-  }, sections, focus);
+  }, { part: "library", m: sections }, focus);
 }
 // Close the details, focusing the tile they were for.
 function closeDetail() {
@@ -1280,15 +1263,13 @@ function wireSetup() {
 /* ---------- issue #217: why copies are shown together, and "Not a copy" for one that isn't */
 const STACK_WHY = { picture: "the same picture", name: "the same name and creator", look: "the same name, and pictures that look alike",
                     alike: "names alike, by the same creator" };
-// Why a product is shown with its copies (or isn't), with a button to change it.
+// Why a product is shown with its copies (or isn't), with a button to change it: {apart}, {why}, or null.
 function stackNote(a) {
-  if (a.apart) return `<p class="note">${esc(tr("You said this isn't a copy of anything, so it's shown on its own."))} ` +
-    `<button class="linkish" data-act="apart" data-on="false">${esc(tr("Show it with its copies again"))}</button></p>`;
-  if (!a.stack_key || !(a.stack_why || []).length) return "";
+  if (a.apart) return { apart: true };
+  if (!a.stack_key || !(a.stack_why || []).length) return null;
   // (only when its tile stands for them: a copy archived, say, is on its own here, issue #247)
-  if (!state.copies && ((stacksHere(DATA.items.filter(o => matches(o))).get(a.stack_key) || []).length < 2)) return "";
-  return `<p class="note">${esc(tr("Shown with its copies, because they have {0}.", listed(a.stack_why.map(w => tr(STACK_WHY[w])))))} ` +
-    `<button class="linkish" data-act="apart" data-on="true">${esc(tr("Not a copy"))}</button></p>`;
+  if (!state.copies && ((stacksHere(DATA.items.filter(o => matches(o))).get(a.stack_key) || []).length < 2)) return null;
+  return { why: listed(a.stack_why.map(w => tr(STACK_WHY[w]))) };
 }
 
 /* ---------- archive, hide and remove; the hidden library and its PIN */
@@ -1322,13 +1303,12 @@ function renderViews() {
 // A product's buttons to archive, hide or remove it, or undo that.
 function markButtons(a) {
   // One of those buttons.
-  const b = (kind, on, text) => `<button class="ghost sm" data-act="mark" data-kind="${kind}" data-on="${on}">${text}</button>`;
-  if (a.mark === "removed") return b("removed", false, "Restore") + `<button class="ghost sm" data-act="purge">Delete for good</button>` +
-    (onDisk(a) ? `<button class="ghost sm" data-act="delete-files">Delete downloaded files</button>` : "");
-  const del = onDisk(a) ? `<button class="ghost sm" data-act="delete-files">Delete downloaded files</button>` : "";
-  if (a.mark === "hidden") return b("hidden", false, "Unhide") + b("removed", true, "Remove") + del;
-  return (a.mark === "archived" ? b("unarchived", true, "Unarchive") : b("archived", true, "Archive")) +
-    b("hidden", true, "Hide") + b("removed", true, "Remove") + del;
+  const b = (kind, on, text) => ({ act: "mark", kind, on: String(on), text });
+  const del = onDisk(a) ? [{ act: "delete-files", text: "Delete downloaded files" }] : [];
+  if (a.mark === "removed") return [b("removed", false, "Restore"), { act: "purge", text: "Delete for good" }, ...del];
+  if (a.mark === "hidden") return [b("hidden", false, "Unhide"), b("removed", true, "Remove"), ...del];
+  return [a.mark === "archived" ? b("unarchived", true, "Unarchive") : b("archived", true, "Archive"),
+    b("hidden", true, "Hide"), b("removed", true, "Remove"), ...del];
 }
 function markActions(v) {   // Archive, Hide and Remove, or their undoing, for the view you're in
   // One of those actions, for the selection.

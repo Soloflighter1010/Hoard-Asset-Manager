@@ -301,7 +301,7 @@ class EditableCopies(IsolatedTestCase):
         assistant's folder step say plainly not to change the files there, and point to Make an editable copy. The
         details said "puts back any that were changed" in small print, which nobody took for a warning."""
         web = REPO / "hoard" / "web"
-        details = (web / "downloads.js").read_text("utf-8")
+        details = (REPO / "ui" / "DownloadDetail.svelte").read_text("utf-8")   # (Downloads' details, issue #444)
         self.assertFalse("puts back any that were changed" in details, "the old small print is gone")
         warning = re.search(r'<p class="edit-warn">(.*?)</p>', details, re.S)
         self.assertIsNotNone(warning, "a warning of its own, not the faint small print")
@@ -2829,7 +2829,7 @@ class PayhipShopByShop(IsolatedTestCase):
         safety.set_extra_sites("payhip", ["kitskennel.com"])
         got = {e["name"]: e for e in library.enrich([kit], {})}
         self.assertTrue(got["Kit Tail"]["payhip_shop_added"], "added since: a refresh brings its links")
-        html_src = (REPO / "hoard" / "web" / "library.js").read_text("utf-8")
+        html_src = (REPO / "ui" / "LibraryDetail.svelte").read_text("utf-8")   # (Library's details, issue #444)
         self.assertIn('data-act="add-shop"', html_src)
 
 

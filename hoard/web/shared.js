@@ -814,12 +814,12 @@ function withStoreTags(a) {
 const PRODUCT_TYPES = { avatar: "Avatar", clothing: "Clothing", accessory: "Accessory", hair: "Hair", texture: "Texture",
   shader: "Shader", gimmick: "Gimmick", script: "Script", tool: "Tool", animation: "Animation", world: "World", other: "Other" };
 // A product's details: what it is (its type), and how Hoard knows.
-function typeSection(a) {
+// What a product is, in its details: Hoard's guess, yours, or Let Hoard guess (ui/ProductTags.svelte).
+function typeModel(a) {
   const how = a.type_from === "guess" ? tr("Hoard's guess") : "";
   const first = a.type_from === "yours" ? tr("Let Hoard guess") : a.type ? tr("{0} ({1})", tr(PRODUCT_TYPES[a.type] || a.type), how) : tr("Not known yet");
-  return `<h3>${esc(tr("Product type"))}</h3><div class="typepick"><select data-ptypeset aria-label="${esc(tr("What {0} is", a.name))}">` +
-    `<option value="">${esc(first)}</option>` + Object.entries(PRODUCT_TYPES).map(([k, label]) =>
-      `<option value="${k}"${a.type_from === "yours" && a.type === k ? " selected" : ""}>${esc(tr(label))}</option>`).join("") + `</select></div>`;
+  return { name: a.name, first, options: Object.entries(PRODUCT_TYPES).map(([k, label]) =>
+    ({ value: k, label: tr(label), selected: a.type_from === "yours" && a.type === k })) };
 }
 function renderTypeFacet() {   // beside the grid: each type, with how many of what the other filters leave
   const box = $("#ptypes");
@@ -847,21 +847,12 @@ function wireTypes() {
     T.render();
   });
 }
-// A product's details: its tags, and suggestions to add (the store's own first).
-function tagSection(a) {
+// A product's details: what it is, its tags, and suggestions to add (the store's own first): ui/ProductTags.svelte.
+function tagModel(a) {
   const fromStore = new Set(a.store_tags || []);
-  // A suggested tag's button, to add it.
-  const chip = t => `<button class="chip add" data-act="addtag" data-tag="${esc(t)}" aria-label="${esc(tr("Add the tag {0}", t))}">${esc(t)}</button>`;
-  const theirs = a.suggested.filter(t => fromStore.has(t)).map(chip).join("");
-  const mine = a.tags.map(t => `<span class="tagpill"><button class="chip" data-act="tag" data-tag="${esc(t)}" aria-pressed="${state.tags.has(t)}">${esc(t)}</button>` +
-    `<button class="untag" data-act="untag" data-tag="${esc(t)}" aria-label="${esc(tr("Remove the tag {0}", t))}">×</button></span>`).join("");
-  const sugg = a.suggested.filter(t => !fromStore.has(t)).map(chip).join("");
-  return typeSection(a) + `<h3>Tags</h3><div class="chips">${mine || '<span class="none">No tags yet</span>'}</div>` +
-    (sugg ? `<p class="sub">Suggested for this product</p><div class="chips">${sugg}</div>` : "") +
-    (theirs ? `<p class="sub">${esc(tr("Its creator's tags on {0}", STORE_NAMES[String(a.store).toLowerCase()] || a.store))}</p><div class="chips">${theirs}</div>` : "") +
-    `<div class="tagadd"><input id="tagInput" list="tagList" maxlength="40" placeholder="Add a tag" aria-label="Add a tag">` +
-    `<button class="ghost sm" data-act="addtyped">Add</button></div>` +
-    ((a.copy_keys || []).length ? `<p class="sub">Tags apply to every copy of this product you own.</p>` : "");
+  return { type: typeModel(a), mine: a.tags.map(t => ({ tag: t, pressed: state.tags.has(t) })),
+    suggested: a.suggested.filter(t => !fromStore.has(t)), theirs: a.suggested.filter(t => fromStore.has(t)),
+    storeName: STORE_NAMES[String(a.store).toLowerCase()] || a.store, copies: !!(a.copy_keys || []).length };
 }
 // Add the tag typed into a product's details.
 function addTyped(a) {
@@ -884,19 +875,10 @@ function tagDetailAction(act, b, a) {  // true when the click was a tag action (
    search finds its words, and note: searches notes alone. */
 let NOTEEDIT = null;   // {key, text}: the product whose note is being written, as it's being written
 const NOTE_MAX = 2000;
-// A product's details: its note, or the box to write it in.
-function noteSection(a) {
-  const note = a.your_note || "", editing = NOTEEDIT && NOTEEDIT.key === a.tag_key;
-  if (!editing) {
-    return `<h3>${esc(tr("Note"))}</h3>` + (note
-      ? `<p class="pnote" translate="no">${esc(note)}</p><div class="pnote-row"><button class="ghost sm" data-act="noteedit">${esc(tr("Edit"))}</button></div>`
-      : `<div class="pnote-row"><button class="ghost sm" data-act="noteedit">${esc(tr("Add a note..."))}</button></div>`);
-  }
-  return `<h3>${esc(tr("Note"))}</h3><textarea class="pnote-box" data-pnote maxlength="${NOTE_MAX}" rows="4" ` +
-      `placeholder="${esc(tr("What it's for, which avatar it's set up for, what you changed. Only you see it."))}" ` +
-      `aria-label="${esc(tr("Your note on {0}", a.name))}">${esc(NOTEEDIT.text)}</textarea>` +
-    `<div class="pnote-row"><button class="primary sm" data-act="notesave">${esc(tr("Save"))}</button>` +
-    `<button class="ghost sm" data-act="notecancel">${esc(tr("Cancel"))}</button></div>`;
+// A product's details: its note, or the box to write it in (ui/ProductNote.svelte).
+function noteModel(a) {
+  const editing = !!(NOTEEDIT && NOTEEDIT.key === a.tag_key);
+  return { editing, note: a.your_note || "", text: editing ? NOTEEDIT.text : "", name: a.name, max: NOTE_MAX };
 }
 document.addEventListener("input", e => { if (e.target.matches("textarea[data-pnote]") && NOTEEDIT) NOTEEDIT.text = e.target.value; });
 // Edit, Save or Cancel a product's note, from its details.
@@ -5620,20 +5602,15 @@ function wireProjects() {
    Hoard's share server for 14 days, and the key that opens it is after the link's "#" (so it's never sent anywhere).
    The same link pasted here adds the set, as does a long link (the set itself after its "#") from Hoard before 5.0. */
 const setById = id => (DATA.sets || []).find(s => s.id === id);
-// The sets as a dropdown's options (with New set..., unless withNew is false).
-function setOptions(first, withNew = true) {
-  return `<option value="">${esc(tr(first))}</option>` +
-    (DATA.sets || []).map(s => `<option value="${esc(s.id)}" translate="no">${esc(s.name)}</option>`).join("") +
-    (withNew ? `<option value="new">${esc(tr("New set..."))}</option>` : "");
+// The sets as a dropdown's options (with New set..., unless withNew is false): own marks a set's own name.
+function setChoices(first, withNew = true) {
+  return [{ value: "", label: tr(first) }, ...(DATA.sets || []).map(s => ({ value: s.id, label: s.name, own: true })),
+    ...(withNew ? [{ value: "new", label: tr("New set...") }] : [])];
 }
-function setsSection(a) {   // a product's details: the sets it's in, and Add it to one
-  if (!featureOn("sets")) return "";   // (Sets and Wishlists turned off, issue #422: none, and none made here)
-  const mine = (DATA.sets || []).filter(s => s.items.includes(a.tag_key));
-  return `<h3>Sets</h3><div class="chips">${mine.map(s => `<span class="tagpill"><button class="chip" data-act="showset" data-set="${esc(s.id)}" translate="no">${esc(s.name)}</button>` +
-      `<button class="untag" data-act="unset" data-set="${esc(s.id)}" aria-label="${esc(tr("Take it out of {0}", s.name))}">×</button></span>`).join("") ||
-      `<span class="none">${esc(tr("In no set yet"))}</span>`}</div>` +
-    `<div class="tagadd"><select id="setPick" aria-label="Set to add it to">${setOptions("Add it to a set")}</select>` +
-    `<button class="ghost sm" data-act="toset">Add</button></div>`;
+function setsModel(a) {   // a product's details: the sets it's in, and Add it to one (ui/ProductSets.svelte)
+  if (!featureOn("sets")) return null;   // (Sets and Wishlists turned off, issue #422: none, and none made here)
+  return { mine: (DATA.sets || []).filter(s => s.items.includes(a.tag_key)).map(s => ({ id: s.id, name: s.name })),
+    options: setChoices("Add it to a set") };
 }
 // Send a change to the sets, then read the page again. null when it didn't work.
 async function changeSets(body) {

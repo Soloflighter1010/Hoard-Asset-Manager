@@ -223,16 +223,13 @@ function updatesBar(n) {
 // Previous versions (hoard/previous.py): what updates replaced, kept in the product's folder, to put back
 function previousSection(a) {
   const list = a.previous || [];
-  if (!list.length) return "";
+  if (!list.length) return null;
   // A previous version's time, as this computer writes one.
   const when = s => { const m = /^(\d{4})-(\d\d)-(\d\d) (\d\d)(\d\d)/.exec(s);
     return m ? new Date(+m[1], m[2] - 1, +m[3], +m[4], +m[5]).toLocaleString(document.documentElement.lang || undefined,
       { dateStyle: "medium", timeStyle: "short" }) : s; };
-  return `<h3>Previous versions<span class="muted">${esc(sizeText(list.reduce((t, v) => t + v.size, 0)))}</span></h3>` +
-    `<ul class="files">${list.map(v => `<li><span class="fn"><span translate="no">${esc(v.file)}</span>` +
-      `<br><span class="muted">${esc(tr("Replaced {0}", when(v.stamp)))}</span></span><span class="fs">${fmtSize(v.size)}</span>` +
-      `<button class="ghost sm" data-act="restore" data-stamp="${esc(v.stamp)}" data-file="${esc(v.file)}">Restore</button></li>`).join("")}</ul>` +
-    `<p class="sub">Restore puts it back and keeps the one it replaces here, so you can change your mind.</p>`;
+  return { size: sizeText(list.reduce((t, v) => t + v.size, 0)),
+    list: list.map(v => ({ file: v.file, when: when(v.stamp), size: fmtSize(v.size), stamp: v.stamp })) };
 }
 // Put a previous version of a file back, once you say so (the current one is kept as a previous version).
 async function restorePrevious(a, b) {
@@ -246,34 +243,23 @@ async function restorePrevious(a, b) {
 // What it needs (hoard/needs.py): the tools and other products its packages use, from what Hoard has read of them
 function needsSection(a) {
   const n = a.needs, R = DATA.needs_reading || {};
-  if (!n) return "";
-  const head = `<h3 id="needsHead">What it needs</h3>`;
-  if (!n.read) return head + `<p class="sub">${esc(R.reading && R.total
+  if (!n) return null;
+  if (!n.read) return { wait: R.reading && R.total
     ? tr("Hoard is reading your packages to find out ({0} of {1}).", R.done.toLocaleString(), R.total.toLocaleString())
-    : tr("Hoard reads your packages to find out, while nothing else is running."))}</p>`;
-  const rows = [
-    ...n.tools.map(t => `<li><span class="nm"><span translate="no">${esc(t.name)}${t.versions.length ? " " + esc(t.versions.join(", ")) : ""}</span>` +
-      (t.common ? ` <span class="muted">${esc(tr("(every VRChat project has it)"))}</span>` : "") + `</span>` +
-      (t.common || !safeUrl(t.url) ? "<span></span>" : `<a class="ghost sm" href="${esc(safeUrl(t.url))}" target="_blank" rel="noopener noreferrer">Get it</a>`) + `</li>`),
-    ...n.products.map(o => `<li><span class="nm"><span translate="no">${esc(o.name)}</span> <span class="muted" translate="no">${esc(tr("by {0}", o.creator))}</span></span>` +
-      `<button class="ghost sm" data-act="goto" data-id="${o.id}">View</button></li>`),
-  ];
-  const unknown = n.unknown ? `<p class="sub">${esc(tr("It also uses files from other products, such as a base avatar or a shader."))}</p>` : "";
-  if (!rows.length && !unknown) return head + `<p class="sub">${esc(tr("Nothing from elsewhere. Everything it uses is included."))}</p>`;
-  return head + (rows.length ? `<ul class="needs">${rows.join("")}</ul>` : "") + unknown;
+    : tr("Hoard reads your packages to find out, while nothing else is running.") };
+  return {
+    tools: n.tools.map(t => ({ name: t.name + (t.versions.length ? " " + t.versions.join(", ") : ""), common: !!t.common,
+      url: t.common ? "" : safeUrl(t.url) || "" })),
+    products: n.products.map(o => ({ name: o.name, creator: o.creator, id: o.id })),
+    unknown: !!n.unknown,
+  };
 }
 // A download's details: its update (what's newer, to download), or a button to check for one.
 function updateSection(a) {
-  if (retiredWhy(a) && !isLocal(a))   // (never checked now: said so, with what to do instead)
-    return `<p class="sub retired-note">${esc(tr("Hoard no longer checks {0} for updates or downloads its files. Download a newer version on {0} in your own browser, and add its files to Local.", storeName(a.store)))}</p>`;
-  if (!canDownload(a)) return "";
-  if (!hasUpdate(a)) return `<div class="update"><button class="ghost sm" data-act="check-one">Check for updates</button>` +
-    `<span class="muted">Checks ${storeName(a.store)} for this product, without downloading anything.</span></div>` +
-    `<div class="update"><button class="ghost sm" data-act="more">${esc(tr("Download more of it..."))}</button>` +
-    `<span class="muted">${esc(tr("Its files you haven't downloaded, to choose from."))}</span></div>`;
-  return `<div class="update"><strong>Update available</strong><ul>${a.update.map(f =>
-      `<li>${esc(f.file)} <span class="muted-inline">(${f.kind === "changed" ? "changed" : "new"})</span></li>`).join("")}</ul>` +
-    `<button class="primary sm" data-act="update-one">Update</button> <button class="ghost sm" data-act="check-one">Check again</button></div>`;
+  if (retiredWhy(a) && !isLocal(a)) return { kind: "retired" };   // (never checked now: said so, with what to do instead)
+  if (!canDownload(a)) return null;
+  if (!hasUpdate(a)) return { kind: "check" };
+  return { kind: "update", files: a.update.map(f => ({ file: f.file, kind: f.kind })) };
 }
 // Download the updates of some downloads.
 function updateItems(list) {
@@ -516,12 +502,11 @@ function renderGlance() {
 // A download's details: the files of it that are kept elsewhere too.
 function spaceSection(a) {
   const e = copiesOf(a);
-  if (!e) return "";
-  return `<div class="update"><strong>${esc(tr(e.files === 1 ? "1 file is kept elsewhere too" : "{0} files are kept elsewhere too", e.files.toLocaleString()))}</strong>` +
-    ` <span class="muted-inline">(${esc(sizeText(e.bytes))})</span><ul>` +
-    [...e.others].map(id => byId.get(id)).filter(Boolean).map(o => `<li>${esc(o.name)} <span class="muted-inline">(${esc(storeName(o.store))}` +
-      `${(DATA.libraries || []).length > 1 ? `, ${esc(libName(o.library || 0))}` : ""})</span> ` +
-      `<button class="linkish" data-act="goto" data-id="${o.id}">View</button></li>`).join("") + `</ul></div>`;
+  if (!e) return null;
+  return { head: tr(e.files === 1 ? "1 file is kept elsewhere too" : "{0} files are kept elsewhere too", e.files.toLocaleString()),
+    size: sizeText(e.bytes),
+    others: [...e.others].map(id => byId.get(id)).filter(Boolean).map(o => ({ name: o.name, id: o.id,
+      where: storeName(o.store) + ((DATA.libraries || []).length > 1 ? `, ${libName(o.library || 0)}` : "") })) };
 }
 
 
@@ -807,42 +792,18 @@ function syncControls() {
 function showDetail(a, focus = true) {
   openId = a.id;
   markCurrent(`.slot[data-id="${a.id}"]`);
-  const sections =
-    ((a.used_in || []).length && featureOn("projects") ? `<p class="also"><span translate="no">${esc(tr("Used in {0}.", listed(a.used_in)))}</span> ` +
-      `<button class="linkish" data-act="projects">See Projects</button></p>` : "") +
-    otherCopies(a).map(o => `<p class="also"><span translate="no">${esc(tr(o.store === a.store ? (o.creator !== a.creator ? "You have another copy of this (by {1})." : "You have another copy of this.")
-                                                                         : (o.creator !== a.creator ? "You also have this from {0} (by {1})." : "You also have this from {0}."),
-                                                     storeName(o.store), o.creator))}</span> ` +
-      `<button class="linkish" data-act="goto" data-id="${o.id}">View that copy</button></p>`).join("") +
-    `<div class="actions"><button class="primary" data-act="open" data-path="${esc(a.folder)}">Open folder</button>` +
-      `<button class="ghost" data-act="copy">Copy path</button>` +
-      `<button class="ghost" data-act="edit-copy">Make an editable copy</button>` +
-      (isLocal(a) ? "" : `<button class="ghost" data-act="delete-files">Delete downloaded files</button>`) + `</div>` +
-      // (a warning, not small print, beside the folder people open to change a file: edits there are lost, T-DL-1)
-      (isLocal(a) ? localSection(a)
-        : `<p class="edit-warn"><strong>Don't change the files here.</strong> Hoard keeps them as the store sent them: a
-        check finds a file that was changed, and a sync or the creator's update can replace it. To change a texture or
-        anything else, choose <b>Make an editable copy</b> and change the copy instead. It's yours, and Hoard never
-        replaces it.</p>`) +
-    `<h3>Files<span class="muted">${a.files.length} ${a.files.length === 1 ? "file" : "files"}, ${fmtSize(a.size)}</span></h3>` +
-    `<ul class="files">${a.files.map(f => `<li class="${f.missing ? "miss" : ""}"><span class="fn">${esc(f.path)}${f.code ? ` <span class="codemark" ` +
-      `title="${esc(codeWords(f.code, f.code.loose).join(" "))}">${esc(tr("Code"))}</span>` : ""}</span>` +
-      `<span class="fs">${f.missing ? (a.away ? "Drive not connected" : "Missing on disk") : fmtSize(f.size)}</span>` +
-      (f.missing ? "<span></span>" : `<span class="fb">` + (canLookInside(f.path)
-        ? `<button class="ghost sm" data-act="inside" data-path="${esc(a.folder + "/" + f.path)}">Look inside</button>` : "") +
-        `<button class="ghost sm" data-act="open" data-path="${esc(a.folder + "/" + f.path)}">Show in folder</button>` +
-        (isLocal(a) ? "" : `<button class="ghost sm" data-act="delete-file" data-path="${esc(f.path)}">Delete</button>`) + `</span>`) +   // (#445)
-      `</li>`).join("")}</ul>` +
-    leftOutSection(a) +
-    spaceSection(a) +
-    updateSection(a) +
-    needsSection(a) +
-    librarySection(a) +
-    noteSection(a) +
-    tagSection(a) +
-    setsSection(a) +
-    previousSection(a) +
-    `<p class="path" id="absPath">${esc(a.abs_folder)}</p>`;
+  const sections = {
+    usedIn: (a.used_in || []).length && featureOn("projects") ? tr("Used in {0}.", listed(a.used_in)) : "",
+    others: otherCopies(a).map(o => ({ id: o.id, text: tr(o.store === a.store ? (o.creator !== a.creator ? "You have another copy of this (by {1})." : "You have another copy of this.")
+                                                     : (o.creator !== a.creator ? "You also have this from {0} (by {1})." : "You also have this from {0}."),
+                                       storeName(o.store), o.creator) })),
+    folder: a.folder, local: isLocal(a) ? localSection(a) : null, size: fmtSize(a.size), away: !!a.away, storeName: storeName(a.store),
+    files: a.files.map(f => ({ path: f.path, missing: !!f.missing, size: f.missing ? "" : fmtSize(f.size), full: a.folder + "/" + f.path,
+      code: f.code ? codeWords(f.code, f.code.loose).join(" ") : "", inside: !f.missing && canLookInside(f.path) })),
+    leftOut: leftOutSection(a), space: spaceSection(a), update: updateSection(a), needs: needsSection(a),
+    library: librarySection(a), note: noteModel(a), tags: tagModel(a), sets: setsModel(a), previous: previousSection(a),
+    path: a.abs_folder,
+  };
   saveHash();   // (first: the step left behind keeps the page's place as it was, for Back to return to, issue #329)
   renderProductDetail(a, { store: a.store.toLowerCase(), storeName: storeName(a.store),
     storeUrl: a.source ? storeUrl(a.source, a.page) : storeUrl(a.store, a.url),   // (a Local product's own page, #416)
@@ -850,7 +811,7 @@ function showDetail(a, focus = true) {
     copyUrl: a.public,   // (its public page: never the purchase's own link Open on the store opens)
     extra: a.variants, src: a.thumb ? fileUrl(a.thumb, a.thumb_v) : "", type: a.types[0],
     facts: [["Files", a.files.length], ["Size", fmtSize(a.size)], ["Added", shortDay(a.added) || "—"], ["Projects", (a.used_in || []).length]],
-  }, sections, focus);
+  }, { part: "downloads", m: sections }, focus);
 }
 // Close the details, focusing the tile they were for.
 function closeDetail() {
@@ -1397,17 +1358,7 @@ function toggle(set, v) { set.has(v) ? set.delete(v) : set.add(v); }
 
 /* ---------- Local (issue #80): your own packages, copied into Hoard or listed where they are */
 function localSection(a) {
-  return (a.sync_gone ? `<p class="pj-warn">${esc(tr("It isn't in your Local sync folder any more. It stays in Local, with its tags and its places in sets, until you remove it."))}</p>` : "") +
-    `<p class="sub">${a.note ? `${esc(tr("For {0}.", a.note))} ` : ""}${a.linked
-      ? "Listed where it is. Hoard never changes anything in this folder."
-      : "A copy in Hoard, checked like your downloads."}</p>` +
-    `<div class="actions"><button class="ghost" data-act="local-edit">${esc(tr("Edit..."))}</button>` +   // (issue #416)
-    (a.page ? `<button class="ghost" data-act="local-fill">${esc(tr("Fill in from its page"))}</button>` : "") +
-    `${a.linked ? `<button class="ghost" data-act="local-rescan">Rescan</button>` : ""}` +
-    `<button class="ghost" data-act="local-picture">${esc(tr(a.own_picture ? "Change its picture..." : "Choose a picture..."))}</button>` +
-    (a.own_picture ? `<button class="ghost" data-act="local-unpicture">${esc(tr(a.linked ? "Use one of its own pictures" : "Take the picture off"))}</button>` : "") +
-    `<button class="ghost" data-act="local-package">${esc(tr("Make a Unity package"))}</button>` +   // (issue #382)
-    `<button class="ghost" data-act="local-remove">Remove from Local</button></div>`;
+  return { gone: !!a.sync_gone, note: a.note || "", linked: !!a.linked, page: !!a.page, ownPicture: !!a.own_picture };
 }
 // Issue #382: a .unitypackage of one of your own packages, made without Unity, in Unity packages in the folder for
 // editable copies (shown in its folder); what it holds, which files got a new ID and which were left out, said after.
@@ -1612,13 +1563,10 @@ const libLabel = l => `${libText(l)} (${l.path})`;
 // A download's details: the library folder it's in, and moving it to another.
 function librarySection(a) {
   const libs = DATA.libraries || [];
-  if (isLocal(a) || a.linked || libs.length < 2) return "";
+  if (isLocal(a) || a.linked || libs.length < 2) return null;
   const here = libs.find(l => l.n === a.library), others = libs.filter(l => l.n !== a.library && l.available);
-  return `<h3>Library folder</h3><p class="sub">${esc(here ? tr("Kept in {0}.", libLabel(here)) : tr("Kept in another folder."))}</p>` +
-    (others.length ? `<div class="field movefield"><select id="moveTo" aria-label="Move it to">` +
-      others.map(l => `<option value="${l.n}">${esc(l.free != null ? tr("{0}, {1} free", libLabel(l), sizeText(l.free)) : libLabel(l))}</option>`).join("") +
-      `</select><button class="ghost sm" data-act="move">Move here</button></div>`
-      : `<p class="sub">Your other library folders' drives aren't connected.</p>`);
+  return { here: here ? tr("Kept in {0}.", libLabel(here)) : tr("Kept in another folder."),
+    others: others.map(l => ({ value: String(l.n), label: l.free != null ? tr("{0}, {1} free", libLabel(l), sizeText(l.free)) : libLabel(l) })) };
 }
 // Move a download to another library folder, once you say so (copied, checked, then deleted here).
 async function moveProduct(a, button) {
@@ -1647,11 +1595,7 @@ async function moveProduct(a, button) {
 // updates leave them out, and each can be downloaded again from here.
 function leftOutSection(a) {
   const names = isLocal(a) ? [] : a.left_out || [];
-  if (!names.length) return "";
-  return `<h3>Left out<span class="muted">${names.length} ${names.length === 1 ? "file" : "files"}</span></h3>` +
-    `<p class="sub">Not downloaded, as you chose. Sync and updates leave them out.</p>` +
-    `<ul class="files left-out">${names.map(n => `<li><span class="fn" translate="no">${esc(n)}</span><span class="fs">Not downloaded</span>` +
-      `<span class="fb">${canDownload(a) ? `<button class="ghost sm" data-act="get-file" data-file="${esc(n)}">Download</button>` : ""}</span></li>`).join("")}</ul>`;
+  return names.length ? { names, canDownload: canDownload(a) } : null;
 }
 // Issue #445: one of a download's files deleted by itself, after you confirm: the product stays downloaded with the
 // rest, and the file is left out of its downloads from now on (under Left out, to download again).
