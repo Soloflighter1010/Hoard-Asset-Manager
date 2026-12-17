@@ -44,7 +44,7 @@ def records_problem(error: Exception) -> str:
     return f"Hoard can't open its records ({where}). {said[:1].upper()}{said[1:]}{'' if said.endswith('.') else '.'}"
 
 
-READS_ONLY = {"self-test", "debug"}   # commands that change nothing of Hoard's: they run while Hoard is open too
+READS_ONLY = {"self-test", "debug", "manifest"}   # commands that change nothing of Hoard's: they run while Hoard is open too
 
 
 def hold_lock(command: str) -> InstanceLock | None:

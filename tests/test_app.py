@@ -3081,6 +3081,10 @@ class CommandLine(IsolatedTestCase):
         with mock.patch.object(cli, "cmd_debug") as debug:
             cli.main(["debug", "booth"])
         debug.assert_called_once()
+        # manifest only reads the file it's given: here one that isn't there, so it says it couldn't be read (2)
+        with self.assertRaises(SystemExit) as said:
+            cli.main(["manifest", str(paths.data_dir() / "no-such-asset-manifest.json")])
+        self.assertEqual(said.exception.code, 2)
 
     def test_hoard_doesnt_open_while_a_command_changes_the_library_and_can_once_it_ends(self):
         from unittest import mock
