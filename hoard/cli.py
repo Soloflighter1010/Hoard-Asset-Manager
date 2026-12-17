@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import sqlite3
 import sys
 from pathlib import Path
 from urllib.parse import urlparse
@@ -18,17 +19,46 @@ from .jobs import Jobs
 from . import itch, vault
 from .library import (DOWNLOADABLE, IMPORTABLE, Library, STORES, import_saved_pages, open_sign_in_pages,
                       saved_pages_in)
-from .paths import CONFIG_FILE, DEBUG_DIR, LIBRARY_FILE
+from .paths import CONFIG_FILE, DEBUG_DIR, LIBRARY_FILE, data_dir
+from .storage import DatabaseIntegrityError
 
 from .safety import scrub
 from .kept_pages import open_library, read_found, reader_summary
-from .app import run_app, self_test
+from .app import InstanceLock, run_app, self_test
 from . import links
 from .server import serve
 from .setup import install_browser, migrate_from
 
 
 # ----------------------------------------------------------------------------- CLI
+
+def records_problem(error: Exception) -> str:
+    """What Hoard says, in place of a traceback, when its records (metadata.sqlite3) can't be opened as it starts:
+    saved by a newer Hoard, a damaged file, or one it won't trust."""
+    where = data_dir() / "metadata.sqlite3"
+    if isinstance(error, sqlite3.DatabaseError) and not isinstance(error, sqlite3.OperationalError):
+        return (f"Hoard can't open its records: {where} is damaged ({error}). With Hoard closed, rename that file "
+                "(to metadata.damaged.sqlite3, say) and open Hoard again: it starts again from the .json copies kept "
+                "beside it.")
+    said = str(error).strip() or type(error).__name__
+    return f"Hoard can't open its records ({where}). {said[:1].upper()}{said[1:]}{'' if said.endswith('.') else '.'}"
+
+
+READS_ONLY = {"self-test", "debug"}   # commands that change nothing of Hoard's: they run while Hoard is open too
+
+
+def hold_lock(command: str) -> InstanceLock | None:
+    """Hold the lock an open Hoard holds (app.py's running.lock) while a command that changes Hoard's records runs,
+    so the two never change the same ones at once: each would write over what the other saved (CORE-5). Exits, having
+    changed nothing, when Hoard is open. None for a command that only reads."""
+    if command in READS_ONLY:
+        return None
+    lock = InstanceLock(data_dir() / "running.lock")
+    if not lock.acquire():
+        sys.exit(f"Hoard is open, so {command} didn't run: the two would change the same records at once. Close Hoard "
+                 "(or let its other command finish) and run it again, or do it in Hoard's window.")
+    return lock
+
 
 def retired_asked(args) -> str:
     """What Hoard says when a command names only stores it no longer reaches (stores/policy.py), else "". A command
@@ -261,10 +291,24 @@ def main(argv=None) -> None:
     args = ap.parse_args(argv)
     if args.open and args.cmd:
         ap.error("--open opens a link in Hoard's window: give it without a command")
-    cfg = load_config(args.config)
+    # a server: for other devices, a fixed port, or no page (stop it with Ctrl+C where it runs)
+    server = args.cmd is None and (args.no_open or args.host not in ("127.0.0.1", "localhost", "::1") or args.port)
+    lock = hold_lock(args.cmd) if args.cmd else None   # (before the records are opened: nothing is changed)
     try:
-        if args.cmd is None and (args.no_open or args.host not in ("127.0.0.1", "localhost", "::1") or args.port):
-            # a server: for other devices, a fixed port, or no page (stop it with Ctrl+C where it runs)
+        cfg = load_config(args.config)   # (the first that opens Hoard's records: before any window or log)
+    except (DatabaseIntegrityError, sqlite3.DatabaseError) as e:
+        if lock:
+            lock.release()
+        if args.cmd is not None or server:
+            sys.exit(records_problem(e))   # (said on stderr, and exits 1)
+        from . import app
+        if args.shell:   # (its window says it, as it does why Hoard ended before its page opened)
+            from . import shell as tauri
+            tauri.SHELL = tauri.SHELL or tauri.claim_pipes()
+        app.message(records_problem(e))
+        sys.exit(1)
+    try:
+        if server:
             serve(cfg, args.host, args.port, not args.no_open, args.tls_cert, args.tls_key, args.plain_http,
                   config_path=args.config)
         elif args.cmd is None:
@@ -301,6 +345,9 @@ def main(argv=None) -> None:
         log(f"\n{e}")
     except PlaywrightMissing as e:
         sys.exit(str(e))
+    finally:
+        if lock:
+            lock.release()
 
 
 def cmd_migrate(cfg: dict, folder: Path, config_path: Path) -> None:
