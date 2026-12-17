@@ -96,6 +96,11 @@ a view's script stays there. The parts so far:
 - **The tour's card** (`ui/TourCard.svelte`, `ui/tour.js`, `HoardUI.tour`, issue #444): its step, title, words, Try it
   and buttons, drawn with each step by `card(box, model)`; a step's words come as parts (words, a name, a link) from
   `trParts`, so nothing is put in as HTML. The New here notes are `ui/SpotNote.svelte`, by `note(box, model)`.
+- **The Tasks window** (`ui/TasksPanel.svelte`, `ui/tasks.js`, `HoardUI.tasks`, issue #444): what's running in each
+  lane, what's waiting and what's finished, by `panel(box, model, tr)`; `shared.js` makes the model (`renderTasks`),
+  keeps each open log open and scrolled where it was, and adds the background work under it. A file's bar
+  (`ui/Transfer.svelte`) and a task's count (`ui/Pace.svelte`) are parts of it, and Downloads' panel keeps each in a box
+  of its own with `transfer(box, model)` and `pace(box, model)`, changed in place so the bar slides.
 
 - **Disk space at a glance** (`ui/SpaceOverview.svelte`, `ui/space.js`, `ui/spacefigures.js`, `HoardUI.space`, issues
   #447 and #465): above Disk space's downloads, what takes the room (by file type, store or creator), each drive, what
