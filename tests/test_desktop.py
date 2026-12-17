@@ -219,6 +219,12 @@ class MetadataRecovery(_Harness):
         self.assertIn("saved by a newer Hoard", self.messages[-1])
         self.assertIn(str(path), self.messages[-1])
         storage.close_all()
+        # With a JSON copy beside it, a damaged file is made again from the copies (test_storage covers that), so
+        # this is the case with none to rebuild from: an earlier test may have left one in this home.
+        copies = {p: p.read_bytes() for p in (path.parent / n for n in storage.FILES) if p.is_file()}
+        for p in copies:
+            p.unlink()
+        self.addCleanup(lambda: [p.write_bytes(data) for p, data in copies.items()])
         path.write_bytes(b"not a database, " * 100)
         with self.assertRaises(SystemExit) as ended:
             cli.main([])
