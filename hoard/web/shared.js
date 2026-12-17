@@ -773,9 +773,8 @@ async function changeTags(body, done) {
   if (done) toast(done);
   return true;
 }
-// A tag's button in the filter, with how many products have it.
-const tagChip = ([t, n], kind) =>
-  `<button class="chip ${kind}" data-tag="${esc(t)}" aria-pressed="${state.tags.has(t)}">${esc(t)}<span class="n">${n}</span></button>`;
+// A tag's button in the filter (ui/Chips.svelte), with how many products have it.
+const tagChip = ([t, n], kind) => ({ cls: kind, data: { "data-tag": t }, on: state.tags.has(t), label: t, n });
 
 // Draw the tag filter for the products shown: your tags and Hoard's suggestions. (What a product is, its type, has a
 // filter of its own: renderTypeFacet. Tags have no kinds since issue #440.)
@@ -792,13 +791,12 @@ function renderTagFacets(list) {
   // Chosen tags first, then the most used, then by name.
   const order = (x, y) => state.tags.has(y[0]) - state.tags.has(x[0]) || y[1] - x[1] || coll.compare(x[0], y[0]);
   const m = [...mine].sort(order), s = [...sugg].sort(order);
-  $("#myTags").innerHTML = m.map(x => tagChip(x, "mine")).join("") ||
-    `<span class="none">${yours.size ? "None on these products" : "Add tags from a product's details, or select several products to tag them all at once."}</span>`;
-  $("#tags").innerHTML = (state.allTags ? s : s.slice(0, 36)).map(x => tagChip(x, "sugg")).join("") ||
-    `<span class="none">No suggestions here</span>`;
+  HoardUI.lists.show($("#myTags"), "chips", m.length ? m.map(x => tagChip(x, "mine"))
+    : [{ none: yours.size ? "None on these products" : "Add tags from a product's details, or select several products to tag them all at once." }], tr);
+  HoardUI.lists.show($("#tags"), "chips", s.length ? (state.allTags ? s : s.slice(0, 36)).map(x => tagChip(x, "sugg")) : [{ none: "No suggestions here" }], tr);
   const more = $("#moreTags"); more.hidden = s.length <= 36;
   more.textContent = state.allTags ? "Show fewer" : `Show all ${s.length}`;
-  $("#tagList").innerHTML = [...yours].sort(coll.compare).map(t => `<option value="${esc(t)}">`).join("");
+  HoardUI.lists.show($("#tagList"), "tagOptions", [...yours].sort(coll.compare), tr);
   renderTypeFacet();
 }
 
@@ -828,9 +826,9 @@ function renderTypeFacet() {   // beside the grid: each type, with how many of w
   const n = new Map();
   for (const a of T.all()) if (a.type && matches(a, "ptype")) n.set(a.type, (n.get(a.type) || 0) + 1);
   if (state.ptype && !n.has(state.ptype)) n.set(state.ptype, 0);
-  box.innerHTML = Object.keys(PRODUCT_TYPES).filter(k => n.has(k)).map(k => `<button class="chip ptype" data-ptype="${k}" ` +
-    `aria-pressed="${state.ptype === k}">${esc(tr(PRODUCT_TYPES[k]))}<span class="n">${n.get(k)}</span></button>`).join("") ||
-    `<span class="none">${esc(tr("None known here"))}</span>`;
+  const chips = Object.keys(PRODUCT_TYPES).filter(k => n.has(k)).map(k => ({ cls: "ptype", data: { "data-ptype": k }, on: state.ptype === k,
+    label: tr(PRODUCT_TYPES[k]), n: n.get(k) }));
+  HoardUI.lists.show(box, "chips", chips.length ? chips : [{ none: tr("None known here") }], tr);
 }
 // Change a product's type from its details.
 function wireTypes() {
@@ -981,11 +979,9 @@ const actionsHere = () => PJPICK.for ? (sel.kind === "items" ? PICK_ACTIONS() : 
 function renderBulk() {
   const { main = [], groups = [] } = actionsHere();
   const none = !sel.ids.size;
-  $("#bulkActs").innerHTML =
-    main.map((m, i) => `<button class="${m.primary ? "primary" : "ghost"} sm" data-main="${i}"${none ? " disabled" : ""}>${esc(tr(m.label))}</button>`).join("") +
-    groups.filter(g => g.items.length).map(g => `<button class="ghost sm menu-btn" data-group="${esc(g.name)}" aria-haspopup="menu" ` +
-      `aria-expanded="false"${none ? " disabled" : ""}>${esc(tr(g.name))}</button>`).join("") +
-    (PJPICK.for ? `<button class="ghost sm" data-pickcancel>${esc(tr("Cancel"))}</button>` : "");
+  HoardUI.lists.show($("#bulkActs"), "bulk", { none, cancel: !!PJPICK.for,   // (ui/SelectionBar.svelte)
+    main: main.map(m => ({ primary: !!m.primary, label: tr(m.label) })),
+    groups: groups.filter(g => g.items.length).map(g => ({ name: g.name, label: tr(g.name) })) }, tr);
 }
 // Do one of the selection's actions with what's selected.
 function runAction(item) {
@@ -1001,6 +997,7 @@ function closeSelMenu(refocus = false) {
   if (!selMenu) return;
   const { el, from } = selMenu;
   selMenu = null;
+  HoardUI.lists.show(el, "selmenu", null);   // (let go of what's drawn in it)
   el.remove();
   if (from && from.setAttribute) from.setAttribute("aria-expanded", "false");
   if (refocus && from && from.focus) from.focus();
@@ -1019,10 +1016,8 @@ function openSelMenu(groups, from, at) {
   const el = document.createElement("div");
   el.className = "selmenu"; el.setAttribute("role", "menu");
   const items = [];
-  el.innerHTML = groups.map((g, gi) => (groups.length > 1 && g.name ? `<p class="selmenu-h" role="presentation">${esc(tr(g.name))}</p>` : "") +
-    g.items.map(it => { items.push(it); return `<button role="menuitem" class="${it.danger ? "danger" : ""}" data-i="${items.length - 1}"` +
-      `${it.raw ? ' translate="no"' : ""}>${esc(it.raw ? it.label : tr(it.label))}</button>`; }).join("") +
-    (gi < groups.length - 1 ? `<hr role="separator">` : "")).join("");
+  HoardUI.lists.show(el, "selmenu", groups.map(g => ({ head: groups.length > 1 && g.name ? tr(g.name) : "",   // (ui/SelMenu.svelte)
+    items: g.items.map(it => { items.push(it); return { i: items.length - 1, danger: !!it.danger, raw: !!it.raw, label: it.raw ? it.label : tr(it.label) }; }) })), tr);
   document.body.appendChild(el);
   selMenu = { el, from, since: performance.now(), free: items.every(it => it.free) };   // (free: about no selection)
   const r = from ? from.getBoundingClientRect() : { left: at.x, right: at.x, top: at.y, bottom: at.y };
@@ -1625,12 +1620,8 @@ function drawSearchMenu(head, offers) {
   QM.offers = offers; QM.at = -1;
   $("#q").removeAttribute("aria-activedescendant");
   if (!offers.length && !head) return closeSearchMenu();
-  m.innerHTML = (head ? `<p class="qmenu-h">${esc(tr(head))}</p>` : "") + offers.map((o, i) =>
-    (o.head ? `<p class="qmenu-h">${esc(tr(o.head))}</p>` : "") +
-    `<div class="qopt" role="option" id="qOpt${i}" aria-selected="false" data-i="${i}">` +
-    `<span class="qopt-t"${o.raw ? ' translate="no"' : ""}>${(o.code || []).map(c => `<code>${esc(c)}</code> `).join("")}${esc(o.text)}</span>` +
-    `<span class="qopt-s">${esc(o.sub || "")}</span></div>`).join("") +
-    (!offers.length ? `<p class="qmenu-none">${esc(tr("Nothing by that name."))}</p>` : "");
+  HoardUI.lists.show(m, "qmenu", { head: head ? tr(head) : "", offers: offers.map(o => ({ head: o.head ? tr(o.head) : "", raw: !!o.raw,   // (ui/SearchMenu.svelte)
+    code: o.code || [], text: o.text, sub: o.sub || "" })) }, tr);
   m.hidden = false;
   $("#q").setAttribute("aria-expanded", "true");
   $(".bar").classList.add("menu-up");
@@ -1782,23 +1773,11 @@ function openTagPanel(open) {
 function renderTagPanel() {
   if ($("#tagPanel").hidden) return;
   const ts = DATA.tagset || { tags: [], suggestions: [], hidden: [] };
-  // One of a tag's buttons in the tag manager.
-  const btn = (act, t, text, extra = "") => `<button class="ghost sm" data-tact="${act}" data-tag="${esc(t)}" ${extra}>${text}</button>`;
-  // "1 item" or "n items".
-  const items = n => `${n} ${n === 1 ? "item" : "items"}`;
-  $("#tagRows").innerHTML = ts.tags.map(x => `<li><span class="tname">${esc(x.name)}</span>` +
-    `<span class="tmeta">${items(x.count)}${x.match ? `, including every name with “${esc(x.match)}”` : ""}</span>` +
-    `<span class="tbtns">${btn("rename", x.name, "Rename")}` +
-    `${btn("match", x.name, x.match ? "Change match" : "Match names", `data-match="${esc(x.match || "")}"`)}` +
-    `${btn("delete", x.name, "Delete", `data-count="${x.count}"`)}</span></li>`).join("") ||
-    `<li class="none">No tags yet. Create one above, keep one of the suggestions below, or add one from a product's details.</li>`;
-  $("#suggRows").innerHTML = ts.suggestions.slice(0, 60).map(x => `<li><span class="tname">${esc(x.name)}</span>` +
-    `<span class="tmeta">${esc(tr(x.count === 1 ? "in 1 name" : "in {0} names", x.count))}</span>` +
-    `<span class="tbtns">${btn("keep", x.name, "Keep")}${btn("hide", x.name, "Hide")}</span></li>`).join("") ||
-    `<li class="none">No suggestions right now.</li>`;
+  // your tags, Hoard's suggestions and the words hidden (ui/TagRows.svelte)
+  HoardUI.lists.show($("#tagRows"), "tagRows", { kind: "tags", rows: ts.tags.map(x => ({ name: x.name, count: x.count, match: x.match || "" })) }, tr);
+  HoardUI.lists.show($("#suggRows"), "tagRows", { kind: "sugg", rows: ts.suggestions.slice(0, 60).map(x => ({ name: x.name, count: x.count })) }, tr);
   $("#hiddenCount").textContent = ts.hidden.length;
-  $("#hiddenRows").innerHTML = ts.hidden.map(w => `<li><span class="tname">${esc(w)}</span>` +
-    `<span class="tbtns">${btn("unhide", w, "Suggest again")}</span></li>`).join("") || `<li class="none">Nothing hidden.</li>`;
+  HoardUI.lists.show($("#hiddenRows"), "tagRows", { kind: "hidden", rows: ts.hidden }, tr);
   $("#tagFile").textContent = ts.file ? `Saved in ${ts.file}.` : "";
 }
 // Make the tag typed in the tag manager.
