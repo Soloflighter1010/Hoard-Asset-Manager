@@ -79,6 +79,15 @@ a view's script stays there. The parts so far:
   `html`'s `data-off`, and its pieces in the pages carry `data-feature` (`looks.css` hides them); `shared.js`'s
   `featureData` leaves what's its own out of each view's data, and the server (`config.feature_on`) stops what it
   sends and reads for it.
+- **Settings' own fields** (`ui/fields.js`, `HoardUI.fields`, issue #444): the parts of the settings that are filled
+  from what Hoard has, each drawn in the box `library.html` keeps for it by `show(box, part, props, tr)`: the library
+  folders (`ui/SetLibs.svelte`), Hoard's folders (`ui/SetPlaces.svelte`), what the Local sync folder didn't add
+  (`ui/SyncSkipped.svelte`), the stores and their choices (`ui/SetStores.svelte`), Files to leave out and its dropdowns
+  (`ui/FileRules.svelte`, `ui/Options.svelte`), the Apprise addresses kept (`ui/AppriseList.svelte`), the
+  Acknowledgements (`ui/Acks.svelte`) and your own store colours (`ui/CustomColours.svelte`). `shared.js` makes each
+  one's model (`libsModel`, `placesModel`, `storesModel`, `acksModel`, `coloursModel` and the like) and keeps
+  answering their buttons and boxes by the same ids and data attributes. The style choices and Apprise's address
+  builder, which the setup assistant draws too, move with it.
 
 - **Disk space at a glance** (`ui/SpaceOverview.svelte`, `ui/space.js`, `ui/spacefigures.js`, `HoardUI.space`, issues
   #447 and #465): above Disk space's downloads, what takes the room (by file type, store or creator), each drive, what

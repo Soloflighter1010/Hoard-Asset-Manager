@@ -519,11 +519,15 @@ function fillColours() {
   const d = SETTINGS.display, box = $("#customColours");
   box.hidden = d.colours !== "custom";
   if (box.hidden) return;
+  HoardUI.fields.show(box, "colours", coloursModel(d), tr);
+}
+// Your own colours' pickers (ui/CustomColours.svelte): each store's, as it's saved or as it shows now.
+function coloursModel(d) {
   const now = getComputedStyle(document.documentElement);
-  box.innerHTML = COLOURED.map(c => {
+  return { rows: COLOURED.map(c => {
     const v = (d.custom_colours || {})[c] || now.getPropertyValue("--" + c).trim() || "#888888";
-    return `<label class="check"><input type="color" data-colour="${c}" value="${/^#[0-9a-f]{6}$/i.test(v) ? v : "#888888"}"> ${COLOUR_NAMES[c]}</label>`;
-  }).join("");
+    return { c, value: /^#[0-9a-f]{6}$/i.test(v) ? v : "#888888", name: COLOUR_NAMES[c] };
+  }) };
 }
 // Appearance (hoard/themes.py): the themes, a tab for each kind and a card with a small picture of Hoard for each
 // theme (HoardUI.themes, ui/ThemePicker.svelte), each card a radio button named setTheme, saved as any setting is
@@ -1835,14 +1839,15 @@ const DRIVE_ICON = '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" s
 const libText = l => l.main ? tr(l.label) : (l.label || l.path);   // "Downloads folder" in your language; others by their name
 // "1 product" or "n products", translated.
 const libCount = n => tr(n === 1 ? "{0} product" : "{0} products", n.toLocaleString());
-function renderLibs(list) {   // every library folder, the downloads folder first (hoard/libraries.py)
-  $("#setLibs").innerHTML = (list || []).map(l => `<div class="librow${l.available ? "" : " away"}">${DRIVE_ICON}` +
-    `<span class="lp"><b translate="no">${esc(libText(l))}</b><small><span translate="no">${esc(l.path)}</span>${l.main ? ` · <span>new downloads go here</span>` : ""}</small></span>` +
-    `<span class="muted">${esc(l.available ? [libCount(l.products || 0), l.free != null && tr("{0} free", sizeText(l.free))].filter(Boolean).join(" · ")
-      : tr("Drive not connected"))}</span>` +
-    (l.available ? `<button class="ghost sm" data-lib-open="${l.n}">Open</button>` : "") +
-    (l.main ? "" : `<button class="ghost sm" data-lib-remove="${l.n}">Remove</button>`) + `</div>`).join("");
+function renderLibs(list) {   // every library folder, the downloads folder first (hoard/libraries.py; ui/SetLibs.svelte)
+  HoardUI.fields.show($("#setLibs"), "libs", libsModel(list), tr);
 }
+// Settings' library folders as ui/SetLibs.svelte draws them: each one's name, path, and what's in it or that its drive
+// isn't connected.
+const libsModel = list => ({ rows: (list || []).map(l => ({ n: l.n, main: !!l.main, available: !!l.available,
+  name: libText(l), path: l.path,
+  info: l.available ? [libCount(l.products || 0), l.free != null && tr("{0} free", sizeText(l.free))].filter(Boolean).join(" · ")
+    : tr("Drive not connected") })) });
 // Settings' Hoard's folders (hoard/places.py): every folder Hoard uses, what each is for, where it is, and Open. They're
 // opened by their name, never their path; Hoard's own are made when you open one that isn't there yet.
 const PLACES = {
@@ -1865,27 +1870,27 @@ async function loadPlaces() {
   if (!box) return;
   let found = null, got = {};
   try { const r = await api("/api/folders", { cache: "no-store" }); if (r.ok) { got = await r.json(); found = got.folders; } } catch (e) { /* said below */ }
-  if (!found) { box.innerHTML = `<p class="hint">${esc(tr("Hoard's folders couldn't be read just now."))}</p>`; return; }
+  if (!found) { HoardUI.fields.show(box, "places", { error: true }, tr); return; }
   PLACES_SEEN = found;
-  const note = (got.pending ? `<p class="pj-warn">${esc(tr("{0} moves to {1} the next time Hoard starts. Quit Hoard and open it again.", tr((PLACES[got.pending.what] || [got.pending.what])[0]), got.pending.to))}</p>` : "") +
-    (got.failed ? `<p class="pj-warn">${esc(got.failed)}</p>` : "");
-  box.innerHTML = note + found.map(p => {
-    const [name, what] = PLACES[p.id.startsWith("library-") ? "library" : p.id] || [p.id, ""], opens = p.exists || PLACES_OWN.has(p.id);
-    return `<div class="librow${opens ? "" : " away"}" data-place-row="${esc(p.id)}">${FOLDER_ICON}<span class="lp">` +
-      `<b>${p.label ? `<span translate="no">${esc(p.label)}</span>` : esc(tr(name))}</b><small>${esc(tr(what))}</small>` +
-      `<small translate="no">${esc(p.path)}</small></span>` +
-      (opens ? `<button class="ghost sm" data-place="${esc(p.id)}">${esc(tr("Open"))}</button>`
-        : `<span class="muted">${esc(tr("Not there yet"))}</span>`) +
-      (p.change ? `<button class="ghost sm" data-place-change="${esc(p.id)}">${esc(tr("Change..."))}</button>` : "") + `</div>`;
-  }).join("");
+  HoardUI.fields.show(box, "places", placesModel(found, got), tr);
 }
+// Hoard's folders as ui/SetPlaces.svelte draws them: a move waiting for Hoard to start again, or one that failed, then
+// each folder by its name (a library folder by its own), what it's for and where it is.
+const placesModel = (found, got) => ({
+  pending: got.pending ? tr("{0} moves to {1} the next time Hoard starts. Quit Hoard and open it again.", tr((PLACES[got.pending.what] || [got.pending.what])[0]), got.pending.to) : "",
+  failed: got.failed || "",
+  rows: found.map(p => {
+    const [name, what] = PLACES[p.id.startsWith("library-") ? "library" : p.id] || [p.id, ""];
+    return { id: p.id, label: p.label || "", name: tr(name), what: tr(what), path: p.path,
+             opens: !!(p.exists || PLACES_OWN.has(p.id)), change: !!p.change };
+  }) });
 // Issue #388: Settings' Local sync folder: where it is, and what in it wasn't added, and why.
 function showSyncFolder(v) {
   if (!$("#syncPath")) return;
   $("#syncPath").value = v.folder || "";
   $("#syncOff").hidden = !v.folder;
-  $("#syncSkipped").innerHTML = v.folder && v.skipped.length
-    ? `<p class="hint">${esc(tr("Not added:"))}</p><ul class="sync-skipped">${v.skipped.map(x => `<li><b translate="no">${esc(x.name)}</b> <span class="muted">${esc(tr(x.why))}</span></li>`).join("")}</ul>` : "";
+  HoardUI.fields.show($("#syncSkipped"), "skipped",   // (ui/SyncSkipped.svelte)
+    v.folder && v.skipped.length ? { items: v.skipped.map(x => ({ name: x.name, why: tr(x.why) })) } : null, tr);
   $("#syncMsg").textContent = v.folder && (v.last || {}).error ? v.last.error : "";
   const ex = v.explorer || {};   // (issue #410: Windows' File Explorer; #411: Finder, Linux's file managers)
   const kind = ex.kind || (ex.here ? "explorer" : "");
@@ -2532,14 +2537,17 @@ function fillSettings() {   // the controls, as the settings are now
   fillStyles();
   $("#setLanguage").value = SETTINGS.display.language || "system";
   $("#setShops").value = (SETTINGS.payhip_shops || []).map(s => s.replace(/^https:\/\//, "")).join("\n");
+  HoardUI.fields.show($("#setStores"), "stores", storesModel(SETTINGS.stores), tr);
+}
+// Settings' stores as ui/SetStores.svelte draws them: each store's box, and its own choices' boxes under it.
+function storesModel(stores) {
   // One of a store's choices in Settings, as a checkbox.
-  const box = (store, opt, on, label, sub) =>
-    `<label class="check${sub ? " sub" : ""}"><input type="checkbox" data-set-store="${store}" data-opt="${opt}"${on ? " checked" : ""}> ${label}</label>`;
-  $("#setStores").innerHTML = Object.entries(SETTINGS.stores).map(([s, o]) => box(s, "enabled", o.enabled, STORE_NAMES[s]) +
-    (s === "booth" ? box(s, "include_gifts", o.include_gifts, "Include gifts", true) +
-                     box(s, "include_free", o.include_free, "Include free downloads", true) : "") +
-    (s === "gumroad" ? box(s, "include_archived", o.include_archived, "Include archived purchases", true) : "") +
-    (s === "itch" ? box(s, "skip_game_builds", o.skip_game_builds, "Skip game builds (files marked for Windows, macOS, Linux or Android)", true) : "")).join("");
+  const box = (store, opt, on, label, sub) => ({ store, opt, on: !!on, label, sub: !!sub });
+  return { rows: Object.entries(stores).flatMap(([s, o]) => [box(s, "enabled", o.enabled, STORE_NAMES[s]),
+    ...(s === "booth" ? [box(s, "include_gifts", o.include_gifts, tr("Include gifts"), true),
+                         box(s, "include_free", o.include_free, tr("Include free downloads"), true)] : []),
+    ...(s === "gumroad" ? [box(s, "include_archived", o.include_archived, tr("Include archived purchases"), true)] : []),
+    ...(s === "itch" ? [box(s, "skip_game_builds", o.skip_game_builds, tr("Skip game builds (files marked for Windows, macOS, Linux or Android)"), true)] : [])]) };
 }
 let UPDATE = null, updTimer = null;
 const verText = v => String(v || "").replace(/-beta\.(\d+)$/, " beta $1");   // "3.1.0-beta.2" as "3.1.0 beta 2"
@@ -2969,11 +2977,8 @@ function fillApprise() {
   $("#appriseKept").textContent = !a.available ? tr("Apprise, which sends Hoard's news to Discord, Telegram, email and more, isn't part of this copy of Hoard. The Hoard app comes with it. Running Hoard from its source? Run Setup.bat (on Windows) or setup.sh again in Hoard's folder to install it.")
     : list.length ? tr(list.length === 1 ? "1 address is kept." : "{0} addresses are kept.", list.length)
     : tr("No addresses yet, so nothing is sent.");
-  $("#appriseList").innerHTML = list.map(x => `<li data-apprise-id="${esc(x.id)}"><b>${esc(tr(x.service))}</b>` +
-    (x.label ? ` <span class="muted" translate="no">${esc(x.label)}</span>` : "") +
-    `<span class="row"><button class="ghost sm" data-apprise-do="test">${esc(tr("Send a test"))}</button>` +
-    `<button class="ghost sm" data-apprise-do="replace">${esc(tr("Change..."))}</button>` +
-    `<button class="ghost sm" data-apprise-do="remove">${esc(tr("Remove"))}</button></span></li>`).join("");
+  HoardUI.fields.show($("#appriseList"), "apprise",   // (ui/AppriseList.svelte)
+    { rows: list.map(x => ({ id: x.id, service: tr(x.service), label: x.label || "" })) }, tr);
   $("#appriseTest").disabled = $("#appriseForget").hidden = !list.length;
   $("#appriseTest").hidden = list.length < 2;   // (one: its own Send a test)
   for (const b of document.querySelectorAll("[data-apprise-sample]")) b.hidden = !list.length;   // (issue #457)
@@ -3138,10 +3143,13 @@ async function showAcks() {
   const r = await api("/api/credits");
   if (!r.ok) { box.textContent = tr("That can't be done."); return; }
   box.dataset.read = "1";
-  box.innerHTML = (await r.json()).groups.map(g => `<h4>${esc(tr(g.title))}</h4><ul>${g.items.map(i =>
-    `<li><a href="${esc(safeUrl(i.url))}" target="_blank" rel="noopener noreferrer" translate="no">${esc(i.name)}</a>` +
-    (i.about ? `<span class="lic">${esc(tr(i.about))}</span>` : `<span class="lic" translate="no">${esc(i.license)}</span>`) +   // (a tool Hoard works with: what it does with it)
-    (i.text ? `<button class="linkish" data-ack="${esc(i.name)}">${esc(tr("License"))}</button>` : "") + `</li>`).join("")}</ul>`).join("");
+  HoardUI.fields.show(box, "acks", acksModel((await r.json()).groups), tr);   // (ui/Acks.svelte)
+}
+// The Acknowledgements as ui/Acks.svelte draws them: each group's title, and each thing's link, license (or, for a
+// tool Hoard works with, what it does with it), and whether Hoard has its license's text.
+function acksModel(groups) {
+  return { groups: groups.map(g => ({ title: tr(g.title), items: g.items.map(i => ({ name: i.name, url: safeUrl(i.url),
+    about: i.about ? tr(i.about) : "", license: i.license || "", text: !!i.text })) })) };
 }
 // Show one of the Acknowledgements' license texts.
 async function showAckText(name) {
@@ -3269,14 +3277,13 @@ function drawFileRules() {
   const box = $("#fileRules");
   if (!box || !SETTINGS) return;
   const rules = SETTINGS.file_rules || [];
-  box.innerHTML = rules.map((r, i) => `<li><span>${esc(r.kind ? tr(FILE_KINDS[r.kind] || r.kind) : tr("Files named with {0}", r.words))}, ` +
-    `${esc(tr(RULE_STORES[r.store] || r.store))}</span><button class="linkish" data-rule-out="${i}">${esc(tr("Remove"))}</button></li>`).join("") ||
-    `<li class="none">${esc(tr("None: every file is downloaded."))}</li>`;
+  HoardUI.fields.show(box, "rules", { rows: rules.map(r => ({   // (ui/FileRules.svelte)
+    text: `${r.kind ? tr(FILE_KINDS[r.kind] || r.kind) : tr("Files named with {0}", r.words)}, ${tr(RULE_STORES[r.store] || r.store)}` })) }, tr);
   const what = $("#ruleWhat");
-  if (!what.options.length) {
-    what.innerHTML = Object.entries(FILE_KINDS).map(([k, label]) => `<option value="kind:${k}">${esc(tr(label))}</option>`).join("") +
-      `<option value="words">${esc(tr("Files named with..."))}</option>`;
-    $("#ruleStore").innerHTML = Object.entries(RULE_STORES).map(([k, label]) => `<option value="${k}">${esc(tr(label))}</option>`).join("");
+  if (!what.options.length) {   // (ui/Options.svelte)
+    HoardUI.fields.show(what, "options", { options: [...Object.entries(FILE_KINDS).map(([k, label]) => ({ value: "kind:" + k, label: tr(label) })),
+                                                     { value: "words", label: tr("Files named with...") }] }, tr);
+    HoardUI.fields.show($("#ruleStore"), "options", { options: Object.entries(RULE_STORES).map(([k, label]) => ({ value: k, label: tr(label) })) }, tr);
   }
   $("#ruleWords").hidden = what.value !== "words";
 }
