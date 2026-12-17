@@ -316,8 +316,8 @@ class AccessKey(IsolatedTestCase):
         self.addCleanup(st.change, "archived", {rusk}, False)
         goto(page, f"{self.srv.url}downloads")
         page.locator("#views [data-view='archive']").wait_for()
-        self.assertEqual(page.locator("#views [data-view]").all_inner_texts(), ["Downloads\n0", "Asset updates\n0", "Archive\n1", "Disk space\n3 bytes"],
-                         "Disk space counts what's archived too: it's still on disk")
+        self.assertEqual(page.locator("#views [data-view]").all_inner_texts(), ["Downloads\n0", "Asset updates", "Archive\n1", "Disk space\n3 bytes"],
+                         "Disk space counts what's archived too: it's still on disk; Asset updates has no count until checked")
         self.assertEqual(page.locator("#grid .slot").count(), 0, "not among the other downloads")
         self.assertEqual(page.locator("#creators li").count(), 0, "nor counted under its creator here")
         self.assertIn("1 thing, ", page.locator("#totals").inner_text())
@@ -4119,7 +4119,7 @@ class WindowsTabsAndTasks(IsolatedTestCase):
             ids = rows.evaluate_all("l => l.map(r => r.dataset.placeRow)")
             for pid in ("downloads", "edits", "data", "logs", "backups", "reports", "signins"):
                 self.assertIn(pid, ids)
-            self.assertIn("Where downloaded files are saved.", rows.first.inner_text())
+            self.assertIn("Where downloaded files are saved, as the stores sent them.", rows.first.inner_text())
             self.assertIn(self.tmp.name, rows.first.inner_text())
             # Hoard's own: made as it opens
             shutil.rmtree(logs_dir(), ignore_errors=True)
