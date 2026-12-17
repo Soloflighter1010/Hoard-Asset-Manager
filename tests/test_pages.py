@@ -3245,6 +3245,21 @@ class WindowsTabsAndTasks(IsolatedTestCase):
             self.assertGreater(page.locator("#stores").bounding_box()["width"], 800, "the panel uses the room it has")
             page.close()
 
+    def test_stores_from_the_menu_on_downloads(self):
+        """The first-time tester: Menu > Stores did nothing on the Downloads page (its button answered in the Library
+        only). It opens Stores there too, with each store's row."""
+        page = self.open()
+        page.click('.apptabs a[href="/downloads"]')
+        page.wait_for_function("() => APP.active === 'downloads'")
+        menu(page, "#storesBtn")
+        page.locator("#stores:not([hidden])").wait_for(timeout=5000)
+        self.assertGreater(page.locator("#storeRows .store-row").count(), 0)
+        self.assertEqual(page.locator("#storesBtn").get_attribute("aria-expanded"), "true")
+        page.keyboard.press("Escape")
+        page.locator("#stores").wait_for(state="hidden", timeout=5000)
+        self.assertEqual(self.errors, [])
+        page.close()
+
     def test_the_keyboard_goes_into_the_panel(self):
         """Opening a panel left the keyboard on the button behind it, so Tab wandered through the dimmed page. Now
         the panel takes it, Tab goes round inside it, and closing it hands the keyboard back."""

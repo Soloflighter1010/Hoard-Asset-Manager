@@ -568,8 +568,8 @@
                           inside: "Looking inside a file needs the file: in Hoard, on your computer.",
                           "inside-win": "Looking inside a file needs the file: in Hoard, on your computer.",
                           local: "Adding your own files needs Hoard on your computer: here you can look around.",
-                          projects: "Projects are your Unity projects, on your computer: this needs Hoard.",
-                          space: "Disk space is your own drives': here it's the demo's." };
+                          projects: "Here, Projects shows a made-up project, My Avatar, with two of the demo's products in it. Making, opening and changing projects needs Hoard on your computer.",
+                          space: "In Hoard, Disk space shows what's on your own drives. Here it shows the demo's sample files." };
   // Each of those steps, with its note after the app's own words.
   function tourNotes() {
     if (typeof TOUR_STEPS === "undefined" || !Array.isArray(TOUR_STEPS)) return;

@@ -1317,6 +1317,7 @@ input[type=checkbox], input[type=radio] { accent-color: var(--gold); }
 .tour-try { display: flex; align-items: center; gap: 8px; color: var(--gold); font-weight: 700; }
 .tour-try::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--gold); animation: tourPulse 1.4s ease-in-out infinite; }
 .tour-try[hidden], .tour-go [hidden] { display: none; }
+.tour-try.done::before { animation: none; }   /* (done: going on by itself) */
 @keyframes tourPulse { 50% { opacity: .3; } }
 .tour-go { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 14px; }
 .tour-go > span { display: flex; gap: 8px; margin-left: auto; }
