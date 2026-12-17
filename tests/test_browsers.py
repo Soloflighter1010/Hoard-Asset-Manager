@@ -234,6 +234,22 @@ class SettingsAndSetup(IsolatedTestCase):
         self.assertEqual((shown["browser_path"], shown["browser_name"], shown["browsers"]["custom"]),
                          (str(thorium), "Thorium", "custom"))
 
+    def test_automatic_is_named_for_the_browser_it_starts_here(self):
+        """Settings said "Automatic (Microsoft Edge on Windows)" where Automatic is Hoard's own browser, beside a line
+        under it saying Hoard signs in with its own browser. Now Automatic names the browser it starts on this computer."""
+        import json, re, shutil
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("needs Node.js")
+        page = (Path(server.__file__).parent / "web" / "shared.js").read_text(encoding="utf-8")
+        names = re.search(r"^const BROWSER_NAMES = \{.*?\};$", page, re.S | re.M).group(0)
+        auto = re.search(r"^function automaticBrowser\(.*?^\}$", page, re.S | re.M).group(0)
+        cases = [{"": "chromium"}, {"": "msedge"}, {}]
+        script = (f"const tr = (k, ...v) => k.replace(/\\{{(\\d)\\}}/g, (_, i) => v[i]);\n{names}\n{auto}\n"
+                  f"console.log(JSON.stringify({json.dumps(cases)}.map(automaticBrowser)));")
+        shown = json.loads(subprocess.run([node, "-e", script], capture_output=True, text=True, check=True).stdout)
+        self.assertEqual(shown, ["Automatic (Hoard's own browser)", "Automatic (Microsoft Edge)", ""])
+
     def test_a_backup_never_carries_a_program(self):
         self.assertIn("browser_channel", backup.SETTINGS)
         self.assertNotIn("browser_path", backup.SETTINGS, "a program is chosen on its own computer, in Settings")

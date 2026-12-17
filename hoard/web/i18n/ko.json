@@ -2200,7 +2200,6 @@
  "Tasks that finish or fail": "작업이 끝나거나 실패했을 때",
  "The routine check, when it's done": "정기 점검이 끝났을 때",
  "Other news: a new version of Hoard, files the check of my downloads found changed or missing": "그 밖의 소식: Hoard의 새 버전, 다운로드 점검이 바뀐 파일이나 없는 파일을 찾았을 때",
- "Apprise isn't installed. Run Setup again to install it.": "Apprise가 설치되어 있지 않아요. 설치하려면 설정 프로그램을 다시 실행하세요.",
  "No addresses yet, so nothing is sent.": "아직 주소가 없어요. 아무것도 보내지 않아요.",
  "Sending a test...": "테스트를 보내는 중...",
  "Sent. Check that it arrived.": "보냈어요. 도착했는지 확인하세요.",
@@ -3179,5 +3178,7 @@
  "If Hoard's browser won't start, Linux may be missing libraries it needs. To install them, run .venv/bin/python -m playwright install-deps chromium in Hoard's folder.": "Hoard 브라우저가 시작되지 않으면 Linux에 필요한 라이브러리가 없는 걸 수도 있어요. 설치하려면 Hoard 폴더에서 .venv/bin/python -m playwright install-deps chromium을 실행하세요.",
  "<0>Don't change the files here.</0> Hoard keeps them as the store sent them: a check finds a file that was changed, and a sync or the creator's update can replace it. To change a texture or anything else, choose <1>Make an editable copy</1> and change the copy instead. It's yours, and Hoard never replaces it.": "<0>여기 있는 파일은 바꾸지 마세요.</0> Hoard는 스토어에서 받은 그대로 둬요. 확인하면 바뀐 파일이 드러나고, 동기화나 제작자의 업데이트로 대체될 수 있어요. 텍스처 같은 것을 바꾸려면 <1>편집용 사본 만들기</1>를 골라 그 사본을 바꾸세요. 사본은 내 것이고, Hoard가 대체하지 않아요.",
  "Where downloaded files are saved, as the stores sent them. To change one, make an editable copy (in its details in Downloads).": "다운로드한 파일을 스토어에서 받은 그대로 저장하는 곳이에요. 바꾸려면 편집용 사본을 만드세요(다운로드에서 그 상세 정보에서).",
- "Hoard keeps the files there as the stores sent them, and can replace one that was changed. To change a texture or anything else, open the product in Downloads and choose <0>Make an editable copy</0>.": "Hoard는 거기 있는 파일을 스토어에서 받은 그대로 두고, 바뀐 파일을 대체할 수 있어요. 텍스처 같은 것을 바꾸려면 다운로드에서 상품을 열고 <0>편집용 사본 만들기</0>를 고르세요."
+ "Hoard keeps the files there as the stores sent them, and can replace one that was changed. To change a texture or anything else, open the product in Downloads and choose <0>Make an editable copy</0>.": "Hoard는 거기 있는 파일을 스토어에서 받은 그대로 두고, 바뀐 파일을 대체할 수 있어요. 텍스처 같은 것을 바꾸려면 다운로드에서 상품을 열고 <0>편집용 사본 만들기</0>를 고르세요.",
+ "Apprise, which sends Hoard's news to Discord, Telegram, email and more, isn't part of this copy of Hoard. The Hoard app comes with it. Running Hoard from its source? Run Setup.bat (on Windows) or setup.sh again in Hoard's folder to install it.": "Apprise는 Hoard 소식을 Discord, Telegram, 이메일 등으로 보내는 도구인데, 이 Hoard에는 들어 있지 않아요. Hoard 앱에는 들어 있어요. 소스에서 Hoard를 실행한다면 Hoard 폴더에서 Setup.bat(Windows) 또는 setup.sh를 다시 실행해 설치하세요.",
+ "Automatic ({0})": "자동({0})"
 }
