@@ -1308,14 +1308,15 @@ async function setupSave(name) {   // what leaving a step saves; false keeps you
   await setupStatus();
   return true;
 }
-// The first time through, a step that isn't done yet holds you there (or, where going on without it can make sense,
-// asks first), so nobody ends up in an empty Hoard without knowing why (issue #21).
+// The first time through, a step that isn't done yet asks before going on without it, and says what won't work until
+// it is and where to do it later, so nobody ends up in an empty Hoard without knowing why (issue #21), and nobody whose
+// browser won't install, or who hasn't bought from any of the stores yet, is kept out of Hoard.
 function setupNotDone(name) {
   const st = SETUP.st;
   if (name === "browser" && !st.browser.ready && st.browser.can_install)
-    return { stop: "Install Hoard's browser first. Hoard uses it to read your stores." };
+    return { ask: "Hoard's browser isn't installed, so Hoard can't sign in to or read your stores until it is. To install it later, open Settings and choose Set up Hoard again. Go on anyway?" };
   if (name === "stores" && ![...document.querySelectorAll("#setupBody [data-pick]")].some(c => c.checked))
-    return { stop: "Pick at least one store you've bought from." };
+    return { ask: "You haven't picked a store, so Hoard won't read any purchases until you do. To pick one later, open Settings and look under Stores. Go on anyway?" };
   if (name === "payhip" && !$("#setupShops").value.trim())
     return { ask: "You haven't added a Payhip shop, so Hoard won't find your Payhip purchases until you do (in Settings, or by importing a shop's page). Go on anyway?" };
   if (name === "signin" && !STORE_ORDER.some(s => st.stores[s].enabled && st.stores[s].signed_in))
@@ -1330,7 +1331,6 @@ function wireSetup() {
     try {
       const list = setupSteps(), name = list[SETUP.step];
       const missing = SETUP.firstRun && setupNotDone(name);
-      if (missing && missing.stop) { toast(missing.stop); return; }
       if (missing && missing.ask && !await ask(missing.ask, "Go on anyway")) return;
       if (!(await setupSave(name))) return;
       if (name === "done") {
