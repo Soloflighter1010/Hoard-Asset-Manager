@@ -508,6 +508,25 @@ class AccessKey(IsolatedTestCase):
                 page.wait_for_timeout(100)
         self.assertEqual([(t, s) for t, s, _k in started], [("quick-refresh", ["booth"])])
         self.assertEqual(refused, [])
+
+    def test_one_name_for_each_action(self):
+        """UI-10: Stores says in one line what its buttons do, its download for every store has the name Downloads
+        gives it (Download new), and the setup assistant's last step names Sync, the main button."""
+        page, refused = self.open(self.srv.entry_url())
+        page.get_by_text("Rusk").first.wait_for()
+        menu(page, "#storesBtn")
+        self.assertIn("Refresh reads what you own. Quick refresh reads only what's new. Download fetches files.",
+                      page.locator("#stores").inner_text())
+        self.assertEqual(page.locator("#downloadAll").inner_text(), "Download new")
+        self.assertNotIn("Download everything new", page.locator("#stores").inner_text())
+        page.keyboard.press("Escape")
+        page.evaluate("openSetup().then(() => { SETUP.step = setupSteps().indexOf('done'); renderSetup(); })")
+        page.locator("#setupTitle", has_text="Hoard's ready").wait_for()
+        said = page.locator("#setupBody").inner_text()
+        self.assertIn("choose Sync to read your stores and download what's new", said)
+        self.assertNotIn("Download everything new", said)
+        self.assertEqual(refused, [])
+        page.close()
         page.close()
 
     def test_building_an_apprise_address(self):
