@@ -2445,13 +2445,13 @@ function showBrowserInUse() {   // what the chosen browser really is on this com
     : chosen && used !== chosen ? tr("{0} isn't installed on this computer, so Hoard signs in with its own browser.", browserName(chosen))
     : tr("Hoard signs in with {0}.", browserName(used));
 }
-// Offer Brave, Vivaldi and Opera where they're installed (or chosen), and put the chosen browser and its program in.
 // Automatic, in the list of browsers, named for the one it is on this computer (used: what each choice starts here):
 // "Automatic (Microsoft Edge on Windows)" read wrong where it's Hoard's own browser, beside "Hoard signs in with
 // Hoard's own browser." under it. "" when that isn't known.
 function automaticBrowser(used) {
   return BROWSER_NAMES[used[""]] ? tr("Automatic ({0})", tr(BROWSER_NAMES[used[""]])) : "";
 }
+// Offer Brave, Vivaldi and Opera where they're installed (or chosen), and put the chosen browser and its program in.
 function fillBrowser() {
   const used = SETTINGS.browsers || {}, auto = $('#setBrowser option[value=""]');
   if (auto && automaticBrowser(used)) auto.textContent = automaticBrowser(used);
