@@ -356,13 +356,15 @@ function showJob(job) {
   el.textContent = job ? jobSaid(job) : "";
   taskCount(job && job.running ? 1 + (job.queue || []).length : 0);
 }
+const POLL_MISSES = 5;   // status reads in a row that can fail (Hoard busy or restarting, the computer waking) before it stops
 // Follow a job while it runs, reading the library again when its counts change.
 function startPolling() {
   if (polling) return;
-  let lastCounts = JSON.stringify(DATA.stores);
+  let lastCounts = JSON.stringify(DATA.stores), misses = 0;
   polling = setInterval(async () => {
     try {
       const r = await api("/api/status"); const s = await r.json();
+      misses = 0;
       DATA.job = s.job; showJob(s.job);
       const counts = JSON.stringify(s.stores);
       if (counts !== lastCounts) { lastCounts = counts; await load(); }
@@ -375,7 +377,10 @@ function startPolling() {
         else toast(errs.length ? `Updated. ${errs.join(" and ")} need attention in Stores.` : "Hoard updated");
         if ((errs.length || s.job.error) && $("#setup").hidden) openStores(true);   // (never over setup: issue #373)
       }
-    } catch (e) { clearInterval(polling); polling = null; showJob(null); }
+    } catch (e) {   // one that fails is tried again next second; only after several in a row does it stop
+      misses += 1;
+      if (misses >= POLL_MISSES) { clearInterval(polling); polling = null; showJob(null); }
+    }
   }, 1000);
 }
 // Start a sign-in, refresh or sign-out for some stores (all: every product, not only what's new).

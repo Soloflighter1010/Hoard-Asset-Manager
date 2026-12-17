@@ -4286,6 +4286,31 @@ class WindowsTabsAndTasks(IsolatedTestCase):
             page.get_by_text("Nothing is running.").wait_for(timeout=15000)
             page.close()
 
+    def test_progress_carries_on_after_a_status_read_fails(self):
+        """A status read that fails now and then (Hoard busy or restarting, the computer waking) doesn't stop the
+        progress for good: it's read again the next second, and carries on. Only several failing in a row stop it."""
+        page = self.open()
+        stores = page.evaluate("APP.views.library.DATA.stores")
+        failing = {"left": 2}
+
+        def status(route):   # two that fail, then a task running
+            if failing["left"]:
+                failing["left"] -= 1
+                route.abort()
+                return
+            route.fulfill(content_type="application/json",
+                          body=json.dumps({"job": {"running": True, "message": "Reading Booth"}, "stores": stores}))
+        page.route("**/api/status", status)
+        page.evaluate("APP.views.library.startPolling()")
+        page.locator("#job", has_text="Reading Booth").wait_for(timeout=10000)
+        self.assertEqual(failing["left"], 0)
+        self.assertTrue(page.evaluate("APP.views.library.polling !== null"), "still following it")
+        page.unroute("**/api/status")
+        page.route("**/api/status", lambda route: route.abort())   # now every one fails: it stops, after a few
+        page.wait_for_function("() => APP.views.library.polling === null", timeout=15000)
+        self.assertTrue(page.locator("#job").is_hidden())
+        page.close()
+
     def test_a_file_downloading_shows_its_progress_speed_and_time_left(self):
         from unittest import mock
         gate = threading.Event()
