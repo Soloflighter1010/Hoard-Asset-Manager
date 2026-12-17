@@ -25,6 +25,8 @@ REPO = Path(__file__).resolve().parent.parent
 SHARE = "https://hoard-share.furryup.link"
 IMAGE_HOSTS = ("https://public-files.gumroad.com/", "https://booth.pximg.net/",
                "https://images.payhip.com/", "https://img.itch.zone/")
+# A tour step's words as one text: its body gives parts (ui/TourCard.svelte), each a string or {text, cls}.
+WORDS = "(step => [].concat(step.body()).map(p => typeof p === 'string' ? p : p.text).join(' '))"
 PNG = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==")
 
 
@@ -295,10 +297,10 @@ class TryHoard(IsolatedTestCase):
         here it's the demo's.", and its note on Projects said they need Hoard while a product showed "Used in My
         Avatar". They say plainly what Hoard shows and what the demo does (My Avatar is its made-up project)."""
         self.signed_in()
-        said = self.evaluate("TOUR_STEPS.find(s => s.id === 'space').body()")
+        said = self.evaluate(f"{WORDS}(TOUR_STEPS.find(s => s.id === 'space'))")
         self.assertIn("In Hoard, Disk space shows what's on your own drives. Here it shows the demo's sample files.", said)
         self.assertNotIn("drives'", said)
-        projects = self.evaluate("TOUR_STEPS.find(s => s.id === 'projects').body()")
+        projects = self.evaluate(f"{WORDS}(TOUR_STEPS.find(s => s.id === 'projects'))")
         self.assertIn("a made-up project, My Avatar", projects)
         self.assertNotIn("this needs Hoard", projects)
         self.assertEqual(self.errors, [])
@@ -363,7 +365,7 @@ class TryHoard(IsolatedTestCase):
         self.signed_in()
         self.assertGreater(self.page.locator("#tags .chip.sugg").count(), 0, "suggestions")
         self.assertNotIn("No suggestions here", self.page.locator("#tags").inner_text())
-        inside = self.evaluate("(() => { const s = TOUR_STEPS.find(s => s.id === 'inside'); return [!!s.done, s.body()]; })()")
+        inside = self.evaluate(f"(() => {{ const s = TOUR_STEPS.find(s => s.id === 'inside'); return [!!s.done, {WORDS}(s)]; }})()")
         self.assertEqual(inside[0], False, "Next, not Skip: nothing to wait for")
         self.assertIn("In Hoard, it opens your own downloads.", inside[1])
         self.assertEqual(self.errors, [])
