@@ -1,14 +1,15 @@
 // Projects' parts drawn in Svelte (HoardUI.projects, issue #444): its list of projects, as rows or tiles with each
 // folder's tile among them (ui/ProjectItems.svelte, ui/FolderTile.svelte: issues #246, #250 and #424), the folders'
 // sidebar (ui/ProjectFolders.svelte, issue #437), and a project's details beside the list (ui/ProjectDetail.svelte, with
-// its picture: ui/ProjectPicture.svelte), and a project's own page (ui/ProjectPage.svelte). shared.js draws the view around them and makes their models, then puts them
+// its picture: ui/ProjectPicture.svelte), a project's own page (ui/ProjectPage.svelte) and Add packages (ui/ProjectAddList.svelte). shared.js draws the view around them and makes their models, then puts them
 // in their places here; those drawn before (a view drawn again replaces them) are let go first.
 import { mount, unmount, flushSync } from 'svelte';
 import ProjectItems from './ProjectItems.svelte';
 import ProjectFolders from './ProjectFolders.svelte';
 import ProjectDetail from './ProjectDetail.svelte';
 import ProjectPage from './ProjectPage.svelte';
-let list = null, side = null, panel = null, page_ = null;
+import ProjectAddList from './ProjectAddList.svelte';
+let list = null, side = null, panel = null, page_ = null, adds = null;
 
 // Put a part in place of its placeholder (selector) in box, the one drawn before let go first; null when there's none.
 function put(was, box, selector, Part, props, tr) {
@@ -31,10 +32,12 @@ export function sidebar(box, props, tr) { side = put(side, box, '[data-pj-side]'
 export function detail(box, props, tr) { panel = put(panel, box, '[data-pj-detail]', ProjectDetail, props, tr); }
 // Put a project's own page in place of its placeholder ([data-pj-page]) in box, as ProjectPage.svelte says.
 export function page(box, props, tr) { page_ = put(page_, box, '[data-pj-page]', ProjectPage, props, tr); }
+// Put Add packages in place of its placeholder ([data-pj-add]) in box, as ProjectAddList.svelte says.
+export function add(box, props, tr) { adds = put(adds, box, '[data-pj-add]', ProjectAddList, props, tr); }
 // What /api/vpm/about read of the project whose details are shown (or that it couldn't be read: error).
 export function about(data, error) { if (panel) flushSync(() => panel.about(data, error)); }
 // Let go of the list, its sidebar and a project's details (Projects is drawn again, or put away).
 export function clear() {
-  for (const part of [list, side, panel, page_]) if (part) unmount(part);
-  list = side = panel = page_ = null;
+  for (const part of [list, side, panel, page_, adds]) if (part) unmount(part);
+  list = side = panel = page_ = adds = null;
 }

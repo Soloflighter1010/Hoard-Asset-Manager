@@ -3789,7 +3789,7 @@ function drawProjects() {
   const tagBox = $("#pjTagInput"), tagFocused = !!tagBox && document.activeElement === tagBox;
   const picFocused = !!(document.activeElement && document.activeElement.matches("#projectsBody .pj-d-art"));   // (its picture: there again)
   const tagTyped = tagBox && (tagBox.value || tagFocused) ? [tagBox.value, tagFocused] : null;
-  PJ.items = null; PJ.side = null; PJ.detail = null; PJ.page = null; PJ.part = null;
+  PJ.items = null; PJ.side = null; PJ.detail = null; PJ.page = null; PJ.part = null; PJ.add = null;
   body.innerHTML = (views[PJ.view] || pjList)();
   // the list's Svelte parts in their places (issue #444), before Find looks at them: the projects (and folders' tiles),
   // the folders' sidebar (issue #437), and a project's details
@@ -3799,6 +3799,7 @@ function drawProjects() {
   HoardUI.projects.page(body, PJ.page, tr);   // (a project's own page, and the tab it doesn't draw yet)
   const part = PJ.part != null && body.querySelector(".pj-part");
   if (part) part.innerHTML = PJ.part;
+  HoardUI.projects.add(body, PJ.add, tr);   // (Add packages, a project's tab or New project's page)
   pjDrawn = PJ.view;
   for (const [id, v] of typed) {
     const el = document.getElementById(id);
@@ -4101,25 +4102,14 @@ function pjAddList(unityVersion, have) {
   }
   // VRChat's repository first, then the others, then folders.
   const rank = r => ({ vrchat: 0, repo: 1, folder: 2 })[groups.get(r)[0].source] ?? 1;
-  // A package to tick (one the project has already can't be).
-  const row = x => {
-    const on = PJ.pick.has(x.name), already = have.has(x.name);
-    return `<li data-hay="${esc(norm([x.label, x.name, x.author, x.repo, x.description, ...(x.keywords || [])].join(" ")))}" data-name="${esc(x.name)}">` +
-      `<label class="check"><input type="checkbox" value="${esc(x.name)}"${on ? " checked" : ""}${already ? " disabled" : ""}> <span><b translate="no">${esc(x.label)}</b> <span class="muted" translate="no">${esc(x.version)}</span>` +
-      (already ? ` <span class="pj-tag">${esc(tr("In it already"))}</span>` : "") +
-      (mostNames.has(x.name) ? ` <span class="pj-tag">${esc(tr(used.get(x.name) === 1 ? "In 1 of your projects" : "In {0} of your projects", used.get(x.name)))}</span>` : "") + `<br>` +
-      `<span class="muted" translate="no">${esc(x.name)}${x.author ? ` · ${esc(x.author)}` : ""}</span>` +
-      (x.description ? `<br><span class="pj-desc">${esc(x.description)}</span>` : "") + `</span></label>` +
-      (on ? pjVerPick(x.name, x.label) : "") + `</li>`;
-  };
-  return `<div class="pj-top"><input type="search" id="pjPkFind" value="${esc(PJ.pkFind)}" placeholder="${esc(tr("Find a package"))}" aria-label="${esc(tr("Find a package"))}"></div>` +
-    (most.length ? `<details class="pj-repo pj-most" data-repo="${esc(PJ_MOST_GROUP)}"${PJ.repoShut.has(PJ_MOST_GROUP) ? "" : " open"}><summary><b>${esc(tr("Used most in your projects"))}</b> ` +
-      `<span class="n">${most.length}</span></summary><ul class="pj-picklist pj-rows pj-addlist">${most.map(row).join("")}</ul></details>` : "") +
-    [...groups.keys()].sort((a, b) => rank(a) - rank(b) || coll.compare(a, b)).map(r =>
-      `<details class="pj-repo" data-repo="${esc(r)}"${PJ.repoShut.has(r) ? "" : " open"}><summary><b translate="no">${esc(r)}</b> ` +
-      `<span class="n">${groups.get(r).length}</span></summary><ul class="pj-picklist pj-rows pj-addlist">${groups.get(r).map(row).join("")}</ul></details>`).join("") +
-    `<div class="pj-addbar"><span class="muted" id="pjChosen">${esc(tr(chosen === 1 ? "{0} chosen" : "{0} chosen", chosen))}</span>` +
-    `<button class="primary sm" data-pj="addchosen"${chosen ? "" : " disabled"}>${esc(tr("Add the chosen packages"))}</button></div>`;
+  // a package to tick (one the project has already can't be): drawn by ui/ProjectAddList.svelte (issue #444), here
+  // where it's to go (PJ.add: its model)
+  const item = x => ({ name: x.name, label: x.label, version: x.version, author: x.author || "", description: x.description || "",
+    hay: norm([x.label, x.name, x.author, x.repo, x.description, ...(x.keywords || [])].join(" ")), on: PJ.pick.has(x.name),
+    already: have.has(x.name), used: mostNames.has(x.name) ? used.get(x.name) : 0, versions: PJ.vers[x.name] || [], picked: PJ.pick.get(x.name) || "" });
+  PJ.add = { find: PJ.pkFind, most: most.map(item), mostGroup: PJ_MOST_GROUP, mostOpen: !PJ.repoShut.has(PJ_MOST_GROUP), chosen,
+    groups: [...groups.keys()].sort((a, b) => rank(a) - rank(b) || coll.compare(a, b)).map(r => ({ repo: r, open: !PJ.repoShut.has(r), items: groups.get(r).map(item) })) };
+  return `<span data-pj-add hidden></span>`;
 }
 const PJ_MOST_USED = 8;   // (Add packages' Used most: at most this many, issue #375)
 const PJ_MOST_GROUP = "hoard:used-most";   // (its group's name for folding, as a repository's label never is)
@@ -4131,7 +4121,7 @@ function pjPackagesUsed() {
   for (const p of (PJ.data && PJ.data.projects) || []) for (const n of p.packages || []) used.set(n, (used.get(n) || 0) + 1);
   return used;
 }
-function pjVerPick(name, label) {   // which version of a ticked package: the newest, unless you choose another
+function pjVerPick(name, label) {   // which version of a ticked package, once it's ticked (as ui/ProjectAddList.svelte draws it)
   const versions = PJ.vers[name] || [], picked = PJ.pick.get(name) || "";
   return `<select class="pj-pick-ver" data-name="${esc(name)}" aria-label="${esc(tr("Version of {0}", label))}"><option value="">${esc(tr("Newest"))}</option>` +
     versions.map(v => `<option value="${esc(v.version)}"${v.version === picked ? " selected" : ""} translate="no">${esc(v.version)}${v.pre ? ` (${esc(tr("prerelease"))})` : ""}</option>`).join("") + `</select>`;
