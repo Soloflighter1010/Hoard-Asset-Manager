@@ -383,6 +383,18 @@ class TryHoard(IsolatedTestCase):
         self.assertTrue(made["ok"])
         self.assertEqual(self.sets_named()[-2:], ["Party night", "From a file"])
 
+    def test_stores_says_sign_ins_are_kept_as_on_windows(self):
+        """The first-time tester: the demo (which looks like Hoard on Windows) said in Stores that sign-ins can't be
+        saved because the computer has no keyring: the Linux computer that built it hasn't one. Stores says they're
+        kept as Hoard on Windows keeps them."""
+        self.signed_in()
+        self.page.locator("#menuBtn").click()
+        self.page.locator("#storesBtn").click()
+        self.page.locator("#stores:not([hidden])").wait_for(timeout=10000)
+        self.assertTrue(self.page.locator("#signinsMissing").is_hidden(), "no keyring warning")
+        self.assertEqual(self.page.locator("#signinsNote").inner_text(), "encrypted by your Windows account")
+        self.assertEqual(self.errors, [])
+
     def test_what_needs_hoard_says_so(self):
         self.signed_in()
         got = self.evaluate("fetch('/api/download', {method: 'POST', body: '{}'}).then(r => r.status)")
@@ -512,13 +524,36 @@ class TryHoard(IsolatedTestCase):
 
 
 class ShownPaths(IsolatedTestCase):
-    """The build's own folder is never in the demo: on Windows, a Mac (whose /var is /private/var) or Linux."""
+    """The build's own folder is never in the demo: on Windows, a Mac (whose /var is /private/var) or Linux. Nor is the
+    home folder of the computer that built it."""
 
-    def test_every_form_of_it(self):
+    def build_script(self):
+        """scripts/build_site_demo.py, as a module."""
         import importlib.util
         spec = importlib.util.spec_from_file_location("build_site_demo", REPO / "scripts" / "build_site_demo.py")
         demo = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(demo)
+        return demo
+
+    def test_the_build_computers_home_folder_isnt_shown(self):
+        """The first-time tester: the demo's Settings showed /home/runner/Hoard backups, /home/runner/ALCOM/Backups and
+        /home/runner/Hoard/Support Reports (the home folder of the computer that built it) beside C:/Users/You. Those
+        are shown as the demo's own folders too, and a whole drive is never taken for one."""
+        from unittest import mock
+        from hoard import paths
+        demo = self.build_script()
+        root, home = Path("/tmp/hoard-demo-ab12"), Path("/home/runner")
+        with mock.patch.object(Path, "home", lambda: home), mock.patch.object(paths, "documents_dir", lambda: home):
+            forms = demo.hidden(root)
+        got = demo.homed({"backups": "/home/runner/Hoard backups", "alcom": "/home/runner/ALCOM/Backups",
+                          "reports": "/home/runner/Hoard/Support Reports", "root": "/tmp/hoard-demo-ab12/Hoard"}, forms)
+        self.assertEqual(got, {"backups": "C:/Users/You/Hoard backups", "alcom": "C:/Users/You/ALCOM/Backups",
+                               "reports": "C:/Users/You/Hoard/Support Reports", "root": "C:/Users/You/Hoard"})
+        with mock.patch.object(Path, "home", lambda: Path("/")), mock.patch.object(paths, "documents_dir", lambda: Path("/")):
+            self.assertNotIn("/", demo.hidden(root), "a whole drive: never")
+
+    def test_every_form_of_it(self):
+        demo = self.build_script()
         windows = "C:\\Users\\Someone\\AppData\\Local\\Temp\\hoard-demo-ab12"
         got = demo.homed({"path": windows + "\\Unity\\My Avatar\\Assets", "said": f"Couldn't read {windows}\\x.zip: denied",
                           windows + "\\Hoard": [1, "/var/folders/q/hoard-demo-cd34/Hoard/Jinxxy"]},
