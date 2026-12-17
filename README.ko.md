@@ -5,7 +5,7 @@
   </picture>
 </p>
 
-<p align="center"><a href="README.md">English</a> · <a href="README.ja.md">日本語</a> · <b>한국어</b></p>
+<p align="center"><a href="README.md">English</a> · <a href="README.ja.md">日本語</a> · <b>한국어</b> · <a href="README.pt-BR.md">Português (Brasil)</a></p>
 
 <p align="center">
   <a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases/latest"><img src="https://img.shields.io/github/v/release/Soloflighter1010/Hoard-Asset-Manager?style=for-the-badge&logo=github" alt="최신 릴리스"></a>
@@ -21,9 +21,6 @@ Booth, Gumroad, Payhip, itch.io에서 구매한 것과 직접 추가한 파일�
 
 그 후드티, Booth에서 샀나요, Gumroad에서 샀나요? 제작자가 업데이트했나요? 파일은 아직 가지고 있나요?
 Hoard가 있으면 탭을 네 개나 열지 않아도 답을 알 수 있어요.
-
-> [!IMPORTANT]
-> **Jinxxy를 쓰신다면 5.2.2로 업데이트하세요.** 5.2.1부터 Hoard는 Jinxxy에 접근하지 않아요. 그런데 5.2.1에서는 다음에 Hoard를 실행했을 때 Jinxxy 상품이 라이브러리 목록에서 사라졌어요. 다운로드한 파일은 그대로 남아 있어요. 5.2.2에서 이 문제를 고쳤고, 백업에서 목록을 되돌릴 수 있어요. [Jinxxy: 바뀐 점과 목록 되돌리기](#jinxxy)를 보세요.
 
 > **이 페이지와 Hoard의 한국어 번역은 AI의 도움을 받아 만들었어요.** 어색한 표현이나 잘못된 곳이 있을 수 있어요. 찾으면 [번역 수정](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=translation.yml)으로 알려 주세요.
 >
@@ -84,12 +81,12 @@ Hoard가 있으면 탭을 네 개나 열지 않아도 답을 알 수 있어요.
 ---
 
 ## 📖 목차
-- [Jinxxy: 바뀐 점과 목록 되돌리기](#jinxxy)
-- [백업](#backups)
 - [설치 (Windows)](#install-windows)
 - [설치 (macOS, Linux)](#install-macos-linux)
 - [Hoard 사용법](#using-hoard)
 - [Unity에서 Hoard 쓰기](#hoard-in-unity)
+- [Jinxxy: 바뀐 점과 목록 되돌리기](#jinxxy)
+- [백업](#backups)
 - [Hoard가 나를 지키는 방법](#keeping-you-safe)
 - [로그인 정보](#sign-ins)
 - [태그](#tags)
@@ -101,47 +98,14 @@ Hoard가 있으면 탭을 네 개나 열지 않아도 답을 알 수 있어요.
 
 ---
 
-<a id="jinxxy"></a>
-## Jinxxy: 바뀐 점과 목록 되돌리기
-
-허락을 구했더니, Jinxxy에서는 앱이 고객 계정에 로그인하거나, 읽거나, 다운로드하는 것을 허용하지 않는다는 답이 왔어요. 그래서 **5.2.1**부터 Hoard는 Jinxxy에 전혀 접근하지 않아요. 로그인도, 인벤토리·선물·위시리스트 읽기도, 이미지나 상품 페이지 읽기도, 다운로드나 업데이트 확인도 하지 않아요. Hoard에 저장된 Jinxxy 로그인은 내 컴퓨터에서 지워져요(그 세션도 끝내고 싶다면 jinxxy.com에서도 로그아웃하세요). Jinxxy에서 받은 것, 그러니까 다운로드한 파일, 내 태그, 세트, 프로젝트는 그대로 남아요. **스토어**에서 Jinxxy 줄에는 **직접 관리**라고 나와요. 새로 받은 것은 평소 쓰는 브라우저로 [jinxxy.com](https://jinxxy.com/my/inventory)에서 다운로드한 다음, 그 파일을 **로컬**에 추가하세요. 자세한 내용은 위키의 [Jinxxy](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/스토어#jinxxy)를 보세요.
-
-**5.2.1에서는 Hoard를 다시 실행했을 때 Jinxxy 목록이 사라졌어요. 5.2.2에서 고쳤어요.** 5.2.1은 처음 실행할 때 계획대로 Jinxxy 로그인을 지웠어요. 다음에 Hoard를 실행했을 때, 예전부터 있던 확인 기능이 사라진 로그인을 로그아웃으로 잘못 알았어요. 그래서 Jinxxy 상품을 Hoard가 저장해 둔 이미지와 함께 모두 라이브러리 목록에서 지웠어요. 다운로드한 파일은 건드리지 않았고, **다운로드**에도 그대로 나와요. 5.2.2에서는 Hoard가 더 이상 읽을 수 없는 스토어의 목록을 지우지 않아요.
-
-### Jinxxy 목록 되돌리기
-
-목록이 사라지기 전에 만든 백업이 필요해요([백업](#backups)을 보세요. 문서 › Hoard backups에 있어요).
-
-1. **5.2.2**로 업데이트하세요: **설정** › **지금 확인**, 또는 [최신 릴리스](https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases/latest)에서.
-2. **메뉴** › **스토어**를 여세요. Jinxxy 줄에서 **백업에서 상품 되돌리기…**를 고르고 백업 파일을 고르세요.
-3. 백업에 Jinxxy 상품이 몇 개 있는지 보여 주고, 무엇이든 바꾸기 전에 물어봐요.
-
-Jinxxy 상품만 돌아와요. 지금 목록에 있는 것은 그대로 두고, 백업의 다른 내용은 쓰지 않아요. 설정, 태그, 세트도 그대로예요. 다운로드한 상품은 다운로드 폴더에 있는 그 상품의 폴더에서 이미지를 가져와요(Hoard는 Jinxxy에서 이미지를 가져올 수 없으니까요). 다운로드하지 않은 상품은 머리글자로 보이고, **Jinxxy 열기**로 가서 다운로드할 수 있어요.
-
-백업이 없어도 다운로드한 Jinxxy 상품은 디스크와 **다운로드**에 남아 있고, 태그와 세트에도 그대로 들어 있어요. 되돌릴 수 없는 것은 Jinxxy에서 가진 것의 목록뿐이에요. Hoard가 이제 Jinxxy에서 그것을 읽을 수 없으니까요.
-
-<a id="no-liability"></a>
-### 스토어가 내 계정에 하는 일에 대한 책임
-
-Hoard는 [MIT 라이선스](LICENSE)의 자유 소프트웨어이며, "있는 그대로", 어떤 보증도 없이 제공돼요. [TERMS.md](TERMS.md)에 적힌 대로, 관리자와 기여자는 스토어가 내 계정에 하는 조치에 책임지지 않아요. Jinxxy나 다른 스토어가 계정을 제한·정지·차단(밴)·삭제하는 경우나, 그로 인해 잃는 것도 포함돼요. Hoard를 내 계정으로 쓸지는 내 선택이고 내 책임이에요. 각 스토어의 약관을 확인하세요. 5.2.2부터 Windows 설치 프로그램과 macOS 디스크 이미지는 라이선스를 보여 주고, 동의해야만 다음으로 넘어가요. Linux 버전에도 같은 [LICENSE](LICENSE)와 [TERMS.md](TERMS.md)가 함께 들어 있어요.
-
-<a id="backups"></a>
-## 백업
-
-백업은 Hoard에서 설정한 것을 모은 파일 하나예요. 설정, 태그, 세트, 보관 선택, 라이브러리 목록이 들어가요. 로그인, 키, 다운로드한 파일은 들어가지 않아요. 그것도 남겨 두고 싶다면 다운로드 폴더를 직접 복사하세요. 가끔, 그리고 업데이트하기 전에 만들어 두세요.
-
-- **만들기:** **메뉴** › **설정** › **백업** › **백업 만들기**. 문서 › Hoard backups에 날짜와 시간 이름으로 저장되고, 다른 파일을 덮어쓰지 않아요. 숨긴 상품은 숨긴 라이브러리의 잠금을 풀었을 때만 들어가요.
-- **복원하기:** 같은 곳의 **백업에서 되돌리기...**에서 파일을 고르세요. 무엇이 들어 있는지 보여 주고 먼저 물어봐요. 되돌릴 수 있도록 지금 상태를 먼저 백업으로 저장해요. 그다음 설정, 태그, 세트, 선택이 백업의 것으로 바뀌고, 라이브러리 목록은 아직 아무것도 없는 스토어의 것만 채워져요.
-- **Jinxxy 목록만:** **스토어**의 Jinxxy 줄에 있는 **백업에서 상품 되돌리기…**(위)는 백업의 Jinxxy 상품만 쓰고, 다른 것은 쓰지 않아요.
-
 <a id="install-windows"></a>
 **먼저 브라우저에서 써 보세요:** [Hoard 체험](https://hoard.furryup.link/demo/)에서는 실제 상품 라이브러리와 가짜 로그인으로 Hoard의 화면을 그대로 써 볼 수 있어요(영어). 거기서 무엇을 해도 브라우저 밖으로 나가지 않아요.
 
 ## 설치 (Windows)
 
-5.2.0 beta 6부터 Hoard는 새로운 방식(창은 Tauri, 서버는 Nuitka로 컴파일)으로 만들어지고, 새 앱으로 설치돼요. 먼저 지금 쓰는 Hoard를 제거하세요. 방법은 [Hoard 설치](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/Hoard-설치#새-hoard로-옮기기)에 있어요. 라이브러리, 설정, 로그인은 그대로 남아요.
+Hoard 5.1이나 beta 6보다 앞선 5.2.0 beta에서 옮겨 오나요? 그 Hoard는 다른 방식으로 만들어져서 이 Hoard로 스스로 업데이트할 수 없어요. 먼저 제거하세요(방법은 [Hoard 설치](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/Hoard-설치#새-hoard로-옮기기)에 있어요). 라이브러리, 설정, 로그인은 그대로 남아요. 그보다 새로운 Hoard를 쓰고 있다면 업데이트만 하면 돼요(아래 참고).
 
-1. [Releases](https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases)에서 **`Hoard-<버전>-windows-setup.exe`**를 다운로드해서 실행하세요. 내 계정에만 설치되고, 관리자 확인 창은 뜨지 않아요. 시작 메뉴에 Hoard가 추가돼요. (Hoard 5.1, [최신 릴리스](https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases/latest)는 `Hoard-Setup-<버전>.exe`예요.)
+1. [최신 릴리스](https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases/latest)에서 **`Hoard-<버전>-windows-setup.exe`**를 다운로드해서 실행하세요. 내 계정에만 설치되고, 관리자 확인 창은 뜨지 않아요. 시작 메뉴에 Hoard가 추가돼요.
 2. 릴리스 직후에는 한동안 **"Windows의 PC 보호"** 창이 뜰 수 있어요. Hoard는 코드 서명이 되어 있지만(**추가 정보**를 고르면 게시자로 Hoard 관리자가 나와요), 새 게시자는 먼저 Microsoft의 신뢰를 쌓아야 해요. [CODE_SIGNING.md](CODE_SIGNING.md)(영어)를 보세요. **실행**을 고르세요. 다운로드한 파일이 이 프로젝트의 GitHub 빌드에서 왔는지 확인하려면: `gh attestation verify Hoard-<버전>-windows-setup.exe -R Soloflighter1010/Hoard-Asset-Manager`
 3. 시작 메뉴에서 **Hoard**를 여세요. 전용 창에서 열려요. 짧은 설정 도우미가 언어, 쓰기 쉽게 하는 설정(글자 크기, 난독증용 글꼴, 간격, 색, 움직임), 쓰는 스토어, 각 스토어 로그인, Payhip 상점, 다운로드 저장 위치를 차례로 안내해요. **설정**의 **Hoard 다시 설정**에서 언제든 다시 할 수 있어요. 라이브러리를 읽고 나면 짧은 둘러보기가 내 것으로 그 밖에 할 수 있는 것을 보여 줘요(**설정**의 **둘러보기**에서 언제든).
 
@@ -152,7 +116,7 @@ Hoard 창은 Microsoft Edge WebView2를 써요(Windows 11에 포함되어 있고
 <a id="install-macos-linux"></a>
 ## 설치 (macOS, Linux)
 
-- **macOS 11 이상:** [Releases](https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases)에서 `Hoard-<버전>-macos-apple-silicon.dmg`(M 시리즈 Mac) 또는 `Hoard-<버전>-macos-intel.dmg`를 다운로드해서 열고, Hoard를 **응용 프로그램**으로 끌어다 놓으세요. 아직 Apple 서명이 없어서 처음에는 열리지 않아요. **완료**를 고른 뒤 **시스템 설정 › 개인정보 보호 및 보안 › 그래도 열기**를 고르세요. (Hoard 5.1은 대신 `.pkg`예요.)
+- **macOS 11 이상:** [Releases](https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases)에서 `Hoard-<버전>-macos-apple-silicon.dmg`(M 시리즈 Mac) 또는 `Hoard-<버전>-macos-intel.dmg`를 다운로드해서 열고, Hoard를 **응용 프로그램**으로 끌어다 놓으세요. 아직 Apple 서명이 없어서 처음에는 열리지 않아요. **완료**를 고른 뒤 **시스템 설정 › 개인정보 보호 및 보안 › 그래도 열기**를 고르세요.
 - **Linux (x86_64):** AppImage(`Hoard-<버전>-linux-x86_64.AppImage`: 실행할 수 있게 만든 뒤 여세요), Debian과 Ubuntu용 `.deb`(`Hoard-<버전>-linux-amd64.deb`), 또는 Flatpak(`Hoard-<버전>-linux-x86_64.flatpak`: 소프트웨어 센터로 열거나 `flatpak install --user Hoard-<버전>-linux-x86_64.flatpak`을 실행하세요. [Flathub](https://flathub.org/setup)의 GNOME 런타임을 쓰고, 예전 Hoard의 Flatpak 위에 덮어 설치돼요).
 
 모두 Hoard 전용 창에서 열려요. Mac 앱, AppImage, .deb는 Windows처럼 스스로 업데이트해요. Flatpak은 새 `.flatpak`을 같은 방법으로 설치해서 업데이트해요(어떤 파일인지는 **설정 › Hoard 업데이트**에 나와요). 자세한 내용: [Hoard 설치](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/Hoard-설치)
@@ -187,6 +151,42 @@ Hoard 창은 Microsoft Edge WebView2를 써요(Windows 11에 포함되어 있고
 VRChat Creator Companion에서 추가하려면 [Hoard 웹사이트](https://hoard.furryup.link/#unity)를 열고 **Add to VCC**를 고르거나, **Settings › Packages › Add Repository**에서 `https://hoard.furryup.link/index.json`을 붙여 넣으세요. 그다음 프로젝트에 **Hoard**를 추가하세요. VCC 없이 쓰려면 [Releases](https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases?q=unity-v&expanded=true) 페이지의 릴리스("Hoard for Unity ...", 태그 `unity-v...`)에서 `.unitypackage`를 가져오세요. 자세한 내용은 [Packages/soloflighter.hoard/README.md](Packages/soloflighter.hoard/README.md)(영어)에 있어요.
 
 스크립트나 데스크톱이 없는 컴퓨터를 위해 모든 기능을 명령줄에서도 쓸 수 있어요: [docs/COMMAND-LINE.md](docs/COMMAND-LINE.md)(영어)
+
+<a id="jinxxy"></a>
+## Jinxxy: 바뀐 점과 목록 되돌리기
+
+> [!IMPORTANT]
+> **Jinxxy를 쓰신다면 5.2.2로 업데이트하세요.** 5.2.1부터 Hoard는 Jinxxy에 접근하지 않아요. 그런데 5.2.1에서는 다음에 Hoard를 실행했을 때 Jinxxy 상품이 라이브러리 목록에서 사라졌어요. 다운로드한 파일은 그대로 남아 있어요. 5.2.2에서 이 문제를 고쳤고, 백업에서 목록을 되돌릴 수 있어요. [Jinxxy 목록 되돌리기](#jinxxy-목록-되돌리기)를 보세요.
+
+허락을 구했더니, Jinxxy에서는 앱이 고객 계정에 로그인하거나, 읽거나, 다운로드하는 것을 허용하지 않는다는 답이 왔어요. 그래서 **5.2.1**부터 Hoard는 Jinxxy에 전혀 접근하지 않아요. 로그인도, 인벤토리·선물·위시리스트 읽기도, 이미지나 상품 페이지 읽기도, 다운로드나 업데이트 확인도 하지 않아요. Hoard에 저장된 Jinxxy 로그인은 내 컴퓨터에서 지워져요(그 세션도 끝내고 싶다면 jinxxy.com에서도 로그아웃하세요). Jinxxy에서 받은 것, 그러니까 다운로드한 파일, 내 태그, 세트, 프로젝트는 그대로 남아요. **스토어**에서 Jinxxy 줄에는 **직접 관리**라고 나와요. 새로 받은 것은 평소 쓰는 브라우저로 [jinxxy.com](https://jinxxy.com/my/inventory)에서 다운로드한 다음, 그 파일을 **로컬**에 추가하세요. 자세한 내용은 위키의 [Jinxxy](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/스토어#jinxxy)를 보세요.
+
+**5.2.1에서는 Hoard를 다시 실행했을 때 Jinxxy 목록이 사라졌어요. 5.2.2에서 고쳤어요.** 5.2.1은 처음 실행할 때 계획대로 Jinxxy 로그인을 지웠어요. 다음에 Hoard를 실행했을 때, 예전부터 있던 확인 기능이 사라진 로그인을 로그아웃으로 잘못 알았어요. 그래서 Jinxxy 상품을 Hoard가 저장해 둔 이미지와 함께 모두 라이브러리 목록에서 지웠어요. 다운로드한 파일은 건드리지 않았고, **다운로드**에도 그대로 나와요. 5.2.2에서는 Hoard가 더 이상 읽을 수 없는 스토어의 목록을 지우지 않아요.
+
+### Jinxxy 목록 되돌리기
+
+목록이 사라지기 전에 만든 백업이 필요해요([백업](#backups)을 보세요. 문서 › Hoard backups에 있어요).
+
+1. **5.2.2**로 업데이트하세요: **설정** › **지금 확인**, 또는 [최신 릴리스](https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases/latest)에서.
+2. **메뉴** › **스토어**를 여세요. Jinxxy 줄에서 **백업에서 상품 되돌리기…**를 고르고 백업 파일을 고르세요.
+3. 백업에 Jinxxy 상품이 몇 개 있는지 보여 주고, 무엇이든 바꾸기 전에 물어봐요.
+
+Jinxxy 상품만 돌아와요. 지금 목록에 있는 것은 그대로 두고, 백업의 다른 내용은 쓰지 않아요. 설정, 태그, 세트도 그대로예요. 다운로드한 상품은 다운로드 폴더에 있는 그 상품의 폴더에서 이미지를 가져와요(Hoard는 Jinxxy에서 이미지를 가져올 수 없으니까요). 다운로드하지 않은 상품은 머리글자로 보이고, **Jinxxy 열기**로 가서 다운로드할 수 있어요.
+
+백업이 없어도 다운로드한 Jinxxy 상품은 디스크와 **다운로드**에 남아 있고, 태그와 세트에도 그대로 들어 있어요. 되돌릴 수 없는 것은 Jinxxy에서 가진 것의 목록뿐이에요. Hoard가 이제 Jinxxy에서 그것을 읽을 수 없으니까요.
+
+<a id="no-liability"></a>
+### 스토어가 내 계정에 하는 일에 대한 책임
+
+Hoard는 [MIT 라이선스](LICENSE)의 자유 소프트웨어이며, "있는 그대로", 어떤 보증도 없이 제공돼요. [TERMS.md](TERMS.md)에 적힌 대로, 관리자와 기여자는 스토어가 내 계정에 하는 조치에 책임지지 않아요. Jinxxy나 다른 스토어가 계정을 제한·정지·차단(밴)·삭제하는 경우나, 그로 인해 잃는 것도 포함돼요. Hoard를 내 계정으로 쓸지는 내 선택이고 내 책임이에요. 각 스토어의 약관을 확인하세요. 5.2.2부터 Windows 설치 프로그램과 macOS 디스크 이미지는 라이선스를 보여 주고, 동의해야만 다음으로 넘어가요. Linux 버전에도 같은 [LICENSE](LICENSE)와 [TERMS.md](TERMS.md)가 함께 들어 있어요.
+
+<a id="backups"></a>
+## 백업
+
+백업은 Hoard에서 설정한 것을 모은 파일 하나예요. 설정, 태그, 세트, 보관 선택, 라이브러리 목록이 들어가요. 로그인, 키, 다운로드한 파일은 들어가지 않아요. 그것도 남겨 두고 싶다면 다운로드 폴더를 직접 복사하세요. 가끔, 그리고 업데이트하기 전에 만들어 두세요.
+
+- **만들기:** **메뉴** › **설정** › **백업** › **백업 만들기**. 문서 › Hoard backups에 날짜와 시간 이름으로 저장되고, 다른 파일을 덮어쓰지 않아요. 숨긴 상품은 숨긴 라이브러리의 잠금을 풀었을 때만 들어가요.
+- **복원하기:** 같은 곳의 **백업에서 되돌리기...**에서 파일을 고르세요. 무엇이 들어 있는지 보여 주고 먼저 물어봐요. 되돌릴 수 있도록 지금 상태를 먼저 백업으로 저장해요. 그다음 설정, 태그, 세트, 선택이 백업의 것으로 바뀌고, 라이브러리 목록은 아직 아무것도 없는 스토어의 것만 채워져요.
+- **Jinxxy 목록만:** **스토어**의 Jinxxy 줄에 있는 **백업에서 상품 되돌리기…**(위)는 백업의 Jinxxy 상품만 쓰고, 다른 것은 쓰지 않아요.
 
 <a id="keeping-you-safe"></a>
 ## Hoard가 나를 지키는 방법
@@ -286,7 +286,7 @@ Hoard에는 두 종류의 태그가 있어요:
 
 이슈와 토론은 한국어로 써도 괜찮아요.
 
-- **버그와 문제:** 문제를 찾았다면 무엇을 했고 무슨 일이 일어났는지 적어서 [버그 신고](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=bug_report.yml)를 열어 주세요. 스토어가 제대로 읽히지 않으면 `Hoard.bat debug <스토어>`를 실행해 출력을 첨부해 주세요. 단, 먼저 내용을 확인하세요. 이 파일에는 구매품이, 스크린숏에는 계정 이름이 보일 수 있어요.
+- **버그와 문제:** 문제를 찾았다면 무엇을 했고 무슨 일이 일어났는지 적어서 [버그 신고](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=bug_report.yml)를 열어 주세요. 스토어가 제대로 읽히지 않으면 **스토어**에서 그 스토어의 문제 옆에 있는 **보고서 만들기**(또는 Hoard 위쪽의 **문제 신고**)를 고르고, 저장된 보고서를 첨부해 주세요. 더 자세히 보려면 `hoard-server debug <스토어>`로 스토어 페이지를 저장할 수 있어요(위치는 [명령줄](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/명령줄)에 있어요. 소스에서는 `Hoard.bat debug <스토어>` 또는 `./run.sh debug <스토어>`). 첨부하기 전에 저장된 내용을 확인하세요. 이 파일에는 구매품이, 스크린숏에는 계정 이름이 보일 수 있어요.
 - **기능 요청:** 사용 흐름을 개선할 아이디어가 있다면 [기능 요청](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=feature_request.yml)을 열어 주세요.
 - **새 스토어:** 다른 플랫폼도 지원했으면 한다면 [스토어 지원 요청](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=storefront_integration.yml)을 보내 주세요.
 - **토론과 지원:** 일반적인 질문은 [Discussions](https://github.com/Soloflighter1010/Hoard-Asset-Manager/discussions)에 글을 올려 주세요.

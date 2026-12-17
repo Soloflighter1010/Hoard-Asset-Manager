@@ -15,32 +15,31 @@ the front), or, if you started it as a server, open the address it printed. See
 
 Another copy of Hoard is open but not responding, or a Hoard command is running (a scheduled `sync`, say): Hoard
 doesn't open beside a command that changes your library, so let it finish. Otherwise close it (in Task Manager, end
-**Hoard**; on Linux, end **hoard-server** in your system monitor, or run `pkill -f hoard-server`), or restart your
-computer, then open Hoard again.
+**Hoard**; on Linux, end **hoard-server** in your system monitor), or restart your computer, then open
+Hoard again.
 
 ### Hoard's window is blank, freezes, or closes by itself (Linux)
 
-The AppImage carries its own WebKit, which can't draw through some graphics drivers (NVIDIA's, and some Wayland
-desktops): its window stayed blank or closed, and Hoard couldn't be opened again (issue #423). Since 5.2.0 beta 13
-the AppImage doesn't use the graphics card's buffers (DMA-BUF). To try them again, start the AppImage with
-`WEBKIT_DISABLE_DMABUF_RENDERER=0` before it.
-
-Some drivers still froze the window when you scrolled, then crashed its page (issue #473). Now, the first time
-Hoard's page stops while it draws with the graphics card, Hoard opens the page again and draws it without the card.
-It keeps drawing that way on later starts, which is a little slower, but steady. The file `plain-drawing.txt` in
-Hoard's folder (`~/.local/share/Hoard`) says so. To try the graphics card again, delete that file, or start Hoard
-with `HOARD_PLAIN_DRAWING=0` before it. `HOARD_PLAIN_DRAWING=1` draws without the card from the start.
+Some graphics drivers (NVIDIA's, and some Wayland desktops) can't draw Hoard's window with the graphics card.
+Hoard takes care of this itself: the first time its page stops while it draws with the graphics card, Hoard opens
+the page again and draws it without the card. It keeps drawing that way on later starts, which is a little slower,
+but steady. The file `plain-drawing.txt` in Hoard's folder (`~/.local/share/Hoard`) says so. To try the graphics
+card again, delete that file.
 
 If the page keeps stopping all the same, Hoard says so, with where its log is, and quits, so it opens again next
 time. Hoard's log (in `~/.local/share/Hoard/logs`) says what the window draws with: WebKitGTK's version, the desktop
 session and the graphics drivers. It also notes each time the page stopped or stopped answering. Attach it when you
-report the problem.
+[report the problem](#reporting-a-problem).
+
+If you start Hoard from a terminal: `HOARD_PLAIN_DRAWING=1` before it draws without the graphics card from the
+start, and `HOARD_PLAIN_DRAWING=0` tries the card again. The AppImage also leaves the graphics card's buffers
+(DMA-BUF) off; `WEBKIT_DISABLE_DMABUF_RENDERER=0` before it turns them back on.
 
 ### "Hoard's window couldn't open on this PC"
 
-Hoard's window needs Microsoft Edge WebView2. Hoard opens in your web browser instead, and everything works
-there; quit it from **Settings**, then **Quit Hoard**. To get the window back, install the WebView2 Runtime from
-Microsoft, then open Hoard again.
+Hoard's window needs Microsoft Edge WebView2, the part of Windows that shows web pages inside apps. Without it,
+Hoard opens in your web browser instead, and everything works there; quit it from **Settings**, then **Quit
+Hoard**. To get the window back, install the WebView2 Runtime from Microsoft, then open Hoard again.
 
 ### "Hoard isn't running. Open it again."
 
@@ -48,10 +47,11 @@ The page lost Hoard's server: Hoard was quit or closed. Open Hoard again.
 
 ### "Windows protected your PC"
 
-Windows says this about apps from a publisher it doesn't know well yet. Hoard is code-signed: choose **More
-info** and the publisher shows as Hoard's maintainer. A new publisher earns Microsoft's trust as
-people install its releases, so the warning fades with time. Choose **Run anyway**. To check the
-file first, see [Installing Hoard](Installing-Hoard#checking-a-download).
+Windows says this about any program that not many people have downloaded yet, as each new version of Hoard is for a
+while after it comes out. It doesn't mean anything was found in the file. Choose **More info**: Hoard is
+code-signed, so the publisher shows as Hoard's maintainer. Then choose **Run anyway**. If the publisher shows as
+**Unknown publisher**, don't run it: download Hoard again from its release. See
+[Installing Hoard](Installing-Hoard#if-windows-says-it-protected-your-pc).
 
 [![Video: how to fix it (under a minute)](https://hoard.furryup.link/videos/hoard-help-windows-warning-en-landscape.jpg)](https://hoard.furryup.link/videos/hoard-help-windows-warning-en-landscape.mp4)
 
@@ -82,7 +82,7 @@ VirusTotal before it's published.
 
 ### Signing in with Google, Discord or X doesn't work
 
-From 2.11 they work: the sign-in window is the browser's own, which Google and the others accept. If one still
+They work: the sign-in window is the browser's own, which Google and the others accept. If one still
 refuses (or you set `"automated_sign_in": true` in `config.json`), set a password for your store account in your
 usual browser, then sign in with that in Hoard's window. See
 [Getting started](Getting-Started#signing-in-without-your-saved-passwords) for finding saved passwords.
@@ -125,10 +125,8 @@ Stores change their websites, and a reader can stop working until Hoard is updat
 1. Check you're on the [latest version](https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases/latest).
 2. Meanwhile, you can usually import pages you saved yourself: see
    [Stores](Stores#importing-saved-pages).
-3. Run `hoard-cli debug <store>`. It saves the library page and a summary of what
-   Hoard read into the `debug` folder in Hoard's app-data folder, with personal details removed.
-4. [Open an issue](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues) and attach it, **after reading
-   it**: it still shows what you've bought, and GitHub issues are public.
+3. Choose **Create report** beside the store's message in **Stores**, and send it to us as
+   [Reporting a problem](#reporting-a-problem) says.
 
 ### Payhip keeps showing a bot check
 
@@ -207,7 +205,8 @@ Products you removed from your library are skipped on purpose.
 ### A record "was changed by something other than Hoard"
 
 Something edited one of Hoard's records. Hoard kept a copy of the changed file, stopped trusting its links, and
-fetches them from the store again on the next sync. Run `hoard-cli verify` to check everything. If you share the
+fetches them from the store again on the next sync. Choose **Check now** in the Downloads sidebar to check
+everything. If you share the
 downloads folder between computers, copy `integrity.key`: see
 [Where Hoard keeps things](Where-Hoard-Keeps-Things#one-downloads-folder-two-computers).
 
@@ -234,8 +233,8 @@ and keeps what finished.
 
 ### A product I removed came back
 
-From 5.2.0, a removed product stays removed even when its store renames it. One that came back in an earlier
-version: remove it again, and Hoard remembers it by the store's own number for it too.
+A removed product stays removed, even when its store renames it. If one comes back all the same, remove it again,
+and Hoard remembers it by the store's own number for it too.
 
 ## Notifications
 
@@ -245,9 +244,8 @@ Choose **Send a test** in **Settings**. If it says a service didn't take it, it 
 (401 is a wrong token, 404 an address that isn't there): check that address against the service's page in
 [Apprise's documentation](https://appriseit.com/services/), and that the service can be reached from this computer.
 If Settings says Apprise isn't part of this copy of Hoard (running Hoard from its source), run `Setup.bat` (on
-Windows) or `setup.sh` again in Hoard's folder. In 5.2.0 beta 1 the apps
-sent nothing at all, as Apprise couldn't find its services in them; 5.2.0 beta 2 fixes that. Hoard's log notes each
-notification: what it was for, which services took it, and why one didn't, without its address (from 5.2.0 beta 2).
+Windows) or `setup.sh` again in Hoard's folder. Hoard's log notes each
+notification: what it was for, which services took it, and why one didn't, without its address.
 
 [![Video: how to fix it (under a minute)](https://hoard.furryup.link/videos/hoard-help-notifications-en-landscape.jpg)](https://hoard.furryup.link/videos/hoard-help-notifications-en-landscape.mp4)
 
@@ -265,19 +263,20 @@ See [Your library](Library#the-hidden-library).
 
 ## Reporting a problem
 
-The easiest way is to let Hoard prepare the technical details for you:
+Let Hoard put together what we need to fix it:
 
-1. Reproduce the problem if you can.
-2. Choose **Create support report** in **Settings**, or use the **Create report** button shown next to a failed store or download.
-   When a store's library couldn't be read (its page wasn't what Hoard knows) or came back empty, Hoard opened
-   the page again straight away and kept its layout, and the report has it: every tag and the store's own names
-   for them, with every word, number, address and value replaced (letters with x, digits with 0), so it doesn't
-   say what you bought or who you are. That's what a fix needs when a store changes its page. It's kept on your
-   computer until that store reads fine again or you sign out of it.
-3. Read the report preview, then save it. Hoard builds the ZIP on your computer and sanitizes it before it is exported; nothing is uploaded automatically.
-4. [Open an issue](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues) and attach the ZIP. It is still a public issue, so review the ZIP yourself before sharing it.
+1. Do what went wrong again, if you can.
+2. Choose **Report a problem**, at the top of Hoard's page or in **Menu**. (**Create report**, beside a store or
+   a download that failed, and **Create support report** in **Settings**, open the same thing.)
+3. Choose **Create report**, and read what it shows. Hoard makes the report, a ZIP file, on your computer, with your
+   personal details taken out, and sends nothing by itself.
+4. Choose **Open GitHub bug report**, say what happened, and attach the ZIP. GitHub's issues are public, so look
+   through the ZIP yourself before you attach it.
 
-The older `hoard-cli debug <store>` command is still available when a maintainer asks for deeper troubleshooting.
+When a store's library couldn't be read (its page wasn't what Hoard knows) or came back empty, the report also has
+that page's layout: every tag and the store's own names for them, with every word, number, address and value
+replaced (letters with x, digits with 0), so it doesn't say what you bought or who you are. That's what a fix needs
+when a store changes its page. It's kept on your computer until that store reads fine again or you sign out of it.
 
 Found a security problem? Report it privately instead: see
 [Security and privacy](Security-and-Privacy#reporting-a-security-problem).

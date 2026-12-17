@@ -4,19 +4,17 @@ you can run it again any time from **Settings**, then **Set up Hoard again**.
 The first time, the assistant goes through to the end: it can't be skipped or closed, and going on from a step that
 isn't done (Hoard's browser not installed yet, no store picked, no store signed in to, no Payhip shop) asks first and
 says where to do it later. Run again from Settings, it can be skipped or closed at any step.
-Left for three minutes, **Next** gives a small shake to say the assistant is waiting (with **Reduce motion**, a ring
-shows around it for a moment instead).
 
 ## The setup assistant, step by step
 
 1. **Choose your language.** **Match my computer**, **English**, **日本語** (Japanese) or **한국어** (Korean). The
    question is also written in all three, so you can find yours whatever Hoard starts in. Choosing one opens the
    rest of the assistant, and all of Hoard, in it; change it later in [Settings](Settings), under **Appearance**.
-2. **Make Hoard easier to use** (4.1.0). **Text size**, **Font** (**OpenDyslexic, for dyslexia**), **Light or dark**,
+2. **Make Hoard easier to use.** **Text size**, **Font** (**OpenDyslexic, for dyslexia**), **Light or dark**,
    **Store colours** (**Easier to tell apart (colour blindness)**), **More space between letters, words and lines**,
    **Reduce motion** and **Pause animated pictures**. Each shows as you choose it, for the rest of setup too, and
    it's saved at once; they're all in [Settings](Settings) later, under **Appearance** and **Accessibility**.
-3. **Choose a style** (5.0). **Standard** (tiles with a picture of each product, and its store's colour along the bottom), **Treasure** (big pictures, each in a
+3. **Choose a style.** **Standard** (tiles with a picture of each product, and its store's colour along the bottom), **Treasure** (big pictures, each in a
    frame of its store's colour) or **Workbench** (close-set lists and tables). Each shows as you choose it, and it's
    saved at once; change it later in [Settings](Settings), under **Appearance**.
 4. **Welcome to Hoard.** What's about to happen. Hoard runs only on your computer and never sees your
@@ -25,7 +23,7 @@ shows around it for a moment instead).
    the one you browse with: Microsoft Edge on Windows, and Hoard's own browser elsewhere (or on Windows without
    Edge). If that isn't installed yet, **Install Hoard's browser** downloads it (about 150 MB, once). If the
    download fails, the step says so, with the download's own words for why, and **Try again** starts it again.
-6. **Which stores have you bought from?** Booth, Gumroad, Payhip and itch.io (from 5.2.1, not Jinxxy, which
+6. **Which stores have you bought from?** Booth, Gumroad, Payhip and itch.io (not Jinxxy, which
    Hoard no longer reaches: see [Jinxxy](Stores#jinxxy)). Tick the ones you use
    (the first time, only stores you already have items from are ticked). Hoard only shows and
    reads the stores you pick. You can change this later in [Settings](Settings). Hoard keeps copies of your
@@ -36,24 +34,24 @@ shows around it for a moment instead).
    afterwards. See [Stores](Stores#payhip).
 8. **Sign in to your stores.** Each store opens in Hoard's own window. Sign in there as usual, then close the
    window. You can sign in to the next store, or go on, straight away: what you own is read when you choose
-   **Finish** (5.2.0). If Hoard is busy with something else, the window opens when that's done (see **Tasks**).
+   **Finish**. If Hoard is busy with something else, the window opens when that's done (see **Tasks**).
 9. **Where should downloads go?** A `Hoard` folder in your Documents unless you choose another. Pick a drive
    with room to spare: VRChat assets add up. Hoard keeps the files there as the stores sent them, so don't change
    them there: to change one, make an editable copy (see [Downloads](Downloads#changing-a-download-make-an-editable-copy)).
-10. **What will you use Hoard for?** (5.2.0) A preset chooses the parts of Hoard for you, saying what each turns on:
+10. **What will you use Hoard for?** A preset chooses the parts of Hoard for you, saying what each turns on:
    **Avatar creator** (sets and wishlists, with prices, and Projects), **World creator** (Local, sets and Projects),
    **Just my library** (your library and downloads, with notifications) or **Everything**. Or turn each part on or
    off yourself. **Show products marked 18+** is a choice of its own, which no preset changes. A part that's off
    leaves the menus and pages, and nothing it keeps is deleted. It's saved as you go on, and it's the same as
    **Features** in [Settings](Settings#features), where you can change it later. With **Notifications** off, the
    next step isn't asked.
-11. **Get Hoard's news where you are** (5.2.0 beta 4, where Apprise is installed, as it is in Hoard's apps): choose
+11. **Get Hoard's news where you are** (where Apprise is installed, as it is in Hoard's apps): choose
    a service (Discord, Telegram, ntfy, email and more), fill in what it gives you, and **Add it**. **Send a test**
    checks it comes. Tick what to send: new products and updates the routine check finds, products on your
    wishlists that got cheaper, and tasks that finish or fail. Not now? Choose **Next**: nothing is sent until you
    add an address. It's the same as **Notifications through Apprise** in [Settings](Settings), where you can change
    it later.
-12. **When you close Hoard's window** (in Hoard's own window, from 3.1): **Keep Hoard running**, minimized to the
+12. **When you close Hoard's window** (in Hoard's own window): **Keep Hoard running**, minimized to the
    taskbar (the Dock on a Mac), so downloads, syncs and the routine check carry on, or **Quit Hoard**. It's the
    same choice as **Closing Hoard** in [Settings](Settings), where you can change it later. Hoard in your web
    browser doesn't ask: closing the tab is the browser's.
@@ -62,19 +60,19 @@ shows around it for a moment instead).
 
 ## The tour
 
-Once Hoard has read your library, the Library offers a short tour (4.1.0): **Take the tour**, or **Not now**. It
+Once Hoard has read your library, the Library offers a short tour: **Take the tour**, or **Not now**. It
 shows what Hoard can do with your own things, one part of the page at a time, with a card beside it. Some steps ask
 you to try something (search for a word from one of your items, open it, choose two, look inside its package, give it
 a tag), and the tour goes on by itself once you have; **Skip** goes on without. It carries on from the Library to
 Downloads, and passes by what you don't have yet: with nothing downloaded, it says what Downloads will hold. From
 one step to the next, the ring moves to what's next and the card follows a moment later, so you can see where to
-look (5.2.0 beta 2); with **Reduce motion**, both move at once.
+look; with **Reduce motion**, both move at once.
 
 It's offered once. Take it again any time from **Settings**, then **Take the tour**, and leave it with **End the
 tour**.
 
-After an update, something new that's easy to miss has a short note beside it the first time you open Hoard (5.2.0
-beta 2: **Product type**, in the filters). **Got it** puts it away for good. A new install has none: the tour shows
+After an update, something new that's easy to miss has a short note beside it the first time you open Hoard.
+**Got it** puts it away for good. A new install has none: the tour shows
 everything.
 
 ## Signing in without your saved passwords
@@ -94,7 +92,7 @@ Other ways in:
 - **Forgot the password?** Use the store's own "Forgot password" link in Hoard's window. The new password
   works everywhere.
 - **Signed up with Google, Discord or X?** Use the same button in Hoard's window: it's the browser's own window,
-  which they accept (from 2.11). If one still says the browser isn't supported, set a password for your store
+  which they accept. If one still says the browser isn't supported, set a password for your store
   account in your usual browser, then sign in here with that.
 - **Passkeys** on Windows Hello or your phone work in Hoard's window too.
 - **A sign-in or confirmation link by email?** Paste it into the assistant's box instead of clicking it, and

@@ -652,6 +652,23 @@ class Addresses(IsolatedTestCase):
         self.assertEqual(alerts.plain(many["body"]).splitlines()[1],
                          "- Fox [Ears] (https://booth.pm/en/items/1): ¥1,500 → ¥1,200 JPY, ↓ down ¥300 (20%)", "plain text")
 
+    def test_the_wiki_says_a_price_drop_names_its_product(self):
+        """A wishlist's price drop names the product unless Counts only is ticked, so the FAQ and Security and privacy
+        pages (and their translations) don't say that a notification never names one."""
+        fox = {"store": "booth", "name": "Fox", "url": "https://booth.pm/en/items/1", "was": "¥1,500", "now": "¥1,200",
+               "was_amount": 1500, "now_amount": 1200, "currency": "JPY"}
+        self.assertIn("Fox", alerts.cheaper_message(1, [fox])["title"])
+        self.assertNotIn("Fox", json.dumps(alerts.cheaper_message(1, [fox], private=True)))
+        wiki = Path(__file__).resolve().parent.parent / "wiki"
+        for page, said in (("FAQ.md", "unless you tick **Counts only**"), ("Security-and-Privacy.md", "unless you tick **Counts only**"),
+                           ("ja/よくある質問.md", "**数だけ**"), ("ja/セキュリティとプライバシー.md", "**数だけ**"),
+                           ("ko/자주-묻는-질문.md", "**개수만**"), ("ko/보안과-개인정보.md", "**개수만**")):
+            text = " ".join((wiki / page).read_text("utf-8").split())
+            self.assertIn(said, text, page)
+            for never in ("Only counts are sent, never a product's name", "What's sent says how many (3 new products, a task done), never",
+                          "送るのは件数だけ", "送る内容は件数", "보내는 건 개수뿐", "보내는 내용은 개수"):
+                self.assertNotIn(never, text, page)
+
     def test_the_digest_says_it_all_in_one(self):
         """Issue #457: the daily digest, one message: each piece's title in bold and its words, oldest first, the first
         SHOWN of them, then how many more; on this device, how many and the first few titles."""

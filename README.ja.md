@@ -5,7 +5,7 @@
   </picture>
 </p>
 
-<p align="center"><a href="README.md">English</a> · <b>日本語</b> · <a href="README.ko.md">한국어</a></p>
+<p align="center"><a href="README.md">English</a> · <b>日本語</b> · <a href="README.ko.md">한국어</a> · <a href="README.pt-BR.md">Português (Brasil)</a></p>
 
 <p align="center">
   <a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases/latest"><img src="https://img.shields.io/github/v/release/Soloflighter1010/Hoard-Asset-Manager?style=for-the-badge&logo=github" alt="最新リリース"></a>
@@ -21,9 +21,6 @@ Booth、Gumroad、Payhip、itch.ioで購入したものと自分で追加した�
 
 あのパーカー、買ったのはBoothでしたか、それともGumroad?クリエイターはアップデートしましたか?ファイルはまだ手元にありますか?
 Hoardなら、タブを4つも開かずに答えが分かります。
-
-> [!IMPORTANT]
-> **Jinxxyをお使いの方は5.2.2にアップデートしてください。** 5.2.1から、HoardはJinxxyにアクセスしません。さらに5.2.1では、次にHoardを起動したときに、Jinxxyの商品がライブラリのリストから消えてしまいました。ダウンロードしたファイルは残っています。5.2.2でこれを直し、バックアップからリストを戻せるようにしました。[Jinxxy: 変更点とリストの戻し方](#jinxxy)をご覧ください。
 
 > **このページとHoardの日本語訳は、AIの助けを借りて作りました。** 不自然な表現や誤りがあるかもしれません。見つけたら[翻訳の修正](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=translation.yml)で教えてください。
 >
@@ -84,12 +81,12 @@ Hoardなら、タブを4つも開かずに答えが分かります。
 ---
 
 ## 📖 目次
-- [Jinxxy: 変更点とリストの戻し方](#jinxxy)
-- [バックアップ](#backups)
 - [インストール(Windows)](#install-windows)
 - [インストール(macOS・Linux)](#install-macos-linux)
 - [Hoardの使い方](#using-hoard)
 - [UnityでHoardを使う](#hoard-in-unity)
+- [Jinxxy: 変更点とリストの戻し方](#jinxxy)
+- [バックアップ](#backups)
 - [Hoardがあなたを守るしくみ](#keeping-you-safe)
 - [サインイン情報](#sign-ins)
 - [タグ](#tags)
@@ -101,47 +98,14 @@ Hoardなら、タブを4つも開かずに答えが分かります。
 
 ---
 
-<a id="jinxxy"></a>
-## Jinxxy: 変更点とリストの戻し方
-
-許可を求めたところ、Jinxxyからは、お客様のアカウントにアプリがサインインしたり、読み込んだり、ダウンロードしたりすることは認めていないという回答がありました。そのため **5.2.1** から、HoardはJinxxyにまったくアクセスしません。サインインも、インベントリ・ギフト・ほしい物リストの読み込みも、画像や商品ページの読み込みも、ダウンロードやアップデートの確認もしません。Hoardに保存されていたJinxxyのサインインは、あなたのコンピューター上で削除されます(そのセッションも終わらせたい場合は、jinxxy.comでもサインアウトしてください)。Jinxxyで手に入れたもの、つまりダウンロードしたファイル、あなたのタグ、セット、プロジェクトは残ります。**ストア** では、Jinxxyの行に **手動で管理** と表示されます。新しく手に入れたものは、いつものブラウザーで[jinxxy.com](https://jinxxy.com/my/inventory)からダウンロードし、そのファイルを **ローカル** に追加してください。詳しくはwikiの[Jinxxy](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/ストア#jinxxy)をご覧ください。
-
-**5.2.1では、Hoardを再び起動したときにJinxxyのリストが消えてしまいました。5.2.2で直っています。** 5.2.1は最初の起動で、予定どおりJinxxyのサインインを削除しました。次にHoardを起動したとき、以前からあるチェックが、なくなったサインインをサインアウトと取り違えました。そしてJinxxyの商品をすべて、Hoardが保存していた画像ごと、ライブラリのリストから削除しました。ダウンロードしたファイルには触れておらず、**ダウンロード** にも表示されたままです。5.2.2では、Hoardがもう読み込めないストアのリストを削除することはありません。
-
-### Jinxxyのリストを戻す
-
-リストが消える前に作ったバックアップが必要です([バックアップ](#backups)を参照。ドキュメント › Hoard backups にあります)。
-
-1. **5.2.2** にアップデートします: **設定** › **今すぐ確認**、または[最新のリリース](https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases/latest)から。
-2. **メニュー** › **ストア** を開きます。Jinxxyの行で **バックアップから商品を戻す…** を選び、バックアップファイルを選びます。
-3. バックアップにJinxxyの商品がいくつあるかが表示され、何かを変える前に確認されます。
-
-戻るのはJinxxyの商品だけです。今リストにあるものはそのまま残り、バックアップのほかの内容は使われません。設定、タグ、セットもそのままです。ダウンロードした商品には、ダウンロードフォルダーにあるその商品のフォルダーから画像が付きます(HoardはJinxxyから画像を取得できないためです)。ダウンロードしていない商品は頭文字で表示され、**Jinxxyを開く** からダウンロードしに行けます。
-
-バックアップがなくても、ダウンロードしたJinxxyの商品はディスク上と **ダウンロード** に残っていて、タグやセットにも入ったままです。戻せないのは、Jinxxyで持っているもののリストだけです。HoardはもうJinxxyからそれを読み込めないためです。
-
-<a id="no-liability"></a>
-### ストアがあなたのアカウントに対して行うことへの責任
-
-Hoardは[MITライセンス](LICENSE)のフリーソフトウェアで、「現状のまま」、いかなる保証もなく提供されます。[TERMS.md](TERMS.md)にあるとおり、メンテナーと貢献者は、ストアがあなたのアカウントに対して行う措置について責任を負いません。Jinxxyやほかのストアが、アカウントを制限・停止・凍結(BAN)・削除した場合や、それによって失われたものも含みます。Hoardをあなたのアカウントで使うかどうかはあなたの選択であり、あなたの責任です。各ストアの規約を確認してください。5.2.2から、WindowsのインストーラーとmacOSのディスクイメージはライセンスを表示し、同意したときだけ先に進みます。Linux版にも、同じ[LICENSE](LICENSE)と[TERMS.md](TERMS.md)が付いています。
-
-<a id="backups"></a>
-## バックアップ
-
-バックアップは、Hoardで設定したものをまとめた1つのファイルです。設定、タグ、セット、アーカイブの選択、ライブラリのリストが入ります。サインイン、キー、ダウンロードしたファイルは入りません。それも残したい場合は、ダウンロードフォルダーを自分でコピーしてください。ときどき、そしてアップデートの前に作っておきましょう。
-
-- **作る:** **メニュー** › **設定** › **バックアップ** › **バックアップを作る**。ドキュメント › Hoard backups に日時の名前で保存され、ほかのファイルを上書きしません。非表示の商品は、非表示ライブラリのロックを解除しているときだけ入ります。
-- **復元する:** 同じ場所の **バックアップから戻す...** から、ファイルを選びます。中身が表示され、先に確認されます。元に戻せるよう、まず今の状態をバックアップとして保存します。そのあと、設定、タグ、セット、選択がバックアップのものに置き換わり、ライブラリのリストは、まだ何もないストアの分だけ補われます。
-- **Jinxxyのリストだけ:** **ストア** のJinxxyの行にある **バックアップから商品を戻す…**(上記)は、バックアップのJinxxyの商品だけを使い、ほかは使いません。
-
 <a id="install-windows"></a>
 **まずはブラウザーで試せます:** [Hoardを試す](https://hoard.furryup.link/demo/)では、本物の商品のライブラリーと仮のサインインで、Hoard自身の画面を動かせます(英語)。そこで何をしても、ブラウザーの外には出ません。
 
 ## インストール(Windows)
 
-5.2.0 beta 6から、Hoardは新しい作り方(ウィンドウはTauri、サーバーはNuitkaでコンパイル)で作られていて、新しいアプリとしてインストールされます。先に今のHoardをアンインストールしてください。方法は[Hoardのインストール](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/Hoardのインストール#新しいhoardに移る)にあります。ライブラリ、設定、サインインはそのまま残ります。
+Hoard 5.1、またはbeta 6より前の5.2.0 betaを使っている場合、そのHoardは別の作り方で作られているため、このHoardへ自分でアップデートできません。先にアンインストールしてください(方法は[Hoardのインストール](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/Hoardのインストール#新しいhoardに移る)にあります)。ライブラリ、設定、サインインはそのまま残ります。それより新しいHoardを使っている場合は、アップデートするだけです(下を参照)。
 
-1. [Releases](https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases)から **`Hoard-<バージョン>-windows-setup.exe`** をダウンロードして実行します。自分のアカウントだけにインストールされ、管理者の確認は出ません。スタートメニューにHoardが追加されます。(Hoard 5.1、[最新リリース](https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases/latest)は `Hoard-Setup-<バージョン>.exe` です。)
+1. [最新リリース](https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases/latest)から **`Hoard-<バージョン>-windows-setup.exe`** をダウンロードして実行します。自分のアカウントだけにインストールされ、管理者の確認は出ません。スタートメニューにHoardが追加されます。
 2. リリース直後はしばらく **「WindowsによってPCが保護されました」** と表示されることがあります。Hoardはコード署名されています(**詳細情報**を選ぶと、発行元としてHoardのメンテナーが表示されます)が、新しい発行元はまずMicrosoftの信頼を得る必要があります。[CODE_SIGNING.md](CODE_SIGNING.md)(英語)をご覧ください。**実行**を選んでください。ダウンロードがこのプロジェクトのGitHubビルドから来たものか確かめるには:`gh attestation verify Hoard-<バージョン>-windows-setup.exe -R Soloflighter1010/Hoard-Asset-Manager`
 3. スタートメニューから **Hoard** を開きます。専用のウィンドウで開きます。短いセットアップアシスタントが、言語、使いやすさ(文字の大きさ、ディスレクシア向けフォント、間隔、色、動き)、使うストア、各ストアへのサインイン、Payhipのショップ、ダウンロードの保存先を順番に案内します。**設定** の **Hoardをもう一度セットアップ** からいつでもやり直せます。ライブラリを読み込んだあとは、短いツアーがあなた自身のものを使ってほかにできることを紹介します(**設定** の **ツアーを見る** からいつでも)。
 
@@ -152,7 +116,7 @@ HoardのウィンドウはMicrosoft Edge WebView2を使います(Windows 11に�
 <a id="install-macos-linux"></a>
 ## インストール(macOS・Linux)
 
-- **macOS 11以降:** [Releases](https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases)から `Hoard-<バージョン>-macos-apple-silicon.dmg`(MシリーズのMac)または `Hoard-<バージョン>-macos-intel.dmg` をダウンロードして開き、Hoardを **アプリケーション** にドラッグします。まだAppleの署名がないため、最初は開けません。**完了** を選び、**システム設定 › プライバシーとセキュリティ › このまま開く** を選んでください。(Hoard 5.1は代わりに `.pkg` です。)
+- **macOS 11以降:** [Releases](https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases)から `Hoard-<バージョン>-macos-apple-silicon.dmg`(MシリーズのMac)または `Hoard-<バージョン>-macos-intel.dmg` をダウンロードして開き、Hoardを **アプリケーション** にドラッグします。まだAppleの署名がないため、最初は開けません。**完了** を選び、**システム設定 › プライバシーとセキュリティ › このまま開く** を選んでください。
 - **Linux(x86_64):** AppImage(`Hoard-<バージョン>-linux-x86_64.AppImage`。実行できるようにして開きます)、DebianとUbuntu向けの `.deb`(`Hoard-<バージョン>-linux-amd64.deb`)、またはFlatpak(`Hoard-<バージョン>-linux-x86_64.flatpak`。ソフトウェアセンターで開くか、`flatpak install --user Hoard-<バージョン>-linux-x86_64.flatpak` を実行します。[Flathub](https://flathub.org/setup)のGNOMEランタイムを使い、以前のHoardのFlatpakに上書きでインストールされます)。
 
 どれもHoard専用のウィンドウで開きます。Mac版、AppImage、.debはWindowsと同じように自分でアップデートします。Flatpakは、新しい `.flatpak` を同じ方法でインストールしてアップデートします(どれを使うかは **設定 › Hoardのアップデート** に表示されます)。詳しくは[Hoardのインストール](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/Hoardのインストール)をご覧ください。
@@ -187,6 +151,42 @@ HoardのウィンドウはMicrosoft Edge WebView2を使います(Windows 11に�
 VRChat Creator Companionで追加するには、[HoardのWebサイト](https://hoard.furryup.link/#unity)を開いて **Add to VCC** を選ぶか、**Settings › Packages › Add Repository** を開いて `https://hoard.furryup.link/index.json` を貼り付けます。そのあと、プロジェクトに **Hoard** を追加します。VCCを使わない場合は、[Releases](https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases?q=unity-v&expanded=true)ページのリリース(「Hoard for Unity ...」、タグ `unity-v...`)から `.unitypackage` をインポートしてください。詳しくは[Packages/soloflighter.hoard/README.md](Packages/soloflighter.hoard/README.md)(英語)をご覧ください。
 
 スクリプトやデスクトップのないコンピューター向けに、すべての機能はコマンドラインからも使えます:[docs/COMMAND-LINE.md](docs/COMMAND-LINE.md)(英語)
+
+<a id="jinxxy"></a>
+## Jinxxy: 変更点とリストの戻し方
+
+> [!IMPORTANT]
+> **Jinxxyをお使いの方は5.2.2にアップデートしてください。** 5.2.1から、HoardはJinxxyにアクセスしません。さらに5.2.1では、次にHoardを起動したときに、Jinxxyの商品がライブラリのリストから消えてしまいました。ダウンロードしたファイルは残っています。5.2.2でこれを直し、バックアップからリストを戻せるようにしました。[Jinxxyのリストを戻す](#jinxxyのリストを戻す)をご覧ください。
+
+許可を求めたところ、Jinxxyからは、お客様のアカウントにアプリがサインインしたり、読み込んだり、ダウンロードしたりすることは認めていないという回答がありました。そのため **5.2.1** から、HoardはJinxxyにまったくアクセスしません。サインインも、インベントリ・ギフト・ほしい物リストの読み込みも、画像や商品ページの読み込みも、ダウンロードやアップデートの確認もしません。Hoardに保存されていたJinxxyのサインインは、あなたのコンピューター上で削除されます(そのセッションも終わらせたい場合は、jinxxy.comでもサインアウトしてください)。Jinxxyで手に入れたもの、つまりダウンロードしたファイル、あなたのタグ、セット、プロジェクトは残ります。**ストア** では、Jinxxyの行に **手動で管理** と表示されます。新しく手に入れたものは、いつものブラウザーで[jinxxy.com](https://jinxxy.com/my/inventory)からダウンロードし、そのファイルを **ローカル** に追加してください。詳しくはwikiの[Jinxxy](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/ストア#jinxxy)をご覧ください。
+
+**5.2.1では、Hoardを再び起動したときにJinxxyのリストが消えてしまいました。5.2.2で直っています。** 5.2.1は最初の起動で、予定どおりJinxxyのサインインを削除しました。次にHoardを起動したとき、以前からあるチェックが、なくなったサインインをサインアウトと取り違えました。そしてJinxxyの商品をすべて、Hoardが保存していた画像ごと、ライブラリのリストから削除しました。ダウンロードしたファイルには触れておらず、**ダウンロード** にも表示されたままです。5.2.2では、Hoardがもう読み込めないストアのリストを削除することはありません。
+
+### Jinxxyのリストを戻す
+
+リストが消える前に作ったバックアップが必要です([バックアップ](#backups)を参照。ドキュメント › Hoard backups にあります)。
+
+1. **5.2.2** にアップデートします: **設定** › **今すぐ確認**、または[最新のリリース](https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases/latest)から。
+2. **メニュー** › **ストア** を開きます。Jinxxyの行で **バックアップから商品を戻す…** を選び、バックアップファイルを選びます。
+3. バックアップにJinxxyの商品がいくつあるかが表示され、何かを変える前に確認されます。
+
+戻るのはJinxxyの商品だけです。今リストにあるものはそのまま残り、バックアップのほかの内容は使われません。設定、タグ、セットもそのままです。ダウンロードした商品には、ダウンロードフォルダーにあるその商品のフォルダーから画像が付きます(HoardはJinxxyから画像を取得できないためです)。ダウンロードしていない商品は頭文字で表示され、**Jinxxyを開く** からダウンロードしに行けます。
+
+バックアップがなくても、ダウンロードしたJinxxyの商品はディスク上と **ダウンロード** に残っていて、タグやセットにも入ったままです。戻せないのは、Jinxxyで持っているもののリストだけです。HoardはもうJinxxyからそれを読み込めないためです。
+
+<a id="no-liability"></a>
+### ストアがあなたのアカウントに対して行うことへの責任
+
+Hoardは[MITライセンス](LICENSE)のフリーソフトウェアで、「現状のまま」、いかなる保証もなく提供されます。[TERMS.md](TERMS.md)にあるとおり、メンテナーと貢献者は、ストアがあなたのアカウントに対して行う措置について責任を負いません。Jinxxyやほかのストアが、アカウントを制限・停止・凍結(BAN)・削除した場合や、それによって失われたものも含みます。Hoardをあなたのアカウントで使うかどうかはあなたの選択であり、あなたの責任です。各ストアの規約を確認してください。5.2.2から、WindowsのインストーラーとmacOSのディスクイメージはライセンスを表示し、同意したときだけ先に進みます。Linux版にも、同じ[LICENSE](LICENSE)と[TERMS.md](TERMS.md)が付いています。
+
+<a id="backups"></a>
+## バックアップ
+
+バックアップは、Hoardで設定したものをまとめた1つのファイルです。設定、タグ、セット、アーカイブの選択、ライブラリのリストが入ります。サインイン、キー、ダウンロードしたファイルは入りません。それも残したい場合は、ダウンロードフォルダーを自分でコピーしてください。ときどき、そしてアップデートの前に作っておきましょう。
+
+- **作る:** **メニュー** › **設定** › **バックアップ** › **バックアップを作る**。ドキュメント › Hoard backups に日時の名前で保存され、ほかのファイルを上書きしません。非表示の商品は、非表示ライブラリのロックを解除しているときだけ入ります。
+- **復元する:** 同じ場所の **バックアップから戻す...** から、ファイルを選びます。中身が表示され、先に確認されます。元に戻せるよう、まず今の状態をバックアップとして保存します。そのあと、設定、タグ、セット、選択がバックアップのものに置き換わり、ライブラリのリストは、まだ何もないストアの分だけ補われます。
+- **Jinxxyのリストだけ:** **ストア** のJinxxyの行にある **バックアップから商品を戻す…**(上記)は、バックアップのJinxxyの商品だけを使い、ほかは使いません。
 
 <a id="keeping-you-safe"></a>
 ## Hoardがあなたを守るしくみ
@@ -286,7 +286,7 @@ Hoardには2種類のタグがあります:
 
 Issueやディスカッションは日本語でもかまいません。
 
-- **バグと問題:** 不具合を見つけたら、何をして何が起きたかを書いて[バグ報告](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=bug_report.yml)を開いてください。ストアが正しく読み込まれない場合は、`Hoard.bat debug <ストア>` を実行して出力を添付してください。ただし、先に中身を確認してください。これらのファイルには購入品が、スクリーンショットにはアカウント名が写ることがあります。
+- **バグと問題:** 不具合を見つけたら、何をして何が起きたかを書いて[バグ報告](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=bug_report.yml)を開いてください。ストアが正しく読み込まれない場合は、**ストア** でそのストアの問題の横にある **レポートを作成**(またはHoardの上部の **問題を報告**)を選び、保存されたレポートを添付してください。さらに詳しく調べるときは、`hoard-server debug <ストア>` でストアのページを保存できます(場所は[コマンドライン](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/コマンドライン)にあります。ソースからは `Hoard.bat debug <ストア>` または `./run.sh debug <ストア>`)。添付する前に、保存された中身を確認してください。これらのファイルには購入品が、スクリーンショットにはアカウント名が写ることがあります。
 - **機能の要望:** 使い勝手を良くするアイデアがあれば、[機能の要望](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=feature_request.yml)を開いてください。
 - **新しいストア:** ほかのストアに対応してほしい場合は、[ストア対応の要望](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=storefront_integration.yml)を送ってください。
 - **ディスカッションとサポート:** 一般的な質問は[Discussions](https://github.com/Soloflighter1010/Hoard-Asset-Manager/discussions)でスレッドを立ててください。
