@@ -292,6 +292,20 @@ class Templates(Temp):
                 templates.parse_alcomtemplate(bad)
 
 
+    def test_a_templates_packages_never_overwrite_each_other(self):
+        first, second = self.tmp / "First.unitypackage", self.tmp / "Second.unitypackage"
+        first.write_bytes(make_unitypackage({G1: ("Assets/Shared/a.mat", b"first")}))
+        second.write_bytes(make_unitypackage({G2: ("Assets/Shared/a.mat", b"second")}))
+        folder = self.vcc / "vrc-get" / "templates"
+        folder.mkdir(parents=True)
+        (folder / "two.alcomtemplate").write_bytes(templates.write_alcomtemplate(
+            "Two", templates.AVATARS, {}, [str(first), str(second)], unity="2022.x.x"))
+        two = {t["name"]: t for t in templates.templates(self.vcc, [])}["Two"]
+        p = templates.create(self.vcc, [], two["id"], self.tmp, "Two Packages", UnityVersion.parse("2022.3.22f1"))
+        self.assertEqual((p.folder / "Assets/Shared/a.mat").read_bytes(), b"first")
+        self.assertIn(G1, (p.folder / "Assets/Shared/a.mat.meta").read_text())
+
+
 class ProjectList(Temp):
     def test_add_and_remove_keep_one_list(self):
         self.vcc.mkdir()
@@ -395,7 +409,7 @@ class Library(Temp):
         a = self.asset({"Avatar.unitypackage": make_unitypackage(SAMPLE), "Tool.zip": vpm})
         p = self.project()
         picks = [(a, c) for c in preload.contents(a)]
-        done = preload.apply(p, picks, new_project=True)
+        done = preload.apply(p, picks)
         self.assertEqual(done["placed"], 3)
         from hoard.vpm import managed
         self.assertTrue(managed.unchanged(p, managed.load(p)[G2]))
@@ -405,13 +419,28 @@ class Library(Temp):
                                                              "vpmDependencies": {"nadena.dev.ndmf": "^1.0.0"}}),
                             "tool/Editor/Tool.cs": "//"})
         a = self.asset({"Tool.zip": good})
-        done = preload.apply(p, [(a, c) for c in preload.contents(a)], new_project=False)
+        done = preload.apply(p, [(a, c) for c in preload.contents(a)])
         self.assertEqual(done["packages"], [{"name": "com.creator.tool", "label": "com.creator.tool", "result": "added"}])
         self.assertEqual((p / "Packages/com.creator.tool/Editor/Tool.cs").read_text(), "//")
         project = UnityProject.load(p)
         self.assertEqual([(n, x.name) for n, x in project.unlocked], [("com.creator.tool", "com.creator.tool")])
-        again = preload.apply(p, [(a, c) for c in preload.contents(a)], new_project=False)
+        again = preload.apply(p, [(a, c) for c in preload.contents(a)])
         self.assertEqual(again["packages"][0]["result"], "already-there")
+
+    def test_products_in_a_new_project_never_overwrite_each_other_or_its_packages(self):
+        p = self.project()
+        (p / "Packages/com.vrchat.base").mkdir()
+        (p / "Packages/com.vrchat.base/package.json").write_text('{"name": "com.vrchat.base"}')
+        (p / "Packages/com.vrchat.base/package.json.meta").write_text(f"guid: {'f' * 32}\n")
+        first = self.asset({"First.unitypackage": make_unitypackage({G1: ("Assets/Shared/a.mat", b"first")})})
+        second = self.asset({"Second.unitypackage": make_unitypackage(
+            {G2: ("Assets/Shared/a.mat", b"second"), G3: ("Packages/com.vrchat.base/package.json", b"{}")})})
+        done = preload.apply(p, [(first, c) for c in preload.contents(first) if c["file"] == "First.unitypackage"]
+                             + [(second, c) for c in preload.contents(second) if c["file"] == "Second.unitypackage"])
+        self.assertEqual((done["placed"], done["in_the_way"]), (1, 2))
+        self.assertEqual((p / "Assets/Shared/a.mat").read_bytes(), b"first")
+        self.assertIn(G1, (p / "Assets/Shared/a.mat.meta").read_text())
+        self.assertEqual((p / "Packages/com.vrchat.base/package.json").read_text(), '{"name": "com.vrchat.base"}')
 
     def test_tools_as_packages(self):
         from hoard import needs

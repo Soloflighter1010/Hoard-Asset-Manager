@@ -226,12 +226,12 @@ class _Source:
         self._open.clear()
 
 
-def apply(project: Path, picks: list[tuple[dict, dict]], new_project: bool, locked: set | None = None, log=None) -> dict:
-    """Put the chosen contents of library products into a project: picks is [(asset, a contents() entry)]. In a
-    project that already has things (not new_project), nothing already there is replaced. Returns counts and, for
-    each product, what happened."""
+def apply(project: Path, picks: list[tuple[dict, dict]], locked: set | None = None, log=None) -> dict:
+    """Put the chosen contents of library products into a project: picks is [(asset, a contents() entry)]. Nothing
+    already there is replaced, whether it came with the project, its template or packages, or an earlier pick.
+    Returns counts and, for each product, what happened."""
     project = Path(project)
-    existing = None if new_project else unitypackage.project_guids(project)
+    existing = unitypackage.project_guids(project)
     done = {"placed": 0, "already_there": 0, "in_the_way": 0, "packages": [], "failed": [], "each": []}
     for asset, entry in picks:
         folder = Path(asset["abs_folder"])

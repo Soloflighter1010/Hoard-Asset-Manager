@@ -350,7 +350,7 @@ class Service:
             return (f"{Path(path).name}: {len(view['install'])} installed, {len(view['remove'])} removed"
                     + (f" ({', '.join(lines[:8])}{', ...' if len(lines) > 8 else ''})." if lines else "."))
         if op == "preload":
-            return self._preload(path, what.get("picks") or [], assets_by_key, new=False)
+            return self._preload(path, what.get("picks") or [], assets_by_key)
         if op == "backup":
             project = UnityProject.load(path)
             leave_out = set(project.locked) if what.get("leave_out_packages") else set()
@@ -680,7 +680,7 @@ class Service:
         self._apply(project, resolve.repair(project, self.collection()))
         done = f"Made the project {name}."
         if what.get("picks"):
-            done += " " + self._preload(path, what["picks"], assets_by_key, new=True)
+            done += " " + self._preload(path, what["picks"], assets_by_key)
         return done
 
     def _apply(self, project: UnityProject, changes: resolve.Changes) -> list[str]:
@@ -698,7 +698,7 @@ class Service:
                                  else ". Try again; if it happens again, create a support report."))
         return lines
 
-    def _preload(self, path: str, picks: list, assets_by_key, new: bool) -> str:
+    def _preload(self, path: str, picks: list, assets_by_key) -> str:
         """Put products from your library (their Unity packages and VPM packages) into a project, with what they need;
         returns what was done."""
         chosen = []
@@ -715,7 +715,7 @@ class Service:
         if not chosen:
             return "Nothing from your library was there to put in."
         project = UnityProject.load(path)
-        done = put_in(Path(path), chosen, new_project=new, locked=set(project.locked), log=log)
+        done = put_in(Path(path), chosen, locked=set(project.locked), log=log)
         project = UnityProject.load(path)
         if resolve.needs_repair(project):
             log("Installing what the added packages need")
