@@ -1,8 +1,8 @@
 """Updating Hoard: is there a newer release on GitHub, and, for the installed Windows app, getting and running it.
 
 What it asks, and when: GitHub's list of Hoard's releases (api.github.com), when you choose Check for updates in
-Settings, or once a day when Hoard starts if you've turned on "Check for updates automatically" (off unless you
-do). GitHub sees your IP address and "Hoard/<version>", as with any page you open there; nothing else is sent.
+Settings, and, while "Check for updates automatically" is on (it is unless you turn it off: config.py), when Hoard
+starts and once a day while it stays open. GitHub sees your IP address and "Hoard/<version>", as with any page you open there; nothing else is sent.
 
 Updating (only in the app installed with Hoard-Setup, on Windows): the new version's Hoard-Setup-<version>.exe is
 downloaded through egress (https to public addresses only, redirects checked one at a time) into updates/ in
