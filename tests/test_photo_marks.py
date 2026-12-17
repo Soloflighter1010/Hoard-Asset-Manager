@@ -231,7 +231,8 @@ class InHoard(IsolatedTestCase):
             page.locator(".setphoto .pmark").first.wait_for()
             mark = page.locator(".setphoto .pmark")
             self.assertEqual((mark.inner_text().split("\n")[0], mark.get_attribute("aria-label")), ("1", "1: Long Hair, on Booth"))
-            self.assertEqual(mark.get_attribute("style"), "left:25%;top:75%", "a share of the photo's size")
+            # (as the page has it: drawn in Svelte, issue #444, the style is written "left: 25%; top: 75%;")
+            self.assertEqual(mark.evaluate("m => [m.style.left, m.style.top]"), ["25%", "75%"], "a share of the photo's size")
             self.assertEqual(mark.get_attribute("href"), "https://booth.pm/ja/items/7")
             self.assertEqual(page.locator(".setphoto .pmarks li .pname b").all_inner_texts(), ["Long Hair"])
             # the editor: placed by keyboard (in the middle), moved with the arrow keys, saved
