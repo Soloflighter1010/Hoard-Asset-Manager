@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import sqlite3
 import sys
 from pathlib import Path
 from urllib.parse import urlparse
@@ -18,7 +19,8 @@ from .jobs import Jobs
 from . import itch, vault
 from .library import (DOWNLOADABLE, IMPORTABLE, Library, STORES, import_saved_pages, open_sign_in_pages,
                       saved_pages_in)
-from .paths import CONFIG_FILE, DEBUG_DIR, LIBRARY_FILE
+from .paths import CONFIG_FILE, DEBUG_DIR, LIBRARY_FILE, data_dir
+from .storage import DatabaseIntegrityError
 
 from .safety import scrub
 from .kept_pages import open_library, read_found, reader_summary
@@ -29,6 +31,18 @@ from .setup import install_browser, migrate_from
 
 
 # ----------------------------------------------------------------------------- CLI
+
+def records_problem(error: Exception) -> str:
+    """What Hoard says, in place of a traceback, when its records (metadata.sqlite3) can't be opened as it starts:
+    saved by a newer Hoard, a damaged file, or one it won't trust."""
+    where = data_dir() / "metadata.sqlite3"
+    if isinstance(error, sqlite3.DatabaseError) and not isinstance(error, sqlite3.OperationalError):
+        return (f"Hoard can't open its records: {where} is damaged ({error}). With Hoard closed, rename that file "
+                "(to metadata.damaged.sqlite3, say) and open Hoard again: it starts again from the .json copies kept "
+                "beside it.")
+    said = str(error).strip() or type(error).__name__
+    return f"Hoard can't open its records ({where}). {said[:1].upper()}{said[1:]}{'' if said.endswith('.') else '.'}"
+
 
 def retired_asked(args) -> str:
     """What Hoard says when a command names only stores it no longer reaches (stores/policy.py), else "". A command
@@ -261,10 +275,21 @@ def main(argv=None) -> None:
     args = ap.parse_args(argv)
     if args.open and args.cmd:
         ap.error("--open opens a link in Hoard's window: give it without a command")
-    cfg = load_config(args.config)
+    # a server: for other devices, a fixed port, or no page (stop it with Ctrl+C where it runs)
+    server = args.cmd is None and (args.no_open or args.host not in ("127.0.0.1", "localhost", "::1") or args.port)
     try:
-        if args.cmd is None and (args.no_open or args.host not in ("127.0.0.1", "localhost", "::1") or args.port):
-            # a server: for other devices, a fixed port, or no page (stop it with Ctrl+C where it runs)
+        cfg = load_config(args.config)   # (the first that opens Hoard's records: before any window or log)
+    except (DatabaseIntegrityError, sqlite3.DatabaseError) as e:
+        if args.cmd is not None or server:
+            sys.exit(records_problem(e))   # (said on stderr, and exits 1)
+        from . import app
+        if args.shell:   # (its window says it, as it does why Hoard ended before its page opened)
+            from . import shell as tauri
+            tauri.SHELL = tauri.SHELL or tauri.claim_pipes()
+        app.message(records_problem(e))
+        sys.exit(1)
+    try:
+        if server:
             serve(cfg, args.host, args.port, not args.no_open, args.tls_cert, args.tls_key, args.plain_http,
                   config_path=args.config)
         elif args.cmd is None:

@@ -79,7 +79,7 @@ class Database:
         try:
             version = self.connection.execute("PRAGMA user_version").fetchone()[0]
             if version > VERSION:
-                raise DatabaseIntegrityError("This metadata database needs a newer Hoard.")
+                raise DatabaseIntegrityError("These records were saved by a newer Hoard: open that version, or a newer one, instead.")
             if version == 0:
                 self._migrate_v1()
                 version = 1
@@ -129,7 +129,7 @@ class Database:
             self.connection.execute("CREATE TABLE documents (name TEXT PRIMARY KEY, body TEXT NOT NULL, revision INTEGER NOT NULL, trust TEXT NOT NULL)")
             self.connection.execute("CREATE TABLE products (uid TEXT PRIMARY KEY, store TEXT NOT NULL, store_id TEXT NOT NULL, name_key TEXT NOT NULL, creator TEXT NOT NULL, UNIQUE(store,store_id))")
             self.connection.execute("CREATE TABLE aliases (alias TEXT NOT NULL, uid TEXT NOT NULL REFERENCES products(uid), PRIMARY KEY(alias,uid))")
-            pending = {}
+            pending, unreadable = {}, []
             for name in sorted(FILES):
                 path = self.home / name
                 if not path.exists():
@@ -139,7 +139,11 @@ class Database:
                 data = path.read_bytes()
                 # Preserve the current document shape, including unknown fields
                 # and its old seal. Domain sanitizers still decide what to use.
-                value = json.loads(data)
+                try:
+                    value = json.loads(data)
+                except ValueError:   # (cut short, say: one file can't stop Hoard starting; it's kept, set aside)
+                    unreadable.append(name)
+                    continue
                 trust = self._legacy_trust(value, path)
                 self.connection.execute("INSERT INTO documents VALUES (?, ?, 1, ?)", (name, _json(value), trust))
                 pending[name] = hashlib.sha256(data).hexdigest()
@@ -155,6 +159,16 @@ class Database:
         except BaseException:
             self.connection.execute("ROLLBACK")
             raise
+        for name in unreadable:   # (as _flush_mirrors keeps a copy it can't use, once nothing else can fail)
+            import time
+            path = self.home / name
+            aside = path.with_name(name + ".legacy-conflict-" + str(time.time_ns()))
+            try:
+                path.rename(aside)
+            except OSError:   # (left where it is: the next open's import finds it malformed and sets it aside then)
+                _log.warning("Legacy metadata %s is malformed; started without it.", name)
+                continue
+            _log.warning("Legacy metadata %s is malformed; preserved it as %s and started without it.", name, aside.name)
         if pending:
             _log.info("Imported %d private JSON documents into metadata.sqlite3; keeping originals for one release.", len(pending))
 

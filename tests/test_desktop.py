@@ -193,6 +193,45 @@ class MetadataRecovery(_Harness):
                     storage.close_all()
 
 
+    def test_records_that_cant_be_opened_are_said_rather_than_a_traceback(self):
+        """A damaged metadata.sqlite3, or one a newer Hoard saved, stopped Hoard at its first read of its settings:
+        the window opened nothing at all, and the command line ended in a traceback."""
+        import contextlib
+        import io
+        import sqlite3
+        from hoard import cli, paths
+        config.load_config()   # (its records made, then kept to put back)
+        storage.close_all()
+        path = paths.data_dir() / "metadata.sqlite3"
+        kept = path.read_bytes()
+
+        def put_back():
+            """This class's records as they were, for the test after this one."""
+            storage.close_all()
+            path.write_bytes(kept)
+        self.addCleanup(put_back)
+        with sqlite3.connect(path) as newer:
+            newer.execute("PRAGMA user_version=99")
+        newer.close()
+        with self.assertRaises(SystemExit) as ended:
+            cli.main([])
+        self.assertEqual(ended.exception.code, 1)
+        self.assertIn("saved by a newer Hoard", self.messages[-1])
+        self.assertIn(str(path), self.messages[-1])
+        storage.close_all()
+        path.write_bytes(b"not a database, " * 100)
+        with self.assertRaises(SystemExit) as ended:
+            cli.main([])
+        self.assertEqual(ended.exception.code, 1)
+        self.assertIn("is damaged", self.messages[-1])
+        self.assertIn("metadata.damaged.sqlite3", self.messages[-1])
+        storage.close_all()
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as ended:
+            cli.main(["verify"])   # (the command line: said on stderr, and a failure for a script)
+        self.assertIn("is damaged", str(ended.exception.code))
+        self.assertEqual(len(self.messages), 2, "the command line opens no message box")
+
+
 class DesktopApp(_Harness):
 
     def test_window_one_copy_and_quit(self):
