@@ -548,15 +548,68 @@ class Apply(Case):
             def find(self, name, selector):
                 return info if name == p.name and selector.satisfies(p) else None
         changes = resolve.add(project, One(), [info], resolve.INSTALL)
-        resolve.apply(project, changes, self.root / "vcc")
+        resolve.apply(project, changes, self.root / "vcc", self.root / "backups")
         self.assertEqual((project.folder / "Packages" / "com.anatawa12.package" / "Runtime.cs").read_text(), "// code")
         self.assertFalse((project.folder / "Assets" / "OldTool").exists())
         self.assertFalse((project.folder / "Assets" / "OldTool.meta").exists())
         self.assertFalse((project.folder / "Assets" / "Old.cs").exists())
+        [kept] = (self.root / "backups" / resolve.SET_ASIDE).iterdir()
+        self.assertTrue(kept.name.startswith("project-"), kept.name)
+        self.assertTrue((kept / "Assets" / "OldTool").is_dir(), "moved, not deleted")
+        self.assertEqual((kept / "Assets" / "OldTool.meta").read_text(), "guid: 0")
+        self.assertEqual((kept / "Assets" / "Old.cs").read_text(), "x")
         again = UnityProject.load(project.folder)
         self.assertEqual(str(again.locked["com.anatawa12.package"][0]), "1.0.0")
         self.assertEqual(str(again.dependencies["com.anatawa12.package"]), "1.0.0")
         self.assertIn("com.anatawa12.package", again.installed)
+
+    def legacy_project(self):
+        """A project with an old folder and file that a package from a package folder replaces, and its changes."""
+        source = self.root / "packages" / "com.anatawa12.package"
+        source.mkdir(parents=True)
+        (source / "package.json").write_text('{"name":"com.anatawa12.package","version":"1.0.0"}')
+        project = self.project(files={"Assets/OldTool/Editor/Tool.cs": "// mine", "Assets/OldTool.meta": "guid: 0",
+                                      "Assets/Old.cs": "x"})
+        p = pkg("com.anatawa12.package", "1.0.0", legacy_folders={"Assets/OldTool": None},
+                legacy_files={"Assets/Old.cs": None, "Assets/OldTool/Editor/Tool.cs": None})
+        info = Info(p, folder=source)
+
+        class One:
+            def find(self, name, selector):
+                return info if name == p.name and selector.satisfies(p) else None
+        return project, resolve.add(project, One(), [info], resolve.INSTALL)
+
+    def test_old_files_a_package_replaces_are_moved_aside_never_deleted(self):
+        project, changes = self.legacy_project()
+        resolve.apply(project, changes, self.root / "vcc", self.root / "backups")
+        [kept] = (self.root / "backups" / resolve.SET_ASIDE).iterdir()
+        self.assertEqual((kept / "Assets" / "OldTool" / "Editor" / "Tool.cs").read_text(), "// mine",
+                         "a file in a folder that's moved goes with it, at its own path")
+        self.assertEqual((kept / "Assets" / "OldTool.meta").read_text(), "guid: 0")
+        self.assertEqual(sorted(p.name for p in (kept / "Assets" / "OldTool").iterdir()), ["Editor"])
+        self.assertEqual((kept / "Assets" / "Old.cs").read_text(), "x")
+        self.assertFalse((project.folder / "Assets" / "OldTool").exists())
+
+    def test_an_old_file_that_cant_be_moved_aside_stays_in_the_project(self):
+        project, changes = self.legacy_project()
+        with mock.patch.object(resolve.shutil, "move", side_effect=PermissionError("in use")), \
+                mock.patch.object(resolve, "log") as said:
+            resolve.apply(project, changes, self.root / "vcc", self.root / "backups")
+        self.assertEqual((project.folder / "Assets" / "OldTool" / "Editor" / "Tool.cs").read_text(), "// mine")
+        self.assertEqual((project.folder / "Assets" / "Old.cs").read_text(), "x")
+        self.assertTrue((project.folder / "Packages" / "com.anatawa12.package" / "package.json").exists(), "the install still made")
+        self.assertIn("Couldn't move Assets/Old.cs out of the project, so it's still there: in use",
+                      [c.args[0] for c in said.call_args_list])
+
+    def test_projects_move_old_files_to_your_backups_folder(self):
+        from hoard.vpm import api
+        project, changes = self.legacy_project()
+        service = api.Service.__new__(api.Service)
+        service.settings = lambda: type("S", (), {"folder": self.root / "vcc", "project_backup_path": lambda s: str(self.root / "mine")})()
+        with mock.patch.object(api, "log", lambda *a: None):
+            service._apply(project, changes)
+        [kept] = (self.root / "mine" / resolve.SET_ASIDE).iterdir()
+        self.assertEqual((kept / "Assets" / "Old.cs").read_text(), "x")
 
     def package_folder(self, name, version):
         source = self.root / "packages" / name / version
