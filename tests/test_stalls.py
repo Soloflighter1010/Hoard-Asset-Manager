@@ -214,6 +214,17 @@ class DirectDownloads(IsolatedTestCase):
         self.assertEqual(str(said[2]), "    downloading Big.zip: 6.0 MB of 100.0 MB (6%), 3.4 MB/s, 28 s left")
         self.assertEqual(downloader.duration(4000), "1 h 7 min")
 
+    def test_time_left_never_reads_sixty_minutes(self):
+        """The minutes are rounded before they're split into hours: just under an hour is "1 h 0 min", not "60 min",
+        and just under two hours "2 h 0 min", not "1 h 60 min"."""
+        self.assertEqual(downloader.duration(59), "59 s")
+        self.assertEqual(downloader.duration(100), "2 min")
+        self.assertEqual(downloader.duration(3569), "59 min")
+        self.assertEqual(downloader.duration(3590), "1 h 0 min")
+        self.assertEqual(downloader.duration(7170), "2 h 0 min")
+        self.assertEqual(downloader.duration(7199), "2 h 0 min")
+        self.assertEqual(downloader.duration(5460), "1 h 31 min")
+
 
 @unittest.skipUnless(BROWSER, "needs Playwright's Chromium (python -m playwright install chromium)")
 class BrowserDownloads(IsolatedTestCase):

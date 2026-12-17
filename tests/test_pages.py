@@ -2427,6 +2427,25 @@ class HighlightsAndAccessibility(IsolatedTestCase):
         setInterval(() => { const e = document.getElementById("splash");
                             if (e) window.__splash = Math.max(window.__splash, +getComputedStyle(e).opacity); }, 25);"""
 
+    def test_counts_and_times_read_naturally(self):
+        """One thing from one store isn't "1 things from 1 stores.", one owned twice isn't "1 are owned", and a time left
+        just under an hour or two is "1 h 0 min" or "2 h 0 min", never "60 min" or "1 h 60 min"."""
+        page = self.open()
+        totals = page.locator("#totals")
+        self.assertEqual(page.evaluate("[59, 100, 3569, 3590, 7170, 5460].map(timeLeft)"),
+                         ["59 s", "2 min", "59 min", "1 h 0 min", "2 h 0 min", "1 h 31 min"])
+        page.evaluate("""() => { const L = APP.views.library;
+            L.DATA.stores = { booth: { count: 2 }, gumroad: { count: 1 } }; L.render(); }""")
+        self.assertEqual(totals.inner_text(), "3 things from 2 stores. 2 are owned on more than one store.")
+        page.evaluate("""() => { const L = APP.views.library;
+            L.DATA.stores = { booth: { count: 1 } };
+            L.DATA.items = L.DATA.items.filter(a => a.name === "Mochi" || a.store === "gumroad"); L.render(); }""")
+        self.assertEqual(totals.inner_text(), "2 things from 1 store. 1 is owned on more than one store.")
+        page.evaluate("""() => { const L = APP.views.library;
+            L.DATA.items = L.DATA.items.filter(a => a.name === "Mochi"); L.render(); }""")
+        self.assertEqual(totals.inner_text(), "1 thing from 1 store.")
+        page.close()
+
     def test_the_splash_screen(self):
         """Issue #50: the logo shows while the window's first page reads your library, for at least a moment, then
         goes; later pages only show it when reading takes a while; and it goes even when reading fails."""

@@ -3391,10 +3391,11 @@ function sizeText(n) {
   while (n >= 1024 && i < units.length - 1) { n /= 1024; i++; }
   return i ? `${n.toFixed(1)} ${units[i]}` : tr("{0} bytes", Math.round(n));
 }
-// A time in seconds, minutes or hours and minutes.
+// A time in seconds, minutes or hours and minutes (the minutes rounded first, so never "60 min" or "1 h 60 min").
 function timeLeft(s) {
   s = Math.max(0, Math.round(s));
-  return s < 60 ? tr("{0} s", s) : s < 3600 ? tr("{0} min", Math.round(s / 60)) : tr("{0} h {1} min", Math.floor(s / 3600), Math.round(s % 3600 / 60));
+  const m = Math.round(s / 60);
+  return s < 60 ? tr("{0} s", s) : m < 60 ? tr("{0} min", m) : tr("{0} h {1} min", Math.floor(m / 60), m % 60);
 }
 // Issue #475: about how long a task's own count has left ("" before Hoard can tell, and while it waits).
 function paceText(p) {
