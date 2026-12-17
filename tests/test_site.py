@@ -487,7 +487,8 @@ class TheOtherPages(IsolatedTestCase):
     def test_the_store_tabs_say_what_hoard_does_on_each(self):
         html = (SITE / "index.html").read_text("utf-8")
         tabs = re.findall(r'role="radio" aria-checked="(true|false)" data-store="(\w*)"', html)
-        self.assertEqual([s for _, s in tabs], ["", "booth", "gumroad", "jinxxy", "payhip", "itch"])
+        self.assertEqual([s for _, s in tabs], ["", "booth", "gumroad", "payhip", "itch"], "the four stores Hoard reads")
+        self.assertIn('data-store="">Everything<span class="n">4</span>', html, "and Everything counts them")
         self.assertEqual([c for c, _ in tabs].count("true"), 1, "Everything, to start with")
         notes = re.findall(r'<p data-for="(\w*)">', html)
         self.assertEqual(sorted(notes), sorted(s for _, s in tabs), "each store has its line, shown when it's chosen")

@@ -133,14 +133,17 @@ def signed_in(cfg: dict, store: str) -> bool:
     return answer
 
 
-def setup_status(cfg: dict) -> dict:
-    """Everything the assistant shows, in one go."""
+def setup_status(cfg: dict, lib: Library | None = None) -> dict:
+    """Everything the assistant shows, in one go. Given the library, a store Hoard no longer reaches also says how
+    many of your products are from it ("kept"), so its note is shown only to someone who has some."""
+    items = lib.snapshot()[0] if lib else []
     return {
         "done": bool(cfg.get("setup_done")),
         "browser": browser_status(cfg),
         # (a store Hoard no longer reaches says why, in its place: it isn't offered, stores/policy.py)
         "stores": {s: {"label": STORES[s]["label"], "enabled": bool(cfg[s].get("enabled", True)),
-                       "signed_in": signed_in(cfg, s), "retired": policy.why(s)} for s in STORES},
+                       "signed_in": signed_in(cfg, s), "retired": policy.why(s),
+                       "kept": sum(1 for i in items if i["store"] == s) if policy.why(s) else 0} for s in STORES},
         "payhip_shops": payhip_shops(cfg),
         "root": str(root_dir(cfg)), "default_root": str(default_downloads()),
     }

@@ -3255,7 +3255,8 @@ const FILE_KINDS = { unitypackage: "Unity packages", archive: "Archives (ZIP, 7z
   layered: "Layered images (Photoshop, Clip Studio, Krita, SAI)", picture: "Pictures and textures", blender: "Blender files",
   substance: "Substance Painter projects", pawpaint: "PawPaint projects",
   model: "3D models (FBX, OBJ, VRM, glTF)", audio: "Sound", video: "Video", document: "Documents (PDF, text)" };
-const RULE_STORES = { all: "from every store", booth: "from Booth", gumroad: "from Gumroad", jinxxy: "from Jinxxy", itch: "from itch.io" };
+// (the stores Hoard downloads from: not Payhip, nor Jinxxy, which Hoard no longer reaches: stores/policy.py)
+const RULE_STORES = { all: "from every store", booth: "from Booth", gumroad: "from Gumroad", itch: "from itch.io" };
 // Draw the rules for which files to download.
 function drawFileRules() {
   const box = $("#fileRules");

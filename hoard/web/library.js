@@ -1047,7 +1047,7 @@ const SETUP_VIEWS = {
       <span class="dot ${s}"></span>${esc(st.stores[s].label)}</label>`).join("")}</div>
     <p class="muted">Hoard lists what you own on each one and keeps copies of everything except Payhip purchases. For
       Payhip, it lists what you bought and where to download it, and you download it from Payhip yourself.</p>
-    ${STORE_ORDER.filter(s => st.stores[s].retired).map(s => `<p class="muted retired-pick" data-retired="${s}"><span class="dot ${s}"></span>${esc(tr(st.stores[s].retired))}</p>`).join("")}`,
+    ${STORE_ORDER.filter(s => st.stores[s].retired && st.stores[s].kept).map(s => `<p class="muted retired-pick" data-retired="${s}"><span class="dot ${s}"></span>${esc(tr(st.stores[s].retired))}</p>`).join("")}`,
   payhip: st => `<h2 id="setupTitle">Your Payhip shops</h2>
     <p>Payhip keeps your purchases in each shop you bought from rather than in one library. Add each shop's address, one
       per line. You'll find it in your purchase email: either the shop's own address, such as <code>myshop.store</code>,
