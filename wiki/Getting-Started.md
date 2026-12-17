@@ -55,7 +55,8 @@ shows around it for a moment instead).
    taskbar (the Dock on a Mac), so downloads, syncs and the routine check carry on, or **Quit Hoard**. It's the
    same choice as **Closing Hoard** in [Settings](Settings), where you can change it later. Hoard in your web
    browser doesn't ask: closing the tab is the browser's.
-13. **Hoard's ready.** When you choose **Finish**, Hoard reads what you own from your stores.
+13. **Hoard's ready.** When you choose **Finish**, Hoard reads what you own from your stores. After that, **Sync**
+   reads your stores and downloads what's new; **Stores** and **Downloads** have finer controls.
 
 ## The tour
 

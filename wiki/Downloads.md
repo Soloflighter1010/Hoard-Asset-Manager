@@ -17,8 +17,8 @@ Jinxxy: your downloads from it stay, and you add new ones by hand (see [Jinxxy](
   Turn that off in [Settings](Settings).
 - **Your tasks go first.** Start something while the routine check runs and the check stops safely to make way;
   Tasks says so, and it carries on after yours. Anything you start also waits ahead of automatic ones in Tasks.
-- **Download new** (top right in Downloads) and **Download everything new** (in **Stores**) download without refreshing
-  your Library list first, from the stores switched on in [Settings](Settings). A store's **Download** button does
+- **Download new** (top right in Downloads, and at the top of **Stores**) downloads without refreshing your Library
+  list first, from the stores switched on in [Settings](Settings). A store's **Download** button does
   one store. Each first lists what it would get:
   what's in your library with nothing on disk yet, and the updates the last check found. Untick anything you
   don't want this time; left all ticked, it downloads everything new as before. Where Hoard knows a product's

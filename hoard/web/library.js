@@ -1103,7 +1103,7 @@ const SETUP_VIEWS = {
     </div>
     <p class="muted">You can change this later in Settings, under Closing Hoard.</p>`,
   done: () => `<h2 id="setupTitle">Hoard's ready</h2>
-    <p>When you choose Finish, Hoard reads what you own from your stores. After that, whenever you want local copies, choose <strong>Download everything new</strong> in Stores or <strong>Download new</strong> in Downloads.</p>
+    <p>When you choose Finish, Hoard reads what you own from your stores. After that, choose <strong>Sync</strong> to read your stores and download what's new. Stores and Downloads have finer controls.</p>
     <p>Once Hoard has read your library, a short tour can show you what else it does.</p>
     <details class="setup-kono"${SETUP.kono ? " open" : ""}><summary>Coming from KonoAsset?</summary>
       <p>Hoard can bring in your KonoAsset library once it has read your stores. Products already in your library are matched by their BOOTH item, and the rest come in as Local products, left where they are. Their tags and memos come too. Nothing in KonoAsset's folder is changed.</p>

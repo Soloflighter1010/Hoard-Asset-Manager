@@ -261,7 +261,7 @@ executava a versão 1.x.
   novo em uma única operação. Você pode acompanhar o progresso e usar **Stop** para pausar com segurança.
 - Em **Stores** (Lojas), no canto superior direito, entre uma vez em cada loja pela janela do navegador que se
   abre para ela. Use **Refresh** para atualizar a lista de compras, **Download** para baixar uma cópia local de
-  cada novidade daquela loja ou **Download everything new** para baixar as novidades de todas as lojas.
+  cada novidade daquela loja ou **Download new** para baixar as novidades de todas as lojas.
 - Com **Import pages** (Importar páginas), em **Stores**, você pode usar as páginas da sua biblioteca que
   salvou no navegador de costume com Ctrl+S e a opção “Página da Web, arquivo único”. Selecione várias páginas
   de uma vez, escolha uma pasta inteira ou arraste os arquivos para a janela. Isso ajuda quando uma loja
