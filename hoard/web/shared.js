@@ -731,11 +731,14 @@ function lazyCards(box, batch = 120) {
     if (shown < list.length && box.lastElementChild) near.observe(box.lastElementChild);
   }
   return {
+    // Draw these items' cards in place of the ones shown. The page stays where it was: the grid is empty for a moment
+    // between the old tiles let go and the new ones drawn, and a layout then would take the page up to the top.
     show(items, cardFor) {
-      const keep = Math.max(batch, shown);
+      const keep = Math.max(batch, shown), y = window.scrollY;
       list = items; card = cardFor; shown = 0;
       HoardUI.tiles.release(box); box.replaceChildren();   // (the tiles drawn before let go first)
       more(keep);
+      if (Math.abs(window.scrollY - y) > 1) window.scrollTo({ top: y, behavior: "instant" });
     },
     get drawn() { return shown; },
   };
