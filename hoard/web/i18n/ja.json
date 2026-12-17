@@ -3183,5 +3183,14 @@
  "Automatic ({0})": "自動({0})",
  "{0} downloads take up {1}.": "{0}件のダウンロードが{1}を使っています。",
  "None found so far. Some files haven't been checked yet.": "今のところ見つかっていません。まだ確認していないファイルがあります。",
- "No copies found so far": "今のところ2つあるファイルは見つかっていません"
+ "No copies found so far": "今のところ2つあるファイルは見つかっていません",
+ "1 set and 1 wishlist": "セット1個とほしい物リスト1個",
+ "1 set and {1} wishlists": "セット1個とほしい物リスト{1}個",
+ "{0} sets and 1 wishlist": "セット{0}個とほしい物リスト1個",
+ "{0} sets and {1} wishlists": "セット{0}個とほしい物リスト{1}個",
+ "Import JSON brings back a set or wishlist saved with Export JSON.": "「JSONをインポート」は、「JSONをエクスポート」で保存したセットやほしい物リストを戻します。",
+ "Add a shared set adds one from a short link someone sent you.": "「共有されたセットを追加」は、誰かが送ってくれた短いリンクからセットを追加します。",
+ "Mix and match picks an outfit at random from what you own.": "「組み合わせ」は、持っているものからランダムにコーディネートを選びます。",
+ "Share the set as a short link. A locked copy of it is kept on Hoard's share server for 14 days, and only the link opens it.": "セットを短いリンクで共有します。鍵をかけたコピーがHoardの共有サーバーに14日間保存され、そのリンクでしか開けません。",
+ "Until then, a locked copy of the set is kept on Hoard's share server, and only this link opens it.": "それまでは、鍵をかけたセットのコピーがHoardの共有サーバーに保存され、このリンクでしか開けません。"
 }
