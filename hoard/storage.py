@@ -69,14 +69,14 @@ class Database:
         if os.name == "posix":
             os.chmod(home, 0o700)
         self.connection = sqlite3.connect(self.path, timeout=30, isolation_level=None, check_same_thread=False)
-        self.connection.execute("PRAGMA busy_timeout=30000")
-        self.connection.execute("PRAGMA foreign_keys=ON")
-        self.connection.execute("PRAGMA trusted_schema=OFF")
-        # A rollback journal is deliberately used: the database and its committed
-        # seal are one file, so copying it while Hoard is closed needs no WAL files.
-        self.connection.execute("PRAGMA journal_mode=DELETE")
-        self.connection.execute("PRAGMA synchronous=FULL")
-        try:
+        try:   # (a file that isn't a database fails here: its connection is closed, so it can be renamed on Windows)
+            self.connection.execute("PRAGMA busy_timeout=30000")
+            self.connection.execute("PRAGMA foreign_keys=ON")
+            self.connection.execute("PRAGMA trusted_schema=OFF")
+            # A rollback journal is deliberately used: the database and its committed
+            # seal are one file, so copying it while Hoard is closed needs no WAL files.
+            self.connection.execute("PRAGMA journal_mode=DELETE")
+            self.connection.execute("PRAGMA synchronous=FULL")
             version = self.connection.execute("PRAGMA user_version").fetchone()[0]
             if version > VERSION:
                 raise DatabaseIntegrityError("These records were saved by a newer Hoard: open that version, or a newer one, instead.")

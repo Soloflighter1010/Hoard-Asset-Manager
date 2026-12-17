@@ -628,6 +628,17 @@ class Metadata(IsolatedTestCase):
         db.close()
         self.assertEqual(self.open().read("config.json"), {"new_days": 9}, "and it opens again")
 
+    def test_a_file_that_isnt_a_database_is_let_go(self):
+        """Hoard kept its damaged metadata.sqlite3 open after saying so, so on Windows it couldn't be renamed aside."""
+        (self.home / "metadata.sqlite3").write_bytes(b"not a database, " * 100)
+        opened, connect = [], sqlite3.connect
+        with mock.patch("hoard.storage.sqlite3.connect", lambda *a, **k: opened.append(connect(*a, **k)) or opened[-1]):
+            with self.assertRaises(sqlite3.DatabaseError):
+                Database(self.home, KEY)
+        self.assertEqual(len(opened), 1)
+        with self.assertRaises(sqlite3.ProgrammingError):   # (closed)
+            opened[0].execute("SELECT 1")
+
 
 class OnByDefault(IsolatedTestCase):
     """Private metadata is kept in SQLite with nothing set (#320, #348): a JSON-only home moves into it as it's first
