@@ -125,48 +125,34 @@ function render() {
 }
 // The store tabs count what's in the view you're in (Library, Archive...), so they're drawn with everything else: drawn
 // only as the library loaded, a load while you were in another view (a routine check finishing, say) left them
-// counting that view (all 0 in Hidden) once you came back.
-let storeSegShown = "";
-// The store tabs, each with how many products the view has from it.
+// counting that view (all 0 in Hidden) once you came back. ui/StoreTabs.svelte draws them (HoardUI.lists), again only
+// when what they show changes (not on every keystroke).
 function renderStoreSeg() {
   const counts = {};
   const here = DATA.items.filter(inView);
   for (const a of here) counts[a.store] = (counts[a.store] || 0) + 1;
-  const html = `<button role="radio" data-store="" aria-checked="${!state.store}">Everything<span class="n">${here.length.toLocaleString()}</span></button>` +
-    usedStores().filter(s => counts[s] || DATA.stores[s]).map(s =>
-      `<button role="radio" class="${s}" data-store="${s}" aria-checked="${state.store === s}">` +
-      `<span class="dot ${s}"></span>${label(s)}<span class="n">${(counts[s] || 0).toLocaleString()}</span></button>`).join("") +
-    `<button role="radio" class="sets" data-store="Sets" data-feature="sets" aria-checked="${inSets()}"><span class="dot sets" aria-hidden="true"></span>${esc(tr("Sets and Wishlists"))}<span class="n">${(DATA.sets || []).length.toLocaleString()}</span></button>`;
-  if (html !== storeSegShown) { $("#storeSeg").innerHTML = html; storeSegShown = html; }   // (not on every keystroke)
+  HoardUI.lists.show($("#storeSeg"), "storeTabs", { all: { on: !state.store, n: here.length.toLocaleString() },
+    stores: usedStores().filter(s => counts[s] || DATA.stores[s]).map(s => ({ store: s, label: label(s), on: state.store === s, n: (counts[s] || 0).toLocaleString() })),
+    sets: { on: inSets(), n: (DATA.sets || []).length.toLocaleString() } }, tr);
 }
-// The Stores panel: each store, whether you're signed in, its count, and its buttons.
+// The Stores panel: each store, whether you're signed in, its count, its buttons, and how its reads went (ui/StoreRows.svelte).
 function renderStores() {
   const job = DATA.job || {};
-  $("#storeRows").innerHTML = usedStores().map(s => {
+  HoardUI.lists.show($("#storeRows"), "storeRows", usedStores().map(s => {
     const info = DATA.stores[s] || {};
-    const busy = job.running;
+    const busy = !!job.running;
     if (retired(s)) return retiredRow(s, info);   // (no sign-in, reading or downloading: why, and its products kept)
     // Sign in or Sign out, whichever applies (itch.io's sign-in is its API key)
     const signedIn = s === "itch" ? !!DATA.itch_key : !!(DATA.signed_in || {})[s];
     const meta = (info.updated ? `${plural(info.count, "item", "items")}, ${info.source === "import" ? "imported" : "refreshed"} ${ago(info.updated)}` : "Not refreshed yet")
       + (downloadable(s) ? "" : ". Listed, not downloaded");
-    return `<div class="store-row"><span class="nm"><span class="dot ${s}"></span>${label(s)}</span>` +
-      `<span class="meta">${esc(meta)}</span>` +
-      `<span class="btns">` + (s === "itch"
-        ? `<button class="ghost sm" data-login="${s}" ${busy ? "disabled" : ""}>${DATA.itch_key ? "Change API key" : "Add API key"}</button>`
-        : signedIn ? "" : `<button class="ghost sm" data-login="${s}" ${busy ? "disabled" : ""}>Sign in</button>`) +
-      `<button class="ghost sm" data-refresh="${s}" ${busy ? "disabled" : ""}>Refresh</button>` +
-      (info.source === "import" ? "" : `<button class="ghost sm" data-quick="${s}" ${busy ? "disabled" : ""}>Quick refresh</button>`) +
-      (downloadable(s) ? `<button class="ghost sm" data-download="${s}" ${busy ? "disabled" : ""}>Download</button>` : "") +
-      (importable(s) ? `<button class="ghost sm" data-import="${s}" ${importing ? "disabled" : ""}>Import pages</button>` : "") +
-      (signedIn ? `<button class="ghost sm" data-logout="${s}" ${busy ? "disabled" : ""}>Sign out</button>` : "") + `</span>` +
-      (info.error ? `<span class="err${/^Signed out/.test(info.error) ? " info" : ""}">${esc(info.error)}${!/^Signed out/.test(info.error) ? ` <button class="linkish" data-report-store="${esc(s)}">Create report</button>` : ""}</span>` : "") +
-      ((info.found_shops || []).length ? `<span class="found">${esc(tr(info.found_shops.length === 1 ? "Your library has products from {0} more Payhip shop on its own address."
-                                                                      : "Your library has products from {0} more Payhip shops on their own addresses.", info.found_shops.length))} ` +
-        `<button class="linkish" data-review-shops>Review</button></span>` : "") +
-      `</div>`;
-  }).join("");
-  renderStoreHealth();
+    return { store: s, label: label(s), meta, busy, itch: s === "itch", key: !!DATA.itch_key, signedIn, imported: info.source === "import",
+      download: downloadable(s), import: importable(s), importing: !!importing,
+      err: info.error ? { text: info.error, info: /^Signed out/.test(info.error) } : null,
+      found: (info.found_shops || []).length ? tr(info.found_shops.length === 1 ? "Your library has products from {0} more Payhip shop on its own address."
+                                                                               : "Your library has products from {0} more Payhip shops on their own addresses.", info.found_shops.length) : "",
+      ...storeHealth(s) };
+  }), tr);
   $("#refreshAll").disabled = $("#quickRefresh").disabled = !!job.running;
   $("#downloadAll").hidden = !usedStores().some(downloadable);
   $("#importPages").disabled = $("#importFolder").disabled = !!importing;
@@ -185,12 +171,8 @@ function renderStores() {
 // which opens in your browser, to download from by hand. Nothing to sign in to, read or download here.
 function retiredRow(s, info) {
   const kept = info.count ? tr(info.count === 1 ? "1 product kept from before." : "{0} products kept from before.", info.count) : "";
-  return `<div class="store-row retired" data-retired="${s}"><span class="nm"><span class="dot ${s}"></span>${label(s)}</span>` +
-    `<span class="meta">${esc(tr("Managed by hand"))}${kept ? ` · ${esc(kept)}` : ""}</span>` +
-    `<span class="btns"><a class="ghost sm" href="${esc(safeUrl(RETIRED_SITES[s]) || "#")}" target="_blank" rel="noopener noreferrer">` +
-    `${esc(tr("Open {0}", label(s)))}<span class="visually-hidden"> ${esc(tr("(opens in your browser)"))}</span></a>` +
-    `<button class="ghost sm" data-bring-back="${s}">${esc(tr("Bring back from a backup…"))}</button></span>` +
-    `<span class="err info">${esc(typeof retired(s) === "string" ? tr(retired(s)) : "")}</span></div>`;
+  return { retired: true, store: s, label: label(s), kept, site: safeUrl(RETIRED_SITES[s]) || "#",
+    why: typeof retired(s) === "string" ? tr(retired(s)) : "" };
 }
 // A retired store's own site, to open in your browser (never by Hoard).
 const RETIRED_SITES = { jinxxy: "https://jinxxy.com/my/inventory" };
@@ -229,36 +211,22 @@ function storeReadNote(info, health) {
   const success = [...readings.map(r => r.last_success), refreshed].filter(Boolean).sort().pop();
   return success ? tr("Last read successfully: {0}", ago(success)) : tr("No successful read recorded yet.");
 }
-// Health is made from bounded server categories. Use text nodes for every displayed value.
-function renderStoreHealth() {
+// How a store's reads went (store health), for its row: a note on when it was last read successfully, and each read
+// that went wrong with what to do, from bounded server categories (and Report a problem: GitHub's fixed address only).
+function storeHealth(store) {
   const operations = { library: tr("Library"), wishlists: tr("Wishlists"), list_files: tr("Files"),
     download_file: tr("Downloads"), check_updates: tr("Updates") };
   const problems = { signin: tr("Sign in again, then retry."), blocked: tr("The store blocked its automated browser."),
     network: tr("The store could not be reached."), layout: tr("The store page could not be read."),
     empty: tr("The store returned no items, so the previous library was kept."), partial: tr("Some products couldn't be read or downloaded.") };
-  for (const [index, store] of usedStores().entries()) {
-    if (retired(store)) continue;   // (never read now: nothing to say)
-    const row = $("#storeRows").children[index], health = (DATA.store_health || {})[store] || {};
-    const readings = Object.entries(health.operations || {}), note = storeReadNote(DATA.stores[store], health);
-    if (note) {
-      const status = document.createElement("span"); status.className = "store-health meta";
-      status.textContent = note;
-      row.append(status);
-    }
-    for (const [operation, info] of readings) {
-      if (!info.problem || !problems[info.problem]) continue;
-      const detail = document.createElement("span"); detail.className = "store-health err";
-      detail.append(document.createTextNode((operations[operation] || "") + ": " + problems[info.problem] + " "));
+  const health = (DATA.store_health || {})[store] || {};
+  return { health: storeReadNote(DATA.stores[store], health), problems: Object.entries(health.operations || {})
+    .filter(([, info]) => info.problem && problems[info.problem]).map(([operation, info]) => {
       // The server creates a fixed GitHub URL containing only store/version/operation/failure.
       const address = new URL(info.report_url || "", location.href);
-      if (address.origin === "https://github.com" && address.pathname === "/Soloflighter1010/Hoard-Asset-Manager/issues/new") {
-        const report = document.createElement("a"); report.href = address.href;
-        report.target = "_blank"; report.rel = "noopener noreferrer";
-        report.textContent = tr("Report a problem"); detail.append(report);
-      }
-      row.append(detail);
-    }
-  }
+      return { text: (operations[operation] || "") + ": " + problems[info.problem],
+               href: address.origin === "https://github.com" && address.pathname === "/Soloflighter1010/Hoard-Asset-Manager/issues/new" ? address.href : "" };
+    }) };
 }
 // Gifts (issue #263) are wrapped until you first open one; the ones you've opened are remembered (Hoard's config: ui).
 let giftsOpened = null;
@@ -292,16 +260,10 @@ const slotHTML = a => {
 // Draw the tiles (or why there are none).
 function renderGrid(list) {
   (cards = cards || lazyCards($("#grid"))).show(list, slotHTML);
-  const empty = $("#empty");
-  if (DATA.error) {
-    empty.innerHTML = `<h2>Can't reach your hoard</h2><p>${esc(DATA.error)}</p>`;
-  } else if (!DATA.items.length) {
-    empty.innerHTML = `<svg viewBox="0 0 64 64" aria-hidden="true"><g class="boxes heap">${heapMarkup(heapBoxes())}</g></svg><h2>Your hoard is empty</h2><p>Sign in to the stores you buy from, then refresh them. ` +
-      `Hoard reads what you've bought using your own login, without downloading anything.</p>` +
-      `<p><button class="primary" id="openStores">Set up stores</button></p>`;
-  } else if (!list.length) {
-    empty.innerHTML = `<h2>Nothing in your hoard matches that</h2><p><button class="linkish" data-clear="all">Clear filters</button></p>`;
-  }
+  const empty = $("#empty");   // (why there are none: ui/GridEmpty.svelte)
+  if (DATA.error) HoardUI.lists.show(empty, "empty", { kind: "error", title: "Can't reach your hoard", text: DATA.error });
+  else if (!DATA.items.length) HoardUI.lists.show(empty, "empty", { kind: "library", boxes: heapBoxes(), heap: drawHeapIn });
+  else if (!list.length) HoardUI.lists.show(empty, "empty", { kind: "nomatch", title: "Nothing in your hoard matches that" });
   empty.hidden = list.length > 0 || (inSets() && !DATA.error && DATA.items.length > 0);   // (Sets says what it has)
 }
 // The filters for the products shown: tags, downloaded or not, and creators.
@@ -311,15 +273,14 @@ function renderFacets(list) {
   const dn = { yes: 0, no: 0 };
   for (const a of DATA.items) if (matches(a, "disk")) dn[onDisk(a) ? "yes" : "no"]++;
   const fresh = DATA.items.filter(a => a.new && matches(a, "fresh")).length;
-  $("#disk").innerHTML = Object.entries(DISK).map(([k, l]) =>
-    `<button class="chip" data-disk="${k}" aria-pressed="${state.disk === k}">${l}<span class="n">${dn[k]}</span></button>`).join("") +
-    (fresh || state.fresh ? `<button class="chip" data-fresh aria-pressed="${state.fresh}">New<span class="n">${fresh}</span></button>` : "");
+  HoardUI.lists.show($("#disk"), "chips", [...Object.entries(DISK).map(([k, l]) => ({ data: { "data-disk": k }, on: state.disk === k, label: l, n: dn[k] })),
+    ...(fresh || state.fresh ? [{ data: { "data-fresh": "" }, on: !!state.fresh, label: "New", n: fresh }] : [])], tr);
   const wish = openWish(), cc = wish ? wishCreators(wish) : new Map();   // (a wishlist open: its products' creators)
   if (!wish) for (const a of DATA.items) if (matches(a, "creator")) cc.set(a.creator, (cc.get(a.creator) || 0) + 1);
   if (state.creator && !cc.has(state.creator)) cc.set(state.creator, 0);
   const f = norm(state.creatorFind);
-  $("#creators").innerHTML = [...cc].filter(([c]) => !f || norm(c).includes(f)).sort((x, y) => coll.compare(x[0], y[0]))
-    .map(([c, n]) => `<li><button data-creator="${esc(c)}" aria-pressed="${state.creator === c}"><span>${esc(c)}</span><span class="n">${n}</span></button></li>`).join("");
+  HoardUI.lists.show($("#creators"), "creators", [...cc].filter(([c]) => !f || norm(c).includes(f)).sort((x, y) => coll.compare(x[0], y[0]))
+    .map(([c, n]) => ({ name: c, on: state.creator === c, n })), tr);
   const both = DATA.items.filter(a => a.also_in.length).length;
   const count = DATA.items.filter(a => inView(a) && shown(a.store)).length, from = Object.keys(DATA.stores).filter(s => DATA.stores[s].count).length;
   $("#totals").textContent = DATA.items.length   // (one thing, one store: not "1 things from 1 stores.")
@@ -341,18 +302,14 @@ function renderStatus(list) {
   for (const t of state.tags) pills.push(["tag", t, "Tag", t]);
   if (state.ptype) pills.push(["ptype", "", "Product type", tr(PRODUCT_TYPES[state.ptype] || state.ptype)]);
   const total = DATA.items.filter(a => inView(a) && shown(a.store)).length;   // this view: Library, Archive, ...
-  // "1 thing" or "n things".
-  const things = n => `${n} ${n === 1 ? "thing" : "things"}`;
   markBar(inSets() ? "/#store=Sets" : "/");
   document.title = inSets() ? tr("Hoard: Sets") : "Hoard";
   $("#count").hidden = !total || (inSets() && !!state.set);   // (a set open has its own heading)
-  $("#count").innerHTML = inSets() ? esc(setsCountText()) : filtersActive()
-    ? `${list.length} <span class="of">of ${things(total)}</span>`
-    : `${things(total)} ${{ archive: "in your archive", removed: "removed", hidden: "hidden" }[state.view] || "in your hoard"}`;
-  $("#status").innerHTML =
-    pills.map(([k, v, l, text]) => `<button class="pill" data-clear="${k}" data-v="${esc(v)}" aria-label="Remove ${l.toLowerCase()} filter ${esc(text)}">` +
-      `<b>${l}</b> ${esc(text)}<span aria-hidden="true">×</span></button>`).join("") +
-    (pills.length > 1 ? `<button class="linkish" data-clear="all">Clear all</button>` : "");
+  // how many are shown (of how many), and what's searched and filtered, each a pill to clear it (ui/GridCount.svelte,
+  // ui/StatusPills.svelte)
+  HoardUI.lists.show($("#count"), "count", inSets() ? { text: setsCountText() } : filtersActive() ? { of: list.length, total }
+    : { total, where: { archive: "in your archive", removed: "removed", hidden: "hidden" }[state.view] || "in your hoard" }, tr);
+  HoardUI.lists.show($("#status"), "status", pills.map(([k, v, label, text]) => ({ k, v, label, text })), tr);
 }
 // Put the search box, tabs and sort as the state says, and the glow in the store's colour.
 function syncControls() {
@@ -1290,14 +1247,10 @@ function renderViews() {
   HoardUI.views.show($("#views"), Object.keys(VIEWS).filter(v => v === "library" || v === "archive" || state.view === v
       || (v === "removed" && n(v)) || (v === "hidden" && p.pin_set)).map(v =>
     ({ key: v, label: VIEWS[v], icon: VIEW_ICONS[v], count: n(v), checked: state.view === v, locked: v === "hidden" && !p.unlocked })));
-  const bar = $("#viewBar");
+  const bar = $("#viewBar");   // (the view's note, ui/ViewBar.svelte: Hidden's with Bring in all 18+ products, issue #450)
   bar.hidden = state.view === "library";
-  bar.innerHTML = state.view === "archive" ? `<p>Your archive: older products you've set aside. They're out of your main library but still yours. Purchases you archived on Gumroad start out here too.</p>`
-    : state.view === "removed" ? `<p>Removed items stay out of your library, even after a refresh. Restore them, or delete them from Hoard for good. Their downloaded files stay on disk unless you choose <b>Delete downloaded files</b>.</p>`
-    : state.view === "hidden" ? `<p>Hidden products only show here, and only in this browser while it's unlocked. It's a privacy screen, not encryption.</p>
-        <button class="ghost sm" data-privacy="lock">Lock now</button><button class="ghost sm" data-privacy="change">Change PIN</button>
-        <button class="ghost sm" data-privacy="phrase">${(DATA.privacy || {}).recovery_set ? "New recovery phrase" : "Create a recovery phrase"}</button>` +
-        (adultToHide().length ? `<button class="ghost sm" data-privacy="adult">Bring in all 18+ products</button>` : "") : "";   // (issue #450)
+  HoardUI.lists.show(bar, "viewBar", ["archive", "removed"].includes(state.view) ? { kind: state.view }
+    : state.view === "hidden" ? { kind: "hidden", phrase: !!(DATA.privacy || {}).recovery_set, adult: !!adultToHide().length } : null, tr);
   if (selecting()) markSelected();   // (the selection's actions follow the view)
 }
 // A product's buttons to archive, hide or remove it, or undo that.
@@ -1568,10 +1521,9 @@ const showConnection = () => { $("#offline").hidden = navigator.onLine; };
     get stacked() { return stacked; },
     get showCopies() { return showCopies; },
     get render() { return render; },
-    get storeSegShown() { return storeSegShown; }, set storeSegShown(value) { storeSegShown = value; },
     get renderStoreSeg() { return renderStoreSeg; },
     get renderStores() { return renderStores; },
-    get renderStoreHealth() { return renderStoreHealth; },
+    get storeHealth() { return storeHealth; },
     get giftsOpened() { return giftsOpened; }, set giftsOpened(value) { giftsOpened = value; },
     get isWrapped() { return isWrapped; },
     get unwrap() { return unwrap; },

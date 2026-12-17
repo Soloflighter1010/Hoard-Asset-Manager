@@ -17,6 +17,7 @@ export * as views from './views.js';
 export * as setup from './setup.js';   // and every step of the setup assistant (issue #444)
 export * as tour from './tour.js';   // and the tour's card, and the New here notes
 export * as tiles from './tiles.js';   // and a product's tile, in the Library's and Downloads' grids
+export * as lists from './lists.js';   // and the lists around the grids: store tabs, filters, status, empty grids, view notes
 export * as detail from './detail.js';   // and what each page's product details show under the frame
 export * as tasks from './tasks.js';   // and the Tasks window, a file's bar and a task's count
 export * as progress from './progress.js';

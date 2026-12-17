@@ -1810,7 +1810,6 @@ async function createTag() {
 const STORE_NAMES = { booth: "Booth", gumroad: "Gumroad", jinxxy: "Jinxxy", payhip: "Payhip", itch: "itch.io" };
 let SETTINGS = null, dlActive = false, dlTimer = null;
 
-const DRIVE_ICON = '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="2.5" y="5" width="15" height="10" rx="2.5"/><circle cx="14" cy="10" r="1" fill="currentColor"/><path d="M5.5 10h5"/></svg>';
 const libText = l => l.main ? tr(l.label) : (l.label || l.path);   // "Downloads folder" in your language; others by their name
 // "1 product" or "n products", translated.
 const libCount = n => tr(n === 1 ? "{0} product" : "{0} products", n.toLocaleString());
@@ -2640,6 +2639,8 @@ function heapMarkup(boxes) {
       `fill="${p.box === "gold" ? HEAP.gold : HEAP.colours[p.box]}"${stroke} stroke-width="${heapN(HEAP.line * p.scale)}"/>${extra}</g></g>`;
   }).join("\n");
 }
+// The logo's boxes drawn in g (an empty grid's heap, ui/GridEmpty.svelte): the same art as the bar's logo.
+const drawHeapIn = g => { g.innerHTML = heapMarkup(heapBoxes()); };
 // The boxes the logo has: the stores you use (switched on in Settings), and Projects.
 const heapBoxes = () => HEAP.order.filter(b => b === "projects" || (DATA.enabled || {})[b] !== false);
 // Draw the logo (the bar's, and Projects' splash) with your boxes, when they've changed.
