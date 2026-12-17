@@ -60,10 +60,10 @@ def files(project: Path, leave_out_packages: set[str] = frozenset(), skip: Path 
 
 
 def back_up(project: Path, folder: Path, leave_out_packages: set[str] = frozenset(), fast: bool = True,
-            history: Path | None = None, keep_git: bool = False) -> Path:
+            history: Path | None = None, keep_git: bool = False, skipped: list | None = None) -> Path:
     """Write the backup, returning its path. A failure leaves no half-made zip behind. A project's .git folder is
     left out (it could be most of it) unless keep_git; history, when given, is its Git history as a bundle, put in as
-    BUNDLE_NAME."""
+    BUNDLE_NAME. A file that can't be read is left out, and its name in the zip added to skipped, when given."""
     project = Path(project)
     folder.mkdir(parents=True, exist_ok=True)
     out = folder / f"{project.name}-{time.strftime('%Y-%m-%dT%H-%M-%S')}.zip"
@@ -75,6 +75,8 @@ def back_up(project: Path, folder: Path, leave_out_packages: set[str] = frozense
                 try:
                     zf.write(full, name)
                 except (OSError, ValueError):
+                    if skipped is not None:
+                        skipped.append(name)
                     continue   # (a file that went, or one Unity holds open; the rest are still backed up)
                 count += 1
                 if time.monotonic() - said > 0.5:

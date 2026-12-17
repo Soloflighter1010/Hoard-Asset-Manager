@@ -238,9 +238,10 @@ def create(vcc_folder: Path, installed_unity: list[str], template_id: str, locat
             for sub in ("Assets", "ProjectSettings", "Packages"):
                 (project / sub).mkdir()
             (project / "ProjectSettings" / "ProjectVersion.txt").write_text(f"m_EditorVersion: {unity}\n", "utf-8")
+        existing = unitypackage.project_guids(project)   # (its packages never overwrite its files or each other's)
         for package in plan["unitypackages"]:
             try:
-                unitypackage.place_file(project, Path(package))
+                unitypackage.place_file(project, Path(package), existing=existing)
             except (OSError, unitypackage.NotAPackage) as e:
                 raise TemplateError(f"The template's package {Path(package).name} couldn't be imported: {e}") from None
         set_product(project, name.strip())
