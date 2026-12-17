@@ -85,13 +85,35 @@ class Moving(IsolatedTestCase):
         self.assertEqual((to / "tags.json").read_text(), '{"x": 1}')
         self.assertEqual((to / "sign-ins" / "booth" / "Cookies").read_bytes(), b"c" * 100)
         self.assertEqual(sorted(p.name for p in self.base.iterdir()), ["location.json"], "only the note of where it went")
-        self.assertFalse((self.tmp / "Hoard data.part").exists())
+        self.assertEqual([p.name for p in self.tmp.iterdir() if p.name.startswith("Hoard data.")], [], "nothing left beside it")
         # and back where it started
         relocate.change(srv, "data", None)
         relocate.finish_pending(say=lambda s: None)
         self.assertEqual(paths.data_dir(), self.base)
         self.assertEqual((self.base / "tags.json").read_text(), '{"x": 1}')
         self.assertFalse(to.exists() and any(to.iterdir()))
+
+    def test_a_folder_beside_the_new_place_that_isn_t_hoard_s_is_left_alone(self):
+        srv = self.srv()
+        to = self.tmp / "Hoard data"
+        theirs = self.tmp / "Hoard data.part"   # (the name Hoard once copied through)
+        theirs.mkdir()
+        (theirs / "important.txt").write_text("mine")
+        crashed = self.tmp / f"Hoard data{relocate.SCRATCH}abc123"   # a copy Hoard was making when it stopped
+        crashed.mkdir()
+        (crashed / relocate.MADE).write_text("")
+        (crashed / "copy").mkdir()
+        lookalike = self.tmp / f"Hoard data{relocate.SCRATCH}mine"   # named like one, but not Hoard's
+        lookalike.mkdir()
+        (lookalike / "notes.txt").write_text("mine too")
+        relocate.change(srv, "data", str(to))
+        self.assertIn("Moved", relocate.finish_pending(say=lambda s: None))
+        self.assertEqual((to / "tags.json").read_text(), '{"x": 1}')
+        self.assertEqual((theirs / "important.txt").read_text(), "mine")
+        self.assertEqual((lookalike / "notes.txt").read_text(), "mine too")
+        self.assertFalse(crashed.exists(), "what Hoard left after a crash is cleared")
+        self.assertEqual(sorted(p.name for p in self.tmp.iterdir() if p.name.startswith("Hoard data")),
+                         sorted(["Hoard data", theirs.name, lookalike.name]), "and nothing new is left")
 
     def test_never_while_another_hoard_runs(self):
         from hoard.app import InstanceLock

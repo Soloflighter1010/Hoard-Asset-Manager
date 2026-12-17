@@ -22,6 +22,7 @@ from __future__ import annotations
 import json
 import os
 import shutil
+import tempfile
 import time
 from pathlib import Path
 
@@ -265,19 +266,38 @@ LOCK = "running.lock"   # (app.py's: held while Hoard runs, never copied)
 KEEP = frozenset({PENDING, "location.json", "move-failed.json", LOCK})   # what stays in base_dir() whatever moves
 
 
+SCRATCH = ".hoard-moving-"   # a copy under way: "<new folder>.hoard-moving-<random>", beside the new folder
+MADE = "made-by-hoard"       # in that folder, so a copy a crash left can be told from a folder that isn't Hoard's
+
+
+def _scratch(to: Path) -> Path:
+    """A new, empty folder beside to for copying into, made by Hoard. Copies a crash left beside to before (marked
+    as Hoard's) are deleted first; any other folder, whatever its name, is left alone."""
+    to.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        for left in to.parent.iterdir():
+            if left.name.startswith(to.name + SCRATCH) and not left.is_symlink() and left.is_dir() \
+                    and (left / MADE).is_file():
+                shutil.rmtree(left, ignore_errors=True)
+    except OSError:
+        pass   # (a leftover that can't be looked at stays; the copy still goes into a new folder)
+    folder = Path(tempfile.mkdtemp(prefix=to.name + SCRATCH, dir=to.parent))
+    (folder / MADE).write_text("A copy Hoard was making when it moved a folder. It can be deleted.\n", "utf-8")
+    return folder
+
+
 def _copy_then_delete(old: Path, to: Path, switch, keep: frozenset = frozenset()) -> int:
-    """Copy a folder's contents (but keep's names) to a new or empty folder through a .part folder beside it, check
-    every file arrived the size it was, put them in place, switch() to using them, then delete the old copies. A copy
-    that doesn't match raises before anything switches; an old copy that can't be deleted after is left, and counted
-    (the new place is in use by then). Returns how many were left."""
+    """Copy a folder's contents (but keep's names) to a new or empty folder through a scratch folder of Hoard's own
+    beside it, check every file arrived the size it was, put them in place, switch() to using them, then delete the
+    old copies. A copy that doesn't match raises before anything switches; an old copy that can't be deleted after
+    is left, and counted (the new place is in use by then). Returns how many were left."""
     if to.exists() and any(p.name not in keep for p in to.iterdir()):
         raise ValueError(f"{to} has things in it already")
     names = [p for p in old.iterdir() if p.name not in keep and not p.is_symlink()] if old.is_dir() else []
-    part = to.with_name(to.name + ".part")
-    if part.exists():
-        shutil.rmtree(part)
-    part.mkdir(parents=True)
+    scratch = _scratch(to)
+    part = scratch / "copy"
     try:
+        part.mkdir()
         for p in names:
             if p.is_dir():
                 shutil.copytree(p, part / p.name, symlinks=True)
@@ -289,7 +309,7 @@ def _copy_then_delete(old: Path, to: Path, switch, keep: frozenset = frozenset()
         for p in part.iterdir():
             os.replace(p, to / p.name)
     finally:
-        shutil.rmtree(part, ignore_errors=True)
+        shutil.rmtree(scratch, ignore_errors=True)
     switch()
     left = 0
     for p in names:
