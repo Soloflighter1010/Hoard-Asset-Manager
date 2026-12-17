@@ -36,7 +36,7 @@ class Tour(IsolatedTestCase):
         self.browser = self.pw.chromium.launch()
         self.addCleanup(self.browser.close)
 
-    def serve(self, downloaded=True):
+    def serve(self, downloaded=True, features=None):
         root = self.root
         for key, name in NAMES if downloaded else ():
             folder = root / "Booth" / "Kitsu" / name
@@ -48,7 +48,8 @@ class Tour(IsolatedTestCase):
             rec["files"]["f"] = {"path": f"{name}.unitypackage", "size": 1}
             man.save()
         root.mkdir(parents=True, exist_ok=True)
-        self.srv = server.AppServer(("127.0.0.1", 0), {**config.load_config(), "root": str(root), "setup_done": True, "ui": {}}, lan=False)
+        ui = {"features": features} if features else {}   # (features: the parts of Hoard turned off)
+        self.srv = server.AppServer(("127.0.0.1", 0), {**config.load_config(), "root": str(root), "setup_done": True, "ui": ui}, lan=False)
         with self.srv.lib.lock:   # in memory only
             self.srv.lib.data["items"] = [library.item("booth", k, name=n, creator="Kitsu", url=f"https://booth.pm/ja/items/{k}")
                                           for k, n in NAMES]
@@ -196,6 +197,26 @@ class Tour(IsolatedTestCase):
         self.assertTrue(page.locator(".tour-card").evaluate("c => c.classList.contains('middle')"), "nothing to point at")
         self.nxt(page)
         self.title(page, "Sets")   # no item to open, look inside or tag
+        self.assertEqual(self.errors, [])
+        page.close()
+
+    def test_parts_turned_off_are_left_out(self):
+        """With Sets and Wishlists, Local and Projects turned off in Features, the tour has no steps for them (their tabs
+        aren't there to point at), and its count of steps doesn't count them."""
+        self.serve(downloaded=False, features={"sets": False, "local": False, "projects": False})
+        page = self.open()
+        page.locator("#tourNote").get_by_role("button", name="Take the tour").click()
+        self.title(page, "A quick tour of Hoard")
+        ids = page.evaluate("TOUR.steps.map(s => s.id)")
+        for gone in ("sets", "wishlists", "mix", "local", "projects"):
+            self.assertNotIn(gone, ids)
+        self.assertIn("tasks", ids)
+        self.assertEqual(page.locator(".tour-card #tourN").inner_text(), f"1 of {len(ids)}")
+        page.evaluate("tourShow(TOUR.steps.findIndex(s => s.id === 'to-downloads'), 1)")
+        self.nxt(page)
+        self.title(page, "Your downloads")
+        self.nxt(page)
+        self.title(page, "Asset updates")   # straight on: no Sets and Wishlists step
         self.assertEqual(self.errors, [])
         page.close()
 
