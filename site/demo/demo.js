@@ -589,8 +589,8 @@
                           inside: "The demo has no files to look inside, so here Look inside says it needs Hoard. In Hoard, it opens your own downloads.",
                           "inside-win": "The demo has no files to look inside: in Hoard, this shows what's in your own package.",
                           local: "Adding your own files needs Hoard on your computer: here you can look around.",
-                          projects: "Projects are your Unity projects, on your computer: this needs Hoard.",
-                          space: "Disk space is your own drives': here it's the demo's." };
+                          projects: "Here, Projects shows a made-up project, My Avatar, with two of the demo's products in it. Making, opening and changing projects needs Hoard on your computer.",
+                          space: "In Hoard, Disk space shows what's on your own drives. Here it shows the demo's sample files." };
   // Each of those steps, with its note after the app's own words.
   function tourNotes() {
     if (typeof TOUR_STEPS === "undefined" || !Array.isArray(TOUR_STEPS)) return;

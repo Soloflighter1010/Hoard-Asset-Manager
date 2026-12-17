@@ -156,8 +156,13 @@ the field. The title bar says **Saved**.
 
     In a theme whose accent is close to a store's colour, that store's colour shifts a little, so the two aren't
     mistaken for each other. **Store colours** (below) still apply in every theme.
-  - **Style** (5.0): how Hoard lays everything out, apart from its colours. **Standard** is Hoard as it has always
-    looked: tiles with their store's colour along the bottom. **Treasure** shows bigger pictures, each in a frame of
+  - **Seasonal Secrets** (5.2.0 beta 2): with one of the seasons' themes, while Hoard is in the background its page
+    slowly gathers things round its edges: blossoms and petals (Spring), the sun's warmth and sand (Summer), fallen
+    leaves (Fall), dust and cobwebs (Spooky, in October) or snow and ice (Winter). Move the mouse about to
+    clear it away, or switch tabs to clear it at once. It keeps to the edges and never gets in the way of a click.
+    It's off with **Reduce motion**, and you can turn it off here.
+  - **Style** (5.0): how Hoard lays everything out, apart from its colours. **Standard** has tiles with a picture of
+    each product, and its store's colour along the bottom. **Treasure** shows bigger pictures, each in a frame of
     its store's colour with the store's name on it, with round buttons and tabs, and a product's details with its
     picture large and a row of what it is. **Workbench** makes the Library, Downloads and sets close-set lists (a
     small picture, the name and creator, the store, whether it's downloaded or what's in it, and when it came), in
@@ -184,11 +189,6 @@ the field. The title bar says **Saved**.
   - **Coloured glow behind the page:** the stores' colours rising from the bottom of the window. Turn it off for a
     plain background. What's written where it shows (the sidebar, the footer, tiles' names) sits on the page's own
     colour, so it reads as clearly over the glow as without it, in every theme (5.2.0 beta 2).
-  - **Seasonal Secrets** (5.2.0 beta 2): with one of the seasons' themes, while Hoard is in the background its page
-    slowly gathers things round its edges: blossoms and petals (Spring), the sun's warmth and sand (Summer), fallen
-    leaves (Fall), dust and cobwebs (Spooky, in October) or snow and ice (Winter). Move the mouse about to
-    clear it away, or switch tabs to clear it at once. It keeps to the edges and never gets in the way of a click.
-    It's off with **Reduce motion**, and you can turn it off here.
   - **Store colours:** **Standard**; **Easier to tell apart (colour blindness)**, a set of colours chosen to stay
     distinct with the common kinds of colour blindness, clear on light and dark backgrounds; or **My own**, a colour
     for each store (and Local) that you pick. Choose **Standard** again to go back.
@@ -301,7 +301,7 @@ and keep it valid JSON.
 | `display.spacing` | `false` | More space between letters, words and lines (**Accessibility** in Settings) |
 | `display.card_outlines` | `false` | Product cards with an outline and a faint background (**Accessibility** in Settings) |
 | `display.glow` | `true` | The coloured glow behind the page (**Accessibility** in Settings) |
-| `display.seasonal` | `true` | Seasonal Secrets, in the seasons' themes (**Accessibility** in Settings) |
+| `display.seasonal` | `true` | Seasonal Secrets, in the seasons' themes (**Appearance** in Settings) |
 | `display.colours` | `"standard"` | Store colours: `"standard"`, `"colourblind"` or `"custom"` (**Store colours** in Settings) |
 | `display.theme` | `"hoard"` | The theme: `hoard`, `dragonfire`, `frost`, `geode`, `moss`, `synthwave`, `neon`, `redline`, `sakura`, `midnight`, `contrast`, `spring`, `summer`, `spooky` (Fall Hoard, and Spooky Hoard in October) or `winter` (**Appearance** in Settings) |
 | `display.mode` | `"system"` | `"system"` (match your computer), `"light"` or `"dark"` (**Appearance** in Settings) |

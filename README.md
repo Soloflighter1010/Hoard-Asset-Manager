@@ -161,7 +161,7 @@ your library list and downloads folder: choose the folder you ran 1.x from.
   go. Progress shows as it works, and **Stop** pauses it safely.
 - **Stores** (top right): sign in to each store once, in a browser window that opens for it. **Refresh**
   reads what you've bought. **Download** keeps local copies of everything new from that store, and
-  **Download everything new** does all of them.
+  **Download new** does all of them.
 - **Import pages** (in **Stores**) reads library pages you saved from your usual browser instead
   (Ctrl+S, "Webpage, Single File"): choose any number at once, a whole folder of them, or drop them on the
   window. Handy when a store blocks the refresh, or you'd rather not sign in there.

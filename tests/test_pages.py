@@ -316,8 +316,8 @@ class AccessKey(IsolatedTestCase):
         self.addCleanup(st.change, "archived", {rusk}, False)
         goto(page, f"{self.srv.url}downloads")
         page.locator("#views [data-view='archive']").wait_for()
-        self.assertEqual(page.locator("#views [data-view]").all_inner_texts(), ["Downloads\n0", "Asset updates\n0", "Archive\n1", "Disk space\n3 bytes"],
-                         "Disk space counts what's archived too: it's still on disk")
+        self.assertEqual(page.locator("#views [data-view]").all_inner_texts(), ["Downloads\n0", "Asset updates", "Archive\n1", "Disk space\n3 bytes"],
+                         "Disk space counts what's archived too: it's still on disk; Asset updates has no count until checked")
         self.assertEqual(page.locator("#grid .slot").count(), 0, "not among the other downloads")
         self.assertEqual(page.locator("#creators li").count(), 0, "nor counted under its creator here")
         self.assertIn("1 thing, ", page.locator("#totals").inner_text())
@@ -508,6 +508,25 @@ class AccessKey(IsolatedTestCase):
                 page.wait_for_timeout(100)
         self.assertEqual([(t, s) for t, s, _k in started], [("quick-refresh", ["booth"])])
         self.assertEqual(refused, [])
+
+    def test_one_name_for_each_action(self):
+        """UI-10: Stores says in one line what its buttons do, its download for every store has the name Downloads
+        gives it (Download new), and the setup assistant's last step names Sync, the main button."""
+        page, refused = self.open(self.srv.entry_url())
+        page.get_by_text("Rusk").first.wait_for()
+        menu(page, "#storesBtn")
+        self.assertIn("Refresh reads what you own. Quick refresh reads only what's new. Download fetches files.",
+                      page.locator("#stores").inner_text())
+        self.assertEqual(page.locator("#downloadAll").inner_text(), "Download new")
+        self.assertNotIn("Download everything new", page.locator("#stores").inner_text())
+        page.keyboard.press("Escape")
+        page.evaluate("openSetup().then(() => { SETUP.step = setupSteps().indexOf('done'); renderSetup(); })")
+        page.locator("#setupTitle", has_text="Hoard's ready").wait_for()
+        said = page.locator("#setupBody").inner_text()
+        self.assertIn("choose Sync to read your stores and download what's new", said)
+        self.assertNotIn("Download everything new", said)
+        self.assertEqual(refused, [])
+        page.close()
         page.close()
 
     def test_building_an_apprise_address(self):
@@ -2427,6 +2446,25 @@ class HighlightsAndAccessibility(IsolatedTestCase):
         setInterval(() => { const e = document.getElementById("splash");
                             if (e) window.__splash = Math.max(window.__splash, +getComputedStyle(e).opacity); }, 25);"""
 
+    def test_counts_and_times_read_naturally(self):
+        """One thing from one store isn't "1 things from 1 stores.", one owned twice isn't "1 are owned", and a time left
+        just under an hour or two is "1 h 0 min" or "2 h 0 min", never "60 min" or "1 h 60 min"."""
+        page = self.open()
+        totals = page.locator("#totals")
+        self.assertEqual(page.evaluate("[59, 100, 3569, 3590, 7170, 5460].map(timeLeft)"),
+                         ["59 s", "2 min", "59 min", "1 h 0 min", "2 h 0 min", "1 h 31 min"])
+        page.evaluate("""() => { const L = APP.views.library;
+            L.DATA.stores = { booth: { count: 2 }, gumroad: { count: 1 } }; L.render(); }""")
+        self.assertEqual(totals.inner_text(), "3 things from 2 stores. 2 are owned on more than one store.")
+        page.evaluate("""() => { const L = APP.views.library;
+            L.DATA.stores = { booth: { count: 1 } };
+            L.DATA.items = L.DATA.items.filter(a => a.name === "Mochi" || a.store === "gumroad"); L.render(); }""")
+        self.assertEqual(totals.inner_text(), "2 things from 1 store. 1 is owned on more than one store.")
+        page.evaluate("""() => { const L = APP.views.library;
+            L.DATA.items = L.DATA.items.filter(a => a.name === "Mochi"); L.render(); }""")
+        self.assertEqual(totals.inner_text(), "1 thing from 1 store.")
+        page.close()
+
     def test_the_splash_screen(self):
         """Issue #50: the logo shows while the window's first page reads your library, for at least a moment, then
         goes; later pages only show it when reading takes a while; and it goes even when reading fails."""
@@ -2769,8 +2807,8 @@ class SetupAssistant(IsolatedTestCase):
 
 
     def test_the_first_time_it_goes_through_to_the_end(self):
-        """Issue #21: the first time Hoard starts, the assistant can't be skipped or closed; a step that isn't done
-        holds you there (no browser, no store picked), and going on without a sign-in asks first."""
+        """Issue #21: the first time Hoard starts, the assistant can't be skipped or closed, and going on from a step
+        that isn't done (no browser, no store picked, no sign-in) asks first, so nobody is kept out of Hoard."""
         from hoard import setup
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
@@ -2803,20 +2841,27 @@ class SetupAssistant(IsolatedTestCase):
             page.locator("#setupTitle", has_text="Welcome to Hoard").wait_for()
             page.click("#setupNext")   # welcome
             page.locator("#setupTitle", has_text="The browser Hoard signs in with").wait_for()
-            page.click("#setupNext")
-            page.get_by_text("Install Hoard's browser first").wait_for()
+            page.click("#setupNext")   # no browser: asked, and "no" stays on the step
+            page.locator("#askDialog[open]").wait_for()
+            self.assertIn("browser isn't installed", page.locator("#askText").inner_text())
+            self.assertIn("Set up Hoard again", page.locator("#askText").inner_text(), "and where to do it later")
+            page.keyboard.press("Escape")
+            page.wait_for_timeout(300)
             self.assertIn("browser", page.locator("#setupTitle").inner_text(), "held on the step")
-            ready["value"] = True
-            page.evaluate("setupStatus()")
-            page.click("#setupNext")   # browser, now ready
+            page.click("#setupNext")
+            page.click("#askDialog[open] button[value=yes]")   # "yes" goes on without it (an install that failed)
             page.locator("#setupTitle", has_text="Which stores").wait_for()   # (no step for Hoard 1.x any more: #339)
             boxes = page.locator("#setupBody [data-pick]").all()
             self.assertFalse(any(b.is_checked() for b in boxes), "the first time, nothing you haven't used is ticked")
             page.check('#setupBody [data-pick="payhip"]')   # a choice made, then changed
             for box in boxes:
                 box.uncheck()
-            page.click("#setupNext")
-            page.get_by_text("Pick at least one store").wait_for()
+            page.click("#setupNext")   # no store: asked too, and "no" stays
+            page.locator("#askDialog[open]").wait_for()
+            self.assertIn("haven't picked a store", page.locator("#askText").inner_text())
+            page.keyboard.press("Escape")
+            page.wait_for_timeout(300)
+            self.assertIn("Which stores", page.locator("#setupTitle").inner_text())
             page.check('#setupBody [data-pick="gumroad"]')
             page.click("#setupNext")
             page.locator("#setupTitle", has_text="Sign in to your stores").wait_for()
@@ -3244,6 +3289,21 @@ class WindowsTabsAndTasks(IsolatedTestCase):
             self.assertEqual(page.locator("#storeRows [data-login='gumroad']").count(), 1)
             self.assertGreater(page.locator("#stores").bounding_box()["width"], 800, "the panel uses the room it has")
             page.close()
+
+    def test_stores_from_the_menu_on_downloads(self):
+        """The first-time tester: Menu > Stores did nothing on the Downloads page (its button answered in the Library
+        only). It opens Stores there too, with each store's row."""
+        page = self.open()
+        page.click('.apptabs a[href="/downloads"]')
+        page.wait_for_function("() => APP.active === 'downloads'")
+        menu(page, "#storesBtn")
+        page.locator("#stores:not([hidden])").wait_for(timeout=5000)
+        self.assertGreater(page.locator("#storeRows .store-row").count(), 0)
+        self.assertEqual(page.locator("#storesBtn").get_attribute("aria-expanded"), "true")
+        page.keyboard.press("Escape")
+        page.locator("#stores").wait_for(state="hidden", timeout=5000)
+        self.assertEqual(self.errors, [])
+        page.close()
 
     def test_the_keyboard_goes_into_the_panel(self):
         """Opening a panel left the keyboard on the button behind it, so Tab wandered through the dimmed page. Now
@@ -4059,7 +4119,7 @@ class WindowsTabsAndTasks(IsolatedTestCase):
             ids = rows.evaluate_all("l => l.map(r => r.dataset.placeRow)")
             for pid in ("downloads", "edits", "data", "logs", "backups", "reports", "signins"):
                 self.assertIn(pid, ids)
-            self.assertIn("Where downloaded files are saved.", rows.first.inner_text())
+            self.assertIn("Where downloaded files are saved, as the stores sent them.", rows.first.inner_text())
             self.assertIn(self.tmp.name, rows.first.inner_text())
             # Hoard's own: made as it opens
             shutil.rmtree(logs_dir(), ignore_errors=True)
@@ -4285,6 +4345,31 @@ class WindowsTabsAndTasks(IsolatedTestCase):
             gate.set()
             page.get_by_text("Nothing is running.").wait_for(timeout=15000)
             page.close()
+
+    def test_progress_carries_on_after_a_status_read_fails(self):
+        """A status read that fails now and then (Hoard busy or restarting, the computer waking) doesn't stop the
+        progress for good: it's read again the next second, and carries on. Only several failing in a row stop it."""
+        page = self.open()
+        stores = page.evaluate("APP.views.library.DATA.stores")
+        failing = {"left": 2}
+
+        def status(route):   # two that fail, then a task running
+            if failing["left"]:
+                failing["left"] -= 1
+                route.abort()
+                return
+            route.fulfill(content_type="application/json",
+                          body=json.dumps({"job": {"running": True, "message": "Reading Booth"}, "stores": stores}))
+        page.route("**/api/status", status)
+        page.evaluate("APP.views.library.startPolling()")
+        page.locator("#job", has_text="Reading Booth").wait_for(timeout=10000)
+        self.assertEqual(failing["left"], 0)
+        self.assertTrue(page.evaluate("APP.views.library.polling !== null"), "still following it")
+        page.unroute("**/api/status")
+        page.route("**/api/status", lambda route: route.abort())   # now every one fails: it stops, after a few
+        page.wait_for_function("() => APP.views.library.polling === null", timeout=15000)
+        self.assertTrue(page.locator("#job").is_hidden())
+        page.close()
 
     def test_a_file_downloading_shows_its_progress_speed_and_time_left(self):
         from unittest import mock
