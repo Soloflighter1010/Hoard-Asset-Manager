@@ -321,16 +321,18 @@
           <h3>Windows</h3>
           <p>Windows 10 or 11. Installs for you only, with no administrator prompt, and updates itself.</p>
           <a class="button primary" data-file="-windows-setup.exe" href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases/latest">Download the installer</a>
-          <p class="small">Code-signed. Windows may still say it "protected your PC" while Hoard earns Microsoft's trust:
-            choose <strong>More info</strong> (the publisher shows as Hoard's maintainer), then <strong>Run anyway</strong>.</p>
+          <p class="small">Windows may say it "protected your PC": it says that about any new app, and it doesn't mean
+            anything was found. Choose <strong>More info</strong>, check the publisher is Hoard's maintainer (Hoard is
+            code-signed), then <strong>Run anyway</strong>. <a href="docs/Installing-Hoard.html#if-windows-says-it-protected-your-pc">More about this warning</a></p>
         </article>
         <article data-os="mac">
           <h3>macOS</h3>
           <p>macOS 11 or newer. A disk image for your Mac's chip: open it and drag Hoard to Applications.</p>
           <a class="button primary" data-file="-macos-apple-silicon.dmg" href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases/latest">Apple Silicon (M1 and newer)</a>
           <a class="button" data-file="-macos-intel.dmg" href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases/latest">Intel</a>
-          <p class="small">It isn't signed by Apple yet: open it, choose <strong>Done</strong>, then <strong>System
-            Settings › Privacy &amp; Security › Open Anyway</strong>.</p>
+          <p class="small">The first time, macOS says it can't check Hoard, as it does for any app Apple hasn't
+            signed; it doesn't mean anything was found. Choose <strong>Done</strong>, then <strong>System Settings ›
+            Privacy &amp; Security › Open Anyway</strong>. <a href="docs/Installing-Hoard.html#if-macos-says-hoard-cant-be-opened">More about this warning</a></p>
         </article>
         <article data-os="linux">
           <h3>Linux</h3>
@@ -380,7 +382,7 @@
     <nav class="foot-links" aria-label="About Hoard">
       <a href="docs/">Docs</a>
       <a href="how-it-works.html">How it works</a>
-      <a href="docs/Hoard-and-Other-Tools.html">Hoard and other tools</a>
+      <a href="docs/Hoard-and-Other-Tools.html">Hoard compared with other tools</a>
       <a href="changelog.html">What's new</a>
       <a href="testers.html">Thanks to testers</a>
       <a href="credits.html">Picture credits</a>

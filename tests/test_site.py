@@ -476,7 +476,8 @@ class TheOtherPages(IsolatedTestCase):
             self.assertIn(f'<html lang="{lang}">', page)
             self.assertIn(f"<title>{settings_title} · {title}</title>", page)
             self.assertIn(f'<a href="Settings.html" aria-current="page">{settings_title}</a>', page)
-            self.assertIn('<a href="../Development.html">Development</a>', page, "the English page, where there's no translation")
+            self.assertIn('<a href="../Development.html">Development</a>', (site / "docs" / lang / "index.html").read_text("utf-8"),
+                          "the English page, where there's no translation")
             self.assertIn('<p class="docs-langs"><a href="../Settings.html" lang="en" hreflang="en">English</a> · ', page)
             self.assertIn(f'<b lang="{lang}">', page)
             self.assertIn(f'<link rel="alternate" hreflang="{lang}" href="https://hoard.furryup.link/docs/{lang}/Settings.html">', page)
@@ -486,6 +487,49 @@ class TheOtherPages(IsolatedTestCase):
             self.assertIn(f"{home}", (site / "docs" / lang / "index.html").read_text("utf-8"))
             index = json.loads((site / "docs" / lang / "search.json").read_text("utf-8"))
             self.assertTrue(any(s["page"] == "Stores.html" and s["anchor"] == "payhip" for s in index))
+
+    def test_the_docs_sidebar_is_for_people_using_hoard(self):
+        """The pages for working on Hoard itself (Development, Releasing) aren't in the sidebar of every page someone
+        using Hoard reads: Home links them, and on their own pages the sidebar shows them."""
+        site = built_site()
+        for lang in ("", "ja/", "ko/"):
+            stores = (site / "docs" / f"{lang}Stores.html").read_text("utf-8")
+            side = re.search(r'<nav aria-label="[^"]*">(.*?)</nav>', stores, re.S).group(1)
+            self.assertNotIn("Development.html", side, lang)
+            self.assertNotIn("Releasing.html", side, lang)
+            self.assertIn("Development.html", (site / "docs" / f"{lang}index.html").read_text("utf-8"), f"{lang}: Home links it")
+        development = (site / "docs" / "Development.html").read_text("utf-8")
+        self.assertIn("<h2>Working on Hoard</h2>", development)
+        self.assertIn('<a href="Development.html" aria-current="page">Development</a>', development)
+
+    def test_each_docs_page_describes_itself_in_whole_sentences(self):
+        """A page's description (in search results and link previews) is its opening sentences, never one cut part
+        way through ("...up to date when creators")."""
+        site = built_site()
+        home = (site / "docs" / "index.html").read_text("utf-8")
+        self.assertIn('<meta name="description" content="Hoard brings your Booth, Gumroad, Payhip and itch.io purchases, '
+                      'and what you add by hand, into one library you can search, filter and tag.">', home)
+        for page in sorted((site / "docs").rglob("*.html")):
+            said = re.search(r'<meta name="description" content="([^"]*)">', page.read_text("utf-8")).group(1)
+            self.assertLessEqual(len(said), 200, page.name)
+            self.assertRegex(said, r"[.!?。！？…:)]$", f"{page.relative_to(site)}: {said}")
+        self.assertEqual(docs.describe("One. Two."), "One. Two.")
+        self.assertEqual(docs.describe("A first sentence. " + "word " * 60), "A first sentence.")
+        self.assertEqual(docs.describe("word " * 60, limit=20), "word word word word…")
+        self.assertEqual(docs.describe("Its releases on GitHub , or here."), "Its releases on GitHub, or here.")
+
+    def test_the_comparison_has_one_name(self):
+        """The page comparing Hoard with the Creator Companion, ALCOM and KonoAsset goes by one name: its title, the
+        footer's link and the sidebar say the same, and the bar's tab, Compare, is short for it."""
+        site = built_site()
+        page = (site / "docs" / "Hoard-and-Other-Tools.html").read_text("utf-8")
+        title = re.search(r"<h1>([^<]+)</h1>", page).group(1)
+        self.assertEqual(title, "Hoard compared with other tools")
+        self.assertIn((site_chrome.COMPARE, title), site_chrome.FOOT_LINKS)
+        self.assertIn((site_chrome.COMPARE, "Compare"), site_chrome.TABS)
+        for name in every_page(site):
+            text = (site / name).read_text("utf-8")
+            self.assertNotIn(">Hoard and other tools<", text, name)
 
     def test_a_broken_link_stops_the_docs(self):
         with tempfile.TemporaryDirectory() as tmp:
