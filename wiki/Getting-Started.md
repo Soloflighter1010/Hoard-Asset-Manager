@@ -38,7 +38,8 @@ shows around it for a moment instead).
    window. You can sign in to the next store, or go on, straight away: what you own is read when you choose
    **Finish** (5.2.0). If Hoard is busy with something else, the window opens when that's done (see **Tasks**).
 9. **Where should downloads go?** A `Hoard` folder in your Documents unless you choose another. Pick a drive
-   with room to spare: VRChat assets add up.
+   with room to spare: VRChat assets add up. Hoard keeps the files there as the stores sent them, so don't change
+   them there: to change one, make an editable copy (see [Downloads](Downloads#changing-a-download-make-an-editable-copy)).
 10. **What will you use Hoard for?** (5.2.0) A preset chooses the parts of Hoard for you, saying what each turns on:
    **Avatar creator** (sets and wishlists, with prices, and Projects), **World creator** (Local, sets and Projects),
    **Just my library** (your library and downloads, with notifications) or **Everything**. Or turn each part on or

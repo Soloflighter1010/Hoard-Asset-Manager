@@ -381,7 +381,6 @@
  "Move here": "여기로 옮기기",
  "Open folder": "폴더 열기",
  "Make an editable copy": "편집용 사본 만들기",
- "Want to change a texture or another file? Make an editable copy and change that instead. Hoard checks the files here and puts back any that were changed.": "텍스처 같은 파일을 바꾸고 싶나요? 편집용 사본을 만들어 그쪽을 바꾸세요. Hoard는 여기 있는 파일을 확인하고, 바뀐 파일은 원래대로 되돌려요.",
  "Check for updates": "업데이트 확인",
  "Checks {0} for this product, without downloading anything.": "이 상품만 {0}에서 확인해요. 아무것도 다운로드하지 않아요.",
  "Files": "파일",
@@ -1989,7 +1988,6 @@
  "Comes from": "출처",
  "{0} more": "외 {0}개",
  "Hoard's folders": "Hoard의 폴더",
- "Where downloaded files are saved.": "다운로드한 파일을 저장하는 곳이에요.",
  "A library folder on another drive.": "다른 드라이브에 있는 라이브러리 폴더예요.",
  "Editable copies": "편집용 사본",
  "Editable copies of downloads, and what Look inside takes out (in Extracted).": "다운로드의 편집용 사본과, 내용 보기로 꺼낸 것(Extracted 안)이에요.",
@@ -3178,5 +3176,8 @@
  "Try again": "다시 해 보기",
  "Follows your computer's language. Now: {0}": "컴퓨터의 언어를 따라요. 지금: {0}",
  "If Hoard's browser won't start, Linux may be missing libraries it needs, such as libnss3 and libgbm1: install them with your system's package manager. Or install Google Chrome, Microsoft Edge or Brave, whose packages bring them in, and choose it here instead.": "Hoard 브라우저가 시작되지 않으면 Linux에 필요한 라이브러리(libnss3, libgbm1 등)가 없는 걸 수도 있어요. 시스템의 패키지 관리자로 설치하세요. 또는 Google Chrome, Microsoft Edge, Brave 중 하나를 설치하면 그 패키지와 함께 라이브러리가 들어와요. 그러면 대신 여기서 그 브라우저를 고르세요.",
- "If Hoard's browser won't start, Linux may be missing libraries it needs. To install them, run .venv/bin/python -m playwright install-deps chromium in Hoard's folder.": "Hoard 브라우저가 시작되지 않으면 Linux에 필요한 라이브러리가 없는 걸 수도 있어요. 설치하려면 Hoard 폴더에서 .venv/bin/python -m playwright install-deps chromium을 실행하세요."
+ "If Hoard's browser won't start, Linux may be missing libraries it needs. To install them, run .venv/bin/python -m playwright install-deps chromium in Hoard's folder.": "Hoard 브라우저가 시작되지 않으면 Linux에 필요한 라이브러리가 없는 걸 수도 있어요. 설치하려면 Hoard 폴더에서 .venv/bin/python -m playwright install-deps chromium을 실행하세요.",
+ "<0>Don't change the files here.</0> Hoard keeps them as the store sent them: a check finds a file that was changed, and a sync or the creator's update can replace it. To change a texture or anything else, choose <1>Make an editable copy</1> and change the copy instead. It's yours, and Hoard never replaces it.": "<0>여기 있는 파일은 바꾸지 마세요.</0> Hoard는 스토어에서 받은 그대로 둬요. 확인하면 바뀐 파일이 드러나고, 동기화나 제작자의 업데이트로 대체될 수 있어요. 텍스처 같은 것을 바꾸려면 <1>편집용 사본 만들기</1>를 골라 그 사본을 바꾸세요. 사본은 내 것이고, Hoard가 대체하지 않아요.",
+ "Where downloaded files are saved, as the stores sent them. To change one, make an editable copy (in its details in Downloads).": "다운로드한 파일을 스토어에서 받은 그대로 저장하는 곳이에요. 바꾸려면 편집용 사본을 만드세요(다운로드에서 그 상세 정보에서).",
+ "Hoard keeps the files there as the stores sent them, and can replace one that was changed. To change a texture or anything else, open the product in Downloads and choose <0>Make an editable copy</0>.": "Hoard는 거기 있는 파일을 스토어에서 받은 그대로 두고, 바뀐 파일을 대체할 수 있어요. 텍스처 같은 것을 바꾸려면 다운로드에서 상품을 열고 <0>편집용 사본 만들기</0>를 고르세요."
 }

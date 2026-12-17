@@ -294,6 +294,27 @@ class EditableCopies(IsolatedTestCase):
     told from a tampered one. An editable copy goes to a folder of its own that Hoard never checks or replaces;
     only files still as Hoard downloaded them are copied, so a changed one isn't passed on as the store's."""
 
+    def test_the_pages_warn_where_people_would_change_a_file(self):
+        """T-DL-1: a product's details in Downloads (beside Open folder), Settings' Downloads folder and the setup
+        assistant's folder step say plainly not to change the files there, and point to Make an editable copy. The
+        details said "puts back any that were changed" in small print, which nobody took for a warning."""
+        web = REPO / "hoard" / "web"
+        details = (web / "downloads.js").read_text("utf-8")
+        self.assertFalse("puts back any that were changed" in details, "the old small print is gone")
+        warning = re.search(r'<p class="edit-warn">(.*?)</p>', details, re.S)
+        self.assertIsNotNone(warning, "a warning of its own, not the faint small print")
+        self.assertIn("Don't change the files here.", warning.group(1))
+        self.assertIn("<b>Make an editable copy</b>", warning.group(1))
+        self.assertIn(".detail .edit-warn", (web / "downloads.html").read_text("utf-8"))
+        self.assertIn("To change one, make an editable copy", (web / "shared.js").read_text("utf-8"))
+        self.assertIn("choose <strong>Make an editable copy</strong>", (web / "library.js").read_text("utf-8"))
+        key = re.sub(r"\s+", " ", re.sub(r"<(strong|b)>(.*?)</\1>", "", warning.group(1))).strip()
+        for lang in ("ja", "ko"):   # (translated as one sentence, its two marked parts in it)
+            catalog = json.loads((web / "i18n" / f"{lang}.json").read_text("utf-8"))
+            sentence = next((k for k in catalog if k.startswith("<0>Don't change the files here.</0>")), None)
+            self.assertIsNotNone(sentence, lang)
+            self.assertEqual(re.sub(r"\s+", " ", re.sub(r"<(\d)>(.*?)</\1>", "", sentence)).strip(), key, lang)
+
     def setUp(self):
         from hoard import tags
         self.base = Path(tempfile.mkdtemp())

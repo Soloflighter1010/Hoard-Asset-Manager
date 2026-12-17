@@ -1846,7 +1846,7 @@ function renderLibs(list) {   // every library folder, the downloads folder firs
 // Settings' Hoard's folders (hoard/places.py): every folder Hoard uses, what each is for, where it is, and Open. They're
 // opened by their name, never their path; Hoard's own are made when you open one that isn't there yet.
 const PLACES = {
-  downloads: ["Downloads folder", "Where downloaded files are saved."],
+  downloads: ["Downloads folder", "Where downloaded files are saved, as the stores sent them. To change one, make an editable copy (in its details in Downloads)."],
   library: ["", "A library folder on another drive."],
   edits: ["Editable copies", "Copies of downloads you can change, and the files Look inside takes out (in its Extracted folder)."],
   data: ["Hoard's own folder", "Your settings, library list, tags, sets, and what Hoard keeps track of."],
