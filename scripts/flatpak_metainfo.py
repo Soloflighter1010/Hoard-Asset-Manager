@@ -4,7 +4,7 @@
     python scripts/flatpak_metainfo.py --check                 # is the file well-formed, with one <releases>?
     python scripts/flatpak_metainfo.py --out PATH [--date D]   # the file, with __version__ added if it isn't listed
 
-The Flatpak's build (packaging/flatpak/io.github.soloflighter1010.Hoard.yml) runs it with --out, so a release
+The Flatpak's build (shell/flatpak/io.github.soloflighter1010.Hoard.yml) runs it with --out, so a release
 doesn't need the metainfo edited by hand, and the release workflow runs --check before building anything. A beta (3.0.0-beta.1) is listed as type="development". The release's
 summary is the first sentence of its CHANGELOG.md section. The file in the repository is never changed by this.
 """

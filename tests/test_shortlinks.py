@@ -10,6 +10,7 @@ import tempfile
 import time
 import unittest
 from tests.isolation import IsolatedTestCase
+from tests.installed import needs
 from pathlib import Path
 from unittest import mock
 
@@ -245,6 +246,7 @@ const key = b64(crypto.getRandomValues(new Uint8Array(16))), other = b64(crypto.
         self.assertEqual(csp.count("connect-src"), 1)
 
 
+@needs("playwright")
 class EndToEnd(IsolatedTestCase):
     """Share, Make a short link, open it in the viewer, update it, add it to Hoard, delete it: the page, Hoard and
     the Worker together."""

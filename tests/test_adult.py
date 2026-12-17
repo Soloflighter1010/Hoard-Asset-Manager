@@ -9,6 +9,7 @@ import unittest
 from pathlib import Path
 
 from tests.isolation import IsolatedTestCase
+from tests.installed import needs
 from hoard import adult, config, library, server, sets, storage, wishlists
 from hoard.marks import MarkStore
 from hoard.tags import TagStore, tag_key
@@ -529,6 +530,7 @@ class InHoard(IsolatedTestCase):
             browser.close()
 
 
+    @needs("playwright")
     def test_by_a_right_click(self):
         """Mark as 18+, or It isn't for adults, for the products chosen, from a right-click (or the bar's More menu):
         each offered when it would change one of them, both when some are for adults and some aren't."""

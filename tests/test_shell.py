@@ -360,7 +360,8 @@ class Updates(IsolatedTestCase):
         u.state["latest"] = updater.describe(r)
         with self.mock.patch.object(updater, "__version__", "5.2.0-beta.5"):
             self.assertTrue(u.view(True)["can_install"])
-            u.state["latest"] = updater.describe(_release("5.2.0-beta.6", ["Hoard-Setup-5.2.0-beta.6.exe", updater.SUMS_NAME]))
+            u.state["latest"] = updater.describe(_release("5.2.0-beta.6", ["Hoard-Setup-5.2.0-beta.6.exe",
+                                                                          "SHA256SUMS-windows.txt"]))
             self.assertFalse(u.view(True)["can_install"], "the old installer is never this build's")
         quit_ = threading.Event()
         with self.mock.patch.object(updater, "__version__", "5.2.0-beta.5"), \
@@ -369,7 +370,6 @@ class Updates(IsolatedTestCase):
             self.assertTrue(quit_.wait(5))
         self.assertEqual(window.asked, [(r["assets"][0]["browser_download_url"], "5.2.0-beta.6")])
         self.assertEqual(window.sent, [{"do": "install"}], "told to install it once Hoard has quit")
-        self.assertIsNone(u.pending, "nothing for Hoard itself to run")
         # a download that fails: said, and Hoard doesn't quit
         window = shell.SHELL = _Window(fails="the signature doesn't match")
         u = updater.Updates({"beta_updates": True})
@@ -480,11 +480,15 @@ class Packaging(IsolatedTestCase):
             top = dict(re.findall(r"^([a-z-]+): '?([^'\n]+?)'?$", text, re.M))
             args = re.findall(r"^  - (--\S+)", text.split("finish-args:", 1)[1].split("modules:", 1)[0], re.M)
             return top, args, text
-        old, old_args, _ = read("packaging/flatpak/io.github.soloflighter1010.Hoard.yml")
         new, new_args, text = read("shell/flatpak/io.github.soloflighter1010.Hoard.yml")
+        # (the old one's, from its manifest in the tag v5.2.0-beta.5, the last built that way; without its
+        # --env=PYWEBVIEW_GUI=gtk, for its window)
         self.assertEqual((new["app-id"], new["runtime"], new["runtime-version"], new["command"]),
-                         (old["app-id"], old["runtime"], old["runtime-version"], "hoard"))
-        self.assertEqual(new_args, [a for a in old_args if not a.startswith("--env=PYWEBVIEW")])
+                         ("io.github.soloflighter1010.Hoard", "org.gnome.Platform", "51", "hoard"))
+        self.assertEqual(new_args, ["--share=network", "--share=ipc", "--socket=wayland", "--socket=fallback-x11",
+                                    "--device=dri", "--talk-name=org.freedesktop.secrets", "--talk-name=org.kde.kwalletd5",
+                                    "--talk-name=org.kde.kwalletd6", "--talk-name=org.freedesktop.Notifications",
+                                    "--filesystem=home", "--filesystem=/media", "--filesystem=/run/media", "--filesystem=/mnt"])
         commands = text.split("build-commands:", 1)[1]
         self.assertIn("${FLATPAK_DEST}/bin/Hoard", commands)
         self.assertIn("${FLATPAK_DEST}/lib/Hoard", commands, "bin/../lib/Hoard: where the window finds its server")

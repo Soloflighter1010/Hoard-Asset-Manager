@@ -11,6 +11,7 @@ import sys
 import tempfile
 import unittest
 from tests.isolation import IsolatedTestCase
+from tests.installed import needs
 from unittest import mock
 from pathlib import Path
 
@@ -64,6 +65,7 @@ class Catalogs(IsolatedTestCase):
         for en in catalog("ja"):
             self.assertEqual(en, re.sub(r"\s+", " ", en).strip(), en)
 
+    @needs("acorn")
     def test_what_the_scripts_ask_for_is_translated(self):
         keys = script_keys()
         self.assertGreater(len(keys), 150)

@@ -1,21 +1,16 @@
-"""Updating Hoard: is there a newer release on GitHub, and, for the installed Windows app, getting and running it.
+"""Updating Hoard: is there a newer release on GitHub, and, in the apps, having the window install it.
 
 What it asks, and when: GitHub's list of Hoard's releases (api.github.com), when you choose Check for updates in
 Settings, and, while "Check for updates automatically" is on (it is unless you turn it off: config.py), when Hoard
 starts and once a day while it stays open. GitHub sees your IP address and "Hoard/<version>", as with any page you open there; nothing else is sent.
 
-Updating (only in the app installed with Hoard-Setup, on Windows): the new version's Hoard-Setup-<version>.exe is
-downloaded through egress (https to public addresses only, redirects checked one at a time) into updates/ in
-Hoard's app-data folder, and only kept when its SHA-256 matches both the one GitHub lists for the file and the
-release's SHA256SUMS-windows.txt. Hoard then quits cleanly (a download in progress resumes next time), runs it,
-and the installer opens the new Hoard when it's done. Your settings, library, sign-ins and downloads aren't
-touched: an update replaces only the program files.
-
-The Tauri and Nuitka build (hoard/shell.py) is updated by its window instead, with Tauri's updater: Hoard picks the
+The Tauri and Nuitka build (hoard/shell.py) is updated by its window, with Tauri's updater: Hoard picks the
 release as above, and the window downloads the file for this computer that the release's Hoard-update.json lists, keeps
 it only when it matches its signature (made with a key only the release workflow holds; its public half is built into
 the window), and installs it once Hoard has quit cleanly, then opens the new Hoard. Not in the Flatpak, which Flatpak
-itself updates.
+itself updates. Your settings, library, sign-ins and downloads aren't touched: an update replaces only the program
+files. (Hoard 5.1's own way, downloading Hoard-Setup-<version>.exe and running it, went with the PyInstaller build:
+tidy() still deletes what it left behind.)
 
 Everything else is told there's a newer version, with a link to it and which file to get (how_to_update): the
 Mac app its .pkg for this Mac's chip, the Flatpak its .flatpak bundle, a copy from the portable zip (no longer
@@ -25,10 +20,8 @@ from __future__ import annotations
 
 from . import storage
 
-import hashlib
 import json
 import re
-import subprocess
 import sys
 import threading
 import time
@@ -44,17 +37,12 @@ from .storage import read_document as read_json_file, write_document as write_fi
 REPO = "Soloflighter1010/Hoard-Asset-Manager"
 API = "https://api.github.com"
 RELEASES_PAGE = f"https://github.com/{REPO}/releases"
-SETUP_NAME = "Hoard-Setup-{}.exe"
-SUMS_NAME = "SHA256SUMS-windows.txt"
 # The Tauri and Nuitka build updates through its window (shell/src/main.rs: Tauri's updater): a release's manifest of
 # its files for each system and their signatures, checked against the key built into the window. Hoard chooses the
 # release (its channel, what's new); the window downloads, checks and installs it.
 UPDATE_NAME = "Hoard-update.json"
 DOWNLOADS = f"https://github.com/{REPO}/releases/download/"
-MAX_SETUP = 400 * 1024 * 1024
-MAX_SUMS = 64 * 1024
 DAY = 24 * 60 * 60
-INSTALLER_ARGS = ("/SILENT", "/SP-", "/NORESTART", "/RELAUNCH=1")   # see packaging/hoard.iss: RelaunchAfterUpdate
 # 5.2.0 beta 5 is the last Hoard built with PyInstaller (its window pywebview's). The versions after it are built with
 # Tauri and Nuitka, and install as a new app: their installer isn't this one's, so this Hoard never installs one of
 # them itself. It says to uninstall it first (your library, settings and sign-ins aren't the program's, and stay),
@@ -78,7 +66,7 @@ def _file_path() -> Path:
 
 
 def updates_dir() -> Path:
-    """Where an installer is downloaded and checked before it runs."""
+    """Where Hoard 5.1's own updater downloaded its installers (tidy() deletes what's left there)."""
     return data_dir() / "updates"
 
 
@@ -91,12 +79,10 @@ def installed_copy() -> bool:
 
 
 def can_update_itself() -> bool:
-    """Can this copy install an update itself? The Windows app Hoard-Setup installed; or the Tauri and Nuitka build,
-    when its window says it can (with the updates' key, and not the Flatpak, which Flatpak updates)."""
+    """Can this copy install an update itself? Only the Tauri and Nuitka build, when its window says it can (with the
+    updates' key, and not the Flatpak, which Flatpak updates)."""
     from . import shell
-    if shell.BUILD:
-        return bool(shell.SHELL and shell.SHELL.can_update)
-    return installed_copy()
+    return bool(shell.BUILD and shell.SHELL and shell.SHELL.can_update)
 
 
 def built_another_way(version: str) -> bool:
@@ -186,9 +172,6 @@ def describe(release: dict) -> dict:
     return {"version": version, "notes": str(release.get("body") or "")[:4000],
             "url": url if url.startswith(f"https://github.com/{REPO}/") else RELEASES_PAGE,
             "published": str(release.get("published_at") or "")[:40],
-            # (one built another way is never installed by this one: it's another app, uninstall this one first)
-            "has_installer": bool(_asset(release, SETUP_NAME.format(version)) and _asset(release, SUMS_NAME))
-                             and not built_another_way(version),
             # the Tauri and Nuitka build's update: its manifest, from Hoard's own releases only
             "update_url": _update_url(release)}
 
@@ -212,103 +195,9 @@ def fetch_latest(betas: bool = False) -> dict | None:
         raise RuntimeError("GitHub's answer wasn't the list of releases Hoard asked for") from None
 
 
-def parse_sums(text: str) -> dict[str, str]:
-    """SHA256SUMS lines ("<64 hex>  <name>") as {name: hash}."""
-    sums = {}
-    for line in text.splitlines():
-        m = re.fullmatch(r"([0-9a-fA-F]{64})\s+\*?(\S.*?)\s*", line.strip().lstrip("\ufeff"))
-        if m:
-            sums[m[2]] = m[1].lower()
-    return sums
-
-
-def sha256_of(path: Path) -> str:
-    """A file's SHA-256, read a megabyte at a time."""
-    h = hashlib.sha256()
-    with open(path, "rb") as fh:
-        for chunk in iter(lambda: fh.read(1 << 20), b""):
-            h.update(chunk)
-    return h.hexdigest()
-
-
-def expected_hash(release: dict, name: str, sums_text: str) -> str:
-    """The SHA-256 a release's file must have: the one in its SHA256SUMS file, and the one GitHub lists for the file
-    (when it does) must agree. Raises UpdateRefused when there's no hash, or they don't."""
-    from_sums = parse_sums(sums_text).get(name)
-    if not from_sums:
-        raise UpdateRefused(f"the release's {SUMS_NAME} doesn't list {name}, so it can't be checked")
-    digest = str((_asset(release, name) or {}).get("digest") or "")
-    if digest.startswith("sha256:") and digest[7:].lower() != from_sums:
-        raise UpdateRefused(f"GitHub and the release's {SUMS_NAME} disagree about {name}")
-    return from_sums
-
-
-def download_installer(release: dict, progress=lambda m: None) -> Path:
-    """Download a release's Hoard-Setup and check it (see the module's notes). Returns where it is. A file that
-    doesn't check out is deleted, never run."""
-    info = describe(release)
-    name = SETUP_NAME.format(info["version"])
-    setup, sums = _asset(release, name), _asset(release, SUMS_NAME)
-    if not setup or not sums:
-        raise UpdateRefused(f"Hoard {info['version']} has no Windows installer to update with")
-    size = setup.get("size")
-    if not isinstance(size, int) or not 0 < size <= MAX_SETUP:
-        raise UpdateRefused("the installer isn't a size Hoard expects")
-    sess = egress.session(f"Hoard/{__version__}")   # files come from GitHub's file hosts: nothing but the name
-    progress("Checking the release")
-    r = egress.get(sess, str(sums.get("browser_download_url") or ""), [], stay_on_sites=False, timeout=30)
-    r.raise_for_status()
-    if len(r.content) > MAX_SUMS:
-        raise UpdateRefused(f"the release's {SUMS_NAME} is too large")
-    want = expected_hash(release, name, r.content.decode("utf-8", "replace"))
-    folder = updates_dir()
-    folder.mkdir(parents=True, exist_ok=True)
-    dest = folder / name
-    progress(f"Downloading Hoard {info['version']}")
-    try:
-        egress.download(sess, str(setup.get("browser_download_url") or ""), dest, [], desc=name)
-        if dest.stat().st_size != size:
-            raise UpdateRefused("the installer isn't the size GitHub lists for it")
-        if sha256_of(dest) != want:
-            raise UpdateRefused("the installer doesn't match the release's checksum, so Hoard deleted it")
-    except BaseException:
-        dest.unlink(missing_ok=True)
-        dest.with_name(dest.name + ".part").unlink(missing_ok=True)
-        raise
-    write_file_safely(dest.with_name(dest.name + ".sha256"), want)
-    return dest
-
-
-def ready_installer(path: Path) -> bool:
-    """Is path a downloaded installer that still matches the checksum it was checked against?"""
-    try:
-        want = path.with_name(path.name + ".sha256").read_text("utf-8").strip()
-        return (path.parent == updates_dir() and path.is_file() and not path.is_symlink()
-                and re.fullmatch(r"[0-9a-f]{64}", want) is not None and sha256_of(path) == want)
-    except OSError:
-        return False
-
-
-def run_installer(path: Path) -> bool:
-    """Start a checked installer, on its own, after Hoard has stopped. It closes nothing of yours (Hoard has already
-    quit) and opens the new Hoard when it's finished. Returns whether it started."""
-    if not ready_installer(path):
-        print(f"Didn't run {path.name}: it no longer matches its checksum.")
-        return False
-    flags = 0
-    if sys.platform == "win32":
-        flags = subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP
-    try:
-        subprocess.Popen([str(path), *INSTALLER_ARGS], close_fds=True, creationflags=flags, cwd=str(path.parent))
-    except OSError as e:
-        print(f"Couldn't start the update ({e}). It's in {path.parent}: run it yourself.")
-        return False
-    print(f"Updating with {path.name}")
-    return True
-
-
 def tidy() -> None:
-    """Delete installers for this version or older: an update that finished leaves its installer behind."""
+    """Delete the installers Hoard 5.1's own updater downloaded, for this version or older: an update that finished
+    left its installer behind."""
     folder = updates_dir()
     if not folder.is_dir():
         return
@@ -338,7 +227,6 @@ class Updates:
         checked = float(checked) if isinstance(checked, (int, float)) else 0.0
         self.state = {"current": __version__, "checked": checked, "latest": latest, "busy": False, "message": "",
                       "error": ""}
-        self.pending: Path | None = None   # checked and waiting to run once Hoard has stopped
         self.on_available = None   # (version): a newer Hoard was found (issue #230)
         self._told = ""
         self.scheduler = None
@@ -351,7 +239,7 @@ class Updates:
             latest = None   # found while beta updates were on, and they've been turned off since
         available = bool(latest and newer(latest.get("version", "")))
         from . import shell
-        installable = latest and (latest.get("update_url") if shell.BUILD else latest.get("has_installer"))
+        installable = latest and shell.BUILD and latest.get("update_url")
         return {**self.state, "latest": latest, "available": available, "can_install": bool(can_install and available
                 and installable and not built_another_way(latest.get("version", ""))),
                 "auto": bool(self.cfg.get("check_for_updates")),
@@ -398,15 +286,15 @@ class Updates:
                            every=every)
 
     def start_install(self, on_ready) -> str | None:
-        """Download and check the newest release's installer in the background, then call on_ready() (which quits
-        Hoard, so it runs). Returns why it can't start, or None."""
+        """Have the window download and check the newest release's update in the background, then call on_ready()
+        (which quits Hoard, so the window installs it). Returns why it can't start, or None."""
         with self._lock:
             if self.state["busy"]:
                 return "Hoard is already getting the update."
             self.state.update(busy=True, message="Starting", error="")
 
         def run():
-            """Find the newest release, download and check its installer, then let Hoard close so it runs."""
+            """Find the newest release, have the window download and check it, then let Hoard close so it's installed."""
             try:
                 release = fetch_latest(bool(self.cfg.get("beta_updates")))
                 if not release or not newer(describe(release)["version"]):
@@ -415,15 +303,10 @@ class Updates:
                     raise UpdateRefused("Hoard is built a new way from this version: uninstall this one, then install it.")
                 self.state["latest"] = describe(release)
                 from . import shell
-                if shell.BUILD:   # (the window gets it, checks its signature and installs it once Hoard has quit)
-                    self._through_shell(shell.SHELL, self.state["latest"])
-                    self.state.update(message="Closing Hoard to update")
-                    shell.SHELL.send(do="install")
-                    on_ready()
-                    return
-                path = download_installer(release, lambda m: self.state.update(message=m))
-                self.pending = path
+                # (the window gets it, checks its signature and installs it once Hoard has quit)
+                self._through_shell(shell.SHELL if shell.BUILD else None, self.state["latest"])
                 self.state.update(message="Closing Hoard to update")
+                shell.SHELL.send(do="install")
                 on_ready()
             except Exception as e:
                 why = str(e) if isinstance(e, (UpdateRefused, egress.UnsafeRequest)) else f"{type(e).__name__}: {e}"
@@ -453,10 +336,4 @@ class Updates:
         window.get_update(latest["update_url"], version, progress)
 
 
-def finish(updates: "Updates | None") -> bool:
-    """After Hoard has stopped: run the installer that was downloaded, if there is one."""
-    path = getattr(updates, "pending", None)
-    return bool(path) and run_installer(path)
-
-
-__all__ = ["Updates", "finish", "tidy", "installed_copy", "newer", "pick_latest", "RELEASES_PAGE"]
+__all__ = ["Updates", "tidy", "installed_copy", "newer", "pick_latest", "RELEASES_PAGE"]

@@ -1,5 +1,5 @@
-"""Tests for Hoard updating itself: finding the newest release, checking the installer before it's run, and when
-Hoard asks GitHub at all.
+"""Tests for Hoard updating itself: finding the newest release, which copies can install it, and when Hoard asks
+GitHub at all.
 
 Run from the repository root:  python -m unittest discover -s tests -v
 """
@@ -166,25 +166,8 @@ class Versions(IsolatedTestCase):
         self.assertEqual(shown["version"], "3.1.0")
         self.assertEqual(shown["url"], updater.RELEASES_PAGE, "only links to Hoard's own releases")
         self.assertEqual(len(shown["notes"]), 4000)
-        self.assertFalse(shown["has_installer"])
-
-
-class Checksums(IsolatedTestCase):
-    def test_sums_file(self):
-        h = "ab" * 32
-        text = f"\ufeff{h.upper()}  Hoard-Setup-3.0.0.exe\r\n{'cd' * 32} *Hoard-3.0.0-windows.zip\nnot a line\n"
-        self.assertEqual(updater.parse_sums(text), {"Hoard-Setup-3.0.0.exe": h, "Hoard-3.0.0-windows.zip": "cd" * 32})
-
-    def test_both_hashes_must_agree(self):
-        h = "ab" * 32
-        r = release("v3.0.0", assets=[{"name": "Hoard-Setup-3.0.0.exe", "digest": f"sha256:{h}"}])
-        self.assertEqual(updater.expected_hash(r, "Hoard-Setup-3.0.0.exe", f"{h}  Hoard-Setup-3.0.0.exe"), h)
-        with self.assertRaises(updater.UpdateRefused):
-            updater.expected_hash(r, "Hoard-Setup-3.0.0.exe", f"{'cd' * 32}  Hoard-Setup-3.0.0.exe")
-        with self.assertRaises(updater.UpdateRefused):
-            updater.expected_hash(r, "Hoard-Setup-3.0.0.exe", f"{h}  Hoard-3.0.0-windows.zip")
-        no_digest = release("v3.0.0", assets=[{"name": "Hoard-Setup-3.0.0.exe"}])
-        self.assertEqual(updater.expected_hash(no_digest, "Hoard-Setup-3.0.0.exe", f"{h}  Hoard-Setup-3.0.0.exe"), h)
+        self.assertEqual(shown["update_url"], "", "no update for the window in it")
+        self.assertNotIn("has_installer", shown, "no Hoard-Setup to download: Hoard 5.1's way is gone")
 
 
 class Downloading(IsolatedTestCase):
@@ -210,37 +193,7 @@ class Downloading(IsolatedTestCase):
     def test_the_newest_release(self):
         latest = updater.fetch_latest()
         self.assertEqual(latest["tag_name"], f"v{NEXT}")
-        self.assertTrue(updater.describe(latest)["has_installer"])
         self.assertEqual({ua for _port, _path, ua in _GitHub.seen}, {f"Hoard/{__version__}"}, "only Hoard's name and version")
-
-    def test_a_checked_installer(self):
-        path = updater.download_installer(updater.fetch_latest())
-        self.assertEqual(path, updater.updates_dir() / SETUP)
-        self.assertEqual(path.read_bytes(), _GitHub.setup)
-        self.assertTrue(updater.ready_installer(path))
-        self.assertIn((_GitHub.files.server_port, f"/f/{SETUP}"), [(p, x) for p, x, _ua in _GitHub.seen], "followed the redirect")
-        path.write_bytes(b"MZ changed afterwards")
-        self.assertFalse(updater.ready_installer(path), "changed after it was checked: never run")
-
-    def test_a_wrong_installer_is_deleted(self):
-        for attr in ("sums_hash", "digest"):
-            with self.subTest(wrong=attr):
-                _GitHub.sums_hash = _GitHub.digest = None
-                setattr(_GitHub, attr, "ee" * 32)
-                with self.assertRaises(updater.UpdateRefused):
-                    updater.download_installer(updater.fetch_latest())
-                self.assertEqual(list(updater.updates_dir().glob("*")), [], "nothing left to run")
-
-    def test_the_file_must_be_the_size_github_says(self):
-        latest = updater.fetch_latest()
-        latest["assets"][0]["size"] += 1
-        with self.assertRaises(updater.UpdateRefused):
-            updater.download_installer(latest)
-        self.assertEqual(list(updater.updates_dir().glob("*.exe")), [])
-
-    def test_no_installer(self):
-        with self.assertRaises(updater.UpdateRefused):
-            updater.download_installer(release(f"v{NEXT}"))
 
     def test_only_https_to_public_addresses(self):
         egress._TEST_ORIGINS.clear()   # the stand-in is plain http on this computer: refused like anything else
@@ -248,7 +201,8 @@ class Downloading(IsolatedTestCase):
             updater.fetch_latest()
 
     def test_the_whole_update(self):
-        """Check, download, quit, and only then run the installer, with the arguments that reopen Hoard."""
+        """Check, then install: only a copy that can update itself (the Tauri and Nuitka build's window) installs, and
+        never in the middle of a job."""
         cfg = config.load_config()
         srv = server.AppServer(("127.0.0.1", 0), cfg, lan=False)
         quit_called = threading.Event()
@@ -267,41 +221,37 @@ class Downloading(IsolatedTestCase):
             self.assertEqual(status, 200)
             self.assertTrue(view["available"])
             self.assertEqual(view["latest"]["version"], NEXT)
-            self.assertFalse(view["can_install"], "not the installed app")
+            self.assertFalse(view["can_install"], "not a copy that can update itself")
             self.assertEqual(call("POST", "/api/update/install", {})[0], 409)
 
             srv.quit_app = quit_called.set
-            with mock.patch.object(updater, "installed_copy", lambda: True):
-                self.assertTrue(call("GET", "/api/update")[1]["can_install"])
+            with mock.patch.object(updater, "can_update_itself", lambda: True):
                 srv.jobs.state["running"] = True
-                self.assertEqual(call("POST", "/api/update/install", {})[0], 409, "not in the middle of a job")
+                status, said = call("POST", "/api/update/install", {})
+                self.assertEqual((status, said["error"][:8]), (409, "Wait for"), "not in the middle of a job")
                 srv.jobs.state["running"] = False
-                self.assertEqual(call("POST", "/api/update/install", {})[0], 202)
-                self.assertTrue(quit_called.wait(20), call("GET", "/api/update")[1])
-            self.assertEqual(srv.updates.pending, updater.updates_dir() / SETUP)
         finally:
             srv.shutdown()
             srv.server_close()
-        with mock.patch.object(updater.subprocess, "Popen") as popen:
-            self.assertTrue(updater.finish(srv.updates))
-        args = popen.call_args[0][0]
-        self.assertEqual(args[0], str(updater.updates_dir() / SETUP))
-        self.assertIn("/SILENT", args)
-        self.assertIn("/RELAUNCH=1", args)
-        self.assertFalse(updater.finish(None))
 
-    def test_a_failed_download_is_shown(self):
-        _GitHub.sums_hash = "ee" * 32
-        updates = updater.Updates(config.load_config())
-        called = threading.Event()
-        self.assertIsNone(updates.start_install(called.set))
-        for _ in range(100):
-            if not updates.state["busy"]:
-                break
-            time.sleep(0.1)
-        self.assertFalse(called.is_set(), "Hoard doesn't quit for an update it can't run")
-        self.assertIn("disagree", updates.state["error"])
-        self.assertIsNone(updates.pending)
+    def test_hoard_5_1s_installed_app_never_downloads_an_installer(self):
+        """The Windows app Hoard-Setup installed (the PyInstaller build) can't update itself any more: Hoard 5.1's
+        updater, which downloaded Hoard-Setup-<version>.exe and ran it, is gone, and every newer Hoard is built
+        another way. Asked anyway, it downloads nothing, and Hoard doesn't quit."""
+        with mock.patch.object(updater, "installed_copy", lambda: True), \
+                mock.patch.object(updater.sys, "frozen", True, create=True), mock.patch.object(updater.sys, "platform", "win32"):
+            self.assertFalse(updater.can_update_itself())
+            updates = updater.Updates(config.load_config())
+            called = threading.Event()
+            self.assertIsNone(updates.start_install(called.set))
+            for _ in range(100):
+                if not updates.state["busy"]:
+                    break
+                time.sleep(0.1)
+        self.assertFalse(called.is_set(), "Hoard doesn't quit for an update it can't install")
+        self.assertIn("can't update itself", updates.state["error"])
+        self.assertNotIn(f"/dl/{SETUP}", [x for _p, x, _ua in _GitHub.seen], "no installer downloaded")
+        self.assertFalse(updater.updates_dir().is_dir() and any(updater.updates_dir().iterdir()))
 
 
 class WhenHoardAsks(IsolatedTestCase):
@@ -374,10 +324,10 @@ class WhenHoardAsks(IsolatedTestCase):
         self.assertFalse(updater.built_another_way("5.2.0-beta.5"))
         self.assertTrue(updater.built_another_way("5.2.0-beta.6"))
         self.assertTrue(updater.built_another_way("5.2.0"))
-        r = release("v5.2.0-beta.6", prerelease=True, assets=[{"name": "Hoard-Setup-5.2.0-beta.6.exe"}, {"name": updater.SUMS_NAME}])
-        self.assertFalse(updater.describe(r)["has_installer"], "never this one's installer, whatever it's called")
+        r = release("v5.2.0-beta.6", prerelease=True, assets=[{"name": "Hoard-Setup-5.2.0-beta.6.exe"},
+                                                              {"name": "SHA256SUMS-windows.txt"}])
         u = updater.Updates({"beta_updates": True})
-        u.state["latest"] = {**updater.describe(r), "has_installer": True}   # (as one remembered from before)
+        u.state["latest"] = {**updater.describe(r), "has_installer": True}   # (as one remembered from Hoard 5.1)
         with mock.patch.object(updater, "__version__", "5.2.0-beta.5"), \
                 mock.patch.object(updater, "installed_copy", lambda: True), mock.patch.object(updater.sys, "frozen", True, create=True), \
                 mock.patch.object(updater.sys, "platform", "win32"):
@@ -409,14 +359,6 @@ class WhenHoardAsks(IsolatedTestCase):
 
     def test_only_the_installed_app_installs(self):
         self.assertFalse(updater.installed_copy(), "running from source")
-
-    def test_the_installer_reopens_hoard(self):
-        iss = (REPO / "packaging" / "hoard.iss").read_text("utf-8")
-        self.assertIn("Check: RelaunchAfterUpdate", iss)
-        self.assertIn("{param:RELAUNCH|0}", iss)
-        self.assertIn("/RELAUNCH=1", updater.INSTALLER_ARGS)
-        self.assertIn("/SILENT", updater.INSTALLER_ARGS)
-
 
 if __name__ == "__main__":
     unittest.main()

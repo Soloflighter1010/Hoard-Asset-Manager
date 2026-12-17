@@ -1,8 +1,7 @@
-"""Hoard for macOS (Hoard.app in a .pkg) and Linux (a Flatpak): their builds, locked dependencies, sandbox and
-release workflow. The builds themselves run in .github/workflows/check.yml (app-macos, flatpak)."""
+"""Hoard's apps (the Tauri window and its server, compiled by Nuitka): the Flatpak's sandbox, what each build carries,
+how each copy is told to update, and the release workflow. The builds themselves run in .github/workflows/check.yml."""
 from __future__ import annotations
 
-import json
 import os
 import re
 import struct
@@ -21,8 +20,8 @@ sys.path.insert(0, str(REPO / "scripts"))
 import hoard  # noqa: E402
 
 APP_ID = "io.github.soloflighter1010.Hoard"
-FLATPAK = REPO / "packaging" / "flatpak"
-MANIFEST = FLATPAK / f"{APP_ID}.yml"
+FLATPAK = REPO / "packaging" / "flatpak"   # (its desktop entry and metainfo)
+MANIFEST = REPO / "shell" / "flatpak" / f"{APP_ID}.yml"
 
 
 def pins(text: str) -> dict[str, str]:
@@ -47,58 +46,6 @@ class LockedDependencies(IsolatedTestCase):
         for name in ("pywebview", "pyinstaller"):
             self.assertEqual(mac[name], windows[name], f"{name}: the same on Windows and the Mac")
 
-    def test_the_flatpak(self):
-        lock = (REPO / "requirements-flatpak.txt").read_text("utf-8")
-        self.assertTrue(all("--hash=sha256:" in b for b in blocks(lock)))
-        flatpak, source = pins(lock), pins((REPO / "requirements.txt").read_text("utf-8"))
-        self.assertIn("pywebview", flatpak)
-        self.assertNotIn("pyinstaller", flatpak, "the Flatpak runs Hoard's code with the runtime's Python")
-        for name, version in source.items():
-            self.assertEqual(flatpak.get(name), version, f"{name}: the Flatpak and a source install use the same version")
-
-    def test_the_flatpaks_files_are_the_locked_ones(self):
-        """python3-deps.json (made by scripts/flatpak_deps.py) installs the locked packages, from files whose hash
-        is in the lock, on PyPI's file host: one file each, or a wheel for each Python the runtime may have."""
-        import flatpak_deps
-        locked = flatpak_deps.locked((REPO / "requirements-flatpak.txt").read_text("utf-8"))
-        module = json.loads((FLATPAK / "python3-deps.json").read_text("utf-8"))
-        norm = lambda n: re.sub(r"[-_.]+", "-", n).lower()  # noqa: E731
-        by_name: dict[str, list[dict]] = {}
-        for src in module["sources"]:
-            self.assertEqual(src["type"], "file")
-            self.assertTrue(src["url"].startswith("https://files.pythonhosted.org/"), src["url"])
-            filename = src["url"].rsplit("/", 1)[1]
-            by_name.setdefault(norm(re.split(r"-\d", filename, maxsplit=1)[0]), []).append(src)
-        self.assertEqual(set(by_name), {norm(n) for n in locked})
-        for name, (version, hashes) in locked.items():
-            for src in by_name[norm(name)]:
-                self.assertIn(src["sha256"], hashes, name)
-                self.assertIn(version, src["url"], name)
-        greenlet = [s["url"].rsplit("/", 1)[1] for s in by_name["greenlet"]]
-        self.assertEqual([flatpak_deps.python_of(f) for f in greenlet], list(flatpak_deps.PYTHONS),
-                         "compiled: one for each Python the runtime may have")
-        self.assertIn("--no-index", module["build-commands"][0], "installed from those files only")
-
-    def test_choosing_a_packages_file(self):
-        import flatpak_deps
-        rank = flatpak_deps.rank
-        self.assertEqual(rank("greenlet-3.5.6-cp312-cp312-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl"), 0)
-        self.assertEqual(rank("requests-2.34.2-py3-none-any.whl"), 1)
-        self.assertEqual(rank("proxy_tools-0.1.0.tar.gz"), 3)
-        self.assertEqual(rank("playwright-1.63.0-py3-none-manylinux1_x86_64.whl"), 0)
-        for usable in ("greenlet-3.5.6-cp313-cp313-manylinux_2_28_x86_64.whl",
-                       "greenlet-3.5.6-cp314-cp314-manylinux_2_28_x86_64.whl",
-                       "charset_normalizer-3.5.1-cp37-abi3-manylinux_2_28_x86_64.whl"):
-            self.assertEqual(rank(usable), 0, usable)
-        self.assertEqual(flatpak_deps.python_of("charset_normalizer-3.5.1-cp37-abi3-manylinux_2_28_x86_64.whl"), "abi3")
-        for unusable in ("greenlet-3.5.6-cp311-cp311-manylinux_2_28_x86_64.whl",
-                         "greenlet-3.5.6-cp314-cp314t-manylinux_2_28_x86_64.whl",
-                         "greenlet-3.5.6-cp312-cp312-manylinux_2_28_aarch64.whl",
-                         "greenlet-3.5.6-cp312-cp312-musllinux_1_2_x86_64.whl",
-                         "greenlet-3.5.6-cp312-cp312-win_amd64.whl",
-                         "greenlet-3.5.6-cp312-cp312-macosx_11_0_universal2.whl"):
-            self.assertIsNone(rank(unusable), unusable)
-
 
 class TheFlatpak(IsolatedTestCase):
 
@@ -120,9 +67,8 @@ class TheFlatpak(IsolatedTestCase):
                              f"{workflow} builds in the runtime's own container")
         self.assertIn("sdk: org.gnome.Sdk", m)
         self.assertIn("command: hoard", m)
-        self.assertIn("- python3-deps.json", m)
         self.assertIn("hoard self-test", m, "the build runs Hoard's self-test in the sandbox")
-        self.assertIn("gi.require_version('WebKit2', '4.1')", m, "and fails without the window's WebKitGTK")
+        self.assertIn("ldd ${FLATPAK_DEST}/bin/Hoard | grep 'not found'", m, "and fails without a library the window needs")
         self.assertRegex(m, r"type: dir\s+path: \.\./\.\.")
 
     def test_the_sandbox(self):
@@ -133,8 +79,7 @@ class TheFlatpak(IsolatedTestCase):
             "--share=network", "--share=ipc", "--socket=wayland", "--socket=fallback-x11", "--device=dri",
             "--talk-name=org.freedesktop.secrets", "--talk-name=org.kde.kwalletd5", "--talk-name=org.kde.kwalletd6",
             "--talk-name=org.freedesktop.Notifications",
-            "--filesystem=home", "--filesystem=/media", "--filesystem=/run/media", "--filesystem=/mnt",
-            "--env=PYWEBVIEW_GUI=gtk"})
+            "--filesystem=home", "--filesystem=/media", "--filesystem=/run/media", "--filesystem=/mnt"})
 
     def test_what_software_centres_show(self):
         desktop = (FLATPAK / f"{APP_ID}.desktop").read_text("utf-8")
@@ -158,11 +103,11 @@ class TheFlatpak(IsolatedTestCase):
             self.assertIn(f"hoard-{size}.png ${{FLATPAK_DEST}}/share/icons/hicolor/{size}x{size}/apps/{APP_ID}.png", self.manifest)
 
     def test_the_launcher(self):
-        sh = FLATPAK / "hoard.sh"
+        sh = MANIFEST.parent / "hoard.sh"
         self.assertTrue(os.access(sh, os.X_OK) or os.name == "nt")
         text = sh.read_text("utf-8")
-        self.assertIn('PYTHONPATH="/app/lib/hoard', text)
-        self.assertIn('exec python3 -m hoard "$@"', text)
+        self.assertIn("exec /app/bin/Hoard", text, "its window")
+        self.assertIn('exec /app/lib/Hoard/server/hoard-server "$@"', text, "or one of Hoard's commands")
 
     def test_the_flatpak_keeps_a_log(self):
         """Started from the desktop, what it prints goes nowhere you'd look: it writes its log, like the other apps."""
@@ -228,27 +173,6 @@ class Updating(IsolatedTestCase):
         self.assertIn("u.how", (REPO / "hoard" / "web" / "view-common.js").read_text("utf-8"), "Settings shows it")
 
 
-class TheMacApp(IsolatedTestCase):
-
-    def test_the_bundle(self):
-        spec = (REPO / "packaging" / "hoard.spec").read_text("utf-8")
-        self.assertIn(f'APP_ID = "{APP_ID}"', spec)
-        self.assertIn('BUNDLE(coll, name="Hoard.app"', spec)
-        self.assertIn('"LSMinimumSystemVersion": "11.0"', spec)
-        self.assertIn('"hoard.icns" if MAC else "hoard.ico"', spec)
-
-    def test_the_package(self):
-        script = (REPO / "scripts" / "build_macos_pkg.sh").read_text("utf-8")
-        self.assertIn(f"--identifier {APP_ID}", script)
-        self.assertIn('plutil -replace "$i.BundleIsRelocatable" -bool NO', script,
-                      "every bundle in it (Hoard.app, its Python.framework) installed where it says, never moved "
-                      "onto another copy such as python.org's Python")
-        self.assertIn('while plutil -extract "$i" xml1', script, "each of them")
-        self.assertIn('mkdir -p "$root/Applications"', script)
-        self.assertIn("Hoard-$version-macos-$chip.pkg", script)
-        self.assertTrue(os.access(REPO / "scripts" / "build_macos_pkg.sh", os.X_OK) or os.name == "nt")
-
-
 class Icons(IsolatedTestCase):
 
     def test_sizes(self):
@@ -287,33 +211,66 @@ class Workflows(IsolatedTestCase):
         self.assertIn("manifest-path: shell/flatpak/io.github.soloflighter1010.Hoard.yml", r)
         self.assertIn("Hoard-${TAG#v}-linux-x86_64.flatpak", r)
         self.assertIn("scripts/update_manifest.py update", r, "Hoard-update.json")
-        self.assertIn("needs: [release, build, build-linux, flatpak-release, update-manifest]", r, "scanned once every file is on it")
+        self.assertIn("needs: [release, build, build-linux, sign-windows-programs, bundle-windows, sign, flatpak-release, update-manifest]", r,
+                      "scanned once every file is on it")
 
     def test_windows_programs_are_signed_where_signing_is_set_up(self):
-        """The server's programs and libraries are signed before the window is built around them (issue #327),
-        Hoard.exe before the installer is made from it, the installer before its checksum, the updates' signature and
-        provenance, all only where Azure signing is set up (a fork builds unsigned), with no key or password stored:
-        Azure is signed in to with GitHub's OIDC token, in the release-signing environment, by Windows' build only."""
-        job = self.release.split("\n  build:\n", 1)[1].split("\n  # The Flatpak", 1)[0]
-        self.assertIn("environment: ${{ matrix.name == 'windows-x86_64' && 'release-signing' || '' }}", job)
-        self.assertIn("SIGN_WINDOWS: ${{ matrix.name == 'windows-x86_64' && vars.AZURE_SIGNING_ACCOUNT != '' }}", job)
-        self.assertIn("id-token: write", job)
-        steps = re.findall(r"- name: ([^\n]+)", job)
-        order = ["Sign in to Azure, to sign the programs", "List the server's programs and libraries that aren't signed yet",
-                 "Sign hoard-server.exe and its libraries", "Build the window (Hoard, with the server in its resources)",
-                 "Sign Hoard.exe", "Make the installer", "Sign the installer",
+        """The server's programs and libraries are signed before the window's installer is made around them (issue
+        #327), Hoard.exe too, the installer before its checksum, the updates' signature and provenance, all only where
+        Azure signing is set up (a fork builds unsigned), with no key or password stored: Azure is signed in to with
+        GitHub's OIDC token, in the release-signing environment, by Windows' signing jobs only."""
+        import yaml
+        jobs = yaml.safe_load(self.release)["jobs"]
+        programs, sign = jobs["sign-windows-programs"], jobs["sign"]
+        self.assertEqual(programs["environment"], "release-signing")
+        self.assertEqual(sign["environment"], "${{ matrix.name == 'windows-x86_64' && 'release-signing' || '' }}")
+        self.assertEqual(programs["env"]["SIGN_WINDOWS"], "${{ vars.AZURE_SIGNING_ACCOUNT != '' }}")
+        self.assertEqual(sign["env"]["SIGN_WINDOWS"], "${{ matrix.name == 'windows-x86_64' && vars.AZURE_SIGNING_ACCOUNT != '' }}")
+        self.assertEqual(programs["needs"], "build")
+        self.assertEqual(jobs["bundle-windows"]["needs"], "sign-windows-programs", "the installer made from signed programs")
+        self.assertEqual(sign["needs"], ["build", "build-linux", "bundle-windows"])
+        names = lambda job: [s.get("name") for s in job["steps"] if s.get("name")]
+        self.assertEqual([n for n in names(programs) if n.startswith(("Sign", "List"))],
+                         ["Sign in to Azure, to sign the programs", "List the server's programs and libraries that aren't signed yet",
+                          "Sign hoard-server.exe and its libraries", "Sign Hoard.exe"])
+        self.assertIn("Make the installer", names(jobs["bundle-windows"]))
+        order = ["Sign in to Azure, to sign the installer", "Sign the installer",
                  "Check every signature, as Windows sees it, and the setup's checksum after signing", "Sign the updates",
                  "Sign build provenance", "Add them to the release"]
-        self.assertEqual([s for s in steps if s in order], order)
-        for name in ("Sign in to Azure, to sign the programs", "List the server's programs and libraries that aren't signed yet",
-                     "Sign hoard-server.exe and its libraries", "Sign Hoard.exe", "Sign the installer",
-                     "Check every signature, as Windows sees it, and the setup's checksum after signing"):
-            step = job.split(f"- name: {name}", 1)[1].split("- name:", 1)[0]
-            self.assertIn("if: env.SIGN_WINDOWS == 'true'", step, name)
-        self.assertNotRegex(job, r"client-secret|AZURE_CLIENT_SECRET|password:", "OIDC only, no stored secret")
-        self.assertEqual(job.count("exclude-azure-cli-credential: false"), 3, "every signing uses the Azure sign-in")
-        self.assertIn('if ($sig.Status -ne "Valid")', job)
-        self.assertIn('if ($sig.Status -eq "NotSigned")', job, "none of the server's libraries left unsigned")
+        self.assertEqual([n for n in names(sign) if n in order], order)
+        for job in (programs, sign):
+            for step in job["steps"]:
+                if "azure" in str(step.get("uses", "")) or str(step.get("name", "")).startswith("Check every signature"):
+                    self.assertEqual(step.get("if"), "env.SIGN_WINDOWS == 'true'", step.get("name") or step["uses"])
+        text = self.release.split("\n  sign-windows-programs:\n", 1)[1].split("\n  # The Flatpak", 1)[0]
+        self.assertNotRegex(text, r"client-secret|AZURE_CLIENT_SECRET|password:", "OIDC only, no stored secret")
+        self.assertEqual(text.count("exclude-azure-cli-credential: false"), 3, "every signing uses the Azure sign-in")
+        self.assertIn('if ($sig.Status -ne "Valid")', text)
+        self.assertIn('if ($sig.Status -eq "NotSigned")', text, "none of the server's libraries left unsigned")
+
+    def test_the_builds_have_no_way_to_sign(self):
+        """The jobs that run every build tool, crate and package (Nuitka, npm, Rust, Tauri's bundler) can't ask
+        for an OIDC token, sign in to Azure, see the updates' key or change the release; the jobs that can run no
+        build. Their files go between them as artifacts."""
+        import yaml
+        jobs = yaml.safe_load(self.release)["jobs"]
+        for name in ("build", "build-linux", "bundle-windows"):
+            with self.subTest(name):
+                job = jobs[name]
+                self.assertEqual(job["permissions"], {"contents": "read"})
+                self.assertNotIn("environment", job)
+                self.assertNotRegex(str(job), r"secrets\.|azure|AZURE|TAURI_SIGNING|attest|gh release")
+        for name in ("sign-windows-programs", "sign"):
+            with self.subTest(name):
+                runs = " ".join(str(s.get("run", "")) for s in jobs[name]["steps"])
+                for tool in ("pip ", "build_nuitka", "tauri build", "tauri bundle", "rustup", "cargo"):
+                    self.assertNotIn(tool, runs)
+                for step in jobs[name]["steps"]:
+                    if "uses" in step:
+                        self.assertRegex(step["uses"], r"^(actions/(checkout|download-artifact|upload-artifact|"
+                                                       r"attest-build-provenance)|azure/(login|artifact-signing-action))@")
+        self.assertIn("npm ci --ignore-scripts", " ".join(str(s.get("run", "")) for s in jobs["sign"]["steps"]),
+                      "only the Tauri CLI, from its lockfile, for its signer")
 
     def test_every_pull_request_builds_them(self):
         """Every push and pull request builds Hoard for each system as the release does, unsigned (nothing in it can
@@ -379,15 +336,21 @@ class EveryBuildHasHoardsFiles(IsolatedTestCase):
 
     def test_apprise_finds_its_services(self):
         """Issue #237: Apprise finds its services by listing the files in its plugins folder, so the apps ship them as
-        files, not only inside the app's archive (where it found none, and sent nothing)."""
-        spec = (REPO / "packaging" / "hoard.spec").read_text("utf-8")
-        self.assertIn('collect_data_files("apprise", include_py_files=True)', spec)
-        self.assertIn('collect_submodules("apprise")', spec)
+        files, not only compiled into the server (where it found none, and sent nothing)."""
+        import build_nuitka
+        self.assertIn("--include-package-data=apprise", build_nuitka.command())
+        main = (REPO / "scripts" / "build_nuitka.py").read_text("utf-8")
+        self.assertIn('for folder in ("plugins", "attachment", "config"):', main)
+        self.assertIn('dist / "apprise" / folder', main)
 
-    def test_the_windows_and_mac_apps(self):
-        spec = (REPO / "packaging" / "hoard.spec").read_text("utf-8")
-        # each (str(REPO / "hoard" / ...), ...) in its datas: a file, or a folder with everything in it
-        given = {"/".join(re.findall(r'"([^"]+)"', parts)) for parts in re.findall(r'\(str\(REPO((?: / "[^"]+")+)\),', spec)}
+    def test_the_apps(self):
+        """Every file Hoard reads is in the server the Tauri window starts: a folder of them, or the file itself."""
+        import build_nuitka
+        given = set()
+        for arg in build_nuitka.command():
+            m = re.fullmatch(r"--include-data-(?:dir|files)=(.+)=([^=]+)", arg)
+            if m:
+                given.add(Path(m[1]).resolve().relative_to(REPO).as_posix())
         for f in self.files():
             with self.subTest(f=f):
-                self.assertTrue(any(f == g or f.startswith(g + "/") for g in given), f"{f} isn't in packaging/hoard.spec")
+                self.assertTrue(any(f == g or f.startswith(g + "/") for g in given), f"{f} isn't in scripts/build_nuitka.py")
