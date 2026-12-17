@@ -71,10 +71,11 @@ a view's script stays there. The parts so far:
   (`ui/ProjectFolders.svelte`, issue #437), and the details beside the list, with the project's picture
   (`ui/ProjectPicture.svelte`), and a project's own page (`ui/ProjectPage.svelte`: its buttons, how it keeps itself up to
   date, its tabs and its Packages tab), Add packages, a project's tab or New project's page (`ui/ProjectAddList.svelte`), and its Source control tab
-  (`ui/ProjectGit.svelte`; From your library and the report, made of library tiles, are still drawn by `shared.js` into the page's `.pj-part`), Projects' tabs (`ui/ProjectTabs.svelte`), and
+  (`ui/ProjectGit.svelte`; From your library and the report, made of library tiles, are still drawn by `shared.js` into the page's `.pj-part`), Projects' tabs (`ui/ProjectTabs.svelte`), what's above the list and the projects opened with Hoard for Unity that
+  aren't on it (`ui/ProjectListTop.svelte`, `ui/ProjectUnlisted.svelte`), and
   Repositories, Unity and folders, Logs and Backups (`ui/ProjectRepos.svelte`, `ui/ProjectSettings.svelte`, `ui/ProjectLogs.svelte`, `ui/ProjectBackups.svelte`;
   the log's rows are still `shared.js`'s). `shared.js` draws the view around them with a placeholder for each and makes their
-  models (`pjList`, `pjDetail`); `projects.items`, `projects.sidebar`, `projects.detail`, `projects.page`, `projects.add`, `projects.git`, `projects.tabs` and `projects.screen(box, model, tr)` put them in
+  models (`pjList`, `pjDetail`); `projects.items`, `projects.sidebar`, `projects.detail`, `projects.page`, `projects.add`, `projects.git`, `projects.tabs`, `projects.top`, `projects.unlisted` and `projects.screen(box, model, tr)` put them in
   their places, letting go of the ones drawn before, and `projects.about(data, error)` gives the details what
   `/api/vpm/about` read without drawing the rest again (a tag being typed stays). They keep the ids, classes and data
   Projects' clicks, drags and Find read from them.

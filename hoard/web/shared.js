@@ -3789,13 +3789,15 @@ function drawProjects() {
   const tagBox = $("#pjTagInput"), tagFocused = !!tagBox && document.activeElement === tagBox;
   const picFocused = !!(document.activeElement && document.activeElement.matches("#projectsBody .pj-d-art"));   // (its picture: there again)
   const tagTyped = tagBox && (tagBox.value || tagFocused) ? [tagBox.value, tagFocused] : null;
-  PJ.items = null; PJ.side = null; PJ.detail = null; PJ.page = null; PJ.part = null; PJ.add = null; PJ.git = null; PJ.tabs = null; PJ.screen = null;
+  PJ.items = null; PJ.side = null; PJ.detail = null; PJ.page = null; PJ.part = null; PJ.add = null; PJ.git = null; PJ.tabs = null; PJ.screen = null; PJ.top = null; PJ.unlisted = null;
   body.innerHTML = (views[PJ.view] || pjList)();
   // the list's Svelte parts in their places (issue #444), before Find looks at them: the projects (and folders' tiles),
   // the folders' sidebar (issue #437), and a project's details
   HoardUI.projects.tabs(body, PJ.tabs, tr);   // (Projects' tabs, where a view drawn here has them)
   HoardUI.projects.screen(body, PJ.screen, tr);   // (Repositories, Unity and folders, Logs)
+  HoardUI.projects.top(body, PJ.top, tr);   // (above the list)
   HoardUI.projects.items(body, PJ.items, tr);
+  HoardUI.projects.unlisted(body, PJ.unlisted, tr);   // (under it: those opened with Hoard for Unity, not on it)
   HoardUI.projects.sidebar(body, PJ.side, tr);
   HoardUI.projects.detail(body, PJ.detail, tr);
   HoardUI.projects.page(body, PJ.page, tr);   // (a project's own page, and the tab it doesn't draw yet)
@@ -3839,19 +3841,12 @@ const pjBack = () => `<button class="linkish pj-back" data-pj="back">${esc(tr("�
 // Projects' list: favourites first, each with its kind, Unity, folder and tags, found by what's typed.
 function pjList() {
   const d = PJ.data, list = d.projects || [], tiles = UI.pj_layout === "tiles";
-  const top = pjTabs() + `<div class="pj-top"><input type="search" id="pjFind" placeholder="${esc(tr("Find a project"))}" aria-label="${esc(tr("Find a project"))}">` +
-    `<button class="primary sm" data-pj="new">${esc(tr("New project"))}</button>` +
-    `<button class="ghost sm" data-pj="add" title="${esc(tr("A project you have, or a folder of them to add at once"))}">${esc(tr("Add a project..."))}</button>` +
-    `<button class="ghost sm" data-pj="gitclone">${esc(tr("Get from a Git address..."))}</button>` +   // (issue #299)
-    `<span class="pj-layout" role="radiogroup" aria-label="${esc(tr("Show projects as"))}">` +
-    [["list", "List"], ["tiles", "Tiles"]].map(([v, label]) => `<button class="ghost sm" role="radio" data-pj="layout" data-v="${v}" ` +
-      `aria-checked="${(v === "tiles") === tiles}">${esc(tr(label))}</button>`).join("") + `</span></div>`;
+  // above it (ui/ProjectListTop.svelte, issue #444): its tabs, Find, its buttons, and the backups' drive low on space
   const bk = d.backups || {}, room = bk.room || {};
-  const note = (room.low && bk.old_count ? `<p class="pj-warn pj-low">${esc(tr(bk.old_count === 1
-      ? "The drive your project backups are on has {0} left, and {1} old backup takes {2}." : "The drive your project backups are on has {0} left, and {1} old backups take {2}.",
-      sizeText(room.free), bk.old_count, sizeText(bk.old_size)))} <button class="linkish" data-pj="backups">${esc(tr("Delete or move them"))}</button></p>` : "");
+  PJ.top = { tabs: pjTabsModel(), tiles, low: room.low && bk.old_count ? { free: sizeText(room.free), count: bk.old_count, size: sizeText(bk.old_size) } : null };
+  const top = `<span data-pj-top hidden></span>`;
   const others = pjUnlisted();
-  if (!list.length) return top + note + `<p class="none">${esc(tr("No projects yet. Make one with New project, or add one you have."))}</p>` + others;
+  if (!list.length) return top + `<p class="none">${esc(tr("No projects yet. Make one with New project, or add one you have."))}</p>` + others;
   const shown = pjOrganised(list), fav = shown.filter(p => p.favorite), rest = shown.filter(p => !p.favorite);
   const ordered = [...fav, ...rest];
   if (PJ.selected && !list.some(p => p.path === PJ.selected)) PJ.selected = null;   // (taken off the list since)
@@ -3873,7 +3868,7 @@ function pjList() {
     }) };
   const chosen = PJ.selected && list.find(p => p.path === PJ.selected), side = pjFolderBar(list);
   // (the folders in a sidebar at the list's left, issue #437)
-  return top + note + `<div class="pj-area${side ? " with-side" : ""}">${side}<div class="pj-pane">` +
+  return top + `<div class="pj-area${side ? " with-side" : ""}">${side}<div class="pj-pane">` +
     (shown.length ? "" : `<p class="none">${esc(tr("No projects here."))}</p>`) +
     `<div class="pj-split${chosen ? " with-detail" : ""}"><div class="pj-items"><span data-pj-items hidden></span></div>${chosen ? pjDetail(chosen) : ""}</div></div></div>` + others;
 }
@@ -4002,23 +3997,13 @@ async function pjRenameFolder(name) {
 // and their credits, with a button to list them
 const pjSame = (a, b) => String(a).replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase() === String(b).replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase();
 // Hoard for Unity's reports from projects that aren't in the list, to add.
-function pjUnlisted() {
+function pjUnlisted() {   // (drawn by ui/ProjectUnlisted.svelte, issue #444)
   const listedPaths = (PJ.data.projects || []).map(p => p.path);
   const rest = PJ.reports.filter(r => !listedPaths.some(p => pjSame(p, r.path)));
   if (!rest.length) return "";
-  return `<h4>${esc(tr("Opened in Unity with Hoard, not on the list"))}</h4>` +
-    (PJ.hiddenLeftOut ? `<p class="hint">${esc(tr("Hidden items are left out while your hidden library is locked."))}</p>` : "") +
-    `<ul class="pj-list">${rest.map(r => {
-      const used = r.assets.length, updates = r.assets.filter(a => a.update).length;
-      return `<li class="pj-row" data-report="${esc(r.id)}" data-path="${esc(r.path)}" data-hay="${esc(norm(r.name + " " + r.path))}">` +
-        `<span class="pj-main"><b translate="no">${esc(r.name)}</b><span class="meta" translate="no">${esc(r.path)}</span></span>` +
-        `<span class="pj-what">${esc(tr(used === 1 ? "{0} asset from Hoard" : "{0} assets from Hoard", used))}` +
-        `${updates ? ` · ${esc(tr(updates === 1 ? "{0} with an update" : "{0} with updates", updates))}` : ""}` +
-        `${r.updated ? ` · ${esc(tr("opened {0}", ago(r.updated)))}` : ""}</span>` +
-        `<span class="pj-acts"><button class="ghost sm" data-pj="list">${esc(tr("Add to the list"))}</button>` +
-        `<button class="ghost sm" data-pj="report">${esc(tr("Credits"))}</button>` +
-        `<button class="ghost sm" data-pj="forgetreport">${esc(tr("Forget"))}</button></span></li>`;
-    }).join("")}</ul>`;
+  PJ.unlisted = { hiddenLeftOut: !!PJ.hiddenLeftOut, reports: rest.map(r => ({ id: r.id, name: r.name, path: r.path, hay: norm(r.name + " " + r.path),
+    used: r.assets.length, updates: r.assets.filter(a => a.update).length, opened: r.updated ? ago(r.updated) : "" })) };
+  return `<span data-pj-unlisted hidden></span>`;
 }
 // A report from a project that isn't in the list.
 function pjReportView() {
