@@ -2769,8 +2769,8 @@ class SetupAssistant(IsolatedTestCase):
 
 
     def test_the_first_time_it_goes_through_to_the_end(self):
-        """Issue #21: the first time Hoard starts, the assistant can't be skipped or closed; a step that isn't done
-        holds you there (no browser, no store picked), and going on without a sign-in asks first."""
+        """Issue #21: the first time Hoard starts, the assistant can't be skipped or closed, and going on from a step
+        that isn't done (no browser, no store picked, no sign-in) asks first, so nobody is kept out of Hoard."""
         from hoard import setup
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
@@ -2803,20 +2803,27 @@ class SetupAssistant(IsolatedTestCase):
             page.locator("#setupTitle", has_text="Welcome to Hoard").wait_for()
             page.click("#setupNext")   # welcome
             page.locator("#setupTitle", has_text="The browser Hoard signs in with").wait_for()
-            page.click("#setupNext")
-            page.get_by_text("Install Hoard's browser first").wait_for()
+            page.click("#setupNext")   # no browser: asked, and "no" stays on the step
+            page.locator("#askDialog[open]").wait_for()
+            self.assertIn("browser isn't installed", page.locator("#askText").inner_text())
+            self.assertIn("Set up Hoard again", page.locator("#askText").inner_text(), "and where to do it later")
+            page.keyboard.press("Escape")
+            page.wait_for_timeout(300)
             self.assertIn("browser", page.locator("#setupTitle").inner_text(), "held on the step")
-            ready["value"] = True
-            page.evaluate("setupStatus()")
-            page.click("#setupNext")   # browser, now ready
+            page.click("#setupNext")
+            page.click("#askDialog[open] button[value=yes]")   # "yes" goes on without it (an install that failed)
             page.locator("#setupTitle", has_text="Which stores").wait_for()   # (no step for Hoard 1.x any more: #339)
             boxes = page.locator("#setupBody [data-pick]").all()
             self.assertFalse(any(b.is_checked() for b in boxes), "the first time, nothing you haven't used is ticked")
             page.check('#setupBody [data-pick="payhip"]')   # a choice made, then changed
             for box in boxes:
                 box.uncheck()
-            page.click("#setupNext")
-            page.get_by_text("Pick at least one store").wait_for()
+            page.click("#setupNext")   # no store: asked too, and "no" stays
+            page.locator("#askDialog[open]").wait_for()
+            self.assertIn("haven't picked a store", page.locator("#askText").inner_text())
+            page.keyboard.press("Escape")
+            page.wait_for_timeout(300)
+            self.assertIn("Which stores", page.locator("#setupTitle").inner_text())
             page.check('#setupBody [data-pick="gumroad"]')
             page.click("#setupNext")
             page.locator("#setupTitle", has_text="Sign in to your stores").wait_for()

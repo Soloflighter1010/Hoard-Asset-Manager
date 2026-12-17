@@ -1,9 +1,9 @@
 The first time you open Hoard, a setup assistant walks you through everything. It takes a few minutes, and
 you can run it again any time from **Settings**, then **Set up Hoard again**.
 
-The first time, the assistant goes through to the end: it can't be skipped or closed, a step that isn't done
-(Hoard's browser not installed yet, no store picked) keeps you on it, and going on without signing in to any
-store, or without a Payhip shop, asks first. Run again from Settings, it can be skipped or closed at any step.
+The first time, the assistant goes through to the end: it can't be skipped or closed, and going on from a step that
+isn't done (Hoard's browser not installed yet, no store picked, no store signed in to, no Payhip shop) asks first and
+says where to do it later. Run again from Settings, it can be skipped or closed at any step.
 Left for three minutes, **Next** gives a small shake to say the assistant is waiting (with **Reduce motion**, a ring
 shows around it for a moment instead).
 
