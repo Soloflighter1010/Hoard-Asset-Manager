@@ -1919,6 +1919,7 @@
  "Projects: Delete {0} from this computer": "プロジェクト:{0}をこのコンピューターから削除",
  "Deleted {0} from this computer.": "{0}をこのコンピューターから削除しました。",
  "Deleted {0} from this computer. Its backup is in your backups folder.": "{0}をこのコンピューターから削除しました。バックアップはバックアップフォルダーにあります。",
+ "{0} wasn't deleted: {1} of its files couldn't be backed up ({2}). Close Unity, or anything else that has them open, then try again.": "{0}は削除しませんでした。ファイル{1}個をバックアップできませんでした({2})。Unityなど、それらを開いているものを閉じてから、もう一度試してください。",
  "Backing up {0} first": "先に{0}をバックアップしています",
  "Deleting {0}": "{0}を削除しています",
  "Adding Hoard for Unity's repository": "Hoard for Unityのリポジトリを追加しています",
