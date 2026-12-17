@@ -1,8 +1,8 @@
 """Try Hoard on the website (issue #394, scripts/build_site_demo.py and site/demo/demo.js): the demo built from the
-app's pages, run in a browser. It starts at the pretend sign-in; then the library, a product's details and a set show;
-changes (a tag, a mark, a set) last until the tab is closed; sets come in by their code, their short link and their
-file, and from the website's set viewer; what needs Hoard on your computer says so; and no request goes anywhere but
-the website, the stores' image hosts and (for a short link's set) Hoard's share server."""
+app's pages, run in a browser. It starts by saying what Hoard is (no sign-in form); then the library, a product's
+details and a set show; changes (a tag, a mark, a set) last until the tab is closed; sets come in by their code, their
+short link and their file, and from the website's set viewer; what needs Hoard on your computer says so; and no request
+goes anywhere but the website, the stores' image hosts and (for a short link's set) Hoard's share server."""
 from __future__ import annotations
 
 import base64
@@ -125,9 +125,9 @@ class TryHoard(IsolatedTestCase):
 
     def test_sign_in_library_details_and_a_set(self):
         self.page.goto(self.base + "/demo/")
-        self.assertTrue(self.page.locator(".demo-cover").is_visible(), "it starts at the pretend sign-in")
-        self.assertEqual(self.page.locator(".demo-store input[type=email]").evaluate_all("xs => xs.map(x => x.value)"),
-                         ["demo@gumroad.example"], "the demo's account, filled in (Jinxxy's no longer: 5.2.1)")
+        self.assertTrue(self.page.locator(".demo-cover").is_visible(), "it starts by saying what Hoard is")
+        self.assertEqual(self.page.locator(".demo-store b").all_text_contents(), ["Gumroad"],
+                         "the demo's store, signed in (Jinxxy's no longer: 5.2.1)")
         self.page.locator(".demo-go").click()
         self.page.locator(".slot").first.wait_for(timeout=15000)
         owned = [p for p in self.data["products"] if p["place"] == "library"]
@@ -142,6 +142,26 @@ class TryHoard(IsolatedTestCase):
         self.assertEqual(self.errors, [])
         self.assertEqual(self.elsewhere(), [], "nothing leaves the browser but the stores' pictures")
         self.assertTrue(any(u.startswith(IMAGE_HOSTS) for u in self.asked), "the pictures, from the stores themselves")
+
+    def test_it_opens_on_what_hoard_is_not_a_sign_in_form(self):
+        """The first-time tester's T-DEMO-1: the demo opened on what looked like a store's sign-in, an email filled in
+        beside a password box, before it said what Hoard is (on a website, that looks like a page fishing for a
+        password, and Hoard never asks for one). It opens on what Hoard is, with the demo's stores signed in as a
+        picture labelled as one: nothing to type in, and no password box anywhere."""
+        self.page.goto(self.base + "/demo/")
+        cover = self.page.locator(".demo-cover")
+        cover.wait_for(timeout=15000)
+        said = cover.inner_text()
+        self.assertIn("Hoard keeps what you've bought for VRChat", said)
+        self.assertLess(said.index("Hoard keeps what you've bought"), said.index("A picture, not a form"), "what Hoard is, first")
+        self.assertIn("Hoard never sees your password", said)
+        self.assertEqual(cover.locator("input, textarea, select, [contenteditable]").count(), 0, "nothing to type in")
+        self.assertEqual(self.page.locator("input[type=password]:visible").count(), 0, "no password box")
+        self.assertEqual(cover.locator("figure.demo-picture").get_attribute("aria-label"), "A picture of the demo's stores, signed in")
+        self.assertEqual(self.page.locator(".demo-go").inner_text(), "Look around")
+        self.page.locator(".demo-go").click()
+        self.page.locator(".slot").first.wait_for(timeout=15000)
+        self.assertEqual(self.errors, [])
 
     def test_changes_last_until_the_tab_is_closed(self):
         self.signed_in()

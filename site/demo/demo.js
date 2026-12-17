@@ -2,8 +2,8 @@
    scripts/build_site_demo.py builds the pages (index.html, downloads.html) from the app's, with what a real Hoard's
    server answered them (#demo-data): this runs before the app's own script, and answers its requests from that.
 
-   - It starts at a pretend sign-in, the demo's accounts filled in: nothing is sent to any store, and there's no
-     account anyone could use. Signing in shows the library.
+   - It starts by saying what Hoard is, with a picture of the demo's stores, signed in (a picture: no box to type
+     in, as Hoard itself never asks for a password, and nothing is sent to any store). Look around shows the library.
    - Tags, marks (archive, remove, hide, 18+), sets and wishlists, and how Hoard looks (Settings) change as they do in
      Hoard, here in the page, until its tab is closed (sessionStorage).
    - Sets can be brought in as in Hoard: Add a shared set (a set's code, or its short link, fetched from Hoard's share
@@ -445,11 +445,13 @@
   font: 15px/1.5 "Zen Maru Gothic", system-ui, sans-serif; }
 .demo-card h1 { margin: 0 0 6px; font: 28px "Dela Gothic One", system-ui, sans-serif; }
 .demo-card p { margin: 0 0 14px; opacity: .85; }
-.demo-store { border: 1px solid color-mix(in srgb, currentColor 18%, transparent); border-radius: 12px; padding: 12px 14px; margin: 10px 0; }
-.demo-store b { display: block; margin-bottom: 6px; }
-.demo-store label { display: grid; grid-template-columns: 90px 1fr; gap: 8px; align-items: center; margin: 4px 0; font-size: 13px; }
-.demo-store input { min-width: 0; font: inherit; padding: 6px 10px; border-radius: 8px;
-  border: 1px solid color-mix(in srgb, currentColor 22%, transparent); background: transparent; color: inherit; }
+.demo-picture { margin: 10px 0; padding: 10px 14px 4px; border: 1px dashed color-mix(in srgb, currentColor 35%, transparent);
+  border-radius: 12px; }
+.demo-picture figcaption { font-size: 12px; font-weight: 700; letter-spacing: .04em; opacity: .7; }
+.demo-picture p { margin: 6px 0 8px; font-size: 13px; }
+.demo-store { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; margin: 8px 0; padding: 8px 12px;
+  border-radius: 10px; background: color-mix(in srgb, currentColor 7%, transparent); font-size: 13px; }
+.demo-store b { font-size: 15px; }
 .demo-go { width: 100%; margin-top: 12px; padding: 12px; border: 0; border-radius: 12px; cursor: pointer;
   font: 700 16px "Zen Maru Gothic", system-ui, sans-serif; background: var(--gold, #F0B429); color: var(--gold-ink, #2A1D00); }
 .demo-go[disabled] { opacity: .7; cursor: progress; }
@@ -474,10 +476,8 @@
   .demo-card { padding: 20px 18px; border-radius: 16px; font-size: 14px; }
   .demo-card h1 { font-size: 24px; }
   .demo-card p { margin-bottom: 10px; }
-  .demo-store { padding: 8px 12px; margin: 8px 0; }
-  .demo-store b { margin-bottom: 2px; }
-  .demo-store label { grid-template-columns: 72px 1fr; margin: 2px 0; }
-  .demo-store input { padding: 4px 8px; }
+  .demo-picture { padding: 8px 12px 2px; }
+  .demo-store { padding: 6px 10px; margin: 6px 0; }
   .demo-go { margin-top: 6px; padding: 11px; }
 }`;
 
@@ -526,18 +526,24 @@
     noteTimer = setTimeout(() => { noteText.textContent = SAYS; note.classList.remove("said"); }, 6000);
   }
 
-  // The pretend sign-in: the demo's accounts, filled in; signing in shows the library.
+  // The first thing shown: what Hoard is, and a picture (labelled as one) of the demo's stores, signed in. Never a
+  // form to sign in with: Hoard itself never asks for a password (each store's own page does), and a box for one, on
+  // a website, looks like a page fishing for it (the first-time tester's T-DEMO-1). Look around shows the library.
   function drawSignIn() {
     const stores = (DATA.signin || []).map(s => el("div", { className: "demo-store" },
-      el("b", { textContent: s.label }),
-      el("label", {}, "Email", el("input", { value: `demo@${s.store}.example`, readOnly: true, type: "email" })),
-      el("label", {}, "Password", el("input", { value: "demo-password", readOnly: true, type: "password" }))));
-    const go = el("button", { className: "demo-go", type: "button", textContent: "Sign in" });
+      el("b", { textContent: s.label }), el("span", { textContent: "Signed in, to the demo's made-up account" })));
+    const picture = el("figure", { className: "demo-picture" },
+      el("figcaption", { textContent: "A picture, not a form" }), ...stores,
+      el("p", { textContent: "In Hoard, you sign in to each store on the store's own page, in a window Hoard opens. " +
+                             "Hoard never sees your password. The demo is signed in already, so there's nothing to type." }));
+    picture.setAttribute("aria-label", "A picture of the demo's stores, signed in");
+    const go = el("button", { className: "demo-go", type: "button", textContent: "Look around" });
     const card = el("div", { className: "demo-card" },
       el("h1", { textContent: "Try Hoard" }),
-      el("p", { textContent: "This is Hoard, in your browser, with a library of real products. Sign in as you would " +
-                             "in Hoard: here the demo's accounts are filled in, and nothing is sent to any store." }),
-      ...stores, go,
+      el("p", { textContent: "Hoard keeps what you've bought for VRChat, from Booth, Gumroad, Payhip and itch.io, in one " +
+                             "library on your computer: it downloads your products, keeps them in order, and puts them " +
+                             "into your Unity projects. This is Hoard in your browser, with a library of real products." }),
+      picture, go,
       el("p", { textContent: "Nothing you do here leaves your browser. Downloading, opening folders and Unity need " +
                              "Hoard on your computer." }));
     const cover = el("div", { className: "demo-cover", role: "dialog" }, card);
@@ -545,7 +551,7 @@
     cover.setAttribute("aria-label", "Try Hoard");
     go.addEventListener("click", () => {
       go.disabled = true;
-      go.textContent = "Reading your library…";
+      go.textContent = "Opening the demo…";
       setTimeout(() => {
         state.signedIn = true;
         keep();
