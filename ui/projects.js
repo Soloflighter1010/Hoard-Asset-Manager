@@ -25,6 +25,11 @@ import ProjectLogs from './ProjectLogs.svelte';
 import ProjectBackups from './ProjectBackups.svelte';
 import ProjectNew from './ProjectNew.svelte';
 import ProjectJob from './ProjectJob.svelte';
+import ProjectFrame from './ProjectFrame.svelte';
+import ProjectTiles from './ProjectTiles.svelte';
+import ProjectVerPick from './ProjectVerPick.svelte';
+import ProjectSuggest from './ProjectSuggest.svelte';
+import ProjectLogRows from './ProjectLogRows.svelte';
 let job_ = null;
 const SCREENS = { repos: ProjectRepos, settings: ProjectSettings, logs: ProjectLogs, backups: ProjectBackups, new: ProjectNew };
 // Each part: its placeholder, and the one drawn now (null: none).
@@ -76,7 +81,53 @@ export function job(box, props, tr) {
 }
 // What /api/vpm/about read of the project whose details are shown (or that it couldn't be read: error).
 export function about(data, error) { const panel = parts.detail[1]; if (panel) flushSync(() => panel.about(data, error)); }
+// The view's own pieces and the bits put in after (by name: frame, part, picks, suggest, logs), and each version
+// picker put in a package's row (by the row).
+const own = new Map(), picks_ = new Map();
+// Draw Part in target from props (in place of what's there, when empty is true), the one drawn before as name let go first.
+function draw(name, target, Part, props, empty = true) {
+  const was = own.get(name);
+  if (was) unmount(was);
+  own.delete(name);
+  if (!target) return;
+  if (empty) target.replaceChildren();
+  if (props) flushSync(() => { own.set(name, mount(Part, { target, props })); });
+}
+// Projects' view in box (#projectsBody): its pieces, as ProjectFrame.svelte says, with a place for each part.
+// What was put in the view before (its tab, picks, suggestions, log lines, version pickers) is let go first.
+export function frame(box, pieces, tr) {
+  for (const name of ['part', 'picks', 'suggest', 'logs']) draw(name, null);
+  for (const it of picks_.values()) unmount(it);
+  picks_.clear();
+  draw('frame', box, ProjectFrame, { pieces, tr });
+}
+// A project's tab drawn here and not in its page (in box's .pj-part): pieces, as ProjectFrame.svelte says.
+export function part(box, pieces, tr) { draw('part', box && box.querySelector('.pj-part'), ProjectFrame, pieces && { pieces, tr }, !!pieces); }
+// New project's From your library, before its placeholder in box (ProjectNew's own, left as it is): tiles, as
+// ProjectTiles.svelte says.
+export function picks(box, m, tr) {
+  const slot = box.querySelector('[data-pj-picks]');
+  draw('picks', slot && slot.parentNode, ProjectTiles, null, false);
+  if (!slot || !m) return;
+  flushSync(() => { own.set('picks', mount(ProjectTiles, { target: slot.parentNode, anchor: slot, props: { m, tr } })); });
+}
+// New project's packages that what's put in needs, in box (#pjSuggest): {found: [{package, repo, added}]}.
+export function suggest(box, m, tr) { draw('suggest', box, ProjectSuggest, m && { m, tr }); }
+// Logs' lines, in box (#pjLogRows): {rows: [{level, time, levelName, message}]}.
+export function logRows(box, m) { draw('logs', box, ProjectLogRows, { m }); }
+// A ticked package's version picker at the end of its row li ({name, label, versions, picked}; null: none), the one
+// there before let go first.
+export function verPick(li, m, tr) {
+  const was = picks_.get(li);
+  if (was) unmount(was);
+  picks_.delete(li);
+  if (m) flushSync(() => { picks_.set(li, mount(ProjectVerPick, { target: li, props: { m, tr } })); });
+}
 // Let go of every part (Projects is drawn again, or put away).
 export function clear() {
+  for (const it of own.values()) unmount(it);
+  own.clear();
+  for (const it of picks_.values()) unmount(it);
+  picks_.clear();
   for (const part of Object.values(parts)) { if (part[1]) unmount(part[1]); part[1] = null; }
 }
