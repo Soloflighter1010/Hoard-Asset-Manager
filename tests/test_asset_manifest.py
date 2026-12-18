@@ -11,6 +11,7 @@ from pathlib import Path
 from unittest import mock
 
 from tests.isolation import IsolatedTestCase
+from tests.installed import needs
 from hoard import asset_manifest as am, cli, config, downloader, local, safety
 from hoard.downloader import Manifest
 
@@ -274,6 +275,69 @@ class InLocal(IsolatedTestCase):
         data = {"assets": {"1": {"name": "x", "creator": "y", "folder": "y/x", "files": {}, "from_manifest": good}}}
         self.assertNotIn("from_manifest", downloader.clean_manifest(data, Path(tempfile.mkdtemp()) / "Booth")[0]["assets"]["1"],
                          "only Local's")
+
+
+class OnTheLocalPage(IsolatedTestCase):
+    """What a manifest gives in Local's window and a product's details, as main draws them in Svelte (SplitList.svelte,
+    DownloadDetail.svelte): Hoard ready's chip in the preview of a folder added whole and of each folder split, the
+    details' Hoard ready, and the maker's button."""
+
+    @needs("playwright")
+    def test_hoard_ready_in_the_preview_and_the_details(self):
+        import shutil
+        import threading
+        from playwright.sync_api import sync_playwright
+        from hoard import server
+        src = folder(manifest())
+        parent = src.parent
+        self.addCleanup(shutil.rmtree, parent, True)
+        (parent / "Plain Kit").mkdir()
+        (parent / "Plain Kit" / "Kit.unitypackage").write_bytes(b"package")
+        root = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, root, True)
+        srv = server.AppServer(("127.0.0.1", 0), {**config.load_config(), "root": str(root), "setup_done": True}, lan=False)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        self.addCleanup(srv.server_close)
+        self.addCleanup(srv.shutdown)
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch()
+            page = browser.new_page(viewport={"width": 1300, "height": 860})
+            errors = []
+            page.on("pageerror", lambda e: errors.append(str(e)))
+            page.goto(srv.entry_url())
+            page.click("nav.apptabs a[href='/downloads#store=Local']")
+            page.locator("#storeSeg [data-store='Local'][aria-checked='true']").wait_for()
+            page.click("#localAdd")
+            page.locator("#localPanel.win:not([hidden])").wait_for()
+            # added whole: the package its manifest names, with the chip, and a note; its fields say what it says
+            page.fill("#localPath", str(src))
+            page.locator("#localPath").dispatch_event("change")   # (as leaving the field does)
+            page.locator("#localPreview .ready-chip").wait_for()
+            said = page.locator("#localPreview").inner_text()
+            for words in ("Hoard ready", "Cyberpunk Jacket", "by Example Creator", "Leave a field empty to use what it says."):
+                self.assertIn(words, said)
+            self.assertEqual(page.locator("#localName").get_attribute("placeholder"), "Cyberpunk Jacket")
+            self.assertEqual(page.locator("#localCreator").get_attribute("placeholder"), "Example Creator")
+            # split: each folder, the chip only on the one with a manifest
+            page.fill("#localPath", str(parent))
+            page.locator("#localPath").dispatch_event("change")
+            page.select_option("#localDepth", "1")
+            page.locator("#localPreview li", has_text="Plain Kit").wait_for()
+            self.assertEqual(page.locator("#localPreview .ready-chip").count(), 1)
+            self.assertEqual(page.locator("#localPreview li", has=page.locator(".ready-chip")).inner_text().split("\n")[0].strip(),
+                             "Hoard ready Cyberpunk Jacket by Example Creator")
+            # added: its details say Hoard ready, and offer the maker
+            page.select_option("#localDepth", "0")
+            page.fill("#localPath", str(src))
+            page.locator("#localPath").dispatch_event("change")   # (as leaving the field does)
+            page.locator("#localPreview .ready-chip").wait_for()
+            page.click("#localGo")
+            page.locator("#grid .slot", has_text="Cyberpunk Jacket").wait_for(timeout=20000)
+            page.locator("#grid .slot", has_text="Cyberpunk Jacket").click()
+            page.locator("#detail .d-ready .ready-chip").wait_for()
+            self.assertIn("Described by its creator: version 2.4.0.", page.locator("#detail .d-ready").inner_text())
+            self.assertEqual(page.locator("#detail .actions [data-act='manifest']").inner_text(), "Asset manifest…")
+            self.assertEqual(errors, [])
 
 
 class BesideTheDownloads(IsolatedTestCase):
