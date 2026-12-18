@@ -3411,42 +3411,26 @@ function paceText(p) {
 // What a running task says, with about how long its count has left: the bar's pill.
 const jobSaid = j => [j.message || "", paceText(j.pace)].filter(Boolean).join(" · ");
 // A task's own count (jobs.pace: "7 of 40" in what it says), as a bar with how far and about how long is left. While
-// it waits (a store slowing Hoard down, a big file), its message says what for, and the bar is dimmed.
-function paceHtml(p) {
-  if (!p || !p.total) return "";
-  const of = tr("{0} of {1}", p.done.toLocaleString(), p.total.toLocaleString());
-  return `<div class="xfer pace${p.waiting ? " waiting" : ""}"><div class="xfer-bar" role="progressbar" aria-label="${esc(of)}" ` +
-    `aria-valuemin="0" aria-valuemax="${p.total}" aria-valuenow="${p.done}"><span style="width: ${Math.min(100, p.done * 100 / p.total).toFixed(1)}%"></span></div>` +
-    `<div class="xfer-stats"><span>${esc(of)}</span><span>${esc(paceText(p))}</span></div></div>`;
+// it waits (a store slowing Hoard down, a big file), its message says what for, and the bar is dimmed. The model for
+// ui/Pace.svelte (null: nothing to show).
+function paceModel(p) {
+  if (!p || !p.total) return null;
+  return { of: tr("{0} of {1}", p.done.toLocaleString(), p.total.toLocaleString()), done: p.done, total: p.total,
+    waiting: !!p.waiting, left: paceText(p) };
 }
-// A file's transfer: its name, a bar, how much of it, how fast and how long is left.
-function transferHtml(t) {
-  if (!t || !t.file) return "";
+// A file's transfer: its name, a bar, how much of it, how fast and how long is left. The model for
+// ui/Transfer.svelte (pct null while its size isn't known; null: nothing to show).
+function transferModel(t) {
+  if (!t || !t.file) return null;
   const pct = t.total ? Math.min(100, (t.got || 0) * 100 / t.total) : null;
   const stats = [t.total ? tr("{0} of {1}", sizeText(t.got || 0), sizeText(t.total)) : tr("{0} so far", sizeText(t.got || 0))];
   if (t.speed != null) stats.push(`${sizeText(t.speed)}/s`);
   if (t.eta != null) stats.push(tr("{0} left", timeLeft(t.eta)));
-  const bar = pct == null
-    ? `<div class="xfer-bar unknown" role="progressbar" aria-label="${esc(t.file)}"><span></span></div>`
-    : `<div class="xfer-bar" role="progressbar" aria-label="${esc(t.file)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.floor(pct)}"><span style="width: ${pct.toFixed(1)}%"></span></div>`;
-  return `<div class="xfer"><div class="xfer-file" title="${esc(t.file)}" translate="no">${esc(t.file)}</div>${bar}` +
-    `<div class="xfer-stats"><span>${pct == null ? "" : Math.floor(pct) + "%"}</span><span>${esc(stats.join(" · "))}</span></div></div>`;
+  return { file: t.file, pct, stats: stats.join(" · ") };
 }
-function showTransfer(box, t) {   // updates the bar in place, so it slides rather than jumps
-  if (!t || !t.file) { box.hidden = true; box.innerHTML = ""; box.dataset.file = ""; return; }
-  box.hidden = false;
-  const fresh = document.createElement("div");
-  fresh.innerHTML = transferHtml(t);
-  const bar = box.querySelector(".xfer-bar"), next = fresh.querySelector(".xfer-bar");
-  if (box.dataset.file !== t.file || !bar || bar.className !== next.className) {
-    box.dataset.file = t.file;
-    box.replaceChildren(...fresh.childNodes);
-    return;
-  }
-  bar.firstElementChild.style.width = next.firstElementChild.style.width;
-  if (next.hasAttribute("aria-valuenow")) bar.setAttribute("aria-valuenow", next.getAttribute("aria-valuenow"));
-  box.querySelector(".xfer-stats").replaceWith(fresh.querySelector(".xfer-stats"));
-}
+// Show a file's transfer in a box of its own (or hide it): the same file's bar is changed in place, so it slides
+// rather than jumps.
+function showTransfer(box, t) { HoardUI.tasks.transfer(box, transferModel(t)); }
 
 // Issue #420: the bar marks one tab, what's in front: Projects or Tasks while its window is open over the page (one
 // window at a time: winOpened), else the page the view is on (Library, Downloads, Local, or Sets and Wishlists, by its
@@ -3504,32 +3488,19 @@ function renderTasks(t) {
   // (Projects' tasks run in a lane of their own, beside the rest; so do small tasks that don't get in the way of
   // what the main lane runs: the side lane, issue #403)
   const cur = t.current, pj = t.project, side = t.side;
-  // The problems a finished task reported.
-  const problems = h => ((h.report && h.report.problems) || []);
-  // A running task, with its progress and its Stop and Force stop buttons.
-  const running = (c, lane) => `<div class="task run"><div class="task-top"><span class="spin" aria-hidden="true"></span><b>${esc(c.label)}</b>` +
-      (lane === "projects" ? `<button class="ghost sm" data-task="stop" data-lane="${lane}" title="${esc(tr("Stop it at its next step. Anything it was changing is put back as it was"))}">Stop</button>`
-        : (STOPPABLE.includes(c.task) ? `<button class="ghost sm" data-task="stop" data-lane="${lane || ""}">Stop</button>` : "") +
-          `<button class="ghost sm" data-task="force" data-lane="${lane || ""}" title="End it now, whatever it's doing">Force stop</button>`) + `</div>` +
-      (c.transfer ? transferHtml(c.transfer) : `<p class="task-msg">${esc(c.message || "Starting")}</p>`) + paceHtml(c.pace) +
-      `<details class="live" data-id="${esc(c.id)}"${open.has(c.id) ? " open data-kept" : ""}><summary>Progress</summary><pre>${esc((c.log || []).join("\n"))}</pre></details></div>`;
-  $("#tasksBody").innerHTML =
-    `<h3>Running</h3>` + (cur || pj || side ? (cur ? running(cur) : "") + (side ? running(side, "side") : "") + (pj ? running(pj, "projects") : "")
-      : `<p class="none">Nothing is running.</p>`) +
-    `<h3>Waiting <span class="n">${t.queue.length || ""}</span>${t.queue.length > 1 ? `<button class="linkish" data-task="clear-queue">Clear</button>` : ""}</h3>` +
-    (t.queue.length
-      ? `<ol class="tasklist">${t.queue.map(q => `<li class="task"><span>${esc(q.label)}</span>` +
-          `<button class="untag" data-task="remove" data-id="${esc(q.id)}" aria-label="Take ${esc(q.label)} off the queue">×</button></li>`).join("")}</ol>`
-      : `<p class="none">Nothing is waiting. Anything you start while something else is running waits here for its turn.</p>`) +
-    `<h3>Finished${t.history.length ? `<button class="linkish" data-task="clear-history">Clear</button>` : ""}</h3>` +
-    (t.history.length ? t.history.map(h =>
-      `<details class="task done-${esc(h.outcome)}" data-id="${esc(h.id)}"${open.has(h.id) ? " open" : ""}>` +
-      `<summary><span class="outcome">${OUTCOMES[h.outcome] || "Done"}</span><b>${esc(h.label)}</b>` +
-      `<span class="when">${esc(whenDone(h.ended))}${h.started ? ` · took ${esc(tookTime(h.started, h.ended))}` : ""}</span></summary>` +
-      (h.message ? `<p class="task-msg">${esc(h.message)}</p>` : "") +
-      (problems(h).length ? `<ul class="problems">${problems(h).map(p => `<li>${esc(p)}</li>`).join("")}</ul>` : "") +
-      ((h.log || []).length ? `<pre>${esc(h.log.join("\n"))}</pre>` : "") + `</details>`).join("")
-      : `<p class="none">Nothing yet. Each refresh, sync and download is listed here when it's done.</p>`);
+  // A running task: its progress, its log, and its Stop and Force stop buttons.
+  const running = (c, lane) => ({ id: c.id, label: c.label, lane: lane || "", stoppable: STOPPABLE.includes(c.task),
+    transfer: transferModel(c.transfer), message: c.message, pace: paceModel(c.pace), open: open.has(c.id),
+    log: (c.log || []).join("\n") });
+  HoardUI.tasks.panel($("#tasksBody"), {
+    running: [cur && running(cur), side && running(side, "side"), pj && running(pj, "projects")].filter(Boolean),
+    queue: t.queue.map(q => ({ id: q.id, label: q.label })),
+    history: t.history.map(h => ({ id: h.id, outcome: h.outcome, said: OUTCOMES[h.outcome] || "Done", label: h.label,
+      // (one piece of text, as the translator knows it: "{0} · took {1}")
+      when: whenDone(h.ended) + (h.started ? ` · took ${tookTime(h.started, h.ended)}` : ""),
+      message: h.message, problems: (h.report && h.report.problems) || [], log: (h.log || []).join("\n"),
+      open: open.has(h.id) })),
+  }, tr);
   renderBackgroundTasks(t.background || []);
   for (const pre of document.querySelectorAll("#tasksBody details[data-id] pre")) {
     const d = pre.closest("details"), was = place.get(d.dataset.id);

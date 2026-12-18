@@ -172,8 +172,7 @@ function showDownload(job) {
   $("#dlMessage").textContent = xfer ? "" : job.message || "";
   $("#dlMessage").hidden = !!xfer;
   showTransfer($("#dlXfer"), xfer);
-  $("#dlPace").innerHTML = job.running ? paceHtml(job.pace) : "";   // (the sync's own count, and how long it has left: #475)
-  $("#dlPace").hidden = !$("#dlPace").innerHTML;
+  HoardUI.tasks.pace($("#dlPace"), job.running ? paceModel(job.pace) : null);   // (the sync's own count, and how long it has left: #475)
   $("#dlLog").textContent = (job.log || []).join("\n");
   $("#dlStop").hidden = !job.running;
   $("#dlClose").hidden = !!job.running;
