@@ -178,7 +178,7 @@ function showDownload(job) {
   $("#dlClose").hidden = !!job.running;
   const problems = (!job.running && job.report && job.report.problems) || [];
   $("#dlProblems").hidden = !problems.length;
-  $("#dlProblems").innerHTML = problems.map(p => `<li>${esc(p)}</li>`).join("");
+  HoardUI.lists.show($("#dlProblems"), "items", { items: problems });
   // Finished, and all went well: it steps out of the way after a moment (Tasks keeps it), unless you're using it
   clearTimeout(dlFade);
   if (!job.running && !stopped && !job.error && !job.partial && !problems.length)

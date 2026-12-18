@@ -46,9 +46,11 @@ for each. **A part of the pages that's redone is redone in Svelte**, as a compon
 pages move over to Svelte a part at a time rather than in one rewrite. A fix to a part that's still in `shared.js` or
 a view's script stays there. The parts so far:
 
-- **Look inside** (`ui/LookInside.svelte`, `HoardUI.inside`): the window's filename, code summary, search field and
-  extraction controls. It mounts once and updates its model without replacing the search field or open folders. The
-  existing lazy package tree is attached as an owned DOM fragment while that part is migrated separately.
+- **Look inside** (`ui/LookInside.svelte`, `ui/InsideBlocks.svelte`, `HoardUI.inside`): the window's filename, code
+  summary, search field and extraction controls, and its file tree. It mounts once and updates its model without
+  replacing the search field or open folders. `downloads.js` makes the tree as parts (lines, lists of folders and files,
+  a package folded); a folder's own part is drawn when it's opened (`folder(window, where, parts, tr)`), so a package of
+  thousands opens at once, and let go with the tree.
 - **The pop-ups** (`ui/Dialog.svelte`, `HoardUI.dialogs`): every one the pages' scripts open, as one card like a
   product's details: an icon, the title in the display font, a line under it, a close button, and the buttons under a
   hairline. Its kinds: a question (`ask`), a name or a tag (`askName`), a folder (`askFolder`), a choice from a list
@@ -107,6 +109,15 @@ a view's script stays there. The parts so far:
   (`ui/ProductSets.svelte`) are the same on both pages. `products.js` still draws the frame (picture, name, store,
   facts, 18+), and each page's `showDetail` makes the model from the same helpers as before, which now return data.
 
+- **The tiles** (`ui/ProductTile.svelte`, `ui/tiles.js`, `HoardUI.tiles`, issue #444): a product's tile, the same in
+  the Library and Downloads. `products.js` (`productTile`) makes its values and its picture (a node it keeps between
+  redraws, issue #406); a grid lets go of its tiles before drawing them again.
+- **The lists around the grids** (`ui/lists.js`, `HoardUI.lists`, issue #444): the store tabs and the Stores window's
+  rows, the filters' chips and creators, the status line, the count, why a grid is empty, a view's note, Downloads'
+  folders, Local's tabs and its last check, the tags (the filter's and the tag manager's), the selection's bar and
+  menu, what the search box suggests, and a few windows' lists (the files to download, what an import or a download
+  couldn't do, the recovery phrase, what splitting a folder into Local adds, Backup's note). Each page makes a model and
+  draws it with `show(box, part, model, tr)`, in the box its markup keeps for it; the same model again leaves it as it is.
 - **Disk space at a glance** (`ui/SpaceOverview.svelte`, `ui/space.js`, `ui/spacefigures.js`, `HoardUI.space`, issues
   #447 and #465): above Disk space's downloads, what takes the room (by file type, store or creator), each drive, what
   could be freed and how the room grew. `downloads.js` (`renderGlance`) gives it the downloads its tiles count, so the
@@ -115,6 +126,18 @@ a view's script stays there. The parts so far:
   takes, for later screens to reuse, and what they cost: the bundle grew from 153 KB to about 225 KB. LayerChart was
   tried first and drew the same charts, but it took the bundle to 827 KB. `build_ui.mjs` compiles Bits UI's
   `*.svelte.js` rune modules too, and credits only packages with code in the bundle.
+
+### What stays in plain script
+
+These are still made in `shared.js` or a view's script, and say why:
+
+- **The new-version secret's pictures** (`SECRET_ART`) and **the heap** above an empty grid (`heapMarkup`): fixed
+  drawings Hoard ships, with nothing of yours in them.
+- **The small fixed icons** put in by script (a section's fold arrow, Hide filters' arrow), likewise.
+- **What's new** (`loadNews`): each release's notes come from the changelog as HTML Hoard made when it was built, so
+  they're put in as they are; the frame around them is two lines.
+- **The page saved for Print or Save** (`library.js`): a whole HTML file to save, not part of the page.
+- **Hoard has stopped**: the last line drawn when the pages can't go on, which mustn't need anything else to work.
 
 None uses `{@html}` or accepts user text as markup. `node scripts/build_ui.mjs` compiles `ui/main.js` into
 `hoard/web/ui.generated.js` and copies the licenses of the bundled runtime packages to `hoard/web/ui.LICENSE.txt`. The

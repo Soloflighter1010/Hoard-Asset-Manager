@@ -702,7 +702,7 @@ function showImport(done, message, finished = false, title = "Importing pages") 
   $("#impStop").hidden = finished;
   $("#impClose").hidden = !finished;
   $("#impProblems").hidden = !done.problems.length;
-  $("#impProblems").innerHTML = done.problems.map(p => `<li>${esc(p)}</li>`).join("");
+  HoardUI.lists.show($("#impProblems"), "items", { items: done.problems });
   $("#impLog").textContent = done.log.join("\n");
 }
 // Say what an import found: the products from each store, and anything that couldn't be read.
@@ -1367,7 +1367,7 @@ function pinLayout(mode) {
 function showPhrase(phrase) {
   const words = phrase.split(" ");
   PIN.words = words;
-  $("#phraseWords").innerHTML = words.map(w => `<li>${esc(w)}</li>`).join("");
+  HoardUI.lists.show($("#phraseWords"), "items", { items: words });
   const picks = [0, 1, 2, 3, 4, 5].sort(() => Math.random() - 0.5).slice(0, 2).sort((a, b) => a - b);
   PIN.checks = picks;
   $("#checkA").textContent = picks[0] + 1; $("#checkB").textContent = picks[1] + 1;
@@ -1724,10 +1724,10 @@ viewListen("library", $("#grid"), "click", e => {
 });
 viewListen("library", $("#grid"), "error", e => {   // (a product's own picture asks again itself: productPicture, #406)
   if (e.target.tagName !== "IMG" || e.target.hasAttribute("data-pic")) return;
-  e.target.outerHTML = placeholder(byKey.get(e.target.closest(".slot").dataset.key));
+  e.target.replaceWith(productPicture(byKey.get(e.target.closest(".slot").dataset.key), ""));   // (its initials)
 }, true);
 viewListen("library", $("#detail"), "error", e => {
-  if (e.target.tagName === "IMG" && !e.target.hasAttribute("data-pic") && openKey) e.target.outerHTML = placeholder(byKey.get(openKey));
+  if (e.target.tagName === "IMG" && !e.target.hasAttribute("data-pic") && openKey) e.target.replaceWith(productPicture(byKey.get(openKey), ""));
 }, true);
 viewListen("library", $("#detail"), "click", e => {
   const b = e.target.closest("[data-act]"); if (!b) return;
