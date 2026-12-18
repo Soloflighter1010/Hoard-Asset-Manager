@@ -1,5 +1,5 @@
-// Shared product components. Names, notes and paths enter the DOM as text; only the older sections still
-// cross legacyFragment while they are migrated. Both views supply data, never a second tile/detail template.
+// Shared product components. Names, notes and paths enter the DOM as text; each page's part of the details is drawn
+// in Svelte (HoardUI.detail). Both views supply data, never a second tile/detail template.
 
 // Create an element with text or node children. Attribute names are literals supplied by Hoard, never user data.
 function productElement(tag, attrs = {}, ...children) {
@@ -152,7 +152,7 @@ function keepTileInPlace(tile, change) {
     if (Math.abs(moved) > 1) window.scrollTo({ top: window.scrollY + moved, behavior: "instant" });
   } finally { requestAnimationFrame(() => { root.style.overflowAnchor = anchoring; }); }
 }
-// One details frame and common product fields. Older view-specific actions/files are supplied as escaped sections.
+// One details frame and common product fields; under it, the page's own part (sections: {part, m}, HoardUI.detail).
 function renderProductDetail(a, model, sections, focus = true) {
   const detail = $("#detail"), by = productElement("p", { class: "d-by", translate: "no" });
   const creator = model.creatorUrl ? productElement("a", { href: model.creatorUrl, target: "_blank", rel: "noopener noreferrer" }, a.creator) : document.createTextNode(a.creator);
@@ -177,10 +177,12 @@ function renderProductDetail(a, model, sections, focus = true) {
   const wrong = productElement("ul", { class: `d-problems${onlyChanged(a.problems) ? " changed-only" : ""}` });
   for (const p of a.problems || []) wrong.append(productElement("li", {}, problemMark([], p.kind === "changed"), problemAdvice(p)));
   keepTileInPlace(document.querySelector('#grid .slot[aria-current="true"]'), () => {
+    HoardUI.detail.release(detail);   // (what was drawn under the frame, let go before the frame goes)
     detail.replaceChildren(productElement("button", { class: "x", "data-act": "close", "aria-label": tr("Close details") }, "×"),
       productElement("div", { class: `d-art ${model.store}${a.adult ? " adult" : ""}`, title: a.adult && blursAdult() ? tr("Blurred: for adults. Click to show it.") : null },
         productPicture(a, model.src, model.type, false)),
-      productElement("h2", { class: "d-name", translate: "no" }, a.name), by, store, ...(wrong.children.length ? [wrong] : []), facts, grown, legacyFragment(sections));
+      productElement("h2", { class: "d-name", translate: "no" }, a.name), by, store, ...(wrong.children.length ? [wrong] : []), facts, grown);
+    HoardUI.detail.show(detail, sections.part, sections.m, tr);
     detail.classList.add("open"); document.body.classList.add("panel-open");
     $("#scrim").hidden = !matchMedia("(max-width: 860px)").matches;
     if (focus) detail.querySelector(".x").focus({ preventScroll: true });
