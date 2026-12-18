@@ -192,8 +192,10 @@ const I18N = (() => {
   } };
 })();
 const tr = I18N.t;   // the script's own words: tr("Copied"), tr("{0} files", n)
-// tr() for HTML: the words escaped, and each value (already HTML: a link, a name in <strong>) put in as it is
-const trHTML = (s, ...html) => esc(tr(s, ...html.map((_, i) => `\u0001${i}\u0002`))).replace(/\u0001(\d+)\u0002/g, (_, n) => html[n]);
+// tr() as parts, for a Svelte part to draw: the words, {text}, and in place of each {0}, {1}... the part given for it
+// (a name, {strong}; words, {text}), as it is
+const trParts = (s, ...parts) => tr(s, ...parts.map((_, i) => `\u0001${i}\u0002`)).split(/\u0001(\d+)\u0002/)
+  .map((x, i) => i % 2 ? parts[x] : { text: x }).filter(x => x.strong != null || x.href || x.text);
 const listed = list => new Intl.ListFormat(document.documentElement.lang || "en", { type: "conjunction" }).format(list);   // "A, B and C"
 I18N.start();
 delete document.documentElement.dataset.i18n;   // shown now: translated (or English, if there's no catalog)
@@ -519,11 +521,15 @@ function fillColours() {
   const d = SETTINGS.display, box = $("#customColours");
   box.hidden = d.colours !== "custom";
   if (box.hidden) return;
+  HoardUI.fields.show(box, "colours", coloursModel(d), tr);
+}
+// Your own colours' pickers (ui/CustomColours.svelte): each store's, as it's saved or as it shows now.
+function coloursModel(d) {
   const now = getComputedStyle(document.documentElement);
-  box.innerHTML = COLOURED.map(c => {
+  return { rows: COLOURED.map(c => {
     const v = (d.custom_colours || {})[c] || now.getPropertyValue("--" + c).trim() || "#888888";
-    return `<label class="check"><input type="color" data-colour="${c}" value="${/^#[0-9a-f]{6}$/i.test(v) ? v : "#888888"}"> ${COLOUR_NAMES[c]}</label>`;
-  }).join("");
+    return { c, value: /^#[0-9a-f]{6}$/i.test(v) ? v : "#888888", name: COLOUR_NAMES[c] };
+  }) };
 }
 // Appearance (hoard/themes.py): the themes, a tab for each kind and a card with a small picture of Hoard for each
 // theme (HoardUI.themes, ui/ThemePicker.svelte), each card a radio button named setTheme, saved as any setting is
@@ -537,22 +543,12 @@ function fillThemes() {
 const STYLES = [["standard", "Standard", "Tiles with a picture of each product, and its store's colour along the bottom."],
                 ["treasure", "Treasure", "Big pictures, each in a frame of its store's colour, and round buttons."],
                 ["workbench", "Workbench", "Close-set lists and tables, in your computer's own font: more at a glance."]];
-// A small picture of a style's tiles, for its choice in Settings.
-function stylePicture(id) {
-  const stores = ["booth", "gumroad", "jinxxy", "payhip", "itch", "local"];
-  const n = { standard: 4, treasure: 3, workbench: 12 }[id];
-  return `<span class="style-pic ${id}" aria-hidden="true">` + Array.from({ length: n }, (_, i) =>
-    `<i class="${id === "workbench" ? (i % 3 ? "" : stores[(i / 3) % stores.length]) : stores[i % stores.length]}"></i>`).join("") + `</span>`;
-}
-// The styles to choose from, as radio buttons with their pictures.
-function styleChoices(name, now) {
-  return STYLES.map(([id, label, about]) => `<label class="style-choice"><input type="radio" name="${name}" value="${id}"${id === (now || "standard") ? " checked" : ""}>` +
-    `${stylePicture(id)}<span><b>${esc(tr(label))}</b><small>${esc(tr(about))}</small></span></label>`).join("");
-}
+// The styles to choose from, for ui/StyleChoices.svelte (Settings' and the setup assistant's): each with its picture.
+const styleList = () => STYLES.map(([id, label, about]) => ({ id, label, about }));
 // Fill Settings' style choices.
 function fillStyles() {
   const box = $("#styleChoices");
-  if (box) box.innerHTML = styleChoices("setStyle", SETTINGS.display.style);
+  if (box) HoardUI.fields.show(box, "styles", { name: "setStyle", now: SETTINGS.display.style, styles: styleList() }, tr);
 }
 // Apply the display settings to the page: the style, font, spacing, colours, size and theme.
 function applyDisplay(d) {
@@ -735,10 +731,14 @@ function lazyCards(box, batch = 120) {
     if (shown < list.length && box.lastElementChild) near.observe(box.lastElementChild);
   }
   return {
+    // Draw these items' cards in place of the ones shown. The page stays where it was: the grid is empty for a moment
+    // between the old tiles let go and the new ones drawn, and a layout then would take the page up to the top.
     show(items, cardFor) {
-      const keep = Math.max(batch, shown);
-      list = items; card = cardFor; shown = 0; box.replaceChildren();
+      const keep = Math.max(batch, shown), y = window.scrollY;
+      list = items; card = cardFor; shown = 0;
+      HoardUI.tiles.release(box); box.replaceChildren();   // (the tiles drawn before let go first)
       more(keep);
+      if (Math.abs(window.scrollY - y) > 1) window.scrollTo({ top: y, behavior: "instant" });
     },
     get drawn() { return shown; },
   };
@@ -776,9 +776,8 @@ async function changeTags(body, done) {
   if (done) toast(done);
   return true;
 }
-// A tag's button in the filter, with how many products have it.
-const tagChip = ([t, n], kind) =>
-  `<button class="chip ${kind}" data-tag="${esc(t)}" aria-pressed="${state.tags.has(t)}">${esc(t)}<span class="n">${n}</span></button>`;
+// A tag's button in the filter (ui/Chips.svelte), with how many products have it.
+const tagChip = ([t, n], kind) => ({ cls: kind, data: { "data-tag": t }, on: state.tags.has(t), label: t, n });
 
 // Draw the tag filter for the products shown: your tags and Hoard's suggestions. (What a product is, its type, has a
 // filter of its own: renderTypeFacet. Tags have no kinds since issue #440.)
@@ -795,13 +794,12 @@ function renderTagFacets(list) {
   // Chosen tags first, then the most used, then by name.
   const order = (x, y) => state.tags.has(y[0]) - state.tags.has(x[0]) || y[1] - x[1] || coll.compare(x[0], y[0]);
   const m = [...mine].sort(order), s = [...sugg].sort(order);
-  $("#myTags").innerHTML = m.map(x => tagChip(x, "mine")).join("") ||
-    `<span class="none">${yours.size ? "None on these products" : "Add tags from a product's details, or select several products to tag them all at once."}</span>`;
-  $("#tags").innerHTML = (state.allTags ? s : s.slice(0, 36)).map(x => tagChip(x, "sugg")).join("") ||
-    `<span class="none">No suggestions here</span>`;
+  HoardUI.lists.show($("#myTags"), "chips", m.length ? m.map(x => tagChip(x, "mine"))
+    : [{ none: yours.size ? "None on these products" : "Add tags from a product's details, or select several products to tag them all at once." }], tr);
+  HoardUI.lists.show($("#tags"), "chips", s.length ? (state.allTags ? s : s.slice(0, 36)).map(x => tagChip(x, "sugg")) : [{ none: "No suggestions here" }], tr);
   const more = $("#moreTags"); more.hidden = s.length <= 36;
   more.textContent = state.allTags ? "Show fewer" : `Show all ${s.length}`;
-  $("#tagList").innerHTML = [...yours].sort(coll.compare).map(t => `<option value="${esc(t)}">`).join("");
+  HoardUI.lists.show($("#tagList"), "tagOptions", [...yours].sort(coll.compare), tr);
   renderTypeFacet();
 }
 
@@ -818,12 +816,12 @@ function withStoreTags(a) {
 const PRODUCT_TYPES = { avatar: "Avatar", clothing: "Clothing", accessory: "Accessory", hair: "Hair", texture: "Texture",
   shader: "Shader", gimmick: "Gimmick", script: "Script", tool: "Tool", animation: "Animation", world: "World", other: "Other" };
 // A product's details: what it is (its type), and how Hoard knows.
-function typeSection(a) {
+// What a product is, in its details: Hoard's guess, yours, or Let Hoard guess (ui/ProductTags.svelte).
+function typeModel(a) {
   const how = a.type_from === "guess" ? tr("Hoard's guess") : "";
   const first = a.type_from === "yours" ? tr("Let Hoard guess") : a.type ? tr("{0} ({1})", tr(PRODUCT_TYPES[a.type] || a.type), how) : tr("Not known yet");
-  return `<h3>${esc(tr("Product type"))}</h3><div class="typepick"><select data-ptypeset aria-label="${esc(tr("What {0} is", a.name))}">` +
-    `<option value="">${esc(first)}</option>` + Object.entries(PRODUCT_TYPES).map(([k, label]) =>
-      `<option value="${k}"${a.type_from === "yours" && a.type === k ? " selected" : ""}>${esc(tr(label))}</option>`).join("") + `</select></div>`;
+  return { name: a.name, first, options: Object.entries(PRODUCT_TYPES).map(([k, label]) =>
+    ({ value: k, label: tr(label), selected: a.type_from === "yours" && a.type === k })) };
 }
 function renderTypeFacet() {   // beside the grid: each type, with how many of what the other filters leave
   const box = $("#ptypes");
@@ -831,9 +829,9 @@ function renderTypeFacet() {   // beside the grid: each type, with how many of w
   const n = new Map();
   for (const a of T.all()) if (a.type && matches(a, "ptype")) n.set(a.type, (n.get(a.type) || 0) + 1);
   if (state.ptype && !n.has(state.ptype)) n.set(state.ptype, 0);
-  box.innerHTML = Object.keys(PRODUCT_TYPES).filter(k => n.has(k)).map(k => `<button class="chip ptype" data-ptype="${k}" ` +
-    `aria-pressed="${state.ptype === k}">${esc(tr(PRODUCT_TYPES[k]))}<span class="n">${n.get(k)}</span></button>`).join("") ||
-    `<span class="none">${esc(tr("None known here"))}</span>`;
+  const chips = Object.keys(PRODUCT_TYPES).filter(k => n.has(k)).map(k => ({ cls: "ptype", data: { "data-ptype": k }, on: state.ptype === k,
+    label: tr(PRODUCT_TYPES[k]), n: n.get(k) }));
+  HoardUI.lists.show(box, "chips", chips.length ? chips : [{ none: tr("None known here") }], tr);
 }
 // Change a product's type from its details.
 function wireTypes() {
@@ -851,21 +849,12 @@ function wireTypes() {
     T.render();
   });
 }
-// A product's details: its tags, and suggestions to add (the store's own first).
-function tagSection(a) {
+// A product's details: what it is, its tags, and suggestions to add (the store's own first): ui/ProductTags.svelte.
+function tagModel(a) {
   const fromStore = new Set(a.store_tags || []);
-  // A suggested tag's button, to add it.
-  const chip = t => `<button class="chip add" data-act="addtag" data-tag="${esc(t)}" aria-label="${esc(tr("Add the tag {0}", t))}">${esc(t)}</button>`;
-  const theirs = a.suggested.filter(t => fromStore.has(t)).map(chip).join("");
-  const mine = a.tags.map(t => `<span class="tagpill"><button class="chip" data-act="tag" data-tag="${esc(t)}" aria-pressed="${state.tags.has(t)}">${esc(t)}</button>` +
-    `<button class="untag" data-act="untag" data-tag="${esc(t)}" aria-label="${esc(tr("Remove the tag {0}", t))}">×</button></span>`).join("");
-  const sugg = a.suggested.filter(t => !fromStore.has(t)).map(chip).join("");
-  return typeSection(a) + `<h3>Tags</h3><div class="chips">${mine || '<span class="none">No tags yet</span>'}</div>` +
-    (sugg ? `<p class="sub">Suggested for this product</p><div class="chips">${sugg}</div>` : "") +
-    (theirs ? `<p class="sub">${esc(tr("Its creator's tags on {0}", STORE_NAMES[String(a.store).toLowerCase()] || a.store))}</p><div class="chips">${theirs}</div>` : "") +
-    `<div class="tagadd"><input id="tagInput" list="tagList" maxlength="40" placeholder="Add a tag" aria-label="Add a tag">` +
-    `<button class="ghost sm" data-act="addtyped">Add</button></div>` +
-    ((a.copy_keys || []).length ? `<p class="sub">Tags apply to every copy of this product you own.</p>` : "");
+  return { type: typeModel(a), mine: a.tags.map(t => ({ tag: t, pressed: state.tags.has(t) })),
+    suggested: a.suggested.filter(t => !fromStore.has(t)), theirs: a.suggested.filter(t => fromStore.has(t)),
+    storeName: STORE_NAMES[String(a.store).toLowerCase()] || a.store, copies: !!(a.copy_keys || []).length };
 }
 // Add the tag typed into a product's details.
 function addTyped(a) {
@@ -888,19 +877,10 @@ function tagDetailAction(act, b, a) {  // true when the click was a tag action (
    search finds its words, and note: searches notes alone. */
 let NOTEEDIT = null;   // {key, text}: the product whose note is being written, as it's being written
 const NOTE_MAX = 2000;
-// A product's details: its note, or the box to write it in.
-function noteSection(a) {
-  const note = a.your_note || "", editing = NOTEEDIT && NOTEEDIT.key === a.tag_key;
-  if (!editing) {
-    return `<h3>${esc(tr("Note"))}</h3>` + (note
-      ? `<p class="pnote" translate="no">${esc(note)}</p><div class="pnote-row"><button class="ghost sm" data-act="noteedit">${esc(tr("Edit"))}</button></div>`
-      : `<div class="pnote-row"><button class="ghost sm" data-act="noteedit">${esc(tr("Add a note..."))}</button></div>`);
-  }
-  return `<h3>${esc(tr("Note"))}</h3><textarea class="pnote-box" data-pnote maxlength="${NOTE_MAX}" rows="4" ` +
-      `placeholder="${esc(tr("What it's for, which avatar it's set up for, what you changed. Only you see it."))}" ` +
-      `aria-label="${esc(tr("Your note on {0}", a.name))}">${esc(NOTEEDIT.text)}</textarea>` +
-    `<div class="pnote-row"><button class="primary sm" data-act="notesave">${esc(tr("Save"))}</button>` +
-    `<button class="ghost sm" data-act="notecancel">${esc(tr("Cancel"))}</button></div>`;
+// A product's details: its note, or the box to write it in (ui/ProductNote.svelte).
+function noteModel(a) {
+  const editing = !!(NOTEEDIT && NOTEEDIT.key === a.tag_key);
+  return { editing, note: a.your_note || "", text: editing ? NOTEEDIT.text : "", name: a.name, max: NOTE_MAX };
 }
 document.addEventListener("input", e => { if (e.target.matches("textarea[data-pnote]") && NOTEEDIT) NOTEEDIT.text = e.target.value; });
 // Edit, Save or Cancel a product's note, from its details.
@@ -1002,11 +982,9 @@ const actionsHere = () => PJPICK.for ? (sel.kind === "items" ? PICK_ACTIONS() : 
 function renderBulk() {
   const { main = [], groups = [] } = actionsHere();
   const none = !sel.ids.size;
-  $("#bulkActs").innerHTML =
-    main.map((m, i) => `<button class="${m.primary ? "primary" : "ghost"} sm" data-main="${i}"${none ? " disabled" : ""}>${esc(tr(m.label))}</button>`).join("") +
-    groups.filter(g => g.items.length).map(g => `<button class="ghost sm menu-btn" data-group="${esc(g.name)}" aria-haspopup="menu" ` +
-      `aria-expanded="false"${none ? " disabled" : ""}>${esc(tr(g.name))}</button>`).join("") +
-    (PJPICK.for ? `<button class="ghost sm" data-pickcancel>${esc(tr("Cancel"))}</button>` : "");
+  HoardUI.lists.show($("#bulkActs"), "bulk", { none, cancel: !!PJPICK.for,   // (ui/SelectionBar.svelte)
+    main: main.map(m => ({ primary: !!m.primary, label: tr(m.label) })),
+    groups: groups.filter(g => g.items.length).map(g => ({ name: g.name, label: tr(g.name) })) }, tr);
 }
 // Do one of the selection's actions with what's selected.
 function runAction(item) {
@@ -1022,6 +1000,7 @@ function closeSelMenu(refocus = false) {
   if (!selMenu) return;
   const { el, from } = selMenu;
   selMenu = null;
+  HoardUI.lists.show(el, "selmenu", null);   // (let go of what's drawn in it)
   el.remove();
   if (from && from.setAttribute) from.setAttribute("aria-expanded", "false");
   if (refocus && from && from.focus) from.focus();
@@ -1040,10 +1019,8 @@ function openSelMenu(groups, from, at) {
   const el = document.createElement("div");
   el.className = "selmenu"; el.setAttribute("role", "menu");
   const items = [];
-  el.innerHTML = groups.map((g, gi) => (groups.length > 1 && g.name ? `<p class="selmenu-h" role="presentation">${esc(tr(g.name))}</p>` : "") +
-    g.items.map(it => { items.push(it); return `<button role="menuitem" class="${it.danger ? "danger" : ""}" data-i="${items.length - 1}"` +
-      `${it.raw ? ' translate="no"' : ""}>${esc(it.raw ? it.label : tr(it.label))}</button>`; }).join("") +
-    (gi < groups.length - 1 ? `<hr role="separator">` : "")).join("");
+  HoardUI.lists.show(el, "selmenu", groups.map(g => ({ head: groups.length > 1 && g.name ? tr(g.name) : "",   // (ui/SelMenu.svelte)
+    items: g.items.map(it => { items.push(it); return { i: items.length - 1, danger: !!it.danger, raw: !!it.raw, label: it.raw ? it.label : tr(it.label) }; }) })), tr);
   document.body.appendChild(el);
   selMenu = { el, from, since: performance.now(), free: items.every(it => it.free) };   // (free: about no selection)
   const r = from ? from.getBoundingClientRect() : { left: at.x, right: at.x, top: at.y, bottom: at.y };
@@ -1646,12 +1623,8 @@ function drawSearchMenu(head, offers) {
   QM.offers = offers; QM.at = -1;
   $("#q").removeAttribute("aria-activedescendant");
   if (!offers.length && !head) return closeSearchMenu();
-  m.innerHTML = (head ? `<p class="qmenu-h">${esc(tr(head))}</p>` : "") + offers.map((o, i) =>
-    (o.head ? `<p class="qmenu-h">${esc(tr(o.head))}</p>` : "") +
-    `<div class="qopt" role="option" id="qOpt${i}" aria-selected="false" data-i="${i}">` +
-    `<span class="qopt-t"${o.raw ? ' translate="no"' : ""}>${(o.code || []).map(c => `<code>${esc(c)}</code> `).join("")}${esc(o.text)}</span>` +
-    `<span class="qopt-s">${esc(o.sub || "")}</span></div>`).join("") +
-    (!offers.length ? `<p class="qmenu-none">${esc(tr("Nothing by that name."))}</p>` : "");
+  HoardUI.lists.show(m, "qmenu", { head: head ? tr(head) : "", offers: offers.map(o => ({ head: o.head ? tr(o.head) : "", raw: !!o.raw,   // (ui/SearchMenu.svelte)
+    code: o.code || [], text: o.text, sub: o.sub || "" })) }, tr);
   m.hidden = false;
   $("#q").setAttribute("aria-expanded", "true");
   $(".bar").classList.add("menu-up");
@@ -1803,23 +1776,11 @@ function openTagPanel(open) {
 function renderTagPanel() {
   if ($("#tagPanel").hidden) return;
   const ts = DATA.tagset || { tags: [], suggestions: [], hidden: [] };
-  // One of a tag's buttons in the tag manager.
-  const btn = (act, t, text, extra = "") => `<button class="ghost sm" data-tact="${act}" data-tag="${esc(t)}" ${extra}>${text}</button>`;
-  // "1 item" or "n items".
-  const items = n => `${n} ${n === 1 ? "item" : "items"}`;
-  $("#tagRows").innerHTML = ts.tags.map(x => `<li><span class="tname">${esc(x.name)}</span>` +
-    `<span class="tmeta">${items(x.count)}${x.match ? `, including every name with “${esc(x.match)}”` : ""}</span>` +
-    `<span class="tbtns">${btn("rename", x.name, "Rename")}` +
-    `${btn("match", x.name, x.match ? "Change match" : "Match names", `data-match="${esc(x.match || "")}"`)}` +
-    `${btn("delete", x.name, "Delete", `data-count="${x.count}"`)}</span></li>`).join("") ||
-    `<li class="none">No tags yet. Create one above, keep one of the suggestions below, or add one from a product's details.</li>`;
-  $("#suggRows").innerHTML = ts.suggestions.slice(0, 60).map(x => `<li><span class="tname">${esc(x.name)}</span>` +
-    `<span class="tmeta">${esc(tr(x.count === 1 ? "in 1 name" : "in {0} names", x.count))}</span>` +
-    `<span class="tbtns">${btn("keep", x.name, "Keep")}${btn("hide", x.name, "Hide")}</span></li>`).join("") ||
-    `<li class="none">No suggestions right now.</li>`;
+  // your tags, Hoard's suggestions and the words hidden (ui/TagRows.svelte)
+  HoardUI.lists.show($("#tagRows"), "tagRows", { kind: "tags", rows: ts.tags.map(x => ({ name: x.name, count: x.count, match: x.match || "" })) }, tr);
+  HoardUI.lists.show($("#suggRows"), "tagRows", { kind: "sugg", rows: ts.suggestions.slice(0, 60).map(x => ({ name: x.name, count: x.count })) }, tr);
   $("#hiddenCount").textContent = ts.hidden.length;
-  $("#hiddenRows").innerHTML = ts.hidden.map(w => `<li><span class="tname">${esc(w)}</span>` +
-    `<span class="tbtns">${btn("unhide", w, "Suggest again")}</span></li>`).join("") || `<li class="none">Nothing hidden.</li>`;
+  HoardUI.lists.show($("#hiddenRows"), "tagRows", { kind: "hidden", rows: ts.hidden }, tr);
   $("#tagFile").textContent = ts.file ? `Saved in ${ts.file}.` : "";
 }
 // Make the tag typed in the tag manager.
@@ -1831,18 +1792,18 @@ async function createTag() {
 const STORE_NAMES = { booth: "Booth", gumroad: "Gumroad", jinxxy: "Jinxxy", payhip: "Payhip", itch: "itch.io" };
 let SETTINGS = null, dlActive = false, dlTimer = null;
 
-const DRIVE_ICON = '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="2.5" y="5" width="15" height="10" rx="2.5"/><circle cx="14" cy="10" r="1" fill="currentColor"/><path d="M5.5 10h5"/></svg>';
 const libText = l => l.main ? tr(l.label) : (l.label || l.path);   // "Downloads folder" in your language; others by their name
 // "1 product" or "n products", translated.
 const libCount = n => tr(n === 1 ? "{0} product" : "{0} products", n.toLocaleString());
-function renderLibs(list) {   // every library folder, the downloads folder first (hoard/libraries.py)
-  $("#setLibs").innerHTML = (list || []).map(l => `<div class="librow${l.available ? "" : " away"}">${DRIVE_ICON}` +
-    `<span class="lp"><b translate="no">${esc(libText(l))}</b><small><span translate="no">${esc(l.path)}</span>${l.main ? ` · <span>new downloads go here</span>` : ""}</small></span>` +
-    `<span class="muted">${esc(l.available ? [libCount(l.products || 0), l.free != null && tr("{0} free", sizeText(l.free))].filter(Boolean).join(" · ")
-      : tr("Drive not connected"))}</span>` +
-    (l.available ? `<button class="ghost sm" data-lib-open="${l.n}">Open</button>` : "") +
-    (l.main ? "" : `<button class="ghost sm" data-lib-remove="${l.n}">Remove</button>`) + `</div>`).join("");
+function renderLibs(list) {   // every library folder, the downloads folder first (hoard/libraries.py; ui/SetLibs.svelte)
+  HoardUI.fields.show($("#setLibs"), "libs", libsModel(list), tr);
 }
+// Settings' library folders as ui/SetLibs.svelte draws them: each one's name, path, and what's in it or that its drive
+// isn't connected.
+const libsModel = list => ({ rows: (list || []).map(l => ({ n: l.n, main: !!l.main, available: !!l.available,
+  name: libText(l), path: l.path,
+  info: l.available ? [libCount(l.products || 0), l.free != null && tr("{0} free", sizeText(l.free))].filter(Boolean).join(" · ")
+    : tr("Drive not connected") })) });
 // Settings' Hoard's folders (hoard/places.py): every folder Hoard uses, what each is for, where it is, and Open. They're
 // opened by their name, never their path; Hoard's own are made when you open one that isn't there yet.
 const PLACES = {
@@ -1865,27 +1826,27 @@ async function loadPlaces() {
   if (!box) return;
   let found = null, got = {};
   try { const r = await api("/api/folders", { cache: "no-store" }); if (r.ok) { got = await r.json(); found = got.folders; } } catch (e) { /* said below */ }
-  if (!found) { box.innerHTML = `<p class="hint">${esc(tr("Hoard's folders couldn't be read just now."))}</p>`; return; }
+  if (!found) { HoardUI.fields.show(box, "places", { error: true }, tr); return; }
   PLACES_SEEN = found;
-  const note = (got.pending ? `<p class="pj-warn">${esc(tr("{0} moves to {1} the next time Hoard starts. Quit Hoard and open it again.", tr((PLACES[got.pending.what] || [got.pending.what])[0]), got.pending.to))}</p>` : "") +
-    (got.failed ? `<p class="pj-warn">${esc(got.failed)}</p>` : "");
-  box.innerHTML = note + found.map(p => {
-    const [name, what] = PLACES[p.id.startsWith("library-") ? "library" : p.id] || [p.id, ""], opens = p.exists || PLACES_OWN.has(p.id);
-    return `<div class="librow${opens ? "" : " away"}" data-place-row="${esc(p.id)}">${FOLDER_ICON}<span class="lp">` +
-      `<b>${p.label ? `<span translate="no">${esc(p.label)}</span>` : esc(tr(name))}</b><small>${esc(tr(what))}</small>` +
-      `<small translate="no">${esc(p.path)}</small></span>` +
-      (opens ? `<button class="ghost sm" data-place="${esc(p.id)}">${esc(tr("Open"))}</button>`
-        : `<span class="muted">${esc(tr("Not there yet"))}</span>`) +
-      (p.change ? `<button class="ghost sm" data-place-change="${esc(p.id)}">${esc(tr("Change..."))}</button>` : "") + `</div>`;
-  }).join("");
+  HoardUI.fields.show(box, "places", placesModel(found, got), tr);
 }
+// Hoard's folders as ui/SetPlaces.svelte draws them: a move waiting for Hoard to start again, or one that failed, then
+// each folder by its name (a library folder by its own), what it's for and where it is.
+const placesModel = (found, got) => ({
+  pending: got.pending ? tr("{0} moves to {1} the next time Hoard starts. Quit Hoard and open it again.", tr((PLACES[got.pending.what] || [got.pending.what])[0]), got.pending.to) : "",
+  failed: got.failed || "",
+  rows: found.map(p => {
+    const [name, what] = PLACES[p.id.startsWith("library-") ? "library" : p.id] || [p.id, ""];
+    return { id: p.id, label: p.label || "", name: tr(name), what: tr(what), path: p.path,
+             opens: !!(p.exists || PLACES_OWN.has(p.id)), change: !!p.change };
+  }) });
 // Issue #388: Settings' Local sync folder: where it is, and what in it wasn't added, and why.
 function showSyncFolder(v) {
   if (!$("#syncPath")) return;
   $("#syncPath").value = v.folder || "";
   $("#syncOff").hidden = !v.folder;
-  $("#syncSkipped").innerHTML = v.folder && v.skipped.length
-    ? `<p class="hint">${esc(tr("Not added:"))}</p><ul class="sync-skipped">${v.skipped.map(x => `<li><b translate="no">${esc(x.name)}</b> <span class="muted">${esc(tr(x.why))}</span></li>`).join("")}</ul>` : "";
+  HoardUI.fields.show($("#syncSkipped"), "skipped",   // (ui/SyncSkipped.svelte)
+    v.folder && v.skipped.length ? { items: v.skipped.map(x => ({ name: x.name, why: tr(x.why) })) } : null, tr);
   $("#syncMsg").textContent = v.folder && (v.last || {}).error ? v.last.error : "";
   const ex = v.explorer || {};   // (issue #410: Windows' File Explorer; #411: Finder, Linux's file managers)
   const kind = ex.kind || (ex.here ? "explorer" : "");
@@ -2062,14 +2023,11 @@ function fileChoice(e) {
   const names = fileNames(e), count = {};
   for (const n of e.names || []) count[n] = (count[n] || 0) + 1;
   if (!names.length && !PICK.off.has(e.key))   // (issue #225: its files, looked at first)
-    return `<p class="pk-files">${PICK.reading.has(e.key) ? esc(tr("Looking at what it contains...")) :
-      `<button class="linkish" data-pick-read="${esc(e.key)}">${esc(tr("Choose files..."))}</button>`}</p>`;
-  if (names.length < 2 || PICK.off.has(e.key)) return names.length ? `<p class="pk-files muted">${esc(tr("It contains {0}.", contentsText(e.names)))}</p>` : "";
+    return PICK.reading.has(e.key) ? { reading: true } : { read: true };
+  if (names.length < 2 || PICK.off.has(e.key)) return names.length ? { contains: tr("It contains {0}.", contentsText(e.names)) } : null;
   const off = PICK.offFiles.get(e.key) || new Set();
-  return `<details class="pk-files" data-files-of="${esc(e.key)}"${PICK.openFiles.has(e.key) ? " open" : ""}>` +
-    `<summary>${esc(tr("Choose files ({0} of {1})", names.length - off.size, names.length))} <span class="muted">${esc(contentsText(e.names))}</span></summary>` +
-    names.map(n => `<label><input type="checkbox" data-file-of="${esc(e.key)}" data-file="${esc(n)}"${off.has(n) ? "" : " checked"}>` +
-      ` <span>${esc(n)}${count[n] > 1 ? ` <span class="muted">(${count[n]} files)</span>` : ""}</span></label>`).join("") + `</details>`;
+  return { open: PICK.openFiles.has(e.key), summary: tr("Choose files ({0} of {1})", names.length - off.size, names.length), kinds: contentsText(e.names),
+           names: names.map(n => ({ name: n, on: !off.has(n), count: count[n] || 0 })) };
 }
 let DL_FILES = null;   // the files chosen of each product, for the download about to start
 // The files chosen for the download about to start, given once.
@@ -2152,11 +2110,10 @@ function drawFiles() {
   $("#filesPick").hidden = FILES.picking || !(names && names.length > 1);
   const list = $("#filesList");
   list.hidden = !FILES.picking;
-  if (FILES.picking) list.innerHTML = CONTENT_KINDS.filter(([k]) => names.some(n => kindOfFile(n) === k)).map(([k, , one, many]) => {
+  if (FILES.picking) HoardUI.lists.show(list, "fileKinds", { kinds: CONTENT_KINDS.filter(([k]) => names.some(n => kindOfFile(n) === k)).map(([k, , one, many]) => {
     const these = names.filter(n => kindOfFile(n) === k);
-    return `<p class="files-kind">${esc(tr(these.length === 1 ? one : many, these.length))}</p>` + these.map(n =>
-      `<label class="check"><input type="checkbox" data-file="${esc(n)}"${FILES.off.has(n) ? "" : " checked"}> <span translate="no">${esc(n)}</span></label>`).join("");
-  }).join("");
+    return { label: tr(these.length === 1 ? one : many, these.length), files: these.map(n => ({ name: n, on: !FILES.off.has(n) })) };
+  }) }, tr);
   const n = names ? names.filter(x => !FILES.off.has(x)).length : 0;
   $("#filesAll").textContent = FILES.picking && n < names.length ? tr(n === 1 ? "Download this one" : "Download these {0}", n) : tr("Download everything");
   $("#filesAll").disabled = waiting || (FILES.picking && n === 0) || (!!p.more && !!names && !names.length);
@@ -2189,18 +2146,13 @@ function wireFiles() {
 function drawPick() {
   // ", 1 file" or ", n files", or nothing.
   const files = n => n ? tr(n === 1 ? ", {0} file" : ", {0} files", n) : "";
-  // One product's row in the downloads dialog (a skipped one's says so, with a button to stop skipping it).
-  const row = (e, skipped) => `<li>` + (skipped
-    ? `<span class="dot ${esc(e.store)}"></span><span class="pk-nm" translate="no">${esc(e.name)}</span><span class="muted" translate="no">${esc(e.creator)}</span>` +
-      `<button class="linkish" data-unskip="${esc(e.key)}">Stop skipping</button>`
-    : `<label><input type="checkbox" data-pick="${esc(e.key)}"${PICK.off.has(e.key) ? "" : " checked"}> <span class="dot ${esc(e.store)}"></span>` +
-      `<span class="pk-nm" translate="no">${esc(e.name)}</span><span class="muted" translate="no">${esc(e.creator)}${esc(files(e.files))}</span></label>` +
-      `<button class="linkish" data-skip="${esc(e.key)}">Always skip</button>` + fileChoice(e)) + `</li>`;
-  $("#pickList").innerHTML = PICK.items.map(e => row(e, false)).join("") ||
-    `<li class="muted">Nothing here to download, apart from what you always skip.</li>`;
+  // One product's row in the downloads dialog (ui/PickRows.svelte; a skipped one's has a button to stop skipping it).
+  const row = (e, skipped) => skipped ? { skipped, key: e.key, store: e.store, name: e.name, creator: e.creator }
+    : { key: e.key, store: e.store, name: e.name, creator: e.creator + files(e.files), on: !PICK.off.has(e.key), files: fileChoice(e) };
+  HoardUI.lists.show($("#pickList"), "pickRows", { rows: PICK.items.map(e => row(e, false)), none: true }, tr);
   $("#pickSkipped").hidden = !PICK.skipped.length;
   $("#pickSkipN").textContent = PICK.skipped.length;
-  $("#pickSkipped ul").innerHTML = PICK.skipped.map(e => row(e, true)).join("");
+  HoardUI.lists.show($("#pickSkipped ul"), "pickRows", { rows: PICK.skipped.map(e => row(e, true)) }, tr);
   const n = PICK.items.length - PICK.off.size;
   $("#pickGo").textContent = !PICK.off.size ? tr(`${PICK.verb} all`) : tr(`${PICK.verb} {0}`, n);
   // (a product's files being read: nothing downloads until its whole list is in, issue #401)
@@ -2379,9 +2331,8 @@ function wireBackup() {
   $("#backupMake").addEventListener("click", async () => {
     const r = await apiPost("/api/backup/make");
     if (!r.ok) { toast(r.data.error || "The backup couldn't be made."); return; }
-    note.innerHTML = `${esc(tr("Saved {0}.", r.data.path))} ` +
-      (r.data.pin_set && !r.data.hidden ? esc(tr("Your hidden products were left out. Unlock them first to include them.")) + " " : "") +
-      `<button class="linkish" id="backupShow">Show in folder</button>`;
+    HoardUI.lists.show(note, "savedNote", { text: tr("Saved {0}.", r.data.path) + " " +
+      (r.data.pin_set && !r.data.hidden ? tr("Your hidden products were left out. Unlock them first to include them.") + " " : "") }, tr);
     toast("Backup saved.");
   });
   note.addEventListener("click", async e => {
@@ -2532,14 +2483,17 @@ function fillSettings() {   // the controls, as the settings are now
   fillStyles();
   $("#setLanguage").value = SETTINGS.display.language || "system";
   $("#setShops").value = (SETTINGS.payhip_shops || []).map(s => s.replace(/^https:\/\//, "")).join("\n");
+  HoardUI.fields.show($("#setStores"), "stores", storesModel(SETTINGS.stores), tr);
+}
+// Settings' stores as ui/SetStores.svelte draws them: each store's box, and its own choices' boxes under it.
+function storesModel(stores) {
   // One of a store's choices in Settings, as a checkbox.
-  const box = (store, opt, on, label, sub) =>
-    `<label class="check${sub ? " sub" : ""}"><input type="checkbox" data-set-store="${store}" data-opt="${opt}"${on ? " checked" : ""}> ${label}</label>`;
-  $("#setStores").innerHTML = Object.entries(SETTINGS.stores).map(([s, o]) => box(s, "enabled", o.enabled, STORE_NAMES[s]) +
-    (s === "booth" ? box(s, "include_gifts", o.include_gifts, "Include gifts", true) +
-                     box(s, "include_free", o.include_free, "Include free downloads", true) : "") +
-    (s === "gumroad" ? box(s, "include_archived", o.include_archived, "Include archived purchases", true) : "") +
-    (s === "itch" ? box(s, "skip_game_builds", o.skip_game_builds, "Skip game builds (files marked for Windows, macOS, Linux or Android)", true) : "")).join("");
+  const box = (store, opt, on, label, sub) => ({ store, opt, on: !!on, label, sub: !!sub });
+  return { rows: Object.entries(stores).flatMap(([s, o]) => [box(s, "enabled", o.enabled, STORE_NAMES[s]),
+    ...(s === "booth" ? [box(s, "include_gifts", o.include_gifts, tr("Include gifts"), true),
+                         box(s, "include_free", o.include_free, tr("Include free downloads"), true)] : []),
+    ...(s === "gumroad" ? [box(s, "include_archived", o.include_archived, tr("Include archived purchases"), true)] : []),
+    ...(s === "itch" ? [box(s, "skip_game_builds", o.skip_game_builds, tr("Skip game builds (files marked for Windows, macOS, Linux or Android)"), true)] : [])]) };
 }
 let UPDATE = null, updTimer = null;
 const verText = v => String(v || "").replace(/-beta\.(\d+)$/, " beta $1");   // "3.1.0-beta.2" as "3.1.0 beta 2"
@@ -2657,6 +2611,8 @@ function heapMarkup(boxes) {
       `fill="${p.box === "gold" ? HEAP.gold : HEAP.colours[p.box]}"${stroke} stroke-width="${heapN(HEAP.line * p.scale)}"/>${extra}</g></g>`;
   }).join("\n");
 }
+// The logo's boxes drawn in g (an empty grid's heap, ui/GridEmpty.svelte): the same art as the bar's logo.
+const drawHeapIn = g => { g.innerHTML = heapMarkup(heapBoxes()); };
 // The boxes the logo has: the stores you use (switched on in Settings), and Projects.
 const heapBoxes = () => HEAP.order.filter(b => b === "projects" || (DATA.enabled || {})[b] !== false);
 // Draw the logo (the bar's, and Projects' splash) with your boxes, when they've changed.
@@ -2969,11 +2925,8 @@ function fillApprise() {
   $("#appriseKept").textContent = !a.available ? tr("Apprise, which sends Hoard's news to Discord, Telegram, email and more, isn't part of this copy of Hoard. The Hoard app comes with it. Running Hoard from its source? Run Setup.bat (on Windows) or setup.sh again in Hoard's folder to install it.")
     : list.length ? tr(list.length === 1 ? "1 address is kept." : "{0} addresses are kept.", list.length)
     : tr("No addresses yet, so nothing is sent.");
-  $("#appriseList").innerHTML = list.map(x => `<li data-apprise-id="${esc(x.id)}"><b>${esc(tr(x.service))}</b>` +
-    (x.label ? ` <span class="muted" translate="no">${esc(x.label)}</span>` : "") +
-    `<span class="row"><button class="ghost sm" data-apprise-do="test">${esc(tr("Send a test"))}</button>` +
-    `<button class="ghost sm" data-apprise-do="replace">${esc(tr("Change..."))}</button>` +
-    `<button class="ghost sm" data-apprise-do="remove">${esc(tr("Remove"))}</button></span></li>`).join("");
+  HoardUI.fields.show($("#appriseList"), "apprise",   // (ui/AppriseList.svelte)
+    { rows: list.map(x => ({ id: x.id, service: tr(x.service), label: x.label || "" })) }, tr);
   $("#appriseTest").disabled = $("#appriseForget").hidden = !list.length;
   $("#appriseTest").hidden = list.length < 2;   // (one: its own Send a test)
   for (const b of document.querySelectorAll("[data-apprise-sample]")) b.hidden = !list.length;   // (issue #457)
@@ -3063,14 +3016,13 @@ const APPRISE_SERVICES = [   // {id, name, doc: its page, fields: [[field, label
 function urlOf(text) {
   try { const u = new URL(String(text).trim()); return /^https?:$/.test(u.protocol) && u.hostname ? u : null; } catch (e) { return null; }
 }
-// The services to choose from, as a select's options.
-const appriseServiceOptions = () => APPRISE_SERVICES.map(x => `<option value="${x.id}">${esc(tr(x.name))}</option>`).join("");
-// A service's fields, and its page in Apprise's documentation (the builder in Settings, and the setup assistant's).
-function appriseFieldsHTML(id) {
+// The services to choose from, as a select's options (ui/Options.svelte).
+const appriseServices = () => APPRISE_SERVICES.map(x => ({ value: x.id, label: tr(x.name) }));
+// A service's fields, and its page in Apprise's documentation (the builder in Settings, and the setup assistant's), for
+// ui/AppriseFields.svelte.
+function appriseFields(id) {
   const sv = APPRISE_SERVICES.find(x => x.id === id) || APPRISE_SERVICES[0];
-  return sv.fields.map(([k, label, eg, kind]) => `<label class="field-row"><span>${esc(tr(label))}</span>` +
-    `<input data-apprise-field="${k}" type="${kind || "text"}" autocomplete="off" spellcheck="false"${eg ? ` placeholder="${esc(eg)}"` : ""}></label>`).join("") +
-    `<p class="hint"><a href="${APPRISE_DOCS}${sv.doc}/" target="_blank" rel="noopener noreferrer">${esc(tr("{0} in Apprise's documentation", tr(sv.name)))}</a></p>`;
+  return { fields: sv.fields.map(([key, label, eg, kind]) => ({ key, label, eg, kind })), doc: `${APPRISE_DOCS}${sv.doc}/`, name: sv.name };
 }
 // The address a service's fields (in box) make, or null.
 function appriseBuilt(id, box) {
@@ -3082,8 +3034,8 @@ function appriseBuilt(id, box) {
 function fillAppriseBuilder() {
   const pick = $("#appriseService");
   if (!pick) return;
-  if (!pick.options.length) pick.innerHTML = appriseServiceOptions();
-  $("#appriseFields").innerHTML = appriseFieldsHTML(pick.value);
+  if (!pick.options.length) HoardUI.fields.show(pick, "options", { options: appriseServices() });
+  HoardUI.fields.show($("#appriseFields"), "appriseFields", appriseFields(pick.value), tr);
   $("#appriseBuilt").textContent = "";
 }
 // The address Settings' builder makes, or null.
@@ -3138,10 +3090,13 @@ async function showAcks() {
   const r = await api("/api/credits");
   if (!r.ok) { box.textContent = tr("That can't be done."); return; }
   box.dataset.read = "1";
-  box.innerHTML = (await r.json()).groups.map(g => `<h4>${esc(tr(g.title))}</h4><ul>${g.items.map(i =>
-    `<li><a href="${esc(safeUrl(i.url))}" target="_blank" rel="noopener noreferrer" translate="no">${esc(i.name)}</a>` +
-    (i.about ? `<span class="lic">${esc(tr(i.about))}</span>` : `<span class="lic" translate="no">${esc(i.license)}</span>`) +   // (a tool Hoard works with: what it does with it)
-    (i.text ? `<button class="linkish" data-ack="${esc(i.name)}">${esc(tr("License"))}</button>` : "") + `</li>`).join("")}</ul>`).join("");
+  HoardUI.fields.show(box, "acks", acksModel((await r.json()).groups), tr);   // (ui/Acks.svelte)
+}
+// The Acknowledgements as ui/Acks.svelte draws them: each group's title, and each thing's link, license (or, for a
+// tool Hoard works with, what it does with it), and whether Hoard has its license's text.
+function acksModel(groups) {
+  return { groups: groups.map(g => ({ title: tr(g.title), items: g.items.map(i => ({ name: i.name, url: safeUrl(i.url),
+    about: i.about ? tr(i.about) : "", license: i.license || "", text: !!i.text })) })) };
 }
 // Show one of the Acknowledgements' license texts.
 async function showAckText(name) {
@@ -3269,14 +3224,13 @@ function drawFileRules() {
   const box = $("#fileRules");
   if (!box || !SETTINGS) return;
   const rules = SETTINGS.file_rules || [];
-  box.innerHTML = rules.map((r, i) => `<li><span>${esc(r.kind ? tr(FILE_KINDS[r.kind] || r.kind) : tr("Files named with {0}", r.words))}, ` +
-    `${esc(tr(RULE_STORES[r.store] || r.store))}</span><button class="linkish" data-rule-out="${i}">${esc(tr("Remove"))}</button></li>`).join("") ||
-    `<li class="none">${esc(tr("None: every file is downloaded."))}</li>`;
+  HoardUI.fields.show(box, "rules", { rows: rules.map(r => ({   // (ui/FileRules.svelte)
+    text: `${r.kind ? tr(FILE_KINDS[r.kind] || r.kind) : tr("Files named with {0}", r.words)}, ${tr(RULE_STORES[r.store] || r.store)}` })) }, tr);
   const what = $("#ruleWhat");
-  if (!what.options.length) {
-    what.innerHTML = Object.entries(FILE_KINDS).map(([k, label]) => `<option value="kind:${k}">${esc(tr(label))}</option>`).join("") +
-      `<option value="words">${esc(tr("Files named with..."))}</option>`;
-    $("#ruleStore").innerHTML = Object.entries(RULE_STORES).map(([k, label]) => `<option value="${k}">${esc(tr(label))}</option>`).join("");
+  if (!what.options.length) {   // (ui/Options.svelte)
+    HoardUI.fields.show(what, "options", { options: [...Object.entries(FILE_KINDS).map(([k, label]) => ({ value: "kind:" + k, label: tr(label) })),
+                                                     { value: "words", label: tr("Files named with...") }] }, tr);
+    HoardUI.fields.show($("#ruleStore"), "options", { options: Object.entries(RULE_STORES).map(([k, label]) => ({ value: k, label: tr(label) })) }, tr);
   }
   $("#ruleWords").hidden = what.value !== "words";
 }
@@ -3413,42 +3367,26 @@ function paceText(p) {
 // What a running task says, with about how long its count has left: the bar's pill.
 const jobSaid = j => [j.message || "", paceText(j.pace)].filter(Boolean).join(" · ");
 // A task's own count (jobs.pace: "7 of 40" in what it says), as a bar with how far and about how long is left. While
-// it waits (a store slowing Hoard down, a big file), its message says what for, and the bar is dimmed.
-function paceHtml(p) {
-  if (!p || !p.total) return "";
-  const of = tr("{0} of {1}", p.done.toLocaleString(), p.total.toLocaleString());
-  return `<div class="xfer pace${p.waiting ? " waiting" : ""}"><div class="xfer-bar" role="progressbar" aria-label="${esc(of)}" ` +
-    `aria-valuemin="0" aria-valuemax="${p.total}" aria-valuenow="${p.done}"><span style="width: ${Math.min(100, p.done * 100 / p.total).toFixed(1)}%"></span></div>` +
-    `<div class="xfer-stats"><span>${esc(of)}</span><span>${esc(paceText(p))}</span></div></div>`;
+// it waits (a store slowing Hoard down, a big file), its message says what for, and the bar is dimmed. The model for
+// ui/Pace.svelte (null: nothing to show).
+function paceModel(p) {
+  if (!p || !p.total) return null;
+  return { of: tr("{0} of {1}", p.done.toLocaleString(), p.total.toLocaleString()), done: p.done, total: p.total,
+    waiting: !!p.waiting, left: paceText(p) };
 }
-// A file's transfer: its name, a bar, how much of it, how fast and how long is left.
-function transferHtml(t) {
-  if (!t || !t.file) return "";
+// A file's transfer: its name, a bar, how much of it, how fast and how long is left. The model for
+// ui/Transfer.svelte (pct null while its size isn't known; null: nothing to show).
+function transferModel(t) {
+  if (!t || !t.file) return null;
   const pct = t.total ? Math.min(100, (t.got || 0) * 100 / t.total) : null;
   const stats = [t.total ? tr("{0} of {1}", sizeText(t.got || 0), sizeText(t.total)) : tr("{0} so far", sizeText(t.got || 0))];
   if (t.speed != null) stats.push(`${sizeText(t.speed)}/s`);
   if (t.eta != null) stats.push(tr("{0} left", timeLeft(t.eta)));
-  const bar = pct == null
-    ? `<div class="xfer-bar unknown" role="progressbar" aria-label="${esc(t.file)}"><span></span></div>`
-    : `<div class="xfer-bar" role="progressbar" aria-label="${esc(t.file)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.floor(pct)}"><span style="width: ${pct.toFixed(1)}%"></span></div>`;
-  return `<div class="xfer"><div class="xfer-file" title="${esc(t.file)}" translate="no">${esc(t.file)}</div>${bar}` +
-    `<div class="xfer-stats"><span>${pct == null ? "" : Math.floor(pct) + "%"}</span><span>${esc(stats.join(" · "))}</span></div></div>`;
+  return { file: t.file, pct, stats: stats.join(" · ") };
 }
-function showTransfer(box, t) {   // updates the bar in place, so it slides rather than jumps
-  if (!t || !t.file) { box.hidden = true; box.innerHTML = ""; box.dataset.file = ""; return; }
-  box.hidden = false;
-  const fresh = document.createElement("div");
-  fresh.innerHTML = transferHtml(t);
-  const bar = box.querySelector(".xfer-bar"), next = fresh.querySelector(".xfer-bar");
-  if (box.dataset.file !== t.file || !bar || bar.className !== next.className) {
-    box.dataset.file = t.file;
-    box.replaceChildren(...fresh.childNodes);
-    return;
-  }
-  bar.firstElementChild.style.width = next.firstElementChild.style.width;
-  if (next.hasAttribute("aria-valuenow")) bar.setAttribute("aria-valuenow", next.getAttribute("aria-valuenow"));
-  box.querySelector(".xfer-stats").replaceWith(fresh.querySelector(".xfer-stats"));
-}
+// Show a file's transfer in a box of its own (or hide it): the same file's bar is changed in place, so it slides
+// rather than jumps.
+function showTransfer(box, t) { HoardUI.tasks.transfer(box, transferModel(t)); }
 
 // Issue #420: the bar marks one tab, what's in front: Projects or Tasks while its window is open over the page (one
 // window at a time: winOpened), else the page the view is on (Library, Downloads, Local, or Sets and Wishlists, by its
@@ -3506,32 +3444,19 @@ function renderTasks(t) {
   // (Projects' tasks run in a lane of their own, beside the rest; so do small tasks that don't get in the way of
   // what the main lane runs: the side lane, issue #403)
   const cur = t.current, pj = t.project, side = t.side;
-  // The problems a finished task reported.
-  const problems = h => ((h.report && h.report.problems) || []);
-  // A running task, with its progress and its Stop and Force stop buttons.
-  const running = (c, lane) => `<div class="task run"><div class="task-top"><span class="spin" aria-hidden="true"></span><b>${esc(c.label)}</b>` +
-      (lane === "projects" ? `<button class="ghost sm" data-task="stop" data-lane="${lane}" title="${esc(tr("Stop it at its next step. Anything it was changing is put back as it was"))}">Stop</button>`
-        : (STOPPABLE.includes(c.task) ? `<button class="ghost sm" data-task="stop" data-lane="${lane || ""}">Stop</button>` : "") +
-          `<button class="ghost sm" data-task="force" data-lane="${lane || ""}" title="End it now, whatever it's doing">Force stop</button>`) + `</div>` +
-      (c.transfer ? transferHtml(c.transfer) : `<p class="task-msg">${esc(c.message || "Starting")}</p>`) + paceHtml(c.pace) +
-      `<details class="live" data-id="${esc(c.id)}"${open.has(c.id) ? " open data-kept" : ""}><summary>Progress</summary><pre>${esc((c.log || []).join("\n"))}</pre></details></div>`;
-  $("#tasksBody").innerHTML =
-    `<h3>Running</h3>` + (cur || pj || side ? (cur ? running(cur) : "") + (side ? running(side, "side") : "") + (pj ? running(pj, "projects") : "")
-      : `<p class="none">Nothing is running.</p>`) +
-    `<h3>Waiting <span class="n">${t.queue.length || ""}</span>${t.queue.length > 1 ? `<button class="linkish" data-task="clear-queue">Clear</button>` : ""}</h3>` +
-    (t.queue.length
-      ? `<ol class="tasklist">${t.queue.map(q => `<li class="task"><span>${esc(q.label)}</span>` +
-          `<button class="untag" data-task="remove" data-id="${esc(q.id)}" aria-label="Take ${esc(q.label)} off the queue">×</button></li>`).join("")}</ol>`
-      : `<p class="none">Nothing is waiting. Anything you start while something else is running waits here for its turn.</p>`) +
-    `<h3>Finished${t.history.length ? `<button class="linkish" data-task="clear-history">Clear</button>` : ""}</h3>` +
-    (t.history.length ? t.history.map(h =>
-      `<details class="task done-${esc(h.outcome)}" data-id="${esc(h.id)}"${open.has(h.id) ? " open" : ""}>` +
-      `<summary><span class="outcome">${OUTCOMES[h.outcome] || "Done"}</span><b>${esc(h.label)}</b>` +
-      `<span class="when">${esc(whenDone(h.ended))}${h.started ? ` · took ${esc(tookTime(h.started, h.ended))}` : ""}</span></summary>` +
-      (h.message ? `<p class="task-msg">${esc(h.message)}</p>` : "") +
-      (problems(h).length ? `<ul class="problems">${problems(h).map(p => `<li>${esc(p)}</li>`).join("")}</ul>` : "") +
-      ((h.log || []).length ? `<pre>${esc(h.log.join("\n"))}</pre>` : "") + `</details>`).join("")
-      : `<p class="none">Nothing yet. Each refresh, sync and download is listed here when it's done.</p>`);
+  // A running task: its progress, its log, and its Stop and Force stop buttons.
+  const running = (c, lane) => ({ id: c.id, label: c.label, lane: lane || "", stoppable: STOPPABLE.includes(c.task),
+    transfer: transferModel(c.transfer), message: c.message, pace: paceModel(c.pace), open: open.has(c.id),
+    log: (c.log || []).join("\n") });
+  HoardUI.tasks.panel($("#tasksBody"), {
+    running: [cur && running(cur), side && running(side, "side"), pj && running(pj, "projects")].filter(Boolean),
+    queue: t.queue.map(q => ({ id: q.id, label: q.label })),
+    history: t.history.map(h => ({ id: h.id, outcome: h.outcome, said: OUTCOMES[h.outcome] || "Done", label: h.label,
+      // (one piece of text, as the translator knows it: "{0} · took {1}")
+      when: whenDone(h.ended) + (h.started ? ` · took ${tookTime(h.started, h.ended)}` : ""),
+      message: h.message, problems: (h.report && h.report.problems) || [], log: (h.log || []).join("\n"),
+      open: open.has(h.id) })),
+  }, tr);
   renderBackgroundTasks(t.background || []);
   for (const pre of document.querySelectorAll("#tasksBody details[data-id] pre")) {
     const d = pre.closest("details"), was = place.get(d.dataset.id);
@@ -5389,20 +5314,15 @@ function wireProjects() {
    Hoard's share server for 14 days, and the key that opens it is after the link's "#" (so it's never sent anywhere).
    The same link pasted here adds the set, as does a long link (the set itself after its "#") from Hoard before 5.0. */
 const setById = id => (DATA.sets || []).find(s => s.id === id);
-// The sets as a dropdown's options (with New set..., unless withNew is false).
-function setOptions(first, withNew = true) {
-  return `<option value="">${esc(tr(first))}</option>` +
-    (DATA.sets || []).map(s => `<option value="${esc(s.id)}" translate="no">${esc(s.name)}</option>`).join("") +
-    (withNew ? `<option value="new">${esc(tr("New set..."))}</option>` : "");
+// The sets as a dropdown's options (with New set..., unless withNew is false): own marks a set's own name.
+function setChoices(first, withNew = true) {
+  return [{ value: "", label: tr(first) }, ...(DATA.sets || []).map(s => ({ value: s.id, label: s.name, own: true })),
+    ...(withNew ? [{ value: "new", label: tr("New set...") }] : [])];
 }
-function setsSection(a) {   // a product's details: the sets it's in, and Add it to one
-  if (!featureOn("sets")) return "";   // (Sets and Wishlists turned off, issue #422: none, and none made here)
-  const mine = (DATA.sets || []).filter(s => s.items.includes(a.tag_key));
-  return `<h3>Sets</h3><div class="chips">${mine.map(s => `<span class="tagpill"><button class="chip" data-act="showset" data-set="${esc(s.id)}" translate="no">${esc(s.name)}</button>` +
-      `<button class="untag" data-act="unset" data-set="${esc(s.id)}" aria-label="${esc(tr("Take it out of {0}", s.name))}">×</button></span>`).join("") ||
-      `<span class="none">${esc(tr("In no set yet"))}</span>`}</div>` +
-    `<div class="tagadd"><select id="setPick" aria-label="Set to add it to">${setOptions("Add it to a set")}</select>` +
-    `<button class="ghost sm" data-act="toset">Add</button></div>`;
+function setsModel(a) {   // a product's details: the sets it's in, and Add it to one (ui/ProductSets.svelte)
+  if (!featureOn("sets")) return null;   // (Sets and Wishlists turned off, issue #422: none, and none made here)
+  return { mine: (DATA.sets || []).filter(s => s.items.includes(a.tag_key)).map(s => ({ id: s.id, name: s.name })),
+    options: setChoices("Add it to a set") };
 }
 // Send a change to the sets, then read the page again. null when it didn't work.
 async function changeSets(body) {
@@ -7057,8 +6977,10 @@ const TOUR_FOLLOW = 650;   // ms: the ring's move (.tour-ring's transition), and
 // Navigation changes the active view without replacing this script.
 const onDownloads = () => APP.active === "downloads";
 const ON_MAC = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent || "");
-// A name, as the tour shows it.
-const tourName = s => `<strong>${esc(s)}</strong>`;
+// A name, as the tour shows it (ui/TourCard.svelte draws a step's words as parts: words, a name, or a link).
+const tourName = s => ({ strong: String(s) });
+// A step's words: what's said, a sentence after another (its names and links: trParts).
+const tourSay = (...said) => [{ text: said.join(" ") }];
 // the items the tour shows you: ones drawn near the top of the grid, not a stack of copies, one with a picture first
 function tourPick() {
   const drawn = [...document.querySelectorAll("#grid .slot")].slice(0, 60)
@@ -7119,122 +7041,125 @@ const TOUR_STEPS = [
   { id: "welcome", page: "library",
     title: () => tr("A quick tour of Hoard"),
     body: () => tourCount()
-      ? trHTML("Hoard does a lot more than download. This tour shows you around with your own library, {0} items from {1}, and you can try each thing as you go. It takes a few minutes.",
-               esc(tourCount().toLocaleString()), esc(listed(tourStores())))
-      : esc(tr("Hoard does a lot more than download. This tour shows you around, and you can try each thing as you go. It takes a few minutes.")),
+      ? trParts("Hoard does a lot more than download. This tour shows you around with your own library, {0} items from {1}, and you can try each thing as you go. It takes a few minutes.",
+               { text: tourCount().toLocaleString() }, { text: listed(tourStores()) })
+      : tourSay(tr("Hoard does a lot more than download. This tour shows you around, and you can try each thing as you go. It takes a few minutes.")),
     next: () => tr("Start") },
   { id: "stores", page: "library", at: () => $("#storeSeg"),
     title: () => tr("Your stores"),
-    body: () => esc(tr("Everything you own, from every store you use, in one place. Choose a store to see only what you bought there.")) },
+    body: () => tourSay(tr("Everything you own, from every store you use, in one place. Choose a store to see only what you bought there.")) },
   { id: "search", page: "library", at: () => $(".bar .search"), when: () => TOUR.pick.word,
     title: () => tr("Search"),
-    body: () => trHTML("Search finds names, creators and tags as you type. Press / to come here from anywhere. Try it: type {0}.", tourName(TOUR.pick.word)),
+    body: () => trParts("Search finds names, creators and tags as you type. Press / to come here from anywhere. Try it: type {0}.", tourName(TOUR.pick.word)),
     done: () => ($("#q").value || "").trim().length >= 2,
     leave: tourClearSearch },
   { id: "open", page: "library", at: tourTile, when: () => TOUR.pick.item,
     enter: () => { tourClearSearch(); T.closeDetail(); },
     title: () => tr("Open one"),
-    body: () => trHTML("Click {0} to see everything about it.", tourName(TOUR.pick.item.name)),
+    body: () => trParts("Click {0} to see everything about it.", tourName(TOUR.pick.item.name)),
     done: () => !!T.open() },
   { id: "detail", page: "library", at: () => $("#detail.open"), when: () => T.open(),
     title: () => tr("Its details"),
-    body: () => esc(tr("Download it from here, or open its store page. Once it's downloaded, its details also have Show in Downloads, which takes you to its files. Tag it to find it again, and if you own it on another store too, it says so.")),
+    body: () => tourSay(tr("Download it from here, or open its store page. Once it's downloaded, its details also have Show in Downloads, which takes you to its files. Tag it to find it again, and if you own it on another store too, it says so.")),
     leave: () => T.closeDetail() },
   { id: "choose", page: "library", at: () => $("#grid"), when: () => TOUR.pick.item,
     enter: () => T.closeDetail(),
     title: () => tr("Choose several"),
-    body: () => esc(ON_MAC ? tr("⌘-click two or three products, or tick the box in a tile's corner. Shift-click chooses everything in between, and ⌘A everything shown.")
+    body: () => tourSay(ON_MAC ? tr("⌘-click two or three products, or tick the box in a tile's corner. Shift-click chooses everything in between, and ⌘A everything shown.")
                            : tr("Ctrl-click two or three products, or tick the box in a tile's corner. Shift-click chooses everything in between, and Ctrl+A everything shown.")),
     done: () => chosenItems().length >= 2 },
   { id: "bar", page: "library", at: () => $("#bulk:not([hidden])"), when: () => chosenItems().length,
     title: () => tr("Do it to all of them"),
-    body: () => esc(tr("This bar works on everything you chose: download them, tag them, or archive, hide or remove them. Right-click a tile for the same menu, and press Esc to deselect them.")),
+    body: () => tourSay(tr("This bar works on everything you chose: download them, tag them, or archive, hide or remove them. Right-click a tile for the same menu, and press Esc to deselect them.")),
     leave: () => clearSelection() },
   { id: "views", page: "library", at: () => $("#views"),
     title: () => tr("Archive, Removed and Hidden"),
     // (Removed shows once something's in it, Hidden once there's a PIN: renderViews)
-    body: () => esc(tr("Archive puts away what you're done with, without losing it. Removed is for what doesn't belong: a sync never downloads it again. Hidden keeps things behind a PIN. Removed and Hidden show up here once you've removed or hidden something.")) },
+    body: () => tourSay(tr("Archive puts away what you're done with, without losing it. Removed is for what doesn't belong: a sync never downloads it again. Hidden keeps things behind a PIN. Removed and Hidden show up here once you've removed or hidden something.")) },
   { id: "sync", page: "library", at: () => $("#syncBtn"),
     title: () => tr("Sync"),
-    body: () => esc(tr("Sync reads what you own from your stores, then downloads anything new. Stores, in the Menu, is where you sign in, read one store again, or import saved pages instead. In Settings, a routine check can do this for you, and asks before it downloads anything.")) },
+    body: () => tourSay(tr("Sync reads what you own from your stores, then downloads anything new. Stores, in the Menu, is where you sign in, read one store again, or import saved pages instead. In Settings, a routine check can do this for you, and asks before it downloads anything.")) },
   { id: "to-downloads", page: "library", go: "downloads", at: () => $('.apptabs a[href="/downloads"]'),
     title: () => tr("On to your downloads"),
-    body: () => esc(tr("Downloads shows what Hoard has saved on this computer, and there's a lot more you can do with each one. Click Downloads, or Next.")) },
+    body: () => tourSay(tr("Downloads shows what Hoard has saved on this computer, and there's a lot more you can do with each one. Click Downloads, or Next.")) },
 
   { id: "downloads", page: "downloads", at: () => (tourCount() ? $("#grid") : null),
     title: () => tr("Your downloads"),
     body: () => tourCount()
-      ? esc(tr("{0} products, {1} on this computer, in folders by store, creator and product.", tourCount().toLocaleString(), sizeText(DATA.assets.reduce((t, a) => t + (a.size || 0), 0))))
-      : esc(tr("Nothing's downloaded yet. Sync or Download new saves copies of what you own here, and the rest of the tour shows what you can do with them.")) },
+      ? tourSay(tr("{0} products, {1} on this computer, in folders by store, creator and product.", tourCount().toLocaleString(), sizeText(DATA.assets.reduce((t, a) => t + (a.size || 0), 0))))
+      : tourSay(tr("Nothing's downloaded yet. Sync or Download new saves copies of what you own here, and the rest of the tour shows what you can do with them.")) },
   { id: "dl-open", page: "downloads", at: tourTile, when: () => TOUR.pick.item,
     title: () => tr("Open one"),
-    body: () => trHTML("Click {0} to see its files.", tourName(TOUR.pick.item.name)),
+    body: () => trParts("Click {0} to see its files.", tourName(TOUR.pick.item.name)),
     done: () => !!tourOpen() },
   { id: "inside", page: "downloads", at: () => $('#detail.open [data-act="inside"]'), when: () => TOUR.pick.inside,
     enter: tourEnsureDetail,
     title: () => tr("Look inside"),
-    body: () => esc(tr("See what a Unity package or a zip holds, with pictures, without unpacking it or opening Unity. Try it: Look inside.")),
+    body: () => tourSay(tr("See what a Unity package or a zip holds, with pictures, without unpacking it or opening Unity. Try it: Look inside.")),
     done: tourInsideOpen },
   { id: "inside-win", page: "downloads", at: () => $("#insideWin:not([hidden])"), when: tourInsideOpen,
     title: () => tr("Search inside"),
-    body: () => esc(tr("Open its folders, or search for a file by name. Hoard reads it where it is, and changes nothing.")),
+    body: () => tourSay(tr("Open its folders, or search for a file by name. Hoard reads it where it is, and changes nothing.")),
     leave: () => { if (tourInsideOpen()) WINDOWS.insideWin(); } },
   { id: "needs", page: "downloads", at: () => tourSection($("#detail.open #needsHead")), when: () => TOUR.pick.item && TOUR.pick.item.needs,
     enter: tourEnsureDetail,
     title: () => tr("What it needs"),
-    body: () => esc(tr("Hoard reads each package for what else it uses, such as a shader or a tool, with a link to get it. Hoard for Unity checks it too, and asks before importing something your project is missing.")) },
+    body: () => tourSay(tr("Hoard reads each package for what else it uses, such as a shader or a tool, with a link to get it. Hoard for Unity checks it too, and asks before importing something your project is missing.")) },
   { id: "tags", page: "downloads", at: () => tourSection($("#detail.open #tagInput")), when: () => TOUR.pick.item,
     enter: () => { tourEnsureDetail(); TOUR.tags = ((tourOpen() || {}).tags || []).length; },
     title: () => tr("Tags"),
-    body: () => esc(tr("Tags are your own words for things: an outfit, a base, a style. Add one here, or to many at once from the selection bar. Suggested tags come from words in your products' names. In Tags, give a tag a kind, such as Avatar or Clothing, and your tags are grouped by it.")),
+    body: () => tourSay(tr("Tags are your own words for things: an outfit, a base, a style. Add one here, or to many at once from the selection bar. Suggested tags come from words in your products' names. In Tags, give a tag a kind, such as Avatar or Clothing, and your tags are grouped by it.")),
     done: () => ((tourOpen() || {}).tags || []).length > TOUR.tags },
   { id: "sets", page: "downloads", feature: "sets", at: () => $('#storeSeg [data-store="Sets"]'),
     enter: () => T.closeDetail(),
     title: () => tr("Sets and Wishlists"),
-    body: () => esc(tr("A set gathers products that go together, such as an avatar and its outfits, downloaded or not, with a picture of your choosing. Make one in Sets, from the selection bar, or from a project in Projects. Share it as a short link that shows what's in it and where to buy each, for 14 days. Hoard for Unity imports a whole set at once.")) +
-      " " + esc(tr("Try it: open Sets and Wishlists.")),
+    body: () => tourSay(tr("A set gathers products that go together, such as an avatar and its outfits, downloaded or not, with a picture of your choosing. Make one in Sets, from the selection bar, or from a project in Projects. Share it as a short link that shows what's in it and where to buy each, for 14 days. Hoard for Unity imports a whole set at once."),
+      tr("Try it: open Sets and Wishlists.")),
     done: inSets },
   // in the Sets tab, once it's open (else these two are passed by)
   { id: "wishlists", page: "downloads", feature: "wishlists", at: () => { const b = $('[data-setx="readwish"]'); return b && b.closest(".sets-top"); }, when: inSets,
     title: () => tr("Wishlists"),
     // (opened for you when it isn't, as Skip on Sets and Wishlists passed it by; closed again on the way back to it)
     open: tourSetsOn, leave: () => { if (TOUR.back) tourSetsOff(); },
-    body: () => esc(tr("Your wishlists from the stores live here too, with what each product costs. Read my wishlists brings them in from the stores you're signed in to. Read them again later, and anything that got cheaper is marked.")) },
+    body: () => tourSay(tr("Your wishlists from the stores live here too, with what each product costs. Read my wishlists brings them in from the stores you're signed in to. Read them again later, and anything that got cheaper is marked.")) },
   { id: "mix", page: "downloads", feature: "sets", at: () => $('[data-setx="mix"]'), when: inSets,
     title: () => tr("Mix and match"),
     open: tourSetsOn,
-    body: () => esc(tr("Mix and match picks an avatar and an outfit at random from what you own, by your tags' kinds: an Avatar tag on your bases, and Clothing tags on your clothes. Keep the picks you like, pick the rest again, and make a set of them.")),
+    body: () => tourSay(tr("Mix and match picks an avatar and an outfit at random from what you own, by your tags' kinds: an Avatar tag on your bases, and Clothing tags on your clothes. Keep the picks you like, pick the rest again, and make a set of them.")),
     leave: tourSetsOff },
   { id: "updates", page: "downloads", at: () => $('#views [data-view="updates"]'),
     title: () => tr("Asset updates"),
-    body: () => esc(tr("When a store has newer files for something you downloaded, it's listed here. Settings can keep the previous version too, so you can go back.")) },
+    body: () => tourSay(tr("When a store has newer files for something you downloaded, it's listed here. Settings can keep the previous version too, so you can go back.")) },
   { id: "space", page: "downloads", at: () => $('#views [data-view="space"]'),
     title: () => tr("Disk space"),
-    body: () => esc(tr("What takes the most room, files kept twice, what no project uses, and products you have from more than one store. Try it: Disk space.")),
+    body: () => tourSay(tr("What takes the most room, files kept twice, what no project uses, and products you have from more than one store. Try it: Disk space.")),
     done: () => state.view === "space" },
   { id: "dupes", page: "downloads", at: () => $('[data-space="dupes"]') || $("#viewBar:not([hidden])"), when: () => state.view === "space",
     title: () => tr("Free some room"),
-    body: () => esc(tr("Choose from any of these lists to move things to another library folder, archive them or delete their files. From more than one store keeps one store's copy, and the others won't download again.")),
+    body: () => tourSay(tr("Choose from any of these lists to move things to another library folder, archive them or delete their files. From more than one store keeps one store's copy, and the others won't download again.")),
     leave: () => showView("downloads") },
   { id: "local", page: "downloads", feature: "local", at: () => $('.apptabs a[href="/downloads#store=Local"]'),
     title: () => tr("Local"),
-    body: () => esc(tr("Your own packages, textures and materials can live here alongside what you've bought. Tag, search and import them into Unity like everything else, each with a picture of your choosing. Add your own, in Local, brings them in.")) },
+    body: () => tourSay(tr("Your own packages, textures and materials can live here alongside what you've bought. Tag, search and import them into Unity like everything else, each with a picture of your choosing. Add your own, in Local, brings them in.")) },
   { id: "projects", page: "downloads", feature: "projects", at: () => $("#projectsTab"),
     title: () => tr("Projects"),
-    body: () => esc(tr("Projects lists your Unity projects: the same list as VRChat's Creator Companion and ALCOM (another app for managing VRChat projects). Make one from a template, with the packages and library products it needs, open it in Unity, and change its packages. With Hoard for Unity in a project, it also shows what the project uses and its credits.")) + " " +
-      esc(tr("Backups, in Projects, lists your projects' backups, marks the old ones, and says when their drive is low on space. You choose which to delete or move to another drive: Hoard never does it by itself.")) },
+    body: () => tourSay(tr("Projects lists your Unity projects: the same list as VRChat's Creator Companion and ALCOM (another app for managing VRChat projects). Make one from a template, with the packages and library products it needs, open it in Unity, and change its packages. With Hoard for Unity in a project, it also shows what the project uses and its credits."),
+      tr("Backups, in Projects, lists your projects' backups, marks the old ones, and says when their drive is low on space. You choose which to delete or move to another drive: Hoard never does it by itself.")) },
   { id: "tasks", page: "downloads", at: () => $("#tasksTab"),
     title: () => tr("Tasks"),
-    body: () => esc(tr("Everything Hoard does, such as a sync or a download, shows up here while it runs, along with what it found. You can keep working in the meantime.")) },
+    body: () => tourSay(tr("Everything Hoard does, such as a sync or a download, shows up here while it runs, along with what it found. You can keep working in the meantime.")) },
   { id: "settings", page: "downloads", at: () => $("#menuBtn"),
     title: () => tr("Menu"),
-    body: () => esc(tr("Tags, Stores, Rescan and Settings. Settings has your language, light or dark, themes, styles and text size; the routine check; previous versions; more library folders; and Backup, for your tags, sets and settings. This tour is there too.")) },
+    body: () => tourSay(tr("Tags, Stores, Rescan and Settings. Settings has your language, light or dark, themes, styles and text size; the routine check; previous versions; more library folders; and Backup, for your tags, sets and settings. This tour is there too.")) },
   { id: "end", page: "downloads",
     title: () => tr("That's the tour"),
     // (the wiki a link, Help in the Menu's: its words translated around it, as a sentence in the page is)
-    body: () => esc(tr("You've seen the main things. <0>Hoard's wiki</0> has the rest (Help, in the Menu, opens it too), and What's new, in Settings, lists every change."))
-      .replace(/&lt;0&gt;(.*?)&lt;\/0&gt;/, (_, words) => !$("#helpLink") ? words
-        : `<a href="${esc($("#helpLink").href)}" target="_blank" rel="noopener noreferrer">${words}</a>`),
+    body: () => {
+      const [before, words, after] = tr("You've seen the main things. <0>Hoard's wiki</0> has the rest (Help, in the Menu, opens it too), and What's new, in Settings, lists every change.")
+        .split(/<0>(.*?)<\/0>/);
+      if (words === undefined) return tourSay(before);   // (a translation with no link in it)
+      return [{ text: before }, $("#helpLink") ? { href: $("#helpLink").href, text: words } : { text: words }, { text: after }];
+    },
     next: () => tr("Finish") },
 ];
 // The tour's steps, leaving out those for a part of Hoard turned off in Features (its tab isn't there to show, and
@@ -7255,10 +7180,7 @@ function tourBuild() {
   TOUR.card.setAttribute("aria-describedby", "tourBody");
   TOUR.card.setAttribute("translate", "no");   // (in your language already: tr())
   TOUR.card.tabIndex = -1;
-  TOUR.card.innerHTML = `<p class="tour-n" id="tourN"></p><h2 id="tourTitle"></h2><p id="tourBody"></p>` +
-    `<p class="tour-try" id="tourTry" hidden></p>` +
-    `<div class="tour-go"><button class="linkish" data-tour="end"></button>` +
-    `<span><button class="ghost sm" data-tour="back"></button> <button class="primary sm" data-tour="next"></button></span></div>`;
+  HoardUI.tour.card(TOUR.card, {});   // (ui/TourCard.svelte: drawn with each step, tourDraw)
   TOUR.card.addEventListener("click", e => {
     const b = e.target.closest("[data-tour]");
     if (b) tourMove(b.dataset.tour);
@@ -7284,7 +7206,7 @@ function tourEnd(finished) {
   if (step && step.leave) try { step.leave(); } catch (e) { /* gone already */ }
   TOUR.i = TOUR.drawn = -1;
   clearTimeout(TOUR.follow);
-  if (TOUR.card) { TOUR.card.remove(); TOUR.ring.remove(); TOUR.card = TOUR.ring = null; }
+  if (TOUR.card) { HoardUI.tour.card(TOUR.card, null); TOUR.card.remove(); TOUR.ring.remove(); TOUR.card = TOUR.ring = null; }
   tourSave(null);
   if (finished) toast("Take the tour again any time, from Settings.");
 }
@@ -7329,18 +7251,12 @@ function tourDraw() {
   const s = TOUR.steps[TOUR.i], c = TOUR.card;
   if (!s || !c) return;
   const last = TOUR.i === TOUR.steps.length - 1;
-  c.querySelector("#tourN").textContent = tr("{0} of {1}", TOUR.i + 1, TOUR.steps.length);
-  c.querySelector("#tourTitle").textContent = s.title();
-  c.querySelector("#tourBody").innerHTML = s.body();
-  c.querySelector("#tourTry").hidden = !s.done;
-  c.querySelector("#tourTry").textContent = tr("Try it, and the tour goes on by itself.");
-  c.querySelector("#tourTry").classList.remove("done");
-  c.querySelector('[data-tour="end"]').textContent = last ? "" : tr("End the tour");
-  c.querySelector('[data-tour="end"]').hidden = last;
-  const back = c.querySelector('[data-tour="back"]');
-  back.textContent = tr("Back");
-  back.hidden = TOUR.i === 0 || TOUR.steps[TOUR.i - 1].page !== s.page;
-  c.querySelector('[data-tour="next"]').textContent = s.next ? s.next() : s.done ? tr("Skip") : tr("Next");
+  HoardUI.tour.card(c, {   // (ui/TourCard.svelte)
+    n: tr("{0} of {1}", TOUR.i + 1, TOUR.steps.length), title: s.title(), body: s.body(),
+    tryShown: !!s.done, tryText: tr("Try it, and the tour goes on by itself."),
+    end: last ? "" : tr("End the tour"), endHidden: last,
+    back: tr("Back"), backHidden: TOUR.i === 0 || TOUR.steps[TOUR.i - 1].page !== s.page,
+    next: s.next ? s.next() : s.done ? tr("Skip") : tr("Next") });
   if (TOUR.drawn !== -1 && TOUR.drawn !== TOUR.i && motionOk()) {   // another step: the card follows the ring there
     c.classList.add("tour-wait");
     clearTimeout(TOUR.follow);
@@ -7425,14 +7341,15 @@ function showSpots() {
     if (seen.has(s.id) || !at || document.querySelector(`.new-spot[data-spot="${s.id}"]`)) continue;
     const note = document.createElement("div");
     note.className = "new-spot"; note.dataset.spot = s.id; note.setAttribute("role", "note");
-    note.innerHTML = `<p>${esc(tr(s.text))}</p><button class="ghost sm" data-spot-ok>${esc(tr("Got it"))}</button>`;
     at.after(note);
+    HoardUI.tour.note(note, { text: tr(s.text), ok: tr("Got it") });   // (ui/SpotNote.svelte)
   }
 }
 document.addEventListener("click", e => {
   const b = e.target.closest("[data-spot-ok]");
   if (!b) return;
   const note = b.closest(".new-spot");
+  HoardUI.tour.note(note, null);
   note.remove();
   uiSave({ spots_seen: [...new Set([...(UI.spots_seen || []), note.dataset.spot])] });
 });

@@ -181,15 +181,11 @@ function renderViews() {
       || (v === "hidden" && p.pin_set) || (v === "space" && onDisk)).map(v =>
     ({ key: v, label: VIEWS[v], icon: VIEW_ICONS[v], count: viewCount(v, n(v), !!whenChecked(), onDisk), checked: state.view === v,
        locked: v === "hidden" && !p.unlocked })));
-  const bar = $("#viewBar");
+  const bar = $("#viewBar");   // (the view's note, ui/ViewBar.svelte: Hidden's with Bring in all 18+ products, issue #450)
   bar.hidden = state.view === "downloads";
-  bar.innerHTML = state.view === "updates" ? updatesBar(n("updates")) : state.view === "space" ? spaceBar()
-    : state.view === "problems" ? `<p>${esc(tr("Downloads with a problem: files missing or changed on disk, a download that didn't finish, or a Local folder that's gone. Open one to see what to do."))}</p>`
-    : state.view === "archive" ? `<p>Downloads of what you archived in the Library. Their files stay where they are.</p>`
-    : state.view === "removed" ? `<p>Downloads of what you removed from the Library. The files stay on disk until you delete them: open one and choose <b>Delete downloaded files</b>.</p>`
-    : state.view === "hidden" ? `<p>Downloads of your hidden items, shown while the hidden library is unlocked. Change your PIN in the Library.</p>
-        <button class="ghost sm" data-privacy="lock">Lock now</button>` +
-        (adultToHide().length ? `<button class="ghost sm" data-privacy="adult">Bring in all 18+ products</button>` : "") : "";   // (issue #450)
+  HoardUI.lists.show(bar, "viewBar", state.view === "updates" ? updatesBar(n("updates")) : state.view === "space" ? { kind: "space", space: spaceBar() }
+    : state.view === "problems" ? { kind: "problems" } : state.view === "archive" ? { kind: "dlArchive" } : state.view === "removed" ? { kind: "dlRemoved" }
+    : state.view === "hidden" ? { kind: "dlHidden", adult: !!adultToHide().length } : null, tr);
   renderGlance();
 }
 /* ---------- updates (issue #26): a check reads your stores without downloading anything, and lists what each
@@ -215,24 +211,19 @@ function updatesBar(n) {
   const say = [n ? tr(n === 1 ? "1 download has newer files on the store, added or changed by the creator since you downloaded it."
                                : "{0} downloads have newer files on the store, added or changed by the creator since you downloaded them.", n)
                  : tr("Nothing to update."), when ? tr("Last checked {0}.", when) : tr("Not checked yet.")];
-  return `<p>${say.map(esc).join(" ")}</p>` +
-    `<button class="ghost sm" data-upd="check">Check for updates</button>` +
-    (n ? `<button class="primary sm" data-upd="all">Update all</button>` : "");
+  return { kind: "updates", say: say.join(" "), n };
 }
    // (shared.js: a set made from a project shows in Sets)
 // Previous versions (hoard/previous.py): what updates replaced, kept in the product's folder, to put back
 function previousSection(a) {
   const list = a.previous || [];
-  if (!list.length) return "";
+  if (!list.length) return null;
   // A previous version's time, as this computer writes one.
   const when = s => { const m = /^(\d{4})-(\d\d)-(\d\d) (\d\d)(\d\d)/.exec(s);
     return m ? new Date(+m[1], m[2] - 1, +m[3], +m[4], +m[5]).toLocaleString(document.documentElement.lang || undefined,
       { dateStyle: "medium", timeStyle: "short" }) : s; };
-  return `<h3>Previous versions<span class="muted">${esc(sizeText(list.reduce((t, v) => t + v.size, 0)))}</span></h3>` +
-    `<ul class="files">${list.map(v => `<li><span class="fn"><span translate="no">${esc(v.file)}</span>` +
-      `<br><span class="muted">${esc(tr("Replaced {0}", when(v.stamp)))}</span></span><span class="fs">${fmtSize(v.size)}</span>` +
-      `<button class="ghost sm" data-act="restore" data-stamp="${esc(v.stamp)}" data-file="${esc(v.file)}">Restore</button></li>`).join("")}</ul>` +
-    `<p class="sub">Restore puts it back and keeps the one it replaces here, so you can change your mind.</p>`;
+  return { size: sizeText(list.reduce((t, v) => t + v.size, 0)),
+    list: list.map(v => ({ file: v.file, when: when(v.stamp), size: fmtSize(v.size), stamp: v.stamp })) };
 }
 // Put a previous version of a file back, once you say so (the current one is kept as a previous version).
 async function restorePrevious(a, b) {
@@ -246,34 +237,23 @@ async function restorePrevious(a, b) {
 // What it needs (hoard/needs.py): the tools and other products its packages use, from what Hoard has read of them
 function needsSection(a) {
   const n = a.needs, R = DATA.needs_reading || {};
-  if (!n) return "";
-  const head = `<h3 id="needsHead">What it needs</h3>`;
-  if (!n.read) return head + `<p class="sub">${esc(R.reading && R.total
+  if (!n) return null;
+  if (!n.read) return { wait: R.reading && R.total
     ? tr("Hoard is reading your packages to find out ({0} of {1}).", R.done.toLocaleString(), R.total.toLocaleString())
-    : tr("Hoard reads your packages to find out, while nothing else is running."))}</p>`;
-  const rows = [
-    ...n.tools.map(t => `<li><span class="nm"><span translate="no">${esc(t.name)}${t.versions.length ? " " + esc(t.versions.join(", ")) : ""}</span>` +
-      (t.common ? ` <span class="muted">${esc(tr("(every VRChat project has it)"))}</span>` : "") + `</span>` +
-      (t.common || !safeUrl(t.url) ? "<span></span>" : `<a class="ghost sm" href="${esc(safeUrl(t.url))}" target="_blank" rel="noopener noreferrer">Get it</a>`) + `</li>`),
-    ...n.products.map(o => `<li><span class="nm"><span translate="no">${esc(o.name)}</span> <span class="muted" translate="no">${esc(tr("by {0}", o.creator))}</span></span>` +
-      `<button class="ghost sm" data-act="goto" data-id="${o.id}">View</button></li>`),
-  ];
-  const unknown = n.unknown ? `<p class="sub">${esc(tr("It also uses files from other products, such as a base avatar or a shader."))}</p>` : "";
-  if (!rows.length && !unknown) return head + `<p class="sub">${esc(tr("Nothing from elsewhere. Everything it uses is included."))}</p>`;
-  return head + (rows.length ? `<ul class="needs">${rows.join("")}</ul>` : "") + unknown;
+    : tr("Hoard reads your packages to find out, while nothing else is running.") };
+  return {
+    tools: n.tools.map(t => ({ name: t.name + (t.versions.length ? " " + t.versions.join(", ") : ""), common: !!t.common,
+      url: t.common ? "" : safeUrl(t.url) || "" })),
+    products: n.products.map(o => ({ name: o.name, creator: o.creator, id: o.id })),
+    unknown: !!n.unknown,
+  };
 }
 // A download's details: its update (what's newer, to download), or a button to check for one.
 function updateSection(a) {
-  if (retiredWhy(a) && !isLocal(a))   // (never checked now: said so, with what to do instead)
-    return `<p class="sub retired-note">${esc(tr("Hoard no longer checks {0} for updates or downloads its files. Download a newer version on {0} in your own browser, and add its files to Local.", storeName(a.store)))}</p>`;
-  if (!canDownload(a)) return "";
-  if (!hasUpdate(a)) return `<div class="update"><button class="ghost sm" data-act="check-one">Check for updates</button>` +
-    `<span class="muted">Checks ${storeName(a.store)} for this product, without downloading anything.</span></div>` +
-    `<div class="update"><button class="ghost sm" data-act="more">${esc(tr("Download more of it..."))}</button>` +
-    `<span class="muted">${esc(tr("Its files you haven't downloaded, to choose from."))}</span></div>`;
-  return `<div class="update"><strong>Update available</strong><ul>${a.update.map(f =>
-      `<li>${esc(f.file)} <span class="muted-inline">(${f.kind === "changed" ? "changed" : "new"})</span></li>`).join("")}</ul>` +
-    `<button class="primary sm" data-act="update-one">Update</button> <button class="ghost sm" data-act="check-one">Check again</button></div>`;
+  if (retiredWhy(a) && !isLocal(a)) return { kind: "retired" };   // (never checked now: said so, with what to do instead)
+  if (!canDownload(a)) return null;
+  if (!hasUpdate(a)) return { kind: "check" };
+  return { kind: "update", files: a.update.map(f => ({ file: f.file, kind: f.kind })) };
 }
 // Download the updates of some downloads.
 function updateItems(list) {
@@ -341,31 +321,24 @@ function dupeRemovals(groups = dupeGroups()) {
 // The products downloaded from more than one store: which copy of each to keep.
 function dupesPanel() {
   const groups = dupeGroups();
-  if (!groups.length) return `<p class="muted">${esc(tr("Nothing here is downloaded from more than one store."))}</p>`;
+  if (!groups.length) return { none: true };
   const stores = [...new Set(groups.flat().map(a => a.store))].sort((x, y) => coll.compare(storeName(x), storeName(y)));
   const going = dupeRemovals(groups), bytes = going.reduce((t, a) => t + a.size, 0);
-  return `<div class="dupes"><p>${esc(tr(groups.length === 1 ? "1 product is downloaded from more than one store." : "{0} products are downloaded from more than one store.", groups.length.toLocaleString()))} ` +
-    `${esc(tr("Choose the copy to keep. The others are removed from your library, so a sync won't download them again, and their files are deleted. You can bring one back with Restore, under Removed in the Library."))}</p>` +
-    `<div class="row"><label for="dupeStore">${esc(tr("Keep the copy from"))}</label> <select id="dupeStore">` +
-    stores.map(st => `<option value="${esc(st)}">${esc(storeName(st))}</option>`).join("") + `</select>` +
-    `<button class="ghost sm" data-dupe="apply">${esc(tr("In every one"))}</button>` +
-    `<button class="linkish" data-dupe="none">${esc(tr("Keep them all"))}</button></div>` +
-    `<ul class="dupelist">${groups.map(g => {
-      const k = g[0].stack_key, keep = dupeKeep.get(k), name = `dk-${g[0].id}`;
-      // Which copy to keep, as a radio button.
-      const opt = (v, label, on) => `<label><input type="radio" name="${name}" data-stack="${esc(k)}" value="${v}"${on ? " checked" : ""}> ${label}</label>`;
+  return { count: tr(groups.length === 1 ? "1 product is downloaded from more than one store." : "{0} products are downloaded from more than one store.", groups.length.toLocaleString()),
+    stores: stores.map(st => ({ value: st, label: storeName(st) })), going: going.length, goText: dupeGoText(going, bytes),
+    groups: groups.map(g => {
+      const k = g[0].stack_key, keep = dupeKeep.get(k);
       const twice = st => g.filter(a => a.store === st).length > 1;   // two from one store: which is which, by name
-      return `<li><span class="nm"><b translate="no">${esc(g[0].name)}</b> <span class="muted" translate="no">${esc(tr("by {0}", g[0].creator))}</span></span><span class="opts">` +
-        g.map(a => opt(a.id, esc(tr("Keep {0}", storeName(a.store))) + (twice(a.store) ? ` <span translate="no">${esc(a.name)}</span>` : "") +
-                             ` <span class="muted">(${esc(sizeText(a.size))})</span>`, keep === a.id)).join("") +
-        opt("", esc(tr("Keep all")), keep == null || !g.some(a => a.id === keep)) + `</span></li>`;
-    }).join("")}</ul>` +
-    `<button class="primary sm danger" data-dupe="go"${going.length ? "" : " disabled"}>${dupeGoText(going, bytes)}</button></div>`;
+      // each copy to keep, as a radio button, and Keep all
+      return { name: g[0].name, by: tr("by {0}", g[0].creator), radio: `dk-${g[0].id}`, stack: k,
+        opts: [...g.map(a => ({ value: String(a.id), text: tr("Keep {0}", storeName(a.store)), twice: twice(a.store) ? a.name : "", size: sizeText(a.size), on: keep === a.id })),
+               { value: "", text: tr("Keep all"), twice: "", size: null, on: keep == null || !g.some(a => a.id === keep) }] };
+    }) };
 }
 // The button's words: how many copies go, and the room it frees.
 function dupeGoText(going, bytes) {
-  return esc(going.length ? tr(going.length === 1 ? "Remove 1 copy ({1})" : "Remove {0} copies ({1})", going.length.toLocaleString(), sizeText(bytes))
-                          : tr("Choose the copies to keep"));
+  return going.length ? tr(going.length === 1 ? "Remove 1 copy ({1})" : "Remove {0} copies ({1})", going.length.toLocaleString(), sizeText(bytes))
+                      : tr("Choose the copies to keep");
 }
 // Remove the copies not kept (their files deleted), once you say so.
 async function removeDupes() {
@@ -418,26 +391,20 @@ function mapSpace(j) {   // (again after each reload of the downloads, whose ids
 function spaceBar() {
   const here = DATA.assets.filter(takesSpace), total = here.reduce((t, a) => t + a.size, 0);
   const unused = here.filter(a => !isLocal(a) && !(a.used_in || []).length);
-  // One of Disk space's chips, with its count.
-  const chip = (v, label, n) => `<button class="chip" data-space="${v}" aria-pressed="${state.space === v}">${label}` +
-    (n != null ? `<span class="n">${esc(String(n))}</span>` : "") + `</button>`;
-  const copies = !SPACE ? `<span class="muted">Looking for copies…</span>`
-    : chip("copies", "Same file kept twice", SPACE.files ? `${SPACE.of.size.toLocaleString()} · ${sizeText(SPACE.saving)} to free` : 0);
   const notes = [];
-  if (SPACE && SPACE.failed) notes.push("Couldn't look for copies just now.");
-  else if (SPACE && SPACE.unchecked) notes.push(esc(tr(SPACE.unchecked === 1 ? "1 file hasn't been checked yet, so copies of it aren't shown."
-                                                                            : "{0} files haven't been checked yet, so copies of them aren't shown.",
-                                                     SPACE.unchecked.toLocaleString())) + ` <button class="linkish" data-checknow>Check now</button>`);
+  if (SPACE && SPACE.failed) notes.push({ text: "Couldn't look for copies just now." });
+  else if (SPACE && SPACE.unchecked) notes.push({ check: true, text: tr(SPACE.unchecked === 1 ? "1 file hasn't been checked yet, so copies of it aren't shown."
+                                                                                              : "{0} files haven't been checked yet, so copies of them aren't shown.",
+                                                                       SPACE.unchecked.toLocaleString()) });
   if (state.space === "unused" && SPACE && !SPACE.projects)
-    notes.push("Hoard hasn't found any Unity projects yet. Open a project with Hoard for Unity, or add one in Projects.");
+    notes.push({ text: "Hoard hasn't found any Unity projects yet. Open a project with Hoard for Unity, or add one in Projects." });
   const said = here.length === 1 ? "1 download takes up {1}." : state.spaceSort === "size" ? "{0} downloads take up {1}, shown biggest first."
     : "{0} downloads take up {1}.";   // (biggest first unless another sort is chosen here)
-  return `<p>${esc(tr(said, here.length.toLocaleString(), sizeText(total)))} ` +
-    `<span>To free up space, choose them (tick their boxes or right-click), then move them to another library folder, archive them or delete their files.</span></p>` +
-    `<div class="chips">${chip("", "Everything")}${copies}${chip("dupes", "From more than one store", dupeGroups().length.toLocaleString())}` +
-    `${chip("unused", "Not in any Unity project", unused.length.toLocaleString())}` +
-    `${chip("archived", "Archived", here.filter(a => a.mark === "archived").length.toLocaleString())}</div>` +
-    notes.map(t => `<p class="muted">${t}</p>`).join("") + (state.space === "dupes" ? dupesPanel() : "");
+  // (Same file kept twice: none while it's still looking; its count, and the room freeing them would make)
+  return { said: tr(said, here.length.toLocaleString(), sizeText(total)), space: state.space,
+    copies: !SPACE ? null : SPACE.files ? `${SPACE.of.size.toLocaleString()} · ${sizeText(SPACE.saving)} to free` : "0",
+    dupes: dupeGroups().length.toLocaleString(), unused: unused.length.toLocaleString(),
+    archived: here.filter(a => a.mark === "archived").length.toLocaleString(), notes, panel: state.space === "dupes" ? dupesPanel() : null };
 }
 /* Disk space at a glance (HoardUI.space, ui/SpaceOverview.svelte, issue #447): above the tiles, what takes the
    room by file type, store and creator, each drive, what could be freed and how it grew, from the downloads the tiles
@@ -516,12 +483,11 @@ function renderGlance() {
 // A download's details: the files of it that are kept elsewhere too.
 function spaceSection(a) {
   const e = copiesOf(a);
-  if (!e) return "";
-  return `<div class="update"><strong>${esc(tr(e.files === 1 ? "1 file is kept elsewhere too" : "{0} files are kept elsewhere too", e.files.toLocaleString()))}</strong>` +
-    ` <span class="muted-inline">(${esc(sizeText(e.bytes))})</span><ul>` +
-    [...e.others].map(id => byId.get(id)).filter(Boolean).map(o => `<li>${esc(o.name)} <span class="muted-inline">(${esc(storeName(o.store))}` +
-      `${(DATA.libraries || []).length > 1 ? `, ${esc(libName(o.library || 0))}` : ""})</span> ` +
-      `<button class="linkish" data-act="goto" data-id="${o.id}">View</button></li>`).join("") + `</ul></div>`;
+  if (!e) return null;
+  return { head: tr(e.files === 1 ? "1 file is kept elsewhere too" : "{0} files are kept elsewhere too", e.files.toLocaleString()),
+    size: sizeText(e.bytes),
+    others: [...e.others].map(id => byId.get(id)).filter(Boolean).map(o => ({ name: o.name, id: o.id,
+      where: storeName(o.store) + ((DATA.libraries || []).length > 1 ? `, ${libName(o.library || 0)}` : "") })) };
 }
 
 
@@ -621,30 +587,24 @@ function renderGrid(list, folders = []) {
   const lead = HoardUI.localfolders.tiles(folders, tr), first = {};   // (Svelte's: ui/LocalFolderTile.svelte)
   (cards = cards || lazyCards(grid)).show(lead ? [first, ...list] : list, a => a === first ? lead : slotHTML(a));
 
-  const empty = $("#empty");
+  const empty = $("#empty");   // (why there are none: ui/GridEmpty.svelte)
   if (DATA.error) {
-    empty.innerHTML = `<h2>Can't reach your downloads</h2><p>${esc(DATA.error)}</p>`;
-  } else if (!DATA.assets.length) {
+    HoardUI.lists.show(empty, "empty", { kind: "error", title: "Can't reach your downloads", text: DATA.error });
+  } else if (!DATA.assets.length) {   // (where it looked, and what it found there)
     const st = DATA.status || { stores: {}, elsewhere: [] };
-    const rows = Object.entries(st.stores).map(([s, i]) =>
-      `<li>${storeName(s)}: ${i.found ? `manifest found, ${i.assets} assets with files` : `no <code>${esc(i.manifest)}</code>`}</li>`).join("");
-    const other = st.elsewhere.map(p => `<li>Downloads found in <code>${esc(p)}</code>. To use them, choose that folder in Settings.</li>`).join("");
-    empty.innerHTML = `<svg viewBox="0 0 64 64" aria-hidden="true"><g class="boxes heap">${heapMarkup(heapBoxes())}</g></svg><h2>Nothing downloaded yet</h2>` +
-      (Object.values(st.stores).some(i => i.found)
-        ? `<p>Looking in <code>${esc(DATA.root)}</code>.</p><ul>${rows}${other}</ul>`
-        : `<p>Sign in to your stores (in the Library, choose <strong>Stores</strong>), then choose <strong>Download new</strong>. ` +
-          `Files go to <code>${esc(DATA.root)}</code>. You can pick another folder in Settings.</p>` + (other ? `<ul>${other}</ul>` : "")) +
-      (Object.values(st.stores).some(i => i.found) ? `<p>Choose <strong>Download new</strong> to download everything you own.</p>` : "");
+    HoardUI.lists.show(empty, "empty", { kind: "downloads", boxes: heapBoxes(), heap: drawHeapIn, root: DATA.root, found: Object.values(st.stores).some(i => i.found),
+      rows: Object.entries(st.stores).map(([s, i]) => ({ store: storeName(s), found: !!i.found, assets: i.assets, manifest: i.manifest })), other: st.elsewhere });
   } else if (!list.length && !filtersActive() && state.view === "space") {
     const unchecked = SPACE && SPACE.unchecked;   // (some files not checked yet: no copies found so far, not none)
-    empty.innerHTML = `<h2>${{ copies: unchecked ? "No copies found so far" : "No file is kept twice", unused: "Every download is in a Unity project" }[state.space] || "Nothing here"}</h2>` +
-      (state.space === "copies" && unchecked ? `<p>Some files haven't been checked yet. Check now to include them too.</p>` : "");
+    HoardUI.lists.show(empty, "empty", { kind: "title",
+      title: { copies: unchecked ? "No copies found so far" : "No file is kept twice", unused: "Every download is in a Unity project" }[state.space] || "Nothing here",
+      note: state.space === "copies" && unchecked ? "Some files haven't been checked yet. Check now to include them too." : "" });
   } else if (!list.length && !filtersActive()) {
-    empty.innerHTML = `<h2>${{ updates: "Nothing to update", archive: "Nothing archived is downloaded", removed: "Nothing removed is downloaded",
-                               hidden: "Nothing hidden is downloaded" }[state.view] || "Nothing here"}</h2>` +
-      (state.view === "downloads" ? `<p>Everything downloaded is archived, removed or hidden in the Library.</p>` : "");
+    HoardUI.lists.show(empty, "empty", { kind: "title", title: { updates: "Nothing to update", archive: "Nothing archived is downloaded", removed: "Nothing removed is downloaded",
+                                                                 hidden: "Nothing hidden is downloaded" }[state.view] || "Nothing here",
+      note: state.view === "downloads" ? "Everything downloaded is archived, removed or hidden in the Library." : "" });
   } else if (!list.length) {
-    empty.innerHTML = `<h2>Nothing in your downloads matches that</h2><p><button class="linkish" data-clear="all">Clear filters</button></p>`;
+    HoardUI.lists.show(empty, "empty", { kind: "nomatch", title: "Nothing in your downloads matches that" });
   }
   empty.hidden = list.length > 0 || folders.length > 0 || (inSets() && !DATA.error && DATA.assets.length > 0);   // (Sets says what it has)
 }
@@ -655,16 +615,15 @@ function renderFacets(list) {
 
   const typeCounts = countBy(list, "types");
   for (const t of state.types) if (!typeCounts.has(t)) typeCounts.set(t, 0);
-  $("#types").innerHTML = [...typeCounts].sort((x, y) => y[1] - x[1] || coll.compare(x[0], y[0])).map(([t, n]) =>
-    `<button class="chip" data-type="${esc(t)}" aria-pressed="${state.types.has(t)}">.${esc(t)}<span class="n">${n}</span></button>`).join("");
+  HoardUI.lists.show($("#types"), "chips", [...typeCounts].sort((x, y) => y[1] - x[1] || coll.compare(x[0], y[0])).map(([t, n]) =>
+    ({ data: { "data-type": t }, on: state.types.has(t), label: "." + t, n })), tr);
 
   const wish = openWish(), creatorCounts = wish ? wishCreators(wish) : new Map();   // (a wishlist open: its products' creators)
   if (!wish) for (const a of DATA.assets) if (matches(a, "creator")) creatorCounts.set(a.creator, (creatorCounts.get(a.creator) || 0) + 1);
   if (state.creator && !creatorCounts.has(state.creator)) creatorCounts.set(state.creator, 0);
   const f = norm(state.creatorFind);
-  $("#creators").innerHTML = [...creatorCounts].filter(([c]) => !f || norm(c).includes(f))
-    .sort((x, y) => coll.compare(x[0], y[0])).map(([c, n]) =>
-      `<li><button data-creator="${esc(c)}" aria-pressed="${state.creator === c}"><span>${esc(c)}</span><span class="n">${n}</span></button></li>`).join("");
+  HoardUI.lists.show($("#creators"), "creators", [...creatorCounts].filter(([c]) => !f || norm(c).includes(f))
+    .sort((x, y) => coll.compare(x[0], y[0])).map(([c, n]) => ({ name: c, on: state.creator === c, n })), tr);
 
   const total = DATA.assets.reduce((s, a) => s + a.size, 0);
   const missing = DATA.assets.reduce((s, a) => s + a.missing, 0);
@@ -680,18 +639,16 @@ function renderFacets(list) {
 
 /* issue #83: when the downloads were last checked to be as Hoard downloaded them, and what that found */
 function renderIntegrity() {
-  const v = DATA.integrity || {}, el = $("#integrity");
-  if (!el || !DATA.assets.length) { if (el) el.innerHTML = ""; return; }
+  const v = DATA.integrity || {}, el = $("#integrity");   // (ui/Integrity.svelte)
+  if (!el || !DATA.assets.length) { if (el) HoardUI.lists.show(el, "integrity", null); return; }
   const every = { 6: "every 6 hours", 12: "every 12 hours", 24: "every day", 168: "every week", 720: "every month" }[v.every_hours];
   const when = !v.checked ? tr("Not checked yet.") : !v.complete ? tr("Checked {0} (stopped part way).", ago(v.checked))
     : tr("Checked {0}:", ago(v.checked));
-  const found = !v.checked || !v.complete ? "" : (v.changed || v.missing || v.data_changed)
-    ? ` <strong class="warn">${esc(v.summary)}</strong> ` + (v.listed ? `<button class="linkish" data-check-open>${esc(tr("See what it found"))}</button>`
-      : esc(tr("Tasks lists which files."))) : ` ${esc(v.summary)}`;
+  const done = v.checked && v.complete, bad = done && (v.changed || v.missing || v.data_changed);
   // (Disk space's own note on files not checked yet has the same Check now: one is enough)
   const offered = state.view === "space" && SPACE && !SPACE.failed && SPACE.unchecked;
-  el.innerHTML = `${esc(when)}${found} ${esc(every ? tr("Hoard checks {0} as part of its routine check (Settings).", tr(every)) : tr("Hoard checks only when you ask (Settings)."))}` +
-    (offered ? "" : ` <button class="linkish" id="checkNow">Check now</button>`);
+  HoardUI.lists.show(el, "integrity", { when, warn: bad ? { summary: v.summary, listed: !!v.listed } : null, summary: done && !bad ? v.summary : null,
+    every: every ? tr("Hoard checks {0} as part of its routine check (Settings).", tr(every)) : tr("Hoard checks only when you ask (Settings)."), check: !offered }, tr);
 }
 // Issue #231: the files the last check found changed or missing, each with what can be done about it: a change kept as
 // it is (it's fine from then on), a missing file forgotten (and left out of its product's downloads), either
@@ -712,16 +669,8 @@ async function openCheck() {
 function drawCheck() {
   const by = new Map();
   CHECK.list.forEach((x, i) => { const k = `${x.store}:${x.name}`; if (!by.has(k)) by.set(k, []); by.get(k).push([x, i]); });
-  $("#checkList").innerHTML = !CHECK.list.length ? `<p class="none">${esc(tr("Nothing left to deal with."))}</p>`
-    : [...by.values()].map(xs => `<h3><span class="dot ${esc(xs[0][0].store)}"></span><span translate="no">${esc(xs[0][0].name)}</span></h3><ul>` +
-      xs.map(([x, i]) => `<li><span class="cf"><b translate="no">${esc(x.path)}</b><span class="warn">${esc(x.kind === "changed"
-          ? tr("Changed after Hoard downloaded it") : tr("Missing"))}</span></span><span class="acts">` +
-        `<button class="ghost sm" data-check="again" data-i="${i}">${esc(tr("Download again"))}</button>` +
-        (x.kind === "changed" ? `<button class="ghost sm" data-check="keep" data-i="${i}">${esc(tr("Keep it as it is"))}</button>`
-          : `<button class="ghost sm" data-check="forget" data-i="${i}">${esc(tr("Forget it"))}</button>`) +
-        (x.kind === "changed" ? `<button class="ghost sm" data-check="show" data-i="${i}">${esc(tr("Show in folder"))}</button>` : "") +
-        `</span></li>`).join("") + `</ul>`).join("") +   // (a missing file: nothing there to show, issue #259)
-    (CHECK.more ? `<p class="muted">${esc(tr("The other {0} are listed in the check's log, in Tasks.", CHECK.more))}</p>` : "");
+  HoardUI.lists.show($("#checkList"), "check", { more: CHECK.more, groups: [...by.values()].map(xs => ({ store: xs[0][0].store, name: xs[0][0].name,
+    files: xs.map(([x, i]) => ({ path: x.path, changed: x.kind === "changed", i })) })) }, tr);   // (a missing file: nothing there to show, issue #259)
   $("#checkKeepAll").hidden = !CHECK.list.some(x => x.kind === "changed");
   $("#checkAgainAll").hidden = CHECK.list.length < 2;
 }
@@ -762,23 +711,19 @@ function renderStatus(list) {
   for (const t of state.tags) pills.push(["tag", t, "Tag", t]);
   for (const t of state.types) pills.push(["type", t, "Type", "." + t]);
   if (state.ptype) pills.push(["ptype", "", "Product type", tr(PRODUCT_TYPES[state.ptype] || state.ptype)]);
-  // "1 thing" or "n things".
-  const things = n => `${n} ${n === 1 ? "thing" : "things"}`;
   // Local, from the bar, is a place of its own: the bar says so, and so do the heading and the window's title
   const local = state.store === "Local";
   markBar(local ? "/downloads#store=Local" : "/downloads");
   document.title = local ? tr("Hoard: Local") : tr("Hoard: Downloads");
   $("#count").hidden = !total || (inSets() && !!state.set);   // (a set open has its own heading)
-  $("#count").innerHTML = inSets() ? esc(setsCountText()) : local && pills.length === 1 && state.view === "downloads"
-    ? esc(tr(list.length === 1 ? "1 package of your own" : "{0} packages of your own", list.length))
-    : filtersActive() ? `${list.length} <span class="of">of ${things(total)}</span>`
-    : `${things(total)} ${{ archive: "archived", removed: "removed", hidden: "hidden" }[state.view] || "on disk"}` +
-      (state.view === "space" ? `, ${esc(sizeText(list.reduce((t, a) => t + a.size, 0)))}` : "");
-  $("#status").innerHTML =
-    pills.map(([k, v, label, text]) =>
-      `<button class="pill" data-clear="${k}" data-v="${esc(v)}" aria-label="Remove ${label.toLowerCase()} filter ${esc(text)}">` +
-      `<b>${label}</b> ${esc(text)}<span aria-hidden="true">×</span></button>`).join("") +
-    (pills.length > 1 ? `<button class="linkish" data-clear="all">Clear all</button>` : "");
+  // how many are shown (of how many), and what's searched and filtered, each a pill to clear it (ui/GridCount.svelte,
+  // ui/StatusPills.svelte)
+  HoardUI.lists.show($("#count"), "count", inSets() ? { text: setsCountText() } : local && pills.length === 1 && state.view === "downloads"
+    ? { text: tr(list.length === 1 ? "1 package of your own" : "{0} packages of your own", list.length) }
+    : filtersActive() ? { of: list.length, total }
+    : { total, where: { archive: "archived", removed: "removed", hidden: "hidden" }[state.view] || "on disk",
+        size: state.view === "space" ? sizeText(list.reduce((t, a) => t + a.size, 0)) : "" }, tr);
+  HoardUI.lists.show($("#status"), "status", pills.map(([k, v, label, text]) => ({ k, v, label, text })), tr);
 }
 
 // Put the search box, store tabs, library folders and sort as the state says.
@@ -807,42 +752,18 @@ function syncControls() {
 function showDetail(a, focus = true) {
   openId = a.id;
   markCurrent(`.slot[data-id="${a.id}"]`);
-  const sections =
-    ((a.used_in || []).length && featureOn("projects") ? `<p class="also"><span translate="no">${esc(tr("Used in {0}.", listed(a.used_in)))}</span> ` +
-      `<button class="linkish" data-act="projects">See Projects</button></p>` : "") +
-    otherCopies(a).map(o => `<p class="also"><span translate="no">${esc(tr(o.store === a.store ? (o.creator !== a.creator ? "You have another copy of this (by {1})." : "You have another copy of this.")
-                                                                         : (o.creator !== a.creator ? "You also have this from {0} (by {1})." : "You also have this from {0}."),
-                                                     storeName(o.store), o.creator))}</span> ` +
-      `<button class="linkish" data-act="goto" data-id="${o.id}">View that copy</button></p>`).join("") +
-    `<div class="actions"><button class="primary" data-act="open" data-path="${esc(a.folder)}">Open folder</button>` +
-      `<button class="ghost" data-act="copy">Copy path</button>` +
-      `<button class="ghost" data-act="edit-copy">Make an editable copy</button>` +
-      (isLocal(a) ? "" : `<button class="ghost" data-act="delete-files">Delete downloaded files</button>`) + `</div>` +
-      // (a warning, not small print, beside the folder people open to change a file: edits there are lost, T-DL-1)
-      (isLocal(a) ? localSection(a)
-        : `<p class="edit-warn"><strong>Don't change the files here.</strong> Hoard keeps them as the store sent them: a
-        check finds a file that was changed, and a sync or the creator's update can replace it. To change a texture or
-        anything else, choose <b>Make an editable copy</b> and change the copy instead. It's yours, and Hoard never
-        replaces it.</p>`) +
-    `<h3>Files<span class="muted">${a.files.length} ${a.files.length === 1 ? "file" : "files"}, ${fmtSize(a.size)}</span></h3>` +
-    `<ul class="files">${a.files.map(f => `<li class="${f.missing ? "miss" : ""}"><span class="fn">${esc(f.path)}${f.code ? ` <span class="codemark" ` +
-      `title="${esc(codeWords(f.code, f.code.loose).join(" "))}">${esc(tr("Code"))}</span>` : ""}</span>` +
-      `<span class="fs">${f.missing ? (a.away ? "Drive not connected" : "Missing on disk") : fmtSize(f.size)}</span>` +
-      (f.missing ? "<span></span>" : `<span class="fb">` + (canLookInside(f.path)
-        ? `<button class="ghost sm" data-act="inside" data-path="${esc(a.folder + "/" + f.path)}">Look inside</button>` : "") +
-        `<button class="ghost sm" data-act="open" data-path="${esc(a.folder + "/" + f.path)}">Show in folder</button>` +
-        (isLocal(a) ? "" : `<button class="ghost sm" data-act="delete-file" data-path="${esc(f.path)}">Delete</button>`) + `</span>`) +   // (#445)
-      `</li>`).join("")}</ul>` +
-    leftOutSection(a) +
-    spaceSection(a) +
-    updateSection(a) +
-    needsSection(a) +
-    librarySection(a) +
-    noteSection(a) +
-    tagSection(a) +
-    setsSection(a) +
-    previousSection(a) +
-    `<p class="path" id="absPath">${esc(a.abs_folder)}</p>`;
+  const sections = {
+    usedIn: (a.used_in || []).length && featureOn("projects") ? tr("Used in {0}.", listed(a.used_in)) : "",
+    others: otherCopies(a).map(o => ({ id: o.id, text: tr(o.store === a.store ? (o.creator !== a.creator ? "You have another copy of this (by {1})." : "You have another copy of this.")
+                                                     : (o.creator !== a.creator ? "You also have this from {0} (by {1})." : "You also have this from {0}."),
+                                       storeName(o.store), o.creator) })),
+    folder: a.folder, local: isLocal(a) ? localSection(a) : null, size: fmtSize(a.size), away: !!a.away, storeName: storeName(a.store),
+    files: a.files.map(f => ({ path: f.path, missing: !!f.missing, size: f.missing ? "" : fmtSize(f.size), full: a.folder + "/" + f.path,
+      code: f.code ? codeWords(f.code, f.code.loose).join(" ") : "", inside: !f.missing && canLookInside(f.path) })),
+    leftOut: leftOutSection(a), space: spaceSection(a), update: updateSection(a), needs: needsSection(a),
+    library: librarySection(a), note: noteModel(a), tags: tagModel(a), sets: setsModel(a), previous: previousSection(a),
+    path: a.abs_folder,
+  };
   saveHash();   // (first: the step left behind keeps the page's place as it was, for Back to return to, issue #329)
   renderProductDetail(a, { store: a.store.toLowerCase(), storeName: storeName(a.store),
     storeUrl: a.source ? storeUrl(a.source, a.page) : storeUrl(a.store, a.url),   // (a Local product's own page, #416)
@@ -850,7 +771,7 @@ function showDetail(a, focus = true) {
     copyUrl: a.public,   // (its public page: never the purchase's own link Open on the store opens)
     extra: a.variants, src: a.thumb ? fileUrl(a.thumb, a.thumb_v) : "", type: a.types[0],
     facts: [["Files", a.files.length], ["Size", fmtSize(a.size)], ["Added", shortDay(a.added) || "—"], ["Projects", (a.used_in || []).length]],
-  }, sections, focus);
+  }, { part: "downloads", m: sections }, focus);
 }
 // Close the details, focusing the tile they were for.
 function closeDetail() {
@@ -909,12 +830,12 @@ async function lookInside(path) {
   const body = $("#insideBody"), name = path.split("/").pop();
   INSIDE = null;
   HoardUI.inside.clear(body);
-  body.innerHTML = `<p class="file-name" translate="no">${esc(name)}</p><p class="sum">${esc(tr("Reading it. A large package takes a few seconds."))}</p>`;
+  HoardUI.inside.render(body, { name, say: { cls: "sum", text: tr("Reading it. A large package takes a few seconds.") } }, tr);
   openInside(true);
   const r = await apiPost("/api/look-inside", { path });
   if (!$("#insideWin").hidden && body.querySelector(".file-name") && body.querySelector(".file-name").textContent === name) {
     if (!r.ok || r.data.error) {
-      body.innerHTML = `<p class="file-name" translate="no">${esc(name)}</p><p class="note">${esc(tr((r.data && r.data.error) || "That file couldn't be read."))}</p>`;
+      HoardUI.inside.render(body, { name, say: { cls: "note", text: tr((r.data && r.data.error) || "That file couldn't be read.") } }, tr);
       return;
     }
     INSIDE = { ...r.data, name, path, nodes: [], pick: new Map() };   // pick: what's chosen to take out, and how many files each is
@@ -939,27 +860,28 @@ function insideTree(items) {
   })(root);
   return root;
 }
-// A file's preview in Look inside (its type, when it has no picture).
+// A file's preview in Look inside: its picture's address (src), or its type when it has none (ext).
 function previewImg(it, n) {
   const ext = (it.name || it.path).split(".").pop();
-  return it.preview ? `<img class="pv" loading="lazy" alt="" src="${esc(keyed(`/inside/${encodeURIComponent(INSIDE.id)}/${encodeURIComponent(n)}-${encodeURIComponent(it.guid)}.png`))}">`
-    : `<span class="pv" aria-hidden="true">${esc(ext.length <= 6 ? ext : "")}</span>`;
+  return it.preview ? { src: keyed(`/inside/${encodeURIComponent(INSIDE.id)}/${encodeURIComponent(n)}-${encodeURIComponent(it.guid)}.png`) }
+    : { ext: ext.length <= 6 ? ext : "" };
 }
-function insideFolder(node, n) {   // one folder's contents: its folders (closed), then its files
+// One folder's contents, as Look inside's parts (ui/InsideBlocks.svelte): its folders (closed), then its files.
+function insideFolder(node, n) {
   const dirs = [...node.dirs.entries()].sort((a, b) => a[0].localeCompare(b[0]));
-  return `<ul>` + dirs.map(([name, d]) => {
+  return [{ list: { items: [...dirs.map(([name, d]) => {
     INSIDE.nodes.push({ node: d, n });   // (kept with its element once it's drawn: holdNodes)
-    return `<li><details data-node><summary>${pickBox(`d:${n}:${d.path}`, d.count, name)}<span translate="no">${esc(name)}</span>` +
-      `<span class="n">${esc(tr(d.count === 1 ? "{0} file, {1}" : "{0} files, {1}", d.count.toLocaleString(), sizeText(d.size)))}</span></summary></details></li>`;
-  }).join("") + node.files.sort((a, b) => a.name.localeCompare(b.name)).map(f =>
-    `<li class="f">${pickBox(`p:${n}:${f.path}`, 1, f.name)}${previewImg(f, n)}<span class="nm" translate="no">${esc(f.name)}${codeTag(f)}</span><span class="sz">${esc(sizeText(f.size))}</span></li>`).join("") + `</ul>`;
+    return { dir: name, pick: pickBox(`d:${n}:${d.path}`, d.count, name),
+             n: tr(d.count === 1 ? "{0} file, {1}" : "{0} files, {1}", d.count.toLocaleString(), sizeText(d.size)) };
+  }), ...node.files.sort((a, b) => a.name.localeCompare(b.name)).map(f =>
+    ({ f: true, pick: pickBox(`p:${n}:${f.path}`, 1, f.name), ...previewImg(f, n), name: f.name, code: codeTag(f), size: sizeText(f.size) }))] } }];
 }
 // What's in a package, as a tree of folders, with how many files and their size.
 function insidePackage(items, n, open) {
   const tree = insideTree(items);
-  if (!tree.count) return `<p class="sum">${esc(tr("No files in it."))}</p>`;
-  const sum = `<p class="sum">${esc(tr(tree.count === 1 ? "{0} file, {1}" : "{0} files, {1}", tree.count.toLocaleString(), sizeText(tree.size)))}</p>`;
-  return sum + (open ? insideFolder(tree, n) : (INSIDE.nodes.push({ node: tree, n }), `<div data-pkg-node></div>`));
+  if (!tree.count) return [{ sum: tr("No files in it.") }];
+  const sum = { sum: tr(tree.count === 1 ? "{0} file, {1}" : "{0} files, {1}", tree.count.toLocaleString(), sizeText(tree.size)) };
+  return [sum, ...(open ? insideFolder(tree, n) : (INSIDE.nodes.push({ node: tree, n }), [{ slot: true }]))];
 }
 // searching: every file whose path has these words, wherever it is (with Only code, only scripts and plugins)
 function insideFound(q, onlyCode = false) {
@@ -972,25 +894,24 @@ function insideFound(q, onlyCode = false) {
   else look(INSIDE.items, 0, "");
   if (INSIDE.kind === "zip")
     for (const f of INSIDE.files) if ((!onlyCode || f.code) && words.every(w => f.name.toLowerCase().includes(w))) found.push({ path: f.name, size: f.size, zip: true, code: f.code, editor: f.editor });
-  if (!found.length) return `<p class="sum">${esc(tr(onlyCode && !words.length ? "No scripts or DLLs." : "Nothing in it matches."))}</p>`;
-  return `<p class="sum">${esc(tr(found.length === 1 ? "{0} file matches." : "{0} files match.", found.length.toLocaleString()))}</p>` +
-    `<ul class="found">${found.slice(0, 500).map(f => `<li class="f">${pickBox(f.zip ? `z:${f.path}` : `${f.size == null ? "d" : "p"}:${f.n}:${f.path}`, 1, f.path)}` +
-      `${f.zip ? `<span class="pv" aria-hidden="true">zip</span>` : previewImg(f, f.n)}` +
-      `<span class="nm" translate="no">${esc(f.path)}${codeTag(f)}${f.where ? `<small>${esc(f.where)}</small>` : ""}</span><span class="sz">${f.size == null ? "" : esc(sizeText(f.size))}</span></li>`).join("")}</ul>` +
-    (found.length > 500 ? `<p class="more">${esc(tr("Showing the first 500. Add more words to your search to narrow it down."))}</p>` : "");
+  if (!found.length) return [{ sum: tr(onlyCode && !words.length ? "No scripts or DLLs." : "Nothing in it matches.") }];
+  return [{ sum: tr(found.length === 1 ? "{0} file matches." : "{0} files match.", found.length.toLocaleString()) },
+    { list: { cls: "found", items: found.slice(0, 500).map(f => ({ f: true, pick: pickBox(f.zip ? `z:${f.path}` : `${f.size == null ? "d" : "p"}:${f.n}:${f.path}`, 1, f.path),
+      ...(f.zip ? { zip: true } : previewImg(f, f.n)), name: f.path, code: codeTag(f), where: f.where || "", size: f.size == null ? "" : sizeText(f.size) })) } },
+    ...(found.length > 500 ? [{ more: tr("Showing the first 500. Add more words to your search to narrow it down.") }] : [])];
 }
 /* What code a package holds (issue #303): its scripts and plugins, which of them run in the editor, which are a tool's
    Hoard knows by their GUIDs (so the rest stands out), and where the rest goes. It's information, not a verdict. */
 const CODE_KINDS = { script: "Script", plugin: "DLL" };
 // What each kind is, said when you point at its mark.
 const CODE_SAYS = { script: "A script: Unity compiles it when it's imported.", plugin: "A DLL or plugin: Unity loads it when it's imported." };
-// A file's mark in Look inside, when it's a script or a plugin.
+// A file's mark in Look inside, when it's a script or a plugin (else null).
 function codeTag(it) {
-  if (!it.code) return "";
+  if (!it.code) return null;
   const what = [tr(CODE_SAYS[it.code]),
                 it.editor && tr("It runs in the editor."), it.tool && tr("It's {0}'s.", it.tool)].filter(Boolean).join(" ");
-  return ` <span class="codetag${it.editor ? " ed" : ""}${it.tool ? " known" : ""}" title="${esc(what)}">${esc(tr(CODE_KINDS[it.code]))}` +
-    `${it.editor ? ` · ${esc(tr("Editor"))}` : ""}${it.tool ? ` · <span translate="no">${esc(it.tool)}</span>` : ""}</span>`;
+  return { cls: `codetag${it.editor ? " ed" : ""}${it.tool ? " known" : ""}`, title: what, kind: tr(CODE_KINDS[it.code]),
+           editor: it.editor ? tr("Editor") : "", tool: it.tool || "" };
 }
 // The code in a package (or all of a .zip's), in words: one sentence each.
 function codeWords(c, loose) {
@@ -1027,21 +948,21 @@ function insideCode(I) {
 function drawInside(q = "") {
   const I = INSIDE, body = $("#insideBody");
   I.nodes = [];
-  let html;
-  if (q.trim() || I.onlyCode) html = insideFound(q, !!I.onlyCode);
+  let tree;
+  if (q.trim() || I.onlyCode) tree = insideFound(q, !!I.onlyCode);
   else if (I.kind === "zip") {
     const total = I.files.reduce((t, f) => t + f.size, 0);
-    html = `<p class="sum">${esc(tr(I.files.length === 1 ? "This zip holds {0} file, {1}." : "This zip holds {0} files, {1}.", I.files.length.toLocaleString(), sizeText(total)))} ` +
-      esc(I.packages.length ? tr(I.packages.length === 1 ? "One of them is a Unity package. Open it to see what's inside." : "{0} of them are Unity packages. Open one to see what's inside.", I.packages.length) : "") + `</p>` +
-      (I.files.some(f => f.locked) ? `<p class="note">${esc(tr("This zip is locked with a password. The store page usually says what it is."))}</p>` : "") +
-      I.packages.map((p, n) => `<details class="pkg"${I.packages.length === 1 ? " open" : ""} data-pkg="${n}"><summary translate="no">${esc(p.name)}</summary>` +
-        (p.error ? `<p class="note">${esc(tr(p.error))}</p>` : insidePackage(p.items, n, false)) + `</details>`).join("") +
-      `<details><summary>${esc(tr("Every file in the zip"))}</summary><ul class="zipfiles">${I.files.map(f =>
-        `<li>${pickBox(`z:${f.name}`, 1, f.name)}<span class="nm" translate="no">${esc(f.name)}${codeTag(f)}</span><span class="sz">${esc(sizeText(f.size))}</span></li>`).join("")}</ul>` +
-      (I.more ? `<p class="more">${esc(tr("And {0} more.", I.more.toLocaleString()))}</p>` : "") + `</details>`;
-  } else html = insidePackage(I.items, 0, true);
+    tree = [{ sum: tr(I.files.length === 1 ? "This zip holds {0} file, {1}." : "This zip holds {0} files, {1}.", I.files.length.toLocaleString(), sizeText(total)) + " " +
+      (I.packages.length ? tr(I.packages.length === 1 ? "One of them is a Unity package. Open it to see what's inside." : "{0} of them are Unity packages. Open one to see what's inside.", I.packages.length) : "") },
+      ...(I.files.some(f => f.locked) ? [{ note: tr("This zip is locked with a password. The store page usually says what it is.") }] : []),
+      ...I.packages.map((p, n) => ({ fold: { cls: "pkg", open: I.packages.length === 1, n, own: true, summary: p.name,
+        blocks: p.error ? [{ note: tr(p.error) }] : insidePackage(p.items, n, false) } })),
+      { fold: { summary: tr("Every file in the zip"), blocks: [{ list: { cls: "zipfiles", items: I.files.map(f =>
+        ({ pick: pickBox(`z:${f.name}`, 1, f.name), name: f.name, code: codeTag(f), size: sizeText(f.size) })) } },
+        ...(I.more ? [{ more: tr("And {0} more.", I.more.toLocaleString()) }] : [])] } }];
+  } else tree = insidePackage(I.items, 0, true);
   HoardUI.inside.render(body, { name: I.name, query: q, onlyCode: !!I.onlyCode, ...insideCode(I), ...insideBar(),
-    controls: I.kind !== "zip" || !!I.files.length, content: legacyFragment(html) }, tr);
+    controls: I.kind !== "zip" || !!I.files.length, tree }, tr);
   holdNodes(body);
   for (const d of body.querySelectorAll("details.pkg[open]")) fillPackage(d);
 }
@@ -1054,8 +975,7 @@ function pickedUnder(key) {   // in a folder that's chosen (so chosen with it)
 // A file's or folder's tick, to take it out (one in a folder ticked is ticked with it).
 function pickBox(key, count, name) {
   const under = pickedUnder(key), on = under || INSIDE.pick.has(key);
-  return `<input type="checkbox" class="pick" data-pick="${esc(key)}" data-count="${count}"${on ? " checked" : ""}${under ? " disabled" : ""}` +
-    ` aria-label="${esc(tr("Choose {0}", name))}">`;
+  return { key, count, on, under, label: tr("Choose {0}", name) };
 }
 // Selection and extraction progress for Svelte; the lazy file tree stays mounted when only these change.
 function insideBar() {
@@ -1101,7 +1021,7 @@ async function extractInside(what) {
 // Fill a folder of the package's tree, the first time it's opened.
 function fillPackage(d) {
   const slot = d.querySelector("[data-pkg-node]"), held = slot && INSIDE_HELD.get(slot);
-  if (held && !slot.childElementCount) { INSIDE.nodes = []; slot.innerHTML = insideFolder(held.node, held.n); holdNodes(slot); }
+  if (held && !slot.childElementCount) { INSIDE.nodes = []; HoardUI.inside.folder($("#insideBody"), slot, insideFolder(held.node, held.n), tr); holdNodes(slot); }
 }
 // Look inside's window, its search, ticks and buttons.
 function wireInside() {
@@ -1114,7 +1034,7 @@ function wireInside() {
     const held = INSIDE_HELD.get(d);
     if (held && d.matches("[data-node]") && d.childElementCount === 1) {
       INSIDE.nodes = [];
-      d.insertAdjacentHTML("beforeend", insideFolder(held.node, held.n));
+      HoardUI.inside.folder($("#insideBody"), d, insideFolder(held.node, held.n), tr);
       holdNodes(d);
     } else if (d.classList.contains("pkg")) fillPackage(d);
   }, true);
@@ -1252,7 +1172,6 @@ async function bulkDelete() {
 }
 /* ---------- a tab for each library folder (hoard/libraries.py): shown once there's more than the downloads folder */
 const libName = n => { const l = (DATA.libraries || []).find(l => String(l.n) === String(n)); return l ? libText(l) : tr("Another folder"); };
-let drivesShown = "";
 // The library folders, each with how many downloads it has, to show only one.
 function renderDrives() {
   if (state.store === "Local") return renderSources();   // (Local's are in the downloads folder: its own tabs, #416)
@@ -1262,12 +1181,10 @@ function renderDrives() {
   if (state.lib !== "" && !libs.some(l => String(l.n) === state.lib)) state.lib = "";   // a folder taken out
   const counts = {};
   for (const a of DATA.assets) if (inView(a)) counts[a.library || 0] = (counts[a.library || 0] || 0) + 1;
-  const html = libs.length < 2 ? "" : '<span class="tabsep" aria-hidden="true"></span>' + libs.map(l =>
-    `<button role="radio" data-lib="${l.n}" aria-checked="false" class="${l.available ? "" : "away"}" ` +
-    `title="${esc(l.available ? l.path : tr("{0} (its drive isn't connected)", l.path))}">${DRIVE_ICON}${esc(libText(l))}` +
-    `<span class="n">${(counts[l.n] || 0).toLocaleString()}</span></button>`).join("");
-  if (html !== drivesShown) { $("#drives").innerHTML = html; drivesShown = html; }
-  $("#drives").hidden = !html;
+  const libTabs = libs.length < 2 ? null : { libs: libs.map(l => ({ n: l.n, away: !l.available, title: l.available ? l.path : tr("{0} (its drive isn't connected)", l.path),
+    label: libText(l), n_: (counts[l.n] || 0).toLocaleString() })) };
+  HoardUI.lists.show($("#drives"), "drives", libTabs, tr);   // (ui/DriveTabs.svelte: drawn again only when they change)
+  $("#drives").hidden = !libTabs;
 }
 
 
@@ -1371,11 +1288,10 @@ function renderSources() {
   for (const a of DATA.assets) if (a.store === "Local" && inView(a)) counts[a.source || "none"] = (counts[a.source || "none"] || 0) + 1;
   if (state.source && !counts[state.source]) state.source = "";
   const here = Object.keys(LOCAL_SOURCES).filter(k => counts[k]);
-  const html = !here.some(k => k !== "none") ? "" : '<span class="tabsep" aria-hidden="true"></span>' + here.map(k =>
-    `<button role="radio" data-source="${k}" aria-checked="false">${esc(tr(LOCAL_SOURCES[k]))}<span class="n">${counts[k].toLocaleString()}</span></button>`).join("");
+  const tabs = !here.some(k => k !== "none") ? null : { sources: here.map(k => ({ key: k, label: tr(LOCAL_SOURCES[k]), n: counts[k].toLocaleString() })) };
   $("#drives").setAttribute("aria-label", tr("Where it's from"));
-  if (html !== drivesShown) { $("#drives").innerHTML = html; drivesShown = html; }
-  $("#drives").hidden = !html;
+  HoardUI.lists.show($("#drives"), "drives", tabs, tr);
+  $("#drives").hidden = !tabs;
 }
 // Download what's new from some stores (choosing what, in the downloads dialog).
 const downloadNew = stores => pickNew(stores, keys => keys ? startDownload(storesOf(keys), null, null, keys) : startDownload(stores));
@@ -1397,17 +1313,7 @@ function toggle(set, v) { set.has(v) ? set.delete(v) : set.add(v); }
 
 /* ---------- Local (issue #80): your own packages, copied into Hoard or listed where they are */
 function localSection(a) {
-  return (a.sync_gone ? `<p class="pj-warn">${esc(tr("It isn't in your Local sync folder any more. It stays in Local, with its tags and its places in sets, until you remove it."))}</p>` : "") +
-    `<p class="sub">${a.note ? `${esc(tr("For {0}.", a.note))} ` : ""}${a.linked
-      ? "Listed where it is. Hoard never changes anything in this folder."
-      : "A copy in Hoard, checked like your downloads."}</p>` +
-    `<div class="actions"><button class="ghost" data-act="local-edit">${esc(tr("Edit..."))}</button>` +   // (issue #416)
-    (a.page ? `<button class="ghost" data-act="local-fill">${esc(tr("Fill in from its page"))}</button>` : "") +
-    `${a.linked ? `<button class="ghost" data-act="local-rescan">Rescan</button>` : ""}` +
-    `<button class="ghost" data-act="local-picture">${esc(tr(a.own_picture ? "Change its picture..." : "Choose a picture..."))}</button>` +
-    (a.own_picture ? `<button class="ghost" data-act="local-unpicture">${esc(tr(a.linked ? "Use one of its own pictures" : "Take the picture off"))}</button>` : "") +
-    `<button class="ghost" data-act="local-package">${esc(tr("Make a Unity package"))}</button>` +   // (issue #382)
-    `<button class="ghost" data-act="local-remove">Remove from Local</button></div>`;
+  return { gone: !!a.sync_gone, note: a.note || "", linked: !!a.linked, page: !!a.page, ownPicture: !!a.own_picture };
 }
 // Issue #382: a .unitypackage of one of your own packages, made without Unity, in Unity packages in the folder for
 // editable copies (shown in its folder); what it holds, which files got a new ID and which were left out, said after.
@@ -1525,13 +1431,12 @@ async function previewLocal() {
   const r = await apiPost("/api/local/preview", { path, depth, copy: $("#localCopy").checked });
   if (previewFor !== key) return;   // changed meanwhile
   list.hidden = false;
-  if (!r.ok) { list.innerHTML = `<li class="muted">${esc(r.data.error || "That folder can't be split.")}</li>`; return; }
+  if (!r.ok) { HoardUI.lists.show(list, "split", { head: r.data.error || "That folder can't be split.", rows: [] }, tr); return; }
   const n = r.data.packages.length;
-  list.innerHTML = `<li class="muted">${esc(r.data.loose ? tr(r.data.loose === 1 ? "{0} packages; 1 file in the folders above is left out:" : "{0} packages; {1} files in the folders above are left out:", n, r.data.loose)
-                                                        : tr(n === 1 ? "1 package:" : "{0} packages:", n))}</li>` +
-    r.data.packages.slice(0, 200).map(p => `<li${p.added ? ' class="muted"' : ""}><strong>${esc(p.name)}</strong>` +
-      `${p.creator ? ` <span class="muted" translate="no">${esc(tr("by {0}", p.creator))}</span>` : ""}${p.added ? ` <span>${esc(tr("(already in Local: left as it is)"))}</span>` : ""}</li>`).join("") +
-    (n > 200 ? `<li class="muted">${esc(tr("and {0} more", n - 200))}</li>` : "");
+  HoardUI.lists.show(list, "split", { head: r.data.loose ? tr(r.data.loose === 1 ? "{0} packages; 1 file in the folders above is left out:" : "{0} packages; {1} files in the folders above are left out:", n, r.data.loose)
+                                                        : tr(n === 1 ? "1 package:" : "{0} packages:", n),
+    rows: r.data.packages.slice(0, 200).map(p => ({ name: p.name, creator: p.creator ? tr("by {0}", p.creator) : "", added: !!p.added })),
+    more: n > 200 ? tr("and {0} more", n - 200) : "" }, tr);
 }
 // Add a folder (or each of its folders) to Local.
 async function addLocal() {
@@ -1612,13 +1517,10 @@ const libLabel = l => `${libText(l)} (${l.path})`;
 // A download's details: the library folder it's in, and moving it to another.
 function librarySection(a) {
   const libs = DATA.libraries || [];
-  if (isLocal(a) || a.linked || libs.length < 2) return "";
+  if (isLocal(a) || a.linked || libs.length < 2) return null;
   const here = libs.find(l => l.n === a.library), others = libs.filter(l => l.n !== a.library && l.available);
-  return `<h3>Library folder</h3><p class="sub">${esc(here ? tr("Kept in {0}.", libLabel(here)) : tr("Kept in another folder."))}</p>` +
-    (others.length ? `<div class="field movefield"><select id="moveTo" aria-label="Move it to">` +
-      others.map(l => `<option value="${l.n}">${esc(l.free != null ? tr("{0}, {1} free", libLabel(l), sizeText(l.free)) : libLabel(l))}</option>`).join("") +
-      `</select><button class="ghost sm" data-act="move">Move here</button></div>`
-      : `<p class="sub">Your other library folders' drives aren't connected.</p>`);
+  return { here: here ? tr("Kept in {0}.", libLabel(here)) : tr("Kept in another folder."),
+    others: others.map(l => ({ value: String(l.n), label: l.free != null ? tr("{0}, {1} free", libLabel(l), sizeText(l.free)) : libLabel(l) })) };
 }
 // Move a download to another library folder, once you say so (copied, checked, then deleted here).
 async function moveProduct(a, button) {
@@ -1647,11 +1549,7 @@ async function moveProduct(a, button) {
 // updates leave them out, and each can be downloaded again from here.
 function leftOutSection(a) {
   const names = isLocal(a) ? [] : a.left_out || [];
-  if (!names.length) return "";
-  return `<h3>Left out<span class="muted">${names.length} ${names.length === 1 ? "file" : "files"}</span></h3>` +
-    `<p class="sub">Not downloaded, as you chose. Sync and updates leave them out.</p>` +
-    `<ul class="files left-out">${names.map(n => `<li><span class="fn" translate="no">${esc(n)}</span><span class="fs">Not downloaded</span>` +
-      `<span class="fb">${canDownload(a) ? `<button class="ghost sm" data-act="get-file" data-file="${esc(n)}">Download</button>` : ""}</span></li>`).join("")}</ul>`;
+  return names.length ? { names, canDownload: canDownload(a) } : null;
 }
 // Issue #445: one of a download's files deleted by itself, after you confirm: the product stays downloaded with the
 // rest, and the file is left out of its downloads from now on (under Left out, to download again).
@@ -1909,7 +1807,6 @@ const showConnection = () => { $("#offline").hidden = navigator.onLine; };
     get bulkArchive() { return bulkArchive; },
     get bulkDelete() { return bulkDelete; },
     get libName() { return libName; },
-    get drivesShown() { return drivesShown; }, set drivesShown(value) { drivesShown = value; },
     get renderDrives() { return renderDrives; },
     get downloadNew() { return downloadNew; },
     get TILE_KEY() { return TILE_KEY; },
@@ -1944,7 +1841,7 @@ viewListen("downloads", $("#viewBar"), "change", e => {   // Duplicates: which c
   const r = e.target.closest("input[data-stack]"); if (!r) return;
   if (r.value === "") dupeKeep.delete(r.dataset.stack); else dupeKeep.set(r.dataset.stack, +r.value);
   const going = dupeRemovals(), go = $("[data-dupe='go']");   // (just the button: the list keeps its place)
-  go.innerHTML = dupeGoText(going, going.reduce((t, a) => t + a.size, 0));
+  go.textContent = dupeGoText(going, going.reduce((t, a) => t + a.size, 0));
   go.disabled = !going.length;
 });
 viewListen("downloads", $("#viewBar"), "click", e => {
@@ -2039,7 +1936,7 @@ viewListen("downloads", grid, "error", e => {  // thumbnail missing or unreadabl
   const slot = e.target.closest(".slot");
   if (!slot) return;   // (a picture in a folder's tile: its own initials take its place, ui/FolderArt.svelte)
   const a = byId.get(+slot.dataset.id);
-  e.target.outerHTML = placeholder(a);
+  e.target.replaceWith(productPicture(a, "", a.types[0] || ""));   // (its initials and type)
 }, true);
 viewListen("downloads", window, "hashchange", () => {   // the Local tab, from the bar or the Library; a download, from Projects
   const was = openId;

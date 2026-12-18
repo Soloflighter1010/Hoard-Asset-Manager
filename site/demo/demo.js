@@ -463,7 +463,7 @@
 .demo-note.said { outline: 2px solid var(--gold, #F0B429); }
 .demo-again { flex: none; padding: 6px 10px; border: 1px solid color-mix(in srgb, currentColor 30%, transparent); border-radius: 999px;
   background: transparent; color: inherit; font: inherit; font-weight: 700; cursor: pointer; white-space: nowrap; }
-.demo-tour { margin-top: 8px; font-size: .92em; opacity: .85; }
+.demo-tour { display: block; margin-top: 8px; font-size: .92em; opacity: .85; }
 .side { padding-bottom: 72px; }   /* (the filters' last line, Downloads' Check now, scrolls clear of the note) */
 .demo-fold { display: none; flex: none; width: 28px; height: 28px; margin-left: -4px; border: 0; border-radius: 50%; padding: 0;
   background: transparent; color: inherit; font: 20px/1 system-ui, sans-serif; cursor: pointer; opacity: .75; }
@@ -584,7 +584,7 @@
   // don't wait for you to try it (their button is Next, not Skip), and their note says it works in Hoard.
   const TRY_IN_HOARD = new Set(["inside"]);
   // The tour (issue #463), offered as Hoard offers it the first time: each step that shows something only Hoard on
-  // your computer does says so, here (its words are the app's, escaped as the app's are).
+  // your computer does says so, here (as a part of its own after the app's words: ui/TourCard.svelte draws it).
   const ONLY_IN_HOARD = { sync: "In the demo, Sync doesn't read any store: the library is the demo's own.",
                           inside: "The demo has no files to look inside, so here Look inside says it needs Hoard. In Hoard, it opens your own downloads.",
                           "inside-win": "The demo has no files to look inside: in Hoard, this shows what's in your own package.",
@@ -599,7 +599,7 @@
       const said = ONLY_IN_HOARD[step.id];
       if (!said || typeof step.body !== "function" || step.body.demo) continue;
       const body = step.body;
-      step.body = Object.assign(() => body() + `<p class="demo-tour">${said.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</p>`, { demo: true });
+      step.body = Object.assign(() => [...body(), { cls: "demo-tour", text: said }], { demo: true });
     }
   }
 
