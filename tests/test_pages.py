@@ -3455,7 +3455,7 @@ class WindowsTabsAndTasks(IsolatedTestCase):
         self.assertEqual(q.get_attribute("aria-expanded"), "true")
         page.keyboard.press("ArrowDown")
         page.evaluate("document.activeElement.blur()")   # (left with an offer marked, and come back to: beta 2)
-        self.assertTrue(guide.is_hidden())
+        guide.wait_for(state="hidden")   # (closed just after the box is left)
         q.focus()
         guide.wait_for()
         self.assertEqual(guide.locator('.qopt[aria-selected="true"]').count(), 0, "nothing's marked again until you move")
