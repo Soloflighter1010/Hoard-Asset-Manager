@@ -1,0 +1,13 @@
+<script>
+  // Add packages (a project's tab, or New project's page): every package from your repositories that works in its
+  // Unity, those your projects use most first (issue #375), then by repository, each group folding away; each package
+  // with a tick and, once ticked, the version to put in (the newest unless you choose another, #160). shared.js's
+  // pjAddList makes the model and shows "Reading..." or "No packages yet" itself; a tick, a version and Find work on
+  // what's drawn here, in place (pjPickChanged, pjPkFilter), so keep the ids, classes and data attributes.
+  // item: {name, label, version, author, description, hay, on, already, used, versions: [{version, pre}], picked}
+  let { find = '', most = [], mostGroup, mostOpen = true, groups = [], chosen = 0, tr = s => s } = $props();
+</script>
+
+{#snippet row(x)}<li data-hay={x.hay} data-name={x.name}><label class="check"><input type="checkbox" value={x.name} checked={x.on} disabled={x.already}>{' '}<span><b translate="no">{x.label}</b>{' '}<span class="muted" translate="no">{x.version}</span>{#if x.already}{' '}<span class="pj-tag">{tr('In it already')}</span>{/if}{#if x.used}{' '}<span class="pj-tag">{tr(x.used === 1 ? 'In 1 of your projects' : 'In {0} of your projects', x.used)}</span>{/if}<br><span class="muted" translate="no">{x.name}{#if x.author}{' · '}{x.author}{/if}</span>{#if x.description}<br><span class="pj-desc">{x.description}</span>{/if}</span></label>{#if x.on}<select class="pj-pick-ver" data-name={x.name} aria-label={tr('Version of {0}', x.label)}><option value="">{tr('Newest')}</option>{#each x.versions as v, i (i)}<option value={v.version} selected={v.version === x.picked} translate="no">{v.version}{#if v.pre}{' ('}{tr('prerelease')}{')'}{/if}</option>{/each}</select>{/if}</li>{/snippet}
+
+<div class="pj-top"><input type="search" id="pjPkFind" value={find} placeholder={tr('Find a package')} aria-label={tr('Find a package')}></div>{#if most.length}<details class="pj-repo pj-most" data-repo={mostGroup} open={mostOpen}><summary><b>{tr('Used most in your projects')}</b>{' '}<span class="n">{most.length}</span></summary><ul class="pj-picklist pj-rows pj-addlist">{#each most as x, i (i)}{@render row(x)}{/each}</ul></details>{/if}{#each groups as g, i (i)}<details class="pj-repo" data-repo={g.repo} open={g.open}><summary><b translate="no">{g.repo}</b>{' '}<span class="n">{g.items.length}</span></summary><ul class="pj-picklist pj-rows pj-addlist">{#each g.items as x, j (j)}{@render row(x)}{/each}</ul></details>{/each}<div class="pj-addbar"><span class="muted" id="pjChosen">{tr(chosen === 1 ? '{0} chosen' : '{0} chosen', chosen)}</span><button class="primary sm" data-pj="addchosen" disabled={!chosen}>{tr('Add the chosen packages')}</button></div>

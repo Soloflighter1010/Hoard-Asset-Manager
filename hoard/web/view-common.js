@@ -172,14 +172,13 @@ function showDownload(job) {
   $("#dlMessage").textContent = xfer ? "" : job.message || "";
   $("#dlMessage").hidden = !!xfer;
   showTransfer($("#dlXfer"), xfer);
-  $("#dlPace").innerHTML = job.running ? paceHtml(job.pace) : "";   // (the sync's own count, and how long it has left: #475)
-  $("#dlPace").hidden = !$("#dlPace").innerHTML;
+  HoardUI.tasks.pace($("#dlPace"), job.running ? paceModel(job.pace) : null);   // (the sync's own count, and how long it has left: #475)
   $("#dlLog").textContent = (job.log || []).join("\n");
   $("#dlStop").hidden = !job.running;
   $("#dlClose").hidden = !!job.running;
   const problems = (!job.running && job.report && job.report.problems) || [];
   $("#dlProblems").hidden = !problems.length;
-  $("#dlProblems").innerHTML = problems.map(p => `<li>${esc(p)}</li>`).join("");
+  HoardUI.lists.show($("#dlProblems"), "items", { items: problems });
   // Finished, and all went well: it steps out of the way after a moment (Tasks keeps it), unless you're using it
   clearTimeout(dlFade);
   if (!job.running && !stopped && !job.error && !job.partial && !problems.length)

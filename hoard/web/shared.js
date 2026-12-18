@@ -192,8 +192,10 @@ const I18N = (() => {
   } };
 })();
 const tr = I18N.t;   // the script's own words: tr("Copied"), tr("{0} files", n)
-// tr() for HTML: the words escaped, and each value (already HTML: a link, a name in <strong>) put in as it is
-const trHTML = (s, ...html) => esc(tr(s, ...html.map((_, i) => `\u0001${i}\u0002`))).replace(/\u0001(\d+)\u0002/g, (_, n) => html[n]);
+// tr() as parts, for a Svelte part to draw: the words, {text}, and in place of each {0}, {1}... the part given for it
+// (a name, {strong}; words, {text}), as it is
+const trParts = (s, ...parts) => tr(s, ...parts.map((_, i) => `\u0001${i}\u0002`)).split(/\u0001(\d+)\u0002/)
+  .map((x, i) => i % 2 ? parts[x] : { text: x }).filter(x => x.strong != null || x.href || x.text);
 const listed = list => new Intl.ListFormat(document.documentElement.lang || "en", { type: "conjunction" }).format(list);   // "A, B and C"
 I18N.start();
 delete document.documentElement.dataset.i18n;   // shown now: translated (or English, if there's no catalog)
@@ -523,11 +525,15 @@ function fillColours() {
   const d = SETTINGS.display, box = $("#customColours");
   box.hidden = d.colours !== "custom";
   if (box.hidden) return;
+  HoardUI.fields.show(box, "colours", coloursModel(d), tr);
+}
+// Your own colours' pickers (ui/CustomColours.svelte): each store's, as it's saved or as it shows now.
+function coloursModel(d) {
   const now = getComputedStyle(document.documentElement);
-  box.innerHTML = COLOURED.map(c => {
+  return { rows: COLOURED.map(c => {
     const v = (d.custom_colours || {})[c] || now.getPropertyValue("--" + c).trim() || "#888888";
-    return `<label class="check"><input type="color" data-colour="${c}" value="${/^#[0-9a-f]{6}$/i.test(v) ? v : "#888888"}"> ${COLOUR_NAMES[c]}</label>`;
-  }).join("");
+    return { c, value: /^#[0-9a-f]{6}$/i.test(v) ? v : "#888888", name: COLOUR_NAMES[c] };
+  }) };
 }
 // Appearance (hoard/themes.py): the themes, a tab for each kind and a card with a small picture of Hoard for each
 // theme (HoardUI.themes, ui/ThemePicker.svelte), each card a radio button named setTheme, saved as any setting is
@@ -541,22 +547,12 @@ function fillThemes() {
 const STYLES = [["standard", "Standard", "Tiles with a picture of each product, and its store's colour along the bottom."],
                 ["treasure", "Treasure", "Big pictures, each in a frame of its store's colour, and round buttons."],
                 ["workbench", "Workbench", "Close-set lists and tables, in your computer's own font: more at a glance."]];
-// A small picture of a style's tiles, for its choice in Settings.
-function stylePicture(id) {
-  const stores = ["booth", "gumroad", "jinxxy", "payhip", "itch", "local"];
-  const n = { standard: 4, treasure: 3, workbench: 12 }[id];
-  return `<span class="style-pic ${id}" aria-hidden="true">` + Array.from({ length: n }, (_, i) =>
-    `<i class="${id === "workbench" ? (i % 3 ? "" : stores[(i / 3) % stores.length]) : stores[i % stores.length]}"></i>`).join("") + `</span>`;
-}
-// The styles to choose from, as radio buttons with their pictures.
-function styleChoices(name, now) {
-  return STYLES.map(([id, label, about]) => `<label class="style-choice"><input type="radio" name="${name}" value="${id}"${id === (now || "standard") ? " checked" : ""}>` +
-    `${stylePicture(id)}<span><b>${esc(tr(label))}</b><small>${esc(tr(about))}</small></span></label>`).join("");
-}
+// The styles to choose from, for ui/StyleChoices.svelte (Settings' and the setup assistant's): each with its picture.
+const styleList = () => STYLES.map(([id, label, about]) => ({ id, label, about }));
 // Fill Settings' style choices.
 function fillStyles() {
   const box = $("#styleChoices");
-  if (box) box.innerHTML = styleChoices("setStyle", SETTINGS.display.style);
+  if (box) HoardUI.fields.show(box, "styles", { name: "setStyle", now: SETTINGS.display.style, styles: styleList() }, tr);
 }
 // Apply the display settings to the page: the style, font, spacing, colours, size and theme.
 function applyDisplay(d) {
@@ -739,10 +735,14 @@ function lazyCards(box, batch = 120) {
     if (shown < list.length && box.lastElementChild) near.observe(box.lastElementChild);
   }
   return {
+    // Draw these items' cards in place of the ones shown. The page stays where it was: the grid is empty for a moment
+    // between the old tiles let go and the new ones drawn, and a layout then would take the page up to the top.
     show(items, cardFor) {
-      const keep = Math.max(batch, shown);
-      list = items; card = cardFor; shown = 0; box.replaceChildren();
+      const keep = Math.max(batch, shown), y = window.scrollY;
+      list = items; card = cardFor; shown = 0;
+      HoardUI.tiles.release(box); box.replaceChildren();   // (the tiles drawn before let go first)
       more(keep);
+      if (Math.abs(window.scrollY - y) > 1) window.scrollTo({ top: y, behavior: "instant" });
     },
     get drawn() { return shown; },
   };
@@ -780,9 +780,8 @@ async function changeTags(body, done) {
   if (done) toast(done);
   return true;
 }
-// A tag's button in the filter, with how many products have it.
-const tagChip = ([t, n], kind) =>
-  `<button class="chip ${kind}" data-tag="${esc(t)}" aria-pressed="${state.tags.has(t)}">${esc(t)}<span class="n">${n}</span></button>`;
+// A tag's button in the filter (ui/Chips.svelte), with how many products have it.
+const tagChip = ([t, n], kind) => ({ cls: kind, data: { "data-tag": t }, on: state.tags.has(t), label: t, n });
 
 // Draw the tag filter for the products shown: your tags and Hoard's suggestions. (What a product is, its type, has a
 // filter of its own: renderTypeFacet. Tags have no kinds since issue #440.)
@@ -799,13 +798,12 @@ function renderTagFacets(list) {
   // Chosen tags first, then the most used, then by name.
   const order = (x, y) => state.tags.has(y[0]) - state.tags.has(x[0]) || y[1] - x[1] || coll.compare(x[0], y[0]);
   const m = [...mine].sort(order), s = [...sugg].sort(order);
-  $("#myTags").innerHTML = m.map(x => tagChip(x, "mine")).join("") ||
-    `<span class="none">${yours.size ? "None on these products" : "Add tags from a product's details, or select several products to tag them all at once."}</span>`;
-  $("#tags").innerHTML = (state.allTags ? s : s.slice(0, 36)).map(x => tagChip(x, "sugg")).join("") ||
-    `<span class="none">No suggestions here</span>`;
+  HoardUI.lists.show($("#myTags"), "chips", m.length ? m.map(x => tagChip(x, "mine"))
+    : [{ none: yours.size ? "None on these products" : "Add tags from a product's details, or select several products to tag them all at once." }], tr);
+  HoardUI.lists.show($("#tags"), "chips", s.length ? (state.allTags ? s : s.slice(0, 36)).map(x => tagChip(x, "sugg")) : [{ none: "No suggestions here" }], tr);
   const more = $("#moreTags"); more.hidden = s.length <= 36;
   more.textContent = state.allTags ? "Show fewer" : `Show all ${s.length}`;
-  $("#tagList").innerHTML = [...yours].sort(coll.compare).map(t => `<option value="${esc(t)}">`).join("");
+  HoardUI.lists.show($("#tagList"), "tagOptions", [...yours].sort(coll.compare), tr);
   renderTypeFacet();
 }
 
@@ -822,12 +820,12 @@ function withStoreTags(a) {
 const PRODUCT_TYPES = { avatar: "Avatar", clothing: "Clothing", accessory: "Accessory", hair: "Hair", texture: "Texture",
   shader: "Shader", gimmick: "Gimmick", script: "Script", tool: "Tool", animation: "Animation", world: "World", other: "Other" };
 // A product's details: what it is (its type), and how Hoard knows.
-function typeSection(a) {
+// What a product is, in its details: Hoard's guess, yours, or Let Hoard guess (ui/ProductTags.svelte).
+function typeModel(a) {
   const how = a.type_from === "guess" ? tr("Hoard's guess") : "";
   const first = a.type_from === "yours" ? tr("Let Hoard guess") : a.type ? tr("{0} ({1})", tr(PRODUCT_TYPES[a.type] || a.type), how) : tr("Not known yet");
-  return `<h3>${esc(tr("Product type"))}</h3><div class="typepick"><select data-ptypeset aria-label="${esc(tr("What {0} is", a.name))}">` +
-    `<option value="">${esc(first)}</option>` + Object.entries(PRODUCT_TYPES).map(([k, label]) =>
-      `<option value="${k}"${a.type_from === "yours" && a.type === k ? " selected" : ""}>${esc(tr(label))}</option>`).join("") + `</select></div>`;
+  return { name: a.name, first, options: Object.entries(PRODUCT_TYPES).map(([k, label]) =>
+    ({ value: k, label: tr(label), selected: a.type_from === "yours" && a.type === k })) };
 }
 function renderTypeFacet() {   // beside the grid: each type, with how many of what the other filters leave
   const box = $("#ptypes");
@@ -835,9 +833,9 @@ function renderTypeFacet() {   // beside the grid: each type, with how many of w
   const n = new Map();
   for (const a of T.all()) if (a.type && matches(a, "ptype")) n.set(a.type, (n.get(a.type) || 0) + 1);
   if (state.ptype && !n.has(state.ptype)) n.set(state.ptype, 0);
-  box.innerHTML = Object.keys(PRODUCT_TYPES).filter(k => n.has(k)).map(k => `<button class="chip ptype" data-ptype="${k}" ` +
-    `aria-pressed="${state.ptype === k}">${esc(tr(PRODUCT_TYPES[k]))}<span class="n">${n.get(k)}</span></button>`).join("") ||
-    `<span class="none">${esc(tr("None known here"))}</span>`;
+  const chips = Object.keys(PRODUCT_TYPES).filter(k => n.has(k)).map(k => ({ cls: "ptype", data: { "data-ptype": k }, on: state.ptype === k,
+    label: tr(PRODUCT_TYPES[k]), n: n.get(k) }));
+  HoardUI.lists.show(box, "chips", chips.length ? chips : [{ none: tr("None known here") }], tr);
 }
 // Change a product's type from its details.
 function wireTypes() {
@@ -855,21 +853,12 @@ function wireTypes() {
     T.render();
   });
 }
-// A product's details: its tags, and suggestions to add (the store's own first).
-function tagSection(a) {
+// A product's details: what it is, its tags, and suggestions to add (the store's own first): ui/ProductTags.svelte.
+function tagModel(a) {
   const fromStore = new Set(a.store_tags || []);
-  // A suggested tag's button, to add it.
-  const chip = t => `<button class="chip add" data-act="addtag" data-tag="${esc(t)}" aria-label="${esc(tr("Add the tag {0}", t))}">${esc(t)}</button>`;
-  const theirs = a.suggested.filter(t => fromStore.has(t)).map(chip).join("");
-  const mine = a.tags.map(t => `<span class="tagpill"><button class="chip" data-act="tag" data-tag="${esc(t)}" aria-pressed="${state.tags.has(t)}">${esc(t)}</button>` +
-    `<button class="untag" data-act="untag" data-tag="${esc(t)}" aria-label="${esc(tr("Remove the tag {0}", t))}">×</button></span>`).join("");
-  const sugg = a.suggested.filter(t => !fromStore.has(t)).map(chip).join("");
-  return typeSection(a) + `<h3>Tags</h3><div class="chips">${mine || '<span class="none">No tags yet</span>'}</div>` +
-    (sugg ? `<p class="sub">Suggested for this product</p><div class="chips">${sugg}</div>` : "") +
-    (theirs ? `<p class="sub">${esc(tr("Its creator's tags on {0}", STORE_NAMES[String(a.store).toLowerCase()] || a.store))}</p><div class="chips">${theirs}</div>` : "") +
-    `<div class="tagadd"><input id="tagInput" list="tagList" maxlength="40" placeholder="Add a tag" aria-label="Add a tag">` +
-    `<button class="ghost sm" data-act="addtyped">Add</button></div>` +
-    ((a.copy_keys || []).length ? `<p class="sub">Tags apply to every copy of this product you own.</p>` : "");
+  return { type: typeModel(a), mine: a.tags.map(t => ({ tag: t, pressed: state.tags.has(t) })),
+    suggested: a.suggested.filter(t => !fromStore.has(t)), theirs: a.suggested.filter(t => fromStore.has(t)),
+    storeName: STORE_NAMES[String(a.store).toLowerCase()] || a.store, copies: !!(a.copy_keys || []).length };
 }
 // Add the tag typed into a product's details.
 function addTyped(a) {
@@ -892,19 +881,10 @@ function tagDetailAction(act, b, a) {  // true when the click was a tag action (
    search finds its words, and note: searches notes alone. */
 let NOTEEDIT = null;   // {key, text}: the product whose note is being written, as it's being written
 const NOTE_MAX = 2000;
-// A product's details: its note, or the box to write it in.
-function noteSection(a) {
-  const note = a.your_note || "", editing = NOTEEDIT && NOTEEDIT.key === a.tag_key;
-  if (!editing) {
-    return `<h3>${esc(tr("Note"))}</h3>` + (note
-      ? `<p class="pnote" translate="no">${esc(note)}</p><div class="pnote-row"><button class="ghost sm" data-act="noteedit">${esc(tr("Edit"))}</button></div>`
-      : `<div class="pnote-row"><button class="ghost sm" data-act="noteedit">${esc(tr("Add a note..."))}</button></div>`);
-  }
-  return `<h3>${esc(tr("Note"))}</h3><textarea class="pnote-box" data-pnote maxlength="${NOTE_MAX}" rows="4" ` +
-      `placeholder="${esc(tr("What it's for, which avatar it's set up for, what you changed. Only you see it."))}" ` +
-      `aria-label="${esc(tr("Your note on {0}", a.name))}">${esc(NOTEEDIT.text)}</textarea>` +
-    `<div class="pnote-row"><button class="primary sm" data-act="notesave">${esc(tr("Save"))}</button>` +
-    `<button class="ghost sm" data-act="notecancel">${esc(tr("Cancel"))}</button></div>`;
+// A product's details: its note, or the box to write it in (ui/ProductNote.svelte).
+function noteModel(a) {
+  const editing = !!(NOTEEDIT && NOTEEDIT.key === a.tag_key);
+  return { editing, note: a.your_note || "", text: editing ? NOTEEDIT.text : "", name: a.name, max: NOTE_MAX };
 }
 document.addEventListener("input", e => { if (e.target.matches("textarea[data-pnote]") && NOTEEDIT) NOTEEDIT.text = e.target.value; });
 // Edit, Save or Cancel a product's note, from its details.
@@ -1006,11 +986,9 @@ const actionsHere = () => PJPICK.for ? (sel.kind === "items" ? PICK_ACTIONS() : 
 function renderBulk() {
   const { main = [], groups = [] } = actionsHere();
   const none = !sel.ids.size;
-  $("#bulkActs").innerHTML =
-    main.map((m, i) => `<button class="${m.primary ? "primary" : "ghost"} sm" data-main="${i}"${none ? " disabled" : ""}>${esc(tr(m.label))}</button>`).join("") +
-    groups.filter(g => g.items.length).map(g => `<button class="ghost sm menu-btn" data-group="${esc(g.name)}" aria-haspopup="menu" ` +
-      `aria-expanded="false"${none ? " disabled" : ""}>${esc(tr(g.name))}</button>`).join("") +
-    (PJPICK.for ? `<button class="ghost sm" data-pickcancel>${esc(tr("Cancel"))}</button>` : "");
+  HoardUI.lists.show($("#bulkActs"), "bulk", { none, cancel: !!PJPICK.for,   // (ui/SelectionBar.svelte)
+    main: main.map(m => ({ primary: !!m.primary, label: tr(m.label) })),
+    groups: groups.filter(g => g.items.length).map(g => ({ name: g.name, label: tr(g.name) })) }, tr);
 }
 // Do one of the selection's actions with what's selected.
 function runAction(item) {
@@ -1026,6 +1004,7 @@ function closeSelMenu(refocus = false) {
   if (!selMenu) return;
   const { el, from } = selMenu;
   selMenu = null;
+  HoardUI.lists.show(el, "selmenu", null);   // (let go of what's drawn in it)
   el.remove();
   if (from && from.setAttribute) from.setAttribute("aria-expanded", "false");
   if (refocus && from && from.focus) from.focus();
@@ -1044,10 +1023,8 @@ function openSelMenu(groups, from, at) {
   const el = document.createElement("div");
   el.className = "selmenu"; el.setAttribute("role", "menu");
   const items = [];
-  el.innerHTML = groups.map((g, gi) => (groups.length > 1 && g.name ? `<p class="selmenu-h" role="presentation">${esc(tr(g.name))}</p>` : "") +
-    g.items.map(it => { items.push(it); return `<button role="menuitem" class="${it.danger ? "danger" : ""}" data-i="${items.length - 1}"` +
-      `${it.raw ? ' translate="no"' : ""}>${esc(it.raw ? it.label : tr(it.label))}</button>`; }).join("") +
-    (gi < groups.length - 1 ? `<hr role="separator">` : "")).join("");
+  HoardUI.lists.show(el, "selmenu", groups.map(g => ({ head: groups.length > 1 && g.name ? tr(g.name) : "",   // (ui/SelMenu.svelte)
+    items: g.items.map(it => { items.push(it); return { i: items.length - 1, danger: !!it.danger, raw: !!it.raw, label: it.raw ? it.label : tr(it.label) }; }) })), tr);
   document.body.appendChild(el);
   selMenu = { el, from, since: performance.now(), free: items.every(it => it.free) };   // (free: about no selection)
   const r = from ? from.getBoundingClientRect() : { left: at.x, right: at.x, top: at.y, bottom: at.y };
@@ -1650,12 +1627,8 @@ function drawSearchMenu(head, offers) {
   QM.offers = offers; QM.at = -1;
   $("#q").removeAttribute("aria-activedescendant");
   if (!offers.length && !head) return closeSearchMenu();
-  m.innerHTML = (head ? `<p class="qmenu-h">${esc(tr(head))}</p>` : "") + offers.map((o, i) =>
-    (o.head ? `<p class="qmenu-h">${esc(tr(o.head))}</p>` : "") +
-    `<div class="qopt" role="option" id="qOpt${i}" aria-selected="false" data-i="${i}">` +
-    `<span class="qopt-t"${o.raw ? ' translate="no"' : ""}>${(o.code || []).map(c => `<code>${esc(c)}</code> `).join("")}${esc(o.text)}</span>` +
-    `<span class="qopt-s">${esc(o.sub || "")}</span></div>`).join("") +
-    (!offers.length ? `<p class="qmenu-none">${esc(tr("Nothing by that name."))}</p>` : "");
+  HoardUI.lists.show(m, "qmenu", { head: head ? tr(head) : "", offers: offers.map(o => ({ head: o.head ? tr(o.head) : "", raw: !!o.raw,   // (ui/SearchMenu.svelte)
+    code: o.code || [], text: o.text, sub: o.sub || "" })) }, tr);
   m.hidden = false;
   $("#q").setAttribute("aria-expanded", "true");
   $(".bar").classList.add("menu-up");
@@ -1807,23 +1780,11 @@ function openTagPanel(open) {
 function renderTagPanel() {
   if ($("#tagPanel").hidden) return;
   const ts = DATA.tagset || { tags: [], suggestions: [], hidden: [] };
-  // One of a tag's buttons in the tag manager.
-  const btn = (act, t, text, extra = "") => `<button class="ghost sm" data-tact="${act}" data-tag="${esc(t)}" ${extra}>${text}</button>`;
-  // "1 item" or "n items".
-  const items = n => `${n} ${n === 1 ? "item" : "items"}`;
-  $("#tagRows").innerHTML = ts.tags.map(x => `<li><span class="tname">${esc(x.name)}</span>` +
-    `<span class="tmeta">${items(x.count)}${x.match ? `, including every name with “${esc(x.match)}”` : ""}</span>` +
-    `<span class="tbtns">${btn("rename", x.name, "Rename")}` +
-    `${btn("match", x.name, x.match ? "Change match" : "Match names", `data-match="${esc(x.match || "")}"`)}` +
-    `${btn("delete", x.name, "Delete", `data-count="${x.count}"`)}</span></li>`).join("") ||
-    `<li class="none">No tags yet. Create one above, keep one of the suggestions below, or add one from a product's details.</li>`;
-  $("#suggRows").innerHTML = ts.suggestions.slice(0, 60).map(x => `<li><span class="tname">${esc(x.name)}</span>` +
-    `<span class="tmeta">${esc(tr(x.count === 1 ? "in 1 name" : "in {0} names", x.count))}</span>` +
-    `<span class="tbtns">${btn("keep", x.name, "Keep")}${btn("hide", x.name, "Hide")}</span></li>`).join("") ||
-    `<li class="none">No suggestions right now.</li>`;
+  // your tags, Hoard's suggestions and the words hidden (ui/TagRows.svelte)
+  HoardUI.lists.show($("#tagRows"), "tagRows", { kind: "tags", rows: ts.tags.map(x => ({ name: x.name, count: x.count, match: x.match || "" })) }, tr);
+  HoardUI.lists.show($("#suggRows"), "tagRows", { kind: "sugg", rows: ts.suggestions.slice(0, 60).map(x => ({ name: x.name, count: x.count })) }, tr);
   $("#hiddenCount").textContent = ts.hidden.length;
-  $("#hiddenRows").innerHTML = ts.hidden.map(w => `<li><span class="tname">${esc(w)}</span>` +
-    `<span class="tbtns">${btn("unhide", w, "Suggest again")}</span></li>`).join("") || `<li class="none">Nothing hidden.</li>`;
+  HoardUI.lists.show($("#hiddenRows"), "tagRows", { kind: "hidden", rows: ts.hidden }, tr);
   $("#tagFile").textContent = ts.file ? `Saved in ${ts.file}.` : "";
 }
 // Make the tag typed in the tag manager.
@@ -1835,18 +1796,18 @@ async function createTag() {
 const STORE_NAMES = { booth: "Booth", gumroad: "Gumroad", jinxxy: "Jinxxy", payhip: "Payhip", itch: "itch.io" };
 let SETTINGS = null, dlActive = false, dlTimer = null;
 
-const DRIVE_ICON = '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="2.5" y="5" width="15" height="10" rx="2.5"/><circle cx="14" cy="10" r="1" fill="currentColor"/><path d="M5.5 10h5"/></svg>';
 const libText = l => l.main ? tr(l.label) : (l.label || l.path);   // "Downloads folder" in your language; others by their name
 // "1 product" or "n products", translated.
 const libCount = n => tr(n === 1 ? "{0} product" : "{0} products", n.toLocaleString());
-function renderLibs(list) {   // every library folder, the downloads folder first (hoard/libraries.py)
-  $("#setLibs").innerHTML = (list || []).map(l => `<div class="librow${l.available ? "" : " away"}">${DRIVE_ICON}` +
-    `<span class="lp"><b translate="no">${esc(libText(l))}</b><small><span translate="no">${esc(l.path)}</span>${l.main ? ` · <span>new downloads go here</span>` : ""}</small></span>` +
-    `<span class="muted">${esc(l.available ? [libCount(l.products || 0), l.free != null && tr("{0} free", sizeText(l.free))].filter(Boolean).join(" · ")
-      : tr("Drive not connected"))}</span>` +
-    (l.available ? `<button class="ghost sm" data-lib-open="${l.n}">Open</button>` : "") +
-    (l.main ? "" : `<button class="ghost sm" data-lib-remove="${l.n}">Remove</button>`) + `</div>`).join("");
+function renderLibs(list) {   // every library folder, the downloads folder first (hoard/libraries.py; ui/SetLibs.svelte)
+  HoardUI.fields.show($("#setLibs"), "libs", libsModel(list), tr);
 }
+// Settings' library folders as ui/SetLibs.svelte draws them: each one's name, path, and what's in it or that its drive
+// isn't connected.
+const libsModel = list => ({ rows: (list || []).map(l => ({ n: l.n, main: !!l.main, available: !!l.available,
+  name: libText(l), path: l.path,
+  info: l.available ? [libCount(l.products || 0), l.free != null && tr("{0} free", sizeText(l.free))].filter(Boolean).join(" · ")
+    : tr("Drive not connected") })) });
 // Settings' Hoard's folders (hoard/places.py): every folder Hoard uses, what each is for, where it is, and Open. They're
 // opened by their name, never their path; Hoard's own are made when you open one that isn't there yet.
 const PLACES = {
@@ -1869,27 +1830,27 @@ async function loadPlaces() {
   if (!box) return;
   let found = null, got = {};
   try { const r = await api("/api/folders", { cache: "no-store" }); if (r.ok) { got = await r.json(); found = got.folders; } } catch (e) { /* said below */ }
-  if (!found) { box.innerHTML = `<p class="hint">${esc(tr("Hoard's folders couldn't be read just now."))}</p>`; return; }
+  if (!found) { HoardUI.fields.show(box, "places", { error: true }, tr); return; }
   PLACES_SEEN = found;
-  const note = (got.pending ? `<p class="pj-warn">${esc(tr("{0} moves to {1} the next time Hoard starts. Quit Hoard and open it again.", tr((PLACES[got.pending.what] || [got.pending.what])[0]), got.pending.to))}</p>` : "") +
-    (got.failed ? `<p class="pj-warn">${esc(got.failed)}</p>` : "");
-  box.innerHTML = note + found.map(p => {
-    const [name, what] = PLACES[p.id.startsWith("library-") ? "library" : p.id] || [p.id, ""], opens = p.exists || PLACES_OWN.has(p.id);
-    return `<div class="librow${opens ? "" : " away"}" data-place-row="${esc(p.id)}">${FOLDER_ICON}<span class="lp">` +
-      `<b>${p.label ? `<span translate="no">${esc(p.label)}</span>` : esc(tr(name))}</b><small>${esc(tr(what))}</small>` +
-      `<small translate="no">${esc(p.path)}</small></span>` +
-      (opens ? `<button class="ghost sm" data-place="${esc(p.id)}">${esc(tr("Open"))}</button>`
-        : `<span class="muted">${esc(tr("Not there yet"))}</span>`) +
-      (p.change ? `<button class="ghost sm" data-place-change="${esc(p.id)}">${esc(tr("Change..."))}</button>` : "") + `</div>`;
-  }).join("");
+  HoardUI.fields.show(box, "places", placesModel(found, got), tr);
 }
+// Hoard's folders as ui/SetPlaces.svelte draws them: a move waiting for Hoard to start again, or one that failed, then
+// each folder by its name (a library folder by its own), what it's for and where it is.
+const placesModel = (found, got) => ({
+  pending: got.pending ? tr("{0} moves to {1} the next time Hoard starts. Quit Hoard and open it again.", tr((PLACES[got.pending.what] || [got.pending.what])[0]), got.pending.to) : "",
+  failed: got.failed || "",
+  rows: found.map(p => {
+    const [name, what] = PLACES[p.id.startsWith("library-") ? "library" : p.id] || [p.id, ""];
+    return { id: p.id, label: p.label || "", name: tr(name), what: tr(what), path: p.path,
+             opens: !!(p.exists || PLACES_OWN.has(p.id)), change: !!p.change };
+  }) });
 // Issue #388: Settings' Local sync folder: where it is, and what in it wasn't added, and why.
 function showSyncFolder(v) {
   if (!$("#syncPath")) return;
   $("#syncPath").value = v.folder || "";
   $("#syncOff").hidden = !v.folder;
-  $("#syncSkipped").innerHTML = v.folder && v.skipped.length
-    ? `<p class="hint">${esc(tr("Not added:"))}</p><ul class="sync-skipped">${v.skipped.map(x => `<li><b translate="no">${esc(x.name)}</b> <span class="muted">${esc(tr(x.why))}</span></li>`).join("")}</ul>` : "";
+  HoardUI.fields.show($("#syncSkipped"), "skipped",   // (ui/SyncSkipped.svelte)
+    v.folder && v.skipped.length ? { items: v.skipped.map(x => ({ name: x.name, why: tr(x.why) })) } : null, tr);
   $("#syncMsg").textContent = v.folder && (v.last || {}).error ? v.last.error : "";
   const ex = v.explorer || {};   // (issue #410: Windows' File Explorer; #411: Finder, Linux's file managers)
   const kind = ex.kind || (ex.here ? "explorer" : "");
@@ -2066,14 +2027,11 @@ function fileChoice(e) {
   const names = fileNames(e), count = {};
   for (const n of e.names || []) count[n] = (count[n] || 0) + 1;
   if (!names.length && !PICK.off.has(e.key))   // (issue #225: its files, looked at first)
-    return `<p class="pk-files">${PICK.reading.has(e.key) ? esc(tr("Looking at what it contains...")) :
-      `<button class="linkish" data-pick-read="${esc(e.key)}">${esc(tr("Choose files..."))}</button>`}</p>`;
-  if (names.length < 2 || PICK.off.has(e.key)) return names.length ? `<p class="pk-files muted">${esc(tr("It contains {0}.", contentsText(e.names)))}</p>` : "";
+    return PICK.reading.has(e.key) ? { reading: true } : { read: true };
+  if (names.length < 2 || PICK.off.has(e.key)) return names.length ? { contains: tr("It contains {0}.", contentsText(e.names)) } : null;
   const off = PICK.offFiles.get(e.key) || new Set();
-  return `<details class="pk-files" data-files-of="${esc(e.key)}"${PICK.openFiles.has(e.key) ? " open" : ""}>` +
-    `<summary>${esc(tr("Choose files ({0} of {1})", names.length - off.size, names.length))} <span class="muted">${esc(contentsText(e.names))}</span></summary>` +
-    names.map(n => `<label><input type="checkbox" data-file-of="${esc(e.key)}" data-file="${esc(n)}"${off.has(n) ? "" : " checked"}>` +
-      ` <span>${esc(n)}${count[n] > 1 ? ` <span class="muted">(${count[n]} files)</span>` : ""}</span></label>`).join("") + `</details>`;
+  return { open: PICK.openFiles.has(e.key), summary: tr("Choose files ({0} of {1})", names.length - off.size, names.length), kinds: contentsText(e.names),
+           names: names.map(n => ({ name: n, on: !off.has(n), count: count[n] || 0 })) };
 }
 let DL_FILES = null;   // the files chosen of each product, for the download about to start
 // The files chosen for the download about to start, given once.
@@ -2156,11 +2114,10 @@ function drawFiles() {
   $("#filesPick").hidden = FILES.picking || !(names && names.length > 1);
   const list = $("#filesList");
   list.hidden = !FILES.picking;
-  if (FILES.picking) list.innerHTML = CONTENT_KINDS.filter(([k]) => names.some(n => kindOfFile(n) === k)).map(([k, , one, many]) => {
+  if (FILES.picking) HoardUI.lists.show(list, "fileKinds", { kinds: CONTENT_KINDS.filter(([k]) => names.some(n => kindOfFile(n) === k)).map(([k, , one, many]) => {
     const these = names.filter(n => kindOfFile(n) === k);
-    return `<p class="files-kind">${esc(tr(these.length === 1 ? one : many, these.length))}</p>` + these.map(n =>
-      `<label class="check"><input type="checkbox" data-file="${esc(n)}"${FILES.off.has(n) ? "" : " checked"}> <span translate="no">${esc(n)}</span></label>`).join("");
-  }).join("");
+    return { label: tr(these.length === 1 ? one : many, these.length), files: these.map(n => ({ name: n, on: !FILES.off.has(n) })) };
+  }) }, tr);
   const n = names ? names.filter(x => !FILES.off.has(x)).length : 0;
   $("#filesAll").textContent = FILES.picking && n < names.length ? tr(n === 1 ? "Download this one" : "Download these {0}", n) : tr("Download everything");
   $("#filesAll").disabled = waiting || (FILES.picking && n === 0) || (!!p.more && !!names && !names.length);
@@ -2193,18 +2150,13 @@ function wireFiles() {
 function drawPick() {
   // ", 1 file" or ", n files", or nothing.
   const files = n => n ? tr(n === 1 ? ", {0} file" : ", {0} files", n) : "";
-  // One product's row in the downloads dialog (a skipped one's says so, with a button to stop skipping it).
-  const row = (e, skipped) => `<li>` + (skipped
-    ? `<span class="dot ${esc(e.store)}"></span><span class="pk-nm" translate="no">${esc(e.name)}</span><span class="muted" translate="no">${esc(e.creator)}</span>` +
-      `<button class="linkish" data-unskip="${esc(e.key)}">Stop skipping</button>`
-    : `<label><input type="checkbox" data-pick="${esc(e.key)}"${PICK.off.has(e.key) ? "" : " checked"}> <span class="dot ${esc(e.store)}"></span>` +
-      `<span class="pk-nm" translate="no">${esc(e.name)}</span><span class="muted" translate="no">${esc(e.creator)}${esc(files(e.files))}</span></label>` +
-      `<button class="linkish" data-skip="${esc(e.key)}">Always skip</button>` + fileChoice(e)) + `</li>`;
-  $("#pickList").innerHTML = PICK.items.map(e => row(e, false)).join("") ||
-    `<li class="muted">Nothing here to download, apart from what you always skip.</li>`;
+  // One product's row in the downloads dialog (ui/PickRows.svelte; a skipped one's has a button to stop skipping it).
+  const row = (e, skipped) => skipped ? { skipped, key: e.key, store: e.store, name: e.name, creator: e.creator }
+    : { key: e.key, store: e.store, name: e.name, creator: e.creator + files(e.files), on: !PICK.off.has(e.key), files: fileChoice(e) };
+  HoardUI.lists.show($("#pickList"), "pickRows", { rows: PICK.items.map(e => row(e, false)), none: true }, tr);
   $("#pickSkipped").hidden = !PICK.skipped.length;
   $("#pickSkipN").textContent = PICK.skipped.length;
-  $("#pickSkipped ul").innerHTML = PICK.skipped.map(e => row(e, true)).join("");
+  HoardUI.lists.show($("#pickSkipped ul"), "pickRows", { rows: PICK.skipped.map(e => row(e, true)) }, tr);
   const n = PICK.items.length - PICK.off.size;
   $("#pickGo").textContent = !PICK.off.size ? tr(`${PICK.verb} all`) : tr(`${PICK.verb} {0}`, n);
   // (a product's files being read: nothing downloads until its whole list is in, issue #401)
@@ -2383,9 +2335,8 @@ function wireBackup() {
   $("#backupMake").addEventListener("click", async () => {
     const r = await apiPost("/api/backup/make");
     if (!r.ok) { toast(r.data.error || "The backup couldn't be made."); return; }
-    note.innerHTML = `${esc(tr("Saved {0}.", r.data.path))} ` +
-      (r.data.pin_set && !r.data.hidden ? esc(tr("Your hidden products were left out. Unlock them first to include them.")) + " " : "") +
-      `<button class="linkish" id="backupShow">Show in folder</button>`;
+    HoardUI.lists.show(note, "savedNote", { text: tr("Saved {0}.", r.data.path) + " " +
+      (r.data.pin_set && !r.data.hidden ? tr("Your hidden products were left out. Unlock them first to include them.") + " " : "") }, tr);
     toast("Backup saved.");
   });
   note.addEventListener("click", async e => {
@@ -2536,14 +2487,17 @@ function fillSettings() {   // the controls, as the settings are now
   fillStyles();
   $("#setLanguage").value = SETTINGS.display.language || "system";
   $("#setShops").value = (SETTINGS.payhip_shops || []).map(s => s.replace(/^https:\/\//, "")).join("\n");
+  HoardUI.fields.show($("#setStores"), "stores", storesModel(SETTINGS.stores), tr);
+}
+// Settings' stores as ui/SetStores.svelte draws them: each store's box, and its own choices' boxes under it.
+function storesModel(stores) {
   // One of a store's choices in Settings, as a checkbox.
-  const box = (store, opt, on, label, sub) =>
-    `<label class="check${sub ? " sub" : ""}"><input type="checkbox" data-set-store="${store}" data-opt="${opt}"${on ? " checked" : ""}> ${label}</label>`;
-  $("#setStores").innerHTML = Object.entries(SETTINGS.stores).map(([s, o]) => box(s, "enabled", o.enabled, STORE_NAMES[s]) +
-    (s === "booth" ? box(s, "include_gifts", o.include_gifts, "Include gifts", true) +
-                     box(s, "include_free", o.include_free, "Include free downloads", true) : "") +
-    (s === "gumroad" ? box(s, "include_archived", o.include_archived, "Include archived purchases", true) : "") +
-    (s === "itch" ? box(s, "skip_game_builds", o.skip_game_builds, "Skip game builds (files marked for Windows, macOS, Linux or Android)", true) : "")).join("");
+  const box = (store, opt, on, label, sub) => ({ store, opt, on: !!on, label, sub: !!sub });
+  return { rows: Object.entries(stores).flatMap(([s, o]) => [box(s, "enabled", o.enabled, STORE_NAMES[s]),
+    ...(s === "booth" ? [box(s, "include_gifts", o.include_gifts, tr("Include gifts"), true),
+                         box(s, "include_free", o.include_free, tr("Include free downloads"), true)] : []),
+    ...(s === "gumroad" ? [box(s, "include_archived", o.include_archived, tr("Include archived purchases"), true)] : []),
+    ...(s === "itch" ? [box(s, "skip_game_builds", o.skip_game_builds, tr("Skip game builds (files marked for Windows, macOS, Linux or Android)"), true)] : [])]) };
 }
 let UPDATE = null, updTimer = null;
 const verText = v => String(v || "").replace(/-beta\.(\d+)$/, " beta $1");   // "3.1.0-beta.2" as "3.1.0 beta 2"
@@ -2661,6 +2615,8 @@ function heapMarkup(boxes) {
       `fill="${p.box === "gold" ? HEAP.gold : HEAP.colours[p.box]}"${stroke} stroke-width="${heapN(HEAP.line * p.scale)}"/>${extra}</g></g>`;
   }).join("\n");
 }
+// The logo's boxes drawn in g (an empty grid's heap, ui/GridEmpty.svelte): the same art as the bar's logo.
+const drawHeapIn = g => { g.innerHTML = heapMarkup(heapBoxes()); };
 // The boxes the logo has: the stores you use (switched on in Settings), and Projects.
 const heapBoxes = () => HEAP.order.filter(b => b === "projects" || (DATA.enabled || {})[b] !== false);
 // Draw the logo (the bar's, and Projects' splash) with your boxes, when they've changed.
@@ -2973,11 +2929,8 @@ function fillApprise() {
   $("#appriseKept").textContent = !a.available ? tr("Apprise, which sends Hoard's news to Discord, Telegram, email and more, isn't part of this copy of Hoard. The Hoard app comes with it. Running Hoard from its source? Run Setup.bat (on Windows) or setup.sh again in Hoard's folder to install it.")
     : list.length ? tr(list.length === 1 ? "1 address is kept." : "{0} addresses are kept.", list.length)
     : tr("No addresses yet, so nothing is sent.");
-  $("#appriseList").innerHTML = list.map(x => `<li data-apprise-id="${esc(x.id)}"><b>${esc(tr(x.service))}</b>` +
-    (x.label ? ` <span class="muted" translate="no">${esc(x.label)}</span>` : "") +
-    `<span class="row"><button class="ghost sm" data-apprise-do="test">${esc(tr("Send a test"))}</button>` +
-    `<button class="ghost sm" data-apprise-do="replace">${esc(tr("Change..."))}</button>` +
-    `<button class="ghost sm" data-apprise-do="remove">${esc(tr("Remove"))}</button></span></li>`).join("");
+  HoardUI.fields.show($("#appriseList"), "apprise",   // (ui/AppriseList.svelte)
+    { rows: list.map(x => ({ id: x.id, service: tr(x.service), label: x.label || "" })) }, tr);
   $("#appriseTest").disabled = $("#appriseForget").hidden = !list.length;
   $("#appriseTest").hidden = list.length < 2;   // (one: its own Send a test)
   for (const b of document.querySelectorAll("[data-apprise-sample]")) b.hidden = !list.length;   // (issue #457)
@@ -3067,14 +3020,13 @@ const APPRISE_SERVICES = [   // {id, name, doc: its page, fields: [[field, label
 function urlOf(text) {
   try { const u = new URL(String(text).trim()); return /^https?:$/.test(u.protocol) && u.hostname ? u : null; } catch (e) { return null; }
 }
-// The services to choose from, as a select's options.
-const appriseServiceOptions = () => APPRISE_SERVICES.map(x => `<option value="${x.id}">${esc(tr(x.name))}</option>`).join("");
-// A service's fields, and its page in Apprise's documentation (the builder in Settings, and the setup assistant's).
-function appriseFieldsHTML(id) {
+// The services to choose from, as a select's options (ui/Options.svelte).
+const appriseServices = () => APPRISE_SERVICES.map(x => ({ value: x.id, label: tr(x.name) }));
+// A service's fields, and its page in Apprise's documentation (the builder in Settings, and the setup assistant's), for
+// ui/AppriseFields.svelte.
+function appriseFields(id) {
   const sv = APPRISE_SERVICES.find(x => x.id === id) || APPRISE_SERVICES[0];
-  return sv.fields.map(([k, label, eg, kind]) => `<label class="field-row"><span>${esc(tr(label))}</span>` +
-    `<input data-apprise-field="${k}" type="${kind || "text"}" autocomplete="off" spellcheck="false"${eg ? ` placeholder="${esc(eg)}"` : ""}></label>`).join("") +
-    `<p class="hint"><a href="${APPRISE_DOCS}${sv.doc}/" target="_blank" rel="noopener noreferrer">${esc(tr("{0} in Apprise's documentation", tr(sv.name)))}</a></p>`;
+  return { fields: sv.fields.map(([key, label, eg, kind]) => ({ key, label, eg, kind })), doc: `${APPRISE_DOCS}${sv.doc}/`, name: sv.name };
 }
 // The address a service's fields (in box) make, or null.
 function appriseBuilt(id, box) {
@@ -3086,8 +3038,8 @@ function appriseBuilt(id, box) {
 function fillAppriseBuilder() {
   const pick = $("#appriseService");
   if (!pick) return;
-  if (!pick.options.length) pick.innerHTML = appriseServiceOptions();
-  $("#appriseFields").innerHTML = appriseFieldsHTML(pick.value);
+  if (!pick.options.length) HoardUI.fields.show(pick, "options", { options: appriseServices() });
+  HoardUI.fields.show($("#appriseFields"), "appriseFields", appriseFields(pick.value), tr);
   $("#appriseBuilt").textContent = "";
 }
 // The address Settings' builder makes, or null.
@@ -3142,10 +3094,13 @@ async function showAcks() {
   const r = await api("/api/credits");
   if (!r.ok) { box.textContent = tr("That can't be done."); return; }
   box.dataset.read = "1";
-  box.innerHTML = (await r.json()).groups.map(g => `<h4>${esc(tr(g.title))}</h4><ul>${g.items.map(i =>
-    `<li><a href="${esc(safeUrl(i.url))}" target="_blank" rel="noopener noreferrer" translate="no">${esc(i.name)}</a>` +
-    (i.about ? `<span class="lic">${esc(tr(i.about))}</span>` : `<span class="lic" translate="no">${esc(i.license)}</span>`) +   // (a tool Hoard works with: what it does with it)
-    (i.text ? `<button class="linkish" data-ack="${esc(i.name)}">${esc(tr("License"))}</button>` : "") + `</li>`).join("")}</ul>`).join("");
+  HoardUI.fields.show(box, "acks", acksModel((await r.json()).groups), tr);   // (ui/Acks.svelte)
+}
+// The Acknowledgements as ui/Acks.svelte draws them: each group's title, and each thing's link, license (or, for a
+// tool Hoard works with, what it does with it), and whether Hoard has its license's text.
+function acksModel(groups) {
+  return { groups: groups.map(g => ({ title: tr(g.title), items: g.items.map(i => ({ name: i.name, url: safeUrl(i.url),
+    about: i.about ? tr(i.about) : "", license: i.license || "", text: !!i.text })) })) };
 }
 // Show one of the Acknowledgements' license texts.
 async function showAckText(name) {
@@ -3273,14 +3228,13 @@ function drawFileRules() {
   const box = $("#fileRules");
   if (!box || !SETTINGS) return;
   const rules = SETTINGS.file_rules || [];
-  box.innerHTML = rules.map((r, i) => `<li><span>${esc(r.kind ? tr(FILE_KINDS[r.kind] || r.kind) : tr("Files named with {0}", r.words))}, ` +
-    `${esc(tr(RULE_STORES[r.store] || r.store))}</span><button class="linkish" data-rule-out="${i}">${esc(tr("Remove"))}</button></li>`).join("") ||
-    `<li class="none">${esc(tr("None: every file is downloaded."))}</li>`;
+  HoardUI.fields.show(box, "rules", { rows: rules.map(r => ({   // (ui/FileRules.svelte)
+    text: `${r.kind ? tr(FILE_KINDS[r.kind] || r.kind) : tr("Files named with {0}", r.words)}, ${tr(RULE_STORES[r.store] || r.store)}` })) }, tr);
   const what = $("#ruleWhat");
-  if (!what.options.length) {
-    what.innerHTML = Object.entries(FILE_KINDS).map(([k, label]) => `<option value="kind:${k}">${esc(tr(label))}</option>`).join("") +
-      `<option value="words">${esc(tr("Files named with..."))}</option>`;
-    $("#ruleStore").innerHTML = Object.entries(RULE_STORES).map(([k, label]) => `<option value="${k}">${esc(tr(label))}</option>`).join("");
+  if (!what.options.length) {   // (ui/Options.svelte)
+    HoardUI.fields.show(what, "options", { options: [...Object.entries(FILE_KINDS).map(([k, label]) => ({ value: "kind:" + k, label: tr(label) })),
+                                                     { value: "words", label: tr("Files named with...") }] }, tr);
+    HoardUI.fields.show($("#ruleStore"), "options", { options: Object.entries(RULE_STORES).map(([k, label]) => ({ value: k, label: tr(label) })) }, tr);
   }
   $("#ruleWords").hidden = what.value !== "words";
 }
@@ -3417,42 +3371,26 @@ function paceText(p) {
 // What a running task says, with about how long its count has left: the bar's pill.
 const jobSaid = j => [j.message || "", paceText(j.pace)].filter(Boolean).join(" · ");
 // A task's own count (jobs.pace: "7 of 40" in what it says), as a bar with how far and about how long is left. While
-// it waits (a store slowing Hoard down, a big file), its message says what for, and the bar is dimmed.
-function paceHtml(p) {
-  if (!p || !p.total) return "";
-  const of = tr("{0} of {1}", p.done.toLocaleString(), p.total.toLocaleString());
-  return `<div class="xfer pace${p.waiting ? " waiting" : ""}"><div class="xfer-bar" role="progressbar" aria-label="${esc(of)}" ` +
-    `aria-valuemin="0" aria-valuemax="${p.total}" aria-valuenow="${p.done}"><span style="width: ${Math.min(100, p.done * 100 / p.total).toFixed(1)}%"></span></div>` +
-    `<div class="xfer-stats"><span>${esc(of)}</span><span>${esc(paceText(p))}</span></div></div>`;
+// it waits (a store slowing Hoard down, a big file), its message says what for, and the bar is dimmed. The model for
+// ui/Pace.svelte (null: nothing to show).
+function paceModel(p) {
+  if (!p || !p.total) return null;
+  return { of: tr("{0} of {1}", p.done.toLocaleString(), p.total.toLocaleString()), done: p.done, total: p.total,
+    waiting: !!p.waiting, left: paceText(p) };
 }
-// A file's transfer: its name, a bar, how much of it, how fast and how long is left.
-function transferHtml(t) {
-  if (!t || !t.file) return "";
+// A file's transfer: its name, a bar, how much of it, how fast and how long is left. The model for
+// ui/Transfer.svelte (pct null while its size isn't known; null: nothing to show).
+function transferModel(t) {
+  if (!t || !t.file) return null;
   const pct = t.total ? Math.min(100, (t.got || 0) * 100 / t.total) : null;
   const stats = [t.total ? tr("{0} of {1}", sizeText(t.got || 0), sizeText(t.total)) : tr("{0} so far", sizeText(t.got || 0))];
   if (t.speed != null) stats.push(`${sizeText(t.speed)}/s`);
   if (t.eta != null) stats.push(tr("{0} left", timeLeft(t.eta)));
-  const bar = pct == null
-    ? `<div class="xfer-bar unknown" role="progressbar" aria-label="${esc(t.file)}"><span></span></div>`
-    : `<div class="xfer-bar" role="progressbar" aria-label="${esc(t.file)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.floor(pct)}"><span style="width: ${pct.toFixed(1)}%"></span></div>`;
-  return `<div class="xfer"><div class="xfer-file" title="${esc(t.file)}" translate="no">${esc(t.file)}</div>${bar}` +
-    `<div class="xfer-stats"><span>${pct == null ? "" : Math.floor(pct) + "%"}</span><span>${esc(stats.join(" · "))}</span></div></div>`;
+  return { file: t.file, pct, stats: stats.join(" · ") };
 }
-function showTransfer(box, t) {   // updates the bar in place, so it slides rather than jumps
-  if (!t || !t.file) { box.hidden = true; box.innerHTML = ""; box.dataset.file = ""; return; }
-  box.hidden = false;
-  const fresh = document.createElement("div");
-  fresh.innerHTML = transferHtml(t);
-  const bar = box.querySelector(".xfer-bar"), next = fresh.querySelector(".xfer-bar");
-  if (box.dataset.file !== t.file || !bar || bar.className !== next.className) {
-    box.dataset.file = t.file;
-    box.replaceChildren(...fresh.childNodes);
-    return;
-  }
-  bar.firstElementChild.style.width = next.firstElementChild.style.width;
-  if (next.hasAttribute("aria-valuenow")) bar.setAttribute("aria-valuenow", next.getAttribute("aria-valuenow"));
-  box.querySelector(".xfer-stats").replaceWith(fresh.querySelector(".xfer-stats"));
-}
+// Show a file's transfer in a box of its own (or hide it): the same file's bar is changed in place, so it slides
+// rather than jumps.
+function showTransfer(box, t) { HoardUI.tasks.transfer(box, transferModel(t)); }
 
 // Issue #420: the bar marks one tab, what's in front: Projects or Tasks while its window is open over the page (one
 // window at a time: winOpened), else the page the view is on (Library, Downloads, Local, or Sets and Wishlists, by its
@@ -3510,32 +3448,19 @@ function renderTasks(t) {
   // (Projects' tasks run in a lane of their own, beside the rest; so do small tasks that don't get in the way of
   // what the main lane runs: the side lane, issue #403)
   const cur = t.current, pj = t.project, side = t.side;
-  // The problems a finished task reported.
-  const problems = h => ((h.report && h.report.problems) || []);
-  // A running task, with its progress and its Stop and Force stop buttons.
-  const running = (c, lane) => `<div class="task run"><div class="task-top"><span class="spin" aria-hidden="true"></span><b>${esc(c.label)}</b>` +
-      (lane === "projects" ? `<button class="ghost sm" data-task="stop" data-lane="${lane}" title="${esc(tr("Stop it at its next step. Anything it was changing is put back as it was"))}">Stop</button>`
-        : (STOPPABLE.includes(c.task) ? `<button class="ghost sm" data-task="stop" data-lane="${lane || ""}">Stop</button>` : "") +
-          `<button class="ghost sm" data-task="force" data-lane="${lane || ""}" title="End it now, whatever it's doing">Force stop</button>`) + `</div>` +
-      (c.transfer ? transferHtml(c.transfer) : `<p class="task-msg">${esc(c.message || "Starting")}</p>`) + paceHtml(c.pace) +
-      `<details class="live" data-id="${esc(c.id)}"${open.has(c.id) ? " open data-kept" : ""}><summary>Progress</summary><pre>${esc((c.log || []).join("\n"))}</pre></details></div>`;
-  $("#tasksBody").innerHTML =
-    `<h3>Running</h3>` + (cur || pj || side ? (cur ? running(cur) : "") + (side ? running(side, "side") : "") + (pj ? running(pj, "projects") : "")
-      : `<p class="none">Nothing is running.</p>`) +
-    `<h3>Waiting <span class="n">${t.queue.length || ""}</span>${t.queue.length > 1 ? `<button class="linkish" data-task="clear-queue">Clear</button>` : ""}</h3>` +
-    (t.queue.length
-      ? `<ol class="tasklist">${t.queue.map(q => `<li class="task"><span>${esc(q.label)}</span>` +
-          `<button class="untag" data-task="remove" data-id="${esc(q.id)}" aria-label="Take ${esc(q.label)} off the queue">×</button></li>`).join("")}</ol>`
-      : `<p class="none">Nothing is waiting. Anything you start while something else is running waits here for its turn.</p>`) +
-    `<h3>Finished${t.history.length ? `<button class="linkish" data-task="clear-history">Clear</button>` : ""}</h3>` +
-    (t.history.length ? t.history.map(h =>
-      `<details class="task done-${esc(h.outcome)}" data-id="${esc(h.id)}"${open.has(h.id) ? " open" : ""}>` +
-      `<summary><span class="outcome">${OUTCOMES[h.outcome] || "Done"}</span><b>${esc(h.label)}</b>` +
-      `<span class="when">${esc(whenDone(h.ended))}${h.started ? ` · took ${esc(tookTime(h.started, h.ended))}` : ""}</span></summary>` +
-      (h.message ? `<p class="task-msg">${esc(h.message)}</p>` : "") +
-      (problems(h).length ? `<ul class="problems">${problems(h).map(p => `<li>${esc(p)}</li>`).join("")}</ul>` : "") +
-      ((h.log || []).length ? `<pre>${esc(h.log.join("\n"))}</pre>` : "") + `</details>`).join("")
-      : `<p class="none">Nothing yet. Each refresh, sync and download is listed here when it's done.</p>`);
+  // A running task: its progress, its log, and its Stop and Force stop buttons.
+  const running = (c, lane) => ({ id: c.id, label: c.label, lane: lane || "", stoppable: STOPPABLE.includes(c.task),
+    transfer: transferModel(c.transfer), message: c.message, pace: paceModel(c.pace), open: open.has(c.id),
+    log: (c.log || []).join("\n") });
+  HoardUI.tasks.panel($("#tasksBody"), {
+    running: [cur && running(cur), side && running(side, "side"), pj && running(pj, "projects")].filter(Boolean),
+    queue: t.queue.map(q => ({ id: q.id, label: q.label })),
+    history: t.history.map(h => ({ id: h.id, outcome: h.outcome, said: OUTCOMES[h.outcome] || "Done", label: h.label,
+      // (one piece of text, as the translator knows it: "{0} · took {1}")
+      when: whenDone(h.ended) + (h.started ? ` · took ${tookTime(h.started, h.ended)}` : ""),
+      message: h.message, problems: (h.report && h.report.problems) || [], log: (h.log || []).join("\n"),
+      open: open.has(h.id) })),
+  }, tr);
   renderBackgroundTasks(t.background || []);
   for (const pre of document.querySelectorAll("#tasksBody details[data-id] pre")) {
     const d = pre.closest("details"), was = place.get(d.dataset.id);
@@ -3725,15 +3650,12 @@ const pjKind = n => tr(PJ_KINDS[n] || "Unknown");
 // issue #198: Projects in the Library's colours: each kind of project a colour of its own (avatars, worlds, others),
 // shown down its row's side and on its chip, with its Unity beside it
 const pjHue = n => [3, 5, 8].includes(n) ? "avatars" : [2, 4, 7].includes(n) ? "worlds" : "other";
-// A project's chips: its kind, in its colour, and its Unity version.
-const pjChips = p => `<span class="pj-chip k-${pjHue(p.type)}">${esc(pjKind(p.type))}</span>` +
-  (p.unity ? ` <span class="pj-chip unity" translate="no">Unity ${esc(p.unity)}</span>` : "");
 // A project's path, for a request's address.
 const pjQ = path => `?path=${encodeURIComponent(path)}`;
 // The project opened last (issue #294): the one with the latest time opened, from Hoard, the Creator Companion or ALCOM.
 const pjLastOpened = () => (PJ.data && PJ.data.projects || []).reduce((a, p) => p.opened && (!a || p.opened > a.opened) ? p : a, null);
-// Its mark: "Last opened", beside its name.
-const pjLastMark = p => p === pjLastOpened() ? `<span class="pj-last">${esc(tr("Last opened"))}</span>` : "";
+// Whether it's the one opened last (ui/ProjectItems.svelte and ui/ProjectDetail.svelte mark it so).
+const pjIsLast = p => p === pjLastOpened();
 // A project's name, by its path (the list's, or the project open).
 const pjNamed = path => ((PJ.data && PJ.data.projects || []).find(x => x.path === path) || PJ.project || {}).name || "";
 function openProjects(open) {   // Projects takes the whole window below the bar, until it's closed
@@ -3768,7 +3690,7 @@ async function loadProjects(view) {
     drawProjects();
     pjLoadUpdates();   // (issue #253: read after the list, which shows at once)
     if (PJ.selected && PJ.view === "list") pjLoadAbout(PJ.selected);   // (its details: what a task may have changed)
-  } catch (e) { body.innerHTML = `<p class="none">${esc(tr("Projects couldn't be read just now."))} ${esc(e.message || "")}</p>`; }
+  } catch (e) { HoardUI.projects.frame(body, [{ none: tr("Projects couldn't be read just now.") + " " + (e.message || "") }], tr); }
   finally { if (pjSplashing) pjSplashing(); }
 }
 let pjDrawn = "";
@@ -3791,11 +3713,22 @@ function drawProjects() {
   const tagBox = $("#pjTagInput"), tagFocused = !!tagBox && document.activeElement === tagBox;
   const picFocused = !!(document.activeElement && document.activeElement.matches("#projectsBody .pj-d-art"));   // (its picture: there again)
   const tagTyped = tagBox && (tagBox.value || tagFocused) ? [tagBox.value, tagFocused] : null;
-  PJ.folderTiles = []; PJ.side = null; PJ.picture = null;
-  body.innerHTML = (views[PJ.view] || pjList)();
-  HoardUI.projects.folders(body, PJ.folderTiles, tr);   // (the folders' tiles in their places, before Find looks at them)
-  HoardUI.projects.sidebar(body, PJ.side, tr);   // (and their sidebar: issue #437)
-  HoardUI.projects.picture(body, PJ.picture, tr);   // (and a project's picture in its details)
+  PJ.items = null; PJ.side = null; PJ.detail = null; PJ.page = null; PJ.part = null; PJ.add = null; PJ.git = null; PJ.tabs = null; PJ.screen = null; PJ.top = null; PJ.unlisted = null; PJ.picks = null;
+  HoardUI.projects.frame(body, (views[PJ.view] || pjList)(), tr);   // (the view around its parts: ui/ProjectFrame.svelte)
+  // the list's Svelte parts in their places (issue #444), before Find looks at them: the projects (and folders' tiles),
+  // the folders' sidebar (issue #437), and a project's details
+  HoardUI.projects.tabs(body, PJ.tabs, tr);   // (Projects' tabs, where a view drawn here has them)
+  HoardUI.projects.screen(body, PJ.screen, tr);   // (Repositories, Unity and folders, Logs, Backups, New project)
+  HoardUI.projects.picks(body, PJ.picks, tr);   // (New project's From your library: the library's own tiles)
+  HoardUI.projects.top(body, PJ.top, tr);   // (above the list)
+  HoardUI.projects.items(body, PJ.items, tr);
+  HoardUI.projects.unlisted(body, PJ.unlisted, tr);   // (under it: those opened with Hoard for Unity, not on it)
+  HoardUI.projects.sidebar(body, PJ.side, tr);
+  HoardUI.projects.detail(body, PJ.detail, tr);
+  HoardUI.projects.page(body, PJ.page, tr);   // (a project's own page, and the tab it doesn't draw yet)
+  HoardUI.projects.part(body, PJ.part, tr);   // (a project's tab its page doesn't draw: ui/ProjectFrame.svelte)
+  HoardUI.projects.add(body, PJ.add, tr);   // (Add packages, a project's tab or New project's page)
+  HoardUI.projects.git(body, PJ.git, tr);   // (a project's Source control tab)
   pjDrawn = PJ.view;
   for (const [id, v] of typed) {
     const el = document.getElementById(id);
@@ -3813,75 +3746,53 @@ function drawProjects() {
 }
 // Projects' views, as tabs along its top; a project, a new one, and Add packages open below them, with a way back
 const PJ_TABS = [["list", "Projects"], ["repos", "Repositories"], ["backups", "Backups"], ["settings", "Unity and folders"], ["logs", "Logs"]];
-// Projects' tabs, the one shown marked.
-const pjTabs = () => `<nav class="pj-tabs" aria-label="${esc(tr("Projects"))}">${PJ_TABS.map(([v, label]) =>
-  `<button class="pj-tab t-${v}" data-pj="${v === "list" ? "back" : v}"${PJ.view === v ? ' aria-current="page"' : ""}><span class="dot" aria-hidden="true"></span>${esc(tr(label))}</button>`).join("")}</nav>`;
+// Projects' tabs, the one shown marked: drawn by ui/ProjectTabs.svelte (issue #444), here where they're to go (PJ.tabs:
+// their model), or as part of a view drawn in Svelte (pjTabsModel).
+const pjTabsModel = () => ({ tabs: PJ_TABS.map(([view, label]) => ({ view, label })), current: PJ.view });
+// Where Projects' tabs go in a view still drawn here: a place marked for them, and their model kept to draw them in it.
+const pjTabs = () => { PJ.tabs = pjTabsModel(); return { mark: "tabs" }; };
 // What Projects' own lane is doing now, above every view: its task, with Stop (what it was changing is put back)
-function pjShowJob() {
+function pjShowJob() {   // (drawn by ui/ProjectJob.svelte, issue #444)
   const box = $("#pjJob"), j = PJ.job || {};
   if (!box) return;
   const waiting = (j.queue || []).length;
   box.hidden = !j.running && !waiting;
-  box.innerHTML = box.hidden ? "" : (j.running ? `<span class="spin" aria-hidden="true"></span><span class="pj-job-msg">${esc(j.message || j.job_label || "")}</span>` +
-      `<button class="ghost sm" data-pj="stopjob">${esc(tr("Stop"))}</button>` : "") +
-    (waiting ? `<span class="muted">${esc(tr("{0} more waiting", waiting))}</span>` : "");
+  HoardUI.projects.job(box, box.hidden ? null : { running: !!j.running, message: j.message || j.job_label || "", waiting }, tr);
 }
 // The link back to all projects.
-const pjBack = () => `<button class="linkish pj-back" data-pj="back">${esc(tr("‹ All projects"))}</button>`;
+const pjBack = () => ({ back: ["back", tr("‹ All projects")] });
 // Projects' list: favourites first, each with its kind, Unity, folder and tags, found by what's typed.
 function pjList() {
   const d = PJ.data, list = d.projects || [], tiles = UI.pj_layout === "tiles";
-  const top = pjTabs() + `<div class="pj-top"><input type="search" id="pjFind" placeholder="${esc(tr("Find a project"))}" aria-label="${esc(tr("Find a project"))}">` +
-    `<button class="primary sm" data-pj="new">${esc(tr("New project"))}</button>` +
-    `<button class="ghost sm" data-pj="add" title="${esc(tr("A project you have, or a folder of them to add at once"))}">${esc(tr("Add a project..."))}</button>` +
-    `<button class="ghost sm" data-pj="gitclone">${esc(tr("Get from a Git address..."))}</button>` +   // (issue #299)
-    `<span class="pj-layout" role="radiogroup" aria-label="${esc(tr("Show projects as"))}">` +
-    [["list", "List"], ["tiles", "Tiles"]].map(([v, label]) => `<button class="ghost sm" role="radio" data-pj="layout" data-v="${v}" ` +
-      `aria-checked="${(v === "tiles") === tiles}">${esc(tr(label))}</button>`).join("") + `</span></div>`;
+  // above it (ui/ProjectListTop.svelte, issue #444): its tabs, Find, its buttons, and the backups' drive low on space
   const bk = d.backups || {}, room = bk.room || {};
-  const note = (room.low && bk.old_count ? `<p class="pj-warn pj-low">${esc(tr(bk.old_count === 1
-      ? "The drive your project backups are on has {0} left, and {1} old backup takes {2}." : "The drive your project backups are on has {0} left, and {1} old backups take {2}.",
-      sizeText(room.free), bk.old_count, sizeText(bk.old_size)))} <button class="linkish" data-pj="backups">${esc(tr("Delete or move them"))}</button></p>` : "");
+  PJ.top = { tabs: pjTabsModel(), tiles, low: room.low && bk.old_count ? { free: sizeText(room.free), count: bk.old_count, size: sizeText(bk.old_size) } : null };
+  const top = { mark: "top" };
   const others = pjUnlisted();
-  if (!list.length) return top + note + `<p class="none">${esc(tr("No projects yet. Make one with New project, or add one you have."))}</p>` + others;
+  if (!list.length) return [top, { none: tr("No projects yet. Make one with New project, or add one you have.") }, ...others];
   const shown = pjOrganised(list), fav = shown.filter(p => p.favorite), rest = shown.filter(p => !p.favorite);
   const ordered = [...fav, ...rest];
   if (PJ.selected && !list.some(p => p.path === PJ.selected)) PJ.selected = null;   // (taken off the list since)
   // What Find a project looks at: its name, path, folder and tags.
-  const hay = p => esc(norm([p.name, p.path, p.folder || "", ...(p.tags || [])].join(" ")));
-  let body;
-  if (tiles) {   // issue #250: each project a tile, and (all of them shown) each folder one tile of its own
-    const grouped = PJ.folder == null && !PJ.tag;
-    const folders = grouped ? pjFolders(list) : [];
-    const loose = grouped ? ordered.filter(p => !p.folder) : ordered;
-    // a folder's tile is Svelte's (ui/FolderTile.svelte, issue #424): a place for it here, filled once it's drawn
-    PJ.folderTiles = folders.map(([f, n], i) => {
+  const hay = p => norm([p.name, p.path, p.folder || "", ...(p.tags || [])].join(" "));
+  // the list is Svelte's (ui/ProjectItems.svelte, issue #444): its models here, and a place for it, filled once it's drawn
+  const grouped = tiles && PJ.folder == null && !PJ.tag;   // (issue #250: tiles, each folder one of its own)
+  const folders = grouped ? pjFolders(list) : [];
+  PJ.items = { tiles, projects: (grouped ? ordered.filter(p => !p.folder) : ordered).map(p => ({
+      path: p.path, name: p.name, initials: initials(p.name), hue: pjHue(p.type), kind: pjKind(p.type), unity: p.unity || "",
+      exists: !!p.exists, on: PJ.selected === p.path, last: pjIsLast(p), favorite: !!p.favorite, src: pjPictureUrl(p),
+      picture: p.picture || "", folder: p.folder && PJ.folder == null ? p.folder : "",
+      opened: p.opened ? ago(new Date(p.opened).toISOString()) : "", ...pjUpdates(p), hay: hay(p) })),
+    folders: folders.map(([f, n], i) => {   // (a folder's tile: ui/FolderTile.svelte, issue #424)
       const inside = list.filter(p => p.folder === f);
       return { name: f, index: i, count: n, hay: norm([f, ...inside.map(p => p.name)].join(" ")),
                projects: inside.slice(0, 3).map(p => ({ initials: initials(p.name), hue: pjHue(p.type), src: pjPictureUrl(p) })),
                updates: inside.reduce((t, p) => t + pjUpdateCount(p), 0) };
-    });
-    body = `<div class="pj-tiles">` + folders.map((f, i) => `<span data-folder-slot="${i}" hidden></span>`).join("") + loose.map(p => `<button class="pj-tile k-${pjHue(p.type)}${p.exists ? "" : " gone"}${PJ.selected === p.path ? " on" : ""}${pjLastMark(p) ? " last" : ""}" ` +
-        `data-pj="details" data-path="${esc(p.path)}" data-hay="${hay(p)}" aria-pressed="${PJ.selected === p.path}" draggable="true">` +
-        `<span class="pj-tile-art${pjPictureUrl(p) ? " has-pic" : ""}">${p.favorite ? `<i class="pj-fav" aria-label="${esc(tr("Favourite"))}">★</i>` : ""}<b translate="no">${esc(initials(p.name))}</b>` +
-          (pjPictureUrl(p) ? `<img class="pj-pic" src="${esc(pjPictureUrl(p))}" data-pic="${esc(p.picture)}" alt="" loading="lazy" decoding="async" draggable="false">` : "") + `</span>` +
-        `<span class="nm-t" translate="no">${esc(p.name)}</span>${pjLastMark(p)}<span class="cr">${p.exists ? pjChips(p) : esc(tr("The folder isn't there"))}</span>` +
-        pjUpdateMarks(p) + `</button>`).join("") + `</div>`;
-  } else {   // issue #246: a row says what you need at a glance; choosing it opens its details
-    body = `<ul class="pj-list">${ordered.map(p => `<li class="pj-row k-${pjHue(p.type)}${p.exists ? "" : " gone"}${PJ.selected === p.path ? " on" : ""}${pjLastMark(p) ? " last" : ""}" ` +
-      `data-path="${esc(p.path)}" data-hay="${hay(p)}" draggable="true">` +
-      `<button class="pj-star" data-pj="star" aria-pressed="${p.favorite}" title="${esc(tr("Favourite"))}" aria-label="${esc(tr("Favourite"))}">★</button>` +
-      `<button class="pj-open" data-pj="details" aria-pressed="${PJ.selected === p.path}">` +
-      `<span class="pj-main"><span class="pj-name"><b translate="no">${esc(p.name)}</b>${pjLastMark(p)}</span><span class="meta" translate="no">${esc(p.path)}</span></span>` +
-      `<span class="pj-what">${p.folder && PJ.folder == null ? `<span class="pj-in">${FOLDER_ICON}<span translate="no">${esc(p.folder)}</span></span> · ` : ""}` +
-        `${p.exists ? `${pjChips(p)}${p.opened ? ` · ${esc(tr("opened {0}", ago(new Date(p.opened).toISOString())))}` : ""}` : esc(tr("The folder isn't there"))}</span>` +
-      pjUpdateMarks(p) + `</button></li>`).join("")}</ul>`;
-  }
+    }) };
   const chosen = PJ.selected && list.find(p => p.path === PJ.selected), side = pjFolderBar(list);
   // (the folders in a sidebar at the list's left, issue #437)
-  return top + note + `<div class="pj-area${side ? " with-side" : ""}">${side}<div class="pj-pane">` +
-    (shown.length ? "" : `<p class="none">${esc(tr("No projects here."))}</p>`) +
-    `<div class="pj-split${chosen ? " with-detail" : ""}"><div class="pj-items">${body}</div>${chosen ? pjDetail(chosen) : ""}</div></div></div>` + others;
+  if (chosen) pjDetail(chosen);
+  return [top, { area: { side, empty: shown.length ? "" : tr("No projects here."), chosen: !!chosen } }, ...others];
 }
 /* Issue #253: what's new for a project, two ways apart: its VPM packages with newer versions (Projects reads them for
    the list: /api/vpm/updates), and products from your library in it with updates (Hoard for Unity's report of it) */
@@ -3892,50 +3803,16 @@ const pjUpdates = p => ({ packages: ((PJ.updates || {})[p.path] || {}).packages 
                           products: ((pjReportOf(p) || {}).assets || []).filter(a => a.update).length });
 // Both, added up (a folder tile says there are some inside).
 const pjUpdateCount = p => { const u = pjUpdates(p); return u.packages + u.products; };
-// A project's update marks: packages, and products, each its own way.
-function pjUpdateMarks(p) {
-  const u = pjUpdates(p);
-  return (u.packages || u.products ? `<span class="pj-ups">` : "") +
-    (u.packages ? `<span class="pj-up pkg" title="${esc(tr(u.packages === 1 ? "1 package has a newer version" : "{0} packages have newer versions", u.packages))}">` +
-      `${esc(tr(u.packages === 1 ? "1 package update" : "{0} package updates", u.packages))}</span>` : "") +
-    (u.products ? `<span class="pj-up prod" title="${esc(tr(u.products === 1 ? "1 product in it has an update" : "{0} products in it have updates", u.products))}">` +
-      `${esc(tr(u.products === 1 ? "1 product updated" : "{0} products updated", u.products))}</span>` : "") +
-    (u.packages || u.products ? `</span>` : "");
-}
-/* A project's details (issue #246), beside the list as a product's are beside the Library: its picture (its letters,
-   in its kind's colour), what it is and where, what's new, what to do, its folder and tags (changed right there), and
-   what /api/vpm/about reads once it's open: its size on disk, its packages, what Hoard put in it, and its backups */
+/* A project's details (issue #246), beside the list as a product's are beside the Library: Svelte's
+   (ui/ProjectDetail.svelte, issue #444), a place for them here, filled once the list is drawn (PJ.detail: their model) */
 function pjDetail(p) {
-  const u = pjUpdates(p), rep = pjReportOf(p), folders = pjFolders(PJ.data.projects || []).map(([f]) => f);
-  PJ.picture = { name: p.name, initials: initials(p.name), favorite: !!p.favorite, src: pjPictureUrl(p),
-                 pick: file => pjPicture(p.path, file), say: toast };
-  return `<aside class="pj-detail k-${pjHue(p.type)}" data-path="${esc(p.path)}"${rep ? ` data-report="${esc(rep.id)}"` : ""} aria-label="${esc(p.name)}">` +
-    `<button class="win-x" data-pj="undetail" aria-label="${esc(tr("Close details"))}">×</button>` +
-    `<div data-pj-picture hidden></div>` +   // (its picture: ui/ProjectPicture.svelte, put in its place by drawProjects)
-    `<h2 class="pj-d-name" translate="no">${esc(p.name)}</h2>${pjLastMark(p)}<p class="pj-d-path" translate="no">${esc(p.path)}</p>` +
-    `<p class="pj-d-kind">${p.exists ? pjChips(p) : esc(tr("The folder isn't there"))}</p>` +
-    pjFacts(p) +
-    (u.packages ? `<p class="pj-d-new"><button class="linkish pj-up-go" data-pj="manage">${esc(tr(u.packages === 1 ? "1 package has a newer version" : "{0} packages have newer versions", u.packages))}</button></p>` : "") +
-    (u.products ? `<p class="pj-d-new"><button class="linkish pj-up-go" data-pj="report">${esc(tr(u.products === 1 ? "1 product in it has an update" : "{0} products in it have updates", u.products))}</button></p>` : "") +
-    `<div class="actions">${p.exists ? `<button class="primary" data-pj="unity">${esc(tr("Open in Unity"))}</button>` +
-      `<button class="ghost" data-pj="manage">${esc(tr("Manage"))}</button>` +
-      `<button class="ghost" data-pj="folder">${esc(tr("Show in folder"))}</button>` : ""}</div>` +
-    `<h3>${esc(tr("Organise"))}</h3><div class="marks">` +
-      `<button class="ghost sm" data-pj="star" aria-pressed="${p.favorite}">${esc(tr(p.favorite ? "Favourite" : "Make it a favourite"))}</button>` +
-      (p.exists ? `<button class="ghost sm" data-pj="backup">${esc(tr("Back up..."))}</button>` +
-        `<button class="ghost sm" data-pj="rename">${esc(tr("Rename..."))}</button>` : "") +
-      `<button class="ghost sm" data-pj="forget">${esc(tr("Take off the list"))}</button></div>` +
-    `<h3><label for="pjDFolder">${esc(tr("Folder"))}</label></h3>` +
-    `<select id="pjDFolder" class="pj-d-folder"><option value="">${esc(tr("Not in a folder"))}</option>` +
-      folders.map(f => `<option value="${esc(f)}"${f === p.folder ? " selected" : ""} translate="no">${esc(f)}</option>`).join("") +
-      `<option value="+" data-new>${esc(tr("New folder..."))}</option></select>` +
-    `<h3>${esc(tr("Tags"))}</h3><div class="chips">${(p.tags || []).map(t => `<span class="tagpill">` +
-      `<button class="chip" data-pj="tagpick" data-tag="${esc(t)}" aria-pressed="${PJ.tag === t}" translate="no">${esc(t)}</button>` +
-      `<button class="untag" data-pj="untag" data-tag="${esc(t)}" aria-label="${esc(tr("Remove the tag {0}", t))}">×</button></span>`).join("") ||
-      `<span class="none">${esc(tr("No tags yet"))}</span>`}</div>` +
-    `<div class="tagadd"><input id="pjTagInput" maxlength="40" placeholder="${esc(tr("Add a tag"))}" aria-label="${esc(tr("Add a tag"))}">` +
-      `<button class="ghost sm" data-pj="tagadd">${esc(tr("Add"))}</button></div>` +
-    `<div class="pj-d-about">${pjAboutHTML(p)}</div></aside>`;
+  const rep = pjReportOf(p), a = PJ.about && PJ.about.path === p.path ? PJ.about : null;
+  PJ.detail = { path: p.path, name: p.name, hue: pjHue(p.type), kind: pjKind(p.type), unity: p.unity || "", exists: !!p.exists,
+    last: pjIsLast(p), favorite: !!p.favorite, report: rep ? rep.id : "", updated: ((rep || {}).assets || []).filter(x => x.update).length,
+    ...pjUpdates(p), folder: p.folder || "", folders: pjFolders(PJ.data.projects || []).map(([f]) => f), tags: p.tags || [], tag: PJ.tag,
+    opened: p.opened ? ago(new Date(p.opened).toISOString()) : "", made: p.created ? shortDay(new Date(p.created).toISOString()) : "",
+    picture: { name: p.name, initials: initials(p.name), favorite: !!p.favorite, src: pjPictureUrl(p), pick: file => pjPicture(p.path, file), say: toast },
+    about: a, aboutError: !a && PJ.aboutError, fmt: { size: sizeText, day: shortDay, git: pjGitWords } };
 }
 // The pictures that couldn't be shown this time, so they aren't asked for again at each drawing.
 const PJ_NO_PICTURE = new Set();
@@ -3957,16 +3834,6 @@ async function pjPicture(path, file) {
     } finally { PJ.busy = false; done(); }
   }));
 }
-// What a project's details say at a glance: its size on disk, when it was opened and made, its packages and backups.
-function pjFacts(p) {
-  const a = PJ.about && PJ.about.path === p.path ? PJ.about : null, reading = tr("Reading...");
-  const size = !a ? reading : a.size.complete ? sizeText(a.size.total) : tr("over {0}", sizeText(a.size.total));
-  return `<dl class="pj-facts">` + [["Size on disk", size],
-    ["Opened", p.opened ? ago(new Date(p.opened).toISOString()) : "—"], ["Made", p.created ? shortDay(new Date(p.created).toISOString()) : "—"],
-    ["Packages", a ? String(a.packages.length + a.own_packages) : reading], ["Backups", a ? String(a.backups.count) : reading],
-    ["Source control", a ? pjGitWords(a.git) : reading]]
-    .map(([k, v]) => `<div><dt>${esc(tr(k))}</dt><dd>${esc(v)}</dd></div>`).join("") + `</dl>`;
-}
 // A project's source control, in a few words (issue #296): not set up, Git missing, or its branch and changes.
 function pjGitWords(g) {
   if (!g || g.state === "none") return tr("Not set up");
@@ -3976,35 +3843,6 @@ function pjGitWords(g) {
   const sync = g.ahead || g.behind ? ` · ${tr("{0} ahead, {1} behind", g.ahead, g.behind)}` : "";
   return `${g.branch || tr("(no branch)")} · ${g.state === "conflicts" ? tr("Conflicts") : g.changes ? tr(g.changes === 1 ? "1 change" : "{0} changes", g.changes) : tr("No changes")}${sync}`;
 }
-// The rest of a project's details, once they're read: what takes its room, its packages, what Hoard put in it from your
-// library (and what Hoard for Unity found there), and its backups.
-function pjAboutHTML(p) {
-  const a = PJ.about && PJ.about.path === p.path ? PJ.about : null;
-  if (!p.exists) return "";
-  if (!a) return `<p class="muted">${esc(tr(PJ.aboutError ? "Its size and packages couldn't be read just now." : "Reading its size and packages..."))}</p>`;
-  const s = a.size, most = Math.max(1, s.assets, s.packages, s.cache, s.other);
-  const parts = [["Assets", s.assets], ["Packages", s.packages], ["Unity's cache", s.cache], ["Everything else", s.other]];
-  const newer = a.packages.filter(x => x.latest), shown = [...newer, ...a.packages.filter(x => !x.latest)].slice(0, 12);
-  const rep = pjReportOf(p), updated = ((rep || {}).assets || []).filter(x => x.update);
-  const put = [...new Map(a.preloaded.filter(x => x.name).map(x => [x.tag_key || x.name, x])).values()].reverse();
-  const b = a.backups;
-  return `<h3>${esc(tr("Size on disk"))}</h3><ul class="pj-sizes">` + parts.map(([k, n]) =>
-      `<li><span>${esc(tr(k))}</span><b>${esc(sizeText(n))}</b><i style="--w:${(100 * n / most).toFixed(1)}%" aria-hidden="true"></i></li>`).join("") + `</ul>` +
-    `<p class="sub">${esc(tr("Unity's cache (Library and Temp) is rebuilt when the project is opened, so it isn't backed up."))}</p>` +
-    `<h3>${esc(tr("Packages"))}</h3>` + (shown.length ? `<ul class="pj-d-list">` + shown.map(x => `<li><span translate="no">${esc(x.label || x.name)}</span>` +
-      `<span class="v" translate="no">${esc(x.version)}${x.latest ? ` <b class="pj-up pkg">→ ${esc(x.latest)}</b>` : ""}</span></li>`).join("") + `</ul>` +
-      (a.packages.length > shown.length ? `<p class="sub"><button class="linkish" data-pj="manage">${esc(tr("All {0} in Manage", a.packages.length))}</button></p>` : "")
-      : `<p class="none">${esc(tr("No packages from repositories"))}</p>`) +
-    (a.own_packages ? `<p class="sub">${esc(tr(a.own_packages === 1 ? "and 1 package of its own" : "and {0} packages of its own", a.own_packages))}</p>` : "") +
-    `<h3>${esc(tr("From your library"))}</h3>` + (put.length ? `<ul class="pj-d-list">` + put.slice(0, 10).map(x => `<li><span translate="no">${esc(x.name)}</span>` +
-      `<span class="v">${esc(shortDay(x.when))}</span></li>`).join("") + `</ul>` : `<p class="none">${esc(tr("Nothing put in by Hoard yet"))}</p>`) +
-    (put.length > 10 ? `<p class="sub">${esc(tr("and {0} more", put.length - 10))}</p>` : "") +
-    (rep ? `<p class="sub"><button class="linkish" data-pj="report">${esc(tr(updated.length ? "What Hoard for Unity found in it, with updates" : "What Hoard for Unity found in it"))}</button></p>` : "") +
-    `<h3>${esc(tr("Backups"))}</h3><p>${esc(b.count ? tr(b.count === 1 ? "1 backup, {1}, made {2}" : "{0} backups, {1}, the newest made {2}", b.count, sizeText(b.size), shortDay(b.newest))
-      : tr("No backups yet"))}${b.moved ? ` ${esc(tr(b.moved === 1 ? "(and 1 moved to another drive)" : "(and {0} moved to another drive)", b.moved))}` : ""}</p>` +
-    `<div class="marks"><button class="ghost sm" data-pj="backup">${esc(tr("Back up..."))}</button>` +
-      `<button class="ghost sm" data-pj="backups">${esc(tr("See backups"))}</button></div>`;
-}
 // Read a project's size, packages and backups for its details, then show them (if it's still the one open).
 async function pjLoadAbout(path) {
   PJ.aboutError = false;
@@ -4012,10 +3850,8 @@ async function pjLoadAbout(path) {
   const data = r && r.ok ? await r.json().catch(() => null) : null;
   if (PJ.selected !== path) return;
   if (data) PJ.about = data; else PJ.aboutError = true;
-  const panel = $("#projectsBody .pj-detail"), p = (PJ.data.projects || []).find(x => x.path === path);
-  if (!panel || !p || panel.dataset.path !== path) return;
-  panel.querySelector(".pj-facts").outerHTML = pjFacts(p);
-  panel.querySelector(".pj-d-about").innerHTML = pjAboutHTML(p);
+  const panel = $("#projectsBody .pj-detail");
+  if (panel && panel.dataset.path === path) HoardUI.projects.about(data, !data);   // (the rest of the panel stays as it is)
 }
 // Run something once Projects isn't busy with a change: what's asked meanwhile isn't lost, however long that takes (a
 // slow drive, a big project); after 10 seconds it says it's waiting.
@@ -4057,10 +3893,10 @@ function pjFolderBar(list) {
   if (PJ.folder && !folders.some(([f]) => f === PJ.folder)) PJ.folder = null;   // (its last project was moved out)
   if (PJ.folder === "" && (!loose || !folders.length)) PJ.folder = null;
   if (PJ.tag && !list.some(p => (p.tags || []).includes(PJ.tag))) PJ.tag = "";
-  if (!folders.length && !PJ.tag) return "";
+  if (!folders.length && !PJ.tag) return false;
   PJ.side = { folders: folders.map(([name, count], index) => ({ name, count, index })), all: list.length, loose,
               current: PJ.folder == null ? null : PJ.folder, tag: PJ.tag || "" };
-  return `<div data-pj-side hidden></div>`;
+  return true;
 }
 // Issue #437: a folder renamed (each of its projects moved to the new name), or its projects taken out of it (so it
 // goes), from a right-click on it in the sidebar or on its tile.
@@ -4082,29 +3918,18 @@ async function pjRenameFolder(name) {
 // and their credits, with a button to list them
 const pjSame = (a, b) => String(a).replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase() === String(b).replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase();
 // Hoard for Unity's reports from projects that aren't in the list, to add.
-function pjUnlisted() {
+function pjUnlisted() {   // (drawn by ui/ProjectUnlisted.svelte, issue #444)
   const listedPaths = (PJ.data.projects || []).map(p => p.path);
   const rest = PJ.reports.filter(r => !listedPaths.some(p => pjSame(p, r.path)));
-  if (!rest.length) return "";
-  return `<h4>${esc(tr("Opened in Unity with Hoard, not on the list"))}</h4>` +
-    (PJ.hiddenLeftOut ? `<p class="hint">${esc(tr("Hidden items are left out while your hidden library is locked."))}</p>` : "") +
-    `<ul class="pj-list">${rest.map(r => {
-      const used = r.assets.length, updates = r.assets.filter(a => a.update).length;
-      return `<li class="pj-row" data-report="${esc(r.id)}" data-path="${esc(r.path)}" data-hay="${esc(norm(r.name + " " + r.path))}">` +
-        `<span class="pj-main"><b translate="no">${esc(r.name)}</b><span class="meta" translate="no">${esc(r.path)}</span></span>` +
-        `<span class="pj-what">${esc(tr(used === 1 ? "{0} asset from Hoard" : "{0} assets from Hoard", used))}` +
-        `${updates ? ` · ${esc(tr(updates === 1 ? "{0} with an update" : "{0} with updates", updates))}` : ""}` +
-        `${r.updated ? ` · ${esc(tr("opened {0}", ago(r.updated)))}` : ""}</span>` +
-        `<span class="pj-acts"><button class="ghost sm" data-pj="list">${esc(tr("Add to the list"))}</button>` +
-        `<button class="ghost sm" data-pj="report">${esc(tr("Credits"))}</button>` +
-        `<button class="ghost sm" data-pj="forgetreport">${esc(tr("Forget"))}</button></span></li>`;
-    }).join("")}</ul>`;
+  if (!rest.length) return [];
+  PJ.unlisted = { hiddenLeftOut: !!PJ.hiddenLeftOut, reports: rest.map(r => ({ id: r.id, name: r.name, path: r.path, hay: norm(r.name + " " + r.path),
+    used: r.assets.length, updates: r.assets.filter(a => a.update).length, opened: r.updated ? ago(r.updated) : "" })) };
+  return [{ mark: "unlisted" }];
 }
 // A report from a project that isn't in the list.
 function pjReportView() {
   const r = PJ.report;
-  return pjBack() + `<h3 class="pj-h" translate="no">${esc(r.name)}</h3><p class="meta" translate="no">${esc(r.path)}</p>` +
-    `<div class="row"><button class="ghost sm" data-pj="list" data-path="${esc(r.path)}">${esc(tr("Add to the list"))}</button></div>` + pjReport(r);
+  return [pjBack(), { h3: [r.name, true] }, { meta: r.path }, { row: [{ pj: "list", path: r.path, text: tr("Add to the list") }] }, { report: pjReport(r) }];
 }
 // The report showing: a project's, or one from outside the list.
 const pjShownReport = () => PJ.view === "report" ? PJ.report : (PJ.project || {}).report;
@@ -4132,56 +3957,25 @@ document.addEventListener("change", async e => {
     else project.auto_update = r.data.mode;
   } finally { e.target.disabled = false; }
 });
-// Save the chosen automatic project update mode and redraw project details.
-function pjAutoUpdate(p) {
-  return `<div class="pj-field pj-auto"><label for="pjAutoUpdate">${esc(tr("Keep this project up to date"))}</label><select id="pjAutoUpdate">${[["off",tr("Off")],["packages",tr("Packages only")],["assets",tr("Assets only")],["both",tr("Assets and packages")]].map(([value,label]) => `<option value="${value}"${(p.auto_update || "off") === value ? " selected" : ""}>${esc(label)}</option>`).join("")}</select></div>` +
-    `<p class="hint">${esc(tr("Hoard checks every hour while it's open, and waits until Unity is closed to make changes. Your own edits are kept. Earlier imports are tracked only if they match the package exactly. Results appear in Tasks."))}</p>`;
-}
-// Show a project with its packages, imported assets and update preferences.
+// Show a project with its packages, imported assets and update preferences: its page is Svelte's
+// (ui/ProjectPage.svelte, issue #444), a place for it here, filled once it's drawn (PJ.page: its model). A tab it
+// doesn't draw yet (Add packages, From your library, the report, Source control) is drawn here into its .pj-part
+// (PJ.part), once it's in place.
 function pjProject() {
-  const p = PJ.project;
-  const editors = p.editors || [];
-  const unity = p.editor ? `<button class="primary sm" data-pj="unity">${esc(tr("Open in Unity"))}</button>`
-    : `<span class="pj-warn">${esc(tr("Unity {0} isn't installed. Install it with Unity Hub.", p.unity || "?"))}</span>` +
-      (editors.length ? ` <select id="pjOther" aria-label="${esc(tr("Open in another version"))}"><option value="">${esc(tr("Open in another version…"))}</option>` +
-        editors.map(e => `<option value="${esc(e.path)}" translate="no">Unity ${esc(e.version)}</option>`).join("") + `</select>` : "");
-  const pk = p.packages || [], updates = pk.filter(x => x.latest).length;
-  const rows = pk.map(x => `<tr data-name="${esc(x.name)}"><td><b translate="no">${esc(x.label)}</b><br><span class="muted" translate="no">${esc(x.name)}</span>` +
-      (x.own ? ` <span class="pj-tag">${esc(tr("The project's own"))}</span>` : "") +
-      (x.missing ? ` <span class="pj-tag warn">${esc(tr("Not installed"))}</span>` : "") + `</td>` +
-    `<td class="v">${x.own || x.missing ? `<span translate="no">${esc(x.version)}</span>`
-      : `<button class="ghost sm pj-ver" data-pj="versions" data-version="${esc(x.version)}" aria-label="${esc(tr("{0}, version {1}: choose another version", x.label, x.version))}">` +
-        `<span translate="no">${esc(x.version)}</span> <span aria-hidden="true">▾</span></button>`}</td>` +
-    `<td class="v">${x.latest ? `<button class="ghost sm" data-pj="update" data-version="${esc(x.latest)}">${esc(tr("Update to {0}", x.latest))}</button>` : ""}</td>` +
-    `<td class="from" translate="no">${x.own ? "" : esc(x.repo || "")}</td>` +
-    `<td class="v">${x.own ? "" : `<button class="ghost sm" data-pj="remove">${esc(tr("Remove"))}</button>`}</td></tr>`).join("");
-  const head = `<thead><tr><th scope="col">${esc(tr("Package"))}</th><th scope="col" class="v">${esc(tr("Installed"))}</th>` +
-    `<th scope="col" class="v">${esc(tr("Update"))}</th><th scope="col">${esc(tr("Comes from"))}</th>` +
-    `<th scope="col" class="v"><span class="visually-hidden">${esc(tr("Remove"))}</span></th></tr></thead>`;
-  const pre = (p.preloaded || []).slice().reverse();
-  const subs = [["packages", tr("Packages")], ["add", tr("Add packages")], ["library", tr("From your library")],
-                ...(p.report ? [["report", tr("What Hoard for Unity found")]] : []), ["git", tr("Source control")]];
-  if (!subs.some(([k]) => k === PJ.sub)) PJ.sub = "packages";
+  const p = PJ.project, pk = p.packages || [], pre = (p.preloaded || []).slice().reverse();
+  if (![...["packages", "add", "library", "git"], ...(p.report ? ["report"] : [])].includes(PJ.sub)) PJ.sub = "packages";
+  PJ.page = { name: p.name, path: p.path, hue: pjHue(p.type), kind: pjKind(p.type), unity: p.unity || "", open: !!p.open_in_unity,
+    editor: !!p.editor, editors: p.editors || [], auto: p.auto_update || "off", repair: !!p.needs_repair, sub: PJ.sub, report: !!p.report,
+    packages: pk.map(x => ({ name: x.name, label: x.label, version: x.version, latest: x.latest || "", repo: x.repo || "", own: !!x.own, missing: !!x.missing })) };
   const part = {
-    packages: () => (p.needs_repair ? `<p class="pj-warn">${esc(tr("Some packages aren't installed the way the project says."))} <button class="ghost sm" data-pj="repair">${esc(tr("Put it right"))}</button></p>` : "") +
-      (updates ? `<div class="row"><button class="ghost sm" data-pj="updateall">${esc(tr(updates === 1 ? "Update {0} package" : "Update {0} packages", updates))}</button></div>` : "") +
-      (pk.length ? `<table class="pj-pk">${head}<tbody>${rows}</tbody></table>` : `<p class="none">${esc(tr("No VPM packages in it yet. Add some in Add packages."))}</p>`),
     add: () => pjAddList(p.unity, new Set(pk.map(x => x.name))),
-    library: () => pre.length ? `<div class="row"><button class="ghost sm" data-pj="addprod">${esc(tr("Add assets"))}</button>` +
-      `<button class="ghost sm" data-pj="importlist">${esc(tr("Show the list in the project"))}</button></div>` + pjPutInTiles(pre)
-      : pjNothingYet(),   // (issue #283: empty, it reads as the Library does)
-    report: () => pjReport(p.report),
+    library: () => pre.length ? [{ row: [{ pj: "addprod", text: tr("Add assets") }, { pj: "importlist", text: tr("Show the list in the project") }] },
+      { tiles: pjPutInTiles(pre) }]
+      : [{ empty: true }],   // (issue #283: empty, it reads as the Library does: ProjectFrame.svelte)
+    report: () => [{ report: pjReport(p.report) }],
     git: () => pjGitHTML(p) };   // (issues #296 to #299)
-  return pjBack() + `<h3 class="pj-h" translate="no">${esc(p.name)}</h3><p class="meta" translate="no">${esc(p.path)}</p>` +
-    `<p class="pj-facts">${pjChips(p)}</p>` +
-    (p.open_in_unity ? `<p class="pj-warn">${esc(tr("Unity has this project open. Close it before changing packages, so nothing it's using gets replaced underneath it."))}</p>` : "") +
-    `<div class="row">${unity}<button class="ghost sm" data-pj="folder">${esc(tr("Open folder"))}</button>` +
-    `<button class="ghost sm" data-pj="backup">${esc(tr("Back up"))}</button>` +
-    `<button class="ghost sm" data-pj="forget">${esc(tr("Take off the list"))}</button>` +
-    `<button class="ghost sm danger" data-pj="delete">${esc(tr("Delete from this computer..."))}</button></div>` + pjAutoUpdate(p) +
-    `<nav class="pj-tabs pj-subs" aria-label="${esc(tr("This project"))}">${subs.map(([k, label]) =>
-      `<button class="pj-tab" data-pj="sub" data-sub="${k}"${PJ.sub === k ? ' aria-current="page"' : ""}>${esc(label)}${k === "packages" ? ` <span class="n">${pk.length}</span>` : ""}</button>`).join("")}</nav>` +
-    `<div class="pj-part">${part[PJ.sub]()}</div>`;
+  PJ.part = part[PJ.sub] ? part[PJ.sub]() : null;
+  return [{ mark: "page" }];
 }
 // ---- Add packages: a tab of its own (a project's, or New project's), every package from your repositories that works
 // in its Unity, each with a tick and, once ticked, the version to put in (the newest unless you choose another, #160)
@@ -4198,8 +3992,8 @@ async function pjLoadPkgs(unityVersion) {
 // The packages to add to a project, by repository, found by what's typed.
 function pjAddList(unityVersion, have) {
   const k = PJ.pkgs;
-  if (!k || k.for !== pjPkgKey(unityVersion)) { pjLoadPkgs(unityVersion); return `<p class="none">${esc(tr("Reading the packages..."))}</p>`; }
-  if (!k.list.length) return `<p class="none">${esc(tr("No packages yet. Refresh the repositories first (Repositories, Refresh them all)."))}</p>`;
+  if (!k || k.for !== pjPkgKey(unityVersion)) { pjLoadPkgs(unityVersion); return [{ none: tr("Reading the packages...") }]; }
+  if (!k.list.length) return [{ none: tr("No packages yet. Refresh the repositories first (Repositories, Refresh them all).") }];
   const chosen = PJ.pick.size;
   // issue #375: the packages your projects ask for most, first, in a group of their own (each once: not in its
   // repository's group too); not those a project has already, nor VRChat's own that its template gives it
@@ -4217,25 +4011,14 @@ function pjAddList(unityVersion, have) {
   }
   // VRChat's repository first, then the others, then folders.
   const rank = r => ({ vrchat: 0, repo: 1, folder: 2 })[groups.get(r)[0].source] ?? 1;
-  // A package to tick (one the project has already can't be).
-  const row = x => {
-    const on = PJ.pick.has(x.name), already = have.has(x.name);
-    return `<li data-hay="${esc(norm([x.label, x.name, x.author, x.repo, x.description, ...(x.keywords || [])].join(" ")))}" data-name="${esc(x.name)}">` +
-      `<label class="check"><input type="checkbox" value="${esc(x.name)}"${on ? " checked" : ""}${already ? " disabled" : ""}> <span><b translate="no">${esc(x.label)}</b> <span class="muted" translate="no">${esc(x.version)}</span>` +
-      (already ? ` <span class="pj-tag">${esc(tr("In it already"))}</span>` : "") +
-      (mostNames.has(x.name) ? ` <span class="pj-tag">${esc(tr(used.get(x.name) === 1 ? "In 1 of your projects" : "In {0} of your projects", used.get(x.name)))}</span>` : "") + `<br>` +
-      `<span class="muted" translate="no">${esc(x.name)}${x.author ? ` · ${esc(x.author)}` : ""}</span>` +
-      (x.description ? `<br><span class="pj-desc">${esc(x.description)}</span>` : "") + `</span></label>` +
-      (on ? pjVerPick(x.name, x.label) : "") + `</li>`;
-  };
-  return `<div class="pj-top"><input type="search" id="pjPkFind" value="${esc(PJ.pkFind)}" placeholder="${esc(tr("Find a package"))}" aria-label="${esc(tr("Find a package"))}"></div>` +
-    (most.length ? `<details class="pj-repo pj-most" data-repo="${esc(PJ_MOST_GROUP)}"${PJ.repoShut.has(PJ_MOST_GROUP) ? "" : " open"}><summary><b>${esc(tr("Used most in your projects"))}</b> ` +
-      `<span class="n">${most.length}</span></summary><ul class="pj-picklist pj-rows pj-addlist">${most.map(row).join("")}</ul></details>` : "") +
-    [...groups.keys()].sort((a, b) => rank(a) - rank(b) || coll.compare(a, b)).map(r =>
-      `<details class="pj-repo" data-repo="${esc(r)}"${PJ.repoShut.has(r) ? "" : " open"}><summary><b translate="no">${esc(r)}</b> ` +
-      `<span class="n">${groups.get(r).length}</span></summary><ul class="pj-picklist pj-rows pj-addlist">${groups.get(r).map(row).join("")}</ul></details>`).join("") +
-    `<div class="pj-addbar"><span class="muted" id="pjChosen">${esc(tr(chosen === 1 ? "{0} chosen" : "{0} chosen", chosen))}</span>` +
-    `<button class="primary sm" data-pj="addchosen"${chosen ? "" : " disabled"}>${esc(tr("Add the chosen packages"))}</button></div>`;
+  // a package to tick (one the project has already can't be): drawn by ui/ProjectAddList.svelte (issue #444), here
+  // where it's to go (PJ.add: its model)
+  const item = x => ({ name: x.name, label: x.label, version: x.version, author: x.author || "", description: x.description || "",
+    hay: norm([x.label, x.name, x.author, x.repo, x.description, ...(x.keywords || [])].join(" ")), on: PJ.pick.has(x.name),
+    already: have.has(x.name), used: mostNames.has(x.name) ? used.get(x.name) : 0, versions: PJ.vers[x.name] || [], picked: PJ.pick.get(x.name) || "" });
+  PJ.add = { find: PJ.pkFind, most: most.map(item), mostGroup: PJ_MOST_GROUP, mostOpen: !PJ.repoShut.has(PJ_MOST_GROUP), chosen,
+    groups: [...groups.keys()].sort((a, b) => rank(a) - rank(b) || coll.compare(a, b)).map(r => ({ repo: r, open: !PJ.repoShut.has(r), items: groups.get(r).map(item) })) };
+  return [{ mark: "add" }];
 }
 const PJ_MOST_USED = 8;   // (Add packages' Used most: at most this many, issue #375)
 const PJ_MOST_GROUP = "hoard:used-most";   // (its group's name for folding, as a repository's label never is)
@@ -4247,10 +4030,10 @@ function pjPackagesUsed() {
   for (const p of (PJ.data && PJ.data.projects) || []) for (const n of p.packages || []) used.set(n, (used.get(n) || 0) + 1);
   return used;
 }
-function pjVerPick(name, label) {   // which version of a ticked package: the newest, unless you choose another
-  const versions = PJ.vers[name] || [], picked = PJ.pick.get(name) || "";
-  return `<select class="pj-pick-ver" data-name="${esc(name)}" aria-label="${esc(tr("Version of {0}", label))}"><option value="">${esc(tr("Newest"))}</option>` +
-    versions.map(v => `<option value="${esc(v.version)}"${v.version === picked ? " selected" : ""} translate="no">${esc(v.version)}${v.pre ? ` (${esc(tr("prerelease"))})` : ""}</option>`).join("") + `</select>`;
+// Which version of a ticked package, once it's ticked: drawn at the end of its row li by ui/ProjectVerPick.svelte (as
+// ui/ProjectAddList.svelte draws it for one ticked before the list was drawn).
+function pjVerPick(li, name) {
+  HoardUI.projects.verPick(li, { name, label: li.querySelector("b").textContent, versions: PJ.vers[name] || [], picked: PJ.pick.get(name) || "" }, tr);
 }
 function pjPkFilter() {   // (a repository with nothing found in it is left out while you look)
   const words = norm(PJ.pkFind).split(/\s+/).filter(Boolean);
@@ -4265,15 +4048,15 @@ async function pjPickChanged(box) {   // a package ticked or not, in place (the 
   const li = box.closest("li"), name = box.value, unityVersion = PJ.view === "addnew" ? PJ.form.unity : PJ.project.unity;
   if (box.checked) {
     PJ.pick.set(name, "");
-    li.insertAdjacentHTML("beforeend", pjVerPick(name, li.querySelector("b").textContent));
+    pjVerPick(li, name);
     if (!PJ.vers[name]) {
       PJ.vers[name] = await pjVersions(name, unityVersion);
-      const sel = li.querySelector(".pj-pick-ver");
-      if (sel && PJ.pick.has(name)) sel.outerHTML = pjVerPick(name, li.querySelector("b").textContent);
+      if (li.querySelector(".pj-pick-ver") && PJ.pick.has(name)) pjVerPick(li, name);
     }
   } else {
     PJ.pick.delete(name);
-    li.querySelector(".pj-pick-ver")?.remove();
+    HoardUI.projects.verPick(li, null);
+    li.querySelector(".pj-pick-ver")?.remove();   // (one the list drew, ticked before it was drawn)
   }
   const n = PJ.pick.size, go = $("[data-pj=addchosen]");
   $("#pjChosen").textContent = tr(n === 1 ? "{0} chosen" : "{0} chosen", n);
@@ -4281,9 +4064,9 @@ async function pjPickChanged(box) {   // a package ticked or not, in place (the 
 }
 function pjAddNew() {   // New project's Add packages
   const f = PJ.form;
-  return `<button class="linkish pj-back" data-pj="backnew">${esc(tr("‹ The new project"))}</button><h3 class="pj-h">${esc(tr("Add packages"))}</h3>` +
-    `<p class="hint">${esc(tr("For Unity {0}. Everything you tick goes into the new project, along with what it needs.", f.unity || "?"))}</p>` +
-    pjAddList(f.unity, new Set(Object.keys(f.packages)));
+  return [{ back: ["backnew", tr("‹ The new project")] }, { h3: [tr("Add packages")] },
+    { hint: tr("For Unity {0}. Everything you tick goes into the new project, along with what it needs.", f.unity || "?") },
+    ...pjAddList(f.unity, new Set(Object.keys(f.packages)))];
 }
 // What Hoard for Unity reported about the project: what it uses, with updates, and its credits list
 const inSet = p => [...new Set(p.assets.filter(a => a.tag_key && (a.status === "yes" || a.status === "partly")).map(a => a.tag_key))];
@@ -4296,15 +4079,15 @@ function pjItemsByKey() {
   for (const a of T.all() || []) if (a.tag_key && !by.has(a.tag_key)) by.set(a.tag_key, a);
   return by;
 }
-// A product's tile in a report: its picture, name and creator, from your library when it's there.
-function pjTile(item, known, below, attrs = "") {
+// A product's tile in Projects (ui/ProjectTiles.svelte): its picture, name and creator, from your library when it's
+// there (it opens it), else what's known of it (its initials in its creator's colour); its store's colour.
+function pjTile(item, known) {
   const name = item ? item.name : known.name || "", creator = item ? item.creator : known.creator || "";
   const fromKey = String(known.tag_key || "").split("/")[0];   // (one not in your library now: its store, from its key)
   const store = String((item || known).store || (STRIPE_STORES.includes(fromKey) ? fromKey : "local")).toLowerCase();
-  const inner = `<span class="art">${item ? T.art(item) : setPlaceholder(name, creator)}${notch(store, [])}</span>` +
-    `<span class="nm-t" translate="no">${esc(name)}</span><span class="cr" translate="no">${esc(creator)}</span>`;   // (as the Library's: #198)
-  return `<div class="slot ext pj-tile ${esc(store)}"${attrs}>` + (item ? `<button class="ext-main" data-pj="showitem" data-id="${esc(T.id(item))}">${inner}</button>`
-    : `<span class="ext-main">${inner}</span>`) + (below ? `<span class="pj-below">${below}</span>` : "") + `</div>`;
+  const named = COLOUR_NAMES[store] ? tr(COLOUR_NAMES[store]) : undefined;   // (as notch's: #251)
+  return { store, id: item ? T.id(item) : null, picture: item ? T.picture(item) : null, hue: hue(creator || name), initials: initials(name),
+           notch: { cls: "notch " + store, s: named, all: named }, name, creator };   // (as the Library's: #198)
 }
 // What went into a project from your library, newest first: a tile for each product, with its files and when beneath
 // (and the folders each added, for a pointer that rests on it). Files you opened stay open when Projects is drawn
@@ -4312,13 +4095,10 @@ function pjTile(item, known, below, attrs = "") {
 function pjPutInTiles(pre) {
   const items = pjItemsByKey(), by = new Map();
   for (const x of pre) { if (!by.has(x.tag_key)) by.set(x.tag_key, []); by.get(x.tag_key).push(x); }
-  return `<div class="grid pj-tiles">${[...by.values()].map(xs => pjTile(items.get(xs[0].tag_key), xs[0],
-    `<details class="pj-files" data-files-of="${esc(xs[0].tag_key)}"${PJ.filesOpen.has(xs[0].tag_key) ? " open" : ""}>` +
-      `<summary>${esc(tr(xs.length === 1 ? "1 package" : "{0} packages", xs.length))}` +
-      `${xs[0].when ? ` · ${esc(ago(xs[0].when))}` : ""}</summary>` +
-    xs.map(x => `<span class="pj-file" translate="no"${(x.added || []).length ? ` title="${esc(tr("Added:") + " " + x.added.join(", "))}"` : ""}>${esc(x.label || x.file)}</span>`).join("") +
-    `</details><button class="ghost sm" data-pj="takeout" data-key="${esc(xs[0].tag_key)}">${esc(tr("Take out..."))}</button>`,   // (#378)
-    ` data-takeout="${esc(xs[0].tag_key)}"`)).join("")}</div>`;
+  return { tiles: [...by.values()].map(xs => ({ ...pjTile(items.get(xs[0].tag_key), xs[0]), takeout: xs[0].tag_key,   // (#378)
+    files: { open: PJ.filesOpen.has(xs[0].tag_key),
+      summary: tr(xs.length === 1 ? "1 package" : "{0} packages", xs.length) + (xs[0].when ? " · " + ago(xs[0].when) : ""),
+      items: xs.map(x => ({ label: x.label || x.file, title: (x.added || []).length ? tr("Added:") + " " + x.added.join(", ") : undefined })) } })) };
 }
 // Issue #378: a product taken out of a project again. What would go is said first: the files Hoard put in for it (from
 // its record of them, so nothing that was in the project before is named), those you changed since kept unless you
@@ -4350,27 +4130,14 @@ async function pjTakeOut(path, key) {
 function pjPickTiles(picks) {
   const items = pjItemsByKey(), by = new Map();
   picks.forEach((x, i) => { if (!by.has(x.key)) by.set(x.key, []); by.get(x.key).push([x, i]); });
-  return `<div class="grid pj-tiles">${[...by].map(([key, xs]) => pjTile(items.get(key), { name: xs[0][0].product || "", tag_key: key },
-    (xs.length > 1
-      ? `<details class="pj-files"><summary>${esc(tr("{0} packages", xs.length))}</summary><span class="pj-chips">` +
-        xs.map(([x, i]) => `<button class="pill" data-pj="unpick" data-i="${i}" title="${esc(tr("Leave out"))}"><span translate="no">${esc(x.label || x.file)}</span><span aria-hidden="true">×</span></button>`).join("") +
-        `</span></details>`
-      : `<span class="pj-file" translate="no">${esc(xs[0][0].label || xs[0][0].file)}</span>`) +
-    `<button class="ghost sm" data-pj="unpickall" data-key="${esc(key)}">${esc(tr("Leave out"))}</button>`)).join("")}</div>`;
+  return { tiles: [...by].map(([key, xs]) => ({ ...pjTile(items.get(key), { name: xs[0][0].product || "", tag_key: key }),
+    picks: { key, summary: tr("{0} packages", xs.length), items: xs.map(([x, i]) => ({ i, label: x.label || x.file })) } })) };
 }
 // What Hoard for Unity found in a project: its products, and the credits to give.
-function pjReport(p) {
-  const used = p.assets.length, style = p.credits.style, items = pjItemsByKey();
-  return `<div class="proj"><h4>${esc(tr("What Hoard for Unity found in it"))}</h4>` +
-    (used ? `<div class="grid pj-tiles">${p.assets.map(a => pjTile(items.get(a.tag_key), a,
-        `<span class="st ${esc(a.status)}">${esc(tr(PROJECT_STATUS[a.status] || ""))}</span>${a.update ? ` <span class="upd">${esc(tr("Update"))}</span>` : ""}`)).join("")}</div>`
-      : `<p class="none">${esc(tr("Nothing from Hoard is in it yet."))}</p>`) +
-    `<h4>${esc(tr("Credits"))}</h4><div class="row"><select data-proj-style aria-label="${esc(tr("Credits style"))}">${Object.entries(CREDIT_STYLES).map(([k, v]) =>
-      `<option value="${k}"${k === style ? " selected" : ""}>${esc(tr(v))}</option>`).join("")}</select>` +
-    `<button class="ghost sm" data-proj="copy">${esc(tr("Copy"))}</button>` +
-    (inSet(p).length ? `<button class="ghost sm" data-proj="set">${esc(tr("Make a set"))}</button>` : "") + `</div>` +
-    `<textarea readonly aria-label="${esc(tr("Credits"))}">${esc(p.credits_text[style])}</textarea>` +
-    `<p class="hint">The same list as <strong>Create Credits List</strong> in Unity, with what you changed there.</p></div>`;
+function pjReport(p) {   // (ui/ProjectReport.svelte)
+  const style = p.credits.style, items = pjItemsByKey();
+  return { tiles: p.assets.map(a => ({ ...pjTile(items.get(a.tag_key), a), used: { status: a.status, text: tr(PROJECT_STATUS[a.status] || ""), update: !!a.update } })),
+           styles: Object.entries(CREDIT_STYLES).map(([k, v]) => [k, tr(v)]), style, set: inSet(p).length > 0, text: p.credits_text[style] };
 }
 // ---- a new project
 function pjNewForm(preset) {
@@ -4381,37 +4148,21 @@ function pjNewForm(preset) {
            packages: { ...(preset ? preset.packages : hoard ? { [hoard]: "*" } : {}) }, picks: (preset ? preset.products : []).map(x => ({ ...x })),
            preset: preset ? preset.id : "" };
 }
-// The New project form: its template, Unity version, name, where it goes, and packages and products to put in.
+// The New project form: its template, Unity version, name, where it goes, and packages and products to put in. Drawn
+// by ui/ProjectNew.svelte (issue #444); what goes in from your library is its tiles (pjPickTiles), put in once it's
+// drawn (PJ.picks).
 function pjNew() {
   const d = PJ.data, f = PJ.form;
   const templates = (d.templates || []).filter(x => x.available);
   const t = templates.find(x => x.id === f.template) || templates[0] || { unity: [] };
-  const installed = new Set((d.editors || []).map(e => e.version));
-  const presets = d.presets || [];
-  return pjBack() + `<h3 class="pj-h">${esc(tr("New project"))}</h3>` +
-    (presets.length ? `<div class="pj-field"><label for="pjPreset">${esc(tr("Start from a preset"))}</label><select id="pjPreset"><option value="">${esc(tr("None"))}</option>` +
-      presets.map(x => `<option value="${esc(x.id)}"${x.id === f.preset ? " selected" : ""}>${esc(x.name)}</option>`).join("") + `</select></div>` : "") +
-    `<div class="pj-field"><label for="pjName">${esc(tr("Name"))}</label><input id="pjName" maxlength="200" value="${esc(f.name)}"></div>` +
-    `<p class="hint" id="pjNameNote" aria-live="polite"></p>` +
-    `<div class="pj-field"><label for="pjWhere">${esc(tr("In the folder"))}</label><input id="pjWhere" value="${esc(f.location)}" translate="no">` +
-    `<button class="ghost sm" data-browse data-pj="browse">${esc(tr("Browse…"))}</button></div>` +
-    `<div class="pj-field"><label for="pjTemplate">${esc(tr("Template"))}</label><select id="pjTemplate">${templates.map(x =>
-      `<option value="${esc(x.id)}"${x.id === t.id ? " selected" : ""}>${esc(tr(x.name))}</option>`).join("")}</select></div>` +
-    `<div class="pj-field"><label for="pjUnity">${esc(tr("Unity"))}</label><select id="pjUnity">${(t.unity || []).map(u =>
-      `<option value="${esc(u)}"${u === f.unity ? " selected" : ""} translate="no">${esc(u)}${installed.has(u) ? "" : " ✕"}</option>`).join("")}</select></div>` +
-    `<p class="hint">${esc(tr("✕: not installed here. The project is created either way. To open it, install that version of Unity with Unity Hub."))}</p>` +
-    `<h4>${esc(tr("Packages"))}</h4><div class="pj-chips">${Object.entries(f.packages).map(([n, v]) =>
-      `<button class="pill" data-pj="unpkg" data-name="${esc(n)}" title="${esc(tr("Leave out"))}"><span translate="no">${esc(n === (d.hoard_for_unity || {}).package ? "Hoard for Unity" : n)}</span> <b translate="no">${esc(v)}</b><span aria-hidden="true">×</span></button>`).join("") ||
-      `<span class="muted">${esc(tr("Only the template's own."))}</span>`}</div>` +
-    `<div class="row"><button class="ghost sm" data-pj="addpkg">${esc(tr("Add packages"))}</button></div>` +
-    `<div id="pjSuggest"></div>` +
-    `<h4>${esc(tr("From your library"))}</h4>` +
-    (f.picks.length ? pjPickTiles(f.picks) : `<p class="none">${esc(tr("Nothing yet."))}</p>`) +
-    `<div class="row"><button class="ghost sm" data-pj="addprod">${esc(tr("Add assets"))}</button>` +
-    `<button class="ghost sm" data-pj="addset">${esc(tr("Put in a set"))}</button></div>` +
-    `<div class="row pj-go"><button class="ghost sm" data-pj="savepreset">${esc(tr("Save as a preset"))}</button>` +
-    (f.preset ? `<button class="ghost sm" data-pj="exportpreset">${esc(tr("Save it for ALCOM too"))}</button><button class="ghost sm" data-pj="delpreset">${esc(tr("Delete the preset"))}</button>` : "") +
-    `<button class="primary" data-pj="make">${esc(tr("Make the project"))}</button></div>`;
+  const installed = new Set((d.editors || []).map(e => e.version)), hoard = (d.hoard_for_unity || {}).package;
+  PJ.screen = ["new", { presets: (d.presets || []).map(x => ({ id: x.id, name: x.name })), preset: f.preset || "", name: f.name, location: f.location,
+    templates: templates.map(x => ({ id: x.id, name: x.name })), template: t.id, unity: f.unity || "",
+    unitys: (t.unity || []).map(u => ({ version: u, installed: installed.has(u) })),
+    packages: Object.entries(f.packages).map(([n, v]) => ({ name: n, label: n === hoard ? "Hoard for Unity" : n, version: v })),
+    picks: !!f.picks.length }];
+  PJ.picks = f.picks.length ? pjPickTiles(f.picks) : null;
+  return [{ mark: "screen" }];
 }
 // Fill and wire the New project form, checking the name as it's typed.
 function pjFillNew() {
@@ -4443,45 +4194,30 @@ function pjFillNew() {
 }
 // the VPM packages the chosen products need (lilToon, Modular Avatar...), to add with a tick
 async function pjSuggest() {
-  const box = $("#pjSuggest"), f = PJ.form;
-  if (!box || !f.picks.length) return;
+  const f = PJ.form;
+  if (!$("#pjSuggest") || !f.picks.length) return;
   const found = new Map();
   for (const key of [...new Set(f.picks.map(x => x.key))]) {
     const r = await api(`/api/vpm/product?key=${encodeURIComponent(key)}`);
     if (!r.ok) continue;
     for (const s of (await r.json()).suggested || []) if (!(s.package in f.packages)) found.set(s.package, s);
   }
-  if (!found.size || !$("#pjSuggest")) return;
-  box.innerHTML = `<p class="hint">${esc(tr("What you're putting in needs these:"))}</p><div class="pj-chips">` +
-    [...found.values()].map(s => `<button class="chip pj-sugg" data-pj="sugg" data-name="${esc(s.package)}" data-repo="${esc(s.repo || "")}" data-added="${s.repo_added}" translate="no">${esc(s.package)}</button>`).join("") + `</div>`;
+  const there = $("#pjSuggest");   // (New project may have been drawn again meanwhile)
+  if (!found.size || !there) return;
+  HoardUI.projects.suggest(there, { found: [...found.values()].map(s => ({ package: s.package, repo: s.repo || "", added: s.repo_added })) }, tr);   // (ui/ProjectSuggest.svelte)
 }
 // ---- repositories, and Unity and folders
-function pjRepos() {
-  const rs = PJ.data.repos || [];
-  return pjTabs() + `<h4>${esc(tr("Add a repository"))}</h4><div class="pj-field"><label for="pjRepoUrl">${esc(tr("Its address"))}</label>` +
-    `<input id="pjRepoUrl" placeholder="https://" translate="no"><button class="primary sm" data-pj="addrepo">${esc(tr("Add"))}</button></div>` +
-    `<details class="pj-more"><summary>${esc(tr("For a private repository"))}</summary><p class="hint">${esc(tr("Headers it asks for, one a line (Name: value). They're sent to its own address only."))}</p>` +
-    `<textarea id="pjRepoHeaders" rows="3" translate="no"></textarea></details>` +
-    `<h4>${esc(tr(rs.length === 1 ? "{0} repository" : "{0} repositories", rs.length))}</h4>` +
-    `<ul class="pj-list">${rs.map(r => `<li class="pj-row"><span class="pj-main"><b translate="no">${esc(r.label)}</b><span class="meta" translate="no">${esc(r.url || r.path)}</span>` +
-      (r.error ? `<span class="pj-warn">${esc(r.error)}</span>` : "") + `</span>` +
-      `<span class="pj-what">${r.loaded ? esc(tr(r.packages === 1 ? "{0} package" : "{0} packages", r.packages)) : esc(tr("Not fetched yet"))}</span>` +
-      `<span class="pj-acts">${r.builtin ? `<span class="muted">${esc(tr("VRChat's"))}</span>` : `<button class="ghost sm" data-pj="unrepo" data-path="${esc(r.path)}">${esc(tr("Remove"))}</button>`}</span></li>`).join("")}</ul>` +
-    `<div class="row"><button class="ghost sm" data-pj="refresh">${esc(tr("Refresh them all"))}</button></div>`;
+function pjRepos() {   // (drawn by ui/ProjectRepos.svelte, issue #444)
+  PJ.screen = ["repos", { tabs: pjTabsModel(), repos: (PJ.data.repos || []).map(r => ({ label: r.label, url: r.url || "", path: r.path || "", error: r.error || "",
+    loaded: !!r.loaded, packages: r.packages, builtin: !!r.builtin })) }];
+  return [{ mark: "screen" }];
 }
 // Projects' settings: the Unity editors found, and where projects and backups go.
-function pjSettings() {
-  const d = PJ.data, s = d.settings, eds = d.editors || [];
-  return pjTabs() +
-    `<h4>${esc(tr("Unity editors"))}</h4>` + (eds.length ? `<ul class="pj-pre">${eds.map(e => `<li translate="no"><b>Unity ${esc(e.version)}</b> <span class="muted">${esc(e.path)}</span></li>`).join("")}</ul>`
-      : `<p class="none">${esc(tr("No Unity found. Install Unity with Unity Hub (the VRChat SDK's own version is 2022.3.22f1)."))}</p>`) +
-    `<p class="hint">${esc(tr("Found the same way ALCOM finds them: the ones Unity Hub installed or knows about."))}</p>` +
-    `<h4>${esc(tr("Folders"))}</h4>` +
-    `<div class="pj-field"><label for="pjProjectsFolder">${esc(tr("New projects go in"))}</label><input id="pjProjectsFolder" value="${esc(s.projects_folder)}" translate="no"></div>` +
-    `<div class="pj-field"><label for="pjBackupsFolder">${esc(tr("Backups go in"))}</label><input id="pjBackupsFolder" value="${esc(s.backups_folder)}" translate="no"></div>` +
-    `<label class="check"><input type="checkbox" id="pjPrerelease"${s.prerelease ? " checked" : ""}> ${esc(tr("Offer prerelease versions of packages"))}</label>` +
-    `<div class="row"><button class="primary sm" data-pj="savesettings">${esc(tr("Save"))}</button></div>` +
-    `<p class="hint">${esc(tr("Kept in the Creator Companion's settings, so ALCOM and the Creator Companion use them too."))}</p>`;
+function pjSettings() {   // (drawn by ui/ProjectSettings.svelte, issue #444)
+  const d = PJ.data, st = d.settings;
+  PJ.screen = ["settings", { tabs: pjTabsModel(), editors: (d.editors || []).map(e => ({ version: e.version, path: e.path })),
+    projects: st.projects_folder || "", backups: st.backups_folder || "", prerelease: !!st.prerelease }];
+  return [{ mark: "screen" }];
 }
 // ---- backups (vpm/backup.py): every project backup, which are old (past the newest few of a project, and older
 // than some days), and the room left on their drive, to delete the old ones or move them to a drive with more room
@@ -4494,12 +4230,6 @@ async function pjLoadBackups() {
   return true;
 }
 // One backup, to tick.
-function pjBackupRow(b) {
-  return `<li class="pj-row pj-bk${b.old ? " old" : ""}"><label class="pj-main check"><input type="checkbox" class="pj-bkpick" value="${esc(b.path)}">` +
-    `<span><b translate="no">${esc(b.project)}</b><span class="meta">${esc(whenDone(b.when))} · ${esc(sizeText(b.size))}</span></span></label>` +
-    `<span class="pj-what">${b.old ? esc(tr("Old")) : ""}</span>` +
-    `<span class="pj-acts"><button class="ghost sm" data-pj="bkproject" data-backup="${esc(b.path)}">${esc(tr("New project from this..."))}</button></span></li>`;   // (#386)
-}
 // Issue #386: a new project from a backup: a name (the project's, with the backup's date) and a folder (New projects
 // by default), then unpacked there as a task, with its Git history and packages; never over the original project or
 // any folder that's there.
@@ -4526,16 +4256,9 @@ try {   // (which levels you show is kept, in this browser)
   if (Array.isArray(kept)) PJLOG.levels = new Set(kept.filter(k => PJ_LEVEL_NAMES[k]));
 } catch (e) { /* every level, then */ }
 // Projects' log, found by words and by level.
-function pjLogs() {
-  return pjTabs() + `<div class="pj-top pj-logtop"><input type="search" id="pjLogFind" placeholder="${esc(tr("Find in the log"))}" aria-label="${esc(tr("Find in the log"))}">` +
-    `<span class="pj-levels">${PJ_LEVELS.map(([k, label]) => `<label class="check lv-${k}"><input type="checkbox" data-pjlevel="${k}"` +
-      `${PJLOG.levels.has(k) ? " checked" : ""}> ${esc(tr(label))}</label>`).join("")}</span>` +
-    `<button class="ghost sm" data-pj="logfollow" aria-pressed="${PJLOG.follow}">${esc(tr("Follow new entries"))}</button>` +
-    `<button class="ghost sm" data-pj="logfolder">${esc(tr("Open logs folder"))}</button></div>` +
-    `<p class="hint">${esc(tr("What Hoard has done to your projects, packages and repositories since it started, and anything that went wrong, just as ALCOM and the Creator Companion each keep a log of their own. Each time Hoard starts, it also writes these to a log in the logs folder."))}</p>` +
-    `<div class="pj-logbox" id="pjLogBox" tabindex="0" role="region" aria-label="${esc(tr("Logs"))}"><table class="pj-log">` +
-    `<thead><tr><th>${esc(tr("Time"))}</th><th>${esc(tr("Level"))}</th><th>${esc(tr("Message"))}</th></tr></thead>` +
-    `<tbody id="pjLogRows"></tbody></table><p class="none" id="pjLogNone" hidden></p></div>`;
+function pjLogs() {   // (drawn by ui/ProjectLogs.svelte, issue #444; its rows by pjLogRows)
+  PJ.screen = ["logs", { tabs: pjTabsModel(), levels: PJ_LEVELS.map(([key, label]) => ({ key, label, on: PJLOG.levels.has(key) })), follow: !!PJLOG.follow }];
+  return [{ mark: "screen" }];
 }
 // The log's search box and its levels' ticks.
 function pjLogWire() {
@@ -4550,16 +4273,16 @@ function pjLogWire() {
   pjLogRows(true);
   pjLogPoll();
 }
-// One line of the log.
-const pjLogRow = e => `<tr class="lv-${e.level}"><td class="t">${esc(new Date(e.time).toLocaleString(document.documentElement.lang || undefined))}</td>` +
-  `<td class="lv">${esc(tr(PJ_LEVEL_NAMES[e.level] || "Info"))}</td><td class="m" translate="no">${esc(e.message)}</td></tr>`;
+// One line of the log, as ui/ProjectLogRows.svelte draws it.
+const pjLogRow = e => ({ level: e.level, time: new Date(e.time).toLocaleString(document.documentElement.lang || undefined),
+                         levelName: tr(PJ_LEVEL_NAMES[e.level] || "Info"), message: e.message });
 // Draw the log's lines that match (scrolled to the end when asked).
 function pjLogRows(toEnd = false) {
   const rows = $("#pjLogRows"), box = $("#pjLogBox");
   if (!rows) return;
   const words = norm(PJLOG.find).split(/\s+/).filter(Boolean);
   const shown = PJLOG.entries.filter(e => PJLOG.levels.has(e.level) && words.every(w => norm(e.message).includes(w)));
-  rows.innerHTML = shown.map(pjLogRow).join("");
+  HoardUI.projects.logRows(rows, { rows: shown.map(pjLogRow) });
   const none = $("#pjLogNone");
   none.hidden = shown.length > 0;
   none.textContent = tr(PJLOG.entries.length ? "Nothing in the log matches." : "Nothing has been logged since Hoard started.");
@@ -4588,28 +4311,19 @@ async function pjLogPoll() {   // while Logs is open: what's new, every second o
   if (mine === PJLOG.gen && open()) PJLOG.timer = setTimeout(pjLogPoll, 1500);
 }
 // The project backups: how much room they take, and deleting or moving them.
-function pjBackups() {
+function pjBackups() {   // (drawn by ui/ProjectBackups.svelte, issue #444)
   const k = PJ.backups;
-  if (!k) return pjTabs() + `<p class="none">${esc(tr("Reading your backups..."))}</p>`;
-  const room = k.room || {}, list = k.backups || [], moved = k.moved || [];
-  // A dropdown, its value chosen.
-  const sel = (id, opts, value) => `<select id="${id}">${opts.map(([v, label]) => `<option value="${v}"${v === value ? " selected" : ""}>${esc(label)}</option>`).join("")}</select>`;
-  return pjTabs() +
-    `<p class="hint">${esc(tr(list.length === 1 ? "{0} backup, {1}, in" : "{0} backups, {1}, in", list.length, sizeText(k.size)))} <span translate="no">${esc(k.folder)}</span>` +
-    (room.total ? `. ${esc(tr("Its drive has {0} free of {1}.", sizeText(room.free), sizeText(room.total)))}` : "") +
-    ` <button class="linkish" data-pj="bkopen">${esc(tr("Open folder"))}</button></p>` +
-    (room.low ? `<p class="pj-warn">${esc(tr("That drive is running low on space. Delete old backups or move them to another drive."))}</p>` : "") +
-    `<div class="pj-field pj-bkrule"><label for="pjBkKeep">${esc(tr("Old means past the newest"))}</label>` +
-    sel("pjBkKeep", PJ_KEEP.map(n => [n, tr(n === 1 ? "{0} backup of a project" : "{0} backups of a project", n)]), k.keep) +
-    `<label for="pjBkDays">${esc(tr("and older than"))}</label>` + sel("pjBkDays", Object.entries(PJ_DAYS).map(([d, label]) => [Number(d), tr(label)]), k.days) + `</div>` +
-    (k.old_count ? `<p>${esc(tr(k.old_count === 1 ? "{0} old backup takes {1}." : "{0} old backups take {1}.", k.old_count, sizeText(k.old_size)))}</p>` +
-      `<div class="row"><button class="ghost sm" data-pj="bkdelold">${esc(tr("Delete the old ones"))}</button>` +
-      `<button class="ghost sm" data-pj="bkmoveold">${esc(tr("Move the old ones..."))}</button></div>`
-      : `<p class="muted">${esc(tr("No old backups."))}</p>`) +
-    (list.length ? `<ul class="pj-list">${list.map(pjBackupRow).join("")}</ul>` : `<p class="none">${esc(tr("No project backups here yet. Back up a project from Manage."))}</p>`) +
-    (moved.length ? `<h4>${esc(tr("Moved to"))} <span translate="no">${esc(k.moved_to)}</span></h4><ul class="pj-list">${moved.map(pjBackupRow).join("")}</ul>` : "") +
-    (list.length || moved.length ? `<div class="row"><button class="ghost sm" data-pj="bkdel">${esc(tr("Delete selected"))}</button>` +
-      `<button class="ghost sm" data-pj="bkmove">${esc(tr("Move selected"))}</button></div>` : "");
+  if (!k) return [pjTabs(), { none: tr("Reading your backups...") }];
+  const room = k.room || {};
+  // One backup, as its row shows it.
+  const row = b => ({ project: b.project, path: b.path, when: whenDone(b.when), size: sizeText(b.size), old: !!b.old });
+  PJ.screen = ["backups", { tabs: pjTabsModel(), folder: k.folder, size: sizeText(k.size), free: room.total ? sizeText(room.free) : "",
+    total: room.total ? sizeText(room.total) : "", low: !!room.low,
+    keeps: PJ_KEEP.map(n => [n, tr(n === 1 ? "{0} backup of a project" : "{0} backups of a project", n)]), keep: k.keep,
+    days: Object.entries(PJ_DAYS).map(([d, label]) => [Number(d), tr(label)]), day: k.days,
+    oldCount: k.old_count || 0, oldSize: k.old_count ? sizeText(k.old_size) : "",
+    backups: (k.backups || []).map(row), moved: (k.moved || []).map(row), movedTo: k.moved_to || "" }];
+  return [{ mark: "screen" }];
 }
 // Delete the backups chosen, once you say so.
 async function pjBackupsDelete(paths) {
@@ -4705,9 +4419,6 @@ async function pjProductContents(key) {
 }
 // A project's From your library, with nothing put in from Hoard yet: as the Library reads with nothing to show (issue #283),
 // a heading in the middle, what goes there, and Add assets.
-const pjNothingYet = () => `<div class="empty pj-empty"><h2>${esc(tr("Nothing from your library in it yet"))}</h2>` +
-  `<p>${esc(tr("Add assets you've downloaded, and Hoard puts them in the project, with the packages they need."))}</p>` +
-  `<button class="primary" data-pj="addprod">${esc(tr("Add assets"))}</button></div>`;
 // ---- Add assets (a project's From your library, and New project's; issue #282): the Downloads page, in
 // Select mode for that project, with nothing to do there but Add to project or Cancel. What's chosen goes in as Put in a
 // project... puts it; both go back to the project. From the Library page it's Downloads that opens (sessionStorage
@@ -4972,21 +4683,19 @@ function pjGitFileState(f) {
   if (f.unstaged) parts.push(tr("{0}, not staged", what[f.y] || tr("Changed")));
   return parts.join(" · ");
 }
-// A file's changes, as Git shows them: lines added and taken out, or what a binary file is.
-function pjGitDiffHTML() {
+// A file's changes, as Git shows them (for ui/ProjectGit.svelte): lines added and taken out, or what a binary file is.
+function pjGitDiffModel() {
   const d = PJG.diff;
-  if (!d) return "";
-  const head = `<div class="pj-diff-head"><b translate="no">${esc(d.path)}</b><button class="ghost sm" data-pj="gitdiffclose">${esc(tr("Close"))}</button></div>`;
-  if (!d.data) return `<div class="pj-diff">${head}<p class="none">${esc(tr("Reading its changes..."))}</p></div>`;
+  if (!d) return null;
+  if (!d.data) return { path: d.path, loading: true };
   const x = d.data;
-  if (x.error) return `<div class="pj-diff">${head}<p class="pj-warn">${esc(x.error)}</p></div>`;
-  if (x.binary) return `<div class="pj-diff">${head}<p class="none">${esc(tr(x.size != null ? "A binary file ({0}): Git doesn't show its changes line by line." : "A binary file: Git doesn't show its changes line by line.", x.size != null ? sizeText(x.size) : ""))}</p></div>`;
-  if (x.folder) return `<div class="pj-diff">${head}<p class="none">${esc(tr("A new folder, with:"))}</p><pre class="pj-diff-text" translate="no">${esc(x.folder.join("\n"))}</pre></div>`;
+  if (x.error) return { path: d.path, error: x.error };
+  if (x.binary) return { path: d.path, binary: true, size: x.size != null ? sizeText(x.size) : "" };
+  if (x.folder) return { path: d.path, folder: x.folder.join("\n") };
   // (Git's own header lines left out: the file's name is above)
   const shown = x.text.replace(/\n$/, "").split("\n").filter(l => !/^(diff --git |index |--- |\+\+\+ |new file mode |deleted file mode |similarity index |rename (from|to) )/.test(l));
-  const lines = shown.map(l => `<span class="${l.startsWith("+") ? "add" : l.startsWith("-") ? "del" : l.startsWith("@@") ? "hunk" : ""}">${esc(l) || " "}</span>`).join("");
-  return `<div class="pj-diff">${head}<p class="muted">${esc(tr("{0} lines added, {1} taken out", x.added, x.removed))}</p>` +
-    `<pre class="pj-diff-text" translate="no">${lines}</pre>${x.truncated ? `<p class="none">${esc(tr("Only the first part is shown."))}</p>` : ""}</div>`;
+  return { path: d.path, added: x.added, removed: x.removed, truncated: !!x.truncated,
+    lines: shown.map(l => ({ kind: l.startsWith("+") ? "add" : l.startsWith("-") ? "del" : l.startsWith("@@") ? "hunk" : "", text: l })) };
 }
 // Show one file's changes: in what's staged, in what isn't, or in a commit.
 async function pjGitDiff(path, file, staged, ref) {
@@ -4998,115 +4707,39 @@ async function pjGitDiff(path, file, staged, ref) {
   if (PJG.diff && PJG.diff.path === file) { PJG.diff.data = r.ok ? d : { error: d.error || tr("That can't be read.") }; drawProjects(); }
 }
 // The Source control tab: Git missing, a project not set up, or a repository's branch, changes, commits and remotes.
+// Drawn by ui/ProjectGit.svelte (issue #444), here where it's to go (PJ.git: its model).
 function pjGitHTML(p) {
-  const guide = `<details class="pj-git-guide"><summary>${esc(tr("New to source control?"))}</summary>` +
-    `<p>${esc(tr("Git keeps checkpoints of your project on this computer. A commit saves a checkpoint. Saving files in Unity doesn't make one on its own."))}</p>` +
-    `<ol><li>${esc(tr("Look over Changes and choose the files to include in the next checkpoint."))}</li>` +
-    `<li>${esc(tr("Stage gets those files ready for the next commit. Unstage takes them back out and keeps your edits."))}</li>` +
-    `<li>${esc(tr("Write a short message, then choose Commit to save the staged files in your local history."))}</li></ol>` +
-    `<p>${esc(tr("A branch is a separate line of checkpoints. Switching branches can change the files in your project."))}</p>` +
-    `<p>${esc(tr("A remote is another copy of the repository. Fetch checks it for new checkpoints, Pull brings them into your files, and Push sends your committed checkpoints to it. Edits you haven't committed aren't pushed."))}</p>` +
-    `<p>${esc(tr("Git only keeps files you've committed, so use project backups too for a separate copy you can restore from."))}</p></details>`;
-  return guide + pjGitBody(p);
-}
-// Draw source-control status, actions and beginner guidance for this project.
-function pjGitBody(p) {
   const g = PJG.for === p.path ? PJG.data : null;
-  if (!g) { pjGitLoad(p.path); return `<p class="none">${esc(tr("Reading its source control..."))}</p>`; }
-  // A link to a site (Git's, Git LFS's), opened in your browser.
-  const link = (href, text) => `<a href="${esc(safeUrl(href))}" target="_blank" rel="noopener noreferrer">${esc(text)}<span class="visually-hidden"> ${esc(tr("(opens in your browser)"))}</span></a>`;
-  const missing = g.state === "missing";
-  if (missing || g.state === "old") {
-    return `<div class="pj-git-none"><h4>${esc(tr(missing ? "Git isn't installed" : "This Git is too old"))}</h4>` +
-      `<p>${esc(tr(missing ? "Hoard uses the Git installed on your computer to keep a project's history: what changed and when. Get Git, then check again." : "Hoard needs Git 2.28 or newer. Get a newer one, then check again."))}</p>` +
-      `<div class="row">${link(g.git.get, tr("Get Git"))}<button class="ghost sm" data-pj="gitagain">${esc(tr("Check again"))}</button></div></div>`;
-  }
-  if (g.state === "error") return `<p class="pj-warn">${esc(g.error)}</p><div class="row"><button class="ghost sm" data-pj="gitagain">${esc(tr("Check again"))}</button></div>`;
-  if (g.state === "untrusted") {   // its own settings run programs: shown, and Git not used here until you trust them
-    const items = (g.concerns || []).map(c => `<li><b translate="no">${esc(c.kind === "hook" ? tr("Hook: {0}", c.name) : c.name)}</b>` +
-      `<pre class="pj-diff-text pj-plan" translate="no">${esc(c.value)}</pre></li>`).join("");
-    return `<div class="pj-git-none"><h4>${esc(tr("Its Git settings run programs"))}</h4>` +
-      `<p>${esc(tr("This project's own Git settings have Git run these programs. A project made by someone else can carry settings like these, so Hoard doesn't use Git here until you've looked at them and trust them."))}</p>` +
-      `<ul class="pj-plan-list pj-git-concerns">${items}</ul>` +
-      `<div class="row"><button class="ghost sm" data-pj="gittrust">${esc(tr("Trust them..."))}</button>` +
-      `<button class="ghost sm" data-pj="gitagain">${esc(tr("Check again"))}</button></div></div>`;
-  }
-  if (g.state === "none") {
-    return `<div class="pj-git-none"><h4>${esc(tr("Not set up"))}</h4>` +
-      `<p>${esc(tr("Git keeps the project's history on this computer: what changed and when, so you can look back or go back. It doesn't need an account. Putting it online (GitHub, GitLab...) is up to you, later."))}</p>` +
-      (g.parent ? `<p class="pj-warn">${esc(tr("This project is inside another Git repository ({0}).", g.parent))}</p>` : "") +
-      `<div class="row"><button class="primary sm" data-pj="gitsetup">${esc(tr("Set up Git..."))}</button>` +
-      `<button class="ghost sm" data-pj="gitagain">${esc(tr("Check again"))}</button></div></div>`;
-  }
-  const files = g.files || [], picked = files.filter(f => PJG.pick.has(f.path));
-  const remote = (g.remotes || [])[0];
-  const warn = [
-    g.open_in_unity && tr("Unity has this project open, so what's shown can change as it saves. Switching branches and pulling wait until it's closed."),
-    g.lfs && g.lfs.used && !g.lfs.installed && tr("This project uses Git LFS for its big files, but Git LFS isn't installed. Get it before you pull or push."),
-    g.worktree && tr("This folder is a worktree of another repository, so commits here belong to that repository too."),
-  ].filter(Boolean).map(t => `<p class="pj-warn">${esc(t)}${t.includes("Git LFS") ? " " + link(g.lfs.get, tr("Get Git LFS")) : ""}</p>`).join("");
-  const head = `<div class="pj-git-head">` +
-    `<label class="pj-git-branch">${esc(tr("Branch"))} <select id="pjGitBranch" aria-label="${esc(tr("Branch"))}">` +
-      (g.detached ? `<option value="" selected>${esc(tr("(no branch)"))}</option>` : "") +
-      (g.branches || []).map(b => `<option value="${esc(b.name)}"${b.current ? " selected" : ""} translate="no">${esc(b.name)}</option>`).join("") +
-      (!(g.branches || []).length && g.branch ? `<option selected translate="no">${esc(g.branch)}</option>` : "") +
-      `<option value="+" data-new>${esc(tr("New branch..."))}</option></select></label>` +
-    `<span class="pj-git-sync">${g.upstream ? esc(tr("{0}: {1} ahead, {2} behind", g.upstream, g.ahead, g.behind)) : esc(tr(remote ? "Not linked to a branch on {0} yet" : "Only on this computer", remote ? remote.name : ""))}</span>` +
-    (g.last ? `<span class="pj-git-last">${esc(tr("Last commit: {0}", g.last.subject))} · ${esc(g.last.author)} · ${esc(ago(g.last.when))}</span>` : `<span class="pj-git-last">${esc(tr("No commits yet"))}</span>`) +
-    `<span class="row">` + (remote ? `<button class="ghost sm" data-pj="gitsync" data-op="fetch" title="${esc(tr("Only looks: it changes nothing here"))}">${esc(tr("Fetch"))}</button>` +
-      `<button class="ghost sm" data-pj="gitsync" data-op="pull" title="${esc(tr("Brings the remote's commits into your branch and your files"))}">${esc(tr("Pull"))}</button>` +
-      `<button class="ghost sm" data-pj="gitsync" data-op="push" title="${esc(tr("Sends your commits to {0}", remote.name))}">${esc(tr("Push"))}</button>` : "") +
-      `<button class="ghost sm" data-pj="gitapp">${esc(tr(g.app ? "Open in your Git app" : "Choose your Git app..."))}</button>` +
-      `<button class="ghost sm" data-pj="gitreload" title="${esc(tr("Reads the project's changes again (Unity may have saved some since)"))}">${esc(tr("Look again"))}</button></span></div>`;
-  const conflicts = g.state === "conflicts" || g.merging ? `<div class="pj-git-conflict"><h4>${esc(tr("Conflicts"))}</h4>` +
-    `<p>${esc(tr("Some files changed both here and on the remote. Sort them out in your Git app (or Unity), stage them and commit. Or give up the merge, and your files go back to how they were before the pull."))}</p>` +
-    `<div class="row"><button class="ghost sm" data-pj="gitapp">${esc(tr("Open in your Git app"))}</button><button class="ghost sm danger" data-pj="gitabort">${esc(tr("Abort the merge..."))}</button></div></div>` : "";
-  const ignore = (g.ignore_missing || []).length ? `<p class="pj-note">${esc(tr("Some of what's installed since it was set up isn't in its ignore rules yet."))} ` +
-    `<button class="linkish" data-pj="gitignore">${esc(tr("Add them..."))}</button></p>` : "";
-  const list = files.length ? `<ul class="pj-git-files">${files.map(f => `<li class="${f.conflict ? "conflict" : ""}">` +
-      `<input type="checkbox" data-gitpick value="${esc(f.path)}"${PJG.pick.has(f.path) ? " checked" : ""} aria-label="${esc(tr("Choose {0}", f.path))}">` +
-      `<span class="pj-git-path" translate="no">${f.from ? `${esc(f.from)} → ` : ""}${esc(f.path)}</span>` +
-      `<span class="pj-git-state">${esc(pjGitFileState(f))}</span>` +
-      (f.staged ? `<button class="linkish" data-pj="gitdiff" data-file="${esc(f.path)}" data-staged="1">${esc(tr("Staged changes"))}</button>` : "") +
-      (f.unstaged ? `<button class="linkish" data-pj="gitdiff" data-file="${esc(f.path)}">${esc(tr(f.untracked ? "See it" : "Changes"))}</button>` : "") +
-      `</li>`).join("")}</ul>${g.more ? `<p class="none">${esc(tr("And {0} more.", g.more))}</p>` : ""}`
-    : `<p class="none">${esc(tr("No changes. Everything is committed."))}</p>`;
-  const changes = `<h4>${esc(tr("Changes"))} <span class="n">${files.length}</span></h4>` +
-    (files.length ? `<div class="row"><label class="check"><input type="checkbox" data-gitall${picked.length === files.length ? " checked" : ""}> ${esc(tr("Choose all"))}</label>` +
-      `<button class="ghost sm" data-pj="gitstage"${picked.some(f => f.unstaged) ? "" : " disabled"} title="${esc(tr("Puts the chosen files in the next commit (nothing else is staged)"))}">${esc(tr("Stage"))}</button>` +
-      `<button class="ghost sm" data-pj="gitunstage"${picked.some(f => f.staged) ? "" : " disabled"} title="${esc(tr("Takes them out of the next commit, keeping their changes"))}">${esc(tr("Unstage"))}</button></div>` : "") +
-    list + pjGitDiffHTML();
-  const who = g.identity || {};
-  const commitBox = `<h4>${esc(tr("Commit"))}</h4>` + (!who.name || !who.email
-    ? `<p>${esc(tr("Git needs a name and email to sign this project's commits with (they're in each commit, and seen by anyone you share it with)."))}</p>` +
-      `<div class="row"><input id="pjGitName" placeholder="${esc(tr("Name"))}" aria-label="${esc(tr("Name"))}" value="${esc(who.name || "")}">` +
-      `<input id="pjGitEmail" type="email" placeholder="${esc(tr("Email"))}" aria-label="${esc(tr("Email"))}" value="${esc(who.email || "")}">` +
-      `<button class="ghost sm" data-pj="gitwho">${esc(tr("Save"))}</button></div>` : "") +
-    `<textarea id="pjGitMsg" rows="2" maxlength="10000" placeholder="${esc(tr("What changed, in a few words"))}" aria-label="${esc(tr("Commit message"))}">${esc(PJG.msg)}</textarea>` +
-    `<div class="row"><button class="primary sm" data-pj="gitcommit"${g.counts && g.counts.staged ? "" : " disabled"} title="${esc(tr("Saves what's staged in the project's history, on this computer"))}">` +
-      `${esc(tr(g.counts && g.counts.staged ? (g.counts.staged === 1 ? "Commit 1 file" : "Commit {0} files") : "Commit", g.counts ? g.counts.staged : 0))}</button></div>`;
-  const history = `<h4>${esc(tr("History"))}</h4>` + (PJG.commits == null
-    ? `<div class="row"><button class="ghost sm" data-pj="githistory">${esc(tr("Show the history"))}</button></div>`
-    : PJG.commits.length ? `<ul class="pj-git-log">${PJG.commits.map(c => `<li${PJG.ref === c.hash ? ' class="on"' : ""}>` +
-        `<button class="linkish" data-pj="gitref" data-ref="${esc(c.hash)}" translate="no">${esc(c.subject)}</button>` +
-        `<span class="muted"><code translate="no">${esc(c.short)}</code> · ${esc(c.author)} · ${esc(ago(c.when))}${c.refs ? ` · <span translate="no">${esc(c.refs)}</span>` : ""}</span>` +
-        (PJG.ref === c.hash && PJG.refFiles ? `<ul class="pj-git-cfiles">${PJG.refFiles.map(f => `<li><span class="pj-git-st">${esc(f.status)}</span>` +
-          `<button class="linkish" data-pj="gitdiff" data-file="${esc(f.path)}" data-ref="${esc(c.hash)}" translate="no">${esc(f.path)}</button></li>`).join("")}</ul>` : "") +
-        `</li>`).join("")}</ul>` +
-      (PJG.commits.length % 50 === 0 ? `<div class="row"><button class="ghost sm" data-pj="githistory" data-more="1">${esc(tr("Older commits"))}</button></div>` : "")
-    : `<p class="none">${esc(tr("No commits yet."))}</p>`);
-  const remotes = `<h4>${esc(tr("Remotes"))}</h4>` +
-    `<p class="hint">${esc(tr("A repository online to sync with: GitHub, GitLab, Gitea or your own. Git handles signing in itself (with Git Credential Manager or your SSH key), so Hoard keeps no Git passwords."))}</p>` +
-    ((g.remotes || []).length ? `<ul class="pj-git-remotes">${g.remotes.map(r => `<li data-remote="${esc(r.name)}"><b translate="no">${esc(r.name)}</b> <span translate="no">${esc(r.url)}</span>` +
-      `<button class="ghost sm" data-pj="gitremote" data-act="set">${esc(tr("Change..."))}</button>` +
-      `<button class="ghost sm" data-pj="gitremote" data-act="remove">${esc(tr("Remove"))}</button></li>`).join("")}</ul>` : "") +
-    `<div class="row"><button class="ghost sm" data-pj="gitremote" data-act="add">${esc(tr("Add a remote..."))}</button></div>`;
-  const others = (g.branches || []).filter(b => !b.current);
-  const branchList = others.length ? `<h4>${esc(tr("Other branches"))}</h4><ul class="pj-git-remotes">${others.map(b => `<li data-branch="${esc(b.name)}"><b translate="no">${esc(b.name)}</b>` +
-    (b.track ? ` <span class="muted" translate="no">${esc(b.track)}</span>` : "") +
-    `<button class="ghost sm" data-pj="gitbranch" data-act="switch">${esc(tr("Switch to it"))}</button>` +
-    `<button class="ghost sm" data-pj="gitbranch" data-act="delete">${esc(tr("Delete"))}</button></li>`).join("")}</ul>` : "";
-  return `<div class="pj-git">${warn}${head}${conflicts}${ignore}${changes}${commitBox}${history}${remotes}${branchList}</div>`;
+  if (!g) pjGitLoad(p.path);
+  PJ.git = pjGitModel(g);
+  return [{ mark: "git" }];
+}
+// Source control's model: what's read of the project's Git (null: not yet), with what's chosen, open and typed here.
+function pjGitModel(g) {
+  if (!g) return { state: "loading" };
+  const base = { state: g.state };
+  if (g.state === "missing" || g.state === "old") return { ...base, get: safeUrl(g.git.get) };
+  if (g.state === "error") return { ...base, error: g.error };
+  if (g.state === "untrusted") return { ...base, concerns: (g.concerns || []).map(c => ({ kind: c.kind, name: c.name, value: c.value })) };   // (its own settings run programs: shown, and Git not used here until you trust them)
+  if (g.state === "none") return { ...base, parent: g.parent || "" };
+  const files = g.files || [], remote = (g.remotes || [])[0], who = g.identity || {};
+  const lfs = g.lfs && g.lfs.used && !g.lfs.installed;
+  return { ...base,
+    warns: [g.open_in_unity && { text: tr("Unity has this project open, so what's shown can change as it saves. Switching branches and pulling wait until it's closed.") },
+      lfs && { text: tr("This project uses Git LFS for its big files, but Git LFS isn't installed. Get it before you pull or push."), href: safeUrl(g.lfs.get) },
+      g.worktree && { text: tr("This folder is a worktree of another repository, so commits here belong to that repository too.") }].filter(Boolean),
+    detached: !!g.detached, branches: (g.branches || []).map(b => ({ name: b.name, current: !!b.current })), branch: g.branch || "",
+    upstream: g.upstream || "", ahead: g.ahead, behind: g.behind, remote: remote ? remote.name : "",
+    last: g.last ? { subject: g.last.subject, author: g.last.author, when: ago(g.last.when) } : null, app: !!g.app,
+    conflicts: g.state === "conflicts" || !!g.merging, ignore: !!(g.ignore_missing || []).length,
+    files: files.map(f => ({ path: f.path, from: f.from || "", conflict: !!f.conflict, picked: PJG.pick.has(f.path), state: pjGitFileState(f),
+      staged: !!f.staged, unstaged: !!f.unstaged, untracked: !!f.untracked })), more: g.more || 0, diff: pjGitDiffModel(),
+    identity: !!(who.name && who.email), name: who.name || "", email: who.email || "", msg: PJG.msg, staged: g.counts ? g.counts.staged || 0 : 0,
+    commits: PJG.commits == null ? null : PJG.commits.map(c => ({ hash: c.hash, subject: c.subject, short: c.short, author: c.author, when: ago(c.when),
+      refs: c.refs || "", on: PJG.ref === c.hash, files: PJG.ref === c.hash && PJG.refFiles ? PJG.refFiles.map(f => ({ status: f.status, path: f.path })) : null })),
+    olderCommits: PJG.commits != null && PJG.commits.length > 0 && PJG.commits.length % 50 === 0,
+    remotes: (g.remotes || []).map(r => ({ name: r.name, url: r.url })),
+    others: (g.branches || []).filter(b => !b.current).map(b => ({ name: b.name, track: b.track || "" })) };
 }
 // What the Source control tab's buttons do.
 async function pjGitAct(act, b, path) {
@@ -5655,20 +5288,15 @@ function wireProjects() {
    Hoard's share server for 14 days, and the key that opens it is after the link's "#" (so it's never sent anywhere).
    The same link pasted here adds the set, as does a long link (the set itself after its "#") from Hoard before 5.0. */
 const setById = id => (DATA.sets || []).find(s => s.id === id);
-// The sets as a dropdown's options (with New set..., unless withNew is false).
-function setOptions(first, withNew = true) {
-  return `<option value="">${esc(tr(first))}</option>` +
-    (DATA.sets || []).map(s => `<option value="${esc(s.id)}" translate="no">${esc(s.name)}</option>`).join("") +
-    (withNew ? `<option value="new">${esc(tr("New set..."))}</option>` : "");
+// The sets as a dropdown's options (with New set..., unless withNew is false): own marks a set's own name.
+function setChoices(first, withNew = true) {
+  return [{ value: "", label: tr(first) }, ...(DATA.sets || []).map(s => ({ value: s.id, label: s.name, own: true })),
+    ...(withNew ? [{ value: "new", label: tr("New set...") }] : [])];
 }
-function setsSection(a) {   // a product's details: the sets it's in, and Add it to one
-  if (!featureOn("sets")) return "";   // (Sets and Wishlists turned off, issue #422: none, and none made here)
-  const mine = (DATA.sets || []).filter(s => s.items.includes(a.tag_key));
-  return `<h3>Sets</h3><div class="chips">${mine.map(s => `<span class="tagpill"><button class="chip" data-act="showset" data-set="${esc(s.id)}" translate="no">${esc(s.name)}</button>` +
-      `<button class="untag" data-act="unset" data-set="${esc(s.id)}" aria-label="${esc(tr("Take it out of {0}", s.name))}">×</button></span>`).join("") ||
-      `<span class="none">${esc(tr("In no set yet"))}</span>`}</div>` +
-    `<div class="tagadd"><select id="setPick" aria-label="Set to add it to">${setOptions("Add it to a set")}</select>` +
-    `<button class="ghost sm" data-act="toset">Add</button></div>`;
+function setsModel(a) {   // a product's details: the sets it's in, and Add it to one (ui/ProductSets.svelte)
+  if (!featureOn("sets")) return null;   // (Sets and Wishlists turned off, issue #422: none, and none made here)
+  return { mine: (DATA.sets || []).filter(s => s.items.includes(a.tag_key)).map(s => ({ id: s.id, name: s.name })),
+    options: setChoices("Add it to a set") };
 }
 // Send a change to the sets, then read the page again. null when it didn't work.
 async function changeSets(body) {
@@ -7243,8 +6871,10 @@ const TOUR_FOLLOW = 650;   // ms: the ring's move (.tour-ring's transition), and
 // Navigation changes the active view without replacing this script.
 const onDownloads = () => APP.active === "downloads";
 const ON_MAC = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent || "");
-// A name, as the tour shows it.
-const tourName = s => `<strong>${esc(s)}</strong>`;
+// A name, as the tour shows it (ui/TourCard.svelte draws a step's words as parts: words, a name, or a link).
+const tourName = s => ({ strong: String(s) });
+// A step's words: what's said, a sentence after another (its names and links: trParts).
+const tourSay = (...said) => [{ text: said.join(" ") }];
 // the items the tour shows you: ones drawn near the top of the grid, not a stack of copies, one with a picture first
 function tourPick() {
   const drawn = [...document.querySelectorAll("#grid .slot")].slice(0, 60)
@@ -7305,122 +6935,125 @@ const TOUR_STEPS = [
   { id: "welcome", page: "library",
     title: () => tr("A quick tour of Hoard"),
     body: () => tourCount()
-      ? trHTML("Hoard does a lot more than download. This tour shows you around with your own library, {0} items from {1}, and you can try each thing as you go. It takes a few minutes.",
-               esc(tourCount().toLocaleString()), esc(listed(tourStores())))
-      : esc(tr("Hoard does a lot more than download. This tour shows you around, and you can try each thing as you go. It takes a few minutes.")),
+      ? trParts("Hoard does a lot more than download. This tour shows you around with your own library, {0} items from {1}, and you can try each thing as you go. It takes a few minutes.",
+               { text: tourCount().toLocaleString() }, { text: listed(tourStores()) })
+      : tourSay(tr("Hoard does a lot more than download. This tour shows you around, and you can try each thing as you go. It takes a few minutes.")),
     next: () => tr("Start") },
   { id: "stores", page: "library", at: () => $("#storeSeg"),
     title: () => tr("Your stores"),
-    body: () => esc(tr("Everything you own, from every store you use, in one place. Choose a store to see only what you bought there.")) },
+    body: () => tourSay(tr("Everything you own, from every store you use, in one place. Choose a store to see only what you bought there.")) },
   { id: "search", page: "library", at: () => $(".bar .search"), when: () => TOUR.pick.word,
     title: () => tr("Search"),
-    body: () => trHTML("Search finds names, creators and tags as you type. Press / to come here from anywhere. Try it: type {0}.", tourName(TOUR.pick.word)),
+    body: () => trParts("Search finds names, creators and tags as you type. Press / to come here from anywhere. Try it: type {0}.", tourName(TOUR.pick.word)),
     done: () => ($("#q").value || "").trim().length >= 2,
     leave: tourClearSearch },
   { id: "open", page: "library", at: tourTile, when: () => TOUR.pick.item,
     enter: () => { tourClearSearch(); T.closeDetail(); },
     title: () => tr("Open one"),
-    body: () => trHTML("Click {0} to see everything about it.", tourName(TOUR.pick.item.name)),
+    body: () => trParts("Click {0} to see everything about it.", tourName(TOUR.pick.item.name)),
     done: () => !!T.open() },
   { id: "detail", page: "library", at: () => $("#detail.open"), when: () => T.open(),
     title: () => tr("Its details"),
-    body: () => esc(tr("Download it from here, or open its store page. Once it's downloaded, its details also have Show in Downloads, which takes you to its files. Tag it to find it again, and if you own it on another store too, it says so.")),
+    body: () => tourSay(tr("Download it from here, or open its store page. Once it's downloaded, its details also have Show in Downloads, which takes you to its files. Tag it to find it again, and if you own it on another store too, it says so.")),
     leave: () => T.closeDetail() },
   { id: "choose", page: "library", at: () => $("#grid"), when: () => TOUR.pick.item,
     enter: () => T.closeDetail(),
     title: () => tr("Choose several"),
-    body: () => esc(ON_MAC ? tr("⌘-click two or three products, or tick the box in a tile's corner. Shift-click chooses everything in between, and ⌘A everything shown.")
+    body: () => tourSay(ON_MAC ? tr("⌘-click two or three products, or tick the box in a tile's corner. Shift-click chooses everything in between, and ⌘A everything shown.")
                            : tr("Ctrl-click two or three products, or tick the box in a tile's corner. Shift-click chooses everything in between, and Ctrl+A everything shown.")),
     done: () => chosenItems().length >= 2 },
   { id: "bar", page: "library", at: () => $("#bulk:not([hidden])"), when: () => chosenItems().length,
     title: () => tr("Do it to all of them"),
-    body: () => esc(tr("This bar works on everything you chose: download them, tag them, or archive, hide or remove them. Right-click a tile for the same menu, and press Esc to deselect them.")),
+    body: () => tourSay(tr("This bar works on everything you chose: download them, tag them, or archive, hide or remove them. Right-click a tile for the same menu, and press Esc to deselect them.")),
     leave: () => clearSelection() },
   { id: "views", page: "library", at: () => $("#views"),
     title: () => tr("Archive, Removed and Hidden"),
     // (Removed shows once something's in it, Hidden once there's a PIN: renderViews)
-    body: () => esc(tr("Archive puts away what you're done with, without losing it. Removed is for what doesn't belong: a sync never downloads it again. Hidden keeps things behind a PIN. Removed and Hidden show up here once you've removed or hidden something.")) },
+    body: () => tourSay(tr("Archive puts away what you're done with, without losing it. Removed is for what doesn't belong: a sync never downloads it again. Hidden keeps things behind a PIN. Removed and Hidden show up here once you've removed or hidden something.")) },
   { id: "sync", page: "library", at: () => $("#syncBtn"),
     title: () => tr("Sync"),
-    body: () => esc(tr("Sync reads what you own from your stores, then downloads anything new. Stores, in the Menu, is where you sign in, read one store again, or import saved pages instead. In Settings, a routine check can do this for you, and asks before it downloads anything.")) },
+    body: () => tourSay(tr("Sync reads what you own from your stores, then downloads anything new. Stores, in the Menu, is where you sign in, read one store again, or import saved pages instead. In Settings, a routine check can do this for you, and asks before it downloads anything.")) },
   { id: "to-downloads", page: "library", go: "downloads", at: () => $('.apptabs a[href="/downloads"]'),
     title: () => tr("On to your downloads"),
-    body: () => esc(tr("Downloads shows what Hoard has saved on this computer, and there's a lot more you can do with each one. Click Downloads, or Next.")) },
+    body: () => tourSay(tr("Downloads shows what Hoard has saved on this computer, and there's a lot more you can do with each one. Click Downloads, or Next.")) },
 
   { id: "downloads", page: "downloads", at: () => (tourCount() ? $("#grid") : null),
     title: () => tr("Your downloads"),
     body: () => tourCount()
-      ? esc(tr("{0} products, {1} on this computer, in folders by store, creator and product.", tourCount().toLocaleString(), sizeText(DATA.assets.reduce((t, a) => t + (a.size || 0), 0))))
-      : esc(tr("Nothing's downloaded yet. Sync or Download new saves copies of what you own here, and the rest of the tour shows what you can do with them.")) },
+      ? tourSay(tr("{0} products, {1} on this computer, in folders by store, creator and product.", tourCount().toLocaleString(), sizeText(DATA.assets.reduce((t, a) => t + (a.size || 0), 0))))
+      : tourSay(tr("Nothing's downloaded yet. Sync or Download new saves copies of what you own here, and the rest of the tour shows what you can do with them.")) },
   { id: "dl-open", page: "downloads", at: tourTile, when: () => TOUR.pick.item,
     title: () => tr("Open one"),
-    body: () => trHTML("Click {0} to see its files.", tourName(TOUR.pick.item.name)),
+    body: () => trParts("Click {0} to see its files.", tourName(TOUR.pick.item.name)),
     done: () => !!tourOpen() },
   { id: "inside", page: "downloads", at: () => $('#detail.open [data-act="inside"]'), when: () => TOUR.pick.inside,
     enter: tourEnsureDetail,
     title: () => tr("Look inside"),
-    body: () => esc(tr("See what a Unity package or a zip holds, with pictures, without unpacking it or opening Unity. Try it: Look inside.")),
+    body: () => tourSay(tr("See what a Unity package or a zip holds, with pictures, without unpacking it or opening Unity. Try it: Look inside.")),
     done: tourInsideOpen },
   { id: "inside-win", page: "downloads", at: () => $("#insideWin:not([hidden])"), when: tourInsideOpen,
     title: () => tr("Search inside"),
-    body: () => esc(tr("Open its folders, or search for a file by name. Hoard reads it where it is, and changes nothing.")),
+    body: () => tourSay(tr("Open its folders, or search for a file by name. Hoard reads it where it is, and changes nothing.")),
     leave: () => { if (tourInsideOpen()) WINDOWS.insideWin(); } },
   { id: "needs", page: "downloads", at: () => tourSection($("#detail.open #needsHead")), when: () => TOUR.pick.item && TOUR.pick.item.needs,
     enter: tourEnsureDetail,
     title: () => tr("What it needs"),
-    body: () => esc(tr("Hoard reads each package for what else it uses, such as a shader or a tool, with a link to get it. Hoard for Unity checks it too, and asks before importing something your project is missing.")) },
+    body: () => tourSay(tr("Hoard reads each package for what else it uses, such as a shader or a tool, with a link to get it. Hoard for Unity checks it too, and asks before importing something your project is missing.")) },
   { id: "tags", page: "downloads", at: () => tourSection($("#detail.open #tagInput")), when: () => TOUR.pick.item,
     enter: () => { tourEnsureDetail(); TOUR.tags = ((tourOpen() || {}).tags || []).length; },
     title: () => tr("Tags"),
-    body: () => esc(tr("Tags are your own words for things: an outfit, a base, a style. Add one here, or to many at once from the selection bar. Suggested tags come from words in your products' names. In Tags, give a tag a kind, such as Avatar or Clothing, and your tags are grouped by it.")),
+    body: () => tourSay(tr("Tags are your own words for things: an outfit, a base, a style. Add one here, or to many at once from the selection bar. Suggested tags come from words in your products' names. In Tags, give a tag a kind, such as Avatar or Clothing, and your tags are grouped by it.")),
     done: () => ((tourOpen() || {}).tags || []).length > TOUR.tags },
   { id: "sets", page: "downloads", feature: "sets", at: () => $('#storeSeg [data-store="Sets"]'),
     enter: () => T.closeDetail(),
     title: () => tr("Sets and Wishlists"),
-    body: () => esc(tr("A set gathers products that go together, such as an avatar and its outfits, downloaded or not, with a picture of your choosing. Make one in Sets, from the selection bar, or from a project in Projects. Share it as a short link that shows what's in it and where to buy each, for 14 days. Hoard for Unity imports a whole set at once.")) +
-      " " + esc(tr("Try it: open Sets and Wishlists.")),
+    body: () => tourSay(tr("A set gathers products that go together, such as an avatar and its outfits, downloaded or not, with a picture of your choosing. Make one in Sets, from the selection bar, or from a project in Projects. Share it as a short link that shows what's in it and where to buy each, for 14 days. Hoard for Unity imports a whole set at once."),
+      tr("Try it: open Sets and Wishlists.")),
     done: inSets },
   // in the Sets tab, once it's open (else these two are passed by)
   { id: "wishlists", page: "downloads", feature: "wishlists", at: () => { const b = $('[data-setx="readwish"]'); return b && b.closest(".sets-top"); }, when: inSets,
     title: () => tr("Wishlists"),
     // (opened for you when it isn't, as Skip on Sets and Wishlists passed it by; closed again on the way back to it)
     open: tourSetsOn, leave: () => { if (TOUR.back) tourSetsOff(); },
-    body: () => esc(tr("Your wishlists from the stores live here too, with what each product costs. Read my wishlists brings them in from the stores you're signed in to. Read them again later, and anything that got cheaper is marked.")) },
+    body: () => tourSay(tr("Your wishlists from the stores live here too, with what each product costs. Read my wishlists brings them in from the stores you're signed in to. Read them again later, and anything that got cheaper is marked.")) },
   { id: "mix", page: "downloads", feature: "sets", at: () => $('[data-setx="mix"]'), when: inSets,
     title: () => tr("Mix and match"),
     open: tourSetsOn,
-    body: () => esc(tr("Mix and match picks an avatar and an outfit at random from what you own, by your tags' kinds: an Avatar tag on your bases, and Clothing tags on your clothes. Keep the picks you like, pick the rest again, and make a set of them.")),
+    body: () => tourSay(tr("Mix and match picks an avatar and an outfit at random from what you own, by your tags' kinds: an Avatar tag on your bases, and Clothing tags on your clothes. Keep the picks you like, pick the rest again, and make a set of them.")),
     leave: tourSetsOff },
   { id: "updates", page: "downloads", at: () => $('#views [data-view="updates"]'),
     title: () => tr("Asset updates"),
-    body: () => esc(tr("When a store has newer files for something you downloaded, it's listed here. Settings can keep the previous version too, so you can go back.")) },
+    body: () => tourSay(tr("When a store has newer files for something you downloaded, it's listed here. Settings can keep the previous version too, so you can go back.")) },
   { id: "space", page: "downloads", at: () => $('#views [data-view="space"]'),
     title: () => tr("Disk space"),
-    body: () => esc(tr("What takes the most room, files kept twice, what no project uses, and products you have from more than one store. Try it: Disk space.")),
+    body: () => tourSay(tr("What takes the most room, files kept twice, what no project uses, and products you have from more than one store. Try it: Disk space.")),
     done: () => state.view === "space" },
   { id: "dupes", page: "downloads", at: () => $('[data-space="dupes"]') || $("#viewBar:not([hidden])"), when: () => state.view === "space",
     title: () => tr("Free some room"),
-    body: () => esc(tr("Choose from any of these lists to move things to another library folder, archive them or delete their files. From more than one store keeps one store's copy, and the others won't download again.")),
+    body: () => tourSay(tr("Choose from any of these lists to move things to another library folder, archive them or delete their files. From more than one store keeps one store's copy, and the others won't download again.")),
     leave: () => showView("downloads") },
   { id: "local", page: "downloads", feature: "local", at: () => $('.apptabs a[href="/downloads#store=Local"]'),
     title: () => tr("Local"),
-    body: () => esc(tr("Your own packages, textures and materials can live here alongside what you've bought. Tag, search and import them into Unity like everything else, each with a picture of your choosing. Add your own, in Local, brings them in.")) },
+    body: () => tourSay(tr("Your own packages, textures and materials can live here alongside what you've bought. Tag, search and import them into Unity like everything else, each with a picture of your choosing. Add your own, in Local, brings them in.")) },
   { id: "projects", page: "downloads", feature: "projects", at: () => $("#projectsTab"),
     title: () => tr("Projects"),
-    body: () => esc(tr("Projects lists your Unity projects: the same list as VRChat's Creator Companion and ALCOM (another app for managing VRChat projects). Make one from a template, with the packages and library products it needs, open it in Unity, and change its packages. With Hoard for Unity in a project, it also shows what the project uses and its credits.")) + " " +
-      esc(tr("Backups, in Projects, lists your projects' backups, marks the old ones, and says when their drive is low on space. You choose which to delete or move to another drive: Hoard never does it by itself.")) },
+    body: () => tourSay(tr("Projects lists your Unity projects: the same list as VRChat's Creator Companion and ALCOM (another app for managing VRChat projects). Make one from a template, with the packages and library products it needs, open it in Unity, and change its packages. With Hoard for Unity in a project, it also shows what the project uses and its credits."),
+      tr("Backups, in Projects, lists your projects' backups, marks the old ones, and says when their drive is low on space. You choose which to delete or move to another drive: Hoard never does it by itself.")) },
   { id: "tasks", page: "downloads", at: () => $("#tasksTab"),
     title: () => tr("Tasks"),
-    body: () => esc(tr("Everything Hoard does, such as a sync or a download, shows up here while it runs, along with what it found. You can keep working in the meantime.")) },
+    body: () => tourSay(tr("Everything Hoard does, such as a sync or a download, shows up here while it runs, along with what it found. You can keep working in the meantime.")) },
   { id: "settings", page: "downloads", at: () => $("#menuBtn"),
     title: () => tr("Menu"),
-    body: () => esc(tr("Tags, Stores, Rescan and Settings. Settings has your language, light or dark, themes, styles and text size; the routine check; previous versions; more library folders; and Backup, for your tags, sets and settings. This tour is there too.")) },
+    body: () => tourSay(tr("Tags, Stores, Rescan and Settings. Settings has your language, light or dark, themes, styles and text size; the routine check; previous versions; more library folders; and Backup, for your tags, sets and settings. This tour is there too.")) },
   { id: "end", page: "downloads",
     title: () => tr("That's the tour"),
     // (the wiki a link, Help in the Menu's: its words translated around it, as a sentence in the page is)
-    body: () => esc(tr("You've seen the main things. <0>Hoard's wiki</0> has the rest (Help, in the Menu, opens it too), and What's new, in Settings, lists every change."))
-      .replace(/&lt;0&gt;(.*?)&lt;\/0&gt;/, (_, words) => !$("#helpLink") ? words
-        : `<a href="${esc($("#helpLink").href)}" target="_blank" rel="noopener noreferrer">${words}</a>`),
+    body: () => {
+      const [before, words, after] = tr("You've seen the main things. <0>Hoard's wiki</0> has the rest (Help, in the Menu, opens it too), and What's new, in Settings, lists every change.")
+        .split(/<0>(.*?)<\/0>/);
+      if (words === undefined) return tourSay(before);   // (a translation with no link in it)
+      return [{ text: before }, $("#helpLink") ? { href: $("#helpLink").href, text: words } : { text: words }, { text: after }];
+    },
     next: () => tr("Finish") },
 ];
 // The tour's steps, leaving out those for a part of Hoard turned off in Features (its tab isn't there to show, and
@@ -7441,10 +7074,7 @@ function tourBuild() {
   TOUR.card.setAttribute("aria-describedby", "tourBody");
   TOUR.card.setAttribute("translate", "no");   // (in your language already: tr())
   TOUR.card.tabIndex = -1;
-  TOUR.card.innerHTML = `<p class="tour-n" id="tourN"></p><h2 id="tourTitle"></h2><p id="tourBody"></p>` +
-    `<p class="tour-try" id="tourTry" hidden></p>` +
-    `<div class="tour-go"><button class="linkish" data-tour="end"></button>` +
-    `<span><button class="ghost sm" data-tour="back"></button> <button class="primary sm" data-tour="next"></button></span></div>`;
+  HoardUI.tour.card(TOUR.card, {});   // (ui/TourCard.svelte: drawn with each step, tourDraw)
   TOUR.card.addEventListener("click", e => {
     const b = e.target.closest("[data-tour]");
     if (b) tourMove(b.dataset.tour);
@@ -7470,7 +7100,7 @@ function tourEnd(finished) {
   if (step && step.leave) try { step.leave(); } catch (e) { /* gone already */ }
   TOUR.i = TOUR.drawn = -1;
   clearTimeout(TOUR.follow);
-  if (TOUR.card) { TOUR.card.remove(); TOUR.ring.remove(); TOUR.card = TOUR.ring = null; }
+  if (TOUR.card) { HoardUI.tour.card(TOUR.card, null); TOUR.card.remove(); TOUR.ring.remove(); TOUR.card = TOUR.ring = null; }
   tourSave(null);
   if (finished) toast("Take the tour again any time, from Settings.");
 }
@@ -7515,18 +7145,12 @@ function tourDraw() {
   const s = TOUR.steps[TOUR.i], c = TOUR.card;
   if (!s || !c) return;
   const last = TOUR.i === TOUR.steps.length - 1;
-  c.querySelector("#tourN").textContent = tr("{0} of {1}", TOUR.i + 1, TOUR.steps.length);
-  c.querySelector("#tourTitle").textContent = s.title();
-  c.querySelector("#tourBody").innerHTML = s.body();
-  c.querySelector("#tourTry").hidden = !s.done;
-  c.querySelector("#tourTry").textContent = tr("Try it, and the tour goes on by itself.");
-  c.querySelector("#tourTry").classList.remove("done");
-  c.querySelector('[data-tour="end"]').textContent = last ? "" : tr("End the tour");
-  c.querySelector('[data-tour="end"]').hidden = last;
-  const back = c.querySelector('[data-tour="back"]');
-  back.textContent = tr("Back");
-  back.hidden = TOUR.i === 0 || TOUR.steps[TOUR.i - 1].page !== s.page;
-  c.querySelector('[data-tour="next"]').textContent = s.next ? s.next() : s.done ? tr("Skip") : tr("Next");
+  HoardUI.tour.card(c, {   // (ui/TourCard.svelte)
+    n: tr("{0} of {1}", TOUR.i + 1, TOUR.steps.length), title: s.title(), body: s.body(),
+    tryShown: !!s.done, tryText: tr("Try it, and the tour goes on by itself."),
+    end: last ? "" : tr("End the tour"), endHidden: last,
+    back: tr("Back"), backHidden: TOUR.i === 0 || TOUR.steps[TOUR.i - 1].page !== s.page,
+    next: s.next ? s.next() : s.done ? tr("Skip") : tr("Next") });
   if (TOUR.drawn !== -1 && TOUR.drawn !== TOUR.i && motionOk()) {   // another step: the card follows the ring there
     c.classList.add("tour-wait");
     clearTimeout(TOUR.follow);
@@ -7611,14 +7235,15 @@ function showSpots() {
     if (seen.has(s.id) || !at || document.querySelector(`.new-spot[data-spot="${s.id}"]`)) continue;
     const note = document.createElement("div");
     note.className = "new-spot"; note.dataset.spot = s.id; note.setAttribute("role", "note");
-    note.innerHTML = `<p>${esc(tr(s.text))}</p><button class="ghost sm" data-spot-ok>${esc(tr("Got it"))}</button>`;
     at.after(note);
+    HoardUI.tour.note(note, { text: tr(s.text), ok: tr("Got it") });   // (ui/SpotNote.svelte)
   }
 }
 document.addEventListener("click", e => {
   const b = e.target.closest("[data-spot-ok]");
   if (!b) return;
   const note = b.closest(".new-spot");
+  HoardUI.tour.note(note, null);
   note.remove();
   uiSave({ spots_seen: [...new Set([...(UI.spots_seen || []), note.dataset.spot])] });
 });

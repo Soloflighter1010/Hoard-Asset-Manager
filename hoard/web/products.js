@@ -1,5 +1,5 @@
-// Shared product components. Names, notes and paths enter the DOM as text; only the older sections still
-// cross legacyFragment while they are migrated. Both views supply data, never a second tile/detail template.
+// Shared product components. Names, notes and paths enter the DOM as text; each page's part of the details is drawn
+// in Svelte (HoardUI.detail). Both views supply data, never a second tile/detail template.
 
 // Create an element with text or node children. Attribute names are literals supplied by Hoard, never user data.
 function productElement(tag, attrs = {}, ...children) {
@@ -15,10 +15,6 @@ function productIcon(path) {
   const line = document.createElementNS(svg.namespaceURI, "path");
   line.setAttribute("d", path); svg.append(line);
   return svg;
-}
-// The 18+ mark on an adult product's or set's picture (issue #338).
-function adultMark() {
-  return productElement("span", { class: "adult-mark", title: tr("For adults (18+)"), "aria-hidden": "true", translate: "no" }, "18+");
 }
 // What's wrong with a product (issue #334: the server's "problems"), in a few words each: for its tile's error mark,
 // what it says on hover, and its spoken label.
@@ -97,46 +93,28 @@ function retryPicture(a, src, type, img, n) {
     again.addEventListener("error", () => retryPicture(a, src, type, ph, n + 1), { once: true });
   }, PIC_RETRIES[n]);
 }
-// Store colours and accessible names on the spine of a tile, including copies bought elsewhere.
-function productNotch(store, others = []) {
-  const other = others.find(key => STRIPE_STORES.includes(key) && key !== store);
-  const node = productElement("i", { class: `notch ${store}${other ? " dup" : ""}` });
-  if (COLOUR_NAMES[store]) node.dataset.s = tr(COLOUR_NAMES[store]);
-  node.dataset.all = [...new Set([store, ...others])].filter(key => COLOUR_NAMES[key]).map(key => tr(COLOUR_NAMES[key])).join(" · ");
-  if (other) node.style.setProperty("--c2", `var(--${other})`);
-  return node;
-}
-// One tile for both views. The view model owns the differences in badges, file sizes and available actions.
+// One tile for both views (ui/ProductTile.svelte, HoardUI.tiles). The view model owns the differences in badges, file
+// sizes and available actions; this makes the tile's values from it, with its picture (productPicture's node, kept).
 function productTile(a, model) {
   // (for adults, issues #311 and #338: said in its label, marked 18+, and its picture blurred unless you chose to see them)
   const wrong = problemWords(a.problems);   // (issue #334: an error mark, and said in its label)
-  const button = productElement("button", { draggable: "true", class: `slot ${model.store}${model.count > 1 ? " stacked" : ""}${model.wrapped ? " wrapped" : ""}${a.adult ? " adult" : ""}${wrong.length ? " has-problem" : ""}`,
-    "aria-label": [...model.description, a.adult && tr("for adults (18+)"), ...wrong].filter(Boolean).join(", "), "aria-current": model.current ? "true" : null });
-  button.dataset[model.key] = model.id;
-  const art = productElement("span", { class: "art" }, productPicture(a, model.src, model.type),
-    productNotch(model.store, model.others), productElement("i", { class: "tick", "aria-hidden": "true" }));
-  if (a.adult) art.append(adultMark());
-  if (wrong.length) art.append(problemMark(wrong, onlyChanged(a.problems)));
-  if (a.your_note) art.append(productElement("span", { class: "note-mark", title: tr("Has a note"), "aria-hidden": "true" },
-    productIcon("M3.5 2.5h6.2l2.8 2.8v8.2h-9zM6 7.5h4M6 10h4")));
-  if (model.downloaded) art.append(productElement("span", { class: "ondisk-mark", title: tr("Downloaded"), "aria-hidden": "true" },
-    productIcon("M8 2v7.5M4.8 6.5 8 9.7l3.2-3.2M2.5 11v2.5h11V11")));
-  // its marks (New, Update, ×2...) in one column, the same in both views (issue #418: Downloads' were in the corner the
-  // selection box takes)
-  const badges = productElement("span", { class: "badges" });
-  for (const badge of model.badges) if (badge) badges.append(productElement("span", {
-    class: `badge ${badge.kind || ""}`, "aria-hidden": badge.hidden ? "true" : null,
-  }, badge.text));
-  art.append(badges);
-  button.append(art, productElement("span", { class: model.key === "key" ? "nm-t" : "nm", translate: "no" }, a.name),
-    productElement("span", { class: "cr" }, model.size ? model.size + " · " : "", productElement("span", { translate: "no" }, a.creator)),
-    productElement("span", { class: "row-meta", "aria-hidden": "true" },
-      productElement("span", { class: "rm-store" }, productElement("span", { class: `dot ${model.store}` }), model.storeName),
-      productElement("span", { class: `rm-state ${model.statusKind || ""}` }, model.status),
-      productElement("span", { class: "rm-when" }, model.added)));
-  if (model.tags && model.tags.length)   // (in an open set, with Show product tags: issue #469)
-    button.append(productElement("span", { class: "tile-tags", translate: "no" }, ...model.tags.slice(0, 12).map(t => productElement("span", {}, t))));
-  return button;
+  const other = (model.others || []).find(key => STRIPE_STORES.includes(key) && key !== model.store);
+  return HoardUI.tiles.tile({
+    cls: `slot ${model.store}${model.count > 1 ? " stacked" : ""}${model.wrapped ? " wrapped" : ""}${a.adult ? " adult" : ""}${wrong.length ? " has-problem" : ""}`,
+    label: [...model.description, a.adult && tr("for adults (18+)"), ...wrong].filter(Boolean).join(", "), current: !!model.current,
+    key: model.key, id: model.id, picture: productPicture(a, model.src, model.type),
+    // its store's colour on the spine (and a copy's from another store, halved), with their names for a pointer resting on it
+    notch: { cls: `notch ${model.store}${other ? " dup" : ""}`, s: COLOUR_NAMES[model.store] ? tr(COLOUR_NAMES[model.store]) : undefined, other,
+             all: [...new Set([model.store, ...(model.others || [])])].filter(key => COLOUR_NAMES[key]).map(key => tr(COLOUR_NAMES[key])).join(" · ") },
+    adult: a.adult ? tr("For adults (18+)") : "", note: a.your_note ? tr("Has a note") : "", downloaded: model.downloaded ? tr("Downloaded") : "",
+    problem: wrong.length ? { title: wrong.join(". ") + ".", changed: onlyChanged(a.problems) } : null,
+    // its marks (New, Update, ×2...) in one column, the same in both views (issue #418: Downloads' were in the corner the
+    // selection box takes)
+    badges: model.badges.filter(Boolean),
+    name: a.name, nameCls: model.key === "key" ? "nm-t" : "nm", size: model.size || "", creator: a.creator,
+    store: model.store, storeName: model.storeName, status: model.status, statusKind: model.statusKind || "", added: model.added,
+    tags: (model.tags || []).slice(0, 12),   // (in an open set, with Show product tags: issue #469)
+  });
 }
 // Make a change that lays the grid out again (the details opening or closing changes how many tiles fit a row), then
 // scroll so this tile is where it was on screen. Before, a product's tile could end up rows away from where it was
@@ -152,7 +130,7 @@ function keepTileInPlace(tile, change) {
     if (Math.abs(moved) > 1) window.scrollTo({ top: window.scrollY + moved, behavior: "instant" });
   } finally { requestAnimationFrame(() => { root.style.overflowAnchor = anchoring; }); }
 }
-// One details frame and common product fields. Older view-specific actions/files are supplied as escaped sections.
+// One details frame and common product fields; under it, the page's own part (sections: {part, m}, HoardUI.detail).
 function renderProductDetail(a, model, sections, focus = true) {
   const detail = $("#detail"), by = productElement("p", { class: "d-by", translate: "no" });
   const creator = model.creatorUrl ? productElement("a", { href: model.creatorUrl, target: "_blank", rel: "noopener noreferrer" }, a.creator) : document.createTextNode(a.creator);
@@ -177,10 +155,12 @@ function renderProductDetail(a, model, sections, focus = true) {
   const wrong = productElement("ul", { class: `d-problems${onlyChanged(a.problems) ? " changed-only" : ""}` });
   for (const p of a.problems || []) wrong.append(productElement("li", {}, problemMark([], p.kind === "changed"), problemAdvice(p)));
   keepTileInPlace(document.querySelector('#grid .slot[aria-current="true"]'), () => {
+    HoardUI.detail.release(detail);   // (what was drawn under the frame, let go before the frame goes)
     detail.replaceChildren(productElement("button", { class: "x", "data-act": "close", "aria-label": tr("Close details") }, "×"),
       productElement("div", { class: `d-art ${model.store}${a.adult ? " adult" : ""}`, title: a.adult && blursAdult() ? tr("Blurred: for adults. Click to show it.") : null },
         productPicture(a, model.src, model.type, false)),
-      productElement("h2", { class: "d-name", translate: "no" }, a.name), by, store, ...(wrong.children.length ? [wrong] : []), facts, grown, legacyFragment(sections));
+      productElement("h2", { class: "d-name", translate: "no" }, a.name), by, store, ...(wrong.children.length ? [wrong] : []), facts, grown);
+    HoardUI.detail.show(detail, sections.part, sections.m, tr);
     detail.classList.add("open"); document.body.classList.add("panel-open");
     $("#scrim").hidden = !matchMedia("(max-width: 860px)").matches;
     if (focus) detail.querySelector(".x").focus({ preventScroll: true });

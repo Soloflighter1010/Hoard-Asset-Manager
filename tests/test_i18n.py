@@ -39,7 +39,7 @@ def catalog(lang: str) -> dict:
 
 
 def script_keys() -> set[str]:
-    """The words the pages' scripts pass to tr() and trHTML(): each string the first argument can be (either side of
+    """The words the pages' scripts pass to tr() and trParts(): each string the first argument can be (either side of
     a ?:, and "a" + "b" joined), as tr() looks them up."""
     from scripts.translation_keys import calls
     return {call["key"] for call in calls()}

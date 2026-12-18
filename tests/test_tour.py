@@ -339,9 +339,12 @@ class HelpAtTheEnd(IsolatedTestCase):
             self.skipTest("needs Node.js")
         page = (web / "shared.js").read_text(encoding="utf-8")
         end = re.search(r'^  (\{ id: "end",.*?\}),\n\];$', page, re.S | re.M).group(1)
-        script = ("const tr = k => k, esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\n"
+        # (its words as parts, for ui/TourCard.svelte: the link is one of them)
+        script = ("const tr = k => k, tourSay = (...said) => [{ text: said.join(' ') }];\n"
                   f"const $ = () => ({{ href: {json.dumps(help_link.group(1))} }});\n"
                   f"const step = {end};\nconsole.log(JSON.stringify(step.body()));")
         body = json.loads(subprocess.run([node, "-e", script], capture_output=True, text=True, check=True).stdout)
-        self.assertIn(f'<a href="{help_link.group(1)}" target="_blank" rel="noopener noreferrer">Hoard\'s wiki</a>', body)
-        self.assertIn("Help, in the Menu", body)
+        self.assertIn({"href": help_link.group(1), "text": "Hoard's wiki"}, body)
+        self.assertIn("Help, in the Menu", "".join(p["text"] for p in body))
+        card = (Path(server.__file__).parent.parent / "ui" / "TourCard.svelte").read_text(encoding="utf-8")
+        self.assertIn('<a href={p.href} target="_blank" rel="noopener noreferrer">{p.text}</a>', card)
