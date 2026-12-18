@@ -55,6 +55,17 @@ def backups_dir() -> Path:
     return placed("backups") or documents_dir() / "Hoard backups"
 
 
+# What Settings shows for Appearance that Hoard works out each time (every theme's colours and names), not what you
+# chose: it made each backup about 14 KB bigger, and restoring never took it.
+WORKED_OUT = ("theme_css", "themes", "theme_groups", "look", "shaped")
+
+
+def _display(settings: dict) -> dict:
+    """Appearance as you set it, for a backup (WORKED_OUT left out)."""
+    d = settings.get("display")
+    return {"display": {k: v for k, v in d.items() if k not in WORKED_OUT}} if isinstance(d, dict) else {}
+
+
 def make(cfg: dict, settings: dict, lib, unlocked: bool) -> dict:
     """The backup, as a document. settings: what Settings shows (server.public_settings)."""
     from .marks import MarkStore
@@ -80,7 +91,7 @@ def make(cfg: dict, settings: dict, lib, unlocked: bool) -> dict:
     targets = {k: t for k, t in (kept_sets.get("targets") or {}).items() if k not in out}   # (issue #457's target prices)
     return {
         **FORMAT, "made": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "hoard": __version__,
-        "settings": {**{k: settings[k] for k in SETTINGS if k in settings}, "root": str(root_dir(cfg)),
+        "settings": {**{k: settings[k] for k in SETTINGS if k in settings}, **_display(settings), "root": str(root_dir(cfg)),
                      "library_folders": [str(f) for f in libraries.other_folders(cfg)]},
         "tags": tags,
         "sets": [{**{k: v for k, v in s.items() if k != "short"}, "items": [k for k in s["items"] if k not in out],
@@ -311,6 +322,6 @@ def restore(doc: dict, cfg: dict, lib, apply_settings, add_folder, dropped_short
     listed = {i["store"] for i in have}
     for store_name in sorted({i["store"] for i in clean["items"]} - listed):
         mine = [i for i in clean["items"] if i["store"] == store_name]
-        lib.merge_store(store_name, mine)
+        lib.merge_store(store_name, mine, kept=clean["stores"].get(store_name) or {})   # (when each was added, too)
         report["items"] += len(mine)
     return report
