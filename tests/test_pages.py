@@ -1972,6 +1972,68 @@ class LargeLibrary(IsolatedTestCase):
         self.assertEqual(page.locator('#grid .slot:not([aria-pressed="true"])').count(), 0)
         page.close()
 
+    # How long the big pages take, as a library of 1,000 and more products is used: printed for each run (to compare
+    # one with another), with budgets far above them, for a change that makes one many times slower.
+    FRAME = "await new Promise(r => requestAnimationFrame(() => setTimeout(r)));"   # (the next frame drawn)
+    SORT = "async v => { const s = document.querySelector('#sort'), t = performance.now(); s.value = v; " \
+           "s.dispatchEvent(new Event('change', { bubbles: true })); " + FRAME + " return performance.now() - t; }"
+
+    def report(self, what: str, ms: list) -> None:
+        sys.stderr.write(f"\n[timings] {self.id().rsplit('.', 1)[-1]}: {what} {', '.join(f'{m:.0f}' for m in ms)} ms\n")
+
+    def test_every_tile_drawn_then_sorted_and_drawn_again(self):
+        """Scrolled to the end, all 1,000 tiles are drawn, and each sort or redraw after it draws them all again."""
+        page = self.open()
+        errors = []
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        self.scroll_until(page, 1000)
+        sorts = [page.evaluate(self.SORT, v) for v in ("creator", "added", "store", "name")]
+        self.report("sort", sorts)
+        redraw = [page.evaluate("async () => { const t = performance.now(); render(); " + self.FRAME + " return performance.now() - t; }")
+                  for _ in range(3)]
+        self.report("redraw", redraw)
+        self.assertEqual(self.drawn(page), 1000)
+        self.assertLess(max(sorts + redraw), 8000, "a sort or redraw of 1,000 tiles takes seconds, not tens of them")
+        self.assertEqual(errors, [])
+        page.close()
+
+    def test_a_long_wishlist(self):
+        """A wishlist of 800 products not yours yet (Loved items, say): its tiles drawn a batch at a time as you
+        scroll, as the library's are (a set or wishlist drew all of them each time it was opened, sorted or filtered),
+        and how far they were drawn kept when it's drawn again."""
+        from hoard import sets
+        from tests.test_sets import long_wishlist   # (here, not at the top: its tests aren't this file's)
+        made = sets.SetStore().put_wishlists([{"store": "booth", "list": "Loved items", "products": [
+            {k: v for k, v in p.items() if k != "thumbnail"} for p in long_wishlist(800)]}])["sets"][0]["id"]
+        self.addCleanup(lambda: sets.SetStore().change({"action": "delete", "id": made}))
+        page = self.open()
+        errors = []
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        tiles = "document.querySelectorAll('#setMore .slot').length"
+        opened = page.evaluate("async id => { const t = performance.now(); location.hash = '#store=Sets&set=' + id; "
+                               "while (" + tiles + " < 120 && performance.now() - t < 60000) " + self.FRAME +
+                               " return performance.now() - t; }", made)
+        page.wait_for_timeout(300)
+        self.assertLessEqual(page.evaluate(tiles), 240, "a batch or two, not all 800")
+        self.report("open", [opened])
+        sorts = [page.evaluate(self.SORT, v) for v in ("creator", "name")]
+        self.report("sort", sorts)
+        for _ in range(100):   # scrolling draws them all
+            if page.evaluate(tiles) >= 800:
+                break
+            page.evaluate("window.scrollTo(0, document.documentElement.scrollHeight)")
+            page.wait_for_timeout(50)
+        self.assertEqual(page.evaluate(tiles), 800, "scrolling draws every product on it")
+        drawn = [page.evaluate(self.SORT, v) for v in ("creator", "name")]
+        self.report("sort, all drawn", drawn)
+        self.assertEqual(page.evaluate(tiles), 800, "a sort doesn't jump back to the first batch")
+        page.fill("#q", "#799")
+        page.wait_for_function("() => " + tiles + " === 1")
+        page.fill("#q", "")
+        page.wait_for_function("() => " + tiles + " === 800")
+        self.assertLess(max([opened] + sorts + drawn), 8000, "opening or sorting a long wishlist takes seconds, not tens of them")
+        self.assertEqual(errors, [])
+        page.close()
 
 if __name__ == "__main__":
     unittest.main()
