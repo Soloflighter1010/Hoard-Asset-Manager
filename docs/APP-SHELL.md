@@ -66,10 +66,23 @@ a view's script stays there. The parts so far:
   (`web/looks.css`). The pages' own dialogs in their HTML (the support report, PIN, the itch.io key, closing Hoard,
   a download's files, the check's results) take the same ground, outline, corners and backdrop from the pages' CSS.
   The style guide draws the component itself, in place (`dialogs.example`).
-- **A folder's tile in Projects** (`ui/FolderTile.svelte`, `HoardUI.projects`, issue #424): single wide, a folder in Hoard's gold
-  with its first projects' tiles tucked into it, its name and how many it holds. `shared.js` draws Projects' list as
-  markup with a placeholder for each folder's tile, and `projects.folders(box, tiles, tr)` puts the tiles in their
-  places (letting go of the ones drawn before). The tile keeps the data Projects' clicks, Find and drops read from it.
+- **Projects' list, a project's details and its page** (`ui/ProjectItems.svelte`, `ui/ProjectDetail.svelte`, `ui/projects.js`,
+  `HoardUI.projects`, issue #444): each project as a row or a tile (with `ui/ProjectChips.svelte` for its kind and Unity
+  and `ui/ProjectUpdates.svelte` for its updates), each folder's tile among them (`ui/FolderTile.svelte`, issue #424: single wide, a folder in
+  Hoard's gold with its first projects' tiles tucked into it, its name and how many it holds), the folders' sidebar
+  (`ui/ProjectFolders.svelte`, issue #437), and the details beside the list, with the project's picture
+  (`ui/ProjectPicture.svelte`), and a project's own page (`ui/ProjectPage.svelte`: its buttons, how it keeps itself up to
+  date, its tabs and its Packages tab), Add packages, a project's tab or New project's page (`ui/ProjectAddList.svelte`), and its Source control tab
+  (`ui/ProjectGit.svelte`; From your library and the report, made of library tiles, are still drawn by `shared.js` into the page's `.pj-part`), Projects' tabs (`ui/ProjectTabs.svelte`), what's above the list and the projects opened with Hoard for Unity that
+  aren't on it (`ui/ProjectListTop.svelte`, `ui/ProjectUnlisted.svelte`), and
+  Repositories, Unity and folders, Logs, Backups and New project (`ui/ProjectRepos.svelte`, `ui/ProjectSettings.svelte`, `ui/ProjectLogs.svelte`, `ui/ProjectBackups.svelte`,
+  `ui/ProjectNew.svelte`, whose library tiles are still the library's own), what Projects' own lane is doing (`ui/ProjectJob.svelte`,
+  `projects.job`;
+  the log's rows are still `shared.js`'s). `shared.js` draws the view around them with a placeholder for each and makes their
+  models (`pjList`, `pjDetail`); `projects.items`, `projects.sidebar`, `projects.detail`, `projects.page`, `projects.add`, `projects.git`, `projects.tabs`, `projects.top`, `projects.unlisted` and `projects.screen(box, model, tr)` put them in
+  their places, letting go of the ones drawn before, and `projects.about(data, error)` gives the details what
+  `/api/vpm/about` read without drawing the rest again (a tag being typed stays). They keep the ids, classes and data
+  Projects' clicks, drags and Find read from them.
 - **What's dragged** (`ui/DragGhost.svelte`, `HoardUI.drag`, issue #419): a small copy of a dragged product's or
   project's tile under the pointer, with how many more go with it. `shared.js`'s pointer drag starts, moves and ends
   it; it never takes the pointer, so what's under it still says what a drop will do.
