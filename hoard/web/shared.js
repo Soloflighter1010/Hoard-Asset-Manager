@@ -192,8 +192,10 @@ const I18N = (() => {
   } };
 })();
 const tr = I18N.t;   // the script's own words: tr("Copied"), tr("{0} files", n)
-// tr() for HTML: the words escaped, and each value (already HTML: a link, a name in <strong>) put in as it is
-const trHTML = (s, ...html) => esc(tr(s, ...html.map((_, i) => `\u0001${i}\u0002`))).replace(/\u0001(\d+)\u0002/g, (_, n) => html[n]);
+// tr() as parts, for a Svelte part to draw: the words, {text}, and in place of each {0}, {1}... the part given for it
+// (a name, {strong}; words, {text}), as it is
+const trParts = (s, ...parts) => tr(s, ...parts.map((_, i) => `\u0001${i}\u0002`)).split(/\u0001(\d+)\u0002/)
+  .map((x, i) => i % 2 ? parts[x] : { text: x }).filter(x => x.strong != null || x.href || x.text);
 const listed = list => new Intl.ListFormat(document.documentElement.lang || "en", { type: "conjunction" }).format(list);   // "A, B and C"
 I18N.start();
 delete document.documentElement.dataset.i18n;   // shown now: translated (or English, if there's no catalog)
@@ -541,22 +543,12 @@ function fillThemes() {
 const STYLES = [["standard", "Standard", "Tiles with a picture of each product, and its store's colour along the bottom."],
                 ["treasure", "Treasure", "Big pictures, each in a frame of its store's colour, and round buttons."],
                 ["workbench", "Workbench", "Close-set lists and tables, in your computer's own font: more at a glance."]];
-// A small picture of a style's tiles, for its choice in Settings.
-function stylePicture(id) {
-  const stores = ["booth", "gumroad", "jinxxy", "payhip", "itch", "local"];
-  const n = { standard: 4, treasure: 3, workbench: 12 }[id];
-  return `<span class="style-pic ${id}" aria-hidden="true">` + Array.from({ length: n }, (_, i) =>
-    `<i class="${id === "workbench" ? (i % 3 ? "" : stores[(i / 3) % stores.length]) : stores[i % stores.length]}"></i>`).join("") + `</span>`;
-}
-// The styles to choose from, as radio buttons with their pictures.
-function styleChoices(name, now) {
-  return STYLES.map(([id, label, about]) => `<label class="style-choice"><input type="radio" name="${name}" value="${id}"${id === (now || "standard") ? " checked" : ""}>` +
-    `${stylePicture(id)}<span><b>${esc(tr(label))}</b><small>${esc(tr(about))}</small></span></label>`).join("");
-}
+// The styles to choose from, for ui/StyleChoices.svelte (Settings' and the setup assistant's): each with its picture.
+const styleList = () => STYLES.map(([id, label, about]) => ({ id, label, about }));
 // Fill Settings' style choices.
 function fillStyles() {
   const box = $("#styleChoices");
-  if (box) box.innerHTML = styleChoices("setStyle", SETTINGS.display.style);
+  if (box) HoardUI.fields.show(box, "styles", { name: "setStyle", now: SETTINGS.display.style, styles: styleList() }, tr);
 }
 // Apply the display settings to the page: the style, font, spacing, colours, size and theme.
 function applyDisplay(d) {
@@ -3068,14 +3060,13 @@ const APPRISE_SERVICES = [   // {id, name, doc: its page, fields: [[field, label
 function urlOf(text) {
   try { const u = new URL(String(text).trim()); return /^https?:$/.test(u.protocol) && u.hostname ? u : null; } catch (e) { return null; }
 }
-// The services to choose from, as a select's options.
-const appriseServiceOptions = () => APPRISE_SERVICES.map(x => `<option value="${x.id}">${esc(tr(x.name))}</option>`).join("");
-// A service's fields, and its page in Apprise's documentation (the builder in Settings, and the setup assistant's).
-function appriseFieldsHTML(id) {
+// The services to choose from, as a select's options (ui/Options.svelte).
+const appriseServices = () => APPRISE_SERVICES.map(x => ({ value: x.id, label: tr(x.name) }));
+// A service's fields, and its page in Apprise's documentation (the builder in Settings, and the setup assistant's), for
+// ui/AppriseFields.svelte.
+function appriseFields(id) {
   const sv = APPRISE_SERVICES.find(x => x.id === id) || APPRISE_SERVICES[0];
-  return sv.fields.map(([k, label, eg, kind]) => `<label class="field-row"><span>${esc(tr(label))}</span>` +
-    `<input data-apprise-field="${k}" type="${kind || "text"}" autocomplete="off" spellcheck="false"${eg ? ` placeholder="${esc(eg)}"` : ""}></label>`).join("") +
-    `<p class="hint"><a href="${APPRISE_DOCS}${sv.doc}/" target="_blank" rel="noopener noreferrer">${esc(tr("{0} in Apprise's documentation", tr(sv.name)))}</a></p>`;
+  return { fields: sv.fields.map(([key, label, eg, kind]) => ({ key, label, eg, kind })), doc: `${APPRISE_DOCS}${sv.doc}/`, name: sv.name };
 }
 // The address a service's fields (in box) make, or null.
 function appriseBuilt(id, box) {
@@ -3087,8 +3078,8 @@ function appriseBuilt(id, box) {
 function fillAppriseBuilder() {
   const pick = $("#appriseService");
   if (!pick) return;
-  if (!pick.options.length) pick.innerHTML = appriseServiceOptions();
-  $("#appriseFields").innerHTML = appriseFieldsHTML(pick.value);
+  if (!pick.options.length) HoardUI.fields.show(pick, "options", { options: appriseServices() });
+  HoardUI.fields.show($("#appriseFields"), "appriseFields", appriseFields(pick.value), tr);
   $("#appriseBuilt").textContent = "";
 }
 // The address Settings' builder makes, or null.
@@ -7326,8 +7317,10 @@ const TOUR_FOLLOW = 650;   // ms: the ring's move (.tour-ring's transition), and
 // Navigation changes the active view without replacing this script.
 const onDownloads = () => APP.active === "downloads";
 const ON_MAC = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent || "");
-// A name, as the tour shows it.
-const tourName = s => `<strong>${esc(s)}</strong>`;
+// A name, as the tour shows it (ui/TourCard.svelte draws a step's words as parts: words, a name, or a link).
+const tourName = s => ({ strong: String(s) });
+// A step's words: what's said, a sentence after another (its names and links: trParts).
+const tourSay = (...said) => [{ text: said.join(" ") }];
 // the items the tour shows you: ones drawn near the top of the grid, not a stack of copies, one with a picture first
 function tourPick() {
   const drawn = [...document.querySelectorAll("#grid .slot")].slice(0, 60)
@@ -7388,122 +7381,125 @@ const TOUR_STEPS = [
   { id: "welcome", page: "library",
     title: () => tr("A quick tour of Hoard"),
     body: () => tourCount()
-      ? trHTML("Hoard does a lot more than download. This tour shows you around with your own library, {0} items from {1}, and you can try each thing as you go. It takes a few minutes.",
-               esc(tourCount().toLocaleString()), esc(listed(tourStores())))
-      : esc(tr("Hoard does a lot more than download. This tour shows you around, and you can try each thing as you go. It takes a few minutes.")),
+      ? trParts("Hoard does a lot more than download. This tour shows you around with your own library, {0} items from {1}, and you can try each thing as you go. It takes a few minutes.",
+               { text: tourCount().toLocaleString() }, { text: listed(tourStores()) })
+      : tourSay(tr("Hoard does a lot more than download. This tour shows you around, and you can try each thing as you go. It takes a few minutes.")),
     next: () => tr("Start") },
   { id: "stores", page: "library", at: () => $("#storeSeg"),
     title: () => tr("Your stores"),
-    body: () => esc(tr("Everything you own, from every store you use, in one place. Choose a store to see only what you bought there.")) },
+    body: () => tourSay(tr("Everything you own, from every store you use, in one place. Choose a store to see only what you bought there.")) },
   { id: "search", page: "library", at: () => $(".bar .search"), when: () => TOUR.pick.word,
     title: () => tr("Search"),
-    body: () => trHTML("Search finds names, creators and tags as you type. Press / to come here from anywhere. Try it: type {0}.", tourName(TOUR.pick.word)),
+    body: () => trParts("Search finds names, creators and tags as you type. Press / to come here from anywhere. Try it: type {0}.", tourName(TOUR.pick.word)),
     done: () => ($("#q").value || "").trim().length >= 2,
     leave: tourClearSearch },
   { id: "open", page: "library", at: tourTile, when: () => TOUR.pick.item,
     enter: () => { tourClearSearch(); T.closeDetail(); },
     title: () => tr("Open one"),
-    body: () => trHTML("Click {0} to see everything about it.", tourName(TOUR.pick.item.name)),
+    body: () => trParts("Click {0} to see everything about it.", tourName(TOUR.pick.item.name)),
     done: () => !!T.open() },
   { id: "detail", page: "library", at: () => $("#detail.open"), when: () => T.open(),
     title: () => tr("Its details"),
-    body: () => esc(tr("Download it from here, or open its store page. Once it's downloaded, its details also have Show in Downloads, which takes you to its files. Tag it to find it again, and if you own it on another store too, it says so.")),
+    body: () => tourSay(tr("Download it from here, or open its store page. Once it's downloaded, its details also have Show in Downloads, which takes you to its files. Tag it to find it again, and if you own it on another store too, it says so.")),
     leave: () => T.closeDetail() },
   { id: "choose", page: "library", at: () => $("#grid"), when: () => TOUR.pick.item,
     enter: () => T.closeDetail(),
     title: () => tr("Choose several"),
-    body: () => esc(ON_MAC ? tr("⌘-click two or three products, or tick the box in a tile's corner. Shift-click chooses everything in between, and ⌘A everything shown.")
+    body: () => tourSay(ON_MAC ? tr("⌘-click two or three products, or tick the box in a tile's corner. Shift-click chooses everything in between, and ⌘A everything shown.")
                            : tr("Ctrl-click two or three products, or tick the box in a tile's corner. Shift-click chooses everything in between, and Ctrl+A everything shown.")),
     done: () => chosenItems().length >= 2 },
   { id: "bar", page: "library", at: () => $("#bulk:not([hidden])"), when: () => chosenItems().length,
     title: () => tr("Do it to all of them"),
-    body: () => esc(tr("This bar works on everything you chose: download them, tag them, or archive, hide or remove them. Right-click a tile for the same menu, and press Esc to deselect them.")),
+    body: () => tourSay(tr("This bar works on everything you chose: download them, tag them, or archive, hide or remove them. Right-click a tile for the same menu, and press Esc to deselect them.")),
     leave: () => clearSelection() },
   { id: "views", page: "library", at: () => $("#views"),
     title: () => tr("Archive, Removed and Hidden"),
     // (Removed shows once something's in it, Hidden once there's a PIN: renderViews)
-    body: () => esc(tr("Archive puts away what you're done with, without losing it. Removed is for what doesn't belong: a sync never downloads it again. Hidden keeps things behind a PIN. Removed and Hidden show up here once you've removed or hidden something.")) },
+    body: () => tourSay(tr("Archive puts away what you're done with, without losing it. Removed is for what doesn't belong: a sync never downloads it again. Hidden keeps things behind a PIN. Removed and Hidden show up here once you've removed or hidden something.")) },
   { id: "sync", page: "library", at: () => $("#syncBtn"),
     title: () => tr("Sync"),
-    body: () => esc(tr("Sync reads what you own from your stores, then downloads anything new. Stores, in the Menu, is where you sign in, read one store again, or import saved pages instead. In Settings, a routine check can do this for you, and asks before it downloads anything.")) },
+    body: () => tourSay(tr("Sync reads what you own from your stores, then downloads anything new. Stores, in the Menu, is where you sign in, read one store again, or import saved pages instead. In Settings, a routine check can do this for you, and asks before it downloads anything.")) },
   { id: "to-downloads", page: "library", go: "downloads", at: () => $('.apptabs a[href="/downloads"]'),
     title: () => tr("On to your downloads"),
-    body: () => esc(tr("Downloads shows what Hoard has saved on this computer, and there's a lot more you can do with each one. Click Downloads, or Next.")) },
+    body: () => tourSay(tr("Downloads shows what Hoard has saved on this computer, and there's a lot more you can do with each one. Click Downloads, or Next.")) },
 
   { id: "downloads", page: "downloads", at: () => (tourCount() ? $("#grid") : null),
     title: () => tr("Your downloads"),
     body: () => tourCount()
-      ? esc(tr("{0} products, {1} on this computer, in folders by store, creator and product.", tourCount().toLocaleString(), sizeText(DATA.assets.reduce((t, a) => t + (a.size || 0), 0))))
-      : esc(tr("Nothing's downloaded yet. Sync or Download new saves copies of what you own here, and the rest of the tour shows what you can do with them.")) },
+      ? tourSay(tr("{0} products, {1} on this computer, in folders by store, creator and product.", tourCount().toLocaleString(), sizeText(DATA.assets.reduce((t, a) => t + (a.size || 0), 0))))
+      : tourSay(tr("Nothing's downloaded yet. Sync or Download new saves copies of what you own here, and the rest of the tour shows what you can do with them.")) },
   { id: "dl-open", page: "downloads", at: tourTile, when: () => TOUR.pick.item,
     title: () => tr("Open one"),
-    body: () => trHTML("Click {0} to see its files.", tourName(TOUR.pick.item.name)),
+    body: () => trParts("Click {0} to see its files.", tourName(TOUR.pick.item.name)),
     done: () => !!tourOpen() },
   { id: "inside", page: "downloads", at: () => $('#detail.open [data-act="inside"]'), when: () => TOUR.pick.inside,
     enter: tourEnsureDetail,
     title: () => tr("Look inside"),
-    body: () => esc(tr("See what a Unity package or a zip holds, with pictures, without unpacking it or opening Unity. Try it: Look inside.")),
+    body: () => tourSay(tr("See what a Unity package or a zip holds, with pictures, without unpacking it or opening Unity. Try it: Look inside.")),
     done: tourInsideOpen },
   { id: "inside-win", page: "downloads", at: () => $("#insideWin:not([hidden])"), when: tourInsideOpen,
     title: () => tr("Search inside"),
-    body: () => esc(tr("Open its folders, or search for a file by name. Hoard reads it where it is, and changes nothing.")),
+    body: () => tourSay(tr("Open its folders, or search for a file by name. Hoard reads it where it is, and changes nothing.")),
     leave: () => { if (tourInsideOpen()) WINDOWS.insideWin(); } },
   { id: "needs", page: "downloads", at: () => tourSection($("#detail.open #needsHead")), when: () => TOUR.pick.item && TOUR.pick.item.needs,
     enter: tourEnsureDetail,
     title: () => tr("What it needs"),
-    body: () => esc(tr("Hoard reads each package for what else it uses, such as a shader or a tool, with a link to get it. Hoard for Unity checks it too, and asks before importing something your project is missing.")) },
+    body: () => tourSay(tr("Hoard reads each package for what else it uses, such as a shader or a tool, with a link to get it. Hoard for Unity checks it too, and asks before importing something your project is missing.")) },
   { id: "tags", page: "downloads", at: () => tourSection($("#detail.open #tagInput")), when: () => TOUR.pick.item,
     enter: () => { tourEnsureDetail(); TOUR.tags = ((tourOpen() || {}).tags || []).length; },
     title: () => tr("Tags"),
-    body: () => esc(tr("Tags are your own words for things: an outfit, a base, a style. Add one here, or to many at once from the selection bar. Suggested tags come from words in your products' names. In Tags, give a tag a kind, such as Avatar or Clothing, and your tags are grouped by it.")),
+    body: () => tourSay(tr("Tags are your own words for things: an outfit, a base, a style. Add one here, or to many at once from the selection bar. Suggested tags come from words in your products' names. In Tags, give a tag a kind, such as Avatar or Clothing, and your tags are grouped by it.")),
     done: () => ((tourOpen() || {}).tags || []).length > TOUR.tags },
   { id: "sets", page: "downloads", feature: "sets", at: () => $('#storeSeg [data-store="Sets"]'),
     enter: () => T.closeDetail(),
     title: () => tr("Sets and Wishlists"),
-    body: () => esc(tr("A set gathers products that go together, such as an avatar and its outfits, downloaded or not, with a picture of your choosing. Make one in Sets, from the selection bar, or from a project in Projects. Share it as a short link that shows what's in it and where to buy each, for 14 days. Hoard for Unity imports a whole set at once.")) +
-      " " + esc(tr("Try it: open Sets and Wishlists.")),
+    body: () => tourSay(tr("A set gathers products that go together, such as an avatar and its outfits, downloaded or not, with a picture of your choosing. Make one in Sets, from the selection bar, or from a project in Projects. Share it as a short link that shows what's in it and where to buy each, for 14 days. Hoard for Unity imports a whole set at once."),
+      tr("Try it: open Sets and Wishlists.")),
     done: inSets },
   // in the Sets tab, once it's open (else these two are passed by)
   { id: "wishlists", page: "downloads", feature: "wishlists", at: () => { const b = $('[data-setx="readwish"]'); return b && b.closest(".sets-top"); }, when: inSets,
     title: () => tr("Wishlists"),
     // (opened for you when it isn't, as Skip on Sets and Wishlists passed it by; closed again on the way back to it)
     open: tourSetsOn, leave: () => { if (TOUR.back) tourSetsOff(); },
-    body: () => esc(tr("Your wishlists from the stores live here too, with what each product costs. Read my wishlists brings them in from the stores you're signed in to. Read them again later, and anything that got cheaper is marked.")) },
+    body: () => tourSay(tr("Your wishlists from the stores live here too, with what each product costs. Read my wishlists brings them in from the stores you're signed in to. Read them again later, and anything that got cheaper is marked.")) },
   { id: "mix", page: "downloads", feature: "sets", at: () => $('[data-setx="mix"]'), when: inSets,
     title: () => tr("Mix and match"),
     open: tourSetsOn,
-    body: () => esc(tr("Mix and match picks an avatar and an outfit at random from what you own, by your tags' kinds: an Avatar tag on your bases, and Clothing tags on your clothes. Keep the picks you like, pick the rest again, and make a set of them.")),
+    body: () => tourSay(tr("Mix and match picks an avatar and an outfit at random from what you own, by your tags' kinds: an Avatar tag on your bases, and Clothing tags on your clothes. Keep the picks you like, pick the rest again, and make a set of them.")),
     leave: tourSetsOff },
   { id: "updates", page: "downloads", at: () => $('#views [data-view="updates"]'),
     title: () => tr("Asset updates"),
-    body: () => esc(tr("When a store has newer files for something you downloaded, it's listed here. Settings can keep the previous version too, so you can go back.")) },
+    body: () => tourSay(tr("When a store has newer files for something you downloaded, it's listed here. Settings can keep the previous version too, so you can go back.")) },
   { id: "space", page: "downloads", at: () => $('#views [data-view="space"]'),
     title: () => tr("Disk space"),
-    body: () => esc(tr("What takes the most room, files kept twice, what no project uses, and products you have from more than one store. Try it: Disk space.")),
+    body: () => tourSay(tr("What takes the most room, files kept twice, what no project uses, and products you have from more than one store. Try it: Disk space.")),
     done: () => state.view === "space" },
   { id: "dupes", page: "downloads", at: () => $('[data-space="dupes"]') || $("#viewBar:not([hidden])"), when: () => state.view === "space",
     title: () => tr("Free some room"),
-    body: () => esc(tr("Choose from any of these lists to move things to another library folder, archive them or delete their files. From more than one store keeps one store's copy, and the others won't download again.")),
+    body: () => tourSay(tr("Choose from any of these lists to move things to another library folder, archive them or delete their files. From more than one store keeps one store's copy, and the others won't download again.")),
     leave: () => showView("downloads") },
   { id: "local", page: "downloads", feature: "local", at: () => $('.apptabs a[href="/downloads#store=Local"]'),
     title: () => tr("Local"),
-    body: () => esc(tr("Your own packages, textures and materials can live here alongside what you've bought. Tag, search and import them into Unity like everything else, each with a picture of your choosing. Add your own, in Local, brings them in.")) },
+    body: () => tourSay(tr("Your own packages, textures and materials can live here alongside what you've bought. Tag, search and import them into Unity like everything else, each with a picture of your choosing. Add your own, in Local, brings them in.")) },
   { id: "projects", page: "downloads", feature: "projects", at: () => $("#projectsTab"),
     title: () => tr("Projects"),
-    body: () => esc(tr("Projects lists your Unity projects: the same list as VRChat's Creator Companion and ALCOM (another app for managing VRChat projects). Make one from a template, with the packages and library products it needs, open it in Unity, and change its packages. With Hoard for Unity in a project, it also shows what the project uses and its credits.")) + " " +
-      esc(tr("Backups, in Projects, lists your projects' backups, marks the old ones, and says when their drive is low on space. You choose which to delete or move to another drive: Hoard never does it by itself.")) },
+    body: () => tourSay(tr("Projects lists your Unity projects: the same list as VRChat's Creator Companion and ALCOM (another app for managing VRChat projects). Make one from a template, with the packages and library products it needs, open it in Unity, and change its packages. With Hoard for Unity in a project, it also shows what the project uses and its credits."),
+      tr("Backups, in Projects, lists your projects' backups, marks the old ones, and says when their drive is low on space. You choose which to delete or move to another drive: Hoard never does it by itself.")) },
   { id: "tasks", page: "downloads", at: () => $("#tasksTab"),
     title: () => tr("Tasks"),
-    body: () => esc(tr("Everything Hoard does, such as a sync or a download, shows up here while it runs, along with what it found. You can keep working in the meantime.")) },
+    body: () => tourSay(tr("Everything Hoard does, such as a sync or a download, shows up here while it runs, along with what it found. You can keep working in the meantime.")) },
   { id: "settings", page: "downloads", at: () => $("#menuBtn"),
     title: () => tr("Menu"),
-    body: () => esc(tr("Tags, Stores, Rescan and Settings. Settings has your language, light or dark, themes, styles and text size; the routine check; previous versions; more library folders; and Backup, for your tags, sets and settings. This tour is there too.")) },
+    body: () => tourSay(tr("Tags, Stores, Rescan and Settings. Settings has your language, light or dark, themes, styles and text size; the routine check; previous versions; more library folders; and Backup, for your tags, sets and settings. This tour is there too.")) },
   { id: "end", page: "downloads",
     title: () => tr("That's the tour"),
     // (the wiki a link, Help in the Menu's: its words translated around it, as a sentence in the page is)
-    body: () => esc(tr("You've seen the main things. <0>Hoard's wiki</0> has the rest (Help, in the Menu, opens it too), and What's new, in Settings, lists every change."))
-      .replace(/&lt;0&gt;(.*?)&lt;\/0&gt;/, (_, words) => !$("#helpLink") ? words
-        : `<a href="${esc($("#helpLink").href)}" target="_blank" rel="noopener noreferrer">${words}</a>`),
+    body: () => {
+      const [before, words, after] = tr("You've seen the main things. <0>Hoard's wiki</0> has the rest (Help, in the Menu, opens it too), and What's new, in Settings, lists every change.")
+        .split(/<0>(.*?)<\/0>/);
+      if (words === undefined) return tourSay(before);   // (a translation with no link in it)
+      return [{ text: before }, $("#helpLink") ? { href: $("#helpLink").href, text: words } : { text: words }, { text: after }];
+    },
     next: () => tr("Finish") },
 ];
 // The tour's steps, leaving out those for a part of Hoard turned off in Features (its tab isn't there to show, and
@@ -7524,10 +7520,7 @@ function tourBuild() {
   TOUR.card.setAttribute("aria-describedby", "tourBody");
   TOUR.card.setAttribute("translate", "no");   // (in your language already: tr())
   TOUR.card.tabIndex = -1;
-  TOUR.card.innerHTML = `<p class="tour-n" id="tourN"></p><h2 id="tourTitle"></h2><p id="tourBody"></p>` +
-    `<p class="tour-try" id="tourTry" hidden></p>` +
-    `<div class="tour-go"><button class="linkish" data-tour="end"></button>` +
-    `<span><button class="ghost sm" data-tour="back"></button> <button class="primary sm" data-tour="next"></button></span></div>`;
+  HoardUI.tour.card(TOUR.card, {});   // (ui/TourCard.svelte: drawn with each step, tourDraw)
   TOUR.card.addEventListener("click", e => {
     const b = e.target.closest("[data-tour]");
     if (b) tourMove(b.dataset.tour);
@@ -7553,7 +7546,7 @@ function tourEnd(finished) {
   if (step && step.leave) try { step.leave(); } catch (e) { /* gone already */ }
   TOUR.i = TOUR.drawn = -1;
   clearTimeout(TOUR.follow);
-  if (TOUR.card) { TOUR.card.remove(); TOUR.ring.remove(); TOUR.card = TOUR.ring = null; }
+  if (TOUR.card) { HoardUI.tour.card(TOUR.card, null); TOUR.card.remove(); TOUR.ring.remove(); TOUR.card = TOUR.ring = null; }
   tourSave(null);
   if (finished) toast("Take the tour again any time, from Settings.");
 }
@@ -7598,18 +7591,12 @@ function tourDraw() {
   const s = TOUR.steps[TOUR.i], c = TOUR.card;
   if (!s || !c) return;
   const last = TOUR.i === TOUR.steps.length - 1;
-  c.querySelector("#tourN").textContent = tr("{0} of {1}", TOUR.i + 1, TOUR.steps.length);
-  c.querySelector("#tourTitle").textContent = s.title();
-  c.querySelector("#tourBody").innerHTML = s.body();
-  c.querySelector("#tourTry").hidden = !s.done;
-  c.querySelector("#tourTry").textContent = tr("Try it, and the tour goes on by itself.");
-  c.querySelector("#tourTry").classList.remove("done");
-  c.querySelector('[data-tour="end"]').textContent = last ? "" : tr("End the tour");
-  c.querySelector('[data-tour="end"]').hidden = last;
-  const back = c.querySelector('[data-tour="back"]');
-  back.textContent = tr("Back");
-  back.hidden = TOUR.i === 0 || TOUR.steps[TOUR.i - 1].page !== s.page;
-  c.querySelector('[data-tour="next"]').textContent = s.next ? s.next() : s.done ? tr("Skip") : tr("Next");
+  HoardUI.tour.card(c, {   // (ui/TourCard.svelte)
+    n: tr("{0} of {1}", TOUR.i + 1, TOUR.steps.length), title: s.title(), body: s.body(),
+    tryShown: !!s.done, tryText: tr("Try it, and the tour goes on by itself."),
+    end: last ? "" : tr("End the tour"), endHidden: last,
+    back: tr("Back"), backHidden: TOUR.i === 0 || TOUR.steps[TOUR.i - 1].page !== s.page,
+    next: s.next ? s.next() : s.done ? tr("Skip") : tr("Next") });
   if (TOUR.drawn !== -1 && TOUR.drawn !== TOUR.i && motionOk()) {   // another step: the card follows the ring there
     c.classList.add("tour-wait");
     clearTimeout(TOUR.follow);
@@ -7694,14 +7681,15 @@ function showSpots() {
     if (seen.has(s.id) || !at || document.querySelector(`.new-spot[data-spot="${s.id}"]`)) continue;
     const note = document.createElement("div");
     note.className = "new-spot"; note.dataset.spot = s.id; note.setAttribute("role", "note");
-    note.innerHTML = `<p>${esc(tr(s.text))}</p><button class="ghost sm" data-spot-ok>${esc(tr("Got it"))}</button>`;
     at.after(note);
+    HoardUI.tour.note(note, { text: tr(s.text), ok: tr("Got it") });   // (ui/SpotNote.svelte)
   }
 }
 document.addEventListener("click", e => {
   const b = e.target.closest("[data-spot-ok]");
   if (!b) return;
   const note = b.closest(".new-spot");
+  HoardUI.tour.note(note, null);
   note.remove();
   uiSave({ spots_seen: [...new Set([...(UI.spots_seen || []), note.dataset.spot])] });
 });

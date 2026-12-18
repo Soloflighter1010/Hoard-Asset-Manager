@@ -36,7 +36,7 @@ export function collect(source, filename = '<script>') {
   const calls = [];
   walk(ast, node => {
     if (node.type !== 'CallExpression' || node.callee.type !== 'Identifier' ||
-        !['tr', 'trHTML'].includes(node.callee.name)) return;
+        !['tr', 'trParts'].includes(node.callee.name)) return;
     for (const value of strings(node.arguments[0])) {
       const key = value.replace(/\s+/gu, ' ').trim();
       if (key) calls.push({ key, file: filename, line: node.loc?.start.line ?? source.slice(0, node.start).split("\n").length });

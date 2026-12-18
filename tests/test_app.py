@@ -309,7 +309,7 @@ class EditableCopies(IsolatedTestCase):
         self.assertIn("<b>Make an editable copy</b>", warning.group(1))
         self.assertIn(".detail .edit-warn", (web / "downloads.html").read_text("utf-8"))
         self.assertIn("To change one, make an editable copy", (web / "shared.js").read_text("utf-8"))
-        self.assertIn("choose <strong>Make an editable copy</strong>", (web / "library.js").read_text("utf-8"))
+        self.assertIn("choose <strong>Make an editable copy</strong>", (REPO / "ui" / "SetupStep.svelte").read_text("utf-8"))
         key = re.sub(r"\s+", " ", re.sub(r"<(strong|b)>(.*?)</\1>", "", warning.group(1))).strip()
         for lang in ("ja", "ko"):   # (translated as one sentence, its two marked parts in it)
             catalog = json.loads((web / "i18n" / f"{lang}.json").read_text("utf-8"))

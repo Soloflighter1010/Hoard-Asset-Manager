@@ -86,8 +86,16 @@ a view's script stays there. The parts so far:
   (`ui/FileRules.svelte`, `ui/Options.svelte`), the Apprise addresses kept (`ui/AppriseList.svelte`), the
   Acknowledgements (`ui/Acks.svelte`) and your own store colours (`ui/CustomColours.svelte`). `shared.js` makes each
   one's model (`libsModel`, `placesModel`, `storesModel`, `acksModel`, `coloursModel` and the like) and keeps
-  answering their buttons and boxes by the same ids and data attributes. The style choices and Apprise's address
-  builder, which the setup assistant draws too, move with it.
+  answering their buttons and boxes by the same ids and data attributes. The style choices (`ui/StyleChoices.svelte`)
+  and an Apprise service's fields (`ui/AppriseFields.svelte`) are parts of it too, which the setup assistant draws as
+  well. `release(root)` lets go of the parts drawn inside something that's about to go.
+- **The setup assistant** (`ui/SetupStep.svelte`, `ui/SetupDots.svelte`, `ui/setup.js`, `HoardUI.setup`, issue #444):
+  each step by its name, `step(box, name, model, tr)`, and how far along you are, `dots(box, count, at)`. `library.js`
+  makes each step's model (`SETUP_MODELS`) and wires the step once it's drawn (`SETUP_WIRES`), by the same ids; a step's
+  own words are written in the component and translated as the page is.
+- **The tour's card** (`ui/TourCard.svelte`, `ui/tour.js`, `HoardUI.tour`, issue #444): its step, title, words, Try it
+  and buttons, drawn with each step by `card(box, model)`; a step's words come as parts (words, a name, a link) from
+  `trParts`, so nothing is put in as HTML. The New here notes are `ui/SpotNote.svelte`, by `note(box, model)`.
 
 - **Disk space at a glance** (`ui/SpaceOverview.svelte`, `ui/space.js`, `ui/spacefigures.js`, `HoardUI.space`, issues
   #447 and #465): above Disk space's downloads, what takes the room (by file type, store or creator), each drive, what
