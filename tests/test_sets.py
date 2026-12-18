@@ -1502,14 +1502,17 @@ class WhatSetsSays(IsolatedTestCase):
         """Import JSON, Add a shared set and Mix and match had no word on what they do, and sharing didn't say up front
         that the set goes to Hoard's share server for 14 days. Now each says so, beside it."""
         page = self.page()
-        root = page[page.index("function setsRoot()"):page.index("function setsRoot()") + 2000]
+        ui = Path(sets.__file__).parent.parent / "ui"
+        root = (ui / "SetsRoot.svelte").read_text(encoding="utf-8")   # (drawn in Svelte since issue #444)
         for key in ("importjson", "import", "mix"):
-            self.assertIn(f'title="${{esc(tr(SETS_HOW.{key}))}}"', root, key)
-        self.assertIn('<p class="hint sets-how">', root, "said under the buttons, not only as tooltips")
+            self.assertIn(f'data-setx="{key}" title={{how.{key}}}', root, key)
+        self.assertIn('<p class="hint sets-how">{how.importjson}', root, "said under the buttons, not only as tooltips")
+        self.assertIn("how: Object.fromEntries(Object.entries(SETS_HOW).map(([k, v]) => [k, tr(v)]))", page)
         self.assertIn("Import JSON brings back a set or wishlist saved with Export JSON.", page)
         self.assertIn("Add a shared set adds one from a short link someone sent you.", page)
         self.assertIn("Mix and match picks an outfit at random from what you own.", page)
-        self.assertRegex(page, r'data-setx="share" title="\$\{esc\(tr\(SHARE_HOW\)\)\}"')
+        self.assertIn('data-setx="share" title={shareHow}', (ui / "SetHead.svelte").read_text(encoding="utf-8"))
+        self.assertIn("shareHow: tr(SHARE_HOW)", page)
         self.assertRegex(page, r'const SHARE_HOW = "[^"]*share server for 14 days')
         self.assertIn("Until then, a locked copy of the set is kept on Hoard's share server", page,
                       "said beside a link already made, too")

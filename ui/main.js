@@ -10,6 +10,7 @@ export * as device from './device.js';   // and this device's notifications (iss
 export * as notifywhen from './notifywhen.js';   // and when each place has the news (issue #457)
 export * as dialogs from './dialogs.js';
 export * as projects from './projects.js';
+export * as sets from './sets.js';   // and Sets and Wishlists (issue #444)
 export * as drag from './drag.js';
 export * as settings from './settings.js';
 export * as fields from './fields.js';   // and Settings' own fields, filled from what Hoard has (issue #444)
