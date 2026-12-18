@@ -51,6 +51,8 @@ class RoundTrip(IsolatedTestCase):
         doc = self.make(unlocked=True)
         text = json.dumps(doc)
         self.assertEqual(doc["settings"]["download_retries"], 3)
+        self.assertIn("theme", doc["settings"]["display"])
+        self.assertFalse(set(backup.WORKED_OUT) & set(doc["settings"]["display"]), "every theme's colours aren't yours to keep")
         self.assertEqual(doc["settings"]["root"], str(self.root))
         self.assertIn("avatars", doc["tags"]["tags"])
         self.assertEqual(doc["sets"][0]["items"], [RUSK])
@@ -95,6 +97,7 @@ class RoundTrip(IsolatedTestCase):
         self.assertEqual(self.phrase, "midnight frost abandon ability able about")
         MarkStore().change("archived", [RUSK], True)
         MarkStore().change("hidden", [tag_key("Booth", "Secret Thing")], True)
+        self.cfg["display"] = {**(self.cfg.get("display") or {}), "theme": "midnight"}   # (the theme chosen)
         self.assertIn('"midnight"', json.dumps(self.make(unlocked=True)), "a theme's name, in the settings")
         self.test_what_goes_in()
 
@@ -212,6 +215,27 @@ class RoundTrip(IsolatedTestCase):
             [item] = lib.snapshot()[0]
             self.assertEqual((item["name"], item["download_url"], item["files"]), ("Rusk", None, []),
                              "listed again, its download links read from the store next refresh")
+
+    def test_restored_products_keep_when_they_were_added(self):
+        # A library listed long ago: restoring it on a new computer mustn't date every product, and its store, now
+        # (Recently added would lose its order, and Stores would say it was imported just now).
+        self.lib.replace_store("booth", [library.item("booth", "1", name="Rusk"), library.item("booth", "2", name="Coat")])
+        with self.lib.lock:
+            for n, i in enumerate(self.lib.data["items"]):
+                i["added"] = f"2025-0{n + 1}-02T03:04:05+00:00"
+            self.lib.data["stores"]["booth"].update(updated="2025-03-01T00:00:00+00:00", first_read="2025-01-01T00:00:00+00:00")
+            self.lib.save()
+        doc = json.loads(json.dumps(self.make(unlocked=True)))
+        elsewhere = self.tmp / "new"
+        with mock.patch.dict(os.environ, {"HOARD_DATA_DIR": str(elsewhere)}):
+            lib = library.Library(elsewhere / "library.json")
+            backup.restore(doc, config.load_config(), lib, server.apply_settings, lambda p: None)
+            items, stores = lib.snapshot()
+        self.assertEqual({i["name"]: i["added"] for i in items},
+                         {"Rusk": "2025-01-02T03:04:05+00:00", "Coat": "2025-02-02T03:04:05+00:00"})
+        self.assertEqual({k: stores["booth"].get(k) for k in ("updated", "first_read", "source", "count")},
+                         {"updated": "2025-03-01T00:00:00+00:00", "first_read": "2025-01-01T00:00:00+00:00",
+                          "source": "refresh", "count": 2})
 
     def test_a_folder_that_isnt_here_is_kept_as_it_is(self):
         doc = self.make(unlocked=False)
