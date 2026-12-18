@@ -1629,6 +1629,8 @@ function drawSearchMenu(head, offers) {
   if (!offers.length && !head) return closeSearchMenu();
   HoardUI.lists.show(m, "qmenu", { head: head ? tr(head) : "", offers: offers.map(o => ({ head: o.head ? tr(o.head) : "", raw: !!o.raw,   // (ui/SearchMenu.svelte)
     code: o.code || [], text: o.text, sub: o.sub || "" })) }, tr);
+  // (the same offers again are left as they were drawn, so the one marked before the box was left isn't marked now)
+  m.querySelectorAll('.qopt[aria-selected="true"]').forEach(el => el.setAttribute("aria-selected", "false"));
   m.hidden = false;
   $("#q").setAttribute("aria-expanded", "true");
   $(".bar").classList.add("menu-up");
