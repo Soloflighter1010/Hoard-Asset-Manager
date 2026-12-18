@@ -402,12 +402,16 @@ const STRIPE_STORES = ["booth", "gumroad", "jinxxy", "payhip", "itch"];
 // A tile's store spine; for something you own on more than one store, striped with the other store's colour. Its
 // stores are named on the picture (web/looks.css): the Treasure style's tag, and every one of them while the tile is
 // pointed at or focused (issue #251).
-function notch(store, others) {
+function notchModel(store, others) {   // (as a Svelte part draws it: {cls, s, all, style}, each left out when there's none)
   const other = (others || []).find(o => STRIPE_STORES.includes(o) && o !== store);
-  const named = COLOUR_NAMES[store] ? ` data-s="${esc(tr(COLOUR_NAMES[store]))}"` : "";
   const every = [...new Set([store, ...(others || [])])].filter(s => COLOUR_NAMES[s]).map(s => tr(COLOUR_NAMES[s])).join(" · ");
-  const all = every ? ` data-all="${esc(every)}"` : "";
-  return other ? `<i class="notch ${store} dup"${named}${all} style="--c2: var(--${other})"></i>` : `<i class="notch ${store}"${named}${all}></i>`;
+  return { cls: `notch ${store}${other ? " dup" : ""}`, s: COLOUR_NAMES[store] ? tr(COLOUR_NAMES[store]) : undefined,
+           all: every || undefined, style: other ? `--c2: var(--${other})` : undefined };
+}
+// A store's notch on a tile's spine, as HTML, for the tiles still drawn here (issue #444's last piece moves them).
+function notch(store, others) {
+  const n = notchModel(store, others);
+  return `<i class="${n.cls}"${n.s ? ` data-s="${esc(n.s)}"` : ""}${n.all ? ` data-all="${esc(n.all)}"` : ""}${n.style ? ` style="${n.style}"` : ""}></i>`;
 }
 // The Treasure style's row of facts in a product's details (web/looks.css): [label, value as HTML]
 const dStats = facts => `<div class="d-stats">${facts.map(([k, v]) => `<span><small>${esc(tr(k))}</small><b>${v}</b></span>`).join("")}</div>`;
@@ -5410,14 +5414,14 @@ async function loadSets() {
   SETS = featureSets(got);   // (where the page is is known now, a set or a wishlist: #180)
   if (wishScope() || openWish()) T.render(); else drawSets();   // (a wishlist's tags and creators are in the filters beside it)
 }
-// A set's picture.
-const setPic = src => `<img src="${esc(keyed(src))}" alt="" loading="lazy" decoding="async">`;
-// A tile's letters, for a set or product with no picture.
-const setPlaceholder = (name, by) => `<span class="ph" style="--h:${hue(by || name)}" translate="no"><b>${esc(initials(name))}</b></span>`;
-function setArt(s) {   // the picture you chose for it, else up to four of its products' pictures
-  if (s.cover) return setPic(s.cover);
+// A tile's letters, for a set or product with no picture: its hue and initials (ui/SetArt.svelte draws them).
+const phModel = (name, by) => ({ h: hue(by || name), t: initials(name) });
+// A tile's letters, as markup (Projects' report tiles, and a set's picture that isn't there any more).
+const setPlaceholder = (name, by) => { const p = phModel(name, by); return `<span class="ph" style="--h:${p.h}" translate="no"><b>${esc(p.t)}</b></span>`; };
+function setArtModel(s) {   // the picture you chose for it, else up to four of its products' pictures (ui/SetArt.svelte)
+  if (s.cover) return { src: keyed(s.cover) };
   const pics = s.items.filter(i => i.pic).slice(0, 4);
-  return pics.length ? `<span class="collage n${pics.length}">${pics.map(i => setPic(i.pic)).join("")}</span>` : setPlaceholder(s.name);
+  return pics.length ? { pics: pics.map(i => keyed(i.pic)) } : { ph: phModel(s.name) };
 }
 // Wishlists (issue #158): sets of the kind "wishlist", most read from a store's own list, each product with its price
 const isWish = s => s.kind === "wishlist";
@@ -5455,15 +5459,13 @@ document.addEventListener("change", async e => {
 });
 // What a product on a wishlist costs (a badge: issue #213), and what it cost before, when that changed. Converted to
 // your currency (Convert prices to), that's the badge, the one you'd read first, and the store's own price is beside it,
-// smaller (issue #451: the estimate was faint grey beside the store's price in bold).
-function priceHTML(i) {
-  if (!i.price || !featureOn("prices")) return "";
-  const amount = convertedPrice(i.price), trend = cheaper(i) ? " down" : dearer(i) ? " up" : "";
-  const was = i.was ? ` <s class="was" translate="no"><span class="visually-hidden">${esc(tr("was"))} </span>${esc(i.was.text)}</s>` : "";
-  const deal = newDeal(i) ? ` <span class="deal-new">${esc(tr("New deal"))}</span>` : "";   // (issue #472)
-  if (amount == null) return `<span class="price${trend}" translate="no">${esc(i.price.text)}</span>` + was + deal;
-  return `<span class="price${trend}" translate="no">≈ ${esc(money(amount, WISH_FX.target))}</span>` +
-    ` <span class="store-price" translate="no">${esc(i.price.text)}</span>` + was + deal;
+// smaller (issue #451: the estimate was faint grey beside the store's price in bold). ui/SetPrice.svelte draws it; null
+// for none.
+function priceModel(i) {
+  if (!i.price || !featureOn("prices")) return null;
+  const amount = convertedPrice(i.price);
+  return { trend: cheaper(i) ? " down" : dearer(i) ? " up" : "", conv: amount == null ? "" : "≈ " + money(amount, WISH_FX.target),
+           text: i.price.text, was: i.was ? i.was.text : "", wasLabel: tr("was"), deal: newDeal(i) ? tr("New deal") : "" };   // (#472)
 }
 // What a set (or wishlist) has: how many downloaded, owned but not downloaded, and still to buy, in words.
 function setCounts(s) {
@@ -5488,20 +5490,16 @@ function linkLeft(s) {
   }
   return s.short_ended ? { days: -1, mark: tr("Ran out"), text: tr("Its link ran out on {0}. Choose Share... to make a new one.", day(s.short_ended)) } : null;
 }
-const LINK_ICON = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.8 9.2a3 3 0 0 0 4.2 0l2-2a3 3 0 0 0-4.2-4.2l-.9.9M9.2 6.8a3 3 0 0 0-4.2 0l-2 2a3 3 0 0 0 4.2 4.2l.9-.9"/></svg>';
-// A set's link mark on its tile: how long its link still works, or that it has run out.
-function linkMark(s) {
+// A set's link mark on its tile: how long its link still works, or that it has run out ({mark, text, cls}, or null).
+function linkMarkModel(s) {
   const left = linkLeft(s);
-  return left ? `<span class="link-mark${left.days < 0 ? " over" : left.days <= 2 ? " soon" : ""}" title="${esc(left.text)}">${LINK_ICON}${esc(left.mark)}</span>` : "";
+  return left ? { mark: left.mark, text: left.text, cls: left.days < 0 ? " over" : left.days <= 2 ? " soon" : "" } : null;
 }
-// The 18+ mark on an adult set's picture, and on an adult product's in it (products.js draws a product tile's).
-const ADULT_MARK = '<span class="adult-mark" translate="no" aria-hidden="true">18+</span>';
-// A set's tile.
-function setTile(s) {
+// A set's tile (ui/SetTile.svelte). An Adult set (issue #337) has a product for adults in it, marked 18+ as they are.
+function setTileModel(s) {
   const c = setCounts(s);
-  // (an Adult set, issue #337: one with a product for adults in it, marked 18+ as they are)
-  return `<button class="slot settile${s.adult ? " adult" : ""}" data-setopen="${esc(s.id)}" data-setname="${esc(s.name.toLocaleLowerCase())}" aria-label="${esc(tr("{0}: {1}", s.name, c.text) + (s.adult ? ", " + tr("for adults (18+)") : ""))}">` +
-    `<span class="art">${setArt(s)}${s.adult ? ADULT_MARK : ""}${linkMark(s)}<i class="tick" aria-hidden="true"></i></span><span class="nm-t" translate="no">${esc(s.name)}</span><span class="cr">${esc(c.text)}</span></button>`;
+  return { id: s.id, name: s.name, lname: s.name.toLocaleLowerCase(), adult: !!s.adult, art: setArtModel(s), link: linkMarkModel(s), text: c.text,
+           label: tr("{0}: {1}", s.name, c.text) + (s.adult ? ", " + tr("for adults (18+)") : "") };
 }
 // Sets and Wishlists: its buttons, your sets' tiles and your wishlists'.
 let SET_SEARCH = "", SET_SORT = "saved";
@@ -5528,36 +5526,18 @@ const SETS_HOW = {
   import: "Add a shared set adds one from a short link someone sent you.",
   mix: "Mix and match picks an outfit at random from what you own.",
 };
-// Draw the sets and wishlists overview with search, sorting and import actions.
-function setsRoot() {
-  const top = `<div class="row sets-top"><button class="primary sm" data-setx="new">New set</button>` +
-    `<button class="ghost sm" data-setx="importjson" title="${esc(tr(SETS_HOW.importjson))}">${esc(tr("Import JSON..."))}</button>` +
-    `<button class="ghost sm" data-setx="import" title="${esc(tr(SETS_HOW.import))}">Add a shared set...</button>` +
-    `<button class="ghost sm" data-setx="mix" title="${esc(tr(SETS_HOW.mix))}">${esc(tr("Mix and match..."))}</button></div>` +
-    `<p class="hint sets-how">${["importjson", "import", "mix"].map(k => esc(tr(SETS_HOW[k]))).join(" ")}</p>` +
-    (SETS.hidden_left_out ? `<p class="hint">Hidden items are left out while your hidden library is locked.</p>` : "");
-  if (SETS.error) return top + `<p class="none">${esc(tr("Your sets couldn't be read just now."))}</p>`;
+// The sets and wishlists overview, with search, sorting and import actions (ui/SetsRoot.svelte).
+function setsRootModel() {
+  const base = { how: Object.fromEntries(Object.entries(SETS_HOW).map(([k, v]) => [k, tr(v)])), hiddenLeftOut: !!SETS.hidden_left_out };
+  if (SETS.error) return { ...base, error: true };
   // your own sets, then the ones you added from someone's link (issue #258), then your wishlists
   const plain = SETS.sets.filter(s => !isWish(s) && !s.from_link), added = SETS.sets.filter(s => !isWish(s) && s.from_link);
   const wishes = SETS.sets.filter(isWish);
   if (SET_SORT === "name") for (const group of [plain, added, wishes]) group.sort((a, b) => a.name.localeCompare(b.name));
-  const sets = (plain.length ? `<div class="grid setgrid">${plain.map(setTile).join("")}</div>`
-    : `<p class="none">No sets yet. A set groups products you use together, such as an avatar,
-    its outfits and the shaders they need, downloaded or not. Make one here, or choose products in the Library or Downloads and
-    use <strong>Sets</strong> in the selection bar. A set someone shares with you lists what it needs, and where to buy it.</p>`) +
-    (added.length ? `<h3 class="setmore-h added-h">${esc(tr("Sets you added from a link"))} <span class="n">${added.length.toLocaleString()}</span></h3>` +
-      `<div class="grid setgrid">${added.map(setTile).join("")}</div>` : "");
-  const search = `<input id="setSearch" class="find" type="search" value="${esc(SET_SEARCH)}" placeholder="${esc(tr("Find a set or wishlist"))}" aria-label="${esc(tr("Find a set or wishlist"))}" autocomplete="off">`;
   queueMicrotask(filterSetTiles);
-  const sort = `<label>${esc(tr("Sort"))} <select id="setSort" aria-label="${esc(tr("Sort sets and wishlists"))}"><option value="saved"${SET_SORT === "saved" ? " selected" : ""}>${esc(tr("Saved order"))}</option><option value="name"${SET_SORT === "name" ? " selected" : ""}>${esc(tr("Name"))}</option></select></label>`;
   // (found as the creators are, and sorted as the shelf sorts: the pages' own field and dropdown)
-  return top + `<div class="setfind">${search}${sort}</div><p id="setSearchResult" class="hint" role="status" hidden></p>` + sets +
-    (!featureOn("wishlists") ? "" : `<h3 class="setmore-h wish-h">${esc(tr("Wishlists"))} <span class="n">${wishes.length.toLocaleString()}</span></h3>` +
-    `<div class="row sets-top"><button class="primary sm" data-setx="readwish">${esc(tr("Read my wishlists..."))}</button>` +
-    `<button class="ghost sm" data-setx="importwish">${esc(tr("Import saved wishlist pages..."))}</button>` +
-    `<button class="ghost sm" data-setx="newwish">${esc(tr("New wishlist"))}</button></div>` +
-    (wishes.length ? `<div class="grid setgrid">${wishes.map(setTile).join("")}</div>`
-      : `<p class="none">${esc(tr("Your wishlists from Booth (your loved items), Gumroad and Payhip, with what each product costs. Read them from the stores you're signed in to, or import wishlist pages you saved from your own browser. Each time they're read again, any price that changed shows what it used to be."))}</p>`));
+  return { ...base, plain: plain.map(setTileModel), added: added.map(setTileModel), search: SET_SEARCH, sort: SET_SORT,
+           wishes: featureOn("wishlists") ? wishes.map(setTileModel) : null };
 }
 // Finding more for a wishlist (issue #187): your words searched on Nexyy (a search across the stores) and on the stores'
 // own sites, in your browser; you copy a product's link from there into Add products by link. Hoard doesn't read these
@@ -5580,50 +5560,29 @@ function openOutside(url) {
 }
 // A store's search page for some words.
 const storeSearch = (key, words) => STORE_SEARCHES.find(x => x[0] === key)[2](encodeURIComponent(String(words || "").trim().slice(0, 100)));
-// A wishlist's search box, to find more on each store.
-function wishFindHTML() {
-  return `<div class="wish-find"><input type="search" data-wishfind maxlength="100" placeholder="${esc(tr("Find more to add"))}" ` +
-      `aria-label="${esc(tr("Words to search the stores for"))}" autocomplete="off">` +
-      STORE_SEARCHES.map(([k, name]) => `<a class="ghost sm" data-findon="${k}" href="${esc(safeUrl(storeSearch(k, "")))}" target="_blank" ` +
-        `rel="noopener noreferrer" translate="no">${esc(name)}</a>`).join("") + `</div>` +
-    `<p class="hint">${esc(tr("Searches in your browser. Copy the link of a product you want there, then add it here with Add products by link."))}</p>` +
-    `<p class="hint">Or send a product's page here from your browser with the Send to Hoard bookmark. ` +
-    `<a class="bookmarklet" href="https://hoard.furryup.link/send-to-hoard.html" target="_blank" rel="noopener noreferrer">Get it from its page</a>, ` +
-    `or <button class="linkish" data-setx="copysender">copy it</button> and make a bookmark with it as the address.</p>`;
-}
-// An open set's heading: where you are, its counts and its buttons.
-function setHead(s) {
+// A wishlist's search box's sites, to find more on each store: [{key, name, href}].
+const wishFindModel = () => STORE_SEARCHES.map(([key, name]) => ({ key, name, href: safeUrl(storeSearch(key, "")) }));
+// An open set's heading: where you are, its counts and its buttons (ui/SetHead.svelte).
+function setHeadModel(s) {
   const c = setCounts(s), saved = !!(s.note || s.photos.length || (s.dependencies || []).length), editing = !!(SETEDIT && SETEDIT.id === s.id);
   const open = editing || (setExtraOpen ?? saved);   // (issue #272: folded away while there's nothing in it)
   setExtraDrawnOpen = open;
   // the rest of what's done with it, gathered together and quieter than Share (issue #272)
   const quiet = [
-    isWish(s) && `<button class="linkish" data-setx="addlinks">${esc(tr("Add products by link..."))}</button>`,   // (a set: from your library, #208)
-    setDownloaded(s).length && featureOn("projects") && `<button class="linkish" data-setx="project">${esc(tr("New project with this set..."))}</button>`,
-    c.owned && `<button class="linkish" data-setx="download">${esc(tr(c.owned === 1 ? "Download the 1 not yet downloaded" : "Download the {0} not yet downloaded", c.owned))}</button>`,
-    `<button class="linkish" data-setx="picture">${esc(tr(s.cover ? "Change its picture..." : "Choose a picture..."))}</button>`,
-    s.cover && `<button class="linkish" data-setx="unpicture">${esc(tr("Take the picture off"))}</button>`,
-    `<button class="linkish" data-setx="exportjson">${esc(tr("Export JSON"))}</button>`,
-    `<button class="linkish" data-setx="addplaceholder">${esc(tr("Add placeholder..."))}</button>`,
-    `<button class="linkish" data-setx="rename">${esc(tr("Rename"))}</button>`,
-    `<button class="linkish danger" data-setx="delete">${esc(tr("Delete"))}</button>`].filter(Boolean);
-  return `<nav class="crumbs" aria-label="${esc(tr("Where you are"))}"><button class="linkish" data-setx="back">${esc(tr("Sets and Wishlists"))}</button>` +
-      `<span aria-hidden="true">›</span><span translate="no">${esc(s.name)}</span></nav>` +
-    `<div class="sethead${s.adult ? " adult" : ""}"><span class="art">${setArt(s)}${s.adult ? ADULT_MARK : ""}</span><div class="sethead-text">` +
-      `<h2 translate="no">${esc(s.name)}</h2><p class="muted">${esc(c.text)}</p>` +
-      (linkLeft(s) ? `<p class="muted set-linkleft">${LINK_ICON} ${esc(linkLeft(s).text)}</p>` : "") +
-      (s.adult ? `<p class="muted set-adult"><span class="adult-chip" translate="no">18+</span> ${esc(tr(isWish(s)
-        ? "Adult: it has products for adults in it." : "Adult: it has products for adults in it. Shared, it asks its viewer's age first."))}</p>` : "") +
-      (isWish(s) && s.source ? `<p class="muted">${esc(tr("Your wishlist from {0} ({1}), read {2}.", STORE_NAMES[s.source.store] || s.source.store, s.source.list, s.read ? ago(s.read) : "?"))} ` +
-        `<button class="linkish" data-setx="reread" data-store="${esc(s.source.store)}">${esc(tr("Read it again"))}</button> · ` +
-        `<button class="linkish" data-setx="quickwish" data-store="${esc(s.source.store)}" data-list="${esc(s.source.list)}">${esc(tr("Quick refresh"))}</button></p>` : "") +
-      `<div class="set-main"><button class="primary" data-setx="share" title="${esc(tr(SHARE_HOW))}">${esc(tr("Share..."))}</button>` +
-        `<label class="check set-tagsshow"><input type="checkbox" data-settags${UI.set_tags ? " checked" : ""}> ${esc(tr("Show product tags"))}</label></div>` +
-      `<div class="set-quiet" role="group" aria-label="${esc(tr(isWish(s) ? "More for this wishlist" : "More for this set"))}">${quiet.join("")}</div>` +
-    `</div></div>` +
-    `<details class="setextra card"${open ? " open" : ""}><summary>${esc(tr("Note and photos"))}` +
-      (saved ? "" : `<span class="setextra-none">${esc(tr("none yet"))}</span>`) + `</summary>${setExtraHTML(s)}</details>` +
-    (isWish(s) ? `<section class="set-tools card" aria-label="${esc(tr("Find more, and narrow the list"))}">${wishFindHTML()}${wishBar(s)}</section>` : "");
+    isWish(s) && ["addlinks", "Add products by link..."],   // (a set: from your library, #208)
+    setDownloaded(s).length && featureOn("projects") && ["project", "New project with this set..."],
+    c.owned && ["download", tr(c.owned === 1 ? "Download the 1 not yet downloaded" : "Download the {0} not yet downloaded", c.owned)],
+    ["picture", s.cover ? "Change its picture..." : "Choose a picture..."],
+    s.cover && ["unpicture", "Take the picture off"],
+    ["exportjson", "Export JSON"], ["addplaceholder", "Add placeholder..."], ["rename", "Rename"], ["delete", "Delete"]]
+    .filter(Boolean).map(([act, label]) => ({ act, label: tr(label), cls: act === "delete" ? "linkish danger" : "linkish" }));
+  const left = linkLeft(s);
+  return { name: s.name, adult: !!s.adult, art: setArtModel(s), text: c.text, linkText: left ? left.text : "",
+    adultText: s.adult ? tr(isWish(s) ? "Adult: it has products for adults in it." : "Adult: it has products for adults in it. Shared, it asks its viewer's age first.") : "",
+    source: isWish(s) && s.source ? { store: s.source.store, list: s.source.list,
+      text: tr("Your wishlist from {0} ({1}), read {2}.", STORE_NAMES[s.source.store] || s.source.store, s.source.list, s.read ? ago(s.read) : "?") } : null,
+    shareHow: tr(SHARE_HOW), tags: !!UI.set_tags, quiet, quietLabel: tr(isWish(s) ? "More for this wishlist" : "More for this set"),
+    open, saved, extra: setExtraModel(s), find: isWish(s) ? wishFindModel() : null, bar: isWish(s) ? wishBarModel(s) : null };
 }
 // What's typed in a wishlist's tools, put back once they're drawn again: they're drawn without it, so that typing in
 // them never makes the page draw them again.
@@ -5641,27 +5600,15 @@ function wishToolsNow() {
    the note's box and the photos' × with Save and Cancel; nothing's sent until Save. With none saved yet, it's open
    to begin with. */
 let SETEDIT = null;   // {id, note, photos}: the set being edited, as it's being changed
-// A set's note and photos: as they're shared, with Edit; or being changed, with Save and Cancel.
-function setExtraHTML(s) {
-  const editing = SETEDIT && SETEDIT.id === s.id, saved = !!(s.note || s.photos.length || (s.dependencies || []).length);
+// A set's note and photos: as they're shared, with Edit; or being changed, with Save and Cancel (ui/SetExtra.svelte).
+function setExtraModel(s) {
+  const editing = !!(SETEDIT && SETEDIT.id === s.id), saved = !!(s.note || s.photos.length || (s.dependencies || []).length);
   const photos = editing ? SETEDIT.photos : s.photos;
+  if (saved && !editing) return { saved, note: s.note || "", deps: s.dependencies || [], shown: photos.length ? setPhotosModel(s) : null };
   // The photos' links (each with its × while they're being changed).
-  const links = (list, out) => list.length ? `<ul class="setphotos">${list.map((u, n) => `<li><a href="${esc(safeUrl(u))}" target="_blank" rel="noopener noreferrer" translate="no">` +
-    `${esc(new URL(u).hostname)}/…${esc(u.slice(-12))}</a>` +
-    (out ? `<button class="untag" data-setx="unphoto" data-n="${n}" aria-label="${esc(tr("Take this photo out"))}">×</button>` : "") + `</li>`).join("")}</ul>` : "";
-  if (saved && !editing) {
-    return ((s.dependencies || []).length ? `<div class="setdeps"><h4>${esc(tr("Set dependencies"))}</h4><ul>${s.dependencies.map(d => `<li translate="no">${esc(d)}</li>`).join("")}</ul></div>` : "") + (s.note ? `<p class="setnote-full" translate="no">${esc(s.note)}</p>` : `<p class="none">${esc(tr("No note."))}</p>`) +
-      (photos.length ? setPhotosHTML(s) : `<p class="none">${esc(tr("No photos."))}</p>`) +
-      `<div class="row"><button class="ghost sm" data-setx="edit">${esc(tr("Edit"))}</button></div>`;
-  }
-  return `<textarea data-setnote maxlength="1000" rows="2" placeholder="${esc(tr("What it's for, or how to put it together. It's shared with the set."))}" ` +
-      `aria-label="${esc(tr("Note for {0}", s.name))}">${esc(editing ? SETEDIT.note : s.note || "")}</textarea>` +
-    `<label>${esc(tr("Set dependencies"))}<textarea data-setdeps maxlength="4000" rows="3" placeholder="${esc(tr("One requirement per line, for the whole set."))}">${esc(editing ? SETEDIT.dependencies : (s.dependencies || []).join("\n"))}</textarea></label>` +
-    links(photos, true) +
-    `<p class="hint">${esc(tr("Photos to show off the set: links from Imgur, Gyazo, X, Bluesky, Reddit, Postimages, ImgBB, Discord, or a store's own pictures."))}</p>` +
-    `<div class="row"><button class="ghost sm" data-setx="photo">Add a photo link...</button></div>` +
-    `<div class="row"><button class="primary sm" data-setx="save">${esc(tr("Save"))}</button>` +
-    (saved ? `<button class="ghost sm" data-setx="cancel">${esc(tr("Cancel"))}</button>` : "") + `</div>`;
+  return { editing, saved, name: s.name, note: editing ? SETEDIT.note : s.note || "",
+    depsText: editing ? SETEDIT.dependencies : (s.dependencies || []).join("\n"),
+    links: photos.map(u => ({ href: safeUrl(u), text: `${new URL(u).hostname}/…${u.slice(-12)}` })) };
 }
 /* What's in a set's photos (issue #346): each photo with a numbered mark where each of its products is, and the same
    numbers in a list beside it, each with the product's picture and name. A mark opens the product (its details, where
@@ -5688,27 +5635,21 @@ function photoMarkHTML(m, tag = "a", extra = "") {
 const PHOTOS_SHOWN = new Set();
 const PHOTOS_BIG = new Set();   // the photos shown larger ("<set id> <photo>"), kept when the page is drawn again (#404)
 // A set's photos, each with what's marked on it and a numbered list of those, and Mark products on it...
-function setPhotosHTML(s) {
+// (ui/SetPhotos.svelte).
+function setPhotosModel(s) {
   if (s.from_link && !PHOTOS_SHOWN.has(s.id)) {
     const sites = [...new Set(s.photos.map(u => { try { return new URL(u).hostname; } catch (e) { return ""; } }).filter(Boolean))];
-    return `<div class="setphotos-held"><p class="hint">${esc(tr("This set came from someone else's link. Its photos are on {0}, and Hoard fetches them from there only when you choose to see them.", sites.join(", ")))}</p>` +
-      `<div class="row"><button class="ghost sm" data-setx="showphotos">${esc(tr(s.photos.length === 1 ? "Show the photo" : "Show the photos"))}</button></div></div>`;
+    return { held: { text: tr("This set came from someone else's link. Its photos are on {0}, and Hoard fetches them from there only when you choose to see them.", sites.join(", ")),
+                     button: tr(s.photos.length === 1 ? "Show the photo" : "Show the photos") } };
   }
-  return `<div class="setphotos-shown">` + s.photos.map((u, n) => {
-    const marks = photoMarks(s, u);
-    const big = PHOTOS_BIG.has(`${s.id} ${n}`);
-    return `<figure class="setphoto${big ? " big" : ""}"><div class="setphoto-pic"><img src="${esc(photoSrc(s, n))}" alt="${esc(tr("Photo {0} of {1}", n + 1, s.photos.length))}" loading="lazy">` +
-        marks.map(m => photoMarkHTML(m)).join("") + `</div><figcaption>` +
-      (marks.length ? `<ol class="pmarks">` + marks.map(m => `<li><span class="pnum" aria-hidden="true">${m.n}</span>` +
-        (m.row.pic ? `<img src="${esc(keyed(m.row.pic))}" alt="" loading="lazy">` : `<span class="pnopic"></span>`) +
-        `<span class="pname"><b translate="no">${esc(m.row.name)}</b><small>${esc(STORE_NAMES[m.row.store] || m.row.store)}</small></span>` +
-        (m.row.url ? `<a class="linkish" href="${esc(safeUrl(m.row.url))}" target="_blank" rel="noopener noreferrer" data-pmark="${esc(m.row.key)}">${esc(tr("Open"))}</a>` : "") +
-        `</li>`).join("") + `</ol>` : `<p class="none">${esc(tr("Nothing marked on it yet."))}</p>`) +
-      `<div class="row"><button class="ghost sm" data-setx="markphoto" data-n="${n}">${esc(tr(marks.length ? "Change what's marked..." : "Mark products on it..."))}</button>` +
-      `<button class="ghost sm" data-setx="photobig" data-n="${n}">${esc(tr(big ? "Show smaller" : "Show larger"))}</button>` +
-      `<a class="linkish" href="${esc(safeUrl(u))}" target="_blank" rel="noopener noreferrer" translate="no">${esc(new URL(u).hostname)}</a></div>` +
-      `</figcaption></figure>`;
-  }).join("") + `</div>`;
+  return { photos: s.photos.map((u, n) => {
+    const marks = photoMarks(s, u), big = PHOTOS_BIG.has(`${s.id} ${n}`);
+    return { n, src: photoSrc(s, n), alt: tr("Photo {0} of {1}", n + 1, s.photos.length), big, href: safeUrl(u), host: new URL(u).hostname,
+      markLabel: tr(marks.length ? "Change what's marked..." : "Mark products on it..."), bigLabel: tr(big ? "Show smaller" : "Show larger"),
+      marks: marks.map(m => ({ n: m.n, key: m.row.key, where: `left:${m.x / 10}%;top:${m.y / 10}%`, name: m.row.name,
+        label: tr("{0}: {1}, on {2}", m.n, m.row.name, STORE_NAMES[m.row.store] || m.row.store), store: STORE_NAMES[m.row.store] || m.row.store,
+        href: m.row.url ? safeUrl(m.row.url) : "", pic: m.row.pic ? keyed(m.row.pic) : "" })) };
+  }) };
 }
 // A mark (or its line in the list) opens its product's details, where this page has its tile; else its link opens.
 document.addEventListener("click", e => {
@@ -5794,19 +5735,17 @@ const setEditStart = s => { if (!SETEDIT || SETEDIT.id !== s.id) SETEDIT = { id:
 document.addEventListener("input", e => { if (e.target.matches("#setView [data-setdeps]") && SETEDIT) SETEDIT.dependencies = e.target.value; });
 document.addEventListener("input", e => { if (e.target.matches("#setView [data-setnote]") && SETEDIT) SETEDIT.note = e.target.value; });
 // The set's products this page has no tile for: in the Library, ones not yours yet (and your own, which are in
-// Downloads); in Downloads, ones not downloaded. Each says where it is, or where to buy it.
-function setMoreHTML(s) {
-  if (isWish(s)) return `<div id="wishGroups">${wishGroups(s)}</div>`;   // (its tools: above, with its head)
+// Downloads); in Downloads, ones not downloaded. Each says where it is, or where to buy it (ui/SetMore.svelte).
+function setMoreModel(s) {
+  if (isWish(s)) return { wish: true, groups: wishGroupsModel(s) };   // (its tools: above, with its head)
   const here = new Set(T.all().map(a => a.tag_key)), words = norm(state.q).split(/\s+/).filter(Boolean);
   const rest = s.items.filter(i => !here.has(i.key) && words.every(w => norm([i.name, i.creator, i.store].join(" ")).includes(w)));
   const groups = [[tr("In your library, not downloaded"), rest.filter(i => i.owned)], [tr("Not yours yet"), dealsFirst(rest.filter(i => !i.owned && !i.local))],
                   [tr("Your own packages (Local)"), rest.filter(i => !i.owned && i.local && !i.placeholder)],
                   [tr("Placeholders"), rest.filter(i => i.placeholder)]];
   readSetPrices(s);   // (issue #384: the prices of what isn't yours yet, read in the background)
-  return groups.filter(([, list]) => list.length).map(([title, list]) =>
-    `<h3 class="setmore-h">${esc(title)} <span class="n">${list.length.toLocaleString()}</span></h3>` +
-    (list === groups[1][1] ? priceTotal(list, words.length > 0) : "") +
-    `<div class="grid">${list.map(i => setExtraTile(s, i)).join("")}</div>`).join("");
+  return { groups: groups.filter(([, list]) => list.length).map(([title, list]) => ({ title,
+    total: list === groups[1][1] ? priceTotalModel(list, words.length > 0) : null, items: list.map(i => setItemModel(s, i)) })) };
 }
 // A wishlist open: its products in two groups that fold away, what isn't yours yet and what is, in the page's sort,
 // narrowed by the filters beside it (its suggested tags, words its products' names share, your tags on the ones you
@@ -5864,22 +5803,18 @@ function wishFits(i, words, skip) {
   if (!i.price || i.price.currency !== WISH.cur) return false;   // (a range is in one currency: others aren't in it)
   return !(i.price.amount < lo) && !(i.price.amount > hi);
 }
-// A wishlist's price filter: a currency, and the lowest and highest price.
-function wishBar(s) {
+// A wishlist's price filter: a currency to convert to, and the lowest and highest price (in SetHead.svelte); null for none.
+function wishBarModel(s) {
   if (WISH.set !== s.id) Object.assign(WISH, { set: s.id, cur: "", min: "", max: "", find: "" });
-  if (!featureOn("prices")) return "";
+  if (!featureOn("prices")) return null;
   const curs = wishCurrencies(s);
   if (!curs.includes(WISH.cur)) WISH.cur = curs[0] || "";
-  // A price field.
-  const num = (k, hint, label) => `<input type="number" min="0" step="any" inputmode="decimal" data-wish="${k}" placeholder="${esc(hint)}" aria-label="${esc(label)}">`;
-  const conversion = `<label class="wish-price"><span class="wish-l">${esc(tr("Convert prices to"))}</span><select data-wishconvert><option value="">${esc(tr("Original prices"))}</option>${[...new Set(["USD","EUR","GBP","JPY","KRW","CAD","AUD","CHF","CNY",...curs.filter(c => /^[A-Z]{3}$/.test(c))])].map(c => `<option value="${c}"${WISH_FX.target === c ? " selected" : ""}>${c}</option>`).join("")}</select></label>`;
-  const said = (WISH_FX.error ? `<p class="hint" role="status">${esc(WISH_FX.error)}</p>` : WISH_FX.target && WISH_FX.data ? `<p class="hint">${esc(tr("Estimated with Frankfurter's reference rates from {0}. The price and fees at checkout may differ.", WISH_FX.data.date))}${WISH_FX.data.stale ? " " + esc(tr("Using older saved rates.")) : ""}</p>` : "");
-  return !curs.length ? "" : `<div class="wishbar">` + conversion +
-    (`<div class="wish-price" role="group" aria-label="${esc(tr("Price range"))}"><span class="wish-l">${esc(tr("Price"))}</span>` +
-      num("min", tr("From"), tr("Lowest price")) + `<span aria-hidden="true">–</span>` + num("max", tr("To"), tr("Highest price")) +
-      (curs.length > 1 ? `<select data-wish="cur" aria-label="${esc(tr("Currency"))}">${curs.map(c => `<option value="${esc(c)}"${c === WISH.cur ? " selected" : ""} translate="no">${esc(c)}</option>`).join("")}</select>`
-        : `<span translate="no">${esc(curs[0])}</span>`) +
-      `<button class="linkish" data-setx="wclear" hidden>${esc(tr("Clear"))}</button></div>`) + `</div>` + said;
+  if (!curs.length) return null;
+  return { curs, cur: WISH.cur, target: WISH_FX.target,
+    codes: [...new Set(["USD", "EUR", "GBP", "JPY", "KRW", "CAD", "AUD", "CHF", "CNY", ...curs.filter(c => /^[A-Z]{3}$/.test(c))])],
+    error: WISH_FX.error || "",
+    said: WISH_FX.target && WISH_FX.data ? tr("Estimated with Frankfurter's reference rates from {0}. The price and fees at checkout may differ.", WISH_FX.data.date) +
+      (WISH_FX.data.stale ? " " + tr("Using older saved rates.") : "") : "" };
 }
 // An amount of money in a currency, as this page's language writes it ("¥12,300", "$45.50", "$12"); a code Intl doesn't
 // know is written after the number.
@@ -5890,11 +5825,12 @@ function money(amount, currency) {
 }
 // Issue #381: what products not yours yet cost in all: per currency (or, with Convert prices to, one estimate in
 // that currency), and how many have no price. shown: whether a filter or search narrows them ("of those shown").
-function priceTotal(list, shown) {
-  if (!featureOn("prices")) return "";
+// {label, text, none}, or null.
+function priceTotalModel(list, shown) {
+  if (!featureOn("prices")) return null;
   const priced = list.filter(i => i.price && typeof i.price.amount === "number" && i.price.currency);
   const none = list.length - priced.length;
-  if (!priced.length) return "";
+  if (!priced.length) return null;
   const conv = priced.map(i => convertedPrice(i.price));
   let text;
   if (WISH_FX.target && conv.every(a => a != null)) text = "≈ " + money(conv.reduce((a, b) => a + b, 0), WISH_FX.target);
@@ -5903,8 +5839,7 @@ function priceTotal(list, shown) {
     for (const i of priced) by.set(i.price.currency, (by.get(i.price.currency) || 0) + i.price.amount);
     text = [...by].sort((a, b) => b[1] - a[1]).map(([c, a]) => money(a, c)).join(" + ");
   }
-  return `<p class="price-total"><span>${esc(shown ? tr("Total of those shown") : tr("Total"))}</span> <strong translate="no">${esc(text)}</strong>` +
-    (none ? ` <span class="hint">${esc(tr(none === 1 ? "1 without a price" : "{0} without a price", none))}</span>` : "") + `</p>`;
+  return { label: shown ? tr("Total of those shown") : tr("Total"), text, none: none ? tr(none === 1 ? "1 without a price" : "{0} without a price", none) : "" };
 }
 const PRICES_ASKED = new Set();   // (the sets whose prices this page has asked for)
 // Issue #384: a set's products not yours yet, priced from each one's public page (once a day at most, in the
@@ -5923,26 +5858,22 @@ async function readSetPrices(s) {
     if (now.priced !== s.priced) { await loadSets(); return; }
   }
 }
-// A wishlist's products in groups: to buy, owned and downloaded, each folded open or closed.
-function wishGroups(s) {
+// A wishlist's products in groups: to buy, and yours already, each folded open or closed (SetMore.svelte's groups).
+function wishGroupsModel(s) {
   const shown = wishShown(s);
   if (WISH_SORTS[state.sort]) shown.sort(WISH_SORTS[state.sort]);
+  const narrowed = !!(WISH.min || WISH.max || norm(state.q).trim() || state.creator || state.tags.size);
   // One of a wishlist's groups.
-  const group = (id, title, list) => {
-    const open = (UI.sections || {})[`wish-${id}`] !== false;
-    const narrowed = !!(WISH.min || WISH.max || norm(state.q).trim() || state.creator || state.tags.size);
-    return `<details class="wishgroup" data-fold="wish-${id}"${open ? " open" : ""}><summary>${esc(title)} <span class="n">${list.length.toLocaleString()}</span></summary>` +
-      (id === "buy" ? priceTotal(list, narrowed) : "") +
-      (list.length ? `<div class="grid">${list.map(i => setExtraTile(s, i)).join("")}</div>` : `<p class="none">${esc(tr("Nothing here matches."))}</p>`) + `</details>`;
-  };
-  return group("buy", tr("Not yours yet"), dealsFirst(shown.filter(i => !i.owned && !i.local))) +   // (new deals first: #472)
-    group("yours", tr("Yours already"), shown.filter(i => i.owned || i.local));
+  const group = (id, title, list) => ({ id, title, open: (UI.sections || {})[`wish-${id}`] !== false,
+    total: id === "buy" ? priceTotalModel(list, narrowed) : null, items: list.map(i => setItemModel(s, i)) });
+  return [group("buy", tr("Not yours yet"), dealsFirst(shown.filter(i => !i.owned && !i.local))),   // (new deals first: #472)
+          group("yours", tr("Yours already"), shown.filter(i => i.owned || i.local))];
 }
 function wishChanged() {   // the price range changed: the groups and filters again (the bar stays as it is, so typing
   const s = openWish(), box = $("#wishGroups");   // isn't interrupted)
   if (!s || !box) return;
-  box.innerHTML = wishGroups(s);
-  setMoreShown = null;   // (drawn again whole next time, or emptied: "" is what the list of sets has there)
+  HoardUI.sets.more($("#setMore"), setMoreModel(s), tr);
+  setMoreShown = null;   // (drawn again whole next time, or emptied)
   T.facets();
   const clear = $('#setView [data-setx="wclear"]');
   if (clear) clear.hidden = !(WISH.min || WISH.max);
@@ -5955,26 +5886,21 @@ const outsideUrl = u => {
   return x.protocol === "https:" && !x.username && !x.password && (!x.port || x.port === "443") && x.hostname.includes(".") &&
     !/^[\d.]+$/.test(x.hostname) && !x.hostname.startsWith("[") ? s : "";
 };
-const BIN_ICON = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
-  '<path d="M2.5 4.5h11M6.5 4.5V3h3v1.5M4 4.5l.7 8.6a1 1 0 0 0 1 .9h4.6a1 1 0 0 0 1-.9l.7-8.6"/></svg>';
 // Issue #469: a product's tags on its tile in an open set, with Show product tags on: yours, then its creator's (a
 // product you don't have: the creator's tags the set remembered, or was shared with). null otherwise.
 function setTags(a) {
   if (!UI.set_tags || !inSets() || !state.set) return null;
   return [...new Set([...(a.tags || []), ...(a.store_tags || [])])];
 }
-const TARGET_ICON = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">' +
-  '<circle cx="8" cy="8" r="5.5"/><circle cx="8" cy="8" r="2.2"/></svg>';
 // Issue #457: a wishlist product's Target button: the target price you set on it (met when it costs that or less now),
 // or Target, to set one. Only for one with a price, not yours yet, while Prices is on.
-function targetButton(s, i) {
-  if (!isWish(s) || i.owned || i.local || !i.price || !featureOn("prices")) return "";
+function targetModel(s, i) {   // ({cls, key, title, label, text}, or null: ui/SetItem.svelte draws it)
+  if (!isWish(s) || i.owned || i.local || !i.price || !featureOn("prices")) return null;
   const t = i.target, met = t && t.currency === i.price.currency && i.price.amount <= t.amount;
   const said = t ? (t.currency ? money(t.amount, t.currency) : t.amount.toLocaleString()) : "";
-  return `<button class="ext-target${t ? " set" : ""}${met ? " met" : ""}" data-setx="target" data-key="${esc(i.key)}" ` +
-    `title="${esc(t ? tr("Target price: {0}", said) : tr("Set a target price, and hear when it's that or less"))}" ` +
-    `aria-label="${esc(t ? tr("Target price for {0}: {1}", i.name, said) : tr("Set a target price for {0}", i.name))}">` +
-    `${TARGET_ICON}<span translate="no">${esc(t ? said : tr("Target"))}</span></button>`;
+  return { cls: `ext-target${t ? " set" : ""}${met ? " met" : ""}`, key: i.key, text: t ? said : tr("Target"),
+           title: t ? tr("Target price: {0}", said) : tr("Set a target price, and hear when it's that or less"),
+           label: t ? tr("Target price for {0}: {1}", i.name, said) : tr("Set a target price for {0}", i.name) };
 }
 // A price as typed (issue #457's target price): "1,500" and "1.500" are thousands, "20,13" and "20.13" a price with
 // cents; NaN when it isn't one.
@@ -5985,43 +5911,41 @@ function typedPrice(text) {
   else t = t.replace(/[.,]/g, "");
   return t ? Number(t) : NaN;
 }
-// A product in a set or wishlist: its store, whether you own it, and where to buy it when you don't.
-function setExtraTile(s, i) {
+// A product in a set or wishlist: its store, whether you own it, and where to buy it when you don't (ui/SetItem.svelte).
+function setItemModel(s, i) {
   const away = !i.owned && !i.local && !storeUrl(i.store, i.url) ? outsideUrl(i.elsewhere) : "";
   const store = i.placeholder ? tr("Placeholder asset") : away ? new URL(away).hostname.replace(/^www\./, "") : STORE_NAMES[i.store] || (i.local ? "Local" : i.store);
   const buy = !i.owned && !i.local ? storeUrl(i.store, i.url) || away : "";
   const href = i.download != null ? `/downloads#open=${+i.download}`   // (Hoard's own pages, or the store's, checked)
     : i.owned && i.lib ? `/#store=Sets&set=${encodeURIComponent(s.id)}&open=${encodeURIComponent(i.lib)}` : buy;
-  const what = i.placeholder ? "" : i.download != null ? tr("Downloaded") : i.owned ? tr("In your library") : i.local ? tr("Not in Local now") : buy ? tr("Buy on {0}", store) : tr("No store link");
-  const price = !i.owned && !i.local ? priceHTML(i) : "";
-  const tags = setTags({ store_tags: i.tags });
-  const inner = `<span class="art">${i.pic ? setPic(i.pic) : setPlaceholder(i.name, i.creator)}${i.placeholder ? "" : notch(i.store || "local", [])}${i.adult ? ADULT_MARK : ""}</span>` +
-    `<span class="nm-t" translate="no">${esc(i.name)}</span><span class="cr" translate="no">${esc(i.creator ? tr("by {0}", i.creator) + " · " : "")}${esc(store)}</span>` +
-    (tags && tags.length ? `<span class="tile-tags" translate="no">${tags.map(t => `<span>${esc(t)}</span>`).join("")}</span>` : "");
-  return `<div class="slot ext${buy ? " wanted" : ""}${i.placeholder ? " planned" : ""}${i.adult ? " adult" : ""}">` +
-    (href === buy && buy ? `<a class="ext-main" href="${esc(safeUrl(buy))}" target="_blank" rel="noopener noreferrer">${inner}</a>`
-      : href ? `<a class="ext-main" href="${esc(safeUrl(new URL(href, location.href).href))}">${inner}</a>` : `<span class="ext-main">${inner}</span>`) +
-    (i.placeholder ? `<span class="ext-ph"><select data-placeholdertarget aria-label="${esc(tr("Replace with a product in this set"))}"><option value="">${esc(tr("Choose a product"))}</option>${s.items.filter(x => !x.placeholder).map(x => `<option value="${esc(x.key)}">${esc(x.name)}</option>`).join("")}</select><button class="ghost sm" data-setx="resolveplaceholder" data-key="${esc(i.key)}">${esc(tr("Replace placeholder"))}</button></span>` : "") +
-    (price ? `<span class="ext-price">${price}${targetButton(s, i)}</span>` : "") +
-    `<span class="ext-row"><span class="ext-what">${esc(what)}${href === buy && buy ? `<span class="visually-hidden"> ${esc(tr("(opens in your browser)"))}</span>` : ""}</span>` +
-    `<button class="ext-out" data-setx="out" data-key="${esc(i.key)}" title="${esc(tr(isWish(s) ? "Take it off this wishlist" : "Take it out of the set"))}" ` +
-      `aria-label="${esc(tr(isWish(s) ? "Take {0} off this wishlist" : "Take {0} out of the set", i.name))}">${BIN_ICON}<span>${esc(tr("Remove"))}</span></button></span></div>`;
+  const tags = setTags({ store_tags: i.tags }), price = !i.owned && !i.local ? priceModel(i) : null;
+  return { cls: `slot ext${buy ? " wanted" : ""}${i.placeholder ? " planned" : ""}${i.adult ? " adult" : ""}`,
+    art: i.pic ? { src: keyed(i.pic) } : { ph: phModel(i.name, i.creator) }, notch: i.placeholder ? null : notchModel(i.store || "local", []),
+    adult: !!i.adult, name: i.name, by: i.creator ? tr("by {0}", i.creator) + " · " : "", store, tags: tags && tags.length ? tags : null,
+    href: !href ? "" : href === buy ? safeUrl(buy) : safeUrl(new URL(href, location.href).href), buy: !!buy && href === buy,
+    placeholder: i.placeholder ? { key: i.key, options: s.items.filter(x => !x.placeholder).map(x => ({ key: x.key, name: x.name })) } : null,
+    price, target: price ? targetModel(s, i) : null,
+    what: i.placeholder ? "" : i.download != null ? tr("Downloaded") : i.owned ? tr("In your library") : i.local ? tr("Not in Local now") : buy ? tr("Buy on {0}", store) : tr("No store link"),
+    out: { key: i.key, title: tr(isWish(s) ? "Take it off this wishlist" : "Take it out of the set"),
+           label: tr(isWish(s) ? "Take {0} off this wishlist" : "Take {0} out of the set", i.name) } };
 }
-// Drawn with the page (render): the set tiles, or the open set's head and the rest of its products. Each part is put
-// in again only when it changes, so a note being written isn't lost when the page is drawn again.
+// Drawn with the page (render): the set tiles, or the open set's head and the rest of its products (HoardUI.sets).
+// Each part is put in again only when its model changes, so a note being written isn't lost when the page is drawn
+// again.
 function drawSets() {
   const view = $("#setView"), more = $("#setMore"), on = inSets();
   view.hidden = more.hidden = !on;
-  let head = "", rest = "";
+  let head = null, rest = null;
   if (on) {
     if (!SETS || SETS.for !== DATA) loadSets();   // (once each time the page reads everything)
     const s = SETS && state.set ? SETS.sets.find(x => x.id === state.set) : null;
     if (SETS && SETS.for === DATA && state.set && !s && !SETS.error) { state.set = ""; T.render(); return; }   // (deleted)
-    head = !SETS || (state.set && !s) ? `<p class="none">${esc(tr("Reading your sets..."))}</p>` : s ? setHead(s) : setsRoot();
-    rest = s ? setMoreHTML(s) : "";
+    head = !SETS || (state.set && !s) ? ["reading", {}] : s ? ["head", setHeadModel(s)] : ["root", setsRootModel()];
+    rest = s ? setMoreModel(s) : null;
   }
-  if (head !== setViewShown) { view.innerHTML = head; setViewShown = head; wishToolsNow(); }
-  if (rest !== setMoreShown) { more.innerHTML = rest; setMoreShown = rest; }
+  const headNow = JSON.stringify(head), restNow = JSON.stringify(rest);
+  if (headNow !== setViewShown) { HoardUI.sets.view(view, head && head[0], head && head[1], tr); setViewShown = headNow; wishToolsNow(); }
+  if (restNow !== setMoreShown) { HoardUI.sets.more(more, rest, tr); setMoreShown = restNow; }
   showSpots();   // (what's new on a set's page, after an update: issue #244)
 }
 // How many sets you have, in words.
