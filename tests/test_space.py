@@ -203,7 +203,8 @@ const sel = { ids: new Set() }, location = { hash: "" }, tr = (k, ...v) => k.rep
 const esc = s => String(s), sizeText = n => n + " B", ago = () => "", dupeGroups = () => [], dupeIds = () => new Set();
 const takesSpace = () => true, isLocal = () => false, dupesPanel = () => "", featureOn = () => true;
 const setSearch = () => {}, closeDetail = () => {}, render = () => {}, loadSpace = () => {}, setAddress = p => { address = p.toString(); };
-const el = { innerHTML: "" }, $ = () => el;
+const el = { innerHTML: "", drawn: null }, $ = () => el;
+const HoardUI = { lists: { show: (box, part, m) => { box.drawn = m; } } };   // (what's drawn: the model ui/lists.js is given)
 const shownSort = () => typeof sortShown === "function" ? sortShown() : state.sort;
 """
         script = stand_ins + "\n".join(parts) + "\n" + (shown.group(0) if shown else "") + "\n(async () => {\n" + script + "\n})();"
@@ -233,9 +234,9 @@ console.log(JSON.stringify(out));
         seen = self.run_page("""
 state.view = "space"; SPACE = { of: new Map(), saving: 0, unchecked: 3, projects: 1, files: new Map() };
 const copies = glanceFreeable([]).find(f => f.key === "copies").detail;
-DATA.assets = [{ size: 1 }]; renderIntegrity(); const side = el.innerHTML;
-const bar = spaceBar();
+DATA.assets = [{ size: 1 }]; renderIntegrity(); const side = el.drawn.check ? 1 : 0;   // (the sidebar's Check now)
+const bar = spaceBar().notes.filter(n => n.check).length;   // (Disk space's own)
 SPACE.unchecked = 0; const none = glanceFreeable([]).find(f => f.key === "copies").detail;
-console.log(JSON.stringify([copies, none, (side + bar).split("Check now").length - 1]));
+console.log(JSON.stringify([copies, none, side + bar]));
 """)
         self.assertEqual(seen, ["None found so far. Some files haven't been checked yet.", "None here.", 1])
