@@ -35,12 +35,22 @@ const PARTS = { storeTabs: StoreTabs, storeRows: StoreRows, chips: Chips, creato
                 tagRows: TagRows, items: TextItems, fileKinds: FileKinds, pickRows: PickRows, split: SplitList, savedNote: SavedNote };
 const drawn = new Map();   // a box: {part, was (its model, as text), first (its first node, to tell it's still there), it}
 
+// What a focused control is, to find the same one in what's drawn again: its tag, id and data-* attributes (a chip's
+// data-type, a file's data-pick...), or null when it has none of those to tell it by.
+function mark(el) {
+  const data = [...el.attributes].filter(a => a.name.startsWith('data-')).map(a => a.name + '=' + a.value).sort();
+  return el.id || data.length ? el.tagName + '#' + el.id + '|' + data.join('|') : null;
+}
+
 // Draw a part (by its name in PARTS) in box from m, in place of what's there; m null empties it. tr: the page's.
 export function show(box, part, m, tr = s => s) {
   if (!box) return;
   const was = drawn.get(box), now = m == null ? '' : JSON.stringify(m);
   const there = was && (!was.first || was.first.parentNode === box);
   if (was && there && was.part === part && was.was === now) return;
+  // The control the keyboard was on (a chip pressed with Enter, a file ticked with Space), found again once it's
+  // drawn, so drawing again doesn't drop the keyboard back to the top of the page.
+  const had = box.contains(document.activeElement) ? mark(document.activeElement) : null;
   if (was) unmount(was.it);
   drawn.delete(box);
   box.replaceChildren();
@@ -48,4 +58,5 @@ export function show(box, part, m, tr = s => s) {
   let it = null;
   flushSync(() => { it = mount(PARTS[part], { target: box, props: { m, tr } }); });
   drawn.set(box, { part, was: now, first: box.firstChild, it });
+  if (had) [...box.querySelectorAll('[id], button, input, select, a, [tabindex]')].find(el => mark(el) === had)?.focus({ preventScroll: true });
 }
