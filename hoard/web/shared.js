@@ -5737,14 +5737,14 @@ document.addEventListener("input", e => { if (e.target.matches("#setView [data-s
 // The set's products this page has no tile for: in the Library, ones not yours yet (and your own, which are in
 // Downloads); in Downloads, ones not downloaded. Each says where it is, or where to buy it (ui/SetMore.svelte).
 function setMoreModel(s) {
-  if (isWish(s)) return { wish: true, groups: wishGroupsModel(s) };   // (its tools: above, with its head)
+  if (isWish(s)) return { id: s.id, wish: true, groups: wishGroupsModel(s) };   // (its tools: above, with its head)
   const here = new Set(T.all().map(a => a.tag_key)), words = norm(state.q).split(/\s+/).filter(Boolean);
   const rest = s.items.filter(i => !here.has(i.key) && words.every(w => norm([i.name, i.creator, i.store].join(" ")).includes(w)));
   const groups = [[tr("In your library, not downloaded"), rest.filter(i => i.owned)], [tr("Not yours yet"), dealsFirst(rest.filter(i => !i.owned && !i.local))],
                   [tr("Your own packages (Local)"), rest.filter(i => !i.owned && i.local && !i.placeholder)],
                   [tr("Placeholders"), rest.filter(i => i.placeholder)]];
   readSetPrices(s);   // (issue #384: the prices of what isn't yours yet, read in the background)
-  return { groups: groups.filter(([, list]) => list.length).map(([title, list]) => ({ title,
+  return { id: s.id, groups: groups.filter(([, list]) => list.length).map(([title, list]) => ({ title,
     total: list === groups[1][1] ? priceTotalModel(list, words.length > 0) : null, items: list.map(i => setItemModel(s, i)) })) };
 }
 // A wishlist open: its products in two groups that fold away, what isn't yours yet and what is, in the page's sort,
