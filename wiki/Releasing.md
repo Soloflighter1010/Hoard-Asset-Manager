@@ -127,9 +127,15 @@ they're the same files the release makes public.
 
 `Hoard.exe`, `hoard-server.exe` with every library beside it, and the setup are signed with **Azure Artifact
 Signing** (Microsoft's Trusted Signing), so Windows and Defender know they're Hoard's (issue #327: Defender took an
-early build, whose libraries weren't signed, for a trojan). Signing happens in the release's Windows build, only
-where it's set up: a fork, or this repository before it's set up, builds unsigned. The setup's uninstaller isn't
-signed yet.
+early build, whose libraries weren't signed, for a trojan). Signing happens only where it's set up: a fork, or this
+repository before it's set up, builds unsigned. The setup's uninstaller isn't signed yet.
+
+Building and signing are separate jobs. The builds (`build`, `build-linux` and `bundle-windows`) run every build
+tool, crate and package with no Azure sign-in, no OIDC token, no updates' key and no way to change the release, and
+pass their files on as artifacts. Only the signing jobs can sign: `sign-windows-programs` signs the server, its
+libraries and `Hoard.exe` before `bundle-windows` makes the setup from them, and `sign` signs the setup and the
+updates and adds every file to the release. Both Windows signing jobs run in the `release-signing` environment, so if
+it asks for approval, a release asks twice: once before the programs are signed and once before the setup is.
 
 Once, when setting it up (an Azure subscription with a payment method; the Basic plan is about $10 a month):
 
@@ -154,7 +160,7 @@ Once, when setting it up (an Azure subscription with a payment method; the Basic
 
    Optionally, under the environment's **Deployment branches and tags**, allow only `main` and tags `v*`.
 
-The next release is signed. Its Windows job checks each signature as Windows sees it, and fails if one isn't
+The next release is signed. Its Windows `sign` job checks each signature as Windows sees it, and fails if one isn't
 valid. Reputation with SmartScreen and Defender builds over the first few signed releases.
 
 ### Updates' key
@@ -170,15 +176,15 @@ once.
 
 `requirements.txt` (what Hoard runs on) is locked with hashes, made from `requirements.in` by the `uv pip compile`
 command at its top; `requirements-nuitka.txt` pins Nuitka, which compiles the server, by its hash. The window's Rust crates
-are locked by `shell/Cargo.lock`, and the Tauri command line by `shell/package-lock.json`. (`requirements-app.txt`,
-`requirements-mac.txt` and `requirements-flatpak.txt`, with `packaging/hoard.spec` and `packaging/hoard.iss`, built
-Hoard 5.1 and the 5.2.0 betas before beta 6.)
+are locked by `shell/Cargo.lock`, and the Tauri command line by `shell/package-lock.json`. (`requirements-app.txt`
+and `requirements-mac.txt` are what Hoard 5.1 and the 5.2.0 betas before beta 6 shipped; the files that built them,
+such as `packaging/hoard.spec` and `packaging/hoard.iss`, are in the tag `v5.2.0-beta.5`.)
 
 ### Flathub
 
 `shell/flatpak/io.github.soloflighter1010.Hoard.yml` builds the Flatpak from the release's .deb. Before Flathub
 would take it, it needs to build from source (Flathub builds offline, from pinned sources), as
-`packaging/flatpak/io.github.soloflighter1010.Hoard.yml` did for the Hoard before.
+`packaging/flatpak/io.github.soloflighter1010.Hoard.yml` did for the Hoard before (in the tag `v5.2.0-beta.5`).
 
 ## Hoard for Unity
 

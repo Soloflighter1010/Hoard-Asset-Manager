@@ -317,6 +317,18 @@ class AlertsInHoard(IsolatedTestCase):
             return r.status, data
         self.call = call
 
+    def test_without_apprise_hoard_says_what_it_is_and_how_to_get_it(self):
+        """ "Apprise isn't installed. Run Setup again" didn't say what Apprise is for, and read as Settings' own Set up
+        Hoard again, which doesn't install it. Now the test button and Settings say what it does and what to run."""
+        with mock.patch.object(alerts, "available", lambda: False):
+            status, answer = self.call("POST", "/api/apprise/test", {})
+        self.assertEqual((status, answer["error"]), (400, alerts.NOT_INSTALLED))
+        for words in ("Discord", "Setup.bat", "setup.sh"):
+            self.assertIn(words, alerts.NOT_INSTALLED)
+        page = (Path(alerts.__file__).parent / "web" / "shared.js").read_text(encoding="utf-8")
+        self.assertIn(alerts.NOT_INSTALLED, page, "Settings says the same")
+        self.assertNotIn("Run Setup again to install it", page)
+
     def test_addresses_kept_and_tested(self):
         """Issue #287: added, tested, changed and removed one at a time; the page only ever sees each one's service and
         what tells it apart, never a token."""
@@ -639,6 +651,23 @@ class Addresses(IsolatedTestCase):
         self.assertNotIn("Fox", json.dumps(private), "Counts only: no names")
         self.assertEqual(alerts.plain(many["body"]).splitlines()[1],
                          "- Fox [Ears] (https://booth.pm/en/items/1): ¥1,500 → ¥1,200 JPY, ↓ down ¥300 (20%)", "plain text")
+
+    def test_the_wiki_says_a_price_drop_names_its_product(self):
+        """A wishlist's price drop names the product unless Counts only is ticked, so the FAQ and Security and privacy
+        pages (and their translations) don't say that a notification never names one."""
+        fox = {"store": "booth", "name": "Fox", "url": "https://booth.pm/en/items/1", "was": "¥1,500", "now": "¥1,200",
+               "was_amount": 1500, "now_amount": 1200, "currency": "JPY"}
+        self.assertIn("Fox", alerts.cheaper_message(1, [fox])["title"])
+        self.assertNotIn("Fox", json.dumps(alerts.cheaper_message(1, [fox], private=True)))
+        wiki = Path(__file__).resolve().parent.parent / "wiki"
+        for page, said in (("FAQ.md", "unless you tick **Counts only**"), ("Security-and-Privacy.md", "unless you tick **Counts only**"),
+                           ("ja/よくある質問.md", "**数だけ**"), ("ja/セキュリティとプライバシー.md", "**数だけ**"),
+                           ("ko/자주-묻는-질문.md", "**개수만**"), ("ko/보안과-개인정보.md", "**개수만**")):
+            text = " ".join((wiki / page).read_text("utf-8").split())
+            self.assertIn(said, text, page)
+            for never in ("Only counts are sent, never a product's name", "What's sent says how many (3 new products, a task done), never",
+                          "送るのは件数だけ", "送る内容は件数", "보내는 건 개수뿐", "보내는 내용은 개수"):
+                self.assertNotIn(never, text, page)
 
     def test_the_digest_says_it_all_in_one(self):
         """Issue #457: the daily digest, one message: each piece's title in bold and its words, oldest first, the first

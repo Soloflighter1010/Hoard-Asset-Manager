@@ -200,15 +200,17 @@ def dl__itch_project(sess, k: dict, g: dict, name: str, creator: str, man: dl.St
         prev = next((f for f, v in rec["files"].items() if v.get("path") == fname and f != fid), None)
         is_update = old is not None or prev is not None or target.exists()
         def fetch(fid=fid, target=target, fname=fname, u=u):
-            """Download one of the project's files from itch.io, deleting it when it doesn't match itch.io's
-            checksum."""
-            got = dl.egress.download(sess, dl.itch.download_address(fid, k["id"]), target, dl.itch.sites(), desc=fname,
-                                 progress=dl.downloading(fname))
+            """Download one of the project's files from itch.io, checked against itch.io's checksum before it
+            replaces the copy you have."""
             expected = str(u.get("md5_hash") or "").lower()
-            if expected and dl.md5_of(target) != expected:
-                target.unlink(missing_ok=True)
-                raise RuntimeError("the file didn't match itch.io's checksum, so it was deleted")
-            return got
+
+            def verify(part):
+                """Refuse a finished download that doesn't match itch.io's checksum (it's deleted, and the copy you
+                have is kept)."""
+                if expected and dl.md5_of(part) != expected:
+                    raise RuntimeError("the file didn't match itch.io's checksum, so it was deleted")
+            return dl.egress.download(sess, dl.itch.download_address(fid, k["id"]), target, dl.itch.sites(), desc=fname,
+                                      progress=dl.downloading(fname), verify=verify)
         try:
             size = dl.with_retries(report, fname, fetch)
         except dl.NotLoggedIn:

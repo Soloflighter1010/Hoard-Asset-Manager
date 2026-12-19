@@ -1,5 +1,80 @@
 # Changelog
 
+## 6.0.0-beta.2
+
+Hoard 6.0 beta 2 fixes what a stress test with a real 1,000-product library and a hunt for bugs in beta 1 found. It's
+a beta like beta 1: only for those who chose **Get beta updates**, so if anything looks or acts differently from
+5.3.4, please report it.
+
+- **Long sets and wishlists open faster** (#617). Their tiles are drawn as you scroll, as the Library's are, so an
+  800-product wishlist no longer takes a second or more to open, sort or filter.
+- **Restoring a backup keeps when each product was added** (#615), so Recently added and the sort by date added work
+  as they did, and Stores keeps when each store was read. Backups are also about 14 KB smaller.
+- **The search box's suggestions start with nothing marked** (#618). After you moved through them with the arrow keys
+  and left the box, coming back showed the old one still marked, though Enter didn't choose it.
+- **The keyboard stays where it was** (#618) when you press a filter chip with Enter or tick a file with Space,
+  instead of going back to the top of the page.
+- **Hoard's tests time a 1,000-product library and an 800-product wishlist** (#616), so pages that grow slow are
+  caught before a release.
+
+## 6.0.0-beta.1
+
+Hoard 6.0 beta 1 draws its pages in Svelte, and fixes what a review of Hoard from end to end found: records that
+recover, downloads that resume, Unity projects that keep what's yours, and words a first-time user can follow. The
+pages should look and work as they did in 5.3.4, so if anything looks or acts differently, please report it.
+
+### Pages in Svelte
+
+- **The pages are drawn in Svelte** (#444; #602 to #610). Projects, Sets and Wishlists, Settings' own fields, the
+  setup assistant and the tour, the Tasks window, a product's details, and the tiles, lists, selection and search of
+  the Library and Downloads are Svelte parts now, drawn from plain data instead of put together as HTML text. Their
+  ids, classes and clicks are the same as before.
+- **What stays in plain script** (Hoard's own drawings and icons, What's new's notes, the saved print page and the
+  last-resort "Hoard has stopped" line) is listed, with why, in `docs/APP-SHELL.md`.
+
+### Records, tasks and downloads
+
+- **A damaged records file no longer stops Hoard at start** (#597). Hoard rebuilds it from its copies, or says
+  plainly what's wrong.
+- **A command that changes your library waits while Hoard is open**, so the two don't change it at once.
+- **A one-off task that fails stops**, instead of running again every minute.
+- **A Booth download that breaks part way picks up where it stopped**, instead of going to the browser.
+- **An itch.io download's checksum is checked before it replaces the copy you have.**
+- **Local adds nothing when it can't copy every file**, for example on a full disk.
+- **Long Japanese and Korean file names fit**, and every name Windows keeps for itself is caught.
+- **Wishlist prices in euros, reais and other dollars read right**, not only those written the US way.
+
+### Projects
+
+- **Packages put into a new project keep their own files** (#596). They could overwrite each other's.
+- **Delete with backup, and taking a product out of a project, stop when the backup is missing files**, and say
+  which files.
+- **Saving a project's packages keeps the manifest entries Hoard didn't change** or couldn't read.
+
+### Setup, the tour and the screens
+
+- **First-time setup lets you go on without the browser or a store** (#598), says why Hoard's browser didn't
+  install, and gives a Linux hint that fits how you installed Hoard.
+- **The tour fits the parts of Hoard you use**, shows every step, says when it goes on by itself, and its last step
+  links to Hoard's wiki. The Menu has **Help**, which opens the wiki too.
+- **The Library's progress keeps going** after one missed read. Its totals use the right plurals, and time left no
+  longer reads 60 min.
+- **Stores, Downloads, Disk space, Sets and Wishlists and Settings say what their buttons do.** Downloads says
+  plainly not to change a download's files in place, Disk space keeps the sort you chose, and Settings names the
+  browser Automatic really uses and says what Apprise is.
+- **Hoard says four stores throughout.** Jinxxy is no longer offered for rules, links or setup.
+
+### Website, wiki and demo
+
+- **The README starts with what Hoard is and how to install it** (#599), and the install pages say what Windows' and
+  macOS's warnings mean and how to go on. The privacy policy, FAQ and roadmap match what Hoard does.
+- **The demo opens on what Hoard is**, with its own folders in Settings.
+
+### Building Hoard
+
+- **Release builds sign in a job of their own** (#600), and this is the first release built that way. Hoard 5.1's
+  old build files are gone.
+
 ## 5.3.4
 
 Hoard 5.3.4 adds **Redline**, a red-and-blue theme, and shows Settings' themes in tabs by kind, each with a picture of

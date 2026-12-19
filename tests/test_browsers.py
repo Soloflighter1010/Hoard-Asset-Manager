@@ -20,6 +20,7 @@ from pathlib import Path
 from unittest import mock
 
 from tests.isolation import IsolatedTestCase
+from tests.installed import needs
 
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO))
@@ -234,6 +235,22 @@ class SettingsAndSetup(IsolatedTestCase):
         self.assertEqual((shown["browser_path"], shown["browser_name"], shown["browsers"]["custom"]),
                          (str(thorium), "Thorium", "custom"))
 
+    def test_automatic_is_named_for_the_browser_it_starts_here(self):
+        """Settings said "Automatic (Microsoft Edge on Windows)" where Automatic is Hoard's own browser, beside a line
+        under it saying Hoard signs in with its own browser. Now Automatic names the browser it starts on this computer."""
+        import json, re, shutil
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("needs Node.js")
+        page = (Path(server.__file__).parent / "web" / "shared.js").read_text(encoding="utf-8")
+        names = re.search(r"^const BROWSER_NAMES = \{.*?\};$", page, re.S | re.M).group(0)
+        auto = re.search(r"^function automaticBrowser\(.*?^\}$", page, re.S | re.M).group(0)
+        cases = [{"": "chromium"}, {"": "msedge"}, {}]
+        script = (f"const tr = (k, ...v) => k.replace(/\\{{(\\d)\\}}/g, (_, i) => v[i]);\n{names}\n{auto}\n"
+                  f"console.log(JSON.stringify({json.dumps(cases)}.map(automaticBrowser)));")
+        shown = json.loads(subprocess.run([node, "-e", script], capture_output=True, text=True, check=True).stdout)
+        self.assertEqual(shown, ["Automatic (Hoard's own browser)", "Automatic (Microsoft Edge)", ""])
+
     def test_a_backup_never_carries_a_program(self):
         self.assertIn("browser_channel", backup.SETTINGS)
         self.assertNotIn("browser_path", backup.SETTINGS, "a program is chosen on its own computer, in Settings")
@@ -245,6 +262,26 @@ class SettingsAndSetup(IsolatedTestCase):
         self.assertEqual((st["channel"], st["name"], st["ready"]), ("vivaldi", "Vivaldi", True))
         self.assertEqual(st["found"], ["msedge", "vivaldi"])
         self.assertEqual(st["names"], {"msedge": "Microsoft Edge", "vivaldi": "Vivaldi"})
+
+    def test_the_linux_hint_fits_how_hoard_was_installed(self):
+        """T-SETUP-2: the AppImage and the .deb carry their own Python, so `python -m playwright install-deps` isn't
+        something their users can run: they're told which libraries, or a browser that brings them. Only from source
+        is it the command; the Flatpak's come with its runtime."""
+        from hoard import paths, shell
+        cfg = {**self.cfg, "browser_channel": "chromium"}
+        cases = {"source": (False, False), "app": (True, False), "flatpak": (True, True)}
+        notes = {}
+        for kind, (built, flatpak) in cases.items():
+            with mock.patch.object(setup, "channel_installed", lambda channel, cfg=None: False), \
+                    mock.patch.object(setup, "own_browser_installed", lambda: False), \
+                    mock.patch.object(setup.sys, "platform", "linux"), mock.patch.object(shell, "BUILD", built), \
+                    mock.patch.object(paths, "in_flatpak", lambda: flatpak):
+                notes[kind] = setup.browser_status(cfg)["note"]
+        self.assertIn(".venv/bin/python -m playwright install-deps chromium", notes["source"])
+        self.assertNotIn("install-deps", notes["app"])
+        self.assertIn("libnss3", notes["app"])
+        self.assertIn("Google Chrome", notes["app"])
+        self.assertEqual(notes["flatpak"], "")
 
 
 class SignInsKeepTheirBrowser(IsolatedTestCase):
@@ -374,6 +411,7 @@ class ForceStop(IsolatedTestCase):
                 pass
         self.addCleanup(kill)
 
+    @needs("playwright")
     def test_a_browser_still_starting(self):
         never = self.process("exec sleep 300")   # never answers Playwright: it waits for its first tab
         cfg = {**config.load_config(), "browser_channel": "custom", "browser_path": str(never),

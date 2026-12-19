@@ -9,6 +9,7 @@ import threading
 import time
 import unittest
 from tests.isolation import IsolatedTestCase
+from tests.installed import needs
 from pathlib import Path
 from unittest import mock
 from hoard import library, safety, sets, wishlists
@@ -31,11 +32,19 @@ def saved(*names):
 class Prices(IsolatedTestCase):
     def test_as_the_stores_show_them(self):
         for text, amount, currency in (("1,000 JPY", 1000, "JPY"), ("15.00 - 50.00 USD", 15, "USD"), ("$22.46+", 22.46, "USD"),
-                                       ("¥1,200", 1200, "JPY"), ("〜 800円", 800, "JPY"), ("€9.99", 9.99, "EUR"), ("Free", 0, "")):
+                                       ("¥1,200", 1200, "JPY"), ("〜 800円", 800, "JPY"), ("€9.99", 9.99, "EUR"), ("Free", 0, ""),
+                                       ("1,234.56 USD", 1234.56, "USD"), ("US$ 5", 5, "USD"), ("1,00,000 INR", 100000, "INR"),
+                                       # as Europe, Brazil and others show them: "," for the decimal point, "." or a space
+                                       # between thousands, the symbol after the amount, and the dollars that aren't USD
+                                       ("€12,50", 12.5, "EUR"), ("12,50 EUR", 12.5, "EUR"), ("€1.234,56", 1234.56, "EUR"),
+                                       ("12,50 €", 12.5, "EUR"), ("1.234.567 KRW", 1234567, "KRW"), ("1 000 JPY", 1000, "JPY"),
+                                       ("1\u00a0234,50 €", 1234.5, "EUR"), ("12.99 usd", 12.99, "USD"), ("CA$15", 15, "CAD"),
+                                       ("A$20", 20, "AUD"), ("AU$20", 20, "AUD"), ("NZ$9", 9, "NZD"), ("HK$100", 100, "HKD"),
+                                       ("R$ 25,90", 25.9, "BRL"), ("MX$250", 250, "MXN")):
             with self.subTest(text=text):
                 p = wishlists.parse_price(text)
-                self.assertEqual((p["amount"], p["currency"], p["text"]), (amount, currency, text))
-        for text in ("", "Sold out", None, 7):
+                self.assertEqual((p["amount"], p["currency"], p["text"]), (amount, currency, " ".join(text.split())))
+        for text in ("", "Sold out", None, 7, "5 pcs"):
             self.assertIsNone(wishlists.parse_price(text))
 
     def test_gumroads_cents(self):
@@ -230,6 +239,7 @@ class JinxxyElsewhere(IsolatedTestCase):
 
 
 class SavedPages(IsolatedTestCase):
+    @needs("playwright")
     def test_each_stores_page(self):
         got = {r["filename"]: r for r in wishlists.from_saved_pages(saved("booth.html", "gumroad.html", "jinxxy-likes.html", "payhip.html"))}
         (booth,) = got["booth.html"]["lists"]
@@ -653,7 +663,7 @@ class InHoard(IsolatedTestCase):
             page.goto(self.srv.entry_url().split("/#")[0] + "/#store=Sets")
             self.assertIn("Sets and Wishlists", page.locator('#storeSeg [data-store="Sets"]').inner_text())
             page.locator(".settile", has_text="Booth: Loved items").wait_for()
-            self.assertEqual(page.locator("#count").inner_text(), "0 sets", "a wishlist is counted under Wishlists")
+            self.assertEqual(page.locator("#count").inner_text(), "0 sets and 1 wishlist", "as the tab counts them")
             page.locator(".settile", has_text="Booth: Loved items").click()
             buy, yours = page.locator('details[data-fold="wish-buy"]'), page.locator('details[data-fold="wish-yours"]')
             buy.wait_for()

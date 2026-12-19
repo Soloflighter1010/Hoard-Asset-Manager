@@ -10,10 +10,17 @@ export * as device from './device.js';   // and this device's notifications (iss
 export * as notifywhen from './notifywhen.js';   // and when each place has the news (issue #457)
 export * as dialogs from './dialogs.js';
 export * as projects from './projects.js';
+export * as sets from './sets.js';   // and Sets and Wishlists (issue #444)
 export * as drag from './drag.js';
 export * as settings from './settings.js';
+export * as fields from './fields.js';   // and Settings' own fields, filled from what Hoard has (issue #444)
 export * as views from './views.js';
-export * as setup from './setup.js';
+export * as setup from './setup.js';   // and every step of the setup assistant (issue #444)
+export * as tour from './tour.js';   // and the tour's card, and the New here notes
+export * as tiles from './tiles.js';   // and a product's tile, in the Library's and Downloads' grids
+export * as lists from './lists.js';   // and the lists around the grids: store tabs, filters, status, empty grids, view notes
+export * as detail from './detail.js';   // and what each page's product details show under the frame
+export * as tasks from './tasks.js';   // and the Tasks window, a file's bar and a task's count
 export * as progress from './progress.js';
 export * as localfolders from './localfolders.js';
 export * as localdrop from './localdrop.js';

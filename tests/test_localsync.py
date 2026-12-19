@@ -150,6 +150,21 @@ class SyncFolder(IsolatedTestCase):
         self.assertNotIn("tex.png", done["added"])
         self.assertIn("tex.png", localsync.scan(self.cfg, self.root)["added"], "tried again, and there's room")
 
+    def test_a_disk_that_fills_as_it_copies_is_tried_again(self):
+        """Room enough at first, then not, part way through the copy: nothing is added, and (as the drive, not the
+        file) the next look tries it again, rather than waiting for the file to change."""
+        real = local.add
+
+        def full(cfg, root, path, *a, **k):
+            if Path(path).name == "tex.png":
+                raise local.CopyFailed("There isn't room to copy tex.png into Hoard's Local folder, so nothing was added.")
+            return real(cfg, root, path, *a, **k)
+        with mock.patch.object(local, "add", full):
+            done = localsync.scan(self.cfg, self.root)
+        self.assertNotIn("tex.png", done["added"])
+        self.assertIn("tex.png", [x["name"] for x in done["skipped"]])
+        self.assertIn("tex.png", localsync.scan(self.cfg, self.root)["added"], "tried again, and there's room")
+
     def test_add_to_hoards_leftover_copy_goes_after_an_hour(self):
         """A half-made copy Add to Hoard left (a Hoard stopped mid-copy: explorer.py) goes once it's an hour old."""
         import os

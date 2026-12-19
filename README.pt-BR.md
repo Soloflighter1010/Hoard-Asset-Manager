@@ -24,12 +24,6 @@ Você comprou aquele moletom. Foi no Booth ou no Gumroad? O criador lançou algu
 arquivos?
 Com o Hoard, dá para descobrir tudo isso sem abrir quatro abas.
 
-> [!IMPORTANT]
-> **Usa o Jinxxy? Atualize para a 5.2.2.** Desde a 5.2.1, o Hoard não acessa mais o Jinxxy. Além disso, a 5.2.1 tirou
-> seus produtos do Jinxxy da lista da biblioteca na vez seguinte em que o Hoard abriu. Os arquivos baixados
-> continuaram no lugar. A 5.2.2 corrige isso e pode trazer a lista de volta de um backup: veja
-> [Jinxxy: o que mudou e como recuperar sua lista](#jinxxy-o-que-mudou-e-como-recuperar-sua-lista).
-
 - Na **Biblioteca**, veja tudo o que você tem no Booth, Gumroad, Payhip e itch.io em uma só página. Dá
   para pesquisar, filtrar e adicionar tags. O Hoard também identifica produtos que você tem em mais de uma loja.
   (Desde a 5.2.1, o Hoard não acessa mais o Jinxxy: o que você já tem de lá continua na biblioteca, e as compras
@@ -96,12 +90,12 @@ solução de problemas. Ela também está disponível em
 
 ## 📖 Sumário
 
-- [Jinxxy: o que mudou e como recuperar sua lista](#jinxxy-o-que-mudou-e-como-recuperar-sua-lista)
-- [Backups](#backups)
 - [Instalação (Windows)](#instalação-windows)
 - [Instalação (macOS e Linux)](#instalação-macos-e-linux)
 - [Como usar o Hoard](#como-usar-o-hoard)
 - [Hoard no Unity](#hoard-no-unity)
+- [Jinxxy: o que mudou e como recuperar sua lista](#jinxxy-o-que-mudou-e-como-recuperar-sua-lista)
+- [Backups](#backups)
 - [Como o Hoard protege você](#como-o-hoard-protege-você)
 - [Acesso às suas contas](#acesso-às-suas-contas)
 - [Tags](#tags)
@@ -112,93 +106,20 @@ solução de problemas. Ela também está disponível em
 
 ---
 
-## Histórico de estrelas
-
-<a href="https://www.star-history.com/?repos=soloflighter1010%2Fhoard-asset-manager&type=date&legend=bottom-right">
- <picture>
-   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=soloflighter1010/hoard-asset-manager&type=date&theme=dark&legend=bottom-right" />
-   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=soloflighter1010/hoard-asset-manager&type=date&legend=bottom-right" />
-   <img alt="Gráfico do histórico de estrelas do repositório no GitHub" src="https://api.star-history.com/chart?repos=soloflighter1010/hoard-asset-manager&type=date&legend=bottom-right" />
- </picture>
-</a>
-
----
-
-## Jinxxy: o que mudou e como recuperar sua lista
-
-Quando pedimos permissão, o Jinxxy disse que não permite que aplicativos entrem, leiam ou baixem nada nas contas dos
-clientes. Por isso, desde a **5.2.1**, o Hoard não acessa o Jinxxy de forma nenhuma: não entra na conta, não lê seu
-inventário, presentes ou listas de desejos, não lê imagens nem páginas de produtos, e não baixa arquivos nem procura
-atualizações. O Hoard apaga o login do Jinxxy que tinha salvo no seu computador (saia também em jinxxy.com, se quiser
-encerrar essa sessão). O que você já tem do Jinxxy continua com você: os arquivos baixados, suas tags, sets e
-projetos. Em **Stores**, a linha do Jinxxy diz **Managed by hand**. Para adicionar algo novo, baixe em
-[jinxxy.com](https://jinxxy.com/my/inventory) no seu navegador e depois adicione os arquivos em **Local**. Mais na
-wiki: [Jinxxy](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/Stores#jinxxy) (em inglês).
-
-**A 5.2.1 tirou sua lista do Jinxxy quando o Hoard abriu de novo, e a 5.2.2 corrige isso.** Na primeira vez que
-abriu, a 5.2.1 apagou o login do Jinxxy, como planejado. Na vez seguinte, uma verificação mais antiga entendeu o login
-ausente como uma saída da conta. Ela removeu todos os produtos do Jinxxy da lista da biblioteca, junto com as imagens
-que o Hoard tinha salvo. Os arquivos baixados não foram tocados, e **Downloads** ainda mostra todos eles. A 5.2.2
-nunca remove a lista de uma loja que o Hoard não consegue mais ler.
-
-### Como recuperar sua lista do Jinxxy
-
-Você precisa de um backup feito antes de a lista sumir (veja [Backups](#backups); eles ficam em Documentos › Hoard
-backups).
-
-1. Atualize para a **5.2.2**: **Settings** › **Check now**, ou pela [versão mais recente](https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases/latest).
-2. Abra **Menu** › **Stores**. Na linha do Jinxxy, escolha **Bring back from a backup…** e selecione o arquivo de backup.
-3. O Hoard mostra quantos produtos do Jinxxy o backup tem e pergunta antes de mudar qualquer coisa.
-
-Só os produtos do Jinxxy voltam. O que está na lista agora fica como está, e nada mais do backup é usado: suas
-configurações, tags e sets continuam iguais. Um produto que você baixou ganha a imagem da pasta dele nos seus
-downloads, já que o Hoard não consegue buscar imagens no Jinxxy. Um produto que você nunca baixou aparece com as
-iniciais, e **Open Jinxxy** leva você até lá para baixá-lo.
-
-Sem um backup, seus produtos do Jinxxy baixados continuam no disco e em **Downloads**, e suas tags e sets ainda os
-incluem. Só a lista do que você tem no Jinxxy não volta, porque o Hoard não consegue mais lê-la no Jinxxy.
-
-### Nenhuma responsabilidade pelo que uma loja faz com sua conta
-
-O Hoard é software livre sob a [Licença MIT](LICENSE), fornecido "no estado em que se encontra", sem garantia de
-nenhum tipo. Como dizem os [TERMS.md](TERMS.md), o mantenedor e os colaboradores não são responsáveis por ações que
-uma loja tome na sua conta. Isso inclui o Jinxxy, ou qualquer outra loja, limitar, suspender, banir ou apagar uma
-conta, ou o que se perde com ela. Usar o Hoard com suas contas é escolha e responsabilidade sua, então confira os
-termos de cada loja. Desde a 5.2.2, o instalador do Windows e a imagem de disco do macOS mostram a licença e só
-seguem depois que você a aceita. As versões para Linux vêm com a mesma [LICENSE](LICENSE) e os mesmos [TERMS.md](TERMS.md).
-
-## Backups
-
-Um backup é um arquivo com o que você configurou no Hoard: configurações, tags, sets, escolhas de arquivamento e a
-lista da biblioteca. Ele nunca guarda seus logins, chaves ou arquivos baixados: copie a pasta de downloads por conta
-própria se quiser guardá-los também. Faça um de vez em quando, e antes de atualizar.
-
-- **Fazer um:** **Menu** › **Settings** › **Backup** › **Make a backup**. Ele é salvo em Documentos › Hoard backups,
-  com a data e a hora no nome, e nunca por cima de outro. Produtos ocultos só entram enquanto a biblioteca oculta
-  está desbloqueada.
-- **Restaurar um:** **Restore a backup...** no mesmo lugar, e escolha o arquivo. O Hoard mostra o que ele contém e
-  pergunta antes. Ele salva como as coisas estão agora em um backup próprio, para você poder desfazer. Depois, suas
-  configurações, tags, sets e escolhas são trocados pelos do backup, e a lista da biblioteca só é preenchida para
-  lojas que ainda não têm nada listado.
-- **Só a lista do Jinxxy:** **Bring back from a backup…** na linha do Jinxxy em **Stores** (acima) usa apenas os
-  produtos do Jinxxy do backup, e nada mais.
-
 **Experimente primeiro, no navegador:** o [Try Hoard](https://hoard.furryup.link/demo/) mostra as telas do próprio Hoard com uma biblioteca de produtos reais e um login de mentira (em inglês). Nada do que você faz lá sai do seu navegador.
 
 ## Instalação (Windows)
 
-A partir da versão 5.2.0 beta 6, o Hoard usa o Tauri para a janela do aplicativo e o Nuitka para compilar o
-servidor. O Windows o instala como um novo aplicativo. Se você já usa o Hoard, desinstale primeiro a versão
-anterior. O
+Você usa o Hoard 5.1 ou uma versão 5.2.0 beta anterior à beta 6? Essa versão foi feita de outro jeito e não
+consegue se atualizar sozinha para esta. Desinstale-a primeiro. O
 [guia de instalação](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/Installing-Hoard#moving-to-the-new-hoard)
-explica como fazer isso. Sua biblioteca, suas configurações e seus logins são preservados.
+explica como fazer isso. Sua biblioteca, suas configurações e seus logins são preservados. Se você usa uma versão
+mais nova, basta atualizar (veja abaixo).
 
 1. Baixe **`Hoard-<version>-windows-setup.exe`** na
-   [página de versões](https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases) e execute o instalador.
-   Ele instala o Hoard só para a sua conta, sem pedir permissão de administrador, e adiciona o aplicativo ao
-   menu Iniciar. No Hoard 5.1, a
-   [versão mais recente](https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases/latest), o instalador
-   se chama `Hoard-Setup-<version>.exe`.
+   [versão mais recente](https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases/latest) e execute o
+   instalador. Ele instala o Hoard só para a sua conta, sem pedir permissão de administrador, e adiciona o
+   aplicativo ao menu Iniciar.
 2. Por algum tempo após o lançamento de uma versão, o Windows pode mostrar a mensagem
    **“O Windows protegeu o computador”**. O código do Hoard tem assinatura digital. Selecione
    **Mais informações** para ver o nome do fornecedor, que é a pessoa que mantém o projeto. Leva um tempo para
@@ -231,8 +152,7 @@ A janela do Hoard usa o Microsoft Edge WebView2, que já faz parte do Windows 11
   [página de versões](https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases). Abra o arquivo e
   arraste o Hoard para **Aplicativos**. Como o app ainda não tem assinatura da Apple, o macOS bloqueia a
   primeira tentativa de abri-lo. Selecione **Concluído** e depois
-  **Ajustes do Sistema › Privacidade e Segurança › Abrir Mesmo Assim**. A versão 5.1 do Hoard usa um instalador
-  `.pkg`.
+  **Ajustes do Sistema › Privacidade e Segurança › Abrir Mesmo Assim**.
 - **No Linux (x86_64)**, você pode usar o AppImage (`Hoard-<version>-linux-x86_64.AppImage`, que você precisa
   tornar executável antes de abrir), o pacote `.deb` para Debian e Ubuntu (`Hoard-<version>-linux-amd64.deb`) ou
   o Flatpak (`Hoard-<version>-linux-x86_64.flatpak`). Para instalar o Flatpak, abra o arquivo na central de
@@ -261,7 +181,7 @@ executava a versão 1.x.
   novo em uma única operação. Você pode acompanhar o progresso e usar **Stop** para pausar com segurança.
 - Em **Stores** (Lojas), no canto superior direito, entre uma vez em cada loja pela janela do navegador que se
   abre para ela. Use **Refresh** para atualizar a lista de compras, **Download** para baixar uma cópia local de
-  cada novidade daquela loja ou **Download everything new** para baixar as novidades de todas as lojas.
+  cada novidade daquela loja ou **Download new** para baixar as novidades de todas as lojas.
 - Com **Import pages** (Importar páginas), em **Stores**, você pode usar as páginas da sua biblioteca que
   salvou no navegador de costume com Ctrl+S e a opção “Página da Web, arquivo único”. Selecione várias páginas
   de uma vez, escolha uma pasta inteira ou arraste os arquivos para a janela. Isso ajuda quando uma loja
@@ -357,6 +277,71 @@ Veja mais em [Packages/soloflighter.hoard/README.md](Packages/soloflighter.hoard
 
 Também é possível usar todos os recursos pela linha de comando, inclusive em scripts e em computadores sem
 interface gráfica. Consulte [docs/COMMAND-LINE.md](docs/COMMAND-LINE.md).
+
+## Jinxxy: o que mudou e como recuperar sua lista
+
+> [!IMPORTANT]
+> **Usa o Jinxxy? Atualize para a 5.2.2.** Desde a 5.2.1, o Hoard não acessa mais o Jinxxy. Além disso, a 5.2.1 tirou
+> seus produtos do Jinxxy da lista da biblioteca na vez seguinte em que o Hoard abriu. Os arquivos baixados
+> continuaram no lugar. A 5.2.2 corrige isso e pode trazer a lista de volta de um backup: veja
+> [Como recuperar sua lista do Jinxxy](#como-recuperar-sua-lista-do-jinxxy).
+
+Quando pedimos permissão, o Jinxxy disse que não permite que aplicativos entrem, leiam ou baixem nada nas contas dos
+clientes. Por isso, desde a **5.2.1**, o Hoard não acessa o Jinxxy de forma nenhuma: não entra na conta, não lê seu
+inventário, presentes ou listas de desejos, não lê imagens nem páginas de produtos, e não baixa arquivos nem procura
+atualizações. O Hoard apaga o login do Jinxxy que tinha salvo no seu computador (saia também em jinxxy.com, se quiser
+encerrar essa sessão). O que você já tem do Jinxxy continua com você: os arquivos baixados, suas tags, sets e
+projetos. Em **Stores**, a linha do Jinxxy diz **Managed by hand**. Para adicionar algo novo, baixe em
+[jinxxy.com](https://jinxxy.com/my/inventory) no seu navegador e depois adicione os arquivos em **Local**. Mais na
+wiki: [Jinxxy](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/Stores#jinxxy) (em inglês).
+
+**A 5.2.1 tirou sua lista do Jinxxy quando o Hoard abriu de novo, e a 5.2.2 corrige isso.** Na primeira vez que
+abriu, a 5.2.1 apagou o login do Jinxxy, como planejado. Na vez seguinte, uma verificação mais antiga entendeu o login
+ausente como uma saída da conta. Ela removeu todos os produtos do Jinxxy da lista da biblioteca, junto com as imagens
+que o Hoard tinha salvo. Os arquivos baixados não foram tocados, e **Downloads** ainda mostra todos eles. A 5.2.2
+nunca remove a lista de uma loja que o Hoard não consegue mais ler.
+
+### Como recuperar sua lista do Jinxxy
+
+Você precisa de um backup feito antes de a lista sumir (veja [Backups](#backups); eles ficam em Documentos › Hoard
+backups).
+
+1. Atualize para a **5.2.2**: **Settings** › **Check now**, ou pela [versão mais recente](https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases/latest).
+2. Abra **Menu** › **Stores**. Na linha do Jinxxy, escolha **Bring back from a backup…** e selecione o arquivo de backup.
+3. O Hoard mostra quantos produtos do Jinxxy o backup tem e pergunta antes de mudar qualquer coisa.
+
+Só os produtos do Jinxxy voltam. O que está na lista agora fica como está, e nada mais do backup é usado: suas
+configurações, tags e sets continuam iguais. Um produto que você baixou ganha a imagem da pasta dele nos seus
+downloads, já que o Hoard não consegue buscar imagens no Jinxxy. Um produto que você nunca baixou aparece com as
+iniciais, e **Open Jinxxy** leva você até lá para baixá-lo.
+
+Sem um backup, seus produtos do Jinxxy baixados continuam no disco e em **Downloads**, e suas tags e sets ainda os
+incluem. Só a lista do que você tem no Jinxxy não volta, porque o Hoard não consegue mais lê-la no Jinxxy.
+
+### Nenhuma responsabilidade pelo que uma loja faz com sua conta
+
+O Hoard é software livre sob a [Licença MIT](LICENSE), fornecido "no estado em que se encontra", sem garantia de
+nenhum tipo. Como dizem os [TERMS.md](TERMS.md), o mantenedor e os colaboradores não são responsáveis por ações que
+uma loja tome na sua conta. Isso inclui o Jinxxy, ou qualquer outra loja, limitar, suspender, banir ou apagar uma
+conta, ou o que se perde com ela. Usar o Hoard com suas contas é escolha e responsabilidade sua, então confira os
+termos de cada loja. Desde a 5.2.2, o instalador do Windows e a imagem de disco do macOS mostram a licença e só
+seguem depois que você a aceita. As versões para Linux vêm com a mesma [LICENSE](LICENSE) e os mesmos [TERMS.md](TERMS.md).
+
+## Backups
+
+Um backup é um arquivo com o que você configurou no Hoard: configurações, tags, sets, escolhas de arquivamento e a
+lista da biblioteca. Ele nunca guarda seus logins, chaves ou arquivos baixados: copie a pasta de downloads por conta
+própria se quiser guardá-los também. Faça um de vez em quando, e antes de atualizar.
+
+- **Fazer um:** **Menu** › **Settings** › **Backup** › **Make a backup**. Ele é salvo em Documentos › Hoard backups,
+  com a data e a hora no nome, e nunca por cima de outro. Produtos ocultos só entram enquanto a biblioteca oculta
+  está desbloqueada.
+- **Restaurar um:** **Restore a backup...** no mesmo lugar, e escolha o arquivo. O Hoard mostra o que ele contém e
+  pergunta antes. Ele salva como as coisas estão agora em um backup próprio, para você poder desfazer. Depois, suas
+  configurações, tags, sets e escolhas são trocados pelos do backup, e a lista da biblioteca só é preenchida para
+  lojas que ainda não têm nada listado.
+- **Só a lista do Jinxxy:** **Bring back from a backup…** na linha do Jinxxy em **Stores** (acima) usa apenas os
+  produtos do Jinxxy do backup, e nada mais.
 
 ## Como o Hoard protege você
 
@@ -525,8 +510,12 @@ Quando uma loja está inacessível, o Hoard avisa e preserva a biblioteca e os d
 - **Encontrou uma falha?** Abra um
   [relatório de bug](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=bug_report.yml)
   e descreva o que você fez e o que aconteceu. Se o Hoard não estiver lendo os dados de uma loja corretamente,
-  execute `Hoard.bat debug <store>`. Confira o resultado antes de anexá-lo. Esses
-  arquivos mostram suas compras, e as capturas de tela podem revelar o nome da sua conta.
+  selecione **Create report** ao lado do problema dessa loja em **Stores** (ou **Report a problem**, no alto do
+  Hoard) e anexe o relatório salvo. Para ir mais a fundo, `hoard-server debug <store>` salva a página da loja (a
+  página [Command line](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/Command-Line) diz onde ele
+  fica; a partir do código-fonte, use `Hoard.bat debug <store>` ou `./run.sh debug <store>`). Confira o que foi
+  salvo antes de anexar. Esses arquivos podem mostrar suas compras, e as capturas de tela podem revelar o nome da
+  sua conta.
 - **Tem uma ideia para facilitar o uso do Hoard?** Envie uma
   [sugestão de recurso](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=feature_request.yml).
 - **Quer usar o Hoard com outra loja?** Faça um
@@ -573,6 +562,16 @@ no formato `unity-v<version>`. O fluxo **Build Release** publica o `.zip`, o `.u
 Depois, **Build Repo Listing** atualiza a listagem do repositório para o VCC no GitHub Pages. Na configuração
 inicial do repositório, crie a variável `PACKAGE_NAME` com o valor `soloflighter.hoard` e, em
 **Settings › Pages › Source**, selecione **GitHub Actions**.
+
+## Histórico de estrelas
+
+<a href="https://www.star-history.com/?repos=soloflighter1010%2Fhoard-asset-manager&type=date&legend=bottom-right">
+ <picture>
+   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=soloflighter1010/hoard-asset-manager&type=date&theme=dark&legend=bottom-right" />
+   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=soloflighter1010/hoard-asset-manager&type=date&legend=bottom-right" />
+   <img alt="Gráfico do histórico de estrelas do repositório no GitHub" src="https://api.star-history.com/chart?repos=soloflighter1010/hoard-asset-manager&type=date&legend=bottom-right" />
+ </picture>
+</a>
 
 ## Informações legais
 

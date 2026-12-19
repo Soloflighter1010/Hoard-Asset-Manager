@@ -12,6 +12,7 @@ import time
 import unittest
 from unittest import mock
 from tests.isolation import IsolatedTestCase
+from tests.installed import needs
 from hoard import storage
 from pathlib import Path
 
@@ -19,6 +20,7 @@ REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO))
 
 from hoard import config, downloader, downloads, jobs, library, local, server  # noqa: E402
+from hoard.downloader import Manifest  # noqa: E402
 from hoard.safety import ACCESS_HEADER  # noqa: E402
 from tests.browsing import menu  # noqa: E402
 
@@ -204,6 +206,63 @@ class LocalItems(IsolatedTestCase):
         with self.assertRaises(ValueError):
             local.add(self.cfg, self.root, str(self.base / "Shortcut"), copy=False)
 
+    def copy_with(self, broken: str, error: OSError):
+        """Add a three-file kit by copying it in, with writing broken (whose name it is) failing as error does."""
+        import builtins
+        src = self.base / "Kit"
+        src.mkdir()
+        for n in ("a.unitypackage", "b.unitypackage", "c.unitypackage"):
+            (src / n).write_bytes(b"x" * 10)
+        real = builtins.open
+
+        class Failing:
+            """A file being written that fails part way, as a full disk does."""
+            def __init__(self, f):
+                self.f = f
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *a):
+                self.f.close()
+
+            def write(self, data):
+                raise error
+
+        def opening(path, mode="r", *a, **k):
+            f = real(path, mode, *a, **k)
+            return Failing(f) if "x" in mode and Path(path).name == broken else f
+        with mock.patch.object(local, "open", opening, create=True), mock.patch.object(local, "build_catalog", lambda *a: None):
+            return local.add(self.cfg, self.root, str(src), copy=True)
+
+    def test_a_full_disk_adds_nothing_rather_than_part_of_it(self):
+        """With no room for its second file, the product was added (and said to be) with the files that fit: delete
+        the original then, and the rest were gone."""
+        import errno
+        with self.assertRaises(local.CopyFailed) as said:
+            self.copy_with("b.unitypackage", OSError(errno.ENOSPC, "No space left on device"))
+        self.assertIn("There isn't room to copy Kit into Hoard's Local folder, so nothing was added.", str(said.exception))
+        self.assertIsInstance(said.exception, ValueError, "said as any other reason it can't be added")
+        local_folder = self.root / "Local"
+        self.assertEqual([p for p in local_folder.rglob("*") if p.is_file() and p.name != "_manifest.json"], [],
+                         "what was copied is taken back")
+        self.assertFalse((local_folder / "You").exists(), "with the folders made for it")
+        self.assertFalse((local_folder / "_manifest.json").exists() and Manifest(local_folder).assets, "nor recorded")
+        self.assertEqual(len(list((self.base / "Kit").iterdir())), 3, "the original is as it was")
+
+    def test_a_file_that_cant_be_written_adds_nothing_and_says_which(self):
+        import errno
+        with self.assertRaises(local.CopyFailed) as said:
+            self.copy_with("a.unitypackage", OSError(errno.EIO, "Input/output error"))
+        self.assertEqual(str(said.exception), "a.unitypackage couldn't be copied (Input/output error), so nothing was added.")
+        self.assertFalse((self.root / "Local" / "You").exists(), "the first file: its empty folder is taken back too")
+
+    def test_a_name_the_drive_cant_take_still_leaves_out_that_file_only(self):
+        import errno
+        rec = self.copy_with("b.unitypackage", OSError(errno.ENAMETOOLONG, "File name too long"))
+        self.assertEqual(sorted(f["path"] for f in rec["files"].values()), ["a.unitypackage", "c.unitypackage"])
+        self.assertFalse((self.root / "Local" / "You" / "Kit" / "b.unitypackage").exists())
+
     def test_the_server(self):
         srv = server.AppServer(("127.0.0.1", 0), self.cfg, lan=False)
         threading.Thread(target=srv.serve_forever, daemon=True).start()
@@ -376,6 +435,7 @@ class FolderOfFolders(IsolatedTestCase):
 
 class LocalPage(IsolatedTestCase):
 
+    @needs("playwright")
     def test_add_your_own(self):
         base = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, base, True)

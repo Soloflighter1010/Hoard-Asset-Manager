@@ -115,8 +115,8 @@ def releases(markdown: str) -> list[tuple[str, list[str]]]:
 
 
 def changelog_file() -> Path:
-    """CHANGELOG.md beside the hoard package: in a checkout or the release zip, the Flatpak (packaging/flatpak),
-    and the built app (packaging/hoard.spec puts it there)."""
+    """CHANGELOG.md beside the hoard package: in a checkout or the release zip, and in the apps' server
+    (scripts/build_nuitka.py puts it there)."""
     return PACKAGE.parent / "CHANGELOG.md"
 
 
