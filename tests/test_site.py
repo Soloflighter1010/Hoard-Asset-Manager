@@ -1034,13 +1034,25 @@ class ThemeBuilder(IsolatedTestCase):
         csp = re.search(r'http-equiv="Content-Security-Policy" content="([^"]+)"', page).group(1)
         for rule in ("default-src 'none'", "script-src 'self'", "connect-src 'none'", "form-action 'none'", "base-uri 'none'"):
             self.assertIn(rule, csp)
-        self.assertEqual(re.findall(r'<script src="([^"]+)"', page), ["theme-presets.js", "theme-core.js", "theme-builder.js"])
-        for name in ("theme-core.js", "theme-builder.js"):
+        self.assertEqual(re.findall(r'<script src="([^"]+)"', page), ["site-theme.js", "theme-presets.js", "theme-core.js", "theme-builder.js"])
+        for name in ("theme-core.js", "theme-builder.js", "site-theme.js"):
             js = (SITE / name).read_text("utf-8")
             for never in ("innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "eval(", "new Function",
                           "fetch(", "XMLHttpRequest", "WebSocket", "sendBeacon", "importScripts"):
                 self.assertNotIn(never, js, f"{name}: {never}")
         self.assertIn('href="theme-builder.html"', site_chrome.footer(), "linked from every page's footer")
+
+    def test_every_page_can_wear_your_theme(self):
+        """Show Hoard's website in it: every page asks for site-theme.js in its head, before its stylesheet, so it's
+        drawn in the theme you made from the start; and that script takes nothing but colours from what it keeps."""
+        site = built_site()
+        for name in every_page(site):
+            page = (site / name).read_text("utf-8")
+            head = page.split("</head>", 1)[0]
+            self.assertRegex(head, r'<script src="(\.\./)*site-theme\.js"></script>\n\s*<link rel="stylesheet"', name)
+        js = (SITE / "site-theme.js").read_text("utf-8")
+        self.assertIn("/^#[0-9a-fA-F]{6}$/", js)
+        self.assertIn(".textContent", js)
 
     def test_the_settings_link_in_hoard_opens_it(self):
         html = (REPO / "hoard" / "web" / "library.html").read_text("utf-8")
@@ -1126,6 +1138,17 @@ class ThemeBuilder(IsolatedTestCase):
                 page.click("#tbSave")
             saved = Path(got.value.path()).read_text("utf-8")
             self.assertEqual(got.value.suggested_filename, "Lagoon.hoardtheme")
+            # Show Hoard's website in it (on as it starts): the rest of the site wears it, until it's taken off
+            cave = json.loads(saved)["dark"]["cave"]
+            page.goto(f"http://127.0.0.1:{srv.server_address[1]}/how-it-works.html")
+            look = "() => getComputedStyle(document.documentElement).getPropertyValue('--cave').trim().toUpperCase()"
+            self.assertEqual(page.evaluate(look), cave)
+            self.assertIn("Lagoon", page.text_content("#wornNote"))
+            page.click("#wornNote button")
+            self.assertNotEqual(page.evaluate(look), cave)
+            self.assertEqual(page.locator("#wornNote").count(), 0)
+            page.reload()
+            self.assertNotEqual(page.evaluate(look), cave, "taken off for good")
             browser.close()
         theme, unknown = themes.read(saved)
         self.assertEqual((theme["name"], theme["shapes"], unknown, themes.problems(theme)), ("Lagoon", "cut", [], []))

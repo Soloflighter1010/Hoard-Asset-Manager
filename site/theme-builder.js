@@ -222,6 +222,15 @@
     $("#tbRedo").disabled = !ahead.length;
     drawChecks();
     try { localStorage.setItem(DRAFT, C.fileText({ ...theme, name: theme.name || "My theme" })); } catch (e) { /* (a browser that keeps nothing) */ }
+    wearIt();
+  }
+  // Hoard's website in the theme (site-theme.js), while Show Hoard's website in it is on: this page in the mode being
+  // changed, and every other page of the site in your computer's, until it's taken off.
+  function wearIt() {
+    const site = window.HoardSiteTheme;
+    if (!site) return;
+    if ($("#tbWear").checked) site.wear({ name: theme.name || "your theme", dark: { ...theme.dark }, light: { ...theme.light } }, mode, true);
+    else site.wear(null, null, false);
   }
   function say(text, bad) {   // a line under Save it and Open one
     const note = $("#tbNote");
@@ -328,6 +337,12 @@
       });
     }
     $("#tbBoth").addEventListener("change", e => { both = e.target.checked; buildPreviews(); });
+    $("#tbWear").addEventListener("change", e => {
+      try { localStorage.setItem(DRAFT + "-wear", e.target.checked ? "on" : "off"); } catch (err) { /* (this visit alone) */ }
+      wearIt();
+      say(e.target.checked ? "Hoard's website is in your theme: look round it, and take it off from the note at the bottom of any page."
+                           : "Hoard's website is back in Hoard's own colours.");
+    });
     $("#tbFlip").addEventListener("click", () => {
       before();
       C.flip(theme, mode);
@@ -379,6 +394,7 @@
     return [null, ""];
   }
 
+  try { $("#tbWear").checked = localStorage.getItem(DRAFT + "-wear") !== "off"; } catch (e) { /* (on, as it starts) */ }
   buildColours();
   fillPresets();
   wire();

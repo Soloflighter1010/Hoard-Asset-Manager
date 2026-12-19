@@ -24,10 +24,11 @@
   <link rel="preload" href="fonts/DelaGothicOne-Regular.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fonts/ZenMaruGothic-Medium.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fonts/ZenMaruGothic-Bold.woff2" as="font" type="font/woff2" crossorigin>
+  <script src="site-theme.js"></script>
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="theme-builder.css">
 </head>
-<body>
+<body data-builder>
   <div class="glow" aria-hidden="true"><div class="glow-in"></div></div>
   <a class="skip" href="#main">Skip to the page</a>
   <header class="bar">
@@ -128,9 +129,12 @@
             <button type="button" role="radio" aria-checked="false" data-screen="settings">Settings</button>
           </div>
           <label class="tb-check"><input type="checkbox" id="tbBoth"> Dark and light side by side</label>
+          <label class="tb-check"><input type="checkbox" id="tbWear" checked> Show Hoard's website in it</label>
         </div>
         <div class="tb-previews" id="tbPreviews"></div>
-        <p class="tb-hint">A picture of Hoard drawn in your colours: the products in it are made up.</p>
+        <p class="tb-hint">A picture of Hoard drawn in your colours: the products in it are made up. With <b>Show
+          Hoard's website in it</b> on, this page and every page of the site are in your theme too, so you can look
+          round the site in it; a note at the bottom of each page takes it off.</p>
       </section>
 
       <!-- The checks, and saving -->
