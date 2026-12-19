@@ -220,12 +220,12 @@ def added_sources(root: Path) -> set[str]:
 @_writes
 def add(cfg: dict, root: Path, path: str, name: str = "", creator: str = "", note: str = "", copy: bool = True,
         progress=None, catalog: bool = True, manifest: Manifest | None = None, page: tuple[str, str] | None = None,
-        leave_out: frozenset = frozenset()) -> dict:
+        leave_out: frozenset = frozenset(), group: str = "") -> dict:
     """Add a folder or file to Local: copied into Hoard's Local folder, or listed where it is. Returns the record.
     Raises ValueError with a plain explanation. manifest: Local's records, open, to add this to and leave for the
     caller to save (another tool's library brought in saves them once, not once each); page: its page on a store,
     (store, page), as edit keeps it; leave_out: names of files at the top of the folder that aren't the product's (the
-    other tool's own). """
+    other tool's own); group: one of Local's folders to put it in (issue #479), "" for none."""
     say = progress or (lambda line: None)
     source = check_source(root, path, copy)
     single = source.is_file()
@@ -244,6 +244,8 @@ def add(cfg: dict, root: Path, path: str, name: str = "", creator: str = "", not
                source=str(source.resolve()))   # where it came from: adding a folder of folders again skips it (#109)
     if page:
         rec["page_store"], rec["page"] = page
+    if group_name(group):
+        rec["group"] = group_name(group)
     base = source.parent if single else source
     if copy:
         dest = rel_to_path(sdir, rec["folder"])
@@ -450,13 +452,14 @@ def _forget_picture(sdir: Path, rec: dict) -> None:
 
 
 def _listing(folder: Path, files: list[str]) -> dict:
-    """The record's file list: each file's path and size, skipping any that's gone or unsafe."""
+    """The record's file list: each file's path, size and when it last changed, skipping any that's gone or unsafe."""
     out = {}
     for n, rel in enumerate(files, 1):
         try:
-            out[f"f{n}"] = {"path": rel, "size": os.stat(rel_to_path(folder, rel), follow_symlinks=False).st_size}
+            st = os.stat(rel_to_path(folder, rel), follow_symlinks=False)
         except (UnsafePath, OSError):
             continue
+        out[f"f{n}"] = {"path": rel, "size": st.st_size, "mtime_ns": st.st_mtime_ns}
     return out
 
 
@@ -613,6 +616,175 @@ def rescan(cfg: dict, root: Path, key: str) -> dict:
     manifest.save()
     build_catalog(cfg, root)
     return rec
+
+
+def _resolved(where: str) -> str:
+    """A folder as added_sources compares it: resolved (a mapped drive, a junction), unless it can't be."""
+    try:
+        return str(Path(where).resolve())
+    except (OSError, RuntimeError, ValueError):
+        return str(where)
+
+
+def _linked(root: Path) -> list[tuple[str, dict]]:
+    """Local's items listed where they are, as (key, record)."""
+    sdir = local_dir(root)
+    if not (sdir / "_manifest.json").is_file():
+        return []
+    return [(k, rec) for k, rec in Manifest(sdir).assets.items() if isinstance(rec, dict) and rec.get("location")]
+
+
+def linked_at(root: Path, folder: Path) -> tuple[str, dict] | None:
+    """The item listed where it is in this very folder, as (key, record), or None. One on a drive that isn't connected
+    now is compared as it was recorded (resolving it would wait on the drive)."""
+    want = _resolved(str(folder))
+    for key, rec in _linked(root):
+        where = str(rec["location"])
+        if (where if reach.is_away(where) else _resolved(where)) == want:
+            return key, rec
+    return None
+
+
+def linked_inside(root: Path, folder: Path) -> list[str]:
+    """The keys of the items listed where they are in folders inside this one (any depth down)."""
+    top = Path(_resolved(str(folder)))
+    out = []
+    for key, rec in _linked(root):
+        where = str(rec["location"])
+        here = Path(where if reach.is_away(where) else _resolved(where))
+        if top in here.parents:
+            out.append(key)
+    return out
+
+
+def _differs(old: dict, new: dict) -> bool:
+    """Whether a folder read again holds other files than its record says: one added, one gone, one another size, or
+    one changed since (when the record knows when it last changed: records from before 6.0.0 beta 3 don't)."""
+    def by_path(files):
+        """A record's file list by each file's path."""
+        return {f.get("path"): f for f in (files or {}).values() if isinstance(f, dict)}
+    a, b = by_path(old), by_path(new)
+    if a.keys() != b.keys():
+        return True
+    for path, f in a.items():
+        g = b[path]
+        if f.get("size") != g.get("size"):
+            return True
+        if f.get("mtime_ns") is not None and g.get("mtime_ns") is not None and f["mtime_ns"] != g["mtime_ns"]:
+            return True
+    return False
+
+
+def check_linked(cfg: dict, root: Path, keys=None, stop=None, catalog: bool = True) -> dict:
+    """Read Local's items listed where they are again (keys: only these; None: all of them), so files added to their
+    folders show, and ones changed or removed are as they are now: what a rescan does, by itself. Nothing in those
+    folders is written, moved or deleted. One on a drive that isn't connected now, or whose folder isn't there any
+    more, is left as it was recorded, so its tile says so (downloads.problems) and its tags and sets are kept.
+    Each folder is read without holding Local's records (it can take a while), then what changed is saved at once.
+    Returns {"checked", "changed": [names], "missing": n (folder gone), "away": n (drive not connected)}."""
+    sdir = local_dir(root)
+    with WRITING:
+        wanted = None if keys is None else set(keys)
+        todo = [(k, str(rec["location"]), rec) for k, rec in _linked(root) if wanted is None or k in wanted]
+    out = {"checked": 0, "changed": [], "missing": 0, "away": 0}
+    fresh: dict[str, tuple[str, dict, Path]] = {}
+    for key, where, rec in todo:
+        if stop is not None and stop.is_set():
+            break
+        if reach.is_away(where):
+            out["away"] += 1
+            continue
+        try:
+            folder = record_folder(sdir, rec)
+        except UnsafePath:
+            continue
+        if not folder.is_dir() or os.path.islink(folder):
+            out["missing"] += 1
+            continue
+        try:
+            listing = _listing(folder, walk(folder))
+        except ValueError:   # (more than MAX_FILES now: left as it was)
+            continue
+        out["checked"] += 1
+        if listing and _differs(rec.get("files"), listing):
+            fresh[key] = (where, listing, folder)
+    if fresh:
+        with WRITING:
+            manifest = Manifest(sdir)
+            for key, (where, listing, folder) in fresh.items():
+                rec = manifest.assets.get(key)
+                if not isinstance(rec, dict) or str(rec.get("location") or "") != where:
+                    continue   # (taken out of Local, or changed, while its folder was being read)
+                rec["files"] = listing
+                keep_picture(sdir, rec, folder, key)
+                out["changed"].append(rec.get("name") or key)
+            if out["changed"]:
+                manifest.save()
+        if out["changed"] and catalog:
+            build_catalog(cfg, root)
+    if out["changed"]:
+        log(f"Local: read again {len(out['changed'])} listed where they are, changed since: "
+            + ", ".join(out["changed"][:10]) + ("…" if len(out["changed"]) > 10 else ""))
+    return out
+
+
+def link(cfg: dict, root: Path, path: str, depth: int = 0, group: str = "", creator: str = "", progress=None,
+         stop=None) -> dict:
+    """A folder dropped on Hoard's window (hoard/linkdrop.py), linked into Local where it is: as one product (depth 0),
+    or each folder depth levels down as a product of its own (split), kept together in one of Local's folders (group,
+    issue #479). Nothing in it is copied, moved or changed. Dropped again, what's in Local already is read again now
+    (check_linked), what's new is added, and nothing is added twice; one already in a folder of Local's stays in it.
+    Returns {"added", "checked", "changed", "left": ["rel: why"], "group"}. Raises ValueError."""
+    say = progress or (lambda line: None)
+    group = group_name(group)
+    out = {"added": 0, "checked": 0, "changed": 0, "left": [], "group": group}
+    again: list[str] = []
+    if not depth:
+        source = check_source(root, path, copy=False)
+        found = linked_at(root, source)
+        if found:
+            again.append(found[0])
+        elif _resolved(str(source)) in added_sources(root):
+            raise ValueError(f"{source.name} is in Local already, copied into Hoard. To link its folder instead, take "
+                             "that copy out of Local first.")
+        else:
+            say(f"Linking {source.name}")
+            add(cfg, root, str(source), creator=creator, copy=False, catalog=False, group=group)
+            out["added"] = 1
+    else:
+        plan = split(root, path, depth, copy=False)
+        for n, pkg in enumerate(plan["packages"], 1):
+            if stop is not None and stop.is_set():
+                break
+            if pkg["added"]:
+                found = linked_at(root, Path(pkg["path"]))
+                if found:
+                    again.append(found[0])
+                continue   # (a copy in Hoard of it: left as it is)
+            say(f"Linking {n} of {len(plan['packages'])}: {pkg['name']}")
+            try:
+                add(cfg, root, pkg["path"], pkg["name"], creator or pkg["creator"], copy=False, catalog=False, group=group)
+                out["added"] += 1
+            except ValueError as e:
+                out["left"].append(f"{pkg['rel']}: {e}")
+    if again:
+        say("Checking what's in Local already")
+        if group:   # (in no folder of Local's yet: into this one; one you put in another stays there)
+            with WRITING:
+                manifest = Manifest(local_dir(root))
+                moved = 0
+                for key in again:
+                    rec = manifest.assets.get(key)
+                    if isinstance(rec, dict) and not rec.get("group"):
+                        rec["group"] = group
+                        moved += 1
+                if moved:
+                    manifest.save()
+        done = check_linked(cfg, root, keys=again, stop=stop, catalog=False)
+        out["checked"], out["changed"] = done["checked"], len(done["changed"])
+    if out["added"] or out["changed"]:
+        build_catalog(cfg, root)
+    return out
 
 
 @_writes

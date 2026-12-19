@@ -554,6 +554,8 @@ class AppServer(TLSServerMixin, ThreadingHTTPServer):
         self.hide_window = None   # the window only: minimized to the taskbar, and Hoard carries on
         self.pick_path = None     # Hoard's own window: the system's folder or file picker (kind, start) -> path or None
         self.picking = threading.Lock()   # a system picker is open (see /api/pick)
+        from .linkdrop import Drops
+        self.window_drops = Drops()   # where what was dropped on the window's page is, as the window says (linkdrop)
         # one change to the settings file at a time (the always-skip list's read and change too, issue #107);
         # re-entrant, as that change saves the settings while holding it
         self.cfg_lock = threading.RLock()
@@ -661,6 +663,9 @@ class AppServer(TLSServerMixin, ThreadingHTTPServer):
         from . import localsync   # (issue #388: the Local sync folder, as Hoard starts and every few minutes)
         self.scheduler.add("local-sync", "Look at the Local sync folder", lambda context: localsync.tick(self),
                            delay=20, every=localsync.EVERY, priority=PACKAGES)
+        from . import linkdrop   # Local's folders listed where they are, read again by themselves
+        self.scheduler.add("local-linked", "Read Local's linked folders again", lambda context: linkdrop.tick(self),
+                           delay=90, every=linkdrop.EVERY, priority=PACKAGES)
         # issue #457: the daily digest, looked at each minute (sent when its time has come, or soon after Hoard opens)
         self.scheduler.add("notify-digest", "The daily digest", lambda context: self.send_digest(),
                            delay=30, every=60, priority=PACKAGES, visible=False)

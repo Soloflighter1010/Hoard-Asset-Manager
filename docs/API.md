@@ -61,12 +61,14 @@ are JSON objects with an `error` string. See the handler for action-specific fie
 | POST | `/api/local/from-page` | key | yes | `folder: string` | object |
 | POST | `/api/local/group` | key | yes | `folders: array`, `from: string`, `group: string`, `to: string` | object |
 | POST | `/api/local/group-rename` | key | yes | `folders: array`, `from: string`, `group: string`, `to: string` | object |
+| POST | `/api/local/link` | key | yes | `creator: any`, `depth: any`, `group: any`, `path: string` | object |
 | POST | `/api/local/picture` | key | yes | `confirm: boolean`, `copy: any`, `creator: any`, `depth: any`, `folder: string`, `image: any`, `name: string`, `note: any`, `path: string` | object |
 | POST | `/api/local/preview` | key | no | `confirm: boolean`, `copy: any`, `creator: any`, `depth: any`, `folder: string`, `image: any`, `name: string`, `note: any`, `path: string` | object |
 | POST | `/api/local/remove` | key | yes | `confirm: boolean`, `copy: any`, `creator: any`, `depth: any`, `folder: string`, `image: any`, `name: string`, `note: any`, `path: string` | object |
 | POST | `/api/local/rescan` | key | yes | `confirm: boolean`, `copy: any`, `creator: any`, `depth: any`, `folder: string`, `image: any`, `name: string`, `note: any`, `path: string` | object |
 | POST | `/api/local/sync` | key | yes | `explorer: boolean`, `folder: string`, `look: boolean` | object |
 | POST | `/api/local/unitypackage` | key | no | `folder: string` | object |
+| POST | `/api/local/where` | key | no | `names: array`, `path: string` | object |
 | POST | `/api/lock` | key | yes | `confirm: boolean`, `current: any`, `keys: array`, `kind: any`, `on: any`, `phrase: string`, `pin: string` | object |
 | POST | `/api/login` | key | yes | `all: boolean`, `files: object`, `item: object`, `keys: array`, `only: string`, `quick: boolean`, `refresh: boolean`, `stores: array` | object |
 | POST | `/api/logout` | key | yes | `all: boolean`, `files: object`, `item: object`, `keys: array`, `only: string`, `quick: boolean`, `refresh: boolean`, `stores: array` | object |

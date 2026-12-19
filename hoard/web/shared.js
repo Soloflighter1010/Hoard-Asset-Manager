@@ -6296,6 +6296,68 @@ async function dropToLocal(files) {
   const added = await HoardUI.localdrop.open({ files, tr, post: apiPost, size: sizeText });
   if (added) await afterQueuedJob(added, "add-local", () => load(true));   // (closed: nothing was added)
 }
+/* Folders dropped on Hoard's window from a file manager, linked into Local where they are (hoard/linkdrop.py): nothing
+   in them is copied, moved or changed, and Hoard picks up files added to them, changed or removed by itself. A page is
+   never told where a dropped folder is, but Hoard's own window is: it's found by its name (/api/local/where).
+   Where it can't be (a web browser, the apps on a Mac or Linux), you choose it, or type where it is. Each is linked
+   as one product, or each folder inside it as a product of its own, kept together in one of Local's folders (issue
+   #479). One that's linked already is checked for changes now, which is what dropping it again is for. */
+async function dropFoldersToLocal(names) {
+  if (!names.length || !await featureNeeded("local")) return;
+  const r = await apiPost("/api/local/where", { names });
+  if (!r.ok) { toast(tr(r.data.error || "That didn't work.")); return; }
+  const folders = [...r.data.folders];
+  for (const x of r.data.errors || []) toast(tr("{0} can't be linked: {1}", x.name, tr(x.error)));
+  for (const name of r.data.unknown || []) {   // (the window couldn't say where it is: you choose it)
+    const found = await chooseDroppedFolder(name);
+    if (found) folders.push(found);
+  }
+  for (const f of folders) await linkFolder(f);
+}
+// Where a dropped folder is, when Hoard's window couldn't say: chosen with the system's picker, or typed. Its
+// description (linkdrop.describe), or null if you didn't choose one.
+async function chooseDroppedFolder(name) {
+  let value = "";
+  for (;;) {
+    value = await HoardUI.dialogs.open({ kind: "folder", inputId: "linkWhere", icon: "folder", tr, norm, max: 1000, value,
+      title: tr("Where is {0}?", name), keep: [name], ok: tr("Next"), browse: canPick() ? input => browseInto(input) : null,
+      detail: tr("Hoard can't tell from here where a dropped folder is. Choose it, or type where it is. It's linked where it is: never copied, moved or changed.") });
+    if (!value) return null;
+    const r = await apiPost("/api/local/where", { path: value });
+    if (!r.ok) { toast(tr(r.data.error || "That didn't work.")); return null; }
+    if (r.data.folders.length) return r.data.folders[0];
+    toast(tr((r.data.errors[0] || {}).error || "That didn't work."));
+  }
+}
+// Link one folder (linkdrop.describe's): asked how first, or, linked already, whether to check it for changes now.
+async function linkFolder(f) {
+  let body;
+  if (f.linked) {
+    if (!await ask(tr("{0} is linked in Local already. Check it for changes now?", f.name), "Check it now", false, "Not now")) return;
+    body = { path: f.path, depth: 0 };
+  } else {
+    const inside = f.folders > 0;
+    const blocks = [{ type: "text", text: f.path, cls: "link-where" },
+                    { type: "text", tone: "hint", text: tr("It stays where it is. Hoard only reads it, and picks up files added to it, changed or removed by itself.") }];
+    if (inside) blocks.push({ type: "radios", id: "linkHow", value: f.files ? "one" : "each", items: [
+      { value: "one", label: tr("As one product") },
+      { value: "each", label: tr(f.folders === 1 ? "Each folder inside it as a product of its own (1 folder)"
+                                                 : "Each folder inside it as a product of its own ({0} folders)", f.folders) }] });
+    if (f.inside_linked) blocks.push({ type: "text", tone: "hint", text: tr(f.inside_linked === 1
+      ? "1 folder inside it is linked already: it's checked for changes, not added again."
+      : "{0} folders inside it are linked already: they're checked for changes, not added again.", f.inside_linked) });
+    blocks.push({ type: "field", id: "linkGroup", label: tr("Keep in this folder in Local (optional)"), value: inside && !f.files ? f.name : "", max: 60 },
+                { type: "field", id: "linkCreator", label: tr("Made by (optional)"), value: "", max: 200, placeholder: tr("You") });
+    const res = await askForm({ icon: "folder", title: tr("Link {0} to Local?", f.name), keep: [f.name, f.path],
+                                ok: tr("Link to Local"), blocks });
+    if (!res || !res.ok) return;
+    body = { path: f.path, depth: res.fields.linkHow === "each" ? 1 : 0, group: res.fields.linkGroup || "",
+             creator: res.fields.linkCreator || "" };
+  }
+  const r = await apiPost("/api/local/link", body);
+  if (!r.ok) { toast(tr(r.data.error || "That didn't work.")); return; }
+  await afterQueuedJob(r, "add-local", () => load(true));
+}
 // Do what a click in Sets and Wishlists says: open a set, select one, or one of its buttons.
 async function setAct(e) {
   const open = e.target.closest("[data-setopen]");

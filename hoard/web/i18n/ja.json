@@ -3254,5 +3254,20 @@
  "{0} waiting their turn": "{0}件が順番待ち中",
  "Drop it on Hoard": "Hoardにドロップしてください",
  "{0} products in your hoard!": "コレクションの商品が{0}個になりました!",
- "{0} has everything in it!": "{0}がすべてそろいました!"
+ "{0} has everything in it!": "{0}がすべてそろいました!",
+ "{0} can't be linked: {1}": "{0} はリンクできません：{1}",
+ "Where is {0}?": "{0} はどこにありますか?",
+ "Hoard can't tell from here where a dropped folder is. Choose it, or type where it is. It's linked where it is: never copied, moved or changed.": "ここからは、ドロップしたフォルダーの場所が Hoard にはわかりません。フォルダーを選ぶか、場所を入力してください。フォルダーはその場所のままリンクされ、コピー・移動・変更されることはありません。",
+ "{0} is linked in Local already. Check it for changes now?": "{0} はすでにローカルにリンクされています。今すぐ変更を確認しますか?",
+ "Check it now": "今すぐ確認",
+ "It stays where it is. Hoard only reads it, and picks up files added to it, changed or removed by itself.": "フォルダーはその場所のままです。Hoard は読み取るだけで、追加・変更・削除されたファイルを自動で反映します。",
+ "As one product": "1つのプロダクトとして",
+ "Each folder inside it as a product of its own (1 folder)": "中の各フォルダーをそれぞれ別のプロダクトとして(1フォルダー)",
+ "Each folder inside it as a product of its own ({0} folders)": "中の各フォルダーをそれぞれ別のプロダクトとして({0}フォルダー)",
+ "1 folder inside it is linked already: it's checked for changes, not added again.": "中の1つのフォルダーはすでにリンクされています。再度追加はせず、変更を確認します。",
+ "{0} folders inside it are linked already: they're checked for changes, not added again.": "中の{0}フォルダーはすでにリンクされています。再度追加はせず、変更を確認します。",
+ "Keep in this folder in Local (optional)": "ローカルのこのフォルダーにまとめる(任意)",
+ "Link {0} to Local?": "{0} をローカルにリンクしますか?",
+ "Link to Local": "ローカルにリンク",
+ "Drop a folder, or choose one.": "フォルダーをドロップするか、選んでください。"
 }
