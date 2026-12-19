@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <title>Theme builder: make your own theme for Hoard</title>
+  <meta name="description" content="Make a theme of your own for Hoard: pick its colours, see Hoard in them as you go, check it reads well in dark and light, and save a file to import in Hoard's settings.">
+  <meta property="og:site_name" content="Hoard">
+  <meta property="og:title" content="Theme builder: make your own theme for Hoard">
+  <meta property="og:description" content="Pick your colours, see Hoard in them as you go, check it reads well, and save a theme file to import in Hoard.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://hoard.furryup.link/theme-builder.html">
+  <meta property="og:image" content="https://hoard.furryup.link/img/social.jpg">
+  <meta property="og:image:type" content="image/jpeg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Hoard's logo, beside a shelf of tiles in each store's colour">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="theme-color" content="#F0B429">
+  <meta name="color-scheme" content="dark light">
+  <link rel="icon" href="favicon.ico">
+  <link rel="preload" href="fonts/DelaGothicOne-Regular.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/ZenMaruGothic-Medium.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/ZenMaruGothic-Bold.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="theme-builder.css">
+</head>
+<body>
+  <div class="glow" aria-hidden="true"><div class="glow-in"></div></div>
+  <a class="skip" href="#main">Skip to the page</a>
+  <header class="bar">
+    <a class="brand" href="./"><svg viewBox="0 0 226 64" role="img" aria-label="Hoard, home"><g class="boxes heap">
+  <g transform="translate(12.52 48.3) rotate(3)"><g class="hb" data-box="booth" style="--i:0;--fx:-9px;--fr:-55deg"><rect x="-8.74" y="-8.74" width="17.48" height="17.48" rx="4.73" fill="#FF6259" style="stroke: var(--cave)" stroke-width="2.67"/></g></g>
+  <g transform="translate(31.86 48.3) rotate(-5)"><g class="hb" data-box="itch" style="--i:1;--fx:9px;--fr:55deg"><rect x="-8.74" y="-8.74" width="17.48" height="17.48" rx="4.73" fill="#7ED67A" style="stroke: var(--cave)" stroke-width="2.67"/></g></g>
+  <g transform="translate(51.19 48.3) rotate(5)"><g class="hb" data-box="projects" style="--i:2;--fx:9px;--fr:55deg"><rect x="-8.74" y="-8.74" width="17.48" height="17.48" rx="4.73" fill="#EDE4D3" style="stroke: var(--cave)" stroke-width="2.67"/><path d="M0 -4.72 L4.09 -2.36 L4.09 2.36 L0 4.72 L-4.09 2.36 L-4.09 -2.36Z M-4.09 -2.36 L0 0 L4.09 -2.36 M0 0 L0 4.72" fill="none" stroke="#211C18" stroke-width="1.54" stroke-linejoin="round" stroke-linecap="round"/></g></g>
+  <g transform="translate(22.19 32.46) rotate(7)"><g class="hb" data-box="gumroad" style="--i:3;--fx:-9px;--fr:-55deg"><rect x="-8.74" y="-8.74" width="17.48" height="17.48" rx="4.73" fill="#FF8AD8" style="stroke: var(--cave)" stroke-width="2.67"/></g></g>
+  <g transform="translate(41.53 32.46) rotate(-8)"><g class="hb" data-box="payhip" style="--i:4;--fx:9px;--fr:55deg"><rect x="-8.74" y="-8.74" width="17.48" height="17.48" rx="4.73" fill="#95A0FF" style="stroke: var(--cave)" stroke-width="2.67"/></g></g>
+  <g transform="translate(31.86 16.11) rotate(-4)"><g class="hb" data-box="gold" style="--i:5;--fx:9px;--fr:55deg"><rect x="-9.26" y="-9.26" width="18.51" height="18.51" rx="4.73" fill="#F0B429" style="stroke: var(--cave)" stroke-width="2.67"/><path class="spark" d="M3.7 -5.92 L4.72 -3.24 L7.4 -2.22 L4.72 -1.2 L3.7 1.48 L2.68 -1.2 L0 -2.22 L2.68 -3.24Z" fill="#FFF8E6"/></g></g>
+</g><g class="word"><path transform="translate(74.00 47.00) scale(0.04400 -0.04400)" d="M430 0Q436 147 436 271Q436 315 414.5 341.0Q393 367 360 367Q325 367 300.5 333.0Q276 299 276 240L275 242Q275 79 279 0H40Q48 144 48 390Q48 636 40 780H278L279 472L278 419Q302 489 349.5 522.5Q397 556 457 556Q517 556 561.0 529.5Q605 503 627.5 458.0Q650 413 650 357V213Q650 80 655 0Z"/><path transform="translate(103.70 47.00) scale(0.04400 -0.04400)" d="M30 275Q30 400 110.5 478.0Q191 556 362 556Q477 556 554.5 518.5Q632 481 669.0 417.5Q706 354 706 275Q706 146 620.5 68.0Q535 -10 362 -10Q191 -10 110.5 68.5Q30 147 30 275ZM495 274Q495 323 463.0 354.5Q431 386 366 386Q301 386 271.0 355.0Q241 324 241 274Q241 222 271.0 191.0Q301 160 366 160Q431 160 463.0 191.0Q495 222 495 274Z"/><path transform="translate(135.20 47.00) scale(0.04400 -0.04400)" d="M681 166Q681 132 689.0 118.0Q697 104 721 98L717 4Q685 -1 661.5 -3.0Q638 -5 599 -5Q513 -5 485.0 33.5Q457 72 457 132V157Q428 75 372.5 35.0Q317 -5 231 -5Q131 -5 80.5 35.0Q30 75 30 154Q30 219 73.0 256.0Q116 293 206 307Q130 361 54 401Q114 477 191.0 516.5Q268 556 378 556Q532 556 606.5 489.5Q681 423 681 285ZM239 312Q299 319 389 319Q426 319 441.0 328.0Q456 337 456 351Q456 363 441.0 371.5Q426 380 399 380Q348 380 309.0 363.0Q270 346 239 312ZM457 236V262Q433 250 404.0 243.5Q375 237 334 231L298 225Q242 214 242 187Q242 158 294 158Q350 158 395.0 179.5Q440 201 457 236Z"/><path transform="translate(166.93 47.00) scale(0.04400 -0.04400)" d="M272 398Q314 549 481 549Q510 549 537 545L505 321Q433 348 387 348Q330 348 303.0 314.0Q276 280 276 223V224L275 158Q275 87 279 0H40Q48 144 48 272Q48 400 40 546Q106 543 141 543Q178 543 242 546Z"/><path transform="translate(191.44 47.00) scale(0.04400 -0.04400)" d="M688 389Q688 188 694 0H468L471 120Q442 53 387.0 21.5Q332 -10 257 -10Q192 -10 140.0 27.0Q88 64 59.0 127.5Q30 191 30 267Q30 342 59.0 408.5Q88 475 140.5 515.5Q193 556 260 556Q338 556 393.5 523.5Q449 491 476 423Q476 480 472 606Q468 728 468 778H694Q688 592 688 389ZM473 273Q473 326 442.0 351.0Q411 376 364 376Q319 376 288.5 347.5Q258 319 258 273Q258 222 286.0 190.0Q314 158 362 158Q411 158 442.0 185.5Q473 213 473 273Z"/></g></svg></a>
+    <nav class="apptabs" aria-label="Site">
+      <a href="./">Home</a>
+      <a href="demo/">Try it</a>
+      <a href="how-it-works.html">How it works</a>
+      <a href="docs/Hoard-and-Other-Tools.html">Compare</a>
+      <a href="trust.html">Trust</a>
+      <a href="./#unity">Unity</a>
+      <a href="docs/">Docs</a>
+      <a href="changelog.html">What's new</a>
+      <a href="testers.html">Thanks to testers</a>
+    </nav>
+    <div class="bar-tools">
+      <a class="ghost star-us" href="https://github.com/Soloflighter1010/Hoard-Asset-Manager" title="Star Hoard on GitHub: it helps others find it"><svg class="star" viewBox="0 0 16 16" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M8 1.2l2.05 4.3 4.7.55-3.47 3.22.92 4.65L8 11.6l-4.2 2.32.92-4.65L1.25 6.05l4.7-.55z"/></svg>Star on GitHub</a>
+      <a class="primary" href="./#download">Download</a>
+    </div>
+  </header>
+
+  <main id="main" class="tb">
+    <section class="tb-head">
+      <p class="eyebrow">Theme builder</p>
+      <h1>Make Hoard your own colour</h1>
+      <p class="lede">Start from one of Hoard's themes or from a single colour, change anything, and see Hoard in it
+        as you go, in dark and light. When it's right, save the theme file and import it in Hoard: <b>Settings</b> ›
+        <b>Appearance</b> › <b>Import a theme...</b></p>
+      <p class="tb-private">Everything happens in this page: nothing you make is sent anywhere. Your work is kept in
+        this browser until you start another.</p>
+      <noscript><p class="tb-warn">The theme builder needs JavaScript to run. Hoard's own themes are in Settings.</p></noscript>
+    </section>
+
+    <div class="tb-app" id="builder" hidden>
+      <!-- What to start from, the theme's own words, and the colours -->
+      <section class="tb-panel tb-controls" aria-labelledby="tb-start-h">
+        <h2 id="tb-start-h" class="tb-h">Start from</h2>
+        <div class="tb-row">
+          <label class="tb-field">One of Hoard's themes
+            <select id="tbPreset"></select></label>
+          <button class="ghost" id="tbUsePreset" type="button">Start from it</button>
+        </div>
+        <details class="tb-gen" id="tbGen">
+          <summary>Or make one from a colour</summary>
+          <div class="tb-row tb-gen-row">
+            <label class="tb-field tb-swatch-field">Accent <input type="color" id="tbGenAccent" value="#3FB8AF"></label>
+            <label class="tb-field tb-swatch-field">Tint for the page <input type="color" id="tbGenTint" value="#1F3A44"></label>
+            <label class="tb-field tb-range">How dark by night <input type="range" id="tbGenDepth" min="0" max="100" value="55"></label>
+          </div>
+          <div class="tb-row">
+            <button class="primary" id="tbGenerate" type="button">Make it</button>
+            <button class="ghost" id="tbSurprise" type="button">Surprise me</button>
+          </div>
+          <p class="tb-hint">Every check below passes in what it makes. Change anything after.</p>
+        </details>
+
+        <h2 class="tb-h">About it</h2>
+        <label class="tb-field">Name <input type="text" id="tbName" maxlength="40" autocomplete="off" spellcheck="false"></label>
+        <label class="tb-field">A line about it <input type="text" id="tbMood" maxlength="160" autocomplete="off"></label>
+        <label class="tb-field">Made by (shown in Hoard; leave it empty if you like) <input type="text" id="tbAuthor" maxlength="60" autocomplete="off"></label>
+        <fieldset class="tb-corners">
+          <legend>Corners</legend>
+          <label><input type="radio" name="tbShapes" value="rounded" checked> Rounded</label>
+          <label><input type="radio" name="tbShapes" value="cut"> Cut, as Neon Circuit and Redline have</label>
+        </fieldset>
+
+        <div class="tb-modehead">
+          <h2 class="tb-h">Colours</h2>
+          <div class="tb-seg" role="radiogroup" aria-label="Which colours you're changing">
+            <button type="button" role="radio" aria-checked="true" data-mode="dark">Dark</button>
+            <button type="button" role="radio" aria-checked="false" data-mode="light">Light</button>
+          </div>
+        </div>
+        <p class="tb-hint">Each theme has a dark version and a light one: Hoard shows whichever your computer, or
+          <b>Light or Dark</b> in Settings, asks for. <button class="tb-link" id="tbFlip" type="button">Make light from dark</button></p>
+        <div id="tbColours" class="tb-colours"></div>
+        <div class="tb-row tb-undo">
+          <button class="ghost" id="tbUndo" type="button" disabled>Undo</button>
+          <button class="ghost" id="tbRedo" type="button" disabled>Redo</button>
+        </div>
+      </section>
+
+      <!-- Hoard in it -->
+      <section class="tb-panel tb-look" aria-labelledby="tb-look-h">
+        <div class="tb-lookhead">
+          <h2 id="tb-look-h" class="tb-h">Hoard in it</h2>
+          <div class="tb-seg tb-screens" role="radiogroup" aria-label="Which part of Hoard">
+            <button type="button" role="radio" aria-checked="true" data-screen="library">Library</button>
+            <button type="button" role="radio" aria-checked="false" data-screen="details">A product</button>
+            <button type="button" role="radio" aria-checked="false" data-screen="downloads">Downloads</button>
+            <button type="button" role="radio" aria-checked="false" data-screen="settings">Settings</button>
+          </div>
+          <label class="tb-check"><input type="checkbox" id="tbBoth"> Dark and light side by side</label>
+        </div>
+        <div class="tb-previews" id="tbPreviews"></div>
+        <p class="tb-hint">A picture of Hoard drawn in your colours: the products in it are made up.</p>
+      </section>
+
+      <!-- The checks, and saving -->
+      <section class="tb-panel tb-side" aria-labelledby="tb-checks-h">
+        <h2 id="tb-checks-h" class="tb-h">Checks</h2>
+        <p class="tb-summary" id="tbSummary" aria-live="polite"></p>
+        <div class="tb-row">
+          <button class="ghost" id="tbFix" type="button">Fix them for me</button>
+        </div>
+        <p class="tb-hint">The checks Hoard's own themes pass: text 4.5:1 on what it's on, the accent 3:1, and each
+          store's colour 3:1 on the page and not taken for the accent. Hoard imports a theme that misses some, and says
+          so. Fixing moves only text, lines and store colours, never the backgrounds you chose.</p>
+        <ul class="tb-checks" id="tbChecks"></ul>
+
+        <h2 class="tb-h">Save it</h2>
+        <div class="tb-row tb-save">
+          <button class="primary" id="tbSave" type="button">Save theme file</button>
+          <button class="ghost" id="tbCopy" type="button">Copy as text</button>
+          <button class="ghost" id="tbLink" type="button">Copy a link to it</button>
+        </div>
+        <ol class="tb-steps">
+          <li>Press <b>Save theme file</b>: your browser saves a <code>.hoardtheme</code> file.</li>
+          <li>In Hoard, open <b>Settings</b> › <b>Appearance</b> and press <b>Import a theme...</b></li>
+          <li>Choose the file. Your theme is in the <b>Yours</b> tab, chosen. Import it again after changing it here,
+            and it's updated.</li>
+        </ol>
+        <h2 class="tb-h">Open one</h2>
+        <div class="tb-drop" id="tbDrop">
+          <p>Drop a theme file here, or</p>
+          <button class="ghost" id="tbOpen" type="button">Open a theme file</button>
+          <input type="file" id="tbFile" accept=".hoardtheme,.json,application/json" hidden>
+          <p class="tb-hint">In Hoard, <b>Save this theme as a file</b> saves any theme, Hoard's own too, to start from.</p>
+        </div>
+        <p class="tb-note" id="tbNote" role="status" aria-live="polite"></p>
+      </section>
+    </div>
+
+    <!-- A picture of Hoard, drawn in the theme's colours (its own custom properties, set on .pv): copied once for each
+         mode shown. Made-up products only. -->
+    <template id="tbPreview">
+      <div class="pv">
+        <div class="pv-bar">
+          <span class="pv-logo" aria-hidden="true"><i class="b1"></i><i class="b2"></i><i class="b3"></i></span>
+          <span class="pv-tabs"><span class="pv-tab on">Library</span><span class="pv-tab">Downloads</span><span class="pv-tab">Projects</span></span>
+          <span class="pv-search">Search your hoard</span>
+          <span class="pv-btn primary">Sync</span><span class="pv-btn">Menu</span>
+        </div>
+        <div class="pv-screen" data-screen="library">
+          <aside class="pv-side">
+            <p class="pv-sidehead">Stores</p>
+            <p class="pv-store on"><i class="dot all"></i>Everything<small>1,034</small></p>
+            <p class="pv-store"><i class="dot" data-store="booth"></i>Booth<small>412</small></p>
+            <p class="pv-store"><i class="dot" data-store="gumroad"></i>Gumroad<small>230</small></p>
+            <p class="pv-store"><i class="dot" data-store="jinxxy"></i>Jinxxy<small>98</small></p>
+            <p class="pv-store"><i class="dot" data-store="payhip"></i>Payhip<small>141</small></p>
+            <p class="pv-store"><i class="dot" data-store="itch"></i>itch.io<small>64</small></p>
+            <p class="pv-store"><i class="dot" data-store="local"></i>Local<small>89</small></p>
+            <p class="pv-sidehead">Your tags</p>
+            <p class="pv-chips"><span class="pv-chip">avatars</span><span class="pv-chip on">outfits</span><span class="pv-chip">shaders</span></p>
+          </aside>
+          <div class="pv-main">
+            <p class="pv-title">Library <small>1,034 products</small></p>
+            <p class="pv-chips"><span class="pv-chip on">All</span><span class="pv-chip">Avatars</span><span class="pv-chip">Clothes</span><span class="pv-chip">New</span></p>
+            <div class="pv-grid">
+              <span class="pv-tile" data-store="booth"><i class="pv-art h1"></i><b>Rusk</b><small>Kitsu Studio</small><em class="pv-new">New</em></span>
+              <span class="pv-tile chosen" data-store="gumroad"><i class="pv-art h2"></i><b>Mochi</b><small>Anko Works</small></span>
+              <span class="pv-tile" data-store="payhip"><i class="pv-art h3"></i><b>Yuzu Hoodie</b><small>Kinako</small><em class="pv-warn">Update</em></span>
+              <span class="pv-tile" data-store="itch"><i class="pv-art h4"></i><b>Fluffy Shader</b><small>Moss</small></span>
+              <span class="pv-tile" data-store="jinxxy"><i class="pv-art h5"></i><b>Ears Pack</b><small>Tama</small></span>
+              <span class="pv-tile" data-store="local"><i class="pv-art h6"></i><b>My Textures</b><small>You</small></span>
+              <span class="pv-tile" data-store="booth"><i class="pv-art h7"></i><b>Sneakers</b><small>Kitsu Studio</small></span>
+              <span class="pv-tile" data-store="gumroad"><i class="pv-art h8"></i><b>Tail Physics</b><small>Anko Works</small></span>
+            </div>
+          </div>
+          <span class="pv-toast">Downloaded Rusk.</span>
+        </div>
+        <div class="pv-screen" data-screen="details" hidden>
+          <div class="pv-detail">
+            <i class="pv-art big h2"></i>
+            <div class="pv-dbody">
+              <p class="pv-eyebrow" data-store-text="gumroad">Gumroad</p>
+              <p class="pv-title">Mochi</p>
+              <p class="pv-dust">by Anko Works · bought 3 March</p>
+              <p class="pv-row"><span class="pv-btn primary">Download</span><span class="pv-btn">Open folder</span><span class="pv-link">Store page</span></p>
+              <p class="pv-notice"><b>A newer version is out.</b> Download it to have both.</p>
+              <p class="pv-chips"><span class="pv-chip on">avatars</span><span class="pv-chip">favourites</span><span class="pv-chip">+ Add a tag</span></p>
+              <p class="pv-file"><span>Mochi_v2.1.unitypackage</span><small>182 MB</small></p>
+              <p class="pv-file"><span>Mochi_textures.zip</span><small>64 MB</small></p>
+            </div>
+          </div>
+        </div>
+        <div class="pv-screen" data-screen="downloads" hidden>
+          <div class="pv-dl">
+            <p class="pv-title">Downloads <small>3 going, 1 couldn't</small></p>
+            <p class="pv-dlrow"><i class="dot" data-store="booth"></i><span>Rusk <small>rusk_v3.unitypackage</small></span><span class="pv-bar-track"><i class="pv-fill f70"></i></span><small>70%</small></p>
+            <p class="pv-dlrow"><i class="dot" data-store="payhip"></i><span>Yuzu Hoodie <small>yuzu.zip</small></span><span class="pv-bar-track"><i class="pv-fill f35"></i></span><small>35%</small></p>
+            <p class="pv-dlrow"><i class="dot" data-store="itch"></i><span>Fluffy Shader <small>fluffy.unitypackage</small></span><span class="pv-bar-track"><i class="pv-fill f10"></i></span><small>Waiting</small></p>
+            <p class="pv-dlrow pv-bad"><i class="dot" data-store="gumroad"></i><span>Tail Physics <small>The store said no: sign in again.</small></span><span class="pv-btn">Try again</span></p>
+            <p class="pv-sidehead">What takes up space</p>
+            <p class="pv-kinds"><i class="k1"></i><i class="k2"></i><i class="k3"></i><i class="k4"></i></p>
+          </div>
+        </div>
+        <div class="pv-screen" data-screen="settings" hidden>
+          <div class="pv-win">
+            <p class="pv-title">Settings</p>
+            <p class="pv-search">Find a setting</p>
+            <p class="pv-sidehead">Appearance</p>
+            <p class="pv-opt"><i class="pv-radio on"></i>Match my computer <i class="pv-radio"></i>Light <i class="pv-radio"></i>Dark</p>
+            <p class="pv-opt"><i class="pv-box on"></i>Coloured glow behind the page</p>
+            <p class="pv-opt"><i class="pv-box"></i>Pause moving pictures</p>
+            <p class="pv-dust">Make a theme of your own in the <span class="pv-link">theme builder</span>.</p>
+            <p class="pv-sidehead">Downloads</p>
+            <p class="pv-opt">Keep previous versions <span class="pv-select">2</span></p>
+            <p class="pv-notice warn">Hoard couldn't reach Booth. It'll try again in 5 minutes.</p>
+            <p class="pv-row"><span class="pv-btn primary">Make a backup</span><span class="pv-btn">Restore a backup...</span></p>
+          </div>
+        </div>
+      </div>
+    </template>
+  </main>
+
+  <footer class="foot">
+    <div class="foot-brand"><svg viewBox="0 0 64 64" aria-hidden="true" width="22" height="22"><g class="boxes heap">
+  <g transform="translate(12.52 48.3) rotate(3)"><g class="hb" data-box="booth" style="--i:0;--fx:-9px;--fr:-55deg"><rect x="-8.74" y="-8.74" width="17.48" height="17.48" rx="4.73" fill="#FF6259" style="stroke: var(--cave)" stroke-width="2.67"/></g></g>
+  <g transform="translate(31.86 48.3) rotate(-5)"><g class="hb" data-box="itch" style="--i:1;--fx:9px;--fr:55deg"><rect x="-8.74" y="-8.74" width="17.48" height="17.48" rx="4.73" fill="#7ED67A" style="stroke: var(--cave)" stroke-width="2.67"/></g></g>
+  <g transform="translate(51.19 48.3) rotate(5)"><g class="hb" data-box="projects" style="--i:2;--fx:9px;--fr:55deg"><rect x="-8.74" y="-8.74" width="17.48" height="17.48" rx="4.73" fill="#EDE4D3" style="stroke: var(--cave)" stroke-width="2.67"/><path d="M0 -4.72 L4.09 -2.36 L4.09 2.36 L0 4.72 L-4.09 2.36 L-4.09 -2.36Z M-4.09 -2.36 L0 0 L4.09 -2.36 M0 0 L0 4.72" fill="none" stroke="#211C18" stroke-width="1.54" stroke-linejoin="round" stroke-linecap="round"/></g></g>
+  <g transform="translate(22.19 32.46) rotate(7)"><g class="hb" data-box="gumroad" style="--i:3;--fx:-9px;--fr:-55deg"><rect x="-8.74" y="-8.74" width="17.48" height="17.48" rx="4.73" fill="#FF8AD8" style="stroke: var(--cave)" stroke-width="2.67"/></g></g>
+  <g transform="translate(41.53 32.46) rotate(-8)"><g class="hb" data-box="payhip" style="--i:4;--fx:9px;--fr:55deg"><rect x="-8.74" y="-8.74" width="17.48" height="17.48" rx="4.73" fill="#95A0FF" style="stroke: var(--cave)" stroke-width="2.67"/></g></g>
+  <g transform="translate(31.86 16.11) rotate(-4)"><g class="hb" data-box="gold" style="--i:5;--fx:9px;--fr:55deg"><rect x="-9.26" y="-9.26" width="18.51" height="18.51" rx="4.73" fill="#F0B429" style="stroke: var(--cave)" stroke-width="2.67"/><path class="spark" d="M3.7 -5.92 L4.72 -3.24 L7.4 -2.22 L4.72 -1.2 L3.7 1.48 L2.68 -1.2 L0 -2.22 L2.68 -3.24Z" fill="#FFF8E6"/></g></g>
+</g></svg><span>Hoard</span></div>
+    <nav class="foot-links" aria-label="About Hoard">
+      <a href="docs/">Docs</a>
+      <a href="how-it-works.html">How it works</a>
+      <a href="docs/Hoard-and-Other-Tools.html">Hoard compared with other tools</a>
+      <a href="changelog.html">What's new</a>
+      <a href="testers.html">Thanks to testers</a>
+      <a href="credits.html">Picture credits</a>
+      <a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues">Report a problem</a>
+      <a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/blob/main/PRIVACY.md">Privacy</a>
+      <a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/blob/main/TERMS.md">Terms</a>
+      <a href="vcc/">VCC listing</a>
+      <a href="trust.html">How you can trust Hoard</a>
+      <a href="stores.html">For stores</a>
+      <a href="theme-builder.html">Theme builder</a>
+      <a href="ai.html">AI disclosure</a>
+      <a href="acknowledgements.html">Acknowledgements</a>
+      <a href="press.html">Press kit</a>
+      <a href="https://discord.gg/psNsAGj75Q">Discord</a>
+      <a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager">GitHub</a>
+    </nav>
+    <p class="foot-note">Free and open source under the MIT license. Made by <a href="https://x.com/SoloFlighter101" rel="noopener">@SoloFlighter101</a>.
+      Not affiliated with VRChat, Booth, Gumroad, Jinxxy, Payhip or itch.io.</p>
+  </footer>
+  <script src="theme-presets.js"></script>
+  <script src="theme-core.js"></script>
+  <script src="theme-builder.js"></script>
+</body>
+</html>
