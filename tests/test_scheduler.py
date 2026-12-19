@@ -9,6 +9,11 @@ from unittest import mock
 from tests.isolation import IsolatedTestCase
 from hoard.scheduler import Again, Scheduler
 
+# Seconds a test waits for what must happen: a background step, which writes the scheduler's and the reader's state
+# to a new home's SQLite database. That took over 5 s on a slow Windows runner, where most of these tests take a
+# fifth of a second (a waiting test ends as soon as it happens). What mustn't happen is still waited for briefly.
+SOON = 30
+
 
 class Scheduling(IsolatedTestCase):
     def scheduler(self, **kwargs):
@@ -24,7 +29,7 @@ class Scheduling(IsolatedTestCase):
                 scheduler = self.scheduler(path=path)
                 ran = threading.Event()
                 scheduler.add("reader", "Reading packages", lambda context: ran.set())
-                self.assertTrue(ran.wait(5))
+                self.assertTrue(ran.wait(SOON))
                 scheduler.close()
 
     def test_a_transient_call_writes_nothing(self):
@@ -36,7 +41,7 @@ class Scheduling(IsolatedTestCase):
             for _ in range(3):
                 ran.clear()
                 scheduler.call("A job", ran.set)
-                self.assertTrue(ran.wait(5))
+                self.assertTrue(ran.wait(SOON))
             with scheduler._condition:   # (until each call has ended: its end is the other write it once made)
                 while scheduler._tasks or scheduler._workers:
                     scheduler._condition.wait(0.1)
@@ -70,7 +75,7 @@ class Scheduling(IsolatedTestCase):
             closer = threading.Thread(target=lambda: (scheduler.close(), closed.set()))
             writer.start()
             try:
-                self.assertTrue(entered.wait(5))
+                self.assertTrue(entered.wait(SOON))
                 closer.start()
                 self.assertFalse(closed.wait(0.1), "close must finish the write before returning ownership of the home")
             finally:
@@ -87,7 +92,7 @@ class Scheduling(IsolatedTestCase):
         entered, release = threading.Event(), threading.Event()
         self.addCleanup(release.set)
         scheduler.call("User work", lambda: (entered.set(), release.wait(5)))
-        self.assertTrue(entered.wait(5))
+        self.assertTrue(entered.wait(SOON))
         self.assertFalse(scheduler.external_progress("pictures", "Matching pictures", 0, 3))
         scheduler.action("pictures", "pause")
         release.set()
@@ -115,7 +120,7 @@ class Scheduling(IsolatedTestCase):
             return again
 
         first.add("package-reader", "Reading packages", first_step)
-        self.assertTrue(saved.wait(5))
+        self.assertTrue(saved.wait(SOON))
         first.close()
         self.assertTrue(needs.NeedsIndex(index_path).fresh(str(folder / "first.zip")))
         second = self.scheduler(path=schedule_path)
@@ -125,7 +130,7 @@ class Scheduling(IsolatedTestCase):
         with mock.patch.object(needs, "read_file", wraps=needs.read_file) as read:
             reader.register(second)
             second.action("package-reader", "resume")
-            self.assertTrue(finished.wait(5))
+            self.assertTrue(finished.wait(SOON))
             second.close()
         self.assertEqual([call.args[0].name for call in read.call_args_list], ["second.zip"])
         self.assertEqual(second.snapshot()[0]["progress"]["done"], 2)
@@ -157,7 +162,7 @@ class Scheduling(IsolatedTestCase):
 
         with mock.patch.object(restored, "_download", download):
             restored.kick()
-            self.assertTrue(done.wait(5))
+            self.assertTrue(done.wait(SOON))
             second.close()
         self.assertEqual(seen, ["First", "Second"])
 
@@ -215,13 +220,13 @@ class Scheduling(IsolatedTestCase):
             release.wait(5)
 
         scheduler.add("packages", "Reading packages", reader)
-        self.assertTrue(reading.wait(5))
+        self.assertTrue(reading.wait(SOON))
         scheduler.call("Download", user_job)
-        self.assertTrue(foreground.wait(5))
+        self.assertTrue(foreground.wait(SOON))
         next_unit.set()
         self.assertFalse(resumed.wait(0.1), "the reader must not begin another unit while user work runs")
         release.set()
-        self.assertTrue(resumed.wait(5))
+        self.assertTrue(resumed.wait(SOON))
 
     def test_a_reader_beside_your_tasks_carries_on(self):
         """One registered beside=True (Reading products' pages: it keeps off the stores your task uses itself) starts
@@ -241,7 +246,7 @@ class Scheduling(IsolatedTestCase):
             return Again(0.01) if len(steps) < 3 else None
 
         scheduler.call("Download", user_job)
-        self.assertTrue(foreground.wait(5))
+        self.assertTrue(foreground.wait(SOON))
         scheduler.add("store-pages", "Reading products' pages", pages, durable=False, beside=True)
         scheduler.add("packages", "Reading packages", lambda context: other.set(), durable=False)
         for _ in range(200):
@@ -251,7 +256,7 @@ class Scheduling(IsolatedTestCase):
         self.assertEqual(len(steps), 3, "all its steps while the download runs")
         self.assertFalse(other.is_set(), "other maintenance still waits for your task")
         release.set()
-        self.assertTrue(other.wait(5))
+        self.assertTrue(other.wait(SOON))
 
     def test_restart_retains_pause_and_completed_work(self):
         scheduler = self.scheduler(path=self.test_home / "schedule.json")
@@ -264,7 +269,7 @@ class Scheduling(IsolatedTestCase):
             return Again()
 
         scheduler.add("packages", "Reading packages", first)
-        self.assertTrue(saved.wait(5))
+        self.assertTrue(saved.wait(SOON))
         scheduler.close()
         restarted = self.scheduler(path=self.test_home / "schedule.json")
         seen, finished = [], threading.Event()
@@ -279,7 +284,7 @@ class Scheduling(IsolatedTestCase):
         self.assertNotIn("/private/file", str(restarted.snapshot()))
         self.assertFalse(finished.wait(0.1))
         restarted.action("packages", "resume")
-        self.assertTrue(finished.wait(5))
+        self.assertTrue(finished.wait(SOON))
         self.assertEqual(seen, [1], "the completed first unit must not be repeated")
 
     def test_stop_wakes_a_paused_worker_without_losing_its_checkpoint(self):
@@ -297,12 +302,65 @@ class Scheduling(IsolatedTestCase):
                 returned.set()
 
         scheduler.add("packages", "Reading packages", reader)
-        self.assertTrue(paused.wait(5))
+        self.assertTrue(paused.wait(SOON))
         scheduler.action("packages", "stop")
-        self.assertTrue(returned.wait(5))
+        self.assertTrue(returned.wait(SOON))
         state = scheduler.snapshot()[0]
         self.assertEqual((state["status"], state["progress"]["done"]), ("stopped", 2))
         self.assertEqual(state["error"], "")
+
+    def wait_until_idle(self, scheduler):
+        """Until no worker of this scheduler is running (a call's end is published after its callback returns)."""
+        with scheduler._condition:
+            while scheduler._workers:
+                scheduler._condition.wait(0.1)
+
+    def test_a_one_off_call_that_fails_isnt_run_again_every_minute(self):
+        """Issue: a failed one-off call (a folder move with a file in use) was rescheduled every 60 s, forever."""
+        scheduler = self.scheduler(persistent=False)
+        tries = []
+
+        def move():
+            tries.append(1)
+            raise OSError("in use")
+
+        with mock.patch("hoard.diagnostics.record_exception"):
+            scheduler.call("Moving your library", move, visible=True)
+            scheduler.call("Clearing a cache", move)   # (one nobody sees in Tasks)
+            for _ in range(50):
+                self.wait_until_idle(scheduler)
+                if len(tries) == 2:
+                    break
+                threading.Event().wait(0.1)
+            self.wait_until_idle(scheduler)
+            with scheduler._condition:
+                tasks = list(scheduler._tasks.values())
+            self.assertEqual([(t["label"], t["stopped"], t["finished"]) for t in tasks], [("Moving your library", True, False)])
+            state = scheduler.snapshot()[0]
+            self.assertEqual(state["status"], "stopped")
+            self.assertIn("couldn't finish", state["error"])
+            with scheduler._condition:   # (were it rescheduled, a minute from now would be its next run)
+                for task in tasks:
+                    task["due"] = 0
+                scheduler._condition.notify_all()
+            threading.Event().wait(0.5)
+            self.assertEqual(len(tries), 2)
+            scheduler.action(state["id"], "resume")   # Resume in Tasks tries it once more
+            for _ in range(50):
+                if len(tries) == 3:
+                    break
+                threading.Event().wait(0.1)
+            self.wait_until_idle(scheduler)
+            self.assertEqual(len(tries), 3)
+            self.assertEqual(scheduler.snapshot()[0]["status"], "stopped")
+            scheduler.call("Moving your library", lambda: tries.append(1))   # asked again, it takes the failed one's place
+            for _ in range(50):
+                if len(tries) == 4:
+                    break
+                threading.Event().wait(0.1)
+            self.wait_until_idle(scheduler)
+            with scheduler._condition:
+                self.assertEqual(scheduler._tasks, {})
 
     def test_shutdown_interrupts_preempted_readers(self):
         scheduler = self.scheduler(persistent=False)
@@ -317,7 +375,7 @@ class Scheduling(IsolatedTestCase):
                 ended.set()
 
         scheduler.add("packages", "Reading packages", reader)
-        self.assertTrue(paused.wait(5))
+        self.assertTrue(paused.wait(SOON))
         scheduler.close()
         self.assertTrue(ended.is_set())
         self.assertFalse(scheduler._workers)

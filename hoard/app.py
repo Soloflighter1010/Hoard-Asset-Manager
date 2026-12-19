@@ -219,7 +219,7 @@ def run_app(cfg: dict, config_path: Path | None, browser: bool = False, shell: b
             link, actions = link or tauri.SHELL.link, tauri.SHELL.actions
         if show_running_copy(30.0 if actions else 10.0, link=link, actions=actions):   # (Explorer starts one for each file, at once)
             return 0
-        message("Hoard is already running, but isn't answering. Close it (or restart your computer) and open it again.")
+        message("Hoard is already running, but isn't answering. If a Hoard command is running (a scheduled sync, say), let it finish; otherwise close Hoard (or restart your computer) and open it again.")
         return 1
     log_path = log_to_file() if not has_console() else None
     if shell and log_path:   # (where it is, for the shell to say if Hoard's window can't go on: issue #423)
@@ -244,7 +244,7 @@ def run_app(cfg: dict, config_path: Path | None, browser: bool = False, shell: b
             return 1
         url, srv = state["url"], state["srv"]
         from . import updater
-        updater.tidy()
+        updater.tidy()   # (installers Hoard 5.1's own updater left behind)
         srv.updates.check_in_background()
         srv.can_notify = True   # (the system's own notifications, for what you chose to see on this device: issue #457)
         srv.start_schedule()
@@ -280,9 +280,6 @@ def run_app(cfg: dict, config_path: Path | None, browser: bool = False, shell: b
         except OSError:
             pass
         lock.release()
-        if state.get("srv") is not None:   # an update Hoard quit for: its installer runs now that Hoard has stopped
-            from . import updater
-            updater.finish(state["srv"].updates)
 
 
 DEFAULT_SIZE, MIN_SIZE = (1440, 920), (900, 600)

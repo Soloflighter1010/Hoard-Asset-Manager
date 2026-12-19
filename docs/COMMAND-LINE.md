@@ -22,6 +22,10 @@ command, Hoard opens in its window (`--browser`: in your web browser instead).
 Since 5.2.1 Hoard never contacts Jinxxy: a command naming only `jinxxy` says so and does nothing, `refresh` and
 `sync` over every store leave it out, and `probe jinxxy` is gone.
 
+Every command but `self-test` and `debug` changes Hoard's records, so it holds the lock an open Hoard holds
+(`running.lock` in the app-data folder) while it runs: beside an open Hoard it says so and exits with 1, having
+changed nothing, and Hoard doesn't open while it runs. Otherwise each would write over what the other saved.
+
 `sync` options:
 
 - `--store <store>`: only one store: `booth`, `gumroad` or `itch` (default: all of them)

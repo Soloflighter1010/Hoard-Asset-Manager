@@ -71,6 +71,8 @@ class UnityProject:
         self.unlocked: list[tuple[str, Package | None]] = []   # other package folders: (folder name, its package)
         self.unity: UnityVersion | None = None
         self.revision: str | None = None
+        self._as_read: tuple[dict, dict] = ({}, {})   # the manifest's entries as Hoard read them (see manifest_json)
+        self._removed: set[str] = set()
 
     @classmethod
     def load(cls, folder) -> "UnityProject":
@@ -88,6 +90,7 @@ class UnityProject:
             raise ProjectError(f"The project's package list can't be read: {e}.") from None
         p.manifest_raw = raw if isinstance(raw, dict) else {}
         p._read_manifest()
+        p._as_read = p._entries()
         deps = upm.get("dependencies") if isinstance(upm, dict) else None
         p.upm = {k: v for k, v in deps.items() if isinstance(k, str) and isinstance(v, str)} if isinstance(deps, dict) else {}
         p._read_packages()
@@ -202,24 +205,38 @@ class UnityProject:
         for n in names:
             self.locked.pop(n, None)
             self.dependencies.pop(n, None)
+            self._removed.add(n)
+
+    def _entries(self) -> tuple[dict, dict]:
+        """The dependencies and installed packages as vpm-manifest.json entries, written as Hoard writes them."""
+        deps = {n: {"version": str(r)} for n, r in self.dependencies.items()}
+        locked = {n: {"version": str(v), "dependencies": {d: str(r) for d, r in ds.items()}}
+                  for n, (v, ds) in self.locked.items()}
+        return deps, locked
 
     def manifest_json(self) -> dict:
         """vpm-manifest.json as it would be written: its dependencies and installed packages, anything else kept as it
-        was."""
+        was. An entry Hoard didn't change is written back as it was in the file, and one it couldn't read (a version
+        it doesn't know, say) exactly as it was, unless that package was taken out: never lost by a save."""
         out = dict(self.manifest_raw)   # anything else in the file stays as it was
-        out["dependencies"] = {n: {"version": str(r)} for n, r in self.dependencies.items()}
-        locked = {}
-        for n, (v, deps) in self.locked.items():
-            entry = {"version": str(v)}
-            entry["dependencies"] = {d: str(r) for d, r in deps.items()}
-            locked[n] = entry
-        out["locked"] = locked
+        for key, now, before in zip(("dependencies", "locked"), self._entries(), self._as_read):
+            raw = self.manifest_raw.get(key)
+            merged = {}
+            for n, entry in (raw.items() if isinstance(raw, dict) else ()):   # (in the file's own order)
+                if n in now:   # (unchanged: the file's own words, with anything Hoard always writes filled in)
+                    merged[n] = {**now[n], **entry} if before.get(n) == now[n] else now[n]
+                elif n not in before and n not in self._removed:
+                    merged[n] = entry
+            for n, entry in now.items():
+                merged.setdefault(n, entry)
+            out[key] = merged
         return out
 
     def save(self) -> None:
         """Write vpm-manifest.json."""
-        environment.write_json(self.folder / VPM_MANIFEST, self.manifest_json())
-        self.manifest_raw = self.manifest_json()
+        written = self.manifest_json()
+        environment.write_json(self.folder / VPM_MANIFEST, written)
+        self.manifest_raw, self._as_read, self._removed = written, self._entries(), set()
 
 
 MAX_SUMMARY_PACKAGES = 200   # (a project's own packages the list carries, for Add packages' Used most: issue #375)

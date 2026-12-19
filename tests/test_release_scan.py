@@ -368,7 +368,7 @@ class TheWorkflow(IsolatedTestCase):
         self.assertLessEqual(limit, 90)
 
     def test_publishing_waits_for_the_scan(self):
-        self.assertIn("needs: [release, build, build-linux, flatpak-release, update-manifest]", self.jobs["virustotal"],
+        self.assertIn("needs: [release, build, build-linux, sign-windows-programs, bundle-windows, sign, flatpak-release, update-manifest]", self.jobs["virustotal"],
                       "every file is attached first")
         self.assertIn("virustotal", re.search(r"needs: \[([^\]]*)\]", self.jobs["publish"]).group(1))
 
@@ -404,8 +404,11 @@ class TheWorkflow(IsolatedTestCase):
         self.assertIn("if: ${{ !inputs.allow_detections }}", self.jobs["release"].split("steps:", 1)[0])
         for job in ("build", "build-linux"):
             self.assertIn("needs: release", self.jobs[job], "the builds are skipped with the release job")
+        self.assertIn("needs: build", self.jobs["sign-windows-programs"], "and the signing after them")
+        self.assertIn("needs: sign-windows-programs", self.jobs["bundle-windows"])
+        self.assertIn("needs: [build, build-linux, bundle-windows]", self.jobs["sign"])
         self.assertIn("needs: build-linux", self.jobs["flatpak"], "the Flatpak is skipped with Linux's build")
-        self.assertIn("needs: [build, build-linux]", self.jobs["update-manifest"], "skipped with the builds")
+        self.assertIn("needs: [build, build-linux, sign]", self.jobs["update-manifest"], "skipped with the builds")
         self.assertIn("needs: flatpak", self.jobs["flatpak-release"])
         for job in ("virustotal", "publish"):
             self.assertIn("if: ${{ !failure() && !cancelled() }}", self.jobs[job].split("steps:", 1)[0],

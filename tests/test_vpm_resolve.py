@@ -684,7 +684,7 @@ class Apply(Case):
                 mock.patch.object(api.imports, "note", lambda path, each, log=None: noted.append(("imports", each))), \
                 mock.patch.object(api, "log", lambda *a: None):
             said = projects._preload("/p/Rusk", [{"key": "booth/product", "kind": "unitypackage", "file": "Product.unitypackage"}],
-                                     lambda key: asset, False)
+                                     lambda key: asset)
         self.assertEqual([what for what, _ in noted], ["listing", "imports"])
         self.assertIn("Not put in: the packages they need (Rusk's packages weren't all changed)", said)
 

@@ -172,14 +172,13 @@ function showDownload(job) {
   $("#dlMessage").textContent = xfer ? "" : job.message || "";
   $("#dlMessage").hidden = !!xfer;
   showTransfer($("#dlXfer"), xfer);
-  $("#dlPace").innerHTML = job.running ? paceHtml(job.pace) : "";   // (the sync's own count, and how long it has left: #475)
-  $("#dlPace").hidden = !$("#dlPace").innerHTML;
+  HoardUI.tasks.pace($("#dlPace"), job.running ? paceModel(job.pace) : null);   // (the sync's own count, and how long it has left: #475)
   $("#dlLog").textContent = (job.log || []).join("\n");
   $("#dlStop").hidden = !job.running;
   $("#dlClose").hidden = !!job.running;
   const problems = (!job.running && job.report && job.report.problems) || [];
   $("#dlProblems").hidden = !problems.length;
-  $("#dlProblems").innerHTML = problems.map(p => `<li>${esc(p)}</li>`).join("");
+  HoardUI.lists.show($("#dlProblems"), "items", { items: problems });
   // Finished, and all went well: it steps out of the way after a moment (Tasks keeps it), unless you're using it
   clearTimeout(dlFade);
   if (!job.running && !stopped && !job.error && !job.partial && !problems.length)
@@ -249,7 +248,8 @@ function applyUi(ui) {   // once, when the page first has its data
   if (tile && typeof setZoom === "function") setZoom(tile);
   if (typeof applyStack === "function") applyStack(UI.stack);   // the Library draws itself next
   applyFeatures();   // (the parts of Hoard turned off in Settings, Features: issue #422)
-  state.sort = sortFrom(new URLSearchParams(location.hash.slice(1)).get("sort"), SORTS);   // the sort last chosen
+  const hash = new URLSearchParams(location.hash.slice(1));   // the sort last chosen (Disk space's is its own: downloads.js)
+  state.sort = sortFrom(hash.get("view") === "space" ? "" : hash.get("sort"), SORTS);
 }
 
 /* How often the page looks at what's running (issue #476): often while a task runs or waits, so one that ends shows

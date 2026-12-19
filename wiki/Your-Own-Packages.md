@@ -25,7 +25,9 @@ Open **Local** (in the bar at the top, or the **Local** tab in Downloads) and ch
 A single file can only be copied in; to list something where it is, choose its folder. Links (shortcuts) inside
 a folder are left out, and a folder that is itself a link can't be listed. A folder with your downloads folder
 inside it (your whole Documents folder, say) can't be added: it would bring Hoard's own downloads into Local. A file
-whose name your system can't take is left out, and the rest are still added.
+whose name your system can't take is left out, and the rest are still added. If the drive fills up while it copies
+(or a file can't be written), nothing is added: what was copied so far is deleted again, and Hoard says why, so
+you never keep only part of a product while thinking it's all there.
 
 Copying a large folder takes a while: it runs as a task, so Tasks shows how far it's got.
 
@@ -36,8 +38,8 @@ product's `.zip` or a `.unitypackage` works, and so does any other file of your 
 anything:
 
 - Each file becomes a product of its own, named after the file. Change its name if you like, and paste its page on a
-  store (Booth, Gumroad, Jinxxy, Payhip or itch.io) if it has one: **Fill in from its page** can then bring in its
-  picture and its creator's tags.
+  store (Booth, Gumroad, Payhip or itch.io; a Jinxxy page can be kept as its link, but Hoard can't read it) if it has
+  one: **Fill in from its page** can then bring in its picture and its creator's tags.
 - **Made by** and **Note** go with all of them. Take a file out of the list with its **×**.
 - **Add to Local** sends each file into Hoard, showing how far it's got, then adds them as a task. **Cancel**, at any
   point, adds nothing, and what was sent is deleted.

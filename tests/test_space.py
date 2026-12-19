@@ -171,3 +171,72 @@ class Drives(IsolatedTestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class WhatDiskSpaceShows(IsolatedTestCase):
+    """The Disk space view in Downloads (downloads.js), run in Node with what it needs from the page stood in."""
+
+    def run_page(self, script: str):
+        """Run script after Downloads' own sort, view and address functions, with the page around them stood in;
+        it prints what it found, as JSON."""
+        import json
+        import re
+        import shutil
+        import subprocess
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("needs Node.js")
+        web = Path(space.__file__).parent / "web"
+        page = (web / "downloads.js").read_text(encoding="utf-8")
+        shared = (web / "shared.js").read_text(encoding="utf-8")
+        whole = lambda src, name: re.search(rf"^(?:async )?function {name}\(.*?^\}}$", src, re.S | re.M).group(0)  # noqa: E731
+        parts = [whole(shared, "sortFrom"), whole(page, "showView"), whole(page, "readHash"), whole(page, "saveHash"),
+                 whole(page, "spaceBar"), whole(page, "renderIntegrity"), whole(page, "glanceFreeable")]
+        shown = re.search(r"^const sortShown = .*$", page, re.M)
+        stand_ins = """
+const UI = { sort: "added" }, VIEWS = { downloads: 1, updates: 1, space: 1 }, PRODUCT_TYPES = {}, LOCAL_SOURCES = {};
+const SORTS = { name: 1, creator: 1, store: 1, added: 1, season: 1, size: 1 };
+const state = { view: "downloads", space: "", q: "", store: "", lib: "", source: "", group: null, tags: new Set(),
+                types: new Set(), creator: "", sort: "added", spaceSort: "size", set: "", ptype: "" };
+let SPACE = null, openId = null, DATA = { privacy: {}, assets: [], integrity: {} }, address = "";
+const sel = { ids: new Set() }, location = { hash: "" }, tr = (k, ...v) => k.replace(/\\{(\\d)\\}/g, (_, i) => v[i]);
+const esc = s => String(s), sizeText = n => n + " B", ago = () => "", dupeGroups = () => [], dupeIds = () => new Set();
+const takesSpace = () => true, isLocal = () => false, dupesPanel = () => "", featureOn = () => true;
+const setSearch = () => {}, closeDetail = () => {}, render = () => {}, loadSpace = () => {}, setAddress = p => { address = p.toString(); };
+const el = { innerHTML: "", drawn: null }, $ = () => el;
+const HoardUI = { lists: { show: (box, part, m) => { box.drawn = m; } } };   // (what's drawn: the model ui/lists.js is given)
+const shownSort = () => typeof sortShown === "function" ? sortShown() : state.sort;
+"""
+        script = stand_ins + "\n".join(parts) + "\n" + (shown.group(0) if shown else "") + "\n(async () => {\n" + script + "\n})();"
+        out = subprocess.run([node, "-e", script], capture_output=True, text=True, timeout=60)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        return json.loads(out.stdout)
+
+    def test_disk_space_never_changes_the_sort_you_chose(self):
+        """Opening Disk space switched Sort to Largest, and it could stay Largest after leaving. Now Disk space shows
+        biggest first in a sort of its own, and the one you chose is there as you leave, however you leave."""
+        seen = self.run_page("""
+const out = [];
+await showView("space"); out.push([shownSort(), state.sort]);
+saveHash(); out.push(address);
+await showView("downloads"); out.push([shownSort(), state.sort]);
+location.hash = "#view=space&sort=size"; readHash(); out.push([shownSort(), state.sort]);   // (Back, a reload, a link)
+location.hash = "#store=Booth"; readHash(); out.push([shownSort(), state.sort]);   // (left by a link)
+location.hash = "#view=space&sort=creator"; readHash(); out.push([shownSort(), state.sort]);
+console.log(JSON.stringify(out));
+""")
+        self.assertEqual(seen, [["size", "added"], "view=space", ["added", "added"], ["size", "added"], ["added", "added"],
+                                ["creator", "added"]])
+
+    def test_files_not_checked_yet_arent_called_none(self):
+        """With files not fingerprinted yet, Same file kept twice said "None here." Now it says none were found so far,
+        and the sidebar's Check now isn't shown a second time beside Disk space's own."""
+        seen = self.run_page("""
+state.view = "space"; SPACE = { of: new Map(), saving: 0, unchecked: 3, projects: 1, files: new Map() };
+const copies = glanceFreeable([]).find(f => f.key === "copies").detail;
+DATA.assets = [{ size: 1 }]; renderIntegrity(); const side = el.drawn.check ? 1 : 0;   // (the sidebar's Check now)
+const bar = spaceBar().notes.filter(n => n.check).length;   // (Disk space's own)
+SPACE.unchecked = 0; const none = glanceFreeable([]).find(f => f.key === "copies").detail;
+console.log(JSON.stringify([copies, none, side + bar]));
+""")
+        self.assertEqual(seen, ["None found so far. Some files haven't been checked yet.", "None here.", 1])

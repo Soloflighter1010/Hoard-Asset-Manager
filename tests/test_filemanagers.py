@@ -13,6 +13,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -498,9 +499,16 @@ class RealMac(Case):
         with mock.patch.object(filemanagers.System, "helper_dir", lambda self_: self.tmp / "data" / "file-manager"):
             self.assertTrue(filemanagers.register(["open", "-n", "-a", "/Applications/Hoard.app", "--args"], s))
             try:
-                dump = subprocess.run([filemanagers.PBS, "-dump"], capture_output=True, text=True, timeout=60)
-                if dump.returncode or not dump.stdout.strip():
-                    self.skipTest(f"pbs lists nothing here: {dump.stderr.strip()[:300]}")
+                # pbs -update only asks for the list to be made again, and pbs -dump can still read the old one for a
+                # few seconds, as on a macos-15-intel runner (none of Hoard's there): it's read until they're listed.
+                for _ in range(30):
+                    dump = subprocess.run([filemanagers.PBS, "-dump"], capture_output=True, text=True, timeout=60)
+                    if dump.returncode or not dump.stdout.strip():
+                        self.skipTest(f"pbs lists nothing here: {dump.stderr.strip()[:300]}")
+                    if "Sync with Hoard now" in dump.stdout:
+                        break
+                    time.sleep(1)
+                    subprocess.run([filemanagers.PBS, "-update"], capture_output=True, timeout=60)
                 self.assertIn("Sync with Hoard now", dump.stdout)
             finally:
                 filemanagers.unregister(s)

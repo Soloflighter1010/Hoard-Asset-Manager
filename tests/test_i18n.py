@@ -11,6 +11,7 @@ import sys
 import tempfile
 import unittest
 from tests.isolation import IsolatedTestCase
+from tests.installed import needs
 from unittest import mock
 from pathlib import Path
 
@@ -38,7 +39,7 @@ def catalog(lang: str) -> dict:
 
 
 def script_keys() -> set[str]:
-    """The words the pages' scripts pass to tr() and trHTML(): each string the first argument can be (either side of
+    """The words the pages' scripts pass to tr() and trParts(): each string the first argument can be (either side of
     a ?:, and "a" + "b" joined), as tr() looks them up."""
     from scripts.translation_keys import calls
     return {call["key"] for call in calls()}
@@ -64,6 +65,7 @@ class Catalogs(IsolatedTestCase):
         for en in catalog("ja"):
             self.assertEqual(en, re.sub(r"\s+", " ", en).strip(), en)
 
+    @needs("acorn")
     def test_what_the_scripts_ask_for_is_translated(self):
         keys = script_keys()
         self.assertGreater(len(keys), 150)

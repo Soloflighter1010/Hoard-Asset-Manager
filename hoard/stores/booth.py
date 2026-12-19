@@ -242,8 +242,9 @@ def dl_booth_fetch(page, sess, f: dict, folder: dl.Path, fid: str, route: dict, 
             got = dl.egress.download(sess, loc, folder / fname, dl.STORE_SITES["booth"], desc=fname, progress=dl.downloading(fname))
             route["refused"] = 0
             return fname, got
-        except (dl.requests.ConnectionError, dl.requests.Timeout):
-            raise
+        except (dl.requests.ConnectionError, dl.requests.Timeout, dl.requests.exceptions.ChunkedEncodingError,
+                dl.requests.exceptions.ContentDecodingError, dl.egress.Incomplete):
+            raise   # (a connection that broke part way, too: the .part file is kept, and resumed)
         except (dl.NotLoggedIn, RuntimeError, dl.requests.RequestException, dl.egress.UnsafeRequest) as e:
             route["refused"] = route.get("refused", 0) + 1
             if route["refused"] >= 2:

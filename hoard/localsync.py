@@ -205,10 +205,10 @@ def scan(cfg: dict, root: Path) -> dict:
         try:
             local.add(cfg, root, entry.path, copy=is_file, catalog=False)
             out["added"].append(entry.name)
+        except (OSError, local.CopyFailed) as e:   # (the drive, not the file: tried again at the next look)
+            skipped[where] = [0, 0, str(e)]
         except ValueError as e:
             skipped[where] = [*stamp, str(e)]
-        except OSError as e:   # (the drive, not the file: tried again at the next look)
-            skipped[where] = [0, 0, str(e)]
     manifest, changed = Manifest(local.local_dir(root)), False
     for rec in manifest.assets.values():   # what came from the sync folder and has gone from it, marked (not removed)
         source = rec.get("source") or rec.get("location") if isinstance(rec, dict) else None
