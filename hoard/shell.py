@@ -22,6 +22,8 @@ From the shell to Hoard:
     {"event": "open", "url": ...}         a hoard:// link, while it runs (a Mac hands them to the app that's open)
     {"event": "closing", "quitting": bool}   the window's close button (quitting: Command-Q on a Mac)
     {"event": "picked", "id": n, "path": ... or null}
+    {"event": "dropped", "paths": [...]}  where what was just dropped on the page is (Windows: the page can't know;
+                                          hoard/linkdrop.py links a dropped folder into Local from it)
     {"event": "update", "state": "downloading", "got": bytes, "total": bytes or null}, then "ready", or "failed"
     with "why"
     {"event": "note", "text": ...}        what happened to the window, for Hoard's log: on Linux, what it draws with,
@@ -54,6 +56,7 @@ class Shell:
         self.on_gone = lambda: None
         self.on_update = lambda event: None
         self.on_link = lambda url: None
+        self.on_dropped = lambda paths: None
         self.gone = threading.Event()
         self.can_update = False   # (the shell's hello says: this copy can update itself)
         self.hello = threading.Event()   # the shell's hello has come (its first line)
@@ -143,6 +146,10 @@ class Shell:
             text = event.get("text")
             if isinstance(text, str) and text.strip():
                 print("The window: " + " ".join(text.split())[:1000], flush=True)
+        elif kind == "dropped":   # (where what was dropped on the page is: hoard/linkdrop.py)
+            paths = event.get("paths")
+            if isinstance(paths, list):
+                self.on_dropped(paths)
         elif kind == "picked":
             waiting = self._picks.get(event.get("id"))
             if waiting:
@@ -255,6 +262,9 @@ def open_in_shell(srv, shell: Shell) -> None:
     shell.on_closing = closing
     shell.on_gone = leaving.set
     shell.on_link = srv.ask_open
+    drops = getattr(srv, "window_drops", None)   # (where what's dropped on the page is: hoard/linkdrop.py)
+    if drops is not None:
+        shell.on_dropped = drops.note
     shell.listen()
     if shell.gone.is_set():   # (it went while Hoard was starting, before on_gone was this: Hoard quits now)
         leaving.set()

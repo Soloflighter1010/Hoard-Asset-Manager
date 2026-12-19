@@ -41,6 +41,23 @@ const LINKS: &str = r#"(() => {
   }, true);
 })();"#;
 
+/// Windows: a page is never told where a file or folder dropped on it is on this computer, so this hands WebView2 what
+/// was dropped (postMessageWithAdditionalObjects), and WebView2 tells the shell where each is (hear_drops). Hoard links
+/// a dropped folder into Local where it is, from that (hoard/linkdrop.py). The page's own drop goes on as before.
+/// (Elsewhere the page has no window.chrome.webview, and this does nothing.)
+const DROPS: &str = r#"(() => {
+  document.addEventListener("drop", e => {
+    const view = window.chrome && window.chrome.webview, files = e.dataTransfer && e.dataTransfer.files;
+    if (view && view.postMessageWithAdditionalObjects && files && files.length) {
+      try { view.postMessageWithAdditionalObjects("hoard-dropped", files); } catch (x) {}
+    }
+  }, true);
+})();"#;
+
+/// The most paths one drop passes on to Hoard.
+#[cfg(windows)]
+const MAX_DROPPED: u32 = 500;
+
 /// Linux (issue #473): the file in Hoard's own folder that says the window draws without the graphics card, because
 /// its page stopped while drawing with it (plain_drawing_file).
 #[cfg(target_os = "linux")]
@@ -308,6 +325,51 @@ fn put_away(window: &tauri::WebviewWindow) {
         return;
     }
     let _ = window.minimize();
+}
+
+/// Windows: where the files and folders dropped on the page are (DROPS hands them to WebView2), told to Hoard as
+/// {"event": "dropped", "paths": [...]}. Only paths: nothing dropped is opened, read or changed here.
+#[cfg(windows)]
+fn hear_drops(window: &tauri::WebviewWindow, server: Arc<Server>) {
+    use webview2_com::Microsoft::Web::WebView2::Win32::{ICoreWebView2File, ICoreWebView2WebMessageReceivedEventArgs2};
+    use webview2_com::{take_pwstr, WebMessageReceivedEventHandler};
+    use windows::core::{Interface, PWSTR};
+    let _ = window.with_webview(move |webview| unsafe {
+        let Ok(core) = webview.controller().CoreWebView2() else {
+            return;
+        };
+        let handler = WebMessageReceivedEventHandler::create(Box::new(move |_, args| {
+            let Some(args) = args else {
+                return Ok(());
+            };
+            let mut said = PWSTR::null();
+            if args.TryGetWebMessageAsString(&mut said).is_err() || take_pwstr(said) != "hoard-dropped" {
+                return Ok(()); // (anything else is the page's own: Tauri's)
+            }
+            let Ok(objects) = args.cast::<ICoreWebView2WebMessageReceivedEventArgs2>().and_then(|a| a.AdditionalObjects())
+            else {
+                return Ok(());
+            };
+            let mut count = 0u32;
+            let _ = objects.Count(&mut count);
+            let mut paths = Vec::new();
+            for i in 0..count.min(MAX_DROPPED) {
+                let Ok(file) = objects.GetValueAtIndex(i).and_then(|o| o.cast::<ICoreWebView2File>()) else {
+                    continue;
+                };
+                let mut path = PWSTR::null();
+                if file.Path(&mut path).is_ok() {
+                    paths.push(take_pwstr(path));
+                }
+            }
+            if !paths.is_empty() {
+                server.tell(json!({"event": "dropped", "paths": paths}));
+            }
+            Ok(())
+        }));
+        let mut token = 0i64;
+        let _ = core.add_WebMessageReceived(&handler, &mut token);
+    });
 }
 
 /// Linux: WebKit's page process ending on its own (a crash, often in the graphics driver, or out of memory) left the
@@ -625,7 +687,7 @@ fn main() {
             }
             let handle = app.handle().clone();
             let (watch, open) = (server.clone(), app.handle().clone());
-            #[cfg_attr(not(target_os = "linux"), allow(unused_variables))]
+            #[cfg_attr(not(any(target_os = "linux", windows)), allow(unused_variables))]
             let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
                 .title("Hoard")
                 .inner_size(1440.0, 920.0)
@@ -633,6 +695,7 @@ fn main() {
                 .visible(false)
                 .background_color(tauri::window::Color(0x22, 0x1c, 0x17, 0xff))
                 .initialization_script(LINKS)
+                .initialization_script(DROPS)
                 .on_navigation(move |url| {
                     if stays(&watch, url) {
                         return true;
@@ -648,6 +711,8 @@ fn main() {
                 .build()?;
             #[cfg(target_os = "linux")]
             watch_page(&window, app.handle().clone(), server.clone(), plain);
+            #[cfg(windows)]
+            hear_drops(&window, server.clone());   // (where what's dropped on the page is: a folder to link in Local)
             if let Err(why) = start_server(&handle, &server) {
                 eprintln!("Hoard couldn't start its server ({why}).");   // (and where it was started from)
                 handle
