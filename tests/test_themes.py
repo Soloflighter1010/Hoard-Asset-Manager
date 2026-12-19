@@ -1,6 +1,7 @@
 """The app's themes (hoard/themes.py): every one keeps the promises the default makes, in both modes, and reaches
 the pages."""
 import itertools
+import json
 import math
 import os
 import re
@@ -242,6 +243,212 @@ class ThePages(IsolatedTestCase):
         self.assertEqual([c["id"] for c in d["themes"]], list(themes.THEMES))
         d = server.display_settings({"display": {"theme": "<b>", "mode": 3}})
         self.assertEqual((d["theme"], d["mode"]), ("hoard", "system"))
+
+
+def a_theme_file(**over) -> dict:
+    """A theme file as the website's theme builder saves one: Frost Cave's colours, under a name of its own."""
+    t = themes.THEMES["frost"]
+    return {"format": "hoard-theme", "version": 1, "name": "Lagoon", "mood": "Warm water and coral.", "author": "Sam",
+            "shapes": "rounded", "dark": dict(t["dark"]), "light": dict(t["light"]), **over}
+
+
+class YourOwnThemes(IsolatedTestCase):
+    """Themes you make (the website's theme builder, site/theme-builder.html) and import in Settings: a file of
+    colours, checked before it's kept and again as it's read back, so a page is only ever given colours from it."""
+
+    def test_a_builders_file_is_read(self):
+        theme, unknown = themes.read(json.dumps(a_theme_file()))
+        self.assertEqual((theme["name"], theme["mood"], theme["author"], theme["shapes"], unknown),
+                         ("Lagoon", "Warm water and coral.", "Sam", "rounded", []))
+        for mode in ("dark", "light"):
+            self.assertEqual(set(theme[mode]), set(themes.KEYS), mode)
+
+    def test_it_fills_in_what_it_leaves_out_and_tidies_colours(self):
+        nine = {k: "#abc" for k in themes.PICKED}
+        theme, unknown = themes.read(a_theme_file(dark=nine, light={**nine, "booth": "#ff0000", "ph-l": 70, "wobble": "#000000"}))
+        self.assertEqual(theme["dark"]["cave"], "#AABBCC", "#abc is #AABBCC")
+        self.assertEqual(theme["dark"]["booth"], themes.THEMES["hoard"]["dark"]["booth"], "Hoard's own, where it has none")
+        self.assertEqual((theme["light"]["booth"], theme["light"]["ph-l"]), ("#FF0000", "70%"))
+        self.assertEqual(unknown, ["wobble"], "said, and left out")
+        self.assertNotIn("wobble", theme["light"])
+
+    def test_what_it_refuses(self):
+        bad = [b"", "not json", "[]", json.dumps({"format": "something else"}), "{" * 100000,
+               json.dumps(a_theme_file(version=2)), json.dumps(a_theme_file(version="1")),
+               json.dumps(a_theme_file(name="")), json.dumps(a_theme_file(name=" \u200b ")), json.dumps(a_theme_file(name=12)),
+               json.dumps(a_theme_file(shapes="star")), json.dumps(a_theme_file(light=None)),
+               json.dumps(a_theme_file(dark={k: v for k, v in a_theme_file()["dark"].items() if k != "gold"})),
+               json.dumps({**a_theme_file(), "mood": ["a"]}), " " * (themes.MAX_FILE + 1)]
+        for value in ("red", "#12345g", "#1234", "url(https://example.com/x.png)", "#000000; } body { display: none",
+                      "#000000</style><script>alert(1)</script>", "var(--gold)", 0xFFFFFF, None, ["#000000"]):
+            bad.append(json.dumps(a_theme_file(dark={**a_theme_file()["dark"], "cave": value})))
+        for value in (True, -1, 101, "50.5%", "calc(1%)"):
+            bad.append(json.dumps(a_theme_file(dark={**a_theme_file()["dark"], "ph-l": value})))
+        for text in bad:
+            with self.subTest(text=str(text)[:80]):
+                with self.assertRaises(themes.ThemeError):
+                    themes.read(text)
+
+    def test_its_words_are_one_short_line_of_text(self):
+        theme, _ = themes.read(a_theme_file(name="  <b>Lagoon</b>\n\u202eevil\x00 " + "x" * 100, mood="a\tb\n\nc"))
+        self.assertEqual(theme["name"], ("<b>Lagoon</b> evil " + "x" * 100)[:themes.NAME_LENGTH].strip())
+        self.assertEqual(theme["mood"], "a b c")
+        css = themes.css("my-x", "system", mine={"my-x": theme})
+        self.assertNotIn("Lagoon", css, "a page's colours never carry the file's words")
+        self.assertNotRegex(css, r"<|url\(|@import|expression")
+
+    def test_a_page_is_only_ever_given_colours(self):
+        theme, _ = themes.read(a_theme_file())
+        css = themes.css("my-lagoon", "system", mine={"my-lagoon": theme})
+        for value in re.findall(r"--[a-z-]+: ([^;]+);", css):
+            self.assertRegex(value, r"^(#[0-9A-F]{6}|\d{1,3}%)$")
+
+    def test_kept_ones_are_checked_again_as_theyre_read_back(self):
+        good, _ = themes.read(a_theme_file())
+        changed_by_hand = {**good, "dark": {**good["dark"], "cave": "</style>"}}
+        kept = themes.mine({"my-lagoon": good, "my-broken": changed_by_hand, "hoard": good, "my-<b>": good,
+                            "my-" + "x" * 41: good, "my-list": ["a"]})
+        self.assertEqual(list(kept), ["my-lagoon"])
+        self.assertEqual(themes.mine("nonsense"), {})
+        many = {f"my-t{i}": good for i in range(themes.MAX_MINE + 5)}
+        self.assertEqual(len(themes.mine(many)), themes.MAX_MINE)
+
+    def test_the_same_name_is_the_same_theme(self):
+        self.assertEqual(themes.mine_id("Lagoon"), "my-lagoon")
+        self.assertEqual(themes.mine_id("  Deep Sea! v2 "), "my-deep-sea-v2")
+        self.assertRegex(themes.mine_id("夜桜"), r"^my-theme-[0-9a-f]{8}$", "a name in other letters still has an id")
+        self.assertNotEqual(themes.mine_id("夜桜"), themes.mine_id("朝顔"))
+        for name in ("Lagoon", "夜桜", "x" * 40, "--"):
+            self.assertEqual(list(themes.mine({themes.mine_id(name): themes.read(a_theme_file(name=name))[0]})),
+                             [themes.mine_id(name)], name)
+
+    def test_every_hoard_theme_saves_as_a_file_that_reads_back(self):
+        """Save this theme as a file works for Hoard's own themes too, to start one of your own from: each reads back
+        as itself, with its shapes, and with nothing to warn about."""
+        for key in themes.THEMES:
+            theme, unknown = themes.read(themes.file_text(themes.as_file(key)))
+            self.assertEqual(unknown, [], key)
+            self.assertEqual(theme["name"], themes.THEMES[key]["name"])
+            self.assertEqual(theme["shapes"], "cut" if key in themes.SHAPED else "rounded", key)
+            for mode in ("dark", "light"):
+                self.assertEqual(theme[mode], themes.THEMES[key][mode], f"{key} {mode}")
+            self.assertEqual(themes.problems(theme), [], f"{key}: Hoard's own keep their promises")
+
+    def test_what_may_be_hard_to_read_is_found(self):
+        theme, _ = themes.read(a_theme_file())
+        self.assertEqual(themes.problems(theme), [])
+        theme["dark"] = {**theme["dark"], "dust": theme["dark"]["ledge"], "booth": theme["dark"]["gold"]}
+        found = themes.problems(theme)
+        self.assertIn({"mode": "dark", "colour": "dust", "on": "cave", "ratio": round(themes.contrast(theme["dark"]["dust"], theme["dark"]["cave"]), 2), "needs": 4.5}, found)
+        self.assertIn({"mode": "dark", "colour": "booth", "like": "gold"}, found)
+        self.assertTrue(all(p["mode"] == "dark" for p in found))
+
+    def test_settings_shows_yours_in_a_tab_of_their_own(self):
+        theme, _ = themes.read(a_theme_file(shapes="cut"))
+        cfg = {"display": {"theme": "my-lagoon", "mode": "dark", "my_themes": {"my-lagoon": theme}}}
+        d = server.display_settings(cfg)
+        self.assertEqual((d["theme"], d["look"], d["shaped"]), ("my-lagoon", "my-lagoon", True))
+        self.assertIn(f"--cave: {theme['dark']['cave']}", d["theme_css"])
+        mine = [c for c in d["themes"] if c.get("mine")]
+        self.assertEqual([(c["id"], c["name"], c["group"], c["mood"]) for c in mine],
+                         [("my-lagoon", "Lagoon", "mine", "Warm water and coral. Made by Sam.")])
+        self.assertEqual(d["theme_groups"][-1]["id"], "mine")
+        self.assertEqual(d["my_themes"], {"my-lagoon": theme}, "kept in a backup")
+        self.assertNotIn("mine", [g["id"] for g in server.display_settings({})["theme_groups"]], "no empty tab")
+        page = server.page_source("library.html", cfg).decode("utf-8")
+        self.assertIn(f"--cave: {theme['dark']['cave']}", re.search(r'<style id="theme">(.*?)</style>', page, re.S).group(1))
+        self.assertIn('data-look="my-lagoon"', re.search(r"<html[^>]*>", page).group(0), "its cut corners")
+        gone = server.display_settings({"display": {"theme": "my-lagoon"}})
+        self.assertEqual(gone["theme"], "hoard", "one that isn't kept any more is Hoard's own")
+
+    def test_choosing_one_and_putting_them_back_from_a_backup(self):
+        theme, _ = themes.read(a_theme_file())
+        cfg = {"display": {"my_themes": {"my-lagoon": theme}}}
+        self.assertEqual(server.apply_settings(cfg, {"display": {"theme": "my-lagoon"}})["display"]["theme"], "my-lagoon")
+        with self.assertRaises(ValueError):
+            server.apply_settings({}, {"display": {"theme": "my-lagoon"}})
+        restored = server.apply_settings({}, {"display": {"my_themes": {"my-lagoon": theme}, "theme": "my-lagoon"}})
+        self.assertEqual(restored["display"]["my_themes"], {"my-lagoon": theme})
+        for bad in ({"my-lagoon": {**theme, "dark": {**theme["dark"], "cave": "url(x)"}}}, {"hoard": theme}, ["x"]):
+            with self.assertRaises(ValueError):
+                server.apply_settings({}, {"display": {"my_themes": bad}})
+
+
+class ImportingInSettings(IsolatedTestCase):
+    """Settings, Appearance: Import a theme..., Save this theme as a file, and Remove this theme, through Hoard's own
+    server as the page asks it."""
+
+    def setUp(self):
+        import http.client
+        import threading
+        from unittest import mock
+        from hoard import config
+        from hoard.safety import ACCESS_HEADER
+        tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(__import__("shutil").rmtree, tmp, True)
+        env = mock.patch.dict(os.environ, {"HOARD_DATA_DIR": str(tmp / "data")})
+        env.start()
+        self.addCleanup(env.stop)
+        self.folder = tmp / "Documents" / "Hoard themes"
+        for patch in (mock.patch.object(themes, "themes_dir", return_value=self.folder),
+                      mock.patch.object(server, "reveal", return_value="Explorer")):
+            patch.start()
+            self.addCleanup(patch.stop)
+        srv = server.AppServer(("127.0.0.1", 0), {**config.load_config(), "root": str(tmp / "root")}, lan=False)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        self.addCleanup(srv.server_close)
+        self.addCleanup(srv.shutdown)
+        self.srv = srv
+
+        def post(path, body):
+            c = http.client.HTTPConnection("127.0.0.1", srv.server_port, timeout=20)
+            c.request("POST", path, body=json.dumps(body), headers={"Content-Type": "application/json", ACCESS_HEADER: srv.key})
+            r = c.getresponse()
+            data = json.loads(r.read() or b"{}")
+            c.close()
+            return r.status, data
+        self.post = post
+
+    def test_import_choose_update_save_and_remove(self):
+        status, data = self.post("/api/themes/import", {"text": json.dumps(a_theme_file())})
+        self.assertEqual((status, data["id"], data["replaced"], data["problems"]), (200, "my-lagoon", False, []), data)
+        self.assertEqual(data["settings"]["display"]["theme"], "my-lagoon", "chosen as it's imported")
+        self.assertEqual(self.srv.cfg["display"]["theme"], "my-lagoon")
+        hard = a_theme_file(dark={**a_theme_file()["dark"], "dust": a_theme_file()["dark"]["ledge"]})
+        status, data = self.post("/api/themes/import", {"text": json.dumps(hard)})
+        self.assertEqual((status, data["replaced"]), (200, True), "the same name: updated, not added twice")
+        self.assertTrue(data["problems"], "what's hard to read is said, not refused")
+        self.assertEqual(len([t for t in data["settings"]["display"]["themes"] if t.get("mine")]), 1)
+
+        status, data = self.post("/api/themes/export", {"id": "my-lagoon"})
+        self.assertEqual(status, 200, data)
+        saved = Path(data["path"])
+        self.assertEqual((saved.parent, saved.name), (self.folder, "Lagoon.hoardtheme"))
+        self.assertEqual(themes.read(saved.read_text("utf-8"))[0]["dark"]["dust"], hard["dark"]["dust"].upper())
+        status, data = self.post("/api/themes/export", {"id": "neon"})
+        self.assertEqual(Path(data["path"]).name, "Neon Circuit.hoardtheme", "Hoard's own, to start from")
+        self.assertEqual(json.loads(Path(data["path"]).read_text("utf-8"))["shapes"], "cut")
+        self.assertEqual(self.post("/api/themes/export", {"id": "../../nope"})[0], 404)
+
+        self.assertEqual(self.post("/api/themes/remove", {"id": "neon"})[0], 404, "Hoard's own stay")
+        status, data = self.post("/api/themes/remove", {"id": "my-lagoon"})
+        self.assertEqual((status, data["settings"]["display"]["theme"]), (200, "hoard"))
+        self.assertEqual(themes.mine(self.srv.cfg["display"].get("my_themes")), {})
+
+    def test_a_file_that_isnt_a_theme_changes_nothing(self):
+        before = json.dumps(self.srv.cfg.get("display"), sort_keys=True)
+        for body in ({"text": "not json"}, {"text": json.dumps(a_theme_file(name=""))}, {"text": 3}, {}):
+            status, data = self.post("/api/themes/import", body)
+            self.assertEqual(status, 400, body)
+            self.assertTrue(data["error"])
+        self.assertEqual(json.dumps(self.srv.cfg.get("display"), sort_keys=True), before)
+
+    def test_up_to_so_many_of_your_own(self):
+        for i in range(themes.MAX_MINE):
+            self.assertEqual(self.post("/api/themes/import", {"text": json.dumps(a_theme_file(name=f"T{i}"))})[0], 200)
+        status, data = self.post("/api/themes/import", {"text": json.dumps(a_theme_file(name="One more"))})
+        self.assertEqual(status, 409, data)
+        self.assertEqual(self.post("/api/themes/import", {"text": json.dumps(a_theme_file(name="T3"))})[0], 200, "an update still is")
 
 
 if __name__ == "__main__":

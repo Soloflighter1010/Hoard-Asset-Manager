@@ -542,6 +542,47 @@ function fillThemes() {
   if (!box) return;
   HoardUI.themes.show(box, { themes: d.themes || [], groups: d.theme_groups || [], theme: d.theme, mode: d.mode, tr });
   for (const r of document.querySelectorAll('input[name="setMode"]')) r.checked = r.value === d.mode;
+  const remove = $("#themeRemove");   // (only your own themes can be removed: Hoard's are always there)
+  if (remove) remove.hidden = !(d.themes || []).some(t => t.id === d.theme && t.mine);
+}
+// Your own themes (hoard/themes.py): a theme file imported and chosen, the chosen theme saved as a file (in
+// Documents > Hoard themes, to share or to open in the website's theme builder), and one of yours removed.
+function themeSettingsNow(r) {
+  SETTINGS = r.data.settings;
+  applyDisplay(SETTINGS.display);
+  fillThemes();
+}
+function wireThemes() {
+  const note = $("#themeNote");
+  if (!note) return;
+  $("#themeImport").addEventListener("click", () => $("#themeFile").click());
+  $("#themeFile").addEventListener("change", async e => {
+    const file = e.target.files[0];
+    e.target.value = "";
+    if (!file) return;
+    if (file.size > 256 * 1024) { toast(tr("That's too large to be a theme. A theme file is a few kilobytes.")); return; }
+    let text;
+    try { text = await file.text(); } catch (err) { toast(tr("That file couldn't be read.")); return; }
+    const r = await apiPost("/api/themes/import", { text });
+    if (!r.ok) { toast(r.data.error || tr("That isn't a theme file. Make one with the theme builder on Hoard's website.")); return; }
+    themeSettingsNow(r);
+    const hard = (r.data.problems || []).length;
+    toast((r.data.replaced ? tr("Updated {0}.", r.data.name) : tr("Imported {0}.", r.data.name)) + (hard
+      ? " " + tr(hard === 1 ? "{0} of its colours may be hard to read on another: the theme builder shows which."
+                            : "{0} of its colours may be hard to read on others: the theme builder shows which.", hard) : ""));
+  });
+  $("#themeExport").addEventListener("click", async () => {
+    const r = await apiPost("/api/themes/export", { id: SETTINGS.display.theme });
+    toast(r.ok ? tr("Saved {0}.", r.data.path) : r.data.error || tr("The theme couldn't be saved."));
+  });
+  $("#themeRemove").addEventListener("click", async () => {
+    const d = SETTINGS.display, t = (d.themes || []).find(x => x.id === d.theme && x.mine);
+    if (!t || !await ask(tr("Remove {0}? Hoard's own theme takes its place. Import its file again to have it back.", t.name), tr("Remove"), true)) return;
+    const r = await apiPost("/api/themes/remove", { id: t.id });
+    if (!r.ok) { toast(r.data.error || tr("That can't be done.")); return; }
+    themeSettingsNow(r);
+    toast(tr("Removed {0}.", t.name));
+  });
 }
 // Styles (Settings, Appearance; issue #159): how the pages are laid out (web/looks.css), each with a small picture
 const STYLES = [["standard", "Standard", "Tiles with a picture of each product, and its store's colour along the bottom."],

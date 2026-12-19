@@ -492,6 +492,85 @@ def post_api_setup_migrate(self, path, body, query):
 
 
 
+# ---- Settings, Appearance: your own themes (hoard/themes.py), imported from a theme file, removed, and saved as one
+def _display_dict(srv) -> dict:
+    """The settings' display part, made a dict if it wasn't one, to change in place."""
+    if not isinstance(srv.cfg.get("display"), dict):
+        srv.cfg["display"] = {}
+    return srv.cfg["display"]
+
+
+def _settings_now(srv) -> dict:
+    """The settings as Settings is filled with them, after a change."""
+    return {**app.public_settings(srv.cfg), "libraries": srv.library_view()}
+
+
+def post_api_themes_import(self, path, body, query):
+    """POST /api/themes/import. A theme file's text (Import a theme...): checked (themes.read), kept with your own
+    themes and chosen. One with the name of one of yours takes its place, as a theme made again in the website's theme
+    builder; what may be hard to read in it is said, not refused."""
+    srv = self.server
+    text = body.get("text")
+    if not isinstance(text, str):
+        return self._json({"error": "Choose a theme file to import."}, 400)
+    try:
+        theme, unknown = app.themes.read(text)
+    except app.themes.ThemeError as e:
+        return self._json({"error": str(e)}, 400)
+    with srv.cfg_lock:
+        d = _display_dict(srv)
+        kept = app.themes.mine(d.get("my_themes"))
+        key = app.themes.mine_id(theme["name"])
+        replaced = key in kept
+        if not replaced and len(kept) >= app.themes.MAX_MINE:
+            return self._json({"error": f"Hoard keeps up to {app.themes.MAX_MINE} of your own themes. Remove one first."}, 409)
+        kept[key] = theme
+        d["my_themes"], d["theme"] = kept, key
+        srv.save_settings()
+    srv.forget_index()
+    return self._json({"ok": True, "id": key, "name": theme["name"], "replaced": replaced, "unknown": unknown,
+                       "problems": app.themes.problems(theme), "settings": _settings_now(srv)})
+
+
+def post_api_themes_remove(self, path, body, query):
+    """POST /api/themes/remove. One of your own themes, taken out of Settings (Hoard's theme in its place, if it was
+    the one chosen). Hoard's own can't be."""
+    srv = self.server
+    with srv.cfg_lock:
+        d = _display_dict(srv)
+        kept = app.themes.mine(d.get("my_themes"))
+        key = body.get("id")
+        if not isinstance(key, str) or key not in kept:
+            return self._json({"error": "That isn't one of your own themes."}, 404)
+        del kept[key]
+        d["my_themes"] = kept
+        if d.get("theme") == key:
+            d["theme"] = app.themes.DEFAULT
+        srv.save_settings()
+    srv.forget_index()
+    return self._json({"ok": True, "settings": _settings_now(srv)})
+
+
+def post_api_themes_export(self, path, body, query):
+    """POST /api/themes/export. A theme (yours, or one of Hoard's, to start your own from) saved as a theme file in
+    Documents > Hoard themes, and shown there: to share, or to open in the website's theme builder."""
+    srv = self.server
+    d = srv.cfg.get("display") if isinstance(srv.cfg.get("display"), dict) else {}
+    try:
+        theme = app.themes.as_file(str(body.get("id") or ""), app.themes.mine(d.get("my_themes")))
+    except KeyError:
+        return self._json({"error": "Choose a theme from the list."}, 404)
+    try:
+        where = app.themes.save_file(theme)
+    except OSError as e:
+        return self._json({"error": f"The theme couldn't be saved ({e.strerror or e})."}, 500)
+    try:
+        shown = app.reveal(where)
+    except OSError:
+        shown = None   # (it's saved: not being able to show the folder doesn't make that fail)
+    return self._json({"ok": True, "path": str(where), "opened_in": shown})
+
+
 METHODS = {'_places': _places}
 
 ROUTES = [
@@ -529,5 +608,8 @@ ROUTES = [
     Route('POST', '/api/quit', post_api_quit, changes=True, auth='key', image_key=False, max_body=1048576, request=(('anyway', 'boolean'),), response='object'),
     Route('POST', '/api/app/close', post_api_app_close, changes=True, auth='key', image_key=False, max_body=1048576, request=(('how', 'string'),), response='object'),
     Route('POST', '/api/setup/done', post_api_setup_done, changes=True, auth='key', image_key=False, max_body=1048576, request=(('done', 'boolean'),), response='object'),
+    Route('POST', '/api/themes/import', post_api_themes_import, changes=True, auth='key', image_key=False, max_body=262144, request=(('text', 'string'),), response='object'),
+    Route('POST', '/api/themes/remove', post_api_themes_remove, changes=True, auth='key', image_key=False, max_body=4096, request=(('id', 'string'),), response='object'),
+    Route('POST', '/api/themes/export', post_api_themes_export, changes=True, auth='key', image_key=False, max_body=4096, request=(('id', 'string'),), response='object'),
     Route('POST', '/api/setup/migrate', post_api_setup_migrate, changes=True, auth='key', image_key=False, max_body=1048576, request=(('folder', 'string'),), response='object'),
 ]
