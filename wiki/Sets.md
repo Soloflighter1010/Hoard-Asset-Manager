@@ -84,6 +84,13 @@ Until you have an avatar and something to go with it, it says how to set them up
 - **Only what shares a tag with the avatar** (on to begin with) picks what has one of the avatar's tags too, such as
   its name, so it's made for it. When nothing of a type does, that pick is from all of it, and Hoard says which.
 - **Make a set of them** makes a new set of the avatar and its outfit.
+- **Slot machine**, beside **List** at the top, shows the picks on a slot machine instead (6.0). Press **Spin**, pull
+  the lever or press **Pick again**, and its reels run past what you own and land on the new picks, one after another.
+  **Hold** under a reel (or the keys 1 to 4) keeps it still, as **Keep** does. Its lights flash for a prize: two or
+  three picks by one creator, a jackpot when they all are, or a lucky fit when everything shares a tag with the avatar
+  while **Only what shares a tag with the avatar** is off. Its sounds are made as it plays, and the speaker button
+  mutes them. With **Reduce motion**, or your computer's own setting for less motion, the reels show where they land
+  without running. Hoard remembers which of the two you chose.
 
 ## Sharing a set
 
