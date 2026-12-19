@@ -12,6 +12,9 @@ the routine check, a link or a shared set. It's refused at every layer that coul
   store browser can't look them up (browser.HOST_RULES; not behind a proxy, which looks names up itself, where the
   adapter's refusal to open its browser for the store is what holds).
 
+Official builds also obey a signed capability policy (capability_policy.py), through the same check (why_not): it
+can switch a store's capabilities off one by one, never on, and RETIRED always wins over it.
+
 What Hoard has of the store already stays yours, as it was: its products in your library, their downloaded files,
 tags, sets, projects and pictures Hoard saved. They're managed by hand from now on: you download a purchase on the
 store's own site, in your own browser, and add its files to Local.
@@ -45,6 +48,53 @@ def online(store) -> bool:
 def why(store) -> str:
     """What Hoard says when a retired store is asked for ("" for one that isn't)."""
     return RETIRED.get(str(store or "").lower(), "")
+
+
+# What each task asks of a store, as the capability policy names it (capability_policy.py): a task is refused for a
+# store whose capability is switched off
+TASK_CAPABILITIES = {"refresh": "inventory_sync", "quick-refresh": "inventory_sync", "sync": "downloads",
+                     "download": "downloads", "check-updates": "downloads", "list-files": "downloads",
+                     "login": "authentication", "wishlists": "wishlist_sync", "quick-wishlist": "wishlist_sync",
+                     "links": "metadata_fetch", "routine": "inventory_sync"}
+
+
+def why_not(store, capability=None) -> str:
+    """Why Hoard may not do this with a store now, or "" when it may: the single check every store operation goes
+    through (the adapters, the tasks, the network). First what this build does (RETIRED: never, whatever else
+    says); then, for a capability, the signed policy (capability_policy.py), which can only take more away."""
+    if not online(store):
+        return why(store)
+    if capability is None:
+        return ""
+    from ..capability_policy import restriction
+    return restriction(str(store or "").lower(), capability)
+
+
+def allowed(store, capability=None) -> bool:
+    """Whether Hoard may do this with a store now (why_not says why not)."""
+    return not why_not(store, capability)
+
+
+def stores_for(task: str, stores) -> list:
+    """The stores of a list a task may reach now: online ones, and those whose capability for the task is on."""
+    capability = TASK_CAPABILITIES.get(task)
+    return [s for s in stores or [] if s == "all" or allowed(s, capability)]
+
+
+def store_of_url(url) -> str:
+    """The store whose site (or image host) an address is on, or "": what a page or picture fetch is for."""
+    try:
+        host = (urlparse(str(url or "")).hostname or "").rstrip(".").lower()
+    except ValueError:
+        return ""
+    if not host:
+        return ""
+    from ..safety import STORE_LINK_SITES
+    from ..sets import STORE_IMAGE_HOSTS
+    for store, sites in STORE_LINK_SITES.items():
+        if any(host == s or host.endswith("." + s) for s in (*sites, *STORE_IMAGE_HOSTS.get(store, ()))):
+            return store
+    return retired_host(host)
 
 
 def online_stores(stores) -> list:

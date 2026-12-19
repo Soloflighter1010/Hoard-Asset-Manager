@@ -90,6 +90,10 @@ It can't fully protect against:
   it, Hoard's connections to its sites are refused before they're made, and Hoard's browser can't resolve them
   (unless the computer sends it through a proxy, which looks names up itself).
   Payhip is only read: Hoard never downloads from it.
+- Official builds also obey a signed capability policy from hoard.furryup.link (docs/CAPABILITY-POLICY.md): Ed25519
+  over its exact bytes, by a key the build embeds; valid for at most 7 days; never older than one already seen. It
+  can only switch store operations off, never on, and never touches anything local. With no valid one, those
+  builds reach no store until they fetch one.
 - itch.io is reached through its API with an API key you create on itch.io, never your password. The key is
   kept with the operating system's protection (`hoard/vault.py`): encrypted for your Windows account (DPAPI), in
   your macOS Keychain, or in your Linux keyring through `secret-tool`; without a keyring it isn't kept, unless

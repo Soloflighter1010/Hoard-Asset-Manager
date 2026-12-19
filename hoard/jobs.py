@@ -766,6 +766,10 @@ class Jobs:
             with stoppable(self.stop):   # (a wait in this job ends at once on Stop and Force stop: common.pause)
                 from .scheduler import checkpoint
                 checkpoint()
+                if (self._spec or {}).get("task") in ONLINE_TASKS and stores:
+                    stores = self._allowed_now(self._spec["task"], stores)
+                    if stores is None:
+                        return
                 fn(stores)
         except Cancelled:   # stopped where the job itself doesn't catch it (a wait, say): it says so as it ends
             if not str(self.state.get("message") or "").startswith(("Stopped", "Force stopp")):
@@ -790,6 +794,23 @@ class Jobs:
             for peer in self.peers:   # a task of a peer lane that waited for this one to end can start now
                 peer.kick()
             self.kick()
+
+    def _allowed_now(self, task: str, stores: list) -> list | None:
+        """The stores an online task may still reach as it starts: the signed policy fetched first when it's due
+        (capability_policy.py), then each store's capability for the task checked (stores/policy.py). Those it may
+        not are left out, saying why; None (said too) when none is left."""
+        from . import capability_policy
+        capability_policy.refresh()
+        capability = policy.TASK_CAPABILITIES.get(task)
+        kept = policy.stores_for(task, stores)
+        for store in stores:
+            if store not in kept:
+                print(f"{STORES.get(store, {}).get('label', store)}: {policy.why_not(store, capability)}", flush=True)
+        if kept:
+            return kept
+        why = policy.why_not(stores[0], capability)
+        self._set(message=why, error=why)
+        return None
 
     # ---- the Tasks tab: finished jobs
 
