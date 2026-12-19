@@ -30,7 +30,7 @@ FOOT_LINKS = [("docs/", "Docs"), ("how-it-works.html", "How it works"), (COMPARE
               ("testers.html", "Thanks to testers"), ("credits.html", "Picture credits"), (f"{GITHUB}/issues", "Report a problem"),
               (f"{GITHUB}/blob/main/PRIVACY.md", "Privacy"), (f"{GITHUB}/blob/main/TERMS.md", "Terms"),
               ("vcc/", "VCC listing"), ("trust.html", "How you can trust Hoard"),
-              ("stores.html", "For stores"),
+              ("stores.html", "For stores"), ("theme-builder.html", "Theme builder"),
               ("ai.html", "AI disclosure"), ("acknowledgements.html", "Acknowledgements"), ("press.html", "Press kit"),
               (DISCORD, "Discord"), (GITHUB, "GitHub")]
 # which tab each page is (the rest are none, or are in docs/)
@@ -44,9 +44,12 @@ FONTS = ("DelaGothicOne-Regular", "ZenMaruGothic-Medium", "ZenMaruGothic-Bold")
 
 
 def preloads(up: str = "") -> str:
-    """The <link rel="preload"> lines for the fonts, for a page that many folders down (up: "" or "../")."""
+    """The <link rel="preload"> lines for the fonts, for a page that many folders down (up: "" or "../"); and the
+    script that puts on a theme you made in the theme builder (site-theme.js), there in the head so the page is drawn
+    in it from the start."""
     return "".join(f'  <link rel="preload" href="{up}fonts/{f}.woff2" as="font" type="font/woff2" crossorigin>\n'
-                   for f in FONTS)
+                   for f in FONTS) + f'  <script src="{up}site-theme.js"></script>\n'
+
 
 
 def _href(h: str, up: str) -> str:
@@ -89,7 +92,7 @@ def apply(page: str, name: str) -> str:
     """A page of site/ with the bar, footer and font preloads as written here."""
     page, n1 = re.subn(r'<header class="bar">.*?</header>', lambda m: header(CURRENT.get(name)), page, count=1, flags=re.S)
     page, n2 = re.subn(r'<footer class="foot">.*?</footer>', lambda m: footer(), page, count=1, flags=re.S)
-    page, n3 = re.subn(r'(?:  <link rel="preload" href="[^"]*" as="font"[^>]*>\n)*(  <link rel="stylesheet" href="styles\.css">)',
+    page, n3 = re.subn(r'(?:  <link rel="preload" href="[^"]*" as="font"[^>]*>\n|  <script src="site-theme\.js"></script>\n)*(  <link rel="stylesheet" href="styles\.css">)',
                        lambda m: preloads() + m.group(1), page, count=1)
     if n1 != 1 or n2 != 1 or n3 != 1:
         raise ValueError(f"{name}: no bar, footer or stylesheet to place them by")
