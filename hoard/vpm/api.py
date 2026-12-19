@@ -709,7 +709,9 @@ class Service:
         lines said."""
         lines = resolve.planned(project, changes)
         log(f"Changing {project.folder.name}'s packages: " + ("; ".join(lines) if lines else "nothing to change"))
-        resolve.apply(project, changes, self.settings().folder)
+        # old files the packages replace are moved to your backups folder, never deleted
+        keep_in = self.backups_folder() if changes.legacy_files or changes.legacy_folders else None
+        resolve.apply(project, changes, self.settings().folder, keep_in)
         left = resolve.not_applied(project.folder, changes)
         if left:
             raise ProjectsError(f"{project.folder.name}'s packages weren't all changed: " + "; ".join(left[:8]) +

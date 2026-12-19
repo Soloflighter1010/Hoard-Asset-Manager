@@ -4624,7 +4624,7 @@ async function pjShowChanges(body) {
     ...(c.conflicts.length ? [{ type: "text", tone: "warn", text: tr("Not every package's needs can be met at once:") },
       { type: "list", cls: "pj-picklist", items: c.conflicts.map(x => ({ name: x.name + (x.with.length ? " ← " + x.with.filter(Boolean).join(", ") : "") })) },
       ...(c.conflicts.some(x => x.unlocked.length) ? [{ type: "text", tone: "hint", text: tr("A package the project had of its own, with the same name, is replaced.") }] : [])] : []),
-    ...(c.legacy.length ? [{ type: "text", text: tr("Old files these packages replace, which will be deleted:") },
+    ...(c.legacy.length ? [{ type: "text", text: tr("Old files these packages replace, which will be moved to your backups folder:") },
       { type: "list", cls: "pj-picklist", items: c.legacy.map(x => ({ name: x })) }] : [])] });
   if (!res.ok) return false;
   return pjRun("/api/vpm/apply", body);

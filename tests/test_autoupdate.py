@@ -98,13 +98,24 @@ class Updates(Temp):
         with mock.patch.object(UnityProject,"unity_running",return_value=False), self.assertRaisesRegex(ProjectsError,"conflicts"):
             autoupdate.run(service,path,lambda key:None)
 
+    def test_package_mode_leaves_updates_that_delete_old_files_for_review(self):
+        path = str(self.project())
+        autoupdate.configure(path,"packages")
+        apply = mock.Mock(side_effect=AssertionError("an update that deletes files must wait for the person"))
+        service = NS(collection=lambda:NS(refresh=lambda:[]),forget=lambda:None,_fetch_missing=lambda:None,
+                     changes=lambda p,r:NS(conflicts={},legacy_files=[],legacy_folders=[("Assets/Old","tool")],
+                                           empty=lambda:False),_apply=apply)
+        with mock.patch.object(UnityProject,"unity_running",return_value=False), self.assertRaisesRegex(ProjectsError,"delete old files"):
+            autoupdate.run(service,path,lambda key:None)
+        apply.assert_not_called()
+
     def test_package_mode_uses_verified_apply_and_never_touches_assets(self):
         path = str(self.project())
         autoupdate.configure(path,"packages")
         apply = mock.Mock(return_value=["tool 1.0 -> 2.0"])
         asset_lookup = mock.Mock(side_effect=AssertionError("packages mode must not import assets"))
         service = NS(collection=lambda:NS(refresh=lambda:[]),forget=lambda:None,_fetch_missing=lambda:None,
-                     changes=lambda p,r:NS(conflicts={},empty=lambda:False),_apply=apply)
+                     changes=lambda p,r:NS(conflicts={},legacy_files=[],legacy_folders=[],empty=lambda:False),_apply=apply)
         with mock.patch.object(UnityProject,"unity_running",return_value=False):
             self.assertIn("1 package changes",autoupdate.run(service,path,asset_lookup))
         apply.assert_called_once()
@@ -116,7 +127,7 @@ class Updates(Temp):
         listing.add_preloaded(path,[{"tag_key":"booth:product","file":"asset.unitypackage","kind":"unitypackage"}])
         apply = mock.Mock(return_value=["tool 1.0 -> 2.0"])
         service = NS(collection=lambda:NS(refresh=lambda:[]),forget=lambda:None,_fetch_missing=lambda:None,
-                     changes=lambda p,r:NS(conflicts={},empty=lambda:False),_apply=apply)
+                     changes=lambda p,r:NS(conflicts={},legacy_files=[],legacy_folders=[],empty=lambda:False),_apply=apply)
         asset={"tag_key":"booth:product","abs_folder":str(self.tmp),"files":[{"path":"asset.unitypackage"}]}
         with mock.patch.object(UnityProject,"unity_running",return_value=False), mock.patch.object(managed,"update_file",return_value={"updated":2,"skipped":0}) as update:
             self.assertIn("2 managed assets updated",autoupdate.run(service,path,lambda key:asset))
