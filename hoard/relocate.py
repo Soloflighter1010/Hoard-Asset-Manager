@@ -5,7 +5,9 @@ What each does, said before anything changes (plan), then done (change):
 - Downloads folder: the new folder is the main one, where downloads go from now on; the old one stays as a library
   folder, so everything in it is still found and nothing large is copied.
 - Editable copies, Backups, Support reports: Hoard uses the new folder from now on; what's in the old one is moved
-  there too when you tick that (as a task), else left where it is.
+  there too when you tick that (as a task), else left where it is. Anything in it Hoard didn't make (by its name:
+  extras) is listed first and moved only when you tick that too, so a folder you share with other things isn't
+  emptied by surprise.
 - Hoard's own folder, Logs, Store sign-ins: Hoard's own data is in use while Hoard runs, so they're moved as Hoard
   next starts, before anything opens them (finish_pending): copied, checked, then the old copy deleted. Never onto a
   network drive; Store sign-ins only within your own user folder, as their protection depends on where they are.
@@ -22,6 +24,7 @@ from __future__ import annotations
 import json
 import os
 import shutil
+import tempfile
 import time
 from pathlib import Path
 
@@ -30,6 +33,7 @@ from .paths import PENDING, base_dir, data_dir, logs_dir, on_network, placed, se
 MOVE_LATER = {"data", "logs", "signins"}     # moved as Hoard next starts
 MOVE_NOW = {"edits", "backups", "reports"}   # what's there moved now (a task), if you say so
 MAX_COUNTED = 200_000                          # files counted for "how much", at most
+MAX_LISTED = 20                                # things Hoard didn't make, named in a plan, at most
 
 
 def current(srv, pid: str) -> Path:
@@ -97,10 +101,35 @@ def _inside(a: Path, b: Path) -> bool:
     return a == b or b in a.parents
 
 
+def made_by_hoard(pid: str, name: str) -> bool:
+    """Is a thing at the top of a move-now folder one Hoard puts there, by its name? Backups are "Hoard backup ...",
+    support reports "Hoard-Support-Report-..." (and ".hoard-report-..." while one is being made), editable copies a
+    folder per store ("Booth", "Gumroad", ...)."""
+    if pid == "backups":
+        return name.startswith("Hoard backup ")
+    if pid == "reports":
+        return name.startswith(("Hoard-Support-Report-", ".hoard-report-"))
+    if pid == "edits":
+        from .downloader import STORE_DIRS
+        return name in STORE_DIRS.values()
+    return True
+
+
+def extras(pid: str, folder: Path) -> list[str]:
+    """The names of the things in a move-now folder that Hoard didn't make (made_by_hoard), sorted."""
+    if pid not in MOVE_NOW or not folder.is_dir():
+        return []
+    try:
+        return sorted(e.name for e in folder.iterdir() if not made_by_hoard(pid, e.name))
+    except OSError:
+        return []
+
+
 def plan(srv, pid: str, value: str | None) -> dict:
     """What changing a folder to value (None: back to where it started) would do, without doing it: {"id", "from",
-    "to", "how" ("library", "move-now", "move-later", "point", "projects"), "files", "bytes", "warning"}. Raises
-    ValueError for a folder it can't be."""
+    "to", "how" ("library", "move-now", "move-later", "point", "projects"), "files", "bytes", "warning", "extras": the first
+    MAX_LISTED things in the old folder Hoard didn't make, "extra_count": how many there are}. Raises ValueError for
+    a folder it can't be."""
     from . import reach
     now = current(srv, pid)
     to = default(srv, pid) if value is None else Path(os.path.expandvars(str(value).strip())).expanduser()
@@ -129,12 +158,16 @@ def plan(srv, pid: str, value: str | None) -> dict:
     if how == "point" and not ((to / "settings.json").is_file() or (to / "vcc.liteDb").is_file()):
         raise ValueError("That isn't a Creator Companion folder (it has no settings.json).")
     files, total = size(now) if how in ("move-later", "move-now") and now.is_dir() else (0, 0)
+    others = extras(pid, now) if how == "move-now" else []
     return {"id": pid, "from": str(now), "to": str(to), "how": how, "files": files, "bytes": total,
-            "warning": "It's on a network drive, so it's only available while that drive is connected." if network else None}
+            "warning": "It's on a network drive, so it's only available while that drive is connected." if network else None,
+            "extras": others[:MAX_LISTED], "extra_count": len(others)}
 
 
-def change(srv, pid: str, value: str | None, move: bool = False) -> dict:
-    """Make the change plan() described. {"how", "to", "restart": whether Hoard has to be opened again for it}."""
+def change(srv, pid: str, value: str | None, move: bool = False, move_extras: bool = False) -> dict:
+    """Make the change plan() described. {"how", "to", "restart": whether Hoard has to be opened again for it}. With
+    move, what Hoard made in the old folder goes to the new one; the things it didn't make (extras) go too only with
+    move_extras, else they stay where they are."""
     p = plan(srv, pid, value)
     to = Path(p["to"])
     if p["how"] == "library":
@@ -162,7 +195,8 @@ def change(srv, pid: str, value: str | None, move: bool = False) -> dict:
     else:
         set_moved(pid, None if value is None else str(to))
     if move and old.is_dir():
-        srv.start_worker(f"Moving {old.name}", move_contents, old, to)
+        keep = frozenset() if move_extras else frozenset(extras(pid, old))
+        srv.start_worker(f"Moving {old.name}", move_contents, old, to, keep)
     return {"how": "move-now", "to": str(to), "restart": False, "moving": bool(move and old.is_dir())}
 
 
@@ -182,12 +216,14 @@ def _downloads(srv, old: Path, to: Path) -> dict:
     return {"how": "library", "to": str(to), "restart": False, "kept": str(old)}
 
 
-def move_contents(old: Path, to: Path) -> None:
+def move_contents(old: Path, to: Path, keep: frozenset = frozenset()) -> None:
     """Move what's in one folder into another (as a task: Stop leaves what's moved where it is): each thing in it,
-    unless the new folder has one of that name already."""
+    unless the new folder has one of that name already, or it's named in keep (it stays where it is)."""
     from .common import log, tick
     moved = left = 0
     for entry in sorted(old.iterdir()):
+        if entry.name in keep:
+            continue
         tick(f"Moving {entry.name}")
         target = to / entry.name
         if target.exists() or entry.is_symlink():
@@ -265,19 +301,38 @@ LOCK = "running.lock"   # (app.py's: held while Hoard runs, never copied)
 KEEP = frozenset({PENDING, "location.json", "move-failed.json", LOCK})   # what stays in base_dir() whatever moves
 
 
+SCRATCH = ".hoard-moving-"   # a copy under way: "<new folder>.hoard-moving-<random>", beside the new folder
+MADE = "made-by-hoard"       # in that folder, so a copy a crash left can be told from a folder that isn't Hoard's
+
+
+def _scratch(to: Path) -> Path:
+    """A new, empty folder beside to for copying into, made by Hoard. Copies a crash left beside to before (marked
+    as Hoard's) are deleted first; any other folder, whatever its name, is left alone."""
+    to.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        for left in to.parent.iterdir():
+            if left.name.startswith(to.name + SCRATCH) and not left.is_symlink() and left.is_dir() \
+                    and (left / MADE).is_file():
+                shutil.rmtree(left, ignore_errors=True)
+    except OSError:
+        pass   # (a leftover that can't be looked at stays; the copy still goes into a new folder)
+    folder = Path(tempfile.mkdtemp(prefix=to.name + SCRATCH, dir=to.parent))
+    (folder / MADE).write_text("A copy Hoard was making when it moved a folder. It can be deleted.\n", "utf-8")
+    return folder
+
+
 def _copy_then_delete(old: Path, to: Path, switch, keep: frozenset = frozenset()) -> int:
-    """Copy a folder's contents (but keep's names) to a new or empty folder through a .part folder beside it, check
-    every file arrived the size it was, put them in place, switch() to using them, then delete the old copies. A copy
-    that doesn't match raises before anything switches; an old copy that can't be deleted after is left, and counted
-    (the new place is in use by then). Returns how many were left."""
+    """Copy a folder's contents (but keep's names) to a new or empty folder through a scratch folder of Hoard's own
+    beside it, check every file arrived the size it was, put them in place, switch() to using them, then delete the
+    old copies. A copy that doesn't match raises before anything switches; an old copy that can't be deleted after
+    is left, and counted (the new place is in use by then). Returns how many were left."""
     if to.exists() and any(p.name not in keep for p in to.iterdir()):
         raise ValueError(f"{to} has things in it already")
     names = [p for p in old.iterdir() if p.name not in keep and not p.is_symlink()] if old.is_dir() else []
-    part = to.with_name(to.name + ".part")
-    if part.exists():
-        shutil.rmtree(part)
-    part.mkdir(parents=True)
+    scratch = _scratch(to)
+    part = scratch / "copy"
     try:
+        part.mkdir()
         for p in names:
             if p.is_dir():
                 shutil.copytree(p, part / p.name, symlinks=True)
@@ -289,7 +344,7 @@ def _copy_then_delete(old: Path, to: Path, switch, keep: frozenset = frozenset()
         for p in part.iterdir():
             os.replace(p, to / p.name)
     finally:
-        shutil.rmtree(part, ignore_errors=True)
+        shutil.rmtree(scratch, ignore_errors=True)
     switch()
     left = 0
     for p in names:

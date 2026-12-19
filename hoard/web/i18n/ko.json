@@ -2773,6 +2773,8 @@
  "To: {0}": "새 위치: {0}",
  "{0} files, {1}.": "파일 {0}개, {1}.",
  "Move what's in it now too ({0} files, {1})": "지금 있는 내용도 옮기기(파일 {0}개, {1})",
+ "Hoard didn't make these, so they stay where they are unless you tick the box below: {0}": "이것들은 Hoard가 만든 것이 아니므로 아래 상자에 체크하지 않으면 그대로 둡니다: {0}",
+ "Move these too": "이것들도 옮기기",
  "It's on a network drive, so it's only available while that drive is connected.": "네트워크 드라이브에 있어서, 그 드라이브가 연결되어 있을 때만 쓸 수 있어요.",
  "Quit Hoard and open it again to move it.": "옮기려면 Hoard를 끝내고 다시 여세요.",
  "Changed. What was in it is being moved (see Tasks).": "바꿨어요. 내용을 옮기는 중이에요(작업 참고).",

@@ -2773,6 +2773,8 @@
  "To: {0}": "変更後:{0}",
  "{0} files, {1}.": "ファイル{0}個、{1}。",
  "Move what's in it now too ({0} files, {1})": "今ある中身も移動する(ファイル{0}個、{1})",
+ "Hoard didn't make these, so they stay where they are unless you tick the box below: {0}": "これらはHoardが作ったものではないので、下のボックスにチェックを入れない限りそのまま残ります:{0}",
+ "Move these too": "これらも移動する",
  "It's on a network drive, so it's only available while that drive is connected.": "ネットワークドライブにあるため、そのドライブが接続されているあいだだけ使えます。",
  "Quit Hoard and open it again to move it.": "移動するには、Hoardを終了してもう一度開いてください。",
  "Changed. What was in it is being moved (see Tasks).": "変更しました。中身を移動しています(タスクで確認できます)。",
