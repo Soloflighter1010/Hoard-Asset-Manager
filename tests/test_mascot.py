@@ -249,8 +249,9 @@ class InTheBar(IsolatedTestCase):
         page = self.open()
         said = """n => { const real = DATA.items; DATA.items = Array(n).fill(real[0]); mascotMilestones(); DATA.items = real;
                          return [mascotNow().pose, mascotNow().said]; }"""
-        page.evaluate("() => { localStorage.removeItem('hoard-mascot-milestones'); MASCOT.flashUntil = 0; }")
-        self.assertEqual(page.evaluate(said, 1200)[0], "idle", "the first look only notes what's there")
+        # (one go, so the page's own repaint can't take the first look with the sample's few products in between)
+        first = """n => { localStorage.removeItem('hoard-mascot-milestones'); MASCOT.flashUntil = 0; return (%s)(n); }""" % said
+        self.assertEqual(page.evaluate(first, 1200)[0], "idle", "the first look only notes what's there")
         self.assertEqual(page.evaluate(said, 1300)[0], "idle", "no new milestone")
         self.assertEqual(page.evaluate(said, 2500), ["success", "2,500 products in your hoard!"])
 
