@@ -760,3 +760,12 @@ img[data-lightbox]:focus-visible { outline: 3px solid var(--gold); outline-offse
   .lightbox .lb-prev { left: calc(50% - 56px); }
   .lightbox .lb-next { right: calc(50% - 56px); }
 }
+
+/* The site in a theme you made (site-theme.js, the theme builder): a note at the bottom saying so, and the way back */
+.worn-note { position: fixed; z-index: 20; left: 50%; bottom: 16px; transform: translateX(-50%); display: flex; flex-wrap: wrap;
+  align-items: center; justify-content: center; gap: 6px 14px; max-width: calc(100vw - 24px); padding: 10px 16px; border-radius: 14px;
+  background: var(--ledge); color: var(--bone); box-shadow: inset 0 0 0 1px var(--seam), 0 8px 26px rgb(0 0 0 / .3); font-size: .92rem; }
+.worn-note a { color: var(--gold-text); font-weight: 700; }
+.worn-note button { border: 0; border-radius: 9px; padding: 6px 12px; background: var(--gold); color: var(--gold-ink);
+  font: 700 .9rem var(--body); cursor: pointer; }
+@media print { .worn-note { display: none; } }

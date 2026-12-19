@@ -1,5 +1,22 @@
 # Changelog
 
+## 6.0.0-beta.2
+
+Hoard 6.0 beta 2 fixes what a stress test with a real 1,000-product library and a hunt for bugs in beta 1 found. It's
+a beta like beta 1: only for those who chose **Get beta updates**, so if anything looks or acts differently from
+5.3.4, please report it.
+
+- **Long sets and wishlists open faster** (#617). Their tiles are drawn as you scroll, as the Library's are, so an
+  800-product wishlist no longer takes a second or more to open, sort or filter.
+- **Restoring a backup keeps when each product was added** (#615), so Recently added and the sort by date added work
+  as they did, and Stores keeps when each store was read. Backups are also about 14 KB smaller.
+- **The search box's suggestions start with nothing marked** (#618). After you moved through them with the arrow keys
+  and left the box, coming back showed the old one still marked, though Enter didn't choose it.
+- **The keyboard stays where it was** (#618) when you press a filter chip with Enter or tick a file with Space,
+  instead of going back to the top of the page.
+- **Hoard's tests time a 1,000-product library and an 800-product wishlist** (#616), so pages that grow slow are
+  caught before a release.
+
 ## 6.0.0-beta.1
 
 Hoard 6.0 beta 1 draws its pages in Svelte, and fixes what a review of Hoard from end to end found: records that

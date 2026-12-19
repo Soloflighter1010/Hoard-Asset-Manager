@@ -997,11 +997,9 @@ class Tab(IsolatedTestCase):
         self.assertIn("couldn't find a picture", bad["error"])
         self.assertEqual(sets.SetStore().load()["sets"][0]["photos"], ["https://i.imgur.com/fOJAk3L.jpeg"], "unchanged")
 
-    def test_mix_and_match(self):
-        """Issues #156, #440: by each product's type, an avatar, then a pick of clothing, hair and an accessory; only
-        what shares a tag with the avatar when asked (all of a kind, when none of it does); a kept pick stays, and the
-        picks make a set."""
-        from playwright.sync_api import sync_playwright
+    def mix_library(self):
+        """Mix and match's products: two avatars, three clothes, hair and an accessory, by type, and four tagged
+        "rusk" (Rusk and what's for it). Returns each one's key, by name."""
         from hoard import library
         names = {"4": "Rusk Cap", "5": "Rusk Cap and Tee", "6": "Plain Tee", "7": "Other Avatar", "8": "Fluffy Hair"}
         with self.srv.lib.lock:
@@ -1013,6 +1011,14 @@ class Tab(IsolatedTestCase):
             self.assertEqual(self.api("/api/tags", {"action": "set-type", "keys": [key[n] for n in these], "type": kind}).get("ok"), True)
         rusk = [key[n] for n in ("Rusk", "Hoodie for Rusk", "Rusk Cap", "Rusk Cap and Tee")]
         self.assertEqual(self.api("/api/tags", {"action": "assign", "keys": rusk, "add": ["rusk"]}).get("ok"), True)
+        return key
+
+    def test_mix_and_match(self):
+        """Issues #156, #440: by each product's type, an avatar, then a pick of clothing, hair and an accessory; only
+        what shares a tag with the avatar when asked (all of a kind, when none of it does); a kept pick stays, and the
+        picks make a set."""
+        from playwright.sync_api import sync_playwright
+        key = self.mix_library()
         with sync_playwright() as pw:
             browser = pw.chromium.launch()
             page = browser.new_page(viewport={"width": 1280, "height": 900})
@@ -1064,6 +1070,136 @@ class Tab(IsolatedTestCase):
             browser.close()
         [s] = sets.SetStore().load()["sets"]
         self.assertEqual((s["name"], sorted(s["items"])), ("Mixed", sorted(key[n] for n in chosen)))
+
+    def test_mix_and_match_slot_machine(self):
+        """Mix and match's slot machine: a reel for each kind, spun by the lever, Spin or Pick again, that lands on what's
+        picked (the plates and Make a set of them agree); Hold (or keys 1 to 4) keeps a reel still; the lights and the
+        words say what it won; its sounds play, and not once muted; with less motion the reels don't run; and it's
+        remembered as the way to show the picks."""
+        from playwright.sync_api import sync_playwright
+        key = self.mix_library()
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch()
+            page = browser.new_page(viewport={"width": 1280, "height": 900})
+            errors = []
+            page.on("pageerror", lambda e: errors.append(str(e)))
+            page.goto(self.srv.entry_url())
+            page.wait_for_function("() => localStorage.getItem('hoard-key')")
+            page.locator("#grid .slot").first.wait_for()
+            rules = page.evaluate("""() => {   // the prizes and the strips, with the dice fixed
+                const m = HoardUI.mix, one = (creator, tags = []) => ({ name: creator, creator, tags, tag_key: Math.random() });
+                const picks = list => list.map((item, n) => ({ slot: ['avatar', 'clothing', 'hair', 'accessory'][n], item }));
+                const rusk = one('A', ['rusk']);
+                const prizes = {
+                  jackpot: m.prize(picks([one('A'), one('A'), one('A'), one('A')])),
+                  three: m.prize(picks([one('A'), one('B'), one('A'), one('A')])),
+                  pair: m.prize(picks([one('A'), one('B'), one('C'), one('A')])),
+                  none: m.prize(picks([one('A'), one('B'), one('C'), one('D')])),
+                  fitOn: m.prize(picks([rusk, one('B', ['rusk']), one('C', ['rusk'])])),
+                  fitOff: m.prize(picks([rusk, one('B', ['rusk']), one('C', ['rusk'])]), { fit: false }),
+                  alone: m.prize(picks([one('A')])),
+                };
+                const pool = ['a', 'b', 'c'], cycle = (() => { let n = 0; return () => (n++ % 3) / 3; })();
+                const s = m.strip(pool, 'a', 'c', 12, cycle), lone = m.strip(['a'], 'a', null, 5);
+                return { prizes, strip: s, lone, nextTo: s.some((x, i) => i && x === s[i - 1]) };
+            }""")
+            p = rules["prizes"]
+            self.assertEqual((p["jackpot"]["kind"], p["jackpot"]["creator"]), ("jackpot", "A"))
+            self.assertEqual((p["three"]["kind"], p["three"]["count"]), ("three", 3))
+            self.assertEqual((p["pair"]["kind"], p["pair"]["creator"]), ("pair", "A"))
+            self.assertEqual(p["none"]["kind"], "")
+            self.assertEqual(p["fitOn"]["kind"], "", "sharing a tag is no prize when only those are picked")
+            self.assertEqual(p["fitOff"]["kind"], "fit", "but lucky when they're picked from everything")
+            self.assertEqual(p["alone"]["kind"], "")
+            self.assertEqual((len(rules["strip"]), rules["strip"][0], rules["strip"][-1]), (12, "a", "c"))
+            self.assertFalse(rules["nextTo"], "no product next to itself on a reel")
+            self.assertEqual(rules["lone"], ["a", "a", "a", "a", None], "one product in a pool: it, then nothing to land on")
+
+            page.click('#storeSeg [data-store="Sets"]')
+            page.locator("[data-setx=mix]").click()
+            dlg = page.locator("dialog.mixdlg[open]")
+            dlg.wait_for()
+            self.assertEqual(dlg.locator('[data-mixmode="list"]').get_attribute("aria-pressed"), "true", "a list to begin with")
+            dlg.locator('[data-mixmode="slots"]').click()
+            cab = dlg.locator("[data-slotstate]")
+            cab.wait_for()
+            self.assertEqual(dlg.locator(".mixlist").count(), 0)
+            self.assertEqual(cab.locator(".sm-plate small").all_inner_texts(), ["Avatar", "Clothing", "Hair", "Accessory"])
+            self.assertEqual(cab.locator(".sm-window").count(), 4)
+            self.assertEqual(cab.locator("[data-slotsay]").inner_text(), "Pull the lever, or press Spin.")
+            plates = lambda: cab.locator(".sm-plate b").all_inner_texts()
+            idle = lambda: page.wait_for_function("() => document.querySelector('[data-slotstate]').dataset.slotstate === 'idle'", timeout=10000)
+
+            # Spin: the reels run (a strip of products past the line), stop one after another, and land on the picks
+            page.evaluate("() => { HoardUI.mix.heard.length = 0; }")
+            cab.locator("[data-slotspin]").click()
+            self.assertEqual(cab.get_attribute("data-slotstate"), "spinning")
+            self.assertTrue(cab.locator("[data-slotspin]").is_disabled(), "one spin at a time")
+            self.assertGreater(cab.locator(".sm-window").first.locator(".sm-cell").count(), 10, "a strip to run past")
+            idle()
+            self.assertEqual(cab.locator(".sm-window").first.locator(".sm-cell").count(), 3, "back to what's above, on and below the line")
+            said = cab.locator("[data-slotsay]").inner_text()
+            prize = cab.get_attribute("data-prize")
+            self.assertIn(prize, ("", "pair", "three", "jackpot", "fit"))
+            if prize:
+                self.assertRegex(said, r"^(A pair by|Three by|Jackpot! Everything is by) .+[.!]$")
+            else:
+                self.assertEqual(said, "Here's your outfit.")
+            self.assertEqual(cab.locator(".sm-count").inner_text(), f"Spins: 1 · Wins: {1 if prize else 0}")
+            heard = page.evaluate("() => [...HoardUI.mix.heard]")
+            self.assertEqual(heard[0], "lever")
+            self.assertEqual(heard.count("stop"), 4, "a clunk as each reel stops")
+            self.assertEqual(heard[-1], "win:" + (prize or "none"))
+            self.assertIn(plates()[0], cab.locator(".sm-sr").inner_text(), "what it landed on is said")
+
+            # Hold: by its button, or key 1 for the first reel; a held reel stays where it is
+            cab.locator("[data-slotspin]").focus()
+            page.keyboard.press("1")
+            self.assertEqual(cab.locator('[data-slothold="avatar"]').get_attribute("aria-pressed"), "true")
+            avatar = plates()[0]
+            for _ in range(2):
+                cab.locator("[data-slotspin]").click()
+                idle()
+                self.assertEqual(plates()[0], avatar, "the held avatar stays")
+            # Pick again (the window's button) spins it too
+            dlg.locator("[data-mix=again]").click()
+            self.assertEqual(cab.get_attribute("data-slotstate"), "spinning")
+            idle()
+
+            # Muted: nothing plays, and it's remembered
+            cab.locator("[data-slotsound]").click()
+            self.assertEqual(cab.locator("[data-slotsound]").get_attribute("aria-pressed"), "true")
+            page.evaluate("() => { HoardUI.mix.heard.length = 0; }")
+            cab.locator("[data-slotspin]").click()
+            idle()
+            self.assertEqual(page.evaluate("() => [HoardUI.mix.heard.length, localStorage.getItem('hoard-mix-sound')]"), [0, "off"])
+            cab.locator("[data-slotsound]").click()
+
+            # Less motion: the reels show where they landed, without running
+            page.emulate_media(reduced_motion="reduce")
+            cab.locator('[data-slothold="avatar"]').click()
+            self.assertEqual(cab.locator('[data-slothold="avatar"]').get_attribute("aria-pressed"), "false")
+            cab.locator("[data-slotspin]").click()
+            self.assertEqual(cab.locator(".sm-window").first.locator(".sm-cell").count(), 3, "no strip to run")
+            idle()
+            page.emulate_media(reduced_motion="no-preference")
+
+            # opened again, it's the slot machine; what it shows makes the set
+            dlg.locator("button[value=no]").click()
+            page.locator("dialog.mixdlg[open]").wait_for(state="detached")
+            page.locator("[data-setx=mix]").click()
+            cab = page.locator("dialog.mixdlg[open] [data-slotstate]")
+            cab.wait_for()
+            chosen = plates()
+            self.assertEqual(len(set(chosen)), 4)
+            page.locator("dialog.mixdlg[open] button[value=yes]").click()
+            page.fill("dialog[open] #askName", "Spun")
+            page.keyboard.press("Enter")
+            page.get_by_text("Created the set Spun with 4 products in it.").wait_for()
+            self.assertEqual(errors, [])
+            browser.close()
+        spun = next(s for s in sets.SetStore().load()["sets"] if s["name"] == "Spun")
+        self.assertEqual(sorted(spun["items"]), sorted(key[n] for n in chosen))
 
     def test_tag_kinds_from_before_become_types(self):
         """Issue #440: the first time the Library's read, each kind your tags had becomes the type of the products
