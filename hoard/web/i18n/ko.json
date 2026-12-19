@@ -3214,5 +3214,8 @@
  "What went wrong": "생긴 문제",
  "You're offline": "오프라인 상태입니다",
  "{0} things went wrong. Choose this to see what.": "문제가 {0}건 생겼습니다. 선택하면 내용을 볼 수 있습니다.",
- "{0} waiting their turn": "{0}개가 차례를 기다리는 중"
+ "{0} waiting their turn": "{0}개가 차례를 기다리는 중",
+ "Drop it on Hoard": "Hoard에 놓아 주세요",
+ "{0} products in your hoard!": "내 컬렉션의 상품이 {0}개가 되었어요!",
+ "{0} has everything in it!": "{0}이(가) 모두 갖춰졌어요!"
 }

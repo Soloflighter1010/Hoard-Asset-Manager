@@ -3214,5 +3214,8 @@
  "What went wrong": "起きた問題",
  "You're offline": "オフラインです",
  "{0} things went wrong. Choose this to see what.": "{0}件の問題が起きました。選ぶと内容を確認できます。",
- "{0} waiting their turn": "{0}件が順番待ち中"
+ "{0} waiting their turn": "{0}件が順番待ち中",
+ "Drop it on Hoard": "Hoardにドロップしてください",
+ "{0} products in your hoard!": "コレクションの商品が{0}個になりました!",
+ "{0} has everything in it!": "{0}がすべてそろいました!"
 }

@@ -66,7 +66,7 @@
 
 /* what only some poses have */
 .hm :is(.hm-eyes-happy, .hm-eyes-shut, .hm-brows, .hm-m-o, .hm-m-grin, .hm-m-wavy, .hm-m-flat, .hm-drops, .hm-burst,
-        .hm-page, .hm-sweat, .hm-jug, .hm-confetti, .hm-dots, .hm-alert, .hm-off) { display: none; }
+        .hm-page, .hm-sweat, .hm-jug, .hm-confetti, .hm-dots, .hm-alert, .hm-off, .hm-hat, .hm-zzz) { display: none; }
 
 /* Idle: it breathes, blinks, and its sparkle catches the light now and then */
 .hm[data-pose="idle"] .hm-all { animation: hm-bob 2.8s ease-in-out infinite; }
@@ -256,6 +256,52 @@
 @keyframes hm-pump-l { 0%, 100% { transform: rotate(-30deg); } 50% { transform: rotate(40deg); } }
 @keyframes hm-pump-r { 0%, 100% { transform: rotate(-40deg); } 50% { transform: rotate(30deg); } }
 @keyframes hm-flap { 50% { transform: translate(0, -2px) rotate(-5deg); } }
+
+/* Catching a drop (files dragged over Hoard): lid wide open, arms up, looking up for it */
+.hm[data-pose="catch"] .hm-lid { transform: translate(-2px, -12px) rotate(-36deg); animation: hm-catch-lid .7s ease-in-out infinite; }
+.hm[data-pose="catch"] .hm-rim { opacity: 1; }
+.hm[data-pose="catch"] .hm-arm-l { transform: rotate(84deg); animation: hm-wave-l .35s ease-in-out infinite alternate; }
+.hm[data-pose="catch"] .hm-arm-r { transform: rotate(-84deg); animation: hm-wave-r .35s ease-in-out infinite alternate; }
+.hm[data-pose="catch"] .hm-eyes { transform: translate(1px, -3px); }
+.hm[data-pose="catch"] .hm-eye { transform: scaleY(1.2); }
+.hm[data-pose="catch"] .hm-m-smile { display: none; }
+.hm[data-pose="catch"] .hm-m-o { display: inline; }
+.hm[data-pose="catch"] .hm-all { animation: hm-bob .7s ease-in-out infinite; }
+@keyframes hm-catch-lid { 50% { transform: translate(-2px, -14px) rotate(-42deg); } }
+
+/* Dozing (Hoard idle a while, nobody at it): eyes shut, breathing slowly, z's floating up; the mouse wakes it */
+.hm[data-pose="sleep"] :is(.hm-eyes-open, .hm-m-smile) { display: none; }
+.hm[data-pose="sleep"] :is(.hm-eyes-shut, .hm-m-o, .hm-zzz) { display: inline; }
+.hm[data-pose="sleep"] .hm-m-o { transform: translate(0, 15px) scale(.6) translate(0, -15px); }
+.hm[data-pose="sleep"] .hm-tilt { transform: rotate(-4deg); }
+.hm[data-pose="sleep"] .hm-arm-l { transform: rotate(-14deg); }
+.hm[data-pose="sleep"] .hm-arm-r { transform: rotate(14deg); }
+.hm[data-pose="sleep"] .hm-all { animation: hm-breathe 4s ease-in-out infinite; }
+.hm[data-pose="sleep"] .hm-zzz path { fill: none; stroke: var(--hm-quiet); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
+  animation: hm-z 3s ease-in-out infinite both; }
+.hm[data-pose="sleep"] .hm-z2 { animation-delay: 1s !important; }
+.hm[data-pose="sleep"] .hm-z3 { animation-delay: 2s !important; }
+@keyframes hm-breathe { 50% { transform: scale(1.03, .97); } }
+@keyframes hm-z { 0% { opacity: 0; transform: translate(-4px, 6px); } 30%, 70% { opacity: 1; } 100% { opacity: 0; transform: translate(3px, -6px); } }
+
+/* The season's hat (data-hat): a Santa hat in December, a pumpkin in October, in the theme's own red and green */
+.hm[data-hat="santa"] .hm-hat-santa, .hm[data-hat="pumpkin"] .hm-hat-pumpkin { display: inline; }
+.hm[data-pose="error"] .hm-hat, .hm[data-pose="offline"] .hm-hat { display: none; }
+.hm .hm-hat :is(path, rect, circle, ellipse) { stroke: var(--hm-line); stroke-width: 1.6; stroke-linejoin: round; }
+.hm .hm-santa-red { fill: var(--mascot-hat, var(--booth, #FF6259)); }
+.hm .hm-santa-trim { fill: #FFF8F0; }
+.hm .hm-pumpkin { fill: var(--mascot-pumpkin, #F28C28); }
+.hm .hm-hat .hm-pumpkin-ribs { fill: none; stroke: #B8561A; stroke-width: 1.2; }
+.hm .hm-pumpkin-stem, .hm .hm-pumpkin-leaf { fill: var(--itch, #7ED67A); }
+
+/* Petted (chosen while nothing's wrong and nothing runs): a happy wiggle; the cat, if it's there, wiggles too */
+.hm[data-pet] :is(.hm-eyes-open, .hm-m-smile, .hm-m-flat, .hm-eyes-shut, .hm-zzz) { display: none; }
+.hm[data-pet] :is(.hm-eyes-happy, .hm-m-grin) { display: inline; }
+.hm[data-pet] .hm-tilt { animation: hm-wiggle .9s ease-in-out both; }
+.hm[data-pet] .hm-cat-tail { animation-duration: .45s; }
+.hm[data-pet][data-cat="on"] .hm-cat { animation: hm-cat-wiggle .9s ease-in-out both; }
+@keyframes hm-wiggle { 0%, 100% { transform: none; } 20% { transform: rotate(-8deg); } 40% { transform: rotate(7deg); } 60% { transform: rotate(-5deg); } 80% { transform: rotate(3deg); } }
+@keyframes hm-cat-wiggle { 0%, 100% { transform: none; } 25% { transform: rotate(10deg); } 50% { transform: translateY(-3px); } 75% { transform: rotate(-10deg); } }
 
 /* Reduce motion: every pose held still at its clearest (Hoard's own setting stops it too: body.less-motion) */
 @media (prefers-reduced-motion: reduce) { .hm, .hm * { animation: none !important; } }

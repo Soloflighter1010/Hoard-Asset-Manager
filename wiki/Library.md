@@ -16,8 +16,11 @@ Beside the logo, Hoard's gold box has come alive (6.0.0 beta 3): it shows what H
 Hoard reads your stores, catches boxes in its lid while it downloads, juggles while it moves files or works on a
 project, taps its foot while tasks wait their turn, pops its lid when there's an update to Hoard, jumps for joy when a
 task finishes well, and looks worried when one finishes with problems. When something goes wrong, it turns red with a
-"!": choose it to see what went wrong (see [Reporting a problem](Troubleshooting#reporting-a-problem)). Choose it at
-any other time to open **Tasks**. Point at it for what it's doing, in words; a screen reader reads the same words.
+"!": choose it to see what went wrong (see [Reporting a problem](Troubleshooting#reporting-a-problem)). While Hoard is
+busy, choose it to open **Tasks**; while nothing's running, choosing it pets it, and it wiggles happily. It opens its lid
+wide when you drag files over Hoard, jumps for joy at your 100th, 1,000th (and so on) product or when a set or wishlist
+has everything in it, dozes off when nobody has been at Hoard for a few minutes, and wears a Santa hat in December and
+a pumpkin in October. Point at it for what it's doing, in words; a screen reader reads the same words.
 Now and then, while nothing's running, a little calico cat hops up on top of it for a while. A few of them run about
 while Hoard opens. With **Reduce motion**, it stays still in each pose, and none run about.
 

@@ -211,6 +211,49 @@ class InTheBar(IsolatedTestCase):
         self.assertEqual(page.evaluate("() => getComputedStyle(document.querySelector('#mascot .hm-cat-tail')).animationName"), "none", "and still")
         page.evaluate("() => document.body.classList.remove('less-motion')")
 
+    def test_it_opens_its_lid_for_files_dragged_over_hoard(self):
+        page = self.open()
+        page.evaluate(self.SAY, {})
+        page.evaluate("""() => { const dt = new DataTransfer(); dt.items.add(new File(['x'], 'a.zip'));
+                                document.body.dispatchEvent(new DragEvent('dragover', { dataTransfer: dt, bubbles: true })); }""")
+        self.assertEqual(page.evaluate("() => document.querySelector('#mascot .hm').dataset.pose"), "catch")
+        page.wait_for_function("() => document.querySelector('#mascot .hm').dataset.pose === 'idle'", timeout=3000)
+
+    def test_it_dozes_off_and_wakes(self):
+        page = self.open()
+        self.assertEqual(page.evaluate("() => { MASCOT.lastActive = 0; return (" + self.SAY + ")({}); }")[0], "sleep")
+        page.mouse.move(200, 300)
+        page.mouse.move(220, 310)
+        self.assertEqual(page.evaluate("() => document.querySelector('#mascot .hm').dataset.pose"), "idle")
+
+    def test_a_hat_for_the_season(self):
+        page = self.open()
+        hat = """d => { const svg = document.querySelector('#mascot .hm'); mascotHat(svg, new Date(d));
+                        return [svg.dataset.hat || '', getComputedStyle(svg.querySelector('.hm-hat-santa')).display,
+                                getComputedStyle(svg.querySelector('.hm-hat-pumpkin')).display]; }"""
+        self.assertEqual(page.evaluate(hat, "2026-12-19T12:00:00"), ["santa", "inline", "none"])
+        self.assertEqual(page.evaluate(hat, "2026-10-31T12:00:00"), ["pumpkin", "none", "inline"])
+        self.assertEqual(page.evaluate(hat, "2026-06-01T12:00:00"), ["", "none", "none"])
+
+    def test_petted_when_nothing_runs_tasks_when_something_does(self):
+        page = self.open()
+        page.evaluate(self.SAY, {})
+        page.click("#mascot")
+        self.assertEqual(page.evaluate("() => document.querySelector('#mascot .hm').dataset.pet"), "on")
+        self.assertTrue(page.locator("#tasksWin").is_hidden(), "a pet, not Tasks")
+        page.evaluate(self.SAY, {"job": {"running": True, "task": "download", "message": "Downloading"}})
+        page.evaluate("() => document.querySelector('#mascot').click()")
+        self.assertTrue(page.locator("#tasksWin").is_visible(), "busy: what it's doing, in Tasks")
+
+    def test_a_hop_at_a_milestone_not_for_what_was_already_there(self):
+        page = self.open()
+        said = """n => { const real = DATA.items; DATA.items = Array(n).fill(real[0]); mascotMilestones(); DATA.items = real;
+                         return [mascotNow().pose, mascotNow().said]; }"""
+        page.evaluate("() => { localStorage.removeItem('hoard-mascot-milestones'); MASCOT.flashUntil = 0; }")
+        self.assertEqual(page.evaluate(said, 1200)[0], "idle", "the first look only notes what's there")
+        self.assertEqual(page.evaluate(said, 1300)[0], "idle", "no new milestone")
+        self.assertEqual(page.evaluate(said, 2500), ["success", "2,500 products in your hoard!"])
+
     def test_a_few_run_about_and_none_with_reduce_motion(self):
         page = self.open()
         got = page.evaluate("""() => { const host = document.createElement('div'); host.style.cssText = 'position:fixed;inset:0';

@@ -7,7 +7,8 @@
    to make a support report. A few run about the splash while Hoard opens. Reduce motion (Settings, or the system's)
    keeps it still, in the pose, and none run about. */
 
-const MASCOT_POSES = ["idle", "reading", "downloading", "working", "waiting", "new", "success", "problems", "error", "offline", "run"];
+const MASCOT_POSES = ["idle", "reading", "downloading", "working", "waiting", "new", "success", "problems", "error", "offline", "run",
+                      "catch", "sleep"];
 
 // The mascot's drawing: one SVG for every pose (pose: one of MASCOT_POSES). Parts a pose doesn't use are there and
 // hidden, so the drawing never has to be made again; its colours are the theme's (--gold, --cave, --bone ...).
@@ -56,9 +57,16 @@ function mascotMarkup(pose = "idle", opts = {}) {
         `<path class="hm-fill" d="M0 0V-2.7A15.3 15.3 0 0 1 15.3-18H44.7A15.3 15.3 0 0 1 60-2.7V0Z"/>` +
         `<path class="hm-line" d="M0 0V-2.7A15.3 15.3 0 0 1 15.3-18H44.7A15.3 15.3 0 0 1 60-2.7V0"/>` +
         `<g transform="translate(44 -8)"><g class="hm-spark"><path transform="scale(2.2)" d="${spark}"/></g></g>` +
+        // the season's hat (data-hat): a Santa hat in December, a pumpkin in October
+        `<g class="hm-hat hm-hat-santa"><path class="hm-santa-red" d="M9-21Q13-47 40-45Q43.5-43 42.5-40.5Q29-39 37-21Z"/>` +
+          `<rect class="hm-santa-trim" x="6" y="-24.5" width="34" height="7.5" rx="3.7"/><circle class="hm-santa-trim" cx="43" cy="-41.5" r="4.2"/></g>` +
+        `<g class="hm-hat hm-hat-pumpkin"><path class="hm-pumpkin-stem" d="M22.6-33.5Q22-38 24.6-40.5L26.6-39Q24.8-37 25.6-33.5Z"/>` +
+          `<path class="hm-pumpkin-leaf" d="M25.6-37.5Q31-42 35-38Q30-34.5 25.6-37.5Z"/>` +
+          `<ellipse class="hm-pumpkin" cx="24.4" cy="-26" rx="14" ry="9"/>` +
+          `<path class="hm-pumpkin-ribs" d="M24.4-35Q19-26 24.4-17M24.4-35Q29.8-26 24.4-17M18-34Q9-26 17-17.6M31-34Q39.8-26 31.8-17.6"/></g>` +
       `</g></g>` +
       // the calico cat that visits now and then (mascotCat), sitting on the top of the box
-      `<g transform="translate(-11 -27) scale(1.15)"><g class="hm-cat">` +
+      `<g transform="translate(13 -27) scale(1.15)"><g class="hm-cat">` +
         `<g transform="translate(7 -1)"><g class="hm-cat-tail"><path d="M0 0C7-1 8-9 4-12"/></g></g>` +
         `<path class="hm-cat-white" d="M-8 0C-9-9-6-14 0-14C6-14 9-9 8 0Z"/>` +
         `<ellipse class="hm-cat-orange" cx="-4" cy="-3" rx="3" ry="2.4"/><ellipse class="hm-cat-black" cx="4" cy="-7" rx="3" ry="4"/>` +
@@ -86,6 +94,7 @@ function mascotMarkup(pose = "idle", opts = {}) {
         `${box("hm-cf hm-cf3", store[2], 0, -34)}${box("hm-cf hm-cf4", store[3], 0, -34)}` +
         `<g transform="translate(0 -34)"><g class="hm-cf hm-cf5"><path transform="scale(1.6)" d="${spark}"/></g></g>` +
         `<g transform="translate(0 -34)"><g class="hm-cf hm-cf6"><path transform="scale(1.3)" d="${spark}"/></g></g></g>` +
+      `<g transform="translate(24 -40)"><g class="hm-zzz"><path class="hm-z1" d="M-3-3H3L-3 3H3"/><path class="hm-z2" d="M3-11H8L3-6H8"/><path class="hm-z3" d="M9-20H15L9-14H15"/></g></g>` +
       `<g class="hm-dots" transform="translate(0 -48)"><circle cx="-8" r="2.6"/><circle r="2.6"/><circle cx="8" r="2.6"/></g>` +
       `<g transform="translate(31 -36)"><g class="hm-alert"><circle r="11"/><rect x="-1.9" y="-7" width="3.8" height="9" rx="1.9"/><circle cy="5.6" r="2.2"/></g></g>` +
       `<g transform="translate(29 -40)"><g class="hm-off"><path d="M-8 4H8A4.5 4.5 0 0 0 7-4.6A6 6 0 0 0-4.5-4A4.5 4.5 0 0 0-8 4Z"/><path d="M-9-8L9 8"/></g></g>` +
@@ -116,7 +125,7 @@ function mascotCat(on = true, once = false) {
   clearTimeout(mascotCatTimer);
   if (svg && on && document.visibilityState !== "hidden" && svg.dataset.pose === "idle") {
     svg.dataset.cat = "on";
-    mascotCatTimer = setTimeout(() => mascotCat(false), 9000 + Math.random() * 6000);
+    mascotCatTimer = setTimeout(() => mascotCat(false, once), 9000 + Math.random() * 6000);
     return;
   }
   if (svg && svg.dataset.cat === "on") {
@@ -149,6 +158,7 @@ function mascotRunners(host, n = 3) {
     r.innerHTML = mascotMarkup("idle");
     layer.appendChild(r);
     mascotScheme(r);
+    mascotHat(r.firstElementChild);
     let x = Math.random(), y = .66 + Math.random() * .26;   // (where it is, as fractions of the layer: below the words)
     // Put it where it is now (its move there takes as long as its transition says).
     const place = () => {
@@ -201,6 +211,54 @@ function mascotSeenAt() {
 // the problems already looked at, by what they are (one that's still there when Hoard opens again stays quiet)
 function mascotSeenKeys() {
   try { return new Set(JSON.parse(localStorage.getItem(MASCOT_SEEN_KEY + "-keys") || "[]")); } catch (e) { return new Set(); }
+}
+
+const MASCOT_DOZE_MS = 4 * 60 * 1000;   // (nobody at Hoard this long, and nothing running: it dozes off)
+const MASCOT_MILESTONES = [100, 250, 500, 1000, 2500, 5000, 10000];
+MASCOT.lastActive = Date.now();
+MASCOT.dragAt = 0;
+// The season's hat: a Santa hat in December, a pumpkin in October (none the rest of the year).
+function mascotHat(svg, when = new Date()) {
+  const hat = when.getMonth() === 11 ? "santa" : when.getMonth() === 9 ? "pumpkin" : "";
+  if (hat) svg.dataset.hat = hat; else delete svg.dataset.hat;
+}
+// Whether a set has everything (each product downloaded; a wishlist, each one yours).
+function mascotSetDone(s) {
+  try {
+    const c = setCounts(s);
+    return s.items.length > 0 && c.buy === 0 && (isWish(s) || c.owned === 0);
+  } catch (e) { return false; }
+}
+// A milestone reached since it last looked (the 100th product, the 1,000th ..., a set or wishlist with everything in
+// it): a hop for joy. The first look only notes what's already there: that's not news.
+function mascotMilestones() {
+  if (typeof DATA === "undefined" || !DATA || !Array.isArray(DATA.items) || !DATA.items.length) return;
+  const key = "hoard-mascot-milestones";
+  let had = null;
+  try { had = JSON.parse(localStorage.getItem(key) || "null"); } catch (e) { return; }
+  const n = DATA.items.length, reached = MASCOT_MILESTONES.filter(m => n >= m).pop() || 0;
+  const sets = typeof SETS !== "undefined" && SETS && Array.isArray(SETS.sets) ? SETS.sets : null;
+  const done = sets ? sets.filter(mascotSetDone).map(x => x.id) : null;
+  const now = { items: Math.max(reached, (had && had.items) || 0), sets: done || (had && had.sets) || [] };
+  if (had) {
+    if (reached > (had.items || 0)) mascotFlash("success", tr("{0} products in your hoard!", reached.toLocaleString()), 6000);
+    const fresh = done && had.sets ? sets.find(x => done.includes(x.id) && !had.sets.includes(x.id)) : null;
+    if (fresh) mascotFlash("success", tr("{0} has everything in it!", fresh.name || ""), 6000);
+    if (now.items === had.items && JSON.stringify(now.sets) === JSON.stringify(had.sets)) return;
+  }
+  try { localStorage.setItem(key, JSON.stringify(now)); } catch (e) {}
+}
+// Petted: a happy wiggle (just a happy face with Reduce motion), and now and then the cat joins in.
+function mascotPet() {
+  const svg = document.querySelector("#mascot .hm");
+  if (!svg) return;
+  MASCOT.lastActive = Date.now();
+  mascotPaint();
+  delete svg.dataset.pet; void svg.getBoundingClientRect();
+  svg.dataset.pet = "on";
+  clearTimeout(MASCOT.petTimer);
+  MASCOT.petTimer = setTimeout(() => delete svg.dataset.pet, 1000);
+  if (svg.dataset.cat !== "on" && Math.random() < .35) mascotCat(true);
 }
 
 // Something went wrong (what: the kind, in a few words; detail: what Hoard said): it goes on the list, and the mascot
@@ -275,10 +333,12 @@ async function mascotIncidents() {
   }
   mascotPaint();
 }
-// A task has just ended: the pose for how it went, for a moment (problems for longer: it's worth a look).
-function mascotFlash(pose) {
+// A task has just ended (or a milestone reached): the pose for how it went, for a moment (problems for longer: it's
+// worth a look), and its words if they're its own.
+function mascotFlash(pose, said = "", ms = 0) {
   MASCOT.flash = pose;
-  MASCOT.flashUntil = Date.now() + (pose === "problems" ? 12000 : 3500);
+  MASCOT.flashSaid = said;
+  MASCOT.flashUntil = Date.now() + (ms || (pose === "problems" ? 12000 : 3500));
   clearTimeout(MASCOT.flashTimer);
   MASCOT.flashTimer = setTimeout(mascotPaint, MASCOT.flashUntil - Date.now() + 50);
 }
@@ -286,6 +346,7 @@ function mascotFlash(pose) {
 function mascotNow() {
   const st = MASCOT.st || {}, n = mascotUnseen();
   if (n) return { pose: "error", said: n === 1 ? tr("Something went wrong. Choose this to see what.") : tr("{0} things went wrong. Choose this to see what.", n) };
+  if (Date.now() - MASCOT.dragAt < 700) return { pose: "catch", said: tr("Drop it on Hoard") };   // (files dragged over it)
   if (!navigator.onLine) return { pose: "offline", said: tr("You're offline") };
   const lanes = [st.job, st.project_job, st.side_job].map(j => j || {});
   const j = lanes.find(l => l.running);
@@ -297,7 +358,8 @@ function mascotNow() {
   }
   const up = typeof UPDATE !== "undefined" ? UPDATE : null;
   if (up && up.busy) return { pose: "downloading", said: up.message || tr("Getting the update") };
-  if (MASCOT.flash && Date.now() < MASCOT.flashUntil) return { pose: MASCOT.flash, said: MASCOT.flash === "problems" ? tr("Finished, with problems") : tr("Finished") };
+  if (MASCOT.flash && Date.now() < MASCOT.flashUntil)
+    return { pose: MASCOT.flash, said: MASCOT.flashSaid || (MASCOT.flash === "problems" ? tr("Finished, with problems") : tr("Finished")) };
   const queued = lanes.reduce((k, l) => k + (l.queue || []).length, 0);
   if (queued) return { pose: "waiting", said: tr("{0} waiting their turn", queued) };
   const bg = (st.background || []).find(b => b.status === "running");
@@ -305,6 +367,7 @@ function mascotNow() {
   if (up && up.available) return { pose: "new", said: tr("Hoard {0} is ready to install", verText(up.latest.version)) };
   const note = document.getElementById("routineNote");
   if (note && !note.hidden) return { pose: "new", said: tr("The routine check found something new") };
+  if (Date.now() - MASCOT.lastActive > MASCOT_DOZE_MS) return { pose: "sleep", said: tr("Hoard is ready. Nothing is running.") };
   return { pose: "idle", said: tr("Hoard is ready. Nothing is running.") };
 }
 // Show what Hoard is doing: the pose, and its words (the button's name, for screen readers, and its tooltip).
@@ -312,7 +375,9 @@ function mascotPaint() {
   const b = document.getElementById("mascot");
   if (!b) return;
   mascotWire(b);
+  mascotMilestones();
   const { pose, said } = mascotNow(), svg = b.querySelector(".hm");
+  mascotHat(svg);
   if (svg.dataset.pose !== pose) svg.dataset.pose = pose;
   const words = b.querySelector(".mascot-said");
   if (words.textContent !== said) words.textContent = said;
@@ -330,8 +395,26 @@ function mascotWire(b) {
     const { pose } = mascotNow();
     if (pose === "error") mascotLog();
     else if (pose === "new" && typeof UPDATE !== "undefined" && UPDATE && UPDATE.available) openSettings(true);
+    else if (["idle", "sleep", "success", "new", "offline"].includes(pose)) mascotPet();   // (nothing wrong, nothing running)
     else openTasks(true);
   });
+  // someone's at Hoard: it wakes if it dozed off (and dozes after a while with no one)
+  for (const kind of ["pointermove", "pointerdown", "keydown", "wheel"])
+    addEventListener(kind, () => { const was = MASCOT.lastActive; MASCOT.lastActive = Date.now(); if (Date.now() - was > MASCOT_DOZE_MS) mascotPaint(); },
+                     { passive: true, capture: true });
+  setInterval(mascotPaint, 15000);
+  // files dragged over Hoard: it opens its lid to catch them (where they're dropped is the page's: Local's drop)
+  const dragged = e => e.dataTransfer && [...e.dataTransfer.types].includes("Files");
+  for (const kind of ["dragenter", "dragover"])
+    addEventListener(kind, e => {
+      if (!dragged(e)) return;
+      const was = MASCOT.dragAt;
+      MASCOT.dragAt = MASCOT.lastActive = Date.now();
+      if (Date.now() - was > 700) mascotPaint();
+      clearTimeout(MASCOT.dragTimer);
+      MASCOT.dragTimer = setTimeout(mascotPaint, 750);
+    }, { capture: true });
+  for (const kind of ["drop", "dragend"]) addEventListener(kind, () => { MASCOT.dragAt = 0; mascotPaint(); }, { capture: true });
   mascotCatTimer = setTimeout(() => mascotCat(true), (30 + Math.random() * 90) * 1000);   // (its first visit)
   addEventListener("online", mascotPaint);
   addEventListener("offline", mascotPaint);
