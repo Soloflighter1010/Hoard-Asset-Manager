@@ -566,6 +566,8 @@ function wireThemes() {
     const r = await apiPost("/api/themes/import", { text });
     if (!r.ok) { toast(r.data.error || tr("That isn't a theme file. Make one with the theme builder on Hoard's website.")); return; }
     themeSettingsNow(r);
+    const yours = document.querySelector('#themeChoices [data-tp-group="mine"]');   // (its tab open, to see it ticked)
+    if (yours) yours.click();
     const hard = (r.data.problems || []).length;
     toast((r.data.replaced ? tr("Updated {0}.", r.data.name) : tr("Imported {0}.", r.data.name)) + (hard
       ? " " + tr(hard === 1 ? "{0} of its colours may be hard to read on another: the theme builder shows which."
