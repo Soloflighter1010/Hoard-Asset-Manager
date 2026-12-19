@@ -14,6 +14,7 @@ import tempfile
 import unittest
 from unittest import mock
 from tests.isolation import IsolatedTestCase
+from tests.installed import needs
 from html.parser import HTMLParser
 from urllib.parse import unquote
 from pathlib import Path
@@ -30,6 +31,7 @@ import build_press_kit as press  # noqa: E402
 import version_assets  # noqa: E402
 import site_chrome  # noqa: E402
 import build_vcc_page  # noqa: E402
+import build_theme_presets  # noqa: E402
 
 
 # a picture in place of each video's thumbnail (a 1 x 1 GIF: a browser shows it, whatever its name says)
@@ -60,7 +62,7 @@ def built_site() -> Path:
 
 
 PAGES = ("index.html", "testers.html", "changelog.html", "credits.html", "how-it-works.html", "trust.html", "ai.html",
-         "stores.html", "set.html", "save-for-hoard.html", "send-to-hoard.html", "press.html", "404.html")
+         "stores.html", "set.html", "save-for-hoard.html", "send-to-hoard.html", "press.html", "404.html", "theme-builder.html")
 
 
 def every_page(site: Path) -> list[str]:
@@ -980,6 +982,184 @@ class InABrowser(IsolatedTestCase):
             page.keyboard.press("Enter")
             page.wait_for_selector("dialog.lightbox[open]")
             browser.close()
+
+# The theme builder's sums (site/theme-core.js) run in Node.js and answer as JSON: what Hoard's own themes and some
+# made ones come to there, to hold against hoard/themes.py's.
+CORE_RUN = r"""
+globalThis.window = globalThis;
+require(process.argv[1] + "/theme-presets.js");
+const C = require(process.argv[1] + "/theme-core.js");
+const bad = JSON.parse(require("fs").readFileSync(0, "utf8"));
+const out = { files: {}, problems: {}, refused: [], made: [], links: [], ratios: [] };
+for (const t of C.rules.themes) {
+  const th = C.preset(t.id);
+  out.problems[t.id] = C.problems(th);
+  if (t.id !== "fall") out.files[t.id] = C.fileText(th);
+}
+for (const text of bad) { try { C.read(text); out.refused.push(false); } catch (e) { out.refused.push(e instanceof C.ThemeError); } }
+for (let i = 0; i < 300; i++) {
+  const t = C.generate({ accent: C.fromHsl(i * 37, 15 + (i * 13) % 85, 15 + (i * 7) % 75), tint: C.fromHsl(i * 53, (i * 11) % 70, 40), depth: (i * 17) % 101 });
+  out.made.push(C.fileText(t));
+  const f = C.flip(C.generate({ accent: C.fromHsl(i * 29, 80, 55) }), i % 2 ? "dark" : "light");
+  out.made.push(C.fileText(f));
+  const broken = C.preset("hoard"); broken.dark.dust = broken.dark.ledge; broken.light.booth = broken.light.gold;
+  broken.dark.gold = C.fromHsl(i * 41, 70, 20);
+  C.fix(broken);
+  out.made.push(C.fileText(broken));
+}
+const lagoon = C.preset("frost"); lagoon.name = "Lagoon ✨ 夜"; lagoon.author = "Sam"; lagoon.shapes = "cut";
+const back = C.fromLink(C.toLink(lagoon));
+out.links.push([C.fileText(lagoon), C.fileText(back)]);
+for (const [a, b] of [["#000000", "#FFFFFF"], ["#F0B429", "#211C18"], ["#8AD4FF", "#19222D"]]) out.ratios.push([C.contrast(a, b), C.distance(a, b)]);
+console.log(JSON.stringify(out));
+"""
+
+
+class ThemeBuilder(IsolatedTestCase):
+    """The theme builder (site/theme-builder.html): it makes theme files Hoard imports (hoard/themes.py), checks them
+    as Hoard does, and runs in the page alone: nothing loaded from elsewhere, nothing sent anywhere, nothing from a
+    file put in as markup."""
+
+    def test_hoards_own_themes_and_rules_are_the_apps(self):
+        """site/theme-presets.js is written from hoard/themes.py (scripts/build_theme_presets.py), so a theme changed
+        there can't leave the builder behind."""
+        self.assertEqual(build_theme_presets.main(["--check"]), 0)
+        from hoard import themes
+        data = json.loads((SITE / "theme-presets.js").read_text("utf-8").split("window.HOARD_THEMES = ", 1)[1].rstrip(";\n"))
+        self.assertEqual([t["id"] for t in data["themes"]], [*themes.THEMES, "fall"])
+        self.assertEqual(data["readable"], [[fg, list(g), n] for fg, g, n in themes.READABLE])
+
+    def test_it_stays_in_the_page(self):
+        page = (SITE / "theme-builder.html").read_text("utf-8")
+        csp = re.search(r'http-equiv="Content-Security-Policy" content="([^"]+)"', page).group(1)
+        for rule in ("default-src 'none'", "script-src 'self'", "connect-src 'none'", "form-action 'none'", "base-uri 'none'"):
+            self.assertIn(rule, csp)
+        self.assertEqual(re.findall(r'<script src="([^"]+)"', page), ["site-theme.js", "theme-presets.js", "theme-core.js", "theme-builder.js"])
+        for name in ("theme-core.js", "theme-builder.js", "site-theme.js"):
+            js = (SITE / name).read_text("utf-8")
+            for never in ("innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "eval(", "new Function",
+                          "fetch(", "XMLHttpRequest", "WebSocket", "sendBeacon", "importScripts"):
+                self.assertNotIn(never, js, f"{name}: {never}")
+        self.assertIn('href="theme-builder.html"', site_chrome.footer(), "linked from every page's footer")
+
+    def test_every_page_can_wear_your_theme(self):
+        """Show Hoard's website in it: every page asks for site-theme.js in its head, before its stylesheet, so it's
+        drawn in the theme you made from the start; and that script takes nothing but colours from what it keeps."""
+        site = built_site()
+        for name in every_page(site):
+            page = (site / name).read_text("utf-8")
+            head = page.split("</head>", 1)[0]
+            self.assertRegex(head, r'<script src="(\.\./)*site-theme\.js"></script>\n\s*<link rel="stylesheet"', name)
+        js = (SITE / "site-theme.js").read_text("utf-8")
+        self.assertIn("/^#[0-9a-fA-F]{6}$/", js)
+        self.assertIn(".textContent", js)
+
+    def test_the_settings_link_in_hoard_opens_it(self):
+        html = (REPO / "hoard" / "web" / "library.html").read_text("utf-8")
+        self.assertIn('href="https://hoard.furryup.link/theme-builder.html"', html)
+
+    def test_it_reads_writes_and_checks_as_hoard_does(self):
+        """Run the builder's sums in Node.js: Hoard's own themes pass its checks there as here; the file it writes for
+        one is, to the character, the one Hoard writes; it refuses what Hoard refuses; and every theme it makes from a
+        colour, or turns from dark to light, or fixes, is one Hoard imports with nothing to warn about."""
+        import shutil as _shutil
+        node = _shutil.which("node")
+        if not node:
+            self.skipTest("needs Node.js")
+        from hoard import themes
+        good = {"format": "hoard-theme", "version": 1, "name": "Lagoon", "dark": dict(themes.THEMES["frost"]["dark"]),
+                "light": dict(themes.THEMES["frost"]["light"])}
+        bad = ["not json", "[]", json.dumps({"format": "x"}), json.dumps({**good, "version": 2}), json.dumps({**good, "name": " "}),
+               json.dumps({**good, "shapes": "star"}), json.dumps({**good, "light": None}), " " * (themes.MAX_FILE + 1)]
+        for value in ("red", "#12345g", "url(x)", "#000000; }", "var(--gold)", 0, None):
+            bad.append(json.dumps({**good, "dark": {**good["dark"], "cave": value}}))
+        for value in (True, 101, "50.5%"):
+            bad.append(json.dumps({**good, "dark": {**good["dark"], "ph-l": value}}))
+        for text in bad:   # (Hoard refuses each of them too)
+            with self.assertRaises(themes.ThemeError, msg=text[:60]):
+                themes.read(text)
+        run = subprocess.run([node, "-e", CORE_RUN, str(SITE)], input=json.dumps(bad), capture_output=True, text=True,
+                             encoding="utf-8", timeout=120)
+        self.assertEqual(run.returncode, 0, run.stderr)
+        out = json.loads(run.stdout)
+        self.assertEqual(out["refused"], [True] * len(bad))
+        self.assertEqual({k: v for k, v in out["problems"].items() if v}, {})
+        for key, text in out["files"].items():
+            self.assertEqual(text, themes.file_text(themes.as_file(key)), key)
+        self.assertEqual(len(out["made"]), 900)
+        for text in out["made"]:
+            theme, unknown = themes.read(text)
+            self.assertEqual((unknown, themes.problems(theme)), ([], []), text[:300])
+        for before, after in out["links"]:
+            self.assertEqual(themes.read(before)[0], themes.read(after)[0], "a link to a theme opens the same theme")
+        for (a, b), (ratio, far) in zip([("#000000", "#FFFFFF"), ("#F0B429", "#211C18"), ("#8AD4FF", "#19222D")], out["ratios"]):
+            self.assertAlmostEqual(ratio, themes.contrast(a, b), places=9)
+            self.assertAlmostEqual(far, themes.distance(a, b), places=6)
+
+    @needs("playwright")
+    def test_making_one_in_a_browser(self):
+        """The page itself: it starts with every check passing; a colour changed so text can't be read fails a
+        check, and Fix them for me fixes it (Undo brings the change back); and Save theme file saves a file Hoard
+        imports. Nothing in it asks anything of the network."""
+        import functools
+        import http.server
+        import threading
+        from playwright.sync_api import sync_playwright
+        from hoard import themes
+        quiet = type("Quiet", (http.server.SimpleHTTPRequestHandler,), {"log_message": lambda *a: None})
+        srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(quiet, directory=str(SITE)))
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        self.addCleanup(srv.server_close)
+        self.addCleanup(srv.shutdown)
+        asked, errors = [], []
+        with sync_playwright() as p:
+            browser = p.chromium.launch()
+            page = browser.new_page(color_scheme="dark", accept_downloads=True)
+            page.on("request", lambda r: asked.append(r.url))
+            page.on("pageerror", lambda e: errors.append(str(e)))
+            page.goto(f"http://127.0.0.1:{srv.server_address[1]}/theme-builder.html")
+            page.wait_for_selector("#builder:not([hidden])")
+            summary = lambda: page.text_content("#tbSummary")  # noqa: E731
+            self.assertEqual(summary(), "Every check passes, in dark and in light.")
+            ledge = page.input_value("#tbc-ledge")
+            page.eval_on_selector("#tbc-dust", "(e, v) => { e.value = v; e.dispatchEvent(new Event('input', {bubbles: true})); "
+                                               "e.dispatchEvent(new Event('change', {bubbles: true})); }", ledge)
+            self.assertIn("in dark", summary())
+            self.assertNotEqual(summary(), "Every check passes, in dark and in light.")
+            page.click("#tbFix")
+            self.assertEqual(summary(), "Every check passes, in dark and in light.")
+            page.click("#tbUndo")
+            self.assertNotEqual(summary(), "Every check passes, in dark and in light.")
+            page.click("#tbRedo")
+            # a page colour of its own, so the site wearing it can be told from Hoard's (#211C18)
+            page.eval_on_selector("#tbc-cave", "e => { e.value = '#0b1a2a'; e.dispatchEvent(new Event('input', {bubbles: true})); "
+                                               "e.dispatchEvent(new Event('change', {bubbles: true})); }")
+            page.fill("#tbName", "Lagoon")
+            page.check('input[name="tbShapes"][value="cut"]')
+            self.assertTrue(page.eval_on_selector("#tbPreviews .pv", "e => e.classList.contains('cut')"))
+            with page.expect_download() as got:
+                page.click("#tbSave")
+            saved = Path(got.value.path()).read_text("utf-8")
+            self.assertEqual(got.value.suggested_filename, "Lagoon.hoardtheme")
+            # Show Hoard's website in it (on as it starts): the rest of the site wears it, until it's taken off
+            cave = json.loads(saved)["dark"]["cave"]
+            page.goto(f"http://127.0.0.1:{srv.server_address[1]}/how-it-works.html")
+            look = "() => getComputedStyle(document.documentElement).getPropertyValue('--cave').trim().toUpperCase()"
+            self.assertEqual(page.evaluate(look), cave)
+            self.assertIn("Lagoon", page.text_content("#wornNote"))
+            page.click("#wornNote button")
+            self.assertNotEqual(page.evaluate(look), cave)
+            self.assertEqual(page.locator("#wornNote").count(), 0)
+            page.reload()
+            self.assertNotEqual(page.evaluate(look), cave, "taken off for good")
+            browser.close()
+        theme, unknown = themes.read(saved)
+        self.assertEqual((theme["name"], theme["shapes"], theme["dark"]["cave"], unknown, themes.problems(theme)),
+                         ("Lagoon", "cut", "#0B1A2A", [], []))
+        self.assertEqual(errors, [])
+        here = f"http://127.0.0.1:{srv.server_address[1]}/"
+        self.assertEqual([u for u in asked if not u.startswith(here) and not u.startswith("blob:")], [], "nothing from elsewhere")
+
 
 if __name__ == "__main__":
     unittest.main()
