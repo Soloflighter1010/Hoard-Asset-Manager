@@ -60,6 +60,7 @@ DEFAULT_CONFIG = {
                 "glow": True, "colours": "standard", "custom_colours": {},   # issue #112: the glow, store colours
                 "seasonal": True,   # Seasonal Secrets (issue #260): what Spooky and Winter Hoard gather while you're away
                 "theme": "hoard", "mode": "system",   # Settings, Appearance: hoard/themes.py, and Light or Dark
+                "my_themes": {},   # and your own themes, imported (hoard/themes.py's mine(): checked as they're read)
                 "style": "standard",   # and the style (issue #159): standard, treasure or workbench (web/looks.css)
                 "language": "system"},   # and the pages' language (hoard/i18n.py): system follows the window's
     "ui": {},                      # how you left the pages: the sidebar folded, the tile size

@@ -2709,6 +2709,49 @@ class HighlightsAndAccessibility(IsolatedTestCase):
             self.assertFalse(self.srv.cfg["display"]["glow"])
             page.close()
 
+    def test_your_own_themes(self):
+        """Settings, Appearance: Import a theme... adds a theme file you made (the website's theme builder) to a Yours
+        tab, opened, and chooses it, the page in its colours and shapes at once; Remove this theme takes it away again,
+        Hoard's own theme in its place; a file that isn't a theme changes nothing."""
+        import json as _json
+        import shutil
+        from unittest import mock
+        from playwright.sync_api import expect
+        cave = "() => getComputedStyle(document.documentElement).getPropertyValue('--cave').trim().toUpperCase()"
+        folder = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, folder, True)
+        good, bad = folder / "Lagoon.hoardtheme", folder / "Nope.hoardtheme"
+        good.write_text(_json.dumps({"format": "hoard-theme", "version": 1, "name": "Lagoon", "shapes": "cut",
+                                     "dark": {**themes.THEMES["frost"]["dark"], "cave": "#0A2030"},
+                                     "light": themes.THEMES["frost"]["light"]}), "utf-8")
+        bad.write_text(_json.dumps({"format": "hoard-theme", "name": "Nope", "dark": {"cave": "url(x)"}}), "utf-8")
+        with mock.patch.object(server, "save_config"):
+            page = self.open()
+            menu(page, "#settingsBtn")
+            page.check("#setModeDark")
+            page.wait_for_function(f"() => ({cave})() === '#211C18'")
+            expect(page.locator("#themeRemove")).to_be_hidden()
+            expect(page.locator('[data-tp-group="mine"]')).to_have_count(0)
+            page.set_input_files("#themeFile", str(bad))
+            page.wait_for_timeout(600)
+            self.assertEqual(page.evaluate(cave), "#211C18")
+            self.assertFalse(self.srv.cfg["display"].get("my_themes"))
+            page.set_input_files("#themeFile", str(good))
+            page.wait_for_function(f"() => ({cave})() === '#0A2030'")
+            page.wait_for_function("() => document.documentElement.dataset.look === 'my-lagoon'")
+            expect(page.locator('[data-tp-group="mine"]')).to_have_attribute("data-state", "active")
+            expect(page.locator('.tp-card.chosen')).to_have_attribute("data-theme", "my-lagoon")
+            expect(page.locator('.tp-card.chosen .tp-name')).to_have_text("Lagoon")
+            self.assertEqual(self.srv.cfg["display"]["theme"], "my-lagoon")
+            expect(page.locator("#themeRemove")).to_be_visible()
+            page.click("#themeRemove")
+            page.locator("dialog[open] button", has_text="Remove").click()
+            page.wait_for_function(f"() => ({cave})() === '#211C18'")
+            expect(page.locator('[data-tp-group="mine"]')).to_have_count(0)
+            expect(page.locator("#themeRemove")).to_be_hidden()
+            self.assertEqual(self.srv.cfg["display"]["theme"], "hoard")
+            page.close()
+
     def test_themes_and_light_or_dark(self):
         """Settings, Appearance: a theme and Light or Dark change the page at once, and the page is served in them. The
         themes are in tabs by kind (ui/ThemePicker.svelte): the chosen one's tab is open, and marked, and its card is

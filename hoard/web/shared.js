@@ -542,6 +542,51 @@ function fillThemes() {
   if (!box) return;
   HoardUI.themes.show(box, { themes: d.themes || [], groups: d.theme_groups || [], theme: d.theme, mode: d.mode, tr });
   for (const r of document.querySelectorAll('input[name="setMode"]')) r.checked = r.value === d.mode;
+  const remove = $("#themeRemove");   // (only your own themes can be removed: Hoard's are always there)
+  if (remove) remove.hidden = !(d.themes || []).some(t => t.id === d.theme && t.mine);
+}
+// Your own themes (hoard/themes.py): a theme file imported and chosen, the chosen theme saved as a file (in
+// Documents > Hoard themes, to share or to open in the website's theme builder), and one of yours removed.
+// Settings as the server's answer has them, the page and the theme cards put as they say.
+function themeSettingsNow(r) {
+  SETTINGS = r.data.settings;
+  applyDisplay(SETTINGS.display);
+  fillThemes();
+}
+// Wire Settings' own-theme buttons: Import a theme..., Save this theme as a file and Remove this theme.
+function wireThemes() {
+  const note = $("#themeNote");
+  if (!note) return;
+  $("#themeImport").addEventListener("click", () => $("#themeFile").click());
+  $("#themeFile").addEventListener("change", async e => {
+    const file = e.target.files[0];
+    e.target.value = "";
+    if (!file) return;
+    if (file.size > 256 * 1024) { toast(tr("That's too large to be a theme. A theme file is a few kilobytes.")); return; }
+    let text;
+    try { text = await file.text(); } catch (err) { toast(tr("That file couldn't be read.")); return; }
+    const r = await apiPost("/api/themes/import", { text });
+    if (!r.ok) { toast(r.data.error || tr("That isn't a theme file. Make one with the theme builder on Hoard's website.")); return; }
+    themeSettingsNow(r);
+    const yours = document.querySelector('#themeChoices [data-tp-group="mine"]');   // (its tab open, to see it ticked)
+    if (yours) yours.click();
+    const hard = (r.data.problems || []).length;
+    toast((r.data.replaced ? tr("Updated {0}.", r.data.name) : tr("Imported {0}.", r.data.name)) + (hard
+      ? " " + tr(hard === 1 ? "{0} of its colours may be hard to read on another: the theme builder shows which."
+                            : "{0} of its colours may be hard to read on others: the theme builder shows which.", hard) : ""));
+  });
+  $("#themeExport").addEventListener("click", async () => {
+    const r = await apiPost("/api/themes/export", { id: SETTINGS.display.theme });
+    toast(r.ok ? tr("Saved {0}.", r.data.path) : r.data.error || tr("The theme couldn't be saved."));
+  });
+  $("#themeRemove").addEventListener("click", async () => {
+    const d = SETTINGS.display, t = (d.themes || []).find(x => x.id === d.theme && x.mine);
+    if (!t || !await ask(tr("Remove {0}? Hoard's own theme takes its place. Import its file again to have it back.", t.name), tr("Remove"), true)) return;
+    const r = await apiPost("/api/themes/remove", { id: t.id });
+    if (!r.ok) { toast(r.data.error || tr("That can't be done.")); return; }
+    themeSettingsNow(r);
+    toast(tr("Removed {0}.", t.name));
+  });
 }
 // Styles (Settings, Appearance; issue #159): how the pages are laid out (web/looks.css), each with a small picture
 const STYLES = [["standard", "Standard", "Tiles with a picture of each product, and its store's colour along the bottom."],
@@ -1921,9 +1966,14 @@ async function changePlace(id) {
              ...(plan.how === "move-later" && plan.files ? [{ type: "text", tone: "hint", text: tr("{0} files, {1}.", plan.files.toLocaleString(), sizeText(plan.bytes)) }] : []),
              ...(plan.how === "move-now" && plan.files ? [{ type: "check", id: "placeMove", checked: true,
                label: tr("Move what's in it now too ({0} files, {1})", plan.files.toLocaleString(), sizeText(plan.bytes)) }] : []),
+             // (things in the old folder Hoard didn't make: named, and moved only when that's ticked too)
+             ...(plan.how === "move-now" && plan.files && plan.extra_count ? [
+               { type: "text", tone: "warn", text: tr("Hoard didn't make these, so they stay where they are unless you tick the box below: {0}",
+                 plan.extras.join(", ") + (plan.extra_count > plan.extras.length ? " " + tr("and {0} more", (plan.extra_count - plan.extras.length).toLocaleString()) : "")) },
+               { type: "check", id: "placeExtras", checked: false, label: tr("Move these too") }] : []),
              ...(plan.warning ? [{ type: "text", tone: "warn", text: tr(plan.warning) }] : [])] });
   if (!res2.ok) return;
-  const done = await apiPost("/api/folders/change", { ...body, confirm: true, move: !!res2.fields.placeMove });
+  const done = await apiPost("/api/folders/change", { ...body, confirm: true, move: !!res2.fields.placeMove, move_extras: !!res2.fields.placeMove && !!res2.fields.placeExtras });
   if (!done.ok) { toast(done.data.error || tr("That folder can't be used.")); return; }
   toast(done.data.restart ? tr("Quit Hoard and open it again to move it.")
     : done.data.moving ? tr("Done. Hoard is moving what was in the old folder (see Tasks).") : tr("Done. Hoard uses the new folder now."));
@@ -4625,7 +4675,7 @@ async function pjShowChanges(body) {
     ...(c.conflicts.length ? [{ type: "text", tone: "warn", text: tr("Not every package's needs can be met at once:") },
       { type: "list", cls: "pj-picklist", items: c.conflicts.map(x => ({ name: x.name + (x.with.length ? " ← " + x.with.filter(Boolean).join(", ") : "") })) },
       ...(c.conflicts.some(x => x.unlocked.length) ? [{ type: "text", tone: "hint", text: tr("A package the project had of its own, with the same name, is replaced.") }] : [])] : []),
-    ...(c.legacy.length ? [{ type: "text", text: tr("Old files these packages replace, which will be deleted:") },
+    ...(c.legacy.length ? [{ type: "text", text: tr("Old files these packages replace, which will be moved to your backups folder:") },
       { type: "list", cls: "pj-picklist", items: c.legacy.map(x => ({ name: x })) }] : [])] });
   if (!res.ok) return false;
   return pjRun("/api/vpm/apply", body);

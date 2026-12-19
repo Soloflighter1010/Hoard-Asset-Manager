@@ -778,7 +778,10 @@ def _settings_summary(cfg: dict) -> dict:
         "pause_animations": bool(display.get("pause_animations")),
         "glow": display.get("glow") is not False,
         "store_colours": display.get("colours") if display.get("colours") in ("standard", "colourblind", "custom") else "standard",
-        "theme": themes.theme_id(display.get("theme")), "theme_mode": themes.mode_id(display.get("mode")),
+        # (one of your own themes is "mine": its name, and so its id, is yours, and stays out of a report)
+        "theme": "mine" if themes.theme_id(display.get("theme"), themes.mine(display.get("my_themes"))).startswith(themes.MINE)
+                 else themes.theme_id(display.get("theme")), "theme_mode": themes.mode_id(display.get("mode")),
+        "my_theme_count": len(themes.mine(display.get("my_themes"))),
         "language": i18n.setting(display.get("language")),
         "payhip_shop_count": len((cfg.get("payhip") or {}).get("shops") or []) if isinstance(cfg.get("payhip"), dict) else 0,
         "jinxxy_pattern_customized": ((cfg.get("jinxxy") or {}).get("item_link_pattern") !=

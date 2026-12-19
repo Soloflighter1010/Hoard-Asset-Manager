@@ -116,6 +116,7 @@ def custom_colours(given) -> dict:
 def display_settings(cfg: dict) -> dict:
     """Text size, motion, the glow, the store colours and the theme, as the pages apply them."""
     d = cfg.get("display") if isinstance(cfg.get("display"), dict) else {}
+    mine = themes.mine(d.get("my_themes"))   # your own themes (Settings, Appearance, Import a theme), checked again
     return {"text_size": d.get("text_size") if d.get("text_size") in TEXT_SIZES else 100,
             "pause_animations": bool(d.get("pause_animations")), "reduce_motion": bool(d.get("reduce_motion")),
             "glow": d.get("glow") is not False,
@@ -127,11 +128,12 @@ def display_settings(cfg: dict) -> dict:
             "colours": d.get("colours") if d.get("colours") in COLOUR_SCHEMES else "standard",
             "custom_colours": custom_colours(d.get("custom_colours")),
             # the theme and Light or Dark (Settings, Appearance), with its colours for the page to put in place
-            "theme": themes.theme_id(d.get("theme")), "mode": themes.mode_id(d.get("mode")),
-            "look": themes.look_id(d.get("theme")),   # (today's: Spooky Hoard is Fall Hoard outside October, #441)
-            "shaped": themes.look_id(d.get("theme")) in themes.SHAPED,   # (its own shapes too: data-look, looks.css)
-            "theme_css": themes.css(d.get("theme"), d.get("mode")), "themes": themes.choices(),
-            "theme_groups": themes.groups(),   # (Settings' tabs of them: ui/ThemePicker.svelte)
+            "theme": themes.theme_id(d.get("theme"), mine), "mode": themes.mode_id(d.get("mode")),
+            "look": themes.look_id(d.get("theme"), mine=mine),   # (today's: Spooky Hoard is Fall Hoard outside October, #441)
+            "shaped": themes.shaped(d.get("theme"), mine=mine),   # (its own shapes too: data-look, looks.css)
+            "theme_css": themes.css(d.get("theme"), d.get("mode"), mine=mine), "themes": themes.choices(mine=mine),
+            "theme_groups": themes.groups(mine),   # (Settings' tabs of them: ui/ThemePicker.svelte)
+            "my_themes": mine,   # (your own, imported: kept in a backup, and put back from one)
             "style": themes.style_id(d.get("style")),
             "language": i18n.setting(d.get("language"))}
 
@@ -425,8 +427,17 @@ def apply_settings(cfg: dict, body: dict) -> dict:
             if given["colours"] not in COLOUR_SCHEMES:
                 raise ValueError("Choose store colours from the list.")
             display["colours"] = given["colours"]
+        if "my_themes" in given:   # (a backup's, put back: each checked as an imported one is, and kept with yours)
+            if not isinstance(given["my_themes"], dict) or len(themes.mine(given["my_themes"])) != len(given["my_themes"]):
+                raise ValueError("One of your own themes isn't a theme Hoard can use.")
+            kept = themes.mine(((cfg.get("display") or {}) if isinstance(cfg.get("display"), dict) else {}).get("my_themes"))
+            if len({**kept, **given["my_themes"]}) > themes.MAX_MINE:
+                raise ValueError(f"Hoard keeps up to {themes.MAX_MINE} of your own themes. Remove some first.")
+            display["my_themes"] = themes.mine(given["my_themes"])
         if "theme" in given:
-            if given["theme"] not in themes.THEMES:
+            had = ((cfg.get("display") or {}) if isinstance(cfg.get("display"), dict) else {}).get("my_themes")
+            mine = {**themes.mine(had), **display.get("my_themes", {})}
+            if given["theme"] not in themes.THEMES and given["theme"] not in mine:
                 raise ValueError("Choose a theme from the list.")
             display["theme"] = given["theme"]
         if "language" in given:
@@ -1246,7 +1257,8 @@ def page_source(name: str, cfg: dict | None = None, accept_language: str | None 
     d = (cfg or {}).get("display") if isinstance((cfg or {}).get("display"), dict) else {}
     # the styles' layouts (web/looks.css, both pages alike), then the theme's colours
     looks = '<style id="looks">\n' + "".join((WEB / f).read_text("utf-8").replace("\r\n", "\n") for f in ("looks.css", "mascot.css")) + "</style>\n"
-    style = '<style id="theme">\n' + themes.css(d.get("theme"), d.get("mode")) + "\n</style>\n"
+    mine = themes.mine(d.get("my_themes"))   # (your own themes: their colours, checked again)
+    style = '<style id="theme">\n' + themes.css(d.get("theme"), d.get("mode"), mine=mine) + "\n</style>\n"
     page = page.replace(b"</head>", downloads_style + looks.encode() + style.encode() + b"</head>", 1)
     # the font, spacing, card outlines (Settings, Accessibility) and style (Appearance) you chose, on the page from its
     # first moment
@@ -1256,8 +1268,8 @@ def page_source(name: str, cfg: dict | None = None, accept_language: str | None 
     marks += ' data-motion="less"' if d.get("reduce_motion") else ""   # (Reduce motion: before the page has read it, mascot.js)
     if themes.style_id(d.get("style")) != "standard":
         marks += f' data-style="{themes.style_id(d.get("style"))}"'
-    if themes.look_id(d.get("theme")) in themes.SHAPED:   # (a theme with shapes of its own: Neon Circuit's)
-        marks += f' data-look="{themes.look_id(d.get("theme"))}"'
+    if themes.shaped(d.get("theme"), mine=mine):   # (a theme with shapes of its own: Neon Circuit's, or one of yours)
+        marks += f' data-look="{themes.look_id(d.get("theme"), mine=mine)}"'
     if marks:
         page = page.replace(b'<html lang="en">', f'<html lang="en"{marks}>'.encode(), 1)
     lang = i18n.language(cfg, accept_language)
