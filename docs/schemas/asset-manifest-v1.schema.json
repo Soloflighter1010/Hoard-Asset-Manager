@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://hoard.furryup.link/schemas/asset-manifest-v1.schema.json",
+  "title": "Open asset manifest, version 1",
+  "description": "What a creator says about an asset they ship: asset-manifest.json at the top of its folder or archive. Creator-supplied metadata only: no buyer credentials, private links, license keys or proof of ownership. docs/ASSET-MANIFEST.md describes every field and the checks beyond this shape.",
+  "type": "object",
+  "properties": {
+    "schema_version": {"const": 1},
+    "asset_id": {"type": "string", "minLength": 3, "maxLength": 120, "pattern": "^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?(?:\\.[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?)+$"},
+    "name": {"type": "string", "minLength": 1, "maxLength": 300},
+    "creator": {"type": "string", "minLength": 1, "maxLength": 200},
+    "version": {"type": "string", "minLength": 1, "maxLength": 40, "pattern": "^[0-9A-Za-z](?:[0-9A-Za-z.+-]{0,38}[0-9A-Za-z])?$"},
+    "category": {"enum": ["Avatar", "Clothing", "Accessory", "Hair", "Texture", "Shader", "Gimmick", "Script", "Tool", "Animation", "World", "Other"]},
+    "compatible_avatars": {"type": "array", "items": {"type": "string", "minLength": 1, "maxLength": 100}, "maxItems": 50},
+    "store_links": {
+      "type": "object",
+      "properties": {
+        "booth": {"type": "string", "minLength": 9, "maxLength": 2000, "pattern": "^https://"},
+        "gumroad": {"type": "string", "minLength": 9, "maxLength": 2000, "pattern": "^https://"},
+        "jinxxy": {"type": "string", "minLength": 9, "maxLength": 2000, "pattern": "^https://"},
+        "payhip": {"type": "string", "minLength": 9, "maxLength": 2000, "pattern": "^https://"},
+        "itch": {"type": "string", "minLength": 9, "maxLength": 2000, "pattern": "^https://"}
+      },
+      "additionalProperties": false
+    },
+    "dependencies": {"type": "array", "items": {"type": "string", "minLength": 1, "maxLength": 200}, "maxItems": 30},
+    "thumbnail": {"type": "string", "minLength": 1, "maxLength": 1000},
+    "files": {"type": "array", "items": {"type": "string", "minLength": 1, "maxLength": 1000}, "minItems": 1, "maxItems": 500},
+    "generator": {"type": "string", "minLength": 1, "maxLength": 100}
+  },
+  "required": ["schema_version", "asset_id", "name", "creator", "version", "files"],
+  "additionalProperties": false
+}

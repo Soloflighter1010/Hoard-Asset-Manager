@@ -188,7 +188,8 @@ class WithTheRecords(IsolatedTestCase):
         self.assertFalse(self.rusk.exists(), "nothing left behind")
         cfg = {**self.cfg, "library_folders": [str(self.drive)]}
         done = downloader.delete_downloaded_files(cfg, self.root, {tag_key("Booth", "Rusk")})
-        self.assertEqual(done["files"], 6, "its 2 files, its picture, asset.json and their 2 previous versions")
+        self.assertEqual(done["files"], 7, "its 2 files, its picture, asset.json, the asset-manifest.json Hoard wrote and their 2 "
+                                            "previous versions")
         self.assertFalse(moved.exists())
 
 

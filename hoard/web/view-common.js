@@ -193,6 +193,7 @@ function showDownload(job) {
 function wireApp() {
   $("#syncBtn").addEventListener("click", confirmSync);
   $("#settingsBtn").addEventListener("click", () => openSettings());
+  $("#manifestBtn").addEventListener("click", () => openManifest());
   wireSupportReport();
   wireBackup();
   wireLocal();

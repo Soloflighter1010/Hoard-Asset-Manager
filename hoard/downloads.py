@@ -129,6 +129,24 @@ def problems(assets: list[dict], checked: dict | None = None, failed: dict | Non
     return out
 
 
+def _what_it_needs(assets: list[dict]) -> None:
+    """Each manifest's dependencies, looked for among your downloads: its manifest's "needs", each {"name", "have":
+    [{"id", "store"}]} (the products whose names are it, or start with it: "Poiyomi Toon Shader" is "Poiyomi Toon
+    Shader 9.0"). Only your own downloads are looked in; nothing is fetched."""
+    names = [(_norm(a["name"]), a) for a in assets]
+    for a in assets:
+        m = a.get("manifest")
+        if not m or not m.get("dependencies"):
+            continue
+        needs = []
+        for dep in m["dependencies"][:30]:
+            want = _norm(dep)
+            have = [{"id": b["id"], "store": b["store"]} for n, b in names
+                    if b is not a and len(want) >= 4 and (n == want or n.startswith(want))][:5] if want else []
+            needs.append({"name": dep, "have": have})
+        a["manifest"] = {**m, "needs": needs}
+
+
 def _local_records(root: Path) -> dict:
     """Local's records, by their catalog folders ("Local/..."): what only they keep, which catalog.json (read by Hoard
     for Unity, to its schema) doesn't carry: a product's folder in Local (issue #479), and whether it was taken out of
@@ -156,6 +174,10 @@ def build_index(root: Path, catalog: list[dict], libraries: list[Path] | None = 
         for base in libraries:
             for record in read_manifests(base):
                 identities[(str(base), record["store"] + "/" + record["folder"])] = record.get("library_id") or record.get("key")
+    from .downloader import STORE_DIRS, local_manifests   # (Local products whose creator described them: Hoard ready)
+    from .asset_manifest import summary_of
+    described = {(str(base), f"{STORE_DIRS['local']}/{folder}"): note   # (by the catalog's folder: Local/<creator>/...)
+                 for base in libraries for folder, note in local_manifests(base).items()}
     assets, gone = [], 0
     local_recs = _local_records(root)   # (what only Local's records keep, by folder: its folder in Local, #479; #388's mark)
     # a Local item listed where it is, on a drive or share that doesn't answer now, isn't read at all (hoard/reach.py)
@@ -234,6 +256,11 @@ def build_index(root: Path, catalog: list[dict], libraries: list[Path] | None = 
             "linked": bool(linked),
             "sync_gone": mine.get("sync_gone") is True,   # (taken out of the Local sync folder: issue #388)
             "note": e.get("note"),
+            # Hoard ready: a Local product its creator described in an asset-manifest.json that checked out
+            # what its asset-manifest.json says (asset_manifest.py): a Local product's, as it was added; a download's,
+            # its creator's or the one Hoard writes beside it
+            "manifest": described.get((str(base), e["folder"])) if e["store"] == "Local"
+                        else (summary_of(folder) if folder is not None and not not_here else None),
             "group": mine.get("group") if isinstance(mine.get("group"), str) else "",   # (one of Local's folders: #479)
             "tag_key": tag_key(e["store"], e["name"], identities.get((str(base), e["folder"]))),
             "tags": [],
@@ -262,6 +289,19 @@ def build_index(root: Path, catalog: list[dict], libraries: list[Path] | None = 
         for a in group:
             a["also_in"] = [{"id": b["id"], "store": b["store"]} for b in group
                             if b["store"] != a["store"] and _same_creator(a["creator"], b["creator"])]
+    # ...and by its creator's own asset_id, whatever each store calls it: the same asset, said by its creator (never
+    # by the manifests Hoard writes, which name it by each store's own id)
+    by_id: dict[str, list] = {}
+    for a in assets:
+        m = a.get("manifest") or {}
+        if m.get("asset_id") and not m.get("generator"):
+            by_id.setdefault(m["asset_id"], []).append(a)
+    for group in by_id.values():
+        for a in group:
+            known = {o["id"] for o in a["also_in"]}
+            a["also_in"] += [{"id": b["id"], "store": b["store"]} for b in group
+                             if b["id"] != a["id"] and b["store"] != a["store"] and b["id"] not in known]
+    _what_it_needs(assets)
 
     return {"root": str(root), "assets": assets, "gone": gone, "status": library_status(root)}
 
