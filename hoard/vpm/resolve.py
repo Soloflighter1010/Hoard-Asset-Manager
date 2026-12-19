@@ -18,13 +18,14 @@ import hashlib
 import os
 import shutil
 import stat
+import time
 import uuid
 import zipfile
 from pathlib import Path, PurePosixPath
 from urllib.parse import urlsplit
 
 from ..common import log, tick
-from . import environment, fetch
+from . import backup, environment, fetch
 from .manifest import Package, unity_compatible
 from .project import ProjectError, UnityProject
 from .repos import Collection, Info, Selector
@@ -32,6 +33,7 @@ from .version import ALLOW, DENY, MINIMUM, DependencyRange, Version, VersionRang
 
 MAX_UNPACKED = 8 << 30        # a package that would unpack to more than this isn't a real one
 MAX_MEMBERS = 200_000
+SET_ASIDE = "Replaced by packages"   # the folder in your backups folder the old files packages replace are moved to
 
 
 class ResolveError(Exception):
@@ -621,11 +623,11 @@ def _repair_unlocked(project, env, changes: Changes, missing: _Missing) -> None:
 # ---- old files a package replaces (find_legacy_assets.rs)
 
 def _inside(project: Path, rel: str) -> Path | None:
-    """A path a package names in the project, if it's a plain one under Assets or Packages that really is inside the
-    project once links are followed."""
+    """A path a package names in the project, if it's a plain one inside Assets or Packages (never those folders
+    themselves) that really is inside the project once links are followed."""
     rel = rel.replace("\\", "/")
     parts = PurePosixPath(rel).parts
-    if not parts or parts[0] not in ("Assets", "Packages") or rel.startswith("/") or ":" in rel \
+    if len(parts) < 2 or parts[0] not in ("Assets", "Packages") or rel.startswith("/") or ":" in rel \
             or any(p in ("", ".", "..") for p in rel.split("/")):
         return None
     path = project.joinpath(*parts)
@@ -661,9 +663,14 @@ def legacy_assets(project: UnityProject, installs: list[Info]):
             for path, guid in entries.items():
                 if path not in old:
                     wanted.append((p.name, path, (guid or "").strip().lower() or None, is_file))
+    # a package's folder in Packages (or anything in it) is never a legacy path while the project uses that package
+    kept = {n.casefold() for n in [*project.locked, *project.dependencies, *project.installed, *(p.name for p in installs)]}
     files, folders, by_guid = {}, {}, {}
     for name, rel, guid, is_file in wanted:
         path = _inside(project.folder, rel)
+        under = path.relative_to(project.folder).parts if path is not None else ()
+        if under[:1] == ("Packages",) and under[1].casefold() in kept:
+            continue
         if path is not None and (path.is_file() if is_file else path.is_dir()) and (
                 rel.replace("\\", "/") != "Assets/UdonSharp" or not guid
                 or _meta_guid(Path(str(path) + ".meta")) in (None, guid)):
@@ -849,9 +856,9 @@ def _rmtree(path: Path) -> None:
         shutil.rmtree(path, onerror=retry)
 
 
-def apply(project: UnityProject, changes: Changes, vcc_folder: Path) -> None:
+def apply(project: UnityProject, changes: Changes, vcc_folder: Path, keep_in: Path | None = None) -> None:
     """Make the changes: unpack every package beside the project first, then swap folders and save the manifest,
-    putting things back if that fails partway. Legacy files go last."""
+    putting things back if that fails partway. Legacy files go last, moved into keep_in (set_aside), never deleted."""
     installs = [c.package for c in changes.packages.values() if isinstance(c, Install) and c.package]
     removes = [n for n, c in changes.packages.items() if isinstance(c, Remove)]
     out_of_the_way = [p.name for p in installs] + removes
@@ -907,19 +914,36 @@ def apply(project: UnityProject, changes: Changes, vcc_folder: Path) -> None:
                 leftover.rmdir()   # (only when empty: Unity keeps its own things in Temp while it's open)
             except OSError:
                 pass
-    for rel, _by in changes.legacy_files:
+    set_aside(project, changes, keep_in)
+
+
+def set_aside(project: UnityProject, changes: Changes, keep_in: Path | None = None) -> Path | None:
+    """Move the old files and folders the new packages replace, with their .meta files, out of the project into a
+    dated folder in keep_in (your project backups folder), at the same paths, rather than deleting them: one that
+    can't be moved is left where it is. Returns that folder, when anything went in it."""
+    # (in order, so a folder goes before anything in it, which then goes with it)
+    wanted = sorted({rel for rel, _by in changes.legacy_files + changes.legacy_folders})
+    if not wanted:
+        return None
+    stamp = f"{project.folder.name}-{time.strftime('%Y-%m-%dT%H-%M-%S')}"
+    dest, n = (keep_in or backup.default_folder()) / SET_ASIDE / stamp, 2
+    while dest.exists():
+        dest, n = dest.with_name(f"{stamp} ({n})"), n + 1
+    moved = 0
+    for rel in wanted:
         path = _inside(project.folder, rel)
-        if path is not None:
-            for p in (path, Path(str(path) + ".meta")):
-                try:
-                    p.unlink()
-                except OSError:
-                    pass
-    for rel, _by in changes.legacy_folders:
-        path = _inside(project.folder, rel)
-        if path is not None:
-            _rmtree(path)
+        if path is None:
+            continue
+        for p in (path, Path(str(path) + ".meta")):
+            if not (p.exists() or p.is_symlink()):
+                continue   # (in a folder that's moved already, or no .meta)
             try:
-                Path(str(path) + ".meta").unlink()
-            except OSError:
-                pass
+                target = dest / p.relative_to(project.folder)
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.move(str(p), str(target))
+                moved += 1
+            except OSError as e:
+                log(f"Couldn't move {rel} out of the project, so it's still there: {e}")
+    if moved:
+        log(f"Moved the old files the new packages replace to {dest}")
+    return dest if moved else None
