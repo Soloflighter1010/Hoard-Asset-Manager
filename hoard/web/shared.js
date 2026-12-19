@@ -547,11 +547,13 @@ function fillThemes() {
 }
 // Your own themes (hoard/themes.py): a theme file imported and chosen, the chosen theme saved as a file (in
 // Documents > Hoard themes, to share or to open in the website's theme builder), and one of yours removed.
+// Settings as the server's answer has them, the page and the theme cards put as they say.
 function themeSettingsNow(r) {
   SETTINGS = r.data.settings;
   applyDisplay(SETTINGS.display);
   fillThemes();
 }
+// Wire Settings' own-theme buttons: Import a theme..., Save this theme as a file and Remove this theme.
 function wireThemes() {
   const note = $("#themeNote");
   if (!note) return;
