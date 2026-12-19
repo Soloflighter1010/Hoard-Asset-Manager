@@ -2639,6 +2639,7 @@ function markBrand() {
   b.classList.toggle("has-update", on);
   if (on) b.title = `Hoard ${verText(UPDATE.latest.version)} is ready to install`; else b.removeAttribute("title");
   b.querySelector("svg").setAttribute("aria-label", on ? `Hoard: version ${verText(UPDATE.latest.version)} is ready to install` : "Hoard");
+  if (typeof mascotPaint === "function") mascotPaint();   // (the mascot shows it too, or that it's being got)
 }
 // Check for a new version of Hoard now.
 async function checkUpdate() {

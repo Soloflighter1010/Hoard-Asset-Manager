@@ -3198,5 +3198,21 @@
  "Share the set as a short link. A locked copy of it is kept on Hoard's share server for 14 days, and only the link opens it.": "세트를 짧은 링크로 공유해요. 잠긴 사본이 Hoard의 공유 서버에 14일 동안 보관되고, 그 링크로만 열 수 있어요.",
  "Until then, a locked copy of the set is kept on Hoard's share server, and only this link opens it.": "그때까지 잠긴 세트 사본이 Hoard의 공유 서버에 보관되고, 이 링크로만 열 수 있어요.",
  "You've seen the main things. <0>Hoard's wiki</0> has the rest (Help, in the Menu, opens it too), and What's new, in Settings, lists every change.": "주요 기능은 다 봤어요. 나머지는 <0>Hoard 위키</0>에 있고(메뉴의 '도움말'로도 열 수 있어요), 모든 변경 사항은 설정의 '새 소식'에 있어요.",
- "Hoard's wiki: how to use each part of Hoard": "Hoard 위키: Hoard의 각 기능을 쓰는 방법"
+ "Hoard's wiki: how to use each part of Hoard": "Hoard 위키: Hoard의 각 기능을 쓰는 방법",
+ "A problem Hoard recorded": "Hoard가 기록한 문제",
+ "A task couldn't finish": "작업을 끝내지 못했습니다",
+ "Background work couldn't finish": "백그라운드 작업을 끝내지 못했습니다",
+ "Clear the list": "목록 지우기",
+ "Hoard is ready. Nothing is running.": "Hoard가 준비되었습니다. 실행 중인 작업이 없습니다.",
+ "Hoard stopped answering": "Hoard가 응답하지 않습니다",
+ "Hoard's update didn't finish": "Hoard 업데이트를 끝내지 못했습니다",
+ "Nothing has gone wrong since Hoard opened.": "Hoard를 연 뒤로 문제가 없었습니다.",
+ "Something in the page went wrong": "페이지에서 문제가 생겼습니다",
+ "Something went wrong. Choose this to see what.": "문제가 생겼습니다. 선택하면 내용을 볼 수 있습니다.",
+ "The problems Hoard ran into since it opened, newest first. A support report gathers them with Hoard's logs, so they can be looked into. It's made on this computer, and nothing is uploaded.": "Hoard를 연 뒤로 생긴 문제입니다(최신순). 지원 보고서는 이 문제들을 Hoard의 로그와 함께 모아 살펴볼 수 있게 합니다. 보고서는 이 컴퓨터에서 만들어지며 아무것도 업로드되지 않습니다.",
+ "The routine check found something new": "정기 확인에서 새로운 것을 찾았습니다",
+ "What went wrong": "생긴 문제",
+ "You're offline": "오프라인 상태입니다",
+ "{0} things went wrong. Choose this to see what.": "문제가 {0}건 생겼습니다. 선택하면 내용을 볼 수 있습니다.",
+ "{0} waiting their turn": "{0}개가 차례를 기다리는 중"
 }

@@ -161,6 +161,11 @@ def post_api_diagnostics_open_folder(self, path, body, query):
         return self._json({"error": str(e)}, 500)
 
 
+def get_api_diagnostics_problems(self, path, body, query):
+    """GET /api/diagnostics/problems. The problems Hoard recorded since it opened, sanitized (the bar's mascot lists them)."""
+    return self._json({"problems": app.diagnostics.problems_this_run(self.server.cfg), "started": app.diagnostics.STARTED})
+
+
 def post_api_diagnostics_report(self, path, body, query):
     """POST /api/diagnostics/report. Serve this endpoint through the shared HTTP boundary."""
     srv = self.server
@@ -509,6 +514,7 @@ ROUTES = [
     Route('GET', '/api/setup', get_api_setup, changes=False, auth='key', image_key=False, max_body=1048576, request=(), response='object'),
     Route('POST', '/api/enter', post_api_enter, changes=False, auth='entry', image_key=False, max_body=1048576, request=(('token', 'string'),), response='object'),
     Route('POST', '/api/settings', post_api_settings, changes=True, auth='key', image_key=False, max_body=1048576, request=(), response='object'),
+    Route('GET', '/api/diagnostics/problems', get_api_diagnostics_problems, changes=False, auth='key', image_key=False, max_body=1048576, request=(), response='object'),
     Route('POST', '/api/diagnostics/open-folder', post_api_diagnostics_open_folder, changes=True, auth='key', image_key=False, max_body=1048576, request=(), response='object'),
     Route('POST', '/api/diagnostics/report', post_api_diagnostics_report, changes=True, auth='key', image_key=False, max_body=1048576, request=(('context', 'string'), ('notes', 'string')), response='object'),
     Route('POST', '/api/backup/make', post_api_backup_make, changes=True, auth='key', image_key=False, max_body=1048576, request=(), response='object'),

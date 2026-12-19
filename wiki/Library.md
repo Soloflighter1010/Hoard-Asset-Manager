@@ -12,6 +12,14 @@ it, and Hoard's gold box with its sparkle on top. It stacks itself again when yo
 [Settings](Settings). Point at it and its boxes fall over and build themselves up again. With **Reduce motion**, it
 stays still.
 
+Beside the logo, Hoard's gold box has come alive (6.0.0 beta 3): it shows what Hoard is doing. It reads a list while
+Hoard reads your stores, catches boxes in its lid while it downloads, juggles while it moves files or works on a
+project, taps its foot while tasks wait their turn, pops its lid when there's an update to Hoard, jumps for joy when a
+task finishes well, and looks worried when one finishes with problems. When something goes wrong, it turns red with a
+"!": choose it to see what went wrong (see [Reporting a problem](Troubleshooting#reporting-a-problem)). Choose it at
+any other time to open **Tasks**. Point at it for what it's doing, in words; a screen reader reads the same words.
+A few of them run about while Hoard opens. With **Reduce motion**, it stays still in each pose, and none run about.
+
 ## Finding things
 
 - **Search** (at the top: after the logo and the pages, or in the middle of a wide window) matches names, creators, stores, variants, tags and your notes. A prefix
