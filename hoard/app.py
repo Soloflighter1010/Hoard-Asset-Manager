@@ -437,11 +437,27 @@ def open_window(srv) -> None:
             return None
         return str(chosen[0] if isinstance(chosen, (list, tuple)) else chosen)
 
+    def hear_drops():
+        """Each page's drops, as pywebview sees them: with the full path of each thing dropped, which the page itself
+        is never told (hoard/linkdrop.py: a dropped folder is linked into Local where it is). Each page that loads
+        is listened to; the page's own drop goes on as before."""
+        def dropped(event):
+            """One drop on the page: the full path of each thing dropped, noted for Hoard (linkdrop.Drops)."""
+            files = ((event or {}).get("dataTransfer") or {}).get("files") or []
+            srv.window_drops.note([f.get("pywebviewFullPath") for f in files if isinstance(f, dict)])
+        try:
+            from webview.dom import DOMEventHandler
+            window.dom.document.events.drop += DOMEventHandler(dropped, prevent_default=False, stop_propagation=False)
+        except Exception as e:   # (an older pywebview: a dropped folder is chosen with the picker instead)
+            print(f"Drops on the window can't be heard: {type(e).__name__}: {e}")
+
     srv.show_window = show
     srv.hide_window = window.minimize   # to the taskbar (the Dock), where one click brings it back
     srv.quit_app = quit_app
     srv.pick_path = pick_path
     window.events.closing += closing
+    if hasattr(window.events, "loaded"):   # (a pywebview without it: a dropped folder is chosen with the picker)
+        window.events.loaded += hear_drops
     storage = data_dir() / "window"
     storage.mkdir(parents=True, exist_ok=True)
     webview.start(private_mode=False, storage_path=str(storage))

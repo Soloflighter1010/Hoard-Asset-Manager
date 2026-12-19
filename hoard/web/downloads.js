@@ -1996,8 +1996,8 @@ viewListen("downloads", detail, "click", e => {
 viewListen("downloads", $("#scrim"), "click", closeDetail);
 // Files brought in from outside the window (issue #417): a set's or wishlist's JSON file comes in as one, as it does
 // in the Library; saved store pages are imported there, so they're left alone here, and it says so. Files without
-// any are your own (an asset's .zip, a .unitypackage): offered to Local (issue #456); a folder of them is added with
-// Add your own.
+// any are your own (an asset's .zip, a .unitypackage): offered to Local (issue #456); a folder is linked into Local
+// where it is (shared.js's dropFoldersToLocal), then any files dropped beside it are offered as before.
 let dropDepth = 0;
 // Whether a drag is of files from outside the window (never a product or project dragged in Hoard).
 const fromOutside = e => !DRAG.what && e.dataTransfer.types.includes("Files");
@@ -2008,11 +2008,14 @@ viewListen("downloads", document, "drop", e => {
   if (e.defaultPrevented) { dropDepth = 0; $("#drop").hidden = true; return; }   // (taken where it was dropped: a project's picture)
   if (DRAG.what || !e.dataTransfer.files.length) return;
   e.preventDefault(); dropDepth = 0; $("#drop").hidden = true;
-  const files = [...e.dataTransfer.files], pages = files.some(f => /\.(mhtml|mht|html|htm)$/i.test(f.name));
-  const folders = [...e.dataTransfer.items].some(i => i.webkitGetAsEntry && (i.webkitGetAsEntry() || {}).isDirectory);
-  importSetFiles(files, pages ? tr("Saved store pages are imported in the Library: drop them there.")
-                       : folders ? tr("To add a folder of your own, choose Add your own in Local, then pick the folder.") : "")
-    .then(rest => { if (!pages && !folders) dropToLocal(rest); });
+  // (what was dropped can only be read while the drop is happening: which are folders, now)
+  const entries = [...e.dataTransfer.items].map(i => i.webkitGetAsEntry && i.webkitGetAsEntry()).filter(Boolean);
+  const dirs = new Set(entries.filter(x => x.isDirectory).map(x => x.name));
+  const files = [...e.dataTransfer.files].filter(f => !dirs.has(f.name)), pages = files.some(f => /\.(mhtml|mht|html|htm)$/i.test(f.name));
+  if (pages) { importSetFiles(files, tr("Saved store pages are imported in the Library: drop them there.")); return; }
+  (dirs.size ? dropFoldersToLocal([...dirs]) : Promise.resolve())
+    .then(() => files.length ? importSetFiles(files, "") : [])
+    .then(rest => { if (rest.length) dropToLocal(rest); });
 });
 viewListen("downloads", document, "keydown", e => {
   const typing = /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName);

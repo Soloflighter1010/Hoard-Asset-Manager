@@ -192,6 +192,22 @@ class InLocal(IsolatedTestCase):
         own = local.local_dir(self.root) / rec["folder"]
         self.assertEqual([p.name for p in own.glob("_thumbnail.*")], ["_thumbnail.png"], "the one it names, copied")
 
+    def test_a_dropped_folder_linked_where_it_is(self):
+        """A folder dropped on Hoard's window (local.link, issue #479): each folder inside with a manifest is named by
+        it, as one added is; one without keeps its folder's name."""
+        jacket = folder(manifest(name="Cyber Jacket"))
+        (jacket.parent / "Boots").mkdir()
+        (jacket.parent / "Boots" / "Boots.unitypackage").write_bytes(b"package")
+        done = local.link(self.cfg, self.root, str(jacket.parent), depth=1, group="Clothes")
+        self.assertEqual(done["added"], 2)
+        recs = {r["name"]: r for r in Manifest(local.local_dir(self.root)).assets.values()}
+        self.assertEqual(sorted(recs), ["Boots", "Cyber Jacket"])
+        self.assertEqual((recs["Cyber Jacket"]["creator"], recs["Cyber Jacket"]["from_manifest"]["version"]),
+                         ("Example Creator", "2.4.0"))
+        self.assertEqual(recs["Cyber Jacket"]["location"], str(jacket), "listed where it is")
+        self.assertNotIn("from_manifest", recs["Boots"])
+        self.assertEqual({r["group"] for r in recs.values()}, {"Clothes"})
+
     def test_a_zip(self):
         path = Path(tempfile.mkdtemp()) / "jacket.zip"
         with zipfile.ZipFile(path, "w") as z:

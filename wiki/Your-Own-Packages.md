@@ -15,7 +15,7 @@ Open **Local** (in the bar at the top, or the **Local** tab in Downloads) and ch
 | | **Copy it into Hoard** | **List it where it is** |
 |---|---|---|
 | Where the files are | A copy in `Local` inside your downloads folder | Where they already are |
-| Changing the original later | Doesn't change the copy | Is what Hoard lists (choose **Rescan** to pick up files you added or removed) |
+| Changing the original later | Doesn't change the copy | Is what Hoard lists: it reads the folder again every few minutes, so files you add, change or remove show by themselves (**Rescan** does it now) |
 | Routine checks ([Checking your downloads](Downloads#checking-your-downloads)) | Checked like a download | Left alone: it's your working folder |
 | What Hoard writes there | Its copy, and `asset.json` beside it | Nothing, ever |
 | **Remove from Local** | Deletes Hoard's copy (only the files it copied) | Only forgets it; nothing in the folder is touched |
@@ -46,7 +46,34 @@ anything:
 
 Hoard keeps its own copy, as **Copy it into Hoard** does: the files you dropped stay where they are, untouched. This
 works with or without a sync folder. A set's or wishlist's JSON file still comes in as a set, and saved store pages
-dropped on the Library are still imported. A folder you drop isn't added this way: use **Add your own** to pick it.
+dropped on the Library are still imported. A folder you drop is linked instead, as the next part says.
+
+### Dropping a folder: linked where it is
+
+Drag a folder onto Hoard's window, in the Library or in Downloads, and Hoard links it into Local where it is, as
+**List it where it is** does: nothing in it is copied, moved or changed, and Hoard only reads it. Hoard asks first:
+
+- **As one product**, or, when there are folders inside it, **Each folder inside it as a product of its own** (a
+  folder of products, such as one folder per creator's product). Hoard picks the second when the folder holds only
+  folders.
+- **Keep in this folder in Local**: one of Local's [folders](#folders) to keep them together in. Each folder inside
+  it starts with the dropped folder's name; leave it empty for none.
+- **Made by**, if it's someone other than you.
+
+**Link to Local** links it as a task (in Tasks). Its products are tagged and searched like the rest, and Hoard for
+Unity sees them.
+
+**Changes show by themselves.** Every few minutes, while Hoard runs, it reads Local's linked folders again: a file you
+added shows, one you changed is as it is now, and one you removed goes. **Drop the same folder again** to have it
+checked now: it isn't added twice. For a folder of products, only the new folders inside it are added, and the ones
+linked already are checked; one you moved into another of Local's folders stays there. A folder that's moved, renamed
+or deleted isn't forgotten: its tile says its folder isn't there, with its tags and sets kept, until you choose
+**Remove from Local**. One on a drive that isn't connected is left as it was until the drive is back.
+
+**Where Hoard finds it.** A web page is never told where a dropped folder is on your computer. Hoard's own window is,
+and tells Hoard: on Windows, and when you run Hoard from source. Elsewhere (Hoard's apps on a Mac or Linux, or Hoard in
+a web browser), Hoard asks you to choose the folder, with **Browse…** where there's a picker, or to type where it is.
+A folder that's already in Local as a copy in Hoard isn't linked again: take the copy out first.
 
 ### The Local sync folder
 
