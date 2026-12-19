@@ -1081,6 +1081,8 @@ class Jobs:
         from .config import root_dir
         from . import local
         self._set(task="add-local", message="Adding to Local")
+        if what.get("link"):
+            return self._link_local(what)
         if what.get("depth"):
             return self._add_local_folders(what)
         if what.get("dropped"):
@@ -1192,6 +1194,35 @@ class Jobs:
         self._counted(added=len(added), left_out=len(left))
         self._set(message=said, log=[f"Left out {x}" for x in left][-200:], partial=bool(left) and bool(added) or None,
                   **({"error": said} if left and not added else {}))
+        self.on_download_done()
+
+    def _link_local(self, what: dict) -> None:
+        """A folder dropped on Hoard's window, linked into Local where it is (local.link): one product, or each folder
+        inside it, kept together in one of Local's folders. Dropped again, what's in Local already is read again now."""
+        from .config import root_dir
+        from . import local
+        try:
+            done = local.link(self.cfg, root_dir(self.cfg), what.get("path", ""), what.get("depth") or 0,
+                              what.get("group", ""), what.get("creator", ""), progress=self._quietly, stop=self.stop)
+        except ValueError as e:
+            self._set(message=str(e), error=str(e))
+            return
+        parts = []
+        if done["added"]:
+            parts.append(f"Linked {plural(done['added'], 'product')} into Local, where "
+                         f"{'it is' if done['added'] == 1 else 'they are'}")
+        if done["checked"]:
+            parts.append(f"checked {plural(done['checked'], 'linked product')} again"
+                         + (f": {done['changed']} had changed" if done["changed"] else ": nothing had changed"))
+        said = ("; ".join(parts) or "Nothing new to link") + (" (stopped part way)" if self.stop.is_set() else "") + "."
+        said = said[0].upper() + said[1:]
+        if done["group"] and done["added"]:
+            said += f" They're in the folder {done['group']} in Local." if done["added"] > 1 else \
+                f" It's in the folder {done['group']} in Local."
+        if done["left"]:
+            said += f" Left out {len(done['left'])}: " + "; ".join(done["left"][:5]) + ("…" if len(done["left"]) > 5 else "")
+        self._counted(added=done["added"], checked=done["checked"], changed=done["changed"], left_out=len(done["left"]))
+        self._set(message=said, log=[f"Left out {x}" for x in done["left"]][-200:], partial=bool(done["left"]))
         self.on_download_done()
 
     def _add_local_folders(self, what: dict) -> None:

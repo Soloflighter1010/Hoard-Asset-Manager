@@ -1527,6 +1527,8 @@ dependencies = [
  "tauri-plugin-updater",
  "tauri-plugin-window-state",
  "webkit2gtk",
+ "webview2-com",
+ "windows",
 ]
 
 [[package]]
