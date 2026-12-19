@@ -1131,6 +1131,9 @@ class ThemeBuilder(IsolatedTestCase):
             page.click("#tbUndo")
             self.assertNotEqual(summary(), "Every check passes, in dark and in light.")
             page.click("#tbRedo")
+            # a page colour of its own, so the site wearing it can be told from Hoard's (#211C18)
+            page.eval_on_selector("#tbc-cave", "e => { e.value = '#0b1a2a'; e.dispatchEvent(new Event('input', {bubbles: true})); "
+                                               "e.dispatchEvent(new Event('change', {bubbles: true})); }")
             page.fill("#tbName", "Lagoon")
             page.check('input[name="tbShapes"][value="cut"]')
             self.assertTrue(page.eval_on_selector("#tbPreviews .pv", "e => e.classList.contains('cut')"))
@@ -1151,7 +1154,8 @@ class ThemeBuilder(IsolatedTestCase):
             self.assertNotEqual(page.evaluate(look), cave, "taken off for good")
             browser.close()
         theme, unknown = themes.read(saved)
-        self.assertEqual((theme["name"], theme["shapes"], unknown, themes.problems(theme)), ("Lagoon", "cut", [], []))
+        self.assertEqual((theme["name"], theme["shapes"], theme["dark"]["cave"], unknown, themes.problems(theme)),
+                         ("Lagoon", "cut", "#0B1A2A", [], []))
         self.assertEqual(errors, [])
         here = f"http://127.0.0.1:{srv.server_address[1]}/"
         self.assertEqual([u for u in asked if not u.startswith(here) and not u.startswith("blob:")], [], "nothing from elsewhere")
