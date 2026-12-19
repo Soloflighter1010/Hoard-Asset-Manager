@@ -64,7 +64,7 @@ another, just above its products.
   which often refuses that plain request: those are read in Hoard's own browser for Payhip instead, as a task
   (5.2.0), and added when it's done. If Cloudflare shows a check in its window, complete it there.
 - **Find more to add**, on an open wishlist (5.2.0): type what you're after, then choose **Nexyy** (a search
-  across the stores) or **Booth**, **Gumroad**, **Jinxxy** or **itch.io**: the search opens in your browser. Copy
+  across the stores) or **Booth**, **Gumroad** or **itch.io**: the search opens in your browser. Copy
   the link of a product you want there and add it with **Add products by link...** (a link from Nexyy works too).
   Hoard doesn't read these searches itself.
 
@@ -167,7 +167,7 @@ out, with your time zone.
 
 You can make a set without Hoard on Hoard's website, at
 [hoard.furryup.link/set.html#new](https://hoard.furryup.link/set.html#new) (5.2.0). Give it a name and a note if
-you like, paste products' links on Booth, Gumroad, Jinxxy, Payhip or itch.io, one a line, and choose **Add them**.
+you like, paste products' links on Booth, Gumroad, Payhip or itch.io, one a line, and choose **Add them**.
 (The website only names a product from its link: it never reads a store's page.)
 
 - A web page can't read the stores' own pages, since they don't let other sites read them. So each product starts

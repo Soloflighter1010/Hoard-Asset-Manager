@@ -1370,7 +1370,7 @@ async function localEdit(a) {
              { type: "field", id: "editNote", label: tr("Note"), value: a.note || "", rows: 3 },
              { type: "field", id: "editLink", label: tr("Its page on a store"), value: a.page || "", max: 2000,
                placeholder: "https://booth.pm/en/items/..." },
-             { type: "text", tone: "hint", text: tr("A product's page on Booth, Gumroad, Jinxxy, Payhip or itch.io. Local puts the product in that store's tab, and its details can open the page.") }] });
+             { type: "text", tone: "hint", text: tr("A product's page on Booth, Gumroad, Payhip or itch.io. Local puts the product in that store's tab, and its details can open the page.") }] });
   if (!res.ok) return;
   const f = res.fields;
   const r = await apiPost("/api/local/edit", { folder: a.folder, name: f.editName, creator: f.editCreator,

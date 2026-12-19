@@ -22,7 +22,7 @@ stays still.
   `creator:"Kitsu Studio"`. Click in the empty box, or press **/**, to see them all with an example: choose one and
   it goes in the box, then what it could be is offered under it (the arrow keys and Enter work there too).
 - **Another site's search** (5.2.0 beta 4): `nexyy:` searches [Nexyy](https://nexyy.com) (which searches the stores
-  at once), and `booth:`, `gumroad:`, `jinxxy:` and `itch:` each store's own search, for everything typed after it
+  at once), and `booth:`, `gumroad:` and `itch:` each store's own search, for everything typed after it
   (`nexyy:soft hoodie`). Press Enter, or choose it under the box: it opens in your browser, and your own products
   aren't filtered by it. They're the sites a wishlist's **Find more to add** offers.
 - **The store tabs** above the grid narrow it to one store, with a count for each. The tab you're looking at is

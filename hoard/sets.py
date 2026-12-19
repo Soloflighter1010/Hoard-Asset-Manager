@@ -1047,10 +1047,12 @@ def share_rows(s: dict, details=None) -> list[list | None]:
             continue
         if now and now.get("url"):   # its page as Hoard knows it now: its own, once a refresh has found it, not
             p["url"] = now["url"]    # the creator's page remembered before then
-        from .stores.policy import online   # (no picture of a store Hoard no longer reaches is shared: stores/policy.py)
+        from .stores.policy import links_held, online
         price = (remembered or {}).get("price") or (now or {}).get("price")   # (what it cost when it was last read: #468)
         tags = shared_tags((now or {}).get("store_tags")) or shared_tags((remembered or {}).get("store_tags"))
-        row = [p["store"], p.get("id", ""), p["name"], p.get("creator", ""), p.get("url", ""),
+        # (no picture of a store Hoard no longer reaches is shared, nor a link to a page of a store whose links Hoard
+        # holds back: stores/policy.py)
+        row = [p["store"], p.get("id", ""), p["name"], p.get("creator", ""), "" if links_held(p["store"]) else p.get("url", ""),
                p.get("thumbnail", "") if online(p["store"]) else "",
                1 if not said_not and ((now or {}).get("adult") or (remembered or {}).get("adult")) else "",   # (1: for adults, #337)
                [price["text"], price["amount"], price["currency"]] if price else "",   # (its price, then: issue #468)
@@ -1103,6 +1105,7 @@ def from_code(text) -> dict:
     "products": {key: product}, "left_out": how many of its rows couldn't be read (a store Hoard doesn't know, say)},
     every part checked as Hoard checks a set it reads from its own file. Raises ValueError for anything that isn't
     one."""
+    from .stores.policy import links_held
     from .tags import tag_key
     if not isinstance(text, str):
         raise ValueError("Paste a set's code, or its link.")
@@ -1141,6 +1144,8 @@ def from_code(text) -> dict:
         if not p or p["store"] not in STORES:
             left_out += 1
             continue
+        if links_held(p["store"]):   # (a set shared before: its link to a page Hoard holds links to back isn't taken)
+            p.pop("url", None)
         key = tag_key(p["store"], p["name"], p.get("id"))
         row_keys[n] = key
         if key not in products:

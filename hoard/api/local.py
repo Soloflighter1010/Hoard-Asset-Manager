@@ -284,6 +284,7 @@ def post_api_local_drop(self, path, body, query):
     part after part), then added to Local together (add: each its name, creator, note and store page), or not (cancel:
     deleted). What's said about one that can't be is a sentence for the page."""
     from .. import dropped
+    from ..stores.policy import links_held
     from ..wishlists import LinkError, product_page_link
     srv, action = self.server, body.get("action")
     root = app.root_dir(srv.cfg)
@@ -305,8 +306,10 @@ def post_api_local_drop(self, path, body, query):
             try:
                 pages.append(list(product_page_link(app.wishlists.pasted_link(link))) if link else None)
             except LinkError:
-                return self._json({"error": "That isn't a product's page on Booth, Gumroad, Jinxxy, Payhip or itch.io: "
+                return self._json({"error": "That isn't a product's page on Booth, Gumroad, Payhip or itch.io: "
                                             f"{link[:200]}", "link": link[:200]}, 400)
+            if pages[-1] and links_held(pages[-1][0]):   # (a store whose links Hoard holds back: stores/policy.py)
+                return self._json({"error": links_held(pages[-1][0]), "link": link[:200]}, 400)
         got = dropped.taken([f.get("token") for f in files])
     except ValueError as e:
         return self._json({"error": str(e)}, 400)

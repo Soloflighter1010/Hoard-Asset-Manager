@@ -242,10 +242,14 @@ class TheServer(IsolatedTestCase):
         self.assertEqual(status, 400)
         self.assertEqual(said["link"], "https://example.com/fox")
         self.assertIn("isn't a product's page", said["error"])
+        # nor a Jinxxy page, while Hoard waits for Jinxxy to say whether it may keep links to its pages
+        status, said = self.call({"action": "add", "files": [{"token": fox, "link": "https://jinxxy.com/kitsu/fox"}]})
+        self.assertEqual((status, said["link"]), (400, "https://jinxxy.com/kitsu/fox"))
+        self.assertIn("waits for Jinxxy", said["error"])
         # put right, the same file (still sent in) is added
-        self.assertEqual(self.call({"action": "add", "files": [{"token": fox, "link": "https://jinxxy.com/kitsu/fox"}]})[0], 200)
+        self.assertEqual(self.call({"action": "add", "files": [{"token": fox, "link": "https://kitsu.booth.pm/items/42"}]})[0], 200)
         [rec] = self.added(1).values()
-        self.assertEqual(rec["page"], "https://jinxxy.com/kitsu/fox")
+        self.assertEqual(rec["page"], "https://kitsu.booth.pm/items/42")
 
     def test_cancel_and_bad_requests(self):
         fox = self.send("Fox Kit.zip", ZIP)

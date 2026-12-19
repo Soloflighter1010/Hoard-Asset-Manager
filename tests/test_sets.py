@@ -451,7 +451,8 @@ class PublicPagesOnly(IsolatedTestCase):
         script = fn + "\nconst cases = " + json.dumps([[s, u] for s, u, _ in LINKS]) + \
             ";\nprocess.stdout.write(JSON.stringify(cases.map(([s, u]) => storePage(s, u) || null)));"
         got = json.loads(subprocess.run([node, "-e", script], capture_output=True, text=True, check=True).stdout)
-        self.assertEqual(got, [want for _, _, want in LINKS])
+        from hoard.stores.policy import links_held   # (the viewer shows no page of a store whose links Hoard holds back)
+        self.assertEqual(got, [None if links_held(store) else want for store, _, want in LINKS])
 
     def test_a_set_never_shares_your_own_pages(self):
         """What a set remembers from 4.2.0 is checked again: a Gumroad download page goes, and what Hoard knows of the
@@ -1137,8 +1138,8 @@ class Tab(IsolatedTestCase):
             self.assertIn("1 to buy", page.locator("#setView .sethead").inner_text())
             ears = page.locator("#setMore .slot", has_text="Fox Ears")
             self.assertIn("Not yours yet", page.locator("#setMore").inner_text())
-            self.assertEqual(ears.locator("a").get_attribute("href"), "https://jinxxy.com/tails/foxears")
-            self.assertIn("Buy on Jinxxy", ears.inner_text())
+            self.assertEqual(ears.locator('a[href*="jinxxy.com"]').count(), 0,
+                             "its page isn't shared while Hoard waits for Jinxxy (stores/policy.py)")
             # issue #272: one main button (Share), the rest quieter, together
             head = page.locator("#setView .sethead")
             self.assertEqual(head.locator(".set-main button").all_inner_texts(), ["Share..."])
@@ -1324,14 +1325,16 @@ class Tab(IsolatedTestCase):
                                     "https://kitsu.itch.io/tail-pack\nhttps://payhip.com/b/ADn4p\nhttps://jinxxy.com/Kitsu/fluffy-tail\n"
                                     "https://example.com/items/1\nhttps://booth.pm/ja/items/4242")
             page.click("#makeAdd")
-            self.assertEqual(page.locator("#makeItems li").count(), 5, "each product once; the link that isn't one stays in the box")
-            self.assertEqual(page.input_value("#makeLinks"), "https://example.com/items/1")
-            self.assertIn("1 link isn't a product's page", page.inner_text("#makeSaid"))
-            names = [page.input_value(f"#makeItems li:nth-child({n}) input[aria-label^=Name]") for n in range(1, 6)]
-            self.assertEqual(names, ["Booth item 4242", "snow cap", "tail pack", "Payhip product ADn4p", "fluffy tail"])
+            self.assertEqual(page.locator("#makeItems li").count(), 4, "each product once; the links that aren't one stay in the box")
+            self.assertEqual(page.input_value("#makeLinks"), "https://jinxxy.com/Kitsu/fluffy-tail\nhttps://example.com/items/1")
+            self.assertIn("2 links aren't a product's page", page.inner_text("#makeSaid"))
+            self.assertIn("Jinxxy's pages aren't taken for now", page.inner_text("#makeSaid"),
+                          "while Hoard waits for Jinxxy to say whether it may link to them (stores/policy.py)")
+            names = [page.input_value(f"#makeItems li:nth-child({n}) input[aria-label^=Name]") for n in range(1, 5)]
+            self.assertEqual(names, ["Booth item 4242", "snow cap", "tail pack", "Payhip product ADn4p"])
             page.fill("#makeItems li:nth-child(1) input[aria-label^=Name]", "Fox Hoodie")
             page.fill("#makeItems li:nth-child(1) input[aria-label^=Creator]", "Mochi Works")
-            page.check("#makeItems li:nth-child(5) input[type=checkbox]")
+            page.check("#makeItems li:nth-child(4) input[type=checkbox]")
             page.locator("#makeItems li:nth-child(3) button").click()   # (Take out: tail pack)
             page.click("#makeShare")
             page.locator("#makeShared").wait_for()
@@ -1346,16 +1349,15 @@ class Tab(IsolatedTestCase):
             self.assertEqual([(p["store"], p["name"], p.get("creator", ""), p["url"]) for p in products], [
                 ("booth", "Fox Hoodie", "Mochi Works", "https://booth.pm/ja/items/4242"),   # (its language kept, as Hoard keeps it)
                 ("gumroad", "snow cap", "mochi", "https://mochi.gumroad.com/l/snow-cap"),
-                ("payhip", "Payhip product ADn4p", "", "https://payhip.com/b/ADn4p"),
-                ("jinxxy", "fluffy tail", "Kitsu", "https://jinxxy.com/Kitsu/fluffy-tail")])
-            self.assertEqual([p.get("adult", False) for p in products], [False, False, False, True], "18+ where ticked")
+                ("payhip", "Payhip product ADn4p", "", "https://payhip.com/b/ADn4p")])
+            self.assertEqual([p.get("adult", False) for p in products], [False, False, True], "18+ where ticked")
             self.assertEqual((products[0].get("id"), products[2].get("id")), ("4242", "ADn4p"))
             page.click("#makeOpen")   # the viewer shows it
             page.locator("#setAge").wait_for()   # (an Adult set asks first)
             page.click("#ageYes")
             page.locator("#setView").wait_for()
             self.assertEqual(page.inner_text("#setName"), "Winter <outfit>")
-            self.assertEqual(page.locator(".sv-item").count(), 4)
+            self.assertEqual(page.locator(".sv-item").count(), 3)
             self.assertEqual(page.get_attribute("#setHoard", "href"), "hoard://set/" + link.split("#", 1)[1])
             self.assertFalse(any(not u.startswith("https://hoard.furryup.link/") for u in asked), "nothing asked of any other site")
             self.assertFalse(any("H1." in u.split("#")[0] for u in asked), "the set never leaves the page")

@@ -44,9 +44,13 @@
   const JINXXY_NOT_A_CREATOR = new Set(["my", "market", "api", "auth", "cart", "checkout", "about", "login", "signup", "settings",
     "search", "help", "support", "feedback", "terms-of-service", "privacy-policy", "refund-policy", "_next", "static", "admin"]);
   const BOOTH_ITEM = /^\/(?:[a-z]{2}(?:-[a-z]+)?\/)?items\/\d{1,12}$/;
+  // Stores whose pages Hoard holds links to back while it waits for the store to say whether it may (as
+  // hoard/stores/policy.py's LINKS_HELD): a set shows its products' names without links, and the set maker doesn't
+  // take their pages.
+  const LINKS_HELD = new Set(["jinxxy"]);
   // A product's link, only when it's to the store's own site (a product or shop page there), else "".
   function storePage(store, value) {
-    if (typeof value !== "string" || value.length > 600) return "";
+    if (typeof value !== "string" || value.length > 600 || LINKS_HELD.has(store)) return "";
     let u;
     try { u = new URL(value); } catch (e) { return ""; }
     const host = u.hostname.replace(/\.$/, "").toLowerCase(), path = u.pathname.replace(/\/+$/, "");
@@ -373,6 +377,12 @@
     if (store === "payhip") return { store, id: segs[1], name: "Payhip product " + segs[1], creator: "", url };
     return segs.length === 1 ? { store, id: "", name: words(segs[0]), creator: sub, url } : null;   // (itch.io)
   }
+  // 1 for a link to a page on a store whose links Hoard holds back (LINKS_HELD), else 0.
+  function heldLink(raw) {
+    let host = "";
+    try { host = new URL(String(raw).trim()).hostname.toLowerCase().replace(/\.$/, ""); } catch (e) { return 0; }
+    return LINKS_HELD.has("jinxxy") && (host === "jinxxy.com" || host.endsWith(".jinxxy.com")) ? 1 : 0;
+  }
   // URL-safe base64 of bytes.
   const b64u = bytes => btoa(Array.from(bytes, b => String.fromCharCode(b)).join("")).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
   // A set as Hoard's code (H1.): its JSON, raw-deflated, in URL-safe base64.
@@ -410,10 +420,10 @@
   // Add the pasted links' products, saying which links aren't products' pages.
   function addLinks() {
     const lines = $("#makeLinks").value.split(/\s+/).filter(Boolean), bad = [];
-    let added = 0;
+    let added = 0, held = 0;
     for (const line of lines) {
       const p = fromLink(line);
-      if (!p) { bad.push(line.slice(0, 80)); continue; }
+      if (!p) { bad.push(line.slice(0, 80)); held += heldLink(line); continue; }
       if (made.some(x => x.url === p.url)) continue;
       if (made.length >= MAKE_MAX) { bad.push(line.slice(0, 80) + " (a set holds " + MAKE_MAX + " here)"); continue; }
       made.push({ ...p, adult: false });
@@ -422,7 +432,8 @@
     $("#makeLinks").value = bad.join("\n");
     $("#makeSaid").textContent = (added ? (added === 1 ? "Added 1 product." : `Added ${added} products.`) : "") +
       (bad.length ? (added ? " " : "") + (bad.length === 1 ? "1 link isn't" : bad.length + " links aren't") +
-        " a product's page on Booth, Gumroad, Jinxxy, Payhip or itch.io: it's left in the box." : "");
+        " a product's page on Booth, Gumroad, Payhip or itch.io: it's left in the box." : "") +
+      (held ? " Jinxxy's pages aren't taken for now, while Hoard waits for Jinxxy to say whether it may link to them." : "");
     drawMade();
   }
   // Pack the set into its link, and show it.

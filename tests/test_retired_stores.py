@@ -13,7 +13,7 @@ from pathlib import Path
 from unittest import mock
 
 from tests.isolation import IsolatedTestCase
-from hoard import browser, cli, config, jobs, library, net, safety, server, storage, wishlists
+from hoard import browser, cli, config, jobs, library, net, safety, server, sets, storage, wishlists
 from hoard.paths import data_dir
 from hoard.safety import ACCESS_HEADER
 from hoard.scheduler import Scheduler
@@ -343,3 +343,41 @@ class TheApiAndCommandLine(IsolatedTestCase):
         with mock.patch.object(library, "offline_page", never):
             (got,) = library.import_saved_pages(config.load_config(), [("Inventory - Jinxxy.html", "<html></html>")], "jinxxy")
         self.assertIn("Jinxxy doesn't allow apps", got["error"])
+
+
+class ItsLinksAreHeldBack(IsolatedTestCase):
+    """Hoard asked Jinxxy (December 18, 2026) whether it may keep its products' public links: until Jinxxy says yes,
+    no shared set carries one, no Local product is given one, and no search opens its site (stores/policy.py)."""
+    ROOT = Path(__file__).resolve().parent.parent
+
+    def test_its_links_are_held_and_the_others_arent(self):
+        self.assertIn("waits for Jinxxy", policy.links_held("Jinxxy"))
+        for store in ("booth", "gumroad", "payhip", "itch", "local", ""):
+            self.assertEqual(policy.links_held(store), "", store)
+
+    def test_a_shared_set_carries_its_products_names_without_their_pages(self):
+        s = {"name": "Fox outfit", "items": ["jinxxy:foxears", "booth:1"], "products": {
+            "jinxxy:foxears": {"store": "jinxxy", "name": "Fox Ears", "creator": "Tails", "url": "https://jinxxy.com/tails/foxears"},
+            "booth:1": {"store": "booth", "name": "Rusk", "creator": "Kitsu", "url": "https://booth.pm/en/items/1"}}}
+        ears, rusk = sets.share_rows(s)
+        self.assertEqual(ears, ["jinxxy", "", "Fox Ears", "Tails"], "its page (and all after it, empty) left off")
+        self.assertEqual(rusk[4], "https://booth.pm/en/items/1")
+        got = sets.from_code(sets.share_code(s)[0])
+        self.assertEqual([got["products"][k].get("url") for k in got["items"]], [None, "https://booth.pm/en/items/1"])
+
+    def test_a_set_shared_before_with_its_page_is_taken_without_it(self):
+        code = sets._pack({"name": "Old"}, [["jinxxy", "", "Fox Ears", "Tails", "https://jinxxy.com/tails/foxears"]])
+        got = sets.from_code(code)
+        (ears,) = got["products"].values()
+        self.assertEqual((ears["name"], ears.get("url")), ("Fox Ears", None))
+
+    def test_no_search_opens_its_site(self):
+        shared = (self.ROOT / "hoard" / "web" / "shared.js").read_text("utf-8")
+        for start, end in (("const SITE_KINDS = [", "]];"), ("const STORE_SEARCHES = [", "]];")):
+            part = shared[shared.index(start):shared.index(end, shared.index(start))]
+            self.assertNotIn("jinxxy", part.lower(), start)
+
+    def test_the_websites_set_maker_and_viewer_hold_them_too(self):
+        js = (self.ROOT / "site" / "set.js").read_text("utf-8")
+        self.assertIn('const LINKS_HELD = new Set(["jinxxy"]);', js)
+        self.assertIn("LINKS_HELD.has(store)) return \"\";", js)

@@ -69,6 +69,13 @@ def _writes(change):
     return held
 
 
+def _held(page) -> bool:
+    """Whether a page given to a new Local product is on a store whose links Hoard holds back (stores/policy.py): it
+    isn't kept, as Edit... wouldn't take it."""
+    from .stores.policy import links_held
+    return bool(links_held(page[0]))
+
+
 def local_dir(root: Path) -> Path:
     """The Local folder in a library folder, where files added to Local are moved to."""
     return root / LOCAL
@@ -242,7 +249,7 @@ def add(cfg: dict, root: Path, path: str, name: str = "", creator: str = "", not
     rec = manifest.record(key, creator, name)
     rec.update(name=name, creator=creator, note=clean_text(note, 300) or None, url=None,
                source=str(source.resolve()))   # where it came from: adding a folder of folders again skips it (#109)
-    if page:
+    if page and not _held(page):
         rec["page_store"], rec["page"] = page
     base = source.parent if single else source
     if copy:
@@ -323,7 +330,7 @@ def add_dropped(cfg: dict, root: Path, staged: Path, filename: str, name: str = 
         key = "local-" + secrets.token_hex(6)
         rec = manifest.record(key, creator, name)
         rec.update(name=name, creator=creator, note=clean_text(note, 300) or None, url=None)
-        if page:
+        if page and not _held(page):
             rec["page_store"], rec["page"] = page
         dest = rel_to_path(sdir, rec["folder"])
         dest.mkdir(parents=True, exist_ok=True)
@@ -471,8 +478,8 @@ def find(manifest: Manifest, key: str) -> dict:
 @_writes
 def edit(cfg: dict, root: Path, key: str, *, name=None, creator=None, note=None, link=None, build: bool = True) -> dict:
     """Change a Local product (issue #416): its name, who made it, its note, or the link to its page on a store (a
-    product's public page on Booth, Gumroad, Jinxxy, Payhip or itch.io, as Add products by link takes it; "" takes it
-    off). Each left as None stays as it is. Renamed, its tags, its kind and note, your choices for it (hidden, for
+    product's public page on Booth, Gumroad, Payhip or itch.io, as Add products by link takes it, never one of a store
+    whose links Hoard holds back, stores/policy.py; "" takes it off). Each left as None stays as it is. Renamed, its tags, its kind and note, your choices for it (hidden, for
     adults...) and its places in your sets follow it to its new name. Its files and its folder aren't touched. build:
     catalog.json made again (several changed together make it once, at the end). Returns the record; raises
     ValueError with a plain explanation."""
@@ -481,6 +488,7 @@ def edit(cfg: dict, root: Path, key: str, *, name=None, creator=None, note=None,
     from .safety import DataFileError
     from .sets import SetStore
     from .tags import TagStore, legacy_tag_key
+    from .stores.policy import links_held
     from .wishlists import LinkError, product_page_link
     manifest = Manifest(local_dir(root))
     rec = find(manifest, key)
@@ -508,9 +516,12 @@ def edit(cfg: dict, root: Path, key: str, *, name=None, creator=None, note=None,
             rec.pop("page_store", None)
         else:
             try:
-                rec["page_store"], rec["page"] = product_page_link(str(link))
+                given = product_page_link(str(link))
             except LinkError:   # (its one reason: not a product's page on those stores)
-                raise ValueError("That isn't a product's page on Booth, Gumroad, Jinxxy, Payhip or itch.io.") from None
+                raise ValueError("That isn't a product's page on Booth, Gumroad, Payhip or itch.io.") from None
+            if links_held(given[0]) and given[1] != page:   # (a new page on a store whose links Hoard holds back,
+                raise ValueError(links_held(given[0]))        # stores/policy.py: the one it had stays)
+            rec["page_store"], rec["page"] = given
         if rec.get("page") != page:
             rec.pop("suggested_tags", None)   # (the tags its old page gave it go with it)
     # (with the metadata kept in SQLite, a Local product is known by its folder, which doesn't change: issue #416).

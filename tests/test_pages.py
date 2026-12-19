@@ -3499,7 +3499,6 @@ class WindowsTabsAndTasks(IsolatedTestCase):
         for text, want in (('nexyy:soft hoodie', "https://nexyy.com/browse?q=soft%20hoodie"),
                            ('booth:"ケモノ 衣装"', "https://booth.pm/en/search/%E3%82%B1%E3%83%A2%E3%83%8E%20%E8%A1%A3%E8%A3%85"),
                            ("gumroad:shader", "https://gumroad.com/discover?query=shader"),
-                           ("Jinxxy:visor", "https://jinxxy.com/market/browse?search_query=visor"),
                            ("itch:", "https://itch.io/game-assets")):
             with self.subTest(text):
                 opened.clear()
@@ -3515,6 +3514,8 @@ class WindowsTabsAndTasks(IsolatedTestCase):
                     page.wait_for_timeout(100)
                 self.assertIn(want, opened)
                 self.assertTrue(page.url.startswith(self.srv.url), "Hoard stays where it was")
+        # not Jinxxy's, while Hoard waits for Jinxxy to say whether it may link to its pages (stores/policy.py)
+        self.assertFalse(page.evaluate("t => SITE_SEARCH.test(t)", "Jinxxy:visor"))
         for extra in page.context.pages[1:]:
             extra.close()
         q.focus()
