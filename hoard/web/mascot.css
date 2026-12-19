@@ -40,6 +40,30 @@
 .hm .hm-alert > :not(:first-child) { fill: #FFFFFF; }
 .hm .hm-sweat path { fill: var(--mascot-sweat, #8ED3FF); stroke: var(--hm-line); stroke-width: 1.5; }
 .hm .hm-off path { fill: none; stroke: var(--hm-quiet); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+/* In a light theme: the logo's own yellow with its dark outline (as brand/logo-light.svg has them), never the light
+   theme's darker gold, which made it bronze. mascot.js marks it (.hm-light) from the page's colour scheme. */
+.hm.hm-light { --hm-body: var(--mascot-body-light, #F5BD2A); --hm-line: var(--mascot-line-light, #211C18);
+  --hm-face: var(--mascot-face-light, #2A1D00); }
+/* The calico cat that visits now and then (mascotCat: data-cat), while nothing's running */
+.hm .hm-cat :is(path, circle, ellipse) { stroke: var(--mascot-cat-line, var(--hm-limb)); stroke-width: 1.2; stroke-linejoin: round; }
+.hm .hm-cat-white { fill: #FFF6EC; }
+.hm .hm-cat-orange { fill: #F08A3C; }
+.hm .hm-cat-black { fill: #2B2420; }
+.hm .hm-cat :is(.hm-cat-orange, .hm-cat-black):not(.hm-cat-ear) { stroke: none; }
+.hm .hm-cat-eyes circle { fill: #2B2420; stroke: none; }
+.hm .hm-cat-nose { fill: #F2879B; stroke: none; }
+.hm .hm-cat .hm-cat-whiskers { fill: none; stroke: #8A7F72; stroke-width: .7; stroke-linecap: round; }
+.hm .hm-cat-tail path { fill: none; stroke: #2B2420; stroke-width: 2.6; stroke-linecap: round; }
+.hm .hm-cat-tail { filter: drop-shadow(0 0 .7px var(--mascot-cat-line, var(--hm-limb))); }
+.hm .hm-cat { display: none; }
+.hm[data-cat][data-pose="idle"] .hm-cat { display: inline; animation: hm-cat-in .7s cubic-bezier(.3, 1.4, .6, 1) both; }
+.hm[data-cat="leaving"] .hm-cat { animation: hm-cat-out .6s ease-in both; }
+.hm[data-cat] .hm-cat-tail { animation: hm-cat-tail 1.8s ease-in-out infinite; }
+.hm[data-cat] .hm-cat-eyes > circle { transform-box: fill-box; transform-origin: center; animation: hm-blink 3.8s infinite; animation-delay: -1s; }
+@keyframes hm-cat-in { from { transform: translateY(6px) scale(0); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes hm-cat-out { from { transform: none; opacity: 1; } to { transform: translateY(6px) scale(0); opacity: 0; } }
+@keyframes hm-cat-tail { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(-22deg); } }
+
 /* what only some poses have */
 .hm :is(.hm-eyes-happy, .hm-eyes-shut, .hm-brows, .hm-m-o, .hm-m-grin, .hm-m-wavy, .hm-m-flat, .hm-drops, .hm-burst,
         .hm-page, .hm-sweat, .hm-jug, .hm-confetti, .hm-dots, .hm-alert, .hm-off) { display: none; }

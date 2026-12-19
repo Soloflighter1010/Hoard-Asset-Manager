@@ -185,6 +185,32 @@ class InTheBar(IsolatedTestCase):
         self.assertEqual(colour, "rgb(229, 72, 77)", "red, still")
         page.evaluate("() => document.body.classList.remove('less-motion')")
 
+    def test_yellow_in_a_light_theme_never_bronze(self):
+        """A light theme's gold is darker (for text): the mascot keeps the logo's yellow, with its dark outline."""
+        page = self.open()
+        fill = "() => getComputedStyle(document.querySelector('#mascot .hm-fill')).fill"
+        page.evaluate(self.SAY, {})
+        page.evaluate("""() => { document.getElementById('theme').textContent += ':root { color-scheme: light; --gold: #B07A00; --cave: #EEECE8; }';
+                                mascotPaint(); }""")
+        self.assertEqual(page.evaluate(fill), "rgb(245, 189, 42)")
+        self.assertEqual(page.evaluate("() => getComputedStyle(document.querySelector('#mascot .hm-line')).stroke"), "rgb(33, 28, 24)")
+
+    def test_the_cat_comes_by_when_nothing_runs(self):
+        page = self.open()
+        cat = "() => getComputedStyle(document.querySelector('#mascot .hm-cat')).display"
+        page.evaluate(self.SAY, {})
+        self.assertEqual(page.evaluate(cat), "none", "not to begin with")
+        page.evaluate("() => mascotCat(true, true)")
+        self.assertNotEqual(page.evaluate(cat), "none")
+        self.assertEqual(page.evaluate("() => getComputedStyle(document.querySelector('#mascot .hm-cat-tail')).animationName"), "hm-cat-tail")
+        page.evaluate(self.SAY, {"job": {"running": True, "task": "download", "message": "Downloading"}})
+        self.assertEqual(page.evaluate(cat), "none", "not while Hoard is busy")
+        page.evaluate(self.SAY, {})
+        page.evaluate("() => document.body.classList.add('less-motion')")
+        self.assertNotEqual(page.evaluate(cat), "none", "with Reduce motion it's there all the same")
+        self.assertEqual(page.evaluate("() => getComputedStyle(document.querySelector('#mascot .hm-cat-tail')).animationName"), "none", "and still")
+        page.evaluate("() => document.body.classList.remove('less-motion')")
+
     def test_a_few_run_about_and_none_with_reduce_motion(self):
         page = self.open()
         got = page.evaluate("""() => { const host = document.createElement('div'); host.style.cssText = 'position:fixed;inset:0';

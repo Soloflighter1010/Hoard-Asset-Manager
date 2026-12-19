@@ -18,7 +18,8 @@ project, taps its foot while tasks wait their turn, pops its lid when there's an
 task finishes well, and looks worried when one finishes with problems. When something goes wrong, it turns red with a
 "!": choose it to see what went wrong (see [Reporting a problem](Troubleshooting#reporting-a-problem)). Choose it at
 any other time to open **Tasks**. Point at it for what it's doing, in words; a screen reader reads the same words.
-A few of them run about while Hoard opens. With **Reduce motion**, it stays still in each pose, and none run about.
+Now and then, while nothing's running, a little calico cat hops up on top of it for a while. A few of them run about
+while Hoard opens. With **Reduce motion**, it stays still in each pose, and none run about.
 
 ## Finding things
 

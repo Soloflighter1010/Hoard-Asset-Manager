@@ -57,6 +57,18 @@ function mascotMarkup(pose = "idle", opts = {}) {
         `<path class="hm-line" d="M0 0V-2.7A15.3 15.3 0 0 1 15.3-18H44.7A15.3 15.3 0 0 1 60-2.7V0"/>` +
         `<g transform="translate(44 -8)"><g class="hm-spark"><path transform="scale(2.2)" d="${spark}"/></g></g>` +
       `</g></g>` +
+      // the calico cat that visits now and then (mascotCat), sitting on the top of the box
+      `<g transform="translate(-11 -27) scale(1.15)"><g class="hm-cat">` +
+        `<g transform="translate(7 -1)"><g class="hm-cat-tail"><path d="M0 0C7-1 8-9 4-12"/></g></g>` +
+        `<path class="hm-cat-white" d="M-8 0C-9-9-6-14 0-14C6-14 9-9 8 0Z"/>` +
+        `<ellipse class="hm-cat-orange" cx="-4" cy="-3" rx="3" ry="2.4"/><ellipse class="hm-cat-black" cx="4" cy="-7" rx="3" ry="4"/>` +
+        `<path class="hm-cat-orange hm-cat-ear" d="M-6-20L-5.5-27L-1.5-22Z"/><path class="hm-cat-black hm-cat-ear" d="M6-20L5.5-27L1.5-22Z"/>` +
+        `<circle class="hm-cat-white" cy="-17" r="6.5"/>` +
+        `<path class="hm-cat-orange hm-cat-patch" d="M-6.3-15.5A6.5 6.5 0 0 1-1.5-23.3Q-.8-19-3.2-15.6Q-5-14.6-6.3-15.5Z"/>` +
+        `<g class="hm-cat-eyes"><circle cx="-2.4" cy="-17.6" r="1"/><circle cx="2.4" cy="-17.6" r="1"/></g>` +
+        `<path class="hm-cat-nose" d="M-.9-15.6H.9L0-14.6Z"/>` +
+        `<path class="hm-cat-whiskers" d="M-3.5-15L-8-15.8M-3.5-14.2L-7.8-13.4M3.5-15L8-15.8M3.5-14.2L7.8-13.4"/>` +
+      `</g></g>` +
       // the page it reads (a store's list), held at its side
       `<g transform="translate(42 10) rotate(10)"><g class="hm-page">` +
         `<rect class="hm-paper" x="-9" y="-12" width="18" height="23" rx="2.5"/>` +
@@ -88,6 +100,32 @@ function mascotMotionOk() {
          !matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
+// In a light theme (the page's colour scheme) every mascot on the page is the logo's yellow with its dark outline, never
+// the light theme's darker gold: mascot.css, .hm-light.
+function mascotScheme(root = document) {
+  const light = getComputedStyle(document.documentElement).colorScheme.includes("light");
+  for (const svg of root.querySelectorAll(".hm")) svg.classList.toggle("hm-light", light);
+}
+
+/* The calico cat: now and then, while nothing's running, it hops up on top of the box in
+   the bar, sits a while with its tail going, and goes again. With Reduce motion it comes and goes without moving. */
+let mascotCatTimer = 0;
+// Bring the cat (on), or send it away; then, unless it's only been shown (once), another visit some minutes later.
+function mascotCat(on = true, once = false) {
+  const svg = document.querySelector("#mascot .hm");
+  clearTimeout(mascotCatTimer);
+  if (svg && on && document.visibilityState !== "hidden" && svg.dataset.pose === "idle") {
+    svg.dataset.cat = "on";
+    mascotCatTimer = setTimeout(() => mascotCat(false), 9000 + Math.random() * 6000);
+    return;
+  }
+  if (svg && svg.dataset.cat === "on") {
+    svg.dataset.cat = "leaving";
+    setTimeout(() => { if (svg.dataset.cat === "leaving") delete svg.dataset.cat; }, 650);
+  }
+  if (!once) mascotCatTimer = setTimeout(() => mascotCat(true), (60 + Math.random() * 180) * 1000);
+}
+
 /* A few of them running about (n, at random: where to, how fast, when to stop and look about) across the foot of host,
    which is positioned; what's returned takes them away. They're pictures and nothing more: hidden from screen readers,
    never in the way of a click, and none at all when things mustn't move. */
@@ -110,6 +148,7 @@ function mascotRunners(host, n = 3) {
     r.style.width = r.style.height = `${size}px`;
     r.innerHTML = mascotMarkup("idle");
     layer.appendChild(r);
+    mascotScheme(r);
     let x = Math.random(), y = .66 + Math.random() * .26;   // (where it is, as fractions of the layer: below the words)
     // Put it where it is now (its move there takes as long as its transition says).
     const place = () => {
@@ -279,6 +318,7 @@ function mascotPaint() {
   if (words.textContent !== said) words.textContent = said;
   b.title = said;
   b.classList.toggle("wrong", pose === "error");
+  mascotScheme();
 }
 // The mascot's button, the first time it's shown: its drawing, and what choosing it does (it's a button: the keyboard
 // works as well as a click). Red: what went wrong; an update waiting: Updates; anything else: Tasks.
@@ -292,6 +332,7 @@ function mascotWire(b) {
     else if (pose === "new" && typeof UPDATE !== "undefined" && UPDATE && UPDATE.available) openSettings(true);
     else openTasks(true);
   });
+  mascotCatTimer = setTimeout(() => mascotCat(true), (30 + Math.random() * 90) * 1000);   // (its first visit)
   addEventListener("online", mascotPaint);
   addEventListener("offline", mascotPaint);
   // something in the page itself that went wrong (Hoard's own script, not an extension's)
@@ -336,6 +377,7 @@ function mascotLog() {
     document.body.append(d);
   }
   mascotLogFill(d);
+  mascotScheme(d);
   try {   // (looked at: it stops blinking)
     localStorage.setItem(MASCOT_SEEN_KEY, String(Date.now()));
     const keys = [...mascotSeenKeys(), ...MASCOT.problems.map(p => p.key)];
