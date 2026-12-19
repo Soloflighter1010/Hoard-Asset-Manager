@@ -38,7 +38,7 @@ product's `.zip` or a `.unitypackage` works, and so does any other file of your 
 anything:
 
 - Each file becomes a product of its own, named after the file. Change its name if you like, and paste its page on a
-  store (Booth, Gumroad, Payhip or itch.io; a Jinxxy page can be kept as its link, but Hoard can't read it) if it has
+  store (Booth, Gumroad, Payhip or itch.io; not Jinxxy's for now, see [Jinxxy](Stores#jinxxy)) if it has
   one: **Fill in from its page** can then bring in its picture and its creator's tags.
 - **Made by** and **Note** go with all of them. Take a file out of the list with its **×**.
 - **Add to Local** sends each file into Hoard, showing how far it's got, then adds them as a task. **Cancel**, at any
@@ -146,7 +146,7 @@ for an item listed where it is, **Use one of its own pictures**) goes back to on
 ## Changing it
 
 **Edit...**, in an item's details, changes its name, who made it, its note, and its page on a store (5.2.0 beta 13):
-a product's page on Booth, Gumroad, Jinxxy, Payhip or itch.io, such as a free BOOTH item you downloaded yourself.
+a product's page on Booth, Gumroad, Payhip or itch.io, such as a free BOOTH item you downloaded yourself.
 Renamed, its tags, its note, your choices for it (hidden, 18+) and its places in your sets go with it. Its files and
 its folder aren't touched. Its details then open that page (**Open on Booth**, or its store's). Each item in Local
 has a name of its own: one another item has is refused.

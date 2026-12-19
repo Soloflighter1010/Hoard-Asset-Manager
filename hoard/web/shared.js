@@ -1466,12 +1466,12 @@ const SEARCH_KINDS = [   // [kind, its prefixes (the first is the one shown), wh
   ["settings", ["settings", "s"], "A setting, to change", "settings:language"],
 ];
 // Another site's own search, for what's typed after its prefix (issue #271): the sites a wishlist's Find more to add
-// offers (STORE_SEARCHES), opened in your browser. Hoard never reads them itself.
+// offers (STORE_SEARCHES), opened in your browser. Hoard never reads them itself. Jinxxy's isn't offered while Hoard
+// waits for Jinxxy to say whether Hoard may link to its pages (stores/policy.py).
 const SITE_KINDS = [   // [the site, its prefix, what it does, an example]
   ["nexyy", "nexyy", "Search Nexyy, which searches the stores", "nexyy:hoodie"],
   ["booth", "booth", "Search Booth", "booth:hoodie"],
   ["gumroad", "gumroad", "Search Gumroad", "gumroad:hoodie"],
-  ["jinxxy", "jinxxy", "Search Jinxxy", "jinxxy:hoodie"],
   ["itch", "itch", "Search itch.io", "itch:shader"]];
 // A box that starts with a site's prefix: everything after it is what to search that site for.
 const SITE_SEARCH = new RegExp(`^\\s*(${SITE_KINDS.map(k => k[1]).join("|")}):(.*)$`, "is");
@@ -5548,12 +5548,12 @@ function setsRootModel() {
 }
 // Finding more for a wishlist (issue #187): your words searched on Nexyy (a search across the stores) and on the stores'
 // own sites, in your browser; you copy a product's link from there into Add products by link. Hoard doesn't read these
-// searches itself: Nexyy has no API for apps to use.
+// searches itself: Nexyy has no API for apps to use. Not Jinxxy's, while Hoard waits for Jinxxy to say whether Hoard
+// may link to its pages (stores/policy.py).
 const STORE_SEARCHES = [
   ["nexyy", "Nexyy", q => q ? `https://nexyy.com/browse?q=${q}` : "https://nexyy.com/browse"],
   ["booth", "Booth", q => `https://booth.pm/${["ja", "ko"].includes(document.documentElement.lang) ? document.documentElement.lang : "en"}/` + (q ? `search/${q}` : "items")],
   ["gumroad", "Gumroad", q => q ? `https://gumroad.com/discover?query=${q}` : "https://gumroad.com/discover"],
-  ["jinxxy", "Jinxxy", q => q ? `https://jinxxy.com/market/browse?search_query=${q}` : "https://jinxxy.com/market/browse"],
   ["itch", "itch.io", q => q ? `https://itch.io/search?q=${q}` : "https://itch.io/game-assets"]];
 // Open an address on another site in your browser: as a link that opens a new window does (the app hands those to
 // your browser), never inside Hoard.

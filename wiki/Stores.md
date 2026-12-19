@@ -122,6 +122,11 @@ To add something new from Jinxxy:
 Hoard then keeps it with everything else, in your projects too. It doesn't check Jinxxy for updates: download a newer
 version the same way when a creator tells you there is one.
 
+Hoard has asked Jinxxy whether it may keep links to Jinxxy's product pages. Until Jinxxy says yes, a set you share
+carries a Jinxxy product's name without its page (and a set shared before is added without it), the website's set
+maker doesn't take Jinxxy links, a Local product can't be given a Jinxxy page, and no search opens Jinxxy's site.
+Links you already have stay as they were.
+
 ## Payhip
 
 Hoard **lists** what you bought on Payhip, and doesn't download it: Payhip's check for automated browsers made

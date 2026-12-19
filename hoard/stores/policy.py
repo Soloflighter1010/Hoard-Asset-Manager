@@ -30,6 +30,14 @@ RETIRED = {
               "longer does (5.2.1). What you have from Jinxxy stays in your library. Download new purchases on "
               "jinxxy.com in your own browser, and add their files to Local.",
 }
+# Stores whose public pages Hoard holds back links to while it waits for the store to say whether it may: a shared
+# set carries its products' names without their pages (and a set shared before isn't taken with them), a Local
+# product can't be given one of its pages, and no search opens its site. Its products' pages already in your
+# library, sets and Local stay as they were. (Jinxxy: asked on December 18, 2026, with saved inventory pages and
+# product-info files. No answer means no.)
+LINKS_HELD = {
+    "jinxxy": "Hoard doesn't take links to Jinxxy's pages for now, while it waits for Jinxxy to say whether it may.",
+}
 # Each retired store's sites: the domain and every host under it.
 HOSTS = {
     "jinxxy": ("jinxxy.com", "jinxxy-cdn.com"),
@@ -45,6 +53,11 @@ def online(store) -> bool:
 def why(store) -> str:
     """What Hoard says when a retired store is asked for ("" for one that isn't)."""
     return RETIRED.get(str(store or "").lower(), "")
+
+
+def links_held(store) -> str:
+    """Why Hoard doesn't take links to a store's pages for now (LINKS_HELD), or "" for a store whose it takes."""
+    return LINKS_HELD.get(str(store or "").lower(), "")
 
 
 def online_stores(stores) -> list:

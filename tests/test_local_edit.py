@@ -95,6 +95,25 @@ class Edit(IsolatedTestCase):
         with self.assertRaises(ValueError):
             local.edit(self.cfg, self.root, "local-000000000000", name="Gone")
 
+    def test_a_jinxxy_page_isnt_taken_for_now(self):
+        """Hoard holds links to Jinxxy's pages back while it waits for Jinxxy's answer (stores/policy.py): a new one
+        isn't taken, and one a product had before stays when it's edited."""
+        with self.assertRaises(ValueError) as said:
+            local.edit(self.cfg, self.root, self.key, link="https://jinxxy.com/Kitsu/fluffy-tail")
+        self.assertIn("waits for Jinxxy", str(said.exception))
+        self.assertIsNone(self.asset()["page"])
+        manifest = downloader.Manifest(local.local_dir(self.root))   # (one given before links were held back)
+        manifest.assets[self.key].update(page="https://jinxxy.com/Kitsu/fluffy-tail", page_store="jinxxy")
+        manifest.save()
+        local.edit(self.cfg, self.root, self.key, name="Fluffy Tail", link="https://jinxxy.com/Kitsu/fluffy-tail")
+        rec = downloader.Manifest(local.local_dir(self.root)).assets[self.key]
+        self.assertEqual((rec["name"], rec["page"]), ("Fluffy Tail", "https://jinxxy.com/Kitsu/fluffy-tail"))
+        src = self.base / "Tail"
+        src.mkdir()
+        (src / "Tail.unitypackage").write_bytes(b"pkg")
+        added = local.add(self.cfg, self.root, str(src), page=("jinxxy", "https://jinxxy.com/Kitsu/tail"))
+        self.assertNotIn("page", added)
+
     def test_a_page_written_into_the_manifest_by_hand_is_dropped(self):
         manifest = downloader.Manifest(local.local_dir(self.root))
         manifest.assets[self.key].update(page="https://evil.example/items/1", page_store="booth")
