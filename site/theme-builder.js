@@ -6,7 +6,7 @@
 (function () {
   "use strict";
   const C = window.HoardThemeCore, R = C.rules;
-  const $ = s => document.querySelector(s);
+  const $ = s => document.querySelector(s);   // one element of the page
   const DRAFT = "hoard-theme-builder";
 
   // What each colour is for, as Settings' style guide says it (hoard/server.py's TOKEN_USES), and the groups shown
@@ -25,11 +25,11 @@
                   ["The accent", ["gold", "gold-ink", "gold-text"]], ["Problems", ["warn"]], ["Stores", R.stores],
                   ["Pictures not loaded yet", R.percents]];
   const SHORT = { cave: "the page", ledge: "panels", stone: "hover", gold: "the accent" };
-  const name = k => (INFO[k] || [k])[0];
+  const name = k => (INFO[k] || [k])[0];   // a colour's name, as the page says it
 
   // ---- what's being made, and going back
   let theme = null, mode = "dark", screen = "library", both = false, past = [], ahead = [], editing = false;
-  const snapshot = () => JSON.stringify(theme);
+  const snapshot = () => JSON.stringify(theme);   // the theme as it is now, to go back to
   // Keep how the theme is now, so Undo can bring it back (once for each change, not for each step of a drag).
   function before() {
     if (editing) return;
@@ -37,7 +37,7 @@
     if (past.length > 100) past.shift();
     ahead = [];
   }
-  function undo(back) {
+  function undo(back) {   // Undo (back) or Redo
     const from = back ? past : ahead, to = back ? ahead : past;
     if (!from.length) return;
     to.push(snapshot());
@@ -48,7 +48,7 @@
 
   // ---- the colours, built once and filled in by render()
   const rows = {};
-  function buildColours() {
+  function buildColours() {   // every colour's row, in its group
     const box = $("#tbColours");
     for (const [title, keys] of GROUPS) {
       const h = document.createElement("p");
@@ -58,7 +58,7 @@
       for (const k of keys) box.append(R.percents.includes(k) ? percentRow(k) : colourRow(k));
     }
   }
-  function colourRow(k) {
+  function colourRow(k) {   // one colour's row: picker, code and what it's for
     const row = document.createElement("div"), pick = document.createElement("input"), label = document.createElement("label"),
       code = document.createElement("input"), note = document.createElement("small");
     row.className = "tb-colour";
@@ -84,7 +84,7 @@
     rows[k] = { row, pick, code, note };
     return row;
   }
-  function percentRow(k) {
+  function percentRow(k) {   // a percentage's row: a slider
     const row = document.createElement("div"), label = document.createElement("label"), range = document.createElement("input"),
       out = document.createElement("output");
     row.className = "tb-pct";
@@ -125,7 +125,7 @@
     }
     paint();
   }
-  function paint() {
+  function paint() {   // the picture of Hoard in the theme's colours
     for (const pv of document.querySelectorAll("#tbPreviews .pv")) {
       const m = both ? pv.dataset.mode : mode;
       for (const k of R.keys) pv.style.setProperty("--" + k, theme[m][k]);
@@ -142,7 +142,7 @@
     if (c.colour === "gold" && c.needs === 3) return `The accent stands out on ${SHORT[c.on] || name(c.on).toLowerCase()}`;
     return `${name(c.colour)} on ${SHORT[c.on] || name(c.on).toLowerCase()}`;
   }
-  function drawChecks() {
+  function drawChecks() {   // the list of checks, and each row's note
     const list = $("#tbChecks"), all = C.checks(theme, mode).sort((a, b) => a.ok - b.ok);
     list.replaceChildren();
     for (const c of all) {
@@ -223,7 +223,7 @@
     drawChecks();
     try { localStorage.setItem(DRAFT, C.fileText({ ...theme, name: theme.name || "My theme" })); } catch (e) { /* (a browser that keeps nothing) */ }
   }
-  function say(text, bad) {
+  function say(text, bad) {   // a line under Save it and Open one
     const note = $("#tbNote");
     note.textContent = text;
     note.classList.toggle("bad", !!bad);
@@ -244,21 +244,21 @@
       sel.append(og);
     }
   }
-  function start(next, said) {
+  function start(next, said) {   // a new theme to change, after keeping the old for Undo
     if (theme) before();
     theme = next;
     editing = false;
     render(true);
     if (said) say(said);
   }
-  function fromPreset() {
+  function fromPreset() {   // Start from it: one of Hoard's themes
     const id = $("#tbPreset").value, t = C.preset(id);
     t.name = ("My " + t.name).slice(0, R.lengths.name);
     start(t, `Started from ${R.themes.find(x => x.id === id).name}.${past.length ? " Undo brings back what you had." : ""}`);
   }
-  function make(surprise) {
+  function make(surprise) {   // Make it, or Surprise me
     if (surprise) {
-      const r = (a, b) => a + Math.random() * (b - a), hue = r(0, 360);
+      const r = (a, b) => a + Math.random() * (b - a), hue = r(0, 360);   // a random number between a and b
       $("#tbGenAccent").value = C.fromHsl(hue, r(60, 95), r(50, 64)).toLowerCase();
       $("#tbGenTint").value = C.fromHsl(Math.random() < .5 ? hue + r(150, 210) : hue + r(-30, 30), r(15, 45), r(20, 45)).toLowerCase();
       $("#tbGenDepth").value = String(Math.round(r(20, 90)));
@@ -276,7 +276,7 @@
     try { C.read(text); } catch (e) { say(e.message, true); return null; }
     return text;
   }
-  function save() {
+  function save() {   // Save theme file
     const text = fileOrSay();
     if (!text) return;
     const a = document.createElement("a");
@@ -289,17 +289,17 @@
     say(`Saved ${a.download}. Import it in Hoard: Settings › Appearance › Import a theme...` +
         (n ? ` Hoard will say ${n === 1 ? "one check doesn't" : n + " checks don't"} pass.` : ""));
   }
-  async function copy(text, said) {
+  async function copy(text, said) {   // copy text, saying so
     try { await navigator.clipboard.writeText(text); say(said); }
     catch (e) { say("Your browser didn't let the page copy. Save the theme file instead.", true); }
   }
-  function open(text, from) {
+  function open(text, from) {   // open a theme file's text
     try {
       const { theme: t, unknown } = C.read(text);
       start(t, `Opened ${from}.` + (unknown.length ? ` Left out what Hoard doesn't know: ${unknown.join(", ")}.` : ""));
     } catch (e) { say(e instanceof C.ThemeError ? e.message : "That isn't a theme file.", true); }
   }
-  async function openFile(file) {
+  async function openFile(file) {   // open a theme file chosen or dropped
     if (!file) return;
     if (file.size > R.max_file) { say("That's too large to be a theme. A theme file is a few kilobytes.", true); return; }
     try { open(await file.text(), `“${file.name}”`); } catch (e) { say("That file couldn't be read.", true); }

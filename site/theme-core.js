@@ -17,8 +17,8 @@
     const h = value.trim().slice(1);
     return "#" + (h.length === 6 ? h : h.split("").map(c => c + c).join("")).toUpperCase();
   }
-  const rgb = h => { const n = parseInt(h.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
-  const toHex = c => "#" + c.map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, "0")).join("").toUpperCase();
+  const rgb = h => { const n = parseInt(h.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };   // a colour's red, green and blue
+  const toHex = c => "#" + c.map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, "0")).join("").toUpperCase();   // red, green and blue as #RRGGBB
   // A colour's hue (0 to 360), saturation and lightness (0 to 100).
   function hsl(h) {
     const [r, g, b] = rgb(h).map(v => v / 255), max = Math.max(r, g, b), min = Math.min(r, g, b), l = (max + min) / 2;
@@ -30,11 +30,11 @@
   // A colour from its hue, saturation and lightness.
   function fromHsl(hue, s, l) {
     hue = ((hue % 360) + 360) % 360; s = Math.max(0, Math.min(100, s)) / 100; l = Math.max(0, Math.min(100, l)) / 100;
-    const k = n => (n + hue / 30) % 12, a = s * Math.min(l, 1 - l);
-    const f = n => l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1));
+    const k = n => (n + hue / 30) % 12, a = s * Math.min(l, 1 - l);   // (the CSS spec's HSL to RGB)
+    const f = n => l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1));   // (one channel of it)
     return toHex([f(0) * 255, f(8) * 255, f(4) * 255]);
   }
-  function luminance(h) {
+  function luminance(h) {   // how bright a colour looks: WCAG's relative luminance
     const c = rgb(h).map(v => v / 255).map(v => v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
     return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
   }
@@ -45,9 +45,9 @@
   }
   // How far apart two colours look (CIE76), as hoard/themes.py's distance: under about 20, easily taken for each other.
   function distance(a, b) {
-    const lab = h => {
+    const lab = h => {   // a colour in CIELAB
       const [r, g, bl] = rgb(h).map(v => v / 255).map(v => v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
-      const f = t => t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116;
+      const f = t => t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116;   // (CIELAB's cube root, with its linear part near black)
       const x = f((r * .4124 + g * .3576 + bl * .1805) / .95047), y = f(r * .2126 + g * .7152 + bl * .0722),
         z = f((r * .0193 + g * .1192 + bl * .9505) / 1.08883);
       return [116 * y - 16, 500 * (x - y), 200 * (y - z)];
@@ -92,7 +92,7 @@
 
   // ---- reading and writing a theme file: hoard/themes.py's read and file_text
   class ThemeError extends Error {}
-  function words(value, length, what, needed) {
+  function words(value, length, what, needed) {   // a line of text from a file: one line, shown, cut to length
     if ((value === undefined || value === null) && !needed) return "";
     if (typeof value !== "string") throw new ThemeError(`The theme's ${what} needs to be text.`);
     const text = Array.from(value.replace(/\s+/g, " ").replace(UNPRINTABLE, "").replace(/ +/g, " ").trim())
@@ -100,13 +100,13 @@
     if (needed && !text) throw new ThemeError(`The theme needs a ${what}.`);
     return text;
   }
-  function percent(value, what) {
+  function percent(value, what) {   // a percentage from a file, as "30%"
     if (typeof value === "number" && Number.isInteger(value)) value = String(value);
     const m = typeof value === "string" ? PERCENT.exec(value.trim()) : null;
     if (!m || +m[1] > 100) throw new ThemeError(`${what} needs to be a percentage from 0 to 100.`);
     return `${+m[1]}%`;
   }
-  function modeColours(given, mode, unknown) {
+  function modeColours(given, mode, unknown) {   // one mode's colours from a file, checked, over Hoard's own for what it leaves out
     const name = mode === "dark" ? "Dark" : "Light";
     if (!given || typeof given !== "object" || Array.isArray(given)) throw new ThemeError(`The theme needs its ${name.toLowerCase()} colours.`);
     const out = { ...P.base[mode] };
@@ -162,7 +162,7 @@
     let bin = ""; for (const b of bytes) bin += String.fromCharCode(b);
     return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
   }
-  function fromLink(code) {
+  function fromLink(code) {   // a theme from a link's code
     if (typeof code !== "string" || code.length > 8000 || !/^[A-Za-z0-9_-]+$/.test(code)) throw new ThemeError("That link doesn't hold a theme.");
     let short;
     try {
@@ -170,7 +170,7 @@
       short = JSON.parse(new TextDecoder().decode(Uint8Array.from(bin, ch => ch.charCodeAt(0))));
     } catch (e) { throw new ThemeError("That link doesn't hold a theme."); }
     if (!short || typeof short !== "object") throw new ThemeError("That link doesn't hold a theme.");
-    const mode = m => Object.fromEntries(Object.entries(short[m] || {}).map(([k, v]) => [k, typeof v === "string" && /^[0-9a-fA-F]{3,6}$/.test(v) ? "#" + v : v]));
+    const mode = m => Object.fromEntries(Object.entries(short[m] || {}).map(([k, v]) => [k, typeof v === "string" && /^[0-9a-fA-F]{3,6}$/.test(v) ? "#" + v : v]));   // a mode's colours from the link, with their #
     return read({ format: P.format, version: 1, name: short.n, mood: short.m, author: short.a, shapes: short.s ? "cut" : "rounded",
                   dark: mode("d"), light: mode("l") }).theme;
   }
@@ -254,7 +254,7 @@
   // The other mode made from one (light from dark, or dark from light): the same hues, lightness turned round.
   function flip(theme, from) {
     const to = from === "dark" ? "light" : "dark", c = theme[from], out = { ...theme[to] };
-    const turn = (k, lo, hi) => { const [h, s, l] = hsl(c[k]); out[k] = fromHsl(h, s * .8, Math.max(lo, Math.min(hi, 100 - l))); };
+    const turn = (k, lo, hi) => { const [h, s, l] = hsl(c[k]); out[k] = fromHsl(h, s * .8, Math.max(lo, Math.min(hi, 100 - l))); };   // one colour turned round to the other mode, kept within a range
     if (to === "light") { turn("cave", 88, 96); turn("ledge", 95, 100); turn("stone", 84, 92); turn("seam", 74, 86); turn("bone", 6, 18); turn("dust", 30, 42); }
     else { turn("cave", 4, 14); turn("ledge", 8, 18); turn("stone", 12, 22); turn("seam", 20, 32); turn("bone", 88, 97); turn("dust", 62, 74); }
     const [gh, gs] = hsl(c.gold);
