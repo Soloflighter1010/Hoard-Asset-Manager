@@ -1966,9 +1966,14 @@ async function changePlace(id) {
              ...(plan.how === "move-later" && plan.files ? [{ type: "text", tone: "hint", text: tr("{0} files, {1}.", plan.files.toLocaleString(), sizeText(plan.bytes)) }] : []),
              ...(plan.how === "move-now" && plan.files ? [{ type: "check", id: "placeMove", checked: true,
                label: tr("Move what's in it now too ({0} files, {1})", plan.files.toLocaleString(), sizeText(plan.bytes)) }] : []),
+             // (things in the old folder Hoard didn't make: named, and moved only when that's ticked too)
+             ...(plan.how === "move-now" && plan.files && plan.extra_count ? [
+               { type: "text", tone: "warn", text: tr("Hoard didn't make these, so they stay where they are unless you tick the box below: {0}",
+                 plan.extras.join(", ") + (plan.extra_count > plan.extras.length ? " " + tr("and {0} more", (plan.extra_count - plan.extras.length).toLocaleString()) : "")) },
+               { type: "check", id: "placeExtras", checked: false, label: tr("Move these too") }] : []),
              ...(plan.warning ? [{ type: "text", tone: "warn", text: tr(plan.warning) }] : [])] });
   if (!res2.ok) return;
-  const done = await apiPost("/api/folders/change", { ...body, confirm: true, move: !!res2.fields.placeMove });
+  const done = await apiPost("/api/folders/change", { ...body, confirm: true, move: !!res2.fields.placeMove, move_extras: !!res2.fields.placeMove && !!res2.fields.placeExtras });
   if (!done.ok) { toast(done.data.error || tr("That folder can't be used.")); return; }
   toast(done.data.restart ? tr("Quit Hoard and open it again to move it.")
     : done.data.moving ? tr("Done. Hoard is moving what was in the old folder (see Tasks).") : tr("Done. Hoard uses the new folder now."));
@@ -4669,7 +4674,7 @@ async function pjShowChanges(body) {
     ...(c.conflicts.length ? [{ type: "text", tone: "warn", text: tr("Not every package's needs can be met at once:") },
       { type: "list", cls: "pj-picklist", items: c.conflicts.map(x => ({ name: x.name + (x.with.length ? " ← " + x.with.filter(Boolean).join(", ") : "") })) },
       ...(c.conflicts.some(x => x.unlocked.length) ? [{ type: "text", tone: "hint", text: tr("A package the project had of its own, with the same name, is replaced.") }] : [])] : []),
-    ...(c.legacy.length ? [{ type: "text", text: tr("Old files these packages replace, which will be deleted:") },
+    ...(c.legacy.length ? [{ type: "text", text: tr("Old files these packages replace, which will be moved to your backups folder:") },
       { type: "list", cls: "pj-picklist", items: c.legacy.map(x => ({ name: x })) }] : [])] });
   if (!res.ok) return false;
   return pjRun("/api/vpm/apply", body);
