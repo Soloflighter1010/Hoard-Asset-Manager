@@ -1704,6 +1704,11 @@ body.less-motion .tour-try::before { animation: none; }
     <label><input type="radio" name="setMode" id="setModeDark" value="dark"> Dark</label>
   </div>
   <div id="themeChoices"></div>
+  <div class="field theme-own"><button class="ghost sm" id="themeImport">Import a theme...</button>
+    <button class="ghost sm" id="themeExport">Save this theme as a file</button>
+    <button class="ghost sm" id="themeRemove" hidden>Remove this theme</button>
+    <input type="file" id="themeFile" accept=".hoardtheme,.json,application/json" hidden></div>
+  <p class="hint" id="themeNote">Make a theme of your own in the <a href="https://hoard.furryup.link/theme-builder.html" target="_blank" rel="noopener noreferrer">theme builder</a> on Hoard's website, then import the file it saves. A theme is only colours: it can't run anything or load anything from the internet.</p>
   <label class="check"><input type="checkbox" id="setSeasonal"> Seasonal Secrets: while Hoard is in the background, the seasons' themes gather things round its edges: blossoms in spring, sand in summer, leaves in the fall, cobwebs at Halloween, and snow in winter</label>
   <p class="hint">Style</p>
   <div id="styleChoices" class="style-choices" role="radiogroup" aria-label="Style"></div>

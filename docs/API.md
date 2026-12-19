@@ -39,7 +39,7 @@ are JSON objects with an `error` string. See the handler for action-specific fie
 | POST | `/api/edit-copy` | key | yes | `key: string`, `local: boolean`, `open: boolean` | object |
 | POST | `/api/enter` | entry | no | `token: string` | object |
 | GET | `/api/folders` | key | no | — | object |
-| POST | `/api/folders/change` | key | yes | `id: string`, `path: string`, `default: boolean`, `confirm: boolean`, `move: boolean` | object |
+| POST | `/api/folders/change` | key | yes | `id: string`, `path: string`, `default: boolean`, `confirm: boolean`, `move: boolean`, `move_extras: boolean` | object |
 | POST | `/api/folders/open` | key | yes | `id: string` | object |
 | POST | `/api/force-stop` | key | yes | `lane: any` | object |
 | POST | `/api/hidden/forget` | key | yes | `confirm: boolean`, `current: any`, `keys: array`, `kind: any`, `on: any`, `phrase: string`, `pin: string` | object |
@@ -113,6 +113,9 @@ are JSON objects with an `error` string. See the handler for action-specific fie
 | POST | `/api/tasks/background` | key | yes | `id: string`, `action: string` | object |
 | POST | `/api/tasks/clear` | key | yes | — | object |
 | POST | `/api/tasks/pictures` | key | yes | `done: number`, `total: number` | object |
+| POST | `/api/themes/export` | key | yes | `id: string` | object |
+| POST | `/api/themes/import` | key | yes | `text: string` | object |
+| POST | `/api/themes/remove` | key | yes | `id: string` | object |
 | POST | `/api/unity-picture` | key | yes | `png: string`, `thumb: string` | object |
 | POST | `/api/unlock` | key | yes | `confirm: boolean`, `current: any`, `keys: array`, `kind: any`, `on: any`, `phrase: string`, `pin: string` | object |
 | POST | `/api/unlock/touch` | key | yes | `used: boolean` | object |

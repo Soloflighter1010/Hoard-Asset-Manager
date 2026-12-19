@@ -156,6 +156,17 @@ the field. The title bar says **Saved**.
 
     In a theme whose accent is close to a store's colour, that store's colour shifts a little, so the two aren't
     mistaken for each other. **Store colours** (below) still apply in every theme.
+  - **Your own themes** (6.0.0 beta 3): make one in the
+    [theme builder](https://hoard.furryup.link/theme-builder.html) on Hoard's website, press **Save theme file**
+    there, then press **Import a theme...** under the theme cards and choose the file. It's added to a **Yours** tab
+    and chosen. Importing a theme with the same name as one of yours updates it, so you can go back to the builder,
+    change it and import it again. Hoard keeps up to 40 of your own.
+    - **Save this theme as a file** saves the chosen theme (yours, or one of Hoard's to start from) in Documents ›
+      Hoard themes. Open it in the theme builder with **Open a theme file**, or share it.
+    - **Remove this theme** takes one of yours out of Settings; Hoard's own theme takes its place.
+    - A theme file holds only a name, a line about it and colours. Hoard checks every value before it keeps one,
+      so a theme can't run anything or load anything from the internet. If some of its colours may be hard to read
+      on others, Hoard still imports it and says so; the theme builder shows which.
   - **Seasonal Secrets** (5.2.0 beta 2): with one of the seasons' themes, while Hoard is in the background its page
     slowly gathers things round its edges: blossoms and petals (Spring), the sun's warmth and sand (Summer), fallen
     leaves (Fall), dust and cobwebs (Spooky, in October) or snow and ice (Winter). Move the mouse about to
@@ -303,7 +314,8 @@ and keep it valid JSON.
 | `display.glow` | `true` | The coloured glow behind the page (**Accessibility** in Settings) |
 | `display.seasonal` | `true` | Seasonal Secrets, in the seasons' themes (**Appearance** in Settings) |
 | `display.colours` | `"standard"` | Store colours: `"standard"`, `"colourblind"` or `"custom"` (**Store colours** in Settings) |
-| `display.theme` | `"hoard"` | The theme: `hoard`, `dragonfire`, `frost`, `geode`, `moss`, `synthwave`, `neon`, `redline`, `sakura`, `midnight`, `contrast`, `spring`, `summer`, `spooky` (Fall Hoard, and Spooky Hoard in October) or `winter` (**Appearance** in Settings) |
+| `display.theme` | `"hoard"` | The theme: `hoard`, `dragonfire`, `frost`, `geode`, `moss`, `synthwave`, `neon`, `redline`, `sakura`, `midnight`, `contrast`, `spring`, `summer`, `spooky` (Fall Hoard, and Spooky Hoard in October) or `winter`, or one of your own (`my-` and its name) (**Appearance** in Settings) |
+| `display.my_themes` | `{}` | Your own themes, by id: each a theme file's name, line and colours, checked again as it's read (**Import a theme...** in Settings) |
 | `display.mode` | `"system"` | `"system"` (match your computer), `"light"` or `"dark"` (**Appearance** in Settings) |
 | `display.style` | `"standard"` | The style: `"standard"`, `"treasure"` or `"workbench"` (**Appearance** in Settings) |
 | `display.language` | `"system"` | `"system"` (match your computer), `"en"`, `"ja"` or `"ko"` (**Appearance** in Settings) |
