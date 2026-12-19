@@ -222,7 +222,7 @@ class AccessKey(IsolatedTestCase):
         self.addCleanup(self.srv.cfg.update, check_for_updates=bool(self.srv.cfg.get("check_for_updates")))
         self.srv.cfg["check_for_updates"] = True   # (not whatever another test's settings left in the shared folder)
         page, refused = self.open(self.srv.entry_url())
-        page.set_viewport_size({"width": 1800, "height": 900})   # (room for Hoard's links in the bar)
+        page.set_viewport_size({"width": 1900, "height": 900})   # (room for Hoard's links in the bar, beside the mascot)
         page.locator("#updateNote", has_text="Update to 99.0.0").wait_for()
         page.click("#updateNote")
         page.get_by_text("Hoard 99.0.0 is available").wait_for()
