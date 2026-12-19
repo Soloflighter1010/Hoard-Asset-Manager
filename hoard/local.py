@@ -661,6 +661,7 @@ def _differs(old: dict, new: dict) -> bool:
     """Whether a folder read again holds other files than its record says: one added, one gone, one another size, or
     one changed since (when the record knows when it last changed: records from before 6.0.0 beta 3 don't)."""
     def by_path(files):
+        """A record's file list by each file's path."""
         return {f.get("path"): f for f in (files or {}).values() if isinstance(f, dict)}
     a, b = by_path(old), by_path(new)
     if a.keys() != b.keys():
