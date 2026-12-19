@@ -1679,13 +1679,22 @@ viewListen("library", document, "drop", e => {
   const files = [...e.dataTransfer.files];
   // a set's or wishlist's file comes in as one (issue #417); with saved pages among the rest, they're imported (and
   // anything beside them left alone, as it always was). Files with none are your own (issue #456): offered to Local,
-  // and a folder of them is added with Add your own.
+  // and a folder with no saved pages in it is linked into Local where it is (shared.js's dropFoldersToLocal), with
+  // any files dropped beside it offered after.
   const folders = entries.some(x => x.isDirectory);
   (folders ? filesIn(entries) : Promise.resolve(files)).then(async found => {
     const pages = found.some(f => PAGE_FILE.test(f.name));
-    const rest = await importSetFiles(found, folders && !pages ? tr("To add a folder of your own, choose Add your own in Local, then pick the folder.") : "");
+    if (folders && !pages) {
+      const dirs = new Set(entries.filter(x => x.isDirectory).map(x => x.name));
+      await dropFoldersToLocal([...dirs]);
+      const loose = files.filter(f => !dirs.has(f.name));
+      const rest = loose.length ? await importSetFiles(loose, "") : [];
+      if (rest.length) dropToLocal(rest);
+      return;
+    }
+    const rest = await importSetFiles(found, "");
     if (pages || !found.length) importPages(rest, null);
-    else if (!folders) dropToLocal(rest);
+    else dropToLocal(rest);
   });
 });
 viewListen("library", $("#filtersToggle"), "click", e => {
