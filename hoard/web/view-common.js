@@ -196,6 +196,7 @@ function wireApp() {
   $("#manifestBtn").addEventListener("click", () => openManifest());
   wireSupportReport();
   wireBackup();
+  wireThemes();   // (your own themes: Settings, Appearance)
   wireLocal();
   wireInside();
   wireSettingsFrame();   // (before Settings is a window: its parts and Find a setting are drawn into it)

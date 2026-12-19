@@ -109,6 +109,9 @@ def run(service, path, assets_by_key):
         changes = service.changes(project, {"upgrade_all": True})
         if any(c.packages or c.unity or c.unlocked for c in changes.conflicts.values()):
             raise ProjectsError("Automatic package updates need review: package conflicts were found.")
+        if changes.legacy_files or changes.legacy_folders:
+            raise ProjectsError("Automatic package updates need review: an update would delete old files or folders in "
+                                "this project.")
         if not changes.empty() and preference(path) in ("packages", "both"):
             if project.unity_running():
                 listing.note(path, auto_checked=0)

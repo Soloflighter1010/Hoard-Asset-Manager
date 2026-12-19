@@ -171,8 +171,8 @@ what it found. From there:
   folder, or your backups folder).
 
 Every change to packages is shown before it's made: what's installed, what's removed and why, and anything old the
-new packages replace. It's made as a task (see [Projects' tasks](#projects-tasks)); **Stop** puts everything back as
-it was. If Unity has the project open,
+new packages replace (moved to `Replaced by packages` in your backups folder, never deleted). It's made as a task
+(see [Projects' tasks](#projects-tasks)); **Stop** puts everything back as it was. If Unity has the project open,
 Hoard says so: close it first, so nothing it has open is replaced under it.
 
 From 5.2, **Logs** says each package's version now and the one it gets (`lilToon 2.4.0 -> 2.4.1`, or **(new)**,
