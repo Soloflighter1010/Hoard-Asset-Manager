@@ -39,7 +39,7 @@ are JSON objects with an `error` string. See the handler for action-specific fie
 | POST | `/api/edit-copy` | key | yes | `key: string`, `local: boolean`, `open: boolean` | object |
 | POST | `/api/enter` | entry | no | `token: string` | object |
 | GET | `/api/folders` | key | no | — | object |
-| POST | `/api/folders/change` | key | yes | `id: string`, `path: string`, `default: boolean`, `confirm: boolean`, `move: boolean` | object |
+| POST | `/api/folders/change` | key | yes | `id: string`, `path: string`, `default: boolean`, `confirm: boolean`, `move: boolean`, `move_extras: boolean` | object |
 | POST | `/api/folders/open` | key | yes | `id: string` | object |
 | POST | `/api/force-stop` | key | yes | `lane: any` | object |
 | POST | `/api/hidden/forget` | key | yes | `confirm: boolean`, `current: any`, `keys: array`, `kind: any`, `on: any`, `phrase: string`, `pin: string` | object |
