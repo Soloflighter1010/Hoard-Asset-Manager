@@ -1,6 +1,7 @@
 // Mix and match (issues #156, #440) in Svelte (HoardUI.mix, ui/MixMatch.svelte): an outfit picked at random from what
 // you own, by each product's type (Hoard's guess, or as you set it): an avatar, then clothing, hair and an accessory
-// that suit it. The page gives it the products and draws their pictures; the picking is here.
+// that suit it. The page gives it the products and draws their pictures; the picking is here. Its slot machine
+// (ui/SlotMachine.svelte) spins reels that land on the same picks, with lights and sounds.
 import { mount, flushSync } from 'svelte';
 import MixMatch from './MixMatch.svelte';
 
@@ -36,6 +37,39 @@ export function roll({ avatars, slots }, { picks = [], held = [], fit = true } =
   }
   return { picks: out, unfit };
 }
+
+/* A reel's strip for a slot machine spin (ui/SlotMachine.svelte): from what it shows now (from) to where it lands
+   (to), with products of its pool at random between them, so the reel runs past things you own. No product is
+   next to itself where the pool has more than one. A missing from or to (a slot with nothing left to pick) is null. */
+export function strip(pool, from, to, length = 16, random = Math.random) {
+  const out = [from ?? null];
+  for (let i = 1; i < length - 1; i++) {
+    const near = [out[i - 1], i === length - 2 ? to : undefined];
+    const choices = pool.length > 1 ? pool.filter(a => !near.includes(a)) : pool;
+    out.push(choices.length ? choices[Math.floor(random() * choices.length)] : null);
+  }
+  out.push(to ?? null);
+  return out;
+}
+
+/* What a slot machine spin won, by the picks it landed on: "jackpot" when every pick (three or more) is by one
+   creator; "three" when three are; "fit" when, with Only what shares a tag with the avatar turned off, everything
+   shares one by luck; "pair" when two are by one creator; "" for none. With the creator it's about (and how many). */
+export function prize(picks, { fit = true } = {}) {
+  const all = picks.map(p => p.item).filter(Boolean), [avatar, ...rest] = all;
+  if (!avatar || !rest.length) return { kind: '' };
+  const by = a => String(a.creator || '').trim(), count = new Map();
+  for (const a of all) if (by(a)) count.set(by(a), (count.get(by(a)) || 0) + 1);
+  const [creator = '', n = 0] = [...count].sort((x, y) => y[1] - x[1])[0] || [];
+  if (n === all.length && n >= 3) return { kind: 'jackpot', creator, count: n };
+  if (n >= 3) return { kind: 'three', creator, count: n };
+  if (!fit && (avatar.tags || []).length && rest.every(a => suits(a, avatar))) return { kind: 'fit' };
+  if (n === 2) return { kind: 'pair', creator, count: n };
+  return { kind: '' };
+}
+
+// The slot machine's sound effects, made as it plays (ui/slotsound.js), and whether they're muted.
+export { sounds, heard, muted, setMuted } from './slotsound.js';
 
 /* Draw Mix and match's picks in box, from pools(items): art(item) is a product's picture (the page's own markup),
    label(slot) a slot's name and tr the page's words. Returns the drawing: again() picks those not kept again, and
