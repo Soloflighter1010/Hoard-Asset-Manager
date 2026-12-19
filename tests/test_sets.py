@@ -1124,10 +1124,10 @@ class Tab(IsolatedTestCase):
             cab = dlg.locator("[data-slotstate]")
             cab.wait_for()
             self.assertEqual(dlg.locator(".mixlist").count(), 0)
-            self.assertEqual(cab.locator(".plate small").all_inner_texts(), ["Avatar", "Clothing", "Hair", "Accessory"])
-            self.assertEqual(cab.locator(".window").count(), 4)
+            self.assertEqual(cab.locator(".sm-plate small").all_inner_texts(), ["Avatar", "Clothing", "Hair", "Accessory"])
+            self.assertEqual(cab.locator(".sm-window").count(), 4)
             self.assertEqual(cab.locator("[data-slotsay]").inner_text(), "Pull the lever, or press Spin.")
-            plates = lambda: cab.locator(".plate b").all_inner_texts()
+            plates = lambda: cab.locator(".sm-plate b").all_inner_texts()
             idle = lambda: page.wait_for_function("() => document.querySelector('[data-slotstate]').dataset.slotstate === 'idle'", timeout=10000)
 
             # Spin: the reels run (a strip of products past the line), stop one after another, and land on the picks
@@ -1135,9 +1135,9 @@ class Tab(IsolatedTestCase):
             cab.locator("[data-slotspin]").click()
             self.assertEqual(cab.get_attribute("data-slotstate"), "spinning")
             self.assertTrue(cab.locator("[data-slotspin]").is_disabled(), "one spin at a time")
-            self.assertGreater(cab.locator(".window").first.locator(".cell").count(), 10, "a strip to run past")
+            self.assertGreater(cab.locator(".sm-window").first.locator(".sm-cell").count(), 10, "a strip to run past")
             idle()
-            self.assertEqual(cab.locator(".window").first.locator(".cell").count(), 3, "back to what's above, on and below the line")
+            self.assertEqual(cab.locator(".sm-window").first.locator(".sm-cell").count(), 3, "back to what's above, on and below the line")
             said = cab.locator("[data-slotsay]").inner_text()
             prize = cab.get_attribute("data-prize")
             self.assertIn(prize, ("", "pair", "three", "jackpot", "fit"))
@@ -1145,12 +1145,12 @@ class Tab(IsolatedTestCase):
                 self.assertRegex(said, r"^(A pair by|Three by|Jackpot! Everything is by) .+[.!]$")
             else:
                 self.assertEqual(said, "Here's your outfit.")
-            self.assertEqual(cab.locator(".count").inner_text(), f"Spins: 1 · Wins: {1 if prize else 0}")
+            self.assertEqual(cab.locator(".sm-count").inner_text(), f"Spins: 1 · Wins: {1 if prize else 0}")
             heard = page.evaluate("() => [...HoardUI.mix.heard]")
             self.assertEqual(heard[0], "lever")
             self.assertEqual(heard.count("stop"), 4, "a clunk as each reel stops")
             self.assertEqual(heard[-1], "win:" + (prize or "none"))
-            self.assertIn(plates()[0], cab.locator(".sr").inner_text(), "what it landed on is said")
+            self.assertIn(plates()[0], cab.locator(".sm-sr").inner_text(), "what it landed on is said")
 
             # Hold: by its button, or key 1 for the first reel; a held reel stays where it is
             cab.locator("[data-slotspin]").focus()
@@ -1180,7 +1180,7 @@ class Tab(IsolatedTestCase):
             cab.locator('[data-slothold="avatar"]').click()
             self.assertEqual(cab.locator('[data-slothold="avatar"]').get_attribute("aria-pressed"), "false")
             cab.locator("[data-slotspin]").click()
-            self.assertEqual(cab.locator(".window").first.locator(".cell").count(), 3, "no strip to run")
+            self.assertEqual(cab.locator(".sm-window").first.locator(".sm-cell").count(), 3, "no strip to run")
             idle()
             page.emulate_media(reduced_motion="no-preference")
 

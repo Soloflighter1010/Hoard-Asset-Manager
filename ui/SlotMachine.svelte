@@ -150,13 +150,13 @@
   const picture = item => String(art(item)).replace(/\sloading="lazy"/g, '');
 </script>
 
-<div class="cab" class:spinning class:won={!spinning && !!win.kind} class:jackpot={!spinning && win.kind === 'jackpot'}
+<div class="sm-cab" class:sm-spinning={spinning} class:sm-won={!spinning && !!win.kind} class:sm-jackpot={!spinning && win.kind === 'jackpot'}
      data-slotstate={spinning ? 'spinning' : 'idle'} data-prize={spinning ? '' : win.kind}
      role="group" aria-label={tr("Slot machine")} use:keys>
-  <div class="bulbs" aria-hidden="true">{#each BULBS as n}<i style="--n:{n}"></i>{/each}</div>
-  <div class="top">
-    <p class="led" data-slotsay>{message}</p>
-    <button type="button" class="mute" data-slotsound aria-pressed={!sound} aria-label={tr("Mute")} title={tr("Mute")}
+  <div class="sm-bulbs" aria-hidden="true">{#each BULBS as n}<i style="--n:{n}"></i>{/each}</div>
+  <div class="sm-top">
+    <p class="sm-led" data-slotsay>{message}</p>
+    <button type="button" class="sm-mute" data-slotsound aria-pressed={!sound} aria-label={tr("Mute")} title={tr("Mute")}
             onclick={toggleSound}>
       <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2"
            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -165,129 +165,129 @@
       </svg>
     </button>
   </div>
-  <div class="body">
-    <div class="reels" style="--reels:{reels.length}">
+  <div class="sm-body">
+    <div class="sm-reels" style="--reels:{reels.length}">
       {#each reels as r, i (r.slot)}
         {@const item = itemOf(shown, r.slot)}
-        <div class="col">
-          <div class="window" class:held={held.includes(r.slot)} class:flash={r.flash}>
-            <div class="strip" bind:this={strips[i]}>
+        <div class="sm-col">
+          <div class="sm-window" class:sm-held={held.includes(r.slot)} class:sm-flash={r.flash}>
+            <div class="sm-strip" bind:this={strips[i]}>
               {#each r.cells as c, j (j)}
-                <div class="cell">{#if c}<span class="art">{@html picture(c)}</span>{:else}<span class="none">?</span>{/if}</div>
+                <div class="sm-cell">{#if c}<span class="sm-art">{@html picture(c)}</span>{:else}<span class="sm-none">?</span>{/if}</div>
               {/each}
             </div>
           </div>
-          <div class="plate"><small>{label(r.slot)}</small>
+          <div class="sm-plate"><small>{label(r.slot)}</small>
             <b translate="no" title={item ? item.name : ""}>{item ? item.name : tr("Nothing to pick")}</b>
             <span translate="no">{item && item.creator || ""}</span></div>
-          <button type="button" class="hold" data-slothold={r.slot} aria-pressed={held.includes(r.slot)}
+          <button type="button" class="sm-hold" data-slothold={r.slot} aria-pressed={held.includes(r.slot)}
                   aria-label={tr("Hold {0}", label(r.slot))} onclick={() => hold(r.slot)}>{tr("Hold")}</button>
         </div>
       {/each}
     </div>
-    <button type="button" class="lever" class:pulled tabindex="-1" aria-label={tr("Pull the lever")} disabled={spinning}
+    <button type="button" class="sm-lever" class:sm-pulled={pulled} tabindex="-1" aria-label={tr("Pull the lever")} disabled={spinning}
             onclick={spin}><i></i><b></b></button>
   </div>
-  <div class="base">
-    <span class="count">{tr("Spins: {0}", spins)} · {tr("Wins: {0}", wins)}</span>
-    <button type="button" class="spin" data-slotspin disabled={spinning} onclick={spin}>{tr("Spin")}</button>
+  <div class="sm-base">
+    <span class="sm-count">{tr("Spins: {0}", spins)} · {tr("Wins: {0}", wins)}</span>
+    <button type="button" class="sm-spin" data-slotspin disabled={spinning} onclick={spin}>{tr("Spin")}</button>
   </div>
-  <div class="bulbs low" aria-hidden="true">{#each BULBS as n}<i style="--n:{n}"></i>{/each}</div>
-  <p class="keys">{tr("Keys 1 to {0} hold a reel.", reels.length)}</p>
-  <p class="sr" aria-live="polite">{said}</p>
+  <div class="sm-bulbs sm-low" aria-hidden="true">{#each BULBS as n}<i style="--n:{n}"></i>{/each}</div>
+  <p class="sm-keys">{tr("Keys 1 to {0} hold a reel.", reels.length)}</p>
+  <p class="sm-sr" aria-live="polite">{said}</p>
 </div>
 
 <style>
   /* A cabinet in the theme's own colours: its ledge for the body, the gold for the lights, the cave behind the reels. */
-  .cab { --cell: 78px; position: relative; margin: 12px 0 10px; padding: 10px 12px 8px; border-radius: 16px;
+  .sm-cab { --cell: 78px; position: relative; margin: 12px 0 10px; padding: 10px 12px 8px; border-radius: 16px;
     background: linear-gradient(180deg, color-mix(in srgb, var(--gold) 16%, var(--ledge)), var(--ledge) 40%, var(--cave));
     box-shadow: inset 0 0 0 1px var(--seam), inset 0 2px 0 color-mix(in srgb, var(--gold) 30%, transparent), 0 8px 24px rgb(0 0 0 / .25); }
-  .bulbs { display: flex; justify-content: space-between; padding: 0 4px; }
-  .bulbs i { width: 8px; height: 8px; border-radius: 50%; background: color-mix(in srgb, var(--gold) 45%, var(--stone));
+  .sm-bulbs { display: flex; justify-content: space-between; padding: 0 4px; }
+  .sm-bulbs i { width: 8px; height: 8px; border-radius: 50%; background: color-mix(in srgb, var(--gold) 45%, var(--stone));
     box-shadow: 0 0 0 1px rgb(0 0 0 / .25); animation: twinkle 2.6s ease-in-out infinite alternate; animation-delay: calc(var(--n) * -.33s); }
-  .bulbs.low { margin-top: 8px; }
-  .bulbs.low i { animation-delay: calc(var(--n) * -.33s - 1.3s); }
-  .spinning .bulbs i { animation: chase .7s linear infinite; animation-delay: calc(var(--n) * .044s); }
-  .spinning .bulbs.low i { animation-delay: calc(.7s - var(--n) * .044s); }
-  .won .bulbs i { animation: flash .32s steps(1) 7; animation-delay: calc(var(--n) % 2 * .16s); background: var(--gold);
+  .sm-bulbs.sm-low { margin-top: 8px; }
+  .sm-bulbs.sm-low i { animation-delay: calc(var(--n) * -.33s - 1.3s); }
+  .sm-spinning .sm-bulbs i { animation: chase .7s linear infinite; animation-delay: calc(var(--n) * .044s); }
+  .sm-spinning .sm-bulbs.sm-low i { animation-delay: calc(.7s - var(--n) * .044s); }
+  .sm-won .sm-bulbs i { animation: flash .32s steps(1) 7; animation-delay: calc(var(--n) % 2 * .16s); background: var(--gold);
     box-shadow: 0 0 10px var(--gold); }
-  .jackpot .bulbs i { animation: party .5s linear 6; animation-delay: calc(var(--n) * -.06s); }
+  .sm-jackpot .sm-bulbs i { animation: party .5s linear 6; animation-delay: calc(var(--n) * -.06s); }
   @keyframes twinkle { from { opacity: .45; } to { opacity: 1; background: var(--gold); box-shadow: 0 0 6px color-mix(in srgb, var(--gold) 60%, transparent); } }
   @keyframes chase { 0%, 30% { background: var(--gold); box-shadow: 0 0 10px var(--gold); } 31%, 100% { opacity: .4; } }
   @keyframes flash { 0% { opacity: 1; } 50% { opacity: .25; } }
   @keyframes party { 0% { background: var(--gold); box-shadow: 0 0 12px var(--gold); }
     33% { background: var(--bone); box-shadow: 0 0 12px var(--bone); } 66% { background: var(--warn, var(--gold)); box-shadow: 0 0 12px var(--warn, var(--gold)); } }
 
-  .top { display: flex; align-items: center; gap: 8px; margin: 8px 0; }
-  /* (p, with .cab before it: the pop-up's own rule for a p in a window would win otherwise) */
-  .cab p.led { flex: 1; min-width: 0; margin: 0; padding: 6px 10px; border-radius: 8px; background: var(--cave); color: var(--gold-text, var(--gold));
+  .sm-top { display: flex; align-items: center; gap: 8px; margin: 8px 0; }
+  /* (p, with .sm-cab before it: the pop-up's own rule for a p in a window would win otherwise) */
+  .sm-cab p.sm-led { flex: 1; min-width: 0; margin: 0; padding: 6px 10px; border-radius: 8px; background: var(--cave); color: var(--gold-text, var(--gold));
     font: 700 13px/1.35 var(--body); text-align: center; box-shadow: inset 0 0 0 1px var(--seam), inset 0 2px 6px rgb(0 0 0 / .35);
     min-height: 1.35em; overflow-wrap: anywhere; }
-  .won p.led { color: var(--gold-ink, var(--cave)); background: var(--gold); box-shadow: 0 0 16px color-mix(in srgb, var(--gold) 55%, transparent); }
-  .mute { flex: none; width: 32px; height: 32px; border: 0; border-radius: 8px; display: grid; place-items: center;
+  .sm-won p.sm-led { color: var(--gold-ink, var(--cave)); background: var(--gold); box-shadow: 0 0 16px color-mix(in srgb, var(--gold) 55%, transparent); }
+  .sm-mute { flex: none; width: 32px; height: 32px; border: 0; border-radius: 8px; display: grid; place-items: center;
     background: var(--stone); color: var(--bone); cursor: pointer; }
-  .mute[aria-pressed="true"] { color: var(--dust); }
+  .sm-mute[aria-pressed="true"] { color: var(--dust); }
 
-  .body { display: flex; gap: 8px; align-items: flex-start; }
-  .reels { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(var(--reels), minmax(0, 1fr)); gap: 6px;
+  .sm-body { display: flex; gap: 8px; align-items: flex-start; }
+  .sm-reels { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(var(--reels), minmax(0, 1fr)); gap: 6px;
     padding: 8px; border-radius: 12px; background: var(--cave); box-shadow: inset 0 0 0 1px var(--seam), inset 0 3px 10px rgb(0 0 0 / .4); }
-  .col { display: flex; flex-direction: column; align-items: stretch; gap: 5px; min-width: 0; }
-  .window { position: relative; height: calc(var(--cell) * 1.5); overflow: hidden; border-radius: 9px; background: var(--stone);
+  .sm-col { display: flex; flex-direction: column; align-items: stretch; gap: 5px; min-width: 0; }
+  .sm-window { position: relative; height: calc(var(--cell) * 1.5); overflow: hidden; border-radius: 9px; background: var(--stone);
     box-shadow: inset 0 0 0 1px var(--seam); transition: box-shadow .2s; }
   /* the curve of the drum: darker above and below the line, and the line itself */
-  .window::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+  .sm-window::after { content: ""; position: absolute; inset: 0; pointer-events: none;
     background: linear-gradient(180deg, rgb(0 0 0 / .55), transparent 28%, transparent 72%, rgb(0 0 0 / .55)); }
-  .window::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 2px; margin-top: -1px; z-index: 1;
+  .sm-window::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 2px; margin-top: -1px; z-index: 1;
     background: color-mix(in srgb, var(--gold) 55%, transparent); pointer-events: none; opacity: .5; }
-  .window.held { box-shadow: inset 0 0 0 2px var(--gold), 0 0 10px color-mix(in srgb, var(--gold) 40%, transparent); }
-  .window.flash { animation: landed .45s ease-out; }
+  .sm-window.sm-held { box-shadow: inset 0 0 0 2px var(--gold), 0 0 10px color-mix(in srgb, var(--gold) 40%, transparent); }
+  .sm-window.sm-flash { animation: landed .45s ease-out; }
   @keyframes landed { from { box-shadow: inset 0 0 0 2px var(--gold), 0 0 18px var(--gold); } }
-  .strip { position: absolute; left: 0; right: 0; top: calc(var(--cell) * -.75); will-change: transform; }
-  .cell { height: var(--cell); display: grid; place-items: center; padding: 5px; box-sizing: border-box; }
-  .art, .none { width: 100%; height: 100%; border-radius: 7px; overflow: hidden; display: grid; place-items: center; background: var(--ledge); }
-  .art :global(img), .art :global(canvas) { width: 100%; height: 100%; object-fit: cover; }
-  .art :global(b) { font: 400 22px var(--display, var(--body)); color: var(--bone); }
-  .none { color: var(--dust); font: 700 24px var(--body); }
+  .sm-strip { position: absolute; left: 0; right: 0; top: calc(var(--cell) * -.75); will-change: transform; }
+  .sm-cell { height: var(--cell); display: grid; place-items: center; padding: 5px; box-sizing: border-box; }
+  .sm-art, .sm-none { width: 100%; height: 100%; border-radius: 7px; overflow: hidden; display: grid; place-items: center; background: var(--ledge); }
+  .sm-art :global(img), .sm-art :global(canvas) { width: 100%; height: 100%; object-fit: cover; }
+  .sm-art :global(b) { font: 400 22px var(--display, var(--body)); color: var(--bone); }
+  .sm-none { color: var(--dust); font: 700 24px var(--body); }
 
-  .plate { display: flex; flex-direction: column; gap: 1px; min-height: 52px; text-align: center; font-size: 12px; line-height: 1.25; }
-  .plate small { color: var(--dust); font-size: 11px; font-weight: 700; }
-  .plate b { display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
-  .plate span { color: var(--dust); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .hold { height: 28px; border: 0; border-radius: 7px; font: 700 12px var(--body); letter-spacing: .04em; cursor: pointer;
+  .sm-plate { display: flex; flex-direction: column; gap: 1px; min-height: 52px; text-align: center; font-size: 12px; line-height: 1.25; }
+  .sm-plate small { color: var(--dust); font-size: 11px; font-weight: 700; }
+  .sm-plate b { display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+  .sm-plate span { color: var(--dust); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sm-hold { height: 28px; border: 0; border-radius: 7px; font: 700 12px var(--body); letter-spacing: .04em; cursor: pointer;
     color: var(--bone); background: var(--stone); box-shadow: inset 0 -2px 0 rgb(0 0 0 / .3); }
-  .hold[aria-pressed="true"] { color: var(--gold-ink, var(--cave)); background: var(--gold); box-shadow: 0 0 10px color-mix(in srgb, var(--gold) 50%, transparent); }
+  .sm-hold[aria-pressed="true"] { color: var(--gold-ink, var(--cave)); background: var(--gold); box-shadow: 0 0 10px color-mix(in srgb, var(--gold) 50%, transparent); }
 
   /* the lever: a stick with a ball on it, pulled down when it spins */
-  .lever { position: relative; flex: none; width: 26px; height: calc(var(--cell) * 1.5 + 16px); padding: 0; border: 0; background: none; cursor: pointer; }
-  .lever i { position: absolute; left: 10px; bottom: 6px; width: 6px; height: 72%; border-radius: 3px; transform-origin: 50% 100%;
+  .sm-lever { position: relative; flex: none; width: 26px; height: calc(var(--cell) * 1.5 + 16px); padding: 0; border: 0; background: none; cursor: pointer; }
+  .sm-lever i { position: absolute; left: 10px; bottom: 6px; width: 6px; height: 72%; border-radius: 3px; transform-origin: 50% 100%;
     background: linear-gradient(90deg, var(--dust), var(--bone), var(--dust)); transition: transform .18s ease-in; }
-  .lever b { position: absolute; left: 3px; width: 20px; height: 20px; border-radius: 50%; bottom: calc(72% + 2px);
+  .sm-lever b { position: absolute; left: 3px; width: 20px; height: 20px; border-radius: 50%; bottom: calc(72% + 2px);
     background: radial-gradient(circle at 35% 35%, color-mix(in srgb, var(--warn, var(--gold)) 50%, white), var(--warn, var(--gold)) 60%);
     box-shadow: 0 2px 4px rgb(0 0 0 / .4); transition: bottom .18s ease-in; }
-  .lever::after { content: ""; position: absolute; left: 6px; bottom: 0; width: 14px; height: 10px; border-radius: 4px; background: var(--stone); }
-  .lever.pulled i { transform: scaleY(-.35); transition-timing-function: ease-out; }
-  .lever.pulled b { bottom: calc(72% * -.35 + 10px); }
-  .lever:disabled { cursor: default; opacity: 1; }
+  .sm-lever::after { content: ""; position: absolute; left: 6px; bottom: 0; width: 14px; height: 10px; border-radius: 4px; background: var(--stone); }
+  .sm-lever.sm-pulled i { transform: scaleY(-.35); transition-timing-function: ease-out; }
+  .sm-lever.sm-pulled b { bottom: calc(72% * -.35 + 10px); }
+  .sm-lever:disabled { cursor: default; opacity: 1; }
 
-  .base { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; }
-  .count { color: var(--dust); font-size: 12px; font-variant-numeric: tabular-nums; }
-  .spin { min-width: 120px; height: 40px; padding: 0 22px; border: 0; border-radius: 999px; cursor: pointer;
+  .sm-base { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; }
+  .sm-count { color: var(--dust); font-size: 12px; font-variant-numeric: tabular-nums; }
+  .sm-spin { min-width: 120px; height: 40px; padding: 0 22px; border: 0; border-radius: 999px; cursor: pointer;
     font: 800 15px var(--body); letter-spacing: .08em; text-transform: uppercase; color: var(--gold-ink, var(--cave));
     background: linear-gradient(180deg, color-mix(in srgb, var(--gold) 70%, white), var(--gold));
     box-shadow: 0 3px 0 color-mix(in srgb, var(--gold) 55%, black), 0 0 14px color-mix(in srgb, var(--gold) 35%, transparent); }
-  .spin:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 color-mix(in srgb, var(--gold) 55%, black); }
-  .spin:disabled { opacity: .6; cursor: default; }
-  .cab p.keys { margin: 6px 0 0; color: var(--dust); font-size: 11.5px; text-align: center; }
-  .cab p.sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+  .sm-spin:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 color-mix(in srgb, var(--gold) 55%, black); }
+  .sm-spin:disabled { opacity: .6; cursor: default; }
+  .sm-cab p.sm-keys { margin: 6px 0 0; color: var(--dust); font-size: 11.5px; text-align: center; }
+  .sm-cab p.sm-sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 
   @media (prefers-reduced-motion: reduce) {
-    .bulbs i, .spinning .bulbs i, .won .bulbs i, .jackpot .bulbs i { animation: none; }
-    .won .bulbs i { background: var(--gold); }
-    .window.flash { animation: none; box-shadow: inset 0 0 0 2px var(--gold); }
-    .lever i, .lever b { transition: none; }
+    .sm-bulbs i, .sm-spinning .sm-bulbs i, .sm-won .sm-bulbs i, .sm-jackpot .sm-bulbs i { animation: none; }
+    .sm-won .sm-bulbs i { background: var(--gold); }
+    .sm-window.sm-flash { animation: none; box-shadow: inset 0 0 0 2px var(--gold); }
+    .sm-lever i, .sm-lever b { transition: none; }
   }
-  :global(body.less-motion) .bulbs i { animation: none; }
-  :global(body.less-motion) .won .bulbs i { background: var(--gold); }
-  :global(body.less-motion) .window.flash { animation: none; }
-  :global(body.less-motion) .lever i, :global(body.less-motion) .lever b { transition: none; }
+  :global(body.less-motion) .sm-bulbs i { animation: none; }
+  :global(body.less-motion) .sm-won .sm-bulbs i { background: var(--gold); }
+  :global(body.less-motion) .sm-window.sm-flash { animation: none; }
+  :global(body.less-motion) .sm-lever i, :global(body.less-motion) .sm-lever b { transition: none; }
 </style>
