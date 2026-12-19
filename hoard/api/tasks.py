@@ -48,7 +48,11 @@ def get_api_status(self, path, body, query):
     said = {"job": app.public_job(srv.jobs.state, self._hidden_names()), "stores": srv.lib.snapshot()[1],
             "project_job": app.public_job(srv.project_jobs.state, self._hidden_names()),
             "side_job": app.public_job(srv.side_jobs.state, self._hidden_names()),   # (issue #403)
-            "routine": app.routine_record()["found"]}
+            "routine": app.routine_record()["found"],
+            # background work as the bar's mascot shows it (what, and whether it's running or couldn't finish), and how
+            # many problems Hoard has recorded since it opened (mascot.js reads them when there's a new one)
+            "background": [{k: b.get(k) for k in ("id", "label", "status", "error")} for b in srv.scheduler.snapshot()],
+            "incidents": app.diagnostics.recorded_this_run()}
     if srv.link_waiting():   # (a hoard:// link to open, issue #396: the page takes it from /api/link)
         said["link"] = True
     return self._json(said)

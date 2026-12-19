@@ -1,0 +1,275 @@
+"""Hoard's mascot (hoard/web/mascot.js and mascot.css): the heap's gold box, alive, in the bar as what Hoard is doing.
+A pose for each kind of work, red with a "!" when something went wrong until its list is looked at (with a support
+report to make), a few running about the splash, and all of it still with Reduce motion."""
+import http.client
+import json
+import os
+import tempfile
+import threading
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from tests.isolation import IsolatedTestCase
+
+from hoard import config, diagnostics, safety, server
+
+try:
+    from tests.test_packages import BROWSER
+except ImportError:
+    BROWSER = False
+
+REPO = Path(__file__).resolve().parent.parent
+
+
+class ThePage(IsolatedTestCase):
+    def test_served_with_the_page(self):
+        """Its script and styles are in the one page Hoard serves, its button beside the logo."""
+        page = server.page_source("library.html", {"display": {}})
+        self.assertIn(b"function mascotStatus(st)", page)
+        self.assertIn(b'.hm[data-pose="error"]', page)
+        self.assertIn(b'<button id="mascot" class="mascot" type="button">', page)
+        self.assertLess(page.index(b'class="brand"'), page.index(b'id="mascot"'), "beside the logo, after it")
+        self.assertNotIn(b'data-motion="less"', page)
+
+    def test_still_from_the_first_moment_with_reduce_motion(self):
+        """Reduce motion is on the page before its settings are read, so none run about the splash even briefly."""
+        self.assertIn(b'data-motion="less"', server.page_source("library.html", {"display": {"reduce_motion": True}}))
+
+    def test_every_pose_holds_still(self):
+        """Each moving rule has a still one: Reduce motion (the system's, or Hoard's body.less-motion) stops them all."""
+        css = (REPO / "hoard" / "web" / "mascot.css").read_text("utf-8")
+        self.assertIn("@media (prefers-reduced-motion: reduce) { .hm, .hm * { animation: none !important; } }", css)
+        js = (REPO / "hoard" / "web" / "mascot.js").read_text("utf-8")
+        for pose in json.loads(js.split("const MASCOT_POSES = ")[1].split(";")[0]):
+            if pose != "idle":
+                self.assertIn(f'.hm[data-pose="{pose}"]', css, pose)
+
+
+class WhatItReads(IsolatedTestCase):
+    def setUp(self):
+        super().setUp()
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name) / "downloads"
+        root.mkdir()
+        cfg = {**config.load_config(), "root": str(root), "setup_done": True}
+        self.srv = server.AppServer(("127.0.0.1", 0), cfg, lan=False, config_path=Path(tmp.name) / "config.json")
+        threading.Thread(target=self.srv.serve_forever, daemon=True).start()
+        self.addCleanup(self.srv.server_close)
+        self.addCleanup(self.srv.shutdown)
+
+    def get(self, path):
+        conn = http.client.HTTPConnection("127.0.0.1", self.srv.server_port, timeout=30)
+        conn.request("GET", path, headers={safety.ACCESS_HEADER: self.srv.key})
+        response = conn.getresponse()
+        data = json.loads(response.read().decode("utf-8"))
+        conn.close()
+        self.assertEqual(response.status, 200, path)
+        return data
+
+    def test_status_says_how_many_problems_and_what_runs_in_the_background(self):
+        before = self.get("/api/status")
+        self.assertIsInstance(before["background"], list)
+        self.assertIsInstance(before["incidents"], int)
+        diagnostics.record_note(area="test", message="something broke")
+        self.assertEqual(self.get("/api/status")["incidents"], before["incidents"] + 1)
+
+    def test_the_problems_since_it_opened_sanitized_with_no_traceback(self):
+        secret = str(Path.home() / "My Private Folder" / "avatar.unitypackage")
+        try:
+            raise OSError(f"couldn't write {secret}")
+        except OSError as e:
+            recorded = diagnostics.record_exception(e, area="job", task="download", store="booth")
+        problems = self.get("/api/diagnostics/problems")["problems"]
+        got = next(p for p in problems if p["id"] == recorded["id"])
+        self.assertEqual((got["task"], got["store"], got["type"]), ("download", "booth", "OSError"))
+        self.assertNotIn("traceback", got)
+        self.assertNotIn(str(Path.home()), got["message"])
+        self.assertIn("couldn't write", got["message"])
+
+    def test_not_the_problems_from_before_it_opened(self):
+        with mock.patch.object(diagnostics, "STARTED", 10 ** 12):   # (as if Hoard opened after every one of them)
+            diagnostics.record_note(area="test", message="an old one")
+            self.assertEqual(self.get("/api/diagnostics/problems")["problems"], [])
+
+
+@unittest.skipUnless(BROWSER, "needs Playwright's Chromium (python -m playwright install chromium)")
+class InTheBar(IsolatedTestCase):
+    @classmethod
+    def setUpClass(cls):
+        import sys
+        sys.path.insert(0, str(REPO / "scripts"))
+        import i18n_strings
+        from playwright.sync_api import sync_playwright
+        cls.tmp = tempfile.TemporaryDirectory()
+        cls.env = mock.patch.dict(os.environ, {"HOARD_DATA_DIR": str(Path(cls.tmp.name) / "data")})
+        cls.env.start()
+        cls.save = mock.patch.object(server, "save_config")
+        cls.save.start()
+        cls.srv = i18n_strings.sample_server(Path(cls.tmp.name) / "library", "en")
+        threading.Thread(target=cls.srv.serve_forever, daemon=True).start()
+        cls.pw = sync_playwright().start()
+        cls.browser = cls.pw.chromium.launch()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.browser.close()
+        cls.pw.stop()
+        cls.srv.shutdown()
+        cls.srv.server_close()
+        cls.save.stop()
+        cls.env.stop()
+        cls.tmp.cleanup()
+
+    def open(self):
+        page = self.browser.new_page(viewport={"width": 1300, "height": 800})
+        page.goto(self.srv.entry_url())
+        page.wait_for_function("() => DATA && DATA.version && document.querySelector('#mascot .hm')")
+        self.addCleanup(page.close)
+        return page
+
+    # Its pose and words once Hoard has said this (a look at /api/status, or several in a row), from nothing running.
+    SAY = """sts => { MASCOT.lanes = [{}, {}, {}]; MASCOT.flashUntil = 0;
+                     for (const st of [].concat(sts)) mascotStatus({ job: {}, project_job: {}, side_job: {}, background: [], incidents: 0, ...st });
+                     const b = document.querySelector('#mascot');
+                     return [b.querySelector('.hm').dataset.pose, b.querySelector('.mascot-said').textContent]; }"""
+
+    def test_a_pose_for_what_hoard_is_doing(self):
+        page = self.open()
+        self.assertEqual(page.evaluate(self.SAY, {})[0], "idle")
+        reading = page.evaluate(self.SAY, {"job": {"running": True, "task": "sync", "sync": True, "message": "Reading BOOTH"}})
+        self.assertEqual(reading, ["reading", "Reading BOOTH"], "and its words, for screen readers")
+        self.assertEqual(page.evaluate(self.SAY, {"job": {"running": True, "task": "download", "sync": True, "message": "1 of 4"}})[0], "downloading")
+        self.assertEqual(page.evaluate(self.SAY, {"side_job": {"running": True, "task": "move", "message": "Moving"}})[0], "working")
+        self.assertEqual(page.evaluate(self.SAY, {"job": {"queue": [{"id": 1}, {"id": 2}]}}),
+                         ["waiting", "2 waiting their turn"])
+        self.assertEqual(page.evaluate(self.SAY, {"background": [{"id": "picture-matching", "label": "Matching pictures", "status": "running"}]})[0], "working")
+        self.assertEqual(page.evaluate(self.SAY, [{"job": {"running": True, "task": "refresh", "message": "Reading", "job_id": 7}},
+                                                  {"job": {"running": False, "task": "refresh", "message": "Library updated", "job_id": 7}}])[0],
+                         "success", "a task that ended well: done, for a moment")
+        self.assertEqual(page.evaluate(self.SAY, [{"job": {"running": True, "task": "refresh", "message": "Reading", "job_id": 8}},
+                                                  {"job": {"running": False, "task": "refresh", "message": "Updated", "job_id": 8, "partial": True}}]),
+                         ["problems", "Finished, with problems"])
+
+    def test_red_until_its_list_is_looked_at_then_a_support_report(self):
+        page = self.open()
+        pose = page.evaluate(self.SAY, [{"job": {"running": True, "task": "download", "message": "Downloading", "job_id": 9}},
+                                        {"job": {"running": False, "task": "download", "job_id": 9, "job_label": "Download",
+                                                 "message": "Couldn't finish", "error": "BOOTH didn't answer"}}])
+        self.assertEqual(pose[0], "error")
+        self.assertTrue(page.evaluate("() => document.querySelector('#mascot').classList.contains('wrong')"))
+        fill = "() => getComputedStyle(document.querySelector('#mascot .hm-fill')).animationName"
+        self.assertEqual(page.evaluate(fill), "hm-red", "it blinks")
+        page.focus("#mascot")
+        page.keyboard.press("Enter")   # (from the keyboard as well as a click)
+        log = page.locator("#mascotLog")
+        log.get_by_text("Download: BOOTH didn't answer").wait_for()
+        self.assertTrue(page.evaluate("() => document.querySelector('#mascotLog').open"))
+        self.assertNotEqual(page.evaluate(self.SAY, {})[0], "error", "looked at: it stops")
+        log.get_by_role("button", name="Create a support report").click()
+        page.locator("#supportDialog").wait_for()
+        self.assertTrue(page.evaluate("() => document.querySelector('#supportDialog').open"))
+        self.assertEqual(page.evaluate("() => SUPPORT_CONTEXT"), {"source": "mascot", "store": "", "error": "Download: BOOTH didn't answer"})
+
+    def test_still_with_reduce_motion_and_red_stays_red(self):
+        page = self.open()
+        anim = "() => getComputedStyle(document.querySelector('#mascot .hm-all')).animationName"
+        page.evaluate(self.SAY, {})
+        self.assertEqual(page.evaluate(anim), "hm-bob")
+        page.evaluate("() => document.body.classList.add('less-motion')")
+        self.assertEqual(page.evaluate(anim), "none")
+        page.evaluate("() => mascotWrong('A task couldn\\'t finish', 'Something')")
+        page.evaluate(self.SAY, {})
+        colour = page.evaluate("() => getComputedStyle(document.querySelector('#mascot .hm-fill')).fill")
+        self.assertEqual(colour, "rgb(229, 72, 77)", "red, still")
+        page.evaluate("() => document.body.classList.remove('less-motion')")
+
+    def test_yellow_in_a_light_theme_never_bronze(self):
+        """A light theme's gold is darker (for text): the mascot keeps the logo's yellow, with its dark outline."""
+        page = self.open()
+        fill = "() => getComputedStyle(document.querySelector('#mascot .hm-fill')).fill"
+        page.evaluate(self.SAY, {})
+        page.evaluate("""() => { document.getElementById('theme').textContent += ':root { color-scheme: light; --gold: #B07A00; --cave: #EEECE8; }';
+                                mascotPaint(); }""")
+        self.assertEqual(page.evaluate(fill), "rgb(245, 189, 42)")
+        self.assertEqual(page.evaluate("() => getComputedStyle(document.querySelector('#mascot .hm-line')).stroke"), "rgb(33, 28, 24)")
+
+    def test_the_cat_comes_by_when_nothing_runs(self):
+        page = self.open()
+        cat = "() => getComputedStyle(document.querySelector('#mascot .hm-cat')).display"
+        page.evaluate(self.SAY, {})
+        self.assertEqual(page.evaluate(cat), "none", "not to begin with")
+        page.evaluate("() => mascotCat(true, true)")
+        self.assertNotEqual(page.evaluate(cat), "none")
+        self.assertEqual(page.evaluate("() => getComputedStyle(document.querySelector('#mascot .hm-cat-tail')).animationName"), "hm-cat-tail")
+        page.evaluate(self.SAY, {"job": {"running": True, "task": "download", "message": "Downloading"}})
+        self.assertEqual(page.evaluate(cat), "none", "not while Hoard is busy")
+        page.evaluate(self.SAY, {})
+        page.evaluate("() => document.body.classList.add('less-motion')")
+        self.assertNotEqual(page.evaluate(cat), "none", "with Reduce motion it's there all the same")
+        self.assertEqual(page.evaluate("() => getComputedStyle(document.querySelector('#mascot .hm-cat-tail')).animationName"), "none", "and still")
+        page.evaluate("() => document.body.classList.remove('less-motion')")
+
+    def test_it_opens_its_lid_for_files_dragged_over_hoard(self):
+        page = self.open()
+        page.evaluate(self.SAY, {})
+        page.evaluate("""() => { const dt = new DataTransfer(); dt.items.add(new File(['x'], 'a.zip'));
+                                document.body.dispatchEvent(new DragEvent('dragover', { dataTransfer: dt, bubbles: true })); }""")
+        self.assertEqual(page.evaluate("() => document.querySelector('#mascot .hm').dataset.pose"), "catch")
+        page.wait_for_function("() => document.querySelector('#mascot .hm').dataset.pose === 'idle'", timeout=3000)
+
+    def test_it_dozes_off_and_wakes(self):
+        page = self.open()
+        self.assertEqual(page.evaluate("() => { MASCOT.lastActive = 0; return (" + self.SAY + ")({}); }")[0], "sleep")
+        page.mouse.move(200, 300)
+        page.mouse.move(220, 310)
+        self.assertEqual(page.evaluate("() => document.querySelector('#mascot .hm').dataset.pose"), "idle")
+
+    def test_a_hat_for_the_season(self):
+        page = self.open()
+        hat = """d => { const svg = document.querySelector('#mascot .hm'); mascotHat(svg, new Date(d));
+                        return [svg.dataset.hat || '', getComputedStyle(svg.querySelector('.hm-hat-santa')).display,
+                                getComputedStyle(svg.querySelector('.hm-hat-pumpkin')).display]; }"""
+        self.assertEqual(page.evaluate(hat, "2026-12-19T12:00:00"), ["santa", "inline", "none"])
+        self.assertEqual(page.evaluate(hat, "2026-10-31T12:00:00"), ["pumpkin", "none", "inline"])
+        self.assertEqual(page.evaluate(hat, "2026-06-01T12:00:00"), ["", "none", "none"])
+
+    def test_petted_when_nothing_runs_tasks_when_something_does(self):
+        page = self.open()
+        page.evaluate(self.SAY, {})
+        page.click("#mascot")
+        self.assertEqual(page.evaluate("() => document.querySelector('#mascot .hm').dataset.pet"), "on")
+        self.assertTrue(page.locator("#tasksWin").is_hidden(), "a pet, not Tasks")
+        page.evaluate(self.SAY, {"job": {"running": True, "task": "download", "message": "Downloading"}})
+        page.evaluate("() => document.querySelector('#mascot').click()")
+        self.assertTrue(page.locator("#tasksWin").is_visible(), "busy: what it's doing, in Tasks")
+
+    def test_a_hop_at_a_milestone_not_for_what_was_already_there(self):
+        page = self.open()
+        said = """n => { const real = DATA.items; DATA.items = Array(n).fill(real[0]); mascotMilestones(); DATA.items = real;
+                         return [mascotNow().pose, mascotNow().said]; }"""
+        # (one go, so the page's own repaint can't take the first look with the sample's few products in between)
+        first = """n => { localStorage.removeItem('hoard-mascot-milestones'); MASCOT.flashUntil = 0; return (%s)(n); }""" % said
+        self.assertEqual(page.evaluate(first, 1200)[0], "idle", "the first look only notes what's there")
+        self.assertEqual(page.evaluate(said, 1300)[0], "idle", "no new milestone")
+        self.assertEqual(page.evaluate(said, 2500), ["success", "2,500 products in your hoard!"])
+
+    def test_a_few_run_about_and_none_with_reduce_motion(self):
+        page = self.open()
+        got = page.evaluate("""() => { const host = document.createElement('div'); host.style.cssText = 'position:fixed;inset:0';
+                                       document.body.append(host); const stop = mascotRunners(host, 3);
+                                       const layer = host.querySelector('.hm-runners');
+                                       const out = [host.querySelectorAll('.hm-runner').length, layer.getAttribute('aria-hidden'),
+                                                    getComputedStyle(layer).pointerEvents];
+                                       stop(); out.push(host.querySelectorAll('.hm-runner').length); host.remove(); return out; }""")
+        self.assertEqual(got, [3, "true", "none", 0], "three, hidden from screen readers, never in the way, and gone after")
+        page.evaluate("() => document.body.classList.add('less-motion')")
+        self.assertEqual(page.evaluate("""() => { const host = document.createElement('div'); document.body.append(host);
+                                                 mascotRunners(host, 3); const n = host.querySelectorAll('.hm-runner').length;
+                                                 host.remove(); return n; }"""), 0)
+        page.evaluate("() => document.body.classList.remove('less-motion')")
+
+
+if __name__ == "__main__":
+    unittest.main()
