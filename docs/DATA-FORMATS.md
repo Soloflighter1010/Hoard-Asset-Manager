@@ -224,6 +224,39 @@ each one as it checks `catalog.json` entries, and leaves out what doesn't pass.
 `status` is `yes` (a package of it is all in the project), `partly`, or `imported` (only the project's import log
 says so). `style` is `List`, `Markdown` or `ByCreator`. `folder` matches the product's `folder` in `catalog.json`.
 
+## Theme files (`.hoardtheme`)
+
+Your own themes (Settings, **Appearance**, **Import a theme...**), as the
+[theme builder](https://hoard.furryup.link/theme-builder.html) on Hoard's website saves them and **Save this theme
+as a file** in Settings writes them (`hoard/themes.py`). A theme file is UTF-8 JSON of at most 64 KB:
+
+```json
+{"format": "hoard-theme", "version": 1, "name": "Lagoon", "mood": "Warm water and coral.", "author": "Sam",
+ "shapes": "rounded",
+ "dark":  {"cave": "#0D1820", "ledge": "#13222C", "stone": "#1B2E3A", "seam": "#2C4555", "bone": "#EEF6FA",
+           "dust": "#9DB4C2", "gold": "#FF8A65", "gold-ink": "#2E0D00", "gold-text": "#FF9A7A"},
+ "light": {"cave": "#EDF4F7", "ledge": "#FFFFFF", "stone": "#DCE8EE", "seam": "#C3D5DF", "bone": "#0F202B",
+           "dust": "#536877", "gold": "#B83E1F", "gold-ink": "#FFFFFF", "gold-text": "#9E3518"}}
+```
+
+- `format` is `"hoard-theme"`; `version` is `1` (a newer one is refused with a note to update Hoard).
+- `name` is needed: one line, at most 40 characters. `mood` (a line about it, 160) and `author` (60) may be left
+  out. Characters that don't show are taken out, and all three are shown as text, never markup.
+- `shapes` is `"rounded"` (as most themes) or `"cut"` (Neon Circuit's and Redline's cut corners).
+- `dark` and `light` each need the nine colours a theme picks: `cave` (the page), `ledge` (panels), `stone` (hover),
+  `seam` (lines), `bone` (text), `dust` (quieter text), `gold` (the accent), `gold-ink` (text on the accent) and
+  `gold-text` (the accent as text). Each may also have `warn`, a colour for each store (`booth`, `gumroad`, `jinxxy`,
+  `payhip`, `itch`, `local`), and `ph-l` and `ph-s` (the stand-in pictures' lightness and saturation, `"0%"` to
+  `"100%"`); Hoard's own are used for any left out.
+- A colour is `#RRGGBB` or `#RGB`, nothing else: not a name, `rgb()`, `var()` or `url()`. Names Hoard doesn't know
+  are left out and listed when it's imported.
+
+Hoard checks every value before it keeps a theme (in `display.my_themes` in its settings, by an id of `my-` and the
+theme's name) and again each time it reads one back, and the colours it gives a page are built from those checked
+values alone. It also checks the same contrast Hoard's own themes keep (text 4.5:1 on its backgrounds, the accent 3:1,
+each store's colour 3:1 and apart from the accent): a theme that misses some is still imported, with a note saying
+how many, as the theme builder shows them.
+
 ## Version history
 
 - **4** or **3**, still, in 5.2.0: `your_note` and `code`, which readers that don't know them ignore.
