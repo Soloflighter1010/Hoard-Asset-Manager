@@ -243,8 +243,9 @@
 .hm-runner .hm { width: 100%; height: 100%; }
 .hm-runner[data-dir="left"] .hm { transform: scaleX(-1); }
 
-/* In the bar (mascot.js): beside the logo, a button the size of the bar's own, its words for screen readers only */
-.mascot { flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin-left: -4px; padding: 2px; border: 0;
+/* In the bar (mascot.js): beside the logo, its words for screen readers only. It takes as little of the bar as it can
+   (into the gaps either side of it), so Hoard's links stay in the bar in as narrow a window as they did before. */
+.mascot { flex: none; display: grid; place-items: center; width: 38px; height: 44px; margin: 0 -12px 0 -8px; padding: 2px 0; border: 0;
   border-radius: 10px; background: none; color: inherit; cursor: pointer; }
 .mascot:hover { background: var(--stone); }
 .mascot:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
