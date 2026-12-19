@@ -406,7 +406,7 @@ def _rgb(h: str) -> list[int]:
 
 def contrast(a: str, b: str) -> float:
     """WCAG's contrast ratio of two #RRGGBB colours."""
-    def lum(h):
+    def lum(h):   # (how bright a colour looks: WCAG's relative luminance)
         c = [v / 255 for v in _rgb(h)]
         c = [v / 12.92 if v <= 0.03928 else ((v + 0.055) / 1.055) ** 2.4 for v in c]
         return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
@@ -416,7 +416,7 @@ def contrast(a: str, b: str) -> float:
 
 def distance(a: str, b: str) -> float:
     """How far apart two colours look (CIE76: under about 20, easily taken for each other)."""
-    def lab(h):
+    def lab(h):   # (a colour in CIELAB, where distance is how different two look)
         r, g, b = [(v / 255) / 12.92 if v / 255 <= 0.04045 else ((v / 255 + 0.055) / 1.055) ** 2.4 for v in _rgb(h)]
         f = lambda t: t ** (1 / 3) if t > 0.008856 else 7.787 * t + 16 / 116  # noqa: E731
         x, y, z = (f((r * .4124 + g * .3576 + b * .1805) / .95047), f(r * .2126 + g * .7152 + b * .0722),

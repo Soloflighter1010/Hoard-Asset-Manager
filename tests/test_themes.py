@@ -391,10 +391,13 @@ class ImportingInSettings(IsolatedTestCase):
         self.addCleanup(env.stop)
         self.folder = tmp / "Documents" / "Hoard themes"
         for patch in (mock.patch.object(themes, "themes_dir", return_value=self.folder),
-                      mock.patch.object(server, "reveal", return_value="Explorer")):
+                      mock.patch.object(server, "reveal", return_value="Explorer"),
+                      mock.patch.object(server, "save_config")):   # (nothing kept for the class's next test)
             patch.start()
             self.addCleanup(patch.stop)
-        srv = server.AppServer(("127.0.0.1", 0), {**config.load_config(), "root": str(tmp / "root")}, lan=False)
+        cfg = {**config.load_config(), "root": str(tmp / "root")}
+        cfg["display"] = {}   # (each test starts with none of your own themes, whatever ran before it)
+        srv = server.AppServer(("127.0.0.1", 0), cfg, lan=False)
         threading.Thread(target=srv.serve_forever, daemon=True).start()
         self.addCleanup(srv.server_close)
         self.addCleanup(srv.shutdown)
