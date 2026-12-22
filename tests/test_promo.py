@@ -38,6 +38,11 @@ try:
     from tests.test_packages import BROWSER
 except ImportError:
     BROWSER = False
+try:
+    from PIL import Image  # noqa: F401
+    PILLOW = True
+except ImportError:   # (promo/requirements.txt: not in the app's own requirements)
+    PILLOW = False
 
 
 def load(name: str, path: Path):
@@ -444,3 +449,33 @@ class ProductsZip(IsolatedTestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class MascotGifs(IsolatedTestCase):
+    """The mascot as animated GIFs for social sites (promo/mascot_gifs.py, the 6.0 beta 3 notes): each pose as Hoard
+    draws it, a loop of it that plays for ever, in a theme's colours."""
+
+    def test_the_themes_colours(self):
+        gifs = load("mascot_gifs", PROMO / "mascot_gifs.py")
+        dark, light = gifs.theme_colours("dark"), gifs.theme_colours("light")
+        self.assertIn("--gold: #F0B429", dark)
+        self.assertIn("--gold: #B07A00", light)
+        self.assertIn("mascotMarkup", gifs.page_html("dark", 96))
+
+    @unittest.skipUnless(BROWSER and PILLOW, "needs Playwright's Chromium and Pillow (promo/requirements.txt)")
+    def test_a_loop_of_each_pose(self):
+        from PIL import Image
+        gifs = load("mascot_gifs", PROMO / "mascot_gifs.py")
+        with tempfile.TemporaryDirectory() as tmp:
+            made = gifs.main([tmp, "--size=96", "--fps=8", "--poses=success,downloading"])
+            self.assertEqual([p.name for p in made], ["hoard-mascot-success.gif", "hoard-mascot-downloading.gif"])
+            for path in made:
+                with Image.open(path) as im:
+                    self.assertEqual((im.size, im.info.get("loop")), ((96, 96), 0), path.name)
+                    self.assertGreater(im.n_frames, 4, f"{path.name}: it moves")
+                    first = im.convert("RGB").tobytes()
+                    im.seek(im.n_frames // 2)
+                    self.assertNotEqual(im.convert("RGB").tobytes(), first, f"{path.name}: and its frames differ")
+            with self.assertRaises(SystemExit):
+                gifs.main([tmp, "--poses=dancing"])
+
