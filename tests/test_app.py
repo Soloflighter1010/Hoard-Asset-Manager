@@ -195,9 +195,11 @@ class DeletingRemovedDownloads(IsolatedTestCase):
         # a path that isn't one of its files: nothing
         self.assertEqual(downloader.delete_downloaded_files(config.load_config(), self.root, {self.key}, {self.key: {"../Anko/anko.zip"}})["files"], 0)
         self.assertTrue((self.root / "Booth" / "Kitsu Studio" / "Anko" / "anko.zip").exists())
-        # the last one: its whole download, picture and all, and nothing left out
+        # the last one: its whole download, picture and all (and the asset manifest Hoard wrote for it), nothing left out
+        from hoard.asset_manifest import NAME, hoards_own
+        own = int((self.folder / NAME).is_file() and hoards_own(self.folder))
         done = downloader.delete_downloaded_files(config.load_config(), self.root, {self.key}, {self.key: {"rusk.unitypackage"}})
-        self.assertEqual((done["files"], done["left_out"]), (3, {}))
+        self.assertEqual((done["files"], done["left_out"]), (3 + own, {}))
         self.assertFalse(self.folder.exists())
 
     def test_an_emptied_folder_goes(self):
@@ -3103,6 +3105,10 @@ class CommandLine(IsolatedTestCase):
         with mock.patch.object(cli, "cmd_debug") as debug:
             cli.main(["debug", "booth"])
         debug.assert_called_once()
+        # manifest only reads the file it's given: here one that isn't there, so it says it couldn't be read (2)
+        with self.assertRaises(SystemExit) as said:
+            cli.main(["manifest", str(paths.data_dir() / "no-such-asset-manifest.json")])
+        self.assertEqual(said.exception.code, 2)
 
     def test_hoard_doesnt_open_while_a_command_changes_the_library_and_can_once_it_ends(self):
         from unittest import mock

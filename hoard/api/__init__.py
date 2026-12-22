@@ -16,8 +16,8 @@ _registry = Registry(())
 def install(handler):
     """Assemble all domains and attach their private helpers to the HTTP boundary."""
     global ROUTES, _registry
-    from . import downloads, imports, library, local, projects, sets, settings, stores, tasks
-    domains = (library, downloads, local, projects, sets, settings, stores, tasks, imports)
+    from . import downloads, imports, library, local, manifest, projects, sets, settings, stores, tasks
+    domains = (library, downloads, local, manifest, projects, sets, settings, stores, tasks, imports)
     ROUTES = tuple(route for domain in domains for route in domain.ROUTES)
     _registry = Registry(ROUTES)
     for domain in domains:

@@ -62,7 +62,8 @@ def built_site() -> Path:
 
 
 PAGES = ("index.html", "testers.html", "changelog.html", "credits.html", "how-it-works.html", "trust.html", "ai.html",
-         "stores.html", "set.html", "save-for-hoard.html", "send-to-hoard.html", "press.html", "404.html", "theme-builder.html")
+         "stores.html", "set.html", "save-for-hoard.html", "send-to-hoard.html", "press.html", "manifest.html", "404.html",
+         "theme-builder.html")
 
 
 def every_page(site: Path) -> list[str]:
