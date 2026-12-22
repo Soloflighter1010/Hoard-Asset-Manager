@@ -1557,6 +1557,28 @@ class PricesOfASet(IsolatedTestCase):
         self.assertEqual({k: p.get("price") for k, p in shared.items()},
                          {"booth:rusk": {"text": "¥500", "amount": 500.0, "currency": "JPY"}, "booth:hoodieforrusk": None})
 
+    def test_a_jinxxy_product_keeps_its_link_and_its_price_is_never_read(self):
+        """Jinxxy doesn't allow Hoard (stores/policy.py): a product of it in a set keeps its link, a bookmark, but isn't
+        put in line for a price read, so it takes none of a day's PRICE_PAGES; a set of Jinxxy's alone reads nothing."""
+        jx = "jinxxy:tail"
+        store = sets.SetStore()
+        store.path.parent.mkdir(parents=True, exist_ok=True)
+        storage.write_document(store.path, json.dumps({"sets": [
+            {"id": "a1", "name": "Mixed", "items": [jx, RUSK],
+             "products": {jx: {"store": "jinxxy", "name": "Tail", "url": "https://jinxxy.com/kitsu/Tail"},
+                          RUSK: {"store": "booth", "name": "Rusk", "url": "https://booth.pm/ja/items/111"}}},
+            {"id": "j1", "name": "Jinxxy's alone", "items": [jx],
+             "products": {jx: {"store": "jinxxy", "name": "Tail", "url": "https://jinxxy.com/kitsu/Tail"}}}]}))
+        read = []
+        with mock.patch("hoard.wishlists.from_product_page", lambda link, fetch: read.append(link) or {}), \
+                mock.patch("hoard.common.pause", lambda s: None), \
+                mock.patch.object(self.srv, "start_beside", lambda name, target, *a: target(*a)):
+            self.assertEqual(self.call("POST", "/api/sets/prices", {"id": "a1"}), (200, {"started": True}))
+            self.assertEqual(self.call("POST", "/api/sets/prices", {"id": "j1"}), (200, {"started": False}))
+        self.assertEqual(read, ["https://booth.pm/ja/items/111"], "never Jinxxy's page")
+        kept = store.load()["sets"][0]["products"][jx]
+        self.assertEqual(kept["url"], "https://jinxxy.com/kitsu/Tail", "its link stays")
+
     def test_what_a_set_made_on_the_website_lacks_is_filled_in(self):
         """Issue #379: a set made on the website has only what its links say. Reading its prices fills in a product's
         picture and creator from its page too, where it has none; what it has (typed by its maker) is kept."""
