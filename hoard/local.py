@@ -301,8 +301,11 @@ def add(cfg: dict, root: Path, path: str, name: str = "", creator: str = "", not
         if (given or {}).get("thumbnail"):   # (the picture its manifest names, for its tile, as a store's is kept)
             from .asset_manifest import picture_of
             got = picture_of(source, given["thumbnail"], MAX_PICTURE)
-            if got:
-                write_file_safely(dest / f"_thumbnail.{got[1]}", got[0], root=sdir)
+            try:   # (a picture that can't be written, a full disk say, is no reason to lose what was copied)
+                if got:
+                    write_file_safely(dest / f"_thumbnail.{got[1]}", got[0], root=sdir)
+            except OSError as e:
+                log(f"Local: {source.name}'s picture wasn't kept: {e}")
     else:
         rec["folder"], rec["location"] = f"_linked/{key}", str(source)
         rec["files"] = _listing(source, files)
@@ -328,6 +331,9 @@ def _from_manifest(source: Path, files: list[str] | None) -> dict | None:
         found = asset_manifest.find(source, files)
     except asset_manifest.ManifestError as e:
         log(f"Local: {source.name}'s {asset_manifest.NAME} isn't used: {e}")
+        return None
+    except (ValueError, OSError) as e:   # (a folder too big to list, or one that can't be read: its add says so,
+        log(f"Local: {source.name}'s {asset_manifest.NAME} wasn't read: {e}")   # and the rest go on)
         return None
     return asset_manifest.as_local(found) if found else None
 
@@ -930,6 +936,30 @@ def rename_group(root: Path, old, new) -> int:
     if n and old != new:
         manifest.save()
     return n
+
+
+@_writes
+def note_manifest(root: Path, key: str, m: dict) -> bool:
+    """Note the manifest you saved for a Local product with the maker (its ID, version, picture and what it needs), as
+    one it was added with is noted: Hoard ready, and its version, from now on. Where the manifest is one of its files
+    (it came with what you added), its size is noted again too, so a check of your downloads takes it as it is now.
+    False when there's no such product."""
+    from .asset_manifest import NAME, as_local
+    man = Manifest(local_dir(root))
+    rec = man.assets.get(key)
+    if rec is None:
+        return False
+    rec["from_manifest"] = as_local(m)["from_manifest"]
+    for f in (rec.get("files") or {}).values():
+        if str(f.get("path") or "").casefold() == NAME:
+            try:
+                st = os.stat(rel_to_path(record_folder(local_dir(root), rec), f["path"]), follow_symlinks=False)
+            except (UnsafePath, OSError):
+                continue
+            f.update(size=st.st_size, mtime_ns=st.st_mtime_ns)
+            f.pop("sha256", None)
+    man.save()
+    return True
 
 
 def by_folder(root: Path, folder: str) -> tuple[str, dict] | None:

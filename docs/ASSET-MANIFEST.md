@@ -30,7 +30,9 @@ creator's own description of their asset: nothing in it comes from a store, a bu
 ## Where it goes
 
 - In a folder, at its top: `Cyberpunk Jacket/asset-manifest.json`.
-- In a zip, at its top, or at the top of the zip's one folder (`jacket.zip` holding `Cyberpunk Jacket/...`).
+- In a zip, at its top, or at the top of the zip's one folder (`jacket.zip` holding `Cyberpunk Jacket/...`). What
+  a system adds to a zip it makes (macOS Finder's `__MACOSX/` and `.DS_Store`, Windows's `Thumbs.db`) is never counted
+  as the asset's.
 - Every path in it is from that same place.
 
 ## Fields
@@ -97,7 +99,7 @@ so instead (*Described by Hoard 5.3.0 from its store page: version 2.4.*).
 ## Across your library
 
 Hoard reads the manifest at the top of every download too (one its creator shipped, or the one Hoard writes
-beside it), and uses what creators say there:
+beside it, or, for a download that's one zip, the creator's inside it), and uses what creators say there:
 
 - **What it needs, from your downloads.** Each of a product's `dependencies` is looked for among your downloads,
   by name (*Poiyomi Toon Shader* is *Poiyomi Toon Shader 9.0*): its details say *in your downloads (Booth)*, with
@@ -118,6 +120,10 @@ and **Asset manifest…** in a product's details makes or changes the one in tha
 folder's files and the manifest already there, starts from it (or from the product's details), checks what you type
 as it reads any manifest, and saves `asset-manifest.json` at the folder's top. It asks before replacing one you or the
 creator wrote; one Hoard wrote is simply replaced, and once you save it, it's yours, so Hoard never writes over it.
+One a store's product came with is one of its files, so Hoard leaves it as it is. A Local product listed where it is
+(not copied in) is never changed either: choose **Make an asset manifest…** and its folder to save one there yourself.
+One you save for a Local product makes it Hoard ready, as one it was added with does. Moving a product to another
+library folder takes the one you saved with it.
 The maker is `ui/ManifestMaker.svelte`; `hoard/api/manifest.py` reads, checks and saves.
 
 ## The browser extension
@@ -136,12 +142,13 @@ can't be reached one day (as Jinxxy can't, since 5.2.1), the folder still says w
 format can use it.
 
 - It's written from what Hoard knows: the product's name and creator, its public store page, its picture
-  (`_thumbnail`) and its files. Its `asset_id` is the store and the store's id for it (`booth.1234567`).
+  (`_thumbnail`, when it's one a manifest can name) and its files. Its `asset_id` is the store and the store's id for it (`booth.1234567`).
 - Its `version` is the highest version in its files' names (`Jacket_v2.4.unitypackage`: `2.4`), else the day its
   newest file was downloaded (`2026.12.3`).
 - Its `category` is the product type you gave it, if you did. Hoard's own guess from its name isn't written.
 - It says `generator: "Hoard <version>"`, so no one takes it for the creator's.
-- It's never written over a manifest the creator shipped with the files, or one you wrote. It's written again when the
+- It's never written over a manifest the creator shipped with the files, or one you wrote, and none is written for a
+  download that's one zip with its creator's manifest inside. It's written again when the
   catalog is (after a download, a check, or a change to your tags), and only when what it says changed.
 - Deleting a product's files in Hoard deletes it with them; moving a product to another library folder writes it
   there. Jinxxy's products and your own (Local) don't get one.

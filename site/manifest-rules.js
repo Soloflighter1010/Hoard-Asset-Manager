@@ -3,20 +3,19 @@
 // docs/ASSET-MANIFEST.md). Plain functions on plain values: no page, no network.
 "use strict";
 
-// The stores a manifest's links may be on: each one's own sites, and the pages of a buyer's own that are never kept.
-const STORES = {
-  booth: { hosts: ["booth.pm"], own: [/\/library\b/, /\/downloadables?\//] },
-  gumroad: { hosts: ["gumroad.com"], own: [/^\/d\//, /^\/library\b/] },
-  payhip: { hosts: ["payhip.com"], own: [/\/b-account\b/] },
-  itch: { hosts: ["itch.io"], own: [/\/download\//, /^\/my-purchases\b/] },
-};
+// The stores a manifest's links may be on, by their sites; a product's page there is as Hoard checks one
+// (hoard/sets.py's product_link, as site/set.js's storePage does too), or Hoard leaves the whole manifest out.
+const STORES = { booth: "booth.pm", gumroad: "gumroad.com", payhip: "payhip.com", itch: "itch.io" };
+const STORE_NAMES = { booth: "Booth", gumroad: "Gumroad", payhip: "Payhip", itch: "itch.io" };
+const NOT_A_SHOP = new Set(["www", "app", "accounts", "manage", "api", "assets", "help", "support", "checkout", "auth", "login"]);
+const BOOTH_ITEM = /^\/(?:[a-z]{2}(?:-[a-z]+)?\/)?items\/\d{1,12}$/;
 const ID = /^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?)+$/;
 const VERSION = /^[0-9A-Za-z](?:[0-9A-Za-z.+-]{0,38}[0-9A-Za-z])?$/;
 const PICTURE = /\.(png|jpe?g|webp|gif)$/i;
-// Whether text has control or invisible formatting characters, or spaces at its ends or in runs.
+// Whether text has control or invisible formatting characters, or spaces at its ends or in runs, or isn't in its
+// composed form (NFC: a name pasted from a Mac's file name can be decomposed), as Hoard's check has it.
 function untidy(text) {
-  return /[\u0000-\u001f\u007f-\u009f\u00ad\u061c\u180e\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u206f\ufeff]/.test(text)
-    || text !== text.trim() || /\s{2}/.test(text);
+  return /\p{C}/u.test(text) || text.normalize("NFC") !== text || text !== text.trim() || text.includes("  ");
 }
 
 // Whether a path is a plain relative one inside the asset: / between names, no "..", "." or empty parts, no drives.
@@ -30,14 +29,23 @@ function plainPath(rel) {
 function storeLink(text) {
   let u;
   try { u = new URL(text); } catch (e) { return { why: `"${text}" isn't a web address` }; }
-  if (u.protocol !== "https:" || u.username || u.password || (u.port && u.port !== "443"))
+  const host = u.hostname.replace(/\.$/, "").toLowerCase(), path = u.pathname.replace(/\/+$/, "");
+  if (u.protocol !== "https:" || u.username || u.password || (u.port && u.port !== "443") || !/^[\x00-\x7f]*$/.test(host))
     return { why: `"${text}" isn't a plain https address` };
-  const host = u.hostname.replace(/\.$/, "").toLowerCase();
-  const store = Object.keys(STORES).find(s => STORES[s].hosts.some(h => host === h || host.endsWith("." + h)));
+  const store = Object.keys(STORES).find(s => host === STORES[s] || host.endsWith("." + STORES[s]));
   if (!store) return { why: `"${text}" isn't on Booth, Gumroad, Payhip or itch.io` };
-  if (u.pathname === "/" || STORES[store].own.some(re => re.test(u.pathname)))
-    return { why: `"${text}" isn't a product's public page (a library, download page or inventory is a buyer's own)` };
-  return { store, url: u.origin + u.pathname.replace(/\/$/, "") };
+  const dot = host.indexOf("."), name = host.slice(0, dot), rest = host.slice(dot + 1);
+  // A shop's own site on a store (<shop>.booth.pm), never one of the store's own (www., accounts., ...)
+  const shop = site => rest === site && /^[a-z0-9-]{1,63}$/.test(name) && !NOT_A_SHOP.has(name);
+  // The store's own site, with or without www.
+  const on = site => host === site || host === "www." + site;
+  const ok = store === "booth" ? (on("booth.pm") && BOOTH_ITEM.test(path)) || (shop("booth.pm") && (!path || BOOTH_ITEM.test(path)))
+    : store === "gumroad" ? ((on("gumroad.com") || shop("gumroad.com")) && /^\/l\/[A-Za-z0-9_-]{1,80}$/.test(path)) || (shop("gumroad.com") && !path)
+    : store === "payhip" ? on("payhip.com") && /^\/b\/[A-Za-z0-9]{1,20}$/.test(path)
+    : shop("itch.io") && (!path || /^\/[A-Za-z0-9_-]{1,120}$/.test(path));
+  if (!ok)
+    return { why: `"${text}" isn't a product's public page on ${STORE_NAMES[store]} (a search, a library or a download page isn't one)` };
+  return { store, url: store === "booth" && on("booth.pm") && path.startsWith("/items/") ? `https://${host}/en${path}` : `https://${host}${path}` };
 }
 
 // The manifest from what was given (each a string, or a list of lines), and what's wrong with it ([] when it checks
