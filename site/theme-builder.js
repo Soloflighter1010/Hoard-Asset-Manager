@@ -298,6 +298,22 @@
     say(`Saved ${a.download}. Import it in Hoard: Settings › Appearance › Import a theme...` +
         (n ? ` Hoard will say ${n === 1 ? "one check doesn't" : n + " checks don't"} pass.` : ""));
   }
+  // Copy a link that's still being made (a short link): asked for in the click itself, where the browser can wait
+  // for it (ClipboardItem: Safari copies nothing asked for after a wait), else once it's made.
+  async function copyWhenMade(made) {
+    try {
+      if (window.ClipboardItem && navigator.clipboard && navigator.clipboard.write) {
+        await navigator.clipboard.write([new ClipboardItem({ "text/plain": made.then(m => new Blob([m.url], { type: "text/plain" })) })]);
+        const m = await made;
+        history.replaceState(null, "", m.url);
+        say(m.said);
+        return;
+      }
+    } catch (e) { /* (not copied that way: as below) */ }
+    const m = await made;
+    history.replaceState(null, "", m.url);
+    copy(m.url, m.said);
+  }
   async function copy(text, said) {   // copy text, saying so
     try { await navigator.clipboard.writeText(text); say(said); }
     catch (e) { say("Your browser didn't let the page copy. Save the theme file instead.", true); }
@@ -367,18 +383,14 @@
     $("#tbSave").addEventListener("click", save);
     $("#tbCopy").addEventListener("click", () => { const t = fileOrSay(); if (t) copy(t, "Copied the theme file's text."); });
     let short = null;   // [a theme's link code, its short link's part], so asking again for the same theme gives the same link
-    $("#tbLink").addEventListener("click", async () => {   // a short link (theme-link.js), else the long one with the theme in it
+    $("#tbLink").addEventListener("click", () => {   // a short link (theme-link.js), else the long one with the theme in it
       if (!fileOrSay()) return;
       const code = C.toLink(theme), page = location.href.split("#")[0];
-      let url = page + "#theme=" + code, said = "Hoard's share server couldn't keep it, so this link holds the whole theme. It works just the same.";
       say("Making a short link...");
-      try {
-        if (!short || short[0] !== code) short = [code, await L.make(code)];
-        url = page + "#t=" + short[1];
-        said = "Copied a short link to your theme: whoever opens it in the next year sees it here, and can save it. Hoard's share server keeps it locked, so only the link opens it.";
-      } catch (e) { /* (the long link, then) */ }
-      history.replaceState(null, "", url);
-      copy(url, said);
+      const made = (short && short[0] === code ? Promise.resolve(short[1]) : L.make(code).then(s => { short = [code, s]; return s; }))
+        .then(s => ({ url: page + "#t=" + s, said: "Copied a short link to your theme: whoever opens it in the next year sees it here, and can save it. Hoard's share server keeps it locked, so only the link opens it." }),
+              () => ({ url: page + "#theme=" + code, said: "Hoard's share server couldn't keep it, so this link holds the whole theme. It works just the same." }));
+      copyWhenMade(made);
     });
     $("#tbOpen").addEventListener("click", () => $("#tbFile").click());
     $("#tbFile").addEventListener("change", e => { openFile(e.target.files[0]); e.target.value = ""; });
@@ -388,10 +400,9 @@
     drop.addEventListener("drop", e => { e.preventDefault(); openFile(e.dataTransfer.files[0]); });
   }
 
-  // ---- the first theme: a link's, else what you were making, else one made from Hoard's own
-  function first() {
-    if (/^#t=/.test(location.hash)) return [null, ""];   // (a short link's: opened once the page is up, from the share server)
-    const m = /^#theme=([A-Za-z0-9_-]+)$/.exec(location.hash);
+  // ---- the first theme: a link's, else what you were making, else one made from Hoard's own (noLink: not the link's)
+  function first(noLink) {
+    const m = !noLink && /^#theme=([A-Za-z0-9_-]+)$/.exec(location.hash);
     if (m) {
       try { return [C.fromLink(m[1]), "Opened the theme in this link."]; }
       catch (e) { return [null, "That link doesn't hold a theme, so here's Hoard's own to start from."]; }
@@ -407,21 +418,21 @@
   buildColours();
   fillPresets();
   wire();
-  const [t, said] = first();
-  if (!t) { const h = C.preset("hoard"); h.name = "My theme"; h.mood = ""; theme = h; } else theme = t;
-  mode = matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
-  render(true);
-  if (said) say(said);
-  $("#builder").hidden = false;
-  if (/^#t=/.test(location.hash)) {   // a short link's theme, from Hoard's share server (theme-link.js)
-    say("Opening the theme in this link...");
-    L.open(location.hash.slice(3)).then(got => {
-      let t = null;
-      try { t = got.code ? C.fromLink(got.code) : null; } catch (e) { /* (said below) */ }
-      if (!t) { say(got.why || "That link doesn't hold a theme, so here's Hoard's own to start from.", true); return; }
-      theme = t;
-      render(true);
-      say("Opened the theme in this link.");
-    });
-  }
+  // The page is shown once its first theme is had: a short link's comes from Hoard's share server first
+  // (theme-link.js), so what you were making isn't put aside for Hoard's own while it comes, nor changed under you.
+  (async () => {
+    let [t, said] = first(/^#t=/.test(location.hash)), bad = false;
+    if (/^#t=/.test(location.hash)) {
+      const got = await L.open(location.hash.slice(3));
+      let linked = null;
+      try { linked = got.code ? C.fromLink(got.code) : null; } catch (e) { /* (said below) */ }
+      if (linked) [t, said] = [linked, "Opened the theme in this link."];
+      else [said, bad] = [(got.why || "That link doesn't hold a theme.") + (t ? " Here's what you were making." : " Here's Hoard's own to start from."), true];
+    }
+    if (!t) { const h = C.preset("hoard"); h.name = "My theme"; h.mood = ""; theme = h; } else theme = t;
+    mode = matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+    render(true);
+    if (said) say(said, bad);
+    $("#builder").hidden = false;
+  })();
 })();

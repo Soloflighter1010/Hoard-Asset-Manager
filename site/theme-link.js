@@ -10,6 +10,8 @@
   const LOCKED_AS = new TextEncoder().encode("Hoard theme T1");
   const SHORT = /^([0-9A-Za-z]{10})\.([A-Za-z0-9_-]{22})$/;   // a short link's part after "#t=": its id, then its key
   const ASKED = { credentials: "omit", cache: "no-store", referrerPolicy: "no-referrer" };
+  // How long a request to the share server may take before it's given up on (then the long link is copied).
+  const timed = () => (typeof AbortSignal !== "undefined" && AbortSignal.timeout ? { signal: AbortSignal.timeout(8000) } : {});
   // Bytes as URL-safe base64.
   const b64 = bytes => { let s = ""; for (const b of bytes) s += String.fromCharCode(b); return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); };
   // URL-safe base64 as bytes.
@@ -24,7 +26,7 @@
     const data = new Uint8Array(iv.length + sealed.length);
     data.set(iv);
     data.set(sealed, iv.length);
-    const r = await fetch(`${SHARE_SERVER}/v1/themes`, { ...ASKED, method: "POST", headers: { "Content-Type": "application/json" },
+    const r = await fetch(`${SHARE_SERVER}/v1/themes`, { ...ASKED, ...timed(), method: "POST", headers: { "Content-Type": "application/json" },
                                                          body: JSON.stringify({ data: b64(data) }) });
     const got = r.status === 201 ? await r.json() : null;
     if (!got || !/^[0-9A-Za-z]{10}$/.test(got.id)) throw new Error("The share server didn't keep it.");
@@ -36,7 +38,7 @@
     const m = SHORT.exec(short || "");
     if (!m) return { why: "That link's address is cut short: copy all of it, and try again." };
     let r, got = null;
-    try { r = await fetch(`${SHARE_SERVER}/v1/themes/${m[1]}`, ASKED); }
+    try { r = await fetch(`${SHARE_SERVER}/v1/themes/${m[1]}`, { ...ASKED, ...timed() }); }
     catch (e) { return { why: "Couldn't reach Hoard's share server, where this link's theme is kept. Check your connection, and try again." }; }
     if (r.status === 404) return { why: "This link's theme isn't kept any more: a theme's short link lasts a year. Ask for the theme again." };
     try { if (r.ok) got = await r.json(); } catch (e) { /* (not the server's answer: an error page on the way) */ }

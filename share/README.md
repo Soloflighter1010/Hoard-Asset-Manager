@@ -154,7 +154,9 @@ A theme's short link (the theme builder's **Copy a link to it**, `site/theme-lin
 theme builder's page locks the theme's link code with AES-GCM and a new random 128-bit key (`Hoard theme T1` as
 additional data), and the key goes only in the link (`theme-builder.html#t=<id>.<key>`). It's kept a year, beside
 the sets in the same namespace (as `t:<id>`), and never changed or deleted: a changed theme is a new link. Only the
-theme builder's page may make one (a write without its `Origin` is refused), and writes are limited as a set's are.
+theme builder's page may make one (a write without its `Origin` is refused, so another site's page can't), and
+since an `Origin` is no password, writes are limited by address as a set's are, and no theme is kept while the
+`WRITES` limit isn't set up.
 
 ## Tests
 

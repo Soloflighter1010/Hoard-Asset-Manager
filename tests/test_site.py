@@ -1104,7 +1104,6 @@ class ThemeBuilder(IsolatedTestCase):
             self.assertAlmostEqual(ratio, themes.contrast(a, b), places=9)
             self.assertAlmostEqual(far, themes.distance(a, b), places=6)
 
-    @needs("playwright")
     def test_a_short_link_to_a_theme(self):
         """Beta testers found a theme's link, with the whole theme in it, too long to share. Copy a link to it makes a
         short one now: the theme locked in the page and kept on Hoard's share server (share/worker.mjs, stood in for
@@ -1171,6 +1170,8 @@ class ThemeBuilder(IsolatedTestCase):
             other.goto("about:blank")   # (a new page each time: a link that changes only its "#" isn't opened again)
             other.goto(f"{here}/theme-builder.html#t=Th99999999.{'A' * 22}")
             other.wait_for_function("() => /lasts a year/.test(document.querySelector('#tbNote').textContent)")
+            self.assertIn("Here's what you were making.", other.text_content("#tbNote"))
+            self.assertEqual(other.input_value("#tbName"), "Moss and Ember", "what you were making isn't put aside")
             up[0] = False   # (the share server can't be reached: the long link, which still works)
             page.fill("#tbName", "Moss")
             page.dispatch_event("#tbName", "change")
@@ -1182,6 +1183,7 @@ class ThemeBuilder(IsolatedTestCase):
             browser.close()
         self.assertEqual(errors, [])
 
+    @needs("playwright")
     def test_making_one_in_a_browser(self):
         """The page itself: it starts with every check passing; a colour changed so text can't be read fails a
         check, and Fix them for me fixes it (Undo brings the change back); and Save theme file saves a file Hoard

@@ -133,7 +133,10 @@ async function themes(request, env, id) {
     return answer(200, { data: b64(new Uint8Array(got.value)), expires: got.metadata.e }, READABLE);
   }
   if (method !== "POST" || id !== undefined) return answer(405, { error: "Not here." }, { ...READABLE, "Allow": id ? "GET" : "POST" });
+  // (a browser says which page it's from, so another site's page can't make one; it's not a password, so writes are
+  // limited by address too, and none is kept while that limit isn't set up)
   if (request.headers.get("Origin") !== VIEWER) return answer(403, { error: "Only Hoard's theme builder makes a theme's short link." });
+  if (!env.WRITES) return answer(503, { error: "Hoard's share server can't keep themes yet. Copy the long link." }, READABLE);
   if (await tooMany(request, env)) return answer(429, { error: "That's a lot of short links at once: wait a minute." }, READABLE);
   try {
     const data = await lockedSet(request, "theme", MAX_THEME_BYTES, MIN_THEME_BYTES, READABLE);

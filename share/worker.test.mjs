@@ -147,7 +147,7 @@ test("ids are 10 letters and digits, every one as likely", async () => {
 });
 
 test("a theme's short link: made from the theme builder's page only, read by it, kept a year, never changed", async () => {
-  const env = { SETS: fakeKV() }, data = locked(300), page = { Origin: "https://hoard.furryup.link" };
+  const env = { SETS: fakeKV(), WRITES: fakeLimit(100) }, data = locked(300), page = { Origin: "https://hoard.furryup.link" };
   const made = await json(await call(env, "POST", "/v1/themes", { body: { data }, headers: page }));
   assert.equal(made.status, 201);
   assert.match(made.id, /^[0-9A-Za-z]{10}$/);
@@ -166,6 +166,8 @@ test("a theme's short link: made from the theme builder's page only, read by it,
   assert.equal((await call(env, "POST", "/v1/themes", { body: { data: locked(9000) }, headers: page })).status, 413);
   assert.equal((await call(env, "POST", "/v1/themes", { body: { data: locked(10) }, headers: page })).status, 400);
   assert.equal((await call(env, "GET", "/v1/themes/nope")).status, 404);
+  const unlimited = { SETS: fakeKV() };   // (no limit on writes set up: none is kept, as the Origin is no password)
+  assert.equal((await call(unlimited, "POST", "/v1/themes", { body: { data }, headers: page })).status, 503);
   const pre = await call(env, "OPTIONS", "/v1/themes", { headers: { ...page, "Access-Control-Request-Method": "POST" } });
   assert.deepEqual([pre.status, pre.headers.get("Access-Control-Allow-Methods"), pre.headers.get("Access-Control-Allow-Headers")],
                    [204, "GET, POST", "Content-Type"]);
