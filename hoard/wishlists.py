@@ -295,6 +295,8 @@ def from_product_page(link: str, fetch) -> dict:
     if store == "booth":   # https://booth.pm/en/items/<id>.json: its name, price, shop and pictures
         item = re.search(r"/items/(\d+)", path).group(1)
         got = fetch(f"https://booth.pm/en/items/{item}.json", ("booth.pm",))
+        if got and refused_page(got[0]):   # (Cloudflare's check, not the item: read again another time)
+            raise LinkError("its page couldn't be read")
         try:
             data = json.loads(got[0]) if got else None
         except ValueError:
@@ -311,6 +313,8 @@ def from_product_page(link: str, fetch) -> dict:
     # check: one that's gone is said to be, as it was)
     if address and store in BROWSER_READ and (got and refused_page(got[0]) or not got and store == "payhip"):
         raise PageRefused("the store refused Hoard's request for its page")
+    if got and refused_page(got[0]):   # (another store's check: not its page, so nothing is read from it this time)
+        raise LinkError("its page couldn't be read")
     if not got or "html" not in got[1]:
         raise LinkError("its page couldn't be read")
     page = got[0]

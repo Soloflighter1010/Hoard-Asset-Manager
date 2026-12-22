@@ -172,7 +172,8 @@ def _add_links(self, sid: str, links, later: bool = False):
     else:
         browser, job = self._browser_reads(sid, refused)
         said += browser
-    self.server.start_worker("Updating Unity catalog", app.rebuild_catalog_quietly, self.server)
+    if got:   # (a turn that added nothing changes nothing for Unity: a long list is many turns)
+        self.server.start_worker("Updating Unity catalog", app.rebuild_catalog_quietly, self.server)
     return self._json({"ok": True, "links": said, **({"job": job} if job else {})})
 
 

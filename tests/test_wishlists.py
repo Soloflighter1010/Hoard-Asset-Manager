@@ -1107,6 +1107,11 @@ class InHoard(IsolatedTestCase):
         self.assertEqual(str(said.exception), "its page couldn't be read")
         with self.assertRaises(wishlists.PageRefused):
             wishlists.from_product_page("https://payhip.com/b/AbC12", page(None))
+        for link in ("https://kitsu.itch.io/fox-hat", "https://booth.pm/en/items/1234"):   # (a check on a store whose
+            with self.subTest(link=link), self.assertRaises(wishlists.LinkError) as said:   # pages aren't read in
+                wishlists.from_product_page(link, page(challenge))                         # Hoard's browser)
+            self.assertNotIsInstance(said.exception, wishlists.PageRefused)
+            self.assertEqual(str(said.exception), "its page couldn't be read", "not read as its page")
         with mock.patch.object(policy, "allowed", lambda store, what: what != "metadata_fetch"), self.assertRaises(wishlists.LinkError) as said:
             wishlists.from_product_page("https://payhip.com/b/AbC12", page(challenge))
         self.assertNotIsInstance(said.exception, wishlists.PageRefused)
