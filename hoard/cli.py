@@ -308,6 +308,9 @@ def main(argv=None) -> None:
         app.message(records_problem(e))
         sys.exit(1)
     try:
+        if args.cmd in ("login", "refresh", "sync"):   # (official builds: the signed policy, fetched when it's due, as
+            from . import capability_policy           # the app does before a store task: capability_policy.py)
+            capability_policy.refresh()
         if server:
             serve(cfg, args.host, args.port, not args.no_open, args.tls_cert, args.tls_key, args.plain_http,
                   config_path=args.config)

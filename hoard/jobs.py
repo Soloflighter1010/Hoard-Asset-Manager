@@ -31,6 +31,7 @@ from .storage import read_document as read_json_file, write_document as write_fi
 from .common import now_iso
 from .scheduler import Again, Scheduler, ROUTINE, USER
 from .stores import policy
+from .stores.base import RetiredStore
 
 
 NO_BROWSER = ("itch",)   # read through an API with a key, rather than with a sign-in in a browser
@@ -766,6 +767,10 @@ class Jobs:
             with stoppable(self.stop):   # (a wait in this job ends at once on Stop and Force stop: common.pause)
                 from .scheduler import checkpoint
                 checkpoint()
+                if (self._spec or {}).get("task") in ONLINE_TASKS and stores:
+                    stores = self._allowed_now(self._spec["task"], stores)
+                    if stores is None:
+                        return
                 fn(stores)
         except Cancelled:   # stopped where the job itself doesn't catch it (a wait, say): it says so as it ends
             if not str(self.state.get("message") or "").startswith(("Stopped", "Force stopp")):
@@ -790,6 +795,22 @@ class Jobs:
             for peer in self.peers:   # a task of a peer lane that waited for this one to end can start now
                 peer.kick()
             self.kick()
+
+    def _allowed_now(self, task: str, stores: list) -> list | None:
+        """The stores an online task may still reach as it starts: the signed policy fetched first when it's due
+        (capability_policy.py), then each store's capability for the task checked (stores/policy.py). Those it may
+        not are left out, saying why; None (said too) when none is left."""
+        from . import capability_policy
+        capability_policy.refresh()
+        kept = policy.stores_for(task, stores)
+        for store in stores:
+            if store not in kept:
+                print(f"{STORES.get(store, {}).get('label', store)}: {policy.task_why_not(task, store)}", flush=True)
+        if kept:
+            return kept
+        why = policy.task_why_not(task, stores[0])
+        self._set(message=why, error=why)
+        return None
 
     # ---- the Tasks tab: finished jobs
 
@@ -1307,7 +1328,8 @@ class Jobs:
             checked = self._verify(stores, fresh=True)
             if self.stop.is_set():
                 return
-            downloadable = [s for s in stores if s in DOWNLOADABLE and s not in unread]
+            downloadable = [s for s in stores if s in DOWNLOADABLE and s not in unread
+                            and policy.allowed(s, "downloads")]   # (the signed policy: its updates aren't checked)
             if downloadable:
                 if self._download(downloadable, None, check=True) is False or self.stop.is_set():
                     return   # stopped while checking for updates: its "Stopped" stands, and nothing found is kept
@@ -1335,9 +1357,13 @@ class Jobs:
             if self.stop.is_set():
                 self._set(message="Stopped. Anything half-downloaded picks up where it left off next time.")
                 return
-            if self.state.get("error"):   # no store could be read: downloading would only fail the same way
+            if self.state.get("error") and any(policy.allowed(s, "inventory_sync") for s in stores):
+                return   # no store could be read: downloading would only fail the same way
+            fetchable = [s for s in stores if policy.allowed(s, "downloads")]   # (the signed policy's say)
+            if not fetchable:
                 return
-            self._download(stores, None)
+            self.state["error"] = None   # (none may be read now, the signed policy says: what's saved is downloaded)
+            self._download(fetchable, None)
             if unread and not self.state.get("error"):
                 self._set(message=f"{self.state.get('message') or ''} Couldn't read {_names(unread)}: see Stores.".strip(),
                           partial=True)
@@ -1571,6 +1597,13 @@ class Jobs:
             self._set(message="You're offline. Your saved library still works.",
                       error="You're offline. Your saved library still works.")
             return list(stores)
+        refused = [s for s in online if not policy.allowed(s, "inventory_sync")]   # (the signed policy: no browser is
+        for store in refused:                                                      # opened for it, and it's no fault)
+            self.lib.set_error(store, policy.why_not(store, "inventory_sync"))
+        online = [s for s in online if s not in refused]
+        if stores and not online:   # (each one's row in Stores says why)
+            self._set(message=policy.why_not(refused[0], "inventory_sync"), error=policy.why_not(refused[0], "inventory_sync"))
+            return list(stores)
         refreshed, unread = [], [s for s in stores if s not in online]
         read = found_new = 0   # (for the task's news: how many products were read, and how many of them are new)
         some_shops = False   # Payhip was read, but not every shop
@@ -1648,6 +1681,8 @@ class Jobs:
                             f"File\" (each page of it, and for Payhip each shop's), then choose Import pages here.")
                             if store in IMPORTABLE
                             else f"{label} blocked the automated browser ({e}). Try again later.")
+                    except RetiredStore as e:   # (refused before anything was read, saying why: never a page fault)
+                        self.lib.set_error(store, str(e))
                     except Exception as e:
                         if not self._forced:   # (its browser was closed by Force stop: not the store's fault)
                             self.lib.set_error(store, unreachable_message(store, error=e) if is_network_error(e)
@@ -1937,6 +1972,9 @@ class Jobs:
             return
         if not refresh:
             self._set(task="login", store=store, message=f"Signed in to {label}. Hoard reads it when setup is finished.")
+            return
+        if not policy.allowed(store, "inventory_sync"):   # (the signed policy: signed in, but not read now)
+            self._set(task="login", store=store, message=f"Signed in to {label}. {policy.why_not(store, 'inventory_sync')}")
             return
         self._refresh([store])
 
