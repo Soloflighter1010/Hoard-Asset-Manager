@@ -112,9 +112,18 @@ class ThePageSeesItEnd(IsolatedTestCase):
         self.addCleanup(shutil.rmtree, root, True)
         srv = server.AppServer(("127.0.0.1", 0), {**config.load_config(), "root": str(root), "setup_done": True,
                                                   "ui": {"toured": True}}, lan=False)
-        ends = []   # when each task really ended (ms since the epoch, as the page's clock counts too)
+        ends = []   # when each task really ended (ms since the epoch, as the page's clock counts too): when its lane
+        # says it isn't running, not when its work returned (its log is written to disk between, which on a busy CI
+        # runner took 100 ms, while two looks were told it still ran)
         for lane in (srv.jobs, srv.side_jobs):
-            lane._verify = lambda *a, **k: (time.sleep(0.5), ends.append(time.time() * 1000), "Checked.")[2]
+            lane._verify = lambda *a, **k: (time.sleep(0.5), "Checked.")[1]
+            told = lane._set
+
+            def said(*a, _told=told, **k):
+                _told(*a, **k)
+                if k.get("running") is False:
+                    ends.append(time.time() * 1000)
+            lane._set = said
         threading.Thread(target=srv.serve_forever, daemon=True).start()
         self.addCleanup(srv.server_close)
         self.addCleanup(srv.shutdown)
