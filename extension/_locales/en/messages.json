@@ -42,10 +42,13 @@
   "message": "Read from the page you were on. Check them: stores change their pages, and only you know what's right."
  },
  "notProduct": {
-  "message": "That isn't a product's own page on Booth, Gumroad, Payhip, itch.io or Jinxxy. Open your product's page there, then click Hoard's button again."
+  "message": "That isn't a product's own page on Booth, Gumroad, Payhip or itch.io. Open your product's page there, then click Hoard's button again."
  },
  "unreadable": {
   "message": "The browser doesn't let extensions read that page."
+ },
+ "noJinxxy": {
+  "message": "Hoard doesn't read Jinxxy's pages, so nothing was read from this one."
  },
  "fillYourself": {
   "message": "You can still fill everything in yourself."

@@ -42,10 +42,13 @@
   "message": "開いていたページから読み取りました。確認してください。ストアはページを変えることがあり、正しいかどうかはあなたにしか分かりません。"
  },
  "notProduct": {
-  "message": "Booth、Gumroad、Payhip、itch.io、Jinxxyの商品ページではありません。そこで商品のページを開いてから、もう一度Hoardのボタンを押してください。"
+  "message": "Booth、Gumroad、Payhip、itch.ioの商品ページではありません。そこで商品のページを開いてから、もう一度Hoardのボタンを押してください。"
  },
  "unreadable": {
   "message": "ブラウザーがそのページを拡張機能に読ませません。"
+ },
+ "noJinxxy": {
+  "message": "HoardはJinxxyのページを読まないため、このページからは何も読み取っていません。"
  },
  "fillYourself": {
   "message": "すべて自分で入力することもできます。"

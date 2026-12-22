@@ -42,10 +42,13 @@
   "message": "보고 있던 페이지에서 읽었어요. 확인해 주세요. 스토어는 페이지를 바꾸기도 하고, 맞는지는 나만 알 수 있어요."
  },
  "notProduct": {
-  "message": "Booth, Gumroad, Payhip, itch.io, Jinxxy의 상품 페이지가 아니에요. 거기서 상품 페이지를 연 다음 Hoard 버튼을 다시 누르세요."
+  "message": "Booth, Gumroad, Payhip, itch.io의 상품 페이지가 아니에요. 거기서 상품 페이지를 연 다음 Hoard 버튼을 다시 누르세요."
  },
  "unreadable": {
   "message": "브라우저가 확장 프로그램이 그 페이지를 읽지 못하게 해요."
+ },
+ "noJinxxy": {
+  "message": "Hoard는 Jinxxy 페이지를 읽지 않아서, 이 페이지에서는 아무것도 읽지 않았어요."
  },
  "fillYourself": {
   "message": "모두 직접 입력할 수도 있어요."

@@ -9,15 +9,15 @@ function readProductPage() {
   const host = location.hostname.toLowerCase().replace(/\.$/, "");
   // Whether the page is on a site or one of its subdomains.
   const on = site => host === site || host.endsWith("." + site);
+  if (on("jinxxy.com")) return { error: "jinxxy" };   // (Hoard doesn't read Jinxxy's pages: background.js doesn't run this there)
   const store = on("booth.pm") ? "booth" : on("gumroad.com") ? "gumroad" : on("payhip.com") ? "payhip"
-    : on("itch.io") ? "itch" : on("jinxxy.com") ? "jinxxy" : "";
+    : on("itch.io") ? "itch" : "";
   const path = location.pathname;
   const isProduct = {
     booth: /\/items\/\d+/.test(path),
     gumroad: /^\/l\/[^/]+/.test(path),
     payhip: /^\/b\/[A-Za-z0-9]+/.test(path),
     itch: host !== "itch.io" && /^\/[^/]+\/?$/.test(path),
-    jinxxy: /^\/[^/]+\/[^/]+\/?$/.test(path) && !/^\/(my|market|search|login|signup)\b/.test(path),
   }[store] || false;
   // Plain, short text: no control characters, single spaces.
   const tidy = (s, max = 300) => String(s || "").replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2060-\u2064\ufeff]/g, " ")
@@ -45,7 +45,7 @@ function readProductPage() {
     name = name || parts.slice(0, -2).join(" - "); creator = creator || parts[parts.length - 2];
   }
   const byWord = title.match(/^(.+?)\s+by\s+(.+?)(?:\s+[-|｜]\s+.*)?$/i);
-  if (byWord && (store === "itch" || store === "jinxxy" || store === "gumroad")) { name = name || byWord[1]; creator = creator || byWord[2]; }
+  if (byWord && (store === "itch" || store === "gumroad")) { name = name || byWord[1]; creator = creator || byWord[2]; }
   if (store === "itch" && !creator) creator = host.split(".")[0];
   if (store === "payhip" && !creator) creator = tidy(meta("og:site_name"));
   if (store === "gumroad" && !creator && host !== "gumroad.com") creator = host.split(".")[0];

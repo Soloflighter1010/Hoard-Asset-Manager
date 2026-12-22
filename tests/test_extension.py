@@ -103,12 +103,12 @@ class ReadingThePage(IsolatedTestCase):
                                            {"store": "itch", "isProduct": True, "name": "Fox Base", "creator": "Kitsu", "version": "1.0.3"}),
         "https://kitsu.gumroad.com/l/hoodie?ref=x": ('<script type="application/ld+json">{"@type": "Product", "name": "Hoodie", "brand": {"name": "Kitsu"}}</script>', "",
                                                      {"store": "gumroad", "isProduct": True, "name": "Hoodie", "creator": "Kitsu", "url": "https://kitsu.gumroad.com/l/hoodie"}),
-        "https://jinxxy.com/kitsu/cool-hat": ("<title>Cool Hat by Kitsu | Jinxxy</title>", "",
-                                              {"store": "jinxxy", "isProduct": True, "name": "Cool Hat", "creator": "Kitsu"}),
+        # (Jinxxy's pages aren't read: background.js never runs the reader there, and it reads nothing if it is)
+        "https://jinxxy.com/kitsu/cool-hat": ("<title>Cool Hat by Kitsu | Jinxxy</title>", "", {"error": "jinxxy"}),
         "https://payhip.com/b/AbC12": ('<title>Paws</title><meta property="og:site_name" content="Kitsu Shop">', "",
                                        {"store": "payhip", "isProduct": True, "name": "Paws", "creator": "Kitsu Shop"}),
         "https://booth.pm/ja/browse/3D": ("<title>BOOTH</title>", "", {"store": "booth", "isProduct": False}),
-        "https://jinxxy.com/my/inventory": ("<title>Inventory</title>", "", {"store": "jinxxy", "isProduct": False}),
+        "https://jinxxy.com/my/inventory": ("<title>Inventory</title>", "", {"error": "jinxxy"}),
         "https://example.com/item": ("<title>Something</title>", "", {"store": "", "isProduct": False}),
     }
 
@@ -133,6 +133,35 @@ class ReadingThePage(IsolatedTestCase):
                     self.assertEqual({k: got[k] for k in want}, want, got)
                     page.unroute("**/*")
             browser.close()
+
+
+class TheButton(IsolatedTestCase):
+    """background.js: Hoard's button reads the tab you click on, but never a Jinxxy one (Jinxxy won't support, allow
+    or endorse Hoard): nothing runs in it, and the guide opens saying why."""
+
+    def test_a_jinxxy_tab_is_never_read(self):
+        browser_or_skip(self)
+        from playwright.sync_api import sync_playwright
+        stub = """window.calls = { run: [], open: [] };
+          window.chrome = {
+            action: { onClicked: { addListener: f => { window.clicked = f; } } },
+            scripting: { executeScript: async o => { calls.run.push(o.target.tabId); return [{ result: { store: "booth" } }]; } },
+            tabs: { create: async o => { calls.open.push(o.url); } },
+            runtime: { getURL: p => "ext:/" + p } };"""
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch()
+            page = browser.new_page()
+            page.set_content("<!doctype html><title>x</title>")
+            page.add_script_tag(content=stub)
+            page.add_script_tag(content=(SOURCE / "read-page.js").read_text("utf-8"))
+            page.add_script_tag(content=(SOURCE / "background.js").read_text("utf-8"))
+            for n, url in enumerate(("https://jinxxy.com/kitsu/cool-hat", "https://shop.jinxxy.com/x", "https://booth.pm/ja/items/1"), 1):
+                page.evaluate("t => window.clicked(t)", {"id": n, "index": 0, "url": url})
+            calls = page.evaluate("window.calls")
+            browser.close()
+        self.assertEqual(calls["run"], [3], "only the Booth tab is read")
+        said = [json.loads(__import__("urllib.parse").parse.unquote(u.split("#", 1)[1])) for u in calls["open"]]
+        self.assertEqual(said, [{"error": "jinxxy"}, {"error": "jinxxy"}, {"store": "booth"}])
 
 
 class TheGuide(IsolatedTestCase):
@@ -203,6 +232,10 @@ class TheGuide(IsolatedTestCase):
             page.goto("about:blank")   # (a new address after #, on the same page, isn't a new page)
             page.goto("https://ext.test/guide.html#" + json.dumps({"store": "booth", "isProduct": False}))
             self.assertIn("isn't a product's own page", page.inner_text("#pageSaid"))
+            page.goto("about:blank")
+            page.goto("https://ext.test/guide.html#" + json.dumps({"error": "jinxxy"}))
+            self.assertIn("Hoard doesn't read Jinxxy's pages", page.inner_text("#pageSaid"))
+            self.assertEqual(page.input_value("#fStore"), "")
             self.assertEqual(errors, [])
             browser.close()
 

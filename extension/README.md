@@ -1,7 +1,8 @@
 # Hoard asset manifest: the browser extension
 
-Make an `asset-manifest.json` for a product you sell, from its own page on Booth, Gumroad, Payhip, itch.io or Jinxxy,
-step by step, in your own browser. The format is open: [docs/ASSET-MANIFEST.md](../docs/ASSET-MANIFEST.md).
+Make an `asset-manifest.json` for a product you sell, from its own page on Booth, Gumroad, Payhip or itch.io, step
+by step, in your own browser. The format is open: [docs/ASSET-MANIFEST.md](../docs/ASSET-MANIFEST.md). It doesn't read
+Jinxxy's pages: Jinxxy won't support, allow or endorse Hoard, so the button reads nothing there and the guide says why.
 
 1. Open your product's page on its store, and click Hoard's button in the toolbar.
 2. A guide opens beside it, in four steps:
