@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import io
 import json
+import os
 import re
 import struct
 import tempfile
@@ -261,7 +262,8 @@ class TheGuide(IsolatedTestCase):
         with zipfile.ZipFile(old_names) as z:
             self.assertEqual((z.namelist(), z.infolist()[0].flag_bits & 0x800), (["Fa\u00e7ade.png"], 0))
         folder = tmp / "Fox Base"
-        for rel in ("Fox.unitypackage", "Textures/fur.png", "Icon\r", "asset.json", "_manifest.json", "Textures/.DS_Store"):
+        mac_icon = () if os.name == "nt" else ("Icon\r",)   # (macOS's custom-icon file: a name Windows can't have)
+        for rel in ("Fox.unitypackage", "Textures/fur.png", "asset.json", "_manifest.json", "Textures/.DS_Store") + mac_icon:
             (folder / rel).parent.mkdir(parents=True, exist_ok=True)
             (folder / rel).write_bytes(b"x")
 
