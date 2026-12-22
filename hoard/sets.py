@@ -640,7 +640,7 @@ class SetStore:
             sets = data["sets"]
             items = [k for k in body.get("items", []) if isinstance(k, str) and TAG_KEY_RX.match(k)] \
                 if isinstance(body.get("items"), list) else []
-            made, imported = None, None
+            made, imported, renamed = None, None, None
 
             def remember(s: dict, keys) -> None:   # what each product added is, for showing and sharing the set
                 known = s.setdefault("products", {})
@@ -731,7 +731,7 @@ class SetStore:
                     marks = {**(s.get("marks") or {}), photo: given}
                     s["marks"] = clean_marks(marks, s["photos"], s["items"])
                 elif action == "details":
-                    self._fill_in(s, body)
+                    renamed = self._fill_in(s, body, data)
                 elif action == "picture":
                     s.pop("picture", None)
                     if body.get("image") is not None:
@@ -745,14 +745,16 @@ class SetStore:
             self._save(data)
             if action in ("picture", "delete", "details"):
                 _tidy_pictures(data["sets"])
-        return {**data, **({"made": made} if made else {}), **({"imported": imported} if imported else {})}
+        return {**data, **({"made": made} if made else {}), **({"imported": imported} if imported else {}),
+                **({"renamed": renamed} if renamed else {})}
 
     @staticmethod
-    def _fill_in(s: dict, body: dict) -> None:
+    def _fill_in(s: dict, body: dict, data: dict) -> list | None:
         """{"action": "details", "id", "key", "name"?, "creator"?, "price"?, "image"?}: a wishlist's bookmark (a
         product whose page Hoard doesn't read: wishlists.bookmark_of), as you fill it in from its page. Each part
         given is changed (an empty creator or price, or a null image, takes it off); the rest stay. A new name is a
-        new product key, in its place in the list."""
+        new product key, in its place in the list, with its target price and its marks on the set's photos: [old,
+        new] then, for your tags and marks of it to follow (api/sets.py), else None."""
         from .wishlists import parse_price
         key, known = body.get("key"), s.get("products") or {}
         p = known.get(key) if isinstance(key, str) and key in s["items"] else None
@@ -788,6 +790,13 @@ class SetStore:
         known[new_key] = new
         s["products"] = known
         s["items"] = [new_key if k == key else k for k in s["items"]]
+        if new_key == key:
+            return None
+        if key in (data.get("targets") or {}):   # (its target price, issue #457)
+            data["targets"] = {**{k: v for k, v in data["targets"].items() if k != key}, new_key: data["targets"][key]}
+        for url, marks in (s.get("marks") or {}).items():   # (where it is on the wishlist's photos, issue #346)
+            s["marks"][url] = [[new_key, *m[1:]] if m[0] == key else m for m in marks]
+        return [key, new_key]
 
     def rekey(self, old: str, new: str, keep: bool = False) -> bool:
         """A product renamed in Hoard (a Local product, issue #416): each set that has it keeps it under its new name,

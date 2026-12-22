@@ -133,11 +133,20 @@ def _add_links(self, sid: str, links, later: bool = False):
     if found.get("kind") != "wishlist":
         return self._json({"error": "Products are added by link to wishlists. A set is made from what's in your library."}, 400)
     got, said, refused = [], [], []
+    have = {p.get("url"): (k, p) for k, p in (found.get("products") or {}).items() if isinstance(p, dict)}   # (its own)
     delay = max(1.0, float(self.server.cfg.get("request_delay", 1.0) or 0))
     for link in [wishlists.pasted_link(str(x)[:2000]) for x in links[:30]]:   # (pasted without https://: #478)
         try:
             p = wishlists.bookmark_of(link)   # (a store whose pages Hoard doesn't read: kept as a link, for you
             if p:                             # to fill in from its page)
+                if p["url"] in have:   # (on it already: what you filled in stays)
+                    said.append({"link": link[:200], "added": have[p["url"]][1].get("name") or p["name"], "bookmark": True})
+                    continue
+                key = app.tag_key(p["store"], p["name"], p.get("id"))
+                if key in found.get("items", []) or any(app.tag_key(x["store"], x["name"], x.get("id")) == key for x in got):
+                    p["name"] = f"{p['name']} by {p['creator']}" if p.get("creator") else p["name"]   # (another's of that
+                    # name: a key leaves out what's in brackets, so it's said in words)
+                have[p["url"]] = (None, p)
                 got.append(p)
                 said.append({"link": link[:200], "added": p["name"], "bookmark": True})
                 continue
@@ -458,6 +467,9 @@ def post_api_sets(self, path, body, query):
             app.shortlinks.delete(gone["short"]["id"], gone["short"]["token"])
         except app.shortlinks.ShortLinkError:
             kept_short = gone["short"]["expires"]   # (it runs out by itself)
+    if data.get("renamed"):   # (Fill in gave a product a new name: your tags and marks of it go with it)
+        for kept in (app.TagStore(), app.MarkStore()):
+            kept.rekey(*data["renamed"])
     srv.start_worker("Updating Unity catalog", app.rebuild_catalog_quietly, srv)   # (Unity's Import set)
     if body.get("action") == "import" and data.get("made"):   # (issue #471: its products' pictures, kept for offline use)
         srv.keep_set_pictures([data["made"]])

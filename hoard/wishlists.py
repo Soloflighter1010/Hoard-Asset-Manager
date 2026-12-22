@@ -271,7 +271,8 @@ def bookmark_of(link) -> dict | None:
     parts = urlparse(url).path.strip("/").split("/")
     slug = parts[-1]
     name = re.sub(r"[-_+]+", " ", slug).strip() or slug
-    got = product(store, name[:1].upper() + name[1:], id_=slug, creator=parts[0] if len(parts) > 1 else None, url=url)
+    creator = parts[0] if len(parts) > 1 else ""
+    got = product(store, name[:1].upper() + name[1:], id_=f"{creator}.{slug}"[-80:], creator=creator or None, url=url)
     return {**got, "bookmark": True} if got else None
 
 

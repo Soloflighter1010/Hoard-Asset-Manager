@@ -1017,6 +1017,32 @@ class InHoard(IsolatedTestCase):
         self.assertEqual(self.api("/api/sets", {"action": "details", "id": made, "key": cap, "name": "Mine"})["status"], 400,
                          "a product whose page Hoard reads isn't filled in by hand")
 
+    def test_a_filled_in_link_keeps_what_you_gave_it(self):
+        """A product kept as its link: renamed by Fill in, its target price, your 18+ mark and your tags go with it to
+        its new name; pasting its link again leaves what you filled in as it is; and two creators' products of the
+        same name are both kept, the second named with its creator."""
+        made = self.api("/api/sets", {"action": "create", "name": "Want", "items": [], "kind": "wishlist"})["made"]
+        got = self.api("/api/sets", {"action": "add-links", "id": made,
+                                     "links": ["https://jinxxy.com/Mochi/fox-tail", "https://jinxxy.com/Kitsu/fox-tail"]})
+        self.assertEqual([x["added"] for x in got["links"]], ["Fox tail", "Fox tail by Kitsu"], "both kept")
+        view = lambda: {x["url"]: x for x in next(s for s in self.api("/api/sets")["sets"] if s["id"] == made)["items"]}   # noqa: E731
+        mochi = view()["https://jinxxy.com/Mochi/fox-tail"]
+        self.api("/api/sets", {"action": "details", "id": made, "key": mochi["key"], "price": "1,200 JPY"})
+        self.api("/api/sets", {"action": "price-target", "key": mochi["key"], "amount": 900})
+        self.api("/api/marks", {"kind": "adult", "keys": [mochi["key"]], "on": True})
+        self.api("/api/tags", {"action": "assign", "keys": [mochi["key"]], "add": ["tail"]})
+        self.api("/api/sets", {"action": "details", "id": made, "key": mochi["key"], "name": "Fox Tail Deluxe"})
+        it = view()["https://jinxxy.com/Mochi/fox-tail"]
+        self.assertNotEqual(it["key"], mochi["key"])
+        self.assertEqual((it["name"], it["price"]["amount"], it["target"]["amount"], it["adult"]), ("Fox Tail Deluxe", 1200.0, 900.0, True))
+        from hoard.tags import TagStore
+        self.assertEqual(TagStore().load()["items"].get(it["key"]), ["tail"], "your tags of it, under its new name")
+        self.assertNotIn(mochi["key"], TagStore().load()["items"])
+        again = self.api("/api/sets", {"action": "add-links", "id": made, "links": ["https://jinxxy.com/Mochi/fox-tail"]})
+        self.assertEqual(again["links"][0]["added"], "Fox Tail Deluxe")
+        it = view()["https://jinxxy.com/Mochi/fox-tail"]
+        self.assertEqual((it["name"], it["price"]["amount"], len(view())), ("Fox Tail Deluxe", 1200.0, 2), "as you filled it in")
+
     @unittest.skipUnless(BROWSER, "needs Playwright's Chromium (python -m playwright install chromium)")
     def test_fill_in_and_18_on_a_wishlists_tile(self):
         """On the wishlist, a product kept as its link says Hoard knows only its link, with Fill in...; and any product
