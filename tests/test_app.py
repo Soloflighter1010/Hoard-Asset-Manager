@@ -4,6 +4,7 @@ Run from the repository root:  python -m unittest discover -s tests -v
 """
 from __future__ import annotations
 
+import errno
 import http.client
 import json
 import os
@@ -15,6 +16,7 @@ import threading
 import time
 import unittest
 from tests.isolation import IsolatedTestCase
+from tests.installed import needs, require
 from hoard import storage
 from pathlib import Path
 
@@ -293,6 +295,27 @@ class EditableCopies(IsolatedTestCase):
     """Issue #82: files changed in the downloads folder are replaced by the next sync, and an edited file can't be
     told from a tampered one. An editable copy goes to a folder of its own that Hoard never checks or replaces;
     only files still as Hoard downloaded them are copied, so a changed one isn't passed on as the store's."""
+
+    def test_the_pages_warn_where_people_would_change_a_file(self):
+        """T-DL-1: a product's details in Downloads (beside Open folder), Settings' Downloads folder and the setup
+        assistant's folder step say plainly not to change the files there, and point to Make an editable copy. The
+        details said "puts back any that were changed" in small print, which nobody took for a warning."""
+        web = REPO / "hoard" / "web"
+        details = (REPO / "ui" / "DownloadDetail.svelte").read_text("utf-8")   # (Downloads' details, issue #444)
+        self.assertFalse("puts back any that were changed" in details, "the old small print is gone")
+        warning = re.search(r'<p class="edit-warn">(.*?)</p>', details, re.S)
+        self.assertIsNotNone(warning, "a warning of its own, not the faint small print")
+        self.assertIn("Don't change the files here.", warning.group(1))
+        self.assertIn("<b>Make an editable copy</b>", warning.group(1))
+        self.assertIn(".detail .edit-warn", (web / "downloads.html").read_text("utf-8"))
+        self.assertIn("To change one, make an editable copy", (web / "shared.js").read_text("utf-8"))
+        self.assertIn("choose <strong>Make an editable copy</strong>", (REPO / "ui" / "SetupStep.svelte").read_text("utf-8"))
+        key = re.sub(r"\s+", " ", re.sub(r"<(strong|b)>(.*?)</\1>", "", warning.group(1))).strip()
+        for lang in ("ja", "ko"):   # (translated as one sentence, its two marked parts in it)
+            catalog = json.loads((web / "i18n" / f"{lang}.json").read_text("utf-8"))
+            sentence = next((k for k in catalog if k.startswith("<0>Don't change the files here.</0>")), None)
+            self.assertIsNotNone(sentence, lang)
+            self.assertEqual(re.sub(r"\s+", " ", re.sub(r"<(\d)>(.*?)</\1>", "", sentence)).strip(), key, lang)
 
     def setUp(self):
         from hoard import tags
@@ -1037,7 +1060,8 @@ class Retries(IsolatedTestCase):
         gone = requests.HTTPError("404 Not Found", response=mock_response(404))
         busy = requests.HTTPError("503", response=mock_response(503))
         for e, again in ((gone, False), (common.NotLoggedIn("signed out"), False),
-                         (egress.UnsafeRequest("refused"), False), (busy, True), (ConnectionError(), True)):
+                         (egress.UnsafeRequest("refused"), False), (busy, True), (ConnectionError(), True),
+                         (OSError(errno.ENAMETOOLONG, "File name too long"), False), (OSError(errno.EIO, "I/O"), True)):
             calls = []
 
             def fails(e=e):
@@ -1566,7 +1590,7 @@ class RecoveryPhrase(IsolatedTestCase):
         self.assertEqual(st.load()["failures"], 1, "a typo is pointed out without counting as a wrong try")
         st.recover(phrase.upper(), "7777")
         st.check_pin("7777")
-        self.assertEqual(st.load()["hidden"], {"booth:secret"}, "hidden items stay hidden")
+        self.assertEqual(st.load()["hidden"], {"booth:secret"}, "hidden products stay hidden")
         self.assertEqual(st.load()["failures"], 0)
 
     def test_lockout_covers_phrases(self):
@@ -1859,6 +1883,8 @@ class SetupAssistant(IsolatedTestCase):
                                               ({"chrome", "msedge"}, "msedge", "msedge", "Microsoft Edge"),
                                               ({"msedge"}, "chrome", "chromium", "Hoard's own browser")):
             with self.subTest(choice=choice, installed=sorted(installed)):
+                if used == "chromium":   # (installing Hoard's own browser is Playwright's)
+                    require(self, "playwright")
                 job = jobs.Jobs({**config.load_config(), "browser_channel": choice, "automated_sign_in": True}, lib)
                 said, out = [], io.StringIO()
                 with mock.patch("hoard.browser.channel_installed", lambda channel, cfg=None: channel in installed), \
@@ -2557,6 +2583,25 @@ class ItchAPI(IsolatedTestCase):
         self.assertIn("didn't match itch.io's checksum", report.failed[0])
         self.assertFalse((root / "Itch" / "Kitsu Studio" / "Paw Suit" / "PawSuit_v1.2.unitypackage").exists())
 
+    def test_an_update_that_doesnt_match_its_checksum_leaves_the_copy_you_have(self):
+        from unittest import mock
+        cfg = _ItchStandIn.use(self)
+        root = Path(tempfile.mkdtemp())
+        folder = root / "Itch" / "Kitsu Studio" / "Paw Suit"
+        with mock.patch.object(downloader, "save_thumbnail", lambda *a, **k: None):
+            self.sync(cfg, root)
+            _ItchStandIn.DATA[5550001] = b"PAW2" * 1000   # the creator updates it, under the same name
+            try:
+                with mock.patch.object(downloader, "md5_of", lambda path: "0" * 32):
+                    report = self.sync(cfg, root)
+            finally:
+                _ItchStandIn.DATA[5550001] = b"PAW" * 1000
+        self.assertIn("didn't match itch.io's checksum", report.failed[0])
+        self.assertEqual((folder / "PawSuit_v1.2.unitypackage").read_bytes(), b"PAW" * 1000, "the good copy is kept")
+        self.assertEqual(sorted(p.name for p in folder.iterdir() if ".part" in p.name), [], "the bad download is gone")
+        self.assertFalse(any("PawSuit" in p.name for p in root.rglob("*") if p.is_file() and p.parent != folder),
+                         "nothing was moved into previous versions")
+
     def test_a_refused_key(self):
         from hoard import itch, vault
         cfg = _ItchStandIn.use(self)
@@ -2784,7 +2829,7 @@ class PayhipShopByShop(IsolatedTestCase):
         safety.set_extra_sites("payhip", ["kitskennel.com"])
         got = {e["name"]: e for e in library.enrich([kit], {})}
         self.assertTrue(got["Kit Tail"]["payhip_shop_added"], "added since: a refresh brings its links")
-        html_src = (REPO / "hoard" / "web" / "library.js").read_text("utf-8")
+        html_src = (REPO / "ui" / "LibraryDetail.svelte").read_text("utf-8")   # (Library's details, issue #444)
         self.assertIn('data-act="add-shop"', html_src)
 
 
@@ -3029,6 +3074,46 @@ class CommandLine(IsolatedTestCase):
             with contextlib.redirect_stdout(out), self.assertRaises(SystemExit):
                 cli.main([cmd, "--help"])
             self.assertIn("usage", out.getvalue().lower(), cmd)
+
+    def test_a_command_that_changes_the_library_doesnt_run_while_hoard_is_open(self):
+        """CORE-5: a command run beside the open app would write over the download records it saves, and it over
+        the command's. It says so, before it opens anything."""
+        from unittest import mock
+        from hoard.app import InstanceLock
+        app_lock = InstanceLock(paths.data_dir() / "running.lock")
+        self.assertTrue(app_lock.acquire())
+        self.addCleanup(app_lock.release)
+        for argv in (["tags"], ["sync"], ["sync", "--dry-run"], ["refresh"], ["verify"], ["logout", "all"]):
+            with self.subTest(argv=argv), mock.patch.object(cli, "load_config", side_effect=AssertionError("opened")), \
+                    self.assertRaises(SystemExit) as said:
+                cli.main(argv)
+            self.assertEqual(str(said.exception), f"Hoard is open, so {argv[0]} didn't run: the two would change the "
+                             "same records at once. Close Hoard (or let its other command finish) and run it again, "
+                             "or do it in Hoard's window.")
+
+    def test_a_command_that_only_reads_runs_while_hoard_is_open(self):
+        from unittest import mock
+        from hoard.app import InstanceLock
+        app_lock = InstanceLock(paths.data_dir() / "running.lock")
+        self.assertTrue(app_lock.acquire())
+        self.addCleanup(app_lock.release)
+        with mock.patch.object(cli, "self_test", return_value=0), self.assertRaises(SystemExit) as said:
+            cli.main(["self-test"])
+        self.assertEqual(said.exception.code, 0)
+        with mock.patch.object(cli, "cmd_debug") as debug:
+            cli.main(["debug", "booth"])
+        debug.assert_called_once()
+
+    def test_hoard_doesnt_open_while_a_command_changes_the_library_and_can_once_it_ends(self):
+        from unittest import mock
+        from hoard.app import InstanceLock
+        app_lock = InstanceLock(paths.data_dir() / "running.lock")
+        held = []
+        with mock.patch.object(cli, "build_catalog", side_effect=lambda *a: held.append(app_lock.acquire())):
+            cli.main(["tags"])
+        self.assertEqual(held, [False], "the app's lock was held while the command ran")
+        self.assertTrue(app_lock.acquire(), "and let go when it ended")
+        app_lock.release()
 
 
 class CatalogSeal(IsolatedTestCase):
@@ -4192,6 +4277,7 @@ class SameButtonAgain(IsolatedTestCase):
         self.assertTrue(any("no longer on the page" in f for f in report.failed), report.failed)
 
 
+@needs("playwright")
 class ForceStopInstall(IsolatedTestCase):
 
     def test_a_stop_that_comes_as_the_download_starts(self):
@@ -4217,6 +4303,40 @@ class ForceStopInstall(IsolatedTestCase):
                 setup.install_browser(lambda line: None, stop=stop)
         self.assertEqual(killed, [True])
         self.assertEqual(setup._installing, [], "let go of")
+
+
+class BrowserInstallFails(IsolatedTestCase):
+    """T-SETUP-1: when Hoard's browser doesn't download, the setup assistant can say why."""
+
+    def test_a_failed_download_keeps_the_installers_own_words_for_why(self):
+        """The job carries Hoard's explanation and, beside it, the installer's line that names the error (it was only
+        in the log, so the assistant had nothing to show but a toast behind it)."""
+        import contextlib
+        import io
+        from unittest import mock
+        from hoard import diagnostics
+
+        def fails(progress, stop=None):
+            for line in ("Downloading Chromium 131.0 from https://example.invalid/chromium.zip",
+                         "Error: getaddrinfo ENOTFOUND example.invalid", "    at whatever (node:internal)"):
+                progress(line)
+            raise RuntimeError("the browser download didn't finish. Check your connection and try again.")
+        job = jobs.Jobs(config.load_config(), library.Library(Path(tempfile.mkdtemp()) / "library.json"))
+        with mock.patch.object(jobs, "install_browser", fails), \
+                mock.patch.object(diagnostics, "record_note", lambda **kw: {}), \
+                contextlib.redirect_stdout(io.StringIO()):
+            job._install_browser([])
+        self.assertEqual(job.state["error"], "The browser download didn't finish. Check your connection and try again.")
+        self.assertEqual(job.state["reason"], "Error: getaddrinfo ENOTFOUND example.invalid")
+        self.assertIn("reason", server.public_job(job.state), "and the page is given it")
+
+    def test_the_reason_is_the_last_line_that_names_an_error(self):
+        from hoard import setup
+        self.assertEqual(setup.install_reason(["a", "Failed to install browsers", "Error: no space left", "  at x"]),
+                         "Error: no space left")
+        self.assertEqual(setup.install_reason(["Downloading", "", "  half way  "]), "half way", "or else the last it said")
+        self.assertEqual(setup.install_reason([]), "")
+        self.assertEqual(len(setup.install_reason(["Error: " + "x" * 1000])), 300)
 
 
 class ChosenFiles(IsolatedTestCase):

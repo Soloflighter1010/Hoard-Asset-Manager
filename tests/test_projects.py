@@ -234,7 +234,7 @@ class ProjectsPage(IsolatedTestCase):
             self.assertEqual(name.input_value(), "My Avatar", "named for the project, to change if you like")
             name.fill("My Avatar, as worn")
             page.locator("dialog[open] button", has_text="OK").click()
-            page.get_by_text("Made the set My Avatar, as worn, with 2 products in it.").wait_for()
+            page.get_by_text("Created the set My Avatar, as worn with 2 products in it.").wait_for()
             page.locator('#storeSeg [data-store="Sets"] .n', has_text="1").wait_for()   # Downloads shows it straight away
             [made] = SetStore().load()["sets"]
             self.assertEqual(made["items"], [tags_key("Booth", "Rusk"), tags_key("Gumroad", "Mochi")],
@@ -244,7 +244,7 @@ class ProjectsPage(IsolatedTestCase):
             page.click("#projectsWin [data-pj='report']")
             page.click("#projectsWin [data-proj='set']")
             page.locator("dialog[open] button", has_text="OK").click()
-            page.get_by_text("Made the set My Avatar, with 2 products in it.").wait_for()
+            page.get_by_text("Created the set My Avatar with 2 products in it.").wait_for()
             self.assertEqual(len(SetStore().load()["sets"]), 2)
             self.assertEqual(errors, [])
             browser.close()

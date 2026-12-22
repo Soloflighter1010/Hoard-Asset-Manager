@@ -108,7 +108,7 @@ def get_api_setup(self, path, body, query):
     """GET /api/setup. Serve this endpoint through the shared HTTP boundary."""
     srv = self.server
     u = app.urlparse(self.path)
-    return self._json({**app.setup_status(srv.cfg), "job": app.public_job(srv.jobs.state, self._hidden_names()),
+    return self._json({**app.setup_status(srv.cfg, srv.lib), "job": app.public_job(srv.jobs.state, self._hidden_names()),
                        "close_to_taskbar": bool(srv.cfg.get("close_to_taskbar", True)),
                        # issue #288: its notifications step (the addresses described, as Settings has them)
                        "apprise": {"available": app.alerts.available(), "addresses": app.alerts.described(srv.cfg),
@@ -132,7 +132,7 @@ def post_api_settings(self, path, body, query):
     busy = [k for k in app.JOB_SETTINGS if k in body]
     if busy and srv.in_use(app.setting_uses(body)):
         return self._json({"error": "That setting can't change while Hoard is refreshing or downloading. It's "
-                                    "put back: change it again once the current job has finished.",
+                                    "been put back, so change it again once the current job has finished.",
                            "settings": app.public_settings(srv.cfg)}, 409)
     try:
         change = app.apply_settings(srv.cfg, body)
@@ -159,6 +159,11 @@ def post_api_diagnostics_open_folder(self, path, body, query):
         return self._json({"ok": True, "opened_in": app.reveal(folder), "folder": str(folder)})
     except OSError as e:
         return self._json({"error": str(e)}, 500)
+
+
+def get_api_diagnostics_problems(self, path, body, query):
+    """GET /api/diagnostics/problems. The problems Hoard recorded since it opened, sanitized (the bar's mascot lists them)."""
+    return self._json({"problems": app.diagnostics.problems_this_run(self.server.cfg), "started": app.diagnostics.STARTED})
 
 
 def post_api_diagnostics_report(self, path, body, query):
@@ -228,7 +233,7 @@ def post_api_backup_check(self, path, body, query):
         return self._json({"ok": True, **done})
     replaces_hidden = isinstance((doc.get("marks") or {}).get("pin"), dict) if isinstance(doc.get("marks"), dict) else False
     if replaces_hidden and app.MarkStore().view()["pin"] and not self._unlocked():
-        return self._json({"error": "This backup has hidden items, which take the place of yours: unlock your "
+        return self._json({"error": "This backup has hidden products, which would replace yours. Unlock your "
                                     "hidden library first, then restore it."}, 409)
     try:   # how things are now, kept first, so a restore can be undone
         with srv.cfg_lock:
@@ -256,7 +261,7 @@ def post_api_backup_check(self, path, body, query):
 
 
 def post_api_folders_change(self, path, body, query):
-    """POST /api/folders/change {id, path (none: back where it started), confirm, move}. Issue #385: one of Hoard's
+    """POST /api/folders/change {id, path (none: back where it started), confirm, move, move_extras}. Issue #385: one of Hoard's
     folders somewhere else; without confirm, what that would do (relocate.plan), nothing changed."""
     from .. import paths, relocate
     srv = self.server
@@ -265,7 +270,8 @@ def post_api_folders_change(self, path, body, query):
     try:
         if body.get("confirm") is not True:
             return self._json({"ok": True, "plan": relocate.plan(srv, pid, value)})
-        done = relocate.change(srv, pid, value, move=body.get("move") is True)
+        done = relocate.change(srv, pid, value, move=body.get("move") is True,
+                               move_extras=body.get("move_extras") is True)
     except ValueError as e:
         return self._json({"error": str(e)}, 400)
     except OSError as e:
@@ -378,7 +384,7 @@ def post_api_apprise_test(self, path, body, query):
     done), or the plain test"""
     srv = self.server
     if not app.alerts.available():
-        return self._json({"error": "Apprise isn't installed. Run Setup again to install it."}, 400)
+        return self._json({"error": app.alerts.NOT_INSTALLED}, 400)
     addresses = app.alerts.by_id(srv.cfg, str(body.get("id"))) if body.get("id") else app.alerts.urls(srv.cfg)
     if not addresses:
         return self._json({"error": "Add an Apprise address first." if not body.get("id") else "That address isn't kept any more."}, 400)
@@ -397,7 +403,7 @@ def post_api_notify_test(self, path, body, query):
     drop, a download partly done, or a plain test), in the pages' language, as Counts only says"""
     srv = self.server
     if not srv.can_notify:
-        return self._json({"error": "This device's notifications come from Hoard's app: open Hoard's window to see them."}, 400)
+        return self._json({"error": "This device's notifications come from Hoard's app. Open Hoard's window to see them."}, 400)
     lang = app.i18n.language(srv.cfg, srv.accept_language)
     sample = app.alerts.sample(body.get("sample"), app.alerts.counts_only(srv.cfg), lang)
     from .. import notify
@@ -439,7 +445,7 @@ def post_api_quit(self, path, body, query):
     srv = self.server
     u = app.urlparse(self.path)
     if not srv.quit_app:
-        return self._json({"error": "Hoard is running as a server; stop it where it was started."}, 409)
+        return self._json({"error": "Hoard is running as a server. Stop it where you started it."}, 409)
     if srv.working() and not body.get("anyway"):
         return self._json({"busy": True, "error": "Hoard is still working."}, 409)   # the page asks what to do
     app.threading.Timer(0.3, srv.quit_app).start()   # after this answer is on its way
@@ -453,10 +459,10 @@ def post_api_app_close(self, path, body, query):
     from ..app import quit_now, quit_when_done
     how = body.get("how")
     if not srv.quit_app:
-        return self._json({"error": "Hoard is running as a server; stop it where it was started."}, 409)
+        return self._json({"error": "Hoard is running as a server. Stop it where you started it."}, 409)
     if how == "background":
         if not srv.hide_window:
-            return self._json({"error": "Hoard carries on in the background only in its own window."}, 409)
+            return self._json({"error": "Hoard can only keep working in the background when it runs in its own window."}, 409)
         app.threading.Timer(0.3, srv.hide_window).start()
     elif how == "wait":
         app.threading.Thread(target=quit_when_done, args=(srv,), daemon=True).start()
@@ -492,6 +498,85 @@ def post_api_setup_migrate(self, path, body, query):
 
 
 
+# ---- Settings, Appearance: your own themes (hoard/themes.py), imported from a theme file, removed, and saved as one
+def _display_dict(srv) -> dict:
+    """The settings' display part, made a dict if it wasn't one, to change in place."""
+    if not isinstance(srv.cfg.get("display"), dict):
+        srv.cfg["display"] = {}
+    return srv.cfg["display"]
+
+
+def _settings_now(srv) -> dict:
+    """The settings as Settings is filled with them, after a change."""
+    return {**app.public_settings(srv.cfg), "libraries": srv.library_view()}
+
+
+def post_api_themes_import(self, path, body, query):
+    """POST /api/themes/import. A theme file's text (Import a theme...): checked (themes.read), kept with your own
+    themes and chosen. One with the name of one of yours takes its place, as a theme made again in the website's theme
+    builder; what may be hard to read in it is said, not refused."""
+    srv = self.server
+    text = body.get("text")
+    if not isinstance(text, str):
+        return self._json({"error": "Choose a theme file to import."}, 400)
+    try:
+        theme, unknown = app.themes.read(text)
+    except app.themes.ThemeError as e:
+        return self._json({"error": str(e)}, 400)
+    with srv.cfg_lock:
+        d = _display_dict(srv)
+        kept = app.themes.mine(d.get("my_themes"))
+        key = app.themes.mine_id(theme["name"])
+        replaced = key in kept
+        if not replaced and len(kept) >= app.themes.MAX_MINE:
+            return self._json({"error": f"Hoard keeps up to {app.themes.MAX_MINE} of your own themes. Remove one first."}, 409)
+        kept[key] = theme
+        d["my_themes"], d["theme"] = kept, key
+        srv.save_settings()
+    srv.forget_index()
+    return self._json({"ok": True, "id": key, "name": theme["name"], "replaced": replaced, "unknown": unknown,
+                       "problems": app.themes.problems(theme), "settings": _settings_now(srv)})
+
+
+def post_api_themes_remove(self, path, body, query):
+    """POST /api/themes/remove. One of your own themes, taken out of Settings (Hoard's theme in its place, if it was
+    the one chosen). Hoard's own can't be."""
+    srv = self.server
+    with srv.cfg_lock:
+        d = _display_dict(srv)
+        kept = app.themes.mine(d.get("my_themes"))
+        key = body.get("id")
+        if not isinstance(key, str) or key not in kept:
+            return self._json({"error": "That isn't one of your own themes."}, 404)
+        del kept[key]
+        d["my_themes"] = kept
+        if d.get("theme") == key:
+            d["theme"] = app.themes.DEFAULT
+        srv.save_settings()
+    srv.forget_index()
+    return self._json({"ok": True, "settings": _settings_now(srv)})
+
+
+def post_api_themes_export(self, path, body, query):
+    """POST /api/themes/export. A theme (yours, or one of Hoard's, to start your own from) saved as a theme file in
+    Documents > Hoard themes, and shown there: to share, or to open in the website's theme builder."""
+    srv = self.server
+    d = srv.cfg.get("display") if isinstance(srv.cfg.get("display"), dict) else {}
+    try:
+        theme = app.themes.as_file(str(body.get("id") or ""), app.themes.mine(d.get("my_themes")))
+    except KeyError:
+        return self._json({"error": "Choose a theme from the list."}, 404)
+    try:
+        where = app.themes.save_file(theme)
+    except OSError as e:
+        return self._json({"error": f"The theme couldn't be saved ({e.strerror or e})."}, 500)
+    try:
+        shown = app.reveal(where)
+    except OSError:
+        shown = None   # (it's saved: not being able to show the folder doesn't make that fail)
+    return self._json({"ok": True, "path": str(where), "opened_in": shown})
+
+
 METHODS = {'_places': _places}
 
 ROUTES = [
@@ -509,6 +594,7 @@ ROUTES = [
     Route('GET', '/api/setup', get_api_setup, changes=False, auth='key', image_key=False, max_body=1048576, request=(), response='object'),
     Route('POST', '/api/enter', post_api_enter, changes=False, auth='entry', image_key=False, max_body=1048576, request=(('token', 'string'),), response='object'),
     Route('POST', '/api/settings', post_api_settings, changes=True, auth='key', image_key=False, max_body=1048576, request=(), response='object'),
+    Route('GET', '/api/diagnostics/problems', get_api_diagnostics_problems, changes=False, auth='key', image_key=False, max_body=1048576, request=(), response='object'),
     Route('POST', '/api/diagnostics/open-folder', post_api_diagnostics_open_folder, changes=True, auth='key', image_key=False, max_body=1048576, request=(), response='object'),
     Route('POST', '/api/diagnostics/report', post_api_diagnostics_report, changes=True, auth='key', image_key=False, max_body=1048576, request=(('context', 'string'), ('notes', 'string')), response='object'),
     Route('POST', '/api/backup/make', post_api_backup_make, changes=True, auth='key', image_key=False, max_body=1048576, request=(), response='object'),
@@ -516,7 +602,7 @@ ROUTES = [
     Route('POST', '/api/backup/check', post_api_backup_check, changes=False, auth='key', image_key=False, max_body=83886080, request=(('content', 'string'), ('store', 'string')), response='object'),
     Route('POST', '/api/backup/restore', post_api_backup_check, changes=True, auth='key', image_key=False, max_body=83886080, request=(('content', 'string'), ('store', 'string')), response='object'),
     Route('POST', '/api/backup/bring-back', post_api_backup_check, changes=True, auth='key', image_key=False, max_body=83886080, request=(('content', 'string'), ('store', 'string')), response='object'),
-    Route('POST', '/api/folders/change', post_api_folders_change, changes=True, auth='key', image_key=False, max_body=1048576, request=(('id', 'string'), ('path', 'string'), ('default', 'boolean'), ('confirm', 'boolean'), ('move', 'boolean')), response='object'),
+    Route('POST', '/api/folders/change', post_api_folders_change, changes=True, auth='key', image_key=False, max_body=1048576, request=(('id', 'string'), ('path', 'string'), ('default', 'boolean'), ('confirm', 'boolean'), ('move', 'boolean'), ('move_extras', 'boolean')), response='object'),
     Route('POST', '/api/folders/open', post_api_folders_open, changes=True, auth='key', image_key=False, max_body=1048576, request=(('id', 'string'),), response='object'),
     Route('POST', '/api/update/check', post_api_update_check, changes=True, auth='key', image_key=False, max_body=1048576, request=(), response='object'),
     Route('POST', '/api/update/install', post_api_update_install, changes=True, auth='key', image_key=False, max_body=1048576, request=(), response='object'),
@@ -529,5 +615,8 @@ ROUTES = [
     Route('POST', '/api/quit', post_api_quit, changes=True, auth='key', image_key=False, max_body=1048576, request=(('anyway', 'boolean'),), response='object'),
     Route('POST', '/api/app/close', post_api_app_close, changes=True, auth='key', image_key=False, max_body=1048576, request=(('how', 'string'),), response='object'),
     Route('POST', '/api/setup/done', post_api_setup_done, changes=True, auth='key', image_key=False, max_body=1048576, request=(('done', 'boolean'),), response='object'),
+    Route('POST', '/api/themes/import', post_api_themes_import, changes=True, auth='key', image_key=False, max_body=262144, request=(('text', 'string'),), response='object'),
+    Route('POST', '/api/themes/remove', post_api_themes_remove, changes=True, auth='key', image_key=False, max_body=4096, request=(('id', 'string'),), response='object'),
+    Route('POST', '/api/themes/export', post_api_themes_export, changes=True, auth='key', image_key=False, max_body=4096, request=(('id', 'string'),), response='object'),
     Route('POST', '/api/setup/migrate', post_api_setup_migrate, changes=True, auth='key', image_key=False, max_body=1048576, request=(('folder', 'string'),), response='object'),
 ]

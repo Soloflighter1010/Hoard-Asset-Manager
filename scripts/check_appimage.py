@@ -89,9 +89,33 @@ def pages(window: int) -> list[int]:
     return found
 
 
+def settled(window: int, seconds: float = 5, within: float = 90) -> list[int]:
+    """The window's page processes once they've stayed the same for seconds (none if they don't within). The window
+    opens on a page of its own, and WebKit starts page processes as it moves to Hoard's server, another site (and
+    may start a spare one after): one killed while WebKit is still starting it ends the whole window, not only its
+    page ("readPIDFromPeer: Unexpected short read from PID socket"), which isn't the crash this checks."""
+    deadline = time.monotonic() + within
+    last, since = None, time.monotonic()
+    while time.monotonic() < deadline:
+        now = sorted(pages(window))
+        if now != last:
+            last, since = now, time.monotonic()
+        elif now and time.monotonic() - since >= seconds:
+            return now
+        time.sleep(0.5)
+    return []
+
+
 def logged(data: Path, text: str) -> bool:
     """Does any of Hoard's logs say this?"""
     return any(text in log.read_text("utf-8", "replace") for log in (data / "logs").glob("*.log"))
+
+
+def newest_logged(data: Path, text: str) -> bool:
+    """Does the log written to last (this start's: the earlier starts have stopped) say this? The earlier starts'
+    logs say it too, and are kept to be shown if this one fails."""
+    logs = list((data / "logs").glob("*.log"))
+    return bool(logs) and text in max(logs, key=lambda log: log.stat().st_mtime_ns).read_text("utf-8", "replace")
 
 
 def waits_for(what, seconds: float = 90) -> bool:
@@ -176,15 +200,16 @@ def main(argv: list[str]) -> int:
     print("4. It started again, and again after its window was killed outright", flush=True)
 
     window, plain = parent(server), data / "plain-drawing.txt"
-    if not waits_for(lambda: pages(window)):
-        fail("its window had no page process (WebKitWebProcess) to crash", data, out)
-    if not waits_for(lambda: logged(data, "drawing with the graphics card"), 30):
+    if not waits_for(lambda: newest_logged(data, "drawing with the graphics card"), 30):
         fail("Hoard's log didn't say what the window draws with", data, out)
-    first = pages(window)
+    first = settled(window)   # (not while WebKit is still starting one: see settled)
+    if not first:
+        fail("its window had no page process (WebKitWebProcess) that stayed, to crash", data, out)
     for pid in first:
         os.kill(pid, signal.SIGKILL)   # (ended outright, as a crash ends it: WebKit takes SIGSEGV for its own use)
     if not waits_for(lambda: plain.is_file()):
-        fail("its page crashed, and the window didn't keep drawing without the graphics card", data, out)
+        fail("its page crashed, and the window didn't keep drawing without the graphics card"
+             + ("" if alive(window) else " (the window itself ended)"), data, out)
     if not waits_for(lambda: any(pid not in first for pid in pages(window))):
         fail("its page crashed, and wasn't loaded again", data, out)
     if not alive(server) or proc.poll() is not None:

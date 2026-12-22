@@ -219,7 +219,7 @@ def run_app(cfg: dict, config_path: Path | None, browser: bool = False, shell: b
             link, actions = link or tauri.SHELL.link, tauri.SHELL.actions
         if show_running_copy(30.0 if actions else 10.0, link=link, actions=actions):   # (Explorer starts one for each file, at once)
             return 0
-        message("Hoard is already running, but isn't answering. Close it (or restart your computer) and open it again.")
+        message("Hoard is already running, but isn't answering. If a Hoard command is running (a scheduled sync, say), let it finish; otherwise close Hoard (or restart your computer) and open it again.")
         return 1
     log_path = log_to_file() if not has_console() else None
     if shell and log_path:   # (where it is, for the shell to say if Hoard's window can't go on: issue #423)
@@ -244,7 +244,7 @@ def run_app(cfg: dict, config_path: Path | None, browser: bool = False, shell: b
             return 1
         url, srv = state["url"], state["srv"]
         from . import updater
-        updater.tidy()
+        updater.tidy()   # (installers Hoard 5.1's own updater left behind)
         srv.updates.check_in_background()
         srv.can_notify = True   # (the system's own notifications, for what you chose to see on this device: issue #457)
         srv.start_schedule()
@@ -280,9 +280,6 @@ def run_app(cfg: dict, config_path: Path | None, browser: bool = False, shell: b
         except OSError:
             pass
         lock.release()
-        if state.get("srv") is not None:   # an update Hoard quit for: its installer runs now that Hoard has stopped
-            from . import updater
-            updater.finish(state["srv"].updates)
 
 
 DEFAULT_SIZE, MIN_SIZE = (1440, 920), (900, 600)
@@ -440,11 +437,27 @@ def open_window(srv) -> None:
             return None
         return str(chosen[0] if isinstance(chosen, (list, tuple)) else chosen)
 
+    def hear_drops():
+        """Each page's drops, as pywebview sees them: with the full path of each thing dropped, which the page itself
+        is never told (hoard/linkdrop.py: a dropped folder is linked into Local where it is). Each page that loads
+        is listened to; the page's own drop goes on as before."""
+        def dropped(event):
+            """One drop on the page: the full path of each thing dropped, noted for Hoard (linkdrop.Drops)."""
+            files = ((event or {}).get("dataTransfer") or {}).get("files") or []
+            srv.window_drops.note([f.get("pywebviewFullPath") for f in files if isinstance(f, dict)])
+        try:
+            from webview.dom import DOMEventHandler
+            window.dom.document.events.drop += DOMEventHandler(dropped, prevent_default=False, stop_propagation=False)
+        except Exception as e:   # (an older pywebview: a dropped folder is chosen with the picker instead)
+            print(f"Drops on the window can't be heard: {type(e).__name__}: {e}")
+
     srv.show_window = show
     srv.hide_window = window.minimize   # to the taskbar (the Dock), where one click brings it back
     srv.quit_app = quit_app
     srv.pick_path = pick_path
     window.events.closing += closing
+    if hasattr(window.events, "loaded"):   # (a pywebview without it: a dropped folder is chosen with the picker)
+        window.events.loaded += hear_drops
     storage = data_dir() / "window"
     storage.mkdir(parents=True, exist_ok=True)
     webview.start(private_mode=False, storage_path=str(storage))

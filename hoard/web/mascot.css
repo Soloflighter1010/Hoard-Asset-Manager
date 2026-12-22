@@ -1,0 +1,332 @@
+/* ---------- Hoard's mascot (mascot.js): the heap's gold box with a face, stick arms and legs, and a lid that lifts.
+   Every pose is the same drawing: data-pose shows the parts it uses and moves them. Its colours are the theme's, so a
+   theme (or a custom one) recolours it: --gold is its body, --cave the outline (as the heap's boxes have), --gold-ink
+   its face, --bone its arms and legs, the stores' colours the little boxes. Each --mascot-* below can be set by a
+   theme to give it colours of its own. Each moving part turns about its own point (the group around it puts it
+   there); still (Reduce motion, the system's or Hoard's) every pose is held at its clearest moment. */
+.hm { display: block; overflow: visible;
+  --hm-body: var(--mascot-body, var(--gold, #F0B429));
+  --hm-line: var(--mascot-line, var(--cave, #211C18));
+  --hm-face: var(--mascot-face, var(--gold-ink, #2A1D00));
+  --hm-limb: var(--mascot-limb, var(--bone, #F4EDE3));
+  --hm-spark: var(--mascot-spark, #FFF8E6);
+  --hm-alert: var(--mascot-alert, #E5484D);
+  --hm-quiet: var(--mascot-quiet, var(--dust, #B3A695));
+  --hm-paper: var(--mascot-paper, #FFF8E6); }
+.hm :is(g, path, rect, circle, ellipse) { transform-box: view-box; transform-origin: 0 0; }
+.hm .hm-shadow { fill: var(--mascot-shadow, var(--seam, #4A4037)); opacity: .7; transform-box: fill-box; transform-origin: center; }
+.hm .hm-fill { fill: var(--hm-body); }
+.hm .hm-line { fill: none; stroke: var(--hm-line); stroke-width: 8.6; stroke-linejoin: round; }
+.hm .hm-line-s { stroke: var(--hm-line); stroke-width: 2.2; }
+.hm .hm-c-booth { fill: var(--booth, #FF6259); } .hm .hm-c-itch { fill: var(--itch, #7ED67A); } .hm .hm-c-payhip { fill: var(--payhip, #95A0FF); }
+.hm .hm-c-gumroad { fill: var(--gumroad, #FF8AD8); } .hm .hm-c-local { fill: var(--local, #E8C26A); }
+.hm .hm-rim { fill: none; stroke: var(--hm-line); stroke-width: 5; stroke-linecap: round; opacity: 0; }
+.hm :is(.hm-leg, .hm-arm) path { fill: none; stroke: var(--hm-limb); stroke-width: 3.6; stroke-linecap: round; stroke-linejoin: round; }
+.hm .hm-arm circle, .hm .hm-thumb { fill: var(--hm-limb); }
+.hm .hm-eye rect { fill: var(--hm-face); }
+.hm :is(.hm-eyes-happy, .hm-eyes-shut, .hm-brows, .hm-m-smile, .hm-m-wavy, .hm-m-flat) { fill: none; stroke: var(--hm-face);
+  stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.hm :is(.hm-m-o, .hm-m-grin) { fill: var(--hm-face); }
+.hm .hm-cheeks { fill: var(--mascot-cheek, var(--booth, #FF6259)); opacity: .45; }
+.hm .hm-spark path { fill: var(--hm-spark); }
+.hm .hm-paper { fill: var(--hm-paper); stroke: var(--hm-line); stroke-width: 2.2; }
+.hm .hm-page-head { fill: var(--booth, #FF6259); }
+.hm .hm-page-scan { fill: var(--hm-body); opacity: .55; }
+.hm .hm-page-lines { fill: none; stroke: #8A7F72; stroke-width: 1.8; stroke-linecap: round; }
+.hm .hm-burst-star { fill: var(--hm-spark); stroke: var(--hm-line); stroke-width: .5; }
+.hm .hm-cf path { fill: var(--hm-body); }
+.hm .hm-dots circle { fill: var(--hm-quiet); }
+.hm .hm-alert > circle:first-child { fill: var(--hm-alert); stroke: var(--hm-line); stroke-width: 3; }
+.hm .hm-alert > :not(:first-child) { fill: #FFFFFF; }
+.hm .hm-sweat path { fill: var(--mascot-sweat, #8ED3FF); stroke: var(--hm-line); stroke-width: 1.5; }
+.hm .hm-off path { fill: none; stroke: var(--hm-quiet); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+/* In a light theme: the logo's own yellow with its dark outline (as brand/logo-light.svg has them), never the light
+   theme's darker gold, which made it bronze. mascot.js marks it (.hm-light) from the page's colour scheme. */
+.hm.hm-light { --hm-body: var(--mascot-body-light, #F5BD2A); --hm-line: var(--mascot-line-light, #211C18);
+  --hm-face: var(--mascot-face-light, #2A1D00); }
+/* The calico cat that visits now and then (mascotCat: data-cat), while nothing's running */
+.hm .hm-cat :is(path, circle, ellipse) { stroke: var(--mascot-cat-line, var(--hm-limb)); stroke-width: 1.2; stroke-linejoin: round; }
+.hm .hm-cat-white { fill: #FFF6EC; }
+.hm .hm-cat-orange { fill: #F08A3C; }
+.hm .hm-cat-black { fill: #2B2420; }
+.hm .hm-cat :is(.hm-cat-orange, .hm-cat-black):not(.hm-cat-ear) { stroke: none; }
+.hm .hm-cat-eyes circle { fill: #2B2420; stroke: none; }
+.hm .hm-cat-nose { fill: #F2879B; stroke: none; }
+.hm .hm-cat .hm-cat-whiskers { fill: none; stroke: #8A7F72; stroke-width: .7; stroke-linecap: round; }
+.hm .hm-cat-tail path { fill: none; stroke: #2B2420; stroke-width: 2.6; stroke-linecap: round; }
+.hm .hm-cat-tail { filter: drop-shadow(0 0 .7px var(--mascot-cat-line, var(--hm-limb))); }
+.hm .hm-cat { display: none; }
+.hm[data-cat][data-pose="idle"] .hm-cat { display: inline; animation: hm-cat-in .7s cubic-bezier(.3, 1.4, .6, 1) both; }
+.hm[data-cat="leaving"] .hm-cat { animation: hm-cat-out .6s ease-in both; }
+.hm[data-cat] .hm-cat-tail { animation: hm-cat-tail 1.8s ease-in-out infinite; }
+.hm[data-cat] .hm-cat-eyes > circle { transform-box: fill-box; transform-origin: center; animation: hm-blink 3.8s infinite; animation-delay: -1s; }
+@keyframes hm-cat-in { from { transform: translateY(6px) scale(0); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes hm-cat-out { from { transform: none; opacity: 1; } to { transform: translateY(6px) scale(0); opacity: 0; } }
+@keyframes hm-cat-tail { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(-22deg); } }
+
+/* what only some poses have */
+.hm :is(.hm-eyes-happy, .hm-eyes-shut, .hm-brows, .hm-m-o, .hm-m-grin, .hm-m-wavy, .hm-m-flat, .hm-drops, .hm-burst,
+        .hm-page, .hm-sweat, .hm-jug, .hm-confetti, .hm-dots, .hm-alert, .hm-off, .hm-hat, .hm-zzz) { display: none; }
+
+/* Idle: it breathes, blinks, and its sparkle catches the light now and then */
+.hm[data-pose="idle"] .hm-all { animation: hm-bob 2.8s ease-in-out infinite; }
+.hm[data-pose="idle"] .hm-shadow { animation: hm-shadow 2.8s ease-in-out infinite; }
+.hm:is([data-pose="idle"], [data-pose="reading"], [data-pose="waiting"], [data-pose="working"], [data-pose="problems"]) .hm-eye { animation: hm-blink 4.6s infinite; }
+.hm[data-pose="idle"] .hm-spark { animation: hm-twinkle 4.6s ease-in-out infinite; }
+.hm[data-pose="idle"] .hm-arm-l { animation: hm-sway-l 2.8s ease-in-out infinite; }
+.hm[data-pose="idle"] .hm-arm-r { animation: hm-sway-r 2.8s ease-in-out infinite; }
+@keyframes hm-bob { 50% { transform: translateY(-2.5px); } }
+@keyframes hm-shadow { 50% { transform: scaleX(.88); } }
+@keyframes hm-blink { 0%, 91%, 97%, 100% { transform: scaleY(1); } 94% { transform: scaleY(.1); } }
+@keyframes hm-twinkle { 0%, 62% { transform: scale(1) rotate(0deg); } 70% { transform: scale(1.4) rotate(45deg); } 80%, 100% { transform: scale(1) rotate(90deg); } }
+@keyframes hm-sway-l { 50% { transform: rotate(-6deg); } }
+@keyframes hm-sway-r { 50% { transform: rotate(6deg); } }
+
+/* Reading (your stores, your library, what's on disk): it holds a list and runs its eyes down it, a store at a time */
+.hm[data-pose="reading"] .hm-page { display: inline; }
+.hm[data-pose="reading"] .hm-arm-r { display: none; }
+.hm[data-pose="reading"] .hm-tilt { transform: rotate(4deg); }
+.hm[data-pose="reading"] .hm-all { animation: hm-bob 2.4s ease-in-out infinite; }
+.hm[data-pose="reading"] .hm-eyes { transform: translate(3.5px, 1.5px); animation: hm-read 2.4s ease-in-out infinite; }
+.hm[data-pose="reading"] .hm-m-smile { display: none; }
+.hm[data-pose="reading"] .hm-m-flat { display: inline; }
+.hm[data-pose="reading"] .hm-page { animation: hm-page 2.4s ease-in-out infinite; }
+.hm[data-pose="reading"] .hm-page-head { animation: hm-store 9.6s step-end infinite; }
+.hm[data-pose="reading"] .hm-page-scan { animation: hm-scan 2.4s ease-in-out infinite; }
+@keyframes hm-read { 0%, 100% { transform: translate(1px, .5px); } 40% { transform: translate(5px, .5px); }
+  50% { transform: translate(1px, 3px); } 90% { transform: translate(5px, 3px); } }
+@keyframes hm-page { 50% { transform: rotate(-4deg); } }
+@keyframes hm-store { 0% { fill: var(--booth, #FF6259); } 25% { fill: var(--itch, #7ED67A); } 50% { fill: var(--payhip, #95A0FF); }
+  75% { fill: var(--gumroad, #FF8AD8); } }
+@keyframes hm-scan { 0%, 40% { transform: translateY(0); } 50%, 90% { transform: translateY(4.5px); } 100% { transform: translateY(0); } }
+
+/* Downloading (and getting an update): its lid up, it catches each box that flies in, and gulps */
+.hm[data-pose="downloading"] .hm-drops { display: inline; }
+.hm[data-pose="downloading"] .hm-lid { transform: translate(0, -8px) rotate(-24deg); animation: hm-catch .8s ease-in-out infinite; }
+.hm[data-pose="downloading"] .hm-rim { opacity: 1; }
+.hm[data-pose="downloading"] .hm-arm-l { transform: rotate(40deg); }
+.hm[data-pose="downloading"] .hm-arm-r { transform: rotate(-40deg); }
+.hm[data-pose="downloading"] .hm-eyes { transform: translate(2px, -2px); }
+.hm[data-pose="downloading"] .hm-all { animation: hm-gulp .8s ease-in-out infinite; }
+.hm[data-pose="downloading"] .hm-drop { opacity: 0; animation: hm-drop 3.2s cubic-bezier(.35, 0, .8, .6) infinite; }
+.hm[data-pose="downloading"] .hm-d1 { opacity: 1; transform: translate(14px, -22px); }
+.hm[data-pose="downloading"] .hm-d2 { animation-delay: -2.4s; }
+.hm[data-pose="downloading"] .hm-d3 { animation-delay: -1.6s; }
+.hm[data-pose="downloading"] .hm-d4 { animation-delay: -.8s; }
+@keyframes hm-drop { 0% { transform: translate(28px, -54px); opacity: 0; } 4% { opacity: 1; }
+  12% { transform: translate(14px, -24px); } 22% { transform: translate(0, 6px); opacity: 1; } 23%, 100% { transform: translate(0, 6px); opacity: 0; } }
+@keyframes hm-catch { 0%, 100% { transform: translate(0, -8px) rotate(-24deg); } 80% { transform: translate(0, -10px) rotate(-30deg); }
+  92% { transform: translate(0, -6px) rotate(-20deg); } }
+@keyframes hm-gulp { 0%, 84%, 100% { transform: scale(1); } 90% { transform: scale(1.05, .93); } 95% { transform: scale(.98, 1.03); } }
+
+/* Working (moving files, a project's task, matching pictures ...): it juggles two boxes */
+.hm[data-pose="working"] .hm-jug { display: inline; }
+.hm[data-pose="working"] .hm-arm-l { transform: rotate(55deg); animation: hm-toss-l .8s ease-in-out infinite; }
+.hm[data-pose="working"] .hm-arm-r { transform: rotate(-55deg); animation: hm-toss-r .8s ease-in-out infinite; animation-delay: -.4s; }
+.hm[data-pose="working"] .hm-eyes { transform: translate(0, -3px); animation: hm-follow 1.6s linear infinite; }
+.hm[data-pose="working"] .hm-all { animation: hm-bob .8s ease-in-out infinite; }
+.hm[data-pose="working"] .hm-j1 { transform: translate(-32px, -40px); animation: hm-juggle 1.6s linear infinite; }
+.hm[data-pose="working"] .hm-j2 { transform: translate(32px, -40px); animation: hm-juggle 1.6s linear infinite; animation-delay: -.4s; }
+@keyframes hm-juggle { 0%, 100% { transform: translate(-44px, -6px) rotate(0deg); } 12.5% { transform: translate(-32px, -40px) rotate(45deg); }
+  25% { transform: translate(0, -54px) rotate(90deg); } 37.5% { transform: translate(32px, -40px) rotate(135deg); }
+  50% { transform: translate(44px, -6px) rotate(180deg); } 62.5% { transform: translate(32px, -40px) rotate(225deg); }
+  75% { transform: translate(0, -54px) rotate(270deg); } 87.5% { transform: translate(-32px, -40px) rotate(315deg); } }
+@keyframes hm-toss-l { 0%, 100% { transform: rotate(55deg); } 50% { transform: rotate(38deg); } }
+@keyframes hm-toss-r { 0%, 100% { transform: rotate(-55deg); } 50% { transform: rotate(-38deg); } }
+@keyframes hm-follow { 0%, 100% { transform: translate(-2.5px, -2.5px); } 25%, 75% { transform: translate(0, -3.5px); } 50% { transform: translate(2.5px, -2.5px); } }
+
+/* Waiting (queued, paused, or waiting its turn): it taps its foot and thinks */
+.hm[data-pose="waiting"] .hm-dots { display: inline; }
+.hm[data-pose="waiting"] .hm-dots circle { animation: hm-dot 1.5s ease-in-out infinite; }
+.hm[data-pose="waiting"] .hm-dots circle:nth-child(2) { animation-delay: .2s; }
+.hm[data-pose="waiting"] .hm-dots circle:nth-child(3) { animation-delay: .4s; }
+.hm[data-pose="waiting"] .hm-eyes { transform: translate(-2.5px, -2px); }
+.hm[data-pose="waiting"] .hm-m-smile { display: none; }
+.hm[data-pose="waiting"] .hm-m-flat { display: inline; }
+.hm[data-pose="waiting"] .hm-leg-r { animation: hm-tap .9s ease-in-out infinite; }
+@keyframes hm-dot { 0%, 60%, 100% { opacity: .25; transform: none; } 30% { opacity: 1; transform: translateY(-2px); } }
+@keyframes hm-tap { 0%, 40%, 100% { transform: none; } 20% { transform: rotate(-16deg); } }
+
+/* Something new (an update to Hoard, new products found): it hops, its lid pops, and a sparkle comes out */
+.hm[data-pose="new"] .hm-burst { display: inline; transform: translate(20px, -26px); animation: hm-new-burst 3.4s ease-out infinite; }
+.hm[data-pose="new"] .hm-bb1 { transform: translate(-16px, 6px); }
+.hm[data-pose="new"] .hm-bb2 { transform: translate(16px, -6px); }
+.hm[data-pose="new"] .hm-bb3 { transform: translate(-4px, -18px); }
+.hm[data-pose="new"] .hm-lid { transform: translate(-2px, -10px) rotate(-30deg); animation: hm-new-lid 3.4s ease-in-out infinite; }
+.hm[data-pose="new"] .hm-rim { opacity: 1; animation: hm-new-rim 3.4s ease-in-out infinite; }
+.hm[data-pose="new"] .hm-all { animation: hm-new-hop 3.4s ease-in-out infinite; }
+.hm[data-pose="new"] .hm-arm-l { transform: rotate(80deg); animation: hm-new-arm-l 3.4s ease-in-out infinite; }
+.hm[data-pose="new"] .hm-arm-r { transform: rotate(-80deg); animation: hm-new-arm-r 3.4s ease-in-out infinite; }
+.hm[data-pose="new"] .hm-eye { transform: scaleY(1.2); }
+.hm[data-pose="new"] .hm-eyes { transform: translate(2px, -2px); }
+.hm[data-pose="new"] .hm-m-smile { display: none; }
+.hm[data-pose="new"] .hm-m-o { display: inline; }
+.hm[data-pose="new"] .hm-spark { animation: hm-twinkle 1.7s ease-in-out infinite; }
+@keyframes hm-new-lid { 0%, 18%, 84%, 100% { transform: none; } 28% { transform: translate(-2px, -13px) rotate(-36deg); }
+  34%, 72% { transform: translate(-2px, -10px) rotate(-30deg); } }
+@keyframes hm-new-rim { 0%, 22%, 82%, 100% { opacity: 0; } 28%, 76% { opacity: 1; } }
+@keyframes hm-new-burst { 0%, 24% { transform: translate(0, 6px) scale(.2); opacity: 0; } 27% { opacity: 1; }
+  36% { transform: translate(20px, -31px) scale(1.15); } 44%, 66% { transform: translate(20px, -26px) scale(1); opacity: 1; }
+  78%, 100% { transform: translate(20px, -36px) scale(.9); opacity: 0; } }
+@keyframes hm-new-hop { 0%, 18%, 40%, 100% { transform: none; } 23% { transform: translateY(2px) scale(1.05, .93); }
+  30% { transform: translateY(-7px) scale(.97, 1.04); } }
+@keyframes hm-new-arm-l { 0%, 20%, 82%, 100% { transform: none; } 30%, 70% { transform: rotate(80deg); } }
+@keyframes hm-new-arm-r { 0%, 20%, 82%, 100% { transform: none; } 30%, 70% { transform: rotate(-80deg); } }
+
+/* Done: it jumps for joy, waves, and the boxes fly */
+.hm[data-pose="success"] :is(.hm-eyes-open, .hm-m-smile) { display: none; }
+.hm[data-pose="success"] :is(.hm-eyes-happy, .hm-m-grin, .hm-confetti) { display: inline; }
+.hm[data-pose="success"] .hm-all { transform: translateY(-10px); animation: hm-jump 1.4s ease-in-out infinite; }
+.hm[data-pose="success"] .hm-shadow { transform: scale(.78); animation: hm-jump-shadow 1.4s ease-in-out infinite; }
+.hm[data-pose="success"] .hm-arm-l { transform: rotate(85deg); animation: hm-wave-l .35s ease-in-out infinite alternate; }
+.hm[data-pose="success"] .hm-arm-r { transform: rotate(-85deg); animation: hm-wave-r .35s ease-in-out infinite alternate; }
+.hm[data-pose="success"] .hm-lid { transform: translate(0, -5px) rotate(-10deg); animation: hm-jump-lid 1.4s ease-in-out infinite; }
+.hm[data-pose="success"] .hm-leg-l { animation: hm-tuck-l 1.4s ease-in-out infinite; }
+.hm[data-pose="success"] .hm-leg-r { animation: hm-tuck-r 1.4s ease-in-out infinite; }
+.hm[data-pose="success"] .hm-cf { animation: 1.4s ease-out infinite; }
+.hm[data-pose="success"] .hm-cf1 { transform: translate(-38px, -12px) rotate(-30deg); animation-name: hm-cf1; }
+.hm[data-pose="success"] .hm-cf2 { transform: translate(36px, -16px) rotate(40deg); animation-name: hm-cf2; }
+.hm[data-pose="success"] .hm-cf3 { transform: translate(-22px, -26px) rotate(20deg); animation-name: hm-cf3; }
+.hm[data-pose="success"] .hm-cf4 { transform: translate(24px, -28px) rotate(-25deg); animation-name: hm-cf4; }
+.hm[data-pose="success"] .hm-cf5 { transform: translate(-6px, -30px) rotate(45deg); animation-name: hm-cf5; }
+.hm[data-pose="success"] .hm-cf6 { transform: translate(44px, -2px); animation-name: hm-cf6; }
+@keyframes hm-jump { 0%, 82%, 100% { transform: scale(1.08, .9); } 14% { transform: scale(.95, 1.06); }
+  45% { transform: translateY(-16px); } 72% { transform: none; } }
+@keyframes hm-jump-shadow { 0%, 14%, 72%, 100% { transform: none; opacity: .7; } 45% { transform: scale(.7); opacity: .35; } }
+@keyframes hm-wave-l { from { transform: rotate(68deg); } to { transform: rotate(100deg); } }
+@keyframes hm-wave-r { from { transform: rotate(-68deg); } to { transform: rotate(-100deg); } }
+@keyframes hm-jump-lid { 0%, 25%, 70%, 100% { transform: none; } 45% { transform: translate(0, -6px) rotate(-14deg); } }
+@keyframes hm-tuck-l { 0%, 20%, 70%, 100% { transform: none; } 45% { transform: rotate(28deg); } }
+@keyframes hm-tuck-r { 0%, 20%, 70%, 100% { transform: none; } 45% { transform: rotate(-28deg); } }
+@keyframes hm-cf1 { 0%, 28% { transform: scale(0); opacity: 0; } 34% { opacity: 1; } 70% { transform: translate(-38px, -12px) rotate(-30deg); opacity: 1; } 100% { transform: translate(-42px, 4px) rotate(-90deg); opacity: 0; } }
+@keyframes hm-cf2 { 0%, 28% { transform: scale(0); opacity: 0; } 34% { opacity: 1; } 70% { transform: translate(36px, -16px) rotate(40deg); opacity: 1; } 100% { transform: translate(40px, 0) rotate(110deg); opacity: 0; } }
+@keyframes hm-cf3 { 0%, 28% { transform: scale(0); opacity: 0; } 34% { opacity: 1; } 70% { transform: translate(-22px, -26px) rotate(20deg); opacity: 1; } 100% { transform: translate(-24px, -10px) rotate(80deg); opacity: 0; } }
+@keyframes hm-cf4 { 0%, 28% { transform: scale(0); opacity: 0; } 34% { opacity: 1; } 70% { transform: translate(24px, -28px) rotate(-25deg); opacity: 1; } 100% { transform: translate(26px, -12px) rotate(-90deg); opacity: 0; } }
+@keyframes hm-cf5 { 0%, 28% { transform: scale(0); opacity: 0; } 34% { opacity: 1; } 70% { transform: translate(-6px, -30px) rotate(45deg); opacity: 1; } 100% { transform: translate(-6px, -20px) rotate(135deg); opacity: 0; } }
+@keyframes hm-cf6 { 0%, 28% { transform: scale(0); opacity: 0; } 34% { opacity: 1; } 70% { transform: translate(44px, -2px); opacity: 1; } 100% { transform: translate(46px, 12px) rotate(90deg); opacity: 0; } }
+
+/* Finished, with problems (some products couldn't be read or downloaded): worried, scratching its head */
+.hm[data-pose="problems"] :is(.hm-brows, .hm-m-wavy, .hm-sweat) { display: inline; }
+.hm[data-pose="problems"] .hm-m-smile { display: none; }
+.hm[data-pose="problems"] .hm-spark { opacity: .45; }
+.hm[data-pose="problems"] .hm-eyes { transform: translate(-1.5px, 1.5px); }
+.hm[data-pose="problems"] .hm-tilt { transform: rotate(-5deg); animation: hm-fret 3s ease-in-out infinite; }
+.hm[data-pose="problems"] .hm-arm-l { transform: rotate(118deg); animation: hm-scratch .3s ease-in-out infinite alternate; }
+.hm[data-pose="problems"] .hm-sweat { animation: hm-sweat 2.2s ease-in infinite; }
+@keyframes hm-fret { 0%, 100% { transform: rotate(-5deg); } 50% { transform: rotate(-2deg); } }
+@keyframes hm-scratch { from { transform: rotate(112deg); } to { transform: rotate(124deg); } }
+@keyframes hm-sweat { 0% { transform: none; opacity: 0; } 15% { opacity: 1; } 70% { transform: translateY(9px); opacity: 1; } 100% { transform: translateY(12px); opacity: 0; } }
+
+/* Something went wrong: it blinks red with a "!" until it's chosen (and the problems are shown). Still, it stays red. */
+.hm[data-pose="error"] .hm-fill { fill: var(--hm-alert); animation: hm-red 1.2s ease-in-out infinite; }
+.hm[data-pose="error"] :is(.hm-alert, .hm-brows, .hm-m-o) { display: inline; }
+.hm[data-pose="error"] :is(.hm-m-smile, .hm-spark, .hm-cheeks) { display: none; }
+.hm[data-pose="error"] .hm-eye { transform: scaleY(1.1); }
+.hm[data-pose="error"] .hm-arm-l { transform: rotate(30deg); }
+.hm[data-pose="error"] .hm-arm-r { transform: rotate(-30deg); }
+.hm[data-pose="error"] .hm-alert { animation: hm-alert 1.2s ease-in-out infinite; }
+.hm[data-pose="error"] .hm-all { animation: hm-shake 1.2s ease-in-out infinite; }
+@keyframes hm-red { 0%, 40%, 100% { fill: var(--hm-alert); } 55%, 85% { fill: var(--hm-body); } }
+@keyframes hm-alert { 0%, 40%, 100% { transform: scale(1.12); } 55%, 85% { transform: scale(1); } }
+@keyframes hm-shake { 0%, 16%, 100% { transform: none; } 4% { transform: translateX(-1.6px); } 8% { transform: translateX(1.6px); } 12% { transform: translateX(-1.2px); } }
+
+/* Offline: grey, eyes shut, a cloud crossed out over its head */
+.hm[data-pose="offline"] { --hm-face: var(--mascot-face-off, var(--cave, #211C18)); }
+.hm[data-pose="offline"] .hm-fill { fill: var(--hm-quiet); }
+.hm[data-pose="offline"] :is(.hm-eyes-open, .hm-m-smile, .hm-spark, .hm-cheeks) { display: none; }
+.hm[data-pose="offline"] :is(.hm-eyes-shut, .hm-m-flat, .hm-off) { display: inline; }
+.hm[data-pose="offline"] .hm-arm-l { transform: rotate(-12deg); }
+.hm[data-pose="offline"] .hm-arm-r { transform: rotate(12deg); }
+.hm[data-pose="offline"] .hm-all { animation: hm-bob 4.4s ease-in-out infinite; }
+.hm[data-pose="offline"] .hm-off { animation: hm-fade 2.2s ease-in-out infinite alternate; }
+@keyframes hm-fade { from { opacity: .45; } to { opacity: 1; } }
+
+/* Running about (the splash, while Hoard opens): leaning in, legs and arms going */
+.hm[data-pose="run"] .hm-tilt { transform: rotate(8deg); }
+.hm[data-pose="run"] .hm-all { animation: hm-run-bob .36s ease-in-out infinite; }
+.hm[data-pose="run"] .hm-eyes { transform: translate(3px, 0); }
+.hm[data-pose="run"] .hm-leg-l { transform: rotate(30deg); animation: hm-stride .36s linear infinite; }
+.hm[data-pose="run"] .hm-leg-r { transform: rotate(-30deg); animation: hm-stride .36s linear infinite; animation-delay: -.18s; }
+.hm[data-pose="run"] .hm-arm-l { animation: hm-pump-l .36s linear infinite; }
+.hm[data-pose="run"] .hm-arm-r { animation: hm-pump-r .36s linear infinite; }
+.hm[data-pose="run"] .hm-lid { animation: hm-flap .36s ease-in-out infinite; }
+.hm[data-pose="run"] .hm-shadow { animation: hm-shadow .36s ease-in-out infinite; }
+@keyframes hm-run-bob { 50% { transform: translateY(-3px); } }
+@keyframes hm-stride { 0%, 100% { transform: rotate(32deg); } 50% { transform: rotate(-32deg); } }
+@keyframes hm-pump-l { 0%, 100% { transform: rotate(-30deg); } 50% { transform: rotate(40deg); } }
+@keyframes hm-pump-r { 0%, 100% { transform: rotate(-40deg); } 50% { transform: rotate(30deg); } }
+@keyframes hm-flap { 50% { transform: translate(0, -2px) rotate(-5deg); } }
+
+/* Catching a drop (files dragged over Hoard): lid wide open, arms up, looking up for it */
+.hm[data-pose="catch"] .hm-lid { transform: translate(-2px, -12px) rotate(-36deg); animation: hm-catch-lid .7s ease-in-out infinite; }
+.hm[data-pose="catch"] .hm-rim { opacity: 1; }
+.hm[data-pose="catch"] .hm-arm-l { transform: rotate(84deg); animation: hm-wave-l .35s ease-in-out infinite alternate; }
+.hm[data-pose="catch"] .hm-arm-r { transform: rotate(-84deg); animation: hm-wave-r .35s ease-in-out infinite alternate; }
+.hm[data-pose="catch"] .hm-eyes { transform: translate(1px, -3px); }
+.hm[data-pose="catch"] .hm-eye { transform: scaleY(1.2); }
+.hm[data-pose="catch"] .hm-m-smile { display: none; }
+.hm[data-pose="catch"] .hm-m-o { display: inline; }
+.hm[data-pose="catch"] .hm-all { animation: hm-bob .7s ease-in-out infinite; }
+@keyframes hm-catch-lid { 50% { transform: translate(-2px, -14px) rotate(-42deg); } }
+
+/* Dozing (Hoard idle a while, nobody at it): eyes shut, breathing slowly, z's floating up; the mouse wakes it */
+.hm[data-pose="sleep"] :is(.hm-eyes-open, .hm-m-smile) { display: none; }
+.hm[data-pose="sleep"] :is(.hm-eyes-shut, .hm-m-o, .hm-zzz) { display: inline; }
+.hm[data-pose="sleep"] .hm-m-o { transform: translate(0, 15px) scale(.6) translate(0, -15px); }
+.hm[data-pose="sleep"] .hm-tilt { transform: rotate(-4deg); }
+.hm[data-pose="sleep"] .hm-arm-l { transform: rotate(-14deg); }
+.hm[data-pose="sleep"] .hm-arm-r { transform: rotate(14deg); }
+.hm[data-pose="sleep"] .hm-all { animation: hm-breathe 4s ease-in-out infinite; }
+.hm[data-pose="sleep"] .hm-zzz path { fill: none; stroke: var(--hm-quiet); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
+  animation: hm-z 3s ease-in-out infinite both; }
+.hm[data-pose="sleep"] .hm-z2 { animation-delay: 1s !important; }
+.hm[data-pose="sleep"] .hm-z3 { animation-delay: 2s !important; }
+@keyframes hm-breathe { 50% { transform: scale(1.03, .97); } }
+@keyframes hm-z { 0% { opacity: 0; transform: translate(-4px, 6px); } 30%, 70% { opacity: 1; } 100% { opacity: 0; transform: translate(3px, -6px); } }
+
+/* The season's hat (data-hat): a Santa hat in December, a pumpkin in October, in the theme's own red and green */
+.hm[data-hat="santa"] .hm-hat-santa, .hm[data-hat="pumpkin"] .hm-hat-pumpkin { display: inline; }
+.hm[data-pose="error"] .hm-hat, .hm[data-pose="offline"] .hm-hat { display: none; }
+.hm .hm-hat :is(path, rect, circle, ellipse) { stroke: var(--hm-line); stroke-width: 1.6; stroke-linejoin: round; }
+.hm .hm-santa-red { fill: var(--mascot-hat, var(--booth, #FF6259)); }
+.hm .hm-santa-trim { fill: #FFF8F0; }
+.hm .hm-pumpkin { fill: var(--mascot-pumpkin, #F28C28); }
+.hm .hm-hat .hm-pumpkin-ribs { fill: none; stroke: #B8561A; stroke-width: 1.2; }
+.hm .hm-pumpkin-stem, .hm .hm-pumpkin-leaf { fill: var(--itch, #7ED67A); }
+
+/* Petted (chosen while nothing's wrong and nothing runs): a happy wiggle; the cat, if it's there, wiggles too */
+.hm[data-pet] :is(.hm-eyes-open, .hm-m-smile, .hm-m-flat, .hm-eyes-shut, .hm-zzz) { display: none; }
+.hm[data-pet] :is(.hm-eyes-happy, .hm-m-grin) { display: inline; }
+.hm[data-pet] .hm-tilt { animation: hm-wiggle .9s ease-in-out both; }
+.hm[data-pet] .hm-cat-tail { animation-duration: .45s; }
+.hm[data-pet][data-cat="on"] .hm-cat { animation: hm-cat-wiggle .9s ease-in-out both; }
+@keyframes hm-wiggle { 0%, 100% { transform: none; } 20% { transform: rotate(-8deg); } 40% { transform: rotate(7deg); } 60% { transform: rotate(-5deg); } 80% { transform: rotate(3deg); } }
+@keyframes hm-cat-wiggle { 0%, 100% { transform: none; } 25% { transform: rotate(10deg); } 50% { transform: translateY(-3px); } 75% { transform: rotate(-10deg); } }
+
+/* Reduce motion: every pose held still at its clearest (Hoard's own setting stops it too: body.less-motion) */
+@media (prefers-reduced-motion: reduce) { .hm, .hm * { animation: none !important; } }
+.hm.hm-still, .hm.hm-still * { animation: none !important; }
+
+/* A few running about the splash (mascotRunners): over it, never in the way of a click */
+.hm-runners { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.hm-runner { position: absolute; left: 0; top: 0; transition: transform linear; will-change: transform; }
+.hm-runner .hm { width: 100%; height: 100%; }
+.hm-runner[data-dir="left"] .hm { transform: scaleX(-1); }
+
+/* In the bar (mascot.js): beside the logo, its words for screen readers only. It takes as little of the bar as it can
+   (into the gaps either side of it), so Hoard's links stay in the bar in as narrow a window as they did before. */
+.mascot { flex: none; display: grid; place-items: center; width: 38px; height: 44px; margin: 0 -12px 0 -8px; padding: 2px 0; border: 0;
+  border-radius: 10px; background: none; color: inherit; cursor: pointer; }
+.mascot:hover { background: var(--stone); }
+.mascot:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.mascot .hm { width: 100%; height: 100%; pointer-events: none; }
+.mascot-said { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+/* What went wrong (the mascot, red, chosen) */
+.mascot-log h2 { display: flex; align-items: center; gap: 10px; }
+.mascot-log-face { display: block; width: 40px; height: 40px; flex: none; }
+.mascot-log-face .hm { width: 100%; height: 100%; }
+.mascot-log-list { list-style: none; margin: 12px 0 4px; padding: 0; display: grid; gap: 8px; max-height: min(46vh, 380px); overflow: auto; }
+.mascot-log-list li { display: grid; gap: 2px; padding: 10px 12px; border-radius: 10px; background: var(--stone); font-size: 13.5px;
+  overflow-wrap: anywhere; }
+.mascot-log-list li.none { background: none; padding: 4px 0; color: var(--dust); }
+.mascot-log-list .muted { font-size: 12.5px; }

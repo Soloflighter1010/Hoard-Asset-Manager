@@ -1,8 +1,8 @@
 """Try Hoard on the website (issue #394, scripts/build_site_demo.py and site/demo/demo.js): the demo built from the
-app's pages, run in a browser. It starts at the pretend sign-in; then the library, a product's details and a set show;
-changes (a tag, a mark, a set) last until the tab is closed; sets come in by their code, their short link and their
-file, and from the website's set viewer; what needs Hoard on your computer says so; and no request goes anywhere but
-the website, the stores' image hosts and (for a short link's set) Hoard's share server."""
+app's pages, run in a browser. It starts by saying what Hoard is (no sign-in form); then the library, a product's
+details and a set show; changes (a tag, a mark, a set) last until the tab is closed; sets come in by their code, their
+short link and their file, and from the website's set viewer; what needs Hoard on your computer says so; and no request
+goes anywhere but the website, the stores' image hosts and (for a short link's set) Hoard's share server."""
 from __future__ import annotations
 
 import base64
@@ -25,6 +25,8 @@ REPO = Path(__file__).resolve().parent.parent
 SHARE = "https://hoard-share.furryup.link"
 IMAGE_HOSTS = ("https://public-files.gumroad.com/", "https://booth.pximg.net/",
                "https://images.payhip.com/", "https://img.itch.zone/")
+# A tour step's words as one text: its body gives parts (ui/TourCard.svelte), each a string or {text, cls}.
+WORDS = "(step => [].concat(step.body()).map(p => typeof p === 'string' ? p : p.text).join(' '))"
 PNG = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==")
 
 
@@ -125,9 +127,9 @@ class TryHoard(IsolatedTestCase):
 
     def test_sign_in_library_details_and_a_set(self):
         self.page.goto(self.base + "/demo/")
-        self.assertTrue(self.page.locator(".demo-cover").is_visible(), "it starts at the pretend sign-in")
-        self.assertEqual(self.page.locator(".demo-store input[type=email]").evaluate_all("xs => xs.map(x => x.value)"),
-                         ["demo@gumroad.example"], "the demo's account, filled in (Jinxxy's no longer: 5.2.1)")
+        self.assertTrue(self.page.locator(".demo-cover").is_visible(), "it starts by saying what Hoard is")
+        self.assertEqual(self.page.locator(".demo-store b").all_text_contents(), ["Gumroad"],
+                         "the demo's store, signed in (Jinxxy's no longer: 5.2.1)")
         self.page.locator(".demo-go").click()
         self.page.locator(".slot").first.wait_for(timeout=15000)
         owned = [p for p in self.data["products"] if p["place"] == "library"]
@@ -142,6 +144,26 @@ class TryHoard(IsolatedTestCase):
         self.assertEqual(self.errors, [])
         self.assertEqual(self.elsewhere(), [], "nothing leaves the browser but the stores' pictures")
         self.assertTrue(any(u.startswith(IMAGE_HOSTS) for u in self.asked), "the pictures, from the stores themselves")
+
+    def test_it_opens_on_what_hoard_is_not_a_sign_in_form(self):
+        """The first-time tester's T-DEMO-1: the demo opened on what looked like a store's sign-in, an email filled in
+        beside a password box, before it said what Hoard is (on a website, that looks like a page fishing for a
+        password, and Hoard never asks for one). It opens on what Hoard is, with the demo's stores signed in as a
+        picture labelled as one: nothing to type in, and no password box anywhere."""
+        self.page.goto(self.base + "/demo/")
+        cover = self.page.locator(".demo-cover")
+        cover.wait_for(timeout=15000)
+        said = cover.inner_text()
+        self.assertIn("Hoard keeps what you've bought for VRChat", said)
+        self.assertLess(said.index("Hoard keeps what you've bought"), said.index("A picture, not a form"), "what Hoard is, first")
+        self.assertIn("Hoard never sees your password", said)
+        self.assertEqual(cover.locator("input, textarea, select, [contenteditable]").count(), 0, "nothing to type in")
+        self.assertEqual(self.page.locator("input[type=password]:visible").count(), 0, "no password box")
+        self.assertEqual(cover.locator("figure.demo-picture").get_attribute("aria-label"), "A picture of the demo's stores, signed in")
+        self.assertEqual(self.page.locator(".demo-go").inner_text(), "Look around")
+        self.page.locator(".demo-go").click()
+        self.page.locator(".slot").first.wait_for(timeout=15000)
+        self.assertEqual(self.errors, [])
 
     def test_changes_last_until_the_tab_is_closed(self):
         self.signed_in()
@@ -270,6 +292,19 @@ class TryHoard(IsolatedTestCase):
         self.assertTrue(self.page.locator("#tourNote").is_hidden(), "taken: not offered again in this tab")
         self.assertEqual(self.errors, [])
 
+    def test_the_tours_notes_on_disk_space_and_projects_read_plainly(self):
+        """The first-time tester: the demo's note on the tour's Disk space step read "Disk space is your own drives':
+        here it's the demo's.", and its note on Projects said they need Hoard while a product showed "Used in My
+        Avatar". They say plainly what Hoard shows and what the demo does (My Avatar is its made-up project)."""
+        self.signed_in()
+        said = self.evaluate(f"{WORDS}(TOUR_STEPS.find(s => s.id === 'space'))")
+        self.assertIn("In Hoard, Disk space shows what's on your own drives. Here it shows the demo's sample files.", said)
+        self.assertNotIn("drives'", said)
+        projects = self.evaluate(f"{WORDS}(TOUR_STEPS.find(s => s.id === 'projects'))")
+        self.assertIn("a made-up project, My Avatar", projects)
+        self.assertNotIn("this needs Hoard", projects)
+        self.assertEqual(self.errors, [])
+
     def test_start_over(self):
         """Issue #461: Start over puts the demo back as a first visit has it (signed out, the sample library's sets and
         look, the tour offered), from the demo's own page, without bringing a set in again; and only the demo's own."""
@@ -313,13 +348,50 @@ class TryHoard(IsolatedTestCase):
         currencies = {re.sub(r"[\d.,\s]", "", t) for t in before}
         target = next(c for c in ("GBP", "USD", "JPY") if c not in "".join(currencies) and {"GBP": "£", "USD": "$", "JPY": "¥"}[c] not in "".join(currencies))
         convert.select_option(target)
-        self.page.get_by_text("Estimates using Frankfurter reference rates dated 2026-11-27").wait_for(timeout=10000)
+        self.page.get_by_text("Estimated with Frankfurter's reference rates from 2026-11-27").wait_for(timeout=10000)
         self.assertTrue(any(t.startswith("≈") for t in self.page.locator(".ext-price").all_text_contents()), "the estimates")
         self.page.locator("select[data-wishconvert]").select_option("KRW")
-        self.page.get_by_text("No rate for this currency. Original prices are shown.").wait_for(timeout=10000)
+        self.page.get_by_text("There's no rate for this currency, so original prices are shown.").wait_for(timeout=10000)
         self.page.locator("select[data-wishconvert]").select_option("")
         self.page.wait_for_timeout(300)
         self.assertEqual(self.page.locator(".ext-price").all_text_contents(), before, "the original prices again")
+        self.assertEqual(self.errors, [])
+
+    def test_suggested_tags_and_look_inside_match_the_demo(self):
+        """The first-time tester: the tour talks about Suggested tags, and the demo's were always "No suggestions
+        here" (its few products share words in twos, and Hoard suggests at three); and it asked you to try Look inside,
+        which the demo can't do. The demo suggests tags, and Look inside's step doesn't wait for you to try it and says
+        it works in Hoard."""
+        self.signed_in()
+        self.assertGreater(self.page.locator("#tags .chip.sugg").count(), 0, "suggestions")
+        self.assertNotIn("No suggestions here", self.page.locator("#tags").inner_text())
+        inside = self.evaluate(f"(() => {{ const s = TOUR_STEPS.find(s => s.id === 'inside'); return [!!s.done, {WORDS}(s)]; }})()")
+        self.assertEqual(inside[0], False, "Next, not Skip: nothing to wait for")
+        self.assertIn("In Hoard, it opens your own downloads.", inside[1])
+        self.assertEqual(self.errors, [])
+
+    def test_the_demos_note_keeps_out_of_the_way(self):
+        """The first-time tester: the demo's note at the corner covered the selection bar and Downloads' Check now, and
+        after Look inside it said "that needs Hoard..." in lower case. It moves above the selection bar while that's
+        shown, the filters leave room under their last line for it, and it starts with a capital."""
+        self.signed_in()
+        slots = self.page.locator("#grid .slot")
+        slots.nth(0).click(modifiers=["Control"])
+        slots.nth(1).click(modifiers=["Control"])
+        self.page.locator("#bulk:not([hidden])").wait_for(timeout=5000)
+        self.page.wait_for_timeout(200)
+        bar = self.page.locator("#bulk").bounding_box()
+        note = self.page.locator(".demo-note").bounding_box()
+        self.assertLessEqual(note["y"] + note["height"], bar["y"], "the note is above the bar")
+        self.page.keyboard.press("Escape")
+        self.page.locator("#bulk").wait_for(state="hidden", timeout=5000)
+        self.page.wait_for_timeout(200)
+        self.assertGreater(self.page.locator(".demo-note").bounding_box()["y"], note["y"], "back at the corner")
+        self.evaluate("fetch('/api/look-inside', {method: 'POST', body: JSON.stringify({path: 'x.unitypackage'})})")
+        self.assertEqual(self.page.locator(".demo-note > span").inner_text(), "That needs Hoard on your computer.")
+        self.page.goto(self.base + "/demo/downloads.html")   # (the file: this test serves the site without GitHub Pages)
+        self.page.locator(".slot").first.wait_for(timeout=15000)
+        self.assertGreaterEqual(self.page.locator("#filters").evaluate("e => parseFloat(getComputedStyle(e).paddingBottom)"), 72)
         self.assertEqual(self.errors, [])
 
     def test_a_link_to_it_shows_hoard(self):
@@ -363,6 +435,18 @@ class TryHoard(IsolatedTestCase):
         self.assertTrue(made["ok"])
         self.assertEqual(self.sets_named()[-2:], ["Party night", "From a file"])
 
+    def test_stores_says_sign_ins_are_kept_as_on_windows(self):
+        """The first-time tester: the demo (which looks like Hoard on Windows) said in Stores that sign-ins can't be
+        saved because the computer has no keyring: the Linux computer that built it hasn't one. Stores says they're
+        kept as Hoard on Windows keeps them."""
+        self.signed_in()
+        self.page.locator("#menuBtn").click()
+        self.page.locator("#storesBtn").click()
+        self.page.locator("#stores:not([hidden])").wait_for(timeout=10000)
+        self.assertTrue(self.page.locator("#signinsMissing").is_hidden(), "no keyring warning")
+        self.assertEqual(self.page.locator("#signinsNote").inner_text(), "encrypted by your Windows account")
+        self.assertEqual(self.errors, [])
+
     def test_what_needs_hoard_says_so(self):
         self.signed_in()
         got = self.evaluate("fetch('/api/download', {method: 'POST', body: '{}'}).then(r => r.status)")
@@ -393,13 +477,28 @@ class TryHoard(IsolatedTestCase):
         self.evaluate("""() => { window.clicksSeen = []; addEventListener('click', e => window.clicksSeen.push({
             ctrl: e.ctrlKey, button: e.button, trusted: e.isTrusted, prevented: e.defaultPrevented,
             target: e.target.outerHTML.slice(0, 160), href: e.target.closest('a') && e.target.closest('a').getAttribute('href')})); }""")
-        try:
-            with self.page.context.expect_page(timeout=15000) as opened:
-                tab.click(modifiers=["Control"])
-        except PlaywrightTimeout:
-            splash = self.evaluate("() => { const s = document.getElementById('splash'); return s ? s.className : 'gone'; }")
-            self.fail(f"No tab opened. Clicks: {self.evaluate('window.clicksSeen')}; the page is at {self.page.url}; "
-                      f"{len(self.page.context.pages)} tab(s); the splash: {splash!r}")
+        # The demo's part is the click: the link's address is the demo's own while the browser acts on it, and nothing
+        # stops it. Opening the tab is the browser's. On CI, twice in an hour (each time in a shard's first pass, its
+        # second passing), headless Chromium made no tab for a click that had all of that: so when the demo did its
+        # part and no tab came, the click is made once more, and only a second miss fails. A demo that didn't do its
+        # part fails at once.
+        tries = []
+        for attempt in (1, 2):
+            asked, seen = len(self.asked), len(self.evaluate("window.clicksSeen"))
+            try:
+                with self.page.context.expect_page(timeout=15000) as opened:
+                    tab.click(modifiers=["Control"])
+                break
+            except PlaywrightTimeout:
+                clicks = self.evaluate("window.clicksSeen")[seen:]
+                splash = self.evaluate("() => { const s = document.getElementById('splash'); return s ? s.className : 'gone'; }")
+                tries.append(f"try {attempt}: clicks {clicks}; the page is at {self.page.url}; it asked for "
+                             f"{self.asked[asked:]}; {len(self.page.context.pages)} tab(s); the splash: {splash!r}")
+                did_its_part = (len(clicks) == 1 and clicks[0]["ctrl"] and clicks[0]["trusted"] and not clicks[0]["prevented"]
+                                and clicks[0]["href"] == "/demo/downloads" and self.page.url.endswith("/demo/")
+                                and tab.get_attribute("href") == "/downloads")
+                if attempt == 2 or not did_its_part:
+                    self.fail("No tab opened. " + " | ".join(tries))
         self.assertTrue(opened.value.url.endswith("/demo/downloads"), opened.value.url)
         opened.value.close()
         self.page.wait_for_timeout(100)
@@ -412,7 +511,7 @@ class TryHoard(IsolatedTestCase):
     def test_a_damaged_code_says_so(self):
         self.signed_in()
         got = self.evaluate("fetch('/api/sets', {method: 'POST', body: JSON.stringify({action: 'import', code: 'H1.abc$'})}).then(r => r.json())")
-        self.assertEqual(got["error"], "That set code is damaged, or cut short: copy all of it, and try again.")
+        self.assertEqual(got["error"], "That set code is damaged or cut short. Copy all of it and try again.")
         twice = self.code()
         self.evaluate("code => fetch('/api/sets', {method: 'POST', body: JSON.stringify({action: 'import', code})})", twice)
         party = self.evaluate("fetch('/api/sets').then(r => r.json()).then(d => d.sets.find(s => s.name === 'Party night'))")
@@ -477,13 +576,36 @@ class TryHoard(IsolatedTestCase):
 
 
 class ShownPaths(IsolatedTestCase):
-    """The build's own folder is never in the demo: on Windows, a Mac (whose /var is /private/var) or Linux."""
+    """The build's own folder is never in the demo: on Windows, a Mac (whose /var is /private/var) or Linux. Nor is the
+    home folder of the computer that built it."""
 
-    def test_every_form_of_it(self):
+    def build_script(self):
+        """scripts/build_site_demo.py, as a module."""
         import importlib.util
         spec = importlib.util.spec_from_file_location("build_site_demo", REPO / "scripts" / "build_site_demo.py")
         demo = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(demo)
+        return demo
+
+    def test_the_build_computers_home_folder_isnt_shown(self):
+        """The first-time tester: the demo's Settings showed /home/runner/Hoard backups, /home/runner/ALCOM/Backups and
+        /home/runner/Hoard/Support Reports (the home folder of the computer that built it) beside C:/Users/You. Those
+        are shown as the demo's own folders too, and a whole drive is never taken for one."""
+        from unittest import mock
+        from hoard import paths
+        demo = self.build_script()
+        root, home = Path("/tmp/hoard-demo-ab12"), Path("/home/runner")
+        with mock.patch.object(Path, "home", lambda: home), mock.patch.object(paths, "documents_dir", lambda: home):
+            forms = demo.hidden(root)
+        got = demo.homed({"backups": "/home/runner/Hoard backups", "alcom": "/home/runner/ALCOM/Backups",
+                          "reports": "/home/runner/Hoard/Support Reports", "root": "/tmp/hoard-demo-ab12/Hoard"}, forms)
+        self.assertEqual(got, {"backups": "C:/Users/You/Hoard backups", "alcom": "C:/Users/You/ALCOM/Backups",
+                               "reports": "C:/Users/You/Hoard/Support Reports", "root": "C:/Users/You/Hoard"})
+        with mock.patch.object(Path, "home", lambda: Path("/")), mock.patch.object(paths, "documents_dir", lambda: Path("/")):
+            self.assertNotIn("/", demo.hidden(root), "a whole drive: never")
+
+    def test_every_form_of_it(self):
+        demo = self.build_script()
         windows = "C:\\Users\\Someone\\AppData\\Local\\Temp\\hoard-demo-ab12"
         got = demo.homed({"path": windows + "\\Unity\\My Avatar\\Assets", "said": f"Couldn't read {windows}\\x.zip: denied",
                           windows + "\\Hoard": [1, "/var/folders/q/hoard-demo-cd34/Hoard/Jinxxy"]},

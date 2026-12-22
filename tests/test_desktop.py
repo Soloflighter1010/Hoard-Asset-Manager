@@ -12,6 +12,7 @@ import time
 import types
 import unittest
 from tests.isolation import IsolatedTestCase
+from tests.installed import needs
 from hoard import storage
 import unittest.mock
 from pathlib import Path
@@ -191,6 +192,51 @@ class MetadataRecovery(_Harness):
                     t.join(15)
                     self.assertEqual(result.get("code"), 0)
                     storage.close_all()
+
+
+    def test_records_that_cant_be_opened_are_said_rather_than_a_traceback(self):
+        """A damaged metadata.sqlite3, or one a newer Hoard saved, stopped Hoard at its first read of its settings:
+        the window opened nothing at all, and the command line ended in a traceback."""
+        import contextlib
+        import io
+        import sqlite3
+        from hoard import cli, paths
+        config.load_config()   # (its records made, then kept to put back)
+        storage.close_all()
+        path = paths.data_dir() / "metadata.sqlite3"
+        kept = path.read_bytes()
+
+        def put_back():
+            """This class's records as they were, for the test after this one."""
+            storage.close_all()
+            path.write_bytes(kept)
+        self.addCleanup(put_back)
+        with sqlite3.connect(path) as newer:
+            newer.execute("PRAGMA user_version=99")
+        newer.close()
+        with self.assertRaises(SystemExit) as ended:
+            cli.main([])
+        self.assertEqual(ended.exception.code, 1)
+        self.assertIn("saved by a newer Hoard", self.messages[-1])
+        self.assertIn(str(path), self.messages[-1])
+        storage.close_all()
+        # With a JSON copy beside it, a damaged file is made again from the copies (test_storage covers that), so
+        # this is the case with none to rebuild from: an earlier test may have left one in this home.
+        copies = {p: p.read_bytes() for p in (path.parent / n for n in storage.FILES) if p.is_file()}
+        for p in copies:
+            p.unlink()
+        self.addCleanup(lambda: [p.write_bytes(data) for p, data in copies.items()])
+        path.write_bytes(b"not a database, " * 100)
+        with self.assertRaises(SystemExit) as ended:
+            cli.main([])
+        self.assertEqual(ended.exception.code, 1)
+        self.assertIn("is damaged", self.messages[-1])
+        self.assertIn("metadata.damaged.sqlite3", self.messages[-1])
+        storage.close_all()
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as ended:
+            cli.main(["verify"])   # (the command line: said on stderr, and a failure for a script)
+        self.assertIn("is damaged", str(ended.exception.code))
+        self.assertEqual(len(self.messages), 2, "the command line opens no message box")
 
 
 class DesktopApp(_Harness):
@@ -403,6 +449,7 @@ class DesktopApp(_Harness):
             self.assertEqual(app.run_app(config.load_config(), None), 0)
         self.assertEqual(set(paths.log_files()), before)
 
+    @needs("playwright", "apprise")
     def test_self_test(self):
         # The stand-in, as the tests run from requirements.txt, which has no pywebview. The built app's own
         # self-test (hoard-cli.exe self-test, in both workflows) checks the real one.
@@ -569,24 +616,12 @@ class ClosingTheWindow(_Harness):
 
 
 class Packaging(IsolatedTestCase):
-    """The Windows app's build: PyInstaller spec, installer, locked dependencies, icon and workflows."""
-
-    def test_spec_and_entry_points(self):
-        spec = (REPO / "packaging" / "hoard.spec").read_text()
-        for needed in ('"hoard" / "web"', "recovery_words.txt", 'collect_data_files("playwright")',
-                       'program(app, "Hoard", console=False)', 'program(cli, "hoard-cli", console=True)'):
-            self.assertIn(needed, spec)
-        self.assertIn("from hoard.cli import main", (REPO / "packaging" / "hoard_app.py").read_text())
-        self.assertIn("from hoard.cli import main", (REPO / "packaging" / "hoard_cli.py").read_text())
+    """The desktop app's build: installer, locked dependencies, icon and workflows."""
 
     def test_installer(self):
-        iss = (REPO / "packaging" / "hoard.iss").read_text()
-        for needed in ("AppId={{E17FA814-69F9-5056-A999-C60F80574E31}", "PrivilegesRequired=lowest",
-                       'Type: filesandordirs; Name: "{app}\\_internal"', "CloseApplications=force", "Source: \"..\\dist\\Hoard\\*\"",
-                       "DisableDirPage=yes", "UsePreviousAppDir=no"):
-            self.assertIn(needed, iss, "the installer keeps its safe settings")
-        self.assertIn("DefaultDirName={autopf}\\Hoard", iss, "always in the user's own programs folder (issue #21)")
-        self.assertNotIn("{localappdata}\\Hoard", iss, "never touches Hoard's own data folder")
+        """The Windows installer installs for the user alone, never in a shared folder (issue #21)."""
+        nsis = json.loads((REPO / "shell" / "tauri.conf.json").read_text())["bundle"]["windows"]["nsis"]
+        self.assertEqual(nsis["installMode"], "currentUser")
 
     def test_app_dependencies_are_locked_and_match(self):
         import re

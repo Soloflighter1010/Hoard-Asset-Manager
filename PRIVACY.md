@@ -1,6 +1,6 @@
 # Privacy Policy
 
-Last updated: 11 November 2026 (version 1.8.0)
+Last updated: 16 December 2026 (version 1.9.0)
 
 **The short version:** Hoard runs entirely on your own computer, and sends nothing to me or to anyone else. There
 are no accounts, no analytics, no tracking and no ads. The one exception is a short link for a set, if you choose to
@@ -63,8 +63,10 @@ computer, and contacts nobody. It keeps a list of what you imported through it i
 - **The image hosts those stores use,** to fetch product images.
 - **The notification services you give Hoard addresses for, only if you do** (5.2.0: **Notifications through
   Apprise** in **Settings**, for Discord, Telegram, ntfy, email and many more). Hoard sends them only the news you
-  tick, which says how many (3 new products, a task done) and never names a product. Each service handles it under
-  its own privacy policy.
+  tick. News about your library says how many (3 new products, a task done) and never names a product. News that a
+  product on one of your wishlists got cheaper names it, with its picture, its store page and its old and new prices,
+  unless you tick **Counts only** in **Settings**, which leaves out every name, price, link and picture. Each service
+  handles it under its own privacy policy.
 - **Hoard's share server, only when you share a set** (**Make a short link** in **Share...**, in the Sets tab: from
   5.0 a set is shared only by a short link to the set viewer on Hoard's website, `hoard.furryup.link`), and when
   you or someone else opens one. A shared set holds its name, note and photo links, and each product's store, name,
@@ -75,6 +77,9 @@ computer, and contacts nobody. It keeps a list of what you imported through it i
   link, after its `#`, which a browser never sends anywhere, so the server can't read the set, and neither can I.
   The server keeps the locked copy, when it runs out, and a fingerprint (SHA-256) of the token your Hoard keeps to
   update or delete it, for 14 days from when you make or last update the link, and nothing else. It keeps no logs.
+  So that no one can make too many short links at once, Cloudflare's rate limiting counts, a minute at a time, how
+  many short links each IP address makes, updates or deletes, and turns away more than 10; the server itself never
+  stores the address.
   **Delete the short link** (or deleting the set) deletes it from the server straight away. I may delete a short
   link that's reported for abuse, by its id, without being able to read it (see [TERMS.md](TERMS.md)). Opening a short link
   (in the set viewer, or in **Add a shared set**) fetches the locked copy by its id. The server runs on
@@ -109,9 +114,9 @@ computer, and contacts nobody. It keeps a list of what you imported through it i
   only. Nothing else is sent: no product, price, wishlist or account. Frankfurter sees your IP address, as with any
   website.
 - **GitHub,** where Hoard is published: when you open a link in Hoard's footer or in the documentation, and
-  when Hoard checks for a newer version. It checks when you choose **Check now** in **Settings**, and once a
-  day when it starts only if you've turned on **Check for updates automatically** (off unless you do). A
-  check asks GitHub's API (`api.github.com`) for the list of Hoard's releases; GitHub sees your IP address and
+  when Hoard checks for a newer version. It checks when you choose **Check now** in **Settings**, and each time
+  it starts and once a day while it's open, unless you turn off **Check for updates automatically** (on unless you
+  do). A check asks GitHub's API (`api.github.com`) for the list of Hoard's releases; GitHub sees your IP address and
   that it's Hoard (and which version) asking, as with any website, and nothing else is sent. Updating
   downloads the new installer from GitHub.
 

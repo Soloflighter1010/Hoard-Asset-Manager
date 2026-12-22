@@ -1,5 +1,151 @@
 # Changelog
 
+## 6.0.0-beta.3
+
+Hoard 6.0 beta 3 adds your own themes and a theme builder, a slot machine for Mix and match, folders linked into Local
+by dropping them, and a box mascot that shows what Hoard is doing. It's a beta like beta 1 and 2: only for those who
+chose **Get beta updates**, so if anything looks or acts differently from 5.3.4, please report it.
+
+### New
+
+- **Your own themes** (#620). Settings, Appearance has **Import a theme...**, **Save this theme as a file** and
+  **Remove this theme**. An imported theme goes in a new **Yours** tab; importing one with the same name updates it.
+- **A theme builder on the website** (#622). Start from one of Hoard's themes or an accent and a tint, watch Hoard's
+  pages redraw in it, fix any contrast check it misses, and save a `.hoardtheme` file for Settings to import. The
+  website can wear the theme you're making.
+- **Mix and match has a slot machine** (#621) beside List: the reels land on the same picks List would show, with
+  Hold, lights, sounds you can mute, and still reels with Reduce motion.
+- **Drop a folder on Hoard to link it into Local, where it is** (#624), as one product or one per folder inside it.
+  Nothing is copied or moved, and Hoard reads linked folders again every five minutes.
+- **A box mascot shows Hoard's status** (#625) beside the logo: reading, downloading, working, done, and red with a
+  "!" when something goes wrong. Choosing it then lists what went wrong, with **Create a support report**.
+
+### Safer on your disk
+
+- **Hoard for Unity's old-file cleanup stays out of Assets, Packages and packages in use** (#594), and what it
+  replaces goes to your backups folder instead of being deleted.
+- **Moving one of Hoard's folders never deletes or takes what isn't Hoard's** (#595). A move that stops part way only
+  cleans up what Hoard put there, and Hoard asks before bringing along files it didn't make.
+
+Hoard still never contacts Jinxxy.
+
+## 6.0.0-beta.2
+
+Hoard 6.0 beta 2 fixes what a stress test with a real 1,000-product library and a hunt for bugs in beta 1 found. It's
+a beta like beta 1: only for those who chose **Get beta updates**, so if anything looks or acts differently from
+5.3.4, please report it.
+
+- **Long sets and wishlists open faster** (#617). Their tiles are drawn as you scroll, as the Library's are, so an
+  800-product wishlist no longer takes a second or more to open, sort or filter.
+- **Restoring a backup keeps when each product was added** (#615), so Recently added and the sort by date added work
+  as they did, and Stores keeps when each store was read. Backups are also about 14 KB smaller.
+- **The search box's suggestions start with nothing marked** (#618). After you moved through them with the arrow keys
+  and left the box, coming back showed the old one still marked, though Enter didn't choose it.
+- **The keyboard stays where it was** (#618) when you press a filter chip with Enter or tick a file with Space,
+  instead of going back to the top of the page.
+- **Hoard's tests time a 1,000-product library and an 800-product wishlist** (#616), so pages that grow slow are
+  caught before a release.
+
+## 6.0.0-beta.1
+
+Hoard 6.0 beta 1 draws its pages in Svelte, and fixes what a review of Hoard from end to end found: records that
+recover, downloads that resume, Unity projects that keep what's yours, and words a first-time user can follow. The
+pages should look and work as they did in 5.3.4, so if anything looks or acts differently, please report it.
+
+### Pages in Svelte
+
+- **The pages are drawn in Svelte** (#444; #602 to #610). Projects, Sets and Wishlists, Settings' own fields, the
+  setup assistant and the tour, the Tasks window, a product's details, and the tiles, lists, selection and search of
+  the Library and Downloads are Svelte parts now, drawn from plain data instead of put together as HTML text. Their
+  ids, classes and clicks are the same as before.
+- **What stays in plain script** (Hoard's own drawings and icons, What's new's notes, the saved print page and the
+  last-resort "Hoard has stopped" line) is listed, with why, in `docs/APP-SHELL.md`.
+
+### Records, tasks and downloads
+
+- **A damaged records file no longer stops Hoard at start** (#597). Hoard rebuilds it from its copies, or says
+  plainly what's wrong.
+- **A command that changes your library waits while Hoard is open**, so the two don't change it at once.
+- **A one-off task that fails stops**, instead of running again every minute.
+- **A Booth download that breaks part way picks up where it stopped**, instead of going to the browser.
+- **An itch.io download's checksum is checked before it replaces the copy you have.**
+- **Local adds nothing when it can't copy every file**, for example on a full disk.
+- **Long Japanese and Korean file names fit**, and every name Windows keeps for itself is caught.
+- **Wishlist prices in euros, reais and other dollars read right**, not only those written the US way.
+
+### Projects
+
+- **Packages put into a new project keep their own files** (#596). They could overwrite each other's.
+- **Delete with backup, and taking a product out of a project, stop when the backup is missing files**, and say
+  which files.
+- **Saving a project's packages keeps the manifest entries Hoard didn't change** or couldn't read.
+
+### Setup, the tour and the screens
+
+- **First-time setup lets you go on without the browser or a store** (#598), says why Hoard's browser didn't
+  install, and gives a Linux hint that fits how you installed Hoard.
+- **The tour fits the parts of Hoard you use**, shows every step, says when it goes on by itself, and its last step
+  links to Hoard's wiki. The Menu has **Help**, which opens the wiki too.
+- **The Library's progress keeps going** after one missed read. Its totals use the right plurals, and time left no
+  longer reads 60 min.
+- **Stores, Downloads, Disk space, Sets and Wishlists and Settings say what their buttons do.** Downloads says
+  plainly not to change a download's files in place, Disk space keeps the sort you chose, and Settings names the
+  browser Automatic really uses and says what Apprise is.
+- **Hoard says four stores throughout.** Jinxxy is no longer offered for rules, links or setup.
+
+### Website, wiki and demo
+
+- **The README starts with what Hoard is and how to install it** (#599), and the install pages say what Windows' and
+  macOS's warnings mean and how to go on. The privacy policy, FAQ and roadmap match what Hoard does.
+- **The demo opens on what Hoard is**, with its own folders in Settings.
+
+### Building Hoard
+
+- **Release builds sign in a job of their own** (#600), and this is the first release built that way. Hoard 5.1's
+  old build files are gone.
+
+## 5.3.4
+
+Hoard 5.3.4 adds **Redline**, a red-and-blue theme, and shows Settings' themes in tabs by kind, each with a picture of
+Hoard in its colours. Its words read more naturally in English, Japanese and Korean, and a store's problem report now
+says what kind of error it was.
+
+### Look and feel
+
+- **Redline** (#545), a theme of Hoard's own in a city-on-the-night-shift style: red type and lines on blue-black,
+  with cyan for what you can press and cut corners; by day, deep red on pale grey with blue. Like Neon Circuit, it
+  works in all three styles.
+- **Themes in tabs** (#545). Settings shows the themes in four tabs (Classic, Nature, Neon and Seasonal), and opens
+  the one with your theme, marked with a dot. Each theme is a card with a small picture of Hoard in its colours, in
+  light or dark as your mode is. Your theme is ticked, with its name and mood above. It's drawn in Svelte.
+
+### Words
+
+- **Text that reads naturally** (#546). Every message, button and hint was read through in English, Japanese and
+  Korean. English says things in plain sentences. Japanese counts things as ファイル1個 or 商品3件 and uses one word
+  for each thing (ほしい物リスト, ライブラリ, ブラウザー). Korean is in 해요체 throughout, including the messages
+  about stores, background work, Git, exchange rates and project updates.
+- **Tagging selected products says how many in your language.** It said "2 items" in English, inside a sentence in
+  Japanese or Korean.
+
+### Stores
+
+- **A store's problem report says what kind of error it was** (#543, for #542). Stores keeps the error's kind (a name
+  such as `TimeoutError`, and the browser's own code such as `ERR_TOO_MANY_REDIRECTS`), never its message. The
+  report it opens on GitHub says it, and asks you to attach the support report that **Create report** makes.
+- **Payhip's sign-in going round in a loop shows as a sign-in**, not as a page Hoard couldn't read, and a refresh
+  doesn't open that page again to keep its layout.
+
+### Security
+
+- **serde_json 1.0.157** in the desktop shell (#544), for RUSTSEC-2026-0649, -0650 and -0659.
+
+### Hoard for Unity 0.12.2
+
+- **Plainer words** in the window's dialogs and notices: importing a set, taking a product out of a project (which
+  now says it removes the files, plus any folders left empty), what a package's code is and whose, and a tool left
+  out of an import because the project already has it.
+
 ## 5.3.3
 
 Hoard 5.3.3 adds folder tiles to Local, a picture of your own for each project, larger limits for the Local sync

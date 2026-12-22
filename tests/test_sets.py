@@ -613,7 +613,7 @@ class Page(IsolatedTestCase):
             page.locator(".selmenu [role=menuitem]").first.click()   # a set made of what's selected
             page.fill("dialog[open] #askName", "Rusk, winter")
             page.locator("dialog[open] button", has_text="OK").click()
-            page.get_by_text("Made the set Rusk, winter, with 2 products in it.").wait_for()
+            page.get_by_text("Created the set Rusk, winter with 2 products in it.").wait_for()
             page.click("#bulkActs [data-group='Sets']")
             self.assertEqual(page.locator(".selmenu [role=menuitem]").all_inner_texts(),
                              ["New set from these...", "Add to Rusk, winter"])
@@ -889,7 +889,7 @@ class Tab(IsolatedTestCase):
             page.keyboard.press("Enter")
             failed = page.locator(".hoard-progress section.error")
             failed.wait_for()
-            self.assertIn("That set code is damaged, or cut short", failed.inner_text())
+            self.assertIn("That set code is damaged or cut short", failed.inner_text())
             self.assertEqual(failed.get_attribute("role"), "alert")
             self.assertEqual(errors, [])
             browser.close()
@@ -997,11 +997,9 @@ class Tab(IsolatedTestCase):
         self.assertIn("couldn't find a picture", bad["error"])
         self.assertEqual(sets.SetStore().load()["sets"][0]["photos"], ["https://i.imgur.com/fOJAk3L.jpeg"], "unchanged")
 
-    def test_mix_and_match(self):
-        """Issues #156, #440: by each product's type, an avatar, then a pick of clothing, hair and an accessory; only
-        what shares a tag with the avatar when asked (all of a kind, when none of it does); a kept pick stays, and the
-        picks make a set."""
-        from playwright.sync_api import sync_playwright
+    def mix_library(self):
+        """Mix and match's products: two avatars, three clothes, hair and an accessory, by type, and four tagged
+        "rusk" (Rusk and what's for it). Returns each one's key, by name."""
         from hoard import library
         names = {"4": "Rusk Cap", "5": "Rusk Cap and Tee", "6": "Plain Tee", "7": "Other Avatar", "8": "Fluffy Hair"}
         with self.srv.lib.lock:
@@ -1013,6 +1011,14 @@ class Tab(IsolatedTestCase):
             self.assertEqual(self.api("/api/tags", {"action": "set-type", "keys": [key[n] for n in these], "type": kind}).get("ok"), True)
         rusk = [key[n] for n in ("Rusk", "Hoodie for Rusk", "Rusk Cap", "Rusk Cap and Tee")]
         self.assertEqual(self.api("/api/tags", {"action": "assign", "keys": rusk, "add": ["rusk"]}).get("ok"), True)
+        return key
+
+    def test_mix_and_match(self):
+        """Issues #156, #440: by each product's type, an avatar, then a pick of clothing, hair and an accessory; only
+        what shares a tag with the avatar when asked (all of a kind, when none of it does); a kept pick stays, and the
+        picks make a set."""
+        from playwright.sync_api import sync_playwright
+        key = self.mix_library()
         with sync_playwright() as pw:
             browser = pw.chromium.launch()
             page = browser.new_page(viewport={"width": 1280, "height": 900})
@@ -1059,11 +1065,141 @@ class Tab(IsolatedTestCase):
             dlg.locator("button[value=yes]").click()
             page.fill("dialog[open] #askName", "Mixed")
             page.keyboard.press("Enter")
-            page.get_by_text("Made the set Mixed, with 4 products in it.").wait_for()
+            page.get_by_text("Created the set Mixed with 4 products in it.").wait_for()
             self.assertEqual(errors, [])
             browser.close()
         [s] = sets.SetStore().load()["sets"]
         self.assertEqual((s["name"], sorted(s["items"])), ("Mixed", sorted(key[n] for n in chosen)))
+
+    def test_mix_and_match_slot_machine(self):
+        """Mix and match's slot machine: a reel for each kind, spun by the lever, Spin or Pick again, that lands on what's
+        picked (the plates and Make a set of them agree); Hold (or keys 1 to 4) keeps a reel still; the lights and the
+        words say what it won; its sounds play, and not once muted; with less motion the reels don't run; and it's
+        remembered as the way to show the picks."""
+        from playwright.sync_api import sync_playwright
+        key = self.mix_library()
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch()
+            page = browser.new_page(viewport={"width": 1280, "height": 900})
+            errors = []
+            page.on("pageerror", lambda e: errors.append(str(e)))
+            page.goto(self.srv.entry_url())
+            page.wait_for_function("() => localStorage.getItem('hoard-key')")
+            page.locator("#grid .slot").first.wait_for()
+            rules = page.evaluate("""() => {   // the prizes and the strips, with the dice fixed
+                const m = HoardUI.mix, one = (creator, tags = []) => ({ name: creator, creator, tags, tag_key: Math.random() });
+                const picks = list => list.map((item, n) => ({ slot: ['avatar', 'clothing', 'hair', 'accessory'][n], item }));
+                const rusk = one('A', ['rusk']);
+                const prizes = {
+                  jackpot: m.prize(picks([one('A'), one('A'), one('A'), one('A')])),
+                  three: m.prize(picks([one('A'), one('B'), one('A'), one('A')])),
+                  pair: m.prize(picks([one('A'), one('B'), one('C'), one('A')])),
+                  none: m.prize(picks([one('A'), one('B'), one('C'), one('D')])),
+                  fitOn: m.prize(picks([rusk, one('B', ['rusk']), one('C', ['rusk'])])),
+                  fitOff: m.prize(picks([rusk, one('B', ['rusk']), one('C', ['rusk'])]), { fit: false }),
+                  alone: m.prize(picks([one('A')])),
+                };
+                const pool = ['a', 'b', 'c'], cycle = (() => { let n = 0; return () => (n++ % 3) / 3; })();
+                const s = m.strip(pool, 'a', 'c', 12, cycle), lone = m.strip(['a'], 'a', null, 5);
+                return { prizes, strip: s, lone, nextTo: s.some((x, i) => i && x === s[i - 1]) };
+            }""")
+            p = rules["prizes"]
+            self.assertEqual((p["jackpot"]["kind"], p["jackpot"]["creator"]), ("jackpot", "A"))
+            self.assertEqual((p["three"]["kind"], p["three"]["count"]), ("three", 3))
+            self.assertEqual((p["pair"]["kind"], p["pair"]["creator"]), ("pair", "A"))
+            self.assertEqual(p["none"]["kind"], "")
+            self.assertEqual(p["fitOn"]["kind"], "", "sharing a tag is no prize when only those are picked")
+            self.assertEqual(p["fitOff"]["kind"], "fit", "but lucky when they're picked from everything")
+            self.assertEqual(p["alone"]["kind"], "")
+            self.assertEqual((len(rules["strip"]), rules["strip"][0], rules["strip"][-1]), (12, "a", "c"))
+            self.assertFalse(rules["nextTo"], "no product next to itself on a reel")
+            self.assertEqual(rules["lone"], ["a", "a", "a", "a", None], "one product in a pool: it, then nothing to land on")
+
+            page.click('#storeSeg [data-store="Sets"]')
+            page.locator("[data-setx=mix]").click()
+            dlg = page.locator("dialog.mixdlg[open]")
+            dlg.wait_for()
+            self.assertEqual(dlg.locator('[data-mixmode="list"]').get_attribute("aria-pressed"), "true", "a list to begin with")
+            dlg.locator('[data-mixmode="slots"]').click()
+            cab = dlg.locator("[data-slotstate]")
+            cab.wait_for()
+            self.assertEqual(dlg.locator(".mixlist").count(), 0)
+            self.assertEqual(cab.locator(".sm-plate small").all_inner_texts(), ["Avatar", "Clothing", "Hair", "Accessory"])
+            self.assertEqual(cab.locator(".sm-window").count(), 4)
+            self.assertEqual(cab.locator("[data-slotsay]").inner_text(), "Pull the lever, or press Spin.")
+            plates = lambda: cab.locator(".sm-plate b").all_inner_texts()
+            idle = lambda: page.wait_for_function("() => document.querySelector('[data-slotstate]').dataset.slotstate === 'idle'", timeout=10000)
+
+            # Spin: the reels run (a strip of products past the line), stop one after another, and land on the picks
+            page.evaluate("() => { HoardUI.mix.heard.length = 0; }")
+            cab.locator("[data-slotspin]").click()
+            self.assertEqual(cab.get_attribute("data-slotstate"), "spinning")
+            self.assertTrue(cab.locator("[data-slotspin]").is_disabled(), "one spin at a time")
+            self.assertGreater(cab.locator(".sm-window").first.locator(".sm-cell").count(), 10, "a strip to run past")
+            idle()
+            self.assertEqual(cab.locator(".sm-window").first.locator(".sm-cell").count(), 3, "back to what's above, on and below the line")
+            said = cab.locator("[data-slotsay]").inner_text()
+            prize = cab.get_attribute("data-prize")
+            self.assertIn(prize, ("", "pair", "three", "jackpot", "fit"))
+            if prize:
+                self.assertRegex(said, r"^(A pair by|Three by|Jackpot! Everything is by) .+[.!]$")
+            else:
+                self.assertEqual(said, "Here's your outfit.")
+            self.assertEqual(cab.locator(".sm-count").inner_text(), f"Spins: 1 · Wins: {1 if prize else 0}")
+            heard = page.evaluate("() => [...HoardUI.mix.heard]")
+            self.assertEqual(heard[0], "lever")
+            self.assertEqual(heard.count("stop"), 4, "a clunk as each reel stops")
+            self.assertEqual(heard[-1], "win:" + (prize or "none"))
+            self.assertIn(plates()[0], cab.locator(".sm-sr").inner_text(), "what it landed on is said")
+
+            # Hold: by its button, or key 1 for the first reel; a held reel stays where it is
+            cab.locator("[data-slotspin]").focus()
+            page.keyboard.press("1")
+            self.assertEqual(cab.locator('[data-slothold="avatar"]').get_attribute("aria-pressed"), "true")
+            avatar = plates()[0]
+            for _ in range(2):
+                cab.locator("[data-slotspin]").click()
+                idle()
+                self.assertEqual(plates()[0], avatar, "the held avatar stays")
+            # Pick again (the window's button) spins it too
+            dlg.locator("[data-mix=again]").click()
+            self.assertEqual(cab.get_attribute("data-slotstate"), "spinning")
+            idle()
+
+            # Muted: nothing plays, and it's remembered
+            cab.locator("[data-slotsound]").click()
+            self.assertEqual(cab.locator("[data-slotsound]").get_attribute("aria-pressed"), "true")
+            page.evaluate("() => { HoardUI.mix.heard.length = 0; }")
+            cab.locator("[data-slotspin]").click()
+            idle()
+            self.assertEqual(page.evaluate("() => [HoardUI.mix.heard.length, localStorage.getItem('hoard-mix-sound')]"), [0, "off"])
+            cab.locator("[data-slotsound]").click()
+
+            # Less motion: the reels show where they landed, without running
+            page.emulate_media(reduced_motion="reduce")
+            cab.locator('[data-slothold="avatar"]').click()
+            self.assertEqual(cab.locator('[data-slothold="avatar"]').get_attribute("aria-pressed"), "false")
+            cab.locator("[data-slotspin]").click()
+            self.assertEqual(cab.locator(".sm-window").first.locator(".sm-cell").count(), 3, "no strip to run")
+            idle()
+            page.emulate_media(reduced_motion="no-preference")
+
+            # opened again, it's the slot machine; what it shows makes the set
+            dlg.locator("button[value=no]").click()
+            page.locator("dialog.mixdlg[open]").wait_for(state="detached")
+            page.locator("[data-setx=mix]").click()
+            cab = page.locator("dialog.mixdlg[open] [data-slotstate]")
+            cab.wait_for()
+            chosen = plates()
+            self.assertEqual(len(set(chosen)), 4)
+            page.locator("dialog.mixdlg[open] button[value=yes]").click()
+            page.fill("dialog[open] #askName", "Spun")
+            page.keyboard.press("Enter")
+            page.get_by_text("Created the set Spun with 4 products in it.").wait_for()
+            self.assertEqual(errors, [])
+            browser.close()
+        spun = next(s for s in sets.SetStore().load()["sets"] if s["name"] == "Spun")
+        self.assertEqual(sorted(spun["items"]), sorted(key[n] for n in chosen))
 
     def test_tag_kinds_from_before_become_types(self):
         """Issue #440: the first time the Library's read, each kind your tags had becomes the type of the products
@@ -1099,7 +1235,7 @@ class Tab(IsolatedTestCase):
             page.get_by_role("menuitem", name="New set from these...").click()
             page.fill("dialog[open] #askName", "Rusk, winter")
             page.keyboard.press("Enter")
-            page.get_by_text("Made the set Rusk, winter, with 2 products in it.").wait_for()
+            page.get_by_text("Created the set Rusk, winter with 2 products in it.").wait_for()
             page.keyboard.press("Escape")
             # the Sets tab, beside the stores: each set a big tile; opened, a folder of its products
             page.click('#storeSeg [data-store="Sets"]')
@@ -1189,7 +1325,7 @@ class Tab(IsolatedTestCase):
             page.click('#storeSeg [data-store="Sets"]')
             page.locator("#setView .settile", has_text="Rusk, winter").click(button="right")
             self.assertEqual(page.locator(".selmenu [role=menuitem]").all_inner_texts(),
-                             ["Open", "Share...", "Download the 1 not downloaded", "New project with this set...", "Choose a picture...", "Rename", "Delete"])
+                             ["Open", "Share...", "Download the 1 not yet downloaded", "New project with this set...", "Choose a picture...", "Rename", "Delete"])
             page.keyboard.press("Escape")
             page.locator("#setView .settile", has_text="Fox outfit").click(modifiers=["Control"])
             self.assertEqual(page.locator("#bulkCount").inner_text(), "2 selected")
@@ -1421,6 +1557,28 @@ class PricesOfASet(IsolatedTestCase):
         self.assertEqual({k: p.get("price") for k, p in shared.items()},
                          {"booth:rusk": {"text": "¥500", "amount": 500.0, "currency": "JPY"}, "booth:hoodieforrusk": None})
 
+    def test_a_jinxxy_product_keeps_its_link_and_its_price_is_never_read(self):
+        """Jinxxy doesn't allow Hoard (stores/policy.py): a product of it in a set keeps its link, a bookmark, but isn't
+        put in line for a price read, so it takes none of a day's PRICE_PAGES; a set of Jinxxy's alone reads nothing."""
+        jx = "jinxxy:tail"
+        store = sets.SetStore()
+        store.path.parent.mkdir(parents=True, exist_ok=True)
+        storage.write_document(store.path, json.dumps({"sets": [
+            {"id": "a1", "name": "Mixed", "items": [jx, RUSK],
+             "products": {jx: {"store": "jinxxy", "name": "Tail", "url": "https://jinxxy.com/kitsu/Tail"},
+                          RUSK: {"store": "booth", "name": "Rusk", "url": "https://booth.pm/ja/items/111"}}},
+            {"id": "j1", "name": "Jinxxy's alone", "items": [jx],
+             "products": {jx: {"store": "jinxxy", "name": "Tail", "url": "https://jinxxy.com/kitsu/Tail"}}}]}))
+        read = []
+        with mock.patch("hoard.wishlists.from_product_page", lambda link, fetch: read.append(link) or {}), \
+                mock.patch("hoard.common.pause", lambda s: None), \
+                mock.patch.object(self.srv, "start_beside", lambda name, target, *a: target(*a)):
+            self.assertEqual(self.call("POST", "/api/sets/prices", {"id": "a1"}), (200, {"started": True}))
+            self.assertEqual(self.call("POST", "/api/sets/prices", {"id": "j1"}), (200, {"started": False}))
+        self.assertEqual(read, ["https://booth.pm/ja/items/111"], "never Jinxxy's page")
+        kept = store.load()["sets"][0]["products"][jx]
+        self.assertEqual(kept["url"], "https://jinxxy.com/kitsu/Tail", "its link stays")
+
     def test_what_a_set_made_on_the_website_lacks_is_filled_in(self):
         """Issue #379: a set made on the website has only what its links say. Reading its prices fills in a product's
         picture and creator from its page too, where it has none; what it has (typed by its maker) is kept."""
@@ -1471,3 +1629,48 @@ class PricesOfASet(IsolatedTestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class WhatSetsSays(IsolatedTestCase):
+    """What Sets and Wishlists says of itself (shared.js), run in Node where it can be."""
+
+    def page(self) -> str:
+        """shared.js, where Sets and Wishlists is drawn."""
+        return (Path(sets.__file__).parent / "web" / "shared.js").read_text(encoding="utf-8")
+
+    def test_the_heading_counts_what_the_tab_does(self):
+        """The tab said 2 (a set and a wishlist) over a heading that said "1 set". Now the heading counts both."""
+        import re
+        import shutil
+        import subprocess
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("needs Node.js")
+        page = self.page()
+        count = re.search(r"^(?:const setsCountText = .*?;|function setsCountText\(\) \{.*?^\})$", page, re.S | re.M).group(0)
+        cases = [[], ["set"], ["set", "wish"], ["set", "set", "wish"], ["set", "wish", "wish"], ["wish"]]
+        script = ("const isWish = s => s.kind === 'wishlist', tr = (k, ...v) => k.replace(/\\{(\\d)\\}/g, (_, i) => v[i]);\n"
+                  f"let DATA;\n{count}\nconsole.log(JSON.stringify({json.dumps(cases)}.map(c => {{\n"
+                  "  DATA = { sets: c.map(k => ({ kind: k === 'wish' ? 'wishlist' : '' })) }; return setsCountText(); })));")
+        said = json.loads(subprocess.run([node, "-e", script], capture_output=True, text=True, check=True).stdout)
+        self.assertEqual(said, ["0 sets", "1 set", "1 set and 1 wishlist", "2 sets and 1 wishlist", "1 set and 2 wishlists",
+                                "0 sets and 1 wishlist"])
+
+    def test_the_buttons_and_sharing_say_what_they_do(self):
+        """Import JSON, Add a shared set and Mix and match had no word on what they do, and sharing didn't say up front
+        that the set goes to Hoard's share server for 14 days. Now each says so, beside it."""
+        page = self.page()
+        ui = Path(sets.__file__).parent.parent / "ui"
+        root = (ui / "SetsRoot.svelte").read_text(encoding="utf-8")   # (drawn in Svelte since issue #444)
+        for key in ("importjson", "import", "mix"):
+            self.assertIn(f'data-setx="{key}" title={{how.{key}}}', root, key)
+        self.assertIn('<p class="hint sets-how">{how.importjson}', root, "said under the buttons, not only as tooltips")
+        self.assertIn("how: Object.fromEntries(Object.entries(SETS_HOW).map(([k, v]) => [k, tr(v)]))", page)
+        self.assertIn("Import JSON brings back a set or wishlist saved with Export JSON.", page)
+        self.assertIn("Add a shared set adds one from a short link someone sent you.", page)
+        self.assertIn("Mix and match picks an outfit at random from what you own.", page)
+        self.assertIn('data-setx="share" title={shareHow}', (ui / "SetHead.svelte").read_text(encoding="utf-8"))
+        self.assertIn("shareHow: tr(SHARE_HOW)", page)
+        self.assertRegex(page, r'const SHARE_HOW = "[^"]*share server for 14 days')
+        self.assertIn("Until then, a locked copy of the set is kept on Hoard's share server", page,
+                      "said beside a link already made, too")

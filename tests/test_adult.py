@@ -9,6 +9,7 @@ import unittest
 from pathlib import Path
 
 from tests.isolation import IsolatedTestCase
+from tests.installed import needs
 from hoard import adult, config, library, server, sets, storage, wishlists
 from hoard.marks import MarkStore
 from hoard.tags import TagStore, tag_key
@@ -464,7 +465,7 @@ class InHoard(IsolatedTestCase):
             self.assertIn("works for 12 more days, until", mark(long_).get_attribute("title"))
             page.locator(f'#setView .settile[data-setopen="{over}"]').click()
             page.locator(".set-linkleft", has_text="Its link ran out on").wait_for()
-            self.assertIn("Share... makes a new one.", page.locator(".set-linkleft").inner_text())
+            self.assertIn("Choose Share... to make a new one.", page.locator(".set-linkleft").inner_text())
             browser.close()
 
     def test_blurring_is_a_setting(self):
@@ -529,6 +530,7 @@ class InHoard(IsolatedTestCase):
             browser.close()
 
 
+    @needs("playwright")
     def test_by_a_right_click(self):
         """Mark as 18+, or It isn't for adults, for the products chosen, from a right-click (or the bar's More menu):
         each offered when it would change one of them, both when some are for adults and some aren't."""

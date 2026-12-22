@@ -108,7 +108,7 @@ class BringingIn(IsolatedTestCase):
         hoodie = tags.tag_key("local", "Winter Hoodie", records["Winter Hoodie"])
         skin = tags.tag_key("local", "Freckle Skin", records["Freckle Skin"])
         bench = tags.tag_key("local", "Park Bench", records["Park Bench"])
-        self.assertEqual(data["items"][rusk], ["base", "kemono"], "matched by its BOOTH item")
+        self.assertEqual(data["items"][rusk], ["base", "kemono"], "matched by their BOOTH item")
         self.assertEqual(data["items"][hoodie], ["anko", "outerwear", "rusk", "winter"], "its category and avatars too")
         self.assertEqual(data["items"][bench], ["furniture", "prop"])
         self.assertEqual(data["types"], {rusk: "avatar", bench: "world"}, "what an avatar and a world object are")

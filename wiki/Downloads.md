@@ -17,8 +17,8 @@ Jinxxy: your downloads from it stay, and you add new ones by hand (see [Jinxxy](
   Turn that off in [Settings](Settings).
 - **Your tasks go first.** Start something while the routine check runs and the check stops safely to make way;
   Tasks says so, and it carries on after yours. Anything you start also waits ahead of automatic ones in Tasks.
-- **Download new** (top right in Downloads) and **Download everything new** (in **Stores**) download without refreshing
-  your Library list first, from the stores switched on in [Settings](Settings). A store's **Download** button does
+- **Download new** (top right in Downloads, and at the top of **Stores**) downloads without refreshing your Library
+  list first, from the stores switched on in [Settings](Settings). A store's **Download** button does
   one store. Each first lists what it would get:
   what's in your library with nothing on disk yet, and the updates the last check found. Untick anything you
   don't want this time; left all ticked, it downloads everything new as before. Where Hoard knows a product's
@@ -273,7 +273,7 @@ ETag, date and size, in `.part-info`), and only resumes when the store says it's
   **DLL**, and **Editor**), and **Only code** lists just them. A package with none says "No scripts or DLLs". In a
   `.zip`, the same for each package in it, and for scripts and DLLs loose in it. A file with code has a **Code** mark
   in its product's details, saying what when you point at it, once Hoard has read it in the background (as it does
-  for what it needs). It's information, not a verdict: Hoard doesn't call a package safe or unsafe, and sends nothing
+  for what it needs). It's information, not a verdict: Hoard doesn't judge whether a package is safe, and sends nothing
   anywhere to be checked. Most code is what a product needs (lilToon's, Modular Avatar's); it's worth knowing what's
   there before importing, from any creator.
 - **Extract** (from 5.1.1, in **Look inside**) takes files out. Tick the files and folders you want (a folder brings
@@ -325,7 +325,8 @@ editing safely.
 ### Disk space
 
 **Disk space** (beside Downloads, Updates and the rest; from 3.1) lists every download biggest first, with how much
-it takes, and how much they take in all.
+it takes, and how much they take in all. You can sort it another way there too. That sort is Disk space's own: the
+sort you chose for the rest of Downloads stays as it was.
 
 **At a glance** (from 5.3), above the downloads, counts the same downloads in four ways. Its totals are those of the
 downloads below it.

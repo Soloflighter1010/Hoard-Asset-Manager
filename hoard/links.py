@@ -36,7 +36,7 @@ def parse(url) -> dict:
     if not is_link(url):
         raise Refused("That isn't a Hoard link.")
     if len(url) > MAX_LINK:
-        raise Refused("That Hoard link is too long to be one.")
+        raise Refused("That link is too long to be a Hoard link.")
     rest = re.sub(r"\s+", "", url)[len(SCHEME) + 1:]
     rest = rest[2:] if rest.startswith("//") else rest
     rest = rest.split("#", 1)[0]   # (no part of a link has a #: a browser keeps what follows one to itself)
@@ -61,7 +61,7 @@ def _set_code(code: str) -> str:
     if shortlinks.CODE.fullmatch(code):
         return code
     if code.startswith(shortlinks.PREFIX):
-        raise Refused("That link's short link is cut short, or has been changed: copy all of it, and try again.")
+        raise Refused("That link's short link is cut off or has been changed. Copy all of it and try again.")
     if not code.startswith(sets.CODE_PREFIX):
         raise Refused("That link has no set in it. A set's code starts with H1. or S1.")
     try:

@@ -1,6 +1,6 @@
-"""Hoard's server for its apps (from 5.2.0 beta 6): Hoard compiled by Nuitka into a folder of its own, with what
-packaging/hoard.spec ships for PyInstaller (the pages, words, templates, changelog, Playwright's driver, Apprise's
-services and each library's license), to go inside the Tauri shell (shell/) as its resources.
+"""Hoard's server for its apps (from 5.2.0 beta 6): Hoard compiled by Nuitka into a folder of its own, with every
+file it reads (the pages, words, templates, changelog, Playwright's driver, Apprise's services and each library's
+license), to go inside the Tauri shell (shell/) as its resources.
 
     python scripts/build_nuitka.py            ->  build/nuitka/server/ with hoard-server (hoard-server.exe)
 
@@ -31,7 +31,7 @@ FOLLOWED = {"playwright", "greenlet", "pyee", "requests", "urllib3", "certifi", 
 
 
 def metadata() -> list[str]:
-    """Each library's own details, with its license files, for Acknowledgements (as the PyInstaller spec ships), and
+    """Each library's own details, with its license files, for Acknowledgements, and
     its code: Nuitka ships a library's details only with the library (one Hoard doesn't import on this system, as
     colorama off Windows, would be left out otherwise)."""
     import importlib.util
@@ -91,7 +91,7 @@ def main() -> int:
     subprocess.run(command(), check=True, cwd=REPO)
     dist = OUT / "hoard_shell.dist"
     # Apprise finds its services by listing these folders, then imports each by name (the compiled one): they're
-    # shipped as they are, as the PyInstaller build does (without them it knows no service: issue #237)
+    # shipped as they are (without them it knows no service: issue #237)
     import apprise
     source = Path(apprise.__file__).parent
     for folder in ("plugins", "attachment", "config"):

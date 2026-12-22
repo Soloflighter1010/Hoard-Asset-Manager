@@ -95,13 +95,13 @@ def check_new_folder(cfg: dict, value) -> Path:
         raise ValueError("That's a shortcut (a link). Choose the folder it leads to.")
     root = root_dir(cfg)
     if _same_or_inside(path, root) or _same_or_inside(root, path):
-        raise ValueError("That's the downloads folder, or inside it, or around it. Choose a folder of its own.")
+        raise ValueError("That's the downloads folder, or a folder inside or containing it. Choose a separate folder.")
     for other in other_folders(cfg):
         if _same_or_inside(path, other) or _same_or_inside(other, path):
-            raise ValueError(f"That's already a library folder, or inside or around one ({other}).")
+            raise ValueError(f"That's already a library folder, or a folder inside or containing one ({other}).")
     for own, what in ((data_dir(), "Hoard's own app-data folder"), (edits_dir(cfg), "where editable copies go")):
         if _same_or_inside(path, own) or _same_or_inside(own, path):
-            raise ValueError(f"That's {what}, or inside or around it. Choose another folder.")
+            raise ValueError(f"That's {what}, or a folder inside or containing it. Choose another folder.")
     if len(other_folders(cfg)) >= MAX_FOLDERS:
         raise ValueError(f"Hoard keeps up to {MAX_FOLDERS} other library folders.")
     return path

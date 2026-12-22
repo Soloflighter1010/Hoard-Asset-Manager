@@ -29,12 +29,12 @@ function setZoom(v) { document.documentElement.style.setProperty("--slot-size", 
 // Shared tagPanelAction: one implementation for both Library and Downloads.
 async function tagPanelAction(b) {
   const t = b.dataset.tag, act = b.dataset.tact;
-  if (act === "keep") return changeTags({ action: "keep", name: t }, `#${t} is now yours, on every item whose name has “${t}”.`);
+  if (act === "keep") return changeTags({ action: "keep", name: t }, `#${t} is now one of your tags, on every product whose name contains “${t}”.`);
   if (act === "hide") return changeTags({ action: "hide", name: t }, `#${t} won't be suggested again.`);
   if (act === "unhide") return changeTags({ action: "unhide", name: t });
   if (act === "delete") {
     const n = +b.dataset.count;
-    if (!await ask(tr("Delete #{0}?", t) + (n ? " " + tr(n === 1 ? "It comes off 1 item." : "It comes off {0} items.", n) : ""), "Delete", true)) return;
+    if (!await ask(tr("Delete #{0}?", t) + (n ? " " + tr(n === 1 ? "It'll be removed from 1 product." : "It'll be removed from {0} products.", n) : ""), "Delete", true)) return;
     const filtered = state.tags.delete(t);
     const ok = await changeTags({ action: "delete", name: t }, `Deleted #${t}.`);
     if (!ok && filtered) { state.tags.add(t); render(); }   // not deleted: still filtered by it
@@ -49,7 +49,7 @@ async function tagPanelAction(b) {
     return;
   }
   if (act === "match") {
-    const word = prompt(tr("Also tag every item whose name contains this word, including ones you buy later. Leave it empty to stop."), b.dataset.match || t);
+    const word = prompt(tr("Also tag every product whose name contains this word, including ones you buy later. Leave it empty to stop."), b.dataset.match || t);
     if (word !== null) return changeTags({ action: "match", name: t, match: word });
   }
 }
@@ -112,7 +112,7 @@ function describeUpdate(u) {
   if (u.error) return u.error;
   if (u.busy) return u.message || tr("Getting the update");
   if (u.available) return tr("Hoard {0} is available (you have {1}).", verText(u.latest.version), verText(u.current)) +
-    (u.can_install ? "" : " " + (u.how ? tr(u.how) : tr("Download it from the releases page, and install it over this one.")));
+    (u.can_install ? "" : " " + (u.how ? tr(u.how) : tr("Download it from the releases page and install it over this one.")));
   if (u.checked) return tr("Hoard {0} is the newest version.", verText(u.current)) + " " + tr("Last checked {0}.", ago(new Date(u.checked * 1000).toISOString()));
   return tr("You have Hoard {0}.", verText(u.current));
 }
@@ -172,14 +172,13 @@ function showDownload(job) {
   $("#dlMessage").textContent = xfer ? "" : job.message || "";
   $("#dlMessage").hidden = !!xfer;
   showTransfer($("#dlXfer"), xfer);
-  $("#dlPace").innerHTML = job.running ? paceHtml(job.pace) : "";   // (the sync's own count, and how long it has left: #475)
-  $("#dlPace").hidden = !$("#dlPace").innerHTML;
+  HoardUI.tasks.pace($("#dlPace"), job.running ? paceModel(job.pace) : null);   // (the sync's own count, and how long it has left: #475)
   $("#dlLog").textContent = (job.log || []).join("\n");
   $("#dlStop").hidden = !job.running;
   $("#dlClose").hidden = !!job.running;
   const problems = (!job.running && job.report && job.report.problems) || [];
   $("#dlProblems").hidden = !problems.length;
-  $("#dlProblems").innerHTML = problems.map(p => `<li>${esc(p)}</li>`).join("");
+  HoardUI.lists.show($("#dlProblems"), "items", { items: problems });
   // Finished, and all went well: it steps out of the way after a moment (Tasks keeps it), unless you're using it
   clearTimeout(dlFade);
   if (!job.running && !stopped && !job.error && !job.partial && !problems.length)
@@ -196,6 +195,7 @@ function wireApp() {
   $("#settingsBtn").addEventListener("click", () => openSettings());
   wireSupportReport();
   wireBackup();
+  wireThemes();   // (your own themes: Settings, Appearance)
   wireLocal();
   wireInside();
   wireSettingsFrame();   // (before Settings is a window: its parts and Find a setting are drawn into it)
@@ -249,7 +249,8 @@ function applyUi(ui) {   // once, when the page first has its data
   if (tile && typeof setZoom === "function") setZoom(tile);
   if (typeof applyStack === "function") applyStack(UI.stack);   // the Library draws itself next
   applyFeatures();   // (the parts of Hoard turned off in Settings, Features: issue #422)
-  state.sort = sortFrom(new URLSearchParams(location.hash.slice(1)).get("sort"), SORTS);   // the sort last chosen
+  const hash = new URLSearchParams(location.hash.slice(1));   // the sort last chosen (Disk space's is its own: downloads.js)
+  state.sort = sortFrom(hash.get("view") === "space" ? "" : hash.get("sort"), SORTS);
 }
 
 /* How often the page looks at what's running (issue #476): often while a task runs or waits, so one that ends shows
@@ -286,8 +287,9 @@ async function watchJobs() {
       if (pill) { pill.hidden = !said; pill.textContent = said ? jobSaid(said) : ""; }
       if (j.running && (j.sync || j.task === "download" || j.task === "check-updates") && !dlActive) pollDownload();
       if (st.link) takeLink();   // (a hoard:// link waiting, issue #396)
+      mascotStatus(st);   // (the bar's mascot: what Hoard is doing, mascot.js)
     }
-  } catch (e) { /* not running */ }
+  } catch (e) { mascotStatus(null); }   // (not running)
   jobsLooking = false;
   const again = jobsAgain;
   jobsAgain = false;

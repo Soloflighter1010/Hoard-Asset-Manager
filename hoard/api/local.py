@@ -68,14 +68,14 @@ def _edit(srv, path: str, found: tuple, body: dict) -> tuple[dict, int]:
     got = None
     if path == "/api/local/from-page":
         if not found[1].get("page"):
-            return {"error": "Give it its page on a store first, with Edit..."}, 400
+            return {"error": "Add its store page first, with Edit..."}, 400
         try:
             got = app.wishlists.from_product_page(found[1]["page"], app.read_store_page)
         except app.wishlists.PageRefused:   # (Payhip's, behind Cloudflare: read in Hoard's browser, as a task, #387)
             job = srv.jobs.start("links", list(app.wishlists.BROWSER_READ[:1]),
                                  local={"fill": str(body.get("folder") or "")[:1000], "links": [found[1]["page"]]})
             if not job:
-                return {"error": "Hoard has too much waiting to read it in its browser now: try again later."}, 409
+                return {"error": "Too much is waiting to be read in Hoard's browser right now. Try again later."}, 409
             return {"ok": True, "browser": True, "queued": job == "queued"}, 200
         except app.wishlists.LinkError as e:   # (its reason, as a sentence the translations have)
             return {"error": f"{str(e)[:1].upper()}{str(e)[1:]}."}, 400
@@ -171,6 +171,59 @@ def _local(self, path: str, body: dict):
     return self._json({"ok": True, **done})
 
 
+def post_api_local_where(self, path, body, query):
+    """POST /api/local/where {names} or {path}: a folder dropped on Hoard's window, to link into Local where it is
+    (hoard/linkdrop.py). names: the dropped folders' names, as the page saw them, found where Hoard's window said
+    they are (only its own window can: not a web browser); path: one you chose or typed. Each as linkdrop.describe:
+    {"folders": [...], "unknown": [names the window didn't say], "errors": [{"name", "error"}], "can_pick"}."""
+    from .. import linkdrop
+    srv = self.server
+    root = app.root_dir(srv.cfg)
+    if not app.feature_on(srv.cfg, "local"):
+        return self._json({"error": "Local is turned off in Settings, under Features."}, 409)
+    if isinstance(body.get("path"), str) and body["path"].strip():
+        wanted = {"": body["path"][:1000]}
+    else:
+        names = body.get("names")
+        if not isinstance(names, list) or not names:
+            return self._json({"error": "Drop a folder, or choose one."}, 400)
+        wanted = srv.window_drops.find([str(n)[:300] for n in names[:linkdrop.MAX_NAMES] if isinstance(n, str)])
+    out = {"folders": [], "errors": [], "unknown": [], "can_pick": srv.pick_path is not None}
+    if "" not in wanted:
+        out["unknown"] = [n for n in body.get("names") or [] if isinstance(n, str) and n not in wanted][:linkdrop.MAX_NAMES]
+    for name, where in wanted.items():
+        try:
+            out["folders"].append(linkdrop.describe(root, where))
+        except ValueError as e:
+            out["errors"].append({"name": name or where, "error": str(e)})
+    return self._json(out)
+
+
+def post_api_local_link(self, path, body, query):
+    """POST /api/local/link {path, depth, group, creator}: a folder linked into Local where it is (local.link, a task):
+    one product (depth 0) or each folder depth levels down, kept together in one of Local's folders (group, "" for
+    none). Linked already, it's read again now. What's wrong with the folder is said at once, not in Tasks."""
+    from .. import local
+    srv = self.server
+    if not app.feature_on(srv.cfg, "local"):
+        return self._json({"error": "Local is turned off in Settings, under Features."}, 409)
+    depth = body.get("depth") if body.get("depth") in local.DEPTHS and not isinstance(body.get("depth"), bool) else 0
+    what = {"link": True, "path": str(body.get("path") or "")[:1000], "depth": depth,
+            "group": local.group_name(body.get("group")), "creator": str(body.get("creator") or "")[:200]}
+    root = app.root_dir(srv.cfg)
+    try:
+        if depth:
+            local.split(root, what["path"], depth, False)
+        else:
+            local.check_source(root, what["path"], False)
+    except ValueError as e:
+        return self._json({"error": str(e)}, 400)
+    started = srv.jobs.start("add-local", [], local=what)
+    if not started:
+        return self._json({"error": "That's already waiting its turn."}, 409)
+    return self._json({"ok": True, "queued": started == "queued"})
+
+
 def post_api_local_sync(self, path, body, query):
     """POST /api/local/sync {folder ("" turns it off), look, explorer}. Issue #388: the Local sync folder, checked (on
     this computer, answering, not inside a library folder); look: look at it now; explorer: show it in File Explorer
@@ -195,7 +248,7 @@ def post_api_local_sync(self, path, body, query):
     kind = explorer.where()
     shown = {"explorer": {"here": kind is not None, "kind": kind, "on": explorer.on(srv.cfg), **srv.explorer_state}}
     if body.get("look") is True and not app.feature_on(srv.cfg, "local"):   # (turned off in Settings, Features: #422)
-        return self._json({"error": "Local is turned off in Settings, Features."}, 409)
+        return self._json({"error": "Local is turned off in Settings, under Features."}, 409)
     if srv.cfg.get("local_sync") and (body.get("look") is True or "folder" in body):
         if localsync.tick(srv) is None:
             return self._json({"ok": True, "busy": True, **localsync.view(srv.cfg), **shown})
@@ -341,6 +394,8 @@ ROUTES = [
     Route('POST', '/api/local/rescan', post_api_local_add, changes=True, auth='key', image_key=False, max_body=1048576, request=(('confirm', 'boolean'), ('copy', 'any'), ('creator', 'any'), ('depth', 'any'), ('folder', 'string'), ('image', 'any'), ('name', 'string'), ('note', 'any'), ('path', 'string')), response='object'),
     Route('POST', '/api/local/remove', post_api_local_add, changes=True, auth='key', image_key=False, max_body=1048576, request=(('confirm', 'boolean'), ('copy', 'any'), ('creator', 'any'), ('depth', 'any'), ('folder', 'string'), ('image', 'any'), ('name', 'string'), ('note', 'any'), ('path', 'string')), response='object'),
     Route('POST', '/api/local/preview', post_api_local_add, changes=False, auth='key', image_key=False, max_body=1048576, request=(('confirm', 'boolean'), ('copy', 'any'), ('creator', 'any'), ('depth', 'any'), ('folder', 'string'), ('image', 'any'), ('name', 'string'), ('note', 'any'), ('path', 'string')), response='object'),
+    Route('POST', '/api/local/where', post_api_local_where, changes=False, auth='key', image_key=False, max_body=65536, request=(('names', 'array'), ('path', 'string')), response='object'),
+    Route('POST', '/api/local/link', post_api_local_link, changes=True, auth='key', image_key=False, max_body=65536, request=(('creator', 'any'), ('depth', 'any'), ('group', 'any'), ('path', 'string')), response='object'),
     Route('POST', '/api/local/sync', post_api_local_sync, changes=True, auth='key', image_key=False, max_body=1048576, request=(('explorer', 'boolean'), ('folder', 'string'), ('look', 'boolean')), response='object'),
     Route('POST', '/api/local/unitypackage', post_api_local_add, changes=False, auth='key', image_key=False, max_body=1048576, request=(('folder', 'string'),), response='object'),
     Route('POST', '/api/local/edit', post_api_local_add, changes=True, auth='key', image_key=False, max_body=65536, request=(('creator', 'any'), ('folder', 'string'), ('link', 'any'), ('name', 'any'), ('note', 'any')), response='object'),

@@ -450,6 +450,10 @@ body.less-motion .slot:hover .art { transform: none; }
 .untag { border: 0; background: none; color: var(--dust); width: 20px; height: 20px; border-radius: 5px; font-size: 15px; line-height: 1; padding: 0; }
 .untag:hover { background: var(--stone); color: var(--bone); }
 .detail .sub { font-size: 12px; color: var(--dust); margin: 12px 0 6px; }
+/* changing a download in place: said plainly, beside Open folder (T-DL-1) */
+.detail .edit-warn { margin: 12px 0 6px; padding: 10px 12px; border-radius: 10px; font-size: 13px; line-height: 1.5;
+  box-shadow: inset 0 0 0 1px var(--warn); }
+.detail .edit-warn strong { color: var(--warn); }
 .tagadd, .newtag { display: flex; gap: 6px; margin-top: 12px; }
 .tagadd input, .bulk input, .newtag input { flex: 1; min-width: 0; height: 32px; padding: 0 10px; border-radius: 8px; border: 0;
   background: var(--stone); box-shadow: inset 0 0 0 1px var(--seam); }
@@ -1275,6 +1279,7 @@ input[type=checkbox], input[type=radio] { accent-color: var(--gold); }
 .tour-try { display: flex; align-items: center; gap: 8px; color: var(--gold); font-weight: 700; }
 .tour-try::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--gold); animation: tourPulse 1.4s ease-in-out infinite; }
 .tour-try[hidden], .tour-go [hidden] { display: none; }
+.tour-try.done::before { animation: none; }   /* (done: going on by itself) */
 @keyframes tourPulse { 50% { opacity: .3; } }
 .tour-go { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 14px; }
 .tour-go > span { display: flex; gap: 8px; margin-left: auto; }
@@ -1306,8 +1311,8 @@ body.less-motion .tour-try::before { animation: none; }
   </template>
 <section id="localPanel" class="stores settings" hidden aria-labelledby="localTitle">
   <h2 id="localTitle">Add to Local</h2>
-  <p>Your own packages, textures and materials, beside what you bought: tagged, searched and imported
-    into Unity like the rest. They're under <strong>Local</strong>.</p>
+  <p>Keep your own packages, textures and materials alongside what you've bought, and tag, search and import them into
+    Unity like everything else. You'll find them under <strong>Local</strong>.</p>
   <h3>Folder or file on this computer</h3>
   <div class="field"><input id="localPath" spellcheck="false" autocomplete="off" placeholder="D:\Packages\My Textures"
     aria-label="Folder or file to add">
@@ -1317,8 +1322,8 @@ body.less-motion .tour-try::before { animation: none; }
   <select id="localDepth" aria-label="Folders inside it">
     <option value="0">Add it as one package</option>
     <option value="1">Each folder inside it is a package</option>
-    <option value="2">Each folder two levels down is a package, made by the folder above it</option>
-    <option value="3">Each folder three levels down is a package, made by the folder above it</option>
+    <option value="2">Each folder two levels down is a package, with the folder above it as its creator</option>
+    <option value="3">Each folder three levels down is a package, with the folder above it as its creator</option>
   </select>
   <p class="hint sub" id="localSplitHint" hidden>Handy for what you already keep in folders, such as one per creator
     with a folder per product inside. Each package is named for its folder.</p>
@@ -1334,8 +1339,8 @@ body.less-motion .tour-try::before { animation: none; }
   <p class="hint sub">Hoard keeps a copy in its downloads folder, and checks it like your downloads. Changing the
     original later doesn't change the copy.</p>
   <label class="check"><input type="radio" name="localKeep" value="link" id="localLink"> List it where it is</label>
-  <p class="hint sub">Nothing is copied: Hoard lists the folder and never changes anything in it. <strong>Rescan</strong>
-    picks up files you add later. Its routine checks leave it alone, since it's yours to change.</p>
+  <p class="hint sub">Nothing is copied. Hoard lists the folder and never changes anything in it.
+    <strong>Rescan</strong> picks up files you add later, and routine checks leave it alone, since it's yours to change.</p>
   <div class="actions"><button class="primary" id="localGo">Add</button></div>
   <p class="hint" id="localMsg" role="status"></p>
 </section>

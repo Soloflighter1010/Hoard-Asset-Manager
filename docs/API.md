@@ -32,6 +32,7 @@ are JSON objects with an `error` string. See the handler for action-specific fie
 | GET | `/api/credits/license` | key | no | — | object |
 | POST | `/api/delete-files` | key | yes | `confirm: boolean`, `files: object`, `keys: array` | object |
 | POST | `/api/diagnostics/open-folder` | key | yes | — | object |
+| GET | `/api/diagnostics/problems` | key | no | — | object |
 | POST | `/api/diagnostics/report` | key | yes | `context: string`, `notes: string` | object |
 | POST | `/api/download` | key | yes | `all: boolean`, `files: object`, `item: object`, `keys: array`, `only: string`, `quick: boolean`, `refresh: boolean`, `stores: array` | object |
 | GET | `/api/download-choices` | key | no | — | object |
@@ -39,7 +40,7 @@ are JSON objects with an `error` string. See the handler for action-specific fie
 | POST | `/api/edit-copy` | key | yes | `key: string`, `local: boolean`, `open: boolean` | object |
 | POST | `/api/enter` | entry | no | `token: string` | object |
 | GET | `/api/folders` | key | no | — | object |
-| POST | `/api/folders/change` | key | yes | `id: string`, `path: string`, `default: boolean`, `confirm: boolean`, `move: boolean` | object |
+| POST | `/api/folders/change` | key | yes | `id: string`, `path: string`, `default: boolean`, `confirm: boolean`, `move: boolean`, `move_extras: boolean` | object |
 | POST | `/api/folders/open` | key | yes | `id: string` | object |
 | POST | `/api/force-stop` | key | yes | `lane: any` | object |
 | POST | `/api/hidden/forget` | key | yes | `confirm: boolean`, `current: any`, `keys: array`, `kind: any`, `on: any`, `phrase: string`, `pin: string` | object |
@@ -60,12 +61,14 @@ are JSON objects with an `error` string. See the handler for action-specific fie
 | POST | `/api/local/from-page` | key | yes | `folder: string` | object |
 | POST | `/api/local/group` | key | yes | `folders: array`, `from: string`, `group: string`, `to: string` | object |
 | POST | `/api/local/group-rename` | key | yes | `folders: array`, `from: string`, `group: string`, `to: string` | object |
+| POST | `/api/local/link` | key | yes | `creator: any`, `depth: any`, `group: any`, `path: string` | object |
 | POST | `/api/local/picture` | key | yes | `confirm: boolean`, `copy: any`, `creator: any`, `depth: any`, `folder: string`, `image: any`, `name: string`, `note: any`, `path: string` | object |
 | POST | `/api/local/preview` | key | no | `confirm: boolean`, `copy: any`, `creator: any`, `depth: any`, `folder: string`, `image: any`, `name: string`, `note: any`, `path: string` | object |
 | POST | `/api/local/remove` | key | yes | `confirm: boolean`, `copy: any`, `creator: any`, `depth: any`, `folder: string`, `image: any`, `name: string`, `note: any`, `path: string` | object |
 | POST | `/api/local/rescan` | key | yes | `confirm: boolean`, `copy: any`, `creator: any`, `depth: any`, `folder: string`, `image: any`, `name: string`, `note: any`, `path: string` | object |
 | POST | `/api/local/sync` | key | yes | `explorer: boolean`, `folder: string`, `look: boolean` | object |
 | POST | `/api/local/unitypackage` | key | no | `folder: string` | object |
+| POST | `/api/local/where` | key | no | `names: array`, `path: string` | object |
 | POST | `/api/lock` | key | yes | `confirm: boolean`, `current: any`, `keys: array`, `kind: any`, `on: any`, `phrase: string`, `pin: string` | object |
 | POST | `/api/login` | key | yes | `all: boolean`, `files: object`, `item: object`, `keys: array`, `only: string`, `quick: boolean`, `refresh: boolean`, `stores: array` | object |
 | POST | `/api/logout` | key | yes | `all: boolean`, `files: object`, `item: object`, `keys: array`, `only: string`, `quick: boolean`, `refresh: boolean`, `stores: array` | object |
@@ -111,6 +114,9 @@ are JSON objects with an `error` string. See the handler for action-specific fie
 | POST | `/api/tasks/background` | key | yes | `id: string`, `action: string` | object |
 | POST | `/api/tasks/clear` | key | yes | — | object |
 | POST | `/api/tasks/pictures` | key | yes | `done: number`, `total: number` | object |
+| POST | `/api/themes/export` | key | yes | `id: string` | object |
+| POST | `/api/themes/import` | key | yes | `text: string` | object |
+| POST | `/api/themes/remove` | key | yes | `id: string` | object |
 | POST | `/api/unity-picture` | key | yes | `png: string`, `thumb: string` | object |
 | POST | `/api/unlock` | key | yes | `confirm: boolean`, `current: any`, `keys: array`, `kind: any`, `on: any`, `phrase: string`, `pin: string` | object |
 | POST | `/api/unlock/touch` | key | yes | `used: boolean` | object |

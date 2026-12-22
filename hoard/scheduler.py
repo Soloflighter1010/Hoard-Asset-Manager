@@ -129,7 +129,7 @@ class Scheduler:
     def add(self, key: str, label: str, callback, *, priority: int = MAINTENANCE,
             delay: float = 0, every: float | None = None, foreground: bool = False,
             durable: bool = True, visible: bool = True, control: bool = False, cancel=None, external: bool = False,
-            beside: bool = False) -> str:
+            beside: bool = False, once: bool = False) -> str:
         """Register trusted code and its schedule; repeating registration never duplicates a worker."""
         with self._condition:
             if self._closed:
@@ -145,7 +145,7 @@ class Scheduler:
             self._tasks[key] = {
                 "key": key, "label": label, "callback": callback, "priority": priority,
                 "foreground": foreground, "control": control, "durable": durable, "visible": visible,
-                "external": external, "beside": beside,
+                "external": external, "beside": beside, "once": once,
                 "every": every, "due": due if isinstance(due, (int, float)) and not isinstance(due, bool) and math.isfinite(due) else time.time() + max(0, delay),
                 "checkpoint": old.get("checkpoint", {}),
                 "progress": progress if isinstance(progress, dict) else {},
@@ -165,8 +165,11 @@ class Scheduler:
         with self._condition:
             self._sequence += 1
             key = f"call-{self._sequence}"
+            # (the same call asked for again takes the place of one that failed and waits in Tasks for Resume)
+            for old in [k for k, t in self._tasks.items() if t["once"] and t["stopped"] and not t["running"] and t["label"] == label]:
+                del self._tasks[old]
         return self.add(key, label, lambda context: callback(), priority=priority, delay=delay,
-                        foreground=foreground, control=control, durable=False, visible=visible, cancel=cancel)
+                        foreground=foreground, control=control, durable=False, visible=visible, cancel=cancel, once=True)
 
     def start(self) -> None:
         """Start the sole scheduling clock once, after at least one callback is registered."""
@@ -288,9 +291,14 @@ class Scheduler:
             with self._condition:
                 task = self._tasks[key]
                 task["running"] = False
-                task["error"] = "Background task could not finish. Retry or create a diagnostic report." if failed else ""
+                task["error"] = "A background task couldn't finish. Try again, or create a support report." if failed else ""
                 if self._closed or task["stopped"]:
                     task["status"] = "waiting"
+                elif failed and task["once"] and not task["rerun"]:
+                    # A one-off call that failed isn't run again every minute behind your back (a folder move with a
+                    # file in use, say): one shown in Tasks stops there with its error, for Resume to try it again,
+                    # and one nobody sees is over (diagnostics has its report either way).
+                    task.update(stopped=task["visible"], finished=not task["visible"], status="waiting")
                 elif task["rerun"] or isinstance(again, Again) or task["every"] is not None or failed:
                     delay = 0 if task["rerun"] else again.after if isinstance(again, Again) else task["every"]
                     task.update(due=time.time() + (max(60, delay or 0) if failed else max(0, delay or 0)), status="waiting")

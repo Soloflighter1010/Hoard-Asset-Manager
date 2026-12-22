@@ -437,16 +437,16 @@ class TagStore:
         if action == "assign":
             given = body.get("keys") if isinstance(body.get("keys"), list) else []
             if len(given) > TAG_LIMITS["keys_per_change"]:
-                raise ValueError(f"Tag at most {TAG_LIMITS['keys_per_change']} items at a time.")
+                raise ValueError(f"Tag up to {TAG_LIMITS['keys_per_change']} products at a time.")
             keys = [k for k in given if isinstance(k, str) and TAG_KEY_RX.match(k)]
             add = [t for t in (clean_tag(v) for v in (body.get("add") or [])[:20]) if t]
             remove = [t for t in (clean_tag(v) for v in (body.get("remove") or [])[:20]) if t]
             if not keys or not (add or remove):
-                raise ValueError("Choose items and a tag.")
+                raise ValueError("Choose products and a tag.")
             if len(set(tags) | set(add)) > TAG_LIMITS["tags"]:
                 raise ValueError(f"That's more than {TAG_LIMITS['tags']} tags. Delete some first.")
             if len(set(items) | set(keys)) > TAG_LIMITS["tagged_items"] and add:
-                raise ValueError("That's more tagged items than Hoard can keep.")
+                raise ValueError("That's more tagged products than Hoard can keep.")
             for t in add:
                 tags.setdefault(t, {"match": None})
             for key in keys:
@@ -454,7 +454,7 @@ class TagStore:
                     items[key] = sorted(set(items.get(key, [])) | {t})
                     drop(excluded, key, t)
                 if len(items.get(key, [])) > TAG_LIMITS["per_item"]:
-                    raise ValueError(f"An item can have at most {TAG_LIMITS['per_item']} tags.")
+                    raise ValueError(f"A product can have up to {TAG_LIMITS['per_item']} tags.")
                 for t in remove:
                     drop(items, key, t)
                     if (tags.get(t) or {}).get("match"):  # keep a matching tag off this item from now on
@@ -527,7 +527,7 @@ class TagStore:
         else:
             raise ValueError("Unknown tag change.")
         if sum(1 for info in tags.values() if (info or {}).get("match")) > TAG_LIMITS["matching"]:
-            raise ValueError(f"At most {TAG_LIMITS['matching']} tags can match names. Turn matching off on some first.")
+            raise ValueError(f"Only {TAG_LIMITS['matching']} tags can match names. Turn off matching on some first.")
         if len(data["hidden"]) > TAG_LIMITS["tags"]:
             raise ValueError("That's too many hidden suggestions.")
 

@@ -39,12 +39,12 @@
 </script>
 
 {#if places.length}
-  <p class="hint">{tr("Each place has the news as it happens, in one message a day (the daily digest), or not at all.")}</p>
-  <ul class="nw-places" aria-label={tr("When each place has the news")}>
+  <p class="hint">{tr("Each place can get the news as it happens, in one message a day (the daily digest), or not at all.")}</p>
+  <ul class="nw-places" aria-label={tr("When each place gets the news")}>
     {#each places as p (p.id)}
       <li class="nw-place">
         <span class="nw-name"><b>{p.name}</b>{#if p.label} <span class="muted" translate="no">{p.label}</span>{/if}</span>
-        <select data-notify-when={p.id} aria-label={tr("When {0} has the news", p.label ? `${p.name} (${p.label})` : p.name)}
+        <select data-notify-when={p.id} aria-label={tr("When {0} gets the news", p.label ? `${p.name} (${p.label})` : p.name)}
           value={how[p.id]} onchange={e => choose(p.id, e.currentTarget.value)}>
           {#each CHOICES as [value, label] (value)}<option {value}>{tr(label)}</option>{/each}
         </select>
@@ -64,22 +64,22 @@
     </div>
   {/if}
 {:else}
-  <p class="hint">{tr("Add an Apprise address, or open Hoard's window for this device's notifications, to choose when each has the news.")}</p>
+  <p class="hint">{tr("To choose when each place gets the news, add an Apprise address, or open Hoard's window for this device's notifications.")}</p>
 {/if}
 {#if prices}
   <fieldset class="nw-rule">
-    <legend>{tr("Which price drops on your wishlists are news")}</legend>
+    <legend>{tr("Which price drops on your wishlists you hear about")}</legend>
     <label class="check"><input type="radio" name="priceRule" value="any" checked={picked === 'any'}
       onchange={() => { picked = 'any'; save({ price_rule: 'any' }); }}> {tr("Every drop")}</label>
     <span class="nw-min">
       <label class="check"><input type="radio" name="priceRule" value="min" checked={picked === 'min'}
-        onchange={() => { picked = 'min'; save({ price_rule: 'min' }); }}> {tr("Drops that take off at least")}</label>
-      <input type="number" id="priceMinPct" min="1" max="90" step="1" value={pct} aria-label={tr("How much a drop takes off, in percent")}
+        onchange={() => { picked = 'min'; save({ price_rule: 'min' }); }}> {tr("Drops of at least")}</label>
+      <input type="number" id="priceMinPct" min="1" max="90" step="1" value={pct} aria-label={tr("How much the price drops, in percent")}
         onchange={e => share(e.currentTarget.value)}><span aria-hidden="true">%</span>
     </span>
     <label class="check"><input type="radio" name="priceRule" value="target" checked={picked === 'target'}
       onchange={() => { picked = 'target'; save({ price_rule: 'target' }); }}> {tr("Only products that reach the target price I set")}</label>
-    <p class="hint">{tr("Set a product's target price with Target on its tile in a wishlist. One that reaches its target is always news.")}</p>
+    <p class="hint">{tr("Set a product's target price with Target on its tile in a wishlist. You're always told when one reaches its target.")}</p>
   </fieldset>
 {/if}
 

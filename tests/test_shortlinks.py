@@ -10,6 +10,7 @@ import tempfile
 import time
 import unittest
 from tests.isolation import IsolatedTestCase
+from tests.installed import needs
 from pathlib import Path
 from unittest import mock
 
@@ -199,7 +200,7 @@ class Kept(IsolatedTestCase):
             self.assertNotIn(part, json.dumps(sets.from_code(code)))
         with self.assertRaisesRegex(ValueError, "Add a shared set, in Hoard 4.3"):
             sets.from_code(f"https://hoard.furryup.link/set.html#S1.{self.rec['id']}.{self.rec['key']}")
-        with self.assertRaisesRegex(ValueError, "cut short"):
+        with self.assertRaisesRegex(ValueError, "cut off"):
             sets.from_code(f"https://hoard.furryup.link/set.html#S1.{self.rec['id']}.{self.rec['key'][:-3]}")
 
     def test_the_mark_of_a_code(self):
@@ -245,6 +246,7 @@ const key = b64(crypto.getRandomValues(new Uint8Array(16))), other = b64(crypto.
         self.assertEqual(csp.count("connect-src"), 1)
 
 
+@needs("playwright")
 class EndToEnd(IsolatedTestCase):
     """Share, Make a short link, open it in the viewer, update it, add it to Hoard, delete it: the page, Hoard and
     the Worker together."""
@@ -350,7 +352,7 @@ class EndToEnd(IsolatedTestCase):
             self.assertEqual(page.evaluate(CLIPBOARD),
                              f"**Rusk, winter** · 2 products\n{link}\nThis link works until <t:{expires}:F> (<t:{expires}:R>).")
             dialog.get_by_role("button", name="Copy a message", exact=True).click()
-            page.get_by_text("Copied a message: paste it").wait_for()
+            page.get_by_text("Copied a message. Paste it").wait_for()
             plain = page.evaluate(CLIPBOARD).split("\n")
             self.assertEqual(plain[:2], ["Rusk, winter · 2 products", link])
             self.assertRegex(plain[2], r"^This link works until .*\d{4}.*\d:\d\d.*\.$", "written out, with its time zone")

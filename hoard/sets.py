@@ -931,7 +931,7 @@ class SetStore:
                 raise ValueError("That set isn't there anymore.")
             parts = [p for p in (parts(s) if callable(parts) else parts) if p]
             if len(parts) < 2:
-                raise ValueError("That set fits in one short link: it doesn't need splitting.")
+                raise ValueError("That set fits in one short link, so it doesn't need splitting.")
             if len(sets) + len(parts) > MAX_SETS:
                 raise ValueError(f"Hoard keeps up to {MAX_SETS} sets and wishlists, so this one can't be split into "
                                  f"{len(parts)} more. Delete some first.")
@@ -1111,9 +1111,9 @@ def from_code(text) -> dict:
         text = text.split("#", 1)[1]
     text = re.sub(r"\s+", "", text)
     if text.startswith(SHORT_PREFIX):   # (Hoard's page opens a whole one itself, before it gets here)
-        raise ValueError("That's a short link: open it with Add a shared set, in Hoard 4.3 or later."
+        raise ValueError("That's a short link. Open it with Add a shared set, in Hoard 4.3 or later."
                          if SHORT_CODE.fullmatch(text) else
-                         "That short link is cut short, or has been changed: copy all of it, and try again.")
+                         "That short link is cut off or has been changed. Copy the whole link and try again.")
     if not text.startswith(CODE_PREFIX) or len(text) > MAX_CODE:
         raise ValueError("That isn't a Hoard set code. A set's code starts with H1.")
     body = text[len(CODE_PREFIX):]
@@ -1125,7 +1125,7 @@ def from_code(text) -> dict:
             raise ValueError("too large")
         doc = json.loads(raw.decode("utf-8"))
     except (ValueError, zlib.error, UnicodeDecodeError, RecursionError):
-        raise ValueError("That set code is damaged, or cut short: copy all of it, and try again.") from None
+        raise ValueError("That set code is damaged or cut short. Copy all of it and try again.") from None
     if not isinstance(doc, dict) or doc.get("v") != 1 or not isinstance(doc.get("i"), list):
         raise ValueError("That set code was made by a newer Hoard, or isn't one. Update Hoard, then try again.")
     items, products, row_keys = [], {}, {}

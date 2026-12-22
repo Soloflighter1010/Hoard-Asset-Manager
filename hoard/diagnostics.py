@@ -29,6 +29,8 @@ from .safety import scrub, write_file_safely
 _HOOKS_INSTALLED = False
 _HOOK_LOCK = threading.Lock()
 _INCIDENT_LOCK = threading.Lock()
+STARTED = time.time()   # (this run of Hoard: the problems since then are the ones the bar's mascot lists)
+_RECORDED = 0           # (how many it has recorded since: /api/status says, so the page asks for them only when one's new)
 
 
 MAX_LOG_BYTES = 350 * 1024
@@ -584,6 +586,7 @@ def record_exception(exc: BaseException, *, area: str = "unknown", task: str | N
             lines.append(f'  File "{frame.filename}", line {frame.lineno}, in {frame.name}')
         lines.append(f"{type(exc).__name__}: {str(exc)}")
         incident["traceback"] = _clip("\n".join(lines), 24_000)
+    global _RECORDED
     try:
         with _INCIDENT_LOCK:   # read, added to and written as one step: two at once would each drop the other's
             history = _recent_incidents()
@@ -591,7 +594,22 @@ def record_exception(exc: BaseException, *, area: str = "unknown", task: str | N
             _write_incidents(history)
     except Exception:
         pass
+    _RECORDED += 1
     return incident
+
+
+def recorded_this_run() -> int:
+    """How many problems Hoard has recorded since it opened (its /api/status: the page reads them when one's new)."""
+    return _RECORDED
+
+
+def problems_this_run(cfg: dict | None = None) -> list[dict]:
+    """The problems Hoard recorded since it opened, oldest first, as the bar's mascot lists them (GET
+    /api/diagnostics/problems): what happened, in what and when, sanitized as a support report is, and never the
+    traceback (that stays for the report)."""
+    keep = ("id", "time", "area", "task", "store", "type")
+    return [{**{k: incident.get(k) for k in keep}, "message": sanitize_text(incident.get("message") or "", cfg, limit=600)}
+            for incident in _recent_incidents() if isinstance(incident.get("time"), (int, float)) and incident["time"] >= STARTED]
 
 
 def record_note(*, area: str, message: str, task: str | None = None, store: str | None = None) -> dict:
@@ -760,7 +778,10 @@ def _settings_summary(cfg: dict) -> dict:
         "pause_animations": bool(display.get("pause_animations")),
         "glow": display.get("glow") is not False,
         "store_colours": display.get("colours") if display.get("colours") in ("standard", "colourblind", "custom") else "standard",
-        "theme": themes.theme_id(display.get("theme")), "theme_mode": themes.mode_id(display.get("mode")),
+        # (one of your own themes is "mine": its name, and so its id, is yours, and stays out of a report)
+        "theme": "mine" if themes.theme_id(display.get("theme"), themes.mine(display.get("my_themes"))).startswith(themes.MINE)
+                 else themes.theme_id(display.get("theme")), "theme_mode": themes.mode_id(display.get("mode")),
+        "my_theme_count": len(themes.mine(display.get("my_themes"))),
         "language": i18n.setting(display.get("language")),
         "payhip_shop_count": len((cfg.get("payhip") or {}).get("shops") or []) if isinstance(cfg.get("payhip"), dict) else 0,
         "jinxxy_pattern_customized": ((cfg.get("jinxxy") or {}).get("item_link_pattern") !=
@@ -954,7 +975,8 @@ def _metadata_text(state: dict) -> str:
     text = f"SQLite ({', '.join(said)})"
     for key, one, many in (("originals_kept", "original kept from the move", "originals kept from the move"),
                            ("conflict_copies", "conflict copy", "conflict copies"),
-                           ("recovery_copies", "database kept aside by a recovery", "databases kept aside by a recovery")):
+                           ("recovery_copies", "database kept aside by a recovery", "databases kept aside by a recovery"),
+                           ("damaged_copies", "damaged database kept aside", "damaged databases kept aside")):
         if state.get(key):
             text += f"; {state[key]} {one if state[key] == 1 else many}"
     if state.get("library_trust") in ("changed", "foreign"):

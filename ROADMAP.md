@@ -13,28 +13,28 @@ Jinxxy doesn't allow apps to reach its customers' accounts: no inventory reads, 
 
 - [x] Hoard no longer contacts Jinxxy in any way: no sign-in, library, gift or wishlist reads, update checks, downloads, product pages or pictures. Everything people already have from Jinxxy stays, now managed by hand: download on jinxxy.com, then add to Local (PR #481, [v5.2.1](https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases/tag/v5.2.1)).
 - [x] Every release before 5.2.1 says it's unsupported and to upgrade. Their files stay, since GitHub doesn't let an immutable release lose its files (PR #483).
-- [ ] Waiting on clarification from Jinxxy:
-  - reading saved Jinxxy pages offline, or receipts or an inventory export;
-  - public listing links in libraries and shared sets;
-  - listing Hoard.
-
-  Until Jinxxy answers, saved Jinxxy pages aren't imported.
+- [x] Jinxxy's answer to the rest (December 2026): it won't support, allow or endorse Hoard. So Hoard isn't listed on
+  Jinxxy, and gets nothing new for it:
+  - saved Jinxxy pages (and receipts or inventory exports) aren't imported;
+  - links to Jinxxy products stay what they are, bookmarks: in your library, wishlists and sets, and in sets you share.
+    Hoard never opens or reads one itself (your browser does, when you click it), and adds nothing to it;
+  - a set's Jinxxy products keep their links, but their prices aren't read.
 - Issues updated for it:
-  - #306: followed creators, but not on Jinxxy.
+  - #306: followed creators, but not on Jinxxy (since decided against: see the end of this file).
   - #449: Jinxxy's ratings only from before 5.2.1.
   - #460: Jinxxy products keep their initials in the demo.
   - #474: now about any store a sync can't reach.
 
 Next, from the compliance plan (no issues yet):
 
-- [ ] Manual workflow (proposed for 5.3.0):
+- [ ] Manual workflow:
   - each store's capabilities as flags;
   - a download watcher for purchases downloaded in your own browser;
-  - metadata editing;
+  - metadata editing: done, as Local's **Edit...** (#416);
   - file matching, checksums and local version history.
-- [ ] Compatibility control: a signed capability policy for official builds, with a minimum online version. What works offline keeps working.
+- [ ] Compatibility control: a signed capability policy for official builds, with a minimum online version. What works offline keeps working. Draft: [PR #486](https://github.com/Soloflighter1010/Hoard-Asset-Manager/pull/486).
 - [ ] Ecosystem:
-  - an open asset manifest and a generator for creators;
+  - an open asset manifest and a generator for creators (drafts: [PR #485](https://github.com/Soloflighter1010/Hoard-Asset-Manager/pull/485), and [PR #489](https://github.com/Soloflighter1010/Hoard-Asset-Manager/pull/489) for a browser extension that makes one);
   - a proposal for an approved buyer inventory export or API;
   - a check of each other store's terms on automated access.
 
@@ -49,7 +49,7 @@ Next, from the compliance plan (no issues yet):
 
 - [x] [#316](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/316) — Test isolation and parallel CI: each test its own folders, shuffled and run twice in six shards per system; one run of the suite takes about a third of the 16 to 19 minutes it did.
 - [x] [#322](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/322) — Store adapters and health checks: the store-specific branches moved behind each store's adapter (PR #365).
-- [x] [#324](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/324) — Choose one desktop shell using cross-platform measurements and tester results; Mac signing is shelved (Later and research).
+- [x] [#324](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/324) — Choose one desktop shell using cross-platform measurements and tester results (Tauri, from 5.2.0 beta 6); the signed Mac app was decided against for now (see the end of this file).
 - [x] [#320](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/320) — SQLite metadata and stable product IDs: on by default in beta 14 (PR #431), with `HOARD_METADATA=json` to keep the JSON files.
 - [x] [#348](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/348) — JSON compatibility, recovery, sealing cost and identity collisions are addressed in PR #365; the installed app is checked on Windows, macOS and Linux, and SQLite is on from beta 14 (PR #431).
 
@@ -133,18 +133,18 @@ currency conversion and the others above) was done in PR #365.
 - [x] [#434](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/434) — Workbench style: bigger pictures in the list.
 - [x] [#435](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/435) — Switching tabs quickly ends on the last one clicked.
 - [x] [#436](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/436) — A dragged product's or project's ghost stays by the pointer at any scaling.
-- [ ] [#437](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/437) — Projects: folders in a sidebar.
+- [x] [#437](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/437) — Projects: folders in a sidebar.
 - [x] [#438](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/438) — Acknowledgements: up to date, with BB's Library Manager and KonoAsset.
-- [ ] [#439](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/439) — Setup assistant: features on or off, and presets.
+- [x] [#439](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/439) — Setup assistant: features on or off, and presets.
 - [x] [#440](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/440) — Mix and match by product type; tags without their own kinds.
 - [x] [#441](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/441) — Spring and Summer themes and seasonal sorts; Spooky becomes Fall until October.
 - [x] [#443](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/443) — Marking as 18+ shows at once.
-- [ ] [#445](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/445) — Delete one downloaded file, not all of a product's.
+- [x] [#445](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/445) — Delete one downloaded file, not all of a product's.
 - [x] [#446](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/446) — Files you chose not to download aren't updates.
 - [x] [#447](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/447) — Disk space, reworked: charts by file type, drive and more (Svelte, with Hoard's own charts and Bits UI's tabs: #465).
 - [x] [#448](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/448) — An icon beside each of the views in the filters.
-- [ ] [#449](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/449) — 18+: common words in English, Japanese and Korean, so Hoard marks products ahead of time.
-- [ ] [#450](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/450) — Hidden: Bring in all 18+ products.
+- [x] [#449](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/449) — 18+: common words in many languages (a list chosen from LDNOOBW), so Hoard marks products ahead of time.
+- [x] [#450](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/450) — Hidden: Bring in all 18+ products.
 - [x] [#451](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/451) — A converted price is easy to see.
 
 ## Hoard 6
@@ -155,8 +155,6 @@ currency conversion and the others above) was done in PR #365.
 
 ## Later and research
 
-- [ ] [#306](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/306) — New products and sales from followed creators; previously deferred to Hoard V6.
-- [ ] [#324](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/324) — Shelved (December 2026): signing and notarizing the Mac app, so it opens with a double-click the first time, waits for an Apple Developer ID.
 - [x] [#332](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/332) — Research a Hoard domain and self-hosted Kutt links: the recommendation is in [docs/DOMAIN-AND-SHARING.md](docs/DOMAIN-AND-SHARING.md) (PR #365); nothing bought or moved.
 
 ## Legacy work awaiting review
@@ -176,13 +174,13 @@ mean they are confirmed missing or scheduled.
 - SHA-256 download manifests checked by Unity before import (S-02).
 - Remove only known default product pictures, not all matching pictures (P-10).
 
-The creator-listing request is tracked by #306. Historical Payhip notes do not
+The creator-listing request was #306, since decided against. Historical Payhip notes do not
 promise downloads: Payhip remains a library reader.
 
 ## Completed work and previous decisions
 
 Completed feature work: #303 code information in Look inside, #304 private product
-notes, #305 KonoAsset import, and #307 Patreon/Ko-fi/pixivFANBOX readers.
+notes and #305 KonoAsset import.
 Completed architecture work: #317 export schemas, #318 translation parsing,
 #319 route registry, #321 incremental app shell, and #323 background scheduler.
 See the individual issues for scope and the implementation notes for evidence.
@@ -191,6 +189,14 @@ Previous decisions remain: no full stack rewrite, wholesale frontend migration,
 SvelteKit migration or central internet server for Hoard libraries. Outfit-fit
 metadata, per-product license tracking, update changelogs and unused-project-asset
 reporting were not planned in #308.
+
+Decided against (closed as not planned):
+
+- [#306](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/306) — New products and sales from creators you buy from (December 2026).
+- [#307](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/307) — Patreon, Ko-fi and pixivFANBOX readers (November 2026): Hoard has no reader for them.
+- [#324](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/324) — Signing and notarizing the Mac app, so it opens with a double-click the first time:
+  shelved in December 2026 until there's an Apple Developer ID. The one desktop shell it also asked for was chosen
+  (Architecture and rollout, above).
 
 [Historical roadmap](docs/ROADMAP-HISTORY.md) preserves the earlier release notes
 and original wording. Update this file when work changes; keep technical evidence

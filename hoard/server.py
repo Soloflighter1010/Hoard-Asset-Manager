@@ -116,6 +116,7 @@ def custom_colours(given) -> dict:
 def display_settings(cfg: dict) -> dict:
     """Text size, motion, the glow, the store colours and the theme, as the pages apply them."""
     d = cfg.get("display") if isinstance(cfg.get("display"), dict) else {}
+    mine = themes.mine(d.get("my_themes"))   # your own themes (Settings, Appearance, Import a theme), checked again
     return {"text_size": d.get("text_size") if d.get("text_size") in TEXT_SIZES else 100,
             "pause_animations": bool(d.get("pause_animations")), "reduce_motion": bool(d.get("reduce_motion")),
             "glow": d.get("glow") is not False,
@@ -127,11 +128,12 @@ def display_settings(cfg: dict) -> dict:
             "colours": d.get("colours") if d.get("colours") in COLOUR_SCHEMES else "standard",
             "custom_colours": custom_colours(d.get("custom_colours")),
             # the theme and Light or Dark (Settings, Appearance), with its colours for the page to put in place
-            "theme": themes.theme_id(d.get("theme")), "mode": themes.mode_id(d.get("mode")),
-            "look": themes.look_id(d.get("theme")),   # (today's: Spooky Hoard is Fall Hoard outside October, #441)
-            "shaped": themes.look_id(d.get("theme")) in themes.SHAPED,   # (its own shapes too: data-look, looks.css)
-            "theme_css": themes.css(d.get("theme"), d.get("mode")), "themes": themes.choices(),
-            "theme_groups": themes.groups(),   # (Settings' tabs of them: ui/ThemePicker.svelte)
+            "theme": themes.theme_id(d.get("theme"), mine), "mode": themes.mode_id(d.get("mode")),
+            "look": themes.look_id(d.get("theme"), mine=mine),   # (today's: Spooky Hoard is Fall Hoard outside October, #441)
+            "shaped": themes.shaped(d.get("theme"), mine=mine),   # (its own shapes too: data-look, looks.css)
+            "theme_css": themes.css(d.get("theme"), d.get("mode"), mine=mine), "themes": themes.choices(mine=mine),
+            "theme_groups": themes.groups(mine),   # (Settings' tabs of them: ui/ThemePicker.svelte)
+            "my_themes": mine,   # (your own, imported: kept in a backup, and put back from one)
             "style": themes.style_id(d.get("style")),
             "language": i18n.setting(d.get("language"))}
 
@@ -339,7 +341,7 @@ def apply_settings(cfg: dict, body: dict) -> dict:
             raise ValueError("The browser for store sign-ins has to be built on Chromium (Edge, Chrome, Brave, "
                              "Vivaldi, Opera, Arc...), not Firefox or Safari.")
         if value and not custom_program(value):
-            raise ValueError("That isn't a browser's program on this computer: choose the program itself (its .exe, "
+            raise ValueError("That isn't a browser program on this computer. Choose the program itself (its .exe, "
                              "or a Mac's .app).")
         change["browser_path"] = value
     if "offline_images" in body:
@@ -373,12 +375,12 @@ def apply_settings(cfg: dict, body: dict) -> dict:
         change["notify_digest_at"] = body["notify_digest_at"]
     if "price_rule" in body:
         if body["price_rule"] not in alerts.PRICE_RULES:
-            raise ValueError("Choose which price drops are news: every drop, a share off, or a target price reached.")
+            raise ValueError("Choose which price drops you hear about: every drop, drops of a certain percentage, or a target price reached.")
         change["price_rule"] = body["price_rule"]
     if "price_min_pct" in body:
         pct = body["price_min_pct"]
         if isinstance(pct, bool) or not isinstance(pct, int) or not alerts.MIN_PCT[0] <= pct <= alerts.MIN_PCT[1]:
-            raise ValueError("Choose a share from 1% to 90%.")   # (alerts.MIN_PCT, said as it's translated)
+            raise ValueError("Choose a percentage from 1% to 90%.")   # (alerts.MIN_PCT, said as it's translated)
         change["price_min_pct"] = pct
     if "apprise_events" in body:   # issue #230: what's sent through Apprise (the addresses go to /api/apprise)
         events = body["apprise_events"] if isinstance(body["apprise_events"], list) else []
@@ -425,8 +427,17 @@ def apply_settings(cfg: dict, body: dict) -> dict:
             if given["colours"] not in COLOUR_SCHEMES:
                 raise ValueError("Choose store colours from the list.")
             display["colours"] = given["colours"]
+        if "my_themes" in given:   # (a backup's, put back: each checked as an imported one is, and kept with yours)
+            if not isinstance(given["my_themes"], dict) or len(themes.mine(given["my_themes"])) != len(given["my_themes"]):
+                raise ValueError("One of your own themes isn't a theme Hoard can use.")
+            kept = themes.mine(((cfg.get("display") or {}) if isinstance(cfg.get("display"), dict) else {}).get("my_themes"))
+            if len({**kept, **given["my_themes"]}) > themes.MAX_MINE:
+                raise ValueError(f"Hoard keeps up to {themes.MAX_MINE} of your own themes. Remove some first.")
+            display["my_themes"] = themes.mine(given["my_themes"])
         if "theme" in given:
-            if given["theme"] not in themes.THEMES:
+            had = ((cfg.get("display") or {}) if isinstance(cfg.get("display"), dict) else {}).get("my_themes")
+            mine = {**themes.mine(had), **display.get("my_themes", {})}
+            if given["theme"] not in themes.THEMES and given["theme"] not in mine:
                 raise ValueError("Choose a theme from the list.")
             display["theme"] = given["theme"]
         if "language" in given:
@@ -543,6 +554,8 @@ class AppServer(TLSServerMixin, ThreadingHTTPServer):
         self.hide_window = None   # the window only: minimized to the taskbar, and Hoard carries on
         self.pick_path = None     # Hoard's own window: the system's folder or file picker (kind, start) -> path or None
         self.picking = threading.Lock()   # a system picker is open (see /api/pick)
+        from .linkdrop import Drops
+        self.window_drops = Drops()   # where what was dropped on the window's page is, as the window says (linkdrop)
         # one change to the settings file at a time (the always-skip list's read and change too, issue #107);
         # re-entrant, as that change saves the settings while holding it
         self.cfg_lock = threading.RLock()
@@ -655,6 +668,9 @@ class AppServer(TLSServerMixin, ThreadingHTTPServer):
         from . import localsync   # (issue #388: the Local sync folder, as Hoard starts and every few minutes)
         self.scheduler.add("local-sync", "Look at the Local sync folder", lambda context: localsync.tick(self),
                            delay=20, every=localsync.EVERY, priority=PACKAGES)
+        from . import linkdrop   # Local's folders listed where they are, read again by themselves
+        self.scheduler.add("local-linked", "Read Local's linked folders again", lambda context: linkdrop.tick(self),
+                           delay=90, every=linkdrop.EVERY, priority=PACKAGES)
         # issue #457: the daily digest, looked at each minute (sent when its time has come, or soon after Hoard opens)
         self.scheduler.add("notify-digest", "The daily digest", lambda context: self.send_digest(),
                            delay=30, every=60, priority=PACKAGES, visible=False)
@@ -695,8 +711,8 @@ class AppServer(TLSServerMixin, ThreadingHTTPServer):
         super().server_close()
 
     def can_update(self) -> bool:
-        """Can Hoard install an update itself? The installed Windows app, which can quit to let it run; or the Tauri and
-        Nuitka build, whose window installs it once Hoard has quit (not the Flatpak)."""
+        """Can Hoard install an update itself? The Tauri and Nuitka build, whose window installs it once Hoard has quit
+        (not the Flatpak)."""
         return self.quit_app is not None and updater.can_update_itself()
 
     def handle_error(self, request, client_address):
@@ -1247,21 +1263,23 @@ def page_source(name: str, cfg: dict | None = None, accept_language: str | None 
     downloads_style = own.group(0) if own else b""
     page = page.replace(b"<!-- @include downloads.html -->", downloads[:own.start()] + downloads[own.end():] if own else downloads)
     if SHARED_MARK in page:
-        page = page.replace(SHARED_MARK, b"\n".join((WEB / part).read_bytes().replace(b"\r\n", b"\n") for part in ("shared.js", "products.js", "ui.generated.js", "view-common.js", "library.js", "downloads.js", "app.js")) + b"\n", 1)
+        page = page.replace(SHARED_MARK, b"\n".join((WEB / part).read_bytes().replace(b"\r\n", b"\n") for part in ("shared.js", "products.js", "ui.generated.js", "view-common.js", "mascot.js", "library.js", "downloads.js", "app.js")) + b"\n", 1)
     d = (cfg or {}).get("display") if isinstance((cfg or {}).get("display"), dict) else {}
     # the styles' layouts (web/looks.css, both pages alike), then the theme's colours
-    looks = '<style id="looks">\n' + (WEB / "looks.css").read_text("utf-8").replace("\r\n", "\n") + "</style>\n"
-    style = '<style id="theme">\n' + themes.css(d.get("theme"), d.get("mode")) + "\n</style>\n"
+    looks = '<style id="looks">\n' + "".join((WEB / f).read_text("utf-8").replace("\r\n", "\n") for f in ("looks.css", "mascot.css")) + "</style>\n"
+    mine = themes.mine(d.get("my_themes"))   # (your own themes: their colours, checked again)
+    style = '<style id="theme">\n' + themes.css(d.get("theme"), d.get("mode"), mine=mine) + "\n</style>\n"
     page = page.replace(b"</head>", downloads_style + looks.encode() + style.encode() + b"</head>", 1)
     # the font, spacing, card outlines (Settings, Accessibility) and style (Appearance) you chose, on the page from its
     # first moment
     marks = (' data-font="dyslexic"' if d.get("font") == "dyslexic" else "") + (' data-spacing="wide"' if d.get("spacing") is True else "")
     marks += ' data-cards="outlined"' if d.get("card_outlines") is True else ""
     marks += ' data-adult="show"' if d.get("blur_adult") is False else ""   # (adult pictures blurred unless you say: #311)
+    marks += ' data-motion="less"' if d.get("reduce_motion") else ""   # (Reduce motion: before the page has read it, mascot.js)
     if themes.style_id(d.get("style")) != "standard":
         marks += f' data-style="{themes.style_id(d.get("style"))}"'
-    if themes.look_id(d.get("theme")) in themes.SHAPED:   # (a theme with shapes of its own: Neon Circuit's)
-        marks += f' data-look="{themes.look_id(d.get("theme"))}"'
+    if themes.shaped(d.get("theme"), mine=mine):   # (a theme with shapes of its own: Neon Circuit's, or one of yours)
+        marks += f' data-look="{themes.look_id(d.get("theme"), mine=mine)}"'
     if marks:
         page = page.replace(b'<html lang="en">', f'<html lang="en"{marks}>'.encode(), 1)
     lang = i18n.language(cfg, accept_language)

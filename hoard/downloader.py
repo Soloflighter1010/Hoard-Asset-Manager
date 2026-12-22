@@ -4,6 +4,7 @@ from __future__ import annotations
 from . import reach, storage
 
 import asyncio
+import errno
 import hashlib
 import inspect
 import json
@@ -273,11 +274,13 @@ MAX_REMEMBERED = 5000   # products whose files you left out, remembered
 
 
 def file_rules(cfg: dict) -> list[dict]:
-    """Your rules for files to leave out, checked: each {"store": "all" or a store, "kind" or "words"}."""
+    """Your rules for files to leave out, checked: each {"store": "all" or a store, "kind" or "words"}. A rule for a
+    store Hoard no longer reaches (Jinxxy, stores/policy.py) is dropped: nothing is ever downloaded from it."""
+    from .stores.policy import online
     out: list[dict] = []
     raw = cfg.get("file_rules") if isinstance(cfg.get("file_rules"), list) else []
     for r in raw[:MAX_RULES]:
-        if not isinstance(r, dict) or r.get("store") not in ("all", *DOWNLOADABLE):
+        if not isinstance(r, dict) or r.get("store") not in ("all", *DOWNLOADABLE) or not online(r["store"]):
             continue
         if r.get("kind") in FILE_KINDS:
             out.append({"store": r["store"], "kind": r["kind"]})
@@ -375,8 +378,10 @@ def tab_closed(e: BaseException) -> bool:
 def worth_retrying(e: BaseException) -> bool:
     """Could trying the same file again go differently? Not after a refusal Hoard made itself (an unsafe address or
     path), a sign-in that's gone, or a store saying the file isn't there or isn't yours; nor in a tab that has gone
-    (the store's loop opens a new one and tries the whole product again)."""
+    (the store's loop opens a new one and tries the whole product again); nor a name too long for the system."""
     if isinstance(e, (NotLoggedIn, egress.UnsafeRequest, UnsafePath, SigninsUnprotected)) or tab_closed(e):
+        return False
+    if isinstance(e, OSError) and (e.errno == errno.ENAMETOOLONG or getattr(e, "winerror", None) == 206):
         return False
     status = getattr(getattr(e, "response", None), "status_code", None)
     return status not in NO_RETRY_STATUS
@@ -407,13 +412,14 @@ def amount(n: int) -> str:
 
 
 def duration(s: float) -> str:
-    """Seconds, as people read a time left."""
+    """Seconds, as people read a time left (the minutes rounded first, so never "60 min" or "1 h 60 min")."""
     s = max(0, round(s))
     if s < 60:
         return f"{s} s"
-    if s < 3600:
-        return f"{round(s / 60)} min"
-    return f"{s // 3600} h {round(s % 3600 / 60)} min"
+    m = round(s / 60)
+    if m < 60:
+        return f"{m} min"
+    return f"{m // 60} h {m % 60} min"
 
 
 class Transfer:
@@ -1352,7 +1358,7 @@ def move_product(cfg: dict, root: Path, key: str, to: int, progress=None, commit
         raise ValueError("Choose one of your library folders.")
     dest_base = folders[to]
     if not libraries.available(dest_base):
-        raise ValueError(f"{dest_base} isn't there: connect its drive, then try again.")
+        raise ValueError(f"{dest_base} isn't there. Connect its drive, then try again.")
     found = None
     for base, store, sdir in library_store_dirs(cfg, root):
         manifest = Manifest(sdir)
@@ -1373,7 +1379,7 @@ def move_product(cfg: dict, root: Path, key: str, to: int, progress=None, commit
     total = sum(int(f.get("size") or 0) for f in rec["files"].values())
     free = libraries.free_space(dest_base)
     if free is not None and free < total + 64 * 1024 * 1024:
-        raise ValueError(f"There isn't room on that drive: it needs {amount(total)}, and has {amount(free)} free.")
+        raise ValueError(f"There isn't enough room on that drive. It needs {amount(total)} and has {amount(free)} free.")
     dest_dir = dest_base / store
     dest_dir.mkdir(parents=True, exist_ok=True)
     dest_man = Manifest(dest_dir)
@@ -1409,7 +1415,7 @@ def move_product(cfg: dict, root: Path, key: str, to: int, progress=None, commit
                 continue
             got = os.stat(target, follow_symlinks=False)
             if (f.get("size") is not None and got.st_size != f["size"]) or (f.get("sha256") and f["sha256"] != digest.hexdigest()):
-                raise ValueError(f"{rel} didn't arrive as it was: it may have been changed. Check your downloads first.")
+                raise ValueError(f"{rel} didn't arrive intact and may have been changed. Check your downloads first.")
             f.update(sha256=digest.hexdigest(), mtime_ns=got.st_mtime_ns)
     except BaseException:
         for t in reversed(made):

@@ -430,15 +430,23 @@ class Library:
                                           "first_read": first}
             self.save()
 
-    def merge_store(self, store: str, items: list[dict]) -> int:
-        """Add or update imported items without dropping ones from other imported pages."""
+    def merge_store(self, store: str, items: list[dict], kept: dict | None = None) -> int:
+        """Add or update imported items without dropping ones from other imported pages. kept: the store's record
+        from a backup being restored (sanitized), so its products keep the times they were added (Recently added,
+        the New badge) and the store keeps when it was read and how, rather than all of it dated now, as imported."""
         with self.changing():
+            had = {i["key"]: i.get("added") for i in items} if kept is not None else {}
             first = self._stamp(store, items)
+            for i in items:
+                if had.get(i["key"]):   # (sanitized: a time, or None)
+                    i["added"] = had[i["key"]]
             merged = {i["key"]: i for i in self.data["items"] if i["store"] == store}
             merged.update({i["key"]: i for i in items})
             self.data["items"] = [i for i in self.data["items"] if i["store"] != store] + list(merged.values())
-            self.data["stores"][store] = {"updated": now_iso(), "count": len(merged), "error": None, "source": "import",
-                                          "first_read": first}
+            kept = kept or {}
+            self.data["stores"][store] = {"updated": kept.get("updated") or now_iso(), "count": len(merged), "error": None,
+                                          "source": kept.get("source") or "import",
+                                          "first_read": kept["first_read"] if isinstance(kept.get("first_read"), str) else first}
             self.save()
             return len(merged)
 

@@ -350,7 +350,7 @@ class Service:
             return (f"{Path(path).name}: {len(view['install'])} installed, {len(view['remove'])} removed"
                     + (f" ({', '.join(lines[:8])}{', ...' if len(lines) > 8 else ''})." if lines else "."))
         if op == "preload":
-            return self._preload(path, what.get("picks") or [], assets_by_key, new=False)
+            return self._preload(path, what.get("picks") or [], assets_by_key)
         if op == "backup":
             project = UnityProject.load(path)
             leave_out = set(project.locked) if what.get("leave_out_packages") else set()
@@ -466,7 +466,16 @@ class Service:
             raise ProjectsError(f"Unity has {name} open. Close it, then take the product out.")
         if backup_first:
             log(f"Backing up {name} first")
-            out = backup.back_up(Path(path), self.backups_folder(), set())
+            skipped = []
+            out = backup.back_up(Path(path), self.backups_folder(), set(), skipped=skipped)
+            if skipped:   # (a backup that's missing files is no backup to take files out after: nothing is taken out)
+                try:
+                    out.unlink()
+                except OSError:
+                    pass
+                shown = ", ".join(skipped[:5]) + (f" and {len(skipped) - 5:,} more" if len(skipped) > 5 else "")
+                raise ProjectsError(f"{plan['name']} wasn't taken out of {name}: {len(skipped):,} of the project's files "
+                                    f"couldn't be backed up ({shown}). Close anything that has them open, then try again.")
             listing.note(path, backed_up=time.strftime("%Y-%m-%dT%H:%M:%S"))
             log(f"Backed up to {out}")
         log(f"Taking {plan['name']} out of {name}")
@@ -479,7 +488,7 @@ class Service:
         if done["kept"]:
             said += f" Kept {len(done['kept']):,} you changed since, so it's still listed as in the project."
         if plan["packages"]:
-            said += " Its packages stay (" + ", ".join(plan["packages"][:5]) + "): remove them in Packages if nothing else needs them."
+            said += " Its packages (" + ", ".join(plan["packages"][:5]) + ") stay. Remove them in Packages if nothing else needs them."
         return said
 
     # ---- source control (hoard/vpm/git.py, issues #296 to #299): only for a project on the list
@@ -563,7 +572,7 @@ class Service:
         try:
             real = folder.resolve(strict=True)
         except OSError:
-            raise ProjectsError("Its folder isn't there any more: take it off the list instead.") from None
+            raise ProjectsError("Its folder isn't there any more. Take it off the list instead.") from None
         if not real.is_dir() or not is_project(real):
             raise ProjectsError(f"That folder isn't a Unity project, so Hoard won't {doing} it.")
         if real.parent == real or real == Path.home().resolve() or len(real.parts) < 3:
@@ -623,7 +632,17 @@ class Service:
         folder = self.deletable(path)
         if backup_first:
             log(f"Backing up {name} first")
-            out = backup.back_up(folder, self.backups_folder(), set(), keep_git=True)   # (its Git history too: never lost)
+            skipped = []
+            out = backup.back_up(folder, self.backups_folder(), set(), keep_git=True,   # (its Git history too: never lost)
+                                 skipped=skipped)
+            if skipped:   # (a backup that's missing files is no backup to delete a project after: nothing is deleted)
+                try:
+                    out.unlink()
+                except OSError:
+                    pass
+                shown = ", ".join(skipped[:5]) + (f" and {len(skipped) - 5:,} more" if len(skipped) > 5 else "")
+                raise ProjectsError(f"{name} wasn't deleted: {len(skipped):,} of its files couldn't be backed up "
+                                    f"({shown}). Close Unity, or anything else that has them open, then try again.")
             log(f"Backed up to {out}")
         log(f"Deleting {name}")   # (the last word Stop can come at)
         listed = self.listed(path)   # (as the list has it: on Windows, a short name like RUNNER~1 resolves to another)
@@ -680,7 +699,7 @@ class Service:
         self._apply(project, resolve.repair(project, self.collection()))
         done = f"Made the project {name}."
         if what.get("picks"):
-            done += " " + self._preload(path, what["picks"], assets_by_key, new=True)
+            done += " " + self._preload(path, what["picks"], assets_by_key)
         return done
 
     def _apply(self, project: UnityProject, changes: resolve.Changes) -> list[str]:
@@ -690,7 +709,9 @@ class Service:
         lines said."""
         lines = resolve.planned(project, changes)
         log(f"Changing {project.folder.name}'s packages: " + ("; ".join(lines) if lines else "nothing to change"))
-        resolve.apply(project, changes, self.settings().folder)
+        # old files the packages replace are moved to your backups folder, never deleted
+        keep_in = self.backups_folder() if changes.legacy_files or changes.legacy_folders else None
+        resolve.apply(project, changes, self.settings().folder, keep_in)
         left = resolve.not_applied(project.folder, changes)
         if left:
             raise ProjectsError(f"{project.folder.name}'s packages weren't all changed: " + "; ".join(left[:8]) +
@@ -698,7 +719,7 @@ class Service:
                                  else ". Try again; if it happens again, create a support report."))
         return lines
 
-    def _preload(self, path: str, picks: list, assets_by_key, new: bool) -> str:
+    def _preload(self, path: str, picks: list, assets_by_key) -> str:
         """Put products from your library (their Unity packages and VPM packages) into a project, with what they need;
         returns what was done."""
         chosen = []
@@ -715,7 +736,7 @@ class Service:
         if not chosen:
             return "Nothing from your library was there to put in."
         project = UnityProject.load(path)
-        done = put_in(Path(path), chosen, new_project=new, locked=set(project.locked), log=log)
+        done = put_in(Path(path), chosen, locked=set(project.locked), log=log)
         project = UnityProject.load(path)
         if resolve.needs_repair(project):
             log("Installing what the added packages need")

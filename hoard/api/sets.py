@@ -98,7 +98,7 @@ def _save_set_json(cfg: dict, doc: dict) -> dict:
             except FileExistsError:
                 continue
         else:
-            raise ValueError("There are too many exports of this set in Exported sets: move some out, and try again.")
+            raise ValueError("There are too many exports of this set in Exported sets. Move some out and try again.")
         try:
             write_file_safely(out, json.dumps(doc, ensure_ascii=False, indent=2), root=out_dir)
         except OSError:
@@ -147,7 +147,7 @@ def _add_links(self, sid: str, links):
     if refused:
         job = self.server.jobs.start("links", list(wishlists.BROWSER_READ[:1]), local={"set": sid, "links": refused})
         said += [{"link": x[:200], **({"browser": True} if job else
-                                      {"error": "Hoard has too much waiting to read it in its browser now: try again later"})}
+                                      {"error": "Too much is waiting to be read in Hoard's browser right now. Try again later"})}
                  for x in refused]
     self.server.start_worker("Updating Unity catalog", app.rebuild_catalog_quietly, self.server)
     return self._json({"ok": True, "links": said, **({"job": job} if job else {})})
@@ -162,7 +162,7 @@ def _set_code(self, sid: str):
     hidden = app.MarkStore().keys("hidden")
     code, count = app.sets.share_code({**s, "items": [k for k in s["items"] if k not in hidden]}, self._product_details())
     if not count:
-        return self._json({"error": "There's nothing in this set to share: products of your own (Local) and "
+        return self._json({"error": "There's nothing in this set to share, because your own products (Local) and "
                                     "hidden ones stay on this computer."}, 400)
     return s, code, count
 
@@ -419,7 +419,7 @@ def post_api_wishlists_read(self, path, body, query):
     srv = self.server
     u = app.urlparse(self.path)
     if not app.feature_on(srv.cfg, "wishlists"):   # (turned off in Settings, Features: issue #422)
-        return self._json({"error": "Wishlists are turned off in Settings, Features."}, 409)
+        return self._json({"error": "Wishlists are turned off in Settings, under Features."}, 409)
     stores = [x for x in body.get("stores") or [] if x in app.wishlists.READERS] if isinstance(body.get("stores"), list) else []
     if not stores:
         return self._json({"error": "Choose the stores to read your wishlists from."}, 400)
@@ -482,9 +482,11 @@ def _read_prices(sid: str, todo: list, keep: bool = False) -> None:
 
 def post_api_sets_prices(self, path, body, query):
     """POST /api/sets/prices {id}: issue #384. The prices of a set's products you don't own, read from their public
-    pages in the background (PRICE_PAGES at most), at most once a PRICE_EVERY. {"started": bool}."""
+    pages in the background (PRICE_PAGES at most), at most once a PRICE_EVERY. A product on a store Hoard no longer
+    reaches (Jinxxy: stores/policy.py) keeps its link, as a bookmark, but its price is never read. {"started": bool}."""
     import calendar
     import time as _time
+    from ..stores.policy import online
     sid = body.get("id")
     s = next((x for x in app.sets.SetStore().load()["sets"] if x["id"] == sid), None) if isinstance(sid, str) else None
     if s is None or s.get("kind") == "wishlist" or sid in _pricing:
@@ -498,7 +500,8 @@ def post_api_sets_prices(self, path, body, query):
     owned = {app.tag_key(i["store"], i["name"], i.get("id")) for i in self.server.lib.snapshot()[0]}
     known = s.get("products") or {}
     todo = [(k, known[k]["url"]) for k in s["items"]
-            if k not in owned and known.get(k, {}).get("url") and known[k]["store"] in app.STORES][:PRICE_PAGES]
+            if k not in owned and known.get(k, {}).get("url") and known[k]["store"] in app.STORES
+            and online(known[k]["store"])][:PRICE_PAGES]
     if not todo:
         return self._json({"started": False})
     _pricing.add(sid)

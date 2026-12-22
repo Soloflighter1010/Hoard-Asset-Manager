@@ -22,6 +22,7 @@
   <link rel="preload" href="fonts/DelaGothicOne-Regular.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fonts/ZenMaruGothic-Medium.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fonts/ZenMaruGothic-Bold.woff2" as="font" type="font/woff2" crossorigin>
+  <script src="site-theme.js"></script>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -45,7 +46,7 @@
       <a href="./#unity">Unity</a>
       <a href="docs/">Docs</a>
       <a href="changelog.html">What's new</a>
-      <a href="testers.html">Testers</a>
+      <a href="testers.html">Thanks to testers</a>
     </nav>
     <div class="bar-tools">
       <a class="ghost star-us" href="https://github.com/Soloflighter1010/Hoard-Asset-Manager" title="Star Hoard on GitHub: it helps others find it"><svg class="star" viewBox="0 0 16 16" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M8 1.2l2.05 4.3 4.7.55-3.47 3.22.92 4.65L8 11.6l-4.2 2.32.92-4.65L1.25 6.05l4.7-.55z"/></svg>Star on GitHub</a>
@@ -60,7 +61,7 @@
         <span class="store gumroad">Gumroad</span>, <span class="store payhip">Payhip</span> and
         <span class="store itch">itch.io</span>, downloads it, and keeps your copies up to date when creators update
         them, with what you add by hand from anywhere else. Then it looks after the Unity projects you make
-        with them: VRChat's packages, your products put in, backups and Git. Free, open source, and it runs only on
+        with them: VRChat's packages, the products you add to them, backups and Git. Free, open source, and it runs only on
         your computer.</p>
       <div class="actions">
         <a class="button primary" id="getIt" href="#download">Download Hoard</a>
@@ -72,24 +73,21 @@
       <div class="window">
         <div class="shelf">
           <div class="seg" role="radiogroup" aria-label="The stores Hoard reads">
-            <button type="button" role="radio" aria-checked="true" data-store="">Everything<span class="n">5</span></button>
+            <button type="button" role="radio" aria-checked="true" data-store="">Everything</button>
             <button type="button" role="radio" aria-checked="false" data-store="booth" class="booth"><span class="dot"></span>Booth</button>
             <button type="button" role="radio" aria-checked="false" data-store="gumroad" class="gumroad"><span class="dot"></span>Gumroad</button>
-            <button type="button" role="radio" aria-checked="false" data-store="jinxxy" class="jinxxy"><span class="dot"></span>Jinxxy</button>
             <button type="button" role="radio" aria-checked="false" data-store="payhip" class="payhip"><span class="dot"></span>Payhip</button>
             <button type="button" role="radio" aria-checked="false" data-store="itch" class="itch"><span class="dot"></span>itch.io</button>
           </div>
         </div>
         <div class="store-notes" aria-live="polite">
           <p data-for=""><strong>Your stores, one library.</strong> Hoard reads what you own on Booth, Gumroad, Payhip and
-            itch.io, and keeps copies of your files from all of them but Payhip. What you buy on Jinxxy, you add by hand.</p>
+            itch.io, and keeps copies of your files from all of them but Payhip. What you buy on Jinxxy, which doesn't allow
+            apps to reach its customers' accounts, you download in your own browser and add to Local.</p>
           <p data-for="booth"><strong class="store booth">Booth:</strong> your library, your gifts and your free downloads,
             and every file from each item's download buttons.</p>
           <p data-for="gumroad"><strong class="store gumroad">Gumroad:</strong> your library, purchases you archived there
             too, and the files on each one's download page.</p>
-          <p data-for="jinxxy"><strong class="store jinxxy">Jinxxy:</strong> managed by hand. Jinxxy doesn't allow apps to
-            sign in to, read or download from its customers' accounts, so Hoard doesn't: download your purchases on Jinxxy
-            in your own browser, add them to Local, and Hoard keeps them with everything else.</p>
           <p data-for="payhip"><strong class="store payhip">Payhip:</strong> what you bought in every shop, listed in one
             place, with where to download it. You get the files from Payhip yourself.</p>
           <p data-for="itch"><strong class="store itch">itch.io:</strong> your purchases, read with an API key you add, and
@@ -132,67 +130,67 @@
       <h2 id="featuresTitle" class="count">11 things Hoard does</h2>
       <div class="tiles">
         <article class="slot">
-          <div class="art"><span class="ph h1"><b>OL</b><small>.library</small></span><span class="badge count">×5</span><i class="notch booth"></i></div>
+          <div class="art"><span class="ph h1" aria-hidden="true"></span><span class="badge count">×5</span><i class="notch booth"></i></div>
           <h3 class="nm">One library</h3>
           <p class="cr">Everything you own from four stores, together. Search it, sort it, filter by store, creator, tag or
             file type, and see what's new since you last looked.</p>
         </article>
         <article class="slot">
-          <div class="art"><span class="ph h2"><b>DF</b><small>.sync</small></span><span class="ondisk-mark" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v7.5M4.8 6.5 8 9.7l3.2-3.2M2.5 11v2.5h11V11"/></svg></span><i class="notch gumroad"></i></div>
+          <div class="art"><span class="ph h2" aria-hidden="true"></span><span class="ondisk-mark" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v7.5M4.8 6.5 8 9.7l3.2-3.2M2.5 11v2.5h11V11"/></svg></span><i class="notch gumroad"></i></div>
           <h3 class="nm">Downloads that finish</h3>
           <p class="cr"><strong>Sync</strong> reads each store and downloads anything new, with progress, speed and time
             left. Stop is safe: a file part way through carries on from where it was next time.</p>
         </article>
         <article class="slot">
-          <div class="art"><span class="ph h3"><b>UN</b><small>.update</small></span><span class="badge upd">Update</span><i class="notch jinxxy"></i></div>
+          <div class="art"><span class="ph h3" aria-hidden="true"></span><span class="badge upd">Update</span><i class="notch jinxxy"></i></div>
           <h3 class="nm">Updates, noticed</h3>
           <p class="cr">When a creator updates something you've downloaded, Hoard tells you, and fetches only the new
             files.</p>
         </article>
         <article class="slot">
-          <div class="art"><span class="ph h7"><b>SE</b><small>.set</small></span><span class="badge count">×4</span><i class="notch booth"></i></div>
+          <div class="art"><span class="ph h7" aria-hidden="true"></span><span class="badge count">×4</span><i class="notch booth"></i></div>
           <h3 class="nm">Sets you can share</h3>
           <p class="cr">Group an avatar with its outfits, hair and shaders, even ones you don't own yet. Share it as a
             link that shows each one and where to buy it, and import the whole set into Unity at once.</p>
         </article>
         <article class="slot">
-          <div class="art"><span class="ph h8"><b>LI</b><small>.unitypackage</small></span><i class="notch gumroad"></i></div>
+          <div class="art"><span class="ph h8" aria-hidden="true"></span><i class="notch gumroad"></i></div>
           <h3 class="nm">Look inside</h3>
           <p class="cr">See the files in a package before you import it, even one inside a zip, and what else it needs:
             a shader such as Poiyomi or lilToon, or another product you own.</p>
         </article>
         <article class="slot">
-          <div class="art"><span class="ph h3"><b>UP</b><small>.project</small></span><span class="badge count">×2</span><i class="notch itch"></i></div>
+          <div class="art"><span class="ph h3" aria-hidden="true"></span><span class="badge count">×2</span><i class="notch itch"></i></div>
           <h3 class="nm">Your Unity projects</h3>
           <p class="cr">The same list as the Creator Companion and ALCOM. Make a project from VRChat's templates with
             products from your library in it, update its packages, rename it, and back it up.</p>
         </article>
         <article class="slot">
-          <div class="art"><span class="ph h8"><b>GT</b><small>.git</small></span><span class="badge">main</span><i class="notch payhip"></i></div>
+          <div class="art"><span class="ph h8" aria-hidden="true"></span><span class="badge">main</span><i class="notch payhip"></i></div>
           <h3 class="nm">Source control with Git</h3>
           <p class="cr">Set a project up with Unity's and VRChat's ignore rules, see what changed, commit, and sync with
             GitHub or your own server. Hoard uses the Git you have, and keeps no passwords.</p>
         </article>
         <article class="slot">
-          <div class="art"><span class="ph h4"><b>TH</b><small>.tags</small></span><span class="badge">Archived</span><i class="notch payhip"></i></div>
+          <div class="art"><span class="ph h4" aria-hidden="true"></span><span class="badge">Archived</span><i class="notch payhip"></i></div>
           <h3 class="nm">Tags, hidden and archived</h3>
           <p class="cr">Tag your assets your way, archive what you're done with, and keep a hidden library behind a
             PIN.</p>
         </article>
         <article class="slot">
-          <div class="art"><span class="ph h9"><b>BK</b><small>.backup</small></span><span class="badge">Previous</span><i class="notch jinxxy"></i></div>
+          <div class="art"><span class="ph h9" aria-hidden="true"></span><span class="badge">Previous</span><i class="notch jinxxy"></i></div>
           <h3 class="nm">Versions, backups and space</h3>
           <p class="cr">Keep the version you had when you update. Find files kept twice, even across stores, and what no
             project uses. Back up your tags, sets and settings in one file.</p>
         </article>
         <article class="slot">
-          <div class="art"><span class="ph h5"><b>SI</b><small>.signin</small></span><i class="notch itch"></i></div>
+          <div class="art"><span class="ph h5" aria-hidden="true"></span><i class="notch itch"></i></div>
           <h3 class="nm">Sign in your way</h3>
           <p class="cr">Sign in to each store once, on its own page, with your password, a passkey, or Google, Discord or
             X. Hoard never sees your password.</p>
         </article>
         <article class="slot">
-          <div class="art"><span class="ph h6"><b>YC</b><small>.yours</small></span><i class="notch dup booth"></i></div>
+          <div class="art"><span class="ph h6" aria-hidden="true"></span><i class="notch dup booth"></i></div>
           <h3 class="nm">Yours, on your computer</h3>
           <p class="cr">No account, no tracking, nothing sent to us. Your sign-ins are encrypted with your computer's own
             keyring, and everything stays in your folders.</p>
@@ -232,14 +230,14 @@
             <source srcset="img/project-details-light-800.webp 800w, img/project-details-light-1200.webp 1200w, img/project-details-light.webp 1600w" sizes="(max-width: 760px) calc(100vw - 34px), (max-width: 1160px) calc(50vw - 38px), 540px" media="(prefers-color-scheme: light)">
             <img src="img/project-details-dark.webp" srcset="img/project-details-dark-800.webp 800w, img/project-details-dark-1200.webp 1200w, img/project-details-dark.webp 1600w" sizes="(max-width: 760px) calc(100vw - 34px), (max-width: 1160px) calc(50vw - 38px), 540px" width="1600" height="950" loading="lazy" alt="A project's details beside the list: its size, when it was opened, its packages and backups, its branch, and buttons to open it in Unity or manage it.">
           </picture><i class="notch gumroad"></i></div>
-          <figcaption><strong>A project's details.</strong> What takes its room, its packages and what's new for them, what went in from your library, its backups and its branch, beside the list.</figcaption>
+          <figcaption><strong>A project's details.</strong> How much space it takes, its packages and their updates, which of your products are in it, its backups and its branch, beside the list.</figcaption>
         </figure>
         <figure>
           <div class="art wide"><picture>
             <source srcset="img/project-manage-light-800.webp 800w, img/project-manage-light-1200.webp 1200w, img/project-manage-light.webp 1600w" sizes="(max-width: 760px) calc(100vw - 34px), (max-width: 1160px) calc(50vw - 38px), 540px" media="(prefers-color-scheme: light)">
-            <img src="img/project-manage-dark.webp" srcset="img/project-manage-dark-800.webp 800w, img/project-manage-dark-1200.webp 1200w, img/project-manage-dark.webp 1600w" sizes="(max-width: 760px) calc(100vw - 34px), (max-width: 1160px) calc(50vw - 38px), 540px" width="1600" height="950" loading="lazy" alt="Managing a Unity project in Hoard: its VRChat packages with updates and other versions to choose, the products put in from the library and the folders each added, and what Hoard for Unity found in it.">
+            <img src="img/project-manage-dark.webp" srcset="img/project-manage-dark-800.webp 800w, img/project-manage-dark-1200.webp 1200w, img/project-manage-dark.webp 1600w" sizes="(max-width: 760px) calc(100vw - 34px), (max-width: 1160px) calc(50vw - 38px), 540px" width="1600" height="950" loading="lazy" alt="Managing a Unity project in Hoard: its VRChat packages with updates and other versions to choose, the products added from the library and the folders each one added, and what Hoard for Unity found in it.">
           </picture><i class="notch jinxxy"></i></div>
-          <figcaption><strong>A project's packages.</strong> Update VRChat's packages or choose another version, add others, and see what went in from your library, and where.</figcaption>
+          <figcaption><strong>A project's packages.</strong> Update VRChat's packages or choose another version, add others, and see which of your products are in the project, and where.</figcaption>
         </figure>
         <figure>
           <div class="art wide"><picture>
@@ -279,7 +277,7 @@
         <figure>
           <div class="art wide"><picture>
             <source srcset="img/stores-light-800.webp 800w, img/stores-light-1200.webp 1200w, img/stores-light.webp 1600w" sizes="(max-width: 760px) calc(100vw - 34px), (max-width: 1160px) calc(50vw - 38px), 540px" media="(prefers-color-scheme: light)">
-            <img src="img/stores-dark.webp" srcset="img/stores-dark-800.webp 800w, img/stores-dark-1200.webp 1200w, img/stores-dark.webp 1600w" sizes="(max-width: 760px) calc(100vw - 34px), (max-width: 1160px) calc(50vw - 38px), 540px" width="1600" height="950" loading="lazy" alt="Hoard's Stores panel: Booth, Gumroad, Jinxxy, Payhip and itch.io, each with sign in, refresh and download.">
+            <img src="img/stores-dark.webp" srcset="img/stores-dark-800.webp 800w, img/stores-dark-1200.webp 1200w, img/stores-dark.webp 1600w" sizes="(max-width: 760px) calc(100vw - 34px), (max-width: 1160px) calc(50vw - 38px), 540px" width="1600" height="950" loading="lazy" alt="Hoard's Stores panel: Booth, Gumroad, Payhip and itch.io, each with sign in and refresh, and download for all but Payhip.">
           </picture><i class="notch jinxxy"></i></div>
           <figcaption><strong>Stores.</strong> Sign in to each store once, then refresh and download from one place.</figcaption>
         </figure>
@@ -321,16 +319,18 @@
           <h3>Windows</h3>
           <p>Windows 10 or 11. Installs for you only, with no administrator prompt, and updates itself.</p>
           <a class="button primary" data-file="-windows-setup.exe" href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases/latest">Download the installer</a>
-          <p class="small">Code-signed. Windows may still say it "protected your PC" while Hoard earns Microsoft's trust:
-            choose <strong>More info</strong> (the publisher shows as Hoard's maintainer), then <strong>Run anyway</strong>.</p>
+          <p class="small">Windows may say it "protected your PC": it says that about any new app, and it doesn't mean
+            anything was found. Choose <strong>More info</strong>, check the publisher is Hoard's maintainer (Hoard is
+            code-signed), then <strong>Run anyway</strong>. <a href="docs/Installing-Hoard.html#if-windows-says-it-protected-your-pc">More about this warning</a></p>
         </article>
         <article data-os="mac">
           <h3>macOS</h3>
           <p>macOS 11 or newer. A disk image for your Mac's chip: open it and drag Hoard to Applications.</p>
           <a class="button primary" data-file="-macos-apple-silicon.dmg" href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases/latest">Apple Silicon (M1 and newer)</a>
           <a class="button" data-file="-macos-intel.dmg" href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases/latest">Intel</a>
-          <p class="small">It isn't signed by Apple yet: open it, choose <strong>Done</strong>, then <strong>System
-            Settings › Privacy &amp; Security › Open Anyway</strong>.</p>
+          <p class="small">The first time, macOS says it can't check Hoard, as it does for any app Apple hasn't
+            signed; it doesn't mean anything was found. Choose <strong>Done</strong>, then <strong>System Settings ›
+            Privacy &amp; Security › Open Anyway</strong>. <a href="docs/Installing-Hoard.html#if-macos-says-hoard-cant-be-opened">More about this warning</a></p>
         </article>
         <article data-os="linux">
           <h3>Linux</h3>
@@ -357,10 +357,11 @@
           Keychain or your Linux keyring.</li>
         <li><strong>Downloads are checked.</strong> Files go only where they belong, a download that stops is
           resumed and verified, and nothing a store sends can land outside your downloads folder.</li>
-        <li><strong>Nothing is sent anywhere.</strong> Hoard talks only to the stores you use, to GitHub if you
-          turn on update checks, to a photo site when you add a set's photo by its page there, to the notification
-          services you set up (if you do), to the package repositories and Git remotes your projects use, and to
-          Hoard's share server if you make a short link for a set, which it can't read.</li>
+        <li><strong>It talks only to what you use.</strong> No account and no tracking. Hoard reaches the stores you
+          use, GitHub to check for a newer Hoard (you can turn that off in Settings), a photo site when you add a set's
+          photo by its page there, the notification services you set up (if you do), the package repositories and Git
+          remotes your projects use, and Hoard's share server if you make a short link for a set, which it can't
+          read.</li>
         <li><strong>Open source.</strong> MIT licensed, with its code, security reviews and every release on
           <a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager">GitHub</a>.</li>
       </ul>
@@ -379,9 +380,9 @@
     <nav class="foot-links" aria-label="About Hoard">
       <a href="docs/">Docs</a>
       <a href="how-it-works.html">How it works</a>
-      <a href="docs/Hoard-and-Other-Tools.html">Hoard and other tools</a>
+      <a href="docs/Hoard-and-Other-Tools.html">Hoard compared with other tools</a>
       <a href="changelog.html">What's new</a>
-      <a href="testers.html">Testers</a>
+      <a href="testers.html">Thanks to testers</a>
       <a href="credits.html">Picture credits</a>
       <a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues">Report a problem</a>
       <a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/blob/main/PRIVACY.md">Privacy</a>
@@ -389,6 +390,7 @@
       <a href="vcc/">VCC listing</a>
       <a href="trust.html">How you can trust Hoard</a>
       <a href="stores.html">For stores</a>
+      <a href="theme-builder.html">Theme builder</a>
       <a href="ai.html">AI disclosure</a>
       <a href="acknowledgements.html">Acknowledgements</a>
       <a href="press.html">Press kit</a>
