@@ -46,6 +46,11 @@ computer, and contacts nobody. It keeps a list of what you imported through it i
 
 ## Who Hoard talks to
 
+- **Hoard's own website, for its store policy (official builds that carry its key):** a plain request for two
+  public files, `hoard.furryup.link/api/policy.json` and its signature, as Hoard starts and every 6 hours, saying
+  which store tasks Hoard may do now (a store can change its rules after a release). Nothing about you is sent: no
+  account, ID, cookie or query. See [docs/CAPABILITY-POLICY.md](docs/CAPABILITY-POLICY.md). Builds from source
+  don't make it.
 - **The stores you sign in to:** Booth (and pixiv, which Booth uses for sign-in), Gumroad, Payhip
   and itch.io. (Since 5.2.1 Hoard never contacts Jinxxy, its image server included: a Jinxxy sign-in Hoard kept is
   deleted from your computer without telling Jinxxy, and what you have from it stays in your library.) Hoard reads your purchases there (and your wishlists, when you choose **Read my wishlists**) and downloads
