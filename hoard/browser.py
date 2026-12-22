@@ -24,6 +24,12 @@ class Blocked(Exception):
     """The store showed a bot check or refused the automated browser."""
 
 
+class CheckWindowClosed(Blocked):
+    """The window a store's bot check showed in was closed (or its browser went away) before the check let Hoard in:
+    most often closed by hand, when the check wouldn't let you through (a support report: Payhip's Cloudflare check,
+    which said only "Target page, context or browser has been closed")."""
+
+
 # ----------------------------------------------------------------------------- browser
 
 def browsers_folder() -> Path:
@@ -1359,13 +1365,31 @@ def goto_past_check(page, url: str, wait_s: float, progress=lambda m: None):
             raise
     progress("The store is checking the browser. Complete the check in the window that opened")
     deadline = time.time() + wait_s
-    while time.time() < deadline:
-        page.wait_for_timeout(1500)
-        if not still_checking(page):
-            if urlparse(page.url).path.rstrip("/") != urlparse(url).path.rstrip("/"):
-                return goto(page, url)   # the check sent you elsewhere afterwards: go back to the page wanted
-            return None
+    try:
+        while time.time() < deadline:
+            page.wait_for_timeout(1500)
+            if not still_checking(page):
+                if urlparse(page.url).path.rstrip("/") != urlparse(url).path.rstrip("/"):
+                    return goto(page, url)   # the check sent you elsewhere afterwards: go back to the page wanted
+                return None
+    except Blocked:
+        raise
+    except Exception as e:
+        if page_gone(page, e):
+            raise CheckWindowClosed("its window was closed before the check let Hoard in") from None
+        raise
     raise Blocked("the check wasn't completed in time")
+
+
+def page_gone(page, error: BaseException) -> bool:
+    """Whether a page's window, or its whole browser, is gone (closed by hand, or the browser ended), going by the page
+    and the error a call on it raised (Playwright's TargetClosedError)."""
+    try:
+        if page.is_closed():
+            return True
+    except Exception:
+        return True
+    return type(error).__name__ == "TargetClosedError" or "has been closed" in str(error)
 
 
 MAX_PAGE_TEXT = 3 * 1024 * 1024   # a store page's HTML, read in the browser, at most (as wishlists.MAX_PRODUCT_PAGE)

@@ -2555,6 +2555,7 @@
  "Updates": "업데이트",
  "Sign in again, then retry.": "다시 로그인한 다음 다시 해 보세요.",
  "The store blocked its automated browser.": "스토어가 자동 브라우저를 막았어요.",
+ "Its window was closed before Hoard finished.": "Hoard가 다 읽기 전에 창이 닫혔어요.",
  "The store could not be reached.": "스토어에 연결할 수 없었어요.",
  "The store page could not be read.": "스토어 페이지를 읽을 수 없었어요.",
  "The store returned no items, so the previous library was kept.": "스토어에서 상품이 하나도 오지 않아서 이전 라이브러리를 그대로 두었어요.",

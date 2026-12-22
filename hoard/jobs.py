@@ -12,7 +12,7 @@ import time
 import traceback
 from pathlib import Path
 
-from .browser import (Blocked, LEGACY_PROFILE, PageLoadError, ProfileBusy, SigninsUnprotected, SignInWindow, _playwright, _remove_tree,
+from .browser import (Blocked, CheckWindowClosed, LEGACY_PROFILE, PageLoadError, ProfileBusy, SigninsUnprotected, SignInWindow, _playwright, _remove_tree,
                       browser_name, browser_page, check_saved_signin, chosen_channel, for_signin, launch, made_with_another,
                       note_signin_browser, sign_out, signin_browser, signins_root, start_afresh, use_channel)
 from .safety import store_link
@@ -245,6 +245,32 @@ RESUMED_PROJECT = {"backup", "refresh", "git-fetch"}   # (a Projects task's "op"
 # such a store it only deletes Hoard's saved sign-in on this computer, never asking the store (browser.sign_out).
 ONLINE_TASKS = {"refresh", "quick-refresh", "sync", "download", "check-updates", "login", "wishlists",
                 "quick-wishlist", "links", "list-files", "routine"}
+
+
+def closed_message(label: str) -> str:
+    """What's said when the store's window was closed (or its browser went away) while Hoard was reading it, rather
+    than Playwright's "Target page, context or browser has been closed"."""
+    return (f"{label}'s window was closed before Hoard finished reading it. Choose Refresh to read it again, and leave "
+            f"the window open until Hoard says it's done.")
+
+
+def blocked_message(store: str, label: str, error: Exception, wishlists: bool = False) -> str:
+    """What's said when a store's bot check (Payhip's is Cloudflare's) didn't let Hoard's browser in. First, signing in
+    again: its window is the browser's own, which nothing drives, so you pass the check there yourself, and Hoard reads
+    the store straight after you close it. Then your own browser for sign-ins, and the pages saved in your browser."""
+    why = ("its window was closed before the check let Hoard in" if isinstance(error, CheckWindowClosed)
+           else str(error) or "a bot check")
+    first = (f"{label}'s check didn't let Hoard's browser in ({why}). Choose Sign in on its row in Stores: pass the "
+             f"check in the window that opens, sign in if it asks, then close the window, and Hoard reads {label} "
+             f"straight away. If the check still won't let you through, choose a browser you use (Microsoft Edge, "
+             f"Chrome...) in Settings, under Browser for store sign-ins, and sign in again")
+    if wishlists:
+        return first + ", or save your wishlist pages from your own browser and choose Import saved pages in Wishlists."
+    if store in IMPORTABLE:
+        return first + (", or import your library: open it in your usual browser, scroll to the bottom, press Ctrl+S "
+                        "and save it as \"Webpage, Single File\" (each page of it, and for Payhip each shop's), then "
+                        "choose Import pages here.")
+    return first + "."
 
 
 # How a finished job went, in the Tasks tab. Partly done: it finished, but a store couldn't be read or a file
@@ -1675,20 +1701,17 @@ class Jobs:
                             f"{str(e).rstrip('.')}. Choose Sign in to add an API key from itch.io." if store == "itch"
                             else "Not signed in. Choose Sign in, then close the browser window when you're done."))
                     except Blocked as e:
-                        self.lib.set_error(store, (
-                            f"{label} blocked the automated browser ({e}). Import your library instead: open it in "
-                            f"your usual browser, scroll to the bottom, press Ctrl+S and save it as \"Webpage, Single "
-                            f"File\" (each page of it, and for Payhip each shop's), then choose Import pages here.")
-                            if store in IMPORTABLE
-                            else f"{label} blocked the automated browser ({e}). Try again later.")
+                        if not self._forced:   # (Force stop closing the browser isn't the store's check)
+                            self.lib.set_error(store, blocked_message(store, label, e))
                     except RetiredStore as e:   # (refused before anything was read, saying why: never a page fault)
                         self.lib.set_error(store, str(e))
                     except Exception as e:
                         if not self._forced:   # (its browser was closed by Force stop: not the store's fault)
                             self.lib.set_error(store, unreachable_message(store, error=e) if is_network_error(e)
+                                               else closed_message(label) if type(e).__name__ == "TargetClosedError"
                                                else f"Couldn't read the library: {plain_error(e)}")
                             from .stores import health
-                            if health.classify(e) == "layout":   # (not the network, nor Payhip's sign-in loop)
+                            if health.classify(e) == "layout":   # (not the network, Payhip's sign-in loop, nor its window gone)
                                 self._keep_store_page(ctx, store, "layout", e)
                 finally:
                     if ctx:
@@ -1776,8 +1799,8 @@ class Jobs:
                 except NotLoggedIn:
                     failed[store] = f"Not signed in to {label}. Choose Sign in on its row in Stores, then read your wishlists again."
                 except Blocked as e:
-                    failed[store] = (f"{label} blocked the automated browser ({e}). Save your wishlist pages from your own "
-                                     f"browser instead, and choose Import saved pages in Wishlists.")
+                    if not self._forced:
+                        failed[store] = blocked_message(store, label, e, wishlists=True)
                 except Exception as e:
                     if not self._forced:
                         failed[store] = unreachable_message(store, "read", e) if is_network_error(e) \

@@ -2555,6 +2555,7 @@
  "Updates": "更新",
  "Sign in again, then retry.": "もう一度サインインしてから再試行してください。",
  "The store blocked its automated browser.": "ストアが自動操作ブラウザーをブロックしました。",
+ "Its window was closed before Hoard finished.": "Hoardが読み終える前にウィンドウが閉じられました。",
  "The store could not be reached.": "ストアに接続できませんでした。",
  "The store page could not be read.": "ストアのページを読み取れませんでした。",
  "The store returned no items, so the previous library was kept.": "ストアから商品が返ってこなかったため、以前のライブラリをそのまま残しました。",
