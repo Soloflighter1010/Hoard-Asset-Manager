@@ -3416,6 +3416,39 @@ class WindowsTabsAndTasks(IsolatedTestCase):
         self.assertEqual(self.errors, [])
         page.close()
 
+    def test_what_the_keyboard_can_reach_stays_as_settings_fills_in(self):
+        """test_the_keyboard_goes_into_the_panel failed now and then on CI (Settings: "Tab left the panel"). Settings
+        showed the sync folder's Turn off until Hoard said there was no sync folder, then hid it: when Hoard answered
+        late, the keyboard on it fell out of the panel to the dimmed page. Settings' answers held make that moment
+        certain: what the keyboard can reach as it opens is all still there once they come, and so is the keyboard."""
+        page = self.open()
+        held = []
+        page.route("**/api/local/sync", lambda route: held.append(route))
+        page.route("**/api/folders", lambda route: held.append(route))
+        page.evaluate("""() => { window.__answered = 0; const was = showSyncFolder;
+            showSyncFolder = v => { was(v); __answered++; }; openSettings(true); }""")
+        page.wait_for_function("() => !document.getElementById('settingsPanel').hidden")
+        for _ in range(200):
+            if len(held) >= 2:
+                break
+            page.wait_for_timeout(25)
+        self.assertEqual(sorted(r.request.url.split("/api/")[1] for r in held), ["folders", "local/sync"])
+        # the keyboard on the last control of the sync folder's row, as Tab leaves it on its way through
+        page.evaluate("""() => { const panel = document.getElementById('settingsPanel');
+            window.__reach = winFocusables(panel);
+            const row = winFocusables(document.getElementById('syncPath').closest('.field'));
+            row[row.length - 1].focus(); }""")
+        for route in held:
+            route.continue_()
+        page.wait_for_function("() => __answered > 0 && PLACES_SEEN.length > 0")
+        page.wait_for_timeout(100)   # (Svelte's redraw of the places)
+        gone = page.evaluate("""() => { const now = winFocusables(document.getElementById('settingsPanel'));
+            return __reach.filter(n => !now.includes(n)).map(n => n.id || n.outerHTML.slice(0, 80)); }""")
+        self.assertEqual(gone, [], "nothing the keyboard could reach went away")
+        self.assertTrue(page.evaluate("() => document.getElementById('settingsPanel').contains(document.activeElement)"),
+                        "the keyboard is still in Settings")
+        page.close()
+
     def test_the_keyboard_goes_into_the_panel(self):
         """Opening a panel left the keyboard on the button behind it, so Tab wandered through the dimmed page. Now
         the panel takes it, Tab goes round inside it, and closing it hands the keyboard back."""
