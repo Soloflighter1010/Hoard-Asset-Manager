@@ -458,7 +458,11 @@ function mascotWire(b) {
   MASCOT.fidgetTimer = setTimeout(mascotFidget, (40 + Math.random() * 60) * 1000);
   document.addEventListener("visibilitychange", () => {   // (back after a while: hello again)
     if (document.visibilityState === "hidden") { MASCOT.hiddenAt = Date.now(); return; }
-    if (MASCOT.hiddenAt && Date.now() - MASCOT.hiddenAt > MASCOT_AWAY_MS) setTimeout(() => mascotAct("wave"), 600);
+    if (MASCOT.hiddenAt && Date.now() - MASCOT.hiddenAt > MASCOT_AWAY_MS) {   // (it dozed off meanwhile: you're back, so
+      MASCOT.lastActive = Date.now();                                          // it wakes first, then waves)
+      mascotPaint();
+      setTimeout(() => mascotAct("wave"), 600);
+    }
     MASCOT.hiddenAt = 0;
   });
   addEventListener("online", mascotPaint);

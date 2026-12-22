@@ -246,6 +246,11 @@ class InTheBar(IsolatedTestCase):
         page.evaluate("() => document.body.classList.add('less-motion')")
         self.assertFalse(page.evaluate("() => mascotAct('wave')"), "not with Reduce motion")
         page.evaluate("() => document.body.classList.remove('less-motion')")
+        # back after its window was out of sight a while (it dozed off meanwhile): it wakes, and waves hello
+        page.evaluate("() => { MASCOT.hiddenAt = Date.now() - 11 * 60 * 1000; MASCOT.lastActive = 0; mascotPaint(); "
+                      "document.dispatchEvent(new Event('visibilitychange')); }")
+        page.wait_for_function("() => document.querySelector('#mascot .hm').dataset.act === 'wave'", timeout=3000)
+        page.wait_for_function(act.replace("|| ''", "=== undefined"), timeout=5000)
         self.assertIn('#mascot:hover .hm[data-pose="idle"]:not([data-act]):not([data-pet]) .hm-lid', css, "a peek at the pointer")
         page.hover("#mascot")
         page.wait_for_timeout(600)
