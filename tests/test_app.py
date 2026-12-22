@@ -1812,7 +1812,55 @@ class PayhipBotCheck(IsolatedTestCase):
                       "Hoard reads Payhip straight away", "Browser for store sign-ins", "choose Import pages here"):
             self.assertIn(words, message)
         self.assertIn("Import saved pages in Wishlists", jobs.blocked_message("payhip", "Payhip", said.exception, wishlists=True))
+        # refused for now, with no check to pass (busy, or down): no sign-in to do, only later
+        busy = jobs.blocked_message("booth", "Booth", browser.Blocked("booth.pm answered HTTP 503", check=False))
+        self.assertIn("Booth refused Hoard's browser for now (booth.pm answered HTTP 503). Try again later.", busy)
+        self.assertNotIn("Sign in", busy)
+        self.assertNotIn("Sign in", jobs.blocked_message("gumroad", "Gumroad", browser.Blocked("x", check=False)))
         self.assertEqual(health.classify(TargetClosedError("closed")), "closed", "a closed window isn't the page's layout")
+
+
+    def test_a_check_or_only_refused(self):
+        """A store's answer of HTTP 503 or 429 with no check on its page is the store refusing for now (busy, or down),
+        not a check to pass: its row says try again later, not sign in."""
+        from hoard import browser
+
+        def page_of(status, title, challenge=0):
+            """A stand-in for a browser page that answered status, with that title, and a challenge on it or not."""
+            class Response:
+                pass
+            r = Response()
+            r.status = status
+
+            class Locator:
+                def count(self):
+                    return challenge
+
+            class Page:
+                main_frame = None
+
+                def on(self, *a):
+                    pass
+
+                def remove_listener(self, *a):
+                    pass
+
+                def goto(self, url, **k):
+                    return r
+
+                def title(self):
+                    return title
+
+                def locator(self, selector):
+                    return Locator()
+            return Page()
+        for status, title, challenge, check in ((503, "Booth", 0, False), (429, "Gumroad", 0, False),
+                                                (403, "Attention Required! | Cloudflare", 0, True),
+                                                (403, "Payhip", 1, True), (200, "Just a moment...", 0, True)):
+            with self.subTest(status=status, title=title):
+                with self.assertRaises(browser.Blocked) as said:
+                    browser.goto(page_of(status, title, challenge), "https://booth.pm/en/items/1")
+                self.assertEqual(said.exception.check, check)
 
 
 class ComingFrom1x(IsolatedTestCase):

@@ -21,7 +21,13 @@ from .paths import HERE, data_dir
 
 
 class Blocked(Exception):
-    """The store showed a bot check or refused the automated browser."""
+    """The store showed a bot check or refused the automated browser. check: whether it was a check a person can pass
+    in the window (a challenge, or a check's page), rather than the store only refusing the page for now (an HTTP 403,
+    429 or 503 with no check: busy, or down)."""
+
+    def __init__(self, *args, check: bool = True):
+        super().__init__(*args)
+        self.check = check
 
 
 class CheckWindowClosed(Blocked):
@@ -1494,7 +1500,8 @@ def goto(page, url: str):
     except Exception:
         title, challenge = "", False
     if challenge or any(t in title for t in BOT_CHECK_TITLES) or status in (403, 429, 503):
-        raise Blocked(f"{urlparse(url).hostname} answered HTTP {status}" if status >= 400 else "bot check")
+        raise Blocked(f"{urlparse(url).hostname} answered HTTP {status}" if status >= 400 else "bot check",
+                      check=challenge or any(t in title for t in BOT_CHECK_TITLES))
     if status >= 400:
         raise RuntimeError(f"{urlparse(url).hostname} answered HTTP {status}")
     return resp

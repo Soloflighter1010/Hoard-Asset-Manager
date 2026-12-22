@@ -260,17 +260,18 @@ def blocked_message(store: str, label: str, error: Exception, wishlists: bool = 
     the store straight after you close it. Then your own browser for sign-ins, and the pages saved in your browser."""
     why = ("its window was closed before the check let Hoard in" if isinstance(error, CheckWindowClosed)
            else str(error) or "a bot check")
+    importing = (" Or import your library: open it in your usual browser, scroll to the bottom, press Ctrl+S and save "
+                 "it as \"Webpage, Single File\" (each page of it, and for Payhip each shop's), then choose Import pages "
+                 "here.") if store in IMPORTABLE and not wishlists else ""
+    if not getattr(error, "check", True):   # (refused for now, with no check to pass: busy, or down)
+        return f"{label} refused Hoard's browser for now ({why}). Try again later." + importing
     first = (f"{label}'s check didn't let Hoard's browser in ({why}). Choose Sign in on its row in Stores: pass the "
              f"check in the window that opens, sign in if it asks, then close the window, and Hoard reads {label} "
              f"straight away. If the check still won't let you through, choose a browser you use (Microsoft Edge, "
              f"Chrome...) in Settings, under Browser for store sign-ins, and sign in again")
     if wishlists:
         return first + ", or save your wishlist pages from your own browser and choose Import saved pages in Wishlists."
-    if store in IMPORTABLE:
-        return first + (", or import your library: open it in your usual browser, scroll to the bottom, press Ctrl+S "
-                        "and save it as \"Webpage, Single File\" (each page of it, and for Payhip each shop's), then "
-                        "choose Import pages here.")
-    return first + "."
+    return first + "." + importing
 
 
 # How a finished job went, in the Tasks tab. Partly done: it finished, but a store couldn't be read or a file
