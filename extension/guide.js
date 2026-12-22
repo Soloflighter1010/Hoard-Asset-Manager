@@ -19,11 +19,21 @@ const PROBLEMS = {
   "Its picture: a PNG, JPEG, WebP or GIF file's path in the asset.": "pPicture",
   "Two pages on the same store: give one.": "pTwoPages",
 };
-const CLUTTER = /(^|\/)(\.ds_store|thumbs\.db|desktop\.ini|__macosx\/.*)$/i;   // (systems' own files, never the product's)
+// What Hoard never counts as one of a product's files: in a folder, what its walk leaves out (hoard/local.py's SKIP);
+// in a zip, what a system adds to one it makes (hoard/asset_manifest.py's _clutter).
+const FOLDER_SKIP = new Set([".ds_store", "thumbs.db", "desktop.ini", "icon\r", "_manifest.json", "asset.json"]);
+const ZIP_CLUTTER = new Set([".ds_store", "thumbs.db", "desktop.ini"]);
 
 let read = {};
 try { read = JSON.parse(decodeURIComponent(location.hash.slice(1)) || "{}") || {}; } catch (e) { read = {}; }
 let step = 0, files = [], chosen = new Set(), idTyped = false, fileVersion = "";
+let zipFolder = "";   // (the one folder a chosen zip keeps its files in: the manifest goes in it, beside them)
+
+// Whether a path is one Hoard never counts as the product's (FOLDER_SKIP, ZIP_CLUTTER).
+function clutter(path, fromZip) {
+  const parts = path.split("/"), last = parts[parts.length - 1].toLowerCase();
+  return fromZip ? parts[0] === "__MACOSX" || ZIP_CLUTTER.has(last) : FOLDER_SKIP.has(last);
+}
 
 // A part of an asset_id: lower case letters, digits and -.
 function idPart(s) {
@@ -73,13 +83,17 @@ function check() {
   $("badge").hidden = problems.length > 0;
   $("saveSaid").textContent = "";
 }
-// The files chosen (a folder's or a zip's), as paths from the top of the product: one top folder they all share is
-// left out, as Hoard reads a zip made with one; the systems' own clutter and asset-manifest.json itself too.
-function useFiles(names) {
+// The files chosen (a folder's, or a zip's when fromZip), as paths from where the manifest goes, as Hoard reads them:
+// the folder's top (its own name left out); a zip's top, or its one top folder once a system's clutter is left out
+// (then the manifest goes in that folder: zipFolder). What Hoard never counts, and asset-manifest.json, are left out.
+function useFiles(names, fromZip) {
   names = names.map(n => n.replace(/\\/g, "/")).filter(n => n && !n.endsWith("/"));
+  if (fromZip) names = names.filter(n => !clutter(n, true));
   const tops = new Set(names.map(n => n.split("/")[0]));
-  if (tops.size === 1 && names.every(n => n.includes("/"))) names = names.map(n => n.slice(n.indexOf("/") + 1));
-  files = names.filter(n => !CLUTTER.test(n) && n.toLowerCase() !== "asset-manifest.json").slice(0, 2000);
+  const top = tops.size === 1 && names.every(n => n.includes("/")) ? [...tops][0] : "";
+  if (top) names = names.map(n => n.slice(top.length + 1));
+  zipFolder = fromZip ? top : "";
+  files = names.filter(n => !clutter(n, fromZip) && n.toLowerCase() !== "asset-manifest.json").slice(0, 2000);
   chosen = new Set(files);
   fileVersion = versionInNames(files);
   drawFiles();
@@ -115,7 +129,7 @@ function save() {
   document.body.append(link);
   link.click();
   setTimeout(() => { URL.revokeObjectURL(link.href); link.remove(); }, 10000);
-  $("saveSaid").textContent = t("saved");
+  $("saveSaid").textContent = zipFolder ? t("savedInZipFolder", zipFolder) : t("saved");
 }
 // Copy the manifest's text.
 async function copy() {
@@ -135,16 +149,20 @@ $("pageSaid").textContent = read.error ? t(read.error === "jinxxy" ? "noJinxxy" 
   : !read.store || !read.isProduct ? t("notProduct") + " " + t("fillYourself") : t("pageIntro");
 
 $("fFolder").addEventListener("change", e => {
-  useFiles([...e.target.files].map(f => f.webkitRelativePath || f.name));
+  useFiles([...e.target.files].map(f => f.webkitRelativePath || f.name), false);
   $("filesSaid").textContent = "";
 });
 $("fZip").addEventListener("change", async e => {
   const file = e.target.files[0];
   if (!file) return;
-  const got = zipNames(new Uint8Array(await file.arrayBuffer()));
-  $("filesSaid").textContent = got.error ? t(got.error === "toobig" ? "zipTooBig" : "notZip") : "";
-  if (!got.error) useFiles(got.names);
+  let got;
+  try { got = await zipNamesOf(file); } catch (err) { got = { error: "toobig" }; }   // (one that can't be read here)
+  $("filesSaid").textContent = got.error ? t(got.error === "toobig" ? "zipTooBig" : got.error === "names" ? "zipNames" : "notZip") : "";
+  if (!got.error) useFiles(got.names, true);
 });
+// The pickers open from buttons, which a keyboard reaches (a file input that's hidden is never focused).
+$("chooseFolder").addEventListener("click", () => $("fFolder").click());
+$("chooseZip").addEventListener("click", () => $("fZip").click());
 $("filesAll").addEventListener("click", () => { chosen = new Set(files); drawFiles(); });
 $("filesNone").addEventListener("click", () => { chosen = new Set(); drawFiles(); });
 $("fId").addEventListener("input", () => { idTyped = $("fId").value.trim() !== ""; });

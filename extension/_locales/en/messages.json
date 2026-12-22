@@ -202,5 +202,16 @@
     "content": "$1"
    }
   }
+ },
+ "savedInZipFolder": {
+  "message": "Saved in your downloads. Put it in the zip's “$FOLDER$” folder, beside the files it lists, and zip it again.",
+  "placeholders": {
+   "folder": {
+    "content": "$1"
+   }
+  }
+ },
+ "zipNames": {
+  "message": "That zip's file names aren't saved as UTF-8, so Hoard would read them differently. Zip it again with a tool that saves UTF-8 names (7-Zip, or Finder on a Mac), or choose its folder instead."
  }
 }

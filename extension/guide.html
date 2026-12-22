@@ -40,10 +40,10 @@
       <h2 data-i18n="stepFiles">Your files</h2>
       <p class="note" data-i18n="filesIntro">Choose the folder you ship, or the zip you sell. Only the files' names are read, here in your browser: nothing is uploaded.</p>
       <p class="row">
-        <label class="button" for="fFolder"><span data-i18n="chooseFolder">Choose a folder</span></label>
-        <input type="file" id="fFolder" webkitdirectory multiple hidden>
-        <label class="button ghost" for="fZip"><span data-i18n="chooseZip">Choose a zip</span></label>
-        <input type="file" id="fZip" accept=".zip,application/zip" hidden>
+        <button type="button" class="button" id="chooseFolder" data-i18n="chooseFolder">Choose a folder</button>
+        <input type="file" id="fFolder" webkitdirectory multiple hidden tabindex="-1">
+        <button type="button" class="button ghost" id="chooseZip" data-i18n="chooseZip">Choose a zip</button>
+        <input type="file" id="fZip" accept=".zip,application/zip" hidden tabindex="-1">
       </p>
       <p class="warn" id="filesSaid" role="status"></p>
       <div id="filesBox" hidden>

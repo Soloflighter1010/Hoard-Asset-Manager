@@ -202,5 +202,16 @@
     "content": "$1"
    }
   }
+ },
+ "savedInZipFolder": {
+  "message": "ダウンロードに保存しました。zipの「$FOLDER$」フォルダーの中、一覧のファイルと同じ場所に入れて、zipし直してください。",
+  "placeholders": {
+   "folder": {
+    "content": "$1"
+   }
+  }
+ },
+ "zipNames": {
+  "message": "そのzipのファイル名はUTF-8で保存されていないため、Hoardでは違う名前に読めてしまいます。名前をUTF-8で保存できるツール（7-ZipやMacのFinder）でzipし直すか、代わりにフォルダーを選んでください。"
  }
 }

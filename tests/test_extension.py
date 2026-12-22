@@ -77,7 +77,7 @@ class ItsWords(IsolatedTestCase):
         for f in ("guide.js", "guide.html", "background.js"):
             text = (SOURCE / f).read_text("utf-8")
             used |= set(re.findall(r'\bt\("([A-Za-z0-9_]+)"', text)) | set(re.findall(r'data-i18n="([A-Za-z0-9_]+)"', text))
-            used |= set(re.findall(r'"(p[A-Z][A-Za-z]+)"', text)) | set(re.findall(r'"(zipTooBig|notZip)"', text))
+            used |= set(re.findall(r'"(p[A-Z][A-Za-z]+)"', text)) | set(re.findall(r'"(zipTooBig|zipNames|notZip)"', text))
         used |= set(re.findall(r"__MSG_([A-Za-z0-9_]+)__", (SOURCE / "manifest.json").read_text("utf-8")))
         en = messages("en")
         self.assertFalse(used - set(en), "every word the guide uses")
@@ -236,6 +236,92 @@ class TheGuide(IsolatedTestCase):
             page.goto("https://ext.test/guide.html#" + json.dumps({"error": "jinxxy"}))
             self.assertIn("Hoard doesn't read Jinxxy's pages", page.inner_text("#pageSaid"))
             self.assertEqual(page.input_value("#fStore"), "")
+            self.assertEqual(errors, [])
+            browser.close()
+
+    def test_files_as_hoard_reads_them(self):
+        """What the guide lists is what Hoard reads: a Finder zip's one folder (its __MACOSX/ aside), with the manifest
+        to go in that folder; a folder's files without what Hoard's walk leaves out; never a zip's names Hoard would
+        read otherwise; a big zip read only at its end; and its buttons reached from the keyboard."""
+        browser_or_skip(self)
+        from playwright.sync_api import sync_playwright
+        out = built() / "chrome"
+        tmp = Path(tempfile.mkdtemp())
+        finder = tmp / "Finder.zip"
+        with zipfile.ZipFile(finder, "w") as z:
+            z.writestr("Cyber Jacket/Jacket.unitypackage", b"x" * (2 * 1024 * 1024))   # (big enough to see what's read)
+            z.writestr("Cyber Jacket/preview.png", b"x")
+            z.writestr("Cyber Jacket/.DS_Store", b"x")
+            z.writestr("__MACOSX/Cyber Jacket/._preview.png", b"x")
+        old_names = tmp / "Old.zip"
+        with zipfile.ZipFile(old_names, "w") as z:
+            z.writestr("FaXade.png", b"x")
+        # (its name's bytes in another encoding, without the UTF-8 flag, as old tools write names: Hoard reads cp437)
+        old_names.write_bytes(old_names.read_bytes().replace(b"FaXade.png", b"Fa\x87ade.png"))
+        with zipfile.ZipFile(old_names) as z:
+            self.assertEqual((z.namelist(), z.infolist()[0].flag_bits & 0x800), (["Fa\u00e7ade.png"], 0))
+        folder = tmp / "Fox Base"
+        for rel in ("Fox.unitypackage", "Textures/fur.png", "Icon\r", "asset.json", "_manifest.json", "Textures/.DS_Store"):
+            (folder / rel).parent.mkdir(parents=True, exist_ok=True)
+            (folder / rel).write_bytes(b"x")
+
+        def serve(route):
+            rel = route.request.url.split("https://ext.test/", 1)[-1].split("#")[0]
+            kinds = {"html": "text/html", "js": "text/javascript", "css": "text/css", "png": "image/png"}
+            if (out / rel).is_file():
+                return route.fulfill(path=str(out / rel), content_type=kinds.get(rel.rsplit(".", 1)[-1], "application/octet-stream"))
+            return route.fulfill(status=404)
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch()
+            page = browser.new_page(accept_downloads=True)
+            errors = []
+            page.on("pageerror", lambda e: errors.append(str(e)))
+            page.add_init_script(self.stub())
+            page.route("**/*", serve)
+            page.goto("https://ext.test/guide.html#" + json.dumps({"store": "booth", "isProduct": True, "name": "Cyber Jacket",
+                                                                  "creator": "Kitsu", "url": "https://kitsu.booth.pm/items/1"}))
+            page.click("#next")
+            # the keyboard reaches the pickers, and each opens one
+            page.focus("[data-go='1']")
+            for _ in range(10):
+                if page.evaluate("document.activeElement.id") == "chooseFolder":
+                    break
+                page.keyboard.press("Tab")
+            self.assertEqual(page.evaluate("document.activeElement.id"), "chooseFolder")
+            with page.expect_file_chooser() as chooser:
+                page.keyboard.press("Enter")
+            self.assertTrue(chooser.value.is_multiple())
+            page.keyboard.press("Tab")
+            self.assertEqual(page.evaluate("document.activeElement.id"), "chooseZip")
+            # a Finder zip: its one folder, read only at its end
+            page.evaluate("""() => { window.__reads = []; const was = Blob.prototype.arrayBuffer;
+                Blob.prototype.arrayBuffer = function () { __reads.push(this.size); return was.call(this); }; }""")
+            page.set_input_files("#fZip", str(finder))
+            page.wait_for_selector("#filesList li")
+            self.assertEqual(page.locator("#filesList li").all_inner_texts(), ["Jacket.unitypackage", "preview.png"])
+            self.assertLess(max(page.evaluate("__reads")), 70000, "its end and its directory, never all of it")
+            page.click("#next")
+            page.fill("#fVersion", "1.0")
+            page.click("#next")
+            with page.expect_download() as got:
+                page.click("#save")
+            self.assertIn("Put it in the zip's “Cyber Jacket” folder", page.inner_text("#saveSaid"))
+            made = Path(got.value.path()).read_bytes()
+            with zipfile.ZipFile(finder, "a") as z:
+                z.writestr("Cyber Jacket/" + am.NAME, made)
+            self.assertEqual(am.find(finder)["files"], ["Jacket.unitypackage", "preview.png"], "Hoard reads it as it was listed")
+            # names Hoard would read otherwise; a zip that can't be read here
+            page.click("[data-go='1']")
+            page.set_input_files("#fZip", str(old_names))
+            page.wait_for_function("() => document.querySelector('#filesSaid').textContent")
+            self.assertIn("aren't saved as UTF-8", page.inner_text("#filesSaid"))
+            page.evaluate("() => { Blob.prototype.arrayBuffer = () => Promise.reject(new DOMException('gone', 'NotReadableError')); }")
+            page.set_input_files("#fZip", str(finder))
+            page.wait_for_function("() => /can't be read here/.test(document.querySelector('#filesSaid').textContent)")
+            # a folder: without what Hoard's walk leaves out; the manifest goes at its top
+            page.set_input_files("#fFolder", str(folder))
+            page.wait_for_function("() => document.querySelectorAll('#filesList li').length === 2")
+            self.assertEqual(page.locator("#filesList li").all_inner_texts(), ["Fox.unitypackage", "Textures/fur.png"])
             self.assertEqual(errors, [])
             browser.close()
 

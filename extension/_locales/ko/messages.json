@@ -202,5 +202,16 @@
     "content": "$1"
    }
   }
+ },
+ "savedInZipFolder": {
+  "message": "다운로드에 저장했어요. zip의 ‘$FOLDER$’ 폴더 안, 목록의 파일들과 같은 곳에 넣고 다시 압축하세요.",
+  "placeholders": {
+   "folder": {
+    "content": "$1"
+   }
+  }
+ },
+ "zipNames": {
+  "message": "그 zip의 파일 이름이 UTF-8로 저장되지 않아서 Hoard에서는 다른 이름으로 읽혀요. 이름을 UTF-8로 저장하는 도구(7-Zip이나 Mac의 Finder)로 다시 압축하거나, 대신 폴더를 고르세요."
  }
 }

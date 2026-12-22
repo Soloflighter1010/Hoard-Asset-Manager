@@ -33,6 +33,8 @@ creator's own description of their asset: nothing in it comes from a store, a bu
 - In a zip, at its top, or at the top of the zip's one folder (`jacket.zip` holding `Cyberpunk Jacket/...`). What
   a system adds to a zip it makes (macOS Finder's `__MACOSX/` and `.DS_Store`, Windows's `Thumbs.db`) is never counted
   as the asset's.
+- A zip's file names are best saved as UTF-8 (7-Zip and macOS Finder do): names saved in another encoding, as some
+  older tools write Japanese names, are read as zips' old encoding (cp437), so a manifest can't name them.
 - Every path in it is from that same place.
 
 ## Fields
