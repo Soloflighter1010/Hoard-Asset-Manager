@@ -664,6 +664,39 @@ class RealJobs(IsolatedTestCase):
                 time.sleep(0.05)
         return self.jobs.history[-1], bool(tried)
 
+    def test_a_store_whose_check_wont_let_hoard_in_says_to_sign_in(self):
+        """A support report: Payhip's row said "Couldn't read the library: wait_for_timeout: Target page, context or
+        browser has been closed". Its check's window closed: sign in again (a window nothing drives), and Hoard reads it
+        straight after; its window closed while reading: refresh again, leaving it open."""
+        import contextlib
+        import types
+        from unittest import mock
+        from hoard import browser
+
+        def check_closed(ctx, cfg, say):
+            raise browser.CheckWindowClosed("its window was closed before the check let Hoard in")
+
+        def window_closed(ctx, cfg, say):
+            raise type("TargetClosedError", (Exception,), {})("wait_for_timeout: Target page, context or browser has been closed")
+        window = types.SimpleNamespace(close=lambda: None, pages=[])
+        self.cfg.setdefault("payhip", {})["shops"] = ["https://payhip.com/Shop"]
+        for fetch, words in ((check_closed, "Choose Sign in on its row in Stores"),
+                             (window_closed, "Payhip's window was closed before Hoard finished reading it")):
+            with self.subTest(words), mock.patch.object(jobs, "reachable", lambda store: True), \
+                    mock.patch.object(jobs, "cache_images", return_value=0), \
+                    mock.patch.object(library, "store_tags_from_pages", return_value=0), \
+                    mock.patch.object(jobs, "_playwright", lambda: (lambda: contextlib.nullcontext(None))), \
+                    mock.patch.object(jobs, "launch", lambda *a, **k: window), \
+                    mock.patch.dict(jobs.FETCHERS, {"payhip": fetch}):
+                self.assertEqual(self.jobs.start("refresh", ["payhip"]), "started")
+                for _ in range(200):
+                    if not self.jobs.state["running"]:
+                        break
+                    time.sleep(0.05)
+                said = self.jobs.lib.data["stores"]["payhip"]["error"]
+                self.assertIn(words, said)
+                self.assertNotIn("Target page", said)
+
     def test_a_sync_that_read_no_store_failed(self):
         """A Sync where every store failed said Done, in green. Now it fails, says which stores, and doesn't try to
         download from them."""
@@ -1747,6 +1780,89 @@ class PayhipBotCheck(IsolatedTestCase):
                 browser.goto_past_check(Page(), "https://payhip.com/Shop/b-account", 0)
         finally:
             browser.goto, browser.still_checking = saved
+
+
+    def test_a_window_closed_on_the_check_says_so(self):
+        """A support report: Payhip's Cloudflare check showed, its window was closed while Hoard waited for it, and
+        Payhip's row said only "Couldn't read the library: wait_for_timeout: Target page, context or browser has been
+        closed". Now it's a check that didn't let Hoard in, and the row says what to do."""
+        from unittest import mock
+        from hoard import browser, jobs
+        from hoard.stores import health
+
+        class TargetClosedError(Exception):
+            pass
+
+        class Page:
+            url, closed = "https://payhip.com/Shop/b-account", False
+
+            def wait_for_timeout(self, ms):
+                Page.closed = True
+                raise TargetClosedError("Page.wait_for_timeout: Target page, context or browser has been closed")
+
+            def is_closed(self):
+                return Page.closed
+
+        def goto(page, url):
+            raise browser.Blocked("bot check")
+        with mock.patch.object(browser, "goto", goto), mock.patch.object(browser, "still_checking", lambda page: True):
+            with self.assertRaises(browser.CheckWindowClosed) as said:
+                browser.goto_past_check(Page(), "https://payhip.com/Shop/b-account", 30)
+        self.assertEqual(health.classify(said.exception), "blocked")
+        message = jobs.blocked_message("payhip", "Payhip", said.exception)
+        for words in ("its window was closed before the check let Hoard in", "Choose Sign in on its row in Stores",
+                      "Hoard reads Payhip straight away", "Browser for store sign-ins", "choose Import pages here"):
+            self.assertIn(words, message)
+        self.assertIn("Import saved pages in Wishlists", jobs.blocked_message("payhip", "Payhip", said.exception, wishlists=True))
+        # refused for now, with no check to pass (busy, or down): no sign-in to do, only later
+        busy = jobs.blocked_message("booth", "Booth", browser.Blocked("booth.pm answered HTTP 503", check=False))
+        self.assertIn("Booth refused Hoard's browser for now (booth.pm answered HTTP 503). Try again later.", busy)
+        self.assertNotIn("Sign in", busy)
+        self.assertNotIn("Sign in", jobs.blocked_message("gumroad", "Gumroad", browser.Blocked("x", check=False)))
+        self.assertEqual(health.classify(TargetClosedError("closed")), "closed", "a closed window isn't the page's layout")
+
+
+    def test_a_check_or_only_refused(self):
+        """A store's answer of HTTP 503 or 429 with no check on its page is the store refusing for now (busy, or down),
+        not a check to pass: its row says try again later, not sign in."""
+        from hoard import browser
+
+        def page_of(status, title, challenge=0):
+            """A stand-in for a browser page that answered status, with that title, and a challenge on it or not."""
+            class Response:
+                pass
+            r = Response()
+            r.status = status
+
+            class Locator:
+                def count(self):
+                    return challenge
+
+            class Page:
+                main_frame = None
+
+                def on(self, *a):
+                    pass
+
+                def remove_listener(self, *a):
+                    pass
+
+                def goto(self, url, **k):
+                    return r
+
+                def title(self):
+                    return title
+
+                def locator(self, selector):
+                    return Locator()
+            return Page()
+        for status, title, challenge, check in ((503, "Booth", 0, False), (429, "Gumroad", 0, False),
+                                                (403, "Attention Required! | Cloudflare", 0, True),
+                                                (403, "Payhip", 1, True), (200, "Just a moment...", 0, True)):
+            with self.subTest(status=status, title=title):
+                with self.assertRaises(browser.Blocked) as said:
+                    browser.goto(page_of(status, title, challenge), "https://booth.pm/en/items/1")
+                self.assertEqual(said.exception.check, check)
 
 
 class ComingFrom1x(IsolatedTestCase):

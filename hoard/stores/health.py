@@ -17,6 +17,7 @@ PROBLEMS = {
     "layout": "The store page could not be read.",
     "empty": "The store returned no items, so the previous library was kept.",
     "partial": "Some products couldn't be read or downloaded.",
+    "closed": "Its window was closed before Hoard finished.",
 }
 OPERATIONS = ("library", "wishlists", "list_files", "download_file", "check_updates")
 # The end of a store problem's prefilled issue (issue #542: a report with only "layout" in it couldn't be acted on).
@@ -37,6 +38,8 @@ def classify(error: Exception) -> str:
         return "signin"
     if isinstance(error, Blocked):
         return "blocked"
+    if type(error).__name__ == "TargetClosedError":   # (its window was closed, or the browser went: not the page's layout)
+        return "closed"
     return "network" if is_network_error(error) else "layout"
 
 
