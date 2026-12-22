@@ -50,12 +50,15 @@ def why(store) -> str:
     return RETIRED.get(str(store or "").lower(), "")
 
 
-# What each task asks of a store, as the capability policy names it (capability_policy.py): a task is refused for a
-# store whose capability is switched off
-TASK_CAPABILITIES = {"refresh": "inventory_sync", "quick-refresh": "inventory_sync", "sync": "downloads",
-                     "download": "downloads", "check-updates": "downloads", "list-files": "downloads",
-                     "login": "authentication", "wishlists": "wishlist_sync", "quick-wishlist": "wishlist_sync",
-                     "links": "metadata_fetch", "routine": "inventory_sync"}
+# What each task asks of a store, as the capability policy names it (capability_policy.py). A task of several steps
+# names each step's: it starts for a store while any of them is on, and each step checks its own as it comes (a Sync
+# reads the library, then downloads; the routine check reads it, then checks for updates), so a step that's off is
+# left out, saying why, rather than failing.
+TASK_CAPABILITIES = {"refresh": ("inventory_sync",), "quick-refresh": ("inventory_sync",),
+                     "sync": ("inventory_sync", "downloads"), "download": ("downloads",), "check-updates": ("downloads",),
+                     "list-files": ("downloads",), "login": ("authentication",), "wishlists": ("wishlist_sync",),
+                     "quick-wishlist": ("wishlist_sync",), "links": ("metadata_fetch",),
+                     "routine": ("inventory_sync", "downloads")}
 
 
 def why_not(store, capability=None) -> str:
@@ -75,10 +78,16 @@ def allowed(store, capability=None) -> bool:
     return not why_not(store, capability)
 
 
+def task_why_not(task: str, store) -> str:
+    """Why a task may not start for a store now, or "" when it may: one of its steps' capabilities is on
+    (TASK_CAPABILITIES; a task that names none needs only the store to be online)."""
+    reasons = [why_not(store, c) for c in TASK_CAPABILITIES.get(task) or (None,)]
+    return "" if any(not r for r in reasons) else reasons[0]
+
+
 def stores_for(task: str, stores) -> list:
-    """The stores of a list a task may reach now: online ones, and those whose capability for the task is on."""
-    capability = TASK_CAPABILITIES.get(task)
-    return [s for s in stores or [] if s == "all" or allowed(s, capability)]
+    """The stores of a list a task may reach now: online ones, where one of its steps' capabilities is on."""
+    return [s for s in stores or [] if s == "all" or not task_why_not(task, s)]
 
 
 def store_of_url(url) -> str:
@@ -89,9 +98,9 @@ def store_of_url(url) -> str:
         return ""
     if not host:
         return ""
-    from ..safety import STORE_LINK_SITES
+    from ..safety import store_sites   # (and a store's sites you added: a Payhip shop on its own domain)
     from ..sets import STORE_IMAGE_HOSTS
-    for store, sites in STORE_LINK_SITES.items():
+    for store, sites in store_sites().items():
         if any(host == s or host.endswith("." + s) for s in (*sites, *STORE_IMAGE_HOSTS.get(store, ()))):
             return store
     return retired_host(host)

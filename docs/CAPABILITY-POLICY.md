@@ -79,12 +79,21 @@ One that fails is ignored. The one already in force stays until it expires.
   official key, so they neither fetch a policy nor obey one, and `stores/policy.py`'s compiled rules are all there
   is.
 - **When it's fetched:** as Hoard starts, every 6 hours while it runs, and before a store task if the last fetch
-  was longer ago than that. Between fetches, the last valid policy stays in force until it expires.
+  was longer ago than that, from the app or the command line (`hoard login`, `refresh` and `sync`). Between fetches,
+  the last valid policy stays in force until it expires, and one that can't be saved (a full disk) stays in force
+  until Hoard closes.
+- **When the website doesn't answer:** a store task doesn't wait on it again for 15 minutes; the policy in force
+  stays. Where the only way out is a proxy, it's fetched through this computer's proxy, from the same https
+  address, never redirected: it's trusted for its signature alone.
 - **With no valid policy:** none ever fetched, or the last one expired. Hoard then does no store task and says
   why. Everything local works as ever.
+- **A task of several steps** (a Sync reads the library, then downloads; the routine check reads it, then checks
+  for updates) starts while any of its steps is allowed, and leaves out a step that isn't, saying why, without
+  calling the task a failure. A read the policy doesn't allow opens no browser for the store.
 - **One guard for everything:** every store operation passes `stores/policy.why_not(store, capability)`: the
   adapters (sign-in, reading, wishlists, downloads, checks), the tasks (in their own thread, as they start, so
-  queued and scheduled ones too), product pages and store pictures. The compiled rules come first: a store this
+  queued and scheduled ones too), product pages and store pictures (a download's too, and a store's own sites you
+  added, such as a Payhip shop's). The compiled rules come first: a store this
   build doesn't reach stays out of reach, whatever a policy says.
 - **The longest a restriction takes to arrive** is 6 hours for a copy that can reach the website. A copy that can't
   keeps its last policy for at most 7 days, then reaches no store.

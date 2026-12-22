@@ -112,7 +112,9 @@ class Checking(IsolatedTestCase):
             self.check(other, other_sig, seen)   # (the same revision, other bytes)
 
 
-class Obeying(IsolatedTestCase):
+class Trusting(IsolatedTestCase):
+    """A build that trusts this file's test key, with no policy kept yet."""
+
     def setUp(self):
         super().setUp()
         import shutil
@@ -128,6 +130,8 @@ class Obeying(IsolatedTestCase):
         body, sig = made(**kw)
         cp._keep(body, sig, cp.check(body, sig, keys={KID: PUBLIC}), time.time())
 
+
+class Obeying(Trusting):
     def test_a_switched_off_capability_is_refused_where_every_operation_passes(self):
         self.keep(stores={"booth": {"downloads": False, "manual_management": True, "reason": "TEMPORARY"}})
         self.assertIn("paused this for Booth", cp.restriction("booth", "downloads"))
@@ -198,6 +202,131 @@ class Obeying(IsolatedTestCase):
         with mock.patch.object(safety, "fetch_public", lambda *a, **k: None):
             self.assertIn("didn't answer", cp.refresh(force=True))
         self.assertEqual(cp.current()["policy_revision"], 5, "the one in force stays, until it expires")
+
+
+class WhenThingsGoWrong(Trusting):
+    """What the review of this found: each a way a build with a trusted key could stop reaching stores, or reach
+    one it shouldn't."""
+
+    def test_the_command_line_fetches_it_before_a_store_command(self):
+        from hoard import cli
+        asked = []
+        with mock.patch.object(cp, "refresh", lambda *a, **k: asked.append("refresh") or "fresh"), \
+                mock.patch.object(cli, "cmd_refresh", lambda cfg, stores: asked.append(("cmd_refresh", stores))):
+            cli.main(["refresh", "--store", "booth"])
+        self.assertEqual(asked, ["refresh", ("cmd_refresh", ["booth"])], "fetched first, as the app does")
+
+    def test_a_stores_own_sites_are_its_too(self):
+        self.keep(stores={"payhip": {"metadata_fetch": False}})
+        with mock.patch.dict(safety._EXTRA_SITES, {"payhip": ["shop.example.com"]}):
+            self.assertEqual(policy.store_of_url("https://shop.example.com/b/AbC12"), "payhip")
+            with mock.patch.object(safety, "fetch_public", lambda *a, **k: self.fail("fetched")):
+                self.assertIsNone(wishlists.read_store_page("https://shop.example.com/b/AbC12", ("shop.example.com",)))
+
+    def test_a_task_of_several_steps_leaves_out_only_the_step_thats_off(self):
+        self.keep(stores={"booth": {"downloads": False}})
+        self.assertEqual(policy.stores_for("routine", ["booth"]), ["booth"], "its library is still read")
+        self.assertEqual(policy.stores_for("sync", ["booth"]), ["booth"])
+        self.assertEqual(policy.stores_for("download", ["booth"]), [])
+        runner = jobs.Jobs(config.load_config(), library.Library(Path(tempfile.mkdtemp()) / "library.json"))
+        checked = []
+        with mock.patch.object(runner, "_refresh", lambda *a, **k: []), mock.patch.object(runner, "_verify", lambda *a, **k: ""), \
+                mock.patch.object(runner, "_download", lambda stores, *a, **k: checked.append(stores)):
+            runner._routine(["booth", "gumroad"])
+            runner._sync(["booth", "gumroad"])
+        self.assertEqual(checked, [["gumroad"], ["gumroad"]], "Booth's updates aren't checked, nor its files downloaded")
+        self.assertFalse(runner.state.get("error"), "and that's no failure")
+        cp.forget()
+        self.keep(revision=3, stores={"booth": {"downloads": False, "inventory_sync": False}})
+        self.assertEqual(policy.stores_for("routine", ["booth"]), [])
+        self.assertIn("Booth", policy.task_why_not("routine", "booth"))
+
+    def test_a_read_it_refuses_opens_no_browser_and_is_no_page_fault(self):
+        self.keep(stores={"booth": {"inventory_sync": False, "reason": "TEMPORARY"}})
+        runner = jobs.Jobs(config.load_config(), library.Library(Path(tempfile.mkdtemp()) / "library.json"))
+        with mock.patch.object(jobs, "reachable", lambda *a, **k: True), \
+                mock.patch.object(jobs, "_playwright", lambda: self.fail("a browser was started")), \
+                mock.patch.object(runner, "_keep_store_page", lambda *a, **k: self.fail("its page was kept as a fault")):
+            self.assertEqual(runner._refresh(["booth"]), ["booth"])
+        self.assertIn("paused this for Booth", runner.lib.data["stores"]["booth"]["error"])
+        self.assertIn("paused this for Booth", runner.state["error"])
+
+    def test_one_it_cant_save_is_in_force_all_the_same(self):
+        body, sig = made(revision=7, stores={"booth": {"downloads": False}})
+        with mock.patch.object(safety, "fetch_public", lambda url, *a, **k: ((sig if url.endswith(".sig") else body), "")), \
+                mock.patch.object(safety, "write_file_safely", mock.Mock(side_effect=OSError(28, "No space left on device"))), \
+                mock.patch("sys.stdout", new_callable=io.StringIO):
+            self.assertEqual(cp.refresh(), "updated")
+        self.assertEqual(cp.current()["policy_revision"], 7)
+        self.assertIn("Booth", cp.restriction("booth", "downloads"))
+        self.assertEqual(cp.restriction("gumroad", "downloads"), "")
+
+    def test_one_on_disk_that_doesnt_check_out_isnt_checked_again_until_it_changes(self):
+        folder = cp._folder()
+        folder.mkdir(parents=True, exist_ok=True)
+        body, sig = made(issued=NOW - 4 * 86400, expires=NOW - 3600)   # (expired an hour ago)
+        (folder / "policy.json").write_bytes(body)
+        (folder / "policy.json.sig").write_bytes(sig)
+        cp.forget()
+        verified = []
+        real = ed25519.verify
+        with mock.patch.object(ed25519, "verify", lambda *a: verified.append(1) or real(*a)):
+            for _ in range(5):
+                self.assertEqual(cp.restriction("booth", "inventory_sync"), cp.NO_POLICY)
+            self.assertEqual(len(verified), 1, "its signature is checked once")
+            good, good_sig = made(revision=3)
+            (folder / "policy.json").write_bytes(good)
+            (folder / "policy.json.sig").write_bytes(good_sig)
+            self.assertEqual(cp.restriction("booth", "inventory_sync"), "", "read afresh once it changes")
+
+    def test_no_answer_isnt_waited_on_again_at_once(self):
+        asked = []
+        with mock.patch.object(cp, "_fetch", lambda url, n: asked.append(url)):
+            self.assertIn("didn't answer", cp.refresh(now=NOW))
+            self.assertIn("a few minutes ago", cp.refresh(now=NOW + 60), "a task doesn't wait again")
+            self.assertIn("didn't answer", cp.refresh(now=NOW + cp.RETRY + 1))
+            cp.refresh(force=True, now=NOW + cp.RETRY + 2)
+        self.assertEqual(asked, [cp.URL] * 3)
+
+    def test_through_the_computers_proxy_when_theres_no_way_straight_there(self):
+        import urllib.request
+        body, sig = made(revision=9)
+        opened = []
+
+        class Answer(io.BytesIO):
+            status = 200
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *a):
+                return False
+
+        def open_(opener, req, timeout=None):
+            opened.append((req.full_url, [type(h).__name__ for h in opener.handlers], req.headers))
+            return Answer(sig if req.full_url.endswith(".sig") else body)
+        with mock.patch.object(safety, "fetch_public", lambda *a, **k: None), \
+                mock.patch.object(urllib.request, "getproxies", lambda: {"https": "http://proxy.example:3128", "ftp": "x"}), \
+                mock.patch.object(urllib.request, "proxy_bypass", lambda host: False), \
+                mock.patch.object(urllib.request.OpenerDirector, "open", open_):
+            self.assertEqual(cp.refresh(), "updated")
+        self.assertEqual([o[0] for o in opened], [cp.URL, cp.SIG_URL])
+        for _, handlers, headers in opened:
+            self.assertIn("ProxyHandler", handlers)
+            self.assertNotIn("HTTPRedirectHandler", handlers, "the one address, never redirected")
+            self.assertEqual(set(headers), {"Accept", "Cache-control"}, "nothing about you")
+        with mock.patch.object(safety, "fetch_public", lambda *a, **k: None), \
+                mock.patch.object(urllib.request, "getproxies", lambda: {}):
+            self.assertIsNone(cp._fetch(cp.URL, cp.MAX_POLICY), "no proxy: no answer")
+
+    def test_a_downloads_picture_as_it_allows(self):
+        from hoard import downloader
+        self.keep(stores={"gumroad": {"metadata_fetch": False}})
+        folder = Path(tempfile.mkdtemp())
+        with mock.patch.object(downloader, "fetch_public", lambda *a, **k: self.fail("fetched")), \
+                mock.patch.object(downloader, "log", lambda *a: None):
+            downloader.save_thumbnail("https://public-files.gumroad.com/a.png", folder)
+        self.assertEqual(list(folder.iterdir()), [])
 
 
 class FromSource(IsolatedTestCase):

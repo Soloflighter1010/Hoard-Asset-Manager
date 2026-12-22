@@ -37,6 +37,7 @@ URL = f"https://{HOST}/api/policy.json"
 SIG_URL = URL + ".sig"
 SCHEMA = "capability-policy-v1.schema.json"
 REFRESH = 6 * 3600          # seconds: how often a running Hoard fetches it again
+RETRY = 15 * 60             # seconds after a fetch that got no answer before a task tries again (each waits on it)
 MAX_VALIDITY = 7 * 86400    # seconds: the longest a policy may say it's valid for (bounds how long a lost one lasts)
 SKEW = 10 * 60              # seconds a computer's clock may be ahead of the website's
 MAX_POLICY = 64 * 1024      # bytes: a policy is a few hundred
@@ -62,6 +63,8 @@ TOO_OLD = "This version of Hoard no longer reaches stores. Update to {version} o
 
 _lock = threading.RLock()
 _cache: dict = {}   # the policy in force: {"policy", "bytes", "checked_at"}, once read from disk or fetched
+_refused: dict = {}   # the files on disk that didn't check out ({"stamp"}): not checked again until they change
+_tried: dict = {}     # when a fetch last got no answer ({"at"}): not tried again by a task within RETRY
 
 
 class PolicyRefused(ValueError):
@@ -185,15 +188,20 @@ def _seen() -> dict:
 
 
 def _keep(policy_bytes: bytes, sig_bytes: bytes, policy: dict, now: float) -> None:
-    """Keep a policy that checked out as the one in force, and note it as seen."""
+    """Keep a policy that checked out as the one in force, and note it as seen. One that can't be saved (a full or
+    locked disk) is in force all the same while Hoard runs, and fetched again as it next starts."""
     from .safety import write_file_safely
-    folder = _folder()
-    folder.mkdir(parents=True, exist_ok=True)
-    write_file_safely(folder / "policy.json", policy_bytes)
-    write_file_safely(folder / "policy.json.sig", sig_bytes)
-    write_file_safely(folder / "state.json", json.dumps({"revision": policy["policy_revision"], "checked_at": now,
-                                                         "sha256": hashlib.sha256(policy_bytes).hexdigest()}))
     _cache.update(policy=policy, bytes=policy_bytes, checked_at=now)
+    _refused.clear()
+    try:
+        folder = _folder()
+        folder.mkdir(parents=True, exist_ok=True)
+        write_file_safely(folder / "policy.json", policy_bytes)
+        write_file_safely(folder / "policy.json.sig", sig_bytes)
+        write_file_safely(folder / "state.json", json.dumps({"revision": policy["policy_revision"], "checked_at": now,
+                                                             "sha256": hashlib.sha256(policy_bytes).hexdigest()}))
+    except OSError as e:
+        print(f"Hoard couldn't save its store policy ({type(e).__name__}): it's in force until Hoard closes.", flush=True)
 
 
 def current(now: float | None = None) -> dict | None:
@@ -202,12 +210,21 @@ def current(now: float | None = None) -> dict | None:
     now = time.time() if now is None else now
     with _lock:
         if not _cache:
-            folder, seen = _folder(), _seen()
+            folder = _folder()
+            try:   # (files that didn't check out aren't checked again, signature and all, until they change)
+                stamp = tuple((p.stat().st_mtime_ns, p.stat().st_size) for p in (folder / "policy.json",
+                                                                                folder / "policy.json.sig"))
+            except OSError:
+                return None
+            if _refused.get("stamp") == stamp:
+                return None
+            seen = _seen()
             try:
                 raw, sig = (folder / "policy.json").read_bytes(), (folder / "policy.json.sig").read_bytes()
                 policy = check(raw, sig, now, seen)
                 _cache.update(policy=policy, bytes=raw, checked_at=seen.get("checked_at", 0))
             except (OSError, PolicyRefused):
+                _refused["stamp"] = stamp
                 return None
         policy = _cache.get("policy")
         return policy if policy and _when(policy["expires_at"]) > now else None
@@ -217,28 +234,56 @@ def refresh(force: bool = False, now: float | None = None) -> str:
     """Fetch the policy again when it's due (or force): "off" (this build doesn't obey one), "fresh" (fetched under
     REFRESH ago), "updated" (a newer one is in force), "same", or "kept: <why>" when none was fetched or it didn't
     check out (the one in force stays, until it expires). Only from HOST, with nothing but a plain request."""
-    from .safety import fetch_public
     if not enforced():
         return "off"
     now = time.time() if now is None else now
     with _lock:
         if not force and current(now) is not None and now - _cache.get("checked_at", 0) < REFRESH:
             return "fresh"
+        if not force and now - _tried.get("at", -RETRY) < RETRY:   # (no answer a moment ago: no task waits again)
+            return "kept: Hoard's website didn't answer a few minutes ago"
     # (fetched without holding the lock: a page asking what's allowed never waits on the network)
-    headers = {"Accept": "application/json", "Cache-Control": "no-cache"}
-    got = fetch_public(URL, headers, MAX_POLICY, timeout=15, hosts=(HOST,))
-    sig = fetch_public(SIG_URL, headers, MAX_SIGNATURE, timeout=15, hosts=(HOST,)) if got else None
+    got = _fetch(URL, MAX_POLICY)
+    sig = _fetch(SIG_URL, MAX_SIGNATURE) if got else None
     if not got or not sig:
+        _tried["at"] = now
         return "kept: Hoard's website didn't answer"
+    _tried.clear()
     with _lock:
         seen = _seen()
         try:
-            policy = check(got[0], sig[0], now, seen)
+            policy = check(got, sig, now, seen)
         except PolicyRefused as e:
             return f"kept: {e}"
         same = policy["policy_revision"] == seen.get("revision")
-        _keep(got[0], sig[0], policy, now)
+        _keep(got, sig, policy, now)
         return "same" if same else "updated"
+
+
+def _fetch(url: str, max_bytes: int) -> bytes | None:
+    """One of the policy's two files, from HOST only, with nothing but a plain request: straight there (safety's
+    public connection), else through this computer's proxy where there is one (on a network that only lets a proxy
+    out, as the store browser goes). Through a proxy it's the same https address, never redirected, and the policy
+    is trusted for its signature alone, wherever it came from."""
+    import urllib.request
+    from .safety import fetch_public, tls_context
+    headers = {"Accept": "application/json", "Cache-Control": "no-cache"}
+    got = fetch_public(url, headers, max_bytes, timeout=15, hosts=(HOST,))
+    if got:
+        return got[0]
+    proxies = {k: v for k, v in urllib.request.getproxies().items() if k == "https"}
+    if not proxies or urllib.request.proxy_bypass(HOST):
+        return None
+    opener = urllib.request.OpenerDirector()   # (https and the proxy only: no redirects, no file:, no other scheme)
+    for handler in (urllib.request.ProxyHandler(proxies), urllib.request.HTTPSHandler(context=tls_context()),
+                    urllib.request.HTTPErrorProcessor(), urllib.request.HTTPDefaultErrorHandler()):
+        opener.add_handler(handler)
+    try:
+        with opener.open(urllib.request.Request(url, headers=headers), timeout=15) as r:
+            data = r.read(max_bytes + 1)
+            return data if r.status == 200 and len(data) <= max_bytes else None
+    except Exception:   # (refused, cut off, or not the proxy's to reach: no answer)
+        return None
 
 
 def restriction(store: str, capability: str, now: float | None = None) -> str:
@@ -280,3 +325,5 @@ def forget() -> None:
     """Forget the policy held in memory (tests; the one on disk is read again when next asked)."""
     with _lock:
         _cache.clear()
+        _refused.clear()
+        _tried.clear()
