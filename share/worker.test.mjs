@@ -145,3 +145,35 @@ test("ids are 10 letters and digits, every one as likely", async () => {
   assert.ok(seen.size > 55, "all 62 in use");
   assert.ok(Math.max(...seen.values()) < 3000 / 62 * 2, "none much more likely");
 });
+
+test("a theme's short link: made from the theme builder's page only, read by it, kept a year, never changed", async () => {
+  const env = { SETS: fakeKV() }, data = locked(300), page = { Origin: "https://hoard.furryup.link" };
+  const made = await json(await call(env, "POST", "/v1/themes", { body: { data }, headers: page }));
+  assert.equal(made.status, 201);
+  assert.match(made.id, /^[0-9A-Za-z]{10}$/);
+  assert.equal(made.token, undefined, "nothing to change it with: a changed theme is a new link");
+  assert.equal(made.headers.get("Access-Control-Allow-Origin"), "https://hoard.furryup.link", "the page reads its answer");
+  const year = Math.floor(Date.now() / 1000) + 365 * 24 * 60 * 60;
+  assert.ok(Math.abs(made.expires - year) < 5, "kept a year");
+  const got = await json(await call(env, "GET", `/v1/themes/${made.id}`, { headers: page }));
+  assert.deepEqual([got.status, got.data, got.expires], [200, data, made.expires]);
+  assert.equal((await call(env, "GET", `/v1/sets/${made.id}`)).status, 404, "a theme isn't a set");
+  for (const [origin, why] of [[undefined, "no page"], ["https://example.com", "another site's page"]]) {
+    const r = await call(env, "POST", "/v1/themes", { body: { data }, headers: origin ? { Origin: origin } : {} });
+    assert.equal(r.status, 403, why);
+  }
+  for (const method of ["PUT", "DELETE"]) assert.equal((await call(env, method, `/v1/themes/${made.id}`, { headers: page })).status, 405);
+  assert.equal((await call(env, "POST", "/v1/themes", { body: { data: locked(9000) }, headers: page })).status, 413);
+  assert.equal((await call(env, "POST", "/v1/themes", { body: { data: locked(10) }, headers: page })).status, 400);
+  assert.equal((await call(env, "GET", "/v1/themes/nope")).status, 404);
+  const pre = await call(env, "OPTIONS", "/v1/themes", { headers: { ...page, "Access-Control-Request-Method": "POST" } });
+  assert.deepEqual([pre.status, pre.headers.get("Access-Control-Allow-Methods"), pre.headers.get("Access-Control-Allow-Headers")],
+                   [204, "GET, POST", "Content-Type"]);
+});
+
+test("a theme's short links are limited as a set's are", async () => {
+  const env = { SETS: fakeKV(), WRITES: fakeLimit(2) }, page = { Origin: "https://hoard.furryup.link" };
+  const tries = [];
+  for (let n = 0; n < 3; n++) tries.push((await call(env, "POST", "/v1/themes", { body: { data: locked(100) }, headers: page })).status);
+  assert.deepEqual(tries, [201, 201, 429]);
+});

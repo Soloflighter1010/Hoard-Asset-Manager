@@ -5,7 +5,7 @@
 // shown from a theme (its name, a file's words) is set as text, never as markup.
 (function () {
   "use strict";
-  const C = window.HoardThemeCore, R = C.rules;
+  const C = window.HoardThemeCore, R = C.rules, L = window.HoardThemeLink;
   const $ = s => document.querySelector(s);   // one element of the page
   const DRAFT = "hoard-theme-builder";
 
@@ -366,11 +366,19 @@
     });
     $("#tbSave").addEventListener("click", save);
     $("#tbCopy").addEventListener("click", () => { const t = fileOrSay(); if (t) copy(t, "Copied the theme file's text."); });
-    $("#tbLink").addEventListener("click", () => {
+    let short = null;   // [a theme's link code, its short link's part], so asking again for the same theme gives the same link
+    $("#tbLink").addEventListener("click", async () => {   // a short link (theme-link.js), else the long one with the theme in it
       if (!fileOrSay()) return;
-      const url = location.href.split("#")[0] + "#theme=" + C.toLink(theme);
+      const code = C.toLink(theme), page = location.href.split("#")[0];
+      let url = page + "#theme=" + code, said = "Hoard's share server couldn't keep it, so this link holds the whole theme. It works just the same.";
+      say("Making a short link...");
+      try {
+        if (!short || short[0] !== code) short = [code, await L.make(code)];
+        url = page + "#t=" + short[1];
+        said = "Copied a short link to your theme: whoever opens it in the next year sees it here, and can save it. Hoard's share server keeps it locked, so only the link opens it.";
+      } catch (e) { /* (the long link, then) */ }
       history.replaceState(null, "", url);
-      copy(url, "Copied a link to your theme: whoever opens it sees it here, and can save it.");
+      copy(url, said);
     });
     $("#tbOpen").addEventListener("click", () => $("#tbFile").click());
     $("#tbFile").addEventListener("change", e => { openFile(e.target.files[0]); e.target.value = ""; });
@@ -382,6 +390,7 @@
 
   // ---- the first theme: a link's, else what you were making, else one made from Hoard's own
   function first() {
+    if (/^#t=/.test(location.hash)) return [null, ""];   // (a short link's: opened once the page is up, from the share server)
     const m = /^#theme=([A-Za-z0-9_-]+)$/.exec(location.hash);
     if (m) {
       try { return [C.fromLink(m[1]), "Opened the theme in this link."]; }
@@ -404,4 +413,15 @@
   render(true);
   if (said) say(said);
   $("#builder").hidden = false;
+  if (/^#t=/.test(location.hash)) {   // a short link's theme, from Hoard's share server (theme-link.js)
+    say("Opening the theme in this link...");
+    L.open(location.hash.slice(3)).then(got => {
+      let t = null;
+      try { t = got.code ? C.fromLink(got.code) : null; } catch (e) { /* (said below) */ }
+      if (!t) { say(got.why || "That link doesn't hold a theme, so here's Hoard's own to start from.", true); return; }
+      theme = t;
+      render(true);
+      say("Opened the theme in this link.");
+    });
+  }
 })();

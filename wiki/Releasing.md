@@ -211,7 +211,8 @@ Actions**. Pages only deploys from `main`, so a listing build started by a relea
 `share/worker.mjs`, with `npx wrangler deploy` from that folder, as [share/README.md](https://github.com/Soloflighter1010/Hoard-Asset-Manager/blob/main/share/README.md)
 says. It runs on Cloudflare, so nothing has to stay running on your computer. Deploy it before releasing a version
 of Hoard that needs a change to it: a Hoard that can't reach it says so, and can't share a set until it can (from
-5.0, a set is shared only by a short link).
+5.0, a set is shared only by a short link). The theme builder's short links (6.0) need it too: until it's deployed,
+**Copy a link to it** copies the long link, with the whole theme in it, which still works.
 
 ## The website
 
