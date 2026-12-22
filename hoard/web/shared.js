@@ -6714,7 +6714,10 @@ async function addByLinks(s, given = "") {
   for (; read < links.length && !stopped; read += LINKS_A_TURN) {
     card.stage(tr("Reading the products' pages, at each store's own pace..."), read, links.length);
     const r = await apiPost("/api/sets", { action: "add-links", id: s.id, links: links.slice(read, read + LINKS_A_TURN), later: true });
-    if (!r.ok) { failed.push(...links.slice(read, read + LINKS_A_TURN).map(link => ({ link, error: r.data.error || "That set couldn't be changed." }))); break; }
+    if (!r.ok) {   // (the wishlist gone meanwhile, say: none of the rest is added either)
+      failed.push(...links.slice(read).map(link => ({ link, error: r.data.error || "That set couldn't be changed." })));
+      break;
+    }
     for (const x of r.data.links || []) (x.added ? added : x.refused ? refused : failed).push(x);
   }
   read = Math.min(read, links.length);

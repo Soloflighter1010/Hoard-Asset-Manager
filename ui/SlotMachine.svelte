@@ -235,8 +235,8 @@
     .sm-body { --cell: clamp(78px, min(calc((100cqi - 34px - var(--reels) * 6px) / var(--reels) * .82),
                                        calc((var(--vh, 100vh) - 440px) / 1.5)), 200px); }
     .sm-cab p.sm-led { font-size: clamp(13px, 1.7cqi, 17px); }
-    .sm-plate { font-size: clamp(12px, calc(var(--cell) * .13), 15px); }
-    .sm-plate small { font-size: clamp(11px, calc(var(--cell) * .115), 13px); }
+    .sm-body .sm-plate { font-size: clamp(12px, calc(var(--cell) * .13), 15px); }   /* (over .sm-plate's own, below) */
+    .sm-body .sm-plate small { font-size: clamp(11px, calc(var(--cell) * .115), 13px); }
   }
   .sm-reels { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(var(--reels), minmax(0, 1fr)); gap: 6px;
     padding: 8px; border-radius: 12px; background: var(--cave); box-shadow: inset 0 0 0 1px var(--seam), inset 0 3px 10px rgb(0 0 0 / .4); }
