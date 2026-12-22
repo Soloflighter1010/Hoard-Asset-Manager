@@ -233,7 +233,7 @@ def get_api_library(self, path, body, query):
                        "store_sites": app.store_sites(), "version": app.__version__,
                        "enabled": {s: bool(srv.cfg[s].get("enabled", True)) for s in app.STORES},
                        "retired": dict(app.RETIRED),   # (stores Hoard no longer reaches, and why: stores/policy.py)
-                       "setup_done": bool(srv.cfg.get("setup_done")), "can_quit": srv.quit_app is not None, "can_background": srv.hide_window is not None, "can_notify": srv.can_notify, "can_pick": srv.pick_path is not None,
+                       "setup_done": bool(srv.cfg.get("setup_done")), "can_quit": srv.quit_app is not None, "close_to_taskbar": bool(srv.cfg.get("close_to_taskbar", True)), "can_background": srv.hide_window is not None, "can_notify": srv.can_notify, "can_pick": srv.pick_path is not None,
                        "display": app.display_settings(srv.cfg), "ui": app.ui_settings(srv.cfg),
                        "ask_files": bool(srv.cfg.get("ask_files", True)),   # (issue #225)
                        "routine": app.routine_record()["found"]}, compress=True)

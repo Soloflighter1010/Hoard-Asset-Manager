@@ -17,14 +17,14 @@ function place() {
   return stack;
 }
 
-// Show a card: title, what it's for ("Importing a set"). Returns { stage(said, count, total), finish({said, more,
-// how, act}), close() }: Progress.svelte's.
-export function start({ title, tr }) {
+// Show a card: title, what it's for ("Importing a set"); stop, what its Stop button does, when it can be stopped part
+// way (none without). Returns { stage(said, count, total), finish({said, more, how, act}), close() }: Progress.svelte's.
+export function start({ title, tr, stop = null }) {
   const target = document.createElement('div');
   place().append(target);
   let card;
   const gone = () => { setTimeout(() => { unmount(card); target.remove(); }, 0); };
-  flushSync(() => { card = mount(Progress, { target, props: { title, tr, gone } }); });
+  flushSync(() => { card = mount(Progress, { target, props: { title, tr, gone, stop } }); });
   return {
     stage: (...a) => flushSync(() => card.stage(...a)),
     finish: (...a) => flushSync(() => card.finish(...a)),

@@ -922,6 +922,133 @@ class InHoard(IsolatedTestCase):
         self.assertTrue(wishlists.refused_page(cloudflare[0]))
         self.assertFalse(wishlists.refused_page(product[0]))
 
+    def test_a_long_list_of_links_at_each_stores_pace(self):
+        """Beta testers: a long list of Gumroad links pasted at once met Cloudflare's check. Each store's pages are
+        read at its own pace (Hoard's request delay apart, a second at least; another store's in between don't wait)."""
+        waits = []
+        with mock.patch.object(wishlists, "pause", lambda s: waits.append(round(s, 1))):
+            wishlists._LAST_READ.clear()
+            for link in ("https://kitsu.gumroad.com/l/a", "https://kitsu.gumroad.com/l/b", "https://booth.pm/en/items/1",
+                         "https://kitsu.gumroad.com/l/c", "not a link"):
+                wishlists.pace_store(link, 1.0)
+        self.assertEqual(waits, [1.0, 2.0], "the second Gumroad page a second after the first, the third a second after that")
+
+    def test_refused_pages_of_two_stores_are_read_in_their_browsers_at_the_end(self):
+        """A page Gumroad's Cloudflare refuses is read in Hoard's browser for Gumroad, as Payhip's is (#387), in a window
+        you can see (a check there waits for you). Add products by link's turns only say which were refused (later),
+        and the page asks for them all at once at the end: a task for each store."""
+        from hoard import jobs, server
+        made = self.api("/api/sets", {"action": "create", "name": "Want", "items": [], "kind": "wishlist"})["made"]
+        cloudflare = ("<html><head><title>Just a moment...</title></head><body><div id=\"cf-wrapper\"></div></body></html>", "text/html")
+        launched = []
+
+        class Ctx:
+            def new_page(self):
+                return object()
+
+            def close(self):
+                pass
+
+        def launch(p, cfg, headless, store):
+            launched.append((store, headless))
+            return Ctx()
+
+        def in_browser(page, url, hosts, wait, said):
+            return (f'<html><head><meta property="og:title" content="{url.rsplit("/", 1)[1]}">'
+                    '<meta property="og:site_name" content="Kitsu"></head></html>', "text/html")
+        links = ["https://kitsu.gumroad.com/l/FoxTail", "https://payhip.com/b/AbC12"]
+        with mock.patch.object(server, "read_store_page", lambda url, hosts: cloudflare), mock.patch.object(wishlists, "pause", lambda s: None), \
+                mock.patch.object(jobs, "launch", launch), mock.patch.object(jobs, "_playwright", lambda: contextlib.nullcontext), \
+                mock.patch.object(jobs, "browser_page", in_browser), mock.patch.object(jobs, "pause", lambda s: None):
+            got = self.api("/api/sets", {"action": "add-links", "id": made, "links": links, "later": True})
+            self.assertEqual(got["links"], [{"link": x, "refused": True} for x in links], "said, not read yet")
+            self.assertNotIn("job", got)
+            got = self.api("/api/sets", {"action": "read-in-browser", "id": made, "links": links})
+            self.assertEqual([x.get("browser") for x in got["links"]], [True, True])
+            for _ in range(300):
+                if not self.srv.jobs.state["running"] and len(self.srv.jobs.history) >= 2:
+                    break
+                time.sleep(0.05)
+        self.assertEqual(sorted(launched), [("gumroad", False), ("payhip", False)], "each store's browser, in a window you can see")
+        view = next(s for s in self.api("/api/sets")["sets"] if s["id"] == made)
+        self.assertEqual(sorted(x["name"] for x in view["items"]), ["AbC12", "FoxTail"])
+
+    def test_stop_while_hoards_browser_waits_between_pages_keeps_what_was_read(self):
+        """Hoard's browser waits the store's pace between pages; Stop chosen while it waits ends the task there, and the
+        products read before it are still added to the wishlist."""
+        from hoard import jobs
+        from hoard.common import Cancelled
+        made = self.api("/api/sets", {"action": "create", "name": "Want", "items": [], "kind": "wishlist"})["made"]
+        waits = []
+
+        class Ctx:
+            def new_page(self):
+                return object()
+
+            def close(self):
+                pass
+
+        def stop_on_the_second(seconds):
+            waits.append(seconds)
+            if len(waits) == 2:
+                raise Cancelled()
+
+        def in_browser(page, url, hosts, wait, said):
+            return (f'<html><head><meta property="og:title" content="{url.rsplit("/", 1)[1]}">'
+                    '<meta property="og:site_name" content="TorWorks"></head></html>', "text/html")
+        links = ["https://payhip.com/b/Willow", "https://payhip.com/b/Aspen", "https://payhip.com/b/Cedar"]
+        with mock.patch.object(jobs, "launch", lambda *a: Ctx()), mock.patch.object(jobs, "_playwright", lambda: contextlib.nullcontext), \
+                mock.patch.object(jobs, "browser_page", in_browser), mock.patch.object(jobs, "pause", stop_on_the_second):
+            self.assertTrue(self.srv.jobs.start("links", ["payhip"], local={"set": made, "links": links}))
+            for _ in range(300):
+                if not self.srv.jobs.state["running"] and self.srv.jobs.history:
+                    break
+                time.sleep(0.05)
+        self.assertEqual(len(waits), 2, "a wait before each page after the first, until Stop")
+        view = next(s for s in self.api("/api/sets")["sets"] if s["id"] == made)
+        self.assertEqual(sorted(x["name"] for x in view["items"]), ["Aspen", "Willow"])
+
+    @unittest.skipUnless(BROWSER, "needs Playwright's Chromium (python -m playwright install chromium)")
+    def test_adding_by_link_says_how_far_it_has_got(self):
+        """Beta testers: Add products by link said nothing while a long list was read, and read only its first 30. It's
+        read a few at a time now, in a card that says how far it's got, with Stop; all of it, however long."""
+        from playwright.sync_api import sync_playwright
+        from hoard import server
+        made = self.api("/api/sets", {"action": "create", "name": "Want", "items": [], "kind": "wishlist"})["made"]
+
+        def booth(url, hosts):
+            time.sleep(0.15)   # (each page a moment, as a store's are)
+            item = url.rsplit("/", 1)[1].split(".")[0]   # (its name in letters: a name's numbers aren't part of its key)
+            name = {"32": "Tail", "40": "Ears"}[item[:2]] + " " + "".join("abcdefghij"[int(d)] for d in item[2:])
+            return (json.dumps({"name": name, "shop": {"name": "Kitsu"}, "price": "¥ 600", "images": []}), "application/json")
+        with mock.patch.object(server, "read_store_page", booth), mock.patch.object(wishlists, "pace_store", lambda link, delay: None), \
+                sync_playwright() as pw:
+            browser = pw.chromium.launch()
+            page = browser.new_page()
+            errors = []
+            page.on("pageerror", lambda e: errors.append(str(e)))
+            page.goto(self.srv.entry_url())
+            page.locator("#grid .slot").first.wait_for()
+            for count, stop in ((32, False), (40, True)):
+                with self.subTest(count=count, stop=stop):
+                    page.evaluate("id => { addByLinks({ id, kind: 'wishlist' }); }", made)   # (not awaited: it waits for the dialog)
+                    start = 1000 * count
+                    page.fill("#addLinks", "\n".join(f"https://booth.pm/en/items/{start + n}" for n in range(count)))
+                    page.locator("dialog.hd button[value=yes]").click()
+                    card = page.locator(".hp", has_text="Adding products by link").last
+                    card.locator(".hp-n", has_text=f"of {count}").wait_for()
+                    if stop:
+                        card.locator("[data-progress-stop]").click()
+                        card.locator(".hp-text", has_text="Stopped:").wait_for(timeout=20000)
+                    else:
+                        card.locator(".hp-text", has_text=f"Added {count} products.").wait_for(timeout=40000)
+                    card.locator(".hp-x").click()
+            browser.close()
+        names = [x["name"] for x in next(s for s in self.api("/api/sets")["sets"] if s["id"] == made)["items"]]
+        self.assertEqual(sum(1 for x in names if x.startswith("Tail ")), 32, "all 32, not only the first 30")
+        self.assertLess(sum(1 for x in names if x.startswith("Ears ")), 40, "Stop: the rest aren't read")
+        self.assertEqual(errors, [])
+
     def test_a_payhip_page_that_wont_load_leaves_the_others_added(self):
         """Issue #478: a link whose page the browser couldn't load (Payhip's 404 for a listing taken down, a page that
         timed out) used to end the whole task, so the links read before it weren't added either. Now it's named in

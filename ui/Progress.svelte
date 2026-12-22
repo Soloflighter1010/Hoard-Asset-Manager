@@ -6,7 +6,8 @@
   // ui/progress.js starts one and gives the page its stage() and finish().
   import Icon from "./Icon.svelte";
 
-  let { title, tr, gone } = $props();
+  let { title, tr, gone, stop = null } = $props();   // stop: what Stop does, when it can be stopped part way
+  let stopping = $state(false);
 
   let text = $state(""), count = $state(0), total = $state(0);
   let done = $state(false), tone = $state("ok"), lines = $state([]), action = $state(null);
@@ -46,6 +47,10 @@
     {:else}
       <div class="hp-bar"><progress aria-label={text}></progress></div>
     {/if}
+  {/if}
+  {#if !done && stop}
+    <div class="hp-act"><button type="button" class="ghost sm" data-progress-stop disabled={stopping}
+      onclick={() => { stopping = true; stop(); }}>{stopping ? tr("Stopping...") : tr("Stop")}</button></div>
   {/if}
   {#if lines.length}
     <ul class="hp-lines">{#each lines as line}<li>{line}</li>{/each}</ul>

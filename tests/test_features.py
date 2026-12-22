@@ -249,7 +249,7 @@ class Switches(IsolatedTestCase):
         """The right-click menu's groups for this tile."""
         page.locator("#grid .slot", has_text=tile).click(button="right")
         page.locator(".selmenu").wait_for()
-        names = page.locator(".selmenu [role=menuitem]").all_inner_texts()
+        names = page.locator(".selmenu [role=menuitem] .selmenu-l").all_inner_texts()
         page.keyboard.press("Escape")
         page.locator(".selmenu").wait_for(state="detached")
         return names

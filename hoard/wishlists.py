@@ -185,7 +185,30 @@ class PageRefused(LinkError):
     instead (jobs.py's "links" task)."""
 
 
-BROWSER_READ = ("payhip",)   # stores whose product pages are read in Hoard's browser when a plain request is refused
+# stores whose product pages are read in Hoard's browser when a plain request is refused (behind Cloudflare: Payhip's,
+# and Gumroad's once a long list of its links has been asked for)
+BROWSER_READ = ("payhip", "gumroad")
+_LAST_READ: dict[str, float] = {}   # (when each store's page was last read for Add products by link)
+_PACE_LOCK = threading.Lock()
+
+
+def pace_store(link: str, delay: float) -> None:
+    """Before Add products by link reads a product's page: wait until delay has passed since the last page of the same
+    store was read for it, so a long list goes at that store's pace, as a person opens pages, never all at once (a
+    beta tester's list of Gumroad links all at once met Cloudflare's check). The time is taken under the lock, so
+    lists read side by side are paced together; the wait is outside it."""
+    try:
+        store = product_page_link(link)[0]
+    except LinkError:   # (not a product's page: nothing to read, so nothing to wait for)
+        return
+    with _PACE_LOCK:
+        now = time.monotonic()
+        at = max(now, _LAST_READ.get(store, 0.0) + delay)
+        _LAST_READ[store] = at
+    if at > now:
+        pause(at - now)
+
+
 _REFUSED = re.compile(r"<title>\s*(?:just a moment|attention required|access denied)|challenges\.cloudflare\.com/|"
                       r"""id=["']cf-(?:wrapper|challenge)""", re.I)
 

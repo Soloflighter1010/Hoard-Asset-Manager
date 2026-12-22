@@ -229,12 +229,15 @@ function wireApp() {
       if (job.running && job.sync && !dlActive) pollDownload();
     } catch (e) { /* not running: the next check-in says so */ }
   }, 60000);
-  $("#quitHoard").addEventListener("click", async () => {
+  // Quit Hoard (Settings, and the Menu's): closes Hoard completely, asking first when it's working.
+  const quitHoard = async () => {
     const r = await apiPost("/api/quit");
     if (!r.ok && r.data.busy) { askClose(); return; }   // it's working: stop it first, or close now
     if (!r.ok) { toast(r.data.error || "Hoard didn't quit."); return; }
     document.body.innerHTML = '<p style="font: 600 18px sans-serif; color: #c9b9a4; text-align: center; margin-top: 30vh">Hoard has stopped. You can close this tab.</p>';
-  });
+  };
+  $("#quitHoard").addEventListener("click", quitHoard);
+  $("#menuQuit").addEventListener("click", () => { closeBarMenu(); quitHoard(); });
 }
 
 // Shared applyUi: one implementation for both Library and Downloads.

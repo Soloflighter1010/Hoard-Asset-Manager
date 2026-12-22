@@ -165,8 +165,8 @@
       </svg>
     </button>
   </div>
-  <div class="sm-body">
-    <div class="sm-reels" style="--reels:{reels.length}">
+  <div class="sm-body" style="--reels:{reels.length}">
+    <div class="sm-reels">
       {#each reels as r, i (r.slot)}
         {@const item = itemOf(shown, r.slot)}
         <div class="sm-col">
@@ -199,7 +199,9 @@
 
 <style>
   /* A cabinet in the theme's own colours: its ledge for the body, the gold for the lights, the cave behind the reels. */
-  .sm-cab { --cell: 78px; position: relative; margin: 12px 0 10px; padding: 10px 12px 8px; border-radius: 16px;
+  /* Its reels' cells (--cell) grow with the room it has (a beta tester: too small on a large screen): the cabinet is a
+     container, and each cell is most of its reel's width, but never so tall the machine won't fit the window. */
+  .sm-cab { --cell: 78px; container-type: inline-size; position: relative; margin: 12px 0 10px; padding: 10px 12px 8px; border-radius: 16px;
     background: linear-gradient(180deg, color-mix(in srgb, var(--gold) 16%, var(--ledge)), var(--ledge) 40%, var(--cave));
     box-shadow: inset 0 0 0 1px var(--seam), inset 0 2px 0 color-mix(in srgb, var(--gold) 30%, transparent), 0 8px 24px rgb(0 0 0 / .25); }
   .sm-bulbs { display: flex; justify-content: space-between; padding: 0 4px; }
@@ -229,6 +231,13 @@
   .sm-mute[aria-pressed="true"] { color: var(--dust); }
 
   .sm-body { display: flex; gap: 8px; align-items: flex-start; }
+  @supports (width: 1cqi) {
+    .sm-body { --cell: clamp(78px, min(calc((100cqi - 34px - var(--reels) * 6px) / var(--reels) * .82),
+                                       calc((var(--vh, 100vh) - 440px) / 1.5)), 200px); }
+    .sm-cab p.sm-led { font-size: clamp(13px, 1.7cqi, 17px); }
+    .sm-plate { font-size: clamp(12px, calc(var(--cell) * .13), 15px); }
+    .sm-plate small { font-size: clamp(11px, calc(var(--cell) * .115), 13px); }
+  }
   .sm-reels { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(var(--reels), minmax(0, 1fr)); gap: 6px;
     padding: 8px; border-radius: 12px; background: var(--cave); box-shadow: inset 0 0 0 1px var(--seam), inset 0 3px 10px rgb(0 0 0 / .4); }
   .sm-col { display: flex; flex-direction: column; align-items: stretch; gap: 5px; min-width: 0; }
@@ -286,6 +295,12 @@
     .sm-window.sm-flash { animation: none; box-shadow: inset 0 0 0 2px var(--gold); }
     .sm-lever i, .sm-lever b { transition: none; }
   }
+  /* OpenDyslexic (Settings, Accessibility) is wider and taller: a product's name gets three lines, not two, and the
+     plate the room for them (a beta tester's screenshot cut most names short) */
+  :global(html[data-font="dyslexic"]) .sm-plate { min-height: 72px; line-height: 1.2; }
+  :global(html[data-font="dyslexic"]) .sm-plate b { -webkit-line-clamp: 3; line-clamp: 3; overflow-wrap: break-word; }
+  :global(html[data-font="dyslexic"]) .sm-cab p.sm-led { line-height: 1.25; }
+  :global(html[data-font="dyslexic"]) .sm-hold { letter-spacing: 0; }
   :global(body.less-motion) .sm-bulbs i { animation: none; }
   :global(body.less-motion) .sm-won .sm-bulbs i { background: var(--gold); }
   :global(body.less-motion) .sm-window.sm-flash { animation: none; }
