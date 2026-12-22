@@ -66,7 +66,9 @@ def post_api_manifest(self, path, body, query):
         return self._json({"ok": True, "problems": problems, **({"manifest": m} if m else {})})
     rel = str(body.get("folder") or "").replace("\\", "/")
     found = self._record_of(rel) if rel else None
-    local_one = rel.startswith("Local/")   # (yours: one that came with what you added is yours to change too)
+    from .. import local
+    # (a Local product's: yours, so one that came with what you added is yours to change too)
+    local_one = found is not None and found[0].path.parent == local.local_dir(app.root_dir(self.server.cfg))
     if found and not local_one and (folder / NAME).exists() and any(str(f.get("path") or "").casefold() == NAME
                                                     for f in (found[2].get("files") or {}).values()):
         return self._json({"error": f"That {NAME} came with the product: it's one of its files, so Hoard leaves it "
@@ -79,8 +81,7 @@ def post_api_manifest(self, path, body, query):
         return self._json({"error": f"There's already an {NAME} there that you or its creator wrote.", "exists": True}, 409)
     except (ValueError, OSError) as e:
         return self._json({"error": str(e) if isinstance(e, ValueError) else f"It couldn't be saved: {e.strerror or e}."}, 500)
-    if found and local_one:   # (a Local product: Hoard ready, as it's noted, and the size of its manifest)
-        from .. import local
+    if local_one:   # (a Local product: Hoard ready, as it's noted, and the size of its manifest)
         local.note_manifest(app.root_dir(self.server.cfg), found[1], m)
     self.server.forget_index()
     return self._json({"ok": True, "path": str(folder / NAME), "manifest": m})
@@ -88,18 +89,20 @@ def post_api_manifest(self, path, body, query):
 
 def _record_of(self, rel: str):
     """The record a product's place in the catalog names, as (its store's records, key, record), or None: a Local
-    product's, or a download's in the downloads folder or another library folder ("@1/Booth/...")."""
+    product's, or a download's in the downloads folder or another library folder ("@1/Booth/..."). Its parts are
+    taken as safe_join takes them (empty, "." and ".." ones left out), so it's the record of the folder that's saved
+    in, and never one outside it."""
     from .. import libraries
     from ..downloader import Manifest
-    rel = rel.replace("\\", "/").strip("/")
+    rel = rel.replace("\\", "/")
     if rel.startswith("@"):
         found = libraries.resolve(self.server.cfg, rel)
         if not found:
             return None
-        base, rest = found[0], found[1].strip("/")
+        base, rest = found
     else:
         base, rest = app.root_dir(self.server.cfg), rel
-    parts = rest.split("/", 1)
+    parts = "/".join(s for s in rest.split("/") if s not in ("", ".", "..")).split("/", 1)
     if len(parts) != 2 or not (base / parts[0] / "_manifest.json").is_file():
         return None
     records = Manifest(base / parts[0])

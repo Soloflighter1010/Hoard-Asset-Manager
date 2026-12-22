@@ -691,11 +691,14 @@ class TheAppsMaker(IsolatedTestCase):
         there.mkdir(parents=True)
         (there / "a.unitypackage").write_bytes(b"package")
         (there / am.NAME).write_bytes(theirs)
-        status, data = self.post("/api/manifest/save", {"folder": "Booth/" + rec["folder"], "replace": True,
-                                                        "manifest": manifest(files=["a.unitypackage"], thumbnail=None, version="9.0")})
-        self.assertEqual(status, 409, data)
-        self.assertIn("came with the product", data["error"])
-        self.assertEqual((there / am.NAME).read_bytes(), theirs, "one of its files: a check would call it changed")
+        for rel in ("Booth/" + rec["folder"], "./Booth//" + rec["folder"], "Booth/./" + rec["folder"] + "/",
+                    "Booth\\" + rec["folder"].replace("/", "\\")):
+            with self.subTest(rel=rel):
+                status, data = self.post("/api/manifest/save", {"folder": rel, "replace": True,
+                                                                "manifest": manifest(files=["a.unitypackage"], thumbnail=None, version="9.0")})
+                self.assertEqual(status, 409, data)
+                self.assertIn("came with the product", data["error"])
+                self.assertEqual((there / am.NAME).read_bytes(), theirs, "one of its files: a check would call it changed")
 
     def test_never_a_link_or_hoards_own_folder(self):
         from hoard.paths import data_dir
