@@ -23,6 +23,8 @@ hoard/                 the app (python -m hoard); each piece of code exists once
   tags.py              your tags
   library.py           the library list and shared import orchestration
   asset_manifest.py    the open asset manifest: a creator's asset-manifest.json, checked; Local reads it (ASSET-MANIFEST.md)
+  capability_policy.py official builds' signed policy of which store operations they may do (CAPABILITY-POLICY.md)
+  ed25519.py           Ed25519 signatures (RFC 8032), for that policy
   stores/              one store adapter each, capabilities and health; policy.py, the stores Hoard no longer reaches (STORES.md)
   downloader.py        shared transfers, download records, catalog files and verification
   scheduler.py         owned workers, priority, progress and restart checkpoints (SCHEDULER.md)

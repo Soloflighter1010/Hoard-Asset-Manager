@@ -795,6 +795,11 @@ def save_thumbnail(url: str | None, folder: Path, referer: str | None = None) ->
     """
     if not url or any(folder.glob("_thumbnail.*")):
         return
+    from .stores.policy import allowed, store_of_url
+    store = store_of_url(url)   # (a store's picture, as the signed policy allows: capability_policy.py)
+    if store and not allowed(store, "metadata_fetch"):
+        log("    (thumbnail skipped: Hoard may not read that store's pictures now)")
+        return
     headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
                              "Chrome/140.0 Safari/537.36"}
     if referer:

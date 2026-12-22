@@ -12,6 +12,9 @@ the routine check, a link or a shared set. It's refused at every layer that coul
   store browser can't look them up (browser.HOST_RULES; not behind a proxy, which looks names up itself, where the
   adapter's refusal to open its browser for the store is what holds).
 
+Official builds also obey a signed capability policy (capability_policy.py), through the same check (why_not): it
+can switch a store's capabilities off one by one, never on, and RETIRED always wins over it.
+
 What Hoard has of the store already stays yours, as it was: its products in your library, their downloaded files,
 tags, sets, projects and pictures Hoard saved. They're managed by hand from now on: you download a purchase on the
 store's own site, in your own browser, and add its files to Local.
@@ -45,6 +48,62 @@ def online(store) -> bool:
 def why(store) -> str:
     """What Hoard says when a retired store is asked for ("" for one that isn't)."""
     return RETIRED.get(str(store or "").lower(), "")
+
+
+# What each task asks of a store, as the capability policy names it (capability_policy.py). A task of several steps
+# names each step's: it starts for a store while any of them is on, and each step checks its own as it comes (a Sync
+# reads the library, then downloads; the routine check reads it, then checks for updates), so a step that's off is
+# left out, saying why, rather than failing.
+TASK_CAPABILITIES = {"refresh": ("inventory_sync",), "quick-refresh": ("inventory_sync",),
+                     "sync": ("inventory_sync", "downloads"), "download": ("downloads",), "check-updates": ("downloads",),
+                     "list-files": ("downloads",), "login": ("authentication",), "wishlists": ("wishlist_sync",),
+                     "quick-wishlist": ("wishlist_sync",), "links": ("metadata_fetch",),
+                     "routine": ("inventory_sync", "downloads")}
+
+
+def why_not(store, capability=None) -> str:
+    """Why Hoard may not do this with a store now, or "" when it may: the single check every store operation goes
+    through (the adapters, the tasks, the network). First what this build does (RETIRED: never, whatever else
+    says); then, for a capability, the signed policy (capability_policy.py), which can only take more away."""
+    if not online(store):
+        return why(store)
+    if capability is None:
+        return ""
+    from ..capability_policy import restriction
+    return restriction(str(store or "").lower(), capability)
+
+
+def allowed(store, capability=None) -> bool:
+    """Whether Hoard may do this with a store now (why_not says why not)."""
+    return not why_not(store, capability)
+
+
+def task_why_not(task: str, store) -> str:
+    """Why a task may not start for a store now, or "" when it may: one of its steps' capabilities is on
+    (TASK_CAPABILITIES; a task that names none needs only the store to be online)."""
+    reasons = [why_not(store, c) for c in TASK_CAPABILITIES.get(task) or (None,)]
+    return "" if any(not r for r in reasons) else reasons[0]
+
+
+def stores_for(task: str, stores) -> list:
+    """The stores of a list a task may reach now: online ones, where one of its steps' capabilities is on."""
+    return [s for s in stores or [] if s == "all" or not task_why_not(task, s)]
+
+
+def store_of_url(url) -> str:
+    """The store whose site (or image host) an address is on, or "": what a page or picture fetch is for."""
+    try:
+        host = (urlparse(str(url or "")).hostname or "").rstrip(".").lower()
+    except ValueError:
+        return ""
+    if not host:
+        return ""
+    from ..safety import store_sites   # (and a store's sites you added: a Payhip shop on its own domain)
+    from ..sets import STORE_IMAGE_HOSTS
+    for store, sites in store_sites().items():
+        if any(host == s or host.endswith("." + s) for s in (*sites, *STORE_IMAGE_HOSTS.get(store, ()))):
+            return store
+    return retired_host(host)
 
 
 def online_stores(stores) -> list:
