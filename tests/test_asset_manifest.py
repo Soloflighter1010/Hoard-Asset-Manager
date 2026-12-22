@@ -79,7 +79,7 @@ class TheFormat(IsolatedTestCase):
             ("a file twice", manifest(files=["A.zip", "a.zip"])), ("the manifest itself", manifest(files=["asset-manifest.json"])),
             ("a picture that isn't one", manifest(thumbnail="readme.txt")),
             ("a Gumroad download page", manifest(store_links={"gumroad": "https://gumroad.com/d/0123456789abcdef"})),
-            ("a Jinxxy inventory", manifest(store_links={"jinxxy": "https://jinxxy.com/my/inventory/123"})),
+            ("a Jinxxy page (not a store a manifest names)", manifest(store_links={"jinxxy": "https://jinxxy.com/kitsu/Tail"})),
             ("an itch.io download page", manifest(store_links={"itch": "https://kitsu.itch.io/paw/download/abc"})),
             ("another site as Booth", manifest(store_links={"booth": "https://example.com/items/1"})),
             ("plain http", manifest(store_links={"booth": "http://booth.pm/en/items/1"})),

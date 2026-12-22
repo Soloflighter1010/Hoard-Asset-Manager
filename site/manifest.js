@@ -9,7 +9,6 @@ const STORES = {
   gumroad: { hosts: ["gumroad.com"], own: [/^\/d\//, /^\/library\b/] },
   payhip: { hosts: ["payhip.com"], own: [/\/b-account\b/] },
   itch: { hosts: ["itch.io"], own: [/\/download\//, /^\/my-purchases\b/] },
-  jinxxy: { hosts: ["jinxxy.com"], own: [/^\/my\//] },
 };
 const ID = /^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?)+$/;
 const VERSION = /^[0-9A-Za-z](?:[0-9A-Za-z.+-]{0,38}[0-9A-Za-z])?$/;
@@ -44,7 +43,7 @@ function storeLink(text) {
     return { why: `"${text}" isn't a plain https address` };
   const host = u.hostname.replace(/\.$/, "").toLowerCase();
   const store = Object.keys(STORES).find(s => STORES[s].hosts.some(h => host === h || host.endsWith("." + h)));
-  if (!store) return { why: `"${text}" isn't on Booth, Gumroad, Payhip, itch.io or Jinxxy` };
+  if (!store) return { why: `"${text}" isn't on Booth, Gumroad, Payhip or itch.io` };
   if (u.pathname === "/" || STORES[store].own.some(re => re.test(u.pathname)))
     return { why: `"${text}" isn't a product's public page (a library, download page or inventory is a buyer's own)` };
   return { store, url: u.origin + u.pathname.replace(/\/$/, "") };

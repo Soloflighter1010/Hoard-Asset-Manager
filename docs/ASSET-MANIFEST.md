@@ -44,7 +44,7 @@ creator's own description of their asset: nothing in it comes from a store, a bu
 | `version` | yes | This version: letters, digits, `.`, `+` and `-`, starting and ending with a letter or digit (`2.4.0`, `1.0-beta.2`). At most 40 characters. |
 | `category` | no | What it is: one of `Avatar`, `Clothing`, `Accessory`, `Hair`, `Texture`, `Shader`, `Gimmick`, `Script`, `Tool`, `Animation`, `World`, `Other`. |
 | `compatible_avatars` | no | The avatars it fits, by name: at most 50, each at most 100 characters. |
-| `store_links` | no | Its public product pages, by store: `booth`, `gumroad`, `payhip`, `itch`, `jinxxy`. Each an `https` address of a product's own page on that store (or of its creator's shop). |
+| `store_links` | no | Its public product pages, by store: `booth`, `gumroad`, `payhip`, `itch`. Each an `https` address of a product's own page on that store (or of its creator's shop). No other store is named. |
 | `dependencies` | no | What it needs that it doesn't include (a shader, a tool, another asset), by name: at most 30, each at most 200 characters. |
 | `thumbnail` | no | A PNG, JPEG, WebP or GIF picture of it, by its path in the asset. |
 | `files` | yes | The files it ships, by their paths in the asset: 1 to 500. |
@@ -63,8 +63,7 @@ No other field is allowed in version 1, so a typing mistake is caught rather tha
 - **What's there.** Every file listed, and the thumbnail, is in the folder or zip (letter case aside, as Windows and
   macOS compare names). A zip is read without extracting it: only the manifest, at most 64 KB of it.
 - **Public pages only.** Each store link is a product's public page on that store's own website, never a page of a
-  buyer's own: not a Gumroad download page (`gumroad.com/d/...`), a library, a Jinxxy inventory or an itch.io
-  download page. A link's query and anything after `#` are dropped.
+  buyer's own: not a Gumroad download page (`gumroad.com/d/...`), a library or an itch.io download page. A link's query and anything after `#` are dropped.
 
 A manifest that fails any check isn't used at all, and the reader says why. One larger than 64 KB isn't read.
 
@@ -81,7 +80,7 @@ picture: links are kept for you to open, as a Local product's page on a store is
 When you add a folder or zip to **Local** and it has a manifest that checks out:
 
 - its `name` and `creator` are the product's, unless you typed your own;
-- its first store link (in the order Booth, Gumroad, Payhip, itch.io, Jinxxy) is the product's page on a store,
+- its first store link (in the order Booth, Gumroad, Payhip, itch.io) is the product's page on a store,
   unless you gave one;
 - its `category` and `compatible_avatars` are suggested tags, as a store's own tags are;
 - its `compatible_avatars` are its note, unless you wrote one (the page says *For Novabeast, Rexouium.*);
