@@ -10,7 +10,7 @@
   const CATEGORIES = ["Avatar", "Clothing", "Accessory", "Hair", "Texture", "Shader", "Gimmick", "Script", "Tool",
                       "Animation", "World", "Other"];
   // Each store's own sites, to file a store link under its store (Hoard checks the page itself)
-  const STORES = { booth: ["booth.pm"], gumroad: ["gumroad.com"], payhip: ["payhip.com"], itch: ["itch.io"], jinxxy: ["jinxxy.com"] };
+  const STORES = { booth: ["booth.pm"], gumroad: ["gumroad.com"], payhip: ["payhip.com"], itch: ["itch.io"] };
 
   let target = $state(untrack(() => ({ ...start })));   // {folder} (a product's place) or {path} (a folder you chose)
   let pathText = $state(untrack(() => start.path || ""));
@@ -67,7 +67,8 @@
       : CATEGORIES.find(c => c.toLowerCase() === String(prefill.category || "").toLowerCase()) || "";
     avatars = (m.compatible_avatars || []).join("\n");
     needs = (m.dependencies || []).join("\n");
-    links = Object.values(m.store_links || {}).join("\n") || (prefill.page || "");
+    // (its page, when it has one on a store a manifest names: not Jinxxy's, say, which a manifest has no link to)
+    links = Object.values(m.store_links || {}).join("\n") || (storeOf(prefill.page || "") ? prefill.page : "");
     thumbnail = r.data.pictures.includes(m.thumbnail) ? m.thumbnail   // (else Hoard's picture of a download, else the first)
       : r.data.pictures.find(p => p.startsWith("_thumbnail.")) || r.data.pictures[0] || "";
     const listed = new Set(r.data.files);

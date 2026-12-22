@@ -21,8 +21,9 @@ NAME = "asset-manifest.json"
 SCHEMA = "asset-manifest-v1.schema.json"
 MAX_BYTES = 64 * 1024   # a manifest is a few hundred bytes: a bigger one isn't read
 IMAGE_EXT = (".png", ".jpg", ".jpeg", ".webp", ".gif")
-# Where a manifest's store links may point (the order a product's one page is taken in, when it has several)
-STORES = ("booth", "gumroad", "payhip", "itch", "jinxxy")
+# Where a manifest's store links may point (the order a product's one page is taken in, when it has several). Not
+# Jinxxy: it won't support, allow or endorse Hoard, so Hoard offers nothing new for it (ROADMAP.md).
+STORES = ("booth", "gumroad", "payhip", "itch")
 # A manifest's category, as the product type Hoard gives it (hoard/tags.py's PRODUCT_TYPES)
 CATEGORIES = {c: c.lower() for c in ("Avatar", "Clothing", "Accessory", "Hair", "Texture", "Shader", "Gimmick",
                                      "Script", "Tool", "Animation", "World", "Other")}

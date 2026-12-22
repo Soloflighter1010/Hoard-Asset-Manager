@@ -1258,10 +1258,10 @@ def page_source(name: str, cfg: dict | None = None, accept_language: str | None 
     downloads_style = own.group(0) if own else b""
     page = page.replace(b"<!-- @include downloads.html -->", downloads[:own.start()] + downloads[own.end():] if own else downloads)
     if SHARED_MARK in page:
-        page = page.replace(SHARED_MARK, b"\n".join((WEB / part).read_bytes().replace(b"\r\n", b"\n") for part in ("shared.js", "products.js", "ui.generated.js", "view-common.js", "library.js", "downloads.js", "app.js")) + b"\n", 1)
+        page = page.replace(SHARED_MARK, b"\n".join((WEB / part).read_bytes().replace(b"\r\n", b"\n") for part in ("shared.js", "products.js", "ui.generated.js", "view-common.js", "mascot.js", "library.js", "downloads.js", "app.js")) + b"\n", 1)
     d = (cfg or {}).get("display") if isinstance((cfg or {}).get("display"), dict) else {}
     # the styles' layouts (web/looks.css, both pages alike), then the theme's colours
-    looks = '<style id="looks">\n' + (WEB / "looks.css").read_text("utf-8").replace("\r\n", "\n") + "</style>\n"
+    looks = '<style id="looks">\n' + "".join((WEB / f).read_text("utf-8").replace("\r\n", "\n") for f in ("looks.css", "mascot.css")) + "</style>\n"
     mine = themes.mine(d.get("my_themes"))   # (your own themes: their colours, checked again)
     style = '<style id="theme">\n' + themes.css(d.get("theme"), d.get("mode"), mine=mine) + "\n</style>\n"
     page = page.replace(b"</head>", downloads_style + looks.encode() + style.encode() + b"</head>", 1)
@@ -1270,6 +1270,7 @@ def page_source(name: str, cfg: dict | None = None, accept_language: str | None 
     marks = (' data-font="dyslexic"' if d.get("font") == "dyslexic" else "") + (' data-spacing="wide"' if d.get("spacing") is True else "")
     marks += ' data-cards="outlined"' if d.get("card_outlines") is True else ""
     marks += ' data-adult="show"' if d.get("blur_adult") is False else ""   # (adult pictures blurred unless you say: #311)
+    marks += ' data-motion="less"' if d.get("reduce_motion") else ""   # (Reduce motion: before the page has read it, mascot.js)
     if themes.style_id(d.get("style")) != "standard":
         marks += f' data-style="{themes.style_id(d.get("style"))}"'
     if themes.shaped(d.get("theme"), mine=mine):   # (a theme with shapes of its own: Neon Circuit's, or one of yours)

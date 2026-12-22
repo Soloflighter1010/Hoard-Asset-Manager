@@ -17,7 +17,6 @@
       "properties": {
         "booth": {"type": "string", "minLength": 9, "maxLength": 2000, "pattern": "^https://"},
         "gumroad": {"type": "string", "minLength": 9, "maxLength": 2000, "pattern": "^https://"},
-        "jinxxy": {"type": "string", "minLength": 9, "maxLength": 2000, "pattern": "^https://"},
         "payhip": {"type": "string", "minLength": 9, "maxLength": 2000, "pattern": "^https://"},
         "itch": {"type": "string", "minLength": 9, "maxLength": 2000, "pattern": "^https://"}
       },

@@ -13,19 +13,19 @@ Jinxxy doesn't allow apps to reach its customers' accounts: no inventory reads, 
 
 - [x] Hoard no longer contacts Jinxxy in any way: no sign-in, library, gift or wishlist reads, update checks, downloads, product pages or pictures. Everything people already have from Jinxxy stays, now managed by hand: download on jinxxy.com, then add to Local (PR #481, [v5.2.1](https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases/tag/v5.2.1)).
 - [x] Every release before 5.2.1 says it's unsupported and to upgrade. Their files stay, since GitHub doesn't let an immutable release lose its files (PR #483).
-- [ ] Waiting on clarification from Jinxxy:
-  - reading saved Jinxxy pages offline, or receipts or an inventory export;
-  - public listing links in libraries and shared sets;
-  - listing Hoard.
-
-  Until Jinxxy answers, saved Jinxxy pages aren't imported.
+- [x] Jinxxy's answer to the rest (December 2026): it won't support, allow or endorse Hoard. So Hoard isn't listed on
+  Jinxxy, and gets nothing new for it:
+  - saved Jinxxy pages (and receipts or inventory exports) aren't imported;
+  - links to Jinxxy products stay what they are, bookmarks: in your library, wishlists and sets, and in sets you share.
+    Hoard never opens or reads one itself (your browser does, when you click it), and adds nothing to it;
+  - a set's Jinxxy products keep their links, but their prices aren't read.
 - Issues updated for it:
   - #306: followed creators, but not on Jinxxy (since decided against: see the end of this file).
   - #449: Jinxxy's ratings only from before 5.2.1.
   - #460: Jinxxy products keep their initials in the demo.
   - #474: now about any store a sync can't reach.
 
-Next, from the compliance plan (no issues yet; the drafts below wait for Jinxxy's answer):
+Next, from the compliance plan (no issues yet):
 
 - [ ] Manual workflow:
   - each store's capabilities as flags;
