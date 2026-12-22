@@ -29,6 +29,8 @@ from .safety import scrub, write_file_safely
 _HOOKS_INSTALLED = False
 _HOOK_LOCK = threading.Lock()
 _INCIDENT_LOCK = threading.Lock()
+STARTED = time.time()   # (this run of Hoard: the problems since then are the ones the bar's mascot lists)
+_RECORDED = 0           # (how many it has recorded since: /api/status says, so the page asks for them only when one's new)
 
 
 MAX_LOG_BYTES = 350 * 1024
@@ -584,6 +586,7 @@ def record_exception(exc: BaseException, *, area: str = "unknown", task: str | N
             lines.append(f'  File "{frame.filename}", line {frame.lineno}, in {frame.name}')
         lines.append(f"{type(exc).__name__}: {str(exc)}")
         incident["traceback"] = _clip("\n".join(lines), 24_000)
+    global _RECORDED
     try:
         with _INCIDENT_LOCK:   # read, added to and written as one step: two at once would each drop the other's
             history = _recent_incidents()
@@ -591,7 +594,22 @@ def record_exception(exc: BaseException, *, area: str = "unknown", task: str | N
             _write_incidents(history)
     except Exception:
         pass
+    _RECORDED += 1
     return incident
+
+
+def recorded_this_run() -> int:
+    """How many problems Hoard has recorded since it opened (its /api/status: the page reads them when one's new)."""
+    return _RECORDED
+
+
+def problems_this_run(cfg: dict | None = None) -> list[dict]:
+    """The problems Hoard recorded since it opened, oldest first, as the bar's mascot lists them (GET
+    /api/diagnostics/problems): what happened, in what and when, sanitized as a support report is, and never the
+    traceback (that stays for the report)."""
+    keep = ("id", "time", "area", "task", "store", "type")
+    return [{**{k: incident.get(k) for k in keep}, "message": sanitize_text(incident.get("message") or "", cfg, limit=600)}
+            for incident in _recent_incidents() if isinstance(incident.get("time"), (int, float)) and incident["time"] >= STARTED]
 
 
 def record_note(*, area: str, message: str, task: str | None = None, store: str | None = None) -> dict:

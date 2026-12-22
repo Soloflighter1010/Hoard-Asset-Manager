@@ -1,5 +1,34 @@
 # Changelog
 
+## 6.0.0-beta.3
+
+Hoard 6.0 beta 3 adds your own themes and a theme builder, a slot machine for Mix and match, folders linked into Local
+by dropping them, and a box mascot that shows what Hoard is doing. It's a beta like beta 1 and 2: only for those who
+chose **Get beta updates**, so if anything looks or acts differently from 5.3.4, please report it.
+
+### New
+
+- **Your own themes** (#620). Settings, Appearance has **Import a theme...**, **Save this theme as a file** and
+  **Remove this theme**. An imported theme goes in a new **Yours** tab; importing one with the same name updates it.
+- **A theme builder on the website** (#622). Start from one of Hoard's themes or an accent and a tint, watch Hoard's
+  pages redraw in it, fix any contrast check it misses, and save a `.hoardtheme` file for Settings to import. The
+  website can wear the theme you're making.
+- **Mix and match has a slot machine** (#621) beside List: the reels land on the same picks List would show, with
+  Hold, lights, sounds you can mute, and still reels with Reduce motion.
+- **Drop a folder on Hoard to link it into Local, where it is** (#624), as one product or one per folder inside it.
+  Nothing is copied or moved, and Hoard reads linked folders again every five minutes.
+- **A box mascot shows Hoard's status** (#625) beside the logo: reading, downloading, working, done, and red with a
+  "!" when something goes wrong. Choosing it then lists what went wrong, with **Create a support report**.
+
+### Safer on your disk
+
+- **Hoard for Unity's old-file cleanup stays out of Assets, Packages and packages in use** (#594), and what it
+  replaces goes to your backups folder instead of being deleted.
+- **Moving one of Hoard's folders never deletes or takes what isn't Hoard's** (#595). A move that stops part way only
+  cleans up what Hoard put there, and Hoard asks before bringing along files it didn't make.
+
+Hoard still never contacts Jinxxy.
+
 ## 6.0.0-beta.2
 
 Hoard 6.0 beta 2 fixes what a stress test with a real 1,000-product library and a hunt for bugs in beta 1 found. It's

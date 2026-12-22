@@ -288,8 +288,9 @@ async function watchJobs() {
       if (pill) { pill.hidden = !said; pill.textContent = said ? jobSaid(said) : ""; }
       if (j.running && (j.sync || j.task === "download" || j.task === "check-updates") && !dlActive) pollDownload();
       if (st.link) takeLink();   // (a hoard:// link waiting, issue #396)
+      mascotStatus(st);   // (the bar's mascot: what Hoard is doing, mascot.js)
     }
-  } catch (e) { /* not running */ }
+  } catch (e) { mascotStatus(null); }   // (not running)
   jobsLooking = false;
   const again = jobsAgain;
   jobsAgain = false;

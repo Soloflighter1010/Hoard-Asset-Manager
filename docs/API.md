@@ -32,6 +32,7 @@ are JSON objects with an `error` string. See the handler for action-specific fie
 | GET | `/api/credits/license` | key | no | — | object |
 | POST | `/api/delete-files` | key | yes | `confirm: boolean`, `files: object`, `keys: array` | object |
 | POST | `/api/diagnostics/open-folder` | key | yes | — | object |
+| GET | `/api/diagnostics/problems` | key | no | — | object |
 | POST | `/api/diagnostics/report` | key | yes | `context: string`, `notes: string` | object |
 | POST | `/api/download` | key | yes | `all: boolean`, `files: object`, `item: object`, `keys: array`, `only: string`, `quick: boolean`, `refresh: boolean`, `stores: array` | object |
 | GET | `/api/download-choices` | key | no | — | object |
