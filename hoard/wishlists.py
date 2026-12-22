@@ -282,11 +282,13 @@ def from_product_page(link: str, fetch) -> dict:
     Graph tags. Returns product()'s shape; raises LinkError saying why not (a store Hoard no longer reaches,
     stores/policy.py: its page isn't read)."""
     import json
-    from .stores.policy import online
+    from .stores.policy import allowed, online
     store, url = product_page_link(link)
     if not online(store):
         from .stores import adapters
         raise LinkError(f"Hoard no longer reads {adapters()[store].label}'s pages, so it can't add a product from one")
+    if not allowed(store, "metadata_fetch"):   # (the signed policy has Hoard leave its pages alone: not in its
+        raise LinkError("its page couldn't be read")   # browser either)
     path = urlparse(url).path
     host = urlparse(url).hostname
     if store == "booth":   # https://booth.pm/en/items/<id>.json: its name, price, shop and pictures
@@ -304,7 +306,9 @@ def from_product_page(link: str, fetch) -> dict:
         return {**got, "store_tags": store_tags_in("booth", data), "adult": adult_on_a_page("booth", data) is True} if got else got
     address = page_address(store, url)
     got = fetch(address, tuple(dict.fromkeys((host,) + LINK_HOSTS[store]))) if address else None
-    if address and store in BROWSER_READ and (not got or refused_page(got[0])):
+    # (Payhip's refusal comes as no page at all; Gumroad's is read in Hoard's browser only when it was Cloudflare's
+    # check: one that's gone is said to be, as it was)
+    if address and store in BROWSER_READ and (got and refused_page(got[0]) or not got and store == "payhip"):
         raise PageRefused("the store refused Hoard's request for its page")
     if not got or "html" not in got[1]:
         raise LinkError("its page couldn't be read")
@@ -364,7 +368,7 @@ def store_pages():
     if getattr(_KEPT, "pages", None) is not None:   # (inside another: that one closes them)
         yield
         return
-    _KEPT.pages = PublicPages(_PAGE_AGENT, MAX_PRODUCT_PAGE)
+    _KEPT.pages = PublicPages(_PAGE_AGENT, MAX_PRODUCT_PAGE, checks=True)
     try:
         yield
     finally:
@@ -385,7 +389,7 @@ def read_store_page(url: str, hosts: tuple) -> tuple[str, str] | None:
     if kept is not None:
         got = kept(url, hosts, accept)
     else:
-        with PublicPages(_PAGE_AGENT, MAX_PRODUCT_PAGE) as once:
+        with PublicPages(_PAGE_AGENT, MAX_PRODUCT_PAGE, checks=True) as once:
             got = once(url, hosts, accept)
     return (got[0].decode("utf-8", "replace"), got[1]) if got else None
 

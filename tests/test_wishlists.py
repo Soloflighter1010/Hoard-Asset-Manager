@@ -956,7 +956,7 @@ class InHoard(IsolatedTestCase):
         def in_browser(page, url, hosts, wait, said):
             return (f'<html><head><meta property="og:title" content="{url.rsplit("/", 1)[1]}">'
                     '<meta property="og:site_name" content="Kitsu"></head></html>', "text/html")
-        links = ["https://kitsu.gumroad.com/l/FoxTail", "https://payhip.com/b/AbC12"]
+        links = ["https://kitsu.gumroad.com/l/FoxTail", "https://payhip.com/b/AbC12?from=" + "x" * 300]   # (one long: whole)
         with mock.patch.object(server, "read_store_page", lambda url, hosts: cloudflare), mock.patch.object(wishlists, "pause", lambda s: None), \
                 mock.patch.object(jobs, "launch", launch), mock.patch.object(jobs, "_playwright", lambda: contextlib.nullcontext), \
                 mock.patch.object(jobs, "browser_page", in_browser), mock.patch.object(jobs, "pause", lambda s: None):
@@ -1049,6 +1049,41 @@ class InHoard(IsolatedTestCase):
             page.wait_for_function("() => !document.querySelector('.slot.ext.adult')")
             browser.close()
         self.assertEqual(errors, [])
+    def test_only_cloudflares_check_sends_a_gumroad_page_to_hoards_browser(self):
+        """Gumroad's page is read in Hoard's browser only when Cloudflare's check answered for it (HTTP 403 marked
+        cf-mitigated: challenge, which PublicPages gives to the readers that ask): one that's gone (404) says its page
+        couldn't be read, as it did. Payhip's refusal is no page at all, as before. A store whose pages the signed
+        policy has Hoard leave alone isn't read in Hoard's browser either."""
+        from hoard.safety import PublicPages
+        from hoard.stores import policy
+
+        class Answer:
+            def __init__(self, status, said):
+                self.status, self.said = status, said
+
+            def getheader(self, name, default=None):
+                return self.said.get(name.lower(), default)
+        check = (b"<html><head><title>Just a moment...</title></head></html>", "text/html")
+        for asks, status, said, want in ((True, 403, {"cf-mitigated": "challenge"}, check), (True, 404, {}, None),
+                                         (True, 403, {}, None), (False, 403, {"cf-mitigated": "challenge"}, None)):
+            with self.subTest(asks=asks, status=status, said=said):
+                pages = PublicPages({}, 100000, checks=asks)
+                with mock.patch.object(pages, "_ask", lambda host, path, headers: (None, Answer(status, said))), \
+                        mock.patch.object(pages, "_body", lambda host, conn, r: check), mock.patch.object(pages, "_finish", lambda *a: None):
+                    self.assertEqual(pages("https://gumroad.com/l/FoxTail", ("gumroad.com",)), want)
+        page = lambda got: lambda url, hosts: got   # noqa: E731
+        challenge = ("<html><head><title>Just a moment...</title></head></html>", "text/html")
+        with self.assertRaises(wishlists.PageRefused):
+            wishlists.from_product_page("https://kitsu.gumroad.com/l/FoxTail", page(challenge))
+        with self.assertRaises(wishlists.LinkError) as said:
+            wishlists.from_product_page("https://kitsu.gumroad.com/l/FoxTail", page(None))
+        self.assertNotIsInstance(said.exception, wishlists.PageRefused)
+        self.assertEqual(str(said.exception), "its page couldn't be read")
+        with self.assertRaises(wishlists.PageRefused):
+            wishlists.from_product_page("https://payhip.com/b/AbC12", page(None))
+        with mock.patch.object(policy, "allowed", lambda store, what: what != "metadata_fetch"), self.assertRaises(wishlists.LinkError) as said:
+            wishlists.from_product_page("https://payhip.com/b/AbC12", page(challenge))
+        self.assertNotIsInstance(said.exception, wishlists.PageRefused)
 
     def test_stop_while_hoards_browser_waits_between_pages_keeps_what_was_read(self):
         """Hoard's browser waits the store's pace between pages; Stop chosen while it waits ends the task there, and the
@@ -1120,9 +1155,25 @@ class InHoard(IsolatedTestCase):
                     else:
                         card.locator(".hp-text", has_text=f"Added {count} products.").wait_for(timeout=40000)
                     card.locator(".hp-x").click()
+            turns = []
+
+            def gone_after_one(route):   # (the wishlist deleted in another tab after the first turn)
+                if json.loads(route.request.post_data or "{}").get("action") != "add-links":
+                    return route.continue_()
+                turns.append(1)
+                if len(turns) == 1:
+                    return route.continue_()
+                route.fulfill(status=404, content_type="application/json", body=json.dumps({"error": "That set isn't there anymore."}))
+            page.route("**/api/sets", gone_after_one)
+            page.evaluate("id => { addByLinks({ id, kind: 'wishlist' }); }", made)
+            page.fill("#addLinks", "\n".join(f"https://booth.pm/en/items/32{900 + n}" for n in range(12)))
+            page.locator("dialog.hd button[value=yes]").click()
+            card = page.locator(".hp", has_text="Adding products by link").last
+            card.locator(".hp-text", has_text="Added 5 products.").wait_for(timeout=20000)
+            self.assertEqual(card.locator(".hp-lines li").count(), 7, "the rest are said not to be added, not left out")
             browser.close()
         names = [x["name"] for x in next(s for s in self.api("/api/sets")["sets"] if s["id"] == made)["items"]]
-        self.assertEqual(sum(1 for x in names if x.startswith("Tail ")), 32, "all 32, not only the first 30")
+        self.assertEqual(sum(1 for x in names if x.startswith("Tail ")), 32 + 5, "all 32, not only the first 30 (and 5 later)")
         self.assertLess(sum(1 for x in names if x.startswith("Ears ")), 40, "Stop: the rest aren't read")
         self.assertEqual(errors, [])
 

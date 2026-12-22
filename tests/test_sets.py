@@ -1100,7 +1100,8 @@ class Tab(IsolatedTestCase):
                     dlg.locator('[data-mixmode="slots"]').click()
                     dlg.locator("[data-slotstate]").wait_for()
                     box, cell = dlg.bounding_box(), dlg.locator(".sm-cell").first.bounding_box()
-                    sizes[(width, font)] = (box["width"], cell["height"])
+                    plate = float(page.evaluate("() => getComputedStyle(document.querySelector('.sm-plate')).fontSize").rstrip("px"))
+                    sizes[(width, font)] = (box["width"], cell["height"], plate)
                     self.assertLessEqual(box["width"], width - 32, "it fits the window")
                     self.assertLessEqual(box["height"], height - 32 + 1)
                     self.assertGreaterEqual(cell["height"], 78 - .5, "never smaller than it was")
@@ -1115,6 +1116,7 @@ class Tab(IsolatedTestCase):
                     page.close()
             browser.close()
         self.assertGreater(sizes[(2560, "")][1], sizes[(1024, "")][1] + 40, "the reels grow with a large window")
+        self.assertGreater(sizes[(2560, "")][2], 12, "and the names under them (12 px where the reels are smallest)")
         self.assertGreater(sizes[(1920, "")][0], 1000, "the pop-up takes the room")
         self.assertLess(sizes[(1024, "")][0], 1000)
 

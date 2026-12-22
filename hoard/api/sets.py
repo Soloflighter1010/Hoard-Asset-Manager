@@ -158,7 +158,7 @@ def _add_links(self, sid: str, links, later: bool = False):
     except ValueError as e:
         return self._json({"error": str(e)}, 400)
     if later:
-        said += [{"link": x[:200], "refused": True} for x in refused]
+        said += [{"link": x, "refused": True} for x in refused]   # (whole: the page sends them back to be read)
         job = None
     else:
         browser, job = self._browser_reads(sid, refused)

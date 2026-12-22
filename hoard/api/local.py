@@ -71,8 +71,8 @@ def _edit(srv, path: str, found: tuple, body: dict) -> tuple[dict, int]:
             return {"error": "Add its store page first, with Edit..."}, 400
         try:
             got = app.wishlists.from_product_page(found[1]["page"], app.read_store_page)
-        except app.wishlists.PageRefused:   # (Payhip's, behind Cloudflare: read in Hoard's browser, as a task, #387)
-            job = srv.jobs.start("links", list(app.wishlists.BROWSER_READ[:1]),
+        except app.wishlists.PageRefused:   # (behind Cloudflare: read in Hoard's browser for its store, as a task, #387)
+            job = srv.jobs.start("links", [app.wishlists.product_page_link(found[1]["page"])[0]],
                                  local={"fill": str(body.get("folder") or "")[:1000], "links": [found[1]["page"]]})
             if not job:
                 return {"error": "Too much is waiting to be read in Hoard's browser right now. Try again later."}, 409
