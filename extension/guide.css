@@ -1,0 +1,47 @@
+/* The guide's look: Hoard's colours (the cave, bone and gold of its app and website), dark or light as your system is. */
+:root { --cave: #211C18; --stone: #2B2520; --ledge: #362F29; --seam: #4A413A; --bone: #F4EDE3; --dust: #B8AC9E;
+  --gold: #F0B429; --warn: #FF8A70; --ok: #7ED67A; color-scheme: dark; }
+@media (prefers-color-scheme: light) {
+  :root { --cave: #F4EDE3; --stone: #FFFFFF; --ledge: #EFE6DA; --seam: #D9CDBE; --bone: #211C18; --dust: #6B6157;
+    --gold: #B47C00; --warn: #B3401F; --ok: #2F7A2B; color-scheme: light; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--cave); color: var(--bone); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", "Hiragino Sans", "Noto Sans JP", "Noto Sans KR", sans-serif; }
+.guide { max-width: 760px; margin: 0 auto; padding: 24px 16px 48px; display: grid; gap: 14px; }
+.top { display: flex; gap: 14px; align-items: center; }
+.top h1 { margin: 0; font-size: 1.6rem; }
+.sub, .note, .hint, .foot { color: var(--dust); margin: 0; }
+.hint { font-size: 13px; }
+.foot { font-size: 13px; text-align: center; margin-top: 12px; }
+.steps { list-style: none; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 0; padding: 0; counter-reset: step; }
+.steps li { counter-increment: step; }
+.steps button { width: 100%; padding: 10px 8px; border: 0; border-radius: 10px; background: var(--ledge); color: var(--dust); font: inherit; font-size: 13px; cursor: pointer; }
+.steps button::before { content: counter(step) ". "; }
+.steps button[aria-current="step"] { background: var(--gold); color: #211C18; font-weight: 700; }
+.step { display: grid; gap: 6px; background: var(--stone); border: 1px solid var(--seam); border-radius: 16px; padding: 18px; }
+.step h2 { margin: 0 0 4px; font-size: 1.2rem; }
+label { font-weight: 700; margin-top: 8px; }
+label .hint { font-weight: 400; }
+input:not([type]), input[readonly], select, textarea { width: 100%; padding: 10px 12px; border-radius: 12px; border: 0; background: var(--cave);
+  color: var(--bone); font: inherit; box-shadow: inset 0 0 0 1px var(--seam); }
+input[readonly] { color: var(--dust); }
+:is(input, select, textarea, button, a):focus-visible { outline: 3px solid var(--gold); outline-offset: 1px; }
+textarea { resize: vertical; }
+textarea#out { font: 500 13px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 4px 0; }
+.button { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 16px; border-radius: 12px; border: 0;
+  background: var(--gold); color: #211C18; font: inherit; font-weight: 700; cursor: pointer; text-decoration: none; }
+.button.ghost { background: transparent; color: var(--bone); box-shadow: inset 0 0 0 1px var(--seam); }
+.button:disabled { opacity: .45; cursor: not-allowed; }
+.linkish { border: 0; background: none; color: var(--gold); font: inherit; cursor: pointer; padding: 2px 4px; }
+.files { list-style: none; margin: 0; padding: 0; max-height: 240px; overflow: auto; font-size: 13px; }
+.files li { padding: 2px 0; overflow-wrap: anywhere; }
+.files label { font-weight: 400; margin: 0; display: flex; gap: 8px; align-items: baseline; }
+.problems { margin: 0; padding-left: 1.2em; color: var(--warn); display: grid; gap: 4px; }
+.problems:empty { display: none; }
+.warn { color: var(--warn); margin: 0; }
+.warn:empty { display: none; }
+.ok { color: var(--ok); margin: 0; font-weight: 700; }
+a { color: var(--gold); }
+.nav { display: flex; justify-content: space-between; }
+[hidden] { display: none !important; }
