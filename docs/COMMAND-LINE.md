@@ -16,13 +16,14 @@ command, Hoard opens in its window (`--browser`: in your web browser instead).
 | `verify` | Check whether any data file was changed outside Hoard, then rebuild the catalog files. Exits with 1 if anything was changed |
 | `self-test` | Check this copy of Hoard has everything it needs (its pages, fonts, Playwright's driver) |
 | `migrate <folder>` | Bring over the library list and downloads folder from Hoard 1.x |
+| `manifest <path>...` | Check an asset's `asset-manifest.json` (the file, or the folder or zip it's in): exit code 0 when each checks out, 2 when one doesn't. Store links in one are never fetched ([ASSET-MANIFEST.md](ASSET-MANIFEST.md)) |
 | `install-browser` | Download Hoard's own browser (only needed without Microsoft Edge; the setup assistant does this too) |
 | `debug <store> [--raw]` | Save a store's library page and a summary of what Hoard read from it, for troubleshooting. Personal details are removed; `--raw` keeps everything, with a screenshot |
 
 Since 5.2.1 Hoard never contacts Jinxxy: a command naming only `jinxxy` says so and does nothing, `refresh` and
 `sync` over every store leave it out, and `probe jinxxy` is gone.
 
-Every command but `self-test` and `debug` changes Hoard's records, so it holds the lock an open Hoard holds
+Every command but `self-test`, `debug` and `manifest` changes Hoard's records, so it holds the lock an open Hoard holds
 (`running.lock` in the app-data folder) while it runs: beside an open Hoard it says so and exits with 1, having
 changed nothing, and Hoard doesn't open while it runs. Otherwise each would write over what the other saved.
 

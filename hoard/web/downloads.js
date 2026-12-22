@@ -757,7 +757,7 @@ function showDetail(a, focus = true) {
     others: otherCopies(a).map(o => ({ id: o.id, text: tr(o.store === a.store ? (o.creator !== a.creator ? "You have another copy of this (by {1})." : "You have another copy of this.")
                                                      : (o.creator !== a.creator ? "You also have this from {0} (by {1})." : "You also have this from {0}."),
                                        storeName(o.store), o.creator) })),
-    folder: a.folder, local: isLocal(a) ? localSection(a) : null, size: fmtSize(a.size), away: !!a.away, storeName: storeName(a.store),
+    folder: a.folder, manifest: !(a.away || a.folder_gone || a.linked), local: isLocal(a) ? localSection(a) : null, size: fmtSize(a.size), away: !!a.away, storeName: storeName(a.store),
     files: a.files.map(f => ({ path: f.path, missing: !!f.missing, size: f.missing ? "" : fmtSize(f.size), full: a.folder + "/" + f.path,
       code: f.code ? codeWords(f.code, f.code.loose).join(" ") : "", inside: !f.missing && canLookInside(f.path) })),
     leftOut: leftOutSection(a), space: spaceSection(a), update: updateSection(a), needs: needsSection(a),
@@ -1418,24 +1418,39 @@ function openLocal(open) {
 }
 // issue #109: each folder some levels down as its own package: what that would add, before adding it
 let previewFor = "";
-// Show what adding a folder to Local would add: one product, or one for each folder in it.
+// Show what adding a folder to Local would add: one product, or one for each folder in it; and, for one whose
+// asset-manifest.json checks out, what it names it, in the fields you'd leave empty to use it.
 async function previewLocal() {
   const depth = Number($("#localDepth").value), path = $("#localPath").value.trim(), list = $("#localPreview");
   $("#localNameRow").hidden = depth > 0;
   $("#localSplitHint").hidden = !depth;
-  $("#localCreator").placeholder = depth >= 2 ? "The folder above each, or type one for all" : "You";
   const key = `${depth}|${path}|${$("#localCopy").checked}`;
-  if (!depth || !path) { list.hidden = true; previewFor = ""; return; }
-  if (key === previewFor) return;
+  if (path && key === previewFor) return;   // (leaving the field says change again: what it shows stays)
+  $("#localName").placeholder = "The folder's name";   // (translated as they're set, as the page's own are)
+  $("#localCreator").placeholder = depth >= 2 ? "The folder above each, or type one for all" : "You";
+  $("#localNote").placeholder = "A commission, a project, a friend";
+  list.hidden = true;
+  if (!path) { previewFor = ""; return; }
   previewFor = key;
   const r = await apiPost("/api/local/preview", { path, depth, copy: $("#localCopy").checked });
   if (previewFor !== key) return;   // changed meanwhile
+  if (!depth) {   // added whole: said only when its manifest names it (a path still being typed says nothing)
+    const one = r.ok && r.data.packages[0];
+    if (!one || !one.ready) return;
+    $("#localName").placeholder = one.name;
+    $("#localCreator").placeholder = one.creator;
+    if (one.note) $("#localNote").placeholder = one.note;
+    HoardUI.lists.show(list, "split", { head: "", rows: [{ name: one.name, creator: tr("by {0}", one.creator), ready: true }],
+      note: tr("Its asset-manifest.json says what it is. Leave a field empty to use what it says.") }, tr);
+    list.hidden = false;
+    return;
+  }
   list.hidden = false;
   if (!r.ok) { HoardUI.lists.show(list, "split", { head: r.data.error || "That folder can't be split.", rows: [] }, tr); return; }
   const n = r.data.packages.length;
   HoardUI.lists.show(list, "split", { head: r.data.loose ? tr(r.data.loose === 1 ? "{0} packages; 1 file in the folders above is left out:" : "{0} packages; {1} files in the folders above are left out:", n, r.data.loose)
                                                         : tr(n === 1 ? "1 package:" : "{0} packages:", n),
-    rows: r.data.packages.slice(0, 200).map(p => ({ name: p.name, creator: p.creator ? tr("by {0}", p.creator) : "", added: !!p.added })),
+    rows: r.data.packages.slice(0, 200).map(p => ({ name: p.name, creator: p.creator ? tr("by {0}", p.creator) : "", added: !!p.added, ready: !!p.ready })),
     more: n > 200 ? tr("and {0} more", n - 200) : "" }, tr);
 }
 // Add a folder (or each of its folders) to Local.
@@ -1969,6 +1984,10 @@ viewListen("downloads", detail, "click", e => {
   else if (act === "delete-file") deleteOneFile(byId.get(openId), b.dataset.path);   // (issue #445)
   else if (act === "get-file") getLeftOut(byId.get(openId), b.dataset.file);
   else if (act === "edit-copy") editableCopy(byId.get(openId), b);
+  else if (act === "manifest") {   // its asset-manifest.json, made or changed in the maker (ui/ManifestMaker.svelte)
+    const a = byId.get(openId);
+    openManifest({ folder: a.folder }, { name: a.name, creator: a.creator, page: a.public || a.page || "", category: a.type || "" });
+  }
   else if (act === "move") moveProduct(byId.get(openId), b);
   else if (act === "projects") openProjects(true);
   else if (act.startsWith("local-")) localAction(act, byId.get(openId));

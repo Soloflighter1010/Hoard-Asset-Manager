@@ -39,13 +39,14 @@ The examples below say `hoard-cli`; use whichever of these fits. Without a comma
 | `verify` | Check whether any data file was changed outside Hoard, then rebuild the catalog files. Exits with 1 if anything was changed |
 | `self-test` | Check this copy of Hoard has everything it needs |
 | `migrate <folder>` | Bring over the library list and downloads folder from Hoard 1.x |
+| `manifest <path>...` | Check an asset's `asset-manifest.json` (the file, or the folder or zip it's in) and say what's wrong with it. A store link in one is never opened ([the format](https://github.com/Soloflighter1010/Hoard-Asset-Manager/blob/main/docs/ASSET-MANIFEST.md)) |
 | `install-browser` | Download Hoard's own browser (only needed without Microsoft Edge) |
 | `debug <store> [--raw]` | Save a store's library page and a summary of what Hoard read from it, for troubleshooting. Personal details are removed; `--raw` keeps everything, with a screenshot |
 
 From 5.2.1, Hoard no longer reaches Jinxxy (see [Jinxxy](Stores#jinxxy)): a command for Jinxxy alone says so and
 does nothing, `refresh` and `sync` for every store leave it out, and `probe jinxxy` is gone.
 
-A command that changes your library (every one but `self-test` and `debug`) doesn't run while Hoard is open, and
+A command that changes your library (every one but `self-test`, `debug` and `manifest`) doesn't run while Hoard is open, and
 Hoard doesn't open while one runs: the two would change the same records at once, each writing over what the other
 saved. It says so and changes nothing; close Hoard, or do it in Hoard's window.
 
