@@ -3340,5 +3340,21 @@
  "Nothing was added yet.": "아직 아무것도 추가하지 않았어요.",
  "Stopped: {0} links weren't read.": "멈췄어요. 링크 {0}개는 읽지 않았어요.",
  "Stopped: 1 link wasn't read.": "멈췄어요. 링크 1개는 읽지 않았어요.",
- "Stopping...": "멈추는 중..."
+ "Stopping...": "멈추는 중...",
+ "Add its picture...": "그림 추가...",
+ "Change {0}'s picture": "{0}의 그림 바꾸기",
+ "Choose a picture for {0}": "{0}의 그림 고르기",
+ "Fill in {0}": "{0} 정보 입력",
+ "Fill in {0}'s name, creator and price": "{0}의 이름, 제작자, 가격 입력",
+ "Fill in...": "정보 입력...",
+ "Hoard doesn't read Jinxxy's pages, so that product is kept as its link: open it, then choose Fill in on it for its name, price and picture.": "Hoard는 Jinxxy 페이지를 읽지 않아서 이 상품은 링크로 남겨 뒀어요. 링크를 열고, 상품의 '정보 입력'에서 이름, 가격, 그림을 입력하세요.",
+ "Hoard doesn't read Jinxxy's pages, so {0} products are kept as their links: open each, then choose Fill in on it for its name, price and picture.": "Hoard는 Jinxxy 페이지를 읽지 않아서 상품 {0}개를 링크로 남겨 뒀어요. 각 링크를 열고, 상품의 '정보 입력'에서 이름, 가격, 그림을 입력하세요.",
+ "Hoard doesn't read this product's page, so it knows only its link. Open the page in your browser, then type what it shows.": "Hoard는 이 상품의 페이지를 읽지 않아서 링크만 알고 있어요. 브라우저에서 페이지를 열고, 거기 나온 내용을 입력하세요.",
+ "Hoard knows only its link.": "Hoard는 링크만 알고 있어요.",
+ "Mark {0} as 18+": "{0}을(를) 18+로 표시",
+ "Marked 18+. Choose to say it isn't for adults": "18+로 표시했어요. 고르면 성인용이 아니라고 표시해요",
+ "Type the price as the page shows it, with its currency.": "가격은 페이지에 나온 그대로, 통화까지 입력하세요.",
+ "{0} is filled in.": "{0}의 정보를 입력했어요.",
+ "{0} is marked 18+. Say it isn't for adults": "{0}은(는) 18+로 표시돼 있어요. 성인용이 아니라고 표시",
+ "{0} shows that picture now.": "이제 {0}에 그 그림이 보여요."
 }

@@ -973,6 +973,83 @@ class InHoard(IsolatedTestCase):
         view = next(s for s in self.api("/api/sets")["sets"] if s["id"] == made)
         self.assertEqual(sorted(x["name"] for x in view["items"]), ["AbC12", "FoxTail"])
 
+    def test_a_jinxxy_link_is_kept_as_a_link_for_you_to_fill_in(self):
+        """Beta testers: a Jinxxy link pasted into Add products by link was refused. It's kept now, as a link named from
+        its address, with no price or picture: Hoard never asks Jinxxy for its page. Fill in takes its name, creator,
+        price and a picture from your disk, as its page shows them in your browser. Only such a product is filled in
+        by hand."""
+        import base64
+        import urllib.request
+        from hoard import server, sets
+        from tests.test_sets import PNG_4x3
+
+        def never(*a, **k):
+            raise AssertionError("Jinxxy's page was asked for")
+        made = self.api("/api/sets", {"action": "create", "name": "Want", "items": [], "kind": "wishlist"})["made"]
+        with mock.patch.object(server, "read_store_page", never), mock.patch.object(wishlists, "read_store_page", never), \
+                mock.patch("hoard.safety.PublicPages._get", never):
+            got = self.api("/api/sets", {"action": "add-links", "id": made, "links": ["jinxxy.com/MochiWorks/fox-tail-v2"]})
+        link = "https://jinxxy.com/MochiWorks/fox-tail-v2"
+        self.assertEqual(got["links"], [{"link": link, "added": "Fox tail v2", "bookmark": True}])
+        view = lambda: next(s for s in self.api("/api/sets")["sets"] if s["id"] == made)["items"]   # noqa: E731
+        it = view()[0]
+        self.assertEqual((it["name"], it["creator"], it["url"], it.get("price"), it["pic"], it.get("bookmark")),
+                         ("Fox tail v2", "MochiWorks", link, None, None, True))
+        picture = "data:image/png;base64," + base64.b64encode(PNG_4x3).decode()
+        done = self.api("/api/sets", {"action": "details", "id": made, "key": it["key"], "name": "Fox Tail",
+                                      "creator": "Mochi Works", "price": "1,200 JPY", "image": picture})
+        self.assertNotIn("status", done)
+        it = view()[0]
+        self.assertEqual((it["name"], it["creator"], it["url"], it["price"]["amount"], it["price"]["currency"]),
+                         ("Fox Tail", "Mochi Works", link, 1200.0, "JPY"))
+        self.assertRegex(it["pic"], r"^/setcover/[0-9a-f]+/[0-9a-f]{8}\.png$")
+        with urllib.request.urlopen(self.srv.entry_url().split("/#")[0] + it["pic"] + "?k=" + self.srv.key) as r:
+            self.assertEqual((r.status, r.headers["Content-Type"]), (200, "image/png"))
+        first = sets.pictures_dir() / f"{made}-{it['pic'].rsplit('/', 1)[1]}"
+        self.assertTrue(first.is_file())
+        self.api("/api/sets", {"action": "details", "id": made, "key": it["key"], "image": None, "price": ""})
+        it = view()[0]
+        self.assertEqual((it["name"], it["pic"], it.get("price")), ("Fox Tail", None, None), "taken off; the rest stays")
+        self.assertFalse(first.exists(), "a picture taken off is deleted")
+        self.assertEqual(self.api("/api/sets", {"action": "details", "id": made, "key": it["key"], "price": "soon"})["status"], 400)
+        sets.SetStore().add_products(made, [wishlists.product("booth", "Snow Cap", id_="77", url="https://booth.pm/en/items/77")])
+        cap = next(x["key"] for x in view() if x["name"] == "Snow Cap")
+        self.assertEqual(self.api("/api/sets", {"action": "details", "id": made, "key": cap, "name": "Mine"})["status"], 400,
+                         "a product whose page Hoard reads isn't filled in by hand")
+
+    @unittest.skipUnless(BROWSER, "needs Playwright's Chromium (python -m playwright install chromium)")
+    def test_fill_in_and_18_on_a_wishlists_tile(self):
+        """On the wishlist, a product kept as its link says Hoard knows only its link, with Fill in...; and any product
+        on a wishlist you don't own can be marked 18+ (and back), as in the library (beta testers asked for it)."""
+        from playwright.sync_api import sync_playwright
+        made = self.api("/api/sets", {"action": "create", "name": "Want", "items": [], "kind": "wishlist"})["made"]
+        self.api("/api/sets", {"action": "add-links", "id": made, "links": ["https://jinxxy.com/MochiWorks/fox-tail"]})
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch()
+            page = browser.new_page()
+            errors = []
+            page.on("pageerror", lambda e: errors.append(str(e)))
+            page.goto(self.srv.entry_url())
+            page.locator("#grid .slot").first.wait_for()
+            page.evaluate("id => showSet(id)", made)
+            tile = page.locator(".slot.ext", has_text="Fox tail")
+            tile.locator(".ext-fill", has_text="Hoard knows only its link.").wait_for()
+            tile.locator("[data-setx=fill]").click()
+            page.fill("#fillName", "Fox Tail")
+            page.fill("#fillPrice", "$5")
+            page.locator("dialog.hd button[value=yes]").click()
+            tile = page.locator(".slot.ext", has_text="Fox Tail")
+            tile.locator(".ext-price", has_text="5").wait_for()
+            mark = tile.locator("[data-setx=adult]")
+            self.assertEqual(mark.get_attribute("aria-pressed"), "false")
+            mark.click()
+            page.locator(".slot.ext.adult", has_text="Fox Tail").wait_for()
+            self.assertEqual(tile.locator("[data-setx=adult]").get_attribute("aria-pressed"), "true")
+            tile.locator("[data-setx=adult]").click()
+            page.wait_for_function("() => !document.querySelector('.slot.ext.adult')")
+            browser.close()
+        self.assertEqual(errors, [])
+
     def test_stop_while_hoards_browser_waits_between_pages_keeps_what_was_read(self):
         """Hoard's browser waits the store's pace between pages; Stop chosen while it waits ends the task there, and the
         products read before it are still added to the wishlist."""

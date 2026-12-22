@@ -3340,5 +3340,21 @@
  "Nothing was added yet.": "まだ何も追加していません。",
  "Stopped: {0} links weren't read.": "停止しました:{0}件のリンクは読み込んでいません。",
  "Stopped: 1 link wasn't read.": "停止しました:1件のリンクは読み込んでいません。",
- "Stopping...": "停止中..."
+ "Stopping...": "停止中...",
+ "Add its picture...": "画像を追加...",
+ "Change {0}'s picture": "{0}の画像を変更",
+ "Choose a picture for {0}": "{0}の画像を選ぶ",
+ "Fill in {0}": "{0}の情報を入力",
+ "Fill in {0}'s name, creator and price": "{0}の名前・制作者・価格を入力",
+ "Fill in...": "情報を入力...",
+ "Hoard doesn't read Jinxxy's pages, so that product is kept as its link: open it, then choose Fill in on it for its name, price and picture.": "HoardはJinxxyのページを読み込まないため、この商品はリンクとして保存しました。リンクを開き、商品の「情報を入力」から名前・価格・画像を入力してください。",
+ "Hoard doesn't read Jinxxy's pages, so {0} products are kept as their links: open each, then choose Fill in on it for its name, price and picture.": "HoardはJinxxyのページを読み込まないため、商品{0}件をリンクとして保存しました。それぞれのリンクを開き、商品の「情報を入力」から名前・価格・画像を入力してください。",
+ "Hoard doesn't read this product's page, so it knows only its link. Open the page in your browser, then type what it shows.": "Hoardはこの商品のページを読み込まないため、リンクしか分かりません。ブラウザーでページを開き、表示されている内容を入力してください。",
+ "Hoard knows only its link.": "Hoardが知っているのはリンクだけです。",
+ "Mark {0} as 18+": "{0}を18+にする",
+ "Marked 18+. Choose to say it isn't for adults": "18+にしています。選ぶと成人向けではないことにします",
+ "Type the price as the page shows it, with its currency.": "価格はページの表示どおりに、通貨も含めて入力してください。",
+ "{0} is filled in.": "{0}の情報を入力しました。",
+ "{0} is marked 18+. Say it isn't for adults": "{0}は18+です。成人向けではないことにする",
+ "{0} shows that picture now.": "{0}にその画像を表示するようにしました。"
 }

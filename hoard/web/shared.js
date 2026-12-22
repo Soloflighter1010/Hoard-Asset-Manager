@@ -5995,6 +5995,11 @@ function setItemModel(s, i) {
     href: !href ? "" : href === buy ? safeUrl(buy) : safeUrl(new URL(href, location.href).href), buy: !!buy && href === buy,
     placeholder: i.placeholder ? { key: i.key, options: s.items.filter(x => !x.placeholder).map(x => ({ key: x.key, name: x.name })) } : null,
     price, target: price ? targetModel(s, i) : null,
+    fill: i.bookmark && isWish(s) ? { key: i.key, pic: !!i.pic, label: tr("Fill in {0}'s name, creator and price", i.name),
+                                      picLabel: tr(i.pic ? "Change {0}'s picture" : "Choose a picture for {0}", i.name) } : null,
+    mark: isWish(s) && !i.owned && !i.local && !i.placeholder && featureOn("adult")
+      ? { key: i.key, on: !!i.adult, title: tr(i.adult ? "Marked 18+. Choose to say it isn't for adults" : "Mark as 18+"),
+          label: tr(i.adult ? "{0} is marked 18+. Say it isn't for adults" : "Mark {0} as 18+", i.name) } : null,
     what: i.placeholder ? "" : i.download != null ? tr("Downloaded") : i.owned ? tr("In your library") : i.local ? tr("Not in Local now") : buy ? tr("Buy on {0}", store) : tr("No store link"),
     out: { key: i.key, title: tr(isWish(s) ? "Take it off this wishlist" : "Take it out of the set"),
            label: tr(isWish(s) ? "Take {0} off this wishlist" : "Take {0} out of the set", i.name) } };
@@ -6218,6 +6223,23 @@ function newProjectWithSet(s) {   // Projects' New project, with the set's downl
 async function setPicture(s) {
   const image = await choosePicture();
   if (image && await changeSets({ action: "picture", id: s.id, image })) toast("Its tile shows that picture now.");
+}
+// Fill in a wishlist's product whose page Hoard doesn't read (Jinxxy's: kept as a link) from its page, as you see it
+// in your own browser: its name, creator and price.
+async function fillIn(s, it) {
+  if (!it) return;
+  const res = await askForm({ icon: "heart", title: tr("Fill in {0}", it.name), ok: tr("Save"),
+    detail: tr("Hoard doesn't read this product's page, so it knows only its link. Open the page in your browser, then type what it shows."),
+    blocks: [{ type: "field", id: "fillName", label: tr("Name"), value: it.name, max: 300 },
+             { type: "field", id: "fillBy", label: tr("Creator"), value: it.creator || "", max: 200 },
+             { type: "field", id: "fillPrice", label: tr("Price"), value: it.price ? it.price.text : "", placeholder: "1,200 JPY" },
+             { type: "text", tone: "hint", text: tr("Type the price as the page shows it, with its currency.") }] });
+  if (!res.ok) return;
+  const name = String(res.fields.fillName || "").trim();
+  if (!name) { toast(tr("Give it a name.")); return; }
+  if (await changeSets({ action: "details", id: s.id, key: it.key, name, creator: String(res.fields.fillBy || "").trim(),
+                         price: String(res.fields.fillPrice || "").trim() }))
+    toast(tr("{0} is filled in.", name));
 }
 // Rename a set.
 async function renameSet(s) {
@@ -6454,7 +6476,15 @@ async function setAct(e) {
   else if (act === "unpicture") changeSets({ action: "picture", id: s.id, image: null });
   else if (act === "rename") renameSet(s);
   else if (act === "delete") deleteSets([s]);
-  else if (act === "target") {   // issue #457: the price that's news when a read finds it there, or under it
+  else if (act === "fill") fillIn(s, s.items.find(i => i.key === b.dataset.key));
+  else if (act === "fillpic") {   // a picture for a product whose page Hoard doesn't read, from your disk
+    const it = s.items.find(i => i.key === b.dataset.key), image = it && await choosePicture();
+    if (image && await changeSets({ action: "details", id: s.id, key: it.key, image })) toast(tr("{0} shows that picture now.", it.name));
+  } else if (act === "adult") {   // a wishlist's product marked 18+, or not, by you (as in the library)
+    const it = s.items.find(i => i.key === b.dataset.key);
+    if (it && await adultMarked([it.key], it.adult ? "not_adult" : "adult"))
+      toast(it.adult ? tr("Marked as not for adults.") : tr("Marked as 18+."));
+  } else if (act === "target") {   // issue #457: the price that's news when a read finds it there, or under it
     const it = s.items.find(i => i.key === b.dataset.key);
     if (!it || !it.price) return;
     const cur = it.price.currency, had = it.target ? String(it.target.amount) : "";
@@ -6725,8 +6755,11 @@ async function addByLinks(s, given = "") {
     failed.push(...(r.ok ? (r.data.links || []).filter(x => x.error) : refused.map(x => ({ link: x.link, error: r.data.error || "That set couldn't be changed." }))));
   }
   if (added.length) await T.reload().catch(() => {});   // (the wishlist, with them in it)
+  const marks = added.filter(x => x.bookmark).length;   // (Jinxxy's: kept as links, for you to fill in)
   card.finish({
     said: [added.length ? tr(added.length === 1 ? "Added {0}." : "Added {0} products.", added.length === 1 ? added[0].added : added.length) : tr("Nothing was added yet."),
+           marks ? tr(marks === 1 ? "Hoard doesn't read Jinxxy's pages, so that product is kept as its link: open it, then choose Fill in on it for its name, price and picture."
+                                  : "Hoard doesn't read Jinxxy's pages, so {0} products are kept as their links: open each, then choose Fill in on it for its name, price and picture.", marks) : "",
            later.length ? tr(later.length === 1 ? "Its store refused Hoard's request, so its page is being read in Hoard's browser (see Tasks). It'll be added once that's done."
                                                 : "Their store refused Hoard's request, so {0} pages are being read in Hoard's browser (see Tasks). They'll be added once that's done.", later.length) : "",
            stopped && (read < links.length || refused.length) ? tr(links.length - read + refused.length === 1 ? "Stopped: 1 link wasn't read." : "Stopped: {0} links weren't read.", links.length - read + refused.length) : ""].filter(Boolean).join(" "),

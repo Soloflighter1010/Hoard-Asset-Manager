@@ -42,6 +42,9 @@ def _sets_view(self) -> dict:
                 pic = "/thumb/" + app.quote(i["key"], safe=":")
             elif a and a.get("thumb"):
                 pic = "/files/" + app.quote(a["thumb"]) + (f"?v={a['thumb_v']}" if a.get("thumb_v") else "")
+            elif p.get("own_picture") and (app.sets.pictures_dir() / f"{s['id']}-{p['own_picture']}").is_file():
+                # (the picture you chose for one you filled in; not one a set brought from a file without it)
+                pic = f"/setcover/{s['id']}/{p['own_picture']}"
             elif p.get("thumbnail"):   # (with the product it's for: a place in the list is another's once one goes)
                 pic = f"/setpic/{s['id']}/{n}?p={app.pic_for(key)}"
             else:
@@ -59,6 +62,7 @@ def _sets_view(self) -> dict:
                                                  tags=[*((i or {}).get("store_tags") or []), *mine.get(key, [])],
                                                  flagged=(i or {}).get("adult") is True or p.get("adult") is True)),
                          "tags": p.get("store_tags") or [],   # its creator's tags, remembered or shared (issue #469)
+                         **({"bookmark": True} if p.get("bookmark") and not i else {}),   # (filled in by you)
                          **{k: p[k] for k in ("price", "was", "dropped", "elsewhere") if p.get(k)},   # on a wishlist: what
                          # it costs, and its page elsewhere; and the target price you set on it (issue #457)
                          **({"target": targets[key]} if s.get("kind") == "wishlist" and key in targets else {})})
@@ -132,6 +136,11 @@ def _add_links(self, sid: str, links, later: bool = False):
     delay = max(1.0, float(self.server.cfg.get("request_delay", 1.0) or 0))
     for link in [wishlists.pasted_link(str(x)[:2000]) for x in links[:30]]:   # (pasted without https://: #478)
         try:
+            p = wishlists.bookmark_of(link)   # (a store whose pages Hoard doesn't read: kept as a link, for you
+            if p:                             # to fill in from its page)
+                got.append(p)
+                said.append({"link": link[:200], "added": p["name"], "bookmark": True})
+                continue
             wishlists.pace_store(link, delay)
             p = wishlists.from_product_page(link, app.read_store_page)
         except wishlists.PageRefused:   # (issue #387: read in Hoard's browser for the store instead, as a task)
@@ -360,12 +369,12 @@ def get_setphoto(self, path, body, query):
 
 
 def get_setcover(self, path, body, query):
-    """GET /setcover/*. the picture you chose for a set's tile"""
+    """GET /setcover/*. the picture you chose for a set's tile, or for one of a wishlist's products (Fill in)"""
     srv = self.server
     u = app.urlparse(self.path)
     sid, _, name = path[len("/setcover/"):].partition("/")
     s = next((x for x in app.sets.SetStore().load()["sets"] if x["id"] == sid), None)
-    f = app.sets.picture_file(s) if s and s.get("picture") == name else None
+    f = app.sets.picture_file(s) if s and s.get("picture") == name else app.sets.own_picture_file(s, name) if s else None
     try:
         data = f.read_bytes() if f else None
     except OSError:
