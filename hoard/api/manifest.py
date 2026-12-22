@@ -16,6 +16,9 @@ def _maker_folder(self, body: dict):
     and a hidden product's only while the hidden library is unlocked."""
     srv = self.server
     if body.get("folder"):
+        if str(body["folder"]).replace("\\", "/").startswith("Local/_linked/"):   # (Hoard's promise for a folder of
+            return None, ("That folder is listed where it is, and Hoard never changes anything in it. To save a "  # yours)
+                          "manifest there yourself, choose Make an asset manifest… and that folder.", 400)
         target = app.open_target(srv.cfg, str(body["folder"])[:1000])
         if not target or not target.is_dir():
             return None, ("That product's folder isn't on disk anymore.", 404)
@@ -61,6 +64,13 @@ def post_api_manifest(self, path, body, query):
         except (ValueError, OSError) as e:
             return self._json({"error": str(e) if isinstance(e, ValueError) else "That folder can't be read."}, 400)
         return self._json({"ok": True, "problems": problems, **({"manifest": m} if m else {})})
+    rel = str(body.get("folder") or "").replace("\\", "/")
+    found = self._record_of(rel) if rel else None
+    local_one = rel.startswith("Local/")   # (yours: one that came with what you added is yours to change too)
+    if found and not local_one and (folder / NAME).exists() and any(str(f.get("path") or "").casefold() == NAME
+                                                    for f in (found[2].get("files") or {}).values()):
+        return self._json({"error": f"That {NAME} came with the product: it's one of its files, so Hoard leaves it "
+                                    "as it is (a check of your downloads would call it changed)."}, 409)
     try:
         m = am.save(folder, body.get("manifest"), replace=body.get("replace") is True)
     except ManifestError as e:
@@ -69,11 +79,37 @@ def post_api_manifest(self, path, body, query):
         return self._json({"error": f"There's already an {NAME} there that you or its creator wrote.", "exists": True}, 409)
     except (ValueError, OSError) as e:
         return self._json({"error": str(e) if isinstance(e, ValueError) else f"It couldn't be saved: {e.strerror or e}."}, 500)
+    if found and local_one:   # (a Local product: Hoard ready, as it's noted, and the size of its manifest)
+        from .. import local
+        local.note_manifest(app.root_dir(self.server.cfg), found[1], m)
     self.server.forget_index()
     return self._json({"ok": True, "path": str(folder / NAME), "manifest": m})
 
 
-METHODS = {"_maker_folder": _maker_folder}
+def _record_of(self, rel: str):
+    """The record a product's place in the catalog names, as (its store's records, key, record), or None: a Local
+    product's, or a download's in the downloads folder or another library folder ("@1/Booth/...")."""
+    from .. import libraries
+    from ..downloader import Manifest
+    rel = rel.replace("\\", "/").strip("/")
+    if rel.startswith("@"):
+        found = libraries.resolve(self.server.cfg, rel)
+        if not found:
+            return None
+        base, rest = found[0], found[1].strip("/")
+    else:
+        base, rest = app.root_dir(self.server.cfg), rel
+    parts = rest.split("/", 1)
+    if len(parts) != 2 or not (base / parts[0] / "_manifest.json").is_file():
+        return None
+    records = Manifest(base / parts[0])
+    for key, rec in records.assets.items():
+        if rec.get("folder") == parts[1]:
+            return records, key, rec
+    return None
+
+
+METHODS = {"_maker_folder": _maker_folder, "_record_of": _record_of}
 
 _REQUEST = (("folder", "string"), ("path", "string"), ("manifest", "any"), ("replace", "boolean"))
 ROUTES = [

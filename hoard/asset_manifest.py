@@ -163,6 +163,22 @@ def in_folder(folder: Path, files: list[str] | None = None) -> dict | None:
     return check(m, files)
 
 
+def _clutter(name: str) -> bool:
+    """A system's own entry in a zip, never the asset's: macOS Finder's __MACOSX folder, .DS_Store, Thumbs.db..."""
+    parts = name.split("/")
+    return parts[0] == "__MACOSX" or parts[-1].lower() in (".ds_store", "thumbs.db", "desktop.ini")
+
+
+def _zip_base(names) -> str:
+    """Where a zip's manifest is looked for: its top, or its one top folder ("Jacket/") when the manifest is there,
+    whatever clutter a system left beside it (a zip made in macOS Finder has __MACOSX/ too)."""
+    names = [n for n in names if not _clutter(n)]
+    tops = {n.split("/", 1)[0] for n in names}
+    if NAME not in names and len(tops) == 1 and f"{next(iter(tops))}/{NAME}" in names:
+        return next(iter(tops)) + "/"
+    return ""
+
+
 def in_zip(path: Path) -> dict | None:
     """The manifest at the top of a zip (or of its one top folder, as many are made), checked against what the zip
     holds, or None when there's none. Nothing is extracted: only the manifest is read, at most MAX_BYTES of it.
@@ -170,10 +186,7 @@ def in_zip(path: Path) -> dict | None:
     try:
         with zipfile.ZipFile(path) as z:
             names = [i.filename for i in z.infolist() if not i.is_dir()]
-            tops = {n.split("/", 1)[0] for n in names}
-            base = ""
-            if NAME not in names and len(tops) == 1 and f"{next(iter(tops))}/{NAME}" in names:
-                base = next(iter(tops)) + "/"
+            base = _zip_base(names)
             info = next((i for i in z.infolist() if i.filename == base + NAME), None)
             if info is None:
                 return None
@@ -183,7 +196,7 @@ def in_zip(path: Path) -> dict | None:
                 raw = fh.read(MAX_BYTES + 1)
     except (zipfile.BadZipFile, OSError, RuntimeError, NotImplementedError) as e:
         raise ManifestError([f"$: the zip couldn't be read ({e})"]) from None
-    present = [n[len(base):] for n in names if n.startswith(base) and n != base + NAME]
+    present = [n[len(base):] for n in names if n.startswith(base) and n != base + NAME and not _clutter(n)]
     return check(parse(raw), present)
 
 
@@ -210,9 +223,7 @@ def picture_of(source: Path, rel: str, limit: int) -> tuple[bytes, str] | None:
         elif source.suffix.lower() == ".zip":
             with zipfile.ZipFile(source) as z:
                 infos = {i.filename: i for i in z.infolist()}
-                tops = {n.split("/", 1)[0] for n in infos}
-                base = "" if NAME in infos else f"{next(iter(tops))}/" if len(tops) == 1 else ""
-                info = infos.get(base + rel)
+                info = infos.get(_zip_base([i.filename for i in z.infolist() if not i.is_dir()]) + rel)
                 if info is None or info.file_size > limit:
                     return None
                 with z.open(info) as fh:
@@ -310,19 +321,18 @@ def from_catalog(entry: dict, product_id, category: str | None, version: str, th
          "creator": _tidy(entry.get("creator"))[:200], "version": version,
          **({"category": category.capitalize()} if category and category.capitalize() in CATEGORIES else {}),
          **({"store_links": {store: entry["page"]}} if entry.get("page") else {}),
-         **({"thumbnail": thumbnail} if thumbnail else {}),
+         **({"thumbnail": thumbnail} if thumbnail and thumbnail.lower().endswith(IMAGE_EXT) else {}),
          "files": files, "generator": f"{GENERATOR} {__version__}"}
-    try:
-        parse(json.dumps(m))
-    except ManifestError:
-        if "store_links" not in m:
-            return None
-        m.pop("store_links")   # (a page that isn't a product's own public one: the manifest goes without it)
+    # (what a manifest can do without, left out in turn when it doesn't check out: a page that isn't a product's own
+    # public one, then a picture whose path a manifest can't name; never its name or its files)
+    for drop in (None, "store_links", "thumbnail"):
+        m.pop(drop, None)
         try:
             parse(json.dumps(m))
+            return m
         except ManifestError:
-            return None
-    return m
+            continue
+    return None
 
 
 def hoards_own(folder: Path) -> bool:
@@ -440,22 +450,50 @@ def save(folder: Path, value, replace: bool = False) -> dict:
     return m
 
 
-def summary_of(folder: Path) -> dict | None:
-    """What the Downloads index keeps of a download's own asset-manifest.json (its creator's, or the one Hoard
-    wrote): its asset_id, version, generator and what it needs, as a Local product's from_manifest is; None when it
-    has none, or one whose shape doesn't check out. Its files aren't checked against the folder here (the index reads
-    every product's each time it's built): it's what the manifest says, never more. Never through a link."""
-    from .safety import UnsafePath, open_under
-    there = folder / NAME
-    try:
-        if there.is_symlink() or not there.is_file():
-            return None
-        with open_under(folder, NAME) as fh:
-            m = parse(fh.read(MAX_BYTES + 1))
-    except (UnsafePath, OSError, ManifestError):
+def one_zip(files) -> str | None:
+    """The one zip a download is (its files: one .zip, beside nothing but what Hoard keeps with it), or None."""
+    own = [f for f in files or [] if not f.startswith("_thumbnail.") and f not in ("asset.json", NAME)]
+    return own[0] if len(own) == 1 and "/" not in own[0] and own[0].lower().endswith(".zip") else None
+
+
+def zip_manifest(folder: Path, files) -> dict | None:
+    """The creator's manifest inside a download that's one zip (one_zip), checked, or None (none, or one that doesn't
+    check out). Only the manifest is read from the zip, never through a link."""
+    rel = one_zip(files)
+    if not rel or (folder / rel).is_symlink():
         return None
+    try:
+        return in_zip(folder / rel)
+    except ManifestError:
+        return None
+
+
+def _summary(m: dict) -> dict:
+    """What the Downloads index keeps of a manifest: its asset_id, version, generator and what it needs."""
     return {"asset_id": m["asset_id"], "version": m["version"], **({"generator": m["generator"]} if m.get("generator") else {}),
             **({"dependencies": m["dependencies"]} if m.get("dependencies") else {})}
+
+
+def summary_of(folder: Path, files=None) -> dict | None:
+    """What the Downloads index keeps of a download's own asset-manifest.json (its creator's, or the one Hoard
+    wrote): its asset_id, version, generator and what it needs, as a Local product's from_manifest is; None when it
+    has none, or one whose shape doesn't check out. A download that's one zip with its creator's manifest inside
+    (files: the record's) has that one, over any Hoard wrote. Its files aren't checked against the folder here (the
+    index reads every product's each time it's built): it's what the manifest says, never more. Never through a
+    link."""
+    from .safety import UnsafePath, open_under
+    there, top = folder / NAME, None
+    try:
+        if not there.is_symlink() and there.is_file():
+            with open_under(folder, NAME) as fh:
+                top = parse(fh.read(MAX_BYTES + 1))
+    except (UnsafePath, OSError, ManifestError):
+        top = None
+    if top is None or top.get("generator"):   # (none, or only Hoard's: the creator's, in its zip, comes first)
+        inside = zip_manifest(folder, files) if files else None
+        if inside:
+            return _summary(inside)
+    return _summary(top) if top else None
 
 
 def example() -> dict:

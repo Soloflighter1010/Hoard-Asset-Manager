@@ -176,6 +176,24 @@ class LibraryFolders(IsolatedTestCase):
         with self.assertRaises(ValueError):
             downloader.move_product(self.cfg, self.root, tag_key("Booth", "Rusk"), 5)   # not a folder of yours
 
+    def test_a_manifest_you_saved_goes_with_it(self):
+        """An asset-manifest.json you saved for a product with the maker moves with it, as its picture does; one
+        Hoard wrote goes, and is written again where it went."""
+        from hoard import asset_manifest as am
+        rusk = self.root / "Booth" / "Kitsu Studio" / "Rusk"
+        mine = {**am.example(), "files": ["rusk.unitypackage"]}
+        del mine["thumbnail"]
+        (rusk / am.NAME).write_text(json.dumps(mine), "utf-8")
+        downloader.move_product(self.cfg, self.root, tag_key("Booth", "Rusk"), 1)
+        moved = self.drive / "Booth" / "Kitsu Studio" / "Rusk"
+        self.assertEqual(json.loads((moved / am.NAME).read_text("utf-8")), mine)
+        self.assertFalse(rusk.exists(), "nothing left behind")
+        self.assertTrue(am.hoards_own(self.anko), "Anko has Hoard's own")
+        downloader.move_product(self.cfg, self.root, tag_key("Booth", "Anko"), 0)
+        here = self.root / "Booth" / "Kitsu Studio" / "Anko"
+        self.assertFalse(self.anko.exists())
+        self.assertTrue(am.hoards_own(here), "written again where it went")
+
     def test_a_move_that_goes_wrong_leaves_it_where_it_was(self):
         (self.anko / "Textures" / "body.png").write_bytes(b"PNG!")   # same size, different contents
         with self.assertRaises(ValueError):

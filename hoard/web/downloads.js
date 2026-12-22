@@ -757,7 +757,7 @@ function showDetail(a, focus = true) {
     others: otherCopies(a).map(o => ({ id: o.id, text: tr(o.store === a.store ? (o.creator !== a.creator ? "You have another copy of this (by {1})." : "You have another copy of this.")
                                                      : (o.creator !== a.creator ? "You also have this from {0} (by {1})." : "You also have this from {0}."),
                                        storeName(o.store), o.creator) })),
-    folder: a.folder, manifest: !(a.away || a.folder_gone), local: isLocal(a) ? localSection(a) : null, size: fmtSize(a.size), away: !!a.away, storeName: storeName(a.store),
+    folder: a.folder, manifest: !(a.away || a.folder_gone || a.linked), local: isLocal(a) ? localSection(a) : null, size: fmtSize(a.size), away: !!a.away, storeName: storeName(a.store),
     files: a.files.map(f => ({ path: f.path, missing: !!f.missing, size: f.missing ? "" : fmtSize(f.size), full: a.folder + "/" + f.path,
       code: f.code ? codeWords(f.code, f.code.loose).join(" ") : "", inside: !f.missing && canLookInside(f.path) })),
     leftOut: leftOutSection(a), space: spaceSection(a), update: updateSection(a), needs: needsSection(a),

@@ -1420,6 +1420,11 @@ def move_product(cfg: dict, root: Path, key: str, to: int, progress=None, commit
     if dest.is_symlink() or (os.path.lexists(dest) and not dest.is_dir()):
         raise ValueError(f"{dest} is already there and isn't a folder. Move or rename it first.")
     extras = [p.name for p in src.glob("_thumbnail.*") if p.is_file() and not p.is_symlink()] if src.is_dir() else []
+    from .asset_manifest import NAME as MANIFEST, hoards_own as hoards
+    listed = {str(f.get("path") or "").casefold() for f in rec["files"].values()}
+    yours = src / MANIFEST   # (one you saved for it, with the maker: it goes with it, as its picture does)
+    if src.is_dir() and MANIFEST not in listed and yours.is_file() and not yours.is_symlink() and not hoards(src):
+        extras.append(MANIFEST)
     from . import previous   # its previous versions go with it
     extras += [v["path"] for v in previous.listed(src, [f.get("path") for f in rec["files"].values()])] if src.is_dir() else []
     made: list[Path] = []
@@ -1977,6 +1982,8 @@ def _write_asset_manifest(adir: Path, entry: dict, known, base: Path) -> int:
     from . import asset_manifest as am
     from .downloads import _thumbnail
     if entry.get("store") not in am.GENERATED_STORES or any(f.casefold() == am.NAME for f in entry.get("files") or []):
+        return 0
+    if am.zip_manifest(adir, entry.get("files") or []):   # (one zip, with its creator's manifest inside: that's it)
         return 0
     product_id, category = known or (None, None)
     newest = 0.0

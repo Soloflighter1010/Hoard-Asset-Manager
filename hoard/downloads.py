@@ -260,7 +260,7 @@ def build_index(root: Path, catalog: list[dict], libraries: list[Path] | None = 
             # what its asset-manifest.json says (asset_manifest.py): a Local product's, as it was added; a download's,
             # its creator's or the one Hoard writes beside it
             "manifest": described.get((str(base), e["folder"])) if e["store"] == "Local"
-                        else (summary_of(folder) if folder is not None and not not_here else None),
+                        else (summary_of(folder, e.get("files")) if folder is not None and not not_here else None),
             "group": mine.get("group") if isinstance(mine.get("group"), str) else "",   # (one of Local's folders: #479)
             "tag_key": tag_key(e["store"], e["name"], identities.get((str(base), e["folder"]))),
             "tags": [],
