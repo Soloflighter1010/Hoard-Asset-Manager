@@ -482,9 +482,11 @@ def _read_prices(sid: str, todo: list, keep: bool = False) -> None:
 
 def post_api_sets_prices(self, path, body, query):
     """POST /api/sets/prices {id}: issue #384. The prices of a set's products you don't own, read from their public
-    pages in the background (PRICE_PAGES at most), at most once a PRICE_EVERY. {"started": bool}."""
+    pages in the background (PRICE_PAGES at most), at most once a PRICE_EVERY. A product on a store Hoard no longer
+    reaches (Jinxxy: stores/policy.py) keeps its link, as a bookmark, but its price is never read. {"started": bool}."""
     import calendar
     import time as _time
+    from ..stores.policy import online
     sid = body.get("id")
     s = next((x for x in app.sets.SetStore().load()["sets"] if x["id"] == sid), None) if isinstance(sid, str) else None
     if s is None or s.get("kind") == "wishlist" or sid in _pricing:
@@ -498,7 +500,8 @@ def post_api_sets_prices(self, path, body, query):
     owned = {app.tag_key(i["store"], i["name"], i.get("id")) for i in self.server.lib.snapshot()[0]}
     known = s.get("products") or {}
     todo = [(k, known[k]["url"]) for k in s["items"]
-            if k not in owned and known.get(k, {}).get("url") and known[k]["store"] in app.STORES][:PRICE_PAGES]
+            if k not in owned and known.get(k, {}).get("url") and known[k]["store"] in app.STORES
+            and online(known[k]["store"])][:PRICE_PAGES]
     if not todo:
         return self._json({"started": False})
     _pricing.add(sid)
