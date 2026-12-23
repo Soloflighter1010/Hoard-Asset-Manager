@@ -4,8 +4,10 @@
    the same look at /api/status the Tasks count and the shelf's pill take theirs from); its words are its button's
    label, for screen readers, and the pill, the Tasks window and the download panel still say it all in words. When
    something goes wrong it turns red with a "!" until it's chosen: then the problems Hoard saw are listed, with a way
-   to make a support report. A few run about the splash while Hoard opens. Reduce motion (Settings, or the system's)
-   keeps it still, in the pose, and none run about. */
+   to make a support report. A few run about the splash while Hoard opens. While nothing runs it has moments of its
+   own (mascotAct): it waves hello, looks about, stretches, polishes itself, spins when petted quickly, and peeks out
+   from under its lid at the pointer. Reduce motion (Settings, or the system's) keeps it still, in the pose, with none
+   of those, and none run about. */
 
 const MASCOT_POSES = ["idle", "reading", "downloading", "working", "waiting", "new", "success", "problems", "error", "offline", "run",
                       "catch", "sleep"];
@@ -254,11 +256,47 @@ function mascotPet() {
   if (!svg) return;
   MASCOT.lastActive = Date.now();
   mascotPaint();
+  const now = Date.now();
+  MASCOT.pets = [...(MASCOT.pets || []).filter(t => now - t < MASCOT_SPIN_MS), now];
+  if (MASCOT.pets.length >= 3) {   // (petted three times quickly: a spin, in the pet's place)
+    clearTimeout(MASCOT.petTimer);
+    delete svg.dataset.pet;
+    if (mascotAct("spin")) { MASCOT.pets = []; return; }
+  }
+  delete svg.dataset.act;   // (a moment under way gives way to the pet)
   delete svg.dataset.pet; void svg.getBoundingClientRect();
   svg.dataset.pet = "on";
   clearTimeout(MASCOT.petTimer);
   MASCOT.petTimer = setTimeout(() => delete svg.dataset.pet, 1000);
   if (svg.dataset.cat !== "on" && Math.random() < .35) mascotCat(true);
+}
+
+/* ---------- Its moments (6.0 beta 3's notes: new animations and actions): on top of the idle pose (data-act, mascot.css),
+   each a second or two, then back to what it was doing. Only while nothing runs and nothing is wrong, and never with
+   Reduce motion: they say nothing about Hoard, so the pose and its words stay what they are. */
+const MASCOT_ACT_MS = { wave: 1900, look: 2400, stretch: 2200, polish: 2600, spin: 1300 };
+const MASCOT_FIDGETS = ["look", "stretch", "polish"];   // (the ones it does by itself, now and then)
+const MASCOT_SPIN_MS = 1600;   // (three pets within this: a spin)
+const MASCOT_AWAY_MS = 10 * 60 * 1000;   // (Hoard's window out of sight this long: a wave when you're back)
+// Do a moment (act: one of MASCOT_ACT_MS) if it may: whether it did.
+function mascotAct(act) {
+  const svg = document.querySelector("#mascot .hm");
+  if (!svg || !(act in MASCOT_ACT_MS) || !mascotMotionOk() || document.visibilityState === "hidden") return false;
+  if (svg.dataset.pose !== "idle" || svg.dataset.pet) return false;   // (busy showing what Hoard's doing, or being petted)
+  delete svg.dataset.act; void svg.getBoundingClientRect();   // (the same one again starts again)
+  svg.dataset.act = act;
+  clearTimeout(MASCOT.actTimer);
+  MASCOT.actTimer = setTimeout(() => { if (svg.dataset.act === act) delete svg.dataset.act; }, MASCOT_ACT_MS[act]);
+  return true;
+}
+// Now and then while nothing runs and someone's at Hoard (not while it dozes, nor while the cat's there): one of its
+// fidgets; then the next, a while later.
+function mascotFidget() {
+  clearTimeout(MASCOT.fidgetTimer);
+  const svg = document.querySelector("#mascot .hm");
+  if (svg && svg.dataset.cat !== "on" && Date.now() - MASCOT.lastActive < MASCOT_DOZE_MS)
+    mascotAct(MASCOT_FIDGETS[Math.floor(Math.random() * MASCOT_FIDGETS.length)]);
+  MASCOT.fidgetTimer = setTimeout(mascotFidget, (45 + Math.random() * 75) * 1000);
 }
 
 // Something went wrong (what: the kind, in a few words; detail: what Hoard said): it goes on the list, and the mascot
@@ -416,6 +454,17 @@ function mascotWire(b) {
     }, { capture: true });
   for (const kind of ["drop", "dragend"]) addEventListener(kind, () => { MASCOT.dragAt = 0; mascotPaint(); }, { capture: true });
   mascotCatTimer = setTimeout(() => mascotCat(true), (30 + Math.random() * 90) * 1000);   // (its first visit)
+  setTimeout(() => mascotAct("wave"), 1500);   // (hello, as Hoard opens)
+  MASCOT.fidgetTimer = setTimeout(mascotFidget, (40 + Math.random() * 60) * 1000);
+  document.addEventListener("visibilitychange", () => {   // (back after a while: hello again)
+    if (document.visibilityState === "hidden") { MASCOT.hiddenAt = Date.now(); return; }
+    if (MASCOT.hiddenAt && Date.now() - MASCOT.hiddenAt > MASCOT_AWAY_MS) {   // (it dozed off meanwhile: you're back, so
+      MASCOT.lastActive = Date.now();                                          // it wakes first, then waves)
+      mascotPaint();
+      setTimeout(() => mascotAct("wave"), 600);
+    }
+    MASCOT.hiddenAt = 0;
+  });
   addEventListener("online", mascotPaint);
   addEventListener("offline", mascotPaint);
   // something in the page itself that went wrong (Hoard's own script, not an extension's)

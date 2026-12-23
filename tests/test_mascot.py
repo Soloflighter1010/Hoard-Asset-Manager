@@ -219,6 +219,44 @@ class InTheBar(IsolatedTestCase):
         self.assertEqual(page.evaluate("() => document.querySelector('#mascot .hm').dataset.pose"), "catch")
         page.wait_for_function("() => document.querySelector('#mascot .hm').dataset.pose === 'idle'", timeout=3000)
 
+    def test_its_moments_while_nothing_runs(self):
+        """6.0 beta 3's notes, new animations and actions: on top of the idle pose, a moment at a time (a wave, a look
+        about, a stretch, a polish, a spin when petted three times quickly), each for a second or two; none while
+        Hoard is busy or something's wrong, nor with Reduce motion; a peek from under its lid at the pointer."""
+        page = self.open()
+        page.evaluate(self.SAY, {})
+        act = "() => document.querySelector('#mascot .hm').dataset.act || ''"
+        acts = page.evaluate("Object.keys(MASCOT_ACT_MS)")
+        self.assertEqual(acts, ["wave", "look", "stretch", "polish", "spin"])
+        css = (REPO / "hoard" / "web" / "mascot.css").read_text("utf-8")
+        for name in acts:
+            with self.subTest(act=name):
+                self.assertIn(f'[data-act="{name}"]', css, "drawn")
+                self.assertTrue(page.evaluate("a => mascotAct(a)", name))
+                self.assertEqual(page.evaluate(act), name)
+        page.wait_for_function(act.replace("|| ''", "=== undefined"), timeout=5000)   # (over by itself)
+        self.assertFalse(page.evaluate("() => mascotAct('dance')"), "only its own")
+        for _ in range(3):   # (petted three times quickly: a spin)
+            page.click("#mascot")
+        self.assertEqual(page.evaluate(act), "spin")
+        page.wait_for_function(act.replace("|| ''", "=== undefined"), timeout=5000)
+        page.evaluate(self.SAY, {"job": {"running": True, "task": "download", "message": "Downloading"}})
+        self.assertFalse(page.evaluate("() => mascotAct('wave')"), "not while Hoard is busy")
+        page.evaluate(self.SAY, {})
+        page.evaluate("() => document.body.classList.add('less-motion')")
+        self.assertFalse(page.evaluate("() => mascotAct('wave')"), "not with Reduce motion")
+        page.evaluate("() => document.body.classList.remove('less-motion')")
+        # back after its window was out of sight a while (it dozed off meanwhile): it wakes, and waves hello
+        page.evaluate("() => { MASCOT.hiddenAt = Date.now() - 11 * 60 * 1000; MASCOT.lastActive = 0; mascotPaint(); "
+                      "document.dispatchEvent(new Event('visibilitychange')); }")
+        page.wait_for_function("() => document.querySelector('#mascot .hm').dataset.act === 'wave'", timeout=3000)
+        page.wait_for_function(act.replace("|| ''", "=== undefined"), timeout=5000)
+        self.assertIn('#mascot:hover .hm[data-pose="idle"]:not([data-act]):not([data-pet]) .hm-lid', css, "a peek at the pointer")
+        page.hover("#mascot")
+        page.wait_for_timeout(600)
+        lid = page.evaluate("() => getComputedStyle(document.querySelector('#mascot .hm-lid')).transform")
+        self.assertNotIn(lid, ("none", ""), "its lid lifted")
+
     def test_it_dozes_off_and_wakes(self):
         page = self.open()
         self.assertEqual(page.evaluate("() => { MASCOT.lastActive = 0; return (" + self.SAY + ")({}); }")[0], "sleep")

@@ -303,6 +303,48 @@
 @keyframes hm-wiggle { 0%, 100% { transform: none; } 20% { transform: rotate(-8deg); } 40% { transform: rotate(7deg); } 60% { transform: rotate(-5deg); } 80% { transform: rotate(3deg); } }
 @keyframes hm-cat-wiggle { 0%, 100% { transform: none; } 25% { transform: rotate(10deg); } 50% { transform: translateY(-3px); } 75% { transform: rotate(-10deg); } }
 
+/* Its moments (mascotAct), on top of the idle pose, each once: a hello with one arm; a look to one side and the other;
+   a stretch with a yawn; a rub of its side till its lid shines; a spin, when petted three times quickly. A peek out from
+   under its lid at the pointer over it. */
+.hm[data-pose="idle"][data-act] .hm-all, .hm[data-pose="idle"][data-act] :is(.hm-arm-l, .hm-arm-r) { animation: none; }
+.hm[data-pose="idle"]:is([data-act="wave"], [data-act="polish"], [data-act="spin"]) :is(.hm-eyes-open, .hm-m-smile) { display: none; }
+.hm[data-pose="idle"]:is([data-act="wave"], [data-act="polish"], [data-act="spin"]) .hm-eyes-happy { display: inline; }
+.hm[data-pose="idle"]:is([data-act="wave"], [data-act="spin"]) .hm-m-grin { display: inline; }
+.hm[data-pose="idle"][data-act="wave"] .hm-arm-r { animation: hm-hello .38s ease-in-out 5 alternate both; }
+.hm[data-pose="idle"][data-act="wave"] .hm-tilt { animation: hm-hello-tilt 1.9s ease-in-out both; }
+@keyframes hm-hello { from { transform: rotate(-48deg); } to { transform: rotate(-92deg); } }
+@keyframes hm-hello-tilt { 0%, 100% { transform: none; } 15%, 85% { transform: rotate(5deg); } }
+.hm[data-pose="idle"][data-act="look"] .hm-eyes-open { animation: hm-look 2.4s ease-in-out both; }
+.hm[data-pose="idle"][data-act="look"] .hm-tilt { animation: hm-look-tilt 2.4s ease-in-out both; }
+@keyframes hm-look { 0%, 100% { transform: none; } 15%, 40% { transform: translateX(-3.5px); } 55%, 82% { transform: translateX(3.5px); } }
+@keyframes hm-look-tilt { 0%, 100% { transform: none; } 15%, 40% { transform: rotate(-4deg); } 55%, 82% { transform: rotate(4deg); } }
+.hm[data-pose="idle"][data-act="stretch"] :is(.hm-eyes-open, .hm-m-smile) { display: none; }
+.hm[data-pose="idle"][data-act="stretch"] :is(.hm-eyes-shut, .hm-m-o) { display: inline; }
+.hm[data-pose="idle"][data-act="stretch"] .hm-all { animation: hm-stretch 2.2s ease-in-out both; }
+.hm[data-pose="idle"][data-act="stretch"] .hm-arm-l { animation: hm-stretch-l 2.2s ease-in-out both; }
+.hm[data-pose="idle"][data-act="stretch"] .hm-arm-r { animation: hm-stretch-r 2.2s ease-in-out both; }
+.hm[data-pose="idle"][data-act="stretch"] .hm-m-o { animation: hm-yawn 2.2s ease-in-out both; transform-box: fill-box; transform-origin: center; }
+@keyframes hm-stretch { 0%, 100% { transform: none; } 30%, 70% { transform: scale(.95, 1.08); } }
+@keyframes hm-stretch-l { 0%, 100% { transform: none; } 30%, 70% { transform: rotate(52deg); } }
+@keyframes hm-stretch-r { 0%, 100% { transform: none; } 30%, 70% { transform: rotate(-52deg); } }
+@keyframes hm-yawn { 0%, 100% { transform: scale(.6); } 35%, 65% { transform: scale(1.25, 1.35); } }
+.hm[data-pose="idle"][data-act="polish"] .hm-arm-r { animation: hm-rub .2s ease-in-out 10 alternate both; }
+.hm[data-pose="idle"][data-act="polish"] .hm-spark { animation: hm-shine 2.6s ease-out both; }
+.hm[data-pose="idle"][data-act="polish"] .hm-tilt { animation: hm-polish-tilt 2.6s ease-in-out both; }
+@keyframes hm-rub { from { transform: rotate(-22deg); } to { transform: rotate(-58deg); } }
+@keyframes hm-shine { 0%, 70% { transform: scale(1); } 82% { transform: scale(1.9) rotate(45deg); } 100% { transform: scale(1) rotate(90deg); } }
+@keyframes hm-polish-tilt { 0%, 100% { transform: none; } 10%, 75% { transform: rotate(-3deg); } }
+.hm[data-pose="idle"][data-act="spin"] .hm-tilt { animation: hm-spin 1.3s cubic-bezier(.3, .9, .4, 1) both; }
+.hm[data-pose="idle"][data-act="spin"] .hm-shadow { animation: hm-jump-shadow 1.3s ease-in-out both; }
+.hm[data-pose="idle"][data-act="spin"] .hm-arm-l { animation: hm-wave-l .3s ease-in-out 4 alternate both; }
+.hm[data-pose="idle"][data-act="spin"] .hm-arm-r { animation: hm-wave-r .3s ease-in-out 4 alternate both; }
+@keyframes hm-spin { 0% { transform: none; } 20% { transform: translateY(-12px) scaleX(.2); } 40% { transform: translateY(-16px) scaleX(-1); }
+  60% { transform: translateY(-12px) scaleX(.2); } 80% { transform: none; } 90% { transform: scale(1.06, .94); } 100% { transform: none; } }
+#mascot:hover .hm[data-pose="idle"]:not([data-act]):not([data-pet]) .hm-lid { animation: hm-peek .45s ease-out both; }
+#mascot:hover .hm[data-pose="idle"]:not([data-act]):not([data-pet]) .hm-eyes-open { animation: hm-peek-eyes .45s ease-out both; }
+@keyframes hm-peek { to { transform: translate(0, -2px) rotate(-11deg); } }
+@keyframes hm-peek-eyes { to { transform: translateY(-2px); } }
+
 /* Reduce motion: every pose held still at its clearest (Hoard's own setting stops it too: body.less-motion) */
 @media (prefers-reduced-motion: reduce) { .hm, .hm * { animation: none !important; } }
 .hm.hm-still, .hm.hm-still * { animation: none !important; }
