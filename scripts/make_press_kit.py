@@ -1,8 +1,10 @@
 """The press kit's logos (site/press.html): Hoard's logo and its mark, as the website's bar draws them, made into
 files of their own, each colour written out (the site's take them from its stylesheet), for dark backgrounds and
-for light ones, as SVG and as PNG with a see-through background.
+for light ones, as SVG and as PNG with a see-through background. And its mascot (issue #637): the box from Hoard's
+bar (hoard/web/mascot.js), standing still, for dark backgrounds and light ones the same way, and as an animated GIF
+of a few of its poses (promo/mascot_gifs.py's, smaller; with Pillow, from promo/requirements.txt).
 
-    python3 scripts/make_press_kit.py      writes site/img/press/hoard-*.svg and .png
+    python3 scripts/make_press_kit.py      writes site/img/press/hoard-*.svg, .png and hoard-mascot.gif
 
 Run it after the logo changes (scripts/site_chrome.py has it); the files are kept in the repository. The press kit's
 download, with these and the screenshots, is made when the site is built (scripts/build_press_kit.py). Needs
@@ -39,6 +41,67 @@ def standalone(svg: str, outline: str, word: str | None) -> str:
     return svg.replace("<svg ", '<svg xmlns="http://www.w3.org/2000/svg" ', 1) + "\n"
 
 
+WEB = REPO / "hoard" / "web"
+# name: (its limbs' colour, the background it's for), as a theme's --bone and --cave give them
+MASCOTS = {"hoard-mascot-on-dark": ("#F4EDE3", DARK), "hoard-mascot-on-light": (DARK, LIGHT)}
+MASCOT_PNG = 1024   # its PNG's width
+MASCOT_GIF = (320, 20)   # the GIF's size and frames a second: small enough for a post
+
+
+def mascot_svg(page, limbs: str, light: bool) -> str:
+    """The mascot standing still (idle, at its clearest) as a file of its own: each part as mascot.css draws it, its
+    colours, strokes and turns written in, and what doesn't show left out, so it needs no stylesheet."""
+    css, js = (WEB / "mascot.css").read_text("utf-8"), (WEB / "mascot.js").read_text("utf-8")
+    page.set_content(f"<style>:root {{ --bone: {limbs}; }}\n{css}</style><div id='m'></div><script>{js}</script>")
+    return page.evaluate("""light => {
+        const m = document.getElementById('m');
+        m.innerHTML = mascotMarkup('idle');
+        const svg = m.firstElementChild;
+        svg.classList.add('hm-still');
+        if (light) svg.classList.add('hm-light');
+        const keep = ['fill', 'stroke', 'stroke-width', 'stroke-linecap', 'stroke-linejoin', 'opacity', 'fill-opacity'];
+        for (const el of [...svg.querySelectorAll('*')].reverse()) {   // (the innermost first: a part, then its group)
+          const cs = getComputedStyle(el);
+          if (cs.display === 'none') { el.remove(); continue; }
+          if (/^(path|rect|circle|ellipse)$/.test(el.tagName))
+            for (const k of keep) el.setAttribute(k, cs.getPropertyValue(k));
+          else if (cs.opacity !== '1') el.setAttribute('opacity', cs.opacity);   // (a group's own: the cheeks' blush)
+          if (cs.transform && cs.transform !== 'none') {   // (where it's placed and turned: its own transform, or the
+            const box = cs.transformBox === 'fill-box' ? el.getBBox() : { x: 0, y: 0 };   // stylesheet's in its place,
+            const [ox, oy] = cs.transformOrigin.split(' ').map(parseFloat);                  // about its own point)
+            const x = box.x + ox, y = box.y + oy;
+            el.setAttribute('transform', x || y ? `translate(${x} ${y}) ${cs.transform} translate(${-x} ${-y})` : cs.transform);
+          } else el.removeAttribute('transform');
+          el.removeAttribute('class');
+        }
+        for (const k of ['class', 'data-pose', 'aria-hidden', 'focusable', 'role', 'aria-label']) svg.removeAttribute(k);
+        svg.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+        return svg.outerHTML;
+    }""", light) + "\n"
+
+
+def mascot_gif(page, path: Path) -> bool:
+    """The mascot's GIF (promo/mascot_gifs.py's sampler, on the dark background), smaller; False without Pillow."""
+    try:
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("mascot_gifs", REPO / "promo" / "mascot_gifs.py")
+        gifs = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(gifs)
+        from PIL import Image  # noqa: F401
+    except ImportError:
+        print("hoard-mascot.gif: left as it is (needs Pillow: pip install -r promo/requirements.txt)")
+        return False
+    size, fps = MASCOT_GIF
+    page.set_viewport_size({"width": size, "height": size})
+    page.set_content(gifs.page_html("dark", size))
+    shots = []
+    for pose in gifs.SAMPLER:
+        loop = gifs.frames(page, pose, fps)
+        shots += [loop[n % len(loop)] for n in range(max(len(loop), 2 * fps))]
+    gifs.save_gif(shots, path, fps)
+    return True
+
+
 def main() -> int:
     """Make the press kit's pictures and logos, and its zip."""
     from playwright.sync_api import sync_playwright
@@ -56,6 +119,18 @@ def main() -> int:
                              f'{text.replace("<svg ", f"<svg width={width} height={height} ", 1)}</body>')
             page.locator("svg").screenshot(path=str(OUT / f"{name}.png"), omit_background=True)
             print(f"{name}: {width} × {height}")
+        for name, (limbs, ground) in MASCOTS.items():
+            text = mascot_svg(page, limbs, ground == LIGHT)
+            (OUT / f"{name}.svg").write_text(text, "utf-8")
+            box = re.search(r'viewBox="([-\d.]+) ([-\d.]+) ([\d.]+) ([\d.]+)"', text)
+            height = round(MASCOT_PNG * float(box[4]) / float(box[3]))
+            page.set_viewport_size({"width": MASCOT_PNG, "height": height})
+            page.set_content(f'<body style="margin:0;background:transparent">'
+                             f'{text.replace("<svg ", f"<svg width={MASCOT_PNG} height={height} ", 1)}</body>')
+            page.locator("svg").screenshot(path=str(OUT / f"{name}.png"), omit_background=True)
+            print(f"{name}: {MASCOT_PNG} × {height}")
+        if mascot_gif(page, OUT / "hoard-mascot.gif"):
+            print(f"hoard-mascot.gif: {MASCOT_GIF[0]} × {MASCOT_GIF[0]}")
         browser.close()
     return 0
 

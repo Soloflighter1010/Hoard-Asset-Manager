@@ -158,6 +158,44 @@ class Tour(IsolatedTestCase):
         self.assertFalse(page.locator("#tourNote").is_visible(), "not offered again")
         page.close()
 
+    def test_the_mascot_teaches_each_step(self):
+        """6.0 beta 3's notes (issue #634): the mascot is the tour's teacher, beside each step's words in a pose for what
+        it's about (it pops out to say hello, reads beside Your stores, and cheers at the end), a picture only, and
+        still with Reduce motion. The setup assistant has it too, a pose for each step."""
+        self.serve()
+        page = self.open()
+        page.evaluate("tourStart()")
+        teacher = page.locator(".tour-card .hm-teacher")
+        pose = lambda: teacher.locator(".hm").get_attribute("data-pose")   # noqa: E731
+        self.title(page, "A quick tour of Hoard")
+        self.assertEqual((pose(), teacher.get_attribute("aria-hidden")), ("new", "true"), "hello, and a picture only")
+        box, card = teacher.bounding_box(), page.locator(".tour-card").bounding_box()
+        self.assertTrue(card["x"] <= box["x"] and box["x"] + box["width"] <= card["x"] + card["width"] + 1, "in the card")
+        shots = os.environ.get("HOARD_SHOTS")
+        if shots:   # (once the splash has gone, and the card has come to rest)
+            page.wait_for_function("() => { const s = document.getElementById('splash'); return !s || s.hidden || !s.isConnected; }")
+            page.wait_for_timeout(900)
+            page.screenshot(path=f"{shots}/tour-teacher-welcome.png")
+        self.nxt(page)
+        self.title(page, "Your stores")
+        self.assertEqual(pose(), "reading")
+        page.evaluate("() => { TOUR.i = TOUR.steps.length - 1; tourDraw(); }")
+        page.locator(".tour-card .hm-teacher .hm[data-pose='success']").wait_for()
+        if shots:
+            page.wait_for_timeout(900)
+            page.screenshot(path=f"{shots}/tour-teacher-end.png")
+        page.evaluate("() => document.body.classList.add('less-motion')")
+        moving = page.evaluate("() => document.querySelector('.tour-card .hm-teacher .hm').getAnimations({ subtree: true }).length")
+        self.assertEqual(moving, 0, "still with Reduce motion")
+        page.evaluate("() => { document.body.classList.remove('less-motion'); tourEnd && tourEnd(); }")
+        for step, want in (("welcome", "new"), ("stores", "reading"), ("folder", "catch"), ("done", "success")):
+            with self.subTest(step=step):
+                page.evaluate("s => openSetup().then(() => { SETUP.step = setupSteps().indexOf(s); renderSetup(); })", step)
+                page.locator(f"#setupBody .hm-teacher .hm[data-pose='{want}']").wait_for(timeout=5000)
+                if shots and step == "welcome":
+                    page.screenshot(path=f"{shots}/setup-teacher-welcome.png")
+        self.assertEqual(self.errors, [])
+
     def test_not_now_and_from_settings(self):
         self.serve()
         page = self.open()

@@ -7311,7 +7311,13 @@ function tourMove(how) {
   if (how === "next" && s && s.go) { tourSave(s.id); navigateApp(s.go === "downloads" ? "/downloads" : "/"); return; }
   tourShow(TOUR.i + (how === "back" ? -1 : 1), how === "back" ? -1 : 1);
 }
-// Draw the tour's step: its words, its buttons, and the ring round what it's about.
+// The mascot teaching each step of the tour (issue #634): a pose for what it's about, from the bar's (mascot.js)
+const TOUR_POSES = { welcome: "new", stores: "reading", search: "reading", open: "catch", detail: "reading", choose: "working",
+  bar: "working", views: "waiting", sync: "downloading", "to-downloads": "idle", downloads: "downloading", "dl-open": "catch",
+  inside: "catch", "inside-win": "reading", needs: "working", tags: "working", sets: "new", wishlists: "new", mix: "success",
+  updates: "downloading", space: "working", dupes: "waiting", local: "catch", projects: "working", tasks: "working",
+  settings: "idle", end: "success" };
+// Draw the tour's step: its words, its buttons, the mascot teaching it, and the ring round what it's about.
 function tourDraw() {
   const s = TOUR.steps[TOUR.i], c = TOUR.card;
   if (!s || !c) return;
@@ -7321,7 +7327,7 @@ function tourDraw() {
     tryShown: !!s.done, tryText: tr("Try it, and the tour goes on by itself."),
     end: last ? "" : tr("End the tour"), endHidden: last,
     back: tr("Back"), backHidden: TOUR.i === 0 || TOUR.steps[TOUR.i - 1].page !== s.page,
-    next: s.next ? s.next() : s.done ? tr("Skip") : tr("Next") });
+    next: s.next ? s.next() : s.done ? tr("Skip") : tr("Next"), pose: TOUR_POSES[s.id] || "idle" });
   if (TOUR.drawn !== -1 && TOUR.drawn !== TOUR.i && motionOk()) {   // another step: the card follows the ring there
     c.classList.add("tour-wait");
     clearTimeout(TOUR.follow);
