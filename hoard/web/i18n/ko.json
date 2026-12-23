@@ -3358,5 +3358,17 @@
  "Type the price as the page shows it, with its currency.": "가격은 페이지에 나온 그대로, 통화까지 입력하세요.",
  "{0} is filled in.": "{0}의 정보를 입력했어요.",
  "{0} is marked 18+. Say it isn't for adults": "{0}은(는) 18+로 표시돼 있어요. 성인용이 아니라고 표시",
- "{0} shows that picture now.": "이제 {0}에 그 그림이 보여요."
+ "{0} shows that picture now.": "이제 {0}에 그 그림이 보여요.",
+ "Anonymous counts": "익명 집계",
+ "Share anonymous counts": "익명 집계 공유",
+ "Off unless you turn it on. Once a day, Hoard sends three things for the numbers on Hoard's website: its version, the month it was installed, and how many assets it looks after, rounded to the nearest 10. No ID, name, store, product or setting goes with them, so one day's can't be matched to the next.": "직접 켜지 않으면 꺼져 있습니다. 하루에 한 번, Hoard 웹사이트의 숫자를 위해 세 가지만 보냅니다: 버전, 설치한 달, 관리하는 에셋 수(10 단위로 반올림). ID, 이름, 스토어, 상품, 설정은 함께 보내지 않으므로 어느 날의 전송을 다른 날과 연결할 수 없습니다.",
+ "Only Hoard's own builds send them: this copy, run from source, never does.": "Hoard 공식 빌드만 보냅니다. 소스에서 실행 중인 이 사본은 보내지 않습니다.",
+ "Show what's sent": "보내는 내용 보기",
+ "Hoard in numbers": "숫자로 보는 Hoard",
+ "Hoard couldn't show it just now.": "지금은 표시할 수 없습니다.",
+ "It goes to {0}, and nowhere else.": "{0}(으)로만 보냅니다.",
+ "This copy, run from source, never sends it.": "소스에서 실행 중인 이 사본은 보내지 않습니다.",
+ "It isn't sent: Share anonymous counts is off.": "'익명 집계 공유'가 꺼져 있어 보내지 않습니다.",
+ "Hoard last sent it on {0} (UTC).": "마지막으로 보낸 날은 {0}(UTC)입니다.",
+ "Hoard hasn't sent it yet.": "아직 보낸 적이 없습니다."
 }

@@ -2534,6 +2534,8 @@ function fillSettings() {   // the controls, as the settings are now
   drawFileRules();
   $("#setUpdates").checked = SETTINGS.check_for_updates;
   $("#setBetas").checked = !!SETTINGS.beta_updates;
+  $("#setCounts").checked = SETTINGS.share_counts === true;
+  $("#countsSource").hidden = SETTINGS.counts_sent_by_build !== false;
   $("#setBackground").checked = !!SETTINGS.close_to_taskbar;
   $("#backgroundRow").hidden = !DATA.can_background;
   fillApprise();
@@ -2716,6 +2718,20 @@ async function checkUpdate() {
   const r = await apiPost("/api/update/check");
   if (!r.ok) { $("#updCheck").disabled = false; $("#updStatus").textContent = r.data.error || "Couldn't check for updates."; return; }
   showUpdate(r.data);
+}
+// Settings' Show what's sent: the anonymous counts' ping as Hoard would send it now (hoard/usage.py), word for word
+async function showCounts() {
+  const button = $("#countsShow"), box = $("#countsPreview");
+  if (!box.hidden) { box.hidden = true; button.setAttribute("aria-expanded", "false"); return; }
+  const r = await api("/api/usage");
+  const d = r.ok ? await r.json() : null;
+  if (!d || !d.ping) { toast("Hoard couldn't show it just now."); return; }
+  $("#countsPing").textContent = JSON.stringify(d.ping, null, 2);
+  $("#countsWhere").textContent = [tr("It goes to {0}, and nowhere else.", d.to),
+    !d.official ? tr("This copy, run from source, never sends it.") : !d.on ? tr("It isn't sent: Share anonymous counts is off.") :
+    d.sent ? tr("Hoard last sent it on {0} (UTC).", d.sent) : tr("Hoard hasn't sent it yet.")].join(" ");
+  box.hidden = false;
+  button.setAttribute("aria-expanded", "true");
 }
 // Download and install the new version, once you say so.
 async function installUpdate() {
@@ -3233,6 +3249,7 @@ function settingsPart(el) {
     case "setAskFiles": DATA.ask_files = el.checked; return { ask_files: el.checked };
     case "setUpdates": return { check_for_updates: el.checked };
     case "setBetas": return { beta_updates: el.checked };
+    case "setCounts": return { share_counts: el.checked };
     case "setBackground": return { close_to_taskbar: el.checked };
     case "setBrowser": return { browser_channel: el.value };
     case "setBrowserPath": return { browser_path: el.value.trim() };

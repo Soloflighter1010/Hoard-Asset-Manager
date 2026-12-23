@@ -212,6 +212,7 @@ function wireApp() {
   wireClose();
   $("#updCheck").addEventListener("click", checkUpdate);
   $("#updInstall").addEventListener("click", installUpdate);
+  $("#countsShow").addEventListener("click", showCounts);
   for (const b of document.querySelectorAll("#updateNote, [data-update-note]")) b.addEventListener("click", () => openSettings(true));
   $("#setupAgain").addEventListener("click", () => {
     if (typeof openSetup === "function") openSetup(); else location.href = "/#setup";
