@@ -33,6 +33,8 @@ creator's own description of their asset: nothing in it comes from a store, a bu
 - In a zip, at its top, or at the top of the zip's one folder (`jacket.zip` holding `Cyberpunk Jacket/...`). What
   a system adds to a zip it makes (macOS Finder's `__MACOSX/` and `.DS_Store`, Windows's `Thumbs.db`) is never counted
   as the asset's.
+- A zip's file names are best saved as UTF-8 (7-Zip and macOS Finder do): names saved in another encoding, as some
+  older tools write Japanese names, are read as zips' old encoding (cp437), so a manifest can't name them.
 - Every path in it is from that same place.
 
 ## Fields
@@ -125,6 +127,14 @@ One a store's product came with is one of its files, so Hoard leaves it as it is
 One you save for a Local product makes it Hoard ready, as one it was added with does. Moving a product to another
 library folder takes the one you saved with it.
 The maker is `ui/ManifestMaker.svelte`; `hoard/api/manifest.py` reads, checks and saves.
+
+## The browser extension
+
+For a creator on their own product page: `extension/` (Chrome and Firefox, in English, Japanese and Korean) reads the
+page you click its button on (the store, the product's name, your name, its public page, a version it mentions) and
+opens a guide: your files (a folder or a zip, read by name in your browser), what it is, then Hoard's own checks
+(`site/manifest-rules.js`, shared with the website's maker) and saving the file. It may only read the tab you click
+on, then, and sends nothing anywhere. `extension/README.md` says how to build and try it.
 
 ## The manifests Hoard writes beside your downloads
 

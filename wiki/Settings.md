@@ -163,6 +163,9 @@ the field. The title bar says **Saved**.
     change it and import it again. Hoard keeps up to 40 of your own.
     - **Save this theme as a file** saves the chosen theme (yours, or one of Hoard's to start from) in Documents ›
       Hoard themes. Open it in the theme builder with **Open a theme file**, or share it.
+    - **Copy a link to it**, in the theme builder, copies a short link to your theme (6.0), kept a year on Hoard's
+      share server, locked so that only the link opens it. Whoever opens it sees your theme there, and can save it.
+      When the share server can't be reached, the link holds the whole theme instead, and works just the same.
     - **Remove this theme** takes one of yours out of Settings; Hoard's own theme takes its place.
     - A theme file holds only a name, a line about it and colours. Hoard checks every value before it keeps one,
       so a theme can't run anything or load anything from the internet. If some of its colours may be hard to read
