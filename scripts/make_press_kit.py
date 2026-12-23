@@ -65,6 +65,7 @@ def mascot_svg(page, limbs: str, light: bool) -> str:
           if (cs.display === 'none') { el.remove(); continue; }
           if (/^(path|rect|circle|ellipse)$/.test(el.tagName))
             for (const k of keep) el.setAttribute(k, cs.getPropertyValue(k));
+          else if (cs.opacity !== '1') el.setAttribute('opacity', cs.opacity);   // (a group's own: the cheeks' blush)
           if (cs.transform && cs.transform !== 'none') {   // (where it's placed and turned: its own transform, or the
             const box = cs.transformBox === 'fill-box' ? el.getBBox() : { x: 0, y: 0 };   // stylesheet's in its place,
             const [ox, oy] = cs.transformOrigin.split(' ').map(parseFloat);                  // about its own point)
