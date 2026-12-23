@@ -102,7 +102,7 @@
       for (const [k, v] of [["x1", x(i)], ["x2", x(i)]]) cross.setAttribute(k, v);
       mark.setAttribute("cx", x(i)); mark.setAttribute("cy", y(vals[i]));
       cross.style.display = mark.style.display = "";
-      tip.show(x(i) * r.width / W, y(vals[i]) * r.height / H, dayName(days[i].day), `${num.format(vals[i])} ${label.toLowerCase()}`);
+      tip.show(x(i) * r.width / W, y(vals[i]) * r.height / H, dayName(days[i].day), `About ${num.format(vals[i])} ${label.toLowerCase()}`);
     });
     hit.addEventListener("pointerleave", () => { cross.style.display = mark.style.display = "none"; tip.hide(); });
 
@@ -134,7 +134,7 @@
       li.append(el("span", { class: "row-value" }, total ? `${num.format(value)} · ${pct.format(value / total)}` : num.format(value)));
       li.addEventListener("pointerenter", () => {
         const r = box.getBoundingClientRect(), b = bar.getBoundingClientRect();
-        tip.show(b.right - r.left, b.top - r.top, name, `${num.format(value)} ${unit}` + (total ? ` (${pct.format(value / total)})` : ""));
+        tip.show(b.right - r.left, b.top - r.top, name, `About ${num.format(value)} ${unit}` + (total ? ` (${pct.format(value / total)})` : ""));
       });
       li.addEventListener("pointerleave", () => tip.hide());
       list.append(li);
@@ -174,7 +174,7 @@
       }
       g.addEventListener("pointerenter", () => {
         const s = svg.getBoundingClientRect();
-        tip.show(cx * s.width / W, y(v) * s.height / H, m === "Other" ? "Earlier months" : monthName(m), `${num.format(v)} Hoards`);
+        tip.show(cx * s.width / W, y(v) * s.height / H, m === "Other" ? "Earlier months" : monthName(m), `About ${num.format(v)} Hoards`);
       });
       g.addEventListener("pointerleave", () => tip.hide());
     });
@@ -221,7 +221,7 @@
       `${num.format(count(newest.downloads))} for ${version(newest.version)}` : "";
     const when = new Date(data.updated);
     $("statsUpdated").textContent = isNaN(when) ? "" :
-      `Updated ${when.toLocaleString("en", { dateStyle: "medium", timeStyle: "short" })}. The numbers are for ${latest.day ? dayName(latest.day) : "yesterday"}, and change every 12 hours.`;
+      `Updated ${when.toLocaleString("en", { dateStyle: "medium", timeStyle: "short" })}. The numbers are rough estimates for ${latest.day ? dayName(latest.day) : "yesterday"}, and change every 12 hours.`;
   }
 
   for (const b of document.querySelectorAll("[data-trend], [data-range]")) {

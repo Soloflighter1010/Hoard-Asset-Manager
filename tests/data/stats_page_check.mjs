@@ -86,7 +86,7 @@ async function run(fetcher) {
   assert.equal(text("tileVersion"), "5.3.4");
   assert.match(text("tileVersionNote"), /^Run by \d+% of them$/);
   assert.equal(text("tileDownloads"), sample.downloads.total.toLocaleString("en"));
-  assert.match(text("statsUpdated"), /^Updated .+ The numbers are for Dec 22, 2026, and change every 12 hours\.$/);
+  assert.match(text("statsUpdated"), /^Updated .+ The numbers are rough estimates for Dec 22, 2026, and change every 12 hours\.$/);
   const trend = doc.getElementById("trendChart");
   assert.equal(trend.all(n => n.attrs.class === "line").length, 1, "the daily line");
   assert.equal(doc.getElementById("trendTable").all(n => n.tagName === "tr").length, sample.days.length + 1, "a row a day");
@@ -101,7 +101,7 @@ async function run(fetcher) {
   assert.match(trend.all(n => n.tagName === "svg")[0].attrs["aria-label"], /^Assets counted each day/);
   // and the pointer over the chart shows that day
   trend.all(n => n.attrs.class === "hit")[0].fire("pointermove", { clientX: 450 });
-  assert.match(trend.all(n => n.attrs.class === "chart-tip")[0].textContent, /\d{4}[\d,]+ assets$/);
+  assert.match(trend.all(n => n.attrs.class === "chart-tip")[0].textContent, /, \d{4}About [\d,]+ assets$/);
 }
 
 // No snapshot: the page says the numbers aren't available

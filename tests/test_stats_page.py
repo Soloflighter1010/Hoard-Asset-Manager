@@ -63,7 +63,8 @@ class Page(IsolatedTestCase):
 
     def test_it_says_what_is_counted(self):
         for words in ("Share anonymous counts", "Show what's sent", "the version of Hoard, the month it was installed",
-                      "rounded to the nearest 10", "No ID", "never keeps your IP address", "fewer than 3"):
+                      "rounded to the nearest 10", "No ID", "never keeps your IP address", "fewer than 3",
+                      "Every number here is a rough estimate", "How rough these numbers are", "Downloads aren't people"):
             self.assertIn(words, self.html)
         self.assertIn('href="stats.html">Hoard in numbers</a>', (REPO / "site" / "index.html").read_text("utf-8"),
                       "every page's footer links it")

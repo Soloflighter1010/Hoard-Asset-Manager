@@ -54,15 +54,16 @@
       <h1>Hoard in numbers</h1>
       <p class="lede">How many Hoards are out there, which versions they run and how many assets they look after.
         Counted only from Hoards whose owners turned on <strong>Share anonymous counts</strong>, plus GitHub's own
-        download counts. No names, no IDs, no IP addresses.</p>
+        download counts. No names, no IDs, no IP addresses. Every number here is a rough estimate: see
+        <a href="#roughTitle">how rough</a>.</p>
       <p class="stats-updated" id="statsUpdated" aria-live="polite">Reading the latest numbers…</p>
     </section>
 
     <section class="stats-tiles" aria-label="The headline numbers">
-      <div class="stat-tile"><span class="stat-label">Hoards counted yesterday</span><span class="stat-value" id="tileHoards">–</span><span class="stat-note" id="tileHoardsNote"></span></div>
-      <div class="stat-tile"><span class="stat-label">Assets they look after</span><span class="stat-value" id="tileAssets">–</span><span class="stat-note" id="tileAssetsNote"></span></div>
+      <div class="stat-tile"><span class="stat-label">Hoards counted yesterday, about</span><span class="stat-value" id="tileHoards">–</span><span class="stat-note" id="tileHoardsNote"></span></div>
+      <div class="stat-tile"><span class="stat-label">Assets they look after, about</span><span class="stat-value" id="tileAssets">–</span><span class="stat-note" id="tileAssetsNote"></span></div>
       <div class="stat-tile"><span class="stat-label">Most used version</span><span class="stat-value" id="tileVersion">–</span><span class="stat-note" id="tileVersionNote"></span></div>
-      <div class="stat-tile"><span class="stat-label">Downloads from GitHub</span><span class="stat-value" id="tileDownloads">–</span><span class="stat-note" id="tileDownloadsNote"></span></div>
+      <div class="stat-tile"><span class="stat-label">Installer downloads, about</span><span class="stat-value" id="tileDownloads">–</span><span class="stat-note" id="tileDownloadsNote"></span></div>
     </section>
 
     <section class="stats-panel" aria-labelledby="trendTitle">
@@ -103,10 +104,26 @@
       </section>
       <section class="stats-panel" aria-labelledby="releasesTitle">
         <h2 id="releasesTitle">Downloads by release</h2>
-        <p class="panel-note">From GitHub, for the newest releases. Betas are marked β.</p>
+        <p class="panel-note">From GitHub, for the newest releases, updates and re-downloads included. Betas are marked β.</p>
         <div class="chart" id="releasesChart"></div>
       </section>
     </div>
+
+    <section class="stats-privacy" aria-labelledby="roughTitle">
+      <h2 id="roughTitle">How rough these numbers are</h2>
+      <p>Treat every number on this page as an estimate, good for seeing trends, not for exact counts.</p>
+      <ul>
+        <li><strong>Only some Hoards are counted.</strong> Counts are off unless someone turns them on, so far more
+          people use Hoard than are shown here. A Hoard that stays closed or offline all day isn't counted that day,
+          and one person with Hoard on two computers is counted twice.</li>
+        <li><strong>Assets are rounded.</strong> Each Hoard sends its asset count rounded to the nearest 10, so the
+          totals are close but not exact.</li>
+        <li><strong>Small groups are folded in.</strong> A version, month or library size with fewer than 3 Hoards is
+          shown as "Other", or left out, so the bars may add up to a little less than the total.</li>
+        <li><strong>Downloads aren't people.</strong> GitHub counts every download of an installer: re-downloads,
+          Hoard's own updates on Windows, and automated downloads by bots and scanners all add to it.</li>
+      </ul>
+    </section>
 
     <section class="stats-privacy" aria-labelledby="countedTitle">
       <h2 id="countedTitle">What's counted, and what isn't</h2>
