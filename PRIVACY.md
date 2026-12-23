@@ -149,7 +149,9 @@ builds (not a copy run from source) send this, and nothing else, to Hoard's coun
 There's no ID, name, account, store, product, setting, folder or computer name in it, so one day's can't be matched
 to another's, or to you. The counter never keeps what's sent: it adds one to that day's count of Hoards, adds the
 assets to that day's total, and adds one to that version's, that month's and that library size's tallies, each on
-its own, so what it keeps can't say which version went with which month or size. It never keeps your IP address.
+its own, so what it keeps can't say which version went with which month or size. When the version is one GitHub
+shows as released, it does the same again in that day's verified totals (for the website's **Verified Hoards only**),
+which is how it tells real versions from test copies and made-up ones. It never keeps your IP address.
 So that no one can send too many, Cloudflare's rate limiting counts how many each IP address sends a minute and turns
 away more than 5; the counter itself never stores the address. It keeps nothing in logs, and deletes each day's
 totals after 400 days.
