@@ -142,11 +142,21 @@ links a minute (where the rate limit from step 6 is on).
 | `GET /v1/sets/<id>` | The locked set, `{"data", "expires"}`. Only the set viewer's page may read it in a browser. |
 | `PUT /v1/sets/<id>` `{"data"}` | With `Authorization: Bearer <token>`: the set as it is now, kept 14 days from now. |
 | `DELETE /v1/sets/<id>` | With the token: deletes it now. |
+| `POST /v1/themes` `{"data"}` | From the theme builder's page only: keeps a locked theme for a year. Answers `{"id", "expires"}`. |
+| `GET /v1/themes/<id>` | The locked theme, `{"data", "expires"}`. Only the website's pages may read it in a browser. |
 
 Hoard locks a set with AES-GCM and a new random 128-bit key, which goes only in the link, after the `#`: a browser
 never sends that part anywhere. The token stays in the sharer's Hoard (in `sets.json`), so only the Hoard that made
 a link can update or delete it. The server keeps only the token's SHA-256. Writes from a web page are refused,
 and nothing is logged. `docs/DATA-FORMATS.md` has the details.
+
+A theme's short link (the theme builder's **Copy a link to it**, `site/theme-link.js`) is kept the same way: the
+theme builder's page locks the theme's link code with AES-GCM and a new random 128-bit key (`Hoard theme T1` as
+additional data), and the key goes only in the link (`theme-builder.html#t=<id>.<key>`). It's kept a year, beside
+the sets in the same namespace (as `t:<id>`), and never changed or deleted: a changed theme is a new link. Only the
+theme builder's page may make one (a write without its `Origin` is refused, so another site's page can't), and
+since an `Origin` is no password, writes are limited by address as a set's are, and no theme is kept while the
+`WRITES` limit isn't set up.
 
 ## Tests
 

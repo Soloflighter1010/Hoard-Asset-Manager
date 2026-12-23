@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self'; connect-src https://hoard-share.furryup.link; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
   <title>Theme builder: make your own theme for Hoard</title>
   <meta name="description" content="Make a theme of your own for Hoard: pick its colours, see Hoard in them as you go, check it reads well in dark and light, and save a file to import in Hoard's settings.">
@@ -64,7 +64,8 @@
       <p class="lede">Start from one of Hoard's themes or from a single colour, change anything, and see Hoard in it
         as you go, in dark and light. When it's right, save the theme file and import it in Hoard: <b>Settings</b> ›
         <b>Appearance</b> › <b>Import a theme...</b></p>
-      <p class="tb-private">Everything happens in this page: nothing you make is sent anywhere. Your work is kept in
+      <p class="tb-private">Everything happens in this page: nothing you make is sent anywhere, unless you copy a link
+        to it. Then it's kept on Hoard's share server, locked so that only the link opens it. Your work is kept in
         this browser until you start another.</p>
       <noscript><p class="tb-warn">The theme builder needs JavaScript to run. Hoard's own themes are in Settings.</p></noscript>
     </section>
@@ -291,6 +292,7 @@
   </footer>
   <script src="theme-presets.js"></script>
   <script src="theme-core.js"></script>
+  <script src="theme-link.js"></script>
   <script src="theme-builder.js"></script>
 </body>
 </html>
