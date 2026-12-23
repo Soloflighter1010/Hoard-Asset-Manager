@@ -2,15 +2,21 @@
   // Sets and Wishlists' splash (6.0 beta 4's notes): over the sets area while your sets are read, then until the
   // pictures in view have come in, so a set's tiles show whole instead of one picture at a time. The mascot reads
   // beside its words (ui/MascotTeacher.svelte), with how many of the pictures in view are in. Like the window's own
-  // splash, it shows only when this takes a moment (the .splash style's short delay), and it never waits longer than
-  // MOST_MS, whatever hasn't come. It covers only what's below the bar and the tabs (host: where the sets area
-  // starts; its page's main column, for its width), so the tabs still work. ui/sets.js puts it up and takes it down:
-  // ready() once the set or the sets are drawn, close() to go at once.
+  // splash, it shows only when this takes a moment (SHOW_MS: the .splash style's short delay, and its own wait with
+  // Reduce motion, which turns that delay off with the fade), and it never waits longer than MOST_MS for the pictures,
+  // whatever hasn't come, nor stays longer than LONGEST_MS in all (the sets not read: Hoard busy, or an error). It
+  // covers only what's below the bar and the tabs (host: where the sets area starts; its page's main column, for its
+  // width), so the tabs still work. ui/sets.js puts it up and takes it down: ready() once the set or the sets are
+  // drawn, close() to go at once.
   import MascotTeacher from './MascotTeacher.svelte';
   let { title, host, watch = [], tr = s => s, done = () => {} } = $props();
-  const MOST_MS = 6000;   // the longest it waits for pictures
-  let place = $state(''), total = $state(0), got = $state(0), gone = $state(false);
-  let drawnAt = -1, frames = 0, raf = 0, timer = 0, over = false;
+  const SHOW_MS = 350, MOST_MS = 6000, LONGEST_MS = 10000;
+  let place = $state(''), total = $state(0), got = $state(0), gone = $state(false), later = $state(true);
+  let drawnAt = -1, frames = 0, raf = 0, timer = 0, cap = 0, showing = 0, over = false;
+
+  // Whether motion is kept to a minimum: Hoard's own Reduce motion (body.less-motion), or the system's.
+  const still = () => document.body.classList.contains('less-motion')
+    || !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   const seen = new Set();   // the pictures it waits for: those in view once the sets were drawn, and any drawn since
 
   // Whether a picture is on screen (laid out, and within the window's height).
@@ -48,18 +54,19 @@
     if (over) return;
     over = true;
     cancelAnimationFrame(raf);
-    clearTimeout(timer);
+    clearTimeout(timer); clearTimeout(cap); clearTimeout(showing);
     gone = true;
-    const still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    setTimeout(done, still ? 0 : 350);
+    setTimeout(done, still() ? 0 : 350);
   }
 
   $effect(() => {
     raf = requestAnimationFrame(frame);
-    return () => { over = true; cancelAnimationFrame(raf); clearTimeout(timer); };
+    cap = setTimeout(close, LONGEST_MS);
+    showing = setTimeout(() => { later = false; }, SHOW_MS);
+    return () => { over = true; cancelAnimationFrame(raf); clearTimeout(timer); clearTimeout(cap); clearTimeout(showing); };
   });
 </script>
 
-<div class="splash sets-splash{gone ? ' gone' : ''}" style={place} role="status" aria-live="polite"><div class="splash-in"
+<div class="splash sets-splash{later ? ' later' : ''}{gone ? ' gone' : ''}" style={place} role="status" aria-live="polite"><div class="splash-in"
   ><MascotTeacher pose="reading" /><p>{title}</p><div class="splash-count" hidden={!total}><div class="splash-bar"><i
   style="width:{total ? Math.round(got / total * 100) : 0}%"></i></div><span class="n">{tr('Pictures: {0} of {1}', got.toLocaleString(), total.toLocaleString())}</span></div></div></div>

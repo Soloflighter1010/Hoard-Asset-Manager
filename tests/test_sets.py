@@ -781,6 +781,84 @@ class OpeningSplash(IsolatedTestCase):
             browser.close()
         self.assertEqual(self.errors, [])
 
+    def test_not_put_up_again_when_the_page_is_drawn_again(self):
+        """Once it has gone, the set you're in is drawn again often (a filter, a sort, the library read again): no
+        splash comes back over it, even with a picture in view still coming."""
+        from playwright.sync_api import sync_playwright
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch()
+            page = self.page(browser)
+            page.goto(self.srv.entry_url())
+            page.locator(".slot").first.wait_for()
+            page.locator('#storeSeg [data-store="Sets"]').click()
+            splash = page.locator("#setSplash .sets-splash")
+            splash.wait_for(state="visible", timeout=5000)
+            self.release(page)
+            splash.wait_for(state="detached", timeout=5000)
+            page.evaluate("""() => { window.putUp = 0; new MutationObserver(m => m.forEach(r => r.addedNodes.forEach(n => {
+                if (n.classList && n.classList.contains('sets-splash')) window.putUp++; })))
+                .observe(document.querySelector('#setSplash'), { childList: true }); }""")
+            page.evaluate("""() => { const img = new Image(); img.src = 'https://booth.pximg.net/c/x/coming.jpg';
+                img.style.cssText = 'width:20px;height:20px'; document.querySelector('#setView').prepend(img); }""")
+            for _ in range(3):
+                page.evaluate("render()")
+                page.wait_for_timeout(150)
+            page.wait_for_timeout(500)
+            self.assertEqual(page.evaluate("window.putUp"), 0)
+            for route in self.held:
+                route.abort()
+            self.held.clear()
+            browser.close()
+        self.assertEqual(self.errors, [])
+
+    def test_never_longer_than_its_limit_when_the_sets_cant_be_read(self):
+        """A set opened while Hoard can't read the sets: the splash goes after its limit all the same."""
+        from playwright.sync_api import sync_playwright
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch()
+            page = self.page(browser)
+            page.route("**/api/sets", lambda route: route.fulfill(status=500, body="")
+                       if route.request.method == "GET" else route.fallback())
+            page.goto(self.srv.entry_url().replace("/#", f"/#store=Sets&set={self.made}&"))
+            splash = page.locator("#setSplash .sets-splash")
+            splash.wait_for(state="visible", timeout=5000)
+            splash.wait_for(state="detached", timeout=14000)
+            for route in self.held:
+                route.abort()
+            self.held.clear()
+            browser.close()
+        self.assertEqual(self.errors, [])
+
+    def test_with_reduce_motion_it_shows_only_when_it_takes_a_moment(self):
+        """Hoard's own Reduce motion turns off the .splash style's delay with its fade: Sets opened again, the sets
+        read and their pictures there at once, the splash still never shows."""
+        from playwright.sync_api import sync_playwright
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch()
+            page = browser.new_page(viewport={"width": 1400, "height": 900})
+            self.errors = []
+            page.on("pageerror", lambda e: self.errors.append(str(e)))
+            page.route(lambda url: "pximg" in url or "/setpic" in url or "/api/set-picture" in url or url.endswith((".jpg", ".png")),
+                       lambda route: route.fulfill(status=200, content_type="image/png", body=self.PNG))
+            page.goto(self.srv.entry_url())
+            page.locator(".slot").first.wait_for()
+            page.locator('#storeSeg [data-store="Sets"]').click()   # (once, so the sets are read and their pictures in)
+            page.locator("[data-setopen]").first.wait_for()
+            page.locator("#setSplash .sets-splash").wait_for(state="detached", timeout=8000)
+            page.locator('#storeSeg [data-store=""]').first.click()
+            page.locator("#setView").wait_for(state="hidden")
+            page.evaluate("document.body.classList.add('less-motion')")
+            page.evaluate("""() => { window.splashSeen = 0; const look = () => { const s = document.querySelector('#setSplash .sets-splash');
+                if (s && getComputedStyle(s).visibility === 'visible' && +getComputedStyle(s).opacity > 0) window.splashSeen++;
+                requestAnimationFrame(look); }; requestAnimationFrame(look); }""")
+            page.locator('#storeSeg [data-store="Sets"]').click()
+            page.locator("[data-setopen]").first.wait_for()
+            page.wait_for_timeout(1200)
+            self.assertEqual(page.locator("#setSplash .sets-splash").count(), 0)
+            self.assertEqual(page.evaluate("window.splashSeen"), 0, "the splash flashed up with the pictures already there")
+            browser.close()
+        self.assertEqual(self.errors, [])
+
 
 class Tab(IsolatedTestCase):
     """The Sets tab: sets of any products, downloaded or not, yours or not yet; shared, and added from a share."""

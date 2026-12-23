@@ -29,12 +29,15 @@ export function view(box, kind, props, tr) {
 export function more(box, props, tr) { put(box, SetMore, props, tr); }
 
 let splash = null;   // the splash up now: {at, part}; at: where it was put up for ("*" the sets, else a set's id)
+let openedAt = "";   // where Sets and Wishlists was last opened, its splash up or gone ("" for not in Sets)
 
 // Sets and Wishlists opened at a place (at: "*" for every set, a set's id, or "" for gone from Sets): the splash put up
 // in box for it, with props {title, host, watch} (ui/SetsSplash.svelte's), and one up for another place taken down.
-// The same place again does nothing: the page is drawn often.
+// The same place again does nothing, its splash gone or not: the page is drawn often, and one opened already isn't
+// covered again while you're in it.
 export function opening(box, at, props, tr) {
-  if (splash && splash.at === at) return;
+  if (at === openedAt) return;
+  openedAt = at;
   if (splash) splash.part.close();   // (it takes itself off the page once it has faded)
   splash = null;
   if (!at || !props || !box) return;
