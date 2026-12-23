@@ -48,6 +48,7 @@ def _file() -> Path:
 
 
 def _state() -> dict:
+    """What usage.json holds: {} when it's missing, damaged or not a dictionary."""
     try:
         saved = read_document(_file(), 64 * 1024) if storage.is_file(_file()) else {}
     except (DataFileError, OSError, ValueError):
@@ -56,6 +57,7 @@ def _state() -> dict:
 
 
 def _save(state: dict) -> None:
+    """Keep usage.json as given; a disk that won't take it only means asking again next time."""
     try:
         write_document(_file(), json.dumps(state))
     except OSError:
@@ -63,6 +65,7 @@ def _save(state: dict) -> None:
 
 
 def _month(ts: float) -> str:
+    """A time as its month in UTC, "2026-12", as the ping's since says it."""
     return datetime.fromtimestamp(ts, timezone.utc).strftime("%Y-%m")
 
 

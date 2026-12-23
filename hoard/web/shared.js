@@ -7479,6 +7479,7 @@ document.addEventListener("click", e => {
    Settings' Share anonymous counts on; Don't share, Escape or closing leaves it off. Either way it isn't asked again,
    and the switch in Settings changes the answer any time. Copies run from source never send, so they never ask. */
 let countsAsking = false;
+// Ask whether to share anonymous counts, once, when nothing else is in the way; save the answer.
 async function askCounts() {
   if (countsAsking || !UI || UI.counts_asked || !UI.toured || TOUR.i >= 0 || !DATA || !DATA.setup_done) return;
   if ($("#tourNote") && !$("#tourNote").hidden) return;   // (the tour's offer first)
