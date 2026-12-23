@@ -1181,6 +1181,14 @@ body.no-glow .projects.win { background: var(--cave); }
 .ext-out { display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 8px; border: 0; border-radius: 7px; flex: none;
   background: var(--ledge); box-shadow: inset 0 0 0 1px var(--seam); color: var(--dust); font: 600 12px var(--body); cursor: pointer; }
 .ext-out svg { width: 13px; height: 13px; }
+/* 18+ on a wishlist's product, by you: pressed while it's marked */
+.ext-adult { height: 26px; padding: 0 8px; border: 0; border-radius: 7px; flex: none; background: var(--ledge);
+  box-shadow: inset 0 0 0 1px var(--seam); color: var(--dust); font: 700 11px var(--body); cursor: pointer; }
+.ext-adult[aria-pressed="true"] { color: var(--bone); background: var(--stone); box-shadow: inset 0 0 0 1px var(--warn); }
+.ext-adult:hover, .ext-adult:focus-visible { color: var(--bone); }
+/* a product whose page Hoard doesn't read (Jinxxy's): kept as its link, with Fill in and its picture */
+.ext-fill { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; font-size: 12px; color: var(--dust); }
+.ext-fill-t { flex-basis: 100%; }
 /* its target price (issue #457): Target, or the price you set, in gold once it costs that or less */
 .ext-target { display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 8px; border: 0; border-radius: 999px;
   flex: none; align-self: center; background: var(--ledge); box-shadow: inset 0 0 0 1px var(--seam); color: var(--dust);
