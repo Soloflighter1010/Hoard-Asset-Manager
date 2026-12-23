@@ -12,7 +12,7 @@ import time
 import traceback
 from pathlib import Path
 
-from .browser import (Blocked, CheckWindowClosed, LEGACY_PROFILE, PageLoadError, ProfileBusy, SigninsUnprotected, SignInWindow, _playwright, _remove_tree,
+from .browser import (Blocked, CheckWindowClosed, StoreBlocked, LEGACY_PROFILE, PageLoadError, ProfileBusy, SigninsUnprotected, SignInWindow, _playwright, _remove_tree,
                       browser_name, browser_page, check_saved_signin, chosen_channel, for_signin, launch, made_with_another,
                       note_signin_browser, sign_out, signin_browser, signins_root, start_afresh, use_channel)
 from .safety import store_link
@@ -263,6 +263,16 @@ def blocked_message(store: str, label: str, error: Exception, wishlists: bool = 
     importing = (" Or import your library: open it in your usual browser, scroll to the bottom, press Ctrl+S and save "
                  "it as \"Webpage, Single File\" (each page of it, and for Payhip each shop's), then choose Import pages "
                  "here.") if store in IMPORTABLE and not wishlists else ""
+    if isinstance(error, StoreBlocked):   # Cloudflare's "Sorry, you have been blocked": nothing to pass, nor to wait for
+        said = ", ".join(x for x in (f"Cloudflare error {error.code}" if error.code else "Cloudflare",
+                                     f"Ray ID {error.ray}" if error.ray else "") if x)
+        if error.code == "1015":   # (too many requests: for a while)
+            return f"{label} is limiting how often its website is read ({said}). Try again in an hour or so." + importing
+        own = (" or save your wishlist pages from your own browser and choose Import saved pages in Wishlists."
+               if wishlists else "")
+        return (f"{label}'s website blocked Hoard's browser ({said}). There's no check to pass: the block is set on "
+                f"{label}'s side, and Hoard won't try to get round it." + (own or importing or
+                f" Open {label} in your usual browser instead."))
     if not getattr(error, "check", True):   # (refused for now, with no check to pass: busy, or down)
         return f"{label} refused Hoard's browser for now ({why}). Try again later." + importing
     first = (f"{label}'s check didn't let Hoard's browser in ({why}). Choose Sign in on its row in Stores: pass the "

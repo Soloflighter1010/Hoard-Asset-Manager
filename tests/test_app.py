@@ -1822,6 +1822,71 @@ class PayhipBotCheck(IsolatedTestCase):
         self.assertEqual(health.classify(TargetClosedError("closed")), "closed", "a closed window isn't the page's layout")
 
 
+    BLOCKED = ("<!DOCTYPE html><html><head><title>Attention Required! | Cloudflare</title></head><body>"
+               "<div id='cf-wrapper'><div id='cf-error-details' class='cf-error-details-wrapper'>"
+               "<h1 data-translate='block_headline'>Sorry, you have been blocked</h1>"
+               "<h2 class='cf-subheadline'><span data-translate='unable_to_access'>You are unable to access</span> "
+               "payhip.com</h2><p>This website is using a security service to protect itself from online attacks. The "
+               "action you just performed triggered the security solution.</p><div class='cf-error-footer'><p>Cloudflare "
+               "Ray ID: <strong class='font-semibold'>8f1a2b3c4d5e6f70</strong></p></div></div></div></body></html>")
+    SIGNATURE = ("<!DOCTYPE html><html><head><title>Access denied | payhip.com used Cloudflare to restrict access</title>"
+                 "</head><body><div id='cf-wrapper'><div id='cf-error-details'><h1><span class='cf-error-type'>Error"
+                 "</span> <span class='cf-error-code'>1010</span></h1><h2>Access denied</h2><p>The owner of this website "
+                 "(payhip.com) has banned your access based on your browser's signature.</p><p>Cloudflare Ray ID: "
+                 "<strong>8f1a2b3c4d5e6f71</strong></p></div></div></body></html>")
+    CHALLENGE = ("<!DOCTYPE html><html><head><title>Just a moment...</title></head><body><div id='cf-wrapper'>"
+                 "<div id='challenge-stage'></div><iframe src='https://challenges.cloudflare.com/cdn-cgi/challenge-"
+                 "platform/x'></iframe></div></body></html>")
+
+    def test_blocked_outright_is_no_check_to_wait_for(self):
+        """Beta 4: Payhip showed Cloudflare's "Sorry, you have been blocked" in Hoard's window. Hoard took it for a check
+        (its title, and #cf-wrapper), waited three minutes for one that wasn't there, and once the tester closed the
+        window said to pass the check. A block page is now said to be one at once, with Cloudflare's error number and
+        Ray ID, and a real check is still waited for."""
+        from tests.installed import require
+        require(self, "playwright")
+        from playwright.sync_api import sync_playwright
+        from hoard import browser, jobs
+        from hoard.stores import health
+        with sync_playwright() as pw:
+            try:
+                chromium = pw.chromium.launch()
+            except Exception as e:   # (Playwright without its browser)
+                self.skipTest(f"no Chromium: {e}")
+            page = chromium.new_page()
+            served = {}
+            page.route("https://payhip.com/**", lambda route: route.fulfill(status=403, content_type="text/html",
+                                                                              body=served["html"]))
+            served["html"] = self.BLOCKED
+            started = time.monotonic()
+            with self.assertRaises(browser.StoreBlocked) as said:
+                browser.goto_past_check(page, "https://payhip.com/Shop/b-account", 180)
+            self.assertLess(time.monotonic() - started, 20, "no waiting for a check that isn't there")
+            self.assertEqual((said.exception.code, said.exception.ray, said.exception.check), ("", "8f1a2b3c4d5e6f70", False))
+            self.assertFalse(browser.still_checking(page))
+            self.assertEqual(health.classify(said.exception), "blocked")
+            message = jobs.blocked_message("payhip", "Payhip", said.exception)
+            self.assertIn("Payhip's website blocked Hoard's browser (Cloudflare, Ray ID 8f1a2b3c4d5e6f70). There's no "
+                          "check to pass", message)
+            self.assertIn("choose Import pages here", message)
+            for wrong in ("pass the check", "Choose Sign in"):
+                self.assertNotIn(wrong, message)
+            self.assertIn("Import saved pages in Wishlists", jobs.blocked_message("payhip", "Payhip", said.exception, wishlists=True))
+
+            served["html"] = self.SIGNATURE   # (a ban on the browser's signature: its error number too)
+            with self.assertRaises(browser.StoreBlocked) as said:
+                browser.goto(page, "https://payhip.com/Shop/b-account")
+            self.assertEqual((said.exception.code, said.exception.ray), ("1010", "8f1a2b3c4d5e6f71"))
+            self.assertIn("(Cloudflare error 1010, Ray ID 8f1a2b3c4d5e6f71)", jobs.blocked_message("payhip", "Payhip", said.exception))
+
+            served["html"] = self.CHALLENGE   # a check you can pass: still one, and waited for
+            with self.assertRaises(browser.Blocked) as said:
+                browser.goto(page, "https://payhip.com/Shop/b-account")
+            self.assertNotIsInstance(said.exception, browser.StoreBlocked)
+            self.assertTrue(said.exception.check)
+            self.assertTrue(browser.still_checking(page))
+            chromium.close()
+
     def test_a_check_or_only_refused(self):
         """A store's answer of HTTP 503 or 429 with no check on its page is the store refusing for now (busy, or down),
         not a check to pass: its row says try again later, not sign in."""
