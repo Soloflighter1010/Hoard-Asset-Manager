@@ -71,8 +71,24 @@ export function prize(picks, { fit = true } = {}) {
 // The slot machine's sound effects, made as it plays (ui/slotsound.js), and whether they're muted.
 export { sounds, heard, muted, setMuted } from './slotsound.js';
 
+// A product's picture as Mix and match shows it (art(item): the page's markup): over its letters (letters(item), the
+// tile Hoard draws without a picture), which show through when the picture doesn't load (hideBroken). A product with
+// no picture is its letters already.
+export function withLetters(markup, item, letters) {
+  const m = String(markup);
+  return letters && /^\s*<img\b/i.test(m) ? String(letters(item) || '') + m : m;
+}
+// A picture that didn't load (Hoard's copy of it couldn't be had: the store's gone, or Hoard is offline), hidden, so
+// its letters show instead of a broken picture: an action on what holds the pictures (they don't bubble, so caught).
+export function hideBroken(node) {
+  // A picture that failed: hidden, its letters under it showing.
+  const failed = e => { if (e.target && e.target.tagName === 'IMG') e.target.hidden = true; };
+  node.addEventListener('error', failed, true);
+  return { destroy() { node.removeEventListener('error', failed, true); } };
+}
+
 /* Draw Mix and match's picks in box, from pools(items): art(item) is a product's picture (the page's own markup),
-   label(slot) a slot's name and tr the page's words. Returns the drawing: again() picks those not kept again, and
+   letters(item) its letters (shown when the picture doesn't load), label(slot) a slot's name and tr the page's words. Returns the drawing: again() picks those not kept again, and
    items() are the picks now (for Make a set of them). */
 export function show(box, props) {
   let drawn;

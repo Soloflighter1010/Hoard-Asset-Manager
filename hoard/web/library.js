@@ -781,6 +781,7 @@ const T = {
   slotKey: "key",
   id: a => a.key,
   art: a => thumb(a),   // its picture (through Hoard's own copy) or its initials
+  letters: a => placeholder(a),   // its initials alone, for when its picture doesn't load (Mix and match)
   // the same, as the page's node (products.js), for a tile drawn in Svelte (Projects' tiles: ui/ProjectTiles.svelte)
   picture: a => productPicture(a, a.thumbnail ? keyed("/thumb/" + encodeURIComponent(a.key)) : ""),
   byId: id => byKey.get(id),

@@ -6,9 +6,9 @@
   // three or all by one creator, or a lucky fit), and it plays its own sounds (ui/slotsound.js), with a button to mute
   // them. With Reduce motion (Hoard's setting, or the computer's own) the reels don't run: each shows where it landed.
   import { untrack, tick } from 'svelte';
-  import { strip, prize } from './mix.js';
+  import { strip, prize, withLetters, hideBroken } from './mix.js';
   import { sounds, muted, setMuted } from './slotsound.js';
-  let { pools, picks, held, fit, art, label, tr, next, onhold } = $props();
+  let { pools, picks, held, fit, art, letters = null, label, tr, next, onhold } = $props();
 
   const BULBS = Array.from({ length: 16 }, (_, n) => n);
   // Where a reel's picks come from, by its slot.
@@ -147,10 +147,10 @@
     return { destroy: () => node.removeEventListener('keydown', press) };
   }
   // A product's picture on a strip, loaded at once (the page's are lazy, which a reel running past wouldn't wait for).
-  const picture = item => String(art(item)).replace(/\sloading="lazy"/g, '');
+  const picture = item => withLetters(String(art(item)).replace(/\sloading="lazy"/g, ''), item, letters);
 </script>
 
-<div class="sm-cab" class:sm-spinning={spinning} class:sm-won={!spinning && !!win.kind} class:sm-jackpot={!spinning && win.kind === 'jackpot'}
+<div use:hideBroken class="sm-cab" class:sm-spinning={spinning} class:sm-won={!spinning && !!win.kind} class:sm-jackpot={!spinning && win.kind === 'jackpot'}
      data-slotstate={spinning ? 'spinning' : 'idle'} data-prize={spinning ? '' : win.kind}
      role="group" aria-label={tr("Slot machine")} use:keys>
   <div class="sm-bulbs" aria-hidden="true">{#each BULBS as n}<i style="--n:{n}"></i>{/each}</div>
@@ -254,7 +254,10 @@
   .sm-strip { position: absolute; left: 0; right: 0; top: calc(var(--cell) * -.75); will-change: transform; }
   .sm-cell { height: var(--cell); display: grid; place-items: center; padding: 5px; box-sizing: border-box; }
   .sm-art, .sm-none { width: 100%; height: 100%; border-radius: 7px; overflow: hidden; display: grid; place-items: center; background: var(--ledge); }
-  .sm-art :global(img), .sm-art :global(canvas) { width: 100%; height: 100%; object-fit: cover; }
+  .sm-art { position: relative; }
+  .sm-art :global(img), .sm-art :global(canvas) { position: relative; width: 100%; height: 100%; object-fit: cover; }
+  .sm-art :global(.ph) { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .sm-art :global(img[hidden]) { display: none; }
   .sm-art :global(b) { font: 400 22px var(--display, var(--body)); color: var(--bone); }
   .sm-none { color: var(--dust); font: 700 24px var(--body); }
 

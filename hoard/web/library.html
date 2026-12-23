@@ -262,7 +262,10 @@ body.less-motion .brand.has-update svg, body.less-motion .brand .boxes { animati
 .mixlist li { display: flex; align-items: center; gap: 12px; padding: 8px 10px; border-radius: 10px; background: var(--cave);
   box-shadow: inset 0 0 0 1px var(--seam); }
 .mixart { flex: none; width: 56px; height: 56px; border-radius: 8px; overflow: hidden; background: var(--stone); display: grid; place-items: center; }
-.mixart img, .mixart canvas { width: 100%; height: 100%; object-fit: cover; }
+.mixart { position: relative; }
+.mixart img, .mixart canvas { position: relative; width: 100%; height: 100%; object-fit: cover; }
+.mixart .ph { position: absolute; inset: 0; }   /* (its letters, under a picture: they show when it doesn't load) */
+.mixart img[hidden] { display: none; }
 .mixtext { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .mixtext small { color: var(--dust); font-size: 11.5px; font-weight: 700; }
 .mixtext b { overflow-wrap: anywhere; }
@@ -493,6 +496,15 @@ body.selecting .toast { bottom: 96px; }
 .selmenu .selmenu-l { display: block; }
 .selmenu .selmenu-hint { display: block; margin-top: 2px; font: 400 12px/1.35 var(--body); color: var(--dust); white-space: normal; }
 .selmenu hr { border: 0; border-top: 1px solid var(--seam); margin: 6px 4px; }
+/* a group's main actions stand out, with their pictures (Sets: Take out of, New set from these, Add to another set);
+   the sets you added to last are quieter, under their own heading (ui/SelMenu.svelte) */
+.selmenu button.main { display: flex; align-items: center; gap: 10px; font-weight: 700; }
+.selmenu button.main svg { flex: none; width: 17px; height: 17px; color: var(--gold-text, var(--gold)); }
+.selmenu button.main .selmenu-l { min-width: 0; }
+.selmenu .selmenu-sub { margin: 8px 12px 2px; font: 700 10.5px var(--body); letter-spacing: .07em; text-transform: uppercase;
+  color: var(--dust); opacity: .85; }
+.selmenu button.minor { padding: 6px 12px 6px 39px; font-size: 13px; color: var(--dust); }
+.selmenu button.minor:hover, .selmenu button.minor:focus-visible { color: var(--bone); }
 /* a tile's tick box: on hover (where there's a pointer to hover with), while choosing, and on the ones chosen */
 @media (hover: hover) { .slot:hover .tick, .slot:focus-visible .tick { display: grid; place-items: center; } }
 .slot .tick:hover { box-shadow: inset 0 0 0 2px var(--gold); }
@@ -1197,12 +1209,28 @@ body.no-glow .projects.win { background: var(--cave); }
 .ext-target.set { color: var(--bone); }
 .ext-target.met { color: var(--gold-text); box-shadow: inset 0 0 0 2px var(--gold); }
 .ext-target:hover, .ext-target:focus-visible { color: var(--bone); background: var(--stone); }
-/* a wishlist's Find more to add (#187): your words, then the sites to search them on, in your browser */
-.wish-find { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 12px; }
-.wish-find input { flex: 1 1 200px; min-width: 0; height: var(--btn-h-sm); padding: 0 12px; border: 0; border-radius: 8px;
+/* a wishlist's tools, in one slim row (ui/SetHead.svelte): Find more to add (#187: your words, where to search them,
+   and Search, in your browser), then its prices (the bar); how to add what you find folded away under them */
+.set-tools { margin: 4px 0 18px; }
+.set-tools-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 22px; }
+.wish-find { display: flex; align-items: center; gap: 6px; flex: 1 1 360px; min-width: 0; max-width: 560px; }
+.wish-find-box { position: relative; flex: 1 1 auto; min-width: 0; display: flex; align-items: center; }
+.wish-find-box svg { position: absolute; left: 11px; width: 15px; height: 15px; color: var(--dust); pointer-events: none; }
+.wish-find input { width: 100%; min-width: 0; height: var(--btn-h-sm); padding: 0 12px 0 34px; border: 0; border-radius: 999px;
   background: var(--cave); color: var(--bone); box-shadow: inset 0 0 0 1px var(--seam); }
 .wish-find input:focus { outline: none; box-shadow: inset 0 0 0 2px var(--gold); }
-.wish-find + .hint { margin: 6px 0 0; }
+.wish-find select { flex: none; width: auto; max-width: 42%; height: var(--btn-h-sm); padding: 0 28px 0 12px; border-radius: 999px; }
+.wish-find > a { flex: none; width: auto; margin: 0; }
+.set-tools .wishbar { margin: 0; }
+.wish-help { margin-top: 8px; font-size: 12.5px; color: var(--dust); }
+.wish-help summary { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; list-style: none; font-weight: 600; }
+.wish-help summary::-webkit-details-marker { display: none; }
+.wish-help summary::before { content: "?"; display: grid; place-items: center; width: 16px; height: 16px; border-radius: 50%;
+  font: 700 11px/1 var(--body); color: var(--cave); background: var(--dust); }
+.wish-help summary:hover, .wish-help summary:focus-visible { color: var(--bone); outline: none; }
+.wish-help[open] summary::before { background: var(--gold); }
+.wish-help p { margin: 6px 0 0; line-height: 1.5; max-width: 760px; }
+.set-tools > .hint { margin: 8px 0 0; }
 .ext-out:hover, .ext-out:focus-visible { color: var(--warn); box-shadow: inset 0 0 0 1px var(--warn); outline: none; }
 .wish-h { margin-top: 30px; }
 .setphotos { list-style: none; margin: 6px 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }

@@ -3908,10 +3908,14 @@ class WindowsTabsAndTasks(IsolatedTestCase):
             page.evaluate("load()")
             page.wait_for_function("() => (DATA.sets || []).length === 16")
             page.locator(".slot", has_text="Anko").click(button="right")
-            adds = lambda: [t for t in page.locator(".selmenu [role=menuitem]").all_inner_texts() if t.startswith("Add to")]
+            # (the sets you added to last, quieter, under their heading: named in full to a screen reader)
+            adds = lambda: page.locator(".selmenu [role=menuitem].minor").evaluate_all("l => l.map(b => b.getAttribute('aria-label'))")
             page.locator(".selmenu").wait_for()
-            self.assertEqual(adds(), ["Add to Set 15", "Add to Set 14", "Add to Set 13", "Add to Set 12", "Add to Set 11",
-                                      "Add to another set..."], "the newest five, then the rest by name")
+            self.assertEqual(page.locator(".selmenu [role=menuitem].main .selmenu-l").all_inner_texts(),
+                             ["New set from these...", "Add to another set..."], "what's done most first, easy to see")
+            self.assertEqual(page.locator(".selmenu .selmenu-sub").all_text_contents(), ["Add to a recent set"])
+            self.assertEqual(adds(), ["Add to Set 15", "Add to Set 14", "Add to Set 13", "Add to Set 12", "Add to Set 11"],
+                             "the newest five, then the rest by name, in Add to another set")
             page.locator(".selmenu [role=menuitem]", has_text="Add to another set...").click()
             picker = page.locator("dialog.hd-pick")
             picker.wait_for()

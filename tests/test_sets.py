@@ -616,7 +616,8 @@ class Page(IsolatedTestCase):
             page.get_by_text("Created the set Rusk, winter with 2 products in it.").wait_for()
             page.click("#bulkActs [data-group='Sets']")
             self.assertEqual(page.locator(".selmenu [role=menuitem]").all_inner_texts(),
-                             ["New set from these...", "Add to Rusk, winter"])
+                             ["New set from these...", "Add to another set...", "Rusk, winter"])
+            self.assertEqual(page.locator(".selmenu [role=menuitem].minor").get_attribute("aria-label"), "Add to Rusk, winter")
             page.keyboard.press("Escape")
             page.click("#bulkDone")
             page.click('#storeSeg [data-store="Sets"]')

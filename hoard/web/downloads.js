@@ -1613,6 +1613,7 @@ const T = {
   slotKey: "id",
   id: a => String(a.id),
   art: a => art(a),   // its picture (from its folder) or its initials
+  letters: a => placeholder(a),   // its initials alone, for when its picture doesn't load (Mix and match)
   // the same, as the page's node (products.js), for a tile drawn in Svelte (Projects' tiles: ui/ProjectTiles.svelte)
   picture: a => productPicture(a, a.thumb ? fileUrl(a.thumb, a.thumb_v) : "", a.types[0] || ""),
   byId: id => byId.get(+id),
