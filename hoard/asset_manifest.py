@@ -21,9 +21,10 @@ NAME = "asset-manifest.json"
 SCHEMA = "asset-manifest-v1.schema.json"
 MAX_BYTES = 64 * 1024   # a manifest is a few hundred bytes: a bigger one isn't read
 IMAGE_EXT = (".png", ".jpg", ".jpeg", ".webp", ".gif")
-# Where a manifest's store links may point (the order a product's one page is taken in, when it has several). Not
-# Jinxxy: it won't support, allow or endorse Hoard, so Hoard offers nothing new for it (ROADMAP.md).
-STORES = ("booth", "gumroad", "payhip", "itch")
+# Where a manifest's store links may point (the order a product's one page is taken in, when it has several). Jinxxy's
+# too, last: Hoard keeps such a link as a bookmark for you to open and never reads it (stores/policy.py: Hoard no
+# longer reaches Jinxxy), so a creator who sells there has their manifest count all the same.
+STORES = ("booth", "gumroad", "payhip", "itch", "jinxxy")
 # A manifest's category, as the product type Hoard gives it (hoard/tags.py's PRODUCT_TYPES)
 CATEGORIES = {c: c.lower() for c in ("Avatar", "Clothing", "Accessory", "Hair", "Texture", "Shader", "Gimmick",
                                      "Script", "Tool", "Animation", "World", "Other")}
@@ -128,8 +129,8 @@ def missing(m: dict, present) -> list[str]:
     manifest's own folder. Compared as Windows and macOS do, letter case aside."""
     have = {p.casefold() for p in present}
     gone = [f for f in m["files"] if f.casefold() not in have]
-    if m.get("thumbnail") and m["thumbnail"].casefold() not in have:
-        gone.append(m["thumbnail"])
+    if m.get("thumbnail") and m["thumbnail"].casefold() not in have | {f.casefold() for f in m["files"]}:
+        gone.append(m["thumbnail"])   # (its picture too, when it isn't one of the files: said once)
     return gone
 
 

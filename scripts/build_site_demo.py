@@ -43,6 +43,10 @@ SITE = "https://hoard.furryup.link"   # the website the demo is part of (its lin
 sys.path.insert(0, str(REPO))
 PRODUCTS = REPO / "site" / "demo" / "products.json"
 STAND_IN = "demo.js"   # site/demo/demo.js, beside the pages it's built into
+# the website's asset manifest rules and zip reader (site/), beside it: Add to Local, in the demo, reads your manifest
+# (or the folder or zip you sell) here in the browser and shows it as Hoard would
+SHARED = ("manifest-rules.js", "manifest-zip.js")
+EXAMPLE_PICTURE = "example/preview.png"   # the example product's picture (examples/), for its tile in the demo's Local
 # where the stores keep their products' pictures (the set viewer's own list: site/set.html): the only places the demo
 # loads anything from, but the website itself
 IMAGE_HOSTS = ("https://booth.pximg.net", "https://public-files.gumroad.com", "https://images.payhip.com",
@@ -141,6 +145,13 @@ def seed(root: Path, chosen: list[dict]):
         rec["files"]["f"] = {"path": name, "size": 24 * 1024 * 1024}
         man.save()
     srv.lib.save()   # (sealed, as Hoard keeps it: its links and pictures are trusted)
+    # The asset manifest's example product (scripts/example_product.py), added to Local as a creator's would be: its
+    # manifest names it, and Hoard marks it Hoard ready
+    sys.path.insert(0, str(REPO / "scripts"))
+    import example_product
+    from hoard import local
+    with tempfile.TemporaryDirectory() as tmp:
+        local.add(srv.cfg, Path(srv.cfg["root"]), str(example_product.folder(Path(tmp))))
     tag_key = {p["url"]: tags.tag_key(p["store"], p["name"], p["id"]) for p in owned}
     avatars = [tag_key[p["url"]] for p in owned if re.search(r"avatar", p["name"], re.I)]
     tools = [tag_key[p["url"]] for p in owned if re.search(r"substance|filter|brush|gradient", p["name"], re.I)]
@@ -324,12 +335,12 @@ def page(name: str, cfg: dict, data: dict) -> bytes:
     hashes = re.search(r"script-src ([^;]+);", content_security_policy(src)).group(1).replace("'none'", "").strip()
     blob = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
     head = (f'<script type="application/json" id="demo-data">{blob}</script>\n'
-            f'<script src="{STAND_IN}"></script>\n').encode()
+            + "".join(f'<script src="{f}"></script>\n' for f in (*SHARED, STAND_IN))).encode()
     if src.count(b"\n<script>\n") != 1:
         raise SystemExit("The page's script isn't where the demo expects it (scripts/build_site_demo.py)")
     src = src.replace(b"\n<script>\n", b"\n" + head + b"<script>\n", 1)
     policy = (f"default-src 'none'; script-src 'self' {hashes}; style-src 'self' 'unsafe-inline'; font-src 'self'; "
-              f"img-src 'self' data: {' '.join(IMAGE_HOSTS + PHOTO_HOSTS)}; connect-src {SHARE_SERVER}; "
+              f"img-src 'self' data: blob: {' '.join(IMAGE_HOSTS + PHOTO_HOSTS)}; connect-src {SHARE_SERVER}; "
               "base-uri 'none'; form-action 'none'")
     hosts = sorted({urlparse(p["thumbnail"]).hostname for p in data.get("products", []) if p.get("thumbnail")})
     early = "".join(f'<link rel="preconnect" href="https://{h}">\n' for h in hosts)   # (the pictures' hosts, ahead of them)
@@ -409,6 +420,8 @@ def build(out: Path, root: Path) -> None:
         if not a.get("thumb") and pictures.get(a.get("tag_key")):
             a["thumb"], a["thumb_v"] = f"_demo/{n}", None
             pictures[f"_demo/{n}"] = pictures[a["tag_key"]]
+        elif a.get("store") == "Local" and a.get("thumb"):   # (the example product's: its own picture, beside the demo)
+            pictures[a["thumb"]] = EXAMPLE_PICTURE
     from hoard import themes
     data = {"answers": shown, "products": chosen, "pictures": pictures,
             "themes": {t: {m: themes.css(t, m) for m in themes.MODES} for t in themes.THEMES},
@@ -428,6 +441,10 @@ def build(out: Path, root: Path) -> None:
             site = REPO / "site" / "fonts" / f.name
             shutil.copy2(site if site.is_file() else f, fonts / f.name)
     shutil.copy2(REPO / "site" / "demo" / STAND_IN, out / STAND_IN)
+    for f in SHARED:
+        shutil.copy2(REPO / "site" / f, out / f)
+    (out / EXAMPLE_PICTURE).parent.mkdir(exist_ok=True)
+    shutil.copy2(REPO / "examples" / "hoard-mascot-sticker" / "preview.png", out / EXAMPLE_PICTURE)
     print(f"Try Hoard: {len(answers)} answers, {len(chosen)} products, in {out}")
 
 

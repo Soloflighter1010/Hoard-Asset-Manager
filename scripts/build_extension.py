@@ -19,6 +19,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 SOURCE = REPO / "extension"
 RULES = REPO / "site" / "manifest-rules.js"
+ZIP_READER = REPO / "site" / "manifest-zip.js"   # (the zip reader the website's maker and demo use, as zip.js)
 GECKO_ID = "asset-manifest@hoard.furryup.link"
 
 
@@ -43,6 +44,7 @@ def build(out: Path) -> list[Path]:
             shutil.rmtree(target)
         shutil.copytree(SOURCE, target, ignore=shutil.ignore_patterns("README.md", "*.map"))
         shutil.copy2(RULES, target / "manifest-rules.js")
+        shutil.copy2(ZIP_READER, target / "zip.js")
         (target / "manifest.json").write_text(json.dumps(manifest_for(browser), indent=2) + "\n", "utf-8")
         zipped = out / f"hoard-asset-manifest-{browser}-{version}.zip"
         with zipfile.ZipFile(zipped, "w", zipfile.ZIP_DEFLATED) as z:

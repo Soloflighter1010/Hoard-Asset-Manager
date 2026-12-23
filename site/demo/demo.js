@@ -9,6 +9,10 @@
    - Sets can be brought in as in Hoard: Add a shared set (a set's code, or its short link, fetched from Hoard's share
      server and unlocked here with its key, which is never sent), and Import JSON (a set's file, read here). The
      website's set viewer and set maker open one here: #import=<its code or short link>.
+   - Add your own, in Local, tries a creator's own product: its asset-manifest.json, or the folder or zip they sell,
+     read here (the website's manifest-rules.js and manifest-zip.js: HoardManifest) and shown in Local as Hoard shows
+     it, with its picture, Hoard ready, until the page is left. The website's manifest maker hands one over (#try,
+     with what it made in localStorage for a moment). Local has Hoard's example product (examples/) to look at.
    - What needs Hoard on your computer (downloading, opening folders, Unity, reading the stores) says so, with
      Download Hoard.
    - Pictures come from the stores' own image hosts (and a shared set's photos from the photo sites Hoard takes). The
@@ -43,9 +47,10 @@
   const state = { signedIn: false, changed: {} };   // changed: answers changed here, by key, kept for the tab
   // a set to bring in, from the website's set viewer or set maker (#import=...): out of the address before the app
   // reads it, and offered once the library's shown
-  const address = new URLSearchParams(location.hash.slice(1)), bringIn = address.get("import");
-  if (bringIn !== null) {
+  const address = new URLSearchParams(location.hash.slice(1)), bringIn = address.get("import"), handedOver = address.has("try");
+  if (bringIn !== null || handedOver) {
     address.delete("import");
+    address.delete("try");
     history.replaceState(null, "", location.pathname + location.search + (address.toString() ? "#" + address : ""));
   }
   try {
@@ -56,6 +61,20 @@
       state.changed = kept.changed || {};
     }
   } catch (e) { /* no storage (a private window, say): it lasts until the page is left */ }
+  // (a product tried in Local lasts until the page is left: its picture was the page's own, gone with it)
+  const keptAssets = answers.get(keyOf(new URL("/api/assets", location.origin)));
+  if (keptAssets && Array.isArray(keptAssets.assets)) keptAssets.assets = keptAssets.assets.filter(a => !a.tried);
+  // (one handed over by the manifest maker: straight to it, the demo's welcome passed by)
+  const TRY = "hoard-demo-try";
+  let handed = null;
+  if (handedOver) {
+    try {
+      handed = JSON.parse(localStorage.getItem(TRY) || "null");
+      localStorage.removeItem(TRY);
+      if (!handed || typeof handed.text !== "string" || !(Date.now() - handed.at < 10 * 60 * 1000)) handed = null;
+    } catch (e) { handed = null; }
+    if (handed) { state.signedIn = true; keep(); }   // (as the welcome's button is: kept for the tab)
+  }
 
   // The answer at a path (no query), or null.
   const at = path => answers.get(keyOf(new URL(path, location.origin))) || null;
@@ -464,6 +483,20 @@
 .demo-again { flex: none; padding: 6px 10px; border: 1px solid color-mix(in srgb, currentColor 30%, transparent); border-radius: 999px;
   background: transparent; color: inherit; font: inherit; font-weight: 700; cursor: pointer; white-space: nowrap; }
 .demo-tour { display: block; margin-top: 8px; font-size: .92em; opacity: .85; }
+.demo-try { width: min(560px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow: auto; padding: 22px 24px; border: 0;
+  border-radius: 18px; background: var(--ledge, #2B2520); color: var(--bone, #F4EDE3); box-shadow: 0 20px 60px rgba(0,0,0,.45);
+  font: 15px/1.5 "Zen Maru Gothic", system-ui, sans-serif; }
+.demo-try::backdrop { background: rgba(0,0,0,.5); }
+.demo-try h2 { margin: 0 0 6px; font: 22px "Dela Gothic One", system-ui, sans-serif; }
+.demo-try p { margin: 0 0 12px; }
+.demo-try-drop { display: grid; place-items: center; min-height: 84px; margin: 4px 0 12px; border: 2px dashed
+  color-mix(in srgb, currentColor 30%, transparent); border-radius: 14px; font-weight: 700; opacity: .8; }
+.demo-try-drop.on { border-color: var(--gold, #F0B429); opacity: 1; }
+.demo-try-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.demo-try-foot { justify-content: space-between; margin: 14px 0 0 !important; }
+.demo-try-said ul { margin: 0 0 12px; padding-left: 20px; }
+.demo-try-said li { margin: 2px 0; }
+.demo-try a { color: var(--gold-text, var(--gold, #F0B429)); font-weight: 700; }
 .side { padding-bottom: 72px; }   /* (the filters' last line, Downloads' Check now, scrolls clear of the note) */
 .demo-fold { display: none; flex: none; width: 28px; height: 28px; margin-left: -4px; border: 0; border-radius: 50%; padding: 0;
   background: transparent; color: inherit; font: 20px/1 system-ui, sans-serif; cursor: pointer; opacity: .75; }
@@ -580,6 +613,212 @@
   // in the box, once the library's shown. Nothing's added until it's said so.
   if (bringIn) shown.then(() => setTimeout(() => { if (typeof window.addSharedSet === "function") window.addSharedSet(bringIn); }, 900));
 
+  // ---- Try your product (Add your own, in Local): a creator's asset-manifest.json, or the folder or zip they sell,
+  // read here and shown in Local as Hoard shows a product it added with it
+
+  const PICTURE_MAX = 20 * 1024 * 1024;   // the biggest picture Hoard keeps for a tile (local.MAX_PICTURE)
+  const PAGE_ORDER = ["booth", "gumroad", "payhip", "itch", "jinxxy"];   // (the page it keeps: asset_manifest.STORES's order)
+  let tryBox = null;
+  // A tag as Hoard keeps one (tags.clean_tag): what a manifest's kind and avatars suggest.
+  const tagOf = t => String(t || "").toLowerCase().replace(/[^\p{L}\p{N} _.+&'-]+/gu, " ").replace(/\s+/g, " ").trim().slice(0, 40);
+
+  // Local's new product, as Hoard lists one it added (Hoard's own answer for the example product, recorded, with
+  // this one's): m, its checked manifest, or null for one added as if it had none (named as its folder or zip is);
+  // asset, what's in it (assetFrom's, or a manifest's alone); picture, its picture's address here, or "".
+  function triedProduct(m, asset, picture) {
+    const list = at("/api/assets");
+    if (!list) return null;
+    const assets = list.assets || (list.assets = []);
+    const model = copy(assets.find(a => a.store === "Local") || {});
+    const name = String((m && m.name) || asset.name || "Your product").slice(0, 300), creator = (m && m.creator) || "";
+    const folder = ["Local", creator, name].filter(Boolean).join("/");
+    const listed = asset.sizes ? [...asset.sizes.entries()] : ((m && m.files) || []).map(f => [f, 0]);
+    if (m && !listed.some(([f]) => f === "asset-manifest.json")) listed.push(["asset-manifest.json", 0]);
+    const files = listed.sort(([a], [b]) => a.localeCompare(b)).slice(0, 2000).map(([path, size]) => ({ path, size }));
+    const id = Math.max(0, ...assets.map(a => +a.id || 0)) + 1;
+    const base = "local:" + (name.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "") || "product");
+    let key = base;
+    for (let n = 2; assets.some(a => a.tag_key === key); n++) key = base + n;
+    const thumb = picture ? `_try/${id}` : null;
+    // (its page: the first of its store links, as Hoard takes it; which store's, for Local's tabs and Open on the store)
+    const pageStore = m && m.store_links ? PAGE_ORDER.find(s => m.store_links[s]) || null : null;
+    const page = pageStore ? m.store_links[pageStore] : null;
+    if (picture) (DATA.pictures || (DATA.pictures = {}))[thumb] = picture;
+    const kept = m && { asset_id: m.asset_id, version: m.version, ...(m.thumbnail ? { thumbnail: m.thumbnail } : {}),
+                        ...(m.dependencies ? { dependencies: m.dependencies } : {}), ...(m.generator ? { generator: m.generator } : {}) };
+    const entry = { ...model, id, name, creator, tag_key: key, folder, catalog_folder: folder, abs_folder: `C:/Users/You/Hoard/${folder}`,
+                    manifest: kept || null, note: m && m.compatible_avatars ? m.compatible_avatars.join(", ").slice(0, 300) : null,
+                    tags: [], suggested: m ? [...new Set([m.category, ...(m.compatible_avatars || [])].map(tagOf).filter(Boolean))].slice(0, 30) : [],
+                    files, types: [...new Set(files.map(f => (f.path.match(/\.([a-z0-9]{1,12})$/i) || [])[1]).filter(Boolean).map(t => t.toLowerCase()))].sort(),
+                    size: files.reduce((n, f) => n + f.size, 0), added: new Date().toISOString(), modified: Date.now() / 1000,
+                    thumb, thumb_v: null, page, public: page, source: pageStore,
+                    url: null, linked: false, group: "", also_in: [], previous: [], copy_keys: [], mark: null, update: [], adult: false,
+                    adult_from: null, store_tags: [], type: null, your_note: "", stack_key: "", problems: [], left_out: [],
+                    own_picture: false, used_in: [], tried: true };
+    assets.push(entry);
+    return entry;
+  }
+
+  // A product in Local, its details open (Local opened first, when it isn't).
+  async function showInLocal(entry) {
+    // the app's views, once its page has made them
+    const views = () => (typeof APP !== "undefined" && APP && APP.views) || null;
+    const local = document.querySelector('nav.apptabs a[href*="store=Local"]');
+    if (local) local.click();
+    for (let n = 0; n < 40 && !(views() && APP.active === "downloads"); n++) await new Promise(go => setTimeout(go, 100));
+    if (typeof window.load === "function") await window.load();
+    const view = views() && views().downloads;
+    const shownNow = view && view.byId && view.byId.get(entry.id);
+    if (shownNow) view.showDetail(shownNow);
+  }
+
+  // What's in what was chosen, or dropped: a manifest alone (a .json file), else assetFrom's (a folder or a zip).
+  async function readChosen(files) {
+    files = [...files];
+    if (files.length === 1 && /\.json$/i.test(files[0].name) && !files[0].webkitRelativePath && !files[0].hoardPath) {
+      const f = files[0];
+      const taken = HoardManifest.manifestOf(f.size <= 64 * 1024 ? new Uint8Array(await f.arrayBuffer()) : null, f.size);
+      return { name: "", names: null, manifest: taken.text ?? null, manifestProblem: taken.problem || null, read: async () => null };
+    }
+    const got = await HoardManifest.assetFrom(files);
+    if (got.error) return got;
+    got.sizes = new Map();
+    if (got.zip) {   // (each file's size, from the zip's directory)
+      const listed = await HoardManifest.zipNamesOf(files[0]);
+      for (const e of listed.entries || []) if (e.name.startsWith(got.base)) got.sizes.set(e.name.slice(got.base.length), e.size);
+    } else for (const f of files) {
+      const path = f.hoardPath || f.webkitRelativePath || f.name;
+      got.sizes.set(path.split("/").slice(1).join("/") || f.name, f.size);
+    }
+    if (got.manifest !== null) got.sizes.set("asset-manifest.json", new Blob([got.manifest]).size);
+    for (const name of [...got.sizes.keys()]) if (HoardManifest.systemFile(name, got.zip)) got.sizes.delete(name);
+    return got;
+  }
+
+  // The files of a dropped folder (each with its path from the folder's parent: hoardPath), read through the drop.
+  async function droppedFiles(items) {
+    const out = [];
+    // Every file under an entry, with its path.
+    const walk = async (entry, path) => {
+      if (entry.isFile) {
+        const f = await new Promise((done, fail) => entry.file(done, fail));
+        f.hoardPath = path + f.name;
+        out.push(f);
+      } else if (entry.isDirectory && out.length < 5000) {
+        const reader = entry.createReader();
+        for (let batch; (batch = await new Promise((done, fail) => reader.readEntries(done, fail))).length;)
+          for (const child of batch) await walk(child, path + entry.name + "/");
+      }
+    };
+    const entries = [...items].map(i => i.webkitGetAsEntry && i.webkitGetAsEntry()).filter(Boolean);
+    if (entries.length === 1 && entries[0].isDirectory) { await walk(entries[0], ""); return out; }
+    return null;   // (files, not a folder: as they are)
+  }
+
+  // Try what was chosen: shown in Local when its manifest checks out; else what's wrong, and a way to see it as Hoard
+  // shows it without one.
+  async function tryChosen(files) {
+    const said = tryBox.querySelector(".demo-try-said");
+    said.replaceChildren(el("p", { textContent: "Reading it, here in your browser…" }));
+    let asset;
+    try { asset = await readChosen(files); } catch (e) { asset = { error: "notzip" }; }
+    if (asset.error) {
+      said.replaceChildren(el("p", { textContent: asset.error === "empty" ? "That folder has no files in it."
+        : asset.error === "names" ? "That zip's file names aren't saved as UTF-8, so Hoard would read them differently. Make it again with a tool that saves names as UTF-8."
+        : asset.error === "toobig" ? "That zip can't be read here (it's too big, or keeps its list of files elsewhere). Try its asset-manifest.json alone."
+        : "That isn't a zip, a folder or an asset-manifest.json Hoard can read." }));
+      return;
+    }
+    if (asset.manifestProblem) return explain(asset, [asset.manifestProblem]);
+    if (asset.manifest === null) return explain(asset, ["There's no asset-manifest.json at its top" + (asset.zip ? " (or in the zip's one folder)" : "") + "."]);
+    const { m, problems } = HoardManifest.readManifest(asset.manifest, asset.names);
+    if (problems.length) return explain(asset, problems);
+    let picture = "";
+    if (m.thumbnail) {   // (shown when Hoard would keep it for the tile: PNG, JPEG or WebP, by its bytes)
+      const bytes = await asset.read(m.thumbnail, PICTURE_MAX);
+      const kind = HoardManifest.pictureKind(bytes);
+      if (kind) picture = URL.createObjectURL(new Blob([bytes], { type: kind }));
+    }
+    const entry = triedProduct(m, asset, picture);
+    tryBox.close();
+    if (entry) await showInLocal(entry);
+    if (typeof window.toast === "function")
+      window.toast(`${m.name}: in Local, as Hoard shows it from its manifest. In Hoard, its files would be copied in too.`);
+  }
+
+  // Why it isn't shown as its manifest says (problems), and a way to see it as Hoard adds it without one.
+  function explain(asset, problems) {
+    const said = tryBox.querySelector(".demo-try-said");
+    const plain = el("button", { type: "button", className: "ghost", textContent: "See it as Hoard would, without one" });
+    plain.addEventListener("click", async () => {
+      const entry = triedProduct(null, asset, "");
+      tryBox.close();
+      if (entry) await showInLocal(entry);
+    });
+    said.replaceChildren(
+      el("p", { textContent: "Hoard would add it as if it had no manifest, named from its folder or zip, without Hoard ready:" }),
+      el("ul", {}, ...problems.map(p => el("li", { textContent: p }))),
+      el("p", { className: "demo-try-row" }, ...(asset.name ? [plain] : []),
+         el("a", { href: "/manifest.html", target: "_top", textContent: "Fix it in the manifest maker" })));
+  }
+
+  // The window Add your own opens, in the demo.
+  function openTry() {
+    if (!tryBox) {
+      const folder = el("input", { type: "file", hidden: true, multiple: true });
+      folder.webkitdirectory = true;
+      const file = el("input", { type: "file", hidden: true, accept: ".zip,.json,application/zip,application/json" });
+      // a button of the window's, running run when clicked
+      const button = (text, cls, run) => { const b = el("button", { type: "button", className: cls, textContent: text }); b.addEventListener("click", run); return b; };
+      const drop = el("div", { className: "demo-try-drop", textContent: "Drop it here" });
+      tryBox = el("dialog", { className: "demo-try" },
+        el("h2", { textContent: "Try your product in Hoard" }),
+        el("p", { textContent: "See your product as Hoard shows it, from what its asset-manifest.json says. Choose the folder " +
+                               "or zip you sell, or its asset-manifest.json alone. It's read here, in your browser: nothing is " +
+                               "sent anywhere, and it's gone when you leave the page." }),
+        drop,
+        el("p", { className: "demo-try-row" }, button("Choose a folder", "primary", () => folder.click()),
+           button("Choose a zip or manifest", "ghost", () => file.click()),
+           button("See the example product", "ghost", async () => {
+             const ex = ((at("/api/assets") || {}).assets || []).find(a => a.store === "Local" && !a.tried);
+             tryBox.close();
+             if (ex) await showInLocal(ex);
+           })),
+        folder, file, el("div", { className: "demo-try-said", role: "status" }),
+        el("p", { className: "demo-try-row demo-try-foot" },
+           el("a", { href: "/manifest.html", target: "_top", textContent: "Make a manifest with the maker" }),
+           button("Close", "ghost", () => tryBox.close())));
+      for (const input of [folder, file]) input.addEventListener("change", () => { if (input.files.length) tryChosen(input.files); input.value = ""; });
+      tryBox.addEventListener("dragover", e => { e.preventDefault(); drop.classList.add("on"); });
+      tryBox.addEventListener("dragleave", () => drop.classList.remove("on"));
+      tryBox.addEventListener("drop", async e => {
+        e.preventDefault();
+        drop.classList.remove("on");
+        const dropped = [...(e.dataTransfer.files || [])];   // (taken now: the browser empties the drop once this returns)
+        const folderFiles = await droppedFiles(e.dataTransfer.items || []).catch(() => null);
+        const files = folderFiles || dropped;
+        if (files && files.length) tryChosen(files);
+      });
+      document.body.append(tryBox);
+    }
+    tryBox.querySelector(".demo-try-said").replaceChildren();
+    tryBox.showModal();
+  }
+
+  // What the manifest maker handed over (its manifest, the names of the files beside it, and its picture), shown in
+  // Local once the library's there.
+  async function tryHanded() {
+    const names = Array.isArray(handed.names) ? handed.names.filter(n => typeof n === "string").slice(0, 2000) : null;
+    const asset = { name: String(handed.name || "").slice(0, 300), sizes: names && new Map(names.map(n => [n, 0])), read: async () => null };
+    const { m, problems } = HoardManifest.readManifest(handed.text, names);
+    if (problems.length) { openTry(); return explain(asset, problems); }
+    const ok = typeof handed.picture === "string" && /^data:image\/(png|jpeg|webp);base64,/.test(handed.picture);
+    const entry = triedProduct(m, asset, ok ? handed.picture : "");
+    if (entry) await showInLocal(entry);
+    if (typeof window.toast === "function") window.toast(`${m.name}: in Local, as Hoard shows it from your manifest.`);
+  }
+  if (handed) shown.then(() => setTimeout(tryHanded, 600));
+
   // Steps that ask you to try what only Hoard on your computer does (Look inside: the demo has no files): here they
   // don't wait for you to try it (their button is Next, not Skip), and their note says it works in Hoard.
   const TRY_IN_HOARD = new Set(["inside"]);
@@ -588,7 +827,7 @@
   const ONLY_IN_HOARD = { sync: "In the demo, Sync doesn't read any store: the library is the demo's own.",
                           inside: "The demo has no files to look inside, so here Look inside says it needs Hoard. In Hoard, it opens your own downloads.",
                           "inside-win": "The demo has no files to look inside: in Hoard, this shows what's in your own package.",
-                          local: "Adding your own files needs Hoard on your computer: here you can look around.",
+                          local: "Here, Add your own shows a product of yours as Hoard would, from its asset-manifest.json, read in your browser. Adding your files needs Hoard on your computer.",
                           projects: "Here, Projects shows a made-up project, My Avatar, with two of the demo's products in it. Making, opening and changing projects needs Hoard on your computer.",
                           space: "In Hoard, Disk space shows what's on your own drives. Here it shows the demo's sample files." };
   // Each of those steps, with its note after the app's own words.
@@ -609,6 +848,13 @@
     // requests are all answered here, so any will do (it was none, and those choices went nowhere: issue #463)
     if (typeof ACCESS === "object" && ACCESS && !ACCESS.key) ACCESS.key = "demo";
     tourNotes();
+    // Add your own: try a product of yours, here (the app's own window needs Hoard on your computer)
+    document.addEventListener("click", e => {
+      if (!e.target.closest || !e.target.closest("#localAdd")) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      openTry();
+    }, true);
     if (state.signedIn) drawNote(); else drawSignIn();
   });
 })();

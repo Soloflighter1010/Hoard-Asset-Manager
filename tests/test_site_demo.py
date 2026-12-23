@@ -517,6 +517,127 @@ class TryHoard(IsolatedTestCase):
         party = self.evaluate("fetch('/api/sets').then(r => r.json()).then(d => d.sets.find(s => s.name === 'Party night'))")
         self.assertEqual(len(party["items"]), len({i["key"] for i in party["items"]}), "each product once")
 
+    def in_local(self):
+        """The demo, past its sign-in, with Local shown (by its tab: this test serves the site without GitHub Pages,
+        where /demo/downloads is Downloads)."""
+        self.signed_in()
+        self.page.locator('nav.apptabs a[href*="store=Local"]').click()
+        self.page.locator(".slot", has_text="Hoard Mascot Sticker").wait_for(timeout=15000)
+
+    def tried(self) -> list[dict]:
+        """The products tried in Local (Add your own, or handed over by the manifest maker), as the stand-in has them."""
+        return self.evaluate("fetch('/api/assets').then(r => r.json()).then(d => d.assets.filter(a => a.tried))")
+
+    def test_the_example_product_in_local(self):
+        """Hoard's example product (examples/), in Local as Hoard adds it: Hoard ready, with its own picture."""
+        example = next(a for a in self.data["answers"]["/api/assets"]["assets"] if a["store"] == "Local")
+        self.assertEqual((example["name"], example["creator"], example["manifest"]["asset_id"]),
+                         ("Hoard Mascot Sticker", "Hoard", "hoard.mascot-sticker"))
+        self.assertTrue((self.root / "demo" / "example" / "preview.png").is_file(), "its picture, beside the demo")
+        self.in_local()
+        self.page.locator(".slot", has_text="Hoard Mascot Sticker").click()
+        self.page.locator("#detail .d-ready .ready-chip").wait_for(timeout=5000)
+        self.assertIn("Described by its creator: version 1.0.0.", self.page.locator("#detail .d-ready").inner_text())
+        self.assertEqual(self.errors, [])
+
+    def test_a_product_handed_over_by_the_manifest_maker(self):
+        """The website's manifest maker hands what it made to the demo (in localStorage, for a moment): straight to
+        Local, past the welcome, shown as Hoard shows a product it added with that manifest (Hoard ready, its picture,
+        its Jinxxy page kept as a link and never read). It's read once, taken away, and gone when the page is left;
+        an old one isn't used, and one that doesn't check out says why."""
+        mine = {"schema_version": 1, "asset_id": "kitsu.fox-jacket", "name": "Fox Jacket", "creator": "Kitsu", "version": "1.2",
+                "category": "Clothing", "compatible_avatars": ["Rusk"], "thumbnail": "preview.png",
+                "store_links": {"jinxxy": "https://jinxxy.com/kitsu/FoxJacket"}, "files": ["Fox_Jacket.unitypackage", "preview.png"]}
+        picture = "data:image/png;base64," + base64.b64encode(PNG).decode()
+        hand = "([h, ago]) => localStorage.setItem('hoard-demo-try', JSON.stringify({...h, at: Date.now() - ago}))"
+        # (the page opened afresh: a new address that differs only after its # wouldn't load it again)
+        fresh = lambda address: (self.page.goto("about:blank"), self.page.goto(self.base + address))  # noqa: E731
+        self.page.goto(self.base + "/demo/")
+        self.evaluate(hand, [{"text": json.dumps(mine), "names": mine["files"], "name": "Fox Jacket", "picture": picture}, 0])
+        fresh("/demo/downloads.html#store=Local&try")
+        self.page.locator("#detail .d-ready .ready-chip").wait_for(timeout=15000)
+        self.assertIn("Fox Jacket", self.page.locator("#detail").inner_text())
+        self.assertIn("Described by its creator: version 1.2.", self.page.locator("#detail .d-ready").inner_text())
+        self.assertFalse(self.page.locator(".demo-cover").is_visible(), "past the welcome")
+        self.assertNotIn("try", self.page.url.partition("#")[2].split("&"), "out of the address")
+        self.assertIsNone(self.evaluate("localStorage.getItem('hoard-demo-try')"), "read once")
+        tried = self.tried()
+        self.assertEqual([(a["name"], a["creator"], a["page"], a["public"], a["source"], a["manifest"]["asset_id"],
+                           sorted(f["path"] for f in a["files"])) for a in tried],
+                         [("Fox Jacket", "Kitsu", "https://jinxxy.com/kitsu/FoxJacket", "https://jinxxy.com/kitsu/FoxJacket", "jinxxy",
+                           "kitsu.fox-jacket", ["Fox_Jacket.unitypackage", "asset-manifest.json", "preview.png"])],
+                         "its page as Hoard keeps it: Local's Jinxxy tab, Open on the store and Copy store link")
+        self.assertEqual(self.page.locator(".slot", has_text="Fox Jacket").locator("img").first.get_attribute("src"), picture,
+                         "its picture, as handed over, on its tile")
+        fresh("/demo/downloads.html")   # (the page left, and opened again in the same tab)
+        self.page.locator(".slot").first.wait_for(timeout=15000)
+        self.assertEqual(self.tried(), [], "gone when the page is left")
+        # an old one: not used
+        self.evaluate(hand, [{"text": json.dumps(mine), "names": None, "name": "", "picture": ""}, 11 * 60 * 1000])
+        fresh("/demo/downloads.html#try")
+        self.page.locator(".slot").first.wait_for(timeout=15000)
+        self.page.wait_for_timeout(1200)
+        self.assertEqual(self.tried(), [])
+        # one that lists a file that isn't beside it: why, and a way to see it as Hoard adds it without one
+        self.evaluate(hand, [{"text": json.dumps(mine), "names": ["Fox_Jacket.unitypackage"], "name": "Fox Jacket", "picture": ""}, 0])
+        fresh("/demo/downloads.html#store=Local&try")
+        said = self.page.locator(".demo-try .demo-try-said")
+        said.locator("li").first.wait_for(timeout=15000)
+        self.assertEqual(said.locator("li").inner_text(), "files: not in the asset: preview.png.")
+        said.get_by_role("button", name="See it as Hoard would, without one").click()
+        self.page.locator("#detail", has_text="Fox Jacket").wait_for(timeout=5000)
+        self.assertEqual([(a["name"], a["manifest"], [f["path"] for f in a["files"]]) for a in self.tried()],
+                         [("Fox Jacket", None, ["Fox_Jacket.unitypackage"])], "without Hoard ready")
+        self.assertEqual(self.elsewhere(), [], "nothing asked of Jinxxy, or anywhere else")
+        self.assertEqual(self.errors, [])
+
+    def test_add_your_own(self):
+        """Add your own, in the demo's Local: a creator's zip (here Hoard's example product's), read in the browser and
+        shown as Hoard shows it; one whose manifest doesn't check out says why."""
+        import zipfile
+        sys.path.insert(0, str(REPO / "scripts"))
+        import example_product
+        made = self.root / "mine"
+        zipped = example_product.build(made)
+        broken = made / "fox-jacket.zip"
+        with zipfile.ZipFile(broken, "w") as z:
+            z.writestr("Fox Jacket/Fox.unitypackage", b"x")
+            z.writestr("Fox Jacket/asset-manifest.json", json.dumps({
+                "schema_version": 1, "asset_id": "kitsu.fox-jacket", "name": "Fox Jacket", "creator": "Kitsu", "version": "1.0",
+                "files": ["Fox.unitypackage", "Missing.txt"]}))
+        self.in_local()
+        self.page.locator("#localAdd").click()
+        box = self.page.locator("dialog.demo-try")
+        box.wait_for(timeout=5000)
+        self.assertEqual(self.page.locator("#localPanel:not([hidden])").count(), 0, "not the window that needs Hoard")
+        box.locator("input[accept]").set_input_files(str(zipped))
+        self.page.locator("#detail .d-ready .ready-chip").wait_for(timeout=15000)
+        self.assertFalse(box.is_visible())
+        tried = self.tried()
+        self.assertEqual([(a["name"], a["manifest"]["asset_id"], a["thumb"] is not None) for a in tried],
+                         [("Hoard Mascot Sticker", "hoard.mascot-sticker", True)])
+        self.assertEqual(sorted(f["path"] for f in tried[0]["files"]),
+                         ["HoardMascotSticker.unitypackage", "README.txt", "asset-manifest.json", "preview.png"])
+        self.assertTrue(all(f["size"] > 0 for f in tried[0]["files"]), "each file's size, from the zip")
+        self.page.locator("#localAdd").click()
+        # dropped on the window, as a zip is from a file manager
+        self.evaluate("""([b64, name]) => {
+            const dt = new DataTransfer();
+            dt.items.add(new File([Uint8Array.from(atob(b64), c => c.charCodeAt(0))], name, { type: "application/zip" }));
+            document.querySelector("dialog.demo-try").dispatchEvent(new DragEvent("drop", { dataTransfer: dt, bubbles: true, cancelable: true }));
+        }""", [base64.b64encode(zipped.read_bytes()).decode(), zipped.name])
+        box.wait_for(state="hidden", timeout=15000)
+        self.assertEqual([a["name"] for a in self.tried()], ["Hoard Mascot Sticker"] * 2, "the dropped zip, in Local")
+        self.page.locator("#localAdd").click()
+        box.locator("input[accept]").set_input_files(str(broken))
+        box.locator(".demo-try-said li").first.wait_for(timeout=5000)
+        self.assertEqual(box.locator(".demo-try-said li").inner_text(), "files: not in the asset: Missing.txt.")
+        box.get_by_role("button", name="See it as Hoard would, without one").click()
+        self.page.locator("#detail", has_text="fox-jacket").wait_for(timeout=5000)
+        self.assertEqual([(a["name"], a["manifest"]) for a in self.tried()][2:], [("fox-jacket", None)], "named as its zip is")
+        self.assertEqual(self.elsewhere(), [])
+        self.assertEqual(self.errors, [])
+
     def test_on_a_phone(self):
         """Try Hoard is mostly opened on a phone: nothing wider than its screen (the page, a product's details, the
         Menu), on a large phone and the smallest; Settings opens without saying something needs Hoard; the demo's note
