@@ -132,8 +132,10 @@ checking for updates, short links, Projects' packages, Git's remotes and convert
 
 ## Anonymous counts
 
-**Share anonymous counts**, in **Settings** under **Anonymous counts**, is off unless you turn it on. Hoard never
-turns it on for you, and a backup doesn't carry it to another computer. With it on, once a day at most, Hoard's own
+**Share anonymous counts**, in **Settings** under **Anonymous counts**, is off unless you turn it on. Hoard asks
+you once, in a small window the first time it opens after the update that brings it (or after the tour, on a new
+install): **Share counts** turns it on, and **Don't share** or closing the window leaves it off. It never asks again,
+it never turns it on for you, and a backup doesn't carry it to another computer. With it on, once a day at most, Hoard's own
 builds (not a copy run from source) send this, and nothing else, to Hoard's counter at `hoard-stats.furryup.link`:
 
     {"v": "6.0.0-beta.4", "since": "2026-11", "assets": 120}

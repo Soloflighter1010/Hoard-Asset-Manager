@@ -3370,5 +3370,12 @@
  "This copy, run from source, never sends it.": "소스에서 실행 중인 이 사본은 보내지 않습니다.",
  "It isn't sent: Share anonymous counts is off.": "'익명 집계 공유'가 꺼져 있어 보내지 않습니다.",
  "Hoard last sent it on {0} (UTC).": "마지막으로 보낸 날은 {0}(UTC)입니다.",
- "Hoard hasn't sent it yet.": "아직 보낸 적이 없습니다."
+ "Hoard hasn't sent it yet.": "아직 보낸 적이 없습니다.",
+ "Share anonymous counts with Hoard's website?": "Hoard 웹사이트와 익명 집계를 공유할까요?",
+ "Once a day, Hoard would send three things: the version you run, the month you installed it, and about how many assets you have, rounded to 10. No name, no ID, and nothing about what you own. They only add to the rough totals on Hoard in numbers.": "Hoard는 하루에 한 번 세 가지만 보냅니다: 사용 중인 버전, 설치한 달, 그리고 10 단위로 반올림한 대략적인 에셋 수입니다. 이름도, ID도, 가지고 있는 것의 내용도 보내지 않습니다. '숫자로 보는 Hoard'의 대략적인 합계에 더해질 뿐입니다.",
+ "You can change this any time in Settings, under Anonymous counts.": "설정의 '익명 집계'에서 언제든지 바꿀 수 있습니다.",
+ "Share counts": "공유하기",
+ "Don't share": "공유 안 함",
+ "Thanks. Hoard will share anonymous counts once a day.": "감사합니다. Hoard가 하루에 한 번 익명 집계를 공유합니다.",
+ "That didn't save. Try again in Settings.": "저장하지 못했습니다. 설정에서 다시 시도해 주세요."
 }

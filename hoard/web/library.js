@@ -49,6 +49,7 @@ async function refreshView(response) {
   const wanted = DATA.items.filter(a => a.look_for && a.thumbnail).map(a => ({ look_for: a.look_for, src: keyed("/thumb/" + encodeURIComponent(a.key)) }));
   tourOffer();   // (once there's something in the library)
   showSpots();   // (what's new, after an update: issue #244)
+  askCounts();   // (once: whether to share anonymous counts)
   if (wanted.length && await lookAtPictures(wanted)) load();
 }
 

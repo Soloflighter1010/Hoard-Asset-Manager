@@ -222,7 +222,9 @@ the field. The title bar says **Saved**.
   day for the website's [Hoard in numbers](https://hoard.furryup.link/stats.html) page: its version, the month it
   was installed, and how many assets it looks after, rounded to the nearest 10. There's no ID, name, store or product
   in it, so one day's can't be matched to the next, and Hoard's counter keeps only daily totals. **Show what's sent**
-  shows exactly what would go, and where. Only Hoard's own builds send them, never a copy run from source. The
+  shows exactly what would go, and where. Hoard asks once, in a small window the first time it opens after the
+  update that brings it; **Don't share** or closing it leaves this off, and you can change it here any time. Only
+  Hoard's own builds send them (and ask), never a copy run from source. The
   [privacy policy](https://github.com/Soloflighter1010/Hoard-Asset-Manager/blob/main/PRIVACY.md#anonymous-counts)
   has the details.
 - **Browser for store sign-ins:** **Automatic** (Microsoft Edge on Windows, Hoard's own browser elsewhere),

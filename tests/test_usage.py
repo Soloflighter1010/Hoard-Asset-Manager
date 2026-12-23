@@ -4,6 +4,7 @@ tests/test_stats_page.py (they arrive with that page)."""
 from __future__ import annotations
 
 import json
+import subprocess
 import os
 import sys
 import time
@@ -64,7 +65,7 @@ class Setting(IsolatedTestCase):
         self.assertIn('id="countsShow"', page)
         self.assertIn('<pre class="counts-ping" id="countsPing" translate="no"></pre>', page)
         js = (REPO / "hoard" / "web" / "shared.js").read_text("utf-8")
-        self.assertIn('case "setCounts": return { share_counts: el.checked };', js)
+        self.assertIn('case "setCounts": uiSave({ counts_asked: true }); return { share_counts: el.checked };', js)
         self.assertIn('$("#countsPing").textContent = JSON.stringify(d.ping, null, 2);', js, "shown as text, word for word")
         self.assertIn("'part-counts'", (REPO / "ui" / "settings.js").read_text("utf-8"))
 
