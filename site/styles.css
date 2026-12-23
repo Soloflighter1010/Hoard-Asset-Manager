@@ -787,6 +787,13 @@ img[data-lightbox]:focus-visible { outline: 3px solid var(--gold); outline-offse
 .stats-updated { color: var(--dust); font-size: .95rem; margin: 0; }
 .stats-missing .stats-tiles, .stats-missing .stats-panel, .stats-missing .stats-pair { opacity: .45; }
 .stats-tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; padding-top: 8px; }
+/* Counted Hoards only: GitHub's downloads out of view, and the rest closing up */
+.stats-only { display: inline-flex; align-items: center; gap: 8px; margin-top: 14px; font-weight: 700; cursor: pointer; }
+.stats-only input { width: 18px; height: 18px; accent-color: var(--gold); margin: 0; }
+.stats-only-note { color: var(--dust); font-size: .85rem; margin: 2px auto 0; max-width: 34em; }
+.counted-only .downloads-part { display: none; }
+.counted-only .stats-tiles { grid-template-columns: repeat(3, 1fr); }
+.counted-only .stats-pair.with-downloads { grid-template-columns: 1fr; }
 .stat-tile { background: var(--ledge); border: 1px solid var(--seam); border-radius: var(--radius); padding: 18px 20px;
              display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .stat-label { color: var(--dust); font-size: .9rem; font-weight: 700; }
@@ -839,5 +846,5 @@ img[data-lightbox]:focus-visible { outline: 3px solid var(--gold); outline-offse
 .stats-privacy { max-width: 860px; margin: 0 auto; }
 .stats-privacy h2 { font-size: 1.5rem; text-align: center; }
 .stats-privacy ul { padding-left: 1.2em; display: grid; gap: 8px; }
-@media (max-width: 900px) { .stats-tiles { grid-template-columns: 1fr 1fr; } .stats-pair { grid-template-columns: 1fr; } }
+@media (max-width: 900px) { .stats-tiles, .counted-only .stats-tiles { grid-template-columns: 1fr 1fr; } .stats-pair { grid-template-columns: 1fr; } }
 @media (max-width: 480px) { .row { grid-template-columns: minmax(5.5em, 7em) 1fr auto; gap: 8px; } }

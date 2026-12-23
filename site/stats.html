@@ -57,13 +57,16 @@
         download counts. No names, no IDs, no IP addresses. Every number here is a rough estimate: see
         <a href="#roughTitle">how rough</a>.</p>
       <p class="stats-updated" id="statsUpdated" aria-live="polite">Reading the latest numbers…</p>
+      <label class="stats-only"><input type="checkbox" id="countedOnly"> Counted Hoards only</label>
+      <p class="stats-only-note">Hides GitHub's download counts, which include updates, re-downloads and bots, and
+        leaves only the numbers Hoards sent themselves.</p>
     </section>
 
     <section class="stats-tiles" aria-label="The headline numbers">
       <div class="stat-tile"><span class="stat-label">Hoards counted yesterday, about</span><span class="stat-value" id="tileHoards">–</span><span class="stat-note" id="tileHoardsNote"></span></div>
       <div class="stat-tile"><span class="stat-label">Assets they look after, about</span><span class="stat-value" id="tileAssets">–</span><span class="stat-note" id="tileAssetsNote"></span></div>
       <div class="stat-tile"><span class="stat-label">Most used version</span><span class="stat-value" id="tileVersion">–</span><span class="stat-note" id="tileVersionNote"></span></div>
-      <div class="stat-tile"><span class="stat-label">Installer downloads, about</span><span class="stat-value" id="tileDownloads">–</span><span class="stat-note" id="tileDownloadsNote"></span></div>
+      <div class="stat-tile downloads-part"><span class="stat-label">Installer downloads, about</span><span class="stat-value" id="tileDownloads">–</span><span class="stat-note" id="tileDownloadsNote"></span></div>
     </section>
 
     <section class="stats-panel" aria-labelledby="trendTitle">
@@ -96,13 +99,13 @@
       </section>
     </div>
 
-    <div class="stats-pair">
+    <div class="stats-pair with-downloads">
       <section class="stats-panel" aria-labelledby="sizesTitle">
         <h2 id="sizesTitle">How big libraries are</h2>
         <p class="panel-note">Yesterday's Hoards, by how many assets each looks after.</p>
         <div class="chart" id="sizesChart"></div>
       </section>
-      <section class="stats-panel" aria-labelledby="releasesTitle">
+      <section class="stats-panel downloads-part" aria-labelledby="releasesTitle">
         <h2 id="releasesTitle">Downloads by release</h2>
         <p class="panel-note">From GitHub, for the newest releases, updates and re-downloads included. Betas are marked β.</p>
         <div class="chart" id="releasesChart"></div>

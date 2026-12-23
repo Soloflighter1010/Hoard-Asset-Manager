@@ -232,6 +232,15 @@
       if (data) drawTrend();
     });
   }
+  // Counted Hoards only: GitHub's downloads out of view, remembered in this browser (where it can be)
+  const only = $("countedOnly"), ONLY = "hoard-stats-counted-only";
+  const showOnly = on => { only.checked = on; document.querySelector("main").classList.toggle("counted-only", on); };
+  try { showOnly(localStorage.getItem(ONLY) === "1"); } catch (e) { showOnly(false); }
+  only.addEventListener("change", () => {
+    showOnly(only.checked);
+    try { localStorage.setItem(ONLY, only.checked ? "1" : "0"); } catch (e) { /* (not kept: this visit only) */ }
+    if (data) draw();
+  });
   let resize = 0;
   window.addEventListener("resize", () => { clearTimeout(resize); resize = setTimeout(draw, 150); });
 

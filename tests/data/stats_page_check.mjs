@@ -17,7 +17,9 @@ const sample = JSON.parse(fs.readFileSync(path.join(here, "stats-sample.json"), 
 class Node {
   constructor(tag, doc) { this.tagName = tag; this.doc = doc; this.children = []; this.attrs = {}; this.style = {};
     this.listeners = {}; this._text = ""; this.parentElement = null; this.hidden = false;
-    this.classList = { add: c => { this.attrs.class = ((this.attrs.class || "") + " " + c).trim(); } }; }
+    const classes = () => (this.attrs.class || "").split(" ").filter(Boolean);
+    this.classList = { add: c => { this.attrs.class = [...new Set([...classes(), c])].join(" "); },
+                       toggle: (c, on) => { this.attrs.class = (on ? [...new Set([...classes(), c])] : classes().filter(k => k !== c)).join(" "); } }; }
   setAttribute(k, v) { this.attrs[k] = String(v); if (k === "id") this.doc.ids[v] = this; }
   getAttribute(k) { return this.attrs[k] ?? null; }
   get dataset() { return Object.fromEntries(Object.entries(this.attrs).filter(([k]) => k.startsWith("data-"))
@@ -76,7 +78,7 @@ async function run(fetcher) {
 
 // A snapshot: every tile and chart filled
 {
-  const { doc, buttons } = await run(async url => {
+  const { doc, main, buttons } = await run(async url => {
     assert.equal(url, "https://hoard-stats.furryup.link/v1/stats");
     return { ok: true, json: async () => sample };
   });
@@ -96,6 +98,15 @@ async function run(fetcher) {
   assert.equal(rows("releasesChart"), sample.downloads.releases.length);
   assert.equal(doc.getElementById("sinceChart").all(n => (n.attrs.class || "").split(" ")[0] === "col").length, sample.latest.since.length);
   assert.ok(doc.getElementById("releasesChart").textContent.includes("6.0.0 β3"), "betas marked β");
+  // Counted Hoards only puts GitHub's downloads out of view (the page's CSS hides .downloads-part under it)
+  assert.doesNotMatch(main.attrs.class || "", /counted-only/, "off until chosen");
+  const only = doc.getElementById("countedOnly");
+  only.checked = true;
+  only.fire("change");
+  assert.match(main.attrs.class, /counted-only/);
+  only.checked = false;
+  only.fire("change");
+  assert.doesNotMatch(main.attrs.class, /counted-only/);
   // the Assets button draws the assets
   buttons.find(b => b.dataset.trend === "assets").fire("click");
   assert.match(trend.all(n => n.tagName === "svg")[0].attrs["aria-label"], /^Assets counted each day/);
