@@ -1,5 +1,5 @@
 {
- "_about": "Everything Hoard uses or ships, with its license (issue #227): shown in Settings, Acknowledgements, and on the website (scripts/build_acknowledgements.py). \"in\": all (every copy of Hoard), windows, mac, linux (the Flatpak), build (only to build the apps, not in them). tests/test_credits.py checks every locked package is here: Python's (\"package\", requirements*.txt) and npm's (\"npm\", package-lock.json; esbuild's per-platform builds are esbuild's). \"with\": the tools Hoard works with or learned from (issue #438), which have no part in it: each says what Hoard does with it (\"about\") in place of a license.",
+ "_about": "Everything Hoard uses or ships, with its license (issue #227): shown in Settings, Acknowledgements, and on the website (scripts/build_acknowledgements.py). \"in\": all (every copy of Hoard), windows, mac, linux (the Flatpak), build (only to build the apps, not in them), media (only to make the videos, their thumbnails and the posters: promo/). tests/test_credits.py checks every locked package is here: Python's (\"package\", requirements*.txt; \"pypi\", promo/requirements.txt), npm's (\"npm\", package-lock.json; esbuild's per-platform builds are esbuild's; \"shell_npm\", shell/package.json), and the Rust crates Hoard's Tauri window is built from (\"crate\", shell/Cargo.toml). \"with\": the tools Hoard works with or learned from (issue #438), which have no part in it: each says what Hoard does with it (\"about\") in place of a license.",
  "groups": [
   {
    "title": "What Hoard runs on",
@@ -156,7 +156,71 @@
      "name": "Tauri",
      "license": "MIT OR Apache-2.0",
      "url": "https://github.com/tauri-apps/tauri",
+     "in": "windows mac linux",
+     "crate": "tauri"
+    },
+    {
+     "name": "Tauri's dialog plugin",
+     "crate": "tauri-plugin-dialog",
+     "license": "MIT OR Apache-2.0",
+     "url": "https://github.com/tauri-apps/plugins-workspace",
      "in": "windows mac linux"
+    },
+    {
+     "name": "Tauri's opener plugin",
+     "crate": "tauri-plugin-opener",
+     "license": "MIT OR Apache-2.0",
+     "url": "https://github.com/tauri-apps/plugins-workspace",
+     "in": "windows mac linux"
+    },
+    {
+     "name": "Tauri's window-state plugin",
+     "crate": "tauri-plugin-window-state",
+     "license": "MIT OR Apache-2.0",
+     "url": "https://github.com/tauri-apps/plugins-workspace",
+     "in": "windows mac linux"
+    },
+    {
+     "name": "Tauri's updater plugin",
+     "crate": "tauri-plugin-updater",
+     "license": "MIT OR Apache-2.0",
+     "url": "https://github.com/tauri-apps/plugins-workspace",
+     "in": "windows mac linux"
+    },
+    {
+     "name": "Tauri's deep-link plugin",
+     "crate": "tauri-plugin-deep-link",
+     "license": "MIT OR Apache-2.0",
+     "url": "https://github.com/tauri-apps/plugins-workspace",
+     "in": "windows mac linux"
+    },
+    {
+     "name": "serde_json",
+     "crate": "serde_json",
+     "license": "MIT OR Apache-2.0",
+     "url": "https://github.com/serde-rs/json",
+     "in": "windows mac linux"
+    },
+    {
+     "name": "webview2-com",
+     "crate": "webview2-com",
+     "license": "MIT",
+     "url": "https://github.com/wravery/webview2-rs",
+     "in": "windows"
+    },
+    {
+     "name": "Rust for Windows (windows-rs)",
+     "crate": "windows",
+     "license": "MIT OR Apache-2.0",
+     "url": "https://github.com/microsoft/windows-rs",
+     "in": "windows"
+    },
+    {
+     "name": "webkit2gtk-rs",
+     "crate": "webkit2gtk",
+     "license": "MIT",
+     "url": "https://github.com/tauri-apps/webkit2gtk-rs",
+     "in": "linux"
     },
     {
      "name": "pywebview",
@@ -630,6 +694,58 @@
      "license": "MIT",
      "url": "https://github.com/focus-trap/tabbable",
      "in": "build"
+    },
+    {
+     "name": "Tauri's build helper (tauri-build)",
+     "crate": "tauri-build",
+     "license": "MIT OR Apache-2.0",
+     "url": "https://github.com/tauri-apps/tauri",
+     "in": "build"
+    },
+    {
+     "name": "Tauri's CLI",
+     "shell_npm": "@tauri-apps/cli",
+     "license": "MIT OR Apache-2.0",
+     "url": "https://github.com/tauri-apps/tauri",
+     "in": "build"
+    }
+   ]
+  },
+  {
+   "title": "Making the videos and pictures",
+   "items": [
+    {
+     "name": "Pillow",
+     "pypi": "pillow",
+     "license": "MIT-CMU",
+     "url": "https://github.com/python-pillow/Pillow",
+     "in": "media"
+    },
+    {
+     "name": "NumPy",
+     "pypi": "numpy",
+     "license": "BSD-3-Clause",
+     "url": "https://github.com/numpy/numpy",
+     "in": "media"
+    },
+    {
+     "name": "SciPy",
+     "pypi": "scipy",
+     "license": "BSD-3-Clause",
+     "url": "https://github.com/scipy/scipy",
+     "in": "media"
+    },
+    {
+     "name": "FFmpeg",
+     "license": "LGPL-2.1-or-later, with GPL-2.0-or-later parts",
+     "url": "https://ffmpeg.org/",
+     "in": "media"
+    },
+    {
+     "name": "Noto Sans CJK (the videos' Japanese and Korean)",
+     "license": "OFL-1.1",
+     "url": "https://github.com/notofonts/noto-cjk",
+     "in": "media"
     }
    ]
   },

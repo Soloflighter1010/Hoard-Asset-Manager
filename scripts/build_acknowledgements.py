@@ -19,13 +19,13 @@ import site_chrome  # noqa: E402
 REPO = Path(__file__).resolve().parent.parent
 PAGE = REPO / "site" / "acknowledgements.html"
 WHERE = {"all": "Every copy of Hoard", "windows": "The Windows app", "mac": "The Mac app", "linux": "The Linux apps",
-         "build": "Only to build the apps", "with": "Works alongside Hoard"}
+         "build": "Only to build the apps", "media": "Only to make the videos and pictures", "with": "Works alongside Hoard"}
 DESCRIPTION = ("Everything Hoard uses or ships, from the browser it drives to the fonts it shows, with each one's license, "
                "and the tools it works with.")
 
 
 def where(value: str) -> str:
-    """Where a credit is used, in words (its "in": all, windows, mac, linux, build)."""
+    """Where a credit is used, in words (its "in": all, windows, mac, linux, build, media, with)."""
     parts = value.split()
     return "Every copy of Hoard" if "all" in parts else ", ".join(WHERE[p] for p in parts)
 
