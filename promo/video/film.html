@@ -294,14 +294,18 @@ function screenDraw(s, t, o) {   // o: { tout, move }
 // ---------------- the promo's scenes
 const BUILD = {}, DRAW = {};
 const CHIP_ORDER = ["booth", "gumroad", "payhip", "itch", "projects", "gold"];   // the order they pop up in (the Heap's boxes)
-const CHIP_AT = {   // where each chip pops up, under the words: never over another chip
-  landscape: { booth: [400, 700], gumroad: [930, 760], payhip: [500, 860], itch: [1250, 860], projects: [1600, 740], gold: [880, 990] },
-  portrait: { booth: [290, 1180], gumroad: [790, 1260], payhip: [280, 1400], itch: [800, 1500], projects: [300, 1620], gold: [540, 1775] } };
+const CHIP_AT = {   // where each chip pops up, under the words: above or below where its box will wait (BOX_AT), in
+  // rows, so that as it turns it only moves up or down, never across another; and never over another chip
+  landscape: { booth: [270, 720], gumroad: [546, 900], itch: [822, 720], gold: [1098, 900], payhip: [1374, 720], projects: [1650, 900] },
+  portrait: { booth: [180, 1200], projects: [830, 1200], itch: [540, 1340], gumroad: [200, 1480], payhip: [900, 1480], gold: [540, 1640] } };
 const BOX_AT = {   // where each box waits its turn, once the chip has turned into it: on the frame, never over another box
   // (a box is the Heap's size, so they wait in a row under it, or two rows of three in portrait; each under the
   // side of the Heap it drops into, so none flies across another's way)
   landscape: { booth: [270, 870], gumroad: [546, 870], itch: [822, 870], gold: [1098, 870], payhip: [1374, 870], projects: [1650, 870] },
   portrait: { booth: [180, 1320], itch: [540, 1320], projects: [900, 1320], gumroad: [180, 1665], gold: [540, 1665], payhip: [900, 1665] } };
+// the order they turn in: the widest chips first, so each has narrowed before the boxes beside it grow; and each box
+// out of the way of one growing above it (portrait's columns) before that one grows
+const TURN_ORDER = ["gold", "payhip", "gumroad", "projects", "booth", "itch"];
 const HEAP_AT = { landscape: [960, 400, 9.5], portrait: [540, 760, 14] };   // the Heap's middle, and its size
 
 // The opening: the stores one by one, your projects, then your own files; each turns into its box and drops into
@@ -354,25 +358,29 @@ DRAW.intro = (s, t) => {
   s.items.forEach(it => {
     const tPop = it.c === "gold" ? 5.5 * B : it.c === "projects" ? 4.5 * B : (.8 + it.i * .7) * B;
     const pin = eBack(P(t, tPop, tPop + .5), 2.2);
-    const tMorph = tTurn + it.i * .09, morph = eIO3(P(t, tMorph, tMorph + .65));
+    // turning: the chip narrows to a dot where it is (inside its own place), then grows into its box as it moves up or
+    // down to where the box waits (in its own column)
+    const tMorph = tTurn + TURN_ORDER.indexOf(it.c) * .09, morph = eIO3(P(t, tMorph, tMorph + .75));
+    const shrink = eIO3(P(t, tMorph, tMorph + .3)), grow = eIO3(P(t, tMorph + .3, tMorph + .75));
     const tDrop = tTurn + 1.2 + it.drop * .4 + (it.drop === last ? .3 : 0), fall = P(t, tDrop, tDrop + .7);
     const cw = it.chip.offsetWidth || 1, ch = it.chip.offsetHeight || 1;
     if (!it.cw) { it.cw = cw; it.ch = ch; }             // the chip's own size, before it starts to turn
-    const w = lerp(it.cw, it.size, morph), h = lerp(it.ch, it.size, morph);
+    const w = grow > 0 ? lerp(it.ch, it.size, grow) : lerp(it.cw, it.ch, shrink), h = grow > 0 ? lerp(it.ch, it.size, grow) : it.ch;
     const st = it.chip.style;
     st.width = w + "px"; st.height = h + "px"; st.marginLeft = (-w / 2) + "px"; st.marginTop = (-h / 2) + "px";
     st.padding = morph > 0 ? "0" : ""; st.justifyContent = "center";
+    st.overflow = morph > 0 && grow <= 0 ? "hidden" : "";   // (its words, fading, never outside it as it narrows)
     st.borderRadius = lerp(it.ch / 2, it.radius, morph) + "px";
     st.background = morph > 0 ? mix("#2B2520", it.fill, morph) : "";
     st.borderColor = morph > 0 ? mix("#4A4037", CAVE, morph) : "";
     st.borderWidth = lerp(2, it.line, morph) + "px";
     st.boxShadow = `0 ${24 - 14 * morph}px ${50 - 20 * morph}px rgba(0,0,0,${.45 - .15 * morph})`;
-    it.face.style.opacity = (1 - P(t, tMorph, tMorph + .3)).toFixed(3);
-    it.face.style.display = morph >= .5 ? "none" : "flex";
+    it.face.style.opacity = (1 - P(t, tMorph, tMorph + .25)).toFixed(3);
+    it.face.style.display = shrink >= 1 ? "none" : "flex";
     // where it is: where it popped up, bobbing; over to where its box waits as it turns; then up and over, and down
     // into its place in the Heap
     const bob = Math.sin(VT * 2.2 + it.i * 1.7) * 7 * (1 - P(t, tDrop - .2, tDrop));
-    const wx = lerp(it.at[0], it.wait[0], morph), wy = lerp(it.at[1], it.wait[1], morph);
+    const wx = lerp(it.at[0], it.wait[0], grow), wy = lerp(it.at[1], it.wait[1], grow);
     let x = wx, y = wy + bob;
     if (fall > 0) {
       const apex = Math.max(Math.min(wy, it.slot[1]) - (PORTRAIT ? 360 : 280), it.size / 2 + 40);   // (never off the top)
@@ -381,7 +389,7 @@ DRAW.intro = (s, t) => {
       y = fall < .42 ? lerp(wy, apex, eOut3(fall / .42)) : lerp(apex, it.slot[1], eIn2((fall - .42) / .58));
     }
     it.now = fall >= 1 ? "landed" : fall > 0 ? "falling" : "waiting";
-    it.shape = morph <= 0 ? "chip" : morph >= 1 ? "box" : "turning";
+    it.shape = morph <= 0 ? "chip" : grow >= 1 ? "box" : "turning";
     const land = P(t, tDrop + .7, tDrop + 1.05);
     const squash = land > 0 && land < 1 ? Math.sin(Math.PI * land) * .13 : 0;
     const rot = lerp(it.r0, it.rot, Math.max(morph, eOut3(fall)));
@@ -391,7 +399,7 @@ DRAW.intro = (s, t) => {
     if (it.extra && it.c === "gold") {   // the sparkle, once it has landed on top
       const sp = P(t, tDrop + 1.0, tDrop + 1.5);
       it.extra.style.opacity = sp; it.extra.style.transform = `rotate(${(1 - eOut3(sp)) * 120}deg) scale(${eBack(sp, 3)})`;
-    } else if (it.extra) it.extra.style.opacity = P(t, tMorph + .35, tMorph + .65).toFixed(3);   // the cube, as it turns into its box
+    } else if (it.extra) it.extra.style.opacity = P(t, tMorph + .5, tMorph + .75).toFixed(3);   // the cube, as it grows into its box
   });
   const tTag = tTurn + 1.2 + last * .4 + .3 + 1.0;   // once your files have landed on top
   reveal(s.tag, t, tTag, d - .6, .07);
@@ -816,17 +824,15 @@ window.checkFrame = function () {
   if (!HELP) SC.forEach(s => {   // the opening's chips and boxes stay on the frame
     if (s.type !== "intro" || s.root.style.display === "none") return;
     s.items.forEach(it => { if (+it.chip.style.opacity > .9) { const r = it.chip.getBoundingClientRect(); if (off(r, 4)) bad.push(`intro: ${it.c} runs off the frame (${fmt(r)})`); } });
-    // a box waiting for its turn is never in the way of one that has landed, nor over another waiting; and a chip,
-    // still a chip, is never over another
+    // a box waiting for its turn is never in the way of one that has landed, nor over another waiting; nor is a chip,
+    // or one turning into its box
     const near = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
     const shown = s.items.filter(it => +it.chip.style.opacity > .9);
     s.items.filter(a => a.now === "landed").forEach(a => s.items.filter(b => b.now === "waiting").forEach(b => {
       if (near(a.chip.getBoundingClientRect(), b.chip.getBoundingClientRect())) bad.push(`intro: ${b.c}, waiting, is over ${a.c}, landed`); }));
-    [["box", "waiting"], ["chip", "waiting"]].forEach(([shape, now]) => {
-      const them = shown.filter(it => it.shape === shape && it.now === now);
-      them.forEach((a, n) => them.slice(n + 1).forEach(b => {
-        if (near(a.chip.getBoundingClientRect(), b.chip.getBoundingClientRect())) bad.push(`intro: the ${shape === "box" ? "boxes" : "chips"} ${a.c} and ${b.c} are over each other`); }));
-    });
+    const them = shown.filter(it => it.now === "waiting");   // (a chip, a box, or one turning from one to the other)
+    them.forEach((a, n) => them.slice(n + 1).forEach(b => {
+      if (near(a.chip.getBoundingClientRect(), b.chip.getBoundingClientRect())) bad.push(`intro: ${a.c} and ${b.c} are over each other (${a.shape}, ${b.shape})`); }));
   });
   return bad;
 };
