@@ -8,7 +8,6 @@ import http.client
 import os
 import tempfile
 import threading
-import time
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
@@ -273,11 +272,12 @@ class Page(IsolatedTestCase):
             page.locator("#setMore [data-setx=getfree]").first.click()
             dialog.wait_for()
             self.assertIn("free from Booth?", dialog.inner_text())
-            dialog.get_by_role("button", name="Get it free").click()
-            for _ in range(100):
-                if start.called:
-                    break
-                time.sleep(0.05)
+            # its answer waited for through Playwright, never time.sleep: the page's requests go through page.route's
+            # check here, in Python, so one sent while this thread slept waited for it (CI's runners, slower, sent it
+            # after the click had returned: the task was never asked for)
+            with page.expect_response(lambda r: "/api/wishlists/free" in r.url) as answer:
+                dialog.get_by_role("button", name="Get it free").click()
+            self.assertEqual(answer.value.status, 200)
             self.assertEqual(start.call_args.args[:2], ("free", ["booth"]))
             self.assertEqual(len(start.call_args.kwargs["local"]["products"]), 1, "that one alone")
             browser.close()
