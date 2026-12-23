@@ -3256,33 +3256,49 @@ function settingsPart(el) {
 }
 const RELOAD_AFTER = ["root", "stores", "payhip_shops", "new_days", "offline_images"];
 let saving = Promise.resolve();
+let savesWaiting = 0;   // (changes made and not yet saved, the one being saved among them)
+const SAVED_CHANGES = new Set();   // what the saves done so far changed ("display.theme" ...), to show once the newest is done
 // Save the setting a control changes, as soon as it changes.
 function autosave(el) {
   const part = SETTINGS && settingsPart(el);
   if (part) savePart(part);
 }
-// Save part of the settings, one change at a time in the order they were made, saying when it's saved.
+// Save part of the settings, one change at a time in the order they were made, saying when it's saved. What's shown is
+// filled in again from Hoard's answer only once no newer change waits to be saved: an older answer put back, until the
+// newer one was saved, what was chosen before it (Microsoft Edge, just after Hoard's own browser was chosen).
 function savePart(part) {
+  savesWaiting++;
   saving = saving.then(async () => {   // one at a time, in the order they were made
-    winNote("settingsPanel", "Saving…");
-    const r = await apiPost("/api/settings", part);
-    if (!r.ok) {
-      toast(r.data.error || "That setting wasn't saved.");
-      winNote("settingsPanel", "Not saved");
-      if (r.data.settings) { SETTINGS = r.data.settings; fillSettings(); }   // put back as it is
-      return;
+    try {
+      winNote("settingsPanel", "Saving…");
+      const r = await apiPost("/api/settings", part);
+      if (!r.ok) {
+        toast(r.data.error || "That setting wasn't saved.");
+        winNote("settingsPanel", "Not saved");
+        if (r.data.settings) { SETTINGS = r.data.settings; fillSettings(); SAVED_CHANGES.clear(); }   // put back as it is
+        return;
+      }
+      SETTINGS = r.data.settings;
+      if (part.display && "language" in part.display) { location.reload(); return; }   // the page comes again in it
+      for (const k of Object.keys(part)) SAVED_CHANGES.add(k);
+      for (const k of Object.keys(part.display || {})) SAVED_CHANGES.add("display." + k);
+      if (savesWaiting > 1) return;   // (a newer change waits: shown as it was chosen until it's saved, then all of it)
+      // whether a save since the last one shown changed k (a setting, or "display.theme" ...)
+      const changed = k => SAVED_CHANGES.has(k);
+      const reload = RELOAD_AFTER.some(changed);
+      applyDisplay(SETTINGS.display);
+      if (changed("display")) refitWindows();
+      if (changed("display.colours")) fillColours();
+      if (changed("display.theme") || changed("display.mode")) fillThemes();   // (the tick, and its pictures' mode)
+      if (changed("browser_channel") || changed("browser_path")) fillBrowser();
+      if (changed("beta_updates")) showUpdate();   // a beta found earlier shows, or stops showing, as an update
+      if (changed("file_rules")) drawFileRules();
+      SAVED_CHANGES.clear();
+      winNote("settingsPanel", "Saved", true);
+      if (reload) T.reload();
+    } finally {
+      savesWaiting--;
     }
-    SETTINGS = r.data.settings;
-    if (part.display && "language" in part.display) { location.reload(); return; }   // the page comes again in it
-    applyDisplay(SETTINGS.display);
-    if ("display" in part) refitWindows();
-    if (part.display && "colours" in part.display) fillColours();
-    if (part.display && ("theme" in part.display || "mode" in part.display)) fillThemes();   // (the tick, and its pictures' mode)
-    if ("browser_channel" in part || "browser_path" in part) fillBrowser();
-    if ("beta_updates" in part) showUpdate();   // a beta found earlier shows, or stops showing, as an update
-    if ("file_rules" in part) drawFileRules();
-    winNote("settingsPanel", "Saved", true);
-    if (Object.keys(part).some(k => RELOAD_AFTER.includes(k))) T.reload();
   });
 }
 // Files to leave out of every download (issue #225): rules by kind of file, or words in its name, for every store or

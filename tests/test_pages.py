@@ -268,6 +268,38 @@ class AccessKey(IsolatedTestCase):
                 self.assertEqual(self.srv.cfg["browser_channel"], "chromium", "the choice is saved")
                 page.locator("#settingsPanel .win-x").click()
                 self.srv.cfg["browser_channel"] = ""
+    def test_a_newer_choice_isnt_undone_by_an_older_save(self):
+        """Settings saves one change at a time, in order. An older change's answer used to fill the browser list in
+        again from what it saved: just after Hoard's own browser was chosen, Microsoft Edge (chosen before it) came back
+        until the newer choice was saved too, and on a busy Windows runner that was what Settings said."""
+        from hoard import browser as hb
+        self.addCleanup(self.srv.cfg.update, browser_channel=self.srv.cfg.get("browser_channel", ""))
+        with mock.patch.object(server, "save_config"), \
+                mock.patch.object(hb, "channel_installed", lambda channel, cfg=None: channel == "msedge"):
+            page, refused = self.open(self.srv.entry_url())
+            page.get_by_text("Rusk").first.wait_for()
+            menu(page, "#settingsBtn")
+            page.locator("#settingsPanel:not([hidden])").wait_for()
+            # each answer to a save held until it's let go (__answer), so the newer choice is made before the older is saved
+            page.evaluate("""() => { window.__held = []; const was = apiPost;
+                apiPost = (url, body) => url !== '/api/settings' ? was(url, body)
+                  : was(url, body).then(r => new Promise(go => __held.push(() => go(r)))); }""")
+            shown = "() => [document.querySelector('#setBrowser').value, document.querySelector('#browserInUse').textContent]"
+            page.select_option("#setBrowser", "msedge")
+            page.wait_for_function("() => __held.length === 1")
+            page.select_option("#setBrowser", "chromium")
+            page.evaluate("() => __held.shift()()")   # Microsoft Edge's save answered; Hoard's own browser's is sent
+            page.wait_for_function("() => __held.length === 1")
+            self.assertEqual(page.evaluate(shown), ["chromium", "Hoard signs in with Hoard's own browser."],
+                             "the newer choice stays shown")
+            self.assertEqual(page.locator("#settingsPanel .win-extra").inner_text(), "Saving…")
+            page.evaluate("() => __held.shift()()")
+            page.locator("#settingsPanel .win-extra", has_text="Saved").wait_for()
+            self.assertEqual(page.evaluate(shown), ["chromium", "Hoard signs in with Hoard's own browser."])
+            self.assertEqual(self.srv.cfg["browser_channel"], "chromium", "and it's what's saved")
+            self.assertEqual(refused, [])
+            page.close()
+
     @unittest.skipIf(os.name == "nt", "the program chosen is a file that can be run")
     def test_settings_offer_more_browsers(self):
         """Brave, Vivaldi and Opera are offered where they're installed; another Chromium browser by its program,
