@@ -104,6 +104,15 @@ class Films(IsolatedTestCase):
                     if isinstance(lens, str):
                         self.assertIn(lens, REGIONS[s["image"]], f"{name}: {s['image']} has no {lens}")
 
+    def test_hoards_own_files_are_put_back_through_its_storage(self):
+        # the hidden-library film hides three products, then puts marks.json back as it was. Since 6.0 Hoard keeps it
+        # in its storage (SQLite), so a file written or deleted beside it is never read: the next theme's pictures
+        # had those three hidden, and Mix and match found no avatar (Media run 51408590206)
+        for wrong in ("ms.path.unlink", "ms.path.write_bytes", "ms.path.read_bytes"):
+            self.assertNotIn(wrong, SHOTS_PY)
+        for right in ("storage.read_document(ms.path)", "storage.write_document(ms.path", "storage.remove(ms.path"):
+            self.assertIn(right, SHOTS_PY)
+
     def test_every_screen_is_taken(self):
         # each screen regions.json names, and each a film shows, is one scripts/screenshots.py photographs: on the
         # way round the website's pictures, or among the videos' own (VIDEO_SHOTS)
