@@ -164,30 +164,78 @@ class Choosing(IsolatedTestCase):
 
 
 class Task(IsolatedTestCase):
-    """jobs.py's "free": the download of those products, then a quick refresh of Booth, saying what it got."""
+    """jobs.py's "free": the download of those products, then a quick refresh of Booth, saying what it got, and what
+    it didn't, truthfully."""
 
-    def test_says_what_it_got(self):
+    def run_free(self, report: dict, refresh=None) -> tuple[jobs.Jobs, list]:
+        """_free over FREE (and one without an id), its download ending with this report; refresh: what the quick
+        refresh does, if not nothing. (The job, the calls made.)"""
         tmp = Path(tempfile.mkdtemp())
         job = jobs.Jobs(config.load_config(), library.Library(tmp / "library.json"))
         calls = []
 
         def download(stores, only, **kw):
-            """The download: one product got."""
+            """The download, ending with report."""
             calls.append(("download", stores, kw.get("free")))
-            job.state["report"] = {"new_assets": 1, "new_files": 1, "updated": 0, "skipped": 0, "failed": 0}
-        with mock.patch.object(job, "_download", download), \
-                mock.patch.object(job, "_quick_refresh", lambda stores: calls.append(("refresh", stores))):
+            job.state["report"] = {"new_assets": 0, "new_files": 0, "updated": 0, "skipped": 0, "failed": 0,
+                                   "problems": [], "skipped_list": [], "stores_done": ["booth"], **report}
+
+        def quick(stores):
+            """The quick refresh of Booth."""
+            calls.append(("refresh", stores))
+            if refresh:
+                refresh(job)
+        with mock.patch.object(job, "_download", download), mock.patch.object(job, "_quick_refresh", quick):
             job._free(["booth"], {"set": "s1", "products": [FREE, {"name": "no id"}]})
+        return job, calls
+
+    def test_says_what_it_got(self):
+        job, calls = self.run_free({"new_assets": 1, "new_files": 1})
         self.assertEqual(calls, [("download", ["booth"], [FREE]), ("refresh", ["booth"])])
         self.assertEqual(job.state["message"], "Got 1 free product from Booth: they're in your Booth library now.")
+        self.assertFalse(job.state.get("error"))
         self.assertEqual(jobs.describe_job("free", ["booth"]), "Get the free ones: Booth")
-
-        def had_them(stores, only, **kw):
-            """The download: nothing new, the files there already."""
-            job.state["report"] = {"new_assets": 0, "new_files": 0, "updated": 0, "skipped": 0, "failed": 0}
-        with mock.patch.object(job, "_download", had_them), mock.patch.object(job, "_quick_refresh", lambda stores: None):
-            job._free(["booth"], {"set": "s1", "products": [FREE]})
+        job, _ = self.run_free({})
         self.assertEqual(job.state["message"], "Nothing new to download: you have their files already.")
+        job, _ = self.run_free({"updated": 2})   # (files gone missing, downloaded again)
+        self.assertEqual(job.state["message"], "Downloaded 2 files you didn't have (missing, or changed) from Booth.")
+
+    def test_never_says_you_have_them_when_you_dont(self):
+        # not signed in to Booth: nothing was got, and the library isn't read again for nothing
+        job, calls = self.run_free({"stores_done": [], "skipped": 1,
+                                    "skipped_list": ["Booth: not signed in, so skipped. Sign in from Stores to include it."]})
+        self.assertEqual(calls, [("download", ["booth"], [FREE])])
+        self.assertEqual(job.state["message"], "Nothing was got: you're not signed in to Booth. Sign in to it "
+                                               "(Stores, then Sign in), then try again.")
+        self.assertTrue(job.state["error"])
+        job, _ = self.run_free({"stores_done": [], "failed": 1, "problems": ["Booth: Booth isn't answering"]})
+        self.assertEqual(job.state["message"], "Couldn't get them from Booth: Booth isn't answering")
+        # a page with no files, and a file that failed
+        job, _ = self.run_free({"skipped": 1, "failed": 1})
+        self.assertEqual(job.state["message"], "Nothing was downloaded. 1 left out (the log says why). "
+                                               "1 file couldn't be downloaded (see the log).")
+        self.assertTrue(job.state["partial"])
+
+    def test_the_download_says_whether_booth_ran_through(self):
+        # (what _free goes by: Booth's part of the download done, signed in and reached, or not)
+        tmp = Path(tempfile.mkdtemp())
+        job = jobs.Jobs(config.load_config(), library.Library(tmp / "library.json"))
+        for done in (["booth"], []):
+            report = downloader.Report()
+            report.stores_done.extend(done)
+            with mock.patch.object(downloader, "cmd_sync", lambda cfg, args: report):
+                job._download(["booth"], None, free=[FREE])
+            self.assertEqual(job.state["report"]["stores_done"], done)
+
+    def test_a_refresh_that_fails_is_said(self):
+        def fails(job):
+            """Booth's library couldn't be read again."""
+            job.state.update(error="Booth isn't answering.", message="Booth isn't answering.")
+        job, _ = self.run_free({"new_assets": 2, "new_files": 2}, fails)
+        self.assertEqual(job.state["message"], "Got 2 free products from Booth: they're in your Booth library now. "
+                                               "Booth isn't answering.")
+        self.assertTrue(job.state["partial"])
+        self.assertFalse(job.state.get("error"), "the files came: partly done, not failed")
 
 
 @unittest.skipUnless(BROWSER, "needs Playwright's Chromium (python -m playwright install chromium)")

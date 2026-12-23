@@ -1573,7 +1573,9 @@ class Jobs:
             summary = {k: len(getattr(report, k)) for k in ("new_assets", "new_files", "updated", "skipped", "failed")}
             earlier = self.state.get("report") if isinstance(self.state.get("report"), dict) else {}   # (a sync's refresh)
             self._set(report={**summary, "problems": report.failed[:20], "skipped_list": report.skipped[:20],
-                              **({"counts": earlier["counts"]} if isinstance(earlier.get("counts"), dict) else {})},
+                              **({"counts": earlier["counts"]} if isinstance(earlier.get("counts"), dict) else {}),
+                              # (Get the free ones: whether Booth's own part ran through, signed in and reached)
+                              **({"stores_done": list(report.stores_done)} if free else {})},
                       partial=bool(summary["failed"]) or None,
                       message=(f"Done: {summary['new_assets']} new, {summary['updated']} updated"
                                + (f", {summary['failed']} couldn't be downloaded" if summary["failed"] else "") + "."))
@@ -1598,14 +1600,42 @@ class Jobs:
         if self._download(["booth"], None, free=products) is False or self._forced:
             return
         done = dict(self.state.get("report") or {})
-        got, failed = done.get("new_assets", 0), done.get("failed", 0)
+        if "booth" not in (done.get("stores_done") or []):   # not signed in to Booth, Booth unreachable...: none got
+            lines = [str(x) for x in (*(done.get("problems") or []), *(done.get("skipped_list") or []))]
+            if any("not signed in" in x or "sign in to Booth again" in x for x in lines):
+                said = "Nothing was got: you're not signed in to Booth. Sign in to it (Stores, then Sign in), then try again."
+            else:
+                why = lines[0].removeprefix("Booth: ") if lines else ""
+                said = "Couldn't get them from Booth" + (f": {why}" if why else ".")
+            self._set(task="free", report=done, message=said, error=said)
+            return
+        said = self._free_said(done)
         self._quick_refresh(["booth"])   # (they're in your Booth library now: listed, and the wishlist read again)
         if self._forced:
             return
-        said = (f"Got {plural(got, 'free product')} from Booth: they're in your Booth library now" if got
-                else "Nothing new to download: you have their files already")
-        self._set(task="free", report=done, partial=bool(failed) or None,
-                  message=said + (f". {plural(failed, 'file')} couldn't be downloaded (see the log)" if failed else "") + ".")
+        if self.stop.is_set() or self.state.get("error"):   # (the files came; Booth's library wasn't read again)
+            self._set(task="free", report=done, partial=True, error=None,
+                      message=f"{said} {self.state.get('error') or self.state.get('message') or ''}".strip())
+            return
+        self._set(task="free", report=done, partial=bool(done.get("failed") or done.get("skipped")) or None, message=said)
+
+    @staticmethod
+    def _free_said(done: dict) -> str:
+        """What Get the free ones did, from its download's report (done): the products got, else the files got that
+        were missing (or had changed); that you had them all, only when nothing was left out or failed; and what
+        wasn't got: what was left out (no files on its page, a file your rules leave out, a drive not connected: the
+        log says which), and the files that failed."""
+        got, files = done.get("new_assets", 0), done.get("new_files", 0) + done.get("updated", 0)
+        skipped, failed = done.get("skipped", 0), done.get("failed", 0)
+        said = [f"Got {plural(got, 'free product')} from Booth: they're in your Booth library now" if got
+                else f"Downloaded {plural(files, 'file')} you didn't have (missing, or changed) from Booth" if files
+                else "Nothing new to download: you have their files already" if not skipped and not failed
+                else "Nothing was downloaded"]
+        if skipped:
+            said.append(f"{skipped:,} left out (the log says why)")
+        if failed:
+            said.append(f"{plural(failed, 'file')} couldn't be downloaded (see the log)")
+        return ". ".join(said) + "."
 
     def _logout(self, stores: list[str]) -> None:
         """Sign out of one store, or of every store, and mark the affected stores as signed out."""
