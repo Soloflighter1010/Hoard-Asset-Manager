@@ -283,18 +283,26 @@ class TheGuide(IsolatedTestCase):
             page.goto("https://ext.test/guide.html#" + json.dumps({"store": "booth", "isProduct": True, "name": "Cyber Jacket",
                                                                   "creator": "Kitsu", "url": "https://kitsu.booth.pm/items/1"}))
             page.click("#next")
-            # the keyboard reaches the pickers, and each opens one
+            # the keyboard reaches the pickers, and each opens one: Enter on its button asks its file input for the
+            # browser's picker, with the key press's gesture (what a browser needs to open one). What's checked is that
+            # ask: Playwright's own file chooser event, waited for here before, was lost about one time in 30 on a busy
+            # machine (and on CI's Ubuntu), though the page had asked, with the gesture, every time.
+            page.evaluate("""() => { window.__picked = []; window.__click = HTMLInputElement.prototype.click;
+                HTMLInputElement.prototype.click = function () {
+                  __picked.push([this.id, this.multiple, this.webkitdirectory, navigator.userActivation.isActive]); }; }""")
             page.focus("[data-go='1']")
             for _ in range(10):
                 if page.evaluate("document.activeElement.id") == "chooseFolder":
                     break
                 page.keyboard.press("Tab")
             self.assertEqual(page.evaluate("document.activeElement.id"), "chooseFolder")
-            with page.expect_file_chooser() as chooser:
-                page.keyboard.press("Enter")
-            self.assertTrue(chooser.value.is_multiple())
+            page.keyboard.press("Enter")
+            self.assertEqual(page.evaluate("__picked"), [["fFolder", True, True, True]], "a folder's files, from the key press")
             page.keyboard.press("Tab")
             self.assertEqual(page.evaluate("document.activeElement.id"), "chooseZip")
+            page.keyboard.press("Enter")
+            self.assertEqual(page.evaluate("__picked")[1:], [["fZip", False, False, True]], "one zip, from the key press")
+            page.evaluate("() => { HTMLInputElement.prototype.click = __click; }")
             # a Finder zip: its one folder, read only at its end
             page.evaluate("""() => { window.__reads = []; const was = Blob.prototype.arrayBuffer;
                 Blob.prototype.arrayBuffer = function () { __reads.push(this.size); return was.call(this); }; }""")
