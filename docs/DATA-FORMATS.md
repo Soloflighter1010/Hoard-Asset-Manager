@@ -134,6 +134,12 @@ locked set in URL-safe base64) answers `{"id", "token", "expires"}`; `GET /v1/se
 "expires"}`; `PUT` (new data, 14 days from now) and `DELETE` take `Authorization: Bearer <token>`. The key never
 reaches the server, and the server keeps only the token's SHA-256. See `share/README.md`.
 
+A theme's short link (the website's theme builder, 6.0) is `theme-builder.html#t=<id>.<key>`: the theme's link code
+(what a long link has after `#theme=`), locked in the page with AES-GCM under a new random 128-bit key, a new
+12-byte nonce and `Hoard theme T1` as additional data, at most 8 KiB. The share server keeps it a year:
+`POST /v1/themes {"data"}`, from the theme builder's page only, answers `{"id", "expires"}`, and
+`GET /v1/themes/<id>` answers `{"data", "expires"}`. It's never changed or deleted.
+
 The catalog can also have `sets` (4.0): `[{"name": "Rusk, winter", "items": ["Booth/Kitsu Studio/Rusk", ...]}]`, your
 sets, each product by its `folder` (every copy of it), only products the catalog lists, and only sets with any. A
 reader that doesn't know it ignores it.

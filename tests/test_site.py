@@ -1033,9 +1033,16 @@ class ThemeBuilder(IsolatedTestCase):
     def test_it_stays_in_the_page(self):
         page = (SITE / "theme-builder.html").read_text("utf-8")
         csp = re.search(r'http-equiv="Content-Security-Policy" content="([^"]+)"', page).group(1)
-        for rule in ("default-src 'none'", "script-src 'self'", "connect-src 'none'", "form-action 'none'", "base-uri 'none'"):
+        for rule in ("default-src 'none'", "script-src 'self'", "form-action 'none'", "base-uri 'none'",
+                     "connect-src https://hoard-share.furryup.link;"):   # (only Hoard's share server: a theme's short link)
             self.assertIn(rule, csp)
-        self.assertEqual(re.findall(r'<script src="([^"]+)"', page), ["site-theme.js", "theme-presets.js", "theme-core.js", "theme-builder.js"])
+        self.assertEqual(re.findall(r'<script src="([^"]+)"', page),
+                         ["site-theme.js", "theme-presets.js", "theme-core.js", "theme-link.js", "theme-builder.js"])
+        link = (SITE / "theme-link.js").read_text("utf-8")   # (its one request, to the share server, with nothing of yours)
+        self.assertEqual(re.findall(r"fetch\((`[^`]*`)", link), ["`${SHARE_SERVER}/v1/themes`", "`${SHARE_SERVER}/v1/themes/${m[1]}`"])
+        self.assertEqual(link.count("fetch("), 2)
+        self.assertIn('const SHARE_SERVER = "https://hoard-share.furryup.link";', link)
+        self.assertIn('credentials: "omit"', link)
         for name in ("theme-core.js", "theme-builder.js", "site-theme.js"):
             js = (SITE / name).read_text("utf-8")
             for never in ("innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "eval(", "new Function",
@@ -1096,6 +1103,85 @@ class ThemeBuilder(IsolatedTestCase):
         for (a, b), (ratio, far) in zip([("#000000", "#FFFFFF"), ("#F0B429", "#211C18"), ("#8AD4FF", "#19222D")], out["ratios"]):
             self.assertAlmostEqual(ratio, themes.contrast(a, b), places=9)
             self.assertAlmostEqual(far, themes.distance(a, b), places=6)
+
+    def test_a_short_link_to_a_theme(self):
+        """Beta testers found a theme's link, with the whole theme in it, too long to share. Copy a link to it makes a
+        short one now: the theme locked in the page and kept on Hoard's share server (share/worker.mjs, stood in for
+        here), its key only in the link. It opens the theme; one that's gone says so; and when the share server can't
+        keep it, the long link is copied, which still works."""
+        try:
+            from playwright.sync_api import sync_playwright
+            with sync_playwright() as pw:
+                pw.chromium.launch().close()
+        except Exception:
+            self.skipTest("no Playwright browser here")
+        import base64
+        import functools
+        import http.server
+        import threading
+        quiet = type("Quiet", (http.server.SimpleHTTPRequestHandler,), {"log_message": lambda *a: None})
+        srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(quiet, directory=str(SITE)))
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        self.addCleanup(srv.server_close)
+        self.addCleanup(srv.shutdown)
+        here = f"http://127.0.0.1:{srv.server_address[1]}"
+        kept, up = {}, [True]
+
+        def share(route):   # Hoard's share server, as share/worker.mjs answers
+            cors = {"Access-Control-Allow-Origin": here, "Access-Control-Allow-Headers": "Content-Type",
+                    "Access-Control-Allow-Methods": "GET, POST"}
+            req = route.request
+            if not up[0]:
+                return route.abort()
+            if req.method == "OPTIONS":
+                return route.fulfill(status=204, headers=cors)
+            if req.method == "POST":
+                made = f"Th{len(kept):08d}"
+                kept[made] = json.loads(req.post_data)["data"]
+                return route.fulfill(status=201, headers=cors, content_type="application/json",
+                                     body=json.dumps({"id": made, "expires": 2000000000}))
+            got = kept.get(req.url.rsplit("/", 1)[1])
+            route.fulfill(status=200 if got else 404, headers=cors, content_type="application/json",
+                          body=json.dumps({"data": got, "expires": 2000000000} if got else {"error": "gone"}))
+        with sync_playwright() as p:
+            browser = p.chromium.launch()
+            page = browser.new_page()
+            errors = []
+            page.on("pageerror", lambda e: errors.append(str(e)))
+            page.route("https://hoard-share.furryup.link/**", share)
+            page.goto(f"{here}/theme-builder.html")
+            page.wait_for_selector("#builder:not([hidden])")
+            page.fill("#tbName", "Moss and Ember")
+            page.dispatch_event("#tbName", "change")
+            page.click("#tbLink")
+            page.wait_for_function("() => /^#t=[0-9A-Za-z]{10}\\.[A-Za-z0-9_-]{22}$/.test(location.hash)")
+            short = page.url
+            self.assertLess(len(short.split("#", 1)[1]), 40, "short")
+            locked = base64.urlsafe_b64decode(next(iter(kept.values())) + "==")
+            self.assertNotIn(b"Moss", locked, "kept locked: the share server can't read it")
+            page.click("#tbLink")
+            self.assertEqual((page.url, len(kept)), (short, 1), "the same theme: the same link")
+            other = browser.new_page()
+            other.on("pageerror", lambda e: errors.append(str(e)))
+            other.route("https://hoard-share.furryup.link/**", share)
+            other.goto(short)
+            other.wait_for_function("() => document.querySelector('#tbNote').textContent === 'Opened the theme in this link.'")
+            self.assertEqual(other.input_value("#tbName"), "Moss and Ember")
+            other.goto("about:blank")   # (a new page each time: a link that changes only its "#" isn't opened again)
+            other.goto(f"{here}/theme-builder.html#t=Th99999999.{'A' * 22}")
+            other.wait_for_function("() => /lasts a year/.test(document.querySelector('#tbNote').textContent)")
+            self.assertIn("Here's what you were making.", other.text_content("#tbNote"))
+            self.assertEqual(other.input_value("#tbName"), "Moss and Ember", "what you were making isn't put aside")
+            up[0] = False   # (the share server can't be reached: the long link, which still works)
+            page.fill("#tbName", "Moss")
+            page.dispatch_event("#tbName", "change")
+            page.click("#tbLink")
+            page.wait_for_function("() => location.hash.startsWith('#theme=')")
+            other.goto("about:blank")
+            other.goto(page.url)
+            other.wait_for_function("() => document.querySelector('#tbName').value === 'Moss'")
+            browser.close()
+        self.assertEqual(errors, [])
 
     @needs("playwright")
     def test_making_one_in_a_browser(self):
