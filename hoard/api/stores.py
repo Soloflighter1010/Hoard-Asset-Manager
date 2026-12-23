@@ -104,6 +104,26 @@ def post_api_setup_browser(self, path, body, query):
     return self._json({"ok": True, "queued": started == "queued"}, 202)
 
 
+def _backup_before_sign_out(self, store: str) -> str | None:
+    """A backup of everything, made before Sign out takes one store's products (store; "all": every store's) out of
+    the library list, so they can be put back: a tester signed out of Payhip to read it with another browser, and
+    its list of 540 went (6.0 beta 4). Its file's name, or None when it takes nothing out or couldn't be saved (the
+    sign-out goes ahead all the same: it's also how you take an account off this computer)."""
+    from ..stores import policy
+    srv = self.server
+    chosen = set(app.STORES) if store == "all" else {store}
+    items, _ = srv.lib.snapshot()
+    if not any(i.get("store") in chosen and policy.online(i.get("store")) for i in items):
+        return None
+    try:
+        with srv.cfg_lock:
+            doc = app.backup.make(srv.cfg, app.public_settings(srv.cfg), srv.lib, self._unlocked())
+        return app.backup.save(doc, label=" (before signing out)").name
+    except OSError as e:
+        print(f"No backup before signing out: {e.strerror or e}", flush=True)
+        return None
+
+
 def post_api_refresh(self, path, body, query):
     """POST /api/refresh, /api/login, /api/logout, /api/download, /api/sync, /api/check-updates. Queue a store job, after validating the selection."""
     srv = self.server
@@ -137,11 +157,13 @@ def post_api_refresh(self, path, body, query):
             if isinstance(k, str) and 0 < len(k) <= 400] or None
     # the library item chosen in the Library, so the download can go straight to it
     item = body.get("item") if isinstance(body.get("item"), str) and 0 < len(body.get("item")) <= 400 else None
+    backup = _backup_before_sign_out(self, stores[0]) if task == "logout" else None
     started = srv.jobs.start(task, stores[:1] if task in ("login", "logout") else stores,
                              skip_imported=bool(body.get("all")), only=only, keys=keys,
                              items=[item] if item and task in ("download", "check-updates") else None,
                              chosen=self._remember_files(app.chosen_files(body.get("files"))) if task == "download" else None,
-                             then_refresh=body.get("refresh") is not False)   # (the setup assistant's sign-ins: #373)
+                             then_refresh=body.get("refresh") is not False,   # (the setup assistant's sign-ins: #373)
+                             backup=backup)
     if not started:
         return self._json({"error": "That's already waiting its turn in Tasks (or the queue is full)."}, 409)
     self._json({"ok": True, "queued": started == "queued"}, 202)

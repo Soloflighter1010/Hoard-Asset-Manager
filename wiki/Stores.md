@@ -64,6 +64,12 @@ person to sign in on this computer never sees what you bought. Your downloaded f
 
 **Sign out of every store** does the same for all of them.
 
+Hoard asks before it signs you out, and says how many products will leave your library list. It keeps a backup
+from just before, so **Settings → Backup → Restore a backup...** can put them back.
+
+To read a store with a different browser, choose **Sign in again** on its row. You don't need to sign out first,
+and your library list stays as it is.
+
 ## Booth
 
 - Hoard reads your library, your gifts and your free downloads. Gifts and free downloads can be switched off
