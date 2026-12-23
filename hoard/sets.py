@@ -110,9 +110,22 @@ def picture_file(s: dict) -> Path | None:
     return f if f.is_file() and not f.is_symlink() else None
 
 
+def own_picture_file(s: dict, name) -> Path | None:
+    """Where the picture you chose for one of a wishlist's products is (its "own_picture", Fill in), if one of its
+    products has that one and it's there."""
+    if not (isinstance(name, str) and PICTURE_NAME.fullmatch(name)) or not any(
+            isinstance(p, dict) and p.get("own_picture") == name for p in (s.get("products") or {}).values()):
+        return None
+    f = pictures_dir() / f"{s['id']}-{name}"
+    return f if f.is_file() and not f.is_symlink() else None
+
+
 def _tidy_pictures(sets: list[dict]) -> None:
-    """Delete the pictures no set has any more (replaced, taken off, or their set deleted)."""
-    keep = {f"{s['id']}-{s['picture']}" for s in sets if s.get("picture")}
+    """Delete the pictures no set has any more (replaced, taken off, or their set deleted), a set's own or one you
+    chose for one of its products."""
+    keep = {f"{s['id']}-{s['picture']}" for s in sets if s.get("picture")} | {
+        f"{s['id']}-{p['own_picture']}" for s in sets for p in (s.get("products") or {}).values()
+        if isinstance(p, dict) and p.get("own_picture")}
     try:
         found = list(pictures_dir().iterdir()) if pictures_dir().is_dir() else []
     except OSError:
@@ -452,6 +465,10 @@ def clean_product(p) -> dict | None:
         out["dropped"] = p["dropped"]   # (when a read found it cheaper: issue #472)
     if p.get("adult") is True:   # its store, or whoever shared it, says it's for adults (hoard/adult.py)
         out["adult"] = True
+    if p.get("bookmark") is True:   # a link whose page Hoard doesn't read (wishlists.bookmark_of): you fill it in
+        out["bookmark"] = True
+    if isinstance(p.get("own_picture"), str) and PICTURE_NAME.fullmatch(p["own_picture"]):
+        out["own_picture"] = p["own_picture"]   # (the picture you chose for it: own_picture_file)
     if shared_tags(p.get("store_tags")):   # its creator's tags, as its store has them (issue #469)
         out["store_tags"] = shared_tags(p["store_tags"])
     return out
@@ -623,7 +640,7 @@ class SetStore:
             sets = data["sets"]
             items = [k for k in body.get("items", []) if isinstance(k, str) and TAG_KEY_RX.match(k)] \
                 if isinstance(body.get("items"), list) else []
-            made, imported = None, None
+            made, imported, renamed = None, None, None
 
             def remember(s: dict, keys) -> None:   # what each product added is, for showing and sharing the set
                 known = s.setdefault("products", {})
@@ -713,6 +730,8 @@ class SetStore:
                         raise ValueError(f"A photo has up to {MAX_MARKS} products marked on it.")
                     marks = {**(s.get("marks") or {}), photo: given}
                     s["marks"] = clean_marks(marks, s["photos"], s["items"])
+                elif action == "details":
+                    renamed = self._fill_in(s, body, data)
                 elif action == "picture":
                     s.pop("picture", None)
                     if body.get("image") is not None:
@@ -724,9 +743,60 @@ class SetStore:
                     raise ValueError("Unknown change.")
             data = self.sanitize(data)   # (what was added, checked as a file read is: products of other keys go)
             self._save(data)
-            if action in ("picture", "delete"):
+            if action in ("picture", "delete", "details"):
                 _tidy_pictures(data["sets"])
-        return {**data, **({"made": made} if made else {}), **({"imported": imported} if imported else {})}
+        return {**data, **({"made": made} if made else {}), **({"imported": imported} if imported else {}),
+                **({"renamed": renamed} if renamed else {})}
+
+    @staticmethod
+    def _fill_in(s: dict, body: dict, data: dict) -> list | None:
+        """{"action": "details", "id", "key", "name"?, "creator"?, "price"?, "image"?}: a wishlist's bookmark (a
+        product whose page Hoard doesn't read: wishlists.bookmark_of), as you fill it in from its page. Each part
+        given is changed (an empty creator or price, or a null image, takes it off); the rest stay. A new name is a
+        new product key, in its place in the list, with its target price and its marks on the set's photos: [old,
+        new] then, for your tags and marks of it to follow (api/sets.py), else None."""
+        from .wishlists import parse_price
+        key, known = body.get("key"), s.get("products") or {}
+        p = known.get(key) if isinstance(key, str) and key in s["items"] else None
+        if s.get("kind") != "wishlist" or not isinstance(p, dict) or not p.get("bookmark"):
+            raise ValueError("Only a product whose page Hoard doesn't read is filled in by hand.")
+        new = dict(p)
+        if "name" in body:
+            new["name"] = clean_text(body["name"], 300) if isinstance(body["name"], str) else ""
+            if not new["name"]:
+                raise ValueError("Give it a name.")
+        if "creator" in body:
+            new["creator"] = clean_text(body["creator"], 200) if isinstance(body["creator"], str) else ""
+        if "price" in body:
+            for k in ("price", "was", "dropped"):
+                new.pop(k, None)
+            typed = clean_text(body["price"], 60) if isinstance(body["price"], str) else ""
+            if typed:
+                new["price"] = parse_price(typed)
+                if not new["price"]:
+                    raise ValueError("Type its price as its page shows it, such as 1,200 JPY or $5.")
+        if "image" in body:
+            new.pop("own_picture", None)
+            if body["image"] is not None:
+                picture, kind = chosen_picture(body["image"])
+                new["own_picture"] = f"{secrets.token_hex(4)}.{kind}"
+                pictures_dir().mkdir(parents=True, exist_ok=True)
+                write_file_safely(pictures_dir() / f"{s['id']}-{new['own_picture']}", picture)
+        new = clean_product(new)
+        new_key = tag_key(new["store"], new["name"], new.get("id"))
+        if new_key != key and new_key in s["items"]:
+            raise ValueError("This wishlist already has a product of that name.")
+        known.pop(key)
+        known[new_key] = new
+        s["products"] = known
+        s["items"] = [new_key if k == key else k for k in s["items"]]
+        if new_key == key:
+            return None
+        if key in (data.get("targets") or {}):   # (its target price, issue #457)
+            data["targets"] = {**{k: v for k, v in data["targets"].items() if k != key}, new_key: data["targets"][key]}
+        for url, marks in (s.get("marks") or {}).items():   # (where it is on the wishlist's photos, issue #346)
+            s["marks"][url] = [[new_key, *m[1:]] if m[0] == key else m for m in marks]
+        return [key, new_key]
 
     def rekey(self, old: str, new: str, keep: bool = False) -> bool:
         """A product renamed in Hoard (a Local product, issue #416): each set that has it keeps it under its new name,

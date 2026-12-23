@@ -259,6 +259,23 @@ def pasted_link(text) -> str:
     return text
 
 
+def bookmark_of(link) -> dict | None:
+    """A link to a product on a store whose pages Hoard no longer reads (Jinxxy's: stores/policy.py), kept on a
+    wishlist as a bookmark: named from its address, with no price or picture, for you to fill in from its page in
+    your own browser (beta testers: such a link was refused outright). Its page is never read, and nothing is sent to
+    the store. None for a store whose pages are read; raises LinkError for a link that isn't a product's page."""
+    from .stores.policy import online
+    store, url = product_page_link(link)
+    if online(store):
+        return None
+    parts = urlparse(url).path.strip("/").split("/")
+    slug = parts[-1]
+    name = re.sub(r"[-_+]+", " ", slug).strip() or slug
+    creator = parts[0] if len(parts) > 1 else ""
+    got = product(store, name[:1].upper() + name[1:], id_=f"{creator}.{slug}"[-80:], creator=creator or None, url=url)
+    return {**got, "bookmark": True} if got else None
+
+
 def from_product_page(link: str, fetch) -> dict:
     """A product added to a set or wishlist by its link (Add products by link): read from its public page, as anyone
     can see it (no sign-in is sent). fetch(url, hosts) gives (text, content type) or None, from those hosts only.

@@ -57,12 +57,19 @@ another, just above its products.
   out, and a set's name opens it in the Sets tab.
 - **Make a set** in **Projects** makes one of the products a Unity project uses.
 - **Add products by link...**, in an open wishlist (from 5.1; from 5.2.0 on wishlists only, as a set is made from
-  what's in your library): paste products' links on Booth, Gumroad,
-  Payhip or itch.io, one a line (from 5.2.1, not Jinxxy's: Hoard no longer reads its pages). Hoard reads each one's page as anyone sees it (no sign-in is sent), from the
-  store's own site, for its name, creator, price and picture, and adds it, owned or not. A link that isn't a
-  product's page, or whose page can't be read, is left out, and Hoard says why. Payhip's pages are behind Cloudflare,
-  which often refuses that plain request: those are read in Hoard's own browser for Payhip instead, as a task
-  (5.2.0), and added when it's done. If Cloudflare shows a check in its window, complete it there.
+  what's in your library): paste products' links on Booth, Gumroad, Jinxxy, Payhip or itch.io, one a line, up to
+  400 (6.0). A card says how far it's got, with **Stop**. Hoard reads each one's page as anyone sees it (no sign-in is
+  sent), from the store's own site, one store's pages at that store's pace (a second apart, or your request delay if
+  it's longer), for its name, creator, price and picture, and adds it, owned or not. A link that isn't a product's
+  page, or whose page can't be read, is left out, and Hoard says why. Payhip's pages are behind Cloudflare, which
+  often refuses that plain request, and so are Gumroad's once Cloudflare checks them (6.0): those are read together
+  at the end, in Hoard's own browser for that store, as a task (5.2.0), and added when it's done. If Cloudflare shows
+  a check in its window, complete it there.
+- **A Jinxxy link** (6.0) is kept as its link: Hoard doesn't read Jinxxy's pages (5.2.1), so it's named from its
+  address, with no price or picture, and nothing is sent to Jinxxy. Open it, then choose **Fill in...** on it to type
+  its name, creator and price as its page shows them, and **Add its picture...** for a picture from your disk.
+- **18+**, on a product in a wishlist that you don't own (6.0): marks it for adults, or not, as **Mark as 18+** does
+  in the library.
 - **Find more to add**, on an open wishlist (5.2.0): type what you're after, then choose **Nexyy** (a search
   across the stores) or **Booth**, **Gumroad**, **Jinxxy** or **itch.io**: the search opens in your browser. Copy
   the link of a product you want there and add it with **Add products by link...** (a link from Nexyy works too).
