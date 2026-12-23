@@ -1,0 +1,32 @@
+# Hoard's counter: the anonymous counts behind the website's "Hoard in numbers" (worker.mjs). How to set it up and
+# deploy it: README.md here.
+name = "hoard-stats"
+main = "worker.mjs"
+compatibility_date = "2026-09-01"
+
+# Only at its own address (no workers.dev one): Cloudflare makes the DNS record and the certificate for it
+workers_dev = false
+routes = [{ pattern = "hoard-stats.furryup.link", custom_domain = true }]
+
+# The running totals: one Durable Object, kept in its own SQLite storage (free plan: yes)
+[[durable_objects.bindings]]
+name = "TOTALS"
+class_name = "Totals"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Totals"]
+
+# A new snapshot every 12 hours (00:05 and 12:05 UTC)
+[triggers]
+crons = ["5 */12 * * *"]
+
+# At most 5 pings a minute from one address (a Hoard sends one a day)
+[[ratelimits]]
+name = "PINGS"
+namespace_id = "4022"
+simple = { limit = 5, period = 60 }
+
+# Nothing is logged
+[observability]
+enabled = false
