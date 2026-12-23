@@ -1071,6 +1071,55 @@ class Tab(IsolatedTestCase):
         [s] = sets.SetStore().load()["sets"]
         self.assertEqual((s["name"], sorted(s["items"])), ("Mixed", sorted(key[n] for n in chosen)))
 
+    def test_the_slot_machine_fits_the_window(self):
+        """Beta testers: the slot machine was too small on a large screen, and OpenDyslexic cut its names short. Its
+        pop-up takes the room a large window has and its reels grow with it (never taller than the window lets them,
+        and as before in a small one); in OpenDyslexic a name gets three lines. Screenshots: HOARD_SHOTS=folder."""
+        import os
+        from playwright.sync_api import sync_playwright
+        self.mix_library()
+        shots = os.environ.get("HOARD_SHOTS")
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch()
+            sizes = {}
+            for width, height, font in ((2560, 1440, ""), (1920, 1080, ""), (1024, 700, ""), (1920, 1080, "dyslexic")):
+                with self.subTest(width=width, font=font):
+                    page = browser.new_page(viewport={"width": width, "height": height})
+                    errors = []
+                    page.on("pageerror", lambda e: errors.append(str(e)))
+                    page.goto(self.srv.entry_url())
+                    page.wait_for_function("() => localStorage.getItem('hoard-key')")
+                    page.locator("#grid .slot").first.wait_for()
+                    if font:
+                        page.evaluate("f => document.documentElement.dataset.font = f", font)
+                    page.click('#storeSeg [data-store="Sets"]')
+                    page.locator("[data-setx=mix]").click()
+                    dlg = page.locator("dialog.mixdlg[open]")
+                    dlg.wait_for()
+                    list_width = dlg.bounding_box()["width"]
+                    dlg.locator('[data-mixmode="slots"]').click()
+                    dlg.locator("[data-slotstate]").wait_for()
+                    box, cell = dlg.bounding_box(), dlg.locator(".sm-cell").first.bounding_box()
+                    plate = float(page.evaluate("() => getComputedStyle(document.querySelector('.sm-plate')).fontSize").rstrip("px"))
+                    sizes[(width, font)] = (box["width"], cell["height"], plate)
+                    self.assertLessEqual(box["width"], width - 32, "it fits the window")
+                    self.assertLessEqual(box["height"], height - 32 + 1)
+                    self.assertGreaterEqual(cell["height"], 78 - .5, "never smaller than it was")
+                    if font:
+                        clamp = page.evaluate("() => getComputedStyle(document.querySelector('.sm-plate b')).webkitLineClamp")
+                        self.assertEqual(clamp, "3", "three lines for a name in OpenDyslexic")
+                    else:
+                        self.assertGreater(box["width"], list_width, "wider than the list's pop-up") if width > 1100 else None
+                    if shots:
+                        page.screenshot(path=f"{shots}/slots-{width}x{height}{'-' + font if font else ''}.png")
+                    self.assertEqual(errors, [])
+                    page.close()
+            browser.close()
+        self.assertGreater(sizes[(2560, "")][1], sizes[(1024, "")][1] + 40, "the reels grow with a large window")
+        self.assertGreater(sizes[(2560, "")][2], 12, "and the names under them (12 px where the reels are smallest)")
+        self.assertGreater(sizes[(1920, "")][0], 1000, "the pop-up takes the room")
+        self.assertLess(sizes[(1024, "")][0], 1000)
+
     def test_mix_and_match_slot_machine(self):
         """Mix and match's slot machine: a reel for each kind, spun by the lever, Spin or Pick again, that lands on what's
         picked (the plates and Make a set of them agree); Hold (or keys 1 to 4) keeps a reel still; the lights and the

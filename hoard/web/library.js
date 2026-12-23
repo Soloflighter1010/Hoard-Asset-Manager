@@ -807,8 +807,9 @@ const T = {
   actions: () => ({   // what the selection bar and right-click offer here
     main: [{ label: "Download", primary: true, run: downloadSelected }],
     groups: [TAG_ACTIONS, SET_ACTIONS(), PROJECT_ACTIONS(), { name: "More", items: [...markActions(state.view), ...ADULT_ACTIONS(),
-      ...(state.view === "removed" ? [{ label: "Delete for good", danger: true, run: list => purgeItems(list) }] : []),
-      { label: "Delete downloaded files", danger: true, run: list => deleteFiles(list) }] }],
+      ...(state.view === "removed" ? [{ label: "Delete for good", hint: "Out of Hoard's list entirely. Downloaded files stay.",
+                                        danger: true, run: list => purgeItems(list) }] : []),
+      { label: "Delete downloaded files", hint: DELETE_HINT, danger: true, run: list => deleteFiles(list) }] }],
   }),
 };
 // Do what a button in the tag manager says: keep a suggestion, hide it, rename a tag or delete one.
@@ -1262,17 +1263,25 @@ function markButtons(a) {
   const b = (kind, on, text) => ({ act: "mark", kind, on: String(on), text });
   const del = onDisk(a) ? [{ act: "delete-files", text: "Delete downloaded files" }] : [];
   if (a.mark === "removed") return [b("removed", false, "Restore"), { act: "purge", text: "Delete for good" }, ...del];
-  if (a.mark === "hidden") return [b("hidden", false, "Unhide"), b("removed", true, "Remove"), ...del];
+  if (a.mark === "hidden") return [b("hidden", false, "Unhide"), b("removed", true, "Remove from library"), ...del];
   return [a.mark === "archived" ? b("unarchived", true, "Unarchive") : b("archived", true, "Archive"),
-    b("hidden", true, "Hide"), b("removed", true, "Remove"), ...del];
+    b("hidden", true, "Hide"), b("removed", true, "Remove from library"), ...del];
 }
 function markActions(v) {   // Archive, Hide and Remove, or their undoing, for the view you're in
-  // One of those actions, for the selection.
-  const m = (kind, on, label) => ({ label, run: list => markItems(list, kind, on) });
+  // One of those actions, for the selection, with what it does (beta testers took Remove for Delete: issue notes)
+  const m = (kind, on, label) => ({ label, hint: MARK_HINTS[`${kind} ${on}`], run: list => markItems(list, kind, on) });
   if (v === "removed") return [m("removed", false, "Restore")];
-  if (v === "hidden") return [m("hidden", false, "Unhide"), m("removed", true, "Remove")];
-  return [v === "archive" ? m("unarchived", true, "Unarchive") : m("archived", true, "Archive"), m("hidden", true, "Hide"), m("removed", true, "Remove")];
+  if (v === "hidden") return [m("hidden", false, "Unhide"), m("removed", true, "Remove from library")];
+  return [v === "archive" ? m("unarchived", true, "Unarchive") : m("archived", true, "Archive"), m("hidden", true, "Hide"), m("removed", true, "Remove from library")];
 }
+const MARK_HINTS = {   // what each of those does, under its name in the menu
+  "archived true": "Still yours, out of the way: in Archive.",
+  "unarchived true": "Back in your library.",
+  "hidden true": "Out of sight everywhere, behind your PIN, in Hidden.",
+  "hidden false": "Back in your library.",
+  "removed true": "Out of your library, even after a refresh. Nothing is deleted: restore it from Removed.",
+  "removed false": "Back in your library.",
+};
 const MARK_DONE = {   // [one, many]
   "archived true": ["Archived 1 product. You'll find it in Archive.", "Archived {0} products. You'll find them in Archive."],
   "unarchived true": ["Moved 1 product back to your library.", "Moved {0} products back to your library."],
@@ -1287,6 +1296,7 @@ const MARK_DONE = {   // [one, many]
 async function markItems(list, kind, on) {
   const keys = [...new Set(list.filter(Boolean).map(a => a.tag_key))];
   if (!keys.length) { toast("Select some products first."); return; }
+  if (kind === "removed" && on && !await askRemove(keys.length)) return;
   if (kind === "hidden" && on && !(DATA.privacy || {}).pin_set && !(await pinDialog("set"))) return;
   const r = await apiPost("/api/marks", { kind, keys, on });
   if (!r.ok) { toast(r.data.error || "That didn't work."); return; }
@@ -1298,6 +1308,14 @@ async function markItems(list, kind, on) {
     const downloaded = list.filter(a => a && onDisk(a));
     if (downloaded.length) await deleteFiles(downloaded, true);
   }
+}
+// Remove: what it does, asked first (beta testers took it for deleting what they'd bought, and were upset).
+function askRemove(n) {
+  const one = n === 1;
+  return ask(tr(one ? "Remove this product from your library?" : "Remove {0} products from your library?", n) + "\n\n" +
+             tr(one ? "It stays out of your library, even after a refresh, and isn't downloaded. Nothing is deleted from your store or your disk: restore it from Removed whenever you like."
+                : "They stay out of your library, even after a refresh, and aren't downloaded. Nothing is deleted from your store or your disk: restore them from Removed whenever you like."),
+             "Remove from library", false, "Don't remove");
 }
 // Delete products' downloaded files, once you say so.
 async function deleteFiles(list, justRemoved = false) {

@@ -590,13 +590,15 @@ class PublicPages:
     the headers given), but over one connection to each host, kept open from one page to the next (HTTP/1.1
     keep-alive: no new connection and TLS handshake for each), and compressed (gzip) where the site will.
     Called as fetch_public is, with hosts: (data, content type) or None. One page at a time; close() when done
-    (or use it in a with). Jinxxy's are counted to its limit (pace.py), as Hoard's other requests to it are."""
+    (or use it in a with). Jinxxy's are counted to its limit (pace.py), as Hoard's other requests to it are.
+    checks: a page Cloudflare answered with its check (HTTP 403, 429 or 503 marked cf-mitigated: challenge) is
+    given as it is, for the caller to tell from one that's gone (wishlists.refused_page); otherwise it's None too."""
 
     REDIRECTS = 5
     _AGAIN = (http.client.RemoteDisconnected, http.client.BadStatusLine, ConnectionResetError, BrokenPipeError)
 
-    def __init__(self, headers: dict, max_bytes: int, timeout: int = 20):
-        self.headers, self.max_bytes, self.timeout = dict(headers), max_bytes, timeout
+    def __init__(self, headers: dict, max_bytes: int, timeout: int = 20, checks: bool = False):
+        self.headers, self.max_bytes, self.timeout, self.checks = dict(headers), max_bytes, timeout, checks
         self._conns: dict[str, http.client.HTTPSConnection] = {}
         self._lock = threading.Lock()
 
@@ -646,6 +648,8 @@ class PublicPages:
                 url = urljoin(url, r.getheader("Location"))
                 self._finish(host, conn, r)
                 continue
+            if self.checks and r.status in (403, 429, 503) and (r.getheader("cf-mitigated") or "").lower() == "challenge":
+                return self._body(host, conn, r)   # (Cloudflare's check, not the page: the caller tells them apart)
             if r.status != 200:   # (the store said no: a page that's gone)
                 self._finish(host, conn, r)
                 return None
