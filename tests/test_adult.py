@@ -541,7 +541,7 @@ class InHoard(IsolatedTestCase):
             page.on("pageerror", lambda e: errors.append(str(e)))
             page.goto(self.srv.entry_url())
             tile = lambda name: page.locator("#grid .slot", has_text=name)   # noqa: E731
-            offered = lambda: page.locator(".selmenu [role=menuitem]").all_inner_texts()   # noqa: E731
+            offered = lambda: page.locator(".selmenu [role=menuitem] .selmenu-l").all_inner_texts()   # noqa: E731
             tile("Straw Hat").wait_for()
             tile("Straw Hat").click(button="right")
             self.assertIn("Mark as 18+", offered())

@@ -105,7 +105,8 @@ In the details:
 - **Open on** the store (its download page) and **Store page** open the product on its store, in your web browser.
   These buttons only ever go to that item's own store. **Copy store link** (5.2) copies its public page's address, to
   paste anywhere (in Downloads too).
-- **Organise:** **Archive**, **Hide**, **Remove** and **Delete downloaded files**. See below.
+- **Organise:** **Archive**, **Hide**, **Remove from library** and **Delete downloaded files**, each with what it
+  does under its name. See below.
 - **You also own this on ...**: Hoard spots the same product bought on more than one store. **Show all copies**
   lists them together.
 - **Note** (5.2.0 beta 5): your own note on the product: what it's for, which avatar it's set up for, what you
@@ -116,7 +117,7 @@ In the details:
   include its products' notes.
 - **Tags:** add your own tags, or click a suggestion. See [Tags](Tags).
 - **Files** lists what the store offers, each with its own download link.
-- **Archive**, **Remove** and **Hide**: see below.
+- **Archive**, **Remove from library** and **Hide**: see below.
 
 ## Products for adults
 
@@ -176,8 +177,8 @@ The views on the left keep things out of your way:
 
 - **Archive** is for older products you want out of sight but still yours. Gumroad's archived purchases start
   there.
-- **Removed** is for things that don't belong in your library. They stay out, even after a refresh, and they
-  aren't downloaded. **Delete for good** takes them out of Hoard's list entirely. When you remove something you've
+- **Removed** is for things that don't belong in your library (**Remove from library** asks first). They stay
+  out, even after a refresh, and they aren't downloaded. Nothing is deleted from your store or your disk. **Delete for good** takes them out of Hoard's list entirely. When you remove something you've
   downloaded, Hoard asks whether to delete its downloaded files too; say no and they stay (Downloads lists them
   under Removed), and you can choose **Delete downloaded files** later, in either view. Only the files Hoard
   downloaded are deleted: anything of your own in the same folder stays, and so does the folder.

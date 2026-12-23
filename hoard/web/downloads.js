@@ -1651,8 +1651,8 @@ const T = {
       ...localFolderNames().filter(f => !own.every(a => a.group === f)).map(f => ({ label: tr("Move to {0}", f), raw: true, run: () => moveToLocalFolder(f, own) })),
       { label: "New folder...", run: () => newLocalFolder(own) },
       ...(own.some(a => a.group) ? [{ label: "Take out of its folder", run: () => moveToLocalFolder("", own) }] : [])] });
-    groups.push({ name: "More", items: [{ label: "Archive", run: bulkArchive }, ...ADULT_ACTIONS(),
-                                        { label: "Delete downloaded files", run: bulkDelete, danger: true }] });
+    groups.push({ name: "More", items: [{ label: "Archive", hint: "Still yours, out of the way: in Archive.", run: bulkArchive }, ...ADULT_ACTIONS(),
+                                        { label: "Delete downloaded files", hint: DELETE_HINT, run: bulkDelete, danger: true }] });
     return { main: [], groups };
   },
 };

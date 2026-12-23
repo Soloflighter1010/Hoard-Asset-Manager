@@ -113,10 +113,13 @@ def _save_set_json(cfg: dict, doc: dict) -> dict:
     return {"saved": out.name, "where": str(out_dir)}
 
 
-def _add_links(self, sid: str, links):
-    """Products added to a wishlist by their store links (at most 30): each one's public page read
-    (wishlists.from_product_page), what was added and what wasn't, and why. A set is made from what's in your
-    library, so it isn't added to by link (issue #208)."""
+def _add_links(self, sid: str, links, later: bool = False):
+    """Products added to a wishlist by their store links (at most 30 a request: the page sends a long list in turns,
+    saying how far it's got): each one's public page read (wishlists.from_product_page), at its store's pace
+    (wishlists.pace_store), what was added and what wasn't, and why. One its store refused to Hoard's plain request is
+    read in Hoard's browser instead, as a task; later: not yet, only said ({"refused": true}), for the page to ask
+    for them all at the end (_read_in_browser). A set is made from what's in your library, so it isn't added to by
+    link (issue #208)."""
     from .. import wishlists
     if not isinstance(links, list) or not links:
         return self._json({"error": "Paste a product's link."}, 400)
@@ -126,8 +129,10 @@ def _add_links(self, sid: str, links):
     if found.get("kind") != "wishlist":
         return self._json({"error": "Products are added by link to wishlists. A set is made from what's in your library."}, 400)
     got, said, refused = [], [], []
+    delay = max(1.0, float(self.server.cfg.get("request_delay", 1.0) or 0))
     for link in [wishlists.pasted_link(str(x)[:2000]) for x in links[:30]]:   # (pasted without https://: #478)
         try:
+            wishlists.pace_store(link, delay)
             p = wishlists.from_product_page(link, app.read_store_page)
         except wishlists.PageRefused:   # (issue #387: read in Hoard's browser for the store instead, as a task)
             refused.append(link)
@@ -143,13 +148,49 @@ def _add_links(self, sid: str, links):
             self.server.keep_set_pictures([sid])   # (issue #471: kept for offline use)
     except ValueError as e:
         return self._json({"error": str(e)}, 400)
-    job = None
-    if refused:
-        job = self.server.jobs.start("links", list(wishlists.BROWSER_READ[:1]), local={"set": sid, "links": refused})
-        said += [{"link": x[:200], **({"browser": True} if job else
+    if later:
+        said += [{"link": x, "refused": True} for x in refused]   # (whole: the page sends them back to be read)
+        job = None
+    else:
+        browser, job = self._browser_reads(sid, refused)
+        said += browser
+    if got:   # (a turn that added nothing changes nothing for Unity: a long list is many turns)
+        self.server.start_worker("Updating Unity catalog", app.rebuild_catalog_quietly, self.server)
+    return self._json({"ok": True, "links": said, **({"job": job} if job else {})})
+
+
+def _browser_reads(self, sid: str, links: list[str]):
+    """Links whose store refused them to Hoard's plain request, each store's read in Hoard's browser for that store,
+    a task each (jobs.py's "links": a check in its window waits for you). (What's said of each, the task started.)"""
+    from .. import wishlists
+    by_store: dict[str, list[str]] = {}
+    for link in links:
+        try:
+            store = wishlists.product_page_link(link)[0]
+        except wishlists.LinkError:
+            continue
+        if store in wishlists.BROWSER_READ:
+            by_store.setdefault(store, []).append(link)
+    said, job = [], None
+    for store, theirs in by_store.items():
+        started = self.server.jobs.start("links", [store], local={"set": sid, "links": theirs[:200]})
+        job = job or started
+        said += [{"link": x[:200], **({"browser": True} if started and n < 200 else
                                       {"error": "Too much is waiting to be read in Hoard's browser right now. Try again later"})}
-                 for x in refused]
-    self.server.start_worker("Updating Unity catalog", app.rebuild_catalog_quietly, self.server)
+                 for n, x in enumerate(theirs)]
+    return said, job
+
+
+def _read_in_browser(self, sid: str, links):
+    """POST /api/sets {"action": "read-in-browser"}: the links Add products by link's turns were refused (later), read
+    in Hoard's browser now, a task for each store."""
+    from .. import wishlists
+    if not isinstance(links, list) or not links:
+        return self._json({"error": "Paste a product's link."}, 400)
+    found = next((x for x in app.sets.SetStore().load()["sets"] if x["id"] == sid), None)
+    if not found or found.get("kind") != "wishlist":
+        return self._json({"error": "That wishlist isn't there anymore."}, 404)
+    said, job = self._browser_reads(sid, [wishlists.pasted_link(str(x)[:2000]) for x in links[:400]])
     return self._json({"ok": True, "links": said, **({"job": job} if job else {})})
 
 
@@ -361,7 +402,9 @@ def post_api_sets(self, path, body, query):
             return self._json({"error": str(e)}, 400)
         return self._json({"ok": True})
     if body.get("action") == "add-links":   # Add products by link: each product's public page, read
-        return self._add_links(str(body.get("id", "")), body.get("links"))
+        return self._add_links(str(body.get("id", "")), body.get("links"), later=body.get("later") is True)
+    if body.get("action") == "read-in-browser":   # the links Add products by link's batches were refused, all at once
+        return self._read_in_browser(str(body.get("id", "")), body.get("links"))
     if body.get("action") == "share":
         return self._share_set(str(body.get("id", "")))
     if body.get("action") == "split":   # too big for one short link: sets of it that each fit
@@ -513,7 +556,7 @@ def post_api_sets_prices(self, path, body, query):
     return self._json({"started": True})
 
 
-METHODS = {'_sets_view': _sets_view, '_add_links': _add_links, '_set_code': _set_code, '_short_view': _short_view, '_share_set': _share_set, '_share_parts': _share_parts, '_split_set': _split_set, '_shorten_set': _shorten_set, '_unshorten_set': _unshorten_set}
+METHODS = {'_sets_view': _sets_view, '_add_links': _add_links, '_browser_reads': _browser_reads, '_read_in_browser': _read_in_browser, '_set_code': _set_code, '_short_view': _short_view, '_share_set': _share_set, '_share_parts': _share_parts, '_split_set': _split_set, '_shorten_set': _shorten_set, '_unshorten_set': _unshorten_set}
 
 ROUTES = [
     Route('GET', '/api/wishlists/rates', get_api_wishlists_rates, changes=False, auth='key', image_key=False, max_body=1048576, request=(), response='object'),
@@ -521,7 +564,7 @@ ROUTES = [
     Route('GET', '/setpic/*', get_setpic, changes=False, auth='key', image_key=True, max_body=1048576, request=(), response='application/octet-stream'),
     Route('GET', '/setphoto/*', get_setphoto, changes=False, auth='key', image_key=True, max_body=1048576, request=(), response='application/octet-stream'),
     Route('GET', '/setcover/*', get_setcover, changes=False, auth='key', image_key=True, max_body=1048576, request=(), response='application/octet-stream'),
-    Route('POST', '/api/sets', post_api_sets, changes=True, auth='key', image_key=False, max_body=16777216, request=(('target', 'string'), ('dependencies', 'array'), ('file', 'object'), ('action', 'string'), ('amount', 'number'), ('code', 'string'), ('data', 'string'), ('id', 'string'), ('items', 'array'), ('key', 'string'), ('links', 'array'), ('marks', 'array'), ('photo', 'string'), ('photos', 'array'), ('short', 'string')), response='object'),
+    Route('POST', '/api/sets', post_api_sets, changes=True, auth='key', image_key=False, max_body=16777216, request=(('target', 'string'), ('dependencies', 'array'), ('file', 'object'), ('action', 'string'), ('amount', 'number'), ('code', 'string'), ('data', 'string'), ('id', 'string'), ('items', 'array'), ('key', 'string'), ('later', 'boolean'), ('links', 'array'), ('marks', 'array'), ('photo', 'string'), ('photos', 'array'), ('short', 'string')), response='object'),
     Route('POST', '/api/sets/prices', post_api_sets_prices, changes=True, auth='key', image_key=False, max_body=1048576, request=(('id', 'string'),), response='object'),
     Route('POST', '/api/wishlists/read', post_api_wishlists_read, changes=True, auth='key', image_key=False, max_body=1048576, request=(('stores', 'array'), ('list', 'string')), response='object'),
     Route('POST', '/api/wishlists/import', post_api_wishlists_import, changes=True, auth='key', image_key=False, max_body=83886080, request=(('files', 'array'),), response='object'),

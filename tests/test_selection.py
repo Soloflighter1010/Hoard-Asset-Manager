@@ -143,9 +143,57 @@ class Selecting(IsolatedTestCase):
         page.locator("#grid .slot").first.click(modifiers=["Control"])
         self.assertEqual(page.locator("#bulkActs [data-main]").all_inner_texts(), ["Download"], "its main action")
         page.click("#bulkActs [data-group='More']")
-        self.assertEqual(page.locator(".selmenu [role=menuitem]").all_inner_texts(),
-                         ["Archive", "Hide", "Remove", "Mark as 18+", "Delete downloaded files"])
+        self.assertEqual(page.locator(".selmenu [role=menuitem] .selmenu-l").all_inner_texts(),
+                         ["Archive", "Hide", "Remove from library", "Mark as 18+", "Delete downloaded files"])
         page.close()
+
+    def test_more_says_what_each_does_and_remove_asks(self):
+        """Beta testers took Remove for deleting what they'd bought, and were upset: each of More's actions says what
+        it does under its name (and to a screen reader), and Remove from library says so and asks before it acts."""
+        from hoard.marks import MarkStore
+        page = self.open(downloads=False)
+        page.locator("#grid .slot").first.click(modifiers=["Control"])
+        page.click("#bulkActs [data-group='More']")
+        remove = page.locator(".selmenu [role=menuitem]", has_text="Remove from library")
+        hint = remove.locator(".selmenu-hint").inner_text()
+        self.assertIn("Nothing is deleted", hint)
+        self.assertEqual(page.evaluate("id => document.getElementById(id).textContent", remove.get_attribute("aria-describedby")), hint,
+                         "said to a screen reader, as its description")
+        for item in ("Archive", "Hide", "Mark as 18+", "Delete downloaded files"):
+            with self.subTest(item):
+                self.assertTrue(page.locator(".selmenu [role=menuitem]", has_text=item).locator(".selmenu-hint").inner_text())
+        before = set(MarkStore().keys("removed"))
+        remove.click()
+        asked = page.locator("dialog[open]")
+        self.assertIn("Nothing is deleted from your store or your disk", asked.inner_text())
+        asked.locator("button", has_text="Don't remove").click()
+        page.wait_for_timeout(300)
+        self.assertEqual(set(MarkStore().keys("removed")), before, "kept, when you say so")
+        page.close()
+
+    def test_quit_hoard_in_the_menu(self):
+        """Users who keep Hoard running when its window closes asked for Quit Hoard in the Menu: there in Hoard's own
+        window while closing it keeps Hoard running, and not otherwise (closing the window quits it then)."""
+        quit_was, close_was = self.srv.quit_app, self.srv.cfg.get("close_to_taskbar", True)
+        self.addCleanup(setattr, self.srv, "quit_app", quit_was)
+        self.addCleanup(self.srv.cfg.update, close_to_taskbar=close_was)
+        quits = []
+        self.srv.quit_app = lambda: quits.append(1)
+        for keeps_running, shown in ((True, True), (False, False)):
+            with self.subTest(keeps_running=keeps_running):
+                self.srv.cfg["close_to_taskbar"] = keeps_running
+                page = self.open(downloads=False)
+                page.click("#menuBtn")
+                self.assertEqual(page.locator("#menuQuit").is_visible(), shown)
+                if shown:
+                    page.click("#menuQuit")
+                    page.get_by_text("Hoard has stopped").wait_for()
+                    for _ in range(30):
+                        if quits:
+                            break
+                        page.wait_for_timeout(100)
+                    self.assertEqual(quits, [1])
+                page.close()
 
     def test_menus_stay_on_screen_at_the_largest_text_size(self):
         """Text size zooms the whole page: a menu placed by the window's pixels went off it at 130% and up (the
