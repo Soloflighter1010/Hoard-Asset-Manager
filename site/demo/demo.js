@@ -616,8 +616,7 @@
   // ---- Try your product (Add your own, in Local): a creator's asset-manifest.json, or the folder or zip they sell,
   // read here and shown in Local as Hoard shows a product it added with it
 
-  const PICTURE_MAX = 8 * 1024 * 1024;   // the biggest picture shown here (Hoard itself keeps bigger ones)
-  const PICTURE_TYPES = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp", gif: "image/gif" };
+  const PICTURE_MAX = 20 * 1024 * 1024;   // the biggest picture Hoard keeps for a tile (local.MAX_PICTURE)
   const PAGE_ORDER = ["booth", "gumroad", "payhip", "itch", "jinxxy"];   // (the page it keeps: asset_manifest.STORES's order)
   let tryBox = null;
   // A tag as Hoard keeps one (tags.clean_tag): what a manifest's kind and avatars suggest.
@@ -641,6 +640,9 @@
     let key = base;
     for (let n = 2; assets.some(a => a.tag_key === key); n++) key = base + n;
     const thumb = picture ? `_try/${id}` : null;
+    // (its page: the first of its store links, as Hoard takes it; which store's, for Local's tabs and Open on the store)
+    const pageStore = m && m.store_links ? PAGE_ORDER.find(s => m.store_links[s]) || null : null;
+    const page = pageStore ? m.store_links[pageStore] : null;
     if (picture) (DATA.pictures || (DATA.pictures = {}))[thumb] = picture;
     const kept = m && { asset_id: m.asset_id, version: m.version, ...(m.thumbnail ? { thumbnail: m.thumbnail } : {}),
                         ...(m.dependencies ? { dependencies: m.dependencies } : {}), ...(m.generator ? { generator: m.generator } : {}) };
@@ -649,7 +651,7 @@
                     tags: [], suggested: m ? [...new Set([m.category, ...(m.compatible_avatars || [])].map(tagOf).filter(Boolean))].slice(0, 30) : [],
                     files, types: [...new Set(files.map(f => (f.path.match(/\.([a-z0-9]{1,12})$/i) || [])[1]).filter(Boolean).map(t => t.toLowerCase()))].sort(),
                     size: files.reduce((n, f) => n + f.size, 0), added: new Date().toISOString(), modified: Date.now() / 1000,
-                    thumb, thumb_v: null, page: m && m.store_links ? PAGE_ORDER.map(s => m.store_links[s]).find(Boolean) || null : null,
+                    thumb, thumb_v: null, page, public: page, source: pageStore,
                     url: null, linked: false, group: "", also_in: [], previous: [], copy_keys: [], mark: null, update: [], adult: false,
                     adult_from: null, store_tags: [], type: null, your_note: "", stack_key: "", problems: [], left_out: [],
                     own_picture: false, used_in: [], tried: true };
@@ -675,7 +677,8 @@
     files = [...files];
     if (files.length === 1 && /\.json$/i.test(files[0].name) && !files[0].webkitRelativePath && !files[0].hoardPath) {
       const f = files[0];
-      return { name: "", names: null, manifest: f.size <= 64 * 1024 + 1 ? await f.text() : "x".repeat(64 * 1024 + 1), read: async () => null };
+      const taken = HoardManifest.manifestOf(f.size <= 64 * 1024 ? new Uint8Array(await f.arrayBuffer()) : null, f.size);
+      return { name: "", names: null, manifest: taken.text ?? null, manifestProblem: taken.problem || null, read: async () => null };
     }
     const got = await HoardManifest.assetFrom(files);
     if (got.error) return got;
@@ -726,14 +729,15 @@
         : "That isn't a zip, a folder or an asset-manifest.json Hoard can read." }));
       return;
     }
+    if (asset.manifestProblem) return explain(asset, [asset.manifestProblem]);
     if (asset.manifest === null) return explain(asset, ["There's no asset-manifest.json at its top" + (asset.zip ? " (or in the zip's one folder)" : "") + "."]);
     const { m, problems } = HoardManifest.readManifest(asset.manifest, asset.names);
     if (problems.length) return explain(asset, problems);
     let picture = "";
-    if (m.thumbnail) {
+    if (m.thumbnail) {   // (shown when Hoard would keep it for the tile: PNG, JPEG or WebP, by its bytes)
       const bytes = await asset.read(m.thumbnail, PICTURE_MAX);
-      const kind = PICTURE_TYPES[(m.thumbnail.match(/\.([a-z]+)$/i) || [])[1].toLowerCase()];
-      if (bytes && kind) picture = URL.createObjectURL(new Blob([bytes], { type: kind }));
+      const kind = HoardManifest.pictureKind(bytes);
+      if (kind) picture = URL.createObjectURL(new Blob([bytes], { type: kind }));
     }
     const entry = triedProduct(m, asset, picture);
     tryBox.close();
@@ -790,8 +794,9 @@
       tryBox.addEventListener("drop", async e => {
         e.preventDefault();
         drop.classList.remove("on");
+        const dropped = [...(e.dataTransfer.files || [])];   // (taken now: the browser empties the drop once this returns)
         const folderFiles = await droppedFiles(e.dataTransfer.items || []).catch(() => null);
-        const files = folderFiles || e.dataTransfer.files;
+        const files = folderFiles || dropped;
         if (files && files.length) tryChosen(files);
       });
       document.body.append(tryBox);
@@ -807,7 +812,7 @@
     const asset = { name: String(handed.name || "").slice(0, 300), sizes: names && new Map(names.map(n => [n, 0])), read: async () => null };
     const { m, problems } = HoardManifest.readManifest(handed.text, names);
     if (problems.length) { openTry(); return explain(asset, problems); }
-    const ok = typeof handed.picture === "string" && /^data:image\/(png|jpeg|webp|gif);base64,/.test(handed.picture);
+    const ok = typeof handed.picture === "string" && /^data:image\/(png|jpeg|webp);base64,/.test(handed.picture);
     const entry = triedProduct(m, asset, ok ? handed.picture : "");
     if (entry) await showInLocal(entry);
     if (typeof window.toast === "function") window.toast(`${m.name}: in Local, as Hoard shows it from your manifest.`);

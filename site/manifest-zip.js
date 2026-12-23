@@ -79,15 +79,45 @@
     const packed = file.slice(start, start + entry.packed);
     if (entry.method === 0) return entry.packed === entry.size ? new Uint8Array(await packed.arrayBuffer()) : null;
     if (typeof DecompressionStream !== "function") return null;
+    // (unpacked no further than the size its directory gives: one that says less than it holds is let go there)
+    const reader = packed.stream().pipeThrough(new DecompressionStream("deflate-raw")).getReader();
+    const out = new Uint8Array(entry.size);
+    let at = 0;
     try {
-      const out = new Uint8Array(await new Response(packed.stream().pipeThrough(new DecompressionStream("deflate-raw"))).arrayBuffer());
-      return out.length === entry.size ? out : null;
+      for (let got = await reader.read(); !got.done; got = await reader.read()) {
+        if (at + got.value.length > entry.size) { reader.cancel().catch(() => {}); return null; }
+        out.set(got.value, at);
+        at += got.value.length;
+      }
     } catch (e) { return null; }
+    return at === entry.size ? out : null;
   }
 
   // ---- An asset you chose (a folder, or a zip), as Hoard reads one for its asset-manifest.json
 
   const MANIFEST_NAME = "asset-manifest.json";
+  const MANIFEST_MAX = 64 * 1024;   // (asset_manifest.MAX_BYTES: a bigger one isn't read)
+
+  // A manifest's bytes as Hoard takes them ({text}), or why it doesn't ({problem}): at most 64 KB, in UTF-8. bytes is
+  // null when it couldn't be read here; size, its size as the zip or folder gives it.
+  function manifestOf(bytes, size) {
+    if (size > MANIFEST_MAX) return { problem: `It's larger than ${MANIFEST_MAX / 1024} KB: a manifest is a few hundred bytes.` };
+    if (!bytes) return { problem: "Its asset-manifest.json can't be read here (it's locked with a password, or packed in a way a " +
+                                  "browser can't unpack). Check it with Hoard: hoard-server manifest." };
+    try { return { text: new TextDecoder("utf-8", { fatal: true }).decode(bytes) }; }
+    catch (e) { return { problem: "It isn't UTF-8 text: save it as UTF-8 (most editors can)." }; }
+  }
+
+  // The kind of picture some bytes are, as Hoard keeps one for a product's tile (safety.picture_kind: PNG, JPEG or
+  // WebP, from its first bytes, whatever its name says), or null.
+  function pictureKind(bytes) {
+    // whether the bytes at i are those of text (one byte to a character)
+    const at = (i, text) => [...text].every((c, n) => bytes[i + n] === c.charCodeAt(0));
+    if (!bytes || bytes.length < 12) return null;
+    if (at(0, "RIFF") && at(8, "WEBP")) return "image/webp";
+    if (at(0, "\x89PNG\r\n\x1a\n")) return "image/png";
+    return bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff ? "image/jpeg" : null;
+  }
   const SYSTEM_FILES = new Set([".ds_store", "thumbs.db", "desktop.ini", "icon\r"]);   // (Hoard's walk and its zips leave them out)
 
   // What a system adds to a folder or zip, never the asset's: macOS Finder's __MACOSX folder (in a zip), .DS_Store,
@@ -99,11 +129,12 @@
 
   // What's in an asset you chose: files, an <input webkitdirectory>'s (a folder's, each with its path from it; or a
   // dropped folder's, each with its path in hoardPath, as a drop gives none) or a zip's one File, read here and sent
-  // nowhere. Returns {name, names, manifest, base, zip, read} or {error} ("notzip",
-  // "toobig", "names", "empty"): name, its own (the folder's or the zip's, without .zip); names, its files from where its
-  // manifest goes (a zip's top, or its one top folder when the manifest is there: base, as Hoard looks), the manifest
-  // left out; manifest, the manifest's text, or null when there's none; read(path, max), one of its files' bytes (or
-  // null), for the picture the manifest names.
+  // nowhere. Returns {name, names, manifest, manifestProblem, base, zip, read} or {error} ("notzip", "toobig", "names",
+  // "empty"): name, its own (the folder's or the zip's, without .zip); names, its files from where its manifest goes (a
+  // zip's top, or its one top folder when the manifest is there: base, as Hoard looks), the manifest left out;
+  // manifest, the manifest's text, or null when there's none or it can't be taken as one (manifestProblem then says
+  // why); read(path, max), one of its files' bytes (or null), for the picture the manifest names. A zip's names are
+  // matched exactly, as Hoard reads a zip; a folder's whatever their letters' case, as Windows and macOS find them.
   async function assetFrom(files) {
     files = [...files];
     // a chosen file's path from the folder chosen ("" for a file chosen alone)
@@ -114,13 +145,14 @@
       const names = got.names.filter(n => !systemFile(n, true));
       const tops = new Set(names.map(n => n.split("/")[0]));
       const base = !names.includes(MANIFEST_NAME) && tops.size === 1 && names.includes(`${[...tops][0]}/${MANIFEST_NAME}`) ? `${[...tops][0]}/` : "";
-      const entries = new Map(got.entries.map(e => [e.name.toLowerCase(), e]));
+      const entries = new Map(got.entries.map(e => [e.name, e]));
       // one of the zip's files' bytes, by its path from where the manifest goes
-      const read = (path, max) => zipReadOf(zip, entries.get((base + path).toLowerCase()), max);
-      const text = entries.has((base + MANIFEST_NAME).toLowerCase()) ? await read(MANIFEST_NAME, 64 * 1024 + 1) : null;
+      const read = (path, max) => zipReadOf(zip, entries.get(base + path), max);
+      const kept = entries.get(base + MANIFEST_NAME);
+      const taken = kept ? manifestOf(await read(MANIFEST_NAME, MANIFEST_MAX), kept.size) : {};
       return { name: zip.name.replace(/\.zip$/i, ""), base, zip: true, read,
                names: names.filter(n => n.startsWith(base) && n !== base + MANIFEST_NAME).map(n => n.slice(base.length)),
-               manifest: text ? new TextDecoder("utf-8").decode(text) : null };
+               manifest: taken.text ?? null, manifestProblem: taken.problem || null };
     }
     // a folder: each file's path from inside it (the folder's own name left out), as Hoard walks one
     const byPath = new Map();
@@ -135,10 +167,11 @@
     // one of the folder's files' bytes, or null when it's missing or larger than max
     const read = async (path, max) => { const f = find(path); return f && f[1].size <= max ? new Uint8Array(await f[1].arrayBuffer()) : null; };
     const kept = find(MANIFEST_NAME);
+    const taken = kept ? manifestOf(await read(kept[0], MANIFEST_MAX), kept[1].size) : {};
     return { name: top || "", base: "", zip: false, read, names: [...byPath.keys()].filter(p => p !== (kept && kept[0])),
-             manifest: kept && kept[1].size <= 64 * 1024 + 1 ? await kept[1].text() : kept ? "x".repeat(64 * 1024 + 1) : null };
+             manifest: taken.text ?? null, manifestProblem: taken.problem || null };
   }
 
   self.HoardManifest = Object.assign(self.HoardManifest || {}, {
-    zipNames, zipNamesOf, zipReadOf, systemFile, assetFrom, MANIFEST_NAME });
+    zipNames, zipNamesOf, zipReadOf, systemFile, assetFrom, manifestOf, pictureKind, MANIFEST_NAME });
 })();

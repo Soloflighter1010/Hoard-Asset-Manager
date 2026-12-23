@@ -562,10 +562,11 @@ class TryHoard(IsolatedTestCase):
         self.assertNotIn("try", self.page.url.partition("#")[2].split("&"), "out of the address")
         self.assertIsNone(self.evaluate("localStorage.getItem('hoard-demo-try')"), "read once")
         tried = self.tried()
-        self.assertEqual([(a["name"], a["creator"], a["page"], a["manifest"]["asset_id"], sorted(f["path"] for f in a["files"]))
-                          for a in tried],
-                         [("Fox Jacket", "Kitsu", "https://jinxxy.com/kitsu/FoxJacket", "kitsu.fox-jacket",
-                           ["Fox_Jacket.unitypackage", "asset-manifest.json", "preview.png"])])
+        self.assertEqual([(a["name"], a["creator"], a["page"], a["public"], a["source"], a["manifest"]["asset_id"],
+                           sorted(f["path"] for f in a["files"])) for a in tried],
+                         [("Fox Jacket", "Kitsu", "https://jinxxy.com/kitsu/FoxJacket", "https://jinxxy.com/kitsu/FoxJacket", "jinxxy",
+                           "kitsu.fox-jacket", ["Fox_Jacket.unitypackage", "asset-manifest.json", "preview.png"])],
+                         "its page as Hoard keeps it: Local's Jinxxy tab, Open on the store and Copy store link")
         self.assertEqual(self.page.locator(".slot", has_text="Fox Jacket").locator("img").first.get_attribute("src"), picture,
                          "its picture, as handed over, on its tile")
         fresh("/demo/downloads.html")   # (the page left, and opened again in the same tab)
@@ -619,12 +620,21 @@ class TryHoard(IsolatedTestCase):
                          ["HoardMascotSticker.unitypackage", "README.txt", "asset-manifest.json", "preview.png"])
         self.assertTrue(all(f["size"] > 0 for f in tried[0]["files"]), "each file's size, from the zip")
         self.page.locator("#localAdd").click()
+        # dropped on the window, as a zip is from a file manager
+        self.evaluate("""([b64, name]) => {
+            const dt = new DataTransfer();
+            dt.items.add(new File([Uint8Array.from(atob(b64), c => c.charCodeAt(0))], name, { type: "application/zip" }));
+            document.querySelector("dialog.demo-try").dispatchEvent(new DragEvent("drop", { dataTransfer: dt, bubbles: true, cancelable: true }));
+        }""", [base64.b64encode(zipped.read_bytes()).decode(), zipped.name])
+        box.wait_for(state="hidden", timeout=15000)
+        self.assertEqual([a["name"] for a in self.tried()], ["Hoard Mascot Sticker"] * 2, "the dropped zip, in Local")
+        self.page.locator("#localAdd").click()
         box.locator("input[accept]").set_input_files(str(broken))
         box.locator(".demo-try-said li").first.wait_for(timeout=5000)
         self.assertEqual(box.locator(".demo-try-said li").inner_text(), "files: not in the asset: Missing.txt.")
         box.get_by_role("button", name="See it as Hoard would, without one").click()
         self.page.locator("#detail", has_text="fox-jacket").wait_for(timeout=5000)
-        self.assertEqual([(a["name"], a["manifest"]) for a in self.tried()][1:], [("fox-jacket", None)], "named as its zip is")
+        self.assertEqual([(a["name"], a["manifest"]) for a in self.tried()][2:], [("fox-jacket", None)], "named as its zip is")
         self.assertEqual(self.elsewhere(), [])
         self.assertEqual(self.errors, [])
 

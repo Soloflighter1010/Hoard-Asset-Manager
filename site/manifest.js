@@ -6,9 +6,9 @@
 "use strict";
 
 const SITE = "https://hoard.furryup.link";   // (where the badge's Markdown shows it from, and links to)
-const { checkManifest, readManifest, assetFrom } = HoardManifest;
+const { checkManifest, readManifest, assetFrom, manifestOf, pictureKind } = HoardManifest;
 const TRY = "hoard-demo-try";               // (what the demo reads, once: site/demo/demo.js)
-const PICTURE_MAX = 8 * 1024 * 1024;         // the biggest picture shown here
+const PICTURE_MAX = 20 * 1024 * 1024;        // the biggest picture shown here (local.MAX_PICTURE: Hoard keeps no bigger)
 const HANDED_PICTURE_MAX = 2 * 1024 * 1024;  // ...and handed to the demo (it goes through localStorage)
 const IMAGE = /\.(png|jpe?g|webp|gif)$/i;
 const EXAMPLE_PICTURE = "examples/hoard-mascot-sticker.png";
@@ -20,8 +20,15 @@ const EXAMPLE = { schema_version: 1, asset_id: "hoard.mascot-sticker", name: "Ho
 // An element of the page, by its id.
 const $ = id => document.getElementById(id);
 
-// What was chosen in step 1: the asset (assetFrom's, with base: where the manifest goes in it), or the example
-let chosen = null, shownPicture = "";
+// What was chosen in step 1: the asset (assetFrom's, with base: where the manifest goes in it), or the example;
+// chosenAt counts the choices, so a picture shown is known by the choice it's from; pictureAsked, its reads
+let chosen = null, chosenAt = 0, shownPicture = "", pictureAsked = 0;
+
+// Step 1's choice (null for a manifest alone, which has no files beside it).
+function choose(value) {
+  chosen = value;
+  chosenAt++;
+}
 
 // The manifest from the fields, and what's wrong with it ([] when it checks out): manifest-rules.js's checks.
 function build() {
@@ -71,18 +78,21 @@ function show() {
   showPicture();
 }
 
-// Its picture, shown under its field: the file it names in what was chosen (or the example's), else none.
+// Its picture, shown under its field: the file it names in what was chosen (or the example's), when it's a picture
+// Hoard keeps for a tile (PNG, JPEG or WebP, by its bytes), else none. Only the newest read is shown.
 async function showPicture() {
-  const name = $("mfThumb").value.trim(), img = $("mfThumbShown");
+  const name = $("mfThumb").value.trim(), img = $("mfThumbShown"), key = `${chosenAt}\n${name}`, asked = ++pictureAsked;
+  if (key === shownPicture) return;   // (shown already)
   let src = "";
   if (chosen && chosen.example && name === EXAMPLE.thumbnail) src = EXAMPLE_PICTURE;
   else if (chosen && chosen.asset && IMAGE.test(name)) {
-    if (shownPicture.startsWith(`${name}\n`)) return;   // (shown already)
     const bytes = await chosen.asset.read(chosen.base + name, PICTURE_MAX);
-    if (bytes) src = URL.createObjectURL(new Blob([bytes], { type: `image/${/\.jpe?g$/i.test(name) ? "jpeg" : name.split(".").pop().toLowerCase()}` }));
+    if (asked !== pictureAsked) return;   // (another was asked for since)
+    const kind = pictureKind(bytes);
+    if (kind) src = URL.createObjectURL(new Blob([bytes], { type: kind }));
   }
   if (img.src.startsWith("blob:")) URL.revokeObjectURL(img.src);
-  shownPicture = src ? `${name}\n${src}` : "";
+  shownPicture = src ? key : "";
   img.hidden = !src;
   if (src) { img.src = src; img.alt = `Its picture: ${name}`; } else img.removeAttribute("src");
 }
@@ -128,21 +138,22 @@ async function useAsset(files) {
   // (a zip of one folder, without a manifest yet: the manifest goes in that folder, as Hoard looks for it there)
   let names = asset.names, base = "";
   const tops = new Set(names.map(n => n.split("/")[0]));
-  if (asset.zip && !asset.base && asset.manifest === null && tops.size === 1 && names.every(n => n.includes("/"))) {
+  if (asset.zip && !asset.base && asset.manifest === null && !asset.manifestProblem && tops.size === 1 && names.every(n => n.includes("/"))) {
     base = `${[...tops][0]}/`;
     names = names.map(n => n.slice(base.length));
   }
-  chosen = { asset, base, names };
+  choose({ asset, base, names });
   offerPictures(names);
   const folder = asset.base || base;
   $("mfWhere").textContent = asset.zip
     ? folder ? `Put it in the zip's “${folder.replace(/\/$/, "")}” folder, beside its files.` : "Put it at the top of your zip, beside its files."
     : `Put it at the top of your “${asset.name}” folder, beside its files.`;
-  if (asset.manifest !== null) {
-    const { m, problems } = readManifest(asset.manifest, names);
+  if (asset.manifest !== null || asset.manifestProblem) {
+    const { m, problems } = asset.manifestProblem ? { m: null, problems: [asset.manifestProblem] } : readManifest(asset.manifest, names);
     let given = m;
-    if (!given) try { given = JSON.parse(asset.manifest.replace(/^\uFEFF/, "")); } catch (e) { given = null; }
-    if (given && typeof given === "object") fill(given);
+    if (!given && asset.manifest !== null) try { given = JSON.parse(asset.manifest.replace(/^\uFEFF/, "")); } catch (e) { given = null; }
+    // (what it says, to fix; or, for one that can't be read as a manifest, its files alone, to start again from)
+    fill(given && typeof given === "object" && !Array.isArray(given) ? given : { files: names });
     said.textContent = !problems.length ? `It has an asset-manifest.json already, and it checks out: here's what it says. Change what you like and save it again.`
       : `It has an asset-manifest.json, which doesn't check out: ${problems.slice(0, 3).join(" ")}${problems.length > 3 ? " …" : ""}`;
     return;
@@ -158,14 +169,15 @@ async function useAsset(files) {
   show();
 }
 
-// Step 1: a manifest you have, opened to check or change.
+// Step 1: a manifest you have, opened to check or change (one that isn't JSON leaves the fields empty).
 async function useManifest(file) {
-  const text = file.size <= 64 * 1024 + 1 ? await file.text() : "x".repeat(64 * 1024 + 1);
-  const { m, problems } = readManifest(text, null);
+  const taken = manifestOf(file.size <= 64 * 1024 ? new Uint8Array(await file.arrayBuffer()) : null, file.size);
+  const { m, problems } = taken.problem ? { m: null, problems: [taken.problem] } : readManifest(taken.text, null);
   let given = m;
-  if (!given) try { given = JSON.parse(text.replace(/^\uFEFF/, "")); } catch (e) { given = null; }
-  chosen = null;
-  if (given && typeof given === "object" && !Array.isArray(given)) fill(given);
+  if (!given && !taken.problem) try { given = JSON.parse(taken.text.replace(/^\uFEFF/, "")); } catch (e) { given = null; }
+  if (Array.isArray(given) || typeof given !== "object") given = null;
+  choose(null);
+  fill(given || {});
   $("mfFilesSaid").textContent = !problems.length ? "It checks out: here's what it says, to change if you like."
     : `${problems.slice(0, 3).join(" ")}${problems.length > 3 ? " …" : ""}${given ? " What it says is in step 2, to fix." : ""}`;
 }
@@ -190,8 +202,8 @@ async function pictureForDemo(name) {
   }
   if (!chosen || !chosen.asset) return "";
   const bytes = await chosen.asset.read(chosen.base + name, HANDED_PICTURE_MAX);
-  const type = /\.png$/i.test(name) ? "image/png" : /\.jpe?g$/i.test(name) ? "image/jpeg" : /\.webp$/i.test(name) ? "image/webp" : "image/gif";
-  return bytes ? dataUrl(bytes, type) : "";
+  const kind = pictureKind(bytes);   // (as Hoard keeps one: PNG, JPEG or WebP, by its bytes)
+  return kind ? dataUrl(bytes, kind) : "";
 }
 
 // Step 4: try it in Hoard's demo, in this tab: the manifest, the names of the files beside it in what was chosen (so
@@ -252,7 +264,7 @@ $("mfFolderIn").addEventListener("change", e => { if (e.target.files.length) use
 $("mfZipIn").addEventListener("change", e => { if (e.target.files.length) useAsset(e.target.files); e.target.value = ""; });
 $("mfJsonIn").addEventListener("change", e => { if (e.target.files.length) useManifest(e.target.files[0]); e.target.value = ""; });
 $("mfExample").addEventListener("click", () => {
-  chosen = { example: true };
+  choose({ example: true });
   offerPictures(EXAMPLE.files);
   $("mfWhere").textContent = "Put it at the top of the product's folder, beside its files, as the example's zip has it.";
   fill(EXAMPLE);

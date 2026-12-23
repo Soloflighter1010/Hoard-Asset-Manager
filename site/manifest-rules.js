@@ -31,7 +31,7 @@
   function plainPath(rel) {
     if (!rel || rel.length > 1000 || rel.startsWith("/")) return false;
     return rel.split("/").every(part => part && part !== "." && part !== ".." && part === part.trim()
-      && !/[<>:"\\|?*\u0000-\u001f\u007f-\u009f]/.test(part));
+      && !/[<>:"\\|?*\u0000-\u001f\u007f-\u009f]/.test(part) && !/\p{C}/u.test(part));   // (nor any hidden or formatting character)
   }
 
   // Whether a path on jinxxy.com is a creator's page or one of their products (/<creator>/<product>), as Hoard's
@@ -158,7 +158,7 @@
   function readManifest(text, present) {
     const problems = [];
     text = String(text || "");
-    if (text.length > MANIFEST_MAX) return { m: null, problems: [`It's larger than ${MANIFEST_MAX / 1024} KB: a manifest is a few hundred bytes.`] };
+    if (new TextEncoder().encode(text).length > MANIFEST_MAX) return { m: null, problems: [`It's larger than ${MANIFEST_MAX / 1024} KB: a manifest is a few hundred bytes.`] };
     text = text.replace(/^\uFEFF/, "");
     let m;
     try { m = JSON.parse(text); } catch (e) { return { m: null, problems: [`It isn't JSON: ${e.message}.`] }; }
