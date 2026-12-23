@@ -4,7 +4,7 @@
   // picked again; and whether only what suits the avatar is picked. The page's words come from tr. They show as a list,
   // or on a slot machine (ui/SlotMachine.svelte) whose reels spin to them; which one is remembered in this browser.
   import { untrack } from 'svelte';
-  import { roll, withLetters, hideBroken } from './mix.js';
+  import { roll, withLetters, pictureOrLetters } from './mix.js';
   import SlotMachine from './SlotMachine.svelte';
   let { pools, art, letters = null, label, tr } = $props();
   const MODE = 'hoard-mix-mode';
@@ -38,7 +38,7 @@
 {#if mode === 'slots'}
   <SlotMachine bind:this={machine} {pools} picks={now.picks} {held} {fit} {art} {letters} {label} {tr} next={pick} onhold={hold} />
 {:else}
-  <ul class="mixlist" use:hideBroken>
+  <ul class="mixlist" use:pictureOrLetters>
     {#each now.picks as p (p.slot)}
       <li>
         <span class="mixart">{@html withLetters(art(p.item), p.item, letters)}</span>

@@ -72,19 +72,32 @@ export function prize(picks, { fit = true } = {}) {
 export { sounds, heard, muted, setMuted } from './slotsound.js';
 
 // A product's picture as Mix and match shows it (art(item): the page's markup): over its letters (letters(item), the
-// tile Hoard draws without a picture), which show through when the picture doesn't load (hideBroken). A product with
+// tile Hoard draws without a picture), which show while it loads and if it doesn't (pictureOrLetters). A product with
 // no picture is its letters already.
 export function withLetters(markup, item, letters) {
   const m = String(markup);
   return letters && /^\s*<img\b/i.test(m) ? String(letters(item) || '') + m : m;
 }
-// A picture that didn't load (Hoard's copy of it couldn't be had: the store's gone, or Hoard is offline), hidden, so
-// its letters show instead of a broken picture: an action on what holds the pictures (they don't bubble, so caught).
-export function hideBroken(node) {
-  // A picture that failed: hidden, its letters under it showing.
-  const failed = e => { if (e.target && e.target.tagName === 'IMG') e.target.hidden = true; };
-  node.addEventListener('error', failed, true);
-  return { destroy() { node.removeEventListener('error', failed, true); } };
+// The pictures in what holds them (an action): once one has loaded, the letters under it are hidden (so none shows
+// through a picture with a clear background); one that didn't load (Hoard's copy couldn't be had: the store's gone,
+// or Hoard is offline) is hidden instead, so its letters show in place of a broken picture. (Their load and error
+// don't bubble, so they're caught on the way down; and a picture already loaded is seen to at once.)
+export function pictureOrLetters(node) {
+  // The letters under a picture, if it has them.
+  const under = img => { const ph = img.previousElementSibling; return ph && ph.classList.contains('ph') ? ph : null; };
+  // A picture that loaded: the letters under it hidden.
+  const loaded = img => { const ph = under(img); if (ph) ph.style.visibility = 'hidden'; };
+  // A picture that loaded, or failed: as each says.
+  const done = e => {
+    const img = e.target;
+    if (!img || img.tagName !== 'IMG') return;
+    if (e.type === 'load') loaded(img);
+    else { img.hidden = true; const ph = under(img); if (ph) ph.style.visibility = ''; }
+  };
+  node.addEventListener('load', done, true);
+  node.addEventListener('error', done, true);
+  for (const img of node.querySelectorAll('img')) if (img.complete && img.naturalWidth) loaded(img);
+  return { destroy() { node.removeEventListener('load', done, true); node.removeEventListener('error', done, true); } };
 }
 
 /* Draw Mix and match's picks in box, from pools(items): art(item) is a product's picture (the page's own markup),

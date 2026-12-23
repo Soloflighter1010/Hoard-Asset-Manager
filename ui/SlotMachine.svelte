@@ -6,7 +6,7 @@
   // three or all by one creator, or a lucky fit), and it plays its own sounds (ui/slotsound.js), with a button to mute
   // them. With Reduce motion (Hoard's setting, or the computer's own) the reels don't run: each shows where it landed.
   import { untrack, tick } from 'svelte';
-  import { strip, prize, withLetters, hideBroken } from './mix.js';
+  import { strip, prize, withLetters, pictureOrLetters } from './mix.js';
   import { sounds, muted, setMuted } from './slotsound.js';
   let { pools, picks, held, fit, art, letters = null, label, tr, next, onhold } = $props();
 
@@ -150,7 +150,7 @@
   const picture = item => withLetters(String(art(item)).replace(/\sloading="lazy"/g, ''), item, letters);
 </script>
 
-<div use:hideBroken class="sm-cab" class:sm-spinning={spinning} class:sm-won={!spinning && !!win.kind} class:sm-jackpot={!spinning && win.kind === 'jackpot'}
+<div use:pictureOrLetters class="sm-cab" class:sm-spinning={spinning} class:sm-won={!spinning && !!win.kind} class:sm-jackpot={!spinning && win.kind === 'jackpot'}
      data-slotstate={spinning ? 'spinning' : 'idle'} data-prize={spinning ? '' : win.kind}
      role="group" aria-label={tr("Slot machine")} use:keys>
   <div class="sm-bulbs" aria-hidden="true">{#each BULBS as n}<i style="--n:{n}"></i>{/each}</div>

@@ -3897,6 +3897,46 @@ class WindowsTabsAndTasks(IsolatedTestCase):
             page.evaluate(post, ["/api/sets", {"action": "delete", "id": made}])
         page.close()
 
+    def test_both_pages_draw_the_menu_and_mix_and_match_alike(self):
+        """The Downloads page has its own copy of the page's styles: the Sets menu's main actions (their pictures 17 px,
+        not as wide as the menu) and Mix and match's letters under a picture are drawn there as in the Library. And a
+        picture's letters are hidden once it has loaded (none through a picture with a clear background), shown when
+        it doesn't load (ui/mix.js's pictureOrLetters)."""
+        page = self.open()
+        clear = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="
+        try:
+            for where in ("", "downloads"):
+                if where:
+                    goto(page, self.srv.url + where)
+                    page.wait_for_function("() => typeof T === 'object' && T.letters && window.HoardUI && HoardUI.mix")
+                drawn = page.evaluate("""clear => new Promise(done => {
+                  const menu = document.createElement('div');
+                  menu.className = 'selmenu';
+                  menu.innerHTML = '<button class="main"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/></svg>'
+                    + '<span class="selmenu-l">New set from these...</span></button>';
+                  const list = document.createElement('div');
+                  const item = { name: 'Rusk', creator: 'Kitsu', types: [] }, letters = a => T.letters(a);
+                  list.innerHTML = ['<span class="mixart" id="ok">', HoardUI.mix.withLetters(`<img src="${clear}" alt="">`, item, letters),
+                    '</span><span class="mixart" id="bad">', HoardUI.mix.withLetters('<img src="/nothing-here.png" alt="">', item, letters), '</span>'].join('');
+                  document.body.append(menu, list);
+                  const action = HoardUI.mix.pictureOrLetters(list);
+                  setTimeout(() => {
+                    const svg = menu.querySelector('svg').getBoundingClientRect(), ph = id => list.querySelector(`#${id} .ph`);
+                    const out = { svg: [Math.round(svg.width), Math.round(svg.height)],
+                                  under: getComputedStyle(ph('ok')).position,
+                                  ok: getComputedStyle(ph('ok')).visibility, bad: getComputedStyle(ph('bad')).visibility,
+                                  badImg: list.querySelector('#bad img').hidden, okImg: list.querySelector('#ok img').hidden };
+                    action.destroy(); menu.remove(); list.remove(); done(out);
+                  }, 600);
+                })""", clear)
+                self.assertEqual(drawn["svg"], [17, 17], where or "library")
+                self.assertEqual(drawn["under"], "absolute", where or "library")
+                self.assertEqual((drawn["ok"], drawn["okImg"]), ("hidden", False), "loaded: its letters hidden")
+                self.assertEqual((drawn["bad"], drawn["badImg"]), ("visible", True), "not loaded: its letters instead")
+            self.assertEqual(self.errors, [])
+        finally:
+            page.close()
+
     def test_the_right_click_menu_names_a_few_sets(self):
         """Issue #228: the right-click menu named every set, taller than the window with 16 of them. Now it names the
         five you added to last (the newest, before you have), and Add to another set... shows every set's tile to choose
