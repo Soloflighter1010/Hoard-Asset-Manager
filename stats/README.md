@@ -22,7 +22,9 @@ A ping is exactly this, and nothing else is accepted:
 There's no ID, name, store, product or setting in it, so two days' pings can't be told to come from the same Hoard.
 The counter never keeps a ping: it adds one to that day's count of Hoards, adds its assets to that day's total, and
 adds one to each of three tallies (that version, that month, that library size) separately. So what's kept can't
-say which version went with which month or which size. The IP address a ping comes from is never kept: Cloudflare's
+say which version went with which month or which size. A ping from a version GitHub shows as one of Hoard's
+releases is also added, the same way, to that day's verified totals, which the website shows with **Verified Hoards
+only** (that proves the version is real, not that the ping came from a real copy of Hoard). The IP address a ping comes from is never kept: Cloudflare's
 rate limiting counts how many pings one address sends a minute, and turns away more than 5. Nothing is logged.
 
 In the snapshot, a version or a month that fewer than 3 Hoards had that day is shown as "Other", and a library size
@@ -131,12 +133,13 @@ Object make a new snapshot:
   "schema": 1,
   "updated": "2026-12-23T12:05:00Z",
   "day": "2026-12-22",
-  "days": [{"day": "2026-12-21", "hoards": 410, "assets": 88310}, {"day": "2026-12-22", "hoards": 456, "assets": 99680}],
+  "days": [{"day": "2026-12-22", "hoards": 456, "assets": 99680, "verified": {"hoards": 411, "assets": 89920}}],
   "latest": {
     "day": "2026-12-22", "hoards": 456, "assets": 99680,
     "versions": [["5.3.4", 164], ["6.0.0-beta.3", 123], ["Other", 25]],
     "since": [["2026-11", 61], ["2026-12", 77], ["Other", 5]],
-    "sizes": [["0-49", 82], ["50-199", 156], ["200-499", 123], ["500-999", 59], ["1000-2499", 27], ["2500+", 9]]
+    "sizes": [["0-49", 82], ["50-199", 156], ["200-499", 123], ["500-999", 59], ["1000-2499", 27], ["2500+", 9]],
+    "verified": {"hoards": 411, "assets": 89920, "versions": [["5.3.4", 164], ["6.0.0-beta.3", 123]], "since": [], "sizes": []}
   },
   "downloads": {"total": 14873, "releases": [{"version": "6.0.0-beta.3", "downloads": 412, "beta": true, "published": "2026-12-20"}]}
 }
@@ -146,8 +149,9 @@ Object make a new snapshot:
 yesterday's split by version, install month and library size. `downloads` counts each release's installers and app
 bundles (updates included), newest release first, the newest 12.
 
-A version GitHub hasn't released (as of the last snapshot) is counted as "Other", so a made-up version can't show up
-on the page.
+A version GitHub hasn't released is counted as "Other", so a made-up version can't show up on the page. When a ping
+names a version that isn't on the counter's list, it asks GitHub again (an hour apart at most), so a new release's
+pings are verified from the start and made-up versions can't make it ask more often.
 
 ## Tests
 

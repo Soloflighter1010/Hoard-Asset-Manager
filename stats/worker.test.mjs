@@ -38,13 +38,34 @@ test("a library's size is one of six groups", () => {
 test("each field is added to the day's totals on its own, and the ping isn't kept", async () => {
   const t = fakeTotals();
   await t.storage.put("versions", ["6.0.0-beta.3", "5.3.4"]);
+  const asked = [];
+  t.object.fetcher = async url => { asked.push(url); return Response.json([{ tag_name: "v6.0.0-beta.3" }, { tag_name: "v5.3.4" }]); };
   await t.object.add(PING, NOW);
   await t.object.add({ v: "5.3.4", since: "2026-03", assets: 1200 }, NOW);
   await t.object.add({ v: "9.9.9", since: "2026-11", assets: 0 }, NOW);   // (no such release: counted as Other)
+  await t.object.add({ v: "9.9.8", since: "2026-11", assets: 0 }, NOW + 60000);
   assert.deepEqual(await t.storage.get("day:2026-12-23"), {
-    n: 3, a: 1320, v: { "6.0.0-beta.3": 1, "5.3.4": 1, Other: 1 }, s: { "2026-11": 2, "2026-03": 1 },
-    z: { "50-199": 1, "1000-2499": 1, "0-49": 1 } });
-  assert.deepEqual([...t.storage.kept.keys()].sort(), ["day:2026-12-23", "versions"], "nothing else is kept");
+    n: 4, a: 1320, v: { "6.0.0-beta.3": 1, "5.3.4": 1, Other: 2 }, s: { "2026-11": 3, "2026-03": 1 },
+    z: { "50-199": 1, "1000-2499": 1, "0-49": 2 },
+    ok: { n: 2, a: 1320, v: { "6.0.0-beta.3": 1, "5.3.4": 1 }, s: { "2026-11": 1, "2026-03": 1 },
+          z: { "50-199": 1, "1000-2499": 1 } } }, "released versions' pings in the verified totals too");
+  assert.equal(asked.length, 1, "a version not on the list has GitHub asked once an hour at most");
+  assert.deepEqual([...t.storage.kept.keys()].sort(), ["day:2026-12-23", "versions", "versions-asked"], "nothing else is kept");
+});
+
+test("a new release's pings are verified from the start", async () => {
+  const t = fakeTotals();
+  await t.storage.put("versions", ["5.3.4"]);
+  t.object.fetcher = async () => Response.json([{ tag_name: "v6.1.0" }, { tag_name: "v5.3.4" }]);
+  await t.object.add({ v: "6.1.0", since: "2026-12", assets: 50 }, NOW);
+  const day = await t.storage.get("day:2026-12-23");
+  assert.deepEqual([day.ok.n, day.ok.v], [1, { "6.1.0": 1 }]);
+  assert.deepEqual(await t.storage.get("versions"), ["6.1.0", "5.3.4"]);
+  // GitHub not answering leaves a ping unverified, and the list as it was
+  const t2 = fakeTotals();
+  t2.object.fetcher = async () => { throw new Error("offline"); };
+  await t2.object.add({ v: "6.1.0", since: "2026-12", assets: 50 }, NOW);
+  assert.deepEqual([(await t2.storage.get("day:2026-12-23")).ok.n, await t2.storage.get("versions")], [0, undefined]);
 });
 
 test("the snapshot has every day to yesterday, folds small groups and keeps 400 days", async () => {
@@ -53,7 +74,8 @@ test("the snapshot has every day to yesterday, folds small groups and keeps 400 
   await t.storage.put(`day:${day(500)}`, { n: 9, a: 90, v: {}, s: {}, z: {} });   // past 400 days: deleted
   await t.storage.put(`day:${day(3)}`, { n: 2, a: 30, v: {}, s: {}, z: {} });
   await t.storage.put(`day:${day(1)}`, { n: 7, a: 2100, v: { "6.0.0-beta.3": 4, "5.3.4": 2, "5.3.3": 1 },
-    s: { "2026-12": 3, "2026-11": 3, "2025-10": 1 }, z: { "0-49": 1, "200-499": 5, "2500+": 1 } });
+    s: { "2026-12": 3, "2026-11": 3, "2025-10": 1 }, z: { "0-49": 1, "200-499": 5, "2500+": 1 },
+    ok: { n: 6, a: 2080, v: { "6.0.0-beta.3": 4, "5.3.4": 2 }, s: { "2026-12": 3, "2026-11": 3 }, z: { "200-499": 5, "2500+": 1 } } });
   await t.storage.put(`day:${day(0)}`, { n: 1, a: 10, v: {}, s: {}, z: {} });   // today: not over, not shown
   const releases = [{ tag_name: "v6.0.0-beta.3", prerelease: true, published_at: "2026-12-20T00:54:00Z",
                       assets: [{ name: "Hoard-6.0.0-beta.3-windows-setup.exe", download_count: 7 },
@@ -67,12 +89,16 @@ test("the snapshot has every day to yesterday, folds small groups and keeps 400 
   const snap = await t.object.rebuild(fromGitHub(releases), NOW);
   assert.equal(snap.schema, 1);
   assert.equal(snap.updated, "2026-12-23T12:00:00Z");
-  assert.deepEqual(snap.days, [{ day: day(3), hoards: 2, assets: 30 }, { day: day(2), hoards: 0, assets: 0 },
-                               { day: day(1), hoards: 7, assets: 2100 }]);
+  assert.deepEqual(snap.days, [{ day: day(3), hoards: 2, assets: 30, verified: { hoards: 0, assets: 0 } },
+                               { day: day(2), hoards: 0, assets: 0, verified: { hoards: 0, assets: 0 } },
+                               { day: day(1), hoards: 7, assets: 2100, verified: { hoards: 6, assets: 2080 } }],
+                   "a day kept before verified totals were (no ok) counts none as verified");
   assert.equal(snap.day, day(1));
   assert.deepEqual(snap.latest, { day: day(1), hoards: 7, assets: 2100,
     versions: [["6.0.0-beta.3", 4], ["Other", 3]], since: [["2026-11", 3], ["2026-12", 3], ["Other", 1]],
-    sizes: [["0-49", 0], ["50-199", 0], ["200-499", 5], ["500-999", 0], ["1000-2499", 0], ["2500+", 0]] });
+    sizes: [["0-49", 0], ["50-199", 0], ["200-499", 5], ["500-999", 0], ["1000-2499", 0], ["2500+", 0]],
+    verified: { hoards: 6, assets: 2080, versions: [["6.0.0-beta.3", 4], ["Other", 2]], since: [["2026-11", 3], ["2026-12", 3]],
+                sizes: [["0-49", 0], ["50-199", 0], ["200-499", 5], ["500-999", 0], ["1000-2499", 0], ["2500+", 0]] } });
   assert.deepEqual(snap.downloads, { total: 20, releases: [
     { version: "6.0.0-beta.3", downloads: 9, beta: true, published: "2026-12-20" },
     { version: "5.3.4", downloads: 11, beta: false, published: "2026-11-30" }] }, "installers only, newest first");

@@ -98,15 +98,23 @@ async function run(fetcher) {
   assert.equal(rows("releasesChart"), sample.downloads.releases.length);
   assert.equal(doc.getElementById("sinceChart").all(n => (n.attrs.class || "").split(" ")[0] === "col").length, sample.latest.since.length);
   assert.ok(doc.getElementById("releasesChart").textContent.includes("6.0.0 β3"), "betas marked β");
-  // Counted Hoards only puts GitHub's downloads out of view (the page's CSS hides .downloads-part under it)
-  assert.doesNotMatch(main.attrs.class || "", /counted-only/, "off until chosen");
-  const only = doc.getElementById("countedOnly");
+  // Verified Hoards only: every number from the verified totals, and GitHub's downloads out of view (the page's CSS
+  // hides .downloads-part under it)
+  assert.doesNotMatch(main.attrs.class || "", /verified-only/, "off until chosen");
+  const only = doc.getElementById("verifiedOnly");
   only.checked = true;
   only.fire("change");
-  assert.match(main.attrs.class, /counted-only/);
+  assert.match(main.attrs.class, /verified-only/);
+  assert.equal(text("tileHoards"), sample.latest.verified.hoards.toLocaleString("en"));
+  assert.equal(text("tileAssets"), sample.latest.verified.assets.toLocaleString("en"));
+  assert.match(text("statsUpdated"), / Showing verified Hoards only\.$/);
+  assert.equal(rows("versionsChart"), sample.latest.verified.versions.length);
+  assert.equal(doc.getElementById("trendTable").all(n => n.tagName === "td")[1].textContent,
+               sample.days[sample.days.length - 1].verified.hoards.toLocaleString("en"), "the daily numbers too");
   only.checked = false;
   only.fire("change");
-  assert.doesNotMatch(main.attrs.class, /counted-only/);
+  assert.doesNotMatch(main.attrs.class, /verified-only/);
+  assert.equal(text("tileHoards"), sample.latest.hoards.toLocaleString("en"));
   // the Assets button draws the assets
   buttons.find(b => b.dataset.trend === "assets").fire("click");
   assert.match(trend.all(n => n.tagName === "svg")[0].attrs["aria-label"], /^Assets counted each day/);

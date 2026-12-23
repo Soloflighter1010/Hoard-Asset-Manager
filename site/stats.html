@@ -57,9 +57,9 @@
         download counts. No names, no IDs, no IP addresses. Every number here is a rough estimate: see
         <a href="#roughTitle">how rough</a>.</p>
       <p class="stats-updated" id="statsUpdated" aria-live="polite">Reading the latest numbers…</p>
-      <label class="stats-only"><input type="checkbox" id="countedOnly"> Counted Hoards only</label>
-      <p class="stats-only-note">Hides GitHub's download counts, which include updates, re-downloads and bots, and
-        leaves only the numbers Hoards sent themselves.</p>
+      <label class="stats-only"><input type="checkbox" id="verifiedOnly"> Verified Hoards only</label>
+      <p class="stats-only-note">Every number then comes only from Hoards running a version of Hoard that's been
+        released, and GitHub's download counts are hidden.</p>
     </section>
 
     <section class="stats-tiles" aria-label="The headline numbers">
@@ -121,6 +121,9 @@
           and one person with Hoard on two computers is counted twice.</li>
         <li><strong>Assets are rounded.</strong> Each Hoard sends its asset count rounded to the nearest 10, so the
           totals are close but not exact.</li>
+        <li><strong>Verified means the version is real.</strong> With <strong>Verified Hoards only</strong> on, the
+          page counts only Hoards that sent a version Hoard has released. That leaves out test copies and made-up
+          versions, but it can't prove a count came from a real copy of Hoard.</li>
         <li><strong>The bars may not add up.</strong> A library size with fewer than 3 Hoards is left out (and a version
           or month like that is shown as "Other"), so the bars can come to a little less than the total.</li>
         <li><strong>Downloads aren't people.</strong> GitHub counts every download of an installer: re-downloads,

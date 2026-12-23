@@ -16,7 +16,10 @@
                      size, and GitHub's download counts. Made every 12 hours (the cron in wrangler.toml), and read by
                      the website.
 
-   A version, month or size that fewer than MIN_GROUP Hoards had on a day is shown as "Other", so no one stands out.
+   A ping from a version that GitHub shows as one of Hoard's releases is also added to that day's verified totals,
+   which the website shows with Verified Hoards only. (That proves the version is real, not that the ping came from
+   a real copy of Hoard.) A version, month or size that fewer than MIN_GROUP Hoards had on a day is shown as "Other",
+   so no one stands out.
    Days are kept 400 days, then deleted. Nothing is logged. */
 
 const SITE = "https://hoard.furryup.link";   // the website, which reads the snapshot
@@ -63,8 +66,11 @@ export function sizeOf(assets) {
   return SIZES.find(([, most]) => assets <= most)[0];
 }
 
-// One day's totals: how many pings (n), assets they look after (a), and each field's counts (v, s, z)
-const emptyDay = () => ({ n: 0, a: 0, v: {}, s: {}, z: {} });
+// One day's totals: how many pings (n), assets they look after (a), and each field's counts (v, s, z); and the same
+// for the verified pings alone (ok: from a version of Hoard that GitHub shows as released)
+const emptyTally = () => ({ n: 0, a: 0, v: {}, s: {}, z: {} });
+const emptyDay = () => ({ ...emptyTally(), ok: emptyTally() });
+const RECHECK = 60 * 60 * 1000;   // a version not on the list has GitHub asked again, an hour apart at most
 const bump = (counts, key) => {
   if (!(key in counts) && Object.keys(counts).length >= MAX_KEYS) key = "Other";
   counts[key] = (counts[key] || 0) + 1;
@@ -80,6 +86,13 @@ export function folded(counts, byName = false) {
   out.sort(byName ? (a, b) => a[0].localeCompare(b[0]) : (a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
   if (other) out.push(["Other", other]);
   return out;
+}
+
+// A day's tally as the snapshot shows it: small groups folded into "Other" (a library size with too few Hoards
+// shows as none: the six sizes are fixed, so there's no "Other" to put it in)
+function split(t) {
+  return { hoards: t.n, assets: t.a, versions: folded(t.v), since: folded(t.s, true),
+           sizes: SIZES.map(([k]) => [k, (t.z[k] || 0) < MIN_GROUP ? 0 : t.z[k]]) };
 }
 
 // GitHub's download counts for Hoard's releases, newest first: each release's installers and app bundles
@@ -122,16 +135,35 @@ export class Totals {
     return new Response(null, { status: 404 });
   }
 
-  // Add one checked ping to today's totals. A version GitHub hasn't released is counted as "Other".
+  // Hoard's released versions, as GitHub last listed them; asked again (an hour apart at most) for a version that
+  // isn't on the list, so a new release's pings are verified from the start, and made-up versions can't make the
+  // counter ask GitHub more than that
+  async released(version, now) {
+    let known = await this.storage.get("versions");
+    if (Array.isArray(known) && known.includes(version)) return known;
+    const asked = await this.storage.get("versions-asked");
+    if (!(typeof asked === "number" && now - asked < RECHECK)) {
+      await this.storage.put("versions-asked", now);
+      const github = fromGitHub(await readReleases(this.env || {}, this.fetcher || fetch));
+      if (github && github.versions.length) await this.storage.put("versions", known = github.versions);
+    }
+    return Array.isArray(known) ? known : [];
+  }
+
+  // Add one checked ping to today's totals: to every ping's, and to the verified pings' when it's from a version
+  // GitHub shows as released. Any other version is counted as "Other".
   async add(ping, now = Date.now()) {
     const key = `day:${dayOf(now)}`;
-    const known = await this.storage.get("versions");
+    const verified = (await this.released(ping.v, now)).includes(ping.v);
     const t = (await this.storage.get(key)) || emptyDay();
-    t.n += 1;
-    t.a += ping.assets;
-    bump(t.v, !Array.isArray(known) || !known.length || known.includes(ping.v) ? ping.v : "Other");
-    bump(t.s, ping.since);
-    bump(t.z, sizeOf(ping.assets));
+    t.ok ||= emptyTally();
+    for (const tally of verified ? [t, t.ok] : [t]) {
+      tally.n += 1;
+      tally.a += ping.assets;
+      bump(tally.v, verified ? ping.v : "Other");
+      bump(tally.s, ping.since);
+      bump(tally.z, sizeOf(ping.assets));
+    }
     await this.storage.put(key, t);
   }
 
@@ -150,7 +182,8 @@ export class Totals {
     const first = [...days.keys()].sort()[0];
     for (let d = first; d && d < today; d = daysBefore(d, -1)) {
       const t = days.get(d);
-      series.push({ day: d, hoards: t ? t.n : 0, assets: t ? t.a : 0 });
+      const ok = (t && t.ok) || emptyTally();
+      series.push({ day: d, hoards: t ? t.n : 0, assets: t ? t.a : 0, verified: { hoards: ok.n, assets: ok.a } });
     }
     const lastDay = series.length ? series[series.length - 1].day : "";
     const last = days.get(lastDay) || emptyDay();
@@ -158,9 +191,7 @@ export class Totals {
     if (github && Array.isArray(github.versions)) await this.storage.put("versions", github.versions);
     const snapshot = {
       schema: 1, updated: new Date(now).toISOString().replace(/\.\d+Z$/, "Z"), day: lastDay, days: series,
-      latest: { day: lastDay, hoards: last.n, assets: last.a, versions: folded(last.v), since: folded(last.s, true),
-                // (the six sizes are fixed, so one with too few Hoards has no "Other" to go in: it shows as none)
-                sizes: SIZES.map(([k]) => [k, (last.z[k] || 0) < MIN_GROUP ? 0 : last.z[k]]) },
+      latest: { day: lastDay, ...split(last), verified: split(last.ok || emptyTally()) },
       downloads: github && github.downloads ? github.downloads : before && before.downloads ? before.downloads
         : { total: 0, releases: [] },
     };

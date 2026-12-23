@@ -15,7 +15,16 @@
                  ["1000-2499", "1,000 to 2,499"], ["2500+", "2,500 or more"]];
   const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   let data = null;
-  const state = { trend: "hoards", range: 90 };
+  const state = { trend: "hoards", range: 90, verified: false };
+  // What the page shows: every counted Hoard's numbers, or with Verified Hoards only, those from versions of Hoard
+  // that GitHub shows as released (the counter's "verified" totals)
+  function shown() {
+    const latest = data.latest || {};
+    if (!state.verified) return { days: data.days, latest };
+    const v = latest.verified && typeof latest.verified === "object" ? latest.verified : {};
+    return { days: data.days.map(d => ({ day: d.day, hoards: (d.verified || {}).hoards, assets: (d.verified || {}).assets })),
+             latest: { ...v, day: latest.day } };
+  }
 
   function el(tag, attrs, text) {
     const e = tag.startsWith("svg:") ? document.createElementNS(SVG, tag.slice(4)) : document.createElement(tag);
@@ -60,7 +69,7 @@
   function drawTrend() {
     const box = $("trendChart");
     box.replaceChildren();
-    const days = data.days.slice(-state.range);
+    const days = shown().days.slice(-state.range);
     if (!days.length) { box.append(el("p", { class: "chart-empty" }, "No days counted yet.")); return; }
     const key = state.trend, label = key === "hoards" ? "Hoards" : "Assets";
     const W = Math.max(320, box.clientWidth), H = 280, L = 56, R = 16, T = 16, B = 34;
@@ -188,7 +197,7 @@
   function draw() {
     if (!data) return;
     drawTrend();
-    const latest = data.latest || {};
+    const { latest } = shown();
     const hoards = count(latest.hoards);
     const versions = pairs(latest.versions).sort((a, b) => (a[0] === "Other") - (b[0] === "Other") || b[1] - a[1]);
     drawRows("versionsChart", versions.slice(0, 8).map(([v, n]) => [v === "Other" ? v : version(v), n]), "Hoards", hoards);
@@ -202,7 +211,7 @@
   }
 
   function tiles() {
-    const latest = data.latest || {}, days = data.days;
+    const { latest, days } = shown();
     const hoards = count(latest.hoards), assets = count(latest.assets);
     $("tileHoards").textContent = num.format(hoards);
     const weekAgo = days.length > 7 ? count(days[days.length - 8].hoards) : 0;
@@ -221,7 +230,8 @@
       `${num.format(count(newest.downloads))} for ${version(newest.version)}` : "";
     const when = new Date(data.updated);
     $("statsUpdated").textContent = isNaN(when) ? "" :
-      `Updated ${when.toLocaleString("en", { dateStyle: "medium", timeStyle: "short" })}. The numbers are rough estimates for ${latest.day ? dayName(latest.day) : "yesterday"}, and change every 12 hours.`;
+      `Updated ${when.toLocaleString("en", { dateStyle: "medium", timeStyle: "short" })}. The numbers are rough estimates for ${latest.day ? dayName(latest.day) : "yesterday"}, and change every 12 hours.` +
+      (state.verified ? " Showing verified Hoards only." : "");
   }
 
   for (const b of document.querySelectorAll("[data-trend], [data-range]")) {
@@ -232,14 +242,18 @@
       if (data) drawTrend();
     });
   }
-  // Counted Hoards only: GitHub's downloads out of view, remembered in this browser (where it can be)
-  const only = $("countedOnly"), ONLY = "hoard-stats-counted-only";
-  const showOnly = on => { only.checked = on; document.querySelector("main").classList.toggle("counted-only", on); };
+  // Verified Hoards only: every number from verified Hoards alone, and GitHub's downloads (which aren't Hoards)
+  // out of view; remembered in this browser, where it can be
+  const only = $("verifiedOnly"), ONLY = "hoard-stats-verified-only";
+  const showOnly = on => {
+    only.checked = state.verified = on;
+    document.querySelector("main").classList.toggle("verified-only", on);
+  };
   try { showOnly(localStorage.getItem(ONLY) === "1"); } catch (e) { showOnly(false); }
   only.addEventListener("change", () => {
     showOnly(only.checked);
     try { localStorage.setItem(ONLY, only.checked ? "1" : "0"); } catch (e) { /* (not kept: this visit only) */ }
-    if (data) draw();
+    if (data) { tiles(); draw(); }
   });
   let resize = 0;
   window.addEventListener("resize", () => { clearTimeout(resize); resize = setTimeout(draw, 150); });

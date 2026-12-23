@@ -69,13 +69,13 @@ class Page(IsolatedTestCase):
         self.assertIn('href="stats.html">Hoard in numbers</a>', (REPO / "site" / "index.html").read_text("utf-8"),
                       "every page's footer links it")
 
-    def test_counted_hoards_only_hides_githubs_downloads(self):
-        self.assertIn('<input type="checkbox" id="countedOnly"> Counted Hoards only</label>', self.html)
+    def test_verified_hoards_only_hides_githubs_downloads(self):
+        self.assertIn('<input type="checkbox" id="verifiedOnly"> Verified Hoards only</label>', self.html)
         self.assertEqual(self.html.count("downloads-part"), 2, "the downloads tile and the downloads chart")
         self.assertIn('class="stat-tile downloads-part"><span class="stat-label">Installer downloads', self.html)
         self.assertIn('class="stats-panel downloads-part" aria-labelledby="releasesTitle"', self.html)
         css = (REPO / "site" / "styles.css").read_text("utf-8")
-        self.assertIn(".counted-only .downloads-part { display: none; }", css)
+        self.assertIn(".verified-only .downloads-part { display: none; }", css)
 
     def test_the_page_draws_a_snapshot(self):
         """The page's script, run on a sample snapshot in Node with a small stand-in for the page, fills every number

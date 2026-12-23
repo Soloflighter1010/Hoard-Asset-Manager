@@ -18,6 +18,7 @@ export function fakeStorage() {
 // The TOTALS binding: one Totals for every name, as the Worker asks for one ("totals")
 export function fakeTotals(storage = fakeStorage()) {
   const object = new Totals({ storage }, {});
+  object.fetcher = async () => Response.json([]);   // (GitHub, as the tests' stand-in: no releases, never the real one)
   return { storage, object, idFromName: name => name, get: () => ({ fetch: request => object.fetch(request) }) };
 }
 
