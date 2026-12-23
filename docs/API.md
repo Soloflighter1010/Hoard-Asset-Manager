@@ -184,6 +184,7 @@ are JSON objects with an `error` string. See the handler for action-specific fie
 | POST | `/api/vpm/take-out` | key | yes | `path: string`, `key: string`, `confirm: boolean`, `backup: boolean`, `changed_too: boolean` | object |
 | GET | `/api/vpm/updates` | key | no | — | object |
 | GET | `/api/vpm/versions` | key | no | — | object |
+| POST | `/api/wishlists/free` | key | yes | `id: string`, `keys: array` | object |
 | POST | `/api/wishlists/import` | key | yes | `files: array` | object |
 | GET | `/api/wishlists/rates` | key | no | — | object |
 | POST | `/api/wishlists/read` | key | yes | `stores: array`, `list: string` | object |
