@@ -5,6 +5,7 @@ and checking a product's files resolved its folder again for each file. Each is 
 they were taken, are in the PR (scripts/time_short_tasks.py takes them again)."""
 from __future__ import annotations
 
+import math
 import os
 import shutil
 import tempfile
@@ -24,6 +25,9 @@ try:
     BROWSER = True
 except Exception:  # no Playwright browser here
     BROWSER = False
+# How long after an answer to a look the page may count what it says (ms): it reads the answer, then does what it does
+# for what changed. Well under the busy look's half second, so a page that missed an answer still fails.
+READ_MS = 250
 
 
 class WrittenOnlyWhenChanged(IsolatedTestCase):
@@ -114,15 +118,16 @@ class ThePageSeesItEnd(IsolatedTestCase):
                                                   "ui": {"toured": True}}, lan=False)
         ends = []   # when each task really ended (ms since the epoch, as the page's clock counts too): when its lane
         # says it isn't running, not when its work returned (its log is written to disk between, which on a busy CI
-        # runner took 100 ms, while two looks were told it still ran)
+        # runner took 100 ms, while two looks were told it still ran). Counted just before the lane says so, so any
+        # answer that says it's done comes after it.
         for lane in (srv.jobs, srv.side_jobs):
             lane._verify = lambda *a, **k: (time.sleep(0.5), "Checked.")[1]
             told = lane._set
 
             def said(*a, _told=told, **k):
-                _told(*a, **k)
                 if k.get("running") is False:
                     ends.append(time.time() * 1000)
+                _told(*a, **k)
             lane._set = said
         threading.Thread(target=srv.serve_forever, daemon=True).start()
         self.addCleanup(srv.server_close)
@@ -150,14 +155,16 @@ class ThePageSeesItEnd(IsolatedTestCase):
                 """How long after since (or the answer to a look under way then) the page looked again, and when the
                 second answer after since came (the first may be asked just as what it's about happens). A look asked
                 just before since and answered after it can say it already: the page then has no need to look again
-                (on a Windows runner the end was counted 1.6 ms after such a look was asked, and it said done)."""
+                (on a Windows runner the end was counted 1.6 ms after such a look was asked, and it said done). A look
+                not yet answered when the page counted is no answer: what the page counted came before it (inf)."""
                 after = [(asked, answered) for asked, answered in looks if asked >= since]
                 if not after:
                     told = [answered for asked, answered in looks if answered is not None and answered >= since]
                     self.assertTrue(told, f"looked after {since:.0f} ({looks})")
                     return 0, told[0]
                 answers = [answered for asked, answered in looks if asked < since and answered is not None and answered <= after[0][0]]
-                return after[0][0] - max([since] + answers), after[min(1, len(after) - 1)][1]
+                by = after[min(1, len(after) - 1)][1]
+                return after[0][0] - max([since] + answers), math.inf if by is None else by
 
             for n in range(3):
                 page.wait_for_timeout(900 * n + 300)   # (at different moments in the page's rhythm)
@@ -168,14 +175,17 @@ class ThePageSeesItEnd(IsolatedTestCase):
                 shown = next(t for t, c in counts if c > 0)
                 done = next(t for t, c in counts if c == 0 and t > shown)
                 # seen running: looked at once once Hoard said yes, and told by the first or second answer after that
+                # (an answer is counted when it comes, and the page counts once it has read it and done what it does when a
+                # task ends: for a check, reading Downloads again. On a busy Ubuntu runner that took over 50 ms, and the end
+                # was counted 63 ms after it. A page that missed an answer would count a busy look, half a second, later.)
                 wait, by = soon(looks, said)
                 self.assertLess(wait, 300, f"looked at once after Hoard said yes ({wait:.0f} ms)")
-                self.assertTrue(by is not None and shown <= by + 50, f"seen running by the second answer ({shown - said:.0f} ms after the yes)")
+                self.assertLessEqual(shown, by + READ_MS, f"seen running by the second answer ({shown - said:.0f} ms after the yes, {looks})")
                 # seen done: looked again within the busy look's time of the end (or its last answer), and told by the
                 # first or second answer after the end
                 wait, by = soon(looks, end)
                 self.assertLess(wait, 1200, f"looked again soon after it ended ({wait:.0f} ms after the end, or its last answer)")
-                self.assertTrue(by is not None and done <= by + 50, f"seen done by the second answer after the end ({done - end:.0f} ms after)")
+                self.assertLessEqual(done, by + READ_MS, f"seen done by the second answer after the end ({done - end:.0f} ms after, {looks})")
             self.assertEqual(errors, [])
             browser.close()
 
