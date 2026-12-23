@@ -10,6 +10,15 @@
      PUT    /v1/sets/<id>   {"data"}, with "Authorization: Bearer <token>": the set as it is now, kept 14 days more.
      DELETE /v1/sets/<id>   with the token: gone now.
 
+   A theme made on Hoard's theme builder (site/theme-builder.html) is kept the same way, locked in its page with the
+   key only in its link (site/theme-link.js), for a year: beta testers found a theme's link, with the whole theme in
+   it, too long to share.
+
+     POST   /v1/themes      {"data"}, from the theme builder's page: keep a locked theme for a year. Answers {"id", "expires"}.
+     GET    /v1/themes/<id> the locked theme: {"data", "expires"}. The theme builder reads it.
+
+   A theme is never changed or deleted: a changed theme is a new link.
+
    "data" is the locked set (12 bytes of nonce, then the set and its 16-byte tag) in base64url. The token is
    what the sharer's Hoard keeps, to update or delete it: only its SHA-256 is kept here. Nothing else is kept, and
    nothing is logged. */
@@ -19,6 +28,9 @@ const LIFETIME = 14 * 24 * 60 * 60;            // seconds a set is kept, after i
 const MAX_BYTES = 48 * 1024;                   // a locked set at most (a set of 500 products is about 47 KB)
 const MIN_BYTES = 12 + 16 + 3;                 // nonce, tag, and "H1." at least
 const MAX_BODY = 72 * 1024;                    // a request's body at most: {"data": ...} of MAX_BYTES
+const THEME_LIFETIME = 365 * 24 * 60 * 60;    // seconds a theme is kept, after it's made
+const MAX_THEME_BYTES = 8 * 1024;              // a locked theme at most (a theme's link code is 8000 characters at most)
+const MIN_THEME_BYTES = 12 + 16 + 2;           // nonce, tag, and "{}" at least
 const ID = /^[0-9A-Za-z]{10}$/;
 const TOKEN = /^[A-Za-z0-9_-]{43}$/;
 const B64 = /^[A-Za-z0-9_-]+$/;
@@ -53,18 +65,20 @@ function answer(status, body, extra = {}) {
 }
 const READABLE = { "Access-Control-Allow-Origin": VIEWER, "Vary": "Origin" };   // the viewer may read it
 const GONE = "There's no set at that address: short links last 14 days, and the sharer can delete one sooner.";
+const THEME_GONE = "There's no theme at that address: a theme's short link lasts a year.";
 
-// The locked set a request sends, as bytes, or a Response saying what's wrong with it
-async function lockedSet(request) {
-  if (!/^application\/json\s*(;|$)/i.test(request.headers.get("Content-Type") || "")) return answer(415, { error: "Send JSON." });
-  if (Number(request.headers.get("Content-Length") || 0) > MAX_BODY) return answer(413, { error: "That set is too big for a short link." });
+// The locked set (or theme: what) a request sends, as bytes, or a Response saying what's wrong with it
+async function lockedSet(request, what = "set", most = MAX_BYTES, least = MIN_BYTES, extra = {}) {
+  const big = answer(413, { error: `That ${what} is too big for a short link.` }, extra), bad = answer(400, { error: `That isn't a locked ${what}.` }, extra);
+  if (!/^application\/json\s*(;|$)/i.test(request.headers.get("Content-Type") || "")) return answer(415, { error: "Send JSON." }, extra);
+  if (Number(request.headers.get("Content-Length") || 0) > MAX_BODY) return big;
   const reader = request.body ? request.body.getReader() : null, parts = [];
   let size = 0;
   while (reader) {   // (read up to MAX_BODY, whatever Content-Length said)
     const { done, value } = await reader.read();
     if (done) break;
     size += value.length;
-    if (size > MAX_BODY) { reader.cancel(); return answer(413, { error: "That set is too big for a short link." }); }
+    if (size > MAX_BODY) { reader.cancel(); return big; }
     parts.push(value);
   }
   let data;
@@ -73,10 +87,10 @@ async function lockedSet(request) {
     if (typeof sent?.data !== "string" || !B64.test(sent.data)) throw new Error();
     data = unb64(sent.data);
   } catch (e) {
-    return answer(400, { error: "That isn't a locked set." });
+    return bad;
   }
-  if (data.length > MAX_BYTES) return answer(413, { error: "That set is too big for a short link." });
-  return data.length < MIN_BYTES ? answer(400, { error: "That isn't a locked set." }) : data;
+  if (data.length > most) return big;
+  return data.length < least ? bad : data;
 }
 
 // Writes from one address, a few a minute at most (the WRITES rate limit, where it's set up)
@@ -104,8 +118,42 @@ async function keep(env, id, data, hash) {
 }
 const BUSY = { error: "Hoard's share server can't keep more sets today. Share the long link, or try again tomorrow." };
 
+// A request for a theme's short link: made from the theme builder's page (only: anyone else's page is refused, as a
+// browser says where it's from), and read by it. Kept as "t:<id>", beside the sets.
+async function themes(request, env, id) {
+  const method = request.method, kept = `t:${id}`;
+  if (id !== undefined && !ID.test(id)) return answer(404, { error: THEME_GONE }, READABLE);
+  if (method === "OPTIONS") {
+    return answer(204, null, { ...READABLE, "Access-Control-Allow-Methods": "GET, POST", "Access-Control-Allow-Headers": "Content-Type",
+                               "Access-Control-Max-Age": "86400" });
+  }
+  if (method === "GET" && id) {
+    const got = await env.SETS.getWithMetadata(kept, { type: "arrayBuffer" });
+    if (got.value === null || !got.metadata || got.metadata.e * 1000 <= Date.now()) return answer(404, { error: THEME_GONE }, READABLE);
+    return answer(200, { data: b64(new Uint8Array(got.value)), expires: got.metadata.e }, READABLE);
+  }
+  if (method !== "POST" || id !== undefined) return answer(405, { error: "Not here." }, { ...READABLE, "Allow": id ? "GET" : "POST" });
+  // (a browser says which page it's from, so another site's page can't make one; it's not a password, so writes are
+  // limited by address too, and none is kept while that limit isn't set up)
+  if (request.headers.get("Origin") !== VIEWER) return answer(403, { error: "Only Hoard's theme builder makes a theme's short link." });
+  if (!env.WRITES) return answer(503, { error: "Hoard's share server can't keep themes yet. Copy the long link." }, READABLE);
+  if (await tooMany(request, env)) return answer(429, { error: "That's a lot of short links at once: wait a minute." }, READABLE);
+  try {
+    const data = await lockedSet(request, "theme", MAX_THEME_BYTES, MIN_THEME_BYTES, READABLE);
+    if (data instanceof Response) return data;
+    const made = newId(), expires = Math.floor(Date.now() / 1000) + THEME_LIFETIME;
+    await env.SETS.put(`t:${made}`, data.buffer, { expiration: expires, metadata: { e: expires } });
+    return answer(201, { id: made, expires }, READABLE);
+  } catch (e) {   // KV's daily limits
+    return answer(503, { error: "Hoard's share server can't keep more themes today. Copy the long link, or try again tomorrow." },
+                  { ...READABLE, "Retry-After": "3600" });
+  }
+}
+
 export default {
   async fetch(request, env) {
+    const theme = new URL(request.url).pathname.match(/^\/v1\/themes(?:\/([^/]*))?$/);
+    if (theme) return themes(request, env, theme[1]);
     const path = new URL(request.url).pathname.match(/^\/v1\/sets(?:\/([^/]*))?$/);
     if (!path) return answer(404, { error: "This is Hoard's share server: see https://hoard.furryup.link/." });
     const id = path[1], method = request.method;

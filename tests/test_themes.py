@@ -191,6 +191,24 @@ class EveryTheme(IsolatedTestCase):
         self.assertEqual(themes.css("nonsense", "nonsense"), themes.css("hoard", "system"))
         self.assertNotRegex(themes.css("hoard", "light"), r"[<>{]\s*/?style", "nothing that could end the page's style")
 
+    def test_the_mascots_own_look_in_each_theme(self):
+        """Issue #635: a theme gives the mascot touches of its own (--mascot-*, mascot.css), each a colour; one given in
+        only one mode is Hoard's own in the other, so Match my computer's light never keeps the dark one's."""
+        for key, modes in themes.MASCOT.items():
+            self.assertTrue(key in themes.THEMES or key == "fall", key)
+            for mode, given in modes.items():
+                for k, v in given.items():
+                    self.assertRegex(k, r"^mascot-[a-z-]+$", key)
+                    self.assertRegex(v, r"^#[0-9A-F]{6}$", f"{key} {mode} {k}")
+        self.assertIn("--mascot-line: #00E5FF", themes.css("neon", "dark"), "Neon Circuit's in a neon sign's outline")
+        both = themes.css("winter", "system")
+        dark, light = both.split("@media (prefers-color-scheme: light)")
+        self.assertIn("--mascot-limb: #FFFFFF", dark)
+        self.assertIn("--mascot-limb: initial", light, "white arms only on the dark")
+        self.assertNotIn("--mascot", themes.css("hoard", "system"), "Hoard's own has nothing to add")
+        from datetime import date
+        self.assertIn("--mascot-cheek: #FF8A5C", themes.css("spooky", "dark", date(2026, 9, 30)), "Fall's, before October")
+
 
     def test_settings_shows_them_by_kind(self):
         """Settings shows the themes in groups, a tab each (ui/ThemePicker.svelte), not one long list: every theme is

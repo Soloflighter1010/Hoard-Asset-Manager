@@ -218,7 +218,8 @@ function storeHealth(store) {
     download_file: tr("Downloads"), check_updates: tr("Updates") };
   const problems = { signin: tr("Sign in again, then retry."), blocked: tr("The store blocked its automated browser."),
     network: tr("The store could not be reached."), layout: tr("The store page could not be read."),
-    empty: tr("The store returned no items, so the previous library was kept."), partial: tr("Some products couldn't be read or downloaded.") };
+    empty: tr("The store returned no items, so the previous library was kept."), partial: tr("Some products couldn't be read or downloaded."),
+    closed: tr("Its window was closed before Hoard finished.") };
   const health = (DATA.store_health || {})[store] || {};
   return { health: storeReadNote(DATA.stores[store], health), problems: Object.entries(health.operations || {})
     .filter(([, info]) => info.problem && problems[info.problem]).map(([operation, info]) => {

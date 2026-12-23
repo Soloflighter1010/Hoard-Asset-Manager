@@ -130,9 +130,12 @@ Stores change their websites, and a reader can stop working until Hoard is updat
 
 ### Payhip keeps showing a bot check
 
-Complete it in the window Payhip opens in, and Hoard carries on (it waits up to 3 minutes). If Payhip still won't
-let Hoard in, save each shop's library page from your usual browser and import them all instead. See
-[Stores](Stores#payhip).
+Complete it in the window Payhip opens in, and Hoard carries on (it waits up to 3 minutes). If the check won't let
+you through there, or you closed its window, choose **Sign in** on Payhip's row in **Stores**: that window is your
+browser's own, which nothing drives, so pass the check there (and sign in if it asks), then close the window, and
+Hoard reads Payhip straight away. If the check still won't let you through, choose a browser you use (Microsoft Edge,
+Chrome...) in **Settings** under **Browser for store sign-ins**, and sign in again. Or save each shop's library page
+from your usual browser and import them all instead. See [Stores](Stores#payhip).
 
 [![Video: how to fix it (under a minute)](https://hoard.furryup.link/videos/hoard-help-payhip-check-en-landscape.jpg)](https://hoard.furryup.link/videos/hoard-help-payhip-check-en-landscape.mp4)
 
