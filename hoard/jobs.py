@@ -19,7 +19,7 @@ from .safety import store_link
 from . import kept_pages
 from .tags import tag_key
 from .setup import browser_problem, install_browser, install_reason, own_browser_installed, stop_install
-from .common import Cancelled, NotLoggedIn, Progress, capture_log, set_lane, stoppable
+from .common import Cancelled, NotLoggedIn, Progress, capture_log, pause, set_lane, stoppable
 from . import diagnostics
 from .config import feature_on, payhip_shops
 from .library import DOWNLOADABLE, FETCHERS, IMPORTABLE, PAYHIP_NO_SHOPS, PAYHIP_SIGNED_IN_NO_SHOPS, Library, STORES, cache_images, open_sign_in_pages, payhip_unread_note, sign_in_urls, unreachable_message
@@ -1834,13 +1834,14 @@ class Jobs:
 
     def _links(self, stores: list[str], what: dict) -> None:
         """Issue #387: products added to a wishlist by their links, whose pages the store refused to Hoard's plain
-        request (Payhip's are behind Cloudflare): each read in Hoard's own browser for the store, as reading the store
-        does (a check in its window waits for you to complete it), then added as Add products by link adds one."""
+        request (Payhip's are behind Cloudflare, and Gumroad's can be): each read in Hoard's own browser for the store,
+        as reading the store does (a check in its window waits for you to complete it), then added as Add products by
+        link adds one."""
         from .sets import SetStore
         from .wishlists import LinkError, from_product_page
         store = (stores or ["payhip"])[0]
         label = STORES[store]["label"]
-        sid, links = str(what.get("set") or ""), [str(x)[:2000] for x in (what.get("links") or [])[:30]]
+        sid, links = str(what.get("set") or ""), [str(x)[:2000] for x in (what.get("links") or [])[:200]]
         fill = str(what.get("fill") or "")   # (a Local product's folder: Fill in from its page, issue #416)
         target = next((x for x in SetStore().load()["sets"] if x.get("id") == sid), {})
         part = "local" if fill else "wishlists" if target.get("kind") == "wishlist" else "sets"
@@ -1851,13 +1852,19 @@ class Jobs:
         got, failed = [], []
         self._set(task="links", store=store, message=f"Reading {label}'s pages in Hoard's browser")
         with _playwright()() as p:
-            ctx = launch(p, self.cfg, not (store == "payhip" and self.cfg["payhip"].get("headed", True)), store)
+            from .wishlists import BROWSER_READ   # (in a window you can see, so a check in it can be completed)
+            ctx = launch(p, self.cfg, not (store in BROWSER_READ and self.cfg.get(store, {}).get("headed", True)), store)
             try:
                 page = ctx.new_page()
                 said = lambda m: self._set(message=f"{label}: {m}")   # noqa: E731
                 for n, link in enumerate(links, 1):
                     if self._forced or self.stop.is_set():
                         break
+                    if n > 1:   # (one page after another at the store's pace, as a person opens them)
+                        try:
+                            pause(float(self.cfg.get("request_delay", 1.0) or 0))
+                        except Cancelled:   # (Stop meanwhile: the pages read before it are still added)
+                            break
                     said(f"page {n} of {len(links)}")
                     try:
                         got.append(from_product_page(link, lambda url, hosts: browser_page(page, url, hosts, wait, said)))

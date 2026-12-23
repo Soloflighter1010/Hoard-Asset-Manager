@@ -418,6 +418,10 @@ class BringInFromBBLM(IsolatedTestCase):
         self.assertEqual((status, done.get("browser")), (200, True))
         task, stores = srv.jobs.start.call_args.args
         self.assertEqual((task, stores, srv.jobs.start.call_args.kwargs["local"]["fill"]), ("links", ["payhip"], folder))
+        local.edit(self.cfg, self.root, local.by_folder(self.root, folder)[0], link="https://kitsu.gumroad.com/l/FoxHat")
+        with mock.patch.object(server.wishlists, "from_product_page", side_effect=refused):   # (Gumroad's: its own task)
+            __import__("hoard.api.local", fromlist=["_edit"])._edit(srv, "/api/local/from-page", local.by_folder(self.root, folder), {"folder": folder})
+        self.assertEqual(srv.jobs.start.call_args.args, ("links", ["gumroad"]))
         job = jobs.Jobs.__new__(jobs.Jobs)   # (the task, once its page is read in Hoard's browser)
         job.cfg, job.on_download_done = self.cfg, lambda: None
         with mock.patch.object(jobs.Jobs, "_set") as said:

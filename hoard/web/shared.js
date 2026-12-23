@@ -1069,7 +1069,8 @@ function openSelMenu(groups, from, at) {
   el.className = "selmenu"; el.setAttribute("role", "menu");
   const items = [];
   HoardUI.lists.show(el, "selmenu", groups.map(g => ({ head: groups.length > 1 && g.name ? tr(g.name) : "",   // (ui/SelMenu.svelte)
-    items: g.items.map(it => { items.push(it); return { i: items.length - 1, danger: !!it.danger, raw: !!it.raw, label: it.raw ? it.label : tr(it.label) }; }) })), tr);
+    items: g.items.map(it => { items.push(it); return { i: items.length - 1, danger: !!it.danger, raw: !!it.raw, label: it.raw ? it.label : tr(it.label),
+                                                        hint: it.hint ? tr(it.hint) : "" }; }) })), tr);
   document.body.appendChild(el);
   selMenu = { el, from, since: performance.now(), free: items.every(it => it.free) };   // (free: about no selection)
   const r = from ? from.getBoundingClientRect() : { left: at.x, right: at.x, top: at.y, bottom: at.y };
@@ -1330,6 +1331,8 @@ function closeBarMenu(refocus = false) {
 // Open the top bar's menu (focusing its first item when it was opened with the keyboard).
 function openBarMenu(first = false) {
   const m = $("#barMenu");
+  // Quit Hoard, in Hoard's own window when closing it keeps Hoard running in the background (asked for by its users)
+  $("#menuQuit").hidden = !(DATA && DATA.can_quit && (SETTINGS ? SETTINGS.close_to_taskbar : DATA.close_to_taskbar) !== false);
   m.hidden = false;
   $("#menuBtn").setAttribute("aria-expanded", "true");
   $(".bar").classList.add("menu-up");   // (above an open panel and its shade, which the menu drops over)
@@ -1417,6 +1420,8 @@ async function bulkTag(mode) {   // a tag to add to, or take off, what's selecte
 }
 const TAG_ACTIONS = { name: "Tags", items: [{ label: "Add a tag...", run: () => bulkTag("add") },
                                             { label: "Remove a tag...", run: () => bulkTag("remove") }] };
+// What Delete downloaded files does, under its name in the menu.
+const DELETE_HINT = "Only the files Hoard downloaded, from your disk. It asks first.";
 // Mark as 18+, or It isn't for adults, for the products chosen, on both pages (issues #311 and #338): your word, which
 // wins over what their store and tags say, as it does in a product's details. Each is offered when it would change
 // one of them: both, when some are for adults and some aren't.
@@ -1424,8 +1429,10 @@ function ADULT_ACTIONS() {
   if (!featureOn("adult")) return [];   // (Products for adults turned off: none are shown, and none are marked)
   const chosen = sel.kind === "items" ? chosenItems().filter(a => a.tag_key) : [];
   const some = chosen.some(a => a.adult), every = chosen.length > 0 && chosen.every(a => a.adult);
-  return [...(every ? [] : [{ label: "Mark as 18+", run: list => markAdult(list, "adult") }]),
-          ...(some ? [{ label: "It isn't for adults", run: list => markAdult(list, "not_adult") }] : [])];
+  return [...(every ? [] : [{ label: "Mark as 18+", hint: "For adults: its picture is blurred.",
+                               run: list => markAdult(list, "adult") }]),
+          ...(some ? [{ label: "It isn't for adults", hint: "Your word wins over its store's, its tags' and its name's.",
+                        run: list => markAdult(list, "not_adult") }] : [])];
 }
 // Keep your word for these products: for adults ("adult") or not ("not_adult").
 async function markAdult(list, kind) {
@@ -6695,18 +6702,41 @@ async function addByLinks(s, given = "") {
   const res = await askForm({ icon: "link", title: tr("Add products by link"), ok: tr("Add them"),
     detail: tr("Paste links to products on Booth, Gumroad, Payhip or itch.io, one per line. Hoard reads each product's public page for its name, creator, price and picture."),
     blocks: [{ type: "field", id: "addLinks", label: tr("Links"), rows: 6, value: given, placeholder: "https://booth.pm/en/items/..." }] });
-  const links = res.ok ? res.fields.addLinks.split(/\s+/).map(x => x.trim()).filter(Boolean) : [];
+  const links = res.ok ? [...new Set(res.fields.addLinks.split(/\s+/).map(x => x.trim()).filter(Boolean))].slice(0, LINKS_MOST) : [];
   if (!links.length) return;
-  toast(tr(links.length === 1 ? "Reading the product's page..." : "Reading the {0} products' pages...", links.length));
-  const done = await changeSets({ action: "add-links", id: s.id, links: links.slice(0, 30) });
-  if (!done) return;
-  const added = (done.links || []).filter(x => x.added), failed = (done.links || []).filter(x => x.error);
-  const later = (done.links || []).filter(x => x.browser);   // (refused to a plain request: read in Hoard's browser, #387)
-  toast([added.length ? tr(added.length === 1 ? "Added {0}." : "Added {0} products.", added.length === 1 ? added[0].added : added.length) : "",
-         later.length ? tr(later.length === 1 ? "Its store refused Hoard's request, so its page is being read in Hoard's browser (see Tasks). It'll be added once that's done."
-                                              : "Their store refused Hoard's request, so {0} pages are being read in Hoard's browser (see Tasks). They'll be added once that's done.", later.length) : "",
-         failed.length ? tr("Not added: {0}", failed.map(x => `${x.link} (${tr(x.error)})`).join("; ")) : ""].filter(Boolean).join(" "));
+  // A few at a time, each store's at its pace, in a card that says how far it's got, with Stop (beta testers: a long
+  // list said nothing while it was read, and only its first 30 were); the pages a store refused to Hoard's plain
+  // request are read in Hoard's browser at the end, together (#387).
+  let stopped = false;
+  const card = HoardUI.progress.start({ title: tr("Adding products by link"), tr, stop: () => { stopped = true; } });
+  const added = [], failed = [], refused = [];
+  let read = 0;
+  for (; read < links.length && !stopped; read += LINKS_A_TURN) {
+    card.stage(tr("Reading the products' pages, at each store's own pace..."), read, links.length);
+    const r = await apiPost("/api/sets", { action: "add-links", id: s.id, links: links.slice(read, read + LINKS_A_TURN), later: true });
+    if (!r.ok) {   // (the wishlist gone meanwhile, say: none of the rest is added either)
+      failed.push(...links.slice(read).map(link => ({ link, error: r.data.error || "That set couldn't be changed." })));
+      break;
+    }
+    for (const x of r.data.links || []) (x.added ? added : x.refused ? refused : failed).push(x);
+  }
+  read = Math.min(read, links.length);
+  let later = [];
+  if (refused.length && !stopped) {
+    const r = await apiPost("/api/sets", { action: "read-in-browser", id: s.id, links: refused.map(x => x.link) });
+    later = r.ok ? (r.data.links || []).filter(x => x.browser) : [];
+    failed.push(...(r.ok ? (r.data.links || []).filter(x => x.error) : refused.map(x => ({ link: x.link, error: r.data.error || "That set couldn't be changed." }))));
+  }
+  if (added.length) await T.reload().catch(() => {});   // (the wishlist, with them in it)
+  card.finish({
+    said: [added.length ? tr(added.length === 1 ? "Added {0}." : "Added {0} products.", added.length === 1 ? added[0].added : added.length) : tr("Nothing was added yet."),
+           later.length ? tr(later.length === 1 ? "Its store refused Hoard's request, so its page is being read in Hoard's browser (see Tasks). It'll be added once that's done."
+                                                : "Their store refused Hoard's request, so {0} pages are being read in Hoard's browser (see Tasks). They'll be added once that's done.", later.length) : "",
+           stopped && (read < links.length || refused.length) ? tr(links.length - read + refused.length === 1 ? "Stopped: 1 link wasn't read." : "Stopped: {0} links weren't read.", links.length - read + refused.length) : ""].filter(Boolean).join(" "),
+    more: failed.map(x => tr("Not added: {0}", `${x.link} (${tr(x.error)})`)),
+    how: failed.length ? (added.length || later.length ? "warn" : "error") : "ok" });
 }
+const LINKS_A_TURN = 5, LINKS_MOST = 400;   // Add products by link: links read each request, and pasted at most
 /* hoard:// links (issue #396): what a link asked Hoard to open, given once by /api/link when /api/status says one is
    waiting (hoard/links.py has checked it). It only opens what you'd open yourself, with the link's part already in it:
    nothing is added until you say so here. One at a time: a link that comes while another is open is let go. */

@@ -249,6 +249,8 @@ body.less-motion .brand.has-update svg, body.less-motion .brand .boxes { animati
 .mixtext b { overflow-wrap: anywhere; }
 .mixtext .muted { font-size: 12.5px; }
 .mixlist label.check, .mixbody > label.check { display: flex; align-items: center; gap: 6px; font-size: 13.5px; }
+/* the slot machine takes the room a large window has (the list stays a question's width) */
+dialog.hd.mixdlg:has(.sm-cab) { width: min(max(720px, 62vw), 1280px, calc(var(--vw, 100vw) - 32px)); }
 .chip { font-weight: 700; font-size: 14px; padding: 2px 0; border: 0; background: none; color: var(--bone); border-radius: 6px; }
 .chip[data-tag]::before { content: "#"; color: var(--dust); margin-right: 1px; }
 .chip .n { color: var(--dust); margin-left: 4px; font-weight: 500; font-size: 12px; font-variant-numeric: tabular-nums; }
@@ -517,6 +519,8 @@ body.selecting .toast { bottom: 96px; }
 .selmenu button:hover, .selmenu button:focus-visible { background: var(--stone); outline: none; }
 .selmenu button.danger { color: var(--warn); }
 .selmenu .selmenu-h { margin: 6px 12px 2px; font: 700 12px var(--body); color: var(--dust); }
+.selmenu .selmenu-l { display: block; }
+.selmenu .selmenu-hint { display: block; margin-top: 2px; font: 400 12px/1.35 var(--body); color: var(--dust); white-space: normal; }
 .selmenu hr { border: 0; border-top: 1px solid var(--seam); margin: 6px 4px; }
 /* a tile's tick box: on hover (where there's a pointer to hover with), while choosing, and on the ones chosen */
 @media (hover: hover) { .slot:hover .tick, .slot:focus-visible .tick { display: grid; place-items: center; } }
