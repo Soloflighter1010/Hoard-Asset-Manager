@@ -1879,6 +1879,16 @@ class PayhipBotCheck(IsolatedTestCase):
             self.assertEqual((said.exception.code, said.exception.ray), ("1010", "8f1a2b3c4d5e6f71"))
             self.assertIn("(Cloudflare error 1010, Ray ID 8f1a2b3c4d5e6f71)", jobs.blocked_message("payhip", "Payhip", said.exception))
 
+            # a check that ends on the block page (Cloudflare reloads it to that): not let in, rather than read as
+            # the shop's page (it came out empty, and that shop's products left the list)
+            served["html"] = self.CHALLENGE.replace("</body>", "<script>setTimeout(() => location.reload(), 1200)</script></body>")
+            page.route("https://payhip.com/**", lambda route: route.fulfill(status=403, content_type="text/html", body=served["html"]))
+            page.once("load", lambda: served.update(html=self.BLOCKED))
+            started = time.monotonic()
+            with self.assertRaises(browser.StoreBlocked):
+                browser.goto_past_check(page, "https://payhip.com/Shop/b-account", 60)
+            self.assertLess(time.monotonic() - started, 20)
+
             served["html"] = self.CHALLENGE   # a check you can pass: still one, and waited for
             with self.assertRaises(browser.Blocked) as said:
                 browser.goto(page, "https://payhip.com/Shop/b-account")

@@ -1399,6 +1399,15 @@ def blocked_by(host: str, found: dict) -> StoreBlocked:
     return StoreBlocked(f"{host} blocked the browser ({said})", code=found.get("code") or "", ray=found.get("ray") or "")
 
 
+def refuse_if_blocked(page, url: str) -> None:
+    """Raise StoreBlocked when the page is Cloudflare's block page (cloudflare_block): a check that ended on it didn't let
+    the browser in, and its page isn't the store's (read as one, a Payhip shop came out empty, and its products left
+    the list)."""
+    found = cloudflare_block(page)
+    if found is not None:
+        raise blocked_by(urlparse(url).hostname or "the store", found)
+
+
 def still_checking(page) -> bool:
     """Is the page still a bot check (a challenge, or a check page's title)? Cloudflare's block page isn't one: there's
     nothing on it to pass (cloudflare_block)."""
@@ -1426,6 +1435,7 @@ def goto_past_check(page, url: str, wait_s: float, progress=lambda m: None):
         while time.time() < deadline:
             page.wait_for_timeout(1500)
             if not still_checking(page):
+                refuse_if_blocked(page, url)   # (the check ended on Cloudflare's block page: not let in)
                 if urlparse(page.url).path.rstrip("/") != urlparse(url).path.rstrip("/"):
                     return goto(page, url)   # the check sent you elsewhere afterwards: go back to the page wanted
                 return None
@@ -1461,6 +1471,7 @@ def browser_page(page, url: str, hosts: tuple, wait_s: float, progress=lambda m:
         return None
     goto_past_check(page, url, wait_s, progress)
     settle(page, 500)
+    refuse_if_blocked(page, url)
     if still_checking(page):
         raise Blocked("the store's check wasn't completed")
     end = urlparse(page.url)
