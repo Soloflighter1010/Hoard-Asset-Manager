@@ -6,6 +6,7 @@
   "use strict";
   const STATS = "https://hoard-stats.furryup.link/v1/stats";
   const SVG = "http://www.w3.org/2000/svg";
+  // An element on the page, by its id.
   const $ = id => document.getElementById(id);
   const num = new Intl.NumberFormat("en");
   const short = new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 });
@@ -26,15 +27,20 @@
              latest: { ...v, day: latest.day } };
   }
 
+  // A new element (an SVG one for an SVG tag), with its attributes and text.
   function el(tag, attrs, text) {
     const e = tag.startsWith("svg:") ? document.createElementNS(SVG, tag.slice(4)) : document.createElement(tag);
     for (const [k, v] of Object.entries(attrs || {})) e.setAttribute(k, v);
     if (text !== undefined) e.textContent = text;
     return e;
   }
+  // A count from the snapshot as a whole number, 0 for anything that isn't one.
   const count = v => Number.isFinite(v) && v >= 0 ? Math.round(v) : 0;
+  // A day (2026-12-23) as people read it: Dec 23, 2026.
   const dayName = d => { const [y, m, dd] = d.split("-").map(Number); return `${MONTHS[m - 1]} ${dd}, ${y}`; };
+  // A month (2026-12) as people read it: Dec 2026.
   const monthName = m => { const [y, mm] = m.split("-").map(Number); return mm ? `${MONTHS[mm - 1]} ${y}` : m; };
+  // A version as the page shows it: 6.0.0-beta.3 as 6.0.0 β3.
   const version = v => v.replace(/-beta\.(\d+)$/, " β$1");
 
   // A tooltip that follows the pointer within a chart
@@ -76,7 +82,9 @@
     const W = Math.max(320, box.clientWidth), H = 280, L = 56, R = 16, T = 16, B = 34;
     const vals = days.map(d => count(d[key])), yt = ticks(Math.max(...vals));
     const top = yt[yt.length - 1];
+    // Where a day's point goes across the chart.
     const x = i => L + (days.length === 1 ? (W - L - R) / 2 : i * (W - L - R) / (days.length - 1));
+    // Where a count goes up the chart.
     const y = v => T + (H - T - B) * (1 - v / top);
     const svg = el("svg:svg", { viewBox: `0 0 ${W} ${H}`, width: W, height: H, role: "img",
       "aria-label": `${label} counted each day, ${dayName(days[0].day)} to ${dayName(days[days.length - 1].day)}` });
@@ -160,6 +168,7 @@
     const W = Math.max(280, box.clientWidth), H = 220, L = 40, R = 8, T = 12, B = 34;
     const yt = ticks(Math.max(...rows.map(r => r[1])));
     const top = yt[yt.length - 1], band = (W - L - R) / rows.length, bw = Math.max(6, Math.min(40, band - 6));
+    // Where a count's bar top goes up the chart.
     const y = v => T + (H - T - B) * (1 - v / top);
     const svg = el("svg:svg", { viewBox: `0 0 ${W} ${H}`, width: W, height: H, role: "img",
       "aria-label": "Hoards by the month they were installed: " + rows.map(([m, v]) => `${monthName(m)} ${v}`).join(", ") });
@@ -191,10 +200,12 @@
     box.append(svg);
   }
 
+  // A snapshot's tally ([[name, count], ...]) as checked pairs, each count a whole number; anything else gives none.
   function pairs(obj) {
     return Array.isArray(obj) ? obj.filter(p => Array.isArray(p) && typeof p[0] === "string").map(([k, v]) => [k, count(v)]) : [];
   }
 
+  // Draw the charts and lists from the numbers shown (all Hoards, or verified ones only).
   function draw() {
     if (!data) return;
     drawTrend();
@@ -215,6 +226,7 @@
     drawRows("releasesChart", releases.map(r => [version(r.version), count(r.downloads)]), "downloads");
   }
 
+  // Fill in the tiles and the update line from the numbers shown.
   function tiles() {
     const { latest, days } = shown();
     const hoards = count(latest.hoards), assets = count(latest.assets);
@@ -250,6 +262,7 @@
   // Verified Hoards only: every number from verified Hoards alone, and GitHub's downloads (which aren't Hoards)
   // out of view; remembered in this browser, where it can be
   const only = $("verifiedOnly"), ONLY = "hoard-stats-verified-only";
+  // Show all Hoards' numbers, or verified ones only, and remember which.
   const showOnly = on => {
     only.checked = state.verified = on;
     document.querySelector("main").classList.toggle("verified-only", on);
