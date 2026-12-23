@@ -5504,10 +5504,11 @@ async function loadSets() {
 const phModel = (name, by) => ({ h: hue(by || name), t: initials(name) });
 // A tile's letters, as markup (Projects' report tiles, and a set's picture that isn't there any more).
 const setPlaceholder = (name, by) => { const p = phModel(name, by); return `<span class="ph" style="--h:${p.h}" translate="no"><b>${esc(p.t)}</b></span>`; };
-function setArtModel(s) {   // the picture you chose for it, else up to four of its products' pictures (ui/SetArt.svelte)
-  if (s.cover) return { src: keyed(s.cover) };
+function setArtModel(s) {   // the picture you chose for it, else up to four of its products' pictures (ui/SetArt.svelte),
+  const ph = phModel(s.name);  // with its letters, which show while they load (and are its picture without one)
+  if (s.cover) return { src: keyed(s.cover), ph };
   const pics = s.items.filter(i => i.pic).slice(0, 4);
-  return pics.length ? { pics: pics.map(i => keyed(i.pic)) } : { ph: phModel(s.name) };
+  return pics.length ? { pics: pics.map(i => keyed(i.pic)), ph } : { ph };
 }
 // Wishlists (issue #158): sets of the kind "wishlist", most read from a store's own list, each product with its price
 const isWish = s => s.kind === "wishlist";
@@ -6006,7 +6007,7 @@ function setItemModel(s, i) {
     : i.owned && i.lib ? `/#store=Sets&set=${encodeURIComponent(s.id)}&open=${encodeURIComponent(i.lib)}` : buy;
   const tags = setTags({ store_tags: i.tags }), price = !i.owned && !i.local ? priceModel(i) : null;
   return { cls: `slot ext${buy ? " wanted" : ""}${i.placeholder ? " planned" : ""}${i.adult ? " adult" : ""}`,
-    art: i.pic ? { src: keyed(i.pic) } : { ph: phModel(i.name, i.creator) }, notch: i.placeholder ? null : notchModel(i.store || "local", []),
+    art: { ...(i.pic ? { src: keyed(i.pic) } : {}), ph: phModel(i.name, i.creator) },   // (its letters while it loads) notch: i.placeholder ? null : notchModel(i.store || "local", []),
     adult: !!i.adult, name: i.name, by: i.creator ? tr("by {0}", i.creator) + " · " : "", store, tags: tags && tags.length ? tags : null,
     href: !href ? "" : href === buy ? safeUrl(buy) : safeUrl(new URL(href, location.href).href), buy: !!buy && href === buy,
     placeholder: i.placeholder ? { key: i.key, options: s.items.filter(x => !x.placeholder).map(x => ({ key: x.key, name: x.name })) } : null,
