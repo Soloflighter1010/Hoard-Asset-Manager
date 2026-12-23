@@ -8,7 +8,8 @@ const ext = globalThis.browser || globalThis.chrome;
 const t = (key, ...subs) => (ext && ext.i18n && ext.i18n.getMessage(key, subs.map(String))) || key;
 // An element of the page, by its id.
 const $ = id => document.getElementById(id);
-// (each store's name: STORE_NAMES, from manifest-rules.js)
+// The rules' checks and each store's name (manifest-rules.js), and the zip reader (zip.js): HoardManifest's
+const { checkManifest, STORE_NAMES, zipNamesOf } = HoardManifest;
 // What the rules say, in your language where it's a fixed sentence (the rest stay as Hoard says them, in English)
 const PROBLEMS = {
   "Its ID: lower case letters, digits and -, in parts joined by dots, such as your-name.asset-name.": "pId",

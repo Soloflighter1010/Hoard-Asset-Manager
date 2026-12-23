@@ -31,6 +31,7 @@ on:
             "hoard/changelog.py", "hoard/versions.py",   # (the changelog page's renderer and its beta rule)
             "wiki/**", "scripts/build_site_docs.py", "scripts/site_chrome.py",   # (the docs, and every page's bar)
             "scripts/build_press_kit.py",   # (the press kit's download)
+            "scripts/example_product.py", "examples/**",   # (the asset manifest's example product, a download)
             "scripts/build_vcc_page.py", "Packages/soloflighter.hoard/package.json",   # (the listing's page)
             "scripts/version_assets.py",    # (each page's links to the stylesheets and scripts, with their version)
             "hoard/**", "scripts/build_site_demo.py", "requirements.txt",   # (Try Hoard: the app's pages, issue #394)
@@ -206,6 +207,13 @@ jobs:
         run: |
           python scripts/build_site_demo.py "${{ env.listPublishDirectory }}/demo"
           test -s "${{ env.listPublishDirectory }}/demo/index.html" && test -s "${{ env.listPublishDirectory }}/demo/downloads.html"
+
+      # The asset manifest's example product (manifest.html's download; Try Hoard has it in Local too): its package made
+      # by Hoard's own package maker, beside its picture, README and manifest, checked as Hoard checks one.
+      - name: Build the example product
+        run: |
+          python3 scripts/example_product.py "${{ env.listPublishDirectory }}/examples"
+          test -s "${{ env.listPublishDirectory }}/examples/hoard-mascot-sticker.zip"
 
       # The press kit's download (press.html): the logos, the screenshots and the page's words, zipped.
       - name: Build the press kit

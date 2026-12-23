@@ -5,7 +5,10 @@ sell. Hoard reads it when you add the asset to **Local**, and any other tool can
 creator's own description of their asset: nothing in it comes from a store, a buyer or an account.
 
 - Its shape: [schemas/asset-manifest-v1.schema.json](schemas/asset-manifest-v1.schema.json) (JSON Schema 2020-12).
-- Make one: [hoard.furryup.link/manifest.html](https://hoard.furryup.link/manifest.html), in your browser.
+- Make one: [hoard.furryup.link/manifest.html](https://hoard.furryup.link/manifest.html), in your browser, and try it in
+  Hoard's demo before you ship it.
+- See one: Hoard's example product, [examples/hoard-mascot-sticker](../examples/hoard-mascot-sticker) (its zip is on the
+  maker's page, made by `scripts/example_product.py`).
 - Check one: `hoard-server manifest <file, folder or zip>` (from source, `python -m hoard manifest ...`).
 - Hoard's reader: [hoard/asset_manifest.py](../hoard/asset_manifest.py).
 
@@ -48,7 +51,7 @@ creator's own description of their asset: nothing in it comes from a store, a bu
 | `version` | yes | This version: letters, digits, `.`, `+` and `-`, starting and ending with a letter or digit (`2.4.0`, `1.0-beta.2`). At most 40 characters. |
 | `category` | no | What it is: one of `Avatar`, `Clothing`, `Accessory`, `Hair`, `Texture`, `Shader`, `Gimmick`, `Script`, `Tool`, `Animation`, `World`, `Other`. |
 | `compatible_avatars` | no | The avatars it fits, by name: at most 50, each at most 100 characters. |
-| `store_links` | no | Its public product pages, by store: `booth`, `gumroad`, `payhip`, `itch`. Each an `https` address of a product's own page on that store (or of its creator's shop). No other store is named. |
+| `store_links` | no | Its public product pages, by store: `booth`, `gumroad`, `payhip`, `itch`, `jinxxy`. Each an `https` address of a product's own page on that store (or of its creator's shop). No other store is named. Hoard keeps them as links to open and never reads them by itself; a Jinxxy page not even when asked (Hoard no longer reaches Jinxxy). |
 | `dependencies` | no | What it needs that it doesn't include (a shader, a tool, another asset), by name: at most 30, each at most 200 characters. |
 | `thumbnail` | no | A PNG, JPEG, WebP or GIF picture of it, by its path in the asset. |
 | `files` | yes | The files it ships, by their paths in the asset: 1 to 500. |
@@ -128,13 +131,31 @@ One you save for a Local product makes it Hoard ready, as one it was added with 
 library folder takes the one you saved with it.
 The maker is `ui/ManifestMaker.svelte`; `hoard/api/manifest.py` reads, checks and saves.
 
+## The website's maker, and trying it in the demo
+
+[The maker](https://hoard.furryup.link/manifest.html) goes in four steps. **Your files**: the folder or zip you sell
+(read by name in your browser: its file list, its picture, a version in its file names, and the manifest already in
+it, if there is one), or a manifest you have, to check or change; or **Start from the example**, Hoard's example
+product's. **About it**: its name, creator, ID, version and the rest. **Check and save**: Hoard's own checks
+(`site/manifest-rules.js`), with a file it lists that isn't in what you chose said too, and where to put the file.
+**Try it in Hoard**: Hoard's demo opens with your product in **Local**, shown as a buyer's Hoard shows it from your
+manifest: its name, creator and picture, Hoard ready, version, and its store page kept as a link. What the maker made
+(the manifest, the names of the files beside it, and its picture) is handed to the demo in the browser's own storage,
+read once and taken away; nothing is sent anywhere, and it's gone when you leave the demo.
+
+In the demo, **Add your own** in Local does the same with a folder, a zip or an `asset-manifest.json` you choose or
+drop (read in your browser by `site/manifest-zip.js`, as Hoard reads a zip: its top, or its one top folder). One whose
+manifest doesn't check out says why, and can be seen as Hoard adds it without one. Local starts with the example
+product in it.
+
 ## The browser extension
 
 For a creator on their own product page: `extension/` (Chrome and Firefox, in English, Japanese and Korean) reads the
 page you click its button on (the store, the product's name, your name, its public page, a version it mentions) and
 opens a guide: your files (a folder or a zip, read by name in your browser), what it is, then Hoard's own checks
-(`site/manifest-rules.js`, shared with the website's maker) and saving the file. It may only read the tab you click
-on, then, and sends nothing anywhere. `extension/README.md` says how to build and try it.
+(`site/manifest-rules.js` and `site/manifest-zip.js`, shared with the website's maker and the demo) and saving the
+file. It may only read the tab you click on, then, and sends nothing anywhere. `extension/README.md` says how to build
+and try it.
 
 ## The manifests Hoard writes beside your downloads
 
