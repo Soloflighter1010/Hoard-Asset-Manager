@@ -22,7 +22,7 @@ export const PARTS = [
     rows: ['part-look', 'set-access'] },
   { id: 'card-features', title: 'Features', features: true,
     about: "Turn off the parts of Hoard you don't use to keep them out of your way. Nothing in them is deleted, and when you turn them on again they're just as you left them." },
-  { id: 'card-hoard', title: 'Hoard itself', about: "Closing Hoard, updates, backups, and bringing in another tool's library.",
+  { id: 'card-hoard', title: 'Hoard itself', about: "Closing Hoard, updates, anonymous counts, backups, and bringing in another tool's library.",
     rows: ['set-closing', 'part-updates', 'part-counts', 'part-backup', 'set-import'] },
   { id: 'card-help', title: 'Help', about: "Help when something isn't working, supporting Hoard, and the people it thanks.",
     rows: ['part-help', 'part-tip', 'part-thanks'] },
