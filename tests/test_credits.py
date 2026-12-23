@@ -55,11 +55,16 @@ class Acknowledgements(IsolatedTestCase):
         shell/package.json pins, and the Python packages promo/requirements.txt pins (what makes the videos, their
         thumbnails and the posters) are credited too: by "crate", "shell_npm" and "pypi"."""
         import json
-        import tomllib
-        cargo = tomllib.loads((REPO / "shell" / "Cargo.toml").read_text("utf-8"))
-        crates = set(cargo.get("dependencies", {})) | set(cargo.get("build-dependencies", {}))
-        for target in cargo.get("target", {}).values():
-            crates |= set(target.get("dependencies", {}))
+        # each crate named in Cargo.toml's [dependencies], [build-dependencies] and [target.'cfg(...)'.dependencies]
+        # (read line by line: tomllib is Python 3.11's, and Hoard's tests run on 3.10)
+        crates, section = set(), ""
+        for line in (REPO / "shell" / "Cargo.toml").read_text("utf-8").splitlines():
+            line = line.split("#", 1)[0].strip()
+            if line.startswith("["):
+                section = line
+            elif section.endswith("dependencies]") and (m := re.match(r"([A-Za-z0-9_-]+)\s*=", line)):
+                crates.add(m.group(1))
+        self.assertIn("tauri", crates)
         self.assertEqual(crates, {i["crate"] for i in credits.items() if i.get("crate")})
         shell = json.loads((REPO / "shell" / "package.json").read_text("utf-8"))
         self.assertEqual(set(shell.get("dependencies", {})) | set(shell.get("devDependencies", {})),
