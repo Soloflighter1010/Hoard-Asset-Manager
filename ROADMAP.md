@@ -147,6 +147,27 @@ currency conversion and the others above) was done in PR #365.
 - [x] [#450](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/450) — Hidden: Bring in all 18+ products.
 - [x] [#451](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/451) — A converted price is easy to see.
 
+## 6.0 beta 3 notes
+
+From beta testers and the maintainer, after 6.0 beta 3.
+
+- [x] Payhip's Cloudflare check kept Hoard out again: Hoard says so, and what to do (sign in in a window nothing drives, your own browser, saved pages) (PR [#629](https://github.com/Soloflighter1010/Hoard-Asset-Manager/pull/629)).
+- [ ] Importing a long list of links to a wishlist met Cloudflare's check, on Gumroad most: links are read a few at a time at each store's pace, and the refused pages are read in Hoard's browser for that store (PR [#630](https://github.com/Soloflighter1010/Hoard-Asset-Manager/pull/630)).
+- [ ] Importing links said nothing while it worked: a card says how far it's got, with Stop (PR [#630](https://github.com/Soloflighter1010/Hoard-Asset-Manager/pull/630)).
+- [ ] The More menu's options, Remove most, were confusing: each says what it does, and Remove is Remove from library and asks first (PR [#630](https://github.com/Soloflighter1010/Hoard-Asset-Manager/pull/630)).
+- [ ] The slot machine was too small on large displays (PR [#630](https://github.com/Soloflighter1010/Hoard-Asset-Manager/pull/630)).
+- [ ] The slot machine with the dyslexic font (PR [#630](https://github.com/Soloflighter1010/Hoard-Asset-Manager/pull/630)).
+- [ ] Quit Hoard in the Menu when Hoard closes to the taskbar (PR [#630](https://github.com/Soloflighter1010/Hoard-Asset-Manager/pull/630)).
+- [ ] Jinxxy links in wishlists: kept as links (Hoard doesn't contact Jinxxy), for you to fill in (branch `claude/wishlist-bookmarks`, after PR [#630](https://github.com/Soloflighter1010/Hoard-Asset-Manager/pull/630)).
+- [ ] 18+ on a wishlist's products (branch `claude/wishlist-bookmarks`, after PR [#630](https://github.com/Soloflighter1010/Hoard-Asset-Manager/pull/630)).
+- [ ] Theme builder links are too long: short links on Hoard's share server (PR [#631](https://github.com/Soloflighter1010/Hoard-Asset-Manager/pull/631)).
+- [x] Export the mascot as GIFs for social sites (PR [#632](https://github.com/Soloflighter1010/Hoard-Asset-Manager/pull/632)).
+- [ ] New animations and actions for the mascot (PR [#633](https://github.com/Soloflighter1010/Hoard-Asset-Manager/pull/633)).
+- [ ] [#634](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/634): the mascot as the teacher in onboarding and the tour.
+- [ ] [#635](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/635): an expanded look for the mascot.
+- [ ] [#636](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/636): a name for the mascot.
+- [ ] [#637](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/637): the mascot in Hoard's promo materials.
+
 ## Hoard 6
 
 - [ ] [#442](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/442) — Hoard 6.0 comes out with VRChat's move to Unity 6.

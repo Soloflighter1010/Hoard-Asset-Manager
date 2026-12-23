@@ -61,7 +61,7 @@
       <p class="lede">How Hoard works with your store, and how it keeps your customers and your platform safe. Hoard is a free, open-source desktop app that VRChat creators use to keep their purchased avatars,
       outfits and tools in one library on their own computer. This brief explains exactly what it does on your
       store, what it never does, and how it protects accounts and your servers.</p>
-    <p class="meta">Current as of November 2026 (Hoard 5.2) · Source: <a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager">github.com/Soloflighter1010/Hoard-Asset-Manager</a></p>
+    <p class="meta">Current as of December 2026 (Hoard 5.3, and 6.0 in beta) · Source: <a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager">github.com/Soloflighter1010/Hoard-Asset-Manager</a></p>
     <p class="meta">Each claim up to Hoard 4.3.1 links to the code that does it, pinned to commit <a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/tree/6f2dd811564ef22bb0f49394bac248119c031a89"><code>6f2dd81</code></a> on the main branch (Hoard 4.3.1), so the line numbers stay put. What's newer than that
       (quick refresh, wishlists, creators' tags and the record of each store) is described with its code in
       <a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/blob/main/docs/STORES.md"><code>docs/STORES.md</code></a>.</p>
@@ -146,6 +146,12 @@
 
     <h3>What else Hoard reads, and how little</h3>
     <ul>
+      <li><strong>Products added by link.</strong> A customer can paste links to products on your store into one of
+        their wishlists. Hoard reads each product's public page once, as anyone sees it, with no sign-in, for its
+        name, creator, price and picture. It reads a few links at a time, at least a second apart on each store (or
+        the customer's own delay, if that's longer), and up to 400 links at once. If your bot protection refuses a
+        page, Hoard doesn't try to get past it. It opens the page in a visible Hoard window for your store, where the
+        customer completes the check themselves, or tells them it couldn't be read.</li>
       <li><strong>Quick refresh.</strong> Besides a full refresh, a customer can look for what's new by reading only
         the start of their library and lists: the first 2 pages or the first 50 products, whichever is fewer. They
         can do it for every store at once, for one store, or for one wishlist. What it doesn't reach is left as it
@@ -209,8 +215,10 @@
       <li>Touch anything outside the signed-in customer's own purchases, gifts and claimed free items.</li>
       <li>Get around paywalls, license checks or anything a customer couldn't do in their own browser.</li>
       <li>Solve or skip a bot check. Where one appears (Payhip shows them), the person completes it themselves in a
-        visible window, and Hoard waits. When Payhip's checks made automated downloading unreliable, Hoard stopped
-        downloading from Payhip altogether. <span class="refs">Code: <a class="src" href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/blob/6f2dd811564ef22bb0f49394bac248119c031a89/TERMS.md#L28-L32" title="Hoard's terms: keep the delays, complete checks yourself"><code>TERMS.md</code> L28–32</a></span></li>
+        visible window, and Hoard waits. When a check won't let Hoard's window in, Hoard says so, and suggests the
+        customer sign in from a window nothing drives, use their own everyday browser, or import pages saved there.
+        It doesn't spoof a browser or hide what it is. When Payhip's checks made automated downloading unreliable,
+        Hoard stopped downloading from Payhip altogether. <span class="refs">Code: <a class="src" href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/blob/6f2dd811564ef22bb0f49394bac248119c031a89/TERMS.md#L28-L32" title="Hoard's terms: keep the delays, complete checks yourself"><code>TERMS.md</code> L28–32</a></span></li>
       <li>Ask for, see, or store a password.</li>
       <li>Send a store's sign-in anywhere but that store. File hosts and CDNs are fetched with a separate session that
         carries no cookies. <span class="refs">Code: <a class="src" href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/blob/6f2dd811564ef22bb0f49394bac248119c031a89/hoard/egress.py#L1-L11" title="The rules every request follows"><code>egress.py</code> L1–11</a>, <a class="src" href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/blob/6f2dd811564ef22bb0f49394bac248119c031a89/hoard/egress.py#L99" title="The cookieless session for other hosts"><code>egress.py</code> L99</a></span></li>
@@ -260,6 +268,14 @@
         addresses only, and store sessions only sent to that store's own domains. <span class="refs">Code: <a class="src" href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/blob/6f2dd811564ef22bb0f49394bac248119c031a89/hoard/egress.py#L1-L11"><code>egress.py</code> L1–11</a>, <a class="src" href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/blob/6f2dd811564ef22bb0f49394bac248119c031a89/hoard/egress.py#L122" title="Each hop checked"><code>egress.py</code> L122</a></span></li>
       <li><strong>It stops when told no.</strong> If a store can't be reached or refuses a request, Hoard reports it and
         leaves the library as it was. It doesn't hammer the store with retries.</li>
+      <li><strong>A switch for each thing it does on your store</strong> (6.0, being readied). Hoard can obey a small
+        policy, signed by the maintainer, that switches off any of what Hoard does on a store, one by one: signing in,
+        reading libraries, reading wishlists, reading product pages, and downloading. It only ever switches things
+        off, never on. A running Hoard checks it every 6 hours and before each store task, and a copy that can't
+        check stops reaching stores within a week. Once the maintainer's signing key is in the official builds, a
+        request from you to stop something reaches every copy without waiting for anyone to update. Everything on
+        the customer's own computer keeps working.
+        <span class="refs">Code: <a class="src" href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/blob/main/hoard/capability_policy.py" title="The signed capability policy"><code>capability_policy.py</code></a>, <a class="src" href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/blob/main/docs/CAPABILITY-POLICY.md" title="How the policy works"><code>CAPABILITY-POLICY.md</code></a></span></li>
     </ul>
   </section>
 
@@ -340,7 +356,12 @@
       <li>anything it does today that causes trouble on your side.</li>
     </ul>
     <p>Pacing, what Hoard reads and how it fetches files are settings and small code changes, so a request from a
-      store can usually be answered in the next release.</p>
+      store can usually be answered in the next release. Once the signed policy above is in the official builds,
+      stopping something altogether won't wait for a release.</p>
+    <p>Creators who sell on your store can also describe their products in an open
+      <a href="manifest.html">asset manifest</a>: a small file in the download that says what's in it and what it
+      needs. Hoard reads it from the files, with no request to your store, and creators can show a
+      <strong>Hoard Ready</strong> badge on their product pages.</p>
     <div class="contact">
       <p><strong>Get in touch</strong></p>
       <p>Project and issues: <a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager">github.com/Soloflighter1010/Hoard-Asset-Manager</a></p>

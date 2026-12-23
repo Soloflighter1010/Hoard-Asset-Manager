@@ -3256,33 +3256,49 @@ function settingsPart(el) {
 }
 const RELOAD_AFTER = ["root", "stores", "payhip_shops", "new_days", "offline_images"];
 let saving = Promise.resolve();
+let savesWaiting = 0;   // (changes made and not yet saved, the one being saved among them)
+const SAVED_CHANGES = new Set();   // what the saves done so far changed ("display.theme" ...), to show once the newest is done
 // Save the setting a control changes, as soon as it changes.
 function autosave(el) {
   const part = SETTINGS && settingsPart(el);
   if (part) savePart(part);
 }
-// Save part of the settings, one change at a time in the order they were made, saying when it's saved.
+// Save part of the settings, one change at a time in the order they were made, saying when it's saved. What's shown is
+// filled in again from Hoard's answer only once no newer change waits to be saved: an older answer put back, until the
+// newer one was saved, what was chosen before it (Microsoft Edge, just after Hoard's own browser was chosen).
 function savePart(part) {
+  savesWaiting++;
   saving = saving.then(async () => {   // one at a time, in the order they were made
-    winNote("settingsPanel", "Saving…");
-    const r = await apiPost("/api/settings", part);
-    if (!r.ok) {
-      toast(r.data.error || "That setting wasn't saved.");
-      winNote("settingsPanel", "Not saved");
-      if (r.data.settings) { SETTINGS = r.data.settings; fillSettings(); }   // put back as it is
-      return;
+    try {
+      winNote("settingsPanel", "Saving…");
+      const r = await apiPost("/api/settings", part);
+      if (!r.ok) {
+        toast(r.data.error || "That setting wasn't saved.");
+        winNote("settingsPanel", "Not saved");
+        if (r.data.settings) { SETTINGS = r.data.settings; fillSettings(); SAVED_CHANGES.clear(); }   // put back as it is
+        return;
+      }
+      SETTINGS = r.data.settings;
+      if (part.display && "language" in part.display) { location.reload(); return; }   // the page comes again in it
+      for (const k of Object.keys(part)) SAVED_CHANGES.add(k);
+      for (const k of Object.keys(part.display || {})) SAVED_CHANGES.add("display." + k);
+      if (savesWaiting > 1) return;   // (a newer change waits: shown as it was chosen until it's saved, then all of it)
+      // whether a save since the last one shown changed k (a setting, or "display.theme" ...)
+      const changed = k => SAVED_CHANGES.has(k);
+      const reload = RELOAD_AFTER.some(changed);
+      applyDisplay(SETTINGS.display);
+      if (changed("display")) refitWindows();
+      if (changed("display.colours")) fillColours();
+      if (changed("display.theme") || changed("display.mode")) fillThemes();   // (the tick, and its pictures' mode)
+      if (changed("browser_channel") || changed("browser_path")) fillBrowser();
+      if (changed("beta_updates")) showUpdate();   // a beta found earlier shows, or stops showing, as an update
+      if (changed("file_rules")) drawFileRules();
+      SAVED_CHANGES.clear();
+      winNote("settingsPanel", "Saved", true);
+      if (reload) T.reload();
+    } finally {
+      savesWaiting--;
     }
-    SETTINGS = r.data.settings;
-    if (part.display && "language" in part.display) { location.reload(); return; }   // the page comes again in it
-    applyDisplay(SETTINGS.display);
-    if ("display" in part) refitWindows();
-    if (part.display && "colours" in part.display) fillColours();
-    if (part.display && ("theme" in part.display || "mode" in part.display)) fillThemes();   // (the tick, and its pictures' mode)
-    if ("browser_channel" in part || "browser_path" in part) fillBrowser();
-    if ("beta_updates" in part) showUpdate();   // a beta found earlier shows, or stops showing, as an update
-    if ("file_rules" in part) drawFileRules();
-    winNote("settingsPanel", "Saved", true);
-    if (Object.keys(part).some(k => RELOAD_AFTER.includes(k))) T.reload();
   });
 }
 // Files to leave out of every download (issue #225): rules by kind of file, or words in its name, for every store or
@@ -7295,7 +7311,13 @@ function tourMove(how) {
   if (how === "next" && s && s.go) { tourSave(s.id); navigateApp(s.go === "downloads" ? "/downloads" : "/"); return; }
   tourShow(TOUR.i + (how === "back" ? -1 : 1), how === "back" ? -1 : 1);
 }
-// Draw the tour's step: its words, its buttons, and the ring round what it's about.
+// The mascot teaching each step of the tour (issue #634): a pose for what it's about, from the bar's (mascot.js)
+const TOUR_POSES = { welcome: "new", stores: "reading", search: "reading", open: "catch", detail: "reading", choose: "working",
+  bar: "working", views: "waiting", sync: "downloading", "to-downloads": "idle", downloads: "downloading", "dl-open": "catch",
+  inside: "catch", "inside-win": "reading", needs: "working", tags: "working", sets: "new", wishlists: "new", mix: "success",
+  updates: "downloading", space: "working", dupes: "waiting", local: "catch", projects: "working", tasks: "working",
+  settings: "idle", end: "success" };
+// Draw the tour's step: its words, its buttons, the mascot teaching it, and the ring round what it's about.
 function tourDraw() {
   const s = TOUR.steps[TOUR.i], c = TOUR.card;
   if (!s || !c) return;
@@ -7305,7 +7327,7 @@ function tourDraw() {
     tryShown: !!s.done, tryText: tr("Try it, and the tour goes on by itself."),
     end: last ? "" : tr("End the tour"), endHidden: last,
     back: tr("Back"), backHidden: TOUR.i === 0 || TOUR.steps[TOUR.i - 1].page !== s.page,
-    next: s.next ? s.next() : s.done ? tr("Skip") : tr("Next") });
+    next: s.next ? s.next() : s.done ? tr("Skip") : tr("Next"), pose: TOUR_POSES[s.id] || "idle" });
   if (TOUR.drawn !== -1 && TOUR.drawn !== TOUR.i && motionOk()) {   // another step: the card follows the ring there
     c.classList.add("tour-wait");
     clearTimeout(TOUR.follow);
