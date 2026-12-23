@@ -1647,13 +1647,15 @@ viewListen("library", $("#downloadAll"), "click", () => downloadNew(usedStores()
 // How many products signing out takes out of your library list: those from that store (or every store: "all") that
 // Hoard reads. A store it no longer reads keeps its products, and so do Local and your own folders.
 const signOutTakes = store => DATA.items.filter(a => (store === "all" ? a.store in DATA.labels : a.store === store) && !retired(a.store)).length;
-// What signing out takes, said in the question before it: how many products leave the list, and what stays.
-function signOutWhat(n) {
-  return !n ? "" : " " + tr(n === 1 ? "1 product leaves your library list. Your downloaded files stay on disk, and Hoard keeps a backup from just before (Settings, Backup)."
-                                    : "{0} products leave your library list. Your downloaded files stay on disk, and Hoard keeps a backup from just before (Settings, Backup).", n.toLocaleString());
+// What signing out takes, said in the question before it: how many products leave the list, what stays, and (of one
+// store: signing out of every store is how you take all of it off this computer, so none) the backup kept first.
+function signOutWhat(n, backup) {
+  return !n ? "" : " " + tr(n === 1 ? "1 product leaves your library list. Your downloaded files stay on disk."
+                                    : "{0} products leave your library list. Your downloaded files stay on disk.", n.toLocaleString()) +
+                   (backup ? " " + tr("Hoard keeps a backup from just before (Settings, Backup).") : "");
 }
 viewListen("library", $("#signOutAll"), "click", async () => {
-  if (await ask(tr("Sign out of every store? Hoard signs out on each store's side where it can, then deletes all its saved sign-ins.") + signOutWhat(signOutTakes("all")),
+  if (await ask(tr("Sign out of every store? Hoard signs out on each store's side where it can, then deletes all its saved sign-ins.") + signOutWhat(signOutTakes("all"), false),
                 "Sign out of all", true)) runJob("/api/logout", ["all"]);
 });
 // Sign out of one store, once you've said so: it takes that store's products out of your library list (your
@@ -1662,7 +1664,7 @@ viewListen("library", $("#signOutAll"), "click", async () => {
 // browser, and its list of 540 went (6.0 beta 4).
 async function signOutOf(store) {
   const name = label(store), browser = store !== "itch" && !retired(store);
-  if (await ask(tr("Sign out of {0}? Hoard signs out on {0}'s side where it can and deletes its saved sign-in.", name) + signOutWhat(signOutTakes(store)) +
+  if (await ask(tr("Sign out of {0}? Hoard signs out on {0}'s side where it can and deletes its saved sign-in.", name) + signOutWhat(signOutTakes(store), true) +
                 (browser ? "\n\n" + tr("To read {0} with another browser, choose Sign in again instead: you don't need to sign out, and your list stays.", name) : ""),
                 "Sign out", true)) runJob("/api/logout", [store]);
 }

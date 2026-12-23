@@ -104,21 +104,29 @@ def post_api_setup_browser(self, path, body, query):
     return self._json({"ok": True, "queued": started == "queued"}, 202)
 
 
-def _backup_before_sign_out(self, store: str) -> str | None:
-    """A backup of everything, made before Sign out takes one store's products (store; "all": every store's) out of
-    the library list, so they can be put back: a tester signed out of Payhip to read it with another browser, and
-    its list of 540 went (6.0 beta 4). Its file's name, or None when it takes nothing out or couldn't be saved (the
-    sign-out goes ahead all the same: it's also how you take an account off this computer)."""
+def _backup_before_sign_out(self, store: str) -> dict | None:
+    """A backup of everything, made before Sign out takes one store's products out of the library list, so they can
+    be put back: a tester signed out of Payhip to read it with another browser, and its list of 540 went (6.0 beta 4).
+    None for every store at once ("all"): that's how you take all of it off this computer (the wiki's Deleting
+    everything), and a backup in Documents would keep it there. {"name": its file's name, "hidden": how many of the
+    store's hidden products it leaves out, the hidden library being locked}, or None when the store has nothing to take
+    out (or is one Hoard no longer reads: its products stay) or it couldn't be saved; the sign-out goes ahead all the
+    same, as it's also how you take an account off this computer."""
     from ..stores import policy
-    srv = self.server
-    chosen = set(app.STORES) if store == "all" else {store}
-    items, _ = srv.lib.snapshot()
-    if not any(i.get("store") in chosen and policy.online(i.get("store")) for i in items):
+    from ..tags import tag_key
+    if store == "all" or not policy.online(store):
         return None
+    srv = self.server
+    items, _ = srv.lib.snapshot()
+    keys = {tag_key(i["store"], i["name"], i.get("id")) for i in items if i.get("store") == store}
+    if not keys:
+        return None
+    unlocked = self._unlocked()
+    hidden = 0 if unlocked else len(keys & set(app.MarkStore().keys("hidden")))
     try:
         with srv.cfg_lock:
-            doc = app.backup.make(srv.cfg, app.public_settings(srv.cfg), srv.lib, self._unlocked())
-        return app.backup.save(doc, label=" (before signing out)").name
+            doc = app.backup.make(srv.cfg, app.public_settings(srv.cfg), srv.lib, unlocked)
+        return {"name": app.backup.save(doc, label=" (before signing out)").name, "hidden": hidden}
     except OSError as e:
         print(f"No backup before signing out: {e.strerror or e}", flush=True)
         return None

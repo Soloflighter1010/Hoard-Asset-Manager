@@ -3467,8 +3467,8 @@ class WindowsTabsAndTasks(IsolatedTestCase):
                     break
                 time.sleep(0.05)
             self.assertEqual(start.call_args.args[:2], ("logout", ["booth"]))
-            self.assertRegex(start.call_args.kwargs["backup"], r"\(before signing out\)\.json$")
-            self.assertTrue((kept_in / start.call_args.kwargs["backup"]).is_file())
+            self.assertRegex(start.call_args.kwargs["backup"]["name"], r"\(before signing out\)\.json$")
+            self.assertTrue((kept_in / start.call_args.kwargs["backup"]["name"]).is_file())
             if not page.locator("#signOutAll").is_visible():   # (Stores, if signing out closed it)
                 menu(page, "#storesBtn")
             page.locator("#signOutAll").click()
@@ -3476,6 +3476,7 @@ class WindowsTabsAndTasks(IsolatedTestCase):
             text = " ".join(dialog.inner_text().split())
             self.assertNotIn("Your library list stays", text, "it doesn't: every store's products leave it")
             self.assertIn("3 products leave your library list.", text)
+            self.assertNotIn("backup", text, "none for every store: it's how you take everything off this computer")
             dialog.get_by_role("button", name="Cancel").click()
             self.assertEqual(self.errors, [])
             page.close()

@@ -581,7 +581,7 @@ class Jobs:
               scheduled: bool = False, keys: list[str] | None = None, queue: bool = True,
               items: list[str] | None = None, local: dict | None = None, move: dict | None = None,
               files: dict | None = None, chosen: dict | None = None, project: dict | None = None,
-              then_refresh: bool = True, backup: str | None = None) -> str | None:
+              then_refresh: bool = True, backup: dict | None = None) -> str | None:
         """Start a job in the background, or when one is running, queue it to start after (and after anything
         already waiting). Returns "started", "queued", or None: not started, because something is running and
         queue is False, the same job is already waiting, or the queue is full. items: the library items (by key) a
@@ -589,7 +589,8 @@ class Jobs:
         of Local or a deletion of downloaded files is for, when it waits its turn. chosen: of a download, the files
         chosen of each product ({tag_key: [file names]}) when you left some out. then_refresh: a sign-in reads the
         store once its window is closed (the setup assistant's don't: Finish reads every store, issue #373). backup: of
-        a sign-out, the backup made just before it (its file's name), which each store's row then points to. A store
+        a sign-out, the backup made just before it ({"name", "hidden"}: api/stores.py), which the store's row then
+        points to. A store
         Hoard no longer reaches (stores/policy.py) is left out of an online task; one that was for it alone isn't
         started (None)."""
         if task in ONLINE_TASKS and stores and not policy.online_stores(stores):
@@ -600,7 +601,7 @@ class Jobs:
                 "local": dict(local) if local else None, "move": dict(move) if move else None,
                 "files": dict(files) if files else None, "chosen": dict(chosen) if chosen else None,
                 "project": dict(project) if project else None, "then_refresh": bool(then_refresh),
-                "backup": str(backup) if backup else None}
+                "backup": dict(backup) if isinstance(backup, dict) else None}
         # a small task beside what the main lane runs, when it doesn't get in its way (issue #403); one that does
         # waits its turn here, as every task did before
         if self.side is not None and task in SIDE_TASKS and not clash(claims(spec), self.running_claims()):
@@ -1577,9 +1578,10 @@ class Jobs:
         finally:
             self.on_download_done()   # a check can record files it finds already on disk, too
 
-    def _logout(self, stores: list[str], backup: str | None = None) -> None:
+    def _logout(self, stores: list[str], backup: dict | None = None) -> None:
         """Sign out of one store, or of every store, and mark the affected stores as signed out. backup: the backup
-        made just before (its file's name), which a store's row points to for its products."""
+        made just before ({"name": its file's name, "hidden": the hidden products it leaves out, the hidden library
+        being locked}), which the store's row points to for its products."""
         chosen = list(STORES) if stores[0] == "all" else [stores[0]]
         with _playwright()() as p:
             for store in chosen:
@@ -1592,8 +1594,12 @@ class Jobs:
                 # Downloaded files stay where they are.
                 forgot = self.lib.clear_store(store, "Signed out. " + done.split(": ", 1)[-1])
                 if forgot:
-                    kept = (f" A backup from just before has them: Settings, Backup, Restore a backup ({backup})."
-                            if backup else "")
+                    kept = ""
+                    if backup and backup.get("name"):   # (sign in first: a list read from a store whose sign-in is
+                        hidden = backup.get("hidden") or 0   # gone is removed when Hoard starts, forget_deleted_signins)
+                        kept = (" A backup from just before has them"
+                                + (f", but not the {hidden} hidden ones (your hidden library was locked)" if hidden else "")
+                                + f": sign in to {label} again, then Settings, Backup, Restore a backup ({backup['name']}).")
                     self.lib.set_error(store, f"Signed out. {done.split(': ', 1)[-1]} Removed {forgot} items from the "
                                               f"library; your downloaded files are still on disk.{kept}")
         if stores[0] == "all":
