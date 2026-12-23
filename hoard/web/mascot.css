@@ -66,7 +66,8 @@
 
 /* what only some poses have */
 .hm :is(.hm-eyes-happy, .hm-eyes-shut, .hm-brows, .hm-m-o, .hm-m-grin, .hm-m-wavy, .hm-m-flat, .hm-drops, .hm-burst,
-        .hm-page, .hm-sweat, .hm-jug, .hm-confetti, .hm-dots, .hm-alert, .hm-off, .hm-hat, .hm-zzz) { display: none; }
+        .hm-page, .hm-sweat, .hm-jug, .hm-confetti, .hm-dots, .hm-alert, .hm-off, .hm-hat, .hm-zzz, .hm-eyes-wink,
+        .hm-eyes-star, .hm-m-tongue, .hm-glasses, .hm-lamp) { display: none; }
 
 /* Idle: it breathes, blinks, and its sparkle catches the light now and then */
 .hm[data-pose="idle"] .hm-all { animation: hm-bob 2.8s ease-in-out infinite; }
@@ -82,8 +83,10 @@
 @keyframes hm-sway-l { 50% { transform: rotate(-6deg); } }
 @keyframes hm-sway-r { 50% { transform: rotate(6deg); } }
 
-/* Reading (your stores, your library, what's on disk): it holds a list and runs its eyes down it, a store at a time */
-.hm[data-pose="reading"] .hm-page { display: inline; }
+/* Reading (your stores, your library, what's on disk): it puts on its glasses, holds a list and runs its eyes down it, a
+   store at a time */
+.hm[data-pose="reading"] :is(.hm-page, .hm-glasses) { display: inline; }
+.hm[data-pose="reading"] .hm-glasses { transform: translate(3px, 1.5px); }
 .hm[data-pose="reading"] .hm-arm-r { display: none; }
 .hm[data-pose="reading"] .hm-tilt { transform: rotate(4deg); }
 .hm[data-pose="reading"] .hm-all { animation: hm-bob 2.4s ease-in-out infinite; }
@@ -118,6 +121,10 @@
 @keyframes hm-catch { 0%, 100% { transform: translate(0, -8px) rotate(-24deg); } 80% { transform: translate(0, -10px) rotate(-30deg); }
   92% { transform: translate(0, -6px) rotate(-20deg); } }
 @keyframes hm-gulp { 0%, 84%, 100% { transform: scale(1); } 90% { transform: scale(1.05, .93); } 95% { transform: scale(.98, 1.03); } }
+/* ...and a download that goes on a while (data-long): it puts on a headlamp, its light glowing */
+.hm[data-long][data-pose="downloading"] .hm-lamp { display: inline; }
+.hm[data-pose="downloading"] .hm-lamp-glow { transform-box: fill-box; transform-origin: center; animation: hm-glow 1.6s ease-in-out infinite; }
+@keyframes hm-glow { 0%, 100% { transform: scale(.85); opacity: .35; } 50% { transform: scale(1.1); opacity: .6; } }
 
 /* Working (moving files, a project's task, matching pictures ...): it juggles two boxes */
 .hm[data-pose="working"] .hm-jug { display: inline; }
@@ -134,6 +141,11 @@
 @keyframes hm-toss-l { 0%, 100% { transform: rotate(55deg); } 50% { transform: rotate(38deg); } }
 @keyframes hm-toss-r { 0%, 100% { transform: rotate(-55deg); } 50% { transform: rotate(-38deg); } }
 @keyframes hm-follow { 0%, 100% { transform: translate(-2.5px, -2.5px); } 25%, 75% { transform: translate(0, -3.5px); } 50% { transform: translate(2.5px, -2.5px); } }
+
+/* ...and a job that goes on a while (data-long): its eyes narrowed and its tongue out, concentrating */
+.hm[data-long][data-pose="working"] .hm-eyes-open { transform: translate(0, 3px) scaleY(.55) translate(0, -3px); }
+.hm[data-long][data-pose="working"] .hm-m-smile { display: none; }
+.hm[data-long][data-pose="working"] :is(.hm-m-flat, .hm-m-tongue) { display: inline; }
 
 /* Waiting (queued, paused, or waiting its turn): it taps its foot and thinks */
 .hm[data-pose="waiting"] .hm-dots { display: inline; }
@@ -284,8 +296,10 @@
 @keyframes hm-breathe { 50% { transform: scale(1.03, .97); } }
 @keyframes hm-z { 0% { opacity: 0; transform: translate(-4px, 6px); } 30%, 70% { opacity: 1; } 100% { opacity: 0; transform: translate(3px, -6px); } }
 
-/* The season's hat (data-hat): a Santa hat in December, a pumpkin in October, in the theme's own red and green */
-.hm[data-hat="santa"] .hm-hat-santa, .hm[data-hat="pumpkin"] .hm-hat-pumpkin { display: inline; }
+/* The day's hat (data-hat): a Santa hat in December, a pumpkin in October, a flower in spring, a straw hat in summer
+   and a party hat on Hoard's birthday, in the theme's own colours */
+.hm[data-hat="santa"] .hm-hat-santa, .hm[data-hat="pumpkin"] .hm-hat-pumpkin, .hm[data-hat="flower"] .hm-hat-flower,
+.hm[data-hat="straw"] .hm-hat-straw, .hm[data-hat="party"] .hm-hat-party { display: inline; }
 .hm[data-pose="error"] .hm-hat, .hm[data-pose="offline"] .hm-hat { display: none; }
 .hm .hm-hat :is(path, rect, circle, ellipse) { stroke: var(--hm-line); stroke-width: 1.6; stroke-linejoin: round; }
 .hm .hm-santa-red { fill: var(--mascot-hat, var(--booth, #FF6259)); }
@@ -293,6 +307,17 @@
 .hm .hm-pumpkin { fill: var(--mascot-pumpkin, #F28C28); }
 .hm .hm-hat .hm-pumpkin-ribs { fill: none; stroke: #B8561A; stroke-width: 1.2; }
 .hm .hm-pumpkin-stem, .hm .hm-pumpkin-leaf { fill: var(--itch, #7ED67A); }
+.hm .hm-hat .hm-flower-stem { fill: none; stroke: var(--itch, #7ED67A); stroke-width: 2.2; stroke-linecap: round; }
+.hm .hm-flower-leaf { fill: var(--itch, #7ED67A); }
+.hm .hm-petal { fill: var(--mascot-flower, #FF9EC7); }
+.hm .hm-flower-heart { fill: var(--mascot-flower-heart, #FFD45C); }
+.hm .hm-straw { fill: var(--mascot-straw, #F2D28B); }
+.hm .hm-straw-band { fill: var(--mascot-hat, var(--booth, #FF6259)); }
+.hm .hm-party { fill: var(--mascot-party, var(--payhip, #95A0FF)); }
+.hm .hm-hat .hm-party-stripe { fill: #FFF8F0; stroke: none; }
+.hm .hm-party-pom { fill: var(--gumroad, #FF8AD8); }
+.hm[data-hat="flower"] .hm-flower-head { animation: hm-flower 5s ease-in-out infinite; }
+@keyframes hm-flower { 0%, 100% { transform: rotate(-8deg); } 50% { transform: rotate(10deg); } }
 
 /* Petted (chosen while nothing's wrong and nothing runs): a happy wiggle; the cat, if it's there, wiggles too */
 .hm[data-pet] :is(.hm-eyes-open, .hm-m-smile, .hm-m-flat, .hm-eyes-shut, .hm-zzz) { display: none; }
@@ -302,6 +327,25 @@
 .hm[data-pet][data-cat="on"] .hm-cat { animation: hm-cat-wiggle .9s ease-in-out both; }
 @keyframes hm-wiggle { 0%, 100% { transform: none; } 20% { transform: rotate(-8deg); } 40% { transform: rotate(7deg); } 60% { transform: rotate(-5deg); } 80% { transform: rotate(3deg); } }
 @keyframes hm-cat-wiggle { 0%, 100% { transform: none; } 25% { transform: rotate(10deg); } 50% { transform: translateY(-3px); } 75% { transform: rotate(-10deg); } }
+
+/* Its own faces: a wink (every third pet: data-pet="wink"), and stars for eyes at a milestone (data-face="stars"),
+   twinkling; and how its tongue, glasses and headlamp are drawn */
+.hm[data-pet="wink"] :is(.hm-eyes-open, .hm-eyes-happy) { display: none; }
+.hm[data-pet="wink"] .hm-eyes-wink { display: inline; }
+.hm .hm-eyes-wink rect { fill: var(--hm-face); }
+.hm .hm-eyes-wink path { fill: none; stroke: var(--hm-face); stroke-width: 2.6; stroke-linecap: round; }
+.hm[data-face="stars"] :is(.hm-eyes-open, .hm-eyes-happy, .hm-eyes-shut) { display: none; }
+.hm[data-face="stars"] .hm-eyes-star { display: inline; }
+.hm .hm-star path { fill: var(--hm-spark); stroke: var(--hm-face); stroke-width: .8; stroke-linejoin: round; }
+.hm[data-face="stars"] .hm-star { animation: hm-twinkle 1.4s ease-in-out infinite; }
+.hm .hm-m-tongue { fill: var(--mascot-tongue, #F2879B); stroke: var(--hm-face); stroke-width: 1.4; stroke-linejoin: round; }
+.hm .hm-glasses :is(circle, path) { stroke: var(--hm-line); stroke-width: 2.4; stroke-linecap: round; }
+.hm .hm-glasses circle { fill: #FFFFFF; fill-opacity: .22; }
+.hm .hm-glasses path { fill: none; }
+.hm .hm-lamp-strap { fill: none; stroke: var(--hm-line); stroke-width: 3.2; }
+.hm .hm-lamp rect { fill: var(--hm-limb); stroke: var(--hm-line); stroke-width: 1.6; }
+.hm .hm-lamp-lens { fill: var(--mascot-lamp, #FFF3B0); }
+.hm .hm-lamp-glow { fill: var(--mascot-lamp, #FFF3B0); opacity: .4; }
 
 /* Its moments (mascotAct), on top of the idle pose, each once: a hello with one arm; a look to one side and the other;
    a stretch with a yawn; a rub of its side till its lid shines; a spin, when petted three times quickly. A peek out from

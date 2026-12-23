@@ -132,6 +132,39 @@ FALL = _theme("Fall Hoard", "Seasonal", "Autumn leaves, until October: then Spoo
               ("#F4F0E6", "#FFFDF8", "#E8E2D3", "#D5CCB7", "#231D12", "#6C6350", "#B23C12", "#FFFFFF", "#9A3410"),
               {"booth": "#FF5C93"}, {"booth": "#C21E5C"}, group="seasonal")
 
+# The mascot's own touches in each theme (issue #635: a look per theme), over what it takes from the theme's colours
+# (web/mascot.css's --mascot-*): Neon Circuit's in a neon sign's cyan outline, Redline's in red, High contrast's in white;
+# cheeks, its sparkle, its hats' and headlamp's colours to suit the rest. Decoration, beside text that says the same, so
+# the promises above (about text and the stores' colours) aren't asked of them. A colour a theme leaves out is Hoard's.
+MASCOT = {
+    "dragonfire": {"dark": {"mascot-cheek": "#FF7A3D", "mascot-spark": "#FFE2B8", "mascot-lamp": "#FFC27A"},
+                   "light": {"mascot-cheek": "#E2552A"}},
+    "frost": {"dark": {"mascot-cheek": "#8ED3FF", "mascot-spark": "#E8F8FF", "mascot-lamp": "#D6F3FF"},
+              "light": {"mascot-cheek": "#5DB5EA"}},
+    "geode": {"dark": {"mascot-cheek": "#D58CFF", "mascot-spark": "#F4E8FF"}, "light": {"mascot-cheek": "#B565E8"}},
+    "moss": {"dark": {"mascot-cheek": "#F2A27A", "mascot-spark": "#EAF6D8"}, "light": {"mascot-cheek": "#E08A62"}},
+    "synthwave": {"dark": {"mascot-cheek": "#B30C8F", "mascot-spark": "#FFE3FA", "mascot-party": "#5CF2FF"},
+                  "light": {"mascot-cheek": "#D62AAE"}},
+    "neon": {"dark": {"mascot-line": "#00E5FF", "mascot-cheek": "#FF3FA4", "mascot-spark": "#F5FFC2"},
+             "light": {"mascot-line-light": "#005F68", "mascot-cheek": "#E0218A"}},
+    "redline": {"dark": {"mascot-line": "#FF4A3D", "mascot-cheek": "#FF1F4B"},
+                "light": {"mascot-line-light": "#5A0E14", "mascot-cheek": "#E0414F"}},
+    "sakura": {"dark": {"mascot-cheek": "#FF5C8A", "mascot-spark": "#FFE8F0", "mascot-flower": "#FFB7CF"},
+               "light": {"mascot-cheek": "#F04C82", "mascot-flower": "#FF8FB5"}},
+    "contrast": {"dark": {"mascot-line": "#FFFFFF"}, "light": {"mascot-line-light": "#000000", "mascot-face-light": "#000000"}},
+    "spooky": {"dark": {"mascot-cheek": "#FF4F7A", "mascot-spark": "#FFE6C2", "mascot-lamp": "#C6FF7A"},
+               "light": {"mascot-cheek": "#D83A63"}},
+    "fall": {"dark": {"mascot-cheek": "#FF8A5C", "mascot-spark": "#FFF0D6"}, "light": {"mascot-cheek": "#E06A3A"}},
+    "winter": {"dark": {"mascot-cheek": "#FFB3C0", "mascot-spark": "#FFFFFF", "mascot-limb": "#FFFFFF", "mascot-hat": "#C8102E"},
+               "light": {"mascot-cheek": "#E8798C", "mascot-hat": "#B3243A"}},
+    "spring": {"dark": {"mascot-cheek": "#FF9EC7", "mascot-flower": "#FFFFFF", "mascot-flower-heart": "#F5D85A"},
+               "light": {"mascot-cheek": "#F07AAE", "mascot-flower": "#FFFFFF"}},
+    "summer": {"dark": {"mascot-cheek": "#FF5C9A", "mascot-straw": "#F6DFA4", "mascot-hat": "#3FA7D6"},
+               "light": {"mascot-cheek": "#E8457F", "mascot-hat": "#1F7FAF"}},
+}
+for _key, _mascot in MASCOT.items():
+    (FALL if _key == "fall" else THEMES[_key])["mascot"] = _mascot
+
 # Each kind of file's colour (the kinds downloads.js's kindOfFile names), for the charts that set them apart: Disk
 # space's What takes up space, by file type (issue #447). The same in every theme, in the mode shown. Ten hues on two
 # lightness rings, and one grey for Documents and Other files, chosen so that every two of them differ by at least 15
@@ -196,10 +229,18 @@ def _block(selector: str, values: dict, scheme: str | None = None) -> str:
     return f"{selector} {{ {body}{'; color-scheme: ' + scheme if scheme else ''}; }}"
 
 
+def _mascot(t: dict, mode: str) -> dict:
+    """The mascot's own colours in a theme's dark or light (MASCOT): one it gives only in the other mode is reset here
+    (initial: Hoard's own), so Match my computer's light never keeps the dark one's."""
+    m = t.get("mascot", {})
+    return {**{k: "initial" for side in m.values() for k in side}, **m.get(mode, {})}
+
+
 def _mode_css(t: dict, mode: str) -> list[str]:
-    """The rules for one theme in dark or light: its colours and the kinds of file's (--kind-unitypackage...), and
-    the colour-blind colours over them when chosen."""
-    return [_block(":root", {**{k: t[mode][k] for k in KEYS}, **{"kind-" + k: v for k, v in KIND_COLOURS[mode].items()}}, mode),
+    """The rules for one theme in dark or light: its colours, the mascot's own (MASCOT) and the kinds of file's
+    (--kind-unitypackage...), and the colour-blind colours over them when chosen."""
+    return [_block(":root", {**{k: t[mode][k] for k in KEYS}, **_mascot(t, mode),
+                             **{"kind-" + k: v for k, v in KIND_COLOURS[mode].items()}}, mode),
             _block(':root[data-colours="colourblind"]', COLOURBLIND[mode])]
 
 

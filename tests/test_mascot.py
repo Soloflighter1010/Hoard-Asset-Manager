@@ -266,12 +266,50 @@ class InTheBar(IsolatedTestCase):
 
     def test_a_hat_for_the_season(self):
         page = self.open()
+        # (the hat it wears that day, and the hats shown: only that one)
         hat = """d => { const svg = document.querySelector('#mascot .hm'); mascotHat(svg, new Date(d));
-                        return [svg.dataset.hat || '', getComputedStyle(svg.querySelector('.hm-hat-santa')).display,
-                                getComputedStyle(svg.querySelector('.hm-hat-pumpkin')).display]; }"""
-        self.assertEqual(page.evaluate(hat, "2026-12-19T12:00:00"), ["santa", "inline", "none"])
-        self.assertEqual(page.evaluate(hat, "2026-10-31T12:00:00"), ["pumpkin", "none", "inline"])
-        self.assertEqual(page.evaluate(hat, "2026-06-01T12:00:00"), ["", "none", "none"])
+                        return [svg.dataset.hat || '', [...svg.querySelectorAll('.hm-hat')]
+                                  .filter(h => getComputedStyle(h).display !== 'none').map(h => h.getAttribute('class'))]; }"""
+        for day, worn in (("2026-12-19", "santa"), ("2026-10-31", "pumpkin"), ("2027-03-01", "flower"), ("2027-05-31", "flower"),
+                          ("2027-06-01", "straw"), ("2027-08-31", "straw"), ("2027-09-23", "party"), ("2027-09-22", ""),
+                          ("2027-01-15", ""), ("2026-11-15", "")):
+            self.assertEqual(page.evaluate(hat, day + "T12:00:00"), [worn, [f"hm-hat hm-hat-{worn}"] if worn else []], day)
+        page.evaluate(self.SAY, {"incidents": 0})
+        page.evaluate("() => mascotWrong('Test', 'Something broke', { key: 'hat test' })")
+        page.evaluate(self.SAY, {})
+        self.assertEqual(page.evaluate(hat, "2027-06-01T12:00:00"), ["straw", []], "no hat while it's red")
+
+    def test_its_faces_glasses_and_headlamp(self):
+        page = self.open()
+        # Hoard says st (then, aged, says it again a minute on), and what then shows of its face and what it wears: the
+        # eyes, the mouth, the glasses and the headlamp. Each in one go, so the page's own look at what's running can't
+        # come in between and paint it idle.
+        shown = """([st, aged]) => { (%s)(st); if (aged) { MASCOT.poseSince -= MASCOT_LONG_MS; (%s)(st); }
+                     const svg = document.querySelector('#mascot .hm'), on = c => getComputedStyle(svg.querySelector(c)).display !== 'none';
+                     return { pose: svg.dataset.pose, eyes: ['open', 'happy', 'wink', 'star'].filter(e => on('.hm-eyes-' + e)),
+                              tongue: on('.hm-m-tongue'), glasses: on('.hm-glasses'), lamp: on('.hm-lamp') }; }""" % (self.SAY, self.SAY)
+        wears = lambda pose, eyes="open", tongue=False, glasses=False, lamp=False: {
+            "pose": pose, "eyes": [eyes], "tongue": tongue, "glasses": glasses, "lamp": lamp}
+        reading = {"job": {"running": True, "task": "refresh", "message": "Reading Booth"}}
+        self.assertEqual(page.evaluate(shown, [reading, False]), wears("reading", glasses=True), "its reading glasses on while it reads")
+        download = {"job": {"running": True, "task": "download", "message": "Downloading"}}
+        self.assertEqual(page.evaluate(shown, [download, False]), wears("downloading"), "no headlamp for a download just started")
+        self.assertEqual(page.evaluate(shown, [download, True]), wears("downloading", lamp=True), "a headlamp once it has gone on a while")
+        work = {"job": {"running": True, "task": "move", "message": "Moving files"}}
+        self.assertEqual(page.evaluate(shown, [work, False]), wears("working"), "a new pose starts the clock again")
+        self.assertEqual(page.evaluate(shown, [work, True]), wears("working", tongue=True), "its tongue out at a long job")
+        # a milestone: stars for eyes, then its own face again; every third pet: a wink
+        got = page.evaluate("""shown => { localStorage.setItem('hoard-mascot-milestones', JSON.stringify({ items: 100, sets: [] }));
+                                          const real = DATA.items; DATA.items = Array(250).fill(real[0]);
+                                          const at = shown([{}, false]); DATA.items = real;
+                                          MASCOT.flashUntil = 0; mascotPaint();
+                                          return [at, document.querySelector('#mascot .hm').dataset.face || null]; }""".replace(
+            "shown => {", "() => { const shown = %s;" % shown))
+        self.assertEqual(got, [wears("success", eyes="star"), None], "stars at a milestone, then its own face")
+        winks = page.evaluate("""() => { (%s)({}); const svg = document.querySelector('#mascot .hm'), got = []; MASCOT.petted = 0;
+                                         for (let i = 0; i < 3; i++) { MASCOT.pets = []; mascotPet(); got.push(svg.dataset.pet); }
+                                         got.push(getComputedStyle(svg.querySelector('.hm-eyes-wink')).display); return got; }""" % self.SAY)
+        self.assertEqual(winks, ["on", "on", "wink", "inline"], "a wink every third pet")
 
     def test_petted_when_nothing_runs_tasks_when_something_does(self):
         page = self.open()

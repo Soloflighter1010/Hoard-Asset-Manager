@@ -6,8 +6,11 @@
    something goes wrong it turns red with a "!" until it's chosen: then the problems Hoard saw are listed, with a way
    to make a support report. A few run about the splash while Hoard opens. While nothing runs it has moments of its
    own (mascotAct): it waves hello, looks about, stretches, polishes itself, spins when petted quickly, and peeks out
-   from under its lid at the pointer. Reduce motion (Settings, or the system's) keeps it still, in the pose, with none
-   of those, and none run about. */
+   from under its lid at the pointer. It reads in its glasses, puts on a headlamp for a long download and sticks its
+   tongue out at a long job (data-long), winks now and then when petted, has stars for eyes at a milestone (data-face),
+   and wears the day's hat (mascotHat); each theme gives it touches of its own (themes.py's MASCOT: --mascot-*).
+   Reduce motion (Settings, or the system's) keeps it still, in the pose, with none of those moments, and none run
+   about. Everything it wears is drawn here by hand, as the rest of it is. */
 
 const MASCOT_POSES = ["idle", "reading", "downloading", "working", "waiting", "new", "success", "problems", "error", "offline", "run",
                       "catch", "sleep"];
@@ -47,6 +50,10 @@ function mascotMarkup(pose = "idle", opts = {}) {
             `<g transform="translate(10 3)"><g class="hm-eye"><rect x="-2.6" y="-5" width="5.2" height="10" rx="2.6"/></g></g></g>` +
           `<path class="hm-eyes-happy" d="M-14 4Q-10-1-6 4M6 4Q10-1 14 4"/>` +
           `<path class="hm-eyes-shut" d="M-14 3H-6M6 3H14"/>` +
+          // a wink (now and then when it's petted), and stars for eyes (at a milestone)
+          `<g class="hm-eyes-wink"><rect x="-12.6" y="-2" width="5.2" height="10" rx="2.6"/><path d="M6 4Q10-1 14 4"/></g>` +
+          `<g class="hm-eyes-star"><g transform="translate(-10 3)"><g class="hm-star"><path transform="scale(1.9)" d="${spark}"/></g></g>` +
+            `<g transform="translate(10 3)"><g class="hm-star"><path transform="scale(1.9)" d="${spark}"/></g></g></g>` +
         `</g>` +
         `<path class="hm-brows" d="M-15-6L-6-9.5M15-6L6-9.5"/>` +
         `<path class="hm-m hm-m-smile" d="M-5 13Q0 17.5 5 13"/>` +
@@ -54,18 +61,37 @@ function mascotMarkup(pose = "idle", opts = {}) {
         `<path class="hm-m hm-m-grin" d="M-7 12H7Q7 20 0 20Q-7 20-7 12Z"/>` +
         `<path class="hm-m hm-m-wavy" d="M-7 15Q-5.25 12.5-3.5 15T0 15T3.5 15T7 15"/>` +
         `<path class="hm-m hm-m-flat" d="M-4.5 15H4.5"/>` +
+        `<path class="hm-m hm-m-tongue" d="M1.2 15.3Q1.6 19.8 4 19.6Q6.3 19.3 5.7 15.3Z"/>` +
+        // its reading glasses (while it reads), and the headlamp it puts on for a long download
+        `<g class="hm-glasses"><circle cx="-10" cy="3" r="7"/><circle cx="10" cy="3" r="7"/>` +
+          `<path d="M-3 2Q0-.6 3 2M-17 1.5L-28-.5M17 1.5L22.5 .5"/></g>` +
+        `<g class="hm-lamp"><path class="hm-lamp-strap" d="M-25.7-7H25.7"/>` +
+          `<g transform="translate(0 -7.5)"><circle class="hm-lamp-glow" r="8"/><rect x="-4.6" y="-3.4" width="9.2" height="6.8" rx="2.2"/>` +
+          `<circle class="hm-lamp-lens" r="2.3"/></g></g>` +
       `</g>` +
       `<g transform="translate(-30 -12)"><g class="hm-lid">` +
         `<path class="hm-fill" d="M0 0V-2.7A15.3 15.3 0 0 1 15.3-18H44.7A15.3 15.3 0 0 1 60-2.7V0Z"/>` +
         `<path class="hm-line" d="M0 0V-2.7A15.3 15.3 0 0 1 15.3-18H44.7A15.3 15.3 0 0 1 60-2.7V0"/>` +
         `<g transform="translate(44 -8)"><g class="hm-spark"><path transform="scale(2.2)" d="${spark}"/></g></g>` +
-        // the season's hat (data-hat): a Santa hat in December, a pumpkin in October
+        // the day's hat (data-hat, mascotHat): a Santa hat in December, a pumpkin in October ...
         `<g class="hm-hat hm-hat-santa"><path class="hm-santa-red" d="M9-21Q13-47 40-45Q43.5-43 42.5-40.5Q29-39 37-21Z"/>` +
           `<rect class="hm-santa-trim" x="6" y="-24.5" width="34" height="7.5" rx="3.7"/><circle class="hm-santa-trim" cx="43" cy="-41.5" r="4.2"/></g>` +
         `<g class="hm-hat hm-hat-pumpkin"><path class="hm-pumpkin-stem" d="M22.6-33.5Q22-38 24.6-40.5L26.6-39Q24.8-37 25.6-33.5Z"/>` +
           `<path class="hm-pumpkin-leaf" d="M25.6-37.5Q31-42 35-38Q30-34.5 25.6-37.5Z"/>` +
           `<ellipse class="hm-pumpkin" cx="24.4" cy="-26" rx="14" ry="9"/>` +
           `<path class="hm-pumpkin-ribs" d="M24.4-35Q19-26 24.4-17M24.4-35Q29.8-26 24.4-17M18-34Q9-26 17-17.6M31-34Q39.8-26 31.8-17.6"/></g>` +
+        // a flower in spring, a straw hat in summer, and a party hat on Hoard's birthday
+        `<g class="hm-hat hm-hat-flower"><path class="hm-flower-stem" d="M16.5-20Q14.6-29 18.5-37"/>` +
+          `<path class="hm-flower-leaf" d="M16-24Q8.6-27.6 7-22.6Q12.2-20.4 16-24Z"/><path class="hm-flower-leaf" d="M16.8-28.6Q22.8-34 26.6-30.2Q22.2-26.2 16.8-28.6Z"/>` +
+          `<g transform="translate(18.5 -41)"><g class="hm-flower-head">` +
+            [[0, -4.6], [4.37, -1.42], [2.7, 3.72], [-2.7, 3.72], [-4.37, -1.42]].map(([x, y]) => `<circle class="hm-petal" cx="${x}" cy="${y}" r="4.1"/>`).join("") +
+            `<circle class="hm-flower-heart" r="3.2"/></g></g></g>` +
+        `<g class="hm-hat hm-hat-straw"><ellipse class="hm-straw" cx="28" cy="-21.5" rx="30" ry="5.6"/>` +
+          `<path class="hm-straw" d="M13.5-22.5Q13.5-40 28-40Q42.5-40 42.5-22.5Z"/>` +
+          `<path class="hm-straw-band" d="M14.2-25H41.8V-29.6H14.2Z"/></g>` +
+        `<g class="hm-hat hm-hat-party"><path class="hm-party" d="M14-21L25-50L36-21Z"/>` +
+          `<path class="hm-party-stripe" d="M17.08-29.12L18.4-32.6H31.6L32.92-29.12ZM20.38-37.82L21.7-41.3H28.3L29.62-37.82Z"/>` +
+          `<circle class="hm-party-pom" cx="25" cy="-51" r="3.4"/></g>` +
       `</g></g>` +
       // the calico cat that visits now and then (mascotCat), sitting on the top of the box
       `<g transform="translate(13 -27) scale(1.15)"><g class="hm-cat">` +
@@ -218,10 +244,16 @@ function mascotSeenKeys() {
 const MASCOT_DOZE_MS = 4 * 60 * 1000;   // (nobody at Hoard this long, and nothing running: it dozes off)
 const MASCOT_MILESTONES = [100, 250, 500, 1000, 2500, 5000, 10000];
 MASCOT.lastActive = Date.now();
+MASCOT.poseSince = Date.now();   // (when it took up its pose: mascotPaint)
 MASCOT.dragAt = 0;
-// The season's hat: a Santa hat in December, a pumpkin in October (none the rest of the year).
+const MASCOT_BIRTHDAY = [8, 23];   // (Hoard's birthday, month from 0 and day: 23 September, when 1.0.0 came out)
+const MASCOT_LONG_MS = 60 * 1000;   // (doing the same this long: a headlamp for a long download, its tongue out at a long job)
+// The day's hat: a party hat on Hoard's birthday, a Santa hat in December, a pumpkin in October, a flower in spring
+// (March to May) and a straw hat in summer (June to August); none in September, November, January and February.
 function mascotHat(svg, when = new Date()) {
-  const hat = when.getMonth() === 11 ? "santa" : when.getMonth() === 9 ? "pumpkin" : "";
+  const m = when.getMonth();
+  const hat = m === MASCOT_BIRTHDAY[0] && when.getDate() === MASCOT_BIRTHDAY[1] ? "party" : m === 11 ? "santa" : m === 9 ? "pumpkin"
+    : m >= 2 && m <= 4 ? "flower" : m >= 5 && m <= 7 ? "straw" : "";
   if (hat) svg.dataset.hat = hat; else delete svg.dataset.hat;
 }
 // Whether a set has everything (each product downloaded; a wishlist, each one yours).
@@ -243,14 +275,15 @@ function mascotMilestones() {
   const done = sets ? sets.filter(mascotSetDone).map(x => x.id) : null;
   const now = { items: Math.max(reached, (had && had.items) || 0), sets: done || (had && had.sets) || [] };
   if (had) {
-    if (reached > (had.items || 0)) mascotFlash("success", tr("{0} products in your hoard!", reached.toLocaleString()), 6000);
+    if (reached > (had.items || 0)) mascotFlash("success", tr("{0} products in your hoard!", reached.toLocaleString()), 6000, "stars");
     const fresh = done && had.sets ? sets.find(x => done.includes(x.id) && !had.sets.includes(x.id)) : null;
-    if (fresh) mascotFlash("success", tr("{0} has everything in it!", fresh.name || ""), 6000);
+    if (fresh) mascotFlash("success", tr("{0} has everything in it!", fresh.name || ""), 6000, "stars");
     if (now.items === had.items && JSON.stringify(now.sets) === JSON.stringify(had.sets)) return;
   }
   try { localStorage.setItem(key, JSON.stringify(now)); } catch (e) {}
 }
-// Petted: a happy wiggle (just a happy face with Reduce motion), and now and then the cat joins in.
+// Petted: a happy wiggle (just a happy face with Reduce motion), every third time with a wink, and now and then the
+// cat joins in.
 function mascotPet() {
   const svg = document.querySelector("#mascot .hm");
   if (!svg) return;
@@ -265,7 +298,8 @@ function mascotPet() {
   }
   delete svg.dataset.act;   // (a moment under way gives way to the pet)
   delete svg.dataset.pet; void svg.getBoundingClientRect();
-  svg.dataset.pet = "on";
+  MASCOT.petted = (MASCOT.petted || 0) + 1;
+  svg.dataset.pet = MASCOT.petted % 3 === 0 ? "wink" : "on";
   clearTimeout(MASCOT.petTimer);
   MASCOT.petTimer = setTimeout(() => delete svg.dataset.pet, 1000);
   if (svg.dataset.cat !== "on" && Math.random() < .35) mascotCat(true);
@@ -372,15 +406,16 @@ async function mascotIncidents() {
   mascotPaint();
 }
 // A task has just ended (or a milestone reached): the pose for how it went, for a moment (problems for longer: it's
-// worth a look), and its words if they're its own.
-function mascotFlash(pose, said = "", ms = 0) {
+// worth a look), its words if they're its own, and its face if it has one of its own (face: stars, at a milestone).
+function mascotFlash(pose, said = "", ms = 0, face = "") {
   MASCOT.flash = pose;
   MASCOT.flashSaid = said;
+  MASCOT.flashFace = face;
   MASCOT.flashUntil = Date.now() + (ms || (pose === "problems" ? 12000 : 3500));
   clearTimeout(MASCOT.flashTimer);
   MASCOT.flashTimer = setTimeout(mascotPaint, MASCOT.flashUntil - Date.now() + 50);
 }
-// What Hoard is doing, as {pose, said}: the most pressing first.
+// What Hoard is doing, as {pose, said, face}: the most pressing first (face: a face of its own, for a moment).
 function mascotNow() {
   const st = MASCOT.st || {}, n = mascotUnseen();
   if (n) return { pose: "error", said: n === 1 ? tr("Something went wrong. Choose this to see what.") : tr("{0} things went wrong. Choose this to see what.", n) };
@@ -397,7 +432,8 @@ function mascotNow() {
   const up = typeof UPDATE !== "undefined" ? UPDATE : null;
   if (up && up.busy) return { pose: "downloading", said: up.message || tr("Getting the update") };
   if (MASCOT.flash && Date.now() < MASCOT.flashUntil)
-    return { pose: MASCOT.flash, said: MASCOT.flashSaid || (MASCOT.flash === "problems" ? tr("Finished, with problems") : tr("Finished")) };
+    return { pose: MASCOT.flash, face: MASCOT.flashFace || "",
+             said: MASCOT.flashSaid || (MASCOT.flash === "problems" ? tr("Finished, with problems") : tr("Finished")) };
   const queued = lanes.reduce((k, l) => k + (l.queue || []).length, 0);
   if (queued) return { pose: "waiting", said: tr("{0} waiting their turn", queued) };
   const bg = (st.background || []).find(b => b.status === "running");
@@ -408,15 +444,18 @@ function mascotNow() {
   if (Date.now() - MASCOT.lastActive > MASCOT_DOZE_MS) return { pose: "sleep", said: tr("Hoard is ready. Nothing is running.") };
   return { pose: "idle", said: tr("Hoard is ready. Nothing is running.") };
 }
-// Show what Hoard is doing: the pose, and its words (the button's name, for screen readers, and its tooltip).
+// Show what Hoard is doing: the pose, and its words (the button's name, for screen readers, and its tooltip); its face,
+// and whether it has been at it a while (data-long: a headlamp on a long download, its tongue out at a long job).
 function mascotPaint() {
   const b = document.getElementById("mascot");
   if (!b) return;
   mascotWire(b);
   mascotMilestones();
-  const { pose, said } = mascotNow(), svg = b.querySelector(".hm");
+  const { pose, said, face } = mascotNow(), svg = b.querySelector(".hm");
   mascotHat(svg);
-  if (svg.dataset.pose !== pose) svg.dataset.pose = pose;
+  if (svg.dataset.pose !== pose) { svg.dataset.pose = pose; MASCOT.poseSince = Date.now(); }
+  if (Date.now() - MASCOT.poseSince >= MASCOT_LONG_MS) svg.dataset.long = ""; else delete svg.dataset.long;
+  if (face) svg.dataset.face = face; else delete svg.dataset.face;
   const words = b.querySelector(".mascot-said");
   if (words.textContent !== said) words.textContent = said;
   b.title = said;
