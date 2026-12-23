@@ -50,6 +50,30 @@ class Acknowledgements(IsolatedTestCase):
                     text = shipped.split(f"\n{i['npm']}\n", 1)[1]
                     self.assertTrue(text.startswith(f"{i['license']} License"), i["name"])
 
+    def test_every_crate_and_tool_of_the_window_and_the_videos_is_credited(self):
+        """The Rust crates shell/Cargo.toml names (Hoard's Tauri window, in each app, and what builds it), the Tauri CLI
+        shell/package.json pins, and the Python packages promo/requirements.txt pins (what makes the videos, their
+        thumbnails and the posters) are credited too: by "crate", "shell_npm" and "pypi"."""
+        import json
+        import tomllib
+        cargo = tomllib.loads((REPO / "shell" / "Cargo.toml").read_text("utf-8"))
+        crates = set(cargo.get("dependencies", {})) | set(cargo.get("build-dependencies", {}))
+        for target in cargo.get("target", {}).values():
+            crates |= set(target.get("dependencies", {}))
+        self.assertEqual(crates, {i["crate"] for i in credits.items() if i.get("crate")})
+        shell = json.loads((REPO / "shell" / "package.json").read_text("utf-8"))
+        self.assertEqual(set(shell.get("dependencies", {})) | set(shell.get("devDependencies", {})),
+                         {i["shell_npm"] for i in credits.items() if i.get("shell_npm")})
+        promo = {norm(n) for n in re.findall(r"^([A-Za-z0-9_.-]+)==", (REPO / "promo" / "requirements.txt").read_text("utf-8"), re.M)}
+        self.assertEqual(promo, {norm(i["pypi"]) for i in credits.items() if i.get("pypi")})
+        for i in credits.items():
+            if i.get("crate") == "tauri-build" or i.get("shell_npm"):
+                self.assertEqual(i["in"], "build", i["name"])
+            elif i.get("crate"):
+                self.assertTrue(set(i["in"].split()) <= {"windows", "mac", "linux"}, i["name"])   # (in the apps' window)
+            if i.get("pypi"):
+                self.assertEqual(i["in"], "media", i["name"])
+
     def test_what_the_svelte_bundle_holds_is_credited_as_shipped(self):
         """The npm packages built into hoard/web/ui.generated.js ship with every copy of Hoard: each is credited
         as "all", with the license text scripts/build_ui.mjs writes beside it."""
@@ -68,7 +92,7 @@ class Acknowledgements(IsolatedTestCase):
         for i in credits.items():
             self.assertTrue(bool(i.get("license")) != bool(i.get("about")), i["name"])   # (a license, or what Hoard does with it)
             self.assertTrue(i["url"].startswith("https://"), i["name"])
-            self.assertTrue(set(i["in"].split()) <= {"all", "windows", "mac", "linux", "build", "with"}, i["name"])
+            self.assertTrue(set(i["in"].split()) <= {"all", "windows", "mac", "linux", "build", "media", "with"}, i["name"])
         # issue #438: the tools Hoard brings libraries in from, works alongside, or is made and listed as
         for name in ("KonoAsset", "BB's Library Manager (BBLM)", "VRChat Creator Companion", "ALCOM",
                      "VRChat's template-package", "VRChat's package-list-action"):
