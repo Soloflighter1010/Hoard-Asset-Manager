@@ -4,10 +4,17 @@
   // (SETUP_WIRES), by the ids and data attributes here, and fills the boxes it keeps (the features, the addresses
   // kept, a service's fields). Words written here are translated as the page is; tr() for those made with a value.
   import StyleChoices from './StyleChoices.svelte';
+  import MascotTeacher from './MascotTeacher.svelte';
   let { name, m = {}, tr = s => s } = $props();
+  // The mascot teaching each step (issue #634): a pose for what it's about (mascot.js's)
+  const POSES = { welcome: 'new', language: 'idle', access: 'idle', features: 'working', look: 'new', stores: 'reading',
+                  signin: 'waiting', payhip: 'reading', browser: 'working', folder: 'catch', notifications: 'new',
+                  closing: 'sleep', done: 'success' };
   // the languages, each in its own words
   const LANGUAGES = [['en', 'English'], ['ja', '日本語'], ['ko', '한국어']];
 </script>
+
+<MascotTeacher pose={POSES[name] || 'idle'} />
 
 {#if name === 'language'}
   <h2 id="setupTitle">Choose your language</h2>
