@@ -6035,9 +6035,20 @@ function drawSets() {
     rest = s ? setMoreModel(s) : null;
   }
   const headNow = JSON.stringify(head), restNow = JSON.stringify(rest);
+  // a splash while they're read and their pictures in view come in (ui/SetsSplash.svelte): put up when Sets and
+  // Wishlists opens, or another set does, and told once what opened there is drawn
+  const at = on ? state.set || "*" : "";
+  HoardUI.sets.opening($("#setSplash"), at, at && { title: setsSplashTitle(), host: view, watch: [view, $("#grid"), more] }, tr);
   if (headNow !== setViewShown) { HoardUI.sets.view(view, head && head[0], head && head[1], tr); setViewShown = headNow; wishToolsNow(); }
   if (restNow !== setMoreShown) { HoardUI.sets.more(more, rest, tr); setMoreShown = restNow; }
+  if (at && head && head[0] !== "reading") HoardUI.sets.ready(at);
   showSpots();   // (what's new on a set's page, after an update: issue #244)
+}
+// What Sets and Wishlists' splash says: the set or wishlist opening, by its name once it's known, or the sets.
+function setsSplashTitle() {
+  const s = state.set && SETS ? SETS.sets.find(x => x.id === state.set) : null;
+  if (s) return tr("Opening {0}", s.name);
+  return featureOn("wishlists") ? tr("Opening your sets and wishlists") : tr("Opening your sets");
 }
 // How many sets you have, in words.
 // Sets and Wishlists' heading: what's there, as its tab counts it (wishlists too, when there are any: the tab said 2

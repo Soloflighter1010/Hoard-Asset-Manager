@@ -670,6 +670,118 @@ class Page(IsolatedTestCase):
 
 
 @unittest.skipUnless(BROWSER, "needs Playwright's Chromium (python -m playwright install chromium)")
+class OpeningSplash(IsolatedTestCase):
+    """Sets and Wishlists' splash (ui/SetsSplash.svelte, 6.0 beta 4's notes): over the sets area while the sets are
+    read and their pictures in view come in, so the tiles show whole; with how many are in; never longer than its
+    limit, whatever doesn't come; the tabs above it still work; and none at all when the pictures are there already."""
+
+    PNG = bytes.fromhex("89504e470d0a1a0a0000000d4948445200000001000000010806000000"
+                        "1f15c4890000000d49444154789c63f8cfc0f01f0005000201a5f0a4f40000000049454e44ae426082")
+
+    def setUp(self):
+        from hoard import config, library, server
+        tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(__import__("shutil").rmtree, tmp, True)
+        env = mock.patch.dict(os.environ, {"HOARD_DATA_DIR": str(tmp / "data")})
+        env.start()
+        self.addCleanup(env.stop)
+        (tmp / "dl").mkdir()
+        self.srv = server.AppServer(("127.0.0.1", 0), {**config.load_config(), "root": str(tmp / "dl"), "setup_done": True,
+                                                      "ui": {"toured": True}}, lan=False)
+        with self.srv.lib.lock:   # (in memory only)
+            self.srv.lib.data["items"] = [library.item("booth", str(n), name=f"Thing {n}", creator="Kitsu",
+                                                       url=f"https://booth.pm/ja/items/{n}") for n in range(1, 4)]
+        threading.Thread(target=self.srv.serve_forever, daemon=True).start()
+        self.addCleanup(self.srv.server_close)
+        self.addCleanup(self.srv.shutdown)
+        products = {f"booth:x{n}": {"store": "booth", "name": f"Wanted {n}", "creator": "Mochi", "url": f"https://booth.pm/ja/items/{100 + n}",
+                                    "thumbnail": f"https://booth.pximg.net/c/x/{n}.jpg"} for n in range(1, 9)}
+        code, _ = sets.share_code({"name": "Party night", "items": list(products), "products": products})
+        self.made = Tab.api(self, "/api/sets", {"action": "import", "code": code})["made"]
+        self.held = []   # (the pictures asked for, while they're held back)
+
+    def page(self, browser):
+        """The Library in a browser, each picture it asks for held back until release() (self.held: those waiting)."""
+        page = browser.new_page(viewport={"width": 1400, "height": 900})
+        self.errors = []
+        page.on("pageerror", lambda e: self.errors.append(str(e)))
+        page.route(lambda url: "pximg" in url or "/setpic" in url or "/api/set-picture" in url or url.endswith((".jpg", ".png")),
+                   lambda route: self.held.append(route))
+        return page
+
+    def release(self, page):
+        """Give the page every picture it has asked for, and any it asks for from now on."""
+        for route in self.held:
+            route.fulfill(status=200, content_type="image/png", body=self.PNG)
+        self.held.clear()
+        page.unroute_all(behavior="wait")   # (any asked for meanwhile: held, then given too)
+        for route in self.held:
+            route.fulfill(status=200, content_type="image/png", body=self.PNG)
+        self.held.clear()
+
+    def test_it_waits_for_the_pictures_in_view(self):
+        from playwright.sync_api import sync_playwright
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch()
+            page = self.page(browser)
+            page.goto(self.srv.entry_url())
+            page.locator(".slot").first.wait_for()
+            page.locator('#storeSeg [data-store="Sets"]').click()
+            splash = page.locator("#setSplash .sets-splash")
+            splash.wait_for(state="visible", timeout=5000)
+            self.assertIn("Opening your sets and wishlists", splash.inner_text())
+            count = page.locator("#setSplash .splash-count .n")
+            count.wait_for(state="visible")
+            self.assertRegex(count.inner_text(), r"^Pictures: 0 of [1-9]\d*$", "waiting for the pictures in view")
+            page.wait_for_timeout(800)
+            self.assertTrue(splash.is_visible(), "still up while they're held back")
+            self.release(page)
+            splash.wait_for(state="detached", timeout=5000)
+            self.assertTrue(page.evaluate("[...document.querySelectorAll('#setView img')].every(i => i.complete)"),
+                            "its pictures are in once it's gone")
+            # a set opened: its own splash, by its name, until its pictures are in
+            page.route(lambda url: "pximg" in url or "/setpic" in url or url.endswith((".jpg", ".png")), lambda route: self.held.append(route))
+            page.locator("[data-setopen]", has_text="Party night").click()
+            splash.wait_for(state="visible", timeout=5000)
+            self.assertIn("Opening Party night", splash.inner_text())
+            self.release(page)
+            splash.wait_for(state="detached", timeout=5000)
+            shown = page.evaluate("[...document.querySelectorAll('#setView img, #grid img, #setMore img')]"
+                                  ".filter(i => i.getBoundingClientRect().top < innerHeight).map(i => i.complete)")
+            self.assertTrue(shown and all(shown), shown)
+            # back to every set: the pictures are in already, so it goes before it shows
+            page.locator("[data-setx=back]").first.click()
+            page.locator("[data-setopen]").first.wait_for()
+            page.wait_for_timeout(600)
+            self.assertEqual(page.locator("#setSplash .sets-splash").count(), 0)
+            browser.close()
+        self.assertEqual(self.errors, [])
+
+    def test_never_longer_than_its_limit_and_the_tabs_still_work(self):
+        from playwright.sync_api import sync_playwright
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch()
+            page = self.page(browser)   # (the pictures never come)
+            page.goto(self.srv.entry_url().replace("/#", f"/#store=Sets&set={self.made}&"))
+            splash = page.locator("#setSplash .sets-splash")
+            splash.wait_for(state="visible", timeout=5000)
+            started = time.monotonic()
+            splash.wait_for(state="detached", timeout=12000)
+            self.assertLess(time.monotonic() - started, 8, "it goes after its limit, whatever hasn't come")
+            self.assertTrue(page.locator("[data-setx=back]").first.is_visible(), "the set, as it is")
+            # up again, then another tab chosen while it's up: it goes, and that tab opens
+            page.locator("[data-setx=back]").first.click()
+            splash.wait_for(state="visible", timeout=5000)
+            page.locator('#storeSeg [data-store=""]').first.click()
+            splash.wait_for(state="detached", timeout=3000)
+            self.assertTrue(page.locator("#setView").is_hidden())
+            for route in self.held:   # (let go before the browser closes)
+                route.abort()
+            self.held.clear()
+            browser.close()
+        self.assertEqual(self.errors, [])
+
+
 class Tab(IsolatedTestCase):
     """The Sets tab: sets of any products, downloaded or not, yours or not yet; shared, and added from a share."""
 
