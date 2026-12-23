@@ -1,0 +1,10 @@
+{
+  "schema_version": 1,
+  "asset_id": "hoard.mascot-sticker",
+  "name": "Hoard Mascot Sticker",
+  "creator": "Hoard",
+  "version": "1.0.0",
+  "category": "Texture",
+  "thumbnail": "preview.png",
+  "files": ["HoardMascotSticker.unitypackage", "preview.png", "README.txt"]
+}

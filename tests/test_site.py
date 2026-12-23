@@ -28,6 +28,7 @@ sys.path.insert(0, str(REPO / "scripts"))
 import build_site_changelog as changelog  # noqa: E402
 import build_site_docs as docs  # noqa: E402
 import build_press_kit as press  # noqa: E402
+import example_product as example  # noqa: E402
 import version_assets  # noqa: E402
 import site_chrome  # noqa: E402
 import build_vcc_page  # noqa: E402
@@ -58,6 +59,7 @@ def built_site() -> Path:
     deployed_videos(out)
     docs.build(out / "docs")
     press.build(out)
+    example.build(out / "examples")   # (the asset manifest's example product: manifest.html's download)
     return out
 
 
@@ -126,7 +128,7 @@ class TheSite(IsolatedTestCase):
                 target = posixpath.normpath(posixpath.join(posixpath.dirname(name), path)) if path else name
                 if target == "vcc":
                     continue   # the listing's page, put at vcc/ on deploy
-                if target == "demo":
+                if target == "demo" or target.startswith("demo/"):
                     continue   # Try Hoard (issue #394), built at demo/ on deploy: test_site_demo builds and checks it
                 if target in (".", "docs") or path.endswith("/"):
                     target = posixpath.join("" if target == "." else target, "index.html")

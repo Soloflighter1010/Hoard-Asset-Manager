@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' blob:; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
   <title>Asset manifest maker</title>
   <meta name="description" content="Make asset-manifest.json for an avatar asset you sell: its name, version, kind, the avatars it fits, what it needs, its picture and files, for Hoard and any other tool to read. Made in your browser, sent nowhere.">
@@ -63,13 +63,48 @@
       <p class="lede">Put an <code>asset-manifest.json</code> at the top of the folder or zip you sell, and Hoard
         (and any other tool that reads the format) knows your asset's name, version, kind, the avatars it fits and
         what it needs, without guessing from its file names.</p>
-      <p class="meta">Made here, in your browser: nothing you type is sent anywhere. The format is open:
+      <p class="meta">Made here, in your browser: nothing you choose or type is sent anywhere. The format is open:
         <a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/blob/main/docs/ASSET-MANIFEST.md">its description</a>
         and <a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/blob/main/docs/schemas/asset-manifest-v1.schema.json">its JSON Schema</a>.</p>
     </section>
-
+    <nav class="toc" aria-label="The steps">
+      <h2>Four steps</h2>
+      <ol>
+        <li><a href="#files">Your files</a></li>
+        <li><a href="#make">About it</a></li>
+        <li><a href="#check">Check and save</a></li>
+        <li><a href="#try">Try it in Hoard</a></li>
+      </ol>
+    </nav>
+    <section id="example" class="mf-example">
+      <img src="examples/hoard-mascot-sticker.png" width="120" height="120" alt="Hoard Mascot Sticker's picture: Hoard's box mascot">
+      <div>
+        <h2>See one first</h2>
+        <p>Hoard Mascot Sticker is a real product with its <code>asset-manifest.json</code>: Hoard's box mascot as a
+          sticker for Unity. Open its zip to see where the manifest goes, beside the files it lists, or start yours
+          from it.</p>
+        <p class="sv-buttons"><a class="button ghost" href="examples/hoard-mascot-sticker.zip" download>Download the example</a>
+          <button class="button ghost" id="mfExample" type="button">Start from the example</button>
+          <a class="button ghost" href="demo/downloads#store=Local">See it in Hoard's demo</a></p>
+      </div>
+    </section>
+    <section id="files">
+      <h2>1. Your files</h2>
+      <p>Choose the folder or zip you sell. Hoard's maker lists its files, finds its picture and a version in its file
+        names, and says where the manifest goes. Only names are read, and the picture you pick, to show it: nothing is
+        uploaded. Already have a manifest? Open it to check or change it.</p>
+      <p class="sv-buttons"><button class="button primary" id="mfChooseFolder" type="button">Choose a folder</button>
+        <button class="button ghost" id="mfChooseZip" type="button">Choose a zip</button>
+        <button class="button ghost" id="mfChooseJson" type="button">Open a manifest you have</button></p>
+      <input type="file" id="mfFolderIn" webkitdirectory multiple hidden tabindex="-1">
+      <input type="file" id="mfZipIn" accept=".zip,application/zip" hidden tabindex="-1">
+      <input type="file" id="mfJsonIn" accept=".json,application/json" hidden tabindex="-1">
+      <p id="mfFilesSaid" class="mf-said" role="status"></p>
+    </section>
     <section id="make">
-      <h2>Your asset</h2>
+      <h2>2. About it</h2>
+      <p class="small">Each field is what you'd say on its store page. Its name, your name, its ID, its version and
+        its files are needed; the rest helps buyers find it.</p>
       <div class="sv-form mf-form">
         <label for="mfName">Its name</label>
         <input id="mfName" maxlength="300" autocomplete="off" placeholder="Cyberpunk Jacket">
@@ -86,25 +121,44 @@
           <option>Texture</option><option>Shader</option><option>Gimmick</option><option>Script</option>
           <option>Tool</option><option>Animation</option><option>World</option><option>Other</option>
         </select>
-        <label for="mfAvatars">Avatars it fits <span class="small">(one a line)</span></label>
+        <label for="mfAvatars">Avatars it fits <span class="small">(one a line; Hoard suggests them as tags)</span></label>
         <textarea id="mfAvatars" rows="3" placeholder="Novabeast&#10;Rexouium"></textarea>
         <label for="mfNeeds">What it needs <span class="small">(shaders, tools, other assets: one a line)</span></label>
         <textarea id="mfNeeds" rows="2" placeholder="Poiyomi Toon Shader"></textarea>
-        <label for="mfFiles">Its files <span class="small">(as they are in the folder or zip, from its top, with /: one a line)</span></label>
-        <textarea id="mfFiles" rows="3" spellcheck="false" placeholder="CyberpunkJacket.unitypackage"></textarea>
-        <label for="mfThumb">Its picture <span class="small">(a PNG, JPEG, WebP or GIF file among them, if you like)</span></label>
-        <input id="mfThumb" maxlength="1000" autocomplete="off" spellcheck="false" placeholder="preview.png">
-        <label for="mfLinks">Its pages on the stores <span class="small">(product pages, one a line: Booth, Gumroad, Payhip, itch.io)</span></label>
+        <label for="mfFiles">Its files <span class="small">(as they are in the folder or zip, from where the manifest goes, with /: one a line)</span></label>
+        <textarea id="mfFiles" rows="4" spellcheck="false" placeholder="CyberpunkJacket.unitypackage"></textarea>
+        <label for="mfThumb">Its picture <span class="small">(a PNG, JPEG, WebP or GIF file among them: its tile in Hoard)</span></label>
+        <input id="mfThumb" maxlength="1000" autocomplete="off" spellcheck="false" placeholder="preview.png" list="mfPictures">
+        <datalist id="mfPictures"></datalist>
+        <img id="mfThumbShown" class="mf-thumb" alt="" hidden>
+        <label for="mfLinks">Its pages on the stores <span class="small">(product pages, one a line: Booth, Gumroad, Payhip, itch.io, Jinxxy. Hoard keeps them as links and never reads them)</span></label>
         <textarea id="mfLinks" rows="3" spellcheck="false" placeholder="https://booth.pm/en/items/1234567"></textarea>
-        <ul id="mfProblems" class="mf-problems" aria-live="polite"></ul>
-        <label for="mfOut">asset-manifest.json</label>
-        <textarea id="mfOut" rows="24" readonly spellcheck="false"></textarea>
-        <p class="sv-buttons"><button class="button primary" id="mfSave" type="button" disabled>Save asset-manifest.json</button>
-          <button class="button ghost" id="mfCopy" type="button" disabled>Copy it</button>
-          <span id="mfSaid" class="small" role="status"></span></p>
       </div>
     </section>
-
+    <section id="check">
+      <h2>3. Check and save</h2>
+      <p class="small">Checked as Hoard checks one. What it says below is what to fix.</p>
+      <ul id="mfProblems" class="mf-problems" aria-live="polite"></ul>
+      <p id="mfOk" class="mf-ok" hidden>It checks out: Hoard reads it as you describe it.</p>
+      <div class="sv-form mf-form">
+        <label for="mfOut">asset-manifest.json</label>
+        <textarea id="mfOut" rows="16" readonly spellcheck="false"></textarea>
+      </div>
+      <p class="sv-buttons"><button class="button primary" id="mfSave" type="button" disabled>Save asset-manifest.json</button>
+        <button class="button ghost" id="mfCopy" type="button" disabled>Copy it</button>
+        <span id="mfSaid" class="small" role="status"></span></p>
+      <p id="mfWhere" class="mf-where">Put it at the top of your asset's folder, or of its zip (or in the zip's one
+        folder, when its files are in one), beside the files it lists.</p>
+    </section>
+    <section id="try">
+      <h2>4. Try it in Hoard</h2>
+      <p>See your product in Hoard's demo as a buyer's Hoard shows it, from this manifest: its name, picture,
+        version and Hoard ready, in Local. The demo runs in your browser, so nothing is sent anywhere.</p>
+      <p class="sv-buttons"><button class="button primary" id="mfTry" type="button" disabled>Try it in Hoard's demo</button>
+        <span id="mfTrySaid" class="small" role="status"></span></p>
+      <p class="small">Or, once your manifest is in the folder or zip, open the demo's Local and choose
+        <strong>Add your own</strong> with it, as a buyer adds it to Hoard.</p>
+    </section>
     <section id="badge" hidden>
       <h2>The Hoard Ready badge</h2>
       <p>Your manifest checks out. Once it's at the top of the folder or zip you sell, you can show this on the
@@ -183,6 +237,7 @@
       Not affiliated with VRChat, Booth, Gumroad, Jinxxy, Payhip or itch.io.</p>
   </footer>
   <script src="manifest-rules.js" defer></script>
+  <script src="manifest-zip.js" defer></script>
   <script src="manifest.js" defer></script>
 </body>
 </html>

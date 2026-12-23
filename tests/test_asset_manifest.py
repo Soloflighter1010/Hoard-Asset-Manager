@@ -6,6 +6,7 @@ import io
 import json
 import os
 import tempfile
+import unittest
 import zipfile
 from pathlib import Path
 from unittest import mock
@@ -79,7 +80,8 @@ class TheFormat(IsolatedTestCase):
             ("a file twice", manifest(files=["A.zip", "a.zip"])), ("the manifest itself", manifest(files=["asset-manifest.json"])),
             ("a picture that isn't one", manifest(thumbnail="readme.txt")),
             ("a Gumroad download page", manifest(store_links={"gumroad": "https://gumroad.com/d/0123456789abcdef"})),
-            ("a Jinxxy page (not a store a manifest names)", manifest(store_links={"jinxxy": "https://jinxxy.com/kitsu/Tail"})),
+            ("Jinxxy's inventory", manifest(store_links={"jinxxy": "https://jinxxy.com/my/inventory"})),
+            ("a Jinxxy page as Booth", manifest(store_links={"booth": "https://jinxxy.com/kitsu/Tail"})),
             ("an itch.io download page", manifest(store_links={"itch": "https://kitsu.itch.io/paw/download/abc"})),
             ("another site as Booth", manifest(store_links={"booth": "https://example.com/items/1"})),
             ("plain http", manifest(store_links={"booth": "http://booth.pm/en/items/1"})),
@@ -117,6 +119,8 @@ class ReadingIt(IsolatedTestCase):
         with self.assertRaises(am.ManifestError):
             am.find(folder(manifest(), files=["CyberpunkJacket.unitypackage"]))   # (its thumbnail isn't there)
         self.assertTrue(am.find(folder(manifest(files=["cyberpunkjacket.UNITYPACKAGE"]))), "letter case aside")
+        self.assertEqual(am.missing(manifest(files=["CyberpunkJacket.unitypackage", "preview.png"]), ["CyberpunkJacket.unitypackage"]),
+                         ["preview.png"], "its picture, one of its files, said once")
 
     def test_a_link_out_of_the_folder_isnt_followed(self):
         outside = Path(tempfile.mkdtemp()) / "elsewhere.json"
@@ -195,6 +199,20 @@ class InLocal(IsolatedTestCase):
         self.assertEqual((dest / "_thumbnail.png").read_bytes(), PNG, "its picture, for its tile")
         kept = Manifest(local.local_dir(self.root)).assets[rec["key"]]
         self.assertEqual(kept["from_manifest"]["version"], "2.4.0", "kept with its record")
+
+    def test_a_jinxxy_page_counts_kept_as_a_link_never_read(self):
+        """A creator who sells on Jinxxy: their manifest counts, its Jinxxy page kept as the product's link (last of
+        the stores: another store's page comes first), and never read, not even by Fill in from its page."""
+        jinxxy = {"jinxxy": "https://jinxxy.com/kitsu/Tail?ref=x"}
+        self.assertEqual(problems(manifest(store_links=jinxxy)), [])
+        rec = local.add(self.cfg, self.root, str(folder(manifest(store_links=jinxxy))))
+        self.assertEqual((rec["page_store"], rec["page"]), ("jinxxy", "https://jinxxy.com/kitsu/Tail"))
+        self.assertEqual(rec["from_manifest"]["version"], "2.4.0", "it counts: Hoard ready")
+        both = am.as_local(am.parse(json.dumps(manifest(store_links={**jinxxy, "booth": "https://booth.pm/en/items/1"}))))
+        self.assertEqual(both["page"], ("booth", "https://booth.pm/en/items/1"))
+        from hoard import wishlists
+        with self.assertRaisesRegex(wishlists.LinkError, "no longer reads Jinxxy's pages"):
+            wishlists.from_product_page(rec["page"], never)
 
     def test_what_you_typed_wins(self):
         rec = local.add(self.cfg, self.root, str(folder(manifest())), name="My jacket", creator="Me", note="Mine")
@@ -810,7 +828,7 @@ class TheMaker(IsolatedTestCase):
             page.wait_for_selector("#mfEmbedSaid:not(:empty)")
             self.assertEqual(page.evaluate("navigator.clipboard.readText()"), light, "Copy the Markdown")
             self.assertEqual(am.parse(made), am.example(), "what Hoard reads is what was typed")
-            stores = {"booth.pm": "booth", "gumroad.com": "gumroad", "payhip.com": "payhip", "itch.io": "itch"}
+            stores = {"booth.pm": "booth", "gumroad.com": "gumroad", "payhip.com": "payhip", "itch.io": "itch", "jinxxy.com": "jinxxy"}
             for link in ("https://booth.pm/items/1234567", "https://booth.pm/ja/items/1234567", "https://kitsu.booth.pm/",
                          "https://kitsu.booth.pm/items/12", "https://booth.pm/en/search/jacket", "https://booth.pm/",
                          "https://www.booth.pm/en/items/1", "https://accounts.booth.pm/", "https://www.gumroad.com/l/jacket",
@@ -818,9 +836,11 @@ class TheMaker(IsolatedTestCase):
                          "https://gumroad.com/library", "https://payhip.com/b/AbC12", "https://payhip.com/kitsu",
                          "https://kitsu.itch.io/paw", "https://kitsu.itch.io/", "https://itch.io/games",
                          "https://kitsu.itch.io/paw/download/abc", "https://booth.pm:8443/en/items/1",
-                         "https://BOOTH.pm/en/items/9?x=1#y", "https://booth.pm./en/items/1"):
+                         "https://BOOTH.pm/en/items/9?x=1#y", "https://booth.pm./en/items/1",
+                         "https://jinxxy.com/kitsu/Tail", "https://www.jinxxy.com/kitsu", "https://jinxxy.com/my/inventory",
+                         "https://jinxxy.com/kitsu/products", "https://jinxxy.com/kitsu/Tail/x", "https://shop.jinxxy.com/x"):
                 with self.subTest(link=link):
-                    said = page.evaluate("t => storeLink(t)", link)
+                    said = page.evaluate("t => HoardManifest.storeLink(t)", link)
                     store = next((s for h, s in stores.items() if link.lower().split("/")[2].split(":")[0].rstrip(".").endswith(h)), "booth")
                     try:
                         hoards = am.parse(json.dumps(manifest(store_links={store: link})))["store_links"][store]
@@ -829,7 +849,7 @@ class TheMaker(IsolatedTestCase):
                     self.assertEqual(said.get("url"), hoards, said)
             for text in ("Cafe\u0301 Jacket", "Jacket\u200b", " Jacket", "A  B", "A\u00a0B", "Café Jacket"):
                 with self.subTest(text=text):
-                    self.assertEqual(page.evaluate("t => untidy(t)", text), bool(problems(manifest(name=text))))
+                    self.assertEqual(page.evaluate("t => HoardManifest.untidy(t)", text), bool(problems(manifest(name=text))))
             page.fill("#mfLinks", "https://gumroad.com/d/0123456789abcdef")
             self.assertIn("isn't a product's public page", page.locator("#mfProblems").inner_text())
             self.assertTrue(page.locator("#mfSave").is_disabled())
@@ -838,6 +858,344 @@ class TheMaker(IsolatedTestCase):
             self.assertEqual({u.split("/", 3)[2] for u in requests}, {"hoard.furryup.link"}, "nothing sent anywhere else")
             browser.close()
 
+
+
+def example_product():
+    """scripts/example_product.py: Hoard's example product, made as the website's deploy makes it."""
+    import sys
+    sys.path.insert(0, str(REPO / "scripts"))
+    import example_product as made
+    return made
+
+
+class TheExampleProduct(IsolatedTestCase):
+    """Hoard's example product (examples/hoard-mascot-sticker, scripts/example_product.py): a zip made as a creator
+    sells one, with an asset-manifest.json Hoard reads, a package Hoard's own maker made, and the same manifest the
+    website's maker starts from."""
+
+    def test_a_buyers_hoard_reads_its_zip(self):
+        import shutil
+        from hoard import packages
+        made = example_product()
+        out = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, out, True)
+        zipped = made.build(out)
+        m = made.manifest()
+        self.assertEqual(am.find(zipped), m, "its manifest, from the zip's one folder, checks out")
+        self.assertTrue((out / "hoard-mascot-sticker.png").is_file(), "its picture, beside the zip on the website")
+        with zipfile.ZipFile(zipped) as z:
+            self.assertEqual(sorted(z.namelist()), sorted(f"Hoard Mascot Sticker/{n}" for n in [am.NAME, *m["files"]]))
+            package = io.BytesIO(z.read("Hoard Mascot Sticker/HoardMascotSticker.unitypackage"))
+        guid = next(line.split(":", 1)[1].strip() for line in (made.SOURCE / "HoardMascotSticker.png.meta").read_text().splitlines()
+                    if line.startswith("guid:"))
+        held = packages.read_unitypackage(package)
+        self.assertEqual({g: a["path"] for g, a in held.items() if a["size"] is not None},
+                         {guid: "Assets/Hoard Mascot Sticker/HoardMascotSticker.png"}, "the sticker, with its own GUID")
+        rec = local.add({**config.load_config(), "root": str(out / "hoard")}, out / "hoard", str(zipped))
+        self.assertEqual((rec["name"], rec["creator"], rec["from_manifest"]),
+                         ("Hoard Mascot Sticker", "Hoard", {"asset_id": "hoard.mascot-sticker", "version": "1.0.0", "thumbnail": "preview.png"}))
+
+    def test_the_makers_example_is_this_manifest(self):
+        import re
+        import subprocess
+        import shutil
+        if not shutil.which("node"):
+            self.skipTest("needs Node.js")
+        script = (REPO / "site" / "manifest.js").read_text("utf-8")
+        given = re.search(r"^const EXAMPLE = (\{.*?\});$", script, re.M | re.S).group(1)
+        shown = subprocess.run(["node", "-e", f"process.stdout.write(JSON.stringify({given}))"], capture_output=True, text=True,
+                               timeout=60, check=True).stdout
+        self.assertEqual(json.loads(shown), json.loads((example_product().SOURCE / am.NAME).read_text("utf-8")))
+
+
+class TheGuidedMaker(IsolatedTestCase):
+    """manifest.html, step by step: the example to start from, the folder or zip you sell (read here, by name), a manifest
+    you have, the check (as Hoard's: what's missing from what you chose too), and Try it in Hoard, which hands what it
+    made to the demo. The page's reader agrees with Hoard's."""
+
+    @classmethod
+    def setUpClass(cls):
+        import shutil
+        try:
+            from playwright.sync_api import sync_playwright
+            with sync_playwright() as pw:
+                pw.chromium.launch().close()
+        except Exception:
+            raise unittest.SkipTest("no Playwright browser here")
+        cls.site = Path(tempfile.mkdtemp()) / "site"
+        shutil.copytree(REPO / "site", cls.site)
+        cls.zip = example_product().build(cls.site / "examples")
+
+    @classmethod
+    def tearDownClass(cls):
+        import shutil
+        shutil.rmtree(cls.site.parent, ignore_errors=True)
+
+    def setUp(self):
+        from playwright.sync_api import sync_playwright
+        self.pw = sync_playwright().start()
+        self.addCleanup(self.pw.stop)
+        browser = self.pw.chromium.launch()
+        self.addCleanup(browser.close)
+        self.page = browser.new_page()
+        self.errors, self.asked = [], []
+        self.page.on("pageerror", lambda e: self.errors.append(str(e)))
+        self.page.on("request", lambda r: self.asked.append(r.url))
+        self.page.route("**/*", self.serve)
+        self.page.goto("https://hoard.furryup.link/manifest.html")
+
+    def serve(self, route):
+        """The website, as deployed (with the example product), at its own address; the demo's page a stand-in."""
+        url = route.request.url
+        name = url.split("hoard.furryup.link/", 1)[-1].split("#")[0].split("?")[0]
+        if url.startswith("https://hoard.furryup.link/demo/"):
+            return route.fulfill(content_type="text/html", body="<!doctype html><title>The demo</title>")
+        kind = {"html": "text/html", "js": "text/javascript", "css": "text/css", "png": "image/png", "svg": "image/svg+xml",
+                "woff2": "font/woff2", "zip": "application/zip"}.get(name.rsplit(".", 1)[-1], "application/octet-stream")
+        if url.startswith("https://hoard.furryup.link/") and (self.site / name).is_file():
+            return route.fulfill(path=str(self.site / name), content_type=kind)
+        return route.fulfill(status=404)
+
+    def handed(self) -> dict:
+        """What Try it in Hoard handed to the demo."""
+        self.page.wait_for_url("**/demo/downloads#store=Local&try")
+        return json.loads(self.page.evaluate("localStorage.getItem('hoard-demo-try')"))
+
+    def tearDown(self):
+        self.assertEqual(self.errors, [])
+        self.assertEqual({u.split("/", 3)[2] for u in self.asked if not u.startswith(("blob:", "data:"))}, {"hoard.furryup.link"},
+                         "nothing sent anywhere else")
+
+    def test_start_from_the_example_and_try_it(self):
+        page = self.page
+        self.assertTrue(page.locator("#mfTry").is_disabled(), "nothing to try yet")
+        self.assertTrue((self.site / page.locator("#example a[download]").get_attribute("href")).is_file(), "its download")
+        page.click("#mfExample")
+        page.wait_for_function("document.getElementById('mfThumbShown').naturalWidth > 0")
+        self.assertEqual(page.locator("#mfProblems li").count(), 0, page.locator("#mfProblems").inner_text())
+        self.assertTrue(page.locator("#mfOk").is_visible())
+        self.assertEqual(am.parse(page.input_value("#mfOut")), example_product().manifest())
+        page.click("#mfTry")
+        handed = self.handed()
+        self.assertEqual(am.parse(handed["text"]), example_product().manifest())
+        self.assertEqual((handed["names"], handed["name"]), (None, "Hoard Mascot Sticker"), "the example's files aren't chosen")
+        self.assertTrue(handed["picture"].startswith("data:image/png;base64,"), "its picture, drawn from the page's")
+
+    def test_the_zip_you_sell(self):
+        page = self.page
+        page.set_input_files("#mfZipIn", str(self.zip))
+        page.wait_for_selector("#mfFilesSaid:has-text('checks out')")
+        self.assertEqual((page.input_value("#mfName"), page.input_value("#mfId"), page.input_value("#mfVersion")),
+                         ("Hoard Mascot Sticker", "hoard.mascot-sticker", "1.0.0"), "what its manifest says")
+        self.assertEqual(page.inner_text("#mfWhere"), "Put it in the zip's \u201cHoard Mascot Sticker\u201d folder, beside its files.")
+        page.wait_for_function("document.getElementById('mfThumbShown').src.startsWith('blob:') && document.getElementById('mfThumbShown').naturalWidth === 512")
+        page.click("#mfTry")
+        handed = self.handed()
+        self.assertEqual(sorted(handed["names"]), sorted(example_product().manifest()["files"]), "the names of what's beside it")
+        self.assertEqual(handed["picture"], "data:image/png;base64," + __import__("base64").b64encode(
+            (example_product().SOURCE / "preview.png").read_bytes()).decode(), "its own picture, from the zip")
+
+    def test_a_folder_without_one_yet(self):
+        import shutil
+        mine = Path(tempfile.mkdtemp()) / "Fox Jacket"
+        self.addCleanup(shutil.rmtree, mine.parent, True)
+        (mine / "Textures").mkdir(parents=True)
+        for rel in ("Fox_Jacket_v1.2.unitypackage", "Fox_Jacket_v1.1.unitypackage", "Textures/fur.png", ".DS_Store"):
+            (mine / rel).write_bytes(b"x")
+        shutil.copy2(example_product().SOURCE / "preview.png", mine / "preview.png")
+        page = self.page
+        page.set_input_files("#mfFolderIn", str(mine))
+        page.wait_for_selector("#mfFilesSaid:has-text('listed in step 2')")
+        self.assertEqual(sorted(page.input_value("#mfFiles").split("\n")),
+                         ["Fox_Jacket_v1.1.unitypackage", "Fox_Jacket_v1.2.unitypackage", "Textures/fur.png", "preview.png"],
+                         "its files, from inside it, without the system's own")
+        self.assertEqual((page.input_value("#mfName"), page.input_value("#mfVersion"), page.input_value("#mfThumb")),
+                         ("Fox Jacket", "1.2", "preview.png"), "its name, the newest version in its names, and its picture")
+        self.assertEqual(page.inner_text("#mfWhere"), "Put it at the top of your \u201cFox Jacket\u201d folder, beside its files.")
+        self.assertIn("It needs", page.inner_text("#mfProblems") + " It needs")   # (no creator yet)
+        page.fill("#mfCreator", "Kitsu")
+        self.assertFalse(page.locator("#mfSave").is_disabled(), page.inner_text("#mfProblems"))
+        made = am.parse(page.input_value("#mfOut"))
+        self.assertEqual((made["asset_id"], made["thumbnail"]), ("kitsu.fox-jacket", "preview.png"), "an ID from the names")
+        page.fill("#mfFiles", page.input_value("#mfFiles") + "\nMissing.txt")
+        page.wait_for_selector("#mfProblems li")
+        self.assertEqual(page.inner_text("#mfProblems"), "files: not in the asset: Missing.txt.", "as Hoard would say")
+        self.assertTrue(page.locator("#mfTry").is_disabled())
+        page.fill("#mfFiles", "\n".join(made["files"]))
+        (mine / am.NAME).write_text(page.input_value("#mfOut"), "utf-8")
+        self.assertEqual(am.find(mine)["asset_id"], "kitsu.fox-jacket", "Hoard reads what it made, where it said to put it")
+
+    def test_a_manifest_you_have(self):
+        import shutil
+        d = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, d, True)
+        (d / am.NAME).write_text(json.dumps(manifest(price="10", store_links={"jinxxy": "https://jinxxy.com/kitsu/Tail?x=1"})), "utf-8")
+        self.page.set_input_files("#mfJsonIn", str(d / am.NAME))
+        self.page.wait_for_selector("#mfFilesSaid:not(:empty)")
+        self.assertIn('"price" isn\'t a field of the format', self.page.inner_text("#mfFilesSaid"))
+        self.assertEqual(self.page.input_value("#mfName"), "Cyberpunk Jacket", "what it says is in the fields, to fix")
+        self.assertEqual(am.parse(self.page.input_value("#mfOut"))["store_links"], {"jinxxy": "https://jinxxy.com/kitsu/Tail"},
+                         "a Jinxxy page counts, kept as a link")
+
+    def zip_read_here(self, entries: dict, picture: str = "") -> dict:
+        """What the page reads of a zip made of entries ({path: bytes}): its manifest (or why it can't take it), its
+        files, and whether the picture named is there to read."""
+        import base64
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+            for name, data in entries.items():
+                z.writestr(name, data)
+        return self.page.evaluate("""async ([b64, picture]) => {
+            const bytes = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+            const a = await HoardManifest.assetFrom([new File([bytes], "Kit.zip", { type: "application/zip" })]);
+            return { manifest: a.manifest, problem: a.manifestProblem, base: a.base,
+                     picture: picture ? (await a.read(picture, 1 << 20)) !== null : null };
+        }""", [base64.b64encode(buf.getvalue()).decode(), picture]), buf
+
+    def test_a_zip_is_read_as_hoard_reads_one(self):
+        """Its manifest and picture by their exact names, as Hoard reads a zip; one too big or not in UTF-8 said so
+        (not taken as none); a picture shown only when Hoard keeps it (PNG, JPEG or WebP, by its bytes)."""
+        import shutil
+        d = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, d, True)
+        good = json.dumps(manifest()).encode()
+        cases = {"a manifest named in other letters": {"Kit/Asset-Manifest.json": good, "Kit/CyberpunkJacket.unitypackage": b"x",
+                                                       "Kit/preview.png": PNG},
+                 "a picture named in other letters": {"Kit/asset-manifest.json": good, "Kit/CyberpunkJacket.unitypackage": b"x",
+                                                      "Kit/Preview.PNG": PNG},
+                 "too big": {"Kit/asset-manifest.json": good[:-1] + b"," + b'"x": "' + b"y" * (am.MAX_BYTES) + b'"}',
+                             "Kit/CyberpunkJacket.unitypackage": b"x"},
+                 "not UTF-8": {"Kit/asset-manifest.json": json.dumps(manifest(name="ジャケット"), ensure_ascii=False).encode("shift_jis"),
+                               "Kit/CyberpunkJacket.unitypackage": b"x", "Kit/preview.png": PNG}}
+        said = {}
+        for name, entries in cases.items():
+            with self.subTest(name):
+                said[name], buf = self.zip_read_here(entries, "preview.png")
+                (d / f"{len(said)}.zip").write_bytes(buf.getvalue())
+                try:
+                    hoards = am.in_zip(d / f"{len(said)}.zip")
+                except am.ManifestError as e:
+                    hoards = e
+                if name == "a manifest named in other letters":
+                    self.assertIsNone(hoards)
+                    self.assertEqual((said[name]["manifest"], said[name]["problem"]), (None, None), "none, as Hoard finds none")
+                elif name == "a picture named in other letters":
+                    self.assertIsInstance(hoards, dict, "it checks out (its files: letter case aside)")
+                    self.assertIsNone(am.picture_of(d / f"{len(said)}.zip", "preview.png", 1 << 20), "but Hoard has no picture for it")
+                    self.assertFalse(said[name]["picture"], "nor does the page")
+                    self.assertEqual(self.page.evaluate("([t, p]) => HoardManifest.readManifest(t, p).problems", [said[name]["manifest"],
+                                     ["CyberpunkJacket.unitypackage", "Preview.PNG"]]), [], "(its files: letter case aside, as Hoard checks them)")
+                else:
+                    self.assertIsInstance(hoards, am.ManifestError)
+                    self.assertIsNone(said[name]["manifest"])
+                    self.assertIn("larger than 64 KB" if name == "too big" else "isn't UTF-8", said[name]["problem"])
+        kinds = self.page.evaluate("""bs => bs.map(b => HoardManifest.pictureKind(Uint8Array.from(b)))""",
+                                   [list(PNG), list(b"GIF89a" + bytes(10)), list(b"RIFF\0\0\0\0WEBPVP8 "), list(b"\xff\xd8\xff" + bytes(10))])
+        from hoard import safety
+        self.assertEqual(kinds, ["image/png", None, "image/webp", "image/jpeg"])
+        self.assertEqual([safety.picture_kind(b) for b in (PNG, b"GIF89a" + bytes(10))], ["png", None], "as Hoard's")
+
+    def test_a_new_choice_shows_its_own_picture(self):
+        """The picture shown is the one in what was chosen last (not one of the same name chosen before), and a GIF,
+        which Hoard doesn't keep for a tile, isn't shown or handed to the demo."""
+        import shutil
+        page = self.page
+        page.click("#mfExample")
+        page.wait_for_function("document.getElementById('mfThumbShown').naturalWidth > 0")
+        mine = Path(tempfile.mkdtemp()) / "Fox Jacket"
+        self.addCleanup(shutil.rmtree, mine.parent, True)
+        mine.mkdir()
+        (mine / "preview.png").write_bytes(__import__("base64").b64decode(
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="))
+        (mine / "Fox.unitypackage").write_bytes(b"x")
+        page.set_input_files("#mfFolderIn", str(mine))
+        page.wait_for_selector("#mfFilesSaid:has-text('listed in step 2')")
+        self.assertEqual(page.input_value("#mfThumb"), "preview.png")
+        page.wait_for_function("document.getElementById('mfThumbShown').src.startsWith('blob:')")
+        self.assertEqual(page.evaluate("document.getElementById('mfThumbShown').naturalWidth"), 1, "the folder's, not the example's")
+        (mine / "preview.png").write_bytes(b"GIF89a" + bytes(40))
+        page.set_input_files("#mfFolderIn", str(mine))
+        page.wait_for_selector("#mfFilesSaid:has-text('listed in step 2')")
+        page.wait_for_function("document.getElementById('mfThumbShown').hidden")
+        page.fill("#mfCreator", "Kitsu")
+        page.click("#mfTry")
+        self.assertEqual(self.handed()["picture"], "", "not handed over: Hoard wouldn't show it")
+
+    def test_a_manifest_that_isnt_json_after_another(self):
+        """Choosing a manifest that isn't JSON (or isn't UTF-8) after one that checked out leaves nothing of the last to
+        save or try."""
+        import shutil
+        d = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, d, True)
+        self.page.click("#mfExample")
+        self.assertFalse(self.page.locator("#mfTry").is_disabled())
+        for name, data in (("broken.json", b"{"), ("sjis.json", json.dumps(manifest(name="ジャケット"), ensure_ascii=False).encode("shift_jis"))):
+            with self.subTest(name):
+                (d / name).write_bytes(data)
+                self.page.set_input_files("#mfJsonIn", str(d / name))
+                self.page.wait_for_selector("#mfFilesSaid:has-text('isn')")
+                self.assertEqual(self.page.input_value("#mfName"), "")
+                self.assertTrue(self.page.locator("#mfTry").is_disabled())
+                self.assertTrue(self.page.locator("#mfSave").is_disabled())
+
+    def test_a_zip_that_says_less_than_it_holds(self):
+        """A file in a zip is unpacked no further than the size the zip's directory gives it: one holding more is
+        left unread, as a damaged file is (the manifest here: so it's taken as having none)."""
+        import base64
+        import struct
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+            z.writestr("Kit/asset-manifest.json", json.dumps(manifest()) + " " * 5000)
+            z.writestr("Kit/CyberpunkJacket.unitypackage", b"package")
+        raw = bytearray(buf.getvalue())
+        at = raw.index(b"PK\x01\x02")   # (the directory's first entry: the manifest)
+        self.assertEqual(struct.unpack_from("<I", raw, at + 24)[0], len(json.dumps(manifest())) + 5000)
+        struct.pack_into("<I", raw, at + 24, 300)
+        got = self.page.evaluate("""async b64 => {
+            const bytes = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+            const asset = await HoardManifest.assetFrom([new File([bytes], "Kit.zip", { type: "application/zip" })]);
+            return { manifest: asset.manifest, names: asset.names, base: asset.base };
+        }""", base64.b64encode(bytes(raw)).decode())
+        self.assertEqual(got, {"manifest": None, "names": ["CyberpunkJacket.unitypackage"], "base": "Kit/"})
+
+    def test_its_reader_agrees_with_hoards(self):
+        cases = [manifest(), manifest(store_links={"jinxxy": "https://jinxxy.com/kitsu/Tail", "booth": "https://booth.pm/en/items/1"}),
+                 manifest(category=None, thumbnail=None, compatible_avatars=None, dependencies=None, store_links=None),
+                 "\ufeff" + json.dumps(manifest()), "{", " " * (am.MAX_BYTES + 1), '{"name": "A", "name": "B"}', "[]",
+                 manifest(schema_version=2), manifest(price="10"), manifest(files=[]), manifest(version=None),
+                 manifest(asset_id="Example.Jacket"), manifest(asset_id="jacket"), manifest(version="2 4"), manifest(category="Hat"),
+                 manifest(name="Cyberpunk\u202eJacket"), manifest(creator="A  B"), manifest(compatible_avatars=["Rusk", "rusk"]),
+                 manifest(files=["../x.unitypackage"]), manifest(files=["/x"]), manifest(files=["a\\b"]), manifest(files=["C:/x"]),
+                 manifest(files=["A.zip", "a.zip"]), manifest(files=["asset-manifest.json"]), manifest(thumbnail="readme.txt"),
+                 manifest(store_links={"gumroad": "https://gumroad.com/d/0123456789abcdef"}),
+                 manifest(store_links={"jinxxy": "https://jinxxy.com/my/inventory"}),
+                 manifest(store_links={"booth": "https://jinxxy.com/kitsu/Tail"}),
+                 manifest(store_links={"booth": "http://booth.pm/en/items/1"}),
+                 manifest(store_links={"steam": "https://store.steampowered.com/app/1"}), manifest(name=""), manifest(dependencies="x"),
+                 manifest(files=["Jacket\u200b.unitypackage"]), manifest(files=["Jacket\ufeff.unitypackage"]),
+                 manifest(files=[f"{'ジ' * 800}{i}.png" for i in range(30)]),   # (~24 K characters, ~72 KB in UTF-8)
+                 manifest(files=[f"{'ジ' * 700}{i}.png" for i in range(30)])]   # (~63 KB in UTF-8: under the limit)
+        for case in cases:
+            text = case if isinstance(case, str) else json.dumps(case)
+            with self.subTest(text=text[:120]):
+                said = self.page.evaluate("t => HoardManifest.readManifest(t, null)", text)
+                raw = text.encode("utf-8")   # (as Hoard reads a file)
+                self.assertEqual(said["problems"] == [], problems(raw) == [], said["problems"])
+                if not problems(raw):
+                    self.assertEqual(said["m"], am.parse(raw), "kept as Hoard keeps it")
+        present = ["CyberpunkJacket.unitypackage", "preview.png"]
+        for files in (present, ["cyberpunkjacket.UNITYPACKAGE", "PREVIEW.png"], ["preview.png"], ["CyberpunkJacket.unitypackage"]):
+            with self.subTest(present=files):
+                said = self.page.evaluate("([t, p]) => HoardManifest.readManifest(t, p)", [json.dumps(manifest()), files])
+                try:
+                    am.check(am.parse(json.dumps(manifest())), files)
+                    hoards = True
+                except am.ManifestError:
+                    hoards = False
+                self.assertEqual(said["problems"] == [], hoards, said["problems"])
+        said = self.page.evaluate("([t, p]) => HoardManifest.readManifest(t, p)",
+                                  [json.dumps(manifest(files=["CyberpunkJacket.unitypackage", "preview.png"])), ["CyberpunkJacket.unitypackage"]])
+        self.assertEqual(said["problems"], ["files: not in the asset: preview.png."], "its picture, one of its files, said once")
 
 class TheBadge(IsolatedTestCase):
     """The Hoard Ready badge: drawn by its script, in both versions, and carrying nothing from elsewhere."""
