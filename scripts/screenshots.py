@@ -539,8 +539,11 @@ def video_shots(page, browser, srv, snap, click, theme: str, lang: str, made: di
     snap("help-nokey", 900, pg=other)
     ctx.close()
     # The hidden library: three products hidden behind a PIN; unlocked, its PIN forgotten and reset, and too many tries
+    # (marks.json is kept as Hoard keeps it, in its storage (SQLite since 6.0), so it's saved and put back through
+    # that: a file put back beside it wouldn't be read, and the next theme's pictures would have these three hidden)
+    from hoard import storage
     ms = marks.MarkStore()
-    before = ms.path.read_bytes() if ms.path.exists() else None
+    before = storage.read_document(ms.path) if storage.exists(ms.path) else None
     HIDDEN.update(pin="2468", phrase=ms.set_pin("2468"))
     ms.change("hidden", set(hide), True, {i["key"]: k for i in made["items"] if (k := tag_key(i["store"], i["name"])) in hide})
     library()
@@ -571,10 +574,13 @@ def video_shots(page, browser, srv, snap, click, theme: str, lang: str, made: di
         page.wait_for_timeout(350)
     snap("help-pin-wait", 300)
     page.keyboard.press("Escape")
+    page.wait_for_timeout(500)   # (the last try's answer written before the marks are put back)
     if before is None:   # nothing hidden, and no PIN, again
-        ms.path.unlink()
+        storage.remove(ms.path, missing_ok=True)
     else:
-        ms.path.write_bytes(before)
+        storage.write_document(ms.path, json.dumps(before))
+    if ms.keys("hidden") != frozenset((before or {}).get("hidden") or ()):
+        sys.exit("The hidden-library film's products are still hidden after it: the next pictures would miss them")
     page.evaluate("apiPost('/api/lock')")
 
 
