@@ -788,8 +788,16 @@ img[data-lightbox]:focus-visible { outline: 3px solid var(--gold); outline-offse
 .stats-missing .stats-tiles, .stats-missing .stats-panel, .stats-missing .stats-pair { opacity: .45; }
 .stats-tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; padding-top: 8px; }
 /* Verified Hoards only: GitHub's downloads out of view, and the rest closing up */
-.stats-only { display: inline-flex; align-items: center; gap: 8px; margin-top: 14px; font-weight: 700; cursor: pointer; }
-.stats-only input { width: 18px; height: 18px; accent-color: var(--gold); margin: 0; }
+.stats-only { display: inline-flex; align-items: center; gap: 12px; margin-top: 14px; font-weight: 700; cursor: pointer; }
+/* the switch, as the app's Settings has it (ui/Settings.svelte: set-toggle) */
+.stats-only input { appearance: none; -webkit-appearance: none; flex: none; position: relative; width: 42px; height: 24px;
+  margin: 0; border-radius: 999px; background: var(--seam); cursor: pointer; transition: background .15s; }
+.stats-only input::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px;
+  border-radius: 50%; background: var(--bone); transition: transform .15s; }
+.stats-only input:checked { background: var(--gold); }
+.stats-only input:checked::after { transform: translateX(18px); background: var(--gold-ink); }
+.stats-only input:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .stats-only input, .stats-only input::after { transition: none; } }
 .stats-only-note { color: var(--dust); font-size: .85rem; margin: 2px auto 0; max-width: 34em; }
 .verified-only .downloads-part { display: none; }
 .verified-only .stats-tiles { grid-template-columns: repeat(3, 1fr); }

@@ -70,7 +70,7 @@ class Page(IsolatedTestCase):
                       "every page's footer links it")
 
     def test_verified_hoards_only_hides_githubs_downloads(self):
-        self.assertIn('<input type="checkbox" id="verifiedOnly"> Verified Hoards only</label>', self.html)
+        self.assertIn('<span>Verified Hoards only</span><input type="checkbox" role="switch" id="verifiedOnly"></label>', self.html)
         self.assertEqual(self.html.count("downloads-part"), 2, "the downloads tile and the downloads chart")
         self.assertIn('class="stat-tile downloads-part"><span class="stat-label">Installer downloads', self.html)
         self.assertIn('class="stats-panel downloads-part" aria-labelledby="releasesTitle"', self.html)
