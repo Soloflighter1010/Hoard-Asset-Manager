@@ -40,7 +40,7 @@ class Counter(IsolatedTestCase):
     def test_its_only_other_connection_is_githubs_releases(self):
         worker = (REPO / "stats" / "worker.mjs").read_text("utf-8")
         self.assertEqual(re.findall(r"fetcher\(`([^`]+)`", worker),
-                         ["https://api.github.com/repos/${REPO}/releases?per_page=100"])
+                         ["https://api.github.com/repos/${REPO}/releases?per_page=100&page=${page}"])
         self.assertNotIn("jinxxy", worker.lower())
 
 

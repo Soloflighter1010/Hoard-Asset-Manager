@@ -123,6 +123,21 @@ async function run(fetcher) {
   assert.match(trend.all(n => n.attrs.class === "chart-tip")[0].textContent, /, \d{4}About [\d,]+ assets$/);
 }
 
+// A handful of Hoards: whole numbers on the axis, every version still adds up, and small months go last as Other
+{
+  const few = { ...sample, days: sample.days.slice(-3).map((d, i) => ({ ...d, hoards: i + 1, assets: (i + 1) * 10 })),
+                latest: { ...sample.latest, hoards: 30, versions: Array.from({ length: 10 }, (_, i) => [`5.3.${i}`, 3]),
+                          since: [["Other", 4], ["2026-11", 10], ["2026-10", 16]] } };
+  const { doc } = await run(async () => ({ ok: true, json: async () => few }));
+  const axis = doc.getElementById("trendChart").all(n => n.attrs.class === "axis").map(n => n.textContent);
+  assert.ok(axis.length && axis.every(t => !/\d\.\d/.test(t)), `no fractions of a Hoard: ${axis}`);
+  const rows = doc.getElementById("versionsChart").all(n => (n.attrs.class || "").split(" ")[0] === "row");
+  assert.equal(rows.length, 8, "the seven most used and Other");
+  assert.match(rows[7].textContent, /^Other9 · 30%$/, "the other three versions' Hoards in Other");
+  const months = doc.getElementById("sinceChart").all(n => n.attrs.class === "axis" && /^[A-Z]/.test(n.textContent)).map(n => n.textContent);
+  assert.equal(months[months.length - 1], "Other", `small months last, as Other: ${months}`);
+}
+
 // No snapshot: the page says the numbers aren't available
 {
   const { doc, main } = await run(async () => ({ ok: false, status: 503, json: async () => ({}) }));

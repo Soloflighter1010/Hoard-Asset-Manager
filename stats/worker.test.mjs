@@ -165,11 +165,20 @@ test("the cron asks GitHub and makes a snapshot", async () => {
     globalThis.fetch = realFetch;
   }
   assert.equal(asked.length, 1);
-  assert.equal(asked[0][0], "https://api.github.com/repos/Soloflighter1010/Hoard-Asset-Manager/releases?per_page=100");
+  assert.equal(asked[0][0], "https://api.github.com/repos/Soloflighter1010/Hoard-Asset-Manager/releases?per_page=100&page=1");
   assert.equal(asked[0][1].Authorization, undefined, "no token unless one is set");
   assert.equal((await env.TOTALS.storage.get("snapshot")).downloads.total, 3);
   const withToken = [];
   await readReleases({ GITHUB_TOKEN: "t0k" }, async (url, init) => { withToken.push(init.headers.Authorization); return new Response("[]"); });
   assert.deepEqual(withToken, ["Bearer t0k"]);
   assert.equal(await readReleases({}, async () => { throw new Error("offline"); }), null);
+  // more than a hundred releases: every page is read, until one isn't full
+  const pages = [];
+  const many = await readReleases({}, async url => {
+    const page = Number(new URL(url).searchParams.get("page"));
+    pages.push(page);
+    return Response.json(Array.from({ length: page < 3 ? 100 : 7 }, (_, i) => ({ tag_name: `v1.${page}.${i}` })));
+  });
+  assert.deepEqual([pages, many.length], [[1, 2, 3], 207]);
+  assert.equal(await readReleases({}, async () => new Response("nope", { status: 403 })), null);
 });

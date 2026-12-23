@@ -58,7 +58,8 @@
   function ticks(max) {
     if (max <= 0) return [0, 1];
     const raw = max / 4, mag = 10 ** Math.floor(Math.log10(raw));
-    const step = [1, 2, 2.5, 5, 10].map(s => s * mag).find(s => s >= raw);
+    // (whole steps only: these are counts, so an axis never reads 0.5 Hoards)
+    const step = Math.max(1, [1, 2, 2.5, 5, 10].map(s => s * mag).find(s => s >= raw && Number.isInteger(s)) || Math.ceil(raw));
     const out = [];
     for (let t = 0; t <= max + step * 0.001; t += step) out.push(t);
     if (out[out.length - 1] < max) out.push(out[out.length - 1] + step);
@@ -130,7 +131,7 @@
   function drawRows(id, rows, unit, total) {
     const box = $(id);
     box.replaceChildren();
-    if (!rows.length) { box.append(el("p", { class: "chart-empty" }, "Nothing counted yet.")); return; }
+    if (!rows.some(r => r[1] > 0)) { box.append(el("p", { class: "chart-empty" }, "Nothing counted yet.")); return; }
     const max = Math.max(...rows.map(r => r[1]), 1);
     const list = el("ol", { class: "rows" });
     const tip = tooltip(box);
@@ -179,11 +180,11 @@
       if ((rows.length - 1 - i) % every === 0) {   // (counted from the newest month, which always has its label)
         const [yy, mm] = m.split("-").map(Number);
         svg.append(el("svg:text", { class: "axis", x: cx, y: H - 10, "text-anchor": "middle" },
-          m === "Other" ? "Earlier" : (mm === 1 || i === 0 ? `${MONTHS[mm - 1]} ’${String(yy).slice(2)}` : MONTHS[mm - 1])));
+          m === "Other" ? "Other" : (mm === 1 || i === 0 ? `${MONTHS[mm - 1]} ’${String(yy).slice(2)}` : MONTHS[mm - 1])));
       }
       g.addEventListener("pointerenter", () => {
         const s = svg.getBoundingClientRect();
-        tip.show(cx * s.width / W, y(v) * s.height / H, m === "Other" ? "Earlier months" : monthName(m), `About ${num.format(v)} Hoards`);
+        tip.show(cx * s.width / W, y(v) * s.height / H, m === "Other" ? "Months with fewer than 3 Hoards" : monthName(m), `About ${num.format(v)} Hoards`);
       });
       g.addEventListener("pointerleave", () => tip.hide());
     });
@@ -200,8 +201,12 @@
     const { latest } = shown();
     const hoards = count(latest.hoards);
     const versions = pairs(latest.versions).sort((a, b) => (a[0] === "Other") - (b[0] === "Other") || b[1] - a[1]);
-    drawRows("versionsChart", versions.slice(0, 8).map(([v, n]) => [v === "Other" ? v : version(v), n]), "Hoards", hoards);
-    const months = pairs(latest.since).sort((a, b) => a[0] === "Other" ? -1 : b[0] === "Other" ? 1 : a[0].localeCompare(b[0]));
+    // the seven most used, and every other version as one Other bar, so the bars still add up
+    const named = versions.filter(([v]) => v !== "Other"), top = named.slice(0, 7);
+    const rest = versions.reduce((s, [v, n]) => s + n, 0) - top.reduce((s, [, n]) => s + n, 0);
+    drawRows("versionsChart", top.map(([v, n]) => [version(v), n]).concat(rest > 0 ? [["Other", rest]] : []), "Hoards", hoards);
+    // (in order, oldest first; "Other" is the months too small to show on their own, so it goes last)
+    const months = pairs(latest.since).sort((a, b) => (a[0] === "Other") - (b[0] === "Other") || a[0].localeCompare(b[0]));
     drawMonths("sinceChart", months);
     const sizes = new Map(pairs(latest.sizes));
     drawRows("sizesChart", SIZES.map(([k, name]) => [name, sizes.get(k) || 0]), "Hoards", hoards);

@@ -28,6 +28,7 @@ const KEEP_DAYS = 400;                        // days of totals kept, then delet
 const MIN_GROUP = 3;                          // a version, month or size shown with fewer than this: "Other"
 const MAX_BODY = 512;                         // a ping's body at most (one is about 60 bytes)
 const MAX_ASSETS = 100000;                    // a library's size at most (more is refused: no one has that many)
+const MAX_PAGES = 5;                          // pages of GitHub's releases read at most (500 releases)
 const MAX_KEYS = 64;                          // versions (or months) kept a day at most: the rest are "Other"
 const FIRST_MONTH = "2024-01";                // the oldest install month a ping may give (Hoard is younger)
 const VERSION = /^\d{1,3}\.\d{1,3}\.\d{1,3}(?:-beta\.\d{1,3})?$/;
@@ -221,11 +222,18 @@ export async function readReleases(env, fetcher = fetch) {
   const headers = { "Accept": "application/vnd.github+json", "User-Agent": "hoard-stats",
                     "X-GitHub-Api-Version": "2022-11-28" };
   if (env.GITHUB_TOKEN) headers.Authorization = `Bearer ${env.GITHUB_TOKEN}`;
+  // (a page at a time, a hundred to a page: Hoard has more than a hundred releases, and the newest come first)
+  const list = [];
   try {
-    const r = await fetcher(`https://api.github.com/repos/${REPO}/releases?per_page=100`, { headers });
-    if (!r.ok) return null;
-    const list = await r.json();
-    return Array.isArray(list) ? list : null;
+    for (let page = 1; page <= MAX_PAGES; page++) {
+      const r = await fetcher(`https://api.github.com/repos/${REPO}/releases?per_page=100&page=${page}`, { headers });
+      if (!r.ok) return null;
+      const got = await r.json();
+      if (!Array.isArray(got)) return null;
+      list.push(...got);
+      if (got.length < 100) break;
+    }
+    return list;
   } catch (e) {
     return null;
   }
