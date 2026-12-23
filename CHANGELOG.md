@@ -1,5 +1,49 @@
 # Changelog
 
+## 6.0.0-beta.4
+
+Hoard 6.0 beta 4 brings the open asset manifest, so a creator can say what their product is and Hoard shows it; a
+mascot with more to do; short links to themes; and fixes for what beta 3's testers found. It's a beta like the others:
+only for those who chose **Get beta updates**, so if anything looks or acts differently from 5.3.4, please report it.
+
+### New
+
+- **The open asset manifest** (#485). A creator puts an `asset-manifest.json` at the top of the folder or zip they
+  sell, saying its name, version, kind, the avatars it fits and what it needs. Hoard reads it when you add the product
+  to Local and marks it **Hoard ready**. **Menu** has **Make an asset manifest...**, a product's details have
+  **Asset manifest...**, and `hoard-server manifest` checks one.
+- **The website's manifest maker goes step by step, with an example** (#642). Choose the folder or zip you sell, fill
+  in the rest, check it as Hoard does, then **Try it in Hoard** opens the demo with your product in Local. The demo's
+  **Add your own** does the same, and Hoard's example product (the mascot as a sticker for Unity) shows what a manifest
+  looks like and where it goes. A Jinxxy product page counts as a store link: it's kept as a link and never read.
+- **A browser extension for creators** (#489) starts a manifest from your product's store page.
+- **Short links to themes** (#631). **Copy a link to it** in the website's theme builder copies a short link; the
+  theme is kept locked on Hoard's share server for a year, and only the link holds its key.
+- **The mascot does more** (#633, #639, #638). It waves hello, looks about, stretches, winks when you pet it, wears
+  reading glasses or a headlamp while it works, dresses for the season, takes each theme's colours, and guides the tour
+  and setup. It's in the press kit as animated GIFs for social sites (#632).
+- **Wishlists keep Jinxxy links** (#643) as bookmarks: named from the link, with **Fill in...** for the name, creator
+  and price you see on its page, and **Add its picture...**. Hoard never reads Jinxxy's page. A wishlist's products
+  have **18+** on their tiles.
+- **A signed store policy** (#486). If a store changes its rules after a release, official builds can follow a
+  policy signed with Hoard's key, from Hoard's website, that switches off what the store no longer allows. It can only
+  take away, and fetching it sends no account or ID.
+
+### Fixed
+
+- **Quit Hoard is in the Menu** when Hoard closes to the taskbar (#630).
+- **The More menu says what each option does** (#630). **Remove** is now **Remove from library** and asks first:
+  nothing is deleted, and you can restore it from Removed.
+- **The slot machine fits large screens** and uses the dyslexia-friendly font when it's on (#630).
+- **Adding a long list of links to a wishlist shows its progress**, with **Stop**, reads up to 400 links at each
+  store's pace, and reads the pages a store refused in Hoard's own browser at the end (#630).
+- **When Cloudflare's check doesn't let Hoard into Payhip, Hoard says so and what to do** (#629).
+- **Settings: a newer choice isn't undone by an older change's save** (#641), and the keyboard stays on the page when
+  **Turn off** hides an option (#628).
+- **A set's Jinxxy products keep their links**, but their prices aren't read (#627).
+
+Hoard still never contacts Jinxxy.
+
 ## 6.0.0-beta.3
 
 Hoard 6.0 beta 3 adds your own themes and a theme builder, a slot machine for Mix and match, folders linked into Local
