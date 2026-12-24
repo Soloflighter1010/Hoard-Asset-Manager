@@ -1,15 +1,84 @@
 # Changelog
 
-## Unreleased
+## 6.0.0-beta.5
+
+Hoard 6.0 beta 5 is about waiting less: what you change shows at once, and one task no longer holds up another that
+has nothing to do with it. We also went through the whole app the way a first-time user would, and put right what
+would trip them up. Booth wishlists can get their free products, sets and wishlists look tidier, and Projects is ready
+for VRChat's move to Unity 6. It's a beta like the others: only for those who chose **Get beta updates**, so if
+anything looks or acts differently from 5.3.4, please report it.
+
+### Faster
+
+- **Changes show the moment you make them** (#655). Tags, types, notes, archiving, hiding, 18+, sets and deleting
+  downloads used to wait while Hoard read your whole library again: up to 14 seconds for tagging 200 products in a
+  large one. The page shows them at once now, and Hoard keeps them behind it. One that can't be kept is put back,
+  saying why.
+- **Reading a store or signing in to it runs beside a download from another store** (#655), and small tasks beside
+  both. The Tasks tab shows each.
+- **Hoard only looks again at what changed on disk** (#655), so Downloads opens and updates sooner after a change.
+- **A long wishlist shows its pictures much sooner** (#658, #659). In a library of about 1,000 products, each picture
+  took Hoard 117 ms to find; now it's 4 ms.
+- **Opened from your phone or another computer, Hoard's page is a third of the size** (#660), so it opens sooner on a
+  slow connection.
+- **Started from source, Hoard starts in about half the time** (#661), from the second start on.
 
 ### New
 
-- **Share anonymous counts** (off unless you turn it on). In **Settings**, under **Anonymous counts**, it lets Hoard
-  send three numbers once a day for the website's new **Hoard in numbers** page: its version, the month it was
-  installed, and how many assets it looks after, rounded to the nearest 10. Hoard asks once, in a small window
-  the first time it opens after this update; closing it, or **Don't share**, leaves it off. There's no ID, so one day's can't be
-  matched to the next, and only totals are kept. **Show what's sent** shows it word for word. The privacy policy says
-  the rest.
+- **Unity 6 for VRChat projects** (#664). VRChat's SDK for Unity 6 is an open beta. **New project** can make a project
+  for it, and **Move to Unity 6...** on a Unity 2022 project's page moves one over: a copy, so yours stays as it is,
+  or the project itself, backed up first. Hoard says what would change before it does anything. Once you've uploaded
+  something with Unity 6, VRChat won't take it from Unity 2022 again, so test first. The wiki's Projects page says the
+  rest.
+- **Share anonymous counts** (#650), off unless you turn it on. Hoard asks once, in a small window; closing it, or
+  **Don't share**, leaves it off. If you do share, Hoard sends three numbers once a day for the website's **Hoard in
+  numbers** page: its version, the month it was installed, and how many assets it looks after, rounded to the nearest
+  10. There's no ID, so one day's can't be matched to the next. **Show what's sent**, in Settings, shows it word for
+  word.
+- **Booth wishlists: Get the free ones** (#652). On Booth a free product joins your library when you download it, so a
+  Booth wishlist has **Get the free ones**, and each free product **Get it free**. Hoard asks first, and never
+  downloads a file again unless it's gone missing.
+- **Add products... on a set's own page** (#655): everything you own that isn't in it yet, with a box to find it. A
+  product opened inside a set has **Take out of** that set among its first buttons.
+- **Sets and wishlists look tidier** (#654). A wishlist's search is one slim row, and the right-click menu puts **Take
+  out of**, **New set from these...** and **Add to another set...** first, with a picture each.
+- **Sets and wishlists open once their pictures have loaded** (#647), with the mascot meanwhile. A picture still
+  loading shows its product's letters, on the website's shared sets too.
+
+### Fixed
+
+- **The Library knows what's downloaded straight away** (#655). It was one step behind: a product just downloaded
+  still said "Not downloaded yet", and one just deleted still said "On disk".
+- **Show in Downloads always opens the right product** (#655). After a deletion it could open another one.
+- **Download on one product gets only that one** (#655). On Booth and itch.io, "Moe Hoodie" could also bring "Moe
+  Hoodie Textures".
+- **The Library tab takes you back to your library** (#655) from Archive and Hidden, and Back works between them.
+- **Small windows** (#655): **Hide filters** hides them and nothing else, and the right-click menu scrolls to its end.
+- **"Horns [Moe]" and "Horns [Manuka]" aren't stacked as copies** (#655) any more.
+- **What Look inside takes out goes in a folder named for the product** (#655), not just "Unity".
+- **The right-click menu stays open on a busy computer** (#655). It could close as it opened.
+- **A task still waiting when you closed Hoard** (#655) no longer stops new ones from starting the next time.
+- **A task that waited its turn always says how it went** (#666). If the page looked as its turn came, it could take
+  the task for done and never tell you.
+- **Back in Projects stays back** (#666). Chosen just as a task ended, it could put you in the project again.
+- **Smaller things** (#655): a product's details open at the top, a store's empty tab says what your other stores
+  have, Enter in the search goes to what it found, and **Take the tour** is in the Menu.
+- **Hoard fits a phone's screen** (#666). Buttons that ran off the side or stood in a pile are in rows, a page no longer
+  scrolls sideways in Japanese, and Settings has most of the screen instead of under half. Setup's steps
+  fit and start at their top, and the tour shows what it's about above its card.
+- **In Japanese and Korean, words left in English are translated** (#666): the notes above Archive and Removed, the
+  labels of boxes to write in, and a few buttons that read wrongly, such as **Remove from Local**.
+- **Sign out asks first and keeps a backup** (#648). Signing out of a store takes its products out of your list, and
+  it used to do it straight away. To read a store with another browser, **Sign in again** is all you need.
+- **When Cloudflare blocks Hoard's browser outright, Hoard says so** (#649) instead of waiting three minutes for a
+  check that isn't there. Hoard doesn't try to get round the block.
+- **The slot machine shows letters where a picture won't load** (#654).
+- **Two downloads with nearly the same name are told apart** (#655) when you delete, move or copy one: "Hair Pack 1"
+  and "Hair Pack 2" shared a key, and Hoard could take the wrong one.
+- **A problem inside Hoard says so** (#655) instead of "Hoard isn't running", and it's in your support report.
+- **An audit of the code since beta 4** (#655): what it found and how each was fixed is in `docs/audit-2026-12-24.md`.
+
+Hoard still never contacts Jinxxy.
 
 ## 6.0.0-beta.4
 
