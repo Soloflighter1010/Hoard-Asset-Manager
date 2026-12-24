@@ -704,9 +704,15 @@ jobs:
   # stays a draft; Run workflow with "Publish even if VirusTotal flags a file" publishes that draft after a person
   # has checked the reports, and only with the flags its notes showed them. Needs the VT_API_KEY repository secret
   # (a free VirusTotal account's API key).
+  #
+  # Only with every job before it done: a build GitHub found no machine for is cancelled, which isn't a failure, and
+  # the jobs after it are skipped. Without asking for both, the draft was scanned, and published for good, with that
+  # build's files missing (6.0.0 beta 5 nearly was, with no app for Apple Silicon Macs and no Windows installer).
+  # Re-run failed jobs builds just what's missing, then scans and publishes.
   virustotal:
     needs: [release, build, build-linux, sign-windows-programs, bundle-windows, sign, flatpak-release, update-manifest]
-    if: ${{ !failure() && !cancelled() }}   # after the builds, or with none (publishing anyway)
+    # (after every build, or with none: publishing anyway)
+    if: ${{ !failure() && !cancelled() && (inputs.allow_detections || !(contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped'))) }}
     runs-on: ubuntu-latest
     timeout-minutes: 60      # the scans are waited for up to 40 minutes (VT_WAIT_MINUTES); never GitHub's 6 hours
     permissions:
@@ -774,7 +780,8 @@ jobs:
   # Last: publishing makes the release immutable, so it waits until every file is attached and scanned.
   publish:
     needs: [release, build, build-linux, sign-windows-programs, bundle-windows, sign, flatpak-release, update-manifest, virustotal]
-    if: ${{ !failure() && !cancelled() }}   # the builds and the scan passed (or, publishing anyway, the scan)
+    # (the builds and the scan passed, or, publishing anyway, the scan)
+    if: ${{ !failure() && !cancelled() && needs.virustotal.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write        # publish the draft

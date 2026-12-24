@@ -372,6 +372,40 @@ class TheWorkflow(IsolatedTestCase):
                       "every file is attached first")
         self.assertIn("virustotal", re.search(r"needs: \[([^\]]*)\]", self.jobs["publish"]).group(1))
 
+    def goes_ahead(self, job, allow=False, **results):
+        """Would GitHub run this job, once those it needs ended with these results (success unless given)? Its if:
+        worked out as GitHub does: failure() is a job before it failing, which one that was cancelled isn't."""
+        needs = {n.strip(): "success" for n in re.search(r"needs: \[([^\]]*)\]", self.jobs[job]).group(1).split(",")}
+        needs.update({n.replace("_", "-"): r for n, r in results.items() if n.replace("_", "-") in needs})
+        rule = re.search(r"^    if: \$\{\{ (.+?) \}\}", self.jobs[job], re.M).group(1)
+        rule = re.sub(r"contains\(needs\.\*\.result, ('\w+')\)", r"(\1 in needs.values())", rule)
+        rule = re.sub(r"needs\.([a-z-]+)\.result", r"needs['\1']", rule).replace("inputs.allow_detections", "allow")
+        rule = rule.replace("&&", " and ").replace("||", " or ").replace("!", " not ")
+        return bool(eval(rule, {"__builtins__": {}}, {   # (the workflow's own text, from this repository)
+            "needs": needs, "allow": allow, "failure": lambda: "failure" in needs.values(), "cancelled": lambda: False}))
+
+    def test_a_release_missing_a_build_is_never_published(self):
+        """6.0.0 beta 5's Apple Silicon build got no machine from GitHub, which cancels it. That isn't a failure, so
+        the jobs after it were skipped, and the draft without its files would have been scanned and published."""
+        built = ("build", "build_linux", "sign_windows_programs", "bundle_windows", "sign", "flatpak_release", "update_manifest")
+        for job in ("virustotal", "publish"):
+            self.assertTrue(self.goes_ahead(job), (job, "all of it built"))
+        # (a job whose if: says no is skipped, so publish sees the scan skipped)
+        lost = {"build": "cancelled", "sign_windows_programs": "skipped", "bundle_windows": "skipped", "sign": "skipped",
+                "update_manifest": "skipped"}
+        self.assertFalse(self.goes_ahead("virustotal", **lost))
+        self.assertFalse(self.goes_ahead("publish", virustotal="skipped", **lost))
+        for one in built:
+            for how in ("cancelled", "skipped", "failure"):
+                self.assertFalse(self.goes_ahead("virustotal", **{one: how}), (one, how))
+        for how in ("cancelled", "skipped", "failure"):
+            self.assertFalse(self.goes_ahead("publish", virustotal=how), how)
+        # Publish even if VirusTotal flags a file builds nothing: only the scan runs before it's published
+        none = dict.fromkeys(("release", *built), "skipped")
+        self.assertTrue(self.goes_ahead("virustotal", allow=True, **none))
+        self.assertTrue(self.goes_ahead("publish", allow=True, virustotal="success", **none))
+        self.assertFalse(self.goes_ahead("publish", allow=True, virustotal="cancelled", **none))
+
     def test_only_the_scan_sees_the_key(self):
         self.assertEqual(self.text.count("secrets.VT_API_KEY"), 1)
         step = self.jobs["virustotal"].split("- name: Scan them with VirusTotal", 1)[1].split("- name:", 1)[0]
@@ -410,9 +444,10 @@ class TheWorkflow(IsolatedTestCase):
         self.assertIn("needs: build-linux", self.jobs["flatpak"], "the Flatpak is skipped with Linux's build")
         self.assertIn("needs: [build, build-linux, sign]", self.jobs["update-manifest"], "skipped with the builds")
         self.assertIn("needs: flatpak", self.jobs["flatpak-release"])
+        built = ("release", "build", "build_linux", "sign_windows_programs", "bundle_windows", "sign", "flatpak_release", "update_manifest")
         for job in ("virustotal", "publish"):
-            self.assertIn("if: ${{ !failure() && !cancelled() }}", self.jobs[job].split("steps:", 1)[0],
-                          f"{job} runs after skipped builds, never after a failed one")
+            self.assertTrue(self.goes_ahead(job, allow=True, **dict.fromkeys(built, "skipped")), f"{job} runs after skipped builds")
+            self.assertFalse(self.goes_ahead(job, allow=True, release="failure"), f"{job} never runs after a failed one")
         get = self.jobs["virustotal"].split("- name: Get the draft's files", 1)[1].split("- name:", 1)[0]
         self.assertIn('if [ "$draft" != "true" ]; then', get, "only a draft, never a build or a published release")
         self.assertIn("> dist/CHECKED_NOTES.md", get)
