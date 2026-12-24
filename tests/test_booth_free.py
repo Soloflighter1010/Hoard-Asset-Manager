@@ -15,6 +15,7 @@ from unittest import mock
 
 from tests.isolation import IsolatedTestCase
 from hoard import config, downloader, jobs, library, server
+from hoard.api import sets as sets_api
 from hoard.safety import ACCESS_HEADER
 
 try:
@@ -30,15 +31,26 @@ class Downloads(IsolatedTestCase):
     """The Booth download, given Get the free ones' products: those alone (the library isn't read), each one's files
     from its own page; a file already on disk isn't downloaded again, and one that's gone missing is."""
 
-    def run_sync(self, root: Path, opened: list, fetched: list) -> downloader.Report:
-        """One Get the free ones download of FREE into root: the pages it read (opened) and the files it fetched."""
+    LINK = "https://booth.pm/downloadables/5503?variation_id=12841072"
+
+    def run_sync(self, root: Path, opened: list, fetched: list, asked: list | None = None, answer=None) -> downloader.Report:
+        """One Get the free ones download of FREE into root: the pages it read (opened), the files it fetched, and the
+        links it asked Booth for alone (asked), which Booth answers with answer (an error to raise), if any."""
         cfg = {**config.load_config(), "root": str(root), "request_delay": 0}
         cfg["booth"] = {**cfg["booth"], "save_thumbnails": False}
 
         def item_files(page, url):
             """The free item's page: one file."""
             opened.append(url)
-            return [{"name": "Getaway.zip", "url": "https://booth.pm/downloadables/5503"}]
+            return [{"name": "Getaway.zip", "url": self.LINK}]
+
+        def location(sess, url):
+            """Booth's answer to a file's link: its download address, never followed."""
+            if asked is not None:
+                asked.append(url)
+            if answer:
+                raise answer
+            return "https://booth.pximg.net/x"
 
         def fetch(page, sess, f, folder, fid, route, timeout_s, name_for=lambda n: n):
             """Booth's file, saved where it goes."""
@@ -59,28 +71,56 @@ class Downloads(IsolatedTestCase):
                 mock.patch.object(downloader, "booth_library", no_library), \
                 mock.patch.object(downloader, "session_from_context", lambda *a: mock.MagicMock()), \
                 mock.patch.object(downloader, "booth_item_files", item_files), \
+                mock.patch.object(downloader, "booth_file_location", location), \
                 mock.patch.object(downloader, "booth_fetch", fetch):
             downloader.sync_booth(cfg, root, args, report)
         return report
 
     def test_once_then_never_again_unless_missing(self):
         root = Path(tempfile.mkdtemp())
-        opened, fetched = [], []
-        report = self.run_sync(root, opened, fetched)
+        opened, fetched, asked = [], [], []
+        report = self.run_sync(root, opened, fetched, asked)
         self.assertEqual(opened, [FREE["url"]], "its own page, for its free files")
+        self.assertEqual((asked, report.asked), ([], [FREE["id"]]), "its download is what asks Booth: not asked twice")
         self.assertEqual(fetched, ["5503"])
         self.assertEqual(report.new_assets, ["Booth: Dgabage Warehouse / Deluxe Getaway Emote"])
         saved = next(root.rglob("Getaway.zip"))
 
         fetched.clear()
-        report = self.run_sync(root, opened, fetched)   # asked again: the file is there
+        report = self.run_sync(root, opened, fetched, asked)   # asked again: the file is there
         self.assertEqual(fetched, [], "a file already on disk isn't downloaded again")
         self.assertEqual((report.new_assets, report.new_files), ([], []))
+        self.assertEqual((asked, report.asked), ([self.LINK], [FREE["id"]]),
+                         "Booth is only asked for its address, as its button does, so it joins your Booth library")
 
         saved.unlink()   # gone missing: it's downloaded again
         report = self.run_sync(root, opened, fetched)
         self.assertEqual(fetched, ["5503"])
         self.assertTrue(saved.exists())
+
+        # Booth not answering for one you have: said, and not counted as asked; nothing of yours touched
+        report = self.run_sync(root, opened, [], answer=RuntimeError("booth.pm answered HTTP 500"))
+        self.assertEqual(report.asked, [])
+        self.assertIn("couldn't be added to your Booth library: booth.pm answered HTTP 500", report.failed[0])
+        self.assertTrue(saved.exists())
+
+    def test_a_librarys_own_sync_asks_for_nothing_more(self):
+        """A sync of your library (not Get the free ones) never asks Booth for the link of a file you have."""
+        root, asked = Path(tempfile.mkdtemp()), []
+        self.run_sync(root, [], [])
+        free = {**FREE, "files": [{"name": "Getaway.zip", "url": self.LINK}], "gift": False}
+        cfg = {**config.load_config(), "root": str(root), "request_delay": 0}
+        cfg["booth"] = {**cfg["booth"], "save_thumbnails": False}
+        ctx = mock.MagicMock()
+        ctx.pages = [mock.MagicMock()]
+        args = SimpleNamespace(dry_run=False, headed=False, only=None, keys=None, store="booth", targets={})
+        with mock.patch.object(downloader, "_playwright", lambda: (lambda: contextlib.nullcontext(None))), \
+                mock.patch.object(downloader, "launch_context", lambda *a, **k: ctx), \
+                mock.patch.object(downloader, "booth_library", lambda page, cfg: [free]), \
+                mock.patch.object(downloader, "session_from_context", lambda *a: mock.MagicMock()), \
+                mock.patch.object(downloader, "booth_file_location", lambda sess, url: asked.append(url)):
+            downloader.sync_booth(cfg, root, args, downloader.Report())
+        self.assertEqual(asked, [])
 
 
 def started_server(test: unittest.TestCase, items: list[dict], wished: list[dict], features: dict | None = None):
@@ -142,6 +182,24 @@ class Choosing(IsolatedTestCase):
         self.assertEqual([p["name"] for p in call.kwargs["local"]["products"]], ["Free hat"],
                          "those asked for that are free to get, and only them")
 
+    def test_one_downloaded_already_is_added_once_your_library_is_known(self):
+        """Hoard downloaded free products without putting them in the Booth library (up to beta 7): they're taken
+        again, to be added there, once Hoard has read that library; never when it can't tell what's in it."""
+        row = {"store": "booth", "owned": False, "download": "a1", "price": {"amount": 0}}
+        self.assertFalse(sets_api.free_to_get(row, True), "Booth's library not known")
+        self.assertTrue(sets_api.free_to_get(row, True, listed=True))
+        self.assertFalse(sets_api.free_to_get({**row, "owned": True}, True, listed=True), "yours there already")
+        self.assertFalse(sets_api.free_to_get({**row, "price": {"amount": 500}}, True, listed=True), "not free")
+        srv, _sid = started_server(self, [], [product("1", "Free hat", "¥ 0")])
+        self.assertFalse(sets_api.booth_listed(srv), "never read")
+        srv.lib.replace_store("booth", [library.item("booth", "3", name="Mine", creator="Kitsu")])
+        self.assertTrue(sets_api.booth_listed(srv))
+        srv.cfg["booth"] = {**srv.cfg["booth"], "include_free": False}
+        self.assertFalse(sets_api.booth_listed(srv), "free downloads left out of it in Settings")
+        srv.cfg["booth"]["include_free"] = True
+        srv.lib.clear_store("booth", "Signed out.")
+        self.assertFalse(sets_api.booth_listed(srv), "signed out: forgotten, not empty")
+
     def key(self, sid: str, name: str) -> str:
         """A wishlist's product's key, by its name."""
         from hoard import sets
@@ -166,11 +224,11 @@ class Task(IsolatedTestCase):
     """jobs.py's "free": the download of those products, then a quick refresh of Booth, saying what it got, and what
     it didn't, truthfully."""
 
-    def run_free(self, report: dict, refresh=None) -> tuple[jobs.Jobs, list]:
+    def run_free(self, report: dict, refresh=None, listed=(), cfg: dict | None = None) -> tuple[jobs.Jobs, list]:
         """_free over FREE (and one without an id), its download ending with this report; refresh: what the quick
-        refresh does, if not nothing. (The job, the calls made.)"""
+        refresh does, if not nothing; listed: the ids of what Booth's library has by then. (The job, the calls made.)"""
         tmp = Path(tempfile.mkdtemp())
-        job = jobs.Jobs(config.load_config(), library.Library(tmp / "library.json"))
+        job = jobs.Jobs(cfg or config.load_config(), library.Library(tmp / "library.json"))
         calls = []
 
         def download(stores, only, **kw):
@@ -182,6 +240,7 @@ class Task(IsolatedTestCase):
         def quick(stores):
             """The quick refresh of Booth."""
             calls.append(("refresh", stores))
+            job.lib.replace_store("booth", [library.item("booth", n, name=f"Free {n}", creator="Kitsu") for n in listed])
             if refresh:
                 refresh(job)
         with mock.patch.object(job, "_download", download), mock.patch.object(job, "_quick_refresh", quick):
@@ -189,15 +248,41 @@ class Task(IsolatedTestCase):
         return job, calls
 
     def test_says_what_it_got(self):
-        job, calls = self.run_free({"new_assets": 1, "new_files": 1})
+        job, calls = self.run_free({"new_assets": 1, "new_files": 1, "asked": ["1"]}, listed=["1"])
         self.assertEqual(calls, [("download", ["booth"], [FREE]), ("refresh", ["booth"])])
-        self.assertEqual(job.state["message"], "Got 1 free product from Booth: they're in your Booth library now.")
-        self.assertFalse(job.state.get("error"))
+        self.assertEqual(job.state["message"], "Got 1 free product from Booth. It's in your Booth library now.")
+        self.assertFalse(job.state.get("error") or job.state.get("partial"))
+        self.assertNotIn("asked", job.state["report"], "for Hoard alone")
         self.assertEqual(jobs.describe_job("free", ["booth"]), "Get the free ones: Booth")
         job, _ = self.run_free({})
         self.assertEqual(job.state["message"], "Nothing new to download: you have their files already.")
+        job, _ = self.run_free({"asked": ["1", "2"]}, listed=["1", "2"])   # (downloaded before, only added to Booth now)
+        self.assertEqual(job.state["message"], "Nothing new to download: you have their files already. "
+                                               "They're in your Booth library now.")
+        job, _ = self.run_free({"new_assets": 1, "asked": ["1", "2", "3"]}, listed=["1", "2", "3"])
+        self.assertEqual(job.state["message"], "Got 1 free product from Booth. You had the files of 2 more already. "
+                                               "They're in your Booth library now.")
         job, _ = self.run_free({"updated": 2})   # (files gone missing, downloaded again)
         self.assertEqual(job.state["message"], "Downloaded 2 files you didn't have (missing, or changed) from Booth.")
+
+    def test_says_what_booth_doesnt_list(self):
+        """That they're in your Booth library is said only once Hoard has seen them there."""
+        got = {"new_assets": 3, "new_files": 3, "asked": ["1", "2", "3"]}
+        job, _ = self.run_free(got, listed=["1", "9"])
+        self.assertEqual(job.state["message"], "Got 3 free products from Booth. 2 of them aren't in your Booth library "
+                                               "yet, as far as Hoard can see. Refresh Booth to look again.")
+        self.assertTrue(job.state["partial"])
+        job, _ = self.run_free({"new_assets": 1, "asked": ["1"]})
+        self.assertEqual(job.state["message"], "Got 1 free product from Booth. It isn't in your Booth library yet, as "
+                                               "far as Hoard can see. Refresh Booth to look again.")
+        # it can't tell: free downloads left out in Settings, or more than a quick refresh looks at
+        off = config.load_config()
+        off["booth"] = {**off["booth"], "include_free": False}
+        job, _ = self.run_free(got, cfg=off)
+        self.assertEqual(job.state["message"], "Got 3 free products from Booth.")
+        many = [str(n) for n in range(1, jobs.QUICK_ITEMS + 2)]
+        job, _ = self.run_free({"new_assets": len(many), "asked": many}, listed=many[1:])
+        self.assertEqual(job.state["message"], f"Got {len(many)} free products from Booth.")
 
     def test_never_says_you_have_them_when_you_dont(self):
         # not signed in to Booth: nothing was got, and the library isn't read again for nothing
@@ -212,7 +297,7 @@ class Task(IsolatedTestCase):
         # a page with no files, and a file that failed
         job, _ = self.run_free({"skipped": 1, "failed": 1})
         self.assertEqual(job.state["message"], "Nothing was downloaded. 1 left out (the log says why). "
-                                               "1 file couldn't be downloaded (see the log).")
+                                               "1 couldn't be downloaded or added (see the log).")
         self.assertTrue(job.state["partial"])
 
     def test_the_download_says_whether_booth_ran_through(self):
@@ -231,8 +316,7 @@ class Task(IsolatedTestCase):
             """Booth's library couldn't be read again."""
             job.state.update(error="Booth isn't answering.", message="Booth isn't answering.")
         job, _ = self.run_free({"new_assets": 2, "new_files": 2}, fails)
-        self.assertEqual(job.state["message"], "Got 2 free products from Booth: they're in your Booth library now. "
-                                               "Booth isn't answering.")
+        self.assertEqual(job.state["message"], "Got 2 free products from Booth. Booth isn't answering.")
         self.assertTrue(job.state["partial"])
         self.assertFalse(job.state.get("error"), "the files came: partly done, not failed")
 
@@ -297,6 +381,69 @@ class Page(IsolatedTestCase):
             self.assertEqual(answer.value.status, 200)
             self.assertEqual(start.call_args.args[:2], ("free", ["booth"]))
             self.assertEqual(len(start.call_args.kwargs["local"]["products"]), 1, "that one alone")
+            self.assertEqual(errors, [])
+            browser.close()
+
+    def test_add_on_booth(self):
+        """A free product whose files you have, and which your Booth library doesn't list: Add on Booth, its button
+        inside its tile, wide and narrow; it asks first, and starts the same task."""
+        from playwright.sync_api import sync_playwright
+        wished = [product("1", "Free hat", "¥ 0"), product("6", "Free scarf", "0 JPY")]
+        srv, sid = started_server(self, [], wished)
+        srv.lib.replace_store("booth", [library.item("booth", "9", name="Mine", creator="Kitsu")])
+        view = srv.RequestHandlerClass._sets_view
+
+        def downloaded(handler):
+            """The sets, Free hat's files here."""
+            shown = view(handler)
+            for s in shown["sets"]:
+                for row in s["items"]:
+                    if row["name"] == "Free hat":
+                        row["download"] = "a1"
+            return shown
+        with mock.patch.object(srv.RequestHandlerClass, "_sets_view", downloaded), \
+                mock.patch.object(srv.jobs, "start", return_value="started") as start, sync_playwright() as pw:
+            browser = pw.chromium.launch()
+            page = browser.new_page(viewport={"width": 1400, "height": 900})
+            errors = []
+            page.on("pageerror", lambda e: errors.append(str(e)))
+            page.route(lambda url: "pximg" in url, lambda route: route.abort())
+            page.goto(srv.entry_url().replace("/#", f"/#store=Sets&set={sid}&"))
+            add = page.locator("#setMore [data-setx=getfree]", has_text="Add on Booth")
+            add.wait_for()
+            self.assertEqual(add.count(), 1)
+            self.assertIn("Free hat", page.locator("#setMore .slot.ext", has=page.locator("[data-setx=getfree]", has_text="Add on Booth")).inner_text())
+            self.assertEqual(page.locator("#setView [data-setx=getfree]").inner_text(), "Get the free ones (2)")
+            for width in (1400, 420):
+                page.set_viewport_size({"width": width, "height": 900})
+                page.wait_for_timeout(200)
+                over = page.evaluate("""() => {
+                  const over = [], box = e => e.getBoundingClientRect();
+                  for (const tile of document.querySelectorAll('#setMore .slot.ext')) {
+                    for (const b of tile.querySelectorAll('.ext-row > *'))
+                      if (box(b).left < box(tile).left - 1 || box(b).right > box(tile).right + 1) over.push(b.className);
+                    // (Downloaded, its text's own width, ran under the 18+ beside it)
+                    const what = tile.querySelector('.ext-what'), text = document.createRange();
+                    text.selectNodeContents(what.firstChild);   // (not the words for screen readers after it)
+                    for (const b of tile.querySelectorAll('.ext-row > button'))
+                      if (box(text).left < box(b).right && box(b).left < box(text).right && box(text).top < box(b).bottom && box(b).top < box(text).bottom)
+                        over.push('under ' + b.className);
+                  }
+                  return over;
+                }""")
+                self.assertEqual(over, [], width)
+            page.set_viewport_size({"width": 1400, "height": 900})
+            add.click()
+            dialog = page.locator("#askDialog")
+            dialog.wait_for()
+            text = " ".join(dialog.inner_text().split())
+            self.assertIn("Add Free hat to your Booth library?", text)
+            self.assertIn("Files you have already aren't downloaded again", text)
+            with page.expect_response(lambda r: "/api/wishlists/free" in r.url) as answer:
+                dialog.get_by_role("button", name="Add on Booth").click()
+            self.assertEqual(answer.value.status, 200)
+            self.assertEqual([p["name"] for p in start.call_args.kwargs["local"]["products"]], ["Free hat"])
+            self.assertEqual(errors, [])
             browser.close()
         self.assertEqual(errors, [])
 

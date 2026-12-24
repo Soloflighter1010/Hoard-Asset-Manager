@@ -159,7 +159,9 @@ def dl_booth_filename(label: str, location: str, fallback: str) -> str:
 dl_BOOTH_ITEM_FILES_JS = r"""
 () => {
   // A Booth item's own page (booth.pm/.../items/<id>): each file's download link, booth.pm/downloadables/<id>.
-  // Items in the library's "free downloads" list only have their files here.
+  // Items in the library's "free downloads" list only have their files here. A free one's button says which of the
+  // item's variations it is (?variation_id=<n>), which is how Booth knows what to put in your library: without it Booth
+  // sends the file all the same, and your library never has the item.
   const text = e => ((e && e.innerText) || '').replace(/\s+/g, ' ').trim();
   const fileName = /[^\s\/\\]+\.[A-Za-z][A-Za-z0-9]{0,11}(?=\s|$)/;   // (an extension starts with a letter: not "Ver1.2")
   const LINKS = 'a[href*="/downloadables/"], [data-href*="/downloadables/"]';
@@ -168,14 +170,19 @@ dl_BOOTH_ITEM_FILES_JS = r"""
   for (const e of document.querySelectorAll(LINKS)) {
     let u; try { u = new URL(e.getAttribute('href') || e.getAttribute('data-href') || '', location.href); } catch (x) { continue; }
     const m = u.pathname.match(/^\/downloadables\/(\d+)\/?$/);   // not a deeplink for Booth's app, not "open in browser"
-    if (!m || u.searchParams.has('browse') || !/(^|\.)booth\.pm$/.test(u.hostname) || out.has(m[1])) continue;
+    if (!m || u.searchParams.has('browse') || !/(^|\.)booth\.pm$/.test(u.hostname)) continue;
+    const v = u.searchParams.get('variation_id') || '', url = 'https://booth.pm/downloadables/' + m[1] + (/^\d{1,12}$/.test(v) ? '?variation_id=' + v : '');
+    if (out.has(m[1])) {   // (each file once: by the link that says its variation, when one does)
+      if (!out.get(m[1]).url.includes('?')) out.get(m[1]).url = url;
+      continue;
+    }
     // the file's name: in its own row (widened from the link while the row is about this file only)
     let row = e;
     while (row.parentElement && row.parentElement !== document.body
            && [...row.parentElement.querySelectorAll(LINKS)].every(x => idOf(x) === m[1])) row = row.parentElement;
     const f = text(row).match(fileName);
     const name = f ? f[0] : '';
-    out.set(m[1], { name, url: 'https://booth.pm/downloadables/' + m[1] });
+    out.set(m[1], { name, url });
   }
   return [...out.values()];
 }
@@ -268,7 +275,8 @@ def dl_sync_booth(cfg: dict, root: dl.Path, args, report: dl.Report) -> None:
             page = ctx.pages[0] if ctx.pages else ctx.new_page()
             # Get the free ones (a Booth wishlist's, jobs.py's "free"): those products alone, in place of the library,
             # each one's files read from its own page (as a free item's are), which is what puts it in your library.
-            # As for every product, a file already on disk isn't downloaded again: only one that's missing.
+            # As for every product, a file already on disk isn't downloaded again: only one that's missing. With none
+            # to download, Booth is asked for a file's address alone (below), so the item joins your library too.
             free = getattr(args, "free", None)
             items = [{"id": f["id"], "name": f.get("name") or "", "creator": f.get("creator") or "", "url": f["url"],
                       "thumbnail": f.get("thumbnail") or "", "files": [], "gift": False} for f in free] if free \
@@ -309,7 +317,7 @@ def dl_sync_booth(cfg: dict, root: dl.Path, args, report: dl.Report) -> None:
                         report.skipped.append(f"Booth: {name} - no files listed in your library or on its page")
                         continue
 
-                    got_any, on_disk = False, None
+                    got_any, on_disk, failures = False, None, len(report.failed)
                     for f in b["files"]:
                         if not dl.store_url(f["url"], ["booth.pm"]):
                             report.skipped.append(f"Booth: {name} - a file link that isn't on booth.pm was ignored")
@@ -358,6 +366,23 @@ def dl_sync_booth(cfg: dict, root: dl.Path, args, report: dl.Report) -> None:
 
                     if got_any and is_new_asset:
                         report.new_assets.append(f"Booth: {creator} / {name}")
+                    if free and not got_any and not args.dry_run and len(report.failed) == failures:
+                        # its files are here, and Booth's library hasn't got it: its link asked for as its button does,
+                        # and the file left there
+                        link = next((f["url"] for f in b["files"] if dl.store_url(f["url"], ["booth.pm"])), None)
+                        try:
+                            if link:
+                                dl.booth_file_location(sess, link)
+                                report.asked.append(b["id"])
+                                dl.log("    asked Booth to add it to your library; its files here weren't downloaded again")
+                        except dl.NotLoggedIn:
+                            raise
+                        except Exception as e:
+                            report.failed.append(f"Booth: {creator} / {name} - couldn't be added to your Booth library: {e}")
+                            report.network_trouble("booth", e)
+                        dl.pause(delay)
+                    elif free and got_any:
+                        report.asked.append(b["id"])
                     if bcfg.get("save_thumbnails", True) and not args.dry_run:
                         dl.save_thumbnail(b["thumbnail"], folder, "https://booth.pm/")
                     man.checkpoint()
