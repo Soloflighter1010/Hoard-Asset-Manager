@@ -762,8 +762,7 @@ function lazyCards(box, batch = 120) {
     if (next.length) {
       const fragment = document.createDocumentFragment();
       for (const item of next) {
-        const node = card(item);
-        fragment.append(node instanceof Node ? node : legacyFragment(node));
+        fragment.append(card(item));
       }
       box.append(fragment);
       shown += next.length;
@@ -5773,15 +5772,6 @@ function photoMarks(s, url) {
   const rows = new Map(s.items.map(i => [i.key, i]));
   return ((s.marks || {})[url] || []).filter(m => rows.has(m[0])).map((m, i) => ({ n: i + 1, row: rows.get(m[0]), x: m[1], y: m[2] }));
 }
-// A mark on a photo: its number, where it is, and what it is when pointed at or focused. One with no link (a product
-// of your own) is still reached by keyboard, as the set viewer's are: Tab shows what it is, and Enter opens its tile.
-function photoMarkHTML(m, tag = "a", extra = "") {
-  const where = `left:${m.x / 10}%;top:${m.y / 10}%`, label = tr("{0}: {1}, on {2}", m.n, m.row.name, STORE_NAMES[m.row.store] || m.row.store);
-  const linked = tag === "a" && m.row.url;
-  return `<${tag} class="pmark" style="${where}" data-pmark="${esc(m.row.key)}" aria-label="${esc(label)}"` +
-    (linked ? ` href="${esc(safeUrl(m.row.url))}" target="_blank" rel="noopener noreferrer"` : tag === "a" ? ` tabindex="0" role="button"` : "") + `${extra}>${m.n}` +
-    `<span class="pcard" aria-hidden="true">${m.row.pic ? `<img src="${esc(keyed(m.row.pic))}" alt="">` : ""}<b translate="no">${esc(m.row.name)}</b></span></${tag}>`;
-}
 // Sets added from someone else's link whose photos you chose to see, on this page: their photos are on sites that
 // person chose, so Hoard asks those sites for them only when you say so (it tells them you're looking).
 const PHOTOS_SHOWN = new Set();
@@ -5818,68 +5808,17 @@ document.addEventListener("keydown", e => {
   const m = (e.key === "Enter" || e.key === " ") && e.target.matches && e.target.matches(".setphoto .pmark[role=button]") ? e.target : null;
   if (m) { e.preventDefault(); m.click(); }
 });
-/* Mark products on a set's photo (issue #346): choose a product, then click where it is on the photo (or, by
-   keyboard, Place puts it in the middle); a chosen mark moves with the arrow keys (Shift for bigger steps) and comes
-   off with Delete. Nothing's saved until Save. */
+// Mark products on a set's photo (issue #346, ui/PhotoMarks.svelte), in Hoard's pop-up. Nothing's saved until Save. (Your
+// own, in Local, can be marked too; they aren't shared.)
 async function markPhoto(s, n) {
-  const url = s.photos[n];
-  let marks = ((s.marks || {})[url] || []).map(m => [...m]), placing = null;
-  const d = document.createElement("div");   // (what's in Hoard's pop-up, drawn here)
-  d.innerHTML = `<div class="pm-body"><div class="setphoto-pic pm-edit"><img src="${esc(photoSrc(s, n))}" alt="${esc(tr("Photo {0} of {1}", n + 1, s.photos.length))}"></div>` +
-    `<ol class="pm-list"></ol></div><p class="pm-status" role="status" aria-live="polite"></p>`;
-  const pic = d.querySelector(".pm-edit"), list = d.querySelector(".pm-list"), status = d.querySelector(".pm-status");
-  const rows = s.items;   // (your own, in Local, can be marked too; they aren't shared)
-  // A place on the photo, as a whole number from 0 to 1000.
-  const clamp = v => Math.max(0, Math.min(1000, Math.round(v)));
-  // Draw the marks and the list as they are now (and put the focus back on a mark just moved).
-  const draw = focus => {
-    pic.querySelectorAll(".pmark").forEach(x => x.remove());
-    marks.forEach((m, i) => {
-      const row = rows.find(r => r.key === m[0]);
-      if (row) pic.insertAdjacentHTML("beforeend", photoMarkHTML({ n: i + 1, row, x: m[1], y: m[2] }, "button", ` type="button"`));
-    });
-    list.innerHTML = rows.map(r => {
-      const at = marks.findIndex(m => m[0] === r.key);
-      return `<li class="${placing === r.key ? "placing" : ""}"><span class="pnum" aria-hidden="true">${at < 0 ? "" : at + 1}</span>` +
-        `<span class="pname" translate="no">${esc(r.name)}</span>` +
-        `<button type="button" class="ghost sm" data-pm-place="${esc(r.key)}" aria-pressed="${placing === r.key}">${esc(tr(at < 0 ? "Place" : "Move"))}</button>` +
-        (at < 0 ? "" : `<button type="button" class="linkish" data-pm-off="${esc(r.key)}">${esc(tr("Take off"))}</button>`) + `</li>`;
-    }).join("");
-    if (focus) { const b = pic.querySelector(`.pmark[data-pmark="${CSS.escape(focus)}"]`); if (b) b.focus(); }
-  };
-  // Put a product's mark at a place (a new one goes last, so its number is the next).
-  const put = (key, x, y) => {
-    const m = marks.find(m => m[0] === key);
-    if (m) { m[1] = clamp(x); m[2] = clamp(y); } else if (marks.length < 30) marks.push([key, clamp(x), clamp(y)]);
-    else { status.textContent = tr("A photo has up to 30 products marked on it."); return; }
-    placing = null; draw(key);
-    status.textContent = tr("{0} is marked.", rows.find(r => r.key === key).name);
-  };
-  d.addEventListener("click", e => {
-    const place = e.target.closest("[data-pm-place]"), off = e.target.closest("[data-pm-off]");
-    if (place) {
-      if (e.detail === 0) { const m = marks.find(m => m[0] === place.dataset.pmPlace); put(place.dataset.pmPlace, m ? m[1] : 500, m ? m[2] : 500); return; }
-      placing = placing === place.dataset.pmPlace ? null : place.dataset.pmPlace; draw();
-      status.textContent = placing ? tr("Now click where it is on the photo.") : "";
-      return;
-    }
-    if (off) { marks = marks.filter(m => m[0] !== off.dataset.pmOff); draw(); return; }
-    if (placing && e.target.closest(".pm-edit") && !e.target.closest(".pmark")) {
-      const box = pic.getBoundingClientRect();
-      put(placing, (e.clientX - box.left) / box.width * 1000, (e.clientY - box.top) / box.height * 1000);
-    }
-  });
-  d.addEventListener("keydown", e => {
-    const b = e.target.closest(".pmark"); if (!b) return;
-    const m = marks.find(m => m[0] === b.dataset.pmark); if (!m) return;
-    const step = e.shiftKey ? 50 : 10, move = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
-    if (move) { e.preventDefault(); put(m[0], m[1] + move[0], m[2] + move[1]); }
-    else if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); marks = marks.filter(x => x !== m); draw(); }
-  });
-  draw();
+  const url = s.photos[n], d = document.createElement("div");   // (what's in Hoard's pop-up, drawn here)
+  const on = HoardUI.sets.photoMarks(d, { src: photoSrc(s, n), alt: tr("Photo {0} of {1}", n + 1, s.photos.length), marks: (s.marks || {})[url] || [],
+    rows: s.items.map(r => ({ key: r.key, name: r.name, store: STORE_NAMES[r.store] || r.store, pic: r.pic ? keyed(r.pic) : "" })) }, tr);
   const { ok: yes } = await HoardUI.dialogs.open({ kind: "host", cls: "pmark-dlg", width: "huge", icon: "pin", content: d, tr,
     title: tr("Mark products on this photo"), ok: tr("Save"), cancel: tr("Cancel"),
     detail: tr("Choose a product, then click where it is on the photo. A chosen mark moves with the arrow keys, and Delete takes it off.") });
+  const marks = on.part.result();
+  on.close();
   if (yes && await changeSets({ action: "marks", id: s.id, photo: url, marks })) toast(tr("Saved what's marked on the photo."));
 }
 // Start changing a set's note and photos (none saved yet: as they are).
@@ -6216,89 +6155,54 @@ function shareMessage(name, count, link, expires, discord) {
 const SHARE_HOW = "Share the set as a short link. A locked copy of it is kept on Hoard's share server for 14 days, and only the link opens it.";
 // A set's link to share (issue #162: only a short link, as a set's own long link was too long to pass around): made
 // here, then copied, opened, updated (which keeps it {days} more days, by hand) or deleted
+// (ui/ShareLink.svelte)
 function showShare(s, got) {
-  const d = document.createElement("div");   // (what's in Hoard's pop-up, drawn here)
-  const left = got.left_out ? `<p class="hint">${esc(tr(got.left_out === 1 ? "1 product isn't included, because your own packages (Local) and hidden products stay on this computer."
-    : "{0} products aren't included, because your own packages (Local) and hidden products stay on this computer.", got.left_out))}</p>` : "";
-  d.innerHTML = left + `<section class="shortlink" aria-label="${esc(tr("Short link"))}"></section>`;
-  const box = d.querySelector(".shortlink");
-  // Draw the short link (or why there's none, and splitting the set so each part fits).
-  const drawShort = () => {
-    const sh = got.short, days = got.short_days || 14, big = got.fits === false;
-    // too big for one short link: split into sets that each fit (the set itself stays), and share each of those
-    const split = !big ? "" : got.why   // (one product too big on its own: splitting wouldn't help, issue #178)
-      ? `<p class="share-big"><b>${esc(tr("This set is too big for one short link."))}</b> ${esc(tr(got.why))}</p>`
-      : `<p class="share-big"><b>${esc(tr("This set is too big for one short link."))}</b> ` +
-        `${esc(tr("A short link holds about 500 products, depending on their names and links. Split it into {0} sets that each fit, and share each one. This set stays as it is.", got.parts))}</p>` +
-        `<div class="ask-row"><button class="primary" type="button" data-short="split">${esc(tr("Split into {0} sets", got.parts))}</button></div>`;
-    box.innerHTML = sh
-      ? `<p><input readonly value="${esc(sh.link)}" aria-label="${esc(tr("The set's short link"))}" style="width:100%;box-sizing:border-box" translate="no"></p>` +
-        `<p class="hint">${esc(tr("It works until {0}.", day(sh.expires)))} ${esc(tr("Until then, a locked copy of the set is kept on Hoard's share server, and only this link opens it."))} ${esc(big ? "" : tr(sh.changed
-          ? "The set has changed since then. Update the link to share it as it is now." : "Updating it keeps it {0} days from today.", days))}</p>` +
-        `<div class="ask-row"><button class="ghost danger" type="button" data-short="delete">Delete the short link</button>` +
-        `<a class="ghost" href="${esc(safeUrl(sh.link))}" target="_blank" rel="noopener noreferrer">Open it</a>` +
-        (big ? "" : `<button class="${sh.changed ? "primary" : "ghost"}" type="button" data-short="update">Update the link</button>`) +
-        `<button class="${sh.changed || big ? "ghost" : "primary"}" type="button" data-copy="short">Copy the short link</button></div>` +
-        `<div class="ask-row share-msg"><span class="hint">${esc(tr("A message to paste into a chat, with the set's name and when the link expires:"))}</span>` +
-        `<button class="ghost sm" type="button" data-copy="discord">Copy a message for Discord</button>` +
-        `<button class="ghost sm" type="button" data-copy="message">Copy a message</button></div>` + split
-      : big ? split
-      : `<p class="hint">${esc(tr("A set is shared as a short link, which you can update to keep it going."))} ` +
-        `${esc(tr("A short link keeps a locked copy of the set on Hoard's share server for {0} days. Only the link opens it, because the key is in the link and is never sent to the server. You can delete it whenever you like.", days))}</p>` +
-        `<div class="ask-row"><button class="primary" type="button" data-short="make">Make a short link</button></div>`;
-  };
-  drawShort();
-  const control = {};   // (closes it from here, once the set is split)
-  d.addEventListener("click", async e => {
-    const c = e.target.closest("[data-copy]"), act = e.target.closest("[data-short]");
-    if (c) {
-      const how = c.dataset.copy, sh = got.short;
-      const text = how === "short" ? sh.link : shareMessage(s.name, got.count, sh.link, sh.expires, how === "discord");
-      try {
-        await navigator.clipboard.writeText(text);
-        toast(how === "short" ? "Copied the short link." : how === "discord" ? tr("Copied a message for Discord. Paste it there.") : tr("Copied a message. Paste it wherever you're sharing the set."));
-      }
-      catch (err) { box.querySelector("input").select(); }
-      return;
-    }
-    if (!act || act.disabled) return;
-    if (act.dataset.short === "delete") {
-      if (!await ask("Delete this set's short link? Anyone who opens it will see that it's gone.", "Delete", true)) return;
-      act.disabled = true;
-      const r = await apiPost("/api/sets", { action: "unshort", id: s.id });
-      act.disabled = false;
-      if (!r.ok) { toast(r.data.error || "The short link couldn't be deleted."); return; }
-      got.short = null; drawShort(); toast("Deleted the short link.");
+  const d = document.createElement("div"), control = {};   // (what's in Hoard's pop-up, drawn here; control closes it)
+  // Do what one of its buttons says: the short link as it is then (null once deleted), or undefined when nothing changed.
+  const act = async (what, short, busy) => {
+    // Ask the server, with the button off meanwhile.
+    const send = async body => {
+      busy(true);
+      try { return await apiPost("/api/sets", body); } finally { busy(false); }
+    };
+    if (what === "delete") {
+      if (!await ask("Delete this set's short link? Anyone who opens it will see that it's gone.", "Delete", true)) return undefined;
+      const r = await send({ action: "unshort", id: s.id });
+      if (!r.ok) { toast(r.data.error || "The short link couldn't be deleted."); return undefined; }
+      toast("Deleted the short link.");
       setsAgain();
-      return;
+      return null;
     }
-    if (act.dataset.short === "split") {
-      act.disabled = true;
-      const r = await apiPost("/api/sets", { action: "split", id: s.id });
-      act.disabled = false;
-      if (!r.ok) { toast(r.data.error || "That set couldn't be split."); return; }
+    if (what === "split") {
+      const r = await send({ action: "split", id: s.id });
+      if (!r.ok) { toast(r.data.error || "That set couldn't be split."); return undefined; }
       control.close("no");
       toast(tr("Made {0} sets from {1}, each small enough to share. Share each one from its tile.", r.data.made.length, s.name));
       await setsAgain();
-      return;
+      return undefined;
     }
-    if (!canLock()) { toast(NO_LOCK); return; }
-    act.disabled = true;
-    const key = got.short ? got.short.code.split(".")[2] : b64u(crypto.getRandomValues(new Uint8Array(16)));
-    const r = await apiPost("/api/sets", { action: "short", id: s.id, code: got.code, key, data: await lockSet(got.code, key) });
-    act.disabled = false;
-    if (!r.ok) { toast(r.data.error || "The short link couldn't be made."); return; }
-    const was = got.short;
-    got.short = r.data.short; drawShort();
-    toast(tr(was ? "Updated the short link. It works until {0}." : "Made a short link. It works until {0}.", day(got.short.expires)));
+    if (!canLock()) { toast(NO_LOCK); return undefined; }   // (make one, or update the one there is)
+    const key = short ? short.code.split(".")[2] : b64u(crypto.getRandomValues(new Uint8Array(16)));
+    const r = await send({ action: "short", id: s.id, code: got.code, key, data: await lockSet(got.code, key) });
+    if (!r.ok) { toast(r.data.error || "The short link couldn't be made."); return undefined; }
+    toast(tr(short ? "Updated the short link. It works until {0}." : "Made a short link. It works until {0}.", day(r.data.short.expires)));
     setsAgain();   // (its tile says it has one)
-    box.querySelector("input").select();
-  });
+    return r.data.short;
+  };
+  // Copy the link, or a message with it. False when the browser won't.
+  const copy = async (how, short) => {
+    try { await navigator.clipboard.writeText(how === "short" ? short.link : shareMessage(s.name, got.count, short.link, short.expires, how === "discord")); }
+    catch (e) { return false; }
+    toast(how === "short" ? "Copied the short link." : how === "discord" ? tr("Copied a message for Discord. Paste it there.") : tr("Copied a message. Paste it wherever you're sharing the set."));
+    return true;
+  };
+  const link = HoardUI.sets.share(d, { short: got.short || null, days: got.short_days || 14, big: got.fits === false, why: got.why ? tr(got.why) : "",
+    parts: got.parts, leftOut: got.left_out || 0, day, href: safeUrl, act, copy }, tr);
   HoardUI.dialogs.open({ kind: "host", cls: "share", width: "mid", icon: "link", title: s.name, nameTitle: true, content: d, control, tr,
     detail: tr(got.count === 1 ? "Anyone with this link can see the product in this set, where to buy it, and your note and photos."
       : "Anyone with this link can see the {0} products in this set, where to buy each one, and your note and photos.", got.count) + " " +
       tr("To add the set to their own Hoard, they choose Add a shared set in Sets and paste the link."),
-    cancel: tr("Close"), ok: "" });   // (its link's own buttons, and Close; the keyboard starts on the link, or on Make a short link)
+    cancel: tr("Close"), ok: "" }).then(link.close);   // (its link's own buttons, and Close; the keyboard starts on the link, or on Make a short link)
 }
 // Share a set: its code, and a short link to it.
 async function shareSet(s) {

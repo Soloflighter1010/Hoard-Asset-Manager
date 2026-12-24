@@ -20,6 +20,7 @@ export * as setup from './setup.js';   // and every step of the setup assistant 
 export * as tour from './tour.js';   // and the tour's card, and the New here notes
 export * as tiles from './tiles.js';   // and a product's tile, in the Library's and Downloads' grids
 export * as lists from './lists.js';   // and the lists around the grids: store tabs, filters, status, empty grids, view notes
+export * as mascotlog from './mascotlog.js';   // and the list of what went wrong, opened from the mascot (issue #444)
 export * as detail from './detail.js';   // and what each page's product details show under the frame
 export * as tasks from './tasks.js';   // and the Tasks window, a file's bar and a task's count
 export * as manifest from './manifest.js';   // and the asset-manifest maker (ManifestMaker.svelte)

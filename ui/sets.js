@@ -4,12 +4,14 @@
 // the page has no tile of its own for (ui/SetMore.svelte, ui/SetItem.svelte). shared.js makes their models (drawSets)
 // and puts each part in again only when its model changes, so a note being written isn't lost when the page is drawn
 // again; the one drawn before is let go first. While the sets are read, and their pictures in view come in, a splash
-// covers them (ui/SetsSplash.svelte: opening and ready).
+// covers them (ui/SetsSplash.svelte: opening and ready). And what two of its pop-ups hold: share and photoMarks.
 import { mount, unmount, flushSync } from 'svelte';
 import SetsRoot from './SetsRoot.svelte';
 import SetHead from './SetHead.svelte';
 import SetMore from './SetMore.svelte';
 import SetsSplash from './SetsSplash.svelte';
+import ShareLink from './ShareLink.svelte';
+import PhotoMarks from './PhotoMarks.svelte';
 const VIEWS = { root: SetsRoot, head: SetHead };
 const drawn = new Map();   // box: the part drawn in it
 
@@ -27,6 +29,16 @@ export function view(box, kind, props, tr) {
 }
 // #setMore: SetMore's model, or null for nothing.
 export function more(box, props, tr) { put(box, SetMore, props, tr); }
+
+// Draw what a pop-up of Sets' holds in box: {part, close}, close letting go of it once the pop-up has gone.
+function inside(box, Part, props, tr) {
+  let part;
+  flushSync(() => { part = mount(Part, { target: box, props: { ...props, tr } }); });
+  return { part, close: () => { unmount(part); } };
+}
+// Share's window (ui/ShareLink.svelte), and marking products on a photo (ui/PhotoMarks.svelte).
+export const share = (box, props, tr) => inside(box, ShareLink, props, tr);
+export const photoMarks = (box, props, tr) => inside(box, PhotoMarks, props, tr);
 
 let splash = null;   // the splash up now: {at, part}; at: where it was put up for ("*" the sets, else a set's id)
 let openedAt = "";   // where Sets and Wishlists was last opened, its splash up or gone ("" for not in Sets)

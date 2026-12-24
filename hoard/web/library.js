@@ -458,7 +458,7 @@ function closeDetail() {
 // Close the details and empty them, so nothing of the item stays in the page (it's only out of view once closed).
 function forgetDetail() {
   closeDetail();
-  $("#detail").innerHTML = "";
+  HoardUI.detail.release($("#detail"));
 }
 
 /* ---------- URL state */
