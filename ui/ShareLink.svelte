@@ -9,10 +9,14 @@
   let { short = null, days = 14, big = false, why = '', parts = 0, leftOut = 0, day, href = u => u, act, copy, tr = s => s } = $props();
   let now = $state(untrack(() => short)), doing = $state(''), box = $state();
 
+  let running = false;   // (one thing at a time: a second click while a link is being locked makes no second one)
+
   // Do what a button says; a link made or updated is selected, ready to copy.
   async function go(what) {
-    if (doing) return;
-    const got = await act(what, now, on => { doing = on ? what : ''; });
+    if (running) return;
+    running = true;
+    let got;
+    try { got = await act(what, now, on => { doing = on ? what : ''; }); } finally { running = false; }
     if (got === undefined) return;
     now = got;
     await tick();
