@@ -450,6 +450,8 @@
  "Report path copied.": "レポートのパスをコピーしました。",
  "Couldn't copy the report path.": "レポートのパスをコピーできませんでした。",
  "Hoard isn't running. Open it again.": "Hoardが動いていません。もう一度開いてください。",
+ "Something went wrong in Hoard. Try again. If it keeps happening, choose Report a problem in the Menu: what happened is in the report.": "Hoardで問題が起きました。もう一度試してください。何度も起きるときは、メニューの「問題を報告」を選んでください。何が起きたかがレポートに入っています。",
+ "Hoard can't tell which download that is. Choose it in Downloads instead.": "どのダウンロードのことか、Hoardには判断できません。ダウンロードで選んでください。",
  "Update to {0}": "{0}にアップデート",
  "Hoard {0} is ready to install": "Hoard {0}をインストールできます",
  "Add this file to Local?": "このファイルをローカルに追加しますか?",

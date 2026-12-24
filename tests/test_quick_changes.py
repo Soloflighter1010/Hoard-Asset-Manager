@@ -3,7 +3,9 @@ looked at again. Every tag, mark and setting used to make Hoard read every downl
 until it had (3 to 14 seconds in a library of a few thousand)."""
 from __future__ import annotations
 
+import contextlib
 import http.client
+import io
 import json
 import os
 import shutil
@@ -197,6 +199,28 @@ class Server(IsolatedTestCase):
             self.assertFalse((self.root / "Booth" / "Maker" / "Rusk" / "asset.json").exists(), "only the catalog: no product changed")
             self.call("/api/sets", {"action": "create", "name": "Later", "items": []})
             self.assertEqual(len([s for s in started if s[0] == "Updating Unity catalog"]), 2, "a change after it asks again")
+
+
+class WentWrong(IsolatedTestCase):
+    """Something going wrong in Hoard as it answers: with no answer at all, the page took it that Hoard wasn't running and
+    said to open it again."""
+
+    def setUp(self):
+        a_library(self, ["Rusk"])
+
+    call = Server.call
+
+    def test_it_says_so_and_keeps_it_for_a_report(self):
+        from hoard import diagnostics
+        was = diagnostics.recorded_this_run()
+        with mock.patch.object(server, "setup_status", side_effect=KeyError("browser")), contextlib.redirect_stdout(io.StringIO()):
+            status, got = self.call("/api/setup")
+        self.assertEqual((status, got), (500, {"error": server.WENT_WRONG}))
+        self.assertEqual(diagnostics.recorded_this_run(), was + 1)
+        with mock.patch.object(server, "TagStore", side_effect=RuntimeError("/home/someone/secret")), contextlib.redirect_stdout(io.StringIO()):
+            status, got = self.call("/api/tags", {"action": "create", "name": "x"})
+        self.assertEqual((status, got), (500, {"error": server.WENT_WRONG}), "never the error's own words")
+        self.assertEqual(self.call("/api/setup")[0], 200, "and the next one is answered as ever")
 
 
 class SameKey(IsolatedTestCase):

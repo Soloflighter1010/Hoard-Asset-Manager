@@ -17,6 +17,7 @@ import secrets
 import sys
 import threading
 import time
+import traceback
 import webbrowser
 from shutil import rmtree
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -1157,6 +1158,7 @@ class Handler(BaseHTTPRequestHandler):
         if unread or self.headers.get("Transfer-Encoding"):   # (left on the connection: never read as a request)
             self.close_connection = True
             extra.append(("Connection", "close"))
+        self._answered = True   # (from here on, a problem can't be answered with another reply: _answer)
         self.send_response(status)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
@@ -1252,7 +1254,7 @@ class Handler(BaseHTTPRequestHandler):
         if route.auth != "public" and not check_access(self, self.server.key, in_address=route.image_key):
             return self._refused()
         self.server.last_seen = time.time()
-        return route.handler(self, u.path, None, parse_qs(u.query))
+        return self._answer(route, u.path, None, parse_qs(u.query))
 
 
     # ---- Projects (hoard/vpm): the Creator Companion's and ALCOM's projects, with your library in them
@@ -1293,9 +1295,28 @@ class Handler(BaseHTTPRequestHandler):
             return self._json({"error": "Bad request."}, 400)
         if not isinstance(body, dict):
             return self._json({"error": "Bad request."}, 400)
-        return route.handler(self, path, body, {})
+        return self._answer(route, path, body, {})
+
+    def _answer(self, route, path: str, body: dict | None, query: dict):
+        """The route's answer. When something goes wrong in Hoard as it makes one, that's what the page is told, and
+        it's kept for a support report: with no answer at all the page took it that Hoard wasn't running, and said to
+        open it again."""
+        self._answered = False
+        try:
+            return route.handler(self, path, body, query)
+        except (ConnectionError, TimeoutError):   # (the page went away, or stopped sending)
+            raise
+        except Exception as e:
+            print(f"{route.path}: {type(e).__name__}: {e}\n{traceback.format_exc()}", flush=True)
+            diagnostics.record_exception(e, area="request", task=route.path, include_traceback=True)
+            if self._answered:   # (part of it has gone already: nothing more can be said on it)
+                self.close_connection = True
+                return None
+            return self._json({"error": WENT_WRONG}, 500)
 
 
+WENT_WRONG = ("Something went wrong in Hoard. Try again. If it keeps happening, choose Report a problem in the Menu: what "
+              "happened is in the report.")
 SHARED_MARK = b"//@include shared.js\n"
 
 

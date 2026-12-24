@@ -29,7 +29,8 @@ function invalidateAppData(url, options = {}) {
 // Fetch one complete projection with the authenticated transport and consistent, safe error messages.
 async function fetchProjection(url) {
   const response = await api(url);
-  if (!response.ok) throw new Error(response.status === 401 ? NEEDS_KEY : `The library server answered ${response.status}.`);
+  if (!response.ok) throw new Error(response.status === 401 ? NEEDS_KEY
+    : (await response.json().catch(() => ({}))).error || `The library server answered ${response.status}.`);
   return response.json();
 }
 // A change shown before it's kept (change, below): sent in the order it was made, and nothing is read again meanwhile,

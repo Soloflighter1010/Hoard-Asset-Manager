@@ -891,12 +891,14 @@ const setupFeatureOn = key => SETUP.features ? SETUP.features[key] !== false && 
                                              : featureOn(key);
 // What the setup assistant needs to know (the stores, the browser, the folders...).
 async function setupStatus() {
-  SETUP.st = await (await api("/api/setup", { cache: "no-store" })).json();
+  const r = await api("/api/setup", { cache: "no-store" }), said = await r.json();
+  if (!r.ok) throw new Error(said.error || `The library server answered ${r.status}.`);
+  SETUP.st = said;
   return SETUP.st;
 }
 // Open the setup assistant at its first step.
 async function openSetup() {
-  try { await setupStatus(); } catch (e) { toast("Hoard isn't running. Open it again."); return; }
+  try { await setupStatus(); } catch (e) { toast(e instanceof TypeError ? "Hoard isn't running. Open it again." : e.message); return; }
   closeSettings(); openStores(false); openTagPanel(false);
   SETUP.step = 0; SETUP.picked = false; SETUP.features = null; SETUP.installFailed = null;
   try {   // back after choosing a language (the page comes again in it): on to the next step

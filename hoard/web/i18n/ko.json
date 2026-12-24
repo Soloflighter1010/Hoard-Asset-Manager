@@ -450,6 +450,8 @@
  "Report path copied.": "보고서 경로를 복사했어요.",
  "Couldn't copy the report path.": "보고서 경로를 복사하지 못했어요.",
  "Hoard isn't running. Open it again.": "Hoard가 실행 중이 아니에요. 다시 열어 주세요.",
+ "Something went wrong in Hoard. Try again. If it keeps happening, choose Report a problem in the Menu: what happened is in the report.": "Hoard에 문제가 생겼어요. 다시 해 보세요. 계속 생기면 메뉴에서 문제 신고를 고르세요. 무슨 일이 있었는지 보고서에 들어 있어요.",
+ "Hoard can't tell which download that is. Choose it in Downloads instead.": "어떤 다운로드인지 Hoard가 알 수 없어요. 다운로드에서 골라 주세요.",
  "Update to {0}": "{0}(으)로 업데이트",
  "Hoard {0} is ready to install": "Hoard {0}을(를) 설치할 수 있어요",
  "Add this file to Local?": "이 파일을 로컬에 추가할까요?",
