@@ -2513,6 +2513,8 @@ function fillSettings() {   // the controls, as the settings are now
   drawFileRules();
   $("#setUpdates").checked = SETTINGS.check_for_updates;
   $("#setBetas").checked = !!SETTINGS.beta_updates;
+  $("#setCounts").checked = SETTINGS.share_counts === true;
+  $("#countsSource").hidden = SETTINGS.counts_sent_by_build !== false;
   $("#setBackground").checked = !!SETTINGS.close_to_taskbar;
   $("#backgroundRow").hidden = !DATA.can_background;
   fillApprise();
@@ -2695,6 +2697,20 @@ async function checkUpdate() {
   const r = await apiPost("/api/update/check");
   if (!r.ok) { $("#updCheck").disabled = false; $("#updStatus").textContent = r.data.error || "Couldn't check for updates."; return; }
   showUpdate(r.data);
+}
+// Settings' Show what's sent: the anonymous counts' ping as Hoard would send it now (hoard/usage.py), word for word
+async function showCounts() {
+  const button = $("#countsShow"), box = $("#countsPreview");
+  if (!box.hidden) { box.hidden = true; button.setAttribute("aria-expanded", "false"); return; }
+  const r = await api("/api/usage");
+  const d = r.ok ? await r.json() : null;
+  if (!d || !d.ping) { toast("Hoard couldn't show it just now."); return; }
+  $("#countsPing").textContent = JSON.stringify(d.ping, null, 2);
+  $("#countsWhere").textContent = [tr("It goes to {0}, and nowhere else.", d.to),
+    !d.official ? tr("This copy, run from source, never sends it.") : !d.on ? tr("It isn't sent: Share anonymous counts is off.") :
+    d.sent ? tr("Hoard last sent it on {0} (UTC).", d.sent) : tr("Hoard hasn't sent it yet.")].join(" ");
+  box.hidden = false;
+  button.setAttribute("aria-expanded", "true");
 }
 // Download and install the new version, once you say so.
 async function installUpdate() {
@@ -3215,6 +3231,7 @@ function settingsPart(el) {
     case "setAskFiles": DATA.ask_files = el.checked; return { ask_files: el.checked };
     case "setUpdates": return { check_for_updates: el.checked };
     case "setBetas": return { beta_updates: el.checked };
+    case "setCounts": uiSave({ counts_asked: true }); return { share_counts: el.checked };   // (answered here: never asked)
     case "setBackground": return { close_to_taskbar: el.checked };
     case "setBrowser": return { browser_channel: el.value };
     case "setBrowserPath": return { browser_path: el.value.trim() };
@@ -7590,6 +7607,34 @@ document.addEventListener("click", e => {
   note.remove();
   uiSave({ spots_seen: [...new Set([...(UI.spots_seen || []), note.dataset.spot])] });
 });
+/* ---------- Anonymous counts, asked once: the first time the Library opens after the update that brings them (and on a
+   new install, once the tour's offer is answered), a small window asks whether to share them. Share counts turns
+   Settings' Share anonymous counts on; Don't share, Escape or closing leaves it off. Either way it isn't asked again,
+   and the switch in Settings changes the answer any time. Copies run from source never send, so they never ask. */
+let countsAsking = false;
+// Ask whether to share anonymous counts, once, when nothing else is in the way; save the answer.
+async function askCounts() {
+  if (countsAsking || !UI || UI.counts_asked || !UI.toured || TOUR.i >= 0 || !DATA || !DATA.setup_done) return;
+  if ($("#tourNote") && !$("#tourNote").hidden) return;   // (the tour's offer first)
+  if (document.querySelector("dialog[open]")) return;      // (not over another window: next time)
+  countsAsking = true;
+  try {
+    const s = SETTINGS || await (await api("/api/settings", { cache: "no-store" })).json();
+    if (!s.counts_sent_by_build || s.share_counts === true) { uiSave({ counts_asked: true }); return; }
+    const yes = await ask("Share anonymous counts with Hoard's website?\n\n" +
+      "Once a day, Hoard would send three things: the version you run, the month you installed it, and about how many assets you have, rounded to 10. No name, no ID, and nothing about what you own. They only add to the rough totals on Hoard in numbers.\n\n" +
+      "You can change this any time in Settings, under Anonymous counts.", "Share counts", false, "Don't share");
+    uiSave({ counts_asked: true });
+    if (!yes) return;
+    const r = await apiPost("/api/settings", { share_counts: true });
+    if (r.ok && r.data.settings) SETTINGS = r.data.settings;
+    toast(r.ok ? "Thanks. Hoard will share anonymous counts once a day." : r.data.error || "That didn't save. Try again in Settings.");
+  } catch (e) {
+    // (Hoard not answering: asked next time)
+  } finally {
+    countsAsking = false;
+  }
+}
 // on each page: carry on where the tour was (from the Library to Downloads), and the Library offers it, once
 function tourResume() {
   let id = null;

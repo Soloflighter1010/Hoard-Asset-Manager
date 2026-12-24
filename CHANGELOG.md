@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+### New
+
+- **Share anonymous counts** (off unless you turn it on). In **Settings**, under **Anonymous counts**, it lets Hoard
+  send three numbers once a day for the website's new **Hoard in numbers** page: its version, the month it was
+  installed, and how many assets it looks after, rounded to the nearest 10. Hoard asks once, in a small window
+  the first time it opens after this update; closing it, or **Don't share**, leaves it off. There's no ID, so one day's can't be
+  matched to the next, and only totals are kept. **Show what's sent** shows it word for word. The privacy policy says
+  the rest.
+
 ## 6.0.0-beta.4
 
 Hoard 6.0 beta 4 brings the open asset manifest, so a creator can say what their product is and Hoard shows it; a

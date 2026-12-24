@@ -24,7 +24,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, quote, unquote, urlparse
 
-from . import __version__, alerts, backup, credits, diagnostics, i18n, itch, libraries, loading, needs, packages, places, previous, projects, sets, shortlinks, space, storage, themes, updater, vault, wishlists
+from . import __version__, alerts, backup, credits, diagnostics, i18n, itch, libraries, loading, needs, packages, places, previous, projects, sets, shortlinks, space, storage, themes, updater, usage, vault, wishlists
 from .changelog import whats_new
 from .asset_updates import AssetUpdates
 from .browser import (SigninsUnprotected, browser_name, custom_program, forget_retired_signins, not_chromium, signin_protection,
@@ -191,8 +191,9 @@ def ui_settings(cfg: dict) -> dict:
         if isinstance(name, str) and len(name) <= 40 and isinstance(open_, bool):
             out["sections"][name] = open_
     # the sidebar folded; copies stacked (issue #111); the tour offered; the last PyInstaller build's note read (5.2.0b5);
-    # Show product tags, in an open set (issue #469); Disk space's At a glance shown or hidden (issue #447)
-    for k in ("side_folded", "stack", "toured", "moving_seen", "set_tags", "space_glance"):
+    # Show product tags, in an open set (issue #469); Disk space's At a glance shown or hidden (issue #447);
+    # whether to share anonymous counts asked, once (hoard/usage.py)
+    for k in ("side_folded", "stack", "toured", "moving_seen", "set_tags", "space_glance", "counts_asked"):
         if isinstance(ui.get(k), bool):
             out[k] = ui[k]
     for k in ("tile_size", "dl_tile_size"):   # the Library's and the Downloads page's
@@ -276,6 +277,7 @@ def public_settings(cfg: dict) -> dict:
         "request_delay": cfg.get("request_delay", 1.0), "payhip_shops": payhip_shops(cfg),
         "check_for_updates": bool(cfg.get("check_for_updates")),
         "beta_updates": bool(cfg.get("beta_updates")),
+        "share_counts": usage.on(cfg), "counts_sent_by_build": usage.official(),   # (hoard/usage.py)
         "close_to_taskbar": bool(cfg.get("close_to_taskbar", True)),
         "notify_found": cfg.get("notify_found", True) is not False,
         # issue #457: what this device shows as the system's own notifications, and whether they all say counts alone
@@ -357,6 +359,8 @@ def apply_settings(cfg: dict, body: dict) -> dict:
         change["check_for_updates"] = bool(body["check_for_updates"])
     if "beta_updates" in body:
         change["beta_updates"] = bool(body["beta_updates"])
+    if "share_counts" in body:   # anonymous counts (hoard/usage.py): only ever turned on by you, in Settings
+        change["share_counts"] = body["share_counts"] is True
     if "close_to_taskbar" in body:
         change["close_to_taskbar"] = bool(body["close_to_taskbar"])
     if "notify_found" in body:
@@ -685,6 +689,9 @@ class AppServer(TLSServerMixin, ThreadingHTTPServer):
             self.scheduler.add("capability-policy", "Check which store tasks Hoard may do",
                                lambda context: capability_policy.refresh(), delay=capability_policy.REFRESH,
                                every=capability_policy.REFRESH)
+        from . import usage   # anonymous counts, once a day, only if you turned them on (looked at each hour)
+        self.scheduler.add("share-counts", "Share anonymous counts", lambda context: usage.tick(self),
+                           delay=120, every=usage.EVERY, priority=PACKAGES, visible=False)
         from . import localsync   # (issue #388: the Local sync folder, as Hoard starts and every few minutes)
         self.scheduler.add("local-sync", "Look at the Local sync folder", lambda context: localsync.tick(self),
                            delay=20, every=localsync.EVERY, priority=PACKAGES)

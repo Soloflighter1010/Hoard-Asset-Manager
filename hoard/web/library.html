@@ -1848,6 +1848,18 @@ body.less-motion .tour-try::before { animation: none; }
     <button class="primary sm" id="updInstall" hidden></button>
     <a class="linkish" id="updLink" hidden target="_blank" rel="noopener noreferrer">What's new</a></div>
   <p class="hint"><button class="linkish" id="newsOpen">What's new in Hoard</button></p>
+  <h4 id="part-counts">Anonymous counts</h4>
+  <label class="check"><input type="checkbox" id="setCounts"> Share anonymous counts</label>
+  <p class="hint">Off unless you turn it on. Once a day, Hoard sends three things for the numbers on Hoard's website:
+    its version, the month it was installed, and how many assets it looks after, rounded to the nearest 10. No ID,
+    name, store, product or setting goes with them, so one day's can't be matched to the next.</p>
+  <p class="hint" id="countsSource" hidden>Only Hoard's own builds send them: this copy, run from source, never does.</p>
+  <div class="field"><button class="ghost sm" id="countsShow" aria-expanded="false" aria-controls="countsPreview">Show what's sent</button>
+    <a class="linkish" href="https://hoard.furryup.link/stats.html" target="_blank" rel="noopener noreferrer">Hoard in numbers</a></div>
+  <div id="countsPreview" hidden>
+    <pre class="counts-ping" id="countsPing" translate="no"></pre>
+    <p class="hint" id="countsWhere" aria-live="polite"></p>
+  </div>
   <h4 id="part-backup">Backup</h4>
   <div class="field"><button class="ghost sm" id="backupMake">Make a backup</button>
     <button class="ghost sm" id="backupRestore">Restore a backup...</button>
