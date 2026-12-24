@@ -114,6 +114,22 @@ class OnThePage(IsolatedTestCase):
                 self.assertEqual(page.evaluate(f"getComputedStyle(document.querySelector('{where}'), '{'::after' if where == '.bar' else '::before'}').display"),
                                  "none", f"{theme}: forced colours, {where}")
 
+    def test_switches_stay_switches_and_windows_stay_square(self):
+        """Settings' and setup's on/off switches aren't ticks; a tick box that can't be changed looks it; and Projects,
+        as wide as Hoard, has square corners."""
+        looks = """() => { const add = h => { const d = document.createElement('div'); d.innerHTML = h; document.body.append(d); return d.querySelector('input, section'); };
+          const css = (e, p) => getComputedStyle(e, p), r = {};
+          for (const [k, h] of [['role', '<input type="checkbox" role="switch" checked>'], ['toggle', '<label class="set-toggle"><input type="checkbox" checked></label>'],
+                                ['tick', '<input type="checkbox" checked>']]) { const e = add(h); r[k] = css(e, '::before').maskImage || css(e, '::before').webkitMaskImage; }
+          r.disabled = css(add('<input type="checkbox" disabled>')).opacity;
+          r.projects = css(add('<section class="projects win"></section>')).borderRadius; return r; }"""
+        for theme in ("catacomb", "paws"):
+            page, _ = self.open(theme)
+            got = page.evaluate(looks)
+            self.assertEqual((got["role"], got["toggle"]), ("none", "none"), f"{theme}: a switch has a tick in it")
+            self.assertTrue(got["tick"].startswith("url"), theme)
+            self.assertEqual((got["disabled"], got["projects"]), ("0.5", "0px"), theme)
+
     def test_still_with_reduce_motion(self):
         """Point at the bar and ink drops from it, but not with Reduce motion, in Hoard's settings or the system's."""
         falls = "() => getComputedStyle(document.querySelector('.bar'), '::before').animationName"

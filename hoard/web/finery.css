@@ -58,16 +58,17 @@
   -webkit-mask: var(--fine-ear-l) left bottom / 19px 13px no-repeat, var(--fine-ear-r) right bottom / 19px 13px no-repeat;
   mask: var(--fine-ear-l) left bottom / 19px 13px no-repeat, var(--fine-ear-r) right bottom / 19px 13px no-repeat; }
 
-/* ticks: a skull, or a paw print (a box as it is elsewhere, only its tick another shape) */
-:where(:root:is([data-shape="drips"], [data-shape="paws"])) :where(input[type="checkbox"]) { width: 15px; height: 15px; flex: none; vertical-align: -2px; }
-:root:is([data-shape="drips"], [data-shape="paws"]) input[type="checkbox"] { -webkit-appearance: none; appearance: none; display: inline-grid; place-content: center;
+/* ticks: a skull, or a paw print (a box as it is elsewhere, only its tick another shape; Settings' switches stay switches) */
+:where(:root:is([data-shape="drips"], [data-shape="paws"])) :where(input[type="checkbox"]:not([role="switch"], .set-toggle > input)) { width: 15px; height: 15px; flex: none; vertical-align: -2px; }
+:root:is([data-shape="drips"], [data-shape="paws"]) input[type="checkbox"]:not([role="switch"], .set-toggle > input) { -webkit-appearance: none; appearance: none; display: inline-grid; place-content: center;
   place-items: center; border-radius: 5px; background: var(--cave); box-shadow: inset 0 0 0 1.5px var(--dust); }
-:root:is([data-shape="drips"], [data-shape="paws"]) input[type="checkbox"]:is(:checked, :indeterminate) { background: var(--gold); box-shadow: none; }
-:root:is([data-shape="drips"], [data-shape="paws"]) input[type="checkbox"]:checked::before { content: ""; width: 13px; height: 13px;
+:root:is([data-shape="drips"], [data-shape="paws"]) input[type="checkbox"]:not([role="switch"], .set-toggle > input):is(:checked, :indeterminate) { background: var(--gold); box-shadow: none; }
+:root:is([data-shape="drips"], [data-shape="paws"]) input[type="checkbox"]:not([role="switch"], .set-toggle > input):checked::before { content: ""; width: 13px; height: 13px;
   background: var(--gold-ink); -webkit-mask: var(--fine-tick) center / contain no-repeat; mask: var(--fine-tick) center / contain no-repeat; }
-:root:is([data-shape="drips"], [data-shape="paws"]) input[type="checkbox"]:indeterminate::before { content: ""; width: 9px; height: 2.5px; background: var(--gold-ink); -webkit-mask: none; mask: none; }
+:root:is([data-shape="drips"], [data-shape="paws"]) input[type="checkbox"]:not([role="switch"], .set-toggle > input):indeterminate::before { content: ""; width: 9px; height: 2.5px; background: var(--gold-ink); -webkit-mask: none; mask: none; }
 :root:is([data-shape="drips"], [data-shape="paws"]) body.selecting .slot[aria-pressed="true"] .tick::after { width: 17px; height: 17px; margin: 0; border: 0; transform: none;
   background: var(--gold-ink); -webkit-mask: var(--fine-tick) center / contain no-repeat; mask: var(--fine-tick) center / contain no-repeat; }
+:root:is([data-shape="drips"], [data-shape="paws"]) input[type="checkbox"]:not([role="switch"], .set-toggle > input):disabled { opacity: .5; cursor: default; }
 
 /* working on something: a skull shaking its head, or a paw patting, for the turning ring */
 :root:is([data-shape="drips"], [data-shape="paws"]) .spin { width: 16px; height: 16px; border: 0; border-radius: 0; background: var(--gold-text); animation: fine-nod 1.2s ease-in-out infinite;
@@ -96,12 +97,13 @@
 }
 
 /* corners: Catacomb's close to square, its pictures arched like a crypt's windows; Paws and Bows' as round as they go */
-:root[data-shape="drips"] :is(.ghost, .btn, .primary, select, .chip, .search input, .apptabs a, .apptabs button, .toast, .win, dialog, .side-fold) { border-radius: 5px; }
+:root[data-shape="drips"] :is(.ghost, .btn, .primary, select, .chip, .search input, .apptabs a, .apptabs button, .toast, dialog, .side-fold) { border-radius: 5px; }
+:root[data-shape="drips"] .win:not(.projects) { border-radius: 5px; }   /* (Projects and Settings are as wide as Hoard: square) */
 :root[data-shape="drips"]:not([data-style]) .grid .art { border-radius: 30px 30px 5px 5px / 38px 38px 5px 5px; }
 :root[data-shape="drips"] .primary { box-shadow: inset 0 1px 0 rgb(255 255 255 / .18), 0 0 0 1px var(--fine-ink), 0 3px 12px color-mix(in srgb, var(--gold) 30%, transparent); }
 :root[data-shape="drips"] :is(h1, h2.title) { letter-spacing: .02em; }
 :root[data-shape="paws"] :is(.ghost, .btn, .primary, select, .chip, .search input, .apptabs a, .apptabs button, .toast) { border-radius: 999px; }
-:root[data-shape="paws"] :is(.win, dialog, .foot) { border-radius: 24px; }
+:root[data-shape="paws"] :is(.win:not(.projects), dialog, .foot) { border-radius: 24px; }
 :root[data-shape="paws"]:not([data-style]) .grid .art { border-radius: 24px; }
 :root[data-shape="paws"] .primary { box-shadow: inset 0 1.5px 0 rgb(255 255 255 / .5), 0 2px 0 color-mix(in srgb, var(--gold) 62%, #000); }
 
@@ -129,6 +131,6 @@
   :root:is([data-shape="drips"], [data-shape="paws"]) :is(.bar, .apptabs a, .apptabs button)::after { display: none !important; }
 }
 @media (forced-colors: active) {
-  :root:is([data-shape="drips"], [data-shape="paws"]) input[type="checkbox"] { -webkit-appearance: auto; appearance: auto; }
-  :root:is([data-shape="drips"], [data-shape="paws"]) input[type="checkbox"]::before { display: none; }
+  :root:is([data-shape="drips"], [data-shape="paws"]) input[type="checkbox"]:not([role="switch"], .set-toggle > input) { -webkit-appearance: auto; appearance: auto; }
+  :root:is([data-shape="drips"], [data-shape="paws"]) input[type="checkbox"]:not([role="switch"], .set-toggle > input)::before { display: none; }
 }

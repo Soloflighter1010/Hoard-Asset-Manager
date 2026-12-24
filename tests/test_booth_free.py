@@ -33,16 +33,17 @@ class Downloads(IsolatedTestCase):
 
     LINK = "https://booth.pm/downloadables/5503?variation_id=12841072"
 
-    def run_sync(self, root: Path, opened: list, fetched: list, asked: list | None = None, answer=None) -> downloader.Report:
+    def run_sync(self, root: Path, opened: list, fetched: list, asked: list | None = None, answer=None, first: dict | None = None) -> downloader.Report:
         """One Get the free ones download of FREE into root: the pages it read (opened), the files it fetched, and the
-        links it asked Booth for alone (asked), which Booth answers with answer (an error to raise), if any."""
+        links it asked Booth for alone (asked), which Booth answers with answer (an error to raise), if any. first: a
+        file the page lists before its own."""
         cfg = {**config.load_config(), "root": str(root), "request_delay": 0}
         cfg["booth"] = {**cfg["booth"], "save_thumbnails": False}
 
         def item_files(page, url):
             """The free item's page: one file."""
             opened.append(url)
-            return [{"name": "Getaway.zip", "url": self.LINK}]
+            return [*([first] if first else []), {"name": "Getaway.zip", "url": self.LINK}]
 
         def location(sess, url):
             """Booth's answer to a file's link: its download address, never followed."""
@@ -56,8 +57,8 @@ class Downloads(IsolatedTestCase):
             """Booth's file, saved where it goes."""
             fetched.append(fid)
             folder.mkdir(parents=True, exist_ok=True)
-            (folder / "Getaway.zip").write_bytes(b"zip")
-            return "Getaway.zip", 3
+            (folder / f["name"]).write_bytes(b"zip")
+            return f["name"], 3
 
         def no_library(page, cfg):
             """Get the free ones never reads the library: only the products it was given."""
@@ -99,10 +100,34 @@ class Downloads(IsolatedTestCase):
         self.assertTrue(saved.exists())
 
         # Booth not answering for one you have: said, and not counted as asked; nothing of yours touched
-        report = self.run_sync(root, opened, [], answer=RuntimeError("booth.pm answered HTTP 500"))
+        with mock.patch.object(downloader, "booth_browser_download", side_effect=RuntimeError("Booth didn't start the download")):
+            report = self.run_sync(root, opened, [], answer=RuntimeError("booth.pm answered HTTP 500"))
         self.assertEqual(report.asked, [])
-        self.assertIn("couldn't be added to your Booth library: booth.pm answered HTTP 500", report.failed[0])
+        self.assertIn("couldn't be added to your Booth library: Booth didn't start the download", report.failed[0])
         self.assertTrue(saved.exists())
+
+    def test_asked_through_the_browser_when_booth_turns_hoard_away(self):
+        """As a download is: the link opened in the signed-in browser, and the download it starts stopped, no file kept."""
+        root, clicked = Path(tempfile.mkdtemp()), []
+        self.run_sync(root, [], [])
+        with mock.patch.object(downloader, "booth_browser_download", lambda page, url, folder, *a, **k: clicked.append((url, folder)) or ("", 0)):
+            report = self.run_sync(root, [], [], answer=RuntimeError("booth.pm answered HTTP 403"))
+        self.assertEqual(clicked, [(self.LINK, None)])
+        self.assertEqual((report.asked, report.failed), ([FREE["id"]], []))
+        download, page = mock.MagicMock(), mock.MagicMock()
+        page.url = "https://booth.pm/en/items/7666744"
+        page.on = lambda _name, heard: heard(download)
+        self.assertEqual(downloader.booth_browser_download(page, self.LINK, None, "", "", 5), ("", 0))
+        download.cancel.assert_called_once()
+        download.save_as.assert_not_called()
+
+    def test_asks_by_the_link_that_says_its_variation(self):
+        """A page can list a file without one first: Booth would add nothing for it."""
+        root, asked = Path(tempfile.mkdtemp()), []
+        plain = {"name": "Old.zip", "url": "https://booth.pm/downloadables/5502"}
+        self.run_sync(root, [], [], first=plain)
+        self.run_sync(root, [], [], asked, first=plain)
+        self.assertEqual(asked, [self.LINK])
 
     def test_a_librarys_own_sync_asks_for_nothing_more(self):
         """A sync of your library (not Get the free ones) never asks Booth for the link of a file you have."""
@@ -194,6 +219,14 @@ class Choosing(IsolatedTestCase):
         self.assertFalse(sets_api.booth_listed(srv), "never read")
         srv.lib.replace_store("booth", [library.item("booth", "3", name="Mine", creator="Kitsu")])
         self.assertTrue(sets_api.booth_listed(srv))
+        srv.lib.clear_store("booth", "Signed out.")
+        for _ in range(2):   # (a quick refresh reads the start of it: not known until it's read whole, saved or not)
+            srv.lib.replace_store("booth", [library.item("booth", "3", name="Mine", creator="Kitsu")], keep_others=True)
+            self.assertFalse(sets_api.booth_listed(srv), "only its start was read")
+        self.assertTrue(library.Library.sanitize(srv.lib.data)["stores"]["booth"]["partial"], "kept, when it's opened again")
+        srv.lib.replace_store("booth", [library.item("booth", "3", name="Mine", creator="Kitsu")])
+        srv.lib.replace_store("booth", [library.item("booth", "3", name="Mine", creator="Kitsu")], keep_others=True)
+        self.assertTrue(sets_api.booth_listed(srv), "read whole once: a quick refresh after it only adds")
         srv.cfg["booth"] = {**srv.cfg["booth"], "include_free": False}
         self.assertFalse(sets_api.booth_listed(srv), "free downloads left out of it in Settings")
         srv.cfg["booth"]["include_free"] = True

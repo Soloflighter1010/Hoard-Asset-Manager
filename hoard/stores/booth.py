@@ -205,11 +205,12 @@ dl_BOOTH_CLICK_JS = """url => { const a = document.createElement('a'); a.href = 
   document.body.appendChild(a); a.click(); a.remove(); }"""
 
 
-def dl_booth_browser_download(page, url: str, folder: dl.Path, label: str, fid: str, timeout_s: float,
+def dl_booth_browser_download(page, url: str, folder: dl.Path | None, label: str, fid: str, timeout_s: float,
                            name_for=lambda n: n) -> tuple[str, int]:
     """Download one Booth file through the signed-in browser, just as clicking its download button would.
 
-    Returns (file name, size). Raises NotLoggedIn when Booth answers with its sign-in page instead.
+    Returns (file name, size). Raises NotLoggedIn when Booth answers with its sign-in page instead. Without a folder
+    the download is stopped as it starts: only asked for (dl_booth_ask).
     """
     started: list = []
 
@@ -230,10 +231,26 @@ def dl_booth_browser_download(page, url: str, folder: dl.Path, label: str, fid: 
     if not started:
         raise RuntimeError("Booth didn't start the download")
     download = started[0]
+    if folder is None:
+        download.cancel()
+        return "", 0
     fname = name_for(dl.booth_filename(label, download.suggested_filename or download.url, f"file-{fid}"))
     dl.wait_for_browser_download(download, fname)
     target = dl.save_browser_download(download, folder, fname)
     return fname, target.stat().st_size
+
+
+def dl_booth_ask(page, sess, url: str, route: dict, timeout_s: float) -> None:
+    """Ask Booth for a free file as its Free Download button does, and leave the file: that's what puts its item in
+    your library. Directly, or through the signed-in browser when Booth turns that away (as dl_booth_fetch does),
+    stopping the download as it starts."""
+    if route["direct"]:
+        try:
+            dl.booth_file_location(sess, url)
+            return
+        except (dl.NotLoggedIn, RuntimeError):   # (signed out shows in the browser, which says so)
+            pass
+    dl.booth_browser_download(page, url, None, "", "", timeout_s)
 
 
 def dl_booth_fetch(page, sess, f: dict, folder: dl.Path, fid: str, route: dict, timeout_s: float,
@@ -369,10 +386,11 @@ def dl_sync_booth(cfg: dict, root: dl.Path, args, report: dl.Report) -> None:
                     if free and not got_any and not args.dry_run and len(report.failed) == failures:
                         # its files are here, and Booth's library hasn't got it: its link asked for as its button does,
                         # and the file left there
-                        link = next((f["url"] for f in b["files"] if dl.store_url(f["url"], ["booth.pm"])), None)
+                        links = [f["url"] for f in b["files"] if dl.store_url(f["url"], ["booth.pm"])]
+                        link = next((u for u in links if "variation_id=" in u), links[0] if links else None)
                         try:
                             if link:
-                                dl.booth_file_location(sess, link)
+                                dl.booth_ask(page, sess, link, route, timeout_s)
                                 report.asked.append(b["id"])
                                 dl.log("    asked Booth to add it to your library; its files here weren't downloaded again")
                         except dl.NotLoggedIn:
@@ -520,6 +538,7 @@ DOWNLOADER_EXPORTS = {
     'BOOTH_LIBRARY': dl_BOOTH_LIBRARY,
     'booth_library': dl_booth_library,
     'booth_file_location': dl_booth_file_location,
+    'booth_ask': dl_booth_ask,
     'booth_filename': dl_booth_filename,
     'BOOTH_ITEM_FILES_JS': dl_BOOTH_ITEM_FILES_JS,
     'booth_item_files': dl_booth_item_files,

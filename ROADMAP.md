@@ -175,8 +175,8 @@ From beta testers and the maintainer, after 6.0 beta 3.
 
 ## 6.0 beta 5 to 8
 
-Beta 5 came out with only the Flatpak and the source zip, and betas 6 and 7 never came out (GitHub had no Mac to build
-them on), so beta 8 is the same with all of its files for Windows and Linux. Mac support for betas is suspended until
+Betas 5 to 7 were withdrawn: they were missing files (GitHub had no Mac to build them on). Beta 8 has everything in
+them, with all of its files for Windows and Linux. Mac support for betas is suspended until
 further notice.
 
 - [x] What you change shows at once, and tasks run side by side: tags, types, notes, archiving, hiding and sets, with a store read or signed in to beside another store's download (PR [#655](https://github.com/Soloflighter1010/Hoard-Asset-Manager/pull/655)).

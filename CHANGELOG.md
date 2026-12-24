@@ -10,7 +10,7 @@ finished beta from everyone. If you use a Mac:
 - **Beta 4 is the last beta for Macs, and it keeps working.** Hoard may still offer you newer betas, but they won't
   install, so turn off **Get beta updates** (in Settings, under Updates) for now.
 
-Beta 8 is beta 5 with all of its files for Windows and Linux, and three fixes to Sets and Wishlists:
+If you had beta 5, 6 or 7, beta 8 has everything they did, two new themes, and three fixes to Sets and Wishlists:
 
 - **Opened from Downloads**, it shows your sets' pictures again (only their letters showed), and looks as it does from
   the Library.
@@ -20,8 +20,7 @@ Beta 8 is beta 5 with all of its files for Windows and Linux, and three fixes to
   added it. Any it got you before have **Add on Booth**, which adds them without downloading them again. Hoard now
   looks at your Booth library afterwards, and says so if one isn't there.
 
-Beta 5 came out with only the Flatpak and the source zip, and betas 6 and 7 never came out. This is everything new
-since beta 4.
+Betas 5 to 7 aren't on the releases page any more: they were missing files. This is everything new since beta 4.
 
 Hoard 6.0 beta 8 is about waiting less: what you change shows at once, and one task no longer holds up another that has
 nothing to do with it. We also went through the whole app the way a first-time user would, and put right what would
@@ -109,18 +108,18 @@ Hoard still never contacts Jinxxy.
 
 ## 6.0.0-beta.7
 
-Never released: it was still waiting for a Mac to build on. Everything in it is in beta 8, above.
+Withdrawn: it was still waiting for a Mac to build on. Everything in it is in beta 8, above.
 
 ## 6.0.0-beta.6
 
-Never released: GitHub had no Apple Silicon Mac free to build it on, and a release no longer goes out with a file
+Withdrawn: GitHub had no Apple Silicon Mac free to build it on, and a release no longer goes out with a file
 missing. Everything in it is in beta 8, above.
 
 ## 6.0.0-beta.5
 
-The same as beta 8, above, without its fixes, and published with only the Flatpak and the source zip: GitHub had no Apple
-Silicon Mac free to build on, and the release went out without waiting for the rest. A release here can't be changed once it's out, so
-beta 8 has the files for Windows and Linux. Beta 5's Flatpak works as it should.
+Withdrawn: it came out with only the Flatpak and the source zip, as GitHub had no Apple Silicon Mac free to build on
+and the release didn't wait for the rest. Everything in it is in beta 8, above. If you have its Flatpak, it works as it
+should; install beta 8's over it.
 
 ## 6.0.0-beta.4
 
