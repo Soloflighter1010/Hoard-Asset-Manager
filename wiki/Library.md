@@ -23,7 +23,7 @@ has everything in it (with stars for eyes), and dozes off when nobody has been a
 its glasses to read, a headlamp when a download goes on a while, and sticks its tongue out at a long job; now and then
 it winks when you pet it. It wears a hat for the day: a flower in spring, a straw hat in summer, a pumpkin in October, a
 Santa hat in December, and a party hat on Hoard's birthday, 23 September. Each theme gives it touches of its own: a neon
-outline in Neon Circuit, white arms in Winter Hoard, and so on. Point at it for what it's doing, in words; a screen
+outline in Neon Circuit, white arms in Winter Hoard, an emo fringe in Catacomb, and so on. Point at it for what it's doing, in words; a screen
 reader reads the same words.
 Now and then, while nothing's running, a little calico cat hops up on top of it for a while. A few of them run about
 while Hoard opens. With **Reduce motion**, it stays still in each pose, and none run about.

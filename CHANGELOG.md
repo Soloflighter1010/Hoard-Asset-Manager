@@ -46,6 +46,12 @@ looks or acts differently from 5.3.4, please report it.
 
 ### New
 
+- **Two new themes, each the other's opposite** (#674), in Settings' new **Opposites** tab. **Catacomb** is goth: cold
+  greys, black lines that drip like run eyeliner, skulls for the ticks, gravestones in the rain, and a mascot with an
+  emo fringe who has had enough. **Paws and Bows** is pink on pink on pink: lace, paw prints for the ticks, ears on
+  your pictures, a cat and a dog looking over the footer, and a mascot with ears and a bow. Both have a light and a
+  dark version, and all of it is drawn for Hoard. The website's theme builder can put either's drips or lace on a theme
+  of your own.
 - **Unity 6 for VRChat projects** (#664). VRChat's SDK for Unity 6 is an open beta. **New project** can make a project
   for it, and **Move to Unity 6...** on a Unity 2022 project's page moves one over: a copy, so yours stays as it is,
   or the project itself, backed up first. Hoard says what would change before it does anything. Once you've uploaded

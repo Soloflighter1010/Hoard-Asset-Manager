@@ -2,7 +2,7 @@
   // Settings' themes (Look and feel), as tabs of a few each instead of one long list: Classic, Nature, Neon and
   // Seasonal (hoard/themes.py's GROUPS), each theme a card with a small picture of Hoard in its colours, its name and
   // its mood. The picture is in the mode you'll see (Light, Dark, or your computer's), and a theme with shapes of its
-  // own (Neon Circuit's and Redline's cut corners) has them in it too. The chosen theme is named above the tabs, and
+  // own (Neon Circuit's and Redline's cut corners, Catacomb's drips, Paws and Bows' ears) has them in it too. The chosen theme is named above the tabs, and
   // its tab is marked, so it's found again in whichever tab is open.
   // Each card is a radio button named setTheme, as the old list's were: shared.js saves it as it always has, and every
   // tab's cards stay in the page (all but the open one's hidden), so there's one button for each theme.
@@ -65,7 +65,7 @@
           {#each inGroup(g.id) as t (t.id)}
             <label class="tp-card" class:chosen={t.id === chosen} data-theme={t.id}>
               <input type="radio" name="setTheme" value={t.id} checked={t.id === chosen}>
-              <span class="tp-shot" class:shaped={t.shaped} style={colours(t)} aria-hidden="true">
+              <span class="tp-shot" class:shaped={t.shape === "cut"} class:drips={t.shape === "drips"} class:paws={t.shape === "paws"} style={colours(t)} aria-hidden="true">
                 <span class="tp-top"><i class="tp-mark"></i><i class="tp-tab on"></i><i class="tp-tab"></i><i class="tp-tab"></i><i class="tp-go"></i></span>
                 <span class="tp-side"><i class="on"></i><i></i><i></i><i></i></span>
                 <span class="tp-tiles">{#each TILES as s (s)}<i style={`--band: var(--p-${s})`}><b></b></i>{/each}</span>
@@ -127,6 +127,20 @@
   .tp-shot.shaped, .tp-shot.shaped :is(.tp-top, .tp-side, .tp-tiles i, .tp-go) { border-radius: 0;
     clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px); }
   .tp-shot.shaped :is(.tp-tiles i, .tp-go) { clip-path: polygon(3px 0, 100% 0, 100% calc(100% - 3px), calc(100% - 3px) 100%, 0 100%, 0 3px); }
+  /* Catacomb's: ink running down from the bar, and arched pictures. Paws and Bows': everything round, and ears on the
+     picture you'd point at (the shapes from finery.css's own, as small as they need to be here) */
+  .tp-shot:is(.drips, .paws) .tp-top { position: relative; }
+  .tp-shot.drips .tp-top { border-radius: 2px 2px 0 0; }
+  .tp-shot.drips .tp-top::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 9px; background: color-mix(in srgb, var(--p-cave) 14%, #000);
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 9'%3E%3Cpath d='M0 0H60V1.500H56Q55 1.500 55 2.500V5A1.500 1.500 0 0 1 52 5V2.500Q52 1.500 51 1.500H45Q44 1.500 44 2.500V7.500A1.200 1.200 0 0 1 41.600 7.500V2.500Q41.600 1.500 40.600 1.500H33Q32 1.500 32 2.500V4A1.700 1.700 0 0 1 28.600 4V2.500Q28.600 1.500 27.600 1.500H22Q21 1.500 21 2.500V6.500A1.300 1.300 0 0 1 18.400 6.500V2.500Q18.400 1.500 17.400 1.500H10Q9 1.500 9 2.500V4.500A1.400 1.400 0 0 1 6.200 4.500V2.500Q6.200 1.500 5.200 1.500H0Z'/%3E%3C/svg%3E") 0 0 / 60px 9px repeat-x;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 9'%3E%3Cpath d='M0 0H60V1.500H56Q55 1.500 55 2.500V5A1.500 1.500 0 0 1 52 5V2.500Q52 1.500 51 1.500H45Q44 1.500 44 2.500V7.500A1.200 1.200 0 0 1 41.600 7.500V2.500Q41.600 1.500 40.600 1.500H33Q32 1.500 32 2.500V4A1.700 1.700 0 0 1 28.600 4V2.500Q28.600 1.500 27.600 1.500H22Q21 1.500 21 2.500V6.500A1.300 1.300 0 0 1 18.400 6.500V2.500Q18.400 1.500 17.400 1.500H10Q9 1.500 9 2.500V4.500A1.400 1.400 0 0 1 6.200 4.500V2.500Q6.200 1.500 5.200 1.500H0Z'/%3E%3C/svg%3E") 0 0 / 60px 9px repeat-x; }
+  .tp-shot.drips .tp-tiles i { border-radius: 9px 9px 1px 1px; }
+  .tp-shot.drips .tp-go { border-radius: 1px; }
+  .tp-shot.paws .tp-top, .tp-shot.paws .tp-go { border-radius: 99px; }
+  .tp-shot.paws .tp-side { border-radius: 8px; }
+  .tp-shot.paws .tp-tiles i { position: relative; border-radius: 8px; }
+  .tp-shot.paws .tp-tiles i:nth-child(2)::before { content: ""; position: absolute; left: 10%; right: 10%; bottom: calc(100% - 2px); height: 7px;
+    background: var(--p-gold); clip-path: polygon(0 100%, 9% 0, 42% 100%, 58% 100%, 91% 0, 100% 100%); }
   @media (forced-colors: active) {
     .tp-card.chosen { outline: 3px solid Highlight; outline-offset: -3px; }
     .tp-shot { forced-color-adjust: none; }

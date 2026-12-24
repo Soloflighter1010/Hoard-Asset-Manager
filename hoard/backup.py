@@ -57,7 +57,7 @@ def backups_dir() -> Path:
 
 # What Settings shows for Appearance that Hoard works out each time (every theme's colours and names), not what you
 # chose: it made each backup about 14 KB bigger, and restoring never took it.
-WORKED_OUT = ("theme_css", "themes", "theme_groups", "look", "shaped")
+WORKED_OUT = ("theme_css", "themes", "theme_groups", "look", "shaped", "shape")
 
 
 def _display(settings: dict) -> dict:
