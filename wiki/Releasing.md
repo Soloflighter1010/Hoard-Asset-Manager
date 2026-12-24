@@ -57,6 +57,12 @@ A beta is a release of the next version before it's finished, for testers, from 
 3. Testers turn on **Get beta updates** (Settings, under Updates). Hoard then offers each newer beta, and the
    finished `3.1.0` when it's out. Hoard installs a beta itself, as it does a release (but the Flatpak).
 
+**Mac support for betas is suspended until further notice** (24 December 2026). GitHub is too often out of Apple silicon
+Macs, and one missing Mac kept a beta from everyone, so for a tag with `-beta.` in it the workflow builds, signs and
+waits for Windows and Linux only. A finished release still has the Macs, and Check still builds them. To bring them back
+for betas, change the one step that says so in `release.yml` (**Are the Macs built for this release**), and take the
+note out of [Settings](Settings) and its translations.
+
 When `3.1.0` is ready, fold the beta sections of `CHANGELOG.md` into one `## 3.1.0` and release it as usual.
 
 The Windows and Mac builds take numbers-only versions for the parts of the system that need them (a beta

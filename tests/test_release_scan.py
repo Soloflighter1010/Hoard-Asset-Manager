@@ -7,7 +7,9 @@ from __future__ import annotations
 import contextlib
 import io
 import json
+import os
 import re
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -372,39 +374,81 @@ class TheWorkflow(IsolatedTestCase):
                       "every file is attached first")
         self.assertIn("virustotal", re.search(r"needs: \[([^\]]*)\]", self.jobs["publish"]).group(1))
 
-    def goes_ahead(self, job, allow=False, **results):
-        """Would GitHub run this job, once those it needs ended with these results (success unless given)? Its if:
-        worked out as GitHub does: failure() is a job before it failing, which one that was cancelled isn't."""
-        needs = {n.strip(): "success" for n in re.search(r"needs: \[([^\]]*)\]", self.jobs[job]).group(1).split(",")}
-        needs.update({n.replace("_", "-"): r for n, r in results.items() if n.replace("_", "-") in needs})
-        rule = re.search(r"^    if: \$\{\{ (.+?) \}\}", self.jobs[job], re.M).group(1)
-        rule = re.sub(r"contains\(needs\.\*\.result, ('\w+')\)", r"(\1 in needs.values())", rule)
-        rule = re.sub(r"needs\.([a-z-]+)\.result", r"needs['\1']", rule).replace("inputs.allow_detections", "allow")
-        rule = rule.replace("&&", " and ").replace("||", " or ").replace("!", " not ")
-        return bool(eval(rule, {"__builtins__": {}}, {   # (the workflow's own text, from this repository)
-            "needs": needs, "allow": allow, "failure": lambda: "failure" in needs.values(), "cancelled": lambda: False}))
+    def released(self, macs=True, allow=False, **lost):
+        """What becomes of each job, as GitHub works it out, when those in lost end that way instead of well: each after
+        the ones it needs, by its if:. Without a status check of its own (failure(), cancelled()), a job runs only when
+        every job before it, however far back, succeeded; failure() is any of them failing, which one that was
+        cancelled or skipped isn't."""
+        import yaml
+        jobs = yaml.safe_load(self.text)["jobs"]
+        lost = {n.replace("_", "-"): how for n, how in lost.items()}
+        self.assertEqual(set(lost) - set(jobs), set(), "jobs the workflow has")
+        done, before = {}, {}
+
+        def job(name):
+            """This job's result, once those it needs have theirs."""
+            if name in done:
+                return done[name]
+            needs = jobs[name].get("needs", [])
+            needs = [needs] if isinstance(needs, str) else needs
+            results = {n: job(n) for n in needs}
+            before[name] = set(needs).union(*(before[n] for n in needs))
+            asked = re.sub(r"^\$\{\{ | \}\}$", "", jobs[name].get("if", "")).strip()
+            rule = re.sub(r"needs\.([a-z-]+)\.result", r"results['\1']", asked)
+            rule = rule.replace("needs.release.outputs.macs", "macs").replace("inputs.allow_detections", "allow")
+            rule = rule.replace("inputs.keep_draft", "False").replace("&&", " and ").replace("||", " or ").replace("!", " not ")
+            goes = bool(eval(rule or "True", {"__builtins__": {}}, {   # (the workflow's own text, from this repository)
+                "results": results, "allow": allow, "macs": ("true" if macs else "false") if done.get("release") == "success" else "",
+                "failure": lambda: any(done[n] == "failure" for n in before[name]), "cancelled": lambda: False}))
+            if not re.search(r"\b(failure|cancelled|success|always)\(\)", asked):
+                goes = goes and all(done[n] == "success" for n in before[name])
+            done[name] = lost.get(name, "success") if goes else "skipped"
+            return done[name]
+        for name in jobs:
+            job(name)
+        return done
 
     def test_a_release_missing_a_build_is_never_published(self):
         """6.0.0 beta 5's Apple Silicon build got no machine from GitHub, which cancels it. That isn't a failure, so
         the jobs after it were skipped, and the draft was scanned and published for good without most of its files."""
-        built = ("build", "build_linux", "build_windows", "sign_windows_programs", "bundle_windows", "sign_windows",
-                 "sign_linux", "sign", "flatpak_release", "update_manifest")
-        for job in ("virustotal", "publish"):
-            self.assertTrue(self.goes_ahead(job), (job, "all of it built"))
-        # (a job whose if: says no is skipped, so publish sees the scan skipped)
-        lost = {"build": "cancelled", "sign": "skipped", "update_manifest": "skipped"}
-        self.assertFalse(self.goes_ahead("virustotal", **lost))
-        self.assertFalse(self.goes_ahead("publish", virustotal="skipped", **lost))
-        for one in built:
-            for how in ("cancelled", "skipped", "failure"):
-                self.assertFalse(self.goes_ahead("virustotal", **{one: how}), (one, how))
-        for how in ("cancelled", "skipped", "failure"):
-            self.assertFalse(self.goes_ahead("publish", virustotal=how), how)
+        whole = self.released()
+        self.assertEqual({n for n, how in whole.items() if how != "success"}, {"clean-up"}, "a finished release: everything")
+        everything = [n for n in whole if n not in ("clean-up", "publish")]
+        self.assertIn("build", everything)
+        for one in everything:
+            for how in ("cancelled", "failure"):
+                with self.subTest(one=one, how=how):
+                    self.assertEqual(self.released(**{one.replace("-", "_"): how})["publish"], "skipped")
+        self.assertEqual(self.released(build="cancelled")["virustotal"], "skipped")
+        self.assertEqual(self.released(build="cancelled")["clean-up"], "skipped", "its draft waits for a Mac")
         # Publish even if VirusTotal flags a file builds nothing: only the scan runs before it's published
-        none = dict.fromkeys(("release", *built), "skipped")
-        self.assertTrue(self.goes_ahead("virustotal", allow=True, **none))
-        self.assertTrue(self.goes_ahead("publish", allow=True, virustotal="success", **none))
-        self.assertFalse(self.goes_ahead("publish", allow=True, virustotal="cancelled", **none))
+        anyway = self.released(allow=True)
+        self.assertEqual({n for n, how in anyway.items() if how == "success"}, {"virustotal", "publish"})
+        self.assertEqual(self.released(allow=True, virustotal="cancelled")["publish"], "skipped")
+
+    def test_a_beta_is_released_without_macs(self):
+        """Mac support for betas is suspended: a beta is built, signed, listed for updates and published for Windows and
+        Linux, with no Mac asked for, and still never with one of those missing."""
+        beta = self.released(macs=False)
+        self.assertEqual({n for n, how in beta.items() if how != "success"}, {"build", "sign", "clean-up"})
+        for one in (n for n in beta if n not in ("build", "sign", "clean-up", "publish")):
+            for how in ("cancelled", "failure"):
+                with self.subTest(one=one, how=how):
+                    self.assertEqual(self.released(macs=False, **{one.replace("-", "_"): how})["publish"], "skipped")
+        self.assertIn("WITHOUT_MACS: ${{ needs.release.outputs.macs == 'false' && '--without-macs' || '' }}", self.jobs["update-manifest"])
+        self.assertIn('update_manifest.py update "$TAG" $WITHOUT_MACS >', self.jobs["update-manifest"])
+
+    @unittest.skipIf(os.name == "nt", "the step runs in bash, on Linux")
+    def test_which_releases_have_macs(self):
+        """The one switch: a beta's tag has none, a finished release's does."""
+        import yaml
+        step = next(s for s in yaml.safe_load(self.text)["jobs"]["release"]["steps"] if s.get("id") == "macs")
+        for tag, build in (("v6.0.0-beta.8", "false"), ("v6.1.0-beta.12", "false"), ("v6.0.0", "true"), ("v5.3.5", "true")):
+            with self.subTest(tag), tempfile.TemporaryDirectory() as folder:
+                out = Path(folder) / "output"
+                subprocess.run(["bash", "-e", "-c", step["run"]], check=True, capture_output=True, timeout=30,
+                               env={**os.environ, "TAG": tag, "GITHUB_OUTPUT": str(out)})
+                self.assertEqual(out.read_text("utf-8"), f"build={build}\n")
 
     def test_only_the_scan_sees_the_key(self):
         self.assertEqual(self.text.count("secrets.VT_API_KEY"), 1)
@@ -444,13 +488,10 @@ class TheWorkflow(IsolatedTestCase):
         self.assertIn("needs: build-linux", self.jobs["sign-linux"])
         self.assertIn("needs: build", self.jobs["sign"])
         self.assertIn("needs: build-linux", self.jobs["flatpak"], "the Flatpak is skipped with Linux's build")
-        self.assertIn("needs: [build, build-linux, build-windows, sign-windows, sign-linux, sign]", self.jobs["update-manifest"], "skipped with the builds")
+        self.assertIn("needs: [release, build, build-linux, build-windows, sign-windows, sign-linux, sign]", self.jobs["update-manifest"], "skipped with the builds")
         self.assertIn("needs: flatpak", self.jobs["flatpak-release"])
-        built = ("release", "build", "build_linux", "build_windows", "sign_windows_programs", "bundle_windows",
-                 "sign_windows", "sign_linux", "sign", "flatpak_release", "update_manifest")
-        for job in ("virustotal", "publish"):
-            self.assertTrue(self.goes_ahead(job, allow=True, **dict.fromkeys(built, "skipped")), f"{job} runs after skipped builds")
-            self.assertFalse(self.goes_ahead(job, allow=True, release="failure"), f"{job} never runs after a failed one")
+        anyway = self.released(allow=True)
+        self.assertEqual((anyway["release"], anyway["virustotal"], anyway["publish"]), ("skipped", "success", "success"))
         get = self.jobs["virustotal"].split("- name: Get the draft's files", 1)[1].split("- name:", 1)[0]
         self.assertIn('if [ "$draft" != "true" ]; then', get, "only a draft, never a build or a published release")
         self.assertIn("> dist/CHECKED_NOTES.md", get)
