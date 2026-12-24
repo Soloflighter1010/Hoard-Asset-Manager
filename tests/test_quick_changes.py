@@ -222,6 +222,11 @@ class WentWrong(IsolatedTestCase):
         self.assertEqual((status, got), (500, {"error": server.WENT_WRONG}), "never the error's own words")
         self.assertEqual(self.call("/api/setup")[0], 200, "and the next one is answered as ever")
 
+    def test_a_store_that_never_answered_is_said_too(self):
+        for wrong in (TimeoutError("timed out"), ConnectionResetError("reset")):
+            with self.subTest(wrong), mock.patch.object(server, "setup_status", side_effect=wrong), contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(self.call("/api/setup"), (500, {"error": server.WENT_WRONG}))
+
 
 class SameKey(IsolatedTestCase):
     """Downloads your library doesn't list share a product key when only a number tells their names apart, and deleting,

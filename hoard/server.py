@@ -1304,11 +1304,13 @@ class Handler(BaseHTTPRequestHandler):
         self._answered = False
         try:
             return route.handler(self, path, body, query)
-        except (ConnectionError, TimeoutError):   # (the page went away, or stopped sending)
-            raise
         except Exception as e:
-            print(f"{route.path}: {type(e).__name__}: {e}\n{traceback.format_exc()}", flush=True)
-            diagnostics.record_exception(e, area="request", task=route.path, include_traceback=True)
+            cut = isinstance(e, (ConnectionError, TimeoutError))   # (the page went away or stopped sending, or a store did)
+            if cut and self._answered:
+                raise
+            print(f"{route.path}: {type(e).__name__}: {e}\n{'' if cut else traceback.format_exc()}", flush=True)
+            if not cut:
+                diagnostics.record_exception(e, area="request", task=route.path, include_traceback=True)
             if self._answered:   # (part of it has gone already: nothing more can be said on it)
                 self.close_connection = True
                 return None
