@@ -105,10 +105,11 @@ async function appData(rescan = false, force = false) {
   const revision = APP.revision, scanning = APP.rescan;
   APP.rescan = false;
   // Both server projections report the same loading counter. Finish the library read before reading assets
-  // so one request cannot clear the other's progress while the splash is still waiting.
+  // so one request cannot clear the other's progress while the splash is still waiting. The first looks at the disk
+  // again (rescan), and both say what it found.
   APP.pending = (async () => {
-    const library = await fetchProjection("/api/library");
-    const downloads = await fetchProjection("/api/assets" + (scanning ? "?rescan=1" : ""));
+    const library = await fetchProjection("/api/library" + (scanning ? "?rescan=1" : ""));
+    const downloads = await fetchProjection("/api/assets");
     APP.cache = { library, downloads }; APP.dirty = APP.revision !== revision;
   })();
   try { await APP.pending; } finally { APP.pending = null; }

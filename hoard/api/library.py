@@ -176,7 +176,9 @@ def get_api_library(self, path, body, query):
     tagdata = srv.tags_now()   # (a tag's kind from before issue #440 carried over to its products first)
     items = app.enrich(items, srv.cfg["tags"], tagdata, apart=app.MarkStore().keys("apart"),
                    progress=app.loading.counter("library", "products", len(items)))   # (counted on the splash: #200)
-    downloaded = srv.index(stale_ok=True)["assets"]   # never waits for a rebuild; read once, for both below
+    # what's downloaded, as it is now: as it was, a download that had ended or been deleted stayed wrong here until
+    # something else was read again. (The page reads Downloads next, which waits for the same.) Read once, for both below
+    downloaded = srv.index(rescan="rescan" in app.parse_qs(app.urlparse(self.path).query))["assets"]
     on_disk = {a["tag_key"]: a["id"] for a in downloaded}
     app.loading.finished("library")
     app.MarkStore().follow(items)   # a product renamed since it was removed (or hidden...) stays so (issue #224)

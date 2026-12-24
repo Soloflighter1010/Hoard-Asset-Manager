@@ -29,7 +29,7 @@
   <h2 id="setupTitle">Make Hoard easier to use</h2>
   <p>Choose whatever helps. You see each one as you choose it.</p>
   <div class="access-pick">
-    <label><span>Text size</span><select id="setupTextSize"><option value="100" selected={String(m.text_size) === '100'}>Normal</option><option value="115" selected={String(m.text_size) === '115'}>Larger</option><option value="130" selected={String(m.text_size) === '130'}>Large</option><option value="150" selected={String(m.text_size) === '150'}>Largest</option></select></label>
+    <label><span>Text size</span><select id="setupTextSize"><option value="100" selected={String(m.text_size) === '100'}>Normal</option><option value="115" selected={String(m.text_size) === '115'}>Slightly larger</option><option value="130" selected={String(m.text_size) === '130'}>Large</option><option value="150" selected={String(m.text_size) === '150'}>Largest</option></select></label>
     <label><span>Font</span><select id="setupFont"><option value="standard" selected={m.font === 'standard'}>Standard</option><option value="dyslexic" selected={m.font === 'dyslexic'}>OpenDyslexic, for dyslexia</option></select></label>
     <label><span>Light or dark</span><select id="setupMode"><option value="system" selected={m.mode === 'system'}>Match my computer</option><option value="light" selected={m.mode === 'light'}>Light</option><option value="dark" selected={m.mode === 'dark'}>Dark</option></select></label>
     <label><span>Store colours</span><select id="setupColours"><option value="standard" selected={m.colours === 'standard'}>Standard</option><option value="colourblind" selected={m.colours === 'colourblind'}>Easier to tell apart (colour blindness)</option></select></label>

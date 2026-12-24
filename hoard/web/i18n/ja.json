@@ -157,7 +157,13 @@
  "Accessibility": "アクセシビリティ",
  "Text size": "文字の大きさ",
  "Normal": "標準",
- "Larger": "やや大きい",
+ "Slightly larger": "やや大きい",
+ "Add products...": "商品を追加...",
+ "Everything you own is in it already.": "お持ちの商品はすべて入っています。",
+ "Your PIN is set. To make a recovery phrase later, open Hidden and choose New recovery phrase.": "PINを設定しました。復元フレーズをあとで作るには、「非表示」を開いて「新しい復元フレーズ」を選んでください。",
+ "Show 1 from your other stores": "ほかのストアの1件を表示",
+ "Hoard shows you around, a step at a time": "Hoardの使い方を一歩ずつご案内します",
+ "Hoard couldn't do something it was asked for. What went wrong is in the support report.": "Hoardが頼まれたことをできませんでした。何が起きたかはサポートレポートに入っています。",
  "Large": "大きい",
  "Largest": "最大",
  "Pause animated pictures": "アニメーション画像を止める",
@@ -3385,5 +3391,9 @@
  "Type the price as the page shows it, with its currency.": "価格はページの表示どおりに、通貨も含めて入力してください。",
  "{0} is filled in.": "{0}の情報を入力しました。",
  "{0} is marked 18+. Say it isn't for adults": "{0}は18+です。成人向けではないことにする",
- "{0} shows that picture now.": "{0}にその画像を表示するようにしました。"
+ "{0} shows that picture now.": "{0}にその画像を表示するようにしました。",
+ "Add products to {0}": "{0}に商品を追加",
+ "And {0} more: type a name to find them.": "ほかに{0}件あります。名前を入力すると見つかります。",
+ "Show {0} from your other stores": "ほかのストアの{0}件を表示",
+ "Hoard found nothing on this computer to open folders with. It's here: {0}": "このコンピューターにはフォルダーを開くものが見つかりませんでした。場所はこちらです: {0}"
 }

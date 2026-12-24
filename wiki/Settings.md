@@ -185,7 +185,7 @@ the field. The title bar says **Saved**.
     updates (and in a backup). Every theme, Light or Dark, and the settings under **Accessibility** work with all
     three. Hoard for Unity and the shared set page keep their own look.
 - **Accessibility:**
-  - **Text size:** **Normal**, **Larger**, **Large** or **Largest**. Everything on the page grows with the text.
+  - **Text size:** **Normal**, **Slightly larger**, **Large** or **Largest**. Everything on the page grows with the text.
   - **Font:** **Standard**, or **OpenDyslexic, for dyslexia** (4.1.0): a typeface whose letters are weighted at the
     bottom and shaped apart (b, d, p and q), which many people with dyslexia find easier to read. It's for Latin
     letters; Japanese and Korean keep Hoard's own fonts.

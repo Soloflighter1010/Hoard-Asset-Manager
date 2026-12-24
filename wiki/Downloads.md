@@ -284,7 +284,7 @@ ETag, date and size, in `.part-info`), and only resumes when the store says it's
   there before importing, from any creator.
 - **Extract** (from 5.1.1, in **Look inside**) takes files out. Tick the files and folders you want (a folder brings
   everything in it, and searching lets you tick what it finds), then **Extract the N chosen files**, or **Extract
-  everything**. Hoard writes them into a new folder named after the package, in **Extracted** in your folder for
+  everything**. Hoard writes them into a new folder named after the product and the package, in **Extracted** in your folder for
   editable copies (**Hoard Edits** beside your downloads folder, or the one `edits_root` names), and opens it. A Unity
   package's files go where their paths say (`Assets/...`); tick **With Unity's .meta files** to have each one's
   `.meta` beside it, a folder's too, under the name Unity looks for even when a file was renamed " (2)" for a name

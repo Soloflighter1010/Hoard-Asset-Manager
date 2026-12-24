@@ -16,7 +16,7 @@ from pathlib import Path
 from unittest import mock
 
 from tests.isolation import IsolatedTestCase
-from hoard import config, downloader, downloads, library, safety, server, sets
+from hoard import config, downloader, downloads, library, paths, safety, server, sets
 from hoard.safety import ACCESS_HEADER
 from hoard.tags import tag_key
 
@@ -38,6 +38,10 @@ def a_library(test, names: list[str], listed: list[str] | None = None):
     env = mock.patch.dict(os.environ, {"HOARD_DATA_DIR": str(test.base / "data")})
     env.start()
     test.addCleanup(env.stop)
+    for where in (server, paths):   # (its library beside its records, as Hoard's own are: that's what gives each product its key)
+        lib = mock.patch.object(where, "LIBRARY_FILE", test.base / "data" / "library.json")
+        lib.start()
+        test.addCleanup(lib.stop)
     test.root = test.base / "Hoard"
     store, assets = test.root / "Booth", {}
     for n, name in enumerate(names, 1):

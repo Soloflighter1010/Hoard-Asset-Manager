@@ -192,8 +192,13 @@ class Report:
 
 
 def skip_product(args, store: str, name: str, creator: str, product_id=None) -> bool:
-    """Is this product outside what was asked for: --only (a name or creator), or keys (products chosen on the
-    Downloads page, by tag_key)? Or one you chose to always skip (issue #107), unless it's chosen by name now?"""
+    """Is this product outside what was asked for: --only (a name or creator), items (chosen in the Library, by its
+    keys), or keys (products chosen on the Downloads page, by tag_key)? Or one you chose to always skip (issue #107), unless it's chosen by name now?"""
+    items = getattr(args, "items", None)
+    if items and product_id is not None and any(k.startswith(f"{store}:") for k in items):
+        # the ones chosen in the Library, by their ids on the store: by name, "Moe Hoodie" brought "Moe Hoodie Textures"
+        # too. (One the store lists under another id than your library has goes by its whole name.)
+        return f"{store}:{product_id}" not in items and clean_text(name, 300).casefold()[:200] != (args.only or "").strip().casefold()
     if args.only and args.only.lower() not in f"{name} {creator}".lower():
         return True
     keys = getattr(args, "keys", None)

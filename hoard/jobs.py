@@ -1609,7 +1609,7 @@ class Jobs:
                 raise Cancelled()
 
         args = SimpleNamespace(store="all" if set(stores) >= set(DOWNLOADABLE) else stores, dry_run=check, only=only,
-                               headed=False, keys=set(keys) if keys else None,
+                               headed=False, keys=set(keys) if keys else None, items=set(items) if items else None,
                                skip=None if keys or items or free else download_skip(self.cfg),   # issue #107: chosen wins
                                targets={} if free else direct_targets(self.lib.snapshot()[0], stores, only, keys, items),
                                free=free or None,

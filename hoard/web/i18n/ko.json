@@ -157,7 +157,13 @@
  "Accessibility": "접근성",
  "Text size": "글자 크기",
  "Normal": "보통",
- "Larger": "조금 크게",
+ "Slightly larger": "조금 크게",
+ "Add products...": "상품 추가...",
+ "Everything you own is in it already.": "가지고 있는 상품이 이미 모두 들어 있어요.",
+ "Your PIN is set. To make a recovery phrase later, open Hidden and choose New recovery phrase.": "PIN을 설정했어요. 복구 문구를 나중에 만들려면 숨긴 것을 열고 새 복구 문구를 고르세요.",
+ "Show 1 from your other stores": "다른 스토어의 1개 보기",
+ "Hoard shows you around, a step at a time": "Hoard를 한 단계씩 안내해요",
+ "Hoard couldn't do something it was asked for. What went wrong is in the support report.": "Hoard가 요청받은 일을 하지 못했어요. 무엇이 잘못됐는지는 지원 보고서에 들어 있어요.",
  "Large": "크게",
  "Largest": "가장 크게",
  "Pause animated pictures": "움직이는 이미지 멈추기",
@@ -3385,5 +3391,9 @@
  "Type the price as the page shows it, with its currency.": "가격은 페이지에 나온 그대로, 통화까지 입력하세요.",
  "{0} is filled in.": "{0}의 정보를 입력했어요.",
  "{0} is marked 18+. Say it isn't for adults": "{0}은(는) 18+로 표시돼 있어요. 성인용이 아니라고 표시",
- "{0} shows that picture now.": "이제 {0}에 그 그림이 보여요."
+ "{0} shows that picture now.": "이제 {0}에 그 그림이 보여요.",
+ "Add products to {0}": "{0}에 상품 추가",
+ "And {0} more: type a name to find them.": "{0}개 더 있어요. 이름을 입력하면 찾을 수 있어요.",
+ "Show {0} from your other stores": "다른 스토어의 {0}개 보기",
+ "Hoard found nothing on this computer to open folders with. It's here: {0}": "이 컴퓨터에 폴더를 열 프로그램이 없어요. 위치는 여기예요: {0}"
 }

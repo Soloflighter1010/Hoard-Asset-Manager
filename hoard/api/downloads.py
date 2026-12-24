@@ -113,7 +113,10 @@ def _extract(self, body: dict):
         base = app.edits_root(srv.cfg, app.root_dir(srv.cfg)) / EXTRACTED
     except ValueError as e:
         return self._json({"error": str(e)}, 400)
-    name, n = app.safe_name(target.name.rsplit(".", 1)[0], 80), 1
+    # named after the product, then the file: a store's files are often just "Unity.zip", whatever they're for
+    of = next((a["name"] for a in srv.index(stale_ok=True)["assets"] if app.Path(a["abs_folder"]) in target.parents), "")
+    file = target.name.rsplit(".", 1)[0]
+    name, n = app.safe_name(f"{of} - {file}" if of and of.casefold() not in file.casefold() else file, 80), 1
     try:
         base.mkdir(parents=True, exist_ok=True)
         while True:   # (made here, not just looked for: two at once never share one, nor delete the other's)

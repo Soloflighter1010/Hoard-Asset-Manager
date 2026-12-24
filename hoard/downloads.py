@@ -235,14 +235,17 @@ def _look(folder: Path, files: list[str], own: Path, linked: bool, not_here: boo
 
 
 def build_index(root: Path, catalog: list[dict], libraries: list[Path] | None = None, progress=None,
-                looks: dict | None = None, changed: set | None = None, known: dict | None = None) -> dict:
+                looks: dict | None = None, changed: set | None = None, known: dict | None = None,
+                numbers: dict | None = None) -> dict:
     """The data behind the page: every downloaded asset with its files, sizes, image and matches. libraries: every
     library folder, the downloads folder (root) first (hoard/libraries.py); an asset in another one is named by its
     number there ("@1/Booth/...") wherever the page names a place, and one in a folder that isn't among them isn't
     shown. progress: called with how many records are read (issue #200). looks: what each product's folder had when
     it was last looked at, kept by the caller and brought up to date here; changed: the only products to look at on
     disk again (their folders, as catalog.json names them), the rest being as they were (None: every one). known:
-    each product's id by its library folder and folder, as collect_catalog filled it (read from the records if not)."""
+    each product's id by its library folder and folder, as collect_catalog filled it (read from the records if not).
+    numbers: the number each download goes by ("id"), kept by the caller, so one keeps its own as others come and go,
+    and none is ever another's (the page's open details, what's ticked and the Library's Show in Downloads name it)."""
     from .library import store_for_url   # (here: library reads this module)
     libraries = libraries or [root]
     identities = {}
@@ -268,7 +271,11 @@ def build_index(root: Path, catalog: list[dict], libraries: list[Path] | None = 
     away |= reach.away(e["location"] for e in catalog if e.get("location") and e["location"] not in known)
     key_of = key_resolver()
     seen = {}   # (this time's looks: a product no longer listed leaves them)
+    numbers, here_before = {} if numbers is None else numbers, {}
     for i, e in enumerate(catalog):
+        named = (e.get("library") or "", e["folder"])
+        here_before[named] = here_before.get(named, 0) + 1   # (two records in one folder: each its own number)
+        number = numbers.setdefault((*named, here_before[named]), len(numbers))
         if progress:
             progress(i + 1)
         linked = e.get("location")   # a Local item listed where it is (issue #80)
@@ -302,7 +309,7 @@ def build_index(root: Path, catalog: list[dict], libraries: list[Path] | None = 
         source = store_for_url(e.get("page")) if e["store"] == "Local" else None
         mine = local_recs.get(e["folder"], {}) if e["store"] == "Local" and not lib else {}
         assets.append({
-            "id": i,
+            "id": number,
             "store": e["store"],
             "name": e["name"],
             "creator": e["creator"],
@@ -400,7 +407,10 @@ def reveal(p: Path) -> str:
     if sys.platform == "darwin":
         subprocess.Popen(["open", "-R", str(p)] if p.is_file() else ["open", str(p)])
         return "Finder"
-    subprocess.Popen(["xdg-open", str(p if p.is_dir() else p.parent)])
+    try:
+        subprocess.Popen(["xdg-open", str(p if p.is_dir() else p.parent)])
+    except FileNotFoundError:   # (no desktop, or one with nothing that opens folders)
+        raise OSError(f"Hoard found nothing on this computer to open folders with. It's here: {p}") from None
     return "your file manager"
 
 

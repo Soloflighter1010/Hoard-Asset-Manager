@@ -1,6 +1,6 @@
 <script>
   // Why a grid is empty: the page couldn't reach Hoard; nothing's there yet (Hoard's heap of boxes, the logo's own art:
-  // m.heap draws it, as the bar's logo is drawn); nothing matches what's searched and filtered (Clear filters); or the
+  // m.heap draws it, as the bar's logo is drawn); nothing matches what's searched and filtered (Clear filters, and what your other stores have that does: others); or the
   // view has nothing in it, with the page's own words for why.
   let { m } = $props();
   // The logo's boxes, drawn by the page (shared.js's heapMarkup, the same art heap.py draws).
@@ -18,5 +18,5 @@
   >{:else}<p>Sign in to your stores (in the Library, choose <strong>Stores</strong>), then choose <strong>Download new</strong>. Files go to <code>{m.root}</code
     >. You can pick another folder in Settings.</p>{#if m.other.length}<ul>{#each m.other as p, i (i)}<li>Downloads found in <code>{p}</code
     >. To use them, choose that folder in Settings.</li>{/each}</ul>{/if}{/if
-}{:else if m.kind === "nomatch"}<h2>{m.title}</h2><p><button class="linkish" data-clear="all">Clear filters</button></p
+}{:else if m.kind === "nomatch"}<h2>{m.title}</h2>{#if m.others}<p><button class="ghost" data-clear="store">{m.others}</button></p>{/if}<p><button class="linkish" data-clear="all">Clear filters</button></p
 >{:else}<h2>{m.title}</h2>{#if m.note}<p>{m.note}</p>{/if}{/if}

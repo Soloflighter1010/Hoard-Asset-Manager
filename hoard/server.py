@@ -594,6 +594,7 @@ class AppServer(TLSServerMixin, ThreadingHTTPServer):
         self._wanted, self._built_for, self._rebuild = 0, -1, None
         # what each product's folder had when it was last looked at, and the ones to look at again (None: every one)
         self._looks, self._changed = {}, None
+        self._numbers = {}   # (the number each download goes by: build_index)
         self._catalog_asked = -60.0   # (when catalog.json was last asked to be written again: catalog_soon)
         self.updates = updater.Updates(cfg)
         self.updates.scheduler = self.scheduler
@@ -1076,8 +1077,7 @@ class AppServer(TLSServerMixin, ThreadingHTTPServer):
         """What's on disk, rebuilt from the records on the first call, after a download, and on every rescan.
 
         The rebuild runs without holding the lock, one at a time: others who need it fresh wait for that rebuild,
-        and with stale_ok a caller gets the index as it was straight away (the library page only needs to know
-        what's downloaded). If the downloads change during a rebuild, the next request rebuilds again."""
+        and with stale_ok a caller gets the index as it was straight away. If the downloads change during a rebuild, the next request rebuilds again."""
         root = str(root_dir(self.cfg))
         with self._index_lock:
             back = self._drives_back()
@@ -1108,7 +1108,7 @@ class AppServer(TLSServerMixin, ThreadingHTTPServer):
                     fresh = build_index(Path(root), catalog, libraries.roots(self.cfg, Path(root)),
                                         # (how far it's got, for the splash: #200)
                                         progress=loading.counter("library", "downloads", len(catalog)), known=known,
-                                        looks=self._looks, changed=changed)
+                                        looks=self._looks, changed=changed, numbers=self._numbers)
                 except Exception as e:  # show the problem in the page instead of a blank grid
                     with self._index_lock:   # (and the next one looks at everything)
                         self._changed = None

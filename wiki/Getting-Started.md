@@ -68,7 +68,7 @@ Downloads, and passes by what you don't have yet: with nothing downloaded, it sa
 one step to the next, the ring moves to what's next and the card follows a moment later, so you can see where to
 look; with **Reduce motion**, both move at once.
 
-It's offered once. Take it again any time from **Settings**, then **Take the tour**, and leave it with **End the
+It's offered once. Take it again any time from the **Menu** (or **Settings**), with **Take the tour**, and leave it with **End the
 tour**.
 
 After an update, something new that's easy to miss has a short note beside it the first time you open Hoard.

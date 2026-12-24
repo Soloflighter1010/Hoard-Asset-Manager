@@ -243,7 +243,7 @@ from when that shop isn't in the user's list (it's only added when the user conf
   read finds something new, the catalog is written again if no job is running.
 - Look inside's **Extract** (`POST /api/look-inside/extract`, `packages.extract`): the page sends what's ticked
   (`p:<package>:<path>`, `d:<package>:<folder>`, `z:<zip member>`, or `all`), and the server writes it into a new
-  folder in `edits_root(cfg, root)/Extracted` (the folder editable copies go in), named after the file. A package
+  folder in `edits_root(cfg, root)/Extracted` (the folder editable copies go in), named after the product and the file. A package
   is read once, in order (`read_unitypackage(on_asset=...)`), and no further than its last chosen file (`_Done`),
   each asset streamed to a temp file beside where it goes, given `FILE_MODE` (a new file's permissions, not
   mkstemp's 0600) and moved into place. `out_parts` makes each path's parts names every system allows and refuses

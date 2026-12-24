@@ -400,7 +400,11 @@ async function mascotIncidents() {
     // the incident a task's failure left: the task's line gets its ID, rather than a second line
     const same = MASCOT.problems.find(p => p.task && p.task === x.task && !p.id && Math.abs(p.time - time) < 20000);
     if (same) { same.id = x.id; MASCOT.seenWrong.add(`incident ${x.id}`); continue; }
-    mascotWrong(tr("A problem Hoard recorded"), [x.task, x.message].filter(Boolean).join(": "), { id: x.id, time, task: x.task, store: x.store, key: `incident ${x.id}` });
+    // (something that went wrong as Hoard answered this page: what it was means nothing to anyone but Hoard's makers, who
+    // have it from the report)
+    const said = x.area === "request" ? tr("Hoard couldn't do something it was asked for. What went wrong is in the support report.")
+      : [x.task, x.message].filter(Boolean).join(": ");
+    mascotWrong(tr("A problem Hoard recorded"), said, { id: x.id, time, task: x.task, store: x.store, key: `incident ${x.id}` });
   }
   mascotPaint();
 }

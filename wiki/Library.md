@@ -59,7 +59,8 @@ while Hoard opens. With **Reduce motion**, it stays still in each pose, and none
   - **the same picture**, byte for byte, when no other creator uses it: "Hair Pack 1" and "Hair Pack 2" stay
     apart, as their pictures differ;
   - **the same name by the same creator**, on any store (case, spacing, punctuation and 【store】 [labels] aside,
-    but not numbers or (variants));
+    but not numbers or (variants)). Labels that name different things keep them apart: "Horns [Moe]" isn't a copy of
+    "Horns [Manuka]" (6.0);
   - **the same name, and a picture that looks the same**, when a creator's shops have different names (say,
     their Gumroad and Jinxxy). Each store saves a picture its own way, so Hoard compares how the pictures look:
     the page works that out once and Hoard keeps it in `picture-looks.json`. Two creators' products with the same
@@ -193,7 +194,8 @@ These choices apply in the Library and in Downloads alike.
 Hidden items stay out of view everywhere (Library, Downloads, counts and tags) until you unlock them.
 
 - **Setting your PIN:** the first time you hide something, Hoard asks for a PIN, then shows **6 recovery
-  words, once**. Write them down: they're how you reset a forgotten PIN without losing anything.
+  words, once**. Write them down: they're how you reset a forgotten PIN without losing anything. **Not now** leaves them
+  for later (6.0): **New recovery phrase**, in Hidden, makes new ones whenever you're ready.
 - **Unlocking** applies to the window or browser you unlock it in, and lasts 15 minutes after you last use it: a
   click, a key or a scroll in Hoard's page (a page left open on its own doesn't count). Then Hidden locks itself and
   the page says so. **Lock now** locks it straight away, and restarting Hoard locks everything.

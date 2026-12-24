@@ -63,7 +63,7 @@ function matches(a, skip) {
   if (state.copies && (a[state.copies.field] !== state.copies.key || (state.copies.store && a.store !== state.copies.store))) return false;
   if (skip !== "disk" && state.disk && (state.disk === "yes") !== onDisk(a)) return false;
   if (skip !== "fresh" && state.fresh && !a.new) return false;
-  if (state.store && !inSets() && a.store !== state.store) return false;   // (Sets: every set's tile, or the one open)
+  if (skip !== "store" && state.store && !inSets() && a.store !== state.store) return false;   // (Sets: every set's tile, or the one open)
   if (skip !== "creator" && state.creator && a.creator !== state.creator) return false;
   if (skip !== "ptype" && state.ptype && a.type !== state.ptype) return false;   // what it is (issue #223)
   if (!shown(a.store)) return false;
@@ -121,6 +121,7 @@ function showCopies(a, field = "match_key") {
 // Draw the library as it is now: the tiles, filters, counts and status, and the address.
 function render() {
   if (APP.active !== "library") return;
+  if (state.view === "hidden" && !(DATA.privacy || {}).unlocked) state.view = "library";
   if (!inSets()) state.set = "";
   wishScope();
   const list = DATA.items.filter(a => matches(a)).sort(SORTS[state.sort]);
@@ -263,13 +264,19 @@ const slotHTML = a => {
     status: tr(status), statusKind, added: shortDay(a.added),
   });
 };
+// What matches in your other stores when this store's tab has nothing that does: Show them, or "" for none.
+function elsewhere() {
+  if (!state.store || inSets()) return "";
+  const n = DATA.items.filter(a => matches(a, "store")).length;
+  return n ? tr(n === 1 ? "Show 1 from your other stores" : "Show {0} from your other stores", n.toLocaleString()) : "";
+}
 // Draw the tiles (or why there are none).
 function renderGrid(list) {
   (cards = cards || lazyCards($("#grid"))).show(list, slotHTML);
   const empty = $("#empty");   // (why there are none: ui/GridEmpty.svelte)
   if (DATA.error) HoardUI.lists.show(empty, "empty", { kind: "error", title: "Can't reach your hoard", text: DATA.error });
   else if (!DATA.items.length) HoardUI.lists.show(empty, "empty", { kind: "library", boxes: heapBoxes(), heap: drawHeapIn });
-  else if (!list.length) HoardUI.lists.show(empty, "empty", { kind: "nomatch", title: "Nothing in your hoard matches that" });
+  else if (!list.length) HoardUI.lists.show(empty, "empty", { kind: "nomatch", title: "Nothing in your hoard matches that", others: elsewhere() });
   empty.hidden = list.length > 0 || (inSets() && !DATA.error && DATA.items.length > 0);   // (Sets says what it has)
 }
 // The filters for the products shown: tags, downloaded or not, and creators.
@@ -289,7 +296,7 @@ function renderFacets(list) {
     .map(([c, n]) => ({ name: c, on: state.creator === c, n })), tr);
   const both = DATA.items.filter(a => a.also_in.length).length;
   const count = DATA.items.filter(a => inView(a) && shown(a.store)).length, from = Object.keys(DATA.stores).filter(s => DATA.stores[s].count).length;
-  $("#totals").textContent = DATA.items.length   // (one thing, one store: not "1 things from 1 stores.")
+  $("#totals").textContent = count   // (one thing, one store: not "1 things from 1 stores.")
     ? [tr(count === 1 ? (from === 1 ? "{0} thing from {1} store." : "{0} thing from {1} stores.")
                       : (from === 1 ? "{0} things from {1} store." : "{0} things from {1} stores."), count, from),
        both ? tr(both === 1 ? "{0} is owned on more than one store." : "{0} are owned on more than one store.", both) : ""]
@@ -466,6 +473,7 @@ function saveHash() {
   if (state.tags.size) p.set("tags", [...state.tags].join(","));
   if (state.sort !== "name") p.set("sort", state.sort);
   if (state.ptype) p.set("type", state.ptype);
+  if (state.view !== "library") p.set("view", state.view);
   if (openKey) p.set("open", openKey);   // (a product's details: a place, for Back and Forward)
   setAddress(p);
 }
@@ -480,6 +488,8 @@ function readHash() {
   state.ptype = PRODUCT_TYPES[p.get("type")] ? p.get("type") : "";
   state.set = /^[0-9A-Za-z]{1,16}$/.test(p.get("set") || "") ? p.get("set") : "";
   if (state.set) state.store = "Sets";
+  // (without one it's your library: the Library tab left you in Archive or Hidden, with everything you own out of sight)
+  state.view = VIEWS[p.get("view")] ? p.get("view") : "library";
   // (an address for a part turned off in Settings, Features, as Back gives one: Everything instead, issue #422)
   if ((state.store === "Local" && !featureOn("local")) || (state.store === "Sets" && !featureOn("sets"))) { state.store = ""; state.set = ""; }
   if (p.get("open")) openKey = p.get("open").slice(0, 400);   // a product, from a set's folder in Downloads
@@ -1396,7 +1406,7 @@ function pinLayout(mode) {
   $("#pinInput").placeholder = mode === "unlock" ? "PIN" : "New PIN";
   $("#pinForgot").hidden = mode !== "unlock" && mode !== "change";
   $("#pinLost").hidden = mode !== "recover";
-  $("#pinCancel").hidden = mode === "phrase";
+  $("#pinCancel").textContent = mode === "phrase" ? "Not now" : "Cancel";
   $("#pinOk").textContent = mode === "phrase" ? "I've written them down" : "OK";
   $("#pinNote").textContent = "";
 }
@@ -1429,6 +1439,13 @@ function pinDialog(mode) {
     $("#pinDialog").showModal();
     (mode === "change" ? $("#pinCurrent") : $("#pinInput")).focus();
   });
+}
+// Leave the PIN dialog. At the recovery words that's Not now: the PIN is kept, and new words can be made whenever you like.
+function pinLeave() {
+  if (PIN.mode !== "phrase") { pinDone(false); return; }
+  PIN.words = null;
+  toast("Your PIN is set. To make a recovery phrase later, open Hidden and choose New recovery phrase.");
+  pinDone(true);
 }
 // Close the PIN dialog, saying whether it was done.
 function pinDone(ok) {
@@ -1496,8 +1513,8 @@ function wirePrivacy() {
     else pinDialog("change");
   });
   viewListen("library", $("#pinOk"), "click", pinSubmit);
-  viewListen("library", $("#pinCancel"), "click", () => pinDone(false));
-  viewListen("library", $("#pinDialog"), "cancel", e => { e.preventDefault(); if (PIN.mode !== "phrase") pinDone(false); });
+  viewListen("library", $("#pinCancel"), "click", pinLeave);
+  viewListen("library", $("#pinDialog"), "cancel", e => { e.preventDefault(); pinLeave(); });
   viewListen("library", $("#pinDialog"), "keydown", e => { if (e.key === "Enter" && e.target.id !== "recoverWords") { e.preventDefault(); pinSubmit(); } });
   viewListen("library", $("#pinForgot"), "click", () => {
     if (!(DATA.privacy || {}).recovery_set) { $("#pinLost").click(); return; }

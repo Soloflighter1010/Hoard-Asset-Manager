@@ -1301,7 +1301,9 @@ function wireSelection() {
   window.addEventListener("resize", () => closeSelMenu());
   // scrolling closes the menu, but not the page settling as it opens: the bar appearing for a right-clicked tile can
   // move the page a little, and that closed the menu as it opened (near the end of the grid, the menu never showed)
-  document.addEventListener("scroll", () => { if (selMenu && performance.now() - selMenu.since > 300) closeSelMenu(); }, true);
+  document.addEventListener("scroll", e => {   // (its own scrolling, where it's taller than the window, is for reaching the end of it)
+    if (selMenu && !selMenu.el.contains(e.target) && performance.now() - selMenu.since > 300) closeSelMenu();
+  }, true);
   document.addEventListener("keydown", e => {
     const typing = /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName) || document.querySelector("dialog[open]");
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "a" && !typing) { e.preventDefault(); selectAllShown(); }
@@ -1403,7 +1405,7 @@ async function bulkTag(mode) {   // a tag to add to, or take off, what's selecte
                            { max: 40, icon: "tag", prefix: "#", suggest, create: mode === "add",
                              hint: tr("{0} selected", chosen.length) })).trim();
   if (!t) return;
-  const n = mode === "remove" ? on.get(t) || chosen.length : chosen.length, what = tr(n === 1 ? "1 product" : "{0} products", n), tag = "#" + t.toLowerCase();
+  const n = mode === "remove" ? on.get(t) || chosen.length : keysOf(chosen).length, what = tr(n === 1 ? "1 product" : "{0} products", n), tag = "#" + t.toLowerCase();
   await changeTags({ action: "assign", keys: keysOf(chosen), [mode]: [t] },
                    mode === "add" ? `Added ${tag} to ${what}.` : `Removed ${tag} from ${what}.`);
 }
@@ -1719,6 +1721,12 @@ function wireSearch() {
   });
   q.addEventListener("blur", () => setTimeout(() => { if (document.activeElement !== q) closeSearchMenu(); }, 0));
   q.addEventListener("keydown", e => {
+    // (Enter: on to the first of what it found. By Tab it was past every filter there is.)
+    if (e.key === "Enter" && !e.isComposing && e.keyCode !== 229 && q.value.trim() && (m.hidden || (QM.at < 0 && !(QM.offers.length === 1 && QM.offers[0].site)))) {
+      e.preventDefault(); closeSearchMenu();
+      setTimeout(() => { const first = document.querySelector("#grid .slot"); if (first && document.activeElement === q) first.focus(); }, 120);   // (once what's typed has been searched for)
+      return;
+    }
     if (m.hidden) return;
     if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); markSearchOffer(QM.at + (e.key === "ArrowDown" ? 1 : QM.at < 0 ? 0 : -1)); }
     else if (e.key === "Enter" && QM.at >= 0) { e.preventDefault(); chooseSearchOffer(QM.at); }
@@ -2934,7 +2942,10 @@ function wireSidebar() {
     fold.setAttribute("aria-label", fold.title);
     if (keep) uiSave({ side_folded: folded });
   };
-  fold.addEventListener("click", () => setFold(!document.body.classList.contains("side-folded")));
+  fold.addEventListener("click", () => {   // (a narrow window opens them from the bar's Filters, and this closes them again)
+    if (side.classList.contains("open") && matchMedia("(max-width: 860px)").matches) { $("#filtersToggle").click(); $("#filtersToggle").focus(); return; }
+    setFold(!document.body.classList.contains("side-folded"));
+  });
   setSideFold = setFold;
   setFold(!!UI.side_folded, false);
 }
@@ -5362,7 +5373,30 @@ function setChoices(first, withNew = true) {
 function setsModel(a) {   // a product's details: the sets it's in, and Add it to one (ui/ProductSets.svelte)
   if (!featureOn("sets")) return null;   // (Sets and Wishlists turned off, issue #422: none, and none made here)
   return { mine: (DATA.sets || []).filter(s => s.items.includes(a.tag_key)).map(s => ({ id: s.id, name: s.name })),
-    options: setChoices("Add it to a set") };
+    options: setChoices("Add it to a set"), here: setHere(a) };
+}
+// The set that's open, when a product is in it, for Take out of it at the top of the product's details: {id, text}, or
+// null. (Beside the set's name at the end of them there was only a small ×, and Remove from library at the top.)
+function setHere(a) {
+  const s = inSets() && state.set ? (DATA.sets || []).find(x => x.id === state.set) : null;
+  return s && s.items.includes(a.tag_key) ? { id: s.id, text: tr("Take out of {0}", s.name) } : null;
+}
+/* Add products to the set that's open, from its own page: what you own and what's in Local, those not in it yet, by
+   name, with a box to find them. (You had to know to go to the Library, choose products there and find Sets in the bar.) */
+async function addProductsTo(s) {
+  const have = new Set(s.items.map(i => i.key)), by = new Map();
+  for (const a of everyProduct()) if ((!a.mark || a.mark === "archived") && !have.has(a.tag_key) && !by.has(a.tag_key)) by.set(a.tag_key, a);
+  const items = [...by.values()].sort((x, y) => coll.compare(x.name, y.name));
+  if (!items.length) { toast("Everything you own is in it already."); return; }
+  const from = a => STORE_NAMES[String(a.store).toLowerCase()] || a.store;
+  const r = await askForm({ ...titled(tr("Add products to {0}", s.name)), keep: [s.name], id: "setAddDialog", icon: "sets", width: "wide", ok: tr("Add"),
+    blocks: [{ type: "checks", id: "products", find: tr("Find a product"), required: true, cls: "set-add",
+               items: items.map(a => ({ label: a.name, sub: `${a.creator} · ${from(a)}`, keep: [a.creator, from(a)],
+                                        hay: norm([a.name, a.creator, ...a.tags].join(" ")) })) }] });
+  if (!r.ok) return;
+  const keys = r.fields.products.map((on, i) => on ? items[i].tag_key : null).filter(Boolean);
+  if (keys.length && await changeSets({ action: "add", id: s.id, items: keys }))
+    toast(tr(keys.length === 1 ? "Added it to {0}." : "Added {1} products to {0}.", s.name, keys.length));
 }
 // Send a change to the sets, then read them again. null when it didn't work.
 async function changeSets(body) {
@@ -5679,7 +5713,7 @@ function setHeadModel(s) {
     adultText: s.adult ? tr(isWish(s) ? "Adult: it has products for adults in it." : "Adult: it has products for adults in it. Shared, it asks its viewer's age first.") : "",
     source: isWish(s) && s.source ? { store: s.source.store, list: s.source.list,
       text: tr("Your wishlist from {0} ({1}), read {2}.", STORE_NAMES[s.source.store] || s.source.store, s.source.list, s.read ? ago(s.read) : "?") } : null,
-    shareHow: tr(SHARE_HOW), tags: !!UI.set_tags, quiet, quietLabel: tr(isWish(s) ? "More for this wishlist" : "More for this set"),
+    add: isWish(s) ? "" : tr("Add products..."), shareHow: tr(SHARE_HOW), tags: !!UI.set_tags, quiet, quietLabel: tr(isWish(s) ? "More for this wishlist" : "More for this set"),
     open, saved, extra: setExtraModel(s), find: isWish(s) ? wishFindModel() : null, bar: isWish(s) ? wishBarModel(s) : null,
     free: freeModel(s) };
 }
@@ -6516,6 +6550,7 @@ async function setAct(e) {
     for (const x of document.querySelectorAll("#setView input[data-wish]")) x.value = "";
     return wishChanged();
   }
+  if (act === "addproducts") return addProductsTo(s);
   if (act === "addlinks") return addByLinks(s);
   if (act === "markphoto") return markPhoto(s, +b.dataset.n);
   if (act === "photobig") {   // a photo's small preview, full width, and back (issue #404)
@@ -7544,8 +7579,8 @@ function tourOffer() {
 }
 // The tour's buttons: Take the tour again, and its card's.
 function wireTour() {
-  const again = $("#tourAgain");
-  if (again) again.addEventListener("click", () => {
+  for (const again of document.querySelectorAll("#tourAgain, #menuTour")) again.addEventListener("click", () => {
+    if (again.id === "menuTour") closeBarMenu();
     if (onDownloads()) { tourSave(TOUR.steps[0].id); navigateApp("/"); } else tourStart(0);
   });
   const note = $("#tourNote");
