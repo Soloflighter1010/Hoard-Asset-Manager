@@ -257,6 +257,23 @@ class Page(IsolatedTestCase):
             head.wait_for()
             self.assertEqual(head.inner_text(), "Get the free ones (2)")
             self.assertEqual(page.locator("#setMore [data-setx=getfree]").count(), 2, "on each free one, not the paid one")
+            # drawn in their places, wide and narrow: each tile's buttons inside it (they ran over the next tile), and
+            # the header's apart (Get the free ones touched Share)
+            for width in (1400, 420):
+                page.set_viewport_size({"width": width, "height": 900})
+                page.wait_for_timeout(200)
+                out = page.evaluate("""() => {
+                  const over = [], box = e => e.getBoundingClientRect();
+                  for (const tile of document.querySelectorAll('#setMore .slot.ext')) for (const b of tile.querySelectorAll('.ext-row > *')) {
+                    if (box(b).left < box(tile).left - 1 || box(b).right > box(tile).right + 1) over.push(b.className);
+                  }
+                  const share = box(document.querySelector('#setView [data-setx=share]')), free = box(document.querySelector('#setView [data-setx=getfree]'));
+                  return { over, gap: Math.max(free.left - share.right, free.top - share.bottom),
+                           sideways: document.documentElement.scrollWidth - innerWidth };
+                }""")
+                self.assertEqual((out["over"], out["sideways"]), ([], 0), width)
+                self.assertGreaterEqual(out["gap"], 6, width)
+            page.set_viewport_size({"width": 1400, "height": 900})
             head.click()
             dialog = page.locator("#askDialog")
             dialog.wait_for()
