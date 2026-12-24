@@ -862,6 +862,55 @@ class ProjectsPanel(IsolatedTestCase):
         page.click("[data-pj=back]")
         page.locator("#pjFind").wait_for()
 
+    def test_move_a_project_to_unity_6(self):
+        """Issue #442: what the move does is said first; a copy unless you choose the project itself; and New project
+        says what Unity 6 means as it's chosen."""
+        page, asked = self.page, []
+        plan = {"name": "Rusk Avatar", "unity": "2022.3.22f1", "to": "6000.0.67f1", "sdk": "3.10.5", "sdk_to": "3.11.0-beta.3", "beta": True,
+                "apart": ["Example Tool"], "installed": False, "download": "https://unity.com/", "copy_name": "Rusk Avatar Unity 6", "open_in_unity": False}
+
+        def answer(route):
+            asked.append(route.request.post_data_json)
+            route.fulfill(json={"ok": True, "queued": False} if asked[-1].get("confirm") else {"ok": True, "plan": plan})
+        page.route("**/api/vpm/unity-6", answer)
+        pj_details(page, "Rusk Avatar").locator(".actions [data-pj=manage]").click()
+        page.locator(".pj-pk").wait_for()
+        self.assertIn("an open beta, so there's no hurry", page.locator(".pj-u6").inner_text())
+        page.click("[data-pj=unity6]")
+        dlg = page.locator("dialog[open].pj-dlg")
+        dlg.wait_for()
+        text = dlg.inner_text()
+        for said in ("Move Rusk Avatar to Unity 6?", "from 3.10.5 to 3.11.0-beta.3", "is an open beta", "you can't upload it with Unity 2022 again",
+                     "Example Tool", "Unity 6000.0.67f1 isn't installed here"):
+            self.assertIn(said, text)
+        self.assertTrue(dlg.locator("input[value=copy]").is_checked())
+        dlg.locator("#pjU6Name").fill("Rusk on six")
+        dlg.locator(".primary").click()
+        page.locator(".pj-row").first.wait_for()
+        path = asked[0]["path"]
+        self.assertEqual(asked, [{"path": path}, {"path": path, "copy": "Rusk on six", "confirm": True}])
+        asked.clear()
+        pj_details(page, "Rusk Avatar").locator(".actions [data-pj=manage]").click()
+        page.click("[data-pj=unity6]")
+        dlg.locator("input[value=here]").check()
+        dlg.locator(".primary").click()
+        page.wait_for_function("() => !document.querySelector('dialog[open]')")
+        self.assertEqual(asked[-1], {"path": path, "copy": "", "confirm": True}, "the project itself")
+        # New project: not what it starts with, and what it means said as it's chosen
+        page.click("[data-pj=back]")
+        page.click("#projectsBody [data-pj=new]")
+        unitys = page.locator("#pjUnity")
+        self.assertEqual(unitys.input_value(), "2022.3.22f1")
+        self.assertIn("6000.0.67f1 (Unity 6, open beta) ✕", unitys.locator("option").all_inner_texts())
+        self.assertEqual(page.locator(".pj-u6").count(), 0)
+        page.fill("#pjName", "Six")
+        unitys.select_option("6000.0.67f1")
+        page.locator(".pj-u6").wait_for()
+        self.assertEqual((unitys.input_value(), page.input_value("#pjName")), ("6000.0.67f1", "Six"), "nothing filled in is lost")
+        self.assertTrue(page.locator(".pj-u6 a").get_attribute("href").startswith("https://unity.com/releases/editor/whats-new/6000.0.67f1"))
+        unitys.select_option("2022.3.22f1")
+        page.locator(".pj-u6").wait_for(state="detached")
+
     def test_a_reported_project_and_a_new_one(self):
         page = self.page
         page.locator(".pj-row", has_text="Mochi World").locator("[data-pj=report]").click()

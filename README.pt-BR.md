@@ -405,8 +405,9 @@ Veja como essas proteções funcionam no dia a dia. Os detalhes técnicos estão
 
 **Sua privacidade**
 
-- **Nada é enviado a quem desenvolve o Hoard.** O aplicativo dispensa a criação de uma conta própria e não tem
-  rastreamento, análise de uso nem anúncios. Ele se comunica apenas com as lojas que você usa e, em duas
+- **Nada é enviado a quem desenvolve o Hoard**, a não ser que você escolha. O aplicativo dispensa a criação de uma
+  conta própria e não tem rastreamento nem anúncios, nem análise de uso, a não ser que você ative **Compartilhar
+  contagens anônimas** (três números por dia, sem identificação). Ele se comunica apenas com as lojas que você usa e, em duas
   situações específicas, com outros serviços. Ao criar um link curto para um conjunto, o Hoard usa seu servidor
   de compartilhamento, que armazena o conteúdo criptografado sem conseguir lê-lo. Ao adicionar a foto de um
   conjunto usando a página dela em um site de fotos, o Hoard acessa esse site. O documento

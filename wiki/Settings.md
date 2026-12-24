@@ -218,6 +218,15 @@ the field. The title bar says **Saved**.
   too, and you're offered the finished version when it's out. Betas may have problems. **What's new in Hoard**
   shows the changelog, version by version, with the one you're running marked; tick **Include beta updates** there
   to see betas' changes too.
+- **Anonymous counts:** **Share anonymous counts** (off unless you turn it on) lets Hoard send three numbers once a
+  day for the website's [Hoard in numbers](https://hoard.furryup.link/stats.html) page: its version, the month it
+  was installed, and how many assets it looks after, rounded to the nearest 10. There's no ID, name, store or product
+  in it, so one day's can't be matched to the next, and Hoard's counter keeps only daily totals. **Show what's sent**
+  shows exactly what would go, and where. Hoard asks once, in a small window the first time it opens after the
+  update that brings it; **Don't share** or closing it leaves this off, and you can change it here any time. Only
+  Hoard's own builds send them (and ask), never a copy run from source. The
+  [privacy policy](https://github.com/Soloflighter1010/Hoard-Asset-Manager/blob/main/PRIVACY.md#anonymous-counts)
+  has the details.
 - **Browser for store sign-ins:** **Automatic** (Microsoft Edge on Windows, Hoard's own browser elsewhere),
   **Microsoft Edge**, **Google Chrome**, **Brave**, **Vivaldi**, **Opera** or **Opera GX** (each offered where
   it's installed), **Another Chromium browser…**, or **Hoard's own browser**. Another Chromium browser is one you
@@ -325,6 +334,7 @@ and keep it valid JSON.
 | `display.custom_colours` | `{}` | Your own store colours, as `#rrggbb` by store (`booth`, `gumroad`, `jinxxy`, `payhip`, `itch`, `local`), used when `colours` is `"custom"` |
 | `check_for_updates` | `true` | Ask GitHub, in the background each time Hoard starts and once a day while it's open, whether there's a newer version (the **Check for updates automatically** checkbox, under **Hoard updates** in Settings) |
 | `beta_updates` | `false` | Count betas (pre-releases tagged `v<version>-beta.<n>`) as updates too (**Get beta updates** in Settings) |
+| `share_counts` | `false` | Send Hoard's counter three numbers once a day for the website's **Hoard in numbers** page: the version, the month Hoard was installed, and how many assets it looks after, rounded to 10, with no ID (**Share anonymous counts**, under **Anonymous counts** in Settings). Only Hoard's own builds send them. See the [privacy policy](https://github.com/Soloflighter1010/Hoard-Asset-Manager/blob/main/PRIVACY.md#anonymous-counts) |
 | `close_to_taskbar` | `true` | Closing Hoard's window minimizes it to the taskbar, and Hoard carries on (**Closing the window minimizes Hoard to the taskbar** in Settings) |
 | `local_copy` | `true` | Whether **Add your own** offers to copy into Hoard (`true`) or to list where it is (`false`). Set by your last choice |
 | `edits_root` | `""` | Where **Make an editable copy** puts copies; empty means **Hoard Edits** beside your downloads folder. Never inside the downloads folder. See [Changing a download](Downloads#changing-a-download-make-an-editable-copy) |

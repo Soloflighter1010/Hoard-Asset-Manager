@@ -126,6 +126,7 @@ are JSON objects with an `error` string. See the handler for action-specific fie
 | GET | `/api/update` | key | no | — | object |
 | POST | `/api/update/check` | key | yes | — | object |
 | POST | `/api/update/install` | key | yes | — | object |
+| GET | `/api/usage` | key | no | — | object |
 | POST | `/api/verify` | key | yes | — | object |
 | GET | `/api/vpm` | key | no | — | object |
 | GET | `/api/vpm/about` | key | no | — | object |
@@ -182,6 +183,7 @@ are JSON objects with an `error` string. See the handler for action-specific fie
 | POST | `/api/vpm/repos/remove` | key | yes | — | object |
 | POST | `/api/vpm/settings` | key | yes | — | object |
 | POST | `/api/vpm/take-out` | key | yes | `path: string`, `key: string`, `confirm: boolean`, `backup: boolean`, `changed_too: boolean` | object |
+| POST | `/api/vpm/unity-6` | key | yes | `path: string`, `copy: string`, `confirm: boolean` | object |
 | GET | `/api/vpm/updates` | key | no | — | object |
 | GET | `/api/vpm/versions` | key | no | — | object |
 | POST | `/api/wishlists/free` | key | yes | `id: string`, `keys: array` | object |

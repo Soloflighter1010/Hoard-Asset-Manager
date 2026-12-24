@@ -2512,6 +2512,8 @@ function fillSettings() {   // the controls, as the settings are now
   drawFileRules();
   $("#setUpdates").checked = SETTINGS.check_for_updates;
   $("#setBetas").checked = !!SETTINGS.beta_updates;
+  $("#setCounts").checked = SETTINGS.share_counts === true;
+  $("#countsSource").hidden = SETTINGS.counts_sent_by_build !== false;
   $("#setBackground").checked = !!SETTINGS.close_to_taskbar;
   $("#backgroundRow").hidden = !DATA.can_background;
   fillApprise();
@@ -2694,6 +2696,20 @@ async function checkUpdate() {
   const r = await apiPost("/api/update/check");
   if (!r.ok) { $("#updCheck").disabled = false; $("#updStatus").textContent = r.data.error || "Couldn't check for updates."; return; }
   showUpdate(r.data);
+}
+// Settings' Show what's sent: the anonymous counts' ping as Hoard would send it now (hoard/usage.py), word for word
+async function showCounts() {
+  const button = $("#countsShow"), box = $("#countsPreview");
+  if (!box.hidden) { box.hidden = true; button.setAttribute("aria-expanded", "false"); return; }
+  const r = await api("/api/usage");
+  const d = r.ok ? await r.json() : null;
+  if (!d || !d.ping) { toast("Hoard couldn't show it just now."); return; }
+  $("#countsPing").textContent = JSON.stringify(d.ping, null, 2);
+  $("#countsWhere").textContent = [tr("It goes to {0}, and nowhere else.", d.to),
+    !d.official ? tr("This copy, run from source, never sends it.") : !d.on ? tr("It isn't sent: Share anonymous counts is off.") :
+    d.sent ? tr("Hoard last sent it on {0} (UTC).", d.sent) : tr("Hoard hasn't sent it yet.")].join(" ");
+  box.hidden = false;
+  button.setAttribute("aria-expanded", "true");
 }
 // Download and install the new version, once you say so.
 async function installUpdate() {
@@ -3214,6 +3230,7 @@ function settingsPart(el) {
     case "setAskFiles": DATA.ask_files = el.checked; return { ask_files: el.checked };
     case "setUpdates": return { check_for_updates: el.checked };
     case "setBetas": return { beta_updates: el.checked };
+    case "setCounts": uiSave({ counts_asked: true }); return { share_counts: el.checked };   // (answered here: never asked)
     case "setBackground": return { close_to_taskbar: el.checked };
     case "setBrowser": return { browser_channel: el.value };
     case "setBrowserPath": return { browser_path: el.value.trim() };
@@ -4044,6 +4061,7 @@ function pjProject() {
   if (![...["packages", "add", "library", "git"], ...(p.report ? ["report"] : [])].includes(PJ.sub)) PJ.sub = "packages";
   PJ.page = { name: p.name, path: p.path, hue: pjHue(p.type), kind: pjKind(p.type), unity: p.unity || "", open: !!p.open_in_unity,
     editor: !!p.editor, editors: p.editors || [], auto: p.auto_update || "off", repair: !!p.needs_repair, sub: PJ.sub, report: !!p.report,
+    unity6: p.unity6 && PJ.data.unity6 ? { beta: !!PJ.data.unity6.beta } : null,
     packages: pk.map(x => ({ name: x.name, label: x.label, version: x.version, latest: x.latest || "", repo: x.repo || "", own: !!x.own, missing: !!x.missing })) };
   const part = {
     add: () => pjAddList(p.unity, new Set(pk.map(x => x.name))),
@@ -4203,6 +4221,29 @@ async function pjTakeOut(path, key) {
   if (!res.ok) return;
   await pjRun("/api/vpm/take-out", { path, key, confirm: true, backup: res.fields.pjOutBackup, changed_too: !!res.fields.pjOutChanged });
 }
+// Issue #442: a Unity 2022 project moved to Unity 6: what would change, then a copy of it moved (as VRChat's guide says
+// to), or the project itself, backed up first. Never while Unity has it open. Unity 6 does the rest as it opens it.
+async function pjToUnity6(path) {
+  const r = await apiPost("/api/vpm/unity-6", { path });
+  if (!r.ok) { toast(r.data.error || tr("That can't be done.")); return; }
+  const p = r.data.plan;
+  if (p.open_in_unity) { toast(tr("Unity has this project open. Close it, then move it to Unity 6.")); return; }
+  const res = await askForm({ cls: "pj-dlg", icon: "folder", ...titled(tr("Move {0} to Unity 6?", p.name)), keep: [p.name], ok: tr("Move to Unity 6"), blocks: [
+    { type: "text", text: tr("The VRChat SDK goes from {0} to {1}, for Unity {2}. Unity upgrades the rest when you first open it, and VRChat's Upgrade Wizard goes through what changed.", p.sdk, p.sdk_to, p.to) },
+    ...(p.beta ? [{ type: "text", tone: "warn", text: tr("VRChat's SDK for Unity 6 is an open beta. What you upload with it may break when a later version comes out.") }] : []),
+    { type: "text", tone: "warn", text: tr("Once you've uploaded an avatar or world with Unity 6, you can't upload it with Unity 2022 again.") },
+    ...(p.apart.length ? [{ type: "text", tone: "warn", text: tr("These packages ask for another version of the SDK, so they may need an update: {0}", p.apart.join(", ")) }] : []),
+    { type: "radios", id: "pjU6How", label: tr("What to move"), value: "copy", items: [
+      { value: "copy", label: tr("A copy (recommended): this project stays as it is") },
+      { value: "here", label: tr("This project itself: it's backed up first, and can't go back to Unity 2022") }] },
+    { type: "field", id: "pjU6Name", label: tr("The copy's name"), value: p.copy_name, max: 255 },
+    { type: "text", tone: "hint", text: tr("The copy goes beside this project, without its Git history.") },
+    ...(p.installed ? [] : [{ type: "text", tone: "hint", text: tr("Unity {0} isn't installed here. Install it with Unity Hub before you open the project.", p.to) }])] });
+  if (!res.ok) return;
+  const name = res.fields.pjU6How === "here" ? "" : res.fields.pjU6Name.trim();
+  if (!name && res.fields.pjU6How !== "here") return;
+  if (await pjRun("/api/vpm/unity-6", { path, copy: name, confirm: true }) && name) { PJ.view = "list"; drawProjects(); }
+}
 // New project's From your library (issue #376): a tile for each product, as a project's own tab shows them, with
 // Leave out for the whole product on it; its files beneath, where it has several, each one left out on its own
 function pjPickTiles(picks) {
@@ -4238,7 +4279,7 @@ function pjNew() {
     templates: templates.map(x => ({ id: x.id, name: x.name })), template: t.id, unity: f.unity || "",
     unitys: (t.unity || []).map(u => ({ version: u, installed: installed.has(u) })),
     packages: Object.entries(f.packages).map(([n, v]) => ({ name: n, label: n === hoard ? "Hoard for Unity" : n, version: v })),
-    picks: !!f.picks.length }];
+    unity6: d.unity6 || null, picks: !!f.picks.length }];
   PJ.picks = f.picks.length ? pjPickTiles(f.picks) : null;
   return [{ mark: "screen" }];
 }
@@ -4259,7 +4300,11 @@ function pjFillNew() {
   name.addEventListener("input", check);
   where.addEventListener("change", check);
   $("#pjTemplate").addEventListener("change", e => { f.template = e.target.value; f.unity = null; drawProjects(); });
-  $("#pjUnity").addEventListener("change", e => { f.unity = e.target.value; });
+  $("#pjUnity").addEventListener("change", e => {   // (Unity 6's own hint comes and goes with it: drawn again)
+    const six = (PJ.data.unity6 || {}).version, was = f.unity;
+    f.unity = e.target.value;
+    if (six && (was === six || f.unity === six)) { drawProjects(); $("#pjUnity").focus(); }
+  });
   if (!f.unity && $("#pjUnity").value) f.unity = $("#pjUnity").value;
   if ($("#pjPreset")) $("#pjPreset").addEventListener("change", e => {
     const p = (PJ.data.presets || []).find(x => x.id === e.target.value);
@@ -5158,6 +5203,7 @@ async function pjAct(b) {
     return;
   }
   if (act === "delete") return pjDelete(PJ.project);
+  if (act === "unity6") return pjToUnity6(path);   // (issue #442)
   if (act === "takeout") return pjTakeOut(path, b.dataset.key);   // (a product out of the project again: #378)
   if (act === "unpkg") { delete f.packages[b.dataset.name]; return drawProjects(); }
   if (act === "sugg") {
@@ -7465,6 +7511,34 @@ document.addEventListener("click", e => {
   note.remove();
   uiSave({ spots_seen: [...new Set([...(UI.spots_seen || []), note.dataset.spot])] });
 });
+/* ---------- Anonymous counts, asked once: the first time the Library opens after the update that brings them (and on a
+   new install, once the tour's offer is answered), a small window asks whether to share them. Share counts turns
+   Settings' Share anonymous counts on; Don't share, Escape or closing leaves it off. Either way it isn't asked again,
+   and the switch in Settings changes the answer any time. Copies run from source never send, so they never ask. */
+let countsAsking = false;
+// Ask whether to share anonymous counts, once, when nothing else is in the way; save the answer.
+async function askCounts() {
+  if (countsAsking || !UI || UI.counts_asked || !UI.toured || TOUR.i >= 0 || !DATA || !DATA.setup_done) return;
+  if ($("#tourNote") && !$("#tourNote").hidden) return;   // (the tour's offer first)
+  if (document.querySelector("dialog[open]")) return;      // (not over another window: next time)
+  countsAsking = true;
+  try {
+    const s = SETTINGS || await (await api("/api/settings", { cache: "no-store" })).json();
+    if (!s.counts_sent_by_build || s.share_counts === true) { uiSave({ counts_asked: true }); return; }
+    const yes = await ask("Share anonymous counts with Hoard's website?\n\n" +
+      "Once a day, Hoard would send three things: the version you run, the month you installed it, and about how many assets you have, rounded to 10. No name, no ID, and nothing about what you own. They only add to the rough totals on Hoard in numbers.\n\n" +
+      "You can change this any time in Settings, under Anonymous counts.", "Share counts", false, "Don't share");
+    uiSave({ counts_asked: true });
+    if (!yes) return;
+    const r = await apiPost("/api/settings", { share_counts: true });
+    if (r.ok && r.data.settings) SETTINGS = r.data.settings;
+    toast(r.ok ? "Thanks. Hoard will share anonymous counts once a day." : r.data.error || "That didn't save. Try again in Settings.");
+  } catch (e) {
+    // (Hoard not answering: asked next time)
+  } finally {
+    countsAsking = false;
+  }
+}
 // on each page: carry on where the tour was (from the Library to Downloads), and the Library offers it, once
 function tourResume() {
   let id = null;

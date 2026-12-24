@@ -6,7 +6,7 @@
   // Its buttons and fields keep what Projects' clicks and changes read (data-pj, data-name, data-version, ids).
   import ProjectChips from './ProjectChips.svelte';
   let { name, path, hue, kind, unity = '', open = false, editor = false, editors = [], auto = 'off', packages = [],
-        repair = false, sub = 'packages', report = false, tr = s => s } = $props();
+        unity6 = null, repair = false, sub = 'packages', report = false, tr = s => s } = $props();
   const updates = $derived(packages.filter(x => x.latest).length);
   const subs = $derived([['packages', tr('Packages')], ['add', tr('Add packages')], ['library', tr('From your library')],
                          ...(report ? [['report', tr('What Hoard for Unity found')]] : []), ['git', tr('Source control')]]);
@@ -17,6 +17,7 @@
 <p class="pj-facts"><ProjectChips {hue} {kind} {unity} /></p>
 {#if open}<p class="pj-warn">{tr("Unity has this project open. Close it before changing packages, so nothing it's using gets replaced underneath it.")}</p>{/if}
 <div class="row">{#if editor}<button class="primary sm" data-pj="unity">{tr('Open in Unity')}</button>{:else}<span class="pj-warn">{tr("Unity {0} isn't installed. Install it with Unity Hub.", unity || '?')}</span>{#if editors.length}{' '}<select id="pjOther" aria-label={tr('Open in another version')}><option value="">{tr('Open in another version…')}</option>{#each editors as e (e.path)}<option value={e.path} translate="no">Unity {e.version}</option>{/each}</select>{/if}{/if}<button class="ghost sm" data-pj="folder">{tr('Open folder')}</button><button class="ghost sm" data-pj="backup">{tr('Back up')}</button><button class="ghost sm" data-pj="forget">{tr('Take off the list')}</button><button class="ghost sm danger" data-pj="delete">{tr('Delete from this computer...')}</button></div>
+{#if unity6}<p class="hint pj-u6">{tr(unity6.beta ? "VRChat is moving to Unity 6. Its SDK for it is an open beta, so there's no hurry: Hoard can make a copy of this project to try it with." : 'VRChat is on Unity 6 now. Hoard can move this project to it.')}{' '}<button class="ghost sm" data-pj="unity6">{tr('Move to Unity 6...')}</button></p>{/if}
 <div class="pj-field pj-auto"><label for="pjAutoUpdate">{tr('Keep this project up to date')}</label><select id="pjAutoUpdate">{#each autos as [value, label] (value)}<option {value} selected={auto === value}>{label}</option>{/each}</select></div>
 <p class="hint">{tr("Hoard checks every hour while it's open, and waits until Unity is closed to make changes. Your own edits are kept. Earlier imports are tracked only if they match the package exactly. Results appear in Tasks.")}</p>
 <nav class="pj-tabs pj-subs" aria-label={tr('This project')}>{#each subs as [k, label] (k)}<button class="pj-tab" data-pj="sub" data-sub={k} aria-current={sub === k ? 'page' : undefined}>{label}{#if k === 'packages'}{' '}<span class="n">{packages.length}</span>{/if}</button>{/each}</nav>

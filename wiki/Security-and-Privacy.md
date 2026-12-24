@@ -50,7 +50,10 @@ is in [PRIVACY.md](https://github.com/Soloflighter1010/Hoard-Asset-Manager/blob/
 
 ## Your privacy
 
-- **Nothing is sent to the developer.** No accounts, no tracking, no analytics, no ads. Hoard only talks to the
+- **Nothing is sent to the developer** unless you choose to. No accounts, no tracking, no ads, and no analytics
+  unless you turn on **Share anonymous counts** in Settings: once a day, three numbers (the version, the month Hoard
+  was installed and how many assets it looks after, rounded to 10) with no ID, for the website's
+  [Hoard in numbers](https://hoard.furryup.link/stats.html) page. Hoard only talks to the
   stores you use, the servers that host their pictures, GitHub when it checks for updates (when you ask, and
   each time it starts and daily while it's open, unless you turn that off), a store's product page when you add a
   product to a set or wishlist by its link (as anyone sees it, without your sign-in), a photo site when you add a set's [photo](Sets#photos) by its page there, and
