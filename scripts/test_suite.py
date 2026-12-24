@@ -55,6 +55,7 @@ def weigh(names: list[str], timings: dict) -> dict[str, float]:
     """Each module's or class's seconds: as timed (a module's are its classes' together), else its number of tests
     times the time a test takes in the modules timed."""
     def timed(name):
+        """Its seconds as timed (by itself, its classes', or its module's share), or None."""
         if name in timings:
             return float(timings[name])
         parts = [float(v) for k, v in timings.items() if k.startswith(name + ".")]
