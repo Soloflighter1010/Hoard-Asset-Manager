@@ -18,6 +18,9 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 DOWNLOADS = "https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases/download/"
+# Every system a release has a file to update to. One missing here would never be offered the update, and nothing would
+# say so, so a manifest without one isn't made.
+EVERY = ("windows-x86_64", "darwin-aarch64", "darwin-x86_64", "linux-x86_64", "linux-x86_64-deb")
 SYSTEM = re.compile(r"(windows|darwin|linux)-(x86_64|aarch64)(-(nsis|app|appimage|deb))?")
 FILE = re.compile(r"Hoard-[A-Za-z0-9_.+-]+\.(exe|app\.tar\.gz|AppImage|deb)")   # (x86_64: the AppImage's)
 TAG = re.compile(r"[A-Za-z0-9._-]+")
@@ -30,7 +33,8 @@ def version() -> str:
 
 
 def manifest(folder: Path, tag: str, when: datetime | None = None) -> dict:
-    """The manifest from each system's part; refuses anything that isn't a system, a release file and a signature."""
+    """The manifest from each system's part; refuses anything that isn't a system, a release file and a signature, and
+    a system that's missing."""
     if not TAG.fullmatch(tag):
         raise ValueError(f"not a release tag: {tag!r}")
     platforms = {}
@@ -46,6 +50,9 @@ def manifest(folder: Path, tag: str, when: datetime | None = None) -> dict:
             platforms[system] = {"signature": signature, "url": DOWNLOADS + tag + "/" + name}
     if not platforms:
         raise ValueError(f"no system's part in {folder}")
+    missing = [system for system in EVERY if system not in platforms]
+    if missing:
+        raise ValueError(f"no file to update to for {', '.join(missing)}")
     v = version()
     return {"version": v, "notes": f"Hoard {v}: what's new is on its release page.",
             "pub_date": (when or datetime.now(timezone.utc)).strftime("%Y-%m-%dT%H:%M:%SZ"), "platforms": platforms}

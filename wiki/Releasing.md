@@ -21,7 +21,8 @@ The **Release** workflow then:
    Apple silicon and an Intel runner: `Hoard-<version>-macos-apple-silicon.dmg` and `...-macos-intel.dmg`, with the
    `.app.tar.gz` each updates from. Linux: `Hoard-<version>-linux-x86_64.AppImage` and
    `Hoard-<version>-linux-amd64.deb`. Each system's files have their checksums (`SHA256SUMS-<system>.txt`), and each
-   file the window updates from is signed with the updates' key;
+   file the window updates from is signed with the updates' key. Windows, Linux and the Macs are each built, signed
+   and added to the draft on their own, so one waiting for a machine doesn't hold up the others;
 3. builds the Flatpak from the .deb as soon as Linux's build is done, while Windows' and the Macs' carry on
    (`shell/flatpak`; flatpak-builder, in Flathub's GNOME 51 container; its build checks every library the window
    needs is in the runtime and runs the self-test in the sandbox), and attaches
@@ -93,8 +94,10 @@ the release stays a draft until every file is attached.
   failed jobs instead, tick **If a build fails, keep its draft and tag** when you start the run. The workflow
   also checks the Flatpak's metainfo before building anything, so a broken one stops it at once.
 - **GitHub had no machine for a build?** It shows as cancelled ("The job was not acquired by Runner"), Macs' most
-  often. Nothing is published, and the draft and its tag stay: **Re-run failed jobs** builds only what's missing,
-  then scans and publishes the release.
+  often. The other systems' files are still built, signed and added to the draft, but nothing is published, and the
+  draft and its tag stay: **Re-run failed jobs** builds only what's missing, then scans and publishes the release. Do
+  it within 14 days, while GitHub still has the other systems' files; after that, run the workflow again with the same
+  tag.
 - **VirusTotal flagged a file?** The release stays a draft, and its notes list each file's result with a link to
   VirusTotal's report. A new program, or one Apple hasn't signed, is sometimes flagged by one or two engines by
   mistake. Open the report: if it's a false positive (a generic or heuristic name, from an engine or two), run the
@@ -133,12 +136,13 @@ Signing** (Microsoft's Trusted Signing), so Windows and Defender know they're Ho
 early build, whose libraries weren't signed, for a trojan). Signing happens only where it's set up: a fork, or this
 repository before it's set up, builds unsigned. The setup's uninstaller isn't signed yet.
 
-Building and signing are separate jobs. The builds (`build`, `build-linux` and `bundle-windows`) run every build
-tool, crate and package with no Azure sign-in, no OIDC token, no updates' key and no way to change the release, and
-pass their files on as artifacts. Only the signing jobs can sign: `sign-windows-programs` signs the server, its
-libraries and `Hoard.exe` before `bundle-windows` makes the setup from them, and `sign` signs the setup and the
-updates and adds every file to the release. Both Windows signing jobs run in the `release-signing` environment, so if
-it asks for approval, a release asks twice: once before the programs are signed and once before the setup is.
+Building and signing are separate jobs. The builds (`build` for the Macs, `build-linux`, `build-windows` and
+`bundle-windows`) run every build tool, crate and package with no Azure sign-in, no OIDC token, no updates' key and
+no way to change the release, and pass their files on as artifacts. Only the signing jobs can sign:
+`sign-windows-programs` signs the server, its libraries and `Hoard.exe` before `bundle-windows` makes the setup from
+them, `sign-windows` signs the setup, and it, `sign-linux` and `sign` (the Macs') sign the updates and add each
+system's files to the release. Both Windows signing jobs run in the `release-signing` environment, so if it asks for
+approval, a release asks twice: once before the programs are signed and once before the setup is.
 
 Once, when setting it up (an Azure subscription with a payment method; the Basic plan is about $10 a month):
 

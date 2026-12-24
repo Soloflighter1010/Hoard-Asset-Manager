@@ -211,7 +211,7 @@ class Workflows(IsolatedTestCase):
         self.assertIn("manifest-path: shell/flatpak/io.github.soloflighter1010.Hoard.yml", r)
         self.assertIn("Hoard-${TAG#v}-linux-x86_64.flatpak", r)
         self.assertIn("scripts/update_manifest.py update", r, "Hoard-update.json")
-        self.assertIn("needs: [release, build, build-linux, sign-windows-programs, bundle-windows, sign, flatpak-release, update-manifest]", r,
+        self.assertIn("needs: [release, build, build-linux, build-windows, sign-windows-programs, bundle-windows, sign-windows, sign-linux, sign, flatpak-release, update-manifest]", r,
                       "scanned once every file is on it")
 
     def test_windows_programs_are_signed_where_signing_is_set_up(self):
@@ -221,14 +221,16 @@ class Workflows(IsolatedTestCase):
         GitHub's OIDC token, in the release-signing environment, by Windows' signing jobs only."""
         import yaml
         jobs = yaml.safe_load(self.release)["jobs"]
-        programs, sign = jobs["sign-windows-programs"], jobs["sign"]
+        programs, sign = jobs["sign-windows-programs"], jobs["sign-windows"]
         self.assertEqual(programs["environment"], "release-signing")
-        self.assertEqual(sign["environment"], "${{ matrix.name == 'windows-x86_64' && 'release-signing' || '' }}")
+        self.assertEqual(sign["environment"], "release-signing")
+        self.assertEqual([n for n, job in jobs.items() if "environment" in job], ["sign-windows-programs", "sign-windows"],
+                         "only Windows' signing can ask Azure to sign")
         self.assertEqual(programs["env"]["SIGN_WINDOWS"], "${{ vars.AZURE_SIGNING_ACCOUNT != '' }}")
         self.assertEqual(sign["env"]["SIGN_WINDOWS"], "${{ matrix.name == 'windows-x86_64' && vars.AZURE_SIGNING_ACCOUNT != '' }}")
-        self.assertEqual(programs["needs"], "build")
+        self.assertEqual(programs["needs"], "build-windows")
         self.assertEqual(jobs["bundle-windows"]["needs"], "sign-windows-programs", "the installer made from signed programs")
-        self.assertEqual(sign["needs"], ["build", "build-linux", "bundle-windows"])
+        self.assertEqual(sign["needs"], "bundle-windows")
         names = lambda job: [s.get("name") for s in job["steps"] if s.get("name")]
         self.assertEqual([n for n in names(programs) if n.startswith(("Sign", "List"))],
                          ["Sign in to Azure, to sign the programs", "List the server's programs and libraries that aren't signed yet",
@@ -254,13 +256,13 @@ class Workflows(IsolatedTestCase):
         build. Their files go between them as artifacts."""
         import yaml
         jobs = yaml.safe_load(self.release)["jobs"]
-        for name in ("build", "build-linux", "bundle-windows"):
+        for name in ("build", "build-linux", "build-windows", "bundle-windows"):
             with self.subTest(name):
                 job = jobs[name]
                 self.assertEqual(job["permissions"], {"contents": "read"})
                 self.assertNotIn("environment", job)
                 self.assertNotRegex(str(job), r"secrets\.|azure|AZURE|TAURI_SIGNING|attest|gh release")
-        for name in ("sign-windows-programs", "sign"):
+        for name in ("sign-windows-programs", "sign-windows", "sign-linux", "sign"):
             with self.subTest(name):
                 runs = " ".join(str(s.get("run", "")) for s in jobs[name]["steps"])
                 for tool in ("pip ", "build_nuitka", "tauri build", "tauri bundle", "rustup", "cargo"):
@@ -303,6 +305,39 @@ class Workflows(IsolatedTestCase):
             self.assertIn("build-linux", release[job]["needs"], job)
         self.assertEqual(release["build-linux"]["env"], release["build"]["env"])
         self.assertEqual(release["build-linux"]["permissions"], release["build"]["permissions"])
+
+    def test_no_system_waits_for_anothers_machine(self):
+        """GitHub is often short of Apple silicon Macs: a build it finds none for is cancelled, and every job that needs
+        it is skipped. 6.0.0 betas 5 and 6 left Windows' finished build unsigned that way. So Windows and Linux are each
+        built, signed and added to the draft with nothing of the Macs' before them, by the very same steps; only what
+        needs every file (the update file, the scan, publishing) waits for all of them."""
+        import yaml
+        jobs = yaml.safe_load(self.release)["jobs"]
+        legs = lambda name: [leg["name"] for leg in jobs[name]["strategy"]["matrix"]["include"]]
+
+        def before(name):
+            """Every job that has to finish before this one, and before those."""
+            needs = jobs[name].get("needs", [])
+            needs = [needs] if isinstance(needs, str) else needs
+            return set(needs).union(*map(before, needs))
+        macs = ["macos-apple-silicon", "macos-intel"]
+        self.assertEqual((legs("build"), legs("sign")), (macs, macs))
+        self.assertEqual(before("sign"), {"release", "build"})
+        for system, last, own in (("windows-x86_64", "sign-windows", {"build-windows", "sign-windows-programs", "bundle-windows"}),
+                                  ("linux-x86_64", "sign-linux", {"build-linux"})):
+            with self.subTest(system):
+                self.assertEqual(before(last), {"release"} | own)
+                built = "build-" + last.removeprefix("sign-")
+                self.assertEqual((legs(built), legs(last)), ([system], [system]))
+                for one, macs_own in ((built, "build"), (last, "sign")):
+                    for part in ("steps", "env", "permissions", "defaults"):
+                        self.assertEqual(jobs[one][part], jobs[macs_own][part], (one, part))
+        for name in ("update-manifest", "clean-up", "virustotal", "publish"):
+            self.assertLessEqual({"build", "sign", "sign-windows", "sign-linux"}, set(jobs[name]["needs"]), name)
+        passed_on = [step["with"]["retention-days"] for job in jobs.values() for step in job["steps"]
+                     if "upload-artifact@" in step.get("uses", "")]
+        self.assertTrue(passed_on)
+        self.assertGreaterEqual(min(passed_on), 14, "still there when the last machine comes days later")
 
     def test_only_checks_keep_nuitkas_compiler_cache(self):
         """Check's builds keep Nuitka's compiler cache (ccache, clcache) from the last on each system, so only what

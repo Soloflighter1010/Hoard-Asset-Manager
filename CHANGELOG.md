@@ -1,16 +1,16 @@
 # Changelog
 
-## 6.0.0-beta.6
+## 6.0.0-beta.7
 
-Beta 6 is beta 5 with all of its files. Beta 5 came out with only the Flatpak and the source zip, so there was nothing
-in it for Windows, a Mac, the AppImage or the .deb. What's in beta 6 is otherwise the same, and this is everything new
-since beta 4.
+Beta 7 is beta 5 with all of its files. Beta 5 came out with only the Flatpak and the source zip, so there was nothing
+in it for Windows, a Mac, the AppImage or the .deb. Beta 6 was to put that right, but never came out: GitHub had no
+Apple Silicon Mac free to build it on. What's in beta 7 is otherwise the same, and this is everything new since beta 4.
 
-Hoard 6.0 beta 6 is about waiting less: what you change shows at once, and one task no longer holds up another that
-has nothing to do with it. We also went through the whole app the way a first-time user would, and put right what
-would trip them up. Booth wishlists can get their free products, sets and wishlists look tidier, and Projects is ready
-for VRChat's move to Unity 6. It's a beta like the others: only for those who chose **Get beta updates**, so if
-anything looks or acts differently from 5.3.4, please report it.
+Hoard 6.0 beta 7 is about waiting less: what you change shows at once, and one task no longer holds up another that has
+nothing to do with it. We also went through the whole app the way a first-time user would, and put right what would
+trip them up. Booth wishlists can get their free products, sets and wishlists look tidier, and Projects is ready for
+VRChat's move to Unity 6. It's a beta like the others: only for those who chose **Get beta updates**, so if anything
+looks or acts differently from 5.3.4, please report it.
 
 ### Faster
 
@@ -84,11 +84,16 @@ anything looks or acts differently from 5.3.4, please report it.
 
 Hoard still never contacts Jinxxy.
 
+## 6.0.0-beta.6
+
+Never released: GitHub had no Apple Silicon Mac free to build it on, and a release no longer goes out with a file
+missing. Everything in it is in beta 7, above.
+
 ## 6.0.0-beta.5
 
-The same as beta 6, above, but published with only the Flatpak and the source zip: GitHub had no Apple Silicon Mac free
+The same as beta 7, above, but published with only the Flatpak and the source zip: GitHub had no Apple Silicon Mac free
 to build on, and the release went out without waiting for the rest. A release here can't be changed once it's out, so
-beta 6 has all the files. Beta 5's Flatpak works as it should.
+beta 7 has all the files. Beta 5's Flatpak works as it should.
 
 ## 6.0.0-beta.4
 

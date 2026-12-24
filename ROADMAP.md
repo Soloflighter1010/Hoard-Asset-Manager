@@ -173,9 +173,10 @@ From beta testers and the maintainer, after 6.0 beta 3.
 - [x] The website's pages in Svelte too: the set viewer and Make a set, the manifest maker, the theme builder and what every page shares (PR [#657](https://github.com/Soloflighter1010/Hoard-Asset-Manager/pull/657)).
 - [x] [#465](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/465) — shadcn-svelte and Bits UI for tabs, and charts drawn by Hoard itself (LayerChart was tried, and cost too much), in Hoard's colours, piloted on Disk space (ui/kit/README.md).
 
-## 6.0 beta 5 and 6
+## 6.0 beta 5 to 7
 
-Beta 5 came out with only the Flatpak and the source zip, so beta 6 is the same with all of its files.
+Beta 5 came out with only the Flatpak and the source zip, and beta 6 never came out (GitHub had no Mac to build it on), so
+beta 7 is the same with all of its files.
 
 - [x] What you change shows at once, and tasks run side by side: tags, types, notes, archiving, hiding and sets, with a store read or signed in to beside another store's download (PR [#655](https://github.com/Soloflighter1010/Hoard-Asset-Manager/pull/655)).
 - [x] A first-time user's way through the app, and an audit of the code since beta 4: [docs/audit-2026-12-24.md](docs/audit-2026-12-24.md) (PR [#655](https://github.com/Soloflighter1010/Hoard-Asset-Manager/pull/655)).

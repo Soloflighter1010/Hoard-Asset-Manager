@@ -35,7 +35,8 @@ name: Release
 #
 # Building and signing are separate jobs: the builds run every build tool, crate and package with no Azure sign-in,
 # no OIDC token, no updates' key and no way to change the release, and pass their files on as artifacts; the signing
-# jobs (sign-windows-programs and sign) run only GitHub's and Azure's actions and the Tauri CLI's signer.
+# jobs (sign-windows-programs, sign-windows, sign-linux and sign) run only GitHub's and Azure's actions and the Tauri
+# CLI's signer.
 #
 # Every action is pinned to an exact commit (the version tag is in the comment), so a changed or
 # compromised tag upstream can't alter what runs here. Update them deliberately. Python's packages and Nuitka are
@@ -152,17 +153,19 @@ jobs:
   # self-test, the window built by Tauri with the server in its resources, then (but on Windows) its installer. These
   # jobs run every build tool, crate and package, so they hold no Azure sign-in, no OIDC token, no updates' key and
   # can't change the release: their files go on as artifacts, and the jobs after them sign and publish.
-  # Windows' installer is made from programs already signed, so Windows goes build, sign-windows-programs,
-  # bundle-windows, then sign; the other systems go build, then sign.
-  # Linux's is build-linux, below: the same steps, on their own so the Flatpak can start as soon as its .deb is there.
+  # These are the Macs. Linux's is build-linux and Windows' is build-windows, below: the same steps, each on its own, so
+  # what comes after one never waits for another system's machine (GitHub is often short of Apple silicon Macs, and a
+  # build it finds none for is cancelled). Windows' installer is made from programs already signed, so Windows goes
+  # build-windows, sign-windows-programs, bundle-windows, then sign-windows; the others go build, then sign.
   # Nothing is cached from earlier builds: every release is compiled from scratch.
+  # The files the jobs pass on are kept 14 days: a release can wait days for the last machine, and its other systems'
+  # files, built and signed by then, have to be there still.
   build:
     needs: release
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { os: windows-latest, name: windows-x86_64, bundles: nsis }
           - { os: macos-15, name: macos-apple-silicon, bundles: "app,dmg" }
           - { os: macos-15-intel, name: macos-intel, bundles: "app,dmg" }
     runs-on: ${{ matrix.os }}
@@ -233,7 +236,7 @@ jobs:
             build/nuitka/server/
             shell/target/release/Hoard.exe
           include-hidden-files: true
-          retention-days: 3
+          retention-days: 14
           if-no-files-found: error
 
       - &make-installer
@@ -273,7 +276,7 @@ jobs:
         with:
           name: built-${{ matrix.name }}
           path: dist/
-          retention-days: 3
+          retention-days: 14
           if-no-files-found: error
 
       - name: Keep the .deb, for the Flatpak
@@ -282,11 +285,11 @@ jobs:
         with:
           name: hoard-deb
           path: dist/*.deb
-          retention-days: 3
+          retention-days: 14
           if-no-files-found: error
 
-  # Linux's build: build's steps (the same, by their anchor), on their own so the Flatpak needs only this one, not
-  # Windows' or the Macs', which take longer. Named as build's are.
+  # Linux's build: build's steps (the same, by their anchor), on their own so the Flatpak and Linux's signing need only
+  # this one. Named as build's are.
   build-linux:
     name: build (${{ matrix.os }}, ${{ matrix.name }}, ${{ matrix.bundles }})
     needs: release
@@ -300,12 +303,26 @@ jobs:
     defaults: *build-defaults
     steps: *build-steps
 
+  # Windows' build, the same way: its programs are signed, and its installer made, without waiting for the Macs.
+  build-windows:
+    name: build (${{ matrix.os }}, ${{ matrix.name }}, ${{ matrix.bundles }})
+    needs: release
+    strategy:
+      matrix:
+        include:
+          - { os: windows-latest, name: windows-x86_64, bundles: nsis }
+    runs-on: ${{ matrix.os }}
+    permissions: *build-permissions
+    env: *build-env
+    defaults: *build-defaults
+    steps: *build-steps
+
   # Windows' server, its libraries and Hoard.exe, signed with Azure Artifact Signing before the installer is made from
   # them (issue #327: Defender took an early build, whose libraries weren't, for a trojan). Only where Azure signing is
   # set up; elsewhere, such as a fork, they go on unsigned. This job runs nothing but GitHub's artifact actions and
   # Azure's: no build tool, crate or package.
   sign-windows-programs:
-    needs: build
+    needs: build-windows
     runs-on: windows-latest
     environment: release-signing
     permissions:
@@ -393,10 +410,10 @@ jobs:
             build/nuitka/server/
             shell/target/release/Hoard.exe
           include-hidden-files: true
-          retention-days: 3
+          retention-days: 14
           if-no-files-found: error
 
-  # Windows' installer, made from the signed programs, with no way to sign anything (as build): sign signs it.
+  # Windows' installer, made from the signed programs, with no way to sign anything (as build): sign-windows signs it.
   bundle-windows:
     needs: sign-windows-programs
     strategy:
@@ -422,7 +439,7 @@ jobs:
       - *make-installer
       - *name-files
       - *keep-files
-      - name: Keep the programs as the installer was made from them, for sign to check their signatures
+      - name: Keep the programs as the installer was made from them, for sign-windows to check their signatures
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: bundled-programs-windows-x86_64
@@ -430,38 +447,37 @@ jobs:
             build/nuitka/server/
             shell/target/release/Hoard.exe
           include-hidden-files: true
-          retention-days: 3
+          retention-days: 14
           if-no-files-found: error
 
   # Each system's files, signed and added to the release: on Windows the installer signed with Azure (in the
   # release-signing environment) and every signature checked as Windows sees it, then on every system each file the
-  # updater installs signed with the updates' key, once it's final. This job runs nothing but GitHub's and Azure's
+  # updater installs signed with the updates' key, once it's final. These jobs run nothing but GitHub's and Azure's
   # actions and the Tauri CLI from its lockfile (for its signer): no build tool, crate or other package.
-  sign:
-    needs: [build, build-linux, bundle-windows]
+  # Windows' is sign-windows, here; Linux's is sign-linux and the Macs' is sign, below: the same steps, each after its
+  # own system's build. Only sign-windows is in the release-signing environment, so only it can ask Azure to sign.
+  sign-windows:
+    name: sign (${{ matrix.os }}, ${{ matrix.name }})
+    needs: bundle-windows
     strategy:
-      fail-fast: false
       matrix:
         include:
           - { os: windows-latest, name: windows-x86_64 }
-          - { os: ubuntu-latest, name: macos-apple-silicon }
-          - { os: ubuntu-latest, name: macos-intel }
-          - { os: ubuntu-latest, name: linux-x86_64 }
     runs-on: ${{ matrix.os }}
-    environment: ${{ matrix.name == 'windows-x86_64' && 'release-signing' || '' }}
-    permissions:
+    environment: release-signing
+    permissions: &sign-permissions
       contents: write        # add the files to the release
       id-token: write        # sign the build provenance, and sign in to Azure to sign the installer
       attestations: write   # store the provenance with the repository
-    env:
+    env: &sign-env
       TAG: ${{ inputs.tag || github.ref_name }}
       # (never SIGN, in any job: linuxdeploy's AppImage plugin reads that, and signs the AppImage with GPG if it's set)
       SIGN_WINDOWS: ${{ matrix.name == 'windows-x86_64' && vars.AZURE_SIGNING_ACCOUNT != '' }}
       SIGN_UPDATES: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
-    defaults:
+    defaults: &sign-defaults
       run:
         shell: bash
-    steps:
+    steps: &sign-steps
       - *checkout
       - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         with:
@@ -561,7 +577,7 @@ jobs:
         with:
           name: update-${{ matrix.name }}
           path: update/
-          retention-days: 3
+          retention-days: 14
           if-no-files-found: error
 
       - name: Sign build provenance
@@ -575,6 +591,34 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: gh release upload "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --clobber
 
+  # Linux's: sign-windows's steps (the same, by their anchor), after Linux's build.
+  sign-linux:
+    name: sign (${{ matrix.os }}, ${{ matrix.name }})
+    needs: build-linux
+    strategy:
+      matrix:
+        include:
+          - { os: ubuntu-latest, name: linux-x86_64 }
+    runs-on: ${{ matrix.os }}
+    permissions: *sign-permissions
+    env: *sign-env
+    defaults: *sign-defaults
+    steps: *sign-steps
+
+  # The Macs', after theirs.
+  sign:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, name: macos-apple-silicon }
+          - { os: ubuntu-latest, name: macos-intel }
+    runs-on: ${{ matrix.os }}
+    permissions: *sign-permissions
+    env: *sign-env
+    defaults: *sign-defaults
+    steps: *sign-steps
 
   # The Flatpak (shell/flatpak): the .deb's files on the GNOME runtime, as a bundle. Its build checks every library the
   # window needs is in the runtime, and runs the server's self-test inside the sandbox.
@@ -636,7 +680,7 @@ jobs:
   # Hoard-update.json, from each system's part: what Hoard's window updates from (Tauri's updater's own format).
   # Only when the updates' key is there; without it, the window doesn't update itself, and Hoard says where to go.
   update-manifest:
-    needs: [build, build-linux, sign]
+    needs: [build, build-linux, build-windows, sign-windows, sign-linux, sign]
     runs-on: ubuntu-latest
     permissions:
       contents: write        # add it to the release
@@ -671,7 +715,7 @@ jobs:
   # made it, so the fix can be released with the same tag by running the workflow again. Not when VirusTotal is what
   # stopped it (that draft waits for a person to check the report, below), nor with "keep its draft" ticked.
   clean-up:
-    needs: [release, build, build-linux, sign-windows-programs, bundle-windows, sign, flatpak, flatpak-release, update-manifest]
+    needs: [release, build, build-linux, build-windows, sign-windows-programs, bundle-windows, sign-windows, sign-linux, sign, flatpak, flatpak-release, update-manifest]
     if: ${{ failure() && !inputs.keep_draft }}
     runs-on: ubuntu-latest
     permissions:
@@ -710,7 +754,7 @@ jobs:
   # build's files missing (6.0.0 beta 5 was, with only the Flatpak and the source zip).
   # Re-run failed jobs builds just what's missing, then scans and publishes.
   virustotal:
-    needs: [release, build, build-linux, sign-windows-programs, bundle-windows, sign, flatpak-release, update-manifest]
+    needs: [release, build, build-linux, build-windows, sign-windows-programs, bundle-windows, sign-windows, sign-linux, sign, flatpak-release, update-manifest]
     # (after every build, or with none: publishing anyway)
     if: ${{ !failure() && !cancelled() && (inputs.allow_detections || !(contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped'))) }}
     runs-on: ubuntu-latest
@@ -779,7 +823,7 @@ jobs:
 
   # Last: publishing makes the release immutable, so it waits until every file is attached and scanned.
   publish:
-    needs: [release, build, build-linux, sign-windows-programs, bundle-windows, sign, flatpak-release, update-manifest, virustotal]
+    needs: [release, build, build-linux, build-windows, sign-windows-programs, bundle-windows, sign-windows, sign-linux, sign, flatpak-release, update-manifest, virustotal]
     # (the builds and the scan passed, or, publishing anyway, the scan)
     if: ${{ !failure() && !cancelled() && needs.virustotal.result == 'success' }}
     runs-on: ubuntu-latest

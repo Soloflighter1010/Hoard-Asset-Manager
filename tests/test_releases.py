@@ -158,7 +158,8 @@ class FlatpakMetainfo(IsolatedTestCase):
         wf = (REPO / ".github/workflows/release.yml").read_text("utf-8")
         self.assertLess(wf.index("scripts/flatpak_metainfo.py --check"), wf.index("scripts/build_release.py"))
         job = wf[wf.index("  clean-up:"):wf.index("  virustotal:")]
-        self.assertIn("needs: [release, build, build-linux, sign-windows-programs, bundle-windows, sign, flatpak, flatpak-release, "
+        self.assertIn("needs: [release, build, build-linux, build-windows, sign-windows-programs, bundle-windows, sign-windows, "
+                      "sign-linux, sign, flatpak, flatpak-release, "
                       "update-manifest]", job, "not VirusTotal's draft")
         self.assertIn("failure() && !inputs.keep_draft", job)
         self.assertIn('if [ "$draft" = "false" ]', job, "a published release is never touched")
