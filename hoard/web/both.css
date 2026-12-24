@@ -1,5 +1,5 @@
-/* What both views draw alike, the Library and Downloads: one copy, which each view's own styles take in where they say
-   "@include both.css" (hoard/server.py: page_source). A rule for something both draw goes here, not in library.html or
+/* What both views draw alike, the Library and Downloads: one copy, which each view's own styles take in where
+   they name this file (hoard/server.py: BOTH_MARK). A rule for something both draw goes here, not in library.html or
    downloads.html: with a copy in each, Downloads' fell behind, and Sets and Wishlists showed letters there instead of
    its pictures (tests/test_both_views.py). */
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
