@@ -139,6 +139,15 @@ from your usual browser and import them all instead. See [Stores](Stores#payhip)
 
 [![Video: how to fix it (under a minute)](https://hoard.furryup.link/videos/hoard-help-payhip-check-en-landscape.jpg)](https://hoard.furryup.link/videos/hoard-help-payhip-check-en-landscape.mp4)
 
+### Payhip says "Sorry, you have been blocked"
+
+That's Cloudflare's block page, not a check: there's nothing on it to pass, so Hoard says so straight away instead
+of waiting. Payhip's website decides who it blocks, and Hoard won't try to get round it. Import your purchases
+instead: save each shop's library page from your usual browser and choose **Import pages** in **Stores** (see
+[Stores](Stores#importing-saved-pages)). If your usual browser shows the same page, the block is on your
+connection (a VPN or proxy often causes it): try without it, or ask Payhip's support, with the Ray ID from the
+page.
+
 ### Payhip shows nothing, or only some of what I bought
 
 Payhip keeps purchases in each shop, each on pages of 15, so Hoard only sees the shops you've added, or the
