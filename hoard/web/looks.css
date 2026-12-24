@@ -171,6 +171,8 @@ body.less-motion .pj-tile-art { transition: none; }
 .price-total { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin: 6px 0 12px; font-size: 14px; color: var(--dust); }
 .price-total strong { color: var(--bone); font-size: 15px; }
 .price-total .hint { font-size: 12.5px; }
+.pj-u6 { margin: 10px 0 0; max-width: 70ch; }
+.pj-u6 .ghost { white-space: nowrap; }
 .pj-auto { margin: 14px 0 0; max-width: 70ch; grid-template-columns: auto minmax(0, 240px); }
 .pj-auto + .hint { margin: 4px 0 12px; max-width: 70ch; }
 .pj-git-guide { max-width: 70ch; margin: 0 0 18px; padding: 10px 14px; border-radius: 12px; background: var(--ledge);

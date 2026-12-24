@@ -4045,6 +4045,7 @@ function pjProject() {
   if (![...["packages", "add", "library", "git"], ...(p.report ? ["report"] : [])].includes(PJ.sub)) PJ.sub = "packages";
   PJ.page = { name: p.name, path: p.path, hue: pjHue(p.type), kind: pjKind(p.type), unity: p.unity || "", open: !!p.open_in_unity,
     editor: !!p.editor, editors: p.editors || [], auto: p.auto_update || "off", repair: !!p.needs_repair, sub: PJ.sub, report: !!p.report,
+    unity6: p.unity6 && PJ.data.unity6 ? { beta: !!PJ.data.unity6.beta } : null,
     packages: pk.map(x => ({ name: x.name, label: x.label, version: x.version, latest: x.latest || "", repo: x.repo || "", own: !!x.own, missing: !!x.missing })) };
   const part = {
     add: () => pjAddList(p.unity, new Set(pk.map(x => x.name))),
@@ -4204,6 +4205,29 @@ async function pjTakeOut(path, key) {
   if (!res.ok) return;
   await pjRun("/api/vpm/take-out", { path, key, confirm: true, backup: res.fields.pjOutBackup, changed_too: !!res.fields.pjOutChanged });
 }
+// Issue #442: a Unity 2022 project moved to Unity 6: what would change, then a copy of it moved (as VRChat's guide says
+// to), or the project itself, backed up first. Never while Unity has it open. Unity 6 does the rest as it opens it.
+async function pjToUnity6(path) {
+  const r = await apiPost("/api/vpm/unity-6", { path });
+  if (!r.ok) { toast(r.data.error || tr("That can't be done.")); return; }
+  const p = r.data.plan;
+  if (p.open_in_unity) { toast(tr("Unity has this project open. Close it, then move it to Unity 6.")); return; }
+  const res = await askForm({ cls: "pj-dlg", icon: "folder", ...titled(tr("Move {0} to Unity 6?", p.name)), keep: [p.name], ok: tr("Move to Unity 6"), blocks: [
+    { type: "text", text: tr("The VRChat SDK goes from {0} to {1}, for Unity {2}. Unity upgrades the rest when you first open it, and VRChat's Upgrade Wizard goes through what changed.", p.sdk, p.sdk_to, p.to) },
+    ...(p.beta ? [{ type: "text", tone: "warn", text: tr("VRChat's SDK for Unity 6 is an open beta. What you upload with it may break when a later version comes out.") }] : []),
+    { type: "text", tone: "warn", text: tr("Once you've uploaded an avatar or world with Unity 6, you can't upload it with Unity 2022 again.") },
+    ...(p.apart.length ? [{ type: "text", tone: "warn", text: tr("These packages ask for another version of the SDK, so they may need an update: {0}", p.apart.join(", ")) }] : []),
+    { type: "radios", id: "pjU6How", label: tr("What to move"), value: "copy", items: [
+      { value: "copy", label: tr("A copy (recommended): this project stays as it is") },
+      { value: "here", label: tr("This project itself: it's backed up first, and can't go back to Unity 2022") }] },
+    { type: "field", id: "pjU6Name", label: tr("The copy's name"), value: p.copy_name, max: 255 },
+    { type: "text", tone: "hint", text: tr("The copy goes beside this project, without its Git history.") },
+    ...(p.installed ? [] : [{ type: "text", tone: "hint", text: tr("Unity {0} isn't installed here. Install it with Unity Hub before you open the project.", p.to) }])] });
+  if (!res.ok) return;
+  const name = res.fields.pjU6How === "here" ? "" : res.fields.pjU6Name.trim();
+  if (!name && res.fields.pjU6How !== "here") return;
+  if (await pjRun("/api/vpm/unity-6", { path, copy: name, confirm: true }) && name) { PJ.view = "list"; drawProjects(); }
+}
 // New project's From your library (issue #376): a tile for each product, as a project's own tab shows them, with
 // Leave out for the whole product on it; its files beneath, where it has several, each one left out on its own
 function pjPickTiles(picks) {
@@ -4239,7 +4263,7 @@ function pjNew() {
     templates: templates.map(x => ({ id: x.id, name: x.name })), template: t.id, unity: f.unity || "",
     unitys: (t.unity || []).map(u => ({ version: u, installed: installed.has(u) })),
     packages: Object.entries(f.packages).map(([n, v]) => ({ name: n, label: n === hoard ? "Hoard for Unity" : n, version: v })),
-    picks: !!f.picks.length }];
+    unity6: d.unity6 || null, picks: !!f.picks.length }];
   PJ.picks = f.picks.length ? pjPickTiles(f.picks) : null;
   return [{ mark: "screen" }];
 }
@@ -4260,7 +4284,11 @@ function pjFillNew() {
   name.addEventListener("input", check);
   where.addEventListener("change", check);
   $("#pjTemplate").addEventListener("change", e => { f.template = e.target.value; f.unity = null; drawProjects(); });
-  $("#pjUnity").addEventListener("change", e => { f.unity = e.target.value; });
+  $("#pjUnity").addEventListener("change", e => {   // (Unity 6's own hint comes and goes with it: drawn again)
+    const six = (PJ.data.unity6 || {}).version, was = f.unity;
+    f.unity = e.target.value;
+    if (six && (was === six || f.unity === six)) { drawProjects(); $("#pjUnity").focus(); }
+  });
   if (!f.unity && $("#pjUnity").value) f.unity = $("#pjUnity").value;
   if ($("#pjPreset")) $("#pjPreset").addEventListener("change", e => {
     const p = (PJ.data.presets || []).find(x => x.id === e.target.value);
@@ -5159,6 +5187,7 @@ async function pjAct(b) {
     return;
   }
   if (act === "delete") return pjDelete(PJ.project);
+  if (act === "unity6") return pjToUnity6(path);   // (issue #442)
   if (act === "takeout") return pjTakeOut(path, b.dataset.key);   // (a product out of the project again: #378)
   if (act === "unpkg") { delete f.packages[b.dataset.name]; return drawProjects(); }
   if (act === "sugg") {

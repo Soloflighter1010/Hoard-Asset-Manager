@@ -490,6 +490,128 @@ class Server(IsolatedTestCase):
         measure.add_timer(project)
         self.assertIn("[InitializeOnLoad]", (project / "Assets" / "Editor" / "HoardMeasure" / "HoardMeasure.cs").read_text())
 
+    def unity6_sdk(self, *versions):
+        """VRChat's repository with its SDK for Unity 6 too, at these versions."""
+        path = self.vcc / "Repos" / "vrc-official.json"
+        repo = json.loads(path.read_text("utf-8"))
+        for name, base in (("com.vrchat.base", False), ("com.vrchat.avatars", True)):
+            for v in versions:
+                data = _zip({"package.json": json.dumps({"name": name, "version": v}), "Runtime/six.cs": "//"})
+                _Repo.files[f"/{name}-{v}.zip"] = data
+                repo["repo"]["packages"][name]["versions"][v] = {"name": name, "version": v, "unity": "6000.0", "url": f"{self.origin}/{name}-{v}.zip",
+                                                                 "vpmDependencies": {"com.vrchat.base": v} if base else {},
+                                                                 "zipSHA256": hashlib.sha256(data).hexdigest()}
+        path.write_text(json.dumps(repo), "utf-8")
+        self.srv.vpm.forget()
+
+    def make(self, name, unity="2022.3.22f1"):
+        """A new avatars project, made as New project makes one."""
+        where = self.tmp / "Projects"
+        status, _ = self.call("POST", "/api/vpm/create", {"name": name, "location": str(where), "unity": unity,
+                                                          "template": "com.anatawa12.vrc-get.vrchat.avatars", "packages": {}})
+        self.assertEqual(status, 200)
+        return where / name, self.wait()
+
+    def test_a_new_project_for_unity_6(self):
+        """Issue #442: VRChat's open beta of its SDK for Unity 6, until there's a finished one; never in 2022's."""
+        _, done = self.make("Too soon", "6000.0.67f1")
+        self.assertEqual(done["outcome"], "failed")
+        self.assertIn("No repository has the VRChat SDK for Unity 6", done["message"])
+        self.assertFalse((self.tmp / "Projects" / "Too soon").exists())
+        self.unity6_sdk("3.11.0-beta.2", "3.11.0-beta.3")
+        self.assertEqual({k: v for k, v in self.call("GET", "/api/vpm")[1]["unity6"].items() if k != "download"}, {"version": "6000.0.67f1", "beta": True})
+        made, done = self.make("Six", "6000.0.67f1")
+        self.assertEqual(done["outcome"], "done", done)
+        manifest = json.loads((made / "Packages" / "vpm-manifest.json").read_text("utf-8"))
+        self.assertEqual({n: x["version"] for n, x in manifest["locked"].items()}, {"com.vrchat.avatars": "3.11.0-beta.3", "com.vrchat.base": "3.11.0-beta.3"})
+        self.assertTrue((made / "Packages" / "com.vrchat.base" / "Runtime" / "six.cs").is_file())
+        shown = self.call("GET", f"/api/vpm/project?path={quote(str(made))}")[1]
+        self.assertEqual((shown["unity"], shown["needs_repair"], shown["unity6"]), ("6000.0.67f1", False, False))
+        old, _ = self.make("Usual")
+        shown = self.call("GET", f"/api/vpm/project?path={quote(str(old))}")[1]
+        self.assertEqual(({x["version"] for x in shown["packages"]}, [x["latest"] for x in shown["packages"]], shown["unity6"]),
+                         ({"3.10.5"}, [None, None], True), "Unity 2022's stays on its own SDK")
+        self.unity6_sdk("3.11.0")
+        self.assertFalse(self.call("GET", "/api/vpm")[1]["unity6"]["beta"])
+
+    def test_move_a_project_to_unity_6(self):
+        self.call("POST", "/api/vpm/settings", {"backups_folder": str(self.tmp / "Backups")})
+        made, _ = self.make("Rusk")
+        (made / "Assets" / "Main.unity").write_text("scene")
+        (made / "Assets" / "Main.unity.meta").write_text("guid: " + "a" * 32 + "\n")
+        upm = made / "Packages" / "manifest.json"
+        raw = json.loads(upm.read_text("utf-8"))
+        raw["dependencies"]["com.unity.ide.vscode"] = "1.2.5"
+        upm.write_text(json.dumps(raw), "utf-8")
+        ask = lambda **more: self.call("POST", "/api/vpm/unity-6", {"path": str(made), **more})  # noqa: E731
+        status, said = ask()
+        self.assertEqual((status, said["error"]), (400, "No repository has com.vrchat.avatars for Unity 6. Refresh the repositories, then try again."))
+        self.unity6_sdk("3.11.0-beta.3")
+        plan = ask()[1]["plan"]
+        self.assertEqual({k: plan[k] for k in ("name", "unity", "to", "sdk", "sdk_to", "beta", "apart", "copy_name", "open_in_unity")},
+                         {"name": "Rusk", "unity": "2022.3.22f1", "to": "6000.0.67f1", "sdk": "3.10.5", "sdk_to": "3.11.0-beta.3", "beta": True,
+                          "apart": [], "copy_name": "Rusk Unity 6", "open_in_unity": False})
+        before = {str(p.relative_to(made)): p.read_bytes() for p in made.rglob("*") if p.is_file()}
+        self.assertEqual(ask(copy="Rusk", confirm=True)[1]["error"], "A folder with that name is already there.")
+        # a copy, beside it: the project itself isn't touched
+        self.assertEqual(ask(copy="Rusk Unity 6", confirm=True)[0], 200)
+        done = self.wait()
+        self.assertEqual(done["outcome"], "done", done)
+        self.assertIn("Made Rusk Unity 6, a copy of Rusk for Unity 6. Rusk is as it was.", done["message"])
+        self.assertEqual({str(p.relative_to(made)): p.read_bytes() for p in made.rglob("*") if p.is_file()}, before)
+        copy = made.parent / "Rusk Unity 6"
+        shown = self.call("GET", f"/api/vpm/project?path={quote(str(copy))}")[1]
+        self.assertEqual((shown["unity"], {x["version"] for x in shown["packages"]}, shown["needs_repair"], shown["unity6"]),
+                         ("6000.0.67f1", {"3.11.0-beta.3"}, False, False))
+        self.assertNotIn("com.unity.ide.vscode", (copy / "Packages" / "manifest.json").read_text("utf-8"))
+        self.assertEqual(json.loads((copy / "Library" / "VRCProjectUpgradeMarker.json").read_text("utf-8"))["sceneList"], ["a" * 32])
+        self.assertIn("2022.3.22f1", (copy / "ProjectSettings" / "ProjectVersion.txt").read_text("utf-8"), "Unity writes its own version, as it opens it")
+        status, said = self.call("POST", "/api/vpm/unity-6", {"path": str(copy)})
+        self.assertEqual((status, said["error"]), (400, "This project is on Unity 6 already."))
+        # one that can't be moved leaves no copy behind
+        with mock.patch("hoard.vpm.unity6.mark", side_effect=OSError(28, "No space left")):
+            ask(copy="Again", confirm=True)
+            self.assertEqual(self.wait()["outcome"], "failed")
+        self.assertFalse((made.parent / "Again").exists())
+        # the project itself, backed up first; never while Unity has it open, or with files the backup is missing
+        with mock.patch("hoard.vpm.project.UnityProject.unity_running", return_value=True):
+            self.assertEqual(ask(confirm=True)[0], 409)
+        def missing(project, folder, leave_out, skipped=None, **_):
+            out = folder / "Rusk-2026-12-24T00-00-00.zip"
+            folder.mkdir(parents=True, exist_ok=True)
+            out.write_bytes(b"")
+            skipped.append("Assets/open.psd")
+            return out
+        with mock.patch("hoard.vpm.backup.back_up", side_effect=missing):
+            ask(confirm=True)
+            self.assertIn("Rusk wasn't moved: 1 of its files couldn't be backed up (Assets/open.psd)", self.wait()["message"])
+        self.assertEqual({str(p.relative_to(made)): p.read_bytes() for p in made.rglob("*") if p.is_file()}, before)
+        self.assertEqual(ask(confirm=True)[0], 200)
+        done = self.wait()
+        self.assertIn("Moved Rusk to Unity 6. Its backup from before is ", done["message"])
+        backups = self.call("POST", "/api/vpm/backups", {})[1]["backups"]
+        self.assertEqual([b["project"] for b in backups], ["Rusk"])
+        with zipfile.ZipFile(backups[0]["path"]) as zf:
+            self.assertIn("3.10.5", zf.read("Packages/vpm-manifest.json").decode())
+        self.assertEqual(self.call("GET", f"/api/vpm/project?path={quote(str(made))}")[1]["unity"], "6000.0.67f1")
+
+    def test_only_a_2022_project_with_the_sdk_moves_to_unity_6(self):
+        self.unity6_sdk("3.11.0-beta.3")
+        made, _ = self.make("Rusk")
+        version = made / "ProjectSettings" / "ProjectVersion.txt"
+        version.write_text("m_EditorVersion: 2019.4.31f1\n")
+        self.assertIn("Only a Unity 2022 project", self.call("POST", "/api/vpm/unity-6", {"path": str(made)})[1]["error"])
+        version.write_text("m_EditorVersion: 2022.3.22f1\n")
+        # another package of its own that needs the SDK as it is now is named, before anything's done
+        own = made / "Packages" / "com.example.tool"
+        own.mkdir()
+        (own / "package.json").write_text(json.dumps({"name": "com.example.tool", "version": "1.0.0", "vpmDependencies": {"com.vrchat.base": "~3.10.0"}}))
+        self.assertEqual(self.call("POST", "/api/vpm/unity-6", {"path": str(made)})[1]["plan"]["apart"], ["com.example.tool"])
+        manifest = made / "Packages" / "vpm-manifest.json"
+        manifest.write_text(json.dumps({"dependencies": {}, "locked": {}}))
+        self.assertIn("doesn't have the VRChat SDK from a repository", self.call("POST", "/api/vpm/unity-6", {"path": str(made)})[1]["error"])
+        self.assertEqual(self.call("POST", "/api/vpm/unity-6", {"path": str(self.tmp)})[0], 400, "only one on the list")
+
     def test_hoard_for_unity_in_a_new_project(self):
         """New project has Hoard for Unity in it unless you leave it out: its repository is added first when you
         haven't got it (and a project is still made when it can't be reached, without it)."""
