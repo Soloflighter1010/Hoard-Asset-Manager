@@ -73,22 +73,25 @@ def every_page(site: Path) -> list[str]:
     return list(PAGES) + sorted(p.relative_to(site).as_posix() for p in (site / "docs").rglob("*.html"))
 
 
-def drawn_ids(html: str) -> set[str]:
-    """The ids a page's own scripts draw in it: those in the Svelte parts (site-ui/) its script is built from
-    (scripts/build_site_ui.mjs), each component followed from its entry through what it imports."""
-    built = dict((src, entry) for entry, src in re.findall(r"'(site-ui/[\w-]+\.js)': '(site/[\w-]+\.js)'",
-                                                        (REPO / "scripts" / "build_site_ui.mjs").read_text("utf-8")))
-    ids, todo, seen = set(), [REPO / built[f"site/{src}"] for src in re.findall(r'<script src="([\w-]+\.js)"', html)
-                              if f"site/{src}" in built], set()
+def site_sources(entry: Path) -> list[Path]:
+    """A page script's sources (site-ui/: scripts/build_site_ui.mjs builds it from them): its entry, and each module and
+    Svelte part followed from it through what it imports."""
+    found, todo = [], [entry]
     while todo:
         part = todo.pop()
-        if part in seen or not part.is_file():   # (an entry not written yet: scripts/build_site_ui.mjs --check says so)
+        if part in found or not part.is_file():   # (an entry not written yet: scripts/build_site_ui.mjs --check says so)
             continue
-        seen.add(part)
-        source = part.read_text("utf-8")
-        ids |= set(re.findall(r'\bid="([A-Za-z][\w-]*)"', source))
-        todo += [(part.parent / name).resolve() for name in re.findall(r'from "(\./[\w.-]+\.(?:svelte|js))"', source)]
-    return ids
+        found.append(part)
+        todo += [(part.parent / name).resolve() for name in re.findall(r'from "(\./[\w.-]+\.(?:svelte|js))"', part.read_text("utf-8"))]
+    return found
+
+
+def drawn_ids(html: str) -> set[str]:
+    """The ids a page's own scripts draw in it: those in the Svelte parts (site-ui/) its script is built from."""
+    built = dict((src, entry) for entry, src in re.findall(r"'(site-ui/[\w-]+\.js)': '(site/[\w-]+\.js)'",
+                                                        (REPO / "scripts" / "build_site_ui.mjs").read_text("utf-8")))
+    return {i for src in re.findall(r'<script src="([\w-]+\.js)"', html) if f"site/{src}" in built
+            for part in site_sources(REPO / built[f"site/{src}"]) for i in re.findall(r'\bid="([A-Za-z][\w-]*)"', part.read_text("utf-8"))}
 
 
 class Refs(HTMLParser):
@@ -163,7 +166,8 @@ class TheSite(IsolatedTestCase):
         self.assertEqual(self.page.external_loads, [])
         css = (SITE / "styles.css").read_text("utf-8")
         self.assertNotRegex(css, r"url\(\s*[\"']?https?://|@import")
-        js = (SITE / "site.js").read_text("utf-8")
+        # (site.js is built from site-ui/site.js and the Svelte parts it draws with: scripts/build_site_ui.mjs)
+        js = "".join(p.read_text("utf-8") for p in site_sources(REPO / "site-ui" / "site.js"))
         self.assertEqual(set(re.findall(r"fetch\((?:new URL\()?[`'\"]([^`'\"]*)", js)), {"latest.json", "search.json"},
                          "only the latest release's files and the docs' search list, both from the site itself")
         self.assertNotIn("api.github.com", js, "a visit never asks GitHub: the deploy writes latest.json")
@@ -171,6 +175,10 @@ class TheSite(IsolatedTestCase):
         self.assertIn("releases/latest", deploy)
         self.assertIn("/latest.json", deploy)
         self.assertNotIn("innerHTML", js, "nothing from GitHub's answer becomes page markup")
+        self.assertNotIn("{@html", js, "nothing from GitHub's answer becomes page markup")
+        built = (SITE / "site.js").read_text("utf-8")
+        self.assertEqual(built.count("fetch("), 2, "and what's built from them asks for nothing more")
+        self.assertNotIn("api.github.com", built)
 
     def test_each_page_links_its_stylesheet_by_version(self):
         """Issue #312: a page never shows with the stylesheet a browser kept from the deploy before. The deploy's last
