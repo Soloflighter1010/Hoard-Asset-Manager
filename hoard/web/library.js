@@ -1406,7 +1406,7 @@ function pinLayout(mode) {
   $("#pinInput").placeholder = mode === "unlock" ? "PIN" : "New PIN";
   $("#pinForgot").hidden = mode !== "unlock" && mode !== "change";
   $("#pinLost").hidden = mode !== "recover";
-  $("#pinCancel").textContent = mode === "phrase" ? "Not now" : "Cancel";
+  $("#pinCancel").hidden = mode === "phrase";
   $("#pinOk").textContent = mode === "phrase" ? "I've written them down" : "OK";
   $("#pinNote").textContent = "";
 }
@@ -1439,13 +1439,6 @@ function pinDialog(mode) {
     $("#pinDialog").showModal();
     (mode === "change" ? $("#pinCurrent") : $("#pinInput")).focus();
   });
-}
-// Leave the PIN dialog. At the recovery words that's Not now: the PIN is kept, and new words can be made whenever you like.
-function pinLeave() {
-  if (PIN.mode !== "phrase") { pinDone(false); return; }
-  PIN.words = null;
-  toast("Your PIN is set. To make a recovery phrase later, open Hidden and choose New recovery phrase.");
-  pinDone(true);
 }
 // Close the PIN dialog, saying whether it was done.
 function pinDone(ok) {
@@ -1513,8 +1506,8 @@ function wirePrivacy() {
     else pinDialog("change");
   });
   viewListen("library", $("#pinOk"), "click", pinSubmit);
-  viewListen("library", $("#pinCancel"), "click", pinLeave);
-  viewListen("library", $("#pinDialog"), "cancel", e => { e.preventDefault(); pinLeave(); });
+  viewListen("library", $("#pinCancel"), "click", () => pinDone(false));
+  viewListen("library", $("#pinDialog"), "cancel", e => { e.preventDefault(); if (PIN.mode !== "phrase") pinDone(false); });
   viewListen("library", $("#pinDialog"), "keydown", e => { if (e.key === "Enter" && e.target.id !== "recoverWords") { e.preventDefault(); pinSubmit(); } });
   viewListen("library", $("#pinForgot"), "click", () => {
     if (!(DATA.privacy || {}).recovery_set) { $("#pinLost").click(); return; }

@@ -218,19 +218,19 @@ class ThePage(IsolatedTestCase):
         page.mouse.wheel(0, 300)
         page.locator(".selmenu").wait_for(state="detached")   # (the page scrolled: closed, as before)
 
-    def test_the_recovery_phrase_can_wait(self):
+    def test_the_recovery_phrase_is_never_skipped(self):
+        """Its words are the only way to reset a forgotten PIN, so they stay until two of them are typed back."""
         page = self.open()
-        for leave in ("click", "Escape"):
-            page.evaluate("() => { window.answer = null; pinDialog('set').then(x => { answer = x; }); showPhrase('one two three four five six'); }")
-            self.assertEqual(page.locator("#pinCancel").inner_text(), "Not now")
-            if leave == "click":
-                page.click("#pinCancel")
-            else:
-                page.keyboard.press("Escape")
-            page.wait_for_function("() => window.answer === true")   # (the PIN is set: what asked for it goes on)
-            self.assertFalse(page.locator("#pinDialog").is_visible())
-        page.evaluate("() => { pinDialog('unlock').then(x => { answer = x; }); }")
-        self.assertEqual(page.locator("#pinCancel").inner_text(), "Cancel")
+        page.evaluate("() => { window.answer = null; pinDialog('set').then(x => { answer = x; }); showPhrase('one two three four five six'); }")
+        self.assertFalse(page.locator("#pinCancel").is_visible())
+        page.keyboard.press("Escape")
+        page.click("#pinOk")
+        self.assertIn("don't match", page.locator("#pinNote").inner_text())
+        self.assertTrue(page.locator("#phraseWords").is_visible())
+        self.assertIsNone(page.evaluate("() => answer"))
+        page.evaluate("() => { $('#checkWordA').value = PIN.words[PIN.checks[0]]; $('#checkWordB').value = PIN.words[PIN.checks[1]]; }")
+        page.click("#pinOk")
+        page.wait_for_function("() => window.answer === true")
 
     def test_another_products_details_start_at_the_top(self):
         page = self.open(height=520)

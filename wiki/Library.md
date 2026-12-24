@@ -194,8 +194,7 @@ These choices apply in the Library and in Downloads alike.
 Hidden items stay out of view everywhere (Library, Downloads, counts and tags) until you unlock them.
 
 - **Setting your PIN:** the first time you hide something, Hoard asks for a PIN, then shows **6 recovery
-  words, once**. Write them down: they're how you reset a forgotten PIN without losing anything. **Not now** leaves them
-  for later (6.0): **New recovery phrase**, in Hidden, makes new ones whenever you're ready.
+  words, once**. Write them down: they're how you reset a forgotten PIN without losing anything.
 - **Unlocking** applies to the window or browser you unlock it in, and lasts 15 minutes after you last use it: a
   click, a key or a scroll in Hoard's page (a page left open on its own doesn't count). Then Hidden locks itself and
   the page says so. **Lock now** locks it straight away, and restarting Hoard locks everything.
