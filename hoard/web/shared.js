@@ -5504,10 +5504,11 @@ async function loadSets() {
 const phModel = (name, by) => ({ h: hue(by || name), t: initials(name) });
 // A tile's letters, as markup (Projects' report tiles, and a set's picture that isn't there any more).
 const setPlaceholder = (name, by) => { const p = phModel(name, by); return `<span class="ph" style="--h:${p.h}" translate="no"><b>${esc(p.t)}</b></span>`; };
-function setArtModel(s) {   // the picture you chose for it, else up to four of its products' pictures (ui/SetArt.svelte)
-  if (s.cover) return { src: keyed(s.cover) };
+function setArtModel(s) {   // the picture you chose for it, else up to four of its products' pictures (ui/SetArt.svelte),
+  const ph = phModel(s.name);  // with its letters, which show while they load (and are its picture without one)
+  if (s.cover) return { src: keyed(s.cover), ph };
   const pics = s.items.filter(i => i.pic).slice(0, 4);
-  return pics.length ? { pics: pics.map(i => keyed(i.pic)) } : { ph: phModel(s.name) };
+  return pics.length ? { pics: pics.map(i => keyed(i.pic)), ph } : { ph };
 }
 // Wishlists (issue #158): sets of the kind "wishlist", most read from a store's own list, each product with its price
 const isWish = s => s.kind === "wishlist";
@@ -6018,7 +6019,7 @@ function setItemModel(s, i) {
     : i.owned && i.lib ? `/#store=Sets&set=${encodeURIComponent(s.id)}&open=${encodeURIComponent(i.lib)}` : buy;
   const tags = setTags({ store_tags: i.tags }), price = !i.owned && !i.local ? priceModel(i) : null;
   return { cls: `slot ext${buy ? " wanted" : ""}${i.placeholder ? " planned" : ""}${i.adult ? " adult" : ""}`,
-    art: i.pic ? { src: keyed(i.pic) } : { ph: phModel(i.name, i.creator) }, notch: i.placeholder ? null : notchModel(i.store || "local", []),
+    art: { ...(i.pic ? { src: keyed(i.pic) } : {}), ph: phModel(i.name, i.creator) },   // (its letters while it loads) notch: i.placeholder ? null : notchModel(i.store || "local", []),
     adult: !!i.adult, name: i.name, by: i.creator ? tr("by {0}", i.creator) + " · " : "", store, tags: tags && tags.length ? tags : null,
     href: !href ? "" : href === buy ? safeUrl(buy) : safeUrl(new URL(href, location.href).href), buy: !!buy && href === buy,
     placeholder: i.placeholder ? { key: i.key, options: s.items.filter(x => !x.placeholder).map(x => ({ key: x.key, name: x.name })) } : null,
@@ -6048,9 +6049,20 @@ function drawSets() {
     rest = s ? setMoreModel(s) : null;
   }
   const headNow = JSON.stringify(head), restNow = JSON.stringify(rest);
+  // a splash while they're read and their pictures in view come in (ui/SetsSplash.svelte): put up when Sets and
+  // Wishlists opens, or another set does, and told once what opened there is drawn
+  const at = on ? state.set || "*" : "";
+  HoardUI.sets.opening($("#setSplash"), at, at && { title: setsSplashTitle(), host: view, watch: [view, $("#grid"), more] }, tr);
   if (headNow !== setViewShown) { HoardUI.sets.view(view, head && head[0], head && head[1], tr); setViewShown = headNow; wishToolsNow(); }
   if (restNow !== setMoreShown) { HoardUI.sets.more(more, rest, tr); setMoreShown = restNow; }
+  if (at && head && head[0] !== "reading") HoardUI.sets.ready(at);
   showSpots();   // (what's new on a set's page, after an update: issue #244)
+}
+// What Sets and Wishlists' splash says: the set or wishlist opening, by its name once it's known, or the sets.
+function setsSplashTitle() {
+  const s = state.set && SETS ? SETS.sets.find(x => x.id === state.set) : null;
+  if (s) return tr("Opening {0}", s.name);
+  return featureOn("wishlists") ? tr("Opening your sets and wishlists") : tr("Opening your sets");
 }
 // How many sets you have, in words.
 // Sets and Wishlists' heading: what's there, as its tab counts it (wishlists too, when there are any: the tab said 2

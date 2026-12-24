@@ -15,6 +15,7 @@ import tempfile
 import threading
 import time
 import unittest
+from unittest import mock
 from tests.isolation import IsolatedTestCase
 from tests.installed import needs, require
 from hoard import storage
@@ -1239,6 +1240,79 @@ class SigningOut(IsolatedTestCase):
         self.assertEqual(lib.data["items"], [])
         self.assertIn("Removed 1 items", lib.data["stores"]["gumroad"]["error"])
         self.assertIn("downloaded files are still on disk", lib.data["stores"]["gumroad"]["error"])
+        self.assertNotIn("backup", lib.data["stores"]["gumroad"]["error"], "none was made: none is named")
+
+    def test_a_store_signed_out_of_names_the_backup_made_before(self):
+        """6.0 beta 4: a tester signed out of Payhip to change browsers, and its list of 540 went. The row says where
+        a backup from just before has them."""
+        tmp = Path(tempfile.mkdtemp())
+        lib = library.Library(tmp / "library.json")
+        lib.data["items"] = [library.item("payhip", "x", name="Hoodie")]
+        lib.data["stores"] = {"payhip": {"count": 1}}
+        job = jobs.Jobs(config.load_config(), lib)
+
+        class NoBrowser:
+            def __enter__(self): return None
+            def __exit__(self, *a): return False
+        with mock.patch.object(jobs, "sign_out", lambda p, cfg, store: "Payhip: deleted the saved sign-in."), \
+                mock.patch.object(jobs, "_playwright", lambda: NoBrowser):
+            job._logout(["payhip"], backup={"name": "Hoard backup 2026-12-23 2015 (before signing out).json", "hidden": 0})
+        error = lib.data["stores"]["payhip"]["error"]
+        self.assertIn("Removed 1 items", error)
+        # (sign in first: a list read from a store whose sign-in is gone is removed when Hoard starts)
+        self.assertIn("A backup from just before has them: sign in to Payhip again, then Settings, Backup, Restore a "
+                      "backup (Hoard backup 2026-12-23 2015 (before signing out).json).", error)
+        lib.data["items"] = [library.item("payhip", "y", name="Scarf")]
+        with mock.patch.object(jobs, "sign_out", lambda p, cfg, store: "Payhip: deleted the saved sign-in."), \
+                mock.patch.object(jobs, "_playwright", lambda: NoBrowser):
+            job._logout(["payhip"], backup={"name": "b.json", "hidden": 2})
+        self.assertIn("A backup from just before has them, but not the 2 hidden ones (your hidden library was "
+                      "locked): sign in to Payhip again", lib.data["stores"]["payhip"]["error"])
+
+    def test_sign_out_keeps_a_backup_first_when_it_takes_products_out(self):
+        """POST /api/logout: a backup of everything first when the store signed out of has products in the list (they
+        leave it), handed to the job, with how many hidden ones it leaves out while the hidden library is locked; none
+        for a store with none, for one Hoard no longer reads (its products stay), or for every store at once (how
+        you take everything off this computer: a backup in Documents would keep it there)."""
+        from hoard import backup
+        kept_in = Path(tempfile.mkdtemp())   # (not the Documents folder of whoever runs the tests)
+        self.addCleanup(shutil.rmtree, kept_in, True)
+        patch = mock.patch.object(backup, "backups_dir", lambda: kept_in)
+        patch.start()
+        self.addCleanup(patch.stop)
+        srv = server.AppServer(("127.0.0.1", 0), {**config.load_config(), "root": tempfile.mkdtemp(), "setup_done": True},
+                               lan=False)
+        with srv.lib.lock:   # (in memory only)
+            srv.lib.data["items"] = [library.item("payhip", "1", name="Hoodie"), library.item("payhip", "2", name="Scarf"),
+                                     library.item("jinxxy", "3", name="Paw Suit")]
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        self.addCleanup(srv.server_close)
+        self.addCleanup(srv.shutdown)
+
+        def sign_out(store):
+            """POST /api/logout for store, the job itself not run: what it was started with."""
+            with mock.patch.object(srv.jobs, "start", return_value="started") as start:
+                c = http.client.HTTPConnection("127.0.0.1", srv.server_port, timeout=20)
+                c.request("POST", "/api/logout", json.dumps({"stores": [store]}),
+                          {ACCESS_HEADER: srv.key, "Content-Type": "application/json"})
+                self.assertEqual(c.getresponse().status, 202)
+                c.close()
+            return start.call_args
+        from hoard import marks
+        from hoard.tags import tag_key
+        hidden = frozenset({tag_key("payhip", "Scarf", "2")})
+        with mock.patch.object(marks.MarkStore, "keys", lambda self, kind: hidden if kind == "hidden" else frozenset()):
+            made = sign_out("payhip")
+        self.assertEqual(made.args[:2], ("logout", ["payhip"]))
+        self.assertEqual(made.kwargs["backup"]["hidden"], 1, "locked: the hidden one isn't in it, and the row says so")
+        name = made.kwargs["backup"]["name"]
+        self.assertRegex(name, r"^Hoard backup .+ \(before signing out\)\.json$")
+        kept = backup.read((backup.backups_dir() / name).read_bytes())
+        self.assertEqual(sorted(i["name"] for i in kept["library"]["items"]), ["Hoodie", "Paw Suit", "Scarf"])
+        self.assertIsNone(sign_out("booth").kwargs["backup"], "nothing from Booth: no backup")
+        self.assertIsNone(sign_out("jinxxy").kwargs["backup"], "Jinxxy's products stay: no backup")
+        self.assertIsNone(sign_out("all").kwargs["backup"], "every store: nothing of yours left behind in Documents")
+        self.assertEqual(sum(1 for _ in backup.backups_dir().glob("*(before signing out)*.json")), 1)
 
 
 class JinxxyBanners(IsolatedTestCase):
@@ -1821,6 +1895,81 @@ class PayhipBotCheck(IsolatedTestCase):
         self.assertNotIn("Sign in", jobs.blocked_message("gumroad", "Gumroad", browser.Blocked("x", check=False)))
         self.assertEqual(health.classify(TargetClosedError("closed")), "closed", "a closed window isn't the page's layout")
 
+
+    BLOCKED = ("<!DOCTYPE html><html><head><title>Attention Required! | Cloudflare</title></head><body>"
+               "<div id='cf-wrapper'><div id='cf-error-details' class='cf-error-details-wrapper'>"
+               "<h1 data-translate='block_headline'>Sorry, you have been blocked</h1>"
+               "<h2 class='cf-subheadline'><span data-translate='unable_to_access'>You are unable to access</span> "
+               "payhip.com</h2><p>This website is using a security service to protect itself from online attacks. The "
+               "action you just performed triggered the security solution.</p><div class='cf-error-footer'><p>Cloudflare "
+               "Ray ID: <strong class='font-semibold'>8f1a2b3c4d5e6f70</strong></p></div></div></div></body></html>")
+    SIGNATURE = ("<!DOCTYPE html><html><head><title>Access denied | payhip.com used Cloudflare to restrict access</title>"
+                 "</head><body><div id='cf-wrapper'><div id='cf-error-details'><h1><span class='cf-error-type'>Error"
+                 "</span> <span class='cf-error-code'>1010</span></h1><h2>Access denied</h2><p>The owner of this website "
+                 "(payhip.com) has banned your access based on your browser's signature.</p><p>Cloudflare Ray ID: "
+                 "<strong>8f1a2b3c4d5e6f71</strong></p></div></div></body></html>")
+    CHALLENGE = ("<!DOCTYPE html><html><head><title>Just a moment...</title></head><body><div id='cf-wrapper'>"
+                 "<div id='challenge-stage'></div><iframe src='https://challenges.cloudflare.com/cdn-cgi/challenge-"
+                 "platform/x'></iframe></div></body></html>")
+
+    def test_blocked_outright_is_no_check_to_wait_for(self):
+        """Beta 4: Payhip showed Cloudflare's "Sorry, you have been blocked" in Hoard's window. Hoard took it for a check
+        (its title, and #cf-wrapper), waited three minutes for one that wasn't there, and once the tester closed the
+        window said to pass the check. A block page is now said to be one at once, with Cloudflare's error number and
+        Ray ID, and a real check is still waited for."""
+        from tests.installed import require
+        require(self, "playwright")
+        from playwright.sync_api import sync_playwright
+        from hoard import browser, jobs
+        from hoard.stores import health
+        with sync_playwright() as pw:
+            try:
+                chromium = pw.chromium.launch()
+            except Exception as e:   # (Playwright without its browser)
+                self.skipTest(f"no Chromium: {e}")
+            page = chromium.new_page()
+            served = {}
+            page.route("https://payhip.com/**", lambda route: route.fulfill(status=403, content_type="text/html",
+                                                                              body=served["html"]))
+            served["html"] = self.BLOCKED
+            started = time.monotonic()
+            with self.assertRaises(browser.StoreBlocked) as said:
+                browser.goto_past_check(page, "https://payhip.com/Shop/b-account", 180)
+            self.assertLess(time.monotonic() - started, 20, "no waiting for a check that isn't there")
+            self.assertEqual((said.exception.code, said.exception.ray, said.exception.check), ("", "8f1a2b3c4d5e6f70", False))
+            self.assertFalse(browser.still_checking(page))
+            self.assertEqual(health.classify(said.exception), "blocked")
+            message = jobs.blocked_message("payhip", "Payhip", said.exception)
+            self.assertIn("Payhip's website blocked Hoard's browser (Cloudflare, Ray ID 8f1a2b3c4d5e6f70). There's no "
+                          "check to pass", message)
+            self.assertIn("choose Import pages here", message)
+            for wrong in ("pass the check", "Choose Sign in"):
+                self.assertNotIn(wrong, message)
+            self.assertIn("Import saved pages in Wishlists", jobs.blocked_message("payhip", "Payhip", said.exception, wishlists=True))
+
+            served["html"] = self.SIGNATURE   # (a ban on the browser's signature: its error number too)
+            with self.assertRaises(browser.StoreBlocked) as said:
+                browser.goto(page, "https://payhip.com/Shop/b-account")
+            self.assertEqual((said.exception.code, said.exception.ray), ("1010", "8f1a2b3c4d5e6f71"))
+            self.assertIn("(Cloudflare error 1010, Ray ID 8f1a2b3c4d5e6f71)", jobs.blocked_message("payhip", "Payhip", said.exception))
+
+            # a check that ends on the block page (Cloudflare reloads it to that): not let in, rather than read as
+            # the shop's page (it came out empty, and that shop's products left the list)
+            served["html"] = self.CHALLENGE.replace("</body>", "<script>setTimeout(() => location.reload(), 1200)</script></body>")
+            page.route("https://payhip.com/**", lambda route: route.fulfill(status=403, content_type="text/html", body=served["html"]))
+            page.once("load", lambda: served.update(html=self.BLOCKED))
+            started = time.monotonic()
+            with self.assertRaises(browser.StoreBlocked):
+                browser.goto_past_check(page, "https://payhip.com/Shop/b-account", 60)
+            self.assertLess(time.monotonic() - started, 20)
+
+            served["html"] = self.CHALLENGE   # a check you can pass: still one, and waited for
+            with self.assertRaises(browser.Blocked) as said:
+                browser.goto(page, "https://payhip.com/Shop/b-account")
+            self.assertNotIsInstance(said.exception, browser.StoreBlocked)
+            self.assertTrue(said.exception.check)
+            self.assertTrue(browser.still_checking(page))
+            chromium.close()
 
     def test_a_check_or_only_refused(self):
         """A store's answer of HTTP 503 or 429 with no check on its page is the store refusing for now (busy, or down),

@@ -3434,6 +3434,53 @@ class WindowsTabsAndTasks(IsolatedTestCase):
             self.assertGreater(page.locator("#stores").bounding_box()["width"], 800, "the panel uses the room it has")
             page.close()
 
+    def test_sign_out_asks_first_and_says_what_goes(self):
+        """6.0 beta 4: a tester signed out of Payhip to read it with another browser, and its list of 540 went without
+        a word. Sign out on a store's row asks first: how many products leave the list, that a backup from just before
+        is kept, and that Sign in again alone changes the browser. Cancel leaves everything as it was."""
+        from unittest import mock
+        from hoard import backup
+        kept_in = Path(tempfile.mkdtemp())   # (not the Documents folder of whoever runs the tests)
+        self.addCleanup(shutil.rmtree, kept_in, True)
+        with mock.patch.object(server, "signed_in", lambda cfg, s: s == "booth"), \
+                mock.patch.object(backup, "backups_dir", lambda: kept_in), \
+                mock.patch.object(self.srv.jobs, "start", return_value="started") as start:
+            page = self.open()
+            menu(page, "#storesBtn")
+            page.locator("#storeRows [data-logout='booth']").click()
+            dialog = page.locator("#askDialog")
+            dialog.wait_for()
+            text = " ".join(dialog.inner_text().split())
+            self.assertIn("Sign out of Booth?", text)
+            self.assertIn("2 products leave your library list.", text)
+            self.assertIn("Hoard keeps a backup from just before", text)
+            self.assertIn("To read Booth with another browser, choose Sign in again instead", text)
+            dialog.get_by_role("button", name="Cancel").click()
+            dialog.wait_for(state="hidden")
+            page.wait_for_timeout(300)
+            start.assert_not_called()
+            page.locator("#storeRows [data-logout='booth']").click()
+            dialog.wait_for()
+            dialog.get_by_role("button", name="Sign out").click()
+            for _ in range(100):
+                if start.called:
+                    break
+                time.sleep(0.05)
+            self.assertEqual(start.call_args.args[:2], ("logout", ["booth"]))
+            self.assertRegex(start.call_args.kwargs["backup"]["name"], r"\(before signing out\)\.json$")
+            self.assertTrue((kept_in / start.call_args.kwargs["backup"]["name"]).is_file())
+            if not page.locator("#signOutAll").is_visible():   # (Stores, if signing out closed it)
+                menu(page, "#storesBtn")
+            page.locator("#signOutAll").click()
+            dialog.wait_for()
+            text = " ".join(dialog.inner_text().split())
+            self.assertNotIn("Your library list stays", text, "it doesn't: every store's products leave it")
+            self.assertIn("3 products leave your library list.", text)
+            self.assertNotIn("backup", text, "none for every store: it's how you take everything off this computer")
+            dialog.get_by_role("button", name="Cancel").click()
+            self.assertEqual(self.errors, [])
+            page.close()
+
     def test_stores_from_the_menu_on_downloads(self):
         """The first-time tester: Menu > Stores did nothing on the Downloads page (its button answered in the Library
         only). It opens Stores there too, with each store's row."""

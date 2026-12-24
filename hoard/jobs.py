@@ -12,7 +12,7 @@ import time
 import traceback
 from pathlib import Path
 
-from .browser import (Blocked, CheckWindowClosed, LEGACY_PROFILE, PageLoadError, ProfileBusy, SigninsUnprotected, SignInWindow, _playwright, _remove_tree,
+from .browser import (Blocked, CheckWindowClosed, StoreBlocked, LEGACY_PROFILE, PageLoadError, ProfileBusy, SigninsUnprotected, SignInWindow, _playwright, _remove_tree,
                       browser_name, browser_page, check_saved_signin, chosen_channel, for_signin, launch, made_with_another,
                       note_signin_browser, sign_out, signin_browser, signins_root, start_afresh, use_channel)
 from .safety import store_link
@@ -264,6 +264,16 @@ def blocked_message(store: str, label: str, error: Exception, wishlists: bool = 
     importing = (" Or import your library: open it in your usual browser, scroll to the bottom, press Ctrl+S and save "
                  "it as \"Webpage, Single File\" (each page of it, and for Payhip each shop's), then choose Import pages "
                  "here.") if store in IMPORTABLE and not wishlists else ""
+    if isinstance(error, StoreBlocked):   # Cloudflare's "Sorry, you have been blocked": nothing to pass, nor to wait for
+        said = ", ".join(x for x in (f"Cloudflare error {error.code}" if error.code else "Cloudflare",
+                                     f"Ray ID {error.ray}" if error.ray else "") if x)
+        if error.code == "1015":   # (too many requests: for a while)
+            return f"{label} is limiting how often its website is read ({said}). Try again in an hour or so." + importing
+        own = (" or save your wishlist pages from your own browser and choose Import saved pages in Wishlists."
+               if wishlists else "")
+        return (f"{label}'s website blocked Hoard's browser ({said}). There's no check to pass: the block is set on "
+                f"{label}'s side, and Hoard won't try to get round it." + (own or importing or
+                f" Open {label} in your usual browser instead."))
     if not getattr(error, "check", True):   # (refused for now, with no check to pass: busy, or down)
         return f"{label} refused Hoard's browser for now ({why}). Try again later." + importing
     first = (f"{label}'s check didn't let Hoard's browser in ({why}). Choose Sign in on its row in Stores: pass the "
@@ -584,14 +594,16 @@ class Jobs:
               scheduled: bool = False, keys: list[str] | None = None, queue: bool = True,
               items: list[str] | None = None, local: dict | None = None, move: dict | None = None,
               files: dict | None = None, chosen: dict | None = None, project: dict | None = None,
-              then_refresh: bool = True) -> str | None:
+              then_refresh: bool = True, backup: dict | None = None) -> str | None:
         """Start a job in the background, or when one is running, queue it to start after (and after anything
         already waiting). Returns "started", "queued", or None: not started, because something is running and
         queue is False, the same job is already waiting, or the queue is full. items: the library items (by key) a
         download is for, when it's for chosen ones, so it can go straight to them. files: what a rescan, a take-out
         of Local or a deletion of downloaded files is for, when it waits its turn. chosen: of a download, the files
         chosen of each product ({tag_key: [file names]}) when you left some out. then_refresh: a sign-in reads the
-        store once its window is closed (the setup assistant's don't: Finish reads every store, issue #373). A store
+        store once its window is closed (the setup assistant's don't: Finish reads every store, issue #373). backup: of
+        a sign-out, the backup made just before it ({"name", "hidden"}: api/stores.py), which the store's row then
+        points to. A store
         Hoard no longer reaches (stores/policy.py) is left out of an online task; one that was for it alone isn't
         started (None)."""
         if task in ONLINE_TASKS and stores and not policy.online_stores(stores):
@@ -601,7 +613,8 @@ class Jobs:
                 "scheduled": scheduled, "keys": list(keys) if keys else None, "items": list(items) if items else None,
                 "local": dict(local) if local else None, "move": dict(move) if move else None,
                 "files": dict(files) if files else None, "chosen": dict(chosen) if chosen else None,
-                "project": dict(project) if project else None, "then_refresh": bool(then_refresh)}
+                "project": dict(project) if project else None, "then_refresh": bool(then_refresh),
+                "backup": dict(backup) if isinstance(backup, dict) else None}
         # a small task beside what the main lane runs, when it doesn't get in its way (issue #403); one that does
         # waits its turn here, as every task did before
         if self.side is not None and task in SIDE_TASKS and not clash(claims(spec), self.running_claims()):
@@ -767,7 +780,7 @@ class Jobs:
         elif task == "login":
             target = lambda s: self._login_then_refresh(s, refresh=spec.get("then_refresh", True))  # noqa: E731
         elif task == "logout":
-            target = self._logout
+            target = lambda s: self._logout(s, backup=spec.get("backup"))  # noqa: E731
         elif task == "wishlists":
             target = self._wishlists
         elif task == "quick-refresh":
@@ -1637,8 +1650,10 @@ class Jobs:
             said.append(f"{plural(failed, 'file')} couldn't be downloaded (see the log)")
         return ". ".join(said) + "."
 
-    def _logout(self, stores: list[str]) -> None:
-        """Sign out of one store, or of every store, and mark the affected stores as signed out."""
+    def _logout(self, stores: list[str], backup: dict | None = None) -> None:
+        """Sign out of one store, or of every store, and mark the affected stores as signed out. backup: the backup
+        made just before ({"name": its file's name, "hidden": the hidden products it leaves out, the hidden library
+        being locked}), which the store's row points to for its products."""
         chosen = list(STORES) if stores[0] == "all" else [stores[0]]
         with _playwright()() as p:
             for store in chosen:
@@ -1651,8 +1666,14 @@ class Jobs:
                 # Downloaded files stay where they are.
                 forgot = self.lib.clear_store(store, "Signed out. " + done.split(": ", 1)[-1])
                 if forgot:
+                    kept = ""
+                    if backup and backup.get("name"):   # (sign in first: a list read from a store whose sign-in is
+                        hidden = backup.get("hidden") or 0   # gone is removed when Hoard starts, forget_deleted_signins)
+                        kept = (" A backup from just before has them"
+                                + (f", but not the {hidden} hidden ones (your hidden library was locked)" if hidden else "")
+                                + f": sign in to {label} again, then Settings, Backup, Restore a backup ({backup['name']}).")
                     self.lib.set_error(store, f"Signed out. {done.split(': ', 1)[-1]} Removed {forgot} items from the "
-                                              "library; your downloaded files are still on disk.")
+                                              f"library; your downloaded files are still on disk.{kept}")
         if stores[0] == "all":
             root = signins_root(self.cfg)
             for extra in (root.parent / (root.name + ".old"), LEGACY_PROFILE):
@@ -1711,8 +1732,9 @@ class Jobs:
                 self._set(task="quick-refresh" if quick else "refresh", store=store, message=f"Reading {label}")
                 kept = None if store in NO_BROWSER else made_with_another(self.cfg, store)
                 if kept and for_signin(self.cfg, store) is not self.cfg:   # (still installed: read with it)
-                    print(f"Reading {label} with {kept}, which its sign-in was made with: sign in to {label} again to "
-                          f"use {browser_name(use_channel(self.cfg), self.cfg)} for it.", flush=True)
+                    print(f"Reading {label} with {kept}, which its sign-in was made with: choose Sign in again on "
+                          f"{label}'s row in Stores to use {browser_name(use_channel(self.cfg), self.cfg)} for it (no "
+                          "need to sign out first, which takes its products out of your library list).", flush=True)
                 try:
                     # each store has its own sign-in; Payhip checks for automated browsers, so it gets a visible
                     # window you can complete its check in. itch.io is read through its API: no browser at all.

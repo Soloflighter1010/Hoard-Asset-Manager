@@ -205,11 +205,17 @@
   const hue = s => { let h = 7; for (const c of s) h = (h * 31 + c.codePointAt(0)) % 360; return h; };
   // Up to two initials of a name, for a product with no picture.
   const initials = s => (s.match(/[\p{L}\p{N}]+/gu) || ["?"]).slice(0, 2).map(w => [...w][0]).join("").toUpperCase();
-  // A product's letters and colour, for when it has no picture.
-  const lettered = i => el("span", { class: "ph", style: `--h:${hue(i.creator || i.name)}`, "aria-hidden": "true" }, el("b", {}, initials(i.name)));
-  // A picture, replaced by what instead() makes (or nothing) when it doesn't load.
+  // A product's letters and colour, for when it has no picture, or (under) under its picture while that loads.
+  const lettered = (i, under) => el("span", { class: under ? "ph under" : "ph", style: `--h:${hue(i.creator || i.name)}`, "aria-hidden": "true" },
+                                    el("b", {}, initials(i.name)));
+  // A picture, replaced by what instead() makes (or nothing) when it doesn't load. Until it has loaded and been
+  // decoded whole, it's hidden ("coming": a slow connection never shows half a picture), with a small throbber over
+  // what's under it (a tile's letters), and then it fades in.
   function picture(src, alt, cls, instead) {
-    const img = el("img", { src, alt, loading: "lazy", decoding: "async", referrerpolicy: "no-referrer", class: cls });
+    const img = el("img", { src, alt, loading: "lazy", decoding: "async", referrerpolicy: "no-referrer", class: cls + " coming" });
+    // It has loaded whole: shown, fading in over what's under it.
+    const shown = () => img.classList.remove("coming");
+    img.addEventListener("load", () => { (img.decode ? img.decode() : Promise.resolve()).then(shown, shown); }, { once: true });
     img.addEventListener("error", () => img.replaceWith(instead ? instead() : el("span", { class: cls + " none", "aria-hidden": "true" })), { once: true });
     return img;
   }
@@ -278,7 +284,7 @@
     for (const i of set.items) {
       const store = STORES[i.store];
       grid.append(el("li", { class: "sv-item" },
-        el("span", { class: "art" }, i.picture ? picture(i.picture, "", "pic", () => lettered(i)) : lettered(i),
+        el("span", { class: "art" }, ...(i.picture ? [lettered(i, true), picture(i.picture, "", "pic", () => "")] : [lettered(i)]),
            el("i", { class: `notch ${i.store}`, "aria-hidden": "true" }), i.adult ? el("span", { class: "adult-mark", title: "For adults (18+)" }, "18+") : ""),
         el("span", { class: "sv-text" }, el("b", {}, i.name),
           el("span", { class: "sv-by" }, (i.creator ? "by " + i.creator + " · " : ""), el("span", { class: `dot ${i.store}`, "aria-hidden": "true" }), store),

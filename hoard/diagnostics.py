@@ -387,7 +387,9 @@ class _ReportSanitizer:
         clean = str(value or "").strip()
         if len(clean) < 3 or len(clean) > 240 or len(self._known) >= MAX_ANON_TERMS:
             return
-        if clean.casefold() in {"unknown creator", "unknown", "asset", "product", "untitled"}:
+        # Hoard's own words, not yours: "You" is Local's creator when a product names none (hoard/local.py), and hiding it
+        # hid every "you" in the report's own lines
+        if clean.casefold() in {"unknown creator", "unknown", "asset", "product", "untitled", "you"}:
             return
         key = clean.casefold()
         mapping = {"CREATOR": self.creators, "FILE": self.files}.get(label, self.assets)
