@@ -188,7 +188,7 @@ def _pictures_from_downloads(store: str, items: list[dict], folders: list[Path])
     import hashlib
     from .downloader import STORE_DIRS, read_manifests
     from .downloads import _thumbnail
-    from .library import IMAGE_TYPES, picture_type
+    from .library import IMAGE_TYPES, picture_type, saved_picture_file
     from .paths import THUMB_DIR
     from .safety import UnsafePath, open_under, safe_join, write_file_safely
     found = {}   # library id, or "name:" + its name and creator, folded -> (folder, the picture's path in it)
@@ -214,7 +214,7 @@ def _pictures_from_downloads(store: str, items: list[dict], folders: list[Path])
         if not url or not got:
             continue
         h = hashlib.sha1(url.encode(), usedforsecurity=False).hexdigest()
-        if any(THUMB_DIR.glob(h + ".*")):
+        if saved_picture_file(h):
             continue
         try:
             with open_under(got[0], got[1]) as fh:

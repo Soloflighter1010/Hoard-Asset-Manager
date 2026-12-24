@@ -62,6 +62,27 @@ class Kept(IsolatedTestCase):
         self.assertEqual(self.net.asked, [], "kept on disk: not asked for again")
         self.assertEqual(library.fetch_picture(PIC(1), "https://booth.pm/"), (PNG, "image/png"), "shown offline")
 
+    def test_kept_ones_found_by_name_and_not_read_again(self):
+        """A picture kept already is found by its own name (never by listing the pictures folder, thousands of files
+        for a big library) and isn't read again each run: cache_pictures only looks for it."""
+        sets.cache_pictures()
+        with mock.patch.object(Path, "glob", side_effect=AssertionError("listed the pictures folder")), \
+                mock.patch.object(Path, "read_bytes", side_effect=AssertionError("read a kept picture")):
+            self.assertEqual(sets.cache_pictures(), {"pictures": 2, "saved": 2})
+        with mock.patch.object(Path, "glob", side_effect=AssertionError("listed the pictures folder")):
+            self.assertEqual(library.fetch_picture(PIC(1), "https://booth.pm/"), (PNG, "image/png"))
+        self.assertTrue(library.picture_saved(PIC(2)))
+        self.assertFalse(library.picture_saved(PIC(9)))
+
+    def test_one_left_by_an_older_version_is_fetched_again(self):
+        import hashlib
+        library.THUMB_DIR.mkdir(parents=True, exist_ok=True)
+        old = library.THUMB_DIR / (hashlib.sha1(PIC(1).encode()).hexdigest() + ".svg")
+        old.write_text("<svg/>")
+        self.assertFalse(library.picture_saved(PIC(1)), "an SVG isn't a picture Hoard shows")
+        self.assertEqual(library.fetch_picture(PIC(1), "https://booth.pm/"), (PNG, "image/png"))
+        self.assertFalse(old.exists(), "the old one is deleted as the picture is fetched")
+
     def test_one_that_cant_be_had_is_tried_next_time(self):
         self.net.up = False
         self.assertEqual(sets.cache_pictures([self.fox]), {"pictures": 2, "saved": 0})

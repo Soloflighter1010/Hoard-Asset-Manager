@@ -639,25 +639,40 @@ def fetch_picture(url: str, referer: str, hosts: tuple[str, ...] | None = None) 
                 _FETCHING.pop(h, None)
 
 
+def saved_picture_file(h: str) -> tuple[Path, str] | None:
+    """Where a picture is saved on disk (h: its address's hash), as fetch_picture saved it, and its type; or None. Each
+    of the few names it can have is looked for by itself: listing the pictures folder for it (a glob) read every file's
+    name each time, thousands of them for a big library, for every picture a page showed."""
+    for ctype, ext in IMAGE_TYPES.items():
+        p = THUMB_DIR / f"{h}.{ext}"
+        if p.is_file():
+            return p, ctype
+    return None
+
+
+def picture_saved(url: str) -> bool:
+    """Is this picture saved on disk already (fetch_picture won't ask its host again)? Reads none of it."""
+    return saved_picture_file(hashlib.sha1(url.encode(), usedforsecurity=False).hexdigest()) is not None
+
+
 def _saved_picture(h: str) -> tuple[bytes, str] | None:
     """A picture saved on disk (h: its address's hash), as fetch_picture saved it: (its bytes, its type), or None."""
-    for p in THUMB_DIR.glob(h + ".*"):
-        ctype = next((t for t, e in IMAGE_TYPES.items() if e == p.suffix.lstrip(".")), None)
-        if ctype:
-            try:
-                return p.read_bytes(), ctype
-            except OSError:
-                return None
+    found = saved_picture_file(h)
+    if found:
+        try:
+            return found[0].read_bytes(), found[1]
+        except OSError:
+            return None
     return None
 
 
 def _fetch_picture(url: str, referer: str, hosts, h: str) -> tuple[bytes, str] | None:
     """fetch_picture's work, with the picture's lock held: from disk if it's saved there (h: its address's hash), else
     from its host, then saved."""
-    for p in THUMB_DIR.glob(h + ".*"):
-        ctype = next((t for t, e in IMAGE_TYPES.items() if e == p.suffix.lstrip(".")), None)
-        if ctype:
-            return p.read_bytes(), ctype
+    found = saved_picture_file(h)
+    if found:
+        return found[0].read_bytes(), found[1]
+    for p in THUMB_DIR.glob(h + ".*"):   # (only for one not saved yet: about to be fetched, so this is rare)
         p.unlink(missing_ok=True)  # e.g. an SVG saved by an older version
     got = fetch_public(url, {"Referer": referer, "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
                              "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36"}, 15 * 1024 * 1024, hosts=hosts)
