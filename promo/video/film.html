@@ -6,7 +6,11 @@
 <!-- Hoard's videos, drawn here frame by frame: promo/build.py opens this page, calls setup() with a film from
      promo/films/, a language and a shape, then seek(t) for every frame and takes a picture of it. Everything on screen
      is Hoard's own screenshots (scripts/screenshots.py) and shapes drawn in HTML and SVG: nothing generated.
-     Two looks: "promo" (dark, moving with the music) and "help" (light and calm: a screen, a pointer, the steps). -->
+     Two looks: "promo" (dark, moving with the music) and "help" (light and calm: a screen, a pointer, the steps).
+     In both, Hoard's mascot shows what Hoard is doing ("mascot" in a scene: mascot.js here, and Hoard's own). -->
+<link rel="stylesheet" href="../../hoard/web/mascot.css">
+<script src="../../hoard/web/mascot.js"></script>
+<script src="mascot.js"></script>
 <style>
 @font-face { font-family: "Dela Gothic One"; src: url(../../hoard/web/fonts/DelaGothicOne-Regular.woff2) format("woff2"); }
 @font-face { font-family: "Zen Maru Gothic"; font-weight: 500; src: url(../../hoard/web/fonts/ZenMaruGothic-Medium.woff2) format("woff2"); }
@@ -291,6 +295,37 @@ function screenDraw(s, t, o) {   // o: { tout, move }
   }
 }
 
+// ---------------- the mascot: what a scene has it do ("mascot": [[beat, "what"], ...]), standing on a screen's edge
+const doing = s => (s.mascot || []).map(([beat, name]) => {
+  if (!mascotDoes(name)) window.warnings.push(`the mascot doesn't "${name}"`);
+  return [beat * BEAT, name];
+});
+const crosses = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+// It stands on the top edge of a screen (box: [left, top, width]), behind it, so it climbs up from there: at the end
+// nearest the words, or as near as is clear of the scene's lenses and of Hoard's logo in the corner.
+function perch(s, root, box, inFrontOf) {
+  if (!s.mascot) return;
+  const size = PORTRAIT ? 194 : 172, m = s.m = mascotMake(size, HELP);
+  s.plan = doing(s);
+  const y = box[1] + 3 - m.tall * MASCOT_FEET, first = box[0] + 50, last = box[0] + box[2] - 50 - size;
+  const taken = (s.focusR || []).filter(q => q.lens).map(q => { const l = lensPlace(s, q.lr, q.lpad); return { x: l.x - 12, y: l.y - 12, w: l.lw + 24, h: l.lh + 24 }; });
+  taken.push(PORTRAIT ? { x: 60, y: 90, w: 260, h: 90 } : { x: 120, y: 40, w: 230, h: 80 });   // (the logo)
+  const spots = []; for (let x = first; x <= last; x += 20) spots.push(x);
+  if (PORTRAIT || s.side === "right") spots.reverse();
+  const clear = spots.find(x => !taken.some(q => crosses({ x, y, w: size, h: m.tall }, q)));
+  if (clear == null) window.warnings.push(`${s.image || s.type}: no room for the mascot (${LANG})`);
+  m.style.left = (clear ?? spots[0]) + "px"; m.style.top = y + "px";
+  root.insertBefore(m, inFrontOf);
+}
+function perchDraw(s, t, shift, tin, tout) {   // up from behind the screen, doing what it does, and down again before the cut
+  if (!s.m) return;
+  const up = eBack(P(t, tin, tin + .5), 1.2), down = eIn3(P(t, tout - .35, tout)), on = up > 0 && down < 1;
+  s.m.style.display = on ? "block" : "none";
+  if (!on) return;
+  const hop = mascotPlay(s.m, s.plan, t);   // (once it shows: what isn't drawn has no moves to hold)
+  s.m.style.transform = `translate(${shift}px,${s.m.tall * (1 - up + down) - hop}px)`;
+}
+
 // ---------------- the promo's scenes
 const BUILD = {}, DRAW = {};
 const CHIP_ORDER = ["booth", "gumroad", "payhip", "itch", "projects", "gold"];   // the order they pop up in (the Heap's boxes)
@@ -341,6 +376,18 @@ BUILD.intro = (s, root) => {
     }
     return it;
   });
+  // the mascot: the gold box, once it has landed on top, comes to life where it is (the same box, at the same size)
+  if (s.mascot) {
+    s.gold = s.items[s.items.length - 1];
+    const g = F.heap.boxes[F.heap.boxes.length - 1], u = g.size * k / 60;   // (px to one of the mascot's units: its box is 60)
+    s.m = mascotMake(MASCOT_SIZE[0] * u);
+    s.m.style.cssText += `;left:${s.gold.slot[0] - s.m.wide / 2}px;top:${s.gold.slot[1] - s.m.tall * MASCOT_MIDDLE}px;transform-origin:50% ${MASCOT_MIDDLE * 100}%`;
+    s.up = 25 * u;   // how far up it stands: its feet on the two boxes under it, and its box clear of them
+    s.limbs = s.m.querySelectorAll(".hm-leg, .hm-arm"); s.face = s.m.querySelector(".hm-face"); s.spark = s.m.querySelector(".hm-spark").parentNode;
+    s.m.querySelector(".hm-shadow").style.display = "none";
+    s.plan = doing(s);
+    root.appendChild(s.m);
+  }
 };
 DRAW.intro = (s, t) => {
   if (!s.fit) {   // once it's laid out: the opening's lines a size that fits the frame's width (narrower in portrait)
@@ -403,6 +450,20 @@ DRAW.intro = (s, t) => {
   });
   const tTag = tTurn + 1.2 + last * .4 + .3 + 1.0;   // once your files have landed on top
   reveal(s.tag, t, tTag, d - .6, .07);
+  if (!s.m) return;
+  // it wakes: a face on the gold box, then a jump up onto its feet, and hello
+  const wake = tTag + .5, jump = P(t, wake + .3, wake + .72), on = t >= wake;
+  s.m.style.display = on ? "block" : "none";
+  if (t > wake - .25) s.gold.extra.style.opacity = (1 - P(t, wake - .25, wake)).toFixed(3);   // (its sparkle goes out where
+  if (!on) return;                                                                         // the logo has it, and lights on its lid)
+  s.spark.style.opacity = P(t, wake + .05, wake + .3).toFixed(3);
+  s.gold.chip.style.opacity = 0;
+  mascotPlay(s.m, s.plan, t);
+  s.face.style.opacity = P(t, wake, wake + .12).toFixed(3);
+  s.limbs.forEach(l => { l.style.opacity = P(jump, .02, .2).toFixed(3); });
+  const y = -s.up * eOut3(jump) - s.up * .8 * Math.sin(Math.PI * jump);
+  s.m.style.opacity = (1 - out).toFixed(3);
+  s.m.style.transform = `translateY(${y}px) rotate(${s.gold.rot * (1 - jump)}deg)`;
 };
 
 // A screen of Hoard's beside its words (under them, in portrait), whole: a lens shows what's meant up close.
@@ -422,12 +483,14 @@ BUILD.shot = (s, root) => {
   root.appendChild(s.cap);
   if (PORTRAIT) { s.cap.style.left = "60px"; s.cap.style.top = (s.box[1] + s.box[3] + 330) + "px"; }
   else s.cap.style.left = (right ? 120 : W - 120 - capW) + "px";
+  perch(s, root, s.box, s.win);
 };
 DRAW.shot = (s, t) => {
   const d = s.dur, pin = eOut3(P(t, .02, .9)), out = eIn3(P(t, d - .5, d - .05)), right = s.side !== "right";
   s.win.style.opacity = (P(t, 0, .4) * (1 - out)).toFixed(3);
   s.win.style.transform = PORTRAIT ? `translateY(${60 * (1 - pin) - 30 * out}px)` : `translateX(${(right ? 1 : -1) * (120 * (1 - pin) - 60 * out)}px)`;
   screenDraw(s, t, { tout: d - .5, move: .9 });
+  perchDraw(s, t, PORTRAIT ? 0 : (right ? 1 : -1) * 120 * (1 - pin), .45, d - .45);
   if (!PORTRAIT) s.cap.style.top = Math.max(150, (H - s.cap.offsetHeight) / 2 + 10) + "px";
   const tout = d - .55;
   rise(s.k, t, .25, tout, { y: 22 });
@@ -461,6 +524,7 @@ BUILD.looks = (s, root) => {
   root.appendChild(s.cap);
   if (PORTRAIT) { s.cap.style.left = "60px"; s.cap.style.top = (gy + 2 * th + gap + 120) + "px"; }
   else s.cap.style.left = (right ? 120 : W - 120 - capW) + "px";
+  perch(s, root, [gx + tw + gap, gy, tw], s.tiles[0].w);   // (on the second look, at the top)
 };
 DRAW.looks = (s, t) => {
   const d = s.dur, out = eIn3(P(t, d - .5, d - .05)), tout = d - .55;
@@ -471,6 +535,7 @@ DRAW.looks = (s, t) => {
     c.style.opacity = (P(t, t0 + .35, t0 + .55) * (1 - out)).toFixed(3);
     c.style.transform = `translateY(${12 * (1 - eOut3(P(t, t0 + .35, t0 + .8)))}px)`;
   });
+  perchDraw(s, t, 0, .3 + BEAT * 1.25 + .5, d - .45);
   if (!PORTRAIT) s.cap.style.top = Math.max(150, (H - s.cap.offsetHeight) / 2 + 10) + "px";
   rise(s.k, t, .25, tout, { y: 22 });
   reveal(s.t, t, .35, tout);
@@ -491,8 +556,16 @@ BUILD.end = (s, root) => {
   s.l5 = el("div", "abs center", `top:${H - (PORTRAIT ? 190 : 110)}px;font-size:${PORTRAIT ? 22 : 20}px;line-height:1.6;color:rgba(179,166,149,.6);padding:0 60px`, esc(tx.fine).replace(/\n/g, "<br>"));
   s.col = col;
   root.append(s.logo, col, s.l5);
+  if (s.mascot) { s.m = mascotMake(PORTRAIT ? 210 : 190); s.plan = doing(s); root.appendChild(s.m); }
 };
+function standOnName(s) {   // the mascot's place on the end card: on the name's low letters, between its h and its d
+  const at = $("stage").getBoundingClientRect(), low = [...s.logo.querySelectorAll(".wmk path")].slice(1, -1).map(p => p.getBoundingClientRect());
+  const left = Math.min(...low.map(r => r.left)) - at.left, right = Math.max(...low.map(r => r.right)) - at.left, top = Math.max(...low.map(r => r.top)) - at.top;
+  s.m.style.left = ((left + right) / 2 - s.m.wide / 2) + "px";
+  s.m.style.top = (top + 4 - s.m.tall * MASCOT_FEET) + "px";
+}
 DRAW.end = (s, t) => {
+  if (s.m && !s.stood) { s.stood = true; standOnName(s); }   // (once it's laid out, before anything on it moves)
   s.boxes.forEach((b, i) => { const t0 = .02 + i * .07, p = spring(P(t, t0, t0 + .8)); b.style.opacity = P(t, t0, t0 + .05); b.style.transform = `translate(0,${-18 * (1 - p)}px)`; });
   const wm = s.logo.querySelector(".wmk"); wm.style.opacity = P(t, .4, .8); wm.style.transform = `translateY(${8 * (1 - eOut3(P(t, .4, .9)))}px)`;
   reveal(s.l1, t, .6);
@@ -500,12 +573,18 @@ DRAW.end = (s, t) => {
   const up = eBack(P(t, 1.5, 2.0), 2); s.l3.style.transform = `scale(${.6 + .4 * up})`; s.l3.style.opacity = P(t, 1.5, 1.65);
   rise(s.l4, t, 2.0, null, { y: 14 });
   rise(s.l5, t, 2.3, null, { y: 8 });
+  if (s.m) {   // in from above, once the name's there, landing on it with a small bounce
+    const fall = P(t, .95, 1.3), bounce = Math.sin(Math.PI * P(t, 1.3, 1.55)), hop = mascotPlay(s.m, s.plan, t);
+    s.m.style.opacity = P(t, .95, 1.05).toFixed(3);
+    s.m.falling = fall < 1;
+    s.m.style.transform = `translateY(${-s.m.tall * (1.4 * (1 - eIn2(fall)) + .1 * bounce) - hop}px)`;
+  }
 };
 
 // ---------------- the help videos: Hoard's light theme, a header, the screen, and the steps beside it
 function helpFrame() {   // what stays on screen the whole video: the logo, the problem, and the steps
   const tx = T(F.film.text);
-  const head = el("div", "abs", `left:${PORTRAIT ? 50 : 80}px;right:${PORTRAIT ? 50 : 80}px;top:${PORTRAIT ? 70 : 42}px;height:64px;display:flex;align-items:center;gap:26px`);
+  const head = el("div", "abs", `left:${PORTRAIT ? 50 : 80}px;right:${PORTRAIT ? 230 : 240}px;top:${PORTRAIT ? 70 : 42}px;height:64px;display:flex;align-items:center;gap:26px`);
   head.append(el("div", "", `width:${PORTRAIT ? 190 : 176}px;flex:none`, heapSVG(true, "#211C18")),
               el("div", "", "width:2px;height:40px;background:var(--seam);flex:none"),
               el("div", "", `font-size:${PORTRAIT ? 30 : 28}px;font-weight:700;color:var(--dust);white-space:nowrap;overflow:hidden;text-overflow:ellipsis`,
@@ -519,8 +598,11 @@ function helpFrame() {   // what stays on screen the whole video: the logo, the 
   list.append(el("div", "", `font-size:${fs * .8}px;font-weight:700;color:var(--dust)`, esc(tx.stepsLabel || "")));
   const rows = (tx.steps || []).map((st, i) => { const r = el("div", "step", `font-size:${fs}px`, `<span class="n">${i + 1}</span><span>${esc(st)}</span>`); list.appendChild(r); return r; });
   panel.append(about, list);
-  $("frame").append(head, panel);
-  return { head, panel, about, rows, list };
+  // the mascot, on the panel's top edge the whole video: what it does is each step's ("mascot" in its scene)
+  const m = mascotMake(PORTRAIT ? 140 : 106, true);
+  m.style.left = (pl + pw - m.wide - 26) + "px"; m.style.top = (pt + 2 - m.tall * MASCOT_FEET) + "px";
+  $("frame").append(head, panel, m);
+  return { head, panel, about, rows, list, m, plan: [] };
 }
 function helpAbout(s, tx) {   // one scene's words, at the top of the panel
   const fsK = PORTRAIT ? 30 : 24, fsT = PORTRAIT ? 62 : 46, fsB = PORTRAIT ? 34 : 27;
@@ -678,11 +760,13 @@ DRAW.hwindow = (s, t) => {
 BUILD.hcard = (s, root) => {
   const tx = T(s.text), y0 = PORTRAIT ? 760 : (tx.link ? 330 : 390);
   s.wrap = el("div", "abs", "inset:0;background:var(--cave)");
-  s.mk = el("div", "abs", `left:${(W - 140) / 2}px;top:${y0 - 200}px;width:140px`, heapSVG(false));
+  s.logo = el("div", "abs", `left:${PORTRAIT ? 50 : 80}px;top:${PORTRAIT ? 78 : 49}px;width:${PORTRAIT ? 190 : 176}px`, heapSVG(true, "#211C18"));   // (where it is the whole video)
+  s.mk = el("div", "abs", `left:${(W - 190) / 2}px;top:${y0 - 215}px;width:190px`);   // the mascot: worried, or waving you off
+  if (s.mascot) { s.m = mascotMake(190, true); s.m.className = "mascot-here"; s.plan = doing(s); s.mk.appendChild(s.m); }
   s.k = el("div", "abs center", `top:${y0}px;font-size:${PORTRAIT ? 34 : 30}px;font-weight:700;color:var(--gold-text);letter-spacing:.02em`, esc(tx.kicker || ""));
   s.t = el("div", "abs center display", `top:${y0 + 60}px;font-size:${PORTRAIT ? 80 : 84}px;padding:0 80px;text-wrap:balance`, esc(tx.title));
   s.b = el("div", "abs center", `top:${y0 + (PORTRAIT ? 290 : 190)}px;font-size:${PORTRAIT ? 38 : 36}px;color:var(--dust);line-height:1.45;padding:0 ${PORTRAIT ? 70 : 300}px`, esc(tx.body || ""));
-  s.wrap.append(s.mk, s.k, s.t, s.b);
+  s.wrap.append(s.logo, s.mk, s.k, s.t, s.b);
   if (tx.link) {
     s.l = el("div", "abs", `left:0;right:0;top:${y0 + (PORTRAIT ? 520 : 340)}px;display:flex;flex-direction:column;align-items:center;gap:18px`,
       `<span class="pill" style="padding:.38em .95em .45em;font-size:${PORTRAIT ? 50 : 46}px">${esc(tx.link)}</span>` +
@@ -711,6 +795,7 @@ DRAW.hcard = (s, t) => {
   const last = s === SC[SC.length - 1], out = last ? null : s.dur - .5;
   s.wrap.style.opacity = ((s.i === 0 ? 1 : P(t, 0, .45)) * (out == null ? 1 : 1 - P(t, out, out + .5))).toFixed(3);
   [s.mk, s.k, s.t, s.b, s.l].forEach((n, i) => { if (n) rise(n, t, .15 + i * .18, null, { y: 14, di: .6 }); });
+  if (s.m) s.m.style.transform = `translateY(${-mascotPlay(s.m, s.plan, t)}px)`;
 };
 
 // ---------------- the whole film
@@ -739,6 +824,7 @@ window.setup = function (cfg) {
     return s;
   });
   SC.forEach(s => BUILD[s.type](s, s.root));
+  if (HELP) SC.filter(s => s.type !== "hcard").forEach(s => HF.plan.push(...doing(s).map(([at, name]) => [s.start + at, name])));
   T_END = t0 + (cfg.film.tail || 0);
   return { duration: T_END, warnings: window.warnings };
 };
@@ -758,6 +844,7 @@ window.seek = function (t) {
     if (s.cap && HELP) s.cap.style.display = on ? "block" : "none";
     if (on) { DRAW[s.type](s, local); if (s.image) onShot = Math.max(onShot, P(local, .2, .6) * (last ? 1 : 1 - P(local, s.dur - .5, s.dur - .1))); }
   });
+  if (HELP && HF.plan.length) HF.m.style.transform = `translateY(${-mascotPlay(HF.m, HF.plan, t)}px)`;
   const firstShot = SC.find(s => s.type === "shot"), endS = SC.find(s => s.type === "end");
   if ($("bug")) $("bug").style.opacity = (firstShot ? P(t, firstShot.start + .2, firstShot.start + .6) * (endS ? 1 - P(t, endS.start - .4, endS.start) : 1) : 0).toFixed(3);
   $("credit").style.opacity = onShot.toFixed(3);
@@ -791,6 +878,24 @@ window.checkFrame = function () {
       if (over(c, w)) bad.push(`${s.image}: the words run into the screen`);
     }
   });
+  // the mascot stays on the frame, and off the lenses, the words and the logo (and, in a help video, the header's words)
+  const body = m => m.querySelector(".hm-tilt").getBoundingClientRect();   // (it, without the room round it for a hat)
+  const clash = (m, what, n) => { if (n && over(m, n.getBoundingClientRect())) bad.push(`the mascot is over ${what} (${fmt(m)})`); };
+  SC.forEach(s => {
+    if (!s.m || s.root.style.display === "none" || s.m.style.display === "none" || +s.m.style.opacity < .9 && s.m.style.opacity !== "") return;
+    const m = body(s.m), at = s.image || s.type;
+    if (off(m, 4) && !s.m.falling) bad.push(`${at}: the mascot runs off the frame (${fmt(m)})`);
+    if (s.lens && +s.lens.style.opacity > .9) clash(m, `${at}'s lens`, s.lens);
+    if (!HELP && s.cap) clash(m, `${at}'s words`, s.cap);
+    if ($("bug") && +$("bug").style.opacity > .5) clash(m, "Hoard's logo", $("bug"));
+    if (s.type === "hcard") clash(m, "the card's words", s.k);
+    if (s.type === "end") clash(m, "the end card's words", s.l1);
+  });
+  if (HELP) {
+    clash(body(HF.m), "the header", HF.head);
+    const words = HF.head.lastChild;
+    if (words.scrollWidth > words.clientWidth + 1) bad.push("the header's words are cut off");
+  }
   SC.forEach(s => {   // a help card's lines never run into one another, or off the frame
     if (s.type !== "hcard" || s.root.style.display === "none") return;
     const ns = [s.mk, s.k, s.t, s.b, s.l].filter(Boolean).map(n => n.getBoundingClientRect());

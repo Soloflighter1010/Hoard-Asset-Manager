@@ -3,6 +3,8 @@
     python promo/build.py FILM [FILM...] [--lang=en,ja,ko] [--shape=landscape,portrait] [--fps=60] [--workers=2]
                           [--shots=build/shots] [--out=build/promo/out] [--frames-only] [--keep-frames]
                           [--preview=1.5,6,12]   (pictures of those moments, in the first language and shape)
+                          [--check]              (looks for what would stop a video, without making any: minutes,
+                                                  not hours; with no FILM, every one)
 
 FILM is a file's name in promo/films/ without .json (promo-short). Before this, make the screenshots and the music:
 
@@ -84,20 +86,26 @@ def setup_for(film: dict, lang: str, shape: str, shots: Path) -> dict:
             "shots": shots.resolve().as_uri()}
 
 
+def opened(browser, cfg: dict, problems: list[str]):
+    """film.html, set up for a video, its fonts and pictures loaded; what's missing from it is a problem."""
+    w, h = SIZES[cfg["shape"]]
+    page = browser.new_page(viewport={"width": w, "height": h}, device_scale_factor=1)
+    page.on("pageerror", lambda e: problems.append(f"page error: {e}"))
+    page.goto((PROMO / "video" / "film.html").as_uri())
+    page.evaluate(FONTS)
+    problems += page.evaluate("cfg => window.setup(cfg)", cfg)["warnings"]
+    page.evaluate("Promise.all([...document.images].map(i => i.decode().catch(() => null)))")
+    return page
+
+
 def render_part(job) -> list[str]:
     """One worker's share of the frames (every n-th): draws each, takes its picture, checks it."""
     cfg, frames, fps, folder, worker, workers = job
     from playwright.sync_api import sync_playwright
-    w, h = SIZES[cfg["shape"]]
     problems = []
     with sync_playwright() as pw:
         browser = pw.chromium.launch(args=["--disable-lcd-text", "--font-render-hinting=none"])
-        page = browser.new_page(viewport={"width": w, "height": h}, device_scale_factor=1)
-        page.on("pageerror", lambda e: problems.append(f"page error: {e}"))
-        page.goto((PROMO / "video" / "film.html").as_uri())
-        page.evaluate(FONTS)
-        page.evaluate("cfg => window.setup(cfg)", cfg)
-        page.evaluate("Promise.all([...document.images].map(i => i.decode().catch(() => null)))")
+        page = opened(browser, cfg, problems)
         page.wait_for_timeout(300)
         for i in range(worker, frames, workers):
             out = folder / f"f{i:05d}.jpg"
@@ -108,6 +116,46 @@ def render_part(job) -> list[str]:
                 page.screenshot(path=str(out), type="jpeg", quality=94)
         browser.close()
     return problems
+
+
+def check_part(job) -> list[str]:
+    """What would stop one video: each of its checks (every quarter of a second), with no pictures taken."""
+    tag, cfg, duration = job
+    from playwright.sync_api import sync_playwright
+    problems = []
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(args=["--disable-lcd-text", "--font-render-hinting=none"])
+        page = opened(browser, cfg, problems)
+        for i in range(int(duration * 4)):
+            page.evaluate("t => window.seek(t)", i / 4)
+            problems += [f"{i / 4:.2f}s: {p}" for p in page.evaluate("window.checkFrame()")]
+        browser.close()
+    return [f"{tag}: {p}" for p in dict.fromkeys(problems)]
+
+
+def videos(names: list[str], langs: list[str], shapes: list[str]):
+    """Each video those films make: (its name, its film, its language, its shape). None in a language or a shape its
+    film hasn't."""
+    for name in names:
+        film = json.loads((PROMO / "films" / f"{name}.json").read_text("utf-8"))
+        for lang in langs:
+            for shape in shapes:
+                if speaks(film, lang) and shape in film.get("shapes", ("landscape", "portrait")):
+                    yield f"{name}-{lang}-{shape}", film, lang, shape
+
+
+def check(names: list[str], langs: list[str], shapes: list[str], shots: Path, workers: int) -> list[str]:
+    """What would stop any of those videos from being made, found before hours of filming."""
+    jobs = [(tag, setup_for(film, lang, shape, shots), length(film)) for tag, film, lang, shape in videos(names, langs, shapes)]
+    with mp.get_context("spawn").Pool(workers) as pool:
+        problems = sum(pool.map(check_part, jobs, chunksize=1), [])
+    print(f"{len(jobs)} videos checked: {len(problems)} problems" + "".join(f"\n  {p}" for p in problems))
+    return problems
+
+
+def length(film: dict) -> float:
+    """How long a film's video is, in seconds."""
+    return sum(s["bars"] for s in film["scenes"]) * 4 * 60 / film["bpm"] + film.get("tail", 0)
 
 
 FONTS = """Promise.all(['400 40px "Dela Gothic One"', '500 40px "Zen Maru Gothic"', '700 40px "Zen Maru Gothic"']
@@ -206,8 +254,7 @@ def make(name: str, lang: str, shape: str, fps: int, workers: int, shots: Path, 
     tag = f"{name}-{lang}-{shape}"
     folder = BUILD / "frames" / tag
     folder.mkdir(parents=True, exist_ok=True)
-    bar = 4 * 60 / film["bpm"]
-    duration = sum(s["bars"] for s in film["scenes"]) * bar + film.get("tail", 0)
+    duration = length(film)
     frames = int(round(duration * fps))
     print(f"{tag}: {duration:.1f} s, {frames} frames")
     with mp.get_context("spawn").Pool(workers) as pool:
@@ -236,6 +283,10 @@ def make(name: str, lang: str, shape: str, fps: int, workers: int, shots: Path, 
 def main(argv: list[str]) -> None:
     names = [a for a in argv if not a.startswith("--")]
     opts = dict(a[2:].split("=", 1) if "=" in a else (a[2:], "1") for a in argv if a.startswith("--"))
+    if "check" in opts:
+        names = names or sorted(p.stem for p in (PROMO / "films").glob("*.json"))
+        sys.exit(1 if check(names, opts.get("lang", "en,ja,ko").split(","), opts.get("shape", "landscape,portrait").split(","),
+                            Path(opts.get("shots", REPO / "build" / "shots")), int(opts.get("workers", 3))) else 0)
     if not names:
         sys.exit(__doc__)
     if not shutil.which("ffmpeg"):

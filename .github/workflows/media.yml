@@ -62,6 +62,7 @@ jobs:
           done
       - name: Make the music, the videos, their thumbnails and the posters
         run: |
+          python promo/build.py --check   # (every video, checked before hours of filming)
           python promo/music/loop.py
           python promo/build.py $(cd promo/films && ls *.json | sed 's/\.json$//') --lang=en,ja,ko --shape=landscape,portrait --workers=3
           python promo/thumbs.py

@@ -12,6 +12,7 @@ as `hoard/heap.py` draws it everywhere); the music is notes written out in `musi
 | `video/film.html` | Draws a film, one frame at a time |
 | `build.py` | Takes a picture of every frame, checks it, and puts the video together with the music |
 | `video/still.html` | Draws a still: a video's thumbnail, or a poster |
+| `video/mascot.js` | The mascot in both: Hoard's own drawing and poses (`hoard/web/mascot.js`), held at a moment |
 | `thumbs.py` | Each video's thumbnail, for YouTube: drawn, checked and saved |
 | `posters.json`, `posters.py` | The posters (square, for VRChat's poster frames and social sites): drawn, checked and saved |
 | `mascot_gifs.py` | The mascot as animated GIFs for social sites: a loop of each pose, and a sampler of several |
@@ -29,6 +30,7 @@ Playwright's Chromium (`python -m playwright install chromium`), and ffmpeg.
 python scripts/screenshots.py PRODUCTS_FOLDER build/shots --themes=dark,light --lang=en --regions=promo/regions.json
 python scripts/screenshots.py PRODUCTS_FOLDER build/shots --themes=dark,light --lang=ja --regions=promo/regions.json
 python scripts/screenshots.py PRODUCTS_FOLDER build/shots --themes=dark,light --lang=ko --regions=promo/regions.json
+python promo/build.py --check
 python promo/music/loop.py
 python promo/build.py promo-short promo-long help-booth-signed-out ... --lang=en,ja,ko --shape=landscape,portrait
 python promo/thumbs.py
@@ -72,6 +74,27 @@ made only in the languages it has its words in.
 `python promo/build.py FILM --preview=2,9.5,14` takes pictures of a few moments instead, to look at while writing a
 film. Each frame is checked as it's drawn: a highlight or a picture that would run off the frame, or out of its window,
 stops the build and says where.
+
+`python promo/build.py --check` looks at every video, in every language and shape, for whatever would stop one, without
+making any: under a minute, where the videos take an hour or two. The Media workflow does it first.
+
+## The mascot
+
+Hoard's mascot is in every scene, on every thumbnail and on every poster
+([#637](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/637)), and shows what Hoard is doing, as it does
+in Hoard's own bar. It's the same drawing with the same poses, so when it changes in Hoard it changes here.
+
+- **In a video,** a scene's `"mascot": [[0, "idle"], [1.5, "reading"], [8, "success"]]` says what it does from which
+  beat: one of its poses (`MASCOT_POSES`) or one of its moments (`MASCOT_ACT_MS`: `wave`, `look`, `stretch`, `polish`,
+  `spin`). In the opening, the Heap's gold box lands on top and wakes up. After that it climbs up behind each screen and
+  stands on its top edge, where no lens covers it, and at the end it stands on Hoard's name. In a help video it stands
+  on the steps, worried until they're done.
+- **On a still,** `"mascot": "success"` names what it's doing, at the moment `MASCOT_MOMENT` (`video/mascot.js`) says shows
+  it best.
+- **The checks** stop a picture where it's off the frame, or over a lens, the words or the logo.
+- **It wears no hat of the day,** here or in the screenshots: a video is watched all year round.
+
+The store covers are the English posters, made smaller.
 
 ## The thumbnails
 
