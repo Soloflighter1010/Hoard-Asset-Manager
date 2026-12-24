@@ -334,8 +334,11 @@ class EndToEnd(IsolatedTestCase):
             dialog = page.locator("dialog.share")
             self.assertIn("14 days", dialog.locator(".shortlink").inner_text())
             self.assertEqual(dialog.locator(".shortlink input").count(), 0, "none until it's asked for")
-            dialog.get_by_role("button", name="Make a short link").click()
+            made_short = []
+            page.on("request", lambda r: r.method == "POST" and '"short"' in (r.post_data or "") and made_short.append(r.url))
+            dialog.get_by_role("button", name="Make a short link").evaluate("b => { b.click(); b.click(); }")   # (a double click)
             page.get_by_text("Made a short link. It works until").wait_for()
+            self.assertEqual(len(made_short), 1, "one link, however often it's clicked")
             link = dialog.locator(".shortlink input").input_value()
             sid, key = SHORT_LINK.fullmatch(link).groups()
             kept = sets.SetStore().load()["sets"][0]["short"]

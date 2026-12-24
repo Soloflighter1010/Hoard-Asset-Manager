@@ -26,7 +26,9 @@ const I18N = (() => {
     }).join("") + "$", "s");
     // the longest fixed part, to skip a pattern quickly when the text doesn't have it
     const fixed = parts.filter(x => !/^\{\d+\}$/.test(x)).sort((a, b) => b.length - a.length)[0] || "";
-    patterns.push({ rx, order, value, fixed });
+    // what's counted ("{0}件", "{0}개") is a number: "Link from the email" isn't "{0} from {1}", so many of a store's
+    const counted = new Set([...value.matchAll(/\{(\d+)\}\s?[件個つ枚回人本개건번장명]/g)].map(m => +m[1]));
+    patterns.push({ rx, order, value, fixed, counted });
   }
   patterns.sort((a, b) => b.fixed.length - a.fixed.length);   // the most specific first
   const on = exact.size + patterns.length > 0;
@@ -51,7 +53,7 @@ const I18N = (() => {
       // a word that changes may be a message of its own ("Failed: {0}"): translated too, two levels down at most
       p.order.forEach((n, i) => {
         const part = m[i + 1], to = depth < 2 ? lookup(part, depth + 1) : null;
-        if (to === null && SENTENCE.test(part)) fits = false;
+        if (to === null && SENTENCE.test(part) || p.counted.has(n) && !/^[\d.,\s]+$/.test(part)) fits = false;
         values[n] = to ?? part;
       });
       if (!fits) continue;
@@ -136,9 +138,9 @@ const I18N = (() => {
   // Translate an element and everything in it, a sentence at a time where it's one.
   function walk(el) {
     if (el.nodeType === 3) { if (!kept(el.parentElement || document.body)) translateText(el); return; }
-    if (el.nodeType !== 1 || SKIP.has(el.tagName) || el.getAttribute("translate") === "no") return;
-    translateAttrs(el);
-    if (el.tagName === "INPUT") return;
+    if (el.nodeType !== 1 || SKIP.has(el.tagName) && el.tagName !== "TEXTAREA" || el.getAttribute("translate") === "no") return;
+    translateAttrs(el);   // (a box to write in, too: its label and its example, never what's in it)
+    if (el.tagName === "INPUT" || el.tagName === "TEXTAREA") return;
     if (sentence(el)) {
       const key = sentenceKey(el), to = lookup(key);
       if (to !== null && !missing) { applySentence(el, to); for (const k of el.children) translateAttrs(k); return; }
@@ -762,8 +764,7 @@ function lazyCards(box, batch = 120) {
     if (next.length) {
       const fragment = document.createDocumentFragment();
       for (const item of next) {
-        const node = card(item);
-        fragment.append(node instanceof Node ? node : legacyFragment(node));
+        fragment.append(card(item));
       }
       box.append(fragment);
       shown += next.length;
@@ -3780,7 +3781,7 @@ async function loadProjects(view) {
     PJ.hiddenLeftOut = !!reported.hidden_left_out;
     if (PJ.view === "report") PJ.report = PJ.reports.find(x => x.id === (PJ.report || {}).id) || null;
     if (PJ.view === "report" && !PJ.report) PJ.view = "list";
-    if (PJ.view === "project" && PJ.project) return openProject(PJ.project.path);
+    if (PJ.view === "project" && PJ.project) return openProject(PJ.project.path, true);
     if (PJ.view === "new" && !PJ.form) PJ.view = "list";
     if (PJ.view === "backups") await pjLoadBackups();
     drawProjects();
@@ -4034,10 +4035,14 @@ function pjFilter() {
   const words = norm(PJ.find).split(/\s+/).filter(Boolean);
   for (const li of document.querySelectorAll(".pj-row[data-hay], .pj-tile[data-hay]")) li.hidden = !words.every(w => li.dataset.hay.includes(w));
 }
-// Read one project and show it.
-async function openProject(path) {
+let pjAsked = 0;   // (how many projects were asked for: only the last one shows)
+// Read one project and show it. again: the one that's open, as a task that may have changed it ends. Left meanwhile (Back,
+// or another project), it isn't shown.
+async function openProject(path, again = false) {
+  const asked = again ? pjAsked : ++pjAsked;
   const r = await api(`/api/vpm/project${pjQ(path)}`, { cache: "no-store" });
   const data = await r.json();
+  if (asked !== pjAsked || again && !(PJ.view === "project" && PJ.project && PJ.project.path === path)) return;
   if (!r.ok) { toast(data.error || tr("That project couldn't be read.")); PJ.view = "list"; drawProjects(); return; }
   PJ.project = data; PJ.view = "project";
   drawProjects();
@@ -4062,6 +4067,7 @@ function pjProject() {
   if (![...["packages", "add", "library", "git"], ...(p.report ? ["report"] : [])].includes(PJ.sub)) PJ.sub = "packages";
   PJ.page = { name: p.name, path: p.path, hue: pjHue(p.type), kind: pjKind(p.type), unity: p.unity || "", open: !!p.open_in_unity,
     editor: !!p.editor, editors: p.editors || [], auto: p.auto_update || "off", repair: !!p.needs_repair, sub: PJ.sub, report: !!p.report,
+    unity6: p.unity6 && PJ.data.unity6 ? { beta: !!PJ.data.unity6.beta } : null,
     packages: pk.map(x => ({ name: x.name, label: x.label, version: x.version, latest: x.latest || "", repo: x.repo || "", own: !!x.own, missing: !!x.missing })) };
   const part = {
     add: () => pjAddList(p.unity, new Set(pk.map(x => x.name))),
@@ -4221,6 +4227,29 @@ async function pjTakeOut(path, key) {
   if (!res.ok) return;
   await pjRun("/api/vpm/take-out", { path, key, confirm: true, backup: res.fields.pjOutBackup, changed_too: !!res.fields.pjOutChanged });
 }
+// Issue #442: a Unity 2022 project moved to Unity 6: what would change, then a copy of it moved (as VRChat's guide says
+// to), or the project itself, backed up first. Never while Unity has it open. Unity 6 does the rest as it opens it.
+async function pjToUnity6(path) {
+  const r = await apiPost("/api/vpm/unity-6", { path });
+  if (!r.ok) { toast(r.data.error || tr("That can't be done.")); return; }
+  const p = r.data.plan;
+  if (p.open_in_unity) { toast(tr("Unity has this project open. Close it, then move it to Unity 6.")); return; }
+  const res = await askForm({ cls: "pj-dlg", icon: "folder", ...titled(tr("Move {0} to Unity 6?", p.name)), keep: [p.name], ok: tr("Move to Unity 6"), blocks: [
+    { type: "text", text: tr("The VRChat SDK goes from {0} to {1}, for Unity {2}. Unity upgrades the rest when you first open it, and VRChat's Upgrade Wizard goes through what changed.", p.sdk, p.sdk_to, p.to) },
+    ...(p.beta ? [{ type: "text", tone: "warn", text: tr("VRChat's SDK for Unity 6 is an open beta. What you upload with it may break when a later version comes out.") }] : []),
+    { type: "text", tone: "warn", text: tr("Once you've uploaded an avatar or world with Unity 6, you can't upload it with Unity 2022 again.") },
+    ...(p.apart.length ? [{ type: "text", tone: "warn", text: tr("These packages ask for another version of the SDK, so they may need an update: {0}", p.apart.join(", ")) }] : []),
+    { type: "radios", id: "pjU6How", label: tr("What to move"), value: "copy", items: [
+      { value: "copy", label: tr("A copy (recommended): this project stays as it is") },
+      { value: "here", label: tr("This project itself: it's backed up first, and can't go back to Unity 2022") }] },
+    { type: "field", id: "pjU6Name", label: tr("The copy's name"), value: p.copy_name, max: 255 },
+    { type: "text", tone: "hint", text: tr("The copy goes beside this project, without its Git history.") },
+    ...(p.installed ? [] : [{ type: "text", tone: "hint", text: tr("Unity {0} isn't installed here. Install it with Unity Hub before you open the project.", p.to) }])] });
+  if (!res.ok) return;
+  const name = res.fields.pjU6How === "here" ? "" : res.fields.pjU6Name.trim();
+  if (!name && res.fields.pjU6How !== "here") return;
+  if (await pjRun("/api/vpm/unity-6", { path, copy: name, confirm: true }) && name) { PJ.view = "list"; drawProjects(); }
+}
 // New project's From your library (issue #376): a tile for each product, as a project's own tab shows them, with
 // Leave out for the whole product on it; its files beneath, where it has several, each one left out on its own
 function pjPickTiles(picks) {
@@ -4256,7 +4285,7 @@ function pjNew() {
     templates: templates.map(x => ({ id: x.id, name: x.name })), template: t.id, unity: f.unity || "",
     unitys: (t.unity || []).map(u => ({ version: u, installed: installed.has(u) })),
     packages: Object.entries(f.packages).map(([n, v]) => ({ name: n, label: n === hoard ? "Hoard for Unity" : n, version: v })),
-    picks: !!f.picks.length }];
+    unity6: d.unity6 || null, picks: !!f.picks.length }];
   PJ.picks = f.picks.length ? pjPickTiles(f.picks) : null;
   return [{ mark: "screen" }];
 }
@@ -4277,7 +4306,11 @@ function pjFillNew() {
   name.addEventListener("input", check);
   where.addEventListener("change", check);
   $("#pjTemplate").addEventListener("change", e => { f.template = e.target.value; f.unity = null; drawProjects(); });
-  $("#pjUnity").addEventListener("change", e => { f.unity = e.target.value; });
+  $("#pjUnity").addEventListener("change", e => {   // (Unity 6's own hint comes and goes with it: drawn again)
+    const six = (PJ.data.unity6 || {}).version, was = f.unity;
+    f.unity = e.target.value;
+    if (six && (was === six || f.unity === six)) { drawProjects(); $("#pjUnity").focus(); }
+  });
   if (!f.unity && $("#pjUnity").value) f.unity = $("#pjUnity").value;
   if ($("#pjPreset")) $("#pjPreset").addEventListener("change", e => {
     const p = (PJ.data.presets || []).find(x => x.id === e.target.value);
@@ -5176,6 +5209,7 @@ async function pjAct(b) {
     return;
   }
   if (act === "delete") return pjDelete(PJ.project);
+  if (act === "unity6") return pjToUnity6(path);   // (issue #442)
   if (act === "takeout") return pjTakeOut(path, b.dataset.key);   // (a product out of the project again: #378)
   if (act === "unpkg") { delete f.packages[b.dataset.name]; return drawProjects(); }
   if (act === "sugg") {
@@ -5790,15 +5824,6 @@ function photoMarks(s, url) {
   const rows = new Map(s.items.map(i => [i.key, i]));
   return ((s.marks || {})[url] || []).filter(m => rows.has(m[0])).map((m, i) => ({ n: i + 1, row: rows.get(m[0]), x: m[1], y: m[2] }));
 }
-// A mark on a photo: its number, where it is, and what it is when pointed at or focused. One with no link (a product
-// of your own) is still reached by keyboard, as the set viewer's are: Tab shows what it is, and Enter opens its tile.
-function photoMarkHTML(m, tag = "a", extra = "") {
-  const where = `left:${m.x / 10}%;top:${m.y / 10}%`, label = tr("{0}: {1}, on {2}", m.n, m.row.name, STORE_NAMES[m.row.store] || m.row.store);
-  const linked = tag === "a" && m.row.url;
-  return `<${tag} class="pmark" style="${where}" data-pmark="${esc(m.row.key)}" aria-label="${esc(label)}"` +
-    (linked ? ` href="${esc(safeUrl(m.row.url))}" target="_blank" rel="noopener noreferrer"` : tag === "a" ? ` tabindex="0" role="button"` : "") + `${extra}>${m.n}` +
-    `<span class="pcard" aria-hidden="true">${m.row.pic ? `<img src="${esc(keyed(m.row.pic))}" alt="">` : ""}<b translate="no">${esc(m.row.name)}</b></span></${tag}>`;
-}
 // Sets added from someone else's link whose photos you chose to see, on this page: their photos are on sites that
 // person chose, so Hoard asks those sites for them only when you say so (it tells them you're looking).
 const PHOTOS_SHOWN = new Set();
@@ -5835,68 +5860,17 @@ document.addEventListener("keydown", e => {
   const m = (e.key === "Enter" || e.key === " ") && e.target.matches && e.target.matches(".setphoto .pmark[role=button]") ? e.target : null;
   if (m) { e.preventDefault(); m.click(); }
 });
-/* Mark products on a set's photo (issue #346): choose a product, then click where it is on the photo (or, by
-   keyboard, Place puts it in the middle); a chosen mark moves with the arrow keys (Shift for bigger steps) and comes
-   off with Delete. Nothing's saved until Save. */
+// Mark products on a set's photo (issue #346, ui/PhotoMarks.svelte), in Hoard's pop-up. Nothing's saved until Save. (Your
+// own, in Local, can be marked too; they aren't shared.)
 async function markPhoto(s, n) {
-  const url = s.photos[n];
-  let marks = ((s.marks || {})[url] || []).map(m => [...m]), placing = null;
-  const d = document.createElement("div");   // (what's in Hoard's pop-up, drawn here)
-  d.innerHTML = `<div class="pm-body"><div class="setphoto-pic pm-edit"><img src="${esc(photoSrc(s, n))}" alt="${esc(tr("Photo {0} of {1}", n + 1, s.photos.length))}"></div>` +
-    `<ol class="pm-list"></ol></div><p class="pm-status" role="status" aria-live="polite"></p>`;
-  const pic = d.querySelector(".pm-edit"), list = d.querySelector(".pm-list"), status = d.querySelector(".pm-status");
-  const rows = s.items;   // (your own, in Local, can be marked too; they aren't shared)
-  // A place on the photo, as a whole number from 0 to 1000.
-  const clamp = v => Math.max(0, Math.min(1000, Math.round(v)));
-  // Draw the marks and the list as they are now (and put the focus back on a mark just moved).
-  const draw = focus => {
-    pic.querySelectorAll(".pmark").forEach(x => x.remove());
-    marks.forEach((m, i) => {
-      const row = rows.find(r => r.key === m[0]);
-      if (row) pic.insertAdjacentHTML("beforeend", photoMarkHTML({ n: i + 1, row, x: m[1], y: m[2] }, "button", ` type="button"`));
-    });
-    list.innerHTML = rows.map(r => {
-      const at = marks.findIndex(m => m[0] === r.key);
-      return `<li class="${placing === r.key ? "placing" : ""}"><span class="pnum" aria-hidden="true">${at < 0 ? "" : at + 1}</span>` +
-        `<span class="pname" translate="no">${esc(r.name)}</span>` +
-        `<button type="button" class="ghost sm" data-pm-place="${esc(r.key)}" aria-pressed="${placing === r.key}">${esc(tr(at < 0 ? "Place" : "Move"))}</button>` +
-        (at < 0 ? "" : `<button type="button" class="linkish" data-pm-off="${esc(r.key)}">${esc(tr("Take off"))}</button>`) + `</li>`;
-    }).join("");
-    if (focus) { const b = pic.querySelector(`.pmark[data-pmark="${CSS.escape(focus)}"]`); if (b) b.focus(); }
-  };
-  // Put a product's mark at a place (a new one goes last, so its number is the next).
-  const put = (key, x, y) => {
-    const m = marks.find(m => m[0] === key);
-    if (m) { m[1] = clamp(x); m[2] = clamp(y); } else if (marks.length < 30) marks.push([key, clamp(x), clamp(y)]);
-    else { status.textContent = tr("A photo has up to 30 products marked on it."); return; }
-    placing = null; draw(key);
-    status.textContent = tr("{0} is marked.", rows.find(r => r.key === key).name);
-  };
-  d.addEventListener("click", e => {
-    const place = e.target.closest("[data-pm-place]"), off = e.target.closest("[data-pm-off]");
-    if (place) {
-      if (e.detail === 0) { const m = marks.find(m => m[0] === place.dataset.pmPlace); put(place.dataset.pmPlace, m ? m[1] : 500, m ? m[2] : 500); return; }
-      placing = placing === place.dataset.pmPlace ? null : place.dataset.pmPlace; draw();
-      status.textContent = placing ? tr("Now click where it is on the photo.") : "";
-      return;
-    }
-    if (off) { marks = marks.filter(m => m[0] !== off.dataset.pmOff); draw(); return; }
-    if (placing && e.target.closest(".pm-edit") && !e.target.closest(".pmark")) {
-      const box = pic.getBoundingClientRect();
-      put(placing, (e.clientX - box.left) / box.width * 1000, (e.clientY - box.top) / box.height * 1000);
-    }
-  });
-  d.addEventListener("keydown", e => {
-    const b = e.target.closest(".pmark"); if (!b) return;
-    const m = marks.find(m => m[0] === b.dataset.pmark); if (!m) return;
-    const step = e.shiftKey ? 50 : 10, move = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
-    if (move) { e.preventDefault(); put(m[0], m[1] + move[0], m[2] + move[1]); }
-    else if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); marks = marks.filter(x => x !== m); draw(); }
-  });
-  draw();
+  const url = s.photos[n], d = document.createElement("div");   // (what's in Hoard's pop-up, drawn here)
+  const on = HoardUI.sets.photoMarks(d, { src: photoSrc(s, n), alt: tr("Photo {0} of {1}", n + 1, s.photos.length), marks: (s.marks || {})[url] || [],
+    rows: s.items.map(r => ({ key: r.key, name: r.name, store: STORE_NAMES[r.store] || r.store, pic: r.pic ? keyed(r.pic) : "" })) }, tr);
   const { ok: yes } = await HoardUI.dialogs.open({ kind: "host", cls: "pmark-dlg", width: "huge", icon: "pin", content: d, tr,
     title: tr("Mark products on this photo"), ok: tr("Save"), cancel: tr("Cancel"),
     detail: tr("Choose a product, then click where it is on the photo. A chosen mark moves with the arrow keys, and Delete takes it off.") });
+  const marks = on.part.result();
+  on.close();
   if (yes && await changeSets({ action: "marks", id: s.id, photo: url, marks })) toast(tr("Saved what's marked on the photo."));
 }
 // Start changing a set's note and photos (none saved yet: as they are).
@@ -6233,89 +6207,54 @@ function shareMessage(name, count, link, expires, discord) {
 const SHARE_HOW = "Share the set as a short link. A locked copy of it is kept on Hoard's share server for 14 days, and only the link opens it.";
 // A set's link to share (issue #162: only a short link, as a set's own long link was too long to pass around): made
 // here, then copied, opened, updated (which keeps it {days} more days, by hand) or deleted
+// (ui/ShareLink.svelte)
 function showShare(s, got) {
-  const d = document.createElement("div");   // (what's in Hoard's pop-up, drawn here)
-  const left = got.left_out ? `<p class="hint">${esc(tr(got.left_out === 1 ? "1 product isn't included, because your own packages (Local) and hidden products stay on this computer."
-    : "{0} products aren't included, because your own packages (Local) and hidden products stay on this computer.", got.left_out))}</p>` : "";
-  d.innerHTML = left + `<section class="shortlink" aria-label="${esc(tr("Short link"))}"></section>`;
-  const box = d.querySelector(".shortlink");
-  // Draw the short link (or why there's none, and splitting the set so each part fits).
-  const drawShort = () => {
-    const sh = got.short, days = got.short_days || 14, big = got.fits === false;
-    // too big for one short link: split into sets that each fit (the set itself stays), and share each of those
-    const split = !big ? "" : got.why   // (one product too big on its own: splitting wouldn't help, issue #178)
-      ? `<p class="share-big"><b>${esc(tr("This set is too big for one short link."))}</b> ${esc(tr(got.why))}</p>`
-      : `<p class="share-big"><b>${esc(tr("This set is too big for one short link."))}</b> ` +
-        `${esc(tr("A short link holds about 500 products, depending on their names and links. Split it into {0} sets that each fit, and share each one. This set stays as it is.", got.parts))}</p>` +
-        `<div class="ask-row"><button class="primary" type="button" data-short="split">${esc(tr("Split into {0} sets", got.parts))}</button></div>`;
-    box.innerHTML = sh
-      ? `<p><input readonly value="${esc(sh.link)}" aria-label="${esc(tr("The set's short link"))}" style="width:100%;box-sizing:border-box" translate="no"></p>` +
-        `<p class="hint">${esc(tr("It works until {0}.", day(sh.expires)))} ${esc(tr("Until then, a locked copy of the set is kept on Hoard's share server, and only this link opens it."))} ${esc(big ? "" : tr(sh.changed
-          ? "The set has changed since then. Update the link to share it as it is now." : "Updating it keeps it {0} days from today.", days))}</p>` +
-        `<div class="ask-row"><button class="ghost danger" type="button" data-short="delete">Delete the short link</button>` +
-        `<a class="ghost" href="${esc(safeUrl(sh.link))}" target="_blank" rel="noopener noreferrer">Open it</a>` +
-        (big ? "" : `<button class="${sh.changed ? "primary" : "ghost"}" type="button" data-short="update">Update the link</button>`) +
-        `<button class="${sh.changed || big ? "ghost" : "primary"}" type="button" data-copy="short">Copy the short link</button></div>` +
-        `<div class="ask-row share-msg"><span class="hint">${esc(tr("A message to paste into a chat, with the set's name and when the link expires:"))}</span>` +
-        `<button class="ghost sm" type="button" data-copy="discord">Copy a message for Discord</button>` +
-        `<button class="ghost sm" type="button" data-copy="message">Copy a message</button></div>` + split
-      : big ? split
-      : `<p class="hint">${esc(tr("A set is shared as a short link, which you can update to keep it going."))} ` +
-        `${esc(tr("A short link keeps a locked copy of the set on Hoard's share server for {0} days. Only the link opens it, because the key is in the link and is never sent to the server. You can delete it whenever you like.", days))}</p>` +
-        `<div class="ask-row"><button class="primary" type="button" data-short="make">Make a short link</button></div>`;
-  };
-  drawShort();
-  const control = {};   // (closes it from here, once the set is split)
-  d.addEventListener("click", async e => {
-    const c = e.target.closest("[data-copy]"), act = e.target.closest("[data-short]");
-    if (c) {
-      const how = c.dataset.copy, sh = got.short;
-      const text = how === "short" ? sh.link : shareMessage(s.name, got.count, sh.link, sh.expires, how === "discord");
-      try {
-        await navigator.clipboard.writeText(text);
-        toast(how === "short" ? "Copied the short link." : how === "discord" ? tr("Copied a message for Discord. Paste it there.") : tr("Copied a message. Paste it wherever you're sharing the set."));
-      }
-      catch (err) { box.querySelector("input").select(); }
-      return;
-    }
-    if (!act || act.disabled) return;
-    if (act.dataset.short === "delete") {
-      if (!await ask("Delete this set's short link? Anyone who opens it will see that it's gone.", "Delete", true)) return;
-      act.disabled = true;
-      const r = await apiPost("/api/sets", { action: "unshort", id: s.id });
-      act.disabled = false;
-      if (!r.ok) { toast(r.data.error || "The short link couldn't be deleted."); return; }
-      got.short = null; drawShort(); toast("Deleted the short link.");
+  const d = document.createElement("div"), control = {};   // (what's in Hoard's pop-up, drawn here; control closes it)
+  // Do what one of its buttons says: the short link as it is then (null once deleted), or undefined when nothing changed.
+  const act = async (what, short, busy) => {
+    // Ask the server, with the button off meanwhile.
+    const send = async body => {
+      busy(true);
+      try { return await apiPost("/api/sets", body); } finally { busy(false); }
+    };
+    if (what === "delete") {
+      if (!await ask("Delete this set's short link? Anyone who opens it will see that it's gone.", "Delete", true)) return undefined;
+      const r = await send({ action: "unshort", id: s.id });
+      if (!r.ok) { toast(r.data.error || "The short link couldn't be deleted."); return undefined; }
+      toast("Deleted the short link.");
       setsAgain();
-      return;
+      return null;
     }
-    if (act.dataset.short === "split") {
-      act.disabled = true;
-      const r = await apiPost("/api/sets", { action: "split", id: s.id });
-      act.disabled = false;
-      if (!r.ok) { toast(r.data.error || "That set couldn't be split."); return; }
+    if (what === "split") {
+      const r = await send({ action: "split", id: s.id });
+      if (!r.ok) { toast(r.data.error || "That set couldn't be split."); return undefined; }
       control.close("no");
       toast(tr("Made {0} sets from {1}, each small enough to share. Share each one from its tile.", r.data.made.length, s.name));
       await setsAgain();
-      return;
+      return undefined;
     }
-    if (!canLock()) { toast(NO_LOCK); return; }
-    act.disabled = true;
-    const key = got.short ? got.short.code.split(".")[2] : b64u(crypto.getRandomValues(new Uint8Array(16)));
-    const r = await apiPost("/api/sets", { action: "short", id: s.id, code: got.code, key, data: await lockSet(got.code, key) });
-    act.disabled = false;
-    if (!r.ok) { toast(r.data.error || "The short link couldn't be made."); return; }
-    const was = got.short;
-    got.short = r.data.short; drawShort();
-    toast(tr(was ? "Updated the short link. It works until {0}." : "Made a short link. It works until {0}.", day(got.short.expires)));
+    if (!canLock()) { toast(NO_LOCK); return undefined; }   // (make one, or update the one there is)
+    const key = short ? short.code.split(".")[2] : b64u(crypto.getRandomValues(new Uint8Array(16)));
+    const r = await send({ action: "short", id: s.id, code: got.code, key, data: await lockSet(got.code, key) });
+    if (!r.ok) { toast(r.data.error || "The short link couldn't be made."); return undefined; }
+    toast(tr(short ? "Updated the short link. It works until {0}." : "Made a short link. It works until {0}.", day(r.data.short.expires)));
     setsAgain();   // (its tile says it has one)
-    box.querySelector("input").select();
-  });
+    return r.data.short;
+  };
+  // Copy the link, or a message with it. False when the browser won't.
+  const copy = async (how, short) => {
+    try { await navigator.clipboard.writeText(how === "short" ? short.link : shareMessage(s.name, got.count, short.link, short.expires, how === "discord")); }
+    catch (e) { return false; }
+    toast(how === "short" ? "Copied the short link." : how === "discord" ? tr("Copied a message for Discord. Paste it there.") : tr("Copied a message. Paste it wherever you're sharing the set."));
+    return true;
+  };
+  const link = HoardUI.sets.share(d, { short: got.short || null, days: got.short_days || 14, big: got.fits === false, why: got.why ? tr(got.why) : "",
+    parts: got.parts, leftOut: got.left_out || 0, day, href: safeUrl, act, copy }, tr);
   HoardUI.dialogs.open({ kind: "host", cls: "share", width: "mid", icon: "link", title: s.name, nameTitle: true, content: d, control, tr,
     detail: tr(got.count === 1 ? "Anyone with this link can see the product in this set, where to buy it, and your note and photos."
       : "Anyone with this link can see the {0} products in this set, where to buy each one, and your note and photos.", got.count) + " " +
       tr("To add the set to their own Hoard, they choose Add a shared set in Sets and paste the link."),
-    cancel: tr("Close"), ok: "" });   // (its link's own buttons, and Close; the keyboard starts on the link, or on Make a short link)
+    cancel: tr("Close"), ok: "" }).then(link.close);   // (its link's own buttons, and Close; the keyboard starts on the link, or on Make a short link)
 }
 // Share a set: its code, and a short link to it.
 async function shareSet(s) {
@@ -7189,9 +7128,10 @@ if (new Date().getMonth() === 3 && new Date().getDate() === 1) document.document
    the page it's about, the rest dimmed but still yours to use; a step that asks you to try something (open one of your
    own items, choose two) goes on by itself once you have. It carries on from the Library to Downloads (in
    sessionStorage), and a step about something you don't have yet (nothing downloaded, no updates) is passed by. */
-const TOUR = { i: -1, timer: null, card: null, ring: null, pick: null, ready: 0, tags: 0, offered: false, drawn: -1, follow: null };
+const TOUR = { i: -1, timer: null, card: null, ring: null, pick: null, ready: 0, tags: 0, offered: false, drawn: -1, follow: null, there: false };
 // Moving between the tour's steps is slow enough to follow by eye (issue #265): the page scrolls smoothly to what's
 // next, the ring moves to it, and the card shows a moment later, beside it. With Reduce motion (motionOk), all at once.
+const TOUR_DOCKED = 560;   // px: a window this narrow has the tour's card along its foot
 const TOUR_FOLLOW = 650;   // ms: the ring's move (.tour-ring's transition), and a moment to take it in
 // Navigation changes the active view without replacing this script.
 const onDownloads = () => APP.active === "downloads";
@@ -7243,6 +7183,12 @@ function tourSection(el) {
   for (let n = h.nextElementSibling; n && n.tagName !== "H3" && !n.classList.contains("path"); n = n.nextElementSibling) out.push(n);
   return out;
 }
+// Show the views and filters at the side, for the steps about them, where they're put away: behind the bar's Filters in
+// a narrow window. Put away again after.
+function tourFilters(on) {
+  const side = $("#filters");
+  if (side && matchMedia("(max-width: 860px)").matches && side.classList.contains("open") !== on) $("#filtersToggle").click();
+}
 // Whether Look inside is open.
 const tourInsideOpen = () => { const w = $("#insideWin"); return !!w && !w.hidden; };
 // Open Sets and Wishlists, for the steps about what's in it: as its tab does, when you went on without opening it, or
@@ -7291,7 +7237,7 @@ const TOUR_STEPS = [
     title: () => tr("Do it to all of them"),
     body: () => tourSay(tr("This bar works on everything you chose: download them, tag them, or archive, hide or remove them. Right-click a tile for the same menu, and press Esc to deselect them.")),
     leave: () => clearSelection() },
-  { id: "views", page: "library", at: () => $("#views"),
+  { id: "views", page: "library", at: () => $("#views"), enter: () => tourFilters(true), leave: () => tourFilters(false),
     title: () => tr("Archive, Removed and Hidden"),
     // (Removed shows once something's in it, Hidden once there's a PIN: renderViews)
     body: () => tourSay(tr("Archive puts away what you're done with, without losing it. Removed is for what doesn't belong: a sync never downloads it again. Hidden keeps things behind a PIN. Removed and Hidden show up here once you've removed or hidden something.")) },
@@ -7346,10 +7292,10 @@ const TOUR_STEPS = [
     open: tourSetsOn,
     body: () => tourSay(tr("Mix and match picks an avatar and an outfit at random from what you own, by your tags' kinds: an Avatar tag on your bases, and Clothing tags on your clothes. Keep the picks you like, pick the rest again, and make a set of them.")),
     leave: tourSetsOff },
-  { id: "updates", page: "downloads", at: () => $('#views [data-view="updates"]'),
+  { id: "updates", page: "downloads", at: () => $('#views [data-view="updates"]'), enter: () => tourFilters(true), leave: () => tourFilters(false),
     title: () => tr("Asset updates"),
     body: () => tourSay(tr("When a store has newer files for something you downloaded, it's listed here. Settings can keep the previous version too, so you can go back.")) },
-  { id: "space", page: "downloads", at: () => $('#views [data-view="space"]'),
+  { id: "space", page: "downloads", at: () => $('#views [data-view="space"]'), enter: () => tourFilters(true), leave: () => tourFilters(false),
     title: () => tr("Disk space"),
     body: () => tourSay(tr("What takes the most room, files kept twice, what no project uses, and products you have from more than one store. Try it: Disk space.")),
     done: () => state.view === "space" },
@@ -7452,9 +7398,24 @@ function tourShow(n, dir) {
   TOUR.i = n; TOUR.ready = Date.now() + 600;   // (what you did just before doesn't count for this step)
   tourSave(s.id);
   try { if (s.enter) s.enter(); } catch (e) { /* the page changed under it */ }
-  const el = tourTarget(s)[0];
-  if (el) el.scrollIntoView({ block: "center", inline: "nearest", behavior: motionOk() ? "smooth" : "auto" });
-  tourDraw();
+  const docked = innerWidth <= TOUR_DOCKED;
+  if (docked) tourDraw();   // (first: how tall its card is says where there's room)
+  TOUR.there = tourScroll(tourTarget(s), docked);
+  if (!docked) tourDraw();
+}
+// Scroll what a step is about to the middle of the window, or, on a phone, of what its card at the foot leaves. False
+// when it isn't on the page yet.
+function tourScroll(parts, docked) {
+  const el = parts[0];
+  if (!el || !el.getClientRects().length) return false;
+  const was = el.style.scrollMarginBottom, z = pageZoom();
+  if (docked) {
+    const under = parts.at(-1).getBoundingClientRect().bottom - el.getBoundingClientRect().bottom;   // (a section of the details: all of it)
+    el.style.scrollMarginBottom = `${Math.max(0, under) / z + TOUR.card.offsetHeight + 24}px`;
+  }
+  el.scrollIntoView({ block: "center", inline: "center", behavior: motionOk() ? "smooth" : "auto" });
+  el.style.scrollMarginBottom = was;
+  return true;
 }
 // Go to the tour's next or last step, or end it.
 function tourMove(how) {
@@ -7512,8 +7473,9 @@ function tourPlace() {
   c.classList.toggle("middle", !seen);
   if (!seen) { c.style.left = c.style.top = ""; c.classList.remove("docked"); ring.removeAttribute("style"); return; }
   const top = Math.max(r.top - pad, 0), bottom = Math.min(r.bottom + pad, innerHeight);
-  Object.assign(ring.style, { left: `${(r.left - pad) / z}px`, top: `${top / z}px`, width: `${(r.width + pad * 2) / z}px`, height: `${(bottom - top) / z}px` });
-  if (innerWidth <= 560) { c.style.left = c.style.top = ""; c.classList.add("docked"); return; }
+  const left = Math.max(r.left - pad, 3), right = Math.min(r.right + pad, innerWidth - 3);   // (all of it on the screen, at its edges too)
+  Object.assign(ring.style, { left: `${left / z}px`, top: `${top / z}px`, width: `${(right - left) / z}px`, height: `${(bottom - top) / z}px` });
+  if (innerWidth <= TOUR_DOCKED) { c.style.left = c.style.top = ""; c.classList.add("docked"); return; }
   c.classList.remove("docked");
   let x, y;
   if (innerHeight - bottom >= h + gap + m) { y = bottom + gap; x = r.left; }
@@ -7528,6 +7490,7 @@ function tourPlace() {
 function tourTick() {
   const s = TOUR.steps[TOUR.i];
   if (!s || !TOUR.card) return;
+  if (!TOUR.there) TOUR.there = tourScroll(tourTarget(s), innerWidth <= TOUR_DOCKED);   // (drawn since: Sets and Wishlists, as it's read)
   tourPlace();
   let done = false;
   try { done = !!(s.done && Date.now() > TOUR.ready && s.done()); } catch (e) { done = false; }

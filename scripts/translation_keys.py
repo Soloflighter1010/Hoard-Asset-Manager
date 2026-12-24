@@ -53,6 +53,17 @@ def calls(files=None) -> list[dict]:
         else:
             sources = [source]
         inputs.extend({"source": text, "file": str(path)} for text in sources)
+    return _node(inputs)
+
+
+def written() -> list[dict]:
+    """The words the Svelte parts have in their markup, as the page's translator looks them up: [{key, file, line}]."""
+    return _node([{"source": path.read_text("utf-8"), "file": path.name, "words": True}
+                  for path in sorted((ROOT / "ui").glob("*.svelte"))])
+
+
+def _node(inputs: list[dict]) -> list[dict]:
+    """What scripts/i18n_keys.mjs finds in these sources."""
     try:
         result = subprocess.run(["node", str(ROOT / "scripts" / "i18n_keys.mjs")], input=json.dumps(inputs),
                                 text=True, encoding="utf-8", capture_output=True, check=True, timeout=60)

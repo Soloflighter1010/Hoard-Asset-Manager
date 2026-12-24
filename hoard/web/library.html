@@ -372,7 +372,7 @@ body.selecting .ondisk-mark, .slot:focus-visible .ondisk-mark { right: 38px; }
 .d-art .ph b { font-size: 96px; }
 .d-name { font: 400 26px/1.2 var(--display); margin: 20px 0 6px; overflow-wrap: anywhere; }
 .d-by { margin: 0; color: var(--dust); }
-.d-store { display: flex; align-items: center; gap: 9px; margin: 10px 0 0; font-weight: 700; }
+.d-store { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 9px; margin: 10px 0 0; font-weight: 700; }
 .note { margin: 14px 0 0; padding: 12px 14px; border-radius: 12px; background: var(--stone); font-size: 14px; }
 .actions { display: flex; gap: 8px; flex-wrap: wrap; margin: 20px 0 4px; }
 .actions.links { margin: 10px 0 0; }
@@ -720,7 +720,7 @@ body.selecting.dl-both .imppanel { bottom: calc(108px + var(--dl-h, 0px)); }
 .setup .langpick label > span { display: grid; gap: 2px; }
 @media (max-width: 560px) { .setup .langpick { grid-template-columns: 1fr; } }
 .setup .closepick .muted { display: block; margin-top: 4px; font-weight: 500; }
-.setup .access-pick { display: grid; gap: 10px; margin: 16px 0; }
+.setup .access-pick { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin: 16px 0; }
 .setup .access-pick label { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 12px; background: var(--stone); font-weight: 700; }
 .setup .access-pick label > span { flex: 1; }
 .setup .access-pick select { min-width: 0; max-width: 60%; height: var(--btn-h-sm); padding: 0 30px 0 12px; border: 0; border-radius: 8px;

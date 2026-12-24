@@ -90,7 +90,9 @@ a view's script stays there. The parts so far:
   and the tiles of your sets and wishlists (`ui/SetsRoot.svelte`, `ui/SetTile.svelte`); a set or wishlist opened, its
   head, its note and photos and a wishlist's tools (`ui/SetHead.svelte`, `ui/SetExtra.svelte`, `ui/SetPhotos.svelte`),
   and its products the page has no tile of its own for, with their prices (`ui/SetMore.svelte`, `ui/SetItem.svelte`,
-  `ui/SetPrice.svelte`), their pictures (`ui/SetArt.svelte`) and icons (`ui/SetIcon.svelte`). `shared.js` makes their
+  `ui/SetPrice.svelte`), their pictures (`ui/SetArt.svelte`) and icons (`ui/SetIcon.svelte`); and what two pop-ups
+  hold, Share's short link (`ui/ShareLink.svelte`, `share`) and Mark products on this photo (`ui/PhotoMarks.svelte`,
+  `photoMarks`). `shared.js` makes their
   models (`drawSets`), and `sets.view(box, kind, model, tr)` and `sets.more(box, model, tr)` draw each part again only
   when its model changes, so a note being written isn't lost when the page is drawn again. The buttons and fields are
   `shared.js`'s, by their data attributes, as before.
@@ -127,12 +129,15 @@ a view's script stays there. The parts so far:
   keeps each open log open and scrolled where it was, and adds the background work under it. A file's bar
   (`ui/Transfer.svelte`) and a task's count (`ui/Pace.svelte`) are parts of it, and Downloads' panel keeps each in a box
   of its own with `transfer(box, model)` and `pace(box, model)`, changed in place so the bar slides.
-- **A product's details** (`ui/LibraryDetail.svelte`, `ui/DownloadDetail.svelte`, `ui/detail.js`, `HoardUI.detail`,
-  issue #444): what each page shows under the details' frame, by `show(detail, "library" | "downloads", model, tr)`.
-  Your note (`ui/ProductNote.svelte`), its type and tags (`ui/ProductTags.svelte`) and its sets
-  (`ui/ProductSets.svelte`) are the same on both pages. `products.js` still draws the frame (picture, name, store,
-  facts, 18+), and each page's `showDetail` makes the model from the same helpers as before, which now return data.
-
+- **A product's details** (`ui/ProductFrame.svelte`, `ui/LibraryDetail.svelte`, `ui/DownloadDetail.svelte`,
+  `ui/detail.js`, `HoardUI.detail`, issue #444): the frame both pages share (picture, name, creator, store, Hoard
+  ready, what's wrong with it, facts, 18+) with the page's own part under it, by `show(detail, "library" |
+  "downloads", frame, model, tr)`. `products.js` (`renderProductDetail`) makes the frame's model, with its picture (a
+  node it keeps between redraws, as the tiles' are), and each page's `showDetail` its part's. Your note
+  (`ui/ProductNote.svelte`), its type and tags (`ui/ProductTags.svelte`) and its sets (`ui/ProductSets.svelte`) are the
+  same on both pages. `release(detail)` lets go of what's drawn, and empties it.
+- **What went wrong** (`ui/MascotLog.svelte`, `ui/mascotlog.js`, `HoardUI.mascotlog`, issue #444): the list the mascot
+  opens, with Clear, Open logs folder and Create a support report. `mascot.js` keeps the list and does what they say.
 - **The tiles** (`ui/ProductTile.svelte`, `ui/tiles.js`, `HoardUI.tiles`, issue #444): a product's tile, the same in
   the Library and Downloads. `products.js` (`productTile`) makes its values and its picture (a node it keeps between
   redraws, issue #406); a grid lets go of its tiles before drawing them again.
@@ -161,6 +166,11 @@ These are still made in `shared.js` or a view's script, and say why:
 - **What's new** (`loadNews`): each release's notes come from the changelog as HTML Hoard made when it was built, so
   they're put in as they are; the frame around them is two lines.
 - **The page saved for Print or Save** (`library.js`): a whole HTML file to save, not part of the page.
+- **The mascot** (`mascot.js`): one fixed drawing Hoard ships, with its poses, hats and moods as attributes that
+  `mascot.css` reads. The website's demo, the press kit and the videos draw it from the same file.
+- **The windows and Settings rows written in `library.html`** (closing Hoard, choosing files, a support report, the PIN,
+  the itch.io key, Check downloads): the page's own HTML, with nothing of yours in it until a script puts text or
+  a Svelte part in its place. They'd be the same markup in a component, and they're there before any script has run.
 - **Hoard has stopped**: the last line drawn when the pages can't go on, which mustn't need anything else to work.
 
 None uses `{@html}` or accepts user text as markup. `node scripts/build_ui.mjs` compiles `ui/main.js` into

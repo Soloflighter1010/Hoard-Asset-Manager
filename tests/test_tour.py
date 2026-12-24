@@ -333,6 +333,32 @@ class Tour(IsolatedTestCase):
         self.assertEqual(self.errors, [])
         page.close()
 
+    def test_on_a_phone_each_part_shows_above_the_card(self):
+        """The card's along a phone's foot. It covered Tags' box to type in, Wishlists' buttons were looked for before they
+        were drawn, and Archive, Asset updates and Disk space were behind Filters, with nothing to try."""
+        self.serve()
+        page = self.open()
+        page.emulate_media(reduced_motion="reduce")   # (each step shown at once)
+        page.set_viewport_size({"width": 390, "height": 844})
+        page.evaluate("() => tourStart(0)")
+        seen, whole = [], {"choose", "downloads"}   # (the grid: too tall for any screen)
+        for _ in range(40):
+            page.wait_for_function("""whole => { if (TOUR.i < 0) return true;
+                const s = TOUR.steps[TOUR.i], card = TOUR.card.getBoundingClientRect(), r = TOUR.ring.getBoundingClientRect();
+                if (!s.at) return TOUR.ring.classList.contains('none');
+                return !TOUR.ring.classList.contains('none') && r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.height > 12 &&
+                    (whole.includes(s.id) || r.bottom <= card.top); }""", arg=[*whole])
+            step = page.evaluate("() => TOUR.i < 0 ? null : TOUR.steps[TOUR.i].id")
+            if step is None:
+                break
+            seen.append(step)
+            page.evaluate("() => tourMove('next')")   # (On to your downloads goes to the other page)
+            page.wait_for_function("was => typeof TOUR === 'object' && (TOUR.i < 0 || TOUR.steps[TOUR.i].id !== was)", arg=step)
+        for step in ("views", "tags", "wishlists", "mix", "updates", "space", "projects", "end"):
+            self.assertIn(step, seen)
+        self.assertFalse(page.evaluate("() => $('#filters').classList.contains('open')"), "Filters are put away again")
+        self.assertEqual(self.errors, [])
+
     def test_on_screen_at_the_largest_text_size(self):
         """Text size zooms the whole page: the card and its ring were placed by the window's pixels, so at 130% and up
         they landed past the target, the card off the window's edge."""

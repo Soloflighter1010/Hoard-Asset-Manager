@@ -65,9 +65,11 @@
 <nav class="setjump" aria-label={tr("Parts of Settings")}>
   <input type="search" id="setFind" class="set-find" bind:value={q} placeholder={tr("Find a setting")}
          aria-label={tr("Find a setting")} autocomplete="off" spellcheck="false">
-  {#each parts as part, i}
-    <button data-jump={part.id} hidden={!found[i].any}>{tr(part.title)}</button>
-  {/each}
+  <div class="set-parts">
+    {#each parts as part, i}
+      <button data-jump={part.id} hidden={!found[i].any}>{tr(part.title)}</button>
+    {/each}
+  </div>
 </nav>
 <div class="set-body">
   <p class="set-saved">{tr("Changes are saved as you make them.")}</p>
@@ -119,6 +121,7 @@
   .set-find { width: 100%; height: var(--btn-h-sm, 34px); margin: 0 0 8px; padding: 0 12px; border: 0; border-radius: 9px;
     background: var(--stone); color: var(--bone); font: 500 13.5px var(--body); box-shadow: inset 0 0 0 1px var(--seam); }
   .set-find:focus { outline: none; box-shadow: inset 0 0 0 2px var(--gold); }
+  .set-parts { display: contents; }   /* (on a phone, a row to swipe: looks.css) */
   /* Features: a switch for each part of Hoard you can turn off */
   .set-switches { display: grid; gap: 0; padding: 0; }
   .set-switch { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 12px 0;

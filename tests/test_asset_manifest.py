@@ -336,8 +336,8 @@ class InLocal(IsolatedTestCase):
         by_name = {a["name"]: a for a in index["assets"]}
         self.assertEqual(by_name["Cyberpunk Jacket"]["manifest"]["version"], "2.4.0")
         self.assertIsNone(by_name["Plain"]["manifest"])
-        shown = (REPO / "hoard" / "web" / "products.js").read_text("utf-8")
-        self.assertIn('"Hoard ready"', shown, "the details' chip")
+        shown = (REPO / "ui" / "ProductFrame.svelte").read_text("utf-8")
+        self.assertIn(">Hoard ready</span>", shown, "the details' chip")
         self.assertNotIn("Hoard ready", plain.get("note") or "")
 
     def test_a_changed_record_is_checked_on_reading(self):

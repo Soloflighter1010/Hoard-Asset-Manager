@@ -15,7 +15,7 @@ from pathlib import Path
 from unittest import mock
 
 
-from hoard.vpm import backup, listing, preload, templates, unity, unitypackage
+from hoard.vpm import backup, listing, preload, templates, unity, unity6, unitypackage
 from hoard.vpm.project import UnityProject
 from hoard.vpm.version import UnityVersion, VersionRange
 
@@ -304,6 +304,99 @@ class Templates(Temp):
         p = templates.create(self.vcc, [], two["id"], self.tmp, "Two Packages", UnityVersion.parse("2022.3.22f1"))
         self.assertEqual((p.folder / "Assets/Shared/a.mat").read_bytes(), b"first")
         self.assertIn(G1, (p.folder / "Assets/Shared/a.mat.meta").read_text())
+
+
+class Unity6(Temp):
+    """Issue #442: which Unity a project is for once it's been moved to Unity 6, and the parts of the move."""
+
+    def note(self, project, **changes):
+        (project / "Library").mkdir(exist_ok=True)
+        (project / "Library" / "VRCProjectUpgradeMarker.json").write_text(json.dumps(
+            {"upgradedFrom": {"full": "2022.3.22f1", "major": 2022, "minor": 3, "patch": 22}, "wizardCompleted": False,
+             "sceneList": [], "upgradedScenes": None, **changes}))
+        self.sdk(project, "6000.0")
+
+    def sdk(self, project, for_unity):
+        base = project / "Packages" / "com.vrchat.base"
+        base.mkdir(parents=True, exist_ok=True)
+        (base / "package.json").write_text(json.dumps({"name": "com.vrchat.base", "version": "3.0.0", "unity": for_unity}))
+
+    def test_a_project_moved_and_not_opened_yet_is_unity_6s(self):
+        from hoard.vpm.project import read_unity_version, summary
+        p = self.project()
+        version = p / "ProjectSettings" / "ProjectVersion.txt"
+        version.write_text("m_EditorVersion: 2022.3.22f1\n")
+        self.assertEqual(str(read_unity_version(p)[0]), "2022.3.22f1")
+        self.note(p)
+        self.assertEqual([str(x) for x in read_unity_version(p)], [unity6.VERSION, unity6.REVISION])
+        self.assertEqual(summary(p)["unity"], unity6.VERSION, "in the list too")
+        self.sdk(p, "2022.3")   # (its backup from before the move, unpacked over it: the note is still in Library)
+        self.assertEqual(str(read_unity_version(p)[0]), "2022.3.22f1", "Unity 2022's again")
+        self.sdk(p, "6000.0")
+        version.write_text("m_EditorVersion: 6000.0.70f1\n")   # (Unity has opened it, a newer one: it says which)
+        self.assertEqual(str(read_unity_version(p)[0]), "6000.0.70f1")
+        version.write_text("m_EditorVersion: 2022.3.22f1\n")
+        for other in ({"wizardCompleted": True}, {"upgradedFrom": {"full": "2022.3.6f1"}}, {"upgradedFrom": None}):
+            self.note(p, **other)
+            self.assertEqual(str(read_unity_version(p)[0]), "2022.3.22f1", other)
+        (p / "Library" / "VRCProjectUpgradeMarker.json").write_text("{")
+        self.assertEqual(str(read_unity_version(p)[0]), "2022.3.22f1", "a note that can't be read is none")
+
+    def test_the_note_names_every_scene(self):
+        p = self.project()
+        (p / "Assets" / "Scenes").mkdir(parents=True)
+        for name, guid in (("Main.unity", G1), ("Scenes/Club.UNITY", G2), ("Scenes/Gone.unity", "f" * 32), ("a.mat", "e" * 32)):
+            (p / "Assets" / (name + ".meta")).write_text(f"fileFormatVersion: 2\nguid: {guid}\n")
+            if "Gone" not in name:   # (a scene deleted outside Unity leaves its .meta: not a scene any more)
+                (p / "Assets" / name).write_text("x")
+        unity6.mark(p, UnityVersion.parse("2022.3.22f1"))
+        note = json.loads((p / "Library" / "VRCProjectUpgradeMarker.json").read_text("utf-8"))
+        self.assertEqual(note, {"upgradedFrom": {"full": "2022.3.22f1", "major": 2022, "minor": 3, "patch": 22},
+                                "wizardCompleted": False, "sceneList": [G1, G2], "upgradedScenes": None})
+
+    def test_unitys_own_packages(self):
+        p = self.project()
+        path = p / "Packages" / "manifest.json"
+        path.write_text(json.dumps({"dependencies": {"com.unity.ide.vscode": "1.2.5", "com.unity.ugui": "1.0.0", "z.mine": "file:../z"},
+                                    "scopedRegistries": [1]}))
+        self.assertEqual(unity6.tidy(p), ["com.unity.ide.vscode"])
+        self.assertEqual(json.loads(path.read_text("utf-8")),
+                         {"dependencies": {"com.unity.ugui": "1.0.0", "z.mine": "file:../z"}, "scopedRegistries": [1]}, "the rest is kept")
+        self.assertEqual(unity6.tidy(p), [], "nothing left to take out")
+
+    def test_a_new_project_for_it(self):
+        for kind, sdk in ((templates.AVATARS, "com.vrchat.avatars"), (templates.WORLDS, "com.vrchat.worlds")):
+            p = templates.create(self.vcc, [], kind, self.tmp, sdk, unity6.UNITY)
+            self.assertEqual((str(p.unity), p.revision, set(p.dependencies)), (unity6.VERSION, unity6.REVISION, {sdk}))
+            self.assertEqual((p.upm["com.unity.ugui"], "com.unity.textmeshpro" in p.upm), ("2.0.0", False))
+            self.assertIn("com.unity.modules.physics", p.upm, "what both have stays")
+        listed = {t["id"]: t["unity"] for t in templates.templates(self.vcc, [])}
+        self.assertEqual((listed[templates.AVATARS][0], listed[templates.AVATARS][-1]), ("2022.3.22f1", unity6.VERSION),
+                         "offered, and never what a new project starts with")
+
+    def test_a_copy_of_a_project(self):
+        p = self.project("Rusk")
+        for name in ("Assets/a.txt", "Library/cache.bin", "Temp/x", ".git/HEAD", "Packages/own/package.json"):
+            (p / name).parent.mkdir(parents=True, exist_ok=True)
+            (p / name).write_text(name)
+        shared = self.tmp / "Shared"
+        shared.mkdir()
+        try:
+            (p / "Assets" / "Shared").symlink_to(shared, target_is_directory=True)
+            self.assertEqual(unity6.links(p), ["Assets/Shared"], "said, as the copy leaves it out")
+        except OSError:   # (Windows without the right to make links)
+            self.assertEqual(unity6.links(p), [])
+        dest = self.tmp / "Rusk Unity 6"
+        self.assertGreaterEqual(unity6.copy(p, dest), 2)
+        self.assertEqual(sorted(x.name for x in dest.iterdir() if x.name in ("Assets", "Library", "Temp", ".git", "Packages")), ["Assets", "Packages"])
+        self.assertEqual((dest / "Assets" / "a.txt").read_text(), "Assets/a.txt")
+        self.assertFalse((dest / "Assets" / "Shared").exists())
+        with self.assertRaises(FileExistsError):
+            unity6.copy(p, dest)
+        self.assertTrue((dest / "Assets" / "a.txt").is_file(), "a folder that's there is never touched")
+        with mock.patch.object(unity6.shutil, "copy2", side_effect=PermissionError(13, "in use")), self.assertRaises(OSError):
+            unity6.copy(p, self.tmp / "Half")
+        self.assertFalse((self.tmp / "Half").exists(), "nothing is left of one that couldn't be made")
 
 
 class ProjectList(Temp):

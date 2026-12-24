@@ -142,6 +142,33 @@ class SideBySide(IsolatedTestCase):
         self.assertEqual(again.jobs.start("refresh", ["gumroad"]), "queued", "and another waits behind it")
         self.assertEqual(len(again.jobs._queue), 2)
 
+    def test_a_waiting_task_is_never_nowhere(self):
+        """As its turn came, a task was off the waiting ones before it was running (for as long as that took to write
+        down), and as it ended it was no longer running before it was in the history. A page that looked just then took
+        it for done, found no word of it, and never said how it went (Take out of Local, on a busy Windows runner)."""
+        runner, looks = self.srv.jobs, []
+
+        def look(*_):
+            """Where Tasks has the task now."""
+            t = runner.tasks()
+            looks.append([where for where, jobs_there in (("waiting", t["queue"]), ("running", [t["current"]] if t["current"] else []),
+                                                          ("finished", t["history"])) if any(j["task"] == "verify" for j in jobs_there)])
+        write, now = jobs.storage.write_document, jobs.now_iso
+        runner._verify = look
+        self.assertTrue(runner.busy.acquire(timeout=5))
+        self.assertEqual(runner.start("verify", []), "queued")
+        look()
+        with mock.patch.object(jobs.storage, "write_document", lambda path, *a, **k: (look(), write(path, *a, **k))[1]), \
+                mock.patch.object(jobs, "now_iso", lambda: (look(), now())[1]):
+            runner.busy.release()
+            runner.kick()
+            self.assertTrue(wait_for(self, lambda: not runner.state["running"] and not runner.state["queue"]))
+        look()
+        self.assertEqual((looks[0], looks[-1]), (["waiting"], ["finished"]))
+        self.assertIn(["running"], looks)
+        self.assertNotIn([], looks, "somewhere at every look")
+        self.assertGreater(len(looks), 5)
+
     def test_two_that_use_the_same_wait_for_each_other(self):
         self.assertEqual(self.srv.jobs.start("download", ["booth"]), "started")
         self.assertTrue(wait_for(self, lambda: self.ran))

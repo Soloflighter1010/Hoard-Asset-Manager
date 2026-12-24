@@ -416,6 +416,8 @@ vpm/
                    project back as it was
   templates.py     VRChat's avatar and world templates (vrc-get's, in templates/), Blank, ALCOM's .alcomtemplate
                    files, and making a project from one
+  unity6.py        Unity 6 for VRChat's projects: which version, a new project for it (from the 2022 templates), and what
+                   moving a Unity 2022 project to it takes (api.Service._move_to_unity6: a copy, or backed up first)
   unitypackage.py  puts a .unitypackage's files straight into a project (as ALCOM does), never over one already there
   preload.py       your library in a project: which .unitypackage and VPM package files a download has, and putting
                    them in; the VPM packages for the tools What it needs knows

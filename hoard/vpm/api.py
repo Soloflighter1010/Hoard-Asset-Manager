@@ -17,14 +17,14 @@ from pathlib import Path
 from .. import loading
 from ..common import log
 from ..safety import DataFileError
-from . import autoupdate, backup, environment, git, imports, listing, logbook, presets, repos, resolve, templates, unity
+from . import autoupdate, backup, environment, git, imports, listing, logbook, presets, repos, resolve, templates, unity, unity6
 from .logbook import Warn
 from .manifest import valid_name
 from .preload import apply as put_in
 from .preload import contents, suggested_packages
 from .project import TYPE_NAMES, ProjectError, UnityProject, disk_use, is_project
 from .repos import Selector
-from .version import UnityVersion, Version, VersionError, VersionRange
+from .version import DependencyRange, UnityVersion, Version, VersionError, VersionRange
 
 MAX_PACKAGES_LISTED = 5000
 # Hoard for Unity: in every new project unless you leave it out, from its own repository (added when it isn't yet)
@@ -89,6 +89,7 @@ class Service:
             "presets": presets.load(),
             "backups": self.backups(summary=True),
             "hoard_for_unity": {"package": HOARD_PACKAGE, "repo": HOARD_REPO, "repo_added": self._has_hoard(coll)},
+            "unity6": {"version": unity6.VERSION, "beta": unity6.beta(coll), "download": unity6.DOWNLOAD},
         }
 
     def updates(self) -> dict:
@@ -204,7 +205,8 @@ class Service:
                 "type_name": TYPE_NAMES.get(p.project_type(), "Unknown"), "editor": unity.editor_for(p.unity, editors),
                 "editors": editors, "open_in_unity": p.unity_running(), "packages": packages,
                 "needs_repair": resolve.needs_repair(p), "preloaded": state.get("preloaded") or [],
-                "favorite": bool(state.get("favorite")), "auto_update": autoupdate.preference(path)}
+                "favorite": bool(state.get("favorite")), "auto_update": autoupdate.preference(path),
+                "unity6": bool(p.unity and p.unity.major == 2022 and any(n in p.locked for n in unity6.SDK))}   # (can it move?)
 
     def _package_row(self, coll, p, name, version, have, own, show_pre, folder=None) -> dict:
         """A package as the project's page lists it: its version, a newer one if there is, where it comes from."""
@@ -331,6 +333,8 @@ class Service:
             return self._git_task(op, what)
         if op == "from-backup":
             return self._from_backup(what)
+        if op == "unity-6":
+            return self._move_to_unity6(what)
         path = self.listed(what.get("path"))
         if op == "auto-update":
             if autoupdate.preference(path) == "off":
@@ -436,6 +440,114 @@ class Service:
             log(Warn(f"Its packages couldn't all be installed ({e})"))
             said += " Some of its packages couldn't be installed: open it in Projects to see which."
         return said
+
+    # ---- a project moved to Unity 6 (issue #442, unity6.py)
+
+    def _for_unity6(self, project: UnityProject) -> resolve.Changes:
+        """The package changes that move a project to Unity 6, worked out as if it were there already: the VRChat SDK's
+        packages it has, at their newest version for Unity 6. Raises ProjectsError for a project that can't be moved."""
+        if project.unity is None or project.unity.major != 2022:
+            raise ProjectsError("This project is on Unity 6 already." if project.unity and project.unity >= unity6.UNITY else
+                                "Only a Unity 2022 project can move to Unity 6. Move it to Unity 2022.3.22f1 first.")
+        if not any(n in project.locked for n in unity6.SDK):
+            raise ProjectsError("This project doesn't have the VRChat SDK from a repository, so there's nothing for Hoard to "
+                                "move. Open it in Unity 6 yourself, or add the VRChat SDK in Packages first.")
+        coll, wanted = self.collection(), []
+        for name in (*unity6.SDK, unity6.RESOLVER):
+            if name not in project.locked:
+                continue
+            found = unity6.newest(coll, name)
+            if found is None:
+                raise ProjectsError(f"No repository has {name} for Unity 6. Refresh the repositories, then try again.")
+            wanted.append(found)
+        project.unity = unity6.UNITY
+        return resolve.add(project, coll, wanted, resolve.INSTALL)
+
+    def unity6_plan(self, path: str) -> dict:
+        """What moving a listed project to Unity 6 would do, for the page to say before it's done: the SDK's version now
+        and the one it gets (and whether that's still VRChat's open beta), the project's other packages that say they
+        don't work with it, whether Unity 6 is installed here, and a free name for a copy."""
+        path = self.listed(path)
+        try:
+            project = UnityProject.load(path)
+            came_from = str(project.unity)
+            changes = self._for_unity6(project)
+        except (ProjectError, resolve.ResolveError) as e:
+            raise ProjectsError(str(e)) from None
+        sdk = next(n for n in unity6.SDK if n in project.locked)
+        coll = self.collection()
+        apart = sorted({w for name, c in changes.conflicts.items() for w in (*c.packages, *([name] if c.unity else []))} - set(unity6.SDK))
+        editors = unity.find_editors(environment.database(self.settings().folder)["unityVersions"])
+        folder, n = Path(path), 1
+        while templates.check_name(folder.parent, copy_name := f"{folder.name} Unity 6" + (f" ({n})" if n > 1 else ""))[0] and n < 100:
+            n += 1
+        return {"name": folder.name, "unity": came_from, "to": unity6.VERSION, "sdk": str(project.locked[sdk][0]),
+                "sdk_to": str(unity6.newest(coll, sdk).version), "beta": unity6.beta(coll),
+                "apart": [project.installed[n].label() if n in project.installed else n for n in apart],
+                "installed": unity.editor_for(unity6.UNITY, editors) is not None, "download": unity6.DOWNLOAD,
+                "copy_name": copy_name, "open_in_unity": project.unity_running()}
+
+    def _move_to_unity6(self, what: dict) -> str:
+        """Move a project to Unity 6: a copy of it beside it (with a name of your choosing), which leaves the project as
+        it is, or the project itself, backed up first. Never while Unity has it open. A copy that couldn't be moved is
+        deleted; the project itself, when it couldn't, has its backup, which is named."""
+        path = self.listed(what.get("path"))
+        folder, name = Path(path), str(what.get("copy") or "").strip()
+        self._fetch_missing()
+        plan = self.unity6_plan(path)
+        if plan["open_in_unity"]:
+            raise ProjectsError(f"Unity has {folder.name} open. Close it, then move it to Unity 6.")
+        if name:
+            problem, _ = templates.check_name(folder.parent, name)
+            if problem:
+                raise ProjectsError(problem)
+            dest = folder.parent / name
+            log(f"Copying {folder.name} to {dest}")
+            try:
+                count = unity6.copy(folder, dest)
+            except OSError as e:
+                raise ProjectsError(f"{folder.name} couldn't be copied ({e.strerror or e}: {Path(str(e.filename or folder)).name}). "
+                                    "Nothing was changed.") from None
+            log(f"Copied {count:,} files")
+            try:
+                self._to_unity6(dest)
+            except BaseException:
+                shutil.rmtree(dest, ignore_errors=True)
+                raise
+            listing.add(str(dest))
+            listing.note(str(dest), created=time.strftime("%Y-%m-%dT%H:%M:%S"), copied_from=path)
+            done = f"Made {name}, a copy of {folder.name} for Unity 6. {folder.name} is as it was."
+            if apart := unity6.links(folder):   # (a folder shared between projects, say: never changed for all of them)
+                log(Warn("Not in the copy, as they're links to somewhere else: " + ", ".join(apart[:50])))
+                done += (f" {len(apart)} {'link' if len(apart) == 1 else 'links'} to other folders or files "
+                         f"{'is' if len(apart) == 1 else 'are'}n't in the copy ({', '.join(apart[:3])}{', ...' if len(apart) > 3 else ''}): put back what it needs.")
+        else:
+            log(f"Backing up {folder.name} first")
+            skipped = []
+            out = backup.back_up(folder, self.backups_folder(), set(), skipped=skipped)
+            if skipped:   # (a backup that's missing files is no backup to change a project after: nothing is changed)
+                out.unlink(missing_ok=True)
+                raise ProjectsError(f"{folder.name} wasn't moved: {len(skipped):,} of its files couldn't be backed up "
+                                    f"({', '.join(skipped[:5])}). Close anything that has them open, then try again.")
+            listing.note(path, backed_up=time.strftime("%Y-%m-%dT%H:%M:%S"))
+            log(f"Backed up to {out}")
+            try:
+                self._to_unity6(folder)
+            except (ProjectsError, ProjectError, resolve.ResolveError, OSError) as e:
+                raise ProjectsError(f"{folder.name} couldn't be moved to Unity 6: {e} Its backup from before is {out}.") from None
+            done = f"Moved {folder.name} to Unity 6. Its backup from before is {out}."
+        return done + (" Open it in Unity: the first time takes a while, and VRChat's Upgrade Wizard then goes through what "
+                       "changed. Test it before you upload it.")
+
+    def _to_unity6(self, folder: Path) -> None:
+        """The changes themselves, to a project's folder: the SDK's packages, Unity's own that are gone, and the Upgrade
+        Wizard's note, last, so a project is only ever called Unity 6's once all of it is done."""
+        project = UnityProject.load(folder)
+        came_from = project.unity
+        self._apply(project, self._for_unity6(project))
+        for gone in unity6.tidy(folder):
+            log(f"Took out {gone}, which Unity 6 doesn't have")
+        unity6.mark(folder, came_from)
 
     # ---- a product taken out of a project again (issue #378)
 
@@ -686,12 +798,22 @@ class Service:
             except repos.RepoError as e:
                 log(Warn(f"Hoard for Unity's repository couldn't be added ({e}), so the project is made without it"))
                 del extra[HOARD_PACKAGE]
+        sdk = {}   # (Unity 6's template asks for the SDK by its version: while it's a beta, a range wouldn't take it)
+        if u == unity6.UNITY and what.get("template") != templates.BLANK:
+            coll = self.collection()
+            sdk = {n: found for n in unity6.SDK if (found := unity6.newest(coll, n)) is not None}
+            if not sdk:
+                raise ProjectsError("No repository has the VRChat SDK for Unity 6. Refresh the repositories, then try again.")
         log(f"Making the project {name}")
         try:
             project = templates.create(settings.folder, sorted({e["version"] for e in editors}), str(what.get("template")),
                                        location, name, u, extra)
         except templates.TemplateError as e:
             raise ProjectsError(str(e)) from None
+        if asked := [n for n in project.dependencies if n in sdk]:
+            for n in asked:
+                project.add_dependency(n, DependencyRange.version(sdk[n].version))
+            project.save()
         path = str(project.folder)
         listing.add(path)
         listing.note(path, created=time.strftime("%Y-%m-%dT%H:%M:%S"), template=what.get("template"))

@@ -1989,5 +1989,5 @@ class WhatSetsSays(IsolatedTestCase):
         self.assertIn('data-setx="share" title={shareHow}', (ui / "SetHead.svelte").read_text(encoding="utf-8"))
         self.assertIn("shareHow: tr(SHARE_HOW)", page)
         self.assertRegex(page, r'const SHARE_HOW = "[^"]*share server for 14 days')
-        self.assertIn("Until then, a locked copy of the set is kept on Hoard's share server", page,
-                      "said beside a link already made, too")
+        self.assertIn("Until then, a locked copy of the set is kept on Hoard's share server",
+                      (ui / "ShareLink.svelte").read_text(encoding="utf-8"), "said beside a link already made, too")
