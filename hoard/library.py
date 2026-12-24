@@ -453,8 +453,9 @@ class Library:
     def forget_products(self, keys: set) -> int:
         """Delete these products (by product key) from the list, with their cached pictures. Returns how many."""
         with self.lock:
-            gone = [i for i in self.data["items"] if tag_key(i["store"], i["name"], i.get("id")) in keys]
-            self.data["items"] = [i for i in self.data["items"] if tag_key(i["store"], i["name"], i.get("id")) not in keys]
+            key_of = key_resolver()
+            gone = [i for i in self.data["items"] if key_of(i["store"], i["name"], i.get("id")) in keys]
+            self.data["items"] = [i for i in self.data["items"] if key_of(i["store"], i["name"], i.get("id")) not in keys]
             for store in {i["store"] for i in gone}:
                 info = self.data["stores"].get(store)
                 if isinstance(info, dict):
@@ -1079,10 +1080,11 @@ def public_pages(path: Path | None = None) -> dict[str, str]:
     if check_seal(raw, path) in ("changed", "foreign"):
         return {}
     found: dict[str, str] = {}
+    key_of = key_resolver()
     for i in Library.sanitize(raw)["items"]:
         page = next((u for u in (product_link(i["store"], i.get(k)) for k in ("page", "url", "creator_url")) if u), None)
         if page:
             if i.get("url"):
                 found.setdefault(i["url"], page)
-            found.setdefault(tag_key(i["store"], i["name"], i.get("id")), page)
+            found.setdefault(key_of(i["store"], i["name"], i.get("id")), page)
     return found

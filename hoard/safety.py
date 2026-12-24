@@ -912,6 +912,28 @@ def valid_rel(rel) -> bool:
     return True
 
 
+def _straight(inside: Path, parts) -> Path | None:
+    """inside (resolved already) joined with these names, when nothing on the way is a link or, on Windows, anything
+    else that leads elsewhere: what resolving it would give, for a look at each name rather than at every folder from
+    the drive down. None when that can't be said, and the caller resolves it."""
+    path = str(inside)
+    try:
+        for i, part in enumerate(parts):
+            # (names Windows reads as another: a drive or stream, one ending in dots or spaces, a short name)
+            if ":" in part or "/" in part or "\\" in part or part in ("", ".", "..") or part[-1] in ". " \
+                    or (os.name == "nt" and "~" in part):
+                return None
+            path = os.path.join(path, part)
+            st = os.lstat(path)
+            if stat.S_ISLNK(st.st_mode) or getattr(st, "st_file_attributes", 0) & _REPARSE:
+                return None
+    except FileNotFoundError:   # (nothing from here on is there, so there's no link in it either)
+        return inside.joinpath(*parts) if all(p and p[-1] not in ". " and not set(p) & set(":/\\") for p in parts[i:]) else None
+    except (OSError, ValueError):
+        return None
+    return inside.joinpath(*parts)
+
+
 def rel_to_path(base: Path, rel: str, inside: Path | None = None) -> Path:
     """Turn a path from a data file (always written with /) into a real path inside base.
 
@@ -921,6 +943,8 @@ def rel_to_path(base: Path, rel: str, inside: Path | None = None) -> Path:
     if not valid_rel(rel):
         raise UnsafePath(f"refused the path {rel!r}")
     path = base.joinpath(*rel.split("/"))
+    if inside is not None and _straight(inside, rel.split("/")) is not None:
+        return path
     inside, target = inside or base.resolve(), path.resolve()
     if target != inside and inside not in target.parents:
         raise UnsafePath(f"refused {rel!r}: it leads outside {base}")
@@ -1263,7 +1287,7 @@ def safe_join(root: Path, rel: str, resolved: Path | None = None) -> Path | None
     parts = [s for s in rel.replace("\\", "/").split("/") if s not in ("", ".", "..")]
     try:
         base = resolved or root.resolve()
-        p = base.joinpath(*parts).resolve()
+        p = (_straight(base, parts) if parts else None) or base.joinpath(*parts).resolve()
     except (OSError, ValueError):
         return None
     return p if p == base or base in p.parents else None

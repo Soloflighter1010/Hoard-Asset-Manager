@@ -313,6 +313,12 @@ def project_tasks_file():
 
 PROJECTS = "projects"   # Projects' lane: its tasks run on a thread of their own, never waiting behind a sync or download
 SIDE = "side"           # small tasks, beside the main lane's when they don't get in its way (issue #403)
+STORE = "store"         # reading a store or signing in to it, beside a download from another one
+
+
+def store_tasks_file():
+    """The store lane's finished tasks: its own file, as the side lane's are (see Jobs)."""
+    return data_dir() / "store-tasks.json"
 
 
 def side_tasks_file():
@@ -324,6 +330,9 @@ def side_tasks_file():
 # of files, Local's tasks, deleting downloaded files and checking downloads. Each goes there only while it doesn't
 # clash with what the main lane is running (claims), and waits in the main lane's queue as before when it does.
 SIDE_TASKS = frozenset({"list-files", "add-local", "konoasset", "bblm", "rescan-local", "remove-local", "delete-files", "verify"})
+# Reading a store's library or wishlists, or signing in or out, waited for a whole download to end though it was from
+# another store: while the main lane runs one, these run in the store lane beside it when they don't clash with it.
+STORE_TASKS = frozenset({"refresh", "quick-refresh", "login", "logout", "wishlists", "quick-wishlist", "links"})
 EVERY_STORE = "store:*"
 
 
@@ -424,8 +433,8 @@ class Jobs:
         self.cfg, self.lib = cfg, lib
         self.scheduler = scheduler or Scheduler(persistent=False)
         self.lane = lane
-        self._prefix = {PROJECTS: "p", SIDE: "s"}.get(lane, "")   # (its jobs' ids, told apart from the main lane's)
-        self.side: "Jobs | None" = None   # the main lane's side lane, for the small tasks that can run beside it (#403)
+        self._prefix = {PROJECTS: "p", SIDE: "s", STORE: "t"}.get(lane, "")   # (its jobs' ids, told apart from the main lane's)
+        self.sides: list["Jobs"] = []     # the main lane's side and store lanes, for what can run beside it (#403)
         self.peers: list["Jobs"] = []     # the lanes whose running task one of this lane's mustn't clash with
         self.gate = threading.Lock()      # (shared with the peers: what's running is looked at, and changed, one at a time)
         self.on_download_done = on_download_done or (lambda: None)
@@ -442,7 +451,8 @@ class Jobs:
         self.pending_link: str | None = None   # a sign-in link from an email, for the open sign-in window
         self.state = {"running": False, "task": None, "store": None, "message": "", "error": None,
                       "log": [], "report": None, "sync": False, "scheduled": False, "diagnostic": None,
-                      "queue": [], "job_id": None, "transfer": None, "partial": None, "pace": None}
+                      "queue": [], "job_id": None, "transfer": None, "partial": None, "pace": None,
+                      "nth": 0}   # (how many of STORE_TASKS it has started: one that began and ended between looks is seen)
         self._queue: list[dict] = []        # jobs waiting their turn, oldest first
         self._qlock = threading.Lock()      # the queue, and taking the runner from it
         self._current: dict | None = None
@@ -509,7 +519,7 @@ class Jobs:
 
     def _history_file(self):
         """Where this lane's finished tasks are kept (Projects' and the side lane's apart from the rest)."""
-        return project_tasks_file() if self.lane == PROJECTS else side_tasks_file() if self.lane == SIDE else tasks_file()
+        return {PROJECTS: project_tasks_file, SIDE: side_tasks_file, STORE: store_tasks_file}.get(self.lane, tasks_file)()
 
     def _counted(self, **counts: int) -> None:
         """What a task did, in numbers alone, kept with its report for its news (issue #342: "Add to Local: done"
@@ -540,12 +550,15 @@ class Jobs:
 
     def _stores_in_use(self) -> set:
         """The stores the task running now reads from or signs in to (all of them, for one that says none, or all),
-        whose pages the background reader leaves until it's done."""
-        job = self._current if self.state.get("running") else None
-        if not job or job.get("task") in self.NO_STORE_TASKS:
-            return set()
-        stores = [s for s in (job.get("stores") or []) if isinstance(s, str)]
-        return set(STORES) if not stores or "all" in stores else set(stores)
+        whose pages the background reader leaves until it's done; in the lanes beside this one too."""
+        used = set()
+        for lane in (self, *self.peers):
+            job = lane._current if lane.state.get("running") else None
+            if not job or job.get("task") in self.NO_STORE_TASKS:
+                continue
+            stores = [s for s in (job.get("stores") or []) if isinstance(s, str)]
+            used |= set(STORES) if not stores or "all" in stores else set(stores)
+        return used
 
     def _store_pages_step(self, context):
         """A few of each store's products' pages, the stores side by side (each at its own pace: they're different
@@ -615,11 +628,28 @@ class Jobs:
                 "files": dict(files) if files else None, "chosen": dict(chosen) if chosen else None,
                 "project": dict(project) if project else None, "then_refresh": bool(then_refresh),
                 "backup": dict(backup) if isinstance(backup, dict) else None}
-        # a small task beside what the main lane runs, when it doesn't get in its way (issue #403); one that does
-        # waits its turn here, as every task did before
-        if self.side is not None and task in SIDE_TASKS and not clash(claims(spec), self.running_claims()):
-            return self.side._take(spec, queue)
+        # a small task, or one with another store, beside what the main lane runs, when it doesn't get in its way (issue
+        # #403); one that does waits its turn here, as every task did before
+        beside = [lane for lane in self.sides if lane.takes(task, self.state["running"])]
+        if beside and not clash(claims(spec), self.running_claims()):
+            for lane in beside:
+                if lane.free_for(spec) and lane._take(spec, False):
+                    return "started"
+            if task in SIDE_TASKS:
+                return beside[0]._take(spec, queue)
         return self._take(spec, queue)
+
+    def takes(self, task: str, main_busy: bool) -> bool:
+        """Whether this lane is one a task can run in beside the main lane's: the side lane, any small one; the store
+        lane, reading or signing in to a store while the main lane is busy (with nothing running it's the main lane's,
+        as ever), and a product's list of files, so one never waits behind a check of every download."""
+        return task in SIDE_TASKS if self.lane == SIDE else (task in STORE_TASKS and main_busy) or task == "list-files"
+
+    def free_for(self, spec: dict) -> bool:
+        """Whether this lane could start spec at once: nothing runs or waits in it, and nothing running beside it
+        would get in the way."""
+        with self.gate:
+            return not self._queue and not self.busy.locked() and not self._clashes(spec)
 
     def running_claims(self) -> frozenset:
         """What this lane's running task uses (claims), or nothing while none runs. Its runner held for something
@@ -748,6 +778,7 @@ class Jobs:
         self._trail = []
         self.stop.clear()
         self._forced = False   # (a Force stop that came as the last job ended isn't this one's)
+        self.state["nth"] += task in STORE_TASKS
         self.state.update(error=None, partial=None, log=[], report=None, diagnostic=None, scheduled=scheduled, message="",
                           transfer=None, reason=None,
                           job_id=self._current["id"], job_label=self._current["label"])
@@ -1047,7 +1078,7 @@ class Jobs:
         try:
             with capture_log(sink):
                 done = move_product(self.cfg, root_dir(self.cfg), str(what.get("key") or ""), what.get("to"),
-                                    committed=lambda: moved.append(True))
+                                    committed=lambda: moved.append(True), places=what.get("places"))
         except Cancelled:
             self._set(message="Stopped. Nothing was moved, so everything is where it was.")
             return
@@ -1119,7 +1150,7 @@ class Jobs:
         self._set(task=task, message=f"{TASK_NAMES[task]}: {name}")
         try:
             if task == "delete-files":
-                done = delete_downloaded_files(self.cfg, root, set(what.get("keys") or []))
+                done = delete_downloaded_files(self.cfg, root, set(what.get("keys") or []), places=what.get("places"))
                 message = (f"Deleted {done['files']:,} {'file' if done['files'] == 1 else 'files'} of {name}."
                            + (" Its folder still has other files, so it was kept." if done["kept"] else ""))
                 self._counted(deleted=done["files"])
@@ -1452,16 +1483,24 @@ class Jobs:
         window = self._sign_in
         if window is not None:
             window.end()
-        if self._browsers_are_mine():
+        if not self._beside_others() or (self._spec or {}).get("task") == "install-browser":
             stop_install()
-            end_browsers()
+        self._end_browsers()
         cut_connections(self.lane)   # a download or a page read that's waiting on a quiet store ends now too
         return True
 
-    def _browsers_are_mine(self) -> bool:
-        """Whether ending Hoard's store browsers ends only this lane's task: always in the main lane; in the side lane
-        (issue #403) only while the main lane runs nothing, as a download there may be using one."""
-        return self.lane != SIDE or not any(peer.state.get("running") for peer in self.peers)
+    def _beside_others(self) -> bool:
+        """Whether a task runs in one of the lanes beside this one."""
+        return any(peer.state.get("running") for peer in self.peers)
+
+    def _end_browsers(self) -> int:
+        """End the store browsers this lane's task may be waiting on: every one, or, while a task runs beside it (issue
+        #403), only those signed in to its own stores, so another lane's is never ended with them. How many were."""
+        if not self._beside_others():
+            return end_browsers()
+        stores = [s for s in (self._spec or {}).get("stores") or [] if isinstance(s, str)]
+        mine = list(STORES) if "all" in stores else [s for s in stores if s in STORES]
+        return end_browsers(only={str(profile_dir(self.cfg, s)) for s in mine}) if mine else 0
 
     def _stop_project(self) -> bool:
         """Stop Projects' task at its next step, which puts back what it was changing; False when nothing's running."""
@@ -1486,11 +1525,11 @@ class Jobs:
         """After Stop: a job still running FORCE_AFTER seconds later is waiting on a store browser that stopped
         answering (every other wait Hoard makes has a time limit). End that browser, so the job can finish, and say
         in Hoard's log where it was waiting."""
-        if not self._still(job_id) or not self._browsers_are_mine():
+        if not self._still(job_id):
             return
         print(f"Stop hadn't taken effect after {FORCE_AFTER:.0f} s, so Hoard ended the store's browser. The job was "
               f"at:\n{self.where()}", flush=True)
-        if end_browsers():
+        if self._end_browsers():
             self._set(message="Stopping: the store's browser had stopped answering, so Hoard closed it")
 
 

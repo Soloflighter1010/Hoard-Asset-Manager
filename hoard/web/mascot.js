@@ -367,9 +367,8 @@ function mascotTake(st) {
   }
   MASCOT.misses = 0;
   MASCOT.st = st;
-  [st.job, st.project_job, st.side_job].forEach((j, i) => {   // a task that has ended, and how it went
-    j = j || {};
-    const was = MASCOT.lanes[i];
+  jobLanes(st).forEach((j, i) => {   // a task that has ended, and how it went
+    const was = MASCOT.lanes[i] || {};
     if (was.running && !j.running) {
       const stopped = /^(Stopped|Made way|Force stopped)/.test(j.message || "");
       const problems = (j.report && j.report.problems) || [];
@@ -421,7 +420,7 @@ function mascotNow() {
   if (n) return { pose: "error", said: n === 1 ? tr("Something went wrong. Choose this to see what.") : tr("{0} things went wrong. Choose this to see what.", n) };
   if (Date.now() - MASCOT.dragAt < 700) return { pose: "catch", said: tr("Drop it on Hoard") };   // (files dragged over it)
   if (!navigator.onLine) return { pose: "offline", said: tr("You're offline") };
-  const lanes = [st.job, st.project_job, st.side_job].map(j => j || {});
+  const lanes = jobLanes(st);
   const j = lanes.find(l => l.running);
   if (j) {
     const said = typeof jobSaid === "function" ? jobSaid(j) : j.message || "";

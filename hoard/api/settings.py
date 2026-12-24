@@ -109,6 +109,7 @@ def get_api_setup(self, path, body, query):
     srv = self.server
     u = app.urlparse(self.path)
     return self._json({**app.setup_status(srv.cfg, srv.lib), "job": app.public_job(srv.jobs.state, self._hidden_names()),
+                       "store_job": app.public_job(srv.store_jobs.state, self._hidden_names()),
                        "close_to_taskbar": bool(srv.cfg.get("close_to_taskbar", True)),
                        # issue #288: its notifications step (the addresses described, as Settings has them)
                        "apprise": {"available": app.alerts.available(), "addresses": app.alerts.described(srv.cfg),
@@ -139,11 +140,14 @@ def post_api_settings(self, path, body, query):
     except ValueError as e:
         return self._json({"error": str(e)}, 400)
     was_language = (srv.cfg.get("display") or {}).get("language")
+    listed_by = lambda: app.json.dumps([srv.cfg.get(k) for k in ("root", "library_folders", "tags")], sort_keys=True, default=str)  # noqa: E731
+    was_listed = listed_by()   # (what the downloads are read from, and how their tags are suggested)
     app.deep_merge(srv.cfg, change)
     app.apply_store_sites(srv.cfg)   # added or removed Payhip shops count (or stop counting) straight away
     app.previous.set_keep(app.keep_previous(srv.cfg))
     srv.save_settings()
-    srv.forget_index()
+    if listed_by() != was_listed:   # (no other setting changes what's on disk)
+        srv.forget_index()
     if (srv.cfg.get("display") or {}).get("language") != was_language:   # (issue #410: the right-click menu's words)
         app.threading.Thread(target=srv.apply_explorer, daemon=True, name="explorer-icon").start()
     return self._json({"ok": True, "settings": {**app.public_settings(srv.cfg), "libraries": srv.library_view()}})
@@ -533,7 +537,6 @@ def post_api_themes_import(self, path, body, query):
         kept[key] = theme
         d["my_themes"], d["theme"] = kept, key
         srv.save_settings()
-    srv.forget_index()
     return self._json({"ok": True, "id": key, "name": theme["name"], "replaced": replaced, "unknown": unknown,
                        "problems": app.themes.problems(theme), "settings": _settings_now(srv)})
 
@@ -553,7 +556,6 @@ def post_api_themes_remove(self, path, body, query):
         if d.get("theme") == key:
             d["theme"] = app.themes.DEFAULT
         srv.save_settings()
-    srv.forget_index()
     return self._json({"ok": True, "settings": _settings_now(srv)})
 
 

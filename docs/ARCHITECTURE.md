@@ -598,10 +598,34 @@ main lane's `start` sends a small task to the side lane when it doesn't clash wi
 queues it in the main lane as before when it does. The two lanes are each other's `peers` and share one `gate`: each
 launch, in either lane, checks the other's running task under it, and a task ending kicks the other lane, so one that
 waited for it starts. A runner held without a task (the catalog written again, the Local sync folder's look) counts as
-using everything. The side lane's ids start with `s`, its history is `side-tasks.json`, and its Force stop leaves the
-store browsers alone while the main lane runs. `/api/status` adds `side_job`, `/api/tasks` adds `side`. A setting a
+using everything. The side lane's ids start with `s` and its history is `side-tasks.json`. `/api/status` adds
+`side_job`, `/api/tasks` adds `side`. A setting a
 running task reads waits only when that task uses it (`server.setting_uses`, `server.in_use`), and a set's prices are
 read beside whatever runs (`server.start_beside`).
+
+Reading a store and signing in or out have a fourth, `lane=STORE` (`server.store_jobs`, `jobs.STORE_TASKS`), used only
+while the main lane runs a task they don't clash with (a download from another store): with nothing running they're the
+main lane's, as ever. A product's list of files can run there too, so it never waits behind a check of every download
+(`Jobs.takes`). Its ids start with `t`, its history is `store-tasks.json`, `/api/status` adds `store_job` and
+`stores_busy` (the stores a running task uses: the Stores window's other buttons work meanwhile), and `/api/tasks` adds
+`store`. A page following a store's read finds which lane it's in with `followStore` (shared.js); `store_job.nth` counts
+the store tasks that lane has started, so one that began and ended between two looks is still seen. Force stop in a lane
+ends only the browsers signed in to its own stores while another lane runs (`_end_browsers`).
+
+## What a change costs
+
+A page action does the least it can. `AppServer.forget_index(only)` says what changed on disk: nothing said means every
+download is looked at again (a task ended, Rescan), a set of folders (as catalog.json names them) means only those, and
+an empty one means only the records changed. Tags, types, notes, marks, the PIN, themes and most settings don't call it at
+all: `with_tags` and `/api/assets` read those as they're asked for. `downloads.build_index` keeps each product's last look
+(`_look`: one listing of its folder answers for every file in it) and works the rest out from the records. A list of
+products gets its tag keys from `tags.key_resolver()`, one look at the database, never `tag_key` for each. A change to
+sets writes only catalog.json (`catalog_soon`, once for several made together).
+
+On the page, `change()` (app.js, with `ui/changes.js`) shows a change on both pages at once, sends it in the order it was
+made, and puts it back if Hoard can't keep it; `readBehind` reads everything again once you've stopped changing things.
+Reads wait for the changes being kept, so one from before a change never undoes it. A set's change reads only the sets
+again (`setsAgain`). `tests/test_quick_changes.py` checks that these never read the disk.
 
 `downloader.with_retries()` wraps each file download (Booth, Gumroad, itch.io, and Jinxxy's click-to-download):
 a failure is tried again `download_retries` times after `RETRY_WAITS`, except for refusals that can't change

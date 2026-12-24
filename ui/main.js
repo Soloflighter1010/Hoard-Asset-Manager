@@ -5,6 +5,7 @@
 // shadcn-svelte): ui/kit, and the asset manifest maker. Python releases serve the checked-in bundle without Node. A part
 // of the pages that's redone is redone here, so the pages move over to Svelte a part at a time.
 export * as inside from './inside.js';
+export * as changes from './changes.js';   // and what you change, shown at once and kept behind it
 export * as mix from './mix.js';   // and Mix and match (issue #440)
 export * as device from './device.js';   // and this device's notifications (issue #457)
 export * as notifywhen from './notifywhen.js';   // and when each place has the news (issue #457)

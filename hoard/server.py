@@ -34,7 +34,7 @@ from .downloader import (build_catalog, catalog_seal, collect_catalog, delete_do
                          restore_previous, file_rules, remembered_files, ruled_out, MAX_REMEMBERED, MAX_PROBLEMS, STORE_DIRS,
                          edits_root, last_integrity, make_editable_copy, reseal_catalog, resolve_problem)
 from .downloads import build_index, library_status, reveal, with_tags
-from .jobs import MAX_SKIP, PROJECTS, ROUTINE_CHOICES, SIDE, Jobs, claims, clash, Schedule, download_skip, forget_deleted_signins, routine_hours, routine_record, save_routine
+from .jobs import MAX_SKIP, PROJECTS, ROUTINE_CHOICES, SIDE, STORE, Jobs, claims, clash, Schedule, download_skip, forget_deleted_signins, routine_hours, routine_record, save_routine
 from .net import blocked_here, blocked_message, is_network_error
 from .wishlists import read_store_page   # (Add products by link: tests stand in for it here)
 from .library import (DOWNLOADABLE, IMPORTABLE, STORES, Library, cache_images, common_words, enrich, fetch_picture, fetch_thumbnail, import_saved_pages,
@@ -579,18 +579,25 @@ class AppServer(TLSServerMixin, ThreadingHTTPServer):
         self.project_jobs = Jobs(cfg, self.lib, lane=PROJECTS, scheduler=self.scheduler)
         # issue #403: the small tasks that don't get in the way of what the main lane runs, beside it
         self.side_jobs = Jobs(cfg, self.lib, on_download_done=self.forget_index, lane=SIDE, scheduler=self.scheduler)
-        self.jobs.side = self.side_jobs
-        self.jobs.peers, self.side_jobs.peers = [self.side_jobs], [self.jobs]
-        self.side_jobs.gate = self.jobs.gate
-        self.side_jobs.listed = self.jobs.listed   # (a product's files, read in either lane, are one list)
+        # reading a store, or signing in to it, beside a download from another one
+        self.store_jobs = Jobs(cfg, self.lib, on_download_done=self.forget_index, lane=STORE, scheduler=self.scheduler)
+        self.jobs.sides = [self.side_jobs, self.store_jobs]
+        beside = (self.jobs, *self.jobs.sides)
+        for lane in beside:
+            lane.peers = [other for other in beside if other is not lane]
+            lane.gate = self.jobs.gate
+            lane.listed = self.jobs.listed   # (a product's files, read in any lane, are one list)
         # The downloads index: rebuilt outside the lock, one rebuild at a time (review finding P-07). _wanted counts
         # "the downloads changed"; _built_for is the count the current index was built for.
         self._index, self._index_lock = None, threading.Lock()
         self._wanted, self._built_for, self._rebuild = 0, -1, None
+        # what each product's folder had when it was last looked at, and the ones to look at again (None: every one)
+        self._looks, self._changed = {}, None
+        self._catalog_asked = -60.0   # (when catalog.json was last asked to be written again: catalog_soon)
         self.updates = updater.Updates(cfg)
         self.updates.scheduler = self.scheduler
         # news, sent through Apprise as you chose (issue #230): counts, never a product's name
-        self.jobs.on_news = self.project_jobs.on_news = self.side_jobs.on_news = self._news
+        self.jobs.on_news = self.project_jobs.on_news = self.side_jobs.on_news = self.store_jobs.on_news = self._news
         self.updates.on_available = self._new_version
         self.schedule = Schedule(cfg, self.jobs)
         previous.set_keep(keep_previous(cfg))
@@ -606,38 +613,48 @@ class AppServer(TLSServerMixin, ThreadingHTTPServer):
         self.project_jobs.project_runner = lambda what: self.vpm.run(what, self.asset_by_key)
 
     def lane(self, name) -> Jobs:
-        """The jobs of a lane: Projects' (PROJECTS), the side lane's (SIDE), else the main one."""
-        return self.project_jobs if name == PROJECTS else self.side_jobs if name == SIDE else self.jobs
+        """The jobs of a lane: Projects' (PROJECTS), the side lane's (SIDE), the store lane's (STORE), else the main one."""
+        return {PROJECTS: self.project_jobs, SIDE: self.side_jobs, STORE: self.store_jobs}.get(name, self.jobs)
 
     def lane_of(self, job_id: str) -> Jobs:
-        """The lane a task's id is from: Projects' start with p, the side lane's with s."""
-        return self.lane(PROJECTS if job_id.startswith("p") else SIDE if job_id.startswith("s") else None)
+        """The lane a task's id is from: Projects' start with p, the side lane's with s, the store lane's with t."""
+        return self.lane({"p": PROJECTS, "s": SIDE, "t": STORE}.get(job_id[:1]))
 
-    def lanes(self) -> tuple[Jobs, Jobs, Jobs]:
-        """Every lane's jobs: the main one's, Projects' and the side lane's."""
-        return self.jobs, self.project_jobs, self.side_jobs
+    def lanes(self) -> tuple[Jobs, ...]:
+        """Every lane's jobs: the main one's, Projects', the side lane's and the store lane's."""
+        return self.jobs, self.project_jobs, self.side_jobs, self.store_jobs
+
+    def _own_lanes(self) -> tuple[Jobs, ...]:
+        """Every lane but Projects': the main one, and the two beside it."""
+        return self.jobs, self.side_jobs, self.store_jobs
 
     def task_running(self, waiting: bool = False) -> bool:
-        """Whether a task of the main lane or the side lane (issue #403) is running (or, with waiting, waiting its
+        """Whether a task of the main lane or a lane beside it (issue #403) is running (or, with waiting, waiting its
         turn): what a change that a task would trip over waits for. Projects' lane isn't counted, as before."""
-        return any(j.state.get("running") or (waiting and j.state.get("queue")) for j in (self.jobs, self.side_jobs))
+        return any(j.state.get("running") or (waiting and j.state.get("queue")) for j in self._own_lanes())
 
     def in_use(self, uses: frozenset) -> bool:
-        """Whether a running task of the main or side lane uses any of these (jobs.claims), as a change to them would
-        trip it up (issue #403: the rest can change while it runs). The catalog being written, which holds the main
+        """Whether a running task of the main lane or one beside it uses any of these (jobs.claims), as a change to them
+        would trip it up (issue #403: the rest can change while it runs). The catalog being written, which holds the main
         lane's runner without a task, isn't one."""
-        return any(j.state.get("running") and clash(uses, claims(j._spec)) for j in (self.jobs, self.side_jobs))
+        return any(j.state.get("running") and clash(uses, claims(j._spec)) for j in self._own_lanes())
+
+    def stores_in_use(self) -> list[str]:
+        """The stores a running task reads or signs in to: the rest can be read, or signed in to, beside it."""
+        return [s for s in STORES if self.in_use(frozenset({f"store:{s}"}))]
 
     def working(self) -> bool:
         """Is a task running, or waiting its turn, in either lane? (Closing Hoard asks first.)"""
         return any(jobs.state.get("running") or jobs.state.get("queue") for jobs in self.lanes())
 
     def tasks(self) -> dict:
-        """The Tasks tab, both lanes: what's running in each, what's waiting, and what finished, newest first."""
-        main, pj, side = self.jobs.tasks(), self.project_jobs.tasks(), self.side_jobs.tasks()
-        history = sorted(main["history"] + pj["history"] + side["history"], key=lambda h: h.get("ended") or "", reverse=True)
-        return {"current": main["current"], "project": pj["current"], "side": side["current"],
-                "queue": main["queue"] + side["queue"] + pj["queue"], "history": history, "background": self.scheduler.snapshot()}
+        """The Tasks tab, every lane: what's running in each, what's waiting, and what finished, newest first."""
+        main, pj, side, store = (lane.tasks() for lane in self.lanes())
+        history = sorted(main["history"] + pj["history"] + side["history"] + store["history"],
+                         key=lambda h: h.get("ended") or "", reverse=True)
+        return {"current": main["current"], "project": pj["current"], "side": side["current"], "store": store["current"],
+                "queue": main["queue"] + side["queue"] + store["queue"] + pj["queue"], "history": history,
+                "background": self.scheduler.snapshot()}
 
     def asset_by_key(self, key) -> dict | None:
         """A downloaded product, by its tag key (Projects: your library in a project). The keys are looked up in a
@@ -679,6 +696,21 @@ class AppServer(TLSServerMixin, ThreadingHTTPServer):
     def start_worker(self, name: str, target, *args) -> None:
         """Submit maintenance through the server's single worker owner."""
         self.scheduler.call(name, lambda: target(*args), priority=20, foreground=False, visible=True)
+
+    def catalog_soon(self) -> None:
+        """Your sets changed: catalog.json is written again in the background, for Hoard for Unity's Import set, once
+        for all the changes made before it starts. Only the catalog: what's beside each product hasn't changed."""
+        now = time.monotonic()
+        with self._entries_lock:
+            if now - self._catalog_asked < 10:   # (one's waiting to start already, or it was stopped in Tasks)
+                return
+            self._catalog_asked = now
+        self.start_worker("Updating Unity catalog", self._write_catalog)
+
+    def _write_catalog(self) -> None:
+        """catalog_soon's write, once its turn comes."""
+        self._catalog_asked = -60.0   # (a change made from now on asks for another)
+        rebuild_catalog_quietly(self, beside=False)
 
     def keep_set_pictures(self, ids=None) -> None:
         """Issue #471: the pictures of these sets' and wishlists' products (every one's, without ids) fetched and kept
@@ -814,12 +846,22 @@ class AppServer(TLSServerMixin, ThreadingHTTPServer):
             until = self._entries.pop(token, None)
         return until is not None and until > time.time()
 
-    def forget_index(self) -> None:
-        """The downloads changed: rebuild the index next time it's asked for. Never waits for a rebuild in progress
-        (downloads call this after every file)."""
+    def forget_index(self, only=None) -> None:
+        """The downloads changed: rebuild the index next time it's asked for. Never waits for a rebuild in progress.
+        only: the products whose files changed (their folders, as catalog.json names them), when it's known: just
+        those are looked at on disk, the rest being as they were; an empty one is a change to the records alone."""
         with self._index_lock:
             self._wanted += 1
-        self.needs_reader.poke()   # (it waits for the job to finish before reading anything new)
+            if only is None or self._changed is None:
+                self._changed = None
+            else:
+                self._changed |= set(only)
+        if only is None or only:
+            self.needs_reader.poke()   # (it waits for the job to finish before reading anything new)
+
+    def folders_of(self, which) -> set[str]:
+        """The folders (as catalog.json names them) of the downloads which(product) says yes to, as last listed."""
+        return {a["catalog_folder"] for a in self.index(stale_ok=True)["assets"] if a.get("catalog_folder") and which(a)}
 
     def files_with_code(self, a: dict) -> list[dict]:
         """A download's files, each package (.unitypackage or .zip) that holds scripts or plugins with what they are
@@ -876,8 +918,9 @@ class AppServer(TLSServerMixin, ThreadingHTTPServer):
         known, new = {}, {}
         rules, kept = file_rules(srv.cfg), remembered_files(srv.cfg)   # what's left out, unticked to begin with (#225)
         out = lambda store, key, names: sorted({n for n in names if n in kept.get(key, ()) or ruled_out(rules, store, n)})  # noqa: E731
+        key_of = key_resolver()
         for i in srv.lib.snapshot()[0]:
-            key = tag_key(i["store"], i["name"], i.get("id"))
+            key = key_of(i["store"], i["name"], i.get("id"))
             if i["store"] not in DOWNLOADABLE or out_of_view(key):
                 continue
             known.setdefault(key, {"key": key, "store": i["store"], "name": i["name"], "creator": i.get("creator") or "",
@@ -1036,7 +1079,7 @@ class AppServer(TLSServerMixin, ThreadingHTTPServer):
         with self._index_lock:
             back = self._drives_back()
             if rescan or back:
-                self._wanted += 1
+                self._wanted, self._changed = self._wanted + 1, None
             target = self._wanted
             if back and stale_ok and self._rebuild is None:   # (the library page takes it as it is: built again behind it)
                 threading.Thread(target=self.index, daemon=True, name="hoard-index").start()
@@ -1047,6 +1090,8 @@ class AppServer(TLSServerMixin, ThreadingHTTPServer):
                     return current
                 if self._rebuild is None:
                     self._rebuild, building, goal = threading.Event(), True, self._wanted
+                    # (another folder, or none read yet: every one of its products is looked at)
+                    changed, self._changed = self._changed if current is not None else None, set()
                 else:
                     building, waiting = False, self._rebuild
             if not building:
@@ -1055,10 +1100,15 @@ class AppServer(TLSServerMixin, ThreadingHTTPServer):
             fresh = None
             try:
                 try:
-                    catalog = collect_catalog(self.cfg, Path(root))[0]   # (how far it's got, for the splash: #200)
+                    known = {}
+                    catalog = collect_catalog(self.cfg, Path(root), known=known)[0]
                     fresh = build_index(Path(root), catalog, libraries.roots(self.cfg, Path(root)),
-                                        progress=loading.counter("library", "downloads", len(catalog)))
+                                        # (how far it's got, for the splash: #200)
+                                        progress=loading.counter("library", "downloads", len(catalog)), known=known,
+                                        looks=self._looks, changed=changed)
                 except Exception as e:  # show the problem in the page instead of a blank grid
+                    with self._index_lock:   # (and the next one looks at everything)
+                        self._changed = None
                     fresh = {"root": root, "assets": [], "status": library_status(Path(root)),
                              "error": f"Couldn't read the downloads: {e}"}
             finally:   # whatever happened, the next caller isn't left waiting for this rebuild
@@ -1147,7 +1197,8 @@ class Handler(BaseHTTPRequestHandler):
         hidden = MarkStore().keys("hidden")
         if not hidden or self._unlocked():
             return []
-        names = {i["name"] for i in self.server.lib.snapshot()[0] if tag_key(i["store"], i["name"], i.get("id")) in hidden}
+        key_of = key_resolver()
+        names = {i["name"] for i in self.server.lib.snapshot()[0] if key_of(i["store"], i["name"], i.get("id")) in hidden}
         return sorted((n for n in names if len(n) >= 3), key=len, reverse=True)
 
     def _json(self, obj, status=200, compress: bool = False):
@@ -1401,19 +1452,21 @@ def forget_short_links(records: list[dict]) -> None:
             pass
 
 
-def rebuild_catalog_quietly(srv) -> None:
+def rebuild_catalog_quietly(srv, beside: bool = True) -> None:
     """After packages were read for What it needs: write catalog.json again, so Hoard for Unity knows what each
-    product needs. Skipped while a job runs: that job writes the catalog itself when it ends."""
-    if srv.side_jobs.state.get("running") or not srv.jobs.busy.acquire(blocking=False):
+    product needs (beside: each product's own files too: build_catalog). Skipped while a job runs: that job writes the catalog itself when it ends."""
+    if any(j.state.get("running") for j in srv.jobs.sides) or not srv.jobs.busy.acquire(blocking=False):
         return
     try:
-        build_catalog(srv.cfg, root_dir(srv.cfg))
+        if build_catalog(srv.cfg, root_dir(srv.cfg), beside):   # (their asset-manifest.json files are part of what's shown)
+            srv.forget_index()
     except Exception as e:   # never stops Hoard
         print(f"Couldn't write catalog.json: {e}")
     finally:
         srv.jobs.busy.release()
         srv.jobs.kick()
-        srv.side_jobs.kick()   # (the side lane's tasks waited while the catalog was written: issue #403)
+        for lane in srv.jobs.sides:   # (their tasks waited while the catalog was written: issue #403)
+            lane.kick()
 
 
 def reseal_in_background(srv, cfg: dict) -> None:
@@ -1477,6 +1530,7 @@ def serve(cfg: dict, host: str = "127.0.0.1", port: int = 0, open_browser: bool 
     srv.jobs.kick()
     srv.project_jobs.kick()
     srv.side_jobs.kick()
+    srv.store_jobs.kick()
     if on_ready:   # the desktop app: it opens its window with a one-time link, and never logs the key
         on_ready(url, srv)
     else:

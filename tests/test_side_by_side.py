@@ -1,7 +1,8 @@
 """Issue #403: tasks side by side, when they don't get in each other's way. Each kind of task says what it uses
 (jobs.claims); a small one (a product's list of files, Local's tasks, deleting files, checking downloads) runs in the
-side lane beside what the main lane runs when they share nothing, and waits its turn when they do. A settings change
-waits only for a task that uses what it changes."""
+side lane beside what the main lane runs when they share nothing, and waits its turn when they do. Reading a store, or
+signing in to it, runs in the store lane beside a download from another one. A settings change waits only for a task
+that uses what it changes."""
 from __future__ import annotations
 
 import json
@@ -70,8 +71,18 @@ class SideBySide(IsolatedTestCase):
         def add_local(what):
             self.ran.append(("add-local", what.get("name")))
             self.local_gate.wait(20)
-        for lane in (self.srv.jobs, self.srv.side_jobs):   # (patched by hand: enterContext is Python 3.11's, CI runs 3.10)
-            for name, stand_in in (("_download", download), ("_add_local", add_local),
+        self.store_gate = threading.Event()
+        self.addCleanup(self.store_gate.set)
+
+        def reads(what):
+            """A stand-in for reading or signing in to a store: noted, then held until store_gate."""
+            def read(stores, *a, **k):
+                self.ran.append((what, tuple(stores)))
+                self.store_gate.wait(20)
+            return read
+        for lane in (self.srv.jobs, self.srv.side_jobs, self.srv.store_jobs):   # (patched by hand: enterContext is 3.11's, CI runs 3.10)
+            for name, stand_in in (("_download", download), ("_add_local", add_local), ("_refresh", reads("refresh")),
+                                   ("_login_then_refresh", reads("login")),
                                    ("_verify", lambda *a, **k: self.ran.append(("verify",)))):
                 patch = mock.patch.object(lane, name, stand_in)
                 patch.start()
@@ -93,10 +104,12 @@ class SideBySide(IsolatedTestCase):
         self.assertEqual(self.srv.jobs.start("add-local", [], local={"name": "Mine"}), "started", "Local: nothing it shares")
         self.assertTrue(wait_for(self, lambda: ("add-local", "Mine") in self.ran))
         self.assertTrue(self.srv.side_jobs.state["running"] and self.srv.jobs.state["running"], "both at once")
-        self.assertEqual(self.srv.jobs.start("list-files", ["gumroad"], keys=["gumroad:x"]), "queued",
-                         "the side lane does one at a time")
+        self.assertEqual(self.srv.jobs.start("konoasset", [], local={"path": "/x"}), "queued", "the side lane does one at a time")
+        self.assertEqual(self.srv.side_jobs.clear_queue(), 1)
+        self.assertEqual(self.srv.jobs.start("list-files", ["gumroad"], keys=["gumroad:x"]), "started",
+                         "but a product's list of files never waits behind it")
         self.local_gate.set()
-        self.assertTrue(wait_for(self, lambda: ("download", ("gumroad",)) in self.ran), "then the next, still beside it")
+        self.assertTrue(wait_for(self, lambda: ("download", ("gumroad",)) in self.ran), "beside them both")
         self.assertTrue(self.srv.jobs.state["running"], "the download is still running")
         # each in Tasks and /api/status, the side lane's with ids of its own
         tasks = self.srv.tasks()
@@ -120,6 +133,56 @@ class SideBySide(IsolatedTestCase):
         self.download_gate.set()
         self.assertTrue(wait_for(self, lambda: ("verify",) in self.ran))
         self.assertEqual([r[0] for r in self.ran], ["download", "download", "verify"], "in turn, after it")
+
+    def test_a_store_is_read_beside_a_download_from_another(self):
+        """Refreshing a store, or signing in to it, waited for a whole download to end though it was from another one."""
+        self.assertEqual(self.srv.jobs.start("download", ["booth"]), "started")
+        self.assertTrue(wait_for(self, lambda: self.ran))
+        self.assertEqual(self.get_status()["stores_busy"], ["booth"], "only its own store's buttons wait")
+        self.assertEqual(self.post("/api/login", {"stores": ["gumroad"]})[1].get("queued"), False)
+        self.assertTrue(wait_for(self, lambda: ("login", ("gumroad",)) in self.ran), "beside it")
+        said = self.get_status()
+        self.assertTrue(said["store_job"]["running"] and said["job"]["running"])
+        self.assertEqual((said["store_job"]["nth"], said["stores_busy"]), (1, ["booth", "gumroad"]))
+        self.assertEqual(self.srv.tasks()["store"]["task"], "login")
+        self.assertTrue(self.srv.tasks()["store"]["id"].startswith("t"))
+        self.assertIs(self.srv.lane_of("tj1"), self.srv.store_jobs)
+        # a sign-in link from an email goes to the window that's open, whichever lane it's in
+        with mock.patch.object(self.srv.store_jobs, "open_link", lambda url: None), \
+                mock.patch.object(self.srv.jobs, "open_link", lambda url: "not this one"):
+            self.srv.store_jobs.state["task"] = "login"
+            self.assertEqual(self.post("/api/signin-link", {"url": "https://gumroad.com/x"})[0], 200)
+        self.assertEqual(self.srv.jobs.start("refresh", ["itch"]), "queued", "one reads the library list at a time")
+        self.assertEqual(self.srv.jobs.start("refresh", ["booth"]), "queued", "the store it's downloading from")
+        self.assertEqual([q["task"] for q in self.srv.jobs.state["queue"]], ["refresh", "refresh"], "in the main lane, as before")
+        self.store_gate.set()
+        self.assertTrue(wait_for(self, lambda: not self.srv.store_jobs.state["running"]))
+        self.assertEqual(self.srv.store_jobs.history[-1]["task"], "login")
+        self.assertTrue(self.srv.jobs.state["running"], "the download carried on")
+
+    def test_a_store_is_read_in_the_main_lane_with_nothing_running(self):
+        self.assertEqual(self.srv.jobs.start("refresh", ["booth"]), "started")
+        self.assertTrue(wait_for(self, lambda: self.srv.jobs.state["running"]))
+        self.assertFalse(self.srv.store_jobs.state["running"])
+        self.assertEqual(self.srv.store_jobs.state["nth"], 0)
+
+    def test_force_stop_leaves_another_lanes_browser(self):
+        ended = []
+        with mock.patch.object(jobs, "end_browsers", lambda only=None: ended.append(only) or 1), \
+                mock.patch.object(jobs, "stop_install", lambda: ended.append("install")):
+            self.srv.jobs.start("download", ["booth"])
+            self.srv.jobs.start("refresh", ["gumroad"])
+            self.assertTrue(wait_for(self, lambda: ("refresh", ("gumroad",)) in self.ran))
+            self.assertTrue(self.srv.store_jobs.force_stop())
+            self.assertEqual(ended, [{str(jobs.profile_dir(self.srv.cfg, "gumroad"))}], "only the browser it reads with")
+            self.assertTrue(self.srv.jobs.force_stop())
+            self.assertEqual(ended[1:], [{str(jobs.profile_dir(self.srv.cfg, "booth"))}])
+
+    def test_the_background_reader_leaves_every_lanes_stores(self):
+        self.srv.jobs.start("download", ["booth"])
+        self.srv.jobs.start("refresh", ["gumroad"])
+        self.assertTrue(wait_for(self, lambda: ("refresh", ("gumroad",)) in self.ran))
+        self.assertEqual(self.srv.jobs._stores_in_use(), {"booth", "gumroad"})
 
     def test_a_task_waits_for_the_side_lanes_when_they_clash(self):
         self.assertEqual(self.srv.jobs.start("add-local", [], local={"name": "Mine"}), "started")

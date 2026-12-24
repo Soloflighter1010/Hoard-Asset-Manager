@@ -21,6 +21,7 @@ viewer's own device and sent nowhere.
 """
 from __future__ import annotations
 
+import functools
 import re
 import unicodedata
 
@@ -68,15 +69,25 @@ _PUBLIC_PRODUCT = re.compile(r'\{\s*"__typename"\s*:\s*"PublicProduct"')
 
 def by_tags(tags) -> bool:
     """Whether one of these tags says a product is for adults."""
-    return any(isinstance(t, str) and (t.strip().lower() in TAGS or _FORM(t) in LISTED) for t in tags or ())
+    return any(isinstance(t, str) and _tag_says(t) for t in tags or ())
+
+
+@functools.lru_cache(maxsize=1 << 16)   # (every product's, each time a page asks for them: the same every time)
+def _name_says(name: str) -> bool:
+    """by_name's answer for a name."""
+    text = NOT_ADULT.sub(" ", unicodedata.normalize("NFKC", name))
+    return bool(IN_A_NAME.search(text) or _LISTED_IN_A_NAME.search(text.lower()))
+
+
+@functools.lru_cache(maxsize=1 << 14)
+def _tag_says(tag: str) -> bool:
+    """by_tags' answer for one tag."""
+    return tag.strip().lower() in TAGS or _FORM(tag) in LISTED
 
 
 def by_name(name) -> bool:
     """Whether a product's name says it is for adults (in full-width letters too: "ＮＳＦＷ"), and not that it isn't."""
-    if not isinstance(name, str):
-        return False
-    text = NOT_ADULT.sub(" ", unicodedata.normalize("NFKC", name))
-    return bool(IN_A_NAME.search(text) or _LISTED_IN_A_NAME.search(text.lower()))
+    return isinstance(name, str) and _name_says(name)
 
 
 def jinxxy_rated(restrictions) -> bool | None:

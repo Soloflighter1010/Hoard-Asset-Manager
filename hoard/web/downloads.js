@@ -29,12 +29,14 @@ const art = a => a.thumb ? `<img src="${fileUrl(a.thumb, a.thumb_v)}" alt="" loa
 /* ---------- highlights and accessibility */
 
 
+// What a download is searched by, worked out again (read, or changed on the page: app.js's change).
+function noted(a) {
+  withStoreTags(a).hay = norm([a.name, a.creator, a.store, storeName(a.store), a.variants, ...a.tags, ...a.suggested, ...a.files.map(f => f.path), a.your_note, a.group].join(" "));
+}
 /* ---------- data */
 async function refreshView(response) {
   DATA = featureData(response, "assets");   // (what a part of Hoard turned off has is left out: issue #422)
-  for (const a of DATA.assets) {
-    withStoreTags(a).hay = norm([a.name, a.creator, a.store, storeName(a.store), a.variants, ...a.tags, ...a.suggested, ...a.files.map(f => f.path), a.your_note, a.group].join(" "));
-  }
+  DATA.assets.forEach(noted);
   byId = new Map(DATA.assets.map(a => [a.id, a]));
   stackMembers = new Map();
   for (const a of DATA.assets) if (a.stack_key) stackMembers.set(a.stack_key, [...(stackMembers.get(a.stack_key) || []), a]);
@@ -232,7 +234,7 @@ async function restorePrevious(a, b) {
   const r = await apiPost("/api/previous/restore", { folder: a.folder, stamp: b.dataset.stamp, file: b.dataset.file });
   if (!r.ok) { toast(r.data.error || "That version couldn't be put back."); return; }
   toast(tr("Put back {0}.", b.dataset.file));
-  await load(true);
+  await load();
 }
 // What it needs (hoard/needs.py): the tools and other products its packages use, from what Hoard has read of them
 function needsSection(a) {
@@ -351,13 +353,12 @@ async function removeDupes() {
                  tr("They're removed from your library, so syncing won't download them again, and the copy you keep stays. You can bring one back with Restore, under Removed in the Library."),
                  "Remove them", true)) return;
   const keys = [...new Set(going.map(a => a.tag_key))];
-  const marked = await apiPost("/api/marks", { kind: "removed", keys, on: true });   // first: a sync never brings them back
-  if (!marked.ok) { toast(marked.data.error || "That didn't work."); return; }
-  const r = await apiPost("/api/delete-files", { keys, confirm: true });
+  const marked = await changeMarks(keys, "removed", true);   // first: a sync never brings them back
+  if (!marked.ok) return;
+  const r = await changeDeleted(going);
   dupeKeep.clear();
-  if (!r.ok) { await load(); toast(r.data.error || "They were removed from your library, but their files couldn't be deleted just now."); return; }
-  if (r.data.job) return afterQueuedJob(r, "delete-files", () => load(true).then(() => state.view === "space" && loadSpace()));
-  await load();
+  if (!r.ok) { toast(r.data.error || "They were removed from your library, but their files couldn't be deleted just now."); return; }
+  if (r.data.job) return afterQueuedJob(r, "delete-files", () => load().then(() => state.view === "space" && loadSpace()));
   if (state.view === "space") loadSpace();
   toast(tr(going.length === 1 ? "Removed 1 copy and deleted {1}." : "Removed {0} copies and deleted {1}.", going.length.toLocaleString(), sizeText(r.data.bytes)));
 }
@@ -507,7 +508,7 @@ async function hiddenLocked() {
   const open = openId != null && byId.get(openId);
   if (open && open.mark === "hidden") closeDetail();
   if (state.view === "hidden") { state.view = "downloads"; sel.ids.clear(); }
-  await load(); toast("Hidden products locked again, since they hadn't been used for a while.");
+  hideHidden(); await load(); toast("Hidden products locked again, since they hadn't been used for a while.");
 }
 
 /* unlocking hidden items: setting, changing or resetting the PIN is the Library's */
@@ -1128,7 +1129,7 @@ async function bulkMove(to) {
                     "folders stays put. Each move is a separate task, so you can follow them in Tasks."), "Move them")) return;
   let started = 0, refused = 0;
   for (const a of chosen) {
-    const r = await apiPost("/api/move", { key: a.tag_key, to });
+    const r = await apiPost("/api/move", { key: a.tag_key, folder: a.folder, to });
     if (r.ok) started++; else refused++;
   }
   setSelecting(false);
@@ -1139,7 +1140,7 @@ async function bulkMove(to) {
     let t = {};
     try { t = await (await api("/api/tasks", { cache: "no-store" })).json(); } catch (e) { return; }
     if ((t.current && t.current.task === "move") || (t.queue || []).some(q => q.task === "move")) continue;
-    await load(true);
+    await load();
     return;
   }
 }
@@ -1147,9 +1148,8 @@ async function bulkMove(to) {
 async function bulkArchive() {
   const chosen = [...sel.ids].map(T.byId).filter(a => a && !isLocal(a) && !a.mark);
   if (!chosen.length) { toast("Those are archived, removed or hidden already, or are your own packages."); return; }
-  const r = await apiPost("/api/marks", { kind: "archived", keys: [...new Set(chosen.map(a => a.tag_key))], on: true });
-  if (!r.ok) { toast(r.data.error || "That didn't work."); return; }
-  setSelecting(false); await load();
+  setSelecting(false);
+  if (!(await changeMarks([...new Set(chosen.map(a => a.tag_key))], "archived", true)).ok) return;
   toast(tr(chosen.length === 1 ? "Archived {0}. Its files stay where they are, and you'll find it in Archive." : "Archived {0} products. Their files stay where they are, and you'll find them in Archive.",
            chosen.length === 1 ? chosen[0].name : chosen.length));
 }
@@ -1162,11 +1162,10 @@ async function bulkDelete() {
                     chosen.length === 1 ? chosen[0].name : chosen.length, sizeText(bytes)) + "\n\n" +
                  tr("Anything of your own in the same folders stays. This can't be undone. What's still in your library stays " +
                     "there, so you can download it again."), "Delete files", true)) return;
-  const r = await apiPost("/api/delete-files", { keys: [...new Set(chosen.map(a => a.tag_key))], confirm: true });
-  if (!r.ok) { toast(r.data.error || "That didn't work."); return; }
   setSelecting(false);
-  if (r.data.job) return afterQueuedJob(r, "delete-files", () => load(true).then(() => state.view === "space" && loadSpace()));
-  await load();
+  const r = await changeDeleted(chosen);
+  if (!r.ok) return;
+  if (r.data.job) return afterQueuedJob(r, "delete-files", () => load().then(() => state.view === "space" && loadSpace()));
   if (state.view === "space") loadSpace();
   toast(tr(r.data.files === 1 ? "Deleted {0} file ({1})." : "Deleted {0} files ({1}).", r.data.files.toLocaleString(), sizeText(r.data.bytes)));
 }
@@ -1228,10 +1227,9 @@ const looseOf = (list, folders) => folders.length ? list.filter(a => !a.group) :
 async function moveToLocalFolder(group, list) {
   const moved = (list || []).filter(a => a && isLocal(a)), folders = moved.map(a => a.folder);
   if (!folders.length) return;
-  const r = await apiPost("/api/local/group", { folders, group });
-  if (!r.ok) { toast(tr(r.data.error || "That didn't work.")); return; }
   for (const a of moved) sel.ids.delete(T.id(a));   // (done with: moved out of sight, into a folder's tile or out of one)
-  await load(true);
+  const r = await change("/api/local/group", { folders, group }, put => { for (const a of moved) put(a, { group }); });
+  if (!r.ok) return;
   toast(group ? tr(folders.length === 1 ? "Moved to {0}." : "Moved {1} to {0}.", group, folders.length)
               : tr(folders.length === 1 ? "Taken out of its folder." : "Taken {0} out of their folders.", folders.length));
 }
@@ -1242,10 +1240,10 @@ async function newLocalFolder(list) {
 }
 // Rename one of Local's folders (or put what's in it into another of that name), or take it away (to: "").
 async function localFolderChange(from, to) {
-  const r = await apiPost("/api/local/group-rename", { from, to });
-  if (!r.ok) { toast(tr(r.data.error || "That didn't work.")); return; }
-  if (state.group === from) state.group = to || null;
-  await load(true);
+  const open = state.group === from;
+  if (open) state.group = to || null;
+  const r = await change("/api/local/group-rename", { from, to }, put => { for (const a of DATA.assets) if (a.group === from) put(a, { group: to }); });
+  if (!r.ok) { if (open) { state.group = from; render(); } return; }
   toast(to ? tr("Renamed the folder {0}.", to) : tr("Removed the folder {0}. What was in it stays in Local.", from));
 }
 // Rename one of Local's folders, asked for its new name.
@@ -1351,12 +1349,12 @@ async function localAction(act, a) {
   if (act === "local-remove" && !await ask(a.linked
       ? tr("Take {0} out of Local? Nothing in its folder is touched.", a.name)
       : tr("Take {0} out of Local, and delete Hoard's copy of it? Your original isn't touched.", a.name), "Take it out")) return;
-  const r = await apiPost(act === "local-rescan" ? "/api/local/rescan" : "/api/local/remove",
-                          { folder: a.folder, confirm: act === "local-remove" });
-  if (!r.ok) { toast(r.data.error || "That didn't work."); return; }
   if (act === "local-remove") closeDetail();
-  if (r.data.job) return afterQueuedJob(r, act === "local-rescan" ? "rescan-local" : "remove-local", () => load(true));
-  await load(true);
+  const r = act === "local-rescan" ? await apiPost("/api/local/rescan", { folder: a.folder, confirm: false })
+    : await change("/api/local/remove", { folder: a.folder, confirm: true }, put => put(DATA, { assets: DATA.assets.filter(x => x !== a) }));
+  if (!r.ok) { if (act === "local-rescan") toast(r.data.error || "That didn't work."); return; }
+  if (r.data.job) return afterQueuedJob(r, act === "local-rescan" ? "rescan-local" : "remove-local", () => load());
+  if (act === "local-rescan") await load();
   if (act === "local-rescan") { const again = DATA.assets.find(x => x.folder === a.folder); if (again) showDetail(again, false); }
   toast(act === "local-rescan" ? tr(r.data.files === 1 ? "Rescanned: 1 file." : "Rescanned: {0} files.", r.data.files)
         : tr("Took {0} out of Local.", a.name));
@@ -1373,10 +1371,10 @@ async function localEdit(a) {
              { type: "text", tone: "hint", text: tr("A product's page on Booth, Gumroad, Jinxxy, Payhip or itch.io. Local puts the product in that store's tab, and its details can open the page.") }] });
   if (!res.ok) return;
   const f = res.fields;
-  const r = await apiPost("/api/local/edit", { folder: a.folder, name: f.editName, creator: f.editCreator,
-                                               note: f.editNote, link: f.editLink });
-  if (!r.ok) { toast(tr(r.data.error || "That didn't work.")); return; }
-  await load();
+  const r = await change("/api/local/edit", { folder: a.folder, name: f.editName, creator: f.editCreator, note: f.editNote, link: f.editLink },
+    put => put(a, { name: f.editName.trim() || a.name, creator: f.editCreator.trim() || a.creator, note: f.editNote.trim() || null }));
+  if (!r.ok) return;
+  if ((r.data.link || "") !== (a.page || "")) await load();   // (its page on a store: which tab of Local it's in)
   const again = DATA.assets.find(x => x.folder === a.folder);
   if (again && openId === a.id) showDetail(again, false);
   toast(tr("Changed {0}.", r.data.name));
@@ -1475,7 +1473,7 @@ async function addLocal() {
     try { st = await (await api("/api/status", { cache: "no-store" })).json(); } catch (e) { return; }
     const adds = [st.job, st.side_job].filter(j => j && j.task === "add-local");   // (in either lane: issue #403)
     if (adds.some(j => j.running)) continue;
-    await load(true);
+    await load();
     const failed = adds.find(j => j.error);
     if (failed) toast(failed.error);
     return;
@@ -1506,7 +1504,7 @@ async function editableCopy(a, button) {
                   "are copied. Anything you add to the copy later hasn't been checked by Hoard, so be as careful with it as " +
                   "with any download.") + "\n\n" + tr("The copy is listed in Local, where it is, and opened there."), "Make the copy")) return;
   button.disabled = true;
-  const r = await apiPost("/api/edit-copy", { key: a.tag_key, open: false });
+  const r = await apiPost("/api/edit-copy", { key: a.tag_key, folder: a.folder, open: false });
   button.disabled = false;
   if (!r.ok) { toast(r.data.error || "That didn't work."); return; }
   const left = r.data.skipped.length;
@@ -1516,7 +1514,7 @@ async function editableCopy(a, button) {
   if (!r.data.local) { toast(said); return; }
   // issue #328: the copy is in Local once its task is done: its tile is opened there, with what was copied said
   await afterQueuedJob(r, "add-local", async () => {
-    await load(true);
+    await load();
     const copy = DATA.assets.find(x => isLocal(x) && x.abs_folder === r.data.folder);
     if (!copy) return;
     closeDetail();
@@ -1544,7 +1542,7 @@ async function moveProduct(a, button) {
   if (!await ask(tr("Move {0} to {1}?", a.name, lib.path) + "\n\n" + tr("Hoard copies its files there, checks every one, then deletes them " +
                  "here. Anything of your own in its folder stays where it is."), "Move it")) return;
   button.disabled = true;
-  const r = await apiPost("/api/move", { key: a.tag_key, to });
+  const r = await apiPost("/api/move", { key: a.tag_key, folder: a.folder, to });
   button.disabled = false;
   if (!r.ok) { toast(r.data.error || "That didn't work."); return; }
   closeDetail();
@@ -1555,7 +1553,7 @@ async function moveProduct(a, button) {
     let j = {};
     try { j = (await (await api("/api/status", { cache: "no-store" })).json()).job || {}; } catch (e) { return; }
     if (j.running && j.task === "move") continue;
-    await load(true);
+    await load();
     if (j.error) toast(j.error);
     return;
   }
@@ -1574,9 +1572,12 @@ async function deleteOneFile(a, path) {
                [tr("Only this file and its previous versions are deleted. The rest of {0} stays downloaded.", a.name), tr("This can't be undone."),
                 tr("It's left out of this product's downloads from now on. To download it again, use Left out, below its files.")].join(" "),
                "Delete file", true)) return;
-  const r = await apiPost("/api/delete-files", { files: { [a.tag_key]: [path] }, confirm: true });
-  if (!r.ok) { toast(r.data.error || "That didn't work."); return; }
-  await load();
+  const r = await change("/api/delete-files", { files: { [a.tag_key]: [path] }, folders: [a.folder], confirm: true }, put => {
+    const files = a.files.filter(x => x.path !== path), gone = a.files.find(x => x.path === path);
+    put(a, { files, size: Math.max(0, a.size - ((gone && gone.size) || 0)) });
+  });
+  if (!r.ok) return;
+  await load();   // (what's left out of it, and whether anything's left at all)
   const again = DATA.assets.find(x => x.tag_key === a.tag_key && x.folder === a.folder);
   if (again) showDetail(again, false); else closeDetail();
   toast(tr("Deleted {0} ({1}).", path, sizeText(r.data.bytes)));
@@ -1594,10 +1595,10 @@ async function deleteFiles(a) {   // issue #81; and since 3.0, for anything down
                [tr("Anything of your own in the same folder stays."), tr("This can't be undone."),
                 a.mark !== "removed" && tr("It stays in your library, so you can download it again.")].filter(Boolean).join(" "),
                "Delete files", true)) return;
-  const r = await apiPost("/api/delete-files", { keys: [a.tag_key], confirm: true });
-  if (!r.ok) { toast(r.data.error || "That didn't work."); return; }
-  if (r.data.job) { closeDetail(); return afterQueuedJob(r, "delete-files", () => load(true)); }
-  closeDetail(); await load();
+  closeDetail();
+  const r = await changeDeleted([a]);
+  if (!r.ok) return;
+  if (r.data.job) return afterQueuedJob(r, "delete-files", () => load());
   toast([tr(r.data.files === 1 ? "Deleted {0} file ({1})." : "Deleted {0} files ({1}).", r.data.files, sizeText(r.data.bytes)),
          r.data.kept.length && tr("Its folder still has other files, so it was kept.")].filter(Boolean).join(" "));
 }
@@ -1732,6 +1733,7 @@ const showConnection = () => { $("#offline").hidden = navigator.onLine; };
     get placeholder() { return placeholder; },
     get art() { return art; },
     get refreshView() { return refreshView; },
+    get noted() { return noted; },
     get matches() { return matches; },
     get storeRank() { return storeRank; },
     get SORTS() { return SORTS; },
@@ -1878,7 +1880,8 @@ viewListen("downloads", $("#viewBar"), "click", async e => {
   if (!e.target.closest('[data-privacy="lock"]')) return;
   const open = openId != null && byId.get(openId);
   if (open && open.mark === "hidden") closeDetail();   // straight away, before the server answers
-  await apiPost("/api/lock"); state.view = "downloads"; sel.ids.clear(); await load(); toast("Hidden products locked.");
+  state.view = "downloads"; sel.ids.clear(); hideHidden();
+  await apiPost("/api/lock"); await load(); toast("Hidden products locked.");
 });
 viewListen("downloads", $("#pinOk"), "click", pinSubmit);
 viewListen("downloads", $("#pinCancel"), "click", () => pinDone(false));

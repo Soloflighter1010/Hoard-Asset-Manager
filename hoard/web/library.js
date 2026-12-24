@@ -35,14 +35,18 @@ const thumb = a => a.thumbnail ? `<img src="${keyed("/thumb/" + encodeURICompone
 // Send a change to Hoard, as JSON, and return its answer. Throws with Hoard's reason when it says no.
 
 
+// What a product is searched by, worked out again (read, or changed on the page: app.js's change).
+function noted(a) {
+  withStoreTags(a).hay = norm([a.name, a.creator, label(a.store), a.variants, ...a.tags, ...a.suggested, a.your_note].join(" "));
+}
 /* ---------- data */
 async function refreshView(response) {
   DATA = featureData(response, "items");   // (what a part of Hoard turned off has is left out: issue #422)
-  for (const a of DATA.items) withStoreTags(a).hay = norm([a.name, a.creator, label(a.store), a.variants, ...a.tags, ...a.suggested, a.your_note].join(" "));
+  DATA.items.forEach(noted);
   byKey = new Map(DATA.items.map(a => [a.key, a]));
   if (APP.active !== "library") return;
   renderStores(); render(); showJob(DATA.job);
-  if (DATA.job && DATA.job.running) startPolling();
+  if ((DATA.job && DATA.job.running) || (DATA.store_job || {}).running) startPolling();
   if (openKey && byKey.has(openKey)) showDetail(byKey.get(openKey), false);
   else if (openKey) forgetDetail();   // no longer shown (a hidden item, once locked): its details go too
   // copies on two stores whose pictures may be one picture saved twice: how they look decides (then read again)
@@ -137,10 +141,10 @@ function renderStoreSeg() {
 }
 // The Stores panel: each store, whether you're signed in, its count, its buttons, and how its reads went (ui/StoreRows.svelte).
 function renderStores() {
-  const job = DATA.job || {};
+  const inUse = new Set(DATA.stores_busy || []);   // (the stores a running task uses: the rest can be read beside it)
   HoardUI.lists.show($("#storeRows"), "storeRows", usedStores().map(s => {
     const info = DATA.stores[s] || {};
-    const busy = !!job.running;
+    const busy = inUse.has(s);
     if (retired(s)) return retiredRow(s, info);   // (no sign-in, reading or downloading: why, and its products kept)
     // Sign in or Sign out, whichever applies (itch.io's sign-in is its API key)
     const signedIn = s === "itch" ? !!DATA.itch_key : !!(DATA.signed_in || {})[s];
@@ -153,10 +157,11 @@ function renderStores() {
                                                                                : "Your library has products from {0} more Payhip shops on their own addresses.", info.found_shops.length) : "",
       ...storeHealth(s) };
   }), tr);
-  $("#refreshAll").disabled = $("#quickRefresh").disabled = !!job.running;
+  const running = !!((DATA.job || {}).running || (DATA.store_job || {}).running);   // (every store's, so they wait for whatever runs)
+  $("#refreshAll").disabled = $("#quickRefresh").disabled = running;
   $("#downloadAll").hidden = !usedStores().some(downloadable);
   $("#importPages").disabled = $("#importFolder").disabled = !!importing;
-  $("#signOutAll").disabled = !!job.running;
+  $("#signOutAll").disabled = running;
   $("#signinsPath").textContent = DATA.signins ? ` (${DATA.signins})` : "";
   // switch between the two messages; never replace them, since every refresh updates the parts inside
   const unprotected = (DATA.signins_note || "").startsWith("not saved");
@@ -334,21 +339,23 @@ const POLL_MISSES = 5;   // status reads in a row that can fail (Hoard busy or r
 function startPolling() {
   if (polling) return;
   let lastCounts = JSON.stringify(DATA.stores), misses = 0;
+  const follow = followStore(DATA);
   polling = setInterval(async () => {
     try {
       const r = await api("/api/status"); const s = await r.json();
       misses = 0;
-      DATA.job = s.job; showJob(s.job);
+      const j = follow(s);   // (the store being read, in whichever lane it is)
+      DATA.job = s.job; DATA.store_job = s.store_job; DATA.stores_busy = s.stores_busy; showJob(j.running ? j : s.job);
       const counts = JSON.stringify(s.stores);
       if (counts !== lastCounts) { lastCounts = counts; await load(); }
       else renderStores();
-      if (!s.job.running) {
+      if (!j.running) {
         clearInterval(polling); polling = null; await load();
         const errs = Object.entries(DATA.stores).filter(([, v]) => v.error && !/^Signed out/.test(v.error)).map(([k]) => label(k));
-        if (s.job.error) toast(s.job.error);
-        else if (s.job.message && /^Signed out/.test(s.job.message)) toast(s.job.message);
+        if (j.error) toast(j.error);
+        else if (j.message && /^Signed out/.test(j.message)) toast(j.message);
         else toast(errs.length ? `Updated. ${errs.join(" and ")} need attention in Stores.` : "Hoard updated");
-        if ((errs.length || s.job.error) && $("#setup").hidden) openStores(true);   // (never over setup: issue #373)
+        if ((errs.length || j.error) && $("#setup").hidden) openStores(true);   // (never over setup: issue #373)
       }
     } catch (e) {   // one that fails is tried again next second; only after several in a row does it stop
       misses += 1;
@@ -364,9 +371,10 @@ async function runJob(url, stores, all = false, more = {}) {   // more: what els
   }
   try {
     const answer = await post(url, { ...more, stores, all });
+    DATA.stores_busy = [...new Set([...(DATA.stores_busy || []), ...stores])];   // (theirs: the others' buttons still work)
     if (answer.queued) { toast("Queued. It'll start once what's running now is done. See Tasks."); startPolling(); return; }
-    DATA.job = { running: true, message: url.endsWith("/login") ? "Opening a browser window" : url.endsWith("logout") ? "Signing out" : "Starting" };
-    showJob(DATA.job); renderStores(); startPolling();
+    showJob({ running: true, message: url.endsWith("/login") ? "Opening a browser window" : url.endsWith("logout") ? "Signing out" : "Starting" });
+    renderStores(); startPolling();
     if (url.endsWith("/login")) toast(`Sign in to ${label(stores[0])} in the window that opened, then close it.`);
   } catch (e) { toast(e.message); }
 }
@@ -522,7 +530,8 @@ async function saveItchKey() {
   if (!r.ok) { $("#itchSave").disabled = false; $("#itchNote").textContent = r.data.error || "That key wasn't saved."; return; }
   $("#itchDialog").close();
   toast(`Signed in to itch.io${r.data.user ? " as " + r.data.user : ""}. Reading your library.`);
-  DATA.job = { running: true, message: "Reading itch.io" }; showJob(DATA.job); renderStores(); startPolling();
+  DATA.stores_busy = [...(DATA.stores_busy || []), "itch"];
+  showJob({ running: true, message: "Reading itch.io" }); renderStores(); startPolling();
   if (itchDone) itchDone();
 }
 
@@ -970,15 +979,16 @@ const SETUP_MODELS = {
 };
 
 // Follow a sign-in or install the assistant started, drawing its step again as it goes, until onDone.
-function pollSetup(onDone, show) {
+function pollSetup(onDone, show, follow = followStore(SETUP.st)) {   // (follow: which lane it's in)
   clearTimeout(SETUP.timer);
   SETUP.watching = true;
   SETUP.timer = setTimeout(async () => {
     let st;
-    try { st = await setupStatus(); } catch (e) { return pollSetup(onDone, show); }
+    try { st = await setupStatus(); } catch (e) { return pollSetup(onDone, show, follow); }
+    const job = st.job = follow(st);
     // show() fills in this step's progress, which isn't on the page once you've moved to another step: what it
     // throws mustn't end the watch, or what comes after (reading the library again) never happens
-    if (st.job && st.job.running) { try { show(st.job); } catch (e) {} pollSetup(onDone, show); }
+    if (job.running) { try { show(job); } catch (e) {} pollSetup(onDone, show, follow); }
     else { SETUP.watching = false; onDone(st); }
   }, 1000);
 }
@@ -1299,10 +1309,12 @@ async function markItems(list, kind, on) {
   if (!keys.length) { toast("Select some products first."); return; }
   if (kind === "removed" && on && !await askRemove(keys.length)) return;
   if (kind === "hidden" && on && !(DATA.privacy || {}).pin_set && !(await pinDialog("set"))) return;
-  const r = await apiPost("/api/marks", { kind, keys, on });
-  if (!r.ok) { toast(r.data.error || "That didn't work."); return; }
   if (kind === "apart") state.copies = null;   // (its stack is changing: back to the library, where the change shows)
-  sel.ids.clear(); T.closeDetail(); await load();
+  const chosen = [...sel.ids];
+  sel.ids.clear(); T.closeDetail();
+  const r = await changeMarks(keys, kind, on);
+  if (!r.ok) { for (const id of chosen) sel.ids.add(id); markSelected(); return; }   // (still chosen, to try again)
+  if (kind === "apart") await load();
   toast(tr(MARK_DONE[`${kind} ${on}`][keys.length === 1 ? 0 : 1], keys.length));
   // issue #81: removing something you downloaded offers to delete its files too, so Downloads doesn't keep it
   if (kind === "removed" && on) {
@@ -1330,10 +1342,10 @@ async function deleteFiles(list, justRemoved = false) {
                 justRemoved ? tr("If you keep them, they stay under Removed in Downloads.")
                 : kept ? tr(one ? "It stays in your library, so you can download it again." : "They stay in your library, so you can download them again.") : ""];
   if (!await ask(head + "\n\n" + body.filter(Boolean).join(" "), "Delete files", true, "Keep the files")) return;
-  const r = await apiPost("/api/delete-files", { keys, confirm: true });
-  if (!r.ok) { toast(r.data.error || "That didn't work."); return; }
-  if (r.data.job) { sel.ids.clear(); T.closeDetail(); return afterQueuedJob(r, "delete-files", load); }
-  sel.ids.clear(); T.closeDetail(); await load();
+  sel.ids.clear(); T.closeDetail();
+  const r = await changeDeleted(list.filter(a => a && onDisk(a)));
+  if (!r.ok) return;
+  if (r.data.job) return afterQueuedJob(r, "delete-files", load);
   toast([tr(r.data.files === 1 ? "Deleted {0} file ({1})." : "Deleted {0} files ({1}).", r.data.files, sizeText(r.data.bytes)),
          r.data.kept.length && tr(r.data.kept.length === 1 ? "A folder still has other files, so it was kept." : "{0} folders still have other files, so they were kept.",
                                   r.data.kept.length)].filter(Boolean).join(" "));
@@ -1345,9 +1357,10 @@ async function purgeItems(list) {
   if (!await ask(tr(keys.length === 1 ? "Delete this product from Hoard for good?" : "Delete {0} products from Hoard for good?", keys.length) + " " +
                  tr(keys.length === 1 ? "It stays out of your library even if a store lists it again. Downloaded files stay on disk."
                     : "They stay out of your library even if a store lists them again. Downloaded files stay on disk."), "Delete for good", true)) return;
-  const r = await apiPost("/api/purge", { keys });
-  if (!r.ok) { toast(r.data.error || "That didn't work."); return; }
-  sel.ids.clear(); T.closeDetail(); await load();
+  sel.ids.clear(); T.closeDetail();
+  const want = new Set(keys);
+  const r = await change("/api/purge", { keys }, put => put(DATA, { items: DATA.items.filter(a => !want.has(a.tag_key)) }));
+  if (!r.ok) return;
   toast(tr(r.data.deleted === 1 ? "Deleted {0} product from Hoard's library." : "Deleted {0} products from Hoard's library.", r.data.deleted));
 }
 // Show a view (Hidden only once it's unlocked with the PIN).
@@ -1459,7 +1472,7 @@ async function hiddenLocked() {
   const open = openKey && byKey.get(openKey);
   if (open && open.mark === "hidden") forgetDetail();
   if (state.view === "hidden") state.view = "library";
-  await load(); toast("Hidden products locked again, since they hadn't been used for a while.");
+  hideHidden(); await load(); toast("Hidden products locked again, since they hadn't been used for a while.");
 }
 // The views, and the PIN, lock and phrase buttons.
 function wirePrivacy() {
@@ -1470,7 +1483,8 @@ function wirePrivacy() {
     if (b.dataset.privacy === "lock") {
       const open = openKey && byKey.get(openKey);
       if (open && open.mark === "hidden") forgetDetail();   // straight away, before the server answers
-      await apiPost("/api/lock"); state.view = "library"; await load(); toast("Hidden products locked.");
+      state.view = "library"; hideHidden();
+      await apiPost("/api/lock"); await load(); toast("Hidden products locked.");
     }
     else if (b.dataset.privacy === "adult") await hideAllAdult();   // (every product marked 18+, into Hidden: issue #450)
     else if (b.dataset.privacy === "phrase") {
@@ -1532,6 +1546,7 @@ const showConnection = () => { $("#offline").hidden = navigator.onLine; };
     get placeholder() { return placeholder; },
     get thumb() { return thumb; },
     get refreshView() { return refreshView; },
+    get noted() { return noted; },
     get matches() { return matches; },
     get SORTS() { return SORTS; },
     get filtersActive() { return filtersActive; },

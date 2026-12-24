@@ -94,7 +94,7 @@ def _edit(srv, path: str, found: tuple, body: dict) -> tuple[dict, int]:
         return {"error": str(e)}, 400
     finally:
         local.WRITING.release()
-    srv.forget_index()
+    srv.forget_index({f"{local.LOCAL}/{found[1]['folder']}"})
     return {"ok": True, **done}, 200
 
 
@@ -148,7 +148,7 @@ def _local(self, path: str, body: dict):
             return self._json({"error": str(e)}, 400)
         except OSError as e:
             return self._json({"error": f"Couldn't save the picture: {e.strerror or e}."}, 500)
-        srv.forget_index()
+        srv.forget_index({f"{local.LOCAL}/{found[1]['folder']}"})
         return self._json({"ok": True})
     if path in ("/api/local/edit", "/api/local/from-page"):   # its name, creator, note and store page (issue #416)
         return self._json(*_edit(srv, path, found, body))
@@ -171,7 +171,7 @@ def _local(self, path: str, body: dict):
     finally:
         srv.jobs.busy.release()
         srv.jobs.kick()
-    srv.forget_index()
+    srv.forget_index({f"{local.LOCAL}/{found[1]['folder']}"})
     return self._json({"ok": True, **done})
 
 
@@ -332,7 +332,7 @@ def post_api_local_group(self, path, body, query):
             changed = local.rename_group(root, body.get("from"), str(body.get("to") or ""))
     finally:
         local.WRITING.release()
-    srv.forget_index()
+    srv.forget_index(())   # (its records alone: nothing on disk moved)
     return self._json({"ok": True, "changed": changed})
 
 

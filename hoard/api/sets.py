@@ -16,9 +16,9 @@ def _sets_view(self) -> dict:
     srv = self.server
     marks, unlocked = app.MarkStore().view(), self._unlocked()
     hidden = set() if unlocked else set(marks["hidden"])
-    lib = {}
+    lib, key_of = {}, app.key_resolver()
     for i in srv.lib.snapshot()[0]:
-        lib.setdefault(app.tag_key(i["store"], i["name"], i.get("id")), i)
+        lib.setdefault(key_of(i["store"], i["name"], i.get("id")), i)
     dl = {}
     for a in srv.index(stale_ok=True)["assets"]:
         dl.setdefault(a["tag_key"], a)
@@ -173,7 +173,7 @@ def _add_links(self, sid: str, links, later: bool = False):
         browser, job = self._browser_reads(sid, refused)
         said += browser
     if got:   # (a turn that added nothing changes nothing for Unity: a long list is many turns)
-        self.server.start_worker("Updating Unity catalog", app.rebuild_catalog_quietly, self.server)
+        self.server.catalog_soon()
     return self._json({"ok": True, "links": said, **({"job": job} if job else {})})
 
 
@@ -268,7 +268,7 @@ def _split_set(self, sid: str):
         data = app.sets.SetStore().split(sid, self._share_parts)
     except ValueError as e:
         return self._json({"error": str(e)}, 400)
-    self.server.start_worker("Updating Unity catalog", app.rebuild_catalog_quietly, self.server)   # (Unity's Import set)
+    self.server.catalog_soon()   # (Unity's Import set)
     names = {x["id"]: x["name"] for x in data["sets"]}
     return self._json({"ok": True, "made": data["made"], "names": [names[i] for i in data["made"]]})
 
@@ -446,7 +446,7 @@ def post_api_sets(self, path, body, query):
             data = store.import_json(body.get("file"))
         except ValueError as e:
             return self._json({"error": str(e)}, 400)
-        srv.start_worker("Updating Unity catalog", app.rebuild_catalog_quietly, srv)
+        srv.catalog_soon()
         srv.keep_set_pictures([data["made"]])   # (issue #471: its products' pictures, kept for offline use)
         made = next(x for x in data["sets"] if x["id"] == data["made"])   # (what came in, for the page: issue #470)
         return self._json({"ok": True, "made": data["made"],
@@ -471,7 +471,7 @@ def post_api_sets(self, path, body, query):
     if data.get("renamed"):   # (Fill in gave a product a new name: your tags and marks of it go with it)
         for kept in (app.TagStore(), app.MarkStore()):
             kept.rekey(*data["renamed"])
-    srv.start_worker("Updating Unity catalog", app.rebuild_catalog_quietly, srv)   # (Unity's Import set)
+    srv.catalog_soon()   # (Unity's Import set)
     if body.get("action") == "import" and data.get("made"):   # (issue #471: its products' pictures, kept for offline use)
         srv.keep_set_pictures([data["made"]])
     return self._json({"ok": True, "made": data.get("made"), **({"kept_short": kept_short} if kept_short else {}),
@@ -561,7 +561,8 @@ def post_api_sets_prices(self, path, body, query):
         when = 0
     if _time.time() - when < PRICE_EVERY:
         return self._json({"started": False})
-    owned = {app.tag_key(i["store"], i["name"], i.get("id")) for i in self.server.lib.snapshot()[0]}
+    key_of = app.key_resolver()
+    owned = {key_of(i["store"], i["name"], i.get("id")) for i in self.server.lib.snapshot()[0]}
     known = s.get("products") or {}
     todo = [(k, known[k]["url"]) for k in s["items"]
             if k not in owned and known.get(k, {}).get("url") and known[k]["store"] in app.STORES

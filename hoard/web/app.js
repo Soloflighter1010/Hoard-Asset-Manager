@@ -21,6 +21,8 @@ function invalidateAppData(url, options = {}) {
       if (Object.keys(body).length === 1 && body.ui) return;
     } catch (error) { /* An unfamiliar body must invalidate the cache. */ }
   }
+  // (a set's change is read by itself: setsAgain, shared.js; only a read already under way is from before it)
+  if (url === "/api/sets") { APP.revision++; return; }
   if (/^\/api\/(?:tasks\/pictures|tasks\/background|touch|ui|loading|support|link)(?:\/|$)/.test(url)) return;
   APP.revision++; APP.dirty = true;
 }
@@ -30,12 +32,75 @@ async function fetchProjection(url) {
   if (!response.ok) throw new Error(response.status === 401 ? NEEDS_KEY : `The library server answered ${response.status}.`);
   return response.json();
 }
+// A change shown before it's kept (change, below): sent in the order it was made, and nothing is read again meanwhile,
+// so a read from before it never puts back what it changed.
+const KEEPING = HoardUI.changes.line();
+let readTimer = 0;
+// Read everything again once you've stopped changing things for a moment: what else a change moved (counts, Hoard's
+// suggestions), without a wait for it.
+function readBehind(after = 700) {
+  clearTimeout(readTimer);
+  readTimer = setTimeout(() => load(), after);
+}
+// Each page's own data.
+const pageData = () => Object.values(APP.views).map(view => view.DATA).filter(Boolean);
+// Every product both pages have.
+const everyProduct = () => pageData().flatMap(d => d.items || d.assets || []);
+// The page drawn again after a change to these: what they're searched by, the tiles, and the details open if they're one's.
+function drawChanged(things) {
+  for (const view of Object.values(APP.views)) for (const a of (view.DATA && (view.DATA.items || view.DATA.assets)) || []) if (things.has(a)) view.noted(a);
+  T.render();
+  const open = T.open();
+  if (open && things.has(open)) showDetail(open, false);
+}
+/* Make a change that shows the moment you make it, on both pages (ui/changes.js): show(put) says what it does to what the
+   pages have, and Hoard keeps it behind that. One that isn't kept is put back, saying why, and so is one that waits its turn
+   behind a task (the answer has its job). show returns false when part of it is Hoard's to work out. The answer, as apiPost
+   has it, with whole: whether all of it was shown. */
+async function change(url, body, show, failed = "That didn't work.") {
+  const made = HoardUI.changes.patch(), whole = show(made.put) !== false;
+  APP.revision++; APP.dirty = true;   // (a read under way is from before it)
+  if (made.things.size) drawChanged(made.things);
+  const r = await KEEPING.send(() => apiPost(url, body));
+  if (!r.ok || r.data.job) {
+    made.undo();
+    if (made.things.size) drawChanged(made.things);
+    if (!r.ok) toast(r.data.error || failed);
+  }
+  readBehind(whole ? 700 : 0);
+  return { ...r, whole };
+}
+// Products archived, hidden or removed, or that undone: shown at once.
+const changeMarks = (keys, kind, on) => change("/api/marks", { kind, keys, on }, put => HoardUI.changes.marks(put, everyProduct(), keys, kind, on));
+// These products' files deleted: out of Downloads, and not downloaded any more in the Library, at once. Chosen in
+// Downloads, it's those downloads and no other with the same key (their folders say which: api/downloads.py's
+// _which_downloads).
+function changeDeleted(list) {
+  const keys = [...new Set(list.map(a => a.tag_key))], want = new Set(keys);
+  const folders = list.every(a => a.folder) ? list.map(a => a.folder) : null, chosen = new Set(folders || []);
+  return change("/api/delete-files", { keys, confirm: true, ...(folders ? { folders } : {}) }, put => {
+    for (const d of pageData()) {
+      if (d.assets) put(d, { assets: d.assets.filter(a => !(folders ? chosen.has(a.folder) : want.has(a.tag_key))) });
+      else for (const a of d.items) if (want.has(a.tag_key) && a.on_disk != null) put(a, { on_disk: null, update: false, problems: [] });
+    }
+  });
+}
+// Hidden products out of both pages at once, as Hidden is locked: before Hoard has answered, and whatever it says.
+function hideHidden() {
+  for (const d of pageData()) {
+    const field = d.assets ? "assets" : "items";
+    d[field] = d[field].filter(a => a.mark !== "hidden");
+    if (d.privacy) d.privacy = { ...d.privacy, unlocked: false, lock_in: 0, hidden: null };
+  }
+  T.render();
+}
 // Coalesce concurrent refreshes and discard a response made stale by a mutation while it was in flight.
 async function appData(rescan = false, force = false) {
   APP.rescan ||= rescan;
   if (force) APP.dirty = true;
   if (APP.pending) { await APP.pending; return appData(false); }
   if (APP.cache && !APP.dirty && !APP.rescan) return APP.cache;
+  if (KEEPING.waiting) { await KEEPING.idle(); return appData(false); }
   const revision = APP.revision, scanning = APP.rescan;
   APP.rescan = false;
   // Both server projections report the same loading counter. Finish the library read before reading assets
@@ -53,6 +118,7 @@ async function appData(rescan = false, force = false) {
 async function load(rescan = false, cached = false) {
   const generation = APP.generation;
   let data;
+  if (!cached) clearTimeout(readTimer);   // (this reads everything)
   try { data = await appData(rescan, !cached); }
   catch (error) {
     const message = error instanceof TypeError ? "Hoard isn't running. Open it again." : error.message;
@@ -155,7 +221,7 @@ async function startApp() {
   document.documentElement.dataset.appView = APP.active;
   for (const view of Object.values(APP.views)) view.wire();
   wireTags(); wireApp(); wireTour();
-  afterSetMade = () => load();
+  afterSetMade = () => setsAgain();
   document.addEventListener("click", event => {
     const link = event.target.closest("a[href]");
     if (!link || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || link.target || link.hasAttribute("download")) return;

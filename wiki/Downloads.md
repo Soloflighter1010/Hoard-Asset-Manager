@@ -72,7 +72,7 @@ details list it under **Left out**, with the others you left out, each with **Do
 
 ### One thing at a time, in turn
 
-Hoard does one job at a time, but you don't have to wait for it: start a sync, a download, a refresh or a sign-in
+Hoard does one big job at a time, but you don't have to wait for it: start a sync, a download, a refresh or a sign-in
 while something is running, and it's **queued**, and starts when its turn comes. The same job isn't queued twice.
 
 **Tasks** (next to Library and Downloads) shows what's running, with its progress, what's waiting, and what
@@ -98,7 +98,13 @@ stop**. Two that use the same thing still take turns: a product's files are read
 store, not the same one, and a check of your downloads waits for a download, which it would read part way. A
 setting a running task uses waits for it too (the store it's reading, the store browser, the downloads folder),
 and the rest change at once: turning off a store a download isn't from, say. A set's prices are read beside
-whatever runs.
+whatever runs. Since 6.0.0 beta 5, reading a store (**Refresh**, **Quick refresh** and its wishlists) and signing in or
+out run beside a download too, when the download is from another store. In Stores, only the buttons of a store that's in
+use wait.
+
+**Changes you make show at once** (6.0.0 beta 5). A tag, a note, a type, archiving, hiding, removing, sets and Local's
+folders show the moment you choose them, and Hoard saves them behind that. If one can't be saved, it goes back as it was
+and Hoard says why.
 
 **Stop** pauses safely within a few seconds, even part way through a big file. A file Hoard downloads itself
 (Gumroad, itch.io, and Booth unless it turns Hoard away) resumes where it stopped next time; one the
