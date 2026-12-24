@@ -15,6 +15,7 @@ import tempfile
 import threading
 import time
 import unittest
+from unittest import mock
 from tests.isolation import IsolatedTestCase
 from tests.installed import needs, require
 from hoard import storage
@@ -1239,6 +1240,79 @@ class SigningOut(IsolatedTestCase):
         self.assertEqual(lib.data["items"], [])
         self.assertIn("Removed 1 items", lib.data["stores"]["gumroad"]["error"])
         self.assertIn("downloaded files are still on disk", lib.data["stores"]["gumroad"]["error"])
+        self.assertNotIn("backup", lib.data["stores"]["gumroad"]["error"], "none was made: none is named")
+
+    def test_a_store_signed_out_of_names_the_backup_made_before(self):
+        """6.0 beta 4: a tester signed out of Payhip to change browsers, and its list of 540 went. The row says where
+        a backup from just before has them."""
+        tmp = Path(tempfile.mkdtemp())
+        lib = library.Library(tmp / "library.json")
+        lib.data["items"] = [library.item("payhip", "x", name="Hoodie")]
+        lib.data["stores"] = {"payhip": {"count": 1}}
+        job = jobs.Jobs(config.load_config(), lib)
+
+        class NoBrowser:
+            def __enter__(self): return None
+            def __exit__(self, *a): return False
+        with mock.patch.object(jobs, "sign_out", lambda p, cfg, store: "Payhip: deleted the saved sign-in."), \
+                mock.patch.object(jobs, "_playwright", lambda: NoBrowser):
+            job._logout(["payhip"], backup={"name": "Hoard backup 2026-12-23 2015 (before signing out).json", "hidden": 0})
+        error = lib.data["stores"]["payhip"]["error"]
+        self.assertIn("Removed 1 items", error)
+        # (sign in first: a list read from a store whose sign-in is gone is removed when Hoard starts)
+        self.assertIn("A backup from just before has them: sign in to Payhip again, then Settings, Backup, Restore a "
+                      "backup (Hoard backup 2026-12-23 2015 (before signing out).json).", error)
+        lib.data["items"] = [library.item("payhip", "y", name="Scarf")]
+        with mock.patch.object(jobs, "sign_out", lambda p, cfg, store: "Payhip: deleted the saved sign-in."), \
+                mock.patch.object(jobs, "_playwright", lambda: NoBrowser):
+            job._logout(["payhip"], backup={"name": "b.json", "hidden": 2})
+        self.assertIn("A backup from just before has them, but not the 2 hidden ones (your hidden library was "
+                      "locked): sign in to Payhip again", lib.data["stores"]["payhip"]["error"])
+
+    def test_sign_out_keeps_a_backup_first_when_it_takes_products_out(self):
+        """POST /api/logout: a backup of everything first when the store signed out of has products in the list (they
+        leave it), handed to the job, with how many hidden ones it leaves out while the hidden library is locked; none
+        for a store with none, for one Hoard no longer reads (its products stay), or for every store at once (how
+        you take everything off this computer: a backup in Documents would keep it there)."""
+        from hoard import backup
+        kept_in = Path(tempfile.mkdtemp())   # (not the Documents folder of whoever runs the tests)
+        self.addCleanup(shutil.rmtree, kept_in, True)
+        patch = mock.patch.object(backup, "backups_dir", lambda: kept_in)
+        patch.start()
+        self.addCleanup(patch.stop)
+        srv = server.AppServer(("127.0.0.1", 0), {**config.load_config(), "root": tempfile.mkdtemp(), "setup_done": True},
+                               lan=False)
+        with srv.lib.lock:   # (in memory only)
+            srv.lib.data["items"] = [library.item("payhip", "1", name="Hoodie"), library.item("payhip", "2", name="Scarf"),
+                                     library.item("jinxxy", "3", name="Paw Suit")]
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        self.addCleanup(srv.server_close)
+        self.addCleanup(srv.shutdown)
+
+        def sign_out(store):
+            """POST /api/logout for store, the job itself not run: what it was started with."""
+            with mock.patch.object(srv.jobs, "start", return_value="started") as start:
+                c = http.client.HTTPConnection("127.0.0.1", srv.server_port, timeout=20)
+                c.request("POST", "/api/logout", json.dumps({"stores": [store]}),
+                          {ACCESS_HEADER: srv.key, "Content-Type": "application/json"})
+                self.assertEqual(c.getresponse().status, 202)
+                c.close()
+            return start.call_args
+        from hoard import marks
+        from hoard.tags import tag_key
+        hidden = frozenset({tag_key("payhip", "Scarf", "2")})
+        with mock.patch.object(marks.MarkStore, "keys", lambda self, kind: hidden if kind == "hidden" else frozenset()):
+            made = sign_out("payhip")
+        self.assertEqual(made.args[:2], ("logout", ["payhip"]))
+        self.assertEqual(made.kwargs["backup"]["hidden"], 1, "locked: the hidden one isn't in it, and the row says so")
+        name = made.kwargs["backup"]["name"]
+        self.assertRegex(name, r"^Hoard backup .+ \(before signing out\)\.json$")
+        kept = backup.read((backup.backups_dir() / name).read_bytes())
+        self.assertEqual(sorted(i["name"] for i in kept["library"]["items"]), ["Hoodie", "Paw Suit", "Scarf"])
+        self.assertIsNone(sign_out("booth").kwargs["backup"], "nothing from Booth: no backup")
+        self.assertIsNone(sign_out("jinxxy").kwargs["backup"], "Jinxxy's products stay: no backup")
+        self.assertIsNone(sign_out("all").kwargs["backup"], "every store: nothing of yours left behind in Documents")
+        self.assertEqual(sum(1 for _ in backup.backups_dir().glob("*(before signing out)*.json")), 1)
 
 
 class JinxxyBanners(IsolatedTestCase):

@@ -203,6 +203,15 @@ class Sanitizing(IsolatedTestCase):
         self.assertIn("Checked 3 files: 2 fine, 1 changed", log)
         self.assertIn("Your hair and the chair stay as they are", log, "a name is hidden as a word, not inside one")
 
+    def test_hoards_own_you_isnt_a_name(self):
+        """6.0 beta 4's reports: a product in Local with no creator has Hoard's own "You" for one, and every "you" in
+        the report's lines was hidden as a creator (<CREATOR_001> can close this window). Names of yours still are."""
+        sanitizer = diagnostics._ReportSanitizer(self.cfg)
+        sanitizer._add("You", "CREATOR")
+        sanitizer._add("Kitsu Studio", "CREATOR")
+        clean = sanitizer.text("You can close this window once you're signed in. Kitsu Studio: 2 files", asset_names=True)
+        self.assertEqual(clean, "You can close this window once you're signed in. <CREATOR_001>: 2 files")
+
     def test_a_big_library_is_quick(self):
         import random
         import string
