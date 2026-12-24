@@ -24,8 +24,32 @@ def get_page(self, path, body, query):
     u = app.urlparse(self.path)
     srv.last_seen = app.time.time()
     srv.accept_language = self.headers.get("Accept-Language")
-    return self._send(200, app.page_source(app.PAGES[path], srv.cfg, srv.accept_language), "text/html; charset=utf-8",
-                      {"Cache-Control": "no-store"})
+    page = app.page_source(app.PAGES[path], srv.cfg, srv.accept_language)
+    if self.client_address[0] in app.LOOPBACK or "gzip" not in (self.headers.get("Accept-Encoding") or "").lower():
+        return self._send(200, page, "text/html; charset=utf-8", {"Cache-Control": "no-store"})
+    # The page is 1.7 MB, its scripts and styles inline (the policy allows them by hash); compressed it's a third of
+    # that, which matters when Hoard is opened from another device (on this computer, sending it takes no time, and
+    # compressing it would). Each page as built is compressed once.
+    return self._send(200, _compressed(page), "text/html; charset=utf-8",
+                      {"Cache-Control": "no-store", "Content-Encoding": "gzip", "Vary": "Accept-Encoding"}, page=page)
+
+
+_COMPRESSED: dict[bytes, bytes] = {}   # a page's SHA-256 -> it compressed (the few pages as built lately)
+_COMPRESSED_LOCK = app.threading.Lock()
+
+
+def _compressed(page: bytes) -> bytes:
+    """A page gzipped, compressed once for each page as built (it changes with your settings, theme and language)."""
+    key = app.hashlib.sha256(page).digest()
+    with _COMPRESSED_LOCK:
+        if key in _COMPRESSED:
+            return _COMPRESSED[key]
+    body = app.gzip.compress(page, compresslevel=6, mtime=0)
+    with _COMPRESSED_LOCK:
+        while len(_COMPRESSED) >= 4:   # (a few: one per language or theme tried lately)
+            _COMPRESSED.pop(next(iter(_COMPRESSED)))
+        _COMPRESSED[key] = body
+    return body
 
 
 def get_styleguide(self, path, body, query):

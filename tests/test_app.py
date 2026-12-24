@@ -1803,6 +1803,39 @@ class UpdatingOverAnOldInstall(IsolatedTestCase):
         self.assertEqual(install("9.8.7"), "Hoard 9.8.7")
         self.assertEqual(install("9.8.8"), "Hoard 9.8.8", "the old compiled copy was noticed and cleared")
 
+    def test_compiled_copies_checked_by_hash(self):
+        """hoard/bytecode.py: the next start runs from compiled copies, each checked against its file's hash on import,
+        so a file changed with its date and size kept is never run from an old copy, even with the version check off."""
+        import re
+        import shutil
+        import subprocess
+        from hoard import bytecode
+        tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, tmp, True)
+        shutil.copytree(REPO / "hoard", tmp / "hoard", ignore=shutil.ignore_patterns("__pycache__"))
+        init = tmp / "hoard" / "__init__.py"
+        text = init.read_text("utf-8")
+        fixed = 1767225600
+
+        def install(version):
+            init.write_text(re.sub(r'__version__ = "[^"]+"', f'__version__ = "{version}"', text), "utf-8")
+            os.utime(init, (fixed, fixed))
+
+        def run():
+            env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1", "HOARD_RESTARTED": "1"}   # (as Hoard.bat runs it)
+            return subprocess.run([sys.executable, "-m", "hoard", "--version"], cwd=tmp, capture_output=True,
+                                  text=True, timeout=60, env=env).stdout.strip()
+        install("9.8.7")
+        made = bytecode.refresh(tmp / "hoard")
+        self.assertGreater(made, 50)
+        self.assertEqual(bytecode.refresh(tmp / "hoard"), 0, "nothing changed: nothing compiled again")
+        self.assertFalse(bytecode.stale(init))
+        self.assertEqual(run(), "Hoard 9.8.7")
+        install("9.8.8")   # (the same size and date: only its hash tells)
+        self.assertTrue(bytecode.stale(init))
+        self.assertEqual(run(), "Hoard 9.8.8", "a changed file is never run from its old compiled copy")
+        self.assertEqual(bytecode.refresh(tmp / "hoard"), 1)
+
     def test_zip_dates_come_from_the_release(self):
         import importlib.util
         spec = importlib.util.spec_from_file_location("build_release", REPO / "scripts" / "build_release.py")

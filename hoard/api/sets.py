@@ -25,7 +25,7 @@ def _sets_view(self) -> dict:
     from .. import adult
     mine = app.TagStore().load()["items"]
     out, left_out = [], False
-    kept = app.sets.SetStore().load()
+    kept = app.sets.SetStore().view()   # (looked in, not changed)
     targets = kept.get("targets") or {}   # (the target prices you set on wishlists' products: issue #457)
     for s in kept["sets"]:
         known, rows = s.get("products") or {}, []
@@ -346,7 +346,7 @@ def get_setpic(self, path, body, query):
     srv = self.server
     u = app.urlparse(self.path)
     sid, _, n = path[len("/setpic/"):].partition("/")
-    s = next((x for x in app.sets.SetStore().load()["sets"] if x["id"] == sid), None)
+    s = next((x for x in app.sets.SetStore().view()["sets"] if x["id"] == sid), None)
     key = s["items"][int(n)] if s and n.isdigit() and int(n) < len(s["items"]) else None
     if key and app.parse_qs(u.query).get("p", [""])[0] != app.pic_for(key):
         key = None   # an address from before a product was taken out: that place is another product's now
@@ -366,7 +366,7 @@ def get_setphoto(self, path, body, query):
     srv = self.server
     u = app.urlparse(self.path)
     sid, _, n = path[len("/setphoto/"):].partition("/")
-    s = next((x for x in app.sets.SetStore().load()["sets"] if x["id"] == sid), None)
+    s = next((x for x in app.sets.SetStore().view()["sets"] if x["id"] == sid), None)
     photos = (s or {}).get("photos") or []
     url = app.sets.photo_url(photos[int(n)]) if n.isdigit() and int(n) < len(photos) else None
     if url and app.parse_qs(u.query).get("p", [""])[0] != app.pic_for(url):
@@ -383,7 +383,7 @@ def get_setcover(self, path, body, query):
     srv = self.server
     u = app.urlparse(self.path)
     sid, _, name = path[len("/setcover/"):].partition("/")
-    s = next((x for x in app.sets.SetStore().load()["sets"] if x["id"] == sid), None)
+    s = next((x for x in app.sets.SetStore().view()["sets"] if x["id"] == sid), None)
     f = app.sets.picture_file(s) if s and s.get("picture") == name else app.sets.own_picture_file(s, name) if s else None
     try:
         data = f.read_bytes() if f else None

@@ -318,7 +318,7 @@ def get_api_assets(self, path, body, query):
     keys = {a["tag_key"] for a in assets}   # nor kept in a set while it's locked
     grown = {a["tag_key"] for a in assets if a.get("adult")} | (set(marks["adult"]) - set(marks["not_adult"]))
     grouped = [{**s, "items": [k for k in s["items"] if k in keys], "adult": app.sets.holds_adult(s, grown, marks["not_adult"])}
-               for s in app.sets.SetStore().load()["sets"]]
+               for s in app.sets.SetStore().view()["sets"]]
     for a in assets:
         if a["needs"]:
             a["needs"] = {**a["needs"], "products": [o for o in a["needs"]["products"] if o["id"] in shown]}

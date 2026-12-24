@@ -30,6 +30,34 @@ class Store(IsolatedTestCase):
         self.store.change({"action": "delete", "id": made})
         self.assertEqual(self.store.load()["sets"], [])
 
+    def test_read_and_checked_once_until_it_changes(self):
+        """sets.json is checked once and kept until it changes: a wishlist's pictures each looked it up, and checking
+        every set's products each time made a long wishlist's pictures take seconds."""
+        made = self.store.change({"action": "create", "name": "Rusk", "items": [RUSK]})["made"]
+        with mock.patch.object(sets.SetStore, "sanitize", wraps=sets.SetStore.sanitize) as checked:
+            first = self.store.view()
+            self.assertIs(self.store.view(), first, "read again though nothing changed")
+            self.assertIs(sets.SetStore(self.store.path).view(), first, "another SetStore of the same file reads it too")
+            self.assertEqual(checked.call_count, 1)
+            mine = self.store.load()   # (a copy, yours to change: the one kept isn't)
+            mine["sets"][0]["items"].append(HOODIE)
+            self.assertEqual(self.store.view()["sets"][0]["items"], [RUSK])
+            self.store.change({"action": "add", "id": made, "items": [HOODIE]})
+            self.assertEqual(self.store.view()["sets"][0]["items"], [RUSK, HOODIE], "a change is seen at once")
+            raw = json.loads(self.store.path.read_text("utf-8"))   # changed outside Hoard: read again
+            raw["sets"][0]["name"] = "Rusk, edited"
+            self.store.path.write_text(json.dumps(raw), "utf-8")
+            self.assertEqual(self.store.view()["sets"][0]["name"], "Rusk, edited")
+
+    def test_kept_in_the_database_read_once_until_it_changes(self):
+        store = sets.SetStore()   # (Hoard's own sets.json: kept in SQLite, its revision says when it changed)
+        self.assertTrue(storage.managed(store.path))
+        made = store.change({"action": "create", "name": "Rusk", "items": [RUSK]})["made"]
+        first = store.view()
+        self.assertIs(store.view(), first)
+        store.change({"action": "rename", "id": made, "name": "Rusk winter"})
+        self.assertEqual(store.view()["sets"][0]["name"], "Rusk winter")
+
     def test_json_round_trip_and_hidden_products(self):
         local = tag_key("Local", "My asset")
         for kind in (None, "wishlist"):
@@ -380,19 +408,24 @@ class Sharing(IsolatedTestCase):
         self.assertEqual(store.load()["sets"][0]["photos"], ["https://i.gyazo.com/a.png"])
 
     def test_the_viewer_checks_as_hoard_does(self):
-        """The viewer (site/set.js) and its page's Content-Security-Policy allow the same hosts Hoard does (but a store's
-        Hoard no longer reaches: Hoard keeps the pictures it saved of one, and shares none, stores/policy.py)."""
+        """The viewer (site-ui/set-core.js, built into site/set.js) and its page's Content-Security-Policy allow the same
+        hosts Hoard does (but a store's Hoard no longer reaches: Hoard keeps the pictures it saved of one, and shares
+        none, stores/policy.py)."""
         import re
         from hoard.stores import policy
         shown = {h for s, hs in sets.STORE_IMAGE_HOSTS.items() if policy.online(s) for h in hs}
         site = Path(__file__).resolve().parent.parent / "site"
-        js = (site / "set.js").read_text("utf-8")
+        js = (site.parent / "site-ui" / "set-core.js").read_text("utf-8")
         def js_list(name):
             return set(re.findall(r'"([a-z0-9.-]+\.[a-z]+)"', re.search(name + r" = (.*?);", js, re.S).group(1)))
         self.assertEqual(js_list("PHOTO_HOSTS"), set(sets.PHOTO_HOSTS))
         self.assertEqual(js_list("STORE_IMAGE_HOSTS"), shown)
         self.assertIn('"H1."', js)
-        self.assertNotIn("innerHTML", js, "nothing from a code becomes page markup")
+        for part in [site.parent / "site-ui" / "set-core.js", *(site.parent / "site-ui").glob("Set*.svelte"),
+                     site.parent / "site-ui" / "Picture.svelte"]:   # (each value drawn as text: no {@html} anywhere)
+            source = part.read_text("utf-8")
+            self.assertNotIn("innerHTML", source, "nothing from a code becomes page markup")
+            self.assertNotIn("{@html", source, "nothing from a code becomes page markup")
         html = (site / "set.html").read_text("utf-8")
         csp = re.search(r'http-equiv="Content-Security-Policy" content="([^"]+)"', html).group(1)
         img = re.search(r"img-src ([^;]+)", csp).group(1).split()
@@ -438,19 +471,18 @@ class PublicPagesOnly(IsolatedTestCase):
         self.assertEqual(sets.public_page("booth", None, "https://booth.pm/ja/items/111"), "https://booth.pm/ja/items/111")
 
     def test_the_viewer_agrees(self):
-        """site/set.js checks a link as product_link does, so a link shared from 4.2.0 doesn't show one of the
-        sharer's own pages."""
+        """The viewer (site-ui/set-core.js) checks a link as product_link does, so a link shared from 4.2.0 doesn't show
+        one of the sharer's own pages."""
         import re
         import shutil
         import subprocess
         node = shutil.which("node")
         if not node:
             self.skipTest("needs Node.js")
-        js = (Path(__file__).resolve().parent.parent / "site" / "set.js").read_text("utf-8")
-        fn = re.search(r"  const NOT_A_SHOP.*?\n  }\n", js, re.S).group(0)
-        script = fn + "\nconst cases = " + json.dumps([[s, u] for s, u, _ in LINKS]) + \
+        core = (Path(__file__).resolve().parent.parent / "site-ui" / "set-core.js").as_uri()
+        script = f"const {{ storePage }} = await import({json.dumps(core)});\nconst cases = " + json.dumps([[s, u] for s, u, _ in LINKS]) + \
             ";\nprocess.stdout.write(JSON.stringify(cases.map(([s, u]) => storePage(s, u) || null)));"
-        got = json.loads(subprocess.run([node, "-e", script], capture_output=True, text=True, check=True).stdout)
+        got = json.loads(subprocess.run([node, "--input-type=module", "-e", script], capture_output=True, text=True, check=True).stdout)
         self.assertEqual(got, [want for _, _, want in LINKS])
 
     def test_a_set_never_shares_your_own_pages(self):
@@ -1677,7 +1709,7 @@ class Tab(IsolatedTestCase):
 
     def test_the_viewer_shows_no_picture_half_loaded(self):
         """A slow connection: each picture on a shared set or wishlist stays hidden until it has loaded whole, with its
-        tile's letters and a throbber showing meanwhile (site/set.js: picture), so nobody sees half of one."""
+        tile's letters and a throbber showing meanwhile (site-ui/Picture.svelte), so nobody sees half of one."""
         from playwright.sync_api import sync_playwright
         site = Path(__file__).resolve().parent.parent / "site"
         png = bytes.fromhex("89504e470d0a1a0a0000000d4948445200000001000000010806000000"

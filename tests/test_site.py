@@ -73,6 +73,27 @@ def every_page(site: Path) -> list[str]:
     return list(PAGES) + sorted(p.relative_to(site).as_posix() for p in (site / "docs").rglob("*.html"))
 
 
+def site_sources(entry: Path) -> list[Path]:
+    """A page script's sources (site-ui/: scripts/build_site_ui.mjs builds it from them): its entry, and each module and
+    Svelte part followed from it through what it imports."""
+    found, todo = [], [entry]
+    while todo:
+        part = todo.pop()
+        if part in found or not part.is_file():   # (an entry not written yet: scripts/build_site_ui.mjs --check says so)
+            continue
+        found.append(part)
+        todo += [(part.parent / name).resolve() for name in re.findall(r'from "(\./[\w.-]+\.(?:svelte|js))"', part.read_text("utf-8"))]
+    return found
+
+
+def drawn_ids(html: str) -> set[str]:
+    """The ids a page's own scripts draw in it: those in the Svelte parts (site-ui/) its script is built from."""
+    built = dict((src, entry) for entry, src in re.findall(r"'(site-ui/[\w-]+\.js)': '(site/[\w-]+\.js)'",
+                                                        (REPO / "scripts" / "build_site_ui.mjs").read_text("utf-8")))
+    return {i for src in re.findall(r'<script src="([\w-]+\.js)"', html) if f"site/{src}" in built
+            for part in site_sources(REPO / built[f"site/{src}"]) for i in re.findall(r'\bid="([A-Za-z][\w-]*)"', part.read_text("utf-8"))}
+
+
 class Refs(HTMLParser):
     def __init__(self):
         super().__init__()
@@ -108,10 +129,11 @@ class TheSite(IsolatedTestCase):
         for name in every_page(site):
             refs = Refs()
             refs.feed((site / name).read_text("utf-8"))
-            ids[name] = refs.ids
+            ids[name] = refs.ids | drawn_ids((site / name).read_text("utf-8"))   # (and what its script draws)
         for name in every_page(site):
             page = Refs()
             page.feed((site / name).read_text("utf-8"))
+            page.ids = ids[name]
             for tag, key, value in page.refs:
                 if re.match(r"(https?|vcc|mailto|hoard):", value):   # (hoard://: Open in Hoard, issue #396)
                     continue
@@ -144,7 +166,8 @@ class TheSite(IsolatedTestCase):
         self.assertEqual(self.page.external_loads, [])
         css = (SITE / "styles.css").read_text("utf-8")
         self.assertNotRegex(css, r"url\(\s*[\"']?https?://|@import")
-        js = (SITE / "site.js").read_text("utf-8")
+        # (site.js is built from site-ui/site.js and the Svelte parts it draws with: scripts/build_site_ui.mjs)
+        js = "".join(p.read_text("utf-8") for p in site_sources(REPO / "site-ui" / "site.js"))
         self.assertEqual(set(re.findall(r"fetch\((?:new URL\()?[`'\"]([^`'\"]*)", js)), {"latest.json", "search.json"},
                          "only the latest release's files and the docs' search list, both from the site itself")
         self.assertNotIn("api.github.com", js, "a visit never asks GitHub: the deploy writes latest.json")
@@ -152,6 +175,10 @@ class TheSite(IsolatedTestCase):
         self.assertIn("releases/latest", deploy)
         self.assertIn("/latest.json", deploy)
         self.assertNotIn("innerHTML", js, "nothing from GitHub's answer becomes page markup")
+        self.assertNotIn("{@html", js, "nothing from GitHub's answer becomes page markup")
+        built = (SITE / "site.js").read_text("utf-8")
+        self.assertEqual(built.count("fetch("), 2, "and what's built from them asks for nothing more")
+        self.assertNotIn("api.github.com", built)
 
     def test_each_page_links_its_stylesheet_by_version(self):
         """Issue #312: a page never shows with the stylesheet a browser kept from the deploy before. The deploy's last
@@ -1045,11 +1072,20 @@ class ThemeBuilder(IsolatedTestCase):
         self.assertEqual(link.count("fetch("), 2)
         self.assertIn('const SHARE_SERVER = "https://hoard-share.furryup.link";', link)
         self.assertIn('credentials: "omit"', link)
-        for name in ("theme-core.js", "theme-builder.js", "site-theme.js"):
-            js = (SITE / name).read_text("utf-8")
+        # the builder itself is site-ui/ThemeBuilder.svelte and its parts, built into theme-builder.js: what's written
+        # for it puts nothing in as markup, and nothing in what's built (Svelte's own code too) asks anything of the
+        # network or runs text as code
+        ui = REPO / "site-ui"
+        for path in (SITE / "theme-core.js", SITE / "site-theme.js", ui / "theme-builder.js", ui / "ThemeBuilder.svelte",
+                     ui / "ThemePreview.svelte"):
+            js = path.read_text("utf-8")
             for never in ("innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "eval(", "new Function",
-                          "fetch(", "XMLHttpRequest", "WebSocket", "sendBeacon", "importScripts"):
-                self.assertNotIn(never, js, f"{name}: {never}")
+                          "fetch(", "XMLHttpRequest", "WebSocket", "sendBeacon", "importScripts", "{@html"):
+                self.assertNotIn(never, js, f"{path.name}: {never}")
+        built = (SITE / "theme-builder.js").read_text("utf-8")
+        for never in ("eval(", "new Function", "fetch(", "XMLHttpRequest", "WebSocket", "sendBeacon", "importScripts",
+                      "document.write"):
+            self.assertNotIn(never, built, f"theme-builder.js: {never}")
         self.assertIn('href="theme-builder.html"', site_chrome.footer(), "linked from every page's footer")
 
     def test_every_page_can_wear_your_theme(self):
