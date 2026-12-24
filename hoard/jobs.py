@@ -490,14 +490,15 @@ class Jobs:
                 stores = entry["stores"]
             if any(entry.get(k) is not None and not isinstance(entry[k], list) for k in ("keys", "items")):
                 continue
-            if any(entry.get(k) is not None and not isinstance(entry[k], dict) for k in ("local", "move", "files", "chosen", "project")):
+            if any(entry.get(k) is not None and not isinstance(entry[k], dict) for k in ("local", "move", "files", "chosen", "project", "backup")):
                 continue
             if entry.get("only") is not None and not isinstance(entry["only"], str):
                 continue
             self._ids += 1
             spec = {k: entry.get(k) for k in ("task", "stores", "skip_imported", "only", "scheduled", "keys", "items",
-                                             "local", "move", "files", "chosen", "project")}
-            spec["skip_imported"] = spec.get("skip_imported") is True
+                                             "local", "move", "files", "chosen", "project", "backup")}
+            spec["skip_imported"], spec["scheduled"] = spec.get("skip_imported") is True, spec.get("scheduled") is True
+            spec["then_refresh"] = entry.get("then_refresh") is not False   # (all start() gives one, so it's compared as one)
             job = {**spec, "id": f"{self._prefix}q{self._ids}", "lane": self.lane, "queued": entry.get("queued") or now_iso(),
                    "label": describe_job(spec["task"], stores, spec.get("only"), spec.get("keys"),
                                          spec.get("scheduled"), spec.get("project"))}
@@ -699,7 +700,7 @@ class Jobs:
                         self._launch(spec)
                         return "started"
                 self.busy.release()   # (a peer lane's task uses what this one needs: it waits its turn)
-            same = [q for q in self._queue if all(q[k] == spec[k] for k in spec)]
+            same = [q for q in self._queue if all(q.get(k) == spec[k] for k in spec)]
             if not queue or same or len(self._queue) >= MAX_QUEUE:
                 return None
             self._ids += 1
