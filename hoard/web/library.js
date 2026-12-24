@@ -1827,7 +1827,7 @@ viewListen("library", $("#detail"), "click", e => {
   if (b.dataset.act === "mark") { markItems([a], b.dataset.kind, b.dataset.on === "true"); return; }
   if (b.dataset.act === "purge") { purgeItems([a]); return; }
   if (b.dataset.act === "delete-files") { deleteFiles([a]); return; }
-  if (b.dataset.act === "unset") { changeSets({ action: "remove", id: b.dataset.set, items: [a.tag_key] }); return; }
+  if (b.dataset.act === "unset") { takeFromSet(b.dataset.set, [a.tag_key]); return; }
   if (b.dataset.act === "toset") { addToSet([a], $("#setPick").value); return; }
   if (b.dataset.act === "showset") { showSet(b.dataset.set); return; }
   if (b.dataset.act === "add-shop") { addShop(a.payhip_shop); return; }

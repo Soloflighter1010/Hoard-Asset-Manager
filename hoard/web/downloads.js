@@ -1972,7 +1972,7 @@ viewListen("downloads", detail, "click", e => {
   else if (act === "open") reveal(b.dataset.path);
   else if (act === "inside") lookInside(b.dataset.path);
   else if (act === "restore") restorePrevious(byId.get(openId), b);
-  else if (act === "unset") changeSets({ action: "remove", id: b.dataset.set, items: [byId.get(openId).tag_key] });
+  else if (act === "unset") takeFromSet(b.dataset.set, [byId.get(openId).tag_key]);
   else if (act === "toset") addToSet([byId.get(openId)], $("#setPick").value);
   else if (act === "showset") showSet(b.dataset.set);
   else if (act === "copy") copyPath();

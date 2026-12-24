@@ -5490,10 +5490,13 @@ async function mixAndMatch() {
   if (res.ok && featureOn("sets")) await addToSet(drawn.items(), "new");
 }
 async function takeOutOfSet(list) {   // from the set that's open
-  const s = setById(state.set), items = keysOf(list.filter(Boolean));
-  if (!s || !items.length) return;
-  const done = await changeSets({ action: "remove", id: s.id, items });
-  if (done) toast(tr(list.length === 1 ? "Took it out of {0}." : "Took {1} products out of {0}.", s.name, list.length));
+  const items = keysOf(list.filter(Boolean));
+  if (state.set && items.length) await takeFromSet(state.set, items, list.length);
+}
+// Take these products (keys) out of a set, and say so (n: how many that is to you, a stack of copies being one).
+async function takeFromSet(id, items, n = 1) {
+  const name = ((DATA.sets || []).find(s => s.id === id) || {}).name || "";
+  if (await changeSets({ action: "remove", id, items })) toast(tr(n === 1 ? "Took it out of {0}." : "Took {1} products out of {0}.", name, n));
 }
 // the selection bar's and right-click's Sets menu, on both pages: what's done most first, and easy to see (Take out of
 // the set that's open, New set from these, Add to another set, each with its picture), then the sets you added to last,

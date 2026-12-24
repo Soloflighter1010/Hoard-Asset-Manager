@@ -260,6 +260,7 @@ class ThePage(IsolatedTestCase):
         page.locator("#grid .slot", has_text="Moe Boots").click()
         page.locator('#detail [data-act="unset"]').first.click()
         page.wait_for_function("id => DATA.sets.find(s => s.id === id).items.length === 2", arg=made)
+        page.get_by_text("Took it out of Outfit.").wait_for()
         self.assertEqual(sorted(page.evaluate("id => T.all().filter(a => DATA.sets.find(s => s.id === id).items.includes(a.tag_key)).map(a => a.name)", made)),
                          ["Fox Tail", "Kikyo Hair"])
         self.assertEqual(len(self.srv.lib.snapshot()[0]), len(self.NAMES), "still in the library")
