@@ -31,16 +31,16 @@ def _product_files(self, body: dict) -> dict:
             names = [n for n in known[:500] if isinstance(n, str) and 0 < len(n) <= 500]
             files[k] = {"files": names, "read": False, "out": out(k, names)}
     missing = [k for k in keys if k not in files]
-    # (being read, or waiting its turn, in either lane: asked for once, not again; issue #403's side lane reads one
-    # beside a download from another store)
-    reading = srv.jobs.keys_of("list-files") | srv.side_jobs.keys_of("list-files")
+    # (being read, or waiting its turn, in any lane: asked for once, not again; issue #403's side lane, or the store
+    # lane, reads one beside a download from another store)
+    reading = set().union(*(lane.keys_of("list-files") for lane in srv.own_lanes()))
     unread = [k for k in missing if k not in reading]
     if unread and body.get("read") is True:   # a read of its own, waiting its turn behind another's if need be
         stores = sorted({k.split(":", 1)[0] for k in unread} & set(app.DOWNLOADABLE))
         if stores and srv.jobs.start("list-files", stores, keys=unread):
             reading = reading | set(unread)
     # (waiting: its read hasn't started, as it waits its turn behind what's running now: issue #401)
-    waiting = srv.jobs.waiting_keys_of("list-files") | srv.side_jobs.waiting_keys_of("list-files")
+    waiting = set().union(*(lane.waiting_keys_of("list-files") for lane in srv.own_lanes()))
     return {"files": files, "reading": any(k in reading for k in missing), "waiting": any(k in waiting for k in missing)}
 
 
@@ -88,6 +88,8 @@ def _resolve_integrity(self, body: dict):
         elif action == "again":
             pick = again.setdefault(got["key"], {"store": got["store"], "shown": [], "chosen": []})
             pick["shown"].append(got["file"]); pick["chosen"].append(got["file"])
+    if done:   # (their records changed, or a file was moved aside)
+        srv.forget_index()
     started = None
     if again:   # one download for all of them: those files, whatever was left out of them before
         started = srv.jobs.start("download", sorted({v["store"] for v in again.values()}), keys=sorted(again),

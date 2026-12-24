@@ -619,8 +619,12 @@ download is looked at again (a task ended, Rescan), a set of folders (as catalog
 an empty one means only the records changed. Tags, types, notes, marks, the PIN, themes and most settings don't call it at
 all: `with_tags` and `/api/assets` read those as they're asked for. `downloads.build_index` keeps each product's last look
 (`_look`: one listing of its folder answers for every file in it) and works the rest out from the records. A list of
-products gets its tag keys from `tags.key_resolver()`, one look at the database, never `tag_key` for each. A change to
-sets writes only catalog.json (`catalog_soon`, once for several made together).
+products gets its tag keys from `tags.key_resolver()`, one look at the database, never `tag_key` for each. When a refresh
+gives products other keys ("Hair Pack 1", once there's a 2), `storage.names_changed()` counts it, and the index reads the
+records again. Each download goes by a number of its own (`id`), kept for as long as Hoard runs, never its place in the list.
+A change to sets writes only catalog.json (`catalog_soon`, once for several made together). Tasks run side by side, so two
+can build the catalog at once: each takes a turn as it begins, and one never writes over a later one's
+(`write_catalog_files`).
 
 On the page, `change()` (app.js, with `ui/changes.js`) shows a change on both pages at once, sends it in the order it was
 made, and puts it back if Hoard can't keep it; `readBehind` reads everything again once you've stopped changing things.

@@ -24,7 +24,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, quote, unquote, urlparse
 
-from . import __version__, alerts, backup, credits, diagnostics, i18n, itch, libraries, loading, needs, packages, places, previous, projects, sets, shortlinks, space, themes, updater, vault, wishlists
+from . import __version__, alerts, backup, credits, diagnostics, i18n, itch, libraries, loading, needs, packages, places, previous, projects, sets, shortlinks, space, storage, themes, updater, vault, wishlists
 from .changelog import whats_new
 from .asset_updates import AssetUpdates
 from .browser import (SigninsUnprotected, browser_name, custom_program, forget_retired_signins, not_chromium, signin_protection,
@@ -595,6 +595,7 @@ class AppServer(TLSServerMixin, ThreadingHTTPServer):
         # what each product's folder had when it was last looked at, and the ones to look at again (None: every one)
         self._looks, self._changed = {}, None
         self._numbers = {}   # (the number each download goes by: build_index)
+        self._names = 0      # (storage.names_changed, as it was when the records were last read)
         self._catalog_asked = -60.0   # (when catalog.json was last asked to be written again: catalog_soon)
         self.updates = updater.Updates(cfg)
         self.updates.scheduler = self.scheduler
@@ -626,20 +627,20 @@ class AppServer(TLSServerMixin, ThreadingHTTPServer):
         """Every lane's jobs: the main one's, Projects', the side lane's and the store lane's."""
         return self.jobs, self.project_jobs, self.side_jobs, self.store_jobs
 
-    def _own_lanes(self) -> tuple[Jobs, ...]:
+    def own_lanes(self) -> tuple[Jobs, ...]:
         """Every lane but Projects': the main one, and the two beside it."""
         return self.jobs, self.side_jobs, self.store_jobs
 
     def task_running(self, waiting: bool = False) -> bool:
         """Whether a task of the main lane or a lane beside it (issue #403) is running (or, with waiting, waiting its
         turn): what a change that a task would trip over waits for. Projects' lane isn't counted, as before."""
-        return any(j.state.get("running") or (waiting and j.state.get("queue")) for j in self._own_lanes())
+        return any(j.state.get("running") or (waiting and j.state.get("queue")) for j in self.own_lanes())
 
     def in_use(self, uses: frozenset) -> bool:
         """Whether a running task of the main lane or one beside it uses any of these (jobs.claims), as a change to them
         would trip it up (issue #403: the rest can change while it runs). The catalog being written, which holds the main
         lane's runner without a task, isn't one."""
-        return any(j.state.get("running") and clash(uses, claims(j._spec)) for j in self._own_lanes())
+        return any(j.state.get("running") and clash(uses, claims(j._spec)) for j in self.own_lanes())
 
     def stores_in_use(self) -> list[str]:
         """The stores a running task reads or signs in to: the rest can be read, or signed in to, beside it."""
@@ -712,9 +713,11 @@ class AppServer(TLSServerMixin, ThreadingHTTPServer):
     def _write_catalog(self) -> None:
         """catalog_soon's write, once its turn comes."""
         self._catalog_asked = -60.0   # (a change made from now on asks for another)
-        if not rebuild_catalog_quietly(self, beside=False) and not self.in_use(DISK):
-            # (a small task that doesn't write the catalog itself has the lane: again in a moment)
-            self.scheduler.call("Updating Unity catalog", self._write_catalog, priority=20, delay=5, foreground=False, visible=True)
+        if not rebuild_catalog_quietly(self, beside=False):
+            # (something has the lane: again in a moment, or in a while for a task that uses the downloads. A download
+            # writes the catalog as it ends, but a check of them doesn't, and what changed would never have reached Unity)
+            self.scheduler.call("Updating Unity catalog", self._write_catalog, priority=20, delay=30 if self.in_use(DISK) else 5,
+                                foreground=False, visible=True)
 
     def keep_set_pictures(self, ids=None) -> None:
         """Issue #471: the pictures of these sets' and wishlists' products (every one's, without ids) fetched and kept
@@ -1079,7 +1082,11 @@ class AppServer(TLSServerMixin, ThreadingHTTPServer):
         The rebuild runs without holding the lock, one at a time: others who need it fresh wait for that rebuild,
         and with stale_ok a caller gets the index as it was straight away. If the downloads change during a rebuild, the next request rebuilds again."""
         root = str(root_dir(self.cfg))
+        names = storage.names_changed()   # (asked before the lock: it has one of its own)
         with self._index_lock:
+            if names != self._names:   # a refresh gave products keys of their own ("Hair Pack 1", now there's a 2): the
+                self._names = names    # records are read again, nothing on disk looked at, or a download went by its old
+                self._wanted += 1      # key, and the Library, by its new one, said it wasn't downloaded
             back = self._drives_back()
             if rescan or back:
                 self._wanted, self._changed = self._wanted + 1, None

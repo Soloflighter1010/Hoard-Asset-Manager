@@ -137,12 +137,14 @@ class Files(IsolatedTestCase):
         self.assertEqual([p.name for p in (self.base / "Edits" / downloader.EXTRACTED).iterdir()], ["Rusk Hoodie - a"])
 
     def test_nothing_to_open_folders_with(self):
+        folder = self.root / "Booth" / "Maker" / "Rusk Hoodie"
         with mock.patch.object(downloads.sys, "platform", "linux"), \
-                mock.patch.object(downloads.subprocess, "Popen", side_effect=FileNotFoundError(2, "No such file", "xdg-open")):
-            status, got = self.call("/api/open", {"path": "Booth/Maker/Rusk Hoodie"})
-        self.assertEqual(status, 500)
-        self.assertIn("nothing on this computer to open folders with", got["error"])
-        self.assertIn("Rusk Hoodie", got["error"], "and where it is")
+                mock.patch.object(downloads.subprocess, "Popen", side_effect=FileNotFoundError(2, "No such file", "xdg-open")), \
+                self.assertRaisesRegex(OSError, "nothing on this computer to open folders with") as why:
+            downloads.reveal(folder)
+        with mock.patch.object(server, "reveal", side_effect=why.exception):
+            self.assertEqual(self.call("/api/open", {"path": "Booth/Maker/Rusk Hoodie"}),
+                             (500, {"error": f"Hoard found nothing on this computer to open folders with. It's here: {folder}"}))
 
 
 @unittest.skipUnless(BROWSER, "Playwright's Chromium isn't installed")

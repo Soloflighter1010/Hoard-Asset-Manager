@@ -7,6 +7,7 @@ import asyncio
 import errno
 import hashlib
 import inspect
+import itertools
 import json
 import os
 import re
@@ -1950,10 +1951,20 @@ def validate_catalog_entry(entry: dict) -> list[str]:
     return problems
 
 
+_TURNS = itertools.count(1)          # each build_catalog's turn, in the order they began
+_WRITTEN: dict[Path, int] = {}      # the turn of the one each downloads folder's catalog is from
+
+
 def build_catalog(cfg: dict, root: Path, beside: bool = True) -> int:
     """Write catalog.json, tags.json and each product's asset.json (beside: False leaves what's in the products' own
     folders as it is, when only your sets changed). Returns how many products' own asset-manifest.json it wrote or
-    changed."""
+    changed.
+
+    Tasks run side by side (a store refreshed beside a download from another), so two can be at this at once: one that
+    began, and read the records, before another's never writes the catalog over it (write_catalog_files). Whatever
+    changes the records builds the catalog after it, so the last to begin has everything. (No lock is held for all of
+    it: an import calls this holding the metadata's, which this needs too.)"""
+    turn = next(_TURNS)
     ids: dict = {}
     catalog, ordered = collect_catalog(cfg, root, ids)
     if catalog:   # what each product needs, as far as its packages have been read (hoard/needs.py)
@@ -1965,7 +1976,7 @@ def build_catalog(cfg: dict, root: Path, beside: bool = True) -> int:
     if not catalog:
         stale = [name for name in ("catalog.json", "tags.json") if os.path.lexists(root / name)]
         if stale:   # an earlier catalog mustn't go on listing products that are no longer here
-            write_catalog_files(root, [], {})
+            write_catalog_files(root, [], {}, turn)
             log(f"No downloaded assets found under {root}, so {' and '.join(stale)} now list none.")
         else:       # an empty or new folder isn't given files it never had
             log(f"No downloaded assets found under {root} - nothing to tag.")
@@ -2004,7 +2015,7 @@ def build_catalog(cfg: dict, root: Path, beside: bool = True) -> int:
                 wrote += _write_asset_manifest(adir, entry, ids.get((entry.get("library") or "", entry["folder"])), base)
     if wrote:
         log(f"Wrote {wrote} asset-manifest.json file{'s' if wrote != 1 else ''} beside the downloads they describe.")
-    write_catalog_files(root, catalog, ordered)
+    write_catalog_files(root, catalog, ordered, turn)
     top = ", ".join(f"{t} ({len(v)})" for t, v in list(ordered.items())[:25])
     log(f"\nTagged {len(catalog)} assets with {len(ordered)} suggested tags. Top: {top or '-'}")
     log("Hide suggestions you don't want in the Tags panel.")
@@ -2041,28 +2052,33 @@ def _write_asset_manifest(adir: Path, entry: dict, known, base: Path) -> int:
         return 0
 
 
-def write_catalog_files(root: Path, catalog: list, ordered: dict) -> None:
-    """catalog.json (every product) and tags.json (every tag, and the suggested ones, with their products)."""
+def write_catalog_files(root: Path, catalog: list, ordered: dict, turn: int) -> None:
+    """catalog.json (every product) and tags.json (every tag, and the suggested ones, with their products). turn: when
+    this one's build_catalog began: with the files there from one that began later, they're left as they are."""
     # Version 4 says some products are in other library folders ("library"): older Hoard for Unity, which would look
     # for them in the downloads folder, asks to be updated instead (docs/DATA-FORMATS.md)
     form = {**CATALOG_FORMAT["catalog"], **({"version": 4} if any(e.get("library") for e in catalog) else {})}
     from .sets import for_catalog   # your sets (hoard/sets.py), by their products' folders: Import set in Unity
     grouped = for_catalog(catalog) if catalog else []
     from .schema import require
-    write_file_safely(root / "catalog.json", json.dumps(require(seal({**form, "generated_at": now_iso(), "assets": catalog,
-                                                              **({"sets": grouped} if grouped else {})}),
-                                                              f"catalog-v{form['version']}.schema.json"),
-                                                        indent=2, ensure_ascii=False), root)
+    products = json.dumps(require(seal({**form, "generated_at": now_iso(), "assets": catalog, **({"sets": grouped} if grouped else {})}),
+                                  f"catalog-v{form['version']}.schema.json"), indent=2, ensure_ascii=False)
     yours: dict[str, list] = {}
     for entry in catalog:
         for t in entry["tags"]:
             yours.setdefault(t, []).append(entry["folder"])
-    write_file_safely(root / "tags.json", json.dumps(require(seal({
+    tags = json.dumps(require(seal({
         **CATALOG_FORMAT["tags"], "generated_at": now_iso(), "total_assets": len(catalog),
         "tags": {t: {"count": len(v), "assets": v}   # (no "type": tags have no kinds now, issue #440)
                  for t, v in sorted(yours.items(), key=lambda kv: (-len(kv[1]), kv[0]))},
         "suggested": {t: {"count": len(v), "assets": v} for t, v in ordered.items()},
-    }), "tags-v3.schema.json"), indent=2, ensure_ascii=False), root)
+    }), "tags-v3.schema.json"), indent=2, ensure_ascii=False)
+    with storage.metadata_lock:   # (the lock each write takes anyway: both files, and whose they are, together)
+        if _WRITTEN.get(root, 0) > turn:
+            return
+        write_file_safely(root / "catalog.json", products, root)
+        write_file_safely(root / "tags.json", tags, root)
+        _WRITTEN[root] = turn
 
 
 def catalog_seal(root: Path) -> str | None:

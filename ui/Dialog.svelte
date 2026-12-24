@@ -137,7 +137,7 @@
 
   const lines = p => String(p).split("\n");
   // The rows of a list of ticks to show, by their place in it: every one, or with a box to find one (find), those with
-  // every word typed there, ANY at most (a library has thousands), the ticked ones first once there's nothing typed.
+  // every word typed there, ANY at most (a library has thousands).
   const ANY = 200;
   function rows(b) {
     const all = b.items.map((_, i) => i);

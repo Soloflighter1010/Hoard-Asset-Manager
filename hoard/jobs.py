@@ -1415,6 +1415,7 @@ class Jobs:
         self._set(message=summary, log=lines[-200:])
         for line in [summary] + lines:
             print(f"Check downloads: {line}", flush=True)
+        self.on_download_done()   # (what it found missing or changed outside Hoard: the pages look at the disk again too)
         return summary
 
     def _routine(self, stores: list[str]) -> None:

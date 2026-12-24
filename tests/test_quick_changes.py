@@ -12,6 +12,7 @@ import shutil
 import tempfile
 import threading
 import time
+import zipfile
 from pathlib import Path
 from unittest import mock
 
@@ -203,6 +204,116 @@ class Server(IsolatedTestCase):
             self.assertFalse((self.root / "Booth" / "Maker" / "Rusk" / "asset.json").exists(), "only the catalog: no product changed")
             self.call("/api/sets", {"action": "create", "name": "Later", "items": []})
             self.assertEqual(len([s for s in started if s[0] == "Updating Unity catalog"]), 2, "a change after it asks again")
+
+
+class StillKnown(IsolatedTestCase):
+    """What the pages say of your downloads is worked out again when something they went by has changed, now that not every
+    tag and setting makes Hoard read them all again."""
+
+    def setUp(self):
+        a_library(self, ["Hair Pack 1", "Hat"])
+
+    call = Server.call
+
+    def wait(self, ready):
+        for _ in range(200):
+            if ready():
+                return True
+            time.sleep(0.05)
+        return False
+
+    def test_another_product_with_nearly_the_same_name(self):
+        """Once your library has "Hair Pack 2" as well, each goes by a key of its own; the downloads kept the old one, so
+        Hair Pack 1 was "Not downloaded yet"."""
+        was = {a["name"]: a["tag_key"] for a in self.call("/api/assets")[1]["assets"]}
+        self.srv.lib.merge_store("booth", [library.item("booth", "7", name="Hair Pack 2", creator="Maker")])
+        got = {i["name"]: i for i in self.call("/api/library")[1]["items"]}
+        self.assertNotEqual(got["Hair Pack 1"]["tag_key"], was["Hair Pack 1"], "it has a key of its own now")
+        self.assertIsNotNone(got["Hair Pack 1"]["on_disk"])
+        self.assertIsNone(got["Hair Pack 2"]["on_disk"])
+        self.assertEqual({a["name"]: a["tag_key"] for a in self.call("/api/assets")[1]["assets"]}["Hair Pack 1"], got["Hair Pack 1"]["tag_key"])
+        with mock.patch.object(server, "build_index", side_effect=AssertionError("nothing changed")):
+            self.srv.lib.replace_store("gumroad", [])
+            self.assertEqual(len(self.call("/api/assets")[1]["assets"]), 2, "read again only when a key did")
+
+    def test_a_check_shows_whats_gone_since(self):
+        self.assertEqual(len(self.call("/api/assets")[1]["assets"]), 2)
+        (self.root / "Booth" / "Maker" / "Hat" / "a.zip").unlink()
+        self.assertIn(self.call("/api/verify", {})[0], (200, 202))
+        self.assertTrue(self.wait(lambda: not self.srv.working() and self.srv.side_jobs.history))
+        hat = next(a for a in self.call("/api/assets")[1]["assets"] if a["name"] == "Hat")
+        self.assertEqual(hat["missing"], 1)
+
+    def test_a_payhip_shop_added_or_removed(self):
+        self.call("/api/assets")
+        with mock.patch.object(self.srv, "forget_index", side_effect=self.srv.forget_index) as forgot:
+            self.assertEqual(self.call("/api/settings", {"payhip_shops": ["https://shop.example"]})[0], 200)
+            self.assertEqual(forgot.call_count, 1)
+            self.assertEqual(self.call("/api/settings", {"request_delay": 1.2})[0], 200)
+            self.assertEqual(forgot.call_count, 1, "how long Hoard waits between pages changes nothing of them")
+
+    def test_a_products_files_being_read_in_any_lane(self):
+        key = "booth:x"
+        for lane in self.srv.own_lanes():
+            with self.subTest(lane.lane), mock.patch.object(lane, "_spec", {"task": "list-files", "keys": [key]}):
+                lane.state["running"] = True
+                try:
+                    got = self.call("/api/product-files", {"keys": [key]})[1]
+                finally:
+                    lane.state["running"] = False
+                self.assertTrue(got["reading"], got)
+
+    def test_a_set_made_during_a_check_reaches_unity_after_it(self):
+        later = []
+        with mock.patch.object(self.srv.scheduler, "call", lambda label, run, **how: later.append((run, how))):
+            self.srv.side_jobs._spec = {"task": "verify", "stores": []}
+            self.srv.side_jobs.busy.acquire()
+            self.srv.side_jobs.state["running"] = True
+            self.srv._write_catalog()
+            self.assertEqual([how["delay"] for _run, how in later], [30], "tried again, but not every moment")
+            self.srv.side_jobs.state["running"] = False
+            self.srv._write_catalog()
+            self.assertEqual(later[-1][1]["delay"], 5)
+            self.srv.side_jobs.busy.release()
+            tag = self.call("/api/library")[1]["items"][0]["tag_key"]
+            sets.SetStore().change({"action": "create", "name": "Outfit", "items": [tag]})
+            later[-1][0]()
+            self.assertEqual(len(later), 2)
+        self.assertEqual([s["name"] for s in json.loads((self.root / "catalog.json").read_text("utf-8"))["sets"]], ["Outfit"])
+
+    def test_the_catalog_is_from_the_last_to_begin(self):
+        """Two tasks side by side: the one that read the records first finished writing last, and what the other had just
+        downloaded wasn't in the catalog."""
+        real, held = downloader.collect_catalog, []
+
+        def slow(*a, **k):
+            got = real(*a, **k)
+            if not held:
+                held.append(True)
+                book = self.root / "Booth" / "_manifest.json"
+                data = json.loads(book.read_text("utf-8"))
+                data["assets"]["9"] = {**data["assets"]["2"], "key": "9", "name": "New", "folder": "Maker/New"}
+                book.write_text(json.dumps(data), "utf-8")
+                downloader.build_catalog(self.srv.cfg, self.root)   # (the other task's, begun and done meanwhile)
+            return got
+        with mock.patch.object(downloader, "collect_catalog", slow):
+            downloader.build_catalog(self.srv.cfg, self.root)
+        self.assertIn("New", [a["name"] for a in json.loads((self.root / "catalog.json").read_text("utf-8"))["assets"]])
+
+    def test_a_report_is_about_the_lane_that_went_wrong(self):
+        from hoard import diagnostics
+        self.srv.jobs.state.update(message="Downloading 3 of 9", store="booth")
+        wrong = diagnostics.record_exception(ValueError("the page made no sense"), area="job", task="refresh", store="payhip", include_traceback=True)
+        self.srv.store_jobs.state.update(message="Stopped: the page made no sense", error="Stopped: the page made no sense", diagnostic=wrong)
+        with mock.patch.object(server, "reveal", lambda p: "x"):
+            status, got = self.call("/api/diagnostics/report", {"context": {"source": "store", "store": "payhip"}})
+        self.assertEqual(status, 200, got)
+        with zipfile.ZipFile(got["path"]) as z:
+            report = json.loads(z.read("report.json"))
+            self.assertIn("traceback.txt", z.namelist())
+        self.assertEqual((report["job"]["store"], report["job"]["incident_id"]), ("payhip", wrong["id"]))
+        self.assertIn("Downloading 3 of 9", [j["message"] for j in report["other_jobs"]])
+        self.assertIn("Beside it:", got["preview"])
 
 
 class WentWrong(IsolatedTestCase):

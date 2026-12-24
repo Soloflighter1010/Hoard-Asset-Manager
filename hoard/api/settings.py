@@ -140,8 +140,9 @@ def post_api_settings(self, path, body, query):
     except ValueError as e:
         return self._json({"error": str(e)}, 400)
     was_language = (srv.cfg.get("display") or {}).get("language")
-    listed_by = lambda: app.json.dumps([srv.cfg.get(k) for k in ("root", "library_folders", "tags")], sort_keys=True, default=str)  # noqa: E731
-    was_listed = listed_by()   # (what the downloads are read from, and how their tags are suggested)
+    listed_by = lambda: app.json.dumps([srv.cfg.get(k) for k in ("root", "library_folders", "tags", "payhip")], sort_keys=True, default=str)  # noqa: E731
+    # (what the downloads are read from, how their tags are suggested, and the Payhip shops whose links are Payhip's)
+    was_listed = listed_by()
     app.deep_merge(srv.cfg, change)
     app.apply_store_sites(srv.cfg)   # added or removed Payhip shops count (or stop counting) straight away
     app.previous.set_keep(app.keep_previous(srv.cfg))
@@ -175,7 +176,12 @@ def post_api_diagnostics_report(self, path, body, query):
     srv = self.server
     u = app.urlparse(self.path)
     try:
-        result = app.diagnostics.create_support_report(srv.cfg, srv.lib, srv.jobs.state, str(body.get("notes") or "")[:6000], body.get("context"))
+        # the task that went wrong last, whichever lane it ran in (a store read beside a download has one of its own), and
+        # what the others did
+        at = lambda lane: float((lane.state.get("diagnostic") or {}).get("time") or 0)  # noqa: E731
+        lanes = sorted(srv.lanes(), key=at, reverse=True)   # (the main lane's when nothing has: it's the first)
+        result = app.diagnostics.create_support_report(srv.cfg, srv.lib, lanes[0].state, str(body.get("notes") or "")[:6000],
+                                                       body.get("context"), others=[lane.state for lane in lanes[1:]])
     except Exception as e:
         app.diagnostics.record_exception(e, area="support-report", task="create-report")
         return self._json({"error": "Hoard couldn't save the support report. Make sure your Documents folder is writable, then try again."}, 500)
