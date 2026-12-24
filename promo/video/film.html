@@ -319,8 +319,10 @@ function perch(s, root, box, inFrontOf) {
 }
 function perchDraw(s, t, shift, tin, tout) {   // up from behind the screen, doing what it does, and down again before the cut
   if (!s.m) return;
-  const up = eBack(P(t, tin, tin + .5), 1.2), down = eIn3(P(t, tout - .35, tout)), hop = mascotPlay(s.m, s.plan, t);
-  s.m.style.display = up > 0 && down < 1 ? "block" : "none";
+  const up = eBack(P(t, tin, tin + .5), 1.2), down = eIn3(P(t, tout - .35, tout)), on = up > 0 && down < 1;
+  s.m.style.display = on ? "block" : "none";
+  if (!on) return;
+  const hop = mascotPlay(s.m, s.plan, t);   // (once it shows: what isn't drawn has no moves to hold)
   s.m.style.transform = `translate(${shift}px,${s.m.tall * (1 - up + down) - hop}px)`;
 }
 

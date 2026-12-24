@@ -63,10 +63,16 @@ def frames(page, pose: str, fps: int) -> list:
 
 
 def save_gif(shots: list, path: Path, fps: int) -> None:
-    """Frames as a GIF that loops for ever, all on the first frame's palette (so its colours don't flicker)."""
+    """Frames as a GIF that loops for ever, all on one palette (so its colours don't flicker), made from the whole
+    loop: a colour that only comes later (a store's box, flying in) keeps its own."""
     from PIL import Image
-    first = shots[0].quantize(colors=128, method=Image.Quantize.MEDIANCUT)
-    still = [first] + [s.quantize(palette=first, dither=Image.Dither.NONE) for s in shots[1:]]
+    some = shots[::max(1, len(shots) // 30)]   # (thirty or so, spread over it)
+    width, height = shots[0].size
+    sheet = Image.new("RGB", (width, height * len(some)))
+    for n, shot in enumerate(some):
+        sheet.paste(shot, (0, n * height))
+    palette = sheet.quantize(colors=255, method=Image.Quantize.MAXCOVERAGE)
+    still = [s.quantize(palette=palette, dither=Image.Dither.NONE) for s in shots]
     path.parent.mkdir(parents=True, exist_ok=True)
     still[0].save(path, save_all=True, append_images=still[1:], duration=round(1000 / fps), loop=0, disposal=1,
                   optimize=False)

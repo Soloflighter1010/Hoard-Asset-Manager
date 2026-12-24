@@ -256,8 +256,30 @@ class MascotInTheVideos(IsolatedTestCase):
             browser.close()
 
     def test_the_pictures_have_no_hat_of_the_day(self):
-        snap = SHOTS_PY[SHOTS_PY.index("def snap("):]
-        self.assertLess(snap.index("pg.evaluate(NO_HAT)"), snap.index("pg.screenshot("))
+        # (hidden for good, by a style in every page the pictures are taken of: the page puts the hat back now and then)
+        self.assertIn(".hm .hm-hat { display: none !important; }", SHOTS_PY)
+        self.assertEqual(SHOTS_PY.count("add_init_script(NO_VERSION)"), len(re.findall(r"= (?:ctx|browser)\.new_page\(", SHOTS_PY)))
+
+    @unittest.skipUnless(BROWSER, "needs Playwright's Chromium (python -m playwright install chromium)")
+    def test_as_it_climbs_up_it_is_held_too(self):
+        # the first frame it shows in, whichever that is for a worker: held at that moment, never running by itself
+        from playwright.sync_api import sync_playwright
+        build = load("promo_build", PROMO / "build.py")
+        looks = next(s for s in FILMS["promo-long"]["scenes"] if s["type"] == "looks")   # (it points at nothing)
+        film = {**FILMS["promo-long"], "scenes": [{k: v for k, v in looks.items() if k != "images"} | {"images": []},
+                                                  FILMS["promo-long"]["scenes"][-1]]}
+        film["scenes"][0]["images"] = looks["images"]
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch()
+            page = build.opened(browser, build.setup_for(film, "en", "landscape", REPO), [])
+            page.evaluate("window.seek(1)")
+            self.assertEqual(page.evaluate("SC[0].m.style.display"), "none")
+            page.evaluate("window.seek(1.8)")
+            held = page.evaluate("SC[0].m.getAnimations({ subtree: true }).map(a => [a.playState, a.currentTime])")
+            browser.close()
+        self.assertTrue(held)
+        for state, at in held:
+            self.assertEqual((state, round(at)), ("paused", 1800))
 
     def test_every_video_is_checked_before_any_is_filmed(self):
         media = (REPO / ".github" / "workflows" / "media.yml").read_text("utf-8")
@@ -638,6 +660,17 @@ class MascotGifs(IsolatedTestCase):
                     first = im.convert("RGB").tobytes()
                     im.seek(im.n_frames // 2)
                     self.assertNotEqual(im.convert("RGB").tobytes(), first, f"{path.name}: and its frames differ")
+            # a colour that only comes later in the loop is its own: the boxes, flying in, were grey (they took the
+            # nearest of the first frame's colours, where none of them shows)
+            for path in made:
+                with Image.open(path) as im:
+                    seen = set()
+                    for n in range(im.n_frames):
+                        im.seek(n)
+                        seen |= {c for _, c in im.convert("RGB").getcolors(96 * 96)}
+                for store in ((0x7E, 0xD6, 0x7A), (0xFF, 0x62, 0x59), (0x95, 0xA0, 0xFF)):   # itch.io's, Booth's and Payhip's
+                    near = min(max(abs(a - b) for a, b in zip(c, store)) for c in seen)
+                    self.assertLess(near, 16, f"{path.name}: {store}")
             with self.assertRaises(SystemExit):
                 gifs.main([tmp, "--poses=dancing"])
 

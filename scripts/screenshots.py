@@ -311,8 +311,9 @@ SHOW_PATHS = """work => {
   if (r) r.value = "C:\\\\Users\\\\you\\\\Documents\\\\Hoard";
 }"""
 # Hoard's version isn't shown in the bar: the pictures outlast it
+# (nor the day's hat on the mascot, mascotHat: the pictures and the videos are looked at all year round)
 NO_VERSION = ("document.addEventListener('DOMContentLoaded', () => { const s = document.createElement('style'); "
-              "s.textContent = '#version, [data-version] { display: none !important; }'; document.head.appendChild(s); });")
+              "s.textContent = '#version, [data-version], .hm .hm-hat { display: none !important; }'; document.head.appendChild(s); });")
 SEEDED = "(() => { let s = 20261021; Math.random = () => (s = (s * 16807) % 2147483647) / 2147483647; })()"   # (Mix and match's picks, the same each time)
 
 
@@ -368,9 +369,6 @@ REGION_BOXES = """sels => {
   return { boxes: Object.fromEntries(Object.entries(sels).map(([k, sel]) => [k, whole(k, sel)])), gaps };
 }"""   # --regions: where each named thing is on the page (the first one that shows), and the parts it didn't find
 
-
-# the mascot in Hoard's bar without the day's hat (mascotHat): the pictures and the videos are looked at all year round
-NO_HAT = "() => document.querySelectorAll('.hm[data-hat]').forEach(m => { delete m.dataset.hat; })"
 
 BRING_INTO_VIEW = """sel => {
   const e = document.querySelector(sel);
@@ -652,7 +650,6 @@ def shoot(items: list[dict], out: Path, style: str = "standard", themes=("dark",
                 pg.mouse.move(SIZE["width"] - 4, SIZE["height"] - 4)   # nothing hovered
                 pg.wait_for_timeout(settle)
                 pg.evaluate(SHOW_PATHS, str(WORK))
-                pg.evaluate(NO_HAT)
                 path = out / ((f"{name}-{theme}" if style == "standard" else f"{name}-{style}-{theme}")
                               + ("" if lang == "en" else f"-{lang}") + ".png")
                 pg.screenshot(path=str(path))
