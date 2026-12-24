@@ -408,13 +408,6 @@ function notchModel(store, others) {   // (as a Svelte part draws it: {cls, s, a
   return { cls: `notch ${store}${other ? " dup" : ""}`, s: COLOUR_NAMES[store] ? tr(COLOUR_NAMES[store]) : undefined,
            all: every || undefined, style: other ? `--c2: var(--${other})` : undefined };
 }
-// A store's notch on a tile's spine, as HTML, for the tiles still drawn here (issue #444's last piece moves them).
-function notch(store, others) {
-  const n = notchModel(store, others);
-  return `<i class="${n.cls}"${n.s ? ` data-s="${esc(n.s)}"` : ""}${n.all ? ` data-all="${esc(n.all)}"` : ""}${n.style ? ` style="${n.style}"` : ""}></i>`;
-}
-// The Treasure style's row of facts in a product's details (web/looks.css): [label, value as HTML]
-const dStats = facts => `<div class="d-stats">${facts.map(([k, v]) => `<span><small>${esc(tr(k))}</small><b>${v}</b></span>`).join("")}</div>`;
 // a day as your language writes it, short: "12 Oct 2026" (the Workbench style's list, Treasure's details)
 function shortDay(iso) {
   const d = iso ? new Date(iso) : null;
@@ -956,11 +949,6 @@ async function noteAction(act, a) {
     }
   }
 }
-// A tile's mark for a product with a note (issue #304).
-const NOTE_MARK = `<span class="note-mark" title="Has a note" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" ` +
-  `stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 2.5h6.2l2.8 2.8v8.2h-9zM6 7.5h4M6 10h4"/></svg></span>`;
-// The mark, on a product's tile when it has a note.
-const noteMark = a => a.your_note ? NOTE_MARK : "";
 
 // Show which tiles are selected, and the selection bar.
 function markSelected() {
@@ -1859,7 +1847,6 @@ const PLACES = {
   projects: ["New projects", "Where Projects makes new projects."],
   "project-backups": ["Project backups", "Where Projects backs projects up."] };
 const PLACES_OWN = new Set(["data", "logs", "backups", "reports"]);
-const FOLDER_ICON = '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2.5 6.5a2 2 0 0 1 2-2h3.2l1.8 2h6a2 2 0 0 1 2 2v5.5a2 2 0 0 1-2 2h-11a2 2 0 0 1-2-2z"/></svg>';
 // Fill Settings' places a library folder could go (the drives and folders Hoard found).
 async function loadPlaces() {
   const box = $("#setPlaces");
