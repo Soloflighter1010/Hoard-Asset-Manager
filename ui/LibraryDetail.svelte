@@ -16,7 +16,7 @@
 <p class="copy">{#if m.copy.kind === 'disk'}<span class="ondisk">On disk{m.copy.update ? ', with an update' : ''}</span>{:else if m.copy.kind === 'download'}<span class="muted">Not downloaded yet. When it is, Hoard keeps the copy in your downloads folder.</span>{:else if m.copy.kind === 'retired'}<span class="muted">{tr("Hoard no longer reads or downloads from {0}. Download it on {0} in your own browser, and add its files to Local.", m.store)}</span>{:else}<span class="muted">Hoard lists what you own on {m.store} but doesn't download it. Get the files from {m.store}.</span>{/if}</p>
 {#if m.shop}<p class="note">{#if m.shop.added}{tr("{0} is in your Payhip shops now. Refresh Payhip to open this from here.", m.shop.host)}{:else}{tr("This is from {0}, a Payhip shop on its own address that isn't in your Payhip shops, so Hoard doesn't open its links.", m.shop.host)} <button class="linkish" data-act="add-shop">{tr("Add this shop")}</button>{/if}</p>{/if}
 {#if m.links.length}<div class="actions links">{#each m.links as l, i (i)}{@render outside(l)}{/each}</div>{/if}
-<h3>Organise</h3><div class="marks">{#each m.marks as b, i (i)}<button class="ghost sm" data-act={b.act} data-kind={b.kind} data-on={b.on}>{b.text}</button>{/each}</div>
+<h3>Organise</h3><div class="marks">{#if m.sets?.here}<button class="ghost sm" data-act="unset" data-set={m.sets.here.id} translate="no">{m.sets.here.text}</button>{/if}{#each m.marks as b, i (i)}<button class="ghost sm" data-act={b.act} data-kind={b.kind} data-on={b.on}>{b.text}</button>{/each}</div>
 <ProductNote n={m.note} {tr} />
 <ProductTags t={m.tags} {tr} />
 {#if m.sets}<ProductSets s={m.sets} {tr} />{/if}

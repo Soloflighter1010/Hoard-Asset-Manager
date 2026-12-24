@@ -212,6 +212,7 @@ function wireApp() {
   wireClose();
   $("#updCheck").addEventListener("click", checkUpdate);
   $("#updInstall").addEventListener("click", installUpdate);
+  $("#countsShow").addEventListener("click", showCounts);
   for (const b of document.querySelectorAll("#updateNote, [data-update-note]")) b.addEventListener("click", () => openSettings(true));
   $("#setupAgain").addEventListener("click", () => {
     if (typeof openSetup === "function") openSetup(); else location.href = "/#setup";
@@ -276,18 +277,19 @@ async function watchJobs() {
   try {
     const r = await api("/api/status", { cache: "no-store" });
     if (r.ok) {
-      const st = await r.json(), j = st.job || {}, side = st.side_job || {};
+      const st = await r.json(), j = st.job || {}, side = st.side_job || {}, store = st.store_job || {};
       showRoutine(st.routine);
       // a task that changed what Downloads shows has ended, in the main lane or beside it (issue #403)
       const ended = (was, now) => DISK_TASKS.includes(was) && now.task !== was;
-      if ((ended(lastTask, j) || ended(lastSideTask, side)) && typeof renderIntegrity === "function") load(true);
-      jobEnded(lastTask, j);
+      if ((ended(lastTask, j) || ended(lastSideTask, side)) && typeof renderIntegrity === "function") load();
+      jobEnded(lastTask, j); jobEnded(lastStoreTask, store);
       lastTask = j.running ? j.task : null;
+      lastStoreTask = store.running ? store.task : null;
       lastSideTask = side.running ? side.task : null;
       taskCount(jobCount(st));
       busy = jobCount(st) > 0;
       const pill = $("#job");   // what's running, on the shelf (the main lane's, else the one beside it)
-      const said = (j.running && j.message) ? j : (side.running && side.message) ? side : null;
+      const said = [store, j, side].find(x => x.running && x.message);   // (a store you've just asked for, before the download it's beside)
       if (pill) { pill.hidden = !said; pill.textContent = said ? jobSaid(said) : ""; }
       if (j.running && (j.sync || j.task === "download" || j.task === "check-updates") && !dlActive) pollDownload();
       if (st.link) takeLink();   // (a hoard:// link waiting, issue #396)

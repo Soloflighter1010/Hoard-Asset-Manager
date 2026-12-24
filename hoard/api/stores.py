@@ -90,7 +90,8 @@ def post_api_signin_link(self, path, body, query):
     """POST /api/signin-link. Serve this endpoint through the shared HTTP boundary."""
     srv = self.server
     u = app.urlparse(self.path)
-    why = srv.jobs.open_link(str(body.get("url") or "").strip()[:2000])
+    lane = srv.store_jobs if srv.store_jobs.state.get("task") == "login" else srv.jobs   # (whichever the window is open in)
+    why = lane.open_link(str(body.get("url") or "").strip()[:2000])
     return self._json({"error": why}, 400) if why else self._json({"ok": True})
 
 
@@ -113,12 +114,13 @@ def _backup_before_sign_out(self, store: str) -> dict | None:
     out (or is one Hoard no longer reads: its products stay) or it couldn't be saved; the sign-out goes ahead all the
     same, as it's also how you take an account off this computer."""
     from ..stores import policy
-    from ..tags import tag_key
+    from ..tags import key_resolver
     if store == "all" or not policy.online(store):
         return None
     srv = self.server
     items, _ = srv.lib.snapshot()
-    keys = {tag_key(i["store"], i["name"], i.get("id")) for i in items if i.get("store") == store}
+    key_of = key_resolver()
+    keys = {key_of(i["store"], i["name"], i.get("id")) for i in items if i.get("store") == store}
     if not keys:
         return None
     unlocked = self._unlocked()

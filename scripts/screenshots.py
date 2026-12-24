@@ -311,8 +311,9 @@ SHOW_PATHS = """work => {
   if (r) r.value = "C:\\\\Users\\\\you\\\\Documents\\\\Hoard";
 }"""
 # Hoard's version isn't shown in the bar: the pictures outlast it
+# (nor the day's hat on the mascot, mascotHat: the pictures and the videos are looked at all year round)
 NO_VERSION = ("document.addEventListener('DOMContentLoaded', () => { const s = document.createElement('style'); "
-              "s.textContent = '#version, [data-version] { display: none !important; }'; document.head.appendChild(s); });")
+              "s.textContent = '#version, [data-version], .hm .hm-hat { display: none !important; }'; document.head.appendChild(s); });")
 SEEDED = "(() => { let s = 20261021; Math.random = () => (s = (s * 16807) % 2147483647) / 2147483647; })()"   # (Mix and match's picks, the same each time)
 
 
@@ -339,13 +340,24 @@ REGION_BOXES = """sels => {
     walk(el, clip);
     return u && [Math.floor(u[0]), Math.floor(u[1]), Math.ceil(u[2]) - Math.floor(u[0]), Math.ceil(u[3]) - Math.floor(u[1])];
   };
+  // whether its middle is under something else (scrolled under the bar): a ring round it would go round that instead
+  // (a message that lets clicks through, as a toast does, is looked for as if it didn't)
+  const under = (el, [l, t, w, h]) => {
+    const was = el.style.pointerEvents; el.style.pointerEvents = "auto";
+    const on = document.elementFromPoint(l + w / 2, t + h / 2); el.style.pointerEvents = was;
+    return !!on && !el.contains(on) && !on.contains(el);
+  };
   const first = (sel, root = document) => [...root.querySelectorAll(sel)].find(shows);
   // a thing in parts ({in: a card, parts: [its price, the badge under it...]}): the box round the parts of the first
   // card that shows, each looked for in that card alone (never one card's price and another's badge); a part it
   // hasn't is a gap, said with the others
   const gaps = [];
   const whole = (k, sel) => {
-    if (typeof sel === "string") { const el = first(sel); return el ? box(el) : null; }
+    if (typeof sel === "string") {
+      const el = first(sel), b = el && box(el);
+      if (b && under(el, b)) { gaps.push(`${k} (it's under something else)`); return null; }
+      return b || null;
+    }
     const card = first(sel.in);
     if (!card) return null;
     const got = sel.parts.map(s => { const el = first(s, card), b = el && box(el); if (!b) gaps.push(`${k} (${s})`); return b; })

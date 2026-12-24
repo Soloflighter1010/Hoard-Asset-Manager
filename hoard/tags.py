@@ -4,6 +4,7 @@ from __future__ import annotations
 from . import storage
 
 import contextlib
+import functools
 import hashlib
 import json
 import os
@@ -532,19 +533,28 @@ class TagStore:
             raise ValueError("That's too many hidden suggestions.")
 
 
-def _has_word(text: str, word: str) -> bool:
-    """A word of a type's list in a name or tag: whole, for words in Latin letters; anywhere, for Japanese and Korean."""
-    if word.isascii():
-        return re.search(rf"(?<![a-z0-9]){re.escape(word.lower())}(?![a-z0-9])", text) is not None
-    return word in text
+def _any_word(words) -> re.Pattern:
+    """Finds any of a type's words in a name or tag: whole, for words in Latin letters; anywhere, for Japanese and
+    Korean."""
+    whole = [re.escape(w.lower()) for w in words if w.isascii()]
+    return re.compile("|".join([rf"(?<![a-z0-9])(?:{'|'.join(whole)})(?![a-z0-9])"] * bool(whole)
+                               + [re.escape(w) for w in words if not w.isascii()]))
+
+
+_TYPE_RX = tuple((kind, _any_word(words)) for kind, words in TYPE_WORDS)
 
 
 def guess_type(name: str, store_tags=()) -> str | None:
     """Hoard's guess at what a product is (PRODUCT_TYPES), from its name and its store's tags, or None."""
-    text = " ".join([unicodedata.normalize("NFKC", name or "").lower(),
-                     *[t for t in store_tags or () if isinstance(t, str)]])
-    for kind, words in TYPE_WORDS:
-        if any(_has_word(text, w) for w in words):
+    return _guessed(" ".join([unicodedata.normalize("NFKC", name or "").lower(),
+                              *[t for t in store_tags or () if isinstance(t, str)]]))
+
+
+@functools.lru_cache(maxsize=1 << 16)   # (every product's, each time a page asks for them: the same every time)
+def _guessed(text: str) -> str | None:
+    """guess_type's answer for a name and its tags, joined."""
+    for kind, words in _TYPE_RX:
+        if words.search(text):
             return kind
     return None
 

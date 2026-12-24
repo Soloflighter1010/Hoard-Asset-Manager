@@ -27,6 +27,7 @@ jobs:
           - { os: ubuntu-22.04, engine: webkit, name: "WebKit on Linux" }
           - { os: windows-latest, engine: msedge, name: "Edge (WebView2's engine) on Windows" }
     name: ${{ matrix.name }}
+    timeout-minutes: 20   # (it takes 1 or 2: a download that hangs is stopped, not left for GitHub's 6 hours)
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

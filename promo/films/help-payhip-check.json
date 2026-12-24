@@ -50,6 +50,7 @@
  },
  "thumb": {
   "look": "help",
+  "mascot": "problems",
   "scene": 1,
   "text": {
    "en": {
@@ -67,6 +68,12 @@
   {
    "type": "hcard",
    "bars": 2.5,
+   "mascot": [
+    [
+     0,
+     "problems"
+    ]
+   ],
    "text": {
     "en": {
      "kicker": "Hoard help",
@@ -88,6 +95,12 @@
   {
    "type": "hshot",
    "bars": 3,
+   "mascot": [
+    [
+     0,
+     "problems"
+    ]
+   ],
    "image": "help-payhip-stores",
    "text": {
     "en": {
@@ -118,6 +131,16 @@
   {
    "type": "hwindow",
    "bars": 3.5,
+   "mascot": [
+    [
+     0,
+     "waiting"
+    ],
+    [
+     6.5,
+     "success"
+    ]
+   ],
    "kind": "browser",
    "address": "payhip.com",
    "step": 1,
@@ -191,6 +214,16 @@
   {
    "type": "hwindow",
    "bars": 4,
+   "mascot": [
+    [
+     0,
+     "reading"
+    ],
+    [
+     7.5,
+     "success"
+    ]
+   ],
    "kind": "dialog",
    "step": 2,
    "clicks": [
@@ -293,6 +326,20 @@
   {
    "type": "hshot",
    "bars": 3.5,
+   "mascot": [
+    [
+     0,
+     "look"
+    ],
+    [
+     3,
+     "reading"
+    ],
+    [
+     9,
+     "success"
+    ]
+   ],
    "image": "help-payhip-stores",
    "step": 3,
    "text": {
@@ -325,6 +372,20 @@
   {
    "type": "hcard",
    "bars": 3,
+   "mascot": [
+    [
+     0,
+     "idle"
+    ],
+    [
+     2,
+     "wave"
+    ],
+    [
+     7,
+     "wave"
+    ]
+   ],
    "ending": true,
    "text": {
     "en": {

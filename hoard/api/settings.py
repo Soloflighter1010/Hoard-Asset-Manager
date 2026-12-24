@@ -24,8 +24,32 @@ def get_page(self, path, body, query):
     u = app.urlparse(self.path)
     srv.last_seen = app.time.time()
     srv.accept_language = self.headers.get("Accept-Language")
-    return self._send(200, app.page_source(app.PAGES[path], srv.cfg, srv.accept_language), "text/html; charset=utf-8",
-                      {"Cache-Control": "no-store"})
+    page = app.page_source(app.PAGES[path], srv.cfg, srv.accept_language)
+    if self.client_address[0] in app.LOOPBACK or "gzip" not in (self.headers.get("Accept-Encoding") or "").lower():
+        return self._send(200, page, "text/html; charset=utf-8", {"Cache-Control": "no-store"})
+    # The page is 1.7 MB, its scripts and styles inline (the policy allows them by hash); compressed it's a third of
+    # that, which matters when Hoard is opened from another device (on this computer, sending it takes no time, and
+    # compressing it would). Each page as built is compressed once.
+    return self._send(200, _compressed(page), "text/html; charset=utf-8",
+                      {"Cache-Control": "no-store", "Content-Encoding": "gzip", "Vary": "Accept-Encoding"}, page=page)
+
+
+_COMPRESSED: dict[bytes, bytes] = {}   # a page's SHA-256 -> it compressed (the few pages as built lately)
+_COMPRESSED_LOCK = app.threading.Lock()
+
+
+def _compressed(page: bytes) -> bytes:
+    """A page gzipped, compressed once for each page as built (it changes with your settings, theme and language)."""
+    key = app.hashlib.sha256(page).digest()
+    with _COMPRESSED_LOCK:
+        if key in _COMPRESSED:
+            return _COMPRESSED[key]
+    body = app.gzip.compress(page, compresslevel=6, mtime=0)
+    with _COMPRESSED_LOCK:
+        while len(_COMPRESSED) >= 4:   # (a few: one per language or theme tried lately)
+            _COMPRESSED.pop(next(iter(_COMPRESSED)))
+        _COMPRESSED[key] = body
+    return body
 
 
 def get_styleguide(self, path, body, query):
@@ -96,6 +120,16 @@ def get_api_update(self, path, body, query):
     return self._json(srv.updates.view(srv.can_update()))
 
 
+def get_api_usage(self, path, body, query):
+    """GET /api/usage. Settings' Show what's sent: the anonymous counts' ping as it would go now (hoard/usage.py)."""
+    srv = self.server
+    try:
+        assets = app.usage.assets_of(srv)
+    except Exception:  # noqa: BLE001 - a library that can't be read is shown as none, as it would be sent
+        assets = 0
+    return self._json(app.usage.preview(srv.cfg, assets))
+
+
 def get_api_changelog(self, path, body, query):
     """GET /api/changelog. What's new, in the app: betas too when asked for (?betas=1)"""
     srv = self.server
@@ -109,6 +143,7 @@ def get_api_setup(self, path, body, query):
     srv = self.server
     u = app.urlparse(self.path)
     return self._json({**app.setup_status(srv.cfg, srv.lib), "job": app.public_job(srv.jobs.state, self._hidden_names()),
+                       "store_job": app.public_job(srv.store_jobs.state, self._hidden_names()),
                        "close_to_taskbar": bool(srv.cfg.get("close_to_taskbar", True)),
                        # issue #288: its notifications step (the addresses described, as Settings has them)
                        "apprise": {"available": app.alerts.available(), "addresses": app.alerts.described(srv.cfg),
@@ -139,11 +174,15 @@ def post_api_settings(self, path, body, query):
     except ValueError as e:
         return self._json({"error": str(e)}, 400)
     was_language = (srv.cfg.get("display") or {}).get("language")
+    listed_by = lambda: app.json.dumps([srv.cfg.get(k) for k in ("root", "library_folders", "tags", "payhip")], sort_keys=True, default=str)  # noqa: E731
+    # (what the downloads are read from, how their tags are suggested, and the Payhip shops whose links are Payhip's)
+    was_listed = listed_by()
     app.deep_merge(srv.cfg, change)
     app.apply_store_sites(srv.cfg)   # added or removed Payhip shops count (or stop counting) straight away
     app.previous.set_keep(app.keep_previous(srv.cfg))
     srv.save_settings()
-    srv.forget_index()
+    if listed_by() != was_listed:   # (no other setting changes what's on disk)
+        srv.forget_index()
     if (srv.cfg.get("display") or {}).get("language") != was_language:   # (issue #410: the right-click menu's words)
         app.threading.Thread(target=srv.apply_explorer, daemon=True, name="explorer-icon").start()
     return self._json({"ok": True, "settings": {**app.public_settings(srv.cfg), "libraries": srv.library_view()}})
@@ -171,7 +210,12 @@ def post_api_diagnostics_report(self, path, body, query):
     srv = self.server
     u = app.urlparse(self.path)
     try:
-        result = app.diagnostics.create_support_report(srv.cfg, srv.lib, srv.jobs.state, str(body.get("notes") or "")[:6000], body.get("context"))
+        # the task that went wrong last, whichever lane it ran in (a store read beside a download has one of its own), and
+        # what the others did. Never Projects': what its tasks say names your projects, which the report can't know to hide
+        at = lambda lane: float((lane.state.get("diagnostic") or {}).get("time") or 0)  # noqa: E731
+        lanes = sorted(srv.own_lanes(), key=at, reverse=True)   # (the main lane's when nothing has: it's the first)
+        result = app.diagnostics.create_support_report(srv.cfg, srv.lib, lanes[0].state, str(body.get("notes") or "")[:6000],
+                                                       body.get("context"), others=[lane.state for lane in lanes[1:]])
     except Exception as e:
         app.diagnostics.record_exception(e, area="support-report", task="create-report")
         return self._json({"error": "Hoard couldn't save the support report. Make sure your Documents folder is writable, then try again."}, 500)
@@ -526,14 +570,13 @@ def post_api_themes_import(self, path, body, query):
     with srv.cfg_lock:
         d = _display_dict(srv)
         kept = app.themes.mine(d.get("my_themes"))
-        key = app.themes.mine_id(theme["name"])
+        key = app.themes.mine_id(theme["name"], kept)
         replaced = key in kept
         if not replaced and len(kept) >= app.themes.MAX_MINE:
             return self._json({"error": f"Hoard keeps up to {app.themes.MAX_MINE} of your own themes. Remove one first."}, 409)
         kept[key] = theme
         d["my_themes"], d["theme"] = kept, key
         srv.save_settings()
-    srv.forget_index()
     return self._json({"ok": True, "id": key, "name": theme["name"], "replaced": replaced, "unknown": unknown,
                        "problems": app.themes.problems(theme), "settings": _settings_now(srv)})
 
@@ -553,7 +596,6 @@ def post_api_themes_remove(self, path, body, query):
         if d.get("theme") == key:
             d["theme"] = app.themes.DEFAULT
         srv.save_settings()
-    srv.forget_index()
     return self._json({"ok": True, "settings": _settings_now(srv)})
 
 
@@ -589,6 +631,7 @@ ROUTES = [
     Route('GET', '/api/credits/license', get_api_credits_license, changes=False, auth='key', image_key=False, max_body=1048576, request=(), response='object'),
     Route('GET', '/api/settings', get_api_settings, changes=False, auth='key', image_key=False, max_body=1048576, request=(), response='object'),
     Route('GET', '/api/folders', get_api_folders, changes=False, auth='key', image_key=False, max_body=1048576, request=(), response='object'),
+    Route('GET', '/api/usage', get_api_usage, changes=False, auth='key', image_key=False, max_body=1048576, request=(), response='object'),
     Route('GET', '/api/update', get_api_update, changes=False, auth='key', image_key=False, max_body=1048576, request=(), response='object'),
     Route('GET', '/api/changelog', get_api_changelog, changes=False, auth='key', image_key=False, max_body=1048576, request=(), response='object'),
     Route('GET', '/api/setup', get_api_setup, changes=False, auth='key', image_key=False, max_body=1048576, request=(), response='object'),

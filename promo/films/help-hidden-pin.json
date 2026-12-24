@@ -50,6 +50,7 @@
  },
  "thumb": {
   "look": "help",
+  "mascot": "problems",
   "scene": 1,
   "text": {
    "en": {
@@ -67,6 +68,12 @@
   {
    "type": "hcard",
    "bars": 2.5,
+   "mascot": [
+    [
+     0,
+     "problems"
+    ]
+   ],
    "text": {
     "en": {
      "kicker": "Hoard help",
@@ -88,6 +95,16 @@
   {
    "type": "hshot",
    "bars": 3.5,
+   "mascot": [
+    [
+     0,
+     "look"
+    ],
+    [
+     4,
+     "waiting"
+    ]
+   ],
    "image": "help-pin-unlock",
    "step": 1,
    "text": {
@@ -119,6 +136,16 @@
   {
    "type": "hshot",
    "bars": 4,
+   "mascot": [
+    [
+     0,
+     "reading"
+    ],
+    [
+     7,
+     "working"
+    ]
+   ],
    "image": "help-pin-recover",
    "step": 2,
    "text": {
@@ -155,6 +182,12 @@
   {
    "type": "hshot",
    "bars": 3,
+   "mascot": [
+    [
+     0,
+     "success"
+    ]
+   ],
    "image": "help-pin-fixed",
    "step": 3,
    "text": {
@@ -185,6 +218,12 @@
   {
    "type": "hshot",
    "bars": 3.5,
+   "mascot": [
+    [
+     0,
+     "waiting"
+    ]
+   ],
    "image": "help-pin-wait",
    "text": {
     "en": {
@@ -214,6 +253,20 @@
   {
    "type": "hcard",
    "bars": 3,
+   "mascot": [
+    [
+     0,
+     "idle"
+    ],
+    [
+     2,
+     "wave"
+    ],
+    [
+     7,
+     "wave"
+    ]
+   ],
    "ending": true,
    "text": {
     "en": {

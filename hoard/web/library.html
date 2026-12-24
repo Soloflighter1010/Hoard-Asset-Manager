@@ -372,7 +372,7 @@ body.selecting .ondisk-mark, .slot:focus-visible .ondisk-mark { right: 38px; }
 .d-art .ph b { font-size: 96px; }
 .d-name { font: 400 26px/1.2 var(--display); margin: 20px 0 6px; overflow-wrap: anywhere; }
 .d-by { margin: 0; color: var(--dust); }
-.d-store { display: flex; align-items: center; gap: 9px; margin: 10px 0 0; font-weight: 700; }
+.d-store { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 9px; margin: 10px 0 0; font-weight: 700; }
 .note { margin: 14px 0 0; padding: 12px 14px; border-radius: 12px; background: var(--stone); font-size: 14px; }
 .actions { display: flex; gap: 8px; flex-wrap: wrap; margin: 20px 0 4px; }
 .actions.links { margin: 10px 0 0; }
@@ -720,7 +720,7 @@ body.selecting.dl-both .imppanel { bottom: calc(108px + var(--dl-h, 0px)); }
 .setup .langpick label > span { display: grid; gap: 2px; }
 @media (max-width: 560px) { .setup .langpick { grid-template-columns: 1fr; } }
 .setup .closepick .muted { display: block; margin-top: 4px; font-weight: 500; }
-.setup .access-pick { display: grid; gap: 10px; margin: 16px 0; }
+.setup .access-pick { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin: 16px 0; }
 .setup .access-pick label { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 12px; background: var(--stone); font-weight: 700; }
 .setup .access-pick label > span { flex: 1; }
 .setup .access-pick select { min-width: 0; max-width: 60%; height: var(--btn-h-sm); padding: 0 30px 0 12px; border: 0; border-radius: 8px;
@@ -909,12 +909,14 @@ body.less-motion .slot.unwrapping .art::before { animation-duration: .01s; }
   background: none; color: var(--dust); font: 700 12.5px var(--body); }
 .side-fold:hover { background: var(--ledge); color: var(--bone); }
 .side-fold svg { width: 16px; height: 16px; flex: none; transition: transform .15s; }
-body.side-folded .layout { grid-template-columns: 48px minmax(0, 1fr); }
-body.side-folded .side { padding: 12px 6px; overflow: hidden; }
-body.side-folded .side > :not(.side-fold) { display: none; }
-body.side-folded .side-fold span { display: none; }
-body.side-folded .side-fold { justify-content: center; }
-body.side-folded .side-fold svg { transform: rotate(180deg); }
+@media (min-width: 861px) {   /* (a narrow window has them behind its Filters button instead: never a strip across it) */
+  body.side-folded .layout { grid-template-columns: 48px minmax(0, 1fr); }
+  body.side-folded .side { padding: 12px 6px; overflow: hidden; }
+  body.side-folded .side > :not(.side-fold) { display: none; }
+  body.side-folded .side-fold span { display: none; }
+  body.side-folded .side-fold { justify-content: center; }
+  body.side-folded .side-fold svg { transform: rotate(180deg); }
+}
 .sec { margin: 0 0 6px; }
 .side .sec > h2 { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 10px 0 8px; }
 .sec-toggle { display: flex; align-items: center; gap: 6px; padding: 0; border: 0; background: none; color: var(--dust); font: 700 13px var(--body); }
@@ -1302,7 +1304,6 @@ details.task summary b { overflow-wrap: anywhere; }
   .shelf-tools { order: -1; width: 100%; padding: 0 0 6px; flex-wrap: wrap; }   /* (Downloads' tools: on two lines on a phone) */
   .shelf-tools .zoom { display: none; }
   .win { top: 8px; width: calc(var(--vw) - 16px); max-height: calc(var(--vh) - 16px); }
-  body.side-folded .layout { grid-template-columns: minmax(0, 1fr); }
 }
 @media (prefers-reduced-motion: reduce) { .spin { animation-duration: 2.4s; } .seg button { transition: none; } }
 
@@ -1457,6 +1458,7 @@ body.less-motion .tour-try::before { animation: none; }
         <button id="rescan" title="Re-read what's on disk" data-app-view="downloads">Rescan</button>
         <button id="manifestBtn" title="An asset-manifest.json for a folder of yours">Make an asset manifest…</button>
         <button id="settingsBtn" aria-expanded="false" aria-controls="settingsPanel">Settings</button>
+        <button id="menuTour" title="Hoard shows you around, a step at a time">Take the tour</button>
         <a id="helpLink" href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki" target="_blank" rel="noopener noreferrer" title="Hoard's wiki: how to use each part of Hoard">Help</a>
         <button id="menuQuit" title="Closes Hoard completely: closing its window keeps it running in the background" hidden>Quit Hoard</button>
         <div class="barmenu-links" role="group" aria-label="About Hoard"><span class="barmenu-ver" translate="no" data-hoard-version></span><button class="barmenu-upd" data-update-note hidden></button><a class="star-us" href="https://github.com/Soloflighter1010/Hoard-Asset-Manager" target="_blank" rel="noopener noreferrer" title="Star Hoard on GitHub to help others find it"><svg class="star" viewBox="0 0 16 16" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M8 1.2l2.05 4.3 4.7.55-3.47 3.22.92 4.65L8 11.6l-4.2 2.32.92-4.65L1.25 6.05l4.7-.55z"/></svg>Star us on GitHub</a><a href="https://discord.gg/psNsAGj75Q" target="_blank" rel="noopener noreferrer" translate="no">Discord</a><a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases" target="_blank" rel="noopener noreferrer" title="New versions of Hoard itself. Updates to your assets are in Downloads, under Asset updates.">Hoard updates</a><button data-report-problem>Report a problem</button></div>
@@ -1786,7 +1788,7 @@ body.less-motion .tour-try::before { animation: none; }
   <h4 id="set-access">Accessibility</h4>
   <label class="check">Text size
     <select id="setTextSize" aria-label="Text size">
-      <option value="100">Normal</option><option value="115">Larger</option>
+      <option value="100">Normal</option><option value="115">Slightly larger</option>
       <option value="130">Large</option><option value="150">Largest</option>
     </select></label>
   <label class="check">Font
@@ -1846,6 +1848,18 @@ body.less-motion .tour-try::before { animation: none; }
     <button class="primary sm" id="updInstall" hidden></button>
     <a class="linkish" id="updLink" hidden target="_blank" rel="noopener noreferrer">What's new</a></div>
   <p class="hint"><button class="linkish" id="newsOpen">What's new in Hoard</button></p>
+  <h4 id="part-counts">Anonymous counts</h4>
+  <label class="check"><input type="checkbox" id="setCounts"> Share anonymous counts</label>
+  <p class="hint">Off unless you turn it on. Once a day, Hoard sends three things for the numbers on Hoard's website:
+    its version, the month it was installed, and how many assets it looks after, rounded to the nearest 10. No ID,
+    name, store, product or setting goes with them, so one day's can't be matched to the next.</p>
+  <p class="hint" id="countsSource" hidden>Only Hoard's own builds send them: this copy, run from source, never does.</p>
+  <div class="field"><button class="ghost sm" id="countsShow" aria-expanded="false" aria-controls="countsPreview">Show what's sent</button>
+    <a class="linkish" href="https://hoard.furryup.link/stats.html" target="_blank" rel="noopener noreferrer">Hoard in numbers</a></div>
+  <div id="countsPreview" hidden>
+    <pre class="counts-ping" id="countsPing" translate="no"></pre>
+    <p class="hint" id="countsWhere" aria-live="polite"></p>
+  </div>
   <h4 id="part-backup">Backup</h4>
   <div class="field"><button class="ghost sm" id="backupMake">Make a backup</button>
     <button class="ghost sm" id="backupRestore">Restore a backup...</button>

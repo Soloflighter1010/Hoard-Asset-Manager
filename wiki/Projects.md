@@ -77,6 +77,8 @@ with what they use and their credits, and **Add to the list**.
 
 - **VRChat Avatars** or **VRChat Worlds**: VRChat's templates (the same as ALCOM's), for Unity 2022.3.22f1 (the
   VRChat SDK's own version), 2022.3.6f1 or 2019.4.31f1. The VRChat SDK is installed in it from VRChat's repository.
+  From Hoard 6, Unity 6 (6000.0.67f1) can be chosen too. While VRChat's SDK for it is an open beta, it says so, and a
+  new project never starts with it: see [Unity 6](#unity-6).
 - **Blank**: an empty project, for any Unity you have.
 - An ALCOM template (`.alcomtemplate`) you have, which ALCOM keeps in the Creator Companion's folder, in
   `vrc-get/templates`.
@@ -183,6 +185,35 @@ ending as done. Close Unity, then try again.
 
 Each package download is checked against the SHA-256 its repository lists for it, and downloads are kept where ALCOM
 keeps them, so neither downloads one twice.
+
+### Unity 6
+
+VRChat is moving to Unity 6. Its SDK for Unity 6 (3.11) is an **open beta**: things in it can still change, and what's
+uploaded with it may break when a later version comes out. The SDK for Unity 2022 is still the one to use for anything
+you care about.
+
+**Move to Unity 6...**, on the page of a Unity 2022 project with the VRChat SDK, gets the project ready for it. Hoard
+says first what it would do: the SDK's version now and the one it gets, and which of the project's other packages ask
+for another version of the SDK (they may need an update from whoever makes them). Then you choose:
+
+- **A copy** (what we suggest): a copy of the project beside it, with a name of your choosing, is moved. The project
+  itself stays as it is. The copy leaves out what Unity makes again by itself, the project's Git history, and links to
+  folders elsewhere on your computer (Hoard names those, so you can put them back).
+- **This project itself**: it's backed up into your backups folder first. If a file can't be backed up (something has
+  it open, say), nothing is changed.
+
+It's a task, like any other in Projects. When it's done, choose **Open in Unity**. Unity 6000.0.67f1 upgrades the rest
+of the project as it opens it for the first time, which takes a while (if it asks whether to upgrade the project, say
+yes), and VRChat's own Upgrade Wizard then goes through what changed in it. You need that version of Unity installed:
+get it with Unity Hub.
+
+Two things to know before you upload anything:
+
+- **It's one way.** Unity 2022 can't open a project Unity 6 has upgraded.
+- **Once you've uploaded an avatar or world with Unity 6, you can't upload it with Unity 2022 again.** Test it first.
+
+A project on Unity 2019 has to move to Unity 2022.3.22f1 first.
+[VRChat's own guide](https://creators.vrchat.com/sdk/upgrade/unity-6000) says more about what's different in Unity 6.
 
 ## Source control (Git)
 

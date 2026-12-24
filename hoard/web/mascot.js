@@ -367,9 +367,8 @@ function mascotTake(st) {
   }
   MASCOT.misses = 0;
   MASCOT.st = st;
-  [st.job, st.project_job, st.side_job].forEach((j, i) => {   // a task that has ended, and how it went
-    j = j || {};
-    const was = MASCOT.lanes[i];
+  jobLanes(st).forEach((j, i) => {   // a task that has ended, and how it went
+    const was = MASCOT.lanes[i] || {};
     if (was.running && !j.running) {
       const stopped = /^(Stopped|Made way|Force stopped)/.test(j.message || "");
       const problems = (j.report && j.report.problems) || [];
@@ -401,7 +400,11 @@ async function mascotIncidents() {
     // the incident a task's failure left: the task's line gets its ID, rather than a second line
     const same = MASCOT.problems.find(p => p.task && p.task === x.task && !p.id && Math.abs(p.time - time) < 20000);
     if (same) { same.id = x.id; MASCOT.seenWrong.add(`incident ${x.id}`); continue; }
-    mascotWrong(tr("A problem Hoard recorded"), [x.task, x.message].filter(Boolean).join(": "), { id: x.id, time, task: x.task, store: x.store, key: `incident ${x.id}` });
+    // (something that went wrong as Hoard answered this page: what it was means nothing to anyone but Hoard's makers, who
+    // have it from the report)
+    const said = x.area === "request" ? tr("Hoard couldn't do something it was asked for. What went wrong is in the support report.")
+      : [x.task, x.message].filter(Boolean).join(": ");
+    mascotWrong(tr("A problem Hoard recorded"), said, { id: x.id, time, task: x.task, store: x.store, key: `incident ${x.id}` });
   }
   mascotPaint();
 }
@@ -421,7 +424,7 @@ function mascotNow() {
   if (n) return { pose: "error", said: n === 1 ? tr("Something went wrong. Choose this to see what.") : tr("{0} things went wrong. Choose this to see what.", n) };
   if (Date.now() - MASCOT.dragAt < 700) return { pose: "catch", said: tr("Drop it on Hoard") };   // (files dragged over it)
   if (!navigator.onLine) return { pose: "offline", said: tr("You're offline") };
-  const lanes = [st.job, st.project_job, st.side_job].map(j => j || {});
+  const lanes = jobLanes(st);
   const j = lanes.find(l => l.running);
   if (j) {
     const said = typeof jobSaid === "function" ? jobSaid(j) : j.message || "";
@@ -518,64 +521,37 @@ function mascotWire(b) {
 }
 
 /* ---------- What went wrong: the list, newest first, with a support report to make (shared.js's own dialog) */
+let mascotLogWin = null;   // (ui/MascotLog.svelte, made the first time it's opened)
+// Open the list; looked at, the mascot stops blinking.
 function mascotLog() {
-  let d = document.getElementById("mascotLog");
-  if (!d) {
-    d = document.createElement("dialog");
-    d.id = "mascotLog";
-    d.className = "support-dialog mascot-log";
-    d.setAttribute("aria-labelledby", "mascotLogTitle");
-    d.innerHTML = `<h2 id="mascotLogTitle"><span class="mascot-log-face">${mascotMarkup("problems")}</span><span></span></h2>` +
-      `<p class="muted"></p><ul class="mascot-log-list"></ul>` +
-      `<div class="support-actions"><button class="ghost" data-log="clear"></button><button class="ghost" data-log="logs"></button>` +
-      `<span class="spacer"></span><button class="ghost" data-log="close"></button><button class="primary" data-log="report"></button></div>`;
-    d.querySelector("h2 > span:last-child").textContent = tr("What went wrong");
-    d.querySelector("p").textContent = tr("The problems Hoard ran into since it opened, newest first. A support report gathers them with Hoard's logs, so they can be looked into. It's made on this computer, and nothing is uploaded.");
-    const said = { clear: tr("Clear the list"), logs: tr("Open logs folder"), close: tr("Close"), report: tr("Create a support report") };
-    for (const [k, v] of Object.entries(said)) d.querySelector(`[data-log="${k}"]`).textContent = v;
-    d.addEventListener("click", async e => {
-      if (e.target === d) { d.close(); return; }
-      const act = e.target.closest("[data-log]") && e.target.closest("[data-log]").dataset.log;
-      if (act === "close") d.close();
-      if (act === "clear") { MASCOT.problems = []; mascotLogFill(d); mascotPaint(); }
-      if (act === "logs") { const r = await apiPost("/api/open-logs"); toast(r.ok ? tr("Opened the logs folder.") : (r.data.error || tr("The logs folder didn't open."))); }
-      if (act === "report") {
-        const newest = MASCOT.problems[MASCOT.problems.length - 1] || {};
-        d.close();
-        openSupportReport({ source: "mascot", store: newest.store || "", error: newest.detail || "" });
-      }
-    });
-    document.body.append(d);
+  if (!mascotLogWin) {
+    const face = document.createElement("template");
+    face.innerHTML = mascotMarkup("problems");   // (its own drawing, which Hoard ships)
+    mascotLogWin = HoardUI.mascotlog.make({ face: face.content, act: mascotLogDo, tr });
   }
-  mascotLogFill(d);
+  const d = mascotLogWin.element();
+  mascotLogWin.show(mascotProblems());
   mascotScheme(d);
   try {   // (looked at: it stops blinking)
     localStorage.setItem(MASCOT_SEEN_KEY, String(Date.now()));
     const keys = [...mascotSeenKeys(), ...MASCOT.problems.map(p => p.key)];
     localStorage.setItem(MASCOT_SEEN_KEY + "-keys", JSON.stringify([...new Set(keys)].slice(-100)));
   } catch (e) {}
-  if (!d.open) d.showModal();
   mascotPaint();
 }
-// The list itself: what Hoard said is text, never markup.
-function mascotLogFill(d) {
-  const list = d.querySelector(".mascot-log-list");
-  list.replaceChildren();
-  const shown = MASCOT.problems.filter(p => !p.over).slice().reverse();
-  if (!shown.length) {
-    const li = document.createElement("li"); li.className = "none"; li.textContent = tr("Nothing has gone wrong since Hoard opened.");
-    list.append(li);
+// What went wrong and isn't over, newest first, as the list shows it.
+function mascotProblems() {
+  return MASCOT.problems.filter(p => !p.over).reverse()
+    .map(p => ({ what: p.what, detail: p.detail, id: p.id || "", when: new Date(p.time).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) }));
+}
+// Do what one of the list's buttons says: Clear, Open logs folder, or Create a support report (shared.js's own window).
+async function mascotLogDo(act) {
+  if (act === "clear") { MASCOT.problems = []; mascotLogWin.show([]); mascotPaint(); }
+  if (act === "logs") { const r = await apiPost("/api/open-logs"); toast(r.ok ? tr("Opened the logs folder.") : (r.data.error || tr("The logs folder didn't open."))); }
+  if (act === "report") {
+    const newest = MASCOT.problems[MASCOT.problems.length - 1] || {};
+    openSupportReport({ source: "mascot", store: newest.store || "", error: newest.detail || "" });
   }
-  for (const p of shown) {
-    const li = document.createElement("li"), b = document.createElement("b"), detail = document.createElement("span"), when = document.createElement("span");
-    b.textContent = p.what;
-    detail.textContent = p.detail;
-    when.className = "muted";
-    when.textContent = new Date(p.time).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) + (p.id ? ` · ${tr("Incident ID: {0}", p.id)}` : "");
-    li.append(b, detail, when);
-    list.append(li);
-  }
-  d.querySelector('[data-log="clear"]').disabled = !shown.length;
 }
 
 // A few run about the splash while Hoard opens (the splash takes them with it when it goes)

@@ -439,7 +439,8 @@ class Switches(IsolatedTestCase):
         self.assertTrue(page.locator(".set-none").is_visible(), "what's hidden isn't found")
         page.fill("#setFind", "hoard itself")   # (its card, by its title: every row of it, but the one hidden)
         self.assertTrue(page.locator("#part-updates").is_visible())
-        self.assertEqual(page.locator("#card-hoard .set-row:visible").count(), 3, "no empty row for Closing Hoard")
+        # (Updates, Anonymous counts, Backup and Import)
+        self.assertEqual(page.locator("#card-hoard .set-row:visible").count(), 4, "no empty row for Closing Hoard")
         page.fill("#setFind", "apprise")
         self.close_settings(page)
         names = [p["name"] for p in page.evaluate("settingsPlaces().map(p => ({name: p.name}))")]

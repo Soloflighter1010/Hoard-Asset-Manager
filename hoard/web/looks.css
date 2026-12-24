@@ -171,6 +171,8 @@ body.less-motion .pj-tile-art { transition: none; }
 .price-total { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin: 6px 0 12px; font-size: 14px; color: var(--dust); }
 .price-total strong { color: var(--bone); font-size: 15px; }
 .price-total .hint { font-size: 12.5px; }
+.pj-u6 { margin: 10px 0 0; max-width: 70ch; }
+.pj-u6 .ghost { white-space: nowrap; }
 .pj-auto { margin: 14px 0 0; max-width: 70ch; grid-template-columns: auto minmax(0, 240px); }
 .pj-auto + .hint { margin: 4px 0 12px; max-width: 70ch; }
 .pj-git-guide { max-width: 70ch; margin: 0 0 18px; padding: 10px 14px; border-radius: 12px; background: var(--ledge);
@@ -241,6 +243,7 @@ textarea.pnote-box:focus { outline: none; box-shadow: inset 0 0 0 2px var(--gold
 .setphoto:not(.big) .setphoto-pic:not(.pm-edit) { display: inline-block; justify-self: start; }
 .setphoto:not(.big) .setphoto-pic:not(.pm-edit) > img { width: auto; max-width: min(100%, 360px); max-height: 240px; }
 .setphoto.big { grid-template-columns: minmax(0, 1.4fr) minmax(200px, 1fr); }
+.shortlink input { width: 100%; box-sizing: border-box; }
 .pmark { position: absolute; transform: translate(-50%, -50%); z-index: 2; width: 26px; height: 26px; display: grid; place-items: center;
   border-radius: 999px; border: 2px solid #fff; background: var(--gold); color: var(--gold-ink); font: 800 12.5px/1 var(--body);
   box-shadow: 0 1px 5px rgba(0, 0, 0, .45); text-decoration: none; cursor: pointer; padding: 0; }
@@ -777,3 +780,32 @@ html[data-app-view="downloads"] [data-app-view="library"] { display: none !impor
 :root[data-look] body:not(.no-glow)::after { content: ""; position: fixed; inset: 0; z-index: 1000; pointer-events: none;   /* (the text's colour, faint: light lines by night, dark by day) */
   background: repeating-linear-gradient(to bottom, color-mix(in srgb, var(--bone) 2.5%, transparent) 0 1px, transparent 1px 4px); }
 @media print, (prefers-contrast: more) { :root[data-look] body::after { display: none; } }
+/* Settings' Show what's sent: the anonymous counts' ping, word for word (hoard/usage.py) */
+.counts-ping { margin: 8px 0 4px; padding: 8px 12px; border-radius: 10px; background: var(--cave); box-shadow: inset 0 0 0 1px var(--seam);
+  font: 12.5px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--bone); }
+/* ---- A phone, or a window as narrow (Hoard opened from another device): what ran off the side, stood outside its card, or
+   was squeezed into a column a word wide. */
+.sets-top { margin-top: 10px; }   /* (every width: the title above it touched its buttons) */
+.bar[data-fit="stack"] .tools { flex: 0 1 auto; }   /* (they go on to another line: in Japanese they made the page wider than the screen) */
+@media (max-width: 760px) {   /* what's selected: how many and Done on one line, what to do with them under it */
+  .bulk { width: calc(var(--vw) - 24px); flex-wrap: wrap; justify-content: space-between; }
+  .bulk .count-sel { flex: 1 1 0; min-width: 0; white-space: normal; }
+  .bulk .bulk-acts { order: 1; flex: 1 0 100%; }
+  body.selecting main { padding-bottom: 200px; }
+  body.selecting .toast { bottom: 170px; }
+}
+@media (max-width: 640px) {
+  .stores-go { flex-wrap: wrap; }
+  .stores-go > button { flex: 1 1 auto; }
+  .pj-row:has(> .pj-open) { padding-right: 12px; }                        /* (its star at the card's left, as in a wide window) */
+  .pj-row:has(> .pj-open) > .pj-star { position: static; }
+  .librow .lp { flex: 1 1 220px; }                                        /* (a folder's buttons go under it) */
+  .settings .field:not(:has(> input:not([type=file]), > select)) { flex-wrap: wrap; }      /* (a line of buttons) */
+  .tagrows li:not(.none) { grid-template-columns: minmax(0, 1fr); }       /* (a tag's too) */
+  .tagrows .tbtns { grid-row: auto; grid-column: 1; justify-content: flex-start; margin-top: 4px; }
+  body:has(:is(#settingsPanel, #projectsWin):not([hidden])) .bar > .search { display: none; }   /* (Settings and Projects each
+    have a search of their own, and a phone has little height for them under the bar) */
+  #settingsPanel.win .set-parts { display: flex; gap: 6px; overflow-x: auto; margin: 0 -16px; padding: 0 16px 2px; scrollbar-width: none; }
+  #settingsPanel.win .set-parts button { flex: none; }                    /* (Settings' parts: a row to swipe, not three lines) */
+}
+body:has(> .tour-card.docked) .detail { padding-bottom: 70vh; }   /* (room for its last parts, Tags, to come up from under the tour's card) */

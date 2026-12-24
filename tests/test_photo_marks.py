@@ -246,7 +246,7 @@ class InHoard(IsolatedTestCase):
             self.assertEqual(page.evaluate("document.activeElement.dataset.pmark"), HAT, "the new mark has the focus")
             page.keyboard.press("ArrowRight")
             page.keyboard.press("Shift+ArrowUp")
-            self.assertEqual(hat.get_attribute("style"), "left:51%;top:45%")
+            self.assertEqual(hat.evaluate("m => [m.style.left, m.style.top]"), ["51%", "45%"])
             self.assertIn("Straw Hat is marked.", dlg.locator(".pm-status").inner_text())
             dlg.locator(f'.pmark[data-pmark="{HAIR}"]').focus()
             page.keyboard.press("Delete")

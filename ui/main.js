@@ -5,6 +5,7 @@
 // shadcn-svelte): ui/kit, and the asset manifest maker. Python releases serve the checked-in bundle without Node. A part
 // of the pages that's redone is redone here, so the pages move over to Svelte a part at a time.
 export * as inside from './inside.js';
+export * as changes from './changes.js';   // and what you change, shown at once and kept behind it
 export * as mix from './mix.js';   // and Mix and match (issue #440)
 export * as device from './device.js';   // and this device's notifications (issue #457)
 export * as notifywhen from './notifywhen.js';   // and when each place has the news (issue #457)
@@ -19,6 +20,7 @@ export * as setup from './setup.js';   // and every step of the setup assistant 
 export * as tour from './tour.js';   // and the tour's card, and the New here notes
 export * as tiles from './tiles.js';   // and a product's tile, in the Library's and Downloads' grids
 export * as lists from './lists.js';   // and the lists around the grids: store tabs, filters, status, empty grids, view notes
+export * as mascotlog from './mascotlog.js';   // and the list of what went wrong, opened from the mascot (issue #444)
 export * as detail from './detail.js';   // and what each page's product details show under the frame
 export * as tasks from './tasks.js';   // and the Tasks window, a file's bar and a task's count
 export * as manifest from './manifest.js';   // and the asset-manifest maker (ManifestMaker.svelte)

@@ -23,8 +23,8 @@ USER = 0
 ROUTINE = 10
 MAINTENANCE = 20
 PACKAGES = 30
-# Threads at once: the main lane's task, the side lane's (issue #403), Projects', a reader beside them, maintenance and
-# a moment's control step (Stop, a stuck task's check), so none of them waits for another to finish.
+# Threads at once: the main lane's task, the side lane's (issue #403), the store lane's, Projects', one of maintenance or a
+# reader beside them, and a moment's control step (Stop, a stuck task's check), so none of them waits for another to finish.
 MAX_WORKERS = 6
 _local = threading.local()
 _instances = weakref.WeakSet()

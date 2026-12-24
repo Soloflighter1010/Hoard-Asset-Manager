@@ -1,7 +1,8 @@
 """Project templates, and making a new project from one, as ALCOM does.
 
 - Built in: VRChat Avatars and VRChat Worlds for Unity 2019.4.31f1, 2022.3.6f1 and 2022.3.22f1 (ALCOM's own
-  templates, MIT, kept in templates/ as one .tar.gz each), and Blank, for any Unity installed.
+  templates, MIT, kept in templates/ as one .tar.gz each) and for Unity 6 (the 2022.3.22f1 ones, changed as Unity 6
+  needs: unity6.py), and Blank, for any Unity installed.
 - ALCOM's custom templates: .alcomtemplate files in vrc-get/templates (a base template, packages to add, and
   .unitypackage files to import), so a template made in ALCOM can be used here.
 - The Creator Companion's own template folders (Templates/<name>).
@@ -22,7 +23,7 @@ from pathlib import Path
 
 from ..paths import PACKAGE
 from ..safety import clean_text
-from . import unitypackage
+from . import unity6, unitypackage
 from .project import UnityProject
 from .version import DependencyRange, UnityVersion, VersionError, VersionRange
 
@@ -33,6 +34,7 @@ VCC_PREFIX = "com.anatawa12.vrc-get.vcc."
 USER_PREFIX = "com.anatawa12.vrc-get.user."
 MAGIC = "com.anatawa12.vrc-get.custom-template"
 VRCHAT_UNITY = ("2022.3.22f1", "2022.3.6f1", "2019.4.31f1")
+OFFERED_UNITY = (*VRCHAT_UNITY, unity6.VERSION)   # (the first is what a new project starts with)
 TEMPLATE_ID = re.compile(r"[0-9A-Za-z._-]+")
 WINDOWS_RESERVED = {"CON", "PRN", "AUX", "NUL", *(f"COM{i}" for i in range(1, 10)), *(f"LPT{i}" for i in range(1, 10))}
 RESERVED_CHARS = set('<>:"/\\|?*')
@@ -44,8 +46,11 @@ class TemplateError(Exception):
 
 
 def _builtin_archive(template_id: str, unity: UnityVersion) -> Path | None:
-    """The VRChat template Hoard ships for an avatars or worlds project in that Unity version, or None."""
+    """The VRChat template Hoard ships for an avatars or worlds project in that Unity version, or None. Unity 6's is
+    2022's (create then changes it as Unity 6 needs)."""
     kind = {AVATARS: "avatars", WORLDS: "worlds"}.get(template_id)
+    if unity == unity6.UNITY:
+        unity = UnityVersion.parse(VRCHAT_UNITY[0])
     return BUILTIN / f"{kind}-{unity}.tar.gz" if kind and str(unity) in VRCHAT_UNITY else None
 
 
@@ -98,8 +103,8 @@ def write_alcomtemplate(name: str, base: str, dependencies: dict, unitypackages:
 def templates(vcc_folder: Path, installed_unity: list[str]) -> list[dict]:
     """Every template: [{"id", "name", "kind", "unity" (versions it can be made for), "available", "path"}]."""
     out = {
-        AVATARS: {"id": AVATARS, "name": "VRChat Avatars", "kind": "builtin", "unity": list(VRCHAT_UNITY), "available": True},
-        WORLDS: {"id": WORLDS, "name": "VRChat Worlds", "kind": "builtin", "unity": list(VRCHAT_UNITY), "available": True},
+        AVATARS: {"id": AVATARS, "name": "VRChat Avatars", "kind": "builtin", "unity": list(OFFERED_UNITY), "available": True},
+        WORLDS: {"id": WORLDS, "name": "VRChat Worlds", "kind": "builtin", "unity": list(OFFERED_UNITY), "available": True},
         BLANK: {"id": BLANK, "name": "Blank", "kind": "builtin", "unity": list(installed_unity), "available": True},
     }
     custom = vcc_folder / "vrc-get" / "templates"
@@ -145,7 +150,7 @@ def _resolve(all_templates: dict, template_id: str, unity: UnityVersion, depth: 
     if template_id in (AVATARS, WORLDS):
         archive = _builtin_archive(template_id, unity)
         if archive is None or not archive.is_file():
-            raise TemplateError(f"The VRChat templates are for Unity {', '.join(VRCHAT_UNITY)}.")
+            raise TemplateError(f"The VRChat templates are for Unity {', '.join(OFFERED_UNITY)}.")
         return {"base": ("archive", archive), "dependencies": {}, "unitypackages": []}
     if template_id == BLANK:
         return {"base": ("blank", unity), "dependencies": {}, "unitypackages": []}
@@ -229,6 +234,8 @@ def create(vcc_folder: Path, installed_unity: list[str], template_id: str, locat
         kind, source = plan["base"]
         if kind == "archive":
             _unpack(source, project)
+            if unity == unity6.UNITY:
+                unity6.new_project(project)
         elif kind == "folder":
             def ignore(folder, names):
                 """What not to copy from a template folder: links, and its own package.json."""

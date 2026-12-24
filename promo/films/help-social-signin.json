@@ -50,6 +50,7 @@
  },
  "thumb": {
   "look": "help",
+  "mascot": "problems",
   "scene": 1,
   "text": {
    "en": {
@@ -67,6 +68,12 @@
   {
    "type": "hcard",
    "bars": 2.5,
+   "mascot": [
+    [
+     0,
+     "problems"
+    ]
+   ],
    "text": {
     "en": {
      "kicker": "Hoard help",
@@ -88,6 +95,16 @@
   {
    "type": "hshot",
    "bars": 3.5,
+   "mascot": [
+    [
+     0,
+     "look"
+    ],
+    [
+     4,
+     "waiting"
+    ]
+   ],
    "image": "stores",
    "step": 1,
    "text": {
@@ -120,6 +137,16 @@
   {
    "type": "hwindow",
    "bars": 4,
+   "mascot": [
+    [
+     0,
+     "problems"
+    ],
+    [
+     7.5,
+     "new"
+    ]
+   ],
    "kind": "browser",
    "address": "your-store.example/settings/password",
    "step": 2,
@@ -223,6 +250,16 @@
   {
    "type": "hwindow",
    "bars": 4,
+   "mascot": [
+    [
+     0,
+     "waiting"
+    ],
+    [
+     7.5,
+     "success"
+    ]
+   ],
    "kind": "browser",
    "address": "your-store.example/login",
    "step": 3,
@@ -317,6 +354,20 @@
   {
    "type": "hcard",
    "bars": 3,
+   "mascot": [
+    [
+     0,
+     "idle"
+    ],
+    [
+     2,
+     "wave"
+    ],
+    [
+     7,
+     "wave"
+    ]
+   ],
    "ending": true,
    "text": {
     "en": {

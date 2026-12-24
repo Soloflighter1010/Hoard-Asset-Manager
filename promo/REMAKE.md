@@ -18,7 +18,12 @@ the last Media run, what remakes each piece, and the order to do it in.
       its glows and the stills' have no Jinxxy cyan. The films, thumbnails and posters themselves are made again by
       the next Media run.
 - [ ] **What's released.** Films show only what's in a release: the asset manifest (#485), Hoard Ready and the
-      browser extension (#489) are drafts until Jinxxy clarifies. Re-film after they're released, or now without them.
+      browser extension (#489) came with 6.0.0 beta 4; their scenes (below) can be written once 6.0.0 is out.
+- [x] **The mascot** (#637) is in every scene, on every thumbnail and on every poster, and the press kit has a GIF of
+      each of six poses. The store covers, made from the English posters, have it with the next ones made.
+- [x] **The colour themes** the long promo counts: 15, and your own (it said eleven).
+- [x] **Share a set as a link** pointed at the tabs: the button was scrolled under the bar. The slimmer sets page (#654)
+      has it in view, and a thing that's under something else is said as the screenshots are taken.
 
 ## What's stale
 
@@ -33,7 +38,7 @@ the last Media run, what remakes each piece, and the order to do it in.
 | Social cards (`site/img/social*.jpg`) | `scripts/make_social_cards.py` | up to date | Drawn again with the Heap without Jinxxy. |
 | Hoard Ready badge (`site/img/hoard-ready*`) | `scripts/make_ready_badge.py` (draft #485) | new | Drawn already; comes with the manifest. |
 
-## New scenes, once they're released
+## New scenes, once 6.0.0 is out
 
 - **Asset manifests:** a Local product added from a folder with one (Add to Local's preview, the Hoard ready chip),
   the manifest Hoard writes beside each download, and the maker (Menu › Make an asset manifest…).

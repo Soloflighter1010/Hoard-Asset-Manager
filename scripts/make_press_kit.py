@@ -1,10 +1,11 @@
 """The press kit's logos (site/press.html): Hoard's logo and its mark, as the website's bar draws them, made into
 files of their own, each colour written out (the site's take them from its stylesheet), for dark backgrounds and
 for light ones, as SVG and as PNG with a see-through background. And its mascot (issue #637): the box from Hoard's
-bar (hoard/web/mascot.js), standing still, for dark backgrounds and light ones the same way, and as an animated GIF
-of a few of its poses (promo/mascot_gifs.py's, smaller; with Pillow, from promo/requirements.txt).
+bar (hoard/web/mascot.js), standing still, for dark backgrounds and light ones the same way, and as animated GIFs: one
+of a few of its poses, and one of each pose people post most (promo/mascot_gifs.py's, smaller; with Pillow, from
+promo/requirements.txt).
 
-    python3 scripts/make_press_kit.py      writes site/img/press/hoard-*.svg, .png and hoard-mascot.gif
+    python3 scripts/make_press_kit.py      writes site/img/press/hoard-*.svg, .png and hoard-mascot*.gif
 
 Run it after the logo changes (scripts/site_chrome.py has it); the files are kept in the repository. The press kit's
 download, with these and the screenshots, is made when the site is built (scripts/build_press_kit.py). Needs
@@ -45,7 +46,8 @@ WEB = REPO / "hoard" / "web"
 # name: (its limbs' colour, the background it's for), as a theme's --bone and --cave give them
 MASCOTS = {"hoard-mascot-on-dark": ("#F4EDE3", DARK), "hoard-mascot-on-light": (DARK, LIGHT)}
 MASCOT_PNG = 1024   # its PNG's width
-MASCOT_GIF = (320, 20)   # the GIF's size and frames a second: small enough for a post
+MASCOT_GIF = (320, 20)   # a GIF's size and frames a second: small enough for a post
+MASCOT_GIF_POSES = ("reading", "downloading", "working", "success", "new", "sleep")   # each pose with a GIF of its own
 
 
 def mascot_svg(page, limbs: str, light: bool) -> str:
@@ -80,8 +82,9 @@ def mascot_svg(page, limbs: str, light: bool) -> str:
     }""", light) + "\n"
 
 
-def mascot_gif(page, path: Path) -> bool:
-    """The mascot's GIF (promo/mascot_gifs.py's sampler, on the dark background), smaller; False without Pillow."""
+def mascot_gifs(page, out: Path) -> list[Path]:
+    """The mascot's GIFs, on the dark background: promo/mascot_gifs.py's sampler (hoard-mascot.gif), smaller, and a
+    loop of each of MASCOT_GIF_POSES (hoard-mascot-<pose>.gif). None without Pillow."""
     try:
         import importlib.util
         spec = importlib.util.spec_from_file_location("mascot_gifs", REPO / "promo" / "mascot_gifs.py")
@@ -89,17 +92,20 @@ def mascot_gif(page, path: Path) -> bool:
         spec.loader.exec_module(gifs)
         from PIL import Image  # noqa: F401
     except ImportError:
-        print("hoard-mascot.gif: left as it is (needs Pillow: pip install -r promo/requirements.txt)")
-        return False
+        print("hoard-mascot*.gif: left as they are (they need Pillow: pip install -r promo/requirements.txt)")
+        return []
     size, fps = MASCOT_GIF
     page.set_viewport_size({"width": size, "height": size})
     page.set_content(gifs.page_html("dark", size))
-    shots = []
+    shots, made = [], [out / "hoard-mascot.gif"]
+    loops = {pose: gifs.frames(page, pose, fps) for pose in dict.fromkeys(gifs.SAMPLER + MASCOT_GIF_POSES)}
     for pose in gifs.SAMPLER:
-        loop = gifs.frames(page, pose, fps)
-        shots += [loop[n % len(loop)] for n in range(max(len(loop), 2 * fps))]
-    gifs.save_gif(shots, path, fps)
-    return True
+        shots += [loops[pose][n % len(loops[pose])] for n in range(max(len(loops[pose]), 2 * fps))]
+    gifs.save_gif(shots, made[0], fps)
+    for pose in MASCOT_GIF_POSES:
+        made.append(out / f"hoard-mascot-{pose}.gif")
+        gifs.save_gif(loops[pose], made[-1], fps)
+    return made
 
 
 def main() -> int:
@@ -129,8 +135,8 @@ def main() -> int:
                              f'{text.replace("<svg ", f"<svg width={MASCOT_PNG} height={height} ", 1)}</body>')
             page.locator("svg").screenshot(path=str(OUT / f"{name}.png"), omit_background=True)
             print(f"{name}: {MASCOT_PNG} × {height}")
-        if mascot_gif(page, OUT / "hoard-mascot.gif"):
-            print(f"hoard-mascot.gif: {MASCOT_GIF[0]} × {MASCOT_GIF[0]}")
+        for path in mascot_gifs(page, OUT):
+            print(f"{path.name}: {MASCOT_GIF[0]} × {MASCOT_GIF[0]}")
         browser.close()
     return 0
 

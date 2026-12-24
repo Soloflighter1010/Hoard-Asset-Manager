@@ -28,6 +28,7 @@ def get_api_tasks(self, path, body, query):
         tasks = {**tasks, "current": mask(tasks["current"]) if tasks["current"] else None,
                  "project": mask(tasks["project"]) if tasks["project"] else None,
                  "side": mask(tasks["side"]) if tasks.get("side") else None,
+                 "store": mask(tasks["store"]) if tasks.get("store") else None,
                  "queue": [mask(q) for q in tasks["queue"]], "history": [mask(h) for h in tasks["history"]]}
     return self._json(tasks, compress=True)
 
@@ -43,11 +44,12 @@ def get_api_status(self, path, body, query):
     """GET /api/status. Serve this endpoint through the shared HTTP boundary."""
     srv = self.server
     u = app.urlparse(self.path)
-    for lane in (srv.jobs, srv.project_jobs, srv.side_jobs):   # (how far each has got, and how long is left: #475)
+    for lane in srv.lanes():   # (how far each has got, and how long is left: #475)
         lane.pace()
     said = {"job": app.public_job(srv.jobs.state, self._hidden_names()), "stores": srv.lib.snapshot()[1],
             "project_job": app.public_job(srv.project_jobs.state, self._hidden_names()),
             "side_job": app.public_job(srv.side_jobs.state, self._hidden_names()),   # (issue #403)
+            "store_job": app.public_job(srv.store_jobs.state, self._hidden_names()), "stores_busy": srv.stores_in_use(),
             "routine": app.routine_record()["found"],
             # background work as the bar's mascot shows it (what, and whether it's running or couldn't finish), and how
             # many problems Hoard has recorded since it opened (mascot.js reads them when there's a new one)

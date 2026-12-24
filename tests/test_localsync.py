@@ -10,7 +10,7 @@ import threading
 
 from tests.isolation import IsolatedTestCase
 
-from hoard import config, local, localsync
+from hoard import config, jobs, local, localsync
 from hoard.downloader import Manifest
 
 
@@ -125,9 +125,8 @@ class SyncFolder(IsolatedTestCase):
         import time
         (self.sync / "Outfit.zip").write_bytes(b"x" * 600)
         started = []
-        srv = SimpleNamespace(cfg=self.cfg, jobs=SimpleNamespace(busy=threading.Lock(), kick=lambda: None,
-                                                                 start=lambda *a, **k: started.append((a, k)) or "started"),
-                              forget_index=lambda: None)
+        srv = SimpleNamespace(cfg=self.cfg, jobs=SimpleNamespace(start=lambda *a, **k: started.append((a, k)) or "started"),
+                              side_jobs=jobs.Jobs(self.cfg, None, lane=jobs.SIDE), forget_index=lambda: None)
         with mock.patch.object(localsync, "TASK_OVER", 500):
             done = localsync.tick(srv)
             self.assertNotIn("Outfit.zip", done["added"])
@@ -256,10 +255,12 @@ class SyncFolder(IsolatedTestCase):
         self.assertEqual(config.load_config(path)["local_sync"], self.cfg["local_sync"])
 
     def test_never_while_a_job_uses_local(self):
-        busy = threading.Lock()
-        busy.acquire()
-        srv = SimpleNamespace(cfg=self.cfg, jobs=SimpleNamespace(busy=busy, kick=lambda: None), forget_index=lambda: None)
+        main, side = jobs.Jobs(self.cfg, None), jobs.Jobs(self.cfg, None, lane=jobs.SIDE)
+        side.peers = [main]
+        srv = SimpleNamespace(cfg=self.cfg, jobs=main, side_jobs=side, forget_index=lambda: None)
+        main._spec = {"task": "sync", "stores": ["all"]}
+        main.state["running"] = True
         self.assertIsNone(localsync.tick(srv))
         self.assertEqual(self.records(), {})
-        busy.release()
+        main._spec = {"task": "download", "stores": ["booth"]}   # (it uses nothing of Local's: looked at beside it)
         self.assertEqual(sorted(localsync.tick(srv)["added"]), ["Hoodie", "tex.png"])

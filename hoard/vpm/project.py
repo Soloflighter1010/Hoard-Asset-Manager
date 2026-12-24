@@ -6,16 +6,15 @@
 - Packages/<name>/package.json: what's really there. A package folder that's in "locked" is installed; one that
   isn't is the project's own (copied in by hand, or by Hoard from your library): left alone, but its dependencies
   still count.
-- ProjectSettings/ProjectVersion.txt: the Unity version it was last opened in.
+- ProjectSettings/ProjectVersion.txt: the Unity version it was last opened in (unity6.py: or was just moved to).
 """
 from __future__ import annotations
 
-import json
 import os
 from pathlib import Path
 
 from ..safety import DataFileError
-from . import environment
+from . import environment, unity6
 from .manifest import Package, valid_name
 from .version import DependencyRange, UnityVersion, Version, VersionError, VersionRange
 
@@ -41,7 +40,8 @@ def is_project(folder: Path) -> bool:
 
 
 def read_unity_version(folder: Path) -> tuple[UnityVersion | None, str | None]:
-    """The Unity version in ProjectVersion.txt, and its revision (the hash in "2022.3.22f1 (887be4894c44)")."""
+    """The Unity version in ProjectVersion.txt, and its revision (the hash in "2022.3.22f1 (887be4894c44)"). A project
+    moved to Unity 6 but not opened in it yet is Unity 6's already (unity6.py): its packages are."""
     try:
         with open(folder / PROJECT_VERSION, "r", encoding="utf-8", errors="replace") as f:
             text = f.read(64 * 1024)
@@ -55,6 +55,8 @@ def read_unity_version(folder: Path) -> tuple[UnityVersion | None, str | None]:
         elif key.strip() == "m_EditorVersionWithRevision":
             _, _, rest = value.partition("(")
             revision = rest.partition(")")[0].strip() or None
+    if unity6.waiting(folder, version):
+        return unity6.UNITY, unity6.REVISION
     return version, revision
 
 
@@ -295,6 +297,3 @@ def disk_use(folder) -> dict:
     return out
 
 
-def dumps_manifest(project: UnityProject) -> str:
-    """The project's vpm-manifest.json, as it would be written now."""
-    return json.dumps(project.manifest_json(), indent=2)
