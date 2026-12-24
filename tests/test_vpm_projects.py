@@ -314,6 +314,12 @@ class Unity6(Temp):
         (project / "Library" / "VRCProjectUpgradeMarker.json").write_text(json.dumps(
             {"upgradedFrom": {"full": "2022.3.22f1", "major": 2022, "minor": 3, "patch": 22}, "wizardCompleted": False,
              "sceneList": [], "upgradedScenes": None, **changes}))
+        self.sdk(project, "6000.0")
+
+    def sdk(self, project, for_unity):
+        base = project / "Packages" / "com.vrchat.base"
+        base.mkdir(parents=True, exist_ok=True)
+        (base / "package.json").write_text(json.dumps({"name": "com.vrchat.base", "version": "3.0.0", "unity": for_unity}))
 
     def test_a_project_moved_and_not_opened_yet_is_unity_6s(self):
         from hoard.vpm.project import read_unity_version, summary
@@ -324,6 +330,9 @@ class Unity6(Temp):
         self.note(p)
         self.assertEqual([str(x) for x in read_unity_version(p)], [unity6.VERSION, unity6.REVISION])
         self.assertEqual(summary(p)["unity"], unity6.VERSION, "in the list too")
+        self.sdk(p, "2022.3")   # (its backup from before the move, unpacked over it: the note is still in Library)
+        self.assertEqual(str(read_unity_version(p)[0]), "2022.3.22f1", "Unity 2022's again")
+        self.sdk(p, "6000.0")
         version.write_text("m_EditorVersion: 6000.0.70f1\n")   # (Unity has opened it, a newer one: it says which)
         self.assertEqual(str(read_unity_version(p)[0]), "6000.0.70f1")
         version.write_text("m_EditorVersion: 2022.3.22f1\n")

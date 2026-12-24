@@ -496,7 +496,7 @@ class Server(IsolatedTestCase):
         repo = json.loads(path.read_text("utf-8"))
         for name, base in (("com.vrchat.base", False), ("com.vrchat.avatars", True)):
             for v in versions:
-                data = _zip({"package.json": json.dumps({"name": name, "version": v}), "Runtime/six.cs": "//"})
+                data = _zip({"package.json": json.dumps({"name": name, "version": v, "unity": "6000.0"}), "Runtime/six.cs": "//"})
                 _Repo.files[f"/{name}-{v}.zip"] = data
                 repo["repo"]["packages"][name]["versions"][v] = {"name": name, "version": v, "unity": "6000.0", "url": f"{self.origin}/{name}-{v}.zip",
                                                                  "vpmDependencies": {"com.vrchat.base": v} if base else {},

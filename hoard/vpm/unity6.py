@@ -22,7 +22,7 @@ from pathlib import Path
 from ..common import tick
 from ..safety import DataFileError
 from . import environment
-from .version import UnityVersion
+from .version import UnityVersion, partial_unity
 
 VERSION, REVISION = "6000.0.67f1", "78a1c2bbeb6a"
 UNITY = UnityVersion.parse(VERSION)
@@ -43,15 +43,19 @@ UPM_CHANGES = {"com.unity.textmeshpro": None, "com.unity.ugui": "2.0.0", "com.un
 
 def waiting(folder: Path, version: UnityVersion | None) -> bool:
     """Has this project been moved to Unity 6 (by Hoard, or the Creator Companion or ALCOM, which leave the same note),
-    but not opened in it yet? version: what its ProjectVersion.txt says."""
+    but not opened in it yet? version: what its ProjectVersion.txt says. The VRChat SDK in it has to be one for Unity 6
+    too: a backup from before the move, unpacked over the project, is Unity 2022's again, note or no note."""
     if version is None or version.major != 2022:
         return False
     try:
         note = environment.read_json(Path(folder) / MARKER, 1 << 20)
+        sdk = environment.read_json(Path(folder) / "Packages" / BASE / "package.json", 4 << 20) if note is not None else None
     except (DataFileError, OSError):
         return False
     came = note.get("upgradedFrom") if isinstance(note, dict) else None
-    return isinstance(came, dict) and came.get("full") == str(version) and note.get("wizardCompleted") is not True
+    needs = partial_unity(sdk.get("unity")) if isinstance(sdk, dict) else None
+    return (isinstance(came, dict) and came.get("full") == str(version) and note.get("wizardCompleted") is not True
+            and needs is not None and needs[0] == UNITY.major)
 
 
 def newest(coll, name: str):
@@ -128,12 +132,12 @@ def tidy(folder: Path) -> list[str]:
 def links(project: Path) -> list[str]:
     """What in a project is a link to somewhere else (its path in the project): a copy leaves those out."""
     from .backup import SKIPPED_TOP
-    out = []
-    for root, dirs, names in os.walk(project):
-        if os.path.samefile(root, project):
+    out, top = [], os.fspath(project)
+    for root, dirs, names in os.walk(top):
+        if root == top:
             dirs[:] = [d for d in dirs if d.lower() not in SKIPPED_TOP and not d.lower().startswith("library")]
         found = [n for n in (*dirs, *names) if os.path.islink(os.path.join(root, n))]
-        out += [os.path.relpath(os.path.join(root, n), project).replace(os.sep, "/") for n in found]
+        out += [os.path.relpath(os.path.join(root, n), top).replace(os.sep, "/") for n in found]
         dirs[:] = [d for d in dirs if d not in found]
     return sorted(out)
 
