@@ -893,7 +893,8 @@ class ProjectsPanel(IsolatedTestCase):
         pj_details(page, "Rusk Avatar").locator(".actions [data-pj=manage]").click()
         page.click("[data-pj=unity6]")
         dlg.locator("input[value=here]").check()
-        dlg.locator(".primary").click()
+        with page.expect_response("**/api/vpm/unity-6"):   # (asked for once the window has closed: later still on a busy computer)
+            dlg.locator(".primary").click()
         page.wait_for_function("() => !document.querySelector('dialog[open]')")
         self.assertEqual(asked[-1], {"path": path, "copy": "", "confirm": True}, "the project itself")
         # New project: not what it starts with, and what it means said as it's chosen
