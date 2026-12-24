@@ -402,6 +402,45 @@ class InThePage(IsolatedTestCase):
         self.page.wait_for_timeout(1000)
         self.assertNotIn("library", asked, "your products are as they were")
 
+    def test_closing_says_what_runs_in_every_lane(self):
+        """Asked before Hoard closes: a small task running beside the others, or a store being read, was left out, so it
+        said "Nothing is running" and asked all the same."""
+        self.open()
+        for lane, label in ((self.srv.side_jobs, "Add to Local"), (self.srv.store_jobs, "Refresh Gumroad")):
+            with mock.patch.dict(lane.state, {"running": True, "job_label": label}):
+                self.page.evaluate("() => askClose()")
+                self.assertEqual(self.page.locator("#closeWhat").inner_text(), f"{label} is running.")
+                self.page.locator('#closeDialog [data-close="cancel"]').click()
+
+    def test_a_store_read_beside_a_download_is_followed_to_its_end(self):
+        """Stores: only the buttons of a store in use wait, and a refresh beside a download from another store is said to be
+        done when it is, not when the download ends."""
+        self.open()
+        self.page.evaluate("() => go()")
+        hold, done = threading.Event(), threading.Event()
+        self.addCleanup(hold.set)
+        self.addCleanup(done.set)
+        with mock.patch.object(self.srv.jobs, "_download", lambda *a, **k: hold.wait(30)), \
+                mock.patch.object(self.srv.store_jobs, "_refresh", lambda *a, **k: done.wait(30)):
+            self.srv.jobs.start("download", ["booth"])
+            self.page.evaluate("() => { openStores(true); return load(); }")
+            refresh = self.page.locator("#storeRows [data-refresh]")
+            self.page.wait_for_function("() => document.querySelector('#storeRows [data-refresh=booth]').disabled")
+            self.assertTrue(self.page.locator("#storeRows [data-refresh=gumroad]").is_enabled(), "nothing uses it")
+            self.page.locator("#storeRows [data-refresh=gumroad]").click()
+            self.page.wait_for_function("() => document.querySelector('#storeRows [data-refresh=gumroad]').disabled")
+            self.assertEqual(self.srv.store_jobs.state["task"] or "refresh", "refresh")
+            self.assertGreater(refresh.count(), 1)
+            done.set()
+            self.page.locator("#toast", has_text="Hoard updated").wait_for(timeout=8000)
+            self.assertTrue(self.srv.jobs.state["running"], "the download's still going")
+            self.page.wait_for_function("() => !document.querySelector('#storeRows [data-refresh=gumroad]').disabled")
+            hold.set()
+            for _ in range(100):
+                if not self.srv.working():
+                    break
+                time.sleep(0.05)
+
     def test_hidden_products_go_as_soon_as_its_locked(self):
         self.call = lambda *a: Server.call(self, *a)
         self.call("/api/pin", {"pin": "1234"})
