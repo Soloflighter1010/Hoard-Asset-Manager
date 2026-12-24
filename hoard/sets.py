@@ -261,7 +261,7 @@ def cache_pictures(ids=None, progress=lambda line: None, stop=lambda: False) -> 
     now (offline, gone) is left for the next time: nothing is kept for it. A store Hoard no longer reaches is only
     read from disk. Returns {"pictures", "saved"}: how many there are, and how many are kept now."""
     from concurrent.futures import ThreadPoolExecutor
-    from .library import STORES, fetch_picture
+    from .library import STORES, fetch_picture, picture_saved
     wanted = None if ids is None else set(ids)
     urls: dict[str, str] = {}   # (each picture once, by its address: its store's)
     for s in SetStore().load()["sets"]:
@@ -277,7 +277,11 @@ def cache_pictures(ids=None, progress=lambda line: None, stop=lambda: False) -> 
 
     def one(url: str, store: str):
         """One picture, from its store's image host (redirects too), or None (stopped, or it couldn't be had)."""
-        return None if stop() else fetch_picture(url, STORES[store]["referer"], hosts=STORE_IMAGE_HOSTS[store])
+        if stop():
+            return None
+        if picture_saved(url):   # (kept already: not read again, every list's pictures each run)
+            return True
+        return fetch_picture(url, STORES[store]["referer"], hosts=STORE_IMAGE_HOSTS[store])
     with ThreadPoolExecutor(max_workers=4) as pool:
         for got in pool.map(lambda item: one(*item), urls.items()):
             done += 1
