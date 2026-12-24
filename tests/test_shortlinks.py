@@ -68,7 +68,7 @@ class Worker(IsolatedTestCase):
         self.assertIn('pattern = "hoard-share.furryup.link", custom_domain = true', toml)
         self.assertRegex(toml, r"\[observability\]\nenabled = false")
         self.assertEqual(shortlinks.SERVER, "https://hoard-share.furryup.link")
-        self.assertIn(f'SHARE_SERVER = "{shortlinks.SERVER}"', (REPO / "site" / "set.js").read_text("utf-8"))
+        self.assertIn(f'SHARE_SERVER = "{shortlinks.SERVER}"', (REPO / "site-ui" / "set-core.js").read_text("utf-8"))
         worker = (REPO / "share" / "worker.mjs").read_text("utf-8")
         self.assertIn('const VIEWER = "https://hoard.furryup.link"', worker)
         self.assertIn(f"const LIFETIME = {shortlinks.LIFETIME_DAYS} * 24 * 60 * 60", worker)
@@ -215,13 +215,12 @@ class Locking(IsolatedTestCase):
         if not NODE:
             self.skipTest("needs Node.js")
         page = (REPO / "hoard" / "web" / "shared.js").read_text("utf-8")
-        viewer = (REPO / "site" / "set.js").read_text("utf-8")
+        viewer = (REPO / "site-ui" / "set-core.js").as_uri()   # (the viewer's own module, as it is)
         hoard_part = re.search(r"const LOCKED_AS = .*?\n(?=const canLock)", page, re.S).group(0)
-        viewer_part = re.search(r"  const LOCKED_AS = .*?\n(?=  // The code behind a short link)", viewer, re.S).group(0)
         code = sets.share_code({"name": "Ünïcode set 🦊", "note": "x" * 900, "items": [RUSK], "products": {
             RUSK: {"store": "booth", "name": "Rusk ルスク", "creator": "Kitsu"}}})[0]
         script = (f"const hoard = (() => {{ {hoard_part}; return {{ lockSet, unlockSet }}; }})();\n"
-                  f"const viewer = (() => {{ {viewer_part}; return {{ unlockSet }}; }})();\n"
+                  f"const viewer = await import({json.dumps(viewer)});\n"
                   f"const code = {json.dumps(code)};\n" + r"""
 const b64 = bytes => Buffer.from(bytes).toString("base64url");
 const key = b64(crypto.getRandomValues(new Uint8Array(16))), other = b64(crypto.getRandomValues(new Uint8Array(16)));
@@ -235,7 +234,7 @@ const key = b64(crypto.getRandomValues(new Uint8Array(16))), other = b64(crypto.
     wrongKey: await fails(() => viewer.unlockSet(a, other)), changed: await fails(() => viewer.unlockSet(b64(bytes), key)),
   }));
 })();""")
-        got = json.loads(subprocess.run([NODE, "-e", script], capture_output=True, text=True, check=True, timeout=60).stdout)
+        got = json.loads(subprocess.run([NODE, "--input-type=module", "-e", script], capture_output=True, text=True, check=True, timeout=60).stdout)
         self.assertEqual(got, {"viewer": True, "hoard": True, "differ": True, "size": 28, "plain": False,
                                "wrongKey": True, "changed": True})
 

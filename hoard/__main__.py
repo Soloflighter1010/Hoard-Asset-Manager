@@ -24,6 +24,10 @@ from . import relocate  # noqa: E402
 
 relocate.finish_pending()   # (issue #385: a move of Hoard's own folder asked for last time, before anything opens it)
 
+from . import bytecode  # noqa: E402
+
+bytecode.refresh_later()   # (the next start, from compiled copies checked by their files' hashes)
+
 from .cli import main  # noqa: E402
 
 main()

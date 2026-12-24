@@ -723,10 +723,10 @@ class TheViewerAsks(IsolatedTestCase):
         self.assertIn("## The set viewer's age question", policy)
         for said in ("`hoard_age`", "`adult` or `minor`", "one year", "Hoard never asks for ID"):
             self.assertIn(said, policy)
-        page = (root / "site" / "set.html").read_text("utf-8")
+        page = (root / "site-ui" / "SetPage.svelte").read_text("utf-8")   # (the question, as the set page draws it)
         self.assertIn("PRIVACY.md#the-set-viewers-age-question", page)
         self.assertIn("Hoard never asks for ID", page)
-        js = (root / "site" / "set.js").read_text("utf-8")
+        js = (root / "site-ui" / "set-core.js").read_text("utf-8")
         self.assertIn("hoard_age", js)
         self.assertNotIn("fetch(", js.split("An Adult set asks", 1)[1].split("function forAge", 1)[0], "the answer goes nowhere")
 

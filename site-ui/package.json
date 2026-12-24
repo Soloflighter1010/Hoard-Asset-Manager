@@ -1,0 +1,5 @@
+{
+  "private": true,
+  "type": "module",
+  "description": "The website's Svelte parts: built into site/ by scripts/build_site_ui.mjs"
+}

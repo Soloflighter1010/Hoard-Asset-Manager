@@ -27,7 +27,8 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ["site/**", "Website/**", "source.json", "CHANGELOG.md", "scripts/build_site_changelog.py",
+    paths: ["site/**", "site-ui/**", "scripts/build_site_ui.mjs",   # (the site, and its Svelte parts' sources: checked in Check)
+            "Website/**", "source.json", "CHANGELOG.md", "scripts/build_site_changelog.py",
             "hoard/changelog.py", "hoard/versions.py",   # (the changelog page's renderer and its beta rule)
             "wiki/**", "scripts/build_site_docs.py", "scripts/site_chrome.py",   # (the docs, and every page's bar)
             "scripts/build_press_kit.py",   # (the press kit's download)
@@ -78,6 +79,17 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      # The website's pages' scripts are built from their Svelte parts (site-ui/) and checked in, so Pages serves site/
+      # as it is; a deploy stops here, before anything is published, if one is out of date with its sources.
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: "22"
+          cache: npm
+      - name: The website's Svelte scripts match their sources
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          node scripts/build_site_ui.mjs --check
 
       - name: VRChat's listing builder, at a pinned commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

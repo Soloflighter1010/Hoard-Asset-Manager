@@ -25,7 +25,7 @@ def _sets_view(self) -> dict:
     from .. import adult
     mine = app.TagStore().load()["items"]
     out, left_out = [], False
-    kept = app.sets.SetStore().load()
+    kept = app.sets.SetStore().view()   # (looked in, not changed)
     targets = kept.get("targets") or {}   # (the target prices you set on wishlists' products: issue #457)
     for s in kept["sets"]:
         known, rows = s.get("products") or {}, []
@@ -346,7 +346,7 @@ def get_setpic(self, path, body, query):
     srv = self.server
     u = app.urlparse(self.path)
     sid, _, n = path[len("/setpic/"):].partition("/")
-    s = next((x for x in app.sets.SetStore().load()["sets"] if x["id"] == sid), None)
+    s = next((x for x in app.sets.SetStore().view()["sets"] if x["id"] == sid), None)
     key = s["items"][int(n)] if s and n.isdigit() and int(n) < len(s["items"]) else None
     if key and app.parse_qs(u.query).get("p", [""])[0] != app.pic_for(key):
         key = None   # an address from before a product was taken out: that place is another product's now
@@ -366,7 +366,7 @@ def get_setphoto(self, path, body, query):
     srv = self.server
     u = app.urlparse(self.path)
     sid, _, n = path[len("/setphoto/"):].partition("/")
-    s = next((x for x in app.sets.SetStore().load()["sets"] if x["id"] == sid), None)
+    s = next((x for x in app.sets.SetStore().view()["sets"] if x["id"] == sid), None)
     photos = (s or {}).get("photos") or []
     url = app.sets.photo_url(photos[int(n)]) if n.isdigit() and int(n) < len(photos) else None
     if url and app.parse_qs(u.query).get("p", [""])[0] != app.pic_for(url):
@@ -383,7 +383,7 @@ def get_setcover(self, path, body, query):
     srv = self.server
     u = app.urlparse(self.path)
     sid, _, name = path[len("/setcover/"):].partition("/")
-    s = next((x for x in app.sets.SetStore().load()["sets"] if x["id"] == sid), None)
+    s = next((x for x in app.sets.SetStore().view()["sets"] if x["id"] == sid), None)
     f = app.sets.picture_file(s) if s and s.get("picture") == name else app.sets.own_picture_file(s, name) if s else None
     try:
         data = f.read_bytes() if f else None
@@ -577,6 +577,59 @@ def post_api_sets_prices(self, path, body, query):
     return self._json({"started": True})
 
 
+def free_to_get(row: dict, adult_shown: bool) -> bool:
+    """Whether a wishlist's product is one Get the free ones takes (row: _sets_view's): on Booth, costing nothing (or
+    from nothing: a free variation beside paid ones, whose free files alone are on its page), not in your library and
+    with nothing of it downloaded already, not a placeholder or a bookmark, not one you removed or hid, and for adults
+    only while those are shown (Features). shared.js's freeToGet says the same, for the page's buttons."""
+    price = row.get("price") if isinstance(row.get("price"), dict) else None
+    amount = price.get("amount") if price else None
+    return (row.get("store") == "booth" and not row.get("owned") and row.get("download") is None
+            and not row.get("placeholder") and not row.get("bookmark") and row.get("mark") not in ("removed", "hidden")
+            and isinstance(amount, (int, float)) and not isinstance(amount, bool) and amount == 0
+            and (adult_shown or not row.get("adult")))
+
+
+def post_api_wishlists_free(self, path, body, query):
+    """POST /api/wishlists/free {id, keys}: Get the free ones. A wishlist's free products on Booth (free_to_get; keys:
+    some of them, else every one), each one's free files downloaded from its own page in Hoard's browser for Booth,
+    which is what puts a free item in your Booth library; then Booth is read again (jobs.py's "free"). Only Booth's own
+    item pages, at most FREE_MOST at once. {"ok", "started": "started"/"queued", "count"} or {"error"}."""
+    import re
+    from .. import wishlists
+    from ..config import feature_on
+    from ..jobs import FREE_MOST
+    sid = body.get("id")
+    view = next((v for v in self._sets_view()["sets"] if v.get("id") == sid), None) if isinstance(sid, str) else None
+    if view is None or view.get("kind") != "wishlist":
+        return self._json({"error": "That wishlist isn't here any more."}, 404)
+    asked = body.get("keys")
+    asked = {k for k in asked[:FREE_MOST * 5] if isinstance(k, str)} if isinstance(asked, list) else None
+    shown = feature_on(self.server.cfg, "adult")
+    kept = next((x for x in app.sets.SetStore().load()["sets"] if x["id"] == sid), {}).get("products") or {}
+    products = []
+    for row in view["items"]:
+        if (asked is not None and row["key"] not in asked) or not free_to_get(row, shown):
+            continue
+        try:
+            store, page = wishlists.product_page_link(row.get("url") or "")
+        except wishlists.LinkError:
+            continue
+        m = re.fullmatch(r"(?:/[a-z]{2}(?:-[a-z]{2,4})?)?/items/(\d{1,12})/?", wishlists.urlparse(page).path)
+        if store != "booth" or not m:   # (a Booth item's own page, nothing else: booth.pm or a shop's on it)
+            continue
+        thumb = (kept.get(row["key"]) or {}).get("thumbnail")
+        products.append({"id": m.group(1), "name": str(row.get("name") or "")[:300], "creator": str(row.get("creator") or "")[:200],
+                         "url": page, "thumbnail": thumb if isinstance(thumb, str) else ""})
+    if not products:
+        return self._json({"error": "Nothing on this wishlist is free to get from Booth now: each free one is in "
+                                    "your library or downloaded already."}, 400)
+    started = self.server.jobs.start("free", ["booth"], local={"set": sid, "products": products[:FREE_MOST]})
+    if not started:
+        return self._json({"error": "That's already waiting its turn in Tasks (or the queue is full)."}, 409)
+    return self._json({"ok": True, "started": started, "count": min(len(products), FREE_MOST)})
+
+
 METHODS = {'_sets_view': _sets_view, '_add_links': _add_links, '_browser_reads': _browser_reads, '_read_in_browser': _read_in_browser, '_set_code': _set_code, '_short_view': _short_view, '_share_set': _share_set, '_share_parts': _share_parts, '_split_set': _split_set, '_shorten_set': _shorten_set, '_unshorten_set': _unshorten_set}
 
 ROUTES = [
@@ -587,6 +640,7 @@ ROUTES = [
     Route('GET', '/setcover/*', get_setcover, changes=False, auth='key', image_key=True, max_body=1048576, request=(), response='application/octet-stream'),
     Route('POST', '/api/sets', post_api_sets, changes=True, auth='key', image_key=False, max_body=16777216, request=(('target', 'string'), ('dependencies', 'array'), ('file', 'object'), ('action', 'string'), ('amount', 'number'), ('code', 'string'), ('data', 'string'), ('id', 'string'), ('items', 'array'), ('key', 'string'), ('later', 'boolean'), ('links', 'array'), ('marks', 'array'), ('photo', 'string'), ('photos', 'array'), ('short', 'string')), response='object'),
     Route('POST', '/api/sets/prices', post_api_sets_prices, changes=True, auth='key', image_key=False, max_body=1048576, request=(('id', 'string'),), response='object'),
+    Route('POST', '/api/wishlists/free', post_api_wishlists_free, changes=True, auth='key', image_key=False, max_body=1048576, request=(('id', 'string'), ('keys', 'array')), response='object'),
     Route('POST', '/api/wishlists/read', post_api_wishlists_read, changes=True, auth='key', image_key=False, max_body=1048576, request=(('stores', 'array'), ('list', 'string')), response='object'),
     Route('POST', '/api/wishlists/import', post_api_wishlists_import, changes=True, auth='key', image_key=False, max_body=83886080, request=(('files', 'array'),), response='object'),
 ]

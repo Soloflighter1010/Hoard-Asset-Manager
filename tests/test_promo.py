@@ -147,6 +147,43 @@ class Films(IsolatedTestCase):
         self.assertEqual(parts["svg"], heap.boxes_svg(heap.FULL))
 
 
+@unittest.skipUnless(BROWSER, "needs Playwright's Chromium (python -m playwright install chromium)")
+class Opening(IsolatedTestCase):
+    def test_every_box_stays_on_the_frame_and_off_the_others(self):
+        # The films' opening, in each language and shape, checked as promo/build.py checks every frame of a video
+        # (film.html's checkFrame), so a Media run doesn't make every video only to throw them all away: each chip
+        # and box on the frame, none over another, and a box waiting its turn never over one that has landed. (The
+        # Heap's boxes grew when Jinxxy's went, and the gold one waited half off the frame.) As the chips turn into
+        # boxes, every frame of it (a thirtieth of a second), as that's quicker than a video's checks see.
+        from playwright.sync_api import sync_playwright
+        build = load("promo_build", PROMO / "build.py")
+        openings = {json.dumps(s, sort_keys=True): s for film in FILMS.values() for s in film["scenes"] if s["type"] == "intro"}
+        self.assertEqual(len(openings), 1)   # (the long promo opens as the short one does)
+        film = {**FILMS["promo-short"], "scenes": list(openings.values())}
+        problems = []
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch(args=["--disable-lcd-text", "--font-render-hinting=none"])
+            for lang in ("en", "ja", "ko"):
+                for shape, (w, h) in build.SIZES.items():
+                    page = browser.new_page(viewport={"width": w, "height": h})
+                    page.on("pageerror", lambda e: problems.append(f"page error: {e}"))
+                    page.goto((PROMO / "video" / "film.html").as_uri())
+                    page.evaluate(build.FONTS)
+                    length = page.evaluate("cfg => window.setup(cfg)", build.setup_for(film, lang, shape, REPO))["duration"]
+                    seen = set()
+                    turn = 8 * 60 / FILMS["promo-short"]["bpm"]   # (film.html's tTurn: bar 2)
+                    times = sorted({i / 4 for i in range(int(length * 4))}   # every quarter of a second, as a video is
+                                   | {turn - .1 + i / 30 for i in range(45)})   # checked; and each frame of the turn
+                    for t in times:
+                        page.evaluate("t => window.seek(t)", t)
+                        seen |= {it for it in page.evaluate("() => SC[0].items.map(it => it.now + ' ' + it.shape)")}
+                        problems += [f"{lang} {shape} {t:.2f}s: {p}" for p in page.evaluate("window.checkFrame()")]
+                    self.assertTrue({"waiting chip", "waiting turning", "waiting box", "landed box"} <= seen, seen)   # (all checked)
+                    page.close()
+            browser.close()
+        self.assertEqual(problems, [])
+
+
 class Thumbnails(IsolatedTestCase):
     def test_every_video_has_one(self):
         looks = set(re.findall(r"^LOOK\.(\w+) =", STILL, re.M))

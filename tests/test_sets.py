@@ -30,6 +30,34 @@ class Store(IsolatedTestCase):
         self.store.change({"action": "delete", "id": made})
         self.assertEqual(self.store.load()["sets"], [])
 
+    def test_read_and_checked_once_until_it_changes(self):
+        """sets.json is checked once and kept until it changes: a wishlist's pictures each looked it up, and checking
+        every set's products each time made a long wishlist's pictures take seconds."""
+        made = self.store.change({"action": "create", "name": "Rusk", "items": [RUSK]})["made"]
+        with mock.patch.object(sets.SetStore, "sanitize", wraps=sets.SetStore.sanitize) as checked:
+            first = self.store.view()
+            self.assertIs(self.store.view(), first, "read again though nothing changed")
+            self.assertIs(sets.SetStore(self.store.path).view(), first, "another SetStore of the same file reads it too")
+            self.assertEqual(checked.call_count, 1)
+            mine = self.store.load()   # (a copy, yours to change: the one kept isn't)
+            mine["sets"][0]["items"].append(HOODIE)
+            self.assertEqual(self.store.view()["sets"][0]["items"], [RUSK])
+            self.store.change({"action": "add", "id": made, "items": [HOODIE]})
+            self.assertEqual(self.store.view()["sets"][0]["items"], [RUSK, HOODIE], "a change is seen at once")
+            raw = json.loads(self.store.path.read_text("utf-8"))   # changed outside Hoard: read again
+            raw["sets"][0]["name"] = "Rusk, edited"
+            self.store.path.write_text(json.dumps(raw), "utf-8")
+            self.assertEqual(self.store.view()["sets"][0]["name"], "Rusk, edited")
+
+    def test_kept_in_the_database_read_once_until_it_changes(self):
+        store = sets.SetStore()   # (Hoard's own sets.json: kept in SQLite, its revision says when it changed)
+        self.assertTrue(storage.managed(store.path))
+        made = store.change({"action": "create", "name": "Rusk", "items": [RUSK]})["made"]
+        first = store.view()
+        self.assertIs(store.view(), first)
+        store.change({"action": "rename", "id": made, "name": "Rusk winter"})
+        self.assertEqual(store.view()["sets"][0]["name"], "Rusk winter")
+
     def test_json_round_trip_and_hidden_products(self):
         local = tag_key("Local", "My asset")
         for kind in (None, "wishlist"):
@@ -380,19 +408,24 @@ class Sharing(IsolatedTestCase):
         self.assertEqual(store.load()["sets"][0]["photos"], ["https://i.gyazo.com/a.png"])
 
     def test_the_viewer_checks_as_hoard_does(self):
-        """The viewer (site/set.js) and its page's Content-Security-Policy allow the same hosts Hoard does (but a store's
-        Hoard no longer reaches: Hoard keeps the pictures it saved of one, and shares none, stores/policy.py)."""
+        """The viewer (site-ui/set-core.js, built into site/set.js) and its page's Content-Security-Policy allow the same
+        hosts Hoard does (but a store's Hoard no longer reaches: Hoard keeps the pictures it saved of one, and shares
+        none, stores/policy.py)."""
         import re
         from hoard.stores import policy
         shown = {h for s, hs in sets.STORE_IMAGE_HOSTS.items() if policy.online(s) for h in hs}
         site = Path(__file__).resolve().parent.parent / "site"
-        js = (site / "set.js").read_text("utf-8")
+        js = (site.parent / "site-ui" / "set-core.js").read_text("utf-8")
         def js_list(name):
             return set(re.findall(r'"([a-z0-9.-]+\.[a-z]+)"', re.search(name + r" = (.*?);", js, re.S).group(1)))
         self.assertEqual(js_list("PHOTO_HOSTS"), set(sets.PHOTO_HOSTS))
         self.assertEqual(js_list("STORE_IMAGE_HOSTS"), shown)
         self.assertIn('"H1."', js)
-        self.assertNotIn("innerHTML", js, "nothing from a code becomes page markup")
+        for part in [site.parent / "site-ui" / "set-core.js", *(site.parent / "site-ui").glob("Set*.svelte"),
+                     site.parent / "site-ui" / "Picture.svelte"]:   # (each value drawn as text: no {@html} anywhere)
+            source = part.read_text("utf-8")
+            self.assertNotIn("innerHTML", source, "nothing from a code becomes page markup")
+            self.assertNotIn("{@html", source, "nothing from a code becomes page markup")
         html = (site / "set.html").read_text("utf-8")
         csp = re.search(r'http-equiv="Content-Security-Policy" content="([^"]+)"', html).group(1)
         img = re.search(r"img-src ([^;]+)", csp).group(1).split()
@@ -438,19 +471,18 @@ class PublicPagesOnly(IsolatedTestCase):
         self.assertEqual(sets.public_page("booth", None, "https://booth.pm/ja/items/111"), "https://booth.pm/ja/items/111")
 
     def test_the_viewer_agrees(self):
-        """site/set.js checks a link as product_link does, so a link shared from 4.2.0 doesn't show one of the
-        sharer's own pages."""
+        """The viewer (site-ui/set-core.js) checks a link as product_link does, so a link shared from 4.2.0 doesn't show
+        one of the sharer's own pages."""
         import re
         import shutil
         import subprocess
         node = shutil.which("node")
         if not node:
             self.skipTest("needs Node.js")
-        js = (Path(__file__).resolve().parent.parent / "site" / "set.js").read_text("utf-8")
-        fn = re.search(r"  const NOT_A_SHOP.*?\n  }\n", js, re.S).group(0)
-        script = fn + "\nconst cases = " + json.dumps([[s, u] for s, u, _ in LINKS]) + \
+        core = (Path(__file__).resolve().parent.parent / "site-ui" / "set-core.js").as_uri()
+        script = f"const {{ storePage }} = await import({json.dumps(core)});\nconst cases = " + json.dumps([[s, u] for s, u, _ in LINKS]) + \
             ";\nprocess.stdout.write(JSON.stringify(cases.map(([s, u]) => storePage(s, u) || null)));"
-        got = json.loads(subprocess.run([node, "-e", script], capture_output=True, text=True, check=True).stdout)
+        got = json.loads(subprocess.run([node, "--input-type=module", "-e", script], capture_output=True, text=True, check=True).stdout)
         self.assertEqual(got, [want for _, _, want in LINKS])
 
     def test_a_set_never_shares_your_own_pages(self):
@@ -616,7 +648,8 @@ class Page(IsolatedTestCase):
             page.get_by_text("Created the set Rusk, winter with 2 products in it.").wait_for()
             page.click("#bulkActs [data-group='Sets']")
             self.assertEqual(page.locator(".selmenu [role=menuitem]").all_inner_texts(),
-                             ["New set from these...", "Add to Rusk, winter"])
+                             ["New set from these...", "Add to another set...", "Rusk, winter"])
+            self.assertEqual(page.locator(".selmenu [role=menuitem].minor").get_attribute("aria-label"), "Add to Rusk, winter")
             page.keyboard.press("Escape")
             page.click("#bulkDone")
             page.click('#storeSeg [data-store="Sets"]')
@@ -670,6 +703,201 @@ class Page(IsolatedTestCase):
 
 
 @unittest.skipUnless(BROWSER, "needs Playwright's Chromium (python -m playwright install chromium)")
+class OpeningSplash(IsolatedTestCase):
+    """Sets and Wishlists' splash (ui/SetsSplash.svelte, 6.0 beta 4's notes): over the sets area while the sets are
+    read and their pictures in view come in, so the tiles show whole; with how many are in; never longer than its
+    limit, whatever doesn't come; the tabs above it still work; and none at all when the pictures are there already."""
+
+    PNG = bytes.fromhex("89504e470d0a1a0a0000000d4948445200000001000000010806000000"
+                        "1f15c4890000000d49444154789c63f8cfc0f01f0005000201a5f0a4f40000000049454e44ae426082")
+
+    def setUp(self):
+        from hoard import config, library, server
+        tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(__import__("shutil").rmtree, tmp, True)
+        env = mock.patch.dict(os.environ, {"HOARD_DATA_DIR": str(tmp / "data")})
+        env.start()
+        self.addCleanup(env.stop)
+        (tmp / "dl").mkdir()
+        self.srv = server.AppServer(("127.0.0.1", 0), {**config.load_config(), "root": str(tmp / "dl"), "setup_done": True,
+                                                      "ui": {"toured": True}}, lan=False)
+        with self.srv.lib.lock:   # (in memory only)
+            self.srv.lib.data["items"] = [library.item("booth", str(n), name=f"Thing {n}", creator="Kitsu",
+                                                       url=f"https://booth.pm/ja/items/{n}") for n in range(1, 4)]
+        threading.Thread(target=self.srv.serve_forever, daemon=True).start()
+        self.addCleanup(self.srv.server_close)
+        self.addCleanup(self.srv.shutdown)
+        products = {f"booth:x{n}": {"store": "booth", "name": f"Wanted {n}", "creator": "Mochi", "url": f"https://booth.pm/ja/items/{100 + n}",
+                                    "thumbnail": f"https://booth.pximg.net/c/x/{n}.jpg"} for n in range(1, 9)}
+        code, _ = sets.share_code({"name": "Party night", "items": list(products), "products": products})
+        self.made = Tab.api(self, "/api/sets", {"action": "import", "code": code})["made"]
+        self.held = []   # (the pictures asked for, while they're held back)
+
+    def page(self, browser):
+        """The Library in a browser, each picture it asks for held back until release() (self.held: those waiting)."""
+        page = browser.new_page(viewport={"width": 1400, "height": 900})
+        self.errors = []
+        page.on("pageerror", lambda e: self.errors.append(str(e)))
+        page.route(lambda url: "pximg" in url or "/setpic" in url or "/api/set-picture" in url or url.endswith((".jpg", ".png")),
+                   lambda route: self.held.append(route))
+        return page
+
+    def release(self, page):
+        """Give the page every picture it has asked for, and any it asks for from now on."""
+        for route in self.held:
+            route.fulfill(status=200, content_type="image/png", body=self.PNG)
+        self.held.clear()
+        page.unroute_all(behavior="wait")   # (any asked for meanwhile: held, then given too)
+        for route in self.held:
+            route.fulfill(status=200, content_type="image/png", body=self.PNG)
+        self.held.clear()
+
+    def test_it_waits_for_the_pictures_in_view(self):
+        from playwright.sync_api import sync_playwright
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch()
+            page = self.page(browser)
+            page.goto(self.srv.entry_url())
+            page.locator(".slot").first.wait_for()
+            page.locator('#storeSeg [data-store="Sets"]').click()
+            splash = page.locator("#setSplash .sets-splash")
+            splash.wait_for(state="visible", timeout=5000)
+            self.assertIn("Opening your sets and wishlists", splash.inner_text())
+            count = page.locator("#setSplash .splash-count .n")
+            count.wait_for(state="visible")
+            self.assertRegex(count.inner_text(), r"^Pictures: 0 of [1-9]\d*$", "waiting for the pictures in view")
+            page.wait_for_timeout(800)
+            self.assertTrue(splash.is_visible(), "still up while they're held back")
+            # meanwhile each tile shows its letters under its picture, with a throbber (ui/SetArt.svelte)
+            self.assertGreater(page.locator("#setView .art > .ph.under").count(), 0)
+            self.assertGreater(page.locator("#setView .art > .pic-throbber").count(), 0)
+            self.assertGreater(page.locator("#setView .art img.coming").count(), 0)
+            self.release(page)
+            splash.wait_for(state="detached", timeout=5000)
+            self.assertTrue(page.evaluate("[...document.querySelectorAll('#setView img')].every(i => i.complete)"),
+                            "its pictures are in once it's gone")
+            self.assertEqual(page.locator("#setView .pic-throbber, #setView img.coming").count(), 0, "no throbber once they're in")
+            # a set opened: its own splash, by its name, until its pictures are in
+            page.route(lambda url: "pximg" in url or "/setpic" in url or url.endswith((".jpg", ".png")), lambda route: self.held.append(route))
+            page.locator("[data-setopen]", has_text="Party night").click()
+            splash.wait_for(state="visible", timeout=5000)
+            self.assertIn("Opening Party night", splash.inner_text())
+            self.release(page)
+            splash.wait_for(state="detached", timeout=5000)
+            shown = page.evaluate("[...document.querySelectorAll('#setView img, #grid img, #setMore img')]"
+                                  ".filter(i => i.getBoundingClientRect().top < innerHeight).map(i => i.complete)")
+            self.assertTrue(shown and all(shown), shown)
+            # back to every set: the pictures are in already, so it goes before it shows
+            page.locator("[data-setx=back]").first.click()
+            page.locator("[data-setopen]").first.wait_for()
+            page.wait_for_timeout(600)
+            self.assertEqual(page.locator("#setSplash .sets-splash").count(), 0)
+            browser.close()
+        self.assertEqual(self.errors, [])
+
+    def test_never_longer_than_its_limit_and_the_tabs_still_work(self):
+        from playwright.sync_api import sync_playwright
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch()
+            page = self.page(browser)   # (the pictures never come)
+            page.goto(self.srv.entry_url().replace("/#", f"/#store=Sets&set={self.made}&"))
+            splash = page.locator("#setSplash .sets-splash")
+            splash.wait_for(state="visible", timeout=5000)
+            started = time.monotonic()
+            splash.wait_for(state="detached", timeout=12000)
+            self.assertLess(time.monotonic() - started, 8, "it goes after its limit, whatever hasn't come")
+            self.assertTrue(page.locator("[data-setx=back]").first.is_visible(), "the set, as it is")
+            # up again, then another tab chosen while it's up: it goes, and that tab opens
+            page.locator("[data-setx=back]").first.click()
+            splash.wait_for(state="visible", timeout=5000)
+            page.locator('#storeSeg [data-store=""]').first.click()
+            splash.wait_for(state="detached", timeout=3000)
+            self.assertTrue(page.locator("#setView").is_hidden())
+            for route in self.held:   # (let go before the browser closes)
+                route.abort()
+            self.held.clear()
+            browser.close()
+        self.assertEqual(self.errors, [])
+
+    def test_not_put_up_again_when_the_page_is_drawn_again(self):
+        """Once it has gone, the set you're in is drawn again often (a filter, a sort, the library read again): no
+        splash comes back over it, even with a picture in view still coming."""
+        from playwright.sync_api import sync_playwright
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch()
+            page = self.page(browser)
+            page.goto(self.srv.entry_url())
+            page.locator(".slot").first.wait_for()
+            page.locator('#storeSeg [data-store="Sets"]').click()
+            splash = page.locator("#setSplash .sets-splash")
+            splash.wait_for(state="visible", timeout=5000)
+            self.release(page)
+            splash.wait_for(state="detached", timeout=5000)
+            page.evaluate("""() => { window.putUp = 0; new MutationObserver(m => m.forEach(r => r.addedNodes.forEach(n => {
+                if (n.classList && n.classList.contains('sets-splash')) window.putUp++; })))
+                .observe(document.querySelector('#setSplash'), { childList: true }); }""")
+            page.evaluate("""() => { const img = new Image(); img.src = 'https://booth.pximg.net/c/x/coming.jpg';
+                img.style.cssText = 'width:20px;height:20px'; document.querySelector('#setView').prepend(img); }""")
+            for _ in range(3):
+                page.evaluate("render()")
+                page.wait_for_timeout(150)
+            page.wait_for_timeout(500)
+            self.assertEqual(page.evaluate("window.putUp"), 0)
+            for route in self.held:
+                route.abort()
+            self.held.clear()
+            browser.close()
+        self.assertEqual(self.errors, [])
+
+    def test_never_longer_than_its_limit_when_the_sets_cant_be_read(self):
+        """A set opened while Hoard can't read the sets: the splash goes after its limit all the same."""
+        from playwright.sync_api import sync_playwright
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch()
+            page = self.page(browser)
+            page.route("**/api/sets", lambda route: route.fulfill(status=500, body="")
+                       if route.request.method == "GET" else route.fallback())
+            page.goto(self.srv.entry_url().replace("/#", f"/#store=Sets&set={self.made}&"))
+            splash = page.locator("#setSplash .sets-splash")
+            splash.wait_for(state="visible", timeout=5000)
+            splash.wait_for(state="detached", timeout=14000)
+            for route in self.held:
+                route.abort()
+            self.held.clear()
+            browser.close()
+        self.assertEqual(self.errors, [])
+
+    def test_with_reduce_motion_it_shows_only_when_it_takes_a_moment(self):
+        """Hoard's own Reduce motion turns off the .splash style's delay with its fade: Sets opened again, the sets
+        read and their pictures there at once, the splash still never shows."""
+        from playwright.sync_api import sync_playwright
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch()
+            page = browser.new_page(viewport={"width": 1400, "height": 900})
+            self.errors = []
+            page.on("pageerror", lambda e: self.errors.append(str(e)))
+            page.route(lambda url: "pximg" in url or "/setpic" in url or "/api/set-picture" in url or url.endswith((".jpg", ".png")),
+                       lambda route: route.fulfill(status=200, content_type="image/png", body=self.PNG))
+            page.goto(self.srv.entry_url())
+            page.locator(".slot").first.wait_for()
+            page.locator('#storeSeg [data-store="Sets"]').click()   # (once, so the sets are read and their pictures in)
+            page.locator("[data-setopen]").first.wait_for()
+            page.locator("#setSplash .sets-splash").wait_for(state="detached", timeout=8000)
+            page.locator('#storeSeg [data-store=""]').first.click()
+            page.locator("#setView").wait_for(state="hidden")
+            page.evaluate("document.body.classList.add('less-motion')")
+            page.evaluate("""() => { window.splashSeen = 0; const look = () => { const s = document.querySelector('#setSplash .sets-splash');
+                if (s && getComputedStyle(s).visibility === 'visible' && +getComputedStyle(s).opacity > 0) window.splashSeen++;
+                requestAnimationFrame(look); }; requestAnimationFrame(look); }""")
+            page.locator('#storeSeg [data-store="Sets"]').click()
+            page.locator("[data-setopen]").first.wait_for()
+            page.wait_for_timeout(1200)
+            self.assertEqual(page.locator("#setSplash .sets-splash").count(), 0)
+            self.assertEqual(page.evaluate("window.splashSeen"), 0, "the splash flashed up with the pictures already there")
+            browser.close()
+        self.assertEqual(self.errors, [])
+
+
 class Tab(IsolatedTestCase):
     """The Sets tab: sets of any products, downloaded or not, yours or not yet; shared, and added from a share."""
 
@@ -1464,17 +1692,57 @@ class Tab(IsolatedTestCase):
             page.locator("#setView").wait_for()
             self.assertEqual(page.locator("#setName").inner_text(), "Rusk, winter")
             self.assertEqual(page.locator(".sv-text b").all_inner_texts(), ["Rusk", "<b>x</b>"], "names as text")
-            self.assertEqual(page.locator(".sv-item .ph b").all_inner_texts(), ["BX"], "no picture: its initials, as Hoard's tiles")
+            self.assertEqual(page.locator(".sv-item .ph:not(.under) b").all_inner_texts(), ["BX"], "no picture: its initials, as Hoard's tiles")
+            self.assertEqual(page.locator(".sv-item .ph.under b").all_inner_texts(), ["R"], "a picture: its initial under it while it loads")
             self.assertEqual(page.locator(".sv-item .notch.booth").count(), 2, "and each its store's spine")
             self.assertEqual(page.locator(".sv-item a").get_attribute("href"), "https://booth.pm/ja/items/1")
             self.assertIn("Snowy worlds", page.locator("#setNote").inner_text())
             page.wait_for_function("() => [...document.querySelectorAll('.sv-item img, #setPhotos img')].every(i => i.complete && i.naturalWidth)")
+            page.wait_for_function("() => !document.querySelector('img.coming')", timeout=5000)   # (each shown once it's whole)
             pictures = sorted(u for u in asked if not u.startswith("https://hoard.furryup.link/"))
             self.assertEqual(pictures, sorted([BOOTH_PIC, "https://i.imgur.com/a.png"]), "only the store's and the photo site's")
             self.assertFalse(any("#" in u or "H1." in u for u in asked), "the set never leaves the page")
             page.goto("https://hoard.furryup.link/set.html#H1.broken")   # (a new code: the viewer reads it again)
             page.locator("#setProblem").wait_for()
             self.assertIn("damaged", page.locator("#setProblemWhy").inner_text())
+            browser.close()
+
+    def test_the_viewer_shows_no_picture_half_loaded(self):
+        """A slow connection: each picture on a shared set or wishlist stays hidden until it has loaded whole, with its
+        tile's letters and a throbber showing meanwhile (site-ui/Picture.svelte), so nobody sees half of one."""
+        from playwright.sync_api import sync_playwright
+        site = Path(__file__).resolve().parent.parent / "site"
+        png = bytes.fromhex("89504e470d0a1a0a0000000d4948445200000001000000010806000000"
+                            "1f15c4890000000d49444154789c6360000002000154a24f5d0000000049454e44ae426082")
+        code = sets.share_code({"name": "Slow", "photos": ["https://i.imgur.com/a.png"], "items": [RUSK], "products": {
+            RUSK: {"store": "booth", "name": "Rusk", "creator": "Kitsu", "url": "https://booth.pm/ja/items/1", "thumbnail": BOOTH_PIC}}})[0]
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch()
+            page = browser.new_page()
+            held = []
+
+            def serve(route):
+                """The site's own files at once; every picture held back (held) until let go."""
+                url = route.request.url
+                if url.startswith("https://hoard.furryup.link/"):
+                    name = url.split("hoard.furryup.link/", 1)[1].split("#")[0].split("?")[0]
+                    kind = {"html": "text/html", "js": "text/javascript", "css": "text/css"}.get(name.rsplit(".", 1)[-1], "application/octet-stream")
+                    return route.fulfill(path=str(site / name), content_type=kind) if (site / name).is_file() else route.fulfill(status=404)
+                held.append(route)
+            page.route("**/*", serve)
+            page.goto(sets.share_link(code))
+            page.locator("#setView").wait_for()
+            page.wait_for_function("() => document.querySelectorAll('img.coming').length === 2")
+            tile = page.locator(".sv-item .art")
+            self.assertEqual(tile.locator(".ph.under b").inner_text(), "R")
+            self.assertEqual(page.evaluate("getComputedStyle(document.querySelector('.sv-item img')).opacity"), "0")
+            self.assertEqual(page.evaluate("getComputedStyle(document.querySelector('.sv-item .art'), '::after').content"), '""',
+                             "the throbber, while it comes")
+            for route in held:
+                route.fulfill(body=png, content_type="image/png")
+            page.wait_for_function("() => !document.querySelector('img.coming')", timeout=5000)
+            self.assertEqual(page.evaluate("getComputedStyle(document.querySelector('.sv-item .art'), '::after').content"), "none",
+                             "no throbber once it's in")
             browser.close()
 
     def test_making_a_set_on_the_website(self):

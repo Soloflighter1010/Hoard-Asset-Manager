@@ -635,6 +635,22 @@ h2.count { font-size: clamp(1.5rem, 2.6vw, 2rem); letter-spacing: .005em; }
   background: var(--ledge); border: 1px solid var(--seam); border-radius: var(--radius); }
 .sv-item .art { display: block; border-radius: 10px; }   /* (its picture, or its initials, and its store's spine) */
 .sv-item .art > .pic { width: 100%; height: 100%; object-fit: cover; display: block; }
+/* a picture still coming (site/set.js: picture): hidden until it has loaded whole, so a slow connection never shows half
+   of one; a tile's letters show under it meanwhile, with a small throbber, and it fades in over them */
+img.coming { opacity: 0; }
+.sv-item .art > .ph.under { position: absolute; inset: 0; }
+.sv-item .art > .pic { position: relative; transition: opacity .25s ease; }
+.sv-photos li > a { position: relative; display: block; }
+.sv-photos img.photo.coming { min-height: 160px; }
+:is(.sv-item .art, .sv-photo-pic, .sv-photos li > a):has(> img.coming)::after { content: ""; position: absolute; right: 10px;
+  bottom: 13px; z-index: 2;   /* (bottom right: clear of the 18+ mark and the store's notch) */ width: 14px; height: 14px; border-radius: 50%; border: 2px solid rgb(255 255 255 / .3);
+  border-top-color: rgb(255 255 255 / .9); box-shadow: 0 0 0 3px rgb(0 0 0 / .22); animation: pic-spin .9s linear infinite;
+  pointer-events: none; }
+@keyframes pic-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  :is(.sv-item .art, .sv-photo-pic, .sv-photos li > a):has(> img.coming)::after { animation: none; }
+  .sv-item .art > .pic { transition: none; }
+}
 .sv-item .button { text-align: center; }
 .sv-text { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1; }
 .sv-text b { overflow-wrap: anywhere; }

@@ -781,6 +781,7 @@ const T = {
   slotKey: "key",
   id: a => a.key,
   art: a => thumb(a),   // its picture (through Hoard's own copy) or its initials
+  letters: a => placeholder(a),   // its initials alone, for when its picture doesn't load (Mix and match)
   // the same, as the page's node (products.js), for a tile drawn in Svelte (Projects' tiles: ui/ProjectTiles.svelte)
   picture: a => productPicture(a, a.thumbnail ? keyed("/thumb/" + encodeURIComponent(a.key)) : ""),
   byId: id => byKey.get(id),
@@ -1644,16 +1645,37 @@ $("#storesBtn").addEventListener("click", () => openStores());
 viewListen("library", $("#refreshAll"), "click", () => runJob("/api/refresh", usedStores().filter(s => !retired(s)), true));
 viewListen("library", $("#quickRefresh"), "click", () => runJob("/api/refresh", usedStores().filter(s => !retired(s)), true, { quick: true }));
 viewListen("library", $("#downloadAll"), "click", () => downloadNew(usedStores().filter(downloadable)));
+// How many products signing out takes out of your library list: those from that store (or every store: "all") that
+// Hoard reads. A store it no longer reads keeps its products, and so do Local and your own folders.
+const signOutTakes = store => DATA.items.filter(a => (store === "all" ? a.store in DATA.labels : a.store === store) && !retired(a.store)).length;
+// What signing out takes, said in the question before it: how many products leave the list, what stays, and (of one
+// store: signing out of every store is how you take all of it off this computer, so none) the backup kept first.
+function signOutWhat(n, backup) {
+  return !n ? "" : " " + tr(n === 1 ? "1 product leaves your library list. Your downloaded files stay on disk."
+                                    : "{0} products leave your library list. Your downloaded files stay on disk.", n.toLocaleString()) +
+                   (backup ? " " + tr("Hoard keeps a backup from just before (Settings, Backup).") : "");
+}
 viewListen("library", $("#signOutAll"), "click", async () => {
-  if (await ask("Sign out of every store? Hoard signs out on each store's side where it can, then deletes all its saved sign-ins. Your library list stays.", "Sign out of all", true)) runJob("/api/logout", ["all"]);
+  if (await ask(tr("Sign out of every store? Hoard signs out on each store's side where it can, then deletes all its saved sign-ins.") + signOutWhat(signOutTakes("all"), false),
+                "Sign out of all", true)) runJob("/api/logout", ["all"]);
 });
+// Sign out of one store, once you've said so: it takes that store's products out of your library list (your
+// downloaded files stay), so it asks first, with how many, and the server keeps a backup from just before. Sign in
+// again changes the browser a store is read with on its own: a tester signed out of Payhip to read it with another
+// browser, and its list of 540 went (6.0 beta 4).
+async function signOutOf(store) {
+  const name = label(store), browser = store !== "itch" && !retired(store);
+  if (await ask(tr("Sign out of {0}? Hoard signs out on {0}'s side where it can and deletes its saved sign-in.", name) + signOutWhat(signOutTakes(store), true) +
+                (browser ? "\n\n" + tr("To read {0} with another browser, choose Sign in again instead: you don't need to sign out, and your list stays.", name) : ""),
+                "Sign out", true)) runJob("/api/logout", [store]);
+}
 viewListen("library", $("#storeRows"), "click", e => {
   const l = e.target.closest("[data-login]"), r = e.target.closest("[data-refresh]"), i = e.target.closest("[data-import]");
   const o = e.target.closest("[data-logout]"), q = e.target.closest("[data-quick]");
   const d = e.target.closest("[data-download]"), b = e.target.closest("[data-bring-back]");
   if (b) bringBack(b.dataset.bringBack);
   else if (d) downloadNew([d.dataset.download]);
-  else if (o) runJob("/api/logout", [o.dataset.logout]);
+  else if (o) signOutOf(o.dataset.logout);
   else if (l && l.dataset.login === "itch") openItchKey();
   else if (l) runJob("/api/login", [l.dataset.login]);
   else if (r) runJob("/api/refresh", [r.dataset.refresh]);

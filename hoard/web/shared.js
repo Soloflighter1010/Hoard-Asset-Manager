@@ -1070,7 +1070,8 @@ function openSelMenu(groups, from, at) {
   const items = [];
   HoardUI.lists.show(el, "selmenu", groups.map(g => ({ head: groups.length > 1 && g.name ? tr(g.name) : "",   // (ui/SelMenu.svelte)
     items: g.items.map(it => { items.push(it); return { i: items.length - 1, danger: !!it.danger, raw: !!it.raw, label: it.raw ? it.label : tr(it.label),
-                                                        hint: it.hint ? tr(it.hint) : "" }; }) })), tr);
+                                                        hint: it.hint ? tr(it.hint) : "", main: it.main || "", minor: !!it.minor,
+                                                        sub: it.sub ? tr(it.sub) : "", name: it.name || "" }; }) })), tr);
   document.body.appendChild(el);
   selMenu = { el, from, since: performance.now(), free: items.every(it => it.free) };   // (free: about no selection)
   const r = from ? from.getBoundingClientRect() : { left: at.x, right: at.x, top: at.y, bottom: at.y };
@@ -5449,7 +5450,7 @@ async function mixAndMatch() {
   }
   const box = document.createElement("div");
   box.className = "mixbody";
-  const drawn = HoardUI.mix.show(box, { pools, art: a => T.art(a), tr,
+  const drawn = HoardUI.mix.show(box, { pools, art: a => T.art(a), letters: a => T.letters(a), tr,
     label: slot => tr(PRODUCT_TYPES[slot] || slot) });
   const res = await HoardUI.dialogs.open({ kind: "host", cls: "mixdlg", icon: "shuffle", title: tr("Mix and match"), content: box, tr,
     detail: tr("An outfit from what you own, picked at random. Keep the picks you like, and pick the rest again."),
@@ -5463,12 +5464,19 @@ async function takeOutOfSet(list) {   // from the set that's open
   const done = await changeSets({ action: "remove", id: s.id, items });
   if (done) toast(tr(list.length === 1 ? "Took it out of {0}." : "Took {1} products out of {0}.", s.name, list.length));
 }
-// the selection bar's and right-click's Sets menu, on both pages
-const SET_ACTIONS = () => ({ name: "Sets", items: !featureOn("sets") ? [] : [
-  ...(inSets() && setById(state.set) ? [{ label: tr("Take out of {0}", setById(state.set).name), raw: true, run: takeOutOfSet }] : []),
-  { label: "New set from these...", run: list => addToSet(list, "new") },
-  ...setsInMenu().map(s => ({ label: tr("Add to {0}", s.name), raw: true, run: list => addToSet(list, s.id) })),
-  ...((DATA.sets || []).length > SETS_IN_MENU ? [{ label: "Add to another set...", run: addToAnotherSet }] : [])] });
+// the selection bar's and right-click's Sets menu, on both pages: what's done most first, and easy to see (Take out of
+// the set that's open, New set from these, Add to another set, each with its picture), then the sets you added to last,
+// quieter, under their own heading (the one open isn't among them)
+function SET_ACTIONS() {
+  if (!featureOn("sets")) return { name: "Sets", items: [] };
+  const open = inSets() ? setById(state.set) : null, recent = setsInMenu().filter(s => !open || s.id !== open.id);
+  return { name: "Sets", items: [
+    ...(open ? [{ label: tr("Take out of {0}", open.name), raw: true, main: "minus", run: takeOutOfSet }] : []),
+    { label: "New set from these...", main: "plus", run: list => addToSet(list, "new") },
+    ...((DATA.sets || []).length ? [{ label: "Add to another set...", main: "find", run: addToAnotherSet }] : []),
+    ...recent.map((s, n) => ({ label: s.name, raw: true, minor: true, sub: n ? "" : "Add to a recent set",
+                               name: tr("Add to {0}", s.name), run: list => addToSet(list, s.id) }))] };
+}
 
 let SETS = null;   // the sets as /api/sets has them, each product as it is here (downloaded, yours, or where to buy it)
 let setExtraOpen = null, setExtraDrawnOpen = null, setViewShown = "", setMoreShown = "", setKeysFor = null, setKeys = new Set();
@@ -5504,13 +5512,19 @@ async function loadSets() {
 const phModel = (name, by) => ({ h: hue(by || name), t: initials(name) });
 // A tile's letters, as markup (Projects' report tiles, and a set's picture that isn't there any more).
 const setPlaceholder = (name, by) => { const p = phModel(name, by); return `<span class="ph" style="--h:${p.h}" translate="no"><b>${esc(p.t)}</b></span>`; };
-function setArtModel(s) {   // the picture you chose for it, else up to four of its products' pictures (ui/SetArt.svelte)
-  if (s.cover) return { src: keyed(s.cover) };
+function setArtModel(s) {   // the picture you chose for it, else up to four of its products' pictures (ui/SetArt.svelte),
+  const ph = phModel(s.name);  // with its letters, which show while they load (and are its picture without one)
+  if (s.cover) return { src: keyed(s.cover), ph };
   const pics = s.items.filter(i => i.pic).slice(0, 4);
-  return pics.length ? { pics: pics.map(i => keyed(i.pic)) } : { ph: phModel(s.name) };
+  return pics.length ? { pics: pics.map(i => keyed(i.pic)), ph } : { ph };
 }
 // Wishlists (issue #158): sets of the kind "wishlist", most read from a store's own list, each product with its price
 const isWish = s => s.kind === "wishlist";
+// Whether a wishlist's product is one Get the free ones takes: on Booth, costing nothing (or from nothing: a free
+// variation beside paid ones), not yours or downloaded already, not a placeholder, a bookmark, or one you removed or
+// hid (api/sets.py's free_to_get says the same, and decides). Products for adults aren't on the page while hidden.
+const freeToGet = (s, i) => isWish(s) && i.store === "booth" && !i.owned && i.download == null && !i.placeholder && !i.bookmark &&
+  i.mark !== "removed" && i.mark !== "hidden" && !!i.price && typeof i.price.amount === "number" && i.price.amount === 0 && !!storeUrl("booth", i.url);
 // Whether a wishlist's product costs less than it did.
 const cheaper = i => i.was && i.price && i.was.currency === i.price.currency && i.price.amount < i.was.amount;
 // Whether a wishlist's product costs more than it did.
@@ -5668,7 +5682,14 @@ function setHeadModel(s) {
     source: isWish(s) && s.source ? { store: s.source.store, list: s.source.list,
       text: tr("Your wishlist from {0} ({1}), read {2}.", STORE_NAMES[s.source.store] || s.source.store, s.source.list, s.read ? ago(s.read) : "?") } : null,
     shareHow: tr(SHARE_HOW), tags: !!UI.set_tags, quiet, quietLabel: tr(isWish(s) ? "More for this wishlist" : "More for this set"),
-    open, saved, extra: setExtraModel(s), find: isWish(s) ? wishFindModel() : null, bar: isWish(s) ? wishBarModel(s) : null };
+    open, saved, extra: setExtraModel(s), find: isWish(s) ? wishFindModel() : null, bar: isWish(s) ? wishBarModel(s) : null,
+    free: freeModel(s) };
+}
+// A wishlist's Get the free ones (N): its free Booth products not yours yet (freeToGet), or null for none.
+function freeModel(s) {
+  const n = s.items.filter(i => freeToGet(s, i)).length;
+  return n ? { label: tr("Get the free ones ({0})", n.toLocaleString()),
+               title: tr("Download their free files from Booth, which adds them to your Booth library") } : null;
 }
 // What's typed in a wishlist's tools, put back once they're drawn again: they're drawn without it, so that typing in
 // them never makes the page draw them again.
@@ -5676,10 +5697,17 @@ function wishToolsNow() {
   for (const x of document.querySelectorAll("#setView input[data-wish]")) x.value = WISH[x.dataset.wish] || "";
   const clear = $('#setView [data-setx="wclear"]');
   if (clear) clear.hidden = !(WISH.min || WISH.max);
-  const find = $("#setView [data-wishfind]");
-  if (find) {
-    find.value = WISH.find || "";
-    for (const a of document.querySelectorAll("#setView [data-findon]")) a.href = storeSearch(a.dataset.findon, find.value);
+  const find = $("#setView [data-wishfind]"), on = $("#setView [data-wishfindon]");
+  if (find) find.value = WISH.find || "";
+  if (on && WISH.on && [...on.options].some(o => o.value === WISH.on)) on.value = WISH.on;
+  wishFindNow();
+}
+// A wishlist's Search: the store chosen to search on (Every store, on Nexyy, to begin with), with your words.
+function wishFindNow() {
+  const find = $("#setView [data-wishfind]"), on = $("#setView [data-wishfindon]");
+  for (const a of document.querySelectorAll("#setView [data-findon]")) {
+    if (on) a.dataset.findon = on.value;
+    a.href = safeUrl(storeSearch(a.dataset.findon, find ? find.value : ""));
   }
 }
 /* A set's note and photos (issue #256): once saved, shown as they're shared, and changed only after Edit, which opens
@@ -5836,7 +5864,7 @@ function setMoreModel(s) {
 // A wishlist open: its products in two groups that fold away, what isn't yours yet and what is, in the page's sort,
 // narrowed by the filters beside it (its suggested tags, words its products' names share, your tags on the ones you
 // have, and its creators), the search and a price range above it, in one of its currencies
-const WISH = { set: "", cur: "", min: "", max: "", find: "" };
+const WISH = { set: "", cur: "", min: "", max: "", find: "", on: "" };
 // The wishlist open, or null.
 const openWish = () => { const s = inSets() && state.set && SETS && !SETS.error ? SETS.sets.find(x => x.id === state.set) : null; return s && isWish(s) ? s : null; };
 let wishScoped;   // the wishlist the filters were last for ("" none, undefined not known yet)
@@ -6006,7 +6034,7 @@ function setItemModel(s, i) {
     : i.owned && i.lib ? `/#store=Sets&set=${encodeURIComponent(s.id)}&open=${encodeURIComponent(i.lib)}` : buy;
   const tags = setTags({ store_tags: i.tags }), price = !i.owned && !i.local ? priceModel(i) : null;
   return { cls: `slot ext${buy ? " wanted" : ""}${i.placeholder ? " planned" : ""}${i.adult ? " adult" : ""}`,
-    art: i.pic ? { src: keyed(i.pic) } : { ph: phModel(i.name, i.creator) }, notch: i.placeholder ? null : notchModel(i.store || "local", []),
+    art: { ...(i.pic ? { src: keyed(i.pic) } : {}), ph: phModel(i.name, i.creator) },   // (its letters while it loads) notch: i.placeholder ? null : notchModel(i.store || "local", []),
     adult: !!i.adult, name: i.name, by: i.creator ? tr("by {0}", i.creator) + " · " : "", store, tags: tags && tags.length ? tags : null,
     href: !href ? "" : href === buy ? safeUrl(buy) : safeUrl(new URL(href, location.href).href), buy: !!buy && href === buy,
     placeholder: i.placeholder ? { key: i.key, options: s.items.filter(x => !x.placeholder).map(x => ({ key: x.key, name: x.name })) } : null,
@@ -6016,6 +6044,7 @@ function setItemModel(s, i) {
     mark: isWish(s) && !i.owned && !i.local && !i.placeholder && featureOn("adult")
       ? { key: i.key, on: !!i.adult, title: tr(i.adult ? "Marked 18+. Choose to say it isn't for adults" : "Mark as 18+"),
           label: tr(i.adult ? "{0} is marked 18+. Say it isn't for adults" : "Mark {0} as 18+", i.name) } : null,
+    free: freeToGet(s, i) ? { key: i.key, label: tr("Get it free"), title: tr("Download its free files from Booth, which adds it to your Booth library") } : null,
     what: i.placeholder ? "" : i.download != null ? tr("Downloaded") : i.owned ? tr("In your library") : i.local ? tr("Not in Local now") : buy ? tr("Buy on {0}", store) : tr("No store link"),
     out: { key: i.key, title: tr(isWish(s) ? "Take it off this wishlist" : "Take it out of the set"),
            label: tr(isWish(s) ? "Take {0} off this wishlist" : "Take {0} out of the set", i.name) } };
@@ -6035,9 +6064,20 @@ function drawSets() {
     rest = s ? setMoreModel(s) : null;
   }
   const headNow = JSON.stringify(head), restNow = JSON.stringify(rest);
+  // a splash while they're read and their pictures in view come in (ui/SetsSplash.svelte): put up when Sets and
+  // Wishlists opens, or another set does, and told once what opened there is drawn
+  const at = on ? state.set || "*" : "";
+  HoardUI.sets.opening($("#setSplash"), at, at && { title: setsSplashTitle(), host: view, watch: [view, $("#grid"), more] }, tr);
   if (headNow !== setViewShown) { HoardUI.sets.view(view, head && head[0], head && head[1], tr); setViewShown = headNow; wishToolsNow(); }
   if (restNow !== setMoreShown) { HoardUI.sets.more(more, rest, tr); setMoreShown = restNow; }
+  if (at && head && head[0] !== "reading") HoardUI.sets.ready(at);
   showSpots();   // (what's new on a set's page, after an update: issue #244)
+}
+// What Sets and Wishlists' splash says: the set or wishlist opening, by its name once it's known, or the sets.
+function setsSplashTitle() {
+  const s = state.set && SETS ? SETS.sets.find(x => x.id === state.set) : null;
+  if (s) return tr("Opening {0}", s.name);
+  return featureOn("wishlists") ? tr("Opening your sets and wishlists") : tr("Opening your sets");
 }
 // How many sets you have, in words.
 // Sets and Wishlists' heading: what's there, as its tab counts it (wishlists too, when there are any: the tab said 2
@@ -6486,6 +6526,7 @@ async function setAct(e) {
   }
   if (act === "showphotos") { PHOTOS_SHOWN.add(s.id); return showSet(s.id); }   // (someone else's set's photos: asked for)
   if (act === "project") return newProjectWithSet(s);
+  if (act === "getfree") return getFree(s, b.dataset.key);
   if (act === "share") shareSet(s);
   else if (act === "download") { const keys = notDownloaded([s]); if (keys.length) T.download(keys); }
   else if (act === "picture") setPicture(s);
@@ -6553,6 +6594,23 @@ async function setAct(e) {
 // Read my wishlists: from each store chosen, in its own signed-in window, as a task (hoard/wishlists.py). Not from
 // Jinxxy, which Hoard no longer reaches (5.2.1): its wishlists read before stay, as they were.
 const WISH_STORES = ["booth", "gumroad", "payhip"];
+// Get the free ones: a wishlist's free Booth products (key: one of them, else every one, freeToGet), once you've said
+// so. Hoard downloads each one's free files from its page on Booth, which adds it to your Booth library; a file you
+// have already isn't downloaded again (api/sets.py, jobs.py's "free").
+async function getFree(s, key) {
+  const items = s.items.filter(i => freeToGet(s, i) && (!key || i.key === key));
+  if (!items.length) return;
+  const one = items.length === 1, shown = items.slice(0, 8).map(i => "   " + i.name).join("\n");
+  const more = items.length > 8 ? "\n   " + tr("and {0} more", (items.length - 8).toLocaleString()) : "";
+  if (!await ask((one ? tr("Get {0} free from Booth?", items[0].name) : tr("Get these {0} free products from Booth?", items.length.toLocaleString()))
+                 + (one ? "" : "\n\n" + shown + more) + "\n\n"
+                 + tr("Hoard downloads the free files from each one's page on Booth, which adds it to your Booth library. Downloading a product means you accept its creator's terms of use, on its page. Files you have already aren't downloaded again."),
+                 one ? "Get it free" : "Get them free")) return;
+  const r = await apiPost("/api/wishlists/free", { id: s.id, keys: items.map(i => i.key) });
+  if (!r.ok) { toast(r.data.error || "Hoard is busy. Try again when it's done."); return; }
+  toast(r.data.started === "queued" ? "Hoard will get them once it finishes what it's doing now. See Tasks."
+        : "Getting them from Booth. Tasks shows how it's going.");
+}
 // Read your wishlists from the stores (asking which, unless only names them); with list, a quick refresh of that one
 // wishlist on only's store (issue #331): the start of it, the rest kept.
 async function readWishlists(only, list) {
@@ -6653,13 +6711,18 @@ function wireSets() {
   $("#setView").addEventListener("toggle", e => {   // (folded or opened by you, not as it was drawn: kept for the next set)
     if (e.target.matches && e.target.matches("details.setextra") && e.target.open !== setExtraDrawnOpen) setExtraOpen = setExtraDrawnOpen = e.target.open;
   }, true);
-  $("#setView").addEventListener("input", e => {   // a wishlist's Find more to add: each site's search, with your words
+  $("#setView").addEventListener("input", e => {   // a wishlist's Find more to add: the chosen site's search, with your words
     if (!e.target.matches("[data-wishfind]")) return;
     WISH.find = e.target.value;
-    for (const a of document.querySelectorAll("#setView [data-findon]")) a.href = storeSearch(a.dataset.findon, e.target.value);
+    wishFindNow();
   });
-  $("#setView").addEventListener("keydown", e => {   // Enter: Nexyy, which searches them all
-    if (e.key === "Enter" && e.target.matches("[data-wishfind]") && e.target.value.trim()) { e.preventDefault(); $("#setView [data-findon=nexyy]").click(); }
+  $("#setView").addEventListener("change", e => {   // ...and where to search them, kept while Hoard is open
+    if (!e.target.matches("[data-wishfindon]")) return;
+    WISH.on = e.target.value;
+    wishFindNow();
+  });
+  $("#setView").addEventListener("keydown", e => {   // Enter: Search, on the site chosen
+    if (e.key === "Enter" && e.target.matches("[data-wishfind]") && e.target.value.trim()) { e.preventDefault(); $("#setView a[data-findon]").click(); }
   });
   $("#setMore").addEventListener("toggle", e => {   // a wishlist's groups: folded or not, kept with your other folds
     const d = e.target;

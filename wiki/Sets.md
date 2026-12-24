@@ -49,10 +49,11 @@ another, just above its products.
   to a set you choose. What a drop will do shows on what's under the pointer as you drag, and a small copy of the
   product (with how many more go with it) follows the pointer (5.2.0 beta 13); Escape cancels.
 - Choose products in the **Library** or in **Downloads** (tick their boxes, Ctrl- or Shift-click, or **Select**
-  on a touch screen), then **Sets** in the selection bar (or right-click): **New set from these...**, or **Add to**
-  a set you have: the five you added to last (or the newest), and **Add to another set...** for the rest (5.2.0):
-  every set's tile to choose from, with a box to find one by its name, then a question before anything's added (5.2.0
-  beta 2). In the Library that works whether they're downloaded or not.
+  on a touch screen), then **Sets** in the selection bar (or right-click): **New set from these...**, or **Add to
+  another set...** (5.2.0): every set's tile to choose from, with a box to find one by its name, then a question
+  before anything's added (5.2.0 beta 2). Under **Add to a recent set** are the five you added to last (or the
+  newest), to add to in one go. In a set, **Take out of** it comes first; these three stand out from the sets under
+  them (6.0). In the Library that works whether they're downloaded or not.
 - A product's details, in the Library or in Downloads, list its sets: **Add** puts it in another, **×** takes it
   out, and a set's name opens it in the Sets tab.
 - **Make a set** in **Projects** makes one of the products a Unity project uses.
@@ -70,10 +71,11 @@ another, just above its products.
   its name, creator and price as its page shows them, and **Add its picture...** for a picture from your disk.
 - **18+**, on a product in a wishlist that you don't own (6.0): marks it for adults, or not, as **Mark as 18+** does
   in the library.
-- **Find more to add**, on an open wishlist (5.2.0): type what you're after, then choose **Nexyy** (a search
-  across the stores) or **Booth**, **Gumroad**, **Jinxxy** or **itch.io**: the search opens in your browser. Copy
-  the link of a product you want there and add it with **Add products by link...** (a link from Nexyy works too).
-  Hoard doesn't read these searches itself.
+- **Find more to add**, on an open wishlist (5.2.0): type what you're after, choose where (**Every store, on Nexyy**,
+  a search across the stores, or **Booth**, **Gumroad**, **Jinxxy** or **itch.io**), then **Search** (or Enter): the
+  search opens in your browser. Copy the link of a product you want there and add it with **Add products by
+  link...** (a link from Nexyy works too); **How to add what you find**, under it, says so. Hoard doesn't read these
+  searches itself.
 
 A set remembers what each product is when it's added (its name, creator, store page and picture), so it can be
 shown and shared whether or not the product is in your library now. Products are known by the same key tags use
@@ -299,6 +301,13 @@ already in your library show as yours.
   shows it, in gold once the product costs that or less. When a read finds it at that price or less, after it cost
   more, that's news, whichever price drops you chose to hear about ([Settings](Settings), **When the news comes**).
   Leave it empty to take it off. A target price stays in Hoard: a set you share never carries it.
+- **Get the free ones** (6.0), on a wishlist with free Booth products you don't have yet (and **Get it free** on
+  each one): Booth adds a free product to your library once you download it, so Hoard does that for you. It asks
+  first, then downloads each one's free files from its page on Booth, in its Booth sign-in, at Booth's own pace, and
+  reads your Booth library again so they're listed as yours. On a product with free and paid variations, only the
+  free files are taken. Downloading a product means you accept its creator's terms of use, on its page. A file you
+  have already is never downloaded again; one that's gone missing is. Products for adults are included only while
+  they're shown.
 - **Read it again** and **Quick refresh** (5.2), on a wishlist read from a store, read that store's lists again:
   **Read it again** all of them, and **Quick refresh** only the start of this one (its first 2 pages, or its first
   50 products, whichever is fewer), keeping what it doesn't reach, and leaving the store's other lists as they are.
