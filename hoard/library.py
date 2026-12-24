@@ -453,8 +453,9 @@ class Library:
     def forget_products(self, keys: set) -> int:
         """Delete these products (by product key) from the list, with their cached pictures. Returns how many."""
         with self.lock:
-            gone = [i for i in self.data["items"] if tag_key(i["store"], i["name"], i.get("id")) in keys]
-            self.data["items"] = [i for i in self.data["items"] if tag_key(i["store"], i["name"], i.get("id")) not in keys]
+            key_of = key_resolver()
+            gone = [i for i in self.data["items"] if key_of(i["store"], i["name"], i.get("id")) in keys]
+            self.data["items"] = [i for i in self.data["items"] if key_of(i["store"], i["name"], i.get("id")) not in keys]
             for store in {i["store"] for i in gone}:
                 info = self.data["stores"].get(store)
                 if isinstance(info, dict):
@@ -801,6 +802,13 @@ def _label(m: re.Match) -> str:
     return f" {inside} " if re.sub(r"[\W_]+", "", rest) else " "
 
 
+def _told_apart(name: str) -> str:
+    """What a name's labels say it's for ([Moe], 【Rusk】), or "" when they only say what listings say: two of one
+    creator's products named alike but for that are two products, a pair of horns for each avatar."""
+    said = re.findall(r"【[^】]*】|\[[^\]]*\]", unicodedata.normalize("NFKC", name or "").casefold())
+    return re.sub(r"[\W_]+", "", "".join(re.sub(r"【[^】]*】|\[[^\]]*\]", _label, s) for s in said))
+
+
 def fuzzy_name(name: str) -> str:
     """A product's name with what listings add around it left out, to tell two stores' listings of it apart from
     other products (issue #217): no case, punctuation, emoji, labels that only say what listings say ([Asset],
@@ -821,7 +829,8 @@ def stack_by_picture(items: list[dict], looks: dict | None = None, apart=frozens
     - items with the same picture, byte for byte, when no other creator uses it (bought twice, or in versions);
     - items whose picture other creators use too (a store's stand-in, say, or a creator who renamed their shop)
       when their names are alike as well;
-    - items with the same name by the same creator, on any store (bought on both);
+    - items with the same name by the same creator, on any store (bought on both), unless a label in each names
+      something else ("Horns [Moe]" and "Horns [Manuka]");
     - items with the same name by creators named differently (one shop under two names) whose pictures look the
       same (picture_looks): the same picture saved again by another store isn't the same bytes.
 
@@ -837,6 +846,7 @@ def stack_by_picture(items: list[dict], looks: dict | None = None, apart=frozens
     hashes = picture_hashes(i["thumbnail"] for i in items if i.get("thumbnail"))
     pic = [hashes.get(i.get("thumbnail") or "", "") for i in items]
     names = [stack_name(i.get("name") or "") for i in items]
+    what_for = [_told_apart(i.get("name") or "") for i in items]
     makers = [_maker(i.get("creator") or "") for i in items]
     kept_apart = [bool(apart) and (i.get("tag_key") or tag_key(str(i.get("store") or ""), i.get("name") or "")) in apart
                   for i in items]
@@ -880,16 +890,20 @@ def stack_by_picture(items: list[dict], looks: dict | None = None, apart=frozens
     for k, group in by_name.items():
         if not k or len(group) < 2 or len(group) > 200:   # (no name: nothing says two are one product)
             continue
-        first_by_maker: dict[str, int] = {}
+        by_maker: dict[str, dict[str, list[int]]] = {}
         for n in group:
             if makers[n]:
-                if makers[n] in first_by_maker:
-                    union(first_by_maker[makers[n]], n, "name")
-                else:
-                    first_by_maker[makers[n]] = n
+                by_maker.setdefault(makers[n], {}).setdefault(what_for[n], []).append(n)
+        for named in by_maker.values():
+            if len(named) == 2 and "" in named:   # (one label at most: the one without it is the same product)
+                named = {"": [n for some in named.values() for n in some]}
+            for same in named.values():
+                for n in same[1:]:
+                    union(same[0], n, "name")
         for x, a in enumerate(group):
             for b in group[x + 1:]:
-                if find(a) == find(b) or not (pic[a] and pic[b]) or makers[a] == makers[b]:
+                if find(a) == find(b) or not (pic[a] and pic[b]) or makers[a] == makers[b] \
+                        or (what_for[a] and what_for[b] and what_for[a] != what_for[b]):
                     continue
                 la, lb = looks.get(pic[a]), looks.get(pic[b])
                 if la and lb:
@@ -1079,10 +1093,11 @@ def public_pages(path: Path | None = None) -> dict[str, str]:
     if check_seal(raw, path) in ("changed", "foreign"):
         return {}
     found: dict[str, str] = {}
+    key_of = key_resolver()
     for i in Library.sanitize(raw)["items"]:
         page = next((u for u in (product_link(i["store"], i.get(k)) for k in ("page", "url", "creator_url")) if u), None)
         if page:
             if i.get("url"):
                 found.setdefault(i["url"], page)
-            found.setdefault(tag_key(i["store"], i["name"], i.get("id")), page)
+            found.setdefault(key_of(i["store"], i["name"], i.get("id")), page)
     return found

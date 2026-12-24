@@ -243,7 +243,10 @@ body.less-motion .brand.has-update svg, body.less-motion .brand .boxes { animati
 .mixlist li { display: flex; align-items: center; gap: 12px; padding: 8px 10px; border-radius: 10px; background: var(--cave);
   box-shadow: inset 0 0 0 1px var(--seam); }
 .mixart { flex: none; width: 56px; height: 56px; border-radius: 8px; overflow: hidden; background: var(--stone); display: grid; place-items: center; }
-.mixart img, .mixart canvas { width: 100%; height: 100%; object-fit: cover; }
+.mixart { position: relative; }
+.mixart img, .mixart canvas { position: relative; width: 100%; height: 100%; object-fit: cover; }
+.mixart .ph { position: absolute; inset: 0; }   /* (its letters, under a picture: they show when it doesn't load) */
+.mixart img[hidden] { display: none; }
 .mixtext { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .mixtext small { color: var(--dust); font-size: 11.5px; font-weight: 700; }
 .mixtext b { overflow-wrap: anywhere; }
@@ -522,6 +525,15 @@ body.selecting .toast { bottom: 96px; }
 .selmenu .selmenu-l { display: block; }
 .selmenu .selmenu-hint { display: block; margin-top: 2px; font: 400 12px/1.35 var(--body); color: var(--dust); white-space: normal; }
 .selmenu hr { border: 0; border-top: 1px solid var(--seam); margin: 6px 4px; }
+/* a group's main actions stand out, with their pictures (Sets: Take out of, New set from these, Add to another set);
+   the sets you added to last are quieter, under their own heading (ui/SelMenu.svelte) */
+.selmenu button.main { display: flex; align-items: center; gap: 10px; font-weight: 700; }
+.selmenu button.main svg { flex: none; width: 17px; height: 17px; color: var(--gold-text, var(--gold)); }
+.selmenu button.main .selmenu-l { min-width: 0; }
+.selmenu .selmenu-sub { margin: 8px 12px 2px; font: 700 10.5px var(--body); letter-spacing: .07em; text-transform: uppercase;
+  color: var(--dust); opacity: .85; }
+.selmenu button.minor { padding: 6px 12px 6px 39px; font-size: 13px; color: var(--dust); }
+.selmenu button.minor:hover, .selmenu button.minor:focus-visible { color: var(--bone); }
 /* a tile's tick box: on hover (where there's a pointer to hover with), while choosing, and on the ones chosen */
 @media (hover: hover) { .slot:hover .tick, .slot:focus-visible .tick { display: grid; place-items: center; } }
 .slot .tick:hover { box-shadow: inset 0 0 0 2px var(--gold); }
@@ -816,12 +828,14 @@ body.less-motion .xfer-bar.unknown span { width: 100%; opacity: .45; }
   background: none; color: var(--dust); font: 700 12.5px var(--body); }
 .side-fold:hover { background: var(--ledge); color: var(--bone); }
 .side-fold svg { width: 16px; height: 16px; flex: none; transition: transform .15s; }
-body.side-folded .layout { grid-template-columns: 48px minmax(0, 1fr); }
-body.side-folded .side { padding: 12px 6px; overflow: hidden; }
-body.side-folded .side > :not(.side-fold) { display: none; }
-body.side-folded .side-fold span { display: none; }
-body.side-folded .side-fold { justify-content: center; }
-body.side-folded .side-fold svg { transform: rotate(180deg); }
+@media (min-width: 861px) {   /* (a narrow window has them behind its Filters button instead: never a strip across it) */
+  body.side-folded .layout { grid-template-columns: 48px minmax(0, 1fr); }
+  body.side-folded .side { padding: 12px 6px; overflow: hidden; }
+  body.side-folded .side > :not(.side-fold) { display: none; }
+  body.side-folded .side-fold span { display: none; }
+  body.side-folded .side-fold { justify-content: center; }
+  body.side-folded .side-fold svg { transform: rotate(180deg); }
+}
 .sec { margin: 0 0 6px; }
 .side .sec > h2 { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 10px 0 8px; }
 .sec-toggle { display: flex; align-items: center; gap: 6px; padding: 0; border: 0; background: none; color: var(--dust); font: 700 13px var(--body); }
@@ -1207,7 +1221,6 @@ details.task summary b { overflow-wrap: anywhere; }
   .shelf-tools { order: -1; width: 100%; padding: 0 0 6px; flex-wrap: wrap; }   /* (Downloads' tools: on two lines on a phone) */
   .shelf-tools .zoom { display: none; }
   .win { top: 8px; width: calc(var(--vw) - 16px); max-height: calc(var(--vh) - 16px); }
-  body.side-folded .layout { grid-template-columns: minmax(0, 1fr); }
 }
 @media (prefers-reduced-motion: reduce) { .spin { animation-duration: 2.4s; } .seg button { transition: none; } }
 

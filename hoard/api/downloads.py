@@ -6,6 +6,7 @@ references keep dependency overrides working while HTTP plumbing stays in server
 from __future__ import annotations
 
 from .. import server as app
+from ..downloader import EXTRACTED
 from .routing import Route
 
 
@@ -30,16 +31,16 @@ def _product_files(self, body: dict) -> dict:
             names = [n for n in known[:500] if isinstance(n, str) and 0 < len(n) <= 500]
             files[k] = {"files": names, "read": False, "out": out(k, names)}
     missing = [k for k in keys if k not in files]
-    # (being read, or waiting its turn, in either lane: asked for once, not again; issue #403's side lane reads one
-    # beside a download from another store)
-    reading = srv.jobs.keys_of("list-files") | srv.side_jobs.keys_of("list-files")
+    # (being read, or waiting its turn, in any lane: asked for once, not again; issue #403's side lane, or the store
+    # lane, reads one beside a download from another store)
+    reading = set().union(*(lane.keys_of("list-files") for lane in srv.own_lanes()))
     unread = [k for k in missing if k not in reading]
     if unread and body.get("read") is True:   # a read of its own, waiting its turn behind another's if need be
         stores = sorted({k.split(":", 1)[0] for k in unread} & set(app.DOWNLOADABLE))
         if stores and srv.jobs.start("list-files", stores, keys=unread):
             reading = reading | set(unread)
     # (waiting: its read hasn't started, as it waits its turn behind what's running now: issue #401)
-    waiting = srv.jobs.waiting_keys_of("list-files") | srv.side_jobs.waiting_keys_of("list-files")
+    waiting = set().union(*(lane.waiting_keys_of("list-files") for lane in srv.own_lanes()))
     return {"files": files, "reading": any(k in reading for k in missing), "waiting": any(k in waiting for k in missing)}
 
 
@@ -87,6 +88,8 @@ def _resolve_integrity(self, body: dict):
         elif action == "again":
             pick = again.setdefault(got["key"], {"store": got["store"], "shown": [], "chosen": []})
             pick["shown"].append(got["file"]); pick["chosen"].append(got["file"])
+    if done:   # (their records changed, or a file was moved aside)
+        srv.forget_index()
     started = None
     if again:   # one download for all of them: those files, whatever was left out of them before
         started = srv.jobs.start("download", sorted({v["store"] for v in again.values()}), keys=sorted(again),
@@ -109,10 +112,13 @@ def _extract(self, body: dict):
             not all(isinstance(p, str) and len(p) <= 2100 for p in picks):
         return self._json({"error": "Choose what to take out first."}, 400)
     try:
-        base = app.edits_root(srv.cfg, app.root_dir(srv.cfg)) / "Extracted"
+        base = app.edits_root(srv.cfg, app.root_dir(srv.cfg)) / EXTRACTED
     except ValueError as e:
         return self._json({"error": str(e)}, 400)
-    name, n = app.safe_name(target.name.rsplit(".", 1)[0], 80), 1
+    # named after the product, then the file: a store's files are often just "Unity.zip", whatever they're for
+    of = next((a["name"] for a in srv.index(stale_ok=True)["assets"] if app.Path(a["abs_folder"]) in target.parents), "")
+    file = target.name.rsplit(".", 1)[0]
+    name, n = app.safe_name(f"{of} - {file}" if of and of.casefold() not in file.casefold() else file, 80), 1
     try:
         base.mkdir(parents=True, exist_ok=True)
         while True:   # (made here, not just looked for: two at once never share one, nor delete the other's)
@@ -158,6 +164,39 @@ def _picks(self, raw) -> list[dict]:
     return out
 
 
+class Which(ValueError):
+    """Which download is meant can't be told."""
+
+
+def _which_downloads(self, keys, folders=None) -> list[list[str]]:
+    """Which downloads these products (tag keys) are, each as [its library folder, its folder as catalog.json names
+    it] (downloader._meant). folders: their folders as the page names them, when it knows which it means (Downloads).
+    From the Library, a key that more than one name goes by (downloads your library doesn't list, told apart by a
+    number alone) means the one your library calls that. Raises Which when that can't be told."""
+    srv = self.server
+    roots = app.libraries.roots(srv.cfg, app.root_dir(srv.cfg))
+    by_key: dict[str, list] = {}
+    for a in srv.index()["assets"]:   # (as they are now: one deleted a moment ago isn't the one meant)
+        if a.get("tag_key") in keys and a["library"] < len(roots):
+            by_key.setdefault(a["tag_key"], []).append(a)
+    out, asked = [], {f for f in folders if isinstance(f, str)} if isinstance(folders, list) else None
+    called = None   # {tag key: the names your library has for it}
+    for key, found in by_key.items():
+        if asked is not None:
+            found = [a for a in found if a["folder"] in asked]
+        elif len({a["name"] for a in found}) > 1:
+            if called is None:
+                called, key_of = {}, app.key_resolver()
+                for i in srv.lib.snapshot()[0]:
+                    called.setdefault(key_of(i["store"], i["name"], i.get("id")), set()).add(i["name"])
+            named = [a for a in found if a["name"] in called.get(key, ())]
+            if not named:
+                raise Which("Hoard can't tell which download that is. Choose it in Downloads instead.")
+            found = named
+        out += [[str(roots[a["library"]]), a["catalog_folder"]] for a in found]
+    return out
+
+
 def _delete_files(self, body: dict):
     """Delete the downloaded files of these products, only when confirmed (the pages ask first), and not while a
     job could be writing them (it waits its turn). A product still in your library stays there, as not downloaded,
@@ -179,19 +218,20 @@ def _delete_files(self, body: dict):
         return self._json({"error": "Unlock your hidden library first."}, 403)
     if not keys:
         return self._json({"error": "Choose the downloads to delete."}, 400)
+    try:
+        places = self._which_downloads(keys, body.get("folders"))
+    except Which as e:
+        return self._json({"error": str(e)}, 409)
     if only is not None and srv.task_running():   # (a sync or check holds its own copy of a store's records, and saves it)
         return self._json({"error": "Wait for Hoard to finish what it's doing, then try again."}, 409)
-    if not srv.jobs.busy.acquire(blocking=False):   # a job is running: this waits its turn after it
+    with srv.side_jobs.held(app.DISK) as free:
+        done = app.delete_downloaded_files(srv.cfg, app.root_dir(srv.cfg), keys, only, places) if free else None
+    if done is None:   # a job that uses the downloads is running: this waits its turn after it
         if only is not None:   # (some of a product's files: never queued as a deletion of all of them)
             return self._json({"error": "Wait for Hoard to finish what it's doing, then try again."}, 409)
         names = sorted({a["name"] for a in srv.index(stale_ok=True)["assets"] if a.get("tag_key") in keys})
         name = names[0] if len(names) == 1 and len(keys) == 1 else f"{len(keys):,} {'product' if len(keys) == 1 else 'products'}"
-        return self._queued(srv.jobs.start("delete-files", [], files={"keys": sorted(keys), "name": name}))
-    try:
-        done = app.delete_downloaded_files(srv.cfg, app.root_dir(srv.cfg), keys, only)
-    finally:
-        srv.jobs.busy.release()
-        srv.jobs.kick()
+        return self._queued(srv.jobs.start("delete-files", [], files={"keys": sorted(keys), "name": name, "places": places}))
     if done["left_out"]:   # each file deleted by itself is left out of its product's downloads from now on (#445)
         with srv.cfg_lock:
             kept = app.remembered_files(srv.cfg)
@@ -199,7 +239,7 @@ def _delete_files(self, body: dict):
                 kept.setdefault(k, set()).update(names)
             srv.cfg["file_skip"] = {k: sorted(v) for k, v in kept.items()}
             srv.save_settings()
-    srv.forget_index()
+    srv.forget_index(srv.folders_of(lambda a: a.get("tag_key") in keys))
     return self._json({"ok": True, **done})
 
 
@@ -222,19 +262,21 @@ def get_api_assets(self, path, body, query):
     srv = self.server
     u = app.urlparse(self.path)
     tagdata = srv.tags_now()   # (for each product's type, as the Library has it: issue #223; kinds carried over, #440)
-    index = app.with_tags(srv.index(rescan="rescan" in app.parse_qs(u.query)))
+    on_disk = srv.index(rescan="rescan" in app.parse_qs(u.query))
+    index = app.with_tags(on_disk)
     app.loading.finished("library")   # (the splash's count: issue #200)
     # each download carries its product's mark from the Library (archived, removed, hidden), so the Downloads
     # page has the same views (issue #29); hidden products' downloads stay out of view while it's locked
     marks, unlocked = app.MarkStore().view(), self._unlocked()
-    by_store = {app.tag_key(i["store"], i["name"], i.get("id")) for i in srv.lib.snapshot()[0] if i.get("archived")}
+    key_of = app.key_resolver()   # (each product's key, from one look at Hoard's records)
+    by_store = {key_of(i["store"], i["name"], i.get("id")) for i in srv.lib.snapshot()[0] if i.get("archived")}
     updates = app.AssetUpdates().load()   # what the last check for updates found (issue #26)
     used = app.projects.used_in(self._visible_projects())   # the Unity projects using each (issue #86)
     stacks, looks = {}, []   # copies of one product stack here as in the Library: by its products (hoard/library.py)
     listed = [dict(i) for i in srv.lib.snapshot()[0]]
-    store_tags = {app.tag_key(i["store"], i["name"], i.get("id")): i["store_tags"] for i in listed if i.get("store_tags")}   # (#206)
+    store_tags = {key_of(i["store"], i["name"], i.get("id")): i["store_tags"] for i in listed if i.get("store_tags")}   # (#206)
     from .. import adult
-    flagged = {app.tag_key(i["store"], i["name"], i.get("id")) for i in listed if i.get("adult") is True}   # (its store says: #311)
+    flagged = {key_of(i["store"], i["name"], i.get("id")) for i in listed if i.get("adult") is True}   # (its store says: #311)
     app.stack_by_picture(listed, apart=marks["apart"])
     for i in listed:
         # a download's stack is its own product's (by store and name), even one that stacks with nothing:
@@ -242,11 +284,11 @@ def get_api_assets(self, path, body, query):
         # keeps them apart, and so must Disk space's copies. The key is for downloads the library doesn't list
         stacks.setdefault((str(i["store"]).lower(), i["name"]), i["stack_key"])
         if i["stack_key"]:
-            stacks.setdefault(app.tag_key(i["store"], i["name"], i.get("id")), i["stack_key"])
-        if i.get("look_for") and (unlocked or app.tag_key(i["store"], i["name"], i.get("id")) not in marks["hidden"]):
+            stacks.setdefault(key_of(i["store"], i["name"], i.get("id")), i["stack_key"])
+        if i.get("look_for") and (unlocked or key_of(i["store"], i["name"], i.get("id")) not in marks["hidden"]):
             looks.append({"look_for": i["look_for"], "key": i["key"]})   # (its picture: /thumb/<key>)
     assets = []
-    needed = srv.needs_view(index)
+    needed = srv.needs_view(on_disk)   # (the index itself, so it's worked out once for it)
     from .. import local
     chosen = local.chosen_folders(app.root_dir(srv.cfg))   # Local items with a picture you chose
     from ..downloads import problems
@@ -368,7 +410,7 @@ def post_api_unity_picture(self, path, body, query):
         write_file_safely(folder / f"_thumbnail.{kind}", data, root=root)
     except OSError as e:
         return self._json({"error": f"The picture couldn't be saved: {e.strerror or e}."}, 500)
-    srv.forget_index()   # (Downloads shows the copy from now on, so the page doesn't make it again)
+    srv.forget_index({rel.rsplit("/", 1)[0]})   # (Downloads shows the copy from now on, so the page doesn't make it again)
     return self._json({"ok": True, "made": True})
 
 
@@ -420,7 +462,7 @@ def post_api_previous_restore(self, path, body, query):
         app.restore_previous(srv.cfg, app.root_dir(srv.cfg), folder, str(body.get("stamp", "")), str(body.get("file", "")))
     except (ValueError, OSError) as e:
         return self._json({"error": str(e) if isinstance(e, ValueError) else "That version couldn't be put back."}, 400)
-    srv.forget_index()
+    srv.forget_index(srv.folders_of(lambda a: a.get("abs_folder") == str(folder)) or None)
     return self._json({"ok": True})
 
 
@@ -443,12 +485,14 @@ def post_api_move(self, path, body, query):
     key, to = str(body.get("key") or "")[:400], body.get("to")
     if not isinstance(to, int) or isinstance(to, bool):
         return self._json({"error": "Choose one of your library folders."}, 400)
-    asset = next((a for a in srv.index(stale_ok=True)["assets"] if a.get("tag_key") == key), None)
+    asset = next((a for a in srv.index(stale_ok=True)["assets"] if a.get("tag_key") == key
+                  and body.get("folder") in (None, a["folder"])), None)
     if asset is None:
         return self._json({"error": "That isn't downloaded any more."}, 404)
     if key in app.MarkStore().keys("hidden") and not self._unlocked():
         return self._json({"error": "Unlock your hidden library first."}, 403)
-    started = srv.jobs.start("move", [], move={"key": key, "to": to, "name": asset.get("name")})
+    started = srv.jobs.start("move", [], move={"key": key, "to": to, "name": asset.get("name"),
+                                               "places": self._which_downloads({key}, [asset["folder"]])})
     if not started:
         return self._json({"error": "That's already waiting its turn."}, 409)
     return self._json({"ok": True, "queued": started == "queued"})
@@ -472,7 +516,8 @@ def post_api_edit_copy(self, path, body, query):
     if key in app.MarkStore().keys("hidden") and not self._unlocked():
         return self._json({"error": "Unlock your hidden library first."}, 403)
     try:
-        done = app.make_editable_copy(srv.cfg, app.root_dir(srv.cfg), key)
+        done = app.make_editable_copy(srv.cfg, app.root_dir(srv.cfg), key,
+                                      self._which_downloads({key}, [body["folder"]]) if isinstance(body.get("folder"), str) else None)
     except ValueError as e:
         return self._json({"error": str(e)}, 400)
     except OSError as e:
@@ -524,7 +569,7 @@ def post_api_delete_files(self, path, body, query):
 
 
 
-METHODS = {'_product_files': _product_files, '_resolve_integrity': _resolve_integrity, '_extract': _extract, '_picks': _picks, '_delete_files': _delete_files}
+METHODS = {'_product_files': _product_files, '_resolve_integrity': _resolve_integrity, '_extract': _extract, '_picks': _picks, '_delete_files': _delete_files, '_which_downloads': _which_downloads}
 
 ROUTES = [
     Route('GET', '/api/integrity', get_api_integrity, changes=False, auth='key', image_key=False, max_body=1048576, request=(), response='object'),
@@ -538,10 +583,10 @@ ROUTES = [
     Route('POST', '/api/look-inside/extract', post_api_look_inside_extract, changes=True, auth='key', image_key=False, max_body=1048576, request=(('metas', 'any'), ('open', 'boolean'), ('path', 'string'), ('picks', 'any')), response='object'),
     Route('POST', '/api/previous/restore', post_api_previous_restore, changes=True, auth='key', image_key=False, max_body=1048576, request=(('file', 'string'), ('folder', 'string'), ('stamp', 'string')), response='object'),
     Route('POST', '/api/open-logs', post_api_open_logs, changes=True, auth='key', image_key=False, max_body=1048576, request=(), response='object'),
-    Route('POST', '/api/move', post_api_move, changes=True, auth='key', image_key=False, max_body=1048576, request=(('key', 'string'), ('to', 'string')), response='object'),
+    Route('POST', '/api/move', post_api_move, changes=True, auth='key', image_key=False, max_body=1048576, request=(('folder', 'any'), ('key', 'string'), ('to', 'string')), response='object'),
     Route('POST', '/api/verify', post_api_verify, changes=True, auth='key', image_key=False, max_body=1048576, request=(), response='object'),
-    Route('POST', '/api/edit-copy', post_api_edit_copy, changes=True, auth='key', image_key=False, max_body=1048576, request=(('key', 'string'), ('local', 'boolean'), ('open', 'boolean')), response='object'),
+    Route('POST', '/api/edit-copy', post_api_edit_copy, changes=True, auth='key', image_key=False, max_body=1048576, request=(('folder', 'any'), ('key', 'string'), ('local', 'boolean'), ('open', 'boolean')), response='object'),
     Route('POST', '/api/integrity/resolve', post_api_integrity_resolve, changes=True, auth='key', image_key=False, max_body=1048576, request=(('action', 'string'), ('problems', 'any')), response='object'),
     Route('POST', '/api/product-files', post_api_product_files, changes=False, auth='key', image_key=False, max_body=1048576, request=(('keys', 'array'), ('names', 'any'), ('read', 'any')), response='object'),
-    Route('POST', '/api/delete-files', post_api_delete_files, changes=True, auth='key', image_key=False, max_body=1048576, request=(('confirm', 'boolean'), ('files', 'object'), ('keys', 'array')), response='object'),
+    Route('POST', '/api/delete-files', post_api_delete_files, changes=True, auth='key', image_key=False, max_body=1048576, request=(('confirm', 'boolean'), ('files', 'object'), ('folders', 'array'), ('keys', 'array')), response='object'),
 ]

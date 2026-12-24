@@ -262,7 +262,10 @@ body.less-motion .brand.has-update svg, body.less-motion .brand .boxes { animati
 .mixlist li { display: flex; align-items: center; gap: 12px; padding: 8px 10px; border-radius: 10px; background: var(--cave);
   box-shadow: inset 0 0 0 1px var(--seam); }
 .mixart { flex: none; width: 56px; height: 56px; border-radius: 8px; overflow: hidden; background: var(--stone); display: grid; place-items: center; }
-.mixart img, .mixart canvas { width: 100%; height: 100%; object-fit: cover; }
+.mixart { position: relative; }
+.mixart img, .mixart canvas { position: relative; width: 100%; height: 100%; object-fit: cover; }
+.mixart .ph { position: absolute; inset: 0; }   /* (its letters, under a picture: they show when it doesn't load) */
+.mixart img[hidden] { display: none; }
 .mixtext { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .mixtext small { color: var(--dust); font-size: 11.5px; font-weight: 700; }
 .mixtext b { overflow-wrap: anywhere; }
@@ -316,6 +319,18 @@ body.dl-showing main { padding-bottom: calc(var(--dl-all, 0px) + 40px); }   /* t
 .art img { width: 100%; height: 100%; object-fit: cover; display: block; }
 /* while a picture loads, its tile is the colour its placeholder would be, not blank (issue #406) */
 .art img.loading, .d-art img.loading { background: hsl(var(--h) var(--ph-s) var(--ph-l)); }
+/* ...and a small throbber over it until it's there (bottom right, clear of the badges, the tick and the notch); on Sets and Wishlists (ui/SetArt.svelte), the tile's letters show
+   under a picture while it loads, and it fades in over them */
+.pic-throbber, .art:has(> img.loading)::after { content: ""; position: absolute; right: 9px; bottom: 13px; z-index: 2;
+  width: 14px; height: 14px; border-radius: 50%; border: 2px solid rgb(255 255 255 / .3); border-top-color: rgb(255 255 255 / .9);
+  box-shadow: 0 0 0 3px rgb(0 0 0 / .22); animation: pic-spin .9s linear infinite; pointer-events: none; }
+@keyframes pic-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .pic-throbber, .art:has(> img.loading)::after { animation: none; } }
+.art > .ph.under { position: absolute; inset: 0; }
+.art > .ph.under ~ img, .art > .ph.under ~ .collage { position: relative; transition: opacity .25s ease; }
+.art img.coming { opacity: 0; }
+.art > .collage:has(img.coming) { background: transparent; }
+body.less-motion .art > .ph.under ~ img { transition: none; }
 /* store spine along the bottom edge of every tile */
 .notch { position: absolute; left: 0; right: 0; bottom: 0; height: 5px; background: var(--c); }
 .badge {
@@ -493,6 +508,15 @@ body.selecting .toast { bottom: 96px; }
 .selmenu .selmenu-l { display: block; }
 .selmenu .selmenu-hint { display: block; margin-top: 2px; font: 400 12px/1.35 var(--body); color: var(--dust); white-space: normal; }
 .selmenu hr { border: 0; border-top: 1px solid var(--seam); margin: 6px 4px; }
+/* a group's main actions stand out, with their pictures (Sets: Take out of, New set from these, Add to another set);
+   the sets you added to last are quieter, under their own heading (ui/SelMenu.svelte) */
+.selmenu button.main { display: flex; align-items: center; gap: 10px; font-weight: 700; }
+.selmenu button.main svg { flex: none; width: 17px; height: 17px; color: var(--gold-text, var(--gold)); }
+.selmenu button.main .selmenu-l { min-width: 0; }
+.selmenu .selmenu-sub { margin: 8px 12px 2px; font: 700 10.5px var(--body); letter-spacing: .07em; text-transform: uppercase;
+  color: var(--dust); opacity: .85; }
+.selmenu button.minor { padding: 6px 12px 6px 39px; font-size: 13px; color: var(--dust); }
+.selmenu button.minor:hover, .selmenu button.minor:focus-visible { color: var(--bone); }
 /* a tile's tick box: on hover (where there's a pointer to hover with), while choosing, and on the ones chosen */
 @media (hover: hover) { .slot:hover .tick, .slot:focus-visible .tick { display: grid; place-items: center; } }
 .slot .tick:hover { box-shadow: inset 0 0 0 2px var(--gold); }
@@ -783,6 +807,12 @@ dialog.pin .row { display: flex; justify-content: space-between; align-items: ce
 @media (prefers-reduced-motion: reduce) { .splash:not(.first) { animation-duration: 0s; } .splash { transition: none; } }
 .projects.win > .win-body { position: relative; }
 .projects .splash { position: absolute; z-index: 3; }   /* (Projects' window below its bar, not the whole page) */
+/* Sets and Wishlists' splash (ui/SetsSplash.svelte): over the main column, below the bar and the tabs (which stay
+   above it and work), while the sets are read and their pictures in view come in; it places itself each frame */
+.splash.sets-splash { z-index: 8; right: auto; bottom: 0; place-items: start center; padding-top: min(16vh, 140px); }
+.splash.sets-splash.later { visibility: hidden; }   /* (its first moment: with Reduce motion, which drops the .splash delay) */
+.sets-splash .hm-teacher { display: block; width: 96px; height: 96px; }
+.sets-splash p { text-align: center; max-width: min(420px, 80vw); overflow-wrap: anywhere; }
 /* ---------- a file downloading: its progress bar, speed and time left (the download panel and Tasks) */
 .xfer { margin: 8px 0 0; font-size: 12.5px; }
 .xfer-file { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -879,12 +909,14 @@ body.less-motion .slot.unwrapping .art::before { animation-duration: .01s; }
   background: none; color: var(--dust); font: 700 12.5px var(--body); }
 .side-fold:hover { background: var(--ledge); color: var(--bone); }
 .side-fold svg { width: 16px; height: 16px; flex: none; transition: transform .15s; }
-body.side-folded .layout { grid-template-columns: 48px minmax(0, 1fr); }
-body.side-folded .side { padding: 12px 6px; overflow: hidden; }
-body.side-folded .side > :not(.side-fold) { display: none; }
-body.side-folded .side-fold span { display: none; }
-body.side-folded .side-fold { justify-content: center; }
-body.side-folded .side-fold svg { transform: rotate(180deg); }
+@media (min-width: 861px) {   /* (a narrow window has them behind its Filters button instead: never a strip across it) */
+  body.side-folded .layout { grid-template-columns: 48px minmax(0, 1fr); }
+  body.side-folded .side { padding: 12px 6px; overflow: hidden; }
+  body.side-folded .side > :not(.side-fold) { display: none; }
+  body.side-folded .side-fold span { display: none; }
+  body.side-folded .side-fold { justify-content: center; }
+  body.side-folded .side-fold svg { transform: rotate(180deg); }
+}
 .sec { margin: 0 0 6px; }
 .side .sec > h2 { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 10px 0 8px; }
 .sec-toggle { display: flex; align-items: center; gap: 6px; padding: 0; border: 0; background: none; color: var(--dust); font: 700 13px var(--body); }
@@ -1166,6 +1198,11 @@ body.no-glow .projects.win { background: var(--cave); }
 .slot.ext.wanted .art img { opacity: .82; }
 .ext-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: -3px; font-size: 12.5px; }
 .ext-what { color: var(--dust); }
+/* Get it free (a free Booth product on a wishlist): a line of its own above the rest, which a tile is too narrow for
+   beside it; what's left shrinks as it does on any other product's tile, never over the next tile */
+.ext-row:has(> .ext-free) { flex-wrap: wrap; }
+.ext-row > .ext-free { flex: 1 0 100%; margin: 0; }
+.ext-row > .ext-free + .ext-what { flex: 1 1 0; min-width: 0; }
 .slot.ext.wanted .ext-what { color: var(--warn); }
 /* a wishlist product's price, and what it was when it changed (struck through); cheaper than before stands out */
 /* a wishlist product's price, as a badge; a drop in gold, a rise in the warning colour, the old price struck out (#213) */
@@ -1197,12 +1234,28 @@ body.no-glow .projects.win { background: var(--cave); }
 .ext-target.set { color: var(--bone); }
 .ext-target.met { color: var(--gold-text); box-shadow: inset 0 0 0 2px var(--gold); }
 .ext-target:hover, .ext-target:focus-visible { color: var(--bone); background: var(--stone); }
-/* a wishlist's Find more to add (#187): your words, then the sites to search them on, in your browser */
-.wish-find { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 12px; }
-.wish-find input { flex: 1 1 200px; min-width: 0; height: var(--btn-h-sm); padding: 0 12px; border: 0; border-radius: 8px;
+/* a wishlist's tools, in one slim row (ui/SetHead.svelte): Find more to add (#187: your words, where to search them,
+   and Search, in your browser), then its prices (the bar); how to add what you find folded away under them */
+.set-tools { margin: 16px 0 18px; }
+.set-tools-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 22px; }
+.wish-find { display: flex; align-items: center; gap: 6px; flex: 1 1 360px; min-width: 0; max-width: 560px; }
+.wish-find-box { position: relative; flex: 1 1 auto; min-width: 0; display: flex; align-items: center; }
+.wish-find-box svg { position: absolute; left: 11px; width: 15px; height: 15px; color: var(--dust); pointer-events: none; }
+.wish-find input { width: 100%; min-width: 0; height: var(--btn-h-sm); padding: 0 12px 0 34px; border: 0; border-radius: 999px;
   background: var(--cave); color: var(--bone); box-shadow: inset 0 0 0 1px var(--seam); }
 .wish-find input:focus { outline: none; box-shadow: inset 0 0 0 2px var(--gold); }
-.wish-find + .hint { margin: 6px 0 0; }
+.wish-find select { flex: none; width: auto; max-width: 42%; height: var(--btn-h-sm); padding: 0 28px 0 12px; border-radius: 999px; }
+.wish-find > a { flex: none; width: auto; margin: 0; }
+.set-tools .wishbar { margin: 0; }
+.wish-help { margin-top: 8px; font-size: 12.5px; color: var(--dust); }
+.wish-help summary { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; list-style: none; font-weight: 600; }
+.wish-help summary::-webkit-details-marker { display: none; }
+.wish-help summary::before { content: "?"; display: grid; place-items: center; width: 16px; height: 16px; border-radius: 50%;
+  font: 700 11px/1 var(--body); color: var(--cave); background: var(--dust); }
+.wish-help summary:hover, .wish-help summary:focus-visible { color: var(--bone); outline: none; }
+.wish-help[open] summary::before { background: var(--gold); }
+.wish-help p { margin: 6px 0 0; line-height: 1.5; max-width: 760px; }
+.set-tools > .hint { margin: 8px 0 0; }
 .ext-out:hover, .ext-out:focus-visible { color: var(--warn); box-shadow: inset 0 0 0 1px var(--warn); outline: none; }
 .wish-h { margin-top: 30px; }
 .setphotos { list-style: none; margin: 6px 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
@@ -1251,7 +1304,6 @@ details.task summary b { overflow-wrap: anywhere; }
   .shelf-tools { order: -1; width: 100%; padding: 0 0 6px; flex-wrap: wrap; }   /* (Downloads' tools: on two lines on a phone) */
   .shelf-tools .zoom { display: none; }
   .win { top: 8px; width: calc(var(--vw) - 16px); max-height: calc(var(--vh) - 16px); }
-  body.side-folded .layout { grid-template-columns: minmax(0, 1fr); }
 }
 @media (prefers-reduced-motion: reduce) { .spin { animation-duration: 2.4s; } .seg button { transition: none; } }
 
@@ -1406,6 +1458,7 @@ body.less-motion .tour-try::before { animation: none; }
         <button id="rescan" title="Re-read what's on disk" data-app-view="downloads">Rescan</button>
         <button id="manifestBtn" title="An asset-manifest.json for a folder of yours">Make an asset manifest…</button>
         <button id="settingsBtn" aria-expanded="false" aria-controls="settingsPanel">Settings</button>
+        <button id="menuTour" title="Hoard shows you around, a step at a time">Take the tour</button>
         <a id="helpLink" href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki" target="_blank" rel="noopener noreferrer" title="Hoard's wiki: how to use each part of Hoard">Help</a>
         <button id="menuQuit" title="Closes Hoard completely: closing its window keeps it running in the background" hidden>Quit Hoard</button>
         <div class="barmenu-links" role="group" aria-label="About Hoard"><span class="barmenu-ver" translate="no" data-hoard-version></span><button class="barmenu-upd" data-update-note hidden></button><a class="star-us" href="https://github.com/Soloflighter1010/Hoard-Asset-Manager" target="_blank" rel="noopener noreferrer" title="Star Hoard on GitHub to help others find it"><svg class="star" viewBox="0 0 16 16" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M8 1.2l2.05 4.3 4.7.55-3.47 3.22.92 4.65L8 11.6l-4.2 2.32.92-4.65L1.25 6.05l4.7-.55z"/></svg>Star us on GitHub</a><a href="https://discord.gg/psNsAGj75Q" target="_blank" rel="noopener noreferrer" translate="no">Discord</a><a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases" target="_blank" rel="noopener noreferrer" title="New versions of Hoard itself. Updates to your assets are in Downloads, under Asset updates.">Hoard updates</a><button data-report-problem>Report a problem</button></div>
@@ -1531,6 +1584,7 @@ body.less-motion .tour-try::before { animation: none; }
     <div id="status" class="status"></div>
     <div id="viewBar" class="viewbar" hidden></div>
     <div id="spaceGlance" data-app-view="downloads" hidden></div>
+    <div id="setSplash"></div>
     <div id="setView" class="setview sets" hidden></div>
     <div id="grid" class="grid" aria-label="Your assets"></div>
     <div id="setMore" class="setmore" hidden></div>
@@ -1734,7 +1788,7 @@ body.less-motion .tour-try::before { animation: none; }
   <h4 id="set-access">Accessibility</h4>
   <label class="check">Text size
     <select id="setTextSize" aria-label="Text size">
-      <option value="100">Normal</option><option value="115">Larger</option>
+      <option value="100">Normal</option><option value="115">Slightly larger</option>
       <option value="130">Large</option><option value="150">Largest</option>
     </select></label>
   <label class="check">Font

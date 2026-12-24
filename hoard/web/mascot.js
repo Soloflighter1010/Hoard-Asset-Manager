@@ -367,9 +367,8 @@ function mascotTake(st) {
   }
   MASCOT.misses = 0;
   MASCOT.st = st;
-  [st.job, st.project_job, st.side_job].forEach((j, i) => {   // a task that has ended, and how it went
-    j = j || {};
-    const was = MASCOT.lanes[i];
+  jobLanes(st).forEach((j, i) => {   // a task that has ended, and how it went
+    const was = MASCOT.lanes[i] || {};
     if (was.running && !j.running) {
       const stopped = /^(Stopped|Made way|Force stopped)/.test(j.message || "");
       const problems = (j.report && j.report.problems) || [];
@@ -401,7 +400,11 @@ async function mascotIncidents() {
     // the incident a task's failure left: the task's line gets its ID, rather than a second line
     const same = MASCOT.problems.find(p => p.task && p.task === x.task && !p.id && Math.abs(p.time - time) < 20000);
     if (same) { same.id = x.id; MASCOT.seenWrong.add(`incident ${x.id}`); continue; }
-    mascotWrong(tr("A problem Hoard recorded"), [x.task, x.message].filter(Boolean).join(": "), { id: x.id, time, task: x.task, store: x.store, key: `incident ${x.id}` });
+    // (something that went wrong as Hoard answered this page: what it was means nothing to anyone but Hoard's makers, who
+    // have it from the report)
+    const said = x.area === "request" ? tr("Hoard couldn't do something it was asked for. What went wrong is in the support report.")
+      : [x.task, x.message].filter(Boolean).join(": ");
+    mascotWrong(tr("A problem Hoard recorded"), said, { id: x.id, time, task: x.task, store: x.store, key: `incident ${x.id}` });
   }
   mascotPaint();
 }
@@ -421,7 +424,7 @@ function mascotNow() {
   if (n) return { pose: "error", said: n === 1 ? tr("Something went wrong. Choose this to see what.") : tr("{0} things went wrong. Choose this to see what.", n) };
   if (Date.now() - MASCOT.dragAt < 700) return { pose: "catch", said: tr("Drop it on Hoard") };   // (files dragged over it)
   if (!navigator.onLine) return { pose: "offline", said: tr("You're offline") };
-  const lanes = [st.job, st.project_job, st.side_job].map(j => j || {});
+  const lanes = jobLanes(st);
   const j = lanes.find(l => l.running);
   if (j) {
     const said = typeof jobSaid === "function" ? jobSaid(j) : j.message || "";

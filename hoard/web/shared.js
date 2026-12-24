@@ -408,13 +408,6 @@ function notchModel(store, others) {   // (as a Svelte part draws it: {cls, s, a
   return { cls: `notch ${store}${other ? " dup" : ""}`, s: COLOUR_NAMES[store] ? tr(COLOUR_NAMES[store]) : undefined,
            all: every || undefined, style: other ? `--c2: var(--${other})` : undefined };
 }
-// A store's notch on a tile's spine, as HTML, for the tiles still drawn here (issue #444's last piece moves them).
-function notch(store, others) {
-  const n = notchModel(store, others);
-  return `<i class="${n.cls}"${n.s ? ` data-s="${esc(n.s)}"` : ""}${n.all ? ` data-all="${esc(n.all)}"` : ""}${n.style ? ` style="${n.style}"` : ""}></i>`;
-}
-// The Treasure style's row of facts in a product's details (web/looks.css): [label, value as HTML]
-const dStats = facts => `<div class="d-stats">${facts.map(([k, v]) => `<span><small>${esc(tr(k))}</small><b>${v}</b></span>`).join("")}</div>`;
 // a day as your language writes it, short: "12 Oct 2026" (the Workbench style's list, Treasure's details)
 function shortDay(iso) {
   const d = iso ? new Date(iso) : null;
@@ -814,14 +807,13 @@ const selecting = () => sel.on || sel.ids.size > 0;
 // Every key of a list of products, their copies on other stores too.
 const keysOf = list => [...new Set(list.flatMap(a => [a.tag_key, ...(a.copy_keys || [])]))];
 
-// Send a tag change (POST /api/tags), then show the tags as they are now. done runs once it's made.
+// Make a tag change (POST /api/tags), shown at once on both pages (app.js's change); done is said once Hoard has it. One
+// Hoard has to work out itself (the names a word matches, its guess at a type) is said once it's read.
 async function changeTags(body, done) {
-  try {
-    const r = await api("/api/tags", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok) { toast(j.error || "That tag change wasn't saved."); return false; }
-  } catch (e) { toast("That tag change wasn't saved because Hoard isn't running."); return false; }
-  await T.reload();
+  const r = await change("/api/tags", body,
+    put => HoardUI.changes.tags(put, everyProduct(), [...new Set(pageData().map(d => d.tagset).filter(Boolean))], body), "That tag change wasn't saved.");
+  if (!r.ok) return false;
+  if (!r.whole) await T.reload();
   if (done) toast(done);
   return true;
 }
@@ -957,11 +949,6 @@ async function noteAction(act, a) {
     }
   }
 }
-// A tile's mark for a product with a note (issue #304).
-const NOTE_MARK = `<span class="note-mark" title="Has a note" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" ` +
-  `stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 2.5h6.2l2.8 2.8v8.2h-9zM6 7.5h4M6 10h4"/></svg></span>`;
-// The mark, on a product's tile when it has a note.
-const noteMark = a => a.your_note ? NOTE_MARK : "";
 
 // Show which tiles are selected, and the selection bar.
 function markSelected() {
@@ -1070,7 +1057,8 @@ function openSelMenu(groups, from, at) {
   const items = [];
   HoardUI.lists.show(el, "selmenu", groups.map(g => ({ head: groups.length > 1 && g.name ? tr(g.name) : "",   // (ui/SelMenu.svelte)
     items: g.items.map(it => { items.push(it); return { i: items.length - 1, danger: !!it.danger, raw: !!it.raw, label: it.raw ? it.label : tr(it.label),
-                                                        hint: it.hint ? tr(it.hint) : "" }; }) })), tr);
+                                                        hint: it.hint ? tr(it.hint) : "", main: it.main || "", minor: !!it.minor,
+                                                        sub: it.sub ? tr(it.sub) : "", name: it.name || "" }; }) })), tr);
   document.body.appendChild(el);
   selMenu = { el, from, since: performance.now(), free: items.every(it => it.free) };   // (free: about no selection)
   const r = from ? from.getBoundingClientRect() : { left: at.x, right: at.x, top: at.y, bottom: at.y };
@@ -1182,6 +1170,7 @@ function wirePointerDragging() {
     HoardUI.drag.end();
   };
   document.addEventListener("pointerdown", e => {
+    POINTER_DRAG.suppressUntil = 0;   // (pressed again: a click from here on is one of its own, not a drag's)
     if (e.button !== 0 || e.pointerType === "touch") return;   // touch keeps normal scrolling
     const source = e.target.closest && e.target.closest('#grid .slot[draggable=true], #projectsBody [data-path][draggable=true]');
     if (!source) return;
@@ -1312,7 +1301,9 @@ function wireSelection() {
   window.addEventListener("resize", () => closeSelMenu());
   // scrolling closes the menu, but not the page settling as it opens: the bar appearing for a right-clicked tile can
   // move the page a little, and that closed the menu as it opened (near the end of the grid, the menu never showed)
-  document.addEventListener("scroll", () => { if (selMenu && performance.now() - selMenu.since > 300) closeSelMenu(); }, true);
+  document.addEventListener("scroll", e => {   // (its own scrolling, where it's taller than the window, is for reaching the end of it)
+    if (selMenu && !selMenu.el.contains(e.target) && performance.now() - selMenu.since > 300) closeSelMenu();
+  }, true);
   document.addEventListener("keydown", e => {
     const typing = /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName) || document.querySelector("dialog[open]");
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "a" && !typing) { e.preventDefault(); selectAllShown(); }
@@ -1414,7 +1405,7 @@ async function bulkTag(mode) {   // a tag to add to, or take off, what's selecte
                            { max: 40, icon: "tag", prefix: "#", suggest, create: mode === "add",
                              hint: tr("{0} selected", chosen.length) })).trim();
   if (!t) return;
-  const n = mode === "remove" ? on.get(t) || chosen.length : chosen.length, what = tr(n === 1 ? "1 product" : "{0} products", n), tag = "#" + t.toLowerCase();
+  const n = mode === "remove" ? on.get(t) || chosen.length : keysOf(chosen).length, what = tr(n === 1 ? "1 product" : "{0} products", n), tag = "#" + t.toLowerCase();
   await changeTags({ action: "assign", keys: keysOf(chosen), [mode]: [t] },
                    mode === "add" ? `Added ${tag} to ${what}.` : `Removed ${tag} from ${what}.`);
 }
@@ -1460,11 +1451,9 @@ async function hideAllAdult() {
   if (!keys.length) { toast("All products marked 18+ are already in Hidden."); return false; }
   if (!await ask(tr(one ? "Hide 1 product marked 18+? It goes to Hidden, behind your PIN." : "Hide {0} products marked 18+? They go to Hidden, behind your PIN.", keys.length) +
                  " " + tr("Products you said aren't for adults stay where they are."), "Hide them")) return false;
-  for (let i = 0; i < keys.length; i += 5000) {   // (the most /api/marks takes at once)
-    const r = await apiPost("/api/marks", { kind: "hidden", keys: keys.slice(i, i + 5000), on: true });
-    if (!r.ok) { toast(r.data.error || "That didn't work."); await load(); return false; }
-  }
-  sel.ids.clear(); await load();
+  sel.ids.clear();
+  for (let i = 0; i < keys.length; i += 5000)   // (the most /api/marks takes at once)
+    if (!(await changeMarks(keys.slice(i, i + 5000), "hidden", true)).ok) return false;
   toast(tr(one ? "Hid 1 product marked 18+." : "Hid {0} products marked 18+.", keys.length));
   return true;
 }
@@ -1478,30 +1467,13 @@ async function adultMarked(keys, kind) {
     await T.reload();
     return true;
   }
-  const want = new Set(keys), was = [];
-  for (const view of Object.values(APP.views))
-    for (const a of (view.DATA && (view.DATA.items || view.DATA.assets)) || [])
-      if (want.has(a.tag_key)) {
-        was.push([a, a.adult, a.adult_from, a.not_adult]);
-        Object.assign(a, kind === "adult" ? { adult: true, adult_from: "you", not_adult: false }
-                                          : { adult: false, adult_from: null, not_adult: true });   // (adult.why's "you")
-      }
-  // The page drawn again with them as they are now: the tiles, and the details when one of them is open.
-  const redraw = () => {
-    T.render();
-    const open = T.open && T.open();
-    if (open && want.has(open.tag_key)) showDetail(open, false);
-  };
-  redraw();
-  const r = await apiPost("/api/marks", { kind, keys, on: true });
-  if (!r.ok) {
-    for (const [a, adult, from, not] of was) Object.assign(a, { adult, adult_from: from, not_adult: not });
-    redraw();
-    toast(r.data.error || "That didn't work.");
-    return false;
-  }
-  T.reload();   // (behind it: what else the mark changes, such as a set's own 18+)
-  return true;
+  const want = new Set(keys);
+  const r = await change("/api/marks", { kind, keys, on: true }, put => {
+    for (const a of everyProduct())
+      if (want.has(a.tag_key)) put(a, kind === "adult" ? { adult: true, adult_from: "you", not_adult: false }
+                                                       : { adult: false, adult_from: null, not_adult: true });   // (adult.why's "you")
+  });
+  return r.ok;   // (what else the mark changes, such as a set's own 18+, is read behind it)
 }
 
 /* ---------- the search's prefixes (issue #220): one kind of thing, as creator:mochi, tag:hoodie or settings:language.
@@ -1749,6 +1721,12 @@ function wireSearch() {
   });
   q.addEventListener("blur", () => setTimeout(() => { if (document.activeElement !== q) closeSearchMenu(); }, 0));
   q.addEventListener("keydown", e => {
+    // (Enter: on to the first of what it found. By Tab it was past every filter there is.)
+    if (e.key === "Enter" && !e.isComposing && e.keyCode !== 229 && q.value.trim() && (m.hidden || (QM.at < 0 && !(QM.offers.length === 1 && QM.offers[0].site)))) {
+      e.preventDefault(); closeSearchMenu();
+      setTimeout(() => { const first = document.querySelector("#grid .slot"); if (first && document.activeElement === q) first.focus(); }, 120);   // (once what's typed has been searched for)
+      return;
+    }
     if (m.hidden) return;
     if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); markSearchOffer(QM.at + (e.key === "ArrowDown" ? 1 : QM.at < 0 ? 0 : -1)); }
     else if (e.key === "Enter" && QM.at >= 0) { e.preventDefault(); chooseSearchOffer(QM.at); }
@@ -1877,7 +1855,6 @@ const PLACES = {
   projects: ["New projects", "Where Projects makes new projects."],
   "project-backups": ["Project backups", "Where Projects backs projects up."] };
 const PLACES_OWN = new Set(["data", "logs", "backups", "reports"]);
-const FOLDER_ICON = '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2.5 6.5a2 2 0 0 1 2-2h3.2l1.8 2h6a2 2 0 0 1 2 2v5.5a2 2 0 0 1-2 2h-11a2 2 0 0 1-2-2z"/></svg>';
 // Fill Settings' places a library folder could go (the drives and folders Hoard found).
 async function loadPlaces() {
   const box = $("#setPlaces");
@@ -2981,7 +2958,10 @@ function wireSidebar() {
     fold.setAttribute("aria-label", fold.title);
     if (keep) uiSave({ side_folded: folded });
   };
-  fold.addEventListener("click", () => setFold(!document.body.classList.contains("side-folded")));
+  fold.addEventListener("click", () => {   // (a narrow window opens them from the bar's Filters, and this closes them again)
+    if (side.classList.contains("open") && matchMedia("(max-width: 860px)").matches) { $("#filtersToggle").click(); $("#filtersToggle").focus(); return; }
+    setFold(!document.body.classList.contains("side-folded"));
+  });
   setSideFold = setFold;
   setFold(!!UI.side_folded, false);
 }
@@ -3550,13 +3530,13 @@ function renderTasks(t) {
   const win = $("#tasksWin"), winTop = win ? win.scrollTop : 0;
   // (Projects' tasks run in a lane of their own, beside the rest; so do small tasks that don't get in the way of
   // what the main lane runs: the side lane, issue #403)
-  const cur = t.current, pj = t.project, side = t.side;
+  const cur = t.current, pj = t.project, side = t.side, store = t.store;   // (and reading a store beside a download: store)
   // A running task: its progress, its log, and its Stop and Force stop buttons.
   const running = (c, lane) => ({ id: c.id, label: c.label, lane: lane || "", stoppable: STOPPABLE.includes(c.task),
     transfer: transferModel(c.transfer), message: c.message, pace: paceModel(c.pace), open: open.has(c.id),
     log: (c.log || []).join("\n") });
   HoardUI.tasks.panel($("#tasksBody"), {
-    running: [cur && running(cur), side && running(side, "side"), pj && running(pj, "projects")].filter(Boolean),
+    running: [cur && running(cur), store && running(store, "store"), side && running(side, "side"), pj && running(pj, "projects")].filter(Boolean),
     queue: t.queue.map(q => ({ id: q.id, label: q.label })),
     history: t.history.map(h => ({ id: h.id, outcome: h.outcome, said: OUTCOMES[h.outcome] || "Done", label: h.label,
       // (one piece of text, as the translator knows it: "{0} · took {1}")
@@ -3571,7 +3551,7 @@ function renderTasks(t) {
     pre.scrollTop = d.classList.contains("live") && (!was || was.atEnd) ? pre.scrollHeight : was ? was.top : 0;
   }
   if (win) win.scrollTop = winTop;
-  taskCount((cur ? 1 : 0) + (pj ? 1 : 0) + (side ? 1 : 0) + t.queue.length);
+  taskCount([cur, pj, side, store].filter(Boolean).length + t.queue.length);
 }
 // Background readers keep a quiet, separate group and use text nodes for all progress.
 function renderBackgroundTasks(tasks) {
@@ -3628,10 +3608,21 @@ document.addEventListener("toggle", e => {
 }, true);
 // What's running and waiting, in every lane: Projects' tasks have a lane of their own (/api/status's project_job), and
 // so do small tasks beside the main lane's (side_job, issue #403)
-const jobCount = st => [st.job || {}, st.project_job || {}, st.side_job || {}].reduce((n, j) => n + (j.running ? 1 : 0) + (j.queue || []).length, 0);
+const jobCount = st => jobLanes(st).reduce((n, j) => n + (j.running ? 1 : 0) + (j.queue || []).length, 0);
+// Every lane's job, as /api/status has them: the main one's, Projects', and the two beside the main one's (small tasks,
+// and reading a store or signing in to it).
+const jobLanes = st => [st.job, st.project_job, st.side_job, st.store_job].map(j => j || {});
+/* Follow a store being read or signed in to, wherever it runs: beside a download from another store it's in the store lane
+   (jobs.py's STORE_TASKS), else in the main one. Given each look at what's running (/api/status or /api/setup), it says
+   which job that is; before: the look from before it was started. */
+function followStore(before) {
+  const was = (before || {}).store_job || {}, reading = s => s.running && s.task !== "list-files";   // (a list of files runs there too)
+  const nth = (was.nth || 0) - (reading(was) ? 1 : 0);
+  return st => { const s = st.store_job || {}; return reading(s) || (s.nth || 0) !== nth ? s : st.job || {}; };
+}
 // A job the page was watching has ended: what it changed is read again (both pages' watchers call this)
 function jobEnded(was, j) {
-  if ((was === "wishlists" || was === "links") && j.task !== was) loadSets();   // (the wishlists read, or the products a link added, show without a reload)
+  if ((was === "wishlists" || was === "links") && j.task !== was) setsAgain();   // (the wishlists read, or the products a link added, show without a reload)
 }
 // The count on the Tasks button: how many are running or waiting.
 function taskCount(n) {
@@ -5399,14 +5390,56 @@ function setChoices(first, withNew = true) {
 function setsModel(a) {   // a product's details: the sets it's in, and Add it to one (ui/ProductSets.svelte)
   if (!featureOn("sets")) return null;   // (Sets and Wishlists turned off, issue #422: none, and none made here)
   return { mine: (DATA.sets || []).filter(s => s.items.includes(a.tag_key)).map(s => ({ id: s.id, name: s.name })),
-    options: setChoices("Add it to a set") };
+    options: setChoices("Add it to a set"), here: setHere(a) };
 }
-// Send a change to the sets, then read the page again. null when it didn't work.
+// The set that's open, when a product is in it, for Take out of it at the top of the product's details: {id, text}, or
+// null. (Beside the set's name at the end of them there was only a small ×, and Remove from library at the top.)
+function setHere(a) {
+  const s = inSets() && state.set ? (DATA.sets || []).find(x => x.id === state.set) : null;
+  return s && s.items.includes(a.tag_key) ? { id: s.id, text: tr("Take out of {0}", s.name) } : null;
+}
+/* Add products to the set that's open, from its own page: what you own and what's in Local, those not in it yet, by
+   name, with a box to find them. (You had to know to go to the Library, choose products there and find Sets in the bar.) */
+async function addProductsTo(s) {
+  const have = new Set(s.items.map(i => i.key)), by = new Map();
+  for (const a of everyProduct()) if ((!a.mark || a.mark === "archived") && !have.has(a.tag_key) && !by.has(a.tag_key)) by.set(a.tag_key, a);
+  const items = [...by.values()].sort((x, y) => coll.compare(x.name, y.name));
+  if (!items.length) { toast("Everything you own is in it already."); return; }
+  // The store it's from, as people know it.
+  const from = a => STORE_NAMES[String(a.store).toLowerCase()] || a.store;
+  const r = await askForm({ ...titled(tr("Add products to {0}", s.name)), keep: [s.name], id: "setAddDialog", icon: "sets", width: "wide", ok: tr("Add"),
+    blocks: [{ type: "checks", id: "products", find: tr("Find a product"), required: true, cls: "set-add",
+               items: items.map(a => ({ label: a.name, sub: `${a.creator} · ${from(a)}`, keep: [a.creator, from(a)],
+                                        hay: norm([a.name, a.creator, ...a.tags].join(" ")) })) }] });
+  if (!r.ok) return;
+  const keys = r.fields.products.map((on, i) => on ? items[i].tag_key : null).filter(Boolean);
+  if (keys.length && await changeSets({ action: "add", id: s.id, items: keys }))
+    toast(tr(keys.length === 1 ? "Added it to {0}." : "Added {1} products to {0}.", s.name, keys.length));
+}
+// Send a change to the sets, then read them again. null when it didn't work.
 async function changeSets(body) {
   const r = await apiPost("/api/sets", body);
   if (!r.ok) { toast(r.data.error || "That set couldn't be changed."); return null; }
-  await T.reload();   // (the Sets tab reads its sets again with the page)
+  await setsAgain();
+  if (body.action === "details") readBehind();   // (a product renamed there takes its tags and marks with it)
   return r.data;
+}
+/* The sets read again after a change to them, and nothing else: your products are as they were, and reading every one of
+   them again took seconds in a large library. Both pages have them (the menus, a product's details, the search), and Sets
+   and Wishlists shows them. */
+async function setsAgain() {
+  if (!await loadSets()) { await T.reload(); return; }
+  for (const d of new Set([...pageData(), ...(APP.cache ? [APP.cache.library, APP.cache.downloads] : [])])) {
+    const mine = d.items ? new Set(d.items.map(a => a.tag_key)) : null, have = d.assets ? new Set(d.assets.map(a => a.tag_key)) : null;
+    d.sets = SETS.sets.map(s => {
+      const keys = s.items.map(i => i.key);
+      return { id: s.id, name: s.name, kind: s.kind || null, adult: s.adult, items: have ? keys.filter(k => have.has(k)) : keys,
+        ...(mine ? { owned: keys.filter(k => mine.has(k)).length } : {}) };
+    });
+  }
+  T.render();
+  const open = T.open();
+  if (open) showDetail(open, false);
 }
 // Add products to a set.
 async function addToSet(list, id) {
@@ -5466,7 +5499,7 @@ async function mixAndMatch() {
   }
   const box = document.createElement("div");
   box.className = "mixbody";
-  const drawn = HoardUI.mix.show(box, { pools, art: a => T.art(a), tr,
+  const drawn = HoardUI.mix.show(box, { pools, art: a => T.art(a), letters: a => T.letters(a), tr,
     label: slot => tr(PRODUCT_TYPES[slot] || slot) });
   const res = await HoardUI.dialogs.open({ kind: "host", cls: "mixdlg", icon: "shuffle", title: tr("Mix and match"), content: box, tr,
     detail: tr("An outfit from what you own, picked at random. Keep the picks you like, and pick the rest again."),
@@ -5475,17 +5508,27 @@ async function mixAndMatch() {
   if (res.ok && featureOn("sets")) await addToSet(drawn.items(), "new");
 }
 async function takeOutOfSet(list) {   // from the set that's open
-  const s = setById(state.set), items = keysOf(list.filter(Boolean));
-  if (!s || !items.length) return;
-  const done = await changeSets({ action: "remove", id: s.id, items });
-  if (done) toast(tr(list.length === 1 ? "Took it out of {0}." : "Took {1} products out of {0}.", s.name, list.length));
+  const items = keysOf(list.filter(Boolean));
+  if (state.set && items.length) await takeFromSet(state.set, items, list.length);
 }
-// the selection bar's and right-click's Sets menu, on both pages
-const SET_ACTIONS = () => ({ name: "Sets", items: !featureOn("sets") ? [] : [
-  ...(inSets() && setById(state.set) ? [{ label: tr("Take out of {0}", setById(state.set).name), raw: true, run: takeOutOfSet }] : []),
-  { label: "New set from these...", run: list => addToSet(list, "new") },
-  ...setsInMenu().map(s => ({ label: tr("Add to {0}", s.name), raw: true, run: list => addToSet(list, s.id) })),
-  ...((DATA.sets || []).length > SETS_IN_MENU ? [{ label: "Add to another set...", run: addToAnotherSet }] : [])] });
+// Take these products (keys) out of a set, and say so (n: how many that is to you, a stack of copies being one).
+async function takeFromSet(id, items, n = 1) {
+  const name = ((DATA.sets || []).find(s => s.id === id) || {}).name || "";
+  if (await changeSets({ action: "remove", id, items })) toast(tr(n === 1 ? "Took it out of {0}." : "Took {1} products out of {0}.", name, n));
+}
+// the selection bar's and right-click's Sets menu, on both pages: what's done most first, and easy to see (Take out of
+// the set that's open, New set from these, Add to another set, each with its picture), then the sets you added to last,
+// quieter, under their own heading (the one open isn't among them)
+function SET_ACTIONS() {
+  if (!featureOn("sets")) return { name: "Sets", items: [] };
+  const open = inSets() ? setById(state.set) : null, recent = setsInMenu().filter(s => !open || s.id !== open.id);
+  return { name: "Sets", items: [
+    ...(open ? [{ label: tr("Take out of {0}", open.name), raw: true, main: "minus", run: takeOutOfSet }] : []),
+    { label: "New set from these...", main: "plus", run: list => addToSet(list, "new") },
+    ...((DATA.sets || []).length ? [{ label: "Add to another set...", main: "find", run: addToAnotherSet }] : []),
+    ...recent.map((s, n) => ({ label: s.name, raw: true, minor: true, sub: n ? "" : "Add to a recent set",
+                               name: tr("Add to {0}", s.name), run: list => addToSet(list, s.id) }))] };
+}
 
 let SETS = null;   // the sets as /api/sets has them, each product as it is here (downloaded, yours, or where to buy it)
 let setExtraOpen = null, setExtraDrawnOpen = null, setViewShown = "", setMoreShown = "", setKeysFor = null, setKeys = new Set();
@@ -5503,7 +5546,7 @@ function showSet(id) {   // the Sets tab, at a set (or at every set, for "")
   T.render();
   window.scrollTo({ top: 0 });
 }
-// Read the sets and wishlists (once for each time the page is read).
+// Read the sets and wishlists (once for each time the page is read). Whether they're the ones shown now.
 async function loadSets() {
   const asked = DATA;
   let got;
@@ -5513,21 +5556,28 @@ async function loadSets() {
     got = await r.json();
   } catch (e) { got = { error: true, sets: [] }; }
   got.for = asked;
-  if (asked !== DATA) return;   // (the page has read everything again: it asks again)
+  if (asked !== DATA) return false;   // (the page has read everything again: it asks again)
   SETS = featureSets(got);   // (where the page is is known now, a set or a wishlist: #180)
   if (wishScope() || openWish()) T.render(); else drawSets();   // (a wishlist's tags and creators are in the filters beside it)
+  return !SETS.error;
 }
 // A tile's letters, for a set or product with no picture: its hue and initials (ui/SetArt.svelte draws them).
 const phModel = (name, by) => ({ h: hue(by || name), t: initials(name) });
 // A tile's letters, as markup (Projects' report tiles, and a set's picture that isn't there any more).
 const setPlaceholder = (name, by) => { const p = phModel(name, by); return `<span class="ph" style="--h:${p.h}" translate="no"><b>${esc(p.t)}</b></span>`; };
-function setArtModel(s) {   // the picture you chose for it, else up to four of its products' pictures (ui/SetArt.svelte)
-  if (s.cover) return { src: keyed(s.cover) };
+function setArtModel(s) {   // the picture you chose for it, else up to four of its products' pictures (ui/SetArt.svelte),
+  const ph = phModel(s.name);  // with its letters, which show while they load (and are its picture without one)
+  if (s.cover) return { src: keyed(s.cover), ph };
   const pics = s.items.filter(i => i.pic).slice(0, 4);
-  return pics.length ? { pics: pics.map(i => keyed(i.pic)) } : { ph: phModel(s.name) };
+  return pics.length ? { pics: pics.map(i => keyed(i.pic)), ph } : { ph };
 }
 // Wishlists (issue #158): sets of the kind "wishlist", most read from a store's own list, each product with its price
 const isWish = s => s.kind === "wishlist";
+// Whether a wishlist's product is one Get the free ones takes: on Booth, costing nothing (or from nothing: a free
+// variation beside paid ones), not yours or downloaded already, not a placeholder, a bookmark, or one you removed or
+// hid (api/sets.py's free_to_get says the same, and decides). Products for adults aren't on the page while hidden.
+const freeToGet = (s, i) => isWish(s) && i.store === "booth" && !i.owned && i.download == null && !i.placeholder && !i.bookmark &&
+  i.mark !== "removed" && i.mark !== "hidden" && !!i.price && typeof i.price.amount === "number" && i.price.amount === 0 && !!storeUrl("booth", i.url);
 // Whether a wishlist's product costs less than it did.
 const cheaper = i => i.was && i.price && i.was.currency === i.price.currency && i.price.amount < i.was.amount;
 // Whether a wishlist's product costs more than it did.
@@ -5684,8 +5734,15 @@ function setHeadModel(s) {
     adultText: s.adult ? tr(isWish(s) ? "Adult: it has products for adults in it." : "Adult: it has products for adults in it. Shared, it asks its viewer's age first.") : "",
     source: isWish(s) && s.source ? { store: s.source.store, list: s.source.list,
       text: tr("Your wishlist from {0} ({1}), read {2}.", STORE_NAMES[s.source.store] || s.source.store, s.source.list, s.read ? ago(s.read) : "?") } : null,
-    shareHow: tr(SHARE_HOW), tags: !!UI.set_tags, quiet, quietLabel: tr(isWish(s) ? "More for this wishlist" : "More for this set"),
-    open, saved, extra: setExtraModel(s), find: isWish(s) ? wishFindModel() : null, bar: isWish(s) ? wishBarModel(s) : null };
+    add: isWish(s) ? "" : tr("Add products..."), shareHow: tr(SHARE_HOW), tags: !!UI.set_tags, quiet, quietLabel: tr(isWish(s) ? "More for this wishlist" : "More for this set"),
+    open, saved, extra: setExtraModel(s), find: isWish(s) ? wishFindModel() : null, bar: isWish(s) ? wishBarModel(s) : null,
+    free: freeModel(s) };
+}
+// A wishlist's Get the free ones (N): its free Booth products not yours yet (freeToGet), or null for none.
+function freeModel(s) {
+  const n = s.items.filter(i => freeToGet(s, i)).length;
+  return n ? { label: tr("Get the free ones ({0})", n.toLocaleString()),
+               title: tr("Download their free files from Booth, which adds them to your Booth library") } : null;
 }
 // What's typed in a wishlist's tools, put back once they're drawn again: they're drawn without it, so that typing in
 // them never makes the page draw them again.
@@ -5693,10 +5750,17 @@ function wishToolsNow() {
   for (const x of document.querySelectorAll("#setView input[data-wish]")) x.value = WISH[x.dataset.wish] || "";
   const clear = $('#setView [data-setx="wclear"]');
   if (clear) clear.hidden = !(WISH.min || WISH.max);
-  const find = $("#setView [data-wishfind]");
-  if (find) {
-    find.value = WISH.find || "";
-    for (const a of document.querySelectorAll("#setView [data-findon]")) a.href = storeSearch(a.dataset.findon, find.value);
+  const find = $("#setView [data-wishfind]"), on = $("#setView [data-wishfindon]");
+  if (find) find.value = WISH.find || "";
+  if (on && WISH.on && [...on.options].some(o => o.value === WISH.on)) on.value = WISH.on;
+  wishFindNow();
+}
+// A wishlist's Search: the store chosen to search on (Every store, on Nexyy, to begin with), with your words.
+function wishFindNow() {
+  const find = $("#setView [data-wishfind]"), on = $("#setView [data-wishfindon]");
+  for (const a of document.querySelectorAll("#setView [data-findon]")) {
+    if (on) a.dataset.findon = on.value;
+    a.href = safeUrl(storeSearch(a.dataset.findon, find ? find.value : ""));
   }
 }
 /* A set's note and photos (issue #256): once saved, shown as they're shared, and changed only after Edit, which opens
@@ -5853,7 +5917,7 @@ function setMoreModel(s) {
 // A wishlist open: its products in two groups that fold away, what isn't yours yet and what is, in the page's sort,
 // narrowed by the filters beside it (its suggested tags, words its products' names share, your tags on the ones you
 // have, and its creators), the search and a price range above it, in one of its currencies
-const WISH = { set: "", cur: "", min: "", max: "", find: "" };
+const WISH = { set: "", cur: "", min: "", max: "", find: "", on: "" };
 // The wishlist open, or null.
 const openWish = () => { const s = inSets() && state.set && SETS && !SETS.error ? SETS.sets.find(x => x.id === state.set) : null; return s && isWish(s) ? s : null; };
 let wishScoped;   // the wishlist the filters were last for ("" none, undefined not known yet)
@@ -6023,7 +6087,7 @@ function setItemModel(s, i) {
     : i.owned && i.lib ? `/#store=Sets&set=${encodeURIComponent(s.id)}&open=${encodeURIComponent(i.lib)}` : buy;
   const tags = setTags({ store_tags: i.tags }), price = !i.owned && !i.local ? priceModel(i) : null;
   return { cls: `slot ext${buy ? " wanted" : ""}${i.placeholder ? " planned" : ""}${i.adult ? " adult" : ""}`,
-    art: i.pic ? { src: keyed(i.pic) } : { ph: phModel(i.name, i.creator) }, notch: i.placeholder ? null : notchModel(i.store || "local", []),
+    art: { ...(i.pic ? { src: keyed(i.pic) } : {}), ph: phModel(i.name, i.creator) },   // (its letters while it loads) notch: i.placeholder ? null : notchModel(i.store || "local", []),
     adult: !!i.adult, name: i.name, by: i.creator ? tr("by {0}", i.creator) + " · " : "", store, tags: tags && tags.length ? tags : null,
     href: !href ? "" : href === buy ? safeUrl(buy) : safeUrl(new URL(href, location.href).href), buy: !!buy && href === buy,
     placeholder: i.placeholder ? { key: i.key, options: s.items.filter(x => !x.placeholder).map(x => ({ key: x.key, name: x.name })) } : null,
@@ -6033,6 +6097,7 @@ function setItemModel(s, i) {
     mark: isWish(s) && !i.owned && !i.local && !i.placeholder && featureOn("adult")
       ? { key: i.key, on: !!i.adult, title: tr(i.adult ? "Marked 18+. Choose to say it isn't for adults" : "Mark as 18+"),
           label: tr(i.adult ? "{0} is marked 18+. Say it isn't for adults" : "Mark {0} as 18+", i.name) } : null,
+    free: freeToGet(s, i) ? { key: i.key, label: tr("Get it free"), title: tr("Download its free files from Booth, which adds it to your Booth library") } : null,
     what: i.placeholder ? "" : i.download != null ? tr("Downloaded") : i.owned ? tr("In your library") : i.local ? tr("Not in Local now") : buy ? tr("Buy on {0}", store) : tr("No store link"),
     out: { key: i.key, title: tr(isWish(s) ? "Take it off this wishlist" : "Take it out of the set"),
            label: tr(isWish(s) ? "Take {0} off this wishlist" : "Take {0} out of the set", i.name) } };
@@ -6052,9 +6117,20 @@ function drawSets() {
     rest = s ? setMoreModel(s) : null;
   }
   const headNow = JSON.stringify(head), restNow = JSON.stringify(rest);
+  // a splash while they're read and their pictures in view come in (ui/SetsSplash.svelte): put up when Sets and
+  // Wishlists opens, or another set does, and told once what opened there is drawn
+  const at = on ? state.set || "*" : "";
+  HoardUI.sets.opening($("#setSplash"), at, at && { title: setsSplashTitle(), host: view, watch: [view, $("#grid"), more] }, tr);
   if (headNow !== setViewShown) { HoardUI.sets.view(view, head && head[0], head && head[1], tr); setViewShown = headNow; wishToolsNow(); }
   if (restNow !== setMoreShown) { HoardUI.sets.more(more, rest, tr); setMoreShown = restNow; }
+  if (at && head && head[0] !== "reading") HoardUI.sets.ready(at);
   showSpots();   // (what's new on a set's page, after an update: issue #244)
+}
+// What Sets and Wishlists' splash says: the set or wishlist opening, by its name once it's known, or the sets.
+function setsSplashTitle() {
+  const s = state.set && SETS ? SETS.sets.find(x => x.id === state.set) : null;
+  if (s) return tr("Opening {0}", s.name);
+  return featureOn("wishlists") ? tr("Opening your sets and wishlists") : tr("Opening your sets");
 }
 // How many sets you have, in words.
 // Sets and Wishlists' heading: what's there, as its tab counts it (wishlists too, when there are any: the tab said 2
@@ -6208,6 +6284,7 @@ function showShare(s, got) {
       act.disabled = false;
       if (!r.ok) { toast(r.data.error || "The short link couldn't be deleted."); return; }
       got.short = null; drawShort(); toast("Deleted the short link.");
+      setsAgain();
       return;
     }
     if (act.dataset.short === "split") {
@@ -6217,7 +6294,7 @@ function showShare(s, got) {
       if (!r.ok) { toast(r.data.error || "That set couldn't be split."); return; }
       control.close("no");
       toast(tr("Made {0} sets from {1}, each small enough to share. Share each one from its tile.", r.data.made.length, s.name));
-      await T.reload();
+      await setsAgain();
       return;
     }
     if (!canLock()) { toast(NO_LOCK); return; }
@@ -6229,6 +6306,7 @@ function showShare(s, got) {
     const was = got.short;
     got.short = r.data.short; drawShort();
     toast(tr(was ? "Updated the short link. It works until {0}." : "Made a short link. It works until {0}.", day(got.short.expires)));
+    setsAgain();   // (its tile says it has one)
     box.querySelector("input").select();
   });
   HoardUI.dialogs.open({ kind: "host", cls: "share", width: "mid", icon: "link", title: s.name, nameTitle: true, content: d, control, tr,
@@ -6296,7 +6374,7 @@ async function deleteSets(list) {
   if (kept) toast(tr("Hoard's share server couldn't be reached, so a short link wasn't deleted. It stops working on {0}.", day(kept)));
   sel.ids.clear();
   if (list.some(s => s.id === state.set)) state.set = "";
-  await T.reload();
+  await setsAgain();
 }
 // what can be done to the sets chosen on the Sets tab (the selection bar, and a right-click on a set's tile)
 const SET_TILE_ACTIONS = () => {
@@ -6348,7 +6426,7 @@ async function importSetFiles(files, also = "") {
   }
   if (n) {
     card.stage(tr("Opening it..."), jsons, jsons);
-    try { await T.reload(); showSet(made.id); }   // (the Sets tab reads its sets again with the page)
+    try { await setsAgain(); showSet(made.id); }
     catch (e) { /* (imported all the same: it shows when the page next reads its sets) */ }
   }
   if (card) {   // (what came in and what didn't, together: one never hides another)
@@ -6493,6 +6571,7 @@ async function setAct(e) {
     for (const x of document.querySelectorAll("#setView input[data-wish]")) x.value = "";
     return wishChanged();
   }
+  if (act === "addproducts") return addProductsTo(s);
   if (act === "addlinks") return addByLinks(s);
   if (act === "markphoto") return markPhoto(s, +b.dataset.n);
   if (act === "photobig") {   // a photo's small preview, full width, and back (issue #404)
@@ -6503,6 +6582,7 @@ async function setAct(e) {
   }
   if (act === "showphotos") { PHOTOS_SHOWN.add(s.id); return showSet(s.id); }   // (someone else's set's photos: asked for)
   if (act === "project") return newProjectWithSet(s);
+  if (act === "getfree") return getFree(s, b.dataset.key);
   if (act === "share") shareSet(s);
   else if (act === "download") { const keys = notDownloaded([s]); if (keys.length) T.download(keys); }
   else if (act === "picture") setPicture(s);
@@ -6570,6 +6650,23 @@ async function setAct(e) {
 // Read my wishlists: from each store chosen, in its own signed-in window, as a task (hoard/wishlists.py). Not from
 // Jinxxy, which Hoard no longer reaches (5.2.1): its wishlists read before stay, as they were.
 const WISH_STORES = ["booth", "gumroad", "payhip"];
+// Get the free ones: a wishlist's free Booth products (key: one of them, else every one, freeToGet), once you've said
+// so. Hoard downloads each one's free files from its page on Booth, which adds it to your Booth library; a file you
+// have already isn't downloaded again (api/sets.py, jobs.py's "free").
+async function getFree(s, key) {
+  const items = s.items.filter(i => freeToGet(s, i) && (!key || i.key === key));
+  if (!items.length) return;
+  const one = items.length === 1, shown = items.slice(0, 8).map(i => "   " + i.name).join("\n");
+  const more = items.length > 8 ? "\n   " + tr("and {0} more", (items.length - 8).toLocaleString()) : "";
+  if (!await ask((one ? tr("Get {0} free from Booth?", items[0].name) : tr("Get these {0} free products from Booth?", items.length.toLocaleString()))
+                 + (one ? "" : "\n\n" + shown + more) + "\n\n"
+                 + tr("Hoard downloads the free files from each one's page on Booth, which adds it to your Booth library. Downloading a product means you accept its creator's terms of use, on its page. Files you have already aren't downloaded again."),
+                 one ? "Get it free" : "Get them free")) return;
+  const r = await apiPost("/api/wishlists/free", { id: s.id, keys: items.map(i => i.key) });
+  if (!r.ok) { toast(r.data.error || "Hoard is busy. Try again when it's done."); return; }
+  toast(r.data.started === "queued" ? "Hoard will get them once it finishes what it's doing now. See Tasks."
+        : "Getting them from Booth. Tasks shows how it's going.");
+}
 // Read your wishlists from the stores (asking which, unless only names them); with list, a quick refresh of that one
 // wishlist on only's store (issue #331): the start of it, the rest kept.
 async function readWishlists(only, list) {
@@ -6608,7 +6705,7 @@ async function signedInStores() {
 // Is a task running, or waiting its turn, in any of Hoard's lanes (/api/tasks): the main one, Projects', or the side lane
 // beside them, where Local's small tasks run (issue #403). Missing the side lane, a dropped file's Add to Local was taken
 // for done at the first look: the page was read again before it was added, and the last add's message was shown.
-const taskBusy = (t, task) => [t.current, t.project, t.side].some(c => c && c.task === task) || (t.queue || []).some(q => q.task === task);
+const taskBusy = (t, task) => [t.current, t.project, t.side, t.store].some(c => c && c.task === task) || (t.queue || []).some(q => q.task === task);
 // Waits for a task (running or waiting its turn) to end, then gives how it went (Tasks' finished entry), or null
 async function whenTaskEnds(task, every = 1500) {
   for (let n = 0; n < 4800; n++) {
@@ -6670,13 +6767,18 @@ function wireSets() {
   $("#setView").addEventListener("toggle", e => {   // (folded or opened by you, not as it was drawn: kept for the next set)
     if (e.target.matches && e.target.matches("details.setextra") && e.target.open !== setExtraDrawnOpen) setExtraOpen = setExtraDrawnOpen = e.target.open;
   }, true);
-  $("#setView").addEventListener("input", e => {   // a wishlist's Find more to add: each site's search, with your words
+  $("#setView").addEventListener("input", e => {   // a wishlist's Find more to add: the chosen site's search, with your words
     if (!e.target.matches("[data-wishfind]")) return;
     WISH.find = e.target.value;
-    for (const a of document.querySelectorAll("#setView [data-findon]")) a.href = storeSearch(a.dataset.findon, e.target.value);
+    wishFindNow();
   });
-  $("#setView").addEventListener("keydown", e => {   // Enter: Nexyy, which searches them all
-    if (e.key === "Enter" && e.target.matches("[data-wishfind]") && e.target.value.trim()) { e.preventDefault(); $("#setView [data-findon=nexyy]").click(); }
+  $("#setView").addEventListener("change", e => {   // ...and where to search them, kept while Hoard is open
+    if (!e.target.matches("[data-wishfindon]")) return;
+    WISH.on = e.target.value;
+    wishFindNow();
+  });
+  $("#setView").addEventListener("keydown", e => {   // Enter: Search, on the site chosen
+    if (e.key === "Enter" && e.target.matches("[data-wishfind]") && e.target.value.trim()) { e.preventDefault(); $("#setView a[data-findon]").click(); }
   });
   $("#setMore").addEventListener("toggle", e => {   // a wishlist's groups: folded or not, kept with your other folds
     const d = e.target;
@@ -6708,7 +6810,7 @@ async function addSharedSet(given = "") {
     const r = await apiPost("/api/sets", { action: "import", code });
     if (!r.ok) { card.finish({ said: tr(r.data.error || "That set couldn't be added."), how: "error" }); return; }
     card.stage(tr("Opening it..."));
-    await T.reload();   // (the Sets tab reads its sets again with the page)
+    await setsAgain();
     showSet(r.data.made);
     const got = r.data.imported || { name: (setById(r.data.made) || {}).name || "", items: 0, left_out: 0 };
     card.finish({ said: tr("Added the shared set."), how: got.left_out ? "warn" : "ok",
@@ -6790,7 +6892,7 @@ async function addByLinks(s, given = "") {
     later = r.ok ? (r.data.links || []).filter(x => x.browser) : [];
     failed.push(...(r.ok ? (r.data.links || []).filter(x => x.error) : refused.map(x => ({ link: x.link, error: r.data.error || "That set couldn't be changed." }))));
   }
-  if (added.length) await T.reload().catch(() => {});   // (the wishlist, with them in it)
+  if (added.length) await setsAgain().catch(() => {});   // (the wishlist, with them in it)
   const marks = added.filter(x => x.bookmark).length;   // (Jinxxy's: kept as links, for you to fill in)
   card.finish({
     said: [added.length ? tr(added.length === 1 ? "Added {0}." : "Added {0} products.", added.length === 1 ? added[0].added : added.length) : tr("Nothing was added yet."),
@@ -6948,7 +7050,7 @@ function wireTasks() {
 }
 // Keeps the Tasks count up to date, and brings up a download or sync that was waiting its turn when it starts.
 let lastTask = null;   // a check of the downloads that just ended: the Downloads page shows what it found
-let lastSideTask = null;   // the same, in the side lane (issue #403)
+let lastSideTask = null, lastStoreTask = null;   // the same, in the lanes beside it (issue #403)
 // The tasks whose end changes what Downloads shows (it reads its products again).
 const DISK_TASKS = ["verify", "add-local", "move", "rescan-local", "remove-local", "delete-files"];
 // Ask before Hoard closes (saying what's still running).
@@ -6957,7 +7059,7 @@ async function askClose() {
   if (!d || d.open) return;
   let st = {};
   try { st = await (await api("/api/status", { cache: "no-store" })).json(); } catch (e) { /* stopped */ }
-  const lanes = [st.job || {}, st.project_job || {}], on = lanes.filter(j => j.running);   // (and a project's task)
+  const lanes = jobLanes(st), on = lanes.filter(j => j.running);
   const waiting = lanes.reduce((n, j) => n + (j.queue || []).length, 0);
   $("#closeWhat").textContent = (on.length ? `${on.map(j => j.job_label || "A job").join(" and ")} ${on.length === 1 ? "is" : "are"} running` : "Nothing is running")
     + (waiting ? `, and ${waiting} more ${waiting === 1 ? "is waiting its turn" : "are waiting their turn"}.` : ".");
@@ -7002,7 +7104,7 @@ function wireClose() {
 async function afterQueuedJob(r, task, reload) {
   if (!queuedToast(r)) toast("Doing it now. Follow it in Tasks.");
   for (let n = 0; n < 2400; n++) {
-    await new Promise(ok => setTimeout(ok, 1500));
+    await new Promise(ok => setTimeout(ok, n < 20 ? 300 : 1500));   // (a quick one shows it's done at once)
     let t = {};
     try { t = await (await api("/api/tasks", { cache: "no-store" })).json(); } catch (e) { return; }
     if (taskBusy(t, task)) continue;
@@ -7526,8 +7628,8 @@ function tourOffer() {
 }
 // The tour's buttons: Take the tour again, and its card's.
 function wireTour() {
-  const again = $("#tourAgain");
-  if (again) again.addEventListener("click", () => {
+  for (const again of document.querySelectorAll("#tourAgain, #menuTour")) again.addEventListener("click", () => {
+    if (again.id === "menuTour") closeBarMenu();
     if (onDownloads()) { tourSave(TOUR.steps[0].id); navigateApp("/"); } else tourStart(0);
   });
   const note = $("#tourNote");

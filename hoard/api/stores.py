@@ -90,7 +90,8 @@ def post_api_signin_link(self, path, body, query):
     """POST /api/signin-link. Serve this endpoint through the shared HTTP boundary."""
     srv = self.server
     u = app.urlparse(self.path)
-    why = srv.jobs.open_link(str(body.get("url") or "").strip()[:2000])
+    lane = srv.store_jobs if srv.store_jobs.state.get("task") == "login" else srv.jobs   # (whichever the window is open in)
+    why = lane.open_link(str(body.get("url") or "").strip()[:2000])
     return self._json({"error": why}, 400) if why else self._json({"ok": True})
 
 
@@ -102,6 +103,35 @@ def post_api_setup_browser(self, path, body, query):
     if not started:
         return self._json({"error": "Installing Hoard's browser is already waiting its turn."}, 409)
     return self._json({"ok": True, "queued": started == "queued"}, 202)
+
+
+def _backup_before_sign_out(self, store: str) -> dict | None:
+    """A backup of everything, made before Sign out takes one store's products out of the library list, so they can
+    be put back: a tester signed out of Payhip to read it with another browser, and its list of 540 went (6.0 beta 4).
+    None for every store at once ("all"): that's how you take all of it off this computer (the wiki's Deleting
+    everything), and a backup in Documents would keep it there. {"name": its file's name, "hidden": how many of the
+    store's hidden products it leaves out, the hidden library being locked}, or None when the store has nothing to take
+    out (or is one Hoard no longer reads: its products stay) or it couldn't be saved; the sign-out goes ahead all the
+    same, as it's also how you take an account off this computer."""
+    from ..stores import policy
+    from ..tags import key_resolver
+    if store == "all" or not policy.online(store):
+        return None
+    srv = self.server
+    items, _ = srv.lib.snapshot()
+    key_of = key_resolver()
+    keys = {key_of(i["store"], i["name"], i.get("id")) for i in items if i.get("store") == store}
+    if not keys:
+        return None
+    unlocked = self._unlocked()
+    hidden = 0 if unlocked else len(keys & set(app.MarkStore().keys("hidden")))
+    try:
+        with srv.cfg_lock:
+            doc = app.backup.make(srv.cfg, app.public_settings(srv.cfg), srv.lib, unlocked)
+        return {"name": app.backup.save(doc, label=" (before signing out)").name, "hidden": hidden}
+    except OSError as e:
+        print(f"No backup before signing out: {e.strerror or e}", flush=True)
+        return None
 
 
 def post_api_refresh(self, path, body, query):
@@ -137,11 +167,13 @@ def post_api_refresh(self, path, body, query):
             if isinstance(k, str) and 0 < len(k) <= 400] or None
     # the library item chosen in the Library, so the download can go straight to it
     item = body.get("item") if isinstance(body.get("item"), str) and 0 < len(body.get("item")) <= 400 else None
+    backup = _backup_before_sign_out(self, stores[0]) if task == "logout" else None
     started = srv.jobs.start(task, stores[:1] if task in ("login", "logout") else stores,
                              skip_imported=bool(body.get("all")), only=only, keys=keys,
                              items=[item] if item and task in ("download", "check-updates") else None,
                              chosen=self._remember_files(app.chosen_files(body.get("files"))) if task == "download" else None,
-                             then_refresh=body.get("refresh") is not False)   # (the setup assistant's sign-ins: #373)
+                             then_refresh=body.get("refresh") is not False,   # (the setup assistant's sign-ins: #373)
+                             backup=backup)
     if not started:
         return self._json({"error": "That's already waiting its turn in Tasks (or the queue is full)."}, 409)
     self._json({"ok": True, "queued": started == "queued"}, 202)

@@ -12,7 +12,7 @@ import time
 import traceback
 from pathlib import Path
 
-from .browser import (Blocked, CheckWindowClosed, LEGACY_PROFILE, PageLoadError, ProfileBusy, SigninsUnprotected, SignInWindow, _playwright, _remove_tree,
+from .browser import (Blocked, CheckWindowClosed, StoreBlocked, LEGACY_PROFILE, PageLoadError, ProfileBusy, SigninsUnprotected, SignInWindow, _playwright, _remove_tree,
                       browser_name, browser_page, check_saved_signin, chosen_channel, for_signin, launch, made_with_another,
                       note_signin_browser, sign_out, signin_browser, signins_root, start_afresh, use_channel)
 from .safety import store_link
@@ -221,8 +221,9 @@ TASK_NAMES = {"refresh": "Refresh", "quick-refresh": "Quick refresh", "sync": "S
               "verify": "Check downloads", "add-local": "Add to Local", "move": "Move to another library folder",
               "rescan-local": "Rescan in Local", "remove-local": "Take out of Local",
               "delete-files": "Delete downloaded files", "routine": "Routine check", "project": "Projects",
-              "wishlists": "Read wishlists", "quick-wishlist": "Quick refresh", "links": "Add products by link", "list-files": "See what's in it", "konoasset": "Bring in from KonoAsset", "bblm": "Bring in from BB's Library Manager"}
+              "wishlists": "Read wishlists", "quick-wishlist": "Quick refresh", "links": "Add products by link", "free": "Get the free ones", "list-files": "See what's in it", "konoasset": "Bring in from KonoAsset", "bblm": "Bring in from BB's Library Manager"}
 MAX_QUEUE = 50       # jobs waiting at once
+FREE_MOST = 100      # products Get the free ones takes at once (api/sets.py, _free)
 MAX_HISTORY = 60     # finished jobs kept in the Tasks tab (tasks.json)
 MAX_TRAIL = 400      # lines kept of each job's progress
 # Issue #475: a task's own count, in what it says ("Booth: item 7 of 40", "Product pages, 3 of 12"), and how long
@@ -244,7 +245,7 @@ RESUMED_PROJECT = {"backup", "refresh", "git-fetch"}   # (a Projects task's "op"
 # however it was asked for (the pages, the command line, the routine check, one waiting from before). Not logout: for
 # such a store it only deletes Hoard's saved sign-in on this computer, never asking the store (browser.sign_out).
 ONLINE_TASKS = {"refresh", "quick-refresh", "sync", "download", "check-updates", "login", "wishlists",
-                "quick-wishlist", "links", "list-files", "routine"}
+                "quick-wishlist", "links", "free", "list-files", "routine"}
 
 
 def closed_message(label: str) -> str:
@@ -263,6 +264,16 @@ def blocked_message(store: str, label: str, error: Exception, wishlists: bool = 
     importing = (" Or import your library: open it in your usual browser, scroll to the bottom, press Ctrl+S and save "
                  "it as \"Webpage, Single File\" (each page of it, and for Payhip each shop's), then choose Import pages "
                  "here.") if store in IMPORTABLE and not wishlists else ""
+    if isinstance(error, StoreBlocked):   # Cloudflare's "Sorry, you have been blocked": nothing to pass, nor to wait for
+        said = ", ".join(x for x in (f"Cloudflare error {error.code}" if error.code else "Cloudflare",
+                                     f"Ray ID {error.ray}" if error.ray else "") if x)
+        if error.code == "1015":   # (too many requests: for a while)
+            return f"{label} is limiting how often its website is read ({said}). Try again in an hour or so." + importing
+        own = (" or save your wishlist pages from your own browser and choose Import saved pages in Wishlists."
+               if wishlists else "")
+        return (f"{label}'s website blocked Hoard's browser ({said}). There's no check to pass: the block is set on "
+                f"{label}'s side, and Hoard won't try to get round it." + (own or importing or
+                f" Open {label} in your usual browser instead."))
     if not getattr(error, "check", True):   # (refused for now, with no check to pass: busy, or down)
         return f"{label} refused Hoard's browser for now ({why}). Try again later." + importing
     first = (f"{label}'s check didn't let Hoard's browser in ({why}). Choose Sign in on its row in Stores: pass the "
@@ -302,6 +313,12 @@ def project_tasks_file():
 
 PROJECTS = "projects"   # Projects' lane: its tasks run on a thread of their own, never waiting behind a sync or download
 SIDE = "side"           # small tasks, beside the main lane's when they don't get in its way (issue #403)
+STORE = "store"         # reading a store or signing in to it, beside a download from another one
+
+
+def store_tasks_file():
+    """The store lane's finished tasks: its own file, as the side lane's are (see Jobs)."""
+    return data_dir() / "store-tasks.json"
 
 
 def side_tasks_file():
@@ -313,6 +330,9 @@ def side_tasks_file():
 # of files, Local's tasks, deleting downloaded files and checking downloads. Each goes there only while it doesn't
 # clash with what the main lane is running (claims), and waits in the main lane's queue as before when it does.
 SIDE_TASKS = frozenset({"list-files", "add-local", "konoasset", "bblm", "rescan-local", "remove-local", "delete-files", "verify"})
+# Reading a store's library or wishlists, or signing in or out, waited for a whole download to end though it was from
+# another store: while the main lane runs one, these run in the store lane beside it when they don't clash with it.
+STORE_TASKS = frozenset({"refresh", "quick-refresh", "login", "logout", "wishlists", "quick-wishlist", "links"})
 EVERY_STORE = "store:*"
 
 
@@ -336,6 +356,8 @@ def claims(spec: dict | None) -> frozenset:
         return frozenset()   # (Projects' own lane, beside every other, as before)
     if task in ("download", "check-updates"):
         return frozenset(store | {"downloads"})
+    if task == "free":   # (it downloads, then reads the store's library again)
+        return frozenset(store | {"downloads", "library"})
     if task in ("refresh", "quick-refresh", "login", "logout", "wishlists", "quick-wishlist", "links"):
         return frozenset(store | {"library"})
     if task == "install-browser":
@@ -411,8 +433,8 @@ class Jobs:
         self.cfg, self.lib = cfg, lib
         self.scheduler = scheduler or Scheduler(persistent=False)
         self.lane = lane
-        self._prefix = {PROJECTS: "p", SIDE: "s"}.get(lane, "")   # (its jobs' ids, told apart from the main lane's)
-        self.side: "Jobs | None" = None   # the main lane's side lane, for the small tasks that can run beside it (#403)
+        self._prefix = {PROJECTS: "p", SIDE: "s", STORE: "t"}.get(lane, "")   # (its jobs' ids, told apart from the main lane's)
+        self.sides: list["Jobs"] = []     # the main lane's side and store lanes, for what can run beside it (#403)
         self.peers: list["Jobs"] = []     # the lanes whose running task one of this lane's mustn't clash with
         self.gate = threading.Lock()      # (shared with the peers: what's running is looked at, and changed, one at a time)
         self.on_download_done = on_download_done or (lambda: None)
@@ -425,11 +447,13 @@ class Jobs:
         self._forced = False     # Force stop was chosen for the running job
         self._sign_in = None     # the sign-in window open now, for Force stop to close
         self.busy = threading.Lock()
+        self._held: frozenset | None = None   # what this lane's runner is held for, when it isn't a task (held)
         self.stop = threading.Event()
         self.pending_link: str | None = None   # a sign-in link from an email, for the open sign-in window
         self.state = {"running": False, "task": None, "store": None, "message": "", "error": None,
                       "log": [], "report": None, "sync": False, "scheduled": False, "diagnostic": None,
-                      "queue": [], "job_id": None, "transfer": None, "partial": None, "pace": None}
+                      "queue": [], "job_id": None, "transfer": None, "partial": None, "pace": None,
+                      "nth": 0}   # (how many of STORE_TASKS it has started: one that began and ended between looks is seen)
         self._queue: list[dict] = []        # jobs waiting their turn, oldest first
         self._qlock = threading.Lock()      # the queue, and taking the runner from it
         self._current: dict | None = None
@@ -496,7 +520,7 @@ class Jobs:
 
     def _history_file(self):
         """Where this lane's finished tasks are kept (Projects' and the side lane's apart from the rest)."""
-        return project_tasks_file() if self.lane == PROJECTS else side_tasks_file() if self.lane == SIDE else tasks_file()
+        return {PROJECTS: project_tasks_file, SIDE: side_tasks_file, STORE: store_tasks_file}.get(self.lane, tasks_file)()
 
     def _counted(self, **counts: int) -> None:
         """What a task did, in numbers alone, kept with its report for its news (issue #342: "Add to Local: done"
@@ -527,12 +551,15 @@ class Jobs:
 
     def _stores_in_use(self) -> set:
         """The stores the task running now reads from or signs in to (all of them, for one that says none, or all),
-        whose pages the background reader leaves until it's done."""
-        job = self._current if self.state.get("running") else None
-        if not job or job.get("task") in self.NO_STORE_TASKS:
-            return set()
-        stores = [s for s in (job.get("stores") or []) if isinstance(s, str)]
-        return set(STORES) if not stores or "all" in stores else set(stores)
+        whose pages the background reader leaves until it's done; in the lanes beside this one too."""
+        used = set()
+        for lane in (self, *self.peers):
+            job = lane._current if lane.state.get("running") else None
+            if not job or job.get("task") in self.NO_STORE_TASKS:
+                continue
+            stores = [s for s in (job.get("stores") or []) if isinstance(s, str)]
+            used |= set(STORES) if not stores or "all" in stores else set(stores)
+        return used
 
     def _store_pages_step(self, context):
         """A few of each store's products' pages, the stores side by side (each at its own pace: they're different
@@ -581,14 +608,16 @@ class Jobs:
               scheduled: bool = False, keys: list[str] | None = None, queue: bool = True,
               items: list[str] | None = None, local: dict | None = None, move: dict | None = None,
               files: dict | None = None, chosen: dict | None = None, project: dict | None = None,
-              then_refresh: bool = True) -> str | None:
+              then_refresh: bool = True, backup: dict | None = None) -> str | None:
         """Start a job in the background, or when one is running, queue it to start after (and after anything
         already waiting). Returns "started", "queued", or None: not started, because something is running and
         queue is False, the same job is already waiting, or the queue is full. items: the library items (by key) a
         download is for, when it's for chosen ones, so it can go straight to them. files: what a rescan, a take-out
         of Local or a deletion of downloaded files is for, when it waits its turn. chosen: of a download, the files
         chosen of each product ({tag_key: [file names]}) when you left some out. then_refresh: a sign-in reads the
-        store once its window is closed (the setup assistant's don't: Finish reads every store, issue #373). A store
+        store once its window is closed (the setup assistant's don't: Finish reads every store, issue #373). backup: of
+        a sign-out, the backup made just before it ({"name", "hidden"}: api/stores.py), which the store's row then
+        points to. A store
         Hoard no longer reaches (stores/policy.py) is left out of an online task; one that was for it alone isn't
         started (None)."""
         if task in ONLINE_TASKS and stores and not policy.online_stores(stores):
@@ -598,19 +627,61 @@ class Jobs:
                 "scheduled": scheduled, "keys": list(keys) if keys else None, "items": list(items) if items else None,
                 "local": dict(local) if local else None, "move": dict(move) if move else None,
                 "files": dict(files) if files else None, "chosen": dict(chosen) if chosen else None,
-                "project": dict(project) if project else None, "then_refresh": bool(then_refresh)}
-        # a small task beside what the main lane runs, when it doesn't get in its way (issue #403); one that does
-        # waits its turn here, as every task did before
-        if self.side is not None and task in SIDE_TASKS and not clash(claims(spec), self.running_claims()):
-            return self.side._take(spec, queue)
+                "project": dict(project) if project else None, "then_refresh": bool(then_refresh),
+                "backup": dict(backup) if isinstance(backup, dict) else None}
+        # a small task, or one with another store, beside what the main lane runs, when it doesn't get in its way (issue
+        # #403); one that does waits its turn here, as every task did before
+        beside = [lane for lane in self.sides if lane.takes(task, self.state["running"])]
+        if beside and not clash(claims(spec), self.running_claims()):
+            for lane in beside:
+                if lane.free_for(spec) and lane._take(spec, False):
+                    return "started"
+            if task in SIDE_TASKS:
+                return beside[0]._take(spec, queue)
         return self._take(spec, queue)
+
+    def takes(self, task: str, main_busy: bool) -> bool:
+        """Whether this lane is one a task can run in beside the main lane's: the side lane, any small one; the store
+        lane, reading or signing in to a store while the main lane is busy (with nothing running it's the main lane's,
+        as ever), and a product's list of files, so one never waits behind a check of every download."""
+        return task in SIDE_TASKS if self.lane == SIDE else (task in STORE_TASKS and main_busy) or task == "list-files"
+
+    def free_for(self, spec: dict) -> bool:
+        """Whether this lane could start spec at once: nothing runs or waits in it, and nothing running beside it
+        would get in the way."""
+        with self.gate:
+            return not self._queue and not self.busy.locked() and not self._clashes(spec)
 
     def running_claims(self) -> frozenset:
         """What this lane's running task uses (claims), or nothing while none runs. Its runner held for something
-        that isn't a task (the catalog written again, say) counts as using everything."""
+        that isn't a task uses what it said it does (held), or everything."""
         if self.state.get("running"):
             return claims(self._spec)
-        return claims({"task": None}) if self.busy.locked() else frozenset()
+        if not self.busy.locked():
+            return frozenset()
+        return claims({"task": None}) if self._held is None else self._held
+
+    @contextlib.contextmanager
+    def held(self, uses: frozenset):
+        """This lane's runner held for short work that isn't a task and uses only these (claims): the catalog written
+        again, the Local sync folder's look, a download's files deleted there and then. Gives True, or False when
+        something here, or a task in a lane beside it, is in the way. Meanwhile a task that uses none of it starts in
+        another lane as ever, rather than waiting for this to end, and one that does starts once it has."""
+        if not self.busy.acquire(blocking=False):
+            yield False
+            return
+        with self.gate:
+            free = not any(clash(uses, peer.running_claims()) for peer in self.peers)
+            self._held = uses if free else None
+        try:
+            yield free
+        finally:
+            with self.gate:
+                self._held = None
+            self.busy.release()
+            for peer in self.peers:
+                peer.kick()
+            self.kick()
 
     def _clashes(self, spec: dict) -> bool:
         """Whether spec would get in the way of a peer lane's running task (call with the gate held)."""
@@ -732,6 +803,7 @@ class Jobs:
         self._trail = []
         self.stop.clear()
         self._forced = False   # (a Force stop that came as the last job ended isn't this one's)
+        self.state["nth"] += task in STORE_TASKS
         self.state.update(error=None, partial=None, log=[], report=None, diagnostic=None, scheduled=scheduled, message="",
                           transfer=None, reason=None,
                           job_id=self._current["id"], job_label=self._current["label"])
@@ -764,7 +836,7 @@ class Jobs:
         elif task == "login":
             target = lambda s: self._login_then_refresh(s, refresh=spec.get("then_refresh", True))  # noqa: E731
         elif task == "logout":
-            target = self._logout
+            target = lambda s: self._logout(s, backup=spec.get("backup"))  # noqa: E731
         elif task == "wishlists":
             target = self._wishlists
         elif task == "quick-refresh":
@@ -773,6 +845,8 @@ class Jobs:
             target = lambda s: self._quick_wishlist(s, only or "")  # noqa: E731
         elif task == "links":   # (spec's "local": {"set": its id, "links": [...]}, issue #387)
             target = lambda s: self._links(s, spec.get("local") or {})  # noqa: E731
+        elif task == "free":   # (spec's "local": {"set": its id, "products": [...]}: api/sets.py's Get the free ones)
+            target = lambda s: self._free(s, spec.get("local") or {})  # noqa: E731
         else:
             target = lambda s: self._refresh(s, skip_imported)  # noqa: E731
         self.state["running"] = True   # before the thread starts, so a page asking straight away sees it
@@ -1029,7 +1103,7 @@ class Jobs:
         try:
             with capture_log(sink):
                 done = move_product(self.cfg, root_dir(self.cfg), str(what.get("key") or ""), what.get("to"),
-                                    committed=lambda: moved.append(True))
+                                    committed=lambda: moved.append(True), places=what.get("places"))
         except Cancelled:
             self._set(message="Stopped. Nothing was moved, so everything is where it was.")
             return
@@ -1101,7 +1175,7 @@ class Jobs:
         self._set(task=task, message=f"{TASK_NAMES[task]}: {name}")
         try:
             if task == "delete-files":
-                done = delete_downloaded_files(self.cfg, root, set(what.get("keys") or []))
+                done = delete_downloaded_files(self.cfg, root, set(what.get("keys") or []), places=what.get("places"))
                 message = (f"Deleted {done['files']:,} {'file' if done['files'] == 1 else 'files'} of {name}."
                            + (" Its folder still has other files, so it was kept." if done["kept"] else ""))
                 self._counted(deleted=done["files"])
@@ -1341,6 +1415,7 @@ class Jobs:
         self._set(message=summary, log=lines[-200:])
         for line in [summary] + lines:
             print(f"Check downloads: {line}", flush=True)
+        self.on_download_done()   # (what it found missing or changed outside Hoard: the pages look at the disk again too)
         return summary
 
     def _routine(self, stores: list[str]) -> None:
@@ -1434,16 +1509,24 @@ class Jobs:
         window = self._sign_in
         if window is not None:
             window.end()
-        if self._browsers_are_mine():
+        if not self._beside_others() or (self._spec or {}).get("task") == "install-browser":
             stop_install()
-            end_browsers()
+        self._end_browsers()
         cut_connections(self.lane)   # a download or a page read that's waiting on a quiet store ends now too
         return True
 
-    def _browsers_are_mine(self) -> bool:
-        """Whether ending Hoard's store browsers ends only this lane's task: always in the main lane; in the side lane
-        (issue #403) only while the main lane runs nothing, as a download there may be using one."""
-        return self.lane != SIDE or not any(peer.state.get("running") for peer in self.peers)
+    def _beside_others(self) -> bool:
+        """Whether a task runs in one of the lanes beside this one."""
+        return any(peer.state.get("running") for peer in self.peers)
+
+    def _end_browsers(self) -> int:
+        """End the store browsers this lane's task may be waiting on: every one, or, while a task runs beside it (issue
+        #403), only those signed in to its own stores, so another lane's is never ended with them. How many were."""
+        if not self._beside_others():
+            return end_browsers()
+        stores = [s for s in (self._spec or {}).get("stores") or [] if isinstance(s, str)]
+        mine = list(STORES) if "all" in stores else [s for s in stores if s in STORES]
+        return end_browsers(only={str(profile_dir(self.cfg, s)) for s in mine}) if mine else 0
 
     def _stop_project(self) -> bool:
         """Stop Projects' task at its next step, which puts back what it was changing; False when nothing's running."""
@@ -1468,11 +1551,11 @@ class Jobs:
         """After Stop: a job still running FORCE_AFTER seconds later is waiting on a store browser that stopped
         answering (every other wait Hoard makes has a time limit). End that browser, so the job can finish, and say
         in Hoard's log where it was waiting."""
-        if not self._still(job_id) or not self._browsers_are_mine():
+        if not self._still(job_id):
             return
         print(f"Stop hadn't taken effect after {FORCE_AFTER:.0f} s, so Hoard ended the store's browser. The job was "
               f"at:\n{self.where()}", flush=True)
-        if end_browsers():
+        if self._end_browsers():
             self._set(message="Stopping: the store's browser had stopped answering, so Hoard closed it")
 
 
@@ -1489,12 +1572,14 @@ class Jobs:
         return Again(WATCH_INTERVAL)
 
     def _download(self, stores: list[str], only: str | None, keys: list[str] | None = None, check: bool = False,
-                  items: list[str] | None = None, chosen: dict | None = None, listing: bool = False) -> None:
+                  items: list[str] | None = None, chosen: dict | None = None, listing: bool = False,
+                  free: list[dict] | None = None) -> None:
         """Download everything new or changed from these stores (or only the products keys names), passing progress
         to the page as it goes. (Payhip is only read, so it's left out.) With check, download nothing: note what
         each product already downloaded has on its store that isn't on disk, for the Downloads page (issue #26).
         With listing too, note instead every file each product has that isn't on disk, for you to choose from
-        before downloading it (issue #225: self.listed)."""
+        before downloading it (issue #225: self.listed). free: Booth products to get (Get the free ones, _free), read
+        from their own pages instead of the library's."""
         from types import SimpleNamespace
         from .downloader import cmd_sync, direct_targets, file_rules, remembered_files
         from .asset_updates import AssetUpdates
@@ -1525,9 +1610,10 @@ class Jobs:
                 raise Cancelled()
 
         args = SimpleNamespace(store="all" if set(stores) >= set(DOWNLOADABLE) else stores, dry_run=check, only=only,
-                               headed=False, keys=set(keys) if keys else None,
-                               skip=None if keys or items else download_skip(self.cfg),   # issue #107: chosen wins
-                               targets=direct_targets(self.lib.snapshot()[0], stores, only, keys, items),
+                               headed=False, keys=set(keys) if keys else None, items=set(items) if items else None,
+                               skip=None if keys or items or free else download_skip(self.cfg),   # issue #107: chosen wins
+                               targets={} if free else direct_targets(self.lib.snapshot()[0], stores, only, keys, items),
+                               free=free or None,
                                files={k: {"shown": set(v["shown"]), "chosen": set(v["chosen"])}
                                       for k, v in (chosen or {}).items()} or None,   # the files you chose
                                rules=file_rules(self.cfg), remembered=remembered_files(self.cfg),   # and leave out (#225)
@@ -1565,7 +1651,9 @@ class Jobs:
             summary = {k: len(getattr(report, k)) for k in ("new_assets", "new_files", "updated", "skipped", "failed")}
             earlier = self.state.get("report") if isinstance(self.state.get("report"), dict) else {}   # (a sync's refresh)
             self._set(report={**summary, "problems": report.failed[:20], "skipped_list": report.skipped[:20],
-                              **({"counts": earlier["counts"]} if isinstance(earlier.get("counts"), dict) else {})},
+                              **({"counts": earlier["counts"]} if isinstance(earlier.get("counts"), dict) else {}),
+                              # (Get the free ones: whether Booth's own part ran through, signed in and reached)
+                              **({"stores_done": list(report.stores_done)} if free else {})},
                       partial=bool(summary["failed"]) or None,
                       message=(f"Done: {summary['new_assets']} new, {summary['updated']} updated"
                                + (f", {summary['failed']} couldn't be downloaded" if summary["failed"] else "") + "."))
@@ -1575,8 +1663,62 @@ class Jobs:
         finally:
             self.on_download_done()   # a check can record files it finds already on disk, too
 
-    def _logout(self, stores: list[str]) -> None:
-        """Sign out of one store, or of every store, and mark the affected stores as signed out."""
+    def _free(self, stores: list[str], local: dict) -> None:
+        """Get the free ones: a Booth wishlist's free products (local: {"set": its id, "products": [{id, name, creator,
+        url, thumbnail}]}, checked by api/sets.py), each one's free files downloaded from its own page on Booth, in its
+        sign-in. That's what puts a free item in your Booth library. A file already on disk isn't downloaded again,
+        only one that's missing (stores/booth.py, as for every product). Then a quick refresh of Booth, so they're
+        listed, in the library and on the wishlist."""
+        products = [x for x in (local.get("products") or [])[:FREE_MOST]
+                    if isinstance(x, dict) and isinstance(x.get("id"), str) and isinstance(x.get("url"), str)]
+        self._set(task="free", store="booth", message=f"Getting {plural(len(products), 'free product')} from Booth")
+        if not products:
+            self._set(message="Nothing free to get.")
+            return
+        if self._download(["booth"], None, free=products) is False or self._forced:
+            return
+        done = dict(self.state.get("report") or {})
+        if "booth" not in (done.get("stores_done") or []):   # not signed in to Booth, Booth unreachable...: none got
+            lines = [str(x) for x in (*(done.get("problems") or []), *(done.get("skipped_list") or []))]
+            if any("not signed in" in x or "sign in to Booth again" in x for x in lines):
+                said = "Nothing was got: you're not signed in to Booth. Sign in to it (Stores, then Sign in), then try again."
+            else:
+                why = lines[0].removeprefix("Booth: ") if lines else ""
+                said = "Couldn't get them from Booth" + (f": {why}" if why else ".")
+            self._set(task="free", report=done, message=said, error=said)
+            return
+        said = self._free_said(done)
+        self._quick_refresh(["booth"])   # (they're in your Booth library now: listed, and the wishlist read again)
+        if self._forced:
+            return
+        if self.stop.is_set() or self.state.get("error"):   # (the files came; Booth's library wasn't read again)
+            self._set(task="free", report=done, partial=True, error=None,
+                      message=f"{said} {self.state.get('error') or self.state.get('message') or ''}".strip())
+            return
+        self._set(task="free", report=done, partial=bool(done.get("failed") or done.get("skipped")) or None, message=said)
+
+    @staticmethod
+    def _free_said(done: dict) -> str:
+        """What Get the free ones did, from its download's report (done): the products got, else the files got that
+        were missing (or had changed); that you had them all, only when nothing was left out or failed; and what
+        wasn't got: what was left out (no files on its page, a file your rules leave out, a drive not connected: the
+        log says which), and the files that failed."""
+        got, files = done.get("new_assets", 0), done.get("new_files", 0) + done.get("updated", 0)
+        skipped, failed = done.get("skipped", 0), done.get("failed", 0)
+        said = [f"Got {plural(got, 'free product')} from Booth: they're in your Booth library now" if got
+                else f"Downloaded {plural(files, 'file')} you didn't have (missing, or changed) from Booth" if files
+                else "Nothing new to download: you have their files already" if not skipped and not failed
+                else "Nothing was downloaded"]
+        if skipped:
+            said.append(f"{skipped:,} left out (the log says why)")
+        if failed:
+            said.append(f"{plural(failed, 'file')} couldn't be downloaded (see the log)")
+        return ". ".join(said) + "."
+
+    def _logout(self, stores: list[str], backup: dict | None = None) -> None:
+        """Sign out of one store, or of every store, and mark the affected stores as signed out. backup: the backup
+        made just before ({"name": its file's name, "hidden": the hidden products it leaves out, the hidden library
+        being locked}), which the store's row points to for its products."""
         chosen = list(STORES) if stores[0] == "all" else [stores[0]]
         with _playwright()() as p:
             for store in chosen:
@@ -1589,8 +1731,14 @@ class Jobs:
                 # Downloaded files stay where they are.
                 forgot = self.lib.clear_store(store, "Signed out. " + done.split(": ", 1)[-1])
                 if forgot:
+                    kept = ""
+                    if backup and backup.get("name"):   # (sign in first: a list read from a store whose sign-in is
+                        hidden = backup.get("hidden") or 0   # gone is removed when Hoard starts, forget_deleted_signins)
+                        kept = (" A backup from just before has them"
+                                + (f", but not the {hidden} hidden ones (your hidden library was locked)" if hidden else "")
+                                + f": sign in to {label} again, then Settings, Backup, Restore a backup ({backup['name']}).")
                     self.lib.set_error(store, f"Signed out. {done.split(': ', 1)[-1]} Removed {forgot} items from the "
-                                              "library; your downloaded files are still on disk.")
+                                              f"library; your downloaded files are still on disk.{kept}")
         if stores[0] == "all":
             root = signins_root(self.cfg)
             for extra in (root.parent / (root.name + ".old"), LEGACY_PROFILE):
@@ -1649,8 +1797,9 @@ class Jobs:
                 self._set(task="quick-refresh" if quick else "refresh", store=store, message=f"Reading {label}")
                 kept = None if store in NO_BROWSER else made_with_another(self.cfg, store)
                 if kept and for_signin(self.cfg, store) is not self.cfg:   # (still installed: read with it)
-                    print(f"Reading {label} with {kept}, which its sign-in was made with: sign in to {label} again to "
-                          f"use {browser_name(use_channel(self.cfg), self.cfg)} for it.", flush=True)
+                    print(f"Reading {label} with {kept}, which its sign-in was made with: choose Sign in again on "
+                          f"{label}'s row in Stores to use {browser_name(use_channel(self.cfg), self.cfg)} for it (no "
+                          "need to sign out first, which takes its products out of your library list).", flush=True)
                 try:
                     # each store has its own sign-in; Payhip checks for automated browsers, so it gets a visible
                     # window you can complete its check in. itch.io is read through its API: no browser at all.

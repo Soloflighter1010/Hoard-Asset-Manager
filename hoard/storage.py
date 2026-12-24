@@ -25,7 +25,7 @@ VERSION = 2
 FILES = frozenset({
     "config.json", "library.json", "tags.json", "marks.json", "sets.json",
     "package-needs.json", "konoasset.json", "bblm.json", "asset-updates.json", "routine.json",
-    "sync.json", "tasks.json", "project-tasks.json", "side-tasks.json", "library_folders.json",
+    "sync.json", "tasks.json", "project-tasks.json", "side-tasks.json", "store-tasks.json", "library_folders.json",
     "integrity.json", "picture-looks.json", "update.json", "window-place.json",
     "vpm-projects.json", "vpm-presets.json", "sealed-files.json", "store-health.json", "scheduler.json", "job-queue.json",
     "notify-digest.json",
@@ -55,6 +55,7 @@ def _json(value) -> str:
 
 class Database:
     """One serialized SQLite connection; nested operations use rollback savepoints."""
+    names_changed = 0   # (how many times products have been given other keys since it was opened: names_changed(), below)
 
     def __init__(self, home: Path, key: bytes, *, recover: bool = False, rebuilding: bool = False):
         self.home, self.path, self.key = home, home / "metadata.sqlite3", key
@@ -540,6 +541,7 @@ class Database:
         preserving the previous metadata instead of attaching it to a wrong item.
         """
         self._identity_dirty = True
+        before = dict(self._maps()[1])
         from .tags import legacy_tag_key as tag_key
         items = library.get("items", []) if isinstance(library, dict) else []
         items = [i for i in items if isinstance(i, dict) and isinstance(i.get("store"), str)
@@ -564,6 +566,7 @@ class Database:
             for reference in ("id:" + store + ":" + sid, "name:" + name, "title:" + store + ":" + self._title(item["name"])):
                 self.connection.execute("INSERT OR IGNORE INTO aliases VALUES (?, ?)", (reference, uid))
         self._reserve_projections()
+        self.names_changed += self._maps()[1] != before
 
     def _reserve_projections(self):
         # Reserve permanent, valid tag keys for every colliding store identity.
@@ -862,6 +865,12 @@ def transaction():
         return
     with database().transaction() as db:
         yield db
+
+
+def names_changed() -> int:
+    """How many times this home's products have been given other keys since it was opened (a new product, or one the
+    store renamed): what goes by them (server.AppServer.index) is worked out again when it's another number."""
+    return database().names_changed if enabled() else 0
 
 
 def product_reference(store, name, product_id, legacy):

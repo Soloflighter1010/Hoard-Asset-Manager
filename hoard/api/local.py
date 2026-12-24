@@ -94,7 +94,7 @@ def _edit(srv, path: str, found: tuple, body: dict) -> tuple[dict, int]:
         return {"error": str(e)}, 400
     finally:
         local.WRITING.release()
-    srv.forget_index()
+    srv.forget_index({f"{local.LOCAL}/{found[1]['folder']}"})
     return {"ok": True, **done}, 200
 
 
@@ -148,7 +148,7 @@ def _local(self, path: str, body: dict):
             return self._json({"error": str(e)}, 400)
         except OSError as e:
             return self._json({"error": f"Couldn't save the picture: {e.strerror or e}."}, 500)
-        srv.forget_index()
+        srv.forget_index({f"{local.LOCAL}/{found[1]['folder']}"})
         return self._json({"ok": True})
     if path in ("/api/local/edit", "/api/local/from-page"):   # its name, creator, note and store page (issue #416)
         return self._json(*_edit(srv, path, found, body))
@@ -156,22 +156,21 @@ def _local(self, path: str, body: dict):
         return self._json(*_unitypackage(srv, found[1]))
     if path == "/api/local/remove" and body.get("confirm") is not True:
         return self._json({"error": "Confirm first."}, 400)
-    if not srv.jobs.busy.acquire(blocking=False):   # a job is running: this waits its turn after it
+    done = None
+    try:
+        with srv.side_jobs.held(frozenset({"local"})) as free:
+            if free and path == "/api/local/rescan":
+                rec = local.rescan(srv.cfg, app.root_dir(srv.cfg), found[0])
+                done = {"files": len(rec["files"])}
+            elif free:
+                done = local.remove(srv.cfg, app.root_dir(srv.cfg), found[0])
+    except ValueError as e:
+        return self._json({"error": str(e)}, 400)
+    if done is None:   # a job that uses Local is running: this waits its turn after it
         task = "rescan-local" if path == "/api/local/rescan" else "remove-local"
         return self._queued(srv.jobs.start(task, [], files={"folder": str(body.get("folder"))[:1000],
                                                             "name": found[1].get("name")}))
-    try:
-        if path == "/api/local/rescan":
-            rec = local.rescan(srv.cfg, app.root_dir(srv.cfg), found[0])
-            done = {"files": len(rec["files"])}
-        else:
-            done = local.remove(srv.cfg, app.root_dir(srv.cfg), found[0])
-    except ValueError as e:
-        return self._json({"error": str(e)}, 400)
-    finally:
-        srv.jobs.busy.release()
-        srv.jobs.kick()
-    srv.forget_index()
+    srv.forget_index({f"{local.LOCAL}/{found[1]['folder']}"})
     return self._json({"ok": True, **done})
 
 
@@ -266,7 +265,7 @@ def _unitypackage(srv, rec: dict) -> tuple[dict, int]:
     """Issue #382: a .unitypackage of a Local item, made without Unity, in "Unity packages" in the folder for editable
     copies (named after it, "Name (2)" beside one already there), then shown in its folder. (answer, status)."""
     from .. import local, makepackage, reach
-    from ..downloader import edits_root, record_folder
+    from ..downloader import UNITY_PACKAGES, edits_root, record_folder
     from ..safety import UnsafePath
     root = app.root_dir(srv.cfg)
     if rec.get("location") and reach.is_away(rec["location"]):
@@ -281,7 +280,7 @@ def _unitypackage(srv, rec: dict) -> tuple[dict, int]:
     if not folder.is_dir() or not files:
         return {"error": "There's nothing in it to put in a package."}, 400
     try:
-        out_dir = edits_root(srv.cfg, root) / "Unity packages"
+        out_dir = edits_root(srv.cfg, root) / UNITY_PACKAGES
     except ValueError as e:   # (the folder for editable copies is inside a library: Settings says so)
         return {"error": str(e)}, 400
     base = makepackage.folder_name(rec.get("name") or folder.name)
@@ -332,7 +331,7 @@ def post_api_local_group(self, path, body, query):
             changed = local.rename_group(root, body.get("from"), str(body.get("to") or ""))
     finally:
         local.WRITING.release()
-    srv.forget_index()
+    srv.forget_index(())   # (its records alone: nothing on disk moved)
     return self._json({"ok": True, "changed": changed})
 
 

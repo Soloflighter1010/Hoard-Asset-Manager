@@ -30,14 +30,14 @@ are JSON objects with an `error` string. See the handler for action-specific fie
 | POST | `/api/check-updates` | key | yes | `all: boolean`, `files: object`, `item: object`, `keys: array`, `only: string`, `quick: boolean`, `refresh: boolean`, `stores: array` | object |
 | GET | `/api/credits` | key | no | — | object |
 | GET | `/api/credits/license` | key | no | — | object |
-| POST | `/api/delete-files` | key | yes | `confirm: boolean`, `files: object`, `keys: array` | object |
+| POST | `/api/delete-files` | key | yes | `confirm: boolean`, `files: object`, `folders: array`, `keys: array` | object |
 | POST | `/api/diagnostics/open-folder` | key | yes | — | object |
 | GET | `/api/diagnostics/problems` | key | no | — | object |
 | POST | `/api/diagnostics/report` | key | yes | `context: string`, `notes: string` | object |
 | POST | `/api/download` | key | yes | `all: boolean`, `files: object`, `item: object`, `keys: array`, `only: string`, `quick: boolean`, `refresh: boolean`, `stores: array` | object |
 | GET | `/api/download-choices` | key | no | — | object |
 | POST | `/api/download-skip` | key | yes | `keys: array`, `skip: boolean` | object |
-| POST | `/api/edit-copy` | key | yes | `key: string`, `local: boolean`, `open: boolean` | object |
+| POST | `/api/edit-copy` | key | yes | `folder: any`, `key: string`, `local: boolean`, `open: boolean` | object |
 | POST | `/api/enter` | entry | no | `token: string` | object |
 | GET | `/api/folders` | key | no | — | object |
 | POST | `/api/folders/change` | key | yes | `id: string`, `path: string`, `default: boolean`, `confirm: boolean`, `move: boolean`, `move_extras: boolean` | object |
@@ -78,7 +78,7 @@ are JSON objects with an `error` string. See the handler for action-specific fie
 | POST | `/api/manifest/open` | key | no | `folder: string`, `path: string`, `manifest: any`, `replace: boolean` | object |
 | POST | `/api/manifest/save` | key | yes | `folder: string`, `path: string`, `manifest: any`, `replace: boolean` | object |
 | POST | `/api/marks` | key | yes | `confirm: boolean`, `current: any`, `keys: array`, `kind: any`, `on: any`, `phrase: string`, `pin: string` | object |
-| POST | `/api/move` | key | yes | `key: string`, `to: string` | object |
+| POST | `/api/move` | key | yes | `folder: any`, `key: string`, `to: string` | object |
 | POST | `/api/notify/digest` | key | yes | — | object |
 | POST | `/api/notify/test` | key | yes | `sample: string` | object |
 | POST | `/api/open` | key | yes | `path: string` | object |
@@ -112,7 +112,7 @@ are JSON objects with an `error` string. See the handler for action-specific fie
 | GET | `/api/space` | key | no | — | object |
 | GET | `/api/status` | key | no | — | object |
 | POST | `/api/sync` | key | yes | `all: boolean`, `files: object`, `item: object`, `keys: array`, `only: string`, `quick: boolean`, `refresh: boolean`, `stores: array` | object |
-| POST | `/api/tags` | key | yes | — | object |
+| POST | `/api/tags` | key | yes | `action: any` | object |
 | GET | `/api/tasks` | key | no | — | object |
 | POST | `/api/tasks/background` | key | yes | `id: string`, `action: string` | object |
 | POST | `/api/tasks/clear` | key | yes | — | object |
@@ -185,6 +185,7 @@ are JSON objects with an `error` string. See the handler for action-specific fie
 | POST | `/api/vpm/take-out` | key | yes | `path: string`, `key: string`, `confirm: boolean`, `backup: boolean`, `changed_too: boolean` | object |
 | GET | `/api/vpm/updates` | key | no | — | object |
 | GET | `/api/vpm/versions` | key | no | — | object |
+| POST | `/api/wishlists/free` | key | yes | `id: string`, `keys: array` | object |
 | POST | `/api/wishlists/import` | key | yes | `files: array` | object |
 | GET | `/api/wishlists/rates` | key | no | — | object |
 | POST | `/api/wishlists/read` | key | yes | `stores: array`, `list: string` | object |

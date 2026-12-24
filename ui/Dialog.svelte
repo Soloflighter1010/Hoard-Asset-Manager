@@ -136,6 +136,16 @@
   const outside = e => e.target === dlg && pressed === dlg;
 
   const lines = p => String(p).split("\n");
+  // The rows of a list of ticks to show, by their place in it: every one, or with a box to find one (find), those with
+  // every word typed there, ANY at most (a library has thousands).
+  const ANY = 200;
+  function rows(b) {
+    const all = b.items.map((_, i) => i);
+    if (!b.find) return { shown: all, more: 0 };
+    const typed = norm(finds[b.id] || "").split(/\s+/).filter(Boolean);
+    const found = all.filter(i => typed.every(w => (b.items[i].hay || norm(b.items[i].label)).includes(w)));
+    return { shown: found.slice(0, ANY), more: Math.max(0, found.length - ANY) };
+  }
   const words = $derived(norm(query).split(/\s+/).filter(Boolean));
   const shown = $derived(groups.map(g => ({ ...g, items: g.items.filter(i => words.every(w => norm(i.name).includes(w))) }))
                                 .filter(g => g.items.length));
@@ -191,8 +201,16 @@
         <button type="button" class="linkish" data-all="0" onclick={() => { vals[b.id] = b.items.map(() => false); }}>{tr("Select none")}</button>
       </p>
     {/if}
+    {#if b.find}
+      <div class="hd-field">
+        <span class="hd-fi"><Icon name="search" size={17} /></span>
+        <input type="search" placeholder={b.find} aria-label={b.find} bind:value={finds[b.id]} onkeydown={e => { if (e.key === "Enter") e.preventDefault(); }}>
+      </div>
+    {/if}
+    {@const here = rows(b)}
     <ul class="hd-list {b.cls || ''}">
-      {#each b.items as it, i}
+      {#each here.shown as i (i)}
+        {@const it = b.items[i]}
         <li><label class="check">
           <input type="checkbox" value={i} data-sugg={b.sugg ? i : undefined} checked={vals[b.id][i]}
                  onchange={e => { vals[b.id][i] = e.currentTarget.checked; }}>
@@ -201,8 +219,9 @@
             {#if it.sub}<span class="muted">{@render said(it.sub, it.keep)}</span>{/if}
           </span>
         </label></li>
-      {/each}
+      {:else}{#if b.find}<li class="hd-none">{tr("Nothing has that name.")}</li>{/if}{/each}
     </ul>
+    {#if b.find}<p class="hd-p hint" role="status">{here.more ? tr("And {0} more: type a name to find them.", here.more.toLocaleString()) + " " : ""}{tr("{0} chosen", vals[b.id].filter(Boolean).length.toLocaleString())}</p>{/if}
   {:else if b.type === "radios"}
     {#if b.find}
       <div class="hd-field">
@@ -426,6 +445,7 @@
   .hd-list { list-style: none; margin: 0 0 12px; padding: 0; font-size: 13.5px; }
   .hd-list li { padding: 7px 2px; border-top: 1px solid var(--seam); overflow-wrap: break-word; }
   .hd-list li:first-child { border-top: 0; }
+  .hd-list.set-add { max-height: calc(var(--vh) * .46); overflow: auto; }   /* (a whole library: Find and Add stay in view) */
   .hd-list li[hidden] { display: none; }
   .hd-list .muted { color: var(--dust); }
   .hd-list.small li { padding: 3px 0; border: 0; font-size: 13px; }

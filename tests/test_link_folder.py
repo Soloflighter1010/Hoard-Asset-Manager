@@ -209,14 +209,10 @@ class ReadAgain(Base):
         self.assertEqual(local.check_linked(self.cfg, self.root, keys=[key])["changed"], ["Hair"])
 
     def test_the_scheduled_read(self):
-        class Lane:
-            def __init__(self):
-                self.busy = threading.Lock()
-                self.kicked = 0
-
-            def kick(self):
-                self.kicked += 1
-        srv = mock.Mock(cfg=self.cfg, jobs=Lane(), side_jobs=Lane())
+        from hoard import jobs
+        main, side = jobs.Jobs(self.cfg, None), jobs.Jobs(self.cfg, None, lane=jobs.SIDE)
+        side.peers, main.peers = [main], [side]
+        srv = mock.Mock(cfg=self.cfg, jobs=main, side_jobs=side)
         (self.work / "Hair" / "new.png").write_bytes(b"new")
         with self.jobs_held(srv.jobs):
             self.assertIsNone(linkdrop.tick(srv), "skipped while a task is using Local")

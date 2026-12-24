@@ -15,8 +15,8 @@ change. Product selection is cleared when moving between views.
   Library does; `#stores` consistently identifies the Stores window.
 - `app.js` owns navigation and the data cache. One authenticated request for each
   existing API projection populates the cache. A tab change does not request the
-  products, tags, sets or settings again. Successful mutations invalidate both
-  projections; concurrent refreshes coalesce, and a response overtaken by a
+  products, tags, sets or settings again. A change shows on both at once, before it's
+  kept (`change()`). Successful mutations invalidate both projections; concurrent refreshes coalesce, and a response overtaken by a
   mutation is refreshed before publication. Progress and UI-only state do not
   invalidate the product cache. Explicit refreshes and completed jobs still do.
 - `library.js` and `downloads.js` keep view filters and indexes in closures.

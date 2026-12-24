@@ -70,7 +70,7 @@ def make(cfg: dict, settings: dict, lib, unlocked: bool) -> dict:
     """The backup, as a document. settings: what Settings shows (server.public_settings)."""
     from .marks import MarkStore
     from .sets import SetStore
-    from .tags import TagStore, tag_key
+    from .tags import TagStore, key_resolver
     from . import libraries
     from .config import root_dir
     marks = MarkStore().load()
@@ -83,7 +83,8 @@ def make(cfg: dict, settings: dict, lib, unlocked: bool) -> dict:
     tags = TagStore().load()
     for field in ("items", "excluded"):
         tags[field] = {k: v for k, v in tags[field].items() if k not in out}
-    items = [i for i in items if tag_key(i["store"], i["name"], i.get("id")) not in out]
+    key_of = key_resolver()
+    items = [i for i in items if key_of(i["store"], i["name"], i.get("id")) not in out]
     counts = {}
     for i in items:
         counts[i["store"]] = counts.get(i["store"], 0) + 1

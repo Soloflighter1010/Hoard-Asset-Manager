@@ -171,6 +171,8 @@ function renderProductDetail(a, model, sections, focus = true) {
   // what's wrong with it, and what to do (issue #334), each with its own mark (#400)
   const wrong = productElement("ul", { class: `d-problems${onlyChanged(a.problems) ? " changed-only" : ""}` });
   for (const p of a.problems || []) wrong.append(productElement("li", {}, problemMark([], p.kind === "changed"), problemAdvice(p)));
+  const which = `${sections.part} ${a.key ?? a.id}`, same = detail.dataset.product === which && detail.classList.contains("open");
+  detail.dataset.product = which;
   keepTileInPlace(document.querySelector('#grid .slot[aria-current="true"]'), () => {
     HoardUI.detail.release(detail);   // (what was drawn under the frame, let go before the frame goes)
     detail.replaceChildren(productElement("button", { class: "x", "data-act": "close", "aria-label": tr("Close details") }, "×"),
@@ -180,6 +182,7 @@ function renderProductDetail(a, model, sections, focus = true) {
       ...(wrong.children.length ? [wrong] : []), facts, grown);
     HoardUI.detail.show(detail, sections.part, sections.m, tr);
     detail.classList.add("open"); document.body.classList.add("panel-open");
+    if (!same) detail.scrollTop = 0;   // (another product: from its picture and name, not where the last one was left)
     $("#scrim").hidden = !matchMedia("(max-width: 860px)").matches;
     if (focus) detail.querySelector(".x").focus({ preventScroll: true });
   });

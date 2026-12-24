@@ -7,6 +7,7 @@ import asyncio
 import errno
 import hashlib
 import inspect
+import itertools
 import json
 import os
 import re
@@ -30,7 +31,7 @@ from .paths import PROBE_DIR, STORE_PYTHON_NOTE, store_python
 from . import egress, itch, pace, vault
 from .safety import STORE_LINK_SITES, DataFileError, UnsafePath, clean_text, fetch_public, open_under, rel_to_path, remember_sealed, safe_name, save_browser_download, scrub, seal, store_link, valid_rel
 from .storage import seal_status as check_seal, read_document as read_json_file, archive_document as set_aside, write_document as write_file_safely
-from .tags import TagMatcher, TagStore, clean_note, clean_tag, tag_key
+from .tags import TagMatcher, TagStore, clean_note, clean_tag, key_resolver, tag_key
 
 try:
     from tqdm import tqdm
@@ -192,8 +193,13 @@ class Report:
 
 
 def skip_product(args, store: str, name: str, creator: str, product_id=None) -> bool:
-    """Is this product outside what was asked for: --only (a name or creator), or keys (products chosen on the
-    Downloads page, by tag_key)? Or one you chose to always skip (issue #107), unless it's chosen by name now?"""
+    """Is this product outside what was asked for: --only (a name or creator), items (chosen in the Library, by its
+    keys), or keys (products chosen on the Downloads page, by tag_key)? Or one you chose to always skip (issue #107), unless it's chosen by name now?"""
+    items = getattr(args, "items", None)
+    if items and product_id is not None and any(k.startswith(f"{store}:") for k in items):
+        # the ones chosen in the Library, by their ids on the store: by name, "Moe Hoodie" brought "Moe Hoodie Textures"
+        # too. (One the store lists under another id than your library has goes by its whole name.)
+        return f"{store}:{product_id}" not in items and clean_text(name, 300).casefold()[:200] != (args.only or "").strip().casefold()
     if args.only and args.only.lower() not in f"{name} {creator}".lower():
         return True
     keys = getattr(args, "keys", None)
@@ -1217,10 +1223,12 @@ def read_library(cfg: dict, root: Path) -> list[dict]:
     return assets
 
 
-def collect_catalog(cfg: dict, root: Path, ids: dict | None = None) -> tuple[list, dict]:
+def collect_catalog(cfg: dict, root: Path, ids: dict | None = None, known: dict | None = None) -> tuple[list, dict]:
     """Catalog entries + tag index, computed from the manifests on disk, in every library folder. Writes nothing.
     ids, when given, is filled with each entry's (its library folder or "", its folder) -> (its product id, the
-    product type you gave it or None), for the asset-manifest.json Hoard writes beside it."""
+    product type you gave it or None), for the asset-manifest.json Hoard writes beside it. known, when given, is
+    filled with each entry's product id alone, for the downloads index (downloads.build_index), which then doesn't
+    read the records a second time."""
     tcfg = cfg["tags"]
     stop = STOPWORDS | {w.lower() for w in tcfg.get("extra_stopwords", [])}
     tagdata = TagStore().load()
@@ -1232,6 +1240,7 @@ def collect_catalog(cfg: dict, root: Path, ids: dict | None = None) -> tuple[lis
     from .library import public_pages
     from .sets import product_link
     pages = public_pages()
+    key_of = key_resolver()   # (every product's key from one look at the records, not one for each)
 
     toks = [name_tokens(a["name"], int(tcfg.get("min_length", 2)), stop) for a in assets]
     df = Counter(t for ts in toks for t in ts)
@@ -1249,7 +1258,7 @@ def collect_catalog(cfg: dict, root: Path, ids: dict | None = None) -> tuple[lis
     matcher = TagMatcher(tagdata["tags"])
     for a, ts in zip(assets, toks):
         folder = f"{a['store']}/{a['folder']}"
-        key = tag_key(a["store"], a["name"], a.get("library_id") or a.get("key"))
+        key = key_of(a["store"], a["name"], a.get("library_id") or a.get("key"))
         mine = TagStore.tags_for(tagdata, key, a["name"], matcher)
         a_tags = (ts & tags) | ({t for t in a.get("suggested_tags") or [] if isinstance(t, str) and clean_tag(t) == t} - refused
                                if a["store"] == "Local" else set())   # (a Local product's from its page: issue #416)
@@ -1260,7 +1269,7 @@ def collect_catalog(cfg: dict, root: Path, ids: dict | None = None) -> tuple[lis
         # Gumroad download page), so the library's page for it, else that link when it's public
         # (a Local product's: the store page you gave it, issue #416)
         page = (product_link(a.get("page_store"), a.get("page")) if a.get("page_store") else None) if a["store"] == "Local" \
-            else (pages.get(url or "") or pages.get(tag_key(a["store"], a["name"], a.get("library_id") or a.get("key")))
+            else (pages.get(url or "") or pages.get(key)
                   or product_link(a["store"].lower(), url))
         catalog.append({"store": a["store"], "name": a["name"], "creator": a["creator"], "folder": folder,
                         "url": url, **({"page": page} if page else {}), "variants": a.get("variants"), "added": added,
@@ -1272,6 +1281,8 @@ def collect_catalog(cfg: dict, root: Path, ids: dict | None = None) -> tuple[lis
                         **({"your_note": tagdata["notes"][key]} if tagdata.get("notes", {}).get(key) else {})})
         for t in a_tags:
             index.setdefault(t, []).append(folder)
+        if known is not None:
+            known[(a.get("library") or "", folder)] = a.get("library_id") or a.get("key")
         if ids is not None:   # (a type you gave it, or one of your tags' kinds, never Hoard's guess from its name)
             from .tags import product_type
             kind, why = product_type(tagdata, key, a["name"], mine)
@@ -1280,9 +1291,17 @@ def collect_catalog(cfg: dict, root: Path, ids: dict | None = None) -> tuple[lis
     return catalog, dict(sorted(index.items(), key=lambda kv: (-len(kv[1]), kv[0])))
 
 
-def delete_downloaded_files(cfg: dict, root: Path, keys: set, only: dict[str, set] | None = None) -> dict:
+def _meant(places, base: Path, store: str, rec: dict) -> bool:
+    """Whether a record is one of the downloads meant: places, each (its library folder, its folder as catalog.json
+    names it), or None for any with the product's key. Downloads your library doesn't list share a key when only a
+    number tells their names apart ("Hair Pack 1" and "Hair Pack 2": tags.tag_key), so the key alone isn't enough to
+    delete or move one by."""
+    return places is None or (str(base), f"{store}/{rec.get('folder')}") in {(str(b), str(f)) for b, f in places}
+
+
+def delete_downloaded_files(cfg: dict, root: Path, keys: set, only: dict[str, set] | None = None, places=None) -> dict:
     """Delete the files Hoard downloaded for these products (tag keys) (issue #81). The caller makes sure nothing is
-    downloading.
+    downloading. places: which downloads of theirs (_meant), and no other with the same key.
 
     only: {tag key: the paths of some of its files} (issue #445): just those files of that product, and their previous
     versions; it stays downloaded with what's left, and each is named in "left_out" ({tag key: [the names it's left
@@ -1297,11 +1316,12 @@ def delete_downloaded_files(cfg: dict, root: Path, keys: set, only: dict[str, se
     import stat as _stat
     from .safety import _is_link
     done = {"products": 0, "files": 0, "bytes": 0, "kept": [], "left_out": {}}
-    for _base, store, sdir in library_store_dirs(cfg, root):
+    places = None if places is None else {(str(b), str(f)) for b, f in places}
+    for lib, store, sdir in library_store_dirs(cfg, root):
         manifest = Manifest(sdir)
         for rec in manifest.assets.values():
             key = tag_key(store, rec.get("name") or "", rec.get("library_id") or rec.get("key"))
-            if key not in keys or rec.get("location"):
+            if key not in keys or rec.get("location") or not _meant(places, lib, store, rec):
                 continue   # (a Local item listed where it is: its files are yours, never deleted here)
             try:
                 folder = rel_to_path(sdir, rec["folder"])
@@ -1371,7 +1391,7 @@ def delete_downloaded_files(cfg: dict, root: Path, keys: set, only: dict[str, se
     return done
 
 
-def move_product(cfg: dict, root: Path, key: str, to: int, progress=None, committed=None) -> dict:
+def move_product(cfg: dict, root: Path, key: str, to: int, progress=None, committed=None, places=None) -> dict:
     """Move a downloaded product's files to another library folder (to: its number, 0 for the downloads folder; see
     hoard/libraries.py), and its record with them, so it's kept up to date there.
 
@@ -1380,7 +1400,7 @@ def move_product(cfg: dict, root: Path, key: str, to: int, progress=None, commit
     asset.json with them, and the folder when that leaves it empty; anything else of yours in it stays). If anything
     goes wrong part way, what was copied is deleted and the original is left as it was. Nothing is read or written
     through a link. A Local item stays in the downloads folder. committed() is called once the move can't be undone
-    (the record has moved), so a Stop after it lets the rest finish. Returns {"name", "files", "bytes", "to"}; raises
+    (the record has moved), so a Stop after it lets the rest finish. places: which download it is (_meant). Returns {"name", "files", "bytes", "to"}; raises
     ValueError saying what's wrong."""
     import stat as _stat
     from . import libraries
@@ -1396,7 +1416,8 @@ def move_product(cfg: dict, root: Path, key: str, to: int, progress=None, commit
     for base, store, sdir in library_store_dirs(cfg, root):
         manifest = Manifest(sdir)
         for k, rec in manifest.assets.items():
-            if tag_key(store, rec.get("name") or "", rec.get("library_id") or rec.get("key")) == key and rec.get("files"):
+            if tag_key(store, rec.get("name") or "", rec.get("library_id") or rec.get("key")) == key and rec.get("files") \
+                    and _meant(places, base, store, rec):
                 found = (base, store, sdir, manifest, k, rec)
                 break
         if found:
@@ -1551,6 +1572,11 @@ as with any download.
 """
 
 
+# What Hoard puts in the folder for editable copies besides a folder of them for each store: what Look inside took out of
+# a package, the sets you exported and the Unity packages it made (relocate.py moves them with it: they're Hoard's)
+EXTRACTED, EXPORTED_SETS, UNITY_PACKAGES = "Extracted", "Exported sets", "Unity packages"
+
+
 def edits_root(cfg: dict, root: Path) -> Path:
     """The folder for editable copies (config.edits_dir), and for what Look inside takes out of a package: outside
     Hoard's care, so never inside a library folder. Raises ValueError for one that is."""
@@ -1566,8 +1592,9 @@ def edits_root(cfg: dict, root: Path) -> Path:
     return dest_root
 
 
-def make_editable_copy(cfg: dict, root: Path, key: str) -> dict:
+def make_editable_copy(cfg: dict, root: Path, key: str, places=None) -> dict:
     """Copy a product's downloaded files into a folder of their own under edits_dir (issue #82), for you to change.
+    places: which download it is (_meant).
 
     Hoard checks and re-downloads files in the downloads folder, so edits there are lost, and an edited file can't
     be told from one that something else changed. The copy is outside Hoard's care altogether. Only the files Hoard
@@ -1577,9 +1604,10 @@ def make_editable_copy(cfg: dict, root: Path, key: str) -> dict:
     it is. Returns {"folder", "files", "bytes", "skipped": [(path, why)], "name", "creator", "store"}. Raises
     ValueError when there's nothing to copy."""
     dest_root = edits_root(cfg, root)
-    for _base, store, sdir in library_store_dirs(cfg, root):
+    for lib, store, sdir in library_store_dirs(cfg, root):
         for rec in Manifest(sdir).assets.values():
-            if tag_key(store, rec.get("name") or "", rec.get("library_id") or rec.get("key")) != key or not rec.get("files"):
+            if tag_key(store, rec.get("name") or "", rec.get("library_id") or rec.get("key")) != key or not rec.get("files") \
+                    or not _meant(places, lib, store, rec):
                 continue
             if rec.get("location") and reach.is_away(rec["location"]):
                 continue   # (on a drive that isn't connected now: nothing of it to copy until it is)
@@ -1923,8 +1951,20 @@ def validate_catalog_entry(entry: dict) -> list[str]:
     return problems
 
 
-def build_catalog(cfg: dict, root: Path) -> None:
-    """Write catalog.json, tags.json and each product's asset.json."""
+_TURNS = itertools.count(1)          # each build_catalog's turn, in the order they began
+_WRITTEN: dict[Path, int] = {}      # the turn of the one each downloads folder's catalog is from
+
+
+def build_catalog(cfg: dict, root: Path, beside: bool = True) -> int:
+    """Write catalog.json, tags.json and each product's asset.json (beside: False leaves what's in the products' own
+    folders as it is, when only your sets changed). Returns how many products' own asset-manifest.json it wrote or
+    changed.
+
+    Tasks run side by side (a store refreshed beside a download from another), so two can be at this at once: one that
+    began, and read the records, before another's never writes the catalog over it (write_catalog_files). Whatever
+    changes the records builds the catalog after it, so the last to begin has everything. (No lock is held for all of
+    it: an import calls this holding the metadata's, which this needs too.)"""
+    turn = next(_TURNS)
     ids: dict = {}
     catalog, ordered = collect_catalog(cfg, root, ids)
     if catalog:   # what each product needs, as far as its packages have been read (hoard/needs.py)
@@ -1936,11 +1976,11 @@ def build_catalog(cfg: dict, root: Path) -> None:
     if not catalog:
         stale = [name for name in ("catalog.json", "tags.json") if os.path.lexists(root / name)]
         if stale:   # an earlier catalog mustn't go on listing products that are no longer here
-            write_catalog_files(root, [], {})
+            write_catalog_files(root, [], {}, turn)
             log(f"No downloaded assets found under {root}, so {' and '.join(stale)} now list none.")
         else:       # an empty or new folder isn't given files it never had
             log(f"No downloaded assets found under {root} - nothing to tag.")
-        return
+        return 0
     # clean_manifest should make every entry pass; any that doesn't is left out rather than written
     checked = [(entry, validate_catalog_entry(entry)) for entry in catalog]
     left_out = [problems[0] for _entry, problems in checked if problems]
@@ -1948,11 +1988,13 @@ def build_catalog(cfg: dict, root: Path) -> None:
         log(f"Left {len(left_out)} assets out of the catalog because their records failed the check, "
             f"for example: {left_out[0]}")
     catalog = [entry for entry, problems in checked if not problems]
-    wrote = 0
-    for entry in catalog:
+    wrote, inside = 0, {}   # (each library folder resolved once)
+    for entry in catalog if beside else []:
         base = Path(entry["library"]) if entry.get("library") else root
+        if base not in inside:
+            inside[base] = base.resolve()
         try:
-            adir = rel_to_path(base, entry["folder"])
+            adir = rel_to_path(base, entry["folder"], inside[base])
         except UnsafePath:
             continue
         if adir.is_dir():
@@ -1973,10 +2015,11 @@ def build_catalog(cfg: dict, root: Path) -> None:
                 wrote += _write_asset_manifest(adir, entry, ids.get((entry.get("library") or "", entry["folder"])), base)
     if wrote:
         log(f"Wrote {wrote} asset-manifest.json file{'s' if wrote != 1 else ''} beside the downloads they describe.")
-    write_catalog_files(root, catalog, ordered)
+    write_catalog_files(root, catalog, ordered, turn)
     top = ", ".join(f"{t} ({len(v)})" for t, v in list(ordered.items())[:25])
     log(f"\nTagged {len(catalog)} assets with {len(ordered)} suggested tags. Top: {top or '-'}")
     log("Hide suggestions you don't want in the Tags panel.")
+    return wrote
 
 
 def _write_asset_manifest(adir: Path, entry: dict, known, base: Path) -> int:
@@ -1991,10 +2034,10 @@ def _write_asset_manifest(adir: Path, entry: dict, known, base: Path) -> int:
     if am.zip_manifest(adir, entry.get("files") or []):   # (one zip, with its creator's manifest inside: that's it)
         return 0
     product_id, category = known or (None, None)
-    newest = 0.0
+    newest, inside = 0.0, adir.resolve()
     for rel in (entry.get("files") or [])[:500]:
         try:
-            newest = max(newest, os.stat(rel_to_path(adir, rel), follow_symlinks=False).st_mtime)
+            newest = max(newest, os.stat(rel_to_path(adir, rel, inside), follow_symlinks=False).st_mtime)
         except (UnsafePath, OSError):
             continue
     day = time.localtime(newest or time.time())
@@ -2009,28 +2052,33 @@ def _write_asset_manifest(adir: Path, entry: dict, known, base: Path) -> int:
         return 0
 
 
-def write_catalog_files(root: Path, catalog: list, ordered: dict) -> None:
-    """catalog.json (every product) and tags.json (every tag, and the suggested ones, with their products)."""
+def write_catalog_files(root: Path, catalog: list, ordered: dict, turn: int) -> None:
+    """catalog.json (every product) and tags.json (every tag, and the suggested ones, with their products). turn: when
+    this one's build_catalog began: with the files there from one that began later, they're left as they are."""
     # Version 4 says some products are in other library folders ("library"): older Hoard for Unity, which would look
     # for them in the downloads folder, asks to be updated instead (docs/DATA-FORMATS.md)
     form = {**CATALOG_FORMAT["catalog"], **({"version": 4} if any(e.get("library") for e in catalog) else {})}
     from .sets import for_catalog   # your sets (hoard/sets.py), by their products' folders: Import set in Unity
     grouped = for_catalog(catalog) if catalog else []
     from .schema import require
-    write_file_safely(root / "catalog.json", json.dumps(require(seal({**form, "generated_at": now_iso(), "assets": catalog,
-                                                              **({"sets": grouped} if grouped else {})}),
-                                                              f"catalog-v{form['version']}.schema.json"),
-                                                        indent=2, ensure_ascii=False), root)
+    products = json.dumps(require(seal({**form, "generated_at": now_iso(), "assets": catalog, **({"sets": grouped} if grouped else {})}),
+                                  f"catalog-v{form['version']}.schema.json"), indent=2, ensure_ascii=False)
     yours: dict[str, list] = {}
     for entry in catalog:
         for t in entry["tags"]:
             yours.setdefault(t, []).append(entry["folder"])
-    write_file_safely(root / "tags.json", json.dumps(require(seal({
+    tags = json.dumps(require(seal({
         **CATALOG_FORMAT["tags"], "generated_at": now_iso(), "total_assets": len(catalog),
         "tags": {t: {"count": len(v), "assets": v}   # (no "type": tags have no kinds now, issue #440)
                  for t, v in sorted(yours.items(), key=lambda kv: (-len(kv[1]), kv[0]))},
         "suggested": {t: {"count": len(v), "assets": v} for t, v in ordered.items()},
-    }), "tags-v3.schema.json"), indent=2, ensure_ascii=False), root)
+    }), "tags-v3.schema.json"), indent=2, ensure_ascii=False)
+    with storage.metadata_lock:   # (the lock each write takes anyway: both files, and whose they are, together)
+        if _WRITTEN.get(root, 0) > turn:
+            return
+        write_file_safely(root / "catalog.json", products, root)
+        write_file_safely(root / "tags.json", tags, root)
+        _WRITTEN[root] = turn
 
 
 def catalog_seal(root: Path) -> str | None:

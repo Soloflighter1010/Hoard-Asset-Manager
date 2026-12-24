@@ -104,14 +104,14 @@ def _inside(a: Path, b: Path) -> bool:
 def made_by_hoard(pid: str, name: str) -> bool:
     """Is a thing at the top of a move-now folder one Hoard puts there, by its name? Backups are "Hoard backup ...",
     support reports "Hoard-Support-Report-..." (and ".hoard-report-..." while one is being made), editable copies a
-    folder per store ("Booth", "Gumroad", ...)."""
+    folder per store ("Booth", "Gumroad", ...), and what it took out of packages, exported and made."""
     if pid == "backups":
         return name.startswith("Hoard backup ")
     if pid == "reports":
         return name.startswith(("Hoard-Support-Report-", ".hoard-report-"))
     if pid == "edits":
-        from .downloader import STORE_DIRS
-        return name in STORE_DIRS.values()
+        from .downloader import EXPORTED_SETS, EXTRACTED, STORE_DIRS, UNITY_PACKAGES
+        return name in {*STORE_DIRS.values(), EXPORTED_SETS, EXTRACTED, UNITY_PACKAGES}
     return True
 
 
@@ -203,7 +203,8 @@ def change(srv, pid: str, value: str | None, move: bool = False, move_extras: bo
 def _downloads(srv, old: Path, to: Path) -> dict:
     """The main downloads folder changed: the new one is where downloads go; the old one stays a library folder."""
     from . import libraries
-    if any(j.state.get("running") or j.state.get("queue") for j in (srv.jobs, getattr(srv, "side_jobs", None)) if j):
+    if any(j.state.get("running") or j.state.get("queue")
+           for j in (srv.jobs, getattr(srv, "side_jobs", None), getattr(srv, "store_jobs", None)) if j):
         raise ValueError("Wait for Hoard to finish what it's doing, then try again.")
     to.mkdir(parents=True, exist_ok=True)
     folders = [str(f) for f in libraries.other_folders(srv.cfg) if not _inside(f, to)]

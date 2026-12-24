@@ -256,23 +256,11 @@ def tick(srv) -> dict | None:
     from .config import feature_on
     if not str(srv.cfg.get("local_sync") or "").strip() or not feature_on(srv.cfg, "local"):
         return None
-    side = getattr(srv, "side_jobs", None)   # (Local's tasks can run in the side lane too: issue #403)
-    if not srv.jobs.busy.acquire(blocking=False):
-        return None
-    if side is not None and not side.busy.acquire(blocking=False):
-        srv.jobs.busy.release()
-        srv.jobs.kick()
-        return None
-    try:
-        from .config import root_dir
+    from .config import root_dir
+    with srv.side_jobs.held(frozenset({"local"})) as free:   # (Local alone: a download or a refresh starts meanwhile)
+        if not free:
+            return None
         done = scan(srv.cfg, root_dir(srv.cfg))
-    finally:
-        if side is not None:
-            side.busy.release()
-        srv.jobs.busy.release()
-        srv.jobs.kick()
-        if side is not None:
-            side.kick()
     if done["added"] or done["gone"]:
         srv.forget_index()
     for path in done.get("tasks") or []:   # (big files: copied by Add to Local's task, shown in Tasks, beside a download)

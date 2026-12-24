@@ -3,11 +3,13 @@
 // photos and a wishlist's tools (ui/SetHead.svelte, ui/SetExtra.svelte, ui/SetPhotos.svelte), and its products that
 // the page has no tile of its own for (ui/SetMore.svelte, ui/SetItem.svelte). shared.js makes their models (drawSets)
 // and puts each part in again only when its model changes, so a note being written isn't lost when the page is drawn
-// again; the one drawn before is let go first.
+// again; the one drawn before is let go first. While the sets are read, and their pictures in view come in, a splash
+// covers them (ui/SetsSplash.svelte: opening and ready).
 import { mount, unmount, flushSync } from 'svelte';
 import SetsRoot from './SetsRoot.svelte';
 import SetHead from './SetHead.svelte';
 import SetMore from './SetMore.svelte';
+import SetsSplash from './SetsSplash.svelte';
 const VIEWS = { root: SetsRoot, head: SetHead };
 const drawn = new Map();   // box: the part drawn in it
 
@@ -25,3 +27,26 @@ export function view(box, kind, props, tr) {
 }
 // #setMore: SetMore's model, or null for nothing.
 export function more(box, props, tr) { put(box, SetMore, props, tr); }
+
+let splash = null;   // the splash up now: {at, part}; at: where it was put up for ("*" the sets, else a set's id)
+let openedAt = "";   // where Sets and Wishlists was last opened, its splash up or gone ("" for not in Sets)
+
+// Sets and Wishlists opened at a place (at: "*" for every set, a set's id, or "" for gone from Sets): the splash put up
+// in box for it, with props {title, host, watch} (ui/SetsSplash.svelte's), and one up for another place taken down.
+// The same place again does nothing, its splash gone or not: the page is drawn often, and one opened already isn't
+// covered again while you're in it.
+export function opening(box, at, props, tr) {
+  if (at === openedAt) return;
+  openedAt = at;
+  if (splash) splash.part.close();   // (it takes itself off the page once it has faded)
+  splash = null;
+  if (!at || !props || !box) return;
+  const made = { at, part: null };
+  made.part = mount(SetsSplash, { target: box, props: { ...props, tr, done: () => {
+    unmount(made.part);
+    if (splash === made) splash = null;
+  } } });
+  splash = made;
+}
+// What opened at that place is drawn: its splash waits for the pictures in view, then goes.
+export function ready(at) { if (splash && splash.at === at) splash.part.ready(); }

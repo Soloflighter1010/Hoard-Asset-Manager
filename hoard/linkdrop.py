@@ -121,22 +121,10 @@ def tick(srv) -> dict | None:
     from . import local
     if not feature_on(srv.cfg, "local"):
         return None
-    side = getattr(srv, "side_jobs", None)
-    if not srv.jobs.busy.acquire(blocking=False):
-        return None
-    if side is not None and not side.busy.acquire(blocking=False):
-        srv.jobs.busy.release()
-        srv.jobs.kick()
-        return None
-    try:
+    with srv.side_jobs.held(frozenset({"local"})) as free:   # (Local alone: a download or a refresh starts meanwhile)
+        if not free:
+            return None
         done = local.check_linked(srv.cfg, root_dir(srv.cfg))
-    finally:
-        if side is not None:
-            side.busy.release()
-        srv.jobs.busy.release()
-        srv.jobs.kick()
-        if side is not None:
-            side.kick()
     if done["changed"]:
         srv.forget_index()
     return done

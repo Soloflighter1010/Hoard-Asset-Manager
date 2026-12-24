@@ -1023,11 +1023,14 @@ class AccessKey(IsolatedTestCase):
             self.assertEqual(touches, [{"used": True}], "using the page tells Hoard, once a minute at most")
             run_out()
             page.evaluate("load()")
+            held = []   # (a slow answer: it's out of view, and said, before the library is read again)
+            page.route("**/api/library*", lambda route: held.append(route))
             page.wait_for_function("() => state.view === 'library' && !DATA.privacy.unlocked", timeout=10000)
+            self.assertIn("locked again", page.locator("#toast").text_content())
+            page.unroute("**/api/library*")   # (which lets what it held go on)
+            page.wait_for_function("() => DATA.items.length === 0")
             self.assertIsNone(page.evaluate("openKey"), "the hidden item's details close")
             self.assertEqual(page.evaluate("$('#detail').innerHTML"), "")
-            self.assertEqual(page.evaluate("DATA.items.length"), 0)
-            self.assertIn("locked again", page.locator("#toast").text_content())
             self.assertEqual(touches[-1], {"used": False}, "the page only asked how long was left")
             # Downloads, the same
             self.assertTrue(page.evaluate(post, ["/api/unlock", {"pin": "4821"}]))
@@ -1193,7 +1196,7 @@ class AccessKey(IsolatedTestCase):
         self.assertEqual(page.evaluate(shown), ["menuBtn", "syncBtn"])
         page.click("#menuBtn")
         self.assertEqual(page.locator("#barMenu > button:visible").all_inner_texts(),
-                         ["Tags", "Stores", "Make an asset manifest…", "Settings"])
+                         ["Tags", "Stores", "Make an asset manifest…", "Settings", "Take the tour"])
         page.click("nav.apptabs a[href='/downloads']")
         page.wait_for_url("**/downloads**")
         page.get_by_text("Rusk").first.wait_for()
@@ -1201,7 +1204,7 @@ class AccessKey(IsolatedTestCase):
         self.assertTrue(page.locator("#syncBtn").is_hidden())
         page.click("#menuBtn")
         self.assertEqual(page.locator("#barMenu > button:visible").all_inner_texts(),
-                         ["Tags", "Stores", "Rescan", "Make an asset manifest…", "Settings"])
+                         ["Tags", "Stores", "Rescan", "Make an asset manifest…", "Settings", "Take the tour"])
         page.close()
 
     def test_search_prefixes_in_downloads(self):
@@ -1984,7 +1987,7 @@ class LargeLibrary(IsolatedTestCase):
         from unittest import mock
         catalog = [{"store": "Booth", "name": f"Item {n:04d}", "creator": f"Creator {n % 40}",
                     "folder": f"Creator {n % 40}/Item {n:04d}", "files": []} for n in range(1000)]
-        with mock.patch.object(server, "collect_catalog", lambda cfg, root: (catalog, None)):
+        with mock.patch.object(server, "collect_catalog", lambda cfg, root, **_known: (catalog, None)):
             self.srv.forget_index()
             page = self.open()
             goto(page, self.srv.url + "downloads")
@@ -3434,6 +3437,53 @@ class WindowsTabsAndTasks(IsolatedTestCase):
             self.assertGreater(page.locator("#stores").bounding_box()["width"], 800, "the panel uses the room it has")
             page.close()
 
+    def test_sign_out_asks_first_and_says_what_goes(self):
+        """6.0 beta 4: a tester signed out of Payhip to read it with another browser, and its list of 540 went without
+        a word. Sign out on a store's row asks first: how many products leave the list, that a backup from just before
+        is kept, and that Sign in again alone changes the browser. Cancel leaves everything as it was."""
+        from unittest import mock
+        from hoard import backup
+        kept_in = Path(tempfile.mkdtemp())   # (not the Documents folder of whoever runs the tests)
+        self.addCleanup(shutil.rmtree, kept_in, True)
+        with mock.patch.object(server, "signed_in", lambda cfg, s: s == "booth"), \
+                mock.patch.object(backup, "backups_dir", lambda: kept_in), \
+                mock.patch.object(self.srv.jobs, "start", return_value="started") as start:
+            page = self.open()
+            menu(page, "#storesBtn")
+            page.locator("#storeRows [data-logout='booth']").click()
+            dialog = page.locator("#askDialog")
+            dialog.wait_for()
+            text = " ".join(dialog.inner_text().split())
+            self.assertIn("Sign out of Booth?", text)
+            self.assertIn("2 products leave your library list.", text)
+            self.assertIn("Hoard keeps a backup from just before", text)
+            self.assertIn("To read Booth with another browser, choose Sign in again instead", text)
+            dialog.get_by_role("button", name="Cancel").click()
+            dialog.wait_for(state="hidden")
+            page.wait_for_timeout(300)
+            start.assert_not_called()
+            page.locator("#storeRows [data-logout='booth']").click()
+            dialog.wait_for()
+            dialog.get_by_role("button", name="Sign out").click()
+            for _ in range(100):
+                if start.called:
+                    break
+                time.sleep(0.05)
+            self.assertEqual(start.call_args.args[:2], ("logout", ["booth"]))
+            self.assertRegex(start.call_args.kwargs["backup"]["name"], r"\(before signing out\)\.json$")
+            self.assertTrue((kept_in / start.call_args.kwargs["backup"]["name"]).is_file())
+            if not page.locator("#signOutAll").is_visible():   # (Stores, if signing out closed it)
+                menu(page, "#storesBtn")
+            page.locator("#signOutAll").click()
+            dialog.wait_for()
+            text = " ".join(dialog.inner_text().split())
+            self.assertNotIn("Your library list stays", text, "it doesn't: every store's products leave it")
+            self.assertIn("3 products leave your library list.", text)
+            self.assertNotIn("backup", text, "none for every store: it's how you take everything off this computer")
+            dialog.get_by_role("button", name="Cancel").click()
+            self.assertEqual(self.errors, [])
+            page.close()
+
     def test_stores_from_the_menu_on_downloads(self):
         """The first-time tester: Menu > Stores did nothing on the Downloads page (its button answered in the Library
         only). It opens Stores there too, with each store's row."""
@@ -3897,6 +3947,46 @@ class WindowsTabsAndTasks(IsolatedTestCase):
             page.evaluate(post, ["/api/sets", {"action": "delete", "id": made}])
         page.close()
 
+    def test_both_pages_draw_the_menu_and_mix_and_match_alike(self):
+        """The Downloads page has its own copy of the page's styles: the Sets menu's main actions (their pictures 17 px,
+        not as wide as the menu) and Mix and match's letters under a picture are drawn there as in the Library. And a
+        picture's letters are hidden once it has loaded (none through a picture with a clear background), shown when
+        it doesn't load (ui/mix.js's pictureOrLetters)."""
+        page = self.open()
+        clear = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="
+        try:
+            for where in ("", "downloads"):
+                if where:
+                    goto(page, self.srv.url + where)
+                    page.wait_for_function("() => typeof T === 'object' && T.letters && window.HoardUI && HoardUI.mix")
+                drawn = page.evaluate("""clear => new Promise(done => {
+                  const menu = document.createElement('div');
+                  menu.className = 'selmenu';
+                  menu.innerHTML = '<button class="main"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/></svg>'
+                    + '<span class="selmenu-l">New set from these...</span></button>';
+                  const list = document.createElement('div');
+                  const item = { name: 'Rusk', creator: 'Kitsu', types: [] }, letters = a => T.letters(a);
+                  list.innerHTML = ['<span class="mixart" id="ok">', HoardUI.mix.withLetters(`<img src="${clear}" alt="">`, item, letters),
+                    '</span><span class="mixart" id="bad">', HoardUI.mix.withLetters('<img src="/nothing-here.png" alt="">', item, letters), '</span>'].join('');
+                  document.body.append(menu, list);
+                  const action = HoardUI.mix.pictureOrLetters(list);
+                  setTimeout(() => {
+                    const svg = menu.querySelector('svg').getBoundingClientRect(), ph = id => list.querySelector(`#${id} .ph`);
+                    const out = { svg: [Math.round(svg.width), Math.round(svg.height)],
+                                  under: getComputedStyle(ph('ok')).position,
+                                  ok: getComputedStyle(ph('ok')).visibility, bad: getComputedStyle(ph('bad')).visibility,
+                                  badImg: list.querySelector('#bad img').hidden, okImg: list.querySelector('#ok img').hidden };
+                    action.destroy(); menu.remove(); list.remove(); done(out);
+                  }, 600);
+                })""", clear)
+                self.assertEqual(drawn["svg"], [17, 17], where or "library")
+                self.assertEqual(drawn["under"], "absolute", where or "library")
+                self.assertEqual((drawn["ok"], drawn["okImg"]), ("hidden", False), "loaded: its letters hidden")
+                self.assertEqual((drawn["bad"], drawn["badImg"]), ("visible", True), "not loaded: its letters instead")
+            self.assertEqual(self.errors, [])
+        finally:
+            page.close()
+
     def test_the_right_click_menu_names_a_few_sets(self):
         """Issue #228: the right-click menu named every set, taller than the window with 16 of them. Now it names the
         five you added to last (the newest, before you have), and Add to another set... shows every set's tile to choose
@@ -3908,10 +3998,14 @@ class WindowsTabsAndTasks(IsolatedTestCase):
             page.evaluate("load()")
             page.wait_for_function("() => (DATA.sets || []).length === 16")
             page.locator(".slot", has_text="Anko").click(button="right")
-            adds = lambda: [t for t in page.locator(".selmenu [role=menuitem]").all_inner_texts() if t.startswith("Add to")]
+            # (the sets you added to last, quieter, under their heading: named in full to a screen reader)
+            adds = lambda: page.locator(".selmenu [role=menuitem].minor").evaluate_all("l => l.map(b => b.getAttribute('aria-label'))")
             page.locator(".selmenu").wait_for()
-            self.assertEqual(adds(), ["Add to Set 15", "Add to Set 14", "Add to Set 13", "Add to Set 12", "Add to Set 11",
-                                      "Add to another set..."], "the newest five, then the rest by name")
+            self.assertEqual(page.locator(".selmenu [role=menuitem].main .selmenu-l").all_inner_texts(),
+                             ["New set from these...", "Add to another set..."], "what's done most first, easy to see")
+            self.assertEqual(page.locator(".selmenu .selmenu-sub").all_text_contents(), ["Add to a recent set"])
+            self.assertEqual(adds(), ["Add to Set 15", "Add to Set 14", "Add to Set 13", "Add to Set 12", "Add to Set 11"],
+                             "the newest five, then the rest by name, in Add to another set")
             page.locator(".selmenu [role=menuitem]", has_text="Add to another set...").click()
             picker = page.locator("dialog.hd-pick")
             picker.wait_for()

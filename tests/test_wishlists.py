@@ -721,12 +721,20 @@ class InHoard(IsolatedTestCase):
             self.assertEqual(page.locator('#status [data-clear="tag"]').count(), 0, "its tag isn't a filter anymore")
             page.locator(".settile", has_text="Booth: Loved items").click()
             buy.wait_for()
-            # more to add, found in the browser (issue #187): Nexyy and the stores' own searches, with your words
+            # more to add, found in the browser (issue #187): Nexyy or a store's own search, with your words, in one
+            # slim row: where to search them, chosen, and Search (how to add what's found folded away under it)
             page.fill("[data-wishfind]", "fox tail")
-            finds = page.locator("[data-findon]").evaluate_all("l => l.map(a => [a.textContent, a.href, a.target])")
-            self.assertEqual([f[0] for f in finds], ["Nexyy", "Booth", "Gumroad", "Jinxxy", "itch.io"])
-            self.assertEqual(finds[0][1:], ["https://nexyy.com/browse?q=fox%20tail", "_blank"])
-            self.assertEqual(finds[3][1], "https://jinxxy.com/market/browse?search_query=fox%20tail", "#245: search_query, which Jinxxy reads")
+            where = page.locator("[data-wishfindon] option").all_inner_texts()
+            self.assertEqual(where, ["Every store, on Nexyy", "Booth", "Gumroad", "Jinxxy", "itch.io"])
+            search = page.locator("#setView a[data-findon]")
+            self.assertEqual(search.count(), 1, "one Search, not a button for each site")
+            self.assertEqual([search.get_attribute("href"), search.get_attribute("target")],
+                             ["https://nexyy.com/browse?q=fox%20tail", "_blank"])
+            page.select_option("[data-wishfindon]", "jinxxy")
+            self.assertEqual(search.get_attribute("href"), "https://jinxxy.com/market/browse?search_query=fox%20tail",
+                             "#245: search_query, which Jinxxy reads")
+            self.assertTrue(page.locator("details.wish-help").is_visible())
+            self.assertFalse(page.locator("details.wish-help p").first.is_visible(), "how to add what's found: folded away")
             # added by its link: the one Nexyy gave (its ?ref=nexyy left off)
             page.click('[data-setx="addlinks"]')
             page.fill("#addLinks", "https://booth.pm/en/items/4242?ref=nexyy")
