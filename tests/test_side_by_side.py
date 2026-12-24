@@ -147,6 +147,7 @@ class SideBySide(IsolatedTestCase):
         down), and as it ended it was no longer running before it was in the history. A page that looked just then took
         it for done, found no word of it, and never said how it went (Take out of Local, on a busy Windows runner)."""
         runner, looks = self.srv.jobs, []
+        runner.clear_history()   # (another test's here may have finished one: it would be found in its place)
 
         def look(*_):
             """Where Tasks has the task now."""

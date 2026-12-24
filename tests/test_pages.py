@@ -137,11 +137,14 @@ class AccessKey(IsolatedTestCase):
         cls.tmp.cleanup()
 
     def open(self, url):
-        """url in a browser of its own (nothing kept from another test), noting every refused request."""
+        """url in a browser of its own (nothing kept from another test), noting every refused request. Its one-time
+        link is traded for the key by the time this returns: a test that went on to another address sooner, on a slow
+        computer, left the key behind and waited on a page that had none."""
         page = self.browser.new_page()
         refused = []
         page.on("response", lambda r: refused.append(r.url) if r.status == 401 else None)
         goto(page, url)
+        page.evaluate("() => entered")
         return page, refused
 
     def test_a_one_time_link_lets_both_pages_in(self):

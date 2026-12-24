@@ -32,9 +32,9 @@ Next, from the compliance plan (no issues yet):
   - a download watcher for purchases downloaded in your own browser;
   - metadata editing: done, as Local's **Edit...** (#416);
   - file matching, checksums and local version history.
-- [ ] Compatibility control: a signed capability policy for official builds, with a minimum online version. What works offline keeps working. Draft: [PR #486](https://github.com/Soloflighter1010/Hoard-Asset-Manager/pull/486).
+- [x] Compatibility control: a signed capability policy for official builds, with a minimum online version. What works offline keeps working (PR [#486](https://github.com/Soloflighter1010/Hoard-Asset-Manager/pull/486), beta 4).
 - [ ] Ecosystem:
-  - an open asset manifest and a generator for creators (drafts: [PR #485](https://github.com/Soloflighter1010/Hoard-Asset-Manager/pull/485), and [PR #489](https://github.com/Soloflighter1010/Hoard-Asset-Manager/pull/489) for a browser extension that makes one);
+  - an open asset manifest and a generator for creators: done (PR [#485](https://github.com/Soloflighter1010/Hoard-Asset-Manager/pull/485), and PR [#489](https://github.com/Soloflighter1010/Hoard-Asset-Manager/pull/489) for a browser extension that makes one; beta 4);
   - a proposal for an approved buyer inventory export or API;
   - a check of each other store's terms on automated access.
 
@@ -43,7 +43,7 @@ Next, from the compliance plan (no issues yet):
 - [x] [#327](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/327) — Windows Defender quarantined the Tauri experiment; investigate the detection.
 - [x] [#335](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/335) — Project package updates reported complete without the expected result.
 - [x] [#368](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/368) — Local products listed on a NAS or drive that doesn't answer stopped the library from loading; fixed in PR #369 (#366 is the offline rescue for a library that already stopped).
-- [ ] [#473](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/473) — The Linux AppImage froze on scrolling, then its page crashed: the window now draws without the graphics card once its page stops, and Hoard's log says what it draws with; a Linux tester checks it.
+- [x] [#473](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/473) — The Linux AppImage froze on scrolling, then its page crashed: the window now draws without the graphics card once its page stops, and Hoard's log says what it draws with. Beta 4's AppImage didn't freeze or crash with up to 1,190 products, scrolled for up to five minutes (on a computer without a graphics card).
 
 ## Architecture and rollout
 
@@ -89,7 +89,6 @@ currency conversion and the others above) was done in PR #365.
 - [x] [#387](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/387) — Payhip: products added to wishlists by their link (read in Hoard's browser when Cloudflare refuses), and Payhip wishlists read.
 - [x] [#379](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/379) — Sets on the website: build and share a set without Hoard (as a long link: the share server takes sets only from Hoard).
 - [x] [#377](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/377) — Research: preparing a new Unity project ahead of time: [docs/PREPARING-NEW-PROJECTS.md](docs/PREPARING-NEW-PROJECTS.md) (PR #391); what's worth building is #390.
-- [ ] [#390](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/390) — Projects: Get it ready imports a new project in the background, in Unity's batch mode (from #377's research); first measured with `scripts/measure_new_projects.py`, and built only if it saves a minute or more.
 - [x] [#382](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/382) — Research: a .unitypackage from a Local asset without opening Unity: built as Make a Unity package ([docs/UNITYPACKAGE-FROM-LOCAL.md](docs/UNITYPACKAGE-FROM-LOCAL.md)).
 
 ## Requested after beta 10
@@ -152,27 +151,39 @@ currency conversion and the others above) was done in PR #365.
 From beta testers and the maintainer, after 6.0 beta 3.
 
 - [x] Payhip's Cloudflare check kept Hoard out again: Hoard says so, and what to do (sign in in a window nothing drives, your own browser, saved pages) (PR [#629](https://github.com/Soloflighter1010/Hoard-Asset-Manager/pull/629)).
-- [ ] Importing a long list of links to a wishlist met Cloudflare's check, on Gumroad most: links are read a few at a time at each store's pace, and the refused pages are read in Hoard's browser for that store (PR [#630](https://github.com/Soloflighter1010/Hoard-Asset-Manager/pull/630)).
-- [ ] Importing links said nothing while it worked: a card says how far it's got, with Stop (PR [#630](https://github.com/Soloflighter1010/Hoard-Asset-Manager/pull/630)).
-- [ ] The More menu's options, Remove most, were confusing: each says what it does, and Remove is Remove from library and asks first (PR [#630](https://github.com/Soloflighter1010/Hoard-Asset-Manager/pull/630)).
-- [ ] The slot machine was too small on large displays (PR [#630](https://github.com/Soloflighter1010/Hoard-Asset-Manager/pull/630)).
-- [ ] The slot machine with the dyslexic font (PR [#630](https://github.com/Soloflighter1010/Hoard-Asset-Manager/pull/630)).
-- [ ] Quit Hoard in the Menu when Hoard closes to the taskbar (PR [#630](https://github.com/Soloflighter1010/Hoard-Asset-Manager/pull/630)).
-- [ ] Jinxxy links in wishlists: kept as links (Hoard doesn't contact Jinxxy), for you to fill in (branch `claude/wishlist-bookmarks`, after PR [#630](https://github.com/Soloflighter1010/Hoard-Asset-Manager/pull/630)).
-- [ ] 18+ on a wishlist's products (branch `claude/wishlist-bookmarks`, after PR [#630](https://github.com/Soloflighter1010/Hoard-Asset-Manager/pull/630)).
-- [ ] Theme builder links are too long: short links on Hoard's share server (PR [#631](https://github.com/Soloflighter1010/Hoard-Asset-Manager/pull/631)).
+- [x] Importing a long list of links to a wishlist met Cloudflare's check, on Gumroad most: links are read a few at a time at each store's pace, and the refused pages are read in Hoard's browser for that store (PR [#630](https://github.com/Soloflighter1010/Hoard-Asset-Manager/pull/630)).
+- [x] Importing links said nothing while it worked: a card says how far it's got, with Stop (PR [#630](https://github.com/Soloflighter1010/Hoard-Asset-Manager/pull/630)).
+- [x] The More menu's options, Remove most, were confusing: each says what it does, and Remove is Remove from library and asks first (PR [#630](https://github.com/Soloflighter1010/Hoard-Asset-Manager/pull/630)).
+- [x] The slot machine was too small on large displays (PR [#630](https://github.com/Soloflighter1010/Hoard-Asset-Manager/pull/630)).
+- [x] The slot machine with the dyslexic font (PR [#630](https://github.com/Soloflighter1010/Hoard-Asset-Manager/pull/630)).
+- [x] Quit Hoard in the Menu when Hoard closes to the taskbar (PR [#630](https://github.com/Soloflighter1010/Hoard-Asset-Manager/pull/630)).
+- [x] Jinxxy links in wishlists: kept as links (Hoard doesn't contact Jinxxy), for you to fill in (PR [#643](https://github.com/Soloflighter1010/Hoard-Asset-Manager/pull/643)).
+- [x] 18+ on a wishlist's products (PR [#643](https://github.com/Soloflighter1010/Hoard-Asset-Manager/pull/643)).
+- [x] Theme builder links are too long: short links on Hoard's share server (PR [#631](https://github.com/Soloflighter1010/Hoard-Asset-Manager/pull/631)).
 - [x] Export the mascot as GIFs for social sites (PR [#632](https://github.com/Soloflighter1010/Hoard-Asset-Manager/pull/632)).
-- [ ] New animations and actions for the mascot (PR [#633](https://github.com/Soloflighter1010/Hoard-Asset-Manager/pull/633)).
-- [ ] [#634](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/634): the mascot as the teacher in onboarding and the tour.
-- [ ] [#635](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/635): an expanded look for the mascot.
-- [ ] [#636](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/636): a name for the mascot.
+- [x] New animations and actions for the mascot (PR [#633](https://github.com/Soloflighter1010/Hoard-Asset-Manager/pull/633)).
+- [x] [#634](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/634): the mascot as the teacher in onboarding and the tour (PR [#638](https://github.com/Soloflighter1010/Hoard-Asset-Manager/pull/638)).
+- [x] [#635](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/635): an expanded look for the mascot (PR [#639](https://github.com/Soloflighter1010/Hoard-Asset-Manager/pull/639)).
 - [x] [#637](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/637): the mascot in Hoard's promo materials: every scene of the films and help videos, the thumbnails, the posters (and so the store covers) and the press kit.
 
 ## Hoard 6
 
-- [ ] [#442](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/442) — Hoard 6.0 comes out with VRChat's move to Unity 6.
-- [ ] [#444](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/444) — Hoard 6's pages in Svelte wherever they can be.
+- [ ] [#442](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/442) — Hoard 6.0 comes out with VRChat's move to Unity 6. Projects is ready for it: a new project for Unity 6, and moving a Unity 2022 project to it, with VRChat's open beta of its SDK until there's a finished one (PR [#664](https://github.com/Soloflighter1010/Hoard-Asset-Manager/pull/664)). Left: trying it in Unity 6 itself, and the release, once VRChat's finished SDK is out.
+- [x] [#444](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/444) — Hoard 6's pages in Svelte wherever they can be; the last parts in PR [#665](https://github.com/Soloflighter1010/Hoard-Asset-Manager/pull/665). What stays in plain script, and why, is in [docs/APP-SHELL.md](docs/APP-SHELL.md).
+- [x] The website's pages in Svelte too: the set viewer and Make a set, the manifest maker, the theme builder and what every page shares (PR [#657](https://github.com/Soloflighter1010/Hoard-Asset-Manager/pull/657)).
 - [x] [#465](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/465) — shadcn-svelte and Bits UI for tabs, and charts drawn by Hoard itself (LayerChart was tried, and cost too much), in Hoard's colours, piloted on Disk space (ui/kit/README.md).
+
+## 6.0 beta 5
+
+- [x] What you change shows at once, and tasks run side by side: tags, types, notes, archiving, hiding and sets, with a store read or signed in to beside another store's download (PR [#655](https://github.com/Soloflighter1010/Hoard-Asset-Manager/pull/655)).
+- [x] A first-time user's way through the app, and an audit of the code since beta 4: [docs/audit-2026-12-24.md](docs/audit-2026-12-24.md) (PR [#655](https://github.com/Soloflighter1010/Hoard-Asset-Manager/pull/655)).
+- [x] Booth wishlists: **Get the free ones** (PR [#652](https://github.com/Soloflighter1010/Hoard-Asset-Manager/pull/652)).
+- [x] How sets and wishlists look: a slim search row, the right-click menu, and the slot machine's missing pictures (PR [#654](https://github.com/Soloflighter1010/Hoard-Asset-Manager/pull/654)).
+- [x] Sets and wishlists open once their pictures have loaded, in the app and on the website (PR [#647](https://github.com/Soloflighter1010/Hoard-Asset-Manager/pull/647)).
+- [x] Payhip: signing out asks first and keeps a backup (PR [#648](https://github.com/Soloflighter1010/Hoard-Asset-Manager/pull/648)), and Hoard says so when Cloudflare blocks its browser outright (PR [#649](https://github.com/Soloflighter1010/Hoard-Asset-Manager/pull/649)).
+- [x] A long wishlist's pictures, the page opened from another device, and a start from source, each quicker (PR [#658](https://github.com/Soloflighter1010/Hoard-Asset-Manager/pull/658), PR [#659](https://github.com/Soloflighter1010/Hoard-Asset-Manager/pull/659), PR [#660](https://github.com/Soloflighter1010/Hoard-Asset-Manager/pull/660), PR [#661](https://github.com/Soloflighter1010/Hoard-Asset-Manager/pull/661)).
+- [x] Share anonymous counts, off unless you turn it on (PR [#650](https://github.com/Soloflighter1010/Hoard-Asset-Manager/pull/650)).
+- [ ] The website's **Hoard in numbers** page, and the counter it reads (PR [#651](https://github.com/Soloflighter1010/Hoard-Asset-Manager/pull/651)): waits for the counter to be set up on Cloudflare.
 
 ## Later and research
 
@@ -215,6 +226,8 @@ Decided against (closed as not planned):
 
 - [#306](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/306) — New products and sales from creators you buy from (December 2026).
 - [#307](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/307) — Patreon, Ko-fi and pixivFANBOX readers (November 2026): Hoard has no reader for them.
+- [#390](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/390) — Projects: getting a new project ready in the background, in Unity's batch mode (December 2026). It has to be timed on a PC with Unity first (`scripts/measure_new_projects.py`), and that isn't planned.
+- [#636](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/636) — A name for the mascot (December 2026): it stays unnamed.
 - [#324](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/324) — Signing and notarizing the Mac app, so it opens with a double-click the first time:
   shelved in December 2026 until there's an Apple Developer ID. The one desktop shell it also asked for was chosen
   (Architecture and rollout, above).
