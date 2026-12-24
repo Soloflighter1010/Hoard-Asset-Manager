@@ -12,6 +12,7 @@ part, where its code and files are, and a sync end to end), see [HOW-HOARD-WORKS
 hoard/                 the app (python -m hoard); each piece of code exists once
   __init__.py          version
   __main__.py          python -m hoard
+  bytecode.py          started from source: compiled copies checked by hash, for a quicker next start
   paths.py             where everything lives: Hoard's app-data folder, the downloads folder
   config.py            settings (config.json in the app-data folder)
   common.py            progress messages (with a hook the app uses to show them), shared errors
