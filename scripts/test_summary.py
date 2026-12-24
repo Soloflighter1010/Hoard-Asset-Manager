@@ -1,16 +1,15 @@
 """Collect all CI shard failures and timings into one GitHub Actions summary.
 
 With --timings, each module's and class's time (the slower system's, Windows' as a rule) is also written as JSON in
-tests/timings.json's form, and printed as one annotation (zlib, then base64) that the API can read after the run:
-copy it into tests/timings.json to balance later runs' shards (scripts/test_suite.py).
+tests/timings.json's form (kept as the run's test-timings artifact), and printed at the end of the job's log between
+two marker lines, where it can be read after the run (an annotation keeps only 4 KB): copy it into tests/timings.json
+to balance later runs' shards (scripts/test_suite.py).
 """
 from __future__ import annotations
 
 import argparse
-import base64
 import json
 import os
-import zlib
 from pathlib import Path
 
 
@@ -24,9 +23,16 @@ def merge(reports) -> dict[str, float]:
     return out
 
 
-def unpack(text: str) -> dict[str, float]:
-    """The timings an annotation carries (as merge made them), for tests/timings.json."""
-    return json.loads(zlib.decompress(base64.b64decode(text.strip())))
+TIMINGS_START, TIMINGS_END = "----- timings for tests/timings.json", "----- end of timings"
+
+
+def unpack(log: str) -> dict[str, float]:
+    """The timings printed in a job's log (as merge made them, between the marker lines), for tests/timings.json."""
+    start = log.index(TIMINGS_START)
+    body = log[log.index("\n", start) + 1:log.index(TIMINGS_END, start)]
+    # (a log from GitHub has each line's time in front of it)
+    lines = [line.split(" ", 1)[1] if line[:4].isdigit() and "Z " in line[:32] else line for line in body.splitlines()]
+    return json.loads("\n".join(lines))
 
 
 def main() -> int:
@@ -55,8 +61,9 @@ def main() -> int:
     if args.timings:
         merged = merge(r for _, r in reports)
         args.timings.write_text(json.dumps(merged, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-        packed = base64.b64encode(zlib.compress(json.dumps(merged, sort_keys=True, separators=(",", ":")).encode(), 9))
-        print(f"::notice title=Shard timings ({len(merged)})::{packed.decode()}")
+        print(f"{TIMINGS_START} ({len(merged)} modules and classes)")
+        print(json.dumps(merged, indent=2, sort_keys=True))
+        print(TIMINGS_END)
     if os.environ.get("GITHUB_STEP_SUMMARY"):
         with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as out:
             out.write(text)

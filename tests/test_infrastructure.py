@@ -176,11 +176,11 @@ class Shards(IsolatedTestCase):
         self.assertEqual(test_suite.TimedResult.unit(self), "tests.test_infrastructure.Shards")
         merged = test_summary.merge([{"timings": {"tests.a.X": 1.0, "tests.b": 2.0}}, {"timings": {"tests.a.X": 3.0}}])
         self.assertEqual(merged, {"tests.a.X": 3.0, "tests.b": 2.0}, "the slower system's")
-        import base64
         import json
-        import zlib
-        packed = base64.b64encode(zlib.compress(json.dumps(merged).encode())).decode()
-        self.assertEqual(test_summary.unpack(packed), merged)
+        log = "\n".join(["2026-12-24T07:29:30.6254754Z earlier", f"2026-12-24T07:29:30.62Z {test_summary.TIMINGS_START} (2)",
+                         *("2026-12-24T07:29:30.62Z " + line for line in json.dumps(merged, indent=2).splitlines()),
+                         f"2026-12-24T07:29:30.63Z {test_summary.TIMINGS_END}"])
+        self.assertEqual(test_summary.unpack(log), merged, "read back from a job's log")
 
 
 class MissingTools(IsolatedTestCase):
