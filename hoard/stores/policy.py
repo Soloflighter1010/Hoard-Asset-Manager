@@ -58,6 +58,7 @@ TASK_CAPABILITIES = {"refresh": ("inventory_sync",), "quick-refresh": ("inventor
                      "sync": ("inventory_sync", "downloads"), "download": ("downloads",), "check-updates": ("downloads",),
                      "list-files": ("downloads",), "login": ("authentication",), "wishlists": ("wishlist_sync",),
                      "quick-wishlist": ("wishlist_sync",), "links": ("metadata_fetch",),
+                     "free": ("downloads", "inventory_sync"),
                      "routine": ("inventory_sync", "downloads")}
 
 

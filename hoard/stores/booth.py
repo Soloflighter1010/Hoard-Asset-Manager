@@ -266,9 +266,16 @@ def dl_sync_booth(cfg: dict, root: dl.Path, args, report: dl.Report) -> None:
         ctx = dl.launch_context(p, cfg, not args.headed, "booth")
         try:
             page = ctx.pages[0] if ctx.pages else ctx.new_page()
-            items = dl.booth_library(page, cfg)
+            # Get the free ones (a Booth wishlist's, jobs.py's "free"): those products alone, in place of the library,
+            # each one's files read from its own page (as a free item's are), which is what puts it in your library.
+            # As for every product, a file already on disk isn't downloaded again: only one that's missing.
+            free = getattr(args, "free", None)
+            items = [{"id": f["id"], "name": f.get("name") or "", "creator": f.get("creator") or "", "url": f["url"],
+                      "thumbnail": f.get("thumbnail") or "", "files": [], "gift": False} for f in free] if free \
+                else dl.booth_library(page, cfg)
             sess = dl.session_from_context(ctx, "booth.pm")
-            dl.log(f"Booth: {len(items)} items in your library")
+            dl.log(f"Booth: {len(items)} free {'product' if len(items) == 1 else 'products'} to get" if free
+                   else f"Booth: {len(items)} items in your library")
             try:
                 for n, b in enumerate(items, 1):
                     dl.tick(f"Booth: item {n} of {len(items)}")   # Stop is noticed here, even when items fail fast

@@ -30,6 +30,18 @@ class Blocked(Exception):
         self.check = check
 
 
+class StoreBlocked(Blocked):
+    """The store's website blocked the browser outright, with no check on the page to pass: Cloudflare's "Sorry, you
+    have been blocked" (its errors 1005 to 1020: a firewall rule the store set, or its ban on a browser's signature).
+    A support report (Payhip, 6.0 beta 4): Hoard took that page for a check, waited for it, and said to pass a check
+    that wasn't there. code: Cloudflare's error number; ray: its Ray ID, which the store's support can look up (both
+    "" when the page doesn't say them)."""
+
+    def __init__(self, *args, code: str = "", ray: str = ""):
+        super().__init__(*args, check=False)
+        self.code, self.ray = code, ray
+
+
 class CheckWindowClosed(Blocked):
     """The window a store's bot check showed in was closed (or its browser went away) before the check let Hoard in:
     most often closed by hand, when the check wouldn't let you through (a support report: Payhip's Cloudflare check,
@@ -1351,8 +1363,56 @@ def settle(page, ms: int = 700) -> None:
 BOT_CHECK_TITLES = ("just a moment", "attention required", "access denied", "verify you are human", "are you a robot")
 
 
+# Cloudflare's block page, as it shows on a store's website: not a challenge (nothing on it to pass), but its error
+# page saying you've been blocked ("block_headline"), or one of its access errors (1005 to 1020: a banned network,
+# country or browser signature, a firewall rule, or 1015, too many requests). Its error number and Ray ID, when shown.
+CLOUDFLARE_BLOCK_JS = r"""() => {
+  const q = s => document.querySelector(s);
+  if (q("iframe[src*='challenges.cloudflare.com'], #challenge-form, #cf-challenge-running, #challenge-stage")) return null;
+  if (!q("#cf-error-details, #cf-wrapper")) return null;
+  const text = ((document.body && document.body.innerText) || "").slice(0, 20000);
+  const code = (((q(".cf-error-code") || {}).textContent || "").match(/\d{4}/) || text.match(/Error\s+(10\d\d)\b/) || [])[0] || "";
+  const number = (code.match(/\d{4}/) || [""])[0];
+  const blocked = !!q("[data-translate='block_headline']") || /you have been blocked/i.test(text);
+  if (!blocked && !(+number >= 1005 && +number <= 1020)) return null;   // (5xx and the like: the site down, not a block)
+  const ray = (text.match(/Ray ID:?\s*([0-9a-f]{12,20})/i) || [])[1] || "";
+  return { code: number, ray };
+}"""
+
+
+def cloudflare_block(page) -> dict | None:
+    """Whether the page is Cloudflare's block page, which no check on it lets you past: {"code": its error number,
+    "ray": its Ray ID} ("" for what it doesn't say), or None for any other page (a challenge you can pass among them)."""
+    try:
+        found = page.evaluate(CLOUDFLARE_BLOCK_JS)
+    except Exception:
+        return None
+    if not isinstance(found, dict):
+        return None
+    return {k: re.sub(r"[^0-9a-fA-F]", "", str(found.get(k) or ""))[:20] for k in ("code", "ray")}
+
+
+def blocked_by(host: str, found: dict) -> StoreBlocked:
+    """The error for a store's website that blocked the browser (found: cloudflare_block's)."""
+    said = ", ".join(x for x in (f"Cloudflare error {found['code']}" if found.get("code") else "Cloudflare",
+                                 f"Ray ID {found['ray']}" if found.get("ray") else "") if x)
+    return StoreBlocked(f"{host} blocked the browser ({said})", code=found.get("code") or "", ray=found.get("ray") or "")
+
+
+def refuse_if_blocked(page, url: str) -> None:
+    """Raise StoreBlocked when the page is Cloudflare's block page (cloudflare_block): a check that ended on it didn't let
+    the browser in, and its page isn't the store's (read as one, a Payhip shop came out empty, and its products left
+    the list)."""
+    found = cloudflare_block(page)
+    if found is not None:
+        raise blocked_by(urlparse(url).hostname or "the store", found)
+
+
 def still_checking(page) -> bool:
-    """Is the page still a bot check (a challenge, or a check page's title)?"""
+    """Is the page still a bot check (a challenge, or a check page's title)? Cloudflare's block page isn't one: there's
+    nothing on it to pass (cloudflare_block)."""
+    if cloudflare_block(page) is not None:
+        return False
     try:
         title = page.title().lower()
         challenge = page.locator("iframe[src*='challenges.cloudflare.com'], #challenge-form, "
@@ -1366,8 +1426,8 @@ def goto_past_check(page, url: str, wait_s: float, progress=lambda m: None):
     """goto, but when the store shows a bot check in a visible window, wait (up to wait_s) for you to complete it."""
     try:
         return goto(page, url)
-    except Blocked:
-        if wait_s <= 0:
+    except Blocked as e:
+        if wait_s <= 0 or isinstance(e, StoreBlocked):   # (blocked outright: no check to wait for)
             raise
     progress("The store is checking the browser. Complete the check in the window that opened")
     deadline = time.time() + wait_s
@@ -1375,6 +1435,7 @@ def goto_past_check(page, url: str, wait_s: float, progress=lambda m: None):
         while time.time() < deadline:
             page.wait_for_timeout(1500)
             if not still_checking(page):
+                refuse_if_blocked(page, url)   # (the check ended on Cloudflare's block page: not let in)
                 if urlparse(page.url).path.rstrip("/") != urlparse(url).path.rstrip("/"):
                     return goto(page, url)   # the check sent you elsewhere afterwards: go back to the page wanted
                 return None
@@ -1410,6 +1471,7 @@ def browser_page(page, url: str, hosts: tuple, wait_s: float, progress=lambda m:
         return None
     goto_past_check(page, url, wait_s, progress)
     settle(page, 500)
+    refuse_if_blocked(page, url)
     if still_checking(page):
         raise Blocked("the store's check wasn't completed")
     end = urlparse(page.url)
@@ -1500,6 +1562,9 @@ def goto(page, url: str):
     except Exception:
         title, challenge = "", False
     if challenge or any(t in title for t in BOT_CHECK_TITLES) or status in (403, 429, 503):
+        found = cloudflare_block(page)
+        if found is not None:
+            raise blocked_by(urlparse(url).hostname or "the store", found)
         raise Blocked(f"{urlparse(url).hostname} answered HTTP {status}" if status >= 400 else "bot check",
                       check=challenge or any(t in title for t in BOT_CHECK_TITLES))
     if status >= 400:
