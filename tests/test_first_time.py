@@ -220,6 +220,22 @@ class ThePage(IsolatedTestCase):
         page.mouse.wheel(0, 300)
         page.locator(".selmenu").wait_for(state="detached")   # (the page scrolled: closed, as before)
 
+    def test_the_right_click_menu_stays_open_on_a_busy_computer(self):
+        """The page can still be moving as the menu opens. That was let pass for 300 ms, but on a busy computer the next
+        frame, and the scroll it tells of, came later than that, and closed the menu as it opened."""
+        page = self.open(width=800, height=520)
+        page.evaluate("""() => {
+            const t = document.querySelector('#grid .slot'), r = t.getBoundingClientRect();
+            scrollBy(0, 40);
+            t.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.left + 20, clientY: r.top + 20 }));
+            for (const until = performance.now() + 500; performance.now() < until;) { /* busy */ }
+        }""")
+        page.evaluate("() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(done, 50))))")
+        self.assertEqual(page.locator(".selmenu").count(), 1)
+        page.wait_for_timeout(350)
+        page.evaluate("() => scrollBy(0, 40)")   # (scrolled since: closed, as before)
+        page.locator(".selmenu").wait_for(state="detached")
+
     def test_the_recovery_phrase_is_never_skipped(self):
         """Its words are the only way to reset a forgotten PIN, so they stay until two of them are typed back."""
         page = self.open()

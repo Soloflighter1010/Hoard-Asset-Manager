@@ -87,6 +87,9 @@ class SideBySide(IsolatedTestCase):
                 patch = mock.patch.object(lane, name, stand_in)
                 patch.start()
                 self.addCleanup(patch.stop)
+        # (first of all, so none starts as the rest is let go: what's still waiting is kept for Hoard's next start,
+        # which here would be the next test's)
+        self.addCleanup(lambda: [lane.clear_queue() for lane in (self.srv.jobs, self.srv.side_jobs, self.srv.store_jobs)])
 
     def post(self, path, body):
         req = urllib.request.Request(f"http://127.0.0.1:{self.srv.server_address[1]}{path}", json.dumps(body).encode(),
@@ -121,6 +124,23 @@ class SideBySide(IsolatedTestCase):
         req = urllib.request.Request(f"http://127.0.0.1:{self.srv.server_address[1]}/api/status", headers={"X-Hoard-Key": self.srv.key})
         with urllib.request.urlopen(req, timeout=20) as r:
             return json.loads(r.read())
+
+    def test_a_task_waiting_since_hoard_closed_is_whole(self):
+        """Hoard closed with a task waiting: it came back without all start() gives one, so starting anything else
+        while it waited failed (KeyError: 'then_refresh')."""
+        self.assertEqual(self.srv.jobs.start("download", ["booth"]), "started")
+        self.assertTrue(wait_for(self, lambda: self.ran))
+        self.assertEqual(self.srv.jobs.start("refresh", ["booth"]), "queued")
+        again = server.AppServer(("127.0.0.1", 0), dict(self.srv.cfg), lan=False)   # (Hoard opened again...)
+        self.addCleanup(again.server_close)
+        self.assertTrue(again.jobs.busy.acquire(blocking=False))   # (...with none of its tasks begun yet)
+        self.addCleanup(again.jobs.busy.release)
+        self.addCleanup(again.jobs.clear_queue)
+        self.assertEqual([set(q) - {"id", "lane", "label", "queued"} for q in again.jobs._queue],
+                         [set(q) - {"id", "lane", "label", "queued"} for q in self.srv.jobs._queue])
+        self.assertIsNone(again.jobs.start("refresh", ["booth"]), "the same one is waiting already")
+        self.assertEqual(again.jobs.start("refresh", ["gumroad"]), "queued", "and another waits behind it")
+        self.assertEqual(len(again.jobs._queue), 2)
 
     def test_two_that_use_the_same_wait_for_each_other(self):
         self.assertEqual(self.srv.jobs.start("download", ["booth"]), "started")
