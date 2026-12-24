@@ -1984,7 +1984,7 @@ class LargeLibrary(IsolatedTestCase):
         from unittest import mock
         catalog = [{"store": "Booth", "name": f"Item {n:04d}", "creator": f"Creator {n % 40}",
                     "folder": f"Creator {n % 40}/Item {n:04d}", "files": []} for n in range(1000)]
-        with mock.patch.object(server, "collect_catalog", lambda cfg, root: (catalog, None)):
+        with mock.patch.object(server, "collect_catalog", lambda cfg, root, **_known: (catalog, None)):
             self.srv.forget_index()
             page = self.open()
             goto(page, self.srv.url + "downloads")
