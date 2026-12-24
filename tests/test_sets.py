@@ -795,6 +795,35 @@ class OpeningSplash(IsolatedTestCase):
             browser.close()
         self.assertEqual(self.errors, [])
 
+    def test_it_covers_the_sets_at_every_text_size(self):
+        """The splash lies over the sets' column, below the tabs, at each text size (Settings), a zoom on the whole page:
+        placed where it's measured, it sat to the right and too low at 115%, with the sets showing beside it."""
+        from hoard.server import TEXT_SIZES
+        from playwright.sync_api import sync_playwright
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch()
+            for size in TEXT_SIZES:
+                with self.subTest(size=size):
+                    self.srv.cfg["display"] = {"text_size": size, "pause_animations": False, "reduce_motion": False}
+                    page = self.page(browser)
+                    page.goto(self.srv.entry_url())
+                    page.locator(".slot").first.wait_for()
+                    page.locator('#storeSeg [data-store="Sets"]').click()
+                    page.locator("#setSplash .sets-splash").wait_for(state="visible", timeout=5000)
+                    page.locator("#setView .art img.coming").first.wait_for(state="attached")
+                    at = page.evaluate("""() => { const box = e => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; };
+                        return { zoom: document.documentElement.style.zoom, splash: box(document.querySelector('#setSplash .sets-splash')),
+                                 sets: box(document.querySelector('#setView')), column: box(document.querySelector('#setView').parentElement),
+                                 tabs: box(document.querySelector('#storeSeg')), window: [innerWidth, innerHeight] }; }""")
+                    self.assertEqual(at["zoom"], "" if size == 100 else str(size / 100).rstrip("0"), "this text size is on")
+                    for side, (got, want) in enumerate(zip(at["splash"], (at["column"][0], at["sets"][1], at["column"][2], at["window"][1]))):
+                        self.assertAlmostEqual(got, want, delta=1.5, msg=f"{('left', 'top', 'right', 'bottom')[side]}: {at}")
+                    self.assertGreaterEqual(at["splash"][1], at["tabs"][3] - 1.5, "the tabs still show")
+                    self.release(page)
+                    page.close()
+            browser.close()
+        self.assertEqual(self.errors, [])
+
     def test_never_longer_than_its_limit_and_the_tabs_still_work(self):
         from playwright.sync_api import sync_playwright
         with sync_playwright() as pw:

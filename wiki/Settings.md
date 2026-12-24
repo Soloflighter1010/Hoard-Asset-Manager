@@ -215,7 +215,8 @@ the field. The title bar says **Saved**.
   update is waiting (from 3.1.1), the Hoard logo at the top glows (and shakes now and then, unless motion is
   reduced): choose it to come straight here.
   **Get beta updates** (off unless you turn it on) is for testers: betas of the next version count as updates
-  too, and you're offered the finished version when it's out. Betas may have problems. **What's new in Hoard**
+  too, and you're offered the finished version when it's out. Betas may have problems. Mac support for betas is
+  suspended until further notice: they're for Windows and Linux only, so leave this off on a Mac. **What's new in Hoard**
   shows the changelog, version by version, with the one you're running marked; tick **Include beta updates** there
   to see betas' changes too.
 - **Anonymous counts:** **Share anonymous counts** (off unless you turn it on) lets Hoard send three numbers once a

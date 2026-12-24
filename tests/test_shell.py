@@ -2,6 +2,8 @@
 the shell, its events back, the picker, the close button's choice, and quitting when the shell has gone."""
 from __future__ import annotations
 
+import contextlib
+import io
 import json
 import os
 import re
@@ -481,6 +483,20 @@ class Packaging(IsolatedTestCase):
                 else:
                     with self.assertRaisesRegex(ValueError, f"no file to update to for {gone}$"):
                         update_manifest.manifest(Path(d), "v6.0.0")
+        # a beta, for now: no Macs, but still every other system
+        for gone in (None, "windows-x86_64", "linux-x86_64-deb"):
+            with self.subTest(without_macs=gone), tempfile.TemporaryDirectory() as d:
+                (Path(d) / "update-all.tsv").write_text("".join(f"{k}\tHoard-6.0.0-beta.8-{name}\t{sig}\n" for k, name in parts.items()
+                                                                if k != gone and not k.startswith("darwin-")))
+                out = io.StringIO()
+                with contextlib.redirect_stdout(out):
+                    if gone is None:
+                        self.assertEqual(update_manifest.main([d, "v6.0.0-beta.8", "--without-macs"]), 0)
+                    else:
+                        with self.assertRaisesRegex(ValueError, f"no file to update to for {gone}$"):
+                            update_manifest.main([d, "v6.0.0-beta.8", "--without-macs"])
+                if gone is None:
+                    self.assertEqual(sorted(json.loads(out.getvalue())["platforms"]), ["linux-x86_64", "linux-x86_64-deb", "windows-x86_64"])
 
     def test_never_the_names_older_hoards_install(self):
         """Hoard 5.1.3 and earlier install a release's Hoard-Setup-<version>.exe by itself when SHA256SUMS-windows.txt

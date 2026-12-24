@@ -77,7 +77,19 @@ jobs:
       TAG: ${{ inputs.tag || github.ref_name }}
     outputs:
       made_tag: ${{ steps.tag.outputs.made }}   # for clean-up: a tag this run made goes again if the build fails
+      macs: ${{ steps.macs.outputs.build }}     # are the Macs built for this release (true or false)
     steps:
+      # Mac support for betas is suspended until further notice (24 December 2026): GitHub is too often out of Apple
+      # silicon Macs, and one missing Mac kept a beta from everyone. A finished release still has the Macs. This is the
+      # one switch: with build=true for betas too, they're built, signed, listed for updates and waited for again.
+      - name: Are the Macs built for this release
+        id: macs
+        run: |
+          case "$TAG" in
+            *-beta.*) echo "build=false" >> "$GITHUB_OUTPUT"; echo "::notice::Mac support for betas is suspended: $TAG is for Windows and Linux." ;;
+            *) echo "build=true" >> "$GITHUB_OUTPUT" ;;
+          esac
+
       - name: Make the tag, if Run workflow was given a new one
         id: tag
         if: github.event_name == 'workflow_dispatch'
@@ -162,6 +174,7 @@ jobs:
   # files, built and signed by then, have to be there still.
   build:
     needs: release
+    if: ${{ needs.release.outputs.macs == 'true' }}   # (not for a beta, for now: the release job says)
     strategy:
       fail-fast: false
       matrix:
@@ -605,7 +618,7 @@ jobs:
     defaults: *sign-defaults
     steps: *sign-steps
 
-  # The Macs', after theirs.
+  # The Macs', after theirs (and skipped with them).
   sign:
     needs: build
     strategy:
@@ -679,8 +692,10 @@ jobs:
 
   # Hoard-update.json, from each system's part: what Hoard's window updates from (Tauri's updater's own format).
   # Only when the updates' key is there; without it, the window doesn't update itself, and Hoard says where to go.
+  # Every system's files have to be on the release first: the Macs' too, unless this release has none.
   update-manifest:
-    needs: [build, build-linux, build-windows, sign-windows, sign-linux, sign]
+    needs: [release, build, build-linux, build-windows, sign-windows, sign-linux, sign]
+    if: ${{ !failure() && !cancelled() && needs.sign-windows.result == 'success' && needs.sign-linux.result == 'success' && (needs.sign.result == 'success' || needs.release.outputs.macs == 'false') }}
     runs-on: ubuntu-latest
     permissions:
       contents: write        # add it to the release
@@ -703,8 +718,9 @@ jobs:
         if: env.HAS_UPDATE_KEY == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
+          WITHOUT_MACS: ${{ needs.release.outputs.macs == 'false' && '--without-macs' || '' }}
         run: |
-          python3 scripts/update_manifest.py update "$TAG" > Hoard-update.json
+          python3 scripts/update_manifest.py update "$TAG" $WITHOUT_MACS > Hoard-update.json
           cat Hoard-update.json
           gh release upload "$TAG" Hoard-update.json --repo "$GITHUB_REPOSITORY" --clobber
       - name: No key, no Hoard-update.json
@@ -749,14 +765,15 @@ jobs:
   # has checked the reports, and only with the flags its notes showed them. Needs the VT_API_KEY repository secret
   # (a free VirusTotal account's API key).
   #
-  # Only with every job before it done: a build GitHub found no machine for is cancelled, which isn't a failure, and
-  # the jobs after it are skipped. Without asking for both, the draft was scanned, and published for good, with that
-  # build's files missing (6.0.0 beta 5 was, with only the Flatpak and the source zip).
+  # Only once every file is on the draft: update-manifest ran, which it does after every system's signing, and so did
+  # flatpak-release. A build GitHub found no machine for is cancelled, which isn't a failure, and the jobs after it are
+  # skipped. Without asking for them, the draft was scanned, and published for good, with that build's files missing
+  # (6.0.0 beta 5 was, with only the Flatpak and the source zip).
   # Re-run failed jobs builds just what's missing, then scans and publishes.
   virustotal:
     needs: [release, build, build-linux, build-windows, sign-windows-programs, bundle-windows, sign-windows, sign-linux, sign, flatpak-release, update-manifest]
     # (after every build, or with none: publishing anyway)
-    if: ${{ !failure() && !cancelled() && (inputs.allow_detections || !(contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped'))) }}
+    if: ${{ !failure() && !cancelled() && (inputs.allow_detections || (needs.update-manifest.result == 'success' && needs.flatpak-release.result == 'success')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 60      # the scans are waited for up to 40 minutes (VT_WAIT_MINUTES); never GitHub's 6 hours
     permissions:
