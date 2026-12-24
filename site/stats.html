@@ -50,68 +50,8 @@
   </header>
 
   <main id="main" class="stats-page">
-    <section class="page-head">
-      <h1>Hoard in numbers</h1>
-      <p class="lede">How many Hoards are out there, which versions they run and how many assets they look after.
-        Counted only from Hoards whose owners turned on <strong>Share anonymous counts</strong>, plus GitHub's own
-        download counts. No names, no IDs, no IP addresses. Every number here is a rough estimate: see
-        <a href="#roughTitle">how rough</a>.</p>
-      <p class="stats-updated" id="statsUpdated" aria-live="polite">Reading the latest numbers…</p>
-      <label class="stats-only"><span>Verified Hoards only</span><input type="checkbox" role="switch" id="verifiedOnly"></label>
-      <p class="stats-only-note">Every number then comes only from Hoards running a version of Hoard that's been
-        released, and GitHub's download counts are hidden.</p>
-    </section>
-
-    <section class="stats-tiles" aria-label="The headline numbers">
-      <div class="stat-tile"><span class="stat-label">Hoards counted yesterday, about</span><span class="stat-value" id="tileHoards">–</span><span class="stat-note" id="tileHoardsNote"></span></div>
-      <div class="stat-tile"><span class="stat-label">Assets they look after, about</span><span class="stat-value" id="tileAssets">–</span><span class="stat-note" id="tileAssetsNote"></span></div>
-      <div class="stat-tile"><span class="stat-label">Most used version</span><span class="stat-value" id="tileVersion">–</span><span class="stat-note" id="tileVersionNote"></span></div>
-      <div class="stat-tile downloads-part"><span class="stat-label">Installer downloads, about</span><span class="stat-value" id="tileDownloads">–</span><span class="stat-note" id="tileDownloadsNote"></span></div>
-    </section>
-
-    <section class="stats-panel" aria-labelledby="trendTitle">
-      <div class="panel-head">
-        <h2 id="trendTitle">Every day</h2>
-        <div class="toggle" role="group" aria-label="What the chart shows">
-          <button type="button" class="toggle-btn" data-trend="hoards" aria-pressed="true">Hoards</button>
-          <button type="button" class="toggle-btn" data-trend="assets" aria-pressed="false">Assets</button>
-        </div>
-        <div class="toggle" role="group" aria-label="How far back">
-          <button type="button" class="toggle-btn" data-range="30" aria-pressed="false">30 days</button>
-          <button type="button" class="toggle-btn" data-range="90" aria-pressed="true">90 days</button>
-          <button type="button" class="toggle-btn" data-range="365" aria-pressed="false">A year</button>
-        </div>
-      </div>
-      <div class="chart" id="trendChart"></div>
-      <details class="chart-table"><summary>Show as a table</summary><div id="trendTable"></div></details>
-    </section>
-
-    <div class="stats-pair">
-      <section class="stats-panel" aria-labelledby="versionsTitle">
-        <h2 id="versionsTitle">Versions in use</h2>
-        <p class="panel-note">Yesterday's Hoards, by the version they ran.</p>
-        <div class="chart" id="versionsChart"></div>
-      </section>
-      <section class="stats-panel" aria-labelledby="sinceTitle">
-        <h2 id="sinceTitle">When they started</h2>
-        <p class="panel-note">Yesterday's Hoards, by the month each was installed.</p>
-        <div class="chart" id="sinceChart"></div>
-      </section>
-    </div>
-
-    <div class="stats-pair with-downloads">
-      <section class="stats-panel" aria-labelledby="sizesTitle">
-        <h2 id="sizesTitle">How big libraries are</h2>
-        <p class="panel-note">Yesterday's Hoards, by how many assets each looks after.</p>
-        <div class="chart" id="sizesChart"></div>
-      </section>
-      <section class="stats-panel downloads-part" aria-labelledby="releasesTitle">
-        <h2 id="releasesTitle">Downloads by release</h2>
-        <p class="panel-note">From GitHub, for the newest releases, updates and re-downloads included. Betas are marked β.</p>
-        <div class="chart" id="releasesChart"></div>
-      </section>
-    </div>
-
+    <noscript><section class="page-head"><h1>Hoard in numbers</h1><p class="lede">This page needs JavaScript to read
+      Hoard's numbers and draw them. What's counted, and how rough the numbers are, is below.</p></section></noscript>
     <section class="stats-privacy" aria-labelledby="roughTitle">
       <h2 id="roughTitle">How rough these numbers are</h2>
       <p>Treat every number on this page as an estimate, good for seeing trends, not for exact counts.</p>

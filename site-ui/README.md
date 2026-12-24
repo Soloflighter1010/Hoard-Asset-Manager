@@ -10,6 +10,7 @@ words; what its script draws is written here, and built into the file the page h
 | `set.html` | `site/set.js` | `set.js`: SetPage, SetView, SetMaker and Picture, with `set-core.js`'s checks |
 | `manifest.html` | `site/manifest.js` | `manifest.js`: ManifestPage |
 | `theme-builder.html` | `site/theme-builder.js` | `theme-builder.js`: ThemeBuilder and ThemePreview |
+| `stats.html` | `site/stats.js` | `stats.js`: StatsPage, StatsTrend, StatsRows, StatsMonths and StatsTip, with `stats-core.js`'s sums |
 
 Build them after a change, and check them in with it:
 

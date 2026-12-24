@@ -796,7 +796,7 @@ img[data-lightbox]:focus-visible { outline: 3px solid var(--gold); outline-offse
   font: 700 .9rem var(--body); cursor: pointer; }
 @media print { .worn-note { display: none; } }
 
-/* Hoard in numbers (stats.html, stats.js): tiles for the headline numbers, then charts in panels, all in Hoard's gold
+/* Hoard in numbers (stats.html, site-ui/StatsPage.svelte): tiles for the headline numbers, then charts in panels, all in Hoard's gold
    on the page's own colours (one series a chart, so one colour: the bars and the line are the gold, text stays in the
    text colours) */
 .stats-page { --chart: var(--gold); --chart-soft: color-mix(in srgb, var(--gold) 22%, transparent); }
