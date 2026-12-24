@@ -5,6 +5,7 @@ import json
 import math
 import os
 import re
+import shutil
 import tempfile
 import unittest
 from tests.isolation import IsolatedTestCase
@@ -302,6 +303,8 @@ class YourOwnThemes(IsolatedTestCase):
             bad.append(json.dumps(a_theme_file(dark={**a_theme_file()["dark"], "cave": value})))
         for value in (True, -1, 101, "50.5%", "calc(1%)"):
             bad.append(json.dumps(a_theme_file(dark={**a_theme_file()["dark"], "ph-l": value})))
+        for number in ("Infinity", "-Infinity", "NaN", "1e999"):   # (what JSON readers take besides numbers)
+            bad.append(json.dumps(a_theme_file(dark={**a_theme_file()["dark"], "ph-l": "@"})).replace('"@"', number))
         for text in bad:
             with self.subTest(text=str(text)[:80]):
                 with self.assertRaises(themes.ThemeError):
@@ -339,6 +342,23 @@ class YourOwnThemes(IsolatedTestCase):
         for name in ("Lagoon", "夜桜", "x" * 40, "--"):
             self.assertEqual(list(themes.mine({themes.mine_id(name): themes.read(a_theme_file(name=name))[0]})),
                              [themes.mine_id(name)], name)
+
+    def test_another_name_never_takes_a_themes_place(self):
+        """An id is a name's letters and numbers alone, so importing "うみ 2" replaced "さくら 2"."""
+        kept = {}
+        for name in ("さくら 2", "うみ 2", "Lagoon", "Lagoon!", "x" * 40, "x" * 39 + "!"):
+            kept[themes.mine_id(name, kept)] = themes.read(a_theme_file(name=name))[0]
+        self.assertEqual([t["name"] for t in themes.mine(kept).values()], ["さくら 2", "うみ 2", "Lagoon", "Lagoon!", "x" * 40, "x" * 39 + "!"])
+        self.assertEqual(list(kept)[0], "my-2", "the one that was there keeps its id, which Settings names it by")
+        for name in ("うみ 2", "LAGOON"):
+            self.assertIn(themes.mine_id(name, kept), kept, "made again and imported again, it's updated")
+
+    def test_a_theme_saves_under_a_name_windows_keeps_for_itself(self):
+        folder = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, folder, True)
+        saved = themes.save_file(themes.read(a_theme_file(name="CON"))[0], folder)
+        self.assertNotEqual(saved.stem.casefold(), "con")
+        self.assertEqual(themes.read(saved.read_text("utf-8"))[0]["name"], "CON")
 
     def test_every_hoard_theme_saves_as_a_file_that_reads_back(self):
         """Save this theme as a file works for Hoard's own themes too, to start one of your own from: each reads back

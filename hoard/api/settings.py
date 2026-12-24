@@ -530,7 +530,7 @@ def post_api_themes_import(self, path, body, query):
     with srv.cfg_lock:
         d = _display_dict(srv)
         kept = app.themes.mine(d.get("my_themes"))
-        key = app.themes.mine_id(theme["name"])
+        key = app.themes.mine_id(theme["name"], kept)
         replaced = key in kept
         if not replaced and len(kept) >= app.themes.MAX_MINE:
             return self._json({"error": f"Hoard keeps up to {app.themes.MAX_MINE} of your own themes. Remove one first."}, 409)

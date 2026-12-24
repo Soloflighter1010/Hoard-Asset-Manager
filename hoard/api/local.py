@@ -265,7 +265,7 @@ def _unitypackage(srv, rec: dict) -> tuple[dict, int]:
     """Issue #382: a .unitypackage of a Local item, made without Unity, in "Unity packages" in the folder for editable
     copies (named after it, "Name (2)" beside one already there), then shown in its folder. (answer, status)."""
     from .. import local, makepackage, reach
-    from ..downloader import edits_root, record_folder
+    from ..downloader import UNITY_PACKAGES, edits_root, record_folder
     from ..safety import UnsafePath
     root = app.root_dir(srv.cfg)
     if rec.get("location") and reach.is_away(rec["location"]):
@@ -280,7 +280,7 @@ def _unitypackage(srv, rec: dict) -> tuple[dict, int]:
     if not folder.is_dir() or not files:
         return {"error": "There's nothing in it to put in a package."}, 400
     try:
-        out_dir = edits_root(srv.cfg, root) / "Unity packages"
+        out_dir = edits_root(srv.cfg, root) / UNITY_PACKAGES
     except ValueError as e:   # (the folder for editable copies is inside a library: Settings says so)
         return {"error": str(e)}, 400
     base = makepackage.folder_name(rec.get("name") or folder.name)

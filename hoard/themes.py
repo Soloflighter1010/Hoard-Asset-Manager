@@ -318,7 +318,7 @@ def _percent(value, what: str) -> str:
     """A percentage from 0 to 100, as "30%" (from 30, "30" or "30%"), or ThemeError naming what it was for."""
     if isinstance(value, bool):
         raise ThemeError(f"{what} needs to be a percentage from 0 to 100.")
-    if isinstance(value, (int, float)) and value == int(value):
+    if isinstance(value, (int, float)) and math.isfinite(value) and value == int(value):   # (JSON's Infinity isn't one)
         value = str(int(value))
     m = _PERCENT.fullmatch(value.strip()) if isinstance(value, str) else None
     if not m or int(m.group(1)) > 100:
@@ -401,13 +401,18 @@ def file_text(theme: dict) -> str:
 
 
 def mine_id(name: str, taken=()) -> str:
-    """The id one of your own themes is kept by: my- and its name in letters and numbers (my-lagoon). A theme with
-    the same name as one of yours takes its place, so a theme made again in the builder and imported again is
-    updated, not added twice."""
+    """The id one of your own themes is kept by: my- and its name in letters and numbers (my-lagoon). taken: the ones
+    you have ({id: theme}). A theme with the same name as one of yours takes its place, so a theme made again in the
+    builder and imported again is updated, not added twice; one with another name never does, though its letters and
+    numbers are the same ("さくら 2" and "うみ 2")."""
+    same = next((k for k, t in dict(taken or {}).items() if t.get("name", "").casefold() == name.casefold()), None)
+    if same:
+        return same
     slug = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")[:32].strip("-")
+    mark = hashlib.sha256(name.encode("utf-8")).hexdigest()[:8]
     if not slug:   # (a name in letters these leave out: Japanese, say)
-        slug = "theme-" + hashlib.sha256(name.encode("utf-8")).hexdigest()[:8]
-    return MINE + slug
+        slug = "theme-" + mark
+    return MINE + (f"{slug[:31]}-{mark}" if MINE + slug in (taken or {}) else slug)
 
 
 def mine(given) -> dict:
@@ -505,10 +510,11 @@ def themes_dir():
 
 def save_file(theme: dict, folder=None):
     """Save a theme as a theme file named for it (never over another file) and return where it went."""
-    from .safety import write_file_safely
+    from .safety import safe_name, write_file_safely
     folder = folder or themes_dir()
     folder.mkdir(parents=True, exist_ok=True)
-    stem = re.sub(r'[\\/:*?"<>|.\x00-\x1f]+', " ", theme["name"]).strip()[:NAME_LENGTH] or "Theme"
+    # (a name Windows keeps for itself too: "CON", "NUL")
+    stem = safe_name(re.sub(r'[\\/:*?"<>|.\x00-\x1f]+', " ", theme["name"]).strip()[:NAME_LENGTH] or "Theme", NAME_LENGTH + 5)
     path, n = folder / f"{stem}{EXTENSION}", 2
     while path.exists():
         path, n = folder / f"{stem} ({n}){EXTENSION}", n + 1

@@ -6,6 +6,7 @@ references keep dependency overrides working while HTTP plumbing stays in server
 from __future__ import annotations
 
 from .. import server as app
+from ..downloader import EXTRACTED
 from .routing import Route
 
 
@@ -109,7 +110,7 @@ def _extract(self, body: dict):
             not all(isinstance(p, str) and len(p) <= 2100 for p in picks):
         return self._json({"error": "Choose what to take out first."}, 400)
     try:
-        base = app.edits_root(srv.cfg, app.root_dir(srv.cfg)) / "Extracted"
+        base = app.edits_root(srv.cfg, app.root_dir(srv.cfg)) / EXTRACTED
     except ValueError as e:
         return self._json({"error": str(e)}, 400)
     name, n = app.safe_name(target.name.rsplit(".", 1)[0], 80), 1

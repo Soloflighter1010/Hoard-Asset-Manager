@@ -104,14 +104,14 @@ def _inside(a: Path, b: Path) -> bool:
 def made_by_hoard(pid: str, name: str) -> bool:
     """Is a thing at the top of a move-now folder one Hoard puts there, by its name? Backups are "Hoard backup ...",
     support reports "Hoard-Support-Report-..." (and ".hoard-report-..." while one is being made), editable copies a
-    folder per store ("Booth", "Gumroad", ...)."""
+    folder per store ("Booth", "Gumroad", ...), and what it took out of packages, exported and made."""
     if pid == "backups":
         return name.startswith("Hoard backup ")
     if pid == "reports":
         return name.startswith(("Hoard-Support-Report-", ".hoard-report-"))
     if pid == "edits":
-        from .downloader import STORE_DIRS
-        return name in STORE_DIRS.values()
+        from .downloader import EXPORTED_SETS, EXTRACTED, STORE_DIRS, UNITY_PACKAGES
+        return name in {*STORE_DIRS.values(), EXPORTED_SETS, EXTRACTED, UNITY_PACKAGES}
     return True
 
 

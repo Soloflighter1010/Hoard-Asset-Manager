@@ -222,7 +222,8 @@ class Moving(IsolatedTestCase):
         self.assertTrue(relocate.made_by_hoard("reports", "Hoard-Support-Report-2026-12-17-090000-ab12.zip"))
         self.assertTrue(relocate.made_by_hoard("reports", ".hoard-report-x1y2"))
         self.assertFalse(relocate.made_by_hoard("reports", "notes.zip"))
-        self.assertTrue(relocate.made_by_hoard("edits", "Booth"))
+        for mine in ("Booth", "Extracted", "Exported sets", "Unity packages"):   # (each writer's own: api/downloads, sets, local)
+            self.assertTrue(relocate.made_by_hoard("edits", mine), mine)
         self.assertTrue(relocate.made_by_hoard("edits", "Local"))
         self.assertFalse(relocate.made_by_hoard("edits", "My shaders"))
 

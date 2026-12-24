@@ -1566,6 +1566,11 @@ as with any download.
 """
 
 
+# What Hoard puts in the folder for editable copies besides a folder of them for each store: what Look inside took out of
+# a package, the sets you exported and the Unity packages it made (relocate.py moves them with it: they're Hoard's)
+EXTRACTED, EXPORTED_SETS, UNITY_PACKAGES = "Extracted", "Exported sets", "Unity packages"
+
+
 def edits_root(cfg: dict, root: Path) -> Path:
     """The folder for editable copies (config.edits_dir), and for what Look inside takes out of a package: outside
     Hoard's care, so never inside a library folder. Raises ValueError for one that is."""

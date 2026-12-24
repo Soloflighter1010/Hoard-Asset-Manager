@@ -88,9 +88,9 @@ def _save_set_json(cfg: dict, doc: dict) -> dict:
     packages, never over another file; then shown there. Raises ValueError, in words for the page."""
     import json
     import os
-    from ..downloader import edits_root
+    from ..downloader import EXPORTED_SETS, edits_root
     from ..safety import safe_name, write_file_safely
-    out_dir = edits_root(cfg, app.root_dir(cfg)) / "Exported sets"   # (ValueError: it's inside a library folder)
+    out_dir = edits_root(cfg, app.root_dir(cfg)) / EXPORTED_SETS   # (ValueError: it's inside a library folder)
     base = safe_name(str((doc.get("set") or {}).get("name") or "Set"), 120)   # (CON, NUL and the like made safe too)
     try:
         out_dir.mkdir(parents=True, exist_ok=True)
