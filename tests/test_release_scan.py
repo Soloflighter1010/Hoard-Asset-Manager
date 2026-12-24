@@ -368,7 +368,7 @@ class TheWorkflow(IsolatedTestCase):
         self.assertLessEqual(limit, 90)
 
     def test_publishing_waits_for_the_scan(self):
-        self.assertIn("needs: [release, build, build-linux, sign-windows-programs, bundle-windows, sign, flatpak-release, update-manifest]", self.jobs["virustotal"],
+        self.assertIn("needs: [release, build, build-linux, build-windows, sign-windows-programs, bundle-windows, sign-windows, sign-linux, sign, flatpak-release, update-manifest]", self.jobs["virustotal"],
                       "every file is attached first")
         self.assertIn("virustotal", re.search(r"needs: \[([^\]]*)\]", self.jobs["publish"]).group(1))
 
@@ -387,12 +387,12 @@ class TheWorkflow(IsolatedTestCase):
     def test_a_release_missing_a_build_is_never_published(self):
         """6.0.0 beta 5's Apple Silicon build got no machine from GitHub, which cancels it. That isn't a failure, so
         the jobs after it were skipped, and the draft was scanned and published for good without most of its files."""
-        built = ("build", "build_linux", "sign_windows_programs", "bundle_windows", "sign", "flatpak_release", "update_manifest")
+        built = ("build", "build_linux", "build_windows", "sign_windows_programs", "bundle_windows", "sign_windows",
+                 "sign_linux", "sign", "flatpak_release", "update_manifest")
         for job in ("virustotal", "publish"):
             self.assertTrue(self.goes_ahead(job), (job, "all of it built"))
         # (a job whose if: says no is skipped, so publish sees the scan skipped)
-        lost = {"build": "cancelled", "sign_windows_programs": "skipped", "bundle_windows": "skipped", "sign": "skipped",
-                "update_manifest": "skipped"}
+        lost = {"build": "cancelled", "sign": "skipped", "update_manifest": "skipped"}
         self.assertFalse(self.goes_ahead("virustotal", **lost))
         self.assertFalse(self.goes_ahead("publish", virustotal="skipped", **lost))
         for one in built:
@@ -436,15 +436,18 @@ class TheWorkflow(IsolatedTestCase):
         """No build runs (a build is never the same file twice), the scan and publish still do, and the scan is given
         the draft's notes from before it, with the results the person was shown."""
         self.assertIn("if: ${{ !inputs.allow_detections }}", self.jobs["release"].split("steps:", 1)[0])
-        for job in ("build", "build-linux"):
+        for job in ("build", "build-linux", "build-windows"):
             self.assertIn("needs: release", self.jobs[job], "the builds are skipped with the release job")
-        self.assertIn("needs: build", self.jobs["sign-windows-programs"], "and the signing after them")
+        self.assertIn("needs: build-windows", self.jobs["sign-windows-programs"], "and the signing after them")
         self.assertIn("needs: sign-windows-programs", self.jobs["bundle-windows"])
-        self.assertIn("needs: [build, build-linux, bundle-windows]", self.jobs["sign"])
+        self.assertIn("needs: bundle-windows", self.jobs["sign-windows"])
+        self.assertIn("needs: build-linux", self.jobs["sign-linux"])
+        self.assertIn("needs: build", self.jobs["sign"])
         self.assertIn("needs: build-linux", self.jobs["flatpak"], "the Flatpak is skipped with Linux's build")
-        self.assertIn("needs: [build, build-linux, sign]", self.jobs["update-manifest"], "skipped with the builds")
+        self.assertIn("needs: [build, build-linux, build-windows, sign-windows, sign-linux, sign]", self.jobs["update-manifest"], "skipped with the builds")
         self.assertIn("needs: flatpak", self.jobs["flatpak-release"])
-        built = ("release", "build", "build_linux", "sign_windows_programs", "bundle_windows", "sign", "flatpak_release", "update_manifest")
+        built = ("release", "build", "build_linux", "build_windows", "sign_windows_programs", "bundle_windows",
+                 "sign_windows", "sign_linux", "sign", "flatpak_release", "update_manifest")
         for job in ("virustotal", "publish"):
             self.assertTrue(self.goes_ahead(job, allow=True, **dict.fromkeys(built, "skipped")), f"{job} runs after skipped builds")
             self.assertFalse(self.goes_ahead(job, allow=True, release="failure"), f"{job} never runs after a failed one")

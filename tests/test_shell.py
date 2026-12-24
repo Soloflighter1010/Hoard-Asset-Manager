@@ -462,6 +462,26 @@ class Packaging(IsolatedTestCase):
             with self.assertRaises(ValueError):
                 update_manifest.manifest(Path(d), "../v5")
 
+    def test_hoard_update_json_has_every_system(self):
+        """A system whose part is missing (its file kept too short a time, say) stops the release: its Hoards would never
+        be offered the update, and nothing would say why. Windows, both Macs, the AppImage and the .deb."""
+        import tempfile
+        sys.path.insert(0, str(self.ROOT / "scripts"))
+        import update_manifest
+        sig = "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXk="
+        parts = {"windows-x86_64": "windows-setup.exe", "darwin-aarch64": "macos-apple-silicon.app.tar.gz",
+                 "darwin-x86_64": "macos-intel.app.tar.gz", "linux-x86_64": "linux-x86_64.AppImage",
+                 "linux-x86_64-deb": "linux-amd64.deb"}
+        for gone in (None, *parts):
+            with self.subTest(gone=gone), tempfile.TemporaryDirectory() as d:
+                (Path(d) / "update-all.tsv").write_text(
+                    "".join(f"{k}\tHoard-6.0.0-{name}\t{sig}\n" for k, name in parts.items() if k != gone))
+                if gone is None:
+                    self.assertEqual(sorted(update_manifest.manifest(Path(d), "v6.0.0")["platforms"]), sorted(parts))
+                else:
+                    with self.assertRaisesRegex(ValueError, f"no file to update to for {gone}$"):
+                        update_manifest.manifest(Path(d), "v6.0.0")
+
     def test_never_the_names_older_hoards_install(self):
         """Hoard 5.1.3 and earlier install a release's Hoard-Setup-<version>.exe by itself when SHA256SUMS-windows.txt
         is beside it: the Tauri and Nuitka build's files are named otherwise, so none of them ever runs its setup."""

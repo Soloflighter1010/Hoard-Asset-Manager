@@ -240,8 +240,31 @@ jobs:
         run: python3 scripts/version_assets.py "${{ env.listPublishDirectory }}"
 
       - uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5
+      # (named by its attempt: a re-run's would be a second one by the same name, which deploy-pages refuses)
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3
         with:
+          name: github-pages-${{ github.run_attempt }}
           path: ${{ env.listPublishDirectory }}
+      # deploy-pages asks GitHub for the upload once, half a second after it's sent, and fails if it isn't listed yet
+      # (twice on 24 December 2026: "No artifacts named github-pages were found"). So it's waited for here, up to 2
+      # minutes, and 5 seconds more once it's listed, in case another of GitHub's servers answers deploy-pages.
+      - name: Wait until GitHub lists the upload
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT: github-pages-${{ github.run_attempt }}
+        run: |
+          for attempt in $(seq 1 24); do
+            listed=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?name=$ARTIFACT" --jq .total_count) || listed=0
+            if [ "${listed:-0}" -gt 0 ]; then
+              echo "Listed (look $attempt)."
+              sleep 5
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "::error::GitHub still doesn't list the website's upload ($ARTIFACT) after 2 minutes. Re-run failed jobs later."
+          exit 1
       - id: deployment
         uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}

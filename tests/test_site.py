@@ -411,6 +411,51 @@ class Deploying(IsolatedTestCase):
         self.assertTrue(run, "it runs scripts")
         self.assertEqual(run - listed, set(), "every script it runs, in its paths")
 
+    def test_a_deploy_waits_for_its_own_upload(self):
+        """deploy-pages looks for the site's upload once. Half a second after it's sent GitHub may not list it yet, and in
+        a re-run it found the first run's too, by the same name: both stopped a deploy on 24 December 2026. So each
+        attempt's upload has its own name, and is waited for until it's listed."""
+        import yaml
+        flow = yaml.safe_load((REPO / ".github" / "workflows" / "build-listing.yml").read_text("utf-8"))
+        steps = flow["jobs"]["build-listing"]["steps"][-3:]
+        upload, wait, deploy = steps
+        self.assertIn("actions/upload-pages-artifact@", upload["uses"])
+        self.assertIn("actions/deploy-pages@", deploy["uses"])
+        name = "github-pages-${{ github.run_attempt }}"
+        self.assertEqual((upload["with"]["name"], wait["env"]["ARTIFACT"], deploy["with"]["artifact_name"]), (name,) * 3)
+
+    @unittest.skipIf(os.name == "nt", "the step runs in bash, on Linux")
+    def test_the_wait_for_the_upload(self):
+        """It looks again after an error or an empty list, gives GitHub 5 seconds more once the upload is listed, and
+        stops the deploy, saying why, when it isn't in 2 minutes."""
+        import yaml
+        flow = yaml.safe_load((REPO / ".github" / "workflows" / "build-listing.yml").read_text("utf-8"))
+        wait = flow["jobs"]["build-listing"]["steps"][-2]
+        folder = Path(tempfile.mkdtemp())
+        # gh stands in for GitHub: an error, then none listed, then the upload; sleep only notes how long
+        (folder / "gh").write_text(f"""#!/bin/bash
+echo "$2" >> {folder}/asked
+case $(wc -l < {folder}/asked) in 1) echo oops >&2; exit 1 ;; 2) echo 0 ;; *) echo "${{LISTED:-1}}" ;; esac
+""", "utf-8")
+        (folder / "sleep").write_text(f"#!/bin/bash\necho $1 >> {folder}/slept\n", "utf-8")
+        for tool in ("gh", "sleep"):
+            (folder / tool).chmod(0o755)
+
+        def run(listed):
+            """The step as GitHub's runner runs it, with this many uploads listed from the third look on."""
+            for note in ("asked", "slept"):
+                (folder / note).unlink(missing_ok=True)
+            env = {**os.environ, "PATH": f"{folder}:{os.environ['PATH']}", "LISTED": listed, "ARTIFACT": "github-pages-2",
+                   "GITHUB_REPOSITORY": "a/b", "GITHUB_RUN_ID": "7"}
+            done = subprocess.run(["bash", "-e", "-c", wait["run"]], env=env, capture_output=True, text=True, timeout=60)
+            return done, (folder / "asked").read_text("utf-8").splitlines(), sum(map(int, (folder / "slept").read_text("utf-8").split()))
+        done, asked, waited = run("1")
+        self.assertEqual((done.returncode, len(asked), waited), (0, 3, 15), done.stderr)
+        self.assertEqual(asked[0], "repos/a/b/actions/runs/7/artifacts?name=github-pages-2")
+        done, asked, waited = run("0")
+        self.assertEqual((done.returncode, len(asked), waited), (1, 24, 120))
+        self.assertIn("::error::GitHub still doesn't list the website's upload", done.stdout)
+
 
 class TheOtherPages(IsolatedTestCase):
 
