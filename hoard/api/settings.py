@@ -177,9 +177,9 @@ def post_api_diagnostics_report(self, path, body, query):
     u = app.urlparse(self.path)
     try:
         # the task that went wrong last, whichever lane it ran in (a store read beside a download has one of its own), and
-        # what the others did
+        # what the others did. Never Projects': what its tasks say names your projects, which the report can't know to hide
         at = lambda lane: float((lane.state.get("diagnostic") or {}).get("time") or 0)  # noqa: E731
-        lanes = sorted(srv.lanes(), key=at, reverse=True)   # (the main lane's when nothing has: it's the first)
+        lanes = sorted(srv.own_lanes(), key=at, reverse=True)   # (the main lane's when nothing has: it's the first)
         result = app.diagnostics.create_support_report(srv.cfg, srv.lib, lanes[0].state, str(body.get("notes") or "")[:6000],
                                                        body.get("context"), others=[lane.state for lane in lanes[1:]])
     except Exception as e:

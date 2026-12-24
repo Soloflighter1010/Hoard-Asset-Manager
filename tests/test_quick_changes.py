@@ -305,6 +305,8 @@ class StillKnown(IsolatedTestCase):
         self.srv.jobs.state.update(message="Downloading 3 of 9", store="booth")
         wrong = diagnostics.record_exception(ValueError("the page made no sense"), area="job", task="refresh", store="payhip", include_traceback=True)
         self.srv.store_jobs.state.update(message="Stopped: the page made no sense", error="Stopped: the page made no sense", diagnostic=wrong)
+        self.srv.project_jobs.state.update(message="Adding Rusk to My Secret Avatar", diagnostic=diagnostics.record_exception(
+            ValueError("no"), area="job", task="project", include_traceback=False))
         with mock.patch.object(server, "reveal", lambda p: "x"):
             status, got = self.call("/api/diagnostics/report", {"context": {"source": "store", "store": "payhip"}})
         self.assertEqual(status, 200, got)
@@ -314,6 +316,7 @@ class StillKnown(IsolatedTestCase):
         self.assertEqual((report["job"]["store"], report["job"]["incident_id"]), ("payhip", wrong["id"]))
         self.assertIn("Downloading 3 of 9", [j["message"] for j in report["other_jobs"]])
         self.assertIn("Beside it:", got["preview"])
+        self.assertNotIn("Secret Avatar", json.dumps(report), "a project's name is never in one")
 
 
 class WentWrong(IsolatedTestCase):
