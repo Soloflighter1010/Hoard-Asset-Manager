@@ -795,6 +795,57 @@ class OpeningSplash(IsolatedTestCase):
             browser.close()
         self.assertEqual(self.errors, [])
 
+    # Every element of the sets area, by what it is and how it looks: where it is in the area, its size, how it's laid out
+    LOOKS = """() => { const area = document.querySelector('#setView'), at = area.getBoundingClientRect();
+        return [...area.querySelectorAll('*')].filter(e => !e.closest('svg') && e.tagName !== 'OPTION').map(e => {
+          const r = e.getBoundingClientRect(), s = getComputedStyle(e);
+          return [e.tagName + '.' + e.className, Math.round(r.left - at.left), Math.round(r.top - at.top), Math.round(r.width), Math.round(r.height),
+                  s.position, s.display, s.opacity, s.fontSize, s.borderRadius].join(' '); }); }"""
+    # Each set's tile with a picture: does the picture cover it, does it show, and are its letters what's on top?
+    PICTURES = """() => [...document.querySelectorAll('#setView .settile .art')].filter(a => a.querySelector('img')).map(a => {
+        const r = a.getBoundingClientRect(), i = a.querySelector('img'), q = (i.closest('.collage') || i).getBoundingClientRect();
+        const top = document.elementFromPoint(r.left + r.width / 4, r.top + r.height / 2);
+        return { covers: Math.abs(q.top - r.top) < 2 && Math.abs(q.height - r.height) < 2, shows: getComputedStyle(i).opacity,
+                 letters: !!(top && top.closest('.ph')) }; })"""
+
+    def test_the_same_from_the_library_and_downloads(self):
+        """Sets and Wishlists opened from either: the same splash, tiles, pictures over their letters, and set opened.
+        From Downloads, whose styles had fallen behind, it showed only letters, and a mascot as wide as it could be."""
+        from playwright.sync_api import sync_playwright
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch()
+            seen = {}
+            for view, address in (("library", "/"), ("downloads", "/downloads")):
+                page = self.page(browser)
+                page.goto(self.srv.entry_url())
+                page.locator(".slot").first.wait_for()
+                if view == "downloads":
+                    page.locator('.apptabs a[href="/downloads"]').first.click()
+                page.wait_for_function("v => document.querySelector(`#${v}Styles`).media !== 'not all'", arg=view)
+                self.assertEqual(page.evaluate("location.pathname"), address)
+                page.locator('#storeSeg [data-store="Sets"]').click()
+                splash = page.locator("#setSplash .sets-splash")
+                splash.wait_for(state="visible", timeout=5000)
+                mascot = page.locator("#setSplash .hm-teacher").bounding_box()
+                self.assertEqual((round(mascot["width"]), round(mascot["height"])), (96, 96), (view, "the mascot's size"))
+                self.release(page)
+                splash.wait_for(state="detached", timeout=8000)
+                page.wait_for_timeout(400)   # (the pictures fade in over their letters)
+                pictures = page.evaluate(self.PICTURES)
+                self.assertTrue(pictures, "a set with pictures")
+                self.assertEqual(pictures, [{"covers": True, "shows": "1", "letters": False}] * len(pictures), view)
+                tiles = page.evaluate(self.LOOKS)
+                page.locator("[data-setopen]", has_text="Party night").click()
+                page.locator("#setView .sethead").wait_for()
+                page.wait_for_timeout(1200)
+                self.assertEqual(splash.count(), 0)
+                seen[view] = (tiles, page.evaluate(self.LOOKS))
+                page.close()
+            browser.close()
+        for part, what in enumerate(("every set", "a set opened")):
+            self.assertEqual(seen["downloads"][part], seen["library"][part], what)
+        self.assertEqual(self.errors, [])
+
     def test_it_covers_the_sets_at_every_text_size(self):
         """The splash lies over the sets' column, below the tabs, at each text size (Settings), a zoom on the whole page:
         placed where it's measured, it sat to the right and too low at 115%, with the sets showing beside it."""
