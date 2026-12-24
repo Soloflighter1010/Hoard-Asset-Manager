@@ -2277,6 +2277,11 @@ class SetupAssistant(IsolatedTestCase):
         self.addCleanup(held.kill)
         os.symlink(f"{socket.gethostname()}-{held.pid}", profile / "SingletonLock")
         self.assertTrue(browser._profile_in_use(profile))
+        # (Popen returns as the process begins, a moment before its command line can be read on a busy computer; a
+        # browser whose window is open has been running far longer)
+        deadline = time.monotonic() + 10
+        while not browser._started_on(held.pid, profile) and time.monotonic() < deadline:
+            time.sleep(0.01)
         browser.end_profile_browser(profile)
         self.assertIsNotNone(held.wait(10), "ended")
         browser.end_profile_browser(Path(tempfile.mkdtemp()))   # nothing on it: nothing to do
