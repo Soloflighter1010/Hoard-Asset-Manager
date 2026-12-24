@@ -4,9 +4,9 @@
   // picked again; and whether only what suits the avatar is picked. The page's words come from tr. They show as a list,
   // or on a slot machine (ui/SlotMachine.svelte) whose reels spin to them; which one is remembered in this browser.
   import { untrack } from 'svelte';
-  import { roll } from './mix.js';
+  import { roll, withLetters, pictureOrLetters } from './mix.js';
   import SlotMachine from './SlotMachine.svelte';
-  let { pools, art, label, tr } = $props();
+  let { pools, art, letters = null, label, tr } = $props();
   const MODE = 'hoard-mix-mode';
   let fit = $state(true), held = $state([]);
   let now = $state(untrack(() => roll(pools)));
@@ -36,12 +36,12 @@
   <button type="button" data-mixmode="slots" aria-pressed={mode === 'slots'} onclick={() => show('slots')}>{tr("Slot machine")}</button>
 </div>
 {#if mode === 'slots'}
-  <SlotMachine bind:this={machine} {pools} picks={now.picks} {held} {fit} {art} {label} {tr} next={pick} onhold={hold} />
+  <SlotMachine bind:this={machine} {pools} picks={now.picks} {held} {fit} {art} {letters} {label} {tr} next={pick} onhold={hold} />
 {:else}
-  <ul class="mixlist">
+  <ul class="mixlist" use:pictureOrLetters>
     {#each now.picks as p (p.slot)}
       <li>
-        <span class="mixart">{@html art(p.item)}</span>
+        <span class="mixart">{@html withLetters(art(p.item), p.item, letters)}</span>
         <span class="mixtext"><small>{label(p.slot)}</small><b translate="no">{p.item.name}</b><span class="muted" translate="no">{p.item.creator || ""}</span></span>
         <label class="check"><input type="checkbox" data-mixhold={p.slot} checked={held.includes(p.slot)}
           onchange={e => hold(p.slot, e.currentTarget.checked)}> {tr("Keep")}</label>
