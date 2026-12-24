@@ -1064,11 +1064,20 @@ class ThemeBuilder(IsolatedTestCase):
         self.assertEqual(link.count("fetch("), 2)
         self.assertIn('const SHARE_SERVER = "https://hoard-share.furryup.link";', link)
         self.assertIn('credentials: "omit"', link)
-        for name in ("theme-core.js", "theme-builder.js", "site-theme.js"):
-            js = (SITE / name).read_text("utf-8")
+        # the builder itself is site-ui/ThemeBuilder.svelte and its parts, built into theme-builder.js: what's written
+        # for it puts nothing in as markup, and nothing in what's built (Svelte's own code too) asks anything of the
+        # network or runs text as code
+        ui = REPO / "site-ui"
+        for path in (SITE / "theme-core.js", SITE / "site-theme.js", ui / "theme-builder.js", ui / "ThemeBuilder.svelte",
+                     ui / "ThemePreview.svelte"):
+            js = path.read_text("utf-8")
             for never in ("innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "eval(", "new Function",
-                          "fetch(", "XMLHttpRequest", "WebSocket", "sendBeacon", "importScripts"):
-                self.assertNotIn(never, js, f"{name}: {never}")
+                          "fetch(", "XMLHttpRequest", "WebSocket", "sendBeacon", "importScripts", "{@html"):
+                self.assertNotIn(never, js, f"{path.name}: {never}")
+        built = (SITE / "theme-builder.js").read_text("utf-8")
+        for never in ("eval(", "new Function", "fetch(", "XMLHttpRequest", "WebSocket", "sendBeacon", "importScripts",
+                      "document.write"):
+            self.assertNotIn(never, built, f"theme-builder.js: {never}")
         self.assertIn('href="theme-builder.html"', site_chrome.footer(), "linked from every page's footer")
 
     def test_every_page_can_wear_your_theme(self):
