@@ -80,6 +80,7 @@ are JSON objects with an `error` string. See the handler for action-specific fie
 | POST | `/api/marks` | key | yes | `confirm: boolean`, `current: any`, `keys: array`, `kind: any`, `on: any`, `phrase: string`, `pin: string` | object |
 | POST | `/api/move` | key | yes | `folder: any`, `key: string`, `to: string` | object |
 | POST | `/api/notify/digest` | key | yes | — | object |
+| POST | `/api/notify/system` | key | yes | — | object |
 | POST | `/api/notify/test` | key | yes | `sample: string` | object |
 | POST | `/api/open` | key | yes | `path: string` | object |
 | POST | `/api/open-logs` | key | yes | — | object |

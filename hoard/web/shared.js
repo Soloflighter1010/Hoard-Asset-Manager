@@ -2979,13 +2979,16 @@ const DEVICE_EVENTS = [["new", "New products the routine check finds"], ["update
 function drawDeviceAlerts() {
   const box = $("#deviceAlerts");
   if (!box || !SETTINGS) return;
-  HoardUI.device.show(box, { canNotify: !!DATA.can_notify, chosen: SETTINGS.device_events || [], countsOnly: !!SETTINGS.notify_counts_only,
+  HoardUI.device.show(box, { canNotify: !!DATA.can_notify, off: !!SETTINGS.notifications_off, chosen: SETTINGS.device_events || [], countsOnly: !!SETTINGS.notify_counts_only,
     events: DEVICE_EVENTS.filter(([, , needs]) => !needs || featureOn(needs)).map(([key, label]) => ({ key, label: tr(label) })),
     save: part => savePart(part), tr,
     test: async sample => {
       const r = await apiPost("/api/notify/test", { sample });
       toast(r.ok && r.data.ok ? tr("Shown. Check that it appeared.") : tr(r.data.error || "That can't be done."));
-    } });
+      SETTINGS.notifications_off = !!r.data.blocked;
+      return r.data;
+    },
+    system: async () => { const r = await apiPost("/api/notify/system", {}); if (!r.ok) toast(tr(r.data.error || "That can't be done.")); } });
 }
 // Notifications through Apprise (issues #230, #287): its addresses go to /api/apprise (kept as API keys are, and never
 // shown again: Settings learns each one's service and what tells it apart, and an id to name it by), each tested,

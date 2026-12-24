@@ -8,6 +8,7 @@ of these just doesn't show one: the pages still say what was found.
 """
 from __future__ import annotations
 
+import os
 import shutil
 import subprocess
 import sys
@@ -27,8 +28,42 @@ def found_text(counts: dict, lang: str = "en") -> str:
     return say(lang, f"Found {what}. Open Hoard to choose what to download.", *values)
 
 
-def show(text: str, title: str = TITLE) -> bool:
-    """Show a notification, in the background (it never holds up the job that asked). True when one was sent."""
+# Where Windows keeps whether it shows apps' notifications at all, for this account: its Settings' Notifications (off:
+# 0), and a policy that turns them off (1). Neither there: they're on.
+_WINDOWS_OFF = ((r"Software\Microsoft\Windows\CurrentVersion\PushNotifications", "ToastEnabled", 0),
+                (r"Software\Policies\Microsoft\Windows\CurrentVersion\PushNotifications", "NoToastApplicationNotification", 1))
+
+
+def blocked() -> bool:
+    """Whether Windows is set to show no notifications, from any app: it takes Hoard's as if all were well, and shows
+    nothing. False on every other system, and when Windows doesn't say."""
+    if sys.platform != "win32":
+        return False
+    import winreg
+    for path, name, off in _WINDOWS_OFF:
+        try:
+            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, path) as key:
+                if winreg.QueryValueEx(key, name)[0] == off:
+                    return True
+        except OSError:   # (not there: not turned off)
+            continue
+    return False
+
+
+def open_system() -> bool:
+    """Open Windows' own Settings at Notifications, where they're turned on. False when it can't, as on other systems."""
+    if sys.platform != "win32":
+        return False
+    try:
+        os.startfile("ms-settings:notifications")  # noqa: S606 - Windows' own Settings, always this page of it
+    except OSError:
+        return False
+    return True
+
+
+def show(text: str, title: str = TITLE, wait: float = 0) -> bool:
+    """Show a notification, in the background (it never holds up the job that asked). True when one was sent; with
+    wait, False too when the system refused it within that many seconds (Settings' samples say so)."""
     text, title = str(text)[:250], str(title)[:60]
     if sys.platform == "win32":
         target = _windows
@@ -38,22 +73,30 @@ def show(text: str, title: str = TITLE) -> bool:
         target = _linux
     else:
         return False
-    threading.Thread(target=_quietly, args=(target, title, text), daemon=True, name="notify").start()
-    return True
+    refused = threading.Event()
+    sending = threading.Thread(target=_quietly, args=(target, title, text, refused), daemon=True, name="notify")
+    sending.start()
+    if wait:
+        sending.join(wait)   # (Windows' goes on for as long as it's shown: no word by then is good news)
+    return not (wait and refused.is_set())
 
 
-def _quietly(target, title: str, text: str) -> None:
-    """Show a notification, only printing why when the system can't: the pages say the same thing anyway."""
+def _quietly(target, title: str, text: str, refused: threading.Event) -> None:
+    """Show a notification, only printing why, and marking it refused, when the system can't: the pages say the same
+    thing anyway."""
     try:
         target(title, text)
     except Exception as e:   # only ever a courtesy: the pages say the same
+        refused.set()
         print(f"Couldn't show a notification: {e}", flush=True)
 
 
 def _run(args: list[str]) -> None:
-    """Run a notification command, silently and for at most 15 seconds."""
-    subprocess.run(args, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                   timeout=15, check=False)
+    """Run a notification command, silently and for at most 15 seconds. Raises when it says it failed."""
+    done = subprocess.run(args, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                          timeout=15, check=False)
+    if done.returncode:
+        raise OSError(f"{args[0]} ended with {done.returncode}")
 
 
 def _mac(title: str, text: str) -> None:

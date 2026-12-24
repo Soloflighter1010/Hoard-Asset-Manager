@@ -29,7 +29,7 @@ class Notify(IsolatedTestCase):
         """The command each system is sent, run straight away rather than in the background."""
         runs = []
         with mock.patch.object(notify.sys, "platform", platform), mock.patch.object(notify.shutil, "which", which), \
-                mock.patch.object(notify.subprocess, "run", lambda args, **k: runs.append((args, k))), \
+                mock.patch.object(notify.subprocess, "run", lambda args, **k: runs.append((args, k)) or mock.Mock(returncode=0)), \
                 mock.patch.object(notify.threading, "Thread", lambda target, args, **k: mock.Mock(start=lambda: target(*args))):
             shown = notify.show(text, "Hoard")
         return shown, runs
@@ -62,6 +62,71 @@ class Notify(IsolatedTestCase):
         self.assertEqual(args[:2], ["gdbus", "call"])
         self.assertIn("'Found \\'it\\'; $(rm -rf ~)'", args, "quoted as a GVariant string")
         self.assertEqual(self.sent("linux", lambda name: None), (False, []), "no way to show one: none shown")
+
+    def test_whether_windows_has_them_off(self):
+        """Windows' own Notifications, or a policy, turned off: from this account's registry. Neither there, or another
+        system: not off."""
+        kept = {}
+
+        class Registry:
+            """winreg, with what's in kept: {(key, value's name): value}."""
+            HKEY_CURRENT_USER = "HKCU"
+
+            @staticmethod
+            def OpenKey(root, path):  # noqa: N802 - winreg's name
+                """That key, if anything is kept in it."""
+                if not any(p == path for p, _ in kept):
+                    raise FileNotFoundError(path)
+                return mock.MagicMock(__enter__=lambda _: path)
+
+            @staticmethod
+            def QueryValueEx(key, name):  # noqa: N802
+                """That value and its type."""
+                if (key, name) not in kept:
+                    raise FileNotFoundError(name)
+                return kept[key, name], 4
+        push = r"Software\Microsoft\Windows\CurrentVersion\PushNotifications"
+        policy = r"Software\Policies\Microsoft\Windows\CurrentVersion\PushNotifications"
+        with mock.patch.dict("sys.modules", {"winreg": Registry}):
+            for values, off in (({}, False), ({(push, "ToastEnabled"): 1}, False), ({(push, "ToastEnabled"): 0}, True),
+                                ({(push, "LockScreenToastEnabled"): 0}, False),
+                                ({(policy, "NoToastApplicationNotification"): 1}, True),
+                                ({(push, "ToastEnabled"): 1, (policy, "NoToastApplicationNotification"): 1}, True)):
+                kept.clear()
+                kept.update(values)
+                with self.subTest(values), mock.patch.object(notify.sys, "platform", "win32"):
+                    self.assertIs(notify.blocked(), off)
+            kept.update({(push, "ToastEnabled"): 0})
+            with mock.patch.object(notify.sys, "platform", "linux"):
+                self.assertFalse(notify.blocked())
+
+    def test_opening_windows_settings(self):
+        """Windows' Settings, at Notifications; nowhere else, and no is said when it won't open."""
+        opened = []
+        with mock.patch.object(notify.os, "startfile", opened.append, create=True):
+            with mock.patch.object(notify.sys, "platform", "win32"):
+                self.assertTrue(notify.open_system())
+            with mock.patch.object(notify.sys, "platform", "linux"):
+                self.assertFalse(notify.open_system())
+        self.assertEqual(opened, ["ms-settings:notifications"])
+        with mock.patch.object(notify.sys, "platform", "win32"), \
+                mock.patch.object(notify.os, "startfile", side_effect=OSError("no Settings"), create=True):
+            self.assertFalse(notify.open_system())
+
+    @unittest.skipUnless(os.name == "nt", "Windows' registry")
+    def test_windows_is_asked(self):
+        """On Windows itself, it answers."""
+        self.assertIn(notify.blocked(), (True, False))
+
+    def test_a_sample_says_when_its_refused(self):
+        """With wait (Settings' samples), show says no when the system refused it; without, it never waits."""
+        ended = lambda code: lambda args, **k: mock.Mock(returncode=code)  # noqa: E731
+        with mock.patch.object(notify.sys, "platform", "linux"), mock.patch.object(notify.shutil, "which", lambda n: "/usr/bin/" + n):
+            for code, shown in ((0, True), (1, False)):
+                with self.subTest(code=code), mock.patch.object(notify.subprocess, "run", ended(code)):
+                    self.assertIs(notify.show("x", wait=5), shown)
+            with mock.patch.object(notify.subprocess, "run", ended(1)):
+                self.assertTrue(notify.show("x"), "in the background: only noted")
 
     def test_a_failure_is_only_noted(self):
         with mock.patch.object(notify.sys, "platform", "darwin"), \
