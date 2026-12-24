@@ -30,6 +30,34 @@ class Store(IsolatedTestCase):
         self.store.change({"action": "delete", "id": made})
         self.assertEqual(self.store.load()["sets"], [])
 
+    def test_read_and_checked_once_until_it_changes(self):
+        """sets.json is checked once and kept until it changes: a wishlist's pictures each looked it up, and checking
+        every set's products each time made a long wishlist's pictures take seconds."""
+        made = self.store.change({"action": "create", "name": "Rusk", "items": [RUSK]})["made"]
+        with mock.patch.object(sets.SetStore, "sanitize", wraps=sets.SetStore.sanitize) as checked:
+            first = self.store.view()
+            self.assertIs(self.store.view(), first, "read again though nothing changed")
+            self.assertIs(sets.SetStore(self.store.path).view(), first, "another SetStore of the same file reads it too")
+            self.assertEqual(checked.call_count, 1)
+            mine = self.store.load()   # (a copy, yours to change: the one kept isn't)
+            mine["sets"][0]["items"].append(HOODIE)
+            self.assertEqual(self.store.view()["sets"][0]["items"], [RUSK])
+            self.store.change({"action": "add", "id": made, "items": [HOODIE]})
+            self.assertEqual(self.store.view()["sets"][0]["items"], [RUSK, HOODIE], "a change is seen at once")
+            raw = json.loads(self.store.path.read_text("utf-8"))   # changed outside Hoard: read again
+            raw["sets"][0]["name"] = "Rusk, edited"
+            self.store.path.write_text(json.dumps(raw), "utf-8")
+            self.assertEqual(self.store.view()["sets"][0]["name"], "Rusk, edited")
+
+    def test_kept_in_the_database_read_once_until_it_changes(self):
+        store = sets.SetStore()   # (Hoard's own sets.json: kept in SQLite, its revision says when it changed)
+        self.assertTrue(storage.managed(store.path))
+        made = store.change({"action": "create", "name": "Rusk", "items": [RUSK]})["made"]
+        first = store.view()
+        self.assertIs(store.view(), first)
+        store.change({"action": "rename", "id": made, "name": "Rusk winter"})
+        self.assertEqual(store.view()["sets"][0]["name"], "Rusk winter")
+
     def test_json_round_trip_and_hidden_products(self):
         local = tag_key("Local", "My asset")
         for kind in (None, "wishlist"):

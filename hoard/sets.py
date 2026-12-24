@@ -29,6 +29,7 @@ from __future__ import annotations
 from . import storage
 
 import base64
+import copy
 import hashlib
 import html
 import json
@@ -82,6 +83,9 @@ MAX_PHOTO_PAGE = 2 * 1024 * 1024
 PICTURE_NAME = re.compile(r"[0-9a-f]{8}\.(?:png|jpg|webp)")   # a set's "picture"
 CODE_MARK = re.compile(r"[0-9a-f]{16}")                        # a short link's "made"
 _lock = storage.metadata_lock
+# sets.json as last read and checked, by path: (its stamp, what SetStore.view returns), read again when it changes
+_read: dict[str, tuple] = {}
+_read_lock = threading.Lock()
 
 
 def clean_dependencies(value) -> list[str]:
@@ -565,16 +569,38 @@ class SetStore:
         return out
 
     def load(self) -> dict:
-        """Your sets, as kept (none when there's no file, or it can't be read)."""
+        """Your sets, as kept (none when there's no file, or it can't be read). Yours to change: a copy."""
+        return copy.deepcopy(self.view())
+
+    def view(self) -> dict:
+        """As load, to look in, not change: no copy is made. sets.json is read and checked again only when it has
+        changed (each save writes a new one, or a new revision of it): checking every set's products took about a
+        tenth of a second on a library of 1,000 products and 27 sets, and was done for each picture a wishlist shows."""
+        try:
+            st = storage.stat(self.path)
+            stamp = (st.st_mtime_ns, st.st_size, st.st_ino)
+        except OSError:
+            stamp = None
+        with _read_lock:
+            had = _read.get(str(self.path))
+        if had and stamp is not None and had[0] == stamp:
+            return had[1]
         try:
             raw = read_json_file(self.path) if storage.is_file(self.path) else {}
         except (DataFileError, OSError):
             raw = {}
-        return self.sanitize(raw)
+        data = self.sanitize(raw)
+        with _read_lock:
+            _read[str(self.path)] = (stamp, data)
+        return data
 
     def _save(self, data: dict) -> None:
         """Write your sets."""
-        write_file_safely(self.path, json.dumps({"version": 1, **data}, ensure_ascii=False, indent=1))
+        try:
+            write_file_safely(self.path, json.dumps({"version": 1, **data}, ensure_ascii=False, indent=1))
+        finally:   # (read again next time, whatever the file's times say)
+            with _read_lock:
+                _read.pop(str(self.path), None)
 
     def export_json(self, sid: str, hidden=frozenset()) -> dict:
         """Portable local backup, without short-link credentials or machine-specific picture names."""
