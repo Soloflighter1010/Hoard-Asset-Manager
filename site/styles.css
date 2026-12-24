@@ -368,6 +368,7 @@ h2.count { font-size: clamp(1.5rem, 2.6vw, 2rem); letter-spacing: .005em; }
 @media (max-width: 640px) {
   .features .tiles { grid-template-columns: minmax(0, 1fr); gap: 26px; }
   .features .slot { grid-template-columns: 104px minmax(0, 1fr); column-gap: 14px; }
+  .features .ph { padding-top: 22px; }
   .features .ph b { font-size: 2rem; }
   .features .ph small { font-size: 10px; }
 }

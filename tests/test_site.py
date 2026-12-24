@@ -291,11 +291,11 @@ class TheSite(IsolatedTestCase):
         self.assertRegex(css, r"\.glow \{[^}]*pointer-events: none")
 
     def test_the_front_page_says_what_it_means_to_a_newcomer(self):
-        """The front page reads to someone who has never used Hoard: the feature cards carry no made-up initials
-        and file types ("OL .library"), the Everything tab no number that isn't the library's, no half-sentences
+        """The front page reads to someone who has never used Hoard: the letters on the feature cards are
+        only their look, never read out ("OL .library"), the Everything tab has no number that isn't the library's, no half-sentences
         ("your products put in", "What takes its room"), and the heading over the services Hoard talks to says what
         the list does ("Nothing is sent anywhere" sat over seven of them)."""
-        self.assertNotRegex(self.html, r'<span class="ph[^"]*"><b>', "no made-up codes on the feature cards")
+        self.assertNotRegex(self.html, r'<span class="ph[^"]*"><b>', "the feature cards' letters aren't read out")
         self.assertIn('data-store="">Everything</button>', self.html)
         for awkward in ("your products put in", "What takes its room", "what went in from your library",
                         "products put in from the library", "Nothing is sent anywhere"):
@@ -304,6 +304,15 @@ class TheSite(IsolatedTestCase):
         self.assertIn("<strong>It talks only to what you use.</strong>", trust)
         self.assertIn("GitHub to check for a newer Hoard (you can turn that off in Settings)", trust,
                       "update checks are on unless you turn them off (hoard/config.py)")
+
+    def test_every_feature_card_has_its_letters(self):
+        """Each feature card's square has its big letters and its small word, as a product without a picture has in
+        Hoard: without them the front page is a column of blank squares."""
+        features = re.search(r'<section id="features".*?</section>', self.html, re.S).group(0)
+        cards = re.findall(r'<div class="art">(.*?)</div>\s*<h3 class="nm">(.*?)</h3>', features, re.S)
+        self.assertEqual(len(cards), features.count('<article class="slot">'))
+        for art, title in cards:
+            self.assertRegex(art, r'^<span class="ph h\d" aria-hidden="true"><b>[A-Z]{2}</b><small>\.[a-z]+</small></span>', title)
 
     def test_downloads_work_without_its_script(self):
         buttons = re.findall(r'<a class="button[^"]*" data-file="([^"]+)" href="([^"]+)"', self.html)
