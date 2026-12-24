@@ -156,21 +156,20 @@ def _local(self, path: str, body: dict):
         return self._json(*_unitypackage(srv, found[1]))
     if path == "/api/local/remove" and body.get("confirm") is not True:
         return self._json({"error": "Confirm first."}, 400)
-    if not srv.jobs.busy.acquire(blocking=False):   # a job is running: this waits its turn after it
+    done = None
+    try:
+        with srv.side_jobs.held(frozenset({"local"})) as free:
+            if free and path == "/api/local/rescan":
+                rec = local.rescan(srv.cfg, app.root_dir(srv.cfg), found[0])
+                done = {"files": len(rec["files"])}
+            elif free:
+                done = local.remove(srv.cfg, app.root_dir(srv.cfg), found[0])
+    except ValueError as e:
+        return self._json({"error": str(e)}, 400)
+    if done is None:   # a job that uses Local is running: this waits its turn after it
         task = "rescan-local" if path == "/api/local/rescan" else "remove-local"
         return self._queued(srv.jobs.start(task, [], files={"folder": str(body.get("folder"))[:1000],
                                                             "name": found[1].get("name")}))
-    try:
-        if path == "/api/local/rescan":
-            rec = local.rescan(srv.cfg, app.root_dir(srv.cfg), found[0])
-            done = {"files": len(rec["files"])}
-        else:
-            done = local.remove(srv.cfg, app.root_dir(srv.cfg), found[0])
-    except ValueError as e:
-        return self._json({"error": str(e)}, 400)
-    finally:
-        srv.jobs.busy.release()
-        srv.jobs.kick()
     srv.forget_index({f"{local.LOCAL}/{found[1]['folder']}"})
     return self._json({"ok": True, **done})
 

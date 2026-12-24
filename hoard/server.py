@@ -710,7 +710,9 @@ class AppServer(TLSServerMixin, ThreadingHTTPServer):
     def _write_catalog(self) -> None:
         """catalog_soon's write, once its turn comes."""
         self._catalog_asked = -60.0   # (a change made from now on asks for another)
-        rebuild_catalog_quietly(self, beside=False)
+        if not rebuild_catalog_quietly(self, beside=False) and not self.in_use(DISK):
+            # (a small task that doesn't write the catalog itself has the lane: again in a moment)
+            self.scheduler.call("Updating Unity catalog", self._write_catalog, priority=20, delay=5, foreground=False, visible=True)
 
     def keep_set_pictures(self, ids=None) -> None:
         """Issue #471: the pictures of these sets' and wishlists' products (every one's, without ids) fetched and kept
@@ -1452,43 +1454,42 @@ def forget_short_links(records: list[dict]) -> None:
             pass
 
 
-def rebuild_catalog_quietly(srv, beside: bool = True) -> None:
+DISK = frozenset({"downloads", "local"})   # what writing the catalog, or deleting files, uses (jobs.claims)
+
+
+def rebuild_catalog_quietly(srv, beside: bool = True) -> bool:
     """After packages were read for What it needs: write catalog.json again, so Hoard for Unity knows what each
-    product needs (beside: each product's own files too: build_catalog). Skipped while a job runs: that job writes the catalog itself when it ends."""
-    if any(j.state.get("running") for j in srv.jobs.sides) or not srv.jobs.busy.acquire(blocking=False):
-        return
-    try:
-        if build_catalog(srv.cfg, root_dir(srv.cfg), beside):   # (their asset-manifest.json files are part of what's shown)
-            srv.forget_index()
-    except Exception as e:   # never stops Hoard
-        print(f"Couldn't write catalog.json: {e}")
-    finally:
-        srv.jobs.busy.release()
-        srv.jobs.kick()
-        for lane in srv.jobs.sides:   # (their tasks waited while the catalog was written: issue #403)
-            lane.kick()
+    product needs (beside: each product's own files too: build_catalog). Skipped while a task that writes the downloads
+    runs: it writes the catalog itself when it ends. Returns whether it was its turn."""
+    with srv.side_jobs.held(DISK) as free:   # (a store read or signed in to meanwhile doesn't wait for it)
+        if not free:
+            return False
+        try:
+            if build_catalog(srv.cfg, root_dir(srv.cfg), beside):   # (their asset-manifest.json files are part of what's shown)
+                srv.forget_index()
+        except Exception as e:   # never stops Hoard
+            print(f"Couldn't write catalog.json: {e}")
+        return True
 
 
 def reseal_in_background(srv, cfg: dict) -> None:
     """At startup: if the downloads folder's catalog.json isn't sealed with this install's key, rebuild and seal it
-    (the Unity window reads it). Skipped when a job is already running: that job rebuilds the catalog anyway. The
-    seal is looked at first, without holding the job lock: only a rebuild takes it, so a catalog that's fine never
-    makes the first thing you choose after starting Hoard say it's busy."""
+    (the Unity window reads it). Skipped when a job that writes it is already running. The seal is looked at first,
+    without holding a lane: only a rebuild does, so a catalog that's fine never makes the first thing you choose after
+    starting Hoard wait."""
     try:
         if catalog_seal(root_dir(cfg)) in (None, "sealed"):
             return
     except Exception as e:
         print(f"Couldn't check catalog.json's seal: {e}")
         return
-    if not srv.jobs.busy.acquire(blocking=False):
-        return
-    try:
-        reseal_catalog(cfg, root_dir(cfg))
-    except Exception as e:   # never stops Hoard from starting
-        print(f"Couldn't check catalog.json's seal: {e}")
-    finally:
-        srv.jobs.busy.release()
-        srv.jobs.kick()   # anything queued meanwhile
+    with srv.side_jobs.held(DISK) as free:
+        if not free:
+            return
+        try:
+            reseal_catalog(cfg, root_dir(cfg))
+        except Exception as e:   # never stops Hoard from starting
+            print(f"Couldn't check catalog.json's seal: {e}")
 
 
 def _reach(host: str) -> str:

@@ -447,6 +447,7 @@ class Jobs:
         self._forced = False     # Force stop was chosen for the running job
         self._sign_in = None     # the sign-in window open now, for Force stop to close
         self.busy = threading.Lock()
+        self._held: frozenset | None = None   # what this lane's runner is held for, when it isn't a task (held)
         self.stop = threading.Event()
         self.pending_link: str | None = None   # a sign-in link from an email, for the open sign-in window
         self.state = {"running": False, "task": None, "store": None, "message": "", "error": None,
@@ -653,10 +654,34 @@ class Jobs:
 
     def running_claims(self) -> frozenset:
         """What this lane's running task uses (claims), or nothing while none runs. Its runner held for something
-        that isn't a task (the catalog written again, say) counts as using everything."""
+        that isn't a task uses what it said it does (held), or everything."""
         if self.state.get("running"):
             return claims(self._spec)
-        return claims({"task": None}) if self.busy.locked() else frozenset()
+        if not self.busy.locked():
+            return frozenset()
+        return claims({"task": None}) if self._held is None else self._held
+
+    @contextlib.contextmanager
+    def held(self, uses: frozenset):
+        """This lane's runner held for short work that isn't a task and uses only these (claims): the catalog written
+        again, the Local sync folder's look, a download's files deleted there and then. Gives True, or False when
+        something here, or a task in a lane beside it, is in the way. Meanwhile a task that uses none of it starts in
+        another lane as ever, rather than waiting for this to end, and one that does starts once it has."""
+        if not self.busy.acquire(blocking=False):
+            yield False
+            return
+        with self.gate:
+            free = not any(clash(uses, peer.running_claims()) for peer in self.peers)
+            self._held = uses if free else None
+        try:
+            yield free
+        finally:
+            with self.gate:
+                self._held = None
+            self.busy.release()
+            for peer in self.peers:
+                peer.kick()
+            self.kick()
 
     def _clashes(self, spec: dict) -> bool:
         """Whether spec would get in the way of a peer lane's running task (call with the gate held)."""

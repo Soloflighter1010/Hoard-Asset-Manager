@@ -227,6 +227,27 @@ class SideBySide(IsolatedTestCase):
                 self.srv.jobs.kick()
             self.assertTrue(wait_for(self, lambda: ("add-local", "Mine") in self.ran), "and starts once it's done")
 
+    def test_what_isnt_a_task_holds_up_only_what_uses_the_same(self):
+        """The catalog written again, or a look at the Local sync folder, held every new task up while it lasted, even one
+        that uses none of it."""
+        side = self.srv.side_jobs
+        with side.held(frozenset({"local"})) as free:
+            self.assertTrue(free)
+            self.assertEqual(self.srv.jobs.start("download", ["booth"]), "started", "it uses nothing of Local's")
+            self.assertEqual(self.srv.jobs.start("add-local", [], local={"name": "Mine"}), "queued")
+            time.sleep(0.2)
+            self.assertNotIn(("add-local", "Mine"), self.ran)
+        self.assertTrue(wait_for(self, lambda: ("add-local", "Mine") in self.ran), "started as soon as it was let go")
+        with side.held(frozenset({"local"})) as free:
+            self.assertFalse(free, "the lane's own task")
+        self.local_gate.set()
+        self.assertTrue(wait_for(self, lambda: not side.state["running"]))
+        with side.held(server.DISK) as free:
+            self.assertFalse(free, "the download writes what it would")
+        self.assertFalse(side.busy.locked())
+        with mock.patch.object(server, "build_catalog", side_effect=lambda *a: self.fail("never beside a download")):
+            self.assertFalse(server.rebuild_catalog_quietly(self.srv))
+
     def test_the_local_sync_folder_waits_for_a_local_task_beside(self):
         from hoard import localsync
         self.srv.cfg["local_sync"] = str(self.tmp / "sync")

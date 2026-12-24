@@ -218,17 +218,14 @@ def _delete_files(self, body: dict):
         return self._json({"error": str(e)}, 409)
     if only is not None and srv.task_running():   # (a sync or check holds its own copy of a store's records, and saves it)
         return self._json({"error": "Wait for Hoard to finish what it's doing, then try again."}, 409)
-    if not srv.jobs.busy.acquire(blocking=False):   # a job is running: this waits its turn after it
+    with srv.side_jobs.held(app.DISK) as free:
+        done = app.delete_downloaded_files(srv.cfg, app.root_dir(srv.cfg), keys, only, places) if free else None
+    if done is None:   # a job that uses the downloads is running: this waits its turn after it
         if only is not None:   # (some of a product's files: never queued as a deletion of all of them)
             return self._json({"error": "Wait for Hoard to finish what it's doing, then try again."}, 409)
         names = sorted({a["name"] for a in srv.index(stale_ok=True)["assets"] if a.get("tag_key") in keys})
         name = names[0] if len(names) == 1 and len(keys) == 1 else f"{len(keys):,} {'product' if len(keys) == 1 else 'products'}"
         return self._queued(srv.jobs.start("delete-files", [], files={"keys": sorted(keys), "name": name, "places": places}))
-    try:
-        done = app.delete_downloaded_files(srv.cfg, app.root_dir(srv.cfg), keys, only, places)
-    finally:
-        srv.jobs.busy.release()
-        srv.jobs.kick()
     if done["left_out"]:   # each file deleted by itself is left out of its product's downloads from now on (#445)
         with srv.cfg_lock:
             kept = app.remembered_files(srv.cfg)
