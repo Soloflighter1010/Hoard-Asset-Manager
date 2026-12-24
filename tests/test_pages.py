@@ -1023,11 +1023,14 @@ class AccessKey(IsolatedTestCase):
             self.assertEqual(touches, [{"used": True}], "using the page tells Hoard, once a minute at most")
             run_out()
             page.evaluate("load()")
+            held = []   # (a slow answer: it's out of view, and said, before the library is read again)
+            page.route("**/api/library*", lambda route: held.append(route))
             page.wait_for_function("() => state.view === 'library' && !DATA.privacy.unlocked", timeout=10000)
+            self.assertIn("locked again", page.locator("#toast").text_content())
+            page.unroute("**/api/library*")   # (which lets what it held go on)
+            page.wait_for_function("() => DATA.items.length === 0")
             self.assertIsNone(page.evaluate("openKey"), "the hidden item's details close")
             self.assertEqual(page.evaluate("$('#detail').innerHTML"), "")
-            self.assertEqual(page.evaluate("DATA.items.length"), 0)
-            self.assertIn("locked again", page.locator("#toast").text_content())
             self.assertEqual(touches[-1], {"used": False}, "the page only asked how long was left")
             # Downloads, the same
             self.assertTrue(page.evaluate(post, ["/api/unlock", {"pin": "4821"}]))
@@ -1193,7 +1196,7 @@ class AccessKey(IsolatedTestCase):
         self.assertEqual(page.evaluate(shown), ["menuBtn", "syncBtn"])
         page.click("#menuBtn")
         self.assertEqual(page.locator("#barMenu > button:visible").all_inner_texts(),
-                         ["Tags", "Stores", "Make an asset manifest…", "Settings"])
+                         ["Tags", "Stores", "Make an asset manifest…", "Settings", "Take the tour"])
         page.click("nav.apptabs a[href='/downloads']")
         page.wait_for_url("**/downloads**")
         page.get_by_text("Rusk").first.wait_for()
@@ -1201,7 +1204,7 @@ class AccessKey(IsolatedTestCase):
         self.assertTrue(page.locator("#syncBtn").is_hidden())
         page.click("#menuBtn")
         self.assertEqual(page.locator("#barMenu > button:visible").all_inner_texts(),
-                         ["Tags", "Stores", "Rescan", "Make an asset manifest…", "Settings"])
+                         ["Tags", "Stores", "Rescan", "Make an asset manifest…", "Settings", "Take the tour"])
         page.close()
 
     def test_search_prefixes_in_downloads(self):
@@ -1984,7 +1987,7 @@ class LargeLibrary(IsolatedTestCase):
         from unittest import mock
         catalog = [{"store": "Booth", "name": f"Item {n:04d}", "creator": f"Creator {n % 40}",
                     "folder": f"Creator {n % 40}/Item {n:04d}", "files": []} for n in range(1000)]
-        with mock.patch.object(server, "collect_catalog", lambda cfg, root: (catalog, None)):
+        with mock.patch.object(server, "collect_catalog", lambda cfg, root, **_known: (catalog, None)):
             self.srv.forget_index()
             page = self.open()
             goto(page, self.srv.url + "downloads")

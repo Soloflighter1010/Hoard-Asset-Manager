@@ -11,6 +11,7 @@
  },
  "thumb": {
   "look": "tour",
+  "mascot": "wave",
   "images": [
    "project-details",
    "mix",
@@ -109,6 +110,16 @@
   {
    "type": "intro",
    "bars": 5,
+   "mascot": [
+    [
+     0,
+     "idle"
+    ],
+    [
+     17.5,
+     "wave"
+    ]
+   ],
    "text": {
     "en": {
      "stores": "Four stores,",
@@ -142,6 +153,16 @@
   {
    "type": "shot",
    "bars": 3.5,
+   "mascot": [
+    [
+     0,
+     "look"
+    ],
+    [
+     4,
+     "reading"
+    ]
+   ],
    "image": "library",
    "side": "left",
    "text": {
@@ -197,6 +218,20 @@
   {
    "type": "shot",
    "bars": 3,
+   "mascot": [
+    [
+     0,
+     "idle"
+    ],
+    [
+     1.5,
+     "reading"
+    ],
+    [
+     8,
+     "success"
+    ]
+   ],
    "image": "stores",
    "side": "right",
    "text": {
@@ -244,6 +279,20 @@
   {
    "type": "shot",
    "bars": 3,
+   "mascot": [
+    [
+     0,
+     "idle"
+    ],
+    [
+     1.5,
+     "reading"
+    ],
+    [
+     6.5,
+     "downloading"
+    ]
+   ],
    "image": "files",
    "side": "left",
    "text": {
@@ -291,6 +340,20 @@
   {
    "type": "shot",
    "bars": 3,
+   "mascot": [
+    [
+     0,
+     "idle"
+    ],
+    [
+     1.5,
+     "new"
+    ],
+    [
+     6.5,
+     "downloading"
+    ]
+   ],
    "image": "updates",
    "side": "right",
    "text": {
@@ -338,6 +401,16 @@
   {
    "type": "shot",
    "bars": 3,
+   "mascot": [
+    [
+     0,
+     "look"
+    ],
+    [
+     3.5,
+     "new"
+    ]
+   ],
    "image": "inside",
    "side": "left",
    "text": {
@@ -378,6 +451,20 @@
   {
    "type": "shot",
    "bars": 3,
+   "mascot": [
+    [
+     0,
+     "idle"
+    ],
+    [
+     1.5,
+     "catch"
+    ],
+    [
+     7,
+     "success"
+    ]
+   ],
    "image": "local",
    "side": "right",
    "text": {
@@ -417,6 +504,20 @@
   {
    "type": "shot",
    "bars": 3,
+   "mascot": [
+    [
+     0,
+     "idle"
+    ],
+    [
+     1.5,
+     "working"
+    ],
+    [
+     8,
+     "success"
+    ]
+   ],
    "image": "set",
    "side": "left",
    "text": {
@@ -457,6 +558,16 @@
   {
    "type": "shot",
    "bars": 3,
+   "mascot": [
+    [
+     0,
+     "look"
+    ],
+    [
+     3.5,
+     "new"
+    ]
+   ],
    "image": "wishlist-prices",
    "side": "right",
    "text": {
@@ -497,6 +608,16 @@
   {
    "type": "shot",
    "bars": 3,
+   "mascot": [
+    [
+     0,
+     "idle"
+    ],
+    [
+     1.5,
+     "working"
+    ]
+   ],
    "image": "mix",
    "side": "left",
    "text": {
@@ -537,6 +658,20 @@
   {
    "type": "shot",
    "bars": 3.5,
+   "mascot": [
+    [
+     0,
+     "idle"
+    ],
+    [
+     1.5,
+     "working"
+    ],
+    [
+     8,
+     "success"
+    ]
+   ],
    "image": "project-details",
    "side": "right",
    "text": {
@@ -585,6 +720,16 @@
   {
    "type": "shot",
    "bars": 3,
+   "mascot": [
+    [
+     0,
+     "idle"
+    ],
+    [
+     1.5,
+     "sleep"
+    ]
+   ],
    "image": "hidden",
    "side": "left",
    "text": {
@@ -624,6 +769,20 @@
   {
    "type": "shot",
    "bars": 3,
+   "mascot": [
+    [
+     0,
+     "idle"
+    ],
+    [
+     1.5,
+     "new"
+    ],
+    [
+     7,
+     "wave"
+    ]
+   ],
    "image": "settings-apprise",
    "side": "right",
    "text": {
@@ -668,6 +827,20 @@
   {
    "type": "looks",
    "bars": 3.5,
+   "mascot": [
+    [
+     0,
+     "idle"
+    ],
+    [
+     4,
+     "spin"
+    ],
+    [
+     7,
+     "polish"
+    ]
+   ],
    "side": "left",
    "images": [
     "look-treasure",
@@ -679,7 +852,7 @@
     "en": {
      "kicker": "Looks",
      "title": "Make it yours",
-     "body": "Three layouts and eleven colour themes, each in light and dark.",
+     "body": "Three layouts and 15 colour themes, each in light and dark, or one you make yourself.",
      "labels": [
       "Treasure · Dragonfire",
       "Workbench · Frost Cave",
@@ -690,7 +863,7 @@
     "ja": {
      "kicker": "見た目",
      "title": "自分好みに",
-     "body": "3つのレイアウトと11のカラーテーマ。それぞれライトとダーク。",
+     "body": "3つのレイアウトと15のカラーテーマ。それぞれライトとダーク。自分でも作れます。",
      "labels": [
       "トレジャー · ドラゴンファイア",
       "ワークベンチ · 氷の洞窟",
@@ -701,7 +874,7 @@
     "ko": {
      "kicker": "모양",
      "title": "내 마음대로",
-     "body": "레이아웃 3가지와 색상 테마 11가지. 각각 라이트와 다크로.",
+     "body": "레이아웃 3가지와 색상 테마 15가지. 각각 라이트와 다크로. 직접 만들 수도 있어요.",
      "labels": [
       "트레저 · 드래곤파이어",
       "워크벤치 · 얼음 동굴",
@@ -714,6 +887,20 @@
   {
    "type": "end",
    "bars": 2.5,
+   "mascot": [
+    [
+     0,
+     "idle"
+    ],
+    [
+     2.8,
+     "wave"
+    ],
+    [
+     7,
+     "wave"
+    ]
+   ],
    "ending": true,
    "text": {
     "en": {

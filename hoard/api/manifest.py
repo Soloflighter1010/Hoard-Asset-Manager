@@ -83,7 +83,7 @@ def post_api_manifest(self, path, body, query):
         return self._json({"error": str(e) if isinstance(e, ValueError) else f"It couldn't be saved: {e.strerror or e}."}, 500)
     if local_one:   # (a Local product: Hoard ready, as it's noted, and the size of its manifest)
         local.note_manifest(app.root_dir(self.server.cfg), found[1], m)
-    self.server.forget_index()
+    self.server.forget_index(self.server.folders_of(lambda a: a.get("abs_folder") == str(folder)) or None)
     return self._json({"ok": True, "path": str(folder / NAME), "manifest": m})
 
 

@@ -50,6 +50,7 @@
  },
  "thumb": {
   "look": "help",
+  "mascot": "problems",
   "scene": 2,
   "state": 0,
   "text": {
@@ -68,6 +69,12 @@
   {
    "type": "hcard",
    "bars": 2.5,
+   "mascot": [
+    [
+     0,
+     "problems"
+    ]
+   ],
    "text": {
     "en": {
      "kicker": "Hoard help",
@@ -89,6 +96,12 @@
   {
    "type": "hwindow",
    "bars": 3.5,
+   "mascot": [
+    [
+     0,
+     "problems"
+    ]
+   ],
    "kind": "dialog",
    "step": 1,
    "clicks": [
@@ -157,6 +170,16 @@
   {
    "type": "hwindow",
    "bars": 4,
+   "mascot": [
+    [
+     0,
+     "reading"
+    ],
+    [
+     7.5,
+     "success"
+    ]
+   ],
    "kind": "dialog",
    "step": 2,
    "clicks": [
@@ -259,6 +282,20 @@
   {
    "type": "hshot",
    "bars": 4,
+   "mascot": [
+    [
+     0,
+     "problems"
+    ],
+    [
+     7,
+     "working"
+    ],
+    [
+     11,
+     "success"
+    ]
+   ],
    "image": "help-blocked-stores",
    "step": 3,
    "text": {
@@ -290,6 +327,20 @@
   {
    "type": "hcard",
    "bars": 3,
+   "mascot": [
+    [
+     0,
+     "idle"
+    ],
+    [
+     2,
+     "wave"
+    ],
+    [
+     7,
+     "wave"
+    ]
+   ],
    "ending": true,
    "text": {
     "en": {

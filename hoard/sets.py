@@ -1263,17 +1263,22 @@ def from_code(text) -> dict:
 
 def for_catalog(catalog: list[dict], data: dict | None = None) -> list[dict]:
     """The sets as catalog.json lists them: [{"name", "items": [folder, ...]}], each product by its catalog folder
-    (every copy of it, on every store), only products the catalog has, and only sets with any."""
-    from .tags import tag_key
+    (every copy of it, on every store), only products the catalog has, and only sets with any. At most MAX_ITEMS
+    folders each, which is all the format holds (docs/schemas): each product's first, then the other copies."""
+    from .tags import key_resolver
+    key_of = key_resolver()
     data = data if data is not None else SetStore().load()
     folders: dict[str, list[str]] = {}
     for e in catalog:
-        folders.setdefault(tag_key(e["store"], e["name"], e.get("id")), []).append(e["folder"])
+        folders.setdefault(key_of(e["store"], e["name"], e.get("id")), []).append(e["folder"])
     out = []
     for s in data["sets"]:
         if s.get("kind") == "wishlist":   # what you want, not a set to import together (Hoard for Unity's Import set)
             continue
         items = [f for k in s["items"] for f in folders.get(k, [])]
+        if len(items) > MAX_ITEMS:
+            first = {f[0] for k in s["items"] if (f := folders.get(k))}
+            items = sorted(items, key=lambda f: f not in first)[:MAX_ITEMS]
         if items:
             out.append({"name": s["name"], "items": items})
     return out

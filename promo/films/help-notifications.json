@@ -50,6 +50,7 @@
  },
  "thumb": {
   "look": "help",
+  "mascot": "problems",
   "scene": 1,
   "text": {
    "en": {
@@ -67,6 +68,12 @@
   {
    "type": "hcard",
    "bars": 2.5,
+   "mascot": [
+    [
+     0,
+     "problems"
+    ]
+   ],
    "text": {
     "en": {
      "kicker": "Hoard help",
@@ -88,6 +95,16 @@
   {
    "type": "hshot",
    "bars": 3.5,
+   "mascot": [
+    [
+     0,
+     "look"
+    ],
+    [
+     4,
+     "waiting"
+    ]
+   ],
    "image": "settings-apprise",
    "step": 1,
    "text": {
@@ -120,6 +137,12 @@
   {
    "type": "hshot",
    "bars": 4,
+   "mascot": [
+    [
+     0,
+     "reading"
+    ]
+   ],
    "image": "help-apprise-test",
    "step": 2,
    "text": {
@@ -150,6 +173,16 @@
   {
    "type": "hwindow",
    "bars": 4,
+   "mascot": [
+    [
+     0,
+     "reading"
+    ],
+    [
+     8,
+     "new"
+    ]
+   ],
    "kind": "browser",
    "address": "appriseit.com/services",
    "step": 3,
@@ -213,6 +246,20 @@
   {
    "type": "hcard",
    "bars": 3,
+   "mascot": [
+    [
+     0,
+     "idle"
+    ],
+    [
+     2,
+     "wave"
+    ],
+    [
+     7,
+     "wave"
+    ]
+   ],
    "ending": true,
    "text": {
     "en": {

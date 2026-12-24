@@ -48,7 +48,8 @@ def _privacy_action(self, path: str, body: dict):
             if (keys & marks["hidden"]) and not self._unlocked() and not (kind == "hidden" and on):
                 return self._json({"error": "Unlock your hidden library first."}, 403)
             # each product's own key on its store, so the choice stays with it if the store renames it
-            ids = {i["key"]: k for i in srv.lib.snapshot()[0] if (k := app.tag_key(i["store"], i["name"], i.get("id"))) in keys} if on else {}
+            key_of = app.key_resolver()
+            ids = {i["key"]: k for i in srv.lib.snapshot()[0] if (k := key_of(i["store"], i["name"], i.get("id"))) in keys} if on else {}
             store.change(kind, keys, on, ids)
         elif path == "/api/purge":   # removed products, deleted from Hoard's list for good
             keys &= store.load()["removed"]
@@ -91,17 +92,16 @@ def _privacy_action(self, path: str, body: dict):
         return self._json({"error": str(e)}, 403)
     except ValueError as e:
         return self._json({"error": str(e)}, 400)
-    srv.forget_index()
-    return self._json({"ok": True})
+    return self._json({"ok": True})   # (each page reads the marks as it's asked for: nothing on disk changed)
 
 
 def _product_details(self):
     """details(key): what Hoard knows of a product, for a set to remember (hoard/sets.py): from the library
     list (its store page and picture), else from your downloads (a product of your own in Local, say)."""
     srv = self.server
-    lib, dl = {}, {}
+    lib, dl, key_of = {}, {}, app.key_resolver()
     for i in srv.lib.snapshot()[0]:
-        lib.setdefault(app.tag_key(i["store"], i["name"], i.get("id")), i)
+        lib.setdefault(key_of(i["store"], i["name"], i.get("id")), i)
     for a in srv.index(stale_ok=True)["assets"]:
         dl.setdefault(a["tag_key"], a)
 
@@ -176,7 +176,9 @@ def get_api_library(self, path, body, query):
     tagdata = srv.tags_now()   # (a tag's kind from before issue #440 carried over to its products first)
     items = app.enrich(items, srv.cfg["tags"], tagdata, apart=app.MarkStore().keys("apart"),
                    progress=app.loading.counter("library", "products", len(items)))   # (counted on the splash: #200)
-    downloaded = srv.index(stale_ok=True)["assets"]   # never waits for a rebuild; read once, for both below
+    # what's downloaded, as it is now: as it was, a download that had ended or been deleted stayed wrong here until
+    # something else was read again. (The page reads Downloads next, which waits for the same.) Read once, for both below
+    downloaded = srv.index(rescan="rescan" in app.parse_qs(app.urlparse(self.path).query))["assets"]
     on_disk = {a["tag_key"]: a["id"] for a in downloaded}
     app.loading.finished("library")
     app.MarkStore().follow(items)   # a product renamed since it was removed (or hidden...) stays so (issue #224)
@@ -223,6 +225,7 @@ def get_api_library(self, path, body, query):
     return self._json({"items": shown, "tagset": app.tag_overview(tagdata, counted), "stores": stores, "store_health": health.snapshot(),
                        "privacy": privacy, "sets": mine,
                        "labels": {k: v["label"] for k, v in app.STORES.items()}, "job": app.public_job(srv.jobs.state, self._hidden_names()),
+                       "store_job": app.public_job(srv.store_jobs.state, self._hidden_names()), "stores_busy": srv.stores_in_use(),
                        # (never a store Hoard no longer reaches: stores/policy.py)
                        "downloadable": [s for s in app.DOWNLOADABLE if s not in app.RETIRED],
                        "importable": [s for s in app.IMPORTABLE if s not in app.RETIRED],
@@ -257,7 +260,8 @@ def post_api_tags(self, path, body, query):
         app.TagStore().change(body)
     except (ValueError, TimeoutError) as e:
         return self._json({"error": str(e)}, 400)
-    srv.forget_index()
+    if body.get("action") in ("rename", "delete", "unhide"):   # (a word that may be suggested again; the rest is
+        srv.forget_index(())                                      # read with the tags as they are: with_tags)
     return self._json({"ok": True})
 
 
@@ -302,7 +306,7 @@ METHODS = {'_library_folders': _library_folders, '_privacy_action': _privacy_act
 ROUTES = [
     Route('GET', '/api/library', get_api_library, changes=False, auth='key', image_key=False, max_body=1048576, request=(), response='object'),
     Route('GET', '/thumb/*', get_thumb, changes=False, auth='key', image_key=True, max_body=1048576, request=(), response='application/octet-stream'),
-    Route('POST', '/api/tags', post_api_tags, changes=True, auth='key', image_key=False, max_body=1048576, request=(), response='object'),
+    Route('POST', '/api/tags', post_api_tags, changes=True, auth='key', image_key=False, max_body=1048576, request=(('action', 'any'),), response='object'),
     Route('POST', '/api/libraries/add', post_api_libraries_add, changes=True, auth='key', image_key=False, max_body=1048576, request=(('n', 'any'), ('path', 'string')), response='object'),
     Route('POST', '/api/libraries/remove', post_api_libraries_add, changes=True, auth='key', image_key=False, max_body=1048576, request=(('n', 'any'), ('path', 'string')), response='object'),
     Route('POST', '/api/picture-looks', post_api_picture_looks, changes=True, auth='key', image_key=False, max_body=1048576, request=(('looks', 'object'),), response='object'),

@@ -11,6 +11,7 @@
  },
  "thumb": {
   "look": "short",
+  "mascot": "success",
   "image": "library",
   "text": {
    "en": {
@@ -37,6 +38,16 @@
   {
    "type": "intro",
    "bars": 5,
+   "mascot": [
+    [
+     0,
+     "idle"
+    ],
+    [
+     17.5,
+     "wave"
+    ]
+   ],
    "text": {
     "en": {
      "stores": "Four stores,",
@@ -70,6 +81,16 @@
   {
    "type": "shot",
    "bars": 3,
+   "mascot": [
+    [
+     0,
+     "look"
+    ],
+    [
+     4,
+     "reading"
+    ]
+   ],
    "image": "library",
    "side": "left",
    "text": {
@@ -117,6 +138,20 @@
   {
    "type": "shot",
    "bars": 3,
+   "mascot": [
+    [
+     0,
+     "idle"
+    ],
+    [
+     1.5,
+     "downloading"
+    ],
+    [
+     6.5,
+     "new"
+    ]
+   ],
    "image": "downloads-files",
    "side": "right",
    "text": {
@@ -165,6 +200,20 @@
   {
    "type": "shot",
    "bars": 3,
+   "mascot": [
+    [
+     0,
+     "idle"
+    ],
+    [
+     1.5,
+     "new"
+    ],
+    [
+     7,
+     "success"
+    ]
+   ],
    "image": "wishlist-prices",
    "side": "left",
    "text": {
@@ -214,6 +263,20 @@
   {
    "type": "end",
    "bars": 2.5,
+   "mascot": [
+    [
+     0,
+     "idle"
+    ],
+    [
+     2.8,
+     "wave"
+    ],
+    [
+     7,
+     "wave"
+    ]
+   ],
    "ending": true,
    "text": {
     "en": {

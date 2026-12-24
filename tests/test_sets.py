@@ -658,7 +658,7 @@ class Page(IsolatedTestCase):
             self.assertIn("set=", page.url)
             page.locator('#grid .slot[aria-label^="Hoodie for Rusk"]').click()
             self.assertIn("Rusk, winter", page.locator("#detail .chips", has_text="Rusk, winter").inner_text())
-            page.locator("#detail [data-act='unset']").click()
+            page.locator("#detail .untag[data-act='unset']").click()
             page.wait_for_function("() => document.querySelectorAll('#grid .slot').length === 1")
             browser.close()
         [s] = sets.SetStore().load()["sets"]
@@ -1554,7 +1554,7 @@ class Tab(IsolatedTestCase):
             self.assertIn("Buy on Jinxxy", ears.inner_text())
             # issue #272: one main button (Share), the rest quieter, together
             head = page.locator("#setView .sethead")
-            self.assertEqual(head.locator(".set-main button").all_inner_texts(), ["Share..."])
+            self.assertEqual(head.locator(".set-main button").all_inner_texts(), ["Share...", "Add products..."])
             self.assertEqual(head.locator(".set-quiet button").all_inner_texts()[-2:], ["Rename", "Delete"])
             # a note and a photo, kept with the set and shared with it: a card of their own, folded away while
             # there's nothing in them (issue #272)

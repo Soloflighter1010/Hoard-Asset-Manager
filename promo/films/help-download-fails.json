@@ -50,6 +50,7 @@
  },
  "thumb": {
   "look": "help",
+  "mascot": "problems",
   "scene": 2,
   "text": {
    "en": {
@@ -67,6 +68,12 @@
   {
    "type": "hcard",
    "bars": 2.5,
+   "mascot": [
+    [
+     0,
+     "problems"
+    ]
+   ],
    "text": {
     "en": {
      "kicker": "Hoard help",
@@ -88,6 +95,16 @@
   {
    "type": "hshot",
    "bars": 3.5,
+   "mascot": [
+    [
+     0,
+     "look"
+    ],
+    [
+     4,
+     "problems"
+    ]
+   ],
    "image": "help-download-tasks",
    "step": 1,
    "text": {
@@ -120,6 +137,12 @@
   {
    "type": "hshot",
    "bars": 3.5,
+   "mascot": [
+    [
+     0,
+     "reading"
+    ]
+   ],
    "image": "help-download-tasks",
    "step": 2,
    "text": {
@@ -151,6 +174,16 @@
   {
    "type": "hshot",
    "bars": 3.5,
+   "mascot": [
+    [
+     0,
+     "problems"
+    ],
+    [
+     7,
+     "downloading"
+    ]
+   ],
    "image": "help-download-tasks",
    "step": 3,
    "text": {
@@ -181,6 +214,20 @@
   {
    "type": "hcard",
    "bars": 3,
+   "mascot": [
+    [
+     0,
+     "idle"
+    ],
+    [
+     2,
+     "wave"
+    ],
+    [
+     7,
+     "wave"
+    ]
+   ],
    "ending": true,
    "text": {
     "en": {

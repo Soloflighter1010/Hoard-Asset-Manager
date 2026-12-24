@@ -166,7 +166,7 @@ From beta testers and the maintainer, after 6.0 beta 3.
 - [ ] [#634](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/634): the mascot as the teacher in onboarding and the tour.
 - [ ] [#635](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/635): an expanded look for the mascot.
 - [ ] [#636](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/636): a name for the mascot.
-- [ ] [#637](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/637): the mascot in Hoard's promo materials.
+- [x] [#637](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/637): the mascot in Hoard's promo materials: every scene of the films and help videos, the thumbnails, the posters (and so the store covers) and the press kit.
 
 ## Hoard 6
 

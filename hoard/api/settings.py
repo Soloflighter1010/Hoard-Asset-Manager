@@ -133,6 +133,7 @@ def get_api_setup(self, path, body, query):
     srv = self.server
     u = app.urlparse(self.path)
     return self._json({**app.setup_status(srv.cfg, srv.lib), "job": app.public_job(srv.jobs.state, self._hidden_names()),
+                       "store_job": app.public_job(srv.store_jobs.state, self._hidden_names()),
                        "close_to_taskbar": bool(srv.cfg.get("close_to_taskbar", True)),
                        # issue #288: its notifications step (the addresses described, as Settings has them)
                        "apprise": {"available": app.alerts.available(), "addresses": app.alerts.described(srv.cfg),
@@ -163,11 +164,15 @@ def post_api_settings(self, path, body, query):
     except ValueError as e:
         return self._json({"error": str(e)}, 400)
     was_language = (srv.cfg.get("display") or {}).get("language")
+    listed_by = lambda: app.json.dumps([srv.cfg.get(k) for k in ("root", "library_folders", "tags", "payhip")], sort_keys=True, default=str)  # noqa: E731
+    # (what the downloads are read from, how their tags are suggested, and the Payhip shops whose links are Payhip's)
+    was_listed = listed_by()
     app.deep_merge(srv.cfg, change)
     app.apply_store_sites(srv.cfg)   # added or removed Payhip shops count (or stop counting) straight away
     app.previous.set_keep(app.keep_previous(srv.cfg))
     srv.save_settings()
-    srv.forget_index()
+    if listed_by() != was_listed:   # (no other setting changes what's on disk)
+        srv.forget_index()
     if (srv.cfg.get("display") or {}).get("language") != was_language:   # (issue #410: the right-click menu's words)
         app.threading.Thread(target=srv.apply_explorer, daemon=True, name="explorer-icon").start()
     return self._json({"ok": True, "settings": {**app.public_settings(srv.cfg), "libraries": srv.library_view()}})
@@ -195,7 +200,12 @@ def post_api_diagnostics_report(self, path, body, query):
     srv = self.server
     u = app.urlparse(self.path)
     try:
-        result = app.diagnostics.create_support_report(srv.cfg, srv.lib, srv.jobs.state, str(body.get("notes") or "")[:6000], body.get("context"))
+        # the task that went wrong last, whichever lane it ran in (a store read beside a download has one of its own), and
+        # what the others did. Never Projects': what its tasks say names your projects, which the report can't know to hide
+        at = lambda lane: float((lane.state.get("diagnostic") or {}).get("time") or 0)  # noqa: E731
+        lanes = sorted(srv.own_lanes(), key=at, reverse=True)   # (the main lane's when nothing has: it's the first)
+        result = app.diagnostics.create_support_report(srv.cfg, srv.lib, lanes[0].state, str(body.get("notes") or "")[:6000],
+                                                       body.get("context"), others=[lane.state for lane in lanes[1:]])
     except Exception as e:
         app.diagnostics.record_exception(e, area="support-report", task="create-report")
         return self._json({"error": "Hoard couldn't save the support report. Make sure your Documents folder is writable, then try again."}, 500)
@@ -550,14 +560,13 @@ def post_api_themes_import(self, path, body, query):
     with srv.cfg_lock:
         d = _display_dict(srv)
         kept = app.themes.mine(d.get("my_themes"))
-        key = app.themes.mine_id(theme["name"])
+        key = app.themes.mine_id(theme["name"], kept)
         replaced = key in kept
         if not replaced and len(kept) >= app.themes.MAX_MINE:
             return self._json({"error": f"Hoard keeps up to {app.themes.MAX_MINE} of your own themes. Remove one first."}, 409)
         kept[key] = theme
         d["my_themes"], d["theme"] = kept, key
         srv.save_settings()
-    srv.forget_index()
     return self._json({"ok": True, "id": key, "name": theme["name"], "replaced": replaced, "unknown": unknown,
                        "problems": app.themes.problems(theme), "settings": _settings_now(srv)})
 
@@ -577,7 +586,6 @@ def post_api_themes_remove(self, path, body, query):
         if d.get("theme") == key:
             d["theme"] = app.themes.DEFAULT
         srv.save_settings()
-    srv.forget_index()
     return self._json({"ok": True, "settings": _settings_now(srv)})
 
 

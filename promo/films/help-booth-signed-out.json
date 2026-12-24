@@ -50,6 +50,7 @@
  },
  "thumb": {
   "look": "help",
+  "mascot": "problems",
   "scene": 2,
   "text": {
    "en": {
@@ -67,6 +68,12 @@
   {
    "type": "hcard",
    "bars": 2.5,
+   "mascot": [
+    [
+     0,
+     "problems"
+    ]
+   ],
    "text": {
     "en": {
      "kicker": "Hoard help",
@@ -88,6 +95,12 @@
   {
    "type": "hshot",
    "bars": 3,
+   "mascot": [
+    [
+     0,
+     "problems"
+    ]
+   ],
    "image": "help-booth-library",
    "text": {
     "en": {
@@ -118,6 +131,12 @@
   {
    "type": "hshot",
    "bars": 3,
+   "mascot": [
+    [
+     0,
+     "problems"
+    ]
+   ],
    "image": "help-booth-stores",
    "text": {
     "en": {
@@ -148,6 +167,16 @@
   {
    "type": "hshot",
    "bars": 3.5,
+   "mascot": [
+    [
+     0,
+     "look"
+    ],
+    [
+     4,
+     "waiting"
+    ]
+   ],
    "image": "help-booth-stores",
    "step": 1,
    "text": {
@@ -180,6 +209,16 @@
   {
    "type": "hwindow",
    "bars": 3.5,
+   "mascot": [
+    [
+     0,
+     "waiting"
+    ],
+    [
+     8.5,
+     "success"
+    ]
+   ],
    "step": 2,
    "address": "booth.pm",
    "text": {
@@ -206,6 +245,20 @@
   {
    "type": "hshot",
    "bars": 4,
+   "mascot": [
+    [
+     0,
+     "idle"
+    ],
+    [
+     3,
+     "reading"
+    ],
+    [
+     7,
+     "success"
+    ]
+   ],
    "image": "help-booth-fixed",
    "step": 3,
    "text": {
@@ -244,6 +297,20 @@
   {
    "type": "hcard",
    "bars": 3,
+   "mascot": [
+    [
+     0,
+     "idle"
+    ],
+    [
+     2,
+     "wave"
+    ],
+    [
+     7,
+     "wave"
+    ]
+   ],
    "ending": true,
    "text": {
     "en": {

@@ -792,17 +792,22 @@ def _end_driver(pid: int) -> bool:
         return False
 
 
-def end_browsers(wait: bool = False) -> int:
-    """End every store browser Hoard has open or is starting, and Playwright's driver for it. Every call waiting on
+def end_browsers(wait: bool = False, only: set[str] | None = None) -> int:
+    """End every store browser Hoard has open or is starting (only: just those on these sign-in folders), and
+    Playwright's driver for it. Every call waiting on
     one then fails at once ("Connection closed"), so a job stuck on a browser that stopped answering (or that never
     finished starting) can finish. A browser still on its folder a moment later (one that doesn't quit when Playwright
     lets go of it) is ended as well: in the background, or, with wait (Hoard closing), before this returns. Returns how
     many were ended."""
     with _open_lock:
-        found = list(_open.items())
-        _open.clear()
-        starting = list(_starting.values())
-        _starting.clear()
+        # (a browser's sign-in folder, or whether it's among those to end)
+        mine = lambda profile: only is None or (profile is not None and str(profile) in only)  # noqa: E731
+        found = [(ctx, kept) for ctx, kept in _open.items() if mine(kept.get("profile"))]
+        starting = [(p, profile) for p, profile in _starting.values() if mine(profile)]
+        for ctx, _kept in found:
+            _open.pop(ctx, None)
+        for k in [k for k, (_p, profile) in _starting.items() if mine(profile)]:
+            _starting.pop(k)
     ended, pids, profiles = 0, set(), []
     for ctx, kept in found:
         if kept.get("profile"):   # (its browser, named now: one started on the folder later is never ended for it)

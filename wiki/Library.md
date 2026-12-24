@@ -59,7 +59,8 @@ while Hoard opens. With **Reduce motion**, it stays still in each pose, and none
   - **the same picture**, byte for byte, when no other creator uses it: "Hair Pack 1" and "Hair Pack 2" stay
     apart, as their pictures differ;
   - **the same name by the same creator**, on any store (case, spacing, punctuation and 【store】 [labels] aside,
-    but not numbers or (variants));
+    but not numbers or (variants)). Labels that name different things keep them apart: "Horns [Moe]" isn't a copy of
+    "Horns [Manuka]" (6.0);
   - **the same name, and a picture that looks the same**, when a creator's shops have different names (say,
     their Gumroad and Jinxxy). Each store saves a picture its own way, so Hoard compares how the pictures look:
     the page works that out once and Hoard keeps it in `picture-looks.json`. Two creators' products with the same

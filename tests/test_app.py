@@ -2310,6 +2310,11 @@ class SetupAssistant(IsolatedTestCase):
         self.addCleanup(held.kill)
         os.symlink(f"{socket.gethostname()}-{held.pid}", profile / "SingletonLock")
         self.assertTrue(browser._profile_in_use(profile))
+        # (Popen returns as the process begins, a moment before its command line can be read on a busy computer; a
+        # browser whose window is open has been running far longer)
+        deadline = time.monotonic() + 10
+        while not browser._started_on(held.pid, profile) and time.monotonic() < deadline:
+            time.sleep(0.01)
         browser.end_profile_browser(profile)
         self.assertIsNotNone(held.wait(10), "ended")
         browser.end_profile_browser(Path(tempfile.mkdtemp()))   # nothing on it: nothing to do
@@ -3973,13 +3978,13 @@ class DownloadsIndex(IsolatedTestCase):
         self.builds, self.started, self.release = 0, threading.Event(), threading.Event()
         self.release.set()
 
-        def slow_build(root, catalog, libraries=None, progress=None):
+        def slow_build(root, catalog, libraries=None, progress=None, **_looks):
             self.builds += 1
             self.started.set()
             self.release.wait(10)
             return {"root": str(root), "assets": [{"id": self.builds, "tag_key": f"k{self.builds}"}], "status": {}}
         self.patches = [mock.patch.object(server, "build_index", slow_build),
-                        mock.patch.object(server, "collect_catalog", lambda cfg, root: ([], None))]
+                        mock.patch.object(server, "collect_catalog", lambda cfg, root, **_known: ([], None))]
         for p in self.patches:
             p.start()
         self.cfg = {**config.load_config(), "root": tempfile.mkdtemp()}
@@ -4528,7 +4533,7 @@ class StopAfterAMove(IsolatedTestCase):
         job = jobs.Jobs(config.load_config(), library.Library(Path(tempfile.mkdtemp()) / "library.json"))
         rebuilt = []
 
-        def move(cfg, root, key, to, progress=None, committed=None):
+        def move(cfg, root, key, to, progress=None, committed=None, places=None):
             common.log("Moving Rusk: 1 of 1")
             committed()
             job.stop.set()               # Stop, as the catalog is rebuilt

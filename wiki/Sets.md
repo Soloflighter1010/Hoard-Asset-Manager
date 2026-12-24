@@ -44,6 +44,8 @@ another, just above its products.
 ## Making a set
 
 - **New set**, in the Sets tab, then add products to it.
+- **Add products...**, in an open set (6.0): everything you own that isn't in it yet, with a box to find it by name or
+  creator. Tick what you want, then **Add**.
 - **Drag and drop** (5.2.0 beta 4): drop a product on another to make a set of them, named as it's made (the
   products chosen with it go too), or on **Sets and Wishlists** (the tab above the tiles, or in the bar) to add it
   to a set you choose. What a drop will do shows on what's under the pointer as you drag, and a small copy of the
@@ -55,7 +57,8 @@ another, just above its products.
   newest), to add to in one go. In a set, **Take out of** it comes first; these three stand out from the sets under
   them (6.0). In the Library that works whether they're downloaded or not.
 - A product's details, in the Library or in Downloads, list its sets: **Add** puts it in another, **×** takes it
-  out, and a set's name opens it in the Sets tab.
+  out, and a set's name opens it in the Sets tab. Opened from inside a set, they have **Take out of** that set among
+  their first buttons too (6.0).
 - **Make a set** in **Projects** makes one of the products a Unity project uses.
 - **Add products by link...**, in an open wishlist (from 5.1; from 5.2.0 on wishlists only, as a set is made from
   what's in your library): paste products' links on Booth, Gumroad, Jinxxy, Payhip or itch.io, one a line, up to

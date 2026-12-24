@@ -513,9 +513,8 @@ def system_ending() -> bool:
 
 
 def _lanes(srv) -> list:
-    """The server's jobs: the main lane, Projects' and the side lane's (see hoard/jobs.py)."""
-    return [jobs for jobs in (getattr(srv, "jobs", None), getattr(srv, "project_jobs", None), getattr(srv, "side_jobs", None))
-            if jobs is not None]
+    """The server's jobs: the main lane, Projects', the side lane's and the store lane's (see hoard/jobs.py)."""
+    return [jobs for name in ("jobs", "project_jobs", "side_jobs", "store_jobs") if (jobs := getattr(srv, name, None)) is not None]
 
 
 def close_decision(srv, quitting: bool = False) -> str:

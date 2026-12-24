@@ -819,8 +819,10 @@ def _checks(cfg: dict) -> dict:
         return {"app_data_exists": False, "logs_directory_exists": False, "playwright_driver_available": playwright_driver}
 
 
-def create_support_report(cfg: dict, lib, job: dict | None = None, notes: str = "", context: dict | None = None) -> dict:
-    """Create a sanitized ZIP in the user's Support Reports folder and return its local metadata."""
+def create_support_report(cfg: dict, lib, job: dict | None = None, notes: str = "", context: dict | None = None,
+                          others: list[dict] | None = None) -> dict:
+    """Create a sanitized ZIP in the user's Support Reports folder and return its local metadata. job: the task it's
+    about; others: what ran beside it, in Hoard's other lanes."""
     report_id = "H-" + time.strftime("%Y%m%d-%H%M%S") + "-" + secrets.token_hex(3).upper()
     target_dir = support_report_dir()
     target_dir.mkdir(parents=True, exist_ok=True)
@@ -856,6 +858,7 @@ def create_support_report(cfg: dict, lib, job: dict | None = None, notes: str = 
             "checks": _checks(cfg),
             "stores": _stores_summary(cfg, lib, sanitizer),
             "job": _job_summary(effective_job, sanitizer),
+            "other_jobs": [_job_summary(o, sanitizer) for o in others or [] if o.get("message") or o.get("error")],
         }
         report["recent_incidents"] = [_export_incident(x, sanitizer) for x in _recent_incidents()[-MAX_EXPORTED_INCIDENTS:]]
         # a store page that couldn't be read, as Hoard kept it: its shape only (kept_pages), the report's store's or
@@ -939,6 +942,7 @@ def _human_report(report: dict) -> str:
         "Problem",
         "-------",
         _human_job(report.get("job") or {}),
+        *(f"Beside it: {_human_job(o)}" for o in report.get("other_jobs") or []),
         "",
         "Store status",
         "------------",
