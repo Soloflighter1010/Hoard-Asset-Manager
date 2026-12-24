@@ -132,6 +132,57 @@ class Shards(IsolatedTestCase):
         self.assertEqual(shards, [["a", "d"], ["b", "c"]])
 
 
+    def test_a_heavy_module_split_into_its_classes_and_nothing_lost(self):
+        """A module heavier than half a shard runs as its classes, in any shards; every test class still runs once."""
+        import json
+        from scripts import test_suite
+        timings = json.loads((ROOT / "tests" / "timings.json").read_text("utf-8"))
+        shards = test_suite.partition(test_suite.modules(), 6, timings)
+        units = [u for shard in shards for u in shard]
+        self.assertEqual(len(units), len(set(units)))
+        for module in test_suite.modules():
+            whole, parts = module in units, {u for u in units if u.startswith(module + ".")}
+            self.assertTrue(whole != bool(parts), f"{module}: whole, or as its classes")
+            if parts:
+                self.assertEqual(parts, set(test_suite.classes(module)), module)
+        weights = test_suite.weigh(units, timings)
+        totals = [sum(weights[u] for u in shard) for shard in shards]
+        self.assertLess(max(totals), min(totals) * 1.25, "shards within a quarter of each other")
+
+    def test_classes_read_without_importing(self):
+        from scripts import test_suite
+        found = test_suite.classes("tests.test_infrastructure")
+        self.assertEqual(found["tests.test_infrastructure.Shards"], 4)
+        self.assertNotIn("tests.test_infrastructure.MissingTools.test", found)
+        self.assertIsNone(test_suite.classes("tests.test_local_edit"), "a class that only inherits its tests: kept whole")
+
+    def test_timings_kept_by_class_with_their_fixtures_and_merged(self):
+        import collections
+        import io
+        import time
+        import unittest
+        from scripts import test_suite, test_summary
+
+        result = test_suite.TimedResult(io.StringIO(), True, 0)
+        test_suite.TimedResult.timings = collections.defaultdict(float)
+        test_suite.TimedResult.last = time.perf_counter()
+        time.sleep(0.05)   # (a class's setUpClass, before its first test)
+        case = unittest.FunctionTestCase(lambda: None)
+        result.startTest(case)
+        result.stopTest(case)
+        self.assertEqual(list(test_suite.TimedResult.timings), ["unittest.case"])   # (a test class's: module.Class)
+        self.assertGreaterEqual(test_suite.TimedResult.timings["unittest.case"], 0.05,
+                                "the time before its first test (its class's fixtures) counted")
+        self.assertEqual(test_suite.TimedResult.unit(self), "tests.test_infrastructure.Shards")
+        merged = test_summary.merge([{"timings": {"tests.a.X": 1.0, "tests.b": 2.0}}, {"timings": {"tests.a.X": 3.0}}])
+        self.assertEqual(merged, {"tests.a.X": 3.0, "tests.b": 2.0}, "the slower system's")
+        import base64
+        import json
+        import zlib
+        packed = base64.b64encode(zlib.compress(json.dumps(merged).encode())).decode()
+        self.assertEqual(test_summary.unpack(packed), merged)
+
+
 class MissingTools(IsolatedTestCase):
     """A test that needs Playwright, Apprise or Node's tools is skipped where one isn't installed, saying what to
     install, and never on CI, where everything is installed and a missing one must fail."""
