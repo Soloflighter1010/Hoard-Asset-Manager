@@ -5388,6 +5388,7 @@ async function addProductsTo(s) {
   for (const a of everyProduct()) if ((!a.mark || a.mark === "archived") && !have.has(a.tag_key) && !by.has(a.tag_key)) by.set(a.tag_key, a);
   const items = [...by.values()].sort((x, y) => coll.compare(x.name, y.name));
   if (!items.length) { toast("Everything you own is in it already."); return; }
+  // The store it's from, as people know it.
   const from = a => STORE_NAMES[String(a.store).toLowerCase()] || a.store;
   const r = await askForm({ ...titled(tr("Add products to {0}", s.name)), keep: [s.name], id: "setAddDialog", icon: "sets", width: "wide", ok: tr("Add"),
     blocks: [{ type: "checks", id: "products", find: tr("Find a product"), required: true, cls: "set-add",
