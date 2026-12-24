@@ -386,7 +386,7 @@ class TheWorkflow(IsolatedTestCase):
 
     def test_a_release_missing_a_build_is_never_published(self):
         """6.0.0 beta 5's Apple Silicon build got no machine from GitHub, which cancels it. That isn't a failure, so
-        the jobs after it were skipped, and the draft without its files would have been scanned and published."""
+        the jobs after it were skipped, and the draft was scanned and published for good without most of its files."""
         built = ("build", "build_linux", "sign_windows_programs", "bundle_windows", "sign", "flatpak_release", "update_manifest")
         for job in ("virustotal", "publish"):
             self.assertTrue(self.goes_ahead(job), (job, "all of it built"))

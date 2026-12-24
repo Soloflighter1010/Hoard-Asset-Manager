@@ -707,7 +707,7 @@ jobs:
   #
   # Only with every job before it done: a build GitHub found no machine for is cancelled, which isn't a failure, and
   # the jobs after it are skipped. Without asking for both, the draft was scanned, and published for good, with that
-  # build's files missing (6.0.0 beta 5 nearly was, with no app for Apple Silicon Macs and no Windows installer).
+  # build's files missing (6.0.0 beta 5 was, with only the Flatpak and the source zip).
   # Re-run failed jobs builds just what's missing, then scans and publishes.
   virustotal:
     needs: [release, build, build-linux, sign-windows-programs, bundle-windows, sign, flatpak-release, update-manifest]
