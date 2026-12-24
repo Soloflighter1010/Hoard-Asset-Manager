@@ -808,3 +808,4 @@ html[data-app-view="downloads"] [data-app-view="library"] { display: none !impor
   #settingsPanel.win .set-parts { display: flex; gap: 6px; overflow-x: auto; margin: 0 -16px; padding: 0 16px 2px; scrollbar-width: none; }
   #settingsPanel.win .set-parts button { flex: none; }                    /* (Settings' parts: a row to swipe, not three lines) */
 }
+body:has(> .tour-card.docked) .detail { padding-bottom: 70vh; }   /* (room for its last parts, Tags, to come up from under the tour's card) */

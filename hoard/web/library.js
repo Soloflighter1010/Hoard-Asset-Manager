@@ -1141,7 +1141,8 @@ function renderSetup() {
   $("#setupSkip").hidden = name === "done" || SETUP.firstRun;
   $("#setupNext").textContent = name === "welcome" ? "Start" : name === "done" ? "Finish" : "Next";
   (SETUP_WIRES[name] || (() => {}))(SETUP.st);
-  $("#setupNext").focus();
+  $("#setupNext").focus({ preventScroll: true });
+  $("#setup .setup-card").scrollTop = 0;   // (each step from its start: Next, at the end of a long one, left the next one part way down)
   armSetupNudge();
 }
 async function setupSave(name) {   // what leaving a step saves; false keeps you on the step

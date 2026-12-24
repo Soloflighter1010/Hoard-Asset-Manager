@@ -7124,9 +7124,10 @@ if (new Date().getMonth() === 3 && new Date().getDate() === 1) document.document
    the page it's about, the rest dimmed but still yours to use; a step that asks you to try something (open one of your
    own items, choose two) goes on by itself once you have. It carries on from the Library to Downloads (in
    sessionStorage), and a step about something you don't have yet (nothing downloaded, no updates) is passed by. */
-const TOUR = { i: -1, timer: null, card: null, ring: null, pick: null, ready: 0, tags: 0, offered: false, drawn: -1, follow: null };
+const TOUR = { i: -1, timer: null, card: null, ring: null, pick: null, ready: 0, tags: 0, offered: false, drawn: -1, follow: null, there: false };
 // Moving between the tour's steps is slow enough to follow by eye (issue #265): the page scrolls smoothly to what's
 // next, the ring moves to it, and the card shows a moment later, beside it. With Reduce motion (motionOk), all at once.
+const TOUR_DOCKED = 560;   // px: a window this narrow has the tour's card along its foot
 const TOUR_FOLLOW = 650;   // ms: the ring's move (.tour-ring's transition), and a moment to take it in
 // Navigation changes the active view without replacing this script.
 const onDownloads = () => APP.active === "downloads";
@@ -7178,6 +7179,12 @@ function tourSection(el) {
   for (let n = h.nextElementSibling; n && n.tagName !== "H3" && !n.classList.contains("path"); n = n.nextElementSibling) out.push(n);
   return out;
 }
+// Show the views and filters at the side, for the steps about them, where they're put away: behind the bar's Filters in
+// a narrow window. Put away again after.
+function tourFilters(on) {
+  const side = $("#filters");
+  if (side && matchMedia("(max-width: 860px)").matches && side.classList.contains("open") !== on) $("#filtersToggle").click();
+}
 // Whether Look inside is open.
 const tourInsideOpen = () => { const w = $("#insideWin"); return !!w && !w.hidden; };
 // Open Sets and Wishlists, for the steps about what's in it: as its tab does, when you went on without opening it, or
@@ -7226,7 +7233,7 @@ const TOUR_STEPS = [
     title: () => tr("Do it to all of them"),
     body: () => tourSay(tr("This bar works on everything you chose: download them, tag them, or archive, hide or remove them. Right-click a tile for the same menu, and press Esc to deselect them.")),
     leave: () => clearSelection() },
-  { id: "views", page: "library", at: () => $("#views"),
+  { id: "views", page: "library", at: () => $("#views"), enter: () => tourFilters(true), leave: () => tourFilters(false),
     title: () => tr("Archive, Removed and Hidden"),
     // (Removed shows once something's in it, Hidden once there's a PIN: renderViews)
     body: () => tourSay(tr("Archive puts away what you're done with, without losing it. Removed is for what doesn't belong: a sync never downloads it again. Hidden keeps things behind a PIN. Removed and Hidden show up here once you've removed or hidden something.")) },
@@ -7281,10 +7288,10 @@ const TOUR_STEPS = [
     open: tourSetsOn,
     body: () => tourSay(tr("Mix and match picks an avatar and an outfit at random from what you own, by your tags' kinds: an Avatar tag on your bases, and Clothing tags on your clothes. Keep the picks you like, pick the rest again, and make a set of them.")),
     leave: tourSetsOff },
-  { id: "updates", page: "downloads", at: () => $('#views [data-view="updates"]'),
+  { id: "updates", page: "downloads", at: () => $('#views [data-view="updates"]'), enter: () => tourFilters(true), leave: () => tourFilters(false),
     title: () => tr("Asset updates"),
     body: () => tourSay(tr("When a store has newer files for something you downloaded, it's listed here. Settings can keep the previous version too, so you can go back.")) },
-  { id: "space", page: "downloads", at: () => $('#views [data-view="space"]'),
+  { id: "space", page: "downloads", at: () => $('#views [data-view="space"]'), enter: () => tourFilters(true), leave: () => tourFilters(false),
     title: () => tr("Disk space"),
     body: () => tourSay(tr("What takes the most room, files kept twice, what no project uses, and products you have from more than one store. Try it: Disk space.")),
     done: () => state.view === "space" },
@@ -7387,9 +7394,24 @@ function tourShow(n, dir) {
   TOUR.i = n; TOUR.ready = Date.now() + 600;   // (what you did just before doesn't count for this step)
   tourSave(s.id);
   try { if (s.enter) s.enter(); } catch (e) { /* the page changed under it */ }
-  const el = tourTarget(s)[0];
-  if (el) el.scrollIntoView({ block: "center", inline: "nearest", behavior: motionOk() ? "smooth" : "auto" });
-  tourDraw();
+  const docked = innerWidth <= TOUR_DOCKED;
+  if (docked) tourDraw();   // (first: how tall its card is says where there's room)
+  TOUR.there = tourScroll(tourTarget(s), docked);
+  if (!docked) tourDraw();
+}
+// Scroll what a step is about to the middle of the window, or, on a phone, of what its card at the foot leaves. False
+// when it isn't on the page yet.
+function tourScroll(parts, docked) {
+  const el = parts[0];
+  if (!el || !el.getClientRects().length) return false;
+  const was = el.style.scrollMarginBottom, z = pageZoom();
+  if (docked) {
+    const under = parts.at(-1).getBoundingClientRect().bottom - el.getBoundingClientRect().bottom;   // (a section of the details: all of it)
+    el.style.scrollMarginBottom = `${Math.max(0, under) / z + TOUR.card.offsetHeight + 24}px`;
+  }
+  el.scrollIntoView({ block: "center", inline: "center", behavior: motionOk() ? "smooth" : "auto" });
+  el.style.scrollMarginBottom = was;
+  return true;
 }
 // Go to the tour's next or last step, or end it.
 function tourMove(how) {
@@ -7447,8 +7469,9 @@ function tourPlace() {
   c.classList.toggle("middle", !seen);
   if (!seen) { c.style.left = c.style.top = ""; c.classList.remove("docked"); ring.removeAttribute("style"); return; }
   const top = Math.max(r.top - pad, 0), bottom = Math.min(r.bottom + pad, innerHeight);
-  Object.assign(ring.style, { left: `${(r.left - pad) / z}px`, top: `${top / z}px`, width: `${(r.width + pad * 2) / z}px`, height: `${(bottom - top) / z}px` });
-  if (innerWidth <= 560) { c.style.left = c.style.top = ""; c.classList.add("docked"); return; }
+  const left = Math.max(r.left - pad, 3), right = Math.min(r.right + pad, innerWidth - 3);   // (all of it on the screen, at its edges too)
+  Object.assign(ring.style, { left: `${left / z}px`, top: `${top / z}px`, width: `${(right - left) / z}px`, height: `${(bottom - top) / z}px` });
+  if (innerWidth <= TOUR_DOCKED) { c.style.left = c.style.top = ""; c.classList.add("docked"); return; }
   c.classList.remove("docked");
   let x, y;
   if (innerHeight - bottom >= h + gap + m) { y = bottom + gap; x = r.left; }
@@ -7463,6 +7486,7 @@ function tourPlace() {
 function tourTick() {
   const s = TOUR.steps[TOUR.i];
   if (!s || !TOUR.card) return;
+  if (!TOUR.there) TOUR.there = tourScroll(tourTarget(s), innerWidth <= TOUR_DOCKED);   // (drawn since: Sets and Wishlists, as it's read)
   tourPlace();
   let done = false;
   try { done = !!(s.done && Date.now() > TOUR.ready && s.done()); } catch (e) { done = false; }

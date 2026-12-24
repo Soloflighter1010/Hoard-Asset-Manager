@@ -107,6 +107,24 @@ class OnAPhone(IsolatedTestCase):
         self.page.keyboard.press("Escape")
         self.page.locator("#q").wait_for()   # (closed: your library's search is back)
 
+    def test_each_step_of_setup_fits_and_starts_at_its_top(self):
+        """Make Hoard easier to use ran off the side; and Next, at the end of a long step, opened the next one part way
+        down, its title out of sight."""
+        self.page.set_viewport_size({"width": 390, "height": 600})
+        self.page.evaluate("() => openSetup()")
+        self.page.locator("#setupNext").wait_for()
+        seen = []
+        while True:
+            seen.append(self.page.evaluate("() => setupSteps()[SETUP.step]"))
+            with self.subTest(step=seen[-1]):
+                self.assertEqual(self.page.evaluate("() => document.querySelector('.setup-card').scrollTop"), 0)
+                self.inside(".setup-card", "#setupBody :is(select, label, input, button, h2)")
+            if seen[-1] == "folder":   # (from here on it saves what's chosen, or reads the stores)
+                break
+            self.page.evaluate("() => { const c = document.querySelector('.setup-card'); c.scrollTop = c.scrollHeight; SETUP.step++; renderSetup(); }")
+        self.assertIn("access", seen)
+        self.assertGreater(len(seen), 5)
+
     def test_a_stores_name_is_whole_in_a_products_details(self):
         """Beside Open on Booth and Copy store link, long in Korean, "Booth" was "Boot" and "h"."""
         self.srv.cfg["display"]["language"] = "ko"
