@@ -414,6 +414,36 @@ class Pages(IsolatedTestCase):
             self.assertEqual(len(re.findall(r"(?i)<script\b", html)), 1, page.name)
             self.assertNotRegex(html, r'<(link|script)[^>]+(href|src)="https?://', f"{page.name} loads something from outside")
 
+    def test_page_compressed_for_another_device(self):
+        """The page is sent gzipped to another device that accepts it (a third of its 1.7 MB), with the policy of the
+        page itself; never compressed on this computer, where sending it takes no time."""
+        import gzip
+        from hoard.api import settings as page_routes
+        with tempfile.TemporaryDirectory() as tmp:
+            srv = server.AppServer(("127.0.0.1", 0), {**config.load_config(), "root": tmp}, lan=False)
+            try:
+                def sent(client, accepts):
+                    handler = server.Handler.__new__(server.Handler)
+                    handler.server, handler.path, handler.client_address = srv, "/", (client, 50000)
+                    handler.headers = {"Accept-Encoding": accepts} if accepts else {}
+                    out = []
+                    handler._send = lambda status, body, ctype, headers=None, page=None: out.append((body, headers or {}, page))
+                    page_routes.get_page(handler, "/", None, {})
+                    return out[0]
+                plain, headers, _ = sent("127.0.0.1", "gzip, deflate")
+                self.assertNotIn("Content-Encoding", headers)
+                self.assertTrue(plain.startswith(b"<!DOCTYPE") or b"<html" in plain[:200])
+                for accepts in ("", "br"):
+                    self.assertNotIn("Content-Encoding", sent("192.168.1.20", accepts)[1])
+                body, headers, page = sent("192.168.1.20", "gzip, deflate, br")
+                self.assertEqual((headers["Content-Encoding"], headers["Vary"]), ("gzip", "Accept-Encoding"))
+                self.assertEqual(gzip.decompress(body), page)
+                self.assertEqual(page, plain, "the same page, compressed")
+                self.assertLess(len(body), len(page) / 2)
+                self.assertIs(sent("192.168.1.20", "gzip")[0], body, "compressed once for the page as built")
+            finally:
+                srv.server_close()
+
     def test_server_headers(self):
         with tempfile.TemporaryDirectory() as tmp:
             srv = server.AppServer(("127.0.0.1", 0), {**config.load_config(), "root": tmp}, lan=False)
