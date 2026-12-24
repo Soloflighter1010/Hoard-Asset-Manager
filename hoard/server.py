@@ -1094,8 +1094,9 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, *args):
         """Keep the console quiet: individual requests aren't logged."""
 
-    def _send(self, status, body: bytes, ctype: str, headers: dict | None = None):
-        """Send a reply with the security headers; pages get their own policy, everything else is sandboxed."""
+    def _send(self, status, body: bytes, ctype: str, headers: dict | None = None, page: bytes | None = None):
+        """Send a reply with the security headers; pages get their own policy, everything else is sandboxed. A page sent
+        compressed gives its own bytes as page, for its policy's script hashes."""
         ctype = header_safe(ctype)   # every header is checked for line breaks before anything is sent
         extra = [(header_safe(k), header_safe(v)) for k, v in (headers or {}).items()]
         try:
@@ -1111,7 +1112,7 @@ class Handler(BaseHTTPRequestHandler):
         for k, v in SECURITY_HEADERS.items():
             self.send_header(k, v)
         if ctype.startswith("text/html"):
-            self.send_header("Content-Security-Policy", content_security_policy(body))
+            self.send_header("Content-Security-Policy", content_security_policy(body if page is None else page))
         else:
             self.send_header("Content-Security-Policy", "default-src 'none'; sandbox")
         for k, v in extra:
