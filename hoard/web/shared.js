@@ -7061,7 +7061,7 @@ function wireClose() {
 async function afterQueuedJob(r, task, reload) {
   if (!queuedToast(r)) toast("Doing it now. Follow it in Tasks.");
   for (let n = 0; n < 2400; n++) {
-    await new Promise(ok => setTimeout(ok, 1500));
+    await new Promise(ok => setTimeout(ok, n < 20 ? 300 : 1500));   // (a quick one shows it's done at once)
     let t = {};
     try { t = await (await api("/api/tasks", { cache: "no-store" })).json(); } catch (e) { return; }
     if (taskBusy(t, task)) continue;
