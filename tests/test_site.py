@@ -73,6 +73,24 @@ def every_page(site: Path) -> list[str]:
     return list(PAGES) + sorted(p.relative_to(site).as_posix() for p in (site / "docs").rglob("*.html"))
 
 
+def drawn_ids(html: str) -> set[str]:
+    """The ids a page's own scripts draw in it: those in the Svelte parts (site-ui/) its script is built from
+    (scripts/build_site_ui.mjs), each component followed from its entry through what it imports."""
+    built = dict((src, entry) for entry, src in re.findall(r"'(site-ui/[\w-]+\.js)': '(site/[\w-]+\.js)'",
+                                                        (REPO / "scripts" / "build_site_ui.mjs").read_text("utf-8")))
+    ids, todo, seen = set(), [REPO / built[f"site/{src}"] for src in re.findall(r'<script src="([\w-]+\.js)"', html)
+                              if f"site/{src}" in built], set()
+    while todo:
+        part = todo.pop()
+        if part in seen or not part.is_file():   # (an entry not written yet: scripts/build_site_ui.mjs --check says so)
+            continue
+        seen.add(part)
+        source = part.read_text("utf-8")
+        ids |= set(re.findall(r'\bid="([A-Za-z][\w-]*)"', source))
+        todo += [(part.parent / name).resolve() for name in re.findall(r'from "(\./[\w.-]+\.(?:svelte|js))"', source)]
+    return ids
+
+
 class Refs(HTMLParser):
     def __init__(self):
         super().__init__()
@@ -108,10 +126,11 @@ class TheSite(IsolatedTestCase):
         for name in every_page(site):
             refs = Refs()
             refs.feed((site / name).read_text("utf-8"))
-            ids[name] = refs.ids
+            ids[name] = refs.ids | drawn_ids((site / name).read_text("utf-8"))   # (and what its script draws)
         for name in every_page(site):
             page = Refs()
             page.feed((site / name).read_text("utf-8"))
+            page.ids = ids[name]
             for tag, key, value in page.refs:
                 if re.match(r"(https?|vcc|mailto|hoard):", value):   # (hoard://: Open in Hoard, issue #396)
                     continue

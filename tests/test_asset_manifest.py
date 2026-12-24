@@ -901,8 +901,8 @@ class TheExampleProduct(IsolatedTestCase):
         import shutil
         if not shutil.which("node"):
             self.skipTest("needs Node.js")
-        script = (REPO / "site" / "manifest.js").read_text("utf-8")
-        given = re.search(r"^const EXAMPLE = (\{.*?\});$", script, re.M | re.S).group(1)
+        script = (REPO / "site-ui" / "ManifestPage.svelte").read_text("utf-8")   # (the maker's page: built into site/manifest.js)
+        given = re.search(r"^\s*const EXAMPLE = (\{.*?\});$", script, re.M | re.S).group(1)
         shown = subprocess.run(["node", "-e", f"process.stdout.write(JSON.stringify({given}))"], capture_output=True, text=True,
                                timeout=60, check=True).stdout
         self.assertEqual(json.loads(shown), json.loads((example_product().SOURCE / am.NAME).read_text("utf-8")))
