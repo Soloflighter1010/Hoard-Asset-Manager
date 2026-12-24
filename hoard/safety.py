@@ -394,17 +394,6 @@ def _public_addresses(host: str, port: int) -> list[tuple]:
     return found
 
 
-def public_http_url(url: str) -> bool:
-    """True when url is http(s) and its host currently resolves only to public addresses."""
-    u = urlparse(url)
-    if u.scheme not in ("http", "https") or not u.hostname:
-        return False
-    try:
-        _public_addresses(u.hostname, u.port or (443 if u.scheme == "https" else 80))
-        return True
-    except (OSError, UnicodeError, ValueError):
-        return False
-
 
 _open_connections: dict = {}   # lane -> its connections to the stores and their pictures (WeakSet), for Force stop
 _open_lock = threading.Lock()

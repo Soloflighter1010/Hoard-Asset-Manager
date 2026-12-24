@@ -143,15 +143,6 @@ class Settings:
         v = self.raw.get("projectBackupPath")
         return v if isinstance(v, str) and v else None
 
-    def unity_hub(self) -> str:
-        """Where Unity Hub is, if the Creator Companion knows."""
-        v = self.raw.get("pathToUnityHub")
-        return v if isinstance(v, str) else ""
-
-    def unity_editors(self) -> list[str]:
-        """Editors the Creator Companion was told about (older versions kept them here)."""
-        return _paths(self.raw.get("unityEditors"))
-
     # ---- changing it
 
     def set_projects(self, paths: list[str]) -> None:
@@ -170,10 +161,6 @@ class Settings:
         gone = [r for r in repos if isinstance(r, dict) and r.get("localPath") in local_paths]
         self.raw["userRepos"] = [r for r in repos if r not in gone]
         return gone
-
-    def set_package_folders(self, folders: list[str]) -> None:
-        """Your package folders, each once."""
-        self.raw["userPackageFolders"] = list(dict.fromkeys(folders))
 
     def set(self, key: str, value) -> None:
         """Change one setting."""
