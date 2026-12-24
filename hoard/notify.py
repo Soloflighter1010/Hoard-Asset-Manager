@@ -29,7 +29,8 @@ def found_text(counts: dict, lang: str = "en") -> str:
 
 
 # Where Windows keeps whether it shows apps' notifications at all, for this account: its Settings' Notifications (off:
-# 0), and a policy that turns them off (1). Neither there: they're on.
+# 0), and a policy that turns them off (1). Neither there: they're on. The first was checked on Windows 11 with that
+# switch turned off (0) and on (1).
 _WINDOWS_OFF = ((r"Software\Microsoft\Windows\CurrentVersion\PushNotifications", "ToastEnabled", 0),
                 (r"Software\Policies\Microsoft\Windows\CurrentVersion\PushNotifications", "NoToastApplicationNotification", 1))
 
