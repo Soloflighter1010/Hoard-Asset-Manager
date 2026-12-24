@@ -535,6 +535,8 @@ html:not([data-style="workbench"]):not([data-cards="outlined"]) :is(.slot, .lf-t
   gap: 0 12px; align-items: center; }
 [data-style="workbench"] .slot.ext .ext-price { grid-area: price; margin: 0; }
 [data-style="workbench"] .slot.ext .ext-row { grid-area: row; margin: 0; gap: 10px; }
+[data-style="workbench"] .slot.ext .ext-row:has(> .ext-free) { flex-wrap: nowrap; }   /* (a line, with room for it all) */
+[data-style="workbench"] .slot.ext .ext-row > .ext-free, [data-style="workbench"] .slot.ext .ext-row > .ext-free + .ext-what { flex: none; }
 /* (a placeholder's Replace: on a line of its own under its name, which keeps its room) */
 [data-style="workbench"] .grid .slot.ext.planned { grid-template-areas: "main price row" "ph ph ph"; }
 [data-style="workbench"] .slot.ext .ext-ph { grid-area: ph; margin: 4px 0 0 calc(var(--wb-pic) + 12px); }
@@ -631,7 +633,7 @@ html:not([data-style="workbench"]):not([data-cards="outlined"]) :is(.slot, .lf-t
 .setview .sethead > .art { border-radius: 18px; overflow: hidden; box-shadow: 0 10px 28px color-mix(in srgb, var(--cave) 40%, #000 30%); }
 .setview .sethead h2 { font-size: 32px; margin-bottom: 6px; }
 .setview .sethead .muted { margin-bottom: 4px; }
-.set-main { margin: 16px 0 12px; }
+.set-main { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 16px 0 12px; }
 .set-main .primary { min-width: 128px; }
 .set-quiet { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13px; }
 .set-quiet > * + * { margin-left: 0; }
@@ -751,7 +753,7 @@ html[data-app-view="downloads"] [data-app-view="library"] { display: none !impor
 .slot .tile-tags { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 4px; min-width: 0; }
 .slot .tile-tags span { padding: 0 7px; border-radius: 999px; background: var(--stone); color: var(--dust); font-size: 11.5px;
   line-height: 18px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.set-main .set-tagsshow { display: inline-flex; margin-left: 12px; font-size: 13.5px; }
+.set-main .set-tagsshow { display: inline-flex; margin-left: 2px; font-size: 13.5px; }
 /* a new deal on a wishlist or a set: found cheaper in the last week (issue #472), with the deals first */
 .deal-new { display: inline-block; padding: 0 7px; border-radius: 999px; background: var(--gold); color: var(--gold-ink);
   font: 800 11px/18px var(--body); letter-spacing: .02em; vertical-align: middle; }

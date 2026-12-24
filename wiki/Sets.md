@@ -299,6 +299,13 @@ already in your library show as yours.
   shows it, in gold once the product costs that or less. When a read finds it at that price or less, after it cost
   more, that's news, whichever price drops you chose to hear about ([Settings](Settings), **When the news comes**).
   Leave it empty to take it off. A target price stays in Hoard: a set you share never carries it.
+- **Get the free ones** (6.0), on a wishlist with free Booth products you don't have yet (and **Get it free** on
+  each one): Booth adds a free product to your library once you download it, so Hoard does that for you. It asks
+  first, then downloads each one's free files from its page on Booth, in its Booth sign-in, at Booth's own pace, and
+  reads your Booth library again so they're listed as yours. On a product with free and paid variations, only the
+  free files are taken. Downloading a product means you accept its creator's terms of use, on its page. A file you
+  have already is never downloaded again; one that's gone missing is. Products for adults are included only while
+  they're shown.
 - **Read it again** and **Quick refresh** (5.2), on a wishlist read from a store, read that store's lists again:
   **Read it again** all of them, and **Quick refresh** only the start of this one (its first 2 pages, or its first
   50 products, whichever is fewer), keeping what it doesn't reach, and leaving the store's other lists as they are.
