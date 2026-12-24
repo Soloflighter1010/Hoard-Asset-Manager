@@ -3433,5 +3433,17 @@
  "The copy's name": "복사본 이름",
  "The copy goes beside this project, without its Git history.": "복사본은 이 프로젝트 옆에 만들어지고, Git 기록은 들어가지 않아요.",
  "Unity {0} isn't installed here. Install it with Unity Hub before you open the project.": "이 컴퓨터에 Unity {0}이(가) 없어요. 프로젝트를 열기 전에 Unity Hub로 설치하세요.",
- "Move to Unity 6": "Unity 6로 옮기기"
+ "Move to Unity 6": "Unity 6로 옮기기",
+ "Remove from Local": "로컬에서 빼기",
+ "Move it to": "옮길 곳",
+ "Paste the link from the email": "이메일에 온 링크 붙여넣기",
+ "Link from the email": "이메일에 온 링크",
+ "locked": "잠김",
+ "Removed items stay out of your library, even after a refresh. Restore them, or delete them from Hoard for good. Their downloaded files stay on disk unless you choose <0>Delete downloaded files</0>.": "뺀 것은 새로 고쳐도 라이브러리에 나오지 않아요. 되돌리거나 Hoard에서 완전히 지울 수 있어요. <0>다운로드한 파일 삭제</0>를 고르지 않으면 다운로드한 파일은 디스크에 그대로 있어요.",
+ "Downloads of what you archived in the Library. Their files stay where they are.": "라이브러리에서 보관한 상품의 다운로드예요. 파일은 지금 있는 곳에 그대로 있어요.",
+ "Downloads of what you removed from the Library. The files stay on disk until you delete them: open one and choose <0>Delete downloaded files</0>.": "라이브러리에서 뺀 상품의 다운로드예요. 파일은 지울 때까지 디스크에 남아 있어요. 지우려면 상품을 열고 <0>다운로드한 파일 삭제</0>를 고르세요.",
+ "Downloads of your hidden items, shown while the hidden library is unlocked. Change your PIN in the Library.": "숨긴 상품의 다운로드예요. 숨긴 라이브러리의 잠금이 풀려 있는 동안에만 보여요. PIN은 라이브러리에서 바꿀 수 있어요.",
+ "Optional. For example: I clicked Sync, Booth opened normally, then the job stopped with an error.": "안 적어도 돼요. 예: 동기화를 눌렀더니 Booth는 정상으로 열렸는데, 그다음 오류가 나면서 멈췄어요.",
+ "Your 6 recovery words, in order": "복구 단어 6개를 순서대로",
+ "Your 6 recovery words": "복구 단어 6개"
 }

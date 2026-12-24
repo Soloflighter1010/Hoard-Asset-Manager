@@ -75,6 +75,20 @@ class Catalogs(IsolatedTestCase):
             self.assertEqual(missing, [], f"{lang}: {missing_message(missing, catalog(lang), keys)}")
 
 
+    @needs("acorn")
+    def test_what_the_parts_have_in_their_markup_is_translated(self):
+        """Whatever the sample library shows: Downloads' Removed was in English, and "Remove from Local" was put
+        together from "{0} from {1}", with a count's word after it."""
+        from scripts.translation_keys import written
+        words = written()
+        self.assertGreater(len(words), 150)
+        for lang in ("ja", "ko"):
+            has = catalog(lang)
+            self.assertEqual([w for w in words if w["key"] not in has and w["key"] not in self.EXAMPLES], [], lang)
+
+    EXAMPLES = {"zip", "https://booth.pm/...", "myshop.store"}   # (shown in a box to fill in, and a kind of file)
+
+
 class ChoosingTheLanguage(IsolatedTestCase):
     def test_from_the_browser(self):
         self.assertEqual(i18n.from_header("ja-JP,ja;q=0.9,en;q=0.8"), "ja")
@@ -129,7 +143,8 @@ class Drawn(IsolatedTestCase):
     NAMES = {"Booth", "Gumroad", "Jinxxy", "Payhip", "itch.io", "Hoard", "GitHub", "Microsoft Edge", "Google Chrome",
              "PIN", "OK", ".unitypackage", "rusk.unitypackage", "D:\\Packages\\My Textures",
              # Apprise's services, and the example address in Discord's field (the setup assistant's notifications)
-             "Discord", "Telegram", "ntfy", "Pushover", "Slack", "Matrix", "Gotify", "https://discord.com/api/webhooks/..."}
+             "Discord", "Telegram", "ntfy", "Pushover", "Slack", "Matrix", "Gotify", "https://discord.com/api/webhooks/...",
+             "myshop.store", "myshop.store payhip.com/AnotherShop", "discord://..."}   # (boxes' examples)
     SAMPLE = re.compile(r"^(Rusk|Mochi|Anko|Yuzu|Kinako)\(|^/|^[A-Z]:\\")
 
     def test_nothing_left_in_english(self):
@@ -167,6 +182,8 @@ class Patterns(IsolatedTestCase):
             self.assertEqual(look("Sync: Booth, Gumroad"), "同期:Booth, Gumroad")
             self.assertEqual(look("12.3 MB of 40.0 MB"), "12.3 MB / 40.0 MB")
             self.assertEqual(look("Checked 3 minutes ago:"), "3分前に確認:")
+            self.assertEqual(look("1,200 from Booth"), "Boothから1,200件")
+            self.assertIsNone(look("Sent from somewhere"), "only a number is counted")
             self.assertEqual(page.evaluate("tr('{0} of {1}', 'a b c', 'd')"), "a b c / d")   # the script's own words
             browser.close()
 

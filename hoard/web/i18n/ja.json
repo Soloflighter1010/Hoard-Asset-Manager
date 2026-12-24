@@ -3433,5 +3433,17 @@
  "The copy's name": "コピーの名前",
  "The copy goes beside this project, without its Git history.": "コピーはこのプロジェクトと同じ場所に作られます。Gitの履歴は含まれません。",
  "Unity {0} isn't installed here. Install it with Unity Hub before you open the project.": "このコンピューターにはUnity {0}がありません。プロジェクトを開く前に、Unity Hubでインストールしてください。",
- "Move to Unity 6": "Unity 6に移行"
+ "Move to Unity 6": "Unity 6に移行",
+ "Remove from Local": "ローカルから取り除く",
+ "Move it to": "移動先",
+ "Paste the link from the email": "メールのリンクを貼り付け",
+ "Link from the email": "メールのリンク",
+ "locked": "ロック中",
+ "Removed items stay out of your library, even after a refresh. Restore them, or delete them from Hoard for good. Their downloaded files stay on disk unless you choose <0>Delete downloaded files</0>.": "外したものは、更新してもライブラリに戻りません。元に戻すことも、Hoardから完全に削除することもできます。<0>ダウンロードしたファイルを削除</0>を選ばないかぎり、ダウンロードしたファイルはディスクに残ります。",
+ "Downloads of what you archived in the Library. Their files stay where they are.": "ライブラリでアーカイブした商品のダウンロードです。ファイルは今の場所にそのままあります。",
+ "Downloads of what you removed from the Library. The files stay on disk until you delete them: open one and choose <0>Delete downloaded files</0>.": "ライブラリから外した商品のダウンロードです。ファイルは削除するまでディスクに残ります。削除するには、商品を開いて<0>ダウンロードしたファイルを削除</0>を選んでください。",
+ "Downloads of your hidden items, shown while the hidden library is unlocked. Change your PIN in the Library.": "非表示の商品のダウンロードです。非表示ライブラリのロックを解除している間だけ表示されます。PINはライブラリで変更できます。",
+ "Optional. For example: I clicked Sync, Booth opened normally, then the job stopped with an error.": "書かなくてもかまいません。例:「同期」を選ぶとBoothはふつうに開きましたが、そのあとエラーで止まりました。",
+ "Your 6 recovery words, in order": "6つの復元ワードを順番どおりに",
+ "Your 6 recovery words": "6つの復元ワード"
 }

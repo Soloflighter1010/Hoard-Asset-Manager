@@ -45,8 +45,53 @@ export function collect(source, filename = '<script>') {
   return calls;
 }
 
+// The words a Svelte part has in its markup, as the page's translator looks them up (hoard/web/shared.js, I18N): an
+// element's own words, a sentence with its inline elements as <0>...</0>, and its titles, labels and placeholders.
+// Words beside something that changes ({...}) aren't here: how those read is only known in the browser.
+const KEPT = new Set(['script', 'style', 'pre', 'code', 'svg', 'canvas']);
+const INLINE = new Set('strong b em i code kbd a span small br abbr mark sup sub u s q time button'.split(' '));
+const LABELS = ['title', 'placeholder', 'aria-label', 'alt'];
+export function written(source, filename) {
+  const found = [], unsure = new Set(), tidy = s => s.replace(/\s+/gu, ' ').trim();
+  // An attribute's value, when it's written out (not worked out as the page is drawn).
+  const value = a => a?.value && a.value !== true && [a.value].flat().every(v => v.type === 'Text') ? [a.value].flat().map(v => v.data).join('') : null;
+  // Note some words, and the line they're on.
+  const add = (words, node) => {
+    const key = tidy(words);
+    if (/[A-Za-z]{2}/.test(key)) found.push({ key, file: filename, line: source.slice(0, node.start).split('\n').length });
+  };
+  walkMarkup(parseSvelte(source, { modern: true }).fragment);
+  return found;
+  // Go through the markup, leaving out what's never translated (translate="no", code, a drawing).
+  function walkMarkup(node) {
+    if (!node || typeof node !== 'object') return;
+    if (Array.isArray(node)) { node.forEach(walkMarkup); return; }
+    if (node.type === 'RegularElement') {
+      const named = name => (node.attributes || []).find(a => a.type === 'Attribute' && a.name === name);
+      if (KEPT.has(node.name) || value(named('translate')) === 'no') return;
+      for (const label of LABELS) { const words = value(named(label)); if (words) add(words, node); }
+      const kids = node.fragment.nodes.filter(k => k.type !== 'Comment'), says = k => k.type === 'Text' && k.data.trim();
+      const plain = k => k.type === 'RegularElement' && k.fragment.nodes.every(x => x.type === 'Text');
+      if (unsure.has(node)) return;
+      if (node.name !== 'textarea' && kids.some(says) && kids.every(k => k.type === 'Text' || plain(k))) {
+        const inside = kids.filter(k => k.type !== 'Text'), worded = inside.some(k => k.fragment.nodes.some(x => /[A-Za-z]/.test(x.data)));
+        if (inside.length && inside.every(k => INLINE.has(k.name)) && (worded || kids.filter(says).length > 1)) {   // (one sentence)
+          let i = 0;
+          add(kids.map(k => k.type === 'Text' ? k.data : k.name === 'br' ? `<${i++}/>`
+            : `<${i}>${k.fragment.nodes.map(x => x.data).join('')}</${i++}>`).join(''), node);
+          return;
+        }
+        kids.filter(says).forEach(k => add(k.data, node));
+      } else if (kids.some(k => k.type === 'ExpressionTag' || says(k))) {   // (perhaps a sentence, with what changes in it)
+        kids.filter(k => plain(k) && INLINE.has(k.name)).forEach(k => unsure.add(k));
+      }
+    }
+    for (const [name, part] of Object.entries(node)) if (!['attributes', 'expression', 'parent', 'loc'].includes(name) && part && typeof part === 'object') walkMarkup(part);
+  }
+}
+
 // The Python caller extracts executable inline scripts with HTMLParser, not regex.
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const inputs = JSON.parse(readFileSync(0, 'utf8'));
-  process.stdout.write(JSON.stringify(inputs.flatMap(({ source, file }) => collect(source, file))));
+  process.stdout.write(JSON.stringify(inputs.flatMap(({ source, file, words }) => (words ? written : collect)(source, file))));
 }

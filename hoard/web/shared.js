@@ -26,7 +26,9 @@ const I18N = (() => {
     }).join("") + "$", "s");
     // the longest fixed part, to skip a pattern quickly when the text doesn't have it
     const fixed = parts.filter(x => !/^\{\d+\}$/.test(x)).sort((a, b) => b.length - a.length)[0] || "";
-    patterns.push({ rx, order, value, fixed });
+    // what's counted ("{0}件", "{0}개") is a number: "Link from the email" isn't "{0} from {1}", so many of a store's
+    const counted = new Set([...value.matchAll(/\{(\d+)\}\s?[件個つ枚回人本개건번장명]/g)].map(m => +m[1]));
+    patterns.push({ rx, order, value, fixed, counted });
   }
   patterns.sort((a, b) => b.fixed.length - a.fixed.length);   // the most specific first
   const on = exact.size + patterns.length > 0;
@@ -51,7 +53,7 @@ const I18N = (() => {
       // a word that changes may be a message of its own ("Failed: {0}"): translated too, two levels down at most
       p.order.forEach((n, i) => {
         const part = m[i + 1], to = depth < 2 ? lookup(part, depth + 1) : null;
-        if (to === null && SENTENCE.test(part)) fits = false;
+        if (to === null && SENTENCE.test(part) || p.counted.has(n) && !/^[\d.,\s]+$/.test(part)) fits = false;
         values[n] = to ?? part;
       });
       if (!fits) continue;
@@ -136,9 +138,9 @@ const I18N = (() => {
   // Translate an element and everything in it, a sentence at a time where it's one.
   function walk(el) {
     if (el.nodeType === 3) { if (!kept(el.parentElement || document.body)) translateText(el); return; }
-    if (el.nodeType !== 1 || SKIP.has(el.tagName) || el.getAttribute("translate") === "no") return;
-    translateAttrs(el);
-    if (el.tagName === "INPUT") return;
+    if (el.nodeType !== 1 || SKIP.has(el.tagName) && el.tagName !== "TEXTAREA" || el.getAttribute("translate") === "no") return;
+    translateAttrs(el);   // (a box to write in, too: its label and its example, never what's in it)
+    if (el.tagName === "INPUT" || el.tagName === "TEXTAREA") return;
     if (sentence(el)) {
       const key = sentenceKey(el), to = lookup(key);
       if (to !== null && !missing) { applySentence(el, to); for (const k of el.children) translateAttrs(k); return; }
