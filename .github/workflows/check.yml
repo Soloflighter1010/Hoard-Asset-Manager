@@ -105,7 +105,15 @@ jobs:
       - name: Summarize every shard
         env:
           SHARDS_RESULT: ${{ needs.check.result }}
-        run: python scripts/test_summary.py test-results --expected 12
+        run: python scripts/test_summary.py test-results --expected 12 --timings test-timings.json
+      - name: Keep every module's and class's time (for tests/timings.json)
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: test-timings
+          path: test-timings.json
+          retention-days: 30
+          if-no-files-found: ignore
 
   # Hoard for each system, built as release.yml builds it (without signing anything): the server compiled by Nuitka and
   # checked with its self-test, the window built by Tauri with the server in its resources, and its installer. Linux's
