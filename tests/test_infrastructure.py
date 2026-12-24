@@ -171,7 +171,7 @@ class Shards(IsolatedTestCase):
         result.startTest(case)
         result.stopTest(case)
         self.assertEqual(list(test_suite.TimedResult.timings), ["unittest.case"])   # (a test class's: module.Class)
-        self.assertGreaterEqual(test_suite.TimedResult.timings["unittest.case"], 0.05,
+        self.assertGreaterEqual(test_suite.TimedResult.timings["unittest.case"], 0.04,   # (Windows sleeps a hair short)
                                 "the time before its first test (its class's fixtures) counted")
         self.assertEqual(test_suite.TimedResult.unit(self), "tests.test_infrastructure.Shards")
         merged = test_summary.merge([{"timings": {"tests.a.X": 1.0, "tests.b": 2.0}}, {"timings": {"tests.a.X": 3.0}}])
