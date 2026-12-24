@@ -1,17 +1,21 @@
 # Privacy Policy
 
-Last updated: 16 December 2026 (version 1.9.0)
+Last updated: 23 December 2026 (version 1.10.0)
 
-**The short version:** Hoard runs entirely on your own computer, and sends nothing to me or to anyone else. There
-are no accounts, no analytics, no tracking and no ads. The one exception is a short link for a set, if you choose to
-make one: then a copy of that set, locked so that only someone with the link can read it, is kept on Hoard's share
-server for 14 days, or until you delete it.
+**The short version:** Hoard runs entirely on your own computer, and sends nothing to me or to anyone else unless
+you choose to. There are no accounts, no tracking and no ads, and no analytics unless you turn on **Share anonymous
+counts**: then, once a day, Hoard sends three numbers (its version, the month it was installed, and how many assets
+it looks after, rounded to the nearest 10) with no ID, and only their totals are kept, for the website's **Hoard in
+numbers** page (see [Anonymous counts](#anonymous-counts)). The other exception is a short link for a set, if you
+choose to make one: then a copy of that set, locked so that only someone with the link can read it, is kept on
+Hoard's share server for 14 days, or until you delete it.
 
 ## Who this is from
 
-Hoard is an open-source project maintained by Soloflighter1010 ("I" below). The only server I run for Hoard
-is its share server, for short links (see below), and it can't read what it keeps. I never receive any of your
-information.
+Hoard is an open-source project maintained by Soloflighter1010 ("I" below). The servers I run for Hoard are its
+share server, for short links (see below), which can't read what it keeps, and its counter, which keeps only daily
+totals of the anonymous counts that Hoards with **Share anonymous counts** turned on send. I never receive any of
+your information.
 
 ## What Hoard keeps on your computer
 
@@ -113,6 +117,8 @@ computer, and contacts nobody. It keeps a list of what you imported through it i
   asks `api.frankfurter.dev` for the day's reference exchange rates, at most once an hour, and keeps them in memory
   only. Nothing else is sent: no product, price, wishlist or account. Frankfurter sees your IP address, as with any
   website.
+- **Hoard's counter, only if you turn on Share anonymous counts** (in **Settings**, under **Anonymous counts**: it's
+  off unless you do): see [Anonymous counts](#anonymous-counts).
 - **GitHub,** where Hoard is published: when you open a link in Hoard's footer or in the documentation, and
   when Hoard checks for a newer version. It checks when you choose **Check now** in **Settings**, and each time
   it starts and once a day while it's open, unless you turn off **Check for updates automatically** (on unless you
@@ -121,8 +127,45 @@ computer, and contacts nobody. It keeps a list of what you imported through it i
   downloads the new installer from GitHub.
 
 That's all. The pages' typefaces come with Hoard, so showing a page never contacts anyone. Hoard
-has no telemetry or automatic crash reporting: errors and crash details stay on your computer until you choose to share a sanitized report, and it works offline except for refreshing, signing in, downloading,
+has no telemetry beyond the anonymous counts you can turn on, and no automatic crash reporting: errors and crash details stay on your computer until you choose to share a sanitized report, and it works offline except for refreshing, signing in, downloading,
 checking for updates, short links, Projects' packages, Git's remotes and converting a wishlist's prices.
+
+## Anonymous counts
+
+**Share anonymous counts**, in **Settings** under **Anonymous counts**, is off unless you turn it on. Hoard asks
+you once, in a small window the first time it opens after the update that brings it (or after the tour, on a new
+install): **Share counts** turns it on, and **Don't share** or closing the window leaves it off. It never asks again,
+it never turns it on for you, and a backup doesn't carry it to another computer. With it on, once a day at most, Hoard's own
+builds (not a copy run from source) send this, and nothing else, to Hoard's counter at `hoard-stats.furryup.link`:
+
+    {"v": "6.0.0-beta.4", "since": "2026-11", "assets": 120}
+
+- `v`: the version of Hoard.
+- `since`: the month Hoard was first set up on your computer (worked out from when its folder was made, and kept in
+  `usage.json` in Hoard's app-data folder, with the last day it sent this).
+- `assets`: how many products Hoard looks after (your stores' and Local's, not hidden or removed ones), rounded to
+  the nearest 10.
+
+**Show what's sent**, beside the setting, shows exactly what Hoard would send now, and where to.
+
+There's no ID, name, account, store, product, setting, folder or computer name in it, so one day's can't be matched
+to another's, or to you. The counter never keeps what's sent: it adds one to that day's count of Hoards, adds the
+assets to that day's total, and adds one to that version's, that month's and that library size's tallies, each on
+its own, so what it keeps can't say which version went with which month or size. When the version is one GitHub
+shows as released, it does the same again in that day's verified totals (for the website's **Verified Hoards only**),
+which is how it tells real versions from test copies and made-up ones. It never keeps your IP address.
+So that no one can send too many, Cloudflare's rate limiting counts how many each IP address sends a minute and turns
+away more than 5; the counter itself never stores the address. It keeps nothing in logs, and deletes each day's
+totals after 400 days.
+
+The website's **Hoard in numbers** page (`hoard.furryup.link/stats.html`) shows those totals, updated every 12
+hours. A version or month that fewer than 3 Hoards had on a day is shown as "Other" there, and a library size with
+fewer than 3 as none, so no one stands out. Alongside them it shows GitHub's own count of how often each release has
+been downloaded, which involves nothing from you. The counter runs on Cloudflare, which sees the IP address that a
+count comes from, as with any website, under [Cloudflare's privacy policy](https://www.cloudflare.com/privacypolicy/).
+The counter's code is in [`stats/`](stats/).
+
+Turning it off stops it at once: nothing more is sent, and what was sent before is only part of the totals.
 
 ## The set viewer's age question
 

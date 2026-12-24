@@ -35,6 +35,7 @@ DEFAULT_CONFIG = {
     "store_tags": True,            # read the tags creators give products on their pages (Booth, Jinxxy, itch.io: #206)
     "check_for_updates": True,     # ask GitHub, each time Hoard starts (and once a day while it's open), for a newer version
     "beta_updates": False,         # count betas (GitHub pre-releases) as updates too: for testers
+    "share_counts": False,         # anonymous counts for the website's Hoard in numbers (hoard/usage.py): off unless you turn it on
     "notify_found": True,       # a notification from your system when the routine check finds something to download
     "apprise_events": [],       # what's sent through Apprise (issue #230); its addresses are kept as API keys are
     "notify_counts_only": False,   # notifications say how many alone: no names, prices, links or pictures (issue #457)

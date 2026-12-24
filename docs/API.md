@@ -126,6 +126,7 @@ are JSON objects with an `error` string. See the handler for action-specific fie
 | GET | `/api/update` | key | no | — | object |
 | POST | `/api/update/check` | key | yes | — | object |
 | POST | `/api/update/install` | key | yes | — | object |
+| GET | `/api/usage` | key | no | — | object |
 | POST | `/api/verify` | key | yes | — | object |
 | GET | `/api/vpm` | key | no | — | object |
 | GET | `/api/vpm/about` | key | no | — | object |

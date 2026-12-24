@@ -120,6 +120,16 @@ def get_api_update(self, path, body, query):
     return self._json(srv.updates.view(srv.can_update()))
 
 
+def get_api_usage(self, path, body, query):
+    """GET /api/usage. Settings' Show what's sent: the anonymous counts' ping as it would go now (hoard/usage.py)."""
+    srv = self.server
+    try:
+        assets = app.usage.assets_of(srv)
+    except Exception:  # noqa: BLE001 - a library that can't be read is shown as none, as it would be sent
+        assets = 0
+    return self._json(app.usage.preview(srv.cfg, assets))
+
+
 def get_api_changelog(self, path, body, query):
     """GET /api/changelog. What's new, in the app: betas too when asked for (?betas=1)"""
     srv = self.server
@@ -621,6 +631,7 @@ ROUTES = [
     Route('GET', '/api/credits/license', get_api_credits_license, changes=False, auth='key', image_key=False, max_body=1048576, request=(), response='object'),
     Route('GET', '/api/settings', get_api_settings, changes=False, auth='key', image_key=False, max_body=1048576, request=(), response='object'),
     Route('GET', '/api/folders', get_api_folders, changes=False, auth='key', image_key=False, max_body=1048576, request=(), response='object'),
+    Route('GET', '/api/usage', get_api_usage, changes=False, auth='key', image_key=False, max_body=1048576, request=(), response='object'),
     Route('GET', '/api/update', get_api_update, changes=False, auth='key', image_key=False, max_body=1048576, request=(), response='object'),
     Route('GET', '/api/changelog', get_api_changelog, changes=False, auth='key', image_key=False, max_body=1048576, request=(), response='object'),
     Route('GET', '/api/setup', get_api_setup, changes=False, auth='key', image_key=False, max_body=1048576, request=(), response='object'),
