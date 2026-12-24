@@ -10,7 +10,12 @@ export const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "
 export const TOP_VERSIONS = 7, TOP_RELEASES = 8;   // (bars shown: every other version is one Other bar)
 const number = new Intl.NumberFormat("en"), compact = new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 });
 const percent = new Intl.NumberFormat("en", { style: "percent", maximumFractionDigits: 0 });
-export const num = v => number.format(v), short = v => compact.format(v), pct = v => percent.format(v);
+// A number as the page writes it: 99,680.
+export const num = v => number.format(v);
+// ...in short, for a chart's axis: 100K.
+export const short = v => compact.format(v);
+// ...and a share of a whole: 36%.
+export const pct = v => percent.format(v);
 // A count as a whole number, 0 for anything else.
 export const count = v => Number.isFinite(v) && v >= 0 ? Math.round(v) : 0;
 // A day (2026-12-23) as people read it: Dec 23, 2026.
