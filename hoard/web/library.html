@@ -1196,6 +1196,11 @@ body.no-glow .projects.win { background: var(--cave); }
 .slot.ext.wanted .art img { opacity: .82; }
 .ext-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: -3px; font-size: 12.5px; }
 .ext-what { color: var(--dust); }
+/* Get it free (a free Booth product on a wishlist): a line of its own above the rest, which a tile is too narrow for
+   beside it; what's left shrinks as it does on any other product's tile, never over the next tile */
+.ext-row:has(> .ext-free) { flex-wrap: wrap; }
+.ext-row > .ext-free { flex: 1 0 100%; margin: 0; }
+.ext-row > .ext-free + .ext-what { flex: 1 1 0; min-width: 0; }
 .slot.ext.wanted .ext-what { color: var(--warn); }
 /* a wishlist product's price, and what it was when it changed (struck through); cheaper than before stands out */
 /* a wishlist product's price, as a badge; a drop in gold, a rise in the warning colour, the old price struck out (#213) */
@@ -1229,7 +1234,7 @@ body.no-glow .projects.win { background: var(--cave); }
 .ext-target:hover, .ext-target:focus-visible { color: var(--bone); background: var(--stone); }
 /* a wishlist's tools, in one slim row (ui/SetHead.svelte): Find more to add (#187: your words, where to search them,
    and Search, in your browser), then its prices (the bar); how to add what you find folded away under them */
-.set-tools { margin: 4px 0 18px; }
+.set-tools { margin: 16px 0 18px; }
 .set-tools-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 22px; }
 .wish-find { display: flex; align-items: center; gap: 6px; flex: 1 1 360px; min-width: 0; max-width: 560px; }
 .wish-find-box { position: relative; flex: 1 1 auto; min-width: 0; display: flex; align-items: center; }
