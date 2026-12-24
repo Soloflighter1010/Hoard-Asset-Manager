@@ -92,6 +92,9 @@ the release stays a draft until every file is attached.
   yourself is left for you to delete, under **Code › Tags**, or release the next version.) To re-run only the
   failed jobs instead, tick **If a build fails, keep its draft and tag** when you start the run. The workflow
   also checks the Flatpak's metainfo before building anything, so a broken one stops it at once.
+- **GitHub had no machine for a build?** It shows as cancelled ("The job was not acquired by Runner"), Macs' most
+  often. Nothing is published, and the draft and its tag stay: **Re-run failed jobs** builds only what's missing,
+  then scans and publishes the release.
 - **VirusTotal flagged a file?** The release stays a draft, and its notes list each file's result with a link to
   VirusTotal's report. A new program, or one Apple hasn't signed, is sometimes flagged by one or two engines by
   mistake. Open the report: if it's a false positive (a generic or heuristic name, from an engine or two), run the
