@@ -1484,7 +1484,7 @@ async function hiddenLocked() {
   const open = openKey && byKey.get(openKey);
   if (open && open.mark === "hidden") forgetDetail();
   if (state.view === "hidden") state.view = "library";
-  hideHidden(); await load(); toast("Hidden products locked again, since they hadn't been used for a while.");
+  hideHidden(); toast("Hidden products locked again, since they hadn't been used for a while."); await load();
 }
 // The views, and the PIN, lock and phrase buttons.
 function wirePrivacy() {

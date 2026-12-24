@@ -508,7 +508,7 @@ async function hiddenLocked() {
   const open = openId != null && byId.get(openId);
   if (open && open.mark === "hidden") closeDetail();
   if (state.view === "hidden") { state.view = "downloads"; sel.ids.clear(); }
-  hideHidden(); await load(); toast("Hidden products locked again, since they hadn't been used for a while.");
+  hideHidden(); toast("Hidden products locked again, since they hadn't been used for a while."); await load();
 }
 
 /* unlocking hidden items: setting, changing or resetting the PIN is the Library's */
