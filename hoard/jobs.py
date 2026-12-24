@@ -744,8 +744,11 @@ class Jobs:
                 with self.gate:
                     if not self._clashes(self._queue[0]):
                         spec = self._queue.pop(0)
-                        self._publish_queue()
-                        self._launch(spec)
+                        self._keep_queue()   # (written down without it before it starts, so it's never started twice)
+                        try:
+                            self._launch(spec)
+                        finally:   # (shown as waiting until it's running: a page never finds it in neither, and gives it up)
+                            self._show_queue()
                         return
                 self.busy.release()   # (it starts when the peer's task that uses the same is done)
                 backed_off = True
@@ -769,9 +772,17 @@ class Jobs:
             return n
 
     def _publish_queue(self) -> None:
+        """What's waiting has changed: shown to the pages, and written down for the next time Hoard opens."""
+        self._show_queue()
+        self._keep_queue()
+
+    def _show_queue(self) -> None:
         """What's waiting, as the pages show it."""
         self.state["queue"] = [{"id": q["id"], "task": q["task"], "label": q["label"], "queued": q["queued"], "lane": self.lane}
                                for q in self._queue]
+
+    def _keep_queue(self) -> None:
+        """What's waiting, written down for the next time Hoard opens."""
         if self.scheduler.persistent:
             path = data_dir() / "job-queue.json"
             with storage.metadata_lock:
@@ -921,7 +932,6 @@ class Jobs:
         job = self._current
         if job is None:
             return
-        self._current = None
         st = self.state
         message = str(st.get("message") or "")
         if self._forced:   # Force stop: whatever it was doing when it ended (a closed browser, say) isn't a failure
@@ -939,6 +949,7 @@ class Jobs:
         self.history.append({**job, "ended": now_iso(), "outcome": outcome, "message": message[:600],
                              "report": report, "log": [str(x)[:500] for x in trail][-MAX_TRAIL:]})
         del self.history[:-MAX_HISTORY]
+        self._current = None   # (once it's in the history: a page that looks meanwhile finds it in one or the other)
         try:
             write_file_safely(self._history_file(), json.dumps({"history": self.history}, ensure_ascii=False))
         except OSError as e:
@@ -1025,14 +1036,16 @@ class Jobs:
         return self.state["pace"]
 
     def tasks(self) -> dict:
-        """The Tasks tab: what's running (with its progress so far), what's waiting, and what finished, newest
-        first."""
-        current = None
-        if self.state.get("running") and self._current:
-            current = {**self._current, "message": self.state.get("message") or "", "transfer": self.state.get("transfer"),
+        """The Tasks tab: what's running (with its progress so far), what's waiting, and what finished, newest first.
+        Read in the order a task goes through them, so one that moves on meanwhile is never in none of them."""
+        queue, current = list(self.state["queue"]), None
+        job = self._current
+        if self.state.get("running") and job:
+            queue = [q for q in queue if q["id"] != (self._spec or {}).get("id")]   # (it started as this was read)
+            current = {**job, "message": self.state.get("message") or "", "transfer": self.state.get("transfer"),
                        "pace": self.pace(),
                        "log": (self._trail + [x for x in (self.state.get("log") or []) if x not in self._trail])[-MAX_TRAIL:]}
-        return {"current": current, "queue": list(self.state["queue"]), "history": list(reversed(self.history))}
+        return {"current": current, "queue": queue, "history": list(reversed(self.history))}
 
     def clear_history(self) -> None:
         """Forget the finished tasks (Clear in Tasks)."""
