@@ -1060,7 +1060,9 @@ function openSelMenu(groups, from, at) {
                                                         hint: it.hint ? tr(it.hint) : "", main: it.main || "", minor: !!it.minor,
                                                         sub: it.sub ? tr(it.sub) : "", name: it.name || "" }; }) })), tr);
   document.body.appendChild(el);
-  selMenu = { el, from, since: performance.now(), free: items.every(it => it.free) };   // (free: about no selection)
+  const opened = selMenu = { el, from, since: Infinity, free: items.every(it => it.free) };   // (free: about no selection)
+  // since: when it was first drawn, however busy the computer is (a scroll from before it opened is told of by then)
+  requestAnimationFrame(() => requestAnimationFrame(() => { opened.since = performance.now(); }));
   const r = from ? from.getBoundingClientRect() : { left: at.x, right: at.x, top: at.y, bottom: at.y };
   const z = pageZoom(), w = el.offsetWidth * z, h = el.offsetHeight * z, vw = window.innerWidth, vh = window.innerHeight;
   const below = from ? r.top - h - 6 >= 8 ? r.top - h - 6 : r.bottom + 6 : (r.bottom + h + 8 > vh ? r.top - h : r.bottom);   // the bar is low: open above it
