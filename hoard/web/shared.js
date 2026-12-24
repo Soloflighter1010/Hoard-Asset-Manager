@@ -3781,7 +3781,7 @@ async function loadProjects(view) {
     PJ.hiddenLeftOut = !!reported.hidden_left_out;
     if (PJ.view === "report") PJ.report = PJ.reports.find(x => x.id === (PJ.report || {}).id) || null;
     if (PJ.view === "report" && !PJ.report) PJ.view = "list";
-    if (PJ.view === "project" && PJ.project) return openProject(PJ.project.path);
+    if (PJ.view === "project" && PJ.project) return openProject(PJ.project.path, true);
     if (PJ.view === "new" && !PJ.form) PJ.view = "list";
     if (PJ.view === "backups") await pjLoadBackups();
     drawProjects();
@@ -4035,10 +4035,14 @@ function pjFilter() {
   const words = norm(PJ.find).split(/\s+/).filter(Boolean);
   for (const li of document.querySelectorAll(".pj-row[data-hay], .pj-tile[data-hay]")) li.hidden = !words.every(w => li.dataset.hay.includes(w));
 }
-// Read one project and show it.
-async function openProject(path) {
+let pjAsked = 0;   // (how many projects were asked for: only the last one shows)
+// Read one project and show it. again: the one that's open, as a task that may have changed it ends. Left meanwhile (Back,
+// or another project), it isn't shown.
+async function openProject(path, again = false) {
+  const asked = again ? pjAsked : ++pjAsked;
   const r = await api(`/api/vpm/project${pjQ(path)}`, { cache: "no-store" });
   const data = await r.json();
+  if (asked !== pjAsked || again && !(PJ.view === "project" && PJ.project && PJ.project.path === path)) return;
   if (!r.ok) { toast(data.error || tr("That project couldn't be read.")); PJ.view = "list"; drawProjects(); return; }
   PJ.project = data; PJ.view = "project";
   drawProjects();

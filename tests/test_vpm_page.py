@@ -912,6 +912,30 @@ class ProjectsPanel(IsolatedTestCase):
         unitys.select_option("2022.3.22f1")
         page.locator(".pj-u6").wait_for(state="detached")
 
+    def test_back_while_a_project_is_read_again(self):
+        """As a task ends, the project that's open is read again. Back, chosen meanwhile, was undone as the answer came: you
+        were in the project again (test_move_a_project_to_unity_6, on a busy Windows runner)."""
+        page = self.page
+        pj_details(page, "Rusk Avatar").locator(".actions [data-pj=manage]").click()
+        page.locator(".pj-pk").wait_for()
+        page.evaluate("""() => { const real = window.fetch; window.reads = 0;
+            window.fetch = async (...a) => { const r = await real(...a);
+                if (String(a[0]).includes('/api/vpm/project?')) { await new Promise(ok => setTimeout(ok, 500)); reads++; }
+                return r; };
+            loadProjects(); }""")
+        page.wait_for_timeout(150)   # (its list is read, and the project itself is being)
+        page.click("[data-pj=back]")
+        page.wait_for_function("() => reads === 1")
+        page.wait_for_timeout(100)
+        self.assertEqual(page.evaluate("() => PJ.view"), "list")
+        self.assertTrue(page.locator("#projectsBody [data-pj=new]").is_visible())
+        # opened from the list since: the one asked for last, whatever comes first
+        page.evaluate("() => { const p = PJ.data.projects.find(x => x.name === 'Rusk Avatar').path; openProject('/nowhere'); openProject(p); }")
+        page.locator(".pj-pk").wait_for()
+        page.wait_for_function("() => reads === 3")
+        page.wait_for_timeout(100)
+        self.assertEqual(page.evaluate("() => [PJ.view, PJ.project.name]"), ["project", "Rusk Avatar"])
+
     def test_a_reported_project_and_a_new_one(self):
         page = self.page
         page.locator(".pj-row", has_text="Mochi World").locator("[data-pj=report]").click()
