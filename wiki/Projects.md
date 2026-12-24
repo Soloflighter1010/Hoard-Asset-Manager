@@ -197,7 +197,8 @@ says first what it would do: the SDK's version now and the one it gets, and whic
 for another version of the SDK (they may need an update from whoever makes them). Then you choose:
 
 - **A copy** (what we suggest): a copy of the project beside it, with a name of your choosing, is moved. The project
-  itself stays as it is. The copy leaves out what Unity makes again by itself, and the project's Git history.
+  itself stays as it is. The copy leaves out what Unity makes again by itself, the project's Git history, and links to
+  folders elsewhere on your computer (Hoard names those, so you can put them back).
 - **This project itself**: it's backed up into your backups folder first. If a file can't be backed up (something has
   it open, say), nothing is changed.
 

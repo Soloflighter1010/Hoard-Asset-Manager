@@ -370,10 +370,18 @@ class Unity6(Temp):
         for name in ("Assets/a.txt", "Library/cache.bin", "Temp/x", ".git/HEAD", "Packages/own/package.json"):
             (p / name).parent.mkdir(parents=True, exist_ok=True)
             (p / name).write_text(name)
+        shared = self.tmp / "Shared"
+        shared.mkdir()
+        try:
+            (p / "Assets" / "Shared").symlink_to(shared, target_is_directory=True)
+            self.assertEqual(unity6.links(p), ["Assets/Shared"], "said, as the copy leaves it out")
+        except OSError:   # (Windows without the right to make links)
+            self.assertEqual(unity6.links(p), [])
         dest = self.tmp / "Rusk Unity 6"
         self.assertGreaterEqual(unity6.copy(p, dest), 2)
         self.assertEqual(sorted(x.name for x in dest.iterdir() if x.name in ("Assets", "Library", "Temp", ".git", "Packages")), ["Assets", "Packages"])
         self.assertEqual((dest / "Assets" / "a.txt").read_text(), "Assets/a.txt")
+        self.assertFalse((dest / "Assets" / "Shared").exists())
         with self.assertRaises(FileExistsError):
             unity6.copy(p, dest)
         self.assertTrue((dest / "Assets" / "a.txt").is_file(), "a folder that's there is never touched")

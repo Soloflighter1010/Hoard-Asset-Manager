@@ -125,10 +125,23 @@ def tidy(folder: Path) -> list[str]:
     return _set_upm(folder, {n: None for n in GONE})
 
 
+def links(project: Path) -> list[str]:
+    """What in a project is a link to somewhere else (its path in the project): a copy leaves those out."""
+    from .backup import SKIPPED_TOP
+    out = []
+    for root, dirs, names in os.walk(project):
+        if os.path.samefile(root, project):
+            dirs[:] = [d for d in dirs if d.lower() not in SKIPPED_TOP and not d.lower().startswith("library")]
+        found = [n for n in (*dirs, *names) if os.path.islink(os.path.join(root, n))]
+        out += [os.path.relpath(os.path.join(root, n), project).replace(os.sep, "/") for n in found]
+        dirs[:] = [d for d in dirs if d not in found]
+    return sorted(out)
+
+
 def copy(project: Path, dest: Path) -> int:
-    """Copy a project to a new folder, without what Unity makes again by itself and without its .git (backup.files):
-    how many files. One that can't be read stops it (a copy with files missing is no copy), as Stop does; what was
-    copied is then deleted."""
+    """Copy a project to a new folder, without what Unity makes again by itself, its .git and links to other folders
+    (backup.files): how many files. One that can't be read stops it (a copy with files missing is no copy), as Stop
+    does; what was copied is then deleted."""
     from . import backup
     project, dest, count, said = Path(project), Path(dest), 0, 0.0
     dest.mkdir()   # (fails if it's there: never copied into a folder of yours)

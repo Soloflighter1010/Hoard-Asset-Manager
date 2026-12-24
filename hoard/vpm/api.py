@@ -517,6 +517,10 @@ class Service:
             listing.add(str(dest))
             listing.note(str(dest), created=time.strftime("%Y-%m-%dT%H:%M:%S"), copied_from=path)
             done = f"Made {name}, a copy of {folder.name} for Unity 6. {folder.name} is as it was."
+            if apart := unity6.links(folder):   # (a folder shared between projects, say: never changed for all of them)
+                log(Warn("Not in the copy, as they're links to somewhere else: " + ", ".join(apart[:50])))
+                done += (f" {len(apart)} {'link' if len(apart) == 1 else 'links'} to other folders or files "
+                         f"{'is' if len(apart) == 1 else 'are'}n't in the copy ({', '.join(apart[:3])}{', ...' if len(apart) > 3 else ''}): put back what it needs.")
         else:
             log(f"Backing up {folder.name} first")
             skipped = []
