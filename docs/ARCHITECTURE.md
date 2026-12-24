@@ -59,8 +59,9 @@ hoard/                 the app (python -m hoard); each piece of code exists once
   updater.py           checking GitHub for a newer release; downloading, checking and running its installer
   vpm/                 Projects: the Unity projects shared with ALCOM and the Creator Companion, their VPM packages,
                        and your library in them (see "Projects" below); templates/ holds vrc-get's VRChat templates
-  web/                 library.html, downloads.html, shared.js (what both pages share), looks.css (the styles),
-                       styleguide.html (every part of the pages, at /styleguide) and the bundled fonts
+  web/                 library.html, downloads.html, shared.js (what both pages share), both.css (the styles of what
+                       both draw alike, which each page's own take in), looks.css (the styles), styleguide.html (every
+                       part of the pages, at /styleguide) and the bundled fonts
 Hoard.bat, Setup.bat   Windows launchers (run.sh, setup.sh on Linux and macOS)
 requirements.in/.txt   dependencies, and the hash-locked list Setup installs
 brand/                 logo files, from hoard/heap.py (the wordmark is outlined, so no font is needed)

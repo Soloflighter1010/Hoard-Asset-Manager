@@ -1335,6 +1335,13 @@ class Handler(BaseHTTPRequestHandler):
 WENT_WRONG = ("Something went wrong in Hoard. Try again. If it keeps happening, choose Report a problem in the Menu: what "
               "happened is in the report.")
 SHARED_MARK = b"//@include shared.js\n"
+BOTH_MARK = b"/* @include both.css */\n"
+
+
+def _with_both(styles: bytes) -> bytes:
+    """A view's styles with what both views draw alike (web/both.css: Sets and Wishlists, pictures loading) where they
+    ask for it, so there's one copy and Downloads' never falls behind the Library's."""
+    return styles.replace(BOTH_MARK, (WEB / "both.css").read_bytes().replace(b"\r\n", b"\n"))
 
 
 def page_source(name: str, cfg: dict | None = None, accept_language: str | None = None) -> bytes:
@@ -1345,11 +1352,11 @@ def page_source(name: str, cfg: dict | None = None, accept_language: str | None 
     hidden until their first translation, avoiding an English flash during startup.
     """
     # Both public addresses share the same shell and load their view code once.
-    page = (WEB / ("library.html" if name == "downloads.html" else name)).read_bytes()
+    page = _with_both((WEB / ("library.html" if name == "downloads.html" else name)).read_bytes().replace(b"\r\n", b"\n"))
     # Downloads' own styles go in the head beside the Library's, before looks.css and the theme (below), as each page's
     # did when they were two pages: in the body, after them, its own colours won, and the theme and style you chose
     # were gone on Downloads. The rest of downloads.html (its windows and templates) is the body's.
-    downloads = (WEB / "downloads.html").read_bytes()
+    downloads = _with_both((WEB / "downloads.html").read_bytes().replace(b"\r\n", b"\n"))
     own = re.search(rb'<style id="downloadsStyles"[^>]*>.*?</style>\n?', downloads, re.S)
     downloads_style = own.group(0) if own else b""
     page = page.replace(b"<!-- @include downloads.html -->", downloads[:own.start()] + downloads[own.end():] if own else downloads)
@@ -1406,7 +1413,7 @@ def guide_source(query: dict) -> bytes:
     size = int(one("size")) if one("size") in {str(s) for s in GUIDE_SIZES} else 100
     font, spacing, colours = one("font") == "dyslexic", one("spacing") == "wide", one("colours") == "colourblind"
     outlined = one("cards") == "outlined"
-    own = _OWN_STYLE.search((WEB / GUIDE_PAGES[page]).read_bytes())
+    own = _OWN_STYLE.search(_with_both((WEB / GUIDE_PAGES[page]).read_bytes().replace(b"\r\n", b"\n")))
     styles = (b'<style id="page">' + (own.group(1) if own else b"") + b"</style>\n" +
               b'<style id="looks">\n' + (WEB / "looks.css").read_bytes() + b"</style>\n" +
               b'<style id="theme">\n' + themes.css(theme, mode).encode() + b"\n</style>\n")

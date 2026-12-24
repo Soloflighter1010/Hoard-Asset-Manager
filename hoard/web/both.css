@@ -1,0 +1,144 @@
+/* What both views draw alike, the Library and Downloads: one copy, which each view's own styles take in where they say
+   "@include both.css" (hoard/server.py: page_source). A rule for something both draw goes here, not in library.html or
+   downloads.html: with a copy in each, Downloads' fell behind, and Sets and Wishlists showed letters there instead of
+   its pictures (tests/test_both_views.py). */
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.marks { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0; }
+.bookmarklet { display: inline-block; padding: 1px 10px; border-radius: 999px; background: var(--gold); color: var(--gold-ink);
+  font-weight: 700; text-decoration: none; white-space: nowrap; }
+/* a task's own count (issue #475): its bar dimmed while it waits */
+.xfer.pace.waiting .xfer-bar span { opacity: .45; }
+
+/* ---------- pictures loading */
+/* while a picture loads, its tile is the colour its placeholder would be, not blank (issue #406) */
+.art img.loading, .d-art img.loading { background: hsl(var(--h) var(--ph-s) var(--ph-l)); }
+/* ...and a small throbber over it until it's there (bottom right, clear of the badges, the tick and the notch); on Sets and Wishlists (ui/SetArt.svelte), the tile's letters show
+   under a picture while it loads, and it fades in over them */
+.pic-throbber, .art:has(> img.loading)::after { content: ""; position: absolute; right: 9px; bottom: 13px; z-index: 2;
+  width: 14px; height: 14px; border-radius: 50%; border: 2px solid rgb(255 255 255 / .3); border-top-color: rgb(255 255 255 / .9);
+  box-shadow: 0 0 0 3px rgb(0 0 0 / .22); animation: pic-spin .9s linear infinite; pointer-events: none; }
+@keyframes pic-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .pic-throbber, .art:has(> img.loading)::after { animation: none; } }
+.art > .ph.under { position: absolute; inset: 0; }
+.art > .ph.under ~ img, .art > .ph.under ~ .collage { position: relative; transition: opacity .25s ease; }
+.art img.coming { opacity: 0; }
+.art > .collage:has(img.coming) { background: transparent; }
+body.less-motion .art > .ph.under ~ img { transition: none; }
+
+/* ---------- Sets and Wishlists */
+/* Sets and Wishlists' splash (ui/SetsSplash.svelte): over the main column, below the bar and the tabs (which stay
+   above it and work), while the sets are read and their pictures in view come in; it places itself each frame */
+.splash.sets-splash { z-index: 8; right: auto; bottom: 0; place-items: start center; padding-top: min(16vh, 140px); }
+.splash.sets-splash.later { visibility: hidden; }   /* (its first moment: with Reduce motion, which drops the .splash delay) */
+.sets-splash .hm-teacher { display: block; width: 96px; height: 96px; }
+.sets-splash p { text-align: center; max-width: min(420px, 80vw); overflow-wrap: anywhere; }
+/* a wishlist open: a price range above its two groups (not yours yet, yours already), each of which folds away; its
+   tags and creators are in the filters beside it */
+.wishbar { display: flex; flex-wrap: wrap; gap: 10px 22px; align-items: center; margin: 0 0 16px; }
+.wish-price { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; min-width: 0; }
+.wish-l { font-size: 12.5px; font-weight: 700; color: var(--dust); }
+.wish-price input { width: 96px; height: var(--btn-h-sm); padding: 0 10px; border-radius: 8px; border: 0; background: var(--cave);
+  color: var(--bone); box-shadow: inset 0 0 0 1px var(--seam); font: inherit; font-size: 13.5px; box-sizing: border-box; }
+.wish-price select { width: auto; }
+.wish-price > button { width: auto; margin: 0; }
+.wishgroup { margin: 0 0 18px; }
+.wishgroup > summary { display: flex; align-items: center; gap: 8px; margin: 22px 0 14px; cursor: pointer; list-style: none;
+  font: 700 15px var(--body); color: var(--dust); }   /* (as a set's other headings: .setmore h3) */
+.wishgroup > summary .n { font-weight: 400; }
+.wishgroup > summary::-webkit-details-marker { display: none; }
+.wishgroup > summary::before { content: ""; width: 8px; height: 8px; flex: none; margin: -3px 2px 0; border: solid currentColor;
+  border-width: 0 2px 2px 0; transform: rotate(45deg); transition: transform .15s; }
+.wishgroup:not([open]) > summary::before { transform: rotate(-45deg); margin-top: 0; }
+.wishgroup > summary:hover { color: var(--bone); }
+/* Sets, a tab beside the stores: each set a big tile, its own picture or four of its products'; a set open is a folder
+   of its products, the ones here as the usual tiles, then the rest (not downloaded, or not yours yet) */
+.setview { margin: 0 0 18px; }
+.setgrid { grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(var(--slot-size) * 1.35)), 1fr)); gap: 26px 18px; }
+.settile .nm-t { font-size: 16px; }
+.collage { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 2px; width: 100%; height: 100%; background: var(--cave); }
+.collage img { width: 100%; height: 100%; min-height: 0; object-fit: cover; }
+.collage.n1 img { grid-area: 1 / 1 / 3 / 3; }
+.collage.n2 img, .collage.n3 img:first-child { grid-row: 1 / 3; }
+.crumbs { display: flex; align-items: center; gap: 8px; margin: 0 0 14px; font-size: 14px; color: var(--dust); }
+.sethead { display: grid; grid-template-columns: minmax(0, 220px) minmax(0, 1fr); gap: 20px; align-items: start; }
+.sethead h2 { font: 400 26px/1.2 var(--display); margin: 0 0 4px; overflow-wrap: anywhere; }
+.sethead .muted { margin: 0 0 8px; color: var(--dust); font-size: 13.5px; }
+.setnote { margin: 0 0 12px; white-space: pre-line; font-size: 14px; max-height: 7.5em; overflow: auto; }
+.setextra { margin: 16px 0 0; }
+.setextra summary { cursor: pointer; font-weight: 700; color: var(--dust); }
+.setextra textarea { display: block; width: 100%; box-sizing: border-box; min-height: 64px; margin: 10px 0 8px; padding: 8px; border: 0;
+  border-radius: 8px; resize: vertical; background: var(--cave); color: var(--bone); box-shadow: inset 0 0 0 1px var(--seam); font: 13px/1.45 var(--body); }
+@media (max-width: 640px) { .sethead { grid-template-columns: minmax(0, 1fr); } .sethead > .art { max-width: 240px; } }
+.setmore h3 { margin: 30px 0 14px; font: 700 15px var(--body); color: var(--dust); }
+.setmore h3 .n { margin-left: 4px; font-weight: 400; }
+.slot.ext .ext-main { display: flex; flex-direction: column; gap: 7px; min-width: 0; color: inherit; text-decoration: none; }
+.slot.ext a.ext-main:focus-visible { outline: none; }
+.slot.ext a.ext-main:focus-visible .art { outline: 3px solid var(--gold); outline-offset: 3px; }
+.slot.ext.wanted .art img { opacity: .82; }
+.ext-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: -3px; font-size: 12.5px; }
+.ext-what { color: var(--dust); }
+/* Get it free (a free Booth product on a wishlist): a line of its own above the rest, which a tile is too narrow for
+   beside it; what's left shrinks as it does on any other product's tile, never over the next tile */
+.ext-row:has(> .ext-free) { flex-wrap: wrap; }
+.ext-row > .ext-free { flex: 1 0 100%; margin: 0; }
+.ext-row > .ext-free + .ext-what { flex: 1 1 0; min-width: 0; }
+.slot.ext.wanted .ext-what { color: var(--warn); }
+/* a wishlist product's price, and what it was when it changed (struck through); cheaper than before stands out */
+/* a wishlist product's price, as a badge; a drop in gold, a rise in the warning colour, the old price struck out (#213) */
+.ext-price { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; margin-top: -2px; font-size: 13px; overflow-wrap: anywhere; }
+.ext-price .price { padding: 2px 9px; border-radius: 999px; background: var(--ledge); box-shadow: inset 0 0 0 1px var(--seam);
+  color: var(--bone); font-weight: 800; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+.ext-price .was { font-weight: 500; color: var(--dust); }
+.ext-price .price.down { color: var(--gold-text); box-shadow: inset 0 0 0 2px var(--gold); }
+.ext-price .price.down::before { content: "\2193 "; }
+.ext-price .price.up { color: var(--warn); box-shadow: inset 0 0 0 1px var(--warn); }
+.ext-price .price.up::before { content: "\2191 "; }
+/* taking it off: a button that looks like one, red on hover, and asked first */
+.ext-out { display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 8px; border: 0; border-radius: 7px; flex: none;
+  background: var(--ledge); box-shadow: inset 0 0 0 1px var(--seam); color: var(--dust); font: 600 12px var(--body); cursor: pointer; }
+.ext-out svg { width: 13px; height: 13px; }
+/* 18+ on a wishlist's product, by you: pressed while it's marked */
+.ext-adult { height: 26px; padding: 0 8px; border: 0; border-radius: 7px; flex: none; background: var(--ledge);
+  box-shadow: inset 0 0 0 1px var(--seam); color: var(--dust); font: 700 11px var(--body); cursor: pointer; }
+.ext-adult[aria-pressed="true"] { color: var(--bone); background: var(--stone); box-shadow: inset 0 0 0 1px var(--warn); }
+.ext-adult:hover, .ext-adult:focus-visible { color: var(--bone); }
+/* a product whose page Hoard doesn't read (Jinxxy's): kept as its link, with Fill in and its picture */
+.ext-fill { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; font-size: 12px; color: var(--dust); }
+.ext-fill-t { flex-basis: 100%; }
+/* its target price (issue #457): Target, or the price you set, in gold once it costs that or less */
+.ext-target { display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 8px; border: 0; border-radius: 999px;
+  flex: none; align-self: center; background: var(--ledge); box-shadow: inset 0 0 0 1px var(--seam); color: var(--dust);
+  font: 600 12px var(--body); font-variant-numeric: tabular-nums; cursor: pointer; }
+.ext-target svg { width: 13px; height: 13px; }
+.ext-target.set { color: var(--bone); }
+.ext-target.met { color: var(--gold-text); box-shadow: inset 0 0 0 2px var(--gold); }
+.ext-target:hover, .ext-target:focus-visible { color: var(--bone); background: var(--stone); }
+/* a wishlist's tools, in one slim row (ui/SetHead.svelte): Find more to add (#187: your words, where to search them,
+   and Search, in your browser), then its prices (the bar); how to add what you find folded away under them */
+.set-tools { margin: 16px 0 18px; }
+.set-tools-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 22px; }
+.wish-find { display: flex; align-items: center; gap: 6px; flex: 1 1 360px; min-width: 0; max-width: 560px; }
+.wish-find-box { position: relative; flex: 1 1 auto; min-width: 0; display: flex; align-items: center; }
+.wish-find-box svg { position: absolute; left: 11px; width: 15px; height: 15px; color: var(--dust); pointer-events: none; }
+.wish-find input { width: 100%; min-width: 0; height: var(--btn-h-sm); padding: 0 12px 0 34px; border: 0; border-radius: 999px;
+  background: var(--cave); color: var(--bone); box-shadow: inset 0 0 0 1px var(--seam); }
+.wish-find input:focus { outline: none; box-shadow: inset 0 0 0 2px var(--gold); }
+.wish-find select { flex: none; width: auto; max-width: 42%; height: var(--btn-h-sm); padding: 0 28px 0 12px; border-radius: 999px; }
+.wish-find > a { flex: none; width: auto; margin: 0; }
+.set-tools .wishbar { margin: 0; }
+.wish-help { margin-top: 8px; font-size: 12.5px; color: var(--dust); }
+.wish-help summary { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; list-style: none; font-weight: 600; }
+.wish-help summary::-webkit-details-marker { display: none; }
+.wish-help summary::before { content: "?"; display: grid; place-items: center; width: 16px; height: 16px; border-radius: 50%;
+  font: 700 11px/1 var(--body); color: var(--cave); background: var(--dust); }
+.wish-help summary:hover, .wish-help summary:focus-visible { color: var(--bone); outline: none; }
+.wish-help[open] summary::before { background: var(--gold); }
+.wish-help p { margin: 6px 0 0; line-height: 1.5; max-width: 760px; }
+.set-tools > .hint { margin: 8px 0 0; }
+.ext-out:hover, .ext-out:focus-visible { color: var(--warn); box-shadow: inset 0 0 0 1px var(--warn); outline: none; }
+.wish-h { margin-top: 30px; }
+.setphotos { list-style: none; margin: 6px 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.setphotos li { display: flex; align-items: center; gap: 4px; padding: 3px 4px 3px 10px; border-radius: 8px; background: var(--ledge); font-size: 12px; }
+.sets .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.sets .row > button, .sets .row > a { width: auto; flex: none; margin: 0; }
+.sets-top { margin: 0 0 16px; }

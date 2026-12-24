@@ -294,7 +294,8 @@ class Guide(IsolatedTestCase):
         self.assertIn('<html lang="en" data-page="downloads" data-style="workbench" data-font="dyslexic" data-spacing="wide" '
                       'data-colours="colourblind" style="zoom: 1.3; --zoom: 1.3">', page)
         own = re.search(r"<style[^>]*>(.*?)</style>", (server.WEB / "downloads.html").read_text("utf-8"), re.S).group(1)
-        self.assertIn(own, page, "the Downloads page's own stylesheet, as it is")
+        both = (server.WEB / "both.css").read_text("utf-8")   # (what both pages draw alike, where the page takes it in)
+        self.assertIn(own.replace("/* @include both.css */\n", both), page, "the Downloads page's own stylesheet, as it is")
         self.assertIn((server.WEB / "looks.css").read_text("utf-8"), page)
         self.assertIn(themes.css("geode", "light"), page)
         self.assertIn('<option value="geode" selected>', page)
@@ -309,7 +310,7 @@ class Guide(IsolatedTestCase):
         pages without the guide following would show here unstyled."""
         guide = (server.WEB / server.GUIDE).read_text("utf-8")
         css = "".join(re.search(r"<style[^>]*>(.*?)</style>", (server.WEB / f).read_text("utf-8"), re.S).group(1)
-                      for f in server.GUIDE_PAGES.values()) + (server.WEB / "looks.css").read_text("utf-8")
+                      for f in server.GUIDE_PAGES.values()) + "".join((server.WEB / f).read_text("utf-8") for f in ("both.css", "looks.css"))
         hooks = {"open", "show", "upd", "ok", "new", "sm", "add", "dup", "old", "gone", "run", "done-ok", "on-ledge",
                  "booth", "gumroad", "jinxxy", "payhip", "itch", "local", "sets", "settile", "wanted", "count"}
         body = guide[guide.index("<body>"):]
