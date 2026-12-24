@@ -44,11 +44,6 @@ class ImportResult:
         self.baselines: dict[str, dict] = {}
         self.paths: list[str] = []   # the top folders it went into, for the page
 
-    def as_dict(self) -> dict:
-        """The result, for the page."""
-        return {"placed": self.placed, "already_there": self.skipped_same, "in_the_way": self.skipped_taken,
-                "folders": sorted(set(self.paths))[:20]}
-
 
 def _clean_pathname(raw: bytes) -> str:
     """An asset's path in the package, as Unity reads it: its first line, with forward slashes. Raises NotAPackage for
