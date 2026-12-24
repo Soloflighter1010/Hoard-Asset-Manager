@@ -78,7 +78,7 @@ class WhatsDownloaded(IsolatedTestCase):
         self.assertEqual(len({a["id"] for a in same}), 2, "two records of one folder")
 
 
-class OnlyTheOneChosen(unittest.TestCase):
+class OnlyTheOneChosen(IsolatedTestCase):
     """Download, on a product in the Library, brought every product whose name had its name in it."""
 
     def skipped(self, name, product_id, **asked):
@@ -98,7 +98,7 @@ class OnlyTheOneChosen(unittest.TestCase):
         self.assertTrue(self.skipped("Rusk Boots", "9", items={"gumroad:1"}))
 
 
-class NotCopies(unittest.TestCase):
+class NotCopies(IsolatedTestCase):
     """One creator's "Neon Horns [Moe]" and "Neon Horns [Manuka]" were stacked as copies of one product."""
 
     def stacks(self, *names, creators=None):

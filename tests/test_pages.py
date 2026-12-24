@@ -1193,7 +1193,7 @@ class AccessKey(IsolatedTestCase):
         self.assertEqual(page.evaluate(shown), ["menuBtn", "syncBtn"])
         page.click("#menuBtn")
         self.assertEqual(page.locator("#barMenu > button:visible").all_inner_texts(),
-                         ["Tags", "Stores", "Make an asset manifest…", "Settings"])
+                         ["Tags", "Stores", "Make an asset manifest…", "Settings", "Take the tour"])
         page.click("nav.apptabs a[href='/downloads']")
         page.wait_for_url("**/downloads**")
         page.get_by_text("Rusk").first.wait_for()
@@ -1201,7 +1201,7 @@ class AccessKey(IsolatedTestCase):
         self.assertTrue(page.locator("#syncBtn").is_hidden())
         page.click("#menuBtn")
         self.assertEqual(page.locator("#barMenu > button:visible").all_inner_texts(),
-                         ["Tags", "Stores", "Rescan", "Make an asset manifest…", "Settings"])
+                         ["Tags", "Stores", "Rescan", "Make an asset manifest…", "Settings", "Take the tour"])
         page.close()
 
     def test_search_prefixes_in_downloads(self):
