@@ -10,7 +10,10 @@
      The thumbnails' looks: "short" (the Heap over Hoard's library), "tour" (a fan of Hoard's screens) and "help"
      (light, like the help videos: the problem, and a close look at where it shows in Hoard). The posters' (square):
      "hero" (the Heap, what Hoard is, the stores, where to get it) and "feature" (one part of Hoard, its screen and a
-     lens on it). -->
+     lens on it). Hoard's mascot is on every one ("mascot" in a thumbnail or a poster: what it's doing). -->
+<link rel="stylesheet" href="../../hoard/web/mascot.css">
+<script src="../../hoard/web/mascot.js"></script>
+<script src="mascot.js"></script>
 <style>
 @font-face { font-family: "Dela Gothic One"; src: url(../../hoard/web/fonts/DelaGothicOne-Regular.woff2) format("woff2"); }
 @font-face { font-family: "Zen Maru Gothic"; font-weight: 500; src: url(../../hoard/web/fonts/ZenMaruGothic-Medium.woff2) format("woff2"); }
@@ -94,6 +97,38 @@ function heapSVG(withWord, ink = "#F4EDE3") {
   return `<svg viewBox="0 0 226 64" style="overflow:visible;width:100%;height:auto;display:block">${boxes}<g fill="${ink}">${F.heap.word}</g></svg>`;
 }
 
+// ---------------- the mascot (mascot.js), doing what the still says ("mascot": a name), at its clearest moment
+function mascotStill(size, name, light) {
+  if (!mascotDoes(name) || !(name in MASCOT_MOMENT)) window.warnings.push(`the mascot has no moment of "${name}" for a still`);
+  const m = mascotMake(size, light);
+  m.held = () => mascotHold(m, name, MASCOT_MOMENT[name] || 0);   // (once it's on the page: setup() calls it)
+  return N.m = m;
+}
+// The Heap, width px wide, with the mascot on top in the gold box's place: the gold box, up on its feet (as the
+// videos' opening has it).
+function heapAlive(width, doing) {
+  const k = width / 64, g = F.heap.boxes[F.heap.boxes.length - 1], u = g.size * k / 60;   // (u: px to the mascot's unit)
+  const n = el("div", "", `position:relative;width:${width}px`, heapSVG(false)), m = mascotStill(MASCOT_SIZE[0] * u, doing);
+  n.querySelector('[data-box="gold"]').remove();
+  m.querySelector(".hm-shadow").style.display = "none";
+  m.style.left = (g.x * k - m.wide / 2) + "px";
+  m.style.top = ((g.y - 8) * k - 25 * u - m.tall * MASCOT_MIDDLE) + "px";
+  n.appendChild(m);
+  return n;
+}
+// It standing at x (its left), its feet at y.
+function mascotStand(stage, m, x, y) {
+  m.style.left = x + "px"; m.style.top = (y - m.tall * MASCOT_FEET) + "px";
+  stage.appendChild(m);
+}
+// Where it is, without the room round it for a hat; and whether that's over some words' own lines (their letters: a
+// line's box has room under and over them).
+const mascotBox = m => m.querySelector(".hm-tilt").getBoundingClientRect();
+function mascotOver(m, node) {
+  const g = document.createRange(), b = mascotBox(m); g.selectNodeContents(node);
+  return [...g.getClientRects()].some(r => b.left < r.right && r.left < b.right && b.top < r.bottom - r.height * .16 && r.top + r.height * .12 < b.bottom);
+}
+
 // ---------------- words
 // A title whose lines are given (a list) keeps them, each on one line, as large as they fit in its box; a title given
 // as one string wraps (between words: in Japanese, phrases), balanced, as large as it fits in its box's width and
@@ -169,12 +204,14 @@ LOOK.short = (stage, th, tx) => {
   N.win = el("div", "window", "", `<img src="${shot(th.image, "dark")}">` +
     '<div class="abs" style="inset:0;background:linear-gradient(200deg,rgba(33,28,24,0) 40%,rgba(33,28,24,.55))"></div>');
   const glow = el("div", "glow", "background:radial-gradient(circle,rgba(240,180,41,.34) 0%,rgba(240,180,41,0) 60%)");
-  N.heap = el("div", "abs", "filter:drop-shadow(0 26px 40px rgba(0,0,0,.55))", heapSVG(false));
+  let ww = 780, wx = 660, wy = 96, hw = 380, hx = 600, hy = 350;
+  if (PORTRAIT) hw = 560;
+  N.heap = el("div", "abs", "filter:drop-shadow(0 26px 40px rgba(0,0,0,.55))");
+  N.heap.appendChild(heapAlive(hw, th.mascot));
   stage.append(N.win, glow, N.heap);
   words(stage, tx, chipsFor(T(F.intro)), false);
-  let ww = 780, wx = 660, wy = 96, hw = 380, hx = 600, hy = 340;
   if (PORTRAIT) {
-    hw = 560; hx = (W - hw) / 2; hy = bottom(N.title) + 80;
+    hx = (W - hw) / 2; hy = bottom(N.title) + 225;
     N.chips.style.top = (hy + hw * .75 + 70) + "px";
     ww = 1040; wx = 110; wy = bottom(N.chips) + 80;
   }
@@ -194,6 +231,10 @@ LOOK.tour = (stage, th, tx) => {
   const ww = PORTRAIT ? 860 : 600, x0 = PORTRAIT ? 70 : 640, y0 = PORTRAIT ? bottom(N.chips) + 90 : 70, dx = PORTRAIT ? 50 : 88, dy = PORTRAIT ? 110 : 92;
   N.wins.forEach((w, i) => { w.style.cssText = `left:${x0 + i * dx}px;top:${y0 + i * dy}px;width:${ww}px;height:${ww * 950 / 1600}px;` +
     `transform:rotate(${(i - (n - 1) / 2) * (PORTRAIT ? 2.5 : 3)}deg);box-shadow:0 40px 90px rgba(0,0,0,.6)`; });
+  // the mascot, under the fan's low side; in portrait, at the front screen's corner
+  const m = mascotStill(PORTRAIT ? 300 : 210, th.mascot), foot = y0 + (n - 1) * dy + ww * 950 / 1600 + 40;
+  if (PORTRAIT) mascotStand(stage, m, 40, Math.min(foot, H - 50));
+  else mascotStand(stage, m, 650, H - 34);
 };
 // The words of the promo looks: Hoard's name, the title, and the chips under it.
 function words(stage, tx, chips, lockup) {
@@ -224,7 +265,9 @@ LOOK.hero = (stage, p, tx) => {
   const col = el("div", "abs", "left:0;right:0;top:0;display:flex;flex-direction:column;align-items:center");
   stage.appendChild(el("div", "glow", `left:${W / 2 - 420}px;top:-200px;width:840px;height:840px;` +
     "background:radial-gradient(circle,rgba(240,180,41,.3) 0%,rgba(240,180,41,0) 60%)"));
-  N.heap = el("div", "", "width:340px;filter:drop-shadow(0 26px 40px rgba(0,0,0,.55))", heapSVG(false));
+  N.heap = heapAlive(340, p.mascot);
+  N.heap.style.filter = "drop-shadow(0 26px 40px rgba(0,0,0,.55))";
+  N.heap.style.marginTop = "84px";   // (room for the mascot, up on top of it)
   N.mark = el("div", "", "width:300px;margin-top:28px", wordSVG());
   N.title = title(tx.tagline, "position:relative;width:900px;text-align:center;margin-top:46px");
   N.chips = el("div", "chips", "justify-content:center;gap:12px;font-size:26px;width:920px;margin-top:40px", chipsFor(tx));
@@ -272,13 +315,23 @@ LOOK.feature = (stage, p, tx) => {
   stage.appendChild(N.fine);
   N.keep = [["name", N.mark], ["address", N.site], ["kicker", N.kick], ["words", N.body], ["fine print", N.fine]];
   N.apart = [["screen", N.win, "words", N.body]];
-  if (!look) return;
+  // the mascot stands on the screen's top edge, at the right, or on the lens when that's there
+  // (smaller where it would be over the words: a Japanese title is wider)
+  const stand = lens => { for (const size of [170, 150, 130, 112]) {
+    if (N.m) N.m.remove();
+    const m = mascotStill(size, p.mascot), x = W - 40 - size;
+    mascotStand(stage, m, x, lens && lens.right > x && lens.top < b.bottom + 60 ? lens.top - 2 : topOf(N.win, x + size / 2));
+    m.held();
+    if (!mascotOver(m, N.title) && !mascotOver(m, N.body)) return;
+  } };
+  const b = N.body.getBoundingClientRect();
+  if (!look) return stand();
   // the lens: that thing close up (its top left, if it's large: a row reads from its start), as large as it fits
   // (never past 2.2 times its size), at the foot of the screen, left or right, or else at its head, under the words:
   // the first place clear of the ring and the words, smaller if it must be (or the place least in their way)
   const lp = 18, cw = Math.min(look[2], 480), ch = Math.min(look[3], 300), rw = cw + 2 * lp, rh = ch + 2 * lp;
   const L0 = Math.min(620 / rw, 430 / rh, 2.2);
-  const r = N.ring.getBoundingClientRect(), b = N.body.getBoundingClientRect();
+  const r = N.ring.getBoundingClientRect();
   const cut = (a, q) => Math.max(0, Math.min(a.right, q.right) - Math.max(a.left, q.left)) * Math.max(0, Math.min(a.bottom, q.bottom) - Math.max(a.top, q.top));
   const place = sizes => sizes.flatMap(k => { const lw = rw * L0 * k, lh = rh * L0 * k;
     return [[mx, H - 92 - lh], [W - mx - lw, H - 92 - lh], [mx, b.bottom + 40], [W - mx - lw, b.bottom + 40]].map(([x, y]) => {
@@ -293,8 +346,15 @@ LOOK.feature = (stage, p, tx) => {
     `width:${(box[2] + 2 * pad) * L}px;height:${(box[3] + 2 * pad) * L}px`));
   stage.appendChild(N.lens);
   N.keep.push(["lens", N.lens]);
+  stand({ right: at.x + rw * L, top: at.y });
   N.apart.push(["lens", N.lens, "ring", N.ring], ["lens", N.lens, "fine print", N.fine], ["lens", N.lens, "words", N.body]);
 };
+// How far down a tilted screen's top edge is at x: the first thing on the page there that's part of it.
+function topOf(win, x) {
+  const r = win.getBoundingClientRect();
+  for (let y = Math.floor(r.top); y < r.bottom; y++) if (win.contains(document.elementFromPoint(x, y))) return y + 4;
+  return r.top;
+}
 function wordSVG() {   // Hoard's name alone, cut to its letters
   const d = el("div", "", "", heapSVG(true)), svg = d.firstChild;
   svg.querySelector("g").remove();
@@ -320,6 +380,8 @@ LOOK.help = (stage, th, tx) => {
   N.pill = el("div", "abs", `left:${mx}px;font-size:34px`, `<span class="pill">${PLAY}<span>${esc(ftx.stepsLabel)}</span></span>`);
   stage.appendChild(N.pill);
   N.pill.style.top = (N.title.getBoundingClientRect().bottom + 40) + "px";
+  const pr = N.pill.firstChild.getBoundingClientRect(), m = mascotStill(130, th.mascot, true);   // beside the button, on its line
+  mascotStand(stage, m, pr.right - 2, pr.bottom);
   N.lens = el("div", "lens", `left:${LENS[0]}px;top:${LENS[1]}px;width:${LENS[2]}px;height:${LENS[3]}px;transform:rotate(1.2deg)`);
   stage.appendChild(N.lens);
   lensOn(N.lens, F.film.scenes[th.scene], th);
@@ -391,6 +453,7 @@ window.setup = function (cfg) {
   stage.classList.toggle("help", th.look === "help");
   document.body.style.width = W + "px"; document.body.style.height = H + "px";
   LOOK[th.look](stage, th, T(th.text));
+  if (N.m) N.m.held(); else window.warnings.push("the mascot isn't on it");
   stage.append(el("div", "", "", "<div id='grain'></div>").firstChild, Object.assign(el("div"), { id: "vig" }));
   return { warnings: window.warnings };
 };
@@ -411,6 +474,13 @@ window.check = function () {
   (N.apart || []).forEach(([a, x, b, y]) => { if (x && y && over(R(x), R(y))) bad.push(`the ${a} runs into the ${b}`); });
   if (N.chips && over(R(N.chips), tb)) bad.push("the chips run into the title");
   if (N.chips && N.heap && over(R(N.chips), R(N.heap))) bad.push("the chips run into the Heap");
+  if (N.m) {   // the mascot (without the room round it for a hat): on the picture, and off the words, the lens and the button
+    const b = mascotBox(N.m), lens = N.lens && R(N.lens), on = (k, r) => { if (over(b, r)) bad.push(`the mascot is over the ${k}`); };
+    if (b.left < 8 || b.top < 8 || b.right > W - 8 || b.bottom > H - 8) bad.push("the mascot runs off the picture");
+    [["title", N.title], ["words", N.body], ["address", N.site], ["fine print", N.fine]].forEach(([k, n]) => { if (n && mascotOver(N.m, n)) bad.push(`the mascot is over the ${k}`); });
+    [["name", N.mark], ["chips", N.chips], ["button", N.pill && N.pill.firstChild]].forEach(([k, n]) => { if (n) on(k, R(n)); });
+    if (lens) on("lens", { left: lens.left, right: lens.right, top: lens.top + 6, bottom: lens.bottom });   // (it may stand on it)
+  }
   if (N.lens && N.pill) {   // (a help thumbnail's)
     const l = R(N.lens);
     [["title", tb], ["pill", R(N.pill)], ["header", R(N.mark)]].forEach(([k, r]) => { if (over(l, r)) bad.push(`the lens covers the ${k}`); });

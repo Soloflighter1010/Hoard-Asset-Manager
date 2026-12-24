@@ -50,6 +50,7 @@
  },
  "thumb": {
   "look": "help",
+  "mascot": "problems",
   "scene": 1,
   "text": {
    "en": {
@@ -67,6 +68,12 @@
   {
    "type": "hcard",
    "bars": 2.5,
+   "mascot": [
+    [
+     0,
+     "problems"
+    ]
+   ],
    "text": {
     "en": {
      "kicker": "Hoard help",
@@ -88,6 +95,12 @@
   {
    "type": "hshot",
    "bars": 3,
+   "mascot": [
+    [
+     0,
+     "problems"
+    ]
+   ],
    "image": "help-itch-stores",
    "text": {
     "en": {
@@ -118,6 +131,16 @@
   {
    "type": "hwindow",
    "bars": 4,
+   "mascot": [
+    [
+     0,
+     "waiting"
+    ],
+    [
+     10.5,
+     "success"
+    ]
+   ],
    "kind": "browser",
    "address": "itch.io/user/settings/api-keys",
    "step": 1,
@@ -234,6 +257,16 @@
   {
    "type": "hshot",
    "bars": 3,
+   "mascot": [
+    [
+     0,
+     "look"
+    ],
+    [
+     4,
+     "waiting"
+    ]
+   ],
    "image": "help-itch-stores",
    "step": 2,
    "text": {
@@ -266,6 +299,16 @@
   {
    "type": "hshot",
    "bars": 3.5,
+   "mascot": [
+    [
+     0,
+     "reading"
+    ],
+    [
+     7,
+     "working"
+    ]
+   ],
    "image": "help-itch-key",
    "step": 3,
    "text": {
@@ -302,6 +345,12 @@
   {
    "type": "hshot",
    "bars": 3,
+   "mascot": [
+    [
+     0,
+     "success"
+    ]
+   ],
    "image": "help-itch-fixed",
    "text": {
     "en": {
@@ -332,6 +381,20 @@
   {
    "type": "hcard",
    "bars": 3,
+   "mascot": [
+    [
+     0,
+     "idle"
+    ],
+    [
+     2,
+     "wave"
+    ],
+    [
+     7,
+     "wave"
+    ]
+   ],
    "ending": true,
    "text": {
     "en": {

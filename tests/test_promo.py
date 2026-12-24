@@ -184,6 +184,102 @@ class Opening(IsolatedTestCase):
         self.assertEqual(problems, [])
 
 
+def _mascot_does() -> tuple[set, set]:
+    """What the mascot does in Hoard: its poses, and its moments (hoard/web/mascot.js)."""
+    js = (REPO / "hoard" / "web" / "mascot.js").read_text("utf-8")
+    poses = re.search(r"const MASCOT_POSES = \[(.*?)\]", js, re.S)[1]
+    acts = re.search(r"const MASCOT_ACT_MS = \{(.*?)\}", js, re.S)[1]
+    return set(re.findall(r'"(\w+)"', poses)), set(re.findall(r"(\w+):", acts))
+
+
+class MascotInTheVideos(IsolatedTestCase):
+    """Issue #637: the mascot is in every scene of every video, on every thumbnail and on every poster (and so on the
+    store covers), showing what Hoard is doing: Hoard's own drawing of it, doing what it does in Hoard."""
+
+    def test_in_every_scene(self):
+        poses, acts = _mascot_does()
+        for name, film in FILMS.items():
+            for i, s in enumerate(film["scenes"]):
+                where = f"{name}, scene {i}"
+                self.assertIn("mascot", s, where)
+                beats = [at for at, _ in s["mascot"]]
+                self.assertEqual(beats[0], 0, where)
+                self.assertEqual(beats, sorted(set(beats)), where)
+                self.assertLess(beats[-1], s["bars"] * 4, f"{where}: it does that after the scene is over")
+                for _, what in s["mascot"]:
+                    self.assertIn(what, poses | acts, where)
+                    self.assertNotIn(what, ("error", "offline"), f"{where}: red, or grey, only when something's wrong")
+
+    def test_on_every_still(self):
+        moments = re.search(r"const MASCOT_MOMENT = \{(.*?)\}", (PROMO / "video" / "mascot.js").read_text("utf-8"), re.S)[1]
+        moments = set(re.findall(r"(\w+):", moments))
+        poses, acts = _mascot_does()
+        self.assertLessEqual(moments, poses | acts)
+        for name, film in FILMS.items():
+            self.assertIn(film["thumb"].get("mascot"), moments, name)
+        for p in POSTERS["posters"]:
+            self.assertIn(p.get("mascot"), moments, p["name"])
+
+    def test_the_help_videos_end_well(self):
+        # worried on the first card, and glad by the time the last step is done
+        for name, film in FILMS.items():
+            if film.get("style") != "help":
+                continue
+            self.assertEqual(film["scenes"][0]["mascot"], [[0, "problems"]], name)
+            self.assertEqual(film["scenes"][-1]["mascot"][1][1], "wave", name)
+
+    @unittest.skipUnless(BROWSER, "needs Playwright's Chromium (python -m playwright install chromium)")
+    def test_a_moment_looks_the_same_whenever_its_drawn(self):
+        # each worker draws every third frame, and any of them may be drawn again: a frame is the moment's, not what
+        # was drawn before it. It wakes on top of the Heap in the gold box's place, and wears no hat (in December too).
+        from playwright.sync_api import sync_playwright
+        build = load("promo_build", PROMO / "build.py")
+        film = {**FILMS["promo-short"], "scenes": [s for s in FILMS["promo-short"]["scenes"] if s["type"] in ("intro", "end")]}
+        look = """t => { window.seek(t); return SC.filter(s => s.root.style.display !== "none").map(s => s.m.style.display === "none" ? "" : [s.m.doing,
+            s.m.style.transform, ...[...s.m.querySelectorAll("g")].map(g => getComputedStyle(g).transform)].join("|")).join("\\n"); }"""
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch()
+            for lang, shape in (("en", "landscape"), ("ja", "portrait")):
+                problems = []
+                page = build.opened(browser, build.setup_for(film, lang, shape, REPO), problems)
+                self.assertEqual(problems, [])
+                times = [9, 9.9, 10.3, 11, 13.2, 15, 17.5]
+                onwards = [page.evaluate(look, t) for t in times]
+                back = [page.evaluate(look, t) for t in reversed(times)][::-1]
+                self.assertEqual(onwards, back)
+                self.assertEqual(len(set(onwards)), len(times), "and it moves")
+                gold = "t => { window.seek(t); return [SC[0].m.style.display, SC[0].gold.chip.style.opacity]; }"
+                self.assertEqual(page.evaluate(gold, 9)[0], "none")
+                self.assertEqual(page.evaluate(gold, 11), ["block", "0"])   # (the gold box is the mascot now: never both)
+                self.assertEqual(page.locator(".hm[data-hat]").count(), 0)
+                page.close()
+            browser.close()
+
+    def test_the_pictures_have_no_hat_of_the_day(self):
+        snap = SHOTS_PY[SHOTS_PY.index("def snap("):]
+        self.assertLess(snap.index("pg.evaluate(NO_HAT)"), snap.index("pg.screenshot("))
+
+    def test_every_video_is_checked_before_any_is_filmed(self):
+        media = (REPO / ".github" / "workflows" / "media.yml").read_text("utf-8")
+        self.assertLess(media.index("promo/build.py --check"), media.index("promo/build.py $(cd"))
+        build = load("promo_build", PROMO / "build.py")
+        tags = [tag for tag, *_ in build.videos(sorted(FILMS), ["en", "ja", "ko"], ["landscape", "portrait"])]
+        self.assertEqual(len(tags), len(set(tags)))
+        self.assertEqual(len(tags), 3 * sum(len(f.get("shapes", (1, 2))) for f in FILMS.values()))
+        self.assertIn("help-hidden-pin-ko-landscape", tags)
+        self.assertNotIn("help-hidden-pin-ko-portrait", tags)
+
+    def test_it_says_how_many_themes_there_are(self):
+        from hoard import themes
+        for name, film in FILMS.items():
+            for s in film["scenes"]:
+                if s["type"] == "looks":
+                    for lang, tx in s["text"].items():
+                        self.assertRegex(tx["body"], rf"(?<!\d){len(themes.THEMES)}(?!\d)", f"{name} ({lang})")
+                        self.assertRegex(tx["body"], r"Three|3", f"{name} ({lang})")
+        self.assertEqual(len(themes.STYLES), 3)
+
+
 class Thumbnails(IsolatedTestCase):
     def test_every_video_has_one(self):
         looks = set(re.findall(r"^LOOK\.(\w+) =", STILL, re.M))
@@ -332,6 +428,26 @@ class Boxes(IsolatedTestCase):
         self.assertIsNone(found["boxes"]["none"])
         self.assertIsNone(found["boxes"]["nocard"])
         self.assertEqual(found["gaps"], ["cheaper (.deal)", "none (.nothing)"])
+
+    def test_a_thing_under_something_else_is_a_gap(self):
+        # "Share a set as a link" had its ring round the tabs: the button was scrolled under the bar. A message that
+        # lets clicks through (a toast) isn't under what's behind it.
+        from playwright.sync_api import sync_playwright
+        page_html = """<body style="margin:0">
+          <button id="share" style="position:absolute;left:100px;top:20px;width:120px;height:30px">Share</button>
+          <button id="near" style="position:absolute;left:100px;top:90px;width:120px;height:30px"><b>Near</b></button>
+          <div id="bar" style="position:fixed;left:0;top:0;width:800px;height:80px;background:#333"></div>
+          <div id="toast" style="position:fixed;left:300px;top:500px;width:200px;height:40px;pointer-events:none">Saved</div></body>"""
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch()
+            page = browser.new_page(viewport={"width": 800, "height": 600})
+            page.set_content(page_html)
+            found = page.evaluate(_region_boxes(), {"share": "#share", "near": "#near", "toast": "#toast"})
+            browser.close()
+        self.assertIsNone(found["boxes"]["share"])
+        self.assertEqual(found["boxes"]["near"], [100, 90, 120, 30])
+        self.assertEqual(found["boxes"]["toast"], [300, 500, 200, 40])
+        self.assertEqual(found["gaps"], ["share (it's under something else)"])
 
 
 

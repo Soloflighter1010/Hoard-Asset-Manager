@@ -339,13 +339,24 @@ REGION_BOXES = """sels => {
     walk(el, clip);
     return u && [Math.floor(u[0]), Math.floor(u[1]), Math.ceil(u[2]) - Math.floor(u[0]), Math.ceil(u[3]) - Math.floor(u[1])];
   };
+  // whether its middle is under something else (scrolled under the bar): a ring round it would go round that instead
+  // (a message that lets clicks through, as a toast does, is looked for as if it didn't)
+  const under = (el, [l, t, w, h]) => {
+    const was = el.style.pointerEvents; el.style.pointerEvents = "auto";
+    const on = document.elementFromPoint(l + w / 2, t + h / 2); el.style.pointerEvents = was;
+    return !!on && !el.contains(on) && !on.contains(el);
+  };
   const first = (sel, root = document) => [...root.querySelectorAll(sel)].find(shows);
   // a thing in parts ({in: a card, parts: [its price, the badge under it...]}): the box round the parts of the first
   // card that shows, each looked for in that card alone (never one card's price and another's badge); a part it
   // hasn't is a gap, said with the others
   const gaps = [];
   const whole = (k, sel) => {
-    if (typeof sel === "string") { const el = first(sel); return el ? box(el) : null; }
+    if (typeof sel === "string") {
+      const el = first(sel), b = el && box(el);
+      if (b && under(el, b)) { gaps.push(`${k} (it's under something else)`); return null; }
+      return b || null;
+    }
     const card = first(sel.in);
     if (!card) return null;
     const got = sel.parts.map(s => { const el = first(s, card), b = el && box(el); if (!b) gaps.push(`${k} (${s})`); return b; })
@@ -357,6 +368,9 @@ REGION_BOXES = """sels => {
   return { boxes: Object.fromEntries(Object.entries(sels).map(([k, sel]) => [k, whole(k, sel)])), gaps };
 }"""   # --regions: where each named thing is on the page (the first one that shows), and the parts it didn't find
 
+
+# the mascot in Hoard's bar without the day's hat (mascotHat): the pictures and the videos are looked at all year round
+NO_HAT = "() => document.querySelectorAll('.hm[data-hat]').forEach(m => { delete m.dataset.hat; })"
 
 BRING_INTO_VIEW = """sel => {
   const e = document.querySelector(sel);
@@ -638,6 +652,7 @@ def shoot(items: list[dict], out: Path, style: str = "standard", themes=("dark",
                 pg.mouse.move(SIZE["width"] - 4, SIZE["height"] - 4)   # nothing hovered
                 pg.wait_for_timeout(settle)
                 pg.evaluate(SHOW_PATHS, str(WORK))
+                pg.evaluate(NO_HAT)
                 path = out / ((f"{name}-{theme}" if style == "standard" else f"{name}-{style}-{theme}")
                               + ("" if lang == "en" else f"-{lang}") + ".png")
                 pg.screenshot(path=str(path))
