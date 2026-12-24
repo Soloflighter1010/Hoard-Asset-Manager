@@ -336,17 +336,3 @@ def reveal(p: Path) -> str:
     return "your file manager"
 
 
-def print_status(root: Path, count: int, config_path: Path | None) -> None:
-    """Print which folder is being browsed and what's in it, with hints when nothing is found."""
-    st = library_status(root)
-    print(f"Library folder: {root}" + ("" if st["root_exists"] else "   <- this folder doesn't exist"))
-    for store, info in st["stores"].items():
-        state = (f"{info['assets']} assets" if info["assets"] >= 0 else "manifest unreadable") if info["found"] \
-            else "no downloads here"
-        print(f"  {store:<8} {state}")
-    if count == 0:
-        where = f"`root` in {config_path}" if config_path and Path(config_path).exists() \
-            else f"no config.json was found{f' at {config_path}' if config_path else ''}, so the default folder is used"
-        print(f"\nNo downloaded assets found. Check the library folder above ({where}).")
-        for other in st["elsewhere"]:
-            print(f"  Downloads exist in: {other}  - set \"root\" to this folder in config.json")

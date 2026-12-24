@@ -446,10 +446,6 @@ def rename(old: str, new: str) -> None:
             _tidy_pictures(state)
 
 
-def is_listed(path: str) -> bool:
-    """Is this folder on the project list?"""
-    return find(path) is not None
-
 
 def find(path: str) -> str | None:
     """The list's own copy of a project's path (the one in settings.json), or None when it isn't on the list."""

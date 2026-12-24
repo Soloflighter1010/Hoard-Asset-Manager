@@ -10,7 +10,6 @@
 """
 from __future__ import annotations
 
-import json
 import os
 from pathlib import Path
 
@@ -295,6 +294,3 @@ def disk_use(folder) -> dict:
     return out
 
 
-def dumps_manifest(project: UnityProject) -> str:
-    """The project's vpm-manifest.json, as it would be written now."""
-    return json.dumps(project.manifest_json(), indent=2)
