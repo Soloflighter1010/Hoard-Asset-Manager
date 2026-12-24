@@ -10,10 +10,18 @@ finished beta from everyone. If you use a Mac:
 - **Beta 4 is the last beta for Macs, and it keeps working.** Hoard may still offer you newer betas, but they won't
   install, so turn off **Get beta updates** (in Settings, under Updates) for now.
 
-Beta 8 is beta 5 with all of its files for Windows and Linux, and two fixes to Sets and Wishlists. Opened from
-Downloads, it shows your sets' pictures again (only their letters showed), and looks as it does from the Library. And
-its opening screen covers your sets at every text size (it sat beside them at any but 100%). Beta 5 came out with only
-the Flatpak and the source zip, and betas 6 and 7 never came out. This is everything new since beta 4.
+Beta 8 is beta 5 with all of its files for Windows and Linux, and three fixes to Sets and Wishlists:
+
+- **Opened from Downloads**, it shows your sets' pictures again (only their letters showed), and looks as it does from
+  the Library.
+- **Its opening screen** covers your sets at every text size (it sat beside them at any but 100%).
+- **Get the free ones** asks Booth for each product the way Booth's own **Free Download** button does, so it joins your
+  Booth library. Hoard left out the part of the link that says which product it is, so Booth sent the files and never
+  added it. Any it got you before have **Add on Booth**, which adds them without downloading them again. Hoard now
+  looks at your Booth library afterwards, and says so if one isn't there.
+
+Beta 5 came out with only the Flatpak and the source zip, and betas 6 and 7 never came out. This is everything new
+since beta 4.
 
 Hoard 6.0 beta 8 is about waiting less: what you change shows at once, and one task no longer holds up another that has
 nothing to do with it. We also went through the whole app the way a first-time user would, and put right what would

@@ -19,7 +19,7 @@ from .safety import store_link
 from . import kept_pages
 from .tags import tag_key
 from .setup import browser_problem, install_browser, install_reason, own_browser_installed, stop_install
-from .common import Cancelled, NotLoggedIn, Progress, capture_log, pause, set_lane, stoppable
+from .common import QUICK_ITEMS, Cancelled, NotLoggedIn, Progress, capture_log, pause, set_lane, stoppable
 from . import diagnostics
 from .config import feature_on, payhip_shops
 from .library import DOWNLOADABLE, FETCHERS, IMPORTABLE, PAYHIP_NO_SHOPS, PAYHIP_SIGNED_IN_NO_SHOPS, Library, STORES, cache_images, open_sign_in_pages, payhip_unread_note, sign_in_urls, unreachable_message
@@ -1666,8 +1666,9 @@ class Jobs:
             earlier = self.state.get("report") if isinstance(self.state.get("report"), dict) else {}   # (a sync's refresh)
             self._set(report={**summary, "problems": report.failed[:20], "skipped_list": report.skipped[:20],
                               **({"counts": earlier["counts"]} if isinstance(earlier.get("counts"), dict) else {}),
-                              # (Get the free ones: whether Booth's own part ran through, signed in and reached)
-                              **({"stores_done": list(report.stores_done)} if free else {})},
+                              # (Get the free ones: whether Booth's own part ran through, signed in and reached, and
+                              # the products it was asked for)
+                              **({"stores_done": list(report.stores_done), "asked": list(report.asked)} if free else {})},
                       partial=bool(summary["failed"]) or None,
                       message=(f"Done: {summary['new_assets']} new, {summary['updated']} updated"
                                + (f", {summary['failed']} couldn't be downloaded" if summary["failed"] else "") + "."))
@@ -1681,8 +1682,8 @@ class Jobs:
         """Get the free ones: a Booth wishlist's free products (local: {"set": its id, "products": [{id, name, creator,
         url, thumbnail}]}, checked by api/sets.py), each one's free files downloaded from its own page on Booth, in its
         sign-in. That's what puts a free item in your Booth library. A file already on disk isn't downloaded again,
-        only one that's missing (stores/booth.py, as for every product). Then a quick refresh of Booth, so they're
-        listed, in the library and on the wishlist."""
+        only one that's missing (stores/booth.py, as for every product): Booth is only asked to add its product. Then a
+        quick refresh of Booth, so they're listed, in the library and on the wishlist, and what it lists said."""
         products = [x for x in (local.get("products") or [])[:FREE_MOST]
                     if isinstance(x, dict) and isinstance(x.get("id"), str) and isinstance(x.get("url"), str)]
         self._set(task="free", store="booth", message=f"Getting {plural(len(products), 'free product')} from Booth")
@@ -1692,6 +1693,7 @@ class Jobs:
         if self._download(["booth"], None, free=products) is False or self._forced:
             return
         done = dict(self.state.get("report") or {})
+        asked = {str(x) for x in done.pop("asked", None) or []}
         if "booth" not in (done.get("stores_done") or []):   # not signed in to Booth, Booth unreachable...: none got
             lines = [str(x) for x in (*(done.get("problems") or []), *(done.get("skipped_list") or []))]
             if any("not signed in" in x or "sign in to Booth again" in x for x in lines):
@@ -1701,7 +1703,7 @@ class Jobs:
                 said = "Couldn't get them from Booth" + (f": {why}" if why else ".")
             self._set(task="free", report=done, message=said, error=said)
             return
-        said = self._free_said(done)
+        said = self._free_said(done, len(asked))
         self._quick_refresh(["booth"])   # (they're in your Booth library now: listed, and the wishlist read again)
         if self._forced:
             return
@@ -1709,24 +1711,40 @@ class Jobs:
             self._set(task="free", report=done, partial=True, error=None,
                       message=f"{said} {self.state.get('error') or self.state.get('message') or ''}".strip())
             return
-        self._set(task="free", report=done, partial=bool(done.get("failed") or done.get("skipped")) or None, message=said)
+        missing = self._free_unlisted(asked)
+        if missing is not None and asked:   # (said from Booth's library itself, never taken as read)
+            said += (f" {'It' if missing == 1 == len(asked) else f'{missing:,} of them'} {'is' if missing == 1 else 'are'}n't in your "
+                     f"Booth library yet, as far as Hoard can see. Refresh Booth to look again." if missing
+                     else " It's in your Booth library now." if len(asked) == 1 else " They're in your Booth library now.")
+        self._set(task="free", report=done, partial=bool(done.get("failed") or done.get("skipped") or missing) or None, message=said)
+
+    def _free_unlisted(self, asked: set) -> int | None:
+        """How many of the Booth items just asked for (their ids) your Booth library, read again since, doesn't list.
+        None when that can't be told: free downloads left out of it in Settings, or more items than a quick refresh
+        looks at."""
+        if not self.cfg["booth"].get("include_free", True):
+            return None
+        missing = len(asked - {i["id"] for i in self.lib.snapshot()[0] if i["store"] == "booth"})
+        return None if missing and len(asked) > QUICK_ITEMS else missing
 
     @staticmethod
-    def _free_said(done: dict) -> str:
+    def _free_said(done: dict, asked: int = 0) -> str:
         """What Get the free ones did, from its download's report (done): the products got, else the files got that
         were missing (or had changed); that you had them all, only when nothing was left out or failed; and what
         wasn't got: what was left out (no files on its page, a file your rules leave out, a drive not connected: the
-        log says which), and the files that failed."""
+        log says which), and what failed. asked: how many products Booth was asked for, those you had included."""
         got, files = done.get("new_assets", 0), done.get("new_files", 0) + done.get("updated", 0)
         skipped, failed = done.get("skipped", 0), done.get("failed", 0)
-        said = [f"Got {plural(got, 'free product')} from Booth: they're in your Booth library now" if got
+        said = [f"Got {plural(got, 'free product')} from Booth" if got
                 else f"Downloaded {plural(files, 'file')} you didn't have (missing, or changed) from Booth" if files
-                else "Nothing new to download: you have their files already" if not skipped and not failed
+                else "Nothing new to download: you have their files already" if not skipped and (asked or not failed)
                 else "Nothing was downloaded"]
+        if got and asked > got:
+            said.append(f"You had the files of {asked - got:,} more already")
         if skipped:
             said.append(f"{skipped:,} left out (the log says why)")
         if failed:
-            said.append(f"{plural(failed, 'file')} couldn't be downloaded (see the log)")
+            said.append(f"{failed:,} couldn't be downloaded or added (see the log)")
         return ". ".join(said) + "."
 
     def _logout(self, stores: list[str], backup: dict | None = None) -> None:

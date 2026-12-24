@@ -309,8 +309,10 @@ already in your library show as yours.
   first, then downloads each one's free files from its page on Booth, in its Booth sign-in, at Booth's own pace, and
   reads your Booth library again so they're listed as yours. On a product with free and paid variations, only the
   free files are taken. Downloading a product means you accept its creator's terms of use, on its page. A file you
-  have already is never downloaded again; one that's gone missing is. Products for adults are included only while
-  they're shown.
+  have already is never downloaded again; one that's gone missing is. A product whose files you have, but which your
+  Booth library doesn't list, has **Add on Booth** instead: Hoard asks Booth to add it, and downloads nothing. When
+  it's done, Hoard says whether your Booth library lists them. Products for adults are included only while they're
+  shown.
 - **Read it again** and **Quick refresh** (5.2), on a wishlist read from a store, read that store's lists again:
   **Read it again** all of them, and **Quick refresh** only the start of this one (its first 2 pages, or its first
   50 products, whichever is fewer), keeping what it doesn't reach, and leaving the store's other lists as they are.
