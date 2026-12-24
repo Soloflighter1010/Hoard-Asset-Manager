@@ -9,6 +9,7 @@
   // width), so the tabs still work. ui/sets.js puts it up and takes it down: ready() once the set or the sets are
   // drawn, close() to go at once.
   import MascotTeacher from './MascotTeacher.svelte';
+  import { pageZoom } from './zoom.js';
   let { title, host, watch = [], tr = s => s, done = () => {} } = $props();
   const SHOW_MS = 350, MOST_MS = 6000, LONGEST_MS = 10000;
   let place = $state(''), total = $state(0), got = $state(0), gone = $state(false), later = $state(true);
@@ -32,7 +33,9 @@
     frames++;
     const top = host && host.isConnected ? host.getBoundingClientRect().top : 0;
     const col = host && host.parentElement ? host.parentElement.getBoundingClientRect() : { left: 0, width: window.innerWidth };
-    place = `top:${Math.max(0, Math.round(top))}px;left:${Math.round(col.left)}px;width:${Math.round(col.width)}px`;
+    // (measured in the window's pixels, set in the page's: at a text size but 100%, it sat beside the sets, not over them)
+    const px = n => `${(n / pageZoom()).toFixed(2)}px`;
+    place = `top:${px(Math.max(0, top))};left:${px(col.left)};width:${px(col.width)}`;
     if (drawnAt >= 0 && frames - drawnAt >= 2) {   // (two frames after: the tiles near the screen are drawn by then)
       for (const box of watch) if (box && !box.hidden) for (const img of box.querySelectorAll('img')) if (!seen.has(img) && inView(img)) seen.add(img);
       total = seen.size;

@@ -10,8 +10,9 @@ finished beta from everyone. If you use a Mac:
 - **Beta 4 is the last beta for Macs, and it keeps working.** Hoard may still offer you newer betas, but they won't
   install, so turn off **Get beta updates** (in Settings, under Updates) for now.
 
-Beta 8 is beta 5 with all of its files for Windows and Linux. Beta 5 came out with only the Flatpak and the source zip,
-and betas 6 and 7 never came out. What's in beta 8 is otherwise the same, and this is everything new since beta 4.
+Beta 8 is beta 5 with all of its files for Windows and Linux, and one fix: Sets and Wishlists' opening screen covers
+your sets at every text size (it sat beside them at any but 100%). Beta 5 came out with only the Flatpak and the source
+zip, and betas 6 and 7 never came out. This is everything new since beta 4.
 
 Hoard 6.0 beta 8 is about waiting less: what you change shows at once, and one task no longer holds up another that has
 nothing to do with it. We also went through the whole app the way a first-time user would, and put right what would
@@ -102,8 +103,8 @@ missing. Everything in it is in beta 8, above.
 
 ## 6.0.0-beta.5
 
-The same as beta 8, above, but published with only the Flatpak and the source zip: GitHub had no Apple Silicon Mac free
-to build on, and the release went out without waiting for the rest. A release here can't be changed once it's out, so
+The same as beta 8, above, without its fix, and published with only the Flatpak and the source zip: GitHub had no Apple
+Silicon Mac free to build on, and the release went out without waiting for the rest. A release here can't be changed once it's out, so
 beta 8 has the files for Windows and Linux. Beta 5's Flatpak works as it should.
 
 ## 6.0.0-beta.4
