@@ -1,8 +1,8 @@
 """Bringing a file from your library into Blender, and remembering which product it came from.
 
-Each model or .blend file goes in a collection named after its product. Blender's own importers do the reading; this
-finds the file (taking it out of its archive if it's in one), and gives a model from a Unity package the textures its
-Unity materials use. Nothing here ever turns on Blender's Auto Run: scripts in a .blend file aren't run.
+Each model or .blend file goes in a collection named after its product (and several models brought in together, each in one
+of its own inside that). Blender's own importers do the reading; this finds the files (taking them out of their archive if
+they're in one), and gives a model from a Unity package the textures its Unity materials use. Nothing here ever turns on Blender's Auto Run: scripts in a .blend file aren't run.
 """
 # (no "from __future__ import annotations" here: Blender reads the properties from the annotations themselves)
 import contextlib
@@ -241,102 +241,165 @@ def temporary() -> Path:
     return Path(tempfile.mkdtemp(prefix="hoard-", dir=bpy.app.tempdir or None))
 
 
-def bring_model(context, lib, product, item, held, textures: bool):
-    """Import a model. A generator: it yields the slow work (reading archives) for its operator to do beside Blender,
-    is sent the answer, and does what touches Blender itself in between. Its last answer is what to say."""
-    tools = importers(item.name)
-    if not tools:
-        raise Failed(say("This Blender can't open {} files.").format(os.path.splitext(item.name)[1].lower()))
+def _bring_in(context, item, path: Path, tools: list, collection) -> tuple[dict, dict]:
+    """Have one of Blender's importers read a model into a collection. Returns what it added, and {each of its materials:
+    what it's called in the model}."""
+    before, said = _held(), None
+    # (an .abc has no materials of its own: Blender gives it this file's, by their names)
+    with _Into(context, collection), contextlib.nullcontext() if item.name.lower().endswith(".abc") else _OwnNames() as own:
+        for op, settings in tools:
+            try:
+                if "FINISHED" in op(filepath=str(path), **settings) and _new(before)["objects"]:
+                    break
+            except RuntimeError as e:   # (the importer's own words)
+                said = said or _own_words(e, path)
+        else:
+            raise Failed(say("Blender couldn't import {}.").format(item.name) + (f" {said}" if said else ""))
+    made = _new(before)
+    _gather(context.scene, collection, made)
+    return made, own.names if own else {}
+
+
+def _unless_empty(collection) -> None:
+    """Take away a collection that was made for something that didn't come in."""
+    if not collection.all_objects and not marked(collection):
+        bpy.data.collections.remove(collection)
+
+
+def bring_models(context, lib, product, items: list, held, textures: bool):
+    """Import models. A generator: it yields the slow work (reading archives, once for all of them) for its operator to do
+    beside Blender, is sent the answer, and does what touches Blender itself in between. Its last answer is what to say,
+    and how: as a WARNING when some didn't come in. Stopped between two models, those that are in stay."""
+    many, came, wrong, stopped = len(items) > 1, [], [], False
+    tools = {item: importers(item.name) for item in items}
+    todo = [item for item in items if tools[item]]
+    for ending in sorted({os.path.splitext(item.name)[1].lower() for item in items if not tools[item]}):
+        wrong.append(say("This Blender can't open {} files.").format(ending))
+    if not todo:
+        raise Failed(wrong[0])
     folder = temporary()
     try:
-        given = list(contents.looks_for(held, item, list(held.looks.get(item.archive, {}).get("models", {}).get(item.guid, {}))).values()) \
-            if textures and item.guid else []
-        # (the textures its settings name come out in the same reading of the package as the model)
-        early = list(contents.pictures_for(held, item, given).values())
-        where = yield lambda tell, stop: contents.take_out(lib, product, [item, *early], folder, tell, stop)
-        if item.inside:
-            yield lambda tell, stop: contents.take_named(lib, product, item, where[item], folder, stop)
+        # (the textures their settings name come out in the same reading of the package as the models)
+        given = {item: list(contents.looks_for(held, item, list(held.looks.get(item.archive, {}).get("models", {}).get(item.guid, {}))).values())
+                 for item in todo if textures and item.guid}
+        early = dict.fromkeys(i for item, looks in given.items() for i in contents.pictures_for(held, item, looks).values())
+        where = yield lambda tell, stop: contents.take_out(lib, product, [*todo, *early], folder, tell, stop)
+        if any(item.inside for item in todo):
+            yield lambda tell, stop: [contents.take_named(lib, product, item, where[item], folder, stop) for item in todo if item.inside]
         _object_mode(context)
-        before = _held()
-        collection = _own_collection(context, product)
-        # (an .abc has no materials of its own: Blender gives it this file's, by their names)
-        with _Into(context, collection), contextlib.nullcontext() if item.name.lower().endswith(".abc") else _OwnNames() as own:
-            said = None
-            for op, settings in tools:
-                try:
-                    if "FINISHED" in op(filepath=str(where[item]), **settings) and _new(before)["objects"]:
-                        break
-                except RuntimeError as e:   # (the importer's own words)
-                    said = said or _own_words(e, where[item])
-            else:
-                if not collection.all_objects and not marked(collection):
-                    bpy.data.collections.remove(collection)
-                raise Failed(say("Blender couldn't import {}.").format(item.name) + (f" {said}" if said else ""))
-        made = _new(before)
-        _gather(context.scene, collection, made)
-        missing = 0
-        if textures:
-            missing = yield from _dress(lib, product, item, held, made, folder, where, own.names if own else {})
-            made = _new(before)
-        _pack(made["images"])
-        for things in made.values():
-            for thing in things:
+        before, top = _held(), _own_collection(context, product)
+        for n, item in enumerate(todo):
+            own = top
+            try:
+                if many:   # (between two of them, Blender shows how far it's got, and hears Esc)
+                    yield holding(lambda tell, stop: stop(), say("Hoard: importing {} of {}. Esc to stop.").format(n + 1, len(todo)))
+                    own = bpy.data.collections.new(Path(item.name).stem[:60])
+                    top.children.link(own)
+                came.append((item, *_bring_in(context, item, where[item], tools[item], own)))
+                if many:
+                    mark(own, product, item)
+            except contents.Stopped:
+                stopped = True
+                break
+            except Failed as e:
+                wrong.append(str(e))
+                if many:
+                    _unless_empty(own)
+        if not came:
+            _unless_empty(top)
+            raise contents.Stopped if stopped else Failed(wrong[0])
+        missing = (yield from _dress(lib, product, held, came, folder, where)) if textures else 0
+        pictures = _new(before)["images"]
+        _pack(pictures)
+        for item, made, _names in came:
+            for thing in (*made["objects"], *made["collections"], *made["materials"]):
                 mark(thing, product, item)
-        mark(collection, product, item)
-        text = say("Imported {}.").format(item.name)
+        for image in pictures:
+            mark(image, product, _whose(image, came))
+        mark(top, product, came[0][0])
+        session.state.ticked.difference_update(item for item, *_ in came)
+        if not many:
+            text = say("Imported {}.").format(came[0][0].name)
+        elif stopped:
+            text = say("Stopped after {} of {} models.").format(len(came), len(items))
+        elif len(came) == len(items):
+            text = say("Imported {} models.").format(len(came))
+        else:
+            text = say("Imported {} of {} models.").format(len(came), len(items))
         if any(c.users and os.path.realpath(bpy.path.abspath(c.filepath)).startswith(os.path.realpath(folder) + os.sep) for c in bpy.data.cache_files):
             folder = None   # (Blender reads an .abc's or .usd's animation from the file as it plays: it stays until Blender closes)
             text += " " + say("Its animation is read from the file as it plays, so it's gone once Blender closes: to keep it, unpack the download "
                               "and import it from there.")
-        return text + (" " + say("{} of its textures couldn't be found.").format(missing) if missing else "")
+        if missing:
+            text += " " + (say("{} of their textures couldn't be found.") if many else say("{} of its textures couldn't be found.")).format(missing)
+        return (" ".join([text, *wrong[:3]]), "WARNING") if wrong else text
     finally:
         if folder:
             shutil.rmtree(folder, ignore_errors=True)
 
 
-def _dress(lib, product, item, held, made: dict, folder: Path, where: dict, own: dict):
+def _whose(image, came: list):
+    """The model a picture came with: the first that shows it."""
+    for item, made, _names in came:
+        if any(n.type == "TEX_IMAGE" and n.image == image for m in made["materials"] if m.node_tree for n in m.node_tree.nodes):
+            return item
+    return came[0][0]
+
+
+def _dress(lib, product, held, came: list, folder: Path, where: dict):
     """Give what was imported its textures: the pictures it names and Blender didn't find, then what its Unity materials
-    use. own: {a material: its name in the model}. Returns how many of those it couldn't be given."""
-    # (by whether the file is there, not whether there's a picture: the .obj importer stands a magenta one in for it)
-    lost = [i for i in made["images"] if i.source == "FILE" and not i.packed_file and not os.path.isfile(bpy.path.abspath(i.filepath))]
-    named = {i: contents.by_name(held, item, i.filepath or i.name) for i in lost}
-    looks = contents.looks_for(held, item, list(own.values())) if item.guid else {}
-    pictures = contents.pictures_for(held, item, looks.values())
-    wanted = [i for i in dict.fromkeys([*filter(None, named.values()), *pictures.values()]) if i not in where]
+    use. came: [(a file, what it added, {a material: its name in the model})]. What they all need is taken out at once, and
+    a picture two of them use is loaded once. Returns how many couldn't be found."""
+    needs = []
+    for item, made, own in came:
+        # (by whether the file is there, not whether there's a picture: the .obj importer stands a magenta one in for it)
+        lost = [i for i in made["images"] if i.source == "FILE" and not i.packed_file and not os.path.isfile(bpy.path.abspath(i.filepath))]
+        looks = contents.looks_for(held, item, list(own.values())) if item.guid else {}
+        needs.append((own, {i: contents.by_name(held, item, i.filepath or i.name) for i in lost}, looks, contents.pictures_for(held, item, looks.values())))
+    wanted = [i for i in dict.fromkeys(i for _own, named, _looks, pictures in needs for i in (*filter(None, named.values()), *pictures.values()))
+              if i not in where]
     if wanted:
         try:
             more = yield holding(lambda tell, stop: contents.take_out(lib, product, wanted, folder / "textures", tell, stop))
             where.update(more)
-        except (contents.Stopped, contents.CantOpen):   # (the model is in already: it stays, without them)
+        except (contents.Stopped, contents.CantOpen):   # (the models are in already: they stay, without them)
             pass
-    missing = 0
-    for image, found in named.items():
-        if found in where:
-            _swap(image, where[found])
-        else:
-            missing += 1
-    missing += sum(1 for i in pictures.values() if i not in where)
-    loaded: dict[str, object] = {}
-    for m, name in own.items():
-        look = looks.get(name)
-        if look:
-            _wear(m, look, {g: where[i] for g, i in pictures.items() if i in where}, loaded)
-    return missing
+    missing, loaded = set(), {}
+    for own, named, looks, pictures in needs:
+        for image, found in named.items():
+            if found in where:
+                _swap(image, where[found], loaded)
+            else:
+                missing.add(os.path.basename((image.filepath or image.name).replace("\\", "/")).casefold())
+        missing.update(i for i in pictures.values() if i not in where)
+        for m, name in own.items():
+            look = looks.get(name)
+            if look:
+                _wear(m, look, {g: where[i] for g, i in pictures.items() if i in where}, loaded)
+    for (path, *_), image in loaded.items():   # (one numbered for a stand-in of the same name, that's gone now)
+        name = os.path.basename(path)
+        if image.name[:-4] == name and name not in bpy.data.images:
+            image.name = name
+    return len(missing)
 
 
-def _swap(lost, path: Path) -> None:
+def _swap(lost, path: Path, loaded: dict) -> None:
     """Put the real picture everywhere a lost one is used (it can't always be loaded again itself: Blender 4's .obj
-    importer makes its stand-in another kind of image)."""
-    image = bpy.data.images.load(str(path), check_existing=False)
-    image.alpha_mode = lost.alpha_mode
-    try:
-        image.colorspace_settings.name = lost.colorspace_settings.name
-    except TypeError:
-        pass   # (none was set)
-    name = lost.name
+    importer makes its stand-in another kind of image). One that's in already, read the same way, is used again."""
+    key, name = (str(path), lost.alpha_mode, lost.colorspace_settings.name), lost.name
+    image = loaded.get(key)
+    fresh = image is None
+    if fresh:
+        image = loaded[key] = bpy.data.images.load(str(path), check_existing=False)
+        image.alpha_mode = lost.alpha_mode
+        try:
+            image.colorspace_settings.name = lost.colorspace_settings.name
+        except TypeError:
+            pass   # (none was set)
     lost.user_remap(image)
     bpy.data.images.remove(lost)
-    image.name = name
+    if fresh:
+        image.name = name
 
 
 def _picture(path: Path, loaded: dict, data: bool = False):
@@ -472,7 +535,7 @@ def blend_holds(path: Path) -> dict:
 
 
 def bring_blend(context, lib, product, item, held, path: Path, names: list[str], link: bool, folder: Path):
-    """Append (or link) what's named from a .blend file: ["Collection/Hats", "Object/Hat"]. A generator, as bring_model is."""
+    """Append (or link) what's named from a .blend file: ["Collection/Hats", "Object/Hat"]. A generator, as bring_models is."""
     _object_mode(context)
     before = _held()
     collection = _own_collection(context, product)
@@ -487,7 +550,7 @@ def bring_blend(context, lib, product, item, held, path: Path, names: list[str],
         raise Failed(say("Blender couldn't import {}.").format(item.name))
     missing = 0
     if not link:
-        missing = yield from _dress(lib, product, item, held, made, folder, {item: path}, {})
+        missing = yield from _dress(lib, product, held, [(item, made, {})], folder, {item: path})
         made = _new(before)   # (a lost picture has been changed for the real one)
         _pack(made["images"])
     for things in made.values():
@@ -501,7 +564,7 @@ def bring_blend(context, lib, product, item, held, path: Path, names: list[str],
 # ----------------------------------------------------------------------------- pictures
 
 def bring_picture(context, lib, product, item, material: bool):
-    """Add a picture to this file, or a new material that shows it, on the chosen object. A generator, as bring_model is."""
+    """Add a picture to this file, or a new material that shows it, on the chosen object. A generator, as bring_models is."""
     folder = temporary()
     try:
         where = yield lambda tell, stop: contents.take_out(lib, product, [item], folder, tell, stop)
@@ -534,10 +597,11 @@ def bring_picture(context, lib, product, item, material: bool):
 
 # ----------------------------------------------------------------------------- the operators
 
-def holding(work):
+def holding(work, text: str | None = None):
     """Slow work in the middle of an import, with some of it in the file already: nothing else can be done in Blender
-    until it's over (undoing it half way, say, would take away what's being worked on)."""
-    work.holding = True
+    until it's over (undoing it half way, say, would take away what's being worked on). text: what the status bar says
+    meanwhile, when it isn't how much has been read."""
+    work.holding, work.text = True, text
     return work
 
 
@@ -546,7 +610,7 @@ class _Job:
     file is opened."""
 
     def __init__(self, todo):
-        self.todo, self.holding = todo, getattr(todo, "holding", False)
+        self.todo, self.holding, self.text = todo, getattr(todo, "holding", False), getattr(todo, "text", None)
         self.got = None        # (its answer, what went wrong), once it's done
         self.part, self.stopped = 0.0, False
         threading.Thread(target=self.run, name="hoard-import", daemon=True).start()
@@ -623,6 +687,8 @@ class Slow:
             self.result = self.over(context, end.value)
             return True
         self.job = _Job(todo)
+        if self.job.text:   # (it may be over before the next look at it)
+            context.workspace.status_text_set(self.job.text)
         return False
 
     def modal(self, context, event):
@@ -632,9 +698,11 @@ class Slow:
         if event.type != "TIMER":
             return {"RUNNING_MODAL"} if event.type == "ESC" or self.job.holding else {"PASS_THROUGH"}
         if self.job.got is None:
-            context.workspace.status_text_set(say("Hoard: taking it out of its download, {}%. Esc to stop.").format(int(self.job.part * 100)))
+            context.workspace.status_text_set(self.job.text or say("Hoard: taking it out of its download, {}%. Esc to stop.").format(int(self.job.part * 100)))
             return {"PASS_THROUGH"}
         answer, wrong = self.job.got
+        if self.job.stopped and wrong is None:   # (Esc, just as it was done: or while Blender itself was reading a model)
+            wrong = contents.Stopped()
         try:
             if not self.step(context, answer, wrong):
                 return {"PASS_THROUGH"}
@@ -660,24 +728,26 @@ class Slow:
         context.window_manager.event_timer_remove(self.timer)
         context.workspace.status_text_set(None)
 
-    def over(self, context, text: str):
-        """It's done: say so."""
+    def over(self, context, said):
+        """It's done: say so. said: the words, or (the words, "WARNING")."""
         session.state.used_cache = (0.0, None, [])
-        self.report({"INFO"}, text)
+        text, how = said if isinstance(said, tuple) else (said, "INFO")
+        self.report({how}, text)
         session.redraw()
         return {"FINISHED"}
 
 
-def chosen(at: int):
-    """The file at a place in the list, with its product and all that's in its downloads. Fails when it isn't there, or
-    the catalog can't be trusted."""
+def chosen(at: int | None = None):
+    """The file at a place in the list, or a list of those that are ticked, with its product and all that's in its downloads.
+    Fails when there isn't one, or the catalog can't be trusted."""
     s = session.state
     product = session.product()
-    if product is None or s.contents is None or not 0 <= at < len(s.files):
+    ticked = [f for f in s.files if f in s.ticked] if at is None else []
+    if product is None or s.contents is None or not (ticked if at is None else 0 <= at < len(s.files)):
         raise Failed(say("Choose a product and a file first."))
     if not s.lib.trusted:
         raise Failed(say("Something other than Hoard changed your catalog, so nothing is imported from it. Choose Sync in Hoard, then Reload."))
-    return s.lib, product, s.files[at], s.contents
+    return s.lib, product, ticked if at is None else s.files[at], s.contents
 
 
 class HOARD_OT_import_model(Slow, bpy.types.Operator):
@@ -691,7 +761,20 @@ class HOARD_OT_import_model(Slow, bpy.types.Operator):
     def begin(self, context):
         """The model at this place in the list."""
         lib, product, item, held = chosen(self.at)
-        return bring_model(context, lib, product, item, held, context.window_manager.hoard.textures)
+        return bring_models(context, lib, product, [item], held, context.window_manager.hoard.textures)
+
+
+class HOARD_OT_import_models(Slow, bpy.types.Operator):
+    """Import every model that's ticked."""
+    bl_idname = "hoard.import_models"
+    bl_label = "Import Ticked"
+    bl_description = "Import every model you've ticked, each into a collection of its own inside the product's"
+    bl_options = {"UNDO"}
+
+    def begin(self, context):
+        """Those that are ticked, in the list's order."""
+        lib, product, items, held = chosen()
+        return bring_models(context, lib, product, items, held, context.window_manager.hoard.textures)
 
 
 class HOARD_OT_import_picture(Slow, bpy.types.Operator):
@@ -844,4 +927,4 @@ class HOARD_OT_choose(Slow, bpy.types.Operator):
         asking.clear()
 
 
-classes = (HoardName, HOARD_OT_import_model, HOARD_OT_import_picture, HOARD_OT_import_blend, HOARD_OT_choose)
+classes = (HoardName, HOARD_OT_import_model, HOARD_OT_import_models, HOARD_OT_import_picture, HOARD_OT_import_blend, HOARD_OT_choose)

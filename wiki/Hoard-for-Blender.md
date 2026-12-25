@@ -17,6 +17,8 @@ In the 3D View, open the sidebar (press **N**) and choose the **Hoard** tab.
 - **Import** a model: `.fbx`, `.obj`, `.glb`, `.gltf`, `.vrm`, `.stl`, `.ply`, `.usd` and `.abc` (and `.dae`, in Blenders
   that still open it), with Blender's own importers. Only the file you chose is taken out of its archive. It goes in a
   collection named after its product.
+- **Several at once:** tick the models you want, or choose **Tick All**, and import them together. Drag down the boxes to
+  tick many. Each goes in a collection of its own inside the product's, so you can hide one without the others.
 - **With its textures.** A model from a Unity package comes in with the images its Unity materials use, its colour and
   its normal map, where Blender alone would bring it in grey. A model that names its textures gets the ones of the
   same name from its download. Untick **With its textures** for the model alone. Shader effects (lilToon's or
@@ -32,8 +34,9 @@ In the 3D View, open the sidebar (press **N**) and choose the **Hoard** tab.
 - **Store Page** and **Folder** open the product's page on its store, and its folder in your library. **Open in Hoard** shows
   it in the Hoard app (6.0 or newer).
 
-A big package takes a moment to read. The status bar says how far it's got, and **Esc** stops it. One import runs at a time. An import can be undone
-like anything else in Blender.
+A big package takes a moment to read. The status bar says how far it's got, and **Esc** stops it: of several models, those
+that are in already stay. One import runs at a time. An import can be undone like anything else in Blender, several models in
+one step.
 
 It's in English, Japanese and Korean, whichever Blender is in.
 
