@@ -396,6 +396,34 @@ class SomeoneNew(IsolatedTestCase):
         self.assertIsNone(self.srv.lib.data["stores"]["gumroad"]["error"])
 
     @unittest.skipUnless(BROWSER, "needs Playwright's Chromium")
+    def test_setup_reads_only_the_stores_you_signed_in_to(self):
+        for s in ("booth", "gumroad"):
+            self.srv.cfg[s]["enabled"] = True
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch()
+            for opened, read in ((None, []), ("gumroad", [["gumroad"]])):
+                page, asked = browser.new_page(), []
+                page.route("**/api/login", lambda r: r.fulfill(json={"ok": True}))
+                page.route("**/api/refresh", lambda r, _request, asked=asked: (asked.append(json.loads(r.request.post_data)["stores"]), r.fulfill(json={"ok": True})))
+                page.goto(self.srv.entry_url())
+                page.wait_for_function("() => DATA && DATA.version")
+                page.evaluate("openSetup().then(() => { SETUP.step = setupSteps().indexOf('signin'); renderSetup(); })")
+                page.locator("#setupTitle", has_text="Sign in to your stores").wait_for()
+                if opened:   # (its window may still be open when setup ends: it's read once that's closed)
+                    page.click(f'[data-signin="{opened}"]')
+                    page.locator(f'[data-signin="{opened}"][disabled]').wait_for()
+                page.evaluate("() => { SETUP.step = setupSteps().length - 1; renderSetup(); }")
+                page.click("#setupNext")
+                page.locator("#setup").wait_for(state="hidden")
+                for _ in range(40 if read else 8):   # (it's asked once the library has been read again)
+                    if asked:
+                        break
+                    page.wait_for_timeout(100)
+                self.assertEqual(asked, read, opened)
+                page.close()
+            browser.close()
+
+    @unittest.skipUnless(BROWSER, "needs Playwright's Chromium")
     def test_the_stores_window(self):
         for s in ("booth", "gumroad", "payhip", "itch"):
             self.srv.cfg[s]["enabled"] = False

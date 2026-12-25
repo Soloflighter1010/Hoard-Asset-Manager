@@ -884,7 +884,8 @@ const storeLabel = s => s === "Itch" ? "itch.io" : s;
 
 /* ---------- closing Hoard while it's working: stop it first, carry on in the background, or close at once */
 /* ---------- the setup assistant: on first start, and from Settings (Set up Hoard) */
-const SETUP = { step: 0, st: null, timer: null, busy: false, watching: false, firstRun: false, picked: false,
+const SETUP = { asked: new Set(), step: 0,   // (asked: the stores whose sign-in it opened)
+  st: null, timer: null, busy: false, watching: false, firstRun: false, picked: false,
   kono: "", installFailed: null };   // kono: a KonoAsset data folder to bring in once the stores are read (issue #305);
                                      // installFailed: the browser download's failure, {error, reason}, shown on its step
 // Which stores the stores step ticks. The first time, only the ones you already have items from (all of them used to
@@ -1068,9 +1069,10 @@ const SETUP_WIRES = {
       viewListen("library", b, "click", async () => {
         if (b.dataset.signin === "itch") { openItchKey(async () => { await setupStatus(); renderSetup(); }); return; }
         // (refresh: false: the store isn't read straight after, so setup isn't held up while it is; Finish reads every
-        // store, issue #373)
+        // store you signed in to, issue #373)
         const r = await apiPost("/api/login", { stores: [b.dataset.signin], refresh: false });
         if (!r.ok) { toast(r.data.error || "Signing in didn't start."); return; }
+        SETUP.asked.add(b.dataset.signin);
         b.disabled = true;   // (only this store's: the others can be signed in to as well)
         const name = SETUP.st.stores[b.dataset.signin].label;
         $("#signinProgress").textContent = r.data.queued
@@ -1224,8 +1226,9 @@ function wireSetup() {
         await apiPost("/api/setup/done", { done: true });
         closeSetup();
         await load();
-        // (only those you've signed in to: a store asked without a sign-in has nothing to give, and says so)
-        const on = STORE_ORDER.filter(s => SETUP.st.stores[s].enabled && !SETUP.st.stores[s].retired && SETUP.st.stores[s].signed_in);
+        // (only those you've signed in to, or whose sign-in may still be open: one read without has nothing to give)
+        const on = STORE_ORDER.filter(s => SETUP.st.stores[s].enabled && !SETUP.st.stores[s].retired
+                                           && (SETUP.st.stores[s].signed_in || SETUP.asked.has(s)));
         if (on.length) await runJob("/api/refresh", on, true);
         if (SETUP.kono && SETUP.konoLocal && !await featureNeeded("local")) SETUP.kono = "";   // (Local off: not brought in)
         if (SETUP.kono) {   // (queued after reading the stores, so what's in your library is matched)
