@@ -1,5 +1,16 @@
 # Changelog
 
+## 6.0.0-beta.9
+
+This beta says why Hoard's notifications aren't showing on Windows.
+
+### Fixed
+
+- **Settings says when Windows has notifications off.** With **Notifications** off in Windows' own Settings, Windows
+  takes every app's notifications and shows none of them, so Hoard said "Shown. Check that it appeared." for a sample
+  nobody could see. Settings now says that they're off, with **Open Windows' settings** to turn them on.
+- **A sample your system refused says so**, on Windows, Linux and Macs, where it also said "Shown".
+
 ## 6.0.0-beta.8
 
 **Mac support for betas is suspended until further notice.** From this one on, betas are for Windows and Linux only.
