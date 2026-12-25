@@ -341,6 +341,28 @@ def its_icons_and_words():
     view.language = was
 
 
+def a_name_keeps_its_room():
+    """A row gives a long creator's name a third at most, a short one what it needs, and a narrow sidebar none."""
+    from types import SimpleNamespace as Some
+
+    class Row:
+        """What a row is asked for."""
+        def __init__(self, said): self.said = said
+        def label(self, text, **_): self.said.append(text)
+        def row(self): return Row(self.said)
+        def split(self, factor, align): self.said.append(round(factor, 2)); return Row(self.said)
+
+    def drawn(wide, aside, scale=1.0):
+        said = []
+        panel._named(Row(said), Some(region=Some(width=wide), preferences=Some(system=Some(ui_scale=scale))), "A Long Product Name", aside, icon="PACKAGE")
+        return said
+    same(drawn(300, "PACIFIA Virtual Shop and Friends"), [0.66, "A Long Product Name", "PACIFIA Virtual Shop and Friends"])
+    same(drawn(600, "PACIFIA Virtual Shop and Friends", 2.0), [0.66, "A Long Product Name", "PACIFIA Virtual Shop and Friends"])
+    assert drawn(300, "Kit")[0] > 0.75, drawn(300, "Kit")
+    same(drawn(240, "Kit"), ["A Long Product Name"])
+    same(drawn(300, None), ["A Long Product Name"])
+
+
 def switched_off_and_on():
     addon_utils.disable(NAME)
     assert not hasattr(bpy.types.WindowManager, "hoard"), "nothing is left behind"
@@ -351,7 +373,7 @@ def switched_off_and_on():
 for t in [the_library, choosing_a_product, a_unity_avatar_with_its_textures, saved_and_opened_again, twice_goes_in_the_same_collection,
           without_textures, a_zip_with_its_textures_beside_it, a_package_in_a_zip, every_kind_of_model, a_blend_file, a_blend_file_asks,
           pictures, from_edit_mode, what_wont_open, a_catalog_something_else_changed, the_credits, a_search_while_it_reloads,
-          a_folder_chosen_from_an_open_file, a_newer_download, its_icons_and_words,
+          a_folder_chosen_from_an_open_file, a_newer_download, its_icons_and_words, a_name_keeps_its_room,
           switched_off_and_on]:
     test(t)
 print(f"BLENDER {bpy.app.version_string}: {len(failed)} failed {failed}")

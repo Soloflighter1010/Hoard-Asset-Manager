@@ -3,6 +3,7 @@
 ## 0.2.0
 
 - **Open in Hoard** shows the chosen product in the Hoard app (6.0 or newer), at its details.
+- **A product's name keeps its room** in the list. A long creator's name used to squeeze it down to a few letters.
 
 ## 0.1.0
 

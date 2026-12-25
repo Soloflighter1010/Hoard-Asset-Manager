@@ -3,7 +3,8 @@
 // - the main button names your system and goes to its download,
 // - each download button gets its file's own address from the latest release (latest.json, written when the site is
 //   deployed; else it opens the releases page), and the page says which release (Latest.svelte),
-// - Copy copies the VCC listing's address,
+// - Get Hoard for Blender gets its newest .zip (blender/index.json, beside it on this site), and can be dragged into Blender,
+// - Copy copies the address beside it, for VCC or Blender,
 // - the store tabs on the front page tint the glow and say what Hoard does on each store, as the app's tabs do,
 // - the front page's videos play in its player (which one, and in which language), instead of opening on their own,
 // - the docs' search box finds any section of the docs (DocSearch.svelte: docs/search.json, or docs/ja/search.json
@@ -59,13 +60,30 @@ if (document.querySelector("a[data-file]")) fetch(new URL("latest.json", HERE))
   })
   .catch(() => { /* the buttons open the releases page instead */ });
 
-const copy = document.getElementById("copyListing"), field = document.getElementById("listingUrl");
-if (copy && field) {
+// Hoard for Blender's newest .zip, on this site beside the listing Blender reads for its updates (both written when the site
+// is deployed; without them, the button opens its releases). A click downloads it. Dragged into Blender 4.2 or newer, the
+// button installs it: Blender reads the rest of the address, which says where its updates come from.
+const blender = document.getElementById("getBlender");
+if (blender) fetch(new URL("blender/index.json", HERE))
+  .then(r => (r.ok ? r.json() : Promise.reject(r.status)))
+  .then(({ data: [newest] }) => {
+    const listing = new URL("blender/index.json", HERE), zip = new URL(newest.archive_url, listing);
+    if (!/^hoard-for-blender-[\d.]+\.zip$/.test(zip.href.replace(new URL(".", listing).href, ""))) return;
+    zip.search = new URLSearchParams({ repository: listing.href, blender_version_min: newest.blender_version_min });
+    blender.href = zip.href;
+    blender.addEventListener("click", () => toast("Downloading. Then drag the .zip into Blender's window."));
+  })
+  .catch(() => { /* the button opens its releases instead */ });
+
+// An address to add in another program (VCC, Blender): its button copies it, and says where to paste it.
+for (const copy of document.querySelectorAll("button[data-copies]")) {
+  const field = document.getElementById(copy.dataset.copies);
+  if (!field) continue;
   copy.addEventListener("click", async () => {
     try { await navigator.clipboard.writeText(field.value); }
     catch (e) { field.select(); document.execCommand && document.execCommand("copy"); }
     copy.textContent = "Copied";
-    toast("Copied. Paste it in VCC › Settings › Packages › Add Repository.");
+    toast(copy.dataset.then);
     setTimeout(() => { copy.textContent = "Copy"; }, 1800);
   });
   field.addEventListener("focus", () => field.select());
@@ -157,7 +175,7 @@ document.addEventListener("keydown", e => {
 });
 
 // The screenshots open bigger, in the lightbox.
-const shots = [...document.querySelectorAll(".hero .shot img, .gallery figure img")];
+const shots = [...document.querySelectorAll(".hero .shot img, .gallery figure img, .unity figure img")];
 if (shots.length && typeof HTMLDialogElement === "function") mount(Lightbox, { target: document.body, props: { shots } });
 
 // the logo, poked five times on the front page

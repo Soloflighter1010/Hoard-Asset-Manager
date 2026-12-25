@@ -142,11 +142,19 @@ def _roomy(context) -> bool:
     return context.region.width > 260 * (context.preferences.system.ui_scale or 1.0)
 
 
-def _aside(row, text: str) -> None:
-    """Something said quietly, at the end of a row."""
-    sub = row.row()
+def _named(row, context, text: str, aside: str | None, **icon):
+    """A name, and something said quietly at the end of its row: as wide as that is, but never over a third of the row,
+    so a long creator's name leaves room for the product's."""
+    if aside is None or not _roomy(context):
+        row.label(text=text, translate=False, **icon)
+        return
+    room = max(context.region.width / (context.preferences.system.ui_scale or 1.0) - 60, 1)   # (less the list's edges)
+    share = min((_wide(aside) * 6.4 + 24) / room, 0.34)
+    both = row.split(factor=1 - share, align=True)
+    both.label(text=text, translate=False, **icon)
+    sub = both.row()
     sub.alignment, sub.active = "RIGHT", False
-    sub.label(text=text, translate=False)
+    sub.label(text=aside, translate=False)
 
 
 def _size(n) -> str:
@@ -171,9 +179,7 @@ class HOARD_UL_products(bpy.types.UIList):
         p = shown[index]
         picture = session.picture(p)
         row = layout.row(align=True)
-        row.label(text=p.name, translate=False, **({"icon_value": picture} if picture else {"icon": "PACKAGE"}))
-        if _roomy(context):
-            _aside(row, p.creator)
+        _named(row, context, p.name, p.creator, **({"icon_value": picture} if picture else {"icon": "PACKAGE"}))
 
     def filter_items(self, context, data, name):
         """Hoard's own search does this, above the list."""
@@ -195,9 +201,7 @@ class HOARD_UL_files(bpy.types.UIList):
             return
         f = files[index]
         row = layout.row(align=True)
-        row.label(text=f.name, translate=False, icon=self.ICONS[f.kind])
-        if f.name in session.state.twins and _roomy(context):   # (which is which)
-            _aside(row, f.source)
+        _named(row, context, f.name, f.source if f.name in session.state.twins else None, icon=self.ICONS[f.kind])   # (which is which)
         _import_button(row, f, index, text="", icon="IMPORT", emboss=False)
 
     def filter_items(self, context, data, name):

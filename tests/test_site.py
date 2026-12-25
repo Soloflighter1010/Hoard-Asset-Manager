@@ -168,8 +168,8 @@ class TheSite(IsolatedTestCase):
         self.assertNotRegex(css, r"url\(\s*[\"']?https?://|@import")
         # (site.js is built from site-ui/site.js and the Svelte parts it draws with: scripts/build_site_ui.mjs)
         js = "".join(p.read_text("utf-8") for p in site_sources(REPO / "site-ui" / "site.js"))
-        self.assertEqual(set(re.findall(r"fetch\((?:new URL\()?[`'\"]([^`'\"]*)", js)), {"latest.json", "search.json"},
-                         "only the latest release's files and the docs' search list, both from the site itself")
+        self.assertEqual(set(re.findall(r"fetch\((?:new URL\()?[`'\"]([^`'\"]*)", js)), {"latest.json", "search.json", "blender/index.json"},
+                         "only the latest release's files, Hoard for Blender's listing and the docs' search list, all from the site itself")
         self.assertNotIn("api.github.com", js, "a visit never asks GitHub: the deploy writes latest.json")
         deploy = (REPO / ".github" / "workflows" / "build-listing.yml").read_text("utf-8")
         self.assertIn("releases/latest", deploy)
@@ -177,7 +177,7 @@ class TheSite(IsolatedTestCase):
         self.assertNotIn("innerHTML", js, "nothing from GitHub's answer becomes page markup")
         self.assertNotIn("{@html", js, "nothing from GitHub's answer becomes page markup")
         built = (SITE / "site.js").read_text("utf-8")
-        self.assertEqual(built.count("fetch("), 2, "and what's built from them asks for nothing more")
+        self.assertEqual(built.count("fetch("), 3, "and what's built from them asks for nothing more")
         self.assertNotIn("api.github.com", built)
 
     def test_each_page_links_its_stylesheet_by_version(self):
@@ -1048,6 +1048,83 @@ class InABrowser(IsolatedTestCase):
             page.wait_for_function("() => document.getElementById('watch').hidden")
             browser.close()
 
+    def test_hoard_for_blender_is_on_the_front_page(self):
+        """Hoard for Blender had words and a button there, and no picture: it has one now, and a way to it from the top
+        and the bar. Its address and VCC's each have a button that copies it."""
+        from playwright.sync_api import sync_playwright
+        with sync_playwright() as p:
+            browser = p.chromium.launch()
+            page = browser.new_page(viewport={"width": 1280, "height": 860})
+            page.route("https://**", lambda route: route.abort())
+            page.add_init_script("""window.copied = [];
+                Object.defineProperty(navigator, "clipboard", { value: { writeText: async t => { window.copied.push(t); } } });""")
+            page.goto((SITE / "index.html").as_uri())
+            page.wait_for_function("() => document.documentElement.classList.contains('js')")
+            self.assertEqual(page.locator('.bar a[href="./#blender"], .hero a[href="#blender"]').count(), 2)
+            picture = page.locator("#blender figure img")
+            picture.scroll_into_view_if_needed()
+            page.wait_for_function("() => document.querySelector('#blender figure img').naturalWidth > 0")
+            self.assertGreater(len(picture.get_attribute("alt")), 60)
+            for field, where in (("listingUrl", "VCC"), ("blenderUrl", "Blender")):
+                page.click(f'button[data-copies="{field}"]')
+                page.wait_for_function("n => window.copied.at(-1) === document.getElementById(n).value", arg=field)
+                self.assertIn(f"Paste it in {where} ", page.inner_text("body"))
+            self.assertEqual(page.evaluate("window.copied"), ["https://hoard.furryup.link/index.json", "https://hoard.furryup.link/blender/index.json"])
+            page.set_viewport_size({"width": 340, "height": 800})
+            self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"), 340, "nothing off a phone's side")
+            browser.close()
+
+    def test_the_bar_stays_on_one_line(self):
+        """Its tabs had 12 px to spare, and letters are wider where each takes a whole number of pixels: the bar took two
+        lines there. The tabs give way now."""
+        from playwright.sync_api import sync_playwright
+        with sync_playwright() as p:
+            for hinting in ("none", "full"):
+                browser = p.chromium.launch(args=[f"--font-render-hinting={hinting}"])
+                page = browser.new_page(viewport={"width": 1280, "height": 860})
+                page.route("https://**", lambda route: route.abort())
+                page.goto((SITE / "index.html").as_uri())
+                page.evaluate("document.fonts.ready.then(() => 0)")
+                for wide in (1920, 1280, 1200):
+                    page.set_viewport_size({"width": wide, "height": 860})
+                    self.assertLess(page.locator(".bar").bounding_box()["height"], 80, f"{hinting}, {wide} wide")
+                browser.close()
+
+    def test_get_hoard_for_blender_gets_it(self):
+        """The button opened a search of GitHub's releases, which found none. It's the newest .zip itself now, from this
+        site, with what Blender reads when the button is dragged into it; without the listing, or with another site's
+        address in it, the button opens the releases by name."""
+        from playwright.sync_api import sync_playwright
+        listing = {"version": "v1", "blocklist": [], "data": [{"id": "hoard_for_blender", "version": "0.2.0", "blender_version_min": "4.2.0"}]}
+        by_name = re.escape("https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases?q=%22Hoard+for+Blender%22&expanded=true")
+        with sync_playwright() as p:
+            browser = p.chromium.launch()
+            for address, there in (("./hoard-for-blender-0.2.0.zip", True), ("https://elsewhere.example/hoard-for-blender-0.2.0.zip", False),
+                                   ("../hoard-for-blender-0.2.0.zip", False), (None, False)):
+                listing["data"][0]["archive_url"] = address
+                page = browser.new_page(viewport={"width": 1280, "height": 860})
+
+                def serve(route):
+                    """This site's own files, and its listing when there's one."""
+                    name = route.request.url.split("hoard.furryup.link/", 1)[-1].split("?")[0] or "index.html"
+                    if name == "blender/index.json" and listing["data"][0]["archive_url"]:
+                        return route.fulfill(body=json.dumps(listing), content_type="application/json")
+                    if name.endswith(".zip"):
+                        return route.fulfill(status=204)   # (a download: the page stays)
+                    return route.fulfill(path=str(SITE / name)) if (SITE / name).is_file() else route.fulfill(status=404)
+                page.route("**/*", serve)
+                page.goto("https://hoard.furryup.link/", wait_until="networkidle")   # (its listing asked for, and read)
+                button = page.locator("#getBlender")
+                if there:
+                    self.assertEqual(button.get_attribute("href"), "https://hoard.furryup.link/blender/hoard-for-blender-0.2.0.zip"
+                                     "?repository=https%3A%2F%2Fhoard.furryup.link%2Fblender%2Findex.json&blender_version_min=4.2.0")
+                    button.click()
+                    page.get_by_text("Then drag the .zip into Blender's window.", exact=False).last.wait_for()
+                else:
+                    self.assertRegex(button.get_attribute("href"), by_name)
+                page.close()
+            browser.close()
+
     def test_a_screenshot_opens_bigger(self):
         """A screenshot clicked (or chosen with the keyboard) opens full size over the page, with its caption and the
         others a key away; Escape closes it, and the keyboard goes back to where it was."""
@@ -1058,7 +1135,7 @@ class InABrowser(IsolatedTestCase):
             page.route("https://**", lambda route: route.abort())
             page.goto((SITE / "index.html").as_uri())
             page.wait_for_function("() => document.documentElement.classList.contains('js')")
-            shots = page.locator(".hero .shot img, .gallery figure img")
+            shots = page.locator(".hero .shot img, .gallery figure img, .unity figure img")
             total = shots.count()
             shots.nth(1).click()
             page.wait_for_selector("dialog.lightbox[open]")
