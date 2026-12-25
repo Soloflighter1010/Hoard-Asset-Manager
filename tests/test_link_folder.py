@@ -198,7 +198,7 @@ class ReadAgain(Base):
         self.assertEqual(downloads.problems([boots])[boots["tag_key"]], [{"kind": "folder"}], "its tile says so")
 
     def test_a_drive_thats_away_is_left_alone(self):
-        with mock.patch.object(local.reach, "is_away", return_value=True):
+        with mock.patch.object(local.reach, "away", lambda folders, wait=None: set(folders)):
             done = local.check_linked(self.cfg, self.root)
         self.assertEqual((done["away"], done["checked"]), (3, 0))
 

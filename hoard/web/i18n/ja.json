@@ -3480,5 +3480,11 @@
  "Everyone back in": "みんな箱に戻す",
  "Hoard is in your hoard!": "あなたのコレクションにHoardが入りました!",
  "That's {0} folders, so it could take a while. You can keep using Hoard meanwhile, and stop it from Tasks.": "フォルダーが{0}個あるため、時間がかかることがあります。その間もHoardは使えます。「タスク」から止めることもできます。",
- "Looking in that folder...": "そのフォルダーの中を調べています..."
+ "Looking in that folder...": "そのフォルダーの中を調べています...",
+ "Looking in {0}: {1} folders so far": "{0}の中を調べています(これまでに{1}フォルダー)",
+ "Looking in {0}: {1} of {2} folders": "{0}の中を調べています({1}/{2}フォルダー)",
+ "Stopped. Nothing was added.": "止めました。何も追加していません。",
+ "Local would have more than {0} files in it, the most Hoard can keep track of.": "ローカルのファイルが、Hoardが管理できる上限の{0}個を超えてしまいます。",
+ "The last {0}: Local has {1} files in it now, the most Hoard can keep track of.": "残りの{0}件: ローカルのファイルが{1}個になりました。Hoardが管理できる上限です。",
+ "The last {0}: {1} can't be reached any more. Add it again once it can: only what isn't in Local yet is added.": "残りの{0}件: {1}にアクセスできなくなりました。アクセスできるようになったら、もう一度追加してください。まだローカルにないものだけを追加します。"
 }

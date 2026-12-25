@@ -3480,5 +3480,11 @@
  "Everyone back in": "모두 상자로 돌아가기",
  "Hoard is in your hoard!": "컬렉션에 Hoard가 들어왔어요!",
  "That's {0} folders, so it could take a while. You can keep using Hoard meanwhile, and stop it from Tasks.": "폴더가 {0}개라서 시간이 좀 걸릴 수 있어요. 그동안 Hoard를 계속 쓸 수 있고, 작업에서 멈출 수 있어요.",
- "Looking in that folder...": "그 폴더를 살펴보고 있어요..."
+ "Looking in that folder...": "그 폴더를 살펴보고 있어요...",
+ "Looking in {0}: {1} folders so far": "{0} 살펴보는 중: 지금까지 폴더 {1}개",
+ "Looking in {0}: {1} of {2} folders": "{0} 살펴보는 중: 폴더 {2}개 중 {1}개",
+ "Stopped. Nothing was added.": "멈췄어요. 아무것도 추가하지 않았어요.",
+ "Local would have more than {0} files in it, the most Hoard can keep track of.": "로컬의 파일이 Hoard가 관리할 수 있는 최대 개수인 {0}개를 넘게 돼요.",
+ "The last {0}: Local has {1} files in it now, the most Hoard can keep track of.": "나머지 {0}개: 이제 로컬에 파일이 {1}개 있어요. Hoard가 관리할 수 있는 최대 개수예요.",
+ "The last {0}: {1} can't be reached any more. Add it again once it can: only what isn't in Local yet is added.": "나머지 {0}개: {1}에 더 이상 접근할 수 없어요. 다시 접근할 수 있게 되면 한 번 더 추가하세요. 아직 로컬에 없는 것만 추가해요."
 }

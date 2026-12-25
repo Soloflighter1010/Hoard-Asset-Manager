@@ -3517,7 +3517,7 @@ async function loadTasks() {
   tasksTimer = setTimeout(loadTasks, 1500);
 }
 const OUTCOMES = { done: "Done", partial: "Partly done", failed: "Failed", stopped: "Stopped" };
-const STOPPABLE = ["download", "check-updates", "sync", "konoasset", "bblm"];   // (another tool's library: between products)
+const STOPPABLE = ["download", "check-updates", "sync", "konoasset", "bblm", "add-local"];   // (another tool's library, and Local: between products)
 // A time, as this computer writes one.
 function whenDone(iso) { const d = new Date(iso); return isNaN(d) ? "" : d.toLocaleString(document.documentElement.lang || undefined, { dateStyle: "medium", timeStyle: "short" }); }
 // How long it took from a to b, in seconds, minutes or hours.

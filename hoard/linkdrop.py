@@ -111,6 +111,7 @@ def describe(root: Path, path: str) -> dict:
 
 
 EVERY = 300   # seconds between Hoard's own reads of the folders listed where they are, while it runs
+LONGEST = 20.0   # seconds one of those reads takes, at most: with thousands of folders, the next goes on from there
 
 
 def tick(srv) -> dict | None:
@@ -124,7 +125,8 @@ def tick(srv) -> dict | None:
     with srv.side_jobs.held(frozenset({"local"})) as free:   # (Local alone: a download or a refresh starts meanwhile)
         if not free:
             return None
-        done = local.check_linked(srv.cfg, root_dir(srv.cfg))
+        done = local.check_linked(srv.cfg, root_dir(srv.cfg), after=getattr(srv, "linked_next", ""), longest=LONGEST)
+        srv.linked_next = done["next"]
     if done["changed"]:
         srv.forget_index()
     return done
