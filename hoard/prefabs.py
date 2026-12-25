@@ -132,6 +132,7 @@ def _ref(value) -> tuple[str, int]:
 
 
 def _three(value, otherwise) -> list[float]:
+    """A position's or a size's three numbers (or a turn's four), each otherwise's where it isn't there."""
     return [num(value.get(k), o) for k, o in zip("xyzw", otherwise)] if isinstance(value, dict) else list(otherwise)
 
 
