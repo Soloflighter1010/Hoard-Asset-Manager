@@ -392,6 +392,7 @@ async function runJob(url, stores, all = false, more = {}) {   // more: what els
 // Open the Stores panel or close it (open: which; else the other way).
 function openStores(open) {
   const p = $("#stores"); const show = open ?? p.hidden;
+  if (show) renderStores();   // (Hoard opened on Downloads: the Library's page, which draws the rows, hasn't been shown yet)
   p.hidden = !show; $("#storesBtn").setAttribute("aria-expanded", String(show));
 }
 
@@ -1677,7 +1678,7 @@ viewListen("library", $("#sort"), "change", e => { state.sort = e.target.value; 
 viewListen("library", $("#creatorFind"), "input", e => { state.creatorFind = e.target.value; render(); });
 viewListen("library", $("#moreTags"), "click", () => { state.allTags = !state.allTags; render(); });
 // (on Downloads too: the Menu has Stores on both pages, and it did nothing there)
-$("#storesBtn").addEventListener("click", () => openStores());
+$("#storesBtn").addEventListener("click", () => openStores(true));   // (never closing it: Hoard opens it itself when a store can't be read)
 viewListen("library", $("#refreshAll"), "click", () => runJob("/api/refresh", usedStores().filter(s => !retired(s)), true));
 viewListen("library", $("#quickRefresh"), "click", () => runJob("/api/refresh", usedStores().filter(s => !retired(s)), true, { quick: true }));
 viewListen("library", $("#downloadAll"), "click", () => downloadNew(usedStores().filter(downloadable)));

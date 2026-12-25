@@ -453,6 +453,34 @@ class SomeoneNew(IsolatedTestCase):
             self.assertEqual((asked, errors), ([["gumroad"]], []), "adding one opens its sign-in")
             browser.close()
 
+    @unittest.skipUnless(BROWSER, "needs Playwright's Chromium")
+    def test_the_menus_stores_always_opens_it(self):
+        """Chosen while it's open already (Hoard opens it when a store can't be read), it closed it; and with Hoard opened on
+        Downloads, it had no stores in it."""
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch()
+            page, errors = browser.new_page(viewport={"width": 1280, "height": 860}), []
+            page.on("pageerror", lambda e: errors.append(str(e)))
+
+            def stores():
+                page.click("#menuBtn")
+                page.click("#storesBtn")
+                page.locator("#stores:not([hidden])").wait_for(timeout=5000)
+                self.assertGreater(page.locator("#storeRows .store-row").count(), 0, page.url)
+            page.goto(self.srv.entry_url())
+            page.wait_for_function("() => DATA && DATA.version")
+            stores()
+            stores()
+            page.keyboard.press("Escape")
+            page.locator("#stores").wait_for(state="hidden")
+            page.click('.apptabs a[href="/downloads"]')
+            page.wait_for_function("() => APP.active === 'downloads'")
+            page.reload()
+            page.wait_for_function("() => APP.active === 'downloads' && DATA && DATA.version")
+            stores()
+            self.assertEqual(errors, [])
+            browser.close()
+
 
 if __name__ == "__main__":
     unittest.main()
