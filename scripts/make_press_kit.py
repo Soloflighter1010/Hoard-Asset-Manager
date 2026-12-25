@@ -2,7 +2,7 @@
 files of their own, each colour written out (the site's take them from its stylesheet), for dark backgrounds and
 for light ones, as SVG and as PNG with a see-through background. And its mascot (issue #637): the box from Hoard's
 bar (hoard/web/mascot.js), standing still, for dark backgrounds and light ones the same way, and as animated GIFs: one
-of a few of its poses, and one of each pose people post most (promo/mascot_gifs.py's, smaller; with Pillow, from
+of a few of its poses, and one of each pose and each moment (promo/mascot_gifs.py's, smaller; with Pillow, from
 promo/requirements.txt).
 
     python3 scripts/make_press_kit.py      writes site/img/press/hoard-*.svg, .png and hoard-mascot*.gif
@@ -47,7 +47,6 @@ WEB = REPO / "hoard" / "web"
 MASCOTS = {"hoard-mascot-on-dark": ("#F4EDE3", DARK), "hoard-mascot-on-light": (DARK, LIGHT)}
 MASCOT_PNG = 1024   # its PNG's width
 MASCOT_GIF = (320, 20)   # a GIF's size and frames a second: small enough for a post
-MASCOT_GIF_POSES = ("reading", "downloading", "working", "success", "new", "sleep")   # each pose with a GIF of its own
 
 
 def mascot_svg(page, limbs: str, light: bool) -> str:
@@ -83,8 +82,9 @@ def mascot_svg(page, limbs: str, light: bool) -> str:
 
 
 def mascot_gifs(page, out: Path) -> list[Path]:
-    """The mascot's GIFs, on the dark background: promo/mascot_gifs.py's sampler (hoard-mascot.gif), smaller, and a
-    loop of each of MASCOT_GIF_POSES (hoard-mascot-<pose>.gif). None without Pillow."""
+    """The mascot's GIFs, on the dark background: promo/mascot_gifs.py's sampler (hoard-mascot.gif), smaller, a loop of
+    each of its poses (hoard-mascot-<pose>.gif), and each of its moments (hoard-mascot-<moment>.gif). None without
+    Pillow."""
     try:
         import importlib.util
         spec = importlib.util.spec_from_file_location("mascot_gifs", REPO / "promo" / "mascot_gifs.py")
@@ -98,13 +98,14 @@ def mascot_gifs(page, out: Path) -> list[Path]:
     page.set_viewport_size({"width": size, "height": size})
     page.set_content(gifs.page_html("dark", size))
     shots, made = [], [out / "hoard-mascot.gif"]
-    loops = {pose: gifs.frames(page, pose, fps) for pose in dict.fromkeys(gifs.SAMPLER + MASCOT_GIF_POSES)}
+    poses, moments = page.evaluate("() => [MASCOT_POSES, Object.keys(MASCOT_ACT_MS)]")
+    loops = {pose: gifs.frames(page, pose, fps) for pose in poses}
     for pose in gifs.SAMPLER:
         shots += [loops[pose][n % len(loops[pose])] for n in range(max(len(loops[pose]), 2 * fps))]
     gifs.save_gif(shots, made[0], fps)
-    for pose in MASCOT_GIF_POSES:
-        made.append(out / f"hoard-mascot-{pose}.gif")
-        gifs.save_gif(loops[pose], made[-1], fps)
+    for name, loop in [*loops.items(), *((act, gifs.moment_frames(page, act, fps)) for act in moments)]:
+        made.append(out / f"hoard-mascot-{name}.gif")
+        gifs.save_gif(loop, made[-1], fps)
     return made
 
 

@@ -15,7 +15,7 @@ as `hoard/heap.py` draws it everywhere); the music is notes written out in `musi
 | `video/mascot.js` | The mascot in both: Hoard's own drawing and poses (`hoard/web/mascot.js`), held at a moment |
 | `thumbs.py` | Each video's thumbnail, for YouTube: drawn, checked and saved |
 | `posters.json`, `posters.py` | The posters (square, for VRChat's poster frames and social sites): drawn, checked and saved |
-| `mascot_gifs.py` | The mascot as animated GIFs for social sites: a loop of each pose, and a sampler of several |
+| `mascot_gifs.py` | The mascot as animated GIFs for social sites: a loop of each pose and each of its moments (waving, spinning ...), and a sampler of several |
 | `music/loop.py` | The music: a loop of 32 bars with no seam, and the chord a video ends on |
 | `regions.json` | Things on Hoard's pages a film can point at, by name, found again in every language |
 | `requirements.txt` | What these need beyond Hoard's own requirements: numpy, SciPy and Pillow, hash-checked |

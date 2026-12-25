@@ -384,6 +384,16 @@ class TheSite(IsolatedTestCase):
             self.assertNotIn("var(--", svg, "a file of its own: its colours written in")
             self.assertIn('xmlns="http://www.w3.org/2000/svg"', svg)
         site = built_site()
+        # the mascot's GIFs: one of each pose and each moment that Hoard draws (hoard/web/mascot.js)
+        drawn = (SITE.parent / "hoard" / "web" / "mascot.js").read_text("utf-8")
+        poses = re.findall(r'"(\w+)"', re.search(r"const MASCOT_POSES = \[(.*?)\]", drawn, re.S)[1])
+        moments = re.findall(r"(\w+): \d+", re.search(r"const MASCOT_ACT_MS = \{(.*?)\}", drawn)[1])
+        self.assertEqual((len(poses), len(moments)), (13, 5))
+        gifs = ["hoard-mascot.gif", *(f"hoard-mascot-{n}.gif" for n in poses + moments)]
+        for name in gifs:
+            self.assertIn(f'href="img/press/{name}" download', page)
+            self.assertEqual((SITE / "img" / "press" / name).read_bytes()[:6], b"GIF89a", name)
+        self.assertEqual(sorted(p.name for p in (SITE / "img" / "press").glob("*.gif")), sorted(gifs), "and no others")
         with zipfile.ZipFile(site / "press" / "hoard-press-kit.zip") as z:
             names = set(z.namelist())
             about = z.read("hoard-press-kit/About Hoard.txt").decode()
@@ -392,6 +402,7 @@ class TheSite(IsolatedTestCase):
         self.assertTrue(shots and shots <= names, "every screenshot, full size")
         self.assertFalse(any(n.endswith(("-800.webp", "-1200.webp")) for n in names), "not the smaller copies too")
         self.assertIn("hoard-press-kit/logos/hoard-logo-on-dark.svg", names)
+        self.assertLessEqual({f"hoard-press-kit/logos/{name}" for name in gifs}, set(names))
         for words in ("In a sentence", "Hoard is a free, open-source desktop app", "Runs on: Windows 10 and 11",
                       "Get in touch"):
             self.assertIn(words, about)

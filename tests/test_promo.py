@@ -671,6 +671,25 @@ class MascotGifs(IsolatedTestCase):
                 for store in ((0x7E, 0xD6, 0x7A), (0xFF, 0x62, 0x59), (0x95, 0xA0, 0xFF)):   # itch.io's, Booth's and Payhip's
                     near = min(max(abs(a - b) for a, b in zip(c, store)) for c in seen)
                     self.assertLess(near, 16, f"{path.name}: {store}")
-            with self.assertRaises(SystemExit):
-                gifs.main([tmp, "--poses=dancing"])
+            for asked in ("--poses=dancing", "--moments=dancing"):
+                with self.assertRaises(SystemExit):
+                    gifs.main([tmp, asked])
+
+    @unittest.skipUnless(BROWSER and PILLOW, "needs Playwright's Chromium and Pillow (promo/requirements.txt)")
+    def test_a_moment(self):
+        """One of the things it does while nothing runs: it waves, then stands as it was, and no pose is drawn with it."""
+        from PIL import Image
+        gifs = load("mascot_gifs", PROMO / "mascot_gifs.py")
+        with tempfile.TemporaryDirectory() as tmp:
+            made = gifs.main([tmp, "--size=96", "--fps=10", "--moments=wave"])
+            self.assertEqual([p.name for p in made], ["hoard-mascot-wave.gif"])
+            with Image.open(made[0]) as im:
+                shown, lasts = [], 0
+                for n in range(im.n_frames):
+                    im.seek(n)
+                    shown.append(im.convert("RGB").tobytes())
+                    lasts += im.info["duration"]
+            self.assertEqual((lasts, im.info.get("loop")), (1900 + 500, 0), "the wave, then half a second standing")
+            self.assertGreater(len(set(shown)), 10, "it moves")
+            self.assertNotEqual(shown[0], shown[-1], "it stops waving")
 
