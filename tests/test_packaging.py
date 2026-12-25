@@ -287,6 +287,18 @@ class Workflows(IsolatedTestCase):
         self.assertIn("manifest-path: shell/flatpak/io.github.soloflighter1010.Hoard.yml", c)
         self.assertNotRegex(c, r"azure|AZURE|TAURI_SIGNING|secrets\.", "nothing signed, no secret")
 
+    def test_the_flatpak_is_built_the_same_way_for_a_release(self):
+        """Check copied the container's runtimes into its own layer before building, as updating one fails on some of
+        GitHub's machines. The release didn't, so beta 9's Flatpak failed where Check's had passed."""
+        import yaml
+        said = {}
+        for name, text in (("check", self.check), ("release", self.release)):
+            job = yaml.safe_load(text)["jobs"]["flatpak"]
+            steps = [(s.get("name"), s.get("run")) for s in job["steps"] if "run" in s]
+            said[name] = (job["container"], steps, [s["uses"] for s in job["steps"] if "uses" in s])
+        self.assertEqual(said["check"], said["release"])
+        self.assertTrue(any("cp -a /var/lib/flatpak " in run for _, run in said["release"][1]))
+
     def test_the_flatpak_waits_only_for_linux(self):
         """The Flatpak is made from Linux's .deb alone, so it starts once Linux's build is done, not after Windows' and
         the Macs' (which take longer): Linux's build is a job of its own, with the very same steps (by their anchor)."""
