@@ -32,7 +32,8 @@ class Kinds(IsolatedTestCase):
         cases = {"v3.1.0": ("app", "Hoard 3.1.0", False, True),
                  "v3.1.0-beta.2": ("beta", "Hoard 3.1.0 beta 2", True, False),
                  "unity-v0.6.0": ("unity", "Hoard for Unity 0.6.0", False, False),
-                 "unity-v0.6.0-beta.1": ("unity-beta", "Hoard for Unity 0.6.0 beta 1", True, False)}
+                 "unity-v0.6.0-beta.1": ("unity-beta", "Hoard for Unity 0.6.0 beta 1", True, False),
+                 "blender-v0.1.0": ("blender", "Hoard for Blender 0.1.0", False, False)}
         for tag, (kind, title, pre, latest) in cases.items():
             got = release_info.info(tag)
             self.assertEqual((got["kind"], got["title"], got["prerelease"], got["latest"]), (kind, title, pre, latest), tag)
@@ -55,7 +56,8 @@ class Kinds(IsolatedTestCase):
         self.assertIn('scripts/release_info.py --github-env "$TAG" >> "$GITHUB_ENV"', app)
         self.assertIn('--title "$TITLE" --prerelease="$PRERELEASE"', app)
         self.assertIn('--draft=false --latest="$latest"', app)
-        self.assertIn('--config "{\\"version\\": \\"$numbers\\"}"', app, "Windows' file version is numbers only")
+        self.assertIn('numbers=$(python -c "import re;', app)
+        self.assertIn('--config "{\\"version\\": \\"$NUMBERS\\"}"', app, "Windows' file version is numbers only")
         unity = (REPO / ".github/workflows/unity-release.yml").read_text("utf-8")
         self.assertIn("--latest=false", unity, "a Unity release never takes Latest from the app")
         tidy = (REPO / ".github/workflows/tidy-releases.yml").read_text("utf-8")
@@ -157,7 +159,9 @@ class FlatpakMetainfo(IsolatedTestCase):
         wf = (REPO / ".github/workflows/release.yml").read_text("utf-8")
         self.assertLess(wf.index("scripts/flatpak_metainfo.py --check"), wf.index("scripts/build_release.py"))
         job = wf[wf.index("  clean-up:"):wf.index("  virustotal:")]
-        self.assertIn("needs: [release, build, build-linux, flatpak, flatpak-release, update-manifest]", job, "not VirusTotal's draft")
+        self.assertIn("needs: [release, build, build-linux, build-windows, sign-windows-programs, bundle-windows, sign-windows, "
+                      "sign-linux, sign, flatpak, flatpak-release, "
+                      "update-manifest]", job, "not VirusTotal's draft")
         self.assertIn("failure() && !inputs.keep_draft", job)
         self.assertIn('if [ "$draft" = "false" ]', job, "a published release is never touched")
         self.assertIn('if [ "$MADE_TAG" = "true" ]', job, "only a tag this run made is deleted")

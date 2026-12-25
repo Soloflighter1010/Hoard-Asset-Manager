@@ -395,6 +395,7 @@ async function runJob(url, stores, all = false, more = {}) {   // more: what els
 // Open the Stores panel or close it (open: which; else the other way).
 function openStores(open) {
   const p = $("#stores"); const show = open ?? p.hidden;
+  if (show) renderStores();   // (Hoard opened on Downloads: the Library's page, which draws the rows, hasn't been shown yet)
   p.hidden = !show; $("#storesBtn").setAttribute("aria-expanded", String(show));
 }
 
@@ -896,7 +897,7 @@ const storeLabel = s => s === "Itch" ? "itch.io" : s;
 
 /* ---------- closing Hoard while it's working: stop it first, carry on in the background, or close at once */
 /* ---------- the setup assistant: on first start, and from Settings (Set up Hoard) */
-const SETUP = { step: 0, st: null, timer: null, busy: false, watching: false, firstRun: false, picked: false,
+const SETUP = { asked: new Set(), step: 0, st: null, timer: null, busy: false, watching: false, firstRun: false, picked: false,
   kono: "" };   // kono: a KonoAsset data folder to bring in once the stores are read (issue #305)
 // Which stores the stores step ticks. The first time, only the ones you already have items from (all of them used to
 // be ticked, so someone who'd never used Payhip was asked for Payhip shops); after that, the ones you chose.
@@ -1184,6 +1185,7 @@ const SETUP_WIRES = {
         // store, issue #373)
         const r = await apiPost("/api/login", { stores: [b.dataset.signin], refresh: false });
         if (!r.ok) { toast(r.data.error || "Signing in didn't start."); return; }
+        SETUP.asked.add(b.dataset.signin);
         b.disabled = true;   // (only this store's: the others can be signed in to as well)
         const name = SETUP.st.stores[b.dataset.signin].label;
         $("#signinProgress").textContent = r.data.queued
@@ -1337,7 +1339,9 @@ function wireSetup() {
         await apiPost("/api/setup/done", { done: true });
         closeSetup();
         await load();
-        const on = STORE_ORDER.filter(s => SETUP.st.stores[s].enabled && !SETUP.st.stores[s].retired);
+        // (only those you've signed in to, or whose sign-in may still be open: one read without has nothing to give)
+        const on = STORE_ORDER.filter(s => SETUP.st.stores[s].enabled && !SETUP.st.stores[s].retired
+                                           && (SETUP.st.stores[s].signed_in || SETUP.asked.has(s)));
         if (on.length) await runJob("/api/refresh", on, true);
         if (SETUP.kono && SETUP.konoLocal && !await featureNeeded("local")) SETUP.kono = "";   // (Local off: not brought in)
         if (SETUP.kono) {   // (queued after reading the stores, so what's in your library is matched)
@@ -1772,7 +1776,9 @@ viewListen("library", $("#storeSeg"), "click", e => { const b = e.target.closest
 viewListen("library", $("#sort"), "change", e => { state.sort = e.target.value; uiSave({ sort: state.sort }); render(); });
 viewListen("library", $("#creatorFind"), "input", e => { state.creatorFind = e.target.value; render(); });
 viewListen("library", $("#moreTags"), "click", () => { state.allTags = !state.allTags; render(); });
-viewListen("library", $("#storesBtn"), "click", () => openStores());
+// (in the Menu, so from every page: it was heard only in the Library, so in Downloads and Local it did nothing; and it
+// always opens Stores, which may be open already: Hoard opens it when a store can't be read)
+$("#storesBtn").addEventListener("click", () => openStores(true));
 viewListen("library", $("#refreshAll"), "click", () => runJob("/api/refresh", usedStores().filter(s => !retired(s)), true));
 viewListen("library", $("#quickRefresh"), "click", () => runJob("/api/refresh", usedStores().filter(s => !retired(s)), true, { quick: true }));
 viewListen("library", $("#downloadAll"), "click", () => downloadNew(usedStores().filter(downloadable)));

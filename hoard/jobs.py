@@ -1608,7 +1608,7 @@ class Jobs:
                     except NotLoggedIn as e:
                         self.lib.set_error(store, (
                             f"{str(e).rstrip('.')}. Choose Sign in to add an API key from itch.io." if store == "itch"
-                            else "Not signed in. Choose Sign in, then close the browser window when you're done."))
+                            else "Not signed in. Choose Sign in, then close the browser window when you're done."), signed_out=store != "itch")
                     except Blocked as e:
                         self.lib.set_error(store, (
                             f"{label} blocked the automated browser ({e}). Import your library instead: open it in "
@@ -1898,6 +1898,7 @@ class Jobs:
         except SigninsUnprotected as e:
             self.lib.set_error(store, str(e))
             raise
+        self.lib.signing_in(store)
         if store == "payhip" and not payhip_shops(self.cfg):
             # nothing to read until you've added the shops you bought from: reading Payhip straight after would only
             # fail with "add your shops", which read as the sign-in failing (a tester's report)
