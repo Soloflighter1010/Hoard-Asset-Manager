@@ -11,9 +11,14 @@ In the 3D View, open the sidebar (press **N**) and choose the **Hoard** tab.
 - **As big as you like.** Your products are big pictures, a page at a time. The magnifying glasses with **+** and **-** make
   them bigger and smaller. Once one is as wide as the sidebar, drag the sidebar's edge: it grows with it. **Pictures** and
   **List** beside them switch between pictures and a list, and Blender remembers how you like it.
-- **See what's in it.** Choose a product, and Hoard lists the models, `.blend` files and images in its downloads, the
-  ones inside a `.zip`, a `.unitypackage`, or a `.unitypackage` in a `.zip` too. Nothing is unpacked to look, and what's
+- **See what's in it.** Choose a product, and Hoard lists the prefabs, models, `.blend` files, materials and images in its
+  downloads, the ones inside a `.zip`, a `.unitypackage`, or a `.unitypackage` in a `.zip` too. Nothing is unpacked to look, and what's
   in an archive is remembered, so the next look is instant.
+- **A whole avatar, as it is in Unity.** Import a Unity **prefab**, and Hoard puts it together: every model it uses, each part
+  where Unity has it, with its Unity materials and its shape keys as they're set. Its outfits are on the avatar's own
+  bones, so posing the avatar moves its clothes too. See [Prefabs](#prefabs).
+- **Unity materials:** import a `.mat` for a Blender material that looks like it, with its textures, on the object you've
+  selected.
 - **Import** a model: `.fbx`, `.obj`, `.glb`, `.gltf`, `.vrm`, `.stl`, `.ply`, `.usd` and `.abc` (and `.dae`, in Blenders
   that still open it), with Blender's own importers. Only the file you chose is taken out of its archive. It goes in a
   collection named after its product.
@@ -39,6 +44,28 @@ that are in already stay. One import runs at a time. An import can be undone lik
 one step.
 
 It's in English, Japanese and Korean, whichever Blender is in.
+
+## Prefabs
+
+A Unity package's prefabs are its avatars and outfits as their maker, or you, set them up. Choose **Prefabs** in a product's
+list and import one:
+
+- **It starts as the avatar does in the game.** What its toggles and animators have switched off is in your file, but hidden:
+  click its eye in the Outliner to show it. That's read from the avatar's own animator, and from VRCFury and Modular Avatar.
+  Parts of a mesh that Poiyomi or lilToon don't draw (their UV tile discard) are left out by a **Mask** modifier, **Hidden in
+  Unity**, that you can switch off.
+- **Outfits go on the avatar.** VRCFury's and Modular Avatar's settings say which bone each goes on, and for an outfit
+  with neither, the bones' names do. Bones the avatar hasn't got (a skirt's, a tail's) are added to it. Where an outfit's
+  shape keys follow the body's in Unity, they do here.
+- **An outfit's own prefab** goes on the avatar that's in your file already: the one you've selected, or the only one there is. It
+  doesn't matter if you've moved, scaled or posed the avatar since. Untick **Put it on the avatar** to bring it in by itself.
+- **Materials** for Unity's own shaders, lilToon and Poiyomi become Blender's: the picture, colour, see-through parts, normal
+  map, metal, roughness and glow. Outlines, glitter, matcaps and other effects stay in Unity.
+- **Not brought in:** PhysBones, contacts, constraints, lights, sounds and animations.
+
+A prefab made with files from another download (an avatar set up in your own project, say) comes in without them, and
+Hoard says how many it couldn't find. If you export a prefab from Unity yourself, keep **Include dependencies** ticked, so
+that all it uses is in the package.
 
 ## What it needs
 
@@ -87,5 +114,7 @@ preferences.
   [Local](Your-Own-Packages) to have it in the list.
 - **"This Blender can't open .vrm files"** (or another kind): Blender's importer for it is switched off or gone. Turn it on in
   **Edit › Preferences › Add-ons**.
+- **"It's saved in Unity's binary form":** in the Unity project, set **Edit › Project Settings › Editor › Asset Serialization**
+  to **Force Text**, and export the package again.
 - **A model came in grey:** its download may not say which textures it uses. Find them under **Images**, select the object
   and choose **As a material**.

@@ -16,6 +16,7 @@ import bpy
 import numpy as np
 from mathutils import Matrix, Quaternion, Vector
 
+from . import contents
 from .shared import dressing, prefabs
 
 TURN = Matrix(((-1, 0, 0, 0), (0, 0, -1, 0), (0, 1, 0, 0), (0, 0, 0, 1)))   # Unity's space to Blender's
@@ -44,6 +45,24 @@ def undone(m: Matrix) -> Matrix:
 def same(a: Matrix, b: Matrix) -> bool:
     """Are these one place, near enough?"""
     return all(abs(x - y) < CLOSE for r, s in zip(a, b) for x, y in zip(r, s))
+
+
+def free_name(all_of_them, name: str) -> str:
+    """This name, or with a number after it when something has it already. (Blender 4.0 would give it to the new one, and the
+    number to yours.)"""
+    most = contents.LONGEST_NAME if bpy.app.version < (5, 0, 0) else 255
+    short = lambda by: name.encode("utf-8")[:by].decode("utf-8", "ignore")   # noqa: E731
+    n, free = 0, short(most)
+    while free in all_of_them:
+        n += 1
+        free = f"{short(most - 4)}.{n:03}"
+    return free
+
+
+def call(thing, all_of_them, name: str) -> None:
+    """Give something a name nothing else has."""
+    if thing.name != name:
+        thing.name = free_name(all_of_them, name)
 
 
 class Kit:
@@ -206,7 +225,7 @@ class Assembler:
             self.link(ob)
             nodes = self.nodes_of(top) if node.whose else bones
             self.own[key] = self.stand(ob, kit.where[source], guid, top if node.whose else node.root or node, nodes)
-            ob.name = top.name
+            call(ob, bpy.data.objects, top.name)
             if not self.dressed.visible(top):
                 self.hidden.add(ob)
         return self.own[key]
@@ -228,7 +247,7 @@ class Assembler:
         rig = self.body()
         if rig is not None:
             self.link(rig.ob)
-            rig.ob.name = (self.dressed.avatar or self.dressed.body).name
+            call(rig.ob, bpy.data.objects, (self.dressed.avatar or self.dressed.body).name)
             if self.dressed.avatar is not None:
                 rig.ob[STANDS] = [x for row in rig.world for x in row]
         sources = {}
@@ -259,7 +278,9 @@ class Assembler:
                 else:
                     ob = source
                     kit.used.add(source)
-            ob.parent, ob.name, ob.data.name = None, node.name, node.name
+            ob.parent = None
+            call(ob, bpy.data.objects, node.name)
+            call(ob.data, bpy.data.meshes, node.name)
             self.link(ob)
             self.made[node] = ob
             if not self.dressed.visible(node) or node.lod:

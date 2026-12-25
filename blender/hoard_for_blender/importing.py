@@ -183,17 +183,8 @@ class _OwnNames:
         for m, name in self.was:
             m.name = name
         for m, name in self.names.items():   # (one that's taken gets a number: Blender 4.0 would rename the other instead)
-            m.name = _free(self.all, name)
+            m.name = assembling.free_name(self.all, name)
         return False
-
-
-def _free(all_of_them, name: str) -> str:
-    """This name, or with a number after it when something has it already."""
-    n, free = 0, name
-    while free in all_of_them:
-        n += 1
-        free = f"{name.encode('utf-8')[:contents.LONGEST_NAME - 4].decode('utf-8', 'ignore')}.{n:03}"
-    return free
 
 
 def _own_words(e: Exception, path: Path) -> str:
@@ -705,7 +696,7 @@ def bring_prefab(context, lib, product, item, held, on_avatar: bool):
                     called[f"hoard {n} {k}"], thing.name = thing.name, f"hoard {n} {k}"
             text, maker = _assemble(context, u, item, kits, own, avatar)
             for m in [m for m in bpy.data.materials if m.name in called]:   # (a model's own, where Unity has none for it)
-                m.name = _free(bpy.data.materials, called[m.name])
+                m.name = assembling.free_name(bpy.data.materials, called[m.name])
         except BaseException:
             _take_back(was)
             raise

@@ -586,7 +586,9 @@ def open_prefab(files: Files, guid: str = "", text: str | None = None, tell=lamb
             opener.assets[guid] = None
         asset = opener.prefab(text, 0)
     except unityyaml.Unreadable as e:
-        raise CantOpen("It's saved in Unity's binary form, which only Unity reads." if "text" in str(e) else f"It can't be read: {e}.") from e
+        if "text" in str(e):
+            raise CantOpen("It's saved in Unity's binary form, which only Unity reads.") from e
+        raise CantOpen("It couldn't be read. It may be damaged.") from e
     out.roots = opener.tree(asset)
     out.by_number = opener.by_number
     for node in out.nodes:   # (a model whose mesh is used on its own, its nodes unpacked in the prefab, is one of them too)

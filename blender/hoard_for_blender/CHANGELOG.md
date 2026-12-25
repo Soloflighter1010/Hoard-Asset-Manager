@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.4.0
+
+- **A whole avatar, as it is in Unity.** Choose **Prefabs** in a Unity package's list and import one. Hoard puts it together
+  from every model it uses, with its Unity materials and its shape keys as they're set, and its outfits on the avatar's own
+  bones. What the avatar's toggles and animators have off to begin with is hidden, one click from showing.
+- **Outfits go on your avatar.** An outfit's own prefab goes on the avatar that's in your file, wherever you've put it and
+  however you've posed it. Bones the avatar hasn't got, for a skirt or a tail, are added to it.
+- **Unity materials become Blender's.** Import a `.mat`, made for Unity's own shaders, lilToon or Poiyomi, to put it on the
+  selected object with its textures.
+- It says what it couldn't find, and **Esc** partway leaves nothing behind.
+
 ## 0.3.0
 
 - **Several models at once.** Tick the ones you want in a product's list, or choose **Tick All**, and one button brings them

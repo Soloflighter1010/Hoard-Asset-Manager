@@ -354,6 +354,7 @@ def through(lib, product, where: tuple, read, tell=lambda part: None, stop=lambd
     def checkpoint(at):
         """Between the package's parts."""
         def now():
+            """Stop, when it's been asked to; and say how far it's got."""
             stop()
             at()
         return now
