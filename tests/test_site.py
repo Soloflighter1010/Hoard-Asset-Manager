@@ -1050,7 +1050,7 @@ class InABrowser(IsolatedTestCase):
 
     def test_hoard_for_blender_is_on_the_front_page(self):
         """Hoard for Blender had words and a button there, and no picture: it has one now, and a way to it from the top
-        and the bar, which stays on one line. Its address and VCC's each have a button that copies it."""
+        and the bar. Its address and VCC's each have a button that copies it."""
         from playwright.sync_api import sync_playwright
         with sync_playwright() as p:
             browser = p.chromium.launch()
@@ -1061,7 +1061,6 @@ class InABrowser(IsolatedTestCase):
             page.goto((SITE / "index.html").as_uri())
             page.wait_for_function("() => document.documentElement.classList.contains('js')")
             self.assertEqual(page.locator('.bar a[href="./#blender"], .hero a[href="#blender"]').count(), 2)
-            self.assertLess(page.locator(".bar").bounding_box()["height"], 80, "the bar on one line")
             picture = page.locator("#blender figure img")
             picture.scroll_into_view_if_needed()
             page.wait_for_function("() => document.querySelector('#blender figure img').naturalWidth > 0")
@@ -1074,6 +1073,22 @@ class InABrowser(IsolatedTestCase):
             page.set_viewport_size({"width": 340, "height": 800})
             self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"), 340, "nothing off a phone's side")
             browser.close()
+
+    def test_the_bar_stays_on_one_line(self):
+        """Its tabs had 12 px to spare, and letters are wider where each takes a whole number of pixels: the bar took two
+        lines there. The tabs give way now."""
+        from playwright.sync_api import sync_playwright
+        with sync_playwright() as p:
+            for hinting in ("none", "full"):
+                browser = p.chromium.launch(args=[f"--font-render-hinting={hinting}"])
+                page = browser.new_page(viewport={"width": 1280, "height": 860})
+                page.route("https://**", lambda route: route.abort())
+                page.goto((SITE / "index.html").as_uri())
+                page.evaluate("document.fonts.ready.then(() => 0)")
+                for wide in (1920, 1280, 1200):
+                    page.set_viewport_size({"width": wide, "height": 860})
+                    self.assertLess(page.locator(".bar").bounding_box()["height"], 80, f"{hinting}, {wide} wide")
+                browser.close()
 
     def test_get_hoard_for_blender_gets_it(self):
         """The button opened a search of GitHub's releases, which found none. It's the newest .zip itself now, from this
