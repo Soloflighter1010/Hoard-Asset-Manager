@@ -9,6 +9,7 @@ This beta says why Hoard's notifications aren't showing on Windows, and Get the 
 - **Get the free ones only adds them to your library.** On a Booth wishlist it used to download every free product's
   files as well, and not everyone has the room. It now adds them to your Booth library and lists them in Hoard, and
   downloads nothing: download the ones you want from your library.
+- **A little surprise** for anyone with Hoard itself in their hoard, from its Booth or Gumroad page.
 
 ### Fixed
 

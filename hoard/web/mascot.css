@@ -407,6 +407,22 @@
 .mascot:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 .mascot .hm { width: 100%; height: 100%; pointer-events: none; }
 .mascot-said { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+/* Hoard's own page on a store, in your hoard: it peeks over the edge of its picture, up and waving with the pointer on it;
+   and in its details, the ones in its box, each smaller than the last (ui/InOwnHoard.svelte) */
+.itself-peek { position: absolute; right: 4%; bottom: 0; z-index: 1; width: 60%; max-width: 112px; aspect-ratio: 4 / 3; overflow: hidden; pointer-events: none; }
+.itself-peek .hm { position: absolute; left: 0; top: 0; width: 100%; transition: transform .25s ease-out; transform: translateY(9%); }
+.slot:is(:hover, :focus-visible) .itself-peek .hm { transform: translateY(-5%); }
+.slot:is(:hover, :focus-visible) .itself-peek .hm-arm-r { animation: hm-hello .38s ease-in-out infinite alternate both; }
+[data-style="workbench"] .grid .itself-peek { display: none; }
+.itself { margin: 12px 0 0; padding: 10px 12px 12px; border-radius: 12px; background: var(--stone); display: grid; justify-items: start; gap: 6px; }
+.itself-row { display: flex; align-items: flex-end; min-height: 76px; }
+.itself-one { flex: none; width: calc(76px * pow(.74, var(--n))); aspect-ratio: 112 / 116; }
+.itself-one .hm { display: block; width: 100%; height: 100%; }
+.itself-one + .itself-one { animation: itself-out .45s cubic-bezier(.3, 1.5, .5, 1) both; transform-origin: 0 100%; }
+.itself p { margin: 0; font-size: 13.5px; }
+@keyframes itself-out { from { transform: translateX(-70%) scale(.3); opacity: 0; } }
+body.less-motion :is(.itself-one, .itself-peek .hm, .itself-peek .hm-arm-r) { animation: none !important; transition: none; }
+@media (prefers-reduced-motion: reduce) { .itself-one, .itself-peek .hm, .itself-peek .hm-arm-r { animation: none !important; transition: none; } }
 /* What went wrong (the mascot, red, chosen) */
 .mascot-log h2 { display: flex; align-items: center; gap: 10px; }
 .mascot-log-face { display: block; width: 40px; height: 40px; flex: none; }

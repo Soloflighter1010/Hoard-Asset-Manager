@@ -275,6 +275,7 @@ function mascotSetDone(s) {
 // it): a hop for joy. The first look only notes what's already there: that's not news.
 function mascotMilestones() {
   if (typeof DATA === "undefined" || !DATA || !Array.isArray(DATA.items) || !DATA.items.length) return;
+  mascotItself();
   const key = "hoard-mascot-milestones";
   let had = null;
   try { had = JSON.parse(localStorage.getItem(key) || "null"); } catch (e) { return; }
@@ -289,6 +290,16 @@ function mascotMilestones() {
     if (now.items === had.items && JSON.stringify(now.sets) === JSON.stringify(had.sets)) return;
   }
   try { localStorage.setItem(key, JSON.stringify(now)); } catch (e) {}
+}
+// Hoard itself, in the hoard for the first time (products.js's itsHoard): a hop for joy, once.
+function mascotItself() {
+  if (MASCOT.itself || typeof itsHoard !== "function" || !DATA.items.some(i => itsHoard(i.page, i.url))) return;
+  MASCOT.itself = true;
+  try {
+    if (localStorage.getItem("hoard-mascot-itself")) return;
+    localStorage.setItem("hoard-mascot-itself", "1");
+  } catch (e) { return; }
+  mascotFlash("success", tr("Hoard is in your hoard!"), 6000, "stars");
 }
 // Petted: a happy wiggle (just a happy face with Reduce motion), every third time with a wink, and now and then the
 // cat joins in.
