@@ -3459,6 +3459,8 @@
  "Optional. For example: I clicked Sync, Booth opened normally, then the job stopped with an error.": "안 적어도 돼요. 예: 동기화를 눌렀더니 Booth는 정상으로 열렸는데, 그다음 오류가 나면서 멈췄어요.",
  "Your 6 recovery words, in order": "복구 단어 6개를 순서대로",
  "Your 6 recovery words": "복구 단어 6개",
+ "That link doesn't name one of your downloads.": "그 링크는 다운로드한 상품을 가리키지 않아요.",
+ "That product isn't in your downloads.": "그 상품은 다운로드에 없어요.",
  "Add them to your Booth library, without downloading them": "다운로드하지 않고 Booth 라이브러리에 추가해요",
  "Add it to your Booth library, without downloading it": "다운로드하지 않고 Booth 라이브러리에 추가해요",
  "Add these {0} free products to your Booth library?": "이 무료 상품 {0}개를 Booth 라이브러리에 추가할까요?",

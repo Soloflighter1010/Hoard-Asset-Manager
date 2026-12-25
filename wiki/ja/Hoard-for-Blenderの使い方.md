@@ -1,4 +1,4 @@
-<!-- Translated from Hoard-for-Blender (English d2d81a305cc7). When the English page changes: python3 scripts/wiki_translations.py --diff -->
+<!-- Translated from Hoard-for-Blender (English 977570d35a3a). When the English page changes: python3 scripts/wiki_translations.py --diff -->
 <p><sub><a href="Hoard-for-Blender">English</a> · <b>日本語</b> · <a href="Hoard-for-Blender-사용법">한국어</a> · AIの助けを借りて英語版から翻訳したページです。英語版と内容が違うときは、英語版が正しい情報です。おかしな訳を見つけたら<a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=translation.yml">翻訳の修正</a>で教えてください。</sub></p>
 
 **Hoard for Blender** は、HoardがダウンロードしたものをBlenderに持ち込みます。ファイルを探したり、展開したり、もう一度ダウンロードしたりせずに、モデルをインポートできます。Blender 4.0以降で使えます。
@@ -14,7 +14,7 @@
 - **`.blend` ファイル** からは、取り込むコレクションと、どのコレクションにも入っていないオブジェクトを選べます。**代わりにリンクする** を選ぶと、ファイルにコピーせず、ライブラリのものをそのまま使います。
 - **画像:** **画像を追加** でファイルに画像を入れます。**マテリアルとして** は、その画像を使うマテリアルを作り、選択中のオブジェクトに割り当てます。
 - **クリエイターをクレジットする。** **このファイルで使用中** には、ファイルで使っている商品が並びます。**クレジットをコピー** で、その一覧をリスト、Markdown、クリエイター別のどれかでコピーして、公開する場所に貼り付けられます。リンクは必ず商品の公開ページで、購入者としてのあなたのページになることはありません。インポートしたあとにHoardが新しいバージョンをダウンロードしたときや、Hoardに更新が来ているときも、ここで分かります。
-- **ストアのページ** と **フォルダー** で、商品のストアのページと、ライブラリにあるフォルダーを開きます。
+- **ストアのページ** と **フォルダー** で、商品のストアのページと、ライブラリにあるフォルダーを開きます。**Hoardで開く** は、その商品をHoardアプリ(6.0以降)で表示します。
 
 大きなパッケージは読み込みに少し時間がかかります。進み具合はステータスバーに表示され、**Esc** で中止できます。インポートは一度に1つずつです。インポートは、Blenderのほかの操作と同じように元に戻せます。
 

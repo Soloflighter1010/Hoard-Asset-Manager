@@ -5,10 +5,12 @@
                                            H1.... code (as the website's set viewer and set maker show them)
     hoard://add?link=<a product's page>    Add products by link..., with that link, for a wishlist you choose
     hoard://product/<store>/<id>           that product's details in your library (or that it isn't in it)
+    hoard://downloaded/<Store>/<Creator>/<Product>   that download's details, by its folder as catalog.json names it
+                                           (Hoard for Blender's Open in Hoard), or that it isn't in your downloads
 
 Any web page can fire one (browsers ask you first), so a link is only ever untrusted words: each part is checked
-here as Hoard checks a set code or a store link that's pasted, and nothing else is done with it. There are no file
-paths, downloads or settings in a link, and Hoard's page adds or changes nothing until you confirm there. Hoard
+here as Hoard checks a set code or a store link that's pasted, and nothing else is done with it. There are no
+downloads or settings in a link, nor a path that's opened (a download's folder is only looked up among yours), and Hoard's page adds or changes nothing until you confirm there. Hoard
 never writes a link down, in its log or anywhere else: a short link's key is in it."""
 from __future__ import annotations
 
@@ -32,7 +34,7 @@ def is_link(text) -> bool:
 
 def parse(url) -> dict:
     """What a hoard:// link asks for, checked: {"do": "show"}, {"do": "set", "code"}, {"do": "add", "link"} or
-    {"do": "product", "key"}. Raises Refused for anything else, saying why."""
+    {"do": "product", "key"} or {"do": "downloaded", "folder"}. Raises Refused for anything else, saying why."""
     if not is_link(url):
         raise Refused("That isn't a Hoard link.")
     if len(url) > MAX_LINK:
@@ -51,6 +53,8 @@ def parse(url) -> dict:
         return {"do": "add", "link": _product_link(query)}
     if what == "product" and len(parts) == 3:
         return {"do": "product", "key": _product_key(parts[1], parts[2])}
+    if what == "downloaded" and len(parts) > 2:
+        return {"do": "downloaded", "folder": _folder(parts[1:])}
     raise Refused("Hoard doesn't know what that link asks for. " + ABOUT)
 
 
@@ -95,3 +99,13 @@ def _product_key(store: str, id_: str) -> str:
     if store not in STORES or not _ID.fullmatch(id_):
         raise Refused("That link doesn't name a product on Booth, Gumroad, Jinxxy, Payhip or itch.io.")
     return f"{store}:{id_}"
+
+
+def _folder(names: list[str]) -> str:
+    """A download's folder as catalog.json names it (Store/Creator/Product), from a link's names: plain ones alone. It's
+    only ever compared with your downloads' own."""
+    from .rules import valid_rel
+    folder = "/".join(names)
+    if not valid_rel(folder) or any("/" in n for n in names):
+        raise Refused("That link doesn't name one of your downloads.")
+    return folder

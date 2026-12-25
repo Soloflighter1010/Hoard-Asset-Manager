@@ -3459,6 +3459,8 @@
  "Optional. For example: I clicked Sync, Booth opened normally, then the job stopped with an error.": "書かなくてもかまいません。例:「同期」を選ぶとBoothはふつうに開きましたが、そのあとエラーで止まりました。",
  "Your 6 recovery words, in order": "6つの復元ワードを順番どおりに",
  "Your 6 recovery words": "6つの復元ワード",
+ "That link doesn't name one of your downloads.": "そのリンクは、ダウンロードした商品を指していません。",
+ "That product isn't in your downloads.": "その商品はダウンロードにありません。",
  "Add them to your Booth library, without downloading them": "ダウンロードせずに、Boothのライブラリに追加します",
  "Add it to your Booth library, without downloading it": "ダウンロードせずに、Boothのライブラリに追加します",
  "Add these {0} free products to your Booth library?": "この{0}件の無料の商品をBoothのライブラリに追加しますか?",

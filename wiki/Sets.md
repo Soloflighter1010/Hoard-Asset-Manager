@@ -211,6 +211,7 @@ for. The set viewer's and the set maker's **Open in Hoard** button is one.
 | `hoard://set/<code>` | **Add a shared set...**, with the set's code in the box: a short link's `S1.…`, or a long `H1.…` |
 | `hoard://add?link=<a product's page>` | a choice of wishlist (or a new one), then **Add products by link...** with that link in the box |
 | `hoard://product/<store>/<id>` | that product's details in your library, or that it isn't in it |
+| `hoard://downloaded/<Store>/<Creator>/<Product>` | a download's details, by its folder in your library (from 6.0: **Open in Hoard** in [Hoard for Blender](Hoard-for-Blender)) |
 | `hoard://` | Hoard, in front |
 
 - **Nothing is added until you say so:** a link only opens what you'd open yourself, with its part already in it.
