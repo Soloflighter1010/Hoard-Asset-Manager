@@ -67,7 +67,7 @@
       <a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/blob/main/docs/STORES.md"><code>docs/STORES.md</code></a>.</p>
 
     <div class="glance">
-      <div><b>It acts as your customer, on their own computer</b><p>No accounts, no analytics. Everything runs locally and talks only to the stores the person uses (and, for a set they share as a short link, Hoard's share server, which can't read it; for a set's photo added by its page, that photo site).</p></div>
+      <div><b>It acts as your customer, on their own computer</b><p>No accounts, and no analytics unless the person turns on anonymous counts (three numbers a day, with no ID or product). Everything runs locally and talks only to the stores the person uses (and, for a set they share as a short link, Hoard's share server, which can't read it; for a set's photo added by its page, that photo site).</p></div>
       <div><b>It never sees a password</b><p>People sign in on your own sign-in page. Hoard keeps only the session your site hands out, encrypted by the operating system.</p></div>
       <div><b>Only what they already own</b><p>It reads the person's own library and downloads files their account can already download. Nothing else.</p></div>
       <div><b>Gentle on your servers</b><p>A pause between page loads, one file at a time, and nothing downloaded twice. It doesn't get around bot checks.</p></div>
@@ -224,8 +224,9 @@
         carries no cookies. <span class="refs">Code: <a class="src" href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/blob/6f2dd811564ef22bb0f49394bac248119c031a89/hoard/egress.py#L1-L11" title="The rules every request follows"><code>egress.py</code> L1–11</a>, <a class="src" href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/blob/6f2dd811564ef22bb0f49394bac248119c031a89/hoard/egress.py#L99" title="The cookieless session for other hosts"><code>egress.py</code> L99</a></span></li>
       <li>Upload, share or redistribute files. Downloads stay on the customer's computer, and Hoard's terms tell
         people to follow each creator's license and not to share, resell or redistribute. <span class="refs">Code: <a class="src" href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/blob/6f2dd811564ef22bb0f49394bac248119c031a89/TERMS.md#L22-L26"><code>TERMS.md</code> L22–26</a></span></li>
-      <li>Collect data. There are no Hoard accounts, analytics, tracking or ads, and nothing readable is sent to the
-        developer: a set a customer shares as a short link is kept on Hoard's share server for 14 days, locked with a
+      <li>Collect data. There are no Hoard accounts, tracking or ads, no analytics unless a customer turns on anonymous
+        counts (their Hoard's version, install month and rounded asset count, with no ID, store or product), and nothing
+        else readable is sent to the developer: a set a customer shares as a short link is kept on Hoard's share server for 14 days, locked with a
         key the server never gets.</li>
     </ul>
   </section>
@@ -484,6 +485,7 @@
       <a href="ai.html">AI disclosure</a>
       <a href="acknowledgements.html">Acknowledgements</a>
       <a href="press.html">Press kit</a>
+      <a href="stats.html">Hoard in numbers</a>
       <a href="https://discord.gg/psNsAGj75Q">Discord</a>
       <a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager">GitHub</a>
     </nav>
