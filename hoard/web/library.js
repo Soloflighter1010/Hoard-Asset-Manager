@@ -40,7 +40,7 @@ async function refreshView(response) {
   DATA = featureData(response, "items");   // (what a part of Hoard turned off has is left out: issue #422)
   for (const a of DATA.items) withStoreTags(a).hay = norm([a.name, a.creator, label(a.store), a.variants, ...a.tags, ...a.suggested, a.your_note].join(" "));
   byKey = new Map(DATA.items.map(a => [a.key, a]));
-  if (APP.active !== "library") return;
+  if (APP.active !== "library") { if (!$("#stores").hidden) renderStores(); return; }   // (Stores opens over Downloads too)
   renderStores(); render(); showJob(DATA.job);
   if (DATA.job && DATA.job.running) startPolling();
   if (openKey && byKey.has(openKey)) showDetail(byKey.get(openKey), false);
@@ -146,8 +146,10 @@ function renderStores() {
     const info = DATA.stores[s] || {};
     const busy = job.running;
     if (retired(s)) return retiredRow(s, info);   // (no sign-in, reading or downloading: why, and its products kept)
-    // Sign in or Sign out, whichever applies (itch.io's sign-in is its API key)
+    // Sign in or Sign out, whichever applies (itch.io's sign-in is its API key); both, when a sign-in has ended and what
+    // it read is still here
     const signedIn = s === "itch" ? !!DATA.itch_key : !!(DATA.signed_in || {})[s];
+    const signOut = signedIn || (DATA.sign_out || []).includes(s);
     const meta = (info.updated ? `${plural(info.count, "item", "items")}, ${info.source === "import" ? "imported" : "refreshed"} ${ago(info.updated)}` : "Not refreshed yet")
       + (downloadable(s) ? "" : ". Listed, not downloaded");
     return `<div class="store-row"><span class="nm"><span class="dot ${s}"></span>${label(s)}</span>` +
@@ -159,7 +161,7 @@ function renderStores() {
       (info.source === "import" ? "" : `<button class="ghost sm" data-quick="${s}" ${busy ? "disabled" : ""}>Quick refresh</button>`) +
       (downloadable(s) ? `<button class="ghost sm" data-download="${s}" ${busy ? "disabled" : ""}>Download</button>` : "") +
       (importable(s) ? `<button class="ghost sm" data-import="${s}" ${importing ? "disabled" : ""}>Import pages</button>` : "") +
-      (signedIn ? `<button class="ghost sm" data-logout="${s}" ${busy ? "disabled" : ""}>Sign out</button>` : "") + `</span>` +
+      (signOut ? `<button class="ghost sm" data-logout="${s}" ${busy ? "disabled" : ""}>Sign out</button>` : "") + `</span>` +
       (info.error ? `<span class="err${/^Signed out/.test(info.error) ? " info" : ""}">${esc(info.error)}${!/^Signed out/.test(info.error) ? ` <button class="linkish" data-report-store="${esc(s)}">Create report</button>` : ""}</span>` : "") +
       ((info.found_shops || []).length ? `<span class="found">${esc(tr(info.found_shops.length === 1 ? "Your library has products from {0} more Payhip shop on its own address."
                                                                       : "Your library has products from {0} more Payhip shops on their own addresses.", info.found_shops.length))} ` +
@@ -924,7 +926,7 @@ async function setupStatus() {
 async function openSetup() {
   try { await setupStatus(); } catch (e) { toast("Hoard isn't running. Open it again."); return; }
   closeSettings(); openStores(false); openTagPanel(false);
-  SETUP.step = 0; SETUP.picked = false; SETUP.features = null;
+  SETUP.step = 0; SETUP.picked = false; SETUP.asked.clear(); SETUP.features = null;
   try {   // back after choosing a language (the page comes again in it): on to the next step
     const at = setupSteps().indexOf(sessionStorage.getItem("hoard-setup-step"));
     if (at > 0) SETUP.step = at;

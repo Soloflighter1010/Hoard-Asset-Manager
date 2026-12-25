@@ -93,6 +93,51 @@ class SomeoneNew(IsolatedTestCase):
         self.srv.lib.signing_in("gumroad")
         self.assertIsNone(self.srv.lib.data["stores"]["gumroad"]["error"])
 
+    def test_a_sign_in_that_ended_can_still_be_signed_out_of(self):
+        """What it read is still listed and its cookies kept: Stores has both Sign in and Sign out."""
+        self.cookies("gumroad", ".gumroad.com")
+        out = lambda: self.ask("/api/library")["sign_out"]   # noqa: E731
+        self.assertEqual(out(), ["gumroad"])
+        self.read("gumroad", None)
+        self.assertEqual(out(), [], "never signed in to: nothing of yours")
+        self.read("gumroad", [library.item("gumroad", "1", name="Hat", creator="Maker")])
+        self.read("gumroad", None)
+        self.assertEqual((self.signed_in(), out()), (False, ["gumroad"]))
+
+    def test_signing_in_from_the_command_line(self):
+        from hoard import cli
+        self.srv.lib.set_error("gumroad", "Not signed in.", signed_out=True)
+        window = types.SimpleNamespace(close=lambda: None)
+        with mock.patch.object(cli, "_playwright", lambda: (lambda: contextlib.nullcontext(None))), mock.patch.object(cli, "launch", lambda *a: window), \
+                mock.patch.object(cli, "start_afresh", lambda *a: ""), mock.patch.object(cli, "open_sign_in_pages", lambda *a: None), \
+                mock.patch.object(cli, "check_saved_signin", lambda *a: None), mock.patch.object(cli, "LIBRARY_FILE", self.srv.lib.path), \
+                mock.patch("builtins.input", return_value=""), contextlib.redirect_stdout(io.StringIO()):
+            cli.cmd_login(self.srv.cfg, "gumroad")
+        self.assertFalse(library.Library(self.srv.lib.path).signed_out("gumroad"))
+
+    @unittest.skipUnless(BROWSER, "needs Playwright's Chromium")
+    def test_stores_over_downloads_follows_what_it_does(self):
+        """Signed out of over Downloads, a store's row says so once it's done, and its buttons work again; and setup run
+        again reads no store because you'd signed in to it before."""
+        self.cookies("gumroad", ".gumroad.com")
+        with sync_playwright() as pw:
+            window = pw.chromium.launch()
+            page = window.new_page(viewport={"width": 1280, "height": 860})
+            page.goto(self.srv.entry_url())
+            page.wait_for_function("() => DATA && DATA.version")
+            page.click('.apptabs a[href="/downloads"]')
+            page.wait_for_function("() => APP.active === 'downloads'")
+            page.click("#menuBtn")
+            page.click("#storesBtn")
+            page.locator('#storeRows [data-logout="gumroad"]').wait_for()
+            self.srv.lib.set_error("gumroad", "Not signed in.", signed_out=True)
+            page.evaluate("load()")
+            page.locator('#storeRows [data-login="gumroad"]:not([disabled])').wait_for(timeout=5000)
+            self.assertEqual(page.locator('#storeRows [data-logout="gumroad"]').count(), 0)
+            page.evaluate("() => { SETUP.asked.add('gumroad'); return openSetup(); }")
+            self.assertEqual(page.evaluate("SETUP.asked.size"), 0)
+            window.close()
+
     @unittest.skipUnless(BROWSER, "needs Playwright's Chromium")
     def test_the_menus_stores_opens_on_every_page(self):
         """It answered in the Library only. Chosen while Stores is open already (Hoard opens it when a store can't be

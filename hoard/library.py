@@ -484,7 +484,8 @@ class Library:
         everyone who opens a page. (Before 5.3.5 only what went wrong was kept, in words.)"""
         with self.lock:
             info = self.data["stores"].get(store) or {}
-            return info.get("signed_out") is True or str(info.get("error") or "").startswith("Not signed in")
+            return store != "itch" and (info.get("signed_out") is True   # (itch.io's is an API key, not a sign-in)
+                                        or str(info.get("error") or "").startswith("Not signed in"))
 
     def signing_in(self, store: str) -> None:
         """You've just been through this store's sign-in: what it said before no longer stands."""
