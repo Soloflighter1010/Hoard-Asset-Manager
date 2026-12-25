@@ -1156,7 +1156,7 @@ async function bulkArchive() {
 // Delete the selected downloads' files, once you say so.
 async function bulkDelete() {
   const chosen = [...sel.ids].map(T.byId).filter(a => a && !isLocal(a) && !a.linked);
-  if (!chosen.length) { toast("Your own packages leave Local from their own panel: Take out of Local."); return; }
+  if (!chosen.length) { toast("Those are your own, in Local. Choose Remove from Local instead."); return; }
   const bytes = chosen.reduce((t, a) => t + a.size, 0);
   if (!await ask(tr(chosen.length === 1 ? "Delete the files Hoard downloaded for {0} ({1})?" : "Delete the files Hoard downloaded for {0} products ({1})?",
                     chosen.length === 1 ? chosen[0].name : chosen.length, sizeText(bytes)) + "\n\n" +
@@ -1168,6 +1168,27 @@ async function bulkDelete() {
   if (r.data.job) return afterQueuedJob(r, "delete-files", () => load().then(() => state.view === "space" && loadSpace()));
   if (state.view === "space") loadSpace();
   toast(tr(r.data.files === 1 ? "Deleted {0} file ({1})." : "Deleted {0} files ({1}).", r.data.files.toLocaleString(), sizeText(r.data.bytes)));
+}
+// Take the selected packages of your own out of Local, once you say so; anything else selected is left as it is.
+async function bulkLocalRemove() {
+  const chosen = [...sel.ids].map(T.byId).filter(a => a && isLocal(a)), n = chosen.length;
+  if (!n) return;
+  if (n === 1 && sel.ids.size === 1) return localAction("local-remove", chosen[0]);
+  const listed = chosen.filter(a => a.linked).length, others = sel.ids.size - n;
+  const what = tr(n === 1 ? "Take {0} out of Local?" : "Take {0} products out of Local?", n === 1 ? chosen[0].name : n.toLocaleString());
+  const files = listed === n ? tr("Nothing in their folders is touched.")
+    : !listed ? tr("Hoard's copies of them are deleted. Your originals aren't touched.")
+    : tr("Hoard's copies are deleted ({0}). Those listed where they are ({1}) are only taken off the list. Your originals aren't touched.",
+         (n - listed).toLocaleString(), listed.toLocaleString());
+  if (!await ask([what, files, others ? tr("Anything else you selected stays.") : ""].filter(Boolean).join("\n\n"), "Remove from Local", listed < n)) return;
+  setSelecting(false);
+  if (chosen.some(a => a.id === openId)) closeDetail();
+  const gone = new Set(chosen);
+  const r = await change("/api/local/remove", { folders: chosen.map(a => a.folder), confirm: true },
+    put => put(DATA, { assets: DATA.assets.filter(a => !gone.has(a)) }));
+  if (!r.ok) return;
+  if (r.data.job) return afterQueuedJob(r, "remove-local", () => load());
+  toast(r.data.taken_out === 1 ? tr("Took {0} out of Local.", chosen[0].name) : tr("Took {0} products out of Local.", r.data.taken_out.toLocaleString()));
 }
 /* ---------- a tab for each library folder (hoard/libraries.py): shown once there's more than the downloads folder */
 const libName = n => { const l = (DATA.libraries || []).find(l => String(l.n) === String(n)); return l ? libText(l) : tr("Another folder"); };
@@ -1654,7 +1675,8 @@ const T = {
       { label: "New folder...", run: () => newLocalFolder(own) },
       ...(own.some(a => a.group) ? [{ label: "Take out of its folder", run: () => moveToLocalFolder("", own) }] : [])] });
     groups.push({ name: "More", items: [{ label: "Archive", hint: "Still yours, out of the way: in Archive.", run: bulkArchive }, ...ADULT_ACTIONS(),
-                                        { label: "Delete downloaded files", hint: DELETE_HINT, run: bulkDelete, danger: true }] });
+      ...(own.length ? [{ label: "Remove from Local", hint: "Off the list, with Hoard's copies. Your originals stay.", run: bulkLocalRemove, danger: true }] : []),
+      ...(own.length && own.length === sel.ids.size ? [] : [{ label: "Delete downloaded files", hint: DELETE_HINT, run: bulkDelete, danger: true }])] });
     return { main: [], groups };
   },
 };

@@ -64,7 +64,7 @@ are JSON objects with an `error` string. See the handler for action-specific fie
 | POST | `/api/local/link` | key | yes | `creator: any`, `depth: any`, `group: any`, `path: string` | object |
 | POST | `/api/local/picture` | key | yes | `confirm: boolean`, `copy: any`, `creator: any`, `depth: any`, `folder: string`, `image: any`, `name: string`, `note: any`, `path: string` | object |
 | POST | `/api/local/preview` | key | no | `confirm: boolean`, `copy: any`, `creator: any`, `depth: any`, `folder: string`, `image: any`, `name: string`, `note: any`, `path: string` | object |
-| POST | `/api/local/remove` | key | yes | `confirm: boolean`, `copy: any`, `creator: any`, `depth: any`, `folder: string`, `image: any`, `name: string`, `note: any`, `path: string` | object |
+| POST | `/api/local/remove` | key | yes | `confirm: boolean`, `copy: any`, `creator: any`, `depth: any`, `folder: string`, `folders: array`, `image: any`, `name: string`, `note: any`, `path: string` | object |
 | POST | `/api/local/rescan` | key | yes | `confirm: boolean`, `copy: any`, `creator: any`, `depth: any`, `folder: string`, `image: any`, `name: string`, `note: any`, `path: string` | object |
 | POST | `/api/local/sync` | key | yes | `explorer: boolean`, `folder: string`, `look: boolean` | object |
 | POST | `/api/local/unitypackage` | key | no | `folder: string` | object |

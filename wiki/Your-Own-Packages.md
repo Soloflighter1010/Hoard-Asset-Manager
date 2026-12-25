@@ -22,6 +22,9 @@ Open **Local** (in the bar at the top, or the **Local** tab in Downloads) and ch
 | Its picture | One you choose, else one of its images (one named like a preview first) | One you choose, else a copy of one of its images in `Local`, made again on **Rescan** |
 | Disk space | Takes as much again | Only that picture |
 
+To take out several at once, select them in Downloads, then choose **Remove from Local** under **More** in the selection
+bar, or with a right-click. Hoard asks once for all of them. Anything else you selected stays as it is.
+
 A single file can only be copied in; to list something where it is, choose its folder. Links (shortcuts) inside
 a folder are left out, and a folder that is itself a link can't be listed. A folder with your downloads folder
 inside it (your whole Documents folder, say) can't be added: it would bring Hoard's own downloads into Local. A file

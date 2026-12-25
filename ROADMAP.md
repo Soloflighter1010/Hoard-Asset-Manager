@@ -254,6 +254,7 @@ The newest work, and what's left before 6.0 besides Unity 6 (#442).
 - [ ] [#753](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/753) — Hoard for Blender: an avatar as its owner has it, not only its models.
 - [ ] [#765](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/765) — Pictures of the images inside a download, in Blender and in Look inside.
 - [ ] [#766](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/766) — Look inside: extracting a material takes its images out too.
+- [x] [#777](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/777) — Select several: remove the ones you chose from Local.
 - [ ] [#750](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/750) — Mac builds back in the betas.
 - [ ] [#751](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/751) — The promo films, posters and store covers made again for 6.0.
 

@@ -849,6 +849,39 @@ def remove(cfg: dict, root: Path, key: str) -> dict:
     sdir = local_dir(root)
     manifest = Manifest(sdir)
     rec = find(manifest, key)
+    deleted = _take_out(sdir, manifest, key, rec)
+    manifest.save()
+    build_catalog(cfg, root)
+    return {"deleted": deleted, "listed": bool(rec.get("location"))}
+
+
+@_writes
+def remove_some(cfg: dict, root: Path, keys: list[str], say=None, stop=None) -> dict:
+    """Take several items out of Local at once, each as remove() does: {"taken_out": how many, "deleted": files}. One that
+    has gone since is passed by. stop (an Event) ends it between two: those before it are out."""
+    sdir = local_dir(root)
+    manifest = Manifest(sdir)
+    out = {"taken_out": 0, "deleted": 0}
+    try:
+        for n, key in enumerate(dict.fromkeys(keys), 1):
+            if stop is not None and stop.is_set():
+                break
+            rec = manifest.assets.get(key)
+            if not isinstance(rec, dict):
+                continue
+            if say:
+                say(f"Take out of Local: {n:,} of {len(keys):,}")
+            out["deleted"] += _take_out(sdir, manifest, key, rec)
+            out["taken_out"] += 1
+    finally:   # (whatever happens, what's out is written down as out)
+        if out["taken_out"]:
+            manifest.save()
+            build_catalog(cfg, root)
+    return out
+
+
+def _take_out(sdir: Path, manifest: Manifest, key: str, rec: dict) -> int:
+    """The item's own part of it, but for saving Local's records: how many files were deleted."""
     deleted = 0
     if not rec.get("location"):
         try:
@@ -884,9 +917,7 @@ def remove(cfg: dict, root: Path, key: str) -> dict:
     for old in pictures_dir().glob(key + ".*") if re.fullmatch(r"local-[0-9a-f]{12}", key) else []:
         old.unlink(missing_ok=True)
     manifest.assets.pop(key)
-    manifest.save()
-    build_catalog(cfg, root)
-    return {"deleted": deleted, "listed": bool(rec.get("location"))}
+    return deleted
 
 
 MAX_GROUP = 60   # a Local folder's name, at most (issue #479)
@@ -964,13 +995,17 @@ def note_manifest(root: Path, key: str, m: dict) -> bool:
 
 def by_folder(root: Path, folder: str) -> tuple[str, dict] | None:
     """The Local item a catalog folder ("Local/...") names, as (key, record), or None."""
-    if not isinstance(folder, str) or not folder.startswith(LOCAL + "/"):
-        return None
+    return by_folders(root, [folder]).get(folder) if isinstance(folder, str) else None
+
+
+def by_folders(root: Path, folders: list) -> dict[str, tuple[str, dict]]:
+    """The same for several, reading Local's records once: {a folder: (key, record)}, for those that are there."""
+    wanted = {f[len(LOCAL) + 1:] for f in folders if isinstance(f, str) and f.startswith(LOCAL + "/")}
     sdir = local_dir(root)
-    if not (sdir / "_manifest.json").is_file():
-        return None
-    rest = folder[len(LOCAL) + 1:]
+    if not wanted or not (sdir / "_manifest.json").is_file():
+        return {}
+    out: dict[str, tuple[str, dict]] = {}
     for key, rec in Manifest(sdir).assets.items():
-        if rec.get("folder") == rest:
-            return key, rec
-    return None
+        if rec.get("folder") in wanted:
+            out.setdefault(f"{LOCAL}/{rec['folder']}", (key, rec))
+    return out

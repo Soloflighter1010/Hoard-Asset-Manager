@@ -1193,6 +1193,11 @@ class Jobs:
                 message = (f"Deleted {done['files']:,} {'file' if done['files'] == 1 else 'files'} of {name}."
                            + (" Its folder still has other files, so it was kept." if done["kept"] else ""))
                 self._counted(deleted=done["files"])
+            elif what.get("folders"):   # (several chosen in Downloads)
+                found = local.by_folders(root, what["folders"])
+                done = local.remove_some(self.cfg, root, [key for key, _ in found.values()], say=self._quietly, stop=self.stop)
+                message = f"Took {plural(done['taken_out'], 'product')} out of Local."
+                self._counted(taken_out=done["taken_out"])
             else:
                 found = local.by_folder(root, str(what.get("folder") or ""))
                 if not found:
