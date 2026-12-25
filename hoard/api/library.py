@@ -231,7 +231,7 @@ def get_api_library(self, path, body, query):
                        "importable": [s for s in app.IMPORTABLE if s not in app.RETIRED],
                        "itch_key": app.vault.has_key(srv.cfg, "itch"),
                        # which stores Hoard holds a sign-in for, so Stores offers Sign in or Sign out, not both
-                       "signed_in": {s: app.signed_in(srv.cfg, s) for s in app.STORES if srv.cfg[s].get("enabled", True)},
+                       "signed_in": {s: app.signed_in(srv.cfg, s, srv.lib) for s in app.STORES if srv.cfg[s].get("enabled", True)},
                        "signins": str(app.signins_root(srv.cfg)), "signins_note": app.signin_protection(srv.cfg),
                        "store_sites": app.store_sites(), "version": app.__version__,
                        "enabled": {s: bool(srv.cfg[s].get("enabled", True)) for s in app.STORES},

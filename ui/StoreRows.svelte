@@ -3,11 +3,16 @@
   // Quick refresh, Download, Import pages, Sign out: each by its data attribute, off while a task runs), what went
   // wrong with it (Create report), the Payhip shops found on their own addresses (Review), and how its last reads went
   // (store health: what to do, and Report a problem with GitHub's fixed address). A store Hoard no longer reaches
-  // (5.2.1) has its own site to open in your browser and Bring back from a backup in their place.
+  // (5.2.1) has its own site to open in your browser and Bring back from a backup in their place. The stores you haven't
+  // said you use have a button each, to add one and sign in to it (add; first: you have none yet).
   let { m, tr } = $props();
 </script>
 
-{#each m as r, i (i)}{#if r.retired}<div class="store-row retired" data-retired={r.store}><span class="nm"><span class="dot {r.store}"></span>{r.label}</span
+{#each m as r, i (i)}{#if r.add}<div class="store-row store-add"><span class="nm">{r.first ? tr("Which stores do you buy from?") : tr("Add a store")}</span
+  ><span class="meta">{tr("Choose one to sign in to it. Hoard reads what you own there, using your own sign-in.")}</span
+  ><span class="adds">{#each r.add as s (s.store)}<button class="ghost sm" data-add-store={s.store} aria-label={tr("Add {0}", s.label)}><span
+    class="dot {s.store}"></span>{s.label}</button>{/each}</span></div
+>{:else if r.retired}<div class="store-row retired" data-retired={r.store}><span class="nm"><span class="dot {r.store}"></span>{r.label}</span
   ><span class="meta">{tr("Managed by hand") + (r.kept ? " · " + r.kept : "")}</span
   ><span class="btns"><a class="ghost sm" href={r.site} target="_blank" rel="noopener noreferrer">{tr("Open {0}", r.label)}<span
     class="visually-hidden">{" " + tr("(opens in your browser)")}</span></a><button class="ghost sm" data-bring-back={r.store}>{tr("Bring back from a backup…")}</button></span

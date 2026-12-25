@@ -731,7 +731,7 @@
  "Opening that link in Hoard's window.": "그 링크를 Hoard 창에서 여는 중이에요.",
  "That link didn't open.": "그 링크가 열리지 않았어요.",
  "Hoard's browser isn't installed, so Hoard can't sign in to or read your stores until it is. To install it later, open Settings and choose Set up Hoard again. Go on anyway?": "Hoard 브라우저가 설치되지 않아서, 설치할 때까지 Hoard가 스토어에 로그인하거나 스토어를 읽을 수 없어요. 나중에 설치하려면 설정을 열고 Hoard 다시 설정을 고르세요. 그래도 계속할까요?",
- "You haven't picked a store, so Hoard won't read any purchases until you do. To pick one later, open Settings and look under Stores. Go on anyway?": "스토어를 고르지 않아서, 고를 때까지 Hoard가 구매한 것을 읽지 않아요. 나중에 고르려면 설정을 열고 스토어 항목을 보세요. 그래도 계속할까요?",
+ "You haven't picked a store, so Hoard won't read any purchases until you do. To pick one later, choose Stores in the Menu. Go on anyway?": "스토어를 고르지 않아서, 고를 때까지 Hoard가 구매한 것을 읽지 않아요. 나중에 고르려면 메뉴에서 스토어를 여세요. 그래도 계속할까요?",
  "You haven't added a Payhip shop, so Hoard won't find your Payhip purchases until you do (in Settings, or by importing a shop's page). Go on anyway?": "Payhip 상점을 추가하지 않아서, 추가할 때까지(설정에서, 또는 상점 페이지를 가져와서) Hoard가 Payhip 구매품을 찾지 못해요. 그래도 계속할까요?",
  "You haven't signed in to any store yet, so Hoard can't read your library until you do. Go on anyway?": "아직 어느 스토어에도 로그인하지 않아서, 로그인할 때까지 Hoard가 라이브러리를 읽을 수 없어요. 그래도 계속할까요?",
  "Go on anyway": "그래도 계속",
@@ -2064,7 +2064,7 @@
  "Menu": "메뉴",
  "Sync reads what you own on {0}, then downloads anything new.": "동기화는 {0}에서 가진 것을 읽고, 새로운 것을 다운로드해요.",
  "It can take a while. You can keep using Hoard, and stop it from Tasks.": "시간이 좀 걸릴 수 있어요. 그동안 Hoard를 계속 쓸 수 있고, 작업에서 멈출 수 있어요.",
- "No stores are switched on in Settings.": "설정에서 켜진 스토어가 없어요.",
+ "Add a store first. Sync reads the ones you use.": "먼저 스토어를 추가하세요. 동기화는 쓰고 있는 스토어를 읽어요.",
  "Sync reads what you own from your stores, then downloads anything new. Stores, in the Menu, is where you sign in, read one store again, or import saved pages instead. In Settings, a routine check can do this for you, and asks before it downloads anything.": "동기화는 스토어에서 가진 것을 읽고, 새로운 것을 다운로드해요. 메뉴의 '스토어'에서는 로그인하거나, 한 스토어를 다시 읽거나, 대신 저장한 페이지를 가져올 수 있어요. 설정의 정기 점검을 쓰면 알아서 하고, 다운로드 전에 물어봐요.",
  "Tags, Stores, Rescan and Settings. Settings has your language, light or dark, themes, styles and text size; the routine check; previous versions; more library folders; and Backup, for your tags, sets and settings. This tour is there too.": "태그, 스토어, 다시 검사, 설정. 설정에는 언어, 밝게·어둡게, 테마, 스타일, 글자 크기, 정기 점검, 이전 버전, 라이브러리 폴더 추가, 그리고 태그·세트·설정 백업이 있어요. 이 둘러보기도 여기 있어요.",
  "Search for one kind of thing": "한 가지 종류만 검색",
@@ -3478,5 +3478,10 @@
  "And that one?": "그 상자는요?",
  "One more": "하나 더",
  "Everyone back in": "모두 상자로 돌아가기",
- "Hoard is in your hoard!": "컬렉션에 Hoard가 들어왔어요!"
+ "Hoard is in your hoard!": "컬렉션에 Hoard가 들어왔어요!",
+ "Which stores do you buy from?": "어느 스토어에서 구매하나요?",
+ "Add a store": "스토어 추가",
+ "Choose one to sign in to it. Hoard reads what you own there, using your own sign-in.": "고르면 그 스토어의 로그인 화면이 열려요. Hoard는 여러분의 로그인으로 구매한 것을 읽어요.",
+ "Add {0}": "{0} 추가",
+ "No stores are switched on in Settings.": "설정에서 켜진 스토어가 없어요."
 }
