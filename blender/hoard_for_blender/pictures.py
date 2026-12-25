@@ -135,7 +135,9 @@ def kept_frame(path: Path, kind: str, keep: Path) -> Path:
     except OSError:
         Path(part).unlink(missing_ok=True)
         raise
-    old = sorted((f for f in keep.iterdir() if f.is_file()), key=lambda f: f.stat().st_mtime, reverse=True)[KEPT:]
-    for f in old:
-        f.unlink(missing_ok=True)
+    try:
+        for old in sorted((f for f in keep.iterdir() if f.is_file()), key=lambda f: f.stat().st_mtime, reverse=True)[KEPT:]:
+            old.unlink(missing_ok=True)
+    except OSError:
+        pass   # (another Blender has it open, or tidied it first: the next one tidies)
     return at

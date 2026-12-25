@@ -153,6 +153,10 @@ class ProductsPictures(Built):
             file.write_bytes(pics.gif((pics.BLUE, pics.BLACK), comment=b"a third"))
             last = self.pictures.kept_frame(file, "GIF", keep)
         self.assertEqual([f.name for f in keep.iterdir()], [last.name], "the oldest go")
+        with mock.patch.object(self.pictures, "KEPT", 0), mock.patch.object(Path, "unlink", side_effect=PermissionError("in use")):
+            file.write_bytes(pics.gif((pics.BLUE, pics.RED), comment=b"a fourth"))
+            self.assertTrue(self.pictures.kept_frame(file, "GIF", keep).is_file(), "one that can't be tidied away is no bother")
+        last.unlink()
         with self.assertRaises(self.pictures.NotOne):
             self.pictures.kept_frame(self.picture("b.gif", b"GIF89a"), "GIF", keep)
         self.assertEqual(len(list(keep.iterdir())), 1, "nothing half made is left")
