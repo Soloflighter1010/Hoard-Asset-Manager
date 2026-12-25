@@ -102,7 +102,7 @@ class UnityPackages(IsolatedTestCase):
             packages.read_unitypackage(io.BytesIO(gzip.compress(bytes(header))))
 
     def test_stops_at_the_size_no_real_package_reaches(self):
-        with mock.patch.object(packages, "MAX_UNPACKED", 2000), self.assertRaises(packages.NotAPackage):
+        with mock.patch.object(packages.packagereader, "MAX_UNPACKED", 2000), self.assertRaises(packages.NotAPackage):
             packages.read_unitypackage(io.BytesIO(unitypackage({G1: ("Assets/big.bin", b"z" * 5000)})))
 
 
