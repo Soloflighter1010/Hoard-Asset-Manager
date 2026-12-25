@@ -11,7 +11,7 @@ import re
 
 from . import animators, unitymaterials
 from .animators import dicts, pointer, text
-from .dressing import AVATAR, Dressed
+from .dressing import AVATAR, EDITOR_ONLY, Dressed
 from .prefabs import NOTHING, Files, Node, Prefab
 from .unityyaml import Unreadable, num, whole
 
@@ -63,7 +63,7 @@ class _Begins:
         self.out, self.prefab, self.files = out, prefab, files
         self.reader = animators.Reader(files.data, stop)
         self.top = out.avatar
-        self.within = list(out.avatar.walk()) if out.avatar is not None else prefab.nodes
+        self.within = [n for n in (out.avatar.walk() if out.avatar is not None else prefab.nodes) if not _left_out(n)]
         self.scripts = [_Component(n, fields) for n in self.within for _, fields in n.scripts]
         self.values: dict[str, float] = {}                      # what the avatar's settings are to begin with
         self.set: dict[Node, dict[str, float]] = {}             # {a node: what its materials are told}
@@ -310,6 +310,15 @@ class _Begins:
                 gone = {(int(found[2]), int(found[1])) for n, v in off.items() if v > 0.5 for found in [_TILE.fullmatch(n)]}
                 if gone:
                     self.out.cut.setdefault(node, []).append((slot, min(max(whole(m.floats.get("_UDIMDiscardUV")), 0), 3), gone))
+
+
+def _left_out(node: Node | None) -> bool:
+    """Is this, or something it's in, only for the editor? None of it is in the game, nor does what's on it do anything."""
+    while node is not None:
+        if node.tag == EDITOR_ONLY:
+            return True
+        node = node.parent
+    return False
 
 
 def _plain(name: str) -> str:

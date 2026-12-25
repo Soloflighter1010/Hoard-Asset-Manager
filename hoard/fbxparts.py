@@ -245,14 +245,24 @@ def numbers(model: Model, meta: str = "") -> dict[int, tuple[str, str]]:
         add("Material", name, name)
     for name in model.clips:
         add("AnimationClip", name, name)
-    # an older Unity's, listed in its .meta: by what it is and a number of its own (100000: a GameObject), or in a table
-    for number, name in _RECYCLED.findall(meta):
-        kind = _OLD.get(int(number) // 100000)
-        if kind:
-            name = unquoted(name)
-            out[int(number)] = (kind, "" if name == "//RootNode" else name)
-    for sort, number, name in _TABLE.findall(meta):
-        kind = _OLD.get(int(sort))
+    told = listed(meta)
+    if told:   # (it names a node by its own name, not where it is; and its numbers are the ones a prefab uses, so they come first)
+        where: dict[str, str] = {}
+        for path, node in places:
+            if node is not None:
+                where.setdefault(node.name, "/".join(path))
+        nodes = {"GameObject", *COMPONENTS}
+        told = {n: (kind, where.get(name, name) if kind in nodes else name) for n, (kind, name) in told.items()}
+        out = {**told, **{n: held for n, held in out.items() if n not in told}}
+    return out
+
+
+def listed(meta: str) -> dict[int, tuple[str, str]]:
+    """The numbers an older Unity gave a model's parts, that its .meta lists: by what each is and a number of its own (100000: a
+    GameObject), or in a table. {a number: (what it is, its own name, "" for the model itself)}."""
+    out = {}
+    for sort, number, name in [*((int(n) // 100000, n, name) for n, name in _RECYCLED.findall(meta)), *((int(s), n, name) for s, n, name in _TABLE.findall(meta))]:
+        kind = _OLD.get(sort)
         if kind:
             name = unquoted(name)
             out[whole(number)] = (kind, "" if name == "//RootNode" else name)

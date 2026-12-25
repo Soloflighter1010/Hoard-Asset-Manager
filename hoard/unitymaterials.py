@@ -13,6 +13,7 @@ from .unityyaml import num, whole
 MAX_READ = 4 << 20               # a material larger than this isn't one
 MAIN = ("_MainTex", "_BaseMap", "_BaseColorMap", "_MainTexture", "_Albedo", "_BaseTex", "_Texture", "_DiffuseMap")   # best first
 NORMAL = ("_BumpMap", "_NormalMap", "_NormalTex")
+_KNOWN = {"0000000000000000f000000000000000", "933532a4fcc9baf4fa0491de14d08ed7"}   # Unity's Standard, and URP's Lit
 # lilToon's plain shaders that draw everything (with an outline, or without): its others cut out or fade by the alpha
 _LIL_SOLID = {"df12117ecd77c31469c224178886498e", "efa77a80ca0344749b4f19fdd5891cbe"}
 
@@ -165,12 +166,15 @@ def look(m: Material) -> dict:
             if mode == 0 and 2450 <= m.queue:
                 out["alpha"] = "CUT" if m.queue < 2900 else "BLEND"
         glow = m.colours.get("_EmissionColor", [0.0, 0.0, 0.0, 1.0])[:3]
-        if "_EMISSION" in m.words or m.pictures.get("_EmissionMap") and any(glow):
+        # (what glowed once is still in the file when that's switched off: only the keyword says, for the shaders known to have it)
+        if "_EMISSION" in m.words or m.shader not in _KNOWN and kind != "urp" and m.pictures.get("_EmissionMap") and any(glow):
             out["emission"], out["glow"], out["strength"] = m.pictures.get("_EmissionMap"), glow, 1.0
         out["metal"] = m.pictures.get("_MetallicGlossMap")
         out["smooth_in"] = "A" if out["metal"] else None
         out["metallic"] = 1.0 if out["metal"] else f.get("_Metallic", 0.0)
-        out["smooth"] = f.get("_GlossMapScale", 1.0) if out["metal"] else f.get("_Glossiness", f.get("_Smoothness", 0.5))
+        old = "_GlossMapScale" if out["metal"] else "_Glossiness"   # (URP keeps the built-in shader's beside its own, unused)
+        names = ("_Smoothness", old) if kind == "urp" else (old, "_Smoothness")
+        out["smooth"] = first(names, f, 1.0 if out["metal"] else 0.5)
     # a glow brighter than white is a colour, and how strong it is
     most = max(out["glow"], default=0.0)
     if most > 1:

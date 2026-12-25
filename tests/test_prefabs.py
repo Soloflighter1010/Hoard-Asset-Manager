@@ -88,6 +88,56 @@ class WhatsInOne(unittest.TestCase):
         self.assertEqual(prefab.missing, {"ab" * 16: "a prefab or a model"})
         self.assertEqual([n.name for n in prefab.nodes if n.mesh], ["Broken"])
 
+    def test_an_older_unitys_model(self):
+        """Its settings list a number of its own for each part, by the part's name, and a prefab uses those."""
+        files, old = Files(), "0a" * 16
+        files.files[old] = ("Assets/Old.fbx", sample.tiny_models()[0])
+        for listed in ("  fileIDToRecycleName:\n    100000: Hand_L\n    100002: //RootNode\n    100004: Body\n    400002: Head\n    400004: //RootNode\n    13700000: Body\n    4300000: Body\n",
+                       "  internalIDToNameTable:\n" + "".join(f"  - first:\n      {kind}: {n}\n    second: {name}\n" for kind, n, name in (
+                           (1, 100000, "Hand_L"), (1, 100002, "//RootNode"), (1, 100004, "Body"), (4, 400002, "Head"), (4, 400004, "//RootNode"), (137, 13700000, "Body"), (43, 4300000, "Body")))):
+            files.metas[old] = ("ModelImporter:\n" + listed).encode()
+            files.files[GUID["Bare.prefab"]] = ("Assets/Bare.prefab", text(
+                sample.used(sample.KITSU, "Kitsu.fbx", [(100000, "m_IsActive", 0), (100002, "m_Name", "Older"), (13700000, "m_BlendShapeWeights.Array.data[0]", 60)]),
+                sample.stand_in(30, 4, "Transform", "Kitsu.fbx", 400002, sample.KITSU), *sample.thing(10, "Bow", 30)).replace(GUID["Kitsu.fbx"].encode(), old.encode()))
+            prefab = prefabs.open_prefab(files, GUID["Bare.prefab"])
+            self.assertEqual([n.name for n in prefab.roots], ["Older"])
+            self.assertFalse(node(prefab, "Hand_L").shows)
+            self.assertEqual(node(prefab, "Body").shapes, {0: 60.0})
+            self.assertEqual(path(node(prefab, "Bow")), "Older/Armature/Hips/Spine/Chest/Neck/Head/Bow")
+
+    def test_its_only_top_node_is_the_model(self):
+        prefab, _ = opened("Single.prefab")
+        self.assertEqual([path(n) for n in prefab.nodes], ["Holder", "Holder/Single", "Holder/Single/Tail", "Holder/Single/Fur"])
+        self.assertEqual(prefab.rest[GUID["Single.fbx"]][("", False)], [([-0.0, 1.0, 0.0], [0.0, 0.0, 0.0, 1.0], [1.0, 1.0, 1.0])])
+
+    def test_shape_keys_as_the_models_file_has_them(self):
+        """Only when its settings in Unity say so."""
+        files = Files()
+        self.assertEqual(opened("Kitsu.prefab", files)[0].set_keys, set())
+        files.metas[GUID["Jacket.fbx"]] += b"    importBlendShapeDeformPercent: 1\n"
+        self.assertEqual(opened("Kitsu.prefab", files)[0].set_keys, {GUID["Jacket.fbx"]})
+
+    def test_a_bone_and_a_mesh_of_one_name(self):
+        model = sample.tiny([("Skirt", None, (0, 0, 5), {"mesh": "Skirt", "bones": True}), ("Hips", None, (0, 1, 0), {}), ("Skirt", "Hips", (0, 0, 1), {})])
+        prefab = prefabs.open_prefab(Files({"Jacket.fbx": model, "Bare.prefab": text(sample.used(1, "Jacket.fbx"))}), GUID["Bare.prefab"])
+        rest = prefab.rest[GUID["Jacket.fbx"]]
+        self.assertEqual((len(rest[("Skirt", True)]), len(rest[("Skirt", False)])), (1, 2))
+
+    def test_what_shows_at_several_levels_of_detail(self):
+        files = Files({"Bare.prefab": text(*sample.thing(10, "Bare"), (205, 5, "LODGroup", {"m_GameObject": here(10), "m_LODs": [
+            {"renderers": [{"renderer": here(23)}, {"renderer": here(33)}]}, {"renderers": [{"renderer": here(33)}, {"renderer": here(43)}]}]}),
+            *(t for n, name in ((20, "Body"), (30, "Hair"), (40, "Body low")) for t in sample.thing(n, name, 11, more=sample.cube(n, "Red.mat"))))})
+        self.assertEqual({n.name: n.lod for n in opened("Bare.prefab", files)[0].nodes if n.mesh}, {"Body": 0, "Hair": 0, "Body low": 1})
+
+    def test_a_prefab_in_it_thats_too_large(self):
+        class Short(Files):
+            """One it can't have all of."""
+            def data(self, guid, limit):
+                return None if guid == GUID["Jacket.prefab"] else super().data(guid, limit)
+        prefab, _ = opened("Kitsu.prefab", Short())
+        self.assertEqual(prefab.odd, [("Jacket.prefab", "it's too large")])
+        self.assertIn("Hat", [n.name for n in prefab.nodes])
+
     def test_one_in_itself_ends(self):
         prefab = prefabs.open_prefab(Files({"Bare.prefab": text(sample.used(1, "Bare.prefab"))}), GUID["Bare.prefab"])
         self.assertLess(len(prefab.nodes), 3)
@@ -119,8 +169,18 @@ class OnTheAvatar(unittest.TestCase):
         self.assertEqual([(n.name, base, how) for n, base, how in dressed.after], [("Jacket", "Body", None)])
         self.assertEqual({n.name: bone for n, bone in opened("Hat.prefab")[1].wants.items()}, {"Hat": "Head"})
 
+    def test_an_avatar_whose_model_was_unpacked(self):
+        prefab, dressed = opened("Unpacked.prefab")
+        self.assertIs(dressed.body, node(prefab, "Unpacked"))
+        self.assertEqual(path(dressed.bone(node(prefab, "Ribbon"))), "Unpacked/Armature/Hips/Spine/Chest", "not the jacket, that's still a model with a skeleton")
+        self.assertEqual(sum(n.whose is dressed.body for n in prefab.nodes), len(sample.SKELETON))
+
+    def test_an_avatar_whose_bones_are_in_japanese(self):
+        meta = "".join(f'    - boneName: "\\u{ord(c):04X}"\n      humanName: {human}\n' for c, human in zip("\u8170\u80f8\u9996\u982d", ("Hips", "Chest", "Neck", "Head")))
+        self.assertEqual(dressing.humans_in(meta), {"Hips": "\u8170", "Chest": "\u80f8", "Neck": "\u9996", "Head": "\u982d"})
+
     def test_bones_names(self):
-        for name, human in (("Left arm", "LeftUpperArm"), ("mixamorig:LeftForeArm", "LeftLowerArm"), ("Bip01 L Thigh", "LeftUpperLeg"), ("J_Bip_R_UpperArm", "RightUpperArm"),
+        for name, human in (("Left arm", "LeftUpperArm"), ("mixamorig:LeftForeArm", "LeftLowerArm"), ("Bip01 L Thigh", "LeftUpperLeg"), ("J_Bip_R_UpperArm", "RightUpperArm"), ("J_Bip_C_Head", "Head"), ("J_Bip_C_UpperChest", "UpperChest"), ("Bip001 R Hand", "RightHand"),
                             ("Hips", "Hips"), ("UpperLeg.R", "RightUpperLeg"), ("Chest_L", ""), ("Tail", ""), ("Hand", "")):
             self.assertEqual(dressing.human_name(name), human, name)
 
@@ -144,6 +204,21 @@ class AsItBegins(unittest.TestCase):
         files.files[GUID["Jacket.prefab"]] = (where, data.replace(b"defaultOn: 1", b"defaultOn: 0"))
         self.assertEqual(self.shown("Kitsu.prefab", files), ["Body", "Hat"])
         self.assertEqual(opened("Kitsu.prefab", files)[1].keys, [], "and the chest it hides shows")
+
+    def test_a_toggle_changed_by_a_prefab_above(self):
+        """Unity writes that by the number VRCFury keeps it under."""
+        files = Files({"Bare.prefab": text(sample.used(sample.AGAIN, "Kitsu.prefab", [(sample.WORN_ONE ^ 212, "managedReferences[1000].defaultOn", 0)]))})
+        self.assertEqual(self.shown("Bare.prefab", files), ["Body", "Hat"])
+        self.assertEqual(opened("Kitsu.prefab", files)[1].keys, [(None, "Hide chest", 100.0)], "the one it's made from is as it was")
+
+    def test_whats_only_for_the_editor(self):
+        files = Files()
+        where, data = files.files[GUID["Jacket.prefab"]]
+        jacket = fbxparts.numbers(fbxparts.read(sample.tiny_models()[1]))
+        top = next(n for n, held in jacket.items() if held == ("GameObject", ""))
+        files.files[GUID["Jacket.prefab"]] = (where, data.replace(b"      propertyPath: m_Name\n      value: Jacket", b"      propertyPath: m_TagString\n      value: EditorOnly"))
+        self.assertIn(str(top).encode(), data)
+        self.assertEqual((self.shown("Kitsu.prefab", files), opened("Kitsu.prefab", files)[1].keys), (["Body", "Hat"], []), "nor does its toggle do anything")
 
     def test_what_a_toggle_that_begins_on_sets(self):
         self.assertEqual(opened("Kitsu.prefab")[1].keys, [(None, "Hide chest", 100.0)])
@@ -214,6 +289,16 @@ class Animators(unittest.TestCase):
         clips = {"01": clip("open", ("Body", 137, "blendShape.Blink", 0)), "02": clip("shut", ("Body", 137, "blendShape.Blink", 100))}
         self.assertEqual(self.begins(*things, clips=clips).floats[("Body", 137, "blendShape.Blink")][0], 0.0)
 
+    def test_one_with_some_animations_changed(self):
+        """An override controller: what it has nothing in the place of plays as it was."""
+        clips = {"01": clip("off", ("Hat", 1, "m_IsActive", 0)), "02": clip("on", ("Hat", 1, "m_IsActive", 1))}
+        for instead, value in (("{fileID: 0}", 0.0), ("{fileID: 7400000, guid: " + "02" * 16 + ", type: 2}", 1.0)):
+            files = {"aa" * 16: text(*self.tree(0, {"x": 0}, [("01", {"m_Threshold": 0})])), **{k * 16: v for k, v in clips.items()},
+                     "bb" * 16: text((221, 22100000, "AnimatorOverrideController", {"m_Controller": "{fileID: 1, guid: " + "aa" * 16 + ", type: 2}", "m_Clips": [
+                         {"m_OriginalClip": "{fileID: 7400000, guid: " + "01" * 16 + ", type: 2}", "m_OverrideClip": instead}]}))}
+            said = animators.Reader(lambda guid, limit: files.get(guid)).begins("bb" * 16, {})
+            self.assertEqual(said.floats[("Hat", 1, "m_IsActive")][0], value)
+
     def test_a_long_dance_isnt_read(self):
         reader = animators.Reader(lambda guid, limit: None if limit == animators.MAX_CLIP else b"")
         self.assertIsNone(reader.clip("ee" * 16, 7400000))
@@ -237,8 +322,8 @@ class ReadingItsFiles(unittest.TestCase):
 
     def test_an_older_unitys_numbers(self):
         model = fbxparts.read(sample.tiny_models()[0])
-        for meta in ("  fileIDToRecycleName:\n    100002: Armature/Hips\n    4300000: Body\n",
-                     "  internalIDToNameTable:\n  - first:\n      1: 100002\n    second: Armature/Hips\n  - first:\n      43: 4300000\n    second: Body\n"):
+        for meta in ("  fileIDToRecycleName:\n    100002: Hips\n    4300000: Body\n",
+                     "  internalIDToNameTable:\n  - first:\n      1: 100002\n    second: Hips\n  - first:\n      43: 4300000\n    second: Body\n"):
             numbers = fbxparts.numbers(model, meta)
             self.assertEqual((numbers[100002], numbers[4300000]), (("GameObject", "Armature/Hips"), ("Mesh", "Body")))
 
@@ -261,6 +346,17 @@ class ReadingItsFiles(unittest.TestCase):
         lil = unitymaterials.look(unitymaterials.read(sample.material("Hair", None, {"_lilToonVersion": 34, "_TransparentMode": 2})))
         self.assertEqual((lil["alpha"], lil["toon"]), ("BLEND", True))
         self.assertIsNone(unitymaterials.read(b"not one"))
+
+    def test_what_a_material_keeps_unused(self):
+        """Unity leaves another shader's settings, and those of what's switched off, in the file."""
+        urp = unitymaterials.look(unitymaterials.read(sample.material("Metal", None, {"_WorkflowMode": 1, "_Smoothness": 0.9, "_Glossiness": 0, "_GlossMapScale": 0})))
+        self.assertEqual(urp["smooth"], 0.9)
+        self.assertEqual(unitymaterials.look(unitymaterials.read(sample.material("Old", None, {"_Glossiness": 0.2, "_Smoothness": 0.9})))["smooth"], 0.2)
+        glowed = sample.material("Lamp", None).replace(b"    - _MainTex:", b"    - _EmissionMap:\n        m_Texture: " + ref("skin.png", 2800000).encode() + b"\n    - _MainTex:").replace(
+            b"    m_Colors:\n", b"    m_Colors:\n    - _EmissionColor: {r: 1, g: 1, b: 1, a: 1}\n")
+        self.assertEqual(unitymaterials.look(unitymaterials.read(glowed))["strength"], 0.0, "it was switched off")
+        self.assertEqual(unitymaterials.look(unitymaterials.read(glowed.replace(b"  stringTagMap", b"  m_ValidKeywords:\n  - _EMISSION\n  stringTagMap")))["strength"], 1.0)
+        self.assertEqual(unitymaterials.look(unitymaterials.read(glowed.replace(b"0000000000000000f000000000000000", b"ab" * 16)))["strength"], 1.0, "another shader's: it may well")
 
     def test_a_variant_takes_the_rest_from_its_parent(self):
         parent = unitymaterials.read(sample.material("Skin", "skin.png", {"_Cutoff": 0.7}))

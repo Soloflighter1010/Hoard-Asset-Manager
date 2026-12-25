@@ -69,7 +69,7 @@ def opened(*_args) -> None:
     state.used_cache, state.importing = (0.0, None, []), False
     if state.lib is not None:
         fill()
-        fill_files()
+        fill_files(choose=True)
 
 
 def end() -> None:

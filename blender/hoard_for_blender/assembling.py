@@ -142,41 +142,42 @@ class Assembler:
             self.stood[n] = world
         return self.stood[n] if chain else world
 
-    def rest(self, guid: str, name: str) -> Matrix:
-        """Where a model has one of its nodes, in the model."""
-        key = (guid, name)
+    def rest(self, guid: str, name: str, mesh: bool = False) -> Matrix:
+        """Where a model has one of its nodes, in the model: a bone, or one with a mesh (they can have one name). "" for its only top
+        node, when that's what Unity takes the model for."""
+        key = (guid, name, mesh)
         if key not in self.rests:
-            out = Matrix()
-            for place in self.prefab.rest.get(guid, {}).get(name, ()):
+            out, held = Matrix(), self.prefab.rest.get(guid, {})
+            for place in held.get((name, mesh)) or held.get((name, not mesh)) or ():
                 out = out @ placed(place)
             self.rests[key] = out
         return self.rests[key]
 
     def rest_of(self, node) -> Matrix | None:
         """The same, for a node that's a model's."""
-        return self.rest(node.model, node.part.rsplit("/", 1)[-1]) if node.model and node.part else None
+        return self.rest(node.model, node.part.rsplit("/", 1)[-1], bool(node.mesh)) if node.model and node.part else None
 
-    def moved(self, node, guid: str, name: str) -> Matrix:
+    def moved(self, node, guid: str, name: str, mesh: bool = False) -> Matrix:
         """How far the node is from where the model has the one of this name, in Blender's space."""
         by = self.prefab.sizes.get(guid, 1.0)
-        return turned(self.stands(node) @ Matrix.Scale(by, 4) @ undone(self.rest(guid, name)))
+        return turned(self.stands(node) @ Matrix.Scale(by, 4) @ undone(self.rest(guid, name, mesh)))
 
     # ------------------------------------------------------------------ skeletons
 
     def nodes_of(self, top) -> dict:
         """{a name: the node} for a model's own nodes, under its top one."""
         if top not in self.inside:
+            own = [n for n in top.walk() if n is not top and n.whose is top]
             held = self.inside[top] = {}
-            for n in top.walk():
-                if n is not top and n.whose is top:
-                    held.setdefault(n.part.rsplit("/", 1)[-1] if n.part else n.name, n)
+            for n in (*(n for n in own if not n.mesh), *(n for n in own if n.mesh)):   # (a bone before a mesh of the same name)
+                held.setdefault(n.part.rsplit("/", 1)[-1] if n.part else n.name, n)
         return self.inside[top]
 
     def stand(self, ob, base: Matrix, guid: str, top, nodes: dict) -> Rig:
         """A model's armature where Unity has it, posed as Unity has it. nodes: {a bone: its node}."""
         rig = Rig(ob, base)
-        move = turned(self.stands(top) @ Matrix.Scale(self.prefab.sizes.get(guid, 1.0), 4)) if top.model else Matrix()
-        rig.world = move @ base
+        first = next((b.name for b in ob.data.bones if b.name in nodes), None)   # (one whose model was unpacked in Unity: its first bone says)
+        rig.world = (self.moved(top, guid, "") if top.model or first is None else self.moved(nodes[first], guid, first)) @ base
         for bone in ob.data.bones:   # (a bone comes after the one it's in)
             node = nodes.get(bone.name)
             if node is not None:
@@ -190,23 +191,26 @@ class Assembler:
             posed = rig.pose[bone.name] = back @ rig.moves[bone.name] @ bone.matrix_local
             above = bone.parent
             local = undone(bone.matrix_local) @ (above.matrix_local @ undone(rig.pose[above.name]) if above else Matrix()) @ posed
-            if not same(local, Matrix()):
-                ob.pose.bones[bone.name].matrix_basis = local
+            ob.pose.bones[bone.name].matrix_basis = Matrix() if same(local, Matrix()) else local   # (the model may come in posed)
         self.rigs.append(rig)
         return rig
 
     def body(self) -> Rig | None:
         """The avatar's skeleton."""
         top = self.dressed.body
-        kit = self.kits.get(top.model) if top is not None and top.model else None
-        if kit is None:
+        if top is None:
             return None
         nodes = self.nodes_of(top)
-        rig = max(kit.rigs, key=lambda r: sum(b.name in nodes for b in r.data.bones), default=None)
-        if rig is None:
+        # (one whose model was unpacked in Unity: the model its own meshes are from)
+        own = [top.model] if top.model else dict.fromkeys(n.mesh[0] for n in self.prefab.nodes if n.mesh and n.skinned and any(
+            b is not None and b.whose is top for b in n.bones or []))
+        share = lambda r: sum(b.name in nodes for b in r.data.bones)   # noqa: E731
+        found = max(((share(r), guid, r) for guid in own if guid in self.kits for r in self.kits[guid].rigs), key=lambda f: f[0], default=None)
+        if not found or not found[0]:
             return None
-        kit.used.add(rig)
-        return self.stand(rig, kit.where[rig], top.model, top, nodes)
+        _, guid, rig = found
+        self.kits[guid].used.add(rig)
+        return self.stand(rig, self.kits[guid].where[rig], guid, top, nodes)
 
     def its_own(self, kit: Kit, guid: str, node, bones: dict, groups: list[str]) -> Rig | None:
         """A skeleton for a mesh that isn't on the avatar's: its model's, one for each time the model is used."""
@@ -287,6 +291,7 @@ class Assembler:
                 self.hidden.add(ob)
             groups = weighted(ob) if kit is not None else {}
             (bound if groups and (node.skinned or node.bones) else rigid).append((node, ob, base, kit, name, groups))
+        for node, ob in self.made.items():   # (once every copy is made: each starts as the model has it)
             self.dress(node, ob)
         plans = [(b, self.plan(rig, *b)) for b in bound]
         if rig is not None:
@@ -319,7 +324,7 @@ class Assembler:
         moves, names = {}, {}
         for g in groups:
             bone = bones.get(g)
-            moves[g] = self.moved(bone, guid, g) if bone is not None else self.moved(node, guid, name)
+            moves[g] = self.moved(bone, guid, g) if bone is not None else self.moved(node, guid, name, True)
             names[g] = g if not joined else self.bone_for(rig, kit, guid, bone, g) if bone is not None else next(iter(rig.ob.data.bones)).name
         return on, moves, names
 
@@ -366,20 +371,27 @@ class Assembler:
 
     def stand_on(self, rig: Rig | None, node, ob, base: Matrix, kit, name: str) -> None:
         """A mesh with no bones of its own, where Unity has it: on the bone it's in, when it's in one."""
-        world = (self.moved(node, node.mesh[0], name) if kit is not None else turned(self.stands(node))) @ base
+        world = (self.moved(node, node.mesh[0], name, True) if kit is not None else turned(self.stands(node))) @ base
         for m in [m for m in ob.modifiers if m.type == "ARMATURE"]:
             ob.modifiers.remove(m)
+        bone = self.dressed.bone(node) if rig is not None else None
+        while bone is not None and (bone.part.rsplit("/", 1)[-1] if bone.part else bone.name) not in rig.nodes:
+            bone = bone.parent
+        if bone is not None:
+            called = bone.part.rsplit("/", 1)[-1] if bone.part else bone.name
+        else:   # (not on the avatar: on an outfit's own skeleton, when it's in one of that's bones)
+            bones, bone = {n: (r, b) for r in self.own.values() for b, n in r.nodes.items()}, node
+            while bone is not None and bone not in bones:
+                bone = bone.parent
+            if bone is not None:
+                rig, called = bones[bone]
         if rig is None:
             ob.matrix_world = world
             return
-        bone = self.dressed.bone(node)
-        while bone is not None and (bone.part.rsplit("/", 1)[-1] if bone.part else bone.name) not in rig.nodes:
-            bone = bone.parent
         ob.parent, ob.matrix_basis = rig.ob, world
         if bone is None:
             ob.parent_type, ob.matrix_parent_inverse = "OBJECT", undone(rig.world)
             return
-        called = bone.part.rsplit("/", 1)[-1] if bone.part else bone.name
         ob.parent_type, ob.parent_bone = "BONE", called
         held = rig.ob.data.bones[called]
         ob.matrix_parent_inverse = undone(rig.world @ rig.pose[called] @ Matrix.Translation((0, held.length, 0)))
@@ -387,7 +399,7 @@ class Assembler:
     # ------------------------------------------------------------------ how they look
 
     def dress(self, node, ob) -> None:
-        """Its materials, in Unity's order, and its shape keys as they're set."""
+        """Its materials, in Unity's order, and its shape keys as they're set: the others off."""
         for n, ref in enumerate(node.materials or []):
             made = self.material(ref)
             if made is None:
@@ -400,6 +412,9 @@ class Assembler:
         keys = ob.data.shape_keys
         if keys is None:
             return
+        if node.mesh[0] not in self.prefab.set_keys:   # (Blender sets them as the model's file has them; most of Unity's versions don't)
+            for key in keys.key_blocks[1:]:
+                key.value = 0
         names = self.prefab.shapes.get(node.mesh[0], {}).get(self.prefab.parts.get(node.mesh[0], {}).get(node.mesh[1], ("", ""))[1], [])
         for n, value in dressing.shapes_of(node).items():
             key = keys.key_blocks.get(names[n]) if n < len(names) else None
@@ -571,10 +586,10 @@ def rename_groups(ob, names: dict) -> None:
     for want, groups in held.items():
         keep = groups[0]
         for other in groups[1:]:
-            for v in ob.data.vertices:
-                for g in v.groups:
-                    if g.group == other.index:
-                        keep.add([v.index], g.weight, "ADD")
+            # (gathered first: adding to a point's groups moves them)
+            given = [(v.index, g.weight) for v in ob.data.vertices for g in v.groups if g.group == other.index]
+            for point, weight in given:
+                keep.add([point], weight, "ADD")
         renamed.append((keep, want, groups[1:]))
     extra = [g for _, _, more in renamed for g in more]
     wanted = {keep.name: want for keep, want, _ in renamed}

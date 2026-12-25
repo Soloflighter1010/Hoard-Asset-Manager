@@ -11,7 +11,7 @@ from __future__ import annotations
 import re
 
 from .prefabs import Files, Node, Prefab
-from .unityyaml import num, whole
+from .unityyaml import num, unquoted, whole
 
 AVATAR = ("67cc4cb7839cd3741b63733d5adf0442", 542108242)   # VRChat's avatar descriptor
 # Unity's human bones, by their numbers
@@ -24,6 +24,7 @@ _WORDS = {"hips": "Hips", "hip": "Hips", "pelvis": "Hips", "spine": "Spine", "ch
           "shin": "LowerLeg", "foot": "Foot", "ankle": "Foot", "toe": "Toes", "toes": "Toes", "toebase": "Toes", "shoulder": "Shoulder", "clavicle": "Shoulder",
           "upperarm": "UpperArm", "arm": "UpperArm", "lowerarm": "LowerArm", "forearm": "LowerArm", "elbow": "LowerArm", "hand": "Hand", "wrist": "Hand"}
 _SIDED = {"UpperLeg", "LowerLeg", "Foot", "Toes", "Shoulder", "UpperArm", "LowerArm", "Hand"}
+EDITOR_ONLY = "EditorOnly"       # the tag of what Unity leaves out of the game
 ENOUGH = 8                       # human bones that make a skeleton one an outfit is made for
 
 
@@ -46,7 +47,7 @@ def plain(name: str) -> tuple[str, str]:
 
 def human_name(name: str) -> str:
     """Which human bone a name says it is ("LeftUpperArm"), or ""."""
-    word, side = plain(re.sub(r"^(?:Bip0*1|J_Bip_[CLR])[\s_]", lambda m: " ".join(m[0][-2:-1]) + " " if m[0].startswith("J") else "", name))
+    word, side = plain(re.sub(r"^(?:Bip0*1[\s_]|J_Bip_(?:C_)?)", "", name))   # (3ds Max's, and VRoid's: J_Bip_C_Head, J_Bip_L_Hand)
     found = _WORDS.get(word, "")
     if not found or (found in _SIDED) != bool(side):
         return ""
@@ -55,7 +56,7 @@ def human_name(name: str) -> str:
 
 def humans_in(meta: str) -> dict[str, str]:
     """{a human bone: the name of the model's bone for it}, as its settings in Unity have them."""
-    return {human: bone for bone, human in re.findall(r"^    - boneName: ([^\r\n]*?)\s*?\r?\n      humanName: ([^\r\n]*?)\s*?$", meta, re.M)}
+    return {human: unquoted(bone) for bone, human in re.findall(r"^    - boneName: ([^\r\n]*?)\s*?\r?\n      humanName: ([^\r\n]*?)\s*?$", meta, re.M)}
 
 
 class Dressed:
@@ -85,7 +86,7 @@ class Dressed:
         """Does a node show as the avatar begins, with its toggles as they're set?"""
         above = node
         while above is not None:
-            if not self.shows.get(above, above.shows):
+            if not self.shows.get(above, above.shows) or above.tag == EDITOR_ONLY:
                 return False
             above = above.parent
         return node.draws
@@ -103,11 +104,11 @@ class Dressed:
 
 def _own(top: Node):
     """A model's own nodes, the nearest the top first: not an outfit's, put in the avatar's top node beside its skeleton. Of
-    nodes that are no model's, every one."""
+    nodes that are no model's (it was unpacked in Unity), those that are no model's either."""
     level = [top]
     while level:
-        yield from (n for n in level if n is top or not top.model or n.whose is top)
-        level = [c for n in level for c in n.children]
+        yield from (n for n in level if n is top or (n.whose is top if top.model else n.model is None))
+        level = [c for n in level for c in n.children if top.model or c.model is None]
 
 
 def skeleton(top: Node) -> dict[str, Node]:
@@ -143,20 +144,22 @@ def dress(prefab: Prefab, files: Files) -> Dressed:
         human = human if len(human) >= ENOUGH else skeleton(top)
         meshes = sum(1 for n in top.walk() if n.skinned and n.whose is top)
         bodies.append((len(human) >= ENOUGH, len(human), meshes, top, human))
-    if not bodies:   # (every model unpacked: the skeleton is the prefab's own nodes)
-        top = out.avatar or (prefab.roots[0] if prefab.roots else None)
-        human = skeleton(top) if top is not None else {}
-        if len(human) >= ENOUGH:
-            out.body, out.human = top, human
-            for node in top.walk():
-                if node.model is None and node is not top and node.mesh is None:
-                    node.whose = top
-    else:
-        # the avatar's own model is the first with a whole skeleton nearest its top; an outfit's can have as many bones
-        depth = lambda n: 0 if n.parent is None or n is out.avatar else 1 + depth(n.parent)   # noqa: E731
-        good = [b for b in bodies if b[0]]
-        if good:
-            _, _, _, out.body, out.human = min(good, key=lambda b: (depth(b[3]), -b[1], -b[2]))
+    top = out.avatar or (prefab.roots[0] if prefab.roots else None)
+    if top is not None and not top.model:   # (its model may have been unpacked: the skeleton is the prefab's own nodes)
+        human = skeleton(top)
+        bodies.append((len(human) >= ENOUGH and "Hips" in human, len(human), 0, top, human))
+    # the avatar's own is the one whose hips are nearest its top; an outfit's can have as many bones
+    depth = lambda n: 0 if n.parent is None or n is out.avatar else 1 + depth(n.parent)   # noqa: E731
+    good = [b for b in bodies if b[0]]
+    if good:
+        _, _, _, out.body, out.human = min(good, key=lambda b: (depth(b[4].get("Hips", b[3])), -b[1], -b[2]))
+        if not out.body.model:
+            first = out.human["Hips"]
+            while first.parent is not None and first.parent is not out.body:
+                first = first.parent
+            for node in _own(first):   # (the whole of that skeleton is the avatar's, and nothing beside it)
+                if node.mesh is None:
+                    node.whose = out.body
     if out.avatar is None:
         for node in within:
             for script, fields in node.scripts:

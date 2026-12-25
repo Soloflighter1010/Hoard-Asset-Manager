@@ -787,9 +787,105 @@ def into_a_collection_thats_hidden():
     bring("Whole Avatar", "MODEL", "Assets/Kitsu/Models/Jacket.fbx")
     layer = bpy.context.view_layer.layer_collection.children["Whole Avatar"]
     for hidden in ("exclude", "hide_viewport"):
-        setattr(layer, hidden, True)
-        made = bring("Whole Avatar", "PREFAB", "Assets/Kitsu/Kitsu.prefab")
-        assert next(o for o in made if o.type == "ARMATURE").visible_get(), hidden
+        for name, kind in (("Kitsu", "ARMATURE"), ("Hat", "MESH")):   # (the hat has no model to import)
+            setattr(layer, hidden, True)
+            bpy.ops.object.select_all(action="DESELECT")
+            made = bring("Whole Avatar", "PREFAB", f"Assets/Kitsu/{name}.prefab")
+            assert next(o for o in made if o.type == kind).visible_get(), f"{name}, {hidden}"
+
+
+def an_avatar_whose_model_was_unpacked():
+    wanted = {n: points(o) for n, o in {o.name: o for o in bring("Whole Avatar", "PREFAB", "Assets/Kitsu/Kitsu.prefab")}.items() if n in ("Body", "Jacket")}
+    bpy.ops.wm.read_homefile(use_empty=True)
+    made = {o.name: o for o in bring("Whole Avatar", "PREFAB", "Assets/Kitsu/Unpacked.prefab")}
+    same(sorted(made), ["Body", "Jacket", "Unpacked"], "one skeleton, for it and its jacket")
+    same({made[n].parent for n in ("Body", "Jacket")}, {made["Unpacked"]})
+    for name, at in wanted.items():
+        for o in made.values():
+            if o.type == "MESH":
+                for key in o.data.shape_keys.key_blocks[1:]:
+                    key.value = 0
+        moved = [p + Matrix.Translation((-2, 0, 0)).translation for p in at]
+        apart = sorted((p - q).length for p, q in zip(points(made[name]), moved))
+        assert apart[len(apart) // 2] < 1e-4, f"{name} is two metres to the side: {apart[len(apart) // 2]}"
+    made["Unpacked"].pose.bones["Hips"].matrix_basis = Matrix.Translation((0, 0.5, 0))
+    bpy.context.view_layer.update()
+    together(boxes(made["Jacket"], "Upper Arm_L"), boxes(made["Body"], "Upper Arm_L"), "the jacket goes with it")
+
+
+def one_model_used_twice():
+    made = {o.name: o for o in bring("Whole Avatar", "PREFAB", "Assets/Kitsu/Twins.prefab")}
+    first, second = (next(o for o in made.values() if o.type == "MESH" and o.parent.name == n) for n in ("First", "Second"))
+    same(([m.name for m in first.data.materials], [m.name for m in second.data.materials]), (["Red"], ["Cloth"]))
+    same([round(o.data.shape_keys.key_blocks["Smile"].value, 2) for o in (first, second)], [1.0, 0.0])
+    turned = [o.parent.pose.bones["Upper Arm_L"].matrix_basis.to_quaternion().angle for o in (first, second)]
+    assert turned[0] > 0.5 and turned[1] < 1e-3, f"only the first's arm is turned: {turned}"
+    alone = next(o for o in bring("Whole Avatar", "MODEL", "Assets/Kitsu/Models/Jacket.fbx") if o.type == "MESH")
+    alone.data.shape_keys.key_blocks["Smile"].value = 0   # (Blender 5 saves a new one switched on)
+    together(boxes(second, "Upper Arm_L", "Chest"), [p - Matrix.Translation((1, 0, 0)).translation for p in boxes(alone, "Upper Arm_L", "Chest")],
+             "the second is as the model has it, a metre to the side")
+
+
+def a_hard_part_on_an_outfits_own_bone():
+    made = {o.name: o for o in bring("Whole Avatar", "PREFAB", "Assets/Kitsu/Brooch.prefab")}
+    same((made["Pin"].parent, made["Pin"].parent_bone), (made["Brooch"], "Chest"))
+    chest = boxes(made["Jacket"], "Chest")[0]
+    bpy.context.view_layer.update()
+    together([made["Pin"].matrix_world.translation], [chest], "where the bone is")
+    bpy.ops.wm.read_homefile(use_empty=True)
+    rig = moved_and_posed("Plain")["Kitsu"]
+    made = {o.name: o for o in bring("Whole Avatar", "PREFAB", "Assets/Kitsu/Brooch.prefab")}
+    same((made["Pin"].parent, made["Pin"].parent_bone), (rig, "Chest"), "and on the avatar, with the jacket")
+    bpy.context.view_layer.update()
+    together([made["Pin"].matrix_world.translation], boxes(made["Jacket"], "Chest"))
+
+
+def a_model_with_one_top_node():
+    plain = next(o for o in bring("Whole Avatar", "MODEL", "Assets/Kitsu/Models/Single.fbx") if o.type == "ARMATURE")
+    bpy.context.view_layer.update()
+    stands, bpy.context.window_manager.hoard.on_avatar = plain.matrix_world.copy(), True
+    made = {o.type: o for o in bring("Whole Avatar", "PREFAB", "Assets/Kitsu/Single.prefab")}
+    rig = made["ARMATURE"]
+    bpy.context.view_layer.update()
+    lifted = Matrix.Translation((0, 0, 0.5)) @ stands
+    assert max(abs(a - b) for r, s in zip(rig.matrix_world, lifted) for a, b in zip(r, s)) < 1e-4, f"{rig.matrix_world} isn't {lifted}"
+    for bone in rig.pose.bones:
+        assert max(abs(a - b) for r, s in zip(bone.matrix_basis, Matrix()) for a, b in zip(r, s)) < 1e-3, f"{bone.name} is at rest"
+    fur = next(o for o in bpy.data.objects if o.type == "MESH" and o.parent == plain)
+    together(points(made["MESH"]), [p + Matrix.Translation((0, 0, 0.5)).translation for p in points(fur)], "half a metre up")
+
+
+def a_models_own_materials():
+    """Its settings give it none of Unity's, though the package has one of its material's name: as importing the model does."""
+    made = {o.type: o for o in bring("Whole Avatar", "PREFAB", "Assets/Kitsu/Old jacket.prefab")}
+    [m] = made["MESH"].data.materials
+    same((m.name, look_of(picture_on(m)[0])), ("Cloth", [0.1, 0.2, 0.8]))
+    assert picture_on(m)[0].packed_file
+
+
+def two_groups_of_one_bone():
+    """Put together, as an outfit's can have to be: every point keeps all its weight."""
+    assembling = importlib.import_module(f"{NAME}.assembling")
+    bpy.ops.mesh.primitive_grid_add(x_subdivisions=60, y_subdivisions=60)
+    ob = bpy.context.active_object
+    every = [v.index for v in ob.data.vertices]
+    for n, name in enumerate(("Hips_Jacket", "Hips", "Spine", "Extra")):
+        ob.vertex_groups.new(name=name).add(every[n * 7:] if n else every[::2], 0.25, "REPLACE")
+    assembling.rename_groups(ob, {"Hips_Jacket": "Hips", "Extra": "Hips"})
+    same(sorted(g.name for g in ob.vertex_groups), ["Hips", "Spine"])
+    hips = ob.vertex_groups["Hips"].index
+    held = [round(sum(g.weight for g in v.groups if g.group == hips), 2) for v in ob.data.vertices]
+    same(held, [round(0.25 * ((n % 2 == 0) + (n >= 7) + (n >= 21)), 2) for n in every])
+
+
+def the_list_after_a_new_file():
+    session.state.kind = session.Session().kind
+    choose("Winter Outfits")
+    count = len(bpy.context.window_manager.hoard.files)
+    assert count, "its models"
+    bpy.ops.wm.read_homefile(use_empty=True)
+    ask = bpy.context.window_manager.hoard
+    same((ask.kind, len(ask.files)), ("MODEL", count), "still shown in a new file")
 
 
 def a_prefab_thats_stopped_leaves_nothing():
@@ -859,7 +955,8 @@ for t in [the_library, choosing_a_product, a_unity_avatar_with_its_textures, sav
           pictures, from_edit_mode, what_wont_open, a_catalog_something_else_changed, the_credits, a_search_while_it_reloads,
           a_folder_chosen_from_an_open_file, a_newer_download, its_icons_and_words, a_name_keeps_its_room, big_pictures, every_press_makes_them_bigger, pictures_are_read_a_few_at_a_time,
           a_pictures_edge_is_mended, animated_pictures, an_avatar_as_unity_has_it, an_outfit_goes_on_the_avatar_thats_here, an_outfit_with_no_avatar_to_go_on,
-          into_a_collection_thats_hidden, a_prefab_thats_stopped_leaves_nothing, prefabs_with_something_missing, a_unity_material, switched_off_and_on]:
+          into_a_collection_thats_hidden, an_avatar_whose_model_was_unpacked, one_model_used_twice, a_hard_part_on_an_outfits_own_bone, a_model_with_one_top_node,
+          a_models_own_materials, two_groups_of_one_bone, the_list_after_a_new_file, a_prefab_thats_stopped_leaves_nothing, prefabs_with_something_missing, a_unity_material, switched_off_and_on]:
     test(t)
 print(f"BLENDER {bpy.app.version_string}: {len(failed)} failed {failed}")
 sys.stdout.flush()

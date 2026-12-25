@@ -83,10 +83,11 @@ class Node:
 
 class Prefab:
     """root (or roots, of a scene), missing ({GUID: what it is, "a model", "a prefab"...}), models (GUIDs, in the order they come),
-    odd (what couldn't be read: [(name, why)]), parts ({a model's GUID: fbxparts.numbers of it}), by_number ({an object's number:
-    the node it's on}), shapes ({a model: {the node with a mesh: its shape keys' names, in order}}) rest ({a model: {a node's name:
-    [where each it's in, and it, is in the one above, the top one first]}}, in the model's own size) and sizes ({a model: how many
-    times that Unity makes it})."""
+    odd (what couldn't be read, or what isn't one it reads: [(name, why)]), parts ({a model's GUID: fbxparts.numbers of it}), by_number ({an object's number:
+    the node it's on}), shapes ({a model: {the node with a mesh: its shape keys' names, in order}}) rest ({a model: {(a node's name,
+    whether it has a mesh): [where each it's in, and it, is in the one above, the top one first]}}, in the model's own size; a model that
+    Unity takes for its only top node has where that is under ("", False)) sizes ({a model: how many
+    times that Unity makes it}) and set_keys (the models whose shape keys start as their file has them, not at 0)."""
 
     def __init__(self):
         self.roots: list[Node] = []
@@ -95,8 +96,9 @@ class Prefab:
         self.odd: list[tuple[str, str]] = []
         self.parts: dict[str, dict] = {}
         self.shapes: dict[str, dict[str, list[str]]] = {}
-        self.rest: dict[str, dict[str, list]] = {}
+        self.rest: dict[str, dict[tuple[str, bool], list]] = {}
         self.sizes: dict[str, float] = {}
+        self.set_keys: set[str] = set()
         self.by_number: dict[int, Node] = {}
 
     @property
@@ -145,11 +147,20 @@ def _here(value, change):
     return value
 
 
+_MANAGED = re.compile(r"managedReferences\[(-?\d+)\]\.")
 _STEP = re.compile(r"([^.\[\]]+)|\[(\d+)\]")
 
 
 def _put(fields: dict, path: str, value) -> None:
-    """Set one of a script's fields, by its path as an override names it: content.links.Array.data[0].name."""
+    """Set one of a script's fields, by its path as an override names it: content.links.Array.data[0].name; or, of what it keeps
+    by number, managedReferences[1234].defaultOn."""
+    managed = _MANAGED.match(path)
+    if managed:
+        held = fields.get("references")
+        for r in (held.get("RefIds") or []) if isinstance(held, dict) else []:
+            if isinstance(r, dict) and str(r.get("rid")) == managed[1] and isinstance(r.get("data"), dict):
+                _put(r["data"], path[managed.end():], value)
+        return
     steps = [int(n) if n else name for name, n in _STEP.findall(path.replace(".Array.data[", "[").replace(".Array.size", ".*size"))]
     at = fields
     for k, step in enumerate(steps):
@@ -213,7 +224,7 @@ class _Opener:
             if ending == "prefab":
                 data = self.files.data(guid, MAX_PREFAB)
                 if data is None:
-                    raise ValueError("it's too large")
+                    raise unityyaml.Unreadable("it's too large")
                 self.assets[guid] = self.prefab(data.decode("utf-8", "replace"), deep)
             elif ending == "fbx":
                 self.assets[guid] = self.model(guid)
@@ -262,9 +273,13 @@ class _Opener:
         out, metres, alone = _Asset(), fbxparts.metres(model, meta), fbxparts.one_root(model, meta)
         unit = fbxparts.metres(model)
         self.out.sizes[guid] = metres / unit
+        if re.search(r"^\s+importBlendShapeDeformPercent: 1", meta, re.M):
+            self.out.set_keys.add(guid)
         name = self.files.path(guid).rsplit("/", 1)[-1].rsplit(".", 1)[0]
         top = Node(name)
         top.model, top.whose, top.own = guid, None, ([0.0] * 3, [0.0, 0.0, 0.0, 1.0], [1.0] * 3)
+        if alone:
+            rest[("", False)] = [fbxparts.place(model.roots[0], unit)]
         holder = by.get(("GameObject", ""), 919132149155446097)
         out.top = by.get(("Transform", ""), -8679921383154817045)
         if not alone:
@@ -280,7 +295,7 @@ class _Opener:
             made.model, made.part, made.whose = guid, place, None if made is top else top
             made.at, made.turn, made.size = fbxparts.place(node, metres)
             made.own = (list(made.at), list(made.turn), list(made.size))
-            rest.setdefault(node.name, [fbxparts.place(n, unit) for n in _up(node)])
+            rest.setdefault((node.name, node.mesh is not None), [fbxparts.place(n, unit) for n in _up(node)])
             g, t = by.get(("GameObject", place)), by.get(("Transform", place))
             if g is None or g in out.things and made is not top:
                 fake -= 1
@@ -556,11 +571,14 @@ class _Opener:
                 node.bones = [of.get(b) for b in thing.refs["bones"]] or None
                 node.root = of.get(thing.refs["root"])
             elif thing.kind == LODS and isinstance(thing.fields, dict):
+                best: dict[int, int] = {}   # (one can be in several levels: it shows if it's in the nearest)
                 for level, lod in enumerate(thing.fields.get("m_LODs") or []):
-                    for r in (lod.get("renderers") or []) if isinstance(lod, dict) and level else []:
-                        drawn = things.get(_ref(r.get("renderer") if isinstance(r, dict) else None)[1])
-                        if drawn is not None and drawn.node is not None:
-                            drawn.node.lod = level
+                    for r in (lod.get("renderers") or []) if isinstance(lod, dict) else []:
+                        best.setdefault(_ref(r.get("renderer") if isinstance(r, dict) else None)[1], level)
+                for number, level in best.items():
+                    drawn = things.get(number)
+                    if drawn is not None and drawn.node is not None:
+                        drawn.node.lod = level
         # (what an object's number means, for what a script says: its GameObject, or anything on it)
         self.by_number = {n: node for n, t in things.items() for node in [t.node or holders.get(t.holder)] if node is not None and not t.gone}
         kept, waiting = set(), list(tops)

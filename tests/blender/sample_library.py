@@ -91,7 +91,7 @@ def avatar(models: Path) -> bytes:
 
 def whole(models: Path) -> bytes:
     """An avatar set up in Unity (sample_prefabs.py): with the models Blender made, or tiny ones where there's no Blender."""
-    there = [models / f for f in ("kitsu.fbx", "jacket.fbx")]
+    there = [models / f for f in ("kitsu.fbx", "jacket.fbx", "single.fbx")]
     files, metas = sample_prefabs.package(*([f.read_bytes() for f in there] if all(f.is_file() for f in there) else sample_prefabs.tiny_models()))
     for name, picture in (("skin.png", "body.png"), ("cloth.png", "cloth.png")):
         files[sample_prefabs.GUID[name]] = (f"Assets/Kitsu/Textures/{name}", (models / picture).read_bytes())

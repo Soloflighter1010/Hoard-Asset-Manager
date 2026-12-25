@@ -680,7 +680,7 @@ def bring_prefab(context, lib, product, item, held, on_avatar: bool):
         try:
             own = bpy.data.collections.new(Path(item.name).stem[:60])
             top.children.link(own)
-            kits, wrong, called = {}, [], {}
+            kits, wrong, called, whose = {}, [], {}, {}
             for n, guid in enumerate(u.prefab.models):
                 yield holding(lambda tell, stop: stop(), say("Hoard: importing {} of {}. Esc to stop.").format(n + 1, len(u.prefab.models)))
                 path = u.package.picture(guid)
@@ -695,9 +695,20 @@ def bring_prefab(context, lib, product, item, held, on_avatar: bool):
                 kits[guid] = assembling.Kit(made["objects"], list(u.prefab.shapes.get(guid, {})), names.names)
                 for k, thing in enumerate((*made["objects"], *made["materials"])):   # (so that a part can be called what it is in Unity)
                     called[f"hoard {n} {k}"], thing.name = thing.name, f"hoard {n} {k}"
-            text, maker = _assemble(context, u, item, kits, own, avatar)
-            for m in [m for m in bpy.data.materials if m.name in called]:   # (a model's own, where Unity has none for it)
-                m.name = assembling.free_name(bpy.data.materials, called[m.name])
+                    whose[f"hoard {n} {k}"] = guid
+            with _Into(context, own):
+                text, maker, left_out = _assemble(context, u, item, kits, own, avatar)
+            # a model's own materials, where the prefab gives it none of Unity's: as for a model on its own
+            plain: dict[str, dict] = {}
+            for m in [m for m in bpy.data.materials if m.name in called]:
+                name = called[m.name]
+                plain.setdefault(whose[m.name], {})[m] = name
+                m.name = assembling.free_name(bpy.data.materials, name)
+            pictures = {n.image: m for held_by in plain.values() for m in held_by if m.node_tree for n in m.node_tree.nodes if n.type == "TEX_IMAGE" and n.image}
+            missing = 0
+            if plain:
+                missing = yield from _dress(lib, product, held, [(u.package.items[guid], {"images": [i for i, m in pictures.items() if m in names]}, names)
+                                                                 for guid, names in plain.items()], folder, dict(u.package.where))
         except BaseException:
             _take_back(was)
             raise
@@ -712,16 +723,18 @@ def bring_prefab(context, lib, product, item, held, on_avatar: bool):
             wrong.append(say("Files it uses that aren't in this download: {}.").format(sum(u.missing.values())))
         if u.prefab.odd:
             wrong.append(say("Couldn't be read: {}.").format(", ".join(dict.fromkeys(name for name, _ in u.prefab.odd))))
-        if maker.lost:
-            wrong.append(say("{} of its textures couldn't be found.").format(len(maker.lost)))
-        return (" ".join([text, *wrong[:3]]), "WARNING") if wrong else text
+        if left_out:
+            wrong.append(say("Parts that couldn't be put in: {}.").format(", ".join(dict.fromkeys(left_out))))
+        if maker.lost or missing:
+            wrong.append(say("{} of its textures couldn't be found.").format(len(maker.lost) + missing))
+        return (" ".join([text, *wrong[:4]]), "WARNING") if wrong else text
     finally:
         shutil.rmtree(folder, ignore_errors=True)
 
 
 def _assemble(context, u, item, kits: dict, own, avatar) -> tuple:
-    """Put a prefab together from its models, in its collection, and on the avatar when it's for one. Returns what to say, and what
-    made its materials."""
+    """Put a prefab together from its models, in its collection, and on the avatar when it's for one. Returns what to say, what
+    made its materials, and the names of the parts that aren't in its models."""
     maker, made = materials.Maker(u.package.picture), {}
 
     def material(ref):
@@ -773,7 +786,7 @@ def _assemble(context, u, item, kits: dict, own, avatar) -> tuple:
     context.view_layer.objects.active = avatar if worn else work.rigs[0].ob if work.rigs else objects[0]
     text = say("Put {} on {}.").format(item.name, avatar.name) if worn else say("Imported {}.").format(item.name)
     hidden = sum(1 for ob in objects if ob.hide_get())
-    return text + (" " + say("Parts that are hidden, as they are in Unity: {}.").format(hidden) if hidden else ""), maker
+    return text + (" " + say("Parts that are hidden, as they are in Unity: {}.").format(hidden) if hidden else ""), maker, work.left_out
 
 
 # ----------------------------------------------------------------------------- the operators

@@ -136,7 +136,8 @@ class _Animator:
         over = next((t for t in things.values() if t.kind == 221), None)
         if over is not None:   # (one that's another with some of its animations changed)
             self.guid = pointer(over.fields.get("m_Controller"))[0]
-            self.instead = {pointer(c.get("m_OriginalClip")): pointer(c.get("m_OverrideClip")) for c in dicts(over.fields.get("m_Clips"))}
+            self.instead = {pointer(c.get("m_OriginalClip")): pointer(c.get("m_OverrideClip")) for c in dicts(over.fields.get("m_Clips"))
+                            if pointer(c.get("m_OverrideClip"))[1]}   # (one with none in its place plays as it was)
             things = reader.things(self.guid)
         self.top = next((t.fields for t in things.values() if t.kind == CONTROLLER), {})
         self.values, self.parts, self.trees = {}, 0, {}

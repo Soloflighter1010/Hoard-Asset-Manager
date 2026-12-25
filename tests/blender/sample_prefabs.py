@@ -10,7 +10,8 @@ from hoard import fbxparts
 
 GUID = {n: f"{k:032x}" for k, n in enumerate((
     "Kitsu.fbx", "Jacket.fbx", "Kitsu.prefab", "Mine.prefab", "Mine again.prefab", "Jacket.prefab", "Hat.prefab", "Fish.prefab", "Skin.mat", "Cloth.mat",
-    "Red.mat", "FX.controller", "Values.asset", "Scarf on.anim", "Scarf off.anim", "Badge off.anim", "skin.png", "cloth.png", "Bare.prefab", "Broken.prefab", "Plain.prefab"), 0xE00)}
+    "Red.mat", "FX.controller", "Values.asset", "Scarf on.anim", "Scarf off.anim", "Badge off.anim", "skin.png", "cloth.png", "Bare.prefab", "Broken.prefab", "Plain.prefab",
+    "Unpacked.prefab", "Twins.prefab", "Brooch.prefab", "Single.fbx", "Single.prefab", "Old jacket.fbx", "Old jacket.prefab"), 0xE00)}
 CUBE = "{fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}"
 NONE = "{fileID: 0}"
 DESCRIPTOR = "{fileID: 542108242, guid: 67cc4cb7839cd3741b63733d5adf0442, type: 3}"
@@ -157,7 +158,33 @@ def meta(name: str, materials: dict) -> bytes:
         + "  meshes:\n    globalScale: 1\n    useFileScale: 1\n").encode()
 
 
-def package(kitsu: bytes, jacket: bytes) -> tuple[dict, dict]:
+def placed(number: int, name: str, parent: int, place, more=(), on: int = 1):
+    """A GameObject with its Transform where a model has it: (position, rotation, scale)."""
+    at, turn, size = place
+    return [(1, number, "GameObject", {"m_Name": name, "m_TagString": "Untagged", "m_IsActive": on}),
+            (4, number + 1, "Transform", {"m_GameObject": here(number), "m_LocalRotation": xyz(*turn), "m_LocalPosition": xyz(*at), "m_LocalScale": xyz(*size),
+                                          "m_Father": here(parent)}), *more]
+
+
+def unpacked(data: bytes, source: str) -> list:
+    """An avatar as Unity leaves it once its model is unpacked: each of the model's nodes an object of the prefab's own. The top one is
+    1000, and its Transform 1001."""
+    model = fbxparts.read(data)
+    metres, numbers = fbxparts.metres(model), {n: 1010 + k * 10 for k, n in enumerate(model.nodes)}
+    of = {held: n for n, held in fbxparts.numbers(model).items()}
+    out = thing(1000, "Unpacked", 0, (2, 0, 0))
+    for n in model.nodes:
+        more = []
+        if n.mesh is not None:
+            bones = [b for b in model.nodes if b.mesh is None and b.parent is not None]
+            more = [(137, numbers[n] + 2, "SkinnedMeshRenderer", {"m_GameObject": here(numbers[n]), "m_Enabled": 1, "m_Materials": [ref("Skin.mat", 2100000, 2)],
+                "m_Mesh": ref(source, of[("Mesh", n.name)]), "m_Bones": [here(numbers[b] + 1) for b in bones], "m_BlendShapeWeights": [0, 0],
+                "m_RootBone": here(numbers[bones[0]] + 1)})]
+        out += placed(numbers[n], n.name, numbers[n.parent] + 1 if n.parent else 1001, fbxparts.place(n, metres), more)
+    return out
+
+
+def package(kitsu: bytes, jacket: bytes, single: bytes) -> tuple[dict, dict]:
     """({a GUID: (its path, its bytes)}, {a GUID: its .meta}) for sample_library.package(). What's in it:
 
     - Kitsu.prefab: the avatar. Its model with VRChat's descriptor on it; the jacket, a hat and a fish, each a prefab of its own;
@@ -166,18 +193,23 @@ def package(kitsu: bytes, jacket: bytes) -> tuple[dict, dict]:
       little. Its toggle begins on, and hides the avatar's chest.
     - Hat.prefab: one of Unity's cubes, for the avatar's head. Fish.prefab: another, that's turned off as the avatar is built.
     - Mine.prefab: Kitsu.prefab without the fish, in red. Mine again.prefab: Mine.prefab, higher up.
+    - Unpacked.prefab: the avatar with its model unpacked, two metres to the side, and the jacket on it.
+    - Twins.prefab: the jacket's model twice. The first is red, with its smile on and an arm turned; the second is as the model has it.
+    - Brooch.prefab: the jacket's model, with one of Unity's cubes on its chest bone.
+    - Single.prefab: a model with one top node, that Unity takes for the model itself, half a metre up.
+    - Old jacket.prefab: a model whose settings give it none of Unity's materials, though one has its material's name.
     - Plain.prefab: Kitsu.prefab without the jacket.
     - Bare.prefab: nothing to see. Broken.prefab: a model that isn't in the package.
     """
     of = {}
-    for name, data in (("Kitsu.fbx", kitsu), ("Jacket.fbx", jacket)):
+    for name, data in (("Kitsu.fbx", kitsu), ("Jacket.fbx", jacket), ("Single.fbx", single)):
         found = fbxparts.numbers(fbxparts.read(data), "")
         of[name] = lambda kind, place, found=found: next(n for n, (k, p) in found.items() if k == kind and p.rsplit("/", 1)[-1] == place)
     body, coat = of["Kitsu.fbx"], of["Jacket.fbx"]
     inside = lambda instance, number: (instance ^ number) & BIG   # noqa: E731
     jacket_top, ribbon = coat("GameObject", ""), coat("Transform", "Ribbon")
     files = {
-        "Kitsu.fbx": kitsu, "Jacket.fbx": jacket, "FX.controller": controller(), "Values.asset": values(Clothes_Scarf=0),
+        "Kitsu.fbx": kitsu, "Jacket.fbx": jacket, "Single.fbx": single, "Old jacket.fbx": jacket, "FX.controller": controller(), "Values.asset": values(Clothes_Scarf=0),
         "Skin.mat": material("Skin", "skin.png"), "Red.mat": material("Red", None),
         "Cloth.mat": material("Cloth", "cloth.png", {"_ShaderOptimizerEnabled": 0, "_EnableUDIMDiscardOptions": 1, "_UDIMDiscardUV": 0, "_UDIMDiscardRow0_1": 0}),
         "Scarf on.anim": clip("Scarf on", ("Scarf", 1, "m_IsActive", 1)), "Scarf off.anim": clip("Scarf off", ("Scarf", 1, "m_IsActive", 0)),
@@ -208,13 +240,25 @@ def package(kitsu: bytes, jacket: bytes) -> tuple[dict, dict]:
     files["Mine.prefab"] = text(used(MINE, "Kitsu.prefab", [(inside(KITSU, skin), "m_Materials.Array.data[0]", ref("Red.mat", 2100000, 2)), (inside(KITSU, skin), "m_BlendShapeWeights.Array.data[1]", 40)],
                                      gone=[inside(FISH, 10)]))
     files["Mine again.prefab"] = text(used(AGAIN, "Mine.prefab", [(inside(MINE, 102), "m_LocalPosition.y", 0.5)]))
+    arm, coated = coat("Transform", "Upper Arm_L"), coat("SkinnedMeshRenderer", "Jacket")
+    files["Unpacked.prefab"] = text(*unpacked(kitsu, "Kitsu.fbx"), (114, 5, "MonoBehaviour", {"m_GameObject": here(1000), "m_Enabled": 1, "m_Script": DESCRIPTOR, "m_Name": ""}),
+                                    used(WORN_ONE, "Jacket.prefab", parent=1001))
+    files["Twins.prefab"] = text(*thing(10, "Twins"),
+        used(COAT, "Jacket.fbx", [(jacket_top, "m_Name", "First"), (coated, "m_Materials.Array.data[0]", ref("Red.mat", 2100000, 2)),
+                                  (coated, "m_BlendShapeWeights.Array.data[0]", 100), (arm, "m_LocalRotation.x", 0.5), (arm, "m_LocalRotation.w", 0.866)], parent=11),
+        used(HAT, "Jacket.fbx", [(jacket_top, "m_Name", "Second"), (coat("Transform", ""), "m_LocalPosition.x", 1)], parent=11))
+    files["Brooch.prefab"] = text(used(COAT, "Jacket.fbx", [(jacket_top, "m_Name", "Brooch")]), stand_in(205, 4, "Transform", "Jacket.fbx", coat("Transform", "Chest"), COAT),
+                                  *thing(10, "Pin", 205, (0, 0, 0), cube(10, "Red.mat")))
+    files["Single.prefab"] = text(*thing(10, "Holder", 0, (0, 0.5, 0)), used(COAT, "Single.fbx", parent=11))
+    files["Old jacket.prefab"] = text(used(COAT, "Old jacket.fbx"))
     files["Plain.prefab"] = text(used(MINE, "Kitsu.prefab", gone=[inside(WORN_ONE, 201)]))
     files["Bare.prefab"] = text(*thing(10, "Bare"))
     files["Broken.prefab"] = text(*thing(10, "Broken", 0, (0, 0, 0), cube(10, "Red.mat")), (1001, 20, "PrefabInstance", {
         "m_Modification": {"m_TransformParent": here(11), "m_Modifications": []}, "m_SourcePrefab": "{fileID: 100100000, guid: " + "ab" * 16 + ", type: 3}"}))
     folder = lambda name: "Models" if name.endswith(".fbx") else "Animator" if name.endswith((".controller", ".anim", ".asset")) else "Materials" if name.endswith(".mat") else ""   # noqa: E731
     return ({GUID[n]: ("/".join(filter(None, ("Assets/Kitsu", folder(n), n))), data) for n, data in files.items()},
-            {GUID["Kitsu.fbx"]: meta("Kitsu.fbx", {"Skin": "Skin.mat"}), GUID["Jacket.fbx"]: meta("Jacket.fbx", {"Cloth": "Cloth.mat"})})
+            {GUID["Kitsu.fbx"]: meta("Kitsu.fbx", {"Skin": "Skin.mat"}), GUID["Old jacket.fbx"]: meta("Old jacket.fbx", {}), GUID["Single.fbx"]: meta("Single.fbx", {}),
+             GUID["Jacket.fbx"]: meta("Jacket.fbx", {"Cloth": "Cloth.mat"})})
 
 
 # ----------------------------------------------------------------------------- a tiny model
@@ -284,9 +328,10 @@ SKELETON = [("Armature", None, (0, 0, 0)), ("Hips", "Armature", (0, 1, 0)), ("Sp
 WORN = ("Armature", "Hips", "Spine", "Chest", "Shoulder_L", "Shoulder_R", "Upper Arm_L", "Upper Arm_R")   # the jacket's bones
 
 
-def tiny_models() -> tuple[bytes, bytes]:
-    """The avatar's model and the jacket's, small enough to read a test by."""
+def tiny_models() -> tuple[bytes, bytes, bytes]:
+    """The avatar's model, the jacket's, and one with a single top node, small enough to read a test by."""
     bones = [(*b, {}) for b in SKELETON]
     return (tiny([*bones, ("Body", None, (0, 0, 0), {"mesh": "Body", "materials": ["Skin"], "shapes": ["Hide chest", "Smile"], "bones": True})]),
             tiny([*(b for b in bones if b[0] in WORN), ("Ribbon", "Chest", (0, 0, 0.1), {}), ("Ribbon end", "Ribbon", (0, -0.2, 0), {}),
-                  ("Jacket", None, (0, 0, 0), {"mesh": "Jacket", "materials": ["Cloth"], "shapes": ["Smile"], "bones": True})]))
+                  ("Jacket", None, (0, 0, 0), {"mesh": "Jacket", "materials": ["Cloth"], "shapes": ["Smile"], "bones": True})]),
+            tiny([("Only", None, (0, 1, 0), {}), ("Tail", "Only", (0, 0.5, 0), {}), ("Fur", "Only", (0, 0, 0), {"mesh": "Fur", "materials": ["Fur"], "bones": True})]))
