@@ -21,6 +21,7 @@ sys.path.insert(0, str(REPO / "scripts"))
 import build_blender  # noqa: E402
 from hoard import safety  # noqa: E402
 from tests.blender import sample_library as sample  # noqa: E402
+from tests.blender import sample_pictures as pics  # noqa: E402
 
 SOURCE = build_blender.SOURCE
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 40
@@ -41,7 +42,7 @@ class Built(IsolatedTestCase):
         package = types.ModuleType("hoard_blender_test")
         package.__path__ = [str(top / "installed" / build_blender.NAME)]
         with mock.patch.dict(sys.modules, {"hoard_blender_test": package}):
-            for name in ("library", "contents", "unity", "credits"):
+            for name in ("library", "contents", "pictures", "unity", "credits"):
                 setattr(cls, name, importlib.import_module(f"hoard_blender_test.{name}"))
         models = top / "models"
         (models / "textures").mkdir(parents=True)
@@ -77,6 +78,84 @@ class Built(IsolatedTestCase):
         with mock.patch.object(safety, "data_dir", lambda: self.home / "data"):
             (self.root / "catalog.json").write_text(json.dumps(safety.seal(doc)), "utf-8")
         return self.library.load()
+
+
+class ProductsPictures(Built):
+    """Hoard keeps a store's picture as it is, and many on Gumroad are animated: those had none in Blender."""
+
+    def picture(self, name: str, data: bytes) -> Path:
+        """A picture's file."""
+        file = self.home / name
+        file.write_bytes(data)
+        return file
+
+    def test_every_kind_hoard_saves_is_looked_for(self):
+        lib = self.library.load()
+        p = next(p for p in lib.products if lib.folder(p) and not p.location and not any(f.startswith("_thumbnail") for f in p.files))
+        folder = lib.folder(p)
+        for ext in ("avif", "webp", "gif", "jpg", "png"):   # (as Hoard's own pages choose, and Hoard for Unity: any of those two show, first)
+            (folder / f"_thumbnail.{ext}").write_bytes(b"x")
+            self.assertEqual(lib.picture(p), folder / f"_thumbnail.{ext}")
+
+    def test_what_kind_it_is(self):
+        kind = lambda data: self.pictures.kind_of(self.picture("a.jpg", data))   # (by what's in it, not its name)
+        self.assertEqual(kind(pics.gif((pics.RED, pics.BLUE))), "GIF")
+        self.assertEqual(kind(pics.WEBP), "WEBP")
+        self.assertEqual(kind(b"RIFF\x24\0\0\0WEBPVP8 \x18\0\0\0"), "IMAGE", "one that isn't animated")
+        self.assertEqual([kind(b"\0\0\0\x20ftyp" + x + b"\0" * 20) for x in (b"avif", b"avis", b"isom")], ["MOVIE", "MOVIE", "IMAGE"])
+        self.assertEqual([kind(x) for x in (b"", b"\xff\xd8\xff\xe0", b"\x89PNG\r\n\x1a\n")], ["IMAGE"] * 3)
+
+    def test_a_gifs_first_frame(self):
+        one, two = (pics.RED, pics.BLUE), (pics.GREEN, pics.BLACK)
+        whole = pics.gif(one, two)
+        got = self.pictures.first_frame(self.picture("a.gif", whole), "GIF")
+        frame = got[13 + 3 * 128:-1]
+        self.assertEqual((got[:13 + 3 * 128], got[-1:]), (whole[:13 + 3 * 128], b"\x3b"))
+        self.assertEqual(frame[:len(frame) // 2] * 2, frame, "twice: Blender 5 shows nothing of a film with one")
+        self.assertIn(frame[:len(frame) // 2], whole)
+        self.assertEqual(got.count(b"made by hand"), 0)
+        self.assertEqual(self.pictures.first_frame(self.picture("b.gif", pics.gif(one)), "GIF").count(b"\x2c\0\0\0\0"), 2)
+
+    def test_a_webps_first_frame(self):
+        got = self.pictures.first_frame(self.picture("a.webp", pics.WEBP), "WEBP")
+        self.assertEqual((got[:4], got[8:16], int.from_bytes(got[4:8], "little")), (b"RIFF", b"WEBPVP8L", len(got) - 8))
+        self.assertIn(got[12:], pics.WEBP)
+        see = pics.WEBP.replace(b"VP8L\x1c\0\0\0", b"ALPH\x02\0\0\0ab" + b"VP8 \x12\0\0\0", 1)   # (its see-through part is one of its own)
+        got = self.pictures.first_frame(self.picture("b.webp", see), "WEBP")
+        self.assertEqual(got[12:30], b"VP8X\x0a\0\0\0\x10\0\0\0\x1f\0\0\x1f\0\0")
+        self.assertEqual((got[30:40], got[40:44]), (b"ALPH\x02\0\0\0ab", b"VP8 "))
+
+    def test_damaged_ones(self):
+        """Cut short anywhere, or with a part that says it's enormous: no picture, and never anything worse."""
+        for data, kind in ((pics.gif((pics.RED, pics.BLUE)), "GIF"), (pics.WEBP, "WEBP")):
+            whole = len(self.pictures.first_frame(self.picture("a", data), kind))
+            self.assertTrue(whole)
+            for n in range(0, 90):
+                with self.assertRaises(self.pictures.NotOne, msg=(kind, n)):
+                    self.pictures.first_frame(self.picture("a", data[:n]), kind)
+        huge = pics.WEBP.replace(b"VP8L\x1c\0\0\0", b"VP8L\xff\xff\xff\x7f", 1)
+        with self.assertRaises(self.pictures.NotOne):
+            self.pictures.first_frame(self.picture("a", huge), "WEBP")
+        with self.assertRaises(self.pictures.NotOne):
+            self.pictures.first_frame(self.picture("a", pics.gif()), "GIF")   # (no frames)
+
+    def test_its_first_frame_is_kept(self):
+        file, keep = self.picture("a.gif", pics.gif((pics.RED, pics.BLUE))), self.home / "kept" / "pictures"
+        at = self.pictures.kept_frame(file, "GIF", keep)
+        made = at.stat().st_mtime_ns
+        self.assertEqual((self.pictures.kept_frame(file, "GIF", keep), at.stat().st_mtime_ns, at.suffix), (at, made, ".gif"), "made once")
+        file.write_bytes(pics.gif((pics.GREEN, pics.BLACK), comment=b""))
+        new = self.pictures.kept_frame(file, "GIF", keep)
+        self.assertNotEqual(new, at, "and again when the picture has changed")
+        with mock.patch.object(self.pictures, "KEPT", 1):
+            os.utime(new, (1, 1))
+            os.utime(at, (2, 2))
+            file.write_bytes(pics.gif((pics.BLUE, pics.BLACK), comment=b"a third"))
+            last = self.pictures.kept_frame(file, "GIF", keep)
+        self.assertEqual([f.name for f in keep.iterdir()], [last.name], "the oldest go")
+        with self.assertRaises(self.pictures.NotOne):
+            self.pictures.kept_frame(self.picture("b.gif", b"GIF89a"), "GIF", keep)
+        self.assertEqual(len(list(keep.iterdir())), 1, "nothing half made is left")
 
 
 class ReadingTheLibrary(Built):

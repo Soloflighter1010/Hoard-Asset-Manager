@@ -6,6 +6,8 @@
   the sidebar, from 8 on in most, and some of its smaller steps did nothing either. There's a **-** and a **+** in its
   place, and every press changes the size. Once one picture fills the sidebar, drag the sidebar's edge, and the picture
   grows with it.
+- **Animated pictures show.** Products with a GIF for a picture, as many on Gumroad have, had none in Blender. They show its
+  first frame. AVIF pictures and animated WebPs show too.
 - **No line of wrong colours** at the edge of some pictures. Blender leaves one when it makes its small copy of a JPEG.
 
 ## 0.2.0

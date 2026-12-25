@@ -22,7 +22,7 @@ LABELS = {"Itch": "itch.io", "Local": "Local"}
 NEWEST = 4                       # the newest catalog.json this reads
 MAX_CATALOG = 64 * 1024 * 1024
 MAX_SETS, MAX_IN_SET = 200, 500
-PICTURES = (".png", ".jpg", ".jpeg", ".webp")   # what Blender shows as a picture
+PICTURES = (".png", ".jpg", ".jpeg", ".gif", ".webp", ".avif")   # what Hoard saves a store's picture as (pictures.py reads them)
 PREVIEW_HINT = re.compile(r"preview|thumb|cover|icon|promo|banner", re.I)
 _REPARSE, _STANDS_FOR_ANOTHER = 0x400, 0x20000000   # Windows: a link or junction, but not a OneDrive file
 

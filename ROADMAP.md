@@ -250,6 +250,7 @@ tried on a real Booth wishlist.
 - [x] [#749](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/749) — The press kit has a GIF of everything the mascot does (PR [#681](https://github.com/Soloflighter1010/Hoard-Asset-Manager/pull/681)).
 - [x] [#758](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/758) — Hoard for Blender: your products as big pictures.
 - [x] [#761](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/761) — Hoard for Blender: pictures as big as you have room for.
+- [x] [#763](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/763) — Hoard for Blender: animated product pictures show.
 - [ ] [#750](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/750) — Mac builds back in the betas.
 - [ ] [#751](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/751) — The promo films, posters and store covers made again for 6.0.
 

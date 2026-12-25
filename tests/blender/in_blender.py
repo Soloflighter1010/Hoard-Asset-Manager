@@ -494,6 +494,36 @@ def a_pictures_edge_is_mended():
         bpy.utils.previews.remove(kept)
 
 
+def animated_pictures():
+    """Many of Gumroad's are, and had no picture: each shows its first frame, or one further in when that's empty."""
+    from types import SimpleNamespace as Some
+    sys.path.insert(0, str(Path(__file__).parent))
+    import sample_pictures as pics
+    folder, state = Path(tempfile.mkdtemp()), session.state
+    one, two, empty = (pics.RED, pics.BLUE), (pics.GREEN, pics.BLACK), (pics.BLACK, pics.BLACK)
+    made = {"animated.gif": pics.gif(one, two), "still.gif": pics.gif(one), "animated.webp": pics.WEBP, "empty first.gif": pics.gif(empty, *[one] * 9),
+            "damaged.gif": pics.gif(one)[:200], "damaged.webp": pics.WEBP[:60], "日本語 고양이.gif": pics.gif(one, two)}
+    for name, data in made.items():
+        (folder / name).write_bytes(data)
+    lib, state.lib = state.lib, Some(picture=lambda p: folder / p.key)
+
+    def halves(name):
+        """The colours of its left half and its right, or None when it has no picture."""
+        state.spent = 0.0
+        session.picture(Some(key=name))
+        if name in state.no_picture:
+            return None
+        held = state.pictures["p:" + name]
+        (wide, tall), at = held.image_size, list(held.image_pixels_float)
+        return [tuple(round(v, 1) for v in at[(tall // 2 * wide + x) * 4:][:3]) for x in (wide // 4, wide * 3 // 4)]
+    try:
+        for name in made:
+            same(halves(name), None if "damaged" in name else [(0.8, 0.2, 0.2), (0.2, 0.2, 0.8)], name)
+        same(len(list(session.keep_folder("pictures").glob("*.*"))), 5, "their first frames are kept: read at once the next time")
+    finally:
+        state.lib = lib
+
+
 def switched_off_and_on():
     addon_utils.disable(NAME)
     assert not hasattr(bpy.types.WindowManager, "hoard"), "nothing is left behind"
@@ -505,7 +535,7 @@ for t in [the_library, choosing_a_product, a_unity_avatar_with_its_textures, sav
           without_textures, a_zip_with_its_textures_beside_it, a_package_in_a_zip, every_kind_of_model, a_blend_file, a_blend_file_asks,
           pictures, from_edit_mode, what_wont_open, a_catalog_something_else_changed, the_credits, a_search_while_it_reloads,
           a_folder_chosen_from_an_open_file, a_newer_download, its_icons_and_words, a_name_keeps_its_room, big_pictures, every_press_makes_them_bigger, pictures_are_read_a_few_at_a_time,
-          a_pictures_edge_is_mended,          switched_off_and_on]:
+          a_pictures_edge_is_mended, animated_pictures,          switched_off_and_on]:
     test(t)
 print(f"BLENDER {bpy.app.version_string}: {len(failed)} failed {failed}")
 sys.stdout.flush()
