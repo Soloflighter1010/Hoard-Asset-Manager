@@ -852,7 +852,7 @@
     "en": {
      "kicker": "Looks",
      "title": "Make it yours",
-     "body": "Three layouts and 15 colour themes, each in light and dark, or one you make yourself.",
+     "body": "Three layouts and 17 colour themes, each in light and dark, or one you make yourself.",
      "labels": [
       "Treasure · Dragonfire",
       "Workbench · Frost Cave",
@@ -863,7 +863,7 @@
     "ja": {
      "kicker": "見た目",
      "title": "自分好みに",
-     "body": "3つのレイアウトと15のカラーテーマ。それぞれライトとダーク。自分でも作れます。",
+     "body": "3つのレイアウトと17のカラーテーマ。それぞれライトとダーク。自分でも作れます。",
      "labels": [
       "トレジャー · ドラゴンファイア",
       "ワークベンチ · 氷の洞窟",
@@ -874,7 +874,7 @@
     "ko": {
      "kicker": "모양",
      "title": "내 마음대로",
-     "body": "레이아웃 3가지와 색상 테마 15가지. 각각 라이트와 다크로. 직접 만들 수도 있어요.",
+     "body": "레이아웃 3가지와 색상 테마 17가지. 각각 라이트와 다크로. 직접 만들 수도 있어요.",
      "labels": [
       "트레저 · 드래곤파이어",
       "워크벤치 · 얼음 동굴",

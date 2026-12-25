@@ -131,7 +131,8 @@ def display_settings(cfg: dict) -> dict:
             # the theme and Light or Dark (Settings, Appearance), with its colours for the page to put in place
             "theme": themes.theme_id(d.get("theme"), mine), "mode": themes.mode_id(d.get("mode")),
             "look": themes.look_id(d.get("theme"), mine=mine),   # (today's: Spooky Hoard is Fall Hoard outside October, #441)
-            "shaped": themes.shaped(d.get("theme"), mine=mine),   # (its own shapes too: data-look, looks.css)
+            "shaped": themes.shaped(d.get("theme"), mine=mine),   # (its own shapes too: data-look, and which: data-shape)
+            "shape": themes.shape(d.get("theme"), mine=mine),
             "theme_css": themes.css(d.get("theme"), d.get("mode"), mine=mine), "themes": themes.choices(mine=mine),
             "theme_groups": themes.groups(mine),   # (Settings' tabs of them: ui/ThemePicker.svelte)
             "my_themes": mine,   # (your own, imported: kept in a backup, and put back from one)
@@ -1361,7 +1362,7 @@ def page_source(name: str, cfg: dict | None = None, accept_language: str | None 
         page = page.replace(SHARED_MARK, b"\n".join((WEB / part).read_bytes().replace(b"\r\n", b"\n") for part in ("shared.js", "products.js", "ui.generated.js", "view-common.js", "mascot.js", "library.js", "downloads.js", "app.js")) + b"\n", 1)
     d = (cfg or {}).get("display") if isinstance((cfg or {}).get("display"), dict) else {}
     # the styles' layouts (web/looks.css, both pages alike), then the theme's colours
-    looks = '<style id="looks">\n' + "".join((WEB / f).read_text("utf-8").replace("\r\n", "\n") for f in ("looks.css", "mascot.css")) + "</style>\n"
+    looks = '<style id="looks">\n' + "".join((WEB / f).read_text("utf-8").replace("\r\n", "\n") for f in ("looks.css", "mascot.css", "finery.css")) + "</style>\n"
     mine = themes.mine(d.get("my_themes"))   # (your own themes: their colours, checked again)
     style = '<style id="theme">\n' + themes.css(d.get("theme"), d.get("mode"), mine=mine) + "\n</style>\n"
     page = page.replace(b"</head>", downloads_style + looks.encode() + style.encode() + b"</head>", 1)
@@ -1374,7 +1375,7 @@ def page_source(name: str, cfg: dict | None = None, accept_language: str | None 
     if themes.style_id(d.get("style")) != "standard":
         marks += f' data-style="{themes.style_id(d.get("style"))}"'
     if themes.shaped(d.get("theme"), mine=mine):   # (a theme with shapes of its own: Neon Circuit's, or one of yours)
-        marks += f' data-look="{themes.look_id(d.get("theme"), mine=mine)}"'
+        marks += f' data-look="{themes.look_id(d.get("theme"), mine=mine)}" data-shape="{themes.shape(d.get("theme"), mine=mine)}"'
     if marks:
         page = page.replace(b'<html lang="en">', f'<html lang="en"{marks}>'.encode(), 1)
     lang = i18n.language(cfg, accept_language)
@@ -1412,10 +1413,10 @@ def guide_source(query: dict) -> bytes:
     outlined = one("cards") == "outlined"
     own = _OWN_STYLE.search(_with_both((WEB / GUIDE_PAGES[page]).read_bytes().replace(b"\r\n", b"\n")))
     styles = (b'<style id="page">' + (own.group(1) if own else b"") + b"</style>\n" +
-              b'<style id="looks">\n' + (WEB / "looks.css").read_bytes() + b"</style>\n" +
+              b'<style id="looks">\n' + (WEB / "looks.css").read_bytes() + (WEB / "finery.css").read_bytes() + b"</style>\n" +
               b'<style id="theme">\n' + themes.css(theme, mode).encode() + b"\n</style>\n")
     marks = (f' data-page="{page}"' + (f' data-style="{style}"' if style != "standard" else "") +
-             (f' data-look="{themes.look_id(theme)}"' if themes.look_id(theme) in themes.SHAPED else "") +
+             (f' data-look="{themes.look_id(theme)}" data-shape="{themes.shape(theme)}"' if themes.shaped(theme) else "") +
              (' data-font="dyslexic"' if font else "") + (' data-spacing="wide"' if spacing else "") +
              (' data-cards="outlined"' if outlined else "") + (' data-colours="colourblind"' if colours else "") +
              (f' style="zoom: {size / 100}; --zoom: {size / 100}"' if size != 100 else ""))

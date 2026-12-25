@@ -613,6 +613,7 @@ function applyDisplay(d) {
   if (d.card_outlines) html.dataset.cards = "outlined"; else delete html.dataset.cards;   // (issue #222: looks.css)
   if (d.blur_adult === false) html.dataset.adult = "show"; else delete html.dataset.adult;   // (issue #311: looks.css)
   if (d.shaped && d.look) html.dataset.look = d.look; else delete html.dataset.look;   // (a theme's own shapes: Neon Circuit's)
+  if (d.shaped && d.shape) html.dataset.shape = d.shape; else delete html.dataset.shape;   // (which: looks.css, finery.css)
   document.body.classList.toggle("no-glow", d.glow === false);
   const today = d.look || d.theme;   // (today's colours: Spooky Hoard is Fall Hoard outside October, issue #441)
   SECRETS.kind = d.seasonal !== false && SECRET_THEMES.includes(today) ? today : "";   // (issue #260)
@@ -5613,9 +5614,10 @@ function setArtModel(s) {   // the picture you chose for it, else up to four of 
 // Wishlists (issue #158): sets of the kind "wishlist", most read from a store's own list, each product with its price
 const isWish = s => s.kind === "wishlist";
 // Whether a wishlist's product is one Get the free ones takes: on Booth, costing nothing (or from nothing: a free
-// variation beside paid ones), not yours or downloaded already, not a placeholder, a bookmark, or one you removed or
-// hid (api/sets.py's free_to_get says the same, and decides). Products for adults aren't on the page while hidden.
-const freeToGet = (s, i) => isWish(s) && i.store === "booth" && !i.owned && i.download == null && !i.placeholder && !i.bookmark &&
+// variation beside paid ones), not yours, not a placeholder, a bookmark, or one you removed or hid; one downloaded
+// already, only when Hoard knows your Booth library hasn't got it (SETS.booth_listed), to be added there (api/sets.py's
+// free_to_get says the same, and decides). Products for adults aren't on the page while hidden.
+const freeToGet = (s, i) => isWish(s) && i.store === "booth" && !i.owned && (i.download == null || !!(SETS && SETS.booth_listed)) && !i.placeholder && !i.bookmark &&
   i.mark !== "removed" && i.mark !== "hidden" && !!i.price && typeof i.price.amount === "number" && i.price.amount === 0 && !!storeUrl("booth", i.url);
 // Whether a wishlist's product costs less than it did.
 const cheaper = i => i.was && i.price && i.was.currency === i.price.currency && i.price.amount < i.was.amount;
@@ -6076,7 +6078,9 @@ function setItemModel(s, i) {
     mark: isWish(s) && !i.owned && !i.local && !i.placeholder && featureOn("adult")
       ? { key: i.key, on: !!i.adult, title: tr(i.adult ? "Marked 18+. Choose to say it isn't for adults" : "Mark as 18+"),
           label: tr(i.adult ? "{0} is marked 18+. Say it isn't for adults" : "Mark {0} as 18+", i.name) } : null,
-    free: freeToGet(s, i) ? { key: i.key, label: tr("Get it free"), title: tr("Download its free files from Booth, which adds it to your Booth library") } : null,
+    free: !freeToGet(s, i) ? null : i.download == null
+      ? { key: i.key, label: tr("Get it free"), title: tr("Download its free files from Booth, which adds it to your Booth library") }
+      : { key: i.key, label: tr("Add on Booth"), title: tr("You have its files, but your Booth library doesn't list it. Add it there, without downloading them again") },
     what: i.placeholder ? "" : i.download != null ? tr("Downloaded") : i.owned ? tr("In your library") : i.local ? tr("Not in Local now") : buy ? tr("Buy on {0}", store) : tr("No store link"),
     out: { key: i.key, title: tr(isWish(s) ? "Take it off this wishlist" : "Take it out of the set"),
            label: tr(isWish(s) ? "Take {0} off this wishlist" : "Take {0} out of the set", i.name) } };
@@ -6600,12 +6604,12 @@ const WISH_STORES = ["booth", "gumroad", "payhip"];
 async function getFree(s, key) {
   const items = s.items.filter(i => freeToGet(s, i) && (!key || i.key === key));
   if (!items.length) return;
-  const one = items.length === 1, shown = items.slice(0, 8).map(i => "   " + i.name).join("\n");
+  const one = items.length === 1, add = one && items[0].download != null, shown = items.slice(0, 8).map(i => "   " + i.name).join("\n");
   const more = items.length > 8 ? "\n   " + tr("and {0} more", (items.length - 8).toLocaleString()) : "";
-  if (!await ask((one ? tr("Get {0} free from Booth?", items[0].name) : tr("Get these {0} free products from Booth?", items.length.toLocaleString()))
+  if (!await ask((add ? tr("Add {0} to your Booth library?", items[0].name) : one ? tr("Get {0} free from Booth?", items[0].name) : tr("Get these {0} free products from Booth?", items.length.toLocaleString()))
                  + (one ? "" : "\n\n" + shown + more) + "\n\n"
                  + tr("Hoard downloads the free files from each one's page on Booth, which adds it to your Booth library. Downloading a product means you accept its creator's terms of use, on its page. Files you have already aren't downloaded again."),
-                 one ? "Get it free" : "Get them free")) return;
+                 add ? "Add on Booth" : one ? "Get it free" : "Get them free")) return;
   const r = await apiPost("/api/wishlists/free", { id: s.id, keys: items.map(i => i.key) });
   if (!r.ok) { toast(r.data.error || "Hoard is busy. Try again when it's done."); return; }
   toast(r.data.started === "queued" ? "Hoard will get them once it finishes what it's doing now. See Tasks."

@@ -175,8 +175,8 @@ From beta testers and the maintainer, after 6.0 beta 3.
 
 ## 6.0 beta 5 to 8
 
-Beta 5 came out with only the Flatpak and the source zip, and betas 6 and 7 never came out (GitHub had no Mac to build
-them on), so beta 8 is the same with all of its files for Windows and Linux. Mac support for betas is suspended until
+Betas 5 to 7 were withdrawn: they were missing files (GitHub had no Mac to build them on). Beta 8 has everything in
+them, with all of its files for Windows and Linux. Mac support for betas is suspended until
 further notice.
 
 - [x] What you change shows at once, and tasks run side by side: tags, types, notes, archiving, hiding and sets, with a store read or signed in to beside another store's download (PR [#655](https://github.com/Soloflighter1010/Hoard-Asset-Manager/pull/655)).
@@ -187,10 +187,13 @@ further notice.
 - [x] Payhip: signing out asks first and keeps a backup (PR [#648](https://github.com/Soloflighter1010/Hoard-Asset-Manager/pull/648)), and Hoard says so when Cloudflare blocks its browser outright (PR [#649](https://github.com/Soloflighter1010/Hoard-Asset-Manager/pull/649)).
 - [x] A long wishlist's pictures, the page opened from another device, and a start from source, each quicker (PR [#658](https://github.com/Soloflighter1010/Hoard-Asset-Manager/pull/658), PR [#659](https://github.com/Soloflighter1010/Hoard-Asset-Manager/pull/659), PR [#660](https://github.com/Soloflighter1010/Hoard-Asset-Manager/pull/660), PR [#661](https://github.com/Soloflighter1010/Hoard-Asset-Manager/pull/661)).
 - [x] Share anonymous counts, off unless you turn it on (PR [#650](https://github.com/Soloflighter1010/Hoard-Asset-Manager/pull/650)).
+- [x] [#674](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/674) — Two themes, each the other's opposite: Catacomb (goth, with drips and skulls) and Paws and Bows (pink, with cats and dogs).
+- [x] Free Booth products got with **Get the free ones** join your Booth library (PR [#675](https://github.com/Soloflighter1010/Hoard-Asset-Manager/pull/675)).
 - [ ] The website's **Hoard in numbers** page, and the counter it reads (PR [#651](https://github.com/Soloflighter1010/Hoard-Asset-Manager/pull/651)): waits for the counter to be set up on Cloudflare.
 
 ## Later and research
 
+- [ ] [#673](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/673) — Hoard for Blender (4.0 and newer): your library in Blender, as Hoard for Unity is in Unity.
 - [x] [#332](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/332) — Research a Hoard domain and self-hosted Kutt links: the recommendation is in [docs/DOMAIN-AND-SHARING.md](docs/DOMAIN-AND-SHARING.md) (PR #365); nothing bought or moved.
 
 ## Legacy work awaiting review

@@ -115,11 +115,17 @@ class GumroadPictures(IsolatedTestCase):
 FREE_ITEM = """<!doctype html><html><head><meta charset="utf-8"><title>Toothless Dance - BOOTH</title></head><body>
 <main><h1>Toothless Dance Animation [Free Emote]</h1><p>Ver1.2 update: new loop.</p>
 <div class="variation-item"><div class="variation-name">Toothless_Dance_v1.2.zip</div>
-  <a class="btn primary" href="https://booth.pm/downloadables/5501">Free download</a></div>
+  <a class="btn rounded-oval add-cart full-length" title="Toothless_Dance_v1.2.zip" href="https://booth.pm/downloadables/5501?variation_id=12841072">Free download</a>
+  <a href="https://booth.pm/downloadables/5501/deeplink?client=booth-library-manager&variation_id=12841072">DL with BOOTH Library Manager</a></div>
 <div class="variation-item"><div class="variation-name">Laggy Bear</div>
   <div class="js-download-button" data-href="https://booth.pm/downloadables/5502" data-label="Download"></div>
   <div class="js-download-button" data-href="https://booth.pm/downloadables/5502?browse=1" data-label="Open in Browser"></div>
   <a href="https://booth.pm/downloadables/5502/deeplink?client=booth-library-manager">Open in BOOTH Library</a></div>
+<div class="variation-item"><div class="variation-name">Both_Sizes.zip</div>
+  <a href="https://booth.pm/downloadables/5504">Both_Sizes.zip</a>
+  <a href="https://booth.pm/downloadables/5504?variation_id=77&utm=x">Free download</a></div>
+<div class="variation-item"><div class="variation-name">Odd.zip</div>
+  <a href="https://booth.pm/downloadables/5505?variation_id=1%26x%3D2">Free download</a></div>
 <a href="https://example.com/downloadables/9999">Not Booth</a>
 </main></body></html>"""
 
@@ -136,10 +142,13 @@ class BoothFreeItems(IsolatedTestCase):
             with mock.patch.object(downloader, "settle", lambda page, ms=800: None):
                 files = downloader.booth_item_files(page, "https://booth.pm/en/items/7666744")
             browser.close()
-        self.assertEqual(files, [{"name": "Toothless_Dance_v1.2.zip", "url": "https://booth.pm/downloadables/5501"},
-                                 {"name": "", "url": "https://booth.pm/downloadables/5502"}],
+        self.assertEqual(files, [{"name": "Toothless_Dance_v1.2.zip", "url": "https://booth.pm/downloadables/5501?variation_id=12841072"},
+                                 {"name": "", "url": "https://booth.pm/downloadables/5502"},
+                                 {"name": "Both_Sizes.zip", "url": "https://booth.pm/downloadables/5504?variation_id=77"},
+                                 {"name": "Odd.zip", "url": "https://booth.pm/downloadables/5505"}],
                          "each file once: not the app's deeplink, not 'open in browser', not another site; no name "
-                         "where the page shows none (the download's own name is used then)")
+                         "where the page shows none (the download's own name is used then); and with the variation its "
+                         "button says, a number and nothing else: without it Booth never puts the item in your library")
 
 
 class BoothFreeItemsInASync(IsolatedTestCase):

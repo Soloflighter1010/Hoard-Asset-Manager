@@ -79,7 +79,15 @@ def _sets_view(self) -> dict:
                     "items": rows, "from_link": s.get("from_link") is True, "priced": s.get("priced"),
                     "adult": any(r["adult"] for r in rows),   # an Adult set, while any product in it is (issue #337)
                     **({"kind": "wishlist", "source": s.get("source"), "read": s.get("read")} if s.get("kind") == "wishlist" else {})})
-    return {"sets": out, "hidden_left_out": left_out, "viewer": app.sets.VIEWER, "photo_hosts": list(app.sets.PHOTO_HOSTS)}
+    return {"sets": out, "hidden_left_out": left_out, "viewer": app.sets.VIEWER, "photo_hosts": list(app.sets.PHOTO_HOSTS),
+            "booth_listed": booth_listed(srv)}
+
+
+def booth_listed(srv) -> bool:
+    """Whether Hoard knows what's in your Booth library, free downloads included: read whole from Booth in your sign-in
+    (not only the start of it, by a quick refresh), and not left out in Settings. Only then is a product you have the files of, and it doesn't list, one to add to it."""
+    info = srv.lib.snapshot()[1].get("booth") or {}
+    return bool(info.get("updated")) and info.get("source") == "refresh" and not info.get("partial") and srv.cfg["booth"].get("include_free", True) is not False
 
 
 def _save_set_json(cfg: dict, doc: dict) -> dict:
@@ -578,14 +586,15 @@ def post_api_sets_prices(self, path, body, query):
     return self._json({"started": True})
 
 
-def free_to_get(row: dict, adult_shown: bool) -> bool:
+def free_to_get(row: dict, adult_shown: bool, listed: bool = False) -> bool:
     """Whether a wishlist's product is one Get the free ones takes (row: _sets_view's): on Booth, costing nothing (or
-    from nothing: a free variation beside paid ones, whose free files alone are on its page), not in your library and
-    with nothing of it downloaded already, not a placeholder or a bookmark, not one you removed or hid, and for adults
-    only while those are shown (Features). shared.js's freeToGet says the same, for the page's buttons."""
+    from nothing: a free variation beside paid ones, whose free files alone are on its page), not in your library, not
+    a placeholder or a bookmark, not one you removed or hid, and for adults only while those are shown (Features). One
+    downloaded already is taken only when Hoard knows your Booth library hasn't got it (listed: booth_listed), to be
+    added there, its files not downloaded again. shared.js's freeToGet says the same, for the page's buttons."""
     price = row.get("price") if isinstance(row.get("price"), dict) else None
     amount = price.get("amount") if price else None
-    return (row.get("store") == "booth" and not row.get("owned") and row.get("download") is None
+    return (row.get("store") == "booth" and not row.get("owned") and (listed or row.get("download") is None)
             and not row.get("placeholder") and not row.get("bookmark") and row.get("mark") not in ("removed", "hidden")
             and isinstance(amount, (int, float)) and not isinstance(amount, bool) and amount == 0
             and (adult_shown or not row.get("adult")))
@@ -601,7 +610,8 @@ def post_api_wishlists_free(self, path, body, query):
     from ..config import feature_on
     from ..jobs import FREE_MOST
     sid = body.get("id")
-    view = next((v for v in self._sets_view()["sets"] if v.get("id") == sid), None) if isinstance(sid, str) else None
+    shows = self._sets_view()
+    view = next((v for v in shows["sets"] if v.get("id") == sid), None) if isinstance(sid, str) else None
     if view is None or view.get("kind") != "wishlist":
         return self._json({"error": "That wishlist isn't here any more."}, 404)
     asked = body.get("keys")
@@ -610,7 +620,7 @@ def post_api_wishlists_free(self, path, body, query):
     kept = next((x for x in app.sets.SetStore().load()["sets"] if x["id"] == sid), {}).get("products") or {}
     products = []
     for row in view["items"]:
-        if (asked is not None and row["key"] not in asked) or not free_to_get(row, shown):
+        if (asked is not None and row["key"] not in asked) or not free_to_get(row, shown, shows["booth_listed"]):
             continue
         try:
             store, page = wishlists.product_page_link(row.get("url") or "")

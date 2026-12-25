@@ -1,13 +1,13 @@
 <script>
   // A picture of Hoard, drawn in a theme's colours (its own custom properties, set on .pv) for the theme builder
   // (ThemeBuilder.svelte): one for each mode shown. Made-up products only.
-  let { colours, mode, screen, cut = false } = $props();
+  let { colours, mode, screen, shapes = "rounded" } = $props();
   const keys = window.HoardThemeCore.rules.keys;
   // The theme's colours, as the picture's custom properties, and its mode (only checked colours and percentages).
   const look = $derived(keys.map(k => `--${k}:${colours[k]}`).join(";") + `;color-scheme:${mode}`);
 </script>
 
-<div class="pv" class:cut={cut} data-mode={mode} style={look}>
+<div class="pv {shapes}" data-mode={mode} style={look}>
   <div class="pv-bar">
     <span class="pv-logo" aria-hidden="true"><i class="b1"></i><i class="b2"></i><i class="b3"></i></span>
     <span class="pv-tabs"><span class="pv-tab on">Library</span><span class="pv-tab">Downloads</span><span class="pv-tab">Projects</span></span>

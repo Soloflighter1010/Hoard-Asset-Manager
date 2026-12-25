@@ -323,11 +323,16 @@
       <label class="tb-field">Made by (shown in Hoard; leave it empty if you like) <input type="text" id="tbAuthor" maxlength="60" autocomplete="off"
         value={theme.author || ""} onfocus={changing} onblur={changed} oninput={e => { theme.author = e.currentTarget.value; }}></label>
       <fieldset class="tb-corners">
-        <legend>Corners</legend>
+        <legend>Shapes</legend>
         <label><input type="radio" name="tbShapes" value="rounded" checked={theme.shapes === "rounded"}
                       onchange={() => { before(); theme.shapes = "rounded"; }}> Rounded</label>
         <label><input type="radio" name="tbShapes" value="cut" checked={theme.shapes === "cut"}
                       onchange={() => { before(); theme.shapes = "cut"; }}> Cut, as Neon Circuit and Redline have</label>
+        <label><input type="radio" name="tbShapes" value="drips" checked={theme.shapes === "drips"}
+                      onchange={() => { before(); theme.shapes = "drips"; }}> Drips and skulls, as Catacomb has</label>
+        <label><input type="radio" name="tbShapes" value="paws" checked={theme.shapes === "paws"}
+                      onchange={() => { before(); theme.shapes = "paws"; }}> Lace, ears and paws, as Paws and Bows has</label>
+        {#if theme.shapes === "drips" || theme.shapes === "paws"}<p class="tb-hint">For Hoard 6.0.0 beta 8 and later: an older one won't take a theme with these.</p>{/if}
       </fieldset>
 
       <div class="tb-modehead">
@@ -388,7 +393,7 @@
         {#each both ? ["dark", "light"] : [mode] as m (m)}
           <figure class="pv-shot">
             {#if both}<figcaption class="pv-modename">{m === "dark" ? "Dark" : "Light"}</figcaption>{/if}
-            <ThemePreview colours={theme[m]} mode={m} {screen} cut={theme.shapes === "cut"} />
+            <ThemePreview colours={theme[m]} mode={m} {screen} shapes={theme.shapes} />
           </figure>
         {/each}
       </div>

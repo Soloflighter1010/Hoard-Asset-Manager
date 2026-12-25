@@ -60,7 +60,8 @@ hoard/                 the app (python -m hoard); each piece of code exists once
   vpm/                 Projects: the Unity projects shared with ALCOM and the Creator Companion, their VPM packages,
                        and your library in them (see "Projects" below); templates/ holds vrc-get's VRChat templates
   web/                 library.html, downloads.html, shared.js (what both pages share), both.css (the styles of what
-                       both draw alike, which each page's own take in), looks.css (the styles), styleguide.html (every
+                       both draw alike, which each page's own take in), looks.css (the styles), finery.css (the art
+                       of the themes that have some), styleguide.html (every
                        part of the pages, at /styleguide) and the bundled fonts
 Hoard.bat, Setup.bat   Windows launchers (run.sh, setup.sh on Linux and macOS)
 requirements.in/.txt   dependencies, and the hash-locked list Setup installs
@@ -551,7 +552,9 @@ bookmarked. Rendering rebuilds the grid with `innerHTML`, always through `esc()`
 
 The three styles (Standard, Treasure and Workbench, Settings, Appearance) are `web/looks.css`, put into both
 pages after their own stylesheet; the page is marked with the one chosen (`<html data-style>`). Standard has no
-mark: it's the pages as written. A style changes how the same markup is laid out, so a new part needs no markup
+mark: it's the pages as written. A theme with shapes of its own marks the page too (`data-shape`,
+`themes.SHAPED`): `cut` is in `looks.css`, and `drips` and `paws`, drawn as SVG and tinted by the theme's colours, in
+`web/finery.css`. A style changes how the same markup is laid out, so a new part needs no markup
 of its own for each style.
 
 **The style guide** is at `/styleguide` on a running Hoard (`web/styleguide.html`, `server.guide_source`): every

@@ -134,7 +134,7 @@
     if (!Number.isInteger(version) || version < 1) throw new ThemeError("That theme file's version isn't one Hoard knows.");
     if (version > P.version) throw new ThemeError("That theme was made for a newer Hoard.");
     const shapes = "shapes" in given ? given.shapes : "rounded";
-    if (!P.shapes.includes(shapes)) throw new ThemeError("The theme's shapes need to be rounded or cut.");
+    if (!P.shapes.includes(shapes)) throw new ThemeError("The theme's shapes need to be rounded, cut, drips or paws.");
     const unknown = new Set();
     const dark = modeColours(given.dark, "dark", unknown), light = modeColours(given.light, "light", unknown);
     const theme = { name: words(given.name, P.lengths.name, "name", true), mood: words(given.mood, P.lengths.mood, "line about it"),
@@ -154,7 +154,7 @@
 
   // ---- a link to a theme (the builder's address, after #theme=): its file, shortened to what isn't Hoard's own
   function toLink(theme) {
-    const short = { n: theme.name, m: theme.mood || undefined, a: theme.author || undefined, s: theme.shapes === "cut" ? 1 : undefined };
+    const short = { n: theme.name, m: theme.mood || undefined, a: theme.author || undefined, s: P.shapes.indexOf(theme.shapes) > 0 ? P.shapes.indexOf(theme.shapes) : undefined };   // (1: cut, 2: drips, 3: paws)
     for (const mode of ["dark", "light"])
       short[mode[0]] = Object.fromEntries(P.keys.filter(k => P.picked.includes(k) || theme[mode][k] !== P.base[mode][k])
         .map(k => [k, P.percents.includes(k) ? theme[mode][k] : theme[mode][k].slice(1)]));
@@ -171,7 +171,7 @@
     } catch (e) { throw new ThemeError("That link doesn't hold a theme."); }
     if (!short || typeof short !== "object") throw new ThemeError("That link doesn't hold a theme.");
     const mode = m => Object.fromEntries(Object.entries(short[m] || {}).map(([k, v]) => [k, typeof v === "string" && /^[0-9a-fA-F]{3,6}$/.test(v) ? "#" + v : v]));   // a mode's colours from the link, with their #
-    return read({ format: P.format, version: 1, name: short.n, mood: short.m, author: short.a, shapes: short.s ? "cut" : "rounded",
+    return read({ format: P.format, version: 1, name: short.n, mood: short.m, author: short.a, shapes: P.shapes[short.s || 0] || "rounded",
                   dark: mode("d"), light: mode("l") }).theme;
   }
 

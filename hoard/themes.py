@@ -21,15 +21,17 @@ DEFAULT = "hoard"
 # always looked; Treasure, big pictures in frames of their store's colour; Workbench, close-set lists and tables. The
 # server marks the page with it (data-style), and web/looks.css lays it out.
 STYLES = ("standard", "treasure", "workbench")
-# The looks with shapes of their own as well as colours (web/looks.css, [data-look]): Neon Circuit's and Redline's
-# cut corners, their tabs' capitals and their screens' faint lines. The page is marked with one (data-look) only
-# while it's shown.
-SHAPED = frozenset({"neon", "redline"})
+# The looks with shapes of their own as well as colours, and which (SHAPES): Neon Circuit's and Redline's cut corners,
+# their tabs' capitals and their screens' faint lines (web/looks.css); Catacomb's drips and skulls, and Paws and Bows'
+# lace, ears and paw prints (web/finery.css). The page is marked with the look (data-look) and its shapes (data-shape)
+# only while one is shown.
+SHAPED = {"neon": "cut", "redline": "cut", "catacomb": "drips", "paws": "paws"}
 # The themes' groups, as Settings shows them (ui/ThemePicker.svelte): a tab each, in this order, so the themes aren't
 # one long list. Every theme is in one (its "group").
 GROUPS = (("classic", "Classic", "Hoard's own gold, true black for OLED screens, and the most contrast there can be."),
           ("nature", "Nature", "Fire, ice, crystal, moss and blossom."),
           ("neon", "Neon", "Cities after dark, in neon light."),
+          ("opposites", "Opposites", "Goth and pink: gloom, drips and skulls, or cats, dogs and bows."),
           ("seasonal", "Seasonal", "The seasons of the year, each with its Seasonal Secrets."))
 
 # What each colour is for: cave (the page), ledge (panels, tiles' ground), stone (hover), seam (lines), bone (text),
@@ -93,6 +95,19 @@ THEMES = {
                       ("#0A0E14", "#111821", "#19232E", "#6B2B2E", "#FF6F61", "#D9776E", "#2FE0F2", "#00191D", "#5CE6F5"),
                       ("#EDF0F5", "#FFFFFF", "#DFE5EE", "#E0A9A5", "#5A0E14", "#7A3A3F", "#0B5FCB", "#FFFFFF", "#0A52AE"),
                       {"jinxxy": "#D98CFF", "warn": "#FFC24D"}, {"payhip": "#7446C9"}, group="neon"),
+    # (each the other's opposite, with art of their own as well as colours, all of it Hoard's own: web/finery.css)
+    "catacomb": _theme("Catacomb", "Goth", "Black lines that drip like run eyeliner, cold greys, a hollow skull and the rain. It isn't a phase.",
+                       ("#1B191F", "#0D0C10", "#28252E", "#47434F", "#DAD7DE", "#A29DAA", "#C23C58", "#FFFFFF", "#E57F90"),
+                       ("#DAD8DD", "#FCFBFD", "#C9C6CE", "#A19CA9", "#121014", "#4A4651", "#6E1A2C", "#FFFFFF", "#6E1A2C"),
+                       {"booth": "#E88B52", "gumroad": "#D690C8", "jinxxy": "#6FB4BC", "payhip": "#929AD6", "itch": "#86B583", "local": "#C2BBAC",
+                        "warn": "#E8A27C", "ph-l": "22%", "ph-s": "8%"},
+                       {"booth": "#9C4310", "gumroad": "#8E3A7A", "jinxxy": "#2A666D", "payhip": "#4A529E", "itch": "#356339", "local": "#6B5A33",
+                        "warn": "#7E3A17", "ph-l": "78%", "ph-s": "7%"}, group="opposites"),
+    "paws": _theme("Paws and Bows", "Pink", "Pink on pink on pink, with lace, ribbons, cats and dogs.",
+                   ("#2B0A1D", "#3D122B", "#521B3B", "#84305F", "#FFEAF5", "#E8AECB", "#FF62B0", "#3A001C", "#FF8FC7"),
+                   ("#FFE1EF", "#FFFCFE", "#FFCDE3", "#FFA9CF", "#45082A", "#8A2F60", "#D3126F", "#FFFFFF", "#B30B5B"),
+                   {"booth": "#FFA24F", "gumroad": "#D3A6FF", "payhip": "#7FB4FF", "ph-l": "38%", "ph-s": "42%"},
+                   {"booth": "#B34600", "gumroad": "#7E3FC2", "payhip": "#2F62C9", "warn": "#8F3A0C", "ph-l": "87%", "ph-s": "42%"}, group="opposites"),
     "sakura": _theme("Sakura", "", "Cherry blossom.",
                      ("#1D1418", "#291C22", "#35252C", "#4E3741", "#F9EDF1", "#C3A5B0", "#FF8FB5", "#3A0718", "#FF9FC0"),
                      ("#FAF0F3", "#FFFFFF", "#F0E1E7", "#E2CCD5", "#2A1820", "#7A5A66", "#B4245A", "#FFFFFF", "#9C1D4C"),
@@ -149,6 +164,10 @@ MASCOT = {
              "light": {"mascot-line-light": "#005F68", "mascot-cheek": "#E0218A"}},
     "redline": {"dark": {"mascot-line": "#FF4A3D", "mascot-cheek": "#FF1F4B"},
                 "light": {"mascot-line-light": "#5A0E14", "mascot-cheek": "#E0414F"}},
+    "catacomb": {"dark": {"mascot-body": "#A8A3B0", "mascot-line": "#050406", "mascot-face": "#131116", "mascot-cheek": "#6F6878", "mascot-spark": "#DAD7DE"},
+                 "light": {"mascot-body-light": "#A8A3B0", "mascot-line-light": "#121014", "mascot-face-light": "#131116", "mascot-cheek": "#6F6878"}},
+    "paws": {"dark": {"mascot-body": "#FF9ED0", "mascot-line": "#5A0F38", "mascot-face": "#4A0A2C", "mascot-cheek": "#FF2F8E", "mascot-spark": "#FFFFFF"},
+             "light": {"mascot-body-light": "#FF9ED0", "mascot-line-light": "#7A1450", "mascot-face-light": "#4A0A2C", "mascot-cheek": "#E3207B"}},
     "sakura": {"dark": {"mascot-cheek": "#FF5C8A", "mascot-spark": "#FFE8F0", "mascot-flower": "#FFB7CF"},
                "light": {"mascot-cheek": "#F04C82", "mascot-flower": "#FF8FB5"}},
     "contrast": {"dark": {"mascot-line": "#FFFFFF"}, "light": {"mascot-line-light": "#000000", "mascot-face-light": "#000000"}},
@@ -207,10 +226,16 @@ def look(theme, day: datetime.date | None = None, *, mine: dict | None = None) -
 
 
 def shaped(theme, day: datetime.date | None = None, *, mine: dict | None = None) -> bool:
-    """Whether a theme has shapes of its own (cut corners: looks.css's [data-look]): Neon Circuit and Redline, and
-    one of your own made with them."""
+    """Whether a theme has shapes of its own (SHAPED), or is one of your own made with them."""
+    return bool(shape(theme, day, mine=mine))
+
+
+def shape(theme, day: datetime.date | None = None, *, mine: dict | None = None) -> str:
+    """Which shapes a theme has (SHAPES), as the page is marked with them (data-shape: looks.css, finery.css), one of
+    your own's as its file says; "" for corners rounded as ever."""
     key = look_id(theme, day, mine=mine)
-    return key in SHAPED or (key in (mine or {}) and mine[key].get("shapes") == "cut")
+    own = SHAPED.get(key) or ((mine or {}).get(key) or {}).get("shapes") or ""
+    return "" if own == "rounded" else own
 
 
 def mode_id(value) -> str:
@@ -265,7 +290,7 @@ def choices(day: datetime.date | None = None, *, mine: dict | None = None) -> li
     and the colours of a small picture of it in each mode (PREVIEW), each as it looks on the day (Spooky Hoard is Fall
     Hoard outside October); then your own (mine), marked as yours, in the group Yours."""
     return [{"id": k, "name": t["name"], "tag": t["tag"], "mood": t["mood"], "group": t["group"],
-             "shaped": shaped(k, day, mine=mine), **({"mine": True} if t.get("mine") else {}),
+             "shaped": shaped(k, day, mine=mine), "shape": shape(k, day, mine=mine), **({"mine": True} if t.get("mine") else {}),
              **{mode: {c: t[mode][c] for c in PREVIEW} for mode in ("dark", "light")}}
             for k, t in ((k, look(k, day, mine=mine)) for k in (*THEMES, *(mine or {})))]
 
@@ -295,7 +320,9 @@ NAME_LENGTH, MOOD_LENGTH, AUTHOR_LENGTH = 40, 160, 60
 PICKED = ("cave", "ledge", "stone", "seam", "bone", "dust", "gold", "gold-ink", "gold-text")
 EXTRAS = ("warn", *STORES, "ph-l", "ph-s")
 PERCENTS = ("ph-l", "ph-s")
-SHAPES = ("rounded", "cut")   # cut: Neon Circuit's and Redline's cut corners (SHAPED), on your own theme
+# What a theme's shapes can be (SHAPED), on your own theme too: rounded, as most; cut, Neon Circuit's and Redline's
+# corners; drips, Catacomb's; paws, Paws and Bows'.
+SHAPES = ("rounded", "cut", "drips", "paws")
 _HEX = re.compile(r"#([0-9a-fA-F]{6}|[0-9a-fA-F]{3})")
 _PERCENT = re.compile(r"(\d{1,3})%?")
 _UNPRINTABLE = re.compile(r"[\x00-\x1f\x7f-\x9f\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]")
@@ -378,7 +405,7 @@ def read(text) -> tuple[dict, list[str]]:
         raise ThemeError("That theme was made for a newer Hoard. Update Hoard, then import it again.")
     shapes = given.get("shapes", "rounded")
     if shapes not in SHAPES:
-        raise ThemeError("The theme's shapes need to be rounded or cut.")
+        raise ThemeError("The theme's shapes need to be rounded, cut, drips or paws.")
     dark, unknown_dark = _mode_colours(given.get("dark"), "dark")
     light, unknown_light = _mode_colours(given.get("light"), "light")
     theme = {"name": _words(given.get("name"), NAME_LENGTH, "name", needed=True),
@@ -498,7 +525,7 @@ def as_file(theme_key: str, mine: dict | None = None) -> dict:
     if theme_key in (mine or {}):
         return mine[theme_key]
     t = THEMES[theme_key]
-    return {"name": t["name"], "mood": t["mood"], "shapes": "cut" if theme_key in SHAPED else "rounded",
+    return {"name": t["name"], "mood": t["mood"], "shapes": SHAPED.get(theme_key, "rounded"),
             "dark": t["dark"], "light": t["light"]}
 
 

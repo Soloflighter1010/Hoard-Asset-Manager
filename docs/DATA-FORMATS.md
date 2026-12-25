@@ -248,7 +248,9 @@ as a file** in Settings writes them (`hoard/themes.py`). A theme file is UTF-8 J
 - `format` is `"hoard-theme"`; `version` is `1` (a newer one is refused with a note to update Hoard).
 - `name` is needed: one line, at most 40 characters. `mood` (a line about it, 160) and `author` (60) may be left
   out. Characters that don't show are taken out, and all three are shown as text, never markup.
-- `shapes` is `"rounded"` (as most themes) or `"cut"` (Neon Circuit's and Redline's cut corners).
+- `shapes` is `"rounded"` (as most themes), `"cut"` (Neon Circuit's and Redline's cut corners), `"drips"` (Catacomb's
+  drips and skulls) or `"paws"` (Paws and Bows' lace, ears and paw prints). The last two are new in 6.0.0 beta 8:
+  an older Hoard refuses a theme that has them.
 - `dark` and `light` each need the nine colours a theme picks: `cave` (the page), `ledge` (panels), `stone` (hover),
   `seam` (lines), `bone` (text), `dust` (quieter text), `gold` (the accent), `gold-ink` (text on the accent) and
   `gold-text` (the accent as text). Each may also have `warn`, a colour for each store (`booth`, `gumroad`, `jinxxy`,

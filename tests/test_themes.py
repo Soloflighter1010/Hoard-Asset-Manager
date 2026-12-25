@@ -51,7 +51,7 @@ class EveryTheme(IsolatedTestCase):
 
     def test_complete(self):
         self.assertIn(themes.DEFAULT, themes.THEMES)
-        self.assertEqual(len(themes.THEMES), 15)
+        self.assertEqual(len(themes.THEMES), 17)
         for name, t in LOOKS.items():
             for mode in ("dark", "light"):
                 self.assertEqual(set(t[mode]), set(themes.KEYS), f"{name} {mode}")
@@ -102,26 +102,73 @@ class EveryTheme(IsolatedTestCase):
                             self.assertGreaterEqual(contrast(c[fg], ground), 4.5, f"{name} ({mode}): {fg} over the glow")
 
     def test_a_theme_with_shapes_of_its_own(self):
-        """Neon Circuit and Redline (themes.SHAPED) have shapes of their own as well as colours (looks.css's
-        [data-look]): the page is marked with one while it's the theme, from its first moment, and told so when it
-        changes; any other theme's page isn't marked."""
-        self.assertEqual(themes.SHAPED, {"neon", "redline"})
+        """Neon Circuit and Redline, Catacomb, and Paws and Bows (themes.SHAPED) have shapes of their own as well as
+        colours (looks.css's and finery.css's [data-shape]): the page is marked with one and its shapes while it's the
+        theme, from its first moment, and told so when it changes; any other theme's page isn't marked."""
+        self.assertEqual(themes.SHAPED, {"neon": "cut", "redline": "cut", "catacomb": "drips", "paws": "paws"})
+        self.assertLessEqual(set(themes.SHAPED.values()), set(themes.SHAPES))
         def html_tag(theme):
             page = server.page_source("library.html", {"display": {"theme": theme}}).decode("utf-8")
             return re.search(r"<html[^>]*>", page).group(0)
         self.assertIn('data-look="neon"', html_tag("neon"))
-        self.assertIn('data-look="redline"', html_tag("redline"))
+        self.assertIn('data-look="redline" data-shape="cut"', html_tag("redline"))
+        self.assertIn('data-look="catacomb" data-shape="drips"', html_tag("catacomb"))
+        self.assertIn('data-look="paws" data-shape="paws"', html_tag("paws"))
+        for theme, shape in (*themes.SHAPED.items(), ("hoard", "")):
+            self.assertEqual(server.display_settings({"display": {"theme": theme}})["shape"], shape, theme)
+            guide = server.guide_source({"theme": [theme]}).decode("utf-8")
+            self.assertEqual(f'data-shape="{shape}"' in guide.split(">", 2)[1], bool(shape), f"{theme}: the style guide too")
         for other in ("hoard", "synthwave", "contrast"):
-            self.assertNotIn("data-look", html_tag(other))
+            self.assertNotRegex(html_tag(other), "data-(look|shape)")
         self.assertTrue(server.display_settings({"display": {"theme": "neon"}})["shaped"])
         self.assertTrue(server.display_settings({"display": {"theme": "redline"}})["shaped"])
         self.assertFalse(server.display_settings({"display": {"theme": "synthwave"}})["shaped"])
         looks = (REPO / "hoard" / "web" / "looks.css").read_text("utf-8")
         shapes = looks.split("/* ---- Neon Circuit and Redline", 1)[1]
-        self.assertIn(":root[data-look] ", shapes, "the same shapes for every theme that has them")
+        self.assertIn(':root[data-shape="cut"] ', shapes, "the same shapes for every theme that has them")
         self.assertNotRegex(shapes, r"animation|transition", "nothing moves")
-        # (only a shaped theme's page is marked, so [data-look] alone is theirs)
-        self.assertNotRegex(looks.split("/* ---- Neon Circuit and Redline", 1)[0], r"data-look")
+        # (only a shaped theme's page is marked, so [data-shape] alone is theirs)
+        self.assertNotRegex(looks.split("/* ---- Neon Circuit and Redline", 1)[0], r"data-(look|shape)")
+
+    def test_the_art_stays_out_of_the_way(self):
+        """Catacomb's and Paws and Bows' art (finery.css, issue #674): only on their own pages; it takes no clicks; the
+        pattern behind the page is too faint to change how a word reads; nothing moves by itself but what stands for
+        something working; it goes in forced colours, for more contrast and on paper; and it's all drawn in the file
+        itself, with no address in it."""
+        css = re.sub(r"/\*.*?\*/", "", (REPO / "hoard" / "web" / "finery.css").read_text("utf-8"), flags=re.S)
+        self.assertNotRegex(css, r"url\((?!\"data:image/svg\+xml,)", "drawn here, never fetched")
+        self.assertNotRegex(css, r"%3C(script|image|foreignObject)", "shapes alone")
+        plain = re.sub(r'url\("[^"]*"\)', "url()", css)
+        for rule in re.findall(r"([^{}]+)\{([^{}]*)\}", plain):
+            where, what = rule[0].strip(), rule[1]
+            if "data-shape" not in where and not where.startswith((".hm", "@", "0%", "50%", "85%")):
+                self.fail(f"on every theme's page: {where}")
+            if 'content: ""' in what and "position: absolute" in what or "position: fixed" in what:
+                self.assertIn("pointer-events: none", what, where)
+        moves = [w.strip() for w, r in re.findall(r"([^{}]+)\{([^{}]*)\}", plain) if re.search(r"animation: (?!none)", r)]
+        self.assertEqual(len(moves), 2, moves)
+        self.assertTrue(any(".spin" in m for m in moves) and any(".bar:hover" in m for m in moves), moves)
+        self.assertIn("@media print, (prefers-contrast: more), (forced-colors: active)", plain)
+        faint = float(re.search(r"body:not\(\.no-glow\)::before \{[^}]*opacity: ([.\d]+)", plain).group(1))
+        self.assertLessEqual(faint, .06)
+        for name in ("catacomb", "paws"):
+            for mode in ("dark", "light"):
+                c = themes.THEMES[name][mode]
+                ground = "#" + "".join(f"{round(b * (1 - faint) + t * faint):02X}" for b, t in zip(_rgb(c["cave"]), _rgb(c["gold-text"])))
+                for fg in ("bone", "dust", "gold-text", "warn"):
+                    self.assertGreaterEqual(contrast(c[fg], ground), 4.5, f"{name} ({mode}): {fg} over the pattern")
+
+    def test_the_mascot_is_dressed_only_for_them(self):
+        """What the mascot wears in Catacomb and in Paws and Bows is hidden everywhere else (the website, the press kit
+        and the videos draw it from the same file), and none of it is a toy brand's or a game's."""
+        css = (REPO / "hoard" / "web" / "finery.css").read_text("utf-8")
+        js = (REPO / "hoard" / "web" / "mascot.js").read_text("utf-8")
+        worn = set(re.findall(r"hm-wear-(\w+)", js))
+        self.assertEqual(worn, {"bow", "ears", "fringe", "tears"})
+        hidden = (REPO / "hoard" / "web" / "mascot.css").read_text("utf-8")
+        self.assertRegex(hidden, r"\.hm-wear[^{]*\) \{ display: none; \}", "hidden by the mascot's own styles")
+        for piece in worn:
+            self.assertRegex(css, rf':root\[data-shape="(drips|paws)"\] \.hm[^,{{]*\.hm-wear-{piece}\b', piece)
 
     def test_stores_stay_stores(self):
         """Each store's colour shows on the page (3:1, as a line or a dot) and isn't taken for the accent."""
@@ -367,7 +414,7 @@ class YourOwnThemes(IsolatedTestCase):
             theme, unknown = themes.read(themes.file_text(themes.as_file(key)))
             self.assertEqual(unknown, [], key)
             self.assertEqual(theme["name"], themes.THEMES[key]["name"])
-            self.assertEqual(theme["shapes"], "cut" if key in themes.SHAPED else "rounded", key)
+            self.assertEqual(theme["shapes"], themes.SHAPED.get(key, "rounded"), key)
             for mode in ("dark", "light"):
                 self.assertEqual(theme[mode], themes.THEMES[key][mode], f"{key} {mode}")
             self.assertEqual(themes.problems(theme), [], f"{key}: Hoard's own keep their promises")

@@ -45,6 +45,7 @@ function mascotMarkup(pose = "idle", opts = {}) {
       `<path class="hm-rim" d="M-30-12H30"/>` +
       `<g class="hm-face">` +
         `<g class="hm-cheeks"><circle cx="-18" cy="11" r="3.6"/><circle cx="18" cy="11" r="3.6"/></g>` +
+        `<g class="hm-wear hm-wear-tears"><path d="M-12.800 6H-7.200C-7.300 10-7.800 11-8 15.500A1.300 1.300 0 0 1-10.500 15.500C-10.600 13-10.700 12.500-10.900 11.500C-11.200 13-11.300 17-11.400 19.500A1.100 1.100 0 0 1-13.500 19.500C-13.500 14-13-.5-12.800 6Z"/></g>` +
         `<g class="hm-eyes">` +
           `<g class="hm-eyes-open"><g transform="translate(-10 3)"><g class="hm-eye"><rect x="-2.6" y="-5" width="5.2" height="10" rx="2.6"/></g></g>` +
             `<g transform="translate(10 3)"><g class="hm-eye"><rect x="-2.6" y="-5" width="5.2" height="10" rx="2.6"/></g></g></g>` +
@@ -69,10 +70,17 @@ function mascotMarkup(pose = "idle", opts = {}) {
           `<g transform="translate(0 -7.5)"><circle class="hm-lamp-glow" r="8"/><rect x="-4.6" y="-3.4" width="9.2" height="6.8" rx="2.2"/>` +
           `<circle class="hm-lamp-lens" r="2.3"/></g></g>` +
       `</g>` +
+      // what a theme dresses it in (finery.css): Paws and Bows' ears and bow; Catacomb's long fringe and run eyeliner
+      `<g class="hm-wear hm-wear-bow" transform="translate(0 28.5)"><path d="M0 0C-5-8-14-8.500-13.500-.5S-5 7.500 0 0ZM0 0C5-8 14-8.500 13.500-.5S5 7.500 0 0Z"/><circle r="3.2"/></g>` +
       `<g transform="translate(-30 -12)"><g class="hm-lid">` +
+        `<g class="hm-wear hm-wear-ears"><path class="hm-ear" d="M3-8C2.500-20 4-28 7-32.500C8-34 9.500-34 10.800-33C16-28.500 20.500-22 23-15Z"/>` +
+          `<path class="hm-ear" d="M57-8C57.500-20 56-28 53-32.500C52-34 50.500-34 49.200-33C44-28.500 39.500-22 37-15Z"/>` +
+          `<path class="hm-ear-in" d="M7.500-16C7.400-21 8-25 9.300-27.500C12-24.500 14.500-21 16-17.500ZM52.500-16C52.600-21 52-25 50.700-27.500C48-24.500 45.500-21 44-17.500Z"/></g>` +
         `<path class="hm-fill" d="M0 0V-2.7A15.3 15.3 0 0 1 15.3-18H44.7A15.3 15.3 0 0 1 60-2.7V0Z"/>` +
         `<path class="hm-line" d="M0 0V-2.7A15.3 15.3 0 0 1 15.3-18H44.7A15.3 15.3 0 0 1 60-2.7V0"/>` +
         `<g transform="translate(44 -8)"><g class="hm-spark"><path transform="scale(2.2)" d="${spark}"/></g></g>` +
+        `<g class="hm-wear hm-wear-fringe"><path d="M-2 2C-4-13 6-21 24-20.500C46-22 62-15 62 1L61 17C60 23 56.500 27.500 51 29.500C52.500 25 52 21.500 50.500 19C49 23 46 26 41.500 27.500C42.500 24 42 21 40.500 18.500C38.500 21 36 22.500 32.500 23C35 17.500 34.500 12 31 7.500C22 3 10 4 3.500 12C1.500 14.500 .5 18 0 21.500C-2.200 15-2.500 9-2 2Z"/>` +
+          `<path class="hm-streak" d="M22-13.500C38-13 48-5 49.500 11"/></g>` +
         // the day's hat (data-hat, mascotHat): a Santa hat in December, a pumpkin in October ...
         `<g class="hm-hat hm-hat-santa"><path class="hm-santa-red" d="M9-21Q13-47 40-45Q43.5-43 42.5-40.5Q29-39 37-21Z"/>` +
           `<rect class="hm-santa-trim" x="6" y="-24.5" width="34" height="7.5" rx="3.7"/><circle class="hm-santa-trim" cx="43" cy="-41.5" r="4.2"/></g>` +

@@ -86,6 +86,30 @@ class Catalogs(IsolatedTestCase):
             has = catalog(lang)
             self.assertEqual([w for w in words if w["key"] not in has and w["key"] not in self.EXAMPLES], [], lang)
 
+    def test_background_work_is_named_in_every_language(self):
+        """What Hoard does in the background is named in Tasks and by the mascot: each name (AppServer.start_worker's and start_beside's,
+        and the scheduler's own that show) is translated. The pages' test only met one that ran as it looked, so
+        "Saving the pictures of sets and wishlists for offline use" was in English, and rarely seen."""
+        import ast
+        named = set()
+        for path in sorted((REPO / "hoard").rglob("*.py")):
+            for call in (n for n in ast.walk(ast.parse(path.read_text("utf-8"))) if isinstance(n, ast.Call) and n.args):
+                to = getattr(call.func, "attr", "")
+                shows = to == "call" and any(k.arg == "visible" and getattr(k.value, "value", None) is True for k in call.keywords)
+                if to not in ("start_worker", "start_beside") and not shows:
+                    continue
+                if isinstance(call.args[0], ast.Constant):
+                    named.add(call.args[0].value)
+                elif isinstance(call.args[0], ast.JoinedStr):   # (a name with something in it: its pattern)
+                    parts, n = [], 0
+                    for v in call.args[0].values:
+                        parts.append(v.value if isinstance(v, ast.Constant) else f"{{{n}}}")
+                        n += not isinstance(v, ast.Constant)
+                    named.add("".join(parts))
+        self.assertGreaterEqual(len(named), 9)
+        for lang in ("ja", "ko"):
+            self.assertEqual(sorted(n for n in named if n not in catalog(lang)), [], lang)
+
     EXAMPLES = {"zip", "https://booth.pm/...", "myshop.store"}   # (shown in a box to fill in, and a kind of file)
 
 
