@@ -783,6 +783,15 @@ def an_outfit_with_no_avatar_to_go_on():
     same([o.parent for o in made], [body.parent], "the one whose body is selected")
 
 
+def into_a_collection_thats_hidden():
+    bring("Whole Avatar", "MODEL", "Assets/Kitsu/Models/Jacket.fbx")
+    layer = bpy.context.view_layer.layer_collection.children["Whole Avatar"]
+    for hidden in ("exclude", "hide_viewport"):
+        setattr(layer, hidden, True)
+        made = bring("Whole Avatar", "PREFAB", "Assets/Kitsu/Kitsu.prefab")
+        assert next(o for o in made if o.type == "ARMATURE").visible_get(), hidden
+
+
 def a_prefab_thats_stopped_leaves_nothing():
     bpy.ops.mesh.primitive_cube_add()
     mine = bpy.context.active_object
@@ -850,7 +859,7 @@ for t in [the_library, choosing_a_product, a_unity_avatar_with_its_textures, sav
           pictures, from_edit_mode, what_wont_open, a_catalog_something_else_changed, the_credits, a_search_while_it_reloads,
           a_folder_chosen_from_an_open_file, a_newer_download, its_icons_and_words, a_name_keeps_its_room, big_pictures, every_press_makes_them_bigger, pictures_are_read_a_few_at_a_time,
           a_pictures_edge_is_mended, animated_pictures, an_avatar_as_unity_has_it, an_outfit_goes_on_the_avatar_thats_here, an_outfit_with_no_avatar_to_go_on,
-          a_prefab_thats_stopped_leaves_nothing, prefabs_with_something_missing, a_unity_material, switched_off_and_on]:
+          into_a_collection_thats_hidden, a_prefab_thats_stopped_leaves_nothing, prefabs_with_something_missing, a_unity_material, switched_off_and_on]:
     test(t)
 print(f"BLENDER {bpy.app.version_string}: {len(failed)} failed {failed}")
 sys.stdout.flush()

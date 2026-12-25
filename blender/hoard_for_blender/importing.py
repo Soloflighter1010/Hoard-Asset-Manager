@@ -137,11 +137,11 @@ def _new(before: dict) -> dict:
     return {kind: [t for t in getattr(bpy.data, kind) if t.as_pointer() not in before[kind]] for kind in MADE}
 
 
-def _layer(top, collection):
-    """A collection's place in the view layer, which is what's made active."""
+def _layers(top, collection) -> list:
+    """A collection's place in the view layer, which is what's made active, after each it's in."""
     if top.collection == collection:
-        return top
-    return next((found for child in top.children if (found := _layer(child, collection))), None)
+        return [top]
+    return next(([top, *found] for child in top.children if (found := _layers(child, collection))), [])
 
 
 def _own_collection(context, product):
@@ -215,10 +215,11 @@ class _Into:
 
     def __enter__(self):
         self.was = self.view.active_layer_collection
-        layer = _layer(self.view.layer_collection, self.collection)
-        if layer:
-            layer.exclude = False
-            self.view.active_layer_collection = layer
+        layers = _layers(self.view.layer_collection, self.collection)
+        for layer in layers[1:]:   # (nothing can be set up in one that's hidden: it's shown, with what's new in it)
+            layer.exclude = layer.hide_viewport = layer.collection.hide_viewport = False
+        if layers:
+            self.view.active_layer_collection = layers[-1]
 
     def __exit__(self, *exc):
         try:
