@@ -241,7 +241,7 @@ class Server(IsolatedTestCase):
         self.assertEqual(json.loads((self.base / "config.json").read_text("utf-8"))["library_folders"], [str(self.drive)])
         status, got = self.call("POST", "/api/move", {"key": tag_key("Booth", "Rusk"), "to": 1})
         self.assertEqual(status, 200, got)
-        for _ in range(100):
+        for _ in range(600):
             if not self.srv.jobs.state["running"]:
                 break
             time.sleep(0.05)

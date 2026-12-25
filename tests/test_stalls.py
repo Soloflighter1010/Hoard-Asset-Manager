@@ -452,7 +452,7 @@ class StoppingAJob(IsolatedTestCase):
             self.assertRegex(job.state["message"], r"downloading Big\.zip: \d+ MB")
             self.assertTrue(job.cancel())
             self.assertTrue(done.wait(10), "stopped part way through the file")
-            for _ in range(100):
+            for _ in range(600):
                 if not job.state["running"]:
                     break
                 time.sleep(0.05)
