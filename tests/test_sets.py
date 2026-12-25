@@ -795,6 +795,38 @@ class OpeningSplash(IsolatedTestCase):
             browser.close()
         self.assertEqual(self.errors, [])
 
+    def test_a_picture_that_is_in_has_no_letters_showing_through_it(self):
+        """A product that isn't yours yet is drawn a little faded (.slot.ext.wanted), so the letters under its picture
+        showed through it for good. They show while it loads, and go once it's in; one that never comes keeps its own."""
+        from playwright.sync_api import sync_playwright
+        products = {f"booth:{n}": {"store": "booth", "name": name, "creator": "Mochi", "url": f"https://booth.pm/ja/items/{n}",
+                                   "thumbnail": f"https://booth.pximg.net/c/x/{n}.jpg"} for n, name in ((501, "Jacket"), (502, "Boots"), (503, "Hat"))}
+        made = Tab.api(self, "/api/sets", {"action": "import", "code": sets.share_code({"name": "Jackets", "items": list(products),
+                                                                                       "products": products})[0]})["made"]
+        letters = "[...document.querySelectorAll('.slot.wanted .art > .ph.under')].map(e => getComputedStyle(e).opacity)"
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch()
+            page = self.page(browser)
+            page.goto(self.srv.entry_url().replace("/#", f"/#store=Sets&set={made}&"))
+            page.wait_for_function("() => document.querySelectorAll('.slot.wanted .art img.coming').length === 3")
+            self.assertEqual(page.evaluate(letters), ["1", "1", "1"], "while their pictures come")
+            src = page.locator(".slot.wanted", has_text="Hat").locator("img").evaluate("i => i.src")   # (it isn't there any more)
+            for _ in range(40):
+                if any(r.request.url == src for r in self.held):
+                    break
+                page.wait_for_timeout(100)
+            gone = [r for r in self.held if r.request.url == src]
+            self.assertTrue(gone)
+            for route in gone:
+                self.held.remove(route)
+                route.fulfill(status=404)
+            self.release(page)
+            page.wait_for_function("() => !document.querySelector('img.coming')")
+            page.wait_for_function(f"() => {letters.replace('.slot.wanted', '.slot.wanted:not(:has(.ph:not(.under)))')}.join() === '0,0'", timeout=3000)   # (gone as the pictures fade in)
+            self.assertEqual(page.locator(".slot.wanted .art > .ph:not(.under) b").all_inner_texts(), ["H"], "the one with no picture")
+            browser.close()
+        self.assertEqual(self.errors, [])
+
     # Every element of the sets area, by what it is and how it looks: where it is in the area, its size, how it's laid out
     LOOKS = """() => { const area = document.querySelector('#setView'), at = area.getBoundingClientRect();
         return [...area.querySelectorAll('*')].filter(e => !e.closest('svg') && e.tagName !== 'OPTION').map(e => {
@@ -1823,6 +1855,7 @@ class Tab(IsolatedTestCase):
             page.wait_for_function("() => !document.querySelector('img.coming')", timeout=5000)
             self.assertEqual(page.evaluate("getComputedStyle(document.querySelector('.sv-item .art'), '::after').content"), "none",
                              "no throbber once it's in")
+            page.wait_for_function("() => getComputedStyle(document.querySelector('.sv-item .ph.under')).opacity === '0'", timeout=3000)   # (nor its letters)
             browser.close()
 
     def test_making_a_set_on_the_website(self):
