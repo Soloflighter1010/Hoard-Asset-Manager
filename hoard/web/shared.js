@@ -5783,7 +5783,7 @@ function setHeadModel(s) {
 function freeModel(s) {
   const n = s.items.filter(i => freeToGet(s, i)).length;
   return n ? { label: tr("Get the free ones ({0})", n.toLocaleString()),
-               title: tr("Download their free files from Booth, which adds them to your Booth library") } : null;
+               title: tr("Add them to your Booth library, without downloading them") } : null;
 }
 // What's typed in a wishlist's tools, put back once they're drawn again: they're drawn without it, so that typing in
 // them never makes the page draw them again.
@@ -6079,7 +6079,7 @@ function setItemModel(s, i) {
       ? { key: i.key, on: !!i.adult, title: tr(i.adult ? "Marked 18+. Choose to say it isn't for adults" : "Mark as 18+"),
           label: tr(i.adult ? "{0} is marked 18+. Say it isn't for adults" : "Mark {0} as 18+", i.name) } : null,
     free: !freeToGet(s, i) ? null : i.download == null
-      ? { key: i.key, label: tr("Get it free"), title: tr("Download its free files from Booth, which adds it to your Booth library") }
+      ? { key: i.key, label: tr("Get it free"), title: tr("Add it to your Booth library, without downloading it") }
       : { key: i.key, label: tr("Add on Booth"), title: tr("You have its files, but your Booth library doesn't list it. Add it there, without downloading them again") },
     what: i.placeholder ? "" : i.download != null ? tr("Downloaded") : i.owned ? tr("In your library") : i.local ? tr("Not in Local now") : buy ? tr("Buy on {0}", store) : tr("No store link"),
     out: { key: i.key, title: tr(isWish(s) ? "Take it off this wishlist" : "Take it out of the set"),
@@ -6599,21 +6599,22 @@ async function setAct(e) {
 // Jinxxy, which Hoard no longer reaches (5.2.1): its wishlists read before stay, as they were.
 const WISH_STORES = ["booth", "gumroad", "payhip"];
 // Get the free ones: a wishlist's free Booth products (key: one of them, else every one, freeToGet), once you've said
-// so. Hoard downloads each one's free files from its page on Booth, which adds it to your Booth library; a file you
-// have already isn't downloaded again (api/sets.py, jobs.py's "free").
+// so. Hoard adds each one to your Booth library and lists it, and downloads nothing: not everyone has the room for
+// them all, so you download the ones you want from your library (api/sets.py, jobs.py's "free").
 async function getFree(s, key) {
   const items = s.items.filter(i => freeToGet(s, i) && (!key || i.key === key));
   if (!items.length) return;
-  const one = items.length === 1, add = one && items[0].download != null, shown = items.slice(0, 8).map(i => "   " + i.name).join("\n");
+  const one = items.length === 1, shown = items.slice(0, 8).map(i => "   " + i.name).join("\n");
   const more = items.length > 8 ? "\n   " + tr("and {0} more", (items.length - 8).toLocaleString()) : "";
-  if (!await ask((add ? tr("Add {0} to your Booth library?", items[0].name) : one ? tr("Get {0} free from Booth?", items[0].name) : tr("Get these {0} free products from Booth?", items.length.toLocaleString()))
+  if (!await ask((one ? tr("Add {0} to your Booth library?", items[0].name) : tr("Add these {0} free products to your Booth library?", items.length.toLocaleString()))
                  + (one ? "" : "\n\n" + shown + more) + "\n\n"
-                 + tr("Hoard downloads the free files from each one's page on Booth, which adds it to your Booth library. Downloading a product means you accept its creator's terms of use, on its page. Files you have already aren't downloaded again."),
-                 add ? "Add on Booth" : one ? "Get it free" : "Get them free")) return;
+                 + tr(one ? "Hoard adds it as Booth's own Free Download button does, then lists it in your library. Nothing is downloaded, so it takes no space: download it from your library when you want it. Getting a product means you accept its creator's terms of use, on its page."
+                    : "Hoard adds them as Booth's own Free Download button does, then lists them in your library. Nothing is downloaded, so they take no space: download the ones you want from your library. Getting a product means you accept its creator's terms of use, on its page."),
+                 one ? "Add it" : "Add them")) return;
   const r = await apiPost("/api/wishlists/free", { id: s.id, keys: items.map(i => i.key) });
   if (!r.ok) { toast(r.data.error || "Hoard is busy. Try again when it's done."); return; }
-  toast(r.data.started === "queued" ? "Hoard will get them once it finishes what it's doing now. See Tasks."
-        : "Getting them from Booth. Tasks shows how it's going.");
+  toast(r.data.started === "queued" ? "Hoard will add them once it finishes what it's doing now. See Tasks."
+        : "Adding them to your Booth library. Tasks shows how it's going.");
 }
 // Read your wishlists from the stores (asking which, unless only names them); with list, a quick refresh of that one
 // wishlist on only's store (issue #331): the start of it, the rest kept.

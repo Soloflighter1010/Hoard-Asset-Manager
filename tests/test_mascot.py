@@ -331,6 +331,37 @@ class InTheBar(IsolatedTestCase):
         self.assertEqual(page.evaluate(said, 1300)[0], "idle", "no new milestone")
         self.assertEqual(page.evaluate(said, 2500), ["success", "2,500 products in your hoard!"])
 
+    def test_hoard_in_your_hoard(self):
+        """Hoard's own page on Booth or Gumroad, in your library: the mascot peeks over its picture, hops once, and in its
+        details each box has a smaller one in it."""
+        page = self.open()
+        self.assertEqual(page.evaluate("""() => ["https://booth.pm/en/items/8963398", "https://booth.pm/ja/items/8963398", "https://booth.pm/items/8963398?x=1",
+            "https://soloflighter.booth.pm/items/8963398", "https://soloflighter.gumroad.com/l/hoardvrc", "https://gumroad.com/l/knkwuq",
+            "https://booth.pm/en/items/89633981", "https://booth.pm/en/items/1", "https://evil.example/l/hoardvrc",
+            "https://someone.gumroad.com/l/hoardvrc", null].map(u => itsHoard(u))"""), [True] * 6 + [False] * 5)
+        self.assertEqual(page.locator(".itself-peek").count(), 0, "not on anything else")
+        hop = """() => { DATA.items[0].page = "https://soloflighter.gumroad.com/l/hoardvrc"; MASCOT.itself = false; MASCOT.flashUntil = 0; mascotItself();
+                        return [mascotNow().pose, mascotNow().said]; }"""
+        self.assertEqual(page.evaluate(hop), ["success", "Hoard is in your hoard!"])
+        self.assertEqual(page.evaluate(hop)[0], "idle", "once")
+        page.evaluate("render()")
+        tile = page.locator("#grid .slot:has(.itself-peek)")
+        self.assertEqual(tile.count(), 1)
+        tile.click()
+        box = page.locator("#detail .itself")
+        box.wait_for()
+        words = box.locator("p")
+        self.assertEqual(words.inner_text(), "Oh! That's me. I'm in my own hoard.")
+        for n in range(2, 6):
+            box.get_by_role("button").click()
+            self.assertEqual(box.locator(".itself-one").count(), n)
+        self.assertIn("very small", words.inner_text())
+        wide = page.evaluate("""() => { const d = document.querySelector('#detail'), last = [...document.querySelectorAll('.itself-one')].pop();
+            return [last.getBoundingClientRect().right <= d.getBoundingClientRect().right, last.querySelector('.hm').dataset.face]; }""")
+        self.assertEqual(wide, [True, "stars"])
+        box.get_by_role("button", name="Everyone back in").click()
+        self.assertEqual(box.locator(".itself-one").count(), 1)
+
     def test_a_few_run_about_and_none_with_reduce_motion(self):
         page = self.open()
         got = page.evaluate("""() => { const host = document.createElement('div'); host.style.cssText = 'position:fixed;inset:0';

@@ -73,6 +73,11 @@ function retryPicture(a, src, type, img, n) {
     again.addEventListener("error", () => retryPicture(a, src, type, ph, n + 1), { once: true });
   }, PIC_RETRIES[n]);
 }
+// Whether this is Hoard itself, from one of its own pages: Booth's item 8963398, or Gumroad's hoardvrc (knkwuq is
+// Gumroad's own name for it). A little surprise for whoever keeps it in their hoard: ui/InOwnHoard.svelte.
+const HOARDS_OWN = /^https:\/\/(?:(?:www\.)?booth\.pm\/(?:[a-z]{2}(?:-[a-z]+)?\/)?items\/8963398|soloflighter\.booth\.pm\/items\/8963398|(?:(?:www|soloflighter)\.)?gumroad\.com\/l\/(?:hoardvrc|knkwuq))\/?(?:[?#]|$)/;
+// (links: a product's, on its store)
+const itsHoard = (...links) => links.some(u => typeof u === "string" && HOARDS_OWN.test(u));
 // One tile for both views (ui/ProductTile.svelte, HoardUI.tiles). The view model owns the differences in badges, file
 // sizes and available actions; this makes the tile's values from it, with its picture (productPicture's node, kept).
 function productTile(a, model) {
@@ -93,6 +98,7 @@ function productTile(a, model) {
     badges: model.badges.filter(Boolean),
     name: a.name, nameCls: model.key === "key" ? "nm-t" : "nm", size: model.size || "", creator: a.creator,
     store: model.store, storeName: model.storeName, status: model.status, statusKind: model.statusKind || "", added: model.added,
+    itself: itsHoard(a.page, a.url),
     tags: (model.tags || []).slice(0, 12),   // (in an open set, with Show product tags: issue #469)
   });
 }
@@ -123,7 +129,7 @@ function renderProductDetail(a, model, sections, focus = true) {
     // Copy store link: its public page, as Hoard checked it, never the link Open on the store opens (a Gumroad purchase's
     // is its download page, which opens its files for whoever has it); none when there's no public page to copy
     copyUrl: model.copyUrl || "", name: a.name, creator: a.creator, creatorUrl: model.creatorUrl || "", extra: model.extra || "",
-    picture: null, facts: model.facts,
+    picture: null, facts: model.facts, itself: itsHoard(a.page, a.url, model.storeUrl, model.copyUrl),
     // For adults (issues #311, #338): its 18+ mark and who says so; and your own word for it, which wins, and is how a
     // product of your own in Local gets the mark.
     adult: a.adult ? tr(ADULT_SAYS[a.adult_from] || ADULT_SAYS.tags) : "", blurred: !!a.adult && blursAdult(), key: a.tag_key || "",

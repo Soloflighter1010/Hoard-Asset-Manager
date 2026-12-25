@@ -590,8 +590,7 @@ def free_to_get(row: dict, adult_shown: bool, listed: bool = False) -> bool:
     """Whether a wishlist's product is one Get the free ones takes (row: _sets_view's): on Booth, costing nothing (or
     from nothing: a free variation beside paid ones, whose free files alone are on its page), not in your library, not
     a placeholder or a bookmark, not one you removed or hid, and for adults only while those are shown (Features). One
-    downloaded already is taken only when Hoard knows your Booth library hasn't got it (listed: booth_listed), to be
-    added there, its files not downloaded again. shared.js's freeToGet says the same, for the page's buttons."""
+    downloaded already is taken only when Hoard knows your Booth library hasn't got it (listed: booth_listed). shared.js's freeToGet says the same, for the page's buttons."""
     price = row.get("price") if isinstance(row.get("price"), dict) else None
     amount = price.get("amount") if price else None
     return (row.get("store") == "booth" and not row.get("owned") and (listed or row.get("download") is None)
@@ -602,9 +601,8 @@ def free_to_get(row: dict, adult_shown: bool, listed: bool = False) -> bool:
 
 def post_api_wishlists_free(self, path, body, query):
     """POST /api/wishlists/free {id, keys}: Get the free ones. A wishlist's free products on Booth (free_to_get; keys:
-    some of them, else every one), each one's free files downloaded from its own page in Hoard's browser for Booth,
-    which is what puts a free item in your Booth library; then Booth is read again (jobs.py's "free"). Only Booth's own
-    item pages, at most FREE_MOST at once. {"ok", "started": "started"/"queued", "count"} or {"error"}."""
+    some of them, else every one), each one added to your Booth library, in Hoard's browser for Booth, and nothing
+    downloaded; then Booth is read again, so they're listed (jobs.py's "free"). Only Booth's own item pages, at most FREE_MOST at once. {"ok", "started": "started"/"queued", "count"} or {"error"}."""
     import re
     from .. import wishlists
     from ..config import feature_on
