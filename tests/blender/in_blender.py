@@ -363,6 +363,64 @@ def a_name_keeps_its_room():
     same(drawn(300, None), ["A Long Product Name"])
 
 
+def big_pictures():
+    """Your products as pictures: as many across as fit near the size asked for, a page at a time, and one chosen by its name."""
+    from types import SimpleNamespace as Some
+
+    def fits(wide, tall, size, count=100, first=0, scale=1.0):
+        across, big, each, start = panel._page(Some(region=Some(width=wide, height=tall), preferences=Some(system=Some(ui_scale=scale))), size, count, first)
+        return across, round(big, 1), each, start
+    same(fits(280, 900, 6), (2, 5.8, 4, 0))
+    same(fits(560, 1800, 6, scale=2.0), (2, 5.8, 4, 0), "the same on a screen with everything twice as big")
+    same(fits(280, 1400, 6)[:3], (2, 5.8, 10), "more rows, where there's room for them and the rest")
+    same(fits(280, 900, 16)[:3], (1, 11.6, 2), "as wide as the sidebar, and no wider")
+    same(fits(280, 900, 3)[0], 4)
+    same(fits(1, 1, 3)[:3], (1, 4, 2), "a sidebar being closed")
+    same([fits(280, 900, 6, 17, n)[3] for n in (0, 3, 4, 16, 17, 99)], [0, 0, 4, 16, 16, 16], "the page with that product on it")
+    same(fits(280, 900, 6, 0, 3)[3], 0, "nothing to show")
+    ask, shown = choose("Rusk Avatar"), session.state.shown
+    other = next(i for i, p in enumerate(shown) if p.name != "Rusk Avatar")
+    same(bpy.ops.hoard.choose_product(at=other), {"FINISHED"})
+    same((session.product().name, ask.row), (shown[other].name, other))
+    same(bpy.ops.hoard.choose_product(at=len(shown)), {"CANCELLED"}, "one that isn't there")
+    same(bpy.ops.hoard.turn_to(to=2), {"FINISHED"})
+    same(session.state.first, 2)
+    ask.search = "rusk"
+    same(session.state.first, 0, "a search starts at its beginning")
+    ask.search = ""
+    held = session.preferences()
+    same((held.view, held.size), ("PICTURES", 6))
+
+
+def pictures_are_read_a_few_at_a_time():
+    """Blender 4.2 left most of them blank: each is read when it's first drawn. One that's broken is as one that isn't there."""
+    from types import SimpleNamespace as Some
+    folder = Path(tempfile.mkdtemp())
+    (folder / "broken.png").write_bytes(b"not a picture")
+    logo = Path(session.__file__).with_name("logo.png")
+    paths, state = {"good": logo, "later": logo, "broken": folder / "broken.png", "none": None}, session.state
+    lib, state.lib, state.spent = state.lib, Some(picture=lambda p: paths[p.key]), 0.0
+    def read(key):
+        """Ask for its picture. (A Blender with no window has no icons to give: what's been read is looked at instead.)"""
+        session.picture(Some(key=key))
+        return "p:" + key in state.pictures and key not in state.no_picture
+    try:
+        same(read("good"), True)
+        assert min(state.pictures["p:good"].image_size) > 0, "read, as big as it's drawn"
+        state.spent = 0.0
+        same((read("broken"), read("none")), (False, False))
+        same({"broken", "none"} <= state.no_picture, True)
+        state.spent = 1.0
+        same((read("later"), "later" in state.no_picture), (False, False), "the panel has waited long enough for now")
+        same(read("good"), True, "those it has are still drawn")
+        session._more()
+        same(read("later"), True, "and the next few are read")
+    finally:
+        state.lib = lib
+    bpy.ops.hoard.reload()
+    same(("broken" in state.no_picture, "none" in state.no_picture), (True, False), "one may have a picture now")
+
+
 def switched_off_and_on():
     addon_utils.disable(NAME)
     assert not hasattr(bpy.types.WindowManager, "hoard"), "nothing is left behind"
@@ -373,7 +431,7 @@ def switched_off_and_on():
 for t in [the_library, choosing_a_product, a_unity_avatar_with_its_textures, saved_and_opened_again, twice_goes_in_the_same_collection,
           without_textures, a_zip_with_its_textures_beside_it, a_package_in_a_zip, every_kind_of_model, a_blend_file, a_blend_file_asks,
           pictures, from_edit_mode, what_wont_open, a_catalog_something_else_changed, the_credits, a_search_while_it_reloads,
-          a_folder_chosen_from_an_open_file, a_newer_download, its_icons_and_words, a_name_keeps_its_room,
+          a_folder_chosen_from_an_open_file, a_newer_download, its_icons_and_words, a_name_keeps_its_room, big_pictures, pictures_are_read_a_few_at_a_time,
           switched_off_and_on]:
     test(t)
 print(f"BLENDER {bpy.app.version_string}: {len(failed)} failed {failed}")

@@ -2,6 +2,8 @@
 
 ## 0.2.0
 
+- **Your products as big pictures**, as in Hoard itself, a page at a time. **Picture size** makes them bigger or smaller, a
+  wider sidebar has room for more, and Blender remembers how you like them. The list is still there, one click away.
 - **Open in Hoard** shows the chosen product in the Hoard app (6.0 or newer), at its details.
 - **A product's name keeps its room** in the list. A long creator's name used to squeeze it down to a few letters.
 

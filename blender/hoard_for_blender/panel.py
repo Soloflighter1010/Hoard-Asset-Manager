@@ -12,6 +12,8 @@ from . import contents, credits, importing, library, session
 from .words import say
 
 NO_ROOM = 6                      # rows a list shows until you drag it taller
+NO_PICTURE, TO_COME = (bpy.types.UILayout.bl_rna.functions["label"].parameters["icon"].enum_items[i].value for i in ("PACKAGE", "BLANK1"))
+REST = 26                        # how tall the tab is without the pictures, in buttons: the search, the product chosen, its files, Import
 _sets: list = []                 # (Blender doesn't keep a menu's names for itself: they have to be held here)
 
 
@@ -82,11 +84,20 @@ def _folder(self, context) -> None:
         session.load()
 
 
+def _shown_anew(self, context) -> None:
+    """The way products are shown was changed: in every window."""
+    session.redraw()
+
+
 class HoardPreferences(bpy.types.AddonPreferences):
-    """Where your library is, when it isn't where Hoard says."""
+    """Where your library is, when it isn't where Hoard says; and how its products are shown, for every file you open."""
     bl_idname = __package__
     folder: StringProperty(name="Hoard's downloads folder", subtype="DIR_PATH", update=_folder,
                            description="Leave it empty to use the folder chosen in Hoard's Settings")
+    view: EnumProperty(name="Show products as", default="PICTURES", update=_shown_anew, items=[
+        ("PICTURES", "Pictures", "Big pictures, a page at a time", "IMGDISPLAY", 0),
+        ("LIST", "List", "A line for each product", "LONGDISPLAY", 1)])
+    size: IntProperty(name="Picture size", description="How big the products' pictures are", default=6, min=3, max=16, update=_shown_anew)
 
     def draw(self, context):
         """Where the library is."""
@@ -140,6 +151,54 @@ def _words(text: str) -> list[str]:
 def _roomy(context) -> bool:
     """Is the sidebar wide enough for something beside a name?"""
     return context.region.width > 260 * (context.preferences.system.ui_scale or 1.0)
+
+
+def _across(context) -> float:
+    """How wide the sidebar's inside is, in Blender's own units: a button is one tall."""
+    return max(context.region.width / (20 * (context.preferences.system.ui_scale or 1.0)) - 2.4, 4)
+
+
+def _page(context, size: int, count: int, first: int) -> tuple[int, float, int, int]:
+    """How the pictures fit: how many across, how big each is (they fill the width, near the size asked for), how many a
+    page has, and where the page with this product on it starts. A page has two rows at least, and more where the sidebar is
+    tall enough for them and for the rest of the tab (REST), so Import is in sight once you've chosen a product."""
+    wide = _across(context)
+    across = max(round(wide / size), 1)
+    big = wide / across
+    tall = context.region.height / (20 * (context.preferences.system.ui_scale or 1.0))
+    each = across * min(max(int((tall - REST) / (big + 1.6)), 2), 8)
+    return across, big, each, min(max(first, 0), max(count - 1, 0)) // each * each
+
+
+def _pictures(layout, context) -> bool:
+    """A page of your products as pictures, each with its name under it to choose it by. Are there more pages?"""
+    s = session.state
+    count = len(s.shown)
+    across, big, each, start = _page(context, session.preferences().size, count, s.first)
+    grid = layout.grid_flow(row_major=True, columns=across, even_columns=True, even_rows=True, align=False)
+    for at in range(start, min(start + each, count)):
+        p, tile = s.shown[at], grid.column(align=True)
+        icon = session.picture(p) or (NO_PICTURE if p.key in s.no_picture else TO_COME)
+        tile.box().template_icon(icon_value=icon, scale=max(big - 1, 2))
+        tile.operator("hoard.choose_product", text=p.name, translate=False, depress=p.key == s.product_key).at = at
+    for _ in range(max(across - count, 0)):   # (a row that isn't full leaves its room empty: its pictures stay the size they are)
+        grid.column().label(text="")
+    if count <= each:
+        return False
+    row = layout.row(align=True)
+    _turn(row, "TRIA_LEFT", max(start - each, 0), start > 0)
+    said = row.row()
+    said.alignment = "CENTER"
+    said.label(text=say("{} to {} of {}").format(f"{start + 1:,}", f"{min(start + each, count):,}", f"{count:,}"), translate=False)
+    _turn(row, "TRIA_RIGHT", start + each, start + each < count)
+    return True
+
+
+def _turn(row, icon: str, to: int, there: bool) -> None:
+    """The button to the page before or the next, when there is one."""
+    sub = row.row(align=True)
+    sub.enabled = there
+    sub.operator("hoard.turn_to", text="", icon=icon).to = to
 
 
 def _named(row, context, text: str, aside: str | None, **icon):
@@ -262,12 +321,19 @@ class HOARD_PT_library(_Tab, bpy.types.Panel):
         row.prop(ask, "store", text="")
         if lib.sets:
             row.prop(ask, "in_set", text="")
-        layout.template_list("HOARD_UL_products", "", ask, "rows", ask, "row", rows=NO_ROOM)
+        shown = session.preferences()
+        row = layout.row(align=True)
+        row.prop(shown, "view", expand=True, icon_only=True)
+        row.prop(shown, "size", slider=True)
+        pages = shown.view == "PICTURES" and _pictures(layout, context)
+        if shown.view == "LIST":
+            layout.template_list("HOARD_UL_products", "", ask, "rows", ask, "row", rows=NO_ROOM)
         row = layout.row()
         row.prop(ask, "only_blender")
-        sub = row.row()
-        sub.alignment = "RIGHT"
-        sub.label(text=f"{len(s.shown):,}", translate=False)
+        if not pages:   # (which say how many there are)
+            sub = row.row()
+            sub.alignment = "RIGHT"
+            sub.label(text=f"{len(s.shown):,}", translate=False)
         if not s.shown:
             _wrapped(layout, context, say("Nothing matches."), "INFO")
 
@@ -287,8 +353,8 @@ class HOARD_PT_product(_Tab, bpy.types.Panel):
         s, ask, layout = session.state, context.window_manager.hoard, self.layout
         p = session.product()
         icon = session.picture(p)
-        if icon:
-            layout.template_icon(icon_value=icon, scale=7.0)
+        if icon and session.preferences().view == "LIST":   # (it's big enough already, among the pictures)
+            layout.template_icon(icon_value=icon, scale=min(_across(context), max(session.preferences().size * 1.6, 7)))
         _wrapped(layout, context, p.name, limit=3)
         sub = layout.column()
         sub.active = False
@@ -402,6 +468,41 @@ class HOARD_OT_reload(bpy.types.Operator):
         return {"FINISHED"}
 
 
+class HOARD_OT_choose_product(bpy.types.Operator):
+    """Choose a product, from its picture."""
+    bl_idname = "hoard.choose_product"
+    bl_label = "Choose"
+    bl_options = {"INTERNAL"}
+    at: IntProperty(default=-1, options={"HIDDEN", "SKIP_SAVE"})
+
+    @classmethod
+    def description(cls, context, properties):
+        """Its whole name, which a small picture has no room for, and its creator."""
+        shown = session.state.shown
+        return f"{shown[properties.at].name}\n{shown[properties.at].creator}" if 0 <= properties.at < len(shown) else ""
+
+    def execute(self, context):
+        """As a click on its line in the list does."""
+        if not 0 <= self.at < len(session.state.shown):
+            return {"CANCELLED"}
+        context.window_manager.hoard.row = self.at
+        return {"FINISHED"}
+
+
+class HOARD_OT_turn_to(bpy.types.Operator):
+    """Another page of pictures."""
+    bl_idname = "hoard.turn_to"
+    bl_label = "Turn the Page"
+    bl_description = "Show more of your products"
+    bl_options = {"INTERNAL"}
+    to: IntProperty(min=0, options={"HIDDEN", "SKIP_SAVE"})
+
+    def execute(self, context):
+        """The page with this product on it."""
+        session.state.first = self.to
+        return {"FINISHED"}
+
+
 class HOARD_OT_choose_folder(bpy.types.Operator):
     """Say where the library is."""
     bl_idname = "hoard.choose_folder"
@@ -509,6 +610,7 @@ class HOARD_OT_copy_credits(bpy.types.Operator):
         return {"FINISHED"}
 
 
-classes = (HoardRow, HoardAsk, HoardPreferences, HOARD_UL_products, HOARD_UL_files, HOARD_OT_reload, HOARD_OT_choose_folder,
-           HOARD_OT_open_page, HOARD_OT_open_in_hoard, HOARD_OT_open_folder, HOARD_OT_select_product, HOARD_OT_copy_credits,
+classes = (HoardRow, HoardAsk, HoardPreferences, HOARD_UL_products, HOARD_UL_files, HOARD_OT_reload,
+           HOARD_OT_choose_product, HOARD_OT_turn_to, HOARD_OT_choose_folder, HOARD_OT_open_page, HOARD_OT_open_in_hoard,
+           HOARD_OT_open_folder, HOARD_OT_select_product, HOARD_OT_copy_credits,
            HOARD_PT_library, HOARD_PT_product, HOARD_PT_used)
