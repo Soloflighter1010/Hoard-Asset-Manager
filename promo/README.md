@@ -38,6 +38,10 @@ python promo/posters.py
 python promo/mascot_gifs.py build/mascot --size=480 --theme=dark
 ```
 
+The website's picture of Hoard for Blender is taken in Blender itself (Linux, with Xvfb and ImageMagick), by
+`python scripts/blender_screenshot.py PRODUCTS_FOLDER`: the mascot, built as a model from Hoard's own drawing
+(`promo/blender/mascot.py`), is brought in by the add-on's own Import.
+
 ## The videos
 
 | Film | Length | Shapes |

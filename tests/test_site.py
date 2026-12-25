@@ -1048,6 +1048,33 @@ class InABrowser(IsolatedTestCase):
             page.wait_for_function("() => document.getElementById('watch').hidden")
             browser.close()
 
+    def test_hoard_for_blender_is_on_the_front_page(self):
+        """Hoard for Blender had words and a button there, and no picture: it has one now, and a way to it from the top
+        and the bar, which stays on one line. Its address and VCC's each have a button that copies it."""
+        from playwright.sync_api import sync_playwright
+        with sync_playwright() as p:
+            browser = p.chromium.launch()
+            page = browser.new_page(viewport={"width": 1280, "height": 860})
+            page.route("https://**", lambda route: route.abort())
+            page.add_init_script("""window.copied = [];
+                Object.defineProperty(navigator, "clipboard", { value: { writeText: async t => { window.copied.push(t); } } });""")
+            page.goto((SITE / "index.html").as_uri())
+            page.wait_for_function("() => document.documentElement.classList.contains('js')")
+            self.assertEqual(page.locator('.bar a[href="./#blender"], .hero a[href="#blender"]').count(), 2)
+            self.assertLess(page.locator(".bar").bounding_box()["height"], 80, "the bar on one line")
+            picture = page.locator("#blender figure img")
+            picture.scroll_into_view_if_needed()
+            page.wait_for_function("() => document.querySelector('#blender figure img').naturalWidth > 0")
+            self.assertGreater(len(picture.get_attribute("alt")), 60)
+            for field, where in (("listingUrl", "VCC"), ("blenderUrl", "Blender")):
+                page.click(f'button[data-copies="{field}"]')
+                page.wait_for_function("n => window.copied.at(-1) === document.getElementById(n).value", arg=field)
+                self.assertIn(f"Paste it in {where} ", page.inner_text("body"))
+            self.assertEqual(page.evaluate("window.copied"), ["https://hoard.furryup.link/index.json", "https://hoard.furryup.link/blender/index.json"])
+            page.set_viewport_size({"width": 340, "height": 800})
+            self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"), 340, "nothing off a phone's side")
+            browser.close()
+
     def test_a_screenshot_opens_bigger(self):
         """A screenshot clicked (or chosen with the keyboard) opens full size over the page, with its caption and the
         others a key away; Escape closes it, and the keyboard goes back to where it was."""
@@ -1058,7 +1085,7 @@ class InABrowser(IsolatedTestCase):
             page.route("https://**", lambda route: route.abort())
             page.goto((SITE / "index.html").as_uri())
             page.wait_for_function("() => document.documentElement.classList.contains('js')")
-            shots = page.locator(".hero .shot img, .gallery figure img")
+            shots = page.locator(".hero .shot img, .gallery figure img, .unity figure img")
             total = shots.count()
             shots.nth(1).click()
             page.wait_for_selector("dialog.lightbox[open]")

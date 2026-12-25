@@ -25,7 +25,7 @@ MARK = ('<svg viewBox="0 0 64 64" aria-hidden="true" width="22" height="22"><g c
 DISCORD = "https://discord.gg/psNsAGj75Q"   # Hoard's Discord server (issue #204)
 COMPARE = "docs/Hoard-and-Other-Tools.html"   # Hoard with the Creator Companion, ALCOM and KonoAsset (issue #293)
 TABS = [("./", "Home"), ("demo/", "Try it"), ("how-it-works.html", "How it works"), (COMPARE, "Compare"), ("trust.html", "Trust"), ("./#unity", "Unity"),
-        ("docs/", "Docs"), ("changelog.html", "What's new"), ("testers.html", "Thanks to testers")]
+        ("./#blender", "Blender"), ("docs/", "Docs"), ("changelog.html", "What's new"), ("testers.html", "Thanks to testers")]
 FOOT_LINKS = [("docs/", "Docs"), ("how-it-works.html", "How it works"), (COMPARE, "Hoard compared with other tools"), ("changelog.html", "What's new"),
               ("testers.html", "Thanks to testers"), ("credits.html", "Picture credits"), (f"{GITHUB}/issues", "Report a problem"),
               (f"{GITHUB}/blob/main/PRIVACY.md", "Privacy"), (f"{GITHUB}/blob/main/TERMS.md", "Terms"),

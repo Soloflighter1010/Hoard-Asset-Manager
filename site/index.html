@@ -44,6 +44,7 @@
       <a href="docs/Hoard-and-Other-Tools.html">Compare</a>
       <a href="trust.html">Trust</a>
       <a href="./#unity">Unity</a>
+      <a href="./#blender">Blender</a>
       <a href="docs/">Docs</a>
       <a href="changelog.html">What's new</a>
       <a href="testers.html">Thanks to testers</a>
@@ -67,6 +68,7 @@
         <a class="button primary" id="getIt" href="#download">Download Hoard</a>
         <a class="button" href="demo/">Try it in your browser</a>
         <a class="button" href="#unity">Get Hoard for Unity</a>
+        <a class="button" href="#blender">Get Hoard for Blender</a>
       </div>
       <p class="small" id="getItNote">For Windows, macOS and Linux.</p>
 
@@ -304,7 +306,7 @@
         <label class="small" for="listingUrl">Or add this listing in VCC › Settings › Packages › Add Repository:</label>
         <div class="copyrow">
           <input id="listingUrl" readonly value="https://hoard.furryup.link/index.json">
-          <button class="button" id="copyListing" type="button">Copy</button>
+          <button class="button" type="button" data-copies="listingUrl" data-then="Copied. Paste it in VCC › Settings › Packages › Add Repository.">Copy</button>
         </div>
         <a class="small" href="vcc/">See the listing's packages</a>
       </div>
@@ -323,10 +325,20 @@
       </div>
       <div class="vcc">
         <a class="button primary" href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases?q=blender-v&amp;expanded=true">Get Hoard for Blender</a>
-        <p class="small">Drag the .zip into Blender's window. To get its updates in Blender (4.2 or newer), add this in
-          Preferences › Get Extensions › Repositories: <code translate="no">https://hoard.furryup.link/blender/index.json</code></p>
+        <p class="small">Drag the .zip into Blender's window.</p>
+        <label class="small" for="blenderUrl">Or, for its updates in Blender (4.2 or newer), add this in Preferences › Get
+          Extensions › Repositories:</label>
+        <div class="copyrow">
+          <input id="blenderUrl" readonly value="https://hoard.furryup.link/blender/index.json">
+          <button class="button" type="button" data-copies="blenderUrl" data-then="Copied. Paste it in Blender › Preferences › Get Extensions › Repositories › Add Remote Repository.">Copy</button>
+        </div>
         <a class="small" href="docs/Hoard-for-Blender.html">How to use it</a>
       </div>
+      <figure class="inside">
+        <div class="art wide"><img src="img/blender-dark.webp" srcset="img/blender-dark-800.webp 800w, img/blender-dark-1200.webp 1200w, img/blender-dark.webp 1600w" sizes="(max-width: 760px) calc(100vw - 34px), (max-width: 1160px) calc(100vw - 50px), 1110px" width="1600" height="950" loading="lazy" alt="Blender, with the Hoard tab open in the 3D View's sidebar: products from the library with their pictures, the chosen one's model, and an Import button. The model it brought in, Hoard's mascot, waves beside it."></div>
+        <figcaption><strong>Hoard's mascot, straight from its Unity package,</strong> with its picture on. Choose a product, then
+          the model in it, and <strong>Import</strong>.</figcaption>
+      </figure>
     </section>
 
     <section id="download" class="download" aria-labelledby="downloadTitle">

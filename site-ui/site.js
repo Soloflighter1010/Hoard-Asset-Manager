@@ -59,13 +59,15 @@ if (document.querySelector("a[data-file]")) fetch(new URL("latest.json", HERE))
   })
   .catch(() => { /* the buttons open the releases page instead */ });
 
-const copy = document.getElementById("copyListing"), field = document.getElementById("listingUrl");
-if (copy && field) {
+// An address to add in another program (VCC, Blender): its button copies it, and says where to paste it.
+for (const copy of document.querySelectorAll("button[data-copies]")) {
+  const field = document.getElementById(copy.dataset.copies);
+  if (!field) continue;
   copy.addEventListener("click", async () => {
     try { await navigator.clipboard.writeText(field.value); }
     catch (e) { field.select(); document.execCommand && document.execCommand("copy"); }
     copy.textContent = "Copied";
-    toast("Copied. Paste it in VCC › Settings › Packages › Add Repository.");
+    toast(copy.dataset.then);
     setTimeout(() => { copy.textContent = "Copy"; }, 1800);
   });
   field.addEventListener("focus", () => field.select());
@@ -157,7 +159,7 @@ document.addEventListener("keydown", e => {
 });
 
 // The screenshots open bigger, in the lightbox.
-const shots = [...document.querySelectorAll(".hero .shot img, .gallery figure img")];
+const shots = [...document.querySelectorAll(".hero .shot img, .gallery figure img, .unity figure img")];
 if (shots.length && typeof HTMLDialogElement === "function") mount(Lightbox, { target: document.body, props: { shots } });
 
 // the logo, poked five times on the front page
