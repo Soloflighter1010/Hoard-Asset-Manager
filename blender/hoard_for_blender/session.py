@@ -26,6 +26,7 @@ class Session:
     def __init__(self):
         self.lib: library.Library | None = None
         self.shown: list = []                     # the products the list shows, in order
+        self.first = 0                            # the page of pictures shown is the one with this one of them on it
         self.files: list = []                     # and the files, of the kind chosen, in the product chosen
         self.twins: set = set()                   # names more than one of those files has
         self.product_key: str | None = None       # the product chosen
@@ -38,6 +39,7 @@ class Session:
         self.done: list = []                      # what the threads have finished, for the timer: (what, turn, result)
         self.pictures = None
         self.no_picture: set = set()
+        self.spent = 0.0                          # seconds spent reading pictures, since the panel last waited for more
         self.quiet = False                        # rows and choices are being set here, not by you
         self.importing = False                    # an import is under way (importing.Slow)
         self.ended = False
@@ -73,8 +75,9 @@ def end() -> None:
     state.turn += 1
     if opened in bpy.app.handlers.load_post:
         bpy.app.handlers.load_post.remove(opened)
-    if bpy.app.timers.is_registered(_timer):
-        bpy.app.timers.unregister(_timer)
+    for timer in (_timer, _more):
+        if bpy.app.timers.is_registered(timer):
+            bpy.app.timers.unregister(timer)
     if state.pictures is not None:
         bpy.utils.previews.remove(state.pictures)
         state.pictures = None
@@ -156,7 +159,7 @@ def take() -> None:
                 state.lib.problem = "Hoard's catalog couldn't be read. Choose Sync in Hoard to write it again."
             else:
                 state.lib, state.updates = got
-            state.no_picture.clear()
+            state.no_picture = {key for key in state.no_picture if state.pictures and "p:" + key in state.pictures}   # (still unreadable)
             state.used_cache = (0.0, None, [])
             fill()
             if product():   # (still in the library: what's in it is looked at again)
@@ -241,6 +244,7 @@ def fill() -> None:
             state.busy = None
         state.product_key = state.contents = state.failed = None
         fill_files()
+    state.first = max(at, 0)
     quietly(ask, row=at)   # (nothing new has been chosen)
 
 
@@ -259,8 +263,17 @@ def fill_files(choose: bool = False) -> None:
     quietly(ask, file=0 if state.files else -1)
 
 
+def _more():
+    """Draw again, with the next few pictures."""
+    state.spent = 0.0
+    if not state.ended:
+        redraw()
+
+
 def picture(p) -> int:
-    """The icon of a product's picture, read when it's first drawn; 0 when it has none."""
+    """The icon of a product's picture, read when it's first drawn; 0 when it has none (state.no_picture), or it's still to
+    come. Blender would read them by and by, but Blender 4.2 leaves most of them blank: so each is read here, and only a
+    few at a time, so the panel never waits long for them."""
     if state.pictures is None or p.key in state.no_picture:
         return 0
     held = state.pictures.get("p:" + p.key)
@@ -269,8 +282,16 @@ def picture(p) -> int:
         if path is None:
             state.no_picture.add(p.key)
             return 0
+        if state.spent > 0.05:
+            if not bpy.app.timers.is_registered(_more):
+                bpy.app.timers.register(_more, first_interval=0.01)
+            return 0
+        began = time.monotonic()
         held = state.pictures.load("p:" + p.key, str(path), "IMAGE")
-    return held.icon_id
+        if not all(held.image_size) or not all(held.icon_size):   # (asking its size is what reads it, big and small)
+            state.no_picture.add(p.key)
+        state.spent += time.monotonic() - began
+    return 0 if p.key in state.no_picture else held.icon_id
 
 
 def logo() -> int:

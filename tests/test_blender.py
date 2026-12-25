@@ -363,6 +363,14 @@ class TheAddOn(Built):
             if "from bpy.props import" in text:
                 self.assertNotIn("\nfrom __future__ import annotations", text, f.name)
 
+    def test_each_button_does_its_own_thing(self):
+        """Two operators with one name: Blender quietly keeps the last, and the first one's buttons do the wrong thing."""
+        code = "".join(f.read_text("utf-8") for f in SOURCE.glob("*.py"))
+        names = re.findall(r'bl_idname = "(hoard\.\w+)"', code)
+        self.assertEqual(sorted(names), sorted(set(names)))
+        used = set(re.findall(r'operator\("(hoard\.\w+)"', code)) | {f"hoard.{n}" for n in re.findall(r"bpy\.ops\.hoard\.(\w+)", code)}
+        self.assertEqual(used - set(names), set())
+
     def test_every_part_says_what_its_for(self):
         from tests.test_comments import undocumented
         for f in [*SOURCE.glob("*.py"), *(REPO / "tests" / "blender").glob("sample_library.py")]:
@@ -383,7 +391,7 @@ class TheAddOn(Built):
                         out |= {k.value.value for k in n.keywords if k.arg in drawn and isinstance(k.value, ast.Constant)}
                     if fn == "EnumProperty":
                         for t in (x for k in n.keywords if k.arg == "items" for x in ast.walk(k.value) if isinstance(x, ast.Tuple)):
-                            out |= {c.value for c in t.elts[1:] if isinstance(c, ast.Constant)}
+                            out |= {c.value for c in t.elts[1:3] if isinstance(c, ast.Constant)}   # (its name and what it is; an icon may follow)
                 elif isinstance(n, ast.Assign) and isinstance(n.value, ast.Constant):
                     if {getattr(t, "id", getattr(t, "attr", "")) for t in n.targets} & {"bl_label", "bl_description", "problem"}:
                         out.add(n.value.value)
