@@ -1,0 +1,18 @@
+# Changelog
+
+## 0.1.0
+
+The first version, for Blender 4.0 and newer.
+
+- **Your Hoard library in Blender's sidebar** (press **N** in the 3D View, then **Hoard**): search everything Hoard has
+  downloaded, by name, creator, store, tag or set, with pictures.
+- **See what's in a download**, inside its `.zip` or `.unitypackage` too, without unpacking it: models, `.blend` files and
+  images.
+- **Import just the one you want**, into a collection named after its product: `.fbx`, `.obj`, `.glb`, `.gltf`, `.vrm`,
+  `.stl`, `.ply`, `.usd` and `.abc`; collections from a `.blend` file, copied or linked; and images, or a material that
+  shows one.
+- **Models come in with their textures.** One from a Unity package gets the images, colour and normal map its Unity
+  materials use, where Blender alone would bring it in grey.
+- **Credits:** a list of the products your file uses and who made them, to copy where you share it.
+- **It only reads your library**, checks Hoard's seal on it, contacts nobody, and never runs a script that's in a file.
+- In English, Japanese and Korean.

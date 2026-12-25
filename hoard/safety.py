@@ -18,7 +18,6 @@ import sys
 import tempfile
 import threading
 import time
-import unicodedata
 import weakref
 import zlib
 import urllib.error
@@ -28,6 +27,9 @@ from pathlib import Path
 from urllib.parse import parse_qs, urljoin, urlparse
 
 from .paths import data_dir
+# (the plain rules, in a file of their own that Hoard for Blender carries too; the rest of Hoard asks for them here)
+from .rules import (_EXTRA_SITES, _canonical, _key_id, STORE_LINK_SITES, UnsafePath, WIN_RESERVED, clean_text, name_size, safe_name,  # noqa: F401
+                    seal_is, seal_mac, set_extra_sites, store_link, store_sites, valid_rel)
 
 
 LOOPBACK = {"127.0.0.1", "::1", "localhost"}
@@ -45,18 +47,6 @@ MAX_DATA_FILE = 64 * 1024 * 1024  # no data file these tools write is anywhere n
 
 class DataFileError(ValueError):
     """A data file that's too large, isn't valid JSON, or is nested absurdly deep."""
-
-
-def clean_text(value, limit: int = 300) -> str:
-    """Text from a store or a data file, made safe to show and to store.
-
-    Control characters and invisible formatting characters (such as right-to-left overrides and
-    zero-width spaces, which can make a name look like something else) are removed, runs of
-    whitespace become single spaces, and the result is at most `limit` characters.
-    """
-    s = unicodedata.normalize("NFC", value if isinstance(value, str) else "" if value is None else str(value))
-    s = "".join(" " if unicodedata.category(c) == "Cc" else "" if unicodedata.category(c)[0] == "C" else c for c in s)
-    return re.sub(r"\s+", " ", s).strip()[:limit].strip()
 
 
 MAX_CHOSEN_PICTURE = 512 * 1024   # bytes: a picture you choose for a set or a Local item (the page makes it smaller)
@@ -148,44 +138,6 @@ def write_file_safely(path: Path, data, root: Path | None = None) -> None:
             os.unlink(tmp)
 
 
-# Every link to a store must lead to that store's own website (or a subdomain of it, such as a Booth
-# shop's <shop>.booth.pm), over HTTPS. Hoard never downloads from a stored link; they're only for you to
-# open, so this is what stops an edited record turning "Open on Booth" into a lookalike sign-in page.
-STORE_LINK_SITES = {"booth": ("booth.pm",), "gumroad": ("gumroad.com",), "jinxxy": ("jinxxy.com",), "payhip": ("payhip.com",),
-                    "itch": ("itch.io",)}
-
-
-# Sites you've added for a store (Payhip shops on their own domains), on top of the store's own website.
-_EXTRA_SITES: dict[str, tuple] = {}
-
-
-def set_extra_sites(store: str, hosts) -> None:
-    """Also count these hosts as the store's own website (the Payhip shops listed in your settings)."""
-    _EXTRA_SITES[store] = tuple(sorted({h.lower() for h in hosts}))
-
-
-def store_sites() -> dict:
-    """Every store's own sites, including any you've added, for the pages' link check."""
-    return {s: list(sites) + list(_EXTRA_SITES.get(s, ())) for s, sites in STORE_LINK_SITES.items()}
-
-
-def store_link(store, url) -> str | None:
-    """url if it's an https address on the given store's own website (or a site you added for it), otherwise None."""
-    if not isinstance(url, str) or not isinstance(store, str):
-        return None
-    url = url.strip()
-    try:
-        u = urlparse(url)
-        port = u.port
-    except ValueError:
-        return None
-    host = (u.hostname or "").rstrip(".")
-    if u.scheme != "https" or u.username or u.password or port not in (None, 443) or not host.isascii():
-        return None
-    sites = STORE_LINK_SITES.get(store.lower(), ()) + _EXTRA_SITES.get(store.lower(), ())
-    return url if any(host == s or host.endswith("." + s) for s in sites) else None
-
-
 # Seals. The tools seal each data file they write (manifests, the catalog files, Hoard's library list)
 # with an HMAC-SHA256 keyed by a random key kept private to your user account. Reading a file back, a
 # broken or missing seal means something else edited it, so its links aren't trusted until they're
@@ -268,23 +220,11 @@ def _make_key(path: Path) -> None:
         pass
 
 
-def _canonical(obj) -> bytes:
-    """The exact bytes a seal covers: JSON with sorted keys, no spaces, UTF-8."""
-    return json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
-
-
-def _key_id(key: bytes) -> str:
-    """A short id for a sealing key (the start of its SHA-256), so a record says which key sealed it without giving it
-    away."""
-    return hashlib.sha256(key).hexdigest()[:16]
-
-
 def seal(obj: dict) -> dict:
     """obj plus an "integrity" field sealing everything else in it."""
     body = {k: v for k, v in obj.items() if k != "integrity"}
     key = integrity_key()
-    return {**body, "integrity": {"alg": "HMAC-SHA256", "key_id": _key_id(key),
-                                  "mac": hmac.new(key, _canonical(body), hashlib.sha256).hexdigest()}}
+    return {**body, "integrity": {"alg": "HMAC-SHA256", "key_id": _key_id(key), "mac": seal_mac(body, key)}}
 
 
 def _path_id(path: Path) -> str:
@@ -326,12 +266,7 @@ def check_seal(obj, path: Path | None = None) -> str:
     """
     if not isinstance(obj, dict) or not isinstance(obj.get("integrity"), dict):
         return "changed" if path is not None and _path_id(path) in _sealed_file_ids() else "unsealed"
-    info, key = obj["integrity"], integrity_key()
-    if info.get("key_id") != _key_id(key):
-        return "foreign"
-    body = {k: v for k, v in obj.items() if k != "integrity"}
-    expected = hmac.new(key, _canonical(body), hashlib.sha256).hexdigest()
-    return "sealed" if hmac.compare_digest(expected, str(info.get("mac"))) else "changed"
+    return seal_is(obj, integrity_key())
 
 
 # ----------------------------------------------------------------------------- web safety
@@ -828,77 +763,6 @@ def check_access(handler, key: str | None, in_address: bool = False) -> bool:
     if not given and in_address:
         given = (parse_qs(urlparse(handler.path).query).get("k") or [""])[0]
     return bool(key and given) and hmac.compare_digest(given.encode("utf-8", "surrogateescape"), key.encode("utf-8"))
-
-
-WIN_RESERVED = {"CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$",
-                *(f"COM{i}" for i in (*range(1, 10), "\u00b9", "\u00b2", "\u00b3")),
-                *(f"LPT{i}" for i in (*range(1, 10), "\u00b9", "\u00b2", "\u00b3"))}   # (¹ ² ³ are reserved too)
-
-# Most file systems take a name of at most 255 bytes (ext4, APFS: in UTF-8) or 255 characters (NTFS: in UTF-16).
-# A name is kept 10 shorter, so the ".part-info" a download keeps beside it while it's under way fits too.
-NAME_ROOM = 245
-NAME_IN_UTF16 = os.name == "nt"
-
-
-def name_size(s: str) -> int:
-    """How long a name is as this system's file systems count it: UTF-16 code units on Windows, UTF-8 bytes
-    elsewhere (where a Japanese or Korean character takes 3)."""
-    return len(s.encode("utf-16-le")) // 2 if NAME_IN_UTF16 else len(s.encode("utf-8"))
-
-
-def _reserved(s: str) -> bool:
-    """Is s a name Windows keeps for a device (CON, NUL.txt, "CON .txt": Windows ignores the space)?"""
-    return s.split(".")[0].rstrip(" ").upper() in WIN_RESERVED
-
-
-def _shorten(s: str, maxlen: int) -> str:
-    """s cut to at most maxlen characters and NAME_ROOM in name_size, keeping a short extension."""
-    def cut(text: str, chars: int, room: int) -> str:
-        """text's first chars characters, without as many more from its end as it takes to fit room in name_size."""
-        text = text[:chars]
-        while text and name_size(text) > room:
-            text = text[:-1]
-        return text.rstrip(" .")
-    if len(s) <= maxlen and name_size(s) <= NAME_ROOM:
-        return s   # (every name that fits stays as it was: a name already downloaded is found again by it)
-    stem, dot, ext = s.rpartition(".")
-    if dot and stem and 0 < len(ext) <= 16:
-        return cut(stem, maxlen - len(ext) - 1, NAME_ROOM - name_size(ext) - 1) + "." + ext
-    return cut(s, maxlen, NAME_ROOM)
-
-
-def safe_name(value, maxlen: int = 80) -> str:
-    """Make a string safe as a single Windows/Linux path component: no more than maxlen characters, and short
-    enough for the file system however many bytes its characters take."""
-    s = unicodedata.normalize("NFC", str(value or ""))
-    # Invisible formatting characters go entirely: a right-to-left override could make "photo\u202egpj.exe"
-    # show as "photoexe.jpg". Control characters and characters Windows forbids become "_".
-    s = "".join(c for c in s if unicodedata.category(c) == "Cc" or unicodedata.category(c)[0] != "C")
-    s = re.sub(r'[<>:"/\\|?*\x00-\x1f\x7f-\x9f]', "_", s)
-    s = re.sub(r"\s+", " ", s).strip().strip(".").strip()
-    if not s:
-        s = "_"
-    if _reserved(s):
-        s = "_" + s
-    s = _shorten(s, maxlen)
-    if _reserved(s):   # shortening can leave one ("CON something.txt" cut to "CON.txt")
-        s = _shorten("_" + s, maxlen)
-    return s
-
-
-class UnsafePath(ValueError):
-    """A path from a data file that isn't a plain relative path inside its folder."""
-
-
-def valid_rel(rel) -> bool:
-    """True for a relative path written with /, made only of plain names: no "..", drives, streams or hidden characters."""
-    if not isinstance(rel, str) or not rel or len(rel) > 1000 or rel.startswith("/"):
-        return False
-    for part in rel.split("/"):
-        if (part in ("", ".", "..") or part != part.strip() or re.search(r'[<>:"\\|?*\x00-\x1f\x7f-\x9f]', part)
-                or any(unicodedata.category(c)[0] == "C" for c in part)):
-            return False
-    return True
 
 
 def _straight(inside: Path, parts) -> Path | None:

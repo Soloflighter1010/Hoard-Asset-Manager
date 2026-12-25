@@ -2,7 +2,14 @@
 
 ## 6.0.0-beta.9
 
-This beta says why Hoard's notifications aren't showing on Windows, and Get the free ones no longer fills your disk.
+This beta says why Hoard's notifications aren't showing on Windows, Get the free ones no longer fills your disk, and Hoard
+comes to Blender.
+
+### New
+
+- **Hoard for Blender** (#673): your library in Blender 4.0 and newer, as Hoard for Unity has it in Unity. Find a product,
+  see the models in it (inside its `.zip` or `.unitypackage` too) and import just the one you want, with the textures
+  its Unity materials use. It's an add-on with releases of its own: [how to get it](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/Hoard-for-Blender).
 
 ### Better
 

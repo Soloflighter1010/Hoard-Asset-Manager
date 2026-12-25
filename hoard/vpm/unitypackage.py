@@ -26,7 +26,7 @@ import zipfile
 import zlib
 from pathlib import Path
 
-from ..packages import GUID, MAX_ENTRIES, MAX_PATHNAME, MAX_UNPACKED, NotAPackage, _field, _octal, _read_exactly, _skip
+from ..packagereader import GUID, MAX_ENTRIES, MAX_PATHNAME, MAX_UNPACKED, NotAPackage, _field, _octal, _read_exactly, _skip
 
 MAX_META = 1 << 20           # one asset's .meta: a few KB in real packages
 MAX_METAS = 256 << 20        # every .meta in one package, held in memory until the package has been read

@@ -1,0 +1,491 @@
+"""The Hoard tab in the 3D View's sidebar: your library, the product you chose, and what this file uses."""
+# (no "from __future__ import annotations" here: Blender reads the properties from the annotations themselves)
+import os
+import unicodedata
+
+import bpy
+from bpy.props import BoolProperty, CollectionProperty, EnumProperty, IntProperty, StringProperty
+
+from . import contents, credits, importing, library, session
+from .words import say
+
+NO_ROOM = 6                      # rows a list shows until you drag it taller
+_sets: list = []                 # (Blender doesn't keep a menu's names for itself: they have to be held here)
+
+
+# ----------------------------------------------------------------------------- what's asked for
+
+def _filter(self, context) -> None:
+    """A search word, a store, a set or the tick changed."""
+    if not session.state.quiet:
+        session.fill()
+
+
+def _product(self, context) -> None:
+    """A product was chosen."""
+    s = session.state
+    if not s.quiet and s.lib and 0 <= self.row < len(s.shown) and s.shown[self.row].key != s.product_key:
+        session.look(s.shown[self.row])
+
+
+def _kind(self, context) -> None:
+    """Models, .blend files or pictures."""
+    if not session.state.quiet:
+        session.fill_files()
+
+
+def _set_names(self, context) -> list:
+    """The sets you've made in Hoard."""
+    global _sets
+    lib = session.state.lib
+    _sets = [("ALL", say("All sets"), "")] + [("s:" + name, name, "") for name, _items in (lib.sets if lib else [])]
+    return _sets
+
+
+class HoardRow(bpy.types.PropertyGroup):
+    """A place in a list. It holds nothing: what's shown there is in session.py, so it's never saved in your file."""
+
+
+class HoardAsk(bpy.types.PropertyGroup):
+    """What the panel is showing."""
+    search: StringProperty(name="Search", description="Words in a product's name, creator, store or tags",
+                           options={"TEXTEDIT_UPDATE", "SKIP_SAVE"}, update=_filter)
+    store: EnumProperty(name="Which store", description="Show one store's products", options={"SKIP_SAVE"}, update=_filter,
+                        items=[("ALL", "All stores", "")] + [(s, library.label(s), "") for s in library.STORES])
+    in_set: EnumProperty(name="Your sets", description="Show the products in one of the sets you've made in Hoard",
+                         options={"SKIP_SAVE"}, items=_set_names, update=_filter)
+    only_blender: BoolProperty(name="Only what Blender may open", default=True, options={"SKIP_SAVE"}, update=_filter,
+                               description="Hide products with no model, .blend file or archive in them")
+    rows: CollectionProperty(type=HoardRow, options={"SKIP_SAVE"})
+    row: IntProperty(default=-1, options={"SKIP_SAVE"}, update=_product)
+    kind: EnumProperty(name="Files", options={"SKIP_SAVE"}, update=_kind, items=[
+        (contents.MODEL, "Models", "Models Blender can import"), (contents.BLEND, "Blend files", "Blender's own files"),
+        (contents.IMAGE, "Images", "Textures and other pictures")])
+    files: CollectionProperty(type=HoardRow, options={"SKIP_SAVE"})
+    file: IntProperty(default=-1, options={"SKIP_SAVE"})
+    textures: BoolProperty(name="With its textures", default=True,
+                           description="Give a model the textures in its download: the ones it names, and for a Unity package, "
+                                       "the ones its Unity materials use")
+    style: EnumProperty(name="Style", description="How the credits list is written", options={"SKIP_SAVE"}, items=[
+        ("LIST", "List", "Name, creator, store and link"), ("MARKDOWN", "Markdown", "Names linked to their store pages"),
+        ("CREATOR", "By creator", "One line for each creator")])
+
+
+def _folder(self, context) -> None:
+    """The library's folder was chosen. Its whole path is kept: Blender's folder button can give one that starts from the
+    file that's open (//), which would be another folder in the next file."""
+    if self.folder.startswith("//"):
+        self.folder = os.path.normpath(bpy.path.abspath(self.folder))   # (which comes back here)
+    else:
+        session.load()
+
+
+class HoardPreferences(bpy.types.AddonPreferences):
+    """Where your library is, when it isn't where Hoard says."""
+    bl_idname = __package__
+    folder: StringProperty(name="Hoard's downloads folder", subtype="DIR_PATH", update=_folder,
+                           description="Leave it empty to use the folder chosen in Hoard's Settings")
+
+    def draw(self, context):
+        """Where the library is."""
+        col = self.layout.column()
+        col.prop(self, "folder")
+        _wrapped(col, context, say("Leave it empty to use the folder chosen in Hoard's Settings."), width=90)
+
+
+# ----------------------------------------------------------------------------- drawing
+
+def _wrapped(layout, context, text: str, icon: str = "NONE", width: int | None = None, limit: int = 12) -> None:
+    """Text over as many lines as it needs: Blender's labels don't wrap. A Japanese or Korean character is as wide as
+    two others, and a line can end after one."""
+    if width is None:
+        scale = context.preferences.system.ui_scale or 1.0
+        width = max(int((context.region.width / scale - 50) / 6.4), 12)
+    col, lines = layout.column(align=True), []
+    col.scale_y = 0.85
+    for part in text.split("\n"):
+        line, room = "", width
+        for word in _words(part):
+            size = _wide(word)
+            if size > room and line:
+                lines.append(line)
+                line, room = "", width
+                word = word.lstrip()
+                size = _wide(word)
+            line, room = line + word, room - size
+        lines.append(line)
+    for n, line in enumerate(lines[:limit]):
+        col.label(text=line if n < limit - 1 or len(lines) <= limit else line + "...", translate=False,
+                  icon=icon if n == 0 else ("BLANK1" if icon != "NONE" else "NONE"))
+
+
+def _wide(text: str) -> int:
+    """How wide text is, counting a Japanese or Korean character as two."""
+    return sum(2 if unicodedata.east_asian_width(c) in "WF" else 1 for c in text)
+
+
+def _words(text: str) -> list[str]:
+    """Text in the pieces a line can end between."""
+    out = [""]
+    for c in text:
+        if c == " " or unicodedata.east_asian_width(c) in "WF" and c not in "。、，．)」』!?":
+            out.append(c)
+        else:
+            out[-1] += c
+    return [w for w in out if w]
+
+
+def _roomy(context) -> bool:
+    """Is the sidebar wide enough for something beside a name?"""
+    return context.region.width > 260 * (context.preferences.system.ui_scale or 1.0)
+
+
+def _aside(row, text: str) -> None:
+    """Something said quietly, at the end of a row."""
+    sub = row.row()
+    sub.alignment, sub.active = "RIGHT", False
+    sub.label(text=text, translate=False)
+
+
+def _size(n) -> str:
+    """A file's size, in words."""
+    if n is None:
+        return ""
+    for unit in ("B", "KB", "MB"):
+        if n < 1024:
+            return f"{n:.0f}\u00a0{unit}" if unit != "MB" else f"{n:.1f}\u00a0{unit}"
+        n /= 1024
+    return f"{n:.1f}\u00a0GB"
+
+
+class HOARD_UL_products(bpy.types.UIList):
+    """Your products: a picture, the name and its creator."""
+
+    def draw_item(self, context, layout, data, item, icon, active, active_name, index=0, flt_flag=0):
+        """One product."""
+        shown = session.state.shown
+        if index >= len(shown):
+            return
+        p = shown[index]
+        picture = session.picture(p)
+        row = layout.row(align=True)
+        row.label(text=p.name, translate=False, **({"icon_value": picture} if picture else {"icon": "PACKAGE"}))
+        if _roomy(context):
+            _aside(row, p.creator)
+
+    def filter_items(self, context, data, name):
+        """Hoard's own search does this, above the list."""
+        return [], []
+
+    def draw_filter(self, context, layout):
+        """Where Blender keeps a list's own search, say where Hoard's is."""
+        layout.label(text="Search above the list")
+
+
+class HOARD_UL_files(bpy.types.UIList):
+    """The chosen product's files: what each is, and a button to bring it in."""
+    ICONS = {contents.MODEL: "MESH_DATA", contents.BLEND: "FILE_BLEND", contents.IMAGE: "IMAGE_DATA"}
+
+    def draw_item(self, context, layout, data, item, icon, active, active_name, index=0, flt_flag=0):
+        """One file."""
+        files = session.state.files
+        if index >= len(files):
+            return
+        f = files[index]
+        row = layout.row(align=True)
+        row.label(text=f.name, translate=False, icon=self.ICONS[f.kind])
+        if f.name in session.state.twins and _roomy(context):   # (which is which)
+            _aside(row, f.source)
+        _import_button(row, f, index, text="", icon="IMPORT", emboss=False)
+
+    def filter_items(self, context, data, name):
+        """Nothing is left out."""
+        return [], []
+
+    def draw_filter(self, context, layout):
+        """Nothing to choose here."""
+        layout.label(text="Search above the list")
+
+
+def _import_button(layout, item, at: int, **how):
+    """The button that brings a file in."""
+    name = {contents.MODEL: "hoard.import_model", contents.BLEND: "hoard.import_blend", contents.IMAGE: "hoard.import_picture"}[item.kind]
+    layout.operator(name, **how).at = at
+
+
+class _Tab:
+    """Where the panels are."""
+    bl_space_type = "VIEW_3D"
+    bl_region_type = "UI"
+    bl_category = "Hoard"
+
+
+class HOARD_PT_library(_Tab, bpy.types.Panel):
+    """Your library: search it, and choose a product."""
+    bl_label = "Hoard"
+
+    def draw_header(self, context):
+        """Hoard's logo."""
+        icon = session.logo()
+        if icon:
+            self.layout.label(text="", icon_value=icon)
+
+    def draw(self, context):
+        """Search, and the products found."""
+        s, ask, layout = session.state, context.window_manager.hoard, self.layout
+        if s.lib is None and s.busy is None:
+            session.load()
+        if s.lib is None:
+            layout.label(text="Reading your library...")
+            return
+        lib = s.lib
+        if lib.problem:
+            _wrapped(layout, context, say(lib.problem), "INFO")
+            _wrapped(layout, context, str(lib.root or ""), "FILE_FOLDER")
+            row = layout.row(align=True)
+            row.operator("hoard.choose_folder")
+            row.operator("hoard.reload", text="", icon="FILE_REFRESH")
+            return
+        if not lib.trusted:
+            _wrapped(layout.box(), context, say("Something other than Hoard changed your catalog, so nothing is imported from it. "
+                                                "Choose Sync in Hoard, then Reload."), "ERROR")
+        row = layout.row(align=True)
+        row.prop(ask, "search", text="", icon="VIEWZOOM")
+        row.operator("hoard.reload", text="", icon="FILE_REFRESH")
+        row = layout.row(align=True)
+        row.prop(ask, "store", text="")
+        if lib.sets:
+            row.prop(ask, "in_set", text="")
+        layout.template_list("HOARD_UL_products", "", ask, "rows", ask, "row", rows=NO_ROOM)
+        row = layout.row()
+        row.prop(ask, "only_blender")
+        sub = row.row()
+        sub.alignment = "RIGHT"
+        sub.label(text=f"{len(s.shown):,}", translate=False)
+        if not s.shown:
+            _wrapped(layout, context, say("Nothing matches."), "INFO")
+
+
+class HOARD_PT_product(_Tab, bpy.types.Panel):
+    """The product chosen, and what's in it."""
+    bl_label = "Chosen Product"
+    bl_parent_id = "HOARD_PT_library"
+
+    @classmethod
+    def poll(cls, context):
+        """Only when there's a product to show."""
+        return session.product() is not None
+
+    def draw(self, context):
+        """The product chosen, and its files."""
+        s, ask, layout = session.state, context.window_manager.hoard, self.layout
+        p = session.product()
+        icon = session.picture(p)
+        if icon:
+            layout.template_icon(icon_value=icon, scale=7.0)
+        _wrapped(layout, context, p.name, limit=3)
+        sub = layout.column()
+        sub.active = False
+        _wrapped(sub, context, f"{p.creator} · {library.label(p.store)}", limit=2)
+        for note in filter(None, (p.note, p.your_note)):
+            _wrapped(layout.box(), context, note, "TEXT", limit=6)
+        row = layout.row(align=True)
+        if p.url or p.page:
+            row.operator("hoard.open_page", icon="URL")
+        row.operator("hoard.open_folder", icon="FILE_FOLDER")
+        if s.busy and s.busy != session.LOADING:
+            layout.progress(factor=s.part, text=say("Looking inside... {}%").format(int(s.part * 100)))
+            return
+        held = s.contents
+        if s.failed or held is None:
+            if s.failed:
+                _wrapped(layout, context, say(s.failed), "ERROR")
+            return
+        if held.items:
+            row = layout.row(align=True)
+            for kind, name in ((contents.MODEL, "Models"), (contents.BLEND, "Blend files"), (contents.IMAGE, "Images")):
+                n = len(held.of(kind))
+                sub = row.row(align=True)
+                sub.enabled = bool(n)
+                sub.prop_enum(ask, "kind", kind, text=f"{say(name)} {n}")
+            layout.template_list("HOARD_UL_files", "", ask, "files", ask, "file", rows=min(max(len(s.files), 3), NO_ROOM))
+            if 0 <= ask.file < len(s.files):
+                self.file(context, layout, ask, s.files[ask.file])
+        else:
+            _wrapped(layout, context, say("There's nothing in it that Blender can open."), "INFO")
+        if held.unread:
+            box = layout.box()
+            for name, why in held.unread[:3]:
+                _wrapped(box, context, name, "ERROR", limit=2)
+                _wrapped(box, context, say(why), limit=3)
+            if len(held.unread) > 3:
+                box.label(text=say("and {} more").format(len(held.unread) - 3), translate=False)
+
+    @staticmethod
+    def file(context, layout, ask, item):
+        """The file chosen: where it is, and the button for it."""
+        sub = layout.column()
+        sub.active = False
+        where = " › ".join((item.source, *item.inside)) if item.inside else item.source
+        _wrapped(sub, context, f"{where} ({_size(item.size)})", limit=3)
+        col = layout.column(align=True)
+        col.scale_y = 1.4
+        if item.kind == contents.IMAGE:
+            row = col.row(align=True)
+            row.operator("hoard.import_picture", text="Add image", icon="IMAGE_DATA").at = ask.file
+            op = row.operator("hoard.import_picture", text="As a material", icon="MATERIAL")
+            op.at, op.material = ask.file, True
+            return
+        if item.kind == contents.BLEND:
+            _import_button(col, item, ask.file, text="Choose what to import...", icon="IMPORT")
+            return
+        if not importing.importers(item.name):
+            _wrapped(layout, context, say("This Blender can't open {} files.").format(os.path.splitext(item.name)[1].lower()), "INFO")
+            return
+        _import_button(col, item, ask.file, text="Import", icon="IMPORT")
+        layout.prop(ask, "textures")
+        if item.name.lower().endswith(".vrm") and not importing.operator("import_scene.vrm"):
+            _wrapped(layout, context, say("With the VRM add-on, Blender also brings in its expressions, springs and materials."), "INFO")
+
+
+class HOARD_PT_used(_Tab, bpy.types.Panel):
+    """What this file uses, and its credits list."""
+    bl_label = "In This File"
+    bl_parent_id = "HOARD_PT_library"
+    bl_options = {"DEFAULT_CLOSED"}
+
+    def draw(self, context):
+        """The products this file uses, and its credits list."""
+        layout, used = self.layout, importing.used_here()
+        if not used:
+            _wrapped(layout, context, say("What you import with Hoard is listed here, to credit its creators."), "INFO")
+            return
+        for u in used[:30]:
+            col = layout.column(align=True)
+            row = col.row(align=True)
+            row.label(text=u["name"], translate=False)
+            if u["objects"]:
+                row.operator("hoard.select_product", text="", icon="RESTRICT_SELECT_OFF").folder = u["folder"]
+            sub = col.column(align=True)
+            sub.active, sub.scale_y = False, 0.8
+            sub.label(text=u["creator"], translate=False)
+            if u["newer"]:
+                _wrapped(col, context, say("Hoard has downloaded a newer version since you imported it."), "FILE_REFRESH")
+            elif u["waiting"]:
+                _wrapped(col, context, say("There's an update for it to download in Hoard."), "IMPORT")
+        if len(used) > 30:
+            layout.label(text=say("and {} more").format(len(used) - 30), translate=False)
+        row = layout.row(align=True)
+        row.prop(context.window_manager.hoard, "style", text="")
+        row.operator("hoard.copy_credits", icon="COPYDOWN")
+
+
+# ----------------------------------------------------------------------------- the buttons
+
+class HOARD_OT_reload(bpy.types.Operator):
+    """Read the library again."""
+    bl_idname = "hoard.reload"
+    bl_label = "Reload"
+    bl_description = "Read your Hoard library again"
+    bl_options = {"INTERNAL"}
+
+    def execute(self, context):
+        """Read it again, and what's in the product chosen when it's back."""
+        session.load()
+        return {"FINISHED"}
+
+
+class HOARD_OT_choose_folder(bpy.types.Operator):
+    """Say where the library is."""
+    bl_idname = "hoard.choose_folder"
+    bl_label = "Choose Folder..."
+    bl_description = "Choose your Hoard downloads folder: the one with catalog.json in it"
+    bl_options = {"INTERNAL"}
+    directory: StringProperty(subtype="DIR_PATH", options={"SKIP_SAVE"})
+
+    def invoke(self, context, event):
+        """Ask where it is."""
+        context.window_manager.fileselect_add(self)
+        return {"RUNNING_MODAL"}
+
+    def execute(self, context):
+        """Remember it (which reads it: HoardPreferences.folder)."""
+        session.preferences().folder = self.directory
+        context.preferences.is_dirty = True
+        return {"FINISHED"}
+
+
+class HOARD_OT_open_page(bpy.types.Operator):
+    """The product's page on its store."""
+    bl_idname = "hoard.open_page"
+    bl_label = "Store Page"
+    bl_description = "Open this product's page on its store, in your browser"
+    bl_options = {"INTERNAL"}
+
+    def execute(self, context):
+        """The page Hoard opens for you, checked as the catalog was read."""
+        p = session.product()
+        if p is None or not (p.url or p.page):
+            return {"CANCELLED"}
+        return bpy.ops.wm.url_open(url=p.url or p.page)
+
+
+class HOARD_OT_open_folder(bpy.types.Operator):
+    """The product's folder."""
+    bl_idname = "hoard.open_folder"
+    bl_label = "Folder"
+    bl_description = "Show this product's folder in your library"
+    bl_options = {"INTERNAL"}
+
+    def execute(self, context):
+        """Only a real folder, inside the library."""
+        p = session.product()
+        path = session.state.lib.folder(p) if p else None
+        if path is None:
+            self.report({"ERROR"}, say("That folder isn't in your library any more."))
+            return {"CANCELLED"}
+        return bpy.ops.wm.path_open(filepath=str(path))
+
+
+class HOARD_OT_select_product(bpy.types.Operator):
+    """Select what came from a product."""
+    bl_idname = "hoard.select_product"
+    bl_label = "Select"
+    bl_description = "Select everything from this product"
+    bl_options = {"UNDO", "INTERNAL"}
+    folder: StringProperty(options={"HIDDEN", "SKIP_SAVE"})
+
+    def execute(self, context):
+        """The objects marked with it."""
+        importing._object_mode(context)
+        first = None
+        for ob in context.view_layer.objects:
+            held = importing.marked(ob)
+            mine = bool(held) and held["folder"] == self.folder
+            ob.select_set(mine)
+            if mine and ob.select_get():
+                first = first or ob
+        if first:
+            context.view_layer.objects.active = first
+        return {"FINISHED"}
+
+
+class HOARD_OT_copy_credits(bpy.types.Operator):
+    """Copy the credits list."""
+    bl_idname = "hoard.copy_credits"
+    bl_label = "Copy Credits"
+    bl_description = "Copy a list of the products this file uses and who made them, to paste where you share it"
+    bl_options = {"INTERNAL"}
+
+    def execute(self, context):
+        """The list, in the style chosen."""
+        used = importing.used_here()
+        context.window_manager.clipboard = credits.write(used, context.window_manager.hoard.style, say("Assets used"),
+                                                         say("Unknown creator"), say("None yet."))
+        self.report({"INFO"}, say("Copied the credits for {} products.").format(len(used)))
+        return {"FINISHED"}
+
+
+classes = (HoardRow, HoardAsk, HoardPreferences, HOARD_UL_products, HOARD_UL_files, HOARD_OT_reload, HOARD_OT_choose_folder,
+           HOARD_OT_open_page, HOARD_OT_open_folder, HOARD_OT_select_product, HOARD_OT_copy_credits,
+           HOARD_PT_library, HOARD_PT_product, HOARD_PT_used)

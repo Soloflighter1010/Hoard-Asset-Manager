@@ -201,8 +201,11 @@ class Tour(IsolatedTestCase):
         page = self.open()
         page.locator("#tourNote").get_by_role("button", name="Not now").click()
         self.assertFalse(page.locator("#tourNote").is_visible())
-        page.wait_for_function("() => !uiPending")
-        self.assertTrue(self.srv.cfg["ui"]["toured"])
+        for _ in range(100):   # (kept once Hoard has it: the page has nothing waiting from the moment it's sent)
+            if self.srv.cfg["ui"].get("toured"):
+                break
+            page.wait_for_timeout(50)
+        self.assertTrue(self.srv.cfg["ui"].get("toured"))
         menu(page, "#settingsBtn")
         page.click("#tourAgain")
         self.title(page, "A quick tour of Hoard")

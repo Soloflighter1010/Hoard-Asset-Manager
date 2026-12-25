@@ -42,6 +42,7 @@ from pathlib import Path
 from urllib.parse import quote, urlparse, urlsplit, urlunparse
 
 from .paths import data_dir
+from .rules import MAX_URL, product_link   # noqa: F401 (what's a public page: a file of its own that Hoard for Blender carries too)
 from .safety import STORE_LINK_SITES, DataFileError, chosen_picture, clean_text
 from .storage import read_document as read_json_file, write_document as write_file_safely
 from .shortlinks import CODE as SHORT_CODE, ID as SHORT_ID, KEY as SHORT_KEY, PREFIX as SHORT_PREFIX, TOKEN as SHORT_TOKEN
@@ -55,7 +56,6 @@ NAME_LENGTH = 60
 NOTE_LENGTH = 1000
 MAX_PHOTOS = 8
 MAX_MARKS = 30                    # products marked on one photo (issue #346)
-MAX_URL = 600
 VIEWER = "https://hoard.furryup.link/set.html"
 CODE_PREFIX = "H1."
 MAX_CODE = 256 * 1024             # characters of a code (a set of 500 products is well under it)
@@ -301,55 +301,6 @@ def clean_note(value) -> str:
         return ""
     lines = [clean_text(line, NOTE_LENGTH) for line in value.replace("\r\n", "\n").split("\n")[:20]]
     return "\n".join(lines).strip()[:NOTE_LENGTH].strip()
-
-
-# Store sites' own parts, never a creator's: a library, an account, a checkout (Booth's accounts.booth.pm, Gumroad's
-# app.gumroad.com, where your purchases are) and the like
-_NOT_A_SHOP = {"www", "app", "accounts", "manage", "api", "assets", "help", "support", "checkout", "auth", "login"}
-_JINXXY_NOT_A_CREATOR = {"my", "market", "api", "auth", "cart", "checkout", "about", "login", "signup", "settings",
-                         "search", "help", "support", "feedback", "terms-of-service", "privacy-policy", "refund-policy",
-                         "_next", "static", "admin"}
-_SEGMENT = re.compile(r"[A-Za-z0-9_.~-]{1,120}")
-_BOOTH_ITEM = re.compile(r"/(?:[a-z]{2}(?:-[a-z]+)?/)?items/\d{1,12}")
-
-
-def product_link(store, value) -> str | None:
-    """A product's public page on its store, or its creator's (https, without its query or anything after #), or
-    None. Never a page of the buyer's own: a Gumroad purchase's link is its download page (gumroad.com/d/...),
-    which opens its files for whoever has it; Jinxxy's is the buyer's inventory; an itch.io download page carries
-    its key. Only the stores' own websites (not a site added on one computer), so a shared link is the same
-    everywhere. A Booth item's page that names no language is its English one. site/set.js checks the same way."""
-    if not isinstance(store, str) or store not in STORE_LINK_SITES or not isinstance(value, str) or len(value) > MAX_URL:
-        return None
-    try:
-        u = urlparse(value.strip())
-        port = u.port
-    except ValueError:
-        return None
-    host = (u.hostname or "").rstrip(".").lower()
-    if u.scheme != "https" or u.username or u.password or port not in (None, 443) or not host.isascii():
-        return None
-    path = u.path.rstrip("/")
-
-    def shop(site: str) -> bool:   # <creator>.site, one level down, not one of the site's own
-        name, _, rest = host.partition(".")
-        return rest == site and re.fullmatch(r"[a-z0-9-]{1,63}", name) is not None and name not in _NOT_A_SHOP
-    on = lambda site: host in (site, "www." + site)   # noqa: E731
-    segs = path.split("/")[1:] if path else []
-    if store == "booth":
-        ok = (on("booth.pm") and _BOOTH_ITEM.fullmatch(path)) or (shop("booth.pm") and (not path or _BOOTH_ITEM.fullmatch(path)))
-    elif store == "gumroad":
-        ok = (on("gumroad.com") or shop("gumroad.com")) and re.fullmatch(r"/l/[A-Za-z0-9_-]{1,80}", path) or (shop("gumroad.com") and not path)
-    elif store == "jinxxy":
-        ok = (on("jinxxy.com") and 1 <= len(segs) <= 2 and all(_SEGMENT.fullmatch(x) for x in segs)
-              and segs[0].lower() not in _JINXXY_NOT_A_CREATOR and (len(segs) == 1 or segs[1].lower() not in ("products", "lists", "posts")))
-    elif store == "payhip":
-        ok = on("payhip.com") and re.fullmatch(r"/b/[A-Za-z0-9]{1,20}", path)
-    else:   # itch.io: a project's page, or its creator's
-        ok = shop("itch.io") and (not path or re.fullmatch(r"/[A-Za-z0-9_-]{1,120}", path))
-    if ok and store == "booth" and on("booth.pm") and path.startswith("/items/"):
-        path = "/en" + path   # booth.pm/items/<id> doesn't open the item for everyone: its English page does
-    return f"https://{host}{path}" if ok else None
 
 
 def public_page(store, *links) -> str | None:

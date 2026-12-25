@@ -1,0 +1,359 @@
+"""Run in Blender (tests/test_blender.py), with the add-on installed and HOARD_DATA_DIR naming the sample library's data:
+everything the add-on does to a file, checked in the file. Prints what failed, and ends with 1 when anything did."""
+import importlib
+import os
+import sys
+import tempfile
+import traceback
+from pathlib import Path
+
+import addon_utils
+import bpy
+
+NAME = next(a.module for a in bpy.context.preferences.addons if a.module.endswith("hoard_for_blender"))
+session, importing, contents, panel, words = (importlib.import_module(f"{NAME}.{m}") for m in ("session", "importing", "contents", "panel", "words"))
+failed = []
+
+
+def test(fn):
+    """Run it in a new file, noting what went wrong."""
+    bpy.ops.wm.read_homefile(use_empty=True, use_factory_startup=False)
+    session.load()
+    try:
+        fn()
+        print("ok  ", fn.__name__)
+    except Exception:
+        failed.append(fn.__name__)
+        print("FAIL", fn.__name__)
+        traceback.print_exc(file=sys.stdout)
+
+
+def same(a, b, what=""):
+    """a is b, or say what they are."""
+    assert a == b, f"{what}: {a!r} isn't {b!r}"
+
+
+def choose(name, kind=None):
+    """Choose a product as a click on its row does, and show one kind of its files."""
+    ask = bpy.context.window_manager.hoard
+    ask.search = ""
+    ask.row = [p.name for p in session.state.shown].index(name)
+    same(session.product().name, name)
+    if kind:
+        ask.kind = kind
+    return ask
+
+
+def bring(product, kind, path, **how):
+    """Import one of a product's files; returns the objects it added."""
+    choose(product, kind)
+    at = next(i for i, f in enumerate(session.state.files) if (f.source, *f.inside)[-1] == path)
+    before = set(bpy.data.objects)
+    op = {"MODEL": bpy.ops.hoard.import_model, "BLEND": bpy.ops.hoard.import_blend, "IMAGE": bpy.ops.hoard.import_picture}[kind]
+    same(op(at=at, **how), {"FINISHED"}, path)
+    return [o for o in bpy.data.objects if o not in before]
+
+
+def refused(op, **how):
+    """What it says when it won't."""
+    try:
+        op(**how)
+    except RuntimeError as e:
+        return str(e)
+    raise AssertionError("it wasn't refused")
+
+
+def picture_on(material, socket="Base Color"):
+    """The picture that ends up on a material's surface: (its image, the nodes on the way)."""
+    shader = next(n for n in material.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+    node, way = shader.inputs[socket], []
+    while node.is_linked:
+        at = node.links[0].from_node
+        way.append(at.type)
+        if at.type == "TEX_IMAGE":
+            return at.image, way
+        node = next(i for i in at.inputs if i.is_linked)
+    return None, way
+
+
+def look_of(image):
+    """A picture's first pixel, to one decimal place: which of the sample's pictures it is."""
+    return [round(v, 1) for v in image.pixels[:3]]
+
+
+def the_library():
+    ask = bpy.context.window_manager.hoard
+    names = [p.name for p in session.state.shown]
+    same(session.state.lib.seal, "sealed")
+    assert "Painting Guide" not in names and "Rusk Avatar" in names, names
+    ask.only_blender = False
+    assert "Painting Guide" in [p.name for p in session.state.shown]
+    ask.search = "kitsu clothing"
+    same([p.name for p in session.state.shown], ["\u30ad\u30c4\u30cd\u306e\u30d1\u30fc\u30ab\u30fc"])
+    same(len(ask.rows), 1)
+    ask.search, ask.store = "", "Gumroad"
+    same([p.name for p in session.state.shown], ["Felt Hat"])
+    ask.store, ask.in_set = "ALL", "s:Winter"
+    same(len(session.state.shown), 2)
+    ask.in_set, ask.only_blender = "ALL", True
+
+
+def choosing_a_product():
+    ask = choose("Felt Hat")
+    same(ask.kind, "MODEL")
+    same(len(ask.files), 10 if bpy.app.version < (5, 0, 0) else 9)
+    ask.kind = "IMAGE"
+    same(len(ask.files), 3)
+    choose("Locked Box")
+    same(len(ask.files), 0)
+    assert "password" in session.state.contents.unread[0][1]
+    choose("Broken Pack")
+    assert "damaged" in session.state.contents.unread[0][1]
+
+
+def a_unity_avatar_with_its_textures():
+    made = bring("Rusk Avatar", "MODEL", "Assets/Kitsu/Rusk/FBX/Rusk.fbx")
+    same([o.type for o in made], ["MESH"])
+    ob = made[0]
+    same([c.name for c in ob.users_collection], ["Rusk Avatar"], "its collection")
+    body, hair = (ob.data.materials[n] for n in ("Body", "\u9aea Hair"))
+    image, way = picture_on(body)
+    same(look_of(image), [0.9, 0.7, 0.6], "the body's picture")
+    assert "MIX" in way, f"its colour is mixed in: {way}"
+    mapping = next(n for n in body.node_tree.nodes if n.type == "MAPPING")
+    same(tuple(mapping.inputs["Scale"].default_value)[:2], (2.0, 1.0))
+    normal, way = picture_on(body, "Normal")
+    same(way, ["NORMAL_MAP", "TEX_IMAGE"])
+    same(normal.colorspace_settings.name, "Non-Color")
+    image, _way = picture_on(ob.data.materials["Body.001"])
+    same(look_of(image), [0.3, 0.1, 0.1], "its own Body.001 isn't Body")
+    image, _way = picture_on(hair)
+    same(look_of(image), [0.3, 0.1, 0.1], "the hair's picture, by its material's name")
+    same(picture_on(hair, "Alpha")[1], ["TEX_IMAGE"], "it's see-through")
+    same(picture_on(body, "Alpha")[1], [], "the body isn't")
+    for i in bpy.data.images:
+        assert i.packed_file or i.source != "FILE", f"{i.name} is kept in the file"
+        assert "hoard-" not in i.filepath, i.filepath
+    assert "Setup.cs" not in str([t.name for t in bpy.data.texts])
+
+
+def saved_and_opened_again():
+    bring("Rusk Avatar", "MODEL", "Assets/Kitsu/Rusk/FBX/Rusk.fbx")
+    bring("Rusk Avatar", "IMAGE", "Assets/Kitsu/Rusk/Textures/hair.png")
+    path = os.path.join(tempfile.mkdtemp(), "mine.blend")
+    bpy.ops.wm.save_as_mainfile(filepath=path, compress=False)
+    raw = Path(path).read_bytes()
+    for words_ in ("Felt Hat", "Locked Box", "Painting Guide", "Winter", "My hat"):
+        assert words_.encode() not in raw, f"the rest of your library isn't in the file: {words_}"
+    bpy.ops.wm.read_homefile(use_empty=True)
+    bring("Felt Hat", "IMAGE", "textures/felt.png", material=True)
+    bring("My hat", "MODEL", "mine.glb")
+    beside = os.path.join(os.path.dirname(path), "other.blend")
+    bpy.ops.wm.save_as_mainfile(filepath=beside, compress=False)
+    for data in (raw, Path(beside).read_bytes()):
+        for folder in (session.state.lib.root.name, "my models", os.path.basename(os.path.normpath(bpy.app.tempdir))):   # (your library, and Blender's own files)
+            for mark in ("/", "\\"):
+                assert (mark + folder).encode() not in data, f"no folder of your computer is in the file: {folder} {data[data.find((mark + folder).encode()) - 80:][:260]}"
+    bpy.ops.wm.open_mainfile(filepath=path)
+    image, _way = picture_on(bpy.data.materials["Body"])
+    same(look_of(image), [0.9, 0.7, 0.6], "after opening it again")
+    session.state.used_cache = (0.0, None, [])
+    same([(u["name"], u["creator"], u["objects"]) for u in importing.used_here()], [("Rusk Avatar", "Kitsu Studio", 1)])
+
+
+def twice_goes_in_the_same_collection():
+    a = bring("Rusk Avatar", "MODEL", "Assets/Kitsu/Rusk/FBX/Rusk.fbx")[0]
+    b = bring("Rusk Avatar", "MODEL", "Assets/Kitsu/Rusk/FBX/Rusk.fbx")[0]
+    same(a.users_collection[0], b.users_collection[0])
+    same([m.name for m in a.data.materials], ["Body", "\u9aea Hair", "Body.001"], "the first one's keep their names")
+    for ob in (a, b):
+        same([look_of(picture_on(m)[0]) for m in ob.data.materials], [[0.9, 0.7, 0.6], [0.3, 0.1, 0.1], [0.3, 0.1, 0.1]], "each its own")
+    assert bpy.context.view_layer.active_layer_collection.collection != a.users_collection[0], "what was active is again"
+
+
+def without_textures():
+    bpy.context.window_manager.hoard.textures = False
+    ob = bring("Rusk Avatar", "MODEL", "Assets/Kitsu/Rusk/FBX/Rusk.fbx")[0]
+    bpy.context.window_manager.hoard.textures = True
+    same(picture_on(ob.data.materials[0]), (None, []))
+
+
+def a_zip_with_its_textures_beside_it():
+    ob = bring("\u30ad\u30c4\u30cd\u306e\u30d1\u30fc\u30ab\u30fc", "MODEL", "Hoodie/FBX/hoodie.fbx")[0]
+    image, _way = picture_on(ob.data.materials[0])
+    assert image and image.packed_file, "found by its name, and kept"
+    same(look_of(image), [0.1, 0.2, 0.8], "the one in Textures, not the one in Old")
+
+
+def a_package_in_a_zip():
+    ob = bring("\u30ad\u30c4\u30cd\u306e\u30d1\u30fc\u30ab\u30fc", "MODEL", "Assets/Kitsu/Rusk/FBX/Rusk.fbx")[0]
+    same(look_of(picture_on(ob.data.materials[0])[0]), [0.9, 0.7, 0.6])
+
+
+def every_kind_of_model():
+    for ending in ("glb", "gltf", "obj", "stl", "ply", "usdc", "abc", "vrm", *(["dae"] if bpy.app.version < (5, 0, 0) else [])):
+        made = [o for o in bring("Felt Hat", "MODEL", f"Hat/hat.{ending}") if o.type == "MESH"]
+        same(len(made), 1, ending)
+        same([c.name for c in made[0].users_collection], ["Felt Hat"], ending)
+        if ending in ("glb", "gltf", "obj", "vrm"):
+            same(look_of(picture_on(made[0].data.materials[0])[0]), [0.2, 0.6, 0.3], ending)
+        assert importing.marked(made[0])["file"] == f"Hat.zip > Hat/hat.{ending}"
+    same(len([o for o in bring("My hat", "MODEL", "mine.glb") if o.type == "MESH"]), 1)
+
+
+def a_blend_file():
+    made = bring("Felt Hat", "BLEND", "Hat/hat.blend", every=True)
+    same(sorted(o.name for o in made), ["Buckle", "Hat", "Pin"], "one that's in no collection too")
+    top = bpy.data.collections["Felt Hat"]
+    same(sorted(c.name for c in top.children), ["Hats", "Spare parts"])
+    image, _way = picture_on(bpy.data.objects["Hat"].data.materials[0])
+    assert image.packed_file, "its picture is found in the .zip"
+    same(look_of(image), [0.2, 0.6, 0.3])
+    assert "hoard_ran" not in bpy.app.driver_namespace, "its script never ran"
+    assert not bpy.context.preferences.filepaths.use_scripts_auto_execute
+
+
+def a_blend_file_asks():
+    choose("Felt Hat", "BLEND")
+    product, item = session.product(), session.state.files[0]
+    path = session.state.lib.path(product, item.source)
+    same(item.inside, ())
+    holds = importing.blend_holds(path)
+    same((sorted(holds["collections"]), holds["objects"], holds["scripts"]), (["Hats", "Spare parts"], ["Pin"], 1), "the empty one isn't offered")
+    same((len(bpy.data.objects), len(bpy.data.libraries)), (0, 0), "nothing is brought in to look")
+
+    def link(name):
+        """Link one thing from it."""
+        work = importing.bring_blend(bpy.context, session.state.lib, product, item, session.state.contents, path, [name], True, Path(tempfile.mkdtemp()))
+        try:
+            while True:
+                next(work)
+        except StopIteration as end:
+            assert "hat.blend" in end.value
+    link("Object/Pin")
+    assert bpy.data.objects["Pin"].library
+    session.state.used_cache = (0.0, None, [])
+    same([u["name"] for u in importing.used_here()], ["Felt Hat"], "what's linked is credited too")
+    bpy.ops.wm.read_homefile(use_empty=True)
+    link("Collection/Hats")
+    linked = [c for c in bpy.data.collections if c.library]
+    same([c.name for c in linked], ["Hats"], "linked, and only what was ticked")
+    same([u["name"] for u in importing.used_here()], ["Felt Hat"])
+
+
+def pictures():
+    bring("Rusk Avatar", "IMAGE", "Assets/Kitsu/Rusk/Textures/body.png")
+    image = bpy.data.images["body.png"]
+    assert image.packed_file and image.use_fake_user
+    bpy.ops.mesh.primitive_cube_add()
+    ob = bpy.context.active_object
+    bring("Felt Hat", "IMAGE", "textures/felt.png", material=True)
+    same(ob.data.materials[0].name, "felt")
+    same(look_of(picture_on(ob.data.materials[0])[0]), [0.2, 0.6, 0.3])
+    assert picture_on(ob.data.materials[0])[0].packed_file, "one that's a file of your library is kept in this one too"
+
+
+def from_edit_mode():
+    bpy.ops.mesh.primitive_cube_add()
+    bpy.ops.object.mode_set(mode="EDIT")
+    same(len(bring("My hat", "MODEL", "mine.glb")) > 0, True)
+
+
+def what_wont_open():
+    choose("Broken Pack", "MODEL")
+    collections = len(bpy.data.collections)
+    said = refused(bpy.ops.hoard.import_model, at=0)
+    assert "bad.fbx" in said, said
+    same(len(bpy.data.collections), collections, "nothing is left behind")
+    assert "Choose a product" in refused(bpy.ops.hoard.import_model, at=99)
+
+
+def a_catalog_something_else_changed():
+    choose("My hat", "MODEL")
+    session.state.lib.seal = "changed"
+    assert "Something other than Hoard" in refused(bpy.ops.hoard.import_model, at=0)
+
+
+def the_credits():
+    bring("Rusk Avatar", "MODEL", "Assets/Kitsu/Rusk/FBX/Rusk.fbx")
+    bring("Felt Hat", "MODEL", "hat.glb")
+    session.state.used_cache = (0.0, None, [])
+    used = importing.used_here()
+    same([(u["name"], u["waiting"], u["newer"]) for u in used], [("Felt Hat", 1, False), ("Rusk Avatar", 0, False)])
+    from importlib import import_module
+    text = import_module(f"{NAME}.credits").write(used)
+    same(text, "Assets used\n- Rusk Avatar by Kitsu Studio (Booth) https://booth.pm/en/items/4242\n"
+               "- Felt Hat by Maker (Gumroad) https://maker.gumroad.com/l/hat\n")
+    assert "app.gumroad.com" not in str([importing.marked(o) for o in bpy.data.objects]), "never the buyer's own page"
+    rusk = next(o for o in bpy.data.objects if importing.marked(o)["name"] == "Rusk Avatar")
+    bpy.ops.hoard.select_product(folder=importing.marked(rusk)["folder"])
+    same([o for o in bpy.context.view_layer.objects if o.select_get()], [rusk])
+    bpy.data.objects.remove(rusk)
+    session.state.used_cache = (0.0, None, [])
+    same([u["name"] for u in importing.used_here()], ["Felt Hat"], "one taken out isn't credited")
+
+
+def a_search_while_it_reloads():
+    choose("My hat", "MODEL")
+    session.state.busy, turn = session.LOADING, session.state.turn
+    bpy.context.window_manager.hoard.search = "nothing like this"
+    same((session.state.busy, session.state.turn), (session.LOADING, turn), "the reload goes on")
+    bpy.context.window_manager.hoard.search = ""
+    bpy.context.window_manager.hoard.row = 0
+    same((session.state.busy, session.state.turn), (session.LOADING, turn), "and choosing a product waits for it")
+    session.load()
+    assert session.state.contents is not None, "then it's looked in"
+
+
+def a_folder_chosen_from_an_open_file():
+    root = session.state.lib.root
+    beside = tempfile.mkdtemp(dir=root.parent)
+    bpy.ops.wm.save_as_mainfile(filepath=os.path.join(beside, "a.blend"))
+    session.preferences().folder = "//../" + root.name
+    same(session.preferences().folder, os.path.normpath(str(root)), "its whole path is kept")
+    bpy.ops.wm.read_homefile(use_empty=True)
+    session.load()
+    same(session.state.lib.problem, None)
+    session.preferences().folder = ""
+
+
+def a_newer_download():
+    bring("My hat", "MODEL", "mine.glb")
+    path = session.state.lib.path(session.product(), "mine.glb")
+    was = path.stat().st_mtime
+    os.utime(path, (was + 86400 * 30, was + 86400 * 30))
+    session.state.used_cache = (0.0, None, [])
+    same([u["newer"] for u in importing.used_here()], [True])
+    os.utime(path, (was, was))
+
+
+def its_icons_and_words():
+    icons = bpy.types.UILayout.bl_rna.functions["label"].parameters["icon"].enum_items.keys()
+    import re
+    for f in Path(panel.__file__).parent.glob("*.py"):
+        for name in re.findall(r'icon(?:=|"\] = |": )"([A-Z0-9_]+)"', f.read_text("utf-8")):
+            assert name in icons, f"{f.name}: this Blender has no icon {name}"
+    view = bpy.context.preferences.view
+    was, view.use_translate_interface = view.language, True
+    for language, said in (("ja_JP", "\u30b9\u30c8\u30a2"), ("ko_KR", "\uc2a4\ud1a0\uc5b4")):
+        view.language = language
+        assert said in words.say("All stores"), words.say("All stores")
+    view.language = was
+
+
+def switched_off_and_on():
+    addon_utils.disable(NAME)
+    assert not hasattr(bpy.types.WindowManager, "hoard"), "nothing is left behind"
+    addon_utils.enable(NAME)
+    assert hasattr(bpy.types.WindowManager, "hoard")
+
+
+for t in [the_library, choosing_a_product, a_unity_avatar_with_its_textures, saved_and_opened_again, twice_goes_in_the_same_collection,
+          without_textures, a_zip_with_its_textures_beside_it, a_package_in_a_zip, every_kind_of_model, a_blend_file, a_blend_file_asks,
+          pictures, from_edit_mode, what_wont_open, a_catalog_something_else_changed, the_credits, a_search_while_it_reloads,
+          a_folder_chosen_from_an_open_file, a_newer_download, its_icons_and_words,
+          switched_off_and_on]:
+    test(t)
+print(f"BLENDER {bpy.app.version_string}: {len(failed)} failed {failed}")
+sys.stdout.flush()
+os._exit(1 if failed else 0)   # (some Blenders fall over as they close with no window: what was checked is what counts)
