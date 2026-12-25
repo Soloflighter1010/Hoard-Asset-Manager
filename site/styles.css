@@ -638,9 +638,11 @@ h2.count { font-size: clamp(1.5rem, 2.6vw, 2rem); letter-spacing: .005em; }
 .sv-item .art { display: block; border-radius: 10px; }   /* (its picture, or its initials, and its store's spine) */
 .sv-item .art > .pic { width: 100%; height: 100%; object-fit: cover; display: block; }
 /* a picture still coming (site/set.js: picture): hidden until it has loaded whole, so a slow connection never shows half
-   of one; a tile's letters show under it meanwhile, with a small throbber, and it fades in over them */
+   of one; a tile's letters show under it meanwhile, with a small throbber, and go as it fades in (some pictures have a
+   clear background, and would show them for good) */
 img.coming { opacity: 0; }
-.sv-item .art > .ph.under { position: absolute; inset: 0; }
+.sv-item .art > .ph.under { position: absolute; inset: 0; transition: opacity .25s ease; }
+.sv-item .art:has(> .pic):not(:has(> .pic.coming)) > .ph.under { opacity: 0; }
 .sv-item .art > .pic { position: relative; transition: opacity .25s ease; }
 .sv-photos li > a { position: relative; display: block; }
 .sv-photos img.photo.coming { min-height: 160px; }

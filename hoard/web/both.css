@@ -13,17 +13,19 @@
 /* while a picture loads, its tile is the colour its placeholder would be, not blank (issue #406) */
 .art img.loading, .d-art img.loading { background: hsl(var(--h) var(--ph-s) var(--ph-l)); }
 /* ...and a small throbber over it until it's there (bottom right, clear of the badges, the tick and the notch); on Sets and Wishlists (ui/SetArt.svelte), the tile's letters show
-   under a picture while it loads, and it fades in over them */
+   under a picture while it loads, and go as it fades in: a picture you can see through (a product that isn't yours yet
+   is a little faded, and some have a clear background) would show them for good */
 .pic-throbber, .art:has(> img.loading)::after { content: ""; position: absolute; right: 9px; bottom: 13px; z-index: 2;
   width: 14px; height: 14px; border-radius: 50%; border: 2px solid rgb(255 255 255 / .3); border-top-color: rgb(255 255 255 / .9);
   box-shadow: 0 0 0 3px rgb(0 0 0 / .22); animation: pic-spin .9s linear infinite; pointer-events: none; }
 @keyframes pic-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .pic-throbber, .art:has(> img.loading)::after { animation: none; } }
-.art > .ph.under { position: absolute; inset: 0; }
+.art > .ph.under { position: absolute; inset: 0; transition: opacity .25s ease; }
+.art:has(img):not(:has(img.coming)) > .ph.under { opacity: 0; }
 .art > .ph.under ~ img, .art > .ph.under ~ .collage { position: relative; transition: opacity .25s ease; }
 .art img.coming { opacity: 0; }
 .art > .collage:has(img.coming) { background: transparent; }
-body.less-motion .art > .ph.under ~ img { transition: none; }
+body.less-motion .art > .ph.under, body.less-motion .art > .ph.under ~ img { transition: none; }
 
 /* ---------- Sets and Wishlists */
 /* Sets and Wishlists' splash (ui/SetsSplash.svelte): over the main column, below the bar and the tabs (which stay
