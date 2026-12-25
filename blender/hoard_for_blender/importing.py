@@ -244,14 +244,14 @@ def bring_model(context, lib, product, item, held, textures: bool):
                 mark(thing, product, item)
         mark(collection, product, item)
         text = say("Imported {}.").format(item.name)
-        return text + (" " + say("{} of its textures weren't in the download.").format(missing) if missing else "")
+        return text + (" " + say("{} of its textures couldn't be found.").format(missing) if missing else "")
     finally:
         shutil.rmtree(folder, ignore_errors=True)
 
 
 def _dress(lib, product, item, held, made: dict, folder: Path, where: dict):
     """Give what was imported its textures: the pictures it names and Blender didn't find, then what its Unity materials
-    use. Returns how many of the pictures it names weren't in the download."""
+    use. Returns how many of those it couldn't be given."""
     # (by whether the file is there, not whether there's a picture: the .obj importer stands a magenta one in for it)
     lost = [i for i in made["images"] if i.source == "FILE" and not i.packed_file and not os.path.isfile(bpy.path.abspath(i.filepath))]
     named = {i: contents.by_name(held, item, i.filepath or i.name) for i in lost}
@@ -259,19 +259,23 @@ def _dress(lib, product, item, held, made: dict, folder: Path, where: dict):
     pictures = contents.pictures_for(held, item, looks.values())
     wanted = [i for i in dict.fromkeys([*filter(None, named.values()), *pictures.values()]) if i not in where]
     if wanted:
-        more = yield lambda tell, stop: contents.take_out(lib, product, wanted, folder / "textures", tell, stop)
-        where.update(more)
+        try:
+            more = yield holding(lambda tell, stop: contents.take_out(lib, product, wanted, folder / "textures", tell, stop))
+            where.update(more)
+        except (contents.Stopped, contents.CantOpen):   # (the model is in already: it stays, without them)
+            pass
     missing = 0
     for image, found in named.items():
-        if found:
+        if found in where:
             _swap(image, where[found])
         else:
             missing += 1
+    missing += sum(1 for i in pictures.values() if i not in where)
     loaded: dict[str, object] = {}
     for m in made["materials"]:
         look = looks.get(_plain(m.name))
         if look:
-            _wear(m, look, {g: where[i] for g, i in pictures.items()}, loaded)
+            _wear(m, look, {g: where[i] for g, i in pictures.items() if i in where}, loaded)
     return missing
 
 
@@ -432,7 +436,7 @@ def bring_blend(context, lib, product, item, held, path: Path, what: str, names:
             mark(thing, product, item)
     mark(collection, product, item)
     text = (say("Linked {}.") if link else say("Imported {}.")).format(item.name)
-    return text + (" " + say("{} of its textures weren't in the download.").format(missing) if missing else "")
+    return text + (" " + say("{} of its textures couldn't be found.").format(missing) if missing else "")
 
 
 # ----------------------------------------------------------------------------- pictures
@@ -471,6 +475,13 @@ def bring_picture(context, lib, product, item, material: bool):
 
 # ----------------------------------------------------------------------------- the operators
 
+def holding(work):
+    """Slow work in the middle of an import, with some of it in the file already: nothing else can be done in Blender
+    until it's over (undoing it half way, say, would take away what's being worked on)."""
+    work.holding = True
+    return work
+
+
 class Slow:
     """An operator whose work is a generator: what it yields is done beside Blender, with how far it's got in the status
     bar and Esc to stop it, and the rest in Blender itself."""
@@ -483,10 +494,14 @@ class Slow:
         """All of it now, one thing after another (from a script, or Blender with no window)."""
         try:
             work = self.begin(context)
-            answer = None
+            answer = wrong = None
             while True:
-                todo = work.send(answer)
-                answer = todo(lambda part: None, lambda: None)
+                todo = work.throw(wrong) if wrong else work.send(answer)
+                answer = wrong = None
+                try:
+                    answer = todo(lambda part: None, lambda: None)
+                except Exception as e:
+                    wrong = e
         except StopIteration as end:
             return self.over(context, end.value)
         except (Failed, contents.CantOpen) as e:
@@ -498,9 +513,8 @@ class Slow:
         if bpy.app.background:
             return self.execute(context)
         try:
-            self.work, self.answer, self.got, self.part, self.stopped = self.begin(context), None, None, 0.0, False
-            self.thread = None
-            if self.step(context):
+            self.work, self.got, self.part, self.stopped = self.begin(context), None, 0.0, False
+            if self.step(context, None, None):
                 return self.result
         except (Failed, contents.CantOpen) as e:
             self.report({"ERROR"}, say(str(e)))
@@ -509,10 +523,11 @@ class Slow:
         context.window_manager.modal_handler_add(self)
         return {"RUNNING_MODAL"}
 
-    def step(self, context) -> bool:
-        """Go on until there's slow work to do beside Blender (False), or it's over (True: self.result)."""
+    def step(self, context, answer, wrong) -> bool:
+        """Give the generator its answer, or what went wrong, and go on until there's slow work to do beside Blender
+        (False), or it's over (True: self.result)."""
         try:
-            todo = self.work.send(self.answer)
+            todo = self.work.throw(wrong) if wrong is not None else self.work.send(answer)
         except StopIteration as end:
             self.result = self.over(context, end.value)
             return True
@@ -532,9 +547,8 @@ class Slow:
                 self.got = (todo(tell, stop), None)
             except BaseException as e:
                 self.got = (None, e)
-        self.got, self.part = None, 0.0
-        self.thread = threading.Thread(target=run, name="hoard-import", daemon=True)
-        self.thread.start()
+        self.got, self.part, self.stopped, self.holding = None, 0.0, False, getattr(todo, "holding", False)
+        threading.Thread(target=run, name="hoard-import", daemon=True).start()
         return False
 
     def modal(self, context, event):
@@ -542,16 +556,13 @@ class Slow:
         if event.type == "ESC":
             self.stopped = True
         if event.type != "TIMER":
-            return {"RUNNING_MODAL"} if event.type == "ESC" else {"PASS_THROUGH"}
+            return {"RUNNING_MODAL"} if event.type == "ESC" or self.holding else {"PASS_THROUGH"}
         if self.got is None:
             context.workspace.status_text_set(say("Hoard: taking it out of its download, {}%. Esc to stop.").format(int(self.part * 100)))
             return {"PASS_THROUGH"}
-        (self.answer, wrong), self.got = self.got, None
+        (answer, wrong), self.got = self.got, None
         try:
-            if wrong is not None:
-                self.work.close()
-                raise wrong
-            if not self.step(context):
+            if not self.step(context, answer, wrong):
                 return {"PASS_THROUGH"}
             self.tidy(context)
             return self.result
@@ -559,6 +570,9 @@ class Slow:
             self.report({"INFO"}, say("Stopped. Nothing was imported."))
         except (Failed, contents.CantOpen) as e:
             self.report({"ERROR"}, say(str(e)))
+        except BaseException:
+            self.tidy(context)   # (never leave the timer and the status bar's words behind)
+            raise
         self.tidy(context)
         return {"CANCELLED"}
 
@@ -699,23 +713,22 @@ class HOARD_OT_choose(Slow, bpy.types.Operator):
         self.names.clear()
         for name in asking["holds"][asking["what"]]:
             self.names.add().name = name
-        return context.window_manager.invoke_props_dialog(self, width=420)
+        words = {"confirm_text": "Import"} if bpy.app.version >= (4, 1, 0) else {}
+        return context.window_manager.invoke_props_dialog(self, width=420, **words)
 
     def draw(self, context):
         """What's in it, to tick."""
         layout, item, holds = self.layout, asking["item"], asking["holds"]
         layout.label(text=item.name, icon="FILE_BLEND", translate=False)
         box = layout.box().column(align=True)
-        icon = "OUTLINER_COLLECTION" if asking["what"] == "collections" else "OBJECT_DATA"
         for n in list(self.names)[:self.MOST]:
-            box.prop(n, "ticked", text=n.name, icon=icon, translate=False)
+            box.prop(n, "ticked", text=n.name, translate=False)
         if len(self.names) > self.MOST:
             box.label(text=say("and {} more, all brought in").format(len(self.names) - self.MOST))
         if not item.inside:
             layout.prop(self, "link")
         if holds["scripts"]:
-            col = layout.column(align=True)
-            col.label(text=say("It has {} scripts or notes in it. They won't be run.").format(holds["scripts"]), icon="INFO")
+            layout.label(text=say("Scripts or notes in it: {}. They won't be run.").format(holds["scripts"]), icon="INFO")
 
     def execute(self, context):
         """What's ticked."""

@@ -9,6 +9,7 @@ from __future__ import annotations
 import threading
 import time
 import traceback
+from collections import Counter
 from pathlib import Path
 
 import bpy
@@ -26,6 +27,7 @@ class Session:
         self.lib: library.Library | None = None
         self.shown: list = []                     # the products the list shows, in order
         self.files: list = []                     # and the files, of the kind chosen, in the product chosen
+        self.twins: set = set()                   # names more than one of those files has
         self.product_key: str | None = None       # the product chosen
         self.contents: contents.Contents | None = None
         self.updates: dict = {}
@@ -246,6 +248,8 @@ def fill_files(choose: bool = False) -> None:
         if kinds:
             quietly(ask, kind=kinds[0])
     state.files = held.of(ask.kind) if held else []
+    names = [f.name for f in state.files]
+    state.twins = {n for n, count in Counter(names).items() if count > 1}
     _length(ask.files, len(state.files))
     quietly(ask, file=0 if state.files else -1)
 

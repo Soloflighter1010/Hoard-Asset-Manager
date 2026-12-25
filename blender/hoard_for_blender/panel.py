@@ -60,7 +60,7 @@ class HoardAsk(bpy.types.PropertyGroup):
     row: IntProperty(default=-1, options={"SKIP_SAVE"}, update=_product)
     kind: EnumProperty(name="Files", options={"SKIP_SAVE"}, update=_kind, items=[
         (contents.MODEL, "Models", "Models Blender can import"), (contents.BLEND, "Blend files", "Blender's own files"),
-        (contents.IMAGE, "Pictures", "Textures and other pictures")])
+        (contents.IMAGE, "Images", "Textures and other pictures")])
     files: CollectionProperty(type=HoardRow, options={"SKIP_SAVE"})
     file: IntProperty(default=-1, options={"SKIP_SAVE"})
     textures: BoolProperty(name="With its textures", default=True,
@@ -125,15 +125,27 @@ def _words(text: str) -> list[str]:
     return [w for w in out if w]
 
 
+def _roomy(context) -> bool:
+    """Is the sidebar wide enough for something beside a name?"""
+    return context.region.width > 260 * (context.preferences.system.ui_scale or 1.0)
+
+
+def _aside(row, text: str) -> None:
+    """Something said quietly, at the end of a row."""
+    sub = row.row()
+    sub.alignment, sub.active = "RIGHT", False
+    sub.label(text=text, translate=False)
+
+
 def _size(n) -> str:
     """A file's size, in words."""
     if n is None:
         return ""
     for unit in ("B", "KB", "MB"):
         if n < 1024:
-            return f"{n:.0f} {unit}" if unit != "MB" else f"{n:.1f} {unit}"
+            return f"{n:.0f}\u00a0{unit}" if unit != "MB" else f"{n:.1f}\u00a0{unit}"
         n /= 1024
-    return f"{n:.1f} GB"
+    return f"{n:.1f}\u00a0GB"
 
 
 class HOARD_UL_products(bpy.types.UIList):
@@ -148,10 +160,8 @@ class HOARD_UL_products(bpy.types.UIList):
         picture = session.picture(p)
         row = layout.row(align=True)
         row.label(text=p.name, translate=False, **({"icon_value": picture} if picture else {"icon": "PACKAGE"}))
-        if context.region.width > 260 * (context.preferences.system.ui_scale or 1.0):
-            sub = row.row()
-            sub.alignment, sub.active = "RIGHT", False
-            sub.label(text=p.creator, translate=False)
+        if _roomy(context):
+            _aside(row, p.creator)
 
     def filter_items(self, context, data, name):
         """Hoard's own search does this, above the list."""
@@ -174,6 +184,8 @@ class HOARD_UL_files(bpy.types.UIList):
         f = files[index]
         row = layout.row(align=True)
         row.label(text=f.name, translate=False, icon=self.ICONS[f.kind])
+        if f.name in session.state.twins and _roomy(context):   # (which is which)
+            _aside(row, f.source)
         _import_button(row, f, index, text="", icon="IMPORT", emboss=False)
 
     def filter_items(self, context, data, name):
@@ -279,7 +291,7 @@ class HOARD_PT_product(_Tab, bpy.types.Panel):
             return
         if held.items:
             row = layout.row(align=True)
-            for kind, name in ((contents.MODEL, "Models"), (contents.BLEND, "Blend files"), (contents.IMAGE, "Pictures")):
+            for kind, name in ((contents.MODEL, "Models"), (contents.BLEND, "Blend files"), (contents.IMAGE, "Images")):
                 n = len(held.of(kind))
                 sub = row.row(align=True)
                 sub.enabled = bool(n)
@@ -303,12 +315,12 @@ class HOARD_PT_product(_Tab, bpy.types.Panel):
         sub = layout.column()
         sub.active = False
         where = " › ".join((item.source, *item.inside)) if item.inside else item.source
-        _wrapped(sub, context, f"{where}  {_size(item.size)}", limit=3)
+        _wrapped(sub, context, f"{where} ({_size(item.size)})", limit=3)
         col = layout.column(align=True)
         col.scale_y = 1.4
         if item.kind == contents.IMAGE:
             row = col.row(align=True)
-            row.operator("hoard.import_picture", text="Add picture", icon="IMAGE_DATA").at = ask.file
+            row.operator("hoard.import_picture", text="Add image", icon="IMAGE_DATA").at = ask.file
             op = row.operator("hoard.import_picture", text="As a material", icon="MATERIAL")
             op.at, op.material = ask.file, True
             return
