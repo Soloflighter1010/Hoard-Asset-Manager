@@ -20,12 +20,14 @@ from urllib.parse import unquote
 from . import unity
 from .shared import packagereader, rules
 
-MODEL, BLEND, IMAGE = "MODEL", "BLEND", "IMAGE"
+MODEL, BLEND, IMAGE, PREFAB, MATERIAL = "MODEL", "BLEND", "IMAGE", "PREFAB", "MATERIAL"
+ORDER = (PREFAB, MODEL, BLEND, MATERIAL, IMAGE)   # as the panel has them
 KINDS = {**dict.fromkeys((".fbx", ".obj", ".glb", ".gltf", ".vrm", ".stl", ".ply", ".usd", ".usda", ".usdc", ".usdz", ".abc", ".dae"), MODEL),
          ".blend": BLEND,
          **dict.fromkeys((".png", ".jpg", ".jpeg", ".tga", ".tif", ".tiff", ".bmp", ".psd", ".exr", ".hdr", ".webp"), IMAGE)}
+UNITY = {".prefab": PREFAB, ".mat": MATERIAL}   # what only a Unity package can say enough about: they name others by GUID
 ARCHIVES = (".zip", ".unitypackage")
-FORMAT = 1                       # of what's kept about each archive: raised when more is
+FORMAT = 2                       # of what's kept about each archive: raised when more is
 MAX_LISTED = 20_000              # files listed for one download
 MAX_MEMBERS = 50_000
 MAX_KEPT = 400                   # archives whose insides are kept
@@ -55,7 +57,7 @@ def might_hold(name: str) -> bool:
 
 
 class Item:
-    """One file Blender can open: source (the download it's in, relative to the product's folder), inside (its place in
+    """One file Blender can open, or this add-on can for it: source (the download it's in, relative to the product's folder), inside (its place in
     it: () for the download itself, (name,) in a .zip or a package, (package, name) in a package in a .zip), and for
     one in a Unity package, its guid."""
     __slots__ = ("kind", "source", "inside", "size", "guid")
@@ -136,7 +138,7 @@ def _package(stream, at, stop) -> dict:
     items, images = [], {}
     for guid, a in assets.items():
         path = rules.clean_text(a["path"], 1000)
-        which = kind(path)
+        which = kind(path) or UNITY.get(os.path.splitext(path)[1].lower())
         if a["size"] is None or not which or not path:
             continue
         if which == IMAGE:
@@ -252,8 +254,7 @@ def look(lib, product, keep: Path | None = None, tell=lambda name, part: None, s
         for under, looks in held["looks"]:
             out.looks[(rel, *under)] = looks
         out.unread += [(f"{rel} › {name}", reason) for name, reason in held["unread"]]
-    order = {MODEL: 0, BLEND: 1, IMAGE: 2}
-    out.items.sort(key=lambda i: (order[i.kind], i.name.casefold(), i.source.casefold(), i.path.casefold()))
+    out.items.sort(key=lambda i: (ORDER.index(i.kind), i.name.casefold(), i.source.casefold(), i.path.casefold()))
     return out
 
 
@@ -341,6 +342,34 @@ def take_out(lib, product, items: list[Item], folder: Path, tell=lambda part: No
     if missing:
         raise CantOpen("That download has changed since Blender looked in it. Choose Reload, then try again.")
     return out
+
+
+def through(lib, product, where: tuple, read, tell=lambda part: None, stop=lambda: None) -> None:
+    """One of a product's Unity packages (an archive, as Item.archive has it), read from end to end: read(guid, part, size,
+    stream) is given each asset and .meta, and says whether it took it. Raises CantOpen."""
+    path = lib.path(product, where[0])
+    if path is None:
+        raise CantOpen("That file isn't in your library any more.")
+
+    def checkpoint(at):
+        """Between the package's parts."""
+        def now():
+            stop()
+            at()
+        return now
+    try:
+        if len(where) == 1:
+            with open(path, "rb") as fh:
+                packagereader.read_unitypackage(fh, on_asset=read, checkpoint=checkpoint(_progress(fh, path.stat().st_size, tell)))
+            return
+        with zipfile.ZipFile(path) as zf:
+            info = next((i for i in zf.infolist()[:MAX_MEMBERS] if packagereader.member_name(i) == where[1]), None)
+            if info is None:
+                raise CantOpen("That download has changed since Blender looked in it. Choose Reload, then try again.")
+            with zf.open(info) as member:
+                packagereader.read_unitypackage(member, on_asset=read, checkpoint=checkpoint(lambda: None))
+    except UNREADABLE as e:
+        raise e if isinstance(e, CantOpen) else CantOpen(why(e)) from e
 
 
 def named_in(path: Path) -> list[str]:

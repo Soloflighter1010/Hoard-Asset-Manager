@@ -370,8 +370,30 @@ class _Opener:
                 if holder is not None and holder.node is not None:
                     made.node = holder.node
                     self.draws(made, made.node)
-        out.top = next((n for n, t in out.things.items() if t.kind == TRANSFORM and not out.things.get(t.father)), 0)
+        self.taken_out(out.things)
+        out.top = next((n for n, t in out.things.items() if t.kind == TRANSFORM and not t.gone and not out.things.get(t.father)), 0)
         return out
+
+    @staticmethod
+    def taken_out(things: dict[int, _Thing]) -> None:
+        """An object a prefab takes out goes with all that's on it and in it, for every prefab that uses this one."""
+        gone = [n for n, t in things.items() if t.kind == GAME_OBJECT and t.gone]
+        if not gone:
+            return
+        inside: dict[int, list[_Thing]] = {}
+        on: dict[int, list[_Thing]] = {}
+        for t in things.values():
+            on.setdefault(t.holder, []).append(t)
+            if t.kind == TRANSFORM and t.father in things:
+                inside.setdefault(things[t.father].holder, []).append(t)
+        seen = set()
+        while gone:
+            n = gone.pop()
+            if n not in seen:
+                seen.add(n)
+                for t in on.get(n, ()):
+                    t.gone = True
+                gone += [t.holder for t in inside.get(n, ())]
 
     def draws(self, made: _Thing, node: Node) -> None:
         """What a renderer, or a mesh filter, says of its node."""
@@ -513,10 +535,9 @@ class _Opener:
     def tree(self, asset: _Asset) -> list[Node]:
         """The nodes put together: what's in what, without what was taken out, with their bones and scripts."""
         things, tops = asset.things, []
-        of = {n: t.node for n, t in things.items() if t.kind == TRANSFORM and t.node is not None}
-        lost = {id(t.node) for t in things.values() if t.kind == GAME_OBJECT and t.gone and t.node is not None}
+        of = {n: t.node for n, t in things.items() if t.kind == TRANSFORM and t.node is not None and not t.gone}
         for n, thing in things.items():
-            if thing.kind != TRANSFORM or thing.node is None or id(thing.node) in lost:
+            if thing.kind != TRANSFORM or thing.node is None or thing.gone:
                 continue
             above = of.get(thing.father)
             if above is None:
@@ -541,7 +562,7 @@ class _Opener:
                         if drawn is not None and drawn.node is not None:
                             drawn.node.lod = level
         # (what an object's number means, for what a script says: its GameObject, or anything on it)
-        self.by_number = {n: node for n, t in things.items() for node in [t.node or holders.get(t.holder)] if node is not None}
+        self.by_number = {n: node for n, t in things.items() for node in [t.node or holders.get(t.holder)] if node is not None and not t.gone}
         kept, waiting = set(), list(tops)
         while waiting:   # (only what the tops lead to: never round in a circle)
             node = waiting.pop()
