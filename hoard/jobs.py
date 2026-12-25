@@ -1693,8 +1693,9 @@ class Jobs:
             return
         done = dict(self.state.get("report") or {})
         asked = {str(x) for x in done.pop("asked", None) or []}
-        if "booth" not in (done.get("stores_done") or []):   # not signed in to Booth, Booth unreachable...: none added
-            lines = [str(x) for x in (*(done.get("problems") or []), *(done.get("skipped_list") or []))]
+        ended = "booth" in (done.get("stores_done") or [])
+        lines = [str(x) for x in (*(done.get("problems") or []), *(done.get("skipped_list") or []))]
+        if not ended and not asked:   # not signed in to Booth, Booth unreachable...: none added
             if any("not signed in" in x or "sign in to Booth again" in x for x in lines):
                 said = "Nothing was added: you're not signed in to Booth. Sign in to it (Stores, then Sign in), then try again."
             else:
@@ -1702,13 +1703,16 @@ class Jobs:
                 said = "Couldn't add them to your Booth library" + (f": {why}" if why else ".")
             self._set(task="free", report=done, message=said, error=said)
             return
-        left = self._free_left(done)
+        # (Booth went away, or signed Hoard out, part-way: those it was asked for by then are listed all the same)
+        why = next((x for x in lines if "sign in to Booth again" in x or "sync stopped" in x), lines[0] if lines else "see the log")
+        left = self._free_left(done) if ended else f" Then it stopped before the rest: {why.removeprefix('Booth: ')}"
         if not asked:
             self._set(task="free", report=done, partial=True, message="Nothing was added." + left)
             return
         self._quick_refresh(["booth"])   # (they're in your Booth library now: listed, and the wishlist read again)
         if not (self._forced or self.stop.is_set() or self.state.get("error")) and self._free_unlisted(asked):
-            self._refresh(["booth"])     # (more of them than a quick refresh looks at, or not at its start: all of it read)
+            self._refresh(["booth"], skip_imported=True)   # (more of them than a quick refresh looks at, or not at its
+            # start: all of it read, unless it's one you brought in from saved pages, which only you replace)
         if self._forced:
             return
         if self.stop.is_set() or self.state.get("error"):   # (Booth was asked; its library wasn't read again)
@@ -1728,7 +1732,7 @@ class Jobs:
             said = (f"Added {plural(len(asked), 'free product')} to your Booth library. Nothing was downloaded: "
                     + ("download it from your library when you want it." if len(asked) == 1
                        else "download the ones you want from your library."))
-        self._set(task="free", report=done, partial=bool(done.get("failed") or done.get("skipped") or missing) or None, message=said + left)
+        self._set(task="free", report=done, partial=bool(not ended or done.get("failed") or done.get("skipped") or missing) or None, message=said + left)
 
     def _free_unlisted(self, asked: set) -> int | None:
         """How many of the Booth items just asked for (their ids) your Booth library, read again since, doesn't list.

@@ -261,8 +261,9 @@ class Task(IsolatedTestCase):
             if refresh:
                 refresh(job)
 
-        def refresh_all(stores):
-            """All of Booth's library, read."""
+        def refresh_all(stores, skip_imported=False):
+            """All of Booth's library, read: never one that was brought in from saved pages."""
+            self.assertTrue(skip_imported)
             calls.append(("refresh", stores))
             lists(listed if whole is None else whole)
         with mock.patch.object(job, "_download", download), mock.patch.object(job, "_quick_refresh", quick), \
@@ -317,6 +318,14 @@ class Task(IsolatedTestCase):
         self.assertTrue(job.state["error"])
         job, _ = self.run_free({"stores_done": [], "failed": 1, "problems": ["Booth: Booth isn't answering"]})
         self.assertEqual(job.state["message"], "Couldn't add them to your Booth library: Booth isn't answering")
+        # Booth signing Hoard out part-way: those added by then are said, and listed
+        job, calls = self.run_free({"stores_done": [], "failed": 1, "asked": ["1", "2"],
+                                    "problems": ["Booth: Booth session expired - sign in to Booth again (Stores, then Sign in)"]}, listed=["1", "2"])
+        self.assertEqual(job.state["message"], "Added 2 free products to your Booth library. Nothing was downloaded: download "
+                                               "the ones you want from your library. Then it stopped before the rest: Booth "
+                                               "session expired - sign in to Booth again (Stores, then Sign in)")
+        self.assertTrue(job.state["partial"])
+        self.assertIn(("quick refresh", ["booth"]), calls)
         # a page with no free files, and one that failed
         job, calls = self.run_free({"skipped": 1, "failed": 1})
         self.assertEqual(job.state["message"], "Nothing was added. 1 left out (the log says why). 1 couldn't be added (see the log).")
