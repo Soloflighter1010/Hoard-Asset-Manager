@@ -67,7 +67,7 @@
 /* what only some poses have */
 .hm :is(.hm-eyes-happy, .hm-eyes-shut, .hm-brows, .hm-m-o, .hm-m-grin, .hm-m-wavy, .hm-m-flat, .hm-drops, .hm-burst,
         .hm-page, .hm-sweat, .hm-jug, .hm-confetti, .hm-dots, .hm-alert, .hm-off, .hm-hat, .hm-zzz, .hm-eyes-wink,
-        .hm-eyes-star, .hm-m-tongue, .hm-glasses, .hm-lamp) { display: none; }
+        .hm-eyes-star, .hm-m-tongue, .hm-glasses, .hm-lamp, .hm-wear) { display: none; }
 
 /* Idle: it breathes, blinks, and its sparkle catches the light now and then */
 .hm[data-pose="idle"] .hm-all { animation: hm-bob 2.8s ease-in-out infinite; }

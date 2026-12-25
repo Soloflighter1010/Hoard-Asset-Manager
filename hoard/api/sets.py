@@ -84,10 +84,10 @@ def _sets_view(self) -> dict:
 
 
 def booth_listed(srv) -> bool:
-    """Whether Hoard knows what's in your Booth library, free downloads included: read from Booth in your sign-in,
-    and not left out in Settings. Only then is a product you have the files of, and it doesn't list, one to add to it."""
+    """Whether Hoard knows what's in your Booth library, free downloads included: read whole from Booth in your sign-in
+    (not only the start of it, by a quick refresh), and not left out in Settings. Only then is a product you have the files of, and it doesn't list, one to add to it."""
     info = srv.lib.snapshot()[1].get("booth") or {}
-    return bool(info.get("updated")) and info.get("source") == "refresh" and srv.cfg["booth"].get("include_free", True) is not False
+    return bool(info.get("updated")) and info.get("source") == "refresh" and not info.get("partial") and srv.cfg["booth"].get("include_free", True) is not False
 
 
 def _save_set_json(cfg: dict, doc: dict) -> dict:

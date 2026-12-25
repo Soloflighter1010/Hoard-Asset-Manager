@@ -376,6 +376,7 @@ class Library:
                     "error": clean_text(info.get("error"), 600) or None,
                     **{k: clean_text(info[k], 40) for k in ("refreshed", "updated", "first_read") if isinstance(info.get(k), str)},
                     **({"source": info["source"]} if info.get("source") in ("import", "refresh") else {}),
+                    **({"partial": True} if info.get("partial") is True else {}),   # (never read whole)
                     **adapters()[store].library_state(info),
                 }
         return out
@@ -419,15 +420,18 @@ class Library:
 
     def replace_store(self, store: str, items: list[dict], keep_others: bool = False) -> None:
         """Swap in a store's freshly read items and record the refresh. keep_others: the refresh couldn't read
-        everything (a Payhip shop), so items it didn't find are kept rather than dropped."""
+        everything (a Payhip shop, or a quick refresh), so items it didn't find are kept rather than dropped; until the
+        store has been read whole once, its record says so (partial)."""
         with self.changing():
+            old = self.data["stores"].get(store) or {}
+            partial = keep_others and (not old.get("updated") or old.get("partial") is True)
             if keep_others:
                 found = {i["key"] for i in items}
                 items = items + [i for i in self.data["items"] if i["store"] == store and i["key"] not in found]
             first = self._stamp(store, items)
             self.data["items"] = [i for i in self.data["items"] if i["store"] != store] + items
             self.data["stores"][store] = {"updated": now_iso(), "count": len(items), "error": None, "source": "refresh",
-                                          "first_read": first}
+                                          "first_read": first, **({"partial": True} if partial else {})}
             self.save()
 
     def merge_store(self, store: str, items: list[dict], kept: dict | None = None) -> int:

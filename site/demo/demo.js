@@ -357,7 +357,8 @@
     if (theme) {   // (its colours, its look today and whether it has shapes of its own, as Hoard's own answer says)
       d.theme_css = theme[d.mode] || theme.system;
       d.look = (DATA.looks || {})[d.theme] || d.theme;
-      d.shaped = (DATA.shaped || []).includes(d.look);
+      d.shape = (DATA.shapes || {})[d.look] || "";
+      d.shaped = !!d.shape;
     }
     // (the Library reads it from /api/library, Downloads and Local from /api/assets: issue #459)
     for (const path of ["/api/library", "/api/assets"]) { const view = at(path); if (view) view.display = d; }

@@ -189,6 +189,16 @@
 .pv.cut, .pv.cut :is(.pv-btn, .pv-tile, .pv-search, .pv-notice, .pv-file, .pv-win, .pv-dlrow, .pv-art.big, .pv-tab.on, .pv-toast) {
   border-radius: 0; clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px); }
 .pv.cut .pv-btn.primary { box-shadow: 0 0 12px color-mix(in srgb, var(--gold) 35%, transparent); }
+/* Drips (Catacomb's) and paws (Paws and Bows'), as the app's finery.css draws them, as much as a small picture needs */
+.pv:is(.drips, .paws) .pv-bar { position: relative; }
+.pv.drips .pv-bar::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; z-index: 1; height: 13px; pointer-events: none;
+  background: color-mix(in srgb, var(--cave) 14%, #000); -webkit-mask: url(theme-drips.svg) 0 0 / 90px 13px repeat-x; mask: url(theme-drips.svg) 0 0 / 90px 13px repeat-x; }
+.pv.drips :is(.pv-btn, .pv-search, .pv-tab.on, .pv-chip, .pv-toast, .pv-win) { border-radius: 4px; }
+.pv.drips .pv-art { border-radius: 18px 18px 3px 3px; }
+.pv.paws .pv-bar::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; z-index: 1; height: 6px; pointer-events: none;
+  background: radial-gradient(circle at 8px 0, color-mix(in srgb, var(--gold) 38%, var(--cave)) 6px, transparent 6.5px) 0 0 / 16px 6px repeat-x; }
+.pv.paws :is(.pv-btn, .pv-search, .pv-tab.on, .pv-chip, .pv-toast) { border-radius: 999px; }
+.pv.paws :is(.pv-art, .pv-win, .pv-notice, .pv-file) { border-radius: 16px; }
 @container (max-width: 520px) {
   .pv-side { display: none; }
   .pv-detail { flex-direction: column; }
