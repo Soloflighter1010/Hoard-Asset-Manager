@@ -1,0 +1,145 @@
+"""A Hoard library to try Hoard for Blender on: sealed by Hoard's own code, with models Blender made (make_models.py).
+
+    python3 -m tests.blender.sample_library MODELS HOME     makes HOME/data and HOME/library
+"""
+from __future__ import annotations
+
+import gzip
+import io
+import json
+import os
+import sys
+import tarfile
+import zipfile
+from pathlib import Path
+
+BODY, HAIR, BODY_MAP, HAIR_MAP, NORMAL_MAP, FBX, SCRIPT, FOLDER = (c * 32 for c in "123456ab")
+PAGE = "https://booth.pm/en/items/4242"
+PRIVATE = "https://app.gumroad.com/d/0123456789abcdef"   # a buyer's own page, which nothing shared may have in it
+
+
+def material(name: str, textures: dict, colour: str = "{r: 1, g: 1, b: 1, a: 1}", floats: dict | None = None, old: bool = False) -> bytes:
+    """A Unity material as Unity 2022 writes one (or, with old, as Unity 5 did)."""
+    lines = ["%YAML 1.1", "%TAG !u! tag:unity3d.com,2011:", "--- !u!21 &2100000", "Material:", "  serializedVersion: 8",
+             f"  m_Name: {name}", "  m_Shader: {fileID: 4800000, guid: " + "f" * 32 + ", type: 3}", "  m_CustomRenderQueue: -1",
+             "  m_SavedProperties:", "    serializedVersion: 3", "    m_TexEnvs:"]
+    for key, guid in textures.items():
+        where = "{fileID: 2800000, guid: " + guid + ", type: 3}" if guid else "{fileID: 0}"
+        if old:
+            lines += ["      data:", "        first:", f"          name: {key}", "        second:", f"          m_Texture: {where}",
+                      "          m_Scale: {x: 1, y: 1}", "          m_Offset: {x: 0, y: 0}"]
+        else:
+            lines += [f"    - {key}:", f"        m_Texture: {where}", "        m_Scale: {x: 2, y: 1}", "        m_Offset: {x: 0.5, y: 0}"]
+    lines += ["    m_Ints: []", "    m_Floats:"] + [f"    - {k}: {v}" for k, v in (floats or {"_Cutoff": 0.5}).items()]
+    lines += ["    m_Colors:", f"    - _Color: {colour}"]
+    return "\n".join(lines).encode()
+
+
+def package(assets: dict, metas: dict | None = None) -> bytes:
+    """A .unitypackage as Unity makes one: {guid: (path, bytes, or None for a folder)}."""
+    raw = io.BytesIO()
+    with tarfile.open(fileobj=raw, mode="w", format=tarfile.USTAR_FORMAT) as tar:
+        def add(name, data):
+            """One entry."""
+            info = tarfile.TarInfo(name)
+            info.size = len(data)
+            tar.addfile(info, io.BytesIO(data))
+        for guid, (path, data) in assets.items():
+            if data is not None:
+                add(f"{guid}/asset", data)
+            add(f"{guid}/asset.meta", (metas or {}).get(guid) or f"fileFormatVersion: 2\nguid: {guid}\n".encode() + b"DefaultImporter:\n" * 12)
+            add(f"{guid}/pathname", path.encode())
+    return gzip.compress(raw.getvalue())
+
+
+def avatar(models: Path) -> bytes:
+    """An avatar's package: the model's settings give its Body material a Unity material with another name; its hair,
+    which they leave alone, has a material of the same name."""
+    meta = ("fileFormatVersion: 2\nguid: " + FBX + "\nModelImporter:\n  serializedVersion: 22200\n  internalIDToNameTable: []\n"
+            "  externalObjects:\n  - first:\n      type: UnityEngine:Material\n      assembly: UnityEngine.CoreModule\n      name: Body\n"
+            "    second: {fileID: 2100000, guid: " + BODY + ", type: 2}\n  materials:\n    materialImportMode: 2\n").encode()
+    read = lambda name: (models / name).read_bytes()   # noqa: E731
+    return package({
+        FOLDER: ("Assets/Kitsu", None),
+        FBX: ("Assets/Kitsu/Rusk/FBX/Rusk.fbx", read("avatar.fbx")),
+        BODY: ("Assets/Kitsu/Rusk/Materials/M_Rusk_Body.mat", material("M_Rusk_Body", {"_MainTex": BODY_MAP, "_BumpMap": NORMAL_MAP, "_MaskMap": None},
+                                                                       "{r: 1, g: 0.9, b: 0.8, a: 1}")),
+        HAIR: ("Assets/Kitsu/Rusk/Materials/Hair.mat", material('"\\u9AEA Hair"', {"_MainTex": HAIR_MAP}, floats={"_TransparentMode": 2}, old=True)),
+        BODY_MAP: ("Assets/Kitsu/Rusk/Textures/body.png", read("body.png")),
+        HAIR_MAP: ("Assets/Kitsu/Rusk/Textures/hair.png", read("hair.png")),
+        NORMAL_MAP: ("Assets/Kitsu/Rusk/Textures/body_n.png", read("body_n.png")),
+        SCRIPT: ("Assets/Kitsu/Rusk/Editor/Setup.cs", b"class Setup {}"),
+    }, {FBX: meta})
+
+
+def zipped(files: dict) -> bytes:
+    """A .zip of {name: bytes}."""
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as zf:
+        for name, data in files.items():
+            zf.writestr(name, data)
+    return out.getvalue()
+
+
+def locked(data: bytes) -> bytes:
+    """The same .zip, saying its files are locked with a password."""
+    out = bytearray(data)
+    for sign, at in ((b"PK\x03\x04", 6), (b"PK\x01\x02", 8)):
+        n = out.find(sign)
+        while n >= 0:
+            out[n + at] |= 1
+            n = out.find(sign, n + 4)
+    return bytes(out)
+
+
+def make(models: Path, home: Path) -> Path:
+    """The library, and Hoard's own folder (home/data, which HOARD_DATA_DIR has to name) with its settings and key."""
+    from hoard import safety
+    data, root = home / "data", home / "library"
+    data.mkdir(parents=True, exist_ok=True)
+    read = lambda name: (models / name).read_bytes()   # noqa: E731
+    hat = {f"Hat/{n}": read(n) for n in ("hat.obj", "hat.mtl", "hat.gltf", "hat.bin", "hat.stl", "hat.ply", "hat.glb", "hat.blend")}
+    hat["Hat/felt.png"] = hat["Hat/textures/felt.png"] = read("textures/felt.png")
+    products = [
+        ("Booth", "Rusk Avatar", "Kitsu Studio", {"Rusk_v1.unitypackage": avatar(models), "_thumbnail.png": read("body.png")},
+         {"url": PAGE, "page": PAGE, "tags": ["avatar"], "your_note": "For Rusk\nBlue version"}),
+        ("Booth", "\u30ad\u30c4\u30cd\u306e\u30d1\u30fc\u30ab\u30fc", "Kitsu Studio", {"Hoodie_v2.zip": zipped({
+            "Hoodie/FBX/hoodie.fbx": read("hoodie.fbx"), "Hoodie/Textures/cloth.png": read("cloth.png"), "Hoodie/Old/cloth.png": read("body.png"),
+            "Hoodie/readme.txt": b"hi", "Hoodie/Hoodie.unitypackage": avatar(models), "Hoodie/more.7z": b"7z",
+            "__MACOSX/._hoodie.fbx": b"x"})}, {"tags": ["clothing"]}),
+        ("Gumroad", "Felt Hat", "Maker", {"Hat.zip": zipped(hat), "hat.blend": read("hat.blend"), "textures/felt.png": read("textures/felt.png"),
+                                         "hat.glb": read("hat.glb")}, {"url": PRIVATE, "page": "https://maker.gumroad.com/l/hat"}),
+        ("Payhip", "Locked Box", "Someone", {"box.zip": locked(zipped({"box.fbx": b"x" * 40}))}, {}),
+        ("Itch", "Painting Guide", "Author", {"guide.pdf": b"%PDF"}, {}),
+        ("Itch", "Broken Pack", "Author", {"broken.unitypackage": gzip.compress(b"not a package" * 99), "bad.fbx": b"not a model"}, {}),
+    ]
+    assets = []
+    for store, name, creator, files, more in products:
+        folder = root / store / creator / name
+        for rel, content in files.items():
+            (folder / rel).parent.mkdir(parents=True, exist_ok=True)
+            (folder / rel).write_bytes(content)
+        assets.append({"store": store, "name": name, "creator": creator, "folder": f"{store}/{creator}/{name}", "url": None, "variants": None,
+                       "added": "2026-12-01T00:00:00+00:00", "files": [f for f in files if not f.startswith("_")], "tags": [],
+                       "suggested_tags": [], **more})
+    mine = home / "my models"
+    mine.mkdir()
+    (mine / "mine.glb").write_bytes(read("hat.glb"))
+    assets.append({"store": "Local", "name": "My hat", "creator": "Me", "folder": "Local/_linked/abc", "location": str(mine), "url": None,
+                   "variants": None, "added": None, "files": ["mine.glb"], "tags": [], "suggested_tags": [], "note": "A test"})
+    from hoard.downloader import validate_catalog_entry
+    for a in assets:
+        if validate_catalog_entry(a):
+            raise AssertionError(validate_catalog_entry(a))
+    doc = safety.seal({"format": "hoard-catalog", "version": 3, "generated_at": "2026-12-25T00:00:00+00:00", "assets": assets,
+                       "sets": [{"name": "Winter", "items": [assets[1]["folder"], assets[2]["folder"], "Booth/Not/Here"]}]})
+    (root / "catalog.json").write_text(json.dumps(doc, ensure_ascii=False), "utf-8")
+    (data / "config.json").write_text(json.dumps({"root": str(root)}), "utf-8")
+    (data / "asset-updates.json").write_text(json.dumps({"items": {"x": {"store": "gumroad", "name": "Felt Hat", "files": ["a"]}}}), "utf-8")
+    return root
+
+
+if __name__ == "__main__":
+    os.environ["HOARD_DATA_DIR"] = str(Path(sys.argv[2]) / "data")
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
+    print(make(Path(sys.argv[1]), Path(sys.argv[2])))

@@ -1,0 +1,94 @@
+"""Build Hoard for Blender: python3 scripts/build_blender.py [--tag blender-vX.Y.Z] [--out DIR]
+
+Writes dist/blender/hoard-for-blender-<version>.zip and RELEASE_NOTES.md. One zip for every Blender from 4.0: the
+add-on (blender/hoard_for_blender) in a folder of its name, which 4.0 and 4.1 install as an add-on and 4.2 and newer
+as an extension, with the parts of Hoard it shares (SHARED), as they are, in its shared folder. The same files always
+build the same zip.
+"""
+from __future__ import annotations
+
+import argparse
+import ast
+import re
+import sys
+import zipfile
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(REPO / "scripts"))
+from build_release import build_date  # noqa: E402
+
+SOURCE = REPO / "blender" / "hoard_for_blender"
+NAME = SOURCE.name
+SHARED = ("rules.py", "packagereader.py", "paths.py")   # Hoard's own: plain Python 3.10, nothing from the rest of Hoard
+KEPT = (".py", ".json", ".toml", ".png", ".md")
+VERSION = re.compile(r"\d+\.\d+\.\d+")
+
+
+def version() -> str:
+    """The version, from the manifest; bl_info, for Blender 4.0 and 4.1, has to say the same."""
+    said = re.search(r'^version = "([^"]+)"$', (SOURCE / "blender_manifest.toml").read_text("utf-8"), re.M)[1]
+    if not VERSION.fullmatch(said):
+        sys.exit(f"blender_manifest.toml's version {said!r} isn't one Hoard for Blender uses (1.2.3).")
+    tree = ast.parse((SOURCE / "__init__.py").read_text("utf-8"))
+    info = next(ast.literal_eval(n.value) for n in tree.body if isinstance(n, ast.Assign) and n.targets[0].id == "bl_info")
+    if ".".join(map(str, info["version"])) != said:
+        sys.exit(f"__init__.py's bl_info says {info['version']}, and blender_manifest.toml says {said}.")
+    return said
+
+
+def files() -> dict[str, bytes]:
+    """What goes in the zip: {its name there: what it holds}."""
+    out = {f"{NAME}/{p.relative_to(SOURCE).as_posix()}": p.read_bytes() for p in sorted(SOURCE.rglob("*"))
+           if p.is_file() and p.suffix in KEPT and "__pycache__" not in p.parts and p.relative_to(SOURCE).parts[0] != "shared"}
+    out[f"{NAME}/shared/__init__.py"] = b'"""Parts of Hoard itself, as they are (scripts/build_blender.py puts them here)."""\n'
+    for name in SHARED:
+        out[f"{NAME}/shared/{name}"] = (REPO / "hoard" / name).read_bytes()
+    out[f"{NAME}/logo.png"] = (REPO / "packaging" / "icons" / "hoard-128.png").read_bytes()
+    out[f"{NAME}/LICENSE"] = (REPO / "LICENSE").read_bytes()
+    return out
+
+
+def notes(ver: str) -> str:
+    """This version's part of the add-on's changelog, and how to install it."""
+    text = (SOURCE / "CHANGELOG.md").read_text("utf-8")
+    m = re.search(rf"^## {re.escape(ver)}\n(.*?)(?=^## |\Z)", text, re.M | re.S)
+    if not m:
+        sys.exit(f"blender/{NAME}/CHANGELOG.md has no '## {ver}' section")
+    return (m[1].strip() + "\n\n## Installing\n\nDownload `hoard-for-blender-" + ver + ".zip` below (don't unpack it), then drag it "
+            "into Blender's window. In Blender 4.0 and 4.1, choose **Edit › Preferences › Add-ons › Install...** instead. "
+            "It needs Blender 4.0 or newer, and the Hoard app with some downloads.\n\n"
+            "[How to use it](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/Hoard-for-Blender)\n")
+
+
+def build(out: Path) -> Path:
+    """The zip, in out."""
+    ver, held = version(), files()
+    out.mkdir(parents=True, exist_ok=True)
+    zipped, date = out / f"hoard-for-blender-{ver}.zip", build_date(sorted(SOURCE.glob("*.py")))
+    with zipfile.ZipFile(zipped, "w", zipfile.ZIP_DEFLATED) as zf:
+        for name in sorted(held):
+            info = zipfile.ZipInfo(name, date_time=date)
+            info.compress_type, info.external_attr = zipfile.ZIP_DEFLATED, 0o644 << 16
+            zf.writestr(info, held[name])
+    return zipped
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Build it, checking the tag being released when there is one."""
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--tag")
+    ap.add_argument("--out", type=Path, default=REPO / "dist" / "blender")
+    args = ap.parse_args(argv)
+    ver = version()
+    if args.tag and args.tag != f"blender-v{ver}":
+        sys.exit(f"{args.tag} isn't this version's tag: blender-v{ver}.")
+    text = notes(ver)
+    zipped = build(args.out)
+    (args.out / "RELEASE_NOTES.md").write_text(text, "utf-8")
+    print(f"Wrote {zipped} ({zipped.stat().st_size // 1024} KB)")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

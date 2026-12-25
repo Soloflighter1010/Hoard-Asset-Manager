@@ -1,0 +1,458 @@
+"""What's inside a product's files that Blender can open, and taking one of them out.
+
+A download is often a .zip or a .unitypackage. This lists the models, .blend files and pictures in it, and takes out
+only the one you import, into a folder of Blender's own temporary files. Nothing in your library is changed. A download
+is a file anyone could have made, so names are made safe, nothing is written outside that folder, and a package is read
+by Hoard's own reader (shared/packagereader.py), which checks every size it claims. No Blender in this file.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import posixpath
+import shutil
+import zipfile
+import zlib
+from pathlib import Path
+from urllib.parse import unquote
+
+from . import unity
+from .shared import packagereader, rules
+
+MODEL, BLEND, IMAGE = "MODEL", "BLEND", "IMAGE"
+KINDS = {**dict.fromkeys((".fbx", ".obj", ".glb", ".gltf", ".vrm", ".stl", ".ply", ".usd", ".usda", ".usdc", ".usdz", ".abc", ".dae"), MODEL),
+         ".blend": BLEND,
+         **dict.fromkeys((".png", ".jpg", ".jpeg", ".tga", ".tif", ".tiff", ".bmp", ".psd", ".exr", ".hdr", ".webp"), IMAGE)}
+ARCHIVES = (".zip", ".unitypackage")
+FORMAT = 1                       # of what's kept about each archive: raised when more is
+MAX_LISTED = 20_000              # files listed for one download
+MAX_MEMBERS = 50_000
+MAX_KEPT = 400                   # archives whose insides are kept
+ROOM_TO_SPARE = 256 << 20        # left free on the disk, at least
+LONGEST = 230                    # characters in a path on Windows, with room for what an importer adds
+UNREADABLE = (packagereader.NotAPackage, zipfile.BadZipFile, zipfile.LargeZipFile, NotImplementedError, RuntimeError, OSError,
+              EOFError, zlib.error, ValueError)
+
+
+class Stopped(Exception):
+    """You pressed Esc, or Blender is closing."""
+
+
+class CantOpen(ValueError):
+    """Why a file couldn't be read or taken out, in words for the panel."""
+
+
+def kind(name: str) -> str | None:
+    """MODEL, BLEND or IMAGE by a file's ending, or None for one Blender doesn't open. Not macOS's own hidden twins."""
+    last = name.replace("\\", "/").rsplit("/", 1)[-1]
+    return None if last.startswith("._") else KINDS.get(os.path.splitext(last)[1].lower())
+
+
+def might_hold(name: str) -> bool:
+    """Could this download hold something for Blender: a file it opens, or an archive, which may?"""
+    return name.lower().endswith(ARCHIVES) or kind(name) in (MODEL, BLEND)
+
+
+class Item:
+    """One file Blender can open: source (the download it's in, relative to the product's folder), inside (its place in
+    it: () for the download itself, (name,) in a .zip or a package, (package, name) in a package in a .zip), and for
+    one in a Unity package, its guid."""
+    __slots__ = ("kind", "source", "inside", "size", "guid")
+
+    def __init__(self, kind_, source, inside=(), size=None, guid=None):
+        self.kind, self.source, self.inside, self.size, self.guid = kind_, source, tuple(inside), size, guid
+
+    @property
+    def path(self) -> str:
+        """Where it is, in its archive or the product's folder."""
+        return self.inside[-1] if self.inside else self.source
+
+    @property
+    def name(self) -> str:
+        """Its own name."""
+        return self.path.rsplit("/", 1)[-1]
+
+    @property
+    def archive(self) -> tuple:
+        """The archive it's in: a download, or a package in one. () for a file of its own."""
+        return (self.source, *self.inside[:-1]) if self.inside else ()
+
+
+class Contents:
+    """What a product's downloads hold: items, what each Unity package says about its models (looks: {archive:
+    {"models", "materials", "images"}}), and the archives that couldn't be read ([(name, why)])."""
+
+    def __init__(self):
+        self.items: list[Item] = []
+        self.looks: dict[tuple, dict] = {}
+        self.unread: list[tuple[str, str]] = []
+
+    def of(self, which: str) -> list[Item]:
+        """The items of one kind."""
+        return [i for i in self.items if i.kind == which]
+
+
+def why(e: BaseException) -> str:
+    """Why an archive couldn't be read, as the panel says it."""
+    if isinstance(e, CantOpen):
+        return str(e)
+    if isinstance(e, NotImplementedError):
+        return "It's packed in a way Blender can't read. Unpack it yourself first."
+    if isinstance(e, RuntimeError) and "password" in str(e).lower():
+        return "It's locked with a password. Unpack it yourself first."
+    return "It couldn't be read. It may be damaged."
+
+
+# ----------------------------------------------------------------------------- listing
+
+def _package(stream, at, stop) -> dict:
+    """What one .unitypackage holds: {"items": [[kind, path, size, guid]], "models": {guid: {a material in the model: a
+    Unity material's guid}}, "materials": {guid: unity.material(...)}, "images": {guid: path}}."""
+    models, materials = {}, {}
+
+    def read(guid, part, size, gz) -> bool:
+        """A model's settings and each material are read; everything else is passed by."""
+        if size > unity.MAX_READ or (part == "asset.meta" and size < 200):
+            return False
+        data = gz.read(size)
+        if len(data) != size:
+            raise packagereader.NotAPackage("the package ends partway")
+        if part == "asset.meta":
+            uses = unity.model_materials(data)
+            if uses:
+                models[guid] = uses
+        else:
+            found = unity.material(data)
+            if found:
+                materials[guid] = found
+        return True
+
+    def checkpoint():
+        """Between the package's parts: how far it's got, and whether to stop."""
+        stop()
+        at()
+    assets = packagereader.read_unitypackage(stream, on_asset=read, checkpoint=checkpoint)
+    items, images = [], {}
+    for guid, a in assets.items():
+        path = rules.clean_text(a["path"], 1000)
+        which = kind(path)
+        if a["size"] is None or not which or not path:
+            continue
+        if which == IMAGE:
+            images[guid] = path
+        items.append([which, path, a["size"], guid])
+    items.sort(key=lambda i: i[1].casefold())
+    return {"items": items[:MAX_LISTED], "models": {g: m for g, m in models.items() if g in assets},
+            "materials": materials, "images": images}
+
+
+def _progress(fh, size, tell):
+    """A function that tells how much of an open file has been read, 0 to 1."""
+    def at():
+        """Say how far the file has been read."""
+        tell(min(fh.tell() / size, 1.0) if size else 1.0)
+    return at
+
+
+def read_archive(path: Path, tell=lambda part: None, stop=lambda: None) -> dict:
+    """What an archive holds: {"items": [[kind, inside, size, guid]], "looks": [[inside of the package, its looks]], "unread":
+    [[name, why]]}. Raises one of UNREADABLE when it can't be read at all."""
+    out = {"items": [], "looks": [], "unread": []}
+    size = path.stat().st_size
+
+    def add(package: dict, under: list):
+        """A package's items and looks, under its place in the download."""
+        out["items"] += [[k, [*under, p], s, g] for k, p, s, g in package.pop("items")]
+        out["looks"].append([under, package])
+    if path.name.lower().endswith(".unitypackage"):
+        with open(path, "rb") as fh:
+            add(_package(fh, _progress(fh, size, tell), stop), [])
+        return out
+    with zipfile.ZipFile(path) as zf:
+        infos = [i for i in zf.infolist()[:MAX_MEMBERS] if not i.is_dir()]
+        total, done = sum(i.compress_size for i in infos if i.filename.lower().endswith(".unitypackage")) or 1, 0
+        for info in infos:
+            stop()
+            name = packagereader.member_name(info)
+            which = kind(name)
+            if which and not info.flag_bits & 1:
+                out["items"].append([which, [name], info.file_size, None])
+            elif which or name.lower().endswith(ARCHIVES) and info.flag_bits & 1:
+                out["unread"].append([name, "It's locked with a password. Unpack it yourself first."])
+            elif name.lower().endswith(".unitypackage"):
+                try:
+                    with zf.open(info) as member:
+                        add(_package(member, lambda done=done: tell(done / total), stop), [name])
+                except UNREADABLE as e:
+                    out["unread"].append([name, why(e)])
+                done += info.compress_size
+            elif name.lower().endswith((".zip", ".rar", ".7z")):
+                out["unread"].append([name, "It's an archive inside an archive. Unpack it yourself first."])
+    out["items"] = out["items"][:MAX_LISTED]
+    out["unread"] = out["unread"][:50]
+    return out
+
+
+def _kept_at(keep: Path | None, path: Path) -> Path | None:
+    """Where what an archive holds is kept: a name made from its path, size and time, so a changed one is read again."""
+    if keep is None:
+        return None
+    st = path.stat()
+    seen = json.dumps([FORMAT, str(path), st.st_size, st.st_mtime_ns])
+    return keep / (hashlib.sha256(seen.encode("utf-8", "surrogatepass")).hexdigest()[:40] + ".json")
+
+
+def archive(path: Path, keep: Path | None = None, tell=lambda part: None, stop=lambda: None) -> dict:
+    """read_archive's answer, kept in keep (a folder of the add-on's own) so the next look is instant."""
+    at = _kept_at(keep, path)
+    if at is not None:
+        try:
+            held = json.loads(at.read_text("utf-8"))
+            if isinstance(held, dict) and all(isinstance(held.get(k), list) for k in ("items", "looks", "unread")):
+                os.utime(at)
+                return held
+        except (OSError, ValueError, RecursionError):
+            pass
+    out = read_archive(path, tell, stop)
+    if at is not None:
+        try:
+            keep.mkdir(parents=True, exist_ok=True)
+            draft = at.with_suffix(f".{os.getpid()}.new")
+            draft.write_text(json.dumps(out, ensure_ascii=False), "utf-8", "surrogatepass")
+            os.replace(draft, at)
+            files = sorted(keep.glob("*.json"), key=lambda f: f.stat().st_mtime, reverse=True)
+            for old in files[MAX_KEPT:]:
+                old.unlink()
+        except OSError:
+            pass   # (only kept to save time)
+    return out
+
+
+def look(lib, product, keep: Path | None = None, tell=lambda name, part: None, stop=lambda: None) -> Contents:
+    """Everything in a product's downloads that Blender can open. tell(name, 0 to 1) as each archive is read; stop() is
+    called often, and may raise to end it."""
+    out = Contents()
+    for rel in product.files:
+        stop()
+        which = kind(rel)
+        archived = rel.lower().endswith(ARCHIVES)
+        path = lib.path(product, rel) if which or archived else None
+        if path is None:
+            continue
+        if which:
+            out.items.append(Item(which, rel, (), path.stat().st_size))
+            continue
+        try:
+            held = archive(path, keep, lambda part, rel=rel: tell(rel, part), stop)
+        except UNREADABLE as e:
+            out.unread.append((rel, why(e)))
+            continue
+        out.items += [Item(k, rel, inside, size, guid) for k, inside, size, guid in held["items"]]
+        for under, looks in held["looks"]:
+            out.looks[(rel, *under)] = looks
+        out.unread += [(f"{rel} › {name}", reason) for name, reason in held["unread"]]
+    order = {MODEL: 0, BLEND: 1, IMAGE: 2}
+    out.items.sort(key=lambda i: (order[i.kind], i.name.casefold(), i.source.casefold(), i.path.casefold()))
+    return out
+
+
+# ----------------------------------------------------------------------------- taking files out
+
+def _target(folder: Path, path: str, taken: set, n: int) -> Path:
+    """Where a file goes under folder: as its own path says, each name made safe, so files that name each other still
+    find each other; or in a short numbered folder when that would be too long for Windows."""
+    parts = packagereader.out_parts(path)
+    if parts is None:
+        raise CantOpen("Its name leads outside the folder it's taken out to, so it was left where it is.")
+    target = folder.joinpath(*parts)
+    if os.name == "nt" and len(str(target)) > LONGEST:
+        target = folder / str(n) / rules.safe_name(parts[-1], 60)
+    while str(target).casefold() in taken:
+        target = target.with_name("_" + target.name)
+    taken.add(str(target).casefold())
+    target.parent.mkdir(parents=True, exist_ok=True)
+    return target
+
+
+def _write(target: Path, stream, size: int, stop) -> None:
+    """size bytes of stream, to a new file."""
+    if size > shutil.disk_usage(target.parent).free - ROOM_TO_SPARE:
+        raise CantOpen("There isn't room for it on the disk Blender keeps its temporary files on.")
+    with open(target, "xb") as out:
+        left = size
+        while left > 0:
+            stop()
+            chunk = stream.read(min(left, 1 << 20))
+            if not chunk:
+                raise packagereader.NotAPackage("it ends partway")
+            out.write(chunk)
+            left -= len(chunk)
+
+
+class _AllOut(Exception):
+    """Every file asked for is out: the rest of a package needn't be read."""
+
+
+def take_out(lib, product, items: list[Item], folder: Path, tell=lambda part: None, stop=lambda: None) -> dict[Item, Path]:
+    """Where each of these files is, ready for Blender: one that isn't in an archive is where it is in your library, and
+    the others are taken out into folder. Raises CantOpen, with why."""
+    out: dict[Item, Path] = {}
+    taken: set[str] = set()
+    archives: dict[tuple, list[Item]] = {}
+    for item in items:
+        if item.inside:
+            archives.setdefault(item.archive, []).append(item)
+            continue
+        path = lib.path(product, item.source)
+        if path is None:
+            raise CantOpen("That file isn't in your library any more.")
+        out[item] = path
+    for n, (where, wanted) in enumerate(archives.items()):
+        path = lib.path(product, where[0])
+        if path is None:
+            raise CantOpen("That file isn't in your library any more.")
+        under = folder / str(n)
+        try:
+            if where[0].lower().endswith(".unitypackage"):
+                with open(path, "rb") as fh:
+                    _from_package(fh, wanted, under, taken, out, _progress(fh, path.stat().st_size, tell), stop)
+            else:
+                with zipfile.ZipFile(path) as zf:
+                    members: dict[str, zipfile.ZipInfo] = {}
+                    for info in zf.infolist()[:MAX_MEMBERS]:
+                        members.setdefault(packagereader.member_name(info), info)
+                    if len(where) > 1:
+                        with zf.open(members[where[1]]) as member:
+                            _from_package(member, wanted, under, taken, out, lambda: None, stop)
+                    else:
+                        for k, item in enumerate(wanted):
+                            info = members[item.path]
+                            target = _target(under, item.path, taken, k)
+                            with zf.open(info) as member:
+                                _write(target, member, info.file_size, stop)
+                            out[item] = target
+                            tell((k + 1) / len(wanted))
+        except KeyError:
+            raise CantOpen("That download has changed since Blender looked in it. Choose Reload, then try again.") from None
+        except UNREADABLE as e:
+            raise CantOpen(why(e)) from e
+    missing = [i for i in items if i not in out]
+    if missing:
+        raise CantOpen("That download has changed since Blender looked in it. Choose Reload, then try again.")
+    return out
+
+
+def named_in(path: Path) -> list[str]:
+    """The files a .gltf or an .obj names and needs beside it (its .bin and pictures; its .mtl), as it writes them."""
+    ending = path.suffix.lower()
+    if ending not in (".gltf", ".obj") or path.stat().st_size > (256 << 20):
+        return []
+    if ending == ".obj":
+        names = []
+        with open(path, "rb") as fh:
+            for line in fh:
+                if line.startswith(b"mtllib "):
+                    names.append(line[7:].decode("utf-8", "replace").strip())
+                elif line.startswith((b"f ", b"vn ")):
+                    break   # (an .obj names its .mtl before its faces)
+        return names
+    try:
+        doc = json.loads(path.read_text("utf-8"))
+        uris = [x.get("uri") for k in ("buffers", "images") for x in doc.get(k) or []]
+    except (ValueError, AttributeError, TypeError, RecursionError):
+        return []
+    return [unquote(u) for u in uris if isinstance(u, str) and not u.startswith("data:")]
+
+
+def take_named(lib, product, item: Item, model: Path, folder: Path, stop=lambda: None) -> int:
+    """Put what a model in a .zip names (named_in) beside the copy that's been taken out, where it looks for them. A name
+    that leads outside the folder, or isn't in the .zip, is passed by. Returns how many were taken out."""
+    names, count = named_in(model), 0
+    path = lib.path(product, item.source)
+    if not names or path is None or len(item.inside) != 1 or not item.source.lower().endswith(".zip"):
+        return 0
+    top = os.path.realpath(folder)
+    try:
+        with zipfile.ZipFile(path) as zf:
+            members = {packagereader.member_name(i).replace("\\", "/").casefold(): i for i in zf.infolist()[:MAX_MEMBERS] if not i.is_dir()}
+            for name in dict.fromkeys(names[:500]):
+                name = name.replace("\\", "/")
+                info = members.get(posixpath.normpath(posixpath.join(posixpath.dirname(item.path), name)).casefold())
+                parts = [p for p in name.split("/") if p not in ("", ".")]
+                if info is None or info.flag_bits & 1 or not parts or any(rules.safe_name(p, 200) != p for p in parts if p != ".."):
+                    continue
+                target = Path(os.path.realpath(model.parent.joinpath(*parts)))
+                if not str(target).startswith(top + os.sep) or target.exists():
+                    continue
+                target.parent.mkdir(parents=True, exist_ok=True)
+                with zf.open(info) as member:
+                    _write(target, member, info.file_size, stop)
+                count += 1
+    except UNREADABLE as e:
+        raise CantOpen(why(e)) from e
+    return count
+
+
+def _from_package(stream, wanted: list[Item], under: Path, taken: set, out: dict, at, stop) -> None:
+    """These files of a .unitypackage, out of its stream."""
+    todo = {i.guid: i for i in wanted}
+
+    def read(guid, part, size, gz) -> bool:
+        """The asset when it's one of them."""
+        if part != "asset" or guid not in todo:
+            return False
+        item = todo.pop(guid)
+        target = _target(under, item.path, taken, len(out))
+        _write(target, gz, size, stop)
+        out[item] = target
+        if not todo:
+            raise _AllOut
+        return True
+
+    def checkpoint():
+        """Between the package's parts."""
+        stop()
+        at()
+    try:
+        packagereader.read_unitypackage(stream, on_asset=read, checkpoint=checkpoint)
+    except _AllOut:
+        pass
+
+
+# ----------------------------------------------------------------------------- a model's textures
+
+def looks_for(contents: Contents, item: Item, names: list[str]) -> dict[str, dict]:
+    """{a material's name in the model: the Unity material it uses}, for these names: the one the model's settings give
+    it, or else the package's material of the same name, as Unity itself looks for one."""
+    looks = contents.looks.get(item.archive)
+    if not looks:
+        return {}
+    given = {name.casefold(): looks["materials"].get(guid) for name, guid in looks["models"].get(item.guid, {}).items()}
+    by_name: dict[str, dict] = {}
+    for m in looks["materials"].values():
+        by_name.setdefault(m["name"].casefold(), m)
+    found = {name: given.get(name.casefold()) or by_name.get(name.casefold()) for name in names}
+    return {name: m for name, m in found.items() if m}
+
+
+def pictures_for(contents: Contents, item: Item, materials) -> dict[str, Item]:
+    """{guid: its picture in the same package} for the pictures these Unity materials use."""
+    held = {i.guid: i for i in contents.items if i.kind == IMAGE and i.archive == item.archive}
+    guids = [m[k]["guid"] for m in materials for k in ("main", "normal") if m[k]]
+    return {g: held[g] for g in guids if g in held}
+
+
+def by_name(contents: Contents, item: Item, name: str) -> Item | None:
+    """The picture of this name a model asks for by name: the one nearest it in the same archive, else in any of the
+    product's downloads."""
+    want = name.replace("\\", "/").rsplit("/", 1)[-1].casefold()
+    same = [i for i in contents.items if i.kind == IMAGE and i.name.casefold() == want]
+
+    def near(i: Item):
+        """How near a picture is to the model: in its archive, then by how much of their folders they share, then whether
+        its folder is named for textures."""
+        a, b = i.path.split("/")[:-1], item.path.split("/")[:-1]
+        shared = next((n for n, (x, y) in enumerate(zip(a, b)) if x != y), min(len(a), len(b)))
+        return (i.archive != item.archive, -shared, "tex" not in "/".join(a).casefold(), len(a))
+    return min(same, key=near) if want and same else None
