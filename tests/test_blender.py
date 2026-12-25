@@ -166,7 +166,7 @@ class ReadingTheLibrary(Built):
     def test_it_finds_and_trusts_hoards_library(self):
         lib = self.library.load()
         self.assertEqual((lib.problem, lib.seal, lib.root, lib.left_out), (None, "sealed", self.root, 0))
-        self.assertEqual(len(lib.products), 8)
+        self.assertEqual(len(lib.products), 9)
         self.assertEqual(lib.sets, [("Winter", [f"Booth/Kitsu Studio/\u30ad\u30c4\u30cd\u306e\u30d1\u30fc\u30ab\u30fc", "Gumroad/Maker/Felt Hat"])])
         rusk = lib.by_key["Booth/Kitsu Studio/Rusk Avatar"]
         self.assertEqual((rusk.page, rusk.your_note), (sample.PAGE, "For Rusk\nBlue version"))
@@ -427,7 +427,8 @@ class TheAddOn(Built):
             tree = ast.parse((REPO / "hoard" / name).read_text("utf-8"), feature_version=(3, 10))
             for node in tree.body:
                 if isinstance(node, ast.ImportFrom) and node.level:
-                    self.assertIn(node.module, allowed, name)
+                    for module in [node.module] if node.module else [a.name for a in node.names]:   # (from . import this)
+                        self.assertIn(module, allowed, name)
                 elif isinstance(node, (ast.Import, ast.ImportFrom)):
                     for module in [a.name for a in node.names] if isinstance(node, ast.Import) else [node.module]:
                         self.assertIn(module.split(".")[0], sys.stdlib_module_names, name)
@@ -463,8 +464,8 @@ class TheAddOn(Built):
     def words() -> set:
         """Everything the add-on says: say()'s, what's drawn, and why something couldn't be done."""
         out, drawn = set(), {"text", "name", "description"}
-        for f in ("library", "contents", "importing", "panel", "credits"):
-            tree = ast.parse((SOURCE / f"{f}.py").read_text("utf-8"))
+        for f in ("library", "contents", "importing", "panel", "credits", "unpacking", "prefabs"):   # (prefabs: Hoard's own, whose words it says)
+            tree = ast.parse(((REPO / "hoard" if f == "prefabs" else SOURCE) / f"{f}.py").read_text("utf-8"))
             for n in ast.walk(tree):
                 if isinstance(n, ast.Call):
                     fn = getattr(n.func, "id", getattr(n.func, "attr", ""))
