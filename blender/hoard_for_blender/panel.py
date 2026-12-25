@@ -6,13 +6,14 @@ import webbrowser
 from urllib.parse import quote
 
 import bpy
-from bpy.props import BoolProperty, CollectionProperty, EnumProperty, IntProperty, StringProperty
+from bpy.props import BoolProperty, CollectionProperty, EnumProperty, FloatProperty, IntProperty, StringProperty
 
 from . import contents, credits, importing, library, session
 from .words import say
 
 NO_ROOM = 6                      # rows a list shows until you drag it taller
 NO_PICTURE, TO_COME = (bpy.types.UILayout.bl_rna.functions["label"].parameters["icon"].enum_items[i].value for i in ("PACKAGE", "BLANK1"))
+SMALLEST, AS_BIG_AS_IT_GOES = 3.0, 100.0   # sizes of the products' pictures (HoardPreferences.wide)
 REST = 26                        # how tall the tab is without the pictures, in buttons: the search, the product chosen, its files, Import
 _sets: list = []                 # (Blender doesn't keep a menu's names for itself: they have to be held here)
 
@@ -97,7 +98,7 @@ class HoardPreferences(bpy.types.AddonPreferences):
     view: EnumProperty(name="Show products as", default="PICTURES", update=_shown_anew, items=[
         ("PICTURES", "Pictures", "Big pictures, a page at a time", "IMGDISPLAY", 0),
         ("LIST", "List", "A line for each product", "LONGDISPLAY", 1)])
-    size: IntProperty(name="Picture size", description="How big the products' pictures are", default=6, min=3, max=16, update=_shown_anew)
+    wide: FloatProperty(default=6.0, min=SMALLEST, max=AS_BIG_AS_IT_GOES, options={"HIDDEN"}, update=_shown_anew)   # a picture's, in buttons
 
     def draw(self, context):
         """Where the library is."""
@@ -158,15 +159,32 @@ def _across(context) -> float:
     return max(context.region.width / (20 * (context.preferences.system.ui_scale or 1.0)) - 2.4, 4)
 
 
-def _page(context, size: int, count: int, first: int) -> tuple[int, float, int, int]:
+def _beside(context, size: float) -> int:
+    """How many pictures near this size fit side by side."""
+    return max(round(_across(context) / size), 1)
+
+
+def _resized(context, by: int) -> tuple[float, int] | None:
+    """What pictures with this many more side by side come to: their size, and a product on the page to show (the one
+    chosen, when it's in sight). None when there's no such size. One on its own stays as wide as the sidebar, however wide
+    you drag that."""
+    s, size = session.state, session.preferences().wide
+    beside, _big, each, start = _page(context, size, len(s.shown), s.first)
+    if not 1 <= beside + by <= _beside(context, SMALLEST):
+        return None
+    at = context.window_manager.hoard.row
+    return AS_BIG_AS_IT_GOES if beside + by == 1 else _across(context) / (beside + by), at if start <= at < start + each else start
+
+
+def _page(context, size: float, count: int, first: int) -> tuple[int, float, int, int]:
     """How the pictures fit: how many across, how big each is (they fill the width, near the size asked for), how many a
-    page has, and where the page with this product on it starts. A page has two rows at least, and more where the sidebar is
-    tall enough for them and for the rest of the tab (REST), so Import is in sight once you've chosen a product."""
-    wide = _across(context)
-    across = max(round(wide / size), 1)
-    big = wide / across
+    page has, and where the page with this product on it starts. A page has as many rows as leave room for the rest of the
+    tab (REST), so Import is in sight once you've chosen a product; and two at least, or one where two are too tall."""
+    across = _beside(context, size)
+    big = _across(context) / across
     tall = context.region.height / (20 * (context.preferences.system.ui_scale or 1.0))
-    each = across * min(max(int((tall - REST) / (big + 1.6)), 2), 8)
+    row = big + 1.6
+    each = across * min(max(int((tall - REST) / row), 2 if row * 2 < tall else 1), 8)
     return across, big, each, min(max(first, 0), max(count - 1, 0)) // each * each
 
 
@@ -174,7 +192,7 @@ def _pictures(layout, context) -> bool:
     """A page of your products as pictures, each with its name under it to choose it by. Are there more pages?"""
     s = session.state
     count = len(s.shown)
-    across, big, each, start = _page(context, session.preferences().size, count, s.first)
+    across, big, each, start = _page(context, session.preferences().wide, count, s.first)
     grid = layout.grid_flow(row_major=True, columns=across, even_columns=True, even_rows=True, align=False)
     for at in range(start, min(start + each, count)):
         p, tile = s.shown[at], grid.column(align=True)
@@ -189,9 +207,22 @@ def _pictures(layout, context) -> bool:
     _turn(row, "TRIA_LEFT", max(start - each, 0), start > 0)
     said = row.row()
     said.alignment = "CENTER"
-    said.label(text=say("{} to {} of {}").format(f"{start + 1:,}", f"{min(start + each, count):,}", f"{count:,}"), translate=False)
+    last = min(start + each, count)
+    said.label(text=(say("{} of {}").format(f"{last:,}", f"{count:,}") if last == start + 1 else
+                     say("{} to {} of {}").format(f"{start + 1:,}", f"{last:,}", f"{count:,}")), translate=False)
     _turn(row, "TRIA_RIGHT", start + each, start + each < count)
     return True
+
+
+def _resize(row, context, by: int, icon: str, what: str, why_not: str) -> None:
+    """The button for bigger or smaller pictures. What it does is worked out here: a button that's pressed is told of the
+    3D View's width, not the sidebar's."""
+    to = _resized(context, by)
+    sub = row.row(align=True)
+    sub.enabled = to is not None
+    button = sub.operator("hoard.resize", text="", icon=icon)
+    button.wide, button.first = to or (0, 0)
+    button.about = what if to else why_not
 
 
 def _turn(row, icon: str, to: int, there: bool) -> None:
@@ -323,8 +354,11 @@ class HOARD_PT_library(_Tab, bpy.types.Panel):
             row.prop(ask, "in_set", text="")
         shown = session.preferences()
         row = layout.row(align=True)
-        row.prop(shown, "view", expand=True, icon_only=True)
-        row.prop(shown, "size", slider=True)
+        row.prop(shown, "view", expand=True)
+        if shown.view == "PICTURES":
+            _resize(row, context, 1, "ZOOM_OUT", say("Smaller, with more side by side"), say("They're as small as they go"))
+            _resize(row, context, -1, "ZOOM_IN", say("Bigger, with fewer side by side"),
+                    say("A picture is as wide as the sidebar now. Drag the sidebar's edge to make both wider"))
         pages = shown.view == "PICTURES" and _pictures(layout, context)
         if shown.view == "LIST":
             layout.template_list("HOARD_UL_products", "", ask, "rows", ask, "row", rows=NO_ROOM)
@@ -354,7 +388,7 @@ class HOARD_PT_product(_Tab, bpy.types.Panel):
         p = session.product()
         icon = session.picture(p)
         if icon and session.preferences().view == "LIST":   # (it's big enough already, among the pictures)
-            layout.template_icon(icon_value=icon, scale=min(_across(context), max(session.preferences().size * 1.6, 7)))
+            layout.template_icon(icon_value=icon, scale=min(_across(context), 10))
         _wrapped(layout, context, p.name, limit=3)
         sub = layout.column()
         sub.active = False
@@ -489,6 +523,28 @@ class HOARD_OT_choose_product(bpy.types.Operator):
         return {"FINISHED"}
 
 
+class HOARD_OT_resize(bpy.types.Operator):
+    """Bigger or smaller pictures."""
+    bl_idname = "hoard.resize"
+    bl_label = "Picture Size"
+    bl_options = {"INTERNAL"}
+    wide: FloatProperty(options={"HIDDEN", "SKIP_SAVE"})
+    first: IntProperty(options={"HIDDEN", "SKIP_SAVE"})
+    about: StringProperty(options={"HIDDEN", "SKIP_SAVE"})
+
+    @classmethod
+    def description(cls, context, properties):
+        """What pressing it does, or why it does nothing."""
+        return properties.about
+
+    def execute(self, context):
+        """The size the panel worked out, at the page it was on."""
+        if self.wide <= 0:
+            return {"CANCELLED"}
+        session.preferences().wide, session.state.first = self.wide, self.first
+        return {"FINISHED"}
+
+
 class HOARD_OT_turn_to(bpy.types.Operator):
     """Another page of pictures."""
     bl_idname = "hoard.turn_to"
@@ -611,6 +667,6 @@ class HOARD_OT_copy_credits(bpy.types.Operator):
 
 
 classes = (HoardRow, HoardAsk, HoardPreferences, HOARD_UL_products, HOARD_UL_files, HOARD_OT_reload,
-           HOARD_OT_choose_product, HOARD_OT_turn_to, HOARD_OT_choose_folder, HOARD_OT_open_page, HOARD_OT_open_in_hoard,
-           HOARD_OT_open_folder, HOARD_OT_select_product, HOARD_OT_copy_credits,
+           HOARD_OT_choose_product, HOARD_OT_resize, HOARD_OT_turn_to, HOARD_OT_choose_folder,
+           HOARD_OT_open_page, HOARD_OT_open_in_hoard, HOARD_OT_open_folder, HOARD_OT_select_product, HOARD_OT_copy_credits,
            HOARD_PT_library, HOARD_PT_product, HOARD_PT_used)

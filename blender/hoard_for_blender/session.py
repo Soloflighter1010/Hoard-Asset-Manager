@@ -13,6 +13,7 @@ from collections import Counter
 from pathlib import Path
 
 import bpy
+import numpy
 import bpy.utils.previews
 
 from . import contents, library
@@ -270,6 +271,25 @@ def _more():
         redraw()
 
 
+def _mend(held) -> None:
+    """Blender's own small copy of some JPEGs, most of Booth's among them, ends in a line of wrong colours: at its right, and
+    sometimes at its bottom. Where the last line is nothing like the one before it, the last few are made like the one
+    those begin after."""
+    wide, tall = held.image_size
+    if min(wide, tall) < 16:
+        return
+    flat = numpy.empty(wide * tall, numpy.int32)
+    held.image_pixels.foreach_get(flat)
+    seen = flat.view(numpy.uint8).reshape(tall, wide, 4)   # (its first row is the picture's lowest)
+    wrong = 0
+    for lines in (seen[:, ::-1], seen.swapaxes(0, 1)):   # from its right, and from its bottom
+        if numpy.abs(lines[:, 0].astype(int) - lines[:, 1]).mean() > 0.1 * 255:
+            lines[:, :4] = lines[:, 4:5]
+            wrong += 1
+    if wrong:
+        held.image_pixels.foreach_set(flat)
+
+
 def picture(p) -> int:
     """The icon of a product's picture, read when it's first drawn; 0 when it has none (state.no_picture), or it's still to
     come. Blender would read them by and by, but Blender 4.2 leaves most of them blank: so each is read here, and only a
@@ -290,6 +310,8 @@ def picture(p) -> int:
         held = state.pictures.load("p:" + p.key, str(path), "IMAGE")
         if not all(held.image_size) or not all(held.icon_size):   # (asking its size is what reads it, big and small)
             state.no_picture.add(p.key)
+        elif path.suffix.lower() in (".jpg", ".jpeg"):
+            _mend(held)
         state.spent += time.monotonic() - began
     return 0 if p.key in state.no_picture else held.icon_id
 

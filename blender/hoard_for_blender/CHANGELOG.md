@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.1
+
+- **Pictures as big as you have room for.** The **Picture size** slider stopped doing anything once a picture was as wide as
+  the sidebar, from 8 on in most, and some of its smaller steps did nothing either. There's a **-** and a **+** in its
+  place, and every press changes the size. Once one picture fills the sidebar, drag the sidebar's edge, and the picture
+  grows with it.
+- **No line of wrong colours** at the edge of some pictures. Blender leaves one when it makes its small copy of a JPEG.
+
 ## 0.2.0
 
 - **Your products as big pictures**, as in Hoard itself, a page at a time. **Picture size** makes them bigger or smaller, a

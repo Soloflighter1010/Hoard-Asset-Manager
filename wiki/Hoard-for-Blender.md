@@ -8,9 +8,9 @@ In the 3D View, open the sidebar (press **N**) and choose the **Hoard** tab.
 - **Find a product:** everything Hoard has downloaded, with its picture. Search by name, creator, store or tag, or show
   one store or one of your [sets](Sets). **Only what Blender may open** hides products with no model, `.blend` file or
   archive in them.
-- **As big as you like.** Your products are big pictures, a page at a time. **Picture size** makes them bigger or smaller,
-  and a wider sidebar (drag its edge) has room for more. The two buttons beside it switch between pictures and a list, and
-  Blender remembers how you like it.
+- **As big as you like.** Your products are big pictures, a page at a time. The magnifying glasses with **+** and **-** make
+  them bigger and smaller. Once one is as wide as the sidebar, drag the sidebar's edge: it grows with it. **Pictures** and
+  **List** beside them switch between pictures and a list, and Blender remembers how you like it.
 - **See what's in it.** Choose a product, and Hoard lists the models, `.blend` files and images in its downloads, the
   ones inside a `.zip`, a `.unitypackage`, or a `.unitypackage` in a `.zip` too. Nothing is unpacked to look, and what's
   in an archive is remembered, so the next look is instant.
