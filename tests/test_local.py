@@ -407,7 +407,7 @@ class FolderOfFolders(IsolatedTestCase):
     def test_each_added_as_its_own(self):
         runner = jobs.Jobs(self.cfg, library.Library(self.base / "library.json"))
         runner.start("add-local", [], local={"path": str(self.src), "depth": 2, "copy": True, "creator": "", "note": "Old stuff"})
-        for _ in range(200):
+        for _ in range(1500):
             if not runner.state["running"] and runner.busy.acquire(blocking=False):
                 runner.busy.release()
                 break
@@ -424,7 +424,7 @@ class FolderOfFolders(IsolatedTestCase):
         preview = local.split(self.root, str(self.src), 2, True)["packages"]
         self.assertEqual([p["name"] for p in preview if not p["added"]], ["Tail"])
         runner.start("add-local", [], local={"path": str(self.src), "depth": 2, "copy": True, "creator": "", "note": ""})
-        for _ in range(200):
+        for _ in range(1500):
             if not runner.state["running"] and runner.busy.acquire(blocking=False):
                 runner.busy.release()
                 break

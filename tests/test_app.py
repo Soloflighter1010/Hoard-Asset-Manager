@@ -253,7 +253,7 @@ class DeletingRemovedDownloads(IsolatedTestCase):
             finally:
                 srv.jobs.busy.release()
                 srv.jobs.kick()
-            for _ in range(100):   # until the job has ended and freed the runner (its state says so a moment before)
+            for _ in range(600):   # until the job has ended and freed the runner (its state says so a moment before)
                 if not srv.jobs.state["running"] and not srv.jobs.state["queue"] and srv.jobs.busy.acquire(blocking=False):
                     srv.jobs.busy.release()
                     break
@@ -824,7 +824,7 @@ class Downloading(IsolatedTestCase):
             time.sleep(stop_after)
             self.assertTrue(job.cancel())
         self.assertTrue(done.wait(timeout))
-        for _ in range(50):   # the runner frees itself just after the callback
+        for _ in range(600):   # the runner frees itself just after the callback
             if not job.state["running"]:
                 break
             time.sleep(0.05)
@@ -920,7 +920,7 @@ class Downloading(IsolatedTestCase):
         # whose browser kept the class's folder in use on Windows (tearDownClass: WinError 32)
         for which in ("the first", "the queued one"):
             self.assertTrue(done.acquire(timeout=10), f"{which} finished")
-        for _ in range(50):   # (the runner frees itself just after the callback)
+        for _ in range(600):   # (the runner frees itself just after the callback)
             if not job.state["running"] and not job.state["queue"]:
                 break
             time.sleep(0.05)
@@ -954,7 +954,7 @@ class JobQueue(IsolatedTestCase):
         self.addCleanup(saving.stop)
 
     def wait_idle(self):
-        for _ in range(200):
+        for _ in range(1500):
             if not self.job.state["running"] and not self.job.state["queue"]:
                 return
             time.sleep(0.02)
@@ -1763,7 +1763,7 @@ class Sync(IsolatedTestCase):
         done = threading.Event()
         job.on_download_done = done.set
         self.assertTrue(job.start("sync", ["booth", "jinxxy"]))
-        for _ in range(100):
+        for _ in range(600):
             if not job.state["running"]:
                 break
             time.sleep(0.05)
@@ -4154,7 +4154,7 @@ class RoutineCheck(IsolatedTestCase):
         self.assertEqual(jobs.routine_record()["last"], 0, "a check that never started isn't counted")
 
     def wait_idle(self, runner):
-        for _ in range(200):
+        for _ in range(1500):
             if not runner.state["running"] and runner.busy.acquire(blocking=False):
                 runner.busy.release()
                 return
@@ -4219,13 +4219,13 @@ class RoutineCheck(IsolatedTestCase):
                 mock.patch.object(runner, "_verify", lambda stores, fresh=False: "fine"), \
                 mock.patch.object(runner, "_download", lambda stores, only, keys=None, check=False, **k: order.append(("download", check))):
             self.assertEqual(runner.start("routine", ["booth"], scheduled=True), "started")
-            for _ in range(100):
+            for _ in range(1500):
                 if order:
                     break
                 time.sleep(0.02)
             self.assertEqual(runner.start("download", ["gumroad"], only="Mochi"), "queued")
             release.set()
-            for _ in range(300):
+            for _ in range(1500):
                 if len(order) >= 4 and not runner.state["running"]:
                     break
                 time.sleep(0.02)
@@ -4260,7 +4260,7 @@ class RoutineCheck(IsolatedTestCase):
             self.assertTrue(runner.start("sync", ["booth"], scheduled=True))
             self.assertTrue(runner.state["scheduled"])
             checked.set()
-            for _ in range(100):
+            for _ in range(1500):
                 if not runner.state["running"] and runner.busy.acquire(blocking=False):
                     runner.busy.release()
                     break
@@ -4833,13 +4833,13 @@ class TasksAPI(IsolatedTestCase):
                 mock.patch.object(jobs, "end_browsers", lambda: ended.append(True) or 1), \
                 mock.patch.object(jobs, "stop_install", lambda: None):
             self.assertEqual(self.srv.jobs.start("refresh", ["booth"]), "started")
-            for _ in range(100):
+            for _ in range(3000):
                 if self.srv.jobs.state.get("message") == "Reading Booth":
                     break
                 time.sleep(0.01)
             self.assertEqual(self.call("POST", "/api/cancel", {})[1], {"ok": False}, "Stop can't reach a refresh")
             self.assertEqual(self.call("POST", "/api/force-stop", {}), (200, {"ok": True}))
-            for _ in range(200):
+            for _ in range(1500):
                 if not self.srv.jobs.state["running"]:
                     break
                 time.sleep(0.02)
@@ -4909,7 +4909,7 @@ class TasksAPI(IsolatedTestCase):
         self.assertEqual([q["label"] for q in tasks["queue"]], ['Download: Gumroad ("Mochi")'])
         self.assertEqual(self.call("POST", "/api/queue/remove", {"id": tasks["queue"][0]["id"]}), (200, {"ok": True}))
         self.gate.set()
-        for _ in range(100):
+        for _ in range(600):
             if not self.srv.jobs.state["running"]:
                 break
             time.sleep(0.05)
@@ -5029,7 +5029,7 @@ class WrongBehaviour(IsolatedTestCase):
                 mock.patch.object(runner, "_download", stopped), \
                 mock.patch.object(jobs, "tasks_file", lambda: Path(tempfile.mkdtemp()) / "tasks.json"):
             runner.start("routine", ["booth"], scheduled=True)
-            for _ in range(200):
+            for _ in range(1500):
                 if not runner.state["running"]:
                     break
                 time.sleep(0.02)

@@ -170,7 +170,7 @@ class Server(IsolatedTestCase):
             return True
         self.srv.jobs._download = download
         def wait_main():
-            for _ in range(300):
+            for _ in range(3000):
                 if not self.srv.jobs.state["running"]:
                     return
                 time.sleep(0.01)

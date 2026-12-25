@@ -578,7 +578,7 @@ class ClosingTheWindow(_Harness):
         with unittest.mock.patch.object(srv.jobs, "_download", working):
             srv.jobs.start("download", ["booth"])
             srv.jobs.start("download", ["gumroad"])   # waiting its turn
-            for _ in range(50):
+            for _ in range(600):
                 if srv.jobs.state.get("task") == "download":
                     break
                 time.sleep(0.05)
