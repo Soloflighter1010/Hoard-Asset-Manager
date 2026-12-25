@@ -260,7 +260,12 @@ jobs:
           NO_STRIP: "true"
           APPIMAGE_EXTRACT_AND_RUN: "1"
         run: |
-          npx tauri bundle --verbose --bundles ${{ matrix.bundles }} --config "{\"version\": \"$NUMBERS\"}"
+          # (tried again on a Mac: "hdiutil: create failed - Resource busy", now and then, as it makes the disk image)
+          for wait in 20 60 none; do
+            npx tauri bundle --verbose --bundles ${{ matrix.bundles }} --config "{\"version\": \"$NUMBERS\"}" && break
+            [ "$RUNNER_OS" = macOS ] && [ "$wait" != none ] || exit 1
+            sleep "$wait"
+          done
 
       - &name-files
         name: Name the files, and list their checksums

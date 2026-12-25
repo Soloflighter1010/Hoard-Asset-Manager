@@ -144,7 +144,7 @@ class Report:
     got_files: set = field(default_factory=set)       # (tag_key, file) saved in this run, named as a check names it
     # what each product has on its store, read without downloading it (issue #225: to choose from): {tag_key: {...}}
     listed: dict = field(default_factory=dict)
-    asked: list = field(default_factory=list)   # Get the free ones: Booth items (ids) Booth was asked for, so has in your library
+    asked: list = field(default_factory=list)   # Get the free ones: Booth items (ids) Booth was asked to add to your library
     # products a file of which couldn't be downloaded, and why (issue #334: said on its tile): {tag_key: {store, why}}
     failed_keys: dict = field(default_factory=dict)
 

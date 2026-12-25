@@ -7,6 +7,9 @@
   let { m } = $props();
   // Put the picture products.js made (or kept) first in the art, before the spine and the marks.
   const picture = art => { if (m.picture) art.prepend(m.picture); };
+  // Hoard's own page on a store: the mascot peeks over the edge of its picture (ui/InOwnHoard.svelte has the rest).
+  const peek = $derived(m.itself && typeof window.mascotMarkup === 'function' ? window.mascotMarkup('idle') : '');
+  const scheme = node => { if (typeof window.mascotScheme === 'function') window.mascotScheme(node); };
 </script>
 
 <!-- (no space between the tile's parts: a space would be laid out in the row view and between the marks) -->
@@ -26,7 +29,7 @@
       ><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"
         ><path d="M8 2v7.5M4.8 6.5 8 9.7l3.2-3.2M2.5 11v2.5h11V11"></path></svg></span
     >{/if}<span class="badges">{#each m.badges as b, i (i)}<span class="badge {b.kind || ''}" aria-hidden={b.hidden ? "true" : undefined}>{b.text}</span>{/each}</span
-  ></span
+    >{#if peek}<span class="itself-peek" aria-hidden="true" {@attach scheme}>{@html peek}</span>{/if}</span
   ><span class={m.nameCls} translate="no">{m.name}</span
   ><span class="cr">{m.size ? m.size + " · " : ""}<span translate="no">{m.creator}</span></span
   ><span class="row-meta" aria-hidden="true"

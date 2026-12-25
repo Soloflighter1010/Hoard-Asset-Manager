@@ -198,7 +198,12 @@ jobs:
           NO_STRIP: "true"
           APPIMAGE_EXTRACT_AND_RUN: "1"
         run: |
-          npx tauri bundle --verbose --bundles ${{ matrix.bundles }} --config "{\"version\": \"$NUMBERS\"}"
+          # (tried again on a Mac: "hdiutil: create failed - Resource busy", now and then, as it makes the disk image)
+          for wait in 20 60 none; do
+            npx tauri bundle --verbose --bundles ${{ matrix.bundles }} --config "{\"version\": \"$NUMBERS\"}" && break
+            [ "$RUNNER_OS" = macOS ] && [ "$wait" != none ] || exit 1
+            sleep "$wait"
+          done
       # Issue #423: the AppImage opened once, then not again. It starts (unpacked: no FUSE here), a second start hands
       # over to it, and it starts again after its window ends and after its window is killed outright. Issue #473: its
       # page crashing leaves Hoard running, drawing without the graphics card from then on.
