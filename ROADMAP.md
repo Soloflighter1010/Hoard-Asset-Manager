@@ -238,10 +238,9 @@ further notice.
 
 ## Next, for 6.0
 
-The newest work, and what's left before 6.0 besides Unity 6 (#442). Get the free ones stays open until it's been
-tried on a real Booth wishlist.
+The newest work, and what's left before 6.0 besides Unity 6 (#442).
 
-- [ ] [#743](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/743) — Get the free ones only adds them to your library (PR [#680](https://github.com/Soloflighter1010/Hoard-Asset-Manager/pull/680)).
+- [x] [#743](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/743) — Get the free ones only adds them to your library (PR [#680](https://github.com/Soloflighter1010/Hoard-Asset-Manager/pull/680)).
 - [x] [#744](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/744) — A little surprise for whoever has Hoard in their Hoard (PR [#680](https://github.com/Soloflighter1010/Hoard-Asset-Manager/pull/680)).
 - [x] [#745](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/745) — The Mac installer's build stops with "Resource busy" (PR [#680](https://github.com/Soloflighter1010/Hoard-Asset-Manager/pull/680)).
 - [x] [#746](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/746) — Hoard for Blender: Open in Hoard (PR [#679](https://github.com/Soloflighter1010/Hoard-Asset-Manager/pull/679)).
@@ -252,6 +251,15 @@ tried on a real Booth wishlist.
 - [x] [#761](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/761) — Hoard for Blender: pictures as big as you have room for.
 - [x] [#763](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/763) — Hoard for Blender: animated product pictures show.
 - [x] [#769](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/769) — New users see stores as signed in, and can't sign in from Stores.
+- [x] [#764](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/764) — Hoard for Blender: import several models at once.
+- [ ] [#753](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/753) — Hoard for Blender: an avatar as its owner has it, not only its models.
+- [ ] [#765](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/765) — Pictures of the images inside a download, in Blender and in Look inside.
+- [ ] [#766](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/766) — Look inside: extracting a material takes its images out too.
+- [ ] [#768](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/768) — See inside a Unity prefab, in Look inside and in Hoard for Blender.
+- [ ] [#770](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/770) — Hoard for Blender: a Unity material as a Blender one.
+- [ ] [#773](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/773) — Hoard for Blender: your own files get a thumbnail when they're imported.
+- [ ] [#774](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/774) — Hoard for Blender: import from your Unity projects.
+- [ ] [#775](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/775) — Projects: a picture of the scene, taken as Unity closes.
 - [ ] [#750](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/750) — Mac builds back in the betas.
 - [ ] [#751](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/751) — The promo films, posters and store covers made again for 6.0.
 

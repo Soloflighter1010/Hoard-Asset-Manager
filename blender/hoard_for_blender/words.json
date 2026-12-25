@@ -117,7 +117,23 @@
   "{} of {}": "{} / {}",
   "Choose": "選ぶ",
   "Turn the Page": "ページをめくる",
-  "Show more of your products": "ほかの商品を表示します"
+  "Show more of your products": "ほかの商品を表示します",
+  "Import Ticked": "チェックしたものをインポート",
+  "Import every model you've ticked, each into a collection of its own inside the product's": "チェックしたモデルをすべて、商品のコレクションの中の、それぞれのコレクションにインポートします",
+  "Import with the others": "ほかのモデルと一緒にインポート",
+  "Tick several to import them together. Drag down the boxes to tick many": "複数にチェックすると、まとめてインポートできます。チェックボックスを上から下へドラッグすると、続けてチェックできます",
+  "Tick All": "すべてチェック",
+  "Untick All": "すべて外す",
+  "Tick every model in this product, to import them together": "この商品のモデルすべてにチェックして、まとめてインポートします",
+  "Untick them all": "すべてのチェックを外します",
+  "{} of {} ticked": "{}個にチェック(全{}個)",
+  "Import {} Models": "{}個のモデルをインポート",
+  "Import 1 Model": "1個のモデルをインポート",
+  "Hoard: importing {} of {}. Esc to stop.": "Hoard: インポート中({}個目、全{}個)。Escで中止。",
+  "Imported {} models.": "{}個のモデルをインポートしました。",
+  "Imported {} of {} models.": "{}個のモデルをインポートしました(全{}個)。",
+  "Stopped after {} of {} models.": "中止しました。{}個のモデルはインポート済みです(全{}個)。",
+  "{} of their textures couldn't be found.": "テクスチャ{}枚が見つかりませんでした。"
  },
  "ko": {
   "The catalog.json in that folder isn't Hoard's.": "그 폴더의 catalog.json은 Hoard의 것이 아니에요.",
@@ -237,6 +253,22 @@
   "{} of {}": "{} / {}",
   "Choose": "선택",
   "Turn the Page": "페이지 넘기기",
-  "Show more of your products": "다른 상품을 보여 줘요"
+  "Show more of your products": "다른 상품을 보여 줘요",
+  "Import Ticked": "고른 것 가져오기",
+  "Import every model you've ticked, each into a collection of its own inside the product's": "고른 모델을 모두, 상품 컬렉션 안에 각각의 컬렉션으로 가져와요",
+  "Import with the others": "다른 모델과 함께 가져오기",
+  "Tick several to import them together. Drag down the boxes to tick many": "여러 개를 고르면 한꺼번에 가져와요. 체크 상자를 따라 끌면 여러 개를 이어서 고를 수 있어요",
+  "Tick All": "모두 고르기",
+  "Untick All": "모두 해제",
+  "Tick every model in this product, to import them together": "이 상품의 모델을 모두 골라 한꺼번에 가져와요",
+  "Untick them all": "고른 것을 모두 해제해요",
+  "{} of {} ticked": "{}개 고름(전체 {}개)",
+  "Import {} Models": "모델 {}개 가져오기",
+  "Import 1 Model": "모델 1개 가져오기",
+  "Hoard: importing {} of {}. Esc to stop.": "Hoard: 가져오는 중({}번째, 전체 {}개). Esc로 중지.",
+  "Imported {} models.": "모델 {}개를 가져왔어요.",
+  "Imported {} of {} models.": "모델 {}개를 가져왔어요(전체 {}개).",
+  "Stopped after {} of {} models.": "중지했어요. 모델 {}개는 가져왔어요(전체 {}개).",
+  "{} of their textures couldn't be found.": "텍스처 {}개를 찾지 못했어요."
  }
 }

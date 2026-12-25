@@ -166,7 +166,7 @@ class ReadingTheLibrary(Built):
     def test_it_finds_and_trusts_hoards_library(self):
         lib = self.library.load()
         self.assertEqual((lib.problem, lib.seal, lib.root, lib.left_out), (None, "sealed", self.root, 0))
-        self.assertEqual(len(lib.products), 7)
+        self.assertEqual(len(lib.products), 8)
         self.assertEqual(lib.sets, [("Winter", [f"Booth/Kitsu Studio/\u30ad\u30c4\u30cd\u306e\u30d1\u30fc\u30ab\u30fc", "Gumroad/Maker/Felt Hat"])])
         rusk = lib.by_key["Booth/Kitsu Studio/Rusk Avatar"]
         self.assertEqual((rusk.page, rusk.your_note), (sample.PAGE, "For Rusk\nBlue version"))

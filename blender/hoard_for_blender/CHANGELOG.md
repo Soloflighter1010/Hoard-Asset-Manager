@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.0
+
+- **Several models at once.** Tick the ones you want in a product's list, or choose **Tick All**, and one button brings them
+  all in. Drag down the boxes to tick many. The package is read once for all of them, where each used to read it all again.
+- **Each in a collection of its own,** inside the product's, so you can hide one without the others. A picture they share is
+  in your file once.
+- **You see how far it's got,** and **Esc** stops it and keeps the models that are in. One that's damaged doesn't stop the rest.
+  It's all one step to undo.
+
 ## 0.2.1
 
 - **Pictures as big as you have room for.** The **Picture size** slider stopped doing anything once a picture was as wide as

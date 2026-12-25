@@ -238,7 +238,7 @@ More in [Packages/soloflighter.hoard/README.md](Packages/soloflighter.hoard/READ
 
 **Hoard for Blender** is an add-on for Blender 4.0 and newer. In the 3D View's sidebar (**N**), its **Hoard** tab has your
 downloads with their pictures. Choose a product to see the models, `.blend` files and images in it, inside its `.zip` or
-`.unitypackage` too, and **Import** takes out just that one. A model from a Unity package comes in with the textures its
+`.unitypackage` too, and **Import** takes out just that one, or all the models you tick. A model from a Unity package comes in with the textures its
 Unity materials use. **In This File** lists what your file uses, with a credits list to copy.
 
 Get it from [Hoard's website](https://hoard.furryup.link/#blender): choose **Get Hoard for Blender**, and drag the `.zip`

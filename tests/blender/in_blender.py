@@ -172,6 +172,142 @@ def twice_goes_in_the_same_collection():
     assert bpy.context.view_layer.active_layer_collection.collection != a.users_collection[0], "what was active is again"
 
 
+def ticking(*names):
+    """Tick these models of the winter outfits, as the boxes beside them do; the panel's own rows."""
+    ask = choose("Winter Outfits", "MODEL")
+    for row, f in zip(ask.files, session.state.files):
+        row.ticked = f.name.rpartition(".")[0] in names
+    same({f.name.rpartition(".")[0] for f in session.state.ticked}, set(names), "what's ticked")
+    return ask
+
+
+def several_models_at_once():
+    """Each in a collection of its own, inside the product's; the package read once, and what they share loaded once."""
+    ask = ticking("Coat", "Boots", "Hood", "Scarf")
+    same([r.ticked for r in ask.files], [True, False, True, False, True, True], "Boots, Broken, Coat, extra, Hood, Scarf")
+    same([list(r.keys()) for r in ask.files], [[]] * 6, "nothing of it is kept in your file")
+    real, read = contents.take_out, []
+    contents.take_out = lambda lib, product, items, *more: read.append(len(items)) or real(lib, product, items, *more)
+    try:
+        same(bpy.ops.hoard.import_models(), {"FINISHED"})
+    finally:
+        contents.take_out = real
+    same(read, [4, 2], "the models, then every picture they turned out to need")
+    top = bpy.data.collections["Winter Outfits"]
+    same([c.name for c in top.children], ["Boots", "Coat", "Hood", "Scarf"])
+    same([[o.type for o in c.objects] for c in top.children], [["MESH"]] * 4)
+    same(len(top.objects), 0)
+    coat, boots, hood, scarf = (next(iter(c.objects)) for c in top.children)
+    pictures = [picture_on(ob.data.materials[0])[0] for ob in (coat, boots, hood, scarf)]
+    same([look_of(i) for i in pictures], [[0.9, 0.7, 0.6]] * 2 + [[0.1, 0.2, 0.8]] * 2)
+    assert pictures[0] == pictures[1] and pictures[2] == pictures[3], "loaded once for both"
+    same(sorted(i.name for i in bpy.data.images if i.source == "FILE"), ["body.png", "cloth.png"])
+    assert all(i.packed_file for i in pictures)
+    same(importing.marked(hood)["file"], "Winter.unitypackage > Assets/Kitsu/Winter/Hood.fbx")
+    same(session.state.ticked, set(), "and none is ticked any more")
+    session.state.used_cache = (0.0, None, [])
+    same([(u["name"], u["objects"]) for u in importing.used_here()], [("Winter Outfits", 4)])
+    more = bring("Winter Outfits", "MODEL", "Assets/Kitsu/Winter/Coat.fbx")
+    same([c.name for c in more[0].users_collection], ["Winter Outfits"], "one on its own goes in the product's")
+
+
+def ticks_go_with_their_product():
+    ask = ticking("Coat")
+    ask.kind = "IMAGE"
+    ask.kind = "MODEL"
+    same(len(session.state.ticked), 1, "looking at its images keeps them")
+    same(bpy.ops.hoard.tick(on=True), {"FINISHED"})
+    same(len(session.state.ticked), 6)
+    same(bpy.ops.hoard.tick(on=False), {"FINISHED"})
+    same(len(session.state.ticked), 0)
+    assert "Choose a product" in refused(bpy.ops.hoard.import_models), "with none ticked"
+    ticking("Coat")
+    choose("Rusk Avatar", "MODEL")
+    same(len(session.state.ticked), 0)
+    ticking("Coat")
+    session.state.lib.seal = "changed"
+    assert "Something other than Hoard" in refused(bpy.ops.hoard.import_models)
+
+
+def models_in(*names, stop_at=None):
+    """What importing these says, and what's in then. stop_at: Esc, just before that one."""
+    ticking(*names)
+    lib, product, items, held = importing.chosen()
+    work, at, answer = importing.bring_models(bpy.context, lib, product, items, held, True), 0, None
+    try:
+        while True:
+            todo = work.send(answer)
+            at += bool(getattr(todo, "text", None))
+            answer = work.throw(contents.Stopped()) if stop_at and at == stop_at else None
+            answer = (answer or todo)(lambda part: None, lambda: None)
+            stop_at = None if stop_at and at == stop_at else stop_at
+    except StopIteration as end:
+        top = bpy.data.collections.get("Winter Outfits")
+        return end.value, [c.name for c in top.children] if top else None
+
+
+def one_that_wont_open_doesnt_stop_the_rest():
+    said, inside = models_in("Broken", "Coat", "Hood")   # (it's the first)
+    same(inside, ["Coat", "Hood"])
+    same(said[1], "WARNING")
+    assert said[0].startswith("Imported 2 of 3 models. Blender couldn't import Broken.fbx."), said
+    same([f.name for f in session.state.ticked], ["Broken.fbx"], "it's still ticked")
+    bpy.ops.wm.read_homefile(use_empty=True)
+    try:
+        models_in("Broken")
+        raise AssertionError("it wasn't refused")
+    except importing.Failed as e:
+        assert "Broken.fbx" in str(e)
+    same(len(bpy.data.collections), 0, "nothing is left behind")
+
+
+def one_that_wont_come_out_doesnt_stop_the_rest():
+    real = contents.take_out
+
+    def take_out(lib, product, items, *more):
+        """As when one of a .zip's files is damaged."""
+        if any(i.name == "Coat.fbx" for i in items):
+            raise contents.CantOpen("It couldn't be read. It may be damaged.")
+        return real(lib, product, items, *more)
+    contents.take_out = take_out
+    try:
+        said, inside = models_in("Boots", "Coat", "Hood")
+        same((said, inside), (("Imported 2 of 3 models. Coat.fbx: It couldn't be read. It may be damaged.", "WARNING"), ["Boots", "Hood"]))
+        same(look_of(picture_on(bpy.data.collections["Hood"].objects[0].data.materials[0])[0]), [0.1, 0.2, 0.8], "with its picture")
+        bpy.ops.wm.read_homefile(use_empty=True)
+        choose("Winter Outfits", "MODEL")
+        assert "may be damaged" in refused(bpy.ops.hoard.import_model, at=[f.name for f in session.state.files].index("Coat.fbx"))
+        same(len(bpy.data.collections), 0, "nothing is left behind")
+    finally:
+        contents.take_out = real
+
+
+def the_next_goes_in_the_products_own():
+    models_in("Boots", "Coat")
+    bpy.data.collections.remove(bpy.data.collections["Winter Outfits"])   # (as the Outliner does, leaving what was in it)
+    for name in ("Boots", "Coat"):
+        bpy.context.scene.collection.children.link(bpy.data.collections[name])
+    hood = bring("Winter Outfits", "MODEL", "Assets/Kitsu/Winter/Hood.fbx")[0]
+    same([c.name for c in hood.users_collection], ["Winter Outfits"], "not in the boots'")
+
+
+def esc_between_two():
+    said, inside = models_in("Boots", "Coat", "Hood", stop_at=3)
+    same((said, inside), ("Stopped after 2 of 3 models.", ["Boots", "Coat"]))
+    same(look_of(picture_on(bpy.data.collections["Coat"].objects[0].data.materials[0])[0]), [0.9, 0.7, 0.6], "with their textures")
+    same([f.name for f in session.state.ticked], ["Hood.fbx"], "the one that isn't in is still ticked")
+    bpy.ops.wm.read_homefile(use_empty=True)
+    said, inside = models_in("Coat", "Hood", stop_at=3)
+    same((said, inside), ("Imported 2 models.", ["Coat", "Hood"]), "Esc as the last was read")
+    same(look_of(picture_on(bpy.data.collections["Hood"].objects[0].data.materials[0])[0]), [0.1, 0.2, 0.8], "it still has its picture")
+    bpy.ops.wm.read_homefile(use_empty=True)
+    try:
+        models_in("Boots", "Coat", stop_at=1)
+        raise AssertionError("it wasn't stopped")
+    except contents.Stopped:
+        same(len(bpy.data.collections), 0, "nothing is left behind")
+
+
 def without_textures():
     bpy.context.window_manager.hoard.textures = False
     ob = bring("Rusk Avatar", "MODEL", "Assets/Kitsu/Rusk/FBX/Rusk.fbx")[0]
@@ -532,7 +668,8 @@ def switched_off_and_on():
 
 
 for t in [the_library, choosing_a_product, a_unity_avatar_with_its_textures, saved_and_opened_again, twice_goes_in_the_same_collection,
-          without_textures, a_zip_with_its_textures_beside_it, a_package_in_a_zip, every_kind_of_model, a_blend_file, a_blend_file_asks,
+          several_models_at_once, ticks_go_with_their_product, one_that_wont_open_doesnt_stop_the_rest,
+          one_that_wont_come_out_doesnt_stop_the_rest, the_next_goes_in_the_products_own, esc_between_two, without_textures, a_zip_with_its_textures_beside_it, a_package_in_a_zip, every_kind_of_model, a_blend_file, a_blend_file_asks,
           pictures, from_edit_mode, what_wont_open, a_catalog_something_else_changed, the_credits, a_search_while_it_reloads,
           a_folder_chosen_from_an_open_file, a_newer_download, its_icons_and_words, a_name_keeps_its_room, big_pictures, every_press_makes_them_bigger, pictures_are_read_a_few_at_a_time,
           a_pictures_edge_is_mended, animated_pictures,          switched_off_and_on]:
