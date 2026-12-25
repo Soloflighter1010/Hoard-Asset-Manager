@@ -32,6 +32,7 @@ hoard/                 the app (python -m hoard); each piece of code exists once
   downloads.py         the Downloads view's index of what's on disk
   space.py             Downloads' Disk space: the same file kept more than once, from the integrity check's fingerprints
   packages.py          Look inside: a .unitypackage's assets and previews, and a .zip's files and packages, read in place
+  insides.py           Look inside, further in: what a prefab is made of, a material's images, and pictures of images
   needs.py             What it needs: the GUIDs each package names and has, read in the background; known_tools.json
   previous.py          Previous versions: the file an update replaces, kept in the product's folder, and Restore
   sets.py              Sets: products grouped to use together (sets.json), listed in catalog.json for Import set
@@ -265,6 +266,14 @@ from when that shop isn't in the user's list (it's only added when the user conf
   package's reader stays in step. A zip's members are found by the names Look inside gave them (`member_name`,
   shared with `read_zip`), and a package in a zip goes under its own path in the zip. Nothing written at all says
   why (`Nothing could be taken out.`, with what was left out); a failure part way deletes the half-made folder.
+- Look inside, further in (`insides.py`, issues #765, #766 and #768), all kept beside what Look inside read and worked out
+  once. `POST /api/look-inside/uses`: which images each material uses (`unitymaterials.py`), so `extract(also=...)` takes them
+  too. `POST /api/look-inside/prefab`: a prefab opened by the readers Hoard for Blender shares (`prefabs.py`, `dressing.py`,
+  `toggles.py`), said by `prefabparts.py`; its models are read from a temporary folder in the cache. `POST
+  /api/look-inside/pictures`: images taken out to show, a page's worth in one reading. Hoard carries no image library, so
+  the page (`ui/insidelook.js`) makes a small copy of each and gives it back (`POST /api/look-inside/small`), which
+  replaces the whole one; a `.tga` or `.psd`, which no browser shows, is read by `targa.py`. Only what begins as a picture
+  does, by a name `insides.py` gave it, is ever served (`GET /inside/*`), and never one that says it's over `MOST_PIXELS`.
 
 ## Tags
 

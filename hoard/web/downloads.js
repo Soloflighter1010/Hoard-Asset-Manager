@@ -824,12 +824,17 @@ function holdNodes(root) {
 function openInside(open) {
   const w = $("#insideWin"), show = open ?? w.hidden;
   w.hidden = !show;
-  if (!show) { INSIDE = null; HoardUI.inside.clear($("#insideBody")); }
+  if (!show) { leaveInside(); HoardUI.inside.clear($("#insideBody")); }
+}
+// Let go of the file that's looked inside, and what's still being read of it.
+function leaveInside() {
+  if (INSIDE) INSIDE.look.stop();
+  INSIDE = null;
 }
 // Look inside a package or .zip: read what's in it, and show it.
 async function lookInside(path) {
   const body = $("#insideBody"), name = path.split("/").pop();
-  INSIDE = null;
+  leaveInside();
   HoardUI.inside.clear(body);
   HoardUI.inside.render(body, { name, say: { cls: "sum", text: tr("Reading it. A large package takes a few seconds.") } }, tr);
   openInside(true);
@@ -839,7 +844,9 @@ async function lookInside(path) {
       HoardUI.inside.render(body, { name, say: { cls: "note", text: tr((r.data && r.data.error) || "That file couldn't be read.") } }, tr);
       return;
     }
-    INSIDE = { ...r.data, name, path, nodes: [], pick: new Map() };   // pick: what's chosen to take out, and how many files each is
+    INSIDE = { ...r.data, name, path, nodes: [], pick: new Map(), images: true };   // pick: what's chosen to take out, and how many files each is
+    INSIDE.look = HoardUI.inside.looker({ path, id: r.data.id, post: apiPost, address: file => keyed(`/inside/${encodeURIComponent(r.data.id)}/${encodeURIComponent(file)}`) });
+    INSIDE.mats = (r.data.kind === "zip" ? r.data.packages.map(p => p.items) : [r.data.items]).map(items => items.filter(i => i.size != null && /\.mat$/i.test(i.path)));
     drawInside();
   }
 }
@@ -861,11 +868,14 @@ function insideTree(items) {
   })(root);
   return root;
 }
-// A file's preview in Look inside: its picture's address (src), or its type when it has none (ext).
+// The images Hoard can make a picture of (hoard/insides.py).
+const SHOWS_IMAGE = /\.(png|jpe?g|gif|webp|bmp|tga|psd)$/i;
+// A file's preview in Look inside: Unity's picture of it (src), or what to ask for to have one of an image (ask: real,
+// when Unity's is there but small), or its type (ext). A prefab says which it is, to read what's in it.
 function previewImg(it, n) {
-  const ext = (it.name || it.path).split(".").pop();
-  return it.preview ? { src: keyed(`/inside/${encodeURIComponent(INSIDE.id)}/${encodeURIComponent(n)}-${encodeURIComponent(it.guid)}.png`) }
-    : { ext: ext.length <= 6 ? ext : "" };
+  const image = SHOWS_IMAGE.test(it.path) ? `p:${n}:${it.guid}` : "";
+  return { ...(it.preview ? { src: keyed(`/inside/${encodeURIComponent(INSIDE.id)}/${encodeURIComponent(n)}-${encodeURIComponent(it.guid)}.png`), real: image }
+    : { ext: extOf(it.path), ask: image }), prefab: /\.prefab$/i.test(it.path) && it.size != null ? { n, guid: it.guid } : null };
 }
 // One folder's contents, as Look inside's parts (ui/InsideBlocks.svelte): its folders (closed), then its files.
 function insideFolder(node, n) {
@@ -884,6 +894,10 @@ function insidePackage(items, n, open) {
   const sum = { sum: tr(tree.count === 1 ? "{0} file, {1}" : "{0} files, {1}", tree.count.toLocaleString(), sizeText(tree.size)) };
   return [sum, ...(open ? insideFolder(tree, n) : (INSIDE.nodes.push({ node: tree, n }), [{ slot: true }]))];
 }
+// What to ask for to have a picture of an image that's loose in a .zip ("" for any other file).
+const zipImage = f => SHOWS_IMAGE.test(f.name) && !f.locked ? `z:${f.name}` : "";
+// A file's type, to show where it has no picture.
+const extOf = name => { const ext = name.split(".").pop(); return ext.length <= 6 ? ext : ""; };
 // searching: every file whose path has these words, wherever it is (with Only code, only scripts and plugins)
 function insideFound(q, onlyCode = false) {
   const words = q.toLowerCase().split(/\s+/).filter(Boolean), found = [];
@@ -894,11 +908,11 @@ function insideFound(q, onlyCode = false) {
   if (INSIDE.kind === "zip") INSIDE.packages.forEach((p, n) => look(p.items, n, p.name));
   else look(INSIDE.items, 0, "");
   if (INSIDE.kind === "zip")
-    for (const f of INSIDE.files) if ((!onlyCode || f.code) && words.every(w => f.name.toLowerCase().includes(w))) found.push({ path: f.name, size: f.size, zip: true, code: f.code, editor: f.editor });
+    for (const f of INSIDE.files) if ((!onlyCode || f.code) && words.every(w => f.name.toLowerCase().includes(w))) found.push({ path: f.name, name: f.name, locked: f.locked, size: f.size, zip: true, code: f.code, editor: f.editor });
   if (!found.length) return [{ sum: tr(onlyCode && !words.length ? "No scripts or DLLs." : "Nothing in it matches.") }];
   return [{ sum: tr(found.length === 1 ? "{0} file matches." : "{0} files match.", found.length.toLocaleString()) },
     { list: { cls: "found", items: found.slice(0, 500).map(f => ({ f: true, pick: pickBox(f.zip ? `z:${f.path}` : `${f.size == null ? "d" : "p"}:${f.n}:${f.path}`, 1, f.path),
-      ...(f.zip ? { zip: true } : previewImg(f, f.n)), name: f.path, code: codeTag(f), where: f.where || "", size: f.size == null ? "" : sizeText(f.size) })) } },
+      ...(f.zip ? { ask: zipImage(f), ext: "zip" } : previewImg(f, f.n)), name: f.path, code: codeTag(f), where: f.where || "", size: f.size == null ? "" : sizeText(f.size) })) } },
     ...(found.length > 500 ? [{ more: tr("Showing the first 500. Add more words to your search to narrow it down.") }] : [])];
 }
 /* What code a package holds (issue #303): its scripts and plugins, which of them run in the editor, which are a tool's
@@ -952,17 +966,17 @@ function drawInside(q = "") {
   let tree;
   if (q.trim() || I.onlyCode) tree = insideFound(q, !!I.onlyCode);
   else if (I.kind === "zip") {
-    const total = I.files.reduce((t, f) => t + f.size, 0);
+    const total = I.files.reduce((t, f) => t + f.size, 0), pictured = I.files.some(f => zipImage(f));
     tree = [{ sum: tr(I.files.length === 1 ? "This zip holds {0} file, {1}." : "This zip holds {0} files, {1}.", I.files.length.toLocaleString(), sizeText(total)) + " " +
       (I.packages.length ? tr(I.packages.length === 1 ? "One of them is a Unity package. Open it to see what's inside." : "{0} of them are Unity packages. Open one to see what's inside.", I.packages.length) : "") },
       ...(I.files.some(f => f.locked) ? [{ note: tr("This zip is locked with a password. The store page usually says what it is.") }] : []),
       ...I.packages.map((p, n) => ({ fold: { cls: "pkg", open: I.packages.length === 1, n, own: true, summary: p.name,
         blocks: p.error ? [{ note: tr(p.error) }] : insidePackage(p.items, n, false) } })),
       { fold: { summary: tr("Every file in the zip"), blocks: [{ list: { cls: "zipfiles", items: I.files.map(f =>
-        ({ pick: pickBox(`z:${f.name}`, 1, f.name), name: f.name, code: codeTag(f), size: sizeText(f.size) })) } },
+        ({ f: pictured, ask: zipImage(f), ext: extOf(f.name), pick: pickBox(`z:${f.name}`, 1, f.name), name: f.name, code: codeTag(f), size: sizeText(f.size) })) } },
         ...(I.more ? [{ more: tr("And {0} more.", I.more.toLocaleString()) }] : [])] } }];
   } else tree = insidePackage(I.items, 0, true);
-  HoardUI.inside.render(body, { name: I.name, query: q, onlyCode: !!I.onlyCode, ...insideCode(I), ...insideBar(),
+  HoardUI.inside.render(body, { name: I.name, query: q, onlyCode: !!I.onlyCode, ...insideCode(I), ...insideBar(), look: I.look,
     controls: I.kind !== "zip" || !!I.files.length, tree }, tr);
   holdNodes(body);
   for (const d of body.querySelectorAll("details.pkg[open]")) fillPackage(d);
@@ -981,7 +995,35 @@ function pickBox(key, count, name) {
 // Selection and extraction progress for Svelte; the lazy file tree stays mounted when only these change.
 function insideBar() {
   return { chosen: [...INSIDE.pick.values()].reduce((total, count) => total + count, 0),
-    packaged: INSIDE.kind !== "zip" || !!INSIDE.packages.length, busy: !!INSIDE.busy, metas: !!INSIDE.metas };
+    packaged: INSIDE.kind !== "zip" || !!INSIDE.packages.length, busy: !!INSIDE.busy, metas: !!INSIDE.metas,
+    images: INSIDE.mats.some(m => m.length) ? { on: INSIDE.images, said: INSIDE.images ? imagesSaid() : "" } : null };
+}
+// Is a file of a package chosen: itself, or a folder it's in?
+const isPicked = (n, path) => INSIDE.pick.has(`p:${n}:${path}`) || pickedUnder(`p:${n}:${path}`);
+// What comes along with the materials chosen: how many images, and how big; and how many of theirs aren't in it. (Which
+// images each uses is read the first time a material is chosen.)
+function imagesSaid() {
+  const I = INSIDE, mats = I.mats.flatMap((held, n) => held.filter(m => isPicked(n, m.path)).map(m => ({ n, guid: m.guid })));
+  if (!mats.length) return "";
+  if (!I.uses) {
+    I.uses = {};
+    apiPost("/api/look-inside/uses", { path: I.path }).then(r => {
+      if (r.ok) I.uses = r.data.uses;
+      if (INSIDE === I) HoardUI.inside.bar($("#insideBody"), insideBar());
+    });
+    return "";
+  }
+  I.byGuid ||= (I.kind === "zip" ? I.packages.map(p => p.items) : [I.items]).map(items => new Map(items.map(i => [i.guid, i])));
+  const more = new Map();
+  let missing = 0;
+  for (const { n, guid } of mats) {
+    const uses = (I.uses[n] || {})[guid] || { images: [], missing: 0 };
+    missing += uses.missing;
+    for (const g of uses.images) { const it = I.byGuid[n].get(g); if (it && !isPicked(n, it.path)) more.set(`${n}:${g}`, it.size); }
+  }
+  const size = [...more.values()].reduce((t, s) => t + s, 0);
+  return [more.size && tr(more.size === 1 ? "{0} more, {1}." : "{0} more, {1} in all.", more.size.toLocaleString(), sizeText(size)),
+    missing && tr("Some of the images they use aren't in this download.")].filter(Boolean).join(" ");
 }
 // Note a tick: a folder's brings everything in it, no longer chosen on its own.
 function pickChanged(box) {
@@ -1007,7 +1049,7 @@ async function extractInside(what) {
   const redraw = () => { if (INSIDE === I) HoardUI.inside.bar($("#insideBody"), insideBar()); };
   I.busy = true;
   redraw();
-  const r = await apiPost("/api/look-inside/extract", { path: I.path, picks, metas: !!I.metas, open: true });
+  const r = await apiPost("/api/look-inside/extract", { path: I.path, picks, metas: !!I.metas, images: !!I.images, open: true });
   I.busy = false;
   redraw();   // (only while it's still this file's window: closed, or another file opened, it just says how it went)
   if (!r.ok) {   // (with what was left out, and why, when nothing could be: issue #174)
@@ -1022,7 +1064,7 @@ async function extractInside(what) {
 // Fill a folder of the package's tree, the first time it's opened.
 function fillPackage(d) {
   const slot = d.querySelector("[data-pkg-node]"), held = slot && INSIDE_HELD.get(slot);
-  if (held && !slot.childElementCount) { INSIDE.nodes = []; HoardUI.inside.folder($("#insideBody"), slot, insideFolder(held.node, held.n), tr); holdNodes(slot); }
+  if (held && !slot.childElementCount) { INSIDE.nodes = []; HoardUI.inside.folder($("#insideBody"), slot, insideFolder(held.node, held.n), INSIDE.look, tr); holdNodes(slot); }
 }
 // Look inside's window, its search, ticks and buttons.
 function wireInside() {
@@ -1035,7 +1077,7 @@ function wireInside() {
     const held = INSIDE_HELD.get(d);
     if (held && d.matches("[data-node]") && d.childElementCount === 1) {
       INSIDE.nodes = [];
-      HoardUI.inside.folder($("#insideBody"), d, insideFolder(held.node, held.n), tr);
+      HoardUI.inside.folder($("#insideBody"), d, insideFolder(held.node, held.n), INSIDE.look, tr);
       holdNodes(d);
     } else if (d.classList.contains("pkg")) fillPackage(d);
   }, true);
@@ -1043,6 +1085,7 @@ function wireInside() {
     if (!INSIDE) return;
     if (e.target.matches("input.pick")) pickChanged(e.target);
     else if (e.target.id === "insideMetas") INSIDE.metas = e.target.checked;
+    else if (e.target.id === "insideImages") { INSIDE.images = e.target.checked; HoardUI.inside.bar($("#insideBody"), insideBar()); }
   });
   viewListen("downloads", w, "click", e => {
     const x = e.target.closest("[data-x=extract]");

@@ -871,6 +871,7 @@ body.less-motion .xfer-bar.unknown span { width: 100%; opacity: .45; }
   border: 0; background: var(--stone); color: var(--bone); font: inherit; }
 .inside ul { list-style: none; margin: 0; padding: 0 0 0 14px; }
 .inside > .win-body > div > ul, .inside .pkg > ul, .inside .found { padding-left: 0; }
+.inside .found { outline: none; }   /* (that one is for a setting the search went to) */
 .inside details > summary { cursor: pointer; padding: 4px 0; overflow-wrap: anywhere; }
 .inside summary .n, .inside .sz { font-size: 12px; color: var(--dust); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .inside summary .n { margin-left: 6px; }
@@ -879,9 +880,31 @@ body.less-motion .xfer-bar.unknown span { width: 100%; opacity: .45; }
 .inside li.f .nm small { display: block; color: var(--dust); }
 .inside .pv { width: 40px; height: 40px; border-radius: 6px; background: var(--stone); object-fit: contain; display: grid; place-items: center;
   font-size: 10px; color: var(--dust); text-transform: uppercase; overflow: hidden; }
+.inside .pv img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.inside .pvb { padding: 0; border: 0; background: none; border-radius: 6px; cursor: zoom-in; }
+.inside .pvb:disabled { cursor: default; opacity: 1; }
+.inside .pvb[aria-expanded=true] { cursor: zoom-out; }
+/* a picture shown larger, and what a prefab is made of, below its line */
+.inside li.f .larger, .inside li.f .parts { grid-column: 2 / -1; min-width: 0; }
+.inside .larger .pv { width: min(100%, 420px); height: auto; min-height: 120px; max-height: 420px; border-radius: 10px; }
+.inside .larger .pv img { width: auto; height: auto; max-width: 100%; max-height: 420px; }
+.inside .partsb { font-size: 12px; white-space: nowrap; }
+.inside .parts { padding: 10px 12px; margin: 2px 0 8px; border-radius: 10px; background: var(--stone); }
+.inside .pkg .parts { background: var(--ledge); }
+.inside .parts p:last-child { margin-bottom: 0; }
+.inside .parts ul { padding: 0; max-height: 420px; overflow: auto; }
+.inside .parts li { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; padding: 4px 0; }
+.inside .parts li.group { color: var(--dust); }
+.inside .parts .part-nm { overflow-wrap: anywhere; }
+.inside .parts small { color: var(--dust); }
+.inside .parts .tag { font-size: 11px; padding: 1px 7px; border-radius: 99px; background: var(--seam); color: var(--bone); }
+.inside .parts .mat { display: inline-flex; gap: 6px; align-items: center; font-size: 12px; color: var(--dust); overflow-wrap: anywhere; }
+.inside .parts .mat .pv { width: 24px; height: 24px; border-radius: 5px; flex: none; }
+.inside .inside-bar .said { font-size: 13px; color: var(--dust); }
 .inside .pkg { margin: 8px 0; padding: 8px 12px; border-radius: 12px; background: var(--stone); }
 .inside .pkg .pv { background: var(--ledge); }
-.inside .zipfiles li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 4px 0; border-top: 1px solid var(--seam); font-size: 13px; }
+.inside .zipfiles li:not(.f) { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 4px 0; font-size: 13px; }
+.inside .zipfiles li { border-top: 1px solid var(--seam); }
 .inside .zipfiles .nm { overflow-wrap: anywhere; }
 .inside .more { font-size: 12px; color: var(--dust); margin: 6px 0; }
 /* Extract: a box to choose each file and folder, and what to do with them, above the list */

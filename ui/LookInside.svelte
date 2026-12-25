@@ -34,8 +34,12 @@
     {#if model.packaged}
       <label class="check"><input type="checkbox" id="insideMetas" checked={!!model.metas}> {tr("With Unity's .meta files")}</label>
     {/if}
+    {#if model.images}
+      <label class="check"><input type="checkbox" id="insideImages" checked={model.images.on}> {tr("With the images their materials use")}</label>
+      {#if model.images.said}<span class="said" role="status">{model.images.said}</span>{/if}
+    {/if}
   </div>
 {/if}
 <!-- (drawn anew for each new tree: the folders opened in the last one were put in it as they were opened) -->
-<div class="inside-content">{#key model.tree}<InsideBlocks m={model.tree} {tr} />{/key}</div>
+<div class="inside-content">{#key model.tree}<InsideBlocks m={model.tree} look={model.look} {tr} />{/key}</div>
 {/if}
