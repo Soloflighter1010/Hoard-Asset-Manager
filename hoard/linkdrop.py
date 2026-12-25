@@ -80,7 +80,7 @@ class Drops:
                 self._changed.wait(min(left, 0.25))
 
 
-MAX_LOOK = 5000   # entries directly inside a dropped folder that are counted, at most
+MAX_LOOK = 50000   # entries directly inside a dropped folder that are counted, at most
 
 
 def describe(root: Path, path: str) -> dict:

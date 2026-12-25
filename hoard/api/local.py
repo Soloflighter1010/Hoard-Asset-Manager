@@ -114,7 +114,9 @@ def _local(self, path: str, body: dict):
         except ValueError as e:
             return self._json({"error": str(e)}, 400)
         keep = ("rel", "name", "creator", "added", "ready", "note")
-        return self._json({"packages": [{k: p[k] for k in keep if k in p} for p in plan["packages"]], "loose": plan["loose"]})
+        # (the first of them, with how many there are: a folder can have thousands)
+        return self._json({"packages": [{k: p[k] for k in keep if k in p} for p in plan["packages"][:200]],
+                           "count": len(plan["packages"]), "loose": plan["loose"]})
     if path == "/api/local/add":
         copy = body.get("copy") is not False
         depth = body.get("depth") if body.get("depth") in local.DEPTHS and not isinstance(body.get("depth"), bool) else 0

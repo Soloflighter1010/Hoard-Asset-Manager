@@ -1376,6 +1376,12 @@ class Jobs:
         already = [pkg for pkg in plan["packages"] if pkg.get("added")]
         plan["packages"] = [pkg for pkg in plan["packages"] if not pkg.get("added")]   # added before: not twice
         try:
+            if not what.get("copy", True):   # (where they are: any number of them)
+                added, left = local.list_each(
+                    self.cfg, root, plan["packages"],
+                    lambda pkg: {"creator": what.get("creator") or "", "note": what.get("note", ""), "guessed_creator": pkg["creator"]},
+                    lambda n, pkg: self._set(message=f"Adding {n} of {len(plan['packages'])} to Local: {pkg['name']}"), self.stop)
+                plan["packages"] = []
             for n, pkg in enumerate(plan["packages"], 1):
                 if self.stop.is_set():
                     break
@@ -1384,7 +1390,7 @@ class Jobs:
                     # (its folder's name is the one it gets, as it would be anyway, unless its asset-manifest.json
                     # names it; the creator you typed, else its manifest's, else its folder's)
                     local.add(self.cfg, root, pkg["path"], "", what.get("creator") or "", what.get("note", ""),
-                              bool(what.get("copy", True)), progress=self._quietly, catalog=False,
+                              progress=self._quietly, catalog=False,
                               guessed_creator=pkg["creator"])
                     added += 1
                 except ValueError as e:

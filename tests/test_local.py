@@ -372,6 +372,44 @@ class FolderOfFolders(IsolatedTestCase):
             with self.subTest(why), self.assertRaises(ValueError):
                 local.split(self.root, str(path), depth, True)
 
+    def test_any_number_can_be_listed_where_they_are(self):
+        """Past 500 folders it was refused, listed where they are too; and Local's records were saved once for each, so a
+        thousand would have taken minutes. To copy them in, 500 is still the most."""
+        from unittest import mock
+        many = self.base / "Many"
+        for n in range(230):
+            (many / f"Pack {n:03}").mkdir(parents=True)
+            (many / f"Pack {n:03}" / "a.fbx").write_bytes(b"x")
+        runner = jobs.Jobs(self.cfg, library.Library(self.base / "library.json"))
+        saves, real = [], local.Manifest.save
+        with mock.patch.object(local, "MAX_SPLIT", 5), \
+                mock.patch.object(local.Manifest, "save", lambda self, *a, **k: (saves.append(1), real(self, *a, **k))[1]):
+            with self.assertRaises(ValueError) as said:
+                local.split(self.root, str(many), 1, True)
+            self.assertIn("List them where they are instead", str(said.exception))
+            self.assertEqual(len(local.split(self.root, str(many), 1, False)["packages"]), 230)
+            runner._add_local_folders({"path": str(many), "depth": 1, "copy": False, "creator": "Me"})
+        self.assertIn("Added 230 packages to Local", runner.state["message"])
+        self.assertLess(len(saves), 6, "saved a batch at a time")
+        self.assertEqual(len(local.linked_ones(self.root)), 230)
+        self.assertTrue(all(p["added"] for p in local.split(self.root, str(many), 1, False)["packages"]))
+        # linked again (dropped on the window): read again, none twice; one that can't be read leaves out only itself
+        (many / "New one").mkdir()
+        (many / "New one" / "a.fbx").write_bytes(b"x")
+        (many / "Empty").mkdir()
+        done = local.link(self.cfg, self.root, str(many), 1, group="Packs")
+        self.assertEqual((done["added"], done["checked"], done["left"]), (1, 230, ["Empty: There are no files in that folder."]))
+
+    def test_stopped_part_way_what_was_listed_stays(self):
+        many = self.base / "Many"
+        for n in range(20):
+            (many / f"Pack {n:02}").mkdir(parents=True)
+            (many / f"Pack {n:02}" / "a.fbx").write_bytes(b"x")
+        stop = threading.Event()
+        packages = local.split(self.root, str(many), 1, False)["packages"]
+        added, left = local.list_each(self.cfg, self.root, packages, lambda pkg: {}, lambda n, pkg: n == 7 and stop.set(), stop)
+        self.assertEqual((added, left, len(local.linked_ones(self.root))), (7, [], 7))
+
     def test_a_folder_around_hoards_own_isnt_added_whole(self):
         """Adding a folder with Hoard's downloads folder inside it (Documents, say) copied every download, Local too,
         into Local. Added whole it's refused; as a folder of folders, Hoard's own is left out as before."""

@@ -162,7 +162,7 @@
 
 {#snippet block(b)}
   {#if b.type === "text"}
-    <p class="hd-p {b.tone || ''}" class:strong={b.strong} translate={b.translate === false ? "no" : undefined}>{@render said(b.text, b.keep)}</p>
+    {#if !b.when || vals[b.when[0]] === b.when[1]}<p class="hd-p {b.tone || ''}" class:strong={b.strong} translate={b.translate === false ? "no" : undefined}>{@render said(b.text, b.keep)}</p>{/if}
   {:else if b.type === "heading"}
     <h4>{@render said(b.text, b.keep)}</h4>
   {:else if b.type === "pre"}

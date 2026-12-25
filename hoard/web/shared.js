@@ -6427,6 +6427,9 @@ async function chooseDroppedFolder(name) {
     toast(tr((r.data.errors[0] || {}).error || "That didn't work."));
   }
 }
+// More folders than this listed where they are, each a product of its own: said first that it could take a while. (Any
+// number can be: it was refused past 500.)
+const MANY_FOLDERS = 500, MANY_SAID = "That's {0} folders, so it could take a while. You can keep using Hoard meanwhile, and stop it from Tasks.";
 // Link one folder (linkdrop.describe's): asked how first, or, linked already, whether to check it for changes now.
 async function linkFolder(f) {
   let body;
@@ -6441,6 +6444,7 @@ async function linkFolder(f) {
       { value: "one", label: tr("As one product") },
       { value: "each", label: tr(f.folders === 1 ? "Each folder inside it as a product of its own (1 folder)"
                                                  : "Each folder inside it as a product of its own ({0} folders)", f.folders) }] });
+    if (f.folders > MANY_FOLDERS) blocks.push({ type: "text", tone: "warn", when: ["linkHow", "each"], text: tr(MANY_SAID, f.folders.toLocaleString()) });
     if (f.inside_linked) blocks.push({ type: "text", tone: "hint", text: tr(f.inside_linked === 1
       ? "1 folder inside it is linked already: it's checked for changes, not added again."
       : "{0} folders inside it are linked already: they're checked for changes, not added again.", f.inside_linked) });

@@ -114,8 +114,9 @@ it**, choose **Each folder inside it is a package**, or two or three levels down
 a package of its own, named for its folder; from two levels down, the folder above it is who made it (type a name
 under **Made by** to use it for all of them instead). Hoard lists what it would add before you choose **Add**.
 Files in the folders above are left out (the list says how many), Hoard's own downloads folder is never one of
-them, and up to 500 can be added at once. They're copied or listed together, as you choose, and **For** applies
-to them all. Adding the same folder again later only adds the folders that are new: those already in Local are
+them. They're copied or listed together, as you choose, and **For** applies to them all. Listed where they are,
+there can be any number of them. More than 500 could take a while, and Hoard says so first: you can keep using it
+meanwhile, and stop it from **Tasks**. Copied, it's up to 500 at a time. Adding the same folder again later only adds the folders that are new: those already in Local are
 marked in the list and left as they are. (Packages added with a beta of 3.0, before beta 6, aren't recognised this way.)
 
 ### From KonoAsset

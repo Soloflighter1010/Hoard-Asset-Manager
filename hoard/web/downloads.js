@@ -1430,7 +1430,13 @@ async function previewLocal() {
   list.hidden = true;
   if (!path) { previewFor = ""; return; }
   previewFor = key;
+  const waiting = depth && setTimeout(() => {   // (thousands of folders, or a slow drive)
+    if (previewFor !== key) return;
+    HoardUI.lists.show(list, "split", { head: tr("Looking in that folder..."), rows: [] }, tr);
+    list.hidden = false;
+  }, 400);
   const r = await apiPost("/api/local/preview", { path, depth, copy: $("#localCopy").checked });
+  clearTimeout(waiting);
   if (previewFor !== key) return;   // changed meanwhile
   if (!depth) {   // added whole: said only when its manifest names it (a path still being typed says nothing)
     const one = r.ok && r.data.packages[0];
@@ -1445,11 +1451,12 @@ async function previewLocal() {
   }
   list.hidden = false;
   if (!r.ok) { HoardUI.lists.show(list, "split", { head: r.data.error || "That folder can't be split.", rows: [] }, tr); return; }
-  const n = r.data.packages.length;
+  const n = r.data.count;
   HoardUI.lists.show(list, "split", { head: r.data.loose ? tr(r.data.loose === 1 ? "{0} packages; 1 file in the folders above is left out:" : "{0} packages; {1} files in the folders above are left out:", n, r.data.loose)
                                                         : tr(n === 1 ? "1 package:" : "{0} packages:", n),
-    rows: r.data.packages.slice(0, 200).map(p => ({ name: p.name, creator: p.creator ? tr("by {0}", p.creator) : "", added: !!p.added, ready: !!p.ready })),
-    more: n > 200 ? tr("and {0} more", n - 200) : "" }, tr);
+    rows: r.data.packages.map(p => ({ name: p.name, creator: p.creator ? tr("by {0}", p.creator) : "", added: !!p.added, ready: !!p.ready })),
+    more: n > r.data.packages.length ? tr("and {0} more", (n - r.data.packages.length).toLocaleString()) : "",
+    warn: n > MANY_FOLDERS ? tr(MANY_SAID, n.toLocaleString()) : "" }, tr);
 }
 // Add a folder (or each of its folders) to Local.
 async function addLocal() {

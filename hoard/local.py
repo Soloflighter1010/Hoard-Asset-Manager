@@ -152,7 +152,7 @@ def check_source(root: Path, path: str, copy: bool, around_ok: bool = False) -> 
     return source
 
 
-MAX_SPLIT = 500   # packages one folder of folders can add at once (issue #109)
+MAX_SPLIT = 500   # packages one folder of folders can copy in at once (issue #109); listed where they are, any number
 DEPTHS = (1, 2, 3)
 
 
@@ -171,7 +171,7 @@ def split(root: Path, path: str, depth: int, copy: bool) -> dict:
     """Issue #109: the packages in a folder of folders. Each folder depth levels down is one package, named for
     itself; from two levels down, the folder above it is who made it (a Creator/Product layout). A package whose
     asset-manifest.json checks out is named as it says (package()). Files in the folders above are left out, and
-    counted in "loose". Links are never followed. Raises ValueError."""
+    counted in "loose". Links are never followed. Raises ValueError, for more than MAX_SPLIT to copy too."""
     if depth not in DEPTHS or isinstance(depth, bool):
         raise ValueError("Choose how many levels down each package is.")
     source = check_source(root, path, copy, around_ok=True)
@@ -195,8 +195,9 @@ def split(root: Path, path: str, depth: int, copy: bool) -> dict:
                 elif e.is_file(follow_symlinks=False) and e.name.lower() not in SKIP:
                     loose += 1
         level = below
-        if len(level) > MAX_SPLIT:
-            raise ValueError(f"That's more than {MAX_SPLIT} packages. Add the folders inside it one at a time.")
+        if copy and len(level) > MAX_SPLIT:
+            raise ValueError(f"That's more than {MAX_SPLIT} packages to copy. List them where they are instead, or add the "
+                             "folders inside it one at a time.")
     if not level:
         raise ValueError(f"There are no folders {'inside it' if depth == 1 else f'{depth} levels down'}.")
     have = added_sources(root)
@@ -204,6 +205,35 @@ def split(root: Path, path: str, depth: int, copy: bool) -> dict:
                           **package(f, f.parent.name if depth >= 2 else ""),
                           "added": str(f.resolve()) in have} for f in level],
             "loose": loose}
+
+
+def list_each(cfg: dict, root: Path, packages: list[dict], each, say=lambda n, pkg: None, stop=None) -> tuple[int, list[str]]:
+    """Each of split()'s packages listed where it is, however many there are: (how many were added, ["rel: why"] for the
+    rest). each(pkg) is what add() is told of it. Local's records are saved a batch at a time (once for each package, a
+    thousand took minutes), more as there are more of them, letting go of them between, so something else can change
+    them meanwhile. What's added is kept if it's stopped, or something goes wrong."""
+    added, left, n = 0, [], 0
+    local_dir(root).mkdir(parents=True, exist_ok=True)
+    while n < len(packages) and not (stop is not None and stop.is_set()):
+        with WRITING:
+            manifest, before = Manifest(local_dir(root)), added
+            try:
+                for pkg in packages[n:n + max(100, min(2000, len(manifest.assets) // 2))]:
+                    if stop is not None and stop.is_set():
+                        break
+                    n += 1
+                    say(n, pkg)
+                    try:
+                        add(cfg, root, pkg["path"], copy=False, manifest=manifest, **each(pkg))
+                        added += 1
+                    except ValueError as e:
+                        left.append(f"{pkg['rel']}: {e}")
+                    except OSError as e:   # (one that can't be read is no reason to leave out the rest)
+                        left.append(f"{pkg['rel']}: {e.strerror or e}")
+            finally:
+                if added > before:
+                    manifest.save()
+    return added, left
 
 
 def added_sources(root: Path) -> set[str]:
@@ -700,6 +730,15 @@ def linked_at(root: Path, folder: Path) -> tuple[str, dict] | None:
     return None
 
 
+def linked_ones(root: Path) -> dict[str, str]:
+    """{the folder it's in: its key} for every item listed where it is, to look many up at once (linked_at, for one)."""
+    out: dict[str, str] = {}
+    for key, rec in _linked(root):
+        where = str(rec["location"])
+        out.setdefault(where if reach.is_away(where) else _resolved(where), key)
+    return out
+
+
 def linked_inside(root: Path, folder: Path) -> list[str]:
     """The keys of the items listed where they are in folders inside this one (any depth down)."""
     top = Path(_resolved(str(folder)))
@@ -807,21 +846,13 @@ def link(cfg: dict, root: Path, path: str, depth: int = 0, group: str = "", crea
             add(cfg, root, str(source), creator=creator, copy=False, catalog=False, group=group)
             out["added"] = 1
     else:
-        plan = split(root, path, depth, copy=False)
-        for n, pkg in enumerate(plan["packages"], 1):
-            if stop is not None and stop.is_set():
-                break
-            if pkg["added"]:
-                found = linked_at(root, Path(pkg["path"]))
-                if found:
-                    again.append(found[0])
-                continue   # (a copy in Hoard of it: left as it is)
-            say(f"Linking {n} of {len(plan['packages'])}: {pkg['name']}")
-            try:
-                add(cfg, root, pkg["path"], pkg["name"], creator or pkg["creator"], copy=False, catalog=False, group=group)
-                out["added"] += 1
-            except ValueError as e:
-                out["left"].append(f"{pkg['rel']}: {e}")
+        packages = split(root, path, depth, copy=False)["packages"]
+        new, linked = [pkg for pkg in packages if not pkg["added"]], linked_ones(root)
+        # (what's there already is read again; a copy in Hoard of one is left as it is)
+        again += [linked[at] for at in (_resolved(pkg["path"]) for pkg in packages if pkg["added"]) if at in linked]
+        out["added"], out["left"] = list_each(
+            cfg, root, new, lambda pkg: {"name": pkg["name"], "creator": creator or pkg["creator"], "group": group},
+            lambda n, pkg: say(f"Linking {n} of {len(new)}: {pkg['name']}"), stop)
     if again:
         say("Checking what's in Local already")
         if group:   # (in no folder of Local's yet: into this one; one you put in another stays there)
