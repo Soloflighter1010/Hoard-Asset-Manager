@@ -400,7 +400,7 @@ class AlertsInHoard(IsolatedTestCase):
         a sample of each to see; Send a test sends a sample too."""
         from hoard import notify
         shown = []
-        patch = mock.patch.object(notify, "show", lambda text, title=notify.TITLE: shown.append((title, text)) or True)
+        patch = mock.patch.object(notify, "show", lambda text, title=notify.TITLE, answer=False: shown.append((title, text)) or True)
         patch.start()
         self.addCleanup(patch.stop)
         self.srv._news("found", {"new": 2, "updates": 1})
@@ -438,7 +438,7 @@ class AlertsInHoard(IsolatedTestCase):
         self.srv._news("finished", {"task": "download", "outcome": "failed", "report": {}})
         self.assertEqual(shown[-1][0], "ダウンロードが失敗しました", "in the pages' language")
         self.srv.cfg["display"]["language"] = "en"
-        self.assertEqual(self.call("POST", "/api/notify/test", {"sample": "prices"}), (200, {"ok": True}))
+        self.assertEqual(self.call("POST", "/api/notify/test", {"sample": "prices"}), (200, {"ok": True, "error": None}))
         self.assertEqual(shown[-1], ("Test: Galaxy Fit dropped to $20.13", "Was $20.15 USD. Down $0.02 (0.10%)."))
         self.srv.can_notify = False
         self.assertEqual(self.call("POST", "/api/notify/test", {"sample": "partial"})[0], 400, "only Hoard's app")
@@ -464,7 +464,7 @@ class AlertsInHoard(IsolatedTestCase):
         from datetime import datetime
         from hoard import digest, notify
         shown = []
-        patch = mock.patch.object(notify, "show", lambda text, title=notify.TITLE: shown.append((title, text)) or True)
+        patch = mock.patch.object(notify, "show", lambda text, title=notify.TITLE, answer=False: shown.append((title, text)) or True)
         patch.start()
         self.addCleanup(patch.stop)
         self.srv.can_notify = True

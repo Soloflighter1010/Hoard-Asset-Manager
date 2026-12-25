@@ -95,7 +95,8 @@ the field. The title bar says **Saved**.
   Each says what happened in its title: "Galaxy Fit dropped to $20.13", with "Was $20.15 USD. Down $0.02 (0.10%)."
   under it, or "Download partly done", with what finished and what to do next. They're in Hoard's language, and your
   system's own settings for notifications (quiet hours, the lock screen) still apply. **Show a sample price drop**
-  and **Show a sample partial download** show one now. **Counts only** says how many alone, here and through Apprise:
+  and **Show a sample partial download** show one now. If notifications are off in Windows, none from any app can show:
+  Hoard says so here, with **Open Windows' settings** to turn them on. **Counts only** says how many alone, here and through Apprise:
   no product names, prices, links or pictures, for a lock screen or a channel others read. In a browser, the system's
   notifications come from Hoard's app instead.
 - **Notifications through Apprise** (5.2.0): send the news you choose to Discord, Telegram, ntfy, email and

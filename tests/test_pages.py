@@ -686,7 +686,7 @@ class AccessKey(IsolatedTestCase):
         self.addCleanup(setattr, self.srv, "can_notify", False)
         asked = []
         with mock.patch.object(server, "save_config"), mock.patch.object(alerts, "deliver", lambda *a, **k: None), \
-                mock.patch("hoard.notify.show", lambda text, title="Hoard": asked.append((title, text)) or True):
+                mock.patch("hoard.notify.show", lambda text, title="Hoard", answer=False: asked.append((title, text)) or True):
             page, refused = self.open(self.srv.entry_url())
             page.get_by_text("Rusk").first.wait_for()
             menu(page, "#settingsBtn")
@@ -720,6 +720,35 @@ class AccessKey(IsolatedTestCase):
                                       "Open Tasks in Hoard to try again what couldn't be downloaded.")])
             self.assertTrue(page.locator("[data-apprise-sample]").first.is_hidden(), "no address: no sample to send")
         self.assertEqual(refused + refused2, [])
+        page.close()
+
+    def test_notifications_off_in_windows(self):
+        """Windows takes a notification and shows nothing while its Notifications are off, for every app: Settings says so,
+        with a button to where they're turned on, and so does a sample, not "Shown". Once they're on, it's gone."""
+        self.addCleanup(setattr, self.srv, "can_notify", False)
+        off, sent, opened = [True], [], []
+        with mock.patch("hoard.notify.blocked", lambda: off[0]), \
+                mock.patch("hoard.notify.show", lambda text, title="Hoard", answer=False: sent.append(title) or len(sent) > 1), \
+                mock.patch("hoard.notify.open_system", lambda: opened.append(1) or True):
+            self.srv.can_notify = True
+            page, refused = self.open(self.srv.entry_url())
+            page.get_by_text("Rusk").first.wait_for()
+            menu(page, "#settingsBtn")
+            box = page.locator("#deviceAlerts")
+            box.get_by_text("Notifications are off in Windows").wait_for()
+            box.locator("[data-device-test='prices']").click()
+            page.locator(".toast", has_text="Notifications are off in Windows").wait_for()
+            self.assertEqual(sent, [], "none sent that wouldn't show")
+            with page.expect_response(lambda r: r.url.endswith("/api/notify/system")):
+                box.locator("[data-device-system]").click()
+            self.assertEqual(opened, [1])
+            off[0] = False
+            box.locator("[data-device-test='prices']").click()
+            page.locator(".toast", has_text="Your system didn't take the notification").wait_for()   # (refused this once)
+            box.get_by_text("Notifications are off in Windows").wait_for(state="detached")
+            box.locator("[data-device-test='prices']").click()
+            page.locator(".toast", has_text="Shown. Check that it appeared.").wait_for()
+        self.assertEqual(refused, [])
         page.close()
 
     def test_when_the_news_comes(self):

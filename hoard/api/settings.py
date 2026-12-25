@@ -442,18 +442,32 @@ def post_api_apprise_test(self, path, body, query):
     return self._json({"ok": problem is None, "error": problem})
 
 
+NOTIFICATIONS_OFF = ("Notifications are off in Windows, so none of these can show. Turn on Notifications in Windows' Settings, "
+                     "under System, then show a sample.")
+
+
 def post_api_notify_test(self, path, body, query):
     """POST /api/notify/test. issue #457: a sample of this device's notifications, shown now by the system (a price
     drop, a download partly done, or a plain test), in the pages' language, as Counts only says"""
     srv = self.server
     if not srv.can_notify:
         return self._json({"error": "This device's notifications come from Hoard's app. Open Hoard's window to see them."}, 400)
+    from .. import notify
+    if notify.blocked():   # (it would be sent, and nothing would show)
+        return self._json({"ok": False, "blocked": True, "error": NOTIFICATIONS_OFF})
     lang = app.i18n.language(srv.cfg, srv.accept_language)
     sample = app.alerts.sample(body.get("sample"), app.alerts.counts_only(srv.cfg), lang)
-    from .. import notify
     title, text = sample["device"] if sample else (app.i18n.say(lang, "A test from Hoard"),
                                                      app.i18n.say(lang, "Notifications on this device work."))
-    return self._json({"ok": notify.show(text, title)})
+    shown = notify.show(text, title, answer=True)
+    return self._json({"ok": shown, "error": None if shown else "Your system didn't take the notification, so nothing showed."})
+
+
+def post_api_notify_system(self, path, body, query):
+    """POST /api/notify/system. Windows' own Settings, open at Notifications, where they're turned on (Settings says
+    when they're off: notify.blocked)"""
+    from .. import notify
+    return self._json({"ok": True}) if notify.open_system() else self._json({"error": "That can't be done."}, 400)
 
 
 def post_api_notify_digest(self, path, body, query):
@@ -653,6 +667,7 @@ ROUTES = [
     Route('POST', '/api/apprise', post_api_apprise, changes=True, auth='key', image_key=False, max_body=1048576, request=(('action', 'string'), ('forget', 'boolean'), ('id', 'string'), ('urls', 'any')), response='object'),
     Route('POST', '/api/apprise/test', post_api_apprise_test, changes=True, auth='key', image_key=False, max_body=1048576, request=(('id', 'string'), ('sample', 'string')), response='object'),
     Route('POST', '/api/notify/digest', post_api_notify_digest, changes=True, auth='key', image_key=False, max_body=1024, request=(), response='object'),
+    Route('POST', '/api/notify/system', post_api_notify_system, changes=True, auth='key', image_key=False, max_body=1024, request=(), response='object'),
     Route('POST', '/api/notify/test', post_api_notify_test, changes=True, auth='key', image_key=False, max_body=1048576, request=(('sample', 'string'),), response='object'),
     Route('POST', '/api/show', post_api_show, changes=False, auth='instance', image_key=False, max_body=4194304, request=(('actions', 'array'), ('open', 'string'), ('token', 'string')), response='object'),
     Route('POST', '/api/quit', post_api_quit, changes=True, auth='key', image_key=False, max_body=1048576, request=(('anyway', 'boolean'),), response='object'),

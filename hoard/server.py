@@ -24,7 +24,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, quote, unquote, urlparse
 
-from . import __version__, alerts, backup, credits, diagnostics, i18n, itch, libraries, loading, needs, packages, places, previous, projects, sets, shortlinks, space, storage, themes, updater, usage, vault, wishlists
+from . import __version__, alerts, backup, credits, diagnostics, i18n, itch, libraries, loading, needs, notify, packages, places, previous, projects, sets, shortlinks, space, storage, themes, updater, usage, vault, wishlists
 from .changelog import whats_new
 from .asset_updates import AssetUpdates
 from .browser import (SigninsUnprotected, browser_name, custom_program, forget_retired_signins, not_chromium, signin_protection,
@@ -283,6 +283,7 @@ def public_settings(cfg: dict) -> dict:
         "notify_found": cfg.get("notify_found", True) is not False,
         # issue #457: what this device shows as the system's own notifications, and whether they all say counts alone
         "device_events": [e for e in alerts.EVENTS if e in alerts.device_chosen(cfg)], "notify_counts_only": alerts.counts_only(cfg),
+        "notifications_off": notify.blocked(),   # (Windows shows none, from any app: Settings says so)
         # and when each place has the news (right away, in the daily digest, or not), the digest's time, how much news
         # is waiting for it, and which of a wishlist's price drops are news
         "notify_delivery": {place: alerts.delivery(cfg, place)
@@ -981,7 +982,6 @@ class AppServer(TLSServerMixin, ThreadingHTTPServer):
             from . import digest
             digest.keep(event, title, "", [alerts.DEVICE], device=(title, text))
             return True
-        from . import notify
         return notify.show(text, title)
 
     def send_digest(self, now: float | None = None, force: bool = False) -> bool:
@@ -1001,7 +1001,6 @@ class AppServer(TLSServerMixin, ThreadingHTTPServer):
             sent = False
         mine = digest.for_place(news, alerts.DEVICE)
         if mine:
-            from . import notify
             title, text = digest.device_message(mine, i18n.language(self.cfg, self.accept_language), alerts.counts_only(self.cfg))
             if not self.can_notify or not notify.show(text, title):   # (not Hoard's app now, or not shown: kept)
                 digest.put_back(mine, alerts.DEVICE)
@@ -1020,7 +1019,6 @@ class AppServer(TLSServerMixin, ThreadingHTTPServer):
                     alerts.send(self.cfg, event, text, title=title, fields={"event": event, "count": what.get(event)})
             told = {e: (what.get(e) or 0) if e in alerts.device_chosen(self.cfg) else 0 for e in ("new", "updates")}
             if any(told.values()):   # (one notification for both, as the routine check's always was)
-                from . import notify
                 if self._device("new" if told["new"] else "updates", notify.TITLE, notify.found_text(told, lang)):
                     self._found_shown = (what.get("new") or 0, what.get("updates") or 0)   # (the routine check's, said)
         elif kind == "cheaper":   # (issue #285: a wishlist's products, which are a store's, with their picture and link)
@@ -1068,7 +1066,6 @@ class AppServer(TLSServerMixin, ThreadingHTTPServer):
             told = bool(found) and getattr(self, "_found_shown", None) == (counts.get("new") or 0, counts.get("updates") or 0)
             self._found_shown = None
             if not told:   # (what it found was shown already, as its own news: one notification, not two)
-                from . import notify
                 self._device("routine", i18n.say(lang, "The routine check"),
                              i18n.say(lang, "The routine check failed.") if failed else
                              notify.found_text(counts, lang) if found else i18n.say(lang, "The routine check found nothing new."))
