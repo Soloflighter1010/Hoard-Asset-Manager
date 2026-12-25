@@ -180,6 +180,7 @@ h2.count { font-size: clamp(1.5rem, 2.6vw, 2rem); letter-spacing: .005em; }
 .unity { display: grid; gap: 32px; grid-template-columns: 1.3fr 1fr; align-items: center; }
 .vcc { background: var(--ledge); border: 1px solid var(--seam); border-radius: var(--radius); padding: 24px;
        display: flex; flex-direction: column; gap: 12px; align-items: flex-start; }
+.vcc code { overflow-wrap: anywhere; }   /* (an address: longer than a phone is wide) */
 .copyrow { display: flex; gap: 8px; width: 100%; }
 .copyrow input { flex: 1; min-width: 0; min-height: 46px; padding: 8px 12px; border-radius: 12px;
                  border: 1px solid var(--seam); background: var(--cave); color: var(--bone); font: 500 .9rem var(--body); }
