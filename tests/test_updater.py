@@ -147,6 +147,19 @@ class Versions(IsolatedTestCase):
         self.assertEqual(updater.pick_latest(listed)["tag_name"], "v3.0.0", "a beta tag is skipped even if not marked")
         self.assertEqual(updater.pick_latest(listed, betas=True)["tag_name"], "v3.1.0-beta.3")
         self.assertEqual(updater.pick_latest(listed + [release("v3.1.0")], betas=True)["tag_name"], "v3.1.0")
+        # the Mac app isn't offered a beta with nothing for a Mac (betas aren't made for them for now), as others are
+        from hoard import shell
+        def made(tag, *files):
+            """A beta with these files."""
+            return release(tag, prerelease=True, assets=[{"name": f"Hoard-{tag[1:]}-{f}"} for f in files])
+        listed = [release("v3.0.0"), made("v3.1.0-beta.1", "windows-setup.exe", "macos-intel.app.tar.gz"),
+                  made("v3.1.0-beta.2", "windows-setup.exe")]
+        for system, built, offered in (("darwin", True, "v3.1.0-beta.1"), ("darwin", False, "v3.1.0-beta.2"),
+                                       ("win32", True, "v3.1.0-beta.2"), ("linux", True, "v3.1.0-beta.2")):
+            with self.subTest(system=system, built=built), mock.patch.object(updater.sys, "platform", system), \
+                    mock.patch.object(shell, "BUILD", built):
+                self.assertEqual(updater.pick_latest(listed, betas=True)["tag_name"], offered)
+                self.assertEqual(updater.pick_latest([*listed, release("v3.1.0")], betas=True)["tag_name"], "v3.1.0")
         shown = updater.describe(release("v3.1.0-beta.2", prerelease=True))
         self.assertEqual(shown["version"], "3.1.0-beta.2")
 

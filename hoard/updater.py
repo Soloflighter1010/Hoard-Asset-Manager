@@ -158,15 +158,27 @@ def _session():
     return s
 
 
+def _for_this_computer(release: dict) -> bool:
+    """Is there anything in this release for this computer? The Mac app's question: betas aren't made for Macs for now
+    (24 December 2026: release.yml), and one without a Mac's files isn't an update for it."""
+    from . import shell
+    if sys.platform != "darwin" or not shell.BUILD:
+        return True
+    return any("-macos-" in str(a.get("name")) for a in release.get("assets") or [] if isinstance(a, dict))
+
+
 def pick_latest(releases, betas: bool = False) -> dict | None:
     """The newest published Hoard release in GitHub's list: not a draft, tagged vX.Y.Z, and not a pre-release
-    unless betas (Settings: Get beta updates), when a beta, tagged vX.Y.Z-beta.N, counts too."""
+    unless betas (Settings: Get beta updates), when a beta, tagged vX.Y.Z-beta.N, counts too (in the Mac app, one with
+    files for a Mac)."""
     best = None
     for r in releases if isinstance(releases, list) else []:
         if not isinstance(r, dict) or r.get("draft"):
             continue
         tag = str(r.get("tag_name") or "")
         if not betas and (r.get("prerelease") or is_beta(tag)):
+            continue
+        if is_beta(tag) and not _for_this_computer(r):
             continue
         v = version_of(tag) if tag.startswith("v") else None
         if v and (best is None or v > best[0]):

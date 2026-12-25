@@ -117,6 +117,8 @@ _last_signed_in: dict[str, bool] = {}   # each store's last answer, for while it
 def signed_in(cfg: dict, store: str) -> bool:
     """Does Hoard hold a sign-in for this store? (Cookies for the store's site in its profile; whether the store
     still accepts them is only known when Hoard next reads the store.)
+    A store gives cookies to anyone who opens a page, so one that said Hoard isn't signed in when it was last asked is
+    believed instead, wherever this is shown: Library.signed_out.
 
     While a browser has the store's profile open (signing in, or reading the store), Windows won't let its
     cookies be read, so the last answer stands until the browser closes. (In 2.8.4 the question failed then,
@@ -133,14 +135,14 @@ def signed_in(cfg: dict, store: str) -> bool:
     return answer
 
 
-def setup_status(cfg: dict) -> dict:
+def setup_status(cfg: dict, lib: Library | None = None) -> dict:
     """Everything the assistant shows, in one go."""
     return {
         "done": bool(cfg.get("setup_done")),
         "browser": browser_status(cfg),
         # (a store Hoard no longer reaches says why, in its place: it isn't offered, stores/policy.py)
         "stores": {s: {"label": STORES[s]["label"], "enabled": bool(cfg[s].get("enabled", True)),
-                       "signed_in": signed_in(cfg, s), "retired": policy.why(s)} for s in STORES},
+                       "signed_in": signed_in(cfg, s) and not (lib and lib.signed_out(s)), "retired": policy.why(s)} for s in STORES},
         "payhip_shops": payhip_shops(cfg),
         "root": str(root_dir(cfg)), "default_root": str(default_downloads()),
     }
