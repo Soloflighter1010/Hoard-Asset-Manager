@@ -186,7 +186,7 @@ def _paths(top: Node) -> dict[str, Node]:
     while waiting:
         node, path = waiting.pop()
         out.setdefault(path, node)
-        waiting += [(c, f"{path}/{c.name}" if path else c.name) for c in reversed(node.children)]
+        waiting += [(c, f"{path}/{c.name}" if path else c.name) for c in node.children[::-1]]
     return out
 
 
@@ -206,8 +206,8 @@ def _onto(out: Dressed, node: Node, bone: Node, renamed, below: bool, snapped: b
         if snapped:
             out.snapped.add(node)
         if below:
-            theirs = {c.name: c for c in reversed(bone.children)}
-            alike = {plain(c.name): c for c in reversed(bone.children)}
+            theirs = {c.name: c for c in bone.children[::-1]}
+            alike = {plain(c.name): c for c in bone.children[::-1]}
             for child in node.children:
                 name = renamed(child.name)
                 found = theirs.get(name) or (alike.get(plain(name)) if child.mesh is None else None)

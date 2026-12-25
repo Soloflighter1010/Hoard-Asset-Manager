@@ -89,7 +89,7 @@ def whole_of(material: Material, parent_of) -> Material:
         return material
     out = Material()
     out.name = material.name
-    for m in reversed(chain):
+    for m in chain[::-1]:
         out.shader = m.shader or out.shader
         out.queue = m.queue if m.queue != -1 else out.queue
         out.words |= m.words

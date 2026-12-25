@@ -68,7 +68,7 @@ class Node:
         while waiting:
             node = waiting.pop()
             yield node
-            waiting += reversed(node.children)
+            waiting += node.children[::-1]
 
     @property
     def visible(self) -> bool:

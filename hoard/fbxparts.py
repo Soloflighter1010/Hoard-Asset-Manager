@@ -191,7 +191,7 @@ def _read(data: bytes) -> Model:
             elif kind == b"Material":
                 node.materials.append(called)
     model.clips = [called for kind, called, _ in others.values() if kind == b"AnimationStack"]
-    waiting, seen = [(n, ()) for n in reversed(model.roots)], set()
+    waiting, seen = [(n, ()) for n in model.roots[::-1]], set()
     while waiting and len(model.nodes) < MAX_NODES:
         node, above = waiting.pop()
         if id(node) in seen:
@@ -199,7 +199,7 @@ def _read(data: bytes) -> Model:
         seen.add(id(node))
         node.path = (*above, node.name)
         model.nodes.append(node)
-        waiting += [(c, node.path) for c in reversed(node.children)]
+        waiting += [(c, node.path) for c in node.children[::-1]]
     return model
 
 

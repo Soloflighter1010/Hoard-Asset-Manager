@@ -231,7 +231,7 @@ class _Begins:
 
     def key(self, node: Node, name: str) -> float:
         """What a shape key is set to, 0 to 100."""
-        found = next((v for n, k, v in reversed(self.out.keys) if k == name and n in (node, None)), None)
+        found = next((v for n, k, v in self.out.keys[::-1] if k == name and n in (node, None)), None)
         if found is None:
             names = self.prefab.shapes.get(node.mesh[0], {}).get(self.prefab.parts.get(node.mesh[0], {}).get(node.mesh[1], ("", ""))[1], [])
             found = num(node.shapes.get(names.index(name))) if name in names else 0.0
