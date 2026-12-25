@@ -32,6 +32,7 @@ FOOT_LINKS = [("docs/", "Docs"), ("how-it-works.html", "How it works"), (COMPARE
               ("vcc/", "VCC listing"), ("trust.html", "How you can trust Hoard"),
               ("stores.html", "For stores"), ("manifest.html", "For creators"), ("theme-builder.html", "Theme builder"),
               ("ai.html", "AI disclosure"), ("acknowledgements.html", "Acknowledgements"), ("press.html", "Press kit"),
+              ("stats.html", "Hoard in numbers"),
               (DISCORD, "Discord"), (GITHUB, "GitHub")]
 # which tab each page is (the rest are none, or are in docs/)
 CURRENT = {"index.html": "./", "how-it-works.html": "how-it-works.html", "trust.html": "trust.html",

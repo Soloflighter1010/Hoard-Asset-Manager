@@ -15,7 +15,7 @@ import { build } from 'esbuild';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 // each page's script: its entry in site-ui/, and the file in site/ its pages load
 const PAGES = { 'site-ui/set.js': 'site/set.js', 'site-ui/manifest.js': 'site/manifest.js',
-                'site-ui/theme-builder.js': 'site/theme-builder.js', 'site-ui/site.js': 'site/site.js' };
+                'site-ui/theme-builder.js': 'site/theme-builder.js', 'site-ui/stats.js': 'site/stats.js', 'site-ui/site.js': 'site/site.js' };
 // each bundled package's license file, shipped beside the scripts (site/site-ui.LICENSE.txt)
 const LICENSES = { svelte: 'LICENSE.md', 'esm-env': 'LICENSE', clsx: 'license' };
 
