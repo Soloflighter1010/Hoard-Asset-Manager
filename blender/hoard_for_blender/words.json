@@ -101,7 +101,9 @@
   "Looking inside... {}%": "中を確認中... {}%",
   "and {} more": "ほか{}件",
   "Another import is under way. Wait for it, or press Esc to stop it.": "別のインポートが進行中です。終わるのを待つか、Escで中止してください。",
-  "Its animation is read from the file as it plays, so it's gone once Blender closes: to keep it, unpack the download and import it from there.": "アニメーションは再生中にファイルから読み込まれるので、Blenderを閉じると失われます。残すには、ダウンロードを展開して、そこからインポートしてください。"
+  "Its animation is read from the file as it plays, so it's gone once Blender closes: to keep it, unpack the download and import it from there.": "アニメーションは再生中にファイルから読み込まれるので、Blenderを閉じると失われます。残すには、ダウンロードを展開して、そこからインポートしてください。",
+  "Open in Hoard": "Hoardで開く",
+  "Show this product in the Hoard app (6.0 or newer): its details, updates, tags and note": "この商品をHoardアプリ(6.0以降)で表示します。詳細、更新、タグ、メモを見られます"
  },
  "ko": {
   "The catalog.json in that folder isn't Hoard's.": "그 폴더의 catalog.json은 Hoard의 것이 아니에요.",
@@ -205,6 +207,8 @@
   "Looking inside... {}%": "안을 살펴보는 중... {}%",
   "and {} more": "그 외 {}개",
   "Another import is under way. Wait for it, or press Esc to stop it.": "다른 가져오기가 진행 중이에요. 끝날 때까지 기다리거나 Esc로 중지하세요.",
-  "Its animation is read from the file as it plays, so it's gone once Blender closes: to keep it, unpack the download and import it from there.": "애니메이션은 재생할 때 파일에서 읽어 오기 때문에 Blender를 닫으면 사라져요. 남겨 두려면 다운로드를 풀어서 거기서 가져오세요."
+  "Its animation is read from the file as it plays, so it's gone once Blender closes: to keep it, unpack the download and import it from there.": "애니메이션은 재생할 때 파일에서 읽어 오기 때문에 Blender를 닫으면 사라져요. 남겨 두려면 다운로드를 풀어서 거기서 가져오세요.",
+  "Open in Hoard": "Hoard에서 열기",
+  "Show this product in the Hoard app (6.0 or newer): its details, updates, tags and note": "이 상품을 Hoard 앱(6.0 이상)에서 보여 줘요. 상세 정보, 업데이트, 태그, 메모를 볼 수 있어요"
  }
 }

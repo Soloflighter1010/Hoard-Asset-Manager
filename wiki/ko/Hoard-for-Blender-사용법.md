@@ -1,4 +1,4 @@
-<!-- Translated from Hoard-for-Blender (English d2d81a305cc7). When the English page changes: python3 scripts/wiki_translations.py --diff -->
+<!-- Translated from Hoard-for-Blender (English 977570d35a3a). When the English page changes: python3 scripts/wiki_translations.py --diff -->
 <p><sub><a href="Hoard-for-Blender">English</a> · <a href="Hoard-for-Blenderの使い方">日本語</a> · <b>한국어</b> · AI의 도움을 받아 영어판에서 번역한 페이지예요. 영어판과 내용이 다르면 영어판이 맞는 정보예요. 이상한 번역을 찾으면 <a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=translation.yml">번역 수정</a>으로 알려 주세요.</sub></p>
 
 **Hoard for Blender**는 Hoard가 다운로드한 것을 Blender로 가져와요. 파일을 찾거나, 압축을 풀거나, 다시 다운로드하지 않고 모델을 가져올 수 있어요. Blender 4.0 이상에서 쓸 수 있어요.
@@ -14,7 +14,7 @@
 - **`.blend` 파일**에서는 가져올 컬렉션과, 어느 컬렉션에도 없는 오브젝트를 고를 수 있어요. **대신 링크하기**를 고르면 파일에 복사하지 않고 라이브러리의 것을 그대로 써요.
 - **이미지:** **이미지 추가**는 파일에 이미지를 넣어요. **머티리얼로**는 그 이미지를 쓰는 머티리얼을 만들어 선택한 오브젝트에 적용해요.
 - **제작자 표기하기.** **이 파일에서 쓰는 것**에는 파일에서 쓰는 상품이 나와요. **크레딧 복사**로 그 목록을 목록, Markdown, 제작자별 가운데 하나로 복사해, 공유하는 곳에 붙여 넣을 수 있어요. 링크는 언제나 상품의 공개 페이지이고, 구매자인 여러분의 페이지가 되는 일은 없어요. 가져온 뒤에 Hoard가 더 새로운 버전을 다운로드했거나, Hoard에 업데이트가 기다리고 있을 때도 여기서 알려 줘요.
-- **스토어 페이지**와 **폴더**는 상품의 스토어 페이지와 라이브러리에 있는 폴더를 열어요.
+- **스토어 페이지**와 **폴더**는 상품의 스토어 페이지와 라이브러리에 있는 폴더를 열어요. **Hoard에서 열기**는 그 상품을 Hoard 앱(6.0 이상)에서 보여 줘요.
 
 큰 패키지는 읽는 데 시간이 조금 걸려요. 얼마나 진행됐는지 상태 표시줄에 나오고, **Esc**로 중지할 수 있어요. 가져오기는 한 번에 하나씩 해요. 가져온 것은 Blender의 다른 작업처럼 되돌릴 수 있어요.
 

@@ -11,7 +11,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from hoard import links, sets, wishlists
+from hoard import downloader, links, sets, wishlists
 from hoard.stores.policy import retired_url
 from tests.isolation import IsolatedTestCase
 from tests.installed import needs
@@ -43,6 +43,8 @@ class Parse(IsolatedTestCase):
             ("hoard://add?link=https://kitsu.gumroad.com/l/rusk?ref=x",
              {"do": "add", "link": "https://kitsu.gumroad.com/l/rusk"}),   # (its query isn't kept)
             ("hoard://product/booth/123", {"do": "product", "key": "booth:123"}),
+            ("hoard://downloaded/Booth/Kitsu%20Studio/%E3%82%AD%E3%83%84%E3%83%8D%20%231", {"do": "downloaded", "folder": "Booth/Kitsu Studio/\u30ad\u30c4\u30cd #1"}),
+            ("hoard://downloaded/Local/_linked/abc", {"do": "downloaded", "folder": "Local/_linked/abc"}),
             ("hoard://product/Jinxxy/2f6a-c3", {"do": "product", "key": "jinxxy:2f6a-c3"}),
             ("hoard://product/gumroad/NcYk8mDOEeVY0Mb8TsGc3A%3D%3D", {"do": "product", "key": "gumroad:NcYk8mDOEeVY0Mb8TsGc3A=="}),
         ]:
@@ -64,7 +66,8 @@ class Parse(IsolatedTestCase):
                      "hoard://add/more?link=https://booth.pm/ja/items/1",
                      "hoard://product/booth", "hoard://product/local/x", "hoard://product/steam/1",
                      "hoard://product/booth/1%2F..%2F..", "hoard://product/booth/" + "1" * 201,
-                     "hoard://product/booth/1/files"]:
+                     "hoard://product/booth/1/files", "hoard://downloaded", "hoard://downloaded/Booth", "hoard://downloaded/Booth/../x",
+                     "hoard://downloaded/Booth/a%2Fb", "hoard://downloaded/C:/Users/you", "hoard://downloaded/Booth/a%5C..%5Cb"]:
             with self.subTest(link=link):
                 with self.assertRaises(links.Refused) as said:
                     links.parse(link)
@@ -227,7 +230,12 @@ class Page(IsolatedTestCase):
         env = mock.patch.dict(os.environ, {"HOARD_DATA_DIR": str(tmp / "data")})
         env.start()
         self.addCleanup(env.stop)
-        (tmp / "dl").mkdir()
+        hat = tmp / "dl" / "Booth" / "Kitsu" / "Fox Hat"
+        hat.mkdir(parents=True)
+        (hat / "hat.zip").write_bytes(b"zip")
+        man = downloader.Manifest(tmp / "dl" / "Booth")
+        man.record("7", "Kitsu", "Fox Hat")["files"]["f"] = {"path": "hat.zip", "size": 3}
+        man.save()
         self.srv = server.AppServer(("127.0.0.1", 0), {**config.load_config(), "root": str(tmp / "dl"), "setup_done": True,
                                                       "ui": {"toured": True}}, lan=False)
         with self.srv.lib.lock:   # (in memory only)
@@ -285,6 +293,13 @@ class Page(IsolatedTestCase):
             page.get_by_text("That product isn't in your library.").wait_for(timeout=10000)
             self.assertFalse(page.evaluate("document.querySelector('#detail').classList.contains('open')"))
             self.assertNotIn("open=", page.evaluate("location.hash"))
+            # a download, by its folder (Hoard for Blender's Open in Hoard): its details in Downloads, from the Library too
+            self.srv.ask_open("hoard://downloaded/Booth/Kitsu/Fox%20Hat")
+            page.locator("#detail", has_text="Fox Hat").wait_for(timeout=10000)
+            self.assertIn("/downloads", page.url)
+            self.srv.ask_open("hoard://downloaded/Booth/Kitsu/Gone")
+            page.get_by_text("That product isn't in your downloads.").wait_for(timeout=10000)
+            self.assertFalse(page.evaluate("document.querySelector('#detail').classList.contains('open')"))
             self.srv.ask_open("hoard://download/everything")
             page.get_by_text("Hoard doesn't know what that link asks for.").wait_for(timeout=10000)
             self.assertEqual(errors, [])

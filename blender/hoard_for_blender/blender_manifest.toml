@@ -1,7 +1,7 @@
 # Hoard for Blender, as an extension (Blender 4.2 and newer). bl_info in __init__.py says the same for 4.0 and 4.1.
 schema_version = "1.0.0"
 id = "hoard_for_blender"
-version = "0.1.0"
+version = "0.2.0"
 name = "Hoard"
 tagline = "Import the assets you've downloaded with the Hoard app"
 maintainer = "SoloFlighter"

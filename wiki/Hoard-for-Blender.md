@@ -26,7 +26,8 @@ In the 3D View, open the sidebar (press **N**) and choose the **Hoard** tab.
   list, as Markdown or by creator, to paste where you share it. Each product's link is its public page, never a page of
   your own as its buyer. It also says when Hoard has downloaded a newer version since you imported it, or when there's an
   update waiting in Hoard.
-- **Store Page** and **Folder** open the product's page on its store, and its folder in your library.
+- **Store Page** and **Folder** open the product's page on its store, and its folder in your library. **Open in Hoard** shows
+  it in the Hoard app (6.0 or newer).
 
 A big package takes a moment to read. The status bar says how far it's got, and **Esc** stops it. One import runs at a time. An import can be undone
 like anything else in Blender.

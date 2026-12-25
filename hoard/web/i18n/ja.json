@@ -3466,5 +3466,7 @@
  "Downloads of your hidden items, shown while the hidden library is unlocked. Change your PIN in the Library.": "非表示の商品のダウンロードです。非表示ライブラリのロックを解除している間だけ表示されます。PINはライブラリで変更できます。",
  "Optional. For example: I clicked Sync, Booth opened normally, then the job stopped with an error.": "書かなくてもかまいません。例:「同期」を選ぶとBoothはふつうに開きましたが、そのあとエラーで止まりました。",
  "Your 6 recovery words, in order": "6つの復元ワードを順番どおりに",
- "Your 6 recovery words": "6つの復元ワード"
+ "Your 6 recovery words": "6つの復元ワード",
+ "That link doesn't name one of your downloads.": "そのリンクは、ダウンロードした商品を指していません。",
+ "That product isn't in your downloads.": "その商品はダウンロードにありません。"
 }

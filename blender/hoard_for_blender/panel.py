@@ -2,6 +2,8 @@
 # (no "from __future__ import annotations" here: Blender reads the properties from the annotations themselves)
 import os
 import unicodedata
+import webbrowser
+from urllib.parse import quote
 
 import bpy
 from bpy.props import BoolProperty, CollectionProperty, EnumProperty, IntProperty, StringProperty
@@ -293,6 +295,7 @@ class HOARD_PT_product(_Tab, bpy.types.Panel):
         if p.url or p.page:
             row.operator("hoard.open_page", icon="URL")
         row.operator("hoard.open_folder", icon="FILE_FOLDER")
+        layout.operator("hoard.open_in_hoard", **({"icon_value": session.logo()} if session.logo() else {"icon": "WINDOW"}))
         if s.busy and s.busy != session.LOADING:
             layout.progress(factor=s.part, text=say("Looking inside... {}%").format(int(s.part * 100)))
             return
@@ -430,6 +433,22 @@ class HOARD_OT_open_page(bpy.types.Operator):
         return bpy.ops.wm.url_open(url=p.url or p.page)
 
 
+class HOARD_OT_open_in_hoard(bpy.types.Operator):
+    """The product, in the Hoard app."""
+    bl_idname = "hoard.open_in_hoard"
+    bl_label = "Open in Hoard"
+    bl_description = "Show this product in the Hoard app (6.0 or newer): its details, updates, tags and note"
+    bl_options = {"INTERNAL"}
+
+    def execute(self, context):
+        """By a hoard:// link, which your system hands to Hoard (hoard/links.py), with the product's folder in it."""
+        p = session.product()
+        if p is None:
+            return {"CANCELLED"}
+        webbrowser.open("hoard://downloaded/" + quote(p.folder))
+        return {"FINISHED"}
+
+
 class HOARD_OT_open_folder(bpy.types.Operator):
     """The product's folder."""
     bl_idname = "hoard.open_folder"
@@ -487,5 +506,5 @@ class HOARD_OT_copy_credits(bpy.types.Operator):
 
 
 classes = (HoardRow, HoardAsk, HoardPreferences, HOARD_UL_products, HOARD_UL_files, HOARD_OT_reload, HOARD_OT_choose_folder,
-           HOARD_OT_open_page, HOARD_OT_open_folder, HOARD_OT_select_product, HOARD_OT_copy_credits,
+           HOARD_OT_open_page, HOARD_OT_open_in_hoard, HOARD_OT_open_folder, HOARD_OT_select_product, HOARD_OT_copy_credits,
            HOARD_PT_library, HOARD_PT_product, HOARD_PT_used)

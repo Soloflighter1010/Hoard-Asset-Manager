@@ -6875,6 +6875,7 @@ async function openLink(asked) {
     else if (asked.do === "set" && typeof asked.code === "string") { if (await featureNeeded("sets")) await addSharedSet(asked.code); }
     else if (asked.do === "add" && typeof asked.link === "string") { if (await featureNeeded("wishlists")) await addFromLink(asked.link); }
     else if (asked.do === "product" && typeof asked.key === "string") await openFromLink(asked.key);
+    else if (asked.do === "downloaded" && typeof asked.folder === "string") await openDownloaded(asked.folder);
     else if (asked.do === "local") { if (await featureNeeded("local")) await openFromExplorer(asked.said); }
   } finally { linkOpen = false; }
 }
@@ -6908,6 +6909,15 @@ async function openFromLink(key) {
   if (hasProduct(key)) return;
   closeDetail();   // (nothing to show: no details stay open, and no open= stays in the address)
   toast(tr("That product isn't in your library."));
+}
+// hoard://downloaded: its details in Downloads, by its folder as the catalog names it, or that it isn't there (a hidden
+// one too, while Hidden is locked).
+async function openDownloaded(folder) {
+  await navigateApp("/downloads");
+  const a = (DATA.assets || []).find(x => x.catalog_folder === folder);
+  if (a) return navigateApp("/downloads#open=" + a.id);
+  closeDetail();
+  toast(tr("That product isn't in your downloads."));
 }
 // Issue #410: what Hoard did for File Explorer's right-click menu (Add to Hoard, Sync with Hoard now), or Finder's or
 // a Linux file manager's (#411), by its code (hoard/explorer.py's do), in your language.

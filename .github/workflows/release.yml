@@ -278,7 +278,7 @@ jobs:
                             cp $b/deb/*.deb "dist/Hoard-$version-linux-amd64.deb" ;;
           esac
           cd dist
-          python -c "import hashlib, pathlib; print(''.join(f'{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.name}\n' for p in sorted(pathlib.Path('.').iterdir()) if p.is_file()), end='')" > "SHA256SUMS-${{ matrix.name }}.txt"
+          python -c "import hashlib, pathlib; print(''.join(f'{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.name}\n' for p in sorted(pathlib.Path('.').iterdir()) if p.is_file() and not p.name.startswith('SHA256SUMS')), end='')" > "SHA256SUMS-${{ matrix.name }}.txt"   # (not its own: the file is there, empty, as it's listed)
           cat "SHA256SUMS-${{ matrix.name }}.txt"
           ls -la
 
