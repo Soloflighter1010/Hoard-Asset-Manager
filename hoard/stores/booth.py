@@ -279,6 +279,34 @@ def dl_booth_fetch(page, sess, f: dict, folder: dl.Path, fid: str, route: dict, 
     return dl.booth_browser_download(page, f["url"], folder, f["name"], fid, timeout_s, name_for)
 
 
+def dl_booth_add_free(page, sess, free: list[dict], report: dl.Report, delay: float, timeout_s: float) -> None:
+    """Get the free ones (a Booth wishlist's, jobs.py's "free"): each of these products added to your Booth library, and
+    nothing downloaded, as you may not have the room for them all. Its own page says its free files; one is asked for as
+    its Free Download button does (dl_booth_ask), by a link that says its variation."""
+    route = {"direct": True}
+    dl.log(f"Booth: {len(free)} free {'product' if len(free) == 1 else 'products'} to add to your library")
+    for n, f in enumerate(free, 1):
+        dl.tick(f"Booth: item {n} of {len(free)}")   # Stop is noticed here, even when items fail fast
+        name, creator = (f.get("name") or f"Booth item {f['id']}").strip(), (f.get("creator") or "Unknown Creator").strip()
+        dl.log(f"\n[Booth] {creator} / {name}")
+        try:
+            links = [x["url"] for x in dl.booth_item_files(page, f["url"])]
+            link = next((u for u in links if "variation_id=" in u), links[0] if links else None)
+            if not link:
+                report.skipped.append(f"Booth: {name} - no free files on its page")
+                continue
+            dl.booth_ask(page, sess, link, route, timeout_s)
+        except dl.NotLoggedIn:
+            raise
+        except Exception as e:
+            report.failed.append(f"Booth: {creator} / {name} - couldn't be added to your Booth library: {e}")
+            report.network_trouble("booth", e)
+        else:
+            report.asked.append(f["id"])
+            dl.log("    asked Booth to add it to your library; nothing downloaded")
+        dl.pause(delay)
+
+
 def dl_sync_booth(cfg: dict, root: dl.Path, args, report: dl.Report) -> None:
     """Download everything new or changed in your Booth library and gifts."""
     bcfg = cfg["booth"]
@@ -290,18 +318,14 @@ def dl_sync_booth(cfg: dict, root: dl.Path, args, report: dl.Report) -> None:
         ctx = dl.launch_context(p, cfg, not args.headed, "booth")
         try:
             page = ctx.pages[0] if ctx.pages else ctx.new_page()
-            # Get the free ones (a Booth wishlist's, jobs.py's "free"): those products alone, in place of the library,
-            # each one's files read from its own page (as a free item's are), which is what puts it in your library.
-            # As for every product, a file already on disk isn't downloaded again: only one that's missing. With none
-            # to download, Booth is asked for a file's address alone (below), so the item joins your library too.
-            free = getattr(args, "free", None)
-            items = [{"id": f["id"], "name": f.get("name") or "", "creator": f.get("creator") or "", "url": f["url"],
-                      "thumbnail": f.get("thumbnail") or "", "files": [], "gift": False} for f in free] if free \
-                else dl.booth_library(page, cfg)
+            free = getattr(args, "free", None)   # (Get the free ones: those products alone, the library not read)
+            items = [] if free else dl.booth_library(page, cfg)
             sess = dl.session_from_context(ctx, "booth.pm")
-            dl.log(f"Booth: {len(items)} free {'product' if len(items) == 1 else 'products'} to get" if free
-                   else f"Booth: {len(items)} items in your library")
             try:
+                if free:
+                    dl.booth_add_free(page, sess, free, report, delay, timeout_s)
+                    return
+                dl.log(f"Booth: {len(items)} items in your library")
                 for n, b in enumerate(items, 1):
                     dl.tick(f"Booth: item {n} of {len(items)}")   # Stop is noticed here, even when items fail fast
                     name = (b["name"] or f"Booth item {b['id']}").strip()
@@ -334,7 +358,7 @@ def dl_sync_booth(cfg: dict, root: dl.Path, args, report: dl.Report) -> None:
                         report.skipped.append(f"Booth: {name} - no files listed in your library or on its page")
                         continue
 
-                    got_any, on_disk, failures = False, None, len(report.failed)
+                    got_any, on_disk = False, None
                     for f in b["files"]:
                         if not dl.store_url(f["url"], ["booth.pm"]):
                             report.skipped.append(f"Booth: {name} - a file link that isn't on booth.pm was ignored")
@@ -383,24 +407,6 @@ def dl_sync_booth(cfg: dict, root: dl.Path, args, report: dl.Report) -> None:
 
                     if got_any and is_new_asset:
                         report.new_assets.append(f"Booth: {creator} / {name}")
-                    if free and not got_any and not args.dry_run and len(report.failed) == failures:
-                        # its files are here, and Booth's library hasn't got it: its link asked for as its button does,
-                        # and the file left there
-                        links = [f["url"] for f in b["files"] if dl.store_url(f["url"], ["booth.pm"])]
-                        link = next((u for u in links if "variation_id=" in u), links[0] if links else None)
-                        try:
-                            if link:
-                                dl.booth_ask(page, sess, link, route, timeout_s)
-                                report.asked.append(b["id"])
-                                dl.log("    asked Booth to add it to your library; its files here weren't downloaded again")
-                        except dl.NotLoggedIn:
-                            raise
-                        except Exception as e:
-                            report.failed.append(f"Booth: {creator} / {name} - couldn't be added to your Booth library: {e}")
-                            report.network_trouble("booth", e)
-                        dl.pause(delay)
-                    elif free and got_any:
-                        report.asked.append(b["id"])
                     if bcfg.get("save_thumbnails", True) and not args.dry_run:
                         dl.save_thumbnail(b["thumbnail"], folder, "https://booth.pm/")
                     man.checkpoint()
@@ -542,6 +548,7 @@ DOWNLOADER_EXPORTS = {
     'booth_filename': dl_booth_filename,
     'BOOTH_ITEM_FILES_JS': dl_BOOTH_ITEM_FILES_JS,
     'booth_item_files': dl_booth_item_files,
+    'booth_add_free': dl_booth_add_free,
     'BOOTH_CLICK_JS': dl_BOOTH_CLICK_JS,
     'booth_browser_download': dl_booth_browser_download,
     'booth_fetch': dl_booth_fetch,

@@ -2,7 +2,13 @@
 
 ## 6.0.0-beta.9
 
-This beta says why Hoard's notifications aren't showing on Windows.
+This beta says why Hoard's notifications aren't showing on Windows, and Get the free ones no longer fills your disk.
+
+### Better
+
+- **Get the free ones only adds them to your library.** On a Booth wishlist it used to download every free product's
+  files as well, and not everyone has the room. It now adds them to your Booth library and lists them in Hoard, and
+  downloads nothing: download the ones you want from your library.
 
 ### Fixed
 
