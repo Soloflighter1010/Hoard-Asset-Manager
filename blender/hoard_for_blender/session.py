@@ -1,0 +1,284 @@
+"""What the add-on knows while Blender runs: your library, what's inside the product you chose, and the pictures.
+
+Reading a library or a big package takes a while, so it's done beside Blender, in a thread that never touches Blender's
+own data; a timer notices when it's done and draws the panel again. None of this is kept in your .blend file: what's
+saved there is only which row was chosen, as a number, so a file you share never carries your library's list.
+"""
+from __future__ import annotations
+
+import threading
+import time
+import traceback
+from collections import Counter
+from pathlib import Path
+
+import bpy
+import bpy.utils.previews
+
+from . import contents, library
+
+LOADING = "\0loading"          # (never a product's name)
+
+
+class Session:
+    """The add-on's memory: one, for as long as it's switched on."""
+
+    def __init__(self):
+        self.lib: library.Library | None = None
+        self.shown: list = []                     # the products the list shows, in order
+        self.files: list = []                     # and the files, of the kind chosen, in the product chosen
+        self.twins: set = set()                   # names more than one of those files has
+        self.product_key: str | None = None       # the product chosen
+        self.contents: contents.Contents | None = None
+        self.updates: dict = {}
+        self.busy: str | None = None              # LOADING, or the download being looked in
+        self.part = 0.0                           # how much of it has been read, 0 to 1
+        self.failed: str | None = None            # why looking inside failed
+        self.turn = 0                             # which look is the latest: one that's been overtaken gives nothing
+        self.done: list = []                      # what the threads have finished, for the timer: (what, turn, result)
+        self.pictures = None
+        self.no_picture: set = set()
+        self.quiet = False                        # rows and choices are being set here, not by you
+        self.importing = False                    # an import is under way (importing.Slow)
+        self.ended = False
+        self.used_cache: tuple = (0.0, None, [])
+
+
+state = Session()
+
+
+def start() -> None:
+    """The add-on was switched on."""
+    global state
+    state = Session()
+    state.pictures = bpy.utils.previews.new()
+    bpy.app.handlers.load_post.append(opened)
+    logo = Path(__file__).parent / "logo.png"
+    if logo.is_file():
+        state.pictures.load("logo", str(logo), "IMAGE")
+
+
+@bpy.app.handlers.persistent
+def opened(*_args) -> None:
+    """Another file was opened, or a new one begun: the panel's lists start empty there, so they're filled again."""
+    state.used_cache, state.importing = (0.0, None, []), False
+    if state.lib is not None:
+        fill()
+        fill_files()
+
+
+def end() -> None:
+    """The add-on was switched off, or Blender is closing: whatever is being read stops."""
+    state.ended = True
+    state.turn += 1
+    if opened in bpy.app.handlers.load_post:
+        bpy.app.handlers.load_post.remove(opened)
+    if bpy.app.timers.is_registered(_timer):
+        bpy.app.timers.unregister(_timer)
+    if state.pictures is not None:
+        bpy.utils.previews.remove(state.pictures)
+        state.pictures = None
+
+
+def preferences():
+    """The add-on's own preferences (preferences.py)."""
+    return bpy.context.preferences.addons[__package__].preferences
+
+
+def keep_folder() -> Path | None:
+    """The add-on's own folder, for what it found in each archive."""
+    try:
+        if __package__.startswith("bl_ext."):
+            return Path(bpy.utils.extension_path_user(__package__, path="inside", create=True))
+        return Path(bpy.utils.user_resource("DATAFILES", path="hoard_for_blender/inside", create=True))
+    except (OSError, ValueError):
+        return None
+
+
+def redraw() -> None:
+    """Draw every 3D View's sidebar again."""
+    for window in bpy.context.window_manager.windows:
+        for area in window.screen.areas:
+            if area.type == "VIEW_3D":
+                area.tag_redraw()
+
+
+# ----------------------------------------------------------------------------- reading, beside Blender
+
+def _timer():
+    """While something is being read: take what's finished, and draw how far the rest has got."""
+    if state.ended:
+        return None
+    try:
+        take()
+        redraw()
+    except Exception:   # (a timer that raises is dropped by Blender: the next look starts another)
+        traceback.print_exc()
+        state.busy = None
+    return 0.2 if state.busy else None
+
+
+def _begin(what: str, work) -> None:
+    """Do work() beside Blender; the timer takes its answer. In a Blender with no window, do it now."""
+    state.turn += 1
+    turn = state.turn
+    state.busy, state.part = what, 0.0
+
+    def run():
+        """The thread: work, or why it couldn't."""
+        try:
+            got = work(turn)
+        except contents.Stopped:
+            return
+        except Exception as e:   # (said in the panel, and in Blender's own log)
+            traceback.print_exc()
+            got = e
+        state.done.append((what, turn, got))
+    if bpy.app.background:
+        run()
+        take()
+        return
+    threading.Thread(target=run, name="hoard", daemon=True).start()
+    if not bpy.app.timers.is_registered(_timer):
+        bpy.app.timers.register(_timer, first_interval=0.1, persistent=True)   # (Blender drops others when a file is opened)
+
+
+def take() -> None:
+    """Whatever has been read since the last time, put where the panel looks for it (only ever in Blender's own thread)."""
+    while state.done:
+        what, turn, got = state.done.pop(0)
+        if turn != state.turn:
+            continue
+        state.busy = None
+        if what == LOADING:
+            if isinstance(got, Exception):
+                state.lib = library.Library()
+                state.lib.problem = "Hoard's catalog couldn't be read. Choose Sync in Hoard to write it again."
+            else:
+                state.lib, state.updates = got
+            state.no_picture.clear()
+            state.used_cache = (0.0, None, [])
+            fill()
+            if product():   # (still in the library: what's in it is looked at again)
+                look(product())
+        elif isinstance(got, Exception):
+            state.failed, state.contents = "It couldn't be read. It may be damaged.", None
+            fill_files()
+        else:
+            state.contents = got
+            fill_files(choose=True)
+
+
+def load() -> None:
+    """Read the library (again)."""
+    chosen = preferences().folder.strip()
+    root = Path(bpy.path.abspath(chosen)) if chosen else None
+    state.contents = state.failed = None
+    _begin(LOADING, lambda turn: (library.load(root), library.waiting_updates()))
+
+
+def look(product) -> None:
+    """Look inside the chosen product's downloads."""
+    lib, keep = state.lib, keep_folder()
+    state.product_key, state.contents, state.failed = product.key, None, None
+    fill_files()
+    if state.busy == LOADING:
+        return   # (take looks inside it once the library has been read)
+
+    def work(turn):
+        """Look, giving up when something else has been chosen since."""
+        def stop():
+            """Has another product been chosen, or the add-on switched off?"""
+            if turn != state.turn:
+                raise contents.Stopped
+
+        def tell(name, part):
+            """How far this download has been read, for the panel."""
+            if turn == state.turn:
+                state.busy, state.part = name, part
+        return contents.look(lib, product, keep, tell, stop)
+    _begin(product.name, work)
+
+
+# ----------------------------------------------------------------------------- the lists
+
+def product():
+    """The product chosen, or None."""
+    return state.lib.by_key.get(state.product_key) if state.lib and state.product_key else None
+
+
+def quietly(ask, **values) -> None:
+    """Set some of the panel's choices without acting on them as if you'd made them."""
+    state.quiet = True
+    try:
+        for name, value in values.items():
+            setattr(ask, name, value)
+    finally:
+        state.quiet = False
+
+
+def _length(rows, n: int) -> None:
+    """Give a list n rows. They hold nothing: a row shows what's at its place in state.shown or state.files."""
+    while len(rows) > n:
+        rows.remove(len(rows) - 1)
+    while len(rows) < n:
+        rows.add()
+
+
+def fill() -> None:
+    """The products that match what's asked for, into the list; the chosen one stays chosen while it's among them."""
+    ask = bpy.context.window_manager.hoard
+    if state.lib is None:
+        return
+    keep = (lambda p: any(contents.might_hold(f) for f in p.files)) if ask.only_blender else None
+    state.shown = library.matching(state.lib, ask.search, "" if ask.store == "ALL" else ask.store,
+                                   "" if ask.in_set == "ALL" else ask.in_set[2:], keep)
+    _length(ask.rows, len(state.shown))
+    at = next((i for i, p in enumerate(state.shown) if p.key == state.product_key), -1)
+    if at < 0:
+        if state.busy != LOADING:
+            state.turn += 1   # (what was being looked in isn't wanted now)
+            state.busy = None
+        state.product_key = state.contents = state.failed = None
+        fill_files()
+    quietly(ask, row=at)   # (nothing new has been chosen)
+
+
+def fill_files(choose: bool = False) -> None:
+    """The chosen product's files of the chosen kind, into their list. choose: open on a kind it has."""
+    ask = bpy.context.window_manager.hoard
+    held = state.contents
+    if choose and held and not held.of(ask.kind):
+        kinds = [k for k in (contents.MODEL, contents.BLEND, contents.IMAGE) if held.of(k)]
+        if kinds:
+            quietly(ask, kind=kinds[0])
+    state.files = held.of(ask.kind) if held else []
+    names = [f.name for f in state.files]
+    state.twins = {n for n, count in Counter(names).items() if count > 1}
+    _length(ask.files, len(state.files))
+    quietly(ask, file=0 if state.files else -1)
+
+
+def picture(p) -> int:
+    """The icon of a product's picture, read when it's first drawn; 0 when it has none."""
+    if state.pictures is None or p.key in state.no_picture:
+        return 0
+    held = state.pictures.get("p:" + p.key)
+    if held is None:
+        path = state.lib.picture(p)
+        if path is None:
+            state.no_picture.add(p.key)
+            return 0
+        held = state.pictures.load("p:" + p.key, str(path), "IMAGE")
+    return held.icon_id
+
+
+def logo() -> int:
+    """Hoard's logo, as an icon."""
+    held = state.pictures.get("logo") if state.pictures is not None else None
+    return held.icon_id if held else 0
+
+
+def recent(seconds: float) -> bool:
+    """Was state.used_cache made within these seconds?"""
+    return time.monotonic() - state.used_cache[0] < seconds

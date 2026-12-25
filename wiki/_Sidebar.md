@@ -13,6 +13,7 @@
 - [Tags](Tags)
 - [Projects](Projects)
 - [Hoard for Unity](Hoard-for-Unity)
+- [Hoard for Blender](Hoard-for-Blender)
 - [Settings](Settings)
 
 **More**

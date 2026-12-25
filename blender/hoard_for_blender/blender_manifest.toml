@@ -1,0 +1,17 @@
+# Hoard for Blender, as an extension (Blender 4.2 and newer). bl_info in __init__.py says the same for 4.0 and 4.1.
+schema_version = "1.0.0"
+id = "hoard_for_blender"
+version = "0.1.0"
+name = "Hoard"
+tagline = "Import the assets you've downloaded with the Hoard app"
+maintainer = "SoloFlighter"
+type = "add-on"
+website = "https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/Hoard-for-Blender"
+tags = ["Import-Export"]
+blender_version_min = "4.2.0"
+license = ["SPDX:MIT"]
+copyright = ["2026 SoloFlighter"]
+
+[permissions]
+files = "Read your Hoard library and import from it"
+clipboard = "Copy your credits list"

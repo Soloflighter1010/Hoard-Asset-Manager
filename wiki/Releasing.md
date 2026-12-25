@@ -79,6 +79,7 @@ Every kind of release shares this repository's **Releases** page, told apart by 
 | `v3.1.0-beta.2` | Hoard 3.1.0 beta 2 | a pre-release |
 | `unity-v0.6.0` | Hoard for Unity 0.6.0 | a release, never Latest |
 | `unity-v0.6.0-beta.1` | Hoard for Unity 0.6.0 beta 1 | a pre-release |
+| `blender-v0.1.0` | Hoard for Blender 0.1.0 | a release, never Latest |
 
 Latest always stays on the newest release of the app: the website's download buttons and the README's badge
 follow it. The release workflows set all of this themselves. To bring older releases in line (titles, pre-release
@@ -216,6 +217,17 @@ would take it, it needs to build from source (Flathub builds offline, from pinne
 Once, when setting the repository up: add the repository variable `PACKAGE_NAME` = `soloflighter.hoard`
 (**Settings › Secrets and variables › Actions › Variables**), and set **Settings › Pages › Source** to **GitHub
 Actions**. Pages only deploys from `main`, so a listing build started by a release event is re-run on `main`.
+
+## Hoard for Blender
+
+1. Raise the version in `blender/hoard_for_blender/blender_manifest.toml` and in `__init__.py`'s `bl_info` (Blender 4.0 and
+   4.1 read that one), and add a `## <version>` section to `CHANGELOG.md` beside them.
+2. Merge to `main`.
+3. In **Actions**, open **Blender Release** and choose **Run workflow**. It tries the add-on in Blender 4.0, 4.2 and the
+   newest (`scripts/try_blender.py`), builds the `.zip`, makes the release **as a draft**, has VirusTotal scan it, then
+   publishes it, tagging `blender-v<version>`. A file VirusTotal flags is handled as for Hoard for Unity, above.
+4. **Build Repo Listing** runs after it and puts the `.zip` on the website, with the listing Blender 4.2 and newer reads to
+   offer its updates (https://hoard.furryup.link/blender/index.json).
 
 ## The share server
 

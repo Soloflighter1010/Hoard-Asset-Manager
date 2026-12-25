@@ -4,7 +4,8 @@ name: Build Repo Listing
 # package-list-action, as the template-package does, and deploys them to GitHub Pages with Hoard's website (site/,
 # issue #27) in front: the site at the root, the docs (from wiki/) at docs/, the listing's page at vcc/, and
 # index.json where VCC knows it. Runs
-# after Build Release (the Unity package's), Release (the app's) and Media (the videos'), whenever a release changes,
+# after Build Release (the Unity package's), Blender Release (the Blender add-on's), Release (the app's) and Media (the
+# videos'), whenever a release changes,
 # when the site or the listing's files change on main, or by hand.
 # Needs Settings > Pages > Source: GitHub Actions.
 # The listing's name, id and address are in source.json.
@@ -34,13 +35,14 @@ on:
             "scripts/build_press_kit.py",   # (the press kit's download)
             "scripts/example_product.py", "examples/**",   # (the asset manifest's example product, a download)
             "scripts/build_vcc_page.py", "Packages/soloflighter.hoard/package.json",   # (the listing's page)
+            "scripts/build_blender.py",     # (Hoard for Blender's listing)
             "scripts/version_assets.py",    # (each page's links to the stylesheets and scripts, with their version)
             "hoard/**", "scripts/build_site_demo.py", "requirements.txt",   # (Try Hoard: the app's pages, issue #394)
             ".github/workflows/build-listing.yml"]
   workflow_run:   # (Release: Hoard's app, and Media: the videos. They publish with the workflow's own token, whose
                   # release event starts no workflow, so their runs finishing is what brings the website's download
                   # buttons, and its videos, up to date)
-    workflows: [Build Release, Release, Media]
+    workflows: [Build Release, Release, Media, Blender Release]
     types: [completed]
   release:
     types: [published, created, edited, unpublished, deleted, released]
@@ -165,6 +167,21 @@ jobs:
           gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq '{tag_name, assets: [.assets[] | {name, browser_download_url}]}' \
             > "${{ env.listPublishDirectory }}/latest.json" || echo '{}' > "${{ env.listPublishDirectory }}/latest.json"
           cat "${{ env.listPublishDirectory }}/latest.json"
+
+      # Hoard for Blender, at blender/: the newest release's .zip, and the listing Blender 4.2 and newer reads to offer its
+      # updates (blender/index.json). Before its first release, and when it can't be read, there's none of either.
+      - name: Hoard for Blender, and the listing for its updates
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          blender=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '[.[] | select((.draft or .prerelease | not)
+            and (.tag_name | test("^blender-v[0-9]+[.][0-9]+[.][0-9]+$")))] | sort_by(.published_at) | last | .tag_name // ""') || blender=""
+          if [ -n "$blender" ] && gh release download "$blender" --repo "$GITHUB_REPOSITORY" --dir "$RUNNER_TEMP/blender" --pattern 'hoard-for-blender-*.zip'; then
+            python3 scripts/build_blender.py --out "${{ env.listPublishDirectory }}/blender" --listing "$RUNNER_TEMP"/blender/hoard-for-blender-*.zip
+            cat "${{ env.listPublishDirectory }}/blender/index.json"
+          else
+            echo "::notice::Hoard for Blender hasn't been released yet, or couldn't be read, so the website doesn't have it."
+          fi
 
       # The website's What's new page, from CHANGELOG.md, with each release's date from GitHub (a release without
       # one, or a failed lookup, is shown without a date).

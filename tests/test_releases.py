@@ -32,7 +32,8 @@ class Kinds(IsolatedTestCase):
         cases = {"v3.1.0": ("app", "Hoard 3.1.0", False, True),
                  "v3.1.0-beta.2": ("beta", "Hoard 3.1.0 beta 2", True, False),
                  "unity-v0.6.0": ("unity", "Hoard for Unity 0.6.0", False, False),
-                 "unity-v0.6.0-beta.1": ("unity-beta", "Hoard for Unity 0.6.0 beta 1", True, False)}
+                 "unity-v0.6.0-beta.1": ("unity-beta", "Hoard for Unity 0.6.0 beta 1", True, False),
+                 "blender-v0.1.0": ("blender", "Hoard for Blender 0.1.0", False, False)}
         for tag, (kind, title, pre, latest) in cases.items():
             got = release_info.info(tag)
             self.assertEqual((got["kind"], got["title"], got["prerelease"], got["latest"]), (kind, title, pre, latest), tag)
@@ -59,6 +60,8 @@ class Kinds(IsolatedTestCase):
         self.assertIn('--config "{\\"version\\": \\"$NUMBERS\\"}"', app, "Windows' file version is numbers only")
         unity = (REPO / ".github/workflows/unity-release.yml").read_text("utf-8")
         self.assertIn("--latest=false", unity, "a Unity release never takes Latest from the app")
+        blender = (REPO / ".github/workflows/blender-release.yml").read_text("utf-8")
+        self.assertEqual(blender.count("--latest=false"), 2, "nor does a Blender one")
         tidy = (REPO / ".github/workflows/tidy-releases.yml").read_text("utf-8")
         self.assertIn("workflow_dispatch", tidy)
         self.assertIn("default: false", tidy, "it only lists the changes unless asked")

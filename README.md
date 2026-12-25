@@ -235,6 +235,18 @@ VCC, import the `.unitypackage` from one of its releases ("Hoard for Unity ...",
 [Releases](https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases?q=unity-v&expanded=true) page.
 More in [Packages/soloflighter.hoard/README.md](Packages/soloflighter.hoard/README.md).
 
+## Hoard in Blender
+
+**Hoard for Blender** is an add-on for Blender 4.0 and newer. In the 3D View's sidebar (**N**), its **Hoard** tab has your
+downloads with their pictures. Choose a product to see the models, `.blend` files and images in it, inside its `.zip` or
+`.unitypackage` too, and **Import** takes out just that one. A model from a Unity package comes in with the textures its
+Unity materials use. **In This File** lists what your file uses, with a credits list to copy.
+
+Download it from its newest release (tagged `blender-v...`) on the
+[Releases](https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases?q=blender-v&expanded=true) page and drag the
+`.zip` into Blender. How to use it, and how to get its updates in Blender:
+[Hoard for Blender](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/Hoard-for-Blender).
+
 Everything also works from the command line, for scripts and computers without a desktop:
 [docs/COMMAND-LINE.md](docs/COMMAND-LINE.md).
 
