@@ -231,8 +231,7 @@ nothing reaches your uploads.
 Add it in the VRChat Creator Companion: open [Hoard's website](https://hoard.furryup.link/#unity)
 and choose **Add to VCC**, or go to **Settings › Packages › Add Repository** and paste
 `https://hoard.furryup.link/index.json`. Then add **Hoard** to a project. Without
-VCC, import the `.unitypackage` from one of its releases ("Hoard for Unity ...", tagged `unity-v...`) on the
-[Releases](https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases?q=unity-v&expanded=true) page.
+VCC, import the `.unitypackage` from its newest release, which [its page](https://hoard.furryup.link/vcc/) links.
 More in [Packages/soloflighter.hoard/README.md](Packages/soloflighter.hoard/README.md).
 
 ## Hoard in Blender
@@ -242,9 +241,8 @@ downloads with their pictures. Choose a product to see the models, `.blend` file
 `.unitypackage` too, and **Import** takes out just that one. A model from a Unity package comes in with the textures its
 Unity materials use. **In This File** lists what your file uses, with a credits list to copy.
 
-Download it from its newest release (tagged `blender-v...`) on the
-[Releases](https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases?q=blender-v&expanded=true) page and drag the
-`.zip` into Blender. How to use it, and how to get its updates in Blender:
+Get it from [Hoard's website](https://hoard.furryup.link/#blender): choose **Get Hoard for Blender**, and drag the `.zip`
+into Blender. How to use it, and how to get its updates in Blender:
 [Hoard for Blender](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/Hoard-for-Blender).
 
 Everything also works from the command line, for scripts and computers without a desktop:

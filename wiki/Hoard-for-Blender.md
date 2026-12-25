@@ -43,12 +43,14 @@ It's in English, Japanese and Korean, whichever Blender is in.
 
 ## Installing
 
-1. Download `hoard-for-blender-<version>.zip` from the newest Hoard for Blender release (its tags start `blender-v`) on the
-   [releases page](https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases?q=blender-v&expanded=true). Don't unpack it.
+1. On [Hoard's website](https://hoard.furryup.link/#blender), choose **Get Hoard for Blender**. It downloads
+   `hoard-for-blender-<version>.zip`. Don't unpack it.
 2. **Blender 4.2 or newer:** drag the `.zip` into Blender's window, and choose **OK**.
    **Blender 4.0 or 4.1:** choose **Edit › Preferences › Add-ons › Install...**, choose the `.zip`, then tick **Hoard**.
 
-**To get its updates in Blender** (4.2 or newer): in **Edit › Preferences › Get Extensions**, open **Repositories**, choose
+**To get its updates in Blender** (4.2 or newer), drag the **Get Hoard for Blender** button itself from the website into
+Blender's window. The first time, Blender asks about Hoard's repository: choose **Add Repository...**, then drag the button in
+again and choose **OK**. Or add it yourself: in **Edit › Preferences › Get Extensions**, open **Repositories**, choose
 **+ › Add Remote Repository...** and paste `https://hoard.furryup.link/blender/index.json`. Then install **Hoard** from the
 list there, and Blender offers its updates with your other extensions'.
 

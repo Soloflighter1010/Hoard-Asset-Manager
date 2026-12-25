@@ -1,4 +1,4 @@
-<!-- Translated from Hoard-for-Blender (English 977570d35a3a). When the English page changes: python3 scripts/wiki_translations.py --diff -->
+<!-- Translated from Hoard-for-Blender (English 0346b47bd804). When the English page changes: python3 scripts/wiki_translations.py --diff -->
 <p><sub><a href="Hoard-for-Blender">English</a> · <b>日本語</b> · <a href="Hoard-for-Blender-사용법">한국어</a> · AIの助けを借りて英語版から翻訳したページです。英語版と内容が違うときは、英語版が正しい情報です。おかしな訳を見つけたら<a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=translation.yml">翻訳の修正</a>で教えてください。</sub></p>
 
 **Hoard for Blender** は、HoardがダウンロードしたものをBlenderに持ち込みます。ファイルを探したり、展開したり、もう一度ダウンロードしたりせずに、モデルをインポートできます。Blender 4.0以降で使えます。
@@ -28,11 +28,11 @@
 
 ## インストール
 
-1. [リリースページ](https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases?q=blender-v&expanded=true)で、いちばん新しいHoard for Blenderのリリース(タグが `blender-v` で始まるもの)から `hoard-for-blender-<version>.zip` をダウンロードします。展開はしないでください。
+1. [HoardのWebサイト](https://hoard.furryup.link/#blender)で **Get Hoard for Blender** を選ぶと、`hoard-for-blender-<version>.zip` がダウンロードされます。展開はしないでください。
 2. **Blender 4.2以降:** `.zip` をBlenderのウィンドウにドラッグし、**OK** を選びます。
    **Blender 4.0と4.1:** **編集 › プリファレンス › アドオン › インストール...** を選び、`.zip` を選んでから、**Hoard** にチェックを入れます。
 
-**Blenderで更新を受け取るには**(4.2以降): **編集 › プリファレンス › エクステンションを入手** で **リポジトリ** を開き、**+ › リモートリポジトリを追加...** を選んで `https://hoard.furryup.link/blender/index.json` を貼り付けます。その一覧から **Hoard** をインストールすると、ほかのエクステンションと同じように更新が届きます。
+**Blenderで更新を受け取るには**(4.2以降)、Webサイトの **Get Hoard for Blender** ボタンそのものをBlenderのウィンドウにドラッグします。初回はHoardのリポジトリについてたずねられるので、**リポジトリに追加...** を選び、もう一度ボタンをドラッグして **OK** を選びます。自分で追加することもできます: **編集 › プリファレンス › エクステンションを入手** で **リポジトリ** を開き、**+ › リモートリポジトリを追加...** を選んで `https://hoard.furryup.link/blender/index.json` を貼り付けます。その一覧から **Hoard** をインストールすると、ほかのエクステンションと同じように更新が届きます。
 
 ライブラリの場所は、アプリと同じ方法で見つけます。別の場所にある場合は、アドオンのプリファレンスでフォルダーを選んでください。
 

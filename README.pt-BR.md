@@ -271,8 +271,7 @@ funciona exclusivamente no editor. Nada do plugin é incluído nos seus uploads.
 Para adicionar o plugin ao VRChat Creator Companion, abra o [site do Hoard](https://hoard.furryup.link/#unity) e
 selecione **Add to VCC**. Você também pode abrir **Settings › Packages › Add Repository** no VCC e colar
 `https://hoard.furryup.link/index.json`. Depois, adicione **Hoard** a um projeto. Se você não usa o VCC, importe
-o `.unitypackage` de uma das versões do plugin (“Hoard for Unity ...”, com uma tag `unity-v...`) disponíveis na
-[página de versões](https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases?q=unity-v&expanded=true).
+o `.unitypackage` da versão mais recente do plugin: o link está na [página dele](https://hoard.furryup.link/vcc/).
 Veja mais em [Packages/soloflighter.hoard/README.md](Packages/soloflighter.hoard/README.md).
 
 Também é possível usar todos os recursos pela linha de comando, inclusive em scripts e em computadores sem
