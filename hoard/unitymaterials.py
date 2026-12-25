@@ -19,12 +19,13 @@ _LIL_SOLID = {"df12117ecd77c31469c224178886498e", "efa77a80ca0344749b4f19fdd5891
 
 class Material:
     """What a .mat says: name, shader (its GUID), parent (the GUID of the material it's a variant of, or ""), pictures ({a
-    property: {"guid", "scale", "offset"}}), floats, colours ({a property: [r, g, b, a]}), queue, words (keywords that are on)."""
-    __slots__ = ("name", "shader", "parent", "pictures", "floats", "colours", "queue", "words")
+    property: {"guid", "scale", "offset"}}), floats, colours ({a property: [r, g, b, a]}), queue, words (keywords that are on), and
+    tags (what its shader's own tools note on it)."""
+    __slots__ = ("name", "shader", "parent", "pictures", "floats", "colours", "queue", "words", "tags")
 
     def __init__(self):
         self.name, self.shader, self.parent, self.pictures, self.floats, self.colours = "", "", "", {}, {}, {}
-        self.queue, self.words = -1, set()
+        self.queue, self.words, self.tags = -1, set(), {}
 
 
 def _pairs(value):
@@ -57,6 +58,7 @@ def read(data: bytes) -> Material | None:
     out.queue = whole(fields.get("m_CustomRenderQueue"), -1)
     words = fields.get("m_ValidKeywords")
     out.words = {str(w) for w in words} if isinstance(words, list) else set(str(fields.get("m_ShaderKeywords") or "").split())
+    out.tags = {str(k): str(v) for k, v in fields["stringTagMap"].items()} if isinstance(fields.get("stringTagMap"), dict) else {}
     saved = fields.get("m_SavedProperties")
     saved = saved if isinstance(saved, dict) else {}
     two = lambda v, o: [num(v.get("x"), o), num(v.get("y"), o)] if isinstance(v, dict) else [o, o]   # noqa: E731
@@ -90,6 +92,7 @@ def whole_of(material: Material, parent_of) -> Material:
         out.shader = m.shader or out.shader
         out.queue = m.queue if m.queue != -1 else out.queue
         out.words |= m.words
+        out.tags.update(m.tags)
         for k in ("pictures", "floats", "colours"):
             getattr(out, k).update(getattr(m, k))
     return out

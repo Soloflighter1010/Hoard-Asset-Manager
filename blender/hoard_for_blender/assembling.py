@@ -269,6 +269,9 @@ class Assembler:
             self.stand_on(rig, node, ob, base, kit, name)
         self.follow()
         self.begin()
+        for node, cut in self.dressed.cut.items():
+            if node in self.made:
+                self.trim(self.made[node], cut)
         for ob in self.hidden:
             ob.hide_render = True
             ob.hide_set(True)
@@ -426,6 +429,36 @@ class Assembler:
                 if key is not None:
                     key.slider_max = max(key.slider_max, value / 100)
                     key.value = value / 100
+
+    def trim(self, ob, cut: list) -> None:
+        """Leave out the parts of a mesh its shader doesn't draw: a Mask, so they're there when you want them."""
+        mesh = ob.data
+        count = len(mesh.polygons)
+        starts, slots, gone = np.empty(count, np.int32), np.empty(count, np.int32), np.zeros(count, bool)
+        if not count:
+            return
+        mesh.polygons.foreach_get("loop_start", starts)
+        mesh.polygons.foreach_get("material_index", slots)
+        corners = np.empty(len(mesh.loops), np.int32)
+        mesh.loops.foreach_get("vertex_index", corners)
+        many = np.diff(starts, append=len(mesh.loops))
+        for slot, which, tiles in cut:
+            if which >= len(mesh.uv_layers):
+                continue
+            flat = np.empty(len(mesh.loops) * 2, np.float32)
+            mesh.uv_layers[which].data.foreach_get("uv", flat)
+            at = np.floor(np.add.reduceat(flat.reshape(-1, 2), starts, axis=0) / many[:, None])
+            for across, up in tiles:
+                gone |= (slots == slot) & (at[:, 0] == across) & (at[:, 1] == up)
+        if gone.all():
+            self.hidden.add(ob)
+        elif gone.any():
+            kept = np.zeros(len(mesh.vertices), bool)
+            kept[corners[np.repeat(~gone, many)]] = True
+            group = ob.vertex_groups.new(name="Hidden in Unity")
+            group.add(np.flatnonzero(~kept).tolist(), 1.0, "REPLACE")
+            mask = ob.modifiers.new("Hidden in Unity", "MASK")
+            mask.vertex_group, mask.invert_vertex_group = group.name, True
 
     def follow(self) -> None:
         """Outfits whose shape keys go with the body's: a driver on each, so moving the body's moves theirs."""

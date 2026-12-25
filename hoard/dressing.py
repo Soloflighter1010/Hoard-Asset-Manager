@@ -2,14 +2,15 @@
 
 In Unity an outfit keeps its own skeleton, and VRCFury or Modular Avatar joins it to the avatar's as the avatar is built
 (or nothing does, and it only stands in the same place). In Blender it should be on the avatar's own skeleton. dress()
-says how: by what those tools' components say, and by the bones' names for what has none. Plain Python: Hoard for
-Blender does the rest.
+says how: by what those tools' components say, and by the bones' names for what has none. It says what shows as the
+avatar begins too: its toggles and its animators as they start (toggles.py). Plain Python: Hoard for Blender does the
+rest.
 """
 from __future__ import annotations
 
 import re
 
-from .prefabs import Node, Prefab
+from .prefabs import Files, Node, Prefab
 from .unityyaml import num, whole
 
 AVATAR = ("67cc4cb7839cd3741b63733d5adf0442", 542108242)   # VRChat's avatar descriptor
@@ -61,8 +62,9 @@ class Dressed:
     """avatar (the avatar's own node, or None), body (the top node of the model that has its skeleton), human ({a human bone: its
     node}), onto ({a node: the avatar's node it becomes}), snapped (those that go exactly where the avatar's bone is, as VRCFury
     does it, rather than staying where they stand), follow ([(a node with a mesh, the node whose shape keys it follows, None
-    for all or {its shape: the other's})]), shows ({a node: whether its toggle has it on to begin with}) and keys ([(a node with a
-    mesh, or None for all of them, a shape key, 0 to 100)], as the toggles that begin on set them)."""
+    for all or {its shape: the other's})]), shows ({a node: whether it's on as the avatar begins}), keys ([(a node with a mesh, or
+    None for all of them, a shape key, 0 to 100)], as it begins) and cut ({a node with a mesh: [(which of its materials, which of
+    its UV maps, {(across, up)})]}: the tiles of that map its shader doesn't draw)."""
 
     def __init__(self):
         self.avatar: Node | None = None
@@ -73,6 +75,7 @@ class Dressed:
         self.follow: list[tuple[Node, Node, dict | None]] = []
         self.shows: dict[Node, bool] = {}
         self.keys: list[tuple[Node | None, str, float]] = []
+        self.cut: dict[Node, list[tuple[int, int, set[tuple[int, int]]]]] = {}
 
     def visible(self, node: Node) -> bool:
         """Does a node show as the avatar begins, with its toggles as they're set?"""
@@ -122,9 +125,9 @@ def named(top: Node, names: dict[str, str]) -> dict[str, Node]:
     return {human: nodes[bone] for human, bone in names.items() if bone in nodes}
 
 
-def dress(prefab: Prefab, meta=lambda guid: "") -> Dressed:
-    """How a prefab's outfits go on its avatar. meta(a model's GUID) is its settings."""
-    out = Dressed()
+def dress(prefab: Prefab, files: Files) -> Dressed:
+    """How a prefab's outfits go on its avatar. files: where the prefab came from, for its models' settings."""
+    out, meta = Dressed(), files.meta
     nodes = prefab.nodes
     out.avatar = next((n for n in nodes if any(s == AVATAR for s, _ in n.scripts)), None)
     within = list(out.avatar.walk()) if out.avatar is not None else nodes
@@ -150,12 +153,6 @@ def dress(prefab: Prefab, meta=lambda guid: "") -> Dressed:
         good = [b for b in bodies if b[0]]
         if good:
             _, _, _, out.body, out.human = min(good, key=lambda b: (depth(b[3]), -b[1], -b[2]))
-    for node in within:
-        for _script, fields in node.scripts:
-            try:
-                _toggled(out, prefab, fields)
-            except (TypeError, ValueError, AttributeError, KeyError):
-                continue
     if out.body is None:
         return out
     inside = _paths(out.avatar or out.body)
@@ -182,36 +179,6 @@ def _paths(top: Node) -> dict[str, Node]:
 def _named_object(prefab: Prefab, value) -> Node | None:
     """The node a script's {fileID: n} names."""
     return prefab.by_number.get(whole(value.get("fileID"))) if isinstance(value, dict) and not value.get("guid") else None
-
-
-def _toggled(out: Dressed, prefab: Prefab, fields: dict) -> None:
-    """How VRCFury's toggles leave things as the avatar begins: what one turns on is off until it is, unless it begins on;
-    and what's set as the avatar is built is set."""
-    held = fields.get("references")
-    refs = {str(r.get("rid")): r for r in held.get("RefIds") or [] if isinstance(r, dict)} if isinstance(held, dict) else {}
-    for r in refs.values():
-        kind, data = str((r.get("type") or {}).get("class", "")), r.get("data")
-        if kind not in ("Toggle", "ApplyDuringUpload") or not isinstance(data, dict):
-            continue
-        state = data.get("state") if isinstance(data.get("state"), dict) else data.get("action")
-        begins = kind == "ApplyDuringUpload" or str(data.get("defaultOn")) == "1"
-        share = num(data.get("defaultSliderValue")) if str(data.get("slider")) == "1" and kind == "Toggle" else 1.0
-        for ref in (state.get("actions") or []) if isinstance(state, dict) else []:
-            action = refs.get(str(ref.get("rid"))) if isinstance(ref, dict) else None
-            what, said = str((action.get("type") or {}).get("class", "")) if action else "", action.get("data") if action else None
-            if not isinstance(said, dict):
-                continue
-            if what == "ObjectToggleAction" and str(data.get("slider")) != "1":
-                node, mode = _named_object(prefab, said.get("obj")), whole(said.get("mode"))
-                if node is None:
-                    continue
-                if mode == 0:
-                    out.shows[node] = begins or out.shows.get(node, False) and kind == "Toggle" and node in out.shows
-                elif begins:
-                    out.shows[node] = False if mode == 1 else not out.shows.get(node, node.shows)
-            elif what == "BlendShapeAction" and begins and share > 0:
-                node = None if str(said.get("allRenderers", "1")) == "1" else _named_object(prefab, said.get("renderer"))
-                out.keys.append((node, str(said.get("blendShape") or ""), num(said.get("blendShapeValue"), 100.0) * share))
 
 
 def _onto(out: Dressed, node: Node, bone: Node, renamed, below: bool, snapped: bool) -> None:

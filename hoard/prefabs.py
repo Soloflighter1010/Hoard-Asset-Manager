@@ -604,4 +604,6 @@ def open_prefab(files: Files, guid: str = "", text: str | None = None, tell=lamb
             elif guid not in out.models:
                 out.models.append(guid)
     out.parts = opener.parts
+    used = {g for n in out.nodes for g in (n.model, n.mesh and n.mesh[0]) if g}
+    out.models = [g for g in out.models if g in used]   # (not one that's only in what was taken out)
     return out

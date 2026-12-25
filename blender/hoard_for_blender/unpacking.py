@@ -6,11 +6,13 @@ import re
 from pathlib import Path
 
 from . import contents
-from .shared import dressing, packagereader, prefabs, unitymaterials
+from .shared import animators, dressing, packagereader, prefabs, toggles, unitymaterials
 
 MOST_TEXT = 512 << 20            # of prefabs and materials, kept in memory while one is worked out
 FEW = 80                         # pictures that come out with the models, rather than in a reading of their own
 _GUID = re.compile(rb"guid: ([0-9a-f]{32})")
+# What an avatar's switches are made of, by how it begins: an animator, an animation, a tree of them, or a script's settings
+_SWITCHES = re.compile(rb"%YAML[^\n]*\n(?:%TAG[^\n]*\n)?--- !u!(74|91|114|206|221|1101|1102|1107|1109) ")
 
 
 class Package(prefabs.Files):
@@ -64,7 +66,7 @@ class Package(prefabs.Files):
 
 
 def _read_texts(lib, product, where: tuple, package: Package, tell, stop) -> None:
-    """Every prefab and material in one package, and its models' settings."""
+    """Every prefab, material and animator in one package, and its models' settings."""
     kinds = {g: i.kind for g, i in package.items.items() if i.archive == where}
     total = 0
 
@@ -72,14 +74,19 @@ def _read_texts(lib, product, where: tuple, package: Package, tell, stop) -> Non
         """The ones that are read."""
         nonlocal total
         which = kinds.get(guid)
-        text = part == "asset" and which in (contents.PREFAB, contents.MATERIAL)
-        if not text and not (part == "asset.meta" and which == contents.MODEL) or size > prefabs.MAX_PREFAB or total + size > MOST_TEXT:
+        text, other = part == "asset" and which in (contents.PREFAB, contents.MATERIAL), part == "asset" and guid not in package.items
+        if not (text or part == "asset.meta" and which == contents.MODEL) and not (other and size <= animators.MAX_CONTROLLER) or \
+                size > prefabs.MAX_PREFAB or total + size > MOST_TEXT:
             return False
         data = gz.read(size)
         if len(data) != size:
             raise packagereader.NotAPackage("the package ends partway")
+        if other:
+            found = _SWITCHES.match(data)
+            if not found or found[1] == b"74" and size > animators.MAX_CLIP:
+                return True
         total += size
-        if text:
+        if text or other:
             package.texts[guid] = data
         else:
             package.metas[guid] = data.decode("utf-8", "replace")
@@ -140,6 +147,8 @@ def prefab(lib, product, item, held, folder: Path, tell, stop) -> Unpacked:
         made = prefabs.open_prefab(package, item.guid, stop=stop)
     except prefabs.CantOpen as e:
         raise contents.CantOpen(str(e)) from e
+    dressed = dressing.dress(made, package)
+    toggles.begin(dressed, made, package, stop)
     used = list(dict.fromkeys(ref[0] for n in made.nodes if n.mesh for ref in n.materials or [] if ref[0]))
     late = [i for i in package.pictures_of(used) if i not in package.where]
     if late:
@@ -147,7 +156,7 @@ def prefab(lib, product, item, held, folder: Path, tell, stop) -> Unpacked:
     missing: dict[str, int] = {}
     for sort in [*made.missing.values(), *("a material" for g in used if g not in package.items and g not in made.parts and g != _DEFAULT)]:
         missing[sort] = missing.get(sort, 0) + 1
-    return Unpacked(made, dressing.dress(made, package.meta), package, missing)
+    return Unpacked(made, dressed, package, missing)
 
 
 _DEFAULT = "0000000000000000f000000000000000"   # Unity's own materials
