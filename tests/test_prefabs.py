@@ -77,10 +77,8 @@ class WhatsInOne(unittest.TestCase):
 
     def test_whats_in_what_was_taken_out_goes_too(self):
         """And a model only it used isn't brought in for nothing."""
-        files = Files()
-        mine = text(sample.used(sample.MINE, "Kitsu.prefab", gone=[sample.WORN_ONE ^ 201]))
-        files.files[GUID["Mine.prefab"]] = ("Assets/Mine.prefab", mine)
-        for name in ("Mine.prefab", "Mine again.prefab"):
+        files = Files({"Bare.prefab": text(sample.used(sample.AGAIN, "Plain.prefab"))})
+        for name in ("Plain.prefab", "Bare.prefab"):
             prefab = prefabs.open_prefab(files, GUID[name])
             self.assertFalse({"Jacket", "Ribbon", "Ribbon end"} & {n.name for n in prefab.nodes})
             self.assertEqual(prefab.models, [GUID["Kitsu.fbx"]])

@@ -10,7 +10,7 @@ from hoard import fbxparts
 
 GUID = {n: f"{k:032x}" for k, n in enumerate((
     "Kitsu.fbx", "Jacket.fbx", "Kitsu.prefab", "Mine.prefab", "Mine again.prefab", "Jacket.prefab", "Hat.prefab", "Fish.prefab", "Skin.mat", "Cloth.mat",
-    "Red.mat", "FX.controller", "Values.asset", "Scarf on.anim", "Scarf off.anim", "Badge off.anim", "skin.png", "cloth.png", "Bare.prefab", "Broken.prefab"), 0xE00)}
+    "Red.mat", "FX.controller", "Values.asset", "Scarf on.anim", "Scarf off.anim", "Badge off.anim", "skin.png", "cloth.png", "Bare.prefab", "Broken.prefab", "Plain.prefab"), 0xE00)}
 CUBE = "{fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}"
 NONE = "{fileID: 0}"
 DESCRIPTOR = "{fileID: 542108242, guid: 67cc4cb7839cd3741b63733d5adf0442, type: 3}"
@@ -166,6 +166,7 @@ def package(kitsu: bytes, jacket: bytes) -> tuple[dict, dict]:
       little. Its toggle begins on, and hides the avatar's chest.
     - Hat.prefab: one of Unity's cubes, for the avatar's head. Fish.prefab: another, that's turned off as the avatar is built.
     - Mine.prefab: Kitsu.prefab without the fish, in red. Mine again.prefab: Mine.prefab, higher up.
+    - Plain.prefab: Kitsu.prefab without the jacket.
     - Bare.prefab: nothing to see. Broken.prefab: a model that isn't in the package.
     """
     of = {}
@@ -207,6 +208,7 @@ def package(kitsu: bytes, jacket: bytes) -> tuple[dict, dict]:
     files["Mine.prefab"] = text(used(MINE, "Kitsu.prefab", [(inside(KITSU, skin), "m_Materials.Array.data[0]", ref("Red.mat", 2100000, 2)), (inside(KITSU, skin), "m_BlendShapeWeights.Array.data[1]", 40)],
                                      gone=[inside(FISH, 10)]))
     files["Mine again.prefab"] = text(used(AGAIN, "Mine.prefab", [(inside(MINE, 102), "m_LocalPosition.y", 0.5)]))
+    files["Plain.prefab"] = text(used(MINE, "Kitsu.prefab", gone=[inside(WORN_ONE, 201)]))
     files["Bare.prefab"] = text(*thing(10, "Bare"))
     files["Broken.prefab"] = text(*thing(10, "Broken", 0, (0, 0, 0), cube(10, "Red.mat")), (1001, 20, "PrefabInstance", {
         "m_Modification": {"m_TransformParent": here(11), "m_Modifications": []}, "m_SourcePrefab": "{fileID: 100100000, guid: " + "ab" * 16 + ", type: 3}"}))

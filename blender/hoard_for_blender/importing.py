@@ -183,12 +183,17 @@ class _OwnNames:
         for m, name in self.was:
             m.name = name
         for m, name in self.names.items():   # (one that's taken gets a number: Blender 4.0 would rename the other instead)
-            stem, n, free = name, 0, name
-            while free in self.all:
-                n += 1
-                free = f"{stem.encode('utf-8')[:contents.LONGEST_NAME - 4].decode('utf-8', 'ignore')}.{n:03}"
-            m.name = free
+            m.name = _free(self.all, name)
         return False
+
+
+def _free(all_of_them, name: str) -> str:
+    """This name, or with a number after it when something has it already."""
+    n, free = 0, name
+    while free in all_of_them:
+        n += 1
+        free = f"{name.encode('utf-8')[:contents.LONGEST_NAME - 4].decode('utf-8', 'ignore')}.{n:03}"
+    return free
 
 
 def _own_words(e: Exception, path: Path) -> str:
@@ -683,7 +688,7 @@ def bring_prefab(context, lib, product, item, held, on_avatar: bool):
         try:
             own = bpy.data.collections.new(Path(item.name).stem[:60])
             top.children.link(own)
-            kits, wrong = {}, []
+            kits, wrong, called = {}, [], {}
             for n, guid in enumerate(u.prefab.models):
                 yield holding(lambda tell, stop: stop(), say("Hoard: importing {} of {}. Esc to stop.").format(n + 1, len(u.prefab.models)))
                 path = u.package.picture(guid)
@@ -696,9 +701,11 @@ def bring_prefab(context, lib, product, item, held, on_avatar: bool):
                     wrong.append(str(e))
                     continue
                 kits[guid] = assembling.Kit(made["objects"], list(u.prefab.shapes.get(guid, {})), names.names)
-                for k, ob in enumerate(made["objects"]):   # (so that a part can be called what it is in Unity)
-                    ob.name = f"hoard {n} {k}"
+                for k, thing in enumerate((*made["objects"], *made["materials"])):   # (so that a part can be called what it is in Unity)
+                    called[f"hoard {n} {k}"], thing.name = thing.name, f"hoard {n} {k}"
             text, maker = _assemble(context, u, item, kits, own, avatar)
+            for m in [m for m in bpy.data.materials if m.name in called]:   # (a model's own, where Unity has none for it)
+                m.name = _free(bpy.data.materials, called[m.name])
         except BaseException:
             _take_back(was)
             raise
