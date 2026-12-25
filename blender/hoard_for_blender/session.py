@@ -13,9 +13,10 @@ from collections import Counter
 from pathlib import Path
 
 import bpy
+import numpy
 import bpy.utils.previews
 
-from . import contents, library
+from . import contents, library, pictures
 
 LOADING = "\0loading"          # (never a product's name)
 
@@ -88,12 +89,12 @@ def preferences():
     return bpy.context.preferences.addons[__package__].preferences
 
 
-def keep_folder() -> Path | None:
-    """The add-on's own folder, for what it found in each archive."""
+def keep_folder(what: str = "inside") -> Path | None:
+    """The add-on's own folder, for what it found in each archive ("inside"), or animated pictures' first frames ("pictures")."""
     try:
         if __package__.startswith("bl_ext."):
-            return Path(bpy.utils.extension_path_user(__package__, path="inside", create=True))
-        return Path(bpy.utils.user_resource("DATAFILES", path="hoard_for_blender/inside", create=True))
+            return Path(bpy.utils.extension_path_user(__package__, path=what, create=True))
+        return Path(bpy.utils.user_resource("DATAFILES", path="hoard_for_blender/" + what, create=True))
     except (OSError, ValueError):
         return None
 
@@ -270,6 +271,57 @@ def _more():
         redraw()
 
 
+def _read(name: str, path: Path) -> bool:
+    """Read a picture into state.pictures, big and small. Can it be drawn?"""
+    def ask(file: Path, kind: str):
+        """Blender's own copy of it; asking its size is what reads it."""
+        held = state.pictures.load(name, str(file), kind)
+        return held if all(held.image_size) and all(held.icon_size) else None
+    kind = None
+    try:
+        kind = pictures.kind_of(path)
+        if kind not in ("GIF", "WEBP"):
+            held = ask(path, kind)
+            if held and path.suffix.lower() in (".jpg", ".jpeg"):
+                _mend(held)
+            return held is not None
+        keep = keep_folder("pictures")
+        if keep:
+            held = ask(pictures.kept_frame(path, kind, keep), "MOVIE" if kind == "GIF" else "IMAGE")
+            if held and (kind == "WEBP" or not _all_one_colour(held)):
+                return True
+            del state.pictures[name]
+    except (OSError, pictures.NotOne):
+        pass   # (it's gone, or damaged; or there's nowhere to keep its first frame)
+    return kind == "GIF" and ask(path, "MOVIE") is not None   # (Blender looks further into it: some begin with nothing in them)
+
+
+def _all_one_colour(held) -> bool:
+    """Is there nothing to see in it?"""
+    flat = numpy.empty(held.image_size[0] * held.image_size[1], numpy.int32)
+    held.image_pixels.foreach_get(flat)
+    return int(numpy.ptp(flat.view(numpy.uint8).reshape(-1, 4), axis=0).max()) < 8
+
+
+def _mend(held) -> None:
+    """Blender's own small copy of some JPEGs, most of Booth's among them, ends in a line of wrong colours: at its right, and
+    sometimes at its bottom. Where the last line is nothing like the one before it, the last few are made like the one
+    those begin after."""
+    wide, tall = held.image_size
+    if min(wide, tall) < 16:
+        return
+    flat = numpy.empty(wide * tall, numpy.int32)
+    held.image_pixels.foreach_get(flat)
+    seen = flat.view(numpy.uint8).reshape(tall, wide, 4)   # (its first row is the picture's lowest)
+    wrong = 0
+    for lines in (seen[:, ::-1], seen.swapaxes(0, 1)):   # from its right, and from its bottom
+        if numpy.abs(lines[:, 0].astype(int) - lines[:, 1]).mean() > 0.1 * 255:
+            lines[:, :4] = lines[:, 4:5]
+            wrong += 1
+    if wrong:
+        held.image_pixels.foreach_set(flat)
+
+
 def picture(p) -> int:
     """The icon of a product's picture, read when it's first drawn; 0 when it has none (state.no_picture), or it's still to
     come. Blender would read them by and by, but Blender 4.2 leaves most of them blank: so each is read here, and only a
@@ -287,11 +339,11 @@ def picture(p) -> int:
                 bpy.app.timers.register(_more, first_interval=0.01)
             return 0
         began = time.monotonic()
-        held = state.pictures.load("p:" + p.key, str(path), "IMAGE")
-        if not all(held.image_size) or not all(held.icon_size):   # (asking its size is what reads it, big and small)
+        if not _read("p:" + p.key, path):
             state.no_picture.add(p.key)
         state.spent += time.monotonic() - began
-    return 0 if p.key in state.no_picture else held.icon_id
+        held = state.pictures.get("p:" + p.key)
+    return held.icon_id if held and p.key not in state.no_picture else 0
 
 
 def logo() -> int:

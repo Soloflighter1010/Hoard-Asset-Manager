@@ -9,6 +9,7 @@ from pathlib import Path
 
 import addon_utils
 import bpy
+import bpy.utils.previews
 
 NAME = next(a.module for a in bpy.context.preferences.addons if a.module.endswith("hoard_for_blender"))
 session, importing, contents, panel, words = (importlib.import_module(f"{NAME}.{m}") for m in ("session", "importing", "contents", "panel", "words"))
@@ -375,7 +376,8 @@ def big_pictures():
     same(fits(280, 1400, 6)[:3], (2, 5.8, 10), "more rows, where there's room for them and the rest")
     same(fits(280, 900, 16)[:3], (1, 11.6, 2), "as wide as the sidebar, and no wider")
     same(fits(280, 900, 3)[0], 4)
-    same(fits(1, 1, 3)[:3], (1, 4, 2), "a sidebar being closed")
+    same(fits(280, 500, 16)[:3], (1, 11.6, 1), "one row, where two are too tall")
+    same(fits(1, 1, 3)[:3], (1, 4, 1), "a sidebar being closed")
     same([fits(280, 900, 6, 17, n)[3] for n in (0, 3, 4, 16, 17, 99)], [0, 0, 4, 16, 16, 16], "the page with that product on it")
     same(fits(280, 900, 6, 0, 3)[3], 0, "nothing to show")
     ask, shown = choose("Rusk Avatar"), session.state.shown
@@ -389,7 +391,42 @@ def big_pictures():
     same(session.state.first, 0, "a search starts at its beginning")
     ask.search = ""
     held = session.preferences()
-    same((held.view, held.size), ("PICTURES", 6))
+    same((held.view, held.wide), ("PICTURES", 6))
+
+
+def every_press_makes_them_bigger():
+    """A slider set their size, and from 8 to 16 changed nothing: one was as wide as the sidebar already. Bigger and Smaller
+    change it at every press, and say why when they can't."""
+    from types import SimpleNamespace as Some
+    held, state = session.preferences(), session.state
+    real, state.shown = state.shown, [Some(key=str(n)) for n in range(40)]
+    context = Some(region=Some(width=280, height=900), window_manager=Some(hoard=Some(row=-1)),
+                   preferences=Some(system=Some(ui_scale=1.0)))
+
+    def press(by):
+        """Press Bigger (-1) or Smaller (1): how many are side by side then, or None when it can't be pressed."""
+        to = panel._resized(context, by)
+        if to is None:
+            return None
+        same(bpy.ops.hoard.resize(wide=to[0], first=to[1]), {"FINISHED"})
+        return panel._beside(context, held.wide)
+    try:
+        for wide in (200, 280, 420, 733, 1500):
+            context.region.width, held.wide = wide, panel.SMALLEST
+            most = panel._beside(context, held.wide)
+            same([press(-1) for _ in range(most)], [*range(most - 1, 0, -1), None], f"{wide} wide: one fewer each time")
+            same([press(1) for _ in range(most)], [*range(2, most + 1), None], f"{wide} wide: and back")
+        context.region.width = 280
+        while press(-1):
+            pass
+        context.region.width = 700
+        same(panel._beside(context, held.wide), 1, "as wide as the sidebar, however wide it's made")
+        context.region.width, held.wide, state.first, context.window_manager.hoard.row = 280, 6.0, 4, 7
+        same(press(-1), 1)
+        same(panel._page(context, held.wide, 40, state.first)[2:], (2, 6), "the page the chosen one is on")
+        same(bpy.ops.hoard.resize(), {"CANCELLED"}, "nothing to change to")
+    finally:
+        state.shown, held.wide = real, 6.0
 
 
 def pictures_are_read_a_few_at_a_time():
@@ -421,6 +458,72 @@ def pictures_are_read_a_few_at_a_time():
     same(("broken" in state.no_picture, "none" in state.no_picture), (True, False), "one may have a picture now")
 
 
+def a_pictures_edge_is_mended():
+    """Blender's small copy of some JPEGs ends in a line of wrong colours, which shows once a picture is big."""
+    import numpy
+    kept = bpy.utils.previews.new()
+
+    def mended(name, spoil):
+        """A plain grey picture, with some of it spoiled, as it is once it's been mended: where it isn't grey."""
+        held, flat = kept.new(name), numpy.full(40 * 32, 0x7F808080, numpy.int32)
+        held.image_size = (40, 32)
+        spoil(flat.view(numpy.uint8).reshape(32, 40, 4)[:, :, :3])
+        held.image_pixels.foreach_set(flat)
+        session._mend(held)
+        held.image_pixels.foreach_get(flat)
+        rows, across = numpy.nonzero((flat.view(numpy.uint8).reshape(32, 40, 4)[:, :, :3] != 0x80).any(axis=2))
+        return sorted(set(rows.tolist())), sorted(set(across.tolist()))
+
+    def right(seen):
+        """Its last line, and a little of the one before."""
+        seen[:, -1], seen[:, -2] = (10, 200, 10), (150, 120, 150)
+
+    def bottom(seen):
+        """Its lowest line."""
+        seen[0] = (250, 10, 250)
+
+    def something_in_it(seen):
+        """A thing in the picture, that reaches its edge."""
+        seen[10:20, 25:] = (90, 100, 110)
+    try:
+        same(mended("right", right), ([], []))
+        same(mended("bottom", bottom), ([], []))
+        same(mended("both", lambda seen: (right(seen), bottom(seen))), ([], []))
+        same(mended("picture", something_in_it), (list(range(10, 20)), list(range(25, 40))), "what's in the picture is left as it is")
+    finally:
+        bpy.utils.previews.remove(kept)
+
+
+def animated_pictures():
+    """Many of Gumroad's are, and had no picture: each shows its first frame, or one further in when that's empty."""
+    from types import SimpleNamespace as Some
+    sys.path.insert(0, str(Path(__file__).parent))
+    import sample_pictures as pics
+    folder, state = Path(tempfile.mkdtemp()), session.state
+    one, two, empty = (pics.RED, pics.BLUE), (pics.GREEN, pics.BLACK), (pics.BLACK, pics.BLACK)
+    made = {"animated.gif": pics.gif(one, two), "still.gif": pics.gif(one), "animated.webp": pics.WEBP, "empty first.gif": pics.gif(empty, *[one] * 9),
+            "damaged.gif": pics.gif(one)[:200], "damaged.webp": pics.WEBP[:60], "日本語 고양이.gif": pics.gif(one, two)}
+    for name, data in made.items():
+        (folder / name).write_bytes(data)
+    lib, state.lib = state.lib, Some(picture=lambda p: folder / p.key)
+
+    def halves(name):
+        """The colours of its left half and its right, or None when it has no picture."""
+        state.spent = 0.0
+        session.picture(Some(key=name))
+        if name in state.no_picture:
+            return None
+        held = state.pictures["p:" + name]
+        (wide, tall), at = held.image_size, list(held.image_pixels_float)
+        return [tuple(round(v, 1) for v in at[(tall // 2 * wide + x) * 4:][:3]) for x in (wide // 4, wide * 3 // 4)]
+    try:
+        for name in made:
+            same(halves(name), None if "damaged" in name else [(0.8, 0.2, 0.2), (0.2, 0.2, 0.8)], name)
+        same(len(list(session.keep_folder("pictures").glob("*.*"))), 5, "their first frames are kept: read at once the next time")
+    finally:
+        state.lib = lib
+
+
 def switched_off_and_on():
     addon_utils.disable(NAME)
     assert not hasattr(bpy.types.WindowManager, "hoard"), "nothing is left behind"
@@ -431,8 +534,8 @@ def switched_off_and_on():
 for t in [the_library, choosing_a_product, a_unity_avatar_with_its_textures, saved_and_opened_again, twice_goes_in_the_same_collection,
           without_textures, a_zip_with_its_textures_beside_it, a_package_in_a_zip, every_kind_of_model, a_blend_file, a_blend_file_asks,
           pictures, from_edit_mode, what_wont_open, a_catalog_something_else_changed, the_credits, a_search_while_it_reloads,
-          a_folder_chosen_from_an_open_file, a_newer_download, its_icons_and_words, a_name_keeps_its_room, big_pictures, pictures_are_read_a_few_at_a_time,
-          switched_off_and_on]:
+          a_folder_chosen_from_an_open_file, a_newer_download, its_icons_and_words, a_name_keeps_its_room, big_pictures, every_press_makes_them_bigger, pictures_are_read_a_few_at_a_time,
+          a_pictures_edge_is_mended, animated_pictures,          switched_off_and_on]:
     test(t)
 print(f"BLENDER {bpy.app.version_string}: {len(failed)} failed {failed}")
 sys.stdout.flush()
