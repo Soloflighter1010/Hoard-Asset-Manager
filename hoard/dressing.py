@@ -63,7 +63,9 @@ class Dressed:
     node}), onto ({a node: the avatar's node it becomes}), snapped (those that go exactly where the avatar's bone is, as VRCFury
     does it, rather than staying where they stand), follow ([(a node with a mesh, the node whose shape keys it follows, None
     for all or {its shape: the other's})]), shows ({a node: whether it's on as the avatar begins}), keys ([(a node with a mesh, or
-    None for all of them, a shape key, 0 to 100)], as it begins) and cut ({a node with a mesh: [(which of its materials, which of
+    None for all of them, a shape key, 0 to 100)], as it begins), wants ({a node of an outfit that has no avatar with it: the
+    human bone, or the bone's name, it's to go on}), after ([(a node with a mesh, the name of the avatar's mesh whose shape keys
+    it's to follow, as in follow)], for the same) and cut ({a node with a mesh: [(which of its materials, which of
     its UV maps, {(across, up)})]}: the tiles of that map its shader doesn't draw)."""
 
     def __init__(self):
@@ -75,6 +77,8 @@ class Dressed:
         self.follow: list[tuple[Node, Node, dict | None]] = []
         self.shows: dict[Node, bool] = {}
         self.keys: list[tuple[Node | None, str, float]] = []
+        self.wants: dict[Node, str] = {}
+        self.after: list[tuple[Node, str, dict | None]] = []
         self.cut: dict[Node, list[tuple[int, int, set[tuple[int, int]]]]] = {}
 
     def visible(self, node: Node) -> bool:
@@ -153,6 +157,13 @@ def dress(prefab: Prefab, files: Files) -> Dressed:
         good = [b for b in bodies if b[0]]
         if good:
             _, _, _, out.body, out.human = min(good, key=lambda b: (depth(b[3]), -b[1], -b[2]))
+    if out.avatar is None:
+        for node in within:
+            for script, fields in node.scripts:
+                try:
+                    _wanting(out, prefab, node, fields)
+                except (TypeError, ValueError, AttributeError, KeyError):
+                    continue
     if out.body is None:
         return out
     inside = _paths(out.avatar or out.body)
@@ -250,6 +261,33 @@ def _joined(out: Dressed, prefab: Prefab, node: Node, fields: dict, inside: dict
                     last[2][str(b.get("LocalBlendshape") or "") or theirs] = theirs
                 else:
                     out.follow.append((node, base, {str(b.get("LocalBlendshape") or "") or theirs: theirs}))
+
+
+def _wanting(out: Dressed, prefab: Prefab, node: Node, fields: dict) -> None:
+    """The same, for an outfit on its own: what it's to go on, once there's an avatar."""
+    held = fields.get("references")
+    for r in (held.get("RefIds") or []) if isinstance(held, dict) else []:
+        kind, data = str((r.get("type") or {}).get("class", "")), r.get("data")
+        if kind == "ArmatureLink" and isinstance(data, dict):
+            prop, to = _named_object(prefab, data.get("propBone")), next(iter(data.get("linkTo") or []), {})
+            if prop is not None and str(to.get("useBone")) == "1" and 0 <= whole(to.get("bone")) < len(HUMAN):
+                out.wants[prop] = HUMAN[whole(to.get("bone"))]
+        elif kind == "BlendShapeLink" and isinstance(data, dict):
+            skins = [_named_object(prefab, s.get("renderer")) for s in data.get("linkSkins") or []] + [_named_object(prefab, o) for o in data.get("objs") or []]
+            given = {str(i.get("nameOnLinked") or i.get("nameOnBase")): str(i.get("nameOnBase")) for i in data.get("includes") or [] if i.get("nameOnBase")}
+            out.after += [(s, str(data.get("baseObj") or "Body").rsplit("/", 1)[-1], None if str(data.get("includeAll", "1")) == "1" else given)
+                          for s in skins if s is not None]
+    if isinstance(fields.get("mergeTarget"), dict) and fields["mergeTarget"].get("referencePath"):
+        out.wants[node] = str(fields["mergeTarget"]["referencePath"]).rsplit("/", 1)[-1]
+    elif "boneReference" in fields and "attachmentMode" in fields:
+        which, path = whole(fields.get("boneReference"), 55), str(fields.get("subPath") or "")
+        if 0 <= which < len(HUMAN) or path and path != "$$AVATAR":
+            out.wants[node] = path.rsplit("/", 1)[-1] if path and path != "$$AVATAR" else HUMAN[which]
+    elif isinstance(fields.get("Bindings"), list):
+        for b in fields["Bindings"]:
+            path, theirs = str((b.get("ReferenceMesh") or {}).get("referencePath") or ""), str(b.get("Blendshape") or "")
+            if path and theirs:
+                out.after.append((node, path.rsplit("/", 1)[-1], {str(b.get("LocalBlendshape") or "") or theirs: theirs}))
 
 
 def _mesh_at(out: Dressed, inside: dict[str, Node], path: str) -> Node | None:

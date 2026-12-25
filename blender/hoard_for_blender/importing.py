@@ -2,8 +2,9 @@
 
 Each model or .blend file goes in a collection named after its product (and several models brought in together, each in one
 of its own inside that). Blender's own importers do the reading; this finds the files (taking them out of their archive if
-they're in one), and gives a model from a Unity package the textures its Unity materials use. Nothing here ever turns on
-Blender's Auto Run: scripts in a .blend file aren't run.
+they're in one), and gives a model from a Unity package the textures its Unity materials use. A Unity prefab is put together from
+its models (assembling.py), and an outfit's goes on the avatar that's here (wearing.py). Nothing here ever turns on Blender's Auto
+Run: scripts in a .blend file aren't run.
 """
 # (no "from __future__ import annotations" here: Blender reads the properties from the annotations themselves)
 import contextlib
@@ -17,7 +18,7 @@ from pathlib import Path
 import bpy
 from bpy.props import BoolProperty, CollectionProperty, IntProperty
 
-from . import contents, library, session
+from . import assembling, contents, library, materials, session, unpacking, wearing
 from .words import say
 
 TAG = "hoard"                    # the custom property that says which product something came from
@@ -155,16 +156,16 @@ def _own_collection(context, product):
 
 
 class _OwnNames:
-    """While it's open, nothing in this file has a material's name, so a model's materials keep theirs: Blender would call
-    its Body Body.001 when there's a Body already, and a model can have a Body.001 of its own. Then names has what each
-    new one is called in the model, and what was here is called what it was."""
+    """While it's open, nothing in this file has a material's name (or an object's), so a model's materials keep theirs: Blender
+    would call its Body Body.001 when there's a Body already, and a model can have a Body.001 of its own. Then names has what
+    each new one is called in the model, and what was here is called what it was."""
 
-    def __init__(self):
-        self.names: dict = {}
+    def __init__(self, kind: str = "materials"):
+        self.names, self.all = {}, getattr(bpy.data, kind)
 
     def __enter__(self):
         self.was = []
-        for m in list(bpy.data.materials):   # (a list of its own: Blender's is in order of name, which this changes)
+        for m in list(self.all):   # (a list of its own: Blender's is in order of name, which this changes)
             if m.library is None:
                 name = m.name
                 try:
@@ -172,18 +173,18 @@ class _OwnNames:
                 except (AttributeError, RuntimeError):
                     continue   # (one that can't be renamed keeps its name)
                 self.was.append((m, name))
-        self.before = {m.as_pointer() for m in bpy.data.materials}
+        self.before = {m.as_pointer() for m in self.all}
         return self
 
     def __exit__(self, *exc):
-        self.names = {m: m.name for m in bpy.data.materials if m.as_pointer() not in self.before}
+        self.names = {m: m.name for m in self.all if m.as_pointer() not in self.before}
         for n, m in enumerate(self.names):
             m.name = f"hoard new {n}"
         for m, name in self.was:
             m.name = name
         for m, name in self.names.items():   # (one that's taken gets a number: Blender 4.0 would rename the other instead)
             stem, n, free = name, 0, name
-            while free in bpy.data.materials:
+            while free in self.all:
                 n += 1
                 free = f"{stem.encode('utf-8')[:contents.LONGEST_NAME - 4].decode('utf-8', 'ignore')}.{n:03}"
             m.name = free
@@ -614,17 +615,166 @@ def bring_picture(context, lib, product, item, material: bool):
         node = _texture(m.node_tree, image, {"scale": [1.0, 1.0], "offset": [0.0, 0.0]}, shader, 0)
         m.node_tree.links.new(node.outputs["Color"], shader.inputs["Base Color"])
         mark(m, product, item)
-        ob = context.active_object
-        if ob and ob.select_get() and hasattr(ob.data, "materials") and ob.library is None and ob.data.library is None:
-            if ob.material_slots:
-                ob.material_slots[ob.active_material_index].material = m
-            else:
-                ob.data.materials.append(m)
-            return say("{} is on {}.").format(m.name, ob.name)
-        m.use_fake_user = True
-        return say("Made the material {}. Select an object first to put it on.").format(m.name)
+        return _on_the_chosen(context, m)
     finally:
         shutil.rmtree(folder, ignore_errors=True)
+
+
+def _on_the_chosen(context, m) -> str:
+    """Put a material on the selected object, in the slot chosen there. Returns what to say."""
+    ob = context.active_object
+    if ob and ob.select_get() and hasattr(ob.data, "materials") and ob.library is None and ob.data.library is None:
+        if ob.material_slots:
+            ob.material_slots[ob.active_material_index].material = m
+        else:
+            ob.data.materials.append(m)
+        return say("{} is on {}.").format(m.name, ob.name)
+    m.use_fake_user = True
+    return say("Made the material {}. Select an object first to put it on.").format(m.name)
+
+
+# ----------------------------------------------------------------------------- Unity's prefabs and materials
+
+def bring_material(context, lib, product, item, held):
+    """A Unity material as Blender's, with its pictures, on the chosen object. A generator, as bring_models is."""
+    folder = temporary()
+    try:
+        look, package = yield lambda tell, stop: unpacking.material(lib, product, item, held, folder, tell, stop)
+        before, maker = _held(), materials.Maker(package.picture)
+        m = maker.make(look)
+        made = _new(before)
+        _pack(made["images"])
+        for thing in (*made["materials"], *made["images"]):
+            mark(thing, product, item)
+        text = _on_the_chosen(context, m)
+        return (text + " " + say("{} of its textures couldn't be found.").format(len(maker.lost)), "WARNING") if maker.lost else text
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
+
+
+ALL_KINDS = ("objects", "collections", "meshes", "armatures", "materials", "images", "actions", "cameras", "lights")
+
+
+def _all_held() -> dict:
+    """Everything an importer can add to this file, by kind."""
+    return {kind: {t.as_pointer() for t in getattr(bpy.data, kind)} for kind in ALL_KINDS}
+
+
+def _take_back(before: dict) -> None:
+    """Leave this file as it was: what's been added since goes."""
+    for kind in ALL_KINDS:
+        bpy.data.batch_remove([t for t in getattr(bpy.data, kind) if t.as_pointer() not in before[kind]])
+
+
+def bring_prefab(context, lib, product, item, held, on_avatar: bool):
+    """Put a Unity prefab together, in a collection of its own; an outfit goes on the avatar that's here (on_avatar). A generator,
+    as bring_models is: stopped partway, or when a model in it won't open, nothing of it stays."""
+    folder = temporary()
+    try:
+        u = yield lambda tell, stop: unpacking.prefab(lib, product, item, held, folder, tell, stop)
+        tools = importers("a.fbx")
+        if not tools and u.prefab.models:
+            raise Failed(say("This Blender can't open {} files.").format(".fbx"))
+        if not any(n.mesh for n in u.prefab.nodes):
+            raise Failed(say("There's nothing to see in {}: it's only settings, or what it uses isn't in this download.").format(item.name))
+        _object_mode(context)
+        before, was, top = _held(), _all_held(), _own_collection(context, product)
+        avatar = wearing.avatar_here(context) if on_avatar and u.dressed.avatar is None else None
+        try:
+            own = bpy.data.collections.new(Path(item.name).stem[:60])
+            top.children.link(own)
+            kits, wrong = {}, []
+            for n, guid in enumerate(u.prefab.models):
+                yield holding(lambda tell, stop: stop(), say("Hoard: importing {} of {}. Esc to stop.").format(n + 1, len(u.prefab.models)))
+                path = u.package.picture(guid)
+                if path is None:
+                    continue
+                try:
+                    with _OwnNames("objects") as names:
+                        made, _ = _bring_in(context, u.package.items[guid], path, tools, own)
+                except Failed as e:
+                    wrong.append(str(e))
+                    continue
+                kits[guid] = assembling.Kit(made["objects"], list(u.prefab.shapes.get(guid, {})), names.names)
+                for k, ob in enumerate(made["objects"]):   # (so that a part can be called what it is in Unity)
+                    ob.name = f"hoard {n} {k}"
+            text, maker = _assemble(context, u, item, kits, own, avatar)
+        except BaseException:
+            _take_back(was)
+            raise
+        bpy.data.batch_remove([a for a in bpy.data.actions if a.as_pointer() not in was["actions"]])
+        made = _new(before)
+        _pack(made["images"])
+        for things in made.values():
+            for thing in things:
+                mark(thing, product, item)
+        mark(top, product, item)
+        if u.missing:
+            wrong.append(say("Files it uses that aren't in this download: {}.").format(sum(u.missing.values())))
+        if u.prefab.odd:
+            wrong.append(say("Couldn't be read: {}.").format(", ".join(dict.fromkeys(name for name, _ in u.prefab.odd))))
+        if maker.lost:
+            wrong.append(say("{} of its textures couldn't be found.").format(len(maker.lost)))
+        return (" ".join([text, *wrong[:3]]), "WARNING") if wrong else text
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
+
+
+def _assemble(context, u, item, kits: dict, own, avatar) -> tuple:
+    """Put a prefab together from its models, in its collection, and on the avatar when it's for one. Returns what to say, and what
+    made its materials."""
+    maker, made = materials.Maker(u.package.picture), {}
+
+    def material(ref):
+        """A Unity material as Blender's, made once."""
+        if ref not in made:
+            look = u.package.look(ref[0]) if ref[0] else None
+            made[ref] = maker.make(look) if look else None
+        return made[ref]
+    work = assembling.Assembler(context, u.prefab, u.dressed, kits, own, material)
+    work.run()
+    assembling.clear(kits)
+    objects, worn = [o for o in work.made.values()], False
+    if not objects:
+        raise Failed(say("There's nothing to see in {}: it's only settings, or what it uses isn't in this download.").format(item.name))
+    meshes = [o for o in objects if o.type == "MESH"]
+
+    def wanted(node) -> str | None:
+        """The avatar's bone that an outfit's node, or the nearest thing it's in that says, is to go on."""
+        while node is not None and node not in u.dressed.wants:
+            node = node.parent
+        return wearing.bone_for(avatar, u.dressed.wants[node]) if node is not None else None
+    if avatar is not None and not any(wearing.is_someone(rig.ob, meshes) for rig in work.rigs):
+        context.view_layer.update()
+        for rig in list(work.rigs):
+            wants = {bone: u.dressed.wants[node] for bone, node in rig.nodes.items() if node in u.dressed.wants}
+            pairs = wearing.goes_on(rig.ob, avatar, wants)
+            onto = None if pairs else next(filter(None, map(wanted, rig.nodes.values())), None)
+            if pairs or onto:
+                wearing.wear(context, rig.ob, avatar, pairs, objects, onto)
+                data, worn = rig.ob.data, True
+                bpy.data.objects.remove(rig.ob)
+                bpy.data.armatures.remove(data)
+                work.rigs.remove(rig)
+        for node, ob in work.made.items():
+            onto = wanted(node) if ob.parent is None else None
+            if onto:
+                wearing.hang_on(ob, avatar, onto)
+                worn = True
+    if worn:
+        for node, base, given in u.dressed.after:
+            if node in work.made:
+                wearing.follow(work.made[node], avatar, base, given, objects)
+        for name, value in ((name, value) for node, name, value in u.dressed.keys if node is None):
+            assembling.press(wearing.meshes_of(avatar, objects), name, value)
+    for ob in context.selected_objects:
+        ob.select_set(False)
+    for ob in (*objects, *(rig.ob for rig in work.rigs)):
+        ob.select_set(True)   # (what's hidden can't be)
+    context.view_layer.objects.active = avatar if worn else work.rigs[0].ob if work.rigs else objects[0]
+    text = say("Put {} on {}.").format(item.name, avatar.name) if worn else say("Imported {}.").format(item.name)
+    hidden = sum(1 for ob in objects if ob.hide_get())
+    return text + (" " + say("Parts that are hidden, as they are in Unity: {}.").format(hidden) if hidden else ""), maker
 
 
 # ----------------------------------------------------------------------------- the operators
@@ -809,6 +959,33 @@ class HOARD_OT_import_models(Slow, bpy.types.Operator):
         return bring_models(context, lib, product, items, held, context.window_manager.hoard.textures)
 
 
+class HOARD_OT_import_prefab(Slow, bpy.types.Operator):
+    """Import a Unity prefab, as it's set up."""
+    bl_idname = "hoard.import_prefab"
+    bl_label = "Import"
+    bl_description = "Put this prefab together as it is in Unity: its models, materials and shape keys, and its outfits on the avatar's own bones"
+    bl_options = {"UNDO"}
+    at: IntProperty(options={"HIDDEN", "SKIP_SAVE"}, default=-1)
+
+    def begin(self, context):
+        """The prefab at this place in the list."""
+        lib, product, item, held = chosen(self.at)
+        return bring_prefab(context, lib, product, item, held, context.window_manager.hoard.on_avatar)
+
+
+class HOARD_OT_import_material(Slow, bpy.types.Operator):
+    """Make a Blender material of a Unity one."""
+    bl_idname = "hoard.import_material"
+    bl_label = "Import"
+    bl_description = "Make a Blender material that looks like this Unity one, with its textures, and put it on the selected object"
+    bl_options = {"UNDO"}
+    at: IntProperty(options={"HIDDEN", "SKIP_SAVE"}, default=-1)
+
+    def begin(self, context):
+        """The material at this place in the list."""
+        return bring_material(context, *chosen(self.at))
+
+
 class HOARD_OT_import_picture(Slow, bpy.types.Operator):
     """Add a picture, or a material that shows it."""
     bl_idname = "hoard.import_picture"
@@ -959,4 +1136,5 @@ class HOARD_OT_choose(Slow, bpy.types.Operator):
         asking.clear()
 
 
-classes = (HoardName, HOARD_OT_import_model, HOARD_OT_import_models, HOARD_OT_import_picture, HOARD_OT_import_blend, HOARD_OT_choose)
+classes = (HoardName, HOARD_OT_import_model, HOARD_OT_import_models, HOARD_OT_import_prefab, HOARD_OT_import_material, HOARD_OT_import_picture,
+           HOARD_OT_import_blend, HOARD_OT_choose)

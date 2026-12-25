@@ -21,6 +21,7 @@ from .shared import dressing, prefabs
 TURN = Matrix(((-1, 0, 0, 0), (0, 0, -1, 0), (0, 1, 0, 0), (0, 0, 0, 1)))   # Unity's space to Blender's
 BACK = TURN.inverted()
 CLOSE = 2e-4                     # less than this apart is the same place
+STANDS = "hoard_stands"          # on an avatar's armature: where it stood as it came in, for what's put on it later
 
 
 def placed(place) -> Matrix:
@@ -47,21 +48,25 @@ def same(a: Matrix, b: Matrix) -> bool:
 
 class Kit:
     """A model as Blender brought it in: meshes ({its node's name: the object}), rig (its armature, or None), and where each
-    object stood."""
+    object stood. What they're called in the model is said by called ({an object: its name there}), when Blender had to call
+    them something else."""
 
-    def __init__(self, objects, names: list[str]):
-        self.objects = objects
+    def __init__(self, objects, names: list[str], called: dict | None = None):
+        self.objects, called = objects, called or {}
         self.materials = {s.material for ob in objects if ob.type == "MESH" for s in ob.material_slots}
         self.where = {ob: ob.matrix_world.copy() for ob in objects}
         self.rigs = [ob for ob in objects if ob.type == "ARMATURE"]
         self.meshes, self.used = {}, set()
+        for held in [*objects, *(ob.data for ob in objects if ob.data), *(ob.data.shape_keys for ob in objects if ob.type == "MESH" and ob.data.shape_keys)]:
+            held.animation_data_clear()   # (a model's own animation would move it from where the prefab has it)
         left = [ob for ob in objects if ob.type == "MESH"]
         short = lambda n: n.encode("utf-8")[:63].decode("utf-8", "ignore")   # noqa: E731
         for exact in (True, False):
             for name in names:
                 if name in self.meshes:
                     continue
-                found = next((ob for ob in left if ob.name == short(name) or not exact and re.fullmatch(re.escape(short(name)[:59]) + r".*\.\d{3,}", ob.name)), None)
+                found = next((ob for ob in left for its in [called.get(ob, ob.name)]
+                              if its == short(name) or not exact and re.fullmatch(re.escape(short(name)[:59]) + r".*\.\d{3,}", its)), None)
                 if found is not None:
                     self.meshes[name] = found
                     left.remove(found)
@@ -224,6 +229,8 @@ class Assembler:
         if rig is not None:
             self.link(rig.ob)
             rig.ob.name = (self.dressed.avatar or self.dressed.body).name
+            if self.dressed.avatar is not None:
+                rig.ob[STANDS] = [x for row in rig.world for x in row]
         sources = {}
         for node in drawn:
             guid, number = node.mesh
@@ -326,56 +333,15 @@ class Assembler:
         """The bones outfits brought, in the avatar's armature."""
         if not rig.added:
             return
-        view = self.context.view_layer
-        was = view.objects.active
-        view.objects.active = rig.ob
-        rig.ob.hide_set(False)
-        bpy.ops.object.mode_set(mode="EDIT")
-        try:
-            edit = rig.ob.data.edit_bones
-            for name, parent, place, length, deform in rig.added.values():
-                bone = edit.new(name)
-                at, turn, _ = place.decompose()
-                bone.head, bone.tail = (0, 0, 0), (0, length, 0)
-                bone.matrix = Matrix.LocRotScale(at, turn, None)
-                bone.length, bone.parent, bone.use_deform = length, edit.get(parent) if parent else None, deform
-        finally:
-            bpy.ops.object.mode_set(mode="OBJECT")
-            view.objects.active = was
+        grow(self.context, rig.ob, rig.added.values())
 
     def bind(self, ob, base: Matrix, groups: dict, rig: Rig | None, moves: dict, names: dict) -> None:
         """A mesh on a skeleton: its points put where, with the skeleton in its pose, they're where Unity has them."""
         if rig is None:
             ob.matrix_world = next(iter(moves.values())) @ base
             return
-        given = {g: moves[g] @ base for g in groups}
-        taken = {g: rig.moves.get(names[g], rig.world) for g in groups}
-        first_given, first_taken = next(iter(given.values())), next(iter(taken.values()))
-        if all(same(m, first_given) for m in given.values()) and all(same(m, first_taken) for m in taken.values()):
-            reshape(ob, np.array(undone(first_taken) @ first_given))
-        else:
-            order = list(groups)
-            ways, there = (np.array([[list(r) for r in held[g]] for g in order]) for held in (given, taken))
-            n = len(ob.data.vertices)
-            to, back, total = np.zeros((n, 4, 4)), np.zeros((n, 4, 4)), np.zeros(n)
-            for k, g in enumerate(order):
-                points, weights = groups[g]
-                to[points] += weights[:, None, None] * ways[k]
-                back[points] += weights[:, None, None] * there[k]
-                total[points] += weights
-            loose = total < 1e-6
-            to[loose], back[loose], total[loose] = np.array(first_given), np.array(first_taken), 1.0
-            to, back = to / total[:, None, None], back / total[:, None, None]
-            flat = np.abs(np.linalg.det(back)) < 1e-12
-            back[flat] = np.array(first_taken)
-            reshape(ob, np.linalg.solve(back, to))
-        rename_groups(ob, names)
-        ob.parent, ob.parent_type, ob.matrix_parent_inverse, ob.matrix_basis = rig.ob, "OBJECT", Matrix(), Matrix()
-        held = [m for m in ob.modifiers if m.type == "ARMATURE"]
-        for m in held[1:]:
-            ob.modifiers.remove(m)
-        modifier = held[0] if held else ob.modifiers.new("Armature", "ARMATURE")
-        modifier.object = rig.ob
+        settle(ob, groups, {g: moves[g] @ base for g in groups}, {g: rig.moves.get(names[g], rig.world) for g in groups})
+        put_on(ob, rig.ob, names)
 
     def stand_on(self, rig: Rig | None, node, ob, base: Matrix, kit, name: str) -> None:
         """A mesh with no bones of its own, where Unity has it: on the bone it's in, when it's in one."""
@@ -424,11 +390,7 @@ class Assembler:
     def begin(self) -> None:
         """The shape keys that toggles set as the avatar begins (hiding what's under a jacket, say)."""
         for node, name, value in self.dressed.keys:
-            for ob in self.made.values() if node is None else filter(None, [self.made.get(node)]):
-                key = ob.data.shape_keys.key_blocks.get(name) if ob.type == "MESH" and ob.data.shape_keys else None
-                if key is not None:
-                    key.slider_max = max(key.slider_max, value / 100)
-                    key.value = value / 100
+            press(self.made.values() if node is None else filter(None, [self.made.get(node)]), name, value)
 
     def trim(self, ob, cut: list) -> None:
         """Leave out the parts of a mesh its shader doesn't draw: a Mask, so they're there when you want them."""
@@ -466,18 +428,87 @@ class Assembler:
             mine, theirs = self.made.get(node), self.made.get(base)
             if mine is None or theirs is None or not mine.data.shape_keys or not theirs.data.shape_keys:
                 continue
-            source = theirs.data.shape_keys
-            for key in mine.data.shape_keys.key_blocks[1:]:
-                name = key.name if given is None else given.get(key.name)
-                other = source.key_blocks.get(name) if name else None
-                if other is None:
-                    continue
-                key.slider_min, key.slider_max = min(key.slider_min, other.slider_min), max(key.slider_max, other.slider_max)
-                driver = key.driver_add("value").driver
-                driver.type = "AVERAGE"
-                var = driver.variables.new()
-                var.targets[0].id_type, var.targets[0].id = "KEY", source
-                var.targets[0].data_path = other.path_from_id("value")
+            goes_with(mine, theirs, given)
+
+
+def press(meshes, name: str, value: float) -> None:
+    """Set a shape key, 0 to 100 as Unity has it, on each of these that has it."""
+    for ob in meshes:
+        key = ob.data.shape_keys.key_blocks.get(name) if ob.data.shape_keys else None
+        if key is not None:
+            key.slider_min, key.slider_max = min(key.slider_min, value / 100), max(key.slider_max, value / 100)
+            key.value = value / 100
+
+
+def goes_with(ob, theirs, given: dict | None) -> None:
+    """A mesh's shape keys go with another's of the same name, or with those given ({its own: the other's})."""
+    source = theirs.data.shape_keys
+    for key in ob.data.shape_keys.key_blocks[1:]:
+        name = key.name if given is None else given.get(key.name)
+        other = source.key_blocks.get(name) if name else None
+        if other is None:
+            continue
+        key.slider_min, key.slider_max = min(key.slider_min, other.slider_min), max(key.slider_max, other.slider_max)
+        driver = key.driver_add("value").driver
+        driver.type = "AVERAGE"
+        var = driver.variables.new()
+        var.targets[0].id_type, var.targets[0].id = "KEY", source
+        var.targets[0].data_path = other.path_from_id("value")
+
+
+def grow(context, armature, bones) -> None:
+    """New bones in an armature: [(its name, the bone it's in or None, where, how long, whether meshes move with it)]."""
+    view = context.view_layer
+    was = view.objects.active
+    armature.hide_set(False)
+    view.objects.active = armature
+    bpy.ops.object.mode_set(mode="EDIT")
+    try:
+        edit = armature.data.edit_bones
+        for name, parent, place, length, deform in bones:
+            bone = edit.new(name)
+            at, turn, _ = place.decompose()
+            bone.head, bone.tail = (0, 0, 0), (0, length, 0)
+            bone.matrix = Matrix.LocRotScale(at, turn, None)
+            bone.length, bone.parent, bone.use_deform = length, edit.get(parent) if parent else None, deform
+    finally:
+        bpy.ops.object.mode_set(mode="OBJECT")
+        view.objects.active = was
+
+
+def settle(ob, groups: dict, given: dict, taken: dict) -> None:
+    """Move a mesh's points to where they have to be for a skeleton to show them in their place. For each group: given, from the
+    mesh to where it should show, and taken, how the skeleton moves what's on its bone."""
+    first_given, first_taken = next(iter(given.values())), next(iter(taken.values()))
+    if all(same(m, first_given) for m in given.values()) and all(same(m, first_taken) for m in taken.values()):
+        reshape(ob, np.array(undone(first_taken) @ first_given))
+        return
+    order = list(groups)
+    ways, there = (np.array([[list(r) for r in held[g]] for g in order]) for held in (given, taken))
+    n = len(ob.data.vertices)
+    to, back, total = np.zeros((n, 4, 4)), np.zeros((n, 4, 4)), np.zeros(n)
+    for k, g in enumerate(order):
+        points, weights = groups[g]
+        to[points] += weights[:, None, None] * ways[k]
+        back[points] += weights[:, None, None] * there[k]
+        total[points] += weights
+    loose = total < 1e-6
+    to[loose], back[loose], total[loose] = np.array(first_given), np.array(first_taken), 1.0
+    to, back = to / total[:, None, None], back / total[:, None, None]
+    flat = np.abs(np.linalg.det(back)) < 1e-12
+    back[flat] = np.array(first_taken)
+    reshape(ob, np.linalg.solve(back, to))
+
+
+def put_on(ob, armature, names: dict) -> None:
+    """A mesh on a skeleton, in its space. names: {its group: the bone it's for there}."""
+    rename_groups(ob, names)
+    ob.parent, ob.parent_type, ob.matrix_parent_inverse, ob.matrix_basis = armature, "OBJECT", Matrix(), Matrix()
+    held = [m for m in ob.modifiers if m.type == "ARMATURE"]
+    for m in held[1:]:
+        ob.modifiers.remove(m)
+    modifier = held[0] if held else ob.modifiers.new("Armature", "ARMATURE")
+    modifier.object = armature
 
 
 def weighted(ob) -> dict:
