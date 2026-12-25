@@ -261,11 +261,45 @@ def one_that_wont_open_doesnt_stop_the_rest():
     same(len(bpy.data.collections), 0, "nothing is left behind")
 
 
+def one_that_wont_come_out_doesnt_stop_the_rest():
+    real = contents.take_out
+
+    def take_out(lib, product, items, *more):
+        """As when one of a .zip's files is damaged."""
+        if any(i.name == "Coat.fbx" for i in items):
+            raise contents.CantOpen("It couldn't be read. It may be damaged.")
+        return real(lib, product, items, *more)
+    contents.take_out = take_out
+    try:
+        said, inside = models_in("Boots", "Coat", "Hood")
+        same((said, inside), (("Imported 2 of 3 models. Coat.fbx: It couldn't be read. It may be damaged.", "WARNING"), ["Boots", "Hood"]))
+        same(look_of(picture_on(bpy.data.collections["Hood"].objects[0].data.materials[0])[0]), [0.1, 0.2, 0.8], "with its picture")
+        bpy.ops.wm.read_homefile(use_empty=True)
+        choose("Winter Outfits", "MODEL")
+        assert "may be damaged" in refused(bpy.ops.hoard.import_model, at=[f.name for f in session.state.files].index("Coat.fbx"))
+        same(len(bpy.data.collections), 0, "nothing is left behind")
+    finally:
+        contents.take_out = real
+
+
+def the_next_goes_in_the_products_own():
+    models_in("Boots", "Coat")
+    bpy.data.collections.remove(bpy.data.collections["Winter Outfits"])   # (as the Outliner does, leaving what was in it)
+    for name in ("Boots", "Coat"):
+        bpy.context.scene.collection.children.link(bpy.data.collections[name])
+    hood = bring("Winter Outfits", "MODEL", "Assets/Kitsu/Winter/Hood.fbx")[0]
+    same([c.name for c in hood.users_collection], ["Winter Outfits"], "not in the boots'")
+
+
 def esc_between_two():
     said, inside = models_in("Boots", "Coat", "Hood", stop_at=3)
     same((said, inside), ("Stopped after 2 of 3 models.", ["Boots", "Coat"]))
     same(look_of(picture_on(bpy.data.collections["Coat"].objects[0].data.materials[0])[0]), [0.9, 0.7, 0.6], "with their textures")
     same([f.name for f in session.state.ticked], ["Hood.fbx"], "the one that isn't in is still ticked")
+    bpy.ops.wm.read_homefile(use_empty=True)
+    said, inside = models_in("Coat", "Hood", stop_at=3)
+    same((said, inside), ("Imported 2 models.", ["Coat", "Hood"]), "Esc as the last was read")
+    same(look_of(picture_on(bpy.data.collections["Hood"].objects[0].data.materials[0])[0]), [0.1, 0.2, 0.8], "it still has its picture")
     bpy.ops.wm.read_homefile(use_empty=True)
     try:
         models_in("Boots", "Coat", stop_at=1)
@@ -634,7 +668,8 @@ def switched_off_and_on():
 
 
 for t in [the_library, choosing_a_product, a_unity_avatar_with_its_textures, saved_and_opened_again, twice_goes_in_the_same_collection,
-          several_models_at_once, ticks_go_with_their_product, one_that_wont_open_doesnt_stop_the_rest, esc_between_two, without_textures, a_zip_with_its_textures_beside_it, a_package_in_a_zip, every_kind_of_model, a_blend_file, a_blend_file_asks,
+          several_models_at_once, ticks_go_with_their_product, one_that_wont_open_doesnt_stop_the_rest,
+          one_that_wont_come_out_doesnt_stop_the_rest, the_next_goes_in_the_products_own, esc_between_two, without_textures, a_zip_with_its_textures_beside_it, a_package_in_a_zip, every_kind_of_model, a_blend_file, a_blend_file_asks,
           pictures, from_edit_mode, what_wont_open, a_catalog_something_else_changed, the_credits, a_search_while_it_reloads,
           a_folder_chosen_from_an_open_file, a_newer_download, its_icons_and_words, a_name_keeps_its_room, big_pictures, every_press_makes_them_bigger, pictures_are_read_a_few_at_a_time,
           a_pictures_edge_is_mended, animated_pictures,          switched_off_and_on]:

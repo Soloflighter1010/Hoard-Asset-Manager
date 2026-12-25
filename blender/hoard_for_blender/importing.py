@@ -2,7 +2,8 @@
 
 Each model or .blend file goes in a collection named after its product (and several models brought in together, each in one
 of its own inside that). Blender's own importers do the reading; this finds the files (taking them out of their archive if
-they're in one), and gives a model from a Unity package the textures its Unity materials use. Nothing here ever turns on Blender's Auto Run: scripts in a .blend file aren't run.
+they're in one), and gives a model from a Unity package the textures its Unity materials use. Nothing here ever turns on
+Blender's Auto Run: scripts in a .blend file aren't run.
 """
 # (no "from __future__ import annotations" here: Blender reads the properties from the annotations themselves)
 import contextlib
@@ -266,6 +267,34 @@ def _unless_empty(collection) -> None:
         bpy.data.collections.remove(collection)
 
 
+def _taken_out(lib, product, todo: list, early: list, folder: Path, tell, stop) -> tuple[dict, dict]:
+    """Take these models out of their downloads, with the pictures already known to be theirs and the files they name: all in
+    one reading. When one of several can't be, each on its own, so it doesn't stop the others. Returns ({a file: where it is},
+    {a model that couldn't be: why})."""
+    where, wrong = {}, {}
+    try:
+        where = contents.take_out(lib, product, [*todo, *early], folder, tell, stop)
+    except contents.CantOpen:
+        if len(todo) == 1 and not early:
+            raise
+        shutil.rmtree(folder, ignore_errors=True)
+        for n, item in enumerate(todo):
+            (folder / f"m{n}").mkdir(parents=True)
+            try:
+                where.update(contents.take_out(lib, product, [item], folder / f"m{n}", lambda part, n=n: tell((n + part) / len(todo)), stop))
+            except contents.CantOpen as e:
+                wrong[item] = str(e)   # (its pictures are tried again once the models are in: _dress)
+    for item in todo:
+        if item.inside and item in where:
+            try:
+                contents.take_named(lib, product, item, where[item], folder, stop)
+            except contents.CantOpen as e:
+                wrong[item] = str(e)
+    if len(wrong) == len(todo):
+        raise contents.CantOpen(next(iter(wrong.values())))
+    return where, wrong
+
+
 def bring_models(context, lib, product, items: list, held, textures: bool):
     """Import models. A generator: it yields the slow work (reading archives, once for all of them) for its operator to do
     beside Blender, is sent the answer, and does what touches Blender itself in between. Its last answer is what to say,
@@ -283,9 +312,9 @@ def bring_models(context, lib, product, items: list, held, textures: bool):
         given = {item: list(contents.looks_for(held, item, list(held.looks.get(item.archive, {}).get("models", {}).get(item.guid, {}))).values())
                  for item in todo if textures and item.guid}
         early = dict.fromkeys(i for item, looks in given.items() for i in contents.pictures_for(held, item, looks).values())
-        where = yield lambda tell, stop: contents.take_out(lib, product, [*todo, *early], folder, tell, stop)
-        if any(item.inside for item in todo):
-            yield lambda tell, stop: [contents.take_named(lib, product, item, where[item], folder, stop) for item in todo if item.inside]
+        where, left = yield lambda tell, stop: _taken_out(lib, product, todo, list(early), folder, tell, stop)
+        wrong += [f"{item.name}: {say(why)}" for item, why in left.items()]
+        todo = [item for item in todo if item not in left]
         _object_mode(context)
         before, top = _held(), _own_collection(context, product)
         for n, item in enumerate(todo):
@@ -296,8 +325,6 @@ def bring_models(context, lib, product, items: list, held, textures: bool):
                     own = bpy.data.collections.new(Path(item.name).stem[:60])
                     top.children.link(own)
                 came.append((item, *_bring_in(context, item, where[item], tools[item], own)))
-                if many:
-                    mark(own, product, item)
             except contents.Stopped:
                 stopped = True
                 break
@@ -308,6 +335,11 @@ def bring_models(context, lib, product, items: list, held, textures: bool):
         if not came:
             _unless_empty(top)
             raise contents.Stopped if stopped else Failed(wrong[0])
+        if many and not stopped:
+            try:   # (Esc while Blender read the last one: they're all in, so there's nothing left to stop but their pictures)
+                yield holding(lambda tell, stop: stop(), say("Hoard: importing {} of {}. Esc to stop.").format(len(todo), len(todo)))
+            except contents.Stopped:
+                pass
         missing = (yield from _dress(lib, product, held, came, folder, where)) if textures else 0
         pictures = _new(before)["images"]
         _pack(pictures)
