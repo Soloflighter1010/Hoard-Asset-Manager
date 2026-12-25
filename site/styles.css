@@ -111,10 +111,16 @@ code { font-size: .9em; background: var(--stone); padding: .1em .35em; border-ra
 .heap .spark { transform-box: fill-box; transform-origin: center; }
 .brand.tumble .heap .spark { animation: heap-spark .8s ease both; animation-delay: calc(var(--i) * 160ms + 2s); }
 @keyframes heap-spark { 0%, 100% { transform: none; } 45% { transform: scale(1.9) rotate(45deg); } }
-.apptabs { display: flex; gap: 3px; flex-wrap: wrap; }
+/* The tabs share the room there is between the logo and the buttons. (Letters are a little wider on some computers, and
+   one line of tabs a fixed width apart had 12 px to spare: there, the bar took two.) */
+.apptabs { display: flex; gap: 3px; flex-wrap: wrap; flex: 0 1 auto; }
 .apptabs a { padding: 7px 8px; border-radius: 9px; font-weight: 700; font-size: 15px; color: var(--dust); text-decoration: none; }
 .apptabs a:hover { color: var(--bone); background: var(--stone); }
 .apptabs a[aria-current="page"] { color: var(--bone); background: var(--ledge); box-shadow: inset 0 0 0 1px var(--seam); }
+@media (min-width: 861px) {
+  .apptabs { flex-grow: 1; max-width: 780px; }
+  .apptabs a { flex: 1 1 auto; padding: 7px 3px; text-align: center; }
+}
 .bar-tools { display: flex; gap: 8px; margin-left: auto; }
 /* Star us on GitHub (issue #380): a star before the words */
 .star-us svg.star { vertical-align: -2px; margin-right: 6px; color: var(--gold, currentColor); }
