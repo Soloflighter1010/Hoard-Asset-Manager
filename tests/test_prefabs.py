@@ -7,6 +7,7 @@ import unittest
 from hoard import animators, dressing, fbxparts, prefabs, toggles, unitymaterials, unityyaml
 from tests.blender import sample_prefabs as sample
 from tests.blender.sample_prefabs import GUID, clip, here, ref, text
+from tests.isolation import IsolatedTestCase
 
 
 class Files(prefabs.Files):
@@ -50,7 +51,7 @@ def path(n) -> str:
     return "/".join(reversed(out))
 
 
-class WhatsInOne(unittest.TestCase):
+class WhatsInOne(IsolatedTestCase):
     def test_the_avatar_with_all_it_uses(self):
         prefab, _ = opened("Kitsu.prefab")
         self.assertEqual(sorted(path(n) for n in prefab.nodes if n.mesh), ["Kitsu/Body", "Kitsu/Fish", "Kitsu/Hat", "Kitsu/Jacket/Jacket", "Kitsu/Scarf"])
@@ -150,7 +151,7 @@ class WhatsInOne(unittest.TestCase):
                 prefabs.open_prefab(files, GUID["Bare.prefab"])
 
 
-class OnTheAvatar(unittest.TestCase):
+class OnTheAvatar(IsolatedTestCase):
     def test_the_jackets_bones_are_the_avatars(self):
         prefab, dressed = opened("Kitsu.prefab")
         self.assertIs(dressed.avatar, node(prefab, "Kitsu"))
@@ -185,7 +186,7 @@ class OnTheAvatar(unittest.TestCase):
             self.assertEqual(dressing.human_name(name), human, name)
 
 
-class AsItBegins(unittest.TestCase):
+class AsItBegins(IsolatedTestCase):
     def shown(self, name, files=None):
         """What shows of a prefab."""
         prefab, dressed = opened(name, files)
@@ -247,7 +248,7 @@ class AsItBegins(unittest.TestCase):
             self.assertIn("Scarf", self.shown("Kitsu.prefab", Files({"FX.controller": data})))
 
 
-class Animators(unittest.TestCase):
+class Animators(IsolatedTestCase):
     """How a controller settles, on small ones of its own."""
 
     def begins(self, *things, clips=None, given=None):
@@ -310,7 +311,7 @@ class Animators(unittest.TestCase):
         self.assertIsNone(reader.clip("ee" * 16, 7400000))
 
 
-class ReadingItsFiles(unittest.TestCase):
+class ReadingItsFiles(IsolatedTestCase):
     def test_unitys_text(self):
         [one] = unityyaml.objects("%YAML 1.1\n--- !u!114 &-5 stripped\nMonoBehaviour:\n  a: 'it''s'\n  b: \"\\u9AEA\"\n  c: {x: 1, y: {fileID: -7}}\n  d:\n  - e: 1\n    f: two words\n"
                                   "  - 3\n  g: a line that\n    goes on\n")

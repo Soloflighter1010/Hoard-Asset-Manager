@@ -26,6 +26,7 @@ class NotAModel(ValueError):
 
 
 def _rol(x: int, r: int) -> int:
+    """A 64-bit number's bits, moved r places round."""
     return ((x << r) | (x >> (64 - r))) & _M
 
 
@@ -148,6 +149,7 @@ def read(data: bytes) -> Model:
 
 
 def _read(data: bytes) -> Model:
+    """read()'s work, on a file that begins as one."""
     version = struct.unpack_from("<I", data, 23)[0]
     head = struct.Struct("<QQQB" if version >= 7500 else "<IIIB")
     model, nodes, others, links = Model(), {}, {}, []
@@ -282,10 +284,12 @@ def _turn(degrees, order: int = 0) -> list[list[float]]:
 
 
 def _times(a, b):
+    """One 3 by 3 turn after another."""
     return [[sum(a[i][k] * b[k][j] for k in range(3)) for j in range(3)] for i in range(3)]
 
 
 def _numbers(node: Node, name: str, otherwise) -> list[float]:
+    """Three numbers of a node's settings, or otherwise when it doesn't have them."""
     values = node.props.get(name)
     if not values or len(values) < 3 or not all(isinstance(v, (int, float)) and abs(v) < 1e12 for v in values[:3]):
         return list(otherwise)
