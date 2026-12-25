@@ -606,6 +606,7 @@ def chosen(at: int):
 
 
 class HOARD_OT_import_model(Slow, bpy.types.Operator):
+    """Import a model."""
     bl_idname = "hoard.import_model"
     bl_label = "Import"
     bl_description = "Import this model into a collection named after its product"
@@ -619,6 +620,7 @@ class HOARD_OT_import_model(Slow, bpy.types.Operator):
 
 
 class HOARD_OT_import_picture(Slow, bpy.types.Operator):
+    """Add a picture, or a material that shows it."""
     bl_idname = "hoard.import_picture"
     bl_label = "Add"
     bl_description = "Add this picture to the file"
@@ -644,6 +646,7 @@ class HoardName(bpy.types.PropertyGroup):
 
 
 class HOARD_OT_import_blend(Slow, bpy.types.Operator):
+    """Look in a .blend file, then ask what to bring in from it."""
     bl_idname = "hoard.import_blend"
     bl_label = "Import from a .blend file"
     bl_description = "Choose what to bring in from this .blend file"
@@ -696,6 +699,7 @@ def keep_for_asking(lib, product, item, held, path, what, holds, folder) -> None
 
 
 class HOARD_OT_choose(Slow, bpy.types.Operator):
+    """The dialog that asks what to bring in from a .blend file."""
     bl_idname = "hoard.choose"
     bl_label = "Import from a .blend file"
     bl_description = "Choose what to bring in from this .blend file"

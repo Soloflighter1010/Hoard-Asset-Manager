@@ -80,6 +80,13 @@ scripts/build_vpm.py   builds Hoard for Unity's release files: the .zip, a .unit
 Packages/soloflighter.hoard/  Hoard for Unity (a VPM package, editor-only). Editor/Core is plain C# with no
                        Unity references (catalog, seal, .unitypackage GUIDs), tested by tests/test_unity.py
                        with Mono against files Hoard's own Python code writes; Editor/ is the window
+blender/hoard_for_blender/  Hoard for Blender, one add-on for Blender 4.0 and newer. library.py (the catalog, checked),
+                       contents.py (what's in a download, and taking one file out), unity.py (Unity's materials) and
+                       credits.py need no Blender; session.py reads beside Blender in a thread, importing.py brings
+                       things in, and panel.py is the sidebar
+scripts/build_blender.py   builds it into one .zip with the parts of Hoard it shares (rules.py, packagereader.py,
+                       paths.py) as they are, and the listing Blender reads for its updates
+scripts/try_blender.py   tries it in real Blenders (blender.yml; tests/blender/ has what runs there)
 Packages/, ProjectSettings/, Assets/, source.json, Website/   VRChat's template-package layout: the repository
                        is also a Unity 2022.3 project. unity-release.yml ("Build Release") publishes the
                        package; build-listing.yml builds the VCC listing and its page (Website/) with VRChat's

@@ -1,0 +1,386 @@
+"""Hoard for Blender (blender/hoard_for_blender, issue #673): the parts that need no Blender, checked against a library
+sealed by Hoard's own code, and how it's built. scripts/try_blender.py tries all of it in real Blenders
+(.github/workflows/blender.yml)."""
+import ast
+import importlib
+import json
+import os
+import re
+import sys
+import tempfile
+import types
+import unittest
+import zipfile
+from tests.isolation import IsolatedTestCase
+from pathlib import Path
+from unittest import mock
+
+REPO = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(REPO / "scripts"))
+
+import build_blender  # noqa: E402
+from hoard import safety  # noqa: E402
+from tests.blender import sample_library as sample  # noqa: E402
+
+SOURCE = build_blender.SOURCE
+PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 40
+
+
+class Built(IsolatedTestCase):
+    """The add-on as it's released, unpacked, with its Blender-free parts imported."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.tmp = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(cls.tmp.cleanup)
+        top = Path(cls.tmp.name)
+        cls.zip = build_blender.build(top / "out")
+        with zipfile.ZipFile(cls.zip) as zf:
+            zf.extractall(top / "installed")
+        package = types.ModuleType("hoard_blender_test")
+        package.__path__ = [str(top / "installed" / build_blender.NAME)]
+        with mock.patch.dict(sys.modules, {"hoard_blender_test": package}):
+            for name in ("library", "contents", "unity", "credits"):
+                setattr(cls, name, importlib.import_module(f"hoard_blender_test.{name}"))
+        models = top / "models"
+        (models / "textures").mkdir(parents=True)
+        for f in ("avatar.fbx", "hoodie.fbx", "hat.obj", "hat.mtl", "hat.gltf", "hat.bin", "hat.stl", "hat.ply", "hat.usdc", "hat.abc", "hat.glb", "hat.blend",
+                  "body.png", "hair.png", "body_n.png", "cloth.png", "textures/felt.png"):
+            (models / f).write_bytes(PNG if f.endswith("png") else b"mtllib hat.mtl\nf 1 2 3\n" if f.endswith("obj") else f.encode() * 9)
+        cls.models = models
+
+    def setUp(self):
+        self.home = Path(self.enterContext(tempfile.TemporaryDirectory())) if hasattr(self, "enterContext") else Path(self._folder())
+        self._env = mock.patch.dict(os.environ, {"HOARD_DATA_DIR": str(self.home / "data")})
+        self._env.start()
+        self.addCleanup(self._env.stop)
+        self._key = mock.patch.object(safety, "_integrity_key", None)
+        self._key.start()
+        self.addCleanup(self._key.stop)
+        (self.home / "data").mkdir()
+        # (Hoard's own code keeps its folder from when it was imported: sealing needs this one)
+        with mock.patch.object(safety, "data_dir", lambda: self.home / "data"):
+            self.root = sample.make(self.models, self.home)
+
+    def _folder(self) -> str:
+        """A folder of the test's own (Python 3.10, which has no enterContext)."""
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        return tmp.name
+
+    def reseal(self, change):
+        """The catalog with something changed, sealed again by Hoard."""
+        doc = json.loads((self.root / "catalog.json").read_text("utf-8"))
+        doc.pop("integrity")
+        change(doc)
+        with mock.patch.object(safety, "data_dir", lambda: self.home / "data"):
+            (self.root / "catalog.json").write_text(json.dumps(safety.seal(doc)), "utf-8")
+        return self.library.load()
+
+
+class ReadingTheLibrary(Built):
+    def test_it_finds_and_trusts_hoards_library(self):
+        lib = self.library.load()
+        self.assertEqual((lib.problem, lib.seal, lib.root, lib.left_out), (None, "sealed", self.root, 0))
+        self.assertEqual(len(lib.products), 7)
+        self.assertEqual(lib.sets, [("Winter", [f"Booth/Kitsu Studio/\u30ad\u30c4\u30cd\u306e\u30d1\u30fc\u30ab\u30fc", "Gumroad/Maker/Felt Hat"])])
+        rusk = lib.by_key["Booth/Kitsu Studio/Rusk Avatar"]
+        self.assertEqual((rusk.page, rusk.your_note), (sample.PAGE, "For Rusk\nBlue version"))
+        self.assertEqual(lib.picture(rusk).name, "_thumbnail.png")
+        self.assertTrue(lib.path(lib.by_key["Local/_linked/abc"], "mine.glb").samefile(self.home / "my models" / "mine.glb"))
+
+    def test_every_promise_is_checked_as_unity_checks_it(self):
+        """docs/schemas/examples.json: what Hoard writes and the Unity package reads, so the three agree."""
+        examples = json.loads((REPO / "docs/schemas/examples.json").read_text("utf-8"))
+        self.assertGreater(len(examples), 5)
+        for e in examples:
+            with self.subTest(e["name"]):
+                lib = self.reseal(lambda doc, e=e: doc.update(assets=[e["entry"]]))
+                self.assertEqual(len(lib.products), 1 if e["valid"] else 0)
+
+    def test_a_catalog_something_else_changed(self):
+        """Its links aren't believed, nor its folders elsewhere, and nothing is imported from it."""
+        file = self.root / "catalog.json"
+        file.write_text(file.read_text("utf-8").replace("Felt Hat", "Felt Hot", 1), "utf-8")
+        lib = self.library.load()
+        self.assertEqual((lib.seal, lib.trusted), ("changed", False))
+        self.assertEqual({(p.url, p.page) for p in lib.products}, {(None, None)})
+        self.assertNotIn("Local/_linked/abc", lib.by_key)
+
+    def test_another_computers_catalog(self):
+        (self.home / "data" / "integrity.key").write_text("ab" * 32, "ascii")
+        lib = self.library.load()
+        self.assertEqual((lib.seal, lib.trusted), ("foreign", True))
+        self.assertNotIn("Local/_linked/abc", lib.by_key, "a folder on another computer")
+        (self.home / "data" / "integrity.key").unlink()
+        self.assertEqual(self.library.load().seal, "nokey")
+
+    def test_what_isnt_a_catalog(self):
+        for text, said in (("{", "couldn't be read"), ("[]", "isn't Hoard's"), ('{"format": "x"}', "isn't Hoard's"),
+                           ('{"format": "hoard-catalog", "version": 99, "assets": []}', "newer Hoard"), ("[" * 100000, "couldn't be read")):
+            with self.subTest(text[:40]):
+                (self.root / "catalog.json").write_text(text, "utf-8")
+                self.assertIn(said, self.library.load().problem)
+        (self.root / "catalog.json").unlink()
+        self.assertIn("Nothing here yet", self.library.load().problem)
+
+    def test_nothing_outside_the_library(self):
+        lib = self.library.load()
+        p = lib.by_key["Gumroad/Maker/Felt Hat"]
+        for rel in ("../Felt Hat/hat.glb", "/etc/passwd", "textures/../hat.glb", "C:/x", "", "nothing.glb", "textures"):
+            self.assertIsNone(lib.path(p, rel), rel)
+        self.assertIsNotNone(lib.path(p, "hat.glb"))
+
+    @unittest.skipIf(os.name == "nt", "making a link needs a privilege on Windows")
+    def test_never_through_a_link(self):
+        lib = self.library.load()
+        p = lib.by_key["Gumroad/Maker/Felt Hat"]
+        folder = lib.folder(p)
+        (folder / "hat.glb").unlink()
+        (folder / "hat.glb").symlink_to(self.home / "my models" / "mine.glb")
+        self.assertIsNone(lib.path(p, "hat.glb"))
+        folder.rename(folder.with_name("moved"))
+        folder.symlink_to(folder.with_name("moved"), target_is_directory=True)
+        self.assertIsNone(lib.path(p, "hat.blend"))
+        self.assertIsNone(lib.folder(p))
+
+    def test_the_folder_hoard_was_moved_to(self):
+        """Hoard's location.json (issue #385), and a library folder written with ~ or relative to its settings."""
+        elsewhere = self.home / "moved"
+        (self.home / "data").rename(elsewhere)
+        (self.home / "data").mkdir()
+        (self.home / "data" / "location.json").write_text(json.dumps({"data": str(elsewhere)}), "utf-8")
+        self.assertEqual((self.library.load().root, self.library.load().seal), (self.root, "sealed"))
+        (elsewhere / "config.json").write_text(json.dumps({"root": "../library"}), "utf-8")
+        self.assertEqual(self.library.load().root, self.root)
+
+    def test_searching(self):
+        lib = self.library.load()
+        names = lambda **how: [p.name for p in self.library.matching(lib, **how)]   # noqa: E731
+        self.assertEqual(names(words="KITSU avatar"), ["Rusk Avatar"])
+        self.assertEqual(names(store="Itch"), ["Broken Pack", "Painting Guide"])
+        self.assertEqual(names(store="Itch", keep=lambda p: any(map(self.contents.might_hold, p.files))), ["Broken Pack"])
+        self.assertEqual(names(in_set="Not a set"), [])
+
+    def test_updates(self):
+        self.assertEqual(self.library.waiting_updates(), {("gumroad", "Felt Hat"): 1})
+        (self.home / "data" / "asset-updates.json").write_text('{"items": [1]}', "utf-8")
+        self.assertEqual(self.library.waiting_updates(), {})
+
+
+class LookingInside(Built):
+    def look(self, key):
+        """A product, and what's in it."""
+        lib = self.library.load()
+        return lib, lib.by_key[key], self.contents.look(lib, lib.by_key[key], self.home / "kept")
+
+    def test_an_archive_is_read_once(self):
+        _lib, p, first = self.look("Booth/Kitsu Studio/Rusk Avatar")
+        with mock.patch.object(self.contents, "read_archive", side_effect=AssertionError("read again")):
+            _lib, p, again = self.look("Booth/Kitsu Studio/Rusk Avatar")
+        self.assertEqual([i.path for i in first.items], [i.path for i in again.items])
+        self.assertEqual(list(first.looks.values()), list(again.looks.values()))
+        os.utime(self.root / p.folder / "Rusk_v1.unitypackage", (1, 1))
+        with mock.patch.object(self.contents, "read_archive", side_effect=ValueError("read again")):
+            self.assertEqual(len(self.look("Booth/Kitsu Studio/Rusk Avatar")[2].unread), 1, "changed since: read again")
+
+    def test_a_models_textures(self):
+        lib, p, held = self.look("Booth/Kitsu Studio/Rusk Avatar")
+        model = held.of("MODEL")[0]
+        looks = self.contents.looks_for(held, model, ["Body", "\u9aea Hair", "Nothing"])
+        self.assertEqual({k: v["name"] for k, v in looks.items()}, {"Body": "M_Rusk_Body", "\u9aea Hair": "\u9aea Hair"})
+        pictures = self.contents.pictures_for(held, model, looks.values())
+        self.assertEqual(sorted(i.name for i in pictures.values()), ["body.png", "body_n.png", "hair.png"])
+        out = self.contents.take_out(lib, p, [model, *pictures.values()], self.home / "out")
+        self.assertEqual(out[model].read_bytes(), (self.models / "avatar.fbx").read_bytes())
+        self.assertTrue(str(out[model]).endswith(os.path.join("Assets", "Kitsu", "Rusk", "FBX", "Rusk.fbx")))
+        self.assertEqual(len(out), 4)
+
+    def test_the_picture_nearest_the_model(self):
+        _lib, _p, held = self.look("Booth/Kitsu Studio/\u30ad\u30c4\u30cd\u306e\u30d1\u30fc\u30ab\u30fc")
+        model = next(i for i in held.items if i.name == "hoodie.fbx")
+        self.assertEqual(self.contents.by_name(held, model, "C:\\work\\CLOTH.png").path, "Hoodie/Textures/cloth.png")
+        self.assertIsNone(self.contents.by_name(held, model, "gone.png"))
+        self.assertIsNone(self.contents.by_name(held, model, ""))
+
+    def test_what_a_model_names_comes_out_beside_it(self):
+        lib, p, held = self.look("Gumroad/Maker/Felt Hat")
+        model = next(i for i in held.items if i.path == "Hat/hat.obj")
+        folder = self.home / "out"
+        out = self.contents.take_out(lib, p, [model], folder)
+        self.assertEqual(self.contents.take_named(lib, p, model, out[model], folder), 1)
+        self.assertEqual(out[model].with_name("hat.mtl").read_bytes(), (self.models / "hat.mtl").read_bytes())
+
+    def test_a_name_that_leads_outside(self):
+        """In a .gltf, an .obj, a .zip and a package: never written outside the folder it's taken out to."""
+        evil = {"in/x.gltf": json.dumps({"buffers": [{"uri": "../../../up.bin"}, {"uri": "%2e%2e/%2e%2e/%2e%2e/%2e%2e/up2.bin"},
+                                                     {"uri": "/abs.bin"}, {"uri": "C:\\abs.bin"}], "images": []}).encode(),
+                "../../../up.bin": b"x", "up.bin": b"x", "in/ok.obj": b"mtllib ../../../../up.bin\n", "../climbs.fbx": b"x", "/abs.bin": b"x"}
+        p = self.library.load().by_key["Gumroad/Maker/Felt Hat"]
+        (self.root / p.folder / "Hat.zip").write_bytes(sample.zipped(evil))
+        lib, p, held = self.look("Gumroad/Maker/Felt Hat")
+        folder = self.home / "a" / "b" / "c" / "out"
+        before = {f for f in self.home.rglob("*")}
+        for item in held.of("MODEL"):
+            if item.inside:
+                try:
+                    out = self.contents.take_out(lib, p, [item], folder / item.name)
+                    self.contents.take_named(lib, p, item, out[item], folder / item.name)
+                except self.contents.CantOpen as e:
+                    self.assertIn("outside", str(e))
+        new = [f for f in self.home.rglob("*") if f not in before and f.is_file()]
+        self.assertTrue(new)
+        for f in new:
+            self.assertTrue(f.is_relative_to(folder) or f.is_relative_to(self.home / "kept"), f)
+
+    def test_it_can_be_stopped(self):
+        calls = []
+
+        def stop():
+            """Stop at the third look."""
+            calls.append(1)
+            if len(calls) == 3:
+                raise self.contents.Stopped
+        lib = self.library.load()
+        with self.assertRaises(self.contents.Stopped):
+            self.contents.look(lib, lib.by_key["Booth/Kitsu Studio/Rusk Avatar"], None, stop=stop)
+
+    def test_a_download_that_changed_since(self):
+        lib, p, held = self.look("Gumroad/Maker/Felt Hat")
+        (self.root / p.folder / "Hat.zip").write_bytes(sample.zipped({"other.fbx": b"x"}))
+        item = next(i for i in held.items if i.path == "Hat/hat.glb")
+        with self.assertRaisesRegex(self.contents.CantOpen, "changed since"):
+            self.contents.take_out(lib, p, [item], self.home / "out")
+
+    def test_no_room(self):
+        lib, p, held = self.look("Gumroad/Maker/Felt Hat")
+        item = next(i for i in held.items if i.path == "Hat/hat.glb")
+        with mock.patch.object(self.contents.shutil, "disk_usage", lambda f: mock.Mock(free=1000)), \
+                self.assertRaisesRegex(self.contents.CantOpen, "room"):
+            self.contents.take_out(lib, p, [item], self.home / "out")
+
+
+class UnitysMaterials(Built):
+    def test_names_as_unity_writes_them(self):
+        for written, name in (("Body", "Body"), ('"\\u9AEA"', "\u9aea"), ("'it''s: \"x\"'", "it's: \"x\""), ('"a\\"b\\x41"', 'a"bA'), ("", "")):
+            self.assertEqual(self.unity.unquoted(written), name)
+
+    def test_what_isnt_a_material(self):
+        for data in (b"", b"%YAML 1.1\nPrefab:\n", b"Material:\n", b"\x00" * 100):
+            self.assertIsNone(self.unity.material(data))
+        self.assertEqual(self.unity.model_materials(b"TextureImporter:\n"), {})
+
+    def test_windows_line_endings(self):
+        data = sample.material("Skin", {"_BaseMap": "a" * 32}, "{r: 0.5, g: 2, b: -1, a: 1}", {"_Surface": 1}).replace(b"\n", b"\r\n")
+        m = self.unity.material(data)
+        self.assertEqual((m["name"], m["main"]["guid"], m["colour"], m["see_through"]), ("Skin", "a" * 32, [0.5, 1.0, 0.0, 1.0], True))
+
+
+class CreditsList(Built):
+    USED = [{"store": "Booth", "name": "Rusk [v2]", "creator": "Kitsu", "page": "https://booth.pm/en/items/1"},
+            {"store": "Gumroad", "name": "Hat", "creator": "kitsu", "page": sample.PRIVATE},
+            {"store": "Local", "name": "Mine", "creator": "", "page": ""},
+            {"store": "Booth", "name": "rusk [V2]", "creator": "Kitsu", "page": ""}]
+
+    def test_each_style(self):
+        self.assertEqual(self.credits.write(self.USED), "Assets used\n- Hat by kitsu (Gumroad)\n"
+                         "- Rusk [v2] by Kitsu (Booth) https://booth.pm/en/items/1\n- Mine by Unknown creator\n")
+        self.assertIn("- [Rusk \\[v2\\]](https://booth.pm/en/items/1) by Kitsu (Booth)", self.credits.write(self.USED, "MARKDOWN"))
+        self.assertEqual(self.credits.write(self.USED, "CREATOR"), "Assets used\nkitsu: Hat, Rusk [v2]\nUnknown creator: Mine\n")
+        self.assertEqual(self.credits.write([]), "Assets used\nNone yet.\n")
+
+    def test_never_a_page_of_the_buyers_own(self):
+        for style in self.credits.STYLES:
+            self.assertNotIn("app.gumroad.com", self.credits.write(self.USED, style))
+
+
+class TheAddOn(Built):
+    def test_the_same_files_build_the_same_zip(self):
+        again = build_blender.build(Path(self.tmp.name) / "again")
+        self.assertEqual(again.read_bytes(), self.zip.read_bytes())
+        with zipfile.ZipFile(self.zip) as zf:
+            names = zf.namelist()
+        self.assertEqual({n.split("/")[0] for n in names}, {"hoard_for_blender"}, "one folder: what Blender 4.0 installs")
+        for needed in ("__init__.py", "blender_manifest.toml", "LICENSE", "logo.png", "words.json", "shared/rules.py"):
+            self.assertIn(f"hoard_for_blender/{needed}", names)
+
+    def test_its_listing(self):
+        out = Path(self.tmp.name) / "listing"
+        got = json.loads(build_blender.listing(self.zip, out).read_text("utf-8"))["data"][0]
+        self.assertEqual((got["id"], got["version"], got["blender_version_min"]), ("hoard_for_blender", build_blender.version(), "4.2.0"))
+        self.assertEqual((got["tags"], sorted(got["permissions"])), (["Import-Export"], ["clipboard", "files"]))
+        self.assertEqual((out / got["archive_url"]).stat().st_size, got["archive_size"])
+        self.assertRegex(got["archive_hash"], r"^sha256:[0-9a-f]{64}$")
+
+    def test_the_changelog_has_this_version(self):
+        self.assertIn("## Installing", build_blender.notes(build_blender.version()))
+        with self.assertRaises(SystemExit):
+            build_blender.main(["--tag", "blender-v9.9.9"])
+
+    def test_what_it_shares_with_hoard_stands_alone(self):
+        """The files copied in from hoard/ import nothing else of Hoard's as they load, and nothing that isn't Python's."""
+        allowed = {f.removesuffix(".py") for f in build_blender.SHARED}
+        for name in build_blender.SHARED:
+            tree = ast.parse((REPO / "hoard" / name).read_text("utf-8"), feature_version=(3, 10))
+            for node in tree.body:
+                if isinstance(node, ast.ImportFrom) and node.level:
+                    self.assertIn(node.module, allowed, name)
+                elif isinstance(node, (ast.Import, ast.ImportFrom)):
+                    for module in [a.name for a in node.names] if isinstance(node, ast.Import) else [node.module]:
+                        self.assertIn(module.split(".")[0], sys.stdlib_module_names, name)
+
+    def test_it_never_runs_whats_in_a_file(self):
+        """Blender's Auto Run is never turned on, no script is run, and nothing is asked of the internet."""
+        for f in SOURCE.glob("*.py"):
+            text = f.read_text("utf-8")
+            for never in ("use_scripts_auto_execute", "use_scripts=", "exec(", "eval(", "subprocess", "urllib.request", "import requests", "import socket"):
+                self.assertNotIn(never, text, f.name)
+
+    def test_blender_can_read_its_properties(self):
+        """Annotations that wait to be read (from __future__ import annotations) stop Blender 4 registering them."""
+        for f in SOURCE.glob("*.py"):
+            text = f.read_text("utf-8")
+            if "from bpy.props import" in text:
+                self.assertNotIn("\nfrom __future__ import annotations", text, f.name)
+
+    def test_every_part_says_what_its_for(self):
+        from tests.test_comments import undocumented
+        for f in [*SOURCE.glob("*.py"), *(REPO / "tests" / "blender").glob("sample_library.py")]:
+            self.assertEqual(undocumented(f), [], f.name)
+
+    @staticmethod
+    def words() -> set:
+        """Everything the add-on says: say()'s, what's drawn, and why something couldn't be done."""
+        out, drawn = set(), {"text", "name", "description"}
+        for f in ("library", "contents", "importing", "panel", "credits"):
+            tree = ast.parse((SOURCE / f"{f}.py").read_text("utf-8"))
+            for n in ast.walk(tree):
+                if isinstance(n, ast.Call):
+                    fn = getattr(n.func, "id", getattr(n.func, "attr", ""))
+                    if fn in ("say", "CantOpen", "Failed") and n.args and isinstance(n.args[0], ast.Constant):
+                        out.add(n.args[0].value)
+                    if not any(k.arg == "translate" for k in n.keywords) and fn not in ("append", "Thread"):
+                        out |= {k.value.value for k in n.keywords if k.arg in drawn and isinstance(k.value, ast.Constant)}
+                    if fn == "EnumProperty":
+                        for t in (x for k in n.keywords if k.arg == "items" for x in ast.walk(k.value) if isinstance(x, ast.Tuple)):
+                            out |= {c.value for c in t.elts[1:] if isinstance(c, ast.Constant)}
+                elif isinstance(n, ast.Assign) and isinstance(n.value, ast.Constant):
+                    if {getattr(t, "id", getattr(t, "attr", "")) for t in n.targets} & {"bl_label", "bl_description", "problem"}:
+                        out.add(n.value.value)
+                elif isinstance(n, (ast.Return, ast.List)) and f == "contents":
+                    out |= {c.value for c in ast.walk(n) if isinstance(c, ast.Constant) and isinstance(c.value, str) and re.match(r"It('s| couldn't) ", c.value)}
+        return {w for w in out if isinstance(w, str) and re.search("[A-Za-z]{2}", w)} - {"Hoard"}
+
+    def test_everything_it_says_is_in_japanese_and_korean(self):
+        held, said = json.loads((SOURCE / "words.json").read_text("utf-8")), self.words()
+        self.assertGreater(len(said), 80)
+        for lang in ("ja", "ko"):
+            self.assertEqual(sorted(said - set(held[lang])), [], f"not in {lang}")
+            self.assertEqual(sorted(set(held[lang]) - said), [], f"in {lang}, and not said any more")
+            for english, there in held[lang].items():
+                self.assertEqual(english.count("{}"), there.count("{}"), english)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -27,6 +27,7 @@ New here? Start with [Installing Hoard](Installing-Hoard), then [Getting started
 | Organise things my way | [Tags](Tags) |
 | Make and manage my Unity projects | [Projects](Projects) |
 | Import my assets in Unity | [Hoard for Unity](Hoard-for-Unity) |
+| Import my assets in Blender | [Hoard for Blender](Hoard-for-Blender) |
 | Script Hoard, or run it on a NAS | [Command line](Command-Line) |
 | Use Hoard from my phone or another computer | [Using Hoard on other devices](Using-Hoard-on-Other-Devices) |
 | Change a setting | [Settings](Settings) |
@@ -45,6 +46,8 @@ New here? Start with [Installing Hoard](Installing-Hoard), then [Getting started
   `<Store>/<Creator>/<Product>` folders, kept up to date when creators update their files.
 - **Hoard for Unity:** a Creator Companion package that shows your downloads inside the Unity editor, tells
   you which are already in your project, and imports them without downloading again.
+- **Hoard for Blender:** an add-on that shows your downloads inside Blender, and imports models with the textures
+  their Unity materials use, straight from the archives they came in.
 - **Private by design:** Hoard runs on your own computer, never sees your store passwords, sends nothing to
   anyone but the stores you use, and works offline for everything except refreshing, signing in and
   downloading.

@@ -7,7 +7,7 @@ the newest release of the app.
 
 Or run it from GitHub, with nothing to install or sign in to: Actions > Tidy releases > Run workflow.
 
-What it changes, release by release: the title (Hoard 3.1.0, Hoard 3.1.0 beta 2, Hoard for Unity 0.6.0), and whether
+What it changes, release by release: the title (Hoard 3.1.0, Hoard 3.1.0 beta 2, Hoard for Unity 0.6.0, Hoard for Blender 0.1.0), and whether
 it's a pre-release (only betas are). Then it makes the newest app release Latest, so the website's download buttons
 offer the app. Never the files, the notes or the tags: published releases here are immutable, and their files and
 tags can't change anyway. Drafts, and tags that aren't Hoard's, are left alone and listed.

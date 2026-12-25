@@ -72,6 +72,7 @@ class HoardAsk(bpy.types.PropertyGroup):
 
 
 class HoardPreferences(bpy.types.AddonPreferences):
+    """Where your library is, when it isn't where Hoard says."""
     bl_idname = __package__
     folder: StringProperty(name="Hoard's downloads folder", subtype="DIR_PATH", update=lambda self, context: session.load(),
                            description="Leave it empty to use the folder chosen in Hoard's Settings")
@@ -211,6 +212,7 @@ class _Tab:
 
 
 class HOARD_PT_library(_Tab, bpy.types.Panel):
+    """Your library: search it, and choose a product."""
     bl_label = "Hoard"
 
     def draw_header(self, context):
@@ -256,6 +258,7 @@ class HOARD_PT_library(_Tab, bpy.types.Panel):
 
 
 class HOARD_PT_product(_Tab, bpy.types.Panel):
+    """The product chosen, and what's in it."""
     bl_label = "Chosen Product"
     bl_parent_id = "HOARD_PT_library"
 
@@ -337,6 +340,7 @@ class HOARD_PT_product(_Tab, bpy.types.Panel):
 
 
 class HOARD_PT_used(_Tab, bpy.types.Panel):
+    """What this file uses, and its credits list."""
     bl_label = "In This File"
     bl_parent_id = "HOARD_PT_library"
     bl_options = {"DEFAULT_CLOSED"}
@@ -370,6 +374,7 @@ class HOARD_PT_used(_Tab, bpy.types.Panel):
 # ----------------------------------------------------------------------------- the buttons
 
 class HOARD_OT_reload(bpy.types.Operator):
+    """Read the library again."""
     bl_idname = "hoard.reload"
     bl_label = "Reload"
     bl_description = "Read your Hoard library again"
@@ -382,6 +387,7 @@ class HOARD_OT_reload(bpy.types.Operator):
 
 
 class HOARD_OT_choose_folder(bpy.types.Operator):
+    """Say where the library is."""
     bl_idname = "hoard.choose_folder"
     bl_label = "Choose Folder..."
     bl_description = "Choose your Hoard downloads folder: the one with catalog.json in it"
@@ -401,6 +407,7 @@ class HOARD_OT_choose_folder(bpy.types.Operator):
 
 
 class HOARD_OT_open_page(bpy.types.Operator):
+    """The product's page on its store."""
     bl_idname = "hoard.open_page"
     bl_label = "Store Page"
     bl_description = "Open this product's page on its store, in your browser"
@@ -415,6 +422,7 @@ class HOARD_OT_open_page(bpy.types.Operator):
 
 
 class HOARD_OT_open_folder(bpy.types.Operator):
+    """The product's folder."""
     bl_idname = "hoard.open_folder"
     bl_label = "Folder"
     bl_description = "Show this product's folder in your library"
@@ -431,6 +439,7 @@ class HOARD_OT_open_folder(bpy.types.Operator):
 
 
 class HOARD_OT_select_product(bpy.types.Operator):
+    """Select what came from a product."""
     bl_idname = "hoard.select_product"
     bl_label = "Select"
     bl_description = "Select everything from this product"
@@ -453,6 +462,7 @@ class HOARD_OT_select_product(bpy.types.Operator):
 
 
 class HOARD_OT_copy_credits(bpy.types.Operator):
+    """Copy the credits list."""
     bl_idname = "hoard.copy_credits"
     bl_label = "Copy Credits"
     bl_description = "Copy a list of the products this file uses and who made them, to paste where you share it"

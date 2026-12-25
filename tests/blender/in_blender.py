@@ -101,7 +101,7 @@ def the_library():
 def choosing_a_product():
     ask = choose("Felt Hat")
     same(ask.kind, "MODEL")
-    same(len(ask.files), 6)
+    same(len(ask.files), 10 if bpy.app.version < (5, 0, 0) else 9)
     ask.kind = "IMAGE"
     same(len(ask.files), 3)
     choose("Locked Box")
@@ -177,11 +177,11 @@ def a_package_in_a_zip():
 
 
 def every_kind_of_model():
-    for ending in ("glb", "gltf", "obj", "stl", "ply"):
+    for ending in ("glb", "gltf", "obj", "stl", "ply", "usdc", "abc", "vrm", *(["dae"] if bpy.app.version < (5, 0, 0) else [])):
         made = [o for o in bring("Felt Hat", "MODEL", f"Hat/hat.{ending}") if o.type == "MESH"]
         same(len(made), 1, ending)
         same([c.name for c in made[0].users_collection], ["Felt Hat"], ending)
-        if ending in ("glb", "gltf", "obj"):
+        if ending in ("glb", "gltf", "obj", "vrm"):
             same(look_of(picture_on(made[0].data.materials[0])[0]), [0.2, 0.6, 0.3], ending)
         assert importing.marked(made[0])["file"] == f"Hat.zip > Hat/hat.{ending}"
     same(len([o for o in bring("My hat", "MODEL", "mine.glb") if o.type == "MESH"]), 1)

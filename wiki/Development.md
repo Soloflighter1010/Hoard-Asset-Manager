@@ -13,8 +13,9 @@ propose a change is in
 | `hoard/web/` | One Library/Downloads shell, shared product components and view modules, served as one inline script; fonts and the compiled Svelte bundle (`ui.generated.js`) |
 | `ui/` | Svelte sources for the pages' parts: Look inside, the pop-ups (`Dialog.svelte`), Projects' folder tiles, what's dragged under the pointer and Settings' frame (its cards, Find a setting and Features). A part of the pages that's redone is redone here, so the pages move over to Svelte a part at a time. `scripts/build_ui.mjs` compiles the checked-in bundle |
 | `Packages/soloflighter.hoard/` | Hoard for Unity. `Editor/Core` is plain C# with no Unity references, so it can be tested without Unity |
+| `blender/hoard_for_blender/` | Hoard for Blender. `library.py`, `contents.py`, `unity.py` and `credits.py` need no Blender, so they're tested without one. It carries `hoard/rules.py`, `packagereader.py` and `paths.py` as they are, so those take nothing from the rest of Hoard. `python3 scripts/try_blender.py` tries it in real Blenders |
 | `tests/` | Every test (see below) |
-| `scripts/` | `build_release.py` (the source zip) and `build_vpm.py` (the Unity package) |
+| `scripts/` | `build_release.py` (the source zip), `build_vpm.py` (the Unity package) and `build_blender.py` (the Blender add-on) |
 | `shell/` | The apps, from 5.2.0 beta 6: Hoard's window (a Tauri app, `src/main.rs`), how it's built and updated (`README.md`), Windows' installer pictures, and `flatpak/` (the Flatpak, from the .deb). `scripts/build_nuitka.py` compiles the server it runs |
 | `packaging/` | Icons, the Flatpak's desktop file and metainfo, and the server's entry point for Nuitka (`hoard_shell.py`). How Hoard 5.1 was built (PyInstaller, Inno Setup, the old Flatpak manifest) is in the tag `v5.2.0-beta.5` |
 | `docs/` | How Hoard works, architecture, command line, data formats, and responses to security reviews |

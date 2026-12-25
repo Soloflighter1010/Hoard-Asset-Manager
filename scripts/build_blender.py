@@ -1,15 +1,21 @@
-"""Build Hoard for Blender: python3 scripts/build_blender.py [--tag blender-vX.Y.Z] [--out DIR]
+"""Build Hoard for Blender: python3 scripts/build_blender.py [--tag blender-vX.Y.Z] [--out DIR] [--listing ZIP]
 
 Writes dist/blender/hoard-for-blender-<version>.zip and RELEASE_NOTES.md. One zip for every Blender from 4.0: the
 add-on (blender/hoard_for_blender) in a folder of its name, which 4.0 and 4.1 install as an add-on and 4.2 and newer
 as an extension, with the parts of Hoard it shares (SHARED), as they are, in its shared folder. The same files always
 build the same zip.
+
+--listing ZIP builds nothing: it writes, in DIR, what the website serves at blender/ (build-listing.yml): a copy of a
+released zip, and index.json, the listing Blender 4.2 and newer reads to offer its updates.
 """
 from __future__ import annotations
 
 import argparse
 import ast
+import hashlib
+import json
 import re
+import shutil
 import sys
 import zipfile
 from pathlib import Path
@@ -74,12 +80,41 @@ def build(out: Path) -> Path:
     return zipped
 
 
+def listed(zipped: Path) -> dict:
+    """What a listing says about a released zip: its own manifest, and the zip's size and SHA-256."""
+    with zipfile.ZipFile(zipped) as zf:
+        text = zf.read(f"{NAME}/blender_manifest.toml").decode("utf-8")
+    out, into = {}, None
+    for line in text.splitlines():   # (Python 3.10 has no TOML reader; the manifest is plain lines, which a test checks)
+        line = line.strip()
+        if line.startswith("["):
+            into = out.setdefault(line.strip("[]"), {})
+        elif line and not line.startswith("#"):
+            key, _, value = line.partition(" = ")
+            (out if into is None else into)[key] = json.loads(value)
+    data = zipped.read_bytes()
+    return {**out, "archive_url": f"./{zipped.name}", "archive_size": len(data), "archive_hash": "sha256:" + hashlib.sha256(data).hexdigest()}
+
+
+def listing(zipped: Path, out: Path) -> Path:
+    """The released zip and its listing, in out."""
+    out.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(zipped, out / zipped.name)
+    index = out / "index.json"
+    index.write_text(json.dumps({"version": "v1", "blocklist": [], "data": [listed(zipped)]}, indent=2) + "\n", "utf-8")
+    return index
+
+
 def main(argv: list[str] | None = None) -> int:
     """Build it, checking the tag being released when there is one."""
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--tag")
     ap.add_argument("--out", type=Path, default=REPO / "dist" / "blender")
+    ap.add_argument("--listing", type=Path, metavar="ZIP")
     args = ap.parse_args(argv)
+    if args.listing:
+        print(f"Wrote {listing(args.listing, args.out)}")
+        return 0
     ver = version()
     if args.tag and args.tag != f"blender-v{ver}":
         sys.exit(f"{args.tag} isn't this version's tag: blender-v{ver}.")

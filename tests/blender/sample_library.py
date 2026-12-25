@@ -98,7 +98,10 @@ def make(models: Path, home: Path) -> Path:
     data, root = home / "data", home / "library"
     data.mkdir(parents=True, exist_ok=True)
     read = lambda name: (models / name).read_bytes()   # noqa: E731
-    hat = {f"Hat/{n}": read(n) for n in ("hat.obj", "hat.mtl", "hat.gltf", "hat.bin", "hat.stl", "hat.ply", "hat.glb", "hat.blend")}
+    hat = {f"Hat/{n}": read(n) for n in ("hat.obj", "hat.mtl", "hat.gltf", "hat.bin", "hat.stl", "hat.ply", "hat.usdc", "hat.abc", "hat.glb", "hat.blend")}
+    if (models / "hat.dae").is_file():   # (Blender 4's own)
+        hat["Hat/hat.dae"] = read("hat.dae")
+    hat["Hat/hat.vrm"] = hat["Hat/hat.glb"]   # (an avatar's .vrm is a .glb with more in it)
     hat["Hat/felt.png"] = hat["Hat/textures/felt.png"] = read("textures/felt.png")
     products = [
         ("Booth", "Rusk Avatar", "Kitsu Studio", {"Rusk_v1.unitypackage": avatar(models), "_thumbnail.png": read("body.png")},

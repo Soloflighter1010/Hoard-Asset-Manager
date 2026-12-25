@@ -1,7 +1,7 @@
 """Run in Blender (tests/test_blender.py): makes the models the test's library is filled with, in the folder after --.
 
 An avatar as an .fbx with two materials and no pictures of its own (as an FBX in a Unity package comes), the same with a
-picture it names, and an .obj, .gltf, .glb, .stl, .ply and .blend of a small hat."""
+picture it names, and an .obj, .gltf, .glb, .stl, .ply, .usdc, .abc and .blend of a small hat."""
 import sys
 from pathlib import Path
 
@@ -76,6 +76,10 @@ bpy.ops.wm.obj_export(filepath=str(out / "hat.obj"), path_mode="RELATIVE")
 bpy.ops.export_scene.gltf(filepath=str(out / "hat.gltf"), export_format="GLTF_SEPARATE")
 bpy.ops.export_scene.gltf(filepath=str(out / "hat.glb"), export_format="GLB")
 bpy.ops.wm.ply_export(filepath=str(out / "hat.ply"))
+bpy.ops.wm.usd_export(filepath=str(out / "hat.usdc"), selected_objects_only=True)
+bpy.ops.wm.alembic_export(filepath=str(out / "hat.abc"), selected=True, as_background_job=False)
+if bpy.app.version < (5, 0, 0):   # (Blender 5 no longer has Collada)
+    bpy.ops.wm.collada_export(filepath=str(out / "hat.dae"), selected=True)
 if hasattr(bpy.ops.wm, "stl_export") and bpy.app.version >= (4, 1, 0):
     bpy.ops.wm.stl_export(filepath=str(out / "hat.stl"))
 else:
