@@ -236,6 +236,12 @@ class AsItBegins(unittest.TestCase):
                        "Cloth.mat": sample.material("Cloth", None, {"_EnableUDIMDiscardOptions": 1}, {"thry_rename_suffix": "My Cloth", "_UDIMDiscardRow0_1Animated": 2})})
         self.assertEqual(list(opened("Kitsu.prefab", files)[1].cut.values()), [[(0, 0, {(3, 2)})]])
 
+    def test_a_damaged_toggle_changes_nothing(self):
+        path, data = Files().files[GUID["Jacket.prefab"]]
+        files = Files()
+        files.files[GUID["Jacket.prefab"]] = (path, data.replace(b"{class: Toggle, ns: VF.Model, asm: VRCFury}", b"lost"))
+        self.assertIn("Jacket", self.shown("Kitsu.prefab", files))
+
     def test_a_damaged_animator_changes_nothing(self):
         for data in (b"", b"%YAML 1.1\n--- !u!91 &9100000\nAnimatorController:\n  m_AnimatorLayers:\n  - m_StateMachine: {fileID: 9}\n", b"\0" * 50):
             self.assertIn("Scarf", self.shown("Kitsu.prefab", Files({"FX.controller": data})))

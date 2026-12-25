@@ -42,7 +42,7 @@ class _Component:
     def __init__(self, node: Node, fields: dict):
         self.node, self.fields = node, fields
         held = fields.get("references")
-        self.refs = {text(r.get("rid")): (text((r.get("type") or {}).get("class")), r["data"])
+        self.refs = {text(r.get("rid")): (text(r["type"].get("class") if isinstance(r.get("type"), dict) else None), r["data"])
                      for r in dicts(held.get("RefIds") if isinstance(held, dict) else None) if isinstance(r.get("data"), dict)}
 
     def features(self, *kinds: str) -> list[tuple[str, dict]]:
