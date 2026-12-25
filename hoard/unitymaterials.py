@@ -1,0 +1,185 @@
+"""What a Unity material looks like, whichever shader it's for: its pictures, colours and settings in one set of words.
+
+The usual shaders (Unity's Standard and URP's Lit, lilToon, Poiyomi) name the same things differently, and switch parts of
+themselves on and off. read() is what a .mat says; look() is what that comes to: the main picture and its colour, whether
+its see-through parts matter, its normal map, how metallic and smooth it is, and what glows. Hoard for Blender makes
+Blender's material from it, and Look inside finds a material's pictures with it. Plain Python; nothing is run.
+"""
+from __future__ import annotations
+
+from . import unityyaml
+from .unityyaml import num, whole
+
+MAX_READ = 4 << 20               # a material larger than this isn't one
+MAIN = ("_MainTex", "_BaseMap", "_BaseColorMap", "_MainTexture", "_Albedo", "_BaseTex", "_Texture", "_DiffuseMap")   # best first
+NORMAL = ("_BumpMap", "_NormalMap", "_NormalTex")
+# lilToon's plain shaders that draw everything (with an outline, or without): its others cut out or fade by the alpha
+_LIL_SOLID = {"df12117ecd77c31469c224178886498e", "efa77a80ca0344749b4f19fdd5891cbe"}
+
+
+class Material:
+    """What a .mat says: name, shader (its GUID), parent (the GUID of the material it's a variant of, or ""), pictures ({a
+    property: {"guid", "scale", "offset"}}), floats, colours ({a property: [r, g, b, a]}), queue, words (keywords that are on)."""
+    __slots__ = ("name", "shader", "parent", "pictures", "floats", "colours", "queue", "words")
+
+    def __init__(self):
+        self.name, self.shader, self.parent, self.pictures, self.floats, self.colours = "", "", "", {}, {}, {}
+        self.queue, self.words = -1, set()
+
+
+def _pairs(value):
+    """[(name, value)] of a list of one-field dicts, as Unity saves them, or of first and second, as it used to."""
+    for item in value if isinstance(value, list) else []:
+        if not isinstance(item, dict):
+            continue
+        if "first" in item and "second" in item:
+            first = item["first"]
+            yield str(first.get("name", "") if isinstance(first, dict) else first), item["second"]
+        else:
+            yield from item.items()
+
+
+def read(data: bytes) -> Material | None:
+    """A .mat, or None for anything else."""
+    if len(data) > MAX_READ or b"Material:" not in data:
+        return None
+    try:
+        thing = next((t for t in unityyaml.objects(data.decode("utf-8", "replace")) if t.kind == 21), None)
+        fields = thing.fields if thing else None
+    except unityyaml.Unreadable:
+        return None
+    if not fields:
+        return None
+    out = Material()
+    out.name = str(fields.get("m_Name", ""))
+    guid = lambda v: str(v.get("guid") or "") if isinstance(v, dict) else ""   # noqa: E731
+    out.shader, out.parent = guid(fields.get("m_Shader")), guid(fields.get("m_Parent"))
+    out.queue = whole(fields.get("m_CustomRenderQueue"), -1)
+    words = fields.get("m_ValidKeywords")
+    out.words = {str(w) for w in words} if isinstance(words, list) else set(str(fields.get("m_ShaderKeywords") or "").split())
+    saved = fields.get("m_SavedProperties")
+    saved = saved if isinstance(saved, dict) else {}
+    two = lambda v, o: [num(v.get("x"), o), num(v.get("y"), o)] if isinstance(v, dict) else [o, o]   # noqa: E731
+    for name, held in _pairs(saved.get("m_TexEnvs")):
+        found = guid(held.get("m_Texture")) if isinstance(held, dict) else ""
+        if found:
+            out.pictures.setdefault(name, {"guid": found, "scale": two(held.get("m_Scale"), 1.0), "offset": two(held.get("m_Offset"), 0.0)})
+    for kind in ("m_Floats", "m_Ints"):
+        for name, value in _pairs(saved.get(kind)):
+            out.floats.setdefault(name, num(value))
+    for name, value in _pairs(saved.get("m_Colors")):
+        if isinstance(value, dict):
+            out.colours.setdefault(name, [num(value.get(k), 1.0 if k == "a" else 0.0) for k in "rgba"])
+    return out
+
+
+def whole_of(material: Material, parent_of) -> Material:
+    """A material with what it takes from the one it's a variant of, and that from its own. parent_of(a GUID) reads one, or None."""
+    chain, seen = [material], {id(material)}
+    while chain[-1].parent and len(chain) < 12:
+        above = parent_of(chain[-1].parent)
+        if above is None or id(above) in seen:
+            break
+        seen.add(id(above))
+        chain.append(above)
+    if len(chain) == 1:
+        return material
+    out = Material()
+    out.name = material.name
+    for m in reversed(chain):
+        out.shader = m.shader or out.shader
+        out.queue = m.queue if m.queue != -1 else out.queue
+        out.words |= m.words
+        for k in ("pictures", "floats", "colours"):
+            getattr(out, k).update(getattr(m, k))
+    return out
+
+
+def shader_of(m: Material) -> str:
+    """Whose shader a material is for, by the settings only it has: "liltoon", "poiyomi", "urp" or "standard"."""
+    if "_lilToonVersion" in m.floats or "_TransparentMode" in m.floats and "_UseShadow" in m.floats:
+        return "liltoon"
+    if any(k in m.floats for k in ("_ShaderOptimizerEnabled", "shader_is_using_thry_editor", "_LightingMode", "_ForgotToLockMaterial")) or \
+            "_LightingRampType" in m.floats:
+        return "poiyomi"
+    return "urp" if "_Surface" in m.floats or "_BaseMap" in m.pictures or "_WorkflowMode" in m.floats else "standard"
+
+
+def look(m: Material) -> dict:
+    """What it comes to: {"name", "main", "normal", "emission", "metal" (pictures: {"guid", "scale", "offset"} or None), "colour"
+    ([r, g, b, a]), "hsv" ([hue moved by, saturation, brightness] or None), "alpha" ("SOLID", "CUT" or "BLEND"), "cutoff", "bump" (the
+    normal map's strength), "metallic", "smooth" (0 to 1, times what's in the metal picture), "metal_in" and "smooth_in" (which of the
+    metal picture's channels, "R", "G", "B" or "A", each is; "-G" for one that says how rough instead), "glow" ([r, g, b]), "strength"
+    (of the glow), "glow_mask" (a picture of where it glows), "two_sided", "toon"}."""
+    f, kind = m.floats, shader_of(m)
+    first = lambda names, held, otherwise=None: next((held[n] for n in names if n in held), otherwise)   # noqa: E731
+    on = lambda name, otherwise=1.0: f.get(name, otherwise) > 0.5   # noqa: E731
+    out = {"name": m.name, "main": first(MAIN, m.pictures), "colour": list(first(("_Color", "_BaseColor", "_MainColor"), m.colours, [1.0, 1.0, 1.0, 1.0])),
+           "normal": first(NORMAL, m.pictures), "bump": f.get("_BumpScale", 1.0), "emission": None, "glow": [0.0, 0.0, 0.0], "strength": 0.0,
+           "glow_mask": None, "metal": None, "metallic": 0.0, "smooth": 0.0, "metal_in": "R", "smooth_in": None, "hsv": None, "alpha": "SOLID", "cutoff": f.get("_Cutoff", 0.5),
+           "two_sided": f.get("_Cull", 2.0) < 0.5 or f.get("_CullMode", 2.0) < 0.5, "toon": kind in ("liltoon", "poiyomi")}
+    if kind == "liltoon":
+        mode = whole(f.get("_TransparentMode"), 0)
+        if mode == 0 and m.shader and m.shader not in _LIL_SOLID and (m.queue >= 2450 or m.queue == -1 and f.get("_AlphaToMask", 0) > 0.5):
+            mode = 1 if m.queue < 3000 else 2
+        out["alpha"] = {0: "SOLID", 1: "CUT"}.get(mode, "BLEND")
+        if not on("_UseBumpMap", 0.0):
+            out["normal"] = None
+        if on("_UseEmission", 0.0):
+            out["emission"], out["glow"] = m.pictures.get("_EmissionMap"), m.colours.get("_EmissionColor", [1.0, 1.0, 1.0, 1.0])[:3]
+            out["strength"] = f.get("_EmissionBlend", 1.0) * m.colours.get("_EmissionColor", [1, 1, 1, 1.0])[3]
+        if on("_UseReflection", 0.0):
+            out.update(metallic=f.get("_Metallic", 0.0), smooth=f.get("_Smoothness", 1.0), metal=m.pictures.get("_MetallicGlossMap"))
+        h, s, v, _ = m.colours.get("_MainTexHSVG", [0.0, 1.0, 1.0, 1.0])
+        out["hsv"] = [h, s, v] if abs(h) > 1e-3 or abs(s - 1) > 1e-3 or abs(v - 1) > 1e-3 else None
+    elif kind == "poiyomi":
+        mode = whole(f.get("_Mode"), 0)
+        out["alpha"] = {0: "SOLID", 1: "CUT", 9: "CUT"}.get(mode, "BLEND")
+        if on("_EnableEmission", 0.0) or "_EMISSION" in m.words:
+            out["emission"], out["glow"] = m.pictures.get("_EmissionMap"), m.colours.get("_EmissionColor", [1.0, 1.0, 1.0, 1.0])[:3]
+            out["strength"], out["glow_mask"] = f.get("_EmissionStrength", 0.0), m.pictures.get("_EmissionMask")
+            if on("_EmissionBaseColorAsMap", 0.0) and not out["emission"]:
+                out["emission"] = out["main"]
+        if on("_MochieBRDF", 0.0):
+            maps, which = m.pictures.get("_MochieMetallicMaps"), lambda name, o: "RGBA"[min(max(whole(f.get(name), o), 0), 3)]   # noqa: E731
+            # (its smoothness is called roughness in the file, and smoothness to whoever sets it)
+            out.update(metal=maps, metallic=f.get("_MochieMetallicMultiplier", 0.0), smooth=f.get("_MochieRoughnessMultiplier", 1.0),
+                       metal_in=which("_MochieMetallicMapsMetallicChannel", 0), smooth_in=("-" if on("_MochieRoughnessMapInvert", 0.0) else "")
+                       + which("_MochieMetallicMapsRoughnessChannel", 1) if maps else None)
+        if f.get("_AlphaMod") and out["alpha"] != "SOLID":
+            out["colour"][3] += f["_AlphaMod"]
+        if on("_MainColorAdjustToggle", 0.0):
+            hue = f.get("_MainHueShift", 0.0) if on("_MainHueShiftToggle", 0.0) else 0.0
+            s, v = 1 + f.get("_Saturation", 0.0), 1 + f.get("_MainBrightness", 0.0)
+            out["hsv"] = [hue, max(s, 0.0), max(v, 0.0)] if abs(hue) > 1e-3 or abs(s - 1) > 1e-3 or abs(v - 1) > 1e-3 else None
+    else:
+        if kind == "urp":
+            clip = on("_AlphaClip", 0.0)
+            out["alpha"] = "BLEND" if on("_Surface", 0.0) else "CUT" if clip else "SOLID"
+        else:
+            mode = whole(f.get("_Mode"), 0)
+            out["alpha"] = {0: "SOLID", 1: "CUT"}.get(mode, "BLEND")
+            if mode == 0 and 2450 <= m.queue:
+                out["alpha"] = "CUT" if m.queue < 2900 else "BLEND"
+        glow = m.colours.get("_EmissionColor", [0.0, 0.0, 0.0, 1.0])[:3]
+        if "_EMISSION" in m.words or m.pictures.get("_EmissionMap") and any(glow):
+            out["emission"], out["glow"], out["strength"] = m.pictures.get("_EmissionMap"), glow, 1.0
+        out["metal"] = m.pictures.get("_MetallicGlossMap")
+        out["smooth_in"] = "A" if out["metal"] else None
+        out["metallic"] = 1.0 if out["metal"] else f.get("_Metallic", 0.0)
+        out["smooth"] = f.get("_GlossMapScale", 1.0) if out["metal"] else f.get("_Glossiness", f.get("_Smoothness", 0.5))
+    # a glow brighter than white is a colour, and how strong it is
+    most = max(out["glow"], default=0.0)
+    if most > 1:
+        out["glow"], out["strength"] = [c / most for c in out["glow"]], out["strength"] * most
+    out["colour"] = [min(max(c, 0.0), 1.0) for c in out["colour"]]
+    for k in ("metallic", "smooth", "cutoff"):
+        out[k] = min(max(out[k], 0.0), 1.0)
+    return out
+
+
+def pictures(m: Material) -> list[str]:
+    """The GUIDs of every picture it names, the ones its look needs first."""
+    seen = look(m)
+    first = [seen[k]["guid"] for k in ("main", "normal", "emission", "metal", "glow_mask") if seen[k]]
+    return list(dict.fromkeys([*first, *(p["guid"] for p in m.pictures.values())]))
