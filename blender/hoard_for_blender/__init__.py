@@ -12,7 +12,7 @@ from . import importing, panel, session, words
 bl_info = {
     "name": "Hoard",
     "author": "SoloFlighter",
-    "version": (0, 2, 1),
+    "version": (0, 3, 0),
     "blender": (4, 0, 0),
     "location": "3D View > Sidebar > Hoard",
     "description": "Import the assets you've downloaded with the Hoard app",

@@ -81,7 +81,7 @@ Packages/soloflighter.hoard/  Hoard for Unity (a VPM package, editor-only). Edit
                        Unity references (catalog, seal, .unitypackage GUIDs), tested by tests/test_unity.py
                        with Mono against files Hoard's own Python code writes; Editor/ is the window
 blender/hoard_for_blender/  Hoard for Blender, one add-on for Blender 4.0 and newer. library.py (the catalog, checked),
-                       contents.py (what's in a download, and taking one file out), unity.py (Unity's materials) and
+                       contents.py (what's in a download, and taking files out), unity.py (Unity's materials) and
                        credits.py need no Blender; session.py reads beside Blender in a thread, importing.py brings
                        things in, and panel.py is the sidebar
 scripts/build_blender.py   builds it into one .zip with the parts of Hoard it shares (rules.py, packagereader.py,

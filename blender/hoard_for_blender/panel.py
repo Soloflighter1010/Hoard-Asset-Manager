@@ -14,7 +14,7 @@ from .words import say
 NO_ROOM = 6                      # rows a list shows until you drag it taller
 NO_PICTURE, TO_COME = (bpy.types.UILayout.bl_rna.functions["label"].parameters["icon"].enum_items[i].value for i in ("PACKAGE", "BLANK1"))
 SMALLEST, AS_BIG_AS_IT_GOES = 3.0, 100.0   # sizes of the products' pictures (HoardPreferences.wide)
-REST = 26                        # how tall the tab is without the pictures, in buttons: the search, the product chosen, its files, Import
+REST = 27                        # how tall the tab is without the pictures, in buttons: the search, the product chosen, its files, Import
 _sets: list = []                 # (Blender doesn't keep a menu's names for itself: they have to be held here)
 
 
@@ -47,8 +47,29 @@ def _set_names(self, context) -> list:
     return _sets
 
 
+def _file_at(row):
+    """The file a row of the files' list shows, or None."""
+    files, at = session.state.files, int(row.path_from_id().rpartition("[")[2][:-1])
+    return files[at] if at < len(files) else None
+
+
+def _is_ticked(self) -> bool:
+    """Is the model on this row ticked?"""
+    return _file_at(self) in session.state.ticked
+
+
+def _tick(self, on: bool) -> None:
+    """Tick the model on this row, or untick it."""
+    f = _file_at(self)
+    if f is not None:
+        (session.state.ticked.add if on else session.state.ticked.discard)(f)
+
+
 class HoardRow(bpy.types.PropertyGroup):
-    """A place in a list. It holds nothing: what's shown there is in session.py, so it's never saved in your file."""
+    """A place in a list. It holds nothing: what's shown there, and whether it's ticked, is in session.py, so it's never
+    saved in your file."""
+    ticked: BoolProperty(name="Import with the others", description="Tick several to import them together. Drag down the boxes to tick many",
+                         options={"SKIP_SAVE"}, get=_is_ticked, set=_tick)
 
 
 class HoardAsk(bpy.types.PropertyGroup):
@@ -291,6 +312,10 @@ class HOARD_UL_files(bpy.types.UIList):
             return
         f = files[index]
         row = layout.row(align=True)
+        if f.kind == contents.MODEL and len(files) > 1:
+            box = row.row(align=True)
+            box.enabled = bool(importing.importers(f.name))
+            box.prop(item, "ticked", text="")
         _named(row, context, f.name, f.source if f.name in session.state.twins else None, icon=self.ICONS[f.kind])   # (which is which)
         _import_button(row, f, index, text="", icon="IMPORT", emboss=False)
 
@@ -416,7 +441,16 @@ class HOARD_PT_product(_Tab, bpy.types.Panel):
                 sub.enabled = bool(n)
                 sub.prop_enum(ask, "kind", kind, text=f"{say(name)} {n}")
             layout.template_list("HOARD_UL_files", "", ask, "files", ask, "file", rows=min(max(len(s.files), 3), NO_ROOM))
-            if 0 <= ask.file < len(s.files):
+            ticked = [f for f in s.files if f in s.ticked] if s.ticked else []
+            if ask.kind == contents.MODEL and len(s.files) > 1:
+                row = layout.row(align=True)
+                row.operator("hoard.tick", text="Tick All").on = True
+                sub = row.row(align=True)
+                sub.enabled = bool(ticked)
+                sub.operator("hoard.tick", text="Untick All").on = False
+            if ticked:
+                self.several(context, layout, ask, ticked)
+            elif 0 <= ask.file < len(s.files):
                 self.file(context, layout, ask, s.files[ask.file])
         else:
             _wrapped(layout, context, say("There's nothing in it that Blender can open."), "INFO")
@@ -427,6 +461,18 @@ class HOARD_PT_product(_Tab, bpy.types.Panel):
                 _wrapped(box, context, say(why), limit=3)
             if len(held.unread) > 3:
                 box.label(text=say("and {} more").format(len(held.unread) - 3), translate=False)
+
+    @staticmethod
+    def several(context, layout, ask, ticked):
+        """The models ticked: how many and how big, and the button for them all."""
+        sub = layout.column()
+        sub.active = False
+        _wrapped(sub, context, say("{} of {} ticked").format(len(ticked), len(session.state.files)) + f" ({_size(sum(f.size or 0 for f in ticked))})")
+        col = layout.column(align=True)
+        col.scale_y = 1.4
+        col.operator("hoard.import_models", icon="IMPORT", translate=False,
+                     text=say("Import {} Models").format(len(ticked)) if len(ticked) > 1 else say("Import 1 Model"))
+        layout.prop(ask, "textures")
 
     @staticmethod
     def file(context, layout, ask, item):
@@ -542,6 +588,27 @@ class HOARD_OT_resize(bpy.types.Operator):
         if self.wide <= 0:
             return {"CANCELLED"}
         session.preferences().wide, session.state.first = self.wide, self.first
+        return {"FINISHED"}
+
+
+class HOARD_OT_tick(bpy.types.Operator):
+    """Tick every model in the list, or none."""
+    bl_idname = "hoard.tick"
+    bl_label = "Tick All"
+    bl_options = {"INTERNAL"}
+    on: BoolProperty(default=True, options={"HIDDEN", "SKIP_SAVE"})
+
+    @classmethod
+    def description(cls, context, properties):
+        """What each of its two buttons does."""
+        return say("Tick every model in this product, to import them together") if properties.on else say("Untick them all")
+
+    def execute(self, context):
+        """Those this Blender can open."""
+        s = session.state
+        ending = lambda f: os.path.splitext(f.name)[1].lower()   # noqa: E731
+        opens = {ending(f): bool(importing.importers(f.name)) for f in {ending(f): f for f in s.files}.values()}
+        s.ticked = {f for f in s.files if f.kind == contents.MODEL and opens[ending(f)]} if self.on else set()
         return {"FINISHED"}
 
 
@@ -667,6 +734,6 @@ class HOARD_OT_copy_credits(bpy.types.Operator):
 
 
 classes = (HoardRow, HoardAsk, HoardPreferences, HOARD_UL_products, HOARD_UL_files, HOARD_OT_reload,
-           HOARD_OT_choose_product, HOARD_OT_resize, HOARD_OT_turn_to, HOARD_OT_choose_folder,
+           HOARD_OT_choose_product, HOARD_OT_resize, HOARD_OT_tick, HOARD_OT_turn_to, HOARD_OT_choose_folder,
            HOARD_OT_open_page, HOARD_OT_open_in_hoard, HOARD_OT_open_folder, HOARD_OT_select_product, HOARD_OT_copy_credits,
            HOARD_PT_library, HOARD_PT_product, HOARD_PT_used)

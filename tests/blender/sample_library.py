@@ -52,6 +52,18 @@ def package(assets: dict, metas: dict | None = None) -> bytes:
     return gzip.compress(raw.getvalue())
 
 
+def outfits(models: Path) -> bytes:
+    """A package with several models in it: two use the same Unity material, two name the same picture, and one is damaged."""
+    guid = {n: f"{k:032x}" for k, n in enumerate(("Coat", "Boots", "Hood", "Scarf", "Broken", "Body", "body.png", "cloth.png"), 0xC0)}
+    read = lambda name: (models / name).read_bytes()   # noqa: E731
+    at = "Assets/Kitsu/Winter"
+    return package({
+        **{guid[n]: (f"{at}/{n}.fbx", read(f)) for n, f in (("Coat", "avatar.fbx"), ("Boots", "avatar.fbx"), ("Hood", "hoodie.fbx"), ("Scarf", "hoodie.fbx"))},
+        guid["Broken"]: (f"{at}/Broken.fbx", b"not a model"),
+        guid["Body"]: (f"{at}/Body.mat", material("Body", {"_MainTex": guid["body.png"]})),
+        guid["body.png"]: (f"{at}/Textures/body.png", read("body.png")), guid["cloth.png"]: (f"{at}/Textures/cloth.png", read("cloth.png"))})
+
+
 def avatar(models: Path) -> bytes:
     """An avatar's package: the model's settings give its Body material a Unity material with another name; its hair,
     which they leave alone, has a material of the same name."""
@@ -115,6 +127,7 @@ def make(models: Path, home: Path) -> Path:
             "__MACOSX/._hoodie.fbx": b"x"})}, {"tags": ["clothing"]}),
         ("Gumroad", "Felt Hat", "Maker", {"Hat.zip": zipped(hat), "hat.blend": read("hat.blend"), "textures/felt.png": read("textures/felt.png"),
                                          "hat.glb": read("hat.glb")}, {"url": PRIVATE, "page": "https://maker.gumroad.com/l/hat"}),
+        ("Booth", "Winter Outfits", "Kitsu Studio", {"Winter.unitypackage": outfits(models), "extra.glb": read("hat.glb")}, {"tags": ["outfit"]}),
         ("Payhip", "Locked Box", "Someone", {"box.zip": locked(zipped({"box.fbx": b"x" * 40}))}, {}),
         ("Itch", "Painting Guide", "Author", {"guide.pdf": b"%PDF"}, {}),
         ("Itch", "Broken Pack", "Author", {"broken.unitypackage": gzip.compress(b"not a package" * 99), "bad.fbx": b"not a model"}, {}),
