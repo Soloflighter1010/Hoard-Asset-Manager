@@ -1,6 +1,7 @@
 """A notification from the system when the routine check finds something (hoard/notify.py)."""
 import os
 import tempfile
+import time
 import unittest
 from tests.isolation import IsolatedTestCase
 from pathlib import Path
@@ -119,14 +120,37 @@ class Notify(IsolatedTestCase):
         self.assertIn(notify.blocked(), (True, False))
 
     def test_a_sample_says_when_its_refused(self):
-        """With wait (Settings' samples), show says no when the system refused it; without, it never waits."""
+        """With answer (Settings' samples), show says no when the system refused it; without, it never waits."""
         ended = lambda code: lambda args, **k: mock.Mock(returncode=code)  # noqa: E731
         with mock.patch.object(notify.sys, "platform", "linux"), mock.patch.object(notify.shutil, "which", lambda n: "/usr/bin/" + n):
             for code, shown in ((0, True), (1, False)):
                 with self.subTest(code=code), mock.patch.object(notify.subprocess, "run", ended(code)):
-                    self.assertIs(notify.show("x", wait=5), shown)
+                    self.assertIs(notify.show("x", answer=True), shown)
             with mock.patch.object(notify.subprocess, "run", ended(1)):
                 self.assertTrue(notify.show("x"), "in the background: only noted")
+
+    def test_a_sample_refused_late(self):
+        """A notification service that takes its time to refuse (or never answers, until _run gives up) has still
+        refused: a sample waits for that, where it once took 2 seconds without a word for a yes."""
+        waited = []
+
+        def late(args, timeout, **k):
+            """A command that only fails once show has begun to wait for it."""
+            for _ in range(500):
+                if waited:
+                    break
+                time.sleep(0.01)
+            raise notify.subprocess.TimeoutExpired(args, timeout)
+        join = notify.threading.Thread.join
+
+        def joined(thread, timeout=None):
+            """Note how long show is ready to wait, then wait."""
+            waited.append(timeout)
+            return join(thread, timeout)
+        with mock.patch.object(notify.sys, "platform", "linux"), mock.patch.object(notify.shutil, "which", lambda n: "/usr/bin/" + n), \
+                mock.patch.object(notify.subprocess, "run", late), mock.patch.object(notify.threading.Thread, "join", joined):
+            self.assertFalse(notify.show("x", answer=True))
+        self.assertEqual(waited, [None], "for as long as the command takes")
 
     def test_a_failure_is_only_noted(self):
         with mock.patch.object(notify.sys, "platform", "darwin"), \

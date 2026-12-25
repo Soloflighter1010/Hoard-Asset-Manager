@@ -459,7 +459,7 @@ def post_api_notify_test(self, path, body, query):
     sample = app.alerts.sample(body.get("sample"), app.alerts.counts_only(srv.cfg), lang)
     title, text = sample["device"] if sample else (app.i18n.say(lang, "A test from Hoard"),
                                                      app.i18n.say(lang, "Notifications on this device work."))
-    shown = notify.show(text, title, wait=2)
+    shown = notify.show(text, title, answer=True)
     return self._json({"ok": shown, "error": None if shown else "Your system didn't take the notification, so nothing showed."})
 
 

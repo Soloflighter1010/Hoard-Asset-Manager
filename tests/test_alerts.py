@@ -400,7 +400,7 @@ class AlertsInHoard(IsolatedTestCase):
         a sample of each to see; Send a test sends a sample too."""
         from hoard import notify
         shown = []
-        patch = mock.patch.object(notify, "show", lambda text, title=notify.TITLE, wait=0: shown.append((title, text)) or True)
+        patch = mock.patch.object(notify, "show", lambda text, title=notify.TITLE, answer=False: shown.append((title, text)) or True)
         patch.start()
         self.addCleanup(patch.stop)
         self.srv._news("found", {"new": 2, "updates": 1})
@@ -464,7 +464,7 @@ class AlertsInHoard(IsolatedTestCase):
         from datetime import datetime
         from hoard import digest, notify
         shown = []
-        patch = mock.patch.object(notify, "show", lambda text, title=notify.TITLE, wait=0: shown.append((title, text)) or True)
+        patch = mock.patch.object(notify, "show", lambda text, title=notify.TITLE, answer=False: shown.append((title, text)) or True)
         patch.start()
         self.addCleanup(patch.stop)
         self.srv.can_notify = True

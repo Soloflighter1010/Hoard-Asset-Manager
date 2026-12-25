@@ -62,9 +62,9 @@ def open_system() -> bool:
     return True
 
 
-def show(text: str, title: str = TITLE, wait: float = 0) -> bool:
+def show(text: str, title: str = TITLE, answer: bool = False) -> bool:
     """Show a notification, in the background (it never holds up the job that asked). True when one was sent; with
-    wait, False too when the system refused it within that many seconds (Settings' samples say so)."""
+    answer, it waits for the system's, and False says it was refused too (Settings' samples say so)."""
     text, title = str(text)[:250], str(title)[:60]
     if sys.platform == "win32":
         target = _windows
@@ -77,9 +77,9 @@ def show(text: str, title: str = TITLE, wait: float = 0) -> bool:
     refused = threading.Event()
     sending = threading.Thread(target=_quietly, args=(target, title, text, refused), daemon=True, name="notify")
     sending.start()
-    if wait:
-        sending.join(wait)   # (Windows' goes on for as long as it's shown: no word by then is good news)
-    return not (wait and refused.is_set())
+    if answer:   # (Windows refuses one at once, and one it takes goes on for as long as it's shown; the others' commands
+        sending.join(2 if target is _windows else None)   # end when it's taken or refused, or after _run's 15 seconds)
+    return not (answer and refused.is_set())
 
 
 def _quietly(target, title: str, text: str, refused: threading.Event) -> None:

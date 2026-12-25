@@ -686,7 +686,7 @@ class AccessKey(IsolatedTestCase):
         self.addCleanup(setattr, self.srv, "can_notify", False)
         asked = []
         with mock.patch.object(server, "save_config"), mock.patch.object(alerts, "deliver", lambda *a, **k: None), \
-                mock.patch("hoard.notify.show", lambda text, title="Hoard", wait=0: asked.append((title, text)) or True):
+                mock.patch("hoard.notify.show", lambda text, title="Hoard", answer=False: asked.append((title, text)) or True):
             page, refused = self.open(self.srv.entry_url())
             page.get_by_text("Rusk").first.wait_for()
             menu(page, "#settingsBtn")
@@ -728,7 +728,7 @@ class AccessKey(IsolatedTestCase):
         self.addCleanup(setattr, self.srv, "can_notify", False)
         off, sent, opened = [True], [], []
         with mock.patch("hoard.notify.blocked", lambda: off[0]), \
-                mock.patch("hoard.notify.show", lambda text, title="Hoard", wait=0: sent.append(title) or len(sent) > 1), \
+                mock.patch("hoard.notify.show", lambda text, title="Hoard", answer=False: sent.append(title) or len(sent) > 1), \
                 mock.patch("hoard.notify.open_system", lambda: opened.append(1) or True):
             self.srv.can_notify = True
             page, refused = self.open(self.srv.entry_url())
