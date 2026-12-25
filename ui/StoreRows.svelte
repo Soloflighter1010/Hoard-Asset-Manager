@@ -23,7 +23,7 @@
   >{/if}<button class="ghost sm" data-refresh={r.store} disabled={r.busy}>Refresh</button
   >{#if !r.imported}<button class="ghost sm" data-quick={r.store} disabled={r.busy}>Quick refresh</button>{/if}{#if r.download}<button
     class="ghost sm" data-download={r.store} disabled={r.busy}>Download</button>{/if}{#if r.import}<button
-    class="ghost sm" data-import={r.store} disabled={r.importing}>Import pages</button>{/if}{#if r.signedIn}<button
+    class="ghost sm" data-import={r.store} disabled={r.importing}>Import pages</button>{/if}{#if r.signOut}<button
     class="ghost sm" data-logout={r.store} disabled={r.busy}>Sign out</button>{/if}</span
   >{#if r.err}<span class={r.err.info ? "err info" : "err"}>{r.err.text + (r.err.info ? "" : " ")}{#if !r.err.info}<button class="linkish"
     data-report-store={r.store}>Create report</button>{/if}</span>{/if}{#if r.found}<span class="found">{r.found + " "}<button class="linkish"

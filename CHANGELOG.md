@@ -309,6 +309,8 @@ opens from every page.
   closed it, and with Hoard opened on Downloads its list was empty.
 - **Setup reads only the stores you signed in to.** It read every store you picked, so the ones you'd left for later all
   said something had gone wrong.
+- **Hoard on a Mac isn't offered a beta with nothing for Macs.** Betas are made for Windows and Linux only for now, so
+  with **Get beta updates** on, a Mac was offered an update it couldn't install, and never this one.
 
 ## 5.3.4
 

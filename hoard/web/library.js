@@ -44,7 +44,7 @@ async function refreshView(response) {
   DATA = featureData(response, "items");   // (what a part of Hoard turned off has is left out: issue #422)
   DATA.items.forEach(noted);
   byKey = new Map(DATA.items.map(a => [a.key, a]));
-  if (APP.active !== "library") return;
+  if (APP.active !== "library") { if (!$("#stores").hidden) renderStores(); return; }   // (Stores opens over Downloads too)
   renderStores(); render(); showJob(DATA.job);
   if ((DATA.job && DATA.job.running) || (DATA.store_job || {}).running) startPolling();
   if (openKey && byKey.has(openKey)) showDetail(byKey.get(openKey), false);
@@ -151,11 +151,12 @@ function renderStores() {
     const info = DATA.stores[s] || {};
     const busy = inUse.has(s);
     if (retired(s)) return retiredRow(s, info);   // (no sign-in, reading or downloading: why, and its products kept)
-    // Sign in or Sign out, whichever applies (itch.io's sign-in is its API key)
+    // Sign in or Sign out, whichever applies (itch.io's sign-in is its API key); both, when a sign-in has ended and what it
+    // read is still here
     const signedIn = s === "itch" ? !!DATA.itch_key : !!(DATA.signed_in || {})[s];
     const meta = (info.updated ? `${plural(info.count, "item", "items")}, ${info.source === "import" ? "imported" : "refreshed"} ${ago(info.updated)}` : "Not refreshed yet")
       + (downloadable(s) ? "" : ". Listed, not downloaded");
-    return { store: s, label: label(s), meta, busy, itch: s === "itch", key: !!DATA.itch_key, signedIn, imported: info.source === "import",
+    return { store: s, label: label(s), meta, busy, itch: s === "itch", key: !!DATA.itch_key, signedIn, signOut: signedIn || (DATA.sign_out || []).includes(s), imported: info.source === "import",
       download: downloadable(s), import: importable(s), importing: !!importing,
       err: info.error ? { text: info.error, info: /^Signed out/.test(info.error) } : null,
       found: (info.found_shops || []).length ? tr(info.found_shops.length === 1 ? "Your library has products from {0} more Payhip shop on its own address."
@@ -916,7 +917,7 @@ async function setupStatus() {
 async function openSetup() {
   try { await setupStatus(); } catch (e) { toast(e instanceof TypeError ? "Hoard isn't running. Open it again." : e.message); return; }
   closeSettings(); openStores(false); openTagPanel(false);
-  SETUP.step = 0; SETUP.picked = false; SETUP.features = null; SETUP.installFailed = null;
+  SETUP.step = 0; SETUP.picked = false; SETUP.asked.clear(); SETUP.features = null; SETUP.installFailed = null;
   try {   // back after choosing a language (the page comes again in it): on to the next step
     const at = setupSteps().indexOf(sessionStorage.getItem("hoard-setup-step"));
     if (at > 0) SETUP.step = at;
