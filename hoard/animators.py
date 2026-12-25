@@ -175,13 +175,12 @@ class _Animator:
         if machine is None:
             return
         anywhere = dicts(machine.fields.get("m_AnyStateTransitions"))
-        state, went, kept = self.enter(machine), {}, Said()
-        for step in range(MAX_STEPS):
+        state, went, kept = self.enter(machine), set(), Said()
+        for _ in range(MAX_STEPS):
             if state is None:
                 break
-            if state.id in went:   # (round and round: a blink, say. It's where that begins)
-                break
-            went[state.id] = step
+            again = state.id in went   # (round and round: a blink, say. It's as where that begins has it)
+            went.add(state.id)
             f = state.fields
             if str(f.get("m_WriteDefaultValues", "1")) != "0":
                 kept = Said()   # (what the states before it set is put back)
@@ -189,6 +188,8 @@ class _Animator:
             said = self.motion(f.get("m_Motion"), share)
             kept.floats.update(said.floats)
             kept.swaps.update(said.swaps)
+            if again:
+                break
             self.behaves(f.get("m_StateMachineBehaviours"))
             state = self.next(machine, state, anywhere)
         out.floats.update(kept.floats)
