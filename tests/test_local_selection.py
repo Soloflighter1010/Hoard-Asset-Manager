@@ -56,6 +56,8 @@ class Several(IsolatedTestCase):
     def serve(self):
         """Hoard's server, and a way to ask it."""
         srv = server.AppServer(("127.0.0.1", 0), {**self.cfg, "setup_done": True, "ui": {"toured": True}}, lan=False)
+        for lane in (srv.jobs, srv.side_jobs):   # (the tests of a class share a home: what another's tasks said isn't this one's)
+            lane.clear_history()
         threading.Thread(target=srv.serve_forever, daemon=True).start()
         self.addCleanup(srv.server_close)
         self.addCleanup(srv.shutdown)
