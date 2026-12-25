@@ -422,6 +422,22 @@ def _from_package(stream, wanted: list[Item], under: Path, taken: set, out: dict
 
 # ----------------------------------------------------------------------------- a model's textures
 
+LONGEST_NAME = 63                # bytes of a name Blender 4 keeps: 21 Japanese or Korean characters
+
+
+def _same_name(name: str, held: dict[str, dict | None]) -> dict | None:
+    """What held has for a material of this name in Blender: the same name; one Blender cut short to this; or the name
+    without the .001 Blender adds when a model has two of that name."""
+    plain, dot, n = name.rpartition(".")
+    for said in (name, plain) if dot and len(n) == 3 and n.isdigit() else (name,):
+        size = len(said.encode("utf-8"))
+        found = held.get(said.casefold()) or (next((m for whole, m in held.items() if m and whole.startswith(said.casefold())), None)
+                                              if LONGEST_NAME - 6 <= size <= LONGEST_NAME else None)
+        if found:
+            return found
+    return None
+
+
 def looks_for(contents: Contents, item: Item, names: list[str]) -> dict[str, dict]:
     """{a material's name in the model: the Unity material it uses}, for these names: the one the model's settings give
     it, or else the package's material of the same name, as Unity itself looks for one."""
@@ -432,7 +448,7 @@ def looks_for(contents: Contents, item: Item, names: list[str]) -> dict[str, dic
     by_name: dict[str, dict] = {}
     for m in looks["materials"].values():
         by_name.setdefault(m["name"].casefold(), m)
-    found = {name: given.get(name.casefold()) or by_name.get(name.casefold()) for name in names}
+    found = {name: _same_name(name, given) or _same_name(name, by_name) for name in names}
     return {name: m for name, m in found.items() if m}
 
 

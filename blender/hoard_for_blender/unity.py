@@ -53,7 +53,7 @@ def material(data: bytes) -> dict | None:
     if not data.startswith(b"%YAML") or b"\nMaterial:" not in data:
         return None
     text = data.decode("utf-8", "replace")
-    name = _NAME.search(text)
+    name = _NAME.search(text, text.index("\nMaterial:"))   # (URP and HDRP put a part of their own before it, with an empty name)
     textures = {}
     for key, guid, sx, sy, ox, oy in _TEXTURE.findall(text):
         try:

@@ -1,6 +1,6 @@
 """Try Hoard for Blender in a real Blender: python3 scripts/try_blender.py [VERSION ...] [--keep DIR]
 
-For each version (all of BLENDERS when none is named): downloads that Blender from blender.org into DIR (dist/blenders),
+For each version (all of BLENDERS when none is named): downloads that Blender from blender.org (or one of its mirrors) into DIR (dist/blenders),
 checked against the SHA-256 kept here, unless it's there already; builds the add-on and installs it the way you would,
 in a home of its own; has Blender make a few models; fills a library with them, sealed by Hoard's own code; and runs
 tests/blender/in_blender.py there. Ends with 1 when anything failed. No window is needed. (.github/workflows/blender.yml)
@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import http.client
 import os
 import platform
 import shutil
@@ -34,6 +35,27 @@ BLENDERS = {
 }
 
 
+# blender.org itself, then its official mirrors: it turns some of GitHub's computers away (403). Whichever it comes from,
+# the SHA-256 above says it's the file.
+SITES = ("https://download.blender.org/release", "https://mirror.clarkson.edu/blender/release", "https://ftp.nluug.nl/pub/graphics/blender/release",
+         "https://ftp.halifax.rwth-aachen.de/blender/release")
+
+
+def download(site: str, packed: Path, wanted: str, folder: str) -> str | None:
+    """Download a Blender from one site: None when it's the file wanted, else what went wrong."""
+    url = f"{site}/{folder}/{packed.name}"
+    print(f"Downloading {url}", flush=True)
+    seen = hashlib.sha256()
+    try:
+        with urllib.request.urlopen(url, timeout=120) as got, open(packed, "wb") as out:
+            while chunk := got.read(1 << 20):
+                seen.update(chunk)
+                out.write(chunk)
+    except (OSError, http.client.HTTPException) as e:
+        return str(e)
+    return None if seen.hexdigest() == wanted else f"it isn't the file it should be (its SHA-256 is {seen.hexdigest()})"
+
+
 def fetch(version: str, keep: Path) -> Path:
     """This Blender's program, downloaded into keep when it isn't there."""
     kind = "windows" if os.name == "nt" else "linux"
@@ -45,16 +67,14 @@ def fetch(version: str, keep: Path) -> Path:
         return program
     keep.mkdir(parents=True, exist_ok=True)
     packed = keep / (name + (".zip" if kind == "windows" else ".tar.xz"))
-    url = f"https://download.blender.org/release/Blender{version.rpartition('.')[0]}/{packed.name}"
-    print(f"Downloading {url}", flush=True)
-    seen = hashlib.sha256()
-    with urllib.request.urlopen(url, timeout=120) as got, open(packed, "wb") as out:
-        while chunk := got.read(1 << 20):
-            seen.update(chunk)
-            out.write(chunk)
-    if seen.hexdigest() != BLENDERS[version][kind]:
-        packed.unlink()
-        sys.exit(f"{packed.name} isn't the file it should be (its SHA-256 is {seen.hexdigest()}).")
+    for site in SITES:
+        wrong = download(site, packed, BLENDERS[version][kind], f"Blender{version.rpartition('.')[0]}")
+        if wrong is None:
+            break
+        print(f"  not from there: {wrong}", flush=True)
+        packed.unlink(missing_ok=True)
+    else:
+        sys.exit(f"{packed.name} couldn't be downloaded.")
     shutil.unpack_archive(packed, keep)
     packed.unlink()
     return program

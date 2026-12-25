@@ -125,6 +125,8 @@ def a_unity_avatar_with_its_textures():
     normal, way = picture_on(body, "Normal")
     same(way, ["NORMAL_MAP", "TEX_IMAGE"])
     same(normal.colorspace_settings.name, "Non-Color")
+    image, _way = picture_on(ob.data.materials["Body.001"])
+    same(look_of(image), [0.3, 0.1, 0.1], "its own Body.001 isn't Body")
     image, _way = picture_on(hair)
     same(look_of(image), [0.3, 0.1, 0.1], "the hair's picture, by its material's name")
     same(picture_on(hair, "Alpha")[1], ["TEX_IMAGE"], "it's see-through")
@@ -137,11 +139,21 @@ def a_unity_avatar_with_its_textures():
 
 def saved_and_opened_again():
     bring("Rusk Avatar", "MODEL", "Assets/Kitsu/Rusk/FBX/Rusk.fbx")
+    bring("Rusk Avatar", "IMAGE", "Assets/Kitsu/Rusk/Textures/hair.png")
     path = os.path.join(tempfile.mkdtemp(), "mine.blend")
     bpy.ops.wm.save_as_mainfile(filepath=path, compress=False)
     raw = Path(path).read_bytes()
     for words_ in ("Felt Hat", "Locked Box", "Painting Guide", "Winter", "My hat"):
         assert words_.encode() not in raw, f"the rest of your library isn't in the file: {words_}"
+    bpy.ops.wm.read_homefile(use_empty=True)
+    bring("Felt Hat", "IMAGE", "textures/felt.png", material=True)
+    bring("My hat", "MODEL", "mine.glb")
+    beside = os.path.join(os.path.dirname(path), "other.blend")
+    bpy.ops.wm.save_as_mainfile(filepath=beside, compress=False)
+    for data in (raw, Path(beside).read_bytes()):
+        for folder in (session.state.lib.root.name, "my models", os.path.basename(os.path.normpath(bpy.app.tempdir))):   # (your library, and Blender's own files)
+            for mark in ("/", "\\"):
+                assert (mark + folder).encode() not in data, f"no folder of your computer is in the file: {folder} {data[data.find((mark + folder).encode()) - 80:][:260]}"
     bpy.ops.wm.open_mainfile(filepath=path)
     image, _way = picture_on(bpy.data.materials["Body"])
     same(look_of(image), [0.9, 0.7, 0.6], "after opening it again")
@@ -153,7 +165,9 @@ def twice_goes_in_the_same_collection():
     a = bring("Rusk Avatar", "MODEL", "Assets/Kitsu/Rusk/FBX/Rusk.fbx")[0]
     b = bring("Rusk Avatar", "MODEL", "Assets/Kitsu/Rusk/FBX/Rusk.fbx")[0]
     same(a.users_collection[0], b.users_collection[0])
-    same(look_of(picture_on(b.data.materials[0])[0]), [0.9, 0.7, 0.6], "Body.001 is Body")
+    same([m.name for m in a.data.materials], ["Body", "\u9aea Hair", "Body.001"], "the first one's keep their names")
+    for ob in (a, b):
+        same([look_of(picture_on(m)[0]) for m in ob.data.materials], [[0.9, 0.7, 0.6], [0.3, 0.1, 0.1], [0.3, 0.1, 0.1]], "each its own")
     assert bpy.context.view_layer.active_layer_collection.collection != a.users_collection[0], "what was active is again"
 
 
@@ -189,7 +203,7 @@ def every_kind_of_model():
 
 def a_blend_file():
     made = bring("Felt Hat", "BLEND", "Hat/hat.blend", every=True)
-    same(sorted(o.name for o in made), ["Buckle", "Hat"])
+    same(sorted(o.name for o in made), ["Buckle", "Hat", "Pin"], "one that's in no collection too")
     top = bpy.data.collections["Felt Hat"]
     same(sorted(c.name for c in top.children), ["Hats", "Spare parts"])
     image, _way = picture_on(bpy.data.objects["Hat"].data.materials[0])
@@ -205,13 +219,23 @@ def a_blend_file_asks():
     path = session.state.lib.path(product, item.source)
     same(item.inside, ())
     holds = importing.blend_holds(path)
-    same((sorted(holds["collections"]), holds["scripts"]), (["Hats", "Spare parts"], 1))
-    work = importing.bring_blend(bpy.context, session.state.lib, product, item, session.state.contents, path, "collections", ["Hats"], True, Path(tempfile.mkdtemp()))
-    try:
-        while True:
-            next(work)
-    except StopIteration as end:
-        assert "hat.blend" in end.value
+    same((sorted(holds["collections"]), holds["objects"], holds["scripts"]), (["Hats", "Spare parts"], ["Pin"], 1), "the empty one isn't offered")
+    same((len(bpy.data.objects), len(bpy.data.libraries)), (0, 0), "nothing is brought in to look")
+
+    def link(name):
+        """Link one thing from it."""
+        work = importing.bring_blend(bpy.context, session.state.lib, product, item, session.state.contents, path, [name], True, Path(tempfile.mkdtemp()))
+        try:
+            while True:
+                next(work)
+        except StopIteration as end:
+            assert "hat.blend" in end.value
+    link("Object/Pin")
+    assert bpy.data.objects["Pin"].library
+    session.state.used_cache = (0.0, None, [])
+    same([u["name"] for u in importing.used_here()], ["Felt Hat"], "what's linked is credited too")
+    bpy.ops.wm.read_homefile(use_empty=True)
+    link("Collection/Hats")
     linked = [c for c in bpy.data.collections if c.library]
     same([c.name for c in linked], ["Hats"], "linked, and only what was ticked")
     same([u["name"] for u in importing.used_here()], ["Felt Hat"])
@@ -226,7 +250,7 @@ def pictures():
     bring("Felt Hat", "IMAGE", "textures/felt.png", material=True)
     same(ob.data.materials[0].name, "felt")
     same(look_of(picture_on(ob.data.materials[0])[0]), [0.2, 0.6, 0.3])
-    assert not picture_on(ob.data.materials[0])[0].packed_file, "one that's a file of your library stays one"
+    assert picture_on(ob.data.materials[0])[0].packed_file, "one that's a file of your library is kept in this one too"
 
 
 def from_edit_mode():
@@ -269,6 +293,30 @@ def the_credits():
     same([u["name"] for u in importing.used_here()], ["Felt Hat"], "one taken out isn't credited")
 
 
+def a_search_while_it_reloads():
+    choose("My hat", "MODEL")
+    session.state.busy, turn = session.LOADING, session.state.turn
+    bpy.context.window_manager.hoard.search = "nothing like this"
+    same((session.state.busy, session.state.turn), (session.LOADING, turn), "the reload goes on")
+    bpy.context.window_manager.hoard.search = ""
+    bpy.context.window_manager.hoard.row = 0
+    same((session.state.busy, session.state.turn), (session.LOADING, turn), "and choosing a product waits for it")
+    session.load()
+    assert session.state.contents is not None, "then it's looked in"
+
+
+def a_folder_chosen_from_an_open_file():
+    root = session.state.lib.root
+    beside = tempfile.mkdtemp(dir=root.parent)
+    bpy.ops.wm.save_as_mainfile(filepath=os.path.join(beside, "a.blend"))
+    session.preferences().folder = "//../" + root.name
+    same(session.preferences().folder, os.path.normpath(str(root)), "its whole path is kept")
+    bpy.ops.wm.read_homefile(use_empty=True)
+    session.load()
+    same(session.state.lib.problem, None)
+    session.preferences().folder = ""
+
+
 def a_newer_download():
     bring("My hat", "MODEL", "mine.glb")
     path = session.state.lib.path(session.product(), "mine.glb")
@@ -302,7 +350,8 @@ def switched_off_and_on():
 
 for t in [the_library, choosing_a_product, a_unity_avatar_with_its_textures, saved_and_opened_again, twice_goes_in_the_same_collection,
           without_textures, a_zip_with_its_textures_beside_it, a_package_in_a_zip, every_kind_of_model, a_blend_file, a_blend_file_asks,
-          pictures, from_edit_mode, what_wont_open, a_catalog_something_else_changed, the_credits, a_newer_download, its_icons_and_words,
+          pictures, from_edit_mode, what_wont_open, a_catalog_something_else_changed, the_credits, a_search_while_it_reloads,
+          a_folder_chosen_from_an_open_file, a_newer_download, its_icons_and_words,
           switched_off_and_on]:
     test(t)
 print(f"BLENDER {bpy.app.version_string}: {len(failed)} failed {failed}")

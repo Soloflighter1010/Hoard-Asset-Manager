@@ -190,12 +190,25 @@ class LookingInside(Built):
         model = held.of("MODEL")[0]
         looks = self.contents.looks_for(held, model, ["Body", "\u9aea Hair", "Nothing"])
         self.assertEqual({k: v["name"] for k, v in looks.items()}, {"Body": "M_Rusk_Body", "\u9aea Hair": "\u9aea Hair"})
+        looks = {**looks, **self.contents.looks_for(held, model, ["Body.001", "Body.002"])}
+        self.assertEqual([looks[n]["name"] for n in ("Body.001", "Body.002")], ["M_Rusk_Trim", "M_Rusk_Body"], "its own Body.001, and another Body")
         pictures = self.contents.pictures_for(held, model, looks.values())
         self.assertEqual(sorted(i.name for i in pictures.values()), ["body.png", "body_n.png", "hair.png"])
         out = self.contents.take_out(lib, p, [model, *pictures.values()], self.home / "out")
         self.assertEqual(out[model].read_bytes(), (self.models / "avatar.fbx").read_bytes())
         self.assertTrue(str(out[model]).endswith(os.path.join("Assets", "Kitsu", "Rusk", "FBX", "Rusk.fbx")))
         self.assertEqual(len(out), 4)
+
+    def test_a_name_blender_cut_short(self):
+        """Blender 4 keeps 63 bytes of a name: 21 Japanese characters."""
+        _lib, _p, held = self.look("Booth/Kitsu Studio/Rusk Avatar")
+        model = held.of("MODEL")[0]
+        looks = held.looks[model.archive]
+        long = "\u30ad" * 25
+        looks["materials"]["9" * 32] = {**looks["materials"][sample.BODY], "name": long}
+        for name in (long, long[:21], long[:19] + ".001"):
+            self.assertEqual(self.contents.looks_for(held, model, [name])[name]["name"], long, len(name))
+        self.assertEqual(self.contents.looks_for(held, model, [long[:12], "Bod"]), {}, "a short name is never a part of another")
 
     def test_the_picture_nearest_the_model(self):
         _lib, _p, held = self.look("Booth/Kitsu Studio/\u30ad\u30c4\u30cd\u306e\u30d1\u30fc\u30ab\u30fc")
@@ -270,6 +283,12 @@ class UnitysMaterials(Built):
         for data in (b"", b"%YAML 1.1\nPrefab:\n", b"Material:\n", b"\x00" * 100):
             self.assertIsNone(self.unity.material(data))
         self.assertEqual(self.unity.model_materials(b"TextureImporter:\n"), {})
+
+    def test_urps_part_before_the_material(self):
+        """URP and HDRP save a part of their own first, with no name."""
+        before = b"--- !u!114 &-7\nMonoBehaviour:\n  m_ObjectHideFlags: 11\n  m_Name: \n  m_EditorClassIdentifier: \n  version: 7\n"
+        data = sample.material("Skin", {"_BaseMap": "a" * 32}).replace(b"--- !u!21", before + b"--- !u!21")
+        self.assertEqual(self.unity.material(data)["name"], "Skin")
 
     def test_windows_line_endings(self):
         data = sample.material("Skin", {"_BaseMap": "a" * 32}, "{r: 0.5, g: 2, b: -1, a: 1}", {"_Surface": 1}).replace(b"\n", b"\r\n")

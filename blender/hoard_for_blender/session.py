@@ -39,6 +39,7 @@ class Session:
         self.pictures = None
         self.no_picture: set = set()
         self.quiet = False                        # rows and choices are being set here, not by you
+        self.importing = False                    # an import is under way (importing.Slow)
         self.ended = False
         self.used_cache: tuple = (0.0, None, [])
 
@@ -60,7 +61,7 @@ def start() -> None:
 @bpy.app.handlers.persistent
 def opened(*_args) -> None:
     """Another file was opened, or a new one begun: the panel's lists start empty there, so they're filled again."""
-    state.used_cache = (0.0, None, [])
+    state.used_cache, state.importing = (0.0, None, []), False
     if state.lib is not None:
         fill()
         fill_files()
@@ -139,7 +140,7 @@ def _begin(what: str, work) -> None:
         return
     threading.Thread(target=run, name="hoard", daemon=True).start()
     if not bpy.app.timers.is_registered(_timer):
-        bpy.app.timers.register(_timer, first_interval=0.1)
+        bpy.app.timers.register(_timer, first_interval=0.1, persistent=True)   # (Blender drops others when a file is opened)
 
 
 def take() -> None:
@@ -181,6 +182,8 @@ def look(product) -> None:
     lib, keep = state.lib, keep_folder()
     state.product_key, state.contents, state.failed = product.key, None, None
     fill_files()
+    if state.busy == LOADING:
+        return   # (take looks inside it once the library has been read)
 
     def work(turn):
         """Look, giving up when something else has been chosen since."""
@@ -233,8 +236,10 @@ def fill() -> None:
     _length(ask.rows, len(state.shown))
     at = next((i for i, p in enumerate(state.shown) if p.key == state.product_key), -1)
     if at < 0:
-        state.turn += 1   # (what was being looked in isn't wanted now)
-        state.product_key = state.contents = state.failed = state.busy = None
+        if state.busy != LOADING:
+            state.turn += 1   # (what was being looked in isn't wanted now)
+            state.busy = None
+        state.product_key = state.contents = state.failed = None
         fill_files()
     quietly(ask, row=at)   # (nothing new has been chosen)
 

@@ -13,7 +13,7 @@ import tarfile
 import zipfile
 from pathlib import Path
 
-BODY, HAIR, BODY_MAP, HAIR_MAP, NORMAL_MAP, FBX, SCRIPT, FOLDER = (c * 32 for c in "123456ab")
+BODY, HAIR, BODY_MAP, HAIR_MAP, NORMAL_MAP, FBX, SCRIPT, FOLDER, TRIM = (c * 32 for c in "123456ab7")
 PAGE = "https://booth.pm/en/items/4242"
 PRIVATE = "https://app.gumroad.com/d/0123456789abcdef"   # a buyer's own page, which nothing shared may have in it
 
@@ -57,13 +57,16 @@ def avatar(models: Path) -> bytes:
     which they leave alone, has a material of the same name."""
     meta = ("fileFormatVersion: 2\nguid: " + FBX + "\nModelImporter:\n  serializedVersion: 22200\n  internalIDToNameTable: []\n"
             "  externalObjects:\n  - first:\n      type: UnityEngine:Material\n      assembly: UnityEngine.CoreModule\n      name: Body\n"
-            "    second: {fileID: 2100000, guid: " + BODY + ", type: 2}\n  materials:\n    materialImportMode: 2\n").encode()
+            "    second: {fileID: 2100000, guid: " + BODY + ", type: 2}\n"
+            "  - first:\n      type: UnityEngine:Material\n      assembly: UnityEngine.CoreModule\n      name: Body.001\n"
+            "    second: {fileID: 2100000, guid: " + TRIM + ", type: 2}\n  materials:\n    materialImportMode: 2\n").encode()
     read = lambda name: (models / name).read_bytes()   # noqa: E731
     return package({
         FOLDER: ("Assets/Kitsu", None),
         FBX: ("Assets/Kitsu/Rusk/FBX/Rusk.fbx", read("avatar.fbx")),
         BODY: ("Assets/Kitsu/Rusk/Materials/M_Rusk_Body.mat", material("M_Rusk_Body", {"_MainTex": BODY_MAP, "_BumpMap": NORMAL_MAP, "_MaskMap": None},
                                                                        "{r: 1, g: 0.9, b: 0.8, a: 1}")),
+        TRIM: ("Assets/Kitsu/Rusk/Materials/M_Rusk_Trim.mat", material("M_Rusk_Trim", {"_MainTex": HAIR_MAP})),
         HAIR: ("Assets/Kitsu/Rusk/Materials/Hair.mat", material('"\\u9AEA Hair"', {"_MainTex": HAIR_MAP}, floats={"_TransparentMode": 2}, old=True)),
         BODY_MAP: ("Assets/Kitsu/Rusk/Textures/body.png", read("body.png")),
         HAIR_MAP: ("Assets/Kitsu/Rusk/Textures/hair.png", read("hair.png")),

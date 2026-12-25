@@ -5,6 +5,7 @@ finds the file (taking it out of its archive if it's in one), and gives a model 
 Unity materials use. Nothing here ever turns on Blender's Auto Run: scripts in a .blend file aren't run.
 """
 # (no "from __future__ import annotations" here: Blender reads the properties from the annotations themselves)
+import contextlib
 import os
 import shutil
 import tempfile
@@ -66,6 +67,8 @@ def _in_use():
     again: it isn't in use.)"""
     materials = {m for m in bpy.data.materials if m.use_fake_user}
     images = {i for i in bpy.data.images if i.use_fake_user}
+    # (what's linked can't be marked itself: the collection it was put in is)
+    yield from (c for c in bpy.data.collections if c.library is None and c.users and any(o.library for o in c.all_objects))
     for ob in bpy.data.objects:
         if ob.users_collection:
             yield ob
@@ -150,6 +153,42 @@ def _own_collection(context, product):
     return c
 
 
+class _OwnNames:
+    """While it's open, nothing in this file has a material's name, so a model's materials keep theirs: Blender would call
+    its Body Body.001 when there's a Body already, and a model can have a Body.001 of its own. Then names has what each
+    new one is called in the model, and what was here is called what it was."""
+
+    def __init__(self):
+        self.names: dict = {}
+
+    def __enter__(self):
+        self.was = []
+        for m in list(bpy.data.materials):   # (a list of its own: Blender's is in order of name, which this changes)
+            if m.library is None:
+                name = m.name
+                try:
+                    m.name = f"hoard {len(self.was)}"
+                except (AttributeError, RuntimeError):
+                    continue   # (one that can't be renamed keeps its name)
+                self.was.append((m, name))
+        self.before = {m.as_pointer() for m in bpy.data.materials}
+        return self
+
+    def __exit__(self, *exc):
+        self.names = {m: m.name for m in bpy.data.materials if m.as_pointer() not in self.before}
+        for n, m in enumerate(self.names):
+            m.name = f"hoard new {n}"
+        for m, name in self.was:
+            m.name = name
+        for m, name in self.names.items():   # (one that's taken gets a number: Blender 4.0 would rename the other instead)
+            stem, n, free = name, 0, name
+            while free in bpy.data.materials:
+                n += 1
+                free = f"{stem.encode('utf-8')[:contents.LONGEST_NAME - 4].decode('utf-8', 'ignore')}.{n:03}"
+            m.name = free
+        return False
+
+
 def _own_words(e: Exception, path: Path) -> str:
     """What one of Blender's importers said was wrong, without the whole path of a temporary file."""
     return str(e).strip().splitlines()[-1].removeprefix("Error: ").replace(str(path), path.name)
@@ -220,7 +259,8 @@ def bring_model(context, lib, product, item, held, textures: bool):
         _object_mode(context)
         before = _held()
         collection = _own_collection(context, product)
-        with _Into(context, collection):
+        # (an .abc has no materials of its own: Blender gives it this file's, by their names)
+        with _Into(context, collection), contextlib.nullcontext() if item.name.lower().endswith(".abc") else _OwnNames() as own:
             said = None
             for op, settings in tools:
                 try:
@@ -236,26 +276,31 @@ def bring_model(context, lib, product, item, held, textures: bool):
         _gather(context.scene, collection, made)
         missing = 0
         if textures:
-            missing = yield from _dress(lib, product, item, held, made, folder, where)
+            missing = yield from _dress(lib, product, item, held, made, folder, where, own.names if own else {})
             made = _new(before)
-        _pack(made["images"], folder)
+        _pack(made["images"])
         for things in made.values():
             for thing in things:
                 mark(thing, product, item)
         mark(collection, product, item)
         text = say("Imported {}.").format(item.name)
+        if any(c.users and os.path.realpath(bpy.path.abspath(c.filepath)).startswith(os.path.realpath(folder) + os.sep) for c in bpy.data.cache_files):
+            folder = None   # (Blender reads an .abc's or .usd's animation from the file as it plays: it stays until Blender closes)
+            text += " " + say("Its animation is read from the file as it plays, so it's gone once Blender closes: to keep it, unpack the download "
+                              "and import it from there.")
         return text + (" " + say("{} of its textures couldn't be found.").format(missing) if missing else "")
     finally:
-        shutil.rmtree(folder, ignore_errors=True)
+        if folder:
+            shutil.rmtree(folder, ignore_errors=True)
 
 
-def _dress(lib, product, item, held, made: dict, folder: Path, where: dict):
+def _dress(lib, product, item, held, made: dict, folder: Path, where: dict, own: dict):
     """Give what was imported its textures: the pictures it names and Blender didn't find, then what its Unity materials
-    use. Returns how many of those it couldn't be given."""
+    use. own: {a material: its name in the model}. Returns how many of those it couldn't be given."""
     # (by whether the file is there, not whether there's a picture: the .obj importer stands a magenta one in for it)
     lost = [i for i in made["images"] if i.source == "FILE" and not i.packed_file and not os.path.isfile(bpy.path.abspath(i.filepath))]
     named = {i: contents.by_name(held, item, i.filepath or i.name) for i in lost}
-    looks = contents.looks_for(held, item, [_plain(m.name) for m in made["materials"]]) if item.guid else {}
+    looks = contents.looks_for(held, item, list(own.values())) if item.guid else {}
     pictures = contents.pictures_for(held, item, looks.values())
     wanted = [i for i in dict.fromkeys([*filter(None, named.values()), *pictures.values()]) if i not in where]
     if wanted:
@@ -272,8 +317,8 @@ def _dress(lib, product, item, held, made: dict, folder: Path, where: dict):
             missing += 1
     missing += sum(1 for i in pictures.values() if i not in where)
     loaded: dict[str, object] = {}
-    for m in made["materials"]:
-        look = looks.get(_plain(m.name))
+    for m, name in own.items():
+        look = looks.get(name)
         if look:
             _wear(m, look, {g: where[i] for g, i in pictures.items() if i in where}, loaded)
     return missing
@@ -292,12 +337,6 @@ def _swap(lost, path: Path) -> None:
     lost.user_remap(image)
     bpy.data.images.remove(lost)
     image.name = name
-
-
-def _plain(name: str) -> str:
-    """A material's name as the model has it, without the .001 Blender adds when there's one of that name already."""
-    stem, dot, n = name.rpartition(".")
-    return stem if dot and len(n) == 3 and n.isdigit() else name
 
 
 def _picture(path: Path, loaded: dict, data: bool = False):
@@ -384,43 +423,63 @@ def _texture(tree, image, look: dict, shader, down: int):
     return node
 
 
-def _pack(images, folder: Path) -> None:
-    """Keep in the .blend file the pictures that were taken out of an archive: the files they came from are about to go."""
-    top = os.path.normcase(os.path.realpath(folder))
+def _pack(images) -> None:
+    """Keep pictures in the .blend file: what was taken out of an archive is about to go, and a file you share would name
+    the folder on your computer the others are in, and be without them."""
     for image in images:
-        path = os.path.normcase(os.path.realpath(bpy.path.abspath(image.filepath))) if image.filepath else ""
-        if image.source == "FILE" and not image.packed_file and path.startswith(top + os.sep):
-            try:
+        if image.source != "FILE" or not image.filepath:
+            continue
+        name = "//" + os.path.basename(bpy.path.abspath(image.filepath).replace("\\", "/"))
+        try:
+            if not image.packed_file:
                 image.pack()
-                image.filepath = image.filepath_raw = "//" + os.path.basename(image.filepath)
-            except RuntimeError:
-                pass   # (one Blender can't read: left as it is, and shown as missing)
+        except RuntimeError:
+            continue   # (one that isn't there, or Blender can't read: left as it is, and shown as missing)
+        _forget(image, "filepath_raw", name)
+        for held in image.packed_files:
+            _forget(held, "filepath", name)
+
+
+def _forget(thing, at: str, name: str) -> None:
+    """Put a name where a path was. (Blender saves all the room it keeps for a path, with whatever was there before a
+    shorter one: it's written over first.)"""
+    setattr(thing, at, "/" * 1000)
+    setattr(thing, at, name)
 
 
 # ----------------------------------------------------------------------------- .blend files
 
 def blend_holds(path: Path) -> dict:
-    """What's in a .blend file: {"collections", "objects": their names, "scripts": how many}. Nothing is brought in, and
-    nothing in it is run."""
+    """What's in a .blend file: {"collections": the names of those with something in them, "objects": of the objects that
+    are in none of them, "scripts": how many}. Nothing stays in this file, and nothing in that one is run."""
+    before = set(bpy.data.libraries)
     try:
-        with bpy.data.libraries.load(str(path), link=False) as (there, _here):
-            return {"collections": list(there.collections), "objects": list(there.objects),
-                    "scripts": sum(1 for t in there.texts if t.lower().endswith(".py")) or len(there.texts)}
+        # (which object is in which collection is only known once they're linked. bpy.data.temp_data, made for looking, makes
+        # Blender 4 crash)
+        with bpy.data.libraries.load(str(path), link=True) as (there, here):
+            here.collections = list(there.collections)
+            objects = list(there.objects)
+            scripts = sum(1 for t in there.texts if t.lower().endswith(".py")) or len(there.texts)
+        full = {c.name: {o.name for o in c.all_objects} for c in here.collections if c}
+        inside = set().union(*full.values())
+        return {"collections": [name for name, held in full.items() if held], "objects": [o for o in objects if o not in inside],
+                "scripts": scripts}
     except (OSError, RuntimeError, UnicodeDecodeError) as e:
         raise Failed(say("Blender couldn't open {}. It may be from a newer Blender, or damaged.").format(path.name)) from e
+    finally:
+        for linked in set(bpy.data.libraries) - before:
+            bpy.data.libraries.remove(linked)
 
 
-def bring_blend(context, lib, product, item, held, path: Path, what: str, names: list[str], link: bool, folder: Path):
-    """Append (or link) collections or objects from a .blend file. A generator, as bring_model is."""
+def bring_blend(context, lib, product, item, held, path: Path, names: list[str], link: bool, folder: Path):
+    """Append (or link) what's named from a .blend file: ["Collection/Hats", "Object/Hat"]. A generator, as bring_model is."""
     _object_mode(context)
     before = _held()
     collection = _own_collection(context, product)
     with _Into(context, collection):
-        inner = {"collections": "Collection", "objects": "Object"}[what]
         try:
             op = bpy.ops.wm.link if link else bpy.ops.wm.append
-            op(filepath=os.path.join(str(path), inner, names[0]), directory=os.path.join(str(path), inner) + os.sep,
-               filename=names[0], files=[{"name": n} for n in names])
+            op(filepath=os.path.join(str(path), names[0]), directory=str(path) + os.sep, filename=names[0], files=[{"name": n} for n in names])
         except RuntimeError as e:
             raise Failed(say("Blender couldn't import {}.").format(item.name) + " " + _own_words(e, path)) from e
     made = _new(before)
@@ -428,9 +487,9 @@ def bring_blend(context, lib, product, item, held, path: Path, what: str, names:
         raise Failed(say("Blender couldn't import {}.").format(item.name))
     missing = 0
     if not link:
-        missing = yield from _dress(lib, product, item, held, {**made, "materials": []}, folder, {item: path})
+        missing = yield from _dress(lib, product, item, held, made, folder, {item: path}, {})
         made = _new(before)   # (a lost picture has been changed for the real one)
-        _pack(made["images"], folder)
+        _pack(made["images"])
     for things in made.values():
         for thing in things:
             mark(thing, product, item)
@@ -447,11 +506,11 @@ def bring_picture(context, lib, product, item, material: bool):
     try:
         where = yield lambda tell, stop: contents.take_out(lib, product, [item], folder, tell, stop)
         try:
-            image = bpy.data.images.load(str(where[item]), check_existing=not item.inside)
+            image = bpy.data.images.load(str(where[item]), check_existing=False)
         except RuntimeError as e:
             raise Failed(say("Blender couldn't import {}.").format(item.name)) from e
         mark(image, product, item)
-        _pack([image], folder)
+        _pack([image])
         if not material:
             image.use_fake_user = True   # (nothing uses it yet: Blender would leave it out when you save)
             return say("Added {}. Find it wherever Blender asks for an image.").format(item.name)
@@ -482,9 +541,37 @@ def holding(work):
     return work
 
 
+class _Job:
+    """One piece of slow work beside Blender. Its thread only touches this: Blender throws the operator away when another
+    file is opened."""
+
+    def __init__(self, todo):
+        self.todo, self.holding = todo, getattr(todo, "holding", False)
+        self.got = None        # (its answer, what went wrong), once it's done
+        self.part, self.stopped = 0.0, False
+        threading.Thread(target=self.run, name="hoard-import", daemon=True).start()
+
+    def stop(self):
+        """Has Esc been pressed, or the operator gone?"""
+        if self.stopped or session.state.ended:
+            raise contents.Stopped
+
+    def tell(self, part):
+        """How far it's got."""
+        self.part = part
+
+    def run(self):
+        """The thread: the work, or what stopped it."""
+        try:
+            self.got = (self.todo(self.tell, self.stop), None)
+        except BaseException as e:
+            self.got = (None, e)
+
+
 class Slow:
     """An operator whose work is a generator: what it yields is done beside Blender, with how far it's got in the status
-    bar and Esc to stop it, and the rest in Blender itself."""
+    bar and Esc to stop it, and the rest in Blender itself. One at a time: each has to tell what it added from what was
+    there."""
 
     def begin(self, context):
         """The generator that does the work."""
@@ -512,8 +599,11 @@ class Slow:
         """Start it, and keep Blender usable while it reads."""
         if bpy.app.background:
             return self.execute(context)
+        if session.state.importing:
+            self.report({"INFO"}, say("Another import is under way. Wait for it, or press Esc to stop it."))
+            return {"CANCELLED"}
         try:
-            self.work, self.got, self.part, self.stopped = self.begin(context), None, 0.0, False
+            self.work, self.job = self.begin(context), None
             if self.step(context, None, None):
                 return self.result
         except (Failed, contents.CantOpen) as e:
@@ -521,6 +611,7 @@ class Slow:
             return {"CANCELLED"}
         self.timer = context.window_manager.event_timer_add(0.1, window=context.window)
         context.window_manager.modal_handler_add(self)
+        session.state.importing = True
         return {"RUNNING_MODAL"}
 
     def step(self, context, answer, wrong) -> bool:
@@ -531,36 +622,19 @@ class Slow:
         except StopIteration as end:
             self.result = self.over(context, end.value)
             return True
-
-        def stop():
-            """Has Esc been pressed?"""
-            if self.stopped or session.state.ended:
-                raise contents.Stopped
-
-        def tell(part):
-            """How far it's got."""
-            self.part = part
-
-        def run():
-            """The thread: the work, or what stopped it."""
-            try:
-                self.got = (todo(tell, stop), None)
-            except BaseException as e:
-                self.got = (None, e)
-        self.got, self.part, self.stopped, self.holding = None, 0.0, False, getattr(todo, "holding", False)
-        threading.Thread(target=run, name="hoard-import", daemon=True).start()
+        self.job = _Job(todo)
         return False
 
     def modal(self, context, event):
         """While it reads: the status bar, Esc, and going on when it's done."""
         if event.type == "ESC":
-            self.stopped = True
+            self.job.stopped = True
         if event.type != "TIMER":
-            return {"RUNNING_MODAL"} if event.type == "ESC" or self.holding else {"PASS_THROUGH"}
-        if self.got is None:
-            context.workspace.status_text_set(say("Hoard: taking it out of its download, {}%. Esc to stop.").format(int(self.part * 100)))
+            return {"RUNNING_MODAL"} if event.type == "ESC" or self.job.holding else {"PASS_THROUGH"}
+        if self.job.got is None:
+            context.workspace.status_text_set(say("Hoard: taking it out of its download, {}%. Esc to stop.").format(int(self.job.part * 100)))
             return {"PASS_THROUGH"}
-        (answer, wrong), self.got = self.got, None
+        answer, wrong = self.job.got
         try:
             if not self.step(context, answer, wrong):
                 return {"PASS_THROUGH"}
@@ -577,11 +651,12 @@ class Slow:
         return {"CANCELLED"}
 
     def cancel(self, context):
-        """Blender is closing."""
-        self.stopped = True
+        """Another file was opened, or Blender is closing."""
+        self.job.stopped, session.state.importing = True, False
 
     def tidy(self, context) -> None:
         """Take the timer and the status bar's words away."""
+        session.state.importing = False
         context.window_manager.event_timer_remove(self.timer)
         context.workspace.status_text_set(None)
 
@@ -668,13 +743,13 @@ class HOARD_OT_import_blend(Slow, bpy.types.Operator):
         try:
             where = yield lambda tell, stop: contents.take_out(lib, product, [item], folder, tell, stop)
             holds = blend_holds(where[item])
-            what = "collections" if holds["collections"] else "objects"
-            if not holds[what]:
+            names = whole(holds)
+            if not names:
                 raise Failed(say("There's nothing in {} to bring in.").format(item.name))
             if self.every or bpy.app.background:
-                return (yield from bring_blend(context, lib, product, item, held, where[item], what, holds[what],
+                return (yield from bring_blend(context, lib, product, item, held, where[item], names,
                                                self.link and not item.inside, folder))
-            keep_for_asking(lib, product, item, held, where[item], what, holds, folder)
+            keep_for_asking(lib, product, item, held, where[item], holds, folder)
             folder = None   # (HOARD_OT_choose's to tidy now)
             bpy.ops.hoard.choose("INVOKE_DEFAULT")
             return ""
@@ -690,12 +765,17 @@ class HOARD_OT_import_blend(Slow, bpy.types.Operator):
 asking: dict = {}   # the .blend file being asked about, between the two operators
 
 
-def keep_for_asking(lib, product, item, held, path, what, holds, folder) -> None:
+def whole(holds: dict) -> list[str]:
+    """Everything blend_holds found, as Blender's own Append names it."""
+    return [f"Collection/{n}" for n in holds["collections"]] + [f"Object/{n}" for n in holds["objects"]]
+
+
+def keep_for_asking(lib, product, item, held, path, holds, folder) -> None:
     """Hold on to a .blend file that's been taken out, while you choose what to bring in from it."""
     if asking.get("folder"):
         shutil.rmtree(asking["folder"], ignore_errors=True)
     asking.clear()
-    asking.update(lib=lib, product=product, item=item, held=held, path=path, what=what, holds=holds, folder=folder)
+    asking.update(lib=lib, product=product, item=item, held=held, path=path, holds=holds, folder=folder)
 
 
 class HOARD_OT_choose(Slow, bpy.types.Operator):
@@ -715,7 +795,7 @@ class HOARD_OT_choose(Slow, bpy.types.Operator):
         if not asking:
             return {"CANCELLED"}
         self.names.clear()
-        for name in asking["holds"][asking["what"]]:
+        for name in whole(asking["holds"]):
             self.names.add().name = name
         words = {"confirm_text": "Import"} if bpy.app.version >= (4, 1, 0) else {}
         return context.window_manager.invoke_props_dialog(self, width=420, **words)
@@ -726,7 +806,8 @@ class HOARD_OT_choose(Slow, bpy.types.Operator):
         layout.label(text=item.name, icon="FILE_BLEND", translate=False)
         box = layout.box().column(align=True)
         for n in list(self.names)[:self.MOST]:
-            box.prop(n, "ticked", text=n.name, translate=False)
+            kind, _, name = n.name.partition("/")
+            box.prop(n, "ticked", text=name, translate=False, icon="OUTLINER_COLLECTION" if kind == "Collection" else "OBJECT_DATA")
         if len(self.names) > self.MOST:
             box.label(text=say("and {} more, all brought in").format(len(self.names) - self.MOST))
         if not item.inside:
@@ -749,7 +830,7 @@ class HOARD_OT_choose(Slow, bpy.types.Operator):
     def begin(self, context):
         """Bring in what was ticked."""
         a = asking
-        return bring_blend(context, a["lib"], a["product"], a["item"], a["held"], a["path"], a["what"], self.chosen_names,
+        return bring_blend(context, a["lib"], a["product"], a["item"], a["held"], a["path"], self.chosen_names,
                            self.link and not a["item"].inside, a["folder"])
 
     def cancel(self, context):

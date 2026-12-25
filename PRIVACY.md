@@ -52,8 +52,11 @@ computer, and contacts nobody. It keeps a list of what you imported through it i
 
 The Blender add-on reads the same files, on your own computer, and contacts nobody. It keeps a list of what's in each
 archive it has looked in, in Blender's own folder for the add-on. A `.blend` file you import into holds the name, creator,
-store and public page of the products you imported, their folder's name in your library and when, for the credits list:
-never a page of your own as their buyer, a folder of your computer, or anything else in your library.
+store and public page of the products you imported, the file's name, their folder's name in your library and when, for the
+credits list: never a page of your own as their buyer, or the rest of your library. The pictures you import are kept in it, with no
+folder of your computer. Blender itself notes one in two cases: when you import from a `.blend` file, it keeps where that file
+was, as its own Append and Link do, and an animation in an `.abc` or `.usd` file is read from where that file is. Such a
+path can have your account's name on your computer in it.
 
 ## Who Hoard talks to
 

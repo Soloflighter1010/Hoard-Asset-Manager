@@ -57,7 +57,7 @@ def material(name, image=None):
 
 
 empty()
-cube("Rusk", [material("Body"), material("\u9aea Hair")])
+cube("Rusk", [material("Body"), material("\u9aea Hair"), material("Body.001")])   # (a Body.001 of its own)
 bpy.ops.export_scene.fbx(filepath=str(out / "avatar.fbx"))
 empty()
 cube("Hoodie", [material("Cloth", picture("cloth.png", (0.1, 0.2, 0.8, 1.0)))])
@@ -87,6 +87,8 @@ else:
 extra = bpy.data.collections.new("Spare parts")
 bpy.context.scene.collection.children.link(extra)
 cube("Buckle", [], extra)
+cube("Pin", [])   # (in no collection, beside an empty one, as Blender's own first file has)
+bpy.context.scene.collection.children.link(bpy.data.collections.new("Collection"))
 script = bpy.data.texts.new("run_me.py")
 script.write("import bpy\nbpy.app.driver_namespace['hoard_ran'] = True\n")
 script.use_module = True   # (Blender runs it as the file opens, when Auto Run is on)

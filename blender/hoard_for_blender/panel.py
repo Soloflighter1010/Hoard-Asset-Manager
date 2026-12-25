@@ -71,10 +71,19 @@ class HoardAsk(bpy.types.PropertyGroup):
         ("CREATOR", "By creator", "One line for each creator")])
 
 
+def _folder(self, context) -> None:
+    """The library's folder was chosen. Its whole path is kept: Blender's folder button can give one that starts from the
+    file that's open (//), which would be another folder in the next file."""
+    if self.folder.startswith("//"):
+        self.folder = os.path.normpath(bpy.path.abspath(self.folder))   # (which comes back here)
+    else:
+        session.load()
+
+
 class HoardPreferences(bpy.types.AddonPreferences):
     """Where your library is, when it isn't where Hoard says."""
     bl_idname = __package__
-    folder: StringProperty(name="Hoard's downloads folder", subtype="DIR_PATH", update=lambda self, context: session.load(),
+    folder: StringProperty(name="Hoard's downloads folder", subtype="DIR_PATH", update=_folder,
                            description="Leave it empty to use the folder chosen in Hoard's Settings")
 
     def draw(self, context):
