@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **Packages, `.zip`s and Assets stand out in the folders.** A Unity package has a box beside it, a `.zip` a zip, and the **Assets** and
+  **Packages** that a project or a package keeps its files in a drive, with each package in a project's **Packages** as a box too. They
+  used to look like any other folder. The folder that everything is in is in a frame at the top, and pointing at one says what it is.
+
 ## 0.7.1
 
 - **See what you're dragging.** Press on a material's name and move: its picture and name go along with the pointer, out of Hoard's tab and

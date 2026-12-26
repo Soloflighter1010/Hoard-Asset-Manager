@@ -1829,10 +1829,15 @@ def a_drag_begins_once_blender_is_done_with_the_press():
 
 def a_product_in_its_folders():
     """More than a few files are shown as they're kept, a folder at a time; and a search looks in them all."""
+    from types import SimpleNamespace as Some
     state, ask = session.state, choose("Whole Avatar", "PREFAB")
     kitsu = ("Whole.unitypackage", "Assets", "Kitsu")
     names = lambda: [f.name for f in state.files]   # noqa: E731
     same((state.place, state.folders, len(names())), (kitsu, [("More", (*kitsu, "More"), 4)], 16), "straight to where there's a choice")
+    same([contents.sort_of(kitsu, n) for n in range(3)], [contents.PACKAGE, contents.ROOT, None], "the package it came in, and its Assets")
+    same([icon for icon in panel.FOLDER_ICONS.values() if icon not in panel._drawn], [], "icons Blender has")
+    same([panel.HOARD_OT_open_in.description(None, Some(sort=s)) for s in ("PACKAGE", "")],
+         [words.say("A Unity package. Show what's in it"), words.say("Show what's in this folder")])
     same(bpy.ops.hoard.open_in(to="/".join((*kitsu, "More"))), {"FINISHED"})
     same((sorted(names()), state.folders, len(ask.files)), (["Held jacket.prefab", "Held.prefab", "Moved.prefab", "Odd.prefab"], [], 4))
     same((state.tree.outward(state.place), state.tree.outward(kitsu)), (kitsu, None))

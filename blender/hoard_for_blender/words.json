@@ -240,7 +240,10 @@
   "With its constraints": "コンストレイントも設定する",
   "With its constraints: {}.": "設定したコンストレイント: {}。",
   "Words in the name of a file, or of a folder it's in": "ファイル名、または入っているフォルダーの名前に含まれる言葉",
-  "Words in the name of a part, or of a material on it": "パーツの名前、または付いているマテリアルの名前に含まれる言葉"
+  "Words in the name of a part, or of a material on it": "パーツの名前、または付いているマテリアルの名前に含まれる言葉",
+  "A Unity package. Show what's in it": "Unityパッケージです。中身を表示します",
+  "A .zip. Show what's in it": ".zipファイルです。中身を表示します",
+  "Where a Unity project or package keeps its files. Show what's in it": "Unityプロジェクトやパッケージのファイルが入っている場所です。中身を表示します"
  },
  "ko": {
   "The catalog.json in that folder isn't Hoard's.": "그 폴더의 catalog.json은 Hoard의 것이 아니에요.",
@@ -483,6 +486,9 @@
   "With its constraints": "컨스트레인트도 함께",
   "With its constraints: {}.": "설정한 컨스트레인트: {}.",
   "Words in the name of a file, or of a folder it's in": "파일 이름이나 들어 있는 폴더 이름에 있는 단어",
-  "Words in the name of a part, or of a material on it": "파츠 이름이나 입혀진 머티리얼 이름에 있는 단어"
+  "Words in the name of a part, or of a material on it": "파츠 이름이나 입혀진 머티리얼 이름에 있는 단어",
+  "A Unity package. Show what's in it": "Unity 패키지예요. 안에 있는 것을 보여 줘요",
+  "A .zip. Show what's in it": ".zip 파일이에요. 안에 있는 것을 보여 줘요",
+  "Where a Unity project or package keeps its files. Show what's in it": "Unity 프로젝트나 패키지가 파일을 두는 곳이에요. 안에 있는 것을 보여 줘요"
  }
 }

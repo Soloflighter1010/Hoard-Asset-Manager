@@ -27,6 +27,8 @@ ORDER = (PREFAB, MODEL, BLEND, MATERIAL, IMAGE)   # as the panel has them
 KINDS = {**dict.fromkeys((".fbx", ".obj", ".glb", ".gltf", ".vrm", ".stl", ".ply", ".usd", ".usda", ".usdc", ".usdz", ".abc", ".dae"), MODEL),
          ".blend": BLEND,
          **dict.fromkeys((".png", ".jpg", ".jpeg", ".tga", ".tif", ".tiff", ".bmp", ".psd", ".exr", ".hdr", ".webp"), IMAGE)}
+PACKAGE, ARCHIVE, ROOT = "PACKAGE", "ARCHIVE", "ROOT"   # folders that aren't like the others (sort_of)
+ROOTS = ("Assets", "Packages")   # the outermost folders of a Unity project, and of what a package puts in one
 UNITY = {".prefab": PREFAB, ".mat": MATERIAL}   # what only a Unity package can say enough about: they name others by GUID
 ARCHIVES = (".zip", ".unitypackage")
 FORMAT = 3                       # of what's kept about each archive: raised when more is
@@ -150,6 +152,25 @@ class Folder:
         found = self.at(place)
         out = [self.inward((*place, name)) for name in sorted(found.folders, key=str.casefold)] if found else []
         return [(" / ".join(to[len(place):]), to, self.at(to).count) for to in out]
+
+
+def sort_of(place: tuple, at: int = -1) -> str | None:
+    """What one of the folders in a place is (the last, unless at says): a Unity package (PACKAGE), as a download or as one of
+    those in a project's Packages; a .zip (ARCHIVE); the Assets or Packages at the top of a project, a package or a .zip (ROOT);
+    or None, for a folder like any other."""
+    if not place:
+        return None
+    at %= len(place)
+    name = place[at]
+    if name.lower().endswith(".unitypackage"):
+        return PACKAGE
+    if name.lower().endswith(".zip"):
+        return ARCHIVE
+    if name in ROOTS and (at == 0 or place[at - 1].lower().endswith(ARCHIVES)):
+        return ROOT
+    if at and place[at - 1] == "Packages" and sort_of(place, at - 1) == ROOT:
+        return PACKAGE
+    return None
 
 
 def folders(items: list) -> Folder:
