@@ -467,6 +467,79 @@ class Animators(IsolatedTestCase):
         self.assertIsNone(reader.clip("ee" * 16, 7400000))
 
 
+class ItsMenu(IsolatedTestCase):
+    """The toggles of the avatar's own menu, which its animator follows: switches in Blender too."""
+
+    @staticmethod
+    def said(dressed) -> list:
+        """Its switches, by name: (on as it begins, [(what it shows, whether)], [(a shape key, to what)], its group)."""
+        return [(s.name, s.on, [(n.name, on) for n, on in s.shows], [(k, v) for _, k, v in s.keys], s.group) for s in dressed.switches]
+
+    @staticmethod
+    def picker(*states, default: int = 0) -> dict:
+        """An animator with one layer that goes to a state for each value of Outfit: states [(its value, an animation's GUID)]."""
+        things = [(91, 1, "AnimatorController", {"m_AnimatorParameters": [{"m_Name": "Outfit", "m_Type": 3, "m_DefaultInt": default}],
+                                                 "m_AnimatorLayers": [{"m_StateMachine": here(2), "m_DefaultWeight": 1, "m_SyncedLayerIndex": -1}]}),
+                  (1107, 2, "AnimatorStateMachine", {"m_DefaultState": here(3), "m_AnyStateTransitions": [here(100 + n) for n in range(len(states))]}),
+                  (1102, 3, "AnimatorState", {"m_Motion": "{fileID: 0}", "m_WriteDefaultValues": 1})]
+        for n, (value, clip_guid) in enumerate(states):
+            things += [(1102, 10 + n, "AnimatorState", {"m_Motion": "{fileID: 7400000, guid: " + clip_guid + ", type: 2}", "m_WriteDefaultValues": 1}),
+                       (1101, 100 + n, "AnimatorStateTransition", {"m_Conditions": [{"m_ConditionMode": 6, "m_ConditionEvent": "Outfit", "m_EventTreshold": value}],
+                                                                   "m_DstState": here(10 + n), "m_HasExitTime": 0})]
+        return {"FX.controller": text(*things)}
+
+    def test_a_toggle_of_its_animator(self):
+        prefab, dressed = opened("Kitsu.prefab")
+        self.assertIn(("Clothes/Scarf", False, [("Scarf", True)], [], ""), self.said(dressed), "in a menu in its menu, without Unity's bold")
+        self.assertEqual(dressed.rest[node(prefab, "Scarf")], False)
+        self.assertNotIn("Clothes/Wave", [s.name for s in dressed.switches], "a button that changes nothing that shows")
+
+    def test_one_that_begins_on(self):
+        prefab, dressed = opened("Kitsu.prefab", Files({"Values.asset": sample.values(Clothes_Scarf=1)}))
+        self.assertIn(("Clothes/Scarf", True, [("Scarf", True)], [], ""), self.said(dressed))
+        self.assertEqual((dressed.rest[node(prefab, "Scarf")], dressed.visible(node(prefab, "Scarf"))), (False, True))
+
+    def test_a_picker_and_its_shape_keys(self):
+        """An outfit picker: one setting, a toggle for each of its values, only one on at once. A shape key the one that begins on sets is put
+        back with it off, and set again after."""
+        smile, hat = "51" * 16, "52" * 16
+        files = Files({**self.picker((1, smile), (2, hat), default=1), smile: clip("Smile", ("Body", 137, "blendShape.Smile", 100)),
+                       hat: clip("No hat", ("Hat", 1, "m_IsActive", 0)), "Values.asset": sample.values(Clothes_Scarf=0),
+                       "Clothes menu.asset": sample.menu("Clothes", {"name": "Smiling", "type": 102, "parameter": "Outfit", "value": 1},
+                                                         {"name": "Bare head", "type": 102, "parameter": "Outfit", "value": 2})})
+        prefab, dressed = opened("Kitsu.prefab", files)
+        found = {s[0]: s for s in self.said(dressed)}
+        self.assertEqual(found["Clothes/Smiling"], ("Clothes/Smiling", True, [], [("Smile", 100.0)], "Outfit"))
+        self.assertEqual(found["Clothes/Bare head"], ("Clothes/Bare head", False, [("Hat", False)], [], "Outfit"))
+        first, body = dressed.from_switches, node(prefab, "Body")
+        self.assertEqual([v for n, k, v in dressed.keys[:first] if k == "Smile" and n is body][-1], 0.0, "with all of them off")
+        self.assertEqual([v for n, k, v in dressed.keys[first:] if k == "Smile" and n is body], [100.0], "as it begins")
+        self.assertTrue(dressed.visible(node(prefab, "Hat")))
+
+    def test_vrcfurys_own_menu(self):
+        """A Full Controller's menu, under its prefix, works its own animator: a setting it doesn't share isn't the avatar's."""
+        fc = lambda shared: sample.fury(9, 1, ("FullController", {   # noqa: E731
+            "controllers": [{"controller": {"objRef": ref("FX.controller", 9100000, 2), "id": ""}, "type": 5}],
+            "menus": [{"menu": {"objRef": ref("Clothes menu.asset", 11400000, 2), "id": ""}, "prefix": "Extra"}],
+            "prms": [{"parameters": {"objRef": ref("Values.asset", 11400000, 2), "id": ""}}], "globalParams": shared}))
+        for shared in ([], ["Clothes/Scarf"]):
+            avatar = text(*sample.thing(1, "Kitsu"), (114, 5, "MonoBehaviour", {"m_GameObject": here(1), "m_Enabled": 1, "m_Script": sample.DESCRIPTOR,
+                                                                               "m_Name": "", "customizeAnimationLayers": 0}),
+                          fc(shared), *sample.thing(600, "Scarf", 2, (0, 1.4, 0), sample.cube(600, "Red.mat")))
+            _, dressed = opened("Bare.prefab", Files({"Bare.prefab": avatar}))
+            self.assertEqual([s[:3] for s in self.said(dressed)], [("Extra/Scarf", False, [("Scarf", True)])], shared)
+
+    def test_a_menu_in_itself(self):
+        files = Files({"Clothes menu.asset": sample.menu("Clothes", {"name": "Again", "type": 103, "subMenu": ref("Menu.asset", 11400000, 2)},
+                                                         {"name": "Scarf", "type": 102, "parameter": "Clothes/Scarf"})})
+        self.assertEqual([s.name for s in opened("Kitsu.prefab", files)[1].switches].count("Clothes/Scarf"), 1)
+
+    def test_a_damaged_menu_changes_nothing(self):
+        for data in (b"", b"%YAML 1.1\n--- !u!114 &11400000\nMonoBehaviour:\n  controls: 7\n", b"\0" * 50):
+            prefab, dressed = opened("Kitsu.prefab", Files({"Menu.asset": data}))
+            self.assertNotIn("Scarf", [n.name for n in prefab.nodes if n.mesh and dressed.visible(n)])
+
+
 class ReadingItsFiles(IsolatedTestCase):
     def test_unitys_text(self):
         [one] = unityyaml.objects("%YAML 1.1\n--- !u!114 &-5 stripped\nMonoBehaviour:\n  a: 'it''s'\n  b: \"\\u9AEA\"\n  c: {x: 1, y: {fileID: -7}}\n  d:\n  - e: 1\n    f: two words\n"

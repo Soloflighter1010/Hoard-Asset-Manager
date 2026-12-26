@@ -39,7 +39,7 @@ def keep(work, dressed, holder, others=()) -> int:
     which = {ob: n for n, ob in enumerate([*(ob for _, ob in objects), *others])}
     said = {"of": mark, "rest": [bool(v) for v in dressed.rest.values()], "parts": parts,
             "keys": [[which[ob], name, value] for (ob, name), value in work.rested.items() if ob in which],
-            "toggles": [{"name": s.name, "on": s.on, "shows": [[nodes[node], bool(on)] for node, on in s.shows],
+            "toggles": [{"name": s.name, "on": s.on, **({"group": s.group} if getattr(s, "group", "") else {}), "shows": [[nodes[node], bool(on)] for node, on in s.shows],
                          "keys": [[None if node is None else which[work.made[node]], name, value] for node, name, value in s.keys if node is None or node in work.made]}
                         for s in dressed.switches]}
     said["toggles"] = [t for t in said["toggles"] if does_something(said, t)]
@@ -91,7 +91,17 @@ def holder_of(ob):
 
 
 def switch(holder, which: int, toggle: int, on: bool) -> None:
-    """Turn one of them on or off."""
+    """Turn one of them on or off. One of a group (an outfit picker's, that's one setting of the avatar's) turns the others of it off."""
+    group = held(holder)[which]["toggles"][toggle].get("group")
+    if on and isinstance(group, str) and group:
+        for n, other in enumerate(held(holder)[which]["toggles"]):
+            if n != toggle and other.get("group") == group and other.get("on"):
+                _switch(holder, which, n, False)
+    _switch(holder, which, toggle, on)
+
+
+def _switch(holder, which: int, toggle: int, on: bool) -> None:
+    """Turn one of them on or off, by itself."""
     every = held(holder)
     said = every[which]
     about = said["toggles"][toggle]

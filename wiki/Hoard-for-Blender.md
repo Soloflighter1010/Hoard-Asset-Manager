@@ -154,14 +154,15 @@ that all it uses is in the package.
 
 ### Toggles
 
-Select an avatar you've imported, or any part of it, and open **Toggles** (0.6.0). Its VRCFury toggles are there, under the menus they're
-in. Each one shows or hides what it does in VRChat, and sets the same shape keys, so the body under a jacket is hidden with the
-jacket on.
+Select an avatar you've imported, or any part of it, and open **Toggles** (0.6.0). Its toggles are there, under the menus they're
+in: the toggles and buttons of its own menu in VRChat, worked out from its animators, and those made with VRCFury. Each one shows or
+hides what it does in VRChat, and sets the same shape keys, so the body under a jacket is hidden with the jacket on.
 
 - They're kept in your `.blend` file, so they work without the download, and after you rename things.
 - An outfit you put on the avatar adds its own.
 - Turning one off puts its shape keys back as they were when it came in.
-- Only toggles made with VRCFury are listed, and not its sliders. Use the Outliner and the shape keys for the rest.
+- The toggles of an outfit picker, that share one of the avatar's settings, turn each other off, as they do in VRChat.
+- Sliders and the menu's puppets aren't listed. Use the Outliner and the shape keys for the rest.
 
 ## What it needs
 

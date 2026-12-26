@@ -122,6 +122,10 @@ class Reader:
                 out.update({text(p.get("name")): num(p.get("defaultValue")) for p in dicts(thing.fields.get("parameters")) if p.get("name")})
         return out
 
+    def defaults(self, guid: str) -> dict[str, float]:
+        """{one of a controller's own values: what it is to begin with}."""
+        return dict(_Animator(self, guid, {}).values)
+
     def begins(self, guid: str, given: dict[str, float]) -> Said:
         """What a controller sets as it begins. given: what its values are, where that isn't what it says itself."""
         return _Animator(self, guid, given).settle()
