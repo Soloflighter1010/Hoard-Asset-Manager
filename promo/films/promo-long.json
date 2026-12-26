@@ -727,6 +727,65 @@
     ],
     [
      1.5,
+     "working"
+    ],
+    [
+     8,
+     "success"
+    ]
+   ],
+   "image": "blender",
+   "side": "left",
+   "text": {
+    "en": {
+     "kicker": "Hoard for Blender",
+     "title": "Into Blender too",
+     "body": "Your downloads, in Blender's sidebar. Bring in a whole avatar with its materials, or just one model.",
+     "points": [
+      "Send a model back to your Unity project"
+     ]
+    },
+    "ja": {
+     "kicker": "Hoard for Blender",
+     "title": "Blenderにも",
+     "body": "ダウンロードしたものが、Blenderのサイドバーに。アバターをマテリアルごと丸ごと、モデルひとつだけでも。",
+     "points": [
+      "モデルをUnityプロジェクトに送れる"
+     ]
+    },
+    "ko": {
+     "kicker": "Hoard for Blender",
+     "title": "Blender에도",
+     "body": "다운로드한 것이 Blender 사이드바에 나와요. 아바타를 머티리얼까지 통째로, 또는 모델 하나만 가져와요.",
+     "points": [
+      "모델을 Unity 프로젝트로 보내기"
+     ]
+    }
+   },
+   "focus": [
+    {
+     "at": 1.5,
+     "box": "panel",
+     "pad": 4,
+     "lens": false
+    },
+    [
+     7,
+     "import",
+     6
+    ]
+   ]
+  },
+  {
+   "type": "shot",
+   "bars": 3,
+   "mascot": [
+    [
+     0,
+     "idle"
+    ],
+    [
+     1.5,
      "sleep"
     ]
    ],
@@ -906,17 +965,17 @@
     "en": {
      "line": "Free and open source.",
      "platforms": "Windows · macOS · Linux",
-     "fine": "Products shown are from the maintainer's own library, pictured by their creators: hoard.furryup.link/credits.html\nNot affiliated with VRChat, Booth, Gumroad, Payhip or itch.io."
+     "fine": "Products shown are from the maintainer's own library, pictured by their creators: hoard.furryup.link/credits.html\nNot affiliated with VRChat, Unity, Blender, Booth, Gumroad, Payhip or itch.io."
     },
     "ja": {
      "line": "無料でオープンソース。",
      "platforms": "Windows · macOS · Linux",
-     "fine": "紹介している商品はメンテナー自身のライブラリのもので、画像は各作者のものです: hoard.furryup.link/credits.html\nVRChat、Booth、Gumroad、Payhip、itch.ioとは関係ありません。"
+     "fine": "紹介している商品はメンテナー自身のライブラリのもので、画像は各作者のものです: hoard.furryup.link/credits.html\nVRChat、Unity、Blender、Booth、Gumroad、Payhip、itch.ioとは関係ありません。"
     },
     "ko": {
      "line": "무료이고 오픈 소스예요.",
      "platforms": "Windows · macOS · Linux",
-     "fine": "보여 드린 상품은 관리자 본인의 라이브러리에 있는 것이고, 이미지는 각 제작자의 것이에요: hoard.furryup.link/credits.html\nVRChat, Booth, Gumroad, Payhip, itch.io와는 관계가 없어요."
+     "fine": "보여 드린 상품은 관리자 본인의 라이브러리에 있는 것이고, 이미지는 각 제작자의 것이에요: hoard.furryup.link/credits.html\nVRChat, Unity, Blender, Booth, Gumroad, Payhip, itch.io와는 관계가 없어요."
     }
    }
   }
