@@ -221,6 +221,8 @@ def get_api_library(self, path, body, query):
     mine = [{"id": x["id"], "name": x["name"], "kind": x.get("kind"), "items": [k for k in x["items"] if k not in hidden_now],
              "owned": len([k for k in x["items"] if k in keys]),
              "adult": app.sets.holds_adult(x, grown, marks["not_adult"])} for x in app.sets.SetStore().view()["sets"]]
+    held = {s: app.signed_in(srv.cfg, s) for s in app.STORES if srv.cfg[s].get("enabled", True)}
+    listed = {i["store"] for i in items}
     from ..stores import health
     return self._json({"items": shown, "tagset": app.tag_overview(tagdata, counted), "stores": stores, "store_health": health.snapshot(),
                        "privacy": privacy, "sets": mine,
@@ -230,8 +232,10 @@ def get_api_library(self, path, body, query):
                        "downloadable": [s for s in app.DOWNLOADABLE if s not in app.RETIRED],
                        "importable": [s for s in app.IMPORTABLE if s not in app.RETIRED],
                        "itch_key": app.vault.has_key(srv.cfg, "itch"),
-                       # which stores Hoard holds a sign-in for, so Stores offers Sign in or Sign out, not both
-                       "signed_in": {s: app.signed_in(srv.cfg, s) for s in app.STORES if srv.cfg[s].get("enabled", True)},
+                       # which stores you're signed in to (they have Sign out, the rest Sign in), and those with something of
+                       # yours to sign out of all the same: what was read before a sign-in ended, and its cookies
+                       "signed_in": {s: on and not srv.lib.signed_out(s) for s, on in held.items()},
+                       "sign_out": [s for s, on in held.items() if on and (not srv.lib.signed_out(s) or s in listed)],
                        "signins": str(app.signins_root(srv.cfg)), "signins_note": app.signin_protection(srv.cfg),
                        "store_sites": app.store_sites(), "version": app.__version__,
                        "enabled": {s: bool(srv.cfg[s].get("enabled", True)) for s in app.STORES},

@@ -731,7 +731,7 @@
  "Opening that link in Hoard's window.": "そのリンクをHoardのウィンドウで開いています。",
  "That link didn't open.": "そのリンクは開けませんでした。",
  "Hoard's browser isn't installed, so Hoard can't sign in to or read your stores until it is. To install it later, open Settings and choose Set up Hoard again. Go on anyway?": "Hoardのブラウザーがインストールされていないため、インストールするまでHoardはストアにサインインしたり読み込んだりできません。あとでインストールするには、設定を開き、「Hoardをもう一度セットアップ」を選んでください。このまま続けますか?",
- "You haven't picked a store, so Hoard won't read any purchases until you do. To pick one later, open Settings and look under Stores. Go on anyway?": "ストアを選んでいないため、選ぶまでHoardは購入品を読み込みません。あとで選ぶには、設定を開き、「ストア」を見てください。このまま続けますか?",
+ "You haven't picked a store, so Hoard won't read any purchases until you do. To pick one later, choose Stores in the Menu. Go on anyway?": "ストアを選んでいないため、選ぶまでHoardは購入品を読み込みません。あとで選ぶには、メニューの「ストア」を開いてください。このまま続けますか?",
  "You haven't added a Payhip shop, so Hoard won't find your Payhip purchases until you do (in Settings, or by importing a shop's page). Go on anyway?": "Payhipのショップを追加していないため、追加するまで(設定から、またはショップのページを取り込んで)HoardはPayhipの購入品を見つけられません。このまま続けますか?",
  "You haven't signed in to any store yet, so Hoard can't read your library until you do. Go on anyway?": "まだどのストアにもサインインしていないため、サインインするまでHoardはライブラリを読み込めません。このまま続けますか?",
  "Go on anyway": "このまま続ける",
@@ -2064,7 +2064,7 @@
  "Menu": "メニュー",
  "Sync reads what you own on {0}, then downloads anything new.": "同期は、{0}で持っているものを読み込み、新しいものをダウンロードします。",
  "It can take a while. You can keep using Hoard, and stop it from Tasks.": "しばらくかかることがあります。その間もHoardを使えて、タスクから止められます。",
- "No stores are switched on in Settings.": "設定でオンになっているストアがありません。",
+ "Add a store first. Sync reads the ones you use.": "先にストアを追加してください。同期は、使っているストアを読み込みます。",
  "Sync reads what you own from your stores, then downloads anything new. Stores, in the Menu, is where you sign in, read one store again, or import saved pages instead. In Settings, a routine check can do this for you, and asks before it downloads anything.": "同期は、ストアから持っているものを読み込み、新しいものをダウンロードします。メニューの「ストア」では、サインインしたり、ひとつのストアを読み直したり、代わりに保存したページを取り込んだりできます。設定の定期チェックを使えば自動で行い、ダウンロードの前に確認します。",
  "Tags, Stores, Rescan and Settings. Settings has your language, light or dark, themes, styles and text size; the routine check; previous versions; more library folders; and Backup, for your tags, sets and settings. This tour is there too.": "タグ、ストア、再スキャン、設定。設定には、言語、ライト・ダーク、テーマ、スタイル、文字の大きさ、定期チェック、以前のバージョン、ライブラリフォルダーの追加、そしてタグ・セット・設定のバックアップがあります。このツアーもここにあります。",
  "Search for one kind of thing": "ひとつの種類だけを検索",
@@ -3478,5 +3478,10 @@
  "And that one?": "その箱は?",
  "One more": "もう1つ",
  "Everyone back in": "みんな箱に戻す",
- "Hoard is in your hoard!": "あなたのコレクションにHoardが入りました!"
+ "Hoard is in your hoard!": "あなたのコレクションにHoardが入りました!",
+ "Which stores do you buy from?": "どのストアで買っていますか?",
+ "Add a store": "ストアを追加",
+ "Choose one to sign in to it. Hoard reads what you own there, using your own sign-in.": "選ぶと、そのストアのサインイン画面が開きます。Hoardはあなた自身のサインインで、購入したものを読み込みます。",
+ "Add {0}": "{0}を追加",
+ "No stores are switched on in Settings.": "設定でオンになっているストアがありません。"
 }

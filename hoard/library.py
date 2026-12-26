@@ -377,6 +377,7 @@ class Library:
                     **{k: clean_text(info[k], 40) for k in ("refreshed", "updated", "first_read") if isinstance(info.get(k), str)},
                     **({"source": info["source"]} if info.get("source") in ("import", "refresh") else {}),
                     **({"partial": True} if info.get("partial") is True else {}),   # (never read whole)
+                    **({"signed_out": True} if info.get("signed_out") is True else {}),   # (asked, it said so: signed_out)
                     **adapters()[store].library_state(info),
                 }
         return out
@@ -448,8 +449,9 @@ class Library:
             merged.update({i["key"]: i for i in items})
             self.data["items"] = [i for i in self.data["items"] if i["store"] != store] + list(merged.values())
             kept = kept or {}
+            out = self.signed_out(store)   # (saved pages say nothing of a sign-in)
             self.data["stores"][store] = {"updated": kept.get("updated") or now_iso(), "count": len(merged), "error": None,
-                                          "source": kept.get("source") or "import",
+                                          "source": kept.get("source") or "import", **({"signed_out": True} if out else {}),
                                           "first_read": kept["first_read"] if isinstance(kept.get("first_read"), str) else first}
             self.save()
             return len(merged)
@@ -481,12 +483,32 @@ class Library:
         _forget_pictures(gone, kept)
         return len(gone)
 
-    def set_error(self, store: str, message: str) -> None:
-        """Note a problem with a store without touching its items."""
+    def set_error(self, store: str, message: str, signed_out: bool = False) -> None:
+        """Note a problem with a store without touching its items. signed_out: it's that the store asked Hoard to sign in."""
         with self.lock:
             s = self.data["stores"].setdefault(store, {"updated": None, "count": 0})
             s["error"] = message
+            if signed_out:
+                s["signed_out"] = True
             self.save()
+
+    def signed_out(self, store: str) -> bool:
+        """Did this store say Hoard isn't signed in, the last time it was asked? Its cookies don't say: stores give them to
+        everyone who opens a page. (Before 6.0 beta 10 only what went wrong was kept, in words.)"""
+        with self.lock:
+            info = self.data["stores"].get(store) or {}
+            return store != "itch" and (info.get("signed_out") is True   # (itch.io's is an API key, not a sign-in)
+                                        or str(info.get("error") or "").startswith("Not signed in"))
+
+    def signing_in(self, store: str) -> None:
+        """You've just been through this store's sign-in: what it said before no longer stands."""
+        with self.lock:
+            info = self.data["stores"].get(store)
+            if info and self.signed_out(store):
+                info.pop("signed_out", None)
+                if str(info.get("error") or "").startswith("Not signed in"):
+                    info["error"] = None
+                self.save()
 
     def snapshot(self) -> tuple[list[dict], dict]:
         """The items and each store's notes as they are now, to read without holding the lock. Every change replaces
