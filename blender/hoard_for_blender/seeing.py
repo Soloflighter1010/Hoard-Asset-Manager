@@ -16,7 +16,7 @@ from pathlib import Path
 import bpy
 import numpy
 
-from . import contents, session, unpacking
+from . import contents, session, sketching, unpacking
 from .shared import targa
 
 AT_ONCE = 12                     # images taken out in one reading of a package
@@ -46,6 +46,11 @@ def has_none(item) -> bool:
     return key(item) in session.state.no_picture
 
 
+def is_to_come(item) -> bool:
+    """Is a picture of it still to be drawn? (That takes a few seconds.)"""
+    return key(item) in session.state.to_draw or session.state.sketching is not None and any(name == key(item) for name, _ in session.state.sketching["batch"])
+
+
 def _icon(item, name: str) -> int:
     """The icon of the picture kept under this name, once it's been read; 0 until then, or when there's none."""
     s = session.state
@@ -64,7 +69,9 @@ def _icon(item, name: str) -> int:
     s.spent += time.monotonic() - began
     if found:
         return s.pictures[name].icon_id
-    if found is None:
+    if found is None and item.kind != contents.IMAGE:
+        sketching.ask(name, item)
+    elif found is None:
         s.wanted.pop(name, None)
         s.wanted[name] = item   # (the last asked for is what's in sight now)
         _fetch()
@@ -74,14 +81,17 @@ def _icon(item, name: str) -> int:
 
 
 def _there(item, name: str) -> bool | None:
-    """Read the picture that's there already: Unity's, or the small copy made before. False when there's none to be had; None
-    when one has to be made from the image."""
+    """Read the picture that's there already: Unity's, or the one made before. False when there's none to be had; None
+    when one has to be made, from the image, or by drawing it."""
     if item.picture and not name.endswith(SHARP) and _unitys(item, name):
         return True
+    if item.kind != contents.IMAGE and sketching.able(item):
+        kept = sketching.kept(item)
+        return read(name, kept) if kept is not None and kept.is_file() else None if kept is not None else False
     if item.kind != contents.IMAGE or not 0 < (item.size or 0) <= MOST:
         return False
     kept = _kept(item)
-    return _read(name, kept) if kept is not None and kept.is_file() else None
+    return read(name, kept) if kept is not None and kept.is_file() else None
 
 
 def _unitys(item, name: str) -> bool:
@@ -92,14 +102,14 @@ def _unitys(item, name: str) -> bool:
         with open(file, "rb") as f:
             f.seek(at)
             (folder / "picture.png").write_bytes(f.read(size))
-        return _read(name, folder / "picture.png")
+        return read(name, folder / "picture.png")
     except OSError:
         return False
     finally:
         shutil.rmtree(folder, ignore_errors=True)
 
 
-def _read(name: str, path: Path) -> bool:
+def read(name: str, path: Path) -> bool:
     """Have Blender read a picture. One it can't is let go of."""
     pictures = session.state.pictures
     if name in pictures:
@@ -170,7 +180,7 @@ def _made(batch: dict, name: str, item, path: Path | None) -> None:
     s = session.state
     if s.coming is not batch or s.pictures is None:
         return   # (another product has been chosen since)
-    if path is None or not _read(name, path):
+    if path is None or not read(name, path):
         s.no_picture.add(name)
         return
     kept, held = _kept(item), s.pictures[name]

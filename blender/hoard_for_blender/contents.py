@@ -13,6 +13,7 @@ import os
 import posixpath
 import re
 import shutil
+import unicodedata
 import zipfile
 import zlib
 from pathlib import Path
@@ -81,6 +82,12 @@ class Item:
         return self.path.rsplit("/", 1)[-1]
 
     @property
+    def folder(self) -> tuple:
+        """The folders it's in, the outermost first: an archive is one too."""
+        *archives, last = (self.source, *self.inside)
+        return tuple(part for path in (*archives, last.rpartition("/")[0]) for part in path.split("/") if part)
+
+    @property
     def where(self) -> str:
         """Where it is, to read: the download, and its place in that."""
         return " › ".join((self.source, *self.inside))
@@ -105,6 +112,68 @@ class Contents:
     def of(self, which: str) -> list[Item]:
         """The items of one kind."""
         return [i for i in self.items if i.kind == which]
+
+
+class Folder:
+    """A folder of some files: folders ({a name: the Folder in it}), files (those straight in it) and count (those anywhere in it)."""
+
+    def __init__(self):
+        self.folders: dict[str, Folder] = {}
+        self.files: list[Item] = []
+        self.count = 0
+
+    def at(self, place: tuple):
+        """The folder at a place in this one, or None."""
+        found = self
+        for name in place:
+            found = found.folders.get(name) if found else None
+        return found
+
+    def inward(self, place: tuple) -> tuple:
+        """From a place, past every folder that holds nothing but one other."""
+        found = self.at(place)
+        while found is not None and not found.files and len(found.folders) == 1:
+            [(name, found)] = found.folders.items()
+            place = (*place, name)
+        return place
+
+    def outward(self, place: tuple) -> tuple | None:
+        """From a place, to the one it was opened from; None at the outermost."""
+        for n in range(len(place) - 1, -1, -1):
+            found = self.at(place[:n])
+            if found.files or len(found.folders) > 1:
+                return place[:n]
+        return None
+
+    def listed(self, place: tuple) -> list[tuple]:
+        """The folders at a place: [(what it's called, the place it opens, how many files are in it)], each as far in as there's a choice."""
+        found = self.at(place)
+        out = [self.inward((*place, name)) for name in sorted(found.folders, key=str.casefold)] if found else []
+        return [(" / ".join(to[len(place):]), to, self.at(to).count) for to in out]
+
+
+def folders(items: list) -> Folder:
+    """Some files, in their folders."""
+    out = Folder()
+    for item in items:
+        at = out
+        at.count += 1
+        for name in item.folder:
+            at = at.folders.setdefault(name, Folder())
+            at.count += 1
+        at.files.append(item)
+    return out
+
+
+def matching(items: list, search: str) -> list:
+    """Those with every word asked for in their name, or in that of a folder they're in."""
+    words = _plain(search).split()
+    return [i for i in items if all(w in _plain(i.where) for w in words)] if words else items
+
+
+def _plain(text: str) -> str:
+    """Text to search in: any width and any case."""
+    return unicodedata.normalize("NFKC", text).casefold()
 
 
 def why(e: BaseException) -> str:

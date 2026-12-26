@@ -263,6 +263,17 @@ The newest work, and what's left before 6.0 besides Unity 6 (#442).
 - [x] [#777](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/777) — Select several: remove the ones you chose from Local.
 - [x] [#784](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/784) — Hoard for Blender: avatars whose models were unpacked come in right, and their toggles are switches.
 - [x] [#750](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/750) — Mac builds back in the betas.
+- [x] [#785](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/785) — Hoard for Blender: a Unity material's matcaps.
+- [x] [#786](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/786) — Hoard for Blender: a download's folders, and a search in it.
+- [x] [#787](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/787) — Hoard for Blender: a bone collection for each armature an avatar is made of.
+- [x] [#788](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/788) — Hoard for Blender: a prefab's own bones for a mesh, not its model's.
+- [x] [#789](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/789) — Hoard for Blender: drag a material onto a part.
+- [x] [#790](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/790) — Hoard for Blender: every shape key a model has.
+- [x] [#791](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/791) — Hoard for Blender: VRChat's constraints, and Unity's.
+- [x] [#792](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/792) — Hoard for Blender: shape keys as strong as Unity has them, and kept in range.
+- [x] [#793](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/793) — Hoard for Blender: merge armatures, or don't.
+- [x] [#794](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/794) — Hoard for Blender: pictures of what's in a Unity project.
+- [ ] [#795](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/795) — Hoard for Blender: Poiyomi's glitter.
 - [ ] [#751](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/751) — The promo films, posters and store covers made again for 6.0.
 
 ## Later and research

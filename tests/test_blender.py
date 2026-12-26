@@ -160,10 +160,10 @@ class YourUnityProjects(Built):
         before = everything(self.mine)
         held = self.contents.look_in_project(self.lib, p, self.home / "kept")
         names = {k: sorted(i.name for i in held.of(k)) for k in self.contents.ORDER}
-        self.assertEqual(names["MODEL"], ["Cape.fbx", "Jacket.fbx", "Kitsu.fbx", "Old jacket.fbx", "Single.fbx", "not seen yet.fbx"], "not what Unity passes by, nor its own Library")
-        self.assertEqual(names["MATERIAL"], ["Base.mat", "Cloth.mat", "Red.mat", "Skin.mat"], "with those of packages kept in it")
+        self.assertEqual(names["MODEL"], ["Cape.fbx", "Jacket.fbx", "Kitsu.fbx", "Odd.fbx", "Old jacket.fbx", "Single.fbx", "not seen yet.fbx"], "not what Unity passes by, nor its own Library")
+        self.assertEqual(names["MATERIAL"], ["Base.mat", "Cloth.mat", "Red.mat", "Shiny.mat", "Skin.mat"], "with those of packages kept in it")
         self.assertIn("Kitsu.prefab", names["PREFAB"])
-        self.assertEqual((names["BLEND"], names["IMAGE"]), ([], ["cloth.png", "skin.png"]))
+        self.assertEqual((names["BLEND"], names["IMAGE"]), ([], ["cloth.png", "mask.png", "matcap.png", "skin.png"]))
         self.assertIsNone(next(i for i in held.items if i.name == "not seen yet.fbx").guid)
         reads = mock.Mock(side_effect=self.contents._known)
         with mock.patch.object(self.contents, "_known", reads):
@@ -614,20 +614,21 @@ class TheAddOn(Built):
 
     def test_it_never_runs_whats_in_a_file(self):
         """Blender's Auto Run is never turned on, no script is run, and nothing is asked of the internet. The one program it starts is
-        Blender itself, with no window, to draw a picture (picturing.py): with the scripts a file may have switched off."""
+        Blender itself, with no window, to draw a picture (picturing.py, sketching.py): with the scripts a file may have switched off."""
         for f in SOURCE.glob("*.py"):
             text = f.read_text("utf-8")
             for never in ("use_scripts_auto_execute", "use_scripts=", "exec(", "eval(", "subprocess", "os.system", "Popen", "shell=", "urllib.request", "import requests",
                           "import socket", "--enable-autoexec"):
-                if f.name != "picturing.py" or never not in ("subprocess", "Popen"):
+                if f.name not in ("picturing.py", "sketching.py") or never not in ("subprocess", "Popen"):
                     self.assertNotIn(never, text, f.name)
-        tree = ast.parse((SOURCE / "picturing.py").read_text("utf-8"))
-        [started] = [n for n in ast.walk(tree) if isinstance(n, ast.Call) and ast.unparse(n.func).startswith("subprocess.")]
-        said = [ast.unparse(x) for x in started.args[0].elts]
-        self.assertEqual((ast.unparse(started.func), said[0]), ("subprocess.Popen", "bpy.app.binary_path"))
-        for needed in ("'--background'", "'--factory-startup'", "'--disable-autoexec'"):
-            self.assertIn(needed, said)
-        self.assertIn("with_name('drawing.py')", said[said.index("'--python'") + 1], "a script of the add-on's own")
+        for name, script in (("picturing.py", "with_name('drawing.py')"), ("sketching.py", "str(Path(__file__))")):
+            tree = ast.parse((SOURCE / name).read_text("utf-8"))
+            [started] = [n for n in ast.walk(tree) if isinstance(n, ast.Call) and ast.unparse(n.func).startswith("subprocess.")]
+            said = [ast.unparse(x) for x in started.args[0].elts]
+            self.assertEqual((ast.unparse(started.func), said[0]), ("subprocess.Popen", "bpy.app.binary_path"))
+            for needed in ("'--background'", "'--factory-startup'", "'--disable-autoexec'"):
+                self.assertIn(needed, said)
+            self.assertIn(script, said[said.index("'--python'") + 1], "a script of the add-on's own")
 
     def test_blender_can_read_its_properties(self):
         """Annotations that wait to be read (from __future__ import annotations) stop Blender 4 registering them."""
@@ -653,7 +654,7 @@ class TheAddOn(Built):
     def words() -> set:
         """Everything the add-on says: say()'s, what's drawn, and why something couldn't be done."""
         out, drawn = set(), {"text", "name", "description"}
-        for f in ("library", "contents", "importing", "panel", "credits", "unpacking", "seeing", "picturing", "sending", "keeping", "prefabs"):   # (prefabs: Hoard's own, whose words it says)
+        for f in ("library", "contents", "importing", "panel", "credits", "unpacking", "seeing", "picturing", "sending", "keeping", "dragging", "prefabs"):   # (prefabs: Hoard's own, whose words it says)
             tree = ast.parse(((REPO / "hoard" if f == "prefabs" else SOURCE) / f"{f}.py").read_text("utf-8"))
             for n in ast.walk(tree):
                 if isinstance(n, ast.Call):

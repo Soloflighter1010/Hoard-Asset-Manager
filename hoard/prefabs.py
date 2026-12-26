@@ -20,6 +20,9 @@ MAX_PREFAB = 256 << 20           # a prefab larger than this isn't read
 MAX_MODEL = 2 << 30
 _BIG = 0x7FFFFFFFFFFFFFFF
 GAME_OBJECT, TRANSFORM, MESH_RENDERER, MESH_FILTER, SKINNED, SCRIPT, INSTANCE, LODS, RECT = 1, 4, 23, 33, 137, 114, 1001, 205, 224
+# Unity's own constraints: each is a script like any other here, whose GUID is this word and what kind it is (constraints.py)
+CONSTRAINT = "unity's "
+CONSTRAINTS = {1773428102: "parent", 1818360608: "position", 1818360609: "rotation", 1818360610: "scale", 895512359: "aim", 1183024399: "look"}
 NOTHING = ("", 0)
 BUILT_IN = "0000000000000000e000000000000000"   # Unity's own meshes, which no file has
 SHAPES = {10202: "Cube", 10206: "Cylinder", 10207: "Sphere", 10208: "Capsule", 10209: "Plane", 10210: "Quad"}
@@ -51,9 +54,10 @@ class Node:
     materials ([(GUID, number)], in slot order; None as the model has them), shapes ({n: 0 to 100}), draws (its renderer is
     on), skinned, bones ([Node or None]), root (its root bone), scripts ([(GUID, fields)]), lod (0, or which level of detail
     this is). One that's a model's: model (its GUID), part (its place in the model, "" for the model itself), whose (the
-    model's own top node), and own (its position, rotation and scale as the model has it)."""
+    model's own top node), own (its position, rotation and scale as the model has it), and moved ({the name of a bone its mesh is on in the
+    model: the bone a prefab puts it on instead})."""
     __slots__ = ("name", "shows", "parent", "children", "at", "turn", "size", "tag", "mesh", "materials", "shapes", "draws",
-                 "skinned", "bones", "root", "scripts", "lod", "model", "part", "whose", "own", "ids", "rect")
+                 "skinned", "bones", "root", "scripts", "lod", "model", "part", "whose", "own", "ids", "rect", "moved")
 
     def __init__(self, name: str = ""):
         self.name, self.shows, self.parent, self.children = name, True, None, []
@@ -61,6 +65,7 @@ class Node:
         self.tag, self.mesh, self.materials, self.shapes = "", None, None, {}
         self.draws, self.skinned, self.bones, self.root, self.scripts, self.lod = True, False, None, None, [], 0
         self.model, self.part, self.whose, self.own, self.ids, self.rect = None, "", None, None, (), False
+        self.moved: dict[str, Node] = {}
 
     def walk(self):
         """This node and every one under it."""
@@ -337,6 +342,8 @@ class _Opener:
                     if number is not None:
                         thing = _Thing(kind)
                         thing.node, thing.holder = made, g
+                        if kind == SKINNED:   # (its bones, as Unity numbers them: in the order the model's file has them)
+                            thing.refs = {"bones": [], "root": 0, "named": [b.name for b in node.binds], "moved": {}}
                         out.things[number] = thing
         return out
 
@@ -364,12 +371,12 @@ class _Opener:
             if thing.kind == INSTANCE:
                 instances.append(thing)
                 continue
-            if thing.kind not in (GAME_OBJECT, TRANSFORM, RECT, MESH_RENDERER, MESH_FILTER, SKINNED, SCRIPT, LODS):
+            if thing.kind not in (GAME_OBJECT, TRANSFORM, RECT, MESH_RENDERER, MESH_FILTER, SKINNED, SCRIPT, LODS) and thing.kind not in CONSTRAINTS:
                 continue
-            made = _Thing(TRANSFORM if thing.kind == RECT else thing.kind)
+            made = _Thing(TRANSFORM if thing.kind == RECT else SCRIPT if thing.kind in CONSTRAINTS else thing.kind)
             out.things[thing.id] = made
-            if thing.kind == SCRIPT:
-                made.script = thing.script
+            if made.kind == SCRIPT:
+                made.script = (CONSTRAINT + CONSTRAINTS[thing.kind], 0) if thing.kind in CONSTRAINTS else thing.script
                 made.fields = dict(thing.fields)
                 made.holder = _ref(made.fields.get("m_GameObject"))[1]
                 made.on = str(made.fields.get("m_Enabled", "1")) != "0"
@@ -498,7 +505,8 @@ class _Opener:
             if old.fields is not None:
                 new.fields = _here(old.fields, number)
             if old.refs is not None:
-                new.refs = {"bones": [number(b) if b else 0 for b in old.refs["bones"]], "root": number(old.refs["root"]) if old.refs["root"] else 0}
+                new.refs = {"bones": [number(b) if b else 0 for b in old.refs["bones"]], "root": number(old.refs["root"]) if old.refs["root"] else 0,
+                            "named": old.refs.get("named", []), "moved": {n: number(b) for n, b in old.refs.get("moved", {}).items()}}
             new.was = ((guid, n), *old.was[:MAX_NESTED])
         by_origin = None
         for change in changes.get("m_Modifications") or []:
@@ -556,6 +564,14 @@ class _Opener:
             node.draws = str(value) != "0"
         elif head == "m_Mesh":
             node.mesh = ref if ref[1] else None
+        elif head == "m_Bones" and target.refs is not None and ref[1] and not ref[0]:   # (one that's taken away leaves the mesh where it was)
+            found = re.search(r"\.Array\.data\[(\d{1,5})\]$", path)
+            if found and int(found[1]) < len(target.refs["bones"]):
+                target.refs["bones"][int(found[1])] = ref[1]
+            elif found and int(found[1]) < len(target.refs.get("named", ())):
+                target.refs["moved"][int(found[1])] = ref[1]
+        elif head == "m_RootBone" and target.refs is not None and ref[1] and not ref[0]:
+            target.refs["root"] = ref[1]
         elif head in ("m_Materials", "m_BlendShapeWeights"):
             found = re.search(r"\.Array\.data\[(\d{1,5})\]$", path)
             if found and head == "m_BlendShapeWeights":
@@ -595,6 +611,7 @@ class _Opener:
             elif thing.kind == SKINNED and thing.refs:
                 node.bones = [of.get(b) for b in thing.refs["bones"]] or None
                 node.root = of.get(thing.refs["root"])
+                node.moved = {thing.refs["named"][n]: of[b] for n, b in thing.refs.get("moved", {}).items() if b in of}
             elif thing.kind == LODS and isinstance(thing.fields, dict):
                 best: dict[int, int] = {}   # (one can be in several levels: it shows if it's in the nearest)
                 for level, lod in enumerate(thing.fields.get("m_LODs") or []):

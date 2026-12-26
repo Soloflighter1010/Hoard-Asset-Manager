@@ -10,6 +10,7 @@ import os
 from pathlib import Path
 
 from . import importing, library, session
+from .constraining import HELPER
 from .shared import rules
 
 FOLDER = "Assets/From Blender"   # where it goes, unless you say
@@ -86,12 +87,18 @@ def send(context, project, folder: str, name: str, textures: bool, replace: bool
     # (its pictures inside it, or only their names: never where they are on this computer)
     how = {**SETTINGS, "path_mode": "COPY" if textures else "STRIP", "embed_textures": textures}
     rigs = {ob.data: ob.data.pose_position for ob in objects if ob.type == "ARMATURE" and ob.data.library is None}   # (a linked one can't be changed)
+    helped = [rig for rig in rigs if any(HELPER in b for b in rig.bones)]
+    deforms = {b: b.use_deform for rig in helped for b in rig.bones}
+    if helped:   # (its constraints' bones are Blender's own business: all but those are said to move a mesh, and only such are written)
+        how["use_armature_deform_only"] = True
     active = context.view_layer.objects.active
     part = file.with_name(f".{file.stem}.tmp")   # (a name Unity passes over)
     try:
         file.parent.mkdir(parents=True, exist_ok=True)
         for rig in rigs:
             rig.pose_position = "REST"   # (as it was made: a pose it was left in would be Unity's idea of its shape)
+        for bone in deforms:
+            bone.use_deform = HELPER not in bone
         context.view_layer.update()
         with context.temp_override(selected_objects=objects, active_object=active if active in objects else objects[0]):
             write(filepath=str(part), **{k: v for k, v in how.items() if k in known})
@@ -102,6 +109,8 @@ def send(context, project, folder: str, name: str, textures: bool, replace: bool
     finally:
         for rig, was in rigs.items():
             rig.pose_position = was
+        for bone, was in deforms.items():
+            bone.use_deform = was
         try:
             part.unlink(missing_ok=True)
         except OSError:

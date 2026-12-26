@@ -1,15 +1,16 @@
 """Run in Blender (tests/test_blender.py): makes the models the test's library is filled with, in the folder after --.
 
 An avatar as an .fbx with two materials and no pictures of its own (as an FBX in a Unity package comes), the same with a
-picture it names, an avatar and a jacket for it, each on a skeleton (for sample_prefabs.py), and an .obj, .gltf, .glb,
-.stl, .ply, .usdc, .abc and .blend of a small hat."""
+picture it names, an avatar and a jacket for it, each on a skeleton (for sample_prefabs.py), one with shape keys Blender itself never
+writes, and an .obj, .gltf, .glb, .stl, .ply, .usdc, .abc and .blend of a small hat."""
+import array
 import sys
 from pathlib import Path
 
 import bpy
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
-from tests.blender.sample_prefabs import SKELETON, WORN  # noqa: E402
+from tests.blender.sample_prefabs import ODD, SKELETON, WORN  # noqa: E402
 
 out = Path(sys.argv[sys.argv.index("--") + 1])
 bpy.ops.preferences.addon_enable(module="io_scene_fbx")
@@ -112,6 +113,54 @@ def on_bones(name, armature, at, bones, size, m, keys, badge=None):
     return ob
 
 
+def odd(plain, to):
+    """An .fbx Blender wrote with ODD's shape keys, made what ODD says they are: written again with Blender's own reader and writer of the format."""
+    from io_scene_fbx import encode_bin, parse_fbx
+    root, version = parse_fbx.parse(str(plain))
+    held = lambda e, name: [x for x in e.elems if x is not None and x.id == name]   # noqa: E731
+    things, links = held(root, b"Objects")[0], held(root, b"Connections")[0]
+    called = lambda e: e.props[1].split(b"\0\1")[0].decode()   # noqa: E731
+    channels = {called(e): e for e in held(things, b"Deformer") if e.props[2] == b"BlendShapeChannel"}
+    shapes = {called(e): e for e in held(things, b"Geometry") if e.props[2] == b"Shape"}
+    for shape in ODD:
+        channel = channels[shape["name"]]
+        if shape["full"] != (100.0, 100.0):
+            held(channel, b"FullWeights")[0].props[0] = array.array("d", shape["full"])
+        held(channel, b"DeformPercent")[0].props[0] = float(shape.get("percent", 0))
+        steps = [name for name, _ in shape["steps"]]
+        if len(steps) == 1:
+            shapes[shape["name"]].props[1] = steps[0].encode() + b"\0\1Geometry"
+        else:   # (the first of them was one of its own, whose channel goes)
+            half = channels[steps[0]].props[0]
+            links.elems[:] = [c for c in links.elems if c is None or half not in c.props[1:3]]
+            link = next(c for c in links.elems if c and c.props[1] == shapes[steps[1]].props[0])
+            links.elems.insert(links.elems.index(link), type(link)(link.id, [link.props[0], shapes[steps[0]].props[0], channel.props[0]], link.props_type, []))
+            things.elems.remove(channels[steps[0]])
+    adds = {"Y": "int16", "I": "int32", "F": "float32", "D": "float64", "L": "int64", "R": "bytes", "S": "string", "i": "int32_array", "l": "int64_array",
+            "f": "float32_array", "d": "float64_array", "b": "bool_array", "c": "byte_array", "B": "bool", "C": "char" if hasattr(encode_bin.FBXElem, "add_char") else "bool"}
+
+    def again(e):
+        """An element, for the writer."""
+        out = encode_bin.FBXElem(e.id)
+        for value, kind in zip(e.props, e.props_type):
+            getattr(out, "add_" + adds[chr(kind)])(value)
+        out.elems += [again(c) for c in e.elems if c is not None]
+        return out
+    encode_bin.write(str(to), again(root), version)
+
+
+empty()
+bpy.ops.mesh.primitive_uv_sphere_add(segments=8, ring_count=6)
+ball = bpy.context.active_object
+ball.name = ball.data.name = "Ball"
+ball.shape_key_add(name="Basis")
+for one in ODD:
+    for name, moves in [*one["steps"][:-1], (one["name"], one["steps"][-1][1])]:
+        key = ball.shape_key_add(name=name, from_mix=False)
+        for n, far in moves.items():
+            key.data[n].co += key.data[n].co.__class__(far)
+bpy.ops.export_scene.fbx(filepath=str(out / "plain.fbx"), add_leaf_bones=False)
+odd(out / "plain.fbx", out / "odd.fbx")
 empty()
 rig, places = skeleton(SKELETON)
 on_bones("Body", rig, places, [b[0] for b in SKELETON[1:]], 0.05, material("Skin"), [("Hide chest", "Chest"), ("Smile", "Head")])

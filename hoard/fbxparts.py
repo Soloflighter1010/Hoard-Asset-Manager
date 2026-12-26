@@ -4,7 +4,8 @@ A prefab names a part of a model (a bone, a mesh, a mesh's renderer) by a number
 the model. So the model's tree is read (each node's name, what it's in, where it is) and the numbers made the same way:
 the xxHash64 of a line such as "Type:Transform->//RootNode/root/Armature/Hips/Transform0". Models set up in an older
 Unity have their numbers listed in their .meta instead. Only a binary .fbx's node records are read, with where each bone
-was as its meshes were put on it and which material each face has; its other big arrays (points, weights) are passed by.
+was as its meshes were put on it and which material each face has; its other big arrays (points, weights) are passed by,
+until shape_keys() is asked for them.
 A model is a file anyone could have made, so every size it claims is checked. Plain Python, shared with Hoard for Blender.
 """
 from __future__ import annotations
@@ -252,6 +253,112 @@ def _read(data: bytes) -> Model:
         model.nodes.append(node)
         waiting += [(c, node.path) for c in node.children[::-1]]
     return model
+
+
+# ----------------------------------------------------------------------------- shape keys
+
+class Shape:
+    """One of a mesh's shape keys, as Unity has it: name; full (the weight at which all of it shows: 100, but for a few), steps (how many
+    shapes there are on the way to it, itself among them), percent (how far on its file has it), odd (whether Blender's older importer
+    stops at it); and moves(): which of the mesh's points it moves, and how far (x y z for each)."""
+
+    def __init__(self, name: str, full: float, steps: int, percent: float, data: bytes, places: tuple):
+        self.name, self.full, self.steps, self.percent, self.odd, self._data, self._places = name, full, steps, percent, False, data, places
+
+    def moves(self) -> tuple:
+        """Its points' numbers, and how far each goes: nothing for a shape that's damaged."""
+        (a, b), (c, d) = self._places
+        which, far = _array(self._data, a, b, b"i", MAX_FACES), _array(self._data, c, d, b"d", MAX_FACES * 3)
+        return (which, far) if len(far) == len(which) * 3 else ((), ())
+
+
+def shape_keys(data: bytes) -> list[tuple[str, tuple, list[Shape]]]:
+    """The shape keys of each mesh that has any: [(its node's name, its points (x y z for each), its shape keys in Unity's order)]. Raises
+    NotAModel."""
+    return _keys(data)[0]
+
+
+def without_odd_shapes(data: bytes) -> bytes | None:
+    """The same file for Blender's older importer (4.4's and before), without the shape keys it gives up at, leaving out all that come after:
+    one that's reached through others, or that doesn't say how strong it is for each of its points. None when it has none of those."""
+    found, links = _keys(data)
+    out = None
+    for _name, _points, shapes in found:
+        for shape in shapes:
+            if shape.odd:
+                out = out or bytearray(data)
+                for at in links[id(shape)]:
+                    struct.pack_into("<q", out, at, -1)   # (its shape is nothing's in the file)
+    return bytes(out) if out else None
+
+
+def _keys(data: bytes) -> tuple[list, dict]:
+    """shape_keys(), and {id(a shape): where the file says what it's made of}."""
+    if data[:18] != b"Kaydara FBX Binary":
+        raise NotAModel("it isn't an .fbx")
+    try:
+        return _read_keys(data)
+    except (struct.error, IndexError, RecursionError) as e:
+        raise NotAModel("it's damaged") from e
+
+
+def _read_keys(data: bytes) -> tuple[list, dict]:
+    """_keys()'s work, on a file that begins as one."""
+    head = struct.Struct("<QQQB" if struct.unpack_from("<I", data, 23)[0] >= 7500 else "<IIIB")
+    things, links = {}, {}   # {its number: (its kind, its name, where its records are)}, {what holds: [(what it holds, where that's said)]}
+    for name, _, _, inner, stop in _records(data, 27, len(data), head):
+        if name == b"Objects":
+            for kind, at, count, inside, over in _records(data, inner, stop, head):
+                if kind in (b"Model", b"Geometry", b"Deformer"):
+                    values = _values(data, at, count, inside)
+                    if len(values) > 2 and len(things) < MAX_NODES * 4:
+                        things[values[0]] = (_text(values[2]) if kind != b"Model" else "Model", _text(values[1]), (inside, over))
+        elif name == b"Connections":
+            for _, at, count, inside, _ in _records(data, inner, stop, head):
+                values = _values(data, at, count, inside)
+                if len(values) > 2 and values[0] == b"OO":
+                    links.setdefault(values[2], []).append((values[1], at + 8))   # (after its "OO", and the kind of number that comes next)
+    held = lambda key, sort: [(child, where) for child, where in links.get(key, ()) if things.get(child, ("",))[0] == sort]   # noqa: E731
+    out, made, done = [], {}, set()
+    for key, (sort, name, _) in things.items():
+        for mesh, _ in held(key, "Mesh") if sort == "Model" else ():
+            shapes = []
+            for deformer, _ in held(mesh, "BlendShape") if mesh not in done else ():
+                for channel, _ in held(deformer, "BlendShapeChannel"):
+                    steps = held(channel, "Shape")
+                    if steps:
+                        shape = _shape(data, head, things, channel, [s for s, _ in steps])
+                        shapes.append(shape)
+                        made[id(shape)] = [where for _, where in steps]
+                    else:
+                        shapes.append(Shape(things[channel][1], 100.0, 0, 0.0, data, ((0, 0), (0, 0))))
+            done.add(mesh)
+            if shapes:
+                points = next(((at, inside) for n, at, _, inside, _ in _records(data, *things[mesh][2], head) if n == b"Vertices"), (0, 0))
+                out.append((name, _array(data, *points, b"d", MAX_FACES * 3), shapes))
+    return out, made
+
+
+def _shape(data: bytes, head: struct.Struct, things: dict, channel: int, steps: list[int]) -> Shape:
+    """One shape key, from its channel and the shapes on the way to it, the last of which it is."""
+    weights, percent, count = (), 0.0, 0
+    for name, at, _, inside, _ in _records(data, *things[channel][2], head):
+        if name == b"FullWeights":
+            weights = _array(data, at, inside, b"d", MAX_FACES)
+        elif name == b"DeformPercent":
+            percent = _values(data, at, 1, inside)[0]
+    given = [w if math.isfinite(w) and w > 0 else 100.0 for w in weights[:len(steps)]] + [100.0] * max(len(steps) - len(weights), 0)
+    last = max(range(len(steps)), key=lambda n: (given[n], n))
+    places = {b"Indexes": (0, 0), b"Vertices": (0, 0)}
+    for name, at, _, inside, _ in _records(data, *things[steps[last]][2], head):
+        if name in places:
+            places[name] = (at, inside)
+            if name == b"Indexes" and inside - at >= 13:
+                count = struct.unpack_from("<I", data, at + 1)[0]
+    shape = Shape(things[channel][1], given[last], len(steps), percent if isinstance(percent, float) and math.isfinite(percent) else 0.0, data,
+                  (places[b"Indexes"], places[b"Vertices"]))
+    shape.odd = len(steps) > 1 or len(weights) != count and not (len(weights) == 1 and count > 1)
+    return shape
 
 
 # ----------------------------------------------------------------------------- Unity's numbers

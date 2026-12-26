@@ -119,13 +119,16 @@ def look(m: Material) -> dict:
     ([r, g, b, a], as light: Unity keeps it as a screen shows it), "hsv" ([hue moved by, saturation, brightness] or None), "alpha" ("SOLID", "CUT" or "BLEND"), "cutoff", "bump" (the
     normal map's strength), "metallic", "smooth" (0 to 1, times what's in the metal picture), "metal_in" and "smooth_in" (which of the
     metal picture's channels, "R", "G", "B" or "A", each is; "-G" for one that says how rough instead), "glow" ([r, g, b]), "strength"
-    (of the glow), "glow_mask" (a picture of where it glows), "glow_over" (whether it glows where it's see-through too), "two_sided", "toon"}."""
+    (of the glow), "glow_mask" (a picture of where it glows), "glow_over" (whether it glows where it's see-through too), "matcaps" ([matcap()'s],
+    the first laid first), "two_sided", "toon"}."""
     f, kind = m.floats, shader_of(m)
     first = lambda names, held, otherwise=None: next((held[n] for n in names if n in held), otherwise)   # noqa: E731
     on = lambda name, otherwise=1.0: f.get(name, otherwise) > 0.5   # noqa: E731
     out = {"name": m.name, "main": first(MAIN, m.pictures), "colour": list(first(("_Color", "_BaseColor", "_MainColor"), m.colours, [1.0, 1.0, 1.0, 1.0])),
            "normal": first(NORMAL, m.pictures), "bump": f.get("_BumpScale", 1.0), "emission": None, "glow": [0.0, 0.0, 0.0], "strength": 0.0,
            "glow_mask": None, "glow_over": False, "metal": None, "metallic": 0.0, "smooth": 0.0, "metal_in": "R", "smooth_in": None, "hsv": None, "alpha": "SOLID", "cutoff": f.get("_Cutoff", 0.5),
+           "matcaps": [c for c in (poiyomis_matcap(m, n) for n in ("", "2", "3", "4")) if c] if kind == "poiyomi" else
+           [c for c in (liltoons_matcap(m, n) for n in ("", "2nd")) if c] if kind == "liltoon" else [],
            "two_sided": f.get("_Cull", 2.0) < 0.5 or f.get("_CullMode", 2.0) < 0.5, "toon": kind in ("liltoon", "poiyomi")}
     if kind == "liltoon":
         mode = whole(f.get("_TransparentMode"), 0)
@@ -193,8 +196,56 @@ def look(m: Material) -> dict:
     return out
 
 
+MIXES = ("replace", "multiply", "add", "screen", "mixed")   # how a matcap is laid over what's under it, in the order it's done
+
+
+def _matcap(picture, colour, strength: float, masks: list, **more) -> dict | None:
+    """A matcap (a picture of a ball, that a surface takes its colour from by which way it faces the viewer): {"picture", "colour" ([r, g, b],
+    as light), "strength", "masks" (where it is: [(a picture, its channel, whether it's where that is dark)]), "border" (how much of the picture
+    is used, 0.5 for all), "bumps" (how much the normal map counts, 0 to 1), "turn" (turns), "tint" (how much it takes the colour under it, 0 to 1), "glow",
+    and each of MIXES (0 to 1)}. None when it wouldn't be seen."""
+    out = {"picture": picture, "colour": as_light(min(max(c, 0.0), 1.0) for c in colour[:3]), "strength": strength * (colour[3] if len(colour) > 3 else 1.0), "masks": masks,
+           "border": 0.5, "bumps": 1.0, "turn": 0.0, "tint": 0.0, "glow": 0.0, **{k: 0.0 for k in MIXES}, **more}
+    return out if picture and out["strength"] > 0 and any(out[k] > 0 for k in (*MIXES, "glow")) else None
+
+
+def poiyomis_matcap(m: Material, n: str) -> dict | None:
+    """One of Poiyomi's four (the first has no number)."""
+    own = "_Matcap" + n
+    f = lambda name, otherwise=0.0: m.floats.get(own + name, otherwise)   # noqa: E731
+    if f("Enable") < 0.5:
+        return None
+    masks, shared = [], whole(f("MaskGlobalMask"))
+    mask = m.pictures.get(own + "Mask")
+    if mask and not (shared and whole(f("MaskGlobalMaskBlendType", 2.0), 2) == 0):
+        masks.append((mask, "RGBA"[min(max(whole(f("MaskChannel")), 0), 3)], f("MaskInvert") > 0.5))
+    if 0 < shared <= 16 and m.floats.get("_GlobalMaskTexturesEnable", 0.0) > 0.5:   # (one of four pictures' channels, that all of the material shares)
+        held = m.pictures.get(f"_GlobalMaskTexture{(shared - 1) // 4}")
+        if held:
+            masks.append((held, "RGBA"[(shared - 1) % 4], False))
+    said = any(own + name in m.floats for name in ("Replace", "Multiply", "Add", "Screen", "Mixed"))
+    return _matcap(m.pictures.get(own), m.colours.get(own + "Color", [1.0, 1.0, 1.0, 1.0]), f("Intensity", 1.0), masks, border=f("Border", 0.43), bumps=min(max(f("Normal", 1.0), 0.0), 1.0),
+                   turn=f("Rotation"), tint=f("BaseColorMix"), glow=f("EmissionStrength"), replace=f("Replace", 0.0 if said else 1.0), multiply=f("Multiply"), add=f("Add"), screen=f("Screen"),
+                   mixed=f("Mixed"))
+
+
+def liltoons_matcap(m: Material, n: str) -> dict | None:
+    """One of lilToon's two."""
+    f = lambda name, otherwise=0.0: m.floats.get(f"_MatCap{n}{name}", otherwise)   # noqa: E731
+    if m.floats.get("_UseMatCap" + n, 0.0) < 0.5:
+        return None
+    mask = m.pictures.get(f"_MatCap{n}BlendMask")
+    how = {0: "replace", 1: "add", 2: "screen", 3: "multiply"}.get(whole(f("BlendMode", 1.0), 1), "add")
+    return _matcap(m.pictures.get(f"_MatCap{n}Tex"), m.colours.get(f"_MatCap{n}Color", [1.0, 1.0, 1.0, 1.0]), f("Blend", 1.0), [(mask, "R", False)] if mask else [],
+                   bumps=min(max(f("NormalStrength", 1.0), 0.0), 1.0), tint=f("MainStrength"), **{how: 1.0})
+
+
+def needed(seen: dict) -> list[str]:
+    """The GUIDs of the pictures a look needs."""
+    return list(dict.fromkeys([*(seen[k]["guid"] for k in ("main", "normal", "emission", "metal", "glow_mask") if seen[k]),
+                               *(p["guid"] for c in seen["matcaps"] for p in (c["picture"], *(mask for mask, _, _ in c["masks"])))]))
+
+
 def pictures(m: Material) -> list[str]:
     """The GUIDs of every picture it names, the ones its look needs first."""
-    seen = look(m)
-    first = [seen[k]["guid"] for k in ("main", "normal", "emission", "metal", "glow_mask") if seen[k]]
-    return list(dict.fromkeys([*first, *(p["guid"] for p in m.pictures.values())]))
+    return list(dict.fromkeys([*needed(look(m)), *(p["guid"] for p in m.pictures.values())]))

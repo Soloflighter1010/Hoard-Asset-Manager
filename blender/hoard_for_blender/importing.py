@@ -16,9 +16,10 @@ import time
 from pathlib import Path
 
 import bpy
-from bpy.props import BoolProperty, CollectionProperty, IntProperty
+from bpy.props import BoolProperty, CollectionProperty, IntProperty, StringProperty
 
-from . import assembling, contents, library, materials, session, switching, unpacking, wearing
+from . import assembling, constraining, contents, library, materials, session, shaping, switching, unpacking, wearing
+from .shared import fbxparts
 from .words import say
 
 TAG = "hoard"                    # the custom property that says which product something came from
@@ -243,20 +244,52 @@ def temporary() -> Path:
     return Path(tempfile.mkdtemp(prefix="hoard-", dir=bpy.app.tempdir or None))
 
 
-def _bring_in(context, item, path: Path, tools: list, collection) -> tuple[dict, dict]:
-    """Have one of Blender's importers read a model into a collection. Returns what it added, and {each of its materials:
-    what it's called in the model}."""
-    before, said = _held(), None
+@contextlib.contextmanager
+def _for_the_older(data: bytes | None, path: Path):
+    """While it's open, Blender's older importer reads an .fbx without the shape keys it would stop at (they're put back: shaping.mend). It's
+    still given the file itself, since it looks for the textures beside that."""
+    try:
+        fit = fbxparts.without_odd_shapes(data) if data else None
+        from io_scene_fbx import parse_fbx
+    except (fbxparts.NotAModel, ImportError):
+        fit = None
+    if fit is None:
+        yield
+        return
+    folder, real = temporary(), parse_fbx.parse
+
+    def parse(filepath, *more, **how):
+        """The copy, for this file."""
+        return real(str(folder / path.name) if str(filepath) == str(path) else filepath, *more, **how)
+    try:
+        (folder / path.name).write_bytes(fit)
+        parse_fbx.parse = parse
+        yield
+    finally:
+        parse_fbx.parse = real
+        shutil.rmtree(folder, ignore_errors=True)
+
+
+def _bring_in(context, item, path: Path, tools: list, collection, within: bool = True) -> tuple[dict, dict]:
+    """Have one of Blender's importers read a model into a collection. within: its shape keys are kept within what Unity shows. Returns
+    what it added, and {each of its materials: what it's called in the model}."""
+    before, said, fbx = _held(), None, path.read_bytes() if item.name.lower().endswith(".fbx") else None
     # (an .abc has no materials of its own: Blender gives it this file's, by their names)
     with _Into(context, collection), contextlib.nullcontext() if item.name.lower().endswith(".abc") else _OwnNames() as own:
         for op, settings in tools:
             try:
-                if "FINISHED" in op(filepath=str(path), **settings) and _new(before)["objects"]:
+                with _for_the_older(fbx if op.idname_py() == "import_scene.fbx" else None, path):
+                    done = "FINISHED" in op(filepath=str(path), **settings)
+                if done and _new(before)["objects"]:
                     break
             except RuntimeError as e:   # (the importer's own words)
                 said = said or _own_words(e, path)
         else:
             raise Failed(say("Blender couldn't import {}.").format(item.name) + (f" {said}" if said else ""))
+        if fbx:
+            new = _new(before)["objects"]
+            shaping.mend(fbx, new)
+            shaping.begin(new, within)
     made = _new(before)
     _gather(context.scene, collection, made)
     return made, own.names if own else {}
@@ -296,10 +329,11 @@ def _taken_out(lib, product, todo: list, early: list, folder: Path, tell, stop) 
     return where, wrong
 
 
-def bring_models(context, lib, product, items: list, held, textures: bool):
-    """Import models. A generator: it yields the slow work (reading archives, once for all of them) for its operator to do
-    beside Blender, is sent the answer, and does what touches Blender itself in between. Its last answer is what to say,
-    and how: as a WARNING when some didn't come in. Stopped between two models, those that are in stay."""
+def bring_models(context, lib, product, items: list, held, textures: bool, within: bool = True):
+    """Import models. within: their shape keys are kept within what Unity shows. A generator: it yields the slow work (reading
+    archives, once for all of them) for its operator to do beside Blender, is sent the answer, and does what touches Blender itself in
+    between. Its last answer is what to say, and how: as a WARNING when some didn't come in. Stopped between two models, those that are
+    in stay."""
     many, came, wrong, stopped = len(items) > 1, [], [], False
     tools = {item: importers(item.name) for item in items}
     todo = [item for item in items if tools[item]]
@@ -325,7 +359,7 @@ def bring_models(context, lib, product, items: list, held, textures: bool):
                     yield holding(lambda tell, stop: stop(), say("Hoard: importing {} of {}. Esc to stop.").format(n + 1, len(todo)))
                     own = bpy.data.collections.new(Path(item.name).stem[:60])
                     top.children.link(own)
-                came.append((item, *_bring_in(context, item, where[item], tools[item], own)))
+                came.append((item, *_bring_in(context, item, where[item], tools[item], own, within)))
             except contents.Stopped:
                 stopped = True
                 break
@@ -620,12 +654,17 @@ def bring_picture(context, lib, product, item, material: bool):
         shutil.rmtree(folder, ignore_errors=True)
 
 
-def _on_the_chosen(context, m) -> str:
-    """Put a material on the selected object, in the slot chosen there. Returns what to say."""
-    ob = context.active_object
-    if ob and ob.select_get() and hasattr(ob.data, "materials") and ob.library is None and ob.data.library is None:
+def takes_materials(ob) -> bool:
+    """Can a material be put on this object?"""
+    return ob is not None and hasattr(ob.data, "materials") and ob.library is None and ob.data.library is None
+
+
+def _on_the_chosen(context, m, onto: tuple | None = None) -> str:
+    """Put a material on the selected object, in the slot chosen there; or onto: (an object, which of its slots). Returns what to say."""
+    ob, slot = onto or (context.active_object, None)
+    if takes_materials(ob) and (onto or ob.select_get()):
         if ob.material_slots:
-            ob.material_slots[ob.active_material_index].material = m
+            ob.material_slots[min(slot, len(ob.material_slots) - 1) if slot is not None else ob.active_material_index].material = m
         else:
             ob.data.materials.append(m)
         return say("{} is on {}.").format(m.name, ob.name)
@@ -635,8 +674,9 @@ def _on_the_chosen(context, m) -> str:
 
 # ----------------------------------------------------------------------------- Unity's prefabs and materials
 
-def bring_material(context, lib, product, item, held):
-    """A Unity material as Blender's, with its pictures, on the chosen object. A generator, as bring_models is."""
+def bring_material(context, lib, product, item, held, onto: str = "", slot: int = 0):
+    """A Unity material as Blender's, with its pictures, on the chosen object, or on the one called onto, in that slot of its. A generator, as
+    bring_models is."""
     folder = temporary()
     try:
         look, package = yield lambda tell, stop: unpacking.material(lib, product, item, held, folder, tell, stop)
@@ -646,7 +686,7 @@ def bring_material(context, lib, product, item, held):
         _pack(made["images"])
         for thing in (*made["materials"], *made["images"]):
             mark(thing, product, item)
-        text = _on_the_chosen(context, m)
+        text = _on_the_chosen(context, m, (bpy.data.objects[onto], slot) if onto in bpy.data.objects else None)
         return (text + " " + say("{} of its textures couldn't be found.").format(len(maker.lost)), "WARNING") if maker.lost else text
     finally:
         shutil.rmtree(folder, ignore_errors=True)
@@ -666,9 +706,10 @@ def _take_back(before: dict) -> None:
         bpy.data.batch_remove([t for t in getattr(bpy.data, kind) if t.as_pointer() not in before[kind]])
 
 
-def bring_prefab(context, lib, product, item, held, on_avatar: bool):
-    """Put a Unity prefab together, in a collection of its own; an outfit goes on the avatar that's here (on_avatar). A generator,
-    as bring_models is: stopped partway, or when a model in it won't open, nothing of it stays."""
+def bring_prefab(context, lib, product, item, held, on_avatar: bool, merge: bool = True, within: bool = True, held_so: bool = True):
+    """Put a Unity prefab together, in a collection of its own; an outfit goes on the avatar that's here (on_avatar), its armature merged with
+    the avatar's (merge: when it isn't, each stays its own). within: shape keys are kept within what Unity shows. held_so: with its
+    constraints. A generator, as bring_models is: stopped partway, or when a model in it won't open, nothing of it stays."""
     folder = temporary()
     try:
         u = yield lambda tell, stop: unpacking.prefab(lib, product, item, held, folder, tell, stop)
@@ -679,7 +720,7 @@ def bring_prefab(context, lib, product, item, held, on_avatar: bool):
             raise Failed(say("There's nothing to see in {}: it's only settings, or Hoard couldn't find what it uses.").format(item.name))
         _object_mode(context)
         before, was, top = _held(), _all_held(), _own_collection(context, product)
-        avatar = wearing.avatar_here(context) if on_avatar and u.dressed.avatar is None else None
+        avatar = wearing.avatar_here(context) if on_avatar and merge and u.dressed.avatar is None else None
         try:
             own = bpy.data.collections.new(Path(item.name).stem[:60])
             top.children.link(own)
@@ -691,7 +732,7 @@ def bring_prefab(context, lib, product, item, held, on_avatar: bool):
                     continue
                 try:
                     with _OwnNames("objects") as names:
-                        made, _ = _bring_in(context, u.package.items[guid], path, tools, own)
+                        made, _ = _bring_in(context, u.package.items[guid], path, tools, own, within)
                 except Failed as e:
                     wrong.append(str(e))
                     continue
@@ -700,7 +741,7 @@ def bring_prefab(context, lib, product, item, held, on_avatar: bool):
                     called[f"hoard {n} {k}"], thing.name = thing.name, f"hoard {n} {k}"
                     whose[f"hoard {n} {k}"] = guid
             with _Into(context, own):
-                text, maker, left_out = _assemble(context, u, item, kits, own, avatar)
+                text, maker, left_out = _assemble(context, u, item, kits, own, avatar, merge, within, held_so)
             # a model's own materials, where the prefab gives it none of Unity's: as for a model on its own
             plain: dict[str, dict] = {}
             for m in [m for m in bpy.data.materials if m.name in called]:
@@ -735,8 +776,8 @@ def bring_prefab(context, lib, product, item, held, on_avatar: bool):
         shutil.rmtree(folder, ignore_errors=True)
 
 
-def _assemble(context, u, item, kits: dict, own, avatar) -> tuple:
-    """Put a prefab together from its models, in its collection, and on the avatar when it's for one. Returns what to say, what
+def _assemble(context, u, item, kits: dict, own, avatar, merge: bool, within: bool, held_so: bool) -> tuple:
+    """Put a prefab together from its models, in its collection, and on the avatar when it's for one (bring_prefab says how). Returns what to say, what
     made its materials, and the names of the parts that aren't in its models."""
     maker, made = materials.Maker(u.package.picture), {}
 
@@ -746,7 +787,7 @@ def _assemble(context, u, item, kits: dict, own, avatar) -> tuple:
             look = u.package.look(ref[0]) if ref[0] else None
             made[ref] = maker.make(look) if look else None
         return made[ref]
-    work = assembling.Assembler(context, u.prefab, u.dressed, kits, own, material)
+    work = assembling.Assembler(context, u.prefab, u.dressed, kits, own, material, merge)
     work.run()
     assembling.clear(kits)
     objects, worn = [o for o in work.made.values()], False
@@ -759,6 +800,9 @@ def _assemble(context, u, item, kits: dict, own, avatar) -> tuple:
         while node is not None and node not in u.dressed.wants:
             node = node.parent
         return wearing.bone_for(avatar, u.dressed.wants[node]) if node is not None else None
+    joined: set = set()   # those that became one of the avatar's own bones
+    gone: dict = {}   # {a node of an outfit's skeleton: the avatar's armature, and the bone it is there}
+    over = assembling.Matrix()   # how far it was moved to go on that
     if avatar is not None and not any(wearing.is_someone(rig.ob, meshes) for rig in work.rigs):
         context.view_layer.update()
         for rig in list(work.rigs):
@@ -766,7 +810,11 @@ def _assemble(context, u, item, kits: dict, own, avatar) -> tuple:
             pairs = wearing.goes_on(rig.ob, avatar, wants)
             onto = None if pairs else next(filter(None, map(wanted, rig.nodes.values())), None)
             if pairs or onto:
-                wearing.wear(context, rig.ob, avatar, pairs, objects, onto)
+                names, over = wearing.wear(context, rig.ob, avatar, pairs, objects, onto)
+                assembling.gather(avatar, {rig.called: names.values()} if avatar.data.collections else {
+                    avatar.name: [b.name for b in avatar.data.bones if b.name not in names.values() or b.name in pairs.values()], rig.called: names.values()})
+                gone.update({node: (avatar, names[bone]) for bone, node in rig.nodes.items() if bone in names})
+                joined.update(node for bone, node in rig.nodes.items() if bone in pairs)
                 data, worn = rig.ob.data, True
                 bpy.data.objects.remove(rig.ob)
                 bpy.data.armatures.remove(data)
@@ -783,6 +831,7 @@ def _assemble(context, u, item, kits: dict, own, avatar) -> tuple:
                 wearing.follow(work.made[node], avatar, base, given, objects)
         if body:
             work.begin(body)
+    how_many, left = constraining.hold(context, work, u.prefab, gone, joined, avatar if worn else work.rigs[0].ob if work.rigs else None, over) if held_so else (0, 0)
     for ob in context.selected_objects:
         ob.select_set(False)
     for ob in (*objects, *(rig.ob for rig in work.rigs)):
@@ -792,6 +841,13 @@ def _assemble(context, u, item, kits: dict, own, avatar) -> tuple:
     hidden = sum(1 for ob in objects if ob.hide_get())
     toggles = switching.keep(work, u.dressed, avatar if worn else work.rigs[0].ob if work.rigs else objects[0], body)
     text += " " + say("Parts that are hidden, as they are in Unity: {}.").format(hidden) if hidden else ""
+    if how_many:
+        text += " " + say("With its constraints: {}.").format(how_many)
+    if left:
+        text += " " + say("Constraints that couldn't be set: {}.").format(left)
+    if work.past:
+        text += " " + (say("Shape keys kept at what Unity shows, that were set to more: {}.") if within else
+                       say("Shape keys set to more than Unity shows: {}.")).format(len(work.past))
     return text + (" " + say("Its toggles are in Hoard's tab, under Toggles.") if toggles else ""), maker, work.left_out
 
 
@@ -945,7 +1001,7 @@ def chosen(at: int | None = None):
     Fails when there isn't one, or the catalog can't be trusted."""
     s = session.state
     product = session.product()
-    ticked = [f for f in s.files if f in s.ticked] if at is None else []
+    ticked = session.ticked() if at is None else []
     if product is None or s.contents is None or not (ticked if at is None else 0 <= at < len(s.files)):
         raise Failed(say("Choose a product and a file first."))
     if not s.lib.trusted and not isinstance(product, library.Project):   # (your projects aren't in the catalog)
@@ -965,7 +1021,8 @@ class HOARD_OT_import_model(Slow, bpy.types.Operator):
     def begin(self, context):
         """The model at this place in the list."""
         lib, product, item, held = chosen(self.at)
-        return bring_models(context, lib, product, [item], held, context.window_manager.hoard.textures)
+        ask = context.window_manager.hoard
+        return bring_models(context, lib, product, [item], held, ask.textures, ask.within)
 
 
 class HOARD_OT_import_models(Slow, bpy.types.Operator):
@@ -978,7 +1035,8 @@ class HOARD_OT_import_models(Slow, bpy.types.Operator):
     def begin(self, context):
         """Those that are ticked, in the list's order."""
         lib, product, items, held = chosen()
-        return bring_models(context, lib, product, items, held, context.window_manager.hoard.textures)
+        ask = context.window_manager.hoard
+        return bring_models(context, lib, product, items, held, ask.textures, ask.within)
 
 
 class HOARD_OT_import_prefab(Slow, bpy.types.Operator):
@@ -992,7 +1050,8 @@ class HOARD_OT_import_prefab(Slow, bpy.types.Operator):
     def begin(self, context):
         """The prefab at this place in the list."""
         lib, product, item, held = chosen(self.at)
-        return bring_prefab(context, lib, product, item, held, context.window_manager.hoard.on_avatar)
+        ask = context.window_manager.hoard
+        return bring_prefab(context, lib, product, item, held, ask.on_avatar, ask.merge, ask.within, ask.held_so)
 
 
 class HOARD_OT_import_material(Slow, bpy.types.Operator):
@@ -1002,10 +1061,12 @@ class HOARD_OT_import_material(Slow, bpy.types.Operator):
     bl_description = "Make a Blender material that looks like this Unity one, with its textures, and put it on the selected object"
     bl_options = {"UNDO"}
     at: IntProperty(options={"HIDDEN", "SKIP_SAVE"}, default=-1)
+    onto: StringProperty(options={"HIDDEN", "SKIP_SAVE"})
+    slot: IntProperty(options={"HIDDEN", "SKIP_SAVE"})
 
     def begin(self, context):
         """The material at this place in the list."""
-        return bring_material(context, *chosen(self.at))
+        return bring_material(context, *chosen(self.at), self.onto, self.slot)
 
 
 class HOARD_OT_import_picture(Slow, bpy.types.Operator):

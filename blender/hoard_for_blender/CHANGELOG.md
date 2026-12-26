@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.7.0
+
+- **Folders.** A product or a project with more than a few files shows them in their folders, a folder at a time. The folder button turns that
+  off for one long list.
+- **Search inside.** Type part of a name, or of a folder's, to find a file in a product or a project. A prefab with many parts can be
+  searched too, by a part's name or its material's.
+- **Pictures of what's in your Unity projects.** Prefabs, models and materials get one as you scroll to them. Another Blender draws each
+  once, in the background. You can turn it off in the add-on's preferences.
+- **Drag a material onto a part.** Press on a material's name, and let go over something in the 3D View. It goes on that part of it.
+- **Matcaps.** Poiyomi's four and lilToon's two are in the Blender material, with their masks, colours and how they're blended. Each is in a
+  frame with its name in the Shader Editor.
+- **Constraints.** VRChat's, and Unity's own, become Blender's on the same bones and parts: parent, position, rotation, scale, aim and look at.
+- **Merge armatures** is a choice now, on by default. Turn it off before you import, and each outfit keeps its own armature.
+- **Bone collections.** An avatar's bones are in one for each armature it's made of, called what it's called in Unity.
+- **Fixed: missing shape keys.** Some models lost every shape key after a certain one in Blender 4.4 and older. Now they all come in, with the names Unity
+  shows.
+- **Fixed: shape keys far stronger than in Unity.** A file can say that one is only all there at 1000. **Keep shape keys in range** (on by
+  default) also stops any from being set past what Unity shows, and Hoard says how many were.
+- **Fixed: a mesh a prefab puts on other bones** than its model does now follows those, as in Unity.
+
 ## 0.6.0
 
 - **Send a model to your Unity project.** Select it, open **Send to Unity**, and choose one of the projects Hoard has. It goes in the

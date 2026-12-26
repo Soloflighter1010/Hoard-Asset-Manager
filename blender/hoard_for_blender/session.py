@@ -19,6 +19,7 @@ import bpy.utils.previews
 from . import contents, library, pictures
 
 LOADING = "\0loading"          # (never a product's name)
+FEW = 12                         # files that are shown together, whatever folders they're in
 
 
 class Session:
@@ -32,6 +33,10 @@ class Session:
         self.first_file = 0                       # as first is, for the files
         self.pictured = False                     # there may be a picture of one of those files at least
         self.twins: set = set()                   # names more than one of those files has
+        self.tree = None                          # those of the kind chosen in their folders (contents.Folder), when they're shown so,
+        self.place: tuple = ()                    # the folder that's open,
+        self.folders: list = []                   # those in it (contents.Folder.listed),
+        self.matches: dict = {}                   # and, while you search, {a kind: how many files match}
         self.ticked: set = set()                  # the models ticked, to import together
         self.kind = contents.PREFAB               # the kind of file you last chose to see: shown first, for a product that has it
         self.product_key: str | None = None       # the product chosen
@@ -49,6 +54,8 @@ class Session:
         self.no_picture: set = set()
         self.wanted: dict = {}                    # images whose pictures have been asked for, by name (seeing.py), and
         self.coming: dict = {}                    # those being made now
+        self.to_draw: dict = {}                   # files of a Unity project a picture is to be drawn of (sketching.py), and
+        self.sketching: dict | None = None        # those another Blender is drawing now
         self.parts: dict = {}                     # what each prefab you've asked about is made of
         self.open_parts: str | None = None        # and the one that's shown
         self.spent = 0.0                          # seconds spent reading pictures, since the panel last waited for more
@@ -56,6 +63,7 @@ class Session:
         self.drawing: dict | None = None          # a picture of something of yours that's being drawn (picturing.py)
         self.importing = False                    # an import is under way (importing.Slow), and
         self.bringing = None                      # the product it's from (or the last one was)
+        self.dragging = False                     # a material is being dragged from the list (dragging.py)
         self.ended = False
         self.used_cache: tuple = (0.0, None, [])
 
@@ -246,7 +254,9 @@ def look(product) -> None:
     """Look inside the chosen product's downloads."""
     lib, keep = state.lib, keep_folder()
     state.product_key, state.contents, state.failed = product.key, None, None
-    state.wanted, state.coming, state.parts, state.open_parts = {}, {}, {}, None
+    state.to_draw = {}
+    state.wanted, state.coming, state.parts, state.open_parts, state.place = {}, {}, {}, None, ()
+    quietly(bpy.context.window_manager.hoard, find="", part="")
     fill_files()
     if state.busy == LOADING:
         return   # (take looks inside it once the library has been read)
@@ -311,19 +321,49 @@ def fill() -> None:
     quietly(ask, row=at)   # (nothing new has been chosen)
 
 
+def _in_folders(every: list) -> list:
+    """What's in the folder that's open, of these files; the nearest to it that has any of them, when it hasn't."""
+    state.tree = tree = contents.folders(every)
+    place = state.place
+    while tree.at(place) is None:
+        place = place[:-1]
+    state.place = tree.inward(place)
+    state.folders = tree.listed(state.place)
+    return tree.at(state.place).files
+
+
+def ticked() -> list:
+    """The models that are ticked, whichever folder they're in, in the product's order."""
+    return [f for f in state.contents.items if f in state.ticked] if state.ticked and state.contents else []
+
+
+def open_folder(place: tuple) -> None:
+    """Show another of the chosen product's folders."""
+    state.place = place
+    fill_files()
+
+
 def fill_files(choose: bool = False) -> None:
-    """The chosen product's files of the chosen kind, into their list. choose: open on a kind it has."""
+    """The chosen product's files of the chosen kind, into their list: those that match what you search for, or those in the folder that's
+    open when there are more than a few. choose: open on a kind it has."""
     ask = bpy.context.window_manager.hoard
     held = state.contents
     if choose and held:
         kinds = [k for k in (state.kind, *contents.ORDER) if held.of(k)]
         if kinds:
             quietly(ask, kind=kinds[0])
-    state.files = held.of(ask.kind) if held else []
+    every = held.of(ask.kind) if held else []
+    state.tree, state.folders, state.matches = None, [], {}
+    if ask.find.strip() and held:
+        state.matches = {kind: len(contents.matching(held.of(kind), ask.find)) for kind in contents.ORDER}
+        state.files = contents.matching(every, ask.find)
+    else:
+        state.files = _in_folders(every) if preferences().folders and len(every) > FEW else every
     state.first_file = 0
-    state.pictured = any(f.picture or f.kind == contents.IMAGE for f in state.files)
+    drawn = isinstance(product(), library.Project) and preferences().draw_projects and ask.kind != contents.BLEND   # (sketching.py)
+    state.pictured = drawn or any(f.picture or f.kind == contents.IMAGE for f in state.files)
     state.ticked.intersection_update(held.items if held else ())   # (those of another product, or an older look at this one)
-    names = [f.name for f in state.files]
+    names = [f.name for f in state.files] if state.tree is None else []
     state.twins = {n for n, count in Counter(names).items() if count > 1}
     _length(ask.files, len(state.files))
     quietly(ask, file=0 if state.files else -1)
