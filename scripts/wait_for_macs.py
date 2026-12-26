@@ -34,15 +34,15 @@ def look(jobs: dict[str, str], files: set[str], waited: float) -> bool | None:
     return None if waited < (FOR_A_BUILD if begun else FOR_A_MACHINE) else False
 
 
-def listed(run: str, what: str) -> list[dict]:
+def listed(run: str, what: str) -> list[dict] | None:
     """The run's jobs, or the artifacts it has kept, as GitHub has them now. None when it doesn't answer: it's asked again."""
     try:
         said = subprocess.run(["gh", "api", f"repos/{os.environ['GITHUB_REPOSITORY']}/actions/runs/{run}/{what}?per_page=100"],
                               capture_output=True, text=True, timeout=60)
         return json.loads(said.stdout)[what]
-    except (ValueError, KeyError, TypeError, subprocess.TimeoutExpired) as e:
+    except (OSError, ValueError, KeyError, TypeError, subprocess.TimeoutExpired) as e:
         print(f"GitHub didn't list the {what} ({type(e).__name__}).", flush=True)
-        return []
+        return None
 
 
 def main(argv: list[str]) -> int:
@@ -50,10 +50,14 @@ def main(argv: list[str]) -> int:
     if len(argv) != 1 or not argv[0].isdigit():
         print(__doc__, file=sys.stderr)
         return 2
-    began = time.monotonic()
+    began, jobs = time.monotonic(), {}
     while True:
-        jobs = {j["name"]: j["status"] for j in listed(argv[0], "jobs")}
-        have = look(jobs, {a["name"] for a in listed(argv[0], "artifacts")}, time.monotonic() - began)
+        doing, kept, waited = listed(argv[0], "jobs"), listed(argv[0], "artifacts"), time.monotonic() - began
+        if doing is None or kept is None:   # (no answer says nothing of the Macs: only the time counts)
+            have = False if waited >= FOR_A_BUILD else None
+        else:
+            jobs = {j["name"]: j["status"] for j in doing}
+            have = look(jobs, {a["name"] for a in kept}, waited)
         if have is not None:
             break
         print("Waiting for", ", ".join(f"{name}: {how}" for name, how in jobs.items() if any(m in name for m in MACS)) or "the Macs", flush=True)

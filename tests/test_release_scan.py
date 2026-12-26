@@ -472,7 +472,7 @@ class TheWorkflow(IsolatedTestCase):
         self.assertIsNone(look("queued", "in_progress", macs.FOR_A_MACHINE - 1))
         self.assertIs(look("queued", "in_progress", macs.FOR_A_MACHINE), False, "no machine came for one of them")
         self.assertIs(look("completed", "in_progress", 0), False, "it ended with nothing kept: it failed, or got no machine")
-        self.assertIsNone(macs.look({}, set(), 0), "GitHub didn't answer")
+        self.assertIsNone(macs.look({}, set(), 0), "not listed yet")
         self.assertIs(macs.look({}, set(), macs.FOR_A_MACHINE), False)
         self.assertGreater(90 * 60, macs.FOR_A_BUILD + 5 * 60, "within its job's own limit")
         self.assertIn("timeout-minutes: 90", self.jobs["macs-in-time"])
@@ -483,6 +483,24 @@ class TheWorkflow(IsolatedTestCase):
                     contextlib.redirect_stdout(io.StringIO()):
                 self.assertEqual((macs.main(["12"]), macs.main(["12; x"])), (0, 2))
             self.assertEqual(out.read_text("utf-8"), "have=true\n")
+
+    def test_no_answer_isnt_a_mac_that_failed(self):
+        """GitHub not answering once, as a Mac's build ends, doesn't send the beta out without it: it's asked again, until
+        the time a build has is over."""
+        jobs = [{"name": f"build (macos-15, {m}, app,dmg)", "status": "completed"} for m in macs.MACS]
+        there = [{"name": "built-" + m} for m in macs.MACS]
+        for said, after, have in (([jobs, None, None, there, jobs, there], 0, "true"), ([None, None], macs.FOR_A_BUILD, "false")):
+            with self.subTest(have=have), tempfile.TemporaryDirectory() as folder:
+                out, left, now = Path(folder) / "output", list(said), iter([0.0] + [float(after)] * 9)
+                with mock.patch.dict(os.environ, {"GITHUB_OUTPUT": str(out)}), mock.patch.object(macs, "listed", lambda run, what: left.pop(0)), \
+                        mock.patch.object(macs.time, "monotonic", lambda: next(now)), mock.patch.object(macs.time, "sleep"), \
+                        contextlib.redirect_stdout(io.StringIO()):
+                    self.assertEqual(macs.main(["12"]), 0)
+                self.assertEqual((out.read_text("utf-8"), left), (f"have={have}\n", []))
+        with mock.patch.dict(os.environ, {"GITHUB_REPOSITORY": "x/y"}), contextlib.redirect_stdout(io.StringIO()):
+            for answer in (mock.Mock(stdout=""), mock.Mock(stdout='{"message": "Bad gateway"}')):
+                with mock.patch.object(macs.subprocess, "run", return_value=answer):
+                    self.assertIsNone(macs.listed("12", "jobs"))
 
     @unittest.skipIf(os.name == "nt", "the step runs in bash, on Linux")
     def test_which_releases_have_macs(self):
