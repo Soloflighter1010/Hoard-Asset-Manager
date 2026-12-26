@@ -1,4 +1,4 @@
-<!-- Translated from Hoard-for-Blender (English e3a1ff222e9c). When the English page changes: python3 scripts/wiki_translations.py --diff -->
+<!-- Translated from Hoard-for-Blender (English 80a58c400636). When the English page changes: python3 scripts/wiki_translations.py --diff -->
 <p><sub><a href="Hoard-for-Blender">English</a> · <b>日本語</b> · <a href="Hoard-for-Blender-사용법">한국어</a> · AIの助けを借りて英語版から翻訳したページです。英語版と内容が違うときは、英語版が正しい情報です。おかしな訳を見つけたら<a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=translation.yml">翻訳の修正</a>で教えてください。</sub></p>
 
 **Hoard for Blender** は、HoardがダウンロードしたものをBlenderに持ち込みます。ファイルを探したり、展開したり、もう一度ダウンロードしたりせずに、モデルをインポートできます。Blender 4.0以降で使えます。
@@ -38,7 +38,7 @@
 
 - **インポートしても、プロジェクトは何も変わりません。** Unityで開いていてもいなくても、ファイルはその場所で読むだけです。`.blend` ファイルには、どのプロジェクトのものか、どこにあるかは残りません。
 - **プレハブ、モデル、マテリアルにも画像が付きます**(0.7.0)。プロジェクトには読み取れる画像がないので、スクロールして表示されると、別のBlenderがバックグラウンドで描きます。数秒かかりますが、1回だけです。画像は、ファイルが変わるまで保存しておきます。音だけのプレハブなど、見えるものがないファイルには種類のアイコンが出ます。描かないようにするには、アドオンの設定で **Unityプロジェクトの中身の画像を描く** を外してください。
-- **一覧はHoardから届きます。** Hoard(6.0ベータ10以降)は、**プロジェクト** を開くたびに、登録されているプロジェクトを知らせます。それより前のHoardでは、[Hoard for Unity](Hoard-for-Unityの使い方)が入っているプロジェクトが出ます。一覧が変わったら **再読み込み** を選んでください。
+- **一覧はHoardから届きます。** Hoard(6.0ベータ10以降)は、**プロジェクト** を開くたびに、登録されているプロジェクトを知らせます。それより前のHoardでも、その **プロジェクト** にあるプロジェクト(Creator CompanionやALCOMと共通の一覧)と、[Hoard for Unity](Hoard-for-Unityの使い方)が入っているプロジェクトが出ます(0.7.2)。一覧が変わったら **再読み込み** を選んでください。
 
 ## モデルをUnityに送る
 

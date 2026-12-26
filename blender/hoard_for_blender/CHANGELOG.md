@@ -6,6 +6,15 @@
   **Packages** that a project or a package keeps its files in a drive, with each package in a project's **Packages** as a box too. They
   used to look like any other folder. The folder that everything is in is in a frame at the top, and pointing at one says what it is.
 
+## 0.7.2
+
+- **Fixed: Unity projects didn't show with the latest Hoard release.** Only Hoard 6.0 beta 10 and newer tell Blender which projects
+  they have, so with Hoard 5, **Unity projects** stayed empty unless Hoard for Unity was in a project. Now the projects on Hoard's
+  **Projects** page are listed with any Hoard, the last one you opened from Hoard first, with the picture you chose for it. Choose
+  **Reload** once you've added one.
+- **Fixed: a project could be left out** when the Creator Companion or ALCOM wrote its folder with `/` instead of `\`, or with one at
+  the end.
+
 ## 0.7.1
 
 - **See what you're dragging.** Press on a material's name and move: its picture and name go along with the pointer, out of Hoard's tab and

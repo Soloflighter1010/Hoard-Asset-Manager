@@ -1,4 +1,4 @@
-<!-- Translated from Hoard-for-Blender (English e3a1ff222e9c). When the English page changes: python3 scripts/wiki_translations.py --diff -->
+<!-- Translated from Hoard-for-Blender (English 80a58c400636). When the English page changes: python3 scripts/wiki_translations.py --diff -->
 <p><sub><a href="Hoard-for-Blender">English</a> · <a href="Hoard-for-Blenderの使い方">日本語</a> · <b>한국어</b> · AI의 도움을 받아 영어판에서 번역한 페이지예요. 영어판과 내용이 다르면 영어판이 맞는 정보예요. 이상한 번역을 찾으면 <a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=translation.yml">번역 수정</a>으로 알려 주세요.</sub></p>
 
 **Hoard for Blender**는 Hoard가 다운로드한 것을 Blender로 가져와요. 파일을 찾거나, 압축을 풀거나, 다시 다운로드하지 않고 모델을 가져올 수 있어요. Blender 4.0 이상에서 쓸 수 있어요.
@@ -38,7 +38,7 @@
 
 - **가져와도 프로젝트는 아무것도 바뀌지 않아요.** Unity에서 열려 있든 아니든 파일을 그 자리에서 읽기만 해요. `.blend` 파일에는 어느 프로젝트에서 왔는지, 어디에 있는지 남지 않아요.
 - **프리팹, 모델, 머티리얼에도 그림이 있어요**(0.7.0). 프로젝트에는 읽을 수 있는 그림이 없어서, 스크롤해서 보이면 다른 Blender가 백그라운드에서 그려요. 몇 초 걸리지만 한 번뿐이에요. 그림은 파일이 바뀔 때까지 보관해요. 소리만 있는 프리팹처럼 보일 것이 없는 파일에는 종류 아이콘이 나와요. 끄려면 애드온 설정에서 **Unity 프로젝트에 있는 것의 그림 그리기**의 체크를 끄세요.
-- **목록은 Hoard가 알려 줘요.** Hoard(6.0 베타 10 이상)는 **프로젝트**를 열 때마다 어떤 프로젝트가 있는지 알려 줘요. 그 전 버전에서는 [Hoard for Unity](Hoard-for-Unity-사용법)가 든 프로젝트가 나와요. 목록이 바뀌면 **다시 불러오기**를 누르세요.
+- **목록은 Hoard가 알려 줘요.** Hoard(6.0 베타 10 이상)는 **프로젝트**를 열 때마다 어떤 프로젝트가 있는지 알려 줘요. 그 전 버전에서도 **프로젝트**에 있는 프로젝트(Creator Companion, ALCOM과 같은 목록)와 [Hoard for Unity](Hoard-for-Unity-사용법)가 든 프로젝트가 나와요(0.7.2). 목록이 바뀌면 **다시 불러오기**를 누르세요.
 
 ## 모델을 Unity로 보내기
 
