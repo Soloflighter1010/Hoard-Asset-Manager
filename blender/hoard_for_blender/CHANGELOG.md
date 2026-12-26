@@ -1,7 +1,9 @@
 # Changelog
 
-## 0.8.0
+## Unreleased
 
+- **Drag a material by its picture.** Press on a material's picture and move, as you can on its name: it goes along with the pointer, and
+  onto the part you let go over.
 - **Whole Unity scenes.** Choose **Scenes** in a product's list, or in one of your Unity projects, and import one. Every model and prefab
   in it comes in where the scene has it, with its Unity materials and its shape keys, and what's switched off in Unity is hidden. The scene
   gets a collection, and each of its top objects with more than one part gets one inside that. An avatar in it is put together with its
