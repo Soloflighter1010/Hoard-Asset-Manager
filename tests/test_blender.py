@@ -155,6 +155,80 @@ class YourUnityProjects(Built):
             listing.share([])
         self.assertEqual(self.library.load().projects, [], "a Hoard that says it has none is believed")
 
+    def _older_hoard(self):
+        """As a Hoard before 6.0 beta 10 leaves things (the latest release is one): no unity-projects.json, and no reports
+        unless Hoard for Unity is in a project. Its Projects page is the Creator Companion's list, in a folder of the test's."""
+        (self.home / "data" / "unity-projects.json").unlink()
+        vcc = self.home / "vcc"
+        vcc.mkdir()
+        env = mock.patch.dict(os.environ, {"HOARD_VCC_DIR": str(vcc)})
+        env.start()
+        self.addCleanup(env.stop)
+        return vcc
+
+    def test_from_the_latest_release_of_hoard(self):
+        """A new user's Hoard (issue: projects never showed): the ones on its Projects page, as Hoard itself adds them and notes
+        that you opened one, the last opened first, each with the Unity its project says and the picture you chose for it."""
+        from hoard.vpm import listing
+        self._older_hoard()
+        world, gone = self.home / "Unity" / "World", self.home / "Unity" / "Gone"
+        shutil.copytree(self.mine, world)
+        (world / "ProjectSettings" / "ProjectVersion.txt").write_text("m_EditorVersion: 2022.3.22f1\nm_EditorVersionWithRevision: x\n", "utf-8")
+        (self.home / "data" / "project-pictures").mkdir()
+        (self.home / "data" / "project-pictures" / "0123456789abcdef.png").write_bytes(PNG)
+        self.assertEqual(self.library.load().projects, [], "nothing on the list yet")
+        for p in (gone, world, self.mine):
+            listing.add(str(p))
+        listing.note(str(world), opened="2026-12-26T10:00:00", picture="0123456789abcdef.png")
+        listing.note(str(self.mine), opened="2026-12-25T10:00:00")
+        got = self.library.load().projects
+        self.assertEqual([(p.name, p.creator, p.location, p.picture) for p in got],
+                         [("World", "Unity 2022.3.22f1", str(world), self.home / "data" / "project-pictures" / "0123456789abcdef.png"),
+                          ("My Avatar", "Unity 2022.3.22f1", str(self.mine), None)])
+        self.assertEqual([p.key for p in got], [p.key for p in self.library.load().projects], "each always the same")
+        listing.note(str(self.mine), opened="2026-12-27T10:00:00")
+        self.assertEqual([p.name for p in self.library.load().projects], ["My Avatar", "World"], "opened again: first")
+
+    def test_from_an_older_hoard_with_hoard_for_unity_too(self):
+        """A project on the list that Hoard for Unity reported on is there once, by the name and Unity the report says; one only
+        reported on is there too, and the list's own way of writing a folder is followed."""
+        vcc = self._older_hoard()
+        second = shutil.copytree(self.mine, self.home / "Unity" / "Second")
+        reports = self.home / "data" / "projects"
+        reports.mkdir()
+        for n, (name, path, when) in enumerate((("Avatar (reported)", str(self.mine), "2026-12-20T10:00:00+00:00"), ("Second", str(second), "2026-12-01"))):
+            (reports / f"{n:016x}.json").write_text(json.dumps({"format": "hoard-project", "version": 1, "name": name, "path": path, "unity": "2022.3.6f1",
+                                                                "updated": when}))
+        written = str(self.mine).replace(os.sep, "/") + "/"
+        (vcc / "settings.json").write_bytes(b"\xef\xbb\xbf" + json.dumps({"userProjects": [written, str(self.mine), "../Sly", 7, "/not/there"]}).encode())
+        got = self.library.load().projects
+        self.assertEqual([(p.name, p.creator, p.location) for p in got], [("Avatar (reported)", "Unity 2022.3.6f1", str(self.mine)),
+                                                                          ("Second", "Unity 2022.3.6f1", str(second))])
+
+    def test_a_list_only_in_the_creator_companions_database(self):
+        """A newer Creator Companion may keep its list only in vcc.liteDb: Hoard reads it there, and so does this."""
+        import gzip
+        vcc = self._older_hoard()
+        (vcc / "vcc.liteDb").write_bytes(gzip.decompress((REPO / "tests" / "data" / "vcc-sample.liteDb.gz").read_bytes()))
+        listed, records = self.library.creator_companion()
+        self.assertEqual((len(listed), listed[0]), (41, "C:\\Users\\Someone\\ALCOM\\Projects\\Project 00"))
+        (vcc / "settings.json").write_text(json.dumps({"userProjects": [str(self.mine)]}), "utf-8")
+        self.assertEqual(self.library.creator_companion()[0], [str(self.mine)], "settings.json's list, while it has one")
+        self.assertEqual([p.name for p in self.library.load().projects], ["My Avatar"])
+        (vcc / "vcc.liteDb").write_bytes(b"not a database")
+        (vcc / "settings.json").write_text("{", "utf-8")
+        self.assertEqual(self.library.load().projects, [], "damaged: nothing, and nothing breaks")
+
+    def test_hoards_own_list_written_its_own_way(self):
+        """Hoard 6.0's list names a folder as the Creator Companion wrote it, which this follows; never one that goes up a folder."""
+        from hoard.vpm import listing
+        written = str(self.mine).replace(os.sep, "/") + "/"
+        found = [{"name": "My Avatar", "path": written, "unity": "2022.3.22f1", "picture": None, "opened": 5, "exists": True},
+                 {"name": "Sly", "path": str(self.mine / ".." / "My Avatar"), "unity": None, "picture": None, "opened": 4, "exists": True}]
+        with mock.patch.object(safety, "data_dir", lambda: self.home / "data"):
+            listing.share(found)
+        self.assertEqual([(p.name, p.location) for p in self.library.load().projects], [("My Avatar", str(self.mine))])
+
     def test_whats_in_one(self):
         [p] = self.lib.projects
         before = everything(self.mine)
@@ -639,7 +713,7 @@ class TheAddOn(Built):
 
     def test_what_it_shares_with_hoard_stands_alone(self):
         """The files copied in from hoard/ import nothing else of Hoard's as they load, and nothing that isn't Python's."""
-        allowed = {f.removesuffix(".py") for f in build_blender.SHARED}
+        allowed = {Path(f).stem for f in build_blender.SHARED}
         for name in build_blender.SHARED:
             tree = ast.parse((REPO / "hoard" / name).read_text("utf-8"), feature_version=(3, 10))
             for node in tree.body:
