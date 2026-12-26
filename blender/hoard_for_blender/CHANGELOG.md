@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- **Fixed: a big prefab could stop importing with "Singular matrix".** When the first bone an outfit's mesh is on was scaled to nothing
+  in Unity, as parts that are switched off often are, Hoard couldn't work out where some of its points go, and the whole import stopped.
+  Now those points are fitted on the other bones they're on, or as near as Hoard can, the rest comes in as before, and the import
+  says which parts that was.
+
 ## 0.7.1
 
 - **See what you're dragging.** Press on a material's name and move: its picture and name go along with the pointer, out of Hoard's tab and

@@ -845,6 +845,9 @@ def _assemble(context, u, item, kits: dict, own, avatar, merge: bool, within: bo
         text += " " + say("With its constraints: {}.").format(how_many)
     if left:
         text += " " + say("Constraints that couldn't be set: {}.").format(left)
+    if work.unsettled:
+        text += " " + say("Parts fitted to their bones as near as Hoard could, as a bone they're on is scaled to nothing: {}.").format(
+            ", ".join(dict.fromkeys(work.unsettled)))
     if work.past:
         text += " " + (say("Shape keys kept at what Unity shows, that were set to more: {}.") if within else
                        say("Shape keys set to more than Unity shows: {}.")).format(len(work.past))

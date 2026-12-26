@@ -1,6 +1,7 @@
 """Run in Blender (tests/test_blender.py), with the add-on installed and HOARD_DATA_DIR naming the sample library's data:
 everything the add-on does to a file, checked in the file. Prints what failed, and ends with 1 when anything did."""
 import importlib
+import math
 import os
 import sys
 import tempfile
@@ -1439,6 +1440,31 @@ def two_groups_of_one_bone():
     same(held, [round(0.25 * ((n % 2 == 0) + (n >= 7) + (n >= 21)), 2) for n in every])
 
 
+
+def a_bone_scaled_to_nothing():
+    """A big prefab's outfit on a bone that's scaled to nothing (a part switched off that way): its points are fitted as near
+    as can be, and the rest of it goes in, where Blender couldn't solve for them and the whole import stopped."""
+    bpy.ops.mesh.primitive_grid_add(x_subdivisions=10, y_subdivisions=10)
+    ob = bpy.context.active_object
+    every = [v.index for v in ob.data.vertices]
+    half = len(every) // 2
+    for name, held in (("Gone", every[:half + 10]), ("Kept", every[half - 10:])):
+        ob.vertex_groups.new(name=name).add(held, 1.0, "REPLACE")
+    groups = assembling.weighted(ob)
+    ob2 = bpy.data.objects.new("Again", ob.data.copy())
+    nothing, twice = Matrix.Diagonal((0, 0, 0, 1)), Matrix.Diagonal((2, 2, 2, 1))
+    given = {"Gone": Matrix.Translation((1, 0, 0)), "Kept": Matrix.Translation((0, 2, 0))}
+    out = assembling.settle(ob, groups, given, {"Gone": nothing, "Kept": twice})
+    same(out, half - 10, "only the points on nothing else but the bone that's scaled to nothing")
+    assert all(all(math.isfinite(c) for c in v.co) for v in ob.data.vertices), "every point is somewhere"
+    kept = [ob.data.vertices[n].co.copy() for n in every[half + 10:]]
+    same(assembling.settle(ob2, groups, given, {"Gone": twice, "Kept": twice}), 0, "nothing to say when every bone can be undone")
+    together([ob2.data.vertices[n].co for n in every[half + 10:]], kept, "those on a bone that's there go where they did")
+    nan = Matrix.Diagonal((float("nan"),) * 4)
+    same(assembling.settle(ob2, groups, given, {"Gone": nan, "Kept": nothing}), len(every), "nor stopped by a bone that isn't a number")
+    assert all(all(math.isfinite(c) for c in v.co) for v in ob2.data.vertices)
+    same(assembling.settle(ob2, {"Gone": groups["Gone"]}, {"Gone": given["Gone"]}, {"Gone": nothing}), len(every), "all on one bone, scaled to nothing")
+
 def the_list_after_a_new_file():
     session.state.kind = session.Session().kind
     choose("Winter Outfits")
@@ -1985,7 +2011,7 @@ for t in [the_library, choosing_a_product, a_unity_avatar_with_its_textures, sav
           a_folder_chosen_from_an_open_file, a_newer_download, its_icons_and_words, a_name_keeps_its_room, big_pictures, every_press_makes_them_bigger, the_files_in_a_product_are_pictures_too, an_image_drawn_big_is_sharp, pictures_are_read_a_few_at_a_time,
           each_file_has_a_picture, one_damaged_image_doesnt_stop_the_others, whats_in_a_prefab, from_a_unity_project, a_model_of_yours_goes_to_a_unity_project, only_in_the_projects_own_assets, kept_in_the_asset_browser, a_picture_of_something_of_your_own, a_pictures_edge_is_mended, animated_pictures, an_avatar_as_unity_has_it, an_outfit_goes_on_the_avatar_thats_here, an_outfit_with_no_avatar_to_go_on,
           into_a_collection_thats_hidden, an_avatar_whose_model_was_unpacked, an_outfit_thats_unusual_in_every_way, how_big_an_outfits_bones_become, an_avatars_toggles, toggles_of_what_an_avatar_is_given, one_model_used_twice, a_hard_part_on_an_outfits_own_bone, a_model_with_one_top_node,
-          a_models_own_materials, two_groups_of_one_bone, the_list_after_a_new_file, a_prefab_thats_stopped_leaves_nothing, prefabs_with_something_missing, a_unity_material,
+          a_models_own_materials, two_groups_of_one_bone, a_bone_scaled_to_nothing, the_list_after_a_new_file, a_prefab_thats_stopped_leaves_nothing, prefabs_with_something_missing, a_unity_material,
           shape_keys_blender_never_writes, shape_keys_set_past_what_unity_shows, bones_in_collections, bones_that_are_added, constraints_bones_arent_sent_to_unity, ticks_in_other_folders_and_searches, a_drop_thats_refused, armatures_that_arent_merged, a_bone_a_prefab_puts_a_mesh_on_instead,
           an_avatars_constraints, an_outfits_constraints_on_the_avatar_thats_here, a_matcap, a_material_onto_a_part, what_dragging_a_material_lights_up, a_card_goes_with_the_pointer,
           a_drag_begins_once_blender_is_done_with_the_press, a_product_in_its_folders, drawings_of_whats_in_a_unity_project, switched_off_and_on]:

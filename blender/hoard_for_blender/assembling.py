@@ -122,6 +122,7 @@ class Assembler:
         self.made: dict = {}                 # {a node: its object}
         self.rigs: list[Rig] = []
         self.left_out: list[str] = []
+        self.unsettled: list[str] = []      # [the parts with points that couldn't be fitted on their own bones (settle())]
         self.inside: dict = {}               # {a model's own top node: {a name: the node}}
         self.hidden = set()
         self.rested: dict = {}               # {(an object, a shape key): 0 to 100, with every toggle off}
@@ -328,7 +329,8 @@ class Assembler:
         if rig is not None:
             self.add_bones(rig)
         for (node, ob, base, _kit, _name, groups), plan in plans:
-            self.bind(ob, base, groups, *plan)
+            if self.bind(ob, base, groups, *plan):
+                self.unsettled.append(node.name)
         for node, ob, base, kit, name, _groups in rigid:
             self.stand_on(rig, node, ob, base, kit, name)
         if rig is not None:
@@ -412,13 +414,15 @@ class Assembler:
             return
         grow(self.context, rig.ob, rig.added.values())
 
-    def bind(self, ob, base: Matrix, groups: dict, rig: Rig | None, moves: dict, names: dict) -> None:
-        """A mesh on a skeleton: its points put where, with the skeleton in its pose, they're where Unity has them."""
+    def bind(self, ob, base: Matrix, groups: dict, rig: Rig | None, moves: dict, names: dict) -> int:
+        """A mesh on a skeleton: its points put where, with the skeleton in its pose, they're where Unity has them. Returns how
+        many couldn't be fitted on their own bones (settle())."""
         if rig is None:
             ob.matrix_world = next(iter(moves.values())) @ base
-            return
-        settle(ob, groups, {g: moves[g] @ base for g in groups}, {g: rig.moves.get(names[g], rig.world) for g in groups})
+            return 0
+        out = settle(ob, groups, {g: moves[g] @ base for g in groups}, {g: rig.moves.get(names[g], rig.world) for g in groups})
         put_on(ob, rig.ob, names)
+        return out
 
     def stand_on(self, rig: Rig | None, node, ob, base: Matrix, kit, name: str) -> None:
         """A mesh with no bones of its own, where Unity has it: on the bone it's in, when it's in one."""
@@ -595,28 +599,69 @@ def grow(context, armature, bones) -> None:
         armature.hide_set(hidden)
 
 
-def settle(ob, groups: dict, given: dict, taken: dict) -> None:
+def settle(ob, groups: dict, given: dict, taken: dict) -> int:
     """Move a mesh's points to where they have to be for a skeleton to show them in their place. For each group: given, from the
-    mesh to where it should show, and taken, how the skeleton moves what's on its bone."""
+    mesh to where it should show, and taken, how the skeleton moves what's on its bone. Returns how many points couldn't be
+    fitted on their own bones (fitted() says how they were), so one bone scaled to nothing doesn't stop the whole import."""
     first_given, first_taken = next(iter(given.values())), next(iter(taken.values()))
-    if all(same(m, first_given) for m in given.values()) and all(same(m, first_taken) for m in taken.values()):
-        reshape(ob, np.array(undone(first_taken) @ first_given))
-        return
-    order = list(groups)
-    ways, there = (np.array([[list(r) for r in held[g]] for g in order]) for held in (given, taken))
     n = len(ob.data.vertices)
-    to, back, total = np.zeros((n, 4, 4)), np.zeros((n, 4, 4)), np.zeros(n)
-    for k, g in enumerate(order):
-        points, weights = groups[g]
-        to[points] += weights[:, None, None] * ways[k]
-        back[points] += weights[:, None, None] * there[k]
+    if all(same(m, first_given) for m in given.values()) and all(same(m, first_taken) for m in taken.values()):
+        ways, out = fitted([(np.zeros(1, dtype=int), np.ones(1))], 1, [first_given], [first_taken])   # (one move for all of them)
+        reshape(ob, ways[0])
+        return n if out else 0
+    order = list(groups)
+    ways, out = fitted([groups[g] for g in order], n, *(np.array([[list(r) for r in held[g]] for g in order], dtype=float) for held in (given, taken)))
+    reshape(ob, ways)
+    return out
+
+
+FLAT = 1e-12                     # a way back with less than this determinant has none: something on it is scaled to nothing
+
+
+def fitted(groups: list, n: int, given, taken) -> tuple:
+    """For each of n points: the move that puts it where the skeleton shows it in its place, and how many had to be fitted
+    some other way. groups: (its points, their weights) for each group, given and taken: each group's (4 4) matrices. A point
+    on bones Blender can't undo (one scaled to nothing, or with no number at all) is fitted on those of its bones that can be,
+    or on the first of all the groups' that can, or left where it is; and one whose place isn't a number is left where it is."""
+    eye = np.eye(4)
+    if not n:
+        return np.zeros((0, 4, 4)), 0
+    given, taken = np.asarray(given, dtype=float), np.asarray(taken, dtype=float)
+    good = lambda m: np.isfinite(m).all(axis=(-2, -1)) & (np.abs(np.linalg.det(np.nan_to_num(m))) >= FLAT)   # noqa: E731
+    known, undoable = np.isfinite(given).all(axis=(1, 2)), good(taken)
+    stand_to = given[known][0] if known.any() else eye
+    stand_back = taken[undoable][0] if undoable.any() else eye
+    known &= np.isfinite(taken).all(axis=(1, 2))   # (a bone that isn't a number: as if it weren't there; one scaled to nothing still counts)
+    given, taken = np.where(known[:, None, None], given, stand_to), np.where(known[:, None, None], taken, stand_back)
+    to, back, own = np.zeros((n, 4, 4)), np.zeros((n, 4, 4)), np.zeros((n, 4, 4))
+    total, owned, odd = np.zeros(n), np.zeros(n), np.zeros(n, dtype=bool)
+    for k, (points, weights) in enumerate(groups):
+        to[points] += weights[:, None, None] * given[k]
+        back[points] += weights[:, None, None] * taken[k]
         total[points] += weights
+        if undoable[k]:
+            own[points] += weights[:, None, None] * taken[k]
+            owned[points] += weights
+        if not known[k]:
+            odd[points] = True
     loose = total < 1e-6
-    to[loose], back[loose], total[loose] = np.array(first_given), np.array(first_taken), 1.0
+    to[loose], back[loose], total[loose] = stand_to, stand_back, 1.0
     to, back = to / total[:, None, None], back / total[:, None, None]
-    flat = np.abs(np.linalg.det(back)) < 1e-12
-    back[flat] = np.array(first_taken)
-    reshape(ob, np.linalg.solve(back, to))
+    flat = ~good(back)
+    mended = flat & (owned >= 1e-6)
+    back[mended] = own[mended] / owned[mended, None, None]   # (on the bones it has that can be undone)
+    back[~good(back)] = stand_back
+    ways = np.empty((n, 4, 4))
+    try:
+        ways[:] = np.linalg.solve(back, to)
+    except np.linalg.LinAlgError:   # (shouldn't be, now: the nearest there is, then, or where they are)
+        try:
+            ways[:] = np.linalg.pinv(back) @ to
+        except np.linalg.LinAlgError:
+            ways[:] = eye
+    lost = ~np.isfinite(ways).all(axis=(1, 2))
+    ways[lost] = eye
+    return ways, int(np.count_nonzero((odd | flat | lost) & ~loose))
 
 
 def put_on(ob, armature, names: dict) -> None:
