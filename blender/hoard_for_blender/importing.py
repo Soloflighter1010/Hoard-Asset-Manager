@@ -23,6 +23,7 @@ from .shared import fbxparts
 from .words import say
 
 TAG = "hoard"                    # the custom property that says which product something came from
+FEW = 5                          # shape keys an import names, of those it says it kept or couldn't put on
 # Blender's importers for each kind of model: the first that this Blender has is used, with whichever of these settings
 # it knows. (Blender 4.5 has a faster FBX importer beside the old one; 4.0's STL importer is an add-on.)
 IMPORTERS = {
@@ -828,7 +829,8 @@ def _assemble(context, u, item, kits: dict, own, avatar, merge: bool, within: bo
     if worn:
         for node, base, given in u.dressed.after:
             if node in work.made:
-                wearing.follow(work.made[node], avatar, base, given, objects)
+                ob = work.made[node]
+                work.unlinked += [(ob, name) for name in wearing.follow(ob, avatar, base, given, objects, work.set_here.get(ob))]
         if body:
             work.begin(body)
     how_many, left = constraining.hold(context, work, u.prefab, gone, joined, avatar if worn else work.rigs[0].ob if work.rigs else None, over) if held_so else (0, 0)
@@ -848,7 +850,39 @@ def _assemble(context, u, item, kits: dict, own, avatar, merge: bool, within: bo
     if work.past:
         text += " " + (say("Shape keys kept at what Unity shows, that were set to more: {}.") if within else
                        say("Shape keys set to more than Unity shows: {}.")).format(len(work.past))
+    text += shape_keys_said(work, u.dressed, u.prefab)
     return text + (" " + say("Its toggles are in Hoard's tab, under Toggles.") if toggles else ""), maker, work.left_out
+
+
+def shape_keys_said(work, dressed, prefab) -> str:
+    """What the import says of the shape keys a prefab sets that it kept, though something else would set them otherwise, or that it
+    couldn't put on: how many, and the first few, "Body: Smile". Each of them is in the System Console too, with why."""
+    def few(names: list[str]) -> str:
+        """How many, and the first of them."""
+        names = list(dict.fromkeys(names))
+        return f"{len(names)} (" + ", ".join(names[:FEW]) + (", …" if len(names) > FEW else "") + ")"
+    said, text = [], ""
+    for node, name, own, animated in dressed.kept:
+        said.append(f"{node.name}: {name} kept at {own:g}, where its animator begins it at {animated:g}")
+    for ob, name in work.unlinked:
+        said.append(f"{ob.name}: {name} kept as its prefab sets it, rather than following the body's")
+    for node, n in work.unmatched:
+        said.append(f"{node}: the prefab sets shape key {n}, and its mesh has no shape key {n}")
+    for what, field in prefab.unfound:
+        said.append(f"{what}: the prefab sets {field} on a part Hoard couldn't find")
+    for line in said:
+        print("Hoard for Blender:", line)
+    if dressed.kept:
+        text += " " + say("Shape keys kept as the prefab sets them, though its animator begins them otherwise: {}.").format(
+            few([f"{node.name}: {name}" for node, name, _, _ in dressed.kept]))
+    if work.unlinked:
+        text += " " + say("Shape keys an outfit keeps as its prefab sets them, rather than following the body's: {}.").format(
+            few([f"{ob.name}: {name}" for ob, name in work.unlinked]))
+    if work.unmatched:
+        text += " " + say("Shape keys the prefab sets that its mesh hasn't got: {}.").format(few([f"{node}: {n}" for node, n in work.unmatched]))
+    if prefab.unfound:
+        text += " " + say("Shape keys the prefab sets on parts Hoard couldn't find: {}.").format(few([what for what, _ in prefab.unfound]))
+    return text
 
 
 # ----------------------------------------------------------------------------- the operators

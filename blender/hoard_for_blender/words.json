@@ -240,7 +240,11 @@
   "With its constraints": "コンストレイントも設定する",
   "With its constraints: {}.": "設定したコンストレイント: {}。",
   "Words in the name of a file, or of a folder it's in": "ファイル名、または入っているフォルダーの名前に含まれる言葉",
-  "Words in the name of a part, or of a material on it": "パーツの名前、または付いているマテリアルの名前に含まれる言葉"
+  "Words in the name of a part, or of a material on it": "パーツの名前、または付いているマテリアルの名前に含まれる言葉",
+  "Shape keys kept as the prefab sets them, though its animator begins them otherwise: {}.": "アニメーターの初期値ではなく、プレハブの設定のままにしたシェイプキー: {}。",
+  "Shape keys an outfit keeps as its prefab sets them, rather than following the body's: {}.": "体に合わせず、衣装のプレハブの設定のままにしたシェイプキー: {}。",
+  "Shape keys the prefab sets that its mesh hasn't got: {}.": "プレハブが設定しているが、メッシュにないシェイプキー: {}。",
+  "Shape keys the prefab sets on parts Hoard couldn't find: {}.": "Hoardが見つけられなかったパーツにプレハブが設定しているシェイプキー: {}。"
  },
  "ko": {
   "The catalog.json in that folder isn't Hoard's.": "그 폴더의 catalog.json은 Hoard의 것이 아니에요.",
@@ -483,6 +487,10 @@
   "With its constraints": "컨스트레인트도 함께",
   "With its constraints: {}.": "설정한 컨스트레인트: {}.",
   "Words in the name of a file, or of a folder it's in": "파일 이름이나 들어 있는 폴더 이름에 있는 단어",
-  "Words in the name of a part, or of a material on it": "파츠 이름이나 입혀진 머티리얼 이름에 있는 단어"
+  "Words in the name of a part, or of a material on it": "파츠 이름이나 입혀진 머티리얼 이름에 있는 단어",
+  "Shape keys kept as the prefab sets them, though its animator begins them otherwise: {}.": "애니메이터의 시작 값 대신 프리팹 설정대로 둔 셰이프 키: {}.",
+  "Shape keys an outfit keeps as its prefab sets them, rather than following the body's: {}.": "몸을 따르지 않고 의상 프리팹 설정대로 둔 셰이프 키: {}.",
+  "Shape keys the prefab sets that its mesh hasn't got: {}.": "프리팹이 설정했지만 메시에 없는 셰이프 키: {}.",
+  "Shape keys the prefab sets on parts Hoard couldn't find: {}.": "Hoard가 찾지 못한 부분에 프리팹이 설정한 셰이프 키: {}."
  }
 }

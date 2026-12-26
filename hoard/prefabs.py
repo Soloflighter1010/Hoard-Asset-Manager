@@ -93,7 +93,8 @@ class Prefab:
     whether it has a mesh): [where each it's in, and it, is in the one above, the top one first]}}, in the model's own size; a model that
     Unity takes for its only top node has where that is under ("", False)), binds ({a model: {(a mesh's node's name, or "", a bone's name): (a 4 by 4
     matrix, how many nodes below it)}}: where a bone was in the model as its meshes were put on it, for that mesh or for all, which needn't be
-    where it rests; for a bone that has none, the nearest it's in that has), sizes ({a model: how many times that Unity makes it}) and set_keys (the models whose shape keys start as their file has them, not at 0)."""
+    where it rests; for a bone that has none, the nearest it's in that has), sizes ({a model: how many times that Unity makes it}), set_keys (the models whose shape keys start as their file has them, not at 0)
+    and unfound ([(the name of what a prefab uses, the field)]: a shape key a prefab sets on a part of what it uses that isn't there, or that Hoard couldn't find)."""
 
     def __init__(self):
         self.roots: list[Node] = []
@@ -107,6 +108,7 @@ class Prefab:
         self.sizes: dict[str, float] = {}
         self.set_keys: set[str] = set()
         self.by_number: dict[int, Node] = {}
+        self.unfound: list[tuple[str, str]] = []
 
     @property
     def nodes(self):
@@ -518,8 +520,13 @@ class _Opener:
                 if by_origin is None:
                     by_origin = {was: t for t in fresh.values() for was in t.was}
                 target = by_origin.get((its, n))
+            path = str(change.get("propertyPath", ""))
+            if target is None and path.startswith("m_BlendShapeWeights."):
+                target = self.only_skin(source, fresh)
+                if target is None:
+                    self.out.unfound.append((self.said(changes, "m_Name") or self.files.path(guid).rsplit("/", 1)[-1], path))
             if target is not None:
-                self.change(target, str(change.get("propertyPath", "")), change.get("value", ""), _ref(change.get("objectReference")))
+                self.change(target, path, change.get("value", ""), _ref(change.get("objectReference")))
         for gone in [*(changes.get("m_RemovedComponents") or f.get("m_RemovedComponents") or []), *(changes.get("m_RemovedGameObjects") or [])]:
             target = fresh.get(_ref(gone)[1])
             if target is not None:
@@ -531,6 +538,13 @@ class _Opener:
             if new.kind == TRANSFORM and not new.father:
                 new.father = above
             out.things[number(n)] = new
+
+    @staticmethod
+    def only_skin(source: _Asset, fresh: dict[int, _Thing]) -> _Thing | None:
+        """The one skinned mesh of what a prefab uses, when it has only one: a shape key it sets on a part whose number Hoard didn't
+        work out the way this Unity did can only be for that."""
+        skins = [n for n, t in source.things.items() if t.kind == SKINNED]
+        return fresh.get(skins[0]) if len(skins) == 1 and not source.things[skins[0]].gone else None
 
     @staticmethod
     def said(changes: dict, path: str) -> str:

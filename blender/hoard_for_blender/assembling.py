@@ -125,6 +125,9 @@ class Assembler:
         self.inside: dict = {}               # {a model's own top node: {a name: the node}}
         self.hidden = set()
         self.rested: dict = {}               # {(an object, a shape key): 0 to 100, with every toggle off}
+        self.set_here: dict = {}             # {an object: {a shape key the prefab sets to more than nothing: 0 to 100}}
+        self.unlinked: list = []             # [(an object, a shape key)]: an outfit's, kept as its prefab sets it, not following the body's
+        self.unmatched: list = []            # [(a node's name, Unity's number for a shape key)]: set by the prefab, and its mesh hasn't got it
 
     # ------------------------------------------------------------------ where things are, in Unity's space
 
@@ -472,10 +475,16 @@ class Assembler:
                 key.value = 0
         names = self.prefab.shapes.get(node.mesh[0], {}).get(self.prefab.parts.get(node.mesh[0], {}).get(node.mesh[1], ("", ""))[1], [])
         for n, value in dressing.shapes_of(node).items():
-            key = keys.key_blocks.get(names[n]) if n < len(names) else None
+            key = shaping.find(ob, names[n]) if n < len(names) else None
             key = key or (keys.key_blocks[n + 1] if n + 1 < len(keys.key_blocks) else None)
-            if key is not None and shaping.put(ob, key, value * 100):
+            if key is None:
+                if value:
+                    self.unmatched.append((node.name, n))
+                continue
+            if shaping.put(ob, key, value * 100):
                 self.past.add(key.name)
+            if value:
+                self.set_here.setdefault(ob, {})[key.name] = value * 100
 
     def begin(self, others=()) -> None:
         """The shape keys that toggles set as the avatar begins (hiding what's under a jacket, say). others: the meshes of the avatar this has
@@ -529,7 +538,7 @@ class Assembler:
             mine, theirs = self.made.get(node), self.made.get(base)
             if mine is None or theirs is None or not mine.data.shape_keys or not theirs.data.shape_keys:
                 continue
-            goes_with(mine, theirs, given)
+            self.unlinked += [(mine, name) for name in goes_with(mine, theirs, given, self.set_here.get(mine))]
 
 
 def up(node) -> list:
@@ -558,13 +567,17 @@ def press(meshes, name: str, value: float) -> set[str]:
     return {name} if any(past) else set()
 
 
-def goes_with(ob, theirs, given: dict | None) -> None:
-    """A mesh's shape keys go with another's of the same name, or with those given ({its own: the other's})."""
-    source = theirs.data.shape_keys
+def goes_with(ob, theirs, given: dict | None, own: dict | None = None) -> list[str]:
+    """A mesh's shape keys go with another's of the same name, or with those given ({its own: the other's}). own: {a shape key its prefab
+    sets: to what, 0 to 100}; one of those set otherwise than the other's is kept as it is, since that's how you set it. Returns their names."""
+    source, kept = theirs.data.shape_keys, []
     for key in ob.data.shape_keys.key_blocks[1:]:
         name = key.name if given is None else given.get(key.name)
         other = source.key_blocks.get(name) if name else None
         if other is None:
+            continue
+        if own and key.name in own and abs(own[key.name] - shaping.weight(theirs, other)) > 0.01:
+            kept.append(key.name)
             continue
         key.slider_min, key.slider_max = min(key.slider_min, other.slider_min), max(key.slider_max, other.slider_max)
         driver = key.driver_add("value").driver
@@ -572,6 +585,7 @@ def goes_with(ob, theirs, given: dict | None) -> None:
         var = driver.variables.new()
         var.targets[0].id_type, var.targets[0].id = "KEY", source
         var.targets[0].data_path = other.path_from_id("value")
+    return kept
 
 
 def grow(context, armature, bones) -> None:

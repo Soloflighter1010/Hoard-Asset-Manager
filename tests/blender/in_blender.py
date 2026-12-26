@@ -1498,6 +1498,23 @@ def shape_keys_blender_never_writes():
     same(round(ob.data.shape_keys.key_blocks["Last"].value, 3), 1.0)
 
 
+def shape_keys_an_outfits_prefab_sets():
+    """Fitted.prefab sets the body's smile to 40 and the jacket's own to 70. VRCFury links the jacket's to the body's, but the jacket keeps
+    its own, and the import says so; its other shape keys still go with the body's."""
+    said, made = put_together("Assets/Kitsu/More/Fitted.prefab")
+    assert "Shape keys an outfit keeps as its prefab sets them, rather than following the body's: 1 (Jacket: Smile)." in said, said
+    same((keys_of(made["Body"])["Smile"], keys_of(made["Jacket"])["Smile"]), (40.0, 70.0))
+    held = made["Jacket"].data.shape_keys.animation_data
+    same([d.data_path for d in held.drivers] if held else [], [], "nothing drives it")
+    made["Body"].data.shape_keys.key_blocks["Smile"].value = 0.9
+    bpy.context.view_layer.update()
+    same(round(made["Jacket"].evaluated_get(bpy.context.evaluated_depsgraph_get()).data.shape_keys.key_blocks["Smile"].value, 3), 0.7)
+    bpy.ops.wm.read_homefile(use_empty=True)
+    said, made = put_together("Assets/Kitsu/Mine again.prefab")
+    assert "Shape keys" not in said, said
+    same(keys_of(made["Jacket"])["Smile"], 40.0, "one it doesn't set goes with the body's")
+
+
 def shape_keys_set_past_what_unity_shows():
     said, made = put_together("Assets/Kitsu/More/Held.prefab")
     assert "Shape keys kept at what Unity shows, that were set to more: 1." in said, said
@@ -1832,9 +1849,9 @@ def a_product_in_its_folders():
     state, ask = session.state, choose("Whole Avatar", "PREFAB")
     kitsu = ("Whole.unitypackage", "Assets", "Kitsu")
     names = lambda: [f.name for f in state.files]   # noqa: E731
-    same((state.place, state.folders, len(names())), (kitsu, [("More", (*kitsu, "More"), 4)], 16), "straight to where there's a choice")
+    same((state.place, state.folders, len(names())), (kitsu, [("More", (*kitsu, "More"), 5)], 16), "straight to where there's a choice")
     same(bpy.ops.hoard.open_in(to="/".join((*kitsu, "More"))), {"FINISHED"})
-    same((sorted(names()), state.folders, len(ask.files)), (["Held jacket.prefab", "Held.prefab", "Moved.prefab", "Odd.prefab"], [], 4))
+    same((sorted(names()), state.folders, len(ask.files)), (["Fitted.prefab", "Held jacket.prefab", "Held.prefab", "Moved.prefab", "Odd.prefab"], [], 5))
     same((state.tree.outward(state.place), state.tree.outward(kitsu)), (kitsu, None))
     ask.kind = "MATERIAL"
     same((state.tree, len(names()) > 1), (None, True), "a few are shown together")
@@ -1848,10 +1865,10 @@ def a_product_in_its_folders():
     ask.find = "nothing like it"
     same((names(), ask.file), ([], -1))
     ask.find = ""
-    same(len(names()), 4)
+    same(len(names()), 5)
     session.preferences().folders = False
     try:
-        same((state.tree, len(names())), (None, 20), "or all of them together")
+        same((state.tree, len(names())), (None, 21), "or all of them together")
     finally:
         session.preferences().folders = True
     bpy.ops.hoard.open_in(to="not/here/now")
@@ -1986,7 +2003,7 @@ for t in [the_library, choosing_a_product, a_unity_avatar_with_its_textures, sav
           each_file_has_a_picture, one_damaged_image_doesnt_stop_the_others, whats_in_a_prefab, from_a_unity_project, a_model_of_yours_goes_to_a_unity_project, only_in_the_projects_own_assets, kept_in_the_asset_browser, a_picture_of_something_of_your_own, a_pictures_edge_is_mended, animated_pictures, an_avatar_as_unity_has_it, an_outfit_goes_on_the_avatar_thats_here, an_outfit_with_no_avatar_to_go_on,
           into_a_collection_thats_hidden, an_avatar_whose_model_was_unpacked, an_outfit_thats_unusual_in_every_way, how_big_an_outfits_bones_become, an_avatars_toggles, toggles_of_what_an_avatar_is_given, one_model_used_twice, a_hard_part_on_an_outfits_own_bone, a_model_with_one_top_node,
           a_models_own_materials, two_groups_of_one_bone, the_list_after_a_new_file, a_prefab_thats_stopped_leaves_nothing, prefabs_with_something_missing, a_unity_material,
-          shape_keys_blender_never_writes, shape_keys_set_past_what_unity_shows, bones_in_collections, bones_that_are_added, constraints_bones_arent_sent_to_unity, ticks_in_other_folders_and_searches, a_drop_thats_refused, armatures_that_arent_merged, a_bone_a_prefab_puts_a_mesh_on_instead,
+          shape_keys_blender_never_writes, shape_keys_an_outfits_prefab_sets, shape_keys_set_past_what_unity_shows, bones_in_collections, bones_that_are_added, constraints_bones_arent_sent_to_unity, ticks_in_other_folders_and_searches, a_drop_thats_refused, armatures_that_arent_merged, a_bone_a_prefab_puts_a_mesh_on_instead,
           an_avatars_constraints, an_outfits_constraints_on_the_avatar_thats_here, a_matcap, a_material_onto_a_part, what_dragging_a_material_lights_up, a_card_goes_with_the_pointer,
           a_drag_begins_once_blender_is_done_with_the_press, a_product_in_its_folders, drawings_of_whats_in_a_unity_project, switched_off_and_on]:
     if os.environ.get("HOARD_TRY", t.__name__) == t.__name__:   # (one by its name, while you're working on it)

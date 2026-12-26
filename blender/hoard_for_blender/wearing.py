@@ -240,8 +240,10 @@ def meshes_of(avatar, leave=()) -> list:
     return [ob for ob in avatar.children_recursive if ob.type == "MESH" and ob not in leave]
 
 
-def follow(ob, avatar, base: str, given: dict | None, leave=()) -> None:
-    """An outfit's shape keys go with those of the avatar's mesh of this name."""
+def follow(ob, avatar, base: str, given: dict | None, leave=(), own: dict | None = None) -> list[str]:
+    """An outfit's shape keys go with those of the avatar's mesh of this name, but for those its prefab sets otherwise (own, as
+    goes_with has it). Returns the names of those."""
     theirs = next((o for o in sorted(meshes_of(avatar, leave), key=lambda o: o.name != base) if o.name == base or o.name.rpartition(".")[0] == base), None)
     if theirs is not None and theirs.data.shape_keys and ob.data.shape_keys:
-        goes_with(ob, theirs, given)
+        return goes_with(ob, theirs, given, own)
+    return []
