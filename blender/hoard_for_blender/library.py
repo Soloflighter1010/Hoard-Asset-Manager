@@ -16,7 +16,7 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
-from .shared import paths, rules
+from .shared import litedb, paths, rules
 
 STORES = ("Booth", "Gumroad", "Jinxxy", "Payhip", "Itch", "Local")   # by their folders' names
 LABELS = {"Itch": "itch.io", "Local": "Local"}
@@ -26,6 +26,8 @@ MAX_SETS, MAX_IN_SET = 200, 500
 PICTURES = (".png", ".jpg", ".jpeg", ".gif", ".webp", ".avif")   # what Hoard saves a store's picture as (pictures.py reads them)
 PROJECT_PICTURE = re.compile(r"[0-9a-f]{16}\.(?:png|jpg|webp)")   # what Hoard calls the picture you chose for a project
 PROJECT_SCENE = re.compile(r"([0-9a-f]{16})-[0-9a-f]{1,16}\.jpg")   # and one of its scene, which Hoard for Unity takes
+UNITY_VERSION = re.compile(r"m_EditorVersion:[ \t]*(\S+)")   # what a project's ProjectSettings/ProjectVersion.txt says
+VCC = "VRChatCreatorCompanion"   # the Creator Companion's folder, which ALCOM shares: its list of projects is the one Hoard shows
 PREVIEW_HINT = re.compile(r"preview|thumb|cover|icon|promo|banner", re.I)
 _REPARSE, _STANDS_FOR_ANOTHER = 0x400, 0x20000000   # Windows: a link or junction, but not a OneDrive file
 
@@ -193,7 +195,8 @@ def load(root: Path | None = None) -> Library:
 
 def projects() -> list[Project]:
     """The Unity projects Hoard has, the last opened first: as Hoard lists them (unity-projects.json, only when this computer's
-    Hoard sealed it), or from a Hoard that doesn't yet, those with Hoard for Unity in them, by the reports it writes."""
+    Hoard sealed it), or from a Hoard that doesn't yet (before 6.0 beta 10, such as the latest release), the ones its Projects
+    page shows and those Hoard for Unity has reported on (_from_older_hoard)."""
     data, found = data_dir(), None
     try:
         doc = _read_json(data / "unity-projects.json", 8 * 1024 * 1024)
@@ -202,19 +205,7 @@ def projects() -> list[Project]:
     except (OSError, ValueError, TypeError, KeyError):
         pass
     if found is None:
-        found = []
-        try:
-            reports = sorted((data / "projects").glob("*.json"))[:400]
-        except OSError:
-            reports = []
-        for file in reports:
-            try:
-                doc = _read_json(file, 4 * 1024 * 1024)
-                if doc["format"] == "hoard-project":
-                    found.append(doc)
-            except (OSError, ValueError, TypeError, KeyError):
-                continue
-        found.sort(key=lambda e: str(e.get("updated") or ""), reverse=True)
+        found = _from_older_hoard(data)
     out: dict[str, Project] = {}
     for e in found[:500]:
         p = _project(e, data)
@@ -223,10 +214,132 @@ def projects() -> list[Project]:
     return list(out.values())
 
 
+def _from_older_hoard(data: Path) -> list[dict]:
+    """What a Hoard that doesn't write unity-projects.json has: the Creator Companion's and ALCOM's list, which its Projects page
+    shows (a project you add or make there goes on it), with what Hoard noted of each (when you opened it from Hoard, the picture
+    you chose), and the projects Hoard for Unity has reported on. Never a picture of a project's scene: only Hoard can tell
+    whether one may show a product of your hidden library."""
+    reports: dict[str, dict] = {}
+    try:
+        files = sorted((data / "projects").glob("*.json"))[:400]
+    except OSError:
+        files = []
+    for file in files:
+        try:
+            doc = _read_json(file, 4 * 1024 * 1024)
+            at = _plain(doc["path"]) if doc["format"] == "hoard-project" else None
+        except (OSError, ValueError, TypeError, KeyError):
+            continue
+        if at is not None:
+            reports.setdefault(os.path.normcase(at), {**doc, "path": at})
+    notes = _hoard_notes(data)
+    listed, records = creator_companion()
+    found, seen = [], set()
+    for path in listed[:500]:
+        at = _plain(path)
+        same = os.path.normcase(at) if at else None
+        if same is None or same in seen:
+            continue
+        seen.add(same)
+        report, note, record = reports.get(same, {}), notes.get(same, {}), records.get(same, {})
+        unity = report.get("unity") or record.get("UnityVersion")
+        found.append({"name": report.get("name") or rules.clean_text(Path(at).name, 200) or at, "path": at,
+                      "unity": unity if isinstance(unity, str) and unity else _unity_of(at), "picture": note.get("picture"),
+                      "when": max(_ms(record.get("LastModified")), _iso_ms(note.get("opened")), _iso_ms(report.get("updated")))})
+    found += [{**r, "picture": None, "scene": None, "when": _iso_ms(r.get("updated"))} for k, r in reports.items() if k not in seen]
+    found.sort(key=lambda e: e["when"], reverse=True)
+    return found
+
+
+def vcc_dir() -> Path:
+    """The Creator Companion's folder (ALCOM's too), found as Hoard finds it (its vpm/environment.py): where you told Hoard it
+    is, else in your local app data (Windows) or data home."""
+    if os.environ.get("HOARD_VCC_DIR"):
+        return Path(os.environ["HOARD_VCC_DIR"]).expanduser()
+    data_dir()   # (what Hoard noted of where things are, read again)
+    told = paths.placed("vcc")
+    if told:
+        return told
+    if sys.platform == "win32":
+        base = Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local")
+    elif paths.in_flatpak():
+        base = Path(os.environ.get("HOST_XDG_DATA_HOME") or Path.home() / ".local" / "share")
+    else:
+        base = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share")
+    return base / VCC
+
+
+def creator_companion() -> tuple[list[str], dict[str, dict]]:
+    """(the projects on the Creator Companion's and ALCOM's list, in its order; vcc.liteDb's record of each, by its folder as
+    compared): settings.json's "userProjects", or vcc.liteDb's own list when a newer Creator Companion has dropped that key,
+    as Hoard reads them. Only ever read."""
+    folder, listed, records = vcc_dir(), None, {}
+    try:
+        db = litedb.read(folder / "vcc.liteDb", ("projects",))["projects"]
+    except (OSError, ValueError):
+        db = []
+    for d in db:
+        at = _plain(d.get("Path"))
+        if at is not None:
+            records.setdefault(os.path.normcase(at), d)
+    try:
+        file = folder / "settings.json"
+        if file.stat().st_size > 16 * 1024 * 1024:
+            raise ValueError("too large")
+        raw = json.loads(file.read_bytes().removeprefix(b"\xef\xbb\xbf").decode("utf-8"))
+        if isinstance(raw, dict) and isinstance(raw.get("userProjects"), list):
+            listed = [p for p in raw["userProjects"] if isinstance(p, str) and p]
+    except (OSError, ValueError, RecursionError):
+        pass
+    if listed is None:
+        listed = [d["Path"] for d in db if isinstance(d.get("Path"), str)]
+    return listed, records
+
+
+def _hoard_notes(data: Path) -> dict[str, dict]:
+    """What Hoard notes of each project (vpm-projects.json), by its folder as compared."""
+    try:
+        noted = _read_json(data / "vpm-projects.json", 16 * 1024 * 1024)["projects"]
+    except (OSError, ValueError, TypeError, KeyError):
+        return {}
+    out = {}
+    for k, e in noted.items() if isinstance(noted, dict) else ():
+        at = _plain(e.get("path") if isinstance(e, dict) else None) or _plain(k)
+        if at is not None and isinstance(e, dict):
+            out.setdefault(os.path.normcase(at), e)
+    return out
+
+
+def _unity_of(at: str) -> str | None:
+    """The Unity a project was last opened in, as its ProjectSettings/ProjectVersion.txt says."""
+    try:
+        with open(Path(at) / "ProjectSettings" / "ProjectVersion.txt", "rb") as f:
+            found = UNITY_VERSION.search(f.read(4096).decode("utf-8", "replace"))
+    except OSError:
+        return None
+    return found[1] if found else None
+
+
+def _ms(value) -> int:
+    """A time in milliseconds, from vcc.liteDb (0 when there's none)."""
+    return value if isinstance(value, int) and not isinstance(value, bool) and value > 0 else 0
+
+
+def _iso_ms(value) -> int:
+    """A time Hoard or Hoard for Unity wrote (ISO 8601: the computer's own time when it says no zone), in milliseconds (0
+    when it can't be read)."""
+    if not isinstance(value, str) or len(value) > 40:
+        return 0
+    try:
+        return max(0, int(datetime.fromisoformat(value.replace("Z", "+00:00")).timestamp() * 1000))
+    except (ValueError, OverflowError, OSError):
+        return 0
+
+
 def _project(e: dict, data: Path) -> Project | None:
     """One of them, when it's still a Unity project."""
-    at = e.get("path")
-    if not _place(at) or not _text(e.get("name"), 200):
+    at = _plain(e.get("path"))
+    if at is None or not _text(e.get("name"), 200):
         return None
     try:
         if not (Path(at) / "Assets").is_dir() or not (Path(at) / "ProjectSettings").is_dir():
@@ -265,6 +378,17 @@ def _place(value) -> bool:
     """Is it a folder's full path, plainly written?"""
     return isinstance(value, str) and len(value) <= 4096 and os.path.isabs(value) and os.path.normpath(value) == value \
         and value == rules.clean_text(value, 4096)
+
+
+def _plain(value) -> str | None:
+    """A folder's full path, tidied as Hoard compares them (separators, one at the end: the Creator Companion, ALCOM and the
+    folder you chose may each write them their own way), or None when it isn't one, or goes up a folder (..) on the way."""
+    if not isinstance(value, str) or not value or len(value) > 4096 or value != rules.clean_text(value, 4096) \
+            or not os.path.isabs(value):
+        return None
+    if any(part in (".", "..") for part in re.split(r"[\\/]" if os.sep == "\\" else "/", value)):
+        return None
+    return os.path.normpath(value)
 
 
 def _product(e, seal: str) -> Product | None:
