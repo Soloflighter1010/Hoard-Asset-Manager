@@ -27,6 +27,7 @@ In the 3D View, open the sidebar (press **N**) and choose the **Hoard** tab.
   collection named after its product.
 - **Several at once:** tick the models you want, or choose **Tick All**, and import them together. Drag down the boxes to
   tick many. Each goes in a collection of its own inside the product's, so you can hide one without the others.
+- **Settings before each import** (0.8.0): how big, where, and what comes with it. See [Import settings](#import-settings).
 - **With its textures.** A model from a Unity package comes in with the images its Unity materials use, its colour and
   its normal map, where Blender alone would bring it in grey. A model that names its textures gets the ones of the
   same name from its download. Untick **With its textures** for the model alone. Shader effects (lilToon's or
@@ -124,6 +125,29 @@ plain background, with its materials. You see it here, in Hoard and in Hoard for
   product in Local, never in a folder of your own.
 - To turn it off, open the add-on's preferences and untick **Make a picture of your own files as you import them**.
 
+## Import settings
+
+**Import** shows the settings for that kind of file first (0.8.0), with **Import** to go on and **Cancel** to change nothing. Each import
+starts with what you chose last, in every file you open: they're kept with Blender's preferences.
+
+- **Models:** **With its textures**, **Keep shape keys in range** (for an `.fbx`), and where it goes.
+- **Prefabs:** **Merge armatures**, **Put it on the avatar**, **With its constraints**, **Keep shape keys in range**, **Hide what Unity
+  hides**, **Set up its toggles**, its materials, and where it goes.
+- **Scenes:** the same as a prefab's, but for the two about an avatar that's in your file already.
+- **Unity materials:** **With matcaps** and **With glow**.
+- **Its materials.** Untick **With Unity's materials**, and each part keeps the materials its model came with, and their main textures,
+  in place of the ones Unity gives it. **With matcaps** and **With glow** leave those out of what's made from a Unity material.
+- **Hide what Unity hides.** Untick it, and what's switched off in Unity is shown too. A lower level of detail, and what a shader cuts away
+  whole, stay hidden.
+- **Set up its toggles.** Untick it, and its toggles aren't kept under [Toggles](#toggles).
+- **Where it goes.** **Scale** makes it bigger or smaller, from Unity's size, and **At the 3D cursor** brings it in where the 3D cursor
+  is. An outfit put on an avatar that's in your file stays the avatar's size, on the avatar.
+
+To import straight away, untick **Ask before each import** there, or in the add-on's preferences. The gear beside **Import** still shows
+the settings, and **Shift**-click **Import** asks once. With **Ask before each import** on, **Shift**-click goes straight on, once.
+A `.blend` file asks what to bring in instead, and an image has its two buttons. Dragging a material onto a part brings it in as the
+settings are, without asking.
+
 ## Prefabs
 
 A Unity package's prefabs are its avatars and outfits as their maker, or you, set them up. Choose **Prefabs** in a product's
@@ -138,7 +162,7 @@ list and import one:
   shape keys follow the body's in Unity, they do here.
 - **An outfit's own prefab** goes on the avatar that's in your file already: the one you've selected, or the only one there is. It
   doesn't matter if you've moved, scaled or posed the avatar since. Untick **Put it on the avatar** to bring it in by itself.
-- **Merge armatures** (0.7.0) is what puts them on the avatar's own bones. Untick it before you import, and each outfit keeps its own armature,
+- **Merge armatures** (0.7.0) is what puts them on the avatar's own bones. Untick it in the [import settings](#import-settings), and each outfit keeps its own armature,
   which moves where the avatar does but not as it's posed.
 - **Bone collections** (0.7.0). The avatar's bones are in one for each armature it's made of, called what it's called in Unity.
 - **Materials** for Unity's own shaders, lilToon and Poiyomi become Blender's: the picture, colour, see-through parts, normal

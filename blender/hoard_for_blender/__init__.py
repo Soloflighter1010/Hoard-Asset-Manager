@@ -8,7 +8,7 @@ a model you send there.
 """
 import bpy
 
-from . import dragging, importing, panel, picturing, session, sketching, words
+from . import dragging, importing, panel, picturing, preparing, session, sketching, words
 
 bl_info = {
     "name": "Hoard",
@@ -22,7 +22,7 @@ bl_info = {
     "category": "Import-Export",
 }
 
-classes = (*importing.classes, *dragging.classes, *panel.classes)
+classes = (*preparing.classes, *importing.classes, *dragging.classes, *panel.classes)
 
 
 def register():
