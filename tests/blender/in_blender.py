@@ -1829,6 +1829,82 @@ def a_drag_begins_once_blender_is_done_with_the_press():
         panel._drag = back
 
 
+class Laid:
+    """A layout that keeps what's put in it, for a tile drawn with no window: each thing as (what, its words, how it's set)."""
+
+    def __init__(self, what="tile", **how):
+        self.what, self.how, self.inside = what, how, []
+
+    def __setattr__(self, name, value):
+        if name in ("what", "how", "inside"):
+            return super().__setattr__(name, value)
+        self.how[name] = value
+
+    def _sub(self, what, **how):
+        sub = Laid(what, **how)
+        self.inside.append(sub)
+        return sub
+
+    def column(self, align=False):
+        return self._sub("column", align=align)
+
+    def row(self, align=False):
+        return self._sub("row", align=align)
+
+    def box(self):
+        return self._sub("box")
+
+    def template_icon(self, icon_value, scale):
+        return self._sub("picture", icon_value=icon_value, scale=scale)
+
+    def prop_enum(self, data, prop, value, **how):
+        return self._sub("press", prop=prop, value=value, at=data.path_from_id(), **how)
+
+    def label(self, **how):
+        return self._sub("label", **how)
+
+    def prop(self, data, prop, **how):
+        return self._sub("prop", prop=prop, **how)
+
+    def operator(self, name, **how):
+        return self._sub(name, **how)
+
+    def shape(self):
+        """What's in it, and how each is set."""
+        return [(i.what, {k: v for k, v in i.how.items() if k != "icon_value"}, i.shape()) for i in self.inside]
+
+
+def a_material_can_be_dragged_by_its_picture():
+    """Its picture is pressed as its name is (users asked for it): a button as big as the picture is over it, and starts the same drag."""
+    from types import SimpleNamespace as Some
+    s = session.state
+    at = found("Whole Avatar", "MATERIAL", "Assets/Kitsu/Materials/Skin.mat")
+    context = Some(window_manager=bpy.context.window_manager, preferences=Some(system=Some(ui_scale=1.0)))
+    name = s.files[at].name
+    for dragging, over in ((False, ("press", {"prop": "chosen", "value": "YES", "at": f"hoard.files[{at}]", "text": ""}, [])),
+                           (True, ("label", {"text": ""}, []))):
+        s.dragging, tile = dragging, Laid()
+        try:
+            panel._file_tile(context, tile, at, 5.0)
+        finally:
+            s.dragging = False
+        laid = tile.shape()
+        same(laid[0], ("column", {"align": True, "ui_units_y": panel.BARELY}, [("box", {}, [("picture", {"scale": 5.0}, [])])]),
+             "the picture, which takes no room")
+        same(laid[1], ("column", {"align": False, "scale_y": 5.0 + panel.EDGES, "emboss": "NONE"}, [over]),
+             "over it, as big as it is: a button with nothing drawn on it, or while it's being dragged, nothing to press")
+        same([i[0] for i in laid[2][2]], ["hoard.choose_file" if dragging else "press", "hoard.import_material"], "its name, and its button")
+        if not dragging:
+            same(laid[2][2][0][1]["text"], name)
+    choose("Whole Avatar", "MODEL")
+    first = s.contents.of("MODEL")[0]
+    model = found("Whole Avatar", "MODEL", (first.source, *first.inside)[-1])
+    tile = Laid()
+    panel._file_tile(context, tile, model, 5.0)
+    same(tile.shape()[0][0], "box", "a model's picture is as it was: nothing comes of a press on it")
+    # (and a press on that button is a press on the name: a_drag_begins_once_blender_is_done_with_the_press)
+
+
 def a_product_in_its_folders():
     """More than a few files are shown as they're kept, a folder at a time; and a search looks in them all."""
     state, ask = session.state, choose("Whole Avatar", "PREFAB")
@@ -2162,7 +2238,7 @@ for t in [the_library, choosing_a_product, a_unity_avatar_with_its_textures, sav
           a_whole_unity_scene, a_scene_from_a_unity_project, a_scene_thats_stopped_leaves_nothing,
           shape_keys_blender_never_writes, shape_keys_set_past_what_unity_shows, bones_in_collections, bones_that_are_added, constraints_bones_arent_sent_to_unity, ticks_in_other_folders_and_searches, a_drop_thats_refused, armatures_that_arent_merged, a_bone_a_prefab_puts_a_mesh_on_instead,
           an_avatars_constraints, an_outfits_constraints_on_the_avatar_thats_here, a_matcap, a_material_onto_a_part, what_dragging_a_material_lights_up, a_card_goes_with_the_pointer,
-          a_drag_begins_once_blender_is_done_with_the_press, a_product_in_its_folders, drawings_of_whats_in_a_unity_project, switched_off_and_on,
+          a_drag_begins_once_blender_is_done_with_the_press, a_material_can_be_dragged_by_its_picture, a_product_in_its_folders, drawings_of_whats_in_a_unity_project, switched_off_and_on,
           settings_before_an_import, a_model_bigger_and_at_the_cursor, a_prefab_as_you_choose, a_material_without_its_matcaps, a_scene_bigger_and_at_the_cursor]:
     if os.environ.get("HOARD_TRY", t.__name__) == t.__name__:   # (one by its name, while you're working on it)
         test(t)

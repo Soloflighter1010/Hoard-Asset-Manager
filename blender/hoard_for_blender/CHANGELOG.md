@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **Drag a material by its picture.** Press on a material's picture and move, as you can on its name: it goes along with the pointer, and
+  onto the part you let go over.
+
 ## 0.8.0
 
 - **Settings before each import.** **Import** shows the settings for that kind of file first: a model, a prefab, a scene or a Unity
