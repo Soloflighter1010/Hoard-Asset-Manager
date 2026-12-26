@@ -2,6 +2,13 @@
 
 ## 0.8.0
 
+- **Settings before each import.** **Import** shows the settings for that kind of file first: a model, a prefab, a scene or a Unity
+  material. Each import starts with what you chose last, in every file you open. Untick **Ask before each import** to go straight on;
+  the gear beside **Import** still shows them, and **Shift**-click does the other, once.
+- **New settings.** **Scale** and **At the 3D cursor** say how big it comes in and where. A prefab or a scene can leave out Unity's
+  materials (each part keeps its model's own), its matcaps or its glow, show what Unity hides, or leave its toggles out. **With its
+  textures**, **Merge armatures**, **Put it on the avatar**, **With its constraints** and **Keep shape keys in range** are there too,
+  and no longer under the button.
 - **Whole Unity scenes.** Choose **Scenes** in a product's list, or in one of your Unity projects, and import one. Every model and prefab
   in it comes in where the scene has it, with its Unity materials and its shape keys, and what's switched off in Unity is hidden. The scene
   gets a collection, and each of its top objects with more than one part gets one inside that. An avatar in it is put together with its
