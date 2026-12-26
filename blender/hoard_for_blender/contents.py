@@ -81,6 +81,11 @@ class Item:
         return self.path.rsplit("/", 1)[-1]
 
     @property
+    def where(self) -> str:
+        """Where it is, to read: the download, and its place in that."""
+        return " › ".join((self.source, *self.inside))
+
+    @property
     def archive(self) -> tuple:
         """The archive it's in: a download, or a package in one. () for a file of its own."""
         return (self.source, *self.inside[:-1]) if self.inside else ()

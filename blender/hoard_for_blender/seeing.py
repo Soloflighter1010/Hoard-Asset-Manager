@@ -20,6 +20,7 @@ from . import contents, session, unpacking
 from .shared import targa
 
 AT_ONCE = 12                     # images taken out in one reading of a package
+SHARP = " sharp"                 # after the name of an image's picture that's to be made from the image, whatever Unity has
 MOST = 100 << 20                 # bytes of an image a picture is made from
 KEPT = 2_000                     # small copies kept
 
@@ -32,10 +33,22 @@ def key(item) -> str:
 
 # ----------------------------------------------------------------------------- a picture of each
 
-def picture(item) -> int:
-    """The icon of a file's picture; 0 when it has none, or it's still to come (it's asked for by being drawn)."""
+def picture(item, sharp: bool = False) -> int:
+    """The icon of a file's picture; 0 when it has none, or it's still to come (it's asked for by being drawn). sharp: it's
+    drawn bigger than Unity's own picture is, so an image has one made from itself, and Unity's until that's there."""
+    if sharp and item.kind == contents.IMAGE and item.picture:
+        return _icon(item, key(item) + SHARP) or _icon(item, key(item))
+    return _icon(item, key(item))
+
+
+def has_none(item) -> bool:
+    """Is it known that there's no picture of it?"""
+    return key(item) in session.state.no_picture
+
+
+def _icon(item, name: str) -> int:
+    """The icon of the picture kept under this name, once it's been read; 0 until then, or when there's none."""
     s = session.state
-    name = key(item)
     if s.pictures is None or name in s.no_picture:
         return 0
     held = s.pictures.get(name)
@@ -63,7 +76,7 @@ def picture(item) -> int:
 def _there(item, name: str) -> bool | None:
     """Read the picture that's there already: Unity's, or the small copy made before. False when there's none to be had; None
     when one has to be made from the image."""
-    if item.picture and _unitys(item, name):
+    if item.picture and not name.endswith(SHARP) and _unitys(item, name):
         return True
     if item.kind != contents.IMAGE or not 0 < (item.size or 0) <= MOST:
         return False
@@ -119,15 +132,16 @@ def _fetch() -> None:
         return
     batch = dict(list(s.wanted.items())[-AT_ONCE:])
     s.wanted, s.coming = {}, batch
+    items = list(dict.fromkeys(batch.values()))
     lib, product, folder = s.lib, session.product(), Path(tempfile.mkdtemp(prefix="hoard-", dir=bpy.app.tempdir or None))
 
     def work(stop) -> dict:
         """All of them in one reading; each by itself when one of them can't be."""
         try:
-            return contents.take_out(lib, product, list(batch.values()), folder, stop=stop)
+            return contents.take_out(lib, product, items, folder, stop=stop)
         except contents.CantOpen:
             out = {}
-            for n, item in enumerate(batch.values()):
+            for n, item in enumerate(items):
                 try:
                     out.update(contents.take_out(lib, product, [item], folder / f"{n}-", stop=stop))
                 except contents.CantOpen:

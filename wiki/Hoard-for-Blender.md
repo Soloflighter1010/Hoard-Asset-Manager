@@ -47,9 +47,14 @@ It's in English, Japanese and Korean, whichever Blender is in.
 
 ## Seeing what's in a download
 
-- **Each file has a picture** beside its name (0.5.0): the one Unity keeps of it in the package. An image Unity kept none of,
-  or one in a `.zip`, has one made from it as you scroll to it. Choose a file to see its picture bigger, below **Import**. The
-  small copies are kept in the add-on's own folder, so the next look is quicker. A file with no picture has its kind's icon.
+- **Each file has a picture** (0.5.0): the one Unity keeps of it in the package. An image Unity kept none of, or one in a
+  `.zip`, has one made from it as you scroll to it. The small copies are kept in the add-on's own folder, so the next look is
+  quicker. A file with no picture has its kind's icon.
+- **As big as you like** (0.5.0). The magnifying glasses with **+** and **-** above the files make their pictures bigger and
+  smaller, as your products' do, up to the sidebar's whole width. Click a file's name to choose it, or the button beside it
+  to import it. **List** shows a line for each instead, with the chosen one's picture below **Import**. Unity's pictures are
+  small (128 pixels), so an image drawn bigger than that is read from the download to be sharp; models, materials and
+  prefabs have only Unity's.
 - **What's in It** (0.5.0), below a prefab's **Import**, lists its parts without importing it: what's in what, each part's
   materials, and which are hidden at first. It also says how many files it uses that aren't in the download.
 

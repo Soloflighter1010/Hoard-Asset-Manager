@@ -29,6 +29,8 @@ class Session:
         self.shown: list = []                     # the products the list shows, in order
         self.first = 0                            # the page of pictures shown is the one with this one of them on it
         self.files: list = []                     # and the files, of the kind chosen, in the product chosen
+        self.first_file = 0                       # as first is, for the files
+        self.pictured = False                     # there may be a picture of one of those files at least
         self.twins: set = set()                   # names more than one of those files has
         self.ticked: set = set()                  # the models ticked, to import together
         self.kind = contents.PREFAB               # the kind of file you last chose to see: shown first, for a product that has it
@@ -318,6 +320,8 @@ def fill_files(choose: bool = False) -> None:
         if kinds:
             quietly(ask, kind=kinds[0])
     state.files = held.of(ask.kind) if held else []
+    state.first_file = 0
+    state.pictured = any(f.picture or f.kind == contents.IMAGE for f in state.files)
     state.ticked.intersection_update(held.items if held else ())   # (those of another product, or an older look at this one)
     names = [f.name for f in state.files]
     state.twins = {n for n, count in Counter(names).items() if count > 1}

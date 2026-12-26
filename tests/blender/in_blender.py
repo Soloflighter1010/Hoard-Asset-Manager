@@ -572,6 +572,64 @@ def every_press_makes_them_bigger():
         state.shown, held.wide = real, 6.0
 
 
+def the_files_in_a_product_are_pictures_too():
+    """As your products are: as big as you like, a page at a time, each chosen by its name. Their size is their own."""
+    from types import SimpleNamespace as Some
+    held, state = session.preferences(), session.state
+    ask = choose("Rusk Avatar", "IMAGE")
+    same((held.view_files, held.wide_files, state.pictured), ("PICTURES", 6, True))
+    context = Some(region=Some(width=280, height=900), window_manager=Some(hoard=Some(row=-1, file=0)), preferences=Some(system=Some(ui_scale=1.0)))
+    real, state.files = state.files, [Some(kind="IMAGE")] * 40
+    try:
+        for by, across in ((-1, 1), (-1, None), (1, 2), (1, 3), (1, 4), (1, None)):
+            to = panel._resized(context, by, files=True)
+            same(to and bpy.ops.hoard.resize(wide=to[0], first=to[1], files=True), across and {"FINISHED"})
+            same(panel._beside(context, held.wide_files), across or panel._beside(context, held.wide_files))
+        same((held.wide, state.first), (6, 0), "your products' stay as they were")
+        same(bpy.ops.hoard.turn_to(to=8, files=True), {"FINISHED"})
+        same((state.first_file, state.first), (8, 0))
+    finally:
+        state.files, held.wide_files = real, 6.0
+    ask.kind = "MATERIAL"
+    same(state.first_file, 0, "another kind starts at its beginning")
+    ask.kind = "IMAGE"
+    last = len(state.files) - 1
+    assert last > 0
+    same((bpy.ops.hoard.choose_file(at=last), ask.file), ({"FINISHED"}, last))
+    same((bpy.ops.hoard.choose_file(at=last + 1), ask.file), ({"CANCELLED"}, last), "one that isn't there")
+    same(panel.HOARD_OT_choose_file.description(None, Some(at=last)), f"{state.files[last].name}\n{state.files[last].where}")
+    choose("My hat", "MODEL")
+    same(state.pictured, False, "a list, for files there's no picture of")
+
+
+def an_image_drawn_big_is_sharp():
+    """Unity's picture of an image is small: drawn bigger than that, one is made from the image, and Unity's shows until then."""
+    state = session.state
+    choose("Rusk Avatar", "IMAGE")
+    hair = next(f for f in state.files if f.name == "hair.png")
+    small, big = seeing.key(hair), seeing.key(hair) + seeing.SHARP
+    state.spent = 0.0
+    seeing.picture(hair)
+    same((small in state.pictures, big in state.pictures), (True, False), "small, Unity's will do")
+    back, session.take_asides = session.take_asides, lambda: None
+    try:
+        seeing.picture(hair, sharp=True)
+        same((list(state.coming), big in state.pictures, small in state.pictures), ([big], False, True), "it's being made")
+    finally:
+        session.take_asides = back
+    session.take_asides()
+    while state.steps:
+        state.steps.pop(0)()
+    same((big in state.pictures, state.coming), (True, {}))
+    seeing._kept(hair).unlink()   # (its small copy, kept for the next time: the tests after this begin without it)
+    choose("Rusk Avatar", "MODEL")
+    model = state.files[0]
+    seeing.picture(model, sharp=True)
+    assert seeing.key(model) + seeing.SHARP not in {*state.pictures, *state.wanted, *state.coming, *state.no_picture}, "only an image has one of its own"
+    same([panel._sharp(type("C", (), {"preferences": type("P", (), {"system": type("S", (), {"ui_scale": s})})}), b) for s, b in ((1.0, 6), (1.0, 7), (2.0, 4))],
+         [False, True, True])
+
+
 def pictures_are_read_a_few_at_a_time():
     """Blender 4.2 left most of them blank: each is read when it's first drawn. One that's broken is as one that isn't there."""
     from types import SimpleNamespace as Some
@@ -1182,7 +1240,7 @@ for t in [the_library, choosing_a_product, a_unity_avatar_with_its_textures, sav
           several_models_at_once, ticks_go_with_their_product, one_that_wont_open_doesnt_stop_the_rest,
           one_that_wont_come_out_doesnt_stop_the_rest, the_next_goes_in_the_products_own, esc_between_two, without_textures, a_zip_with_its_textures_beside_it, a_package_in_a_zip, every_kind_of_model, a_blend_file, a_blend_file_asks,
           pictures, from_edit_mode, what_wont_open, a_catalog_something_else_changed, the_credits, a_search_while_it_reloads,
-          a_folder_chosen_from_an_open_file, a_newer_download, its_icons_and_words, a_name_keeps_its_room, big_pictures, every_press_makes_them_bigger, pictures_are_read_a_few_at_a_time,
+          a_folder_chosen_from_an_open_file, a_newer_download, its_icons_and_words, a_name_keeps_its_room, big_pictures, every_press_makes_them_bigger, the_files_in_a_product_are_pictures_too, an_image_drawn_big_is_sharp, pictures_are_read_a_few_at_a_time,
           each_file_has_a_picture, one_damaged_image_doesnt_stop_the_others, whats_in_a_prefab, from_a_unity_project, a_picture_of_something_of_your_own, a_pictures_edge_is_mended, animated_pictures, an_avatar_as_unity_has_it, an_outfit_goes_on_the_avatar_thats_here, an_outfit_with_no_avatar_to_go_on,
           into_a_collection_thats_hidden, an_avatar_whose_model_was_unpacked, one_model_used_twice, a_hard_part_on_an_outfits_own_bone, a_model_with_one_top_node,
           a_models_own_materials, two_groups_of_one_bone, the_list_after_a_new_file, a_prefab_thats_stopped_leaves_nothing, prefabs_with_something_missing, a_unity_material, switched_off_and_on]:
