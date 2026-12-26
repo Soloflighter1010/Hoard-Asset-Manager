@@ -9,9 +9,10 @@ name: Media
 #
 # The products it shows are the maintainer's own, in promo/products, which isn't in the repository: the run takes them
 # from a zip of that folder at the address in the PROMO_PRODUCTS_URL secret (scripts/promo_products.py checks it), so
-# the address is never in the repository or the log.
+# the address is never in the repository or the log. A help video's guest (promo/guests.py), the maintainer's own avatar
+# posed and drawn beforehand, comes the same way, from the PROMO_GUEST_URL secret; without it those are made without a guest.
 #
-# Everything is made in code: Hoard's own screens, photographed from a made-up data folder (scripts/screenshots.py)
+# Everything else is made in code: Hoard's own screens, photographed from a made-up data folder (scripts/screenshots.py)
 # with the products in promo/products (nothing is made up or drawn for them), shapes and words, and music synthesised
 # note by note (promo/music/loop.py). No diffusion. The release is never marked Latest: that stays on the newest
 # release of the app.
@@ -52,6 +53,17 @@ jobs:
               || { echo "::error::The products' zip couldn't be downloaded from PROMO_PRODUCTS_URL"; exit 1; }
             python scripts/promo_products.py "$RUNNER_TEMP/products.zip" promo/products
           fi
+      - name: The help videos' guest, from the PROMO_GUEST_URL secret
+        env:
+          GUEST_URL: ${{ secrets.PROMO_GUEST_URL }}
+        run: |
+          if [ -n "$GUEST_URL" ]; then
+            curl -fsSL --retry 3 --max-filesize 450000000 -o "$RUNNER_TEMP/guest.zip" "$GUEST_URL" \
+              || { echo "::error::The guest's zip couldn't be downloaded from PROMO_GUEST_URL"; exit 1; }
+            python promo/guests.py --take "$RUNNER_TEMP/guest.zip" promo/guest
+          else
+            echo "::notice::No PROMO_GUEST_URL secret: the help videos are made without their guest"
+          fi
       - name: Photograph Hoard's screens, in English, Japanese and Korean
         run: |
           if [ ! -f promo/products/products.json ]; then
@@ -78,7 +90,9 @@ jobs:
           (cd build/promo/out && sha256sum *.mp4 *.jpg hoard-loop.wav) > build/promo/out/SHA256SUMS.txt
           now=$(date -u +%Y-%m-%d-%H%M)
           tag="media-$now"
-          notes="Hoard's videos, their thumbnails, its posters and the music, made in code from Hoard's own screens (promo/ in the repository), with products from the maintainer's own library, pictured by their creators (hoard.furryup.link/credits.html). No diffusion: Hoard's screens, shapes, words and music synthesised note by note. Made from ${GITHUB_SHA::12}."
+          guest=""
+          if compgen -G "promo/guest/*.mkv" >/dev/null; then guest=" The guest in the help videos is the maintainer's own avatar, posed and drawn in Blender."; fi
+          notes="Hoard's videos, their thumbnails, its posters and the music, made in code from Hoard's own screens (promo/ in the repository), with products from the maintainer's own library, pictured by their creators (hoard.furryup.link/credits.html).$guest No diffusion: Hoard's screens, shapes, words and music synthesised note by note. Made from ${GITHUB_SHA::12}."
           gh release create "$tag" "${files[@]}" build/promo/out/SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --draft \
             --title "Hoard's videos and music (${now:0:10})" --notes "$notes" --latest=false --target "$GITHUB_SHA"
           gh release edit "$tag" --draft=false --latest=false --repo "$GITHUB_REPOSITORY"

@@ -16,6 +16,26 @@
   "ja": "メンテナー自身のライブラリにある実際の商品を、作者の画像で表示しています · クレジット: hoard.furryup.link/credits.html",
   "ko": "관리자 본인의 라이브러리에 있는 실제 상품을 제작자의 이미지로 보여 줘요 · 크레디트: hoard.furryup.link/credits.html"
  },
+ "guest": [
+  {
+   "clip": "download-fails-1",
+   "at": 0,
+   "long": 6,
+   "out": 0.5
+  },
+  {
+   "clip": "download-fails-2",
+   "at": 6,
+   "long": 25.2,
+   "out": 0.45
+  },
+  {
+   "clip": "download-fails-3",
+   "at": 31.2,
+   "long": 7.3,
+   "in": 0.45
+  }
+ ],
  "text": {
   "en": {
    "label": "Help:",
@@ -180,12 +200,13 @@
      "problems"
     ],
     [
-     7,
+     9,
      "downloading"
     ]
    ],
    "image": "help-download-tasks",
    "step": 3,
+   "lensUntil": 4.75,
    "text": {
     "en": {
      "kicker": "Step 3",

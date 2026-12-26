@@ -109,6 +109,8 @@ html, body { background: #000; overflow: hidden; }
   <div id="bg"></div>
   <div id="frame"></div>
   <div id="scenes"></div>
+  <div id="guest" class="abs" style="inset:0"></div>
+  <div id="over" class="abs" style="inset:0"></div>
   <div id="chrome"></div>
   <div id="grain"></div>
   <div id="vig"></div>
@@ -136,7 +138,7 @@ const STORE_NAMES = { booth: "Booth", gumroad: "Gumroad", jinxxy: "Jinxxy", payh
 const CHECK = '<svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="19" fill="#F0B429"/><path d="M11.5 20.5l6 6 11-12" fill="none" stroke="#2A1D00" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const CURSOR = '<svg viewBox="0 0 24 24" width="44" height="44"><path d="M4 2.5l15.5 11.2-6.6 1.1 3.9 6.7-3 1.7-3.9-6.8-5 4.4z" fill="#FFFFFF" stroke="#211C18" stroke-width="1.6" stroke-linejoin="round"/></svg>';
 
-let F, LANG, W, H, PORTRAIT, HELP, BEAT, BAR, SC = [], T_END = 0, VT = 0, HF = null;
+let F, LANG, W, H, PORTRAIT, HELP, BEAT, BAR, SC = [], T_END = 0, VT = 0, HF = null, GUEST = false, CLIPS = [];
 const XF = .5;   // a help video's crossfade from one step's screen to the next
 window.warnings = [];
 // a film's words, in this language (falling back to English)
@@ -216,7 +218,7 @@ function screenBuild(s, root, box) {   // box: the window's [left, top, width] o
   s.lens = el("div", "lens", "", `<div class="abs lclip"><img src="${src}"><div class="ring lring"></div></div>`);
   s.lensClip = s.lens.firstChild; s.lensImg = s.lensClip.firstChild; s.lensRing = s.lens.querySelector(".lring");
   root.append(s.win, s.ring, s.lens);
-  if (HELP) { s.cursor = el("div", "cursor", "", CURSOR); s.ripple = el("div", "ripple"); root.append(s.ripple, s.cursor); }
+  if (HELP) { s.cursor = el("div", "cursor", "opacity:0", CURSOR); s.ripple = el("div", "ripple", "opacity:0"); root.append(s.ripple, s.cursor); }
 }
 function focusAt(s, t, moveFor) {   // what's pointed at now, gliding from one to the next
   if (!s.focusR.length) return null;
@@ -623,7 +625,7 @@ const helpIn = s => s.i > 0 && ["hshot", "hwindow"].includes(SC[s.i - 1].type) ?
 const helpOut = s => SC[s.i + 1] && ["hshot", "hwindow"].includes(SC[s.i + 1].type) ? s.dur : s.dur - .45;
 DRAW.hshot = (s, t) => {
   s.win.style.opacity = fadeIO(t, helpIn(s), helpOut(s) - (helpOut(s) === s.dur ? XF : 0), helpIn(s) ? XF : .45).toFixed(3);
-  screenDraw(s, t, { tout: s.dur - .45, move: 1.1 });
+  screenDraw(s, t, { tout: s.lensUntil || s.dur - .45, move: 1.1 });
   helpPanelDraw(s, t);
 };
 // A step outside Hoard's pages (a store's sign-in window): a plain drawing of a window, never the store's own page.
@@ -655,19 +657,20 @@ function drawnWindow(s, root, tx) {
     `<div class="abs" style="left:26px;right:26px;top:13px;height:40px;border-radius:20px;background:#EEECE8;display:flex;align-items:center;gap:10px;padding:0 18px;font-size:22px;color:#6B6157">` +
     `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#6B6157" stroke-width="2.2"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>${esc(s.address || "")}</div>`;
   else if (barH) s.win.innerHTML = `<div class="abs" style="left:0;right:0;top:0;height:66px;background:${dark ? "#2B2520" : "#FFFFFF"};border-bottom:2px solid ${dark ? "#372F28" : "#E3DFD8"};display:flex;align-items:center;padding:0 26px;font-size:22px;font-weight:700;color:${dark ? "#B3A695" : "#6B6157"}">${esc(tx.bar || "")}</div>`;
-  const fw = kind === "terminal" ? ww - 100 : kind === "dialog" ? Math.min(800, ww - 160) : Math.min(700, ww - 160);
+  const beside = GUEST ? GUEST_OVER : 0, room = ww - beside;   // (what's in it is beside a guest)
+  const fw = kind === "terminal" ? room - 100 : Math.min(kind === "dialog" ? 800 : 700, room - (beside ? 90 : 160));
   s.states = (tx.win || []).map(st => {
-    const c = el("div", "dw", `left:${(ww - fw) / 2}px;width:${fw}px;opacity:0`, drawnState(st, kind));
+    const c = el("div", "dw", `left:${beside + (room - fw) / 2}px;width:${fw}px;opacity:0`, drawnState(st, kind));
     s.win.appendChild(c);
     return { el: c };
   });
   s.area = [barH, wh];
   s.clicks = s.clicks || [];
-  s.wok = el("div", "abs", `left:50%;top:${wh / 2 - 110}px;width:140px;height:140px;margin-left:-70px;opacity:0`, CHECK);
+  s.wok = el("div", "abs", `left:${beside + room / 2}px;top:${wh / 2 - 110}px;width:140px;height:140px;margin-left:-70px;opacity:0`, CHECK);
   s.wok.firstChild.style.cssText = "width:100%;height:100%";
-  s.wnote = el("div", "abs center", `top:${wh / 2 + 60}px;font-size:${PORTRAIT ? 30 : 27}px;color:#6B6157;opacity:0;padding:0 40px`, esc(tx.note || ""));
+  s.wnote = el("div", "abs center", `left:${beside}px;right:0;top:${wh / 2 + 60}px;font-size:${PORTRAIT ? 30 : 27}px;color:#6B6157;opacity:0;padding:0 40px`, esc(tx.note || ""));
   s.win.append(s.wok, s.wnote);
-  s.cursor = el("div", "cursor", "", CURSOR); s.ripple = el("div", "ripple");
+  s.cursor = el("div", "cursor", "opacity:0", CURSOR); s.ripple = el("div", "ripple", "opacity:0");
   root.append(s.win, s.ripple, s.cursor);
   helpAbout(s, tx);
   // when each state shows, and when its click is
@@ -724,18 +727,18 @@ BUILD.hwindow = (s, root) => {
   const box = HELP_BOX(), ww = box[2], wh = ww * 950 / 1600;
   s.box = [box[0], box[1], ww, wh];
   s.win = el("div", "window", `left:${box[0]}px;top:${box[1]}px;width:${ww}px;height:${wh}px;background:#F7F5F1`);
-  const fw = Math.min(520, ww - 200), mid = wh / 2 - 30;
-  const bar = top => `<div class="abs" style="left:50%;top:${top}px;width:${fw}px;height:54px;margin-left:${-fw / 2}px;border-radius:12px;background:#FFFFFF;border:2px solid #D2CCC3"></div>`;
+  const fw = Math.min(520, ww - 200), mid = wh / 2 - 30, beside = GUEST ? GUEST_OVER : 0, cx = beside + (ww - beside) / 2;
+  const bar = top => `<div class="abs" style="left:${cx}px;top:${top}px;width:${fw}px;height:54px;margin-left:${-fw / 2}px;border-radius:12px;background:#FFFFFF;border:2px solid #D2CCC3"></div>`;
   s.win.innerHTML = `<div class="abs" style="left:0;right:0;top:0;height:66px;background:#FFFFFF;border-bottom:2px solid #E3DFD8"></div>` +
     `<div class="abs" style="left:26px;right:26px;top:13px;height:40px;border-radius:20px;background:#EEECE8;display:flex;align-items:center;gap:10px;padding:0 18px;font-size:22px;color:#6B6157">` +
     `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#6B6157" stroke-width="2.2"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>${esc(s.address || "")}</div>` +
-    `<div class="abs wf" style="inset:0">${bar(mid - 100)}${bar(mid - 26)}<div class="abs wbtn" style="left:50%;top:${mid + 56}px;width:${fw}px;height:56px;margin-left:${-fw / 2}px;border-radius:12px;background:#D2CCC3"></div></div>` +
-    `<div class="abs wok" style="left:50%;top:${mid - 70}px;width:140px;height:140px;margin-left:-70px;opacity:0">${CHECK}</div>` +
-    `<div class="abs wnote center" style="top:${mid + 100}px;font-size:${PORTRAIT ? 30 : 27}px;color:#6B6157;opacity:0;padding:0 40px">${esc(tx.note || "")}</div>`;
+    `<div class="abs wf" style="inset:0">${bar(mid - 100)}${bar(mid - 26)}<div class="abs wbtn" style="left:${cx}px;top:${mid + 56}px;width:${fw}px;height:56px;margin-left:${-fw / 2}px;border-radius:12px;background:#D2CCC3"></div></div>` +
+    `<div class="abs wok" style="left:${cx}px;top:${mid - 70}px;width:140px;height:140px;margin-left:-70px;opacity:0">${CHECK}</div>` +
+    `<div class="abs wnote center" style="left:${beside}px;right:0;top:${mid + 100}px;font-size:${PORTRAIT ? 30 : 27}px;color:#6B6157;opacity:0;padding:0 40px">${esc(tx.note || "")}</div>`;
   s.wf = s.win.querySelector(".wf"); s.wok = s.win.querySelector(".wok"); s.wbtn = s.win.querySelector(".wbtn"); s.wnote = s.win.querySelector(".wnote");
   s.wok.firstChild.style.cssText = "width:100%;height:100%";
-  s.btn = [box[0] + ww / 2, box[1] + mid + 84];
-  s.cursor = el("div", "cursor", "", CURSOR); s.ripple = el("div", "ripple");
+  s.btn = [box[0] + cx, box[1] + mid + 84];
+  s.cursor = el("div", "cursor", "opacity:0", CURSOR); s.ripple = el("div", "ripple", "opacity:0");
   root.append(s.win, s.ripple, s.cursor);
   helpAbout(s, tx);
 };
@@ -758,17 +761,18 @@ DRAW.hwindow = (s, t) => {
 };
 // The help video's first and last cards, over the whole frame.
 BUILD.hcard = (s, root) => {
-  const tx = T(s.text), y0 = PORTRAIT ? 760 : (tx.link ? 330 : 390);
+  const tx = T(s.text), y0 = PORTRAIT ? 760 : (tx.link ? 330 : 390), from = GUEST ? GUEST_WIDE : 0;   // (its words are beside a guest)
+  const wide = GUEST ? `left:${from}px;right:0;` : "", size = PORTRAIT ? 80 : GUEST && tx.link ? 78 : 84;
   s.wrap = el("div", "abs", "inset:0;background:var(--cave)");
   s.logo = el("div", "abs", `left:${PORTRAIT ? 50 : 80}px;top:${PORTRAIT ? 78 : 49}px;width:${PORTRAIT ? 190 : 176}px`, heapSVG(true, "#211C18"));   // (where it is the whole video)
-  s.mk = el("div", "abs", `left:${(W - 190) / 2}px;top:${y0 - 215}px;width:190px`);   // the mascot: worried, or waving you off
+  s.mk = el("div", "abs", `left:${(from + W - 190) / 2}px;top:${y0 - 215}px;width:190px`);   // the mascot: worried, or waving you off
   if (s.mascot) { s.m = mascotMake(190, true); s.m.className = "mascot-here"; s.plan = doing(s); s.mk.appendChild(s.m); }
-  s.k = el("div", "abs center", `top:${y0}px;font-size:${PORTRAIT ? 34 : 30}px;font-weight:700;color:var(--gold-text);letter-spacing:.02em`, esc(tx.kicker || ""));
-  s.t = el("div", "abs center display", `top:${y0 + 60}px;font-size:${PORTRAIT ? 80 : 84}px;padding:0 80px;text-wrap:balance`, esc(tx.title));
-  s.b = el("div", "abs center", `top:${y0 + (PORTRAIT ? 290 : 190)}px;font-size:${PORTRAIT ? 38 : 36}px;color:var(--dust);line-height:1.45;padding:0 ${PORTRAIT ? 70 : 300}px`, esc(tx.body || ""));
+  s.k = el("div", "abs center", `${wide}top:${y0}px;font-size:${PORTRAIT ? 34 : 30}px;font-weight:700;color:var(--gold-text);letter-spacing:.02em`, esc(tx.kicker || ""));
+  s.t = el("div", "abs center display", `${wide}top:${y0 + 60}px;font-size:${size}px;padding:0 ${GUEST ? 60 : 80}px;text-wrap:balance`, esc(tx.title));
+  s.b = el("div", "abs center", `${wide}top:${y0 + (PORTRAIT ? 290 : 190)}px;font-size:${PORTRAIT ? 38 : 36}px;color:var(--dust);line-height:1.45;padding:0 ${PORTRAIT ? 70 : GUEST ? 90 : 300}px${GUEST ? ";text-wrap:balance" : ""}`, esc(tx.body || ""));
   s.wrap.append(s.logo, s.mk, s.k, s.t, s.b);
   if (tx.link) {
-    s.l = el("div", "abs", `left:0;right:0;top:${y0 + (PORTRAIT ? 520 : 340)}px;display:flex;flex-direction:column;align-items:center;gap:18px`,
+    s.l = el("div", "abs", `left:${from}px;right:0;top:${y0 + (PORTRAIT ? 520 : 340)}px;display:flex;flex-direction:column;align-items:center;gap:18px`,
       `<span class="pill" style="padding:.38em .95em .45em;font-size:${PORTRAIT ? 50 : 46}px">${esc(tx.link)}</span>` +
       (tx.linkNote ? `<span style="font-size:${PORTRAIT ? 30 : 28}px;color:var(--dust)">${esc(tx.linkNote)}</span>` : ""));
     s.wrap.append(s.l);
@@ -800,7 +804,7 @@ DRAW.hcard = (s, t) => {
 
 // ---------------- the whole film
 window.setup = function (cfg) {
-  F = cfg; LANG = cfg.lang; PORTRAIT = cfg.shape === "portrait"; HELP = cfg.film.style === "help";
+  F = cfg; LANG = cfg.lang; PORTRAIT = cfg.shape === "portrait"; HELP = cfg.film.style === "help"; GUEST = !!(cfg.guest || []).length;
   document.documentElement.lang = LANG;
   W = PORTRAIT ? 1080 : 1920; H = PORTRAIT ? 1920 : 1080;
   BEAT = 60 / cfg.film.bpm; BAR = 4 * BEAT;
@@ -814,7 +818,7 @@ window.setup = function (cfg) {
   if (HELP) HF = helpFrame();
   else $("chrome").append(Object.assign(el("div", "abs", `left:${PORTRAIT ? 60 : 120}px;top:${PORTRAIT ? 100 : 50}px;width:${PORTRAIT ? 230 : 200}px`, heapSVG(true)), { id: "bug" }));
   $("chrome").append(Object.assign(el("div", "credit", PORTRAIT ? "left:60px;right:60px;top:1846px;font-size:19px;white-space:normal;line-height:1.4;text-align:center"
-    : `left:${HELP ? 80 : 120}px;top:${HELP ? 1036 : 1030}px;font-size:19px`, esc(T(cfg.film.credit))), { id: "credit" }));
+    : `left:${GUEST ? 470 : HELP ? 80 : 120}px;top:${HELP ? 1036 : 1030}px;font-size:19px`, esc(T(cfg.film.credit))), { id: "credit" }));
   let t0 = 0;
   SC = cfg.film.scenes.map((s0, i) => {
     const s = { ...s0, i, start: t0, dur: s0.bars * BAR };
@@ -826,10 +830,36 @@ window.setup = function (cfg) {
   SC.forEach(s => BUILD[s.type](s, s.root));
   if (HELP) SC.filter(s => s.type !== "hcard").forEach(s => HF.plan.push(...doing(s).map(([at, name]) => [s.start + at, name])));
   T_END = t0 + (cfg.film.tail || 0);
+  if (GUEST) guestBuild(cfg.guest);
   return { duration: T_END, warnings: window.warnings };
 };
 
-window.seek = function (t) {
+// A guest (promo/guests.py): someone drawn beforehand, who stands at the left of a help video, in front of its screens. Each of a film's clips is a
+// folder of pictures: the one for this moment is shown, and the frame waits for it.
+const GUEST_WIDE = 580, GUEST_OVER = 350;   // where a card's words begin, beside one, and how much of a drawn window is behind one
+function guestBuild(clips) {
+  SC.forEach(s => { if (s.lens) $("over").append(s.ripple, s.lens, s.cursor); });   // (what's looked at closely, and the pointer, stay in front)
+  CLIPS = clips.filter(c => c.dir).map(c => {   // (none when a film is only being checked)
+    const img = el("img", "abs", "left:0;top:0;height:1080px;filter:drop-shadow(0 10px 24px rgba(60,40,20,.30));display:none");
+    $("guest").appendChild(img);
+    return { ...c, img };
+  });
+}
+function guestSeek(t) {
+  SC.forEach(s => { if (s.lens) [s.lens, s.cursor, s.ripple].forEach(n => { n.style.visibility = s.root.style.display === "none" ? "hidden" : "visible"; }); });
+  return Promise.all(CLIPS.map(c => {
+    const u = t - c.at, on = u >= 0 && u < c.long;
+    c.img.style.display = on ? "block" : "none";
+    if (!on) return null;
+    c.img.style.opacity = (Math.min(1, c.in ? u / c.in : 1) * Math.min(1, c.out ? (c.long - u) / c.out : 1)).toFixed(3);
+    const src = `${c.dir}/${String(Math.min(c.frames, Math.floor(u * c.fps + 1e-6) + 1)).padStart(4, "0")}.png`;
+    if (c.now === src) return null;
+    c.now = c.img.src = src;
+    return c.img.decode();
+  })).then(() => null);
+}
+window.seek = t => { seekFilm(t); return GUEST ? guestSeek(t) : null; };
+function seekFilm(t) {
   VT = t;
   if (!HELP) {
     $("bg").childNodes.forEach(g => { g.style.opacity = g._a * (.85 + .15 * Math.sin(t * g._f * 2 + g._ph)); g.style.left = (g._x + Math.sin(t * g._f + g._ph) * 140) + "px"; g.style.top = (g._y + Math.cos(t * g._f * .8 + g._ph) * 110) + "px"; });
@@ -849,7 +879,7 @@ window.seek = function (t) {
   if ($("bug")) $("bug").style.opacity = (firstShot ? P(t, firstShot.start + .2, firstShot.start + .6) * (endS ? 1 - P(t, endS.start - .4, endS.start) : 1) : 0).toFixed(3);
   $("credit").style.opacity = onShot.toFixed(3);
   $("fade").style.opacity = eIO3(P(t, T_END - .9, T_END)).toFixed(3);
-};
+}
 
 // what's wrong with this frame, if anything: something off the edge, a lens over what it shows, words over the screen
 window.checkFrame = function () {
