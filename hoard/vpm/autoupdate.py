@@ -102,8 +102,13 @@ def run(service, path, assets_by_key):
     if mode in ("packages", "both"):
         failed = service.collection().refresh()
         service.forget()
-        if failed:
-            raise ProjectsError("Automatic package updates stopped: a repository could not be refreshed.")
+        if failed:   # (each named, with why: "a repository" left you to guess which, and why, of all of them)
+            from .logbook import Warn
+            for why in failed:
+                log(Warn(f"Couldn't refresh {why}"))
+            raise ProjectsError("Automatic package updates stopped: "
+                                + ("a repository" if len(failed) == 1 else f"{len(failed)} repositories")
+                                + " couldn't be refreshed. " + "; ".join(failed)[:900])
         service._fetch_missing()
         project = UnityProject.load(path)
         changes = service.changes(project, {"upgrade_all": True})
