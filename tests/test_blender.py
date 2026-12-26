@@ -310,6 +310,21 @@ class ProductsPictures(Built):
             (folder / f"_thumbnail.{ext}").write_bytes(b"x")
             self.assertEqual(lib.picture(p), folder / f"_thumbnail.{ext}")
 
+    def test_which_folders_arent_like_the_others(self):
+        """A package, a .zip and the Assets or Packages they and a project keep their files in: each looks like what it is."""
+        sort = self.contents.sort_of
+        package, archive, root = self.contents.PACKAGE, self.contents.ARCHIVE, self.contents.ROOT
+        kitsu = ("Whole.unitypackage", "Assets", "Kitsu", "More")
+        self.assertEqual([sort(kitsu, n) for n in range(4)], [package, root, None, None])
+        self.assertEqual(sort(kitsu[:2]), root, "the last, unless it's said which")
+        self.assertEqual([sort(("Outfit v2.ZIP", "Extras", "Hair.unitypackage", "Packages", "com.kitsu.hair"), n) for n in range(5)],
+                         [archive, None, package, root, package], "a package in a .zip, and one it puts in Packages")
+        self.assertEqual([sort(("Assets", "Kitsu")), sort(("Packages", "com.vrchat.base")), sort(("Packages",))], [None, package, root],
+                         "a project's own")
+        self.assertEqual([sort(("Kitsu", "Assets")), sort(("Packages", "com.kitsu", "Packages")), sort(("Assets", "Packages", "x"))],
+                         [None, None, None], "a folder of the same name further in is like any other")
+        self.assertIsNone(sort(()))
+
     def test_what_kind_it_is(self):
         kind = lambda data: self.pictures.kind_of(self.picture("a.jpg", data))   # (by what's in it, not its name)
         self.assertEqual(kind(pics.gif((pics.RED, pics.BLUE))), "GIF")

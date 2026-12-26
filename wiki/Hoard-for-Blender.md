@@ -49,7 +49,9 @@ It's in English, Japanese and Korean, whichever Blender is in.
 ## Seeing what's in a download
 
 - **In its folders** (0.7.0). When there are more than a few files, you see them in the folders they're in. Click a folder to open it, and the line
-  above the list to go back out. The folder button beside the search turns this off, for one long list.
+  above the list to go back out. The folder button beside the search turns this off, for one long list. Where the files came from has
+  its own icon: a box for a Unity package, a zip for a `.zip`, and a drive for the **Assets** and **Packages** that a project or a package
+  keeps them in, with the packages in **Packages** as boxes too. The folder they're all in is in a frame at the top.
 - **Search** (0.7.0). Type words from a file's name, or from the name of a folder it's in. It looks in every folder, and the numbers beside
   **Prefabs**, **Models** and the rest show how many match.
 - **Each file has a picture** (0.5.0): the one Unity keeps of it in the package. An image Unity kept none of, or one in a

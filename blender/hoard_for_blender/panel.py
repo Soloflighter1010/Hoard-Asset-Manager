@@ -14,6 +14,7 @@ from .words import say
 NO_ROOM = 6                      # rows a list shows until you drag it taller
 ICONS = {contents.PREFAB: "OUTLINER_OB_ARMATURE", contents.MODEL: "MESH_DATA", contents.BLEND: "FILE_BLEND", contents.MATERIAL: "MATERIAL",
          contents.IMAGE: "IMAGE_DATA"}
+FOLDER_ICONS = {contents.PACKAGE: "PACKAGE", contents.ARCHIVE: "FILE_ARCHIVE", contents.ROOT: "DISK_DRIVE", None: "FILE_FOLDER"}   # (contents.sort_of)
 _drawn = bpy.types.UILayout.bl_rna.functions["label"].parameters["icon"].enum_items
 NO_PICTURE, TO_COME, KINDS = _drawn["PACKAGE"].value, _drawn["BLANK1"].value, {kind: _drawn[icon].value for kind, icon in ICONS.items()}
 SMALLEST, AS_BIG_AS_IT_GOES = 3.0, 100.0   # sizes of pictures, in buttons (HoardPreferences.wide and wide_files)
@@ -679,14 +680,16 @@ class HOARD_PT_product(_Tab, bpy.types.Panel):
         col = layout.column(align=True)
         if out is not None:
             col.operator("hoard.open_in", text=" / ".join(s.place[len(out):]), translate=False, icon="FILE_PARENT", emboss=False).to = "/".join(out)
-        elif s.place:
-            _wrapped(col, context, " / ".join(s.place), "FILE_FOLDER", limit=2)
+        elif s.place:   # (the outermost, in a box of its own: what it all came out of)
+            _wrapped(col.box(), context, " / ".join(s.place), FOLDER_ICONS[contents.sort_of(s.place, 0)], limit=2)
         for name, to, count in s.folders[:MOST_FOLDERS]:
             row = col.row(align=True)
             both = row.split(factor=0.82, align=True)
             left = both.row(align=True)
             left.alignment = "LEFT"
-            left.operator("hoard.open_in", text=name, translate=False, icon="FILE_FOLDER", emboss=False).to = "/".join(to)
+            sort = contents.sort_of(to, len(s.place))   # (a package, a .zip or Assets: not like the folders in them)
+            button = left.operator("hoard.open_in", text=name, translate=False, icon=FOLDER_ICONS[sort], emboss=False)
+            button.to, button.sort = "/".join(to), sort or ""
             right = both.row(align=True)
             right.alignment, right.active = "RIGHT", False
             right.label(text=f"{count:,}", translate=False)
@@ -970,6 +973,13 @@ class HOARD_OT_open_in(bpy.types.Operator):
     bl_description = "Show what's in this folder"
     bl_options = {"INTERNAL"}
     to: StringProperty(options={"HIDDEN", "SKIP_SAVE"})
+    sort: StringProperty(options={"HIDDEN", "SKIP_SAVE"})   # what kind of folder it is (contents.sort_of), if it isn't like any other
+
+    @classmethod
+    def description(cls, context, properties):
+        """What it is, when it's a package, a .zip or where a project keeps its files."""
+        return {contents.PACKAGE: say("A Unity package. Show what's in it"), contents.ARCHIVE: say("A .zip. Show what's in it"),
+                contents.ROOT: say("Where a Unity project or package keeps its files. Show what's in it")}.get(properties.sort, say(cls.bl_description))
 
     def execute(self, context):
         """Show it."""

@@ -1,4 +1,4 @@
-<!-- Translated from Hoard-for-Blender (English 815b155cbe6d). When the English page changes: python3 scripts/wiki_translations.py --diff -->
+<!-- Translated from Hoard-for-Blender (English 728b432eb548). When the English page changes: python3 scripts/wiki_translations.py --diff -->
 <p><sub><a href="Hoard-for-Blender">English</a> · <a href="Hoard-for-Blenderの使い方">日本語</a> · <b>한국어</b> · AI의 도움을 받아 영어판에서 번역한 페이지예요. 영어판과 내용이 다르면 영어판이 맞는 정보예요. 이상한 번역을 찾으면 <a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=translation.yml">번역 수정</a>으로 알려 주세요.</sub></p>
 
 **Hoard for Blender**는 Hoard가 다운로드한 것을 Blender로 가져와요. 파일을 찾거나, 압축을 풀거나, 다시 다운로드하지 않고 모델을 가져올 수 있어요. Blender 4.0 이상에서 쓸 수 있어요.
@@ -26,7 +26,7 @@
 
 ## 다운로드에 든 것 보기
 
-- **폴더별로**(0.7.0). 파일이 많으면 들어 있는 폴더별로 보여요. 폴더를 누르면 열리고, 목록 위의 줄을 누르면 밖으로 나가요. 검색 옆의 폴더 버튼으로 끄면 긴 목록 하나로 나와요.
+- **폴더별로**(0.7.0). 파일이 많으면 들어 있는 폴더별로 보여요. 폴더를 누르면 열리고, 목록 위의 줄을 누르면 밖으로 나가요. 검색 옆의 폴더 버튼으로 끄면 긴 목록 하나로 나와요. 파일이 어디서 왔는지는 아이콘으로 따로 보여요. Unity 패키지는 상자, `.zip`은 zip, 프로젝트나 패키지가 파일을 두는 **Assets**와 **Packages**는 드라이브이고, **Packages** 안의 패키지도 상자예요. 모두가 들어 있는 폴더는 맨 위에 테두리로 둘러서 나와요.
 - **검색**(0.7.0). 파일 이름이나 들어 있는 폴더 이름에 있는 단어를 입력하세요. 모든 폴더에서 찾고, **프리팹**, **모델** 등의 옆에 있는 숫자는 맞는 것이 몇 개인지 알려 줘요.
 - **파일마다 그림이 있어요**(0.5.0). Unity가 패키지 안에 넣어 둔 미리보기예요. 미리보기가 없는 이미지나 `.zip` 안의 이미지는 스크롤해서 보일 때 이미지로 만들어요. 작은 사본은 애드온 폴더에 보관해서 다음부터는 더 빨라요. 그림이 없는 파일에는 종류 아이콘이 나와요.
 - **원하는 크기로**(0.5.0). 파일 위에 있는 **+**와 **-** 돋보기로, 상품처럼 사이드바 너비에 꽉 찰 때까지 크게도 작게도 할 수 있어요. 파일 이름을 누르면 고르고, 옆의 버튼으로 가져와요. **목록**으로 바꾸면 한 줄씩 나오고, 고른 파일의 그림은 **가져오기** 아래에 보여요. Unity의 미리보기는 작아서(128픽셀), 그보다 크게 보이는 이미지는 다운로드에서 읽어 또렷하게 보여 줘요. 모델, 머티리얼, 프리팹에는 Unity의 미리보기만 있어요.
