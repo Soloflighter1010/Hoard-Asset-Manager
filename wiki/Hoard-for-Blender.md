@@ -174,16 +174,23 @@ jacket on.
 
 ## Installing
 
-1. On [Hoard's website](https://hoard.furryup.link/#blender), choose **Get Hoard for Blender**. It downloads
-   `hoard-for-blender-<version>.zip`. Don't unpack it.
-2. **Blender 4.2 or newer:** drag the `.zip` into Blender's window, and choose **OK**.
-   **Blender 4.0 or 4.1:** choose **Edit › Preferences › Add-ons › Install...**, choose the `.zip`, then tick **Hoard**.
+**Blender 4.2 or newer**, so that Blender offers its updates:
 
-**To get its updates in Blender** (4.2 or newer), drag the **Get Hoard for Blender** button itself from the website into
-Blender's window. The first time, Blender asks about Hoard's repository: choose **Add Repository...**, then drag the button in
-again and choose **OK**. Or add it yourself: in **Edit › Preferences › Get Extensions**, open **Repositories**, choose
-**+ › Add Remote Repository...** and paste `https://hoard.furryup.link/blender/index.json`. Then install **Hoard** from the
-list there, and Blender offers its updates with your other extensions'.
+1. In **Edit › Preferences › Get Extensions**, open **Repositories**, choose **+ › Add Remote Repository...** and paste
+   `https://hoard.furryup.link/blender/index.json`. (Or drag the **Get Hoard for Blender** button itself from
+   [Hoard's website](https://hoard.furryup.link/#blender) into Blender's window: choose **Add Repository...**, then drag it in again and choose **OK**.)
+2. Install **Hoard** from the list there. Blender asks to go online the first time: choose **Allow Online Access**.
+
+Blender then offers each new version with your other extensions' updates. To look now, choose **Check for Updates** in
+**Get Extensions**.
+
+**Blender 4.0 or 4.1:** download `hoard-for-blender-<version>.zip` with **Get Hoard for Blender** (don't unpack it), choose
+**Edit › Preferences › Add-ons › Install...**, choose the `.zip`, then tick **Hoard**. Install each new version the same way.
+
+**Installed it by dragging the `.zip` in?** That copy is kept in Blender's own **Local** repository, which never gets
+updates, even with Hoard's repository added. To change it, add the repository as above, remove **Hoard** where it says
+**Local** (in **Get Extensions**, or **Add-ons**), then install it from Hoard's repository. If you had chosen your library's
+folder in its preferences, choose it again.
 
 It finds your library the same way the app does. If yours is somewhere else, choose the folder in the add-on's
 preferences.
