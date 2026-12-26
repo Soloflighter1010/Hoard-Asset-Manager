@@ -729,7 +729,7 @@ class HOARD_PT_used(_Tab, bpy.types.Panel):
             row.label(text=u["name"], translate=False)
             if u["objects"]:
                 row.operator("hoard.select_product", text="", icon="RESTRICT_SELECT_OFF").folder = u["folder"]
-                row.operator("hoard.keep_asset", text="", icon="ASSET_MANAGER").folder = u["folder"]
+                row.operator("hoard.keep_asset", text="", icon="ASSET_MANAGER", depress=keeping.is_kept(u["folder"], u["name"])).folder = u["folder"]
             sub = col.column(align=True)
             sub.active, sub.scale_y = False, 0.8
             sub.label(text=u["creator"], translate=False)

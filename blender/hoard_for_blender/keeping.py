@@ -33,7 +33,12 @@ def folder() -> Path:
 
 def file_of(product_folder: str, name: str) -> Path:
     """The .blend file a product is kept in: one each, so keeping it again replaces it."""
-    return folder() / f"{rules.safe_name(name, 60)} {hashlib.sha256(product_folder.encode('utf-8', 'surrogatepass')).hexdigest()[:8]}.blend"
+    return folder() / f"{rules.safe_name(name, 60)} {_mark(product_folder)}.blend"
+
+
+def _mark(product_folder: str) -> str:
+    """What a product's file ends with, whatever it's called."""
+    return hashlib.sha256(product_folder.encode("utf-8", "surrogatepass")).hexdigest()[:8]
 
 
 def is_kept(product_folder: str, name: str) -> bool:
@@ -122,6 +127,9 @@ def keep(context, product_folder: str) -> str:
             ob.hide_viewport = True
         bpy.data.libraries.write(str(part), {c}, fake_user=True, compress=True)
         os.replace(part, file)
+        for old in folder().glob(f"* {_mark(product_folder)}.blend"):
+            if old != file:
+                old.unlink()   # (the same product, under the name it had)
         _library(context)
     except (OSError, RuntimeError) as e:
         raise Cant("It couldn't be kept: {}", (str(e).strip() or type(e).__name__).splitlines()[0]) from None

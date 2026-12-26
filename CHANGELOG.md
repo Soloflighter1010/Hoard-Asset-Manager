@@ -2,6 +2,12 @@
 
 ## 6.0.0-beta.11
 
+### New
+
+- **From Blender back to Unity** (#673): Hoard for Blender 0.6.0 sends a model to any of the Unity projects Hoard has, and keeps
+  what you've imported in Blender's Asset Browser, to drag into any file. It has
+  [releases of its own](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/Hoard-for-Blender#installing).
+
 ### Better
 
 - **Betas are for Macs again,** when GitHub has a Mac free to build them on (#750). A beta no longer waits for one that never

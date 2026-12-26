@@ -85,7 +85,7 @@ def send(context, project, folder: str, name: str, textures: bool, replace: bool
     known = write.get_rna_type().properties.keys()
     # (its pictures inside it, or only their names: never where they are on this computer)
     how = {**SETTINGS, "path_mode": "COPY" if textures else "STRIP", "embed_textures": textures}
-    rigs = {ob.data: ob.data.pose_position for ob in objects if ob.type == "ARMATURE"}
+    rigs = {ob.data: ob.data.pose_position for ob in objects if ob.type == "ARMATURE" and ob.data.library is None}   # (a linked one can't be changed)
     active = context.view_layer.objects.active
     part = file.with_name(f".{file.stem}.tmp")   # (a name Unity passes over)
     try:

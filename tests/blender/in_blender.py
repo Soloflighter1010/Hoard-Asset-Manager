@@ -942,6 +942,8 @@ def kept_in_the_asset_browser():
         store.unlink()
     own = bpy.data.collections["Whole Avatar"]
     same((own.asset_data, made["Scarf"].hide_get(), made["Scarf"].hide_viewport), (None, True, False), "as it was")
+    same(keeping.is_kept(used["folder"], used["name"]), True)
+    keeping.file_of(used["folder"], "What it was called").write_bytes(b"")
     same(bpy.ops.hoard.keep_asset(folder=used["folder"]), {"FINISHED"}, "again")
     [file] = keeping.folder().glob("*.blend")
     same((keeping.is_kept(used["folder"], used["name"]), sorted(p.suffix for p in keeping.folder().iterdir())), (True, [".blend", ".txt"]), "one of it, and the catalogs")
