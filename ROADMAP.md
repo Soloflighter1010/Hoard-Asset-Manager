@@ -266,7 +266,7 @@ The newest work, and what's left before 6.0 besides Unity 6 (#442).
 
 ## Later and research
 
-- [ ] [#673](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/673) — Hoard for Blender (4.0 and newer): your library in Blender, as Hoard for Unity is in Unity. It has releases of its own: [Hoard for Blender](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/Hoard-for-Blender).
+- [x] [#673](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/673) — Hoard for Blender (4.0 and newer): your library in Blender, as Hoard for Unity is in Unity. It has releases of its own: [Hoard for Blender](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/Hoard-for-Blender).
 - [x] [#332](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/332) — Research a Hoard domain and self-hosted Kutt links: the recommendation is in [docs/DOMAIN-AND-SHARING.md](docs/DOMAIN-AND-SHARING.md) (PR #365); nothing bought or moved.
 
 ## Legacy work awaiting review

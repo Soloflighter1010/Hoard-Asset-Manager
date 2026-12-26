@@ -3,7 +3,8 @@
 https://github.com/Soloflighter1010/Hoard-Asset-Manager. MIT licensed. One download works in all of them: as an add-on
 in Blender 4.0 and 4.1 (bl_info, below), and as an extension from 4.2 (blender_manifest.toml).
 
-It only reads your Hoard library, contacts nobody, and never turns on Blender's Auto Run.
+It only reads your Hoard library, contacts nobody, and never turns on Blender's Auto Run. In a Unity project of yours it writes only
+a model you send there.
 """
 import bpy
 
@@ -12,7 +13,7 @@ from . import importing, panel, picturing, session, words
 bl_info = {
     "name": "Hoard",
     "author": "SoloFlighter",
-    "version": (0, 5, 0),
+    "version": (0, 6, 0),
     "blender": (4, 0, 0),
     "location": "3D View > Sidebar > Hoard",
     "description": "Import the assets you've downloaded with the Hoard app",

@@ -13,7 +13,8 @@ import bpy.utils.previews
 from mathutils import Euler, Matrix
 
 NAME = next(a.module for a in bpy.context.preferences.addons if a.module.endswith("hoard_for_blender"))
-session, importing, contents, panel, words, seeing, picturing = (importlib.import_module(f"{NAME}.{m}") for m in ("session", "importing", "contents", "panel", "words", "seeing", "picturing"))
+session, importing, contents, panel, words, seeing, picturing, sending, keeping = (
+    importlib.import_module(f"{NAME}.{m}") for m in ("session", "importing", "contents", "panel", "words", "seeing", "picturing", "sending", "keeping"))
 failed = []
 
 
@@ -816,6 +817,159 @@ def from_a_unity_project():
         bpy.context.window_manager.hoard.where = "PRODUCTS"
 
 
+def a_model_of_yours_goes_to_a_unity_project():
+    """One .fbx in its Assets folder, as Unity takes a model best, and nothing else in the project touched."""
+    project = Path(os.environ["HOARD_DATA_DIR"]).parent / "Unity" / "My Avatar"
+    all_of_it = lambda: {p.relative_to(project).as_posix(): (p.stat().st_mtime_ns, p.stat().st_size) for p in project.rglob("*") if p.is_file()}   # noqa: E731
+    before, ask = all_of_it(), bpy.context.window_manager.hoard
+    # a tail on a rig: weights, a shape key, a picture kept in the file, something noted on it, and a pose it was left in
+    rig = bpy.data.objects.new("My Tail", bpy.data.armatures.new("Bones"))
+    bpy.context.collection.objects.link(rig)
+    bpy.context.view_layer.objects.active = rig
+    bpy.ops.object.mode_set(mode="EDIT")
+    for n in range(2):
+        bone = rig.data.edit_bones.new(f"Tail{n}")
+        bone.head, bone.tail = (0, 0, n), (0, 0, n + 1)
+        bone.parent = rig.data.edit_bones.get("Tail0") if n else None
+    bpy.ops.object.mode_set(mode="OBJECT")
+    mesh = bpy.data.meshes.new("Fur")
+    mesh.from_pydata([(0, 0, 0), (0.5, 0, 0), (0, 0, 2), (0.5, 0, 2)], [], [(0, 1, 3, 2)])
+    fur = bpy.data.objects.new("Fur", mesh)
+    bpy.context.collection.objects.link(fur)
+    fur.parent = rig
+    fur.modifiers.new("Armature", "ARMATURE").object = rig
+    for n in range(2):
+        fur.vertex_groups.new(name=f"Tail{n}").add([2 * n, 2 * n + 1], 1.0, "REPLACE")
+    fur.shape_key_add(name="Basis")
+    fur.shape_key_add(name="Fluffy").data[0].co.x = -1
+    fur["hoard"], rig["secret"] = {"folder": "Booth/Somebody/Something"}, "a note of mine"
+    picture = bpy.data.images.load(str(Path(session.__file__).with_name("logo.png")))
+    importing._pack([picture])
+    mesh.materials.append(bpy.data.materials.new("Fur"))
+    if not mesh.materials[0].node_tree:
+        mesh.materials[0].use_nodes = True
+    tree = mesh.materials[0].node_tree
+    texture = tree.nodes.new("ShaderNodeTexImage")
+    texture.image = picture
+    tree.links.new(texture.outputs["Color"], next(n for n in tree.nodes if n.type == "BSDF_PRINCIPLED").inputs["Base Color"])
+    rig.pose.bones["Tail1"].rotation_mode, rig.pose.bones["Tail1"].rotation_euler = "XYZ", (1.2, 0, 0)
+    bpy.ops.object.select_all(action="DESELECT")
+    same(sending.chosen(bpy.context), [])
+    ask.send_to = next(p.key for p in sending.projects() if p.name == "My Avatar")
+    assert "Select what to send" in refused(bpy.ops.hoard.send)
+    fur.select_set(True)
+    bpy.context.view_layer.objects.active = fur
+    same([o.name for o in sending.chosen(bpy.context)], ["Fur", "My Tail"], "the rig that moves it goes too")
+    same(sending.name_for(bpy.context), "My Tail")
+    made = project / "Assets" / "From Blender" / "My Tail.fbx"
+    try:
+        same(bpy.ops.hoard.send(), {"FINISHED"})
+        same(sorted(set(all_of_it()) - set(before)), ["Assets/From Blender/My Tail.fbx"])
+        same({k: v for k, v in all_of_it().items() if k in before}, before, "nothing else was touched")
+        said = made.read_bytes()
+        for never in (b"a note of mine", b"Somebody", str(project).encode(), bpy.app.tempdir.encode()):
+            assert never not in said, never
+        same((rig.data.pose_position, [o.name for o in bpy.context.selected_objects], bpy.context.view_layer.objects.active.name), ("POSE", ["Fur"], "Fur"), "this file is as it was")
+        # one of that name is replaced only when you say so, and what Unity knows of it stays
+        meta = made.with_name("My Tail.fbx.meta")
+        meta.write_text("guid: 1")
+        assert "There's one of that name in the project." in refused(bpy.ops.hoard.send)
+        same(made.read_bytes(), said)
+        ask.send_textures = True
+        same(bpy.ops.hoard.send(replace=True), {"FINISHED"})
+        assert picture.packed_file.data in made.read_bytes(), "with its picture inside"
+        assert str(project).encode() not in made.read_bytes(), "and still not where the project is"
+        same((meta.read_text(), sorted(p.name for p in made.parent.iterdir())), ("guid: 1", ["My Tail.fbx", "My Tail.fbx.meta"]))
+        # as another Blender (or Unity) reads it: the same size and way up, its bones and only those, weights and shape keys
+        bpy.ops.wm.read_homefile(use_empty=True, use_factory_startup=False)
+        op, how = importing.importers("a.fbx")[-1]
+        op(filepath=str(made), **how)
+        came = {o.type: o for o in bpy.data.objects}
+        same(sorted(came["ARMATURE"].data.bones.keys()), ["Tail0", "Tail1"])
+        corners = sorted(tuple(round(v, 3) for v in came["MESH"].matrix_world @ v.co) for v in came["MESH"].data.vertices)
+        same(corners, [(0, 0, 0), (0, 0, 2), (0.5, 0, 0), (0.5, 0, 2)])
+        same(came["MESH"].data.shape_keys.key_blocks.keys(), ["Basis", "Fluffy"])
+        same(sorted(came["MESH"].vertex_groups.keys()), ["Tail0", "Tail1"])
+        same([a.name for a in bpy.data.actions], [])
+        tail = came["ARMATURE"].pose.bones["Tail1"]
+        same([round(v, 3) for v in came["ARMATURE"].matrix_world @ tail.tail], [0, 0, 2], "in the shape it was made, not the pose it was left in")
+    finally:
+        import shutil
+        shutil.rmtree(made.parent, ignore_errors=True)
+
+
+def only_in_the_projects_own_assets():
+    """Never outside them, through a link, or in a name Unity can't use."""
+    [project] = sending.projects()
+    root = Path(project.location)
+    place = lambda folder, name="Tail": sending.place(project, folder, name).relative_to(root).as_posix()   # noqa: E731
+    same([place(f) for f in ("Assets/From Blender", "From Blender", "assets\\Mine\\", "", "Assets")],
+         ["Assets/From Blender/Tail.fbx", "Assets/From Blender/Tail.fbx", "Assets/Mine/Tail.fbx", "Assets/Tail.fbx", "Assets/Tail.fbx"])
+    same((place("", "Tail.fbx"), place("", "../../Tail")[:7]), ("Assets/Tail.fbx", "Assets/"))
+
+    def wont(folder, name="Tail"):
+        """Why it isn't."""
+        try:
+            return f"it would go to {sending.place(project, folder, name)}"
+        except sending.Cant as e:
+            return e.args[0]
+    for folder in ("../Elsewhere", "Assets/../..", "Assets/.hidden", "Assets/old~", "Assets/a:b", "Assets/CON"):
+        assert wont(folder).startswith("That isn't a folder Unity can use."), (folder, wont(folder))
+    same(wont("Assets", " "), "Give it a name first.")
+    if os.name != "nt":
+        elsewhere = Path(tempfile.mkdtemp())
+        (root / "Assets" / "Shared").symlink_to(elsewhere, target_is_directory=True)
+        (root / "Assets" / "Linked.fbx").symlink_to(elsewhere / "a.fbx")
+        try:
+            for how in (("Assets/Shared",), ("Assets/Shared/In it",), ("Assets", "Linked")):
+                assert wont(*how).startswith("That folder leads somewhere else"), (how, wont(*how))
+        finally:
+            (root / "Assets" / "Shared").unlink()
+            (root / "Assets" / "Linked.fbx").unlink()
+
+
+def kept_in_the_asset_browser():
+    """A copy of what's in this file, with who made it and its picture; and what's here stays as it is."""
+    made = {o.name: o for o in bring("Whole Avatar", "PREFAB", "Assets/Kitsu/Mine again.prefab")}
+    [used] = importing.used_here()
+    store = session.state.lib.folder(session.product()) / "_thumbnail.png"
+    store.write_bytes(Path(session.__file__).with_name("logo.png").read_bytes())
+    session.state.no_picture.discard(used["folder"])
+    try:
+        same(bpy.ops.hoard.keep_asset(folder=used["folder"]), {"FINISHED"})
+        same(bpy.data.collections["Whole Avatar"].preview is None or not any(bpy.data.collections["Whole Avatar"].preview.image_size), True, "no picture left on the one in this file")
+    finally:
+        store.unlink()
+    own = bpy.data.collections["Whole Avatar"]
+    same((own.asset_data, made["Scarf"].hide_get(), made["Scarf"].hide_viewport), (None, True, False), "as it was")
+    same(bpy.ops.hoard.keep_asset(folder=used["folder"]), {"FINISHED"}, "again")
+    [file] = keeping.folder().glob("*.blend")
+    same((keeping.is_kept(used["folder"], used["name"]), sorted(p.suffix for p in keeping.folder().iterdir())), (True, [".blend", ".txt"]), "one of it, and the catalogs")
+    libraries = [one for one in bpy.context.preferences.filepaths.asset_libraries if one.name == "Hoard"]
+    same([os.path.normpath(one.path) for one in libraries], [os.path.normpath(keeping.folder())], "one library, however many are kept")
+    with bpy.data.libraries.load(str(file), assets_only=True) as (there, _here):
+        same(list(there.collections), ["Whole Avatar"])
+        same((list(there.objects), list(there.materials)), ([], []), "nothing in it is an asset by itself")
+    # in another file: whole, its hidden part still hidden, and still known to be from that product
+    bpy.ops.wm.read_homefile(use_empty=True, use_factory_startup=False)
+    session.state.used_cache = (0.0, None, [])
+    with bpy.data.libraries.load(str(file), link=False) as (there, here):
+        here.collections = there.collections[:]
+    [top] = [c for c in here.collections if c.name == "Whole Avatar"]
+    bpy.context.scene.collection.children.link(top)
+    came = {o.name: o for o in top.all_objects}
+    same(sorted(came), ["Body", "Hat", "Jacket", "Kitsu", "Scarf"])
+    same([n for n in came if came[n].hide_viewport], ["Scarf"])
+    same(look_of(picture_on(came["Jacket"].data.materials["Cloth"])[0]), [0.1, 0.2, 0.8], "with its pictures")
+    data = top.asset_data
+    same((data.author, data.description, [t.name for t in data.tags]), ("Prefab Maker", "Whole Avatar, from Booth", ["Booth"]))
+    assert min(top.preview.image_size) >= 128 and any(top.preview.image_pixels), "with the picture its store has of it"
+    assert data.catalog_id in (keeping.folder() / "blender_assets.cats.txt").read_text("utf-8")
+    assert "Booth/Prefab Maker" in (keeping.folder() / "blender_assets.cats.txt").read_text("utf-8")
+    same([(u["name"], u["creator"]) for u in importing.used_here()], [("Whole Avatar", "Prefab Maker")], "to credit here too")
+    assert "isn't in this scene any more" in refused(bpy.ops.hoard.keep_asset, folder="Booth/Nobody/Nothing")
+
+
 def a_picture_of_something_of_your_own():
     """Drawn by another Blender, from what was imported and nothing else; kept in Hoard's folder for it, never in yours."""
     root, home = session.state.lib.root, Path(os.environ["HOARD_DATA_DIR"]).parent
@@ -1241,10 +1395,11 @@ for t in [the_library, choosing_a_product, a_unity_avatar_with_its_textures, sav
           one_that_wont_come_out_doesnt_stop_the_rest, the_next_goes_in_the_products_own, esc_between_two, without_textures, a_zip_with_its_textures_beside_it, a_package_in_a_zip, every_kind_of_model, a_blend_file, a_blend_file_asks,
           pictures, from_edit_mode, what_wont_open, a_catalog_something_else_changed, the_credits, a_search_while_it_reloads,
           a_folder_chosen_from_an_open_file, a_newer_download, its_icons_and_words, a_name_keeps_its_room, big_pictures, every_press_makes_them_bigger, the_files_in_a_product_are_pictures_too, an_image_drawn_big_is_sharp, pictures_are_read_a_few_at_a_time,
-          each_file_has_a_picture, one_damaged_image_doesnt_stop_the_others, whats_in_a_prefab, from_a_unity_project, a_picture_of_something_of_your_own, a_pictures_edge_is_mended, animated_pictures, an_avatar_as_unity_has_it, an_outfit_goes_on_the_avatar_thats_here, an_outfit_with_no_avatar_to_go_on,
+          each_file_has_a_picture, one_damaged_image_doesnt_stop_the_others, whats_in_a_prefab, from_a_unity_project, a_model_of_yours_goes_to_a_unity_project, only_in_the_projects_own_assets, kept_in_the_asset_browser, a_picture_of_something_of_your_own, a_pictures_edge_is_mended, animated_pictures, an_avatar_as_unity_has_it, an_outfit_goes_on_the_avatar_thats_here, an_outfit_with_no_avatar_to_go_on,
           into_a_collection_thats_hidden, an_avatar_whose_model_was_unpacked, one_model_used_twice, a_hard_part_on_an_outfits_own_bone, a_model_with_one_top_node,
           a_models_own_materials, two_groups_of_one_bone, the_list_after_a_new_file, a_prefab_thats_stopped_leaves_nothing, prefabs_with_something_missing, a_unity_material, switched_off_and_on]:
-    test(t)
+    if os.environ.get("HOARD_TRY", t.__name__) == t.__name__:   # (one by its name, while you're working on it)
+        test(t)
 print(f"BLENDER {bpy.app.version_string}: {len(failed)} failed {failed}")
 sys.stdout.flush()
 os._exit(1 if failed else 0)   # (some Blenders fall over as they close with no window: what was checked is what counts)
