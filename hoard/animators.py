@@ -1,0 +1,322 @@
+"""How a Unity animator leaves an avatar as it begins, before anyone has touched its menu.
+
+Avatars switch their clothes in an animator: a layer for each, whose states play an animation that turns an object on or
+off, moves a shape key, or tells the shader not to draw part of a mesh. What a prefab shows in Blender should be what the
+avatar shows in the game, so this reads a controller and its animations, follows each layer from where it begins with
+every setting at its default, and says what they set. Nothing is run: a controller is only a list of conditions. Plain
+Python, shared with Hoard for Blender.
+"""
+from __future__ import annotations
+
+from .unityyaml import Thing, Unreadable, num, objects, whole
+
+MAX_CONTROLLER = 32 << 20
+MAX_CLIP = 1 << 20               # one longer than this is a dance, not a switch
+MAX_STEPS = 60                   # states one layer goes through as it settles
+MAX_PASSES = 40                  # of all its layers: some work a value out for others, a little nearer each time
+MAX_TREES = 40                   # blend trees inside each other
+MAX_PARTS = 200_000              # animations blended for one avatar
+CLIP, CONTROLLER, SCRIPT, TREE, STEP, STATE, MACHINE = 74, 91, 114, 206, 1101, 1102, 1107
+ANIMATOR = 95                    # (an animation that sets one of the animator's own values)
+# What VRChat gives an animator of someone standing still, seen by someone else
+STILL = {"IsLocal": 0.0, "Upright": 1.0, "Grounded": 1.0, "TrackingType": 3.0, "AvatarVersion": 3.0, "ScaleFactor": 1.0, "ScaleFactorInverse": 1.0,
+         "EyeHeightAsMeters": 1.5, "EyeHeightAsPercent": 0.5}
+
+
+def pointer(value) -> tuple[str, int]:
+    """(GUID, number) of what a field names."""
+    return (str(value.get("guid") or ""), whole(value.get("fileID"))) if isinstance(value, dict) else ("", 0)
+
+
+def dicts(value) -> list[dict]:
+    """The dicts of a list."""
+    return [v for v in value if isinstance(v, dict)] if isinstance(value, list) else []
+
+
+class Clip:
+    """An animation: curves {(a path, what kind of thing, its field): [(when, what)]}, swaps {(a path, a field): (GUID, number)}, length
+    and loops."""
+
+    def __init__(self, fields: dict):
+        self.curves: dict[tuple[str, int, str], list[tuple[float, float]]] = {}
+        self.swaps: dict[tuple[str, str], tuple[str, int]] = {}
+        for c in dicts(fields.get("m_FloatCurves")):
+            held = c.get("curve")
+            keys = [(num(k.get("time")), num(k.get("value"))) for k in dicts(held.get("m_Curve") if isinstance(held, dict) else None)]
+            if keys:
+                self.curves[(text(c.get("path")), whole(c.get("classID")), text(c.get("attribute")))] = keys
+        for c in dicts(fields.get("m_PPtrCurves")):
+            keys = dicts(c.get("curve"))
+            if keys:
+                self.swaps[(text(c.get("path")), text(c.get("attribute")))] = pointer(keys[-1].get("value"))
+        said = fields.get("m_AnimationClipSettings")
+        self.loops = isinstance(said, dict) and str(said.get("m_LoopTime")) == "1"
+        self.length = max((keys[-1][0] for keys in self.curves.values()), default=0.0)
+
+    def at(self, share: float | None = None) -> dict[tuple[str, int, str], float]:
+        """What it sets, that far through it: once it's over, when share is None (or as it begins, for one that goes round)."""
+        if share is None:
+            return {k: keys[0][1] if self.loops else keys[-1][1] for k, keys in self.curves.items()}
+        when, out = min(max(share, 0.0), 1.0) * self.length, {}
+        for k, keys in self.curves.items():
+            after = next((n for n, (t, _) in enumerate(keys) if t >= when), len(keys) - 1)
+            (t0, v0), (t1, v1) = keys[max(after - 1, 0)], keys[after]
+            out[k] = v1 if t1 <= t0 or when >= t1 else v0 if when <= t0 else v0 + (v1 - v0) * (when - t0) / (t1 - t0)
+        return out
+
+
+def text(value) -> str:
+    """A field's words: an empty one is no words, not None."""
+    return "" if value is None or isinstance(value, (dict, list)) else str(value)
+
+
+class Said:
+    """What an animator sets: floats {(a path, what kind of thing, its field): (what it sets, how much of it: 0 to 1, the rest being as
+    it was)}, and swaps {(a path, a field): (GUID, number)}."""
+
+    def __init__(self):
+        self.floats: dict[tuple[str, int, str], tuple[float, float]] = {}
+        self.swaps: dict[tuple[str, str], tuple[str, int]] = {}
+
+
+class Reader:
+    """Reads controllers and animations, each once. data(a GUID, how much at most) is its file, or None."""
+
+    def __init__(self, data, stop=lambda: None):
+        self.data, self.stop = data, stop
+        self.files: dict[str, dict[int, Thing] | None] = {}
+        self.clips: dict[tuple[str, int], Clip | None] = {}
+
+    def things(self, guid: str, limit: int = MAX_CONTROLLER) -> dict[int, Thing]:
+        """The objects in a file, by number; none, when it isn't here or isn't text."""
+        if guid not in self.files:
+            self.stop()
+            data = self.data(guid, limit) if guid else None
+            try:
+                self.files[guid] = {t.id: t for t in objects(data.decode("utf-8", "replace"))} if data and len(data) <= limit else {}
+            except Unreadable:
+                self.files[guid] = {}
+        return self.files[guid]
+
+    def thing(self, guid: str, number: int, kind: int) -> Thing | None:
+        """One object of a file, if it's of that kind."""
+        found = self.things(guid).get(number)
+        return found if found is not None and found.kind == kind else None
+
+    def clip(self, guid: str, number: int) -> Clip | None:
+        """An animation."""
+        key = (guid, number)
+        if key not in self.clips:
+            data = self.files.get(guid)
+            if data is None:
+                self.things(guid, MAX_CLIP)
+            thing = self.thing(guid, number, CLIP)
+            self.clips[key] = Clip(thing.fields) if thing is not None else None
+        return self.clips[key]
+
+    def values(self, guid: str) -> dict[str, float]:
+        """{a setting: what it is to begin with}, from an avatar's list of them (VRChat's Expression Parameters)."""
+        out = {}
+        for thing in self.things(guid).values():
+            if thing.kind == SCRIPT:
+                out.update({text(p.get("name")): num(p.get("defaultValue")) for p in dicts(thing.fields.get("parameters")) if p.get("name")})
+        return out
+
+    def begins(self, guid: str, given: dict[str, float]) -> Said:
+        """What a controller sets as it begins. given: what its values are, where that isn't what it says itself."""
+        return _Animator(self, guid, given).settle()
+
+
+class _Animator:
+    """One controller, as it begins."""
+
+    def __init__(self, reader: Reader, guid: str, given: dict[str, float]):
+        self.reader, self.guid, self.instead = reader, guid, {}
+        things = reader.things(guid)
+        over = next((t for t in things.values() if t.kind == 221), None)
+        if over is not None:   # (one that's another with some of its animations changed)
+            self.guid = pointer(over.fields.get("m_Controller"))[0]
+            self.instead = {pointer(c.get("m_OriginalClip")): pointer(c.get("m_OverrideClip")) for c in dicts(over.fields.get("m_Clips"))
+                            if pointer(c.get("m_OverrideClip"))[1]}   # (one with none in its place plays as it was)
+            things = reader.things(self.guid)
+        self.top = next((t.fields for t in things.values() if t.kind == CONTROLLER), {})
+        self.values, self.parts, self.trees = {}, 0, {}
+        for p in dicts(self.top.get("m_AnimatorParameters")):
+            kind = whole(p.get("m_Type"))
+            self.values[text(p.get("m_Name"))] = num(p.get({1: "m_DefaultFloat", 3: "m_DefaultInt"}.get(kind, "m_DefaultBool"))) if kind != 9 else 0.0
+        self.values.update({k: v for k, v in {**STILL, **given}.items() if k in self.values})
+
+    def settle(self) -> Said:
+        """Every layer from where it begins, until none changes what another waits for."""
+        out = Said()
+        layers = [(n, layer) for n, layer in enumerate(dicts(self.top.get("m_AnimatorLayers")))
+                  if (n == 0 or num(layer.get("m_DefaultWeight")) > 0) and whole(layer.get("m_SyncedLayerIndex"), -1) < 0]
+        for _ in range(MAX_PASSES):
+            self.reader.stop()
+            before, out = dict(self.values), Said()
+            for _n, layer in layers:
+                self.layer(layer, out)
+            for (path, kind, field), (value, share) in out.floats.items():
+                if kind == ANIMATOR and not path and field in self.values:
+                    self.values[field] = value + (1 - share) * before.get(field, 0.0)
+            if self.parts > MAX_PARTS or all(abs(before[k] - v) < 1e-3 for k, v in self.values.items()):
+                break
+        return out
+
+    def find(self, ref, kind: int) -> Thing | None:
+        """What a field of the controller names, in its own file."""
+        guid, number = pointer(ref)
+        return self.reader.thing(guid or self.guid, number, kind) if number else None
+
+    # ------------------------------------------------------------------ one layer
+
+    def layer(self, layer: dict, out: Said) -> None:
+        """From its first state to the one it stays in."""
+        machine = self.find(layer.get("m_StateMachine"), MACHINE)
+        if machine is None:
+            return
+        anywhere = dicts(machine.fields.get("m_AnyStateTransitions"))
+        state, went, kept = self.enter(machine), set(), Said()
+        for _ in range(MAX_STEPS):
+            if state is None:
+                break
+            again = state.id in went   # (round and round: a blink, say. It's as where that begins has it)
+            went.add(state.id)
+            f = state.fields
+            if str(f.get("m_WriteDefaultValues", "1")) != "0":
+                kept = Said()   # (what the states before it set is put back)
+            share = self.values.get(text(f.get("m_TimeParameter"))) if str(f.get("m_TimeParameterActive")) == "1" else None
+            said = self.motion(f.get("m_Motion"), share)
+            kept.floats.update(said.floats)
+            kept.swaps.update(said.swaps)
+            if again:
+                break
+            self.behaves(f.get("m_StateMachineBehaviours"))
+            state = self.next(machine, state, anywhere)
+        out.floats.update(kept.floats)
+        out.swaps.update(kept.swaps)
+
+    def enter(self, machine: Thing, deep: int = 0) -> Thing | None:
+        """The state a layer, or a part of one, begins in."""
+        for t in dicts(machine.fields.get("m_EntryTransitions")):
+            step = self.find(t, 1109)
+            if step is not None and self.holds(step.fields, True):
+                return self.arrive(step.fields, machine, deep)
+        return self.find(machine.fields.get("m_DefaultState"), STATE)
+
+    def arrive(self, step: dict, machine: Thing, deep: int = 0) -> Thing | None:
+        """The state a transition leads to."""
+        state = self.find(step.get("m_DstState"), STATE)
+        if state is not None:
+            return state
+        inner = self.find(step.get("m_DstStateMachine"), MACHINE)
+        if inner is not None and deep < 20:
+            return self.enter(inner, deep + 1)
+        return self.enter(machine, deep + 1) if str(step.get("m_IsExit")) == "1" and deep < 20 else None
+
+    def next(self, machine: Thing, state: Thing, anywhere: list[dict]) -> Thing | None:
+        """The state it goes on to, or None when it stays."""
+        for t in (*anywhere, *dicts(state.fields.get("m_Transitions"))):
+            step = self.find(t, STEP)
+            if step is None or str(step.fields.get("m_Mute")) == "1" or not self.holds(step.fields, str(step.fields.get("m_HasExitTime")) == "1"):
+                continue
+            to = self.arrive(step.fields, machine)
+            if to is not None and (to is not state):
+                return to
+        return None
+
+    def holds(self, step: dict, alone: bool) -> bool:
+        """Are all of a transition's conditions so? One with none is taken only in its own time (alone)."""
+        conditions = dicts(step.get("m_Conditions"))
+        for c in conditions:
+            value, than = self.values.get(text(c.get("m_ConditionEvent"))), num(c.get("m_EventTreshold"))
+            if value is None:
+                return False
+            if not {1: value != 0, 2: value == 0, 3: value > than, 4: value < than, 6: value == than, 7: value != than}.get(whole(c.get("m_ConditionMode")), False):
+                return False
+        return bool(conditions) or alone
+
+    def behaves(self, held) -> None:
+        """VRChat's Parameter Driver, on a state: the values it sets as the state begins."""
+        for b in dicts(held):
+            thing = self.find(b, SCRIPT)
+            if thing is None or "localOnly" not in thing.fields:
+                continue
+            for p in dicts(thing.fields.get("parameters")):
+                name = text(p.get("name"))
+                if name not in self.values:
+                    continue
+                if whole(p.get("type")) == 0:
+                    self.values[name] = num(p.get("value"))
+                elif whole(p.get("type")) == 3 and text(p.get("source")) in self.values:
+                    self.values[name] = self.values[text(p.get("source"))]
+
+    # ------------------------------------------------------------------ what a state plays
+
+    def motion(self, ref, share: float | None) -> Said:
+        """What an animation, or a tree of them, sets."""
+        out = Said()
+        sums: dict[tuple, list[float]] = {}
+        swaps: dict[tuple, tuple[float, tuple]] = {}
+        self.blend(ref, 1.0, share, sums, swaps, 0)
+        out.floats = {k: (value, min(max(weight, 0.0), 1.0)) for k, (value, weight) in sums.items()}
+        out.swaps = {k: to for k, (weight, to) in swaps.items() if weight >= 0.5}
+        return out
+
+    def blend(self, ref, weight: float, share: float | None, sums: dict, swaps: dict, deep: int) -> None:
+        """Add what this much of an animation or a tree sets."""
+        self.parts += 1
+        if weight <= 1e-4 or deep > MAX_TREES or self.parts > MAX_PARTS:
+            return
+        guid, number = pointer(ref)
+        guid, number = self.instead.get((guid, number), (guid, number))
+        if not number:
+            return
+        tree = self.reader.thing(guid or self.guid, number, TREE)
+        if tree is not None:
+            for child, part in self.shares(tree.fields):
+                self.blend({**child, "guid": child.get("guid") or guid}, weight * part, share, sums, swaps, deep + 1)
+            return
+        clip = self.reader.clip(guid or self.guid, number)
+        if clip is None:
+            return
+        for k, value in clip.at(share).items():
+            held = sums.setdefault(k, [0.0, 0.0])
+            held[0] += value * weight
+            held[1] += weight
+        for k, to in clip.swaps.items():
+            if k not in swaps or swaps[k][0] < weight:
+                swaps[k] = (weight, to)
+
+    def shares(self, tree: dict) -> list[tuple[dict, float]]:
+        """[(one of a tree's animations, how much of it)]."""
+        children = [(c, c.get("m_Motion")) for c in dicts(tree.get("m_Childs"))]
+        children = [(c, m) for c, m in children if isinstance(m, dict)]
+        if not children:
+            return []
+        kind = whole(tree.get("m_BlendType"))
+        x, y = self.values.get(text(tree.get("m_BlendParameter")), 0.0), self.values.get(text(tree.get("m_BlendParameterY")), 0.0)
+        if kind == 4:   # each by a value of its own
+            out = [(m, max(self.values.get(text(c.get("m_DirectBlendParameter")), 0.0), 0.0)) for c, m in children]
+            total = sum(w for _, w in out)
+            return [(m, w / total) for m, w in out] if str(tree.get("m_NormalizedBlendValues")) == "1" and total > 0 else out
+        if kind == 0:   # between the two either side of a value
+            line = sorted(((num(c.get("m_Threshold")), n) for n, (c, _m) in enumerate(children)))
+            if x <= line[0][0]:
+                return [(children[line[0][1]][1], 1.0)]
+            for (low, a), (high, b) in zip(line, line[1:]):
+                if x <= high:
+                    part = (x - low) / (high - low) if high > low else 1.0
+                    return [(children[a][1], 1 - part), (children[b][1], part)]
+            return [(children[line[-1][1]][1], 1.0)]
+        # by two values: the one that's there, or those near by, the nearest the most
+        spots = []
+        for c, m in children:
+            at = c.get("m_Position") if isinstance(c.get("m_Position"), dict) else {}
+            spots.append(((num(at.get("x")) - x) ** 2 + (num(at.get("y")) - y) ** 2, m))
+        near = min(spots, key=lambda s: s[0])
+        if near[0] < 1e-6:
+            return [(near[1], 1.0)]
+        parts = [(m, 1 / d) for d, m in spots]
+        total = sum(w for _, w in parts)
+        return [(m, w / total) for m, w in parts]

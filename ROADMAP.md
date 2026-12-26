@@ -250,10 +250,16 @@ The newest work, and what's left before 6.0 besides Unity 6 (#442).
 - [x] [#758](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/758) — Hoard for Blender: your products as big pictures.
 - [x] [#761](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/761) — Hoard for Blender: pictures as big as you have room for.
 - [x] [#763](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/763) — Hoard for Blender: animated product pictures show.
+- [x] [#769](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/769) — New users see stores as signed in, and can't sign in from Stores.
 - [x] [#764](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/764) — Hoard for Blender: import several models at once.
-- [ ] [#753](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/753) — Hoard for Blender: an avatar as its owner has it, not only its models.
+- [x] [#753](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/753) — Hoard for Blender: an avatar as its owner has it, not only its models.
 - [ ] [#765](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/765) — Pictures of the images inside a download, in Blender and in Look inside.
 - [ ] [#766](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/766) — Look inside: extracting a material takes its images out too.
+- [ ] [#768](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/768) — See inside a Unity prefab, in Look inside and in Hoard for Blender.
+- [x] [#770](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/770) — Hoard for Blender: a Unity material as a Blender one.
+- [ ] [#773](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/773) — Hoard for Blender: your own files get a thumbnail when they're imported.
+- [ ] [#774](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/774) — Hoard for Blender: import from your Unity projects.
+- [ ] [#775](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/775) — Projects: a picture of the scene, taken as Unity closes.
 - [x] [#777](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/777) — Select several: remove the ones you chose from Local.
 - [ ] [#750](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/750) — Mac builds back in the betas.
 - [ ] [#751](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/751) — The promo films, posters and store covers made again for 6.0.

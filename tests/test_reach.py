@@ -152,9 +152,29 @@ class AwayFolders(IsolatedTestCase):
             return "gone"
         with mock.patch.object(reach, "_there", there):
             t = time.monotonic()
-            reach.away(folders + folders, wait=2)
+            reach._away(folders + folders, wait=2)
             self.assertLess(time.monotonic() - t, 1.5, "side by side, not one after another")
         self.assertEqual(sorted(looked), sorted(folders), "each once")
+
+    def test_thousands_in_one_folder_are_asked_about_as_one(self):
+        """Thousands of folders on a slow NAS weren't all looked at in 3 seconds, so those that were fine showed as not
+        connected. They're where the folder they're in is; a few in one folder can each be a drive, so they're not."""
+        looked = []
+
+        def there(folder):
+            looked.append(folder)
+            time.sleep(0.02)   # (a NAS that answers, slowly)
+            return "away" if "asleep" in folder else "there"
+        shelf, asleep = self.base / "shelf", self.base / "asleep"
+        many = [str(shelf / f"Pack {i}") for i in range(5000)] + [str(asleep / f"Maker {i}" / f"Pack {k}") for i in range(300) for k in range(3)]
+        drives = [str(self.base / "drives" / d / f"Pack {i}") for d in ("usb", "asleep") for i in range(10)]
+        with mock.patch.object(reach, "_there", there):
+            self.assertEqual(reach.away(many + drives), {f for f in many + drives if "asleep" in f})
+            self.assertEqual(sorted(looked), sorted([str(shelf), str(asleep), *drives]))
+            self.assertTrue(reach.is_there(str(shelf)))
+            looked.clear()
+            with mock.patch.object(reach, "_there", lambda folder: "gone"):
+                self.assertFalse(reach.is_there(str(shelf)), "asked again, whatever it said a moment ago")
 
     def test_no_more_than_so_many_looks_at_once(self):
         for _ in range(200):   # (looks another test started have finished)
@@ -165,9 +185,9 @@ class AwayFolders(IsolatedTestCase):
         nas.mkdir()
         unplugged = _Unplugged(self, nas)
         many = [str(nas / f"f{i}") for i in range(reach.MOST * 3)]
-        self.assertEqual(reach.away(many), set(many))
+        self.assertEqual(reach._away(many), set(many))
         self.assertEqual(reach._looking, reach.MOST, "the rest wait their turn (and are away meanwhile)")
-        self.assertEqual(reach.away(many, wait=0), set(many), "still away, and not asked about again")
+        self.assertEqual(reach._away(many, wait=0), set(many), "still away, and not asked about again")
         unplugged.release.set()
         for _ in range(200):
             if not reach._looking:

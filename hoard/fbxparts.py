@@ -1,0 +1,338 @@
+"""The parts of an .fbx by name, without opening its meshes: what a Unity prefab means by a number.
+
+A prefab names a part of a model (a bone, a mesh, a mesh's renderer) by a number Unity made from the part's place in
+the model. So the model's tree is read (each node's name, what it's in, where it is) and the numbers made the same way:
+the xxHash64 of a line such as "Type:Transform->//RootNode/root/Armature/Hips/Transform0". Models set up in an older
+Unity have their numbers listed in their .meta instead. Only a binary .fbx's node records are read; its big arrays
+(points, weights) are passed by. A model is a file anyone could have made, so every size it claims is checked. Plain
+Python, shared with Hoard for Blender.
+"""
+from __future__ import annotations
+
+import math
+import re
+import struct
+
+from .unityyaml import unquoted, whole
+
+MAX_NODES = 200_000
+_M = (1 << 64) - 1
+_P1, _P2, _P3, _P4, _P5 = 0x9E3779B185EBCA87, 0xC2B2AE3D27D4EB4F, 0x165667B19E3779F9, 0x85EBCA77C2B2AE63, 0x27D4EB2F165667C5
+_SIZES = {b"Y": ("<h", 2), b"C": ("<?", 1), b"I": ("<i", 4), b"F": ("<f", 4), b"D": ("<d", 8), b"L": ("<q", 8)}
+
+
+class NotAModel(ValueError):
+    """This .fbx can't be read: it's damaged, or saved as text."""
+
+
+def _rol(x: int, r: int) -> int:
+    """A 64-bit number's bits, moved r places round."""
+    return ((x << r) | (x >> (64 - r))) & _M
+
+
+def xxh64(data: bytes) -> int:
+    """xxHash64 (seed 0), as a signed number."""
+    n, i = len(data), 0
+    if n >= 32:
+        v = [(_P1 + _P2) & _M, _P2, 0, (-_P1) & _M]
+        while i <= n - 32:
+            for k, lane in enumerate(struct.unpack_from("<4Q", data, i)):
+                v[k] = (_rol((v[k] + lane * _P2) & _M, 31) * _P1) & _M
+            i += 32
+        h = (_rol(v[0], 1) + _rol(v[1], 7) + _rol(v[2], 12) + _rol(v[3], 18)) & _M
+        for x in v:
+            h = ((h ^ ((_rol((x * _P2) & _M, 31) * _P1) & _M)) * _P1 + _P4) & _M
+    else:
+        h = _P5
+    h = (h + n) & _M
+    while i + 8 <= n:
+        h = (_rol(h ^ ((_rol((struct.unpack_from("<Q", data, i)[0] * _P2) & _M, 31) * _P1) & _M), 27) * _P1 + _P4) & _M
+        i += 8
+    if i + 4 <= n:
+        h = (_rol(h ^ ((struct.unpack_from("<I", data, i)[0] * _P1) & _M), 23) * _P2 + _P3) & _M
+        i += 4
+    while i < n:
+        h = (_rol(h ^ ((data[i] * _P5) & _M), 11) * _P1) & _M
+        i += 1
+    h ^= h >> 33
+    h = (h * _P2) & _M
+    h ^= h >> 29
+    h = (h * _P3) & _M
+    h ^= h >> 32
+    return h - (1 << 64) if h >> 63 else h
+
+
+class Node:
+    """A node of a model: name, kind ("Mesh", "LimbNode", "Null"...), its place (path, its names from the root's children
+    down), parent (or None), children, props (its settings, as numbers), and what it holds: mesh (its mesh's own name),
+    materials (names, in slot order) and shapes (its shape keys' names, in order)."""
+    __slots__ = ("name", "kind", "parent", "children", "props", "mesh", "materials", "shapes", "path", "skinned")
+
+    def __init__(self, name: str, kind: str, props: dict):
+        self.name, self.kind, self.props = name, kind, props
+        self.parent, self.children, self.mesh, self.materials, self.shapes, self.path, self.skinned = None, [], None, [], [], (), False
+
+
+class Model:
+    """roots (its top nodes), nodes (all of them, each before its children), clips (its animations' names), settings."""
+
+    def __init__(self):
+        self.roots: list[Node] = []
+        self.nodes: list[Node] = []
+        self.clips: list[str] = []
+        self.settings: dict = {}
+
+
+def _records(data: bytes, at: int, end: int, head: struct.Struct):
+    """Each record from at to end: (its name, where its values are, how many, where what's in it is, where it ends)."""
+    while at + head.size < end:
+        stop, count, size, named = head.unpack_from(data, at)
+        if not stop:
+            return
+        inside = at + head.size + named
+        if stop <= at or stop > end or inside + size > stop:
+            raise NotAModel("it's damaged")
+        yield data[at + head.size:inside], inside, count, inside + size, stop
+        at = stop
+
+
+def _values(data: bytes, at: int, count: int, end: int) -> list:
+    """A record's values: numbers and names; an array is passed by."""
+    out = []
+    for _ in range(min(count, 64)):
+        kind = data[at:at + 1]
+        at += 1
+        if kind in _SIZES:
+            form, size = _SIZES[kind]
+            if at + size > end:
+                raise NotAModel("it's damaged")
+            out.append(struct.unpack_from(form, data, at)[0])
+        elif kind in (b"S", b"R"):
+            size = 4 + struct.unpack_from("<I", data, at)[0]
+            if at + size > end:
+                raise NotAModel("it's damaged")
+            out.append(data[at + 4:at + size])
+        elif kind in (b"f", b"d", b"l", b"i", b"b", b"c"):
+            size = 12 + struct.unpack_from("<I", data, at + 8)[0]
+            out.append(None)
+        else:
+            raise NotAModel("it's damaged")
+        at += size
+    return out
+
+
+def _text(value) -> str:
+    """A name in the file: up to where its class is written after it."""
+    return value.split(b"\0\1")[0].decode("utf-8", "replace") if isinstance(value, bytes) else ""
+
+
+def _settings(data, start, end, head) -> dict:
+    """A record's settings (Properties70), by name."""
+    out = {}
+    for name, _, _, inner, stop in _records(data, start, end, head):
+        if name == b"Properties70":
+            for _, at, count, inside, _ in _records(data, inner, stop, head):
+                values = _values(data, at, count, inside)
+                if len(values) > 4 and isinstance(values[0], bytes):
+                    out[values[0].decode("utf-8", "replace")] = values[4:]
+    return out
+
+
+def read(data: bytes) -> Model:
+    """A model's tree. Raises NotAModel."""
+    if data[:18] != b"Kaydara FBX Binary":
+        raise NotAModel("it's an .fbx saved as text" if data.lstrip()[:1] == b";" else "it isn't an .fbx")
+    try:
+        return _read(data)
+    except (struct.error, IndexError, RecursionError) as e:
+        raise NotAModel("it's damaged") from e
+
+
+def _read(data: bytes) -> Model:
+    """read()'s work, on a file that begins as one."""
+    version = struct.unpack_from("<I", data, 23)[0]
+    head = struct.Struct("<QQQB" if version >= 7500 else "<IIIB")
+    model, nodes, others, links = Model(), {}, {}, []
+    for name, _, _, inner, stop in _records(data, 27, len(data), head):
+        if name == b"GlobalSettings":
+            model.settings = _settings(data, inner, stop, head)
+        elif name == b"Objects":
+            for kind, at, count, inside, over in _records(data, inner, stop, head):
+                values = _values(data, at, count, inside)
+                if len(values) < 2 or len(nodes) + len(others) > MAX_NODES * 4:
+                    continue
+                sort = _text(values[2]) if len(values) > 2 else ""
+                if kind == b"Model":
+                    nodes[values[0]] = Node(_text(values[1]), sort, _settings(data, inside, over, head))
+                elif kind in (b"Geometry", b"Material", b"Deformer", b"AnimationStack"):
+                    others[values[0]] = (kind, _text(values[1]), sort)
+        elif name == b"Connections":
+            for _, at, count, inside, _ in _records(data, inner, stop, head):
+                values = _values(data, at, count, inside)
+                if len(values) > 2 and values[0] == b"OO":
+                    links.append((values[1], values[2]))
+    held: dict = {}
+    for child, parent in links:
+        if child in nodes and (parent == 0 or parent in nodes):
+            node = nodes[child]
+            if node.parent is None and node is not nodes.get(parent):
+                node.parent = nodes.get(parent)
+                (node.parent.children if node.parent else model.roots).append(node)
+        else:
+            held.setdefault(parent, []).append(child)
+    for key, node in nodes.items():
+        for child in held.get(key, ()):
+            kind, called, _ = others.get(child, (b"", "", ""))
+            if kind == b"Geometry":
+                node.mesh = called or node.name
+                for deformer in held.get(child, ()):
+                    what = others.get(deformer, (b"", "", ""))
+                    node.skinned |= what[2] == "Skin"
+                    if what[2] == "BlendShape":
+                        node.shapes += [others[c][1] for c in held.get(deformer, ()) if others.get(c, (b"", "", ""))[2] == "BlendShapeChannel"]
+            elif kind == b"Material":
+                node.materials.append(called)
+    model.clips = [called for kind, called, _ in others.values() if kind == b"AnimationStack"]
+    waiting, seen = [(n, ()) for n in model.roots[::-1]], set()
+    while waiting and len(model.nodes) < MAX_NODES:
+        node, above = waiting.pop()
+        if id(node) in seen:
+            continue
+        seen.add(id(node))
+        node.path = (*above, node.name)
+        model.nodes.append(node)
+        waiting += [(c, node.path) for c in node.children[::-1]]
+    return model
+
+
+# ----------------------------------------------------------------------------- Unity's numbers
+
+COMPONENTS = ("Transform", "MeshFilter", "MeshRenderer", "SkinnedMeshRenderer", "Animator", "Animation", "Light", "Camera")
+_OLD = {1: "GameObject", 4: "Transform", 21: "Material", 23: "MeshRenderer", 33: "MeshFilter", 43: "Mesh", 95: "Animator", 111: "Animation",
+        137: "SkinnedMeshRenderer", 74: "AnimationClip"}
+_RECYCLED = re.compile(r"^    (\d{5,}): (.*)$", re.M)
+_TABLE = re.compile(r"^  - first:\r?\n      (\d+): (-?\d+)\r?\n    second: (.*)$", re.M)
+
+
+def one_root(model: Model, meta: str) -> bool:
+    """Does Unity take the model's only top node for the model itself? It does, unless it's told to keep it."""
+    return len(model.roots) == 1 and not re.search(r"^\s+preserveHierarchy: 1", meta, re.M)
+
+
+def numbers(model: Model, meta: str = "") -> dict[int, tuple[str, str]]:
+    """{a part's number (its fileID): (what it is, "GameObject", "Transform", "SkinnedMeshRenderer", "Mesh", "Material"...; its
+    place, "" for the model itself and "Armature/Hips" for a node in it, or its own name for a mesh or a material)}."""
+    out: dict[int, tuple[str, str]] = {}
+    made: dict[str, int] = {}
+
+    def add(kind: str, line: str, place: str) -> None:
+        """One part: the first of its name ends in 0, the next in 1."""
+        text = f"Type:{kind}->{line}"
+        n = made[text] = made.get(text, -1) + 1
+        out.setdefault(xxh64(f"{text}{n}".encode("utf-8", "surrogatepass")), (kind, place))
+    alone = one_root(model, meta)
+    top = "//RootNode/root"
+    places = [((), None)] if not alone else []
+    places += [(n.path[1:] if alone else n.path, n) for n in model.nodes]
+    for path, _ in places:
+        place = "/".join(path)
+        line = f"{top}/{place}" if place else top
+        add("GameObject", line, place)
+        for c in COMPONENTS:
+            add(c, f"{line}/{c}", place)
+    for node in model.nodes:
+        if node.mesh is not None:
+            add("Mesh", node.name, node.name)
+    for name in dict.fromkeys(m for n in model.nodes for m in n.materials):
+        add("Material", name, name)
+    for name in model.clips:
+        add("AnimationClip", name, name)
+    told = listed(meta)
+    if told:   # (it names a node by its own name, not where it is; and its numbers are the ones a prefab uses, so they come first)
+        where: dict[str, str] = {}
+        for path, node in places:
+            if node is not None:
+                where.setdefault(node.name, "/".join(path))
+        nodes = {"GameObject", *COMPONENTS}
+        told = {n: (kind, where.get(name, name) if kind in nodes else name) for n, (kind, name) in told.items()}
+        out = {**told, **{n: held for n, held in out.items() if n not in told}}
+    return out
+
+
+def listed(meta: str) -> dict[int, tuple[str, str]]:
+    """The numbers an older Unity gave a model's parts, that its .meta lists: by what each is and a number of its own (100000: a
+    GameObject), or in a table. {a number: (what it is, its own name, "" for the model itself)}."""
+    out = {}
+    for sort, number, name in [*((int(n) // 100000, n, name) for n, name in _RECYCLED.findall(meta)), *((int(s), n, name) for s, n, name in _TABLE.findall(meta))]:
+        kind = _OLD.get(sort)
+        if kind:
+            name = unquoted(name)
+            out[whole(number)] = (kind, "" if name == "//RootNode" else name)
+    return out
+
+
+# ----------------------------------------------------------------------------- where each node is
+
+def _turn(degrees, order: int = 0) -> list[list[float]]:
+    """An FBX rotation (degrees about X, Y and Z; order 0 is X first) as a 3 by 3 matrix."""
+    x, y, z = (math.radians(d) for d in degrees)
+    rx = [[1, 0, 0], [0, math.cos(x), -math.sin(x)], [0, math.sin(x), math.cos(x)]]
+    ry = [[math.cos(y), 0, math.sin(y)], [0, 1, 0], [-math.sin(y), 0, math.cos(y)]]
+    rz = [[math.cos(z), -math.sin(z), 0], [math.sin(z), math.cos(z), 0], [0, 0, 1]]
+    first, then, last = {0: (rx, ry, rz), 1: (rx, rz, ry), 2: (ry, rz, rx), 3: (ry, rx, rz), 4: (rz, rx, ry), 5: (rz, ry, rx)}.get(order, (rx, ry, rz))
+    return _times(last, _times(then, first))
+
+
+def _times(a, b):
+    """One 3 by 3 turn after another."""
+    return [[sum(a[i][k] * b[k][j] for k in range(3)) for j in range(3)] for i in range(3)]
+
+
+def _numbers(node: Node, name: str, otherwise) -> list[float]:
+    """Three numbers of a node's settings, or otherwise when it doesn't have them."""
+    values = node.props.get(name)
+    if not values or len(values) < 3 or not all(isinstance(v, (int, float)) and abs(v) < 1e12 for v in values[:3]):
+        return list(otherwise)
+    return [float(v) for v in values[:3]]
+
+
+def place(node: Node, scale: float = 1.0) -> tuple[list[float], list[float], list[float]]:
+    """Where a node is in the one it's in, as Unity has it: position (in metres, by scale), rotation (x, y, z, w) and scale.
+    Unity's X goes the other way from an .fbx's."""
+    x, y, z = _numbers(node, "Lcl Translation", (0, 0, 0))
+    order = (node.props.get("RotationOrder") or [0])[0]
+    m = _turn(_numbers(node, "Lcl Rotation", (0, 0, 0)), order if isinstance(order, int) else 0)
+    before, after = _numbers(node, "PreRotation", (0, 0, 0)), _numbers(node, "PostRotation", (0, 0, 0))
+    if any(before):
+        m = _times(_turn(before), m)
+    if any(after):
+        t = _turn(after)
+        m = _times(m, [[t[j][i] for j in range(3)] for i in range(3)])
+    m = [[v * (-1 if (i == 0) != (j == 0) else 1) for j, v in enumerate(row)] for i, row in enumerate(m)]
+    return [-x * scale, y * scale, z * scale], quaternion(m), _numbers(node, "Lcl Scaling", (1, 1, 1))
+
+
+def quaternion(m) -> list[float]:
+    """A 3 by 3 rotation as x, y, z, w."""
+    trace = m[0][0] + m[1][1] + m[2][2]
+    if trace > 0:
+        s = math.sqrt(trace + 1) * 2
+        return [(m[2][1] - m[1][2]) / s, (m[0][2] - m[2][0]) / s, (m[1][0] - m[0][1]) / s, s / 4]
+    i = max(range(3), key=lambda k: m[k][k])
+    j, k = (i + 1) % 3, (i + 2) % 3
+    s = math.sqrt(max(1 + m[i][i] - m[j][j] - m[k][k], 1e-12)) * 2
+    q = [0.0, 0.0, 0.0, (m[k][j] - m[j][k]) / s]
+    q[i], q[j], q[k] = s / 4, (m[j][i] + m[i][j]) / s, (m[k][i] + m[i][k]) / s
+    return q
+
+
+def metres(model: Model, meta: str = "") -> float:
+    """What a length in the model is in metres, as Unity brings it in."""
+    unit = (model.settings.get("UnitScaleFactor") or [1.0])[0]
+    said = re.search(r"^\s+globalScale: ([0-9.eE+-]+)", meta, re.M)
+    own = not re.search(r"^\s+useFileScale: 0", meta, re.M)
+    try:
+        by = float(said[1]) if said else 1.0
+    except ValueError:
+        by = 1.0
+    return by * (float(unit) / 100 if own and isinstance(unit, (int, float)) and 0 < unit < 1e6 else 0.01)

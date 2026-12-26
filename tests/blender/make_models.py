@@ -1,11 +1,15 @@
 """Run in Blender (tests/test_blender.py): makes the models the test's library is filled with, in the folder after --.
 
 An avatar as an .fbx with two materials and no pictures of its own (as an FBX in a Unity package comes), the same with a
-picture it names, and an .obj, .gltf, .glb, .stl, .ply, .usdc, .abc and .blend of a small hat."""
+picture it names, an avatar and a jacket for it, each on a skeleton (for sample_prefabs.py), and an .obj, .gltf, .glb,
+.stl, .ply, .usdc, .abc and .blend of a small hat."""
 import sys
 from pathlib import Path
 
 import bpy
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
+from tests.blender.sample_prefabs import SKELETON, WORN  # noqa: E402
 
 out = Path(sys.argv[sys.argv.index("--") + 1])
 bpy.ops.preferences.addon_enable(module="io_scene_fbx")
@@ -56,6 +60,73 @@ def material(name, image=None):
     return m
 
 
+def skeleton(bones):
+    """An armature with these bones (sample_prefabs.SKELETON's: a name, what it's in, and where in that, as Unity has it: Y is up),
+    and where each is in it."""
+    data = bpy.data.armatures.new("Armature")
+    ob = bpy.data.objects.new("Armature", data)
+    bpy.context.scene.collection.objects.link(ob)
+    bpy.context.view_layer.objects.active = ob
+    bpy.ops.object.mode_set(mode="EDIT")
+    at = {}
+    for name, above, (x, y, z) in bones:
+        way = at.get(above, (0, 0, 0))
+        at[name] = (way[0] + x, way[1] - z, way[2] + y)
+        if above:   # (the first is the armature itself)
+            bone = data.edit_bones.new(name)
+            bone.head = at[name]
+            bone.tail = (at[name][0], at[name][1], at[name][2] + 0.08)
+            bone.parent = data.edit_bones.get(above)
+    bpy.ops.object.mode_set(mode="OBJECT")
+    return ob, at
+
+
+def on_bones(name, armature, at, bones, size, m, keys, badge=None):
+    """A mesh with a small box at each of these bones, moved by that bone alone, and shape keys that lift the points of one. badge: a
+    bone whose box has its UVs in the next tile."""
+    points, faces, owners = [], [], []
+    box = [(x, y, z) for x in (-1, 1) for y in (-1, 1) for z in (-1, 1)]
+    for bone in bones:
+        first = len(points)
+        points += [tuple(c + d * size for c, d in zip(at[bone], corner)) for corner in box]
+        owners += [bone] * 8
+        faces += [tuple(first + k for k in f) for f in ((0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3))]
+    mesh = bpy.data.meshes.new(name)
+    mesh.from_pydata(points, [], faces)
+    ob = bpy.data.objects.new(name, mesh)
+    bpy.context.scene.collection.objects.link(ob)
+    mesh.materials.append(m)
+    layer = mesh.uv_layers.new(name="UVMap")
+    for loop in mesh.loops:
+        corner = box[loop.vertex_index % 8]
+        layer.data[loop.index].uv = (0.5 + corner[0] * 0.2 + (owners[loop.vertex_index] == badge), 0.5 + corner[2] * 0.2)
+    for bone in bones:
+        ob.vertex_groups.new(name=bone).add([n for n, b in enumerate(owners) if b == bone], 1.0, "REPLACE")
+    ob.shape_key_add(name="Basis")
+    for key, bone in keys:
+        held = ob.shape_key_add(name=key, from_mix=False)
+        for n, b in enumerate(owners):
+            if b == bone:
+                held.data[n].co.z += 0.03
+    ob.modifiers.new("Armature", "ARMATURE").object = armature
+    return ob
+
+
+empty()
+rig, places = skeleton(SKELETON)
+on_bones("Body", rig, places, [b[0] for b in SKELETON[1:]], 0.05, material("Skin"), [("Hide chest", "Chest"), ("Smile", "Head")])
+bpy.ops.export_scene.fbx(filepath=str(out / "kitsu.fbx"), add_leaf_bones=False)
+empty()
+worn = [b for b in SKELETON if b[0] in WORN] + [("Ribbon", "Chest", (0, 0, 0.1)), ("Ribbon end", "Ribbon", (0, -0.2, 0))]
+rig, places = skeleton(worn)
+on_bones("Jacket", rig, places, [b[0] for b in worn[1:]], 0.06, material("Cloth"), [("Smile", "Chest")], badge="Spine")
+bpy.ops.export_scene.fbx(filepath=str(out / "jacket.fbx"), add_leaf_bones=False)
+empty()
+rig, places = skeleton([("Only", None, (0, 0, 0)), ("Root", "Only", (0, 0.3, 0)), ("Tail", "Root", (0, 0.3, 0.2))])
+rig.name = "Only"
+fur = on_bones("Fur", rig, places, ["Root", "Tail"], 0.1, material("Fur"), [])
+fur.parent = rig   # (so the model has one top node)
+bpy.ops.export_scene.fbx(filepath=str(out / "single.fbx"), add_leaf_bones=False)
 empty()
 cube("Rusk", [material("Body"), material("\u9aea Hair"), material("Body.001")])   # (a Body.001 of its own)
 bpy.ops.export_scene.fbx(filepath=str(out / "avatar.fbx"))

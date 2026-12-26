@@ -113,11 +113,13 @@ def _local(self, path: str, body: dict):
                 source = local.check_source(app.root_dir(srv.cfg), where, copy)
                 plan = {"packages": [{"rel": "", **local.package(source), "added": False}], "loose": 0}
             else:
-                plan = local.split(app.root_dir(srv.cfg), where, body.get("depth"), copy)
+                plan = local.split(app.root_dir(srv.cfg), where, body.get("depth"), copy, name=200)
         except ValueError as e:
             return self._json({"error": str(e)}, 400)
         keep = ("rel", "name", "creator", "added", "ready", "note")
-        return self._json({"packages": [{k: p[k] for k in keep if k in p} for p in plan["packages"]], "loose": plan["loose"]})
+        # (the first of them, with how many there are: a folder can have thousands)
+        return self._json({"packages": [{k: p[k] for k in keep if k in p} for p in plan["packages"]],
+                           "count": plan.get("count", len(plan["packages"])), "loose": plan["loose"]})
     if path == "/api/local/add":
         copy = body.get("copy") is not False
         depth = body.get("depth") if body.get("depth") in local.DEPTHS and not isinstance(body.get("depth"), bool) else 0
@@ -126,7 +128,7 @@ def _local(self, path: str, body: dict):
                 "depth": depth}
         try:   # said straight away, not in Tasks
             if depth:
-                local.split(app.root_dir(srv.cfg), what["path"], depth, copy)
+                local.check_split(app.root_dir(srv.cfg), what["path"], depth, copy)
             else:
                 local.check_source(app.root_dir(srv.cfg), what["path"], copy)
         except ValueError as e:
@@ -249,7 +251,7 @@ def post_api_local_link(self, path, body, query):
     root = app.root_dir(srv.cfg)
     try:
         if depth:
-            local.split(root, what["path"], depth, False)
+            local.check_split(root, what["path"], depth, False)
         else:
             local.check_source(root, what["path"], False)
     except ValueError as e:
@@ -355,7 +357,7 @@ def post_api_local_group(self, path, body, query):
         root = app.root_dir(srv.cfg)
         if path == "/api/local/group":
             folders = body.get("folders")
-            if not isinstance(folders, list) or not folders or len(folders) > 5000:
+            if not isinstance(folders, list) or not folders:   # (as many as fit in what a request may be: max_body)
                 return self._json({"error": "Choose what to put in the folder."}, 400)
             changed = local.set_group(root, folders, str(body.get("group") or ""))
         else:
@@ -435,7 +437,7 @@ ROUTES = [
     Route('POST', '/api/local/sync', post_api_local_sync, changes=True, auth='key', image_key=False, max_body=1048576, request=(('explorer', 'boolean'), ('folder', 'string'), ('look', 'boolean')), response='object'),
     Route('POST', '/api/local/unitypackage', post_api_local_add, changes=False, auth='key', image_key=False, max_body=1048576, request=(('folder', 'string'),), response='object'),
     Route('POST', '/api/local/edit', post_api_local_add, changes=True, auth='key', image_key=False, max_body=65536, request=(('creator', 'any'), ('folder', 'string'), ('link', 'any'), ('name', 'any'), ('note', 'any')), response='object'),
-    Route('POST', '/api/local/group', post_api_local_group, changes=True, auth='key', image_key=False, max_body=1048576, request=(('folders', 'array'), ('from', 'string'), ('group', 'string'), ('to', 'string')), response='object'),
+    Route('POST', '/api/local/group', post_api_local_group, changes=True, auth='key', image_key=False, max_body=33554432, request=(('folders', 'array'), ('from', 'string'), ('group', 'string'), ('to', 'string')), response='object'),
     Route('POST', '/api/local/group-rename', post_api_local_group, changes=True, auth='key', image_key=False, max_body=1048576, request=(('folders', 'array'), ('from', 'string'), ('group', 'string'), ('to', 'string')), response='object'),
     Route('POST', '/api/local/drop', post_api_local_drop, changes=True, auth='key', image_key=False, max_body=6291456, request=(('action', 'string'), ('at', 'integer'), ('data', 'string'), ('files', 'array'), ('name', 'string'), ('size', 'integer'), ('token', 'string'), ('tokens', 'array')), response='object'),
     Route('POST', '/api/local/from-page', post_api_local_add, changes=True, auth='key', image_key=False, max_body=65536, request=(('folder', 'string'),), response='object'),

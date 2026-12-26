@@ -1230,7 +1230,10 @@ class Jobs:
             return self._add_dropped(what["dropped"])
         try:
             rec = local.add(self.cfg, root_dir(self.cfg), what.get("path", ""), what.get("name", ""), what.get("creator", ""),
-                            what.get("note", ""), bool(what.get("copy", True)), progress=self._quietly)
+                            what.get("note", ""), bool(what.get("copy", True)), progress=self._quietly, stop=self.stop)
+        except local.Stopped as e:
+            self._set(message=str(e))
+            return
         except ValueError as e:
             self._set(message=str(e), error=str(e))
             return
@@ -1373,14 +1376,21 @@ class Jobs:
         from . import local
         root = root_dir(self.cfg)
         try:
-            plan = local.split(root, what.get("path", ""), what.get("depth"), bool(what.get("copy", True)))
+            plan = local.split(root, what.get("path", ""), what.get("depth"), bool(what.get("copy", True)),
+                               say=self._quietly, stop=self.stop)
         except ValueError as e:
             self._set(message=str(e), error=str(e))
             return
-        added, left = 0, []
+        added, left, out = 0, [], {"added": 0, "left": []}
         already = [pkg for pkg in plan["packages"] if pkg.get("added")]
         plan["packages"] = [pkg for pkg in plan["packages"] if not pkg.get("added")]   # added before: not twice
         try:
+            if not what.get("copy", True):   # (where they are: any number of them)
+                every, plan["packages"] = plan["packages"], []
+                local.list_each(
+                    self.cfg, root, every,
+                    lambda pkg: {"creator": what.get("creator") or "", "note": what.get("note", ""), "guessed_creator": pkg["creator"]}, out,
+                    lambda n, pkg: self._set(message=f"Adding {n} of {len(every)} to Local: {pkg['name']}"), self.stop, what.get("path", ""))
             for n, pkg in enumerate(plan["packages"], 1):
                 if self.stop.is_set():
                     break
@@ -1389,12 +1399,15 @@ class Jobs:
                     # (its folder's name is the one it gets, as it would be anyway, unless its asset-manifest.json
                     # names it; the creator you typed, else its manifest's, else its folder's)
                     local.add(self.cfg, root, pkg["path"], "", what.get("creator") or "", what.get("note", ""),
-                              bool(what.get("copy", True)), progress=self._quietly, catalog=False,
-                              guessed_creator=pkg["creator"])
+                              progress=self._quietly, catalog=False,
+                              guessed_creator=pkg["creator"], stop=self.stop)
                     added += 1
+                except local.Stopped:
+                    break
                 except ValueError as e:
                     left.append(f"{pkg['rel']}: {e}")
         finally:
+            added, left = added + out["added"], left + out["left"]
             if added:
                 build_catalog(self.cfg, root)
         said = f"Added {plural(added, 'package')} to Local" + (" (stopped part way)" if self.stop.is_set() else "") + "."
@@ -1501,7 +1514,8 @@ class Jobs:
         if self.lane == PROJECTS:
             return self._stop_project()
         if self.state["running"] and (self.state["task"] in ("download", "check-updates", "verify", "move", "routine",
-                                                             "konoasset", "bblm")   # (between products: nothing changed)
+                                                             "konoasset", "bblm",   # (between products: nothing changed)
+                                                             "add-local")   # (between them too: what's added stays)
                                       or self.state.get("sync") or self.state.get("routine")):
             self._set(message="Stopping")   # before the job can see Stop, so its "Stopped" is never overwritten
             self.stop.set()
@@ -1891,7 +1905,7 @@ class Jobs:
                     except NotLoggedIn as e:
                         self.lib.set_error(store, (
                             f"{str(e).rstrip('.')}. Choose Sign in to add an API key from itch.io." if store == "itch"
-                            else "Not signed in. Choose Sign in, then close the browser window when you're done."))
+                            else "Not signed in. Choose Sign in, then close the browser window when you're done."), signed_out=store != "itch")
                     except Blocked as e:
                         if not self._forced:   # (Force stop closing the browser isn't the store's check)
                             self.lib.set_error(store, blocked_message(store, label, e))
@@ -2187,6 +2201,7 @@ class Jobs:
         except SigninsUnprotected as e:
             self.lib.set_error(store, str(e))
             raise
+        self.lib.signing_in(store)
         if store == "payhip" and not payhip_shops(self.cfg):
             # nothing to read until you've added the shops you bought from: reading Payhip straight after would only
             # fail with "add your shops", which read as the sign-in failing (a tester's report)
