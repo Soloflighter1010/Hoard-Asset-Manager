@@ -1,0 +1,809 @@
+This is the whole of [Hoard for Blender](Hoard-for-Blender), a part at a time: every button, every setting, what each import
+does to your file, and what the messages mean. For a quick look at what it does, the [Hoard for Blender](Hoard-for-Blender) page
+is shorter.
+
+What's new in 0.8.0 is marked **New in 0.8.0**.
+
+## On this page
+
+- [What's new in 0.8.0](#whats-new-in-080)
+- [What you need](#what-you-need)
+- [Installing and updating](#installing-and-updating)
+- [Finding your library](#finding-your-library)
+- [The Hoard tab](#the-hoard-tab)
+- [The chosen product](#the-chosen-product)
+- [Looking inside a download](#looking-inside-a-download)
+- [Importing a model](#importing-a-model)
+- [Several models at once](#several-models-at-once)
+- [Blend files](#blend-files)
+- [Images](#images)
+- [Unity materials](#unity-materials)
+- [Dragging a material onto a part](#dragging-a-material-onto-a-part)
+- [Prefabs](#prefabs)
+- [Outfits on your avatar](#outfits-on-your-avatar)
+- [Toggles](#toggles)
+- [Constraints](#constraints)
+- [Shape keys](#shape-keys)
+- [Scenes](#scenes)
+- [Import settings](#import-settings)
+- [Your Unity projects](#your-unity-projects)
+- [Send to Unity](#send-to-unity)
+- [In This File and your credits](#in-this-file-and-your-credits)
+- [The Asset Browser](#the-asset-browser)
+- [Pictures of your own files](#pictures-of-your-own-files)
+- [The add-on's preferences](#the-add-ons-preferences)
+- [What it reads, writes and runs](#what-it-reads-writes-and-runs)
+- [Where it keeps things](#where-it-keeps-things)
+- [What the import message means](#what-the-import-message-means)
+- [Troubleshooting](#troubleshooting)
+- [FAQ](#faq)
+
+## What's new in 0.8.0
+
+- **Scenes.** Import a whole Unity scene, with every model and prefab in it where the scene has it. See [Scenes](#scenes).
+- **Install it so updates come.** Add Hoard's repository to Blender, and install from there. A copy installed by dragging the `.zip` in
+  never updates. See [Installing and updating](#installing-and-updating).
+- **Packages, `.zip`s and Assets stand out** in the folders, each with its own icon. See [Folders](#folders).
+- **Drag a material by its picture,** as well as by its name. See [Dragging a material onto a part](#dragging-a-material-onto-a-part).
+- **Big prefabs no longer stop with "Singular matrix".** See [Prefabs](#prefabs).
+- **Shape keys a prefab sets come in as it sets them,** where some came in at 0. See [Shape keys](#shape-keys).
+- **Your Unity projects are listed with any Hoard,** not only Hoard 6.0 beta 10 and newer, and a project the Creator Companion or ALCOM
+  wrote with `/` or a slash at the end is no longer left out. See [Your Unity projects](#your-unity-projects).
+- **Settings before each import:** how big it comes in, where, and what comes with it, kept from one import to the next. See
+  [Import settings](#import-settings).
+
+## What you need
+
+- **Blender 4.0 or newer.** One download works in all of them: as an add-on in Blender 4.0 and 4.1, and as an extension from 4.2.
+- **The Hoard app,** 2.3.1 or newer, with some downloads. Hoard doesn't need to be running while you use Blender. **Open in Hoard**
+  needs Hoard 6.0 or newer.
+- **For `.vrm` avatars,** the [VRM add-on](https://extensions.blender.org/add-ons/vrm/) is worth having. With it, Blender brings in a
+  `.vrm`'s expressions, springs and materials too. Without it, Blender's own glTF importer brings in the model, its bones and its
+  textures.
+- **No graphics card is needed.** The pictures it draws are drawn on the processor.
+- **Blender's own FBX add-on** has to be switched on to bring in prefabs and scenes, and to send a model to Unity. It's on unless
+  you've switched it off.
+
+## Installing and updating
+
+### Blender 4.2 or newer
+
+Install it from Hoard's repository, so that Blender offers you each new version:
+
+1. In **Edit › Preferences › Get Extensions**, open **Repositories**, choose **+ › Add Remote Repository...** and paste
+   `https://hoard.furryup.link/blender/index.json`. Or drag the **Get Hoard for Blender** button itself from
+   [Hoard's website](https://hoard.furryup.link/#blender) into Blender's window: choose **Add Repository...**, then drag it in again and
+   choose **OK**.
+2. Install **Hoard** from the list there. The first time, Blender asks to go online: choose **Allow Online Access**.
+
+From then on, Blender offers each new version with your other extensions' updates. To look for one now, choose **Check for Updates**
+in **Get Extensions**.
+
+### Blender 4.0 or 4.1
+
+Blender 4.0 and 4.1 have no extension repositories. Download `hoard-for-blender-<version>.zip` with **Get Hoard for Blender** on
+[Hoard's website](https://hoard.furryup.link/#blender), and don't unpack it. Choose **Edit › Preferences › Add-ons › Install...**,
+choose the `.zip`, then tick **Hoard**. Install each new version the same way.
+
+### Why a `.zip` dragged in doesn't update
+
+When you drag the `.zip` into Blender 4.2 or newer, Blender keeps that copy in its own **Local** repository. **Local** has nowhere to
+get updates from, so Blender never offers one, even once Hoard's repository is added. **New in 0.8.0:** the website, this wiki and
+every release's notes give the repository first.
+
+To move a copy you installed from the `.zip`:
+
+1. Add Hoard's repository, as above.
+2. Remove **Hoard** where it says **Local** (in **Get Extensions**, or **Add-ons**).
+3. Install **Hoard** from Hoard's repository.
+4. If you had chosen your library's folder in its preferences, choose it again.
+
+### Switching it off
+
+Untick **Hoard** in **Add-ons**, or remove it in **Get Extensions**. Whatever it was reading stops, and its tab goes. What you
+imported stays in your files.
+
+## Finding your library
+
+Hoard for Blender reads your library where Hoard keeps it: the downloads folder chosen in Hoard's **Settings**, or Hoard's own
+default when you haven't chosen one. You don't need to tell it anything.
+
+If your library is somewhere else (on another drive, say, from another computer), open the add-on's preferences and choose
+**Hoard's downloads folder**: the folder with `catalog.json` in it. Leave it empty to go back to the folder chosen in Hoard. When the
+panel can't find a library, it shows **Choose Folder...** for the same thing.
+
+**Reload**, the round arrow beside the search, reads your library again. Choose it after Hoard has downloaded something, or after a
+**Sync**.
+
+### Hoard's seal
+
+Hoard seals its catalog, so that Blender can tell it was Hoard that wrote it. If something other than Hoard has changed it, the
+panel says so, nothing is imported from it, and store links are hidden. Choose **Sync** in Hoard, which writes it again, then
+**Reload** in Blender.
+
+A product is also left out when its entry breaks one of Hoard's promises: text that isn't plain, a path that leads outside your
+library, or a link to some other site than its store.
+
+## The Hoard tab
+
+In the 3D View, press **N** to open the sidebar, and choose the **Hoard** tab. At the top:
+
+- **Downloads** and **Unity projects** choose what's listed: what Hoard has downloaded (with your own files in **Local**), or the
+  [Unity projects](#your-unity-projects) Hoard has.
+- **Search** finds a product by any word in its name, creator, store or tags. Every word you type has to match. In **Unity
+  projects**, it searches their names.
+- **Reload** reads your library again.
+- **All stores** shows one store's products.
+- **All sets** shows the products in one of the [sets](Sets) you've made in Hoard. It's there once you have one.
+- **Pictures** and **List** show your products as big pictures, a page at a time, or as a list with each one's creator. Blender
+  remembers which you like, in every file.
+- The magnifying glasses with **-** and **+** put more pictures side by side, or fewer. Once one picture is as wide as the sidebar,
+  drag the sidebar's edge to make both bigger. Hover over one to see the product's whole name and its creator.
+- The arrows below the pictures turn to the next page or the one before, and say which you're seeing.
+- **Only what Blender may open** (on at first) hides products with no model, `.blend` file or archive in their downloads. The number
+  beside it is how many are listed.
+
+Below them are four panels:
+
+- **Chosen Product:** the product you chose, and what's in it. See [The chosen product](#the-chosen-product).
+- **Toggles:** the toggles of the avatar you've selected, once you've imported one that has some. See [Toggles](#toggles).
+- **Send to Unity:** sending a model to a Unity project. It's there when Hoard has a project to send to. See [Send to Unity](#send-to-unity).
+- **In This File:** what your `.blend` file uses, with the credits list. See [In This File and your credits](#in-this-file-and-your-credits).
+
+The tab is in English, Japanese and Korean, whichever Blender is set to.
+
+## The chosen product
+
+Choose a product, by its picture's name or its line in the list, and **Chosen Product** shows:
+
+- **Its name,** and its creator and store. For one of your Unity projects, where the project is.
+- **Its note, and yours,** each in a box: what its store says about it, and the note you wrote for it in Hoard.
+- **Make Its Picture,** for something in **Local**. See [Pictures of your own files](#pictures-of-your-own-files).
+- **Store Page** opens its page on its store in your browser.
+- **Folder** opens its folder in your library.
+- **Open in Hoard** shows it in the Hoard app (6.0 or newer), at its details: its updates, tags and note.
+- **What's in it,** once its downloads have been read. A big package takes a moment the first time: **Looking inside...** says how
+  far it's got.
+
+## Looking inside a download
+
+Hoard for Blender reads what's in each download without unpacking it: a `.zip`, a `.unitypackage`, or a `.unitypackage` inside a
+`.zip`. What's in each archive is remembered, so the next look is instant, and read again when the archive changes.
+
+The buttons above the files are the kinds it found, each with how many:
+
+| Button | What it lists |
+|---|---|
+| **Prefabs** | Unity prefabs (`.prefab`): an avatar or an outfit as it's set up in Unity, with its materials. See [Prefabs](#prefabs) |
+| **Scenes** | Unity scenes (`.unity`). **New in 0.8.0.** See [Scenes](#scenes) |
+| **Models** | `.fbx`, `.obj`, `.glb`, `.gltf`, `.vrm`, `.stl`, `.ply`, `.usd` (`.usda`, `.usdc`, `.usdz`), `.abc` and `.dae` |
+| **Blend files** | Blender's own `.blend` files |
+| **Materials** | Unity materials (`.mat`), made into Blender's |
+| **Images** | `.png`, `.jpg`, `.tga`, `.tif`, `.bmp`, `.psd`, `.exr`, `.hdr` and `.webp` |
+
+Prefabs, scenes and materials are listed from Unity packages and your Unity projects, where Unity keeps what they need to be read.
+
+### Search
+
+When a product has more than 12 files, a search box is above them. Type words from a file's name, or from the name of a folder
+it's in. It looks in every folder, and the numbers on the buttons above show how many of each kind match.
+
+### Folders
+
+When there are more than 12 files, you see them in the folders they're in, a folder at a time, with how many files are in each.
+Click a folder to open it, and the line above them to go back out. A folder that holds nothing but one other is opened straight
+through. The folder button beside the search turns this off, for one long list.
+
+**New in 0.8.0:** where the files came from has its own icon. A Unity package has a box, a `.zip` a zip, and the **Assets** and
+**Packages** that a project or a package keeps its files in a drive, with each package in a project's **Packages** a box too. The
+folder they're all in is in a frame at the top, and hovering over one says what it is.
+
+### Pictures of the files
+
+Each file has a picture: the one Unity keeps of it in its package. An image Unity kept none of, or one in a `.zip`, has a picture
+made from it as you scroll to it. The small copies are kept in the add-on's own folder, so the next look is quicker. In a Unity
+project, prefabs, models and materials are drawn for you (see [Your Unity projects](#your-unity-projects)). A file with no picture
+has its kind's icon.
+
+**Pictures** and **List** above the files work as they do for your products: big pictures, a page at a time, or a line for each, with
+the chosen one's picture below its **Import**. The magnifying glasses make the pictures bigger and smaller, up to the sidebar's
+whole width. Unity's own pictures are 128 pixels across, so an image drawn bigger than that is read from the download itself to be
+sharp. Models, materials and prefabs have only Unity's.
+
+In the pictures, click a file's name to choose it. Once a picture is big enough, the button beside its name imports it straight
+away. Hover over a name to see the whole of it, and where the file is.
+
+### What couldn't be read
+
+An archive that couldn't be read is named below the files, with why: damaged, locked with a password, packed in a way Blender
+can't read, or an archive inside an archive. See [Troubleshooting](#troubleshooting).
+
+## Importing a model
+
+Choose a model and **Import**. Hoard for Blender:
+
+1. Takes just that file out of its archive, into Blender's own temporary folder. A file that isn't in an archive is read where it is.
+2. Imports it with Blender's own importer for its kind: for `.fbx`, Blender 4.5's faster one where it's there, else the classic one.
+3. Puts it in a collection named after its product, made once in your scene and used for everything else you import from that product.
+4. Deletes what it took out.
+
+Its [import settings](#import-settings), which **Import** shows first, are:
+
+- **With its textures** (on at first) gives the model the textures in its download. For a model from a Unity package, that's the
+  images its Unity materials use: their picture, colour and normal map, where Blender alone would bring it in grey. For any model,
+  it's the pictures it names, found by name nearest to it in the download. A `.gltf` or `.obj` in a `.zip` gets the files it names
+  beside it (its `.bin`, its pictures, its `.mtl`). Shader effects such as lilToon's or Poiyomi's outlines and glitter are Unity's: they
+  don't come with it.
+- **Keep shape keys in range** (for an `.fbx`, on at first). See [Shape keys](#shape-keys).
+- **Scale** and **At the 3D cursor:** how big it comes in, and where. See [Import settings](#import-settings).
+
+Some kinds need more:
+
+- **`.vrm`:** with the VRM add-on, its expressions, springs and materials come too. Without it, the panel says what you'd get with it.
+- **`.abc` and `.usd` with animation:** Blender reads the animation from the file as it plays. That file is kept until Blender
+  closes, and then the animation is gone. To keep it, unpack the download yourself and import it from there.
+- **`.dae`:** only in Blenders that still have Collada.
+- **A kind your Blender can't open:** the panel says **This Blender can't open .x files.** Its importer is switched off, or gone.
+  Turn it on in **Edit › Preferences › Add-ons**.
+
+The images are packed into your `.blend` file, so it has them wherever you take it. A picture two models use is in your file once.
+
+A big package takes a while to read. The status bar says how far it's got, and **Esc** stops it. One import runs at a time: while one
+is under way, another waits for it. An import is undone like anything else in Blender, in one step.
+
+## Several models at once
+
+When a product has more than one model, each has a tick box.
+
+- Tick the ones you want, or choose **Tick All** for every model shown that your Blender can open. **Untick All** clears them.
+- Drag down the boxes to tick many.
+- What you tick stays ticked as you open other folders, or search.
+- Below them, it says how many are ticked and how big they are, and **Import 3 Models** brings them all in, with one look at the
+  [import settings](#import-settings) for all of them.
+
+Each goes in a collection of its own inside the product's, named after the model, so you can hide one without the others. The
+archive is read once for all of them. The status bar says which it's on, and **Esc** stops between two of them: those already in stay.
+One that's damaged doesn't stop the rest; the message says which didn't come in. It's all one step to undo.
+
+## Blend files
+
+Choose a `.blend` file and **Choose what to import...**. A window lists its collections that have something in them, and the objects
+that are in no collection, all ticked. Untick what you don't want, and **Import**. A file with more than 40 of them shows the first 40,
+and brings in the rest too.
+
+- **Link instead** uses what you chose from your library, without copying it into your file. It can't be edited in your file, and
+  it's lost if Hoard moves or replaces the download. It's there only for a `.blend` file that isn't inside an archive, as a file taken
+  out of one is deleted afterwards.
+- **Scripts aren't run.** When the file has scripts or text in it, the window says how many. Hoard for Blender never turns on
+  **Auto Run Python Scripts**.
+- What you bring in gets its missing textures from the download too, as a model does, unless it's linked.
+
+## Images
+
+Choose an image:
+
+- **Add image** puts it in your file. Nothing uses it yet, so Blender keeps it for you: find it wherever Blender asks for an image,
+  such as an Image Texture node.
+- **As a material** makes a material that shows it, and puts it on the object you've selected, in its chosen material slot. With
+  nothing selected, the material is made and kept in your file for you to use.
+
+## Unity materials
+
+Choose a material and **Import** (its [import settings](#import-settings) are **With matcaps** and **With glow**) to make a Blender material that looks like the Unity one, with its textures. It goes on the object
+you've selected, in its chosen material slot. With nothing selected, it's made and kept in your file.
+
+It reads materials made for Unity's own Standard shader, URP's Lit, lilToon and Poiyomi. The Blender material is a Principled BSDF
+with:
+
+- the main picture and its colour, repeated and moved as the material says;
+- its see-through parts, when they matter;
+- its normal map;
+- how metallic and how rough it is;
+- what glows, and how strongly;
+- its matcaps: Poiyomi's four and lilToon's two, with their masks, colours and how they're blended. Each is in a frame with its name
+  in the Shader Editor.
+
+Outlines, glitter, dissolves and other shader effects stay in Unity. A material that's a variant of another takes what it doesn't set
+itself from that one. When a picture it uses isn't in the download, the message says how many couldn't be found.
+
+## Dragging a material onto a part
+
+You can put a material straight onto the part of something where you want it.
+
+1. Press on the material's name, or **new in 0.8.0**, on its picture.
+2. Move the pointer, out of Hoard's tab and into the 3D View. A card with its picture and name goes along with the pointer.
+3. The faces it would go on light up as you pass over them, and the card says which part that is.
+4. Let go, and it's imported onto that part: into the material slot of the face you let go over. It comes in with the
+   [import settings](#import-settings) as they are, without asking.
+
+**Esc**, or a right click, stops it. A press that doesn't move just chooses the material.
+
+## Prefabs
+
+A Unity package's prefabs are its avatars and outfits as their maker, or you, set them up. Choose **Prefabs** in a product's
+list, choose one, and **Import**. Hoard for Blender puts it together as it is in Unity: every model it uses, each part where Unity has
+it, with its Unity materials and its shape keys as they're set.
+
+### What's in It
+
+**What's in It**, below **Import**, lists a prefab's parts without importing it: what's in what, each part's materials, and which are
+hidden at first. It says whether it's a whole avatar, how many parts it has, and how many files it uses that aren't in the download.
+With more than 12 parts, you can search them, by a part's name or its material's. It shows up to 60 parts.
+
+### Its import settings
+
+**Import** shows these first (see [Import settings](#import-settings) for how):
+
+| Setting | On at first | What it does |
+|---|---|---|
+| **Merge armatures** | Yes | An outfit's bones become the avatar's own, as they do when the avatar is built in Unity. Off, each outfit keeps its own armature, which moves where the avatar does but not as it's posed |
+| **Put it on the avatar** | Yes | An outfit's own prefab goes on the avatar that's in your file already. See [Outfits on your avatar](#outfits-on-your-avatar). Only with **Merge armatures** on |
+| **With its constraints** | Yes | VRChat's constraints, and Unity's own, become Blender's. See [Constraints](#constraints) |
+| **Keep shape keys in range** | Yes | No shape key is set further than Unity shows it. See [Shape keys](#shape-keys) |
+| **Hide what Unity hides** | Yes | What's switched off in Unity is hidden here too. Off, it's shown |
+| **Set up its toggles** | Yes | Its toggles go under [Toggles](#toggles). Off, none are kept |
+| **With Unity's materials** | Yes | Each part gets its Unity materials, made into Blender's. Off, each keeps the ones its model came with, and their main textures |
+| **With matcaps** | Yes | The matcaps of its Unity materials. Only with **With Unity's materials** on |
+| **With glow** | Yes | What glows in its Unity materials. Only with **With Unity's materials** on |
+| **Scale** | 1 | How big it comes in, from Unity's size |
+| **At the 3D cursor** | No | It comes in where the 3D cursor is |
+
+An outfit put on an avatar that's in your file stays the avatar's size, on the avatar, whatever **Scale** and **At the 3D cursor** say.
+
+### It starts as the avatar does in the game
+
+A prefab can hold ten outfits, all switched on in Unity, that the avatar begins without. Hoard for Blender works out how the avatar
+begins, from its own animator, from VRCFury and from Modular Avatar, with every setting at its default.
+
+- **What starts off is in your file, but hidden.** Switch it on under [Toggles](#toggles), or click its eye in the Outliner. To have it
+  all shown, untick **Hide what Unity hides** in the [import settings](#import-settings).
+- **Parts a shader doesn't draw** (Poiyomi's and lilToon's UV tile discard) are left out by a **Mask** modifier called **Hidden in
+  Unity**. Switch it off to see them.
+- **Clothes by themselves are shown,** even when their toggle begins off.
+
+### Bones and materials
+
+- **Bone collections.** The avatar's bones are in one bone collection for each armature it's made of, called what it's called in Unity.
+- **Materials** for Unity's own shaders, lilToon and Poiyomi become Blender's, as for a [Unity material](#unity-materials). A part
+  that Unity gives none of its own keeps its model's material, with the textures found for it.
+- **Unity's own meshes,** cubes, spheres and planes, come in the size Unity has them.
+
+### Not brought in
+
+PhysBones, contacts, lights, sounds and animations stay in Unity. The avatar's animator is read only to work out how it begins.
+
+### When it uses files from elsewhere
+
+A prefab made with files from another download (an avatar set up in your own project, say) comes in without them, and the message
+says how many it couldn't find. If you export a prefab from Unity yourself, keep **Include dependencies** ticked, so that all it uses
+is in the package.
+
+### Big prefabs
+
+A prefab with many parts takes a while. The status bar says which model it's on, and **Esc** stops it. A prefab is all or nothing:
+stopped partway, or when one of its models won't open, nothing of it stays in your file.
+
+**New in 0.8.0:** a big prefab no longer stops with "Singular matrix". That happened when the first bone an outfit's mesh is on was
+scaled to nothing in Unity, as parts that are switched off often are. Now those points are fitted on the other bones they're on, or
+as near as Hoard can, the rest comes in as before, and the message names the parts.
+
+## Outfits on your avatar
+
+An outfit goes on an avatar's own bones, so posing the avatar moves its clothes too.
+
+- **In one prefab:** when an avatar's prefab has its outfits in it, they go on its bones as it's put together. VRCFury's and Modular
+  Avatar's settings say which bone each goes on. For an outfit with neither, the bones' names do, even when its maker put something
+  before or after every one ("Hips_Jacket").
+- **An outfit's own prefab** goes on the avatar that's in your file already: the one you've selected (or whose mesh you've
+  selected), or the only one there is. It doesn't matter if you've moved, scaled or posed the avatar since, or brought it in another
+  way: the outfit is laid over it by where the bones they share are. Untick **Put it on the avatar** to bring it in by itself.
+- **Bones the avatar hasn't got** (a skirt's, a tail's, a jacket's strings) are added to it.
+- **Something with no bones of its own,** a hat or glasses, goes on the bone it's for, such as the head.
+- **Shape keys that follow the body.** Where an outfit's shape keys follow the body's in Unity (VRCFury's Blendshape Link), they do in
+  Blender: each has a driver, so moving the body's moves the outfit's. **New in 0.8.0:** a shape key the outfit's own prefab sets
+  otherwise is kept as it sets it, and doesn't follow.
+- **A whole character isn't put on another.** Something with eyes that move or a mouth that speaks is someone, not something to wear.
+
+When there's no avatar to put it on, or no telling which, it comes in by itself. The message says **Put Jacket on Avatar** when it
+went on one.
+
+## Toggles
+
+Select an avatar you've imported, or any part of it, and open **Toggles**. Its VRCFury toggles are listed, under the menus they're in.
+
+- Each one shows or hides what it does in VRChat, and sets the same shape keys, so the body under a jacket is hidden with the jacket
+  on.
+- What two toggles set is as the last one that's on has it, and as it was before any when none is.
+- Turning one off puts its shape keys back as they were when it came in.
+- They're kept in your `.blend` file, on the avatar, so they work without the download, and after you rename things.
+- An outfit you put on the avatar adds its own.
+- A toggle is undone like anything else.
+- Up to 120 are listed.
+
+Only toggles made with VRCFury are listed, and not its sliders. Use the Outliner and the shape keys for the rest.
+
+## Constraints
+
+With **With its constraints** ticked, VRChat's constraints, and Unity's own older ones, become Blender's on the same bones and
+parts: parent, position, rotation, scale, aim and look at.
+
+- Nothing moves as it comes in. From then on, it goes as it does in Unity.
+- What they follow is in a hidden bone collection called **Constraints**: a bone for each source, standing where the held part is
+  now.
+- One that Blender has no match for isn't set, and the message says how many there were.
+
+Untick **With its constraints** to leave them all out.
+
+## Shape keys
+
+- **They come in as Unity has them.** Blender's importers name shape keys after another part of the file than Unity does, and Blender
+  4.4 and older could lose every shape key after a certain one. Hoard for Blender checks each model's shape keys against its file,
+  and makes them again, with the names Unity shows, where they aren't what Unity has.
+- **As they're set.** A prefab's shape keys are set as the prefab sets them, and as its toggles begin.
+- **Keep shape keys in range** (on at first). A file can say a shape key is only all there at 1000, ten times what Blender takes it
+  for. With this on, none is set further than Unity shows it, and the message says how many were kept there. Off, they're as far as
+  they're set.
+
+**New in 0.8.0:** a shape key you set on a prefab in Unity comes in as you set it, in three cases where it came in at 0:
+
+- **An outfit linked to the body.** It's kept as the outfit's prefab sets it, and its other shape keys still follow the body's.
+- **The avatar's animator.** One that begins a shape key at another value, such as a slider in its menu that starts at 0, no longer
+  changes one the prefab sets. VRCFury's and Modular Avatar's toggles still do.
+- **A part Hoard couldn't find.** The setting goes on the model's skinned mesh, when it has only one.
+
+The message says when it kept a shape key as the prefab sets it, or couldn't put one on. Blender's System Console (**Window ›
+Toggle System Console** on Windows) lists each, with why.
+
+## Scenes
+
+**New in 0.8.0.** A Unity scene (a `.unity` file) is a whole place: a world, a showroom, a photo set. Choose **Scenes** in a product's
+list, or in one of your [Unity projects](#your-unity-projects), choose one, and **Import**.
+
+- **Everything that's a model comes in where the scene has it:** each model and prefab, and Unity's own cubes, spheres and planes,
+  with their Unity materials and shape keys. What's switched off in Unity, or only for the editor, is in your file but hidden.
+- **In collections.** The scene gets a collection inside the product's. Each of its top objects that comes to more than one part gets
+  a collection of its own inside that, called what it's called in Unity. One that's a single part goes straight in the scene's.
+- **An avatar in a scene** is put together as its prefab would be: its outfits on its own bones, its toggles under
+  [Toggles](#toggles), and its constraints, unless you untick **With its constraints**. Nothing in a scene goes on an avatar that's in
+  your file already.
+- **The same model many times** (a hundred rocks, say) shares one mesh in Blender, so a big scene stays light. Edit one, and they
+  all change. Choose **Object › Relations › Make Single User** first to change only one.
+- **Not brought in:** lights, cameras, terrain, particles, reflection and light probes, sounds, sprites, lines and trails, 3D text,
+  UI, videos, wind zones, scripts, lightmaps and the scene's sky and fog. The message says how many of each it left out, and
+  **What's in It** says so before you import.
+- **Meshes Unity made** (with ProBuilder, say, or a script) aren't in any model file, so they can't come in. The message names the
+  parts it couldn't put in.
+- **Big scenes** take a while. The status bar says how far it's got, and **Esc** stops it and leaves nothing of it behind. A scene in
+  a project is only read, where it is.
+
+Its [import settings](#import-settings) are a prefab's, but for **Merge armatures** and **Put it on the avatar**.
+
+## Import settings
+
+**New in 0.8.0.** **Import** shows the settings for that kind of file first, with **Import** to go on and **Cancel** to change nothing.
+They're kept in Blender's preferences, so each import starts with what you chose last, in every file you open.
+
+| Setting | Models | Prefabs | Scenes | Unity materials | On at first |
+|---|---|---|---|---|---|
+| **Merge armatures** | | Yes | | | Yes |
+| **Put it on the avatar** | | Yes | | | Yes |
+| **With its constraints** | | Yes | Yes | | Yes |
+| **Keep shape keys in range** | `.fbx` | Yes | Yes | | Yes |
+| **Hide what Unity hides** | | Yes | Yes | | Yes |
+| **Set up its toggles** | | Yes | Yes | | Yes |
+| **With its textures** | Yes | | | | Yes |
+| **With Unity's materials** | | Yes | Yes | | Yes |
+| **With matcaps** | | Yes | Yes | Yes | Yes |
+| **With glow** | | Yes | Yes | Yes | Yes |
+| **Scale** | Yes | Yes | Yes | | 1 |
+| **At the 3D cursor** | Yes | Yes | Yes | | No |
+
+They're in three groups: **Putting it together**, **Materials** and **Where it goes**.
+
+- **Its materials.** Untick **With Unity's materials**, and each part keeps the materials its model came with, and their main textures,
+  in place of the ones Unity gives it. **With matcaps** and **With glow** leave those out of what's made from a Unity material.
+- **Hide what Unity hides.** Untick it, and what's switched off in Unity is shown too. A lower level of detail, and what a shader cuts
+  away whole, stay hidden.
+- **Set up its toggles.** Untick it, and its toggles aren't kept under [Toggles](#toggles).
+- **Where it goes.** **Scale** makes it bigger or smaller, from Unity's size, and **At the 3D cursor** brings it in where the 3D cursor
+  is, rather than where it is in its file. An outfit put on an avatar that's in your file stays the avatar's size, on the avatar.
+
+### Going straight on
+
+- Untick **Ask before each import**, in the settings or in the add-on's preferences, to import straight away with what you chose last.
+- The gear beside **Import** still shows the settings, without importing.
+- **Shift**-click **Import** does the other, once: with **Ask before each import** on, it goes straight on; with it off, it asks.
+- **Cancel** puts back the settings as they were.
+
+A `.blend` file asks what to bring in instead (with **Link instead**), and an image has its two buttons. Dragging a material onto a part
+brings it in with the settings as they are, without asking. A script, or Blender with no window, is never asked.
+
+## Your Unity projects
+
+Choose **Unity projects** at the top of the tab to import from the projects on Hoard's **Projects** page, with the pictures you chose
+for them, the one you opened from Hoard last first. Choose one to see the prefabs, scenes, models, materials and images in its
+**Assets** folder, and in the packages kept in its **Packages** folder. Importing works as it does from a download.
+
+- **Importing changes nothing in a project.** Its files are read where they are, whether it's open in Unity or not. Files and folders
+  whose names begin with a dot or end with `~`, which Unity passes by, are left out, and so is anything through a link.
+- **Your `.blend` file doesn't say which project something came from,** or where that is. A project's things aren't in your credits
+  list, as there's nobody to credit.
+- **Pictures.** A project keeps no pictures that can be read, so another Blender draws each prefab, model and material in the
+  background as you scroll to it. That takes a few seconds, once: the picture is kept until its file changes. To turn it off, untick
+  **Draw pictures of what's in your Unity projects** in the add-on's preferences.
+- **Where the list comes from.** Hoard 6.0 beta 10 or newer says which projects it has each time you open its **Projects** page. With
+  an older Hoard, they're the projects on its **Projects** page all the same, which it shares with the Creator Companion and ALCOM
+  (**new in 0.8.0**), and any that have [Hoard for Unity](Hoard-for-Unity) in them. A project that isn't there any more is left out.
+  Choose **Reload** once the list has changed.
+
+When none are listed, the tab says to open **Projects** in the Hoard app once.
+
+## Send to Unity
+
+Select a model and open **Send to Unity** to put it in one of the projects on Hoard's **Projects** page, as an `.fbx` in its
+**Assets**.
+
+- **Project:** which one it goes to.
+- **Folder:** where in the project, **Assets/From Blender** unless you name another. It's made if it isn't there. It has to be inside
+  **Assets**, with plain names, through no link.
+- **Name:** what the file is called. Left empty, it's called what your model is: its armature, or the object you chose last.
+- **With its textures** (off at first) puts its pictures in the file too. Leave it off for a model that has its materials in Unity
+  already.
+- **Send 1 Object** writes it.
+
+What happens:
+
+- **It arrives as Unity takes it best:** the right size and way up, with its bones, weights and shape keys, in the shape it was made
+  rather than the pose it's in now. A mesh's armature goes with it, so it keeps its weights. What's hidden can't be selected, so it
+  isn't sent.
+- **Send it again to update it.** Under the same name, whatever uses it in Unity has the new one, as its `.meta` stays as it is.
+  Hoard asks before it replaces a file, and the old one can't be brought back.
+- **That one file is all that's written** in the project. It's written whole before it gets its name, so Unity never sees half of
+  one. It doesn't say where the project is on your computer, or carry anything the add-on noted on your objects.
+
+Unity takes it in when you go back to it.
+
+## In This File and your credits
+
+**In This File** lists the products your `.blend` file uses, with each one's creator:
+
+- The arrow selects everything from that product.
+- The button with books on it keeps it in the [Asset Browser](#the-asset-browser).
+- It says when Hoard has downloaded a newer version since you imported it, or when there's an update waiting for it in Hoard.
+
+It counts what's in use: objects in your scenes, their materials and pictures, and materials and pictures kept on their own.
+Something you've deleted stays until the file is saved and opened again. Up to 30 are listed.
+
+**Copy Credits** copies the list, to paste where you share your work. Choose how it's written first:
+
+| Style | What each line is |
+|---|---|
+| **List** | `- Name by Creator (Store) link` |
+| **Markdown** | `- [Name](https://…) by Creator (Store)`, under a heading |
+| **By creator** | `Creator: Name, Name` |
+
+Each link is the product's public page on its store, never a page of your own as its buyer. Your own files in **Local** have no store
+after them.
+
+## The Asset Browser
+
+The button with books on it, beside each product in **In This File**, keeps a copy of what you imported in Blender's **Asset
+Browser**, in a library called **Hoard**. From there you can drag it into any file.
+
+- It has the product's picture and its creator, and it's sorted by store and creator.
+- It's a copy of how it is in your file now. Keep it again to replace it.
+- Blender adds it as one instance. To get at its parts, use **Object › Apply › Make Instances Real**, or choose not to instance it in
+  the box that appears as you drop it.
+- A part that was hidden stays hidden: the screen icon in the Outliner shows it.
+- Your credits list knows where it's from in every file you drag it into.
+- The copies are in Blender's own folder for your files (`datafiles/hoard_assets`). Delete one there to take it out.
+
+## Pictures of your own files
+
+Something in **Local** often has no picture. When you import it, Hoard for Blender makes one of what you imported: just that, on a
+plain background, with its materials. You see it here, in Hoard and in Hoard for Unity.
+
+- A second Blender draws it in the background, which takes a few seconds and needs no graphics card. Your scene, its settings and
+  its undo steps aren't touched.
+- **Make Its Picture**, with the product chosen, draws a new one from what's in your file: pose it, or hide a part, first. Import
+  something from it first, as the picture is made from your file.
+- It never replaces a picture you chose in Hoard, or one that came with the files. It's kept in the folder Hoard has for the product
+  in **Local**, never in a folder of your own.
+- To turn it off, untick **Make a picture of your own files as you import them** in the add-on's preferences.
+
+## The add-on's preferences
+
+In **Edit › Preferences › Add-ons**, open **Hoard**:
+
+| Setting | On at first | What it does |
+|---|---|---|
+| **Hoard's downloads folder** | Empty | Your library's folder, when it isn't where Hoard says. Empty uses the folder chosen in Hoard's Settings |
+| **Make a picture of your own files as you import them** | Yes | Something from **Local** with no picture gets one of what you imported |
+| **Draw pictures of what's in your Unity projects** | Yes | A project's prefabs, models and materials get a picture as you scroll to them |
+| **Ask before each import** | Yes | **Import** shows the [import settings](#import-settings) first. Off, it imports with the ones you chose last |
+
+How you show your products and their files (**Pictures** or **List**, how big, **In folders**), and the [import settings](#import-settings),
+are kept with them too, for every file you open.
+
+## What it reads, writes and runs
+
+- **It only reads your Hoard library.** Nothing in it is changed, moved or deleted. The one thing it adds is a picture for
+  [your own files](#pictures-of-your-own-files), in Hoard's folder for them.
+- **In a Unity project, it writes only a model you send there.** Everything else is read where it is.
+- **What it takes out of an archive** goes in Blender's own temporary folder, and is deleted once it's imported.
+- **Scripts aren't run.** A `.blend` file can have scripts in it: the add-on says so, and never turns on **Auto Run Python Scripts**.
+  It never brings in or runs the scripts in a Unity package. The one program it starts is Blender itself, to draw a picture, with
+  scripts switched off there too.
+- **It checks every file it takes out.** A name that leads outside the folder is refused, and so is a package that claims an
+  impossible size. It uses the same code as Hoard's own **Look inside**.
+- **It checks Hoard's seal.** See [Hoard's seal](#hoards-seal).
+- **Your library stays yours.** Your `.blend` file holds the name, creator, store and public page of what you imported, for the
+  credits, and not the rest of your library: no order page, no note, no folder on your computer. Which product is chosen is saved
+  as a number, so a file you share never carries your library's list. When you import from a `.blend` file, or an animation from an
+  `.abc` or `.usd` file, Blender itself notes where that file is, as it always does.
+- **It contacts nobody.** The only things it opens are a store page or a folder you ask for, and Hoard, by **Open in Hoard**.
+- **What it asks Blender for:** to read your Hoard library and send models to your Unity projects, and the clipboard, for your credits.
+
+See [Security and privacy](Security-and-Privacy) for Hoard as a whole.
+
+## Where it keeps things
+
+| What | Where |
+|---|---|
+| What's in each archive, and Unity's pictures of it, so the next look is instant | The add-on's own folder (an extension's own user folder, or `datafiles/hoard_for_blender` when it's installed as an add-on). The oldest go first, once there are 400 archives or 512 MB of pictures |
+| Small copies of images, first frames of animated pictures, pictures drawn of a project's files | The add-on's own folder too |
+| Files taken out to import | Blender's temporary folder, deleted once they're in |
+| Copies kept in the Asset Browser | `datafiles/hoard_assets` in Blender's folder for your files |
+| A picture of something in **Local** | The folder Hoard keeps for that product |
+| What you imported, its images, its toggles | Your `.blend` file |
+
+## What the import message means
+
+When an import finishes, Blender says how it went in the status bar, and keeps it in the **Info** editor. When something didn't come
+in as it should, it's a warning. It can say:
+
+| It says | What it means |
+|---|---|
+| **Imported Name.** | It's in, in the product's collection |
+| **Put Jacket on Avatar.** | An outfit went on the avatar that was in your file |
+| **Imported 3 models.** / **Imported 2 of 3 models.** | How many of the ticked models came in. The rest are named after it |
+| **Stopped after 2 of 3 models.** | You pressed **Esc**. Those already in stay |
+| **Stopped. Nothing was imported.** | You pressed **Esc** before anything was in |
+| **Parts that are hidden, as they are in Unity: 4.** | They start off in the game. Switch them on under [Toggles](#toggles) or in the Outliner |
+| **Its toggles are in Hoard's tab, under Toggles.** | It has VRCFury toggles: see [Toggles](#toggles) |
+| **With its constraints: 6.** | How many constraints were set |
+| **Constraints that couldn't be set: 1.** | Blender has no match for them |
+| **Shape keys kept at what Unity shows, that were set to more: 2.** | **Keep shape keys in range** kept them there |
+| **Shape keys set to more than Unity shows: 2.** | They're as far as their file sets them, past what Unity shows |
+| **2 of its textures couldn't be found.** | Pictures its materials use that aren't in the download. See [A model came in grey](#a-model-came-in-grey) |
+| **Files it uses that Hoard couldn't find: 3.** | Models or materials from another download. See [When it uses files from elsewhere](#when-it-uses-files-from-elsewhere) |
+| **Parts that couldn't be put in: Name.** | Their mesh isn't in any of its model files, such as one Unity made itself |
+| **Couldn't be read: Name.** | A prefab or material in it that couldn't be read |
+| **Parts fitted to their bones as near as Hoard could...** | **New in 0.8.0.** A bone they're on is scaled to nothing in Unity. Check how they look |
+| **Shape keys kept as the prefab sets them, though its animator begins them otherwise: Name.** | **New in 0.8.0.** See [Shape keys](#shape-keys) |
+| **Shape keys an outfit keeps as its prefab sets them, rather than following the body's: Name.** | **New in 0.8.0.** See [Outfits on your avatar](#outfits-on-your-avatar) |
+| **Shape keys the prefab sets that its mesh hasn't got: Name.** | **New in 0.8.0.** The model has no shape key of that name |
+| **Shape keys the prefab sets on parts Hoard couldn't find: Name.** | **New in 0.8.0.** The setting is for a part it couldn't find, and the model has more than one skinned mesh |
+| **Imported Showroom: 120 objects.** | **New in 0.8.0.** A scene is in, with how many objects |
+| **Not brought in: 3 lights, 1 camera.** | **New in 0.8.0.** What a scene has that stays in Unity |
+| **Its animation is read from the file as it plays...** | See [Importing a model](#importing-a-model) |
+
+A message names the first few problems, and the rest are left out of it.
+
+## Troubleshooting
+
+### The panel says...
+
+- **"Nothing here yet":** choose your Hoard downloads folder (the one with `catalog.json` in it) with **Choose Folder...**, or download
+  something with Hoard first.
+- **"The catalog.json in that folder isn't Hoard's":** the folder you chose isn't a Hoard library. Choose the one Hoard uses.
+- **"Your library is from a newer Hoard":** update Hoard for Blender.
+- **"Hoard's catalog couldn't be read":** choose **Sync** in Hoard to write it again, then **Reload**.
+- **"Something other than Hoard changed your catalog":** see [Hoard's seal](#hoards-seal).
+- **"Nothing matches":** no product, or file, has every word you searched for. Check the store and set menus, and **Only what Blender
+  may open**.
+- **"There's nothing in it that Blender can open":** its downloads have no model, `.blend` file, image, or Unity prefab, scene or
+  material.
+- **"Open Projects in the Hoard app once":** no Unity projects are known yet. Open Hoard's **Projects** page, then **Reload**.
+
+### An archive, or a file in one
+
+- **"It's locked with a password", "packed in a way Blender can't read", or "an archive inside an archive":** unpack it yourself, and
+  add what's in it to [Local](Your-Own-Packages) to have it in the list. A `.rar` or `.7z` inside a `.zip` isn't read either.
+- **"It couldn't be read. It may be damaged":** download it again in Hoard.
+- **"That download has changed since Blender looked in it":** Hoard has replaced it. Choose **Reload**, then try again.
+- **"That file isn't in your library any more":** choose **Reload**.
+- **"Its name leads outside the folder":** a file named to be written somewhere else. It's left where it is, for your safety.
+- **"There isn't room for it on the disk":** Blender's temporary folder is on a disk that's full. Free some room.
+
+### Importing
+
+- **"This Blender can't open .x files":** Blender's importer for it is switched off or gone. Turn it on in **Edit › Preferences ›
+  Add-ons**.
+- **"Blender couldn't import Name":** Blender's importer stopped on it. What the importer said follows. The file may be damaged, or
+  made for a newer Blender.
+- **"Blender couldn't open Name. It may be from a newer Blender, or damaged":** a `.blend` file from a newer Blender than yours.
+- **"Another import is under way":** wait for it, or press **Esc** to stop it.
+- **"Blender's own FBX add-on is switched off":** turn it on in **Edit › Preferences › Add-ons**.
+- **"There's nothing to see in Name":** a prefab that holds only settings, sounds or lights, or whose models Hoard couldn't find.
+- **"It's saved in Unity's binary form":** in the Unity project, set **Edit › Project Settings › Editor › Asset Serialization** to
+  **Force Text**, and export the package again.
+- **"It has too many objects", or "too many prefabs inside each other":** it's past what Hoard reads, to keep Blender safe.
+- **"It isn't a material this can read":** the `.mat` isn't one of Unity's materials, or is too big to be one.
+
+### A model came in grey
+
+Its download may not say which textures it uses, or they aren't in it. Find them under **Images**, select the object and choose **As a
+material**. Or drag a material from the list onto it.
+
+### An outfit didn't go on the avatar
+
+- Select the avatar, or its body, before you import the outfit, when there's more than one in your file.
+- Check that **Merge armatures** and **Put it on the avatar** are ticked in the [import settings](#import-settings).
+- An outfit with no VRCFury or Modular Avatar settings goes on by its bones' names. One whose bones are named nothing like the
+  avatar's comes in by itself.
+
+### Something's missing from an avatar
+
+- It may be hidden as it is in the game: look under [Toggles](#toggles), or for its eye in the Outliner.
+- Part of a mesh may be left out by the **Hidden in Unity** Mask modifier. Switch the modifier off.
+- Untick **Hide what Unity hides** in the [import settings](#import-settings) to bring it in with everything shown.
+- PhysBones, contacts, lights, sounds and animations aren't brought in.
+
+### Unity projects
+
+- **None are listed:** open Hoard's **Projects** page, then **Reload** in Blender.
+- **One is missing:** it isn't on Hoard's **Projects** page, or its folder isn't a Unity project any more.
+- **"That project isn't there any more":** it's been moved or deleted. Choose **Reload**.
+- **Send to Unity says the folder "leads somewhere else, or is a file", or "isn't a folder Unity can use":** give it a folder inside
+  **Assets**, such as **Assets/From Blender**.
+
+### Blender doesn't offer an update
+
+It was installed by dragging the `.zip` in. See [Why a `.zip` dragged in doesn't update](#why-a-zip-dragged-in-doesnt-update).
+
+### Still stuck
+
+See [Troubleshooting](Troubleshooting) for Hoard as a whole, and **Report a problem** there.
+
+## FAQ
+
+### Does Hoard need to be running?
+
+No. Hoard for Blender reads the library Hoard leaves on your disk. Only **Open in Hoard** opens the app.
+
+### Does it download anything?
+
+No. It only reads what Hoard has downloaded, and contacts nobody.
+
+### Does importing change my library or my Unity project?
+
+No. Files are read where they are, or taken out into Blender's temporary folder. The only things it writes are a picture for your own
+files in **Local**, and a model you send to a project.
+
+### Why does a prefab look different from Unity?
+
+Shader effects (outlines, glitter, dissolves) and PhysBones stay in Unity. Blender's material is as near as a Principled BSDF gets,
+with the picture, colour, normal map, metal, roughness, glow and matcaps.
+
+### Can I import a VRChat avatar's whole menu?
+
+Its VRCFury toggles are under [Toggles](#toggles). Sliders, and toggles made another way, aren't listed yet.
+
+### Why can't I link a `.blend` file?
+
+**Link instead** is only for a `.blend` file that isn't inside an archive. A file taken out of one is deleted once it's imported, so
+there'd be nothing left to link to.
+
+### Can I use it with a library on another computer?
+
+Yes, when that library's folder is reachable from this one. Choose it in the add-on's preferences. Hoard's seal is checked with
+this computer's own Hoard, so a catalog it didn't write may be shown as changed.
+
+### Which languages is it in?
+
+English, Japanese and Korean, whichever Blender is set to.
+
+### Is it free?
+
+Yes, and open source, under the MIT license, like Hoard.

@@ -1,6 +1,9 @@
 **Hoard for Blender** brings what Hoard has downloaded into Blender, so you can import a model without hunting for it,
 unpacking it or downloading it again. It's for Blender 4.0 and newer.
 
+This page is a quick look. The [Hoard for Blender guide](Hoard-for-Blender-Guide) goes through everything it does, every
+button and setting, and what its messages mean.
+
 ## What it does
 
 In the 3D View, open the sidebar (press **N**) and choose the **Hoard** tab.
