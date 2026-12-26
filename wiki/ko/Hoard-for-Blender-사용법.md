@@ -1,4 +1,4 @@
-<!-- Translated from Hoard-for-Blender (English 17923db13fb5). When the English page changes: python3 scripts/wiki_translations.py --diff -->
+<!-- Translated from Hoard-for-Blender (English bb4fc74a6769). When the English page changes: python3 scripts/wiki_translations.py --diff -->
 <p><sub><a href="Hoard-for-Blender">English</a> · <a href="Hoard-for-Blenderの使い方">日本語</a> · <b>한국어</b> · AI의 도움을 받아 영어판에서 번역한 페이지예요. 영어판과 내용이 다르면 영어판이 맞는 정보예요. 이상한 번역을 찾으면 <a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=translation.yml">번역 수정</a>으로 알려 주세요.</sub></p>
 
 **Hoard for Blender**는 Hoard가 다운로드한 것을 Blender로 가져와요. 파일을 찾거나, 압축을 풀거나, 다시 다운로드하지 않고 모델을 가져올 수 있어요. Blender 4.0 이상에서 쓸 수 있어요.
@@ -105,11 +105,16 @@ Unity 패키지의 프리팹은 만든 사람이나 여러분이 설정해 둔 �
 
 ## 설치
 
-1. [Hoard 웹사이트](https://hoard.furryup.link/#blender)에서 **Get Hoard for Blender**를 누르면 `hoard-for-blender-<version>.zip`이 다운로드돼요. 압축은 풀지 마세요.
-2. **Blender 4.2 이상:** `.zip`을 Blender 창으로 끌어다 놓고 **OK**를 누르세요.
-   **Blender 4.0과 4.1:** **편집 › 환경 설정 › 애드온 › 설치...** 에서 `.zip`을 고른 다음 **Hoard**에 체크하세요.
+**Blender 4.2 이상**(Blender가 업데이트를 알려 줘요):
 
-**Blender에서 업데이트를 받으려면**(4.2 이상) 웹사이트의 **Get Hoard for Blender** 버튼 자체를 Blender 창으로 끌어다 놓으세요. 처음에는 Hoard의 리포지토리를 추가할지 물어봐요. **리포지토리 추가...** 를 고른 다음 버튼을 다시 끌어다 놓고 **OK**를 누르세요. 직접 추가해도 돼요. **편집 › 환경 설정 › 확장 프로그램 받기**에서 **리포지토리**를 열고, **+ › 원격 저장소 추가...** 를 고른 다음 `https://hoard.furryup.link/blender/index.json`을 붙여 넣으세요. 그 목록에서 **Hoard**를 설치하면 다른 확장 프로그램처럼 업데이트가 나와요.
+1. **편집 › 환경 설정 › 확장 프로그램 받기**에서 **리포지토리**를 열고, **+ › 원격 저장소 추가...** 를 고른 다음 `https://hoard.furryup.link/blender/index.json`을 붙여 넣으세요. ([Hoard 웹사이트](https://hoard.furryup.link/#blender)의 **Get Hoard for Blender** 버튼 자체를 Blender 창으로 끌어다 놓아도 돼요. **리포지토리 추가...** 를 고른 다음, 다시 끌어다 놓고 **OK**를 누르세요.)
+2. 그 목록에서 **Hoard**를 설치하세요. 처음에는 온라인에 연결해도 되는지 물어봐요. **온라인 액세스 허용**을 누르세요.
+
+그러면 새 버전이 다른 확장 프로그램의 업데이트와 함께 나와요. 지금 확인하려면 **확장 프로그램 받기**에서 **업데이트 확인**을 누르세요.
+
+**Blender 4.0과 4.1:** **Get Hoard for Blender**로 `hoard-for-blender-<version>.zip`을 받고(압축은 풀지 마세요), **편집 › 환경 설정 › 애드온 › 설치...** 에서 `.zip`을 고른 다음 **Hoard**에 체크하세요. 새 버전도 같은 방법으로 설치해요.
+
+**`.zip`을 끌어다 놓아서 설치했다면:** 그 Hoard는 Blender의 **로컬** 리포지토리에 있어서, Hoard의 리포지토리를 추가해도 업데이트가 나오지 않아요. 바꾸려면 위처럼 리포지토리를 추가하고, **로컬**이라고 나오는 **Hoard**를 지운 다음(**확장 프로그램 받기**나 **애드온**에서), Hoard의 리포지토리에서 설치하세요. 환경 설정에서 라이브러리 폴더를 골랐다면 다시 고르세요.
 
 라이브러리의 위치는 앱과 같은 방법으로 찾아요. 다른 곳에 있다면 애드온의 환경 설정에서 폴더를 고르세요.
 

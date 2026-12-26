@@ -61,9 +61,13 @@ def notes(ver: str) -> str:
     m = re.search(rf"^## {re.escape(ver)}\n(.*?)(?=^## |\Z)", text, re.M | re.S)
     if not m:
         sys.exit(f"blender/{NAME}/CHANGELOG.md has no '## {ver}' section")
-    return (m[1].strip() + "\n\n## Installing\n\nDownload `hoard-for-blender-" + ver + ".zip` below (don't unpack it), then drag it "
-            "into Blender's window. In Blender 4.0 and 4.1, choose **Edit › Preferences › Add-ons › Install...** instead. "
-            "It needs Blender 4.0 or newer, and the Hoard app with some downloads.\n\n"
+    return (m[1].strip() + "\n\n## Installing\n\n**Blender 4.2 or newer:** in **Edit › Preferences › Get Extensions › Repositories**, choose "
+            "**+ › Add Remote Repository...** and paste `https://hoard.furryup.link/blender/index.json`, then install **Hoard** "
+            "from the list. Blender then offers its updates. (A `.zip` dragged into Blender is kept in its **Local** repository, "
+            "which never gets updates.)\n\n"
+            "**Blender 4.0 or 4.1:** download `hoard-for-blender-" + ver + ".zip` below (don't unpack it), and choose "
+            "**Edit › Preferences › Add-ons › Install...**.\n\n"
+            "It needs the Hoard app with some downloads.\n\n"
             "[How to use it](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/Hoard-for-Blender)\n")
 
 

@@ -1,4 +1,4 @@
-<!-- Translated from Hoard-for-Blender (English 17923db13fb5). When the English page changes: python3 scripts/wiki_translations.py --diff -->
+<!-- Translated from Hoard-for-Blender (English bb4fc74a6769). When the English page changes: python3 scripts/wiki_translations.py --diff -->
 <p><sub><a href="Hoard-for-Blender">English</a> · <b>日本語</b> · <a href="Hoard-for-Blender-사용법">한국어</a> · AIの助けを借りて英語版から翻訳したページです。英語版と内容が違うときは、英語版が正しい情報です。おかしな訳を見つけたら<a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=translation.yml">翻訳の修正</a>で教えてください。</sub></p>
 
 **Hoard for Blender** は、HoardがダウンロードしたものをBlenderに持ち込みます。ファイルを探したり、展開したり、もう一度ダウンロードしたりせずに、モデルをインポートできます。Blender 4.0以降で使えます。
@@ -105,11 +105,16 @@ Unityパッケージのプレハブは、作者やあなたが設定したまま
 
 ## インストール
 
-1. [HoardのWebサイト](https://hoard.furryup.link/#blender)で **Get Hoard for Blender** を選ぶと、`hoard-for-blender-<version>.zip` がダウンロードされます。展開はしないでください。
-2. **Blender 4.2以降:** `.zip` をBlenderのウィンドウにドラッグし、**OK** を選びます。
-   **Blender 4.0と4.1:** **編集 › プリファレンス › アドオン › インストール...** を選び、`.zip` を選んでから、**Hoard** にチェックを入れます。
+**Blender 4.2以降**(Blenderが更新を届けてくれます):
 
-**Blenderで更新を受け取るには**(4.2以降)、Webサイトの **Get Hoard for Blender** ボタンそのものをBlenderのウィンドウにドラッグします。初回はHoardのリポジトリについてたずねられるので、**リポジトリに追加...** を選び、もう一度ボタンをドラッグして **OK** を選びます。自分で追加することもできます: **編集 › プリファレンス › エクステンションを入手** で **リポジトリ** を開き、**+ › リモートリポジトリを追加...** を選んで `https://hoard.furryup.link/blender/index.json` を貼り付けます。その一覧から **Hoard** をインストールすると、ほかのエクステンションと同じように更新が届きます。
+1. **編集 › プリファレンス › エクステンションを入手** で **リポジトリ** を開き、**+ › リモートリポジトリを追加...** を選んで `https://hoard.furryup.link/blender/index.json` を貼り付けます。([HoardのWebサイト](https://hoard.furryup.link/#blender)の **Get Hoard for Blender** ボタンそのものをBlenderのウィンドウにドラッグしてもかまいません。**リポジトリに追加...** を選び、もう一度ドラッグして **OK** を選びます。)
+2. その一覧から **Hoard** をインストールします。初回はオンラインにしてよいかたずねられるので、**オンラインアクセスを許可** を選びます。
+
+以後、新しいバージョンはほかのエクステンションの更新と一緒に届きます。今すぐ確かめるには、**エクステンションを入手** で **更新を確認** を選びます。
+
+**Blender 4.0と4.1:** **Get Hoard for Blender** で `hoard-for-blender-<version>.zip` をダウンロードし(展開はしないでください)、**編集 › プリファレンス › アドオン › インストール...** で `.zip` を選んでから、**Hoard** にチェックを入れます。新しいバージョンも同じ方法で入れます。
+
+**`.zip` をドラッグしてインストールした場合:** そのHoardはBlender自身の **ローカル** リポジトリに入っていて、Hoardのリポジトリを追加しても更新は届きません。切り替えるには、上の手順でリポジトリを追加し、**ローカル** と表示されている **Hoard** を削除してから(**エクステンションを入手** か **アドオン** で)、Hoardのリポジトリからインストールします。プリファレンスでライブラリのフォルダーを選んでいた場合は、もう一度選んでください。
 
 ライブラリの場所は、アプリと同じ方法で見つけます。別の場所にある場合は、アドオンのプリファレンスでフォルダーを選んでください。
 

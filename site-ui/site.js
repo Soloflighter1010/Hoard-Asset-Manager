@@ -71,7 +71,7 @@ if (blender) fetch(new URL("blender/index.json", HERE))
     if (!/^hoard-for-blender-[\d.]+\.zip$/.test(zip.href.replace(new URL(".", listing).href, ""))) return;
     zip.search = new URLSearchParams({ repository: listing.href, blender_version_min: newest.blender_version_min });
     blender.href = zip.href;
-    blender.addEventListener("click", () => toast("Downloading. Then drag the .zip into Blender's window."));
+    blender.addEventListener("click", () => toast("Downloading, for Blender 4.0 or 4.1. In 4.2 or newer, add the repository below instead, to get its updates."));
   })
   .catch(() => { /* the button opens its releases instead */ });
 
