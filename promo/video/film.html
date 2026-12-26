@@ -657,17 +657,18 @@ function drawnWindow(s, root, tx) {
     `<div class="abs" style="left:26px;right:26px;top:13px;height:40px;border-radius:20px;background:#EEECE8;display:flex;align-items:center;gap:10px;padding:0 18px;font-size:22px;color:#6B6157">` +
     `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#6B6157" stroke-width="2.2"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>${esc(s.address || "")}</div>`;
   else if (barH) s.win.innerHTML = `<div class="abs" style="left:0;right:0;top:0;height:66px;background:${dark ? "#2B2520" : "#FFFFFF"};border-bottom:2px solid ${dark ? "#372F28" : "#E3DFD8"};display:flex;align-items:center;padding:0 26px;font-size:22px;font-weight:700;color:${dark ? "#B3A695" : "#6B6157"}">${esc(tx.bar || "")}</div>`;
-  const fw = kind === "terminal" ? ww - 100 : kind === "dialog" ? Math.min(800, ww - 160) : Math.min(700, ww - 160);
+  const beside = GUEST ? GUEST_OVER : 0, room = ww - beside;   // (what's in it is beside a guest)
+  const fw = kind === "terminal" ? room - 100 : Math.min(kind === "dialog" ? 800 : 700, room - (beside ? 90 : 160));
   s.states = (tx.win || []).map(st => {
-    const c = el("div", "dw", `left:${(ww - fw) / 2}px;width:${fw}px;opacity:0`, drawnState(st, kind));
+    const c = el("div", "dw", `left:${beside + (room - fw) / 2}px;width:${fw}px;opacity:0`, drawnState(st, kind));
     s.win.appendChild(c);
     return { el: c };
   });
   s.area = [barH, wh];
   s.clicks = s.clicks || [];
-  s.wok = el("div", "abs", `left:50%;top:${wh / 2 - 110}px;width:140px;height:140px;margin-left:-70px;opacity:0`, CHECK);
+  s.wok = el("div", "abs", `left:${beside + room / 2}px;top:${wh / 2 - 110}px;width:140px;height:140px;margin-left:-70px;opacity:0`, CHECK);
   s.wok.firstChild.style.cssText = "width:100%;height:100%";
-  s.wnote = el("div", "abs center", `top:${wh / 2 + 60}px;font-size:${PORTRAIT ? 30 : 27}px;color:#6B6157;opacity:0;padding:0 40px`, esc(tx.note || ""));
+  s.wnote = el("div", "abs center", `left:${beside}px;right:0;top:${wh / 2 + 60}px;font-size:${PORTRAIT ? 30 : 27}px;color:#6B6157;opacity:0;padding:0 40px`, esc(tx.note || ""));
   s.win.append(s.wok, s.wnote);
   s.cursor = el("div", "cursor", "", CURSOR); s.ripple = el("div", "ripple");
   root.append(s.win, s.ripple, s.cursor);
@@ -726,17 +727,17 @@ BUILD.hwindow = (s, root) => {
   const box = HELP_BOX(), ww = box[2], wh = ww * 950 / 1600;
   s.box = [box[0], box[1], ww, wh];
   s.win = el("div", "window", `left:${box[0]}px;top:${box[1]}px;width:${ww}px;height:${wh}px;background:#F7F5F1`);
-  const fw = Math.min(520, ww - 200), mid = wh / 2 - 30;
-  const bar = top => `<div class="abs" style="left:50%;top:${top}px;width:${fw}px;height:54px;margin-left:${-fw / 2}px;border-radius:12px;background:#FFFFFF;border:2px solid #D2CCC3"></div>`;
+  const fw = Math.min(520, ww - 200), mid = wh / 2 - 30, beside = GUEST ? GUEST_OVER : 0, cx = beside + (ww - beside) / 2;
+  const bar = top => `<div class="abs" style="left:${cx}px;top:${top}px;width:${fw}px;height:54px;margin-left:${-fw / 2}px;border-radius:12px;background:#FFFFFF;border:2px solid #D2CCC3"></div>`;
   s.win.innerHTML = `<div class="abs" style="left:0;right:0;top:0;height:66px;background:#FFFFFF;border-bottom:2px solid #E3DFD8"></div>` +
     `<div class="abs" style="left:26px;right:26px;top:13px;height:40px;border-radius:20px;background:#EEECE8;display:flex;align-items:center;gap:10px;padding:0 18px;font-size:22px;color:#6B6157">` +
     `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#6B6157" stroke-width="2.2"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>${esc(s.address || "")}</div>` +
-    `<div class="abs wf" style="inset:0">${bar(mid - 100)}${bar(mid - 26)}<div class="abs wbtn" style="left:50%;top:${mid + 56}px;width:${fw}px;height:56px;margin-left:${-fw / 2}px;border-radius:12px;background:#D2CCC3"></div></div>` +
-    `<div class="abs wok" style="left:50%;top:${mid - 70}px;width:140px;height:140px;margin-left:-70px;opacity:0">${CHECK}</div>` +
-    `<div class="abs wnote center" style="top:${mid + 100}px;font-size:${PORTRAIT ? 30 : 27}px;color:#6B6157;opacity:0;padding:0 40px">${esc(tx.note || "")}</div>`;
+    `<div class="abs wf" style="inset:0">${bar(mid - 100)}${bar(mid - 26)}<div class="abs wbtn" style="left:${cx}px;top:${mid + 56}px;width:${fw}px;height:56px;margin-left:${-fw / 2}px;border-radius:12px;background:#D2CCC3"></div></div>` +
+    `<div class="abs wok" style="left:${cx}px;top:${mid - 70}px;width:140px;height:140px;margin-left:-70px;opacity:0">${CHECK}</div>` +
+    `<div class="abs wnote center" style="left:${beside}px;right:0;top:${mid + 100}px;font-size:${PORTRAIT ? 30 : 27}px;color:#6B6157;opacity:0;padding:0 40px">${esc(tx.note || "")}</div>`;
   s.wf = s.win.querySelector(".wf"); s.wok = s.win.querySelector(".wok"); s.wbtn = s.win.querySelector(".wbtn"); s.wnote = s.win.querySelector(".wnote");
   s.wok.firstChild.style.cssText = "width:100%;height:100%";
-  s.btn = [box[0] + ww / 2, box[1] + mid + 84];
+  s.btn = [box[0] + cx, box[1] + mid + 84];
   s.cursor = el("div", "cursor", "", CURSOR); s.ripple = el("div", "ripple");
   root.append(s.win, s.ripple, s.cursor);
   helpAbout(s, tx);
@@ -835,7 +836,7 @@ window.setup = function (cfg) {
 
 // A guest (promo/guests.py): someone drawn beforehand, who stands at the left of a help video, in front of its screens. Each of a film's clips is a
 // folder of pictures: the one for this moment is shown, and the frame waits for it.
-const GUEST_WIDE = 580;   // where a card's words begin, beside one
+const GUEST_WIDE = 580, GUEST_OVER = 350;   // where a card's words begin, beside one, and how much of a drawn window is behind one
 function guestBuild(clips) {
   SC.forEach(s => { if (s.lens) $("over").append(s.ripple, s.lens, s.cursor); });   // (what's looked at closely, and the pointer, stay in front)
   CLIPS = clips.filter(c => c.dir).map(c => {   // (none when a film is only being checked)

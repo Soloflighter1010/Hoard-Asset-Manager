@@ -331,6 +331,8 @@ def main(argv: list[str]) -> None:
                 failed += make(name, lang, shape, int(opts.get("fps", 60)), int(opts.get("workers", 2)),
                                Path(opts.get("shots", REPO / "build" / "shots")), Path(opts.get("out", BUILD / "out")),
                                "frames-only" in opts, "keep-frames" in opts)
+        if "keep-frames" not in opts:   # (a guest's pictures are a gigabyte a film: gone before the next one's are made)
+            shutil.rmtree(BUILD / "guest", ignore_errors=True)
     if failed:
         sys.exit(f"Not made: {', '.join(failed)}")
 

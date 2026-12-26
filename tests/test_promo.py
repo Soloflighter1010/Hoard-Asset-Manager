@@ -744,6 +744,32 @@ class AGuest(IsolatedTestCase):
                     page.close()
             browser.close()
 
+    @unittest.skipUnless(BROWSER, "needs Playwright's Chromium (python -m playwright install chromium)")
+    def test_a_drawn_windows_contents_are_beside_one(self):
+        """In a step drawn as a window, what it says and what's clicked aren't behind the guest."""
+        from playwright.sync_api import sync_playwright
+        build, film = load("promo_build", PROMO / "build.py"), FILMS["help-windows-warning"]
+        film = {**film, "scenes": [s for s in film["scenes"] if s["type"] == "hwindow"]}
+        clips = [{"clip": "a", "at": 0, "long": 60, "dir": None, "frames": 0, "fps": 60}]
+        seen = """t => { window.seek(t); const s = SC.find(s => s.start <= t && t < s.start + s.dur), at = n => n.getBoundingClientRect();
+            return { left: at(s.win).left, right: at(s.win).right, shown: [...s.win.querySelectorAll('.dw *')].map(n => at(n).left),
+                     clicked: s.states.map(q => q.at[0]), end: Math.max(...s.states.map(q => at(q.el).right)), tick: at(s.wok).left }; }"""
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch()
+            for lang in ("en", "ja", "ko"):
+                for guest in (clips, []):
+                    problems: list[str] = []
+                    page = build.opened(browser, {**build.setup_for(film, lang, "landscape", REPO), "guest": guest}, problems)
+                    for t in (3, 11):   # (the first window, then the second)
+                        now = page.evaluate(seen, t)
+                        nearest = min([*now["shown"], *now["clicked"], now["tick"]]) - now["left"]
+                        self.assertEqual(nearest > 350, bool(guest), (lang, t, nearest, "clear of where a guest stands"))
+                        self.assertLess(now["end"], now["right"], lang)
+                        problems += page.evaluate("window.checkFrame()")
+                    self.assertEqual(problems, [], lang)
+                    page.close()
+            browser.close()
+
     def test_the_workflow_takes_them_from_the_secret(self):
         flow = (REPO / ".github" / "workflows" / "media.yml").read_text("utf-8")
         self.assertIn("GUEST_URL: ${{ secrets.PROMO_GUEST_URL }}", flow)
