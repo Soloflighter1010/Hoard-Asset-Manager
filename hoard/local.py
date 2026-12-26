@@ -27,10 +27,11 @@ import secrets
 import shutil
 import stat
 import threading
+import time
 from pathlib import Path
 
 from . import reach
-from .common import log
+from .common import log, now_iso
 from .downloader import Manifest, STORE_DIRS, build_catalog, record_folder, valid_location
 from .downloads import IMAGE_EXT, PREVIEW_HINT
 from .paths import data_dir
@@ -39,9 +40,14 @@ from .storage import write_document as write_file_safely
 
 LOCAL = STORE_DIRS["local"]
 MAX_FILES = 20000
+MOST_FILES = 500_000   # in Local altogether: its records and catalog.json stay a size Hoard, Unity and Blender read
 MAX_PICTURE = 20 * 1024 * 1024   # bytes: a bigger image isn't copied for the picture
 # system clutter (Finder's Icon\r holds a folder's custom icon: issue #411), and Hoard's own
 SKIP = {".ds_store", "thumbs.db", "desktop.ini", "icon\r", "_manifest.json", "asset.json"}
+
+
+class Stopped(ValueError):
+    """A copy into Local given up part way, because it was stopped: nothing of it was kept."""
 
 
 class CopyFailed(ValueError):
@@ -152,7 +158,7 @@ def check_source(root: Path, path: str, copy: bool, around_ok: bool = False) -> 
     return source
 
 
-MAX_SPLIT = 500   # packages one folder of folders can add at once (issue #109)
+MAX_SPLIT = 500   # packages one folder of folders can copy in at once (issue #109); listed where they are, any number
 DEPTHS = (1, 2, 3)
 
 
@@ -167,20 +173,58 @@ def package(source: Path, guessed_creator: str = "") -> dict:
     return {"name": given["name"], "creator": given["creator"], "ready": True, "note": given["note"]}
 
 
-def split(root: Path, path: str, depth: int, copy: bool) -> dict:
-    """Issue #109: the packages in a folder of folders. Each folder depth levels down is one package, named for
-    itself; from two levels down, the folder above it is who made it (a Creator/Product layout). A package whose
-    asset-manifest.json checks out is named as it says (package()). Files in the folders above are left out, and
-    counted in "loose". Links are never followed. Raises ValueError."""
+def _own(folder: str, inside: Path) -> bool:
+    """Is this Hoard's own downloads folder (inside), or a folder it's in?"""
+    here = Path(folder).resolve()
+    return here == inside or here in inside.parents
+
+
+def _folder_below(folder, depth: int, inside: Path) -> bool:
+    """Is there a folder, depth levels down, that split() would find? (The first ends the look.)"""
+    try:
+        with os.scandir(folder) as entries:
+            return any(e.is_dir(follow_symlinks=False) and not _own(e.path, inside)
+                       and (depth == 1 or _folder_below(e.path, depth - 1, inside)) for e in entries)
+    except OSError:
+        return False
+
+
+def _split_source(root: Path, path: str, depth: int, copy: bool) -> Path:
+    """The folder to split, once it's checked it can be. Raises ValueError."""
     if depth not in DEPTHS or isinstance(depth, bool):
         raise ValueError("Choose how many levels down each package is.")
     source = check_source(root, path, copy, around_ok=True)
     if not source.is_dir():
         raise ValueError("To add each folder inside as its own package, choose a folder.")
+    return source
+
+
+def check_split(root: Path, path: str, depth: int, copy: bool) -> None:
+    """Whether split() has something to add, said before the task that adds it: at once for folders listed where they are,
+    of which there can be thousands (the task counts them). Raises ValueError."""
+    if copy:
+        split(root, path, depth, copy, name=0)
+    elif not _folder_below(_split_source(root, path, depth, copy), depth, root.resolve()):
+        raise ValueError(f"There are no folders {'inside it' if depth == 1 else f'{depth} levels down'}.")
+
+
+def split(root: Path, path: str, depth: int, copy: bool, name: int | None = None, say=None, stop=None) -> dict:
+    """Issue #109: the packages in a folder of folders. Each folder depth levels down is one package, named for
+    itself; from two levels down, the folder above it is who made it (a Creator/Product layout). A package whose
+    asset-manifest.json checks out is named as it says (package()). Files in the folders above are left out, and
+    counted in "loose". Links are never followed. Raises ValueError, for more than MAX_SPLIT to copy too. name: only the
+    first so many are named ("count" is always all of them); say(line) and stop: for a task, which can be stopped."""
+    source = _split_source(root, path, depth, copy)
+    stopped = lambda: stop is not None and stop.is_set()   # noqa: E731
+    say = say or (lambda line: None)
     level, loose, inside = [source], 0, root.resolve()
     for _ in range(depth):
         below = []
-        for folder in level:
+        for n, folder in enumerate(level):
+            if stopped():
+                break
+            if n % 200 == 199:
+                say(f"Looking in {source.name}: {len(below)} folders so far")
             try:
                 entries = sorted(os.scandir(folder), key=lambda e: e.name.lower())
             except OSError:
@@ -189,21 +233,75 @@ def split(root: Path, path: str, depth: int, copy: bool) -> dict:
                 if e.is_symlink():
                     continue
                 if e.is_dir(follow_symlinks=False):
-                    here = Path(e.path).resolve()
-                    if here != inside and here not in inside.parents:   # never Hoard's own downloads folder
+                    if not _own(e.path, inside):   # never Hoard's own downloads folder
                         below.append(Path(e.path))
                 elif e.is_file(follow_symlinks=False) and e.name.lower() not in SKIP:
                     loose += 1
         level = below
-        if len(level) > MAX_SPLIT:
-            raise ValueError(f"That's more than {MAX_SPLIT} packages. Add the folders inside it one at a time.")
-    if not level:
+        if copy and len(level) > MAX_SPLIT:
+            raise ValueError(f"That's more than {MAX_SPLIT} packages to copy. List them where they are instead, or add the "
+                             "folders inside it one at a time.")
+    if not level and not stopped():
         raise ValueError(f"There are no folders {'inside it' if depth == 1 else f'{depth} levels down'}.")
-    have = added_sources(root)
-    return {"packages": [{"path": str(f), "rel": f.relative_to(source).as_posix(),
-                          **package(f, f.parent.name if depth >= 2 else ""),
-                          "added": str(f.resolve()) in have} for f in level],
-            "loose": loose}
+    have, packages = added_sources(root) if name != 0 else set(), []
+    for n, f in enumerate(level if name is None else level[:name]):
+        if stopped():
+            break
+        if n % 200 == 199:
+            say(f"Looking in {source.name}: {n + 1} of {len(level)} folders")
+        packages.append({"path": str(f), "rel": f.relative_to(source).as_posix(),
+                         **package(f, f.parent.name if depth >= 2 else ""), "added": str(f.resolve()) in have})
+    return {"packages": packages, "count": len(level), "loose": loose}
+
+
+SAVE_AFTER = 5.0   # seconds of adding before Local's records are saved (list_each)
+
+
+def _files_in(manifest: Manifest) -> int:
+    """How many files Local's records list."""
+    return sum(len(r.get("files") or ()) for r in manifest.assets.values() if isinstance(r, dict))
+
+
+def list_each(cfg: dict, root: Path, packages: list[dict], each, out: dict, say=lambda n, pkg: None, stop=None,
+              top: str = "") -> None:
+    """Each of split()'s packages listed where it is, however many there are, into out as it goes: "added" (how many) and
+    "left" (["rel: why"]), so what was added is known however this ends. each(pkg) is what add() is told of it. Local's
+    records are saved every SAVE_AFTER seconds, or less often than that as saving them takes longer (once for each
+    package, a thousand took minutes), and as it's stopped, or something goes wrong. top: the folder they're all in: when
+    it can't be reached any more the rest are left, rather than each waited for in turn."""
+    n, span = 0, SAVE_AFTER
+    over = lambda: n >= len(packages) or (stop is not None and stop.is_set())   # noqa: E731
+    local_dir(root).mkdir(parents=True, exist_ok=True)
+    while not over():
+        with WRITING:
+            manifest, fresh, since = Manifest(local_dir(root)), 0, time.monotonic()
+            files = _files_in(manifest)
+            try:
+                while not over() and time.monotonic() - since < span:
+                    if files >= MOST_FILES:
+                        out["left"].append(f"The last {len(packages) - n}: Local has {files:,} files in it now, the most "
+                                           "Hoard can keep track of.")
+                        return
+                    pkg, n = packages[n], n + 1
+                    say(n, pkg)
+                    try:
+                        files += len(add(cfg, root, pkg["path"], copy=False, manifest=manifest, **each(pkg))["files"])
+                        fresh += 1
+                        continue
+                    except ValueError as e:
+                        out["left"].append(f"{pkg['rel']}: {e}")
+                    except OSError as e:   # (one that can't be read is no reason to leave out the rest)
+                        out["left"].append(f"{pkg['rel']}: {e.strerror or e}")
+                    if top and not reach.is_there(top):
+                        out["left"][-1] = (f"The last {len(packages) - n + 1}: {Path(top).name} can't be reached any more. Add it "
+                                           "again once it can: only what isn't in Local yet is added.")
+                        return
+            finally:
+                if fresh:
+                    since = time.monotonic()
+                    manifest.save()
+                    span = max(SAVE_AFTER, 8 * (time.monotonic() - since))
+                    out["added"] += fresh
 
 
 def added_sources(root: Path) -> set[str]:
@@ -232,13 +330,14 @@ def added_sources(root: Path) -> set[str]:
 @_writes
 def add(cfg: dict, root: Path, path: str, name: str = "", creator: str = "", note: str = "", copy: bool = True,
         progress=None, catalog: bool = True, manifest: Manifest | None = None, page: tuple[str, str] | None = None,
-        leave_out: frozenset = frozenset(), guessed_creator: str = "", group: str = "") -> dict:
+        leave_out: frozenset = frozenset(), guessed_creator: str = "", group: str = "", stop=None) -> dict:
     """Add a folder or file to Local: copied into Hoard's Local folder, or listed where it is. Returns the record.
     Raises ValueError with a plain explanation. manifest: Local's records, open, to add this to and leave for the
     caller to save (another tool's library brought in saves them once, not once each); page: its page on a store,
     (store, page), as edit keeps it; leave_out: names of files at the top of the folder that aren't the product's (the
     other tool's own); guessed_creator: who made it, as a folder's name suggests (below what you typed, and what
-    the asset's own asset-manifest.json says); group: one of Local's folders to put it in (issue #479), "" for none."""
+    the asset's own asset-manifest.json says); group: one of Local's folders to put it in (issue #479), "" for none;
+    stop: set, a copy is given up between files, and what was copied is deleted."""
     say = progress or (lambda line: None)
     source = check_source(root, path, copy)
     single = source.is_file()
@@ -256,8 +355,23 @@ def add(cfg: dict, root: Path, path: str, name: str = "", creator: str = "", not
     sdir.mkdir(parents=True, exist_ok=True)
     keep = manifest is None
     manifest = manifest if manifest is not None else Manifest(sdir)
+    if keep and _files_in(manifest) + len(files) > MOST_FILES:
+        raise ValueError(f"Local would have more than {MOST_FILES:,} files in it, the most Hoard can keep track of.")
     key = "local-" + secrets.token_hex(6)
-    rec = manifest.record(key, creator, name)
+    if copy:
+        rec = manifest.record(key, creator, name)
+    else:   # (nothing goes in a folder of its name: finding one no other has looks through them all)
+        rec = manifest.assets[key] = {"key": key, "folder": f"_linked/{key}", "files": {}, "first_seen": now_iso()}
+    try:
+        return _add_to(cfg, root, manifest, key, rec, source, files, given, name, creator, note, page, group, copy, keep, catalog, say, stop)
+    except BaseException:   # (nothing of one that isn't added is left in the records, for the next save to keep)
+        manifest.assets.pop(key, None)
+        raise
+
+
+def _add_to(cfg, root, manifest, key, rec, source, files, given, name, creator, note, page, group, copy, keep, catalog, say, stop) -> dict:
+    """add()'s record, filled in: what it is, and its files, copied in or listed where they are."""
+    sdir, single = local_dir(root), source.is_file()
     rec.update(name=name, creator=creator, note=clean_text(note, 300) or None, url=None,
                source=str(source.resolve()))   # where it came from: adding a folder of folders again skips it (#109)
     if page:
@@ -274,6 +388,9 @@ def add(cfg: dict, root: Path, path: str, name: str = "", creator: str = "", not
         dest.mkdir(parents=True, exist_ok=True)
         made = []   # (each file this copied in, taken back if it can't all be)
         for n, rel in enumerate(files, 1):
+            if stop is not None and stop.is_set():
+                _take_back(made, dest, sdir)
+                raise Stopped("Stopped. Nothing was added.")
             say(f"Copying {n:,} of {len(files):,}: {rel}")
             digest, target = hashlib.sha256(), None
             try:   # a name Hoard won't use (Preview?.png) leaves out that file, not the rest: they're kept, and recorded
@@ -287,7 +404,6 @@ def add(cfg: dict, root: Path, path: str, name: str = "", creator: str = "", not
             except (UnsafePath, OSError, ValueError) as e:
                 if isinstance(e, OSError) and e.errno not in NAME_ERRORS:   # (the disk, not the name: a full one, say)
                     _take_back(made, dest, sdir)
-                    manifest.assets.pop(key, None)
                     raise CopyFailed(f"There isn't room to copy {name} into Hoard's Local folder, so nothing was added. "
                                      "Make some room on that drive, then add it again."
                                      if e.errno in (errno.ENOSPC, getattr(errno, "EDQUOT", errno.ENOSPC)) else
@@ -307,11 +423,13 @@ def add(cfg: dict, root: Path, path: str, name: str = "", creator: str = "", not
             except OSError as e:
                 log(f"Local: {source.name}'s picture wasn't kept: {e}")
     else:
-        rec["folder"], rec["location"] = f"_linked/{key}", str(source)
+        rec["location"] = str(source)
         rec["files"] = _listing(source, files)
-        keep_picture(sdir, rec, source, key)
+        try:   # (as when it's copied: a picture that can't be written is no reason not to list it)
+            keep_picture(sdir, rec, source, key)
+        except OSError as e:
+            log(f"Local: {source.name}'s picture wasn't kept: {e}")
     if not rec["files"]:
-        manifest.assets.pop(key, None)
         raise ValueError("None of those files could be read.")
     if not keep:   # (the caller's to save, with the rest it adds)
         return rec
@@ -689,27 +807,33 @@ def _linked(root: Path) -> list[tuple[str, dict]]:
     return [(k, rec) for k, rec in Manifest(sdir).assets.items() if isinstance(rec, dict) and rec.get("location")]
 
 
+def _places(root: Path) -> list[tuple[str, dict, str]]:
+    """Local's items listed where they are, as (key, record, its folder, resolved). One on a drive that isn't connected now
+    has its folder as it was recorded (resolving it would wait on the drive); all are asked about together."""
+    linked = _linked(root)
+    away = reach.away(str(rec["location"]) for _, rec in linked)
+    return [(key, rec, where if where in away else _resolved(where))
+            for key, rec, where in ((key, rec, str(rec["location"])) for key, rec in linked)]
+
+
 def linked_at(root: Path, folder: Path) -> tuple[str, dict] | None:
-    """The item listed where it is in this very folder, as (key, record), or None. One on a drive that isn't connected
-    now is compared as it was recorded (resolving it would wait on the drive)."""
+    """The item listed where it is in this very folder, as (key, record), or None."""
     want = _resolved(str(folder))
-    for key, rec in _linked(root):
-        where = str(rec["location"])
-        if (where if reach.is_away(where) else _resolved(where)) == want:
-            return key, rec
-    return None
+    return next(((key, rec) for key, rec, where in _places(root) if where == want), None)
+
+
+def linked_ones(root: Path) -> dict[str, str]:
+    """{the folder it's in: its key} for every item listed where it is, to look many up at once (linked_at, for one)."""
+    out: dict[str, str] = {}
+    for key, _, where in _places(root):
+        out.setdefault(where, key)
+    return out
 
 
 def linked_inside(root: Path, folder: Path) -> list[str]:
     """The keys of the items listed where they are in folders inside this one (any depth down)."""
     top = Path(_resolved(str(folder)))
-    out = []
-    for key, rec in _linked(root):
-        where = str(rec["location"])
-        here = Path(where if reach.is_away(where) else _resolved(where))
-        if top in here.parents:
-            out.append(key)
-    return out
+    return [key for key, _, where in _places(root) if top in Path(where).parents]
 
 
 def _differs(old: dict, new: dict) -> bool:
@@ -730,23 +854,32 @@ def _differs(old: dict, new: dict) -> bool:
     return False
 
 
-def check_linked(cfg: dict, root: Path, keys=None, stop=None, catalog: bool = True) -> dict:
+def check_linked(cfg: dict, root: Path, keys=None, stop=None, catalog: bool = True, after: str = "", longest: float | None = None) -> dict:
     """Read Local's items listed where they are again (keys: only these; None: all of them), so files added to their
     folders show, and ones changed or removed are as they are now: what a rescan does, by itself. Nothing in those
     folders is written, moved or deleted. One on a drive that isn't connected now, or whose folder isn't there any
     more, is left as it was recorded, so its tile says so (downloads.problems) and its tags and sets are kept.
     Each folder is read without holding Local's records (it can take a while), then what changed is saved at once.
-    Returns {"checked", "changed": [names], "missing": n (folder gone), "away": n (drive not connected)}."""
+    after, longest: from the item after this one (by its key), for so many seconds at most, going round to the first ("next"
+    is where to go on from, "" once all were).
+    Returns {"checked", "changed": [names], "missing": n (folder gone), "away": n (drive not connected), "next"}."""
     sdir = local_dir(root)
     with WRITING:
         wanted = None if keys is None else set(keys)
         todo = [(k, str(rec["location"]), rec) for k, rec in _linked(root) if wanted is None or k in wanted]
-    out = {"checked": 0, "changed": [], "missing": 0, "away": 0}
+    out = {"checked": 0, "changed": [], "missing": 0, "away": 0, "next": ""}
+    at = next((n + 1 for n, (key, *_) in enumerate(todo) if key == after), 0) if after else 0
+    todo = todo[at:] + todo[:at]
     fresh: dict[str, tuple[str, dict, Path]] = {}
+    away, since, last = reach.away(where for _, where, _ in todo), time.monotonic(), ""
     for key, where, rec in todo:
         if stop is not None and stop.is_set():
             break
-        if reach.is_away(where):
+        if longest is not None and time.monotonic() - since > longest:
+            out["next"] = last
+            break
+        last = key
+        if where in away:
             out["away"] += 1
             continue
         try:
@@ -807,21 +940,17 @@ def link(cfg: dict, root: Path, path: str, depth: int = 0, group: str = "", crea
             add(cfg, root, str(source), creator=creator, copy=False, catalog=False, group=group)
             out["added"] = 1
     else:
-        plan = split(root, path, depth, copy=False)
-        for n, pkg in enumerate(plan["packages"], 1):
-            if stop is not None and stop.is_set():
-                break
-            if pkg["added"]:
-                found = linked_at(root, Path(pkg["path"]))
-                if found:
-                    again.append(found[0])
-                continue   # (a copy in Hoard of it: left as it is)
-            say(f"Linking {n} of {len(plan['packages'])}: {pkg['name']}")
-            try:
-                add(cfg, root, pkg["path"], pkg["name"], creator or pkg["creator"], copy=False, catalog=False, group=group)
-                out["added"] += 1
-            except ValueError as e:
-                out["left"].append(f"{pkg['rel']}: {e}")
+        packages = split(root, path, depth, copy=False, say=say, stop=stop)["packages"]
+        new, linked = [pkg for pkg in packages if not pkg["added"]], linked_ones(root)
+        # (what's there already is read again; a copy in Hoard of one is left as it is)
+        again += [linked[at] for at in (_resolved(pkg["path"]) for pkg in packages if pkg["added"]) if at in linked]
+        try:
+            list_each(cfg, root, new, lambda pkg: {"name": pkg["name"], "creator": creator or pkg["creator"], "group": group}, out,
+                      lambda n, pkg: say(f"Linking {n} of {len(new)}: {pkg['name']}"), stop, path)
+        except BaseException:   # (what was linked before it went wrong shows, in Unity and Blender too)
+            if out["added"]:
+                build_catalog(cfg, root)
+            raise
     if again:
         say("Checking what's in Local already")
         if group:   # (in no folder of Local's yet: into this one; one you put in another stays there)
@@ -849,6 +978,39 @@ def remove(cfg: dict, root: Path, key: str) -> dict:
     sdir = local_dir(root)
     manifest = Manifest(sdir)
     rec = find(manifest, key)
+    deleted = _take_out(sdir, manifest, key, rec)
+    manifest.save()
+    build_catalog(cfg, root)
+    return {"deleted": deleted, "listed": bool(rec.get("location"))}
+
+
+@_writes
+def remove_some(cfg: dict, root: Path, keys: list[str], say=None, stop=None) -> dict:
+    """Take several items out of Local at once, each as remove() does: {"taken_out": how many, "deleted": files}. One that
+    has gone since is passed by. stop (an Event) ends it between two: those before it are out."""
+    sdir = local_dir(root)
+    manifest = Manifest(sdir)
+    out = {"taken_out": 0, "deleted": 0}
+    try:
+        for n, key in enumerate(dict.fromkeys(keys), 1):
+            if stop is not None and stop.is_set():
+                break
+            rec = manifest.assets.get(key)
+            if not isinstance(rec, dict):
+                continue
+            if say:
+                say(f"Take out of Local: {n:,} of {len(keys):,}")
+            out["deleted"] += _take_out(sdir, manifest, key, rec)
+            out["taken_out"] += 1
+    finally:   # (whatever happens, what's out is written down as out)
+        if out["taken_out"]:
+            manifest.save()
+            build_catalog(cfg, root)
+    return out
+
+
+def _take_out(sdir: Path, manifest: Manifest, key: str, rec: dict) -> int:
+    """The item's own part of it, but for saving Local's records: how many files were deleted."""
     deleted = 0
     if not rec.get("location"):
         try:
@@ -884,9 +1046,7 @@ def remove(cfg: dict, root: Path, key: str) -> dict:
     for old in pictures_dir().glob(key + ".*") if re.fullmatch(r"local-[0-9a-f]{12}", key) else []:
         old.unlink(missing_ok=True)
     manifest.assets.pop(key)
-    manifest.save()
-    build_catalog(cfg, root)
-    return {"deleted": deleted, "listed": bool(rec.get("location"))}
+    return deleted
 
 
 MAX_GROUP = 60   # a Local folder's name, at most (issue #479)
@@ -964,13 +1124,17 @@ def note_manifest(root: Path, key: str, m: dict) -> bool:
 
 def by_folder(root: Path, folder: str) -> tuple[str, dict] | None:
     """The Local item a catalog folder ("Local/...") names, as (key, record), or None."""
-    if not isinstance(folder, str) or not folder.startswith(LOCAL + "/"):
-        return None
+    return by_folders(root, [folder]).get(folder) if isinstance(folder, str) else None
+
+
+def by_folders(root: Path, folders: list) -> dict[str, tuple[str, dict]]:
+    """The same for several, reading Local's records once: {a folder: (key, record)}, for those that are there."""
+    wanted = {f[len(LOCAL) + 1:] for f in folders if isinstance(f, str) and f.startswith(LOCAL + "/")}
     sdir = local_dir(root)
-    if not (sdir / "_manifest.json").is_file():
-        return None
-    rest = folder[len(LOCAL) + 1:]
+    if not wanted or not (sdir / "_manifest.json").is_file():
+        return {}
+    out: dict[str, tuple[str, dict]] = {}
     for key, rec in Manifest(sdir).assets.items():
-        if rec.get("folder") == rest:
-            return key, rec
-    return None
+        if rec.get("folder") in wanted:
+            out.setdefault(f"{LOCAL}/{rec['folder']}", (key, rec))
+    return out

@@ -22,6 +22,9 @@ Open **Local** (in the bar at the top, or the **Local** tab in Downloads) and ch
 | Its picture | One you choose, else one of its images (one named like a preview first) | One you choose, else a copy of one of its images in `Local`, made again on **Rescan** |
 | Disk space | Takes as much again | Only that picture |
 
+To take out several at once, select them in Downloads, then choose **Remove from Local** under **More** in the selection
+bar, or with a right-click. Hoard asks once for all of them. Anything else you selected stays as it is.
+
 A single file can only be copied in; to list something where it is, choose its folder. Links (shortcuts) inside
 a folder are left out, and a folder that is itself a link can't be listed. A folder with your downloads folder
 inside it (your whole Documents folder, say) can't be added: it would bring Hoard's own downloads into Local. A file
@@ -114,8 +117,9 @@ it**, choose **Each folder inside it is a package**, or two or three levels down
 a package of its own, named for its folder; from two levels down, the folder above it is who made it (type a name
 under **Made by** to use it for all of them instead). Hoard lists what it would add before you choose **Add**.
 Files in the folders above are left out (the list says how many), Hoard's own downloads folder is never one of
-them, and up to 500 can be added at once. They're copied or listed together, as you choose, and **For** applies
-to them all. Adding the same folder again later only adds the folders that are new: those already in Local are
+them. They're copied or listed together, as you choose, and **For** applies to them all. Listed where they are,
+there can be any number of them. More than 500 could take a while, and Hoard says so first: you can keep using it
+meanwhile, and stop it from **Tasks**. Copied, it's up to 500 at a time. Adding the same folder again later only adds the folders that are new: those already in Local are
 marked in the list and left as they are. (Packages added with a beta of 3.0, before beta 6, aren't recognised this way.)
 
 ### From KonoAsset

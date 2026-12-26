@@ -2729,7 +2729,7 @@ let dlFade;
 async function confirmSync() {
   const data = (typeof DATA === "object" && DATA) || {};   // (not a store Hoard no longer reaches: 5.2.1)
   const on = Object.keys(STORE_NAMES).filter(s => (data.enabled || {})[s] !== false && !(data.retired || { jinxxy: true })[s]);
-  if (!on.length) { toast("No stores are switched on in Settings."); return; }
+  if (!on.length) { openStores(true); toast("Add a store first. Sync reads the ones you use."); return; }
   if (!await ask(tr("Sync reads what you own on {0}, then downloads anything new.", listed(on.map(s => STORE_NAMES[s]))) + "\n\n" +
                  tr("It can take a while. You can keep using Hoard, and stop it from Tasks."), "Start")) return;
   startSync();
@@ -3517,7 +3517,7 @@ async function loadTasks() {
   tasksTimer = setTimeout(loadTasks, 1500);
 }
 const OUTCOMES = { done: "Done", partial: "Partly done", failed: "Failed", stopped: "Stopped" };
-const STOPPABLE = ["download", "check-updates", "sync", "konoasset", "bblm"];   // (another tool's library: between products)
+const STOPPABLE = ["download", "check-updates", "sync", "konoasset", "bblm", "add-local"];   // (another tool's library, and Local: between products)
 // A time, as this computer writes one.
 function whenDone(iso) { const d = new Date(iso); return isNaN(d) ? "" : d.toLocaleString(document.documentElement.lang || undefined, { dateStyle: "medium", timeStyle: "short" }); }
 // How long it took from a to b, in seconds, minutes or hours.
@@ -6427,6 +6427,9 @@ async function chooseDroppedFolder(name) {
     toast(tr((r.data.errors[0] || {}).error || "That didn't work."));
   }
 }
+// More folders than this listed where they are, each a product of its own: said first that it could take a while. (Any
+// number can be: it was refused past 500.)
+const MANY_FOLDERS = 500, MANY_SAID = "That's {0} folders, so it could take a while. You can keep using Hoard meanwhile, and stop it from Tasks.";
 // Link one folder (linkdrop.describe's): asked how first, or, linked already, whether to check it for changes now.
 async function linkFolder(f) {
   let body;
@@ -6441,6 +6444,7 @@ async function linkFolder(f) {
       { value: "one", label: tr("As one product") },
       { value: "each", label: tr(f.folders === 1 ? "Each folder inside it as a product of its own (1 folder)"
                                                  : "Each folder inside it as a product of its own ({0} folders)", f.folders) }] });
+    if (f.folders > MANY_FOLDERS) blocks.push({ type: "text", tone: "warn", when: ["linkHow", "each"], text: tr(MANY_SAID, f.folders.toLocaleString()) });
     if (f.inside_linked) blocks.push({ type: "text", tone: "hint", text: tr(f.inside_linked === 1
       ? "1 folder inside it is linked already: it's checked for changes, not added again."
       : "{0} folders inside it are linked already: they're checked for changes, not added again.", f.inside_linked) });

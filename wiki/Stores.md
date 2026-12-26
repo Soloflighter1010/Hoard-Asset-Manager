@@ -16,6 +16,8 @@ Each store you use has a row:
   [Importing saved pages](#importing-saved-pages).
 - **Sign out** signs you out of that store in Hoard.
 
+**Add a store** has the stores you haven't said you use. Choose one to add it and sign in to it.
+
 At the top, **Refresh all stores** and **Download new** do every store at once. **Sync** (top
 right in the Library, outside the panel) does both in one go: it reads what you own, then downloads anything new.
 

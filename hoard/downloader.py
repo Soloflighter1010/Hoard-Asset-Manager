@@ -565,6 +565,9 @@ def _pause(dl, seconds: float) -> None:
 SAVE_EVERY = 10.0   # seconds: while downloading, a store's manifest is saved at most this often (Manifest.checkpoint)
 
 
+MAX_RECORDS = 512 * 1024 * 1024   # a store's _manifest.json, at most: Local's can list half a million files (local.MOST_FILES)
+
+
 class Manifest:
     """Per-store record of what's been downloaded and where."""
 
@@ -575,7 +578,7 @@ class Manifest:
         raw, trusted = {}, True
         if self.path.exists():
             try:
-                raw = read_json_file(self.path)
+                raw = read_json_file(self.path, MAX_RECORDS)
                 trusted = self._check(raw)
             except DataFileError as e:
                 aside = set_aside(self.path)
@@ -1161,7 +1164,7 @@ def local_manifests(root: Path) -> dict[str, dict]:
     if not mpath.exists():
         return {}
     try:
-        raw = read_json_file(mpath)
+        raw = read_json_file(mpath, MAX_RECORDS)
     except (DataFileError, PermissionError, OSError):
         return {}
     data, _ = clean_manifest(raw, mpath.parent, trust_links=check_seal(raw, mpath) in ("sealed", "unsealed"))
@@ -1176,7 +1179,7 @@ def read_manifests(root: Path) -> list[dict]:
         if not mpath.exists():
             continue
         try:
-            raw = read_json_file(mpath)
+            raw = read_json_file(mpath, MAX_RECORDS)
         except (DataFileError, PermissionError) as e:
             log(f"{store}: skipped its _manifest.json ({e})")
             continue
@@ -1722,7 +1725,7 @@ def check_integrity(root: Path, stop=None, progress=None, others=(), fresh_since
         for path in data_files:
             if path.is_file():
                 try:
-                    status = check_seal(read_json_file(path), path if path.name == "_manifest.json" else None)
+                    status = check_seal(read_json_file(path, MAX_RECORDS), path if path.name == "_manifest.json" else None)
                 except DataFileError:
                     status = "changed"
                 if status == "changed":
@@ -2120,7 +2123,7 @@ def cmd_verify(cfg: dict, root: Path) -> int:
         if not path.is_file():
             continue
         try:
-            status = check_seal(read_json_file(path), path if path.name == "_manifest.json" else None)
+            status = check_seal(read_json_file(path, MAX_RECORDS), path if path.name == "_manifest.json" else None)
         except DataFileError as e:
             status = "changed"
             log(f"  {path.relative_to(root)}: {e}")

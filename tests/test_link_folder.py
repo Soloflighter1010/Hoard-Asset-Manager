@@ -198,7 +198,7 @@ class ReadAgain(Base):
         self.assertEqual(downloads.problems([boots])[boots["tag_key"]], [{"kind": "folder"}], "its tile says so")
 
     def test_a_drive_thats_away_is_left_alone(self):
-        with mock.patch.object(local.reach, "is_away", return_value=True):
+        with mock.patch.object(local.reach, "away", lambda folders, wait=None: set(folders)):
             done = local.check_linked(self.cfg, self.root)
         self.assertEqual((done["away"], done["checked"]), (3, 0))
 
@@ -284,6 +284,42 @@ class TheServer(Base):
 class OnThePage(Base):
     """The page's side: a folder the window said where it is, linked as each folder inside it, kept in a folder of
     Local's; one it couldn't say, chosen by typing where it is, and linked already, so checked again."""
+
+    def test_so_many_it_could_take_a_while(self):
+        """Any number can be listed where they are: past 500, Hoard says first that it could take a while, both in Add to
+        Local and for a folder dropped on it."""
+        many = self.base / "Many"
+        for n in range(502):
+            (many / f"Pack {n:03}").mkdir(parents=True)
+        srv = server.AppServer(("127.0.0.1", 0), {**self.cfg, "setup_done": True}, lan=False)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        self.addCleanup(srv.server_close)
+        self.addCleanup(srv.shutdown)
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch()
+            page, errors = browser.new_page(viewport={"width": 1200, "height": 900}), []
+            page.on("pageerror", lambda e: errors.append(str(e)))
+            page.goto(srv.entry_url())
+            page.click('.apptabs a[href="/downloads"]')
+            page.wait_for_function("() => APP.active === 'downloads' && DATA && DATA.version")
+            page.click("#localAdd")
+            page.fill("#localPath", str(many))
+            page.click("#localLink")
+            page.select_option("#localDepth", "1")
+            said = page.locator("#localPreview li.warn")
+            said.wait_for()
+            self.assertTrue(said.inner_text().startswith("That's 502 folders, so it could take a while."))
+            self.assertEqual(page.locator("#localPreview li").last.inner_text(), "and 302 more")
+            page.click("#localCopy")
+            page.wait_for_function("() => document.querySelector('#localPreview').innerText.includes('more than 500 packages to copy')")
+            page.keyboard.press("Escape")
+            page.evaluate("f => { linkFolder(f); }", {"path": str(many), "name": "Many", "folders": 502, "files": 0, "linked": "", "inside_linked": 0})
+            said = page.locator("dialog[open] .hd-p.warn")
+            said.wait_for()
+            page.locator("dialog[open]").get_by_text("As one product").click()
+            said.wait_for(state="detached")   # (one product, however many folders)
+            self.assertEqual(errors, [])
+            browser.close()
 
     def test_dropped_folders(self):
         env = mock.patch.dict(os.environ, {"HOARD_DATA_DIR": str(self.base / "data")})

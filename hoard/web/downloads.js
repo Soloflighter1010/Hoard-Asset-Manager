@@ -1199,7 +1199,7 @@ async function bulkArchive() {
 // Delete the selected downloads' files, once you say so.
 async function bulkDelete() {
   const chosen = [...sel.ids].map(T.byId).filter(a => a && !isLocal(a) && !a.linked);
-  if (!chosen.length) { toast("Your own packages leave Local from their own panel: Take out of Local."); return; }
+  if (!chosen.length) { toast("Those are your own, in Local. Choose Remove from Local instead."); return; }
   const bytes = chosen.reduce((t, a) => t + a.size, 0);
   if (!await ask(tr(chosen.length === 1 ? "Delete the files Hoard downloaded for {0} ({1})?" : "Delete the files Hoard downloaded for {0} products ({1})?",
                     chosen.length === 1 ? chosen[0].name : chosen.length, sizeText(bytes)) + "\n\n" +
@@ -1211,6 +1211,27 @@ async function bulkDelete() {
   if (r.data.job) return afterQueuedJob(r, "delete-files", () => load().then(() => state.view === "space" && loadSpace()));
   if (state.view === "space") loadSpace();
   toast(tr(r.data.files === 1 ? "Deleted {0} file ({1})." : "Deleted {0} files ({1}).", r.data.files.toLocaleString(), sizeText(r.data.bytes)));
+}
+// Take the selected packages of your own out of Local, once you say so; anything else selected is left as it is.
+async function bulkLocalRemove() {
+  const chosen = [...sel.ids].map(T.byId).filter(a => a && isLocal(a)), n = chosen.length;
+  if (!n) return;
+  if (n === 1 && sel.ids.size === 1) return localAction("local-remove", chosen[0]);
+  const listed = chosen.filter(a => a.linked).length, others = sel.ids.size - n;
+  const what = tr(n === 1 ? "Take {0} out of Local?" : "Take {0} products out of Local?", n === 1 ? chosen[0].name : n.toLocaleString());
+  const files = listed === n ? tr("Nothing in their folders is touched.")
+    : !listed ? tr("Hoard's copies of them are deleted. Your originals aren't touched.")
+    : tr("Hoard's copies are deleted ({0}). Those listed where they are ({1}) are only taken off the list. Your originals aren't touched.",
+         (n - listed).toLocaleString(), listed.toLocaleString());
+  if (!await ask([what, files, others ? tr("Anything else you selected stays.") : ""].filter(Boolean).join("\n\n"), "Remove from Local", listed < n)) return;
+  setSelecting(false);
+  if (chosen.some(a => a.id === openId)) closeDetail();
+  const gone = new Set(chosen);
+  const r = await change("/api/local/remove", { folders: chosen.map(a => a.folder), confirm: true },
+    put => put(DATA, { assets: DATA.assets.filter(a => !gone.has(a)) }));
+  if (!r.ok) return;
+  if (r.data.job) return afterQueuedJob(r, "remove-local", () => load());
+  toast(r.data.taken_out === 1 ? tr("Took {0} out of Local.", chosen[0].name) : tr("Took {0} products out of Local.", r.data.taken_out.toLocaleString()));
 }
 /* ---------- a tab for each library folder (hoard/libraries.py): shown once there's more than the downloads folder */
 const libName = n => { const l = (DATA.libraries || []).find(l => String(l.n) === String(n)); return l ? libText(l) : tr("Another folder"); };
@@ -1473,7 +1494,13 @@ async function previewLocal() {
   list.hidden = true;
   if (!path) { previewFor = ""; return; }
   previewFor = key;
+  const waiting = depth && setTimeout(() => {   // (thousands of folders, or a slow drive)
+    if (previewFor !== key) return;
+    HoardUI.lists.show(list, "split", { head: tr("Looking in that folder..."), rows: [] }, tr);
+    list.hidden = false;
+  }, 400);
   const r = await apiPost("/api/local/preview", { path, depth, copy: $("#localCopy").checked });
+  clearTimeout(waiting);
   if (previewFor !== key) return;   // changed meanwhile
   if (!depth) {   // added whole: said only when its manifest names it (a path still being typed says nothing)
     const one = r.ok && r.data.packages[0];
@@ -1488,11 +1515,12 @@ async function previewLocal() {
   }
   list.hidden = false;
   if (!r.ok) { HoardUI.lists.show(list, "split", { head: r.data.error || "That folder can't be split.", rows: [] }, tr); return; }
-  const n = r.data.packages.length;
+  const n = r.data.count;
   HoardUI.lists.show(list, "split", { head: r.data.loose ? tr(r.data.loose === 1 ? "{0} packages; 1 file in the folders above is left out:" : "{0} packages; {1} files in the folders above are left out:", n, r.data.loose)
                                                         : tr(n === 1 ? "1 package:" : "{0} packages:", n),
-    rows: r.data.packages.slice(0, 200).map(p => ({ name: p.name, creator: p.creator ? tr("by {0}", p.creator) : "", added: !!p.added, ready: !!p.ready })),
-    more: n > 200 ? tr("and {0} more", n - 200) : "" }, tr);
+    rows: r.data.packages.map(p => ({ name: p.name, creator: p.creator ? tr("by {0}", p.creator) : "", added: !!p.added, ready: !!p.ready })),
+    more: n > r.data.packages.length ? tr("and {0} more", (n - r.data.packages.length).toLocaleString()) : "",
+    warn: n > MANY_FOLDERS ? tr(MANY_SAID, n.toLocaleString()) : "" }, tr);
 }
 // Add a folder (or each of its folders) to Local.
 async function addLocal() {
@@ -1697,7 +1725,8 @@ const T = {
       { label: "New folder...", run: () => newLocalFolder(own) },
       ...(own.some(a => a.group) ? [{ label: "Take out of its folder", run: () => moveToLocalFolder("", own) }] : [])] });
     groups.push({ name: "More", items: [{ label: "Archive", hint: "Still yours, out of the way: in Archive.", run: bulkArchive }, ...ADULT_ACTIONS(),
-                                        { label: "Delete downloaded files", hint: DELETE_HINT, run: bulkDelete, danger: true }] });
+      ...(own.length ? [{ label: "Remove from Local", hint: "Off the list, with Hoard's copies. Your originals stay.", run: bulkLocalRemove, danger: true }] : []),
+      ...(own.length && own.length === sel.ids.size ? [] : [{ label: "Delete downloaded files", hint: DELETE_HINT, run: bulkDelete, danger: true }])] });
     return { main: [], groups };
   },
 };

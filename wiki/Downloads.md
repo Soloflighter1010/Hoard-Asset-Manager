@@ -391,8 +391,9 @@ Choose several (tick their boxes, Ctrl- or Shift-click, or **Select** on a touch
 bar or right-click: **Tags**, **Sets**, **Projects** (put them in a Unity project, or start a new one with them: see
 [Projects](Projects#from-anywhere-in-your-library)), **Move** (to another library folder), and under **More**, **Archive** (as in
 the Library; the files stay) or **Delete downloaded files** (after you confirm; anything of your own in their folders
-stays, and what's in your library can be downloaded again). Those work in every view, not just this one. Your
-own folders listed in Local where they are aren't counted: they aren't Hoard's to free.
+stays, and what's in your library can be downloaded again). For your own in Local, there's **Remove from Local** there
+too: see [Your Own Packages](Your-Own-Packages). Those work in every view, not just this one. Your own folders listed
+in Local where they are aren't counted: they aren't Hoard's to free.
 
 ### Changing a download: make an editable copy
 

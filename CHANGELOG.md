@@ -294,6 +294,24 @@ pages should look and work as they did in 5.3.4, so if anything looks or acts di
 - **Release builds sign in a job of their own** (#600), and this is the first release built that way. Hoard 5.1's
   old build files are gone.
 
+## 5.3.5
+
+Hoard 5.3.5 fixes signing in for new users: a store you haven't signed in to no longer says it's signed in, and Stores
+opens from every page.
+
+### Fixed
+
+- **A store you never signed in to no longer says it's signed in** (#769). If you went through setup without signing in,
+  Hoard still read your stores, and each one gave it a cookie, as it does to anyone who opens its page. Hoard took that
+  for a sign-in, so Stores had only **Sign out**, beside "Not signed in. Choose Sign in". When a store asks Hoard to sign
+  in, its row in Stores has **Sign in** again.
+- **Stores in the Menu opens from Downloads and Local.** It did nothing there. Chosen while Stores was open already, it
+  closed it, and with Hoard opened on Downloads its list was empty.
+- **Setup reads only the stores you signed in to.** It read every store you picked, so the ones you'd left for later all
+  said something had gone wrong.
+- **Hoard on a Mac isn't offered a beta with nothing for Macs.** Betas are made for Windows and Linux only for now, so
+  with **Get beta updates** on, a Mac was offered an update it couldn't install, and never this one.
+
 ## 5.3.4
 
 Hoard 5.3.4 adds **Redline**, a red-and-blue theme, and shows Settings' themes in tabs by kind, each with a picture of

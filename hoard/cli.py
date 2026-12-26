@@ -81,6 +81,7 @@ def cmd_login(cfg, store):
         input(f"Sign in to {STORES[store]['label']} in the browser window, then press Enter here... ")
         ctx.close()
     check_saved_signin(cfg, store)
+    Library(LIBRARY_FILE).signing_in(store)
     print(f"Saved in {profile_dir(cfg, store)}, {signin_protection(cfg)}. Never share that folder.")
 
 
