@@ -28,7 +28,7 @@ Jinxxy doesn't allow apps to reach its customers' accounts: no inventory reads, 
 Next, from the compliance plan (no issues yet):
 
 - [ ] Manual workflow:
-  - each store's capabilities as flags;
+  - each store's capabilities as flags: done, as the capability policy (#687);
   - a download watcher for purchases downloaded in your own browser;
   - metadata editing: done, as Local's **Edit...** (#416);
   - file matching, checksums and local version history.
