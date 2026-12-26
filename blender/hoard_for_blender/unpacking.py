@@ -23,6 +23,11 @@ class Package(prefabs.Files):
         self.items: dict[str, contents.Item] = {}
         for item in sorted((i for i in held.items if i.guid), key=lambda i: i.archive != first):
             self.items.setdefault(item.guid, item)
+        self.switches: dict[str, tuple] = {}   # {the GUID of an animator, an animation, a menu or a list of settings: the package it's in}
+        for where, looks in sorted(held.looks.items(), key=lambda w: w[0] != first):
+            for guid in looks.get("switches", ()) if isinstance(looks, dict) else ():
+                if isinstance(guid, str):
+                    self.switches.setdefault(guid, where)
         self.texts: dict[str, bytes] = {}
         self.metas: dict[str, str] = {}
         self.where: dict[contents.Item, Path] = {}
@@ -116,6 +121,8 @@ def _read_texts(lib, product, where: tuple, package: Package, tell, stop) -> Non
         nonlocal total
         which = kinds.get(guid)
         text, other = part == "asset" and which in (contents.PREFAB, contents.MATERIAL), part == "asset" and guid not in package.items
+        if other and guid in package.texts:   # (one read from a package before this: the prefab's own comes first)
+            return False
         if not (text or part == "asset.meta" and which == contents.MODEL) and not (other and size <= animators.MAX_CONTROLLER) or \
                 size > prefabs.MAX_PREFAB or total + size > MOST_TEXT:
             return False
@@ -144,11 +151,13 @@ def _named(package: Package, first: str) -> tuple[set[str], set[tuple]]:
         item = package.items.get(guid)
         if item is not None and item.kind in (contents.PREFAB, contents.MATERIAL) and guid not in package.texts:
             more.add(item.archive)
+        elif item is None and guid not in package.texts and guid in package.switches:   # (an animator in another of its packages)
+            more.add(package.switches[guid])
         text = package.texts.get(guid) or package.metas.get(guid, "").encode()
         for found in map(bytes.decode, _GUID.findall(text)):
             if found not in seen:
                 seen.add(found)
-                if found in package.items:
+                if found in package.items or found in package.texts or found in package.switches:
                     waiting.append(found)
     return seen, more
 
