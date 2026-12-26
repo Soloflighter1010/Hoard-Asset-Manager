@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Drag a material by its picture.** Press on a material's picture and move, as you can on its name: it goes along with the pointer, and
+  onto the part you let go over.
 - **Fixed: shape keys a prefab sets could come in at 0.** A shape key you set on a prefab in Unity now comes in as you set it, in three
   cases where it didn't:
   - **An outfit linked to the body.** VRCFury's Blendshape Link made each of the outfit's shape keys follow the body's of the same name,
