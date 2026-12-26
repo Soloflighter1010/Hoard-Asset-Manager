@@ -77,8 +77,8 @@ Unity materials.
   background as you scroll to it. That takes a few seconds, once: the picture is kept until its file changes. One with nothing to see, such as a
   sound, has its kind's icon. To turn it off, untick **Draw pictures of what's in your Unity projects** in the add-on's preferences.
 - **They come from Hoard.** Hoard (6.0 beta 10 or newer) says which projects it has each time you open its **Projects** page. With an older
-  Hoard, you see the projects that have [Hoard for Unity](Hoard-for-Unity) in them. Choose **Reload** once the list has
-  changed.
+  Hoard (0.7.2), they're the projects on its **Projects** page all the same, which it shares with the Creator Companion and ALCOM,
+  and any that have [Hoard for Unity](Hoard-for-Unity) in them. Choose **Reload** once the list has changed.
 
 ## Send a model to Unity
 
