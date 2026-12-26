@@ -7,6 +7,10 @@
 - **Packages, `.zip`s and Assets stand out in the folders.** A Unity package has a box beside it, a `.zip` a zip, and the **Assets** and
   **Packages** that a project or a package keeps its files in a drive, with each package in a project's **Packages** as a box too. They
   used to look like any other folder. The folder that everything is in is in a frame at the top, and pointing at one says what it is.
+- **Fixed: a big prefab could stop importing with "Singular matrix".** When the first bone an outfit's mesh is on was scaled to nothing
+  in Unity, as parts that are switched off often are, Hoard couldn't work out where some of its points go, and the whole import stopped.
+  Now those points are fitted on the other bones they're on, or as near as Hoard can, the rest comes in as before, and the import
+  says which parts that was.
 
 ## 0.7.2
 
