@@ -5,13 +5,15 @@ readers (tests/test_prefabs.py, with tiny models this writes) and by those run i
 from __future__ import annotations
 
 import struct
+import zlib
 
 from hoard import fbxparts
 
 GUID = {n: f"{k:032x}" for k, n in enumerate((
     "Kitsu.fbx", "Jacket.fbx", "Kitsu.prefab", "Mine.prefab", "Mine again.prefab", "Jacket.prefab", "Hat.prefab", "Fish.prefab", "Skin.mat", "Cloth.mat",
     "Red.mat", "FX.controller", "Values.asset", "Scarf on.anim", "Scarf off.anim", "Badge off.anim", "skin.png", "cloth.png", "Bare.prefab", "Broken.prefab", "Plain.prefab",
-    "Unpacked.prefab", "Twins.prefab", "Brooch.prefab", "Single.fbx", "Single.prefab", "Old jacket.fbx", "Old jacket.prefab"), 0xE00)}
+    "Unpacked.prefab", "Twins.prefab", "Brooch.prefab", "Single.fbx", "Single.prefab", "Old jacket.fbx", "Old jacket.prefab",
+    "Cape.fbx", "All unpacked.prefab", "Cape alone.prefab"), 0xE00)}
 CUBE = "{fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}"
 NONE = "{fileID: 0}"
 DESCRIPTOR = "{fileID: 542108242, guid: 67cc4cb7839cd3741b63733d5adf0442, type: 3}"
@@ -166,25 +168,31 @@ def placed(number: int, name: str, parent: int, place, more=(), on: int = 1):
                                           "m_Father": here(parent)}), *more]
 
 
-def unpacked(data: bytes, source: str) -> list:
-    """An avatar as Unity leaves it once its model is unpacked: each of the model's nodes an object of the prefab's own. The top one is
-    1000, and its Transform 1001."""
+def unpacked(data: bytes, source: str, name: str = "Unpacked", first: int = 1000, within: int = 0, at=(2, 0, 0), materials=("Skin.mat",)) -> list:
+    """A model as Unity leaves it once it's unpacked: each of its nodes an object of the prefab's own. The top one is numbered first, its
+    Transform one more, and the model's nodes 10 more each, in their order."""
     model = fbxparts.read(data)
-    metres, numbers = fbxparts.metres(model), {n: 1010 + k * 10 for k, n in enumerate(model.nodes)}
+    metres, axes, numbers = fbxparts.metres(model), fbxparts.axes(model), {n: first + 10 + k * 10 for k, n in enumerate(model.nodes)}
     of = {held: n for n, held in fbxparts.numbers(model).items()}
-    out = thing(1000, "Unpacked", 0, (2, 0, 0))
+    stands = lambda n: fbxparts.turned(fbxparts.place(n, metres), axes) if axes and n.parent is None else fbxparts.place(n, metres)   # noqa: E731
+    out = thing(first, name, within, at)
     for n in model.nodes:
         more = []
         if n.mesh is not None:
             bones = [b for b in model.nodes if b.mesh is None and b.parent is not None]
-            more = [(137, numbers[n] + 2, "SkinnedMeshRenderer", {"m_GameObject": here(numbers[n]), "m_Enabled": 1, "m_Materials": [ref("Skin.mat", 2100000, 2)],
+            more = [(137, numbers[n] + 2, "SkinnedMeshRenderer", {"m_GameObject": here(numbers[n]), "m_Enabled": 1, "m_Materials": [ref(m, 2100000, 2) for m in materials],
                 "m_Mesh": ref(source, of[("Mesh", n.name)]), "m_Bones": [here(numbers[b] + 1) for b in bones], "m_BlendShapeWeights": [0, 0],
                 "m_RootBone": here(numbers[bones[0]] + 1)})]
-        out += placed(numbers[n], n.name, numbers[n.parent] + 1 if n.parent else 1001, fbxparts.place(n, metres), more)
+        out += placed(numbers[n], n.name, numbers[n.parent] + 1 if n.parent else first + 1, stands(n), more)
     return out
 
 
-def package(kitsu: bytes, jacket: bytes, single: bytes) -> tuple[dict, dict]:
+def numbered(data: bytes, name: str, first: int) -> int:
+    """The number unpacked() gives a node's object."""
+    return first + 10 + 10 * [n.name for n in fbxparts.read(data).nodes].index(name)
+
+
+def package(kitsu: bytes, jacket: bytes, single: bytes, cape: bytes) -> tuple[dict, dict]:
     """({a GUID: (its path, its bytes)}, {a GUID: its .meta}) for sample_library.package(). What's in it:
 
     - Kitsu.prefab: the avatar. Its model with VRChat's descriptor on it; the jacket, a hat and a fish, each a prefab of its own;
@@ -194,6 +202,10 @@ def package(kitsu: bytes, jacket: bytes, single: bytes) -> tuple[dict, dict]:
     - Hat.prefab: one of Unity's cubes, for the avatar's head. Fish.prefab: another, that's turned off as the avatar is built.
     - Mine.prefab: Kitsu.prefab without the fish, in red. Mine again.prefab: Mine.prefab, higher up.
     - Unpacked.prefab: the avatar with its model unpacked, two metres to the side, and the jacket on it.
+    - All unpacked.prefab: the avatar with its model unpacked, and a cape with its own unpacked too, that VRCFury joins to its hips.
+      The cape's model faces the other way (it was saved so); a bone of its sleeve rests turned, at a hundredth of the size it was put on the
+      mesh at; and its faces use its materials in another order than its slots', one of which none uses. Its toggle begins off, and hides the
+      avatar's chest when it's on; another, that begins on, is a smile. Cape alone.prefab: that cape by itself.
     - Twins.prefab: the jacket's model twice. The first is red, with its smile on and an arm turned; the second is as the model has it.
     - Brooch.prefab: the jacket's model, with one of Unity's cubes on its chest bone.
     - Single.prefab: a model with one top node, that Unity takes for the model itself, half a metre up.
@@ -202,14 +214,14 @@ def package(kitsu: bytes, jacket: bytes, single: bytes) -> tuple[dict, dict]:
     - Bare.prefab: nothing to see. Broken.prefab: a model that isn't in the package.
     """
     of = {}
-    for name, data in (("Kitsu.fbx", kitsu), ("Jacket.fbx", jacket), ("Single.fbx", single)):
+    for name, data in (("Kitsu.fbx", kitsu), ("Jacket.fbx", jacket), ("Single.fbx", single), ("Cape.fbx", cape)):
         found = fbxparts.numbers(fbxparts.read(data), "")
         of[name] = lambda kind, place, found=found: next(n for n, (k, p) in found.items() if k == kind and p.rsplit("/", 1)[-1] == place)
     body, coat = of["Kitsu.fbx"], of["Jacket.fbx"]
     inside = lambda instance, number: (instance ^ number) & BIG   # noqa: E731
     jacket_top, ribbon = coat("GameObject", ""), coat("Transform", "Ribbon")
     files = {
-        "Kitsu.fbx": kitsu, "Jacket.fbx": jacket, "Single.fbx": single, "Old jacket.fbx": jacket, "FX.controller": controller(), "Values.asset": values(Clothes_Scarf=0),
+        "Kitsu.fbx": kitsu, "Jacket.fbx": jacket, "Single.fbx": single, "Cape.fbx": cape, "Old jacket.fbx": jacket, "FX.controller": controller(), "Values.asset": values(Clothes_Scarf=0),
         "Skin.mat": material("Skin", "skin.png"), "Red.mat": material("Red", None),
         "Cloth.mat": material("Cloth", "cloth.png", {"_ShaderOptimizerEnabled": 0, "_EnableUDIMDiscardOptions": 1, "_UDIMDiscardUV": 0, "_UDIMDiscardRow0_1": 0}),
         "Scarf on.anim": clip("Scarf on", ("Scarf", 1, "m_IsActive", 1)), "Scarf off.anim": clip("Scarf off", ("Scarf", 1, "m_IsActive", 0)),
@@ -243,6 +255,16 @@ def package(kitsu: bytes, jacket: bytes, single: bytes) -> tuple[dict, dict]:
     arm, coated = coat("Transform", "Upper Arm_L"), coat("SkinnedMeshRenderer", "Jacket")
     files["Unpacked.prefab"] = text(*unpacked(kitsu, "Kitsu.fbx"), (114, 5, "MonoBehaviour", {"m_GameObject": here(1000), "m_Enabled": 1, "m_Script": DESCRIPTOR, "m_Name": ""}),
                                     used(WORN_ONE, "Jacket.prefab", parent=1001))
+    caped = lambda within: [*unpacked(cape, "Cape.fbx", "Cape set", 5000, within, (0, 0, 0), ("Red.mat", "Skin.mat", "Cloth.mat")),   # noqa: E731
+        fury(5001 + 5, 5000, ("ArmatureLink", {"propBone": here(numbered(cape, "Hips", 5000)), "linkTo": [{"useBone": 1, "bone": 0, "useObj": 0, "obj": NONE, "offset": ""}],
+            "recursive": 1, "alignPosition": 1, "alignRotation": 1, "alignScale": 1, "autoScaleFactor": 1, "scalingFactorPowersOf10Only": 1, "skinRewriteScalingFactor": 1})),
+        fury(5001 + 6, 5000, ("Toggle", {"name": "Clothes/Cape", "state": does(2), "defaultOn": 0, "slider": 0}), ("ObjectToggleAction", {
+            "obj": here(numbered(cape, "Cape", 5000)), "mode": 0}), ("BlendShapeAction", {"blendShape": "Hide chest", "blendShapeValue": 100, "allRenderers": 1})),
+        fury(5001 + 7, 5000, ("Toggle", {"name": "Face/Smile", "state": does(1), "defaultOn": 1, "slider": 0}), ("BlendShapeAction", {
+            "blendShape": "Smile", "blendShapeValue": 40, "allRenderers": 1}))]
+    files["All unpacked.prefab"] = text(*unpacked(kitsu, "Kitsu.fbx"), (114, 5, "MonoBehaviour", {"m_GameObject": here(1000), "m_Enabled": 1, "m_Script": DESCRIPTOR, "m_Name": ""}),
+                                        *caped(1001))
+    files["Cape alone.prefab"] = text(*caped(0))
     files["Twins.prefab"] = text(*thing(10, "Twins"),
         used(COAT, "Jacket.fbx", [(jacket_top, "m_Name", "First"), (coated, "m_Materials.Array.data[0]", ref("Red.mat", 2100000, 2)),
                                   (coated, "m_BlendShapeWeights.Array.data[0]", 100), (arm, "m_LocalRotation.x", 0.5), (arm, "m_LocalRotation.w", 0.866)], parent=11),
@@ -258,6 +280,7 @@ def package(kitsu: bytes, jacket: bytes, single: bytes) -> tuple[dict, dict]:
     folder = lambda name: "Models" if name.endswith(".fbx") else "Animator" if name.endswith((".controller", ".anim", ".asset")) else "Materials" if name.endswith(".mat") else ""   # noqa: E731
     return ({GUID[n]: ("/".join(filter(None, ("Assets/Kitsu", folder(n), n))), data) for n, data in files.items()},
             {GUID["Kitsu.fbx"]: meta("Kitsu.fbx", {"Skin": "Skin.mat"}), GUID["Old jacket.fbx"]: meta("Old jacket.fbx", {}), GUID["Single.fbx"]: meta("Single.fbx", {}),
+             GUID["Cape.fbx"]: meta("Cape.fbx", {}),
              GUID["Jacket.fbx"]: meta("Jacket.fbx", {"Cloth": "Cloth.mat"})})
 
 
@@ -271,6 +294,10 @@ def _value(v) -> bytes:
         return b"L" + struct.pack("<q", v)
     if isinstance(v, float):
         return b"D" + struct.pack("<d", v)
+    if isinstance(v, tuple):   # (an array, packed as Blender packs one)
+        kind = "d" if isinstance(v[0], float) else "i"
+        data = zlib.compress(struct.pack(f"<{len(v)}{kind}", *v))
+        return kind.encode() + struct.pack("<III", len(v), 1, len(data)) + data
     data = v if isinstance(v, bytes) else v.encode()
     return b"S" + struct.pack("<I", len(data)) + data
 
@@ -287,23 +314,29 @@ def _record(name: str, given: list, inside: list, at: int) -> bytes:
     return struct.pack("<IIIB", begins + len(out), len(given), len(data), len(called)) + called + data + out
 
 
-def tiny(nodes: list, unit: float = 100.0) -> bytes:
+def tiny(nodes: list, unit: float = 100.0, backwards: bool = False) -> bytes:
     """An .fbx with only what Hoard reads of one: nodes [(its name, the name of the one it's in or None, where, {"mesh": the
-    mesh's name, "materials": [...], "shapes": [...], "bones": it's on a skeleton})]."""
+    mesh's name, "materials": [...], "shapes": [...], "bones": it's on a skeleton, "faces": (the slot each of its faces has), "binds": {a bone:
+    where it was as the mesh was put on it}, "size": how big it is})]. backwards: it was saved facing the other way."""
     sort = lambda name, kind: name.encode() + b"\0\1" + kind.encode()   # noqa: E731
     setting = lambda name, *values: ("P", [name, name, "", "A", *values], [])   # noqa: E731
     things, links, numbers = [], [], {}
     for n, (name, parent, at, more) in enumerate(nodes, 1):
         key = numbers[name] = n * 1000
         things.append(("Model", [key, sort(name, "Model"), "Mesh" if "mesh" in more else "LimbNode"], [("Properties70", [], [
-            setting("Lcl Translation", *map(float, at))])]))
+            setting("Lcl Translation", *map(float, at)), setting("Lcl Scaling", *[float(more.get("size", 1))] * 3)])]))
         links.append((key, numbers.get(parent, 0)))
         if "mesh" in more:
-            things.append(("Geometry", [key + 1, sort(more["mesh"], "Geometry"), "Mesh"], []))
+            things.append(("Geometry", [key + 1, sort(more["mesh"], "Geometry"), "Mesh"], [
+                ("LayerElementMaterial", [0], [("MappingInformationType", ["ByPolygon"], []), ("Materials", [more["faces"]], [])])] if more.get("faces") else []))
             links.append((key + 1, key))
             if more.get("bones"):
                 things.append(("Deformer", [key + 2, sort("", "Deformer"), "Skin"], []))
                 links.append((key + 2, key + 1))
+                for k, (bone, (x, y, z)) in enumerate((more.get("binds") or {}).items()):
+                    things.append(("Deformer", [key + 200 + k, sort("", "SubDeformer"), "Cluster"], [
+                        ("TransformLink", [(1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, float(x), float(y), float(z), 1.0)], [])]))
+                    links += [(key + 200 + k, key + 2), (numbers[bone], key + 200 + k)]
             if more.get("shapes"):
                 things.append(("Deformer", [key + 3, sort("", "Deformer"), "BlendShape"], []))
                 links.append((key + 3, key + 1))
@@ -314,7 +347,9 @@ def tiny(nodes: list, unit: float = 100.0) -> bytes:
                 things.append(("Material", [key + 500 + k, sort(called, "Material"), ""], []))
                 links.append((key + 500 + k, key))
     out = b"Kaydara FBX Binary  \0\x1a\0" + struct.pack("<I", 7400)
-    for record in (("GlobalSettings", [], [("Properties70", [], [setting("UnitScaleFactor", unit)])]), ("Objects", [], things),
+    for record in (("GlobalSettings", [], [("Properties70", [], [setting("UnitScaleFactor", unit), *(
+            setting(k, v) for k, v in (("UpAxis", 1), ("UpAxisSign", 1), ("FrontAxis", 2), ("FrontAxisSign", -1 if backwards else 1), ("CoordAxis", 0),
+                                       ("CoordAxisSign", -1 if backwards else 1)))])]), ("Objects", [], things),
                    ("Connections", [], [("C", ["OO", child, parent], []) for child, parent in links])):
         out += _record(*record, len(out))
     return out + bytes(13)
@@ -328,10 +363,13 @@ SKELETON = [("Armature", None, (0, 0, 0)), ("Hips", "Armature", (0, 1, 0)), ("Sp
 WORN = ("Armature", "Hips", "Spine", "Chest", "Shoulder_L", "Shoulder_R", "Upper Arm_L", "Upper Arm_R")   # the jacket's bones
 
 
-def tiny_models() -> tuple[bytes, bytes, bytes]:
-    """The avatar's model, the jacket's, and one with a single top node, small enough to read a test by."""
+def tiny_models() -> tuple[bytes, bytes, bytes, bytes]:
+    """The avatar's model, the jacket's, one with a single top node, and the cape's, small enough to read a test by."""
     bones = [(*b, {}) for b in SKELETON]
     return (tiny([*bones, ("Body", None, (0, 0, 0), {"mesh": "Body", "materials": ["Skin"], "shapes": ["Hide chest", "Smile"], "bones": True})]),
             tiny([*(b for b in bones if b[0] in WORN), ("Ribbon", "Chest", (0, 0, 0.1), {}), ("Ribbon end", "Ribbon", (0, -0.2, 0), {}),
                   ("Jacket", None, (0, 0, 0), {"mesh": "Jacket", "materials": ["Cloth"], "shapes": ["Smile"], "bones": True})]),
-            tiny([("Only", None, (0, 1, 0), {}), ("Tail", "Only", (0, 0.5, 0), {}), ("Fur", "Only", (0, 0, 0), {"mesh": "Fur", "materials": ["Fur"], "bones": True})]))
+            tiny([("Only", None, (0, 1, 0), {}), ("Tail", "Only", (0, 0.5, 0), {}), ("Fur", "Only", (0, 0, 0), {"mesh": "Fur", "materials": ["Fur"], "bones": True})]),
+            tiny([*((*b[:3], {"size": 0.01} if b[0] == "Upper Arm_L" else {}) for b in SKELETON if b[0] in WORN),
+                  ("Cape", None, (0, 0, 0), {"mesh": "Cape", "materials": ["Lining", "Unused", "Cloak", "Trim"], "shapes": ["Smile"], "bones": True, "faces": (2, 2, 0, 3, 0, 3),
+                                             "binds": {"Hips": (0, 1, 0), "Upper Arm_L": (0.15, 1.5, 0)}})], backwards=True))

@@ -261,6 +261,7 @@ The newest work, and what's left before 6.0 besides Unity 6 (#442).
 - [x] [#774](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/774) — Hoard for Blender: import from your Unity projects.
 - [x] [#775](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/775) — Projects: a picture of the scene, taken as Unity closes.
 - [x] [#777](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/777) — Select several: remove the ones you chose from Local.
+- [x] [#784](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/784) — Hoard for Blender: avatars whose models were unpacked come in right, and their toggles are switches.
 - [x] [#750](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/750) — Mac builds back in the betas.
 - [ ] [#751](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/751) — The promo films, posters and store covers made again for 6.0.
 

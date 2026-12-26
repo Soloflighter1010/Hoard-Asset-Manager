@@ -5,7 +5,8 @@
 ### New
 
 - **From Blender back to Unity** (#673): Hoard for Blender 0.6.0 sends a model to any of the Unity projects Hoard has, and keeps
-  what you've imported in Blender's Asset Browser, to drag into any file. It has
+  what you've imported in Blender's Asset Browser, to drag into any file. An avatar's toggles are switches in it now, and
+  avatars whose models were unpacked in Unity come in as they should. It has
   [releases of its own](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/Hoard-for-Blender#installing).
 
 ### Better

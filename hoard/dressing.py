@@ -61,12 +61,14 @@ def humans_in(meta: str) -> dict[str, str]:
 
 class Dressed:
     """avatar (the avatar's own node, or None), body (the top node of the model that has its skeleton), human ({a human bone: its
-    node}), onto ({a node: the avatar's node it becomes}), snapped (those that go exactly where the avatar's bone is, as VRCFury
-    does it, rather than staying where they stand), follow ([(a node with a mesh, the node whose shape keys it follows, None
+    node}), onto ({a node: the avatar's node it becomes}), snapped ({those that go exactly where the avatar's bone is, as VRCFury
+    does it, rather than staying where they stand: how big they are there}, as sized() has it), follow ([(a node with a mesh, the node whose shape keys it follows, None
     for all or {its shape: the other's})]), shows ({a node: whether it's on as the avatar begins}), keys ([(a node with a mesh, or
     None for all of them, a shape key, 0 to 100)], as it begins), wants ({a node of an outfit that has no avatar with it: the
     human bone, or the bone's name, it's to go on}), after ([(a node with a mesh, the name of the avatar's mesh whose shape keys
-    it's to follow, as in follow)], for the same) and cut ({a node with a mesh: [(which of its materials, which of
+    it's to follow, as in follow)], for the same), switches (its toggles, as toggles.Switch has them), rest ({a node a switch turns on or off:
+    whether it's on with all of them off}), from_switches (how
+    many of keys come before those of the switches that begin on) and cut ({a node with a mesh: [(which of its materials, which of
     its UV maps, {(across, up)})]}: the tiles of that map its shader doesn't draw)."""
 
     def __init__(self):
@@ -74,12 +76,15 @@ class Dressed:
         self.body: Node | None = None
         self.human: dict[str, Node] = {}
         self.onto: dict[Node, Node] = {}
-        self.snapped: set[Node] = set()
+        self.snapped: dict[Node, tuple[Node, Node, float | str]] = {}
         self.follow: list[tuple[Node, Node, dict | None]] = []
         self.shows: dict[Node, bool] = {}
         self.keys: list[tuple[Node | None, str, float]] = []
         self.wants: dict[Node, str] = {}
         self.after: list[tuple[Node, str, dict | None]] = []
+        self.switches: list = []
+        self.rest: dict[Node, bool] = {}
+        self.from_switches = 0
         self.cut: dict[Node, list[tuple[int, int, set[tuple[int, int]]]]] = {}
 
     def visible(self, node: Node) -> bool:
@@ -195,16 +200,28 @@ def _named_object(prefab: Prefab, value) -> Node | None:
     return prefab.by_number.get(whole(value.get("fileID"))) if isinstance(value, dict) and not value.get("guid") else None
 
 
-def _onto(out: Dressed, node: Node, bone: Node, renamed, below: bool, snapped: bool) -> None:
-    """node becomes bone; and below: what's in it becomes what's in bone, by name (renamed(a name): as the avatar has it)."""
+def sized(data: dict) -> float | str:
+    """How big VRCFury's Armature Link has a bone, where the avatar's is: so many times that one, by the number it's given; "tens" or
+    "auto", as many as its first bone is of the avatar's, to the nearest 10, 100... or exactly; or "own", its size as it was."""
+    if str(data.get("alignScale", "1")) != "1":
+        return "own"
+    if str(data.get("autoScaleFactor", "1")) != "1":
+        return num(data.get("skinRewriteScalingFactor")) or 1.0
+    return "tens" if str(data.get("scalingFactorPowersOf10Only", "1")) == "1" else "auto"
+
+
+def _onto(out: Dressed, node: Node, bone: Node, renamed, below: bool, snapped: float | str | None) -> None:
+    """node becomes bone; and below: what's in it becomes what's in bone, by name (renamed(a name): as the avatar has it). snapped: it goes
+    exactly there, this big (sized)."""
+    first = (node, bone)
     waiting = [(node, bone)]
     while waiting:
         node, bone = waiting.pop()
         if node is bone or node in out.onto:
             continue
         out.onto[node] = bone
-        if snapped:
-            out.snapped.add(node)
+        if snapped is not None:
+            out.snapped[node] = (*first, snapped)
         if below:
             theirs = {c.name: c for c in bone.children[::-1]}
             alike = {plain(c.name): c for c in bone.children[::-1]}
@@ -233,7 +250,7 @@ def _joined(out: Dressed, prefab: Prefab, node: Node, fields: dict, inside: dict
                 if prop is not None and bone is not None:
                     suffix = str(data.get("removeBoneSuffix") or "")
                     snapped = str(data.get("alignPosition", "0")) == "1" and str(data.get("alignRotation", "0")) == "1"
-                    _onto(out, prop, bone, lambda name: name.replace(suffix, "") if suffix else name, str(data.get("recursive", "1")) == "1", snapped)
+                    _onto(out, prop, bone, lambda name: name.replace(suffix, "") if suffix else name, str(data.get("recursive", "1")) == "1", sized(data) if snapped else None)
                     break
         elif kind == "BlendShapeLink":
             base = _mesh_at(out, inside, str(data.get("baseObj") or "Body"))
@@ -246,14 +263,14 @@ def _joined(out: Dressed, prefab: Prefab, node: Node, fields: dict, inside: dict
         if bone is not None:
             before, after = str(fields.get("prefix") or ""), str(fields.get("suffix") or "")
             _onto(out, node, bone, lambda name: name[len(before) if name.startswith(before) else 0:len(name) - len(after) if after and name.endswith(after) else None],
-                  True, False)
+                  True, None)
     elif "boneReference" in fields and "attachmentMode" in fields:
         which = whole(fields.get("boneReference"), 55)
         bone = out.human.get(HUMAN[which]) if 0 <= which < len(HUMAN) else out.avatar or out.body
         for step in str(fields.get("subPath") or "").split("/"):
             bone = next((c for c in bone.children if c.name == step), None) if bone is not None and step and step != "$$AVATAR" else bone
         if bone is not None:
-            _onto(out, node, bone, str, False, whole(fields.get("attachmentMode")) == 1)
+            _onto(out, node, bone, str, False, "own" if whole(fields.get("attachmentMode")) == 1 else None)
     elif isinstance(fields.get("Bindings"), list):
         for b in fields["Bindings"]:
             base = inside.get(str((b.get("ReferenceMesh") or {}).get("referencePath") or "")) if isinstance(b, dict) else None
@@ -314,12 +331,12 @@ def _by_name(out: Dressed, within: list[Node]) -> None:
         its = skeleton(top)
         for human, node in its.items():
             if human == "Hips" and human in out.human or len(its) == 1 and human in ("Head", "Neck", "Chest") and human in out.human:
-                _onto(out, node, out.human[human], str, True, False)
+                _onto(out, node, out.human[human], str, True, None)
         if not its:   # (no human bones: hair on a bone named as one of the avatar's)
             for node in top.walk():
                 bone = theirs.get(plain(node.name)) if node.mesh is None and node.children else None
                 if bone is not None and node is not top:
-                    _onto(out, node, bone, str, True, False)
+                    _onto(out, node, bone, str, True, None)
                     break
 
 

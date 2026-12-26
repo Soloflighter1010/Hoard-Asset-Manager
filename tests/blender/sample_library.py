@@ -115,7 +115,7 @@ def project(models: Path, folder: Path) -> Path:
 
 def set_up(models: Path) -> tuple[dict, dict]:
     """What sample_prefabs.package gives, with the models Blender made, or tiny ones where there's no Blender."""
-    there = [models / f for f in ("kitsu.fbx", "jacket.fbx", "single.fbx")]
+    there = [models / f for f in ("kitsu.fbx", "jacket.fbx", "single.fbx", "cape.fbx")]
     files, metas = sample_prefabs.package(*([f.read_bytes() for f in there] if all(f.is_file() for f in there) else sample_prefabs.tiny_models()))
     for name, picture in (("skin.png", "body.png"), ("cloth.png", "cloth.png")):
         files[sample_prefabs.GUID[name]] = (f"Assets/Kitsu/Textures/{name}", (models / picture).read_bytes())

@@ -117,7 +117,7 @@ A Unity package's prefabs are its avatars and outfits as their maker, or you, se
 list and import one:
 
 - **It starts as the avatar does in the game.** What its toggles and animators have switched off is in your file, but hidden:
-  click its eye in the Outliner to show it. That's read from the avatar's own animator, and from VRCFury and Modular Avatar.
+  switch it on under [Toggles](#toggles), or click its eye in the Outliner. That's read from the avatar's own animator, and from VRCFury and Modular Avatar.
   Parts of a mesh that Poiyomi or lilToon don't draw (their UV tile discard) are left out by a **Mask** modifier, **Hidden in
   Unity**, that you can switch off.
 - **Outfits go on the avatar.** VRCFury's and Modular Avatar's settings say which bone each goes on, and for an outfit
@@ -128,10 +128,22 @@ list and import one:
 - **Materials** for Unity's own shaders, lilToon and Poiyomi become Blender's: the picture, colour, see-through parts, normal
   map, metal, roughness and glow. Outlines, glitter, matcaps and other effects stay in Unity.
 - **Not brought in:** PhysBones, contacts, constraints, lights, sounds and animations.
+- **Clothes by themselves are shown,** even when their toggle begins off (0.6.0).
 
 A prefab made with files from another download (an avatar set up in your own project, say) comes in without them, and
 Hoard says how many it couldn't find. If you export a prefab from Unity yourself, keep **Include dependencies** ticked, so
 that all it uses is in the package.
+
+### Toggles
+
+Select an avatar you've imported, or any part of it, and open **Toggles** (0.6.0). Its VRCFury toggles are there, under the menus they're
+in. Each one shows or hides what it does in VRChat, and sets the same shape keys, so the body under a jacket is hidden with the
+jacket on.
+
+- They're kept in your `.blend` file, so they work without the download, and after you rename things.
+- An outfit you put on the avatar adds its own.
+- Turning one off puts its shape keys back as they were when it came in.
+- Only toggles made with VRCFury are listed, and not its sliders. Use the Outliner and the shape keys for the rest.
 
 ## What it needs
 

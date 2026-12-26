@@ -36,6 +36,14 @@ def _asset(value) -> tuple[str, int]:
     return (guid or text(value.get("id")).split("|")[0].split(":")[0], number)
 
 
+class Switch:
+    """One of an avatar's toggles: name (its place in the menu, "Clothing/Shirt"), on (as the avatar begins), shows ([(a node, whether it's on
+    with the switch on)]) and keys ([(a node with a mesh, or None for all of them, a shape key, 0 to 100 with the switch on)])."""
+
+    def __init__(self, name: str, on: bool, shows: list, keys: list):
+        self.name, self.on, self.shows, self.keys = name, on, shows, keys
+
+
 class _Component:
     """A script on a node: its fields, and VRCFury's own features and actions, that it keeps by number (refs)."""
 
@@ -103,12 +111,17 @@ class _Begins:
 
     def toggles(self) -> list[tuple[_Component, dict, float]]:
         """VRCFury's toggles, and how far on each is to begin with."""
-        out = []
+        out, alone = [], self.top is None and self.out.body is None   # (clothes by themselves: they're there to be seen)
         for c in self.scripts:
             for _, data in c.features("Toggle"):
                 slider = text(data.get("slider")) == "1"
-                out.append((c, data, num(data.get("defaultSliderValue")) if slider else float(text(data.get("defaultOn")) == "1")))
+                on = text(data.get("defaultOn")) == "1" or alone and not slider and any(node is not None and node.shows and mode == 0 for node, mode in self.shown_by(c, data))
+                out.append((c, data, num(data.get("defaultSliderValue")) if slider else float(on)))
         return out
+
+    def shown_by(self, c: _Component, data: dict) -> list[tuple[Node | None, int]]:
+        """What a toggle turns on (0), off (1) or the other way (2)."""
+        return [(self.named(said.get("obj")), whole(said.get("mode"))) for kind, said in c.actions(data) if kind == "ObjectToggleAction"]
 
     def settings(self) -> None:
         """What each of the avatar's settings is, before anyone changes it."""
@@ -142,8 +155,25 @@ class _Begins:
                 self.act(c, data, 1.0)
 
     def turned_on(self) -> None:
-        """The toggles that begin on."""
-        for c, data, share in self.toggles():
+        """The toggles that begin on; and all of them, to switch."""
+        out, many = self.out, self.toggles()
+        for c, data, share in many:
+            if text(data.get("slider")) == "1":
+                continue
+            shows = [(node, mode) for node, mode in self.shown_by(c, data) if node is not None]
+            for node, _ in shows:
+                out.rest.setdefault(node, out.shows.get(node, node.shows))
+            keys = []
+            for kind, said in c.actions(data):
+                every = text(said.get("allRenderers", "1")) == "1"
+                node = None if every else self.named(said.get("renderer"))
+                if kind == "BlendShapeAction" and said.get("blendShape") and (every or node is not None):
+                    keys.append((node, text(said["blendShape"]), num(said.get("blendShapeValue"), 100.0)))
+            if shows or keys:
+                out.switches.append(Switch(text(data.get("name")).strip("/ ") or c.node.name, share >= 0.5,
+                                           [(node, mode == 0 or mode == 2 and not out.rest[node]) for node, mode in shows], keys))
+        out.from_switches = len(out.keys)
+        for c, data, share in many:
             if share > 0:
                 self.act(c, data, share)
 

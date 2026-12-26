@@ -13,8 +13,8 @@ import bpy.utils.previews
 from mathutils import Euler, Matrix
 
 NAME = next(a.module for a in bpy.context.preferences.addons if a.module.endswith("hoard_for_blender"))
-session, importing, contents, panel, words, seeing, picturing, sending, keeping = (
-    importlib.import_module(f"{NAME}.{m}") for m in ("session", "importing", "contents", "panel", "words", "seeing", "picturing", "sending", "keeping"))
+session, importing, contents, panel, words, seeing, picturing, sending, keeping, switching, assembling = (
+    importlib.import_module(f"{NAME}.{m}") for m in ("session", "importing", "contents", "panel", "words", "seeing", "picturing", "sending", "keeping", "switching", "assembling"))
 failed = []
 
 
@@ -1256,6 +1256,115 @@ def an_avatar_whose_model_was_unpacked():
     together(boxes(made["Jacket"], "Upper Arm_L"), boxes(made["Body"], "Upper Arm_L"), "the jacket goes with it")
 
 
+CAPED = ("Hips", "Spine", "Chest", "Shoulder_L", "Shoulder_R", "Upper Arm_L", "Upper Arm_R")   # the bones the cape is on
+
+
+def round_it(made, what=""):
+    """The cape's box is round the body's on every bone, the same way up and 7 to its 5."""
+    for bone in CAPED:
+        near = []
+        for ob, size in ((made["Cape"], 7), (made["Body"], 5)):
+            group, middle = ob.vertex_groups[bone].index, boxes(ob, bone)[0]
+            near.append([middle + (p - middle) / size for v, p in zip(ob.data.vertices, points(ob)) if max(v.groups, key=lambda g: g.weight).group == group])
+        together(*near, f"{bone} {what}")
+
+
+def keys_of(ob):
+    """Its shape keys, 0 to 100."""
+    bpy.context.view_layer.update()
+    return {k.name: round(k.value * 100, 1) for k in ob.data.shape_keys.key_blocks[1:]}
+
+
+def an_outfit_thats_unusual_in_every_way():
+    made = {o.name: o for o in bring("Whole Avatar", "PREFAB", "Assets/Kitsu/All unpacked.prefab")}
+    same((sorted(made), len([b for b in made["Unpacked"].data.bones])), (["Body", "Cape", "Unpacked"], len(made["Body"].vertex_groups)), "one skeleton")
+    same(keys_of(made["Cape"]), {"Smile": 40.0})
+    for ob in (made["Body"], made["Cape"]):
+        for key in ob.data.shape_keys.key_blocks[1:]:
+            key.value = 0
+    round_it(made, "as it comes in")
+    mesh = made["Cape"].data
+    same([m.name for m in mesh.materials], ["Red", "Skin", "Cloth"], "as Unity numbers them, without the one no face uses")
+    same([mesh.materials[f.material_index].name for f in (mesh.polygons[0], mesh.polygons[6], mesh.polygons[-1])], ["Red", "Skin", "Cloth"])
+    rig = made["Unpacked"]
+    for bone in ("Upper Arm_L", "Spine"):
+        rig.pose.bones[bone].matrix_basis = Euler((0.5, 0.2, 0.9)).to_matrix().to_4x4()
+    round_it(made, "and moved")
+
+
+def how_big_an_outfits_bones_become():
+    class Some:   # (one that can be looked up by)
+        def __init__(self, **what):
+            self.__dict__.update(what)
+    stands = lambda size: Some(at=(0, 0, 0), turn=(0, 0, 0, 1), size=(size,) * 3, parent=None)   # noqa: E731
+    for how, prop, avatar, wanted in (("tens", 1, 1, 1), ("tens", 0.9, 1, 1), ("tens", 100, 1, 100), ("tens", 1, 100, 0.01), ("tens", 0.3, 1, 0.1), ("tens", 7, 1, 10), ("auto", 3, 2, 1.5), (0.5, 9, 1, 0.5),
+                                      ("own", 9, 1, 4.5)):
+        node, bone = stands(prop), stands(avatar)
+        work = assembling.Assembler(None, None, Some(snapped={node: (node, bone, how)}), {}, None, None)
+        same([round(v, 5) for v in work.size_of(node, assembling.Vector((2, 2, 2)))], [round(wanted * 2, 5)] * 3, f"{how} {prop} {avatar}")
+
+
+def an_avatars_toggles():
+    made = {o.name: o for o in bring("Whole Avatar", "PREFAB", "Assets/Kitsu/All unpacked.prefab")}
+    body, cape, rig = made["Body"], made["Cape"], made["Unpacked"]
+    poll = bpy.types.HOARD_PT_toggles.poll
+    bpy.context.view_layer.objects.active = body
+    assert poll(bpy.context), "they're there for a part of it"
+    same([t[2:] for t in switching.listed(rig[switching.HELD])], [("Clothes/Cape", False), ("Face/Smile", True)])
+    same((cape.hide_get(), cape.hide_render, keys_of(body)), (True, True, {"Hide chest": 0.0, "Smile": 40.0}))
+    cape.name = "My coat"
+    same(bpy.ops.hoard.toggle(prefab=0, toggle=0, on=True), {"FINISHED"})
+    same((cape.hide_get(), cape.hide_render, keys_of(body), keys_of(cape)), (False, False, {"Hide chest": 100.0, "Smile": 40.0}, {"Smile": 40.0}), "whatever it's called now")
+    same(bpy.ops.hoard.toggle(prefab=0, toggle=1, on=False), {"FINISHED"})
+    same((cape.hide_get(), keys_of(body), keys_of(cape)), (False, {"Hide chest": 100.0, "Smile": 0.0}, {"Smile": 0.0}), "only what it's about")
+    same([t[3] for t in switching.listed(rig[switching.HELD])], [True, False])
+    for wrong in ({"prefab": 0, "toggle": 2}, {"prefab": 1, "toggle": 0}, {"prefab": -1, "toggle": 0}):
+        same(bpy.ops.hoard.toggle(**wrong, on=True), {"CANCELLED"})
+    bpy.ops.object.select_all(action="SELECT")
+    bpy.ops.object.duplicate()
+    twin = next(o for o in bpy.context.selected_objects if o.type == "ARMATURE")
+    bpy.context.view_layer.objects.active = twin
+    bpy.ops.hoard.toggle(prefab=0, toggle=0, on=False)
+    same(([o.hide_get() for o in twin.children if o.name.startswith("My coat")], cape.hide_get(), keys_of(body)["Hide chest"]), ([True], False, 100.0), "a copy has its own")
+    bpy.ops.object.select_all(action="DESELECT")
+    bpy.context.view_layer.objects.active = cape
+    cape.select_set(True)
+    bpy.ops.object.duplicate()
+    second = bpy.context.active_object
+    for on in (False, True):
+        bpy.ops.hoard.toggle(prefab=0, toggle=0, on=on)
+        same((cape.hide_get(), second.hide_get()), (not on, not on), "one you've duplicated goes with it")
+    path = os.path.join(tempfile.mkdtemp(), "mine.blend")
+    bpy.ops.wm.save_as_mainfile(filepath=path)
+    bpy.ops.wm.open_mainfile(filepath=path)
+    bpy.context.view_layer.objects.active = bpy.data.objects["Body"]
+    bpy.ops.hoard.toggle(prefab=0, toggle=0, on=False)
+    same((bpy.data.objects["My coat"].hide_get(), keys_of(bpy.data.objects["Body"])["Hide chest"]), (True, 0.0), "in the file, once it's opened again")
+    bpy.context.view_layer.objects.active = None
+    assert not poll(bpy.context)
+    for damaged in ("", "[", "{}", "[3]", '[{"of": 1, "rest": [], "parts": [], "keys": [], "toggles": [{}]}]', '[{"of": 1, "rest": [], "parts": [], "keys": [], "toggles": 4}]'):
+        same(switching.listed(damaged), [], damaged)
+
+
+def toggles_of_what_an_avatar_is_given():
+    first = {o.name: o for o in bring("Whole Avatar", "PREFAB", "Assets/Kitsu/Plain.prefab")}
+    rig, body = first["Kitsu"], first["Body"]
+    before = keys_of(body)
+    same(before["Hide chest"], 0.0)
+    cape = bring("Whole Avatar", "PREFAB", "Assets/Kitsu/Cape alone.prefab")[0]
+    bpy.context.view_layer.objects.active = cape
+    same((cape.parent, cape.hide_get(), keys_of(body)["Hide chest"]), (rig, False, 100.0), "clothes on their own are there to be seen, and hide what's under them")
+    names = [t[2] for t in switching.listed(rig[switching.HELD])]
+    last = max(t[0] for t in switching.listed(rig[switching.HELD]))
+    same(names[-2:], ["Clothes/Cape", "Face/Smile"])
+    again = bring("Whole Avatar", "PREFAB", "Assets/Kitsu/Cape alone.prefab")[0]
+    bpy.context.view_layer.objects.active = again
+    same(bpy.ops.hoard.toggle(prefab=last, toggle=0, on=False), {"FINISHED"})
+    same((cape.hide_get(), again.hide_get(), keys_of(body)["Hide chest"]), (True, False, 100.0), "the other one still hides it")
+    same(bpy.ops.hoard.toggle(prefab=last + 1, toggle=0, on=False), {"FINISHED"})
+    same((again.hide_get(), keys_of(body)["Hide chest"]), (True, 0.0), "as it was before either")
+
+
 def one_model_used_twice():
     made = {o.name: o for o in bring("Whole Avatar", "PREFAB", "Assets/Kitsu/Twins.prefab")}
     first, second = (next(o for o in made.values() if o.type == "MESH" and o.parent.name == n) for n in ("First", "Second"))
@@ -1382,7 +1491,7 @@ def a_unity_material():
     ob.select_set(False)
     bring("Whole Avatar", "MATERIAL", "Assets/Kitsu/Materials/Red.mat")
     same((ob.data.materials[0], bpy.data.materials["Red"].use_fake_user), (m, True), "nothing selected: it's kept for you")
-    same([round(v, 2) for v in bpy.data.materials["Red"].diffuse_color[:3]], [1.0, 0.5, 0.25])
+    same([round(v, 2) for v in bpy.data.materials["Red"].diffuse_color[:3]], [1.0, 0.21, 0.05], "as light, that Unity keeps as a screen shows it")
 
 
 def switched_off_and_on():
@@ -1398,7 +1507,7 @@ for t in [the_library, choosing_a_product, a_unity_avatar_with_its_textures, sav
           pictures, from_edit_mode, what_wont_open, a_catalog_something_else_changed, the_credits, a_search_while_it_reloads,
           a_folder_chosen_from_an_open_file, a_newer_download, its_icons_and_words, a_name_keeps_its_room, big_pictures, every_press_makes_them_bigger, the_files_in_a_product_are_pictures_too, an_image_drawn_big_is_sharp, pictures_are_read_a_few_at_a_time,
           each_file_has_a_picture, one_damaged_image_doesnt_stop_the_others, whats_in_a_prefab, from_a_unity_project, a_model_of_yours_goes_to_a_unity_project, only_in_the_projects_own_assets, kept_in_the_asset_browser, a_picture_of_something_of_your_own, a_pictures_edge_is_mended, animated_pictures, an_avatar_as_unity_has_it, an_outfit_goes_on_the_avatar_thats_here, an_outfit_with_no_avatar_to_go_on,
-          into_a_collection_thats_hidden, an_avatar_whose_model_was_unpacked, one_model_used_twice, a_hard_part_on_an_outfits_own_bone, a_model_with_one_top_node,
+          into_a_collection_thats_hidden, an_avatar_whose_model_was_unpacked, an_outfit_thats_unusual_in_every_way, how_big_an_outfits_bones_become, an_avatars_toggles, toggles_of_what_an_avatar_is_given, one_model_used_twice, a_hard_part_on_an_outfits_own_bone, a_model_with_one_top_node,
           a_models_own_materials, two_groups_of_one_bone, the_list_after_a_new_file, a_prefab_thats_stopped_leaves_nothing, prefabs_with_something_missing, a_unity_material, switched_off_and_on]:
     if os.environ.get("HOARD_TRY", t.__name__) == t.__name__:   # (one by its name, while you're working on it)
         test(t)

@@ -8,7 +8,7 @@ from urllib.parse import quote
 import bpy
 from bpy.props import BoolProperty, CollectionProperty, EnumProperty, FloatProperty, IntProperty, StringProperty
 
-from . import contents, credits, importing, keeping, library, picturing, seeing, sending, session
+from . import contents, credits, importing, keeping, library, picturing, seeing, sending, session, switching
 from .words import say
 
 NO_ROOM = 6                      # rows a list shows until you drag it taller
@@ -18,6 +18,7 @@ _drawn = bpy.types.UILayout.bl_rna.functions["label"].parameters["icon"].enum_it
 NO_PICTURE, TO_COME, KINDS = _drawn["PACKAGE"].value, _drawn["BLANK1"].value, {kind: _drawn[icon].value for kind, icon in ICONS.items()}
 SMALLEST, AS_BIG_AS_IT_GOES = 3.0, 100.0   # sizes of pictures, in buttons (HoardPreferences.wide and wide_files)
 UNITYS = 128                     # pixels across Unity's own picture of a file: drawn bigger, an image is read for a sharper one
+MOST_TOGGLES = 120               # of an avatar's, listed
 MOST_PARTS = 60                  # of a prefab, listed
 REST = 27                        # how tall the tab is without the pictures, in buttons: the search, the product chosen, its files, Import
 _sets: list = []                 # (Blender doesn't keep a menu's names for itself: they have to be held here)
@@ -685,6 +686,35 @@ def _said(made: dict) -> list[tuple[str, str]]:
     return out
 
 
+class HOARD_PT_toggles(_Tab, bpy.types.Panel):
+    """The toggles of the avatar you've selected."""
+    bl_label = "Toggles"
+    bl_parent_id = "HOARD_PT_library"
+
+    @classmethod
+    def poll(cls, context):
+        """Only for an avatar, or a part of one, that has some."""
+        return switching.holder_of(context.active_object) is not None
+
+    def draw(self, context):
+        """Each of them, under the menu it's in."""
+        holder = switching.holder_of(context.active_object)
+        layout, menu = self.layout, None
+        col = layout.column(align=True)
+        col.label(text=holder.name, icon="OUTLINER_OB_ARMATURE" if holder.type == "ARMATURE" else "OBJECT_DATA", translate=False)
+        many = switching.listed(str(holder.get(switching.HELD)))
+        for prefab, toggle, name, on in sorted(many[:MOST_TOGGLES], key=lambda t: (t[0], t[2].rpartition("/")[0].casefold(), t[1])):
+            within, _, own = name.rpartition("/")
+            if (prefab, within) != menu:
+                menu, col = (prefab, within), layout.column(align=True)
+                if within:
+                    col.label(text=within.replace("/", " > "), translate=False)
+            op = col.operator("hoard.toggle", text=own, icon="CHECKBOX_HLT" if on else "CHECKBOX_DEHLT", depress=on, translate=False)
+            op.prefab, op.toggle, op.on = prefab, toggle, not on
+        if len(many) > MOST_TOGGLES:
+            layout.label(text=say("and {} more").format(len(many) - MOST_TOGGLES), translate=False)
+
+
 class HOARD_PT_send(_Tab, bpy.types.Panel):
     """Send what's selected to one of your Unity projects."""
     bl_label = "Send to Unity"
@@ -1023,6 +1053,26 @@ class HOARD_OT_keep_asset(bpy.types.Operator):
         return {"FINISHED"}
 
 
+class HOARD_OT_toggle(bpy.types.Operator):
+    """Turn one of an avatar's toggles on or off."""
+    bl_idname = "hoard.toggle"
+    bl_label = "Toggle"
+    bl_description = "Show or hide what this toggle does in VRChat, with the shape keys it sets"
+    bl_options = {"UNDO", "INTERNAL"}
+    prefab: IntProperty(options={"HIDDEN", "SKIP_SAVE"})
+    toggle: IntProperty(options={"HIDDEN", "SKIP_SAVE"})
+    on: BoolProperty(options={"HIDDEN", "SKIP_SAVE"})
+
+    def execute(self, context):
+        """On the avatar you've selected."""
+        holder = switching.holder_of(context.active_object)
+        if holder is None or not any((n, i) == (self.prefab, self.toggle) for n, i, _, _ in switching.listed(str(holder.get(switching.HELD)))):
+            return {"CANCELLED"}
+        importing._object_mode(context)
+        switching.switch(holder, self.prefab, self.toggle, self.on)
+        return {"FINISHED"}
+
+
 class HOARD_OT_send(bpy.types.Operator):
     """Send the selected objects to a Unity project."""
     bl_idname = "hoard.send"
@@ -1091,5 +1141,5 @@ class HOARD_OT_copy_credits(bpy.types.Operator):
 
 classes = (HoardRow, HoardAsk, HoardPreferences, HOARD_UL_products, HOARD_UL_files, HOARD_OT_reload,
            HOARD_OT_choose_product, HOARD_OT_choose_file, HOARD_OT_resize, HOARD_OT_tick, HOARD_OT_whats_in_it, HOARD_OT_make_picture, HOARD_OT_turn_to, HOARD_OT_choose_folder,
-           HOARD_OT_open_page, HOARD_OT_open_in_hoard, HOARD_OT_open_folder, HOARD_OT_select_product, HOARD_OT_keep_asset, HOARD_OT_send, HOARD_OT_copy_credits,
-           HOARD_PT_library, HOARD_PT_product, HOARD_PT_send, HOARD_PT_used)
+           HOARD_OT_open_page, HOARD_OT_open_in_hoard, HOARD_OT_open_folder, HOARD_OT_select_product, HOARD_OT_keep_asset, HOARD_OT_send, HOARD_OT_toggle, HOARD_OT_copy_credits,
+           HOARD_PT_library, HOARD_PT_product, HOARD_PT_toggles, HOARD_PT_send, HOARD_PT_used)

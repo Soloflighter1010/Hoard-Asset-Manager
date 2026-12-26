@@ -1,4 +1,4 @@
-<!-- Translated from Hoard-for-Blender (English 88b1a1e7c661). When the English page changes: python3 scripts/wiki_translations.py --diff -->
+<!-- Translated from Hoard-for-Blender (English ddbda1fd3e8f). When the English page changes: python3 scripts/wiki_translations.py --diff -->
 <p><sub><a href="Hoard-for-Blender">English</a> · <a href="Hoard-for-Blenderの使い方">日本語</a> · <b>한국어</b> · AI의 도움을 받아 영어판에서 번역한 페이지예요. 영어판과 내용이 다르면 영어판이 맞는 정보예요. 이상한 번역을 찾으면 <a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=translation.yml">번역 수정</a>으로 알려 주세요.</sub></p>
 
 **Hoard for Blender**는 Hoard가 다운로드한 것을 Blender로 가져와요. 파일을 찾거나, 압축을 풀거나, 다시 다운로드하지 않고 모델을 가져올 수 있어요. Blender 4.0 이상에서 쓸 수 있어요.
@@ -72,13 +72,23 @@ Unity로 돌아가면 불러와요.
 
 Unity 패키지의 프리팹은 만든 사람이나 여러분이 설정해 둔 그대로의 아바타와 의상이에요. 상품의 목록에서 **프리팹**을 고르고 하나를 가져오세요.
 
-- **게임에서와 같은 상태로 시작해요.** 토글이나 애니메이터가 꺼 둔 것은 파일에 들어오지만 숨겨져 있어요. 아웃라이너의 눈 아이콘을 누르면 보여요. 아바타의 애니메이터와 VRCFury, Modular Avatar의 설정에서 읽어요. Poiyomi나 lilToon이 그리지 않는 메시 부분(UV 타일 숨기기)은 **Hidden in Unity**라는 **마스크** 모디파이어로 숨기므로 언제든 끌 수 있어요.
+- **게임에서와 같은 상태로 시작해요.** 토글이나 애니메이터가 꺼 둔 것은 파일에 들어오지만 숨겨져 있어요. [토글](#토글)에서 켜거나 아웃라이너의 눈 아이콘을 누르면 보여요. 아바타의 애니메이터와 VRCFury, Modular Avatar의 설정에서 읽어요. Poiyomi나 lilToon이 그리지 않는 메시 부분(UV 타일 숨기기)은 **Hidden in Unity**라는 **마스크** 모디파이어로 숨기므로 언제든 끌 수 있어요.
 - **의상은 아바타에 입혀요.** 어느 본에 붙일지는 VRCFury와 Modular Avatar의 설정을 따라요. 둘 다 없는 의상은 본 이름으로 맞춰요. 아바타에 없는 본(치마나 꼬리 등)은 아바타에 더해요. Unity에서 의상의 셰이프 키가 몸을 따라간다면 여기서도 그래요.
 - **의상만 있는 프리팹**은 파일에 이미 있는 아바타에 입혀요. 선택한 아바타이거나, 하나뿐이면 그 아바타예요. 그 뒤에 아바타를 옮기거나 크기나 포즈를 바꿨어도 괜찮아요. 의상만 가져오려면 **아바타에 입히기**의 체크를 끄세요.
 - **머티리얼**은 Unity 기본 셰이더, lilToon, Poiyomi의 것을 Blender 머티리얼로 만들어요. 이미지, 색, 비치는 부분, 노멀 맵, 금속성, 거칠기, 발광이에요. 외곽선, 반짝이, 매트캡 같은 효과는 Unity에 남아요.
 - **가져오지 않는 것:** PhysBone, 컨택트, 컨스트레인트, 조명, 소리, 애니메이션.
+- **의상만 가져오면** 토글이 처음에 꺼져 있어도 보여요(0.6.0).
 
 다른 다운로드의 파일을 쓰는 프리팹(내 프로젝트에서 설정한 아바타 등)은 그 파일 없이 들어오고, 찾지 못한 수를 알려 줘요. Unity에서 직접 프리팹을 내보낼 때 **Include dependencies**를 체크해 두면 쓰는 것이 모두 패키지에 들어가요.
+
+### 토글
+
+가져온 아바타나 그 일부를 선택하고 **토글**을 여세요(0.6.0). VRCFury 토글이 들어 있는 메뉴별로 나와요. VRChat에서와 같은 것을 보이거나 숨기고 셰이프 키도 똑같이 설정하므로, 재킷을 켜면 그 아래 몸도 숨겨져요.
+
+- `.blend` 파일에 저장되므로 다운로드가 없어도, 이름을 바꾼 뒤에도 쓸 수 있어요.
+- 아바타에 입힌 의상의 토글도 더해져요.
+- 끄면 셰이프 키는 가져왔을 때의 값으로 돌아가요.
+- VRCFury로 만든 토글만 나오고 슬라이더는 빠져요. 나머지는 아웃라이너와 셰이프 키로 바꾸세요.
 
 ## 필요한 것
 

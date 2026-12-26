@@ -210,7 +210,11 @@
   "What the file is called. Left empty, it's called what your model is": "ファイルの名前。空のままなら、モデルの名前になります",
   "Whatever uses it there gets this one. The old one can't be brought back.": "そこで使っているものは、すべてこちらに変わります。古いほうは元に戻せません。",
   "Write the selected objects in the project, as an .fbx. Unity takes it in when you go back to it": "選択したオブジェクトを .fbx としてプロジェクトに書き込みます。Unityに戻ると読み込まれます",
-  "{} has {} already. Replace it?": "{}には{}がすでにあります。置き換えますか?"
+  "{} has {} already. Replace it?": "{}には{}がすでにあります。置き換えますか?",
+  "Toggles": "トグル",
+  "Toggle": "トグル",
+  "Show or hide what this toggle does in VRChat, with the shape keys it sets": "VRChatでこのトグルが切り替えるものを、シェイプキーごと表示または非表示にします",
+  "Its toggles are in Hoard's tab, under Toggles.": "トグルはHoardのタブの「トグル」にあります。"
  },
  "ko": {
   "The catalog.json in that folder isn't Hoard's.": "그 폴더의 catalog.json은 Hoard의 것이 아니에요.",
@@ -423,6 +427,10 @@
   "What the file is called. Left empty, it's called what your model is": "파일 이름이에요. 비워 두면 모델 이름이 돼요",
   "Whatever uses it there gets this one. The old one can't be brought back.": "거기서 쓰던 것은 모두 이것으로 바뀌어요. 예전 것은 되돌릴 수 없어요.",
   "Write the selected objects in the project, as an .fbx. Unity takes it in when you go back to it": "선택한 오브젝트를 .fbx로 프로젝트에 써요. Unity로 돌아가면 불러와요",
-  "{} has {} already. Replace it?": "{}에 {}이(가) 이미 있어요. 바꿀까요?"
+  "{} has {} already. Replace it?": "{}에 {}이(가) 이미 있어요. 바꿀까요?",
+  "Toggles": "토글",
+  "Toggle": "토글",
+  "Show or hide what this toggle does in VRChat, with the shape keys it sets": "VRChat에서 이 토글이 바꾸는 것을 셰이프 키와 함께 보이거나 숨겨요",
+  "Its toggles are in Hoard's tab, under Toggles.": "토글은 Hoard 탭의 '토글'에 있어요."
  }
 }

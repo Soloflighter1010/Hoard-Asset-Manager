@@ -7,6 +7,8 @@ from __future__ import annotations
 import json
 import re
 
+from .shared.unitymaterials import as_light
+
 MAIN = ("_MainTex", "_BaseMap", "_BaseColorMap", "_MainTexture", "_Albedo")   # the usual shaders' names, best first
 NORMAL = ("_BumpMap", "_NormalMap", "_NormalTex")
 COLOUR = ("_Color", "_BaseColor")
@@ -74,5 +76,5 @@ def material(data: bytes) -> dict | None:
     queue = _QUEUE.search(text)
     first = lambda names, held: next((held[n] for n in names if n in held), None)   # noqa: E731
     return {"name": unquoted(name[1]) if name else "", "main": first(MAIN, textures), "normal": first(NORMAL, textures),
-            "colour": first(COLOUR, colours),
+            "colour": [*as_light(c[:3]), *c[3:]] if (c := first(COLOUR, colours)) else c,
             "see_through": any(floats.get(n, 0) > 0 for n in SEE_THROUGH) or bool(queue and int(queue[1]) >= 2450)}

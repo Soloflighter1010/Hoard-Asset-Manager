@@ -122,6 +122,16 @@ rig, places = skeleton(worn)
 on_bones("Jacket", rig, places, [b[0] for b in worn[1:]], 0.06, material("Cloth"), [("Smile", "Chest")], badge="Spine")
 bpy.ops.export_scene.fbx(filepath=str(out / "jacket.fbx"), add_leaf_bones=False)
 empty()
+rig, places = skeleton([b for b in SKELETON if b[0] in WORN])   # a cape with all that's unusual in one: see sample_prefabs.package
+cape = on_bones("Cape", rig, places, WORN[1:], 0.07, material("Lining"), [("Smile", "Chest")])
+for name in ("Unused", "Cloak", "Trim"):
+    cape.data.materials.append(material(name))
+for n, face in enumerate(cape.data.polygons):
+    face.material_index = 2 if n < 6 else 0 if n < 12 else 3
+sleeve = rig.pose.bones["Upper Arm_L"]
+sleeve.rotation_mode, sleeve.rotation_euler, sleeve.scale = "XYZ", (0.3, 0.2, 0.4), (0.01, 0.01, 0.01)
+bpy.ops.export_scene.fbx(filepath=str(out / "cape.fbx"), add_leaf_bones=False, axis_forward="Z", apply_scale_options="FBX_SCALE_ALL")
+empty()
 rig, places = skeleton([("Only", None, (0, 0, 0)), ("Root", "Only", (0, 0.3, 0)), ("Tail", "Root", (0, 0.3, 0.2))])
 rig.name = "Only"
 fur = on_bones("Fur", rig, places, ["Root", "Tail"], 0.1, material("Fur"), [])
