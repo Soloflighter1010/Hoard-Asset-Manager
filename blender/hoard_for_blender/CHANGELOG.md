@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **Drag a material by its picture.** Press on a material's picture and move, as you can on its name: it goes along with the pointer, and
+  onto the part you let go over.
+
 ## 0.7.2
 
 - **Fixed: Unity projects didn't show with the latest Hoard release.** Only Hoard 6.0 beta 10 and newer tell Blender which projects
