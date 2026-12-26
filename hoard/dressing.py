@@ -68,8 +68,9 @@ class Dressed:
     human bone, or the bone's name, it's to go on}), after ([(a node with a mesh, the name of the avatar's mesh whose shape keys
     it's to follow, as in follow)], for the same), switches (its toggles, as toggles.Switch has them), rest ({a node a switch turns on or off:
     whether it's on with all of them off}), from_switches (how
-    many of keys come before those of the switches that begin on) and cut ({a node with a mesh: [(which of its materials, which of
-    its UV maps, {(across, up)})]}: the tiles of that map its shader doesn't draw)."""
+    many of keys come before those of the switches that begin on), cut ({a node with a mesh: [(which of its materials, which of
+    its UV maps, {(across, up)})]}: the tiles of that map its shader doesn't draw) and kept ([(a node with a mesh, a shape key, what the
+    prefab sets it to, what an animator would have begun it at)]: those left as the prefab has them)."""
 
     def __init__(self):
         self.avatar: Node | None = None
@@ -86,6 +87,7 @@ class Dressed:
         self.rest: dict[Node, bool] = {}
         self.from_switches = 0
         self.cut: dict[Node, list[tuple[int, int, set[tuple[int, int]]]]] = {}
+        self.kept: list[tuple[Node, str, float, float]] = []
 
     def visible(self, node: Node) -> bool:
         """Does a node show as the avatar begins, with its toggles as they're set?"""

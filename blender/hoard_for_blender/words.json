@@ -265,7 +265,11 @@
   "3D texts": "3Dテキスト",
   "UI canvases": "UIキャンバス",
   "videos": "ビデオ",
-  "wind zones": "ウィンドゾーン"
+  "wind zones": "ウィンドゾーン",
+  "Shape keys kept as the prefab sets them, though its animator begins them otherwise: {}.": "アニメーターの初期値ではなく、プレハブの設定のままにしたシェイプキー: {}。",
+  "Shape keys an outfit keeps as its prefab sets them, rather than following the body's: {}.": "体に合わせず、衣装のプレハブの設定のままにしたシェイプキー: {}。",
+  "Shape keys the prefab sets that its mesh hasn't got: {}.": "プレハブが設定しているが、メッシュにないシェイプキー: {}。",
+  "Shape keys the prefab sets on parts Hoard couldn't find: {}.": "Hoardが見つけられなかったパーツにプレハブが設定しているシェイプキー: {}。"
  },
  "ko": {
   "The catalog.json in that folder isn't Hoard's.": "그 폴더의 catalog.json은 Hoard의 것이 아니에요.",
@@ -533,6 +537,10 @@
   "3D texts": "3D 텍스트",
   "UI canvases": "UI 캔버스",
   "videos": "비디오",
-  "wind zones": "윈드 존"
+  "wind zones": "윈드 존",
+  "Shape keys kept as the prefab sets them, though its animator begins them otherwise: {}.": "애니메이터의 시작 값 대신 프리팹 설정대로 둔 셰이프 키: {}.",
+  "Shape keys an outfit keeps as its prefab sets them, rather than following the body's: {}.": "몸을 따르지 않고 의상 프리팹 설정대로 둔 셰이프 키: {}.",
+  "Shape keys the prefab sets that its mesh hasn't got: {}.": "프리팹이 설정했지만 메시에 없는 셰이프 키: {}.",
+  "Shape keys the prefab sets on parts Hoard couldn't find: {}.": "Hoard가 찾지 못한 부분에 프리팹이 설정한 셰이프 키: {}."
  }
 }

@@ -19,6 +19,16 @@
   each it left out, and so does **What's in It**, which lists a scene's parts before you import it.
 - **Big scenes stay quick.** The same model used many times shares one mesh in Blender, and the status bar says how far it's got.
   **Esc** stops it and leaves nothing behind. A project's scene is only read, where it is.
+- **Fixed: shape keys a prefab sets could come in at 0.** A shape key you set on a prefab in Unity now comes in as you set it, in three
+  cases where it didn't:
+  - **An outfit linked to the body.** VRCFury's Blendshape Link made each of the outfit's shape keys follow the body's of the same name,
+    even one the outfit's prefab sets itself. Now that one is kept as the prefab sets it, and the others still follow the body.
+  - **The avatar's animator.** One that begins a shape key at another value, such as a slider in its menu that starts at 0, no longer
+    changes one the prefab sets. VRCFury's and Modular Avatar's toggles still do, as before.
+  - **A part numbered another way.** When Hoard couldn't find the part of a model a prefab's setting is for, the setting was skipped
+    without a word. Now it goes on the model's skinned mesh, when it has only one.
+- The import says when it kept a shape key as the prefab sets it, and which, or when it couldn't put one on: the mesh hasn't got it, or
+  Hoard couldn't find the part. The System Console lists each, with why.
 
 ## 0.7.2
 
