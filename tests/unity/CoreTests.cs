@@ -543,6 +543,26 @@ public static class CoreTests
         File.WriteAllText(Path.Combine(dir, "project_report_path.txt"), file);
     }
 
+    /// <summary>Check where the picture of a project's scene goes, and what counts as nothing to see (issue #775).</summary>
+    static void ScenePictureChecks(string dir)
+    {
+        // (its id is what Hoard itself makes of the same path, on Windows and elsewhere: tests/test_unity.py wrote both)
+        var cases = Json.Parse(File.ReadAllText(Path.Combine(dir, "scene_ids.json"), Encoding.UTF8));
+        foreach (var one in cases.Items)
+            Check("scene picture: its id is Hoard's, for " + one.Str("path"),
+                  ScenePicture.Id(one.Str("path"), one.Get("windows").Bool) == one.Str("id"), ScenePicture.Id(one.Str("path"), one.Get("windows").Bool));
+        string project = Path.Combine(dir, "My Avatar");
+        string file = ScenePicture.FileFor(Path.Combine(dir, "data"), project, false);
+        Check("scene picture: one file per project", file == ScenePicture.FileFor(Path.Combine(dir, "data"), project + Path.DirectorySeparatorChar, false)
+              && Path.GetDirectoryName(file) == Path.Combine(dir, "data", "project-scenes") && file.EndsWith(".jpg"), file);
+        var dots = new byte[ScenePicture.Wide * ScenePicture.Tall * 3];
+        Check("scene picture: all black is nothing to see", ScenePicture.Blank(dots));
+        for (int i = 0; i < dots.Length; i++) dots[i] = (byte)(56 + i % 3 * 40 + i % 7);
+        Check("scene picture: one colour, or nearly, is nothing to see", ScenePicture.Blank(dots));
+        dots[dots.Length - 1] = 0;
+        Check("scene picture: anything else is", !ScenePicture.Blank(dots));
+    }
+
     /// <summary>Run every check on the files in the folder given. 1 when any fails.</summary>
     public static int Main(string[] args)
     {
@@ -878,6 +898,7 @@ public static class CoreTests
         PictureChecks(Path.Combine(dir, "gifs"));
         ShelfChecks();
         ProjectChecks(dir);
+        ScenePictureChecks(dir);
         OriginChecks(dir);
 
         Console.WriteLine(failures == 0 ? "ALL PASSED" : failures + " FAILED");

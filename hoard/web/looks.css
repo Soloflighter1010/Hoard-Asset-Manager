@@ -274,7 +274,8 @@ textarea.pnote-box:focus { outline: none; box-shadow: inset 0 0 0 2px var(--gold
 .link-mark.soon { background: var(--gold); color: var(--gold-ink); }
 .link-mark.over { background: rgba(20, 16, 12, .82); color: #cfc6b8; text-decoration: line-through; }
 .set-linkleft svg { vertical-align: -2px; }
-:root:not([data-adult="show"]) :is(.slot.adult .art, .sethead.adult .art, .d-art.adult:not(.seen), .lf-tile .pic.adult) :is(img, video, canvas) {
+:root:not([data-adult="show"]) :is(.slot.adult .art, .sethead.adult .art, .d-art.adult:not(.seen), .lf-tile .pic.adult,
+  .pj-tile-art.adult, .pj-tile-art .pic.adult, .pj-d-art.adult) :is(img, video, canvas) {   /* (.pj-*: a project's scene) */
   filter: blur(22px) saturate(.6); transform: scale(1.15); }
 :root:not([data-adult="show"]) .d-art.adult { cursor: pointer; overflow: hidden; }
 /* a note on what's new (issue #244, shared.js): beside what it's about, once */

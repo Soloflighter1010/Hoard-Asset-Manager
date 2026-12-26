@@ -7,12 +7,14 @@ the change), as ALCOM does, so neither program loses a project.
 
 What only Hoard keeps (favourites, when you last opened a project from Hoard, and the products from your library you
 put in it) is in vpm-projects.json in Hoard's own folder; a picture you chose for a project's tile is beside it, in
-project-pictures/ (never in the project).
+project-pictures/ (never in the project), and the picture of its scene that Hoard for Unity takes, for a project you
+haven't chosen one for, is in project-scenes/.
 """
 from __future__ import annotations
 
 from .. import storage
 
+import hashlib
 import os
 import re
 import secrets
@@ -21,7 +23,7 @@ import time
 from pathlib import Path
 
 from ..paths import data_dir
-from ..safety import DataFileError, chosen_picture, clean_text
+from ..safety import DataFileError, chosen_picture, clean_text, picture_kind
 from ..storage import read_document as read_json_file, write_document as write_file_safely
 from . import environment
 from .project import TYPE_NAMES, UNKNOWN, summary
@@ -33,6 +35,9 @@ MAX_PROJECT_TAGS = 12   # a project's tags (issue #190), and its folder: Hoard's
 _lock = storage.metadata_lock
 PICTURES = "project-pictures"
 PICTURE_NAME = re.compile(r"[0-9a-f]{16}\.(?:png|jpg|webp)")   # a project's "picture": new each time it's chosen
+SCENES = "project-scenes"
+SCENE_NAME = re.compile(r"([0-9a-f]{16})-[0-9a-f]{1,16}\.jpg")   # a project's "scene": its id, and when it was taken
+MAX_SCENE = 4 << 20              # bytes of one: Hoard for Unity's are well under 200 KB
 
 
 def _key(path: str) -> str:
@@ -163,6 +168,7 @@ def forget(path: str) -> None:
         if state["projects"].pop(_key(path), None) is not None:
             save_state(state)
             _tidy_pictures(state)
+    forget_scene(path)
 
 
 # ---- a picture for a project's tile, of your choosing
@@ -230,6 +236,93 @@ def _tidy_pictures(state: dict) -> None:
                 f.unlink()
             except OSError:
                 pass
+
+
+# ---- the picture of its scene (issue #775), which Hoard for Unity takes as Unity closes and as you save
+
+def scene_id(path: str) -> str:
+    """What the picture of a project's scene is called: made from its folder's path, as Hoard for Unity makes it
+    (Editor/Core/ScenePicture.cs)."""
+    return hashlib.sha256(_key(path).encode("utf-8", "surrogatepass")).hexdigest()[:16]
+
+
+def scenes_dir() -> Path:
+    """Where Hoard for Unity keeps them (Hoard's own folder: nothing is written in a project)."""
+    return data_dir() / SCENES
+
+
+def scene(path: str) -> str | None:
+    """The picture of a project's scene, by a name that's new each time one is taken, so the page never shows an older one
+    it kept; None when there's none, or what's there isn't one."""
+    f = scenes_dir() / f"{scene_id(path)}.jpg"
+    try:
+        if f.is_symlink() or not f.is_file():
+            return None
+        held = f.stat()
+        if not 0 < held.st_size <= MAX_SCENE:
+            return None
+        with open(f, "rb") as file:
+            return f"{f.stem}-{held.st_mtime_ns:x}.jpg" if picture_kind(file.read(16)) == "jpg" else None
+    except OSError:
+        return None
+
+
+def scene_file(name) -> tuple[str, Path] | None:
+    """(the project, the file) of a picture of a scene, by the name scene() gave it: only while that's its project's, on
+    the list."""
+    said = SCENE_NAME.fullmatch(name) if isinstance(name, str) else None
+    if not said:
+        return None
+    path = next((p for p in shared_paths()[0] if scene_id(p) == said[1]), None)
+    return (path, scenes_dir() / f"{said[1]}.jpg") if path is not None and scene(path) == name else None
+
+
+_reported: tuple = (None, {})   # what _uses last read, and the reports it read it from
+
+
+def _uses() -> dict[str, list[tuple]]:
+    """What each project uses, by Hoard for Unity's reports: {its path, as kept: [(store, name, the store's id)]}. Read again
+    only when a report has changed: each tile's picture asks."""
+    global _reported
+    from .. import projects as reports
+    try:
+        with os.scandir(reports.projects_dir()) as found:
+            now = sorted((f.name, f.stat().st_mtime_ns, f.stat().st_size) for f in found)
+    except OSError:
+        return {}
+    if _reported[0] != now:
+        uses: dict[str, list] = {}
+        for r in reports.read_all():
+            if r.get("path"):
+                uses.setdefault(_key(r["path"]), []).extend((a["store"], a["name"], a.get("store_id")) for a in r["assets"])
+        _reported = (now, uses)
+    return _reported[1]
+
+
+def private(paths: list[str]) -> set[str]:
+    """Of these projects, those whose scene may show a product in your hidden library: Hoard for Unity says it uses one, or
+    Hoard put one in it; or Hoard for Unity has said nothing of it, so it can't be told."""
+    from ..marks import MarkStore
+    from ..tags import tag_key
+    hidden = MarkStore().keys("hidden") if paths else ()
+    if not hidden:
+        return set()
+    uses, noted, out = _uses(), load_state()["projects"], set()
+    for path in paths:
+        k = _key(path)
+        put = noted.get(k, {}).get("preloaded") if isinstance(noted.get(k), dict) else None
+        put_in = {i.get("tag_key") for i in put if isinstance(i, dict)} if isinstance(put, list) else set()
+        if k not in uses or not hidden.isdisjoint(put_in) or any(tag_key(*a) in hidden for a in uses[k]):
+            out.add(path)
+    return out
+
+
+def forget_scene(path: str) -> None:
+    """Delete the picture of a project's scene."""
+    try:
+        (scenes_dir() / f"{scene_id(path)}.jpg").unlink(missing_ok=True)
+    except OSError:
+        pass   # (it's only a picture: Hoard for Unity replaces it, and nothing shows it for a project that's gone)
 
 
 def add_preloaded(path: str, items: list[dict]) -> None:
@@ -307,19 +400,25 @@ def projects(progress=None) -> list[dict]:
             "folder": clean_text(mine.get("folder") if isinstance(mine.get("folder"), str) else "", 60) or None,   # (#190)
             "tags": [t for t in mine.get("tags") or [] if isinstance(t, str)][:MAX_PROJECT_TAGS] if isinstance(mine.get("tags"), list) else [],
             "picture": mine["picture"] if picture_file(mine.get("picture")) else None,   # (its tile's, as you chose)
+            "scene": scene(path),   # (or this, without one: issue #775)
         })
     out.sort(key=lambda p: (p["opened"] or 0), reverse=True)
+    kept_private = private([p["path"] for p in out if p["scene"]])
+    for p in out:
+        p["scene_private"] = p["path"] in kept_private
     share(out)
     return out
 
 
 def share(found: list[dict]) -> None:
     """Say which Unity projects Hoard has, for Hoard for Blender: unity-projects.json in Hoard's own folder, sealed so it
-    can tell that Hoard wrote it (docs/DATA-FORMATS.md). Written when it says something new."""
+    can tell that Hoard wrote it (docs/DATA-FORMATS.md). Written when it says something new. The picture of a project's
+    scene is named where it's the one Hoard shows, and never where it may show a product of your hidden library."""
     import json
     from ..safety import seal, write_file_safely as write
     doc = seal({"format": "hoard-unity-projects", "version": 1, "projects": [
-        {"name": p["name"], "path": p["path"], "unity": p["unity"], "picture": p["picture"], "opened": p["opened"]} for p in found if p["exists"]]})
+        {"name": p["name"], "path": p["path"], "unity": p["unity"], "picture": p["picture"], "opened": p["opened"],
+         "scene": None if p["picture"] or p.get("scene_private") else p.get("scene")} for p in found if p["exists"]]})
     data, file = json.dumps(doc, indent=1, ensure_ascii=False), data_dir() / SHARED
     try:
         if not file.is_file() or file.read_text("utf-8") != data:
@@ -461,7 +560,12 @@ def rename(old: str, new: str) -> None:
             state["projects"][_key(new)] = {**entry, "path": new}   # (over notes kept for one taken off the list there)
             save_state(state)
             _tidy_pictures(state)
-
+        if scene_id(old) != scene_id(new):   # (they're one when only its capitals changed, on Windows)
+            forget_scene(new)   # (one left from a project that was there)
+            try:
+                os.replace(scenes_dir() / f"{scene_id(old)}.jpg", scenes_dir() / f"{scene_id(new)}.jpg")
+            except OSError:
+                pass   # (it had none, or Hoard for Unity takes another as Unity closes)
 
 
 def find(path: str) -> str | None:

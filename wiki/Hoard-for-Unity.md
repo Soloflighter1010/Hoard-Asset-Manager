@@ -132,6 +132,17 @@ Hoard's own folder. Hoard doesn't need to be running. **Forget** in Projects tak
 until you open its window again. **Make a set** (from 4.0.4) makes a [set](Downloads#sets) of the products in the project, all of
 them or partly (not ones imported once and gone since), named for the project: to import them together in another.
 
+## Your scene on its tile
+
+From 0.13.0, the project's tile in Hoard's **Projects** shows its scene as you last saw it (Hoard 6.0 beta 10 or newer). As Unity
+closes, and when you save a scene (once a minute at most), Hoard for Unity takes a small picture of what the Scene view shows:
+the same view, without its grid, icons and handles, and without what you've hidden with the Hierarchy's eye.
+
+- A picture you [chose for the project](Projects#the-list) always comes first.
+- It's kept in Hoard's own folder (`project-scenes/`), never in the project. It's never sent anywhere, and your scene isn't changed.
+- With nothing in sight in the Scene view, or in Play mode, none is taken, and the last one stays.
+- **Hoard › Show the Scene in Hoard's Projects** turns it off, in every project, and deletes this project's.
+
 ## What it needs
 
 - The Hoard app, 2.3.1 or newer, with some downloads. Hoard doesn't need to be running.
@@ -148,6 +159,7 @@ them or partly (not ones imported once and gone since), named for the project: t
   drawn, one on screen is never let go, and one that couldn't be read is tried again a little later.
 - For leaving out a tool the project has already (lilToon, Poiyomi) when importing: 0.12.0 or newer.
 - For a Local product's page on a store in a project's credits (Hoard 5.2 beta 13 or newer): 0.12.1 or newer.
+- For your scene on the project's tile (Hoard 6.0 beta 10 or newer): 0.13.0 or newer.
 
 ## Installing
 
@@ -173,8 +185,8 @@ the window's bar.
 ## Safe by design
 
 - **Read-only toward your Hoard library.** It reads `catalog.json`, and from 0.6.0 what Hoard's last check for
-  updates found (`asset-updates.json`), and never changes, moves or deletes anything in your downloads folder. The one thing it writes outside the project is the small report for **Projects**,
-  in `projects/` in Hoard's own folder (0.4.0).
+  updates found (`asset-updates.json`), and never changes, moves or deletes anything in your downloads folder. The only things it writes outside the project are for **Projects**: the small
+  report, in `projects/` in Hoard's own folder (0.4.0), and the picture of your scene, in `project-scenes/` there (0.13.0).
 - **Checks Hoard's seal.** Hoard seals `catalog.json`. If something else has edited it, importing pauses and store
   links are hidden until Hoard rebuilds it: choose **Sync** in Hoard, or run `hoard-cli verify`.
 - **Checks every entry** against Hoard's documented rules: plain paths inside your downloads folder only, never

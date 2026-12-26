@@ -21,6 +21,32 @@ def _visible_projects(self) -> list[dict]:
     return [{**p, "assets": [a for a in p["assets"] if app.tag_key(a["store"], a["name"], a.get("store_id")) not in hidden]} for p in found]
 
 
+def _overview(self) -> dict:
+    """Everything Projects shows first; while the hidden library is locked, without the scenes that may show a product in
+    it (issue #775)."""
+    found, unlocked = self.server.vpm.overview(), self._unlocked()
+    for p in found["projects"]:
+        if p.pop("scene_private", False) and not unlocked:
+            p["scene"] = None
+    return found
+
+
+def _with_adults(self, seen: list[dict]) -> list[dict]:
+    """Say which projects use a product that's for adults ("adult": the picture of its scene is blurred, as the
+    product's own is)."""
+    from .. import adult
+    key_of = app.key_resolver()
+    listed = {key_of(i["store"], i["name"], i.get("id")): i for i in self.server.lib.snapshot()[0]}
+    marks, mine = app.MarkStore().view(), app.TagStore().load()["items"]
+
+    def grown(a: dict) -> bool:
+        """Is this product for adults (hoard/adult.py)?"""
+        i = listed.get(a["tag_key"]) or {}
+        return bool(adult.why(a["tag_key"], name=a["name"], tags=[*(i.get("store_tags") or []), *mine.get(a["tag_key"], [])],
+                              flagged=i.get("adult") is True, marks=marks))
+    return [{**p, "adult": any(grown(a) for a in p["assets"])} for p in seen]
+
+
 def _vpm_logged(self, path: str, handle, arg):
     """A Projects request: what it couldn't do is said in Projects' log too (by _json), as ALCOM's log says it."""
     self._vpm_doing = app.VPM_ACTIONS.get(path)
@@ -41,7 +67,7 @@ def _vpm_get(self, path: str, query: dict):
     try:
         if path == "/api/vpm":
             try:
-                return self._json({**srv.vpm.overview(), "job": app.public_job(srv.project_jobs.state, self._hidden_names())},
+                return self._json({**self._overview(), "job": app.public_job(srv.project_jobs.state, self._hidden_names())},
                                   compress=True)
             finally:
                 app.loading.finished("projects")
@@ -394,7 +420,7 @@ def get_api_projects(self, path, body, query):
     u = app.urlparse(self.path)
     found = self._visible_projects()
     updates = app.AssetUpdates().load()["items"]
-    return self._json({"projects": app.projects.view(found, srv.index(stale_ok=True), updates),
+    return self._json({"projects": self._with_adults(app.projects.view(found, srv.index(stale_ok=True), updates)),
                        "hidden_left_out": not self._unlocked() and bool(app.MarkStore().keys("hidden"))}, compress=True)
 
 
@@ -413,10 +439,13 @@ def post_api_vpm_preview(self, path, body, query):
 
 
 def get_projectpic(self, path, body, query):
-    """GET /projectpic/*. the picture you chose for a project's tile (hoard/vpm/listing.py)"""
+    """GET /projectpic/*. the picture on a project's tile: the one you chose, or its scene's (hoard/vpm/listing.py)"""
     from ..vpm import listing
     name = path[len("/projectpic/"):]
     f = listing.picture_file(name) if listing.has_picture(name) else None   # (a project's now, as /setcover's is)
+    scene = listing.scene_file(name) if f is None else None
+    if scene and (self._unlocked() or not listing.private([scene[0]])):   # (never one that may show a hidden product)
+        f = scene[1]
     try:
         data = f.read_bytes() if f else None
     except OSError:
@@ -430,11 +459,17 @@ def post_api_projects_forget(self, path, body, query):
     """POST /api/projects/forget. a Unity project out of Projects (issue #86); opening it again brings it back"""
     srv = self.server
     u = app.urlparse(self.path)
-    return self._json({"ok": app.projects.forget(str(body.get("id") or "")[:40])})
+    wanted = str(body.get("id") or "")[:40]
+    told = next((p for p in app.projects.read_all() if p["id"] == wanted), None)
+    done = app.projects.forget(wanted)
+    if done and told and told.get("path"):   # (the picture of its scene came from there too)
+        from ..vpm import listing
+        listing.forget_scene(told["path"])
+    return self._json({"ok": done})
 
 
 
-METHODS = {'_visible_projects': _visible_projects, '_vpm_logged': _vpm_logged, '_vpm_get': _vpm_get, '_vpm_git': _vpm_git, '_vpm_job': _vpm_job, '_vpm_post': _vpm_post}
+METHODS = {'_visible_projects': _visible_projects, '_overview': _overview, '_with_adults': _with_adults, '_vpm_logged': _vpm_logged, '_vpm_get': _vpm_get, '_vpm_git': _vpm_git, '_vpm_job': _vpm_job, '_vpm_post': _vpm_post}
 
 ROUTES = [
     Route('POST', '/api/vpm/auto-update', post_api_vpm_preview, changes=True, auth='key', image_key=False, max_body=1048576, request=(('path', 'string'), ('mode', 'string')), response='object'),

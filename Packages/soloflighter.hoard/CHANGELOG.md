@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.13.0
+
+- **Your scene on the project's tile in Hoard** (Hoard's issue #775). As Unity closes, and when you save a scene (once a
+  minute at most), Hoard takes a small picture of what the Scene view shows, without its grid and handles, and Hoard's
+  **Projects** shows it on the project's tile (from Hoard 6.0 beta 10). A picture you chose for the project always
+  comes first.
+- The picture goes in Hoard's own folder (`project-scenes/`), never in the project. The scene isn't changed, and nothing is
+  sent anywhere. Turn it off with **Hoard › Show the Scene in Hoard's Projects**: that deletes this project's picture too.
+
 ## 0.12.2
 
 - **Plainer words** in the window's dialogs and notices: importing a set, taking a product out of a project (which

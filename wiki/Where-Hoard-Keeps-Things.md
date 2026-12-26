@@ -41,6 +41,7 @@ library with Hoard run from source, and Hoard for Unity finds it. Only its copy 
 | `set-pictures/` | The pictures you chose for your sets' tiles (4.2.0). Not in backups. See [Sets](Sets#its-picture) |
 | `unity-projects.json` | The Unity projects on Hoard's **Projects** page, for Hoard for Blender to list (6.0 beta 10). Not in backups: Hoard writes it again. See [Hoard for Blender](Hoard-for-Blender#your-unity-projects) |
 | `project-pictures/` | The pictures you chose for your projects' tiles (5.3.3). Not in backups. See [Projects](Projects#the-list) |
+| `project-scenes/` | The pictures of your projects' scenes, which [Hoard for Unity](Hoard-for-Unity#your-scene-on-its-tile) takes as Unity closes, for their tiles (6.0 beta 10). Not in backups |
 | `local-pictures/` | The pictures you chose for your own packages' tiles, which Hoard also copies beside them (4.2.0). See [Your own packages](Your-Own-Packages#its-picture) |
 | `package-needs.json` | For each package you've downloaded, the IDs of what's in it and of what it uses, so **What it needs** knows without reading it again (4.0) |
 | `logs/hoard-<date>_<time>.log` | What Hoard would print, when it runs without a console: what it read, what it downloaded, and any errors (no passwords, cookies or page contents). One for each time Hoard starts, kept for 30 days (the newest 10 whatever their age); a run that writes more than 20 MB carries on in `-part2`. **Open logs folder** in Settings opens this folder. (Before 2.9.2, one `hoard.log` for every run.) |

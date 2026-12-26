@@ -108,8 +108,14 @@ class YourUnityProjects(Built):
             (other / part).mkdir(parents=True)
         (self.home / "data" / "project-pictures").mkdir()
         (self.home / "data" / "project-pictures" / "0123456789abcdef.png").write_bytes(PNG)
-        found = [{"name": p.name, "path": str(p), "unity": "2022.3.22f1", "picture": picture, "opened": 5, "exists": p.is_dir(), "tags": ["mine"]}
-                 for p, picture in ((other, "0123456789abcdef.png"), (gone, None), (self.mine, "../secret.png"))]
+        (self.home / "data" / "project-scenes").mkdir()
+        scene = self.home / "data" / "project-scenes" / "fedcba9876543210.jpg"
+        scene.write_bytes(b"\xff\xd8\xff")
+        third = shutil.copytree(self.mine, self.home / "Unity" / "Third")
+        fourth = shutil.copytree(self.mine, self.home / "Unity" / "Fourth")
+        found = [{"name": p.name, "path": str(p), "unity": "2022.3.22f1", "picture": picture, "opened": 5, "exists": p.is_dir(), "tags": ["mine"],
+                  "scene": "fedcba9876543210-17.jpg", "scene_private": p == fourth}
+                 for p, picture in ((other, "0123456789abcdef.png"), (gone, None), (self.mine, "../secret.png"), (third, None), (fourth, None))]
         with mock.patch.object(safety, "data_dir", lambda: self.home / "data"):
             listing.share(found)
             file = self.home / "data" / "unity-projects.json"
@@ -118,7 +124,8 @@ class YourUnityProjects(Built):
         self.assertEqual(file.stat().st_mtime_ns, first, "written only when it says something new")
         self.assertNotIn("tags", json.loads(file.read_text("utf-8"))["projects"][0], "and only what Blender shows")
         self.assertEqual([(p.name, p.picture) for p in self.library.load().projects],
-                         [("World", self.home / "data" / "project-pictures" / "0123456789abcdef.png"), ("My Avatar", None)])
+                         [("World", self.home / "data" / "project-pictures" / "0123456789abcdef.png"), ("My Avatar", None),
+                          ("Third", scene), ("Fourth", None)], "the one you chose, or its scene's (never one that may show a hidden product)")
 
     def test_a_list_something_else_changed_isnt_followed(self):
         file = self.home / "data" / "unity-projects.json"

@@ -25,6 +25,7 @@ MAX_CATALOG = 64 * 1024 * 1024
 MAX_SETS, MAX_IN_SET = 200, 500
 PICTURES = (".png", ".jpg", ".jpeg", ".gif", ".webp", ".avif")   # what Hoard saves a store's picture as (pictures.py reads them)
 PROJECT_PICTURE = re.compile(r"[0-9a-f]{16}\.(?:png|jpg|webp)")   # what Hoard calls the picture you chose for a project
+PROJECT_SCENE = re.compile(r"([0-9a-f]{16})-[0-9a-f]{1,16}\.jpg")   # and one of its scene, which Hoard for Unity takes
 PREVIEW_HINT = re.compile(r"preview|thumb|cover|icon|promo|banner", re.I)
 _REPARSE, _STANDS_FOR_ANOTHER = 0x400, 0x20000000   # Windows: a link or junction, but not a OneDrive file
 
@@ -79,7 +80,7 @@ class Library:
 
     def picture(self, product: Product) -> Path | None:
         """The product's picture, chosen as Hoard's own pages do: the one Hoard saved, else a file that looks like a
-        preview, else any picture among its files. A project's is the one you chose for it."""
+        preview, else any picture among its files. A project's is the one you chose for it, or its scene's."""
         if isinstance(product, Project):
             return product.picture
         if product.location:   # (Hoard keeps one for it in Local: its own folder is yours, and never written in)
@@ -238,9 +239,9 @@ def _project(e: dict, data: Path) -> Project | None:
     p.folder = "Unity/" + hashlib.sha256(os.path.normcase(at).encode("utf-8", "surrogatepass")).hexdigest()[:16]
     p.url = p.page = p.variants = p.added = p.note = p.your_note = None
     p.files, p.tags = [], []
-    name = e.get("picture")
-    picture = data / "project-pictures" / name if isinstance(name, str) and PROJECT_PICTURE.fullmatch(name) else None
-    p.picture = picture if picture is not None and picture.is_file() else None
+    chosen, scene = (rx.fullmatch(e[k]) if isinstance(e.get(k), str) else None for k, rx in (("picture", PROJECT_PICTURE), ("scene", PROJECT_SCENE)))
+    pictures = ([data / "project-pictures" / chosen[0]] if chosen else []) + ([data / "project-scenes" / f"{scene[1]}.jpg"] if scene else [])
+    p.picture = next((f for f in pictures if f.is_file()), None)
     p.find = f"{p.name} {p.creator}".casefold()
     return p
 

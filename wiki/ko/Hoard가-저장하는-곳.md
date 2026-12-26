@@ -1,4 +1,4 @@
-<!-- Translated from Where-Hoard-Keeps-Things (English 18d5326d69c5). When the English page changes: python3 scripts/wiki_translations.py --diff -->
+<!-- Translated from Where-Hoard-Keeps-Things (English ae2493b3bd16). When the English page changes: python3 scripts/wiki_translations.py --diff -->
 <p><sub><a href="Where-Hoard-Keeps-Things">English</a> · <a href="Hoardの保存場所">日本語</a> · <b>한국어</b> · AI의 도움을 받아 영어판에서 번역한 페이지예요. 영어판과 내용이 다르면 영어판이 맞는 정보예요. 이상한 번역을 찾으면 <a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=translation.yml">번역 수정</a>으로 알려 주세요.</sub></p>
 
 Hoard가 보관하는 것은 두 가지로 나뉘어요. 내가 고른 폴더에 있는 다운로드와, 그 밖의 모든 것을 담은 내 사용자 계정 전용의 비공개 앱 데이터 폴더예요.
@@ -41,6 +41,7 @@ Linux Flatpak도 `~/.local/share/Hoard`를 써요(`~/.var/app` 아래의 자기 
 | `set-pictures/` | 세트 타일에 쓰려고 고른 이미지(4.2.0). 백업에는 들어가지 않아요. [세트](세트#세트-이미지)를 보세요 |
 | `unity-projects.json` | Hoard의 **프로젝트**에 있는 Unity 프로젝트 목록. Hoard for Blender가 읽어요(6.0 베타 10). Hoard가 다시 쓰므로 백업에는 들어가지 않아요. [Hoard for Blender](Hoard-for-Blender-사용법#unity-프로젝트에서)를 보세요 |
 | `project-pictures/` | 프로젝트 타일에 쓰려고 고른 이미지(5.3.3). 백업에는 들어가지 않아요. [프로젝트](프로젝트)를 보세요 |
+| `project-scenes/` | 프로젝트 타일에 보여 주는 씬 이미지. Unity를 닫을 때 [Hoard for Unity](Hoard-for-Unity-사용법#씬을-타일에-보여-주기)가 찍어요(6.0 베타 10). 백업에는 들어가지 않아요 |
 | `local-pictures/` | 내 패키지 타일에 쓰려고 고른 이미지. Hoard가 그 옆에도 복사해요(4.2.0). [내 패키지](내-패키지#이미지)를 보세요 |
 | `package-needs.json` | 다운로드한 패키지마다 안에 있는 것과 쓰는 것의 ID. **필요한 것**이 다시 읽지 않고 알 수 있게 하려는 거예요(4.0) |
 | `logs/hoard-<date>_<time>.log` | 콘솔 없이 실행될 때 Hoard가 출력하는 내용. 무엇을 읽었는지, 무엇을 다운로드했는지, 오류(비밀번호, 쿠키, 페이지 내용은 없어요). Hoard를 시작할 때마다 하나씩, 30일 동안 남겨요(오래됐어도 최근 10개는 남겨요). 20 MB 넘게 쓰는 실행은 `-part2`로 이어져요. 설정의 **로그 폴더 열기**가 이 폴더를 열어요. (2.9.2 전에는 모든 실행에 `hoard.log` 하나였어요.) |

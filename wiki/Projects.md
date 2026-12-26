@@ -44,6 +44,11 @@ open (Ctrl+V, or Cmd+V on a Mac). It shows on the project's tile, over its lette
 foot, and on its paper in its folder's tile. **Take the picture off** goes back to its letters. It's made smaller (at most 640 pixels across) and kept in Hoard's own folder,
 never in the project, and it stays with the project when it's renamed.
 
+**Its scene, by itself** (6.0 beta 10): a project with [Hoard for Unity](Hoard-for-Unity#your-scene-on-its-tile) 0.13.0 or newer in it
+shows its scene there, as you last saw it in Unity, until you choose a picture of your own. It's blurred when the project
+uses a product for adults, as the product's own picture is, and left out while **Products for adults** is turned off. While your hidden library is locked, the scene is left out for a project that
+uses a hidden product, and for one Hoard for Unity hasn't said anything about yet (it does once you open its window there).
+
 A project's details (5.2.0) put it in a folder of your own (**Folder**: one you have, **New folder...**, or **Not in
 a folder**) and give it tags (**Tags**: type one and **Add**, or **×** to take one off): words to find it by, such as
 `quest` or `poiyomi`. They're Hoard's own (the Creator Companion and ALCOM have only a favourite). Once a project is
@@ -322,7 +327,7 @@ The project list, repositories and these settings are the Creator Companion's, i
 on Windows, `~/.local/share/VRChatCreatorCompanion` on macOS and Linux. Hoard reads the Creator Companion's database
 there (`vcc.liteDb`) and never writes to it. Favourites, folders and tags, when you opened a project from Hoard, and what you put in
 each from your library are Hoard's own, in `vpm-projects.json`, with which backups count as old and where you last moved
-some; the pictures you chose for projects' tiles are in `project-pictures`; presets are in `vpm-presets.json` (see
+some; the pictures you chose for projects' tiles are in `project-pictures`, and those of their scenes in `project-scenes`; presets are in `vpm-presets.json` (see
 [Where Hoard keeps things](Where-Hoard-Keeps-Things)).
 
 ## Learning source control
