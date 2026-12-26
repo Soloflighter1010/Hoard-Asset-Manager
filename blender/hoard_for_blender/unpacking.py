@@ -65,6 +65,47 @@ class Package(prefabs.Files):
         return [self.items[g] for g in dict.fromkeys(wanted) if g in self.items and self.items[g].kind == contents.IMAGE]
 
 
+class InProject(Package):
+    """A Unity project, as a prefab in it sees it: its files are read where they are."""
+
+    def __init__(self, lib, project, held: contents.Contents):
+        super().__init__(held, ())
+        self.lib, self.project, self.guids = lib, project, held.guids
+
+    def path(self, guid: str) -> str:
+        """Its path in the project."""
+        return self.guids.get(guid, "")
+
+    def picture(self, guid: str) -> Path | None:
+        """Where a file is, when it's really there."""
+        rel = self.guids.get(guid)
+        return self.lib.path(self.project, rel) if rel else None
+
+    def data(self, guid: str, limit: int) -> bytes | None:
+        """What's in a file, up to a size."""
+        path = self.picture(guid)
+        try:
+            return path.read_bytes() if path and path.stat().st_size <= limit else None
+        except OSError:
+            return None
+
+    def meta(self, guid: str) -> str:
+        """A model's settings."""
+        path = self.picture(guid)
+        try:
+            with open(f"{path}.meta", "rb") as fh:
+                return fh.read(unitymaterials.MAX_READ).decode("utf-8", "replace") if path else ""
+        except OSError:
+            return ""
+
+    def material(self, guid: str) -> unitymaterials.Material | None:
+        """A material, read once."""
+        if guid not in self.materials:
+            data = self.data(guid, unitymaterials.MAX_READ) if self.path(guid).lower().endswith(".mat") else None
+            self.materials[guid] = unitymaterials.read(data) if data else None
+        return self.materials[guid]
+
+
 def _read_texts(lib, product, where: tuple, package: Package, tell, stop) -> None:
     """Every prefab, material and animator in one package, and its models' settings."""
     kinds = {g: i.kind for g, i in package.items.items() if i.archive == where}
@@ -120,10 +161,10 @@ def parts(lib, product, item, held, folder: Path, stop) -> dict:
 
 class Unpacked:
     """A prefab ready to be put together: prefab, dressed, package (where its files are), and missing (how many of what it uses
-    isn't in the product: {"a model": 2, "a material": 1})."""
+    isn't in the product: {"a model": 2, "a material": 1}) and used (its parts' materials, by GUID)."""
 
-    def __init__(self, prefab, dressed, package, missing):
-        self.prefab, self.dressed, self.package, self.missing = prefab, dressed, package, missing
+    def __init__(self, prefab, dressed, package, missing, used):
+        self.prefab, self.dressed, self.package, self.missing, self.used = prefab, dressed, package, missing, used
 
 
 def _all_texts(lib, product, item, package: Package, tell, stop) -> set[str]:
@@ -140,6 +181,8 @@ def _all_texts(lib, product, item, package: Package, tell, stop) -> set[str]:
 
 def prefab(lib, product, item, held, folder: Path, tell, stop, pictures: bool = True) -> Unpacked:
     """Everything a prefab needs, taken out into folder, and what it comes to. pictures: its materials' too. Raises contents.CantOpen."""
+    if held.guids is not None:
+        return _put_together(item, InProject(lib, product, held), stop)
     package = Package(held, item.archive)
     named = _all_texts(lib, product, item, package, lambda part: tell(part * 0.3), stop)
     of = lambda which: [package.items[g] for g in named if g in package.items and package.items[g].kind == which]   # noqa: E731
@@ -149,6 +192,15 @@ def prefab(lib, product, item, held, folder: Path, tell, stop, pictures: bool = 
     early = early if len(early) <= FEW else []
     if models or early:
         package.where.update(contents.take_out(lib, product, [*models, *early], folder / "a", lambda part: tell(0.3 + part * 0.5), stop))
+    out = _put_together(item, package, stop)
+    late = [i for i in package.pictures_of(out.used) if i not in package.where] if pictures else []
+    if late:
+        package.where.update(contents.take_out(lib, product, late, folder / "b", lambda part: tell(0.8 + part * 0.2), stop))
+    return out
+
+
+def _put_together(item, package: Package, stop) -> Unpacked:
+    """What a prefab comes to, once everything it needs is where the package says."""
     try:
         made = prefabs.open_prefab(package, item.guid, stop=stop)
     except prefabs.CantOpen as e:
@@ -156,13 +208,10 @@ def prefab(lib, product, item, held, folder: Path, tell, stop, pictures: bool = 
     dressed = dressing.dress(made, package)
     toggles.begin(dressed, made, package, stop)
     used = list(dict.fromkeys(ref[0] for n in made.nodes if n.mesh for ref in n.materials or [] if ref[0]))
-    late = [i for i in package.pictures_of(used) if i not in package.where] if pictures else []
-    if late:
-        package.where.update(contents.take_out(lib, product, late, folder / "b", lambda part: tell(0.8 + part * 0.2), stop))
     missing: dict[str, int] = {}
     for sort in [*made.missing.values(), *("a material" for g in used if g not in package.items and g not in made.parts and g != _DEFAULT)]:
         missing[sort] = missing.get(sort, 0) + 1
-    return Unpacked(made, dressed, package, missing)
+    return Unpacked(made, dressed, package, missing, used)
 
 
 _DEFAULT = "0000000000000000f000000000000000"   # Unity's own materials
@@ -170,12 +219,13 @@ _DEFAULT = "0000000000000000f000000000000000"   # Unity's own materials
 
 def material(lib, product, item, held, folder: Path, tell, stop) -> tuple[dict, Package]:
     """(what a material looks like, its files), with its pictures taken out into folder. Raises contents.CantOpen."""
-    package = Package(held, item.archive)
-    _all_texts(lib, product, item, package, lambda part: tell(part * 0.5), stop)
+    package = Package(held, item.archive) if held.guids is None else InProject(lib, product, held)
+    if held.guids is None:
+        _all_texts(lib, product, item, package, lambda part: tell(part * 0.5), stop)
     look = package.look(item.guid)
     if look is None:
         raise contents.CantOpen("It isn't a material this can read.")
-    pictures = package.pictures_of([item.guid])
+    pictures = package.pictures_of([item.guid]) if held.guids is None else []
     if pictures:
         package.where.update(contents.take_out(lib, product, pictures, folder, lambda part: tell(0.5 + part * 0.5), stop))
     return look, package

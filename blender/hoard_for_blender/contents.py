@@ -11,13 +11,14 @@ import hashlib
 import json
 import os
 import posixpath
+import re
 import shutil
 import zipfile
 import zlib
 from pathlib import Path
 from urllib.parse import unquote
 
-from . import unity
+from . import library, unity
 from .shared import packagereader, rules
 
 MODEL, BLEND, IMAGE, PREFAB, MATERIAL = "MODEL", "BLEND", "IMAGE", "PREFAB", "MATERIAL"
@@ -29,6 +30,8 @@ UNITY = {".prefab": PREFAB, ".mat": MATERIAL}   # what only a Unity package can 
 ARCHIVES = (".zip", ".unitypackage")
 FORMAT = 3                       # of what's kept about each archive: raised when more is
 MAX_LISTED = 20_000              # files listed for one download
+MAX_IN_PROJECT = 300_000         # files and folders looked at in a Unity project
+SWITCHES = (".controller", ".anim", ".asset", ".overridecontroller", ".blendtree")   # what an avatar's toggles are made of: read, never listed
 MAX_MEMBERS = 50_000
 MAX_KEPT = 400                   # archives whose insides are kept
 MAX_PICTURES = 64 << 20          # of Unity's own pictures kept for one archive, and
@@ -85,12 +88,14 @@ class Item:
 
 class Contents:
     """What a product's downloads hold: items, what each Unity package says about its models (looks: {archive:
-    {"models", "materials", "images"}}), and the archives that couldn't be read ([(name, why)])."""
+    {"models", "materials", "images"}}), and the archives that couldn't be read ([(name, why)]). For a Unity project, guids: where
+    each file is, by its GUID."""
 
     def __init__(self):
         self.items: list[Item] = []
         self.looks: dict[tuple, dict] = {}
         self.unread: list[tuple[str, str]] = []
+        self.guids: dict[str, str] | None = None
 
     def of(self, which: str) -> list[Item]:
         """The items of one kind."""
@@ -286,6 +291,105 @@ def look(lib, product, keep: Path | None = None, tell=lambda name, part: None, s
             out.looks[(rel, *under)] = looks
         out.unread += [(f"{rel} › {name}", reason) for name, reason in held["unread"]]
     out.items.sort(key=lambda i: (ORDER.index(i.kind), i.name.casefold(), i.source.casefold(), i.path.casefold()))
+    return out
+
+
+# ----------------------------------------------------------------------------- a Unity project
+
+_GUID = re.compile(rb"^guid: ([0-9a-f]{32})", re.M)
+
+
+def _files_of(root: Path, stop) -> list[tuple[str, int, int]]:
+    """A project's own files that matter here: (where it is, its size, when it was changed), from Assets and the packages kept in
+    Packages. Not what Unity passes by (names that begin with a dot or end with ~), nor anything through a link."""
+    out, waiting, count = [], ["Assets", "Packages"], 0
+    while waiting and count < MAX_IN_PROJECT:
+        stop()
+        here = waiting.pop()
+        try:
+            with os.scandir(root / here) as entries:
+                found = sorted(entries, key=lambda e: e.name)
+        except OSError:
+            continue
+        for e in found:
+            count += 1
+            name = e.name
+            if name.startswith(".") or name.endswith("~") or name.lower() == "cvs":
+                continue
+            try:
+                st = e.stat(follow_symlinks=False)
+                if library.leads_elsewhere(st):
+                    continue
+                if e.is_dir(follow_symlinks=False):
+                    waiting.append(f"{here}/{name}")
+                elif kind(name) or name.lower().endswith((*UNITY, *SWITCHES)):
+                    out.append((f"{here}/{name}", st.st_size, st.st_mtime_ns))
+            except OSError:
+                continue
+    return out
+
+
+def _known(root: Path, rel: str) -> tuple[str | None, object]:
+    """(a project file's GUID, what a model's settings or a material say). Only read."""
+    ending = os.path.splitext(rel)[1].lower()
+    with open(root / (rel + ".meta"), "rb") as fh:
+        meta = fh.read(unity.MAX_READ if ending == ".fbx" else 4096)
+    found = _GUID.search(meta)
+    more = None
+    if ending == ".fbx":
+        more = unity.model_materials(meta)
+    elif ending == ".mat":
+        with open(root / rel, "rb") as fh:
+            more = unity.material(fh.read(unity.MAX_READ))
+    return found[1].decode() if found else None, more
+
+
+def look_in_project(lib, project, keep: Path | None = None, tell=lambda name, part: None, stop=lambda: None) -> Contents:
+    """Everything in a Unity project that Blender can open, read where it is. What each file's .meta says is kept (keep), and
+    read again when it changes."""
+    root = lib.folder(project)
+    if root is None:
+        raise CantOpen("That project isn't there any more.")
+    out = Contents()
+    out.guids = {}
+    looks = out.looks[()] = {"models": {}, "materials": {}, "images": {}, "paths": {}}
+    at = keep / (hashlib.sha256(json.dumps(["project", FORMAT, str(root)]).encode("utf-8", "surrogatepass")).hexdigest()[:40] + ".json") if keep else None
+    held, now = {}, {}
+    try:
+        held = json.loads(at.read_text("utf-8", "surrogatepass"))["files"] if at else {}
+    except (OSError, ValueError, KeyError, TypeError, RecursionError):
+        pass
+    files = _files_of(root, stop)
+    for n, (rel, size, changed) in enumerate(files):
+        if n % 64 == 0:
+            stop()
+            tell(project.name, n / len(files))
+        try:
+            meta = os.stat(root / (rel + ".meta"), follow_symlinks=False).st_mtime_ns
+            was = held.get(rel) if isinstance(held, dict) else None
+            guid, more = was[3:] if isinstance(was, list) and len(was) == 5 and was[:3] == [meta, changed, size] else _known(root, rel)
+        except OSError:   # (Unity hasn't seen it yet)
+            meta = guid = more = None
+        now[rel] = [meta, changed, size, guid, more]
+        which = kind(rel) or UNITY.get(os.path.splitext(rel)[1].lower())
+        if which:
+            out.items.append(Item(which, rel, (), size, guid))
+        if guid:
+            out.guids.setdefault(guid, rel)
+            if which == MODEL and more:
+                looks["models"][guid] = more
+            elif which == MATERIAL and more:
+                looks["materials"][guid], looks["paths"][guid] = more, rel
+    if at and now != held:
+        try:
+            keep.mkdir(parents=True, exist_ok=True)
+            draft = at.with_suffix(f".{os.getpid()}.new")
+            draft.write_text(json.dumps({"files": now}, ensure_ascii=False), "utf-8", "surrogatepass")
+            os.replace(draft, at)
+        except OSError:
+            pass   # (only kept to save time)
+    out.items.sort(key=lambda i: (ORDER.index(i.kind), i.name.casefold(), i.path.casefold()))
+    out.items = out.items[:MAX_LISTED]
     return out
 
 
@@ -507,10 +611,22 @@ def looks_for(contents: Contents, item: Item, names: list[str]) -> dict[str, dic
         return {}
     given = {name.casefold(): looks["materials"].get(guid) for name, guid in looks["models"].get(item.guid, {}).items()}
     by_name: dict[str, dict] = {}
-    for m in looks["materials"].values():
+    for m in looks["materials"].values() if "paths" not in looks else _beside(item, looks):
         by_name.setdefault(m["name"].casefold(), m)
     found = {name: _same_name(name, given) or _same_name(name, by_name) for name in names}
     return {name: m for name, m in found.items() if m}
+
+
+def _beside(item: Item, looks: dict) -> list[dict]:
+    """A project's materials that a model may mean by their names: the nearest first, and none from another product's folder."""
+    here = item.path.split("/")[:-1]
+    out = []
+    for guid, m in looks["materials"].items():
+        there = looks["paths"][guid].split("/")[:-1]
+        shared = next((n for n, (a, b) in enumerate(zip(here, there)) if a != b), min(len(here), len(there)))
+        if shared >= min(len(here), 2):
+            out.append((-shared, len(there), looks["paths"][guid], m))
+    return [m for *_, m in sorted(out, key=lambda x: x[:3])]
 
 
 def pictures_for(contents: Contents, item: Item, materials) -> dict[str, Item]:

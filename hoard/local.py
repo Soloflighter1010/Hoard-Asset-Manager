@@ -541,6 +541,8 @@ def keep_picture(sdir: Path, rec: dict, source: Path, key: str = "") -> None:
             dest.mkdir(parents=True, exist_ok=True)
             write_file_safely(dest / f"_thumbnail.{got[1]}", got[0], root=sdir)
             return
+    if made_in_blender(dest / "_thumbnail.png"):   # (you've seen it, and it shows the thing itself: any picture among its files may not)
+        return
     images = [f["path"] for f in rec.get("files", {}).values() if Path(f["path"]).suffix.lower() in IMAGE_EXT
               and (f.get("size") or 0) <= MAX_PICTURE]
     images.sort(key=lambda rel: (not PREVIEW_HINT.search(Path(rel).stem), rel.count("/"), rel.lower()))
@@ -557,6 +559,15 @@ def keep_picture(sdir: Path, rec: dict, source: Path, key: str = "") -> None:
         dest.mkdir(parents=True, exist_ok=True)
         write_file_safely(dest / ("_thumbnail" + Path(rel).suffix.lower()), data, root=sdir)
         return
+
+
+def made_in_blender(picture: Path) -> bool:
+    """Is this a picture Hoard for Blender drew of what you imported (issue #773)? It says so inside, at its start."""
+    try:
+        with open(picture, "rb") as fh:
+            return b"tEXtSoftware\0Hoard for Blender" in fh.read(100)
+    except OSError:
+        return False
 
 
 def _own_thumbnails(dest: Path, rec: dict) -> list[Path]:

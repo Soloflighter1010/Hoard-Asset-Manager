@@ -8,7 +8,7 @@ from urllib.parse import quote
 import bpy
 from bpy.props import BoolProperty, CollectionProperty, EnumProperty, FloatProperty, IntProperty, StringProperty
 
-from . import contents, credits, importing, library, seeing, session
+from . import contents, credits, importing, library, picturing, seeing, session
 from .words import say
 
 NO_ROOM = 6                      # rows a list shows until you drag it taller
@@ -78,6 +78,9 @@ class HoardAsk(bpy.types.PropertyGroup):
     """What the panel is showing."""
     search: StringProperty(name="Search", description="Words in a product's name, creator, store or tags",
                            options={"TEXTEDIT_UPDATE", "SKIP_SAVE"}, update=_filter)
+    where: EnumProperty(name="Import from", options={"SKIP_SAVE"}, update=_filter, items=[
+        ("PRODUCTS", "Downloads", "What Hoard has downloaded, and your own files in Local"),
+        ("PROJECTS", "Unity projects", "The Unity projects Hoard has. They're only read: nothing in them changes")])
     store: EnumProperty(name="Which store", description="Show one store's products", options={"SKIP_SAVE"}, update=_filter,
                         items=[("ALL", "All stores", "")] + [(s, library.label(s), "") for s in library.STORES])
     in_set: EnumProperty(name="Your sets", description="Show the products in one of the sets you've made in Hoard",
@@ -125,6 +128,8 @@ class HoardPreferences(bpy.types.AddonPreferences):
     view: EnumProperty(name="Show products as", default="PICTURES", update=_shown_anew, items=[
         ("PICTURES", "Pictures", "Big pictures, a page at a time", "IMGDISPLAY", 0),
         ("LIST", "List", "A line for each product", "LONGDISPLAY", 1)])
+    pictures: BoolProperty(name="Make a picture of your own files as you import them", default=True,
+                           description="Something from Local with no picture gets one of what you imported, here and in Hoard")
     wide: FloatProperty(default=6.0, min=SMALLEST, max=AS_BIG_AS_IT_GOES, options={"HIDDEN"}, update=_shown_anew)   # a picture's, in buttons
 
     def draw(self, context):
@@ -132,6 +137,7 @@ class HoardPreferences(bpy.types.AddonPreferences):
         col = self.layout.column()
         col.prop(self, "folder")
         _wrapped(col, context, say("Leave it empty to use the folder chosen in Hoard's Settings."), width=90)
+        col.prop(self, "pictures")
 
 
 # ----------------------------------------------------------------------------- drawing
@@ -370,6 +376,10 @@ class HOARD_PT_library(_Tab, bpy.types.Panel):
             layout.label(text="Reading your library...")
             return
         lib = s.lib
+        layout.row(align=True).prop(ask, "where", expand=True)
+        if ask.where == "PROJECTS":
+            self.projects(context, layout, ask, lib)
+            return
         if lib.problem:
             _wrapped(layout, context, say(lib.problem), "INFO")
             _wrapped(layout, context, str(lib.root or ""), "FILE_FOLDER")
@@ -387,6 +397,33 @@ class HOARD_PT_library(_Tab, bpy.types.Panel):
         row.prop(ask, "store", text="")
         if lib.sets:
             row.prop(ask, "in_set", text="")
+        pages = self.products(context, layout, ask)
+        row = layout.row()
+        row.prop(ask, "only_blender")
+        if not pages:   # (which say how many there are)
+            sub = row.row()
+            sub.alignment = "RIGHT"
+            sub.label(text=f"{len(s.shown):,}", translate=False)
+        if not s.shown:
+            _wrapped(layout, context, say("Nothing matches."), "INFO")
+
+    @staticmethod
+    def projects(context, layout, ask, lib):
+        """Your Unity projects."""
+        if not lib.projects:
+            _wrapped(layout, context, say("Open Projects in the Hoard app once, and the Unity projects it has are listed here."), "INFO")
+            layout.operator("hoard.reload", icon="FILE_REFRESH")
+            return
+        row = layout.row(align=True)
+        row.prop(ask, "search", text="", icon="VIEWZOOM")
+        row.operator("hoard.reload", text="", icon="FILE_REFRESH")
+        HOARD_PT_library.products(context, layout, ask)
+        if not session.state.shown:
+            _wrapped(layout, context, say("Nothing matches."), "INFO")
+
+    @staticmethod
+    def products(context, layout, ask) -> bool:
+        """The products (or projects) found, as you like to see them. Are there more pages of them?"""
         shown = session.preferences()
         row = layout.row(align=True)
         row.prop(shown, "view", expand=True)
@@ -397,14 +434,7 @@ class HOARD_PT_library(_Tab, bpy.types.Panel):
         pages = shown.view == "PICTURES" and _pictures(layout, context)
         if shown.view == "LIST":
             layout.template_list("HOARD_UL_products", "", ask, "rows", ask, "row", rows=NO_ROOM)
-        row = layout.row()
-        row.prop(ask, "only_blender")
-        if not pages:   # (which say how many there are)
-            sub = row.row()
-            sub.alignment = "RIGHT"
-            sub.label(text=f"{len(s.shown):,}", translate=False)
-        if not s.shown:
-            _wrapped(layout, context, say("Nothing matches."), "INFO")
+        return pages
 
 
 class HOARD_PT_product(_Tab, bpy.types.Panel):
@@ -427,14 +457,21 @@ class HOARD_PT_product(_Tab, bpy.types.Panel):
         _wrapped(layout, context, p.name, limit=3)
         sub = layout.column()
         sub.active = False
-        _wrapped(sub, context, f"{p.creator} · {library.label(p.store)}", limit=2)
+        yours = isinstance(p, library.Project)   # (one of your Unity projects, not a product)
+        _wrapped(sub, context, f"{p.creator} · {p.location}" if yours else f"{p.creator} · {library.label(p.store)}", limit=2)
         for note in filter(None, (p.note, p.your_note)):
             _wrapped(layout.box(), context, note, "TEXT", limit=6)
+        if p.store == "Local":
+            sub = layout.row()
+            sub.enabled = not s.drawing
+            under_way = s.drawing and s.drawing["of"] == p.key
+            sub.operator("hoard.make_picture", icon="RENDER_STILL", text=say("Drawing its picture...") if under_way else say("Make Its Picture"), translate=False)
         row = layout.row(align=True)
         if p.url or p.page:
             row.operator("hoard.open_page", icon="URL")
         row.operator("hoard.open_folder", icon="FILE_FOLDER")
-        layout.operator("hoard.open_in_hoard", **({"icon_value": session.logo()} if session.logo() else {"icon": "WINDOW"}))
+        if not yours:
+            layout.operator("hoard.open_in_hoard", **({"icon_value": session.logo()} if session.logo() else {"icon": "WINDOW"}))
         if s.busy and s.busy != session.LOADING:
             layout.progress(factor=s.part, text=say("Looking inside... {}%").format(int(s.part * 100)))
             return
@@ -577,7 +614,7 @@ def _said(made: dict) -> list[tuple[str, str]]:
         out = [(say("There's nothing to see in it. Prefabs like this hold things such as settings, sounds or lights."), "INFO")]
     needs = sum(made["needs"].values())
     if needs:
-        out.append((say("Files it uses that aren't in this download: {}.").format(needs), "ERROR"))
+        out.append((say("Files it uses that Hoard couldn't find: {}.").format(needs), "ERROR"))
     if made["odd"]:
         out.append((say("Couldn't read the parts of {}.").format(", ".join(made["odd"][:5])), "ERROR"))
     return out
@@ -716,6 +753,26 @@ class HOARD_OT_whats_in_it(bpy.types.Operator):
         return {"FINISHED"}
 
 
+class HOARD_OT_make_picture(bpy.types.Operator):
+    """A picture of something of yours."""
+    bl_idname = "hoard.make_picture"
+    bl_label = "Make Its Picture"
+    bl_description = "Draw what's in this file from it, for its tile here and in Hoard. A picture you chose in Hoard is never replaced"
+    bl_options = {"INTERNAL"}
+
+    def execute(self, context):
+        """Another Blender draws it."""
+        p = session.product()
+        if p is None or p.store != "Local":
+            return {"CANCELLED"}
+        try:
+            picturing.start(p)
+        except picturing.Cant as e:
+            self.report({"INFO"}, say(str(e)))
+            return {"CANCELLED"}
+        return {"FINISHED"}
+
+
 class HOARD_OT_turn_to(bpy.types.Operator):
     """Another page of pictures."""
     bl_idname = "hoard.turn_to"
@@ -785,7 +842,7 @@ class HOARD_OT_open_folder(bpy.types.Operator):
     """The product's folder."""
     bl_idname = "hoard.open_folder"
     bl_label = "Folder"
-    bl_description = "Show this product's folder in your library"
+    bl_description = "Show its folder"
     bl_options = {"INTERNAL"}
 
     def execute(self, context):
@@ -793,7 +850,7 @@ class HOARD_OT_open_folder(bpy.types.Operator):
         p = session.product()
         path = session.state.lib.folder(p) if p else None
         if path is None:
-            self.report({"ERROR"}, say("That folder isn't in your library any more."))
+            self.report({"ERROR"}, say("That folder isn't there any more."))
             return {"CANCELLED"}
         return bpy.ops.wm.path_open(filepath=str(path))
 
@@ -838,6 +895,6 @@ class HOARD_OT_copy_credits(bpy.types.Operator):
 
 
 classes = (HoardRow, HoardAsk, HoardPreferences, HOARD_UL_products, HOARD_UL_files, HOARD_OT_reload,
-           HOARD_OT_choose_product, HOARD_OT_resize, HOARD_OT_tick, HOARD_OT_whats_in_it, HOARD_OT_turn_to, HOARD_OT_choose_folder,
+           HOARD_OT_choose_product, HOARD_OT_resize, HOARD_OT_tick, HOARD_OT_whats_in_it, HOARD_OT_make_picture, HOARD_OT_turn_to, HOARD_OT_choose_folder,
            HOARD_OT_open_page, HOARD_OT_open_in_hoard, HOARD_OT_open_folder, HOARD_OT_select_product, HOARD_OT_copy_credits,
            HOARD_PT_library, HOARD_PT_product, HOARD_PT_used)

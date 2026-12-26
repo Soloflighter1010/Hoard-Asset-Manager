@@ -92,12 +92,34 @@ def avatar(models: Path) -> bytes:
 
 
 def whole(models: Path) -> bytes:
-    """An avatar set up in Unity (sample_prefabs.py): with the models Blender made, or tiny ones where there's no Blender."""
+    """An avatar set up in Unity (sample_prefabs.py)."""
+    return package(*set_up(models))
+
+
+def project(models: Path, folder: Path) -> Path:
+    """The same avatar in a Unity project of yours, with what Unity makes beside it: a package of its own in Packages, and
+    things that aren't the project's to list."""
+    files, metas = set_up(models)
+    files["9" * 32] = ("Packages/com.kitsu.base/Runtime/Base.mat", material("Base", {}))
+    for guid, (path, data) in files.items():
+        (folder / path).parent.mkdir(parents=True, exist_ok=True)
+        (folder / path).write_bytes(data)
+        (folder / (path + ".meta")).write_bytes(metas.get(guid) or f"fileFormatVersion: 2\nguid: {guid}\n".encode())
+    for path in ("Assets/.hidden/x.fbx", "Assets/Old~/y.fbx", "Library/z.fbx", "Assets/New/not seen yet.fbx"):
+        (folder / path).parent.mkdir(parents=True, exist_ok=True)
+        (folder / path).write_bytes(b"x")
+    (folder / "ProjectSettings").mkdir()
+    (folder / "ProjectSettings" / "ProjectVersion.txt").write_text("m_EditorVersion: 2022.3.22f1\n", "utf-8")
+    return folder
+
+
+def set_up(models: Path) -> tuple[dict, dict]:
+    """What sample_prefabs.package gives, with the models Blender made, or tiny ones where there's no Blender."""
     there = [models / f for f in ("kitsu.fbx", "jacket.fbx", "single.fbx")]
     files, metas = sample_prefabs.package(*([f.read_bytes() for f in there] if all(f.is_file() for f in there) else sample_prefabs.tiny_models()))
     for name, picture in (("skin.png", "body.png"), ("cloth.png", "cloth.png")):
         files[sample_prefabs.GUID[name]] = (f"Assets/Kitsu/Textures/{name}", (models / picture).read_bytes())
-    return package(files, metas)
+    return files, metas
 
 
 def zipped(files: dict) -> bytes:
@@ -167,6 +189,10 @@ def make(models: Path, home: Path) -> Path:
     doc = safety.seal({"format": "hoard-catalog", "version": 3, "generated_at": "2026-12-25T00:00:00+00:00", "assets": assets,
                        "sets": [{"name": "Winter", "items": [assets[1]["folder"], assets[2]["folder"], "Booth/Not/Here"]}]})
     (root / "catalog.json").write_text(json.dumps(doc, ensure_ascii=False), "utf-8")
+    mine = project(models, home / "Unity" / "My Avatar")
+    listed = safety.seal({"format": "hoard-unity-projects", "version": 1, "projects": [
+        {"name": "My Avatar", "path": str(mine), "unity": "2022.3.22f1", "picture": None, "opened": 2}]})
+    (data / "unity-projects.json").write_text(json.dumps(listed), "utf-8")
     (data / "config.json").write_text(json.dumps({"root": str(root)}), "utf-8")
     (data / "asset-updates.json").write_text(json.dumps({"items": {"x": {"store": "gumroad", "name": "Felt Hat", "files": ["a"]}}}), "utf-8")
     return root

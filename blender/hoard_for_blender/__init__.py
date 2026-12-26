@@ -7,7 +7,7 @@ It only reads your Hoard library, contacts nobody, and never turns on Blender's 
 """
 import bpy
 
-from . import importing, panel, session, words
+from . import importing, panel, picturing, session, words
 
 bl_info = {
     "name": "Hoard",
@@ -35,6 +35,7 @@ def register():
 
 def unregister():
     """Switched off: whatever it was reading stops, and nothing of it is left behind."""
+    picturing.stop()
     session.end()
     del bpy.types.WindowManager.hoard
     for c in reversed(classes):

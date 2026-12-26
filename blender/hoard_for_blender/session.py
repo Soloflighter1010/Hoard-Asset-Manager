@@ -51,7 +51,9 @@ class Session:
         self.open_parts: str | None = None        # and the one that's shown
         self.spent = 0.0                          # seconds spent reading pictures, since the panel last waited for more
         self.quiet = False                        # rows and choices are being set here, not by you
-        self.importing = False                    # an import is under way (importing.Slow)
+        self.drawing: dict | None = None          # a picture of something of yours that's being drawn (picturing.py)
+        self.importing = False                    # an import is under way (importing.Slow), and
+        self.bringing = None                      # the product it's from (or the last one was)
         self.ended = False
         self.used_cache: tuple = (0.0, None, [])
 
@@ -223,7 +225,7 @@ def take() -> None:
             if product():   # (still in the library: what's in it is looked at again)
                 look(product())
         elif isinstance(got, Exception):
-            state.failed, state.contents = "It couldn't be read. It may be damaged.", None
+            state.failed, state.contents = str(got) if isinstance(got, contents.CantOpen) else "It couldn't be read. It may be damaged.", None
             fill_files()
         else:
             state.contents = got
@@ -258,7 +260,7 @@ def look(product) -> None:
             """How far this download has been read, for the panel."""
             if turn == state.turn:
                 state.busy, state.part = name, part
-        return contents.look(lib, product, keep, tell, stop)
+        return (contents.look_in_project if isinstance(product, library.Project) else contents.look)(lib, product, keep, tell, stop)
     _begin(product.name, work)
 
 
@@ -293,8 +295,8 @@ def fill() -> None:
     if state.lib is None:
         return
     keep = (lambda p: any(contents.might_hold(f) for f in p.files)) if ask.only_blender else None
-    state.shown = library.matching(state.lib, ask.search, "" if ask.store == "ALL" else ask.store,
-                                   "" if ask.in_set == "ALL" else ask.in_set[2:], keep)
+    state.shown = library.matching_projects(state.lib, ask.search) if ask.where == "PROJECTS" else library.matching(
+        state.lib, ask.search, "" if ask.store == "ALL" else ask.store, "" if ask.in_set == "ALL" else ask.in_set[2:], keep)
     _length(ask.rows, len(state.shown))
     at = next((i for i, p in enumerate(state.shown) if p.key == state.product_key), -1)
     if at < 0:

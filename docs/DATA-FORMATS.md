@@ -230,6 +230,21 @@ each one as it checks `catalog.json` entries, and leaves out what doesn't pass.
 `status` is `yes` (a package of it is all in the project), `partly`, or `imported` (only the project's import log
 says so). `style` is `List`, `Markdown` or `ByCreator`. `folder` matches the product's `folder` in `catalog.json`.
 
+## `unity-projects.json` (in Hoard's app-data folder)
+
+The Unity projects Hoard has (its **Projects** page), for Hoard for Blender (6.0, issue #774). Hoard writes it each time it lists
+them, when something in it is new. It's sealed (above): a reader believes it only when the seal is this computer's.
+
+```json
+{"format": "hoard-unity-projects", "version": 1,
+ "projects": [{"name": "My Avatar", "path": "C:\\Unity\\My Avatar", "unity": "2022.3.22f1", "picture": "<16 hex digits>.png",
+               "opened": 1766700000000}],
+ "integrity": {"alg": "HMAC-SHA256", "key_id": "...", "mac": "..."}}
+```
+
+`path` is the project's folder, as the system writes it. `picture` is the one you chose for its tile, in `project-pictures/`
+beside this file, or null. `opened` is when it was last opened, in milliseconds since 1970, or null. The last opened comes first.
+
 ## Theme files (`.hoardtheme`)
 
 Your own themes (Settings, **Appearance**, **Import a theme...**), as the

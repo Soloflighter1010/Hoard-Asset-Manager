@@ -53,6 +53,31 @@ It's in English, Japanese and Korean, whichever Blender is in.
 - **What's in It** (0.5.0), below a prefab's **Import**, lists its parts without importing it: what's in what, each part's
   materials, and which are hidden at first. It also says how many files it uses that aren't in the download.
 
+## Your Unity projects
+
+**Unity projects** at the top of the tab (0.5.0) lists the projects on Hoard's **Projects** page, with the pictures you chose for
+them. Choose one to see the prefabs, models, materials and images in its **Assets** folder, and in the packages kept in its
+**Packages** folder. Importing works as it does from a download: a prefab comes in as it's set up, and a model with its
+Unity materials.
+
+- **Nothing in a project changes.** Its files are read where they are, whether it's open in Unity or not. Your `.blend` file
+  doesn't say which project something came from, or where that is.
+- **They come from Hoard.** Hoard (6.0 beta 10 or newer) says which projects it has each time you open its **Projects** page. With an older
+  Hoard, you see the projects that have [Hoard for Unity](Hoard-for-Unity) in them. Choose **Reload** once the list has
+  changed.
+
+## Pictures of your own files
+
+Something in **Local** often has no picture. When you import it, Hoard for Blender makes one of what you imported (0.5.0): just that, on a
+plain background, with its materials. You see it here, in Hoard and in Hoard for Unity.
+
+- A second Blender draws it in the background, which takes a few seconds and needs no graphics card. Your scene, its settings
+  and its undo steps aren't touched.
+- **Make Its Picture**, with the product chosen, draws a new one from what's in your file: pose it, or hide a part, first.
+- It never replaces a picture you chose in Hoard, or one that came with the files. It's kept in the folder Hoard has for the
+  product in Local, never in a folder of your own.
+- To turn it off, open the add-on's preferences and untick **Make a picture of your own files as you import them**.
+
 ## Prefabs
 
 A Unity package's prefabs are its avatars and outfits as their maker, or you, set them up. Choose **Prefabs** in a product's
@@ -100,11 +125,13 @@ preferences.
 
 ## Safe by design
 
-- **It only reads your Hoard library.** Nothing in it is changed, moved or deleted. What it takes out of an archive goes
+- **It only reads your Hoard library,** and your Unity projects. Nothing in them is changed, moved or deleted. The one thing it adds is a
+  picture for [your own files](#pictures-of-your-own-files), in Hoard's folder for them. What it takes out of an archive goes
   in Blender's own temporary folder and is deleted once it's imported. Images are kept in your `.blend` file, so it has them
   wherever you share it.
 - **Scripts aren't run.** A `.blend` file can have scripts in it. The add-on says so, and never turns on Blender's **Auto
-  Run Python Scripts**. It never brings in or runs the scripts in a Unity package.
+  Run Python Scripts**. It never brings in or runs the scripts in a Unity package. The one program it starts is Blender itself, to draw a
+  picture, with scripts switched off there too.
 - **It checks Hoard's seal.** Hoard seals its catalog. If something else has changed it, nothing is imported from it and
   store links are hidden until Hoard writes it again: choose **Sync** in Hoard, then **Reload** in Blender.
 - **It checks every file it takes out:** names that lead outside the folder are refused, and so are packages that claim

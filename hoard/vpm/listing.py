@@ -27,6 +27,7 @@ from . import environment
 from .project import TYPE_NAMES, UNKNOWN, summary
 
 STATE = "vpm-projects.json"
+SHARED = "unity-projects.json"   # (share)
 MAX_PRELOADED = 500
 MAX_PROJECT_TAGS = 12   # a project's tags (issue #190), and its folder: Hoard's own, never the Creator Companion's
 _lock = storage.metadata_lock
@@ -308,7 +309,23 @@ def projects(progress=None) -> list[dict]:
             "picture": mine["picture"] if picture_file(mine.get("picture")) else None,   # (its tile's, as you chose)
         })
     out.sort(key=lambda p: (p["opened"] or 0), reverse=True)
+    share(out)
     return out
+
+
+def share(found: list[dict]) -> None:
+    """Say which Unity projects Hoard has, for Hoard for Blender: unity-projects.json in Hoard's own folder, sealed so it
+    can tell that Hoard wrote it (docs/DATA-FORMATS.md). Written when it says something new."""
+    import json
+    from ..safety import seal, write_file_safely as write
+    doc = seal({"format": "hoard-unity-projects", "version": 1, "projects": [
+        {"name": p["name"], "path": p["path"], "unity": p["unity"], "picture": p["picture"], "opened": p["opened"]} for p in found if p["exists"]]})
+    data, file = json.dumps(doc, indent=1, ensure_ascii=False), data_dir() / SHARED
+    try:
+        if not file.is_file() or file.read_text("utf-8") != data:
+            write(file, data)
+    except (OSError, ValueError):
+        pass   # (Blender lists what it was told before)
 
 
 def _ms(value) -> int:

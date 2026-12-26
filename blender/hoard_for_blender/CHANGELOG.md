@@ -7,6 +7,12 @@
   its picture bigger, below **Import**.
 - **What's in a prefab,** before you import it. **What's in It** lists its parts, their materials and what's hidden at first,
   and says when it uses files that aren't in the download.
+- **Your Unity projects.** Choose **Unity projects** at the top of the tab to import from the ones Hoard has: a whole avatar as
+  its prefab has it, a model, a material or an image. A project is only read, where it is, so it's quicker than a package.
+  Update Hoard and open **Projects** in it once, to have them all listed.
+- **Pictures of your own files.** Import something from Local that has no picture, and it gets one of what you imported, here
+  and in Hoard. Another Blender draws it in the background, so yours stays usable. **Make Its Picture** draws a new one. A
+  picture you chose in Hoard is never replaced.
 
 ## 0.4.0
 

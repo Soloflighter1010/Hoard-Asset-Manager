@@ -131,6 +131,33 @@ class LocalItems(IsolatedTestCase):
         local.rescan(self.cfg, self.root, key)
         self.assertEqual([p.name for p in own.glob("_thumbnail.*")], ["_thumbnail.png"], "the picture it had is gone, so another")
 
+    def test_a_picture_hoard_for_blender_drew_stays(self):
+        """Issue #773: it's in Hoard's folder for the item, where a rescan puts one of the item's own pictures. This one says what
+        made it, so it's kept; and it goes with the item."""
+        from hoard import targa
+        said = b"tEXtSoftware\0Hoard for Blender"
+        png = targa.png(2, [b"\1\2\3" * 2] * 2, 3)
+        drawn = png[:33] + (len(said) - 4).to_bytes(4, "big") + said + b"\0\0\0\0" + png[33:]
+        for copy in (False, True):
+            with self.subTest(copy=copy):
+                local.add(self.cfg, self.root, str(self.src), name="Working Folder", copy=copy)
+                key, rec = next(iter(downloader.Manifest(self.root / "Local").assets.items()))
+                own = self.root / "Local" / rec["folder"]
+                for old in own.glob("_thumbnail.*"):
+                    old.unlink()
+                own.mkdir(parents=True, exist_ok=True)
+                (own / "_thumbnail.png").write_bytes(drawn)
+                if not copy:
+                    local.rescan(self.cfg, self.root, key)
+                self.assertEqual((own / "_thumbnail.png").read_bytes(), drawn)
+                downloader.build_catalog(self.cfg, self.root)
+                [a] = downloads.build_index(self.root, self.catalog())["assets"]
+                self.assertEqual(a["thumb"], a["folder"] + "/_thumbnail.png", "it's its tile's")
+                found = downloader.check_integrity(self.root)
+                self.assertEqual((found["changed"], found["missing"]), ([], []))
+                local.remove(self.cfg, self.root, key)
+                self.assertFalse(own.exists())
+
     def test_a_picture_of_your_choosing(self):
         """Your own picture for an item's tile: kept in Hoard's own folder for it, never in yours; a rescan keeps it,
         taking it off brings back one of its own, and it goes with the item."""

@@ -48,7 +48,10 @@ class Failed(Exception):
 def mark(thing, product, item) -> None:
     """Note on something in this file which product it came from: enough for the credits list, and nothing of yours (no
     order page, note or folder on your computer)."""
-    if getattr(thing, "library", None) is None:
+    if getattr(thing, "library", None) is None and isinstance(product, library.Project):
+        # (one of your own Unity projects: only what finds its collection again, and nothing about it)
+        thing[TAG] = {"store": product.store, "name": "", "creator": "", "page": "", "folder": product.folder, "file": "", "when": library.now()}
+    elif getattr(thing, "library", None) is None:
         thing[TAG] = {"store": product.store, "name": product.name, "creator": product.creator, "page": product.page or "",
                       "folder": product.folder, "file": " > ".join((item.source, *item.inside)), "when": library.now()}
 
@@ -88,7 +91,7 @@ def used_here() -> list[dict]:
     out: dict[str, dict] = {}
     for thing in _in_use():
         held = marked(thing)
-        if held:
+        if held and held["store"] != "Unity":   # (your own projects have nobody to credit)
             was = out.setdefault(held["folder"], {**held, "objects": 0})
             was["objects"] += isinstance(thing, bpy.types.Object)
             if held["when"] > was["when"]:
@@ -673,7 +676,7 @@ def bring_prefab(context, lib, product, item, held, on_avatar: bool):
         if not tools and u.prefab.models:
             raise Failed(say("This Blender can't open {} files.").format(".fbx"))
         if not any(n.mesh for n in u.prefab.nodes):
-            raise Failed(say("There's nothing to see in {}: it's only settings, or what it uses isn't in this download.").format(item.name))
+            raise Failed(say("There's nothing to see in {}: it's only settings, or Hoard couldn't find what it uses.").format(item.name))
         _object_mode(context)
         before, was, top = _held(), _all_held(), _own_collection(context, product)
         avatar = wearing.avatar_here(context) if on_avatar and u.dressed.avatar is None else None
@@ -684,7 +687,7 @@ def bring_prefab(context, lib, product, item, held, on_avatar: bool):
             for n, guid in enumerate(u.prefab.models):
                 yield holding(lambda tell, stop: stop(), say("Hoard: importing {} of {}. Esc to stop.").format(n + 1, len(u.prefab.models)))
                 path = u.package.picture(guid)
-                if path is None:
+                if path is None or path.suffix.lower() != ".fbx":   # (said, with what else it couldn't read)
                     continue
                 try:
                     with _OwnNames("objects") as names:
@@ -720,7 +723,7 @@ def bring_prefab(context, lib, product, item, held, on_avatar: bool):
                 mark(thing, product, item)
         mark(top, product, item)
         if u.missing:
-            wrong.append(say("Files it uses that aren't in this download: {}.").format(sum(u.missing.values())))
+            wrong.append(say("Files it uses that Hoard couldn't find: {}.").format(sum(u.missing.values())))
         if u.prefab.odd:
             wrong.append(say("Couldn't be read: {}.").format(", ".join(dict.fromkeys(name for name, _ in u.prefab.odd))))
         if left_out:
@@ -748,7 +751,7 @@ def _assemble(context, u, item, kits: dict, own, avatar) -> tuple:
     assembling.clear(kits)
     objects, worn = [o for o in work.made.values()], False
     if not objects:
-        raise Failed(say("There's nothing to see in {}: it's only settings, or what it uses isn't in this download.").format(item.name))
+        raise Failed(say("There's nothing to see in {}: it's only settings, or Hoard couldn't find what it uses.").format(item.name))
     meshes = [o for o in objects if o.type == "MESH"]
 
     def wanted(node) -> str | None:
@@ -925,6 +928,9 @@ class Slow:
     def over(self, context, said):
         """It's done: say so. said: the words, or (the words, "WARNING")."""
         session.state.used_cache = (0.0, None, [])
+        if session.state.bringing is not None:
+            from . import picturing   # (which reads what mark noted, from here)
+            picturing.after(session.state.bringing)
         text, how = said if isinstance(said, tuple) else (said, "INFO")
         self.report({how}, text)
         session.redraw()
@@ -939,8 +945,9 @@ def chosen(at: int | None = None):
     ticked = [f for f in s.files if f in s.ticked] if at is None else []
     if product is None or s.contents is None or not (ticked if at is None else 0 <= at < len(s.files)):
         raise Failed(say("Choose a product and a file first."))
-    if not s.lib.trusted:
+    if not s.lib.trusted and not isinstance(product, library.Project):   # (your projects aren't in the catalog)
         raise Failed(say("Something other than Hoard changed your catalog, so nothing is imported from it. Choose Sync in Hoard, then Reload."))
+    s.bringing = product
     return s.lib, product, ticked if at is None else s.files[at], s.contents
 
 

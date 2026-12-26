@@ -13,7 +13,7 @@ import bpy.utils.previews
 from mathutils import Euler, Matrix
 
 NAME = next(a.module for a in bpy.context.preferences.addons if a.module.endswith("hoard_for_blender"))
-session, importing, contents, panel, words, seeing = (importlib.import_module(f"{NAME}.{m}") for m in ("session", "importing", "contents", "panel", "words", "seeing"))
+session, importing, contents, panel, words, seeing, picturing = (importlib.import_module(f"{NAME}.{m}") for m in ("session", "importing", "contents", "panel", "words", "seeing", "picturing"))
 failed = []
 
 
@@ -410,6 +410,12 @@ def a_catalog_something_else_changed():
     choose("My hat", "MODEL")
     session.state.lib.seal = "changed"
     assert "Something other than Hoard" in refused(bpy.ops.hoard.import_model, at=0)
+    ask = bpy.context.window_manager.hoard   # (your Unity projects aren't in it)
+    try:
+        ask.where = "PROJECTS"
+        assert bring("My Avatar", "MODEL", "Assets/Kitsu/Models/Jacket.fbx")
+    finally:
+        ask.where = "PRODUCTS"
 
 
 def the_credits():
@@ -717,6 +723,105 @@ def whats_in_a_prefab():
     choose("Rusk Avatar", "IMAGE")
     same(bpy.ops.hoard.whats_in_it(at=0), {"CANCELLED"}, "an image isn't one")
     same(state.parts, {}, "another product's are let go")
+
+
+def from_a_unity_project():
+    """Read where it is, with nothing in it changed; the same as from a package; and nothing about it goes in your file."""
+    folder = Path(os.environ["HOARD_DATA_DIR"]).parent / "Unity" / "My Avatar"
+    all_of_it = lambda: {p.as_posix(): (p.stat().st_mtime_ns, p.stat().st_size) for p in folder.rglob("*")}   # noqa: E731
+    before, state, ask = all_of_it(), session.state, bpy.context.window_manager.hoard
+    was = bring("Whole Avatar", "PREFAB", "Assets/Kitsu/Kitsu.prefab")
+    parts = {o.name: ([round(v, 4) for row in o.matrix_world for v in row], o.hide_get(), [s.material.name for s in o.material_slots if s.material]) for o in was}
+    bpy.ops.wm.read_homefile(use_empty=True, use_factory_startup=False)
+    session.load()
+    ask = bpy.context.window_manager.hoard
+    try:
+        ask.where = "PROJECTS"
+        same([p.name for p in state.shown], ["My Avatar"])
+        made = bring("My Avatar", "PREFAB", "Assets/Kitsu/Kitsu.prefab")
+        same({o.name: ([round(v, 4) for row in o.matrix_world for v in row], o.hide_get(), [s.material.name for s in o.material_slots if s.material]) for o in made}, parts)
+        body = next(o for o in made if o.name == "Body")
+        same(look_of(picture_on(body.data.materials[0])[0]), [0.9, 0.7, 0.6], "with its picture")
+        coat = bring("My Avatar", "MODEL", "Assets/Kitsu/Models/Jacket.fbx")
+        assert any(picture_on(s.material)[0] for o in coat for s in o.material_slots if s.material), "a model of it has its Unity materials' pictures"
+        ask.kind = "IMAGE"
+        same((seen("skin.png"), seen("cloth.png")), ([0.9, 0.7, 0.6], [0.1, 0.2, 0.8]))
+        same(importing.used_here(), [], "it isn't a product to credit")
+        same(len(bpy.context.scene.collection.children), 1, "one collection for it")
+        saved = Path(tempfile.mkdtemp()) / "mine.blend"
+        bpy.ops.wm.save_as_mainfile(filepath=str(saved), compress=False)
+        assert str(folder).encode() not in saved.read_bytes(), "nor where it is on your computer"
+        same(all_of_it(), before, "nothing in it was touched")
+        ask.where = "PRODUCTS"
+        same((state.product_key, "Rusk Avatar" in [p.name for p in state.shown]), (None, True))
+    finally:
+        bpy.context.window_manager.hoard.where = "PRODUCTS"
+
+
+def a_picture_of_something_of_your_own():
+    """Drawn by another Blender, from what was imported and nothing else; kept in Hoard's folder for it, never in yours."""
+    root, home = session.state.lib.root, Path(os.environ["HOARD_DATA_DIR"]).parent
+    (root / "Local").mkdir(exist_ok=True)   # (where Hoard keeps what it knows of your own files)
+    kept, own = root / "Local" / "_linked" / "abc", home / "my models"
+    state = session.state
+    choose("My hat", "MODEL")
+    p = session.product()
+    same((p.store, state.lib.picture(p)), ("Local", None))
+    same(bpy.ops.hoard.make_picture(), {"CANCELLED"})
+    same(kept.exists(), False)
+    bpy.ops.mesh.primitive_cube_add(size=50)
+    bring("My hat", "MODEL", "mine.glb")
+    p = session.product()
+    seen_before = [(o.name, o.hide_render, len(o.users_collection)) for o in bpy.data.objects]
+    before, scenes = {f.name: f.stat().st_mtime_ns for f in own.iterdir()}, [s.name for s in bpy.data.scenes]
+    same(bpy.ops.hoard.make_picture(), {"FINISHED"})
+    same(bpy.ops.hoard.make_picture(), {"CANCELLED"})   # (one at a time)
+    work = state.drawing["work"]
+    same(state.drawing["run"].wait(200), 0, "it was drawn")
+    same((picturing.finish(), state.drawing, work.exists()), (True, None, False))
+    made = kept / "_thumbnail.png"
+    same(state.lib.picture(p), made)
+    assert b"Hoard for Blender" in made.read_bytes()[:100]
+    image = bpy.data.images.load(str(made))
+    wide, tall = image.size
+    at = lambda x, y: [round(v, 2) for v in image.pixels[(int(y * tall) * wide + int(x * wide)) * 4:][:3]]   # noqa: E731
+    corners = [at(x, y) for x in (0.01, 0.98) for y in (0.01, 0.98)]
+    assert all(max(abs(a - b) for a, b in zip(c, corners[0])) < 0.03 for c in corners), f"the background is round it: {corners}"
+    assert max(abs(a - b) for a, b in zip(at(0.5, 0.5), corners[0])) > 0.05, "and it's in the middle"
+    bpy.data.images.remove(image)
+    same([(o.name, o.hide_render, len(o.users_collection)) for o in bpy.data.objects], seen_before, "your scene is as it was")
+    same(([s.name for s in bpy.data.scenes], {f.name: f.stat().st_mtime_ns for f in own.iterdir()}), (scenes, before), "and so is your folder")
+    # a texture that's gone isn't drawn in Blender's pink
+    made.unlink()
+    for m in {s.material for o in bpy.data.objects for s in o.material_slots if s.material and s.material.node_tree and importing.marked(o)}:
+        lost, shader = m.node_tree.nodes.new("ShaderNodeTexImage"), next(n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+        lost.image = bpy.data.images.new("lost", 4, 4)
+        lost.image.source, lost.image.filepath = "FILE", "/not/there.png"
+        m.node_tree.links.new(lost.outputs["Color"], shader.inputs["Base Color"])
+    same(bpy.ops.hoard.make_picture(), {"FINISHED"})
+    state.drawing["run"].wait(200)
+    same(picturing.finish(), True)
+    image = bpy.data.images.load(str(made))
+    grey = at(0.5, 0.5)
+    assert max(grey) - min(grey) < 0.15, f"pink: {grey}"
+    bpy.data.images.remove(image)
+    # one you chose in Hoard is never replaced
+    chosen = home / "data" / "local-pictures"
+    chosen.mkdir()
+    made.write_bytes(b"your own picture")
+    (chosen / "local-0123456789ab.png").write_bytes(b"your own picture")
+    same(bpy.ops.hoard.make_picture(), {"CANCELLED"})
+    same(made.read_bytes(), b"your own picture")
+    for f in (made, chosen / "local-0123456789ab.png"):
+        f.unlink()
+    chosen.rmdir()
+    # and nothing comes of one that can't be drawn
+    same(bpy.ops.hoard.make_picture(), {"FINISHED"})
+    state.drawing["run"].kill()
+    state.drawing["run"].wait(20)
+    same((picturing.finish(), made.exists()), (False, False))
+    choose("Rusk Avatar", "MODEL")
+    same(bpy.ops.hoard.make_picture(), {"CANCELLED"}, "a store's product has its own")
 
 
 def a_pictures_edge_is_mended():
@@ -1048,7 +1153,7 @@ def prefabs_with_something_missing():
         while True:
             answer = work.send(answer)(lambda part: None, lambda: None)
     except StopIteration as end:
-        same(end.value, ("Imported Broken.prefab. Files it uses that aren't in this download: 1.", "WARNING"))
+        same(end.value, ("Imported Broken.prefab. Files it uses that Hoard couldn't find: 1.", "WARNING"))
     same([o.name for o in bpy.data.objects], ["Broken"])
 
 
@@ -1078,7 +1183,7 @@ for t in [the_library, choosing_a_product, a_unity_avatar_with_its_textures, sav
           one_that_wont_come_out_doesnt_stop_the_rest, the_next_goes_in_the_products_own, esc_between_two, without_textures, a_zip_with_its_textures_beside_it, a_package_in_a_zip, every_kind_of_model, a_blend_file, a_blend_file_asks,
           pictures, from_edit_mode, what_wont_open, a_catalog_something_else_changed, the_credits, a_search_while_it_reloads,
           a_folder_chosen_from_an_open_file, a_newer_download, its_icons_and_words, a_name_keeps_its_room, big_pictures, every_press_makes_them_bigger, pictures_are_read_a_few_at_a_time,
-          each_file_has_a_picture, one_damaged_image_doesnt_stop_the_others, whats_in_a_prefab, a_pictures_edge_is_mended, animated_pictures, an_avatar_as_unity_has_it, an_outfit_goes_on_the_avatar_thats_here, an_outfit_with_no_avatar_to_go_on,
+          each_file_has_a_picture, one_damaged_image_doesnt_stop_the_others, whats_in_a_prefab, from_a_unity_project, a_picture_of_something_of_your_own, a_pictures_edge_is_mended, animated_pictures, an_avatar_as_unity_has_it, an_outfit_goes_on_the_avatar_thats_here, an_outfit_with_no_avatar_to_go_on,
           into_a_collection_thats_hidden, an_avatar_whose_model_was_unpacked, one_model_used_twice, a_hard_part_on_an_outfits_own_bone, a_model_with_one_top_node,
           a_models_own_materials, two_groups_of_one_bone, the_list_after_a_new_file, a_prefab_thats_stopped_leaves_nothing, prefabs_with_something_missing, a_unity_material, switched_off_and_on]:
     test(t)

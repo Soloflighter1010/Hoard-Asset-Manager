@@ -61,15 +61,12 @@ def picture(item) -> int:
 
 
 def _there(item, name: str) -> bool | None:
-    """Read the picture that's there already: Unity's, the image itself when it's a file of its own, or the small copy made
-    before. False when there's none to be had; None when the image has to be taken out first."""
+    """Read the picture that's there already: Unity's, or the small copy made before. False when there's none to be had; None
+    when one has to be made from the image."""
     if item.picture and _unitys(item, name):
         return True
     if item.kind != contents.IMAGE or not 0 < (item.size or 0) <= MOST:
         return False
-    if not item.inside:
-        path = session.state.lib.path(session.product(), item.source)
-        return path is not None and _read(name, path)
     kept = _kept(item)
     return _read(name, kept) if kept is not None and kept.is_file() else None
 
@@ -102,7 +99,7 @@ def _read(name: str, path: Path) -> bool:
 
 
 def _kept(item) -> Path | None:
-    """Where the small copy of an image in an archive is kept: a name made from the archive as it is now, and its place in it."""
+    """Where the small copy of an image is kept: a name made from its file, or the archive it's in, as it is now, and its place in it."""
     keep, path = session.keep_folder("images"), session.state.lib.path(session.product(), item.source)
     if keep is None or path is None:
         return None
