@@ -770,6 +770,20 @@ class AGuest(IsolatedTestCase):
                     page.close()
             browser.close()
 
+    @unittest.skipUnless(BROWSER, "needs Playwright's Chromium (python -m playwright install chromium)")
+    def test_no_pointer_where_nothing_is_clicked(self):
+        """A help video's step with nothing to click has no pointer, and no ring of a click, left in the frame's corner."""
+        from playwright.sync_api import sync_playwright
+        build, film = load("promo_build", PROMO / "build.py"), FILMS["help-unrecognised-page"]
+        step = next(s for s in film["scenes"] if s["type"] == "hshot" and not s.get("focus"))
+        cfg = {**build.setup_for({**film, "scenes": []}, "en", "landscape", REPO), "film": {**film, "scenes": [step]}, "regions": {step["image"]: {}}}
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch()
+            page = build.opened(browser, cfg, [])
+            page.evaluate("window.seek(3)")
+            self.assertEqual(page.evaluate("[SC[0].cursor, SC[0].ripple].map(n => getComputedStyle(n).opacity)"), ["0", "0"])
+            browser.close()
+
     def test_the_workflow_takes_them_from_the_secret(self):
         flow = (REPO / ".github" / "workflows" / "media.yml").read_text("utf-8")
         self.assertIn("GUEST_URL: ${{ secrets.PROMO_GUEST_URL }}", flow)

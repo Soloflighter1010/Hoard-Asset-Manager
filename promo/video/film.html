@@ -218,7 +218,7 @@ function screenBuild(s, root, box) {   // box: the window's [left, top, width] o
   s.lens = el("div", "lens", "", `<div class="abs lclip"><img src="${src}"><div class="ring lring"></div></div>`);
   s.lensClip = s.lens.firstChild; s.lensImg = s.lensClip.firstChild; s.lensRing = s.lens.querySelector(".lring");
   root.append(s.win, s.ring, s.lens);
-  if (HELP) { s.cursor = el("div", "cursor", "", CURSOR); s.ripple = el("div", "ripple"); root.append(s.ripple, s.cursor); }
+  if (HELP) { s.cursor = el("div", "cursor", "opacity:0", CURSOR); s.ripple = el("div", "ripple", "opacity:0"); root.append(s.ripple, s.cursor); }
 }
 function focusAt(s, t, moveFor) {   // what's pointed at now, gliding from one to the next
   if (!s.focusR.length) return null;
@@ -670,7 +670,7 @@ function drawnWindow(s, root, tx) {
   s.wok.firstChild.style.cssText = "width:100%;height:100%";
   s.wnote = el("div", "abs center", `left:${beside}px;right:0;top:${wh / 2 + 60}px;font-size:${PORTRAIT ? 30 : 27}px;color:#6B6157;opacity:0;padding:0 40px`, esc(tx.note || ""));
   s.win.append(s.wok, s.wnote);
-  s.cursor = el("div", "cursor", "", CURSOR); s.ripple = el("div", "ripple");
+  s.cursor = el("div", "cursor", "opacity:0", CURSOR); s.ripple = el("div", "ripple", "opacity:0");
   root.append(s.win, s.ripple, s.cursor);
   helpAbout(s, tx);
   // when each state shows, and when its click is
@@ -738,7 +738,7 @@ BUILD.hwindow = (s, root) => {
   s.wf = s.win.querySelector(".wf"); s.wok = s.win.querySelector(".wok"); s.wbtn = s.win.querySelector(".wbtn"); s.wnote = s.win.querySelector(".wnote");
   s.wok.firstChild.style.cssText = "width:100%;height:100%";
   s.btn = [box[0] + cx, box[1] + mid + 84];
-  s.cursor = el("div", "cursor", "", CURSOR); s.ripple = el("div", "ripple");
+  s.cursor = el("div", "cursor", "opacity:0", CURSOR); s.ripple = el("div", "ripple", "opacity:0");
   root.append(s.win, s.ripple, s.cursor);
   helpAbout(s, tx);
 };
