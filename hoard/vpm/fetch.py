@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import hashlib
 import os
+import socket
+import ssl
 import time
 from pathlib import Path
 
@@ -91,8 +93,36 @@ def download(url: str, dest: Path, headers: dict | None = None, max_bytes: int =
 
 
 def _why(e: Exception) -> str:
-    """Why a download failed, in plain words."""
-    from ..net import is_network_error, plain_error
-    if is_network_error(e):
+    """Why a repository or a download couldn't be fetched, in plain words. Each failing connection is "Max retries
+    exceeded" to requests, so without looking deeper a certificate that couldn't be checked, or a firewall's block,
+    read as "is this computer online?" for every repository at once, though the computer was."""
+    from ..net import blocked_here, is_network_error, plain_error
+    chain, stack, seen = [], [e], set()   # (the error and what's inside it: requests' wraps urllib3's wraps ssl's)
+    while stack and len(chain) < 30:
+        x = stack.pop(0)
+        if not isinstance(x, BaseException) or id(x) in seen:
+            continue
+        seen.add(id(x))
+        chain.append(x)
+        stack += [x.__cause__, getattr(x, "reason", None), *(getattr(x, "args", None) or ()), x.__context__]
+    text = " ".join(str(x) for x in chain)
+    for x in chain:   # (Hoard's own refusals, as they say them: an address on your network, a retired store's site)
+        said = str(x)
+        if isinstance(x, OSError) and not isinstance(x, requests.RequestException) \
+                and ("points at an address on this computer" in said or "Hoard doesn't connect" in said):
+            return said[:300]
+    if any(isinstance(x, ssl.SSLCertVerificationError) for x in chain) or "CERTIFICATE_VERIFY_FAILED" in text:
+        return ("its security certificate couldn't be checked (security software or a VPN that looks inside secure "
+                "connections can do this: allow Hoard through it, or turn that off for Hoard)")
+    if blocked_here(chain[0]):
+        return ("something on this computer stopped Hoard connecting to it: usually security software (an antivirus's "
+                "web protection, or a firewall) or a VPN. Allow Hoard through it (Hoard.exe on Windows)")
+    if any(isinstance(x, (ssl.SSLError, requests.exceptions.SSLError)) for x in chain):
+        return "a secure connection to it couldn't be made"
+    if any(isinstance(x, (requests.exceptions.Timeout, TimeoutError, socket.timeout)) for x in chain):
+        return "it didn't answer in time"
+    if any(isinstance(x, socket.gaierror) for x in chain) or "getaddrinfo" in text or "Name or service" in text:
+        return "its address couldn't be looked up (is this computer online?)"
+    if is_network_error(chain[0]):
         return "it couldn't be reached (is this computer online?)"
-    return plain_error(e)
+    return plain_error(chain[0])

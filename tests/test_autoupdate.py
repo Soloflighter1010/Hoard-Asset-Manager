@@ -90,6 +90,18 @@ class Updates(Temp):
         self.assertIn("1 managed assets updated",result)
         self.assertEqual((path / SAMPLE[G2][0]).read_bytes(),b"new asset")
 
+    def test_a_repository_that_couldnt_be_refreshed_is_named_with_why(self):
+        path = str(self.project())
+        autoupdate.configure(path,"packages")
+        failed = ["Official: its security certificate couldn't be checked", "VRCFury: it didn't answer in time"]
+        service = NS(collection=lambda:NS(refresh=lambda:failed),forget=lambda:None)
+        with mock.patch.object(UnityProject,"unity_running",return_value=False), \
+                self.assertRaises(ProjectsError) as said:
+            autoupdate.run(service,path,lambda key:None)
+        self.assertIn("2 repositories couldn't be refreshed", str(said.exception))
+        for why in failed:
+            self.assertIn(why, str(said.exception))
+
     def test_package_mode_rejects_conflicts(self):
         path = str(self.project())
         autoupdate.configure(path,"packages")
