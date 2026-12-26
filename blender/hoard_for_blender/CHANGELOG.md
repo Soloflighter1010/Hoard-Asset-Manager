@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **Drag a material by its picture.** Press on a material's picture and move, as you can on its name: it goes along with the pointer, and
+  onto the part you let go over.
+
 ## 0.7.1
 
 - **See what you're dragging.** Press on a material's name and move: its picture and name go along with the pointer, out of Hoard's tab and
