@@ -11,6 +11,14 @@
   in Unity, as parts that are switched off often are, Hoard couldn't work out where some of its points go, and the whole import stopped.
   Now those points are fitted on the other bones they're on, or as near as Hoard can, the rest comes in as before, and the import
   says which parts that was.
+- **Whole Unity scenes.** Choose **Scenes** in a product's list, or in one of your Unity projects, and import one. Every model and prefab
+  in it comes in where the scene has it, with its Unity materials and its shape keys, and what's switched off in Unity is hidden. The scene
+  gets a collection, and each of its top objects with more than one part gets one inside that. An avatar in it is put together with its
+  outfits, as its prefab would be, and its toggles and constraints come too.
+- **What stays in Unity is said.** Lights, cameras, terrain, particles, sounds, UI and scripts aren't brought in. Hoard says how many of
+  each it left out, and so does **What's in It**, which lists a scene's parts before you import it.
+- **Big scenes stay quick.** The same model used many times shares one mesh in Blender, and the status bar says how far it's got.
+  **Esc** stops it and leaves nothing behind. A project's scene is only read, where it is.
 
 ## 0.7.2
 

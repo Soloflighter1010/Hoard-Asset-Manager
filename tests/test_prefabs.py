@@ -216,6 +216,56 @@ class WhatsInOne(IsolatedTestCase):
                 prefabs.open_prefab(files, GUID["Bare.prefab"])
 
 
+class AScene(IsolatedTestCase):
+    """A whole scene, read as a prefab is: its top objects are each one of its roots (sample.scene())."""
+
+    def setUp(self):
+        self.files = Files()
+        self.files.files.update(sample.scene())
+
+    def test_its_top_objects_in_unitys_order(self):
+        prefab = prefabs.open_prefab(self.files, GUID["Showroom.unity"])
+        self.assertEqual([r.name for r in prefab.roots], ["Floor", "Kitsu", "Rocks", "Hat", "Sun", "Main Camera", "Lamp"],
+                         "as the scene lists them, by a Transform or by the prefab it uses, not as the file has them")
+        self.assertEqual((prefab.missing, prefab.odd), ({}, []))
+        self.assertEqual(sorted(path(n) for n in prefab.nodes if n.mesh), ["Floor", "Hat", "Kitsu/Body", "Kitsu/Fish", "Kitsu/Hat", "Kitsu/Jacket/Jacket",
+                                                                            "Kitsu/Scarf", "Rocks/Rock 1", "Rocks/Rock 2", "Rocks/Rock 3"])
+        self.assertEqual(node(prefab, "Kitsu").at, [2.0, 0.0, 0.0], "where the scene puts the avatar")
+        self.assertEqual(node(prefab, "Floor").size, [10.0, 0.1, 10.0])
+        self.assertEqual(node(prefab, "Rock 3").materials, [(GUID["Skin.mat"], 2100000)])
+
+    def test_what_isnt_brought_in_is_counted(self):
+        self.assertEqual(prefabs.open_prefab(self.files, GUID["Showroom.unity"]).left, {"light": 2, "camera": 1}, "one switched off is there all the same")
+        lamp = text(*sample.thing(10, "Lamp", 0, (0, 0, 0), [*sample.cube(10, "Red.mat"), sample.light(14, 10)]),
+                    *sample.thing(20, "Bulb", 11, (0, 1, 0), [sample.light(24, 20)]))
+        lamps = text(sample.used(1 << 50, "Lamp.prefab", gone=[20]), sample.used(1 << 51, "Lamp.prefab", parent=0))
+        files = Files({"Lamp.prefab": lamp, "Lamps.unity": lamps})
+        made = prefabs.open_prefab(files, GUID["Lamps.unity"])
+        self.assertEqual((made.left, [r.name for r in made.roots]), ({"light": 3}, ["Lamp", "Lamp"]), "in the prefabs it uses too, but not on what's taken out")
+        self.assertEqual(prefabs.open_prefab(files, GUID["Lamp.prefab"]).left, {"light": 2})
+
+    def test_each_top_object_is_dressed_by_itself(self):
+        """An avatar in a scene keeps its outfits, and nothing beside it becomes one of them."""
+        prefab = prefabs.open_prefab(self.files, GUID["Showroom.unity"])
+        shown = {}
+        for root in prefab.roots:
+            part = prefabs.Prefab()
+            part.__dict__.update(prefab.__dict__)
+            part.roots = [root]
+            dressed = dressing.dress(part, self.files)
+            toggles.begin(dressed, part, self.files)
+            shown[root.name] = (dressed.avatar.name if dressed.avatar else None, sorted(n.name for n in dressed.onto))
+        self.assertEqual(shown["Kitsu"][0], "Kitsu")
+        self.assertIn("Hips", shown["Kitsu"][1], "its jacket goes on its hips")
+        self.assertEqual({k: v for k, v in shown.items() if k != "Kitsu"}, dict.fromkeys(["Floor", "Rocks", "Hat", "Sun", "Main Camera", "Lamp"], (None, [])))
+
+    def test_an_older_scene_without_its_list(self):
+        """Before Unity 2022 a scene has no list of its top objects: they're as the file has them."""
+        data = sample.scene()[GUID["Showroom.unity"]][1]
+        older = data[:data.index(b"--- !u!1660057539")]
+        self.assertEqual([r.name for r in prefabs.open_prefab(self.files, text=older.decode()).roots][:3], ["Lamp", "Main Camera", "Sun"])
+
+
 class OnTheAvatar(IsolatedTestCase):
     def test_the_jackets_bones_are_the_avatars(self):
         prefab, dressed = opened("Kitsu.prefab")

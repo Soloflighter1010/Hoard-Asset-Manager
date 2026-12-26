@@ -12,7 +12,7 @@ from . import contents, credits, importing, keeping, library, picturing, seeing,
 from .words import say
 
 NO_ROOM = 6                      # rows a list shows until you drag it taller
-ICONS = {contents.PREFAB: "OUTLINER_OB_ARMATURE", contents.MODEL: "MESH_DATA", contents.BLEND: "FILE_BLEND", contents.MATERIAL: "MATERIAL",
+ICONS = {contents.PREFAB: "OUTLINER_OB_ARMATURE", contents.SCENE: "SCENE_DATA", contents.MODEL: "MESH_DATA", contents.BLEND: "FILE_BLEND", contents.MATERIAL: "MATERIAL",
          contents.IMAGE: "IMAGE_DATA"}
 FOLDER_ICONS = {contents.PACKAGE: "PACKAGE", contents.ARCHIVE: "FILE_ARCHIVE", contents.ROOT: "DISK_DRIVE", None: "FILE_FOLDER"}   # (contents.sort_of)
 _drawn = bpy.types.UILayout.bl_rna.functions["label"].parameters["icon"].enum_items
@@ -150,6 +150,7 @@ class HoardAsk(bpy.types.PropertyGroup):
     row: IntProperty(default=-1, options={"SKIP_SAVE"}, update=_product)
     kind: EnumProperty(name="Files", options={"SKIP_SAVE"}, update=_kind, items=[
         (contents.PREFAB, "Prefabs", "What's set up in Unity, ready to use: an avatar with its materials, or an outfit"),
+        (contents.SCENE, "Scenes", "Whole Unity scenes: their models and prefabs, where the scene has them, without lights, cameras or terrain"),
         (contents.MODEL, "Models", "Models Blender can import"), (contents.BLEND, "Blend files", "Blender's own files"),
         (contents.MATERIAL, "Materials", "Unity materials, made into Blender's"), (contents.IMAGE, "Images", "Textures and other pictures")])
     files: CollectionProperty(type=HoardRow, options={"SKIP_SAVE"})
@@ -495,7 +496,7 @@ class HOARD_UL_files(bpy.types.UIList):
 
 def _import_button(layout, item, at: int, **how):
     """The button that brings a file in."""
-    name = {contents.PREFAB: "hoard.import_prefab", contents.MODEL: "hoard.import_model", contents.BLEND: "hoard.import_blend",
+    name = {contents.PREFAB: "hoard.import_prefab", contents.SCENE: "hoard.import_scene", contents.MODEL: "hoard.import_model", contents.BLEND: "hoard.import_blend",
             contents.MATERIAL: "hoard.import_material", contents.IMAGE: "hoard.import_picture"}[item.kind]
     layout.operator(name, **how).at = at
 
@@ -647,7 +648,7 @@ class HOARD_PT_product(_Tab, bpy.types.Panel):
             elif 0 <= ask.file < len(s.files):
                 item = s.files[ask.file]
                 self.file(context, layout, ask, item)
-                if item.kind == contents.PREFAB:
+                if item.kind in (contents.PREFAB, contents.SCENE):
                     self.parts(context, layout, ask.file, item)
                 big = min(_across(context) - 1, max(_tall(context) / 2, 10))
                 picture = listed and seeing.picture(item, _sharp(context, big))   # (it's big enough already, among the pictures)
@@ -715,7 +716,7 @@ class HOARD_PT_product(_Tab, bpy.types.Panel):
     def kinds(context, layout, ask, held):
         """The kinds of file it has, to choose one: over as many lines as they need."""
         col, row, room = layout.column(align=True), None, 0
-        for kind, name in ((contents.PREFAB, "Prefabs"), (contents.MODEL, "Models"), (contents.BLEND, "Blend files"),
+        for kind, name in ((contents.PREFAB, "Prefabs"), (contents.SCENE, "Scenes"), (contents.MODEL, "Models"), (contents.BLEND, "Blend files"),
                            (contents.MATERIAL, "Materials"), (contents.IMAGE, "Images")):
             n = len(held.of(kind))
             if not n:
@@ -754,6 +755,15 @@ class HOARD_PT_product(_Tab, bpy.types.Panel):
             row.operator("hoard.import_picture", text="Add image", icon="IMAGE_DATA").at = ask.file
             op = row.operator("hoard.import_picture", text="As a material", icon="MATERIAL")
             op.at, op.material = ask.file, True
+            return
+        if item.kind == contents.SCENE:
+            _import_button(col, item, ask.file, text="Import", icon="IMPORT")
+            col = layout.column(align=True)
+            col.prop(ask, "held_so")
+            col.prop(ask, "within")
+            sub = layout.column()
+            sub.active = False
+            _wrapped(sub, context, say("Its models and prefabs come in where the scene has them. Lights, cameras, terrain and scripts stay in Unity."), "INFO")
             return
         if item.kind in (contents.PREFAB, contents.MATERIAL):
             _import_button(col, item, ask.file, text="Import", icon="IMPORT")
@@ -834,6 +844,8 @@ def _said(made: dict) -> list[tuple[str, str]]:
         out = [(" ".join(words), "NONE")]
     else:
         out = [(say("There's nothing to see in it. Prefabs like this hold things such as settings, sounds or lights."), "INFO")]
+    if made.get("left"):
+        out.append((say("Not brought in: {}.").format(importing.not_brought(made["left"])), "INFO"))
     needs = sum(made["needs"].values())
     if needs:
         out.append((say("Files it uses that Hoard couldn't find: {}.").format(needs), "ERROR"))
@@ -1059,14 +1071,14 @@ class HOARD_OT_whats_in_it(bpy.types.Operator):
     """What a prefab is made of."""
     bl_idname = "hoard.whats_in_it"
     bl_label = "What's in It"
-    bl_description = "List this prefab's parts, their materials, and what's hidden at first, without importing it"
+    bl_description = "List this prefab's or scene's parts, their materials, and what's hidden at first, without importing it"
     bl_options = {"INTERNAL"}
     at: IntProperty(default=-1, options={"HIDDEN", "SKIP_SAVE"})
 
     def execute(self, context):
         """Read it, and show it; or put it away again."""
         s = session.state
-        if not 0 <= self.at < len(s.files) or s.files[self.at].kind != contents.PREFAB:
+        if not 0 <= self.at < len(s.files) or s.files[self.at].kind not in (contents.PREFAB, contents.SCENE):
             return {"CANCELLED"}
         item = s.files[self.at]
         if s.open_parts == seeing.key(item):

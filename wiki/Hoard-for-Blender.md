@@ -11,12 +11,14 @@ In the 3D View, open the sidebar (press **N**) and choose the **Hoard** tab.
 - **As big as you like.** Your products are big pictures, a page at a time. The magnifying glasses with **+** and **-** make
   them bigger and smaller. Once one is as wide as the sidebar, drag the sidebar's edge: it grows with it. **Pictures** and
   **List** beside them switch between pictures and a list, and Blender remembers how you like it.
-- **See what's in it.** Choose a product, and Hoard lists the prefabs, models, `.blend` files, materials and images in its
+- **See what's in it.** Choose a product, and Hoard lists the prefabs, scenes, models, `.blend` files, materials and images in its
   downloads, the ones inside a `.zip`, a `.unitypackage`, or a `.unitypackage` in a `.zip` too. Nothing is unpacked to look, and what's
   in an archive is remembered, so the next look is instant.
 - **A whole avatar, as it is in Unity.** Import a Unity **prefab**, and Hoard puts it together: every model it uses, each part
   where Unity has it, with its Unity materials and its shape keys as they're set. Its outfits are on the avatar's own
   bones, so posing the avatar moves its clothes too. See [Prefabs](#prefabs).
+- **A whole scene** (0.8.0). Import a Unity **scene**, and every model and prefab in it comes in where the scene has it. See
+  [Scenes](#scenes).
 - **Unity materials:** import a `.mat` for a Blender material that looks like it, with its textures, on the object you've
   selected. Or press on its name and drag it onto a part of something in the 3D View (0.7.0). Its picture goes along with the
   pointer, and the faces it would go on light up (0.7.1). Among the pictures, you can drag one by its picture too.
@@ -69,8 +71,8 @@ It's in English, Japanese and Korean, whichever Blender is in.
 ## Your Unity projects
 
 **Unity projects** at the top of the tab (0.5.0) lists the projects on Hoard's **Projects** page, with the pictures you chose for
-them. Choose one to see the prefabs, models, materials and images in its **Assets** folder, and in the packages kept in its
-**Packages** folder. Importing works as it does from a download: a prefab comes in as it's set up, and a model with its
+them. Choose one to see the prefabs, scenes, models, materials and images in its **Assets** folder, and in the packages kept in its
+**Packages** folder. Importing works as it does from a download: a prefab or a scene comes in as it's set up, and a model with its
 Unity materials.
 
 - **Importing changes nothing in a project.** Its files are read where they are, whether it's open in Unity or not. Your `.blend`
@@ -164,6 +166,26 @@ jacket on.
 - An outfit you put on the avatar adds its own.
 - Turning one off puts its shape keys back as they were when it came in.
 - Only toggles made with VRCFury are listed, and not its sliders. Use the Outliner and the shape keys for the rest.
+
+## Scenes
+
+A Unity scene (a `.unity` file) is a whole place: a world, a showroom, a photo set. Choose **Scenes** in a product's list, or in one of
+your [Unity projects](#your-unity-projects), and import one (0.8.0):
+
+- **Everything that's a model comes in where the scene has it:** each model and prefab, and Unity's own cubes, spheres and planes, with
+  their Unity materials and shape keys. What's switched off in Unity, or only for the editor, is in your file but hidden.
+- **In collections.** The scene gets a collection inside the product's. Each of its top objects that comes to more than one part gets a
+  collection of its own inside that, called what it's called in Unity. One that's a single part goes straight in the scene's.
+- **An avatar in a scene** is put together as its prefab would be: its outfits on its own bones, its toggles under [Toggles](#toggles),
+  and its constraints, unless you untick **With its constraints**. Nothing in a scene goes on an avatar that's in your file already.
+- **The same model many times** (a hundred rocks, say) shares one mesh in Blender, so a big scene stays light. Edit one, and they all change;
+  choose **Object › Relations › Make Single User** first to change only one.
+- **Not brought in:** lights, cameras, terrain, particles, reflection and light probes, sounds, sprites, lines and trails, UI, videos,
+  scripts, lightmaps and the scene's sky and fog. Hoard says how many of each it left out, and **What's in It** says so before you import.
+- **Meshes Unity made** (with ProBuilder, say, or a script) aren't in any model file, so they can't come in. Hoard names the parts it
+  couldn't put in.
+- **Big scenes** take a while. The status bar says how far it's got, and **Esc** stops it and leaves nothing of it behind. A scene in
+  a project is only read, where it is.
 
 ## What it needs
 
