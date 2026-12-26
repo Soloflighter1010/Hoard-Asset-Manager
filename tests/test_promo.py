@@ -10,6 +10,8 @@ import ast
 import importlib.util
 import json
 import re
+import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -636,6 +638,116 @@ class ProductsZip(IsolatedTestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def _packs() -> bool:
+    """Can this computer's ffmpeg make a clip?"""
+    if not shutil.which("ffmpeg"):
+        return False
+    return "libx265" in subprocess.run(["ffmpeg", "-hide_banner", "-encoders"], capture_output=True, text=True).stdout
+
+
+class AGuest(IsolatedTestCase):
+    """Someone beside the mascot in a help video (promo/guests.py): drawn beforehand, from clips that aren't in the repository."""
+
+    def setUp(self):
+        self.guests = load("promo_guests", PROMO / "guests.py")
+        self.films = {name: film for name, film in FILMS.items() if film.get("guest")}
+
+    def zipped(self, files: dict) -> Path:
+        """A zip of these."""
+        import zipfile
+        path = Path(tempfile.mkdtemp()) / "guest.zip"
+        with zipfile.ZipFile(path, "w") as z:
+            for name, data in files.items():
+                z.writestr(name, data)
+        return path
+
+    def test_its_there_from_the_start_to_the_end(self):
+        self.assertTrue(self.films)
+        for name, film in self.films.items():
+            self.assertEqual((film.get("style"), film.get("shapes")), ("help", ["landscape"]), name)
+            at = 0
+            for clip in film["guest"]:
+                self.assertAlmostEqual(clip["at"], at, msg=name)
+                self.assertRegex(clip["clip"] + ".mkv", self.guests.NAME)
+                at += clip["long"]
+            self.assertAlmostEqual(at, sum(s["bars"] for s in film["scenes"]) * BAR + film.get("tail", 0), delta=0.15, msg=name)
+
+    def test_without_its_clips_a_film_has_none(self):
+        build, film = load("promo_build", PROMO / "build.py"), next(iter(self.films.values()))
+        folder = Path(tempfile.mkdtemp())
+        with mock.patch.object(self.guests, "GUEST", folder):
+            self.assertFalse(self.guests.there(film))
+            for clip in film["guest"]:
+                (folder / f"{clip['clip']}.mkv").write_bytes(b"x")
+            self.assertTrue(self.guests.there(film))
+            (folder / f"{film['guest'][0]['clip']}.mkv").unlink()
+            self.assertFalse(self.guests.there(film), "every one of them, or none")
+        self.assertEqual(build.guest_in(FILMS["promo-short"], True), [])
+        self.assertIn("\npromo/guest/\n", (REPO / ".gitignore").read_text("utf-8"), "they never go in the repository")
+        self.assertFalse(subprocess.run(["git", "ls-files", "promo/guest"], cwd=REPO, capture_output=True, text=True).stdout)
+
+    def test_clips_from_a_zip(self):
+        clip, folder = b"\x1a\x45\xdf\xa3 and so on", Path(tempfile.mkdtemp())
+        self.assertEqual(self.guests.take(self.zipped({"guest/a-1.mkv": clip, "guest/a-2.mkv": clip, "__MACOSX/guest/._a-1.mkv": b"x"}), folder), 2)
+        self.assertEqual(sorted(p.name for p in folder.iterdir()), ["a-1.mkv", "a-2.mkv"])
+        empty = Path(tempfile.mkdtemp())
+        for wrong in ({"../a.mkv": clip}, {"sub/a.mkv": clip, "a.mkv": clip}, {"a.sh": clip}, {"A b.mkv": clip}, {"a.mkv": b"not one"}, {}):
+            with self.assertRaises(ValueError, msg=wrong):
+                self.guests.take(self.zipped(wrong), empty)
+        with mock.patch.object(self.guests, "MAX_CLIP", 8), self.assertRaises(ValueError):
+            self.guests.take(self.zipped({"a.mkv": clip}), empty)
+        bad = empty / "bad.zip"
+        bad.write_bytes(b"not a zip")
+        with self.assertRaises(ValueError):
+            self.guests.take(bad, empty)
+        self.assertEqual([p.name for p in empty.iterdir()], ["bad.zip"], "nothing is written from a wrong one")
+
+    @unittest.skipUnless(PILLOW and _packs(), "needs ffmpeg with libx265, and promo/requirements.txt")
+    def test_a_clip_is_what_was_drawn(self):
+        import numpy as np
+        from PIL import Image, ImageDraw
+        frames, folder = Path(tempfile.mkdtemp()), Path(tempfile.mkdtemp())
+        for n in range(6):
+            drawn = Image.new("RGBA", (64, 96), (0, 0, 0, 0))
+            ImageDraw.Draw(drawn).rectangle((10 + n * 4, 20, 40 + n * 4, 80), fill=(200, 40, 60, 255))
+            drawn.save(frames / f"{n:04d}.png")
+        self.guests.pack(frames, folder / "box.mkv")
+        with mock.patch.object(self.guests, "GUEST", folder):
+            made, count = self.guests.unpack("box", folder / "out")
+            self.assertEqual(count, 6)
+            self.assertEqual(self.guests.unpack("box", folder / "out"), (made, 6), "made once")
+        for n in range(6):
+            was, now = (np.asarray(Image.open(p).convert("RGBA"), int) for p in (frames / f"{n:04d}.png", made / f"{n + 1:04d}.png"))
+            self.assertLess(np.abs(was[..., 3] - now[..., 3]).mean(), 1)
+            solid = was[..., 3] == 255
+            self.assertLess(np.abs(was[solid] - now[solid])[:, :3].mean(), 6)
+
+    @unittest.skipUnless(BROWSER, "needs Playwright's Chromium (python -m playwright install chromium)")
+    def test_the_words_make_room_for_one(self):
+        from playwright.sync_api import sync_playwright
+        build, film = load("promo_build", PROMO / "build.py"), next(iter(self.films.values()))
+        cards = {**film, "scenes": [s for s in film["scenes"] if s["type"] == "hcard"]}
+        clips = [{**c, "dir": None, "frames": 0, "fps": 60} for c in film["guest"]]
+        left = "t => { window.seek(t); return SC.filter(s => s.root.style.display !== 'none').map(s => s.t.getBoundingClientRect().left)[0]; }"
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch()
+            for lang in ("en", "ja", "ko"):
+                for guest, at in ((clips, 580), ([], 0)):
+                    problems = []
+                    page = build.opened(browser, {**build.setup_for(cards, lang, "landscape", REPO), "guest": guest}, problems)
+                    for t in (3, 9):
+                        self.assertEqual(page.evaluate(left, t), at)
+                        problems += page.evaluate("window.checkFrame()")
+                    self.assertEqual(problems, [], lang)
+                    page.close()
+            browser.close()
+
+    def test_the_workflow_takes_them_from_the_secret(self):
+        flow = (REPO / ".github" / "workflows" / "media.yml").read_text("utf-8")
+        self.assertIn("GUEST_URL: ${{ secrets.PROMO_GUEST_URL }}", flow)
+        self.assertLess(flow.index("promo/guests.py --take"), flow.index("promo/build.py --check"))
 
 
 class MascotGifs(IsolatedTestCase):

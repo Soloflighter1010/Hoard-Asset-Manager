@@ -92,3 +92,5 @@ shell/flatpak/hoard.deb
 # The capability policy's signing key (scripts/capability_policy.py keygen): never committed
 *.policy-key
 hoard-policy.key
+# A help video's guest: the maintainer's own avatar's clips (promo/guests.py)
+promo/guest/
