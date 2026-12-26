@@ -65,11 +65,39 @@ them. Choose one to see the prefabs, models, materials and images in its **Asset
 **Packages** folder. Importing works as it does from a download: a prefab comes in as it's set up, and a model with its
 Unity materials.
 
-- **Nothing in a project changes.** Its files are read where they are, whether it's open in Unity or not. Your `.blend` file
-  doesn't say which project something came from, or where that is.
+- **Importing changes nothing in a project.** Its files are read where they are, whether it's open in Unity or not. Your `.blend`
+  file doesn't say which project something came from, or where that is.
 - **They come from Hoard.** Hoard (6.0 beta 10 or newer) says which projects it has each time you open its **Projects** page. With an older
   Hoard, you see the projects that have [Hoard for Unity](Hoard-for-Unity) in them. Choose **Reload** once the list has
   changed.
+
+## Send a model to Unity
+
+Select a model and open **Send to Unity** (0.6.0) to put it in one of the projects on Hoard's **Projects** page. It goes in the project's
+**Assets** as an `.fbx`, in **Assets/From Blender** unless you name another folder.
+
+- **It arrives as Unity takes it best:** the right size and way up, with its bones, weights and shape keys, in the shape it was made rather than
+  the pose it's in now. A mesh's armature goes with it. What's hidden can't be selected, so it isn't sent.
+- **Send it again to update it.** Under the same name, whatever uses it in Unity has the new one. Hoard asks before it replaces a
+  file, and the old one can't be brought back.
+- **With its textures** puts its pictures in the file too. Leave it off for a model that has its materials in Unity already.
+- That one file is all that's written in the project. It doesn't say where the project is on your computer, or have anything the
+  add-on noted on your objects.
+
+Unity takes it in when you go back to it.
+
+## Keep things in the Asset Browser
+
+The button with books on it, beside each product in **In This File** (0.6.0), keeps a copy of what you imported in Blender's **Asset
+Browser**, in a library called **Hoard**. From there you can drag it into any file.
+
+- It has the product's picture and its creator, and it's sorted by store and creator.
+- It's a copy of how it is in your file now. Keep it again to replace it.
+- Blender adds it as one instance. To get at its parts, use **Object › Apply › Make Instances Real**, or choose not to instance it in the box that
+  appears as you drop it.
+- A part that was hidden stays hidden: the screen icon in the Outliner shows it.
+- Your credits list knows where it's from in every file you drag it into.
+- The copies are in Blender's own folder for your files (`datafiles/hoard_assets`). Delete one there to take it out.
 
 ## Pictures of your own files
 
@@ -89,7 +117,7 @@ A Unity package's prefabs are its avatars and outfits as their maker, or you, se
 list and import one:
 
 - **It starts as the avatar does in the game.** What its toggles and animators have switched off is in your file, but hidden:
-  click its eye in the Outliner to show it. That's read from the avatar's own animator, and from VRCFury and Modular Avatar.
+  switch it on under [Toggles](#toggles), or click its eye in the Outliner. That's read from the avatar's own animator, and from VRCFury and Modular Avatar.
   Parts of a mesh that Poiyomi or lilToon don't draw (their UV tile discard) are left out by a **Mask** modifier, **Hidden in
   Unity**, that you can switch off.
 - **Outfits go on the avatar.** VRCFury's and Modular Avatar's settings say which bone each goes on, and for an outfit
@@ -100,10 +128,22 @@ list and import one:
 - **Materials** for Unity's own shaders, lilToon and Poiyomi become Blender's: the picture, colour, see-through parts, normal
   map, metal, roughness and glow. Outlines, glitter, matcaps and other effects stay in Unity.
 - **Not brought in:** PhysBones, contacts, constraints, lights, sounds and animations.
+- **Clothes by themselves are shown,** even when their toggle begins off (0.6.0).
 
 A prefab made with files from another download (an avatar set up in your own project, say) comes in without them, and
 Hoard says how many it couldn't find. If you export a prefab from Unity yourself, keep **Include dependencies** ticked, so
 that all it uses is in the package.
+
+### Toggles
+
+Select an avatar you've imported, or any part of it, and open **Toggles** (0.6.0). Its VRCFury toggles are there, under the menus they're
+in. Each one shows or hides what it does in VRChat, and sets the same shape keys, so the body under a jacket is hidden with the
+jacket on.
+
+- They're kept in your `.blend` file, so they work without the download, and after you rename things.
+- An outfit you put on the avatar adds its own.
+- Turning one off puts its shape keys back as they were when it came in.
+- Only toggles made with VRCFury are listed, and not its sliders. Use the Outliner and the shape keys for the rest.
 
 ## What it needs
 
@@ -130,8 +170,9 @@ preferences.
 
 ## Safe by design
 
-- **It only reads your Hoard library,** and your Unity projects. Nothing in them is changed, moved or deleted. The one thing it adds is a
-  picture for [your own files](#pictures-of-your-own-files), in Hoard's folder for them. What it takes out of an archive goes
+- **It only reads your Hoard library.** Nothing in it is changed, moved or deleted. The one thing it adds is a picture for
+  [your own files](#pictures-of-your-own-files), in Hoard's folder for them. In a Unity project it writes only
+  [a model you send there](#send-a-model-to-unity). What it takes out of an archive goes
   in Blender's own temporary folder and is deleted once it's imported. Images are kept in your `.blend` file, so it has them
   wherever you share it.
 - **Scripts aren't run.** A `.blend` file can have scripts in it. The add-on says so, and never turns on Blender's **Auto

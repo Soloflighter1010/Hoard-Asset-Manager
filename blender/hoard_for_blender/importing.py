@@ -18,7 +18,7 @@ from pathlib import Path
 import bpy
 from bpy.props import BoolProperty, CollectionProperty, IntProperty
 
-from . import assembling, contents, library, materials, session, unpacking, wearing
+from . import assembling, contents, library, materials, session, switching, unpacking, wearing
 from .words import say
 
 TAG = "hoard"                    # the custom property that says which product something came from
@@ -776,12 +776,13 @@ def _assemble(context, u, item, kits: dict, own, avatar) -> tuple:
             if onto:
                 wearing.hang_on(ob, avatar, onto)
                 worn = True
+    body = wearing.meshes_of(avatar, objects) if worn else []
     if worn:
         for node, base, given in u.dressed.after:
             if node in work.made:
                 wearing.follow(work.made[node], avatar, base, given, objects)
-        for name, value in ((name, value) for node, name, value in u.dressed.keys if node is None):
-            assembling.press(wearing.meshes_of(avatar, objects), name, value)
+        if body:
+            work.begin(body)
     for ob in context.selected_objects:
         ob.select_set(False)
     for ob in (*objects, *(rig.ob for rig in work.rigs)):
@@ -789,7 +790,9 @@ def _assemble(context, u, item, kits: dict, own, avatar) -> tuple:
     context.view_layer.objects.active = avatar if worn else work.rigs[0].ob if work.rigs else objects[0]
     text = say("Put {} on {}.").format(item.name, avatar.name) if worn else say("Imported {}.").format(item.name)
     hidden = sum(1 for ob in objects if ob.hide_get())
-    return text + (" " + say("Parts that are hidden, as they are in Unity: {}.").format(hidden) if hidden else ""), maker, work.left_out
+    toggles = switching.keep(work, u.dressed, avatar if worn else work.rigs[0].ob if work.rigs else objects[0], body)
+    text += " " + say("Parts that are hidden, as they are in Unity: {}.").format(hidden) if hidden else ""
+    return text + (" " + say("Its toggles are in Hoard's tab, under Toggles.") if toggles else ""), maker, work.left_out
 
 
 # ----------------------------------------------------------------------------- the operators

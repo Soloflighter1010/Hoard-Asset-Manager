@@ -22,6 +22,7 @@ the last Media run, what remakes each piece, and the order to do it in.
 - [x] **The mascot** (#637) is in every scene, on every thumbnail and on every poster, and the press kit has a GIF of
       each of six poses. The store covers, made from the English posters, have it with the next ones made.
 - [x] **The colour themes** the long promo counts: 15, and your own (it said eleven).
+- [x] **Hoard for Blender** (#751) has a scene in the long promo, with the website's picture of it, taken again with 0.6.0's panel.
 - [x] **Share a set as a link** pointed at the tabs: the button was scrolled under the bar. The slimmer sets page (#654)
       has it in view, and a thing that's under something else is said as the screenshots are taken.
 

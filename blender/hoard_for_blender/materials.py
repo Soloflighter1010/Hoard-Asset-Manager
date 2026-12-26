@@ -174,8 +174,17 @@ class Maker:
                 given.outputs[0].default_value = (*look["glow"], 1.0)
                 out = given.outputs[0]
             out = self.times(tree, out, mask.outputs["Color"], -400, -750)
+        strength = shader.inputs["Emission Strength"]
+        if look["glow_over"]:   # (added to what's seen through it, however see-through it is)
+            end = next(n for n in tree.nodes if n.type == "OUTPUT_MATERIAL")
+            light, both = _node(tree, "ShaderNodeEmission", 0, -750), _node(tree, "ShaderNodeAddShader", 200, -300)
+            colour, strength = light.inputs["Color"], light.inputs["Strength"]
+            tree.links.new(shader.outputs[0], both.inputs[0])
+            tree.links.new(light.outputs[0], both.inputs[1])
+            tree.links.new(both.outputs[0], end.inputs["Surface"])
+            end.location.x = max(end.location.x, 450)
         if out is not None:
             tree.links.new(out, colour)
         else:
             colour.default_value = (*look["glow"], 1.0)
-        shader.inputs["Emission Strength"].default_value = min(look["strength"], 50.0)
+        strength.default_value = min(look["strength"], 50.0)

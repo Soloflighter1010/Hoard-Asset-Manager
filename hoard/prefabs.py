@@ -86,8 +86,9 @@ class Prefab:
     odd (what couldn't be read, or what isn't one it reads: [(name, why)]), parts ({a model's GUID: fbxparts.numbers of it}), by_number ({an object's number:
     the node it's on}), shapes ({a model: {the node with a mesh: its shape keys' names, in order}}) rest ({a model: {(a node's name,
     whether it has a mesh): [where each it's in, and it, is in the one above, the top one first]}}, in the model's own size; a model that
-    Unity takes for its only top node has where that is under ("", False)) sizes ({a model: how many
-    times that Unity makes it}) and set_keys (the models whose shape keys start as their file has them, not at 0)."""
+    Unity takes for its only top node has where that is under ("", False)), binds ({a model: {(a mesh's node's name, or "", a bone's name): (a 4 by 4
+    matrix, how many nodes below it)}}: where a bone was in the model as its meshes were put on it, for that mesh or for all, which needn't be
+    where it rests; for a bone that has none, the nearest it's in that has), sizes ({a model: how many times that Unity makes it}) and set_keys (the models whose shape keys start as their file has them, not at 0)."""
 
     def __init__(self):
         self.roots: list[Node] = []
@@ -97,6 +98,7 @@ class Prefab:
         self.parts: dict[str, dict] = {}
         self.shapes: dict[str, dict[str, list[str]]] = {}
         self.rest: dict[str, dict[tuple[str, bool], list]] = {}
+        self.binds: dict[str, dict[tuple[str, str], tuple]] = {}
         self.sizes: dict[str, float] = {}
         self.set_keys: set[str] = set()
         self.by_number: dict[int, Node] = {}
@@ -255,6 +257,20 @@ class _Opener:
         transform.father = father
         return thing, transform
 
+    def binds(self, guid: str, model: fbxparts.Model, unit: float, axes, baked: bool) -> None:
+        """Where a model's bones were as its meshes were put on them."""
+        out, near = self.out.binds.setdefault(guid, {}), {}
+        for node in model.nodes:
+            for bone, there in node.binds.items():
+                out.setdefault((node.name, bone.name), (fbxparts.stood(there, unit, axes, baked), 0))
+            above = near.get(node.parent)
+            if node.bind is not None:
+                near[node] = (fbxparts.stood(node.bind, unit, axes, baked), 0)
+            elif above is not None:
+                near[node] = (above[0], above[1] + 1)
+            if node in near and node.mesh is None:
+                out.setdefault(("", node.name), near[node])
+
     def model(self, guid: str) -> _Asset:
         """A model's nodes, under the numbers Unity gives them."""
         data = self.files.data(guid, MAX_MODEL)
@@ -272,15 +288,22 @@ class _Opener:
         remap = self.remapped(meta)
         self.out.shapes[guid], rest = {n.name: list(n.shapes) for n in model.nodes if n.mesh is not None}, self.out.rest.setdefault(guid, {})
         out, metres, alone = _Asset(), fbxparts.metres(model, meta), fbxparts.one_root(model, meta)
-        unit = fbxparts.metres(model)
+        unit, axes, baked = fbxparts.metres(model), fbxparts.axes(model), bool(re.search(r"^\s+bakeAxisConversion: 1", meta, re.M))
         self.out.sizes[guid] = metres / unit
+        self.binds(guid, model, unit, axes, baked)
+
+        def stands(node: fbxparts.Node, scale: float):
+            """Where Unity has a node in what it's in."""
+            held = fbxparts.place(node, scale)
+            return fbxparts.turned(held, axes, baked) if axes and (baked or node.parent is None) else held
+
         if re.search(r"^\s+importBlendShapeDeformPercent: 1", meta, re.M):
             self.out.set_keys.add(guid)
         name = self.files.path(guid).rsplit("/", 1)[-1].rsplit(".", 1)[0]
         top = Node(name)
         top.model, top.whose, top.own = guid, None, ([0.0] * 3, [0.0, 0.0, 0.0, 1.0], [1.0] * 3)
         if alone:
-            rest[("", False)] = [fbxparts.place(model.roots[0], unit)]
+            rest[("", False)] = [stands(model.roots[0], unit)]
         holder = by.get(("GameObject", ""), 919132149155446097)
         out.top = by.get(("Transform", ""), -8679921383154817045)
         if not alone:
@@ -294,9 +317,9 @@ class _Opener:
             place = "/".join(path)
             made = top if alone and not path else Node(node.name)
             made.model, made.part, made.whose = guid, place, None if made is top else top
-            made.at, made.turn, made.size = fbxparts.place(node, metres)
+            made.at, made.turn, made.size = stands(node, metres)
             made.own = (list(made.at), list(made.turn), list(made.size))
-            rest.setdefault((node.name, node.mesh is not None), [fbxparts.place(n, unit) for n in _up(node)])
+            rest.setdefault((node.name, node.mesh is not None), [stands(n, unit) for n in _up(node)])
             g, t = by.get(("GameObject", place)), by.get(("Transform", place))
             if g is None or g in out.things and made is not top:
                 fake -= 1
@@ -307,7 +330,8 @@ class _Opener:
             if node.mesh is not None:
                 made.mesh = (guid, by.get(("Mesh", node.name), 0))
                 made.skinned = node.skinned or bool(node.shapes)
-                made.materials = [remap.get(m, (guid, by.get(("Material", m), 0))) for m in node.materials]
+                slots = [n for n in node.drawn if n < len(node.materials)]   # (in Unity's order: a slot no face uses has no number)
+                made.materials = [remap.get(m, (guid, by.get(("Material", m), 0))) for m in ([node.materials[n] for n in slots] or node.materials)]
                 for kind, called in ((SKINNED, "SkinnedMeshRenderer"), (MESH_RENDERER, "MeshRenderer"), (MESH_FILTER, "MeshFilter")):
                     number = by.get((called, place))
                     if number is not None:

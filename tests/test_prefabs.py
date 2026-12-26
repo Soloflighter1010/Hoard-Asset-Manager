@@ -3,6 +3,7 @@ readers, that Hoard for Blender shares). On an avatar made here (tests/blender/s
 from __future__ import annotations
 
 import unittest
+from unittest import mock
 
 from hoard import animators, dressing, fbxparts, prefabs, toggles, unitymaterials, unityyaml
 from tests.blender import sample_prefabs as sample
@@ -130,6 +131,61 @@ class WhatsInOne(IsolatedTestCase):
             *(t for n, name in ((20, "Body"), (30, "Hair"), (40, "Body low")) for t in sample.thing(n, name, 11, more=sample.cube(n, "Red.mat"))))})
         self.assertEqual({n.name: n.lod for n in opened("Bare.prefab", files)[0].nodes if n.mesh}, {"Body": 0, "Hair": 0, "Body low": 1})
 
+    def test_a_meshs_materials_as_unity_numbers_them(self):
+        """By which its faces use first: a slot none use has no number."""
+        cape = next(n for n in fbxparts.read(sample.tiny_models()[3]).nodes if n.mesh)
+        self.assertEqual((cape.materials, cape.drawn), (["Lining", "Unused", "Cloak", "Trim"], [2, 0, 3]))
+        files = Files({"Bare.prefab": text(sample.used(sample.AGAIN, "Cape.fbx"))})
+        files.metas[GUID["Cape.fbx"]] = sample.meta("Cape.fbx", {"Lining": "Cloth.mat", "Cloak": "Red.mat", "Trim": "Skin.mat"})
+        [mesh] = [n for n in opened("Bare.prefab", files)[0].nodes if n.mesh]
+        self.assertEqual([guid for guid, _ in mesh.materials], [GUID["Red.mat"], GUID["Cloth.mat"], GUID["Skin.mat"]])
+
+    def test_where_its_bones_were_as_its_mesh_was_put_on_them(self):
+        """That's where Unity measures a mesh from, wherever the bones rest in the file."""
+        prefab, _ = opened("Cape alone.prefab")
+        binds = prefab.binds[GUID["Cape.fbx"]]
+        sleeve, below = binds["Cape", "Upper Arm_L"]
+        self.assertEqual(([[round(v, 6) for v in row] for row in sleeve], below), ([[-1, 0, 0, 0.15], [0, 1, 0, 1.5], [0, 0, -1, 0], [0, 0, 0, 1]], 0), "in metres, and facing as Unity has it")
+        self.assertEqual({name: held[1] for (mesh, name), held in binds.items() if not mesh},
+                         {"Hips": 0, "Spine": 1, "Chest": 2, "Shoulder_L": 3, "Upper Arm_L": 0, "Shoulder_R": 3, "Upper Arm_R": 4}, "one that wasn't goes by the nearest above it that was")
+        self.assertEqual(opened("Kitsu.prefab")[0].binds[GUID["Kitsu.fbx"]], {}, "or its file doesn't say")
+
+    def test_a_model_saved_another_way_round(self):
+        kitsu, _, _, cape = map(fbxparts.read, sample.tiny_models())
+        self.assertIsNone(fbxparts.axes(kitsu))
+        back = fbxparts.axes(cape)
+        self.assertEqual(back, [[-1, 0, 0], [0, 1, 0], [0, 0, -1]])
+        cape.settings.update(UpAxis=[2], FrontAxis=[1], FrontAxisSign=[-1], CoordAxisSign=[1])
+        up = fbxparts.axes(cape)
+        at, turn, size = fbxparts.turned(([-1.0, 2.0, 3.0], [0.0, 0.0, 0.0, 1.0], [1.0, 2.0, 3.0]), up)
+        self.assertEqual((at, [round(v, 6) for v in turn], size), ([-1, 3, -2], [-0.707107, 0, 0, 0.707107], [1, 2, 3]), "Z up, as Blender has it: laid on its back")
+        at, turn, size = fbxparts.turned(([-1.0, 2.0, 3.0], [0.0, 0.0, 0.0, 1.0], [1.0, 2.0, 3.0]), up, baked=True)
+        self.assertEqual((at, [round(v, 6) for v in turn], size), ([-1, 3, -2], [0, 0, 0, 1], [1, 3, 2]), "or with that baked into all of it")
+        self.assertEqual(fbxparts.turned(([0, 0, 0], [0, 0, 0, 1], [-1, 2, 3]), up, baked=True)[2], [-1, 3, 2], "a mirrored one stays so")
+        for damaged in ({"UpAxis": [7]}, {"UpAxis": [1]}, {"FrontAxisSign": [1]}, {"UpAxis": []}):
+            cape.settings.update(UpAxis=[2], FrontAxis=[1], FrontAxisSign=[-1], CoordAxis=[0], CoordAxisSign=[1])
+            cape.settings.update(damaged)
+            self.assertIsNone(fbxparts.axes(cape), damaged)
+        files = Files({"Bare.prefab": text(sample.used(sample.AGAIN, "Cape.fbx"))})
+        for baked, turns in ((0, (1, 1)), (1, (0, 0))):
+            files.metas[GUID["Cape.fbx"]] = sample.meta("Cape.fbx", {}) + f"  meshes:\n    bakeAxisConversion: {baked}\n".encode()
+            prefab, _ = opened("Bare.prefab", files)
+            [mesh] = [n for n in prefab.nodes if n.mesh]
+            self.assertEqual(tuple(round(abs(n.turn[1]), 6) for n in (node(prefab, "Armature"), mesh, node(prefab, "Hips"))), (*turns, 0), "only what's at the top of it")
+
+    def test_a_damaged_array(self):
+        good = fbxparts.zlib.compress(fbxparts.struct.pack("<3i", 2, 0, 3))
+        said = lambda kind, count, packed, size, held: kind + fbxparts.struct.pack("<III", count, packed, size) + held   # noqa: E731
+        read = lambda data, most=9: list(fbxparts._array(data, 0, len(data), b"i", most))   # noqa: E731
+        self.assertEqual(read(said(b"i", 3, 1, len(good), good)), [2, 0, 3])
+        self.assertEqual(read(said(b"i", 1, 0, 4, b"\5\0\0\0")), [5], "one that isn't packed")
+        for bad in (b"", b"i\0", said(b"d", 3, 1, len(good), good), said(b"i", 4, 1, len(good), good), said(b"i", 2, 1, len(good), good), said(b"i", 3, 1, 9000, good),
+                    said(b"i", 3, 1, 6, good[:6]), said(b"i", 3, 1, 5, b"never"), said(b"i", 3, 1, len(good) * 9, good), said(b"i", 0xFFFFFFFF, 1, len(good), good)):
+            self.assertEqual(read(bad), [], bad)
+        self.assertEqual(read(said(b"i", 3, 1, len(good), good), 2), [], "more than it's to have")
+        with mock.patch.object(fbxparts, "MAX_FACES", 5):
+            self.assertEqual([n.drawn for n in fbxparts.read(sample.tiny_models()[3]).nodes if n.mesh], [[]])
+
     def test_a_prefab_in_it_thats_too_large(self):
         class Short(Files):
             """One it can't have all of."""
@@ -175,6 +231,16 @@ class OnTheAvatar(IsolatedTestCase):
         self.assertIs(dressed.body, node(prefab, "Unpacked"))
         self.assertEqual(path(dressed.bone(node(prefab, "Ribbon"))), "Unpacked/Armature/Hips/Spine/Chest", "not the jacket, that's still a model with a skeleton")
         self.assertEqual(sum(n.whose is dressed.body for n in prefab.nodes), len(sample.SKELETON))
+
+    def test_how_big_what_vrcfury_joins_is(self):
+        prefab, dressed = opened("All unpacked.prefab")
+        first, bone, how = dressed.snapped[next(n for n in dressed.snapped if n.name == "Upper Arm_L")]
+        self.assertEqual((path(first), path(bone), how), ("Unpacked/Cape set/Armature/Hips", "Unpacked/Armature/Hips", "tens"), "by the bone it's joined at")
+        self.assertEqual(len(dressed.snapped), 7)
+        for how, said in (("tens", {}), ("auto", {"scalingFactorPowersOf10Only": "0"}), (1.0, {"autoScaleFactor": "0"}), (100.0, {"autoScaleFactor": "0", "skinRewriteScalingFactor": "100"}),
+                          (1.0, {"autoScaleFactor": "0", "skinRewriteScalingFactor": "0"}), ("own", {"alignScale": "0"})):
+            self.assertEqual(dressing.sized(said), how, said)
+        self.assertEqual(opened("Kitsu.prefab")[1].snapped, {}, "nothing there is moved to its bone")
 
     def test_an_avatar_whose_bones_are_in_japanese(self):
         meta = "".join(f'    - boneName: "\\u{ord(c):04X}"\n      humanName: {human}\n' for c, human in zip("\u8170\u80f8\u9996\u982d", ("Hips", "Chest", "Neck", "Head")))
@@ -223,6 +289,35 @@ class AsItBegins(IsolatedTestCase):
 
     def test_what_a_toggle_that_begins_on_sets(self):
         self.assertEqual(opened("Kitsu.prefab")[1].keys, [(None, "Hide chest", 100.0)])
+
+    def test_its_toggles_to_switch(self):
+        prefab, dressed = opened("All unpacked.prefab")
+        said = lambda d: [(s.name, s.on, [(n.name, on) for n, on in s.shows], s.keys) for s in d.switches]   # noqa: E731
+        cape, smile = ("Clothes/Cape", False, [("Cape", True)], [(None, "Hide chest", 100.0)]), ("Face/Smile", True, [], [(None, "Smile", 40.0)])
+        self.assertEqual(said(dressed), [cape, smile])
+        self.assertEqual(({n.name: on for n, on in dressed.rest.items()}, dressed.keys, dressed.from_switches), ({"Cape": False}, [(None, "Smile", 40.0)], 0))
+        self.assertEqual(self.shown("All unpacked.prefab"), ["Body"])
+        prefab, alone = opened("Cape alone.prefab")
+        self.assertEqual(said(alone), [(cape[0], True, *cape[2:]), smile], "clothes by themselves are there to be seen")
+        self.assertEqual((self.shown("Cape alone.prefab"), alone.rest[node(prefab, "Cape")]), (["Cape"], False))
+
+    def test_whats_for_hiding_stays_off(self):
+        """Clothes by themselves begin on: not a toggle that takes a part of them off."""
+        files = Files()
+        where, data = files.files[GUID["Cape alone.prefab"]]
+        files.files[GUID["Cape alone.prefab"]] = (where, data.replace(b"mode: 0", b"mode: 1"))
+        self.assertIn(b"mode: 1", files.files[GUID["Cape alone.prefab"]][1])
+        self.assertEqual(self.shown("Cape alone.prefab", files), ["Cape"])
+        self.assertEqual([s.on for s in opened("Cape alone.prefab", files)[1].switches], [False, True])
+
+    def test_a_toggle_that_does_the_other_way(self):
+        """Off when it's on (1), or whatever it isn't (2)."""
+        for mode, start, on in ((1, 1, False), (1, 0, False), (2, 1, False), (2, 0, True)):
+            files = Files({"Brooch.prefab": text(*sample.thing(1, "Kitsu"), (114, 5, "MonoBehaviour", {"m_GameObject": here(1), "m_Enabled": 1, "m_Script": sample.DESCRIPTOR, "m_Name": ""}),
+                sample.fury(6, 1, ("Toggle", {"name": "/Pin/", "state": sample.does(1), "defaultOn": 0, "slider": 0}), ("ObjectToggleAction", {"obj": here(20), "mode": mode})),
+                *sample.thing(20, "Brooch", 2, on=start, more=sample.cube(20, "Red.mat")))})
+            _, dressed = opened("Brooch.prefab", files)
+            self.assertEqual([(s.name, s.on, s.shows[0][1]) for s in dressed.switches], [("Pin", False, on)], (mode, start))
 
     def test_the_tiles_its_shader_leaves_out(self):
         prefab, dressed = opened("Kitsu.prefab")
@@ -347,7 +442,9 @@ class ReadingItsFiles(IsolatedTestCase):
 
     def test_what_a_material_looks_like(self):
         look = unitymaterials.look(unitymaterials.read(sample.material("Skin", "skin.png")))
-        self.assertEqual((look["name"], look["main"]["guid"], look["colour"], look["alpha"], look["toon"]), ("Skin", GUID["skin.png"], [1.0, 0.5, 0.25, 1.0], "SOLID", False))
+        self.assertEqual((look["name"], look["main"]["guid"], look["colour"], look["alpha"], look["toon"]),
+                         ("Skin", GUID["skin.png"], [1.0, *unitymaterials.as_light([0.5, 0.25]), 1.0], "SOLID", False))
+        self.assertEqual([round(v, 4) for v in unitymaterials.as_light([0, 0.04, 0.5, 1])], [0, 0.0031, 0.214, 1])
         poiyomi = unitymaterials.look(unitymaterials.read(sample.material("Cloth", None, {"_ShaderOptimizerEnabled": 0, "_Mode": 1, "_Cutoff": 0.3, "_Cull": 0})))
         self.assertEqual((poiyomi["alpha"], poiyomi["cutoff"], poiyomi["two_sided"], poiyomi["toon"]), ("CUT", 0.3, True, True))
         lil = unitymaterials.look(unitymaterials.read(sample.material("Hair", None, {"_lilToonVersion": 34, "_TransparentMode": 2})))
@@ -364,6 +461,21 @@ class ReadingItsFiles(IsolatedTestCase):
         self.assertEqual(unitymaterials.look(unitymaterials.read(glowed))["strength"], 0.0, "it was switched off")
         self.assertEqual(unitymaterials.look(unitymaterials.read(glowed.replace(b"  stringTagMap", b"  m_ValidKeywords:\n  - _EMISSION\n  stringTagMap")))["strength"], 1.0)
         self.assertEqual(unitymaterials.look(unitymaterials.read(glowed.replace(b"0000000000000000f000000000000000", b"ab" * 16)))["strength"], 1.0, "another shader's: it may well")
+
+    def test_poiyomis_four_glows(self):
+        """The first that's on, and lit. One on what's see-through can glow where nothing else of it shows."""
+        lamp = lambda **floats: unitymaterials.look(unitymaterials.read(sample.material("Lamp", None, {"_ShaderOptimizerEnabled": 0, **floats}).replace(   # noqa: E731
+            b"    m_Colors:\n", b"    m_Colors:\n    - _EmissionColor: {r: 1, g: 0, b: 0, a: 1}\n    - _EmissionColor2: {r: 0, g: 0.5, b: 2, a: 1}\n")))
+        first = lamp(_EnableEmission=1, _EmissionStrength=3, _EnableEmission2=1, _EmissionStrength2=1)
+        self.assertEqual((first["glow"], first["strength"], first["glow_over"]), ([1, 0, 0], 3, False))
+        for unlit in ({"_EnableEmission": 0, "_EmissionStrength": 3}, {"_EnableEmission": 1, "_EmissionStrength": 0}):
+            third = lamp(**unlit, _EnableEmission2=1, _EmissionStrength2=1.5)
+            self.assertEqual((third["glow"], third["strength"]), ([0, 0.25, 1], 3), "as light already, and never over 1")
+        self.assertEqual(lamp(_EnableEmission3=0, _EmissionStrength3=4)["strength"], 0)
+        clear = {"_EnableEmission": 1, "_EmissionStrength": 1, "_Mode": 3, "_SrcBlend": 1, "_AlphaPremultiply": 1}
+        self.assertTrue(lamp(**clear)["glow_over"])
+        for unlike in ({"_Mode": 0}, {"_SrcBlend": 5}, {"_AlphaPremultiply": 0}):
+            self.assertFalse(lamp(**{**clear, **unlike})["glow_over"], unlike)
 
     def test_a_variant_takes_the_rest_from_its_parent(self):
         parent = unitymaterials.read(sample.material("Skin", "skin.png", {"_Cutoff": 0.7}))

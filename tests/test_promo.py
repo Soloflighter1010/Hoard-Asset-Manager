@@ -23,6 +23,7 @@ if str(REPO / "scripts") not in sys.path:
     sys.path.insert(0, str(REPO / "scripts"))   # (scripts/promo_products.py)
 FILMS = {p.stem: json.loads(p.read_text("utf-8")) for p in sorted((PROMO / "films").glob("*.json"))}
 REGIONS = json.loads((PROMO / "regions.json").read_text("utf-8"))
+REGIONS["blender"] = json.loads((REPO / "promo" / "blender" / "regions.json").read_text("utf-8"))   # (the website's picture: promo/build.py)
 BAR = 4 * 60 / 100   # the music is 100 beats a minute, four to a bar
 SHOTS_PY = (REPO / "scripts" / "screenshots.py").read_text("utf-8")
 STILL = (PROMO / "video" / "still.html").read_text("utf-8")
@@ -119,7 +120,9 @@ class Films(IsolatedTestCase):
         video = _literal("VIDEO_SHOTS")
         shown = set(REGIONS) | {i for f in FILMS.values() for s in f["scenes"] for i in s.get("images", [])}
         shown |= {i for f in FILMS.values() for i in [f["thumb"].get("image"), *f["thumb"].get("images", [])] if i}
-        for image in shown:
+        self.assertIn("blender", shown)   # (the website's own picture, in Blender itself: scripts/blender_screenshot.py)
+        self.assertTrue((REPO / "site" / "img" / "blender-dark.webp").is_file())
+        for image in shown - {"blender"}:
             if image not in video:
                 self.assertRegex(SHOTS_PY, rf'snap\(\s*"{re.escape(image)}"|"{re.escape(image)}"\)', image)
 

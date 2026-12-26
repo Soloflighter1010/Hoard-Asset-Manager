@@ -8,7 +8,7 @@ from urllib.parse import quote
 import bpy
 from bpy.props import BoolProperty, CollectionProperty, EnumProperty, FloatProperty, IntProperty, StringProperty
 
-from . import contents, credits, importing, library, picturing, seeing, session
+from . import contents, credits, importing, keeping, library, picturing, seeing, sending, session, switching
 from .words import say
 
 NO_ROOM = 6                      # rows a list shows until you drag it taller
@@ -18,9 +18,11 @@ _drawn = bpy.types.UILayout.bl_rna.functions["label"].parameters["icon"].enum_it
 NO_PICTURE, TO_COME, KINDS = _drawn["PACKAGE"].value, _drawn["BLANK1"].value, {kind: _drawn[icon].value for kind, icon in ICONS.items()}
 SMALLEST, AS_BIG_AS_IT_GOES = 3.0, 100.0   # sizes of pictures, in buttons (HoardPreferences.wide and wide_files)
 UNITYS = 128                     # pixels across Unity's own picture of a file: drawn bigger, an image is read for a sharper one
+MOST_TOGGLES = 120               # of an avatar's, listed
 MOST_PARTS = 60                  # of a prefab, listed
 REST = 27                        # how tall the tab is without the pictures, in buttons: the search, the product chosen, its files, Import
 _sets: list = []                 # (Blender doesn't keep a menu's names for itself: they have to be held here)
+_projects: list = []
 
 
 # ----------------------------------------------------------------------------- what's asked for
@@ -51,6 +53,13 @@ def _set_names(self, context) -> list:
     lib = session.state.lib
     _sets = [("ALL", say("All sets"), "")] + [("s:" + name, name, "") for name, _items in (lib.sets if lib else [])]
     return _sets
+
+
+def _your_projects(self, context) -> list:
+    """The Unity projects Hoard has, to send to."""
+    global _projects
+    _projects = [(p.key, p.name, p.location) for p in sending.projects()] or [("", "", "")]
+    return _projects
 
 
 def _file_at(row):
@@ -105,6 +114,11 @@ class HoardAsk(bpy.types.PropertyGroup):
     on_avatar: BoolProperty(name="Put it on the avatar", default=True,
                             description="An outfit goes on the avatar you've selected, or the only one in this file: on its own bones, so it "
                                         "moves with it")
+    send_to: EnumProperty(name="Project", description="The Unity project it's sent to", options={"SKIP_SAVE"}, items=_your_projects)
+    send_in: StringProperty(name="Folder", description="The folder in the project it goes in. It's made if it isn't there", default=sending.FOLDER)
+    send_as: StringProperty(name="Name", description="What the file is called. Left empty, it's called what your model is", options={"SKIP_SAVE"})
+    send_textures: BoolProperty(name="With its textures", default=False, options={"SKIP_SAVE"},
+                                description="Put its pictures in the file too. Leave it off for a model that has its materials in Unity already")
     style: EnumProperty(name="Style", description="How the credits list is written", options={"SKIP_SAVE"}, items=[
         ("LIST", "List", "Name, creator, store and link"), ("MARKDOWN", "Markdown", "Names linked to their store pages"),
         ("CREATOR", "By creator", "One line for each creator")])
@@ -672,6 +686,61 @@ def _said(made: dict) -> list[tuple[str, str]]:
     return out
 
 
+class HOARD_PT_toggles(_Tab, bpy.types.Panel):
+    """The toggles of the avatar you've selected."""
+    bl_label = "Toggles"
+    bl_parent_id = "HOARD_PT_library"
+
+    @classmethod
+    def poll(cls, context):
+        """Only for an avatar, or a part of one, that has some."""
+        return switching.holder_of(context.active_object) is not None
+
+    def draw(self, context):
+        """Each of them, under the menu it's in."""
+        holder = switching.holder_of(context.active_object)
+        layout, menu = self.layout, None
+        col = layout.column(align=True)
+        col.label(text=holder.name, icon="OUTLINER_OB_ARMATURE" if holder.type == "ARMATURE" else "OBJECT_DATA", translate=False)
+        many = switching.listed(str(holder.get(switching.HELD)))
+        for prefab, toggle, name, on in sorted(many[:MOST_TOGGLES], key=lambda t: (t[0], t[2].rpartition("/")[0].casefold(), t[1])):
+            within, _, own = name.rpartition("/")
+            if (prefab, within) != menu:
+                menu, col = (prefab, within), layout.column(align=True)
+                if within:
+                    col.label(text=within.replace("/", " > "), translate=False)
+            op = col.operator("hoard.toggle", text=own, icon="CHECKBOX_HLT" if on else "CHECKBOX_DEHLT", depress=on, translate=False)
+            op.prefab, op.toggle, op.on = prefab, toggle, not on
+        if len(many) > MOST_TOGGLES:
+            layout.label(text=say("and {} more").format(len(many) - MOST_TOGGLES), translate=False)
+
+
+class HOARD_PT_send(_Tab, bpy.types.Panel):
+    """Send what's selected to one of your Unity projects."""
+    bl_label = "Send to Unity"
+    bl_parent_id = "HOARD_PT_library"
+    bl_options = {"DEFAULT_CLOSED"}
+
+    @classmethod
+    def poll(cls, context):
+        """Only when Hoard has a project to send to."""
+        return bool(sending.projects())
+
+    def draw(self, context):
+        """The project, the folder in it, the name, and the button."""
+        layout, ask = self.layout, context.window_manager.hoard
+        objects = sending.chosen(context)
+        layout.prop(ask, "send_to", text="", icon="FILE_FOLDER")
+        col = layout.column(align=True)
+        col.prop(ask, "send_in", text="", icon="NEWFOLDER")
+        col.prop(ask, "send_as", text="", icon="OUTLINER_OB_ARMATURE", **({"placeholder": sending.name_for(context)} if bpy.app.version >= (4, 1, 0) else {}))
+        layout.prop(ask, "send_textures")
+        col = layout.column(align=True)
+        col.scale_y, col.enabled = 1.4, bool(objects)
+        col.operator("hoard.send", icon="EXPORT", translate=False,
+                     text=say("Select what to send") if not objects else say("Send 1 Object") if len(objects) == 1 else say("Send {} Objects").format(len(objects)))
+
+
 class HOARD_PT_used(_Tab, bpy.types.Panel):
     """What this file uses, and its credits list."""
     bl_label = "In This File"
@@ -690,6 +759,7 @@ class HOARD_PT_used(_Tab, bpy.types.Panel):
             row.label(text=u["name"], translate=False)
             if u["objects"]:
                 row.operator("hoard.select_product", text="", icon="RESTRICT_SELECT_OFF").folder = u["folder"]
+                row.operator("hoard.keep_asset", text="", icon="ASSET_MANAGER", depress=keeping.is_kept(u["folder"], u["name"])).folder = u["folder"]
             sub = col.column(align=True)
             sub.active, sub.scale_y = False, 0.8
             sub.label(text=u["creator"], translate=False)
@@ -960,6 +1030,99 @@ class HOARD_OT_select_product(bpy.types.Operator):
         return {"FINISHED"}
 
 
+class HOARD_OT_keep_asset(bpy.types.Operator):
+    """Keep a product in the Asset Browser."""
+    bl_idname = "hoard.keep_asset"
+    bl_label = "Keep in the Asset Browser"
+    bl_description = "Keep a copy of this in Blender's Asset Browser, in the library called Hoard, to drag into any file"
+    bl_options = {"INTERNAL"}
+    folder: StringProperty(options={"HIDDEN", "SKIP_SAVE"})
+
+    def execute(self, context):
+        """Its collection, as it is in this file now."""
+        importing._object_mode(context)
+        context.window_manager.progress_begin(0, 1)
+        try:
+            name = keeping.keep(context, self.folder)
+        except keeping.Cant as e:
+            self.report({"ERROR"}, say(e.args[0]).format(*e.args[1:]))
+            return {"CANCELLED"}
+        finally:
+            context.window_manager.progress_end()
+        self.report({"INFO"}, say("Kept {} in the Asset Browser, in the library called Hoard.").format(name))
+        return {"FINISHED"}
+
+
+class HOARD_OT_toggle(bpy.types.Operator):
+    """Turn one of an avatar's toggles on or off."""
+    bl_idname = "hoard.toggle"
+    bl_label = "Toggle"
+    bl_description = "Show or hide what this toggle does in VRChat, with the shape keys it sets"
+    bl_options = {"UNDO", "INTERNAL"}
+    prefab: IntProperty(options={"HIDDEN", "SKIP_SAVE"})
+    toggle: IntProperty(options={"HIDDEN", "SKIP_SAVE"})
+    on: BoolProperty(options={"HIDDEN", "SKIP_SAVE"})
+
+    def execute(self, context):
+        """On the avatar you've selected."""
+        holder = switching.holder_of(context.active_object)
+        if holder is None or not any((n, i) == (self.prefab, self.toggle) for n, i, _, _ in switching.listed(str(holder.get(switching.HELD)))):
+            return {"CANCELLED"}
+        importing._object_mode(context)
+        switching.switch(holder, self.prefab, self.toggle, self.on)
+        return {"FINISHED"}
+
+
+class HOARD_OT_send(bpy.types.Operator):
+    """Send the selected objects to a Unity project."""
+    bl_idname = "hoard.send"
+    bl_label = "Send to Unity"
+    bl_description = "Write the selected objects in the project, as an .fbx. Unity takes it in when you go back to it"
+    bl_options = {"INTERNAL"}
+    replace: BoolProperty(options={"HIDDEN", "SKIP_SAVE"}, default=False)
+
+    def _file(self, context):
+        """The project chosen, and where in it this goes."""
+        ask = context.window_manager.hoard
+        project = next((p for p in sending.projects() if p.key == ask.send_to), None)
+        if project is None:
+            raise sending.Cant("The project isn't there any more. Choose Reload.")
+        if not sending.chosen(context):
+            raise sending.Cant("Select what to send first.")
+        return project, sending.place(project, ask.send_in, ask.send_as or sending.name_for(context))
+
+    def invoke(self, context, event):
+        """Ask first, when there's one of that name."""
+        try:
+            _project, file = self._file(context)
+        except sending.Cant as e:
+            self.report({"ERROR"}, say(e.args[0]).format(*e.args[1:]))
+            return {"CANCELLED"}
+        if not file.exists():
+            return self.execute(context)
+        self.replace = True
+        return context.window_manager.invoke_props_dialog(self, width=380)
+
+    def draw(self, context):
+        """What's asked."""
+        project, file = self._file(context)
+        _wrapped(self.layout, context, say("{} has {} already. Replace it?").format(project.name, file.name), "QUESTION", width=60)
+        _wrapped(self.layout, context, say("Whatever uses it there gets this one. The old one can't be brought back."), width=60)
+
+    def execute(self, context):
+        """Write it."""
+        ask = context.window_manager.hoard
+        try:
+            project, _place = self._file(context)
+            file = sending.send(context, project, ask.send_in, ask.send_as or sending.name_for(context), ask.send_textures, self.replace)
+        except sending.Cant as e:
+            self.report({"ERROR"}, say(e.args[0]).format(*e.args[1:]))
+            return {"CANCELLED"}
+        inside = os.path.relpath(file.parent, project.location).replace(os.sep, "/")
+        self.report({"INFO"}, say("Sent {} to {}, in {}. Unity takes it in when you go back to it.").format(file.name, project.name, inside))
+        return {"FINISHED"}
+
+
 class HOARD_OT_copy_credits(bpy.types.Operator):
     """Copy the credits list."""
     bl_idname = "hoard.copy_credits"
@@ -978,5 +1141,5 @@ class HOARD_OT_copy_credits(bpy.types.Operator):
 
 classes = (HoardRow, HoardAsk, HoardPreferences, HOARD_UL_products, HOARD_UL_files, HOARD_OT_reload,
            HOARD_OT_choose_product, HOARD_OT_choose_file, HOARD_OT_resize, HOARD_OT_tick, HOARD_OT_whats_in_it, HOARD_OT_make_picture, HOARD_OT_turn_to, HOARD_OT_choose_folder,
-           HOARD_OT_open_page, HOARD_OT_open_in_hoard, HOARD_OT_open_folder, HOARD_OT_select_product, HOARD_OT_copy_credits,
-           HOARD_PT_library, HOARD_PT_product, HOARD_PT_used)
+           HOARD_OT_open_page, HOARD_OT_open_in_hoard, HOARD_OT_open_folder, HOARD_OT_select_product, HOARD_OT_keep_asset, HOARD_OT_send, HOARD_OT_toggle, HOARD_OT_copy_credits,
+           HOARD_PT_library, HOARD_PT_product, HOARD_PT_toggles, HOARD_PT_send, HOARD_PT_used)

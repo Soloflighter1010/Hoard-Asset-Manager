@@ -21,6 +21,7 @@ sys.path.insert(0, str(REPO / "scripts"))
 
 import build_blender  # noqa: E402
 from hoard import safety  # noqa: E402
+from hoard.unitymaterials import as_light  # noqa: E402
 from tests.blender import sample_library as sample  # noqa: E402
 from tests.blender import sample_pictures as pics  # noqa: E402
 
@@ -159,7 +160,7 @@ class YourUnityProjects(Built):
         before = everything(self.mine)
         held = self.contents.look_in_project(self.lib, p, self.home / "kept")
         names = {k: sorted(i.name for i in held.of(k)) for k in self.contents.ORDER}
-        self.assertEqual(names["MODEL"], ["Jacket.fbx", "Kitsu.fbx", "Old jacket.fbx", "Single.fbx", "not seen yet.fbx"], "not what Unity passes by, nor its own Library")
+        self.assertEqual(names["MODEL"], ["Cape.fbx", "Jacket.fbx", "Kitsu.fbx", "Old jacket.fbx", "Single.fbx", "not seen yet.fbx"], "not what Unity passes by, nor its own Library")
         self.assertEqual(names["MATERIAL"], ["Base.mat", "Cloth.mat", "Red.mat", "Skin.mat"], "with those of packages kept in it")
         self.assertIn("Kitsu.prefab", names["PREFAB"])
         self.assertEqual((names["BLEND"], names["IMAGE"]), ([], ["cloth.png", "skin.png"]))
@@ -554,7 +555,7 @@ class UnitysMaterials(Built):
     def test_windows_line_endings(self):
         data = sample.material("Skin", {"_BaseMap": "a" * 32}, "{r: 0.5, g: 2, b: -1, a: 1}", {"_Surface": 1}).replace(b"\n", b"\r\n")
         m = self.unity.material(data)
-        self.assertEqual((m["name"], m["main"]["guid"], m["colour"], m["see_through"]), ("Skin", "a" * 32, [0.5, 1.0, 0.0, 1.0], True))
+        self.assertEqual((m["name"], m["main"]["guid"], m["colour"], m["see_through"]), ("Skin", "a" * 32, [*as_light([0.5]), 1.0, 0.0, 1.0], True), "its colour as light")
 
 
 class CreditsList(Built):
@@ -652,7 +653,7 @@ class TheAddOn(Built):
     def words() -> set:
         """Everything the add-on says: say()'s, what's drawn, and why something couldn't be done."""
         out, drawn = set(), {"text", "name", "description"}
-        for f in ("library", "contents", "importing", "panel", "credits", "unpacking", "seeing", "picturing", "prefabs"):   # (prefabs: Hoard's own, whose words it says)
+        for f in ("library", "contents", "importing", "panel", "credits", "unpacking", "seeing", "picturing", "sending", "keeping", "prefabs"):   # (prefabs: Hoard's own, whose words it says)
             tree = ast.parse(((REPO / "hoard" if f == "prefabs" else SOURCE) / f"{f}.py").read_text("utf-8"))
             for n in ast.walk(tree):
                 if isinstance(n, ast.Call):

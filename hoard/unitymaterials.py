@@ -109,18 +109,23 @@ def shader_of(m: Material) -> str:
     return "urp" if "_Surface" in m.floats or "_BaseMap" in m.pictures or "_WorkflowMode" in m.floats else "standard"
 
 
+def as_light(colour) -> list[float]:
+    """A colour as a screen shows it (sRGB), as Unity keeps one that isn't a glow's, as the light it is (linear), as Blender takes it."""
+    return [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in colour]
+
+
 def look(m: Material) -> dict:
     """What it comes to: {"name", "main", "normal", "emission", "metal" (pictures: {"guid", "scale", "offset"} or None), "colour"
-    ([r, g, b, a]), "hsv" ([hue moved by, saturation, brightness] or None), "alpha" ("SOLID", "CUT" or "BLEND"), "cutoff", "bump" (the
+    ([r, g, b, a], as light: Unity keeps it as a screen shows it), "hsv" ([hue moved by, saturation, brightness] or None), "alpha" ("SOLID", "CUT" or "BLEND"), "cutoff", "bump" (the
     normal map's strength), "metallic", "smooth" (0 to 1, times what's in the metal picture), "metal_in" and "smooth_in" (which of the
     metal picture's channels, "R", "G", "B" or "A", each is; "-G" for one that says how rough instead), "glow" ([r, g, b]), "strength"
-    (of the glow), "glow_mask" (a picture of where it glows), "two_sided", "toon"}."""
+    (of the glow), "glow_mask" (a picture of where it glows), "glow_over" (whether it glows where it's see-through too), "two_sided", "toon"}."""
     f, kind = m.floats, shader_of(m)
     first = lambda names, held, otherwise=None: next((held[n] for n in names if n in held), otherwise)   # noqa: E731
     on = lambda name, otherwise=1.0: f.get(name, otherwise) > 0.5   # noqa: E731
     out = {"name": m.name, "main": first(MAIN, m.pictures), "colour": list(first(("_Color", "_BaseColor", "_MainColor"), m.colours, [1.0, 1.0, 1.0, 1.0])),
            "normal": first(NORMAL, m.pictures), "bump": f.get("_BumpScale", 1.0), "emission": None, "glow": [0.0, 0.0, 0.0], "strength": 0.0,
-           "glow_mask": None, "metal": None, "metallic": 0.0, "smooth": 0.0, "metal_in": "R", "smooth_in": None, "hsv": None, "alpha": "SOLID", "cutoff": f.get("_Cutoff", 0.5),
+           "glow_mask": None, "glow_over": False, "metal": None, "metallic": 0.0, "smooth": 0.0, "metal_in": "R", "smooth_in": None, "hsv": None, "alpha": "SOLID", "cutoff": f.get("_Cutoff", 0.5),
            "two_sided": f.get("_Cull", 2.0) < 0.5 or f.get("_CullMode", 2.0) < 0.5, "toon": kind in ("liltoon", "poiyomi")}
     if kind == "liltoon":
         mode = whole(f.get("_TransparentMode"), 0)
@@ -130,7 +135,7 @@ def look(m: Material) -> dict:
         if not on("_UseBumpMap", 0.0):
             out["normal"] = None
         if on("_UseEmission", 0.0):
-            out["emission"], out["glow"] = m.pictures.get("_EmissionMap"), m.colours.get("_EmissionColor", [1.0, 1.0, 1.0, 1.0])[:3]
+            out["emission"], out["glow"] = m.pictures.get("_EmissionMap"), as_light(m.colours.get("_EmissionColor", [1.0, 1.0, 1.0, 1.0])[:3])
             out["strength"] = f.get("_EmissionBlend", 1.0) * m.colours.get("_EmissionColor", [1, 1, 1, 1.0])[3]
         if on("_UseReflection", 0.0):
             out.update(metallic=f.get("_Metallic", 0.0), smooth=f.get("_Smoothness", 1.0), metal=m.pictures.get("_MetallicGlossMap"))
@@ -139,10 +144,13 @@ def look(m: Material) -> dict:
     elif kind == "poiyomi":
         mode = whole(f.get("_Mode"), 0)
         out["alpha"] = {0: "SOLID", 1: "CUT", 9: "CUT"}.get(mode, "BLEND")
-        if on("_EnableEmission", 0.0) or "_EMISSION" in m.words:
-            out["emission"], out["glow"] = m.pictures.get("_EmissionMap"), m.colours.get("_EmissionColor", [1.0, 1.0, 1.0, 1.0])[:3]
-            out["strength"], out["glow_mask"] = f.get("_EmissionStrength", 0.0), m.pictures.get("_EmissionMask")
-            if on("_EmissionBaseColorAsMap", 0.0) and not out["emission"]:
+        # (it has four glows, the first with no number: the first that's on and lit)
+        n = next((n for n in ("", "1", "2", "3") if (on("_EnableEmission" + n, 0.0) or not n and "_EMISSION" in m.words) and f.get("_EmissionStrength" + n, 0.0) > 0), None)
+        if n is not None:
+            out["emission"], out["glow"] = m.pictures.get("_EmissionMap" + n), m.colours.get("_EmissionColor" + n, [1.0, 1.0, 1.0, 1.0])[:3]
+            out["strength"], out["glow_mask"] = f.get("_EmissionStrength" + n, 0.0), m.pictures.get("_EmissionMask" + n)
+            out["glow_over"] = out["alpha"] == "BLEND" and on("_AlphaPremultiply", 0.0) and whole(f.get("_SrcBlend"), 0) == 1
+            if on("_EmissionBaseColorAsMap" + n, 0.0) and not out["emission"]:
                 out["emission"] = out["main"]
         if on("_MochieBRDF", 0.0):
             maps, which = m.pictures.get("_MochieMetallicMaps"), lambda name, o: "RGBA"[min(max(whole(f.get(name), o), 0), 3)]   # noqa: E731
@@ -179,7 +187,7 @@ def look(m: Material) -> dict:
     most = max(out["glow"], default=0.0)
     if most > 1:
         out["glow"], out["strength"] = [c / most for c in out["glow"]], out["strength"] * most
-    out["colour"] = [min(max(c, 0.0), 1.0) for c in out["colour"]]
+    out["colour"] = [*as_light(min(max(c, 0.0), 1.0) for c in out["colour"][:3]), min(max(out["colour"][3], 0.0), 1.0)]
     for k in ("metallic", "smooth", "cutoff"):
         out[k] = min(max(out[k], 0.0), 1.0)
     return out

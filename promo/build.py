@@ -74,10 +74,21 @@ def grain() -> None:
     Image.fromarray(rng.normal(128, 40, (256, 256)).clip(0, 255).astype("uint8")).save(path)   # (grey: "L")
 
 
+def blenders_picture(shots: Path, box: Path) -> None:
+    """Hoard for Blender's picture, as one of the screenshots: the website's (scripts/blender_screenshot.py takes it, in
+    Blender itself, which the computer that makes the videos hasn't got), and what's where in it."""
+    from PIL import Image
+    shots.mkdir(parents=True, exist_ok=True)
+    Image.open(REPO / "site" / "img" / "blender-dark.webp").convert("RGB").save(box.with_suffix(".png"))
+    box.write_text((PROMO / "blender" / "regions.json").read_text("utf-8"), "utf-8")
+
+
 def setup_for(film: dict, lang: str, shape: str, shots: Path) -> dict:
     regions = {}
     for s in film["scenes"]:
         if s.get("image"):
+            if s["image"] == "blender":
+                blenders_picture(shots, shots / f"blender-dark{'' if lang == 'en' else '-' + lang}.json")
             box = shots / f"{s['image']}-{film.get('theme', 'dark')}{'' if lang == 'en' else '-' + lang}.json"
             if not box.is_file():
                 sys.exit(f"{box} isn't there: make the screenshots with --regions=promo/regions.json first")

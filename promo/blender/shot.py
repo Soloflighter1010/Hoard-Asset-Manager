@@ -46,12 +46,13 @@ def start():
 
 
 def choose():
-    """Once it's read: the Hoard tab, with the product chosen, as a click on it does."""
+    """Once it's read: the Hoard tab, with the product chosen, as a click on it does, on the page it's on."""
     if session.state.lib is None:
         return False
     area, _, _ = view()
     next(r for r in area.regions if r.type == "UI").active_panel_category = "Hoard"
     bpy.context.window_manager.hoard.row = [p.name for p in session.state.shown].index(PRODUCT)
+    session.state.first = bpy.context.window_manager.hoard.row
 
 
 def bring_in():

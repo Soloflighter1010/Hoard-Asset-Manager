@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.6.0
+
+- **Send a model to your Unity project.** Select it, open **Send to Unity**, and choose one of the projects Hoard has. It goes in the
+  project's **Assets** as an `.fbx` with the settings Unity takes best, its bones, weights and shape keys with it, in the shape
+  it was made rather than the pose it's in. Send it again under the same name and Unity uses the new one everywhere.
+  Hoard asks before it replaces one, and touches nothing else in the project.
+- **Keep what you've imported in the Asset Browser.** The new button beside each product in **In This File** keeps a copy in an
+  asset library called Hoard, with its picture and creator, to drag into any file. Your credits list still knows where it's from.
+- **Your avatar's toggles.** Import its prefab, select it and open **Toggles**: each of its VRCFury toggles shows or hides what
+  it does in VRChat, and sets the same shape keys. They're kept in your file.
+- **Clothes imported by themselves are shown,** even when their toggle begins off.
+- **Fixed: avatars that came in wrong.** One whose models were unpacked in Unity could have clothes many times too big, glasses
+  facing backwards and materials on the wrong parts. Colours were paler than in Unity, and a glow on something see-through,
+  such as whiskers, didn't show.
+
 ## 0.5.0
 
 - **A picture of every file.** Prefabs, models, materials and images show the picture Unity keeps of them in a package,

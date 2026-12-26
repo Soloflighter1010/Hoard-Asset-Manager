@@ -9,6 +9,7 @@ strings, hair) are added to it.
 """
 from __future__ import annotations
 
+import math
 import re
 
 import bmesh
@@ -112,12 +113,14 @@ class Assembler:
     def __init__(self, context, prefab: prefabs.Prefab, dressed: dressing.Dressed, kits: dict[str, Kit], collection, material):
         self.context, self.prefab, self.dressed, self.kits, self.collection, self.material = context, prefab, dressed, kits, collection, material
         self.stood: dict = {}
+        self.plain: dict = {}
         self.rests: dict = {}
         self.made: dict = {}                 # {a node: its object}
         self.rigs: list[Rig] = []
         self.left_out: list[str] = []
         self.inside: dict = {}               # {a model's own top node: {a name: the node}}
         self.hidden = set()
+        self.rested: dict = {}               # {(an object, a shape key): 0 to 100, with every toggle off}
 
     # ------------------------------------------------------------------ where things are, in Unity's space
 
@@ -131,36 +134,59 @@ class Assembler:
         for n in reversed(chain):
             bone = self.dressed.onto.get(n) if n in self.dressed.snapped else None
             if bone is not None and bone is not n:
-                there = self.stands(bone)
-                own, theirs = self.rest_of(n), self.rest_of(bone)
-                size = (own or placed((n.at, n.turn, n.size))).to_scale()
-                by = (there.to_scale().length / max(theirs.to_scale().length, 1e-9)) if theirs else 1.0
-                at, turn, _ = there.decompose()
-                world = Matrix.LocRotScale(at, turn, size * by)
+                at, turn, size = self.stands(bone).decompose()
+                world = Matrix.LocRotScale(at, turn, self.size_of(n, size))
             else:
                 world = world @ placed((n.at, n.turn, n.size))
             self.stood[n] = world
         return self.stood[n] if chain else world
 
-    def rest(self, guid: str, name: str, mesh: bool = False) -> Matrix:
-        """Where a model has one of its nodes, in the model: a bone, or one with a mesh (they can have one name). "" for its only top
-        node, when that's what Unity takes the model for."""
-        key = (guid, name, mesh)
+    def unjoined(self, node) -> Matrix:
+        """Where a node is in the prefab itself, before anything's joined."""
+        if node not in self.plain:
+            chain = []
+            while node is not None and node not in self.plain:
+                chain.append(node)
+                node = node.parent
+            world = self.plain[node] if node is not None else Matrix()
+            for n in reversed(chain):
+                world = self.plain[n] = world @ placed((n.at, n.turn, n.size))
+            return world
+        return self.plain[node]
+
+    def size_of(self, node, theirs: Vector) -> Vector:
+        """How big a node is once it's snapped to a bone this big, as VRCFury has it (dressing.sized)."""
+        first, bone, how = self.dressed.snapped[node]
+        if how == "own":
+            return self.unjoined(node).to_scale()
+        if not isinstance(how, str):
+            return theirs * how
+        by = abs(self.unjoined(first).to_scale().x) / max(abs(self.unjoined(bone).to_scale().x), 1e-9)
+        if how == "tens" and by > 0:   # (up from three quarters of the way, as it does)
+            tens = math.log10(by)
+            by = 10.0 ** (math.ceil(tens) if tens % 1 > 0.75 else math.floor(tens))
+        return theirs * by
+
+    def rest(self, guid: str, name: str, mesh: bool = False, of: str = "") -> Matrix:
+        """Where a model has one of its nodes, in the model: one with a mesh, or a bone, where it was as the model's meshes were put on it (of: a
+        mesh's node, as that one was), since that's where Unity and Blender both measure a mesh from. (A bone and a mesh can have one name.) ""
+        for its only top node, when that's what Unity takes the model for."""
+        key = (guid, name, mesh, of)
         if key not in self.rests:
-            out, held = Matrix(), self.prefab.rest.get(guid, {})
-            for place in held.get((name, mesh)) or held.get((name, not mesh)) or ():
+            out, held, binds = Matrix(), self.prefab.rest.get(guid, {}), self.prefab.binds.get(guid, {})
+            places = held.get((name, mesh)) or held.get((name, not mesh)) or []
+            bind = (binds.get((of, name)) or binds.get(("", name))) if not mesh else None
+            if bind is not None:
+                out, places = Matrix(bind[0]), places[len(places) - bind[1]:]
+            for place in places:
                 out = out @ placed(place)
             self.rests[key] = out
         return self.rests[key]
 
-    def rest_of(self, node) -> Matrix | None:
-        """The same, for a node that's a model's."""
-        return self.rest(node.model, node.part.rsplit("/", 1)[-1], bool(node.mesh)) if node.model and node.part else None
-
-    def moved(self, node, guid: str, name: str, mesh: bool = False) -> Matrix:
+    def moved(self, node, guid: str, name: str, mesh: bool = False, of: str = "") -> Matrix:
         """How far the node is from where the model has the one of this name, in Blender's space."""
         by = self.prefab.sizes.get(guid, 1.0)
-        return turned(self.stands(node) @ Matrix.Scale(by, 4) @ undone(self.rest(guid, name, mesh)))
+        return turned(self.stands(node) @ Matrix.Scale(by, 4) @ undone(self.rest(guid, name, mesh, of)))
 
     # ------------------------------------------------------------------ skeletons
 
@@ -324,7 +350,7 @@ class Assembler:
         moves, names = {}, {}
         for g in groups:
             bone = bones.get(g)
-            moves[g] = self.moved(bone, guid, g) if bone is not None else self.moved(node, guid, name, True)
+            moves[g] = self.moved(bone, guid, g, of=name) if bone is not None else self.moved(node, guid, name, True)
             names[g] = g if not joined else self.bone_for(rig, kit, guid, bone, g) if bone is not None else next(iter(rig.ob.data.bones)).name
         return on, moves, names
 
@@ -399,7 +425,9 @@ class Assembler:
     # ------------------------------------------------------------------ how they look
 
     def dress(self, node, ob) -> None:
-        """Its materials, in Unity's order, and its shape keys as they're set: the others off."""
+        """Its materials, by Unity's numbers for them, and its shape keys as they're set: the others off."""
+        if node.mesh[0] != prefabs.BUILT_IN:
+            only_used(ob)
         for n, ref in enumerate(node.materials or []):
             made = self.material(ref)
             if made is None:
@@ -423,10 +451,21 @@ class Assembler:
                 key.slider_min, key.slider_max = min(key.slider_min, value, 0.0), max(key.slider_max, value, 1.0)
                 key.value = value
 
-    def begin(self) -> None:
-        """The shape keys that toggles set as the avatar begins (hiding what's under a jacket, say)."""
-        for node, name, value in self.dressed.keys:
-            press(self.made.values() if node is None else filter(None, [self.made.get(node)]), name, value)
+    def begin(self, others=()) -> None:
+        """The shape keys that toggles set as the avatar begins (hiding what's under a jacket, say). others: the meshes of the avatar this has
+        been put on, that those for all of them set too."""
+        whose = lambda node: list(others or self.made.values()) if node is None else [] if others else [ob for ob in [self.made.get(node)] if ob is not None]   # noqa: E731
+        first = self.dressed.from_switches
+        for node, name, value in self.dressed.keys[:first]:
+            press(whose(node), name, value)
+        for switch in self.dressed.switches:   # (as they are with all its toggles off, to go back to)
+            for node, name, _ in switch.keys:
+                for ob in whose(node):
+                    key = ob.data.shape_keys.key_blocks.get(name) if ob.data.shape_keys else None
+                    if key is not None:
+                        self.rested.setdefault((ob, name), key.value * 100)
+        for node, name, value in self.dressed.keys[first:]:
+            press(whose(node), name, value)
 
     def trim(self, ob, cut: list) -> None:
         """Leave out the parts of a mesh its shader doesn't draw: a Mask, so they're there when you want them."""
@@ -557,6 +596,28 @@ def weighted(ob) -> dict:
                 points.append(v.index)
                 weights.append(g.weight)
     return {g.name: (np.array(out[g.index][0]), np.array(out[g.index][1])) for g in ob.vertex_groups if g.index in out}
+
+
+def only_used(ob) -> None:
+    """The materials a mesh's faces use, and no others, in the order its faces first use them: as Unity numbers them."""
+    mesh = ob.data
+    if len(mesh.materials) < 2 or not len(mesh.polygons):
+        return
+    faces = np.empty(len(mesh.polygons), dtype=np.int32)
+    mesh.polygons.foreach_get("material_index", faces)
+    faces = np.clip(faces, 0, len(mesh.materials) - 1)
+    used, first = np.unique(faces, return_index=True)
+    used = used[np.argsort(first)]
+    if list(used) == list(range(len(mesh.materials))):
+        return
+    kept = [mesh.materials[int(n)] for n in used]
+    now = np.zeros(len(mesh.materials), dtype=np.int32)
+    now[used] = np.arange(len(used))
+    mesh.materials.clear()
+    for m in kept:
+        mesh.materials.append(m)
+    mesh.polygons.foreach_set("material_index", now[faces])
+    mesh.update()
 
 
 def reshape(ob, ways) -> None:

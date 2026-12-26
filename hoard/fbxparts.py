@@ -3,19 +3,21 @@
 A prefab names a part of a model (a bone, a mesh, a mesh's renderer) by a number Unity made from the part's place in
 the model. So the model's tree is read (each node's name, what it's in, where it is) and the numbers made the same way:
 the xxHash64 of a line such as "Type:Transform->//RootNode/root/Armature/Hips/Transform0". Models set up in an older
-Unity have their numbers listed in their .meta instead. Only a binary .fbx's node records are read; its big arrays
-(points, weights) are passed by. A model is a file anyone could have made, so every size it claims is checked. Plain
-Python, shared with Hoard for Blender.
+Unity have their numbers listed in their .meta instead. Only a binary .fbx's node records are read, with where each bone
+was as its meshes were put on it and which material each face has; its other big arrays (points, weights) are passed by.
+A model is a file anyone could have made, so every size it claims is checked. Plain Python, shared with Hoard for Blender.
 """
 from __future__ import annotations
 
 import math
 import re
 import struct
+import zlib
 
 from .unityyaml import unquoted, whole
 
 MAX_NODES = 200_000
+MAX_FACES = 20_000_000   # whose materials are read, in one model
 _M = (1 << 64) - 1
 _P1, _P2, _P3, _P4, _P5 = 0x9E3779B185EBCA87, 0xC2B2AE3D27D4EB4F, 0x165667B19E3779F9, 0x85EBCA77C2B2AE63, 0x27D4EB2F165667C5
 _SIZES = {b"Y": ("<h", 2), b"C": ("<?", 1), b"I": ("<i", 4), b"F": ("<f", 4), b"D": ("<d", 8), b"L": ("<q", 8)}
@@ -65,12 +67,17 @@ def xxh64(data: bytes) -> int:
 class Node:
     """A node of a model: name, kind ("Mesh", "LimbNode", "Null"...), its place (path, its names from the root's children
     down), parent (or None), children, props (its settings, as numbers), and what it holds: mesh (its mesh's own name),
-    materials (names, in slot order) and shapes (its shape keys' names, in order)."""
-    __slots__ = ("name", "kind", "parent", "children", "props", "mesh", "materials", "shapes", "path", "skinned")
+    materials (names, in slot order), shapes (its shape keys' names, in order), drawn (the slots its faces use, in the order
+    they're first used, as Unity numbers them; empty when it isn't said) and binds ({a bone: where it was, in the model, as this
+    mesh was put on it}: the file's own 16 numbers). A bone has the last of those as its bind, or None."""
+    __slots__ = ("name", "kind", "parent", "children", "props", "mesh", "materials", "shapes", "path", "skinned", "drawn", "binds", "bind")
 
     def __init__(self, name: str, kind: str, props: dict):
         self.name, self.kind, self.props = name, kind, props
         self.parent, self.children, self.mesh, self.materials, self.shapes, self.path, self.skinned = None, [], None, [], [], (), False
+        self.drawn: list[int] = []
+        self.binds: dict[Node, tuple] = {}
+        self.bind: tuple | None = None
 
 
 class Model:
@@ -121,6 +128,34 @@ def _values(data: bytes, at: int, count: int, end: int) -> list:
     return out
 
 
+def _array(data: bytes, at: int, end: int, kind: bytes, most: int):
+    """An array's numbers, of this kind (b"d" or b"i"), or none when it isn't one, or claims more than most."""
+    if at + 13 > end or data[at:at + 1] != kind:
+        return ()
+    count, packed, size = struct.unpack_from("<III", data, at + 1)
+    wide = 8 if kind == b"d" else 4
+    if count > most or at + 13 + size > end:
+        return ()
+    held = data[at + 13:at + 13 + size]
+    try:
+        held = zlib.decompressobj().decompress(held, count * wide + 1) if packed else held
+    except zlib.error:
+        return ()
+    return memoryview(held).cast(kind.decode()) if len(held) == count * wide else ()   # (every system Hoard is for keeps numbers as an .fbx does)
+
+
+def _first_used(data: bytes, start: int, end: int, head: struct.Struct, room: list[int]) -> list[int]:
+    """The slots a mesh's faces use, in the order they're first used. room: how many more faces are to be read."""
+    for name, _, _, inner, stop in _records(data, start, end, head):
+        if name == b"LayerElementMaterial":
+            for held, at, _, inside, _ in _records(data, inner, stop, head):
+                if held == b"Materials":
+                    slots = _array(data, at, inside, b"i", room[0])
+                    room[0] -= len(slots)
+                    return [n for n in dict.fromkeys(slots) if n >= 0]
+    return []
+
+
 def _text(value) -> str:
     """A name in the file: up to where its class is written after it."""
     return value.split(b"\0\1")[0].decode("utf-8", "replace") if isinstance(value, bytes) else ""
@@ -153,6 +188,8 @@ def _read(data: bytes) -> Model:
     version = struct.unpack_from("<I", data, 23)[0]
     head = struct.Struct("<QQQB" if version >= 7500 else "<IIIB")
     model, nodes, others, links = Model(), {}, {}, []
+    faces, room = {}, [MAX_FACES]   # {a mesh: the slots its faces use}
+    stood: dict = {}   # {a bone's part in a mesh: where the bone was}
     for name, _, _, inner, stop in _records(data, 27, len(data), head):
         if name == b"GlobalSettings":
             model.settings = _settings(data, inner, stop, head)
@@ -166,6 +203,12 @@ def _read(data: bytes) -> Model:
                     nodes[values[0]] = Node(_text(values[1]), sort, _settings(data, inside, over, head))
                 elif kind in (b"Geometry", b"Material", b"Deformer", b"AnimationStack"):
                     others[values[0]] = (kind, _text(values[1]), sort)
+                    if kind == b"Geometry":
+                        faces[values[0]] = _first_used(data, inside, over, head, room)
+                    elif sort == "Cluster":
+                        there = next((_array(data, a, i, b"d", 16) for n, a, _, i, _ in _records(data, inside, over, head) if n == b"TransformLink"), ())
+                        if len(there) == 16 and all(math.isfinite(v) for v in there):
+                            stood[values[0]] = tuple(there)
         elif name == b"Connections":
             for _, at, count, inside, _ in _records(data, inner, stop, head):
                 values = _values(data, at, count, inside)
@@ -184,14 +227,20 @@ def _read(data: bytes) -> Model:
         for child in held.get(key, ()):
             kind, called, _ = others.get(child, (b"", "", ""))
             if kind == b"Geometry":
-                node.mesh = called or node.name
+                node.mesh, node.drawn = called or node.name, faces.get(child, [])
                 for deformer in held.get(child, ()):
                     what = others.get(deformer, (b"", "", ""))
                     node.skinned |= what[2] == "Skin"
+                    if what[2] == "Skin":
+                        node.binds = {nodes[b]: stood[c] for c in held.get(deformer, ()) if c in stood for b in held.get(c, ()) if b in nodes}
                     if what[2] == "BlendShape":
                         node.shapes += [others[c][1] for c in held.get(deformer, ()) if others.get(c, (b"", "", ""))[2] == "BlendShapeChannel"]
             elif kind == b"Material":
                 node.materials.append(called)
+    for part, there in stood.items():   # (the last, when they differ: as Blender's own importer has it)
+        for bone in held.get(part, ()):
+            if bone in nodes:
+                nodes[bone].bind = there
     model.clips = [called for kind, called, _ in others.values() if kind == b"AnimationStack"]
     waiting, seen = [(n, ()) for n in model.roots[::-1]], set()
     while waiting and len(model.nodes) < MAX_NODES:
@@ -310,6 +359,56 @@ def place(node: Node, scale: float = 1.0) -> tuple[list[float], list[float], lis
         m = _times(m, [[t[j][i] for j in range(3)] for i in range(3)])
     m = [[v * (-1 if (i == 0) != (j == 0) else 1) for j, v in enumerate(row)] for i, row in enumerate(m)]
     return [-x * scale, y * scale, z * scale], quaternion(m), _numbers(node, "Lcl Scaling", (1, 1, 1))
+
+
+def axes(model: Model) -> list[list[float]] | None:
+    """How Unity turns a model that was saved with its axes another way (Z up, or facing backwards): a 3 by 3 matrix, in Unity's space.
+    None for one that needs no turning, as most don't."""
+    rows = []
+    for name, usual in (("Coord", 0), ("Up", 1), ("Front", 2)):
+        axis, sign = ((model.settings.get(name + what) or [otherwise])[0] for what, otherwise in (("Axis", usual), ("AxisSign", 1)))
+        if axis not in (0, 1, 2) or sign not in (1, -1):
+            return None
+        rows.append([float(sign) if n == axis else 0.0 for n in range(3)])
+    (a, b, c), (d, e, f), (g, h, i) = rows
+    if rows == [[1, 0, 0], [0, 1, 0], [0, 0, 1]] or a * (e * i - f * h) - b * (d * i - f * g) + c * (d * h - e * g) != 1:   # (or it isn't a turn)
+        return None
+    return [[v * (-1 if (r == 0) != (n == 0) else 1) + 0.0 for n, v in enumerate(row)] for r, row in enumerate(rows)]
+
+
+def turned(place, by, baked: bool = False):
+    """A place (as place() has it) once its model is turned by axes(): as Unity has a top node, or, when a model's settings have that
+    baked in, any."""
+    at, (x, y, z, w), size = place
+    (p, q, r, s), c = quaternion(by), _times(by, [[v] for v in at])
+    after = lambda a, b: (a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1], a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0],   # noqa: E731
+                          a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3], a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2])
+    now, at = after((p, q, r, s), (x, y, z, w)), [row[0] for row in c]
+    if not baked:
+        return at, list(now), list(size)
+    return at, list(after(now, (-p, -q, -r, s))), [row[0] for row in _times([[abs(v) for v in row] for row in by], [[v] for v in size])]
+
+
+def stood(there, scale: float = 1.0, by=None, baked: bool = False) -> list[list[float]]:
+    """A bone's bind (16 numbers) as a 4 by 4 matrix in the model, as Unity has it: its lengths in metres, by scale, turned as
+    turned() has it."""
+    out = _stood(there, scale)
+    if by is None:
+        return out
+    whole_ = [[*row, 0.0] for row in by] + [[0.0, 0.0, 0.0, 1.0]]
+    out = _times(whole_, out)
+    return _times(out, [list(r) for r in zip(*whole_)]) if baked else out
+
+
+def _times(a, b) -> list[list[float]]:
+    """One matrix times another."""
+    across = list(zip(*b))
+    return [[sum(v * w for v, w in zip(row, column)) for column in across] for row in a]
+
+
+def _stood(there, scale: float) -> list[list[float]]:
+    """stood()'s, before any turning."""
+    return [[there[j * 4 + i] * (-1 if (i == 0) != (j == 0) else 1) * (scale if j == 3 and i < 3 else 1) for j in range(4)] for i in range(4)]
 
 
 def quaternion(m) -> list[float]:
