@@ -1,0 +1,175 @@
+"""What a Unity prefab, or a material, needs from the downloads it's in: everything it names by its GUID, however many
+prefabs deep, and nothing else. What it comes to is worked out here too, beside Blender. No Blender in this file."""
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+from . import contents
+from .shared import animators, dressing, packagereader, prefabs, toggles, unitymaterials
+
+MOST_TEXT = 512 << 20            # of prefabs and materials, kept in memory while one is worked out
+FEW = 80                         # pictures that come out with the models, rather than in a reading of their own
+_GUID = re.compile(rb"guid: ([0-9a-f]{32})")
+# What an avatar's switches are made of, by how it begins: an animator, an animation, a tree of them, or a script's settings
+_SWITCHES = re.compile(rb"%YAML[^\n]*\n(?:%TAG[^\n]*\n)?--- !u!(74|91|114|206|221|1101|1102|1107|1109) ")
+
+
+class Package(prefabs.Files):
+    """A product's Unity packages, as a prefab sees them: by GUID."""
+
+    def __init__(self, held: contents.Contents, first: tuple):
+        """held: what's in the product's downloads. first: the package the prefab is in, whose own files come first."""
+        self.items: dict[str, contents.Item] = {}
+        for item in sorted((i for i in held.items if i.guid), key=lambda i: i.archive != first):
+            self.items.setdefault(item.guid, item)
+        self.texts: dict[str, bytes] = {}
+        self.metas: dict[str, str] = {}
+        self.where: dict[contents.Item, Path] = {}
+        self.materials: dict[str, unitymaterials.Material | None] = {}
+
+    def path(self, guid: str) -> str:
+        """Its path in the project."""
+        return self.items[guid].path if guid in self.items else ""
+
+    def data(self, guid: str, limit: int) -> bytes | None:
+        """A prefab's or a material's text, or a model that's been taken out."""
+        if guid in self.texts:
+            return self.texts[guid]
+        path = self.where.get(self.items.get(guid))
+        return path.read_bytes() if path and path.stat().st_size <= limit else None
+
+    def meta(self, guid: str) -> str:
+        """A model's settings."""
+        return self.metas.get(guid, "")
+
+    def material(self, guid: str) -> unitymaterials.Material | None:
+        """A material, read once."""
+        if guid not in self.materials:
+            self.materials[guid] = unitymaterials.read(self.texts[guid]) if guid in self.texts else None
+        return self.materials[guid]
+
+    def look(self, guid: str) -> dict | None:
+        """What a material looks like, with what it takes from the one it's a variant of."""
+        m = self.material(guid)
+        return unitymaterials.look(unitymaterials.whole_of(m, self.material)) if m else None
+
+    def picture(self, guid: str) -> Path | None:
+        """Where a picture has been taken out to."""
+        return self.where.get(self.items.get(guid))
+
+    def pictures_of(self, guids) -> list[contents.Item]:
+        """The pictures these materials show."""
+        looks = [look for look in map(self.look, guids) if look]
+        wanted = [look[k]["guid"] for look in looks for k in ("main", "normal", "emission", "metal", "glow_mask") if look[k]]
+        return [self.items[g] for g in dict.fromkeys(wanted) if g in self.items and self.items[g].kind == contents.IMAGE]
+
+
+def _read_texts(lib, product, where: tuple, package: Package, tell, stop) -> None:
+    """Every prefab, material and animator in one package, and its models' settings."""
+    kinds = {g: i.kind for g, i in package.items.items() if i.archive == where}
+    total = 0
+
+    def read(guid, part, size, gz) -> bool:
+        """The ones that are read."""
+        nonlocal total
+        which = kinds.get(guid)
+        text, other = part == "asset" and which in (contents.PREFAB, contents.MATERIAL), part == "asset" and guid not in package.items
+        if not (text or part == "asset.meta" and which == contents.MODEL) and not (other and size <= animators.MAX_CONTROLLER) or \
+                size > prefabs.MAX_PREFAB or total + size > MOST_TEXT:
+            return False
+        data = gz.read(size)
+        if len(data) != size:
+            raise packagereader.NotAPackage("the package ends partway")
+        if other:
+            found = _SWITCHES.match(data)
+            if not found or found[1] == b"74" and size > animators.MAX_CLIP:
+                return True
+        total += size
+        if text or other:
+            package.texts[guid] = data
+        else:
+            package.metas[guid] = data.decode("utf-8", "replace")
+        return True
+    contents.through(lib, product, where, read, tell, stop)
+
+
+def _named(package: Package, first: str) -> tuple[set[str], set[tuple]]:
+    """(everything a prefab names, and what that does, by GUID; the packages of this product that hold some of it and haven't
+    been read)."""
+    seen, waiting, more = {first}, [first], set()
+    while waiting:
+        guid = waiting.pop()
+        item = package.items.get(guid)
+        if item is not None and item.kind in (contents.PREFAB, contents.MATERIAL) and guid not in package.texts:
+            more.add(item.archive)
+        text = package.texts.get(guid) or package.metas.get(guid, "").encode()
+        for found in map(bytes.decode, _GUID.findall(text)):
+            if found not in seen:
+                seen.add(found)
+                if found in package.items:
+                    waiting.append(found)
+    return seen, more
+
+
+class Unpacked:
+    """A prefab ready to be put together: prefab, dressed, package (where its files are), and missing (how many of what it uses
+    isn't in the product: {"a model": 2, "a material": 1})."""
+
+    def __init__(self, prefab, dressed, package, missing):
+        self.prefab, self.dressed, self.package, self.missing = prefab, dressed, package, missing
+
+
+def _all_texts(lib, product, item, package: Package, tell, stop) -> set[str]:
+    """The prefabs and materials it needs read, from each package they're in; everything it names."""
+    read, todo = set(), {item.archive}
+    while todo:
+        for where in todo:
+            _read_texts(lib, product, where, package, tell, stop)
+        read |= todo
+        named, more = _named(package, item.guid)
+        todo = more - read
+    return named
+
+
+def prefab(lib, product, item, held, folder: Path, tell, stop) -> Unpacked:
+    """Everything a prefab needs, taken out into folder, and what it comes to. Raises contents.CantOpen."""
+    package = Package(held, item.archive)
+    named = _all_texts(lib, product, item, package, lambda part: tell(part * 0.3), stop)
+    of = lambda which: [package.items[g] for g in named if g in package.items and package.items[g].kind == which]   # noqa: E731
+    models = [i for i in of(contents.MODEL) if i.name.lower().endswith(".fbx")]
+    materials = [i.guid for i in of(contents.MATERIAL)]
+    pictures = package.pictures_of(materials)
+    early = pictures if len(pictures) <= FEW else []
+    if models or early:
+        package.where.update(contents.take_out(lib, product, [*models, *early], folder / "a", lambda part: tell(0.3 + part * 0.5), stop))
+    try:
+        made = prefabs.open_prefab(package, item.guid, stop=stop)
+    except prefabs.CantOpen as e:
+        raise contents.CantOpen(str(e)) from e
+    dressed = dressing.dress(made, package)
+    toggles.begin(dressed, made, package, stop)
+    used = list(dict.fromkeys(ref[0] for n in made.nodes if n.mesh for ref in n.materials or [] if ref[0]))
+    late = [i for i in package.pictures_of(used) if i not in package.where]
+    if late:
+        package.where.update(contents.take_out(lib, product, late, folder / "b", lambda part: tell(0.8 + part * 0.2), stop))
+    missing: dict[str, int] = {}
+    for sort in [*made.missing.values(), *("a material" for g in used if g not in package.items and g not in made.parts and g != _DEFAULT)]:
+        missing[sort] = missing.get(sort, 0) + 1
+    return Unpacked(made, dressed, package, missing)
+
+
+_DEFAULT = "0000000000000000f000000000000000"   # Unity's own materials
+
+
+def material(lib, product, item, held, folder: Path, tell, stop) -> tuple[dict, Package]:
+    """(what a material looks like, its files), with its pictures taken out into folder. Raises contents.CantOpen."""
+    package = Package(held, item.archive)
+    _all_texts(lib, product, item, package, lambda part: tell(part * 0.5), stop)
+    look = package.look(item.guid)
+    if look is None:
+        raise contents.CantOpen("It isn't a material this can read.")
+    pictures = package.pictures_of([item.guid])
+    if pictures:
+        package.where.update(contents.take_out(lib, product, pictures, folder, lambda part: tell(0.5 + part * 0.5), stop))
+    return look, package

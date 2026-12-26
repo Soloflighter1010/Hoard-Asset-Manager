@@ -1,0 +1,337 @@
+"""An avatar set up in Unity, made here: prefabs in prefabs, an outfit VRCFury joins to the avatar, an animator that turns
+things off, and the models they're made of. What each has in it is said beside it. Used by the tests of Hoard's own
+readers (tests/test_prefabs.py, with tiny models this writes) and by those run in Blender (with models Blender wrote).
+"""
+from __future__ import annotations
+
+import struct
+
+from hoard import fbxparts
+
+GUID = {n: f"{k:032x}" for k, n in enumerate((
+    "Kitsu.fbx", "Jacket.fbx", "Kitsu.prefab", "Mine.prefab", "Mine again.prefab", "Jacket.prefab", "Hat.prefab", "Fish.prefab", "Skin.mat", "Cloth.mat",
+    "Red.mat", "FX.controller", "Values.asset", "Scarf on.anim", "Scarf off.anim", "Badge off.anim", "skin.png", "cloth.png", "Bare.prefab", "Broken.prefab", "Plain.prefab",
+    "Unpacked.prefab", "Twins.prefab", "Brooch.prefab", "Single.fbx", "Single.prefab", "Old jacket.fbx", "Old jacket.prefab"), 0xE00)}
+CUBE = "{fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}"
+NONE = "{fileID: 0}"
+DESCRIPTOR = "{fileID: 542108242, guid: 67cc4cb7839cd3741b63733d5adf0442, type: 3}"
+FURY = "{fileID: 11500000, guid: d9e94e501a2d4c95bff3d5601013d923, type: 3}"
+BIG = 0x7FFFFFFFFFFFFFFF
+KITSU, COAT, WORN_ONE, HAT, FISH, MINE, AGAIN = (1 << n for n in range(40, 47))   # one prefab's use of another: what's in it gets this in its number
+
+
+# ----------------------------------------------------------------------------- Unity's text
+
+def _said(value, pad: str) -> str:
+    """A field's value, as Unity writes it: a dict or a list on lines of its own."""
+    if isinstance(value, dict):
+        return "\n" + "".join(f"{pad}{k}:{_said(v, pad + '  ')}" for k, v in value.items())
+    if isinstance(value, list):
+        if not value:
+            return " []\n"
+        out = "\n"
+        for item in value:
+            if isinstance(item, dict):
+                inner = "".join(f"{pad}{k}:{_said(v, pad + '  ')}" for k, v in item.items())
+                out += pad[:-2] + "- " + inner[len(pad):]
+            else:
+                out += f"{pad[:-2]}- {item}\n"
+        return out
+    return f" {value}\n"
+
+
+def text(*things) -> bytes:
+    """A file of these: (Unity's number for what it is, its number, its kind's name, its fields)."""
+    out = "%YAML 1.1\n%TAG !u! tag:unity3d.com,2011:\n"
+    for kind, number, name, fields in things:
+        out += f"--- !u!{kind} &{number}{' stripped' if 'm_CorrespondingSourceObject' in fields and 'm_PrefabInstance' in fields else ''}\n{name}:" + _said(fields, "  ")
+    return out.encode()
+
+
+def ref(name: str, number: int = 0, kind: int = 3) -> str:
+    """How a field names a part of another file."""
+    return f"{{fileID: {number}, guid: {GUID[name]}, type: {kind}}}"
+
+
+def here(number: int) -> str:
+    """How a field names something in its own file."""
+    return f"{{fileID: {number}}}"
+
+
+def xyz(*v) -> str:
+    """A position, or with four a rotation."""
+    return "{" + ", ".join(f"{k}: {n}" for k, n in zip("xyzw", v)) + "}"
+
+
+def thing(number: int, name: str, parent: int = 0, at=(0, 0, 0), more=(), on: int = 1):
+    """A GameObject with its Transform (number + 1), and more on it."""
+    return [(1, number, "GameObject", {"m_Name": name, "m_TagString": "Untagged", "m_IsActive": on}),
+            (4, number + 1, "Transform", {"m_GameObject": here(number), "m_LocalRotation": xyz(0, 0, 0, 1), "m_LocalPosition": xyz(*at),
+                                          "m_LocalScale": xyz(1, 1, 1), "m_Father": here(parent)}), *more]
+
+
+def cube(number: int, material: str) -> list:
+    """What makes a GameObject one of Unity's own cubes."""
+    return [(33, number + 2, "MeshFilter", {"m_GameObject": here(number), "m_Mesh": CUBE}),
+            (23, number + 3, "MeshRenderer", {"m_GameObject": here(number), "m_Enabled": 1, "m_Materials": [ref(material, 2100000, 2)]})]
+
+
+def fury(number: int, on: int, *features) -> tuple:
+    """VRCFury's component: its features, and their actions, by number. features: [(its class, its data)]; the first is the one it's
+    for, and the others are its actions."""
+    return (114, number, "MonoBehaviour", {"m_GameObject": here(on), "m_Enabled": 1, "m_Script": FURY, "m_Name": "", "content": {"rid": 1000}, "references": {
+        "version": 2, "RefIds": [{"rid": 1000 + n, "type": f"{{class: {kind}, ns: VF.Model, asm: VRCFury}}", "data": data} for n, (kind, data) in enumerate(features)]}})
+
+
+def does(count: int) -> dict:
+    """A feature's actions: those after it."""
+    return {"actions": [{"rid": 1001 + n} for n in range(count)]}
+
+
+def used(number: int, source: str, changes=(), parent: int = 0, gone=()) -> tuple:
+    """A prefab, or a model, in another. changes: [(the number of what's changed, the field, its value, or what it names)]."""
+    kinds = []
+    for target, path, value in changes:
+        names = isinstance(value, str) and value.startswith("{")
+        kinds.append({"target": ref(source, target), "propertyPath": path, "value": "" if names else value, "objectReference": value if names else NONE})
+    return (1001, number, "PrefabInstance", {"serializedVersion": 2, "m_Modification": {
+        "m_TransformParent": here(parent), "m_Modifications": kinds, "m_RemovedComponents": [],
+        "m_RemovedGameObjects": [ref(source, n) for n in gone]}, "m_SourcePrefab": ref(source, 100100000)})
+
+
+def stand_in(number: int, kind: int, name: str, source: str, target: int, instance: int) -> tuple:
+    """Something in a prefab this one uses, for what's added to it to name."""
+    return (kind, number, name, {"m_CorrespondingSourceObject": ref(source, target), "m_PrefabInstance": here(instance), "m_PrefabAsset": NONE})
+
+
+# ----------------------------------------------------------------------------- the package
+
+def material(name: str, picture: str | None, floats: dict | None = None, tags: dict | None = None, shader: str = "0000000000000000f000000000000000") -> bytes:
+    """A material."""
+    return text((21, 2100000, "Material", {"serializedVersion": 8, "m_Name": name, "m_Shader": f"{{fileID: 46, guid: {shader}, type: 0}}",
+        "m_CustomRenderQueue": -1, "stringTagMap": tags or "{}", "m_SavedProperties": {"serializedVersion": 3, "m_TexEnvs": [
+            {"_MainTex": {"m_Texture": ref(picture, 2800000) if picture else NONE, "m_Scale": "{x: 1, y: 1}", "m_Offset": "{x: 0, y: 0}"}}],
+            "m_Floats": [{k: v} for k, v in (floats or {}).items()], "m_Colors": [{"_Color": "{r: 1, g: 0.5, b: 0.25, a: 1}"}]}}))
+
+
+def clip(name: str, *curves) -> bytes:
+    """An animation that sets [(a path, what kind of thing, its field, a value)]."""
+    return text((74, 7400000, "AnimationClip", {"m_Name": name, "m_FloatCurves": [
+        {"curve": {"serializedVersion": 2, "m_Curve": [{"serializedVersion": 3, "time": 0, "value": value}]}, "attribute": field, "path": path, "classID": kind,
+         "script": NONE} for path, kind, field, value in curves], "m_PPtrCurves": [], "m_AnimationClipSettings": {"m_LoopTime": 0}}))
+
+
+def values(**given) -> bytes:
+    """The avatar's settings, and what each is to begin with (VRChat's Expression Parameters)."""
+    return text((114, 11400000, "MonoBehaviour", {"m_Script": "{fileID: -1506855854, guid: 67cc4cb7839cd3741b63733d5adf0442, type: 3}", "m_Name": "Values",
+                                                  "parameters": [{"name": k.replace("_", "/"), "valueType": 2, "defaultValue": v} for k, v in given.items()]}))
+
+
+def controller() -> bytes:
+    """An animator with two layers. Scarf: off, until its setting is on. Badge: a blend tree with its animation all the way on, that
+    tells the jacket's shader to leave out the tile the badge is in."""
+    state = lambda name, motion, steps=(): {"m_Name": name, "m_Transitions": [here(n) for n in steps], "m_StateMachineBehaviours": [],   # noqa: E731
+                                            "m_WriteDefaultValues": 1, "m_TimeParameterActive": 0, "m_Motion": motion}
+    machine = lambda name, first, states: {"m_Name": name, "m_ChildStates": [{"m_State": here(n)} for n in states], "m_AnyStateTransitions": [],   # noqa: E731
+                                           "m_EntryTransitions": [], "m_DefaultState": here(first)}
+    step = lambda to, mode: {"m_Conditions": [{"m_ConditionMode": mode, "m_ConditionEvent": "Clothes/Scarf", "m_EventTreshold": 0}],   # noqa: E731
+                             "m_DstStateMachine": NONE, "m_DstState": here(to), "m_IsExit": 0, "m_Mute": 0, "m_HasExitTime": 0}
+    layer = lambda name, machine: {"serializedVersion": 5, "m_Name": name, "m_StateMachine": here(machine), "m_SyncedLayerIndex": -1, "m_DefaultWeight": 1}   # noqa: E731
+    value = lambda name, kind, on=0: {"m_Name": name, "m_Type": kind, "m_DefaultFloat": on, "m_DefaultInt": 0, "m_DefaultBool": 0}   # noqa: E731
+    return text(
+        (91, 9100000, "AnimatorController", {"m_Name": "FX", "m_AnimatorParameters": [value("Clothes/Scarf", 4), value("Always", 1, 1)],
+                                             "m_AnimatorLayers": [layer("Scarf", 10), layer("Badge", 20)]}),
+        (1107, 10, "AnimatorStateMachine", machine("Scarf", 11, (11, 12))),
+        (1102, 11, "AnimatorState", state("On", ref("Scarf on.anim", 7400000, 2), (13,))), (1102, 12, "AnimatorState", state("Off", ref("Scarf off.anim", 7400000, 2), (14,))),
+        (1101, 13, "AnimatorStateTransition", step(12, 2)), (1101, 14, "AnimatorStateTransition", step(11, 1)),
+        (1107, 20, "AnimatorStateMachine", machine("Badge", 21, (21,))), (1102, 21, "AnimatorState", state("Badge", here(22))),
+        (206, 22, "BlendTree", {"m_Name": "Badge", "m_Childs": [{"m_Motion": ref("Badge off.anim", 7400000, 2), "m_Threshold": 0, "m_Position": "{x: 0, y: 0}",
+                                                                 "m_DirectBlendParameter": "Always"}],
+                                "m_BlendParameter": "Always", "m_BlendParameterY": "Always", "m_NormalizedBlendValues": 0, "m_BlendType": 4}))
+
+
+def meta(name: str, materials: dict) -> bytes:
+    """A model's settings: which Unity material each of its own is."""
+    return ("fileFormatVersion: 2\nguid: " + GUID[name] + "\nModelImporter:\n  serializedVersion: 22200\n  externalObjects:\n" + "".join(
+        f"  - first:\n      type: UnityEngine:Material\n      assembly: UnityEngine.CoreModule\n      name: {own}\n"
+        f"    second: {{fileID: 2100000, guid: {GUID[theirs]}, type: 2}}\n" for own, theirs in materials.items())
+        + "  meshes:\n    globalScale: 1\n    useFileScale: 1\n").encode()
+
+
+def placed(number: int, name: str, parent: int, place, more=(), on: int = 1):
+    """A GameObject with its Transform where a model has it: (position, rotation, scale)."""
+    at, turn, size = place
+    return [(1, number, "GameObject", {"m_Name": name, "m_TagString": "Untagged", "m_IsActive": on}),
+            (4, number + 1, "Transform", {"m_GameObject": here(number), "m_LocalRotation": xyz(*turn), "m_LocalPosition": xyz(*at), "m_LocalScale": xyz(*size),
+                                          "m_Father": here(parent)}), *more]
+
+
+def unpacked(data: bytes, source: str) -> list:
+    """An avatar as Unity leaves it once its model is unpacked: each of the model's nodes an object of the prefab's own. The top one is
+    1000, and its Transform 1001."""
+    model = fbxparts.read(data)
+    metres, numbers = fbxparts.metres(model), {n: 1010 + k * 10 for k, n in enumerate(model.nodes)}
+    of = {held: n for n, held in fbxparts.numbers(model).items()}
+    out = thing(1000, "Unpacked", 0, (2, 0, 0))
+    for n in model.nodes:
+        more = []
+        if n.mesh is not None:
+            bones = [b for b in model.nodes if b.mesh is None and b.parent is not None]
+            more = [(137, numbers[n] + 2, "SkinnedMeshRenderer", {"m_GameObject": here(numbers[n]), "m_Enabled": 1, "m_Materials": [ref("Skin.mat", 2100000, 2)],
+                "m_Mesh": ref(source, of[("Mesh", n.name)]), "m_Bones": [here(numbers[b] + 1) for b in bones], "m_BlendShapeWeights": [0, 0],
+                "m_RootBone": here(numbers[bones[0]] + 1)})]
+        out += placed(numbers[n], n.name, numbers[n.parent] + 1 if n.parent else 1001, fbxparts.place(n, metres), more)
+    return out
+
+
+def package(kitsu: bytes, jacket: bytes, single: bytes) -> tuple[dict, dict]:
+    """({a GUID: (its path, its bytes)}, {a GUID: its .meta}) for sample_library.package(). What's in it:
+
+    - Kitsu.prefab: the avatar. Its model with VRChat's descriptor on it; the jacket, a hat and a fish, each a prefab of its own;
+      and a scarf that only its animator turns off.
+    - Jacket.prefab: its model, that VRCFury joins to the avatar's hips, with a ribbon the avatar hasn't got bones for, turned a
+      little. Its toggle begins on, and hides the avatar's chest.
+    - Hat.prefab: one of Unity's cubes, for the avatar's head. Fish.prefab: another, that's turned off as the avatar is built.
+    - Mine.prefab: Kitsu.prefab without the fish, in red. Mine again.prefab: Mine.prefab, higher up.
+    - Unpacked.prefab: the avatar with its model unpacked, two metres to the side, and the jacket on it.
+    - Twins.prefab: the jacket's model twice. The first is red, with its smile on and an arm turned; the second is as the model has it.
+    - Brooch.prefab: the jacket's model, with one of Unity's cubes on its chest bone.
+    - Single.prefab: a model with one top node, that Unity takes for the model itself, half a metre up.
+    - Old jacket.prefab: a model whose settings give it none of Unity's materials, though one has its material's name.
+    - Plain.prefab: Kitsu.prefab without the jacket.
+    - Bare.prefab: nothing to see. Broken.prefab: a model that isn't in the package.
+    """
+    of = {}
+    for name, data in (("Kitsu.fbx", kitsu), ("Jacket.fbx", jacket), ("Single.fbx", single)):
+        found = fbxparts.numbers(fbxparts.read(data), "")
+        of[name] = lambda kind, place, found=found: next(n for n, (k, p) in found.items() if k == kind and p.rsplit("/", 1)[-1] == place)
+    body, coat = of["Kitsu.fbx"], of["Jacket.fbx"]
+    inside = lambda instance, number: (instance ^ number) & BIG   # noqa: E731
+    jacket_top, ribbon = coat("GameObject", ""), coat("Transform", "Ribbon")
+    files = {
+        "Kitsu.fbx": kitsu, "Jacket.fbx": jacket, "Single.fbx": single, "Old jacket.fbx": jacket, "FX.controller": controller(), "Values.asset": values(Clothes_Scarf=0),
+        "Skin.mat": material("Skin", "skin.png"), "Red.mat": material("Red", None),
+        "Cloth.mat": material("Cloth", "cloth.png", {"_ShaderOptimizerEnabled": 0, "_EnableUDIMDiscardOptions": 1, "_UDIMDiscardUV": 0, "_UDIMDiscardRow0_1": 0}),
+        "Scarf on.anim": clip("Scarf on", ("Scarf", 1, "m_IsActive", 1)), "Scarf off.anim": clip("Scarf off", ("Scarf", 1, "m_IsActive", 0)),
+        "Badge off.anim": clip("Badge off", ("Jacket/Jacket", 137, "material._UDIMDiscardRow0_1", 1)),
+        "Hat.prefab": text(*thing(10, "Hat", 0, (0, 1.75, 0), [*cube(10, "Red.mat"), fury(19, 10, ("ArmatureLink", {
+            "propBone": here(10), "linkTo": [{"useBone": 1, "bone": 10, "useObj": 0, "obj": NONE, "offset": ""}], "recursive": 0, "alignPosition": 0, "alignRotation": 0}))])),
+        "Fish.prefab": text(*thing(10, "Fish", 0, (1, 1, 0), [*cube(10, "Red.mat"), fury(19, 10, ("ApplyDuringUpload", {"action": does(1)}), (
+            "ObjectToggleAction", {"obj": here(10), "mode": 1}))])),
+        "Jacket.prefab": text(
+            used(COAT, "Jacket.fbx", [(jacket_top, "m_Name", "Jacket"), (ribbon, "m_LocalRotation.x", 0.2588), (ribbon, "m_LocalRotation.w", 0.9659)]),
+            stand_in(201, 1, "GameObject", "Jacket.fbx", jacket_top, COAT), stand_in(202, 1, "GameObject", "Jacket.fbx", coat("GameObject", "Hips"), COAT),
+            stand_in(203, 1, "GameObject", "Jacket.fbx", coat("GameObject", "Jacket"), COAT), stand_in(204, 137, "SkinnedMeshRenderer", "Jacket.fbx", coat("SkinnedMeshRenderer", "Jacket"), COAT),
+            fury(210, 201, ("ArmatureLink", {"propBone": here(202), "linkTo": [{"useBone": 1, "bone": 0, "useObj": 0, "obj": NONE, "offset": ""}], "recursive": 1})),
+            fury(211, 201, ("BlendShapeLink", {"linkSkins": [{"renderer": here(204)}], "baseObj": "Body", "includeAll": 1})),
+            fury(212, 201, ("Toggle", {"name": "Clothes/Jacket", "state": does(2), "defaultOn": 1, "slider": 0}), ("ObjectToggleAction", {"obj": here(203), "mode": 0}),
+                 ("BlendShapeAction", {"blendShape": "Hide chest", "blendShapeValue": 100, "allRenderers": 1}))),
+        "Kitsu.prefab": text(
+            used(KITSU, "Kitsu.fbx", [(body("GameObject", ""), "m_Name", "Kitsu")]), stand_in(101, 1, "GameObject", "Kitsu.fbx", body("GameObject", ""), KITSU),
+            stand_in(102, 4, "Transform", "Kitsu.fbx", body("Transform", ""), KITSU),
+            (114, 110, "MonoBehaviour", {"m_GameObject": here(101), "m_Enabled": 1, "m_Script": DESCRIPTOR, "m_Name": "", "customizeAnimationLayers": 1,
+                                         "expressionParameters": ref("Values.asset", 11400000, 2), "baseAnimationLayers": [
+                                             {"isEnabled": 0, "type": 0, "animatorController": NONE, "isDefault": 1},
+                                             {"isEnabled": 0, "type": 5, "animatorController": ref("FX.controller", 9100000, 2), "isDefault": 0}]}),
+            used(WORN_ONE, "Jacket.prefab", parent=102), used(HAT, "Hat.prefab", parent=102), used(FISH, "Fish.prefab", parent=102),
+            *thing(600, "Scarf", 102, (0, 1.4, 0), cube(600, "Red.mat"))),
+    }
+    skin = body("SkinnedMeshRenderer", "Body")
+    files["Mine.prefab"] = text(used(MINE, "Kitsu.prefab", [(inside(KITSU, skin), "m_Materials.Array.data[0]", ref("Red.mat", 2100000, 2)), (inside(KITSU, skin), "m_BlendShapeWeights.Array.data[1]", 40)],
+                                     gone=[inside(FISH, 10)]))
+    files["Mine again.prefab"] = text(used(AGAIN, "Mine.prefab", [(inside(MINE, 102), "m_LocalPosition.y", 0.5)]))
+    arm, coated = coat("Transform", "Upper Arm_L"), coat("SkinnedMeshRenderer", "Jacket")
+    files["Unpacked.prefab"] = text(*unpacked(kitsu, "Kitsu.fbx"), (114, 5, "MonoBehaviour", {"m_GameObject": here(1000), "m_Enabled": 1, "m_Script": DESCRIPTOR, "m_Name": ""}),
+                                    used(WORN_ONE, "Jacket.prefab", parent=1001))
+    files["Twins.prefab"] = text(*thing(10, "Twins"),
+        used(COAT, "Jacket.fbx", [(jacket_top, "m_Name", "First"), (coated, "m_Materials.Array.data[0]", ref("Red.mat", 2100000, 2)),
+                                  (coated, "m_BlendShapeWeights.Array.data[0]", 100), (arm, "m_LocalRotation.x", 0.5), (arm, "m_LocalRotation.w", 0.866)], parent=11),
+        used(HAT, "Jacket.fbx", [(jacket_top, "m_Name", "Second"), (coat("Transform", ""), "m_LocalPosition.x", 1)], parent=11))
+    files["Brooch.prefab"] = text(used(COAT, "Jacket.fbx", [(jacket_top, "m_Name", "Brooch")]), stand_in(205, 4, "Transform", "Jacket.fbx", coat("Transform", "Chest"), COAT),
+                                  *thing(10, "Pin", 205, (0, 0, 0), cube(10, "Red.mat")))
+    files["Single.prefab"] = text(*thing(10, "Holder", 0, (0, 0.5, 0)), used(COAT, "Single.fbx", parent=11))
+    files["Old jacket.prefab"] = text(used(COAT, "Old jacket.fbx"))
+    files["Plain.prefab"] = text(used(MINE, "Kitsu.prefab", gone=[inside(WORN_ONE, 201)]))
+    files["Bare.prefab"] = text(*thing(10, "Bare"))
+    files["Broken.prefab"] = text(*thing(10, "Broken", 0, (0, 0, 0), cube(10, "Red.mat")), (1001, 20, "PrefabInstance", {
+        "m_Modification": {"m_TransformParent": here(11), "m_Modifications": []}, "m_SourcePrefab": "{fileID: 100100000, guid: " + "ab" * 16 + ", type: 3}"}))
+    folder = lambda name: "Models" if name.endswith(".fbx") else "Animator" if name.endswith((".controller", ".anim", ".asset")) else "Materials" if name.endswith(".mat") else ""   # noqa: E731
+    return ({GUID[n]: ("/".join(filter(None, ("Assets/Kitsu", folder(n), n))), data) for n, data in files.items()},
+            {GUID["Kitsu.fbx"]: meta("Kitsu.fbx", {"Skin": "Skin.mat"}), GUID["Old jacket.fbx"]: meta("Old jacket.fbx", {}), GUID["Single.fbx"]: meta("Single.fbx", {}),
+             GUID["Jacket.fbx"]: meta("Jacket.fbx", {"Cloth": "Cloth.mat"})})
+
+
+# ----------------------------------------------------------------------------- a tiny model
+
+def _value(v) -> bytes:
+    """One value of a record."""
+    if isinstance(v, bool):
+        return b"C" + struct.pack("<?", v)
+    if isinstance(v, int):
+        return b"L" + struct.pack("<q", v)
+    if isinstance(v, float):
+        return b"D" + struct.pack("<d", v)
+    data = v if isinstance(v, bytes) else v.encode()
+    return b"S" + struct.pack("<I", len(data)) + data
+
+
+def _record(name: str, given: list, inside: list, at: int) -> bytes:
+    """A record of an .fbx, that begins at a place in the file."""
+    data, called = b"".join(map(_value, given)), name.encode()
+    out = b""
+    begins = at + 13 + len(called) + len(data)
+    for child in inside:
+        out += _record(*child, begins + len(out))
+    if inside:
+        out += bytes(13)
+    return struct.pack("<IIIB", begins + len(out), len(given), len(data), len(called)) + called + data + out
+
+
+def tiny(nodes: list, unit: float = 100.0) -> bytes:
+    """An .fbx with only what Hoard reads of one: nodes [(its name, the name of the one it's in or None, where, {"mesh": the
+    mesh's name, "materials": [...], "shapes": [...], "bones": it's on a skeleton})]."""
+    sort = lambda name, kind: name.encode() + b"\0\1" + kind.encode()   # noqa: E731
+    setting = lambda name, *values: ("P", [name, name, "", "A", *values], [])   # noqa: E731
+    things, links, numbers = [], [], {}
+    for n, (name, parent, at, more) in enumerate(nodes, 1):
+        key = numbers[name] = n * 1000
+        things.append(("Model", [key, sort(name, "Model"), "Mesh" if "mesh" in more else "LimbNode"], [("Properties70", [], [
+            setting("Lcl Translation", *map(float, at))])]))
+        links.append((key, numbers.get(parent, 0)))
+        if "mesh" in more:
+            things.append(("Geometry", [key + 1, sort(more["mesh"], "Geometry"), "Mesh"], []))
+            links.append((key + 1, key))
+            if more.get("bones"):
+                things.append(("Deformer", [key + 2, sort("", "Deformer"), "Skin"], []))
+                links.append((key + 2, key + 1))
+            if more.get("shapes"):
+                things.append(("Deformer", [key + 3, sort("", "Deformer"), "BlendShape"], []))
+                links.append((key + 3, key + 1))
+                for k, shape in enumerate(more["shapes"]):
+                    things.append(("Deformer", [key + 10 + k, sort(shape, "SubDeformer"), "BlendShapeChannel"], []))
+                    links.append((key + 10 + k, key + 3))
+            for k, called in enumerate(more.get("materials", [])):
+                things.append(("Material", [key + 500 + k, sort(called, "Material"), ""], []))
+                links.append((key + 500 + k, key))
+    out = b"Kaydara FBX Binary  \0\x1a\0" + struct.pack("<I", 7400)
+    for record in (("GlobalSettings", [], [("Properties70", [], [setting("UnitScaleFactor", unit)])]), ("Objects", [], things),
+                   ("Connections", [], [("C", ["OO", child, parent], []) for child, parent in links])):
+        out += _record(*record, len(out))
+    return out + bytes(13)
+
+
+SKELETON = [("Armature", None, (0, 0, 0)), ("Hips", "Armature", (0, 1, 0)), ("Spine", "Hips", (0, 0.2, 0)), ("Chest", "Spine", (0, 0.2, 0)),
+            ("Neck", "Chest", (0, 0.2, 0)), ("Head", "Neck", (0, 0.1, 0))] + [
+    (f"{name}_{side}", f"{above}_{side}" if above not in ("Hips", "Chest") else above, (at[0] * way, *at[1:])) for side, way in (("L", 1), ("R", -1)) for name, above, at in (
+        ("Upper Leg", "Hips", (0.1, 0, 0)), ("Lower Leg", "Upper Leg", (0, -0.45, 0)), ("Foot", "Lower Leg", (0, -0.45, 0)),
+        ("Shoulder", "Chest", (0.05, 0.1, 0)), ("Upper Arm", "Shoulder", (0.1, 0, 0)), ("Lower Arm", "Upper Arm", (0.25, 0, 0)), ("Hand", "Lower Arm", (0.25, 0, 0)))]
+WORN = ("Armature", "Hips", "Spine", "Chest", "Shoulder_L", "Shoulder_R", "Upper Arm_L", "Upper Arm_R")   # the jacket's bones
+
+
+def tiny_models() -> tuple[bytes, bytes, bytes]:
+    """The avatar's model, the jacket's, and one with a single top node, small enough to read a test by."""
+    bones = [(*b, {}) for b in SKELETON]
+    return (tiny([*bones, ("Body", None, (0, 0, 0), {"mesh": "Body", "materials": ["Skin"], "shapes": ["Hide chest", "Smile"], "bones": True})]),
+            tiny([*(b for b in bones if b[0] in WORN), ("Ribbon", "Chest", (0, 0, 0.1), {}), ("Ribbon end", "Ribbon", (0, -0.2, 0), {}),
+                  ("Jacket", None, (0, 0, 0), {"mesh": "Jacket", "materials": ["Cloth"], "shapes": ["Smile"], "bones": True})]),
+            tiny([("Only", None, (0, 1, 0), {}), ("Tail", "Only", (0, 0.5, 0), {}), ("Fur", "Only", (0, 0, 0), {"mesh": "Fur", "materials": ["Fur"], "bones": True})]))

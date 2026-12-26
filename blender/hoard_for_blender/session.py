@@ -31,6 +31,7 @@ class Session:
         self.files: list = []                     # and the files, of the kind chosen, in the product chosen
         self.twins: set = set()                   # names more than one of those files has
         self.ticked: set = set()                  # the models ticked, to import together
+        self.kind = contents.PREFAB               # the kind of file you last chose to see: shown first, for a product that has it
         self.product_key: str | None = None       # the product chosen
         self.contents: contents.Contents | None = None
         self.updates: dict = {}
@@ -68,7 +69,7 @@ def opened(*_args) -> None:
     state.used_cache, state.importing = (0.0, None, []), False
     if state.lib is not None:
         fill()
-        fill_files()
+        fill_files(choose=True)
 
 
 def end() -> None:
@@ -254,8 +255,8 @@ def fill_files(choose: bool = False) -> None:
     """The chosen product's files of the chosen kind, into their list. choose: open on a kind it has."""
     ask = bpy.context.window_manager.hoard
     held = state.contents
-    if choose and held and not held.of(ask.kind):
-        kinds = [k for k in (contents.MODEL, contents.BLEND, contents.IMAGE) if held.of(k)]
+    if choose and held:
+        kinds = [k for k in (state.kind, *contents.ORDER) if held.of(k)]
         if kinds:
             quietly(ask, kind=kinds[0])
     state.files = held.of(ask.kind) if held else []

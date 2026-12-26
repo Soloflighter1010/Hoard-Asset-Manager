@@ -252,7 +252,7 @@ The newest work, and what's left before 6.0 besides Unity 6 (#442).
 - [x] [#763](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/763) — Hoard for Blender: animated product pictures show.
 - [x] [#769](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/769) — New users see stores as signed in, and can't sign in from Stores.
 - [x] [#764](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/764) — Hoard for Blender: import several models at once.
-- [ ] [#753](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/753) — Hoard for Blender: an avatar as its owner has it, not only its models.
+- [x] [#753](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/753) — Hoard for Blender: an avatar as its owner has it, not only its models.
 - [ ] [#765](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/765) — Pictures of the images inside a download, in Blender and in Look inside.
 - [ ] [#766](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/766) — Look inside: extracting a material takes its images out too.
 - [ ] [#768](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/768) — See inside a Unity prefab, in Look inside and in Hoard for Blender.
