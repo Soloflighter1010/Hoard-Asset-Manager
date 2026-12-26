@@ -18,6 +18,7 @@ MAX_TREES = 40                   # blend trees inside each other
 MAX_PARTS = 200_000              # animations blended for one avatar
 CLIP, CONTROLLER, SCRIPT, TREE, STEP, STATE, MACHINE = 74, 91, 114, 206, 1101, 1102, 1107
 ANIMATOR = 95                    # (an animation that sets one of the animator's own values)
+TRANSFORM = 4                    # (one that moves, turns or sizes a part)
 # What VRChat gives an animator of someone standing still, seen by someone else
 STILL = {"IsLocal": 0.0, "Upright": 1.0, "Grounded": 1.0, "TrackingType": 3.0, "AvatarVersion": 3.0, "ScaleFactor": 1.0, "ScaleFactorInverse": 1.0,
          "EyeHeightAsMeters": 1.5, "EyeHeightAsPercent": 0.5}
@@ -45,6 +46,11 @@ class Clip:
             keys = [(num(k.get("time")), num(k.get("value"))) for k in dicts(held.get("m_Curve") if isinstance(held, dict) else None)]
             if keys:
                 self.curves[(text(c.get("path")), whole(c.get("classID")), text(c.get("attribute")))] = keys
+        for c in dicts(fields.get("m_ScaleCurves")):   # (some avatars hide a part by making it nothing)
+            held = c.get("curve")
+            keys = [(num(k.get("time")), k.get("value")) for k in dicts(held.get("m_Curve") if isinstance(held, dict) else None)]
+            for axis in "xyz" if keys and all(isinstance(v, dict) for _, v in keys) else "":
+                self.curves.setdefault((text(c.get("path")), TRANSFORM, f"m_LocalScale.{axis}"), [(t, num(v.get(axis), 1.0)) for t, v in keys])
         for c in dicts(fields.get("m_PPtrCurves")):
             keys = dicts(c.get("curve"))
             if keys:

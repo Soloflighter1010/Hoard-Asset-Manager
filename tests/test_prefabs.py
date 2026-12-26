@@ -529,6 +529,19 @@ class ItsMenu(IsolatedTestCase):
             _, dressed = opened("Bare.prefab", Files({"Bare.prefab": avatar}))
             self.assertEqual([s[:3] for s in self.said(dressed)], [("Extra/Scarf", False, [("Scarf", True)])], shared)
 
+    def test_one_that_makes_a_part_nothing(self):
+        """Some avatars hide a part by sizing it to nothing, not by turning it off."""
+        gone = "53" * 16
+        shrunk = text((74, 7400000, "AnimationClip", {"m_Name": "No hat", "m_FloatCurves": [], "m_PPtrCurves": [], "m_AnimationClipSettings": {"m_LoopTime": 0},
+                                                      "m_ScaleCurves": [{"curve": {"serializedVersion": 2, "m_Curve": [{"time": 0, "value": "{x: 0, y: 0, z: 0}"}]},
+                                                                         "path": "Hat"}]}))
+        for default, on in ((0, False), (1, True)):
+            files = Files({**self.picker((1, gone), default=default), gone: shrunk,
+                           "Clothes menu.asset": sample.menu("Clothes", {"name": "Bare head", "type": 102, "parameter": "Outfit", "value": 1})})
+            prefab, dressed = opened("Kitsu.prefab", files)
+            self.assertEqual(self.said(dressed), [("Clothes/Bare head", on, [("Hat", False)], [], ""), ("Clothes/Jacket", True, [("Jacket", True)], [("Hide chest", 100.0)], "")])
+            self.assertEqual(dressed.visible(node(prefab, "Hat")), not on)
+
     def test_a_menu_in_itself(self):
         files = Files({"Clothes menu.asset": sample.menu("Clothes", {"name": "Again", "type": 103, "subMenu": ref("Menu.asset", 11400000, 2)},
                                                          {"name": "Scarf", "type": 102, "parameter": "Clothes/Scarf"})})

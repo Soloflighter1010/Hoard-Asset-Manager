@@ -56,6 +56,7 @@ class _Seen:
     def __init__(self):
         self.shows: dict[Node, bool] = {}
         self.keys: dict[tuple[Node, str], float] = {}
+        self.sizes: dict[Node, list[float]] = {}
 
 
 class _Component:
@@ -96,6 +97,7 @@ class _Begins:
         self.before: tuple[dict, int] = ({}, 0)                 # (shows, how many keys) before the animators
         self.later: list[tuple] = []                            # keys of the menu's switches that begin on
         self.saids: dict[tuple[str, int], animators.Said] = {}  # {(an animator's GUID, which of them): how it begins}
+        self.sizes: dict[Node, list[float]] = {}                # {a part an animation sizes: how big, across, up and along}
 
     def work(self) -> None:
         """Everything, in the order it's done as the avatar is built: how it rests, its animators, and what's on."""
@@ -279,6 +281,8 @@ class _Begins:
         out = self.out
         if field == "m_IsActive":
             out.shows[node] = value + (1 - share) * out.shows.get(node, node.shows) >= 0.5
+        elif field.startswith("m_LocalScale.") and what == animators.TRANSFORM:
+            self.sized(node, field[-1], value, share, self.sizes, out.shows)
         elif field == "m_Enabled" and what in (23, 137):
             node.draws = value + (1 - share) * node.draws >= 0.5
         elif field.startswith("blendShape.") and node.mesh:
@@ -287,6 +291,19 @@ class _Begins:
         elif field.startswith("material.") and node.mesh:
             held = self.set.setdefault(node, {})
             held[field[9:]] = value + (1 - share) * held.get(field[9:], 0.0)
+
+    @staticmethod
+    def sized(node: Node, axis: str, value: float, share: float, sizes: dict, shows: dict) -> None:
+        """An animation that sizes a part (sizes: {a part: how big, across, up and along}): one made nothing is as good as hidden, and
+        one made something again shows."""
+        was = sizes.get(node, node.size)
+        held = sizes[node] = list(was)
+        held["xyz".index(axis)] = value + (1 - share) * held["xyz".index(axis)]
+        nothing = lambda size: all(abs(v) < 1e-4 for v in size)   # noqa: E731
+        if nothing(held):
+            shows[node] = False
+        elif nothing(was):
+            shows[node] = True
 
     def key(self, node: Node, name: str, upto: int | None = None) -> float:
         """What a shape key is set to, 0 to 100: by the first upto of the keys set, or all of them."""
@@ -402,6 +419,8 @@ class _Begins:
                     continue
                 if field == "m_IsActive":
                     out.shows[node] = value + (1 - share) * out.shows.get(node, self.before[0].get(node, node.shows)) >= 0.5
+                elif field.startswith("m_LocalScale.") and what == animators.TRANSFORM:
+                    self.sized(node, field[-1], value, share, out.sizes, out.shows)
                 elif field.startswith("blendShape.") and node.mesh:
                     name = field[11:]
                     out.keys[(node, name)] = value + (1 - share) * out.keys.get((node, name), self.key(node, name, self.before[1]))
