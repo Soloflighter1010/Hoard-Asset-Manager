@@ -205,6 +205,44 @@ class YourUnityProjects(Built):
                 self.assertEqual(here, there)
                 self.assertEqual(list(Path(a).iterdir()), [], "nothing is copied")
 
+    def test_a_scene_in_one_is_as_it_is_in_a_package(self):
+        """A whole scene, from either: each of its top objects with something to see, to be put together by itself."""
+        [p] = self.lib.projects
+        before = everything(self.mine)
+        held = self.contents.look_in_project(self.lib, p)
+        product = self.lib.by_key["Booth/Prefab Maker/Whole Avatar"]
+        package = self.contents.look(self.lib, product)
+        found = []
+        for where, listed in ((p, held), (product, package)):
+            [scene] = listed.of("SCENE")
+            self.assertEqual(scene.path.rsplit("/", 2)[-2:], ["Scenes", "Showroom.unity"])
+            with tempfile.TemporaryDirectory() as a, tempfile.TemporaryDirectory() as b:
+                got = self.unpacking.prefab(self.lib, where, scene, listed, Path(a), lambda part: None, lambda: None)
+                parts = self.unpacking.parts(self.lib, where, scene, listed, Path(b), lambda: None)
+            found.append(parts)
+            self.assertEqual([part.roots[0].name for part, _ in got.rooms], ["Floor", "Kitsu", "Rocks", "Hat"], "not the sun, the camera or the lamp")
+            self.assertEqual([dressed.avatar.name if dressed.avatar else None for _, dressed in got.rooms], [None, "Kitsu", None, None])
+            self.assertEqual({part.roots[0].name: len(part.nodes) < len(got.prefab.nodes) for part, _ in got.rooms}, dict.fromkeys(["Floor", "Kitsu", "Rocks", "Hat"], True))
+            self.assertIs(got.rooms[0][0].parts, got.prefab.parts, "what's known of its models is shared")
+            self.assertEqual((got.missing, parts["left"]), ({}, {"light": 2, "camera": 1}))
+        self.assertEqual(found[0], found[1])
+        self.assertEqual(everything(self.mine), before, "nothing in the project is touched")
+
+    def test_an_archive_listed_before_scenes_is_read_again(self):
+        product = self.lib.by_key["Booth/Prefab Maker/Whole Avatar"]
+        keep = self.home / "kept"
+        self.assertTrue(self.contents.look(self.lib, product, keep).of("SCENE"))
+        ours = set(keep.glob("*.json"))
+        with mock.patch.object(self.contents, "FORMAT", 3):
+            self.contents.look(self.lib, product, keep)
+        for kept in set(keep.glob("*.json")) - ours:   # (as an older add-on left it: without them)
+            held = json.loads(kept.read_text("utf-8"))
+            held["items"] = [i for i in held["items"] if i[0] != "SCENE"]
+            kept.write_text(json.dumps(held), "utf-8")
+        with mock.patch.object(self.contents, "FORMAT", 3):
+            self.assertFalse(self.contents.look(self.lib, product, keep).of("SCENE"))
+        self.assertTrue(self.contents.look(self.lib, product, keep).of("SCENE"), "this one's own is kept apart")
+
     def test_a_material_of_the_same_name_is_the_nearest_ones(self):
         [p] = self.lib.projects
         skin = self.mine / "Assets/Kitsu/Materials/Skin.mat"

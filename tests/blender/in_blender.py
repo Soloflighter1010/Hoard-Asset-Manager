@@ -61,7 +61,7 @@ def bring(product, kind, path, **how):
     """Import one of a product's files; returns the objects it added."""
     at = found(product, kind, path)
     before = set(bpy.data.objects)
-    op = {"PREFAB": bpy.ops.hoard.import_prefab, "MATERIAL": bpy.ops.hoard.import_material, "MODEL": bpy.ops.hoard.import_model, "BLEND": bpy.ops.hoard.import_blend, "IMAGE": bpy.ops.hoard.import_picture}[kind]
+    op = {"PREFAB": bpy.ops.hoard.import_prefab, "SCENE": bpy.ops.hoard.import_scene, "MATERIAL": bpy.ops.hoard.import_material, "MODEL": bpy.ops.hoard.import_model, "BLEND": bpy.ops.hoard.import_blend, "IMAGE": bpy.ops.hoard.import_picture}[kind]
     same(op(at=at, **how), {"FINISHED"}, path)
     return [o for o in bpy.data.objects if o not in before]
 
@@ -1957,6 +1957,88 @@ def prefabs_with_something_missing():
     same([o.name for o in bpy.data.objects], ["Broken"])
 
 
+def scene_put_together(product="Whole Avatar", **how):
+    """Import the sample's scene: (what Hoard says of it, its objects by name)."""
+    lib, product, item, held = importing.chosen(found(product, "SCENE", "Assets/Kitsu/Scenes/Showroom.unity"))
+    before = set(bpy.data.objects)
+    work, answer = importing.bring_scene(bpy.context, lib, product, item, held, **how), None
+    try:
+        while True:
+            answer = work.send(answer)(lambda part: None, lambda: None)
+    except StopIteration as end:
+        bpy.context.view_layer.update()
+        return end.value if isinstance(end.value, str) else end.value[0], {o.name: o for o in bpy.data.objects if o not in before}
+
+
+def at(ob):
+    """Where something is, to a millimetre."""
+    return [round(v, 3) + 0.0 for v in ob.matrix_world.translation]
+
+
+def a_whole_unity_scene():
+    """Every model and prefab in it, where the scene has it, in collections; what isn't a model is said, and not brought in."""
+    said, made = scene_put_together()
+    assert said.startswith("Imported Showroom.unity: 11 objects."), said
+    assert "Not brought in: lights (2), cameras (1)." in said, said
+    same([c.name for c in bpy.data.collections["Whole Avatar"].children], ["Showroom"])
+    scene, kitsu, rocks = (bpy.data.collections[n] for n in ("Showroom", "Kitsu", "Rocks"))
+    same([c.name for c in scene.children], ["Kitsu", "Rocks"], "a collection for each top object of more than one part, in Unity's order")
+    same(sorted(o.name.split(".")[0] for o in scene.objects), ["Floor", "Hat"], "one of a single part goes in the scene's")
+    same(sorted(o.name for o in rocks.objects), ["Rock 1", "Rock 2", "Rock 3"])
+    same(sorted(o.name.split(".")[0] for o in kitsu.objects), ["Body", "Fish", "Hat", "Jacket", "Kitsu", "Scarf"])
+    assert "Sun" not in made and "Main Camera" not in made and not bpy.data.lights and not bpy.data.cameras
+    floor, hat = scene.objects["Floor"], next(o for o in scene.objects if o.name.startswith("Hat"))
+    same(([round(v, 3) for v in floor.dimensions], at(hat)), ([10, 10, 0.1], [0, 0, 1.75]))
+    same((at(made["Rock 1"]), at(made["Rock 3"])), ([1, -3, 0], [-1, -3, 0]), "where the scene has them, in Blender's way round")
+    same((made["Rock 1"].data is made["Rock 2"].data is floor.data, made["Rock 3"].data is floor.data), (True, False),
+         "one mesh for Unity's cube in red, another for it in skin")
+    rig, worn = kitsu.objects["Kitsu"], next(o for o in kitsu.objects if o.name.startswith("Hat"))
+    same({o.parent for o in kitsu.objects if o.type == "MESH"}, {rig}, "the avatar is put together as its prefab is")
+    same((at(worn), worn.parent_bone), ([-2, 0, 1.75], "Head"), "two metres to the side, its hat on its head")
+    same(sorted(o.name.split(".")[0] for o in kitsu.objects if o.hide_get()), ["Fish", "Scarf"])
+    same([m.name for m in made["Rock 3"].data.materials], ["Skin"])
+    same((len(bpy.data.meshes), len(bpy.data.armatures)), (4, 1), "nothing's left of what came with the models")
+    same(importing.used_here()[0]["objects"], 11)
+
+
+def a_scene_from_a_unity_project():
+    """The same as from a package, and nothing in the project touched."""
+    folder = Path(os.environ["HOARD_DATA_DIR"]).parent / "Unity" / "My Avatar"
+    all_of_it = lambda: {p.as_posix(): (p.stat().st_mtime_ns, p.stat().st_size) for p in folder.rglob("*")}   # noqa: E731
+    before = all_of_it()
+    _, there = scene_put_together()
+    places = {n: (at(o), o.hide_get()) for n, o in there.items()}
+    bpy.ops.wm.read_homefile(use_empty=True, use_factory_startup=False)
+    session.load()
+    ask = bpy.context.window_manager.hoard
+    try:
+        ask.where = "PROJECTS"
+        _, here = scene_put_together("My Avatar")
+        same({n: (at(o), o.hide_get()) for n, o in here.items()}, places)
+        same(all_of_it(), before, "nothing in it was touched")
+    finally:
+        ask.where = "PRODUCTS"
+
+
+def a_scene_thats_stopped_leaves_nothing():
+    choose("Whole Avatar", "SCENE")
+    before = {k: {t.as_pointer() for t in getattr(bpy.data, k)} for k in importing.ALL_KINDS}
+    lib, product, item, held = importing.chosen(found("Whole Avatar", "SCENE", "Assets/Kitsu/Scenes/Showroom.unity"))
+    work, answer, asked = importing.bring_scene(bpy.context, lib, product, item, held), None, 0
+    try:
+        while True:
+            todo = work.send(answer)
+            asked += 1
+            if asked == 3:   # (a model is in, and the next is to come)
+                assert len(bpy.data.objects) > 1
+                work.throw(contents.Stopped())
+            answer = todo(lambda part: None, lambda: None)
+    except contents.Stopped:
+        pass
+    same({k: {t.as_pointer() for t in getattr(bpy.data, k)} for k in importing.ALL_KINDS}, before)
+    same(len(bring("Whole Avatar", "SCENE", "Assets/Kitsu/Scenes/Showroom.unity")), 11, "and then the button brings it all in")
+
+
 def a_unity_material():
     bpy.ops.mesh.primitive_cube_add()
     ob = bpy.context.active_object
@@ -1986,6 +2068,7 @@ for t in [the_library, choosing_a_product, a_unity_avatar_with_its_textures, sav
           each_file_has_a_picture, one_damaged_image_doesnt_stop_the_others, whats_in_a_prefab, from_a_unity_project, a_model_of_yours_goes_to_a_unity_project, only_in_the_projects_own_assets, kept_in_the_asset_browser, a_picture_of_something_of_your_own, a_pictures_edge_is_mended, animated_pictures, an_avatar_as_unity_has_it, an_outfit_goes_on_the_avatar_thats_here, an_outfit_with_no_avatar_to_go_on,
           into_a_collection_thats_hidden, an_avatar_whose_model_was_unpacked, an_outfit_thats_unusual_in_every_way, how_big_an_outfits_bones_become, an_avatars_toggles, toggles_of_what_an_avatar_is_given, one_model_used_twice, a_hard_part_on_an_outfits_own_bone, a_model_with_one_top_node,
           a_models_own_materials, two_groups_of_one_bone, the_list_after_a_new_file, a_prefab_thats_stopped_leaves_nothing, prefabs_with_something_missing, a_unity_material,
+          a_whole_unity_scene, a_scene_from_a_unity_project, a_scene_thats_stopped_leaves_nothing,
           shape_keys_blender_never_writes, shape_keys_set_past_what_unity_shows, bones_in_collections, bones_that_are_added, constraints_bones_arent_sent_to_unity, ticks_in_other_folders_and_searches, a_drop_thats_refused, armatures_that_arent_merged, a_bone_a_prefab_puts_a_mesh_on_instead,
           an_avatars_constraints, an_outfits_constraints_on_the_avatar_thats_here, a_matcap, a_material_onto_a_part, what_dragging_a_material_lights_up, a_card_goes_with_the_pointer,
           a_drag_begins_once_blender_is_done_with_the_press, a_product_in_its_folders, drawings_of_whats_in_a_unity_project, switched_off_and_on]:

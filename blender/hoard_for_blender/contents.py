@@ -22,14 +22,15 @@ from urllib.parse import unquote
 from . import library, unity
 from .shared import packagereader, rules
 
-MODEL, BLEND, IMAGE, PREFAB, MATERIAL = "MODEL", "BLEND", "IMAGE", "PREFAB", "MATERIAL"
-ORDER = (PREFAB, MODEL, BLEND, MATERIAL, IMAGE)   # as the panel has them
+MODEL, BLEND, IMAGE, PREFAB, MATERIAL, SCENE = "MODEL", "BLEND", "IMAGE", "PREFAB", "MATERIAL", "SCENE"
+ORDER = (PREFAB, SCENE, MODEL, BLEND, MATERIAL, IMAGE)   # as the panel has them
 KINDS = {**dict.fromkeys((".fbx", ".obj", ".glb", ".gltf", ".vrm", ".stl", ".ply", ".usd", ".usda", ".usdc", ".usdz", ".abc", ".dae"), MODEL),
          ".blend": BLEND,
          **dict.fromkeys((".png", ".jpg", ".jpeg", ".tga", ".tif", ".tiff", ".bmp", ".psd", ".exr", ".hdr", ".webp"), IMAGE)}
-UNITY = {".prefab": PREFAB, ".mat": MATERIAL}   # what only a Unity package can say enough about: they name others by GUID
+UNITY = {".prefab": PREFAB, ".unity": SCENE, ".mat": MATERIAL}   # what only a Unity package can say enough about: they name others by GUID
+TEXTS = (PREFAB, SCENE, MATERIAL)   # those Unity saves as text, to be read whole
 ARCHIVES = (".zip", ".unitypackage")
-FORMAT = 3                       # of what's kept about each archive: raised when more is
+FORMAT = 4                       # of what's kept about each archive: raised when more is (4: scenes)
 MAX_LISTED = 20_000              # files listed for one download
 MAX_IN_PROJECT = 300_000         # files and folders looked at in a Unity project
 SWITCHES = (".controller", ".anim", ".asset", ".overridecontroller", ".blendtree")   # what an avatar's toggles are made of: read, never listed

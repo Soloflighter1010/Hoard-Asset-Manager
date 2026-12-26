@@ -111,9 +111,12 @@ class Rig:
 class Assembler:
     """Puts one prefab together in a collection."""
 
-    def __init__(self, context, prefab: prefabs.Prefab, dressed: dressing.Dressed, kits: dict[str, Kit], collection, material, merge: bool = True):
+    def __init__(self, context, prefab: prefabs.Prefab, dressed: dressing.Dressed, kits: dict[str, Kit], collection, material, merge: bool = True,
+                 share: dict | None = None):
         self.context, self.prefab, self.dressed, self.kits, self.collection, self.material = context, prefab, dressed, kits, collection, material
         self.merge = merge                   # whether an outfit's bones become the avatar's, or its skeleton stays its own
+        self.share = share                   # {(a mesh, its materials): the mesh data that's that}, for a scene: one of a hundred rocks is
+                                             # each of them (only one nothing bends or changes, and only within what's put together with it)
         self.sets: dict = {}                 # {what an armature is called in Unity: the avatar's bones that are its}
         self.past: set = set()               # {the shape keys that are set past what Unity shows}
         self.stood: dict = {}
@@ -302,20 +305,26 @@ class Assembler:
             sources[node] = (kit, name)
         bound, rigid = [], []
         for node, (kit, name) in sources.items():
+            key = (node.mesh, tuple(node.materials) if node.materials is not None else None) if self.share is not None and not (
+                node.skinned or node.bones or node.shapes or node in self.dressed.cut) else None
+            shared = self.share.get(key) if key is not None else None
             if kit is None:
-                ob, base = primitive(name), Matrix()
+                ob, base = (bpy.data.objects.new(name, shared) if shared is not None else primitive(name)), Matrix()
             else:
                 source = kit.meshes[name]
                 base = kit.where[source]
                 if source in kit.used:
                     ob = source.copy()
-                    ob.data = source.data.copy()
+                    ob.data = shared if shared is not None else source.data.copy()
                 else:
                     ob = source
                     kit.used.add(source)
             ob.parent = None
             call(ob, bpy.data.objects, node.name)
-            call(ob.data, bpy.data.meshes, node.name)
+            if shared is None:   # (one that's shared is called what it is: the model's mesh, or Unity's cube)
+                call(ob.data, bpy.data.meshes, node.name if key is None else name)
+            if key is not None:
+                self.share.setdefault(key, ob.data)
             self.link(ob)
             self.made[node] = ob
             if not self.dressed.visible(node) or node.lod:
