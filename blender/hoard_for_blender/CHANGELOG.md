@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.0
+
+- **A picture beside every file.** Prefabs, models, materials and images show the picture Unity keeps of them in a package,
+  and an image it kept none of, or one in a `.zip`, has a picture made from it as you scroll to it. Choose a file to see
+  its picture bigger, below **Import**.
+- **What's in a prefab,** before you import it. **What's in It** lists its parts, their materials and what's hidden at first,
+  and says when it uses files that aren't in the download.
+
 ## 0.4.0
 
 - **A whole avatar, as it is in Unity.** Choose **Prefabs** in a Unity package's list and import one. Hoard puts it together

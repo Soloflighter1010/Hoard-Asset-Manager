@@ -37,8 +37,8 @@ def material(name: str, textures: dict, colour: str = "{r: 1, g: 1, b: 1, a: 1}"
     return "\n".join(lines).encode()
 
 
-def package(assets: dict, metas: dict | None = None) -> bytes:
-    """A .unitypackage as Unity makes one: {guid: (path, bytes, or None for a folder)}."""
+def package(assets: dict, metas: dict | None = None, pictures: dict | None = None) -> bytes:
+    """A .unitypackage as Unity makes one: {guid: (path, bytes, or None for a folder)}. pictures: Unity's own of some, by GUID."""
     raw = io.BytesIO()
     with tarfile.open(fileobj=raw, mode="w", format=tarfile.USTAR_FORMAT) as tar:
         def add(name, data):
@@ -51,6 +51,8 @@ def package(assets: dict, metas: dict | None = None) -> bytes:
                 add(f"{guid}/asset", data)
             add(f"{guid}/asset.meta", (metas or {}).get(guid) or f"fileFormatVersion: 2\nguid: {guid}\n".encode() + b"DefaultImporter:\n" * 12)
             add(f"{guid}/pathname", path.encode())
+            if pictures and guid in pictures:
+                add(f"{guid}/preview.png", pictures[guid])
     return gzip.compress(raw.getvalue())
 
 
@@ -86,7 +88,7 @@ def avatar(models: Path) -> bytes:
         HAIR_MAP: ("Assets/Kitsu/Rusk/Textures/hair.png", read("hair.png")),
         NORMAL_MAP: ("Assets/Kitsu/Rusk/Textures/body_n.png", read("body_n.png")),
         SCRIPT: ("Assets/Kitsu/Rusk/Editor/Setup.cs", b"class Setup {}"),
-    }, {FBX: meta})
+    }, {FBX: meta}, {FBX: read("cloth.png"), HAIR_MAP: read("hair.png")})
 
 
 def whole(models: Path) -> bytes:

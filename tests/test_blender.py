@@ -6,6 +6,7 @@ import importlib
 import json
 import os
 import re
+import shutil
 import sys
 import tempfile
 import types
@@ -48,7 +49,7 @@ class Built(IsolatedTestCase):
         (models / "textures").mkdir(parents=True)
         for f in ("avatar.fbx", "hoodie.fbx", "hat.obj", "hat.mtl", "hat.gltf", "hat.bin", "hat.stl", "hat.ply", "hat.usdc", "hat.abc", "hat.glb", "hat.blend",
                   "body.png", "hair.png", "body_n.png", "cloth.png", "textures/felt.png"):
-            (models / f).write_bytes(PNG if f.endswith("png") else b"mtllib hat.mtl\nf 1 2 3\n" if f.endswith("obj") else f.encode() * 9)
+            (models / f).write_bytes(PNG + f.encode() if f.endswith("png") else b"mtllib hat.mtl\nf 1 2 3\n" if f.endswith("obj") else f.encode() * 9)
         cls.models = models
 
     def setUp(self):
@@ -268,6 +269,36 @@ class LookingInside(Built):
         with mock.patch.object(self.contents, "read_archive", side_effect=ValueError("read again")):
             self.assertEqual(len(self.look("Booth/Kitsu Studio/Rusk Avatar")[2].unread), 1, "changed since: read again")
 
+    def test_unitys_own_pictures_are_kept(self):
+        png = lambda name: (self.models / name).read_bytes()   # noqa: E731
+        lib, p, held = self.look("Booth/Kitsu Studio/Rusk Avatar")
+
+        def picture(item):
+            """What's kept of it."""
+            file, at, size = item.picture
+            return file.read_bytes()[at:at + size]
+        of = {i.name: i for i in held.items}
+        self.assertEqual((picture(of["Rusk.fbx"]), picture(of["hair.png"])), (png("cloth.png"), png("hair.png")))
+        self.assertEqual((of["body.png"].picture, of["M_Rusk_Body.mat"].picture), (None, None))
+        inside = {i.name: i for i in self.look("Booth/Kitsu Studio/\u30ad\u30c4\u30cd\u306e\u30d1\u30fc\u30ab\u30fc")[2].items if len(i.inside) == 2}
+        self.assertEqual(picture(inside["Rusk.fbx"]), png("cloth.png"), "and of a package in a .zip")
+        with mock.patch.object(self.contents, "MAX_PICTURES", len(png("cloth.png")) + 5):
+            shutil.rmtree(self.home / "kept")
+            of = {i.name: i for i in self.look("Booth/Kitsu Studio/Rusk Avatar")[2].items}
+        self.assertEqual((picture(of["Rusk.fbx"]), of["hair.png"].picture), (png("cloth.png"), None), "past what's kept for one, the rest go without")
+        self.assertIsNone(self.contents.look(lib, p, None).items[0].picture, "with nowhere to keep them, there are none")
+
+    def test_pictures_of_archives_looked_in_longest_ago_go_first(self):
+        keep = self.home / "kept"
+        keep.mkdir()
+        for n in range(4):
+            for ending, data in ((".json", b"{}"), (".pictures", b"x" * 10)):
+                (keep / f"{n}{ending}").write_bytes(data)
+                os.utime(keep / f"{n}{ending}", (n + 1, n + 1))
+        with mock.patch.object(self.contents, "MAX_PICTURES_KEPT", 20), mock.patch.object(self.contents, "MAX_KEPT", 3):
+            self.contents._tidy(keep)
+        self.assertEqual(sorted(f.name for f in keep.iterdir()), ["1.json", "2.json", "2.pictures", "3.json", "3.pictures"])
+
     def test_a_models_textures(self):
         lib, p, held = self.look("Booth/Kitsu Studio/Rusk Avatar")
         model = held.of("MODEL")[0]
@@ -464,7 +495,7 @@ class TheAddOn(Built):
     def words() -> set:
         """Everything the add-on says: say()'s, what's drawn, and why something couldn't be done."""
         out, drawn = set(), {"text", "name", "description"}
-        for f in ("library", "contents", "importing", "panel", "credits", "unpacking", "prefabs"):   # (prefabs: Hoard's own, whose words it says)
+        for f in ("library", "contents", "importing", "panel", "credits", "unpacking", "seeing", "prefabs"):   # (prefabs: Hoard's own, whose words it says)
             tree = ast.parse(((REPO / "hoard" if f == "prefabs" else SOURCE) / f"{f}.py").read_text("utf-8"))
             for n in ast.walk(tree):
                 if isinstance(n, ast.Call):

@@ -6,7 +6,7 @@ import re
 from pathlib import Path
 
 from . import contents
-from .shared import animators, dressing, packagereader, prefabs, toggles, unitymaterials
+from .shared import animators, dressing, packagereader, prefabparts, prefabs, toggles, unitymaterials
 
 MOST_TEXT = 512 << 20            # of prefabs and materials, kept in memory while one is worked out
 FEW = 80                         # pictures that come out with the models, rather than in a reading of their own
@@ -112,6 +112,12 @@ def _named(package: Package, first: str) -> tuple[set[str], set[tuple]]:
     return seen, more
 
 
+def parts(lib, product, item, held, folder: Path, stop) -> dict:
+    """What a prefab is made of, to read (prefabparts.said). Its models are taken out into folder. Raises contents.CantOpen."""
+    got = prefab(lib, product, item, held, folder, lambda part: None, stop, pictures=False)
+    return prefabparts.said(got.prefab, got.dressed, got.package)
+
+
 class Unpacked:
     """A prefab ready to be put together: prefab, dressed, package (where its files are), and missing (how many of what it uses
     isn't in the product: {"a model": 2, "a material": 1})."""
@@ -132,15 +138,15 @@ def _all_texts(lib, product, item, package: Package, tell, stop) -> set[str]:
     return named
 
 
-def prefab(lib, product, item, held, folder: Path, tell, stop) -> Unpacked:
-    """Everything a prefab needs, taken out into folder, and what it comes to. Raises contents.CantOpen."""
+def prefab(lib, product, item, held, folder: Path, tell, stop, pictures: bool = True) -> Unpacked:
+    """Everything a prefab needs, taken out into folder, and what it comes to. pictures: its materials' too. Raises contents.CantOpen."""
     package = Package(held, item.archive)
     named = _all_texts(lib, product, item, package, lambda part: tell(part * 0.3), stop)
     of = lambda which: [package.items[g] for g in named if g in package.items and package.items[g].kind == which]   # noqa: E731
     models = [i for i in of(contents.MODEL) if i.name.lower().endswith(".fbx")]
     materials = [i.guid for i in of(contents.MATERIAL)]
-    pictures = package.pictures_of(materials)
-    early = pictures if len(pictures) <= FEW else []
+    early = package.pictures_of(materials) if pictures else []
+    early = early if len(early) <= FEW else []
     if models or early:
         package.where.update(contents.take_out(lib, product, [*models, *early], folder / "a", lambda part: tell(0.3 + part * 0.5), stop))
     try:
@@ -150,7 +156,7 @@ def prefab(lib, product, item, held, folder: Path, tell, stop) -> Unpacked:
     dressed = dressing.dress(made, package)
     toggles.begin(dressed, made, package, stop)
     used = list(dict.fromkeys(ref[0] for n in made.nodes if n.mesh for ref in n.materials or [] if ref[0]))
-    late = [i for i in package.pictures_of(used) if i not in package.where]
+    late = [i for i in package.pictures_of(used) if i not in package.where] if pictures else []
     if late:
         package.where.update(contents.take_out(lib, product, late, folder / "b", lambda part: tell(0.8 + part * 0.2), stop))
     missing: dict[str, int] = {}

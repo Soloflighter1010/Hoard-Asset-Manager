@@ -1,4 +1,4 @@
-<!-- Translated from Hoard-for-Blender (English 044c08540440). When the English page changes: python3 scripts/wiki_translations.py --diff -->
+<!-- Translated from Hoard-for-Blender (English 99838d43f06b). When the English page changes: python3 scripts/wiki_translations.py --diff -->
 <p><sub><a href="Hoard-for-Blender">English</a> · <b>日本語</b> · <a href="Hoard-for-Blender-사용법">한국어</a> · AIの助けを借りて英語版から翻訳したページです。英語版と内容が違うときは、英語版が正しい情報です。おかしな訳を見つけたら<a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=translation.yml">翻訳の修正</a>で教えてください。</sub></p>
 
 **Hoard for Blender** は、HoardがダウンロードしたものをBlenderに持ち込みます。ファイルを探したり、展開したり、もう一度ダウンロードしたりせずに、モデルをインポートできます。Blender 4.0以降で使えます。
@@ -23,6 +23,11 @@
 大きなパッケージは読み込みに少し時間がかかります。進み具合はステータスバーに表示され、**Esc** で中止できます。まとめてインポートしているときは、すでに入ったモデルは残ります。インポートは一度に1つずつです。インポートは、Blenderのほかの操作と同じように元に戻せます。まとめてインポートしたモデルも、1回で元に戻ります。
 
 表示は、Blenderの言語に合わせて英語、日本語、韓国語になります。
+
+## ダウンロードの中身を見る
+
+- **ファイルごとに画像が付きます**(0.5.0)。名前の横に、Unityがパッケージの中に持っているプレビュー画像が出ます。プレビューのない画像や `.zip` の中の画像は、スクロールして表示されたときに画像から作ります。ファイルを選ぶと、**インポート** の下に大きく表示されます。小さなコピーはアドオンのフォルダーに保存するので、次からは早く表示されます。画像のないファイルには、種類のアイコンが出ます。
+- プレハブの **インポート** の下の **中身**(0.5.0)で、インポートせずにパーツを一覧にできます。何が何の中にあるか、それぞれのマテリアル、最初は非表示のものがわかります。使っているのにダウンロードに入っていないファイルの数も出ます。
 
 ## プレハブ
 

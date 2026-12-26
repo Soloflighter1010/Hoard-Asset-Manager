@@ -152,7 +152,17 @@
   "Imported {} models.": "{}個のモデルをインポートしました。",
   "Imported {} of {} models.": "{}個のモデルをインポートしました(全{}個)。",
   "Stopped after {} of {} models.": "中止しました。{}個のモデルはインポート済みです(全{}個)。",
-  "{} of their textures couldn't be found.": "テクスチャ{}枚が見つかりませんでした。"
+  "{} of their textures couldn't be found.": "テクスチャ{}枚が見つかりませんでした。",
+  "What's in It": "中身",
+  "List this prefab's parts, their materials, and what's hidden at first, without importing it": "インポートせずに、このプレハブのパーツとマテリアル、最初は非表示のものを一覧にします",
+  "Reading it...": "読み取り中...",
+  "It's a whole avatar.": "アバター全体です。",
+  "It has 1 part.": "パーツは1個です。",
+  "It has {} parts.": "パーツは{}個です。",
+  "1 is hidden at first.": "そのうち1個は、最初は非表示です。",
+  "{} are hidden at first.": "そのうち{}個は、最初は非表示です。",
+  "There's nothing to see in it. Prefabs like this hold things such as settings, sounds or lights.": "見えるものは入っていません。こうしたプレハブには、設定や音、ライトなどが入っています。",
+  "Couldn't read the parts of {}.": "{}のパーツは読み取れませんでした。"
  },
  "ko": {
   "The catalog.json in that folder isn't Hoard's.": "그 폴더의 catalog.json은 Hoard의 것이 아니에요.",
@@ -307,6 +317,16 @@
   "Imported {} models.": "모델 {}개를 가져왔어요.",
   "Imported {} of {} models.": "모델 {}개를 가져왔어요(전체 {}개).",
   "Stopped after {} of {} models.": "중지했어요. 모델 {}개는 가져왔어요(전체 {}개).",
-  "{} of their textures couldn't be found.": "텍스처 {}개를 찾지 못했어요."
+  "{} of their textures couldn't be found.": "텍스처 {}개를 찾지 못했어요.",
+  "What's in It": "들어 있는 것",
+  "List this prefab's parts, their materials, and what's hidden at first, without importing it": "가져오지 않고 이 프리팹의 파트와 머티리얼, 처음에 숨겨진 것을 보여 줘요",
+  "Reading it...": "읽는 중...",
+  "It's a whole avatar.": "아바타 전체예요.",
+  "It has 1 part.": "파트가 1개 있어요.",
+  "It has {} parts.": "파트가 {}개 있어요.",
+  "1 is hidden at first.": "그중 1개는 처음에 숨겨져 있어요.",
+  "{} are hidden at first.": "그중 {}개는 처음에 숨겨져 있어요.",
+  "There's nothing to see in it. Prefabs like this hold things such as settings, sounds or lights.": "눈에 보이는 건 없어요. 이런 프리팹에는 설정, 소리, 조명 같은 것이 들어 있어요.",
+  "Couldn't read the parts of {}.": "{}의 파트는 읽지 못했어요."
  }
 }

@@ -45,6 +45,14 @@ one step.
 
 It's in English, Japanese and Korean, whichever Blender is in.
 
+## Seeing what's in a download
+
+- **Each file has a picture** beside its name (0.5.0): the one Unity keeps of it in the package. An image Unity kept none of,
+  or one in a `.zip`, has one made from it as you scroll to it. Choose a file to see its picture bigger, below **Import**. The
+  small copies are kept in the add-on's own folder, so the next look is quicker. A file with no picture has its kind's icon.
+- **What's in It** (0.5.0), below a prefab's **Import**, lists its parts without importing it: what's in what, each part's
+  materials, and which are hidden at first. It also says how many files it uses that aren't in the download.
+
 ## Prefabs
 
 A Unity package's prefabs are its avatars and outfits as their maker, or you, set them up. Choose **Prefabs** in a product's

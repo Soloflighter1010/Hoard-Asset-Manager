@@ -8,12 +8,13 @@ from urllib.parse import quote
 import bpy
 from bpy.props import BoolProperty, CollectionProperty, EnumProperty, FloatProperty, IntProperty, StringProperty
 
-from . import contents, credits, importing, library, session
+from . import contents, credits, importing, library, seeing, session
 from .words import say
 
 NO_ROOM = 6                      # rows a list shows until you drag it taller
 NO_PICTURE, TO_COME = (bpy.types.UILayout.bl_rna.functions["label"].parameters["icon"].enum_items[i].value for i in ("PACKAGE", "BLANK1"))
 SMALLEST, AS_BIG_AS_IT_GOES = 3.0, 100.0   # sizes of the products' pictures (HoardPreferences.wide)
+MOST_PARTS = 60                  # of a prefab, listed
 REST = 27                        # how tall the tab is without the pictures, in buttons: the search, the product chosen, its files, Import
 _sets: list = []                 # (Blender doesn't keep a menu's names for itself: they have to be held here)
 
@@ -322,7 +323,9 @@ class HOARD_UL_files(bpy.types.UIList):
             box = row.row(align=True)
             box.enabled = bool(importing.importers(f.name))
             box.prop(item, "ticked", text="")
-        _named(row, context, f.name, f.source if f.name in session.state.twins else None, icon=self.ICONS[f.kind])   # (which is which)
+        picture = seeing.picture(f)
+        _named(row, context, f.name, f.source if f.name in session.state.twins else None,   # (which is which)
+               **({"icon_value": picture} if picture else {"icon": self.ICONS[f.kind]}))
         _import_button(row, f, index, text="", icon="IMPORT", emboss=False)
 
     def filter_items(self, context, data, name):
@@ -453,7 +456,13 @@ class HOARD_PT_product(_Tab, bpy.types.Panel):
             if ticked:
                 self.several(context, layout, ask, ticked)
             elif 0 <= ask.file < len(s.files):
-                self.file(context, layout, ask, s.files[ask.file])
+                item = s.files[ask.file]
+                self.file(context, layout, ask, item)
+                if item.kind == contents.PREFAB:
+                    self.parts(context, layout, ask.file, item)
+                picture = seeing.picture(item)
+                if picture:   # (below the button: that stays where it is as the picture comes)
+                    layout.box().template_icon(icon_value=picture, scale=min(_across(context) - 1, 10))
         else:
             _wrapped(layout, context, say("There's nothing in it that Blender can open."), "INFO")
         if held.unread:
@@ -521,6 +530,57 @@ class HOARD_PT_product(_Tab, bpy.types.Panel):
         layout.prop(ask, "textures")
         if item.name.lower().endswith(".vrm") and not importing.operator("import_scene.vrm"):
             _wrapped(layout, context, say("With the VRM add-on, Blender also brings in its expressions, springs and materials."), "INFO")
+
+
+    @staticmethod
+    def parts(context, layout, at, item):
+        """What a prefab is made of, once you ask."""
+        open_ = session.state.open_parts == seeing.key(item)
+        layout.operator("hoard.whats_in_it", icon="DISCLOSURE_TRI_DOWN" if open_ else "DISCLOSURE_TRI_RIGHT").at = at
+        if not open_:
+            return
+        box, made = layout.box(), seeing.parts(item)
+        if made is None:
+            box.label(text="Reading it...")
+            return
+        if isinstance(made, str):
+            _wrapped(box, context, say(made), "ERROR")
+            return
+        for text, icon in _said(made):
+            _wrapped(box, context, text, icon)
+        if not any(p["part"] for p in made["parts"]):
+            return
+        col = box.column(align=True)
+        for p in made["parts"][:MOST_PARTS]:
+            row = col.row(align=True)
+            row.active = not p["hidden"]
+            if p["deep"]:
+                row.separator(factor=min(p["deep"], 6) * 1.5)
+            icon = "HIDE_ON" if p["hidden"] else "MESH_DATA" if p["part"] else "OUTLINER_OB_ARMATURE" if p["of"] else "EMPTY_AXIS"
+            _named(row, context, p["name"], ", ".join(m["name"] for m in p["materials"]) or None, icon=icon)
+        more = len(made["parts"]) - MOST_PARTS + made["more"]
+        if more > 0:
+            box.label(text=say("and {} more").format(more), translate=False)
+
+
+def _said(made: dict) -> list[tuple[str, str]]:
+    """What a prefab is made of, in sentences: (one, its icon)."""
+    seen = [p for p in made["parts"] if p["part"]]
+    hidden = sum(p["hidden"] for p in seen)
+    if seen:
+        words = [say("It's a whole avatar.")] if made["avatar"] else []
+        words.append(say("It has 1 part.") if len(seen) == 1 else say("It has {} parts.").format(f"{len(seen):,}"))
+        if hidden:
+            words.append(say("1 is hidden at first.") if hidden == 1 else say("{} are hidden at first.").format(f"{hidden:,}"))
+        out = [(" ".join(words), "NONE")]
+    else:
+        out = [(say("There's nothing to see in it. Prefabs like this hold things such as settings, sounds or lights."), "INFO")]
+    needs = sum(made["needs"].values())
+    if needs:
+        out.append((say("Files it uses that aren't in this download: {}.").format(needs), "ERROR"))
+    if made["odd"]:
+        out.append((say("Couldn't read the parts of {}.").format(", ".join(made["odd"][:5])), "ERROR"))
+    return out
 
 
 class HOARD_PT_used(_Tab, bpy.types.Panel):
@@ -631,6 +691,28 @@ class HOARD_OT_tick(bpy.types.Operator):
         ending = lambda f: os.path.splitext(f.name)[1].lower()   # noqa: E731
         opens = {ending(f): bool(importing.importers(f.name)) for f in {ending(f): f for f in s.files}.values()}
         s.ticked = {f for f in s.files if f.kind == contents.MODEL and opens[ending(f)]} if self.on else set()
+        return {"FINISHED"}
+
+
+class HOARD_OT_whats_in_it(bpy.types.Operator):
+    """What a prefab is made of."""
+    bl_idname = "hoard.whats_in_it"
+    bl_label = "What's in It"
+    bl_description = "List this prefab's parts, their materials, and what's hidden at first, without importing it"
+    bl_options = {"INTERNAL"}
+    at: IntProperty(default=-1, options={"HIDDEN", "SKIP_SAVE"})
+
+    def execute(self, context):
+        """Read it, and show it; or put it away again."""
+        s = session.state
+        if not 0 <= self.at < len(s.files) or s.files[self.at].kind != contents.PREFAB:
+            return {"CANCELLED"}
+        item = s.files[self.at]
+        if s.open_parts == seeing.key(item):
+            s.open_parts = None
+            return {"FINISHED"}
+        s.open_parts = seeing.key(item)
+        seeing.ask(item)
         return {"FINISHED"}
 
 
@@ -756,6 +838,6 @@ class HOARD_OT_copy_credits(bpy.types.Operator):
 
 
 classes = (HoardRow, HoardAsk, HoardPreferences, HOARD_UL_products, HOARD_UL_files, HOARD_OT_reload,
-           HOARD_OT_choose_product, HOARD_OT_resize, HOARD_OT_tick, HOARD_OT_turn_to, HOARD_OT_choose_folder,
+           HOARD_OT_choose_product, HOARD_OT_resize, HOARD_OT_tick, HOARD_OT_whats_in_it, HOARD_OT_turn_to, HOARD_OT_choose_folder,
            HOARD_OT_open_page, HOARD_OT_open_in_hoard, HOARD_OT_open_folder, HOARD_OT_select_product, HOARD_OT_copy_credits,
            HOARD_PT_library, HOARD_PT_product, HOARD_PT_used)

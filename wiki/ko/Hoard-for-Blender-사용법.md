@@ -1,4 +1,4 @@
-<!-- Translated from Hoard-for-Blender (English 044c08540440). When the English page changes: python3 scripts/wiki_translations.py --diff -->
+<!-- Translated from Hoard-for-Blender (English 99838d43f06b). When the English page changes: python3 scripts/wiki_translations.py --diff -->
 <p><sub><a href="Hoard-for-Blender">English</a> · <a href="Hoard-for-Blenderの使い方">日本語</a> · <b>한국어</b> · AI의 도움을 받아 영어판에서 번역한 페이지예요. 영어판과 내용이 다르면 영어판이 맞는 정보예요. 이상한 번역을 찾으면 <a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=translation.yml">번역 수정</a>으로 알려 주세요.</sub></p>
 
 **Hoard for Blender**는 Hoard가 다운로드한 것을 Blender로 가져와요. 파일을 찾거나, 압축을 풀거나, 다시 다운로드하지 않고 모델을 가져올 수 있어요. Blender 4.0 이상에서 쓸 수 있어요.
@@ -23,6 +23,11 @@
 큰 패키지는 읽는 데 시간이 조금 걸려요. 얼마나 진행됐는지 상태 표시줄에 나오고, **Esc**로 중지할 수 있어요. 여러 모델을 가져오던 중이라면 이미 들어온 모델은 남아요. 가져오기는 한 번에 하나씩 해요. 가져온 것은 Blender의 다른 작업처럼 되돌릴 수 있고, 한꺼번에 가져온 모델도 한 번에 되돌려져요.
 
 화면은 Blender의 언어에 맞춰 영어, 일본어, 한국어로 나와요.
+
+## 다운로드에 든 것 보기
+
+- **파일마다 그림이 있어요**(0.5.0). 이름 옆에 Unity가 패키지 안에 넣어 둔 미리보기가 나와요. 미리보기가 없는 이미지나 `.zip` 안의 이미지는 스크롤해서 보일 때 이미지로 만들어요. 파일을 고르면 **가져오기** 아래에 크게 보여요. 작은 사본은 애드온 폴더에 보관해서 다음부터는 더 빨리 나와요. 그림이 없는 파일에는 종류 아이콘이 나와요.
+- 프리팹의 **가져오기** 아래에 있는 **들어 있는 것**(0.5.0)은 가져오지 않고 파트를 보여 줘요. 무엇이 무엇 안에 있는지, 파트마다 어떤 머티리얼을 쓰는지, 처음에 숨겨진 것이 무엇인지 알 수 있어요. 쓰는데 다운로드에 없는 파일이 몇 개인지도 알려 줘요.
 
 ## 프리팹
 
