@@ -22,7 +22,7 @@ In the 3D View, open the sidebar (press **N**) and choose the **Hoard** tab.
   bones, so posing the avatar moves its clothes too. See [Prefabs](#prefabs).
 - **Unity materials:** import a `.mat` for a Blender material that looks like it, with its textures, on the object you've
   selected. Or press on its name and drag it onto a part of something in the 3D View (0.7.0). Its picture goes along with the
-  pointer, and the faces it would go on light up (0.7.1).
+  pointer, and the faces it would go on light up (0.7.1). Among the pictures, you can drag one by its picture too.
 - **Import** a model: `.fbx`, `.obj`, `.glb`, `.gltf`, `.vrm`, `.stl`, `.ply`, `.usd` and `.abc` (and `.dae`, in Blenders
   that still open it), with Blender's own importers. Only the file you chose is taken out of its archive. It goes in a
   collection named after its product.
