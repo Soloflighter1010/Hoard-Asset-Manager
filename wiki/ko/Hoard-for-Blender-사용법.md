@@ -1,4 +1,4 @@
-<!-- Translated from Hoard-for-Blender (English e2a619f8b8d1). When the English page changes: python3 scripts/wiki_translations.py --diff -->
+<!-- Translated from Hoard-for-Blender (English 17923db13fb5). When the English page changes: python3 scripts/wiki_translations.py --diff -->
 <p><sub><a href="Hoard-for-Blender">English</a> · <a href="Hoard-for-Blenderの使い方">日本語</a> · <b>한국어</b> · AI의 도움을 받아 영어판에서 번역한 페이지예요. 영어판과 내용이 다르면 영어판이 맞는 정보예요. 이상한 번역을 찾으면 <a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=translation.yml">번역 수정</a>으로 알려 주세요.</sub></p>
 
 **Hoard for Blender**는 Hoard가 다운로드한 것을 Blender로 가져와요. 파일을 찾거나, 압축을 풀거나, 다시 다운로드하지 않고 모델을 가져올 수 있어요. Blender 4.0 이상에서 쓸 수 있어요.
@@ -11,7 +11,7 @@
 - **원하는 크기로.** 상품은 큰 이미지로 한 페이지씩 나와요. **+**와 **-** 돋보기로 더 크게도 작게도 할 수 있어요. 이미지가 사이드바 너비에 꽉 차면, 사이드바 가장자리를 끌어 넓혀 보세요. 이미지도 함께 커져요. 그 옆의 **이미지**와 **목록**으로 이미지와 목록을 바꿀 수 있어요. 고른 방식은 Blender가 기억해요.
 - **안에 든 것 보기.** 상품을 고르면 다운로드에 든 프리팹, 모델, `.blend` 파일, 머티리얼, 이미지가 나와요. `.zip`, `.unitypackage`, `.zip` 안의 `.unitypackage`에 든 것도 나와요. 보기만 할 때는 아무것도 풀지 않아요. 한 번 살펴본 압축 파일은 기억해 두므로 다음에는 바로 나와요.
 - **아바타를 Unity에서의 모습 그대로.** Unity **프리팹**을 가져오면 Hoard가 그대로 조립해요. 쓰는 모델을 모두 불러오고, 각 부분을 Unity와 같은 자리에 두고, Unity 머티리얼과 셰이프 키 값도 맞춰요. 의상은 아바타의 본에 붙기 때문에, 아바타의 포즈를 바꾸면 옷도 함께 움직여요. [프리팹](#프리팹)을 보세요.
-- **Unity 머티리얼:** `.mat`를 가져오면 같은 모습의 Blender 머티리얼을 텍스처와 함께 만들어, 선택한 오브젝트에 입혀요. 이름을 누른 채 3D 뷰에 있는 물체의 파츠로 드래그해도 돼요(0.7.0).
+- **Unity 머티리얼:** `.mat`를 가져오면 같은 모습의 Blender 머티리얼을 텍스처와 함께 만들어, 선택한 오브젝트에 입혀요. 이름을 누른 채 3D 뷰에 있는 물체의 파츠로 드래그해도 돼요(0.7.0). 드래그하는 동안 이미지가 포인터를 따라다니고, 입혀질 면이 빛나요(0.7.1).
 - **가져오기:** `.fbx`, `.obj`, `.glb`, `.gltf`, `.vrm`, `.stl`, `.ply`, `.usd`, `.abc`(지원하는 Blender에서는 `.dae`도)를 Blender의 가져오기 기능으로 읽어요. 압축 파일에서는 고른 파일만 꺼내요. 모델은 상품 이름의 컬렉션에 들어가요.
 - **한꺼번에 가져오기:** 원하는 모델에 체크하거나 **모두 고르기**를 누르면 한 번에 가져올 수 있어요. 체크 상자를 따라 끌면 여러 개를 이어서 고를 수 있어요. 모델마다 상품 컬렉션 안의 자기 컬렉션에 들어가므로, 하나만 숨길 수도 있어요.
 - **텍스처도 함께.** Unity 패키지의 모델은 Unity 머티리얼이 쓰는 이미지, 색, 노멀 맵을 입고 들어와요. Blender만으로 가져오면 회색이 되는 모델이에요. 모델이 텍스처 이름을 지정했다면, 다운로드에서 이름이 같은 이미지를 써요. 모델만 필요하면 **텍스처도 함께**의 체크를 끄세요. 셰이더 효과(lilToon이나 Poiyomi의 외곽선, 반짝이 등)는 Unity의 것이라 함께 오지 않아요.

@@ -274,6 +274,7 @@ The newest work, and what's left before 6.0 besides Unity 6 (#442).
 - [x] [#793](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/793) — Hoard for Blender: merge armatures, or don't.
 - [x] [#794](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/794) — Hoard for Blender: pictures of what's in a Unity project.
 - [ ] [#795](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/795) — Hoard for Blender: Poiyomi's glitter.
+- [x] [#798](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/798) — Hoard for Blender: show that a material is being dragged.
 - [ ] [#751](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/751) — The promo films, posters and store covers made again for 6.0.
 
 ## Later and research

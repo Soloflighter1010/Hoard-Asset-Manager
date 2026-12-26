@@ -13,7 +13,7 @@ from . import dragging, importing, panel, picturing, session, sketching, words
 bl_info = {
     "name": "Hoard",
     "author": "SoloFlighter",
-    "version": (0, 7, 0),
+    "version": (0, 7, 1),
     "blender": (4, 0, 0),
     "location": "3D View > Sidebar > Hoard",
     "description": "Import the assets you've downloaded with the Hoard app",
