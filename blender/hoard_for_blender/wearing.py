@@ -154,9 +154,10 @@ def _at(armature, name: str, posed: bool) -> Matrix:
     return armature.pose.bones[name].matrix if posed else armature.data.bones[name].matrix_local
 
 
-def wear(context, outfit, avatar, pairs: dict[str, str], objects: list, onto: str | None = None) -> None:
+def wear(context, outfit, avatar, pairs: dict[str, str], objects: list, onto: str | None = None) -> tuple[dict[str, str], Matrix]:
     """Put what's on the outfit's armature on the avatar's. pairs: matched's. objects: the outfit's. onto: the avatar's bone that
-    the outfit's own bones go in, where nothing else says (hair, on the head)."""
+    the outfit's own bones go in, where nothing else says (hair, on the head). Returns {a bone of the outfit's:
+    what it is on the avatar}, and how the outfit was moved, in the scene."""
     context.view_layer.update()
     world, fit = outfit.matrix_world.copy(), _Fit(outfit, avatar, pairs)
     skinned = {ob: weighted(ob) for ob in objects if ob.type == "MESH" and any(m.type == "ARMATURE" and m.object == outfit for m in ob.modifiers)}
@@ -213,6 +214,7 @@ def wear(context, outfit, avatar, pairs: dict[str, str], objects: list, onto: st
             hang(ob, avatar, onto, _at(avatar, onto, fit.there_posed) @ undone(avatar.data.bones[onto].matrix_local), fit.over @ at)
         else:
             ob.parent, ob.parent_type, ob.matrix_parent_inverse, ob.matrix_basis = avatar, "OBJECT", Matrix(), fit.over @ at
+    return names, avatar.matrix_world @ fit.over
 
 
 def hang(ob, avatar, bone: str, moved: Matrix, place: Matrix) -> None:

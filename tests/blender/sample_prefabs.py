@@ -13,13 +13,14 @@ GUID = {n: f"{k:032x}" for k, n in enumerate((
     "Kitsu.fbx", "Jacket.fbx", "Kitsu.prefab", "Mine.prefab", "Mine again.prefab", "Jacket.prefab", "Hat.prefab", "Fish.prefab", "Skin.mat", "Cloth.mat",
     "Red.mat", "FX.controller", "Values.asset", "Scarf on.anim", "Scarf off.anim", "Badge off.anim", "skin.png", "cloth.png", "Bare.prefab", "Broken.prefab", "Plain.prefab",
     "Unpacked.prefab", "Twins.prefab", "Brooch.prefab", "Single.fbx", "Single.prefab", "Old jacket.fbx", "Old jacket.prefab",
-    "Cape.fbx", "All unpacked.prefab", "Cape alone.prefab"), 0xE00)}
+    "Cape.fbx", "All unpacked.prefab", "Cape alone.prefab", "Odd.fbx", "Odd.prefab", "Held.prefab", "Moved.prefab", "Shiny.mat", "matcap.png", "mask.png", "Held jacket.prefab"), 0xE00)}
 CUBE = "{fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}"
 NONE = "{fileID: 0}"
 DESCRIPTOR = "{fileID: 542108242, guid: 67cc4cb7839cd3741b63733d5adf0442, type: 3}"
 FURY = "{fileID: 11500000, guid: d9e94e501a2d4c95bff3d5601013d923, type: 3}"
+HELD_BY = "{fileID: 1, guid: 58e2f01a24261a14cb82e6d3399e8b16, type: 3}"   # VRChat's constraints: which one it is, its fields say
 BIG = 0x7FFFFFFFFFFFFFFF
-KITSU, COAT, WORN_ONE, HAT, FISH, MINE, AGAIN = (1 << n for n in range(40, 47))   # one prefab's use of another: what's in it gets this in its number
+KITSU, COAT, WORN_ONE, HAT, FISH, MINE, AGAIN, HELD = (1 << n for n in range(40, 48))   # one prefab's use of another: what's in it gets this in its number
 
 
 # ----------------------------------------------------------------------------- Unity's text
@@ -106,14 +107,35 @@ def stand_in(number: int, kind: int, name: str, source: str, target: int, instan
     return (kind, number, name, {"m_CorrespondingSourceObject": ref(source, target), "m_PrefabInstance": here(instance), "m_PrefabAsset": NONE})
 
 
+KINDS = {"parent": ("PositionAtRest", "RotationAtRest"), "position": ("PositionAtRest",), "rotation": ("RotationAtRest", "RotationOffset"), "scale": ("ScaleAtRest",),
+         "aim": ("RotationAtRest", "RotationOffset", "AimAxis", "UseUpTransform"), "look": ("RotationAtRest", "RotationOffset", "Roll", "UseUpTransform")}
+
+
+def held(number: int, on: int, kind: str, *sources, **more) -> tuple:
+    """One of VRChat's constraints. sources: [(the number of a Transform, how much it counts)]."""
+    return (114, number, "MonoBehaviour", {"m_GameObject": here(on), "m_Enabled": 1, "m_Script": HELD_BY, "m_Name": "", "IsActive": 1, "GlobalWeight": 1, "TargetTransform": NONE,
+        "SolveInLocalSpace": 0, "FreezeToWorld": 0, "Locked": 1, **dict.fromkeys(KINDS[kind], xyz(0, 0, 0)), "Sources": {
+            **{f"source{n}": {"SourceTransform": here(source), "Weight": share, "ParentPositionOffset": xyz(0, 0, 0)} for n, (source, share) in enumerate(sources[:16])},
+            "totalLength": len(sources), "overflowList": [{"SourceTransform": here(source), "Weight": share} for source, share in sources[16:]]}, **more})
+
+
+def unitys(number: int, on: int, kind: int, name: str, *sources, **more) -> tuple:
+    """One of Unity's own. kind: Unity's number for it."""
+    return (kind, number, name, {"m_GameObject": here(on), "m_Enabled": 1, "m_Active": 1, "m_Weight": 1, "m_IsLocked": 1, **more,
+                                 "m_Sources": [{"sourceTransform": here(source), "weight": share} for source, share in sources]})
+
+
 # ----------------------------------------------------------------------------- the package
 
-def material(name: str, picture: str | None, floats: dict | None = None, tags: dict | None = None, shader: str = "0000000000000000f000000000000000") -> bytes:
-    """A material."""
+def material(name: str, picture: str | None, floats: dict | None = None, tags: dict | None = None, shader: str = "0000000000000000f000000000000000",
+             more: dict | None = None, colours: dict | None = None) -> bytes:
+    """A material. more: its other pictures, and colours: its other colours, by what the shader calls them."""
     return text((21, 2100000, "Material", {"serializedVersion": 8, "m_Name": name, "m_Shader": f"{{fileID: 46, guid: {shader}, type: 0}}",
         "m_CustomRenderQueue": -1, "stringTagMap": tags or "{}", "m_SavedProperties": {"serializedVersion": 3, "m_TexEnvs": [
-            {"_MainTex": {"m_Texture": ref(picture, 2800000) if picture else NONE, "m_Scale": "{x: 1, y: 1}", "m_Offset": "{x: 0, y: 0}"}}],
-            "m_Floats": [{k: v} for k, v in (floats or {}).items()], "m_Colors": [{"_Color": "{r: 1, g: 0.5, b: 0.25, a: 1}"}]}}))
+            {"_MainTex": {"m_Texture": ref(picture, 2800000) if picture else NONE, "m_Scale": "{x: 1, y: 1}", "m_Offset": "{x: 0, y: 0}"}},
+            *({k: {"m_Texture": ref(v, 2800000), "m_Scale": "{x: 1, y: 1}", "m_Offset": "{x: 0, y: 0}"}} for k, v in (more or {}).items())],
+            "m_Floats": [{k: v} for k, v in (floats or {}).items()], "m_Colors": [{"_Color": "{r: 1, g: 0.5, b: 0.25, a: 1}"}, *(
+                {k: "{" + ", ".join(f"{c}: {n}" for c, n in zip("rgba", v)) + "}"} for k, v in (colours or {}).items())]}}))
 
 
 def clip(name: str, *curves) -> bytes:
@@ -192,7 +214,7 @@ def numbered(data: bytes, name: str, first: int) -> int:
     return first + 10 + 10 * [n.name for n in fbxparts.read(data).nodes].index(name)
 
 
-def package(kitsu: bytes, jacket: bytes, single: bytes, cape: bytes) -> tuple[dict, dict]:
+def package(kitsu: bytes, jacket: bytes, single: bytes, cape: bytes, odd: bytes) -> tuple[dict, dict]:
     """({a GUID: (its path, its bytes)}, {a GUID: its .meta}) for sample_library.package(). What's in it:
 
     - Kitsu.prefab: the avatar. Its model with VRChat's descriptor on it; the jacket, a hat and a fish, each a prefab of its own;
@@ -212,18 +234,27 @@ def package(kitsu: bytes, jacket: bytes, single: bytes, cape: bytes) -> tuple[di
     - Old jacket.prefab: a model whose settings give it none of Unity's materials, though one has its material's name.
     - Plain.prefab: Kitsu.prefab without the jacket.
     - Bare.prefab: nothing to see. Broken.prefab: a model that isn't in the package.
+    - Odd.prefab: a model with the shape keys Blender's own never has (make_models.py), its "Tenfold" set to 100.
+    - Held.prefab: Kitsu.prefab with its smile set to 400, and constraints: a ball that goes with a hand, an eye that looks at it, a pin that
+      goes sideways with both, a dial on a stand that turns with it by two of its ways, an arm that turns half as much as the other, a head that
+      faces a hand; and five that do nothing, or that Blender hasn't got.
+    - Held jacket.prefab: Jacket.prefab, whose ribbon turns half as much as its sleeve, with a cube on it that stays by the sleeve.
+    - Moved.prefab: the cape, whose sleeve's part of the mesh this prefab puts on the spine instead.
+    The last four are in a folder of their own. Shiny.mat has a matcap, half added to its colour where its mask is dark.
     """
     of = {}
-    for name, data in (("Kitsu.fbx", kitsu), ("Jacket.fbx", jacket), ("Single.fbx", single), ("Cape.fbx", cape)):
+    for name, data in (("Kitsu.fbx", kitsu), ("Jacket.fbx", jacket), ("Single.fbx", single), ("Cape.fbx", cape), ("Odd.fbx", odd)):
         found = fbxparts.numbers(fbxparts.read(data), "")
         of[name] = lambda kind, place, found=found: next(n for n, (k, p) in found.items() if k == kind and p.rsplit("/", 1)[-1] == place)
     body, coat = of["Kitsu.fbx"], of["Jacket.fbx"]
     inside = lambda instance, number: (instance ^ number) & BIG   # noqa: E731
     jacket_top, ribbon = coat("GameObject", ""), coat("Transform", "Ribbon")
     files = {
-        "Kitsu.fbx": kitsu, "Jacket.fbx": jacket, "Single.fbx": single, "Cape.fbx": cape, "Old jacket.fbx": jacket, "FX.controller": controller(), "Values.asset": values(Clothes_Scarf=0),
+        "Kitsu.fbx": kitsu, "Jacket.fbx": jacket, "Single.fbx": single, "Cape.fbx": cape, "Odd.fbx": odd, "Old jacket.fbx": jacket, "FX.controller": controller(), "Values.asset": values(Clothes_Scarf=0),
         "Skin.mat": material("Skin", "skin.png"), "Red.mat": material("Red", None),
         "Cloth.mat": material("Cloth", "cloth.png", {"_ShaderOptimizerEnabled": 0, "_EnableUDIMDiscardOptions": 1, "_UDIMDiscardUV": 0, "_UDIMDiscardRow0_1": 0}),
+        "Shiny.mat": material("Shiny", None, {"_ShaderOptimizerEnabled": 0, "_MatcapEnable": 1, "_MatcapReplace": 0, "_MatcapAdd": 0.5, "_MatcapMaskChannel": 1,
+                                              "_MatcapMaskInvert": 1}, more={"_Matcap": "matcap.png", "_MatcapMask": "mask.png"}),
         "Scarf on.anim": clip("Scarf on", ("Scarf", 1, "m_IsActive", 1)), "Scarf off.anim": clip("Scarf off", ("Scarf", 1, "m_IsActive", 0)),
         "Badge off.anim": clip("Badge off", ("Jacket/Jacket", 137, "material._UDIMDiscardRow0_1", 1)),
         "Hat.prefab": text(*thing(10, "Hat", 0, (0, 1.75, 0), [*cube(10, "Red.mat"), fury(19, 10, ("ArmatureLink", {
@@ -277,10 +308,32 @@ def package(kitsu: bytes, jacket: bytes, single: bytes, cape: bytes) -> tuple[di
     files["Bare.prefab"] = text(*thing(10, "Bare"))
     files["Broken.prefab"] = text(*thing(10, "Broken", 0, (0, 0, 0), cube(10, "Red.mat")), (1001, 20, "PrefabInstance", {
         "m_Modification": {"m_TransformParent": here(11), "m_Modifications": []}, "m_SourcePrefab": "{fileID: 100100000, guid: " + "ab" * 16 + ", type: 3}"}))
-    folder = lambda name: "Models" if name.endswith(".fbx") else "Animator" if name.endswith((".controller", ".anim", ".asset")) else "Materials" if name.endswith(".mat") else ""   # noqa: E731
+    files["Odd.prefab"] = text(used(COAT, "Odd.fbx", [(of["Odd.fbx"]("SkinnedMeshRenderer", ""), "m_BlendShapeWeights.Array.data[2]", 100)]))
+    theirs = lambda number, kind, name: stand_in(number, 1 if kind == "GameObject" else 4, kind, "Kitsu.prefab", inside(KITSU, body(kind, name)), HELD)   # noqa: E731
+    left, right, arm_l = 301, 302, 303
+    files["Held.prefab"] = text(
+        used(HELD, "Kitsu.prefab", [(inside(KITSU, skin), "m_BlendShapeWeights.Array.data[1]", 400)]), stand_in(300, 4, "Transform", "Kitsu.prefab", 102, HELD),
+        theirs(left, "Transform", "Hand_L"), theirs(right, "Transform", "Hand_R"), theirs(arm_l, "Transform", "Upper Arm_L"),
+        *(theirs(310 + n, "GameObject", name) for n, name in enumerate(("Upper Arm_R", "Head", "Lower Arm_R", "Foot_L", "Foot_R"))),
+        *thing(700, "Ball", 300, (1, 1.4, 0.2), [*cube(700, "Red.mat"), held(709, 700, "parent", (left, 1))]),
+        *thing(720, "Eye", 300, (0, 2.2, 0.1), [*cube(720, "Red.mat"), unitys(729, 720, 1183024399, "LookAtConstraint", (left, 1))]),
+        *thing(740, "Pin", 300, (0.1, 1, 0.3), [*cube(740, "Red.mat"), unitys(749, 740, 1818360608, "PositionConstraint", (left, 1), (right, 1), m_AffectTranslationY=0, m_AffectTranslationZ=0)]),
+        *placed(760, "Stand", 300, ((-1, 1, 0.5), (0.2, 0.3, 0.1, 0.9274), (1, 1, 1)), cube(760, "Red.mat")),
+        *placed(780, "Dial", 761, ((0, 1, 0), (0.1, 0, 0.2, 0.9747), (1, 1, 1)), [*cube(780, "Red.mat"), held(789, 780, "rotation", (left, 1), AffectsRotationY=0)]),
+        held(326, 312, "rotation", (left, 1), SolveInLocalSpace=1), held(320, 310, "rotation", (arm_l, 1), GlobalWeight=0.5), held(321, 311, "aim", (right, 0.4), AimAxis=xyz(1, 0, 0)),
+        held(322, 312, "rotation", (arm_l, 1), IsActive=0), held(323, 313, "position", (left, 1), FreezeToWorld=1), held(324, 314, "scale"), held(325, 314, "parent", (left, 0)))
+    coats = lambda number, kind, name: stand_in(number, 1 if kind == "GameObject" else 4, kind, "Jacket.prefab", inside(COAT, coat(kind, name)), HELD)   # noqa: E731
+    files["Held jacket.prefab"] = text(
+        used(HELD, "Jacket.prefab"), coats(340, "GameObject", "Ribbon"), coats(341, "Transform", "Ribbon"), coats(342, "Transform", "Upper Arm_L"),
+        held(343, 340, "rotation", (342, 1), GlobalWeight=0.5), *thing(800, "Tag", 341, (0.1, 0.2, 0), [*cube(800, "Red.mat"), held(809, 800, "position", (342, 1))]))
+    capes = of["Cape.fbx"]
+    sleeve = next([b.name for b in n.binds].index("Upper Arm_L") for n in fbxparts.read(cape).nodes if n.name == "Cape")
+    files["Moved.prefab"] = text(used(COAT, "Cape.fbx", [(capes("SkinnedMeshRenderer", "Cape"), f"m_Bones.Array.data[{sleeve}]", here(330))]),
+                                 stand_in(330, 4, "Transform", "Cape.fbx", capes("Transform", "Spine"), COAT))
+    folder = lambda name: "More" if name in ("Odd.prefab", "Held.prefab", "Held jacket.prefab", "Moved.prefab") else "Models" if name.endswith(".fbx") else "Animator" if name.endswith((".controller", ".anim", ".asset")) else "Materials" if name.endswith(".mat") else ""   # noqa: E731
     return ({GUID[n]: ("/".join(filter(None, ("Assets/Kitsu", folder(n), n))), data) for n, data in files.items()},
             {GUID["Kitsu.fbx"]: meta("Kitsu.fbx", {"Skin": "Skin.mat"}), GUID["Old jacket.fbx"]: meta("Old jacket.fbx", {}), GUID["Single.fbx"]: meta("Single.fbx", {}),
-             GUID["Cape.fbx"]: meta("Cape.fbx", {}),
+             GUID["Cape.fbx"]: meta("Cape.fbx", {}), GUID["Odd.fbx"]: meta("Odd.fbx", {}) + b"    importBlendShapeDeformPercent: 1\n",
              GUID["Jacket.fbx"]: meta("Jacket.fbx", {"Cloth": "Cloth.mat"})})
 
 
@@ -316,7 +369,8 @@ def _record(name: str, given: list, inside: list, at: int) -> bytes:
 
 def tiny(nodes: list, unit: float = 100.0, backwards: bool = False) -> bytes:
     """An .fbx with only what Hoard reads of one: nodes [(its name, the name of the one it's in or None, where, {"mesh": the
-    mesh's name, "materials": [...], "shapes": [...], "bones": it's on a skeleton, "faces": (the slot each of its faces has), "binds": {a bone:
+    mesh's name, "materials": [...], "shapes": [its name, or {"name", "full": the weights at which each shape on the way is all there, "percent": how
+    far on it is, "steps": [(that shape's name, {a point: how far it goes})]}], "points": where they are, "bones": it's on a skeleton, "faces": (the slot each of its faces has), "binds": {a bone:
     where it was as the mesh was put on it}, "size": how big it is})]. backwards: it was saved facing the other way."""
     sort = lambda name, kind: name.encode() + b"\0\1" + kind.encode()   # noqa: E731
     setting = lambda name, *values: ("P", [name, name, "", "A", *values], [])   # noqa: E731
@@ -328,7 +382,8 @@ def tiny(nodes: list, unit: float = 100.0, backwards: bool = False) -> bytes:
         links.append((key, numbers.get(parent, 0)))
         if "mesh" in more:
             things.append(("Geometry", [key + 1, sort(more["mesh"], "Geometry"), "Mesh"], [
-                ("LayerElementMaterial", [0], [("MappingInformationType", ["ByPolygon"], []), ("Materials", [more["faces"]], [])])] if more.get("faces") else []))
+                ("LayerElementMaterial", [0], [("MappingInformationType", ["ByPolygon"], []), ("Materials", [more["faces"]], [])])] if more.get("faces") else [
+                    ("Vertices", [more["points"]], [])] if more.get("points") else []))
             links.append((key + 1, key))
             if more.get("bones"):
                 things.append(("Deformer", [key + 2, sort("", "Deformer"), "Skin"], []))
@@ -341,8 +396,14 @@ def tiny(nodes: list, unit: float = 100.0, backwards: bool = False) -> bytes:
                 things.append(("Deformer", [key + 3, sort("", "Deformer"), "BlendShape"], []))
                 links.append((key + 3, key + 1))
                 for k, shape in enumerate(more["shapes"]):
-                    things.append(("Deformer", [key + 10 + k, sort(shape, "SubDeformer"), "BlendShapeChannel"], []))
+                    shape = shape if isinstance(shape, dict) else {"name": shape}
+                    things.append(("Deformer", [key + 10 + k, sort(shape["name"], "SubDeformer"), "BlendShapeChannel"], [
+                        ("DeformPercent", [float(shape.get("percent", 0))], []), ("FullWeights", [shape["full"]], [])] if "full" in shape else []))
                     links.append((key + 10 + k, key + 3))
+                    for j, (called, moves) in enumerate(shape.get("steps", ())):
+                        things.append(("Geometry", [key + 700 + 10 * k + j, sort(called, "Geometry"), "Shape"], [
+                            ("Indexes", [tuple(moves)], []), ("Vertices", [tuple(float(v) for far in moves.values() for v in far)], [])]))
+                        links.append((key + 700 + 10 * k + j, key + 10 + k))
             for k, called in enumerate(more.get("materials", [])):
                 things.append(("Material", [key + 500 + k, sort(called, "Material"), ""], []))
                 links.append((key + 500 + k, key))
@@ -363,8 +424,16 @@ SKELETON = [("Armature", None, (0, 0, 0)), ("Hips", "Armature", (0, 1, 0)), ("Sp
 WORN = ("Armature", "Hips", "Spine", "Chest", "Shoulder_L", "Shoulder_R", "Upper Arm_L", "Upper Arm_R")   # the jacket's bones
 
 
-def tiny_models() -> tuple[bytes, bytes, bytes, bytes]:
-    """The avatar's model, the jacket's, one with a single top node, and the cape's, small enough to read a test by."""
+ODD = [   # shape keys an .fbx can have, that Blender's own never does: what each is
+    {"name": "Plain", "full": (100.0, 100.0), "percent": 50, "steps": [("Plain", {0: (0, 1, 0), 2: (0, 1, 0)})]},
+    {"name": "Renamed", "full": (100.0,), "steps": [("Another name", {1: (0, 0, 1)})]},   # its channel and its shape have names of their own: Unity's is the first
+    {"name": "Tenfold", "full": (1000.0,), "percent": 100, "steps": [("Tenfold", {0: (0, 10, 0)})]},   # all of it at 1000
+    {"name": "Between", "full": (50.0, 100.0), "steps": [("Half", {0: (5, 0, 0)}), ("Between", {0: (6, 0, 0), 1: (6, 0, 0)})]},   # another on the way to it
+    {"name": "Last", "full": (100.0, 100.0), "steps": [("Last", {2: (0, 0, 3), 3: (0, 0, 3)})]}]
+
+
+def tiny_models() -> tuple[bytes, bytes, bytes, bytes, bytes]:
+    """The avatar's model, the jacket's, one with a single top node, the cape's, and one with odd shape keys, small enough to read a test by."""
     bones = [(*b, {}) for b in SKELETON]
     return (tiny([*bones, ("Body", None, (0, 0, 0), {"mesh": "Body", "materials": ["Skin"], "shapes": ["Hide chest", "Smile"], "bones": True})]),
             tiny([*(b for b in bones if b[0] in WORN), ("Ribbon", "Chest", (0, 0, 0.1), {}), ("Ribbon end", "Ribbon", (0, -0.2, 0), {}),
@@ -372,4 +441,5 @@ def tiny_models() -> tuple[bytes, bytes, bytes, bytes]:
             tiny([("Only", None, (0, 1, 0), {}), ("Tail", "Only", (0, 0.5, 0), {}), ("Fur", "Only", (0, 0, 0), {"mesh": "Fur", "materials": ["Fur"], "bones": True})]),
             tiny([*((*b[:3], {"size": 0.01} if b[0] == "Upper Arm_L" else {}) for b in SKELETON if b[0] in WORN),
                   ("Cape", None, (0, 0, 0), {"mesh": "Cape", "materials": ["Lining", "Unused", "Cloak", "Trim"], "shapes": ["Smile"], "bones": True, "faces": (2, 2, 0, 3, 0, 3),
-                                             "binds": {"Hips": (0, 1, 0), "Upper Arm_L": (0.15, 1.5, 0)}})], backwards=True))
+                                             "binds": {"Hips": (0, 1, 0), "Upper Arm_L": (0.15, 1.5, 0)}})], backwards=True),
+            tiny([("Ball", None, (0, 0, 0), {"mesh": "Ball", "materials": ["Skin"], "shapes": ODD, "points": (0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0)})]))

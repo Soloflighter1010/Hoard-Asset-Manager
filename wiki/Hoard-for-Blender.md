@@ -18,7 +18,7 @@ In the 3D View, open the sidebar (press **N**) and choose the **Hoard** tab.
   where Unity has it, with its Unity materials and its shape keys as they're set. Its outfits are on the avatar's own
   bones, so posing the avatar moves its clothes too. See [Prefabs](#prefabs).
 - **Unity materials:** import a `.mat` for a Blender material that looks like it, with its textures, on the object you've
-  selected.
+  selected. Or press on its name and drag it onto a part of something in the 3D View (0.7.0).
 - **Import** a model: `.fbx`, `.obj`, `.glb`, `.gltf`, `.vrm`, `.stl`, `.ply`, `.usd` and `.abc` (and `.dae`, in Blenders
   that still open it), with Blender's own importers. Only the file you chose is taken out of its archive. It goes in a
   collection named after its product.
@@ -47,6 +47,10 @@ It's in English, Japanese and Korean, whichever Blender is in.
 
 ## Seeing what's in a download
 
+- **In its folders** (0.7.0). When there are more than a few files, you see them in the folders they're in. Click a folder to open it, and the line
+  above the list to go back out. The folder button beside the search turns this off, for one long list.
+- **Search** (0.7.0). Type words from a file's name, or from the name of a folder it's in. It looks in every folder, and the numbers beside
+  **Prefabs**, **Models** and the rest show how many match.
 - **Each file has a picture** (0.5.0): the one Unity keeps of it in the package. An image Unity kept none of, or one in a
   `.zip`, has one made from it as you scroll to it. The small copies are kept in the add-on's own folder, so the next look is
   quicker. A file with no picture has its kind's icon.
@@ -56,7 +60,8 @@ It's in English, Japanese and Korean, whichever Blender is in.
   small (128 pixels), so an image drawn bigger than that is read from the download to be sharp; models, materials and
   prefabs have only Unity's.
 - **What's in It** (0.5.0), below a prefab's **Import**, lists its parts without importing it: what's in what, each part's
-  materials, and which are hidden at first. It also says how many files it uses that aren't in the download.
+  materials, and which are hidden at first. It also says how many files it uses that aren't in the download. A long list can be
+  searched, by a part's name or its material's (0.7.0).
 
 ## Your Unity projects
 
@@ -67,6 +72,9 @@ Unity materials.
 
 - **Importing changes nothing in a project.** Its files are read where they are, whether it's open in Unity or not. Your `.blend`
   file doesn't say which project something came from, or where that is.
+- **Its prefabs, models and materials have pictures** (0.7.0). A project keeps none that can be read, so another Blender draws each one in the
+  background as you scroll to it. That takes a few seconds, once: the picture is kept until its file changes. One with nothing to see, such as a
+  sound, has its kind's icon. To turn it off, untick **Draw pictures of what's in your Unity projects** in the add-on's preferences.
 - **They come from Hoard.** Hoard (6.0 beta 10 or newer) says which projects it has each time you open its **Projects** page. With an older
   Hoard, you see the projects that have [Hoard for Unity](Hoard-for-Unity) in them. Choose **Reload** once the list has
   changed.
@@ -125,9 +133,18 @@ list and import one:
   shape keys follow the body's in Unity, they do here.
 - **An outfit's own prefab** goes on the avatar that's in your file already: the one you've selected, or the only one there is. It
   doesn't matter if you've moved, scaled or posed the avatar since. Untick **Put it on the avatar** to bring it in by itself.
+- **Merge armatures** (0.7.0) is what puts them on the avatar's own bones. Untick it before you import, and each outfit keeps its own armature,
+  which moves where the avatar does but not as it's posed.
+- **Bone collections** (0.7.0). The avatar's bones are in one for each armature it's made of, called what it's called in Unity.
 - **Materials** for Unity's own shaders, lilToon and Poiyomi become Blender's: the picture, colour, see-through parts, normal
-  map, metal, roughness and glow. Outlines, glitter, matcaps and other effects stay in Unity.
-- **Not brought in:** PhysBones, contacts, constraints, lights, sounds and animations.
+  map, metal, roughness, glow and matcaps (0.7.0). Each matcap is in a frame with its name in the Shader Editor. Outlines, glitter and other
+  effects stay in Unity.
+- **Constraints** (0.7.0), VRChat's and Unity's own, become Blender's on the same bones and parts. What they follow is in a hidden bone collection,
+  **Constraints**. One Blender has no match for isn't set, and Hoard says how many there were. Untick **With its constraints** to leave them
+  all out.
+- **Shape keys stay in range** (0.7.0). One that's set further than Unity shows it is kept at the most Unity shows. Untick **Keep shape keys in range** to have it
+  as far as it's set.
+- **Not brought in:** PhysBones, contacts, lights, sounds and animations.
 - **Clothes by themselves are shown,** even when their toggle begins off (0.6.0).
 
 A prefab made with files from another download (an avatar set up in your own project, say) comes in without them, and

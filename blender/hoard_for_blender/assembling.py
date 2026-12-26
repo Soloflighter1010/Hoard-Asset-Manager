@@ -17,7 +17,7 @@ import bpy
 import numpy as np
 from mathutils import Matrix, Quaternion, Vector
 
-from . import contents
+from . import contents, shaping
 from .shared import dressing, prefabs
 
 TURN = Matrix(((-1, 0, 0, 0), (0, 0, -1, 0), (0, 1, 0, 0), (0, 0, 0, 1)))   # Unity's space to Blender's
@@ -48,10 +48,10 @@ def same(a: Matrix, b: Matrix) -> bool:
     return all(abs(x - y) < CLOSE for r, s in zip(a, b) for x, y in zip(r, s))
 
 
-def free_name(all_of_them, name: str) -> str:
+def free_name(all_of_them, name: str, most: int = 0) -> str:
     """This name, or with a number after it when something has it already. (Blender 4.0 would give it to the new one, and the
-    number to yours.)"""
-    most = contents.LONGEST_NAME if bpy.app.version < (5, 0, 0) else 255
+    number to yours.) most: bytes it may have, when that isn't as many as an object's (a bone's are 63 in every Blender)."""
+    most = most or (contents.LONGEST_NAME if bpy.app.version < (5, 0, 0) else 255)
     short = lambda by: name.encode("utf-8")[:by].decode("utf-8", "ignore")   # noqa: E731
     n, free = 0, short(most)
     while free in all_of_them:
@@ -101,17 +101,21 @@ class Kit:
 class Rig:
     """A skeleton in the scene: ob, nodes ({a bone: its node}), moves ({a bone: from a place in the armature at rest to where it
     is in the scene, posed}), world (the armature's own place), names of bones that were added (added), and base (where the
-    armature stood as it came in)."""
+    armature stood as it came in), and called (its name in Unity)."""
 
     def __init__(self, ob, base: Matrix):
+        self.called = ob.name
         self.ob, self.base, self.nodes, self.moves, self.world, self.added, self.pose = ob, base, {}, {}, base.copy(), {}, {}
 
 
 class Assembler:
     """Puts one prefab together in a collection."""
 
-    def __init__(self, context, prefab: prefabs.Prefab, dressed: dressing.Dressed, kits: dict[str, Kit], collection, material):
+    def __init__(self, context, prefab: prefabs.Prefab, dressed: dressing.Dressed, kits: dict[str, Kit], collection, material, merge: bool = True):
         self.context, self.prefab, self.dressed, self.kits, self.collection, self.material = context, prefab, dressed, kits, collection, material
+        self.merge = merge                   # whether an outfit's bones become the avatar's, or its skeleton stays its own
+        self.sets: dict = {}                 # {what an armature is called in Unity: the avatar's bones that are its}
+        self.past: set = set()               # {the shape keys that are set past what Unity shows}
         self.stood: dict = {}
         self.plain: dict = {}
         self.rests: dict = {}
@@ -255,6 +259,7 @@ class Assembler:
             self.link(ob)
             nodes = self.nodes_of(top) if node.whose else bones
             self.own[key] = self.stand(ob, kit.where[source], guid, top if node.whose else node.root or node, nodes)
+            self.own[key].called = top.name
             call(ob, bpy.data.objects, top.name)
             if not self.dressed.visible(top):
                 self.hidden.add(ob)
@@ -326,6 +331,13 @@ class Assembler:
             self.bind(ob, base, groups, *plan)
         for node, ob, base, kit, name, _groups in rigid:
             self.stand_on(rig, node, ob, base, kit, name)
+        if rig is not None:
+            brought = {name for name, *_ in rig.added.values()}
+            gather(rig.ob, {(self.dressed.avatar or self.dressed.body).name: [b.name for b in rig.ob.data.bones if b.name not in brought], **self.sets})
+        for own in self.own.values():
+            gather(own.ob, {own.called: [b.name for b in own.ob.data.bones]})
+            if rig is not None:   # (it goes where the avatar goes, though not as it's posed)
+                own.ob.parent, own.ob.matrix_parent_inverse = rig.ob, undone(rig.world)
         self.follow()
         self.begin()
         for node, cut in self.dressed.cut.items():
@@ -339,20 +351,33 @@ class Assembler:
         """Which skeleton a mesh goes on, and for each of its groups: how far Unity has that bone, and which bone it is."""
         guid = node.mesh[0]
         if node.whose is not None:
-            bones = self.nodes_of(node.whose)
+            bones = {**self.nodes_of(node.whose), **node.moved} if node.moved else self.nodes_of(node.whose)
         else:
             held = [b for b in node.bones or [] if b is not None]
             bones = {b.name: b for b in held}
             if not all(g in bones for g in groups) and len(node.bones or []) == len(ob.vertex_groups):   # (renamed: in their order)
                 bones = {**{g.name: b for g, b in zip(ob.vertex_groups, node.bones) if b is not None}, **bones}
-        joined = rig is not None and any(self.dressed.bone(bones.get(g)) is not None for g in groups)
+        joined = rig is not None and any(self.on_it(bones.get(g)) for g in groups)
         on = rig if joined else self.its_own(kit, guid, node, bones, list(groups))
         moves, names = {}, {}
         for g in groups:
             bone = bones.get(g)
             moves[g] = self.moved(bone, guid, g, of=name) if bone is not None else self.moved(node, guid, name, True)
             names[g] = g if not joined else self.bone_for(rig, kit, guid, bone, g) if bone is not None else next(iter(rig.ob.data.bones)).name
+        if joined and node.whose is not self.dressed.body:
+            theirs = [bones[g] for g in groups if g in bones]
+            within = next((n for n in up(node) if all(n in up(b) for b in theirs)), None)   # (what has both the mesh and its bones in it)
+            if theirs and any(b.whose is not self.dressed.body for b in theirs) and within not in (None, self.dressed.avatar, self.dressed.body):
+                held = self.sets.setdefault(within.name, {})
+                held.update(dict.fromkeys(names.values()))
+                held.update(dict.fromkeys(rig.added[b][0] for t in theirs for b in up(t) if b in rig.added))
         return on, moves, names
+
+    def on_it(self, node) -> bool:
+        """Is a bone the avatar's, or one that becomes the avatar's?"""
+        if not self.merge:
+            return node is not None and self.dressed.body is not None and node.whose is self.dressed.body
+        return self.dressed.bone(node) is not None
 
     def bone_for(self, rig: Rig, kit: Kit, guid: str, node, group: str) -> str:
         """The bone of the avatar's a group goes on: its own, the one it's joined to, or one that's added for it."""
@@ -401,6 +426,8 @@ class Assembler:
         for m in [m for m in ob.modifiers if m.type == "ARMATURE"]:
             ob.modifiers.remove(m)
         bone = self.dressed.bone(node) if rig is not None else None
+        if not self.merge and any(n in r.nodes.values() for r in self.own.values() for n in up(node)):
+            bone = None   # (it's on an outfit's own skeleton, that's still its own)
         while bone is not None and (bone.part.rsplit("/", 1)[-1] if bone.part else bone.name) not in rig.nodes:
             bone = bone.parent
         if bone is not None:
@@ -447,9 +474,8 @@ class Assembler:
         for n, value in dressing.shapes_of(node).items():
             key = keys.key_blocks.get(names[n]) if n < len(names) else None
             key = key or (keys.key_blocks[n + 1] if n + 1 < len(keys.key_blocks) else None)
-            if key is not None:
-                key.slider_min, key.slider_max = min(key.slider_min, value, 0.0), max(key.slider_max, value, 1.0)
-                key.value = value
+            if key is not None and shaping.put(ob, key, value * 100):
+                self.past.add(key.name)
 
     def begin(self, others=()) -> None:
         """The shape keys that toggles set as the avatar begins (hiding what's under a jacket, say). others: the meshes of the avatar this has
@@ -457,15 +483,15 @@ class Assembler:
         whose = lambda node: list(others or self.made.values()) if node is None else [] if others else [ob for ob in [self.made.get(node)] if ob is not None]   # noqa: E731
         first = self.dressed.from_switches
         for node, name, value in self.dressed.keys[:first]:
-            press(whose(node), name, value)
+            self.past.update(press(whose(node), name, value))
         for switch in self.dressed.switches:   # (as they are with all its toggles off, to go back to)
             for node, name, _ in switch.keys:
                 for ob in whose(node):
-                    key = ob.data.shape_keys.key_blocks.get(name) if ob.data.shape_keys else None
+                    key = shaping.find(ob, name)
                     if key is not None:
-                        self.rested.setdefault((ob, name), key.value * 100)
+                        self.rested.setdefault((ob, name), shaping.weight(ob, key))
         for node, name, value in self.dressed.keys[first:]:
-            press(whose(node), name, value)
+            self.past.update(press(whose(node), name, value))
 
     def trim(self, ob, cut: list) -> None:
         """Leave out the parts of a mesh its shader doesn't draw: a Mask, so they're there when you want them."""
@@ -506,13 +532,30 @@ class Assembler:
             goes_with(mine, theirs, given)
 
 
-def press(meshes, name: str, value: float) -> None:
-    """Set a shape key, 0 to 100 as Unity has it, on each of these that has it."""
-    for ob in meshes:
-        key = ob.data.shape_keys.key_blocks.get(name) if ob.data.shape_keys else None
-        if key is not None:
-            key.slider_min, key.slider_max = min(key.slider_min, value / 100), max(key.slider_max, value / 100)
-            key.value = value / 100
+def up(node) -> list:
+    """A node, and each it's in."""
+    out = []
+    while node is not None:
+        out.append(node)
+        node = node.parent
+    return out
+
+
+def gather(armature, sets: dict) -> None:
+    """An armature's bones in collections of their own: {what one's called: its bones}. A bone can be in several."""
+    held = armature.data.collections
+    for name, bones in sets.items():
+        name = free_name((), name, contents.LONGEST_NAME)
+        there = held.get(name) or held.new(name)
+        for bone in bones:
+            if bone in armature.data.bones:
+                there.assign(armature.data.bones[bone])
+
+
+def press(meshes, name: str, value: float) -> set[str]:
+    """Set a shape key, 0 to 100 as Unity has it, on each of these that has it. Returns its name when that's past what Unity shows."""
+    past = [shaping.put(ob, key, value) for ob in meshes for key in [shaping.find(ob, name)] if key is not None]
+    return {name} if any(past) else set()
 
 
 def goes_with(ob, theirs, given: dict | None) -> None:
@@ -534,7 +577,7 @@ def goes_with(ob, theirs, given: dict | None) -> None:
 def grow(context, armature, bones) -> None:
     """New bones in an armature: [(its name, the bone it's in or None, where, how long, whether meshes move with it)]."""
     view = context.view_layer
-    was = view.objects.active
+    was, hidden = view.objects.active, armature.hide_get()
     armature.hide_set(False)
     view.objects.active = armature
     bpy.ops.object.mode_set(mode="EDIT")
@@ -549,6 +592,7 @@ def grow(context, armature, bones) -> None:
     finally:
         bpy.ops.object.mode_set(mode="OBJECT")
         view.objects.active = was
+        armature.hide_set(hidden)
 
 
 def settle(ob, groups: dict, given: dict, taken: dict) -> None:

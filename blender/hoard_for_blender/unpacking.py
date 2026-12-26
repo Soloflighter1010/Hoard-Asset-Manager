@@ -61,7 +61,7 @@ class Package(prefabs.Files):
     def pictures_of(self, guids) -> list[contents.Item]:
         """The pictures these materials show."""
         looks = [look for look in map(self.look, guids) if look]
-        wanted = [look[k]["guid"] for look in looks for k in ("main", "normal", "emission", "metal", "glow_mask") if look[k]]
+        wanted = [guid for look in looks for guid in unitymaterials.needed(look)]
         return [self.items[g] for g in dict.fromkeys(wanted) if g in self.items and self.items[g].kind == contents.IMAGE]
 
 

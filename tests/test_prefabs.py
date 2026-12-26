@@ -5,7 +5,7 @@ from __future__ import annotations
 import unittest
 from unittest import mock
 
-from hoard import animators, dressing, fbxparts, prefabs, toggles, unitymaterials, unityyaml
+from hoard import animators, constraints, dressing, fbxparts, prefabs, toggles, unitymaterials, unityyaml
 from tests.blender import sample_prefabs as sample
 from tests.blender.sample_prefabs import GUID, clip, here, ref, text
 from tests.isolation import IsolatedTestCase
@@ -150,8 +150,17 @@ class WhatsInOne(IsolatedTestCase):
                          {"Hips": 0, "Spine": 1, "Chest": 2, "Shoulder_L": 3, "Upper Arm_L": 0, "Shoulder_R": 3, "Upper Arm_R": 4}, "one that wasn't goes by the nearest above it that was")
         self.assertEqual(opened("Kitsu.prefab")[0].binds[GUID["Kitsu.fbx"]], {}, "or its file doesn't say")
 
+    def test_a_bone_a_prefab_puts_a_mesh_on_instead(self):
+        prefab, _ = opened("Moved.prefab")
+        cape = next(n for n in prefab.nodes if n.mesh)
+        self.assertEqual({name: path(bone) for name, bone in cape.moved.items()}, {"Upper Arm_L": "Cape/Armature/Hips/Spine"})
+        again = Files({"Bare.prefab": text(sample.used(sample.AGAIN, "Moved.prefab"))})
+        cape = next(n for n in opened("Bare.prefab", again)[0].nodes if n.mesh)
+        self.assertEqual({name: path(bone) for name, bone in cape.moved.items()}, {"Upper Arm_L": "Cape/Armature/Hips/Spine"}, "in a prefab that uses it")
+        self.assertEqual(next(n for n in opened("Cape alone.prefab")[0].nodes if n.mesh).moved, {})
+
     def test_a_model_saved_another_way_round(self):
-        kitsu, _, _, cape = map(fbxparts.read, sample.tiny_models())
+        kitsu, _, _, cape, _ = map(fbxparts.read, sample.tiny_models())
         self.assertIsNone(fbxparts.axes(kitsu))
         back = fbxparts.axes(cape)
         self.assertEqual(back, [[-1, 0, 0], [0, 1, 0], [0, 0, -1]])
@@ -250,6 +259,58 @@ class OnTheAvatar(IsolatedTestCase):
         for name, human in (("Left arm", "LeftUpperArm"), ("mixamorig:LeftForeArm", "LeftLowerArm"), ("Bip01 L Thigh", "LeftUpperLeg"), ("J_Bip_R_UpperArm", "RightUpperArm"), ("J_Bip_C_Head", "Head"), ("J_Bip_C_UpperChest", "UpperChest"), ("Bip001 R Hand", "RightHand"),
                             ("Hips", "Hips"), ("UpperLeg.R", "RightUpperLeg"), ("Chest_L", ""), ("Tail", ""), ("Hand", "")):
             self.assertEqual(dressing.human_name(name), human, name)
+
+
+class WhatHoldsItsParts(IsolatedTestCase):
+    """VRChat's constraints, and Unity's own."""
+
+    def test_the_ones_that_do_something(self):
+        prefab, _ = opened("Held.prefab")
+        said = {c.node.name: (c.kind, [(n.name, share) for n, share in c.sources], c.how_much, c.moves, c.turns, c.sizes) for c in constraints.read(prefab)}
+        every, none = (True,) * 3, (False,) * 3
+        self.assertEqual(said, {
+            "Ball": ("parent", [("Hand_L", 1)], 1, every, every, none), "Eye": ("look", [("Hand_L", 1)], 1, none, every, none),
+            "Pin": ("position", [("Hand_L", 0.5), ("Hand_R", 0.5)], 1, (True, False, False), none, none),
+            "Dial": ("rotation", [("Hand_L", 1)], 1, none, (True, False, True), none), "Lower Arm_R": ("rotation", [("Hand_L", 1)], 1, none, every, none),
+            "Upper Arm_R": ("rotation", [("Upper Arm_L", 1)], 0.5, none, every, none), "Head": ("aim", [("Hand_R", 1)], 1, none, every, none)})
+        self.assertEqual({c.node.name: c.aim for c in constraints.read(prefab) if c.kind == "aim"}, {"Head": (1, 0, 0)})
+        self.assertEqual([c.node.name for c in constraints.read(prefab) if c.local], ["Lower Arm_R"])
+        self.assertEqual(constraints.read(opened("Kitsu.prefab")[0]), [])
+
+    @staticmethod
+    def one(made) -> list:
+        """What's read of one on a thing, beside three others."""
+        things = [part for n, name in enumerate(("On", "A", "B", "C")) for part in sample.thing(10 + 10 * n, name, 0 if not n else 11)]
+        return constraints.read(opened("Bare.prefab", Files({"Bare.prefab": text(*things, made)}))[0])
+
+    def test_each_kind(self):
+        for kind in sample.KINDS:
+            [found] = self.one(sample.held(99, 10, kind, (21, 1)))
+            self.assertEqual((found.kind, any(found.moves), any(found.turns), any(found.sizes)),
+                             (kind, kind in ("parent", "position"), kind in ("parent", "rotation", "aim", "look"), kind == "scale"))
+        for number, kind in prefabs.CONSTRAINTS.items():
+            [found] = self.one(sample.unitys(99, 10, number, "Constraint", (21, 1)))
+            self.assertEqual((found.kind, any(found.moves), any(found.turns), any(found.sizes)),
+                             (kind, kind in ("parent", "position"), kind in ("parent", "rotation", "aim", "look"), kind == "scale"))
+
+    def test_how_much_each_source_counts(self):
+        shares = lambda made: [(n.name, round(share, 3)) for c in self.one(made) for n, share in c.sources]   # noqa: E731
+        self.assertEqual(shares(sample.held(99, 10, "parent", (21, 0.2), (31, 0.2))), [("A", 0.5), ("B", 0.5)], "VRChat's always come to all of it")
+        self.assertEqual(shares(sample.unitys(99, 10, 1773428102, "ParentConstraint", (21, 0.2), (31, 0.2))), [("A", 0.2), ("B", 0.2)], "Unity's leave the rest as it was")
+        self.assertEqual(shares(sample.unitys(99, 10, 1773428102, "ParentConstraint", (21, 3), (31, 1))), [("A", 0.75), ("B", 0.25)])
+        self.assertEqual(shares(sample.held(99, 10, "parent", (21, 0), (77, 1), (31, 1))), [("B", 1)], "one that isn't there, or doesn't count")
+        many = self.one(sample.held(99, 10, "parent", *[(21, 1)] * 16, (31, 1), (41, 1)))[0]
+        self.assertEqual([n.name for n, _ in many.sources[15:]], ["A", "B", "C"], "more than sixteen")
+
+    def test_one_that_holds_something_else(self):
+        [found] = self.one(sample.held(99, 20, "position", (31, 1), TargetTransform=here(41), AffectsPositionY=0))
+        self.assertEqual((found.node.name, found.moves), ("C", (True, False, True)))
+
+    def test_ones_that_do_nothing(self):
+        for off in ({"m_Enabled": 0}, {"IsActive": 0}, {"FreezeToWorld": 1}, {"GlobalWeight": 0}, {"Sources": "{}"}, {"Sources": 4}):
+            self.assertEqual(self.one(sample.held(99, 10, "rotation", (21, 1), **off)), [], off)
+        for off in ({"m_Enabled": 0}, {"m_Active": 0}, {"m_Weight": 0}):
+            self.assertEqual(self.one(sample.unitys(99, 10, 1818360609, "RotationConstraint", (21, 1), **off)), [], off)
 
 
 class AsItBegins(IsolatedTestCase):
@@ -440,6 +501,42 @@ class ReadingItsFiles(IsolatedTestCase):
         with self.assertRaises(fbxparts.NotAModel):
             fbxparts.read(good[:27] + b"\xff" * 40)
 
+    def test_shape_keys(self):
+        """Each by its channel's name, with all it moves, and how far on it all shows."""
+        [(name, places, shapes)] = fbxparts.shape_keys(sample.tiny_models()[4])
+        self.assertEqual((name, len(places)), ("Ball", 12))
+        self.assertEqual([(s.name, s.full, s.steps, s.percent) for s in shapes],
+                         [("Plain", 100, 1, 50), ("Renamed", 100, 1, 0), ("Tenfold", 1000, 1, 100), ("Between", 100, 2, 0), ("Last", 100, 1, 0)])
+        moved = {s.name: dict(zip(s.moves()[0], zip(*[iter(s.moves()[1])] * 3))) for s in shapes}
+        self.assertEqual(moved, {"Plain": {0: (0, 1, 0), 2: (0, 1, 0)}, "Renamed": {1: (0, 0, 1)}, "Tenfold": {0: (0, 10, 0)},
+                                 "Between": {0: (6, 0, 0), 1: (6, 0, 0)}, "Last": {2: (0, 0, 3), 3: (0, 0, 3)}})
+        self.assertEqual([(name, [s.name for s in shapes]) for name, _, shapes in fbxparts.shape_keys(sample.tiny_models()[0])], [("Body", ["Hide chest", "Smile"])])
+        self.assertEqual(fbxparts.shape_keys(sample.tiny_models()[2]), [])
+
+    def test_a_copy_without_the_ones_an_older_blender_stops_at(self):
+        whole = sample.tiny_models()[4]
+        copy = fbxparts.without_odd_shapes(whole)
+        self.assertEqual((len(copy), sum(a != b for a, b in zip(copy, whole)) <= 16), (len(whole), True), "only what says whose its two shapes are")
+        self.assertEqual([(s.name, s.steps) for s in fbxparts.shape_keys(copy)[0][2]], [("Plain", 1), ("Renamed", 1), ("Tenfold", 1), ("Between", 0), ("Last", 1)])
+        self.assertIsNone(fbxparts.without_odd_shapes(copy))
+        self.assertIsNone(fbxparts.without_odd_shapes(sample.tiny_models()[0]), "most have none")
+
+    def test_damaged_shape_keys(self):
+        """Read as far as they can be, or not at all: never an error of another kind."""
+        whole = sample.tiny_models()[4]
+        for bad in (b"", b"Kaydara FBX Binary", b"; FBX 7.4.0 project file"):
+            with self.assertRaises(fbxparts.NotAModel):
+                fbxparts.shape_keys(bad)
+        for at in range(27, len(whole), 7):
+            for bad in (whole[:at], whole[:at] + b"\xff\xff\xff\xff" + whole[at + 4:]):
+                try:
+                    for _name, _points, shapes in fbxparts.shape_keys(bad):
+                        for shape in shapes:
+                            shape.moves()
+                    fbxparts.without_odd_shapes(bad)
+                except fbxparts.NotAModel:
+                    pass
+
     def test_what_a_material_looks_like(self):
         look = unitymaterials.look(unitymaterials.read(sample.material("Skin", "skin.png")))
         self.assertEqual((look["name"], look["main"]["guid"], look["colour"], look["alpha"], look["toon"]),
@@ -476,6 +573,36 @@ class ReadingItsFiles(IsolatedTestCase):
         self.assertTrue(lamp(**clear)["glow_over"])
         for unlike in ({"_Mode": 0}, {"_SrcBlend": 5}, {"_AlphaPremultiply": 0}):
             self.assertFalse(lamp(**{**clear, **unlike})["glow_over"], unlike)
+
+    def test_matcaps(self):
+        """Poiyomi's four and lilToon's two: each with its masks, and how it's laid on."""
+        caps = lambda more, floats, **colours: unitymaterials.look(unitymaterials.read(sample.material("Shiny", None, floats, more=more, colours=colours)))["matcaps"]   # noqa: E731
+        guid = lambda cap: (cap["picture"]["guid"], [(m["guid"], which, dark) for m, which, dark in cap["masks"]])   # noqa: E731
+        laid = lambda cap: {k: cap[k] for k in unitymaterials.MIXES if cap[k]}   # noqa: E731
+        poi = {"_ShaderOptimizerEnabled": 0, "_MatcapEnable": 1}
+        [one] = caps({"_Matcap": "matcap.png", "_MatcapMask": "mask.png"}, {**poi, "_MatcapIntensity": 2, "_MatcapMaskChannel": 2, "_MatcapNormal": 0.25, "_MatcapRotation": 0.5},
+                     _MatcapColor=(1, 0.5, 0, 0.5))
+        self.assertEqual((guid(one), laid(one), one["strength"], one["border"], one["bumps"], one["turn"]),
+                         ((GUID["matcap.png"], [(GUID["mask.png"], "B", False)]), {"replace": 1}, 1, 0.43, 0.25, 0.5), "as Poiyomi lays it when nothing says")
+        self.assertEqual([round(c, 3) for c in one["colour"]], [1, 0.214, 0])
+        second = {"_ShaderOptimizerEnabled": 0, "_Matcap2Enable": 1, "_Matcap2Replace": 0, "_Matcap2Screen": 0.5, "_Matcap2MaskGlobalMask": 7}
+        shared = {"_Matcap2": "cloth.png", "_Matcap2Mask": "mask.png", "_GlobalMaskTexture1": "skin.png"}
+        [two] = caps(shared, {**second, "_GlobalMaskTexturesEnable": 1})
+        self.assertEqual((guid(two), laid(two)), ((GUID["cloth.png"], [(GUID["mask.png"], "R", False), (GUID["skin.png"], "B", False)]), {"screen": 0.5}), "the seventh of sixteen")
+        self.assertEqual(len(caps(shared, second)[0]["masks"]), 1, "those it shares are off")
+        self.assertEqual(guid(caps(shared, {**second, "_GlobalMaskTexturesEnable": 1, "_Matcap2MaskGlobalMaskBlendType": 0})[0])[1], [(GUID["skin.png"], "B", False)], "in place of its own")
+        lil = {"_lilToonVersion": 34, "_UseMatCap": 1, "_UseMatCap2nd": 1, "_MatCapBlendMode": 3, "_MatCapBlend": 0.5}
+        first, other = caps({"_MatCapTex": "matcap.png", "_MatCap2ndTex": "cloth.png", "_MatCap2ndBlendMask": "mask.png"}, lil)
+        self.assertEqual((guid(first), laid(first), first["strength"], guid(other), laid(other)),
+                         ((GUID["matcap.png"], []), {"multiply": 1}, 0.5, (GUID["cloth.png"], [(GUID["mask.png"], "R", False)]), {"add": 1}))
+        for none in (({}, poi), ({"_Matcap": "matcap.png"}, {**poi, "_MatcapEnable": 0}), ({"_Matcap": "matcap.png"}, {**poi, "_MatcapIntensity": 0}),
+                     ({"_Matcap": "matcap.png"}, {**poi, "_MatcapReplace": 0}), ({"_Matcap": "matcap.png"}, {"_MatcapEnable": 1, "_Smoothness": 1})):
+            self.assertEqual(caps(*none), [], none)
+
+    def test_the_pictures_a_look_needs(self):
+        seen = unitymaterials.look(unitymaterials.read(sample.material("Shiny", "skin.png", {"_ShaderOptimizerEnabled": 0, "_MatcapEnable": 1}, more={
+            "_Matcap": "matcap.png", "_MatcapMask": "mask.png", "_DetailTex": "cloth.png"})))
+        self.assertEqual(unitymaterials.needed(seen), [GUID["skin.png"], GUID["matcap.png"], GUID["mask.png"]], "not one nothing here shows")
 
     def test_a_variant_takes_the_rest_from_its_parent(self):
         parent = unitymaterials.read(sample.material("Skin", "skin.png", {"_Cutoff": 0.7}))

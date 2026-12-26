@@ -1,6 +1,8 @@
-"""A Unity material as Blender's: its picture, colour, see-through parts, normal map, metal, roughness and glow, on a
+"""A Unity material as Blender's: its picture, colour, matcaps, see-through parts, normal map, metal, roughness and glow, on a
 Principled BSDF. What a material looks like is worked out by Hoard's own reader (shared/unitymaterials.py)."""
 from __future__ import annotations
+
+import math
 
 import bpy
 
@@ -108,11 +110,12 @@ class Maker:
                 out = self.times(tree, out, colour, -400, 300)
             tree.links.new(out, shader.inputs["Base Color"])
         else:
-            shader.inputs["Base Color"].default_value = (*colour[:3], 1.0)
+            shader.inputs["Base Color"].default_value, out = (*colour[:3], 1.0), None
         m.diffuse_color = (*colour[:3], 1.0)
         self.see_through(m, tree, shader, main, look)
         self.surface(tree, shader, look)
         self.glow(tree, shader, main, look)
+        self.matcaps(tree, shader, out, look)
         m.use_backface_culling = not look["two_sided"]
         return m
 
@@ -154,6 +157,90 @@ class Maker:
             bump.inputs["Strength"].default_value = min(max(look["bump"], 0.0), 10.0)
             tree.links.new(normal.outputs["Color"], bump.inputs["Color"])
             tree.links.new(bump.outputs["Normal"], shader.inputs["Normal"])
+
+    def matcaps(self, tree, shader, under, look: dict) -> None:
+        """Its matcaps, each laid over the colour under it (a socket, or None for one colour all over), where its masks say."""
+        faced, y = {}, 900.0
+        for cap in look["matcaps"]:
+            held = [(self.image(mask["guid"], True), mask, which, dark) for mask, which, dark in cap["masks"]]
+            if self.image(cap["picture"]["guid"]) is None or any(image is None for image, *_ in held):
+                continue   # (without the picture that says where, it would be everywhere)
+            frame = _node(tree, "NodeFrame", 0, y)
+            frame.label, before = "Matcap: " + self.image(cap["picture"]["guid"]).name, set(tree.nodes)
+            picture = _node(tree, "ShaderNodeTexImage", -300, y)
+            picture.image, picture.extension = self.image(cap["picture"]["guid"]), "EXTEND"
+            tree.links.new(self.seen_from(tree, shader, cap, faced, y), picture.inputs["Vector"])
+            colour, much = picture.outputs["Color"], picture.outputs["Alpha"]
+            tint = [c * cap["strength"] for c in cap["colour"]]
+            if any(abs(c - 1) > 0.001 for c in tint):
+                colour = self.times(tree, colour, tint, 0, y)
+            for n, (image, mask, which, dark) in enumerate(held):
+                where = self.picture(tree, mask, -600, y - 300 - n * 300, data=True)
+                there = self.channel(tree, where, which, -300, y - 300 - n * 300)
+                much = self.maths(tree, "MULTIPLY", much, self.maths(tree, "SUBTRACT", 1.0, there, -100, y - 300 - n * 300) if dark else there, 0, y - 300 - n * 300)
+            if under is None:
+                given = _node(tree, "ShaderNodeRGB", 0, y + 200)
+                given.outputs[0].default_value = (*look["colour"][:3], 1.0)
+                under = given.outputs[0]
+            if cap["tint"] > 0.001:
+                colour = self.laid(tree, "MULTIPLY", colour, under, min(cap["tint"], 1.0), 200, y)
+            x = 400
+            for how, kind in (("replace", "MIX"), ("multiply", "MULTIPLY"), ("add", "ADD"), ("screen", "SCREEN"), ("mixed", "ADD")):
+                if cap[how] > 0.001:
+                    over = self.times(tree, colour, under, x, y - 200) if how == "mixed" else colour
+                    under = self.laid(tree, kind, under, over, much if cap[how] > 0.999 else self.maths(tree, "MULTIPLY", much, min(cap[how], 1.0), x, y - 400), x + 200, y)
+                    x += 400
+            strength = shader.inputs["Emission Strength"]
+            lit = shader.inputs.get("Emission Color") or shader.inputs["Emission"]
+            if cap["glow"] > 0.001 and not lit.is_linked and strength.default_value * max(lit.default_value[:3]) <= 0:   # (a glow of its own comes first)
+                tree.links.new(self.laid(tree, "MIX", None, colour, much, x, y - 200), lit)
+                strength.default_value = min(cap["glow"], 50.0)
+            for node in set(tree.nodes) - before:
+                node.parent = frame
+            y += 900
+        if y > 900:
+            tree.links.new(under, shader.inputs["Base Color"])
+
+    def laid(self, tree, kind: str, under, over, much, x: float, y: float):
+        """A colour over another (None: over black), as far as much says (a socket, or 0 to 1)."""
+        mix = _node(tree, "ShaderNodeMix", x, y)
+        mix.data_type, mix.blend_type = "RGBA", kind
+        if hasattr(much, "links"):
+            tree.links.new(much, mix.inputs[0])
+        else:
+            mix.inputs[0].default_value = much
+        if under is None:
+            mix.inputs[6].default_value = (0.0, 0.0, 0.0, 1.0)
+        else:
+            tree.links.new(under, mix.inputs[6])
+        tree.links.new(over, mix.inputs[7])
+        return mix.outputs[2]
+
+    def seen_from(self, tree, shader, cap: dict, faced: dict, y: float):
+        """Where on a matcap's picture a point looks: by which way it faces, as the view sees it."""
+        bump = next((link.from_node for link in shader.inputs["Normal"].links), None)
+        bumps = cap["bumps"] if bump is not None else 0.0
+        if bumps not in faced:   # (one for all that face alike)
+            flat = _node(tree, "ShaderNodeNewGeometry", -1500, y).outputs["Normal"]
+            if bumps > 0.999:
+                flat = bump.outputs["Normal"]
+            elif bumps > 0.001:
+                mix = _node(tree, "ShaderNodeMix", -1300, y)
+                mix.data_type = "VECTOR"
+                mix.inputs[0].default_value = bumps
+                tree.links.new(flat, mix.inputs[4])
+                tree.links.new(bump.outputs["Normal"], mix.inputs[5])
+                flat = mix.outputs[1]
+            turned = _node(tree, "ShaderNodeVectorTransform", -1100, y)
+            turned.vector_type, turned.convert_from, turned.convert_to = "NORMAL", "WORLD", "CAMERA"
+            tree.links.new(flat, turned.inputs[0])
+            faced[bumps] = turned.outputs[0]
+        place = _node(tree, "ShaderNodeMapping", -600, y)   # (the middle of the picture faces you)
+        place.inputs["Scale"].default_value = (cap["border"], cap["border"], 0.0)
+        place.inputs["Rotation"].default_value = (0.0, 0.0, cap["turn"] % 1.0 * 2 * math.pi)
+        place.inputs["Location"].default_value = (cap["picture"]["offset"][0] + 0.5, cap["picture"]["offset"][1] + 0.5, 0.0)
+        tree.links.new(faced[bumps], place.inputs["Vector"])
+        return place.outputs["Vector"]
 
     def glow(self, tree, shader, main, look: dict) -> None:
         """What glows, and how strongly."""

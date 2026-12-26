@@ -1,5 +1,6 @@
 """Run by picturing.py in a Blender of its own, with no window: draw the objects in things.blend, those in shown.json, as
-picture.png, all three in the folder it's given. It draws with Cycles, on the processor, so it needs no graphics card."""
+picture.png, all three in the folder it's given. It draws with Cycles, on the processor, so it needs no graphics card. (sketching.py
+draws with it too.)"""
 import json
 import math
 import sys
@@ -84,18 +85,24 @@ def main(work: Path) -> None:
         ob.hide_viewport, ob.hide_render = False, name not in shown or ob.type in ("LIGHT", "CAMERA")
         if not ob.hide_render:
             drawn.append(ob)
+    if not draw(scene, drawn, work / "picture.png"):
+        sys.exit(4)
+
+
+def draw(scene, drawn: list, to: Path, wide: int = WIDE, samples: int = 32) -> bool:
+    """Draw these, on their own in this scene, as a picture. False when there's nothing to see of them."""
     without_whats_lost()
     camera = bpy.data.objects.new("camera", bpy.data.cameras.new("camera"))
     camera.data.lens, scene.camera = 85, camera
     camera.rotation_euler = Euler((math.radians(83), 0, math.radians(18)))   # (from its front, a little above and to one side)
     scene.collection.objects.link(camera)
-    scene.render.resolution_x = scene.render.resolution_y = WIDE
+    scene.render.resolution_x = scene.render.resolution_y = wide
     scene.render.resolution_percentage = 100
     bpy.context.view_layer.update()
     dg = bpy.context.evaluated_depsgraph_get()
     points = corners(drawn, dg)
     if not points:
-        sys.exit(4)
+        return False
     camera.location, _ = camera.camera_fit_coords(dg, points)
     back = camera.matrix_world.to_quaternion() @ Vector((0, 0, 1))
     far = max((Vector(p) - camera.location).length for p in zip(*[iter(points)] * 3))
@@ -107,15 +114,16 @@ def main(work: Path) -> None:
     scene.world = world()
     scene.view_settings.view_transform = "Standard"
     scene.render.engine = "CYCLES"
-    scene.cycles.device, scene.cycles.samples = "CPU", 32
+    scene.cycles.device, scene.cycles.samples = "CPU", samples
     scene.cycles.max_bounces, scene.cycles.transparent_max_bounces = 3, 24
     try:
         scene.cycles.use_denoising, scene.cycles.denoiser = True, "OPENIMAGEDENOISE"
     except TypeError:   # (a Blender built without it)
         scene.cycles.use_denoising = False
     scene.render.image_settings.file_format, scene.render.image_settings.color_mode = "PNG", "RGB"
-    scene.render.filepath = str(work / "picture.png")
+    scene.render.filepath = str(to)
     bpy.ops.render.render(write_still=True)
+    return True
 
 
 if __name__ == "__main__":
