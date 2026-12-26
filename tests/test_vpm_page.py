@@ -23,6 +23,17 @@ except ImportError:
     BROWSER = False
 
 
+JPEG = (   # a small picture, as Hoard for Unity takes one
+    "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAA0JCgsKCA0LCgsODg0PEyAVExISEyccHhcgLikxMC4pLSwzOko+MzZGNywtQFdBRkxOUlNSMj5aYV"
+    "pQYEpRUk//2wBDAQ4ODhMREyYVFSZPNS01T09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT0//wAARCAAC"
+    "AAQDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhBy"
+    "JxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKT"
+    "lJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAA"
+    "AAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRom"
+    "JygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExc"
+    "bHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwCaiiivGPaP/9k=")
+
+
 def pj_details(page, name):
     """A listed project's details (issue #246: its buttons are there, beside the list), opened from its row."""
     panel = page.locator("#projectsBody .pj-detail", has=page.locator(".pj-d-name", has_text=name))
@@ -545,6 +556,37 @@ class ProjectsPanel(IsolatedTestCase):
                        "PJ.data.projects.find(p => p.name === 'Rusk Avatar').picture === undefined")
         listing.set_picture(listing.find(page.evaluate("() => PJ.data.projects.find(p => p.name === 'Rusk Avatar').path")),
                             "data:image/png;base64," + png)
+        page.evaluate("loadProjects()")
+        pj_saved(page, "() => !!PJ.data.projects.find(p => p.name === 'Rusk Avatar').picture")
+        # its scene, as Hoard for Unity took it (issue #775): under the one you chose, and shown once that's taken off
+        where_it_is = listing.find(page.evaluate("() => PJ.data.projects.find(p => p.name === 'Rusk Avatar').path"))
+        listing.scenes_dir().mkdir()
+        scene = listing.scenes_dir() / f"{listing.scene_id(where_it_is)}.jpg"
+        scene.write_bytes(base64.b64decode(JPEG))
+        page.evaluate("loadProjects()")
+        pj_saved(page, "() => !!PJ.data.projects.find(p => p.name === 'Rusk Avatar').scene")
+        self.assertIn(".png", tile.locator(".pj-pic").get_attribute("src"), "the one you chose")
+        self.assertEqual(panel.locator(".or", has_text="Its scene").count(), 0)
+        panel.locator("button", has_text="Take the picture off").click()
+        panel.locator(".or", has_text="Its scene, as you last saw it in Unity. Choose its picture").wait_for()
+        self.assertIn(scene.stem, tile.locator(".pj-pic").get_attribute("src"))
+        page.wait_for_function("img => img.complete && img.naturalWidth > 0", arg=tile.locator(".pj-pic").element_handle())
+        self.assertEqual(panel.locator("button", has_text="Take the picture off").count(), 0, "it isn't yours to take off")
+        self.assertEqual(tile.locator(".pj-pic").evaluate("i => getComputedStyle(i).filter"), "none")
+        # blurred when a product in it is for adults, until you say you want to see those
+        page.evaluate("p => { PJ.reports = [{ id: '0', path: p, assets: [], adult: true }]; drawProjects(); }", where_it_is)
+        for picture_of in (tile.locator(".pj-pic"), panel.locator(".pj-d-art img")):
+            self.assertIn("blur", picture_of.evaluate("i => getComputedStyle(i).filter"))
+        page.evaluate("document.documentElement.dataset.adult = 'show'")
+        self.assertEqual(tile.locator(".pj-pic").evaluate("i => getComputedStyle(i).filter"), "none")
+        page.evaluate("delete document.documentElement.dataset.adult")
+        # and not shown at all with Products for adults turned off
+        page.evaluate("() => { UI.features = { ...UI.features, adult: false }; drawProjects(); }")
+        self.assertEqual(tile.locator(".pj-pic").count(), 0)
+        page.evaluate("() => { UI.features = { ...UI.features, adult: true }; drawProjects(); }")
+        tile.locator(".pj-pic").wait_for()
+        scene.unlink()
+        listing.set_picture(where_it_is, "data:image/png;base64," + png)
         page.evaluate("loadProjects()")
         pj_saved(page, "() => !!PJ.data.projects.find(p => p.name === 'Rusk Avatar').picture")
         # in a folder: its picture on its paper in the folder's tile (ui/FolderArt.svelte), as on its own tile

@@ -48,6 +48,9 @@ def _bblm(self, path: str, body: dict):
     return self._json({"ok": True, "queued": started == "queued"})
 
 
+FEW = 50                         # products taken out of Local while you wait: more is a task
+MOST_AT_ONCE = 100_000
+
 # Local's tasks that change its records: Edit... and Fill in wait for them (and for its records, local.WRITING).
 LOCAL_TASKS = ("add-local", "rescan-local", "remove-local", "move", "konoasset", "bblm", "verify", "delete-files")
 
@@ -110,11 +113,13 @@ def _local(self, path: str, body: dict):
                 source = local.check_source(app.root_dir(srv.cfg), where, copy)
                 plan = {"packages": [{"rel": "", **local.package(source), "added": False}], "loose": 0}
             else:
-                plan = local.split(app.root_dir(srv.cfg), where, body.get("depth"), copy)
+                plan = local.split(app.root_dir(srv.cfg), where, body.get("depth"), copy, name=200)
         except ValueError as e:
             return self._json({"error": str(e)}, 400)
         keep = ("rel", "name", "creator", "added", "ready", "note")
-        return self._json({"packages": [{k: p[k] for k in keep if k in p} for p in plan["packages"]], "loose": plan["loose"]})
+        # (the first of them, with how many there are: a folder can have thousands)
+        return self._json({"packages": [{k: p[k] for k in keep if k in p} for p in plan["packages"]],
+                           "count": plan.get("count", len(plan["packages"])), "loose": plan["loose"]})
     if path == "/api/local/add":
         copy = body.get("copy") is not False
         depth = body.get("depth") if body.get("depth") in local.DEPTHS and not isinstance(body.get("depth"), bool) else 0
@@ -123,7 +128,7 @@ def _local(self, path: str, body: dict):
                 "depth": depth}
         try:   # said straight away, not in Tasks
             if depth:
-                local.split(app.root_dir(srv.cfg), what["path"], depth, copy)
+                local.check_split(app.root_dir(srv.cfg), what["path"], depth, copy)
             else:
                 local.check_source(app.root_dir(srv.cfg), what["path"], copy)
         except ValueError as e:
@@ -135,6 +140,8 @@ def _local(self, path: str, body: dict):
         if not started:
             return self._json({"error": "That's already waiting its turn."}, 409)
         return self._json({"ok": True, "queued": started == "queued"})
+    if path == "/api/local/remove" and body.get("folders") is not None:
+        return self._json(*_remove_some(srv, body))
     found = local.by_folder(app.root_dir(srv.cfg), str(body.get("folder") or "")[:1000])
     if not found:
         return self._json({"error": "That isn't in Local any more."}, 404)
@@ -172,6 +179,34 @@ def _local(self, path: str, body: dict):
                                                             "name": found[1].get("name")}))
     srv.forget_index({f"{local.LOCAL}/{found[1]['folder']}"})
     return self._json({"ok": True, **done})
+
+
+def _remove_some(srv, body: dict) -> tuple[dict, int]:
+    """Several taken out of Local at once ({folders, confirm}): now, when they're few and nothing is using Local; else a task,
+    which can be stopped between two. (the answer, its status)"""
+    from .. import local
+    from ..jobs import plural
+    if body.get("confirm") is not True:
+        return {"error": "Confirm first."}, 400
+    root = app.root_dir(srv.cfg)
+    given = body["folders"] if isinstance(body["folders"], list) else []
+    found = local.by_folders(root, [f[:1000] for f in given if isinstance(f, str)][:MOST_AT_ONCE])
+    if not found:
+        return {"error": "None of those are in Local any more."}, 404
+    if len(found) <= FEW:
+        try:
+            with srv.side_jobs.held(frozenset({"local"})) as free:
+                done = local.remove_some(srv.cfg, root, [key for key, _ in found.values()]) if free else None
+        except OSError:   # (a drive that went away: what was out before it is out)
+            return {"error": "Some of them couldn't be taken out of Local. Try again."}, 500
+        finally:
+            srv.forget_index(set(found))
+        if done is not None:
+            return {"ok": True, **done}, 200
+    started = srv.jobs.start("remove-local", [], files={"folders": list(found), "name": plural(len(found), "product")})
+    if not started:
+        return {"error": "That's already waiting its turn."}, 409
+    return {"ok": True, "queued": started == "queued", "job": True}, 200
 
 
 def post_api_local_where(self, path, body, query):
@@ -216,7 +251,7 @@ def post_api_local_link(self, path, body, query):
     root = app.root_dir(srv.cfg)
     try:
         if depth:
-            local.split(root, what["path"], depth, False)
+            local.check_split(root, what["path"], depth, False)
         else:
             local.check_source(root, what["path"], False)
     except ValueError as e:
@@ -322,7 +357,7 @@ def post_api_local_group(self, path, body, query):
         root = app.root_dir(srv.cfg)
         if path == "/api/local/group":
             folders = body.get("folders")
-            if not isinstance(folders, list) or not folders or len(folders) > 5000:
+            if not isinstance(folders, list) or not folders:   # (as many as fit in what a request may be: max_body)
                 return self._json({"error": "Choose what to put in the folder."}, 400)
             changed = local.set_group(root, folders, str(body.get("group") or ""))
         else:
@@ -395,14 +430,14 @@ METHODS = {'_bblm': _bblm, '_konoasset': _konoasset, '_local': _local}
 ROUTES = [
     Route('POST', '/api/local/add', post_api_local_add, changes=True, auth='key', image_key=False, max_body=1048576, request=(('confirm', 'boolean'), ('copy', 'any'), ('creator', 'any'), ('depth', 'any'), ('folder', 'string'), ('image', 'any'), ('name', 'string'), ('note', 'any'), ('path', 'string')), response='object'),
     Route('POST', '/api/local/rescan', post_api_local_add, changes=True, auth='key', image_key=False, max_body=1048576, request=(('confirm', 'boolean'), ('copy', 'any'), ('creator', 'any'), ('depth', 'any'), ('folder', 'string'), ('image', 'any'), ('name', 'string'), ('note', 'any'), ('path', 'string')), response='object'),
-    Route('POST', '/api/local/remove', post_api_local_add, changes=True, auth='key', image_key=False, max_body=1048576, request=(('confirm', 'boolean'), ('copy', 'any'), ('creator', 'any'), ('depth', 'any'), ('folder', 'string'), ('image', 'any'), ('name', 'string'), ('note', 'any'), ('path', 'string')), response='object'),
+    Route('POST', '/api/local/remove', post_api_local_add, changes=True, auth='key', image_key=False, max_body=8388608, request=(('confirm', 'boolean'), ('copy', 'any'), ('creator', 'any'), ('depth', 'any'), ('folder', 'string'), ('folders', 'array'), ('image', 'any'), ('name', 'string'), ('note', 'any'), ('path', 'string')), response='object'),
     Route('POST', '/api/local/preview', post_api_local_add, changes=False, auth='key', image_key=False, max_body=1048576, request=(('confirm', 'boolean'), ('copy', 'any'), ('creator', 'any'), ('depth', 'any'), ('folder', 'string'), ('image', 'any'), ('name', 'string'), ('note', 'any'), ('path', 'string')), response='object'),
     Route('POST', '/api/local/where', post_api_local_where, changes=False, auth='key', image_key=False, max_body=65536, request=(('names', 'array'), ('path', 'string')), response='object'),
     Route('POST', '/api/local/link', post_api_local_link, changes=True, auth='key', image_key=False, max_body=65536, request=(('creator', 'any'), ('depth', 'any'), ('group', 'any'), ('path', 'string')), response='object'),
     Route('POST', '/api/local/sync', post_api_local_sync, changes=True, auth='key', image_key=False, max_body=1048576, request=(('explorer', 'boolean'), ('folder', 'string'), ('look', 'boolean')), response='object'),
     Route('POST', '/api/local/unitypackage', post_api_local_add, changes=False, auth='key', image_key=False, max_body=1048576, request=(('folder', 'string'),), response='object'),
     Route('POST', '/api/local/edit', post_api_local_add, changes=True, auth='key', image_key=False, max_body=65536, request=(('creator', 'any'), ('folder', 'string'), ('link', 'any'), ('name', 'any'), ('note', 'any')), response='object'),
-    Route('POST', '/api/local/group', post_api_local_group, changes=True, auth='key', image_key=False, max_body=1048576, request=(('folders', 'array'), ('from', 'string'), ('group', 'string'), ('to', 'string')), response='object'),
+    Route('POST', '/api/local/group', post_api_local_group, changes=True, auth='key', image_key=False, max_body=33554432, request=(('folders', 'array'), ('from', 'string'), ('group', 'string'), ('to', 'string')), response='object'),
     Route('POST', '/api/local/group-rename', post_api_local_group, changes=True, auth='key', image_key=False, max_body=1048576, request=(('folders', 'array'), ('from', 'string'), ('group', 'string'), ('to', 'string')), response='object'),
     Route('POST', '/api/local/drop', post_api_local_drop, changes=True, auth='key', image_key=False, max_body=6291456, request=(('action', 'string'), ('at', 'integer'), ('data', 'string'), ('files', 'array'), ('name', 'string'), ('size', 'integer'), ('token', 'string'), ('tokens', 'array')), response='object'),
     Route('POST', '/api/local/from-page', post_api_local_add, changes=True, auth='key', image_key=False, max_body=65536, request=(('folder', 'string'),), response='object'),

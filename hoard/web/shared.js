@@ -3517,7 +3517,7 @@ async function loadTasks() {
   tasksTimer = setTimeout(loadTasks, 1500);
 }
 const OUTCOMES = { done: "Done", partial: "Partly done", failed: "Failed", stopped: "Stopped" };
-const STOPPABLE = ["download", "check-updates", "sync", "konoasset", "bblm"];   // (another tool's library: between products)
+const STOPPABLE = ["download", "check-updates", "sync", "konoasset", "bblm", "add-local"];   // (another tool's library, and Local: between products)
 // A time, as this computer writes one.
 function whenDone(iso) { const d = new Date(iso); return isNaN(d) ? "" : d.toLocaleString(document.documentElement.lang || undefined, { dateStyle: "medium", timeStyle: "short" }); }
 // How long it took from a to b, in seconds, minutes or hours.
@@ -3882,12 +3882,12 @@ function pjList() {
   PJ.items = { tiles, projects: (grouped ? ordered.filter(p => !p.folder) : ordered).map(p => ({
       path: p.path, name: p.name, initials: initials(p.name), hue: pjHue(p.type), kind: pjKind(p.type), unity: p.unity || "",
       exists: !!p.exists, on: PJ.selected === p.path, last: pjIsLast(p), favorite: !!p.favorite, src: pjPictureUrl(p),
-      picture: p.picture || "", folder: p.folder && PJ.folder == null ? p.folder : "",
+      picture: pjPictureName(p), adult: pjBlurred(p), folder: p.folder && PJ.folder == null ? p.folder : "",
       opened: p.opened ? ago(new Date(p.opened).toISOString()) : "", ...pjUpdates(p), hay: hay(p) })),
     folders: folders.map(([f, n], i) => {   // (a folder's tile: ui/FolderTile.svelte, issue #424)
       const inside = list.filter(p => p.folder === f);
       return { name: f, index: i, count: n, hay: norm([f, ...inside.map(p => p.name)].join(" ")),
-               projects: inside.slice(0, 3).map(p => ({ initials: initials(p.name), hue: pjHue(p.type), src: pjPictureUrl(p) })),
+               projects: inside.slice(0, 3).map(p => ({ initials: initials(p.name), hue: pjHue(p.type), src: pjPictureUrl(p), adult: pjBlurred(p) })),
                updates: inside.reduce((t, p) => t + pjUpdateCount(p), 0) };
     }) };
   const chosen = PJ.selected && list.find(p => p.path === PJ.selected), side = pjFolderBar(list);
@@ -3912,14 +3912,24 @@ function pjDetail(p) {
     last: pjIsLast(p), favorite: !!p.favorite, report: rep ? rep.id : "", updated: ((rep || {}).assets || []).filter(x => x.update).length,
     ...pjUpdates(p), folder: p.folder || "", folders: pjFolders(PJ.data.projects || []).map(([f]) => f), tags: p.tags || [], tag: PJ.tag,
     opened: p.opened ? ago(new Date(p.opened).toISOString()) : "", made: p.created ? shortDay(new Date(p.created).toISOString()) : "",
-    picture: { name: p.name, initials: initials(p.name), favorite: !!p.favorite, src: pjPictureUrl(p), pick: file => pjPicture(p.path, file), say: toast },
+    picture: { name: p.name, initials: initials(p.name), favorite: !!p.favorite, src: pjPictureUrl(p),
+               chosen: !!p.picture, scene: pjSceneShown(p), adult: pjBlurred(p), pick: file => pjPicture(p.path, file), say: toast },
     about: a, aboutError: !a && PJ.aboutError, fmt: { size: sizeText, day: shortDay, git: pjGitWords } };
 }
 // The pictures that couldn't be shown this time, so they aren't asked for again at each drawing.
 const PJ_NO_PICTURE = new Set();
-// The address of the picture you chose for a project's tile (hoard/vpm/listing.py keeps it), or "" for none (or one
-// in PJ_NO_PICTURE).
-const pjPictureUrl = p => p.picture && !PJ_NO_PICTURE.has(p.picture) ? keyed("/projectpic/" + encodeURIComponent(p.picture)) : "";
+// The address of the picture on a project's tile (hoard/vpm/listing.py keeps it), or "" for none (or one in PJ_NO_PICTURE).
+const pjPictureUrl = p => pjPictureName(p) && keyed("/projectpic/" + encodeURIComponent(pjPictureName(p)));
+// Whether a project uses a product for adults: its scene is blurred, as the product's picture is, and isn't shown with
+// Products for adults turned off.
+const pjGrown = p => !!(pjReportOf(p) || {}).adult;
+// The picture's name: the one you chose, else its scene as you last saw it in Unity (issue #775: Hoard for Unity takes
+// it), or "".
+const pjPictureName = p => [p.picture, pjGrown(p) && !featureOn("adult") ? "" : p.scene].find(name => name && !PJ_NO_PICTURE.has(name)) || "";
+// Whether it's the scene that's shown.
+const pjSceneShown = p => !!p.scene && pjPictureName(p) === p.scene;
+// Whether what's shown is blurred.
+const pjBlurred = p => pjSceneShown(p) && pjGrown(p);
 // Keep a picture (a file chosen, dropped or pasted: made smaller first) for a project's tile, or take it off (null):
 // in its turn with Projects' other changes (one at a time, as a rename's is), and the list drawn again.
 async function pjPicture(path, file) {
@@ -6427,6 +6437,9 @@ async function chooseDroppedFolder(name) {
     toast(tr((r.data.errors[0] || {}).error || "That didn't work."));
   }
 }
+// More folders than this listed where they are, each a product of its own: said first that it could take a while. (Any
+// number can be: it was refused past 500.)
+const MANY_FOLDERS = 500, MANY_SAID = "That's {0} folders, so it could take a while. You can keep using Hoard meanwhile, and stop it from Tasks.";
 // Link one folder (linkdrop.describe's): asked how first, or, linked already, whether to check it for changes now.
 async function linkFolder(f) {
   let body;
@@ -6441,6 +6454,7 @@ async function linkFolder(f) {
       { value: "one", label: tr("As one product") },
       { value: "each", label: tr(f.folders === 1 ? "Each folder inside it as a product of its own (1 folder)"
                                                  : "Each folder inside it as a product of its own ({0} folders)", f.folders) }] });
+    if (f.folders > MANY_FOLDERS) blocks.push({ type: "text", tone: "warn", when: ["linkHow", "each"], text: tr(MANY_SAID, f.folders.toLocaleString()) });
     if (f.inside_linked) blocks.push({ type: "text", tone: "hint", text: tr(f.inside_linked === 1
       ? "1 folder inside it is linked already: it's checked for changes, not added again."
       : "{0} folders inside it are linked already: they're checked for changes, not added again.", f.inside_linked) });

@@ -6,6 +6,7 @@ import importlib
 import json
 import os
 import re
+import shutil
 import sys
 import tempfile
 import types
@@ -42,13 +43,13 @@ class Built(IsolatedTestCase):
         package = types.ModuleType("hoard_blender_test")
         package.__path__ = [str(top / "installed" / build_blender.NAME)]
         with mock.patch.dict(sys.modules, {"hoard_blender_test": package}):
-            for name in ("library", "contents", "pictures", "unity", "credits"):
+            for name in ("library", "contents", "pictures", "unity", "credits", "unpacking"):
                 setattr(cls, name, importlib.import_module(f"hoard_blender_test.{name}"))
         models = top / "models"
         (models / "textures").mkdir(parents=True)
         for f in ("avatar.fbx", "hoodie.fbx", "hat.obj", "hat.mtl", "hat.gltf", "hat.bin", "hat.stl", "hat.ply", "hat.usdc", "hat.abc", "hat.glb", "hat.blend",
                   "body.png", "hair.png", "body_n.png", "cloth.png", "textures/felt.png"):
-            (models / f).write_bytes(PNG if f.endswith("png") else b"mtllib hat.mtl\nf 1 2 3\n" if f.endswith("obj") else f.encode() * 9)
+            (models / f).write_bytes(PNG + f.encode() if f.endswith("png") else b"mtllib hat.mtl\nf 1 2 3\n" if f.endswith("obj") else f.encode() * 9)
         cls.models = models
 
     def setUp(self):
@@ -78,6 +79,143 @@ class Built(IsolatedTestCase):
         with mock.patch.object(safety, "data_dir", lambda: self.home / "data"):
             (self.root / "catalog.json").write_text(json.dumps(safety.seal(doc)), "utf-8")
         return self.library.load()
+
+
+def everything(folder: Path) -> dict:
+    """What's in a folder, and when each was changed."""
+    return {p.relative_to(folder).as_posix(): (p.stat().st_mtime_ns, p.stat().st_size) for p in folder.rglob("*")}
+
+
+class YourUnityProjects(Built):
+    """Hoard's Projects, in Blender (issue #774)."""
+
+    def setUp(self):
+        super().setUp()
+        self.mine = self.home / "Unity" / "My Avatar"
+        self.lib = self.library.load()
+
+    def test_the_ones_hoard_has(self):
+        [p] = self.lib.projects
+        self.assertEqual((p.name, p.creator, p.location, self.lib.folder(p), self.lib.by_key[p.key]), ("My Avatar", "Unity 2022.3.22f1", str(self.mine), self.mine, p))
+        self.assertNotIn(p, self.lib.products, "not among your products")
+        self.assertNotIn(str(self.mine), p.key)
+        self.assertEqual((self.library.matching_projects(self.lib, "avatar MY"), self.library.matching_projects(self.lib, "hat")), ([p], []))
+
+    def test_as_hoard_itself_writes_them(self):
+        from hoard.vpm import listing
+        other, gone = self.home / "Unity" / "World", self.home / "Unity" / "Gone"
+        for part in ("Assets", "ProjectSettings"):
+            (other / part).mkdir(parents=True)
+        (self.home / "data" / "project-pictures").mkdir()
+        (self.home / "data" / "project-pictures" / "0123456789abcdef.png").write_bytes(PNG)
+        (self.home / "data" / "project-scenes").mkdir()
+        scene = self.home / "data" / "project-scenes" / "fedcba9876543210.jpg"
+        scene.write_bytes(b"\xff\xd8\xff")
+        third = shutil.copytree(self.mine, self.home / "Unity" / "Third")
+        fourth = shutil.copytree(self.mine, self.home / "Unity" / "Fourth")
+        found = [{"name": p.name, "path": str(p), "unity": "2022.3.22f1", "picture": picture, "opened": 5, "exists": p.is_dir(), "tags": ["mine"],
+                  "scene": "fedcba9876543210-17.jpg", "scene_private": p == fourth}
+                 for p, picture in ((other, "0123456789abcdef.png"), (gone, None), (self.mine, "../secret.png"), (third, None), (fourth, None))]
+        with mock.patch.object(safety, "data_dir", lambda: self.home / "data"):
+            listing.share(found)
+            file = self.home / "data" / "unity-projects.json"
+            first = file.stat().st_mtime_ns
+            listing.share(found)
+        self.assertEqual(file.stat().st_mtime_ns, first, "written only when it says something new")
+        self.assertNotIn("tags", json.loads(file.read_text("utf-8"))["projects"][0], "and only what Blender shows")
+        self.assertEqual([(p.name, p.picture) for p in self.library.load().projects],
+                         [("World", self.home / "data" / "project-pictures" / "0123456789abcdef.png"), ("My Avatar", None),
+                          ("Third", scene), ("Fourth", None)], "the one you chose, or its scene's (never one that may show a hidden product)")
+
+    def test_a_list_something_else_changed_isnt_followed(self):
+        file = self.home / "data" / "unity-projects.json"
+        doc = json.loads(file.read_text("utf-8"))
+        elsewhere = self.home / "Unity" / "Elsewhere"
+        shutil.copytree(self.mine, elsewhere)
+        doc["projects"][0]["path"] = str(elsewhere)
+        for said in (doc, {**doc, "integrity": None}, [], {"format": "hoard-unity-projects"}):
+            file.write_text(json.dumps(said), "utf-8")
+            self.assertEqual(self.library.load().projects, [])
+
+    def test_from_a_hoard_that_doesnt_list_them_yet(self):
+        """Those Hoard for Unity has reported on, the last opened first."""
+        (self.home / "data" / "unity-projects.json").unlink()
+        reports = self.home / "data" / "projects"
+        reports.mkdir()
+        second = self.home / "Unity" / "Second"
+        shutil.copytree(self.mine, second)
+        for n, (name, path, when) in enumerate((("Second", str(second), "2026-12-01"), ("My Avatar", str(self.mine), "2026-12-20"), ("Gone", "/not/there", "2026-12-25"),
+                                                ("Sly", "../My Avatar", "2026-12-24"))):
+            (reports / f"{n:016x}.json").write_text(json.dumps({"format": "hoard-project", "version": 1, "name": name, "path": path, "unity": "2022.3.22f1", "updated": when}))
+        (reports / "broken.json").write_text("{")
+        self.assertEqual([p.name for p in self.library.load().projects], ["My Avatar", "Second"])
+        from hoard.vpm import listing
+        with mock.patch.object(safety, "data_dir", lambda: self.home / "data"):
+            listing.share([])
+        self.assertEqual(self.library.load().projects, [], "a Hoard that says it has none is believed")
+
+    def test_whats_in_one(self):
+        [p] = self.lib.projects
+        before = everything(self.mine)
+        held = self.contents.look_in_project(self.lib, p, self.home / "kept")
+        names = {k: sorted(i.name for i in held.of(k)) for k in self.contents.ORDER}
+        self.assertEqual(names["MODEL"], ["Jacket.fbx", "Kitsu.fbx", "Old jacket.fbx", "Single.fbx", "not seen yet.fbx"], "not what Unity passes by, nor its own Library")
+        self.assertEqual(names["MATERIAL"], ["Base.mat", "Cloth.mat", "Red.mat", "Skin.mat"], "with those of packages kept in it")
+        self.assertIn("Kitsu.prefab", names["PREFAB"])
+        self.assertEqual((names["BLEND"], names["IMAGE"]), ([], ["cloth.png", "skin.png"]))
+        self.assertIsNone(next(i for i in held.items if i.name == "not seen yet.fbx").guid)
+        reads = mock.Mock(side_effect=self.contents._known)
+        with mock.patch.object(self.contents, "_known", reads):
+            again = self.contents.look_in_project(self.lib, p, self.home / "kept")
+            self.assertEqual(([i.path for i in again.items], again.guids, again.looks), ([i.path for i in held.items], held.guids, held.looks))
+            self.assertEqual(reads.call_count, 0, "what its .meta files say is kept")
+            os.utime(self.mine / "Assets/Kitsu/Materials/Skin.mat", (5, 5))
+            self.contents.look_in_project(self.lib, p, self.home / "kept")
+            self.assertEqual(reads.call_count, 1, "and one that's changed is read again")
+        os.utime(self.mine / "Assets/Kitsu/Materials/Skin.mat", ns=(before["Assets/Kitsu/Materials/Skin.mat"][0],) * 2)
+        self.assertEqual(everything(self.mine), before, "nothing in the project is touched")
+
+    @unittest.skipIf(os.name == "nt", "making a link needs a permission there")
+    def test_nothing_through_a_link(self):
+        (self.home / "outside").mkdir()
+        (self.home / "outside" / "secret.fbx").write_bytes(b"x")
+        (self.mine / "Assets" / "in").symlink_to(self.home / "outside")
+        (self.mine / "Assets" / "one.fbx").symlink_to(self.home / "outside" / "secret.fbx")
+        [p] = self.lib.projects
+        self.assertFalse([i for i in self.contents.look_in_project(self.lib, p).items if "secret" in i.path or i.name == "one.fbx"])
+        self.assertIsNone(self.lib.path(p, "Assets/in/secret.fbx"))
+
+    def test_one_thats_gone(self):
+        [p] = self.lib.projects
+        shutil.rmtree(self.mine)
+        with self.assertRaises(self.contents.CantOpen):
+            self.contents.look_in_project(self.lib, p)
+
+    def test_a_prefab_in_one_is_as_it_is_in_a_package(self):
+        [p] = self.lib.projects
+        held = self.contents.look_in_project(self.lib, p)
+        product = self.lib.by_key["Booth/Prefab Maker/Whole Avatar"]
+        package = self.contents.look(self.lib, product)
+        for name in ("Kitsu.prefab", "Mine again.prefab", "Broken.prefab"):
+            of = lambda c: next(i for i in c.of("PREFAB") if i.name == name)   # noqa: B023, E731
+            with tempfile.TemporaryDirectory() as a, tempfile.TemporaryDirectory() as b:
+                here = self.unpacking.parts(self.lib, p, of(held), held, Path(a), lambda: None)
+                there = self.unpacking.parts(self.lib, product, of(package), package, Path(b), lambda: None)
+                self.assertEqual(here, there)
+                self.assertEqual(list(Path(a).iterdir()), [], "nothing is copied")
+
+    def test_a_material_of_the_same_name_is_the_nearest_ones(self):
+        [p] = self.lib.projects
+        skin = self.mine / "Assets/Kitsu/Materials/Skin.mat"
+        for n, folder in enumerate(("Assets/Kitsu/Models/Materials", "Assets/Another")):
+            (self.mine / folder).mkdir()
+            (self.mine / folder / "Trim.mat").write_bytes(skin.read_bytes().replace(b"m_Name: Skin", b"m_Name: Trim"))
+            (self.mine / folder / "Trim.mat.meta").write_text(f"fileFormatVersion: 2\nguid: {n:031x}a\n")
+        held = self.contents.look_in_project(self.lib, p)
+        jacket = next(i for i in held.items if i.name == "Jacket.fbx")
+        near = [m["name"] for m in self.contents._beside(jacket, held.looks[()])]
+        self.assertEqual(near[0], "Trim", "the nearest first")
+        self.assertEqual((near.count("Trim"), near.count("Base")), (1, 0), "and none from another product's folder")
 
 
 class ProductsPictures(Built):
@@ -238,6 +376,16 @@ class ReadingTheLibrary(Built):
         (elsewhere / "config.json").write_text(json.dumps({"root": "../library"}), "utf-8")
         self.assertEqual(self.library.load().root, self.root)
 
+    def test_a_picture_of_something_listed_where_it_is(self):
+        """Hoard keeps it in Local; the folder itself is yours."""
+        lib = self.library.load()
+        hat = lib.by_key["Local/_linked/abc"]
+        self.assertIsNone(lib.picture(hat))
+        kept = self.root / "Local" / "_linked" / "abc"
+        kept.mkdir(parents=True)
+        (kept / "_thumbnail.png").write_bytes(PNG)
+        self.assertEqual(lib.picture(hat), kept / "_thumbnail.png")
+
     def test_searching(self):
         lib = self.library.load()
         names = lambda **how: [p.name for p in self.library.matching(lib, **how)]   # noqa: E731
@@ -267,6 +415,36 @@ class LookingInside(Built):
         os.utime(self.root / p.folder / "Rusk_v1.unitypackage", (1, 1))
         with mock.patch.object(self.contents, "read_archive", side_effect=ValueError("read again")):
             self.assertEqual(len(self.look("Booth/Kitsu Studio/Rusk Avatar")[2].unread), 1, "changed since: read again")
+
+    def test_unitys_own_pictures_are_kept(self):
+        png = lambda name: (self.models / name).read_bytes()   # noqa: E731
+        lib, p, held = self.look("Booth/Kitsu Studio/Rusk Avatar")
+
+        def picture(item):
+            """What's kept of it."""
+            file, at, size = item.picture
+            return file.read_bytes()[at:at + size]
+        of = {i.name: i for i in held.items}
+        self.assertEqual((picture(of["Rusk.fbx"]), picture(of["hair.png"])), (png("cloth.png"), png("hair.png")))
+        self.assertEqual((of["body.png"].picture, of["M_Rusk_Body.mat"].picture), (None, None))
+        inside = {i.name: i for i in self.look("Booth/Kitsu Studio/\u30ad\u30c4\u30cd\u306e\u30d1\u30fc\u30ab\u30fc")[2].items if len(i.inside) == 2}
+        self.assertEqual(picture(inside["Rusk.fbx"]), png("cloth.png"), "and of a package in a .zip")
+        with mock.patch.object(self.contents, "MAX_PICTURES", len(png("cloth.png")) + 5):
+            shutil.rmtree(self.home / "kept")
+            of = {i.name: i for i in self.look("Booth/Kitsu Studio/Rusk Avatar")[2].items}
+        self.assertEqual((picture(of["Rusk.fbx"]), of["hair.png"].picture), (png("cloth.png"), None), "past what's kept for one, the rest go without")
+        self.assertIsNone(self.contents.look(lib, p, None).items[0].picture, "with nowhere to keep them, there are none")
+
+    def test_pictures_of_archives_looked_in_longest_ago_go_first(self):
+        keep = self.home / "kept"
+        keep.mkdir()
+        for n in range(4):
+            for ending, data in ((".json", b"{}"), (".pictures", b"x" * 10)):
+                (keep / f"{n}{ending}").write_bytes(data)
+                os.utime(keep / f"{n}{ending}", (n + 1, n + 1))
+        with mock.patch.object(self.contents, "MAX_PICTURES_KEPT", 20), mock.patch.object(self.contents, "MAX_KEPT", 3):
+            self.contents._tidy(keep)
+        self.assertEqual(sorted(f.name for f in keep.iterdir()), ["1.json", "2.json", "2.pictures", "3.json", "3.pictures"])
 
     def test_a_models_textures(self):
         lib, p, held = self.look("Booth/Kitsu Studio/Rusk Avatar")
@@ -434,11 +612,21 @@ class TheAddOn(Built):
                         self.assertIn(module.split(".")[0], sys.stdlib_module_names, name)
 
     def test_it_never_runs_whats_in_a_file(self):
-        """Blender's Auto Run is never turned on, no script is run, and nothing is asked of the internet."""
+        """Blender's Auto Run is never turned on, no script is run, and nothing is asked of the internet. The one program it starts is
+        Blender itself, with no window, to draw a picture (picturing.py): with the scripts a file may have switched off."""
         for f in SOURCE.glob("*.py"):
             text = f.read_text("utf-8")
-            for never in ("use_scripts_auto_execute", "use_scripts=", "exec(", "eval(", "subprocess", "urllib.request", "import requests", "import socket"):
-                self.assertNotIn(never, text, f.name)
+            for never in ("use_scripts_auto_execute", "use_scripts=", "exec(", "eval(", "subprocess", "os.system", "Popen", "shell=", "urllib.request", "import requests",
+                          "import socket", "--enable-autoexec"):
+                if f.name != "picturing.py" or never not in ("subprocess", "Popen"):
+                    self.assertNotIn(never, text, f.name)
+        tree = ast.parse((SOURCE / "picturing.py").read_text("utf-8"))
+        [started] = [n for n in ast.walk(tree) if isinstance(n, ast.Call) and ast.unparse(n.func).startswith("subprocess.")]
+        said = [ast.unparse(x) for x in started.args[0].elts]
+        self.assertEqual((ast.unparse(started.func), said[0]), ("subprocess.Popen", "bpy.app.binary_path"))
+        for needed in ("'--background'", "'--factory-startup'", "'--disable-autoexec'"):
+            self.assertIn(needed, said)
+        self.assertIn("with_name('drawing.py')", said[said.index("'--python'") + 1], "a script of the add-on's own")
 
     def test_blender_can_read_its_properties(self):
         """Annotations that wait to be read (from __future__ import annotations) stop Blender 4 registering them."""
@@ -464,12 +652,12 @@ class TheAddOn(Built):
     def words() -> set:
         """Everything the add-on says: say()'s, what's drawn, and why something couldn't be done."""
         out, drawn = set(), {"text", "name", "description"}
-        for f in ("library", "contents", "importing", "panel", "credits", "unpacking", "prefabs"):   # (prefabs: Hoard's own, whose words it says)
+        for f in ("library", "contents", "importing", "panel", "credits", "unpacking", "seeing", "picturing", "prefabs"):   # (prefabs: Hoard's own, whose words it says)
             tree = ast.parse(((REPO / "hoard" if f == "prefabs" else SOURCE) / f"{f}.py").read_text("utf-8"))
             for n in ast.walk(tree):
                 if isinstance(n, ast.Call):
                     fn = getattr(n.func, "id", getattr(n.func, "attr", ""))
-                    if fn in ("say", "CantOpen", "Failed") and n.args and isinstance(n.args[0], ast.Constant):
+                    if fn in ("say", "CantOpen", "Failed", "Cant") and n.args and isinstance(n.args[0], ast.Constant):
                         out.add(n.args[0].value)
                     if not any(k.arg == "translate" for k in n.keywords) and fn not in ("append", "Thread"):
                         out |= {k.value.value for k in n.keywords if k.arg in drawn and isinstance(k.value, ast.Constant)}

@@ -7,7 +7,11 @@ So each folder is looked at first, on threads of their own (MOST at once), with 
 said is kept for a minute. A folder is away when it doesn't answer in time, when it took longer than that to say it
 isn't there, or when the drive or share it's on isn't there (an unplugged drive, on Windows): nothing reads from it
 until it answers again, and it's shown as not connected, never as gone (its record, its tags and its place in sets
-are kept). A folder that's waiting to be looked at, or whose look hasn't answered yet, isn't looked at again."""
+are kept). A folder that's waiting to be looked at, or whose look hasn't answered yet, isn't looked at again.
+
+Many folders in one folder (more than MOST: a folder of folders added to Local, thousands of them) are asked about by
+that one: they're where it is, and thousands of looks wouldn't be done in time, so folders that are fine would be taken
+for away."""
 from __future__ import annotations
 
 import os
@@ -63,7 +67,45 @@ def _look() -> None:
             done.set()
 
 
+def _asked_by(folders: set[str]) -> dict[str, str]:
+    """{folder: the one to look at for it}: itself, or one that has more than MOST folders with some of these in, up to
+    three levels up (as deep as a folder of folders is added: local.DEPTHS). So many can't each be a drive of its own, as
+    a few in one folder can (/mnt/nas, /mnt/usb): those are looked at themselves."""
+    out = {f: f for f in folders}
+    if len(folders) <= MOST:
+        return out
+    left = {f: f for f in folders}
+    for _ in range(3):
+        inside: dict[str, list[str]] = {}
+        was = dict(left)
+        for f, at in was.items():
+            up = os.path.dirname(at)
+            if up and up != at and os.path.dirname(up) != up:   # (never a whole drive)
+                left[f] = up
+                inside.setdefault(up, []).append(f)
+        for up, those in inside.items():
+            if len({was[f] for f in those}) > MOST:
+                for f in those:
+                    out[f] = up
+                    del left[f]
+    return out
+
+
 def away(folders, wait: float | None = None) -> set[str]:
+    """Which of these folders are away now: each by the one to look at for it (_asked_by, _away)."""
+    asked = _asked_by({str(f) for f in folders if f})
+    gone = _away(set(asked.values()), wait)
+    return {f for f, by in asked.items() if by in gone}
+
+
+def is_there(folder) -> bool:
+    """Is this folder there now, asked again whatever it said a moment ago?"""
+    with _lock:
+        _said.pop(str(folder), None)
+    return not is_away(folder) and _said.get(str(folder), (0, ""))[1] == "there"
+
+
+def _away(folders, wait: float | None = None) -> set[str]:
     """Which of these folders (absolute paths) are away now (see above), waiting at most wait seconds (WAIT unless
     said; 0 doesn't wait: what isn't known yet is away, and known the next time). A folder that answered, there or
     not, on a drive that answers, isn't."""

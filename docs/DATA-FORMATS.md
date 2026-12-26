@@ -230,6 +230,29 @@ each one as it checks `catalog.json` entries, and leaves out what doesn't pass.
 `status` is `yes` (a package of it is all in the project), `partly`, or `imported` (only the project's import log
 says so). `style` is `List`, `Markdown` or `ByCreator`. `folder` matches the product's `folder` in `catalog.json`.
 
+## `unity-projects.json` (in Hoard's app-data folder)
+
+The Unity projects Hoard has (its **Projects** page), for Hoard for Blender (6.0, issue #774). Hoard writes it each time it lists
+them, when something in it is new. It's sealed (above): a reader believes it only when the seal is this computer's.
+
+```json
+{"format": "hoard-unity-projects", "version": 1,
+ "projects": [{"name": "My Avatar", "path": "C:\\Unity\\My Avatar", "unity": "2022.3.22f1", "picture": "<16 hex digits>.png",
+               "opened": 1766700000000, "scene": null}],
+ "integrity": {"alg": "HMAC-SHA256", "key_id": "...", "mac": "..."}}
+```
+
+`path` is the project's folder, as the system writes it. `picture` is the one you chose for its tile, in `project-pictures/`
+beside this file, or null. `scene` is the picture of its scene, when that's what its tile shows: `<id>-<when, in hex>.jpg`, for
+`project-scenes/<id>.jpg` (below), or null. `opened` is when it was last opened, in milliseconds since 1970, or null. The last opened comes first.
+
+## `project-scenes/<id>.jpg` (in Hoard's app-data folder)
+
+A picture of a Unity project's scene (6.0, issue #775), 640 by 320 pixels, which Hoard for Unity 0.13.0 takes as Unity closes and as
+you save a scene (`Editor/SceneShot.cs`), for the project's tile. `<id>` is the first 16 hex digits of the SHA-256 of the project's
+full path in UTF-8, with no separator at its end; on Windows the path is in lower case, with backslashes. Hoard shows only a JPEG of at
+most 4 MB, and never one that's a link.
+
 ## Theme files (`.hoardtheme`)
 
 Your own themes (Settings, **Appearance**, **Import a theme...**), as the

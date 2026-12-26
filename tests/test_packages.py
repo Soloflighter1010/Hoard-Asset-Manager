@@ -556,6 +556,20 @@ class CodeInPackages(IsolatedTestCase):
         self.assertFalse(packages.plugin_in_editor(old.replace(b"enabled: 1", b"enabled: 0")))
 
 
+class WhatsLeftBehind(IsolatedTestCase):
+    def test_a_reading_that_never_ended_is_cleared(self):
+        """Hoard closed as it read a package: what it was reading into stays only a day."""
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {"HOARD_DATA_DIR": tmp}):
+            packages.cache_dir().mkdir(parents=True)
+            old, new = (packages.cache_dir() / n for n in (".prefab-old", ".reading-new"))
+            for folder in (old, new):
+                folder.mkdir()
+                (folder / "x").write_bytes(b"x")
+            os.utime(old, (1, 1))
+            packages._prune()
+            self.assertEqual((old.exists(), new.exists()), (False, True))
+
+
 @unittest.skipUnless(BROWSER, "needs Playwright's Chromium (python -m playwright install chromium)")
 class LookInsidePage(IsolatedTestCase):
     """Downloads: Look inside on a product's .unitypackage, and on a .zip with one in it."""
@@ -624,7 +638,7 @@ class LookInsidePage(IsolatedTestCase):
         win.locator("summary", has_text="Assets").click()
         win.locator("summary", has_text="Creator").click()
         win.get_by_text("Hoodie.prefab").wait_for()
-        page.wait_for_function("() => [...document.querySelectorAll('#insideWin img.pv')].some(i => i.complete && i.naturalWidth === 1)")
+        page.wait_for_function("() => [...document.querySelectorAll('#insideWin .pv img')].some(i => i.complete && i.naturalWidth === 1)")
         page.fill("#insideQ", "textures png")
         win.get_by_text("1 file matches.").wait_for()
         self.assertIn("Assets/Creator/Textures/hoodie.png", win.locator(".found").inner_text())

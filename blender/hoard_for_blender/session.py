@@ -29,6 +29,8 @@ class Session:
         self.shown: list = []                     # the products the list shows, in order
         self.first = 0                            # the page of pictures shown is the one with this one of them on it
         self.files: list = []                     # and the files, of the kind chosen, in the product chosen
+        self.first_file = 0                       # as first is, for the files
+        self.pictured = False                     # there may be a picture of one of those files at least
         self.twins: set = set()                   # names more than one of those files has
         self.ticked: set = set()                  # the models ticked, to import together
         self.kind = contents.PREFAB               # the kind of file you last chose to see: shown first, for a product that has it
@@ -40,11 +42,20 @@ class Session:
         self.failed: str | None = None            # why looking inside failed
         self.turn = 0                             # which look is the latest: one that's been overtaken gives nothing
         self.done: list = []                      # what the threads have finished, for the timer: (what, turn, result)
+        self.asides = 0                           # smaller readings under way (beside), and
+        self.back: list = []                      # what they've finished, for the timer
+        self.steps: list = []                     # work for Blender's own thread, one at each turn of the timer
         self.pictures = None
         self.no_picture: set = set()
+        self.wanted: dict = {}                    # images whose pictures have been asked for, by name (seeing.py), and
+        self.coming: dict = {}                    # those being made now
+        self.parts: dict = {}                     # what each prefab you've asked about is made of
+        self.open_parts: str | None = None        # and the one that's shown
         self.spent = 0.0                          # seconds spent reading pictures, since the panel last waited for more
         self.quiet = False                        # rows and choices are being set here, not by you
-        self.importing = False                    # an import is under way (importing.Slow)
+        self.drawing: dict | None = None          # a picture of something of yours that's being drawn (picturing.py)
+        self.importing = False                    # an import is under way (importing.Slow), and
+        self.bringing = None                      # the product it's from (or the last one was)
         self.ended = False
         self.used_cache: tuple = (0.0, None, [])
 
@@ -117,11 +128,59 @@ def _timer():
         return None
     try:
         take()
+        take_asides()
+        if state.steps:
+            state.steps.pop(0)()
         redraw()
     except Exception:   # (a timer that raises is dropped by Blender: the next look starts another)
         traceback.print_exc()
         state.busy = None
-    return 0.2 if state.busy else None
+    return 0.02 if state.steps else 0.2 if state.busy or state.asides else None
+
+
+def beside(work, then, after) -> None:
+    """Do work(stop) beside Blender: something small, while you go on with the product you chose. then(its answer, or the exception it
+    ended with), in Blender's own thread, unless you've chosen another product since; and after() whatever happened. In a
+    Blender with no window, do it all now."""
+    turn = state.turn
+
+    def stop():
+        """Has another product been chosen, or the add-on switched off?"""
+        if turn != state.turn or state.ended:
+            raise contents.Stopped
+
+    def run():
+        """The thread: work, or why it couldn't."""
+        try:
+            got = work(stop)
+        except (contents.Stopped, contents.CantOpen) as e:
+            got = e
+        except Exception as e:
+            traceback.print_exc()
+            got = e
+        state.back.append((turn, got, then, after))
+    state.asides += 1
+    if bpy.app.background:
+        run()
+        take_asides()
+        while state.steps:
+            state.steps.pop(0)()
+        return
+    threading.Thread(target=run, name="hoard", daemon=True).start()
+    if not bpy.app.timers.is_registered(_timer):
+        bpy.app.timers.register(_timer, first_interval=0.1, persistent=True)
+
+
+def take_asides() -> None:
+    """What the smaller readings have finished, put where it's looked for."""
+    while state.back:
+        turn, got, then, after = state.back.pop(0)
+        state.asides -= 1
+        try:
+            if turn == state.turn and not isinstance(got, contents.Stopped):
+                then(got)
+        finally:
+            after()
 
 
 def _begin(what: str, work) -> None:
@@ -168,7 +227,7 @@ def take() -> None:
             if product():   # (still in the library: what's in it is looked at again)
                 look(product())
         elif isinstance(got, Exception):
-            state.failed, state.contents = "It couldn't be read. It may be damaged.", None
+            state.failed, state.contents = str(got) if isinstance(got, contents.CantOpen) else "It couldn't be read. It may be damaged.", None
             fill_files()
         else:
             state.contents = got
@@ -187,6 +246,7 @@ def look(product) -> None:
     """Look inside the chosen product's downloads."""
     lib, keep = state.lib, keep_folder()
     state.product_key, state.contents, state.failed = product.key, None, None
+    state.wanted, state.coming, state.parts, state.open_parts = {}, {}, {}, None
     fill_files()
     if state.busy == LOADING:
         return   # (take looks inside it once the library has been read)
@@ -202,7 +262,7 @@ def look(product) -> None:
             """How far this download has been read, for the panel."""
             if turn == state.turn:
                 state.busy, state.part = name, part
-        return contents.look(lib, product, keep, tell, stop)
+        return (contents.look_in_project if isinstance(product, library.Project) else contents.look)(lib, product, keep, tell, stop)
     _begin(product.name, work)
 
 
@@ -237,8 +297,8 @@ def fill() -> None:
     if state.lib is None:
         return
     keep = (lambda p: any(contents.might_hold(f) for f in p.files)) if ask.only_blender else None
-    state.shown = library.matching(state.lib, ask.search, "" if ask.store == "ALL" else ask.store,
-                                   "" if ask.in_set == "ALL" else ask.in_set[2:], keep)
+    state.shown = library.matching_projects(state.lib, ask.search) if ask.where == "PROJECTS" else library.matching(
+        state.lib, ask.search, "" if ask.store == "ALL" else ask.store, "" if ask.in_set == "ALL" else ask.in_set[2:], keep)
     _length(ask.rows, len(state.shown))
     at = next((i for i, p in enumerate(state.shown) if p.key == state.product_key), -1)
     if at < 0:
@@ -260,11 +320,19 @@ def fill_files(choose: bool = False) -> None:
         if kinds:
             quietly(ask, kind=kinds[0])
     state.files = held.of(ask.kind) if held else []
+    state.first_file = 0
+    state.pictured = any(f.picture or f.kind == contents.IMAGE for f in state.files)
     state.ticked.intersection_update(held.items if held else ())   # (those of another product, or an older look at this one)
     names = [f.name for f in state.files]
     state.twins = {n for n, count in Counter(names).items() if count > 1}
     _length(ask.files, len(state.files))
     quietly(ask, file=0 if state.files else -1)
+
+
+def wait_for_more() -> None:
+    """Enough pictures have been read for one drawing of the panel: the next few go in the next."""
+    if not bpy.app.timers.is_registered(_more):
+        bpy.app.timers.register(_more, first_interval=0.01)
 
 
 def _more():
@@ -274,7 +342,7 @@ def _more():
         redraw()
 
 
-def _read(name: str, path: Path) -> bool:
+def read_picture(name: str, path: Path) -> bool:
     """Read a picture into state.pictures, big and small. Can it be drawn?"""
     def ask(file: Path, kind: str):
         """Blender's own copy of it; asking its size is what reads it."""
@@ -338,11 +406,10 @@ def picture(p) -> int:
             state.no_picture.add(p.key)
             return 0
         if state.spent > 0.05:
-            if not bpy.app.timers.is_registered(_more):
-                bpy.app.timers.register(_more, first_interval=0.01)
+            wait_for_more()
             return 0
         began = time.monotonic()
-        if not _read("p:" + p.key, path):
+        if not read_picture("p:" + p.key, path):
             state.no_picture.add(p.key)
         state.spent += time.monotonic() - began
         held = state.pictures.get("p:" + p.key)

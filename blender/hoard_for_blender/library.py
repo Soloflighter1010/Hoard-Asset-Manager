@@ -7,6 +7,7 @@ left out. No Blender in this file, so it's tested without one.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -23,6 +24,8 @@ NEWEST = 4                       # the newest catalog.json this reads
 MAX_CATALOG = 64 * 1024 * 1024
 MAX_SETS, MAX_IN_SET = 200, 500
 PICTURES = (".png", ".jpg", ".jpeg", ".gif", ".webp", ".avif")   # what Hoard saves a store's picture as (pictures.py reads them)
+PROJECT_PICTURE = re.compile(r"[0-9a-f]{16}\.(?:png|jpg|webp)")   # what Hoard calls the picture you chose for a project
+PROJECT_SCENE = re.compile(r"([0-9a-f]{16})-[0-9a-f]{1,16}\.jpg")   # and one of its scene, which Hoard for Unity takes
 PREVIEW_HINT = re.compile(r"preview|thumb|cover|icon|promo|banner", re.I)
 _REPARSE, _STANDS_FOR_ANOTHER = 0x400, 0x20000000   # Windows: a link or junction, but not a OneDrive file
 
@@ -43,6 +46,12 @@ class Product:
         return self.folder
 
 
+class Project(Product):
+    """A Unity project Hoard has (its Projects page). Its folder here is only a name for it: where it is, in location, is never put
+    in your files."""
+    __slots__ = ("picture",)
+
+
 class Library:
     """Everything the catalog lists, or why it couldn't be read (problem, in words for the panel)."""
 
@@ -54,6 +63,7 @@ class Library:
         self.problem: str | None = None
         self.left_out = 0
         self.by_key: dict[str, Product] = {}
+        self.projects: list[Project] = []
 
     @property
     def trusted(self) -> bool:
@@ -70,7 +80,16 @@ class Library:
 
     def picture(self, product: Product) -> Path | None:
         """The product's picture, chosen as Hoard's own pages do: the one Hoard saved, else a file that looks like a
-        preview, else any picture among its files."""
+        preview, else any picture among its files. A project's is the one you chose for it, or its scene's."""
+        if isinstance(product, Project):
+            return product.picture
+        if product.location:   # (Hoard keeps one for it in Local: its own folder is yours, and never written in)
+            kept = Product()
+            kept.folder, kept.location, kept.library = product.folder, None, None
+            for ext in PICTURES:
+                found = _inside(self, kept, "_thumbnail" + ext)
+                if found:
+                    return found
         for ext in PICTURES:
             found = self.path(product, "_thumbnail" + ext)
             if found:
@@ -140,6 +159,8 @@ def _read_json(path: Path, limit: int):
 def load(root: Path | None = None) -> Library:
     """Read the library in this folder (or the one Hoard uses). It never raises: what went wrong is in problem."""
     lib = Library(Path(root) if root else downloads_folder())
+    lib.projects = projects()
+    lib.by_key.update({p.key: p for p in lib.projects})
     file = lib.root / "catalog.json"
     try:
         doc = _read_json(file, MAX_CATALOG)
@@ -168,6 +189,61 @@ def load(root: Path | None = None) -> Library:
     lib.products.sort(key=lambda p: (p.name.casefold(), p.creator.casefold()))
     lib.sets = _sets(doc.get("sets"), lib.by_key)
     return lib
+
+
+def projects() -> list[Project]:
+    """The Unity projects Hoard has, the last opened first: as Hoard lists them (unity-projects.json, only when this computer's
+    Hoard sealed it), or from a Hoard that doesn't yet, those with Hoard for Unity in them, by the reports it writes."""
+    data, found = data_dir(), None
+    try:
+        doc = _read_json(data / "unity-projects.json", 8 * 1024 * 1024)
+        if doc["format"] == "hoard-unity-projects" and doc["version"] == 1 and _seal(doc) == "sealed":
+            found = [e for e in doc["projects"] if isinstance(e, dict)]
+    except (OSError, ValueError, TypeError, KeyError):
+        pass
+    if found is None:
+        found = []
+        try:
+            reports = sorted((data / "projects").glob("*.json"))[:400]
+        except OSError:
+            reports = []
+        for file in reports:
+            try:
+                doc = _read_json(file, 4 * 1024 * 1024)
+                if doc["format"] == "hoard-project":
+                    found.append(doc)
+            except (OSError, ValueError, TypeError, KeyError):
+                continue
+        found.sort(key=lambda e: str(e.get("updated") or ""), reverse=True)
+    out: dict[str, Project] = {}
+    for e in found[:500]:
+        p = _project(e, data)
+        if p is not None:
+            out.setdefault(p.key, p)
+    return list(out.values())
+
+
+def _project(e: dict, data: Path) -> Project | None:
+    """One of them, when it's still a Unity project."""
+    at = e.get("path")
+    if not _place(at) or not _text(e.get("name"), 200):
+        return None
+    try:
+        if not (Path(at) / "Assets").is_dir() or not (Path(at) / "ProjectSettings").is_dir():
+            return None
+    except OSError:
+        return None
+    p = Project()
+    p.store, p.name, p.location, p.library = "Unity", e["name"], at, None
+    p.creator = f"Unity {e['unity']}" if _text(e.get("unity"), 40) else "Unity"
+    p.folder = "Unity/" + hashlib.sha256(os.path.normcase(at).encode("utf-8", "surrogatepass")).hexdigest()[:16]
+    p.url = p.page = p.variants = p.added = p.note = p.your_note = None
+    p.files, p.tags = [], []
+    chosen, scene = (rx.fullmatch(e[k]) if isinstance(e.get(k), str) else None for k, rx in (("picture", PROJECT_PICTURE), ("scene", PROJECT_SCENE)))
+    pictures = ([data / "project-pictures" / chosen[0]] if chosen else []) + ([data / "project-scenes" / f"{scene[1]}.jpg"] if scene else [])
+    p.picture = next((f for f in pictures if f.is_file()), None)
+    p.find = f"{p.name} {p.creator}".casefold()
+    return p
 
 
 def _seal(doc: dict) -> str:
@@ -236,7 +312,7 @@ def _sets(raw, by_key: dict) -> list[tuple[str, list[str]]]:
 
 # ----------------------------------------------------------------------------- finding a file, never through a link
 
-def _leads_elsewhere(st: os.stat_result) -> bool:
+def leads_elsewhere(st: os.stat_result) -> bool:
     """Is this a link, or on Windows a junction? (A OneDrive file, kept in the cloud, is neither.)"""
     return stat.S_ISLNK(st.st_mode) or bool(getattr(st, "st_file_attributes", 0) & _REPARSE
                                             and getattr(st, "st_reparse_tag", 0) & _STANDS_FOR_ANOTHER)
@@ -254,12 +330,12 @@ def _inside(lib: Library, p: Product, rel: str | None) -> Path | None:
         names = names + rel.split("/")
     path = base
     try:
-        if (p.location or p.library) and _leads_elsewhere(os.lstat(base)):
+        if (p.location or p.library) and leads_elsewhere(os.lstat(base)):
             return None
         for name in names:
             path = path / name
             st = os.lstat(path)
-            if _leads_elsewhere(st):
+            if leads_elsewhere(st):
                 return None
         st = os.lstat(path)
     except (OSError, ValueError):
@@ -277,6 +353,12 @@ def matching(lib: Library, words: str = "", store: str = "", in_set: str = "", k
     held = next((set(items) for name, items in lib.sets if name == in_set), set()) if in_set else None
     return [p for p in lib.products if (not store or p.store == store) and (held is None or p.key in held)
             and all(w in p.find for w in wanted) and (keep is None or keep(p))]
+
+
+def matching_projects(lib: Library, words: str = "") -> list[Project]:
+    """The Unity projects to list: every word in their name."""
+    wanted = words.casefold().split()
+    return [p for p in lib.projects if all(w in p.find for w in wanted)]
 
 
 def waiting_updates() -> dict[tuple[str, str], int]:

@@ -1,5 +1,38 @@
 # Changelog
 
+## 6.0.0-beta.10
+
+This beta shows you what's inside a prefab, lists any number of folders in Local, and puts each Unity project's scene on its
+tile. It also has 5.3.5's sign-in fixes. As with the last two, it's for Windows and Linux only.
+
+### New
+
+- **See inside a prefab** (#768): in **Look inside**, **What's in it** beside a `.prefab` lists its parts, the materials on each
+  with their pictures, and what's hidden at first. It also says what the prefab uses that isn't in the download.
+- **Your scene on a project's tile** (#775): with Hoard for Unity 0.13.0 in a project, **Projects** shows its scene as you
+  last saw it, until you choose a picture of your own. It's kept in Hoard's own folder and never sent anywhere.
+- **Remove from Local for several products at once** (#777): select them, then choose it in **More** or with a right-click.
+  Hoard says first which files are deleted (its own copies) and which only leave the list.
+- **Your Unity projects in Blender** (#774): Hoard for Blender 0.5.0 lists the projects Hoard has, to import from. Open
+  **Projects** in Hoard once, so it knows them.
+
+### Better
+
+- **No limit for List it where it is.** Adding your own folders to Local stopped at 500. Past that, Hoard now says it could
+  take a while, and you can stop it from **Tasks**. It's much faster too: 600 folders take a second, where they took 24.
+- **Pictures of the images in a download** (#765): **Look inside** makes one for each image Unity kept none of, `.tga` and
+  `.psd` too, as you scroll to it. Choose a picture to see it larger.
+- **A material brings its images** (#766): taking a `.mat` out of a package takes out the images it uses, wherever they are
+  in it. Hoard says how many first, and a tick turns that off.
+
+### Fixed
+
+- **A store you never signed in to no longer says it's signed in** (#769), and its row in Stores has **Sign in** again.
+- **Stores in the Menu opens from Downloads and Local.** It did nothing there.
+- **Setup reads only the stores you signed in to,** so the ones you left for later no longer say something went wrong.
+- **A product's initials no longer show through its picture** (#754) on wishlists, and in sets with products that aren't
+  yours yet.
+
 ## 6.0.0-beta.9
 
 This beta says why Hoard's notifications aren't showing on Windows, Get the free ones no longer fills your disk, and Hoard

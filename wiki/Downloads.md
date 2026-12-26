@@ -270,6 +270,15 @@ ETag, date and size, in `.part-info`), and only resumes when the store says it's
   store page usually gives the password), and one that isn't what its name says, or is damaged, says that. Hoard
   keeps what it read (in its `cache` folder) for the 40 files you looked inside most recently, so a second look
   is instant: up to 64 MB of preview pictures for one file (past that, the rest show their kind), and 512 MB in all.
+- **Pictures of its images** (6.0 beta 10, in **Look inside**). An image Unity left no picture of has one too: Hoard makes
+  it as you scroll to it, from the `.png`, `.jpg`, `.gif`, `.webp`, `.bmp`, `.tga` and `.psd` files in a package or loose in a `.zip`.
+  Press any picture to see it larger. Hoard keeps the small copies with the rest of what it read, and leaves out an image over
+  48 MB or 72 million pixels.
+- **What's in a prefab** (6.0 beta 10, in **Look inside**). **What's in it**, beside a `.prefab`, lists its parts as you'd see
+  them in Unity: each thing you can see, what it's in, the model it's from, its materials with a picture of each, and whether it's
+  **Hidden** at first. Hoard works that out as the avatar does, from the prefabs inside it, its animators, and VRCFury's and
+  Modular Avatar's toggles. It also says what the prefab uses that isn't in the download, such as the avatar an outfit is for.
+  To see it in 3D, [Hoard for Blender](Hoard-for-Blender#prefabs) imports it.
 - **Code in it** (5.2.0 beta 5, in **Look inside**). Unity compiles and loads a package's scripts (`.cs`, and old
   `.js`) and its DLLs and other plugins (`.dll`, `.so`, `.dylib`, `.bundle`) as soon as they're imported, so Look
   inside says what code a package holds, above its files: how many of each, how many run in the editor (in an
@@ -288,7 +297,9 @@ ETag, date and size, in `.part-info`), and only resumes when the store says it's
   editable copies (**Hoard Edits** beside your downloads folder, or the one `edits_root` names), and opens it. A Unity
   package's files go where their paths say (`Assets/...`); tick **With Unity's .meta files** to have each one's
   `.meta` beside it, a folder's too, under the name Unity looks for even when a file was renamed " (2)" for a name
-  already taken (from 5.1.2). A zip's files go where their names say, and the files from a Unity package in a zip
+  already taken (from 5.1.2). A material (`.mat`) brings the
+  images it uses, wherever they are in the package, unless you untick **With the images their materials use** (6.0 beta 10); beside
+  it, Hoard says how many more files that is, and whether some of them aren't in the download. A zip's files go where their names say, and the files from a Unity package in a zip
   go in a folder named after that package, where it is in the zip, so two of the same name stay apart. Nothing is
   written outside that folder, whatever a package's paths say, nothing already there is written over, a name no
   system allows is changed to one that works, and files get the permissions any new file does. Hoard checks
@@ -380,8 +391,9 @@ Choose several (tick their boxes, Ctrl- or Shift-click, or **Select** on a touch
 bar or right-click: **Tags**, **Sets**, **Projects** (put them in a Unity project, or start a new one with them: see
 [Projects](Projects#from-anywhere-in-your-library)), **Move** (to another library folder), and under **More**, **Archive** (as in
 the Library; the files stay) or **Delete downloaded files** (after you confirm; anything of your own in their folders
-stays, and what's in your library can be downloaded again). Those work in every view, not just this one. Your
-own folders listed in Local where they are aren't counted: they aren't Hoard's to free.
+stays, and what's in your library can be downloaded again). For your own in Local, there's **Remove from Local** there
+too: see [Your Own Packages](Your-Own-Packages). Those work in every view, not just this one. Your own folders listed
+in Local where they are aren't counted: they aren't Hoard's to free.
 
 ### Changing a download: make an editable copy
 

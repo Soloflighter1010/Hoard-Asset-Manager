@@ -26,7 +26,7 @@ from build_release import build_date  # noqa: E402
 
 SOURCE = REPO / "blender" / "hoard_for_blender"
 NAME = SOURCE.name
-SHARED = ("rules.py", "packagereader.py", "paths.py", "unityyaml.py", "unitymaterials.py", "fbxparts.py", "prefabs.py", "dressing.py", "animators.py", "toggles.py")   # Hoard's own: plain Python 3.10, nothing from the rest of Hoard
+SHARED = ("rules.py", "packagereader.py", "paths.py", "unityyaml.py", "unitymaterials.py", "fbxparts.py", "prefabs.py", "dressing.py", "animators.py", "toggles.py", "prefabparts.py", "targa.py")   # Hoard's own: plain Python 3.10, nothing from the rest of Hoard
 KEPT = (".py", ".json", ".toml", ".png", ".md")
 VERSION = re.compile(r"\d+\.\d+\.\d+")
 

@@ -24,7 +24,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, quote, unquote, urlparse
 
-from . import __version__, alerts, backup, credits, diagnostics, i18n, itch, libraries, loading, needs, notify, packages, places, previous, projects, sets, shortlinks, space, storage, themes, updater, usage, vault, wishlists
+from . import __version__, alerts, backup, credits, diagnostics, i18n, insides, itch, libraries, loading, needs, notify, packages, places, previous, projects, sets, shortlinks, space, storage, themes, updater, usage, vault, wishlists
 from .changelog import whats_new
 from .asset_updates import AssetUpdates
 from .browser import (SigninsUnprotected, browser_name, custom_program, forget_retired_signins, not_chromium, signin_protection,

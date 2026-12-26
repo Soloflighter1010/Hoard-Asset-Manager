@@ -6,7 +6,9 @@
   // it: shared.js's pjPicture, which makes it smaller, sends it in its turn (one after another: none is dropped), and
   // draws Projects again. Nothing is written in the project: Hoard keeps the picture in its own folder
   // (hoard/vpm/listing.py). say: a word to you (a toast), when what's dropped isn't a picture.
-  let { name, initials, favorite = false, src = '', pick, say = () => {}, tr = s => s } = $props();
+  // Without one of your own, src may be its scene as you last saw it in Unity (scene: issue #775), blurred when a product in
+  // it is for adults (adult); chosen: you've chosen one, which may be gone (and can be taken off).
+  let { name, initials, favorite = false, src = '', chosen = false, scene = false, adult = false, pick, say = () => {}, tr = s => s } = $props();
   let failed = $state(''), over = $state(false), busy = $state(0);
   const shown = $derived(src && failed !== src ? src : '');
 
@@ -58,7 +60,7 @@
 </script>
 
 <!-- the picture is a button: chosen, it asks for one; it takes one dropped on it (and one pasted: above) -->
-<button class="pj-d-art" class:has-pic={shown} class:over class:busy aria-label={tr(shown ? "Change its picture..." : "Choose a picture...")}
+<button class="pj-d-art" class:has-pic={shown} class:adult class:over class:busy aria-label={tr(shown ? "Change its picture..." : "Choose a picture...")}
         aria-busy={busy > 0} onclick={choose} ondragover={dragover} ondragleave={() => (over = false)} ondrop={drop}>
   {#if favorite}<i class="pj-fav" aria-label={tr("Favourite")}>★</i>{/if}
   {#if shown}
@@ -71,8 +73,8 @@
 </button>
 <div class="pic-acts">
   <!-- (offered while it has one noted, though it couldn't be shown this time: the way to take it off) -->
-  {#if src}<button class="ghost sm" onclick={() => keep(null)} disabled={busy > 0}>{tr("Take the picture off")}</button>{/if}
-  <span class="or">{tr("Choose its picture, or drop or paste one on it.")}</span>
+  {#if chosen}<button class="ghost sm" onclick={() => keep(null)} disabled={busy > 0}>{tr("Take the picture off")}</button>{/if}
+  <span class="or">{#if shown && scene}{tr("Its scene, as you last saw it in Unity.")}{" "}{/if}{tr("Choose its picture, or drop or paste one on it.")}</span>
 </div>
 
 <style>

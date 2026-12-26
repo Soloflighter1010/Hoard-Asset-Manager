@@ -223,6 +223,9 @@ def _prune(keep: int = KEEP, max_bytes: int = MAX_CACHE) -> None:
     """Keep the KEEP files looked at most recently, and no more than max_bytes of them (the newest is always kept)."""
     try:
         folders = [f for f in cache_dir().iterdir() if f.is_dir() and not f.is_symlink() and CACHE_ID.fullmatch(f.name)]
+        for f in cache_dir().glob(".*"):   # (left where Hoard was closed as it read one: a day old, nothing is using it)
+            if f.name.startswith((".reading-", ".prefab-")) and time.time() - f.stat().st_mtime > 86400:
+                shutil.rmtree(f, ignore_errors=True)
     except OSError:
         return
     def used(f: Path) -> float:
@@ -527,12 +530,13 @@ def _take(stream, want: dict[str, dict], writer: Writer, under: list[str], metas
         pass
 
 
-def extract(path: Path, dest: Path, picks: list[str], metas: bool = False) -> dict:
+def extract(path: Path, dest: Path, picks: list[str], metas: bool = False, also=lambda want, items, n: want) -> dict:
     """Look inside's Extract: the chosen files (picks, as chosen() reads them, and "z:<name>" a file of a zip as it
     is), or every one ("all"), out of a downloaded .unitypackage or .zip, into dest (a folder Hoard has just made).
     A package's assets go where their paths say (Assets/...); a zip's files where theirs do, and the assets of a
     package in a zip in a folder named after it, where it is in the zip (issue #175). A file that can't be written
-    is left out, with why, and the rest still come out (issue #174). Returns {"files", "bytes", "skipped": [(name,
+    is left out, with why, and the rest still come out (issue #174). also(what was chosen of a package, {GUID: item} of
+    all of it, which package it is) says what to take besides (insides.with_images). Returns {"files", "bytes", "skipped": [(name,
     why)]}. Raises CantExtract when nothing more could be written, or NotAPackage for a file that can't be read."""
     listing = look_inside(path)
     if listing.get("error"):
@@ -541,7 +545,7 @@ def extract(path: Path, dest: Path, picks: list[str], metas: bool = False) -> di
     writer, skipped = Writer(dest), []
     try:
         if listing["kind"] == "unitypackage":
-            want = chosen(listing["items"], picks_set, 0, every)
+            want = also(chosen(listing["items"], picks_set, 0, every), {i["guid"]: i for i in listing["items"]}, 0)
             if not want:
                 raise CantExtract("Choose what to take out first.")
             with open(path, "rb") as fh:
@@ -557,7 +561,7 @@ def extract(path: Path, dest: Path, picks: list[str], metas: bool = False) -> di
                 jobs, seen = [], {}
                 for n, pkg in enumerate(listing["packages"]):   # (the k-th package of a name is its k-th member)
                     k = seen[pkg["name"]] = seen.get(pkg["name"], -1) + 1
-                    want = chosen(pkg["items"], picks_set, n, False)
+                    want = also(chosen(pkg["items"], picks_set, n, False), {i["guid"]: i for i in pkg["items"]}, n)
                     if want and k < len(by_name.get(pkg["name"], [])):
                         jobs.append((pkg["name"], by_name[pkg["name"]][k], want))
                 if not plain and not jobs:

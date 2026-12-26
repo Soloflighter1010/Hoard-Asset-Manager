@@ -64,7 +64,7 @@ are JSON objects with an `error` string. See the handler for action-specific fie
 | POST | `/api/local/link` | key | yes | `creator: any`, `depth: any`, `group: any`, `path: string` | object |
 | POST | `/api/local/picture` | key | yes | `confirm: boolean`, `copy: any`, `creator: any`, `depth: any`, `folder: string`, `image: any`, `name: string`, `note: any`, `path: string` | object |
 | POST | `/api/local/preview` | key | no | `confirm: boolean`, `copy: any`, `creator: any`, `depth: any`, `folder: string`, `image: any`, `name: string`, `note: any`, `path: string` | object |
-| POST | `/api/local/remove` | key | yes | `confirm: boolean`, `copy: any`, `creator: any`, `depth: any`, `folder: string`, `image: any`, `name: string`, `note: any`, `path: string` | object |
+| POST | `/api/local/remove` | key | yes | `confirm: boolean`, `copy: any`, `creator: any`, `depth: any`, `folder: string`, `folders: array`, `image: any`, `name: string`, `note: any`, `path: string` | object |
 | POST | `/api/local/rescan` | key | yes | `confirm: boolean`, `copy: any`, `creator: any`, `depth: any`, `folder: string`, `image: any`, `name: string`, `note: any`, `path: string` | object |
 | POST | `/api/local/sync` | key | yes | `explorer: boolean`, `folder: string`, `look: boolean` | object |
 | POST | `/api/local/unitypackage` | key | no | `folder: string` | object |
@@ -73,7 +73,11 @@ are JSON objects with an `error` string. See the handler for action-specific fie
 | POST | `/api/login` | key | yes | `all: boolean`, `files: object`, `item: object`, `keys: array`, `only: string`, `quick: boolean`, `refresh: boolean`, `stores: array` | object |
 | POST | `/api/logout` | key | yes | `all: boolean`, `files: object`, `item: object`, `keys: array`, `only: string`, `quick: boolean`, `refresh: boolean`, `stores: array` | object |
 | POST | `/api/look-inside` | key | no | `path: string` | object |
-| POST | `/api/look-inside/extract` | key | yes | `metas: any`, `open: boolean`, `path: string`, `picks: any` | object |
+| POST | `/api/look-inside/extract` | key | yes | `images: boolean`, `metas: any`, `open: boolean`, `path: string`, `picks: any` | object |
+| POST | `/api/look-inside/pictures` | key | no | `path: string`, `want: any` | object |
+| POST | `/api/look-inside/prefab` | key | no | `guid: string`, `n: integer`, `path: string` | object |
+| POST | `/api/look-inside/small` | key | no | `data: string`, `id: string`, `name: string` | object |
+| POST | `/api/look-inside/uses` | key | no | `path: string` | object |
 | POST | `/api/manifest/check` | key | no | `folder: string`, `path: string`, `manifest: any`, `replace: boolean` | object |
 | POST | `/api/manifest/open` | key | no | `folder: string`, `path: string`, `manifest: any`, `replace: boolean` | object |
 | POST | `/api/manifest/save` | key | yes | `folder: string`, `path: string`, `manifest: any`, `replace: boolean` | object |

@@ -131,6 +131,33 @@ class LocalItems(IsolatedTestCase):
         local.rescan(self.cfg, self.root, key)
         self.assertEqual([p.name for p in own.glob("_thumbnail.*")], ["_thumbnail.png"], "the picture it had is gone, so another")
 
+    def test_a_picture_hoard_for_blender_drew_stays(self):
+        """Issue #773: it's in Hoard's folder for the item, where a rescan puts one of the item's own pictures. This one says what
+        made it, so it's kept; and it goes with the item."""
+        from hoard import targa
+        said = b"tEXtSoftware\0Hoard for Blender"
+        png = targa.png(2, [b"\1\2\3" * 2] * 2, 3)
+        drawn = png[:33] + (len(said) - 4).to_bytes(4, "big") + said + b"\0\0\0\0" + png[33:]
+        for copy in (False, True):
+            with self.subTest(copy=copy):
+                local.add(self.cfg, self.root, str(self.src), name="Working Folder", copy=copy)
+                key, rec = next(iter(downloader.Manifest(self.root / "Local").assets.items()))
+                own = self.root / "Local" / rec["folder"]
+                for old in own.glob("_thumbnail.*"):
+                    old.unlink()
+                own.mkdir(parents=True, exist_ok=True)
+                (own / "_thumbnail.png").write_bytes(drawn)
+                if not copy:
+                    local.rescan(self.cfg, self.root, key)
+                self.assertEqual((own / "_thumbnail.png").read_bytes(), drawn)
+                downloader.build_catalog(self.cfg, self.root)
+                [a] = downloads.build_index(self.root, self.catalog())["assets"]
+                self.assertEqual(a["thumb"], a["folder"] + "/_thumbnail.png", "it's its tile's")
+                found = downloader.check_integrity(self.root)
+                self.assertEqual((found["changed"], found["missing"]), ([], []))
+                local.remove(self.cfg, self.root, key)
+                self.assertFalse(own.exists())
+
     def test_a_picture_of_your_choosing(self):
         """Your own picture for an item's tile: kept in Hoard's own folder for it, never in yours; a rescan keeps it,
         taking it off brings back one of its own, and it goes with the item."""
@@ -371,6 +398,139 @@ class FolderOfFolders(IsolatedTestCase):
                                  (1, self.src / "readme.txt", "a file"), (1, self.base / "nowhere", "not there")):
             with self.subTest(why), self.assertRaises(ValueError):
                 local.split(self.root, str(path), depth, True)
+
+    def many(self, n: int) -> Path:
+        """A folder with n folders in it, a file in each."""
+        many = self.base / "Many"
+        for i in range(n):
+            (many / f"Pack {i:03}").mkdir(parents=True)
+            (many / f"Pack {i:03}" / "a.fbx").write_bytes(b"x")
+        return many
+
+    def listed(self) -> list[str]:
+        """The folders Local's records list where they are."""
+        return sorted(Path(p).name for p in local.linked_ones(self.root))
+
+    def test_any_number_can_be_listed_where_they_are(self):
+        """Past 500 folders it was refused, listed where they are too; and Local's records were saved once for each, so a
+        thousand would have taken minutes. To copy them in, 500 is still the most."""
+        many = self.many(230)
+        runner = jobs.Jobs(self.cfg, library.Library(self.base / "library.json"))
+        saves, real = [], local.Manifest.save
+        with mock.patch.object(local, "MAX_SPLIT", 5), \
+                mock.patch.object(local.Manifest, "save", lambda self, *a, **k: (saves.append(1), real(self, *a, **k))[1]):
+            for look in (local.split, local.check_split):
+                with self.assertRaises(ValueError) as said:
+                    look(self.root, str(many), 1, True)
+                self.assertIn("List them where they are instead", str(said.exception))
+            local.check_split(self.root, str(many), 1, False)
+            some = local.split(self.root, str(many), 1, False, name=10)
+            self.assertEqual((len(some["packages"]), some["count"]), (10, 230), "for the page: the first, and how many")
+            runner._add_local_folders({"path": str(many), "depth": 1, "copy": False, "creator": "Me"})
+        self.assertIn("Added 230 packages to Local", runner.state["message"])
+        self.assertLess(len(saves), 4, "saved now and then, not for each")
+        self.assertEqual(len(self.listed()), 230)
+        self.assertTrue(all(p["added"] for p in local.split(self.root, str(many), 1, False)["packages"]))
+        # linked again (dropped on the window): read again, none twice; one with nothing in it leaves out only itself
+        (many / "New one").mkdir()
+        (many / "New one" / "a.fbx").write_bytes(b"x")
+        (many / "Empty").mkdir()
+        done = local.link(self.cfg, self.root, str(many), 1, group="Packs")
+        self.assertEqual((done["added"], done["checked"], done["left"]), (1, 230, ["Empty: There are no files in that folder."]))
+
+    def test_nothing_to_add_is_said_at_once(self):
+        (self.base / "Bare").mkdir()
+        for depth, path in ((1, self.base / "Bare"), (3, self.src), (4, self.src)):
+            with self.subTest(depth), self.assertRaises(ValueError):
+                local.check_split(self.root, str(path), depth, False)
+        local.check_split(self.root, str(self.src), 2, False)
+
+    def each(self, packages, stop=None, **more):
+        """list_each, with what it did."""
+        out = {"added": 0, "left": []}
+        try:
+            local.list_each(self.cfg, self.root, packages, lambda pkg: {}, out, stop=stop, **more)
+        finally:
+            self.out = out
+        return out["added"], out["left"]
+
+    def test_however_it_ends_what_was_listed_stays(self):
+        """Stopped, or something went wrong: what had been added is in the records, and counted."""
+        packages, stop = local.split(self.root, str(self.many(20)), 1, False)["packages"], threading.Event()
+        self.assertEqual(self.each(packages, stop, say=lambda n, pkg: n == 7 and stop.set()), (7, []))
+        self.assertEqual(len(self.listed()), 7)
+        real = local.add
+
+        def breaks(cfg, root, path, **k):
+            if path.endswith("012"):
+                raise RuntimeError("something unexpected")
+            return real(cfg, root, path, **k)
+        with mock.patch.object(local, "add", breaks), self.assertRaises(RuntimeError):
+            self.each(packages[7:])
+        self.assertEqual((self.out["added"], len(self.listed())), (5, 12))
+
+    def test_one_that_fails_isnt_left_in_the_records(self):
+        packages = local.split(self.root, str(self.many(3)), 1, False)["packages"]
+        real = local._listing
+
+        def denied(source, files):
+            if source.name == "Pack 001":
+                raise PermissionError(13, "Permission denied")
+            return real(source, files)
+        with mock.patch.object(local, "_listing", denied):
+            self.assertEqual(self.each(packages), (2, ["Pack 001: Permission denied"]))
+        self.assertEqual(self.listed(), ["Pack 000", "Pack 002"])
+        with mock.patch.object(local, "keep_picture", side_effect=OSError(28, "No space left on device")):
+            self.assertEqual(self.each(packages[1:2]), (1, []), "only its picture couldn't be kept")
+
+    def test_a_drive_that_goes_away_ends_it(self):
+        """Each of the thousands left would have been waited for in turn."""
+        many = self.many(9)
+        packages = local.split(self.root, str(many), 1, False)["packages"]
+
+        def unplugged(n, pkg):
+            if n == 4:
+                shutil.rmtree(many)
+        added, left = self.each(packages, say=unplugged, top=str(many))
+        self.assertEqual((added, len(left)), (3, 1))
+        self.assertIn("The last 6: Many can't be reached any more.", left[0])
+
+    def test_local_never_grows_past_what_can_be_read(self):
+        """Records past the size Hoard reads were taken for a damaged file, and Local started again with none."""
+        packages = local.split(self.root, str(self.many(9)), 1, False)["packages"]
+        with mock.patch.object(local, "MOST_FILES", 4):
+            added, left = self.each(packages)
+            self.assertEqual((added, len(left)), (4, 1))
+            self.assertIn("The last 5: Local has 4 files in it now, the most Hoard can keep track of.", left[0])
+            with self.assertRaises(ValueError):
+                local.add(self.cfg, self.root, packages[-1]["path"], copy=False)
+        self.assertGreater(downloader.MAX_RECORDS, local.MOST_FILES * 400)
+
+    def test_a_copy_can_be_stopped(self):
+        stop = threading.Event()
+        with self.assertRaises(local.Stopped):
+            local.add(self.cfg, self.root, str(self.many(3)), copy=True, stop=stop, progress=lambda line: "2 of 3" in line and stop.set())
+        self.assertEqual(local.added_sources(self.root), set())
+        self.assertFalse(list(self.root.rglob("a.fbx")), "what was copied is deleted")
+        runner = jobs.Jobs(self.cfg, library.Library(self.base / "library.json"))
+        runner.state.update(running=True, task="add-local")
+        with mock.patch.object(runner.scheduler, "call"):
+            self.assertTrue(runner.cancel(), "Stop in Tasks, and quitting Hoard")
+
+    def test_read_again_a_while_at_a_time(self):
+        """With thousands of folders, Hoard's own read of them every few minutes would never have ended."""
+        many = self.many(6)
+        self.each(local.split(self.root, str(many), 1, False)["packages"])
+        for n in range(6):
+            (many / f"Pack {n:03}" / "b.png").write_bytes(b"y")
+        seen, after, clock = [], "", iter(range(1000))
+        with mock.patch.object(local.time, "monotonic", lambda: next(clock)):   # (each look at the clock is a second later)
+            for _ in range(5):
+                done = local.check_linked(self.cfg, self.root, after=after, longest=2, catalog=False)
+                seen += done["changed"]
+                after = done["next"]
+        self.assertEqual(sorted(seen), [f"Pack {n:03}" for n in range(6)], "each in its turn")
+        self.assertEqual(local.check_linked(self.cfg, self.root, after="gone", longest=60)["next"], "")
 
     def test_a_folder_around_hoards_own_isnt_added_whole(self):
         """Adding a folder with Hoard's downloads folder inside it (Documents, say) copied every download, Local too,

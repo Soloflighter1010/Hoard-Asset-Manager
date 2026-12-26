@@ -25,7 +25,7 @@ import sys  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))   # (the unitypackage maker in test_vpm_projects.py)
 
-from hoard import config, egress, server  # noqa: E402
+from hoard import config, egress, paths, server  # noqa: E402
 from hoard.safety import ACCESS_HEADER  # noqa: E402
 from test_vpm_projects import SAMPLE, make_unitypackage  # noqa: E402
 
@@ -844,6 +844,99 @@ class Server(IsolatedTestCase):
         self.assertTrue((listing.pictures_dir() / third).is_file())
         listing.forget(renamed)
         self.assertFalse((listing.pictures_dir() / third).exists())
+
+    def test_a_projects_scene(self):
+        """Issue #775: the picture of its scene that Hoard for Unity takes: shown for a project you haven't chosen a picture
+        for, by a name that's new each time; only a JPEG, by its own name; left out while your hidden library is locked, for
+        a project that may show a product in it; following a renamed project, and gone with a deleted one."""
+        from hoard.marks import MarkStore
+        from hoard.tags import tag_key
+        from hoard.vpm import listing
+        project = self.tmp / "Unity" / "Rusk"
+        for sub in ("Assets", "Packages", "ProjectSettings"):
+            (project / sub).mkdir(parents=True)
+        (project / "ProjectSettings" / "ProjectVersion.txt").write_text("m_EditorVersion: 2022.3.22f1\n")
+        self.assertEqual(self.call("POST", "/api/vpm/add-project", {"path": str(project)})[0], 200)
+        shown = lambda: self.call("GET", "/api/vpm")[1]["projects"][0]["scene"]   # noqa: E731
+        self.assertIsNone(shown())
+        listing.scenes_dir().mkdir()
+        jpeg, taken = b"\xff\xd8\xff\xe0" + b"scene" * 20, listing.scenes_dir() / f"{listing.scene_id(str(project))}.jpg"
+        taken.write_bytes(jpeg)
+        first = shown()
+        self.assertRegex(first, rf"^{taken.stem}-[0-9a-f]+\.jpg$")
+        status, got = self.call("GET", f"/projectpic/{first}")
+        self.assertEqual((status, got["raw"]), (200, jpeg))
+        self.assertNotIn("scene_private", self.call("GET", "/api/vpm")[1]["projects"][0])
+        # taken again: another name, and the one before it isn't there any more
+        os.utime(taken, ns=(1_800_000_000_000_000_000, 1_800_000_000_000_000_000))
+        second = shown()
+        self.assertNotEqual(second, first)
+        for odd in (first, taken.name, second.upper(), second + "/", f"{'0' * 16}-1.jpg", "..%2Fvpm-projects.json"):
+            with self.subTest(odd=odd):
+                self.assertEqual(self.call("GET", f"/projectpic/{odd}")[0], 404)
+        # what isn't a JPEG, is far too big, or is a link, isn't one
+        for bad in (b"GIF89a", b"", b"\xff\xd8\xff" + b"0" * listing.MAX_SCENE):
+            taken.write_bytes(bad)
+            self.assertIsNone(shown(), bad[:10])
+        taken.unlink()
+        if os.name != "nt":
+            elsewhere = self.tmp / "elsewhere.jpg"
+            elsewhere.write_bytes(jpeg)
+            taken.symlink_to(elsewhere)
+            self.assertIsNone(shown())
+            taken.unlink()
+        taken.write_bytes(jpeg)
+        # a product in your hidden library: left out while it's locked, unless Hoard for Unity says it isn't in there
+        MarkStore().set_pin("2468")
+        MarkStore().change("hidden", [tag_key("booth", "Secret Outfit")], True)
+        self.assertIsNone(shown(), "Hoard for Unity hasn't said what's in it")
+        name = f"{taken.stem}-{taken.stat().st_mtime_ns:x}.jpg"
+        self.assertEqual(self.call("GET", f"/projectpic/{name}")[0], 404)
+        reports = paths.data_dir() / "projects"
+        reports.mkdir(exist_ok=True)
+
+        def report(product: str) -> None:
+            """What Hoard for Unity says is in it."""
+            (reports / "0123456789abcdef.json").write_text(json.dumps({
+                "format": "hoard-project", "version": 1, "name": "Rusk", "path": str(project), "unity": "2022.3.22f1",
+                "updated": "2026-12-26T00:00:00+00:00", "credits": {},
+                "assets": [{"store": "Booth", "name": product, "creator": "Kitsu", "folder": f"Booth/Kitsu/{product}", "url": None, "status": "partly"}]}))
+        report("Hat")
+        self.assertEqual(shown(), name)
+        self.assertEqual(self.call("GET", f"/projectpic/{name}")[0], 200)
+        listing.add_preloaded(str(project), [{"tag_key": tag_key("booth", "Secret Outfit"), "file": "s.zip"}])
+        self.assertIsNone(shown(), "Hoard put it in")
+        listing.remove_preloaded(str(project), tag_key("booth", "Secret Outfit"))
+        report("Secret Outfit")
+        self.assertIsNone(shown())
+        self.assertEqual(self.call("GET", f"/projectpic/{name}")[0], 404)
+        said = json.loads((paths.data_dir() / listing.SHARED).read_text("utf-8"))["projects"][0]
+        self.assertIsNone(said["scene"], "nor is Blender told of it")
+        with mock.patch.object(server.Handler, "_unlocked", lambda self: True):
+            self.assertEqual(shown(), name, "unlocked, it's there")
+            self.assertEqual(self.call("GET", f"/projectpic/{name}")[0], 200)
+        # blurred as the product is, for one that's for adults
+        self.assertFalse(self.call("GET", "/api/projects")[1]["projects"][0]["adult"])
+        report("Hat")
+        MarkStore().change("adult", [tag_key("booth", "Hat")], True)
+        self.assertTrue(self.call("GET", "/api/projects")[1]["projects"][0]["adult"])
+        # it follows a renamed project, goes with its report, and with a deleted project
+        status, answer = self.call("POST", "/api/vpm/rename", {"path": str(project), "name": "Rusk Two"})
+        self.assertEqual(status, 200, answer)
+        self.assertFalse(taken.exists())
+        renamed = listing.scenes_dir() / f"{listing.scene_id(answer['path'])}.jpg"
+        self.assertEqual(renamed.read_bytes(), jpeg)
+        with mock.patch.object(listing, "_key", lambda p: os.path.normpath(p).lower()):   # (as on Windows)
+            held = listing.scenes_dir() / f"{listing.scene_id(answer['path'])}.jpg"
+            held.write_bytes(jpeg)
+            listing.rename(answer["path"], answer["path"].upper())
+            self.assertEqual(held.read_bytes(), jpeg, "only its capitals changed")
+            listing.rename(answer["path"].upper(), answer["path"])
+        self.assertTrue(self.call("POST", "/api/projects/forget", {"id": "0123456789abcdef"})[1]["ok"])
+        self.assertFalse(renamed.exists())
+        renamed.write_bytes(jpeg)
+        listing.forget(answer["path"])
+        self.assertFalse(renamed.exists())
 
     def test_rename_a_project(self):
         """Issue #290: its folder is renamed where it is, and it's listed where it was under its new name, with Hoard's

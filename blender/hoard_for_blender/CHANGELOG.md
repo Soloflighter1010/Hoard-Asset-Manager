@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.5.0
+
+- **A picture of every file.** Prefabs, models, materials and images show the picture Unity keeps of them in a package,
+  and an image it kept none of, or one in a `.zip`, has a picture made from it as you scroll to it.
+- **As big as you like,** as your products are: a page at a time, with the magnifying glasses to make them bigger and
+  smaller, up to the sidebar's whole width. **List** beside them shows a line for each file instead. An image drawn bigger
+  than Unity's picture of it is read itself, so it's sharp.
+- **What's in a prefab,** before you import it. **What's in It** lists its parts, their materials and what's hidden at first,
+  and says when it uses files that aren't in the download.
+- **Your Unity projects.** Choose **Unity projects** at the top of the tab to import from the ones Hoard has: a whole avatar as
+  its prefab has it, a model, a material or an image. A project is only read, where it is, so it's quicker than a package.
+  Update Hoard and open **Projects** in it once, to have them all listed. Each has the picture you chose for it in Hoard, or of its
+  scene, which Hoard for Unity takes as Unity closes.
+- **Pictures of your own files.** Import something from Local that has no picture, and it gets one of what you imported, here
+  and in Hoard. Another Blender draws it in the background, so yours stays usable. **Make Its Picture** draws a new one. A
+  picture you chose in Hoard is never replaced.
+
 ## 0.4.0
 
 - **A whole avatar, as it is in Unity.** Choose **Prefabs** in a Unity package's list and import one. Hoard puts it together

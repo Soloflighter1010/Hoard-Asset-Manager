@@ -16,6 +16,7 @@ import sys
 import tarfile
 import tempfile
 import unittest
+import unittest.mock
 from tests.isolation import IsolatedTestCase
 from pathlib import Path
 
@@ -208,6 +209,17 @@ def build_material(d: Path) -> None:
     (d / "not_a_package.unitypackage").write_bytes(gzip.compress(b"hello, this is not a tar file" * 3))
     build_zips(d, (d / "test.unitypackage").read_bytes())
     build_bundled(d)
+    # what Hoard calls the picture of a project's scene (issue #775), however its path is written
+    import ntpath
+    import posixpath
+    from hoard.vpm import listing
+    ids = []
+    for windows, path in ((True, "C:\\Users\\Mia\\Projects\\My Avatar"), (True, "c:/users/mia/projects/my avatar/"), (True, "D:\\VRChat\\ラスク Édition"),
+                          (False, "/home/mia/Projects/My Avatar"), (False, "/home/mia/projects/my avatar"), (False, "/Users/mia/ラスク/")):
+        with unittest.mock.patch.object(listing.os, "path", ntpath if windows else posixpath):
+            ids.append({"windows": windows, "path": path, "id": listing.scene_id(path)})
+    assert len({i["id"] for i in ids}) == 5   # (the first two are one project)
+    (d / "scene_ids.json").write_text(json.dumps(ids), "utf-8")
     # what a check for updates found, written by the app's own code, for Hoard for Unity's "Update in Hoard" mark
     from hoard.asset_updates import AssetUpdates
     AssetUpdates(d / "asset-updates.json").record_check(["booth", "itch"], None, [

@@ -5,6 +5,8 @@ references keep dependency overrides working while HTTP plumbing stays in server
 """
 from __future__ import annotations
 
+import base64
+
 from .. import server as app
 from ..downloader import EXTRACTED
 from .routing import Route
@@ -130,13 +132,15 @@ def _extract(self, body: dict):
                 n += 1
     except OSError as e:
         return self._json({"error": f"Couldn't make a folder in {base}: {e.strerror or e}."}, 500)
+    # Look inside's "With the images their materials use": those of the materials chosen come too
+    more = {"also": lambda want, items, n: app.insides.with_images(target, want, items, n)} if body.get("images") is True else {}
     try:
-        done = app.packages.extract(target, dest, picks, metas=body.get("metas") is True)
-    except (app.packages.CantExtract, app.packages.NotAPackage, OSError) as e:
+        done = app.packages.extract(target, dest, picks, metas=body.get("metas") is True, **more)
+    except (app.packages.CantExtract, app.insides.CantRead, app.packages.NotAPackage, OSError) as e:
         app.rmtree(dest, ignore_errors=True)   # (what was taken out before it stopped goes with it)
-        said = str(e) if isinstance(e, app.packages.CantExtract) else (f"Couldn't take them out: {e.strerror or e}."
+        said = str(e) if isinstance(e, (app.packages.CantExtract, app.insides.CantRead)) else (f"Couldn't take them out: {e.strerror or e}."
                                                                    if isinstance(e, OSError) else "That file couldn't be read.")
-        return self._json({"error": said}, 400 if isinstance(e, app.packages.CantExtract) else 500)
+        return self._json({"error": said}, 400 if isinstance(e, ValueError) and not isinstance(e, app.packages.NotAPackage) else 500)
     if not done["files"] and done["skipped"]:   # nothing at all came out: say why, not an empty folder (#174)
         app.rmtree(dest, ignore_errors=True)
         return self._json({"error": "Nothing could be taken out.",
@@ -353,9 +357,10 @@ def get_inside(self, path, body, query):
     u = app.urlparse(self.path)
     cid, _, name = path[len("/inside/"):].partition("/")
     data = app.packages.preview(cid, name)
-    if data is None:
+    found = (data, "image/png") if data is not None else app.insides.picture(cid, name)
+    if found is None:
         return self._send(404, b"Not found", "text/plain")
-    return self._send(200, data, "image/png", {"Cache-Control": "max-age=86400"})
+    return self._send(200, *found, {"Cache-Control": "max-age=86400"})
 
 
 def get_files(self, path, body, query):
@@ -429,17 +434,63 @@ def post_api_open(self, path, body, query):
 
 def post_api_look_inside(self, path, body, query):
     """POST /api/look-inside. Downloads: what a .unitypackage or .zip holds, without extracting it"""
-    srv = self.server
-    u = app.urlparse(self.path)
-    target = app.open_target(srv.cfg, str(body.get("path", "")))
+    target = self._inside_target(body)
+    return target and self._inside_answer(lambda: app.packages.look_inside(target))
+
+
+def _inside_target(self, body: dict):
+    """The download a request about Look inside is for; None once it's answered with why there isn't one."""
+    target = app.open_target(self.server.cfg, str(body.get("path", "")))
     if not target or not app.packages.can_look_inside(target.name) or not target.is_file():
-        return self._json({"error": "That file isn't on disk anymore."}, 404)
-    if self._hidden_file(target):   # (what's in a hidden product, as its name, stays hidden: #171)
-        return self._json({"error": "Unlock your hidden library first."}, 403)
+        self._json({"error": "That file isn't on disk anymore."}, 404)
+    elif self._hidden_file(target):   # (what's in a hidden product, as its name, stays hidden: #171)
+        self._json({"error": "Unlock your hidden library first."}, 403)
+    else:
+        return target
+    return None
+
+
+def _inside_answer(self, work):
+    """What work() reads out of a download, as an answer: or why it couldn't be."""
     try:
-        return self._json(app.packages.look_inside(target), compress=True)
+        return self._json(work(), compress=True)
+    except app.insides.CantRead as e:
+        return self._json({"error": str(e)}, 400)
     except (app.packages.NotAPackage, OSError):
         return self._json({"error": "That file couldn't be read."}, 500)
+
+
+def post_api_look_inside_uses(self, path, body, query):
+    """POST /api/look-inside/uses. Look inside: which images each material in a download uses"""
+    target = self._inside_target(body)
+    return target and self._inside_answer(lambda: {"uses": app.insides.uses(target)})
+
+
+def post_api_look_inside_prefab(self, path, body, query):
+    """POST /api/look-inside/prefab. Look inside: what a prefab in a download is made of"""
+    target, n = self._inside_target(body), body.get("n")
+    if target and (type(n) is not int or n < 0):
+        return self._json({"error": "That isn't in it any more. Look inside it again."}, 400)
+    return target and self._inside_answer(lambda: app.insides.prefab(target, n, str(body.get("guid", ""))))
+
+
+def post_api_look_inside_pictures(self, path, body, query):
+    """POST /api/look-inside/pictures. Look inside: images of a download, to show (then GET /inside/*)"""
+    target, want = self._inside_target(body), body.get("want")
+    if target and (not isinstance(want, list) or not all(isinstance(k, str) and len(k) <= 2100 for k in want[:app.insides.MOST_ASKED])):
+        return self._json({"error": "That isn't in it any more. Look inside it again."}, 400)
+    return target and self._inside_answer(lambda: {"pictures": app.insides.pictures(target, want)})
+
+
+def post_api_look_inside_small(self, path, body, query):
+    """POST /api/look-inside/small. Look inside: the small copy the page made of an image, kept in place of it"""
+    head, _, data = str(body.get("data", "")).partition(",")
+    try:
+        small = base64.b64decode(data, validate=True) if head.startswith("data:image/") and head.endswith(";base64") else b""
+    except ValueError:
+        small = b""
+    name = app.insides.keep_small(str(body.get("id", "")), str(body.get("name", "")), small)
+    return self._json({"name": name} if name else {"error": "That picture couldn't be read."}, 200 if name else 400)
 
 
 def post_api_look_inside_extract(self, path, body, query):
@@ -569,7 +620,7 @@ def post_api_delete_files(self, path, body, query):
 
 
 
-METHODS = {'_product_files': _product_files, '_resolve_integrity': _resolve_integrity, '_extract': _extract, '_picks': _picks, '_delete_files': _delete_files, '_which_downloads': _which_downloads}
+METHODS = {'_product_files': _product_files, '_resolve_integrity': _resolve_integrity, '_extract': _extract, '_inside_target': _inside_target, '_inside_answer': _inside_answer, '_picks': _picks, '_delete_files': _delete_files, '_which_downloads': _which_downloads}
 
 ROUTES = [
     Route('GET', '/api/integrity', get_api_integrity, changes=False, auth='key', image_key=False, max_body=1048576, request=(), response='object'),
@@ -580,7 +631,11 @@ ROUTES = [
     Route('POST', '/api/unity-picture', post_api_unity_picture, changes=True, auth='key', image_key=False, max_body=1048576, request=(('png', 'string'), ('thumb', 'string')), response='object'),
     Route('POST', '/api/open', post_api_open, changes=True, auth='key', image_key=False, max_body=1048576, request=(('path', 'string'),), response='object'),
     Route('POST', '/api/look-inside', post_api_look_inside, changes=False, auth='key', image_key=False, max_body=1048576, request=(('path', 'string'),), response='object'),
-    Route('POST', '/api/look-inside/extract', post_api_look_inside_extract, changes=True, auth='key', image_key=False, max_body=1048576, request=(('metas', 'any'), ('open', 'boolean'), ('path', 'string'), ('picks', 'any')), response='object'),
+    Route('POST', '/api/look-inside/uses', post_api_look_inside_uses, changes=False, auth='key', image_key=False, max_body=1048576, request=(('path', 'string'),), response='object'),
+    Route('POST', '/api/look-inside/prefab', post_api_look_inside_prefab, changes=False, auth='key', image_key=False, max_body=1048576, request=(('guid', 'string'), ('n', 'integer'), ('path', 'string')), response='object'),
+    Route('POST', '/api/look-inside/pictures', post_api_look_inside_pictures, changes=False, auth='key', image_key=False, max_body=1048576, request=(('path', 'string'), ('want', 'any')), response='object'),
+    Route('POST', '/api/look-inside/small', post_api_look_inside_small, changes=False, auth='key', image_key=False, max_body=1048576, request=(('data', 'string'), ('id', 'string'), ('name', 'string')), response='object'),
+    Route('POST', '/api/look-inside/extract', post_api_look_inside_extract, changes=True, auth='key', image_key=False, max_body=1048576, request=(('images', 'boolean'), ('metas', 'any'), ('open', 'boolean'), ('path', 'string'), ('picks', 'any')), response='object'),
     Route('POST', '/api/previous/restore', post_api_previous_restore, changes=True, auth='key', image_key=False, max_body=1048576, request=(('file', 'string'), ('folder', 'string'), ('stamp', 'string')), response='object'),
     Route('POST', '/api/open-logs', post_api_open_logs, changes=True, auth='key', image_key=False, max_body=1048576, request=(), response='object'),
     Route('POST', '/api/move', post_api_move, changes=True, auth='key', image_key=False, max_body=1048576, request=(('folder', 'any'), ('key', 'string'), ('to', 'string')), response='object'),
