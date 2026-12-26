@@ -1,23 +1,22 @@
 """Dragging a material from Hoard's tab onto a part of something in the 3D View: press on its name, and let go where it goes.
 
-Blender's own panels can only drag what's in the file already. So this follows the mouse from the press on, shows the part it's over,
-and once you let go there, imports the material onto that part: the slot of the face you let go over.
+Blender's own panels can only drag what's in the file already. So this follows the mouse from the press on, shows what's carried and the
+part it's over (carrying.py), and once you let go there, imports the material onto that part: the slot of the face you let go over.
 """
 import bpy
-import gpu
-from bpy.props import BoolProperty, IntProperty, IntVectorProperty
+from bpy.props import IntProperty
 from bpy_extras import view3d_utils
-from gpu_extras.batch import batch_for_shader
 
-from . import importing, session
+from . import carrying, importing, session
 from .words import say
 
 FAR = 6                          # pixels the mouse moves before a press is a drag
-WAIT = 0.05                      # seconds for the end of a press that's over already to come
+SOON, WAIT = 0.01, 0.05          # seconds: until the panel is drawn again, and for the end of a press that's over already to come
+MOST = 50                        # times it's waited for that
 
 
 def under(context, x: int, y: int):
-    """What's at a place in a window: (the object, which of its slots), or None. Not through a sidebar that's over the view."""
+    """What's at a place in a window: (the object, which of its slots, where it stands), or None. Not through a sidebar that's over the view."""
     for area in context.window.screen.areas:
         if area.type != "VIEW_3D":
             continue
@@ -31,83 +30,84 @@ def under(context, x: int, y: int):
 
 
 def _hit(context, view, seen_by, at):
-    """The nearest part along the line of sight: (the object, which of its slots)."""
+    """The nearest part along the line of sight: (the object, which of its slots, where it stands)."""
     graph = context.evaluated_depsgraph_get()
     way, start = view3d_utils.region_2d_to_vector_3d(view, seen_by, at), view3d_utils.region_2d_to_origin_3d(view, seen_by, at)
-    hit, _where, _facing, face, ob, _place = context.scene.ray_cast(graph, start, way)
+    hit, _where, _facing, face, ob, place = context.scene.ray_cast(graph, start, way)
     if not hit or ob is None or not importing.takes_materials(ob):
         return None
     seen = ob.evaluated_get(graph).data
-    return ob, seen.polygons[face].material_index if ob.type == "MESH" and 0 <= face < len(seen.polygons) else 0
+    return ob, seen.polygons[face].material_index if ob.type == "MESH" and 0 <= face < len(seen.polygons) else 0, place.copy()
 
 
 class HOARD_OT_drag_material(bpy.types.Operator):
-    """Follow a material from its line to the part it's let go over. It's two in a row: Blender's own button, that was pressed, begins to
-    follow the mouse at its first move, and has to hear of the press's end, or it takes the next press for that. So the first of these lets
-    it see that move, and the second, put before it, takes the rest and passes on the end."""
+    """Follow a material from its line to the part it's let go over. It's begun by the update of what was pressed (panel.py), never while that's
+    being set: Blender is still busy with its button then, and would let go of it too soon. From then on this hears of everything before that
+    button does. The button would take the mouse for itself at the next thing it hears, even a timer, press others that are passed over, and
+    never tell of the end; and it wouldn't hear of that itself, somewhere else. So it hears of nothing: the panel draws another in its place
+    (state.dragging), and once it has (state.drawn), Blender is done with it."""
     bl_idname = "hoard.drag_material"
     bl_label = "Drag onto a part"
     bl_options = {"INTERNAL"}
     at: IntProperty(options={"HIDDEN", "SKIP_SAVE"}, default=-1)
-    moving: BoolProperty(options={"HIDDEN", "SKIP_SAVE"})
-    last: IntVectorProperty(size=2, options={"HIDDEN", "SKIP_SAVE"})   # where the mouse was before that move
 
     def invoke(self, context, event):
-        """Only while the mouse button is held: the line can be chosen with the arrow keys too."""
-        held = self.moving or event.type == "LEFTMOUSE" and event.value in ("PRESS", "CLICK_DRAG", "DOUBLE_CLICK")
-        if not held or not 0 <= self.at < len(session.state.files):
+        """Only for a press of the mouse button: the line can be chosen with the arrow keys too."""
+        if event.type != "LEFTMOUSE" or not 0 <= self.at < len(session.state.files):
             return {"CANCELLED"}
-        self.item, self.began, self.over, self.lit, self.over_with = session.state.files[self.at], (event.mouse_x, event.mouse_y), None, None, None
-        self.moved, self.seen, self.late = 0, (event.mouse_x, event.mouse_y), None
-        if self.moving:
-            session.state.dragging, self.lit = True, bpy.types.SpaceView3D.draw_handler_add(self.outline, (), "WINDOW", "POST_VIEW")
-            if event.type == "LEFTMOUSE" and event.value == "RELEASE":   # (let go already, by a quick hand or while Blender was busy: its end is
-                self.late = context.window_manager.event_timer_add(WAIT, window=context.window)   # still to come, or that button has had it)
-            self.look(context, event)
+        self.item, self.over, self.carried, self.done, self.ticks = session.state.files[self.at], None, None, False, 0
+        self.began = self.last = (event.mouse_prev_press_x, event.mouse_prev_press_y)
+        # (let go already, by a quick hand or while Blender was busy: its moves and its end are still to come. If they aren't, it wasn't a press.)
+        self.timer = context.window_manager.event_timer_add(WAIT, window=context.window) if event.value == "RELEASE" else None
+        session.state.dragging, session.state.drawn = True, False
+        session.redraw()
         context.window_manager.modal_handler_add(self)
         return {"RUNNING_MODAL"}
 
-    def look(self, context, event) -> None:
-        """What it would go on now."""
-        self.over = under(context, event.mouse_x, event.mouse_y)
-        context.window.cursor_modal_set("PAINT_BRUSH" if self.over else "STOP")
+    def is_far(self) -> bool:
+        """Has the mouse moved enough since the press for this to be a drag?"""
+        return max(abs(self.last[0] - self.began[0]), abs(self.last[1] - self.began[1])) >= FAR
+
+    def look(self, context) -> None:
+        """Show it on its way, and what it would go on now."""
+        if self.carried is None:
+            self.carried = carrying.Carried(context, self.item)
+        self.over = under(context, *self.last)
+        self.carried.moved(context, *self.last, self.over)
+        context.window.cursor_modal_set("PAINT_BRUSH" if self.over else "HAND")
         context.workspace.status_text_set(say("Let go to put {} on {}.").format(self.item.name, self.over[0].name) if self.over else
                                           say("Drag {} onto something in the 3D View. Esc to stop.").format(self.item.name))
         session.redraw()
 
     def modal(self, context, event):
         """Where the mouse is, and whether it's been let go."""
-        if self.over_with is not None:
-            context.window_manager.event_timer_remove(self.over_with)
-            return {"FINISHED"}
-        ended = event.type == "LEFTMOUSE" and event.value in ("RELEASE", "PRESS") or event.type in ("ESC", "RIGHTMOUSE", "WINDOW_DEACTIVATE")
-        missed = self.late is not None and event.type == "TIMER"
-        if not self.moving:
-            if ended:
-                return {"FINISHED", "PASS_THROUGH"}
-            if event.type == "MOUSEMOVE" and max(abs(event.mouse_x - self.began[0]), abs(event.mouse_y - self.began[1])) >= FAR:
-                self.moved += 1
-                if self.moved > 1:
-                    bpy.ops.hoard.drag_material("INVOKE_DEFAULT", at=self.at, moving=True, last=self.seen)
-                    return {"FINISHED"}
-            self.seen = event.mouse_x, event.mouse_y
+        if event.type == "TIMER" and self.timer is not None:   # (it's over, or it wasn't a press: once the panel has been drawn, if it still is)
+            self.ticks += 1
+            if session.state.drawn or self.ticks > MOST:
+                self.end(context)
+                return {"FINISHED"}
+            return {"RUNNING_MODAL"}
+        if self.done:
             return {"PASS_THROUGH"}
-        if event.type == "MOUSEMOVE":
-            if self.late is None:
-                self.look(context, event)
+        if event.type in ("MOUSEMOVE", "INBETWEEN_MOUSEMOVE"):   # (in between: those before the last, when several come at once)
+            self.last = event.mouse_x, event.mouse_y
+            if event.type == "MOUSEMOVE" and (self.carried is not None or self.is_far()):
+                self.look(context)
             return {"RUNNING_MODAL"}
-        if not ended and not missed:
-            return {"RUNNING_MODAL"}
-        self.end(context)
-        if not missed and (event.type != "LEFTMOUSE" or event.value != "RELEASE"):
-            return {"CANCELLED"}
-        self.over = under(context, *(self.last if missed else (event.mouse_x, event.mouse_y)))
-        self.drop()
-        if missed:
-            return {"FINISHED"}
-        # (Blender passes nothing on from an operator as it finishes: so it does at the next turn)
-        self.over_with = context.window_manager.event_timer_add(0.01, window=context.window)
-        return {"PASS_THROUGH"}
+        if event.type == "LEFTMOUSE" and event.value == "RELEASE":
+            self.last = event.mouse_x, event.mouse_y
+            dragged = self.carried is not None or self.is_far()
+            self.put_down(context)
+            if dragged:
+                self.over = under(context, *self.last)
+                self.drop()
+            # (it finishes once the panel has been drawn; and a button hears of its own press's end, if it's still there)
+            self.done, self.timer = True, self.timer or context.window_manager.event_timer_add(SOON, window=context.window)
+            return {"PASS_THROUGH"}
+        if event.type in ("ESC", "RIGHTMOUSE", "WINDOW_DEACTIVATE") or event.type == "LEFTMOUSE":
+            self.end(context)
+            return {"CANCELLED", "PASS_THROUGH"} if event.type == "LEFTMOUSE" else {"CANCELLED"}
+        return {"PASS_THROUGH"} if session.state.drawn and (self.carried is None or event.type.startswith("TIMER")) else {"RUNNING_MODAL"}
 
     def drop(self) -> None:
         """Import it onto what it's over."""
@@ -122,38 +122,26 @@ class HOARD_OT_drag_material(bpy.types.Operator):
 
     def cancel(self, context):
         """Another file was opened, or Blender is closing."""
-        if self.moving:
-            self.end(context)
+        self.end(context)
 
     def end(self, context) -> None:
-        """Leave the pointer, the status bar and the view as they were."""
-        if self.lit is not None:
-            bpy.types.SpaceView3D.draw_handler_remove(self.lit, "WINDOW")
-            self.lit = None
-        if self.late is not None:
-            context.window_manager.event_timer_remove(self.late)
-            self.late = None
+        """It's over: leave everything as it was."""
+        self.put_down(context)
+        if self.timer is not None:
+            context.window_manager.event_timer_remove(self.timer)
+            self.timer = None
         session.state.dragging = False
+        session.redraw()
+
+    def put_down(self, context) -> None:
+        """Nothing's carried any more: leave the pointer, the status bar and the view as they were."""
+        if self.carried is None:
+            return
+        self.carried.put_down()
+        self.carried = None
         context.window.cursor_modal_restore()
         context.workspace.status_text_set(None)
         session.redraw()
-
-    def outline(self) -> None:
-        """The box round the part it would go on."""
-        if self.over is None:
-            return
-        try:
-            ob = self.over[0]
-            corners = [ob.matrix_world @ type(ob.location)(c) for c in ob.bound_box]
-        except ReferenceError:
-            return
-        edges = [(0, 1), (1, 2), (2, 3), (3, 0), (4, 5), (5, 6), (6, 7), (7, 4), (0, 4), (1, 5), (2, 6), (3, 7)]
-        shader = gpu.shader.from_builtin("UNIFORM_COLOR")
-        shader.bind()
-        shader.uniform_float("color", (1.0, 0.75, 0.15, 1.0))
-        gpu.state.line_width_set(2.0)
-        batch_for_shader(shader, "LINES", {"pos": [tuple(corners[n]) for edge in edges for n in edge]}).draw(shader)
-        gpu.state.line_width_set(1.0)
 
 
 classes = (HOARD_OT_drag_material,)

@@ -1756,6 +1756,77 @@ def a_material_onto_a_part():
     same([importing.takes_materials(ob) for ob in (part, bpy.data.objects.new("Empty", None), None)], [True, False, False])
 
 
+def what_dragging_a_material_lights_up():
+    """The faces it would go on, where they are, and the lines round them; a box when there are none to show."""
+    from mathutils import Matrix, Vector
+    carrying = importlib.import_module(f"{NAME}.carrying")
+    bpy.ops.mesh.primitive_cube_add()
+    part = bpy.context.active_object
+    for f in part.data.polygons:
+        f.material_index = int(f.normal.z > 0.5)
+    part.data.materials.append(bpy.data.materials.new("Side"))
+    part.data.materials.append(bpy.data.materials.new("Top"))
+    stands = Matrix.LocRotScale(Vector((5, 0, 0)), None, Vector((2, 2, 2)))
+    bpy.context.view_layer.update()
+    for slot, triangles, high in ((1, 2, {2.0}), (0, 10, {-2.0, 2.0})):
+        lit, lines = carrying.faces(bpy.context, part, slot, stands)
+        same((lit.shape, lines.shape), ((triangles * 3, 3), (8, 3)), "each has the top's four edges round it")
+        same({round(float(z), 4) for z in lit[:, 2]}, high)
+        same({round(float(z), 4) for z in lines[:, 2]}, {2.0})
+        same((round(float(lit[:, 0].min()), 4), round(float(lit[:, 0].max()), 4)), (3.0, 7.0))
+    same(carrying.faces(bpy.context, part, 7, stands), None, "no face has that")
+    most, carrying.MOST = carrying.MOST, 11
+    try:
+        same(carrying.faces(bpy.context, part, 0, stands), None, "too many")
+    finally:
+        carrying.MOST = most
+    bpy.ops.object.text_add()
+    same(carrying.faces(bpy.context, bpy.context.active_object, 0, Matrix()), None)
+    same(len(carrying._box(part, stands)), 24)
+
+
+def a_card_goes_with_the_pointer():
+    """Where it's put, what fits on it, and its picture."""
+    carrying = importlib.import_module(f"{NAME}.carrying")
+    room = (100, 50, 900, 650)
+    for at, corner in (((300, 400), (316, 324)), ((850, 400), (634, 324)), ((300, 90), (316, 106)), ((2000, 2000), (700, 590)), ((-50, -50), (100, 50))):
+        same(carrying.beside(at, (200, 60), room, 16), corner, at)
+    long_ = "A very long name for a material"
+    same([carrying.shortened(t, 12, len) for t in ("Skin", "exactly 12 !", long_)], ["Skin", "exactly 12 !", "A very long\u2026"])
+    choose("Rusk Avatar", "IMAGE")
+    item = next(f for f in session.state.files if f.name == "hair.png")
+    if seeing.key(item) in session.state.pictures:   # (by a test before this one)
+        del session.state.pictures[seeing.key(item)]
+    same(carrying.dotted(item, 10), None, "it hasn't been read")
+    session.state.spent = 0.0
+    seeing.picture(item)
+    where, colours, triangles = carrying.dotted(item, 10)
+    same((where.shape, colours.shape, triangles.shape, int(triangles.max())), ((100, 2), (100, 4), (162, 3), 99))
+    dots = list(session.state.pictures[seeing.key(item)].image_pixels_float)
+    middle = (sum(c[0] * c[3] for c in colours) / 100, sum(dots[0::4]) / (len(dots) // 4))   # (what's see-through is darker in Blender's)
+    assert abs(middle[0] - middle[1]) < 0.05, f"as it is in the list: {middle}"
+
+
+def a_drag_begins_once_blender_is_done_with_the_press():
+    """Begun while the name under a picture is still being set, it crashed Blender (0.7.0)."""
+    at, ask, begun = found("Whole Avatar", "MATERIAL", "Assets/Kitsu/Materials/Skin.mat"), bpy.context.window_manager.hoard, []
+    ask.file = other = 0 if at else 1
+    back, panel._drag = panel._drag, lambda n: begun.append((n, ask.file))
+    try:
+        panel._choose(ask.files[at], 1)
+        same((ask.file, begun, session.state.quiet), (at, [], False), "chosen, and no more")
+        ask.file = other
+        begun.clear()
+        ask.files[at].chosen = "YES"
+        same((ask.file, begun), (at, [(at, at)]), "then once")
+        ask.files[at].chosen = "YES"
+        same(begun, [(at, at)] * 2, "and again when it's chosen already")
+        ask.file = other
+        same(begun[2:], [(other, other)], "as a line in the list")
+    finally:
+        panel._drag = back
+
+
 def a_product_in_its_folders():
     """More than a few files are shown as they're kept, a folder at a time; and a search looks in them all."""
     state, ask = session.state, choose("Whole Avatar", "PREFAB")
@@ -1916,7 +1987,8 @@ for t in [the_library, choosing_a_product, a_unity_avatar_with_its_textures, sav
           into_a_collection_thats_hidden, an_avatar_whose_model_was_unpacked, an_outfit_thats_unusual_in_every_way, how_big_an_outfits_bones_become, an_avatars_toggles, toggles_of_what_an_avatar_is_given, one_model_used_twice, a_hard_part_on_an_outfits_own_bone, a_model_with_one_top_node,
           a_models_own_materials, two_groups_of_one_bone, the_list_after_a_new_file, a_prefab_thats_stopped_leaves_nothing, prefabs_with_something_missing, a_unity_material,
           shape_keys_blender_never_writes, shape_keys_set_past_what_unity_shows, bones_in_collections, bones_that_are_added, constraints_bones_arent_sent_to_unity, ticks_in_other_folders_and_searches, a_drop_thats_refused, armatures_that_arent_merged, a_bone_a_prefab_puts_a_mesh_on_instead,
-          an_avatars_constraints, an_outfits_constraints_on_the_avatar_thats_here, a_matcap, a_material_onto_a_part, a_product_in_its_folders, drawings_of_whats_in_a_unity_project, switched_off_and_on]:
+          an_avatars_constraints, an_outfits_constraints_on_the_avatar_thats_here, a_matcap, a_material_onto_a_part, what_dragging_a_material_lights_up, a_card_goes_with_the_pointer,
+          a_drag_begins_once_blender_is_done_with_the_press, a_product_in_its_folders, drawings_of_whats_in_a_unity_project, switched_off_and_on]:
     if os.environ.get("HOARD_TRY", t.__name__) == t.__name__:   # (one by its name, while you're working on it)
         test(t)
 print(f"BLENDER {bpy.app.version_string}: {len(failed)} failed {failed}")

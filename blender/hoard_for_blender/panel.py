@@ -55,10 +55,16 @@ def _find(self, context) -> None:
 
 
 def _file(self, context) -> None:
-    """A file was chosen, by pressing its line: a material can be dragged from there."""
-    s = session.state
-    if not s.quiet and 0 <= self.file < len(s.files) and s.files[self.file].kind == contents.MATERIAL and not bpy.app.background:
-        bpy.ops.hoard.drag_material("INVOKE_DEFAULT", at=self.file)
+    """A file was chosen, by pressing its line."""
+    if not session.state.quiet:
+        _drag(self.file)
+
+
+def _drag(at: int) -> None:
+    """A material can be dragged from where it was pressed."""
+    files = session.state.files
+    if 0 <= at < len(files) and files[at].kind == contents.MATERIAL and not bpy.app.background:
+        bpy.ops.hoard.drag_material("INVOKE_DEFAULT", at=at)
 
 
 def _is_chosen(self) -> int:
@@ -67,9 +73,18 @@ def _is_chosen(self) -> int:
 
 
 def _choose(self, on: int) -> None:
-    """Choose the file on this row, as its line in the list does. (Not one the mouse is dragged over with a button down.)"""
-    if not session.state.dragging:
+    """Choose the file on this row, as its line in the list does; and no more than that yet (dragging.py)."""
+    s = session.state
+    s.quiet, was = True, s.quiet
+    try:
         bpy.context.window_manager.hoard.file = int(self.path_from_id().rpartition("[")[2][:-1])
+    finally:
+        s.quiet = was
+
+
+def _pressed(self, context) -> None:
+    """The name under a material's picture was pressed, and Blender is done with that."""
+    _drag(context.window_manager.hoard.file)
 
 
 def _set_names(self, context) -> list:
@@ -110,8 +125,8 @@ class HoardRow(bpy.types.PropertyGroup):
     saved in your file."""
     ticked: BoolProperty(name="Import with the others", description="Tick several to import them together. Drag down the boxes to tick many",
                          options={"SKIP_SAVE"}, get=_is_ticked, set=_tick)
-    # (one of two, not a tick: Blender begins to tick others as the mouse is dragged from one)
-    chosen: EnumProperty(name="Choose", options={"SKIP_SAVE"}, get=_is_chosen, set=_choose, items=[
+    # (one of two, not a tick, so it can be pressed when it's chosen already)
+    chosen: EnumProperty(name="Choose", options={"SKIP_SAVE"}, get=_is_chosen, set=_choose, update=_pressed, items=[
         ("NO", "Another", ""), ("YES", "Choose", "Choose this material, or drag it onto a part of something in the 3D View")])
 
 
@@ -344,7 +359,7 @@ def _file_tile(context, tile, at: int, big: float) -> None:
         box = row.row(align=True)
         box.enabled = bool(importing.importers(f.name))
         box.prop(ask.files[at], "ticked", text="")
-    if f.kind == contents.MATERIAL:   # (what a press on does something at once can be dragged from)
+    if f.kind == contents.MATERIAL and not s.dragging:   # (what a press on does something at once can be dragged from)
         row.prop_enum(ask.files[at], "chosen", "YES", text=f.name, translate=False)
     else:
         row.operator("hoard.choose_file", text=f.name, translate=False, depress=at == ask.file).at = at
@@ -661,6 +676,7 @@ class HOARD_PT_product(_Tab, bpy.types.Panel):
     def files(context, layout, ask) -> bool:
         """Its files, as you like to see them. Are they a list? They are when there's no picture of any of them to be had."""
         shown, s = session.preferences(), session.state
+        s.drawn = True
         if s.pictured:
             row = layout.row(align=True)
             row.prop(shown, "view_files", expand=True)
@@ -725,6 +741,10 @@ class HOARD_PT_product(_Tab, bpy.types.Panel):
                 row.prop(ask, "on_avatar")
                 col.prop(ask, "held_so")
                 col.prop(ask, "within")
+            else:
+                sub = layout.column()
+                sub.active = False
+                _wrapped(sub, context, say("Or drag its name onto a part of something in the 3D View."), "VIEW_PAN")
             return
         if item.kind == contents.BLEND:
             _import_button(col, item, ask.file, text="Choose what to import...", icon="IMPORT")

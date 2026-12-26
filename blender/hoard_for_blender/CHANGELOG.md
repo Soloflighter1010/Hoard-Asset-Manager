@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.1
+
+- **See what you're dragging.** Press on a material's name and move: its picture and name go along with the pointer, out of Hoard's tab and
+  into the 3D View. The faces it would go on light up as you pass over them, and the card says which part that is.
+- **Fixed: dragging a material by the name under its picture could crash Blender,** or do nothing. In 0.7.0, only dragging from the list was
+  safe.
+
 ## 0.7.0
 
 - **Folders.** A product or a project with more than a few files shows them in their folders, a folder at a time. The folder button turns that

@@ -63,7 +63,8 @@ class Session:
         self.drawing: dict | None = None          # a picture of something of yours that's being drawn (picturing.py)
         self.importing = False                    # an import is under way (importing.Slow), and
         self.bringing = None                      # the product it's from (or the last one was)
-        self.dragging = False                     # a material is being dragged from the list (dragging.py)
+        self.dragging = False                     # a material's name is held down, or dragged (dragging.py)
+        self.drawn = False                        # the files have been drawn since that began
         self.ended = False
         self.used_cache: tuple = (0.0, None, [])
 
