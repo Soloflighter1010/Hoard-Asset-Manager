@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Drag a material by its picture.** Press on a material's picture and move, as you can on its name: it goes along with the pointer, and
+  onto the part you let go over.
 - **Fixed: a big prefab could stop importing with "Singular matrix".** When the first bone an outfit's mesh is on was scaled to nothing
   in Unity, as parts that are switched off often are, Hoard couldn't work out where some of its points go, and the whole import stopped.
   Now those points are fitted on the other bones they're on, or as near as Hoard can, the rest comes in as before, and the import
