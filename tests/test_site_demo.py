@@ -16,6 +16,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 import unittest
 from pathlib import Path
 
@@ -31,7 +32,12 @@ PNG = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4
 
 
 class Quiet(http.server.SimpleHTTPRequestHandler):
-    """The website's files, served without a line for each."""
+    """The website's files, served without a line for each: what was asked for is kept in served."""
+    served: list[str] = []
+
+    def do_GET(self):
+        self.served.append(self.path)
+        super().do_GET()
 
     def log_message(self, *args):
         pass
@@ -469,7 +475,6 @@ class TryHoard(IsolatedTestCase):
 
     def test_a_tab_opened_in_a_new_tab(self):
         """Ctrl+click on a tab opens the demo's own page in a new tab, and the tab goes on working as one here."""
-        from playwright.sync_api import TimeoutError as PlaywrightTimeout
         self.signed_in()
         tab = self.page.locator("nav.apptabs a", has_text="Downloads")
         # Each click as the page's own handlers left it (a listener on the window, after theirs): on CI, once in a while,
@@ -477,30 +482,30 @@ class TryHoard(IsolatedTestCase):
         self.evaluate("""() => { window.clicksSeen = []; addEventListener('click', e => window.clicksSeen.push({
             ctrl: e.ctrlKey, button: e.button, trusted: e.isTrusted, prevented: e.defaultPrevented,
             target: e.target.outerHTML.slice(0, 160), href: e.target.closest('a') && e.target.closest('a').getAttribute('href')})); }""")
-        # The demo's part is the click: the link's address is the demo's own while the browser acts on it, and nothing
-        # stops it. Opening the tab is the browser's. On CI, twice in an hour (each time in a shard's first pass, its
-        # second passing), headless Chromium made no tab for a click that had all of that: so when the demo did its
-        # part and no tab came, the click is made once more, and only a second miss fails. A demo that didn't do its
-        # part fails at once.
-        tries = []
-        for attempt in (1, 2):
-            asked, seen = len(self.asked), len(self.evaluate("window.clicksSeen"))
-            try:
-                with self.page.context.expect_page(timeout=15000) as opened:
-                    tab.click(modifiers=["Control"])
-                break
-            except PlaywrightTimeout:
-                clicks = self.evaluate("window.clicksSeen")[seen:]
-                splash = self.evaluate("() => { const s = document.getElementById('splash'); return s ? s.className : 'gone'; }")
-                tries.append(f"try {attempt}: clicks {clicks}; the page is at {self.page.url}; it asked for "
-                             f"{self.asked[asked:]}; {len(self.page.context.pages)} tab(s); the splash: {splash!r}")
-                did_its_part = (len(clicks) == 1 and clicks[0]["ctrl"] and clicks[0]["trusted"] and not clicks[0]["prevented"]
-                                and clicks[0]["href"] == "/demo/downloads" and self.page.url.endswith("/demo/")
-                                and tab.get_attribute("href") == "/downloads")
-                if attempt == 2 or not did_its_part:
-                    self.fail("No tab opened. " + " | ".join(tries))
-        self.assertTrue(opened.value.url.endswith("/demo/downloads"), opened.value.url)
-        opened.value.close()
+        # The demo's part is the click: the link's address is the demo's own while the browser acts on it, and nothing stops
+        # it. Opening the tab is the browser's. Playwright tells of a tab only once its page has begun to load, and on CI, now
+        # and then, it told of none, twice in a row, for a click that had all of that. So it's the server that's asked: the
+        # new tab is what asks it for the demo's Downloads, as this page stays where it is, and what this page asks for
+        # goes by self.asked too. When nothing did, the browser's own list says whether there's a tab.
+        browser = self.browser.new_browser_cdp_session()
+        tabs = lambda: [t["url"] for t in browser.send("Target.getTargets")["targetInfos"] if t["type"] == "page"]   # noqa: E731
+        asked, before, served = len(self.asked), len(tabs()), len(Quiet.served)
+        opened = lambda: "/demo/downloads" in Quiet.served[served:]   # noqa: E731
+        tab.click(modifiers=["Control"])
+        until = time.monotonic() + 30
+        while not opened() and time.monotonic() < until:
+            self.page.wait_for_timeout(50)
+        clicks = self.evaluate("window.clicksSeen")
+        if not opened():
+            splash = self.evaluate("() => { const s = document.getElementById('splash'); return s ? s.className : 'gone'; }")
+            self.fail(f"No tab asked for the demo's Downloads: clicks {clicks}; the page is at {self.page.url}; it asked for {self.asked[asked:]}; "
+                      f"the server was asked for {Quiet.served[served:]}; the browser's tabs {tabs()}, {before} before; the splash: {splash!r}")
+        self.assertEqual([(c["ctrl"], c["trusted"], c["prevented"], c["href"]) for c in clicks], [(True, True, False, "/demo/downloads")])
+        self.assertNotIn(self.base + "/demo/downloads", self.asked[asked:], "asked for by the new tab, not this one")
+        self.assertTrue(self.page.url.endswith("/demo/"), self.page.url)
+        self.assertGreater(len(tabs()), before)
+        for other in self.page.context.pages[1:]:
+            other.close()
         self.page.wait_for_timeout(100)
         self.assertEqual(tab.get_attribute("href"), "/downloads", "its own address, back")
         tab.click()
