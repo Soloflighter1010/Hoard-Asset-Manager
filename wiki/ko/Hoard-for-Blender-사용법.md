@@ -1,7 +1,9 @@
-<!-- Translated from Hoard-for-Blender (English 144ef782ec8f). When the English page changes: python3 scripts/wiki_translations.py --diff -->
+<!-- Translated from Hoard-for-Blender (English 4bba7033dca5). When the English page changes: python3 scripts/wiki_translations.py --diff -->
 <p><sub><a href="Hoard-for-Blender">English</a> · <a href="Hoard-for-Blenderの使い方">日本語</a> · <b>한국어</b> · AI의 도움을 받아 영어판에서 번역한 페이지예요. 영어판과 내용이 다르면 영어판이 맞는 정보예요. 이상한 번역을 찾으면 <a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=translation.yml">번역 수정</a>으로 알려 주세요.</sub></p>
 
 **Hoard for Blender**는 Hoard가 다운로드한 것을 Blender로 가져와요. 파일을 찾거나, 압축을 풀거나, 다시 다운로드하지 않고 모델을 가져올 수 있어요. Blender 4.0 이상에서 쓸 수 있어요.
+
+이 페이지는 간단히 보는 곳이에요. [Hoard for Blender 자세한 안내](Hoard-for-Blender-자세한-안내)는 할 수 있는 모든 것과 모든 버튼, 설정, 메시지의 뜻을 설명해요.
 
 ## 할 수 있는 일
 
