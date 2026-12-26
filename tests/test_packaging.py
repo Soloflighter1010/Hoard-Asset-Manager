@@ -211,7 +211,7 @@ class Workflows(IsolatedTestCase):
         self.assertIn("manifest-path: shell/flatpak/io.github.soloflighter1010.Hoard.yml", r)
         self.assertIn("Hoard-${TAG#v}-linux-x86_64.flatpak", r)
         self.assertIn("scripts/update_manifest.py update", r, "Hoard-update.json")
-        self.assertIn("needs: [release, build, build-linux, build-windows, sign-windows-programs, bundle-windows, sign-windows, sign-linux, sign, flatpak-release, update-manifest]", r,
+        self.assertIn("needs: [release, build, build-linux, build-windows, sign-windows-programs, bundle-windows, sign-windows, sign-linux, sign, macs-in-time, sign-macs-beta, flatpak-release, update-manifest]", r,
                       "scanned once every file is on it")
 
     def test_windows_programs_are_signed_where_signing_is_set_up(self):
