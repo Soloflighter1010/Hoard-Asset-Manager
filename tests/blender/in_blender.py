@@ -1795,6 +1795,8 @@ def a_card_goes_with_the_pointer():
     same([carrying.shortened(t, 12, len) for t in ("Skin", "exactly 12 !", long_)], ["Skin", "exactly 12 !", "A very long\u2026"])
     choose("Rusk Avatar", "IMAGE")
     item = next(f for f in session.state.files if f.name == "hair.png")
+    if seeing.key(item) in session.state.pictures:   # (by a test before this one)
+        del session.state.pictures[seeing.key(item)]
     same(carrying.dotted(item, 10), None, "it hasn't been read")
     session.state.spent = 0.0
     seeing.picture(item)
