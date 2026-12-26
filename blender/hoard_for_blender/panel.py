@@ -19,6 +19,8 @@ _drawn = bpy.types.UILayout.bl_rna.functions["label"].parameters["icon"].enum_it
 NO_PICTURE, TO_COME, KINDS = _drawn["PACKAGE"].value, _drawn["BLANK1"].value, {kind: _drawn[icon].value for kind, icon in ICONS.items()}
 SMALLEST, AS_BIG_AS_IT_GOES = 3.0, 100.0   # sizes of pictures, in buttons (HoardPreferences.wide and wide_files)
 UNITYS = 128                     # pixels across Unity's own picture of a file: drawn bigger, an image is read for a sharper one
+BARELY = 0.01                    # buttons: how tall a material's picture says it is, so the button after it goes over it (_pressable)
+EDGES = 0.5                      # buttons: the room a box leaves around what's in it, above and below it together
 MOST_TOGGLES = 120               # of an avatar's, listed
 MOST_PARTS = 60                  # of a prefab, listed
 MOST_FOLDERS = 60                # in one, listed
@@ -354,7 +356,10 @@ def _file_tile(context, tile, at: int, big: float) -> None:
     s, ask = session.state, context.window_manager.hoard
     f = s.files[at]
     icon = seeing.picture(f, _sharp(context, big)) or (KINDS[f.kind] if seeing.has_none(f) or seeing.is_to_come(f) else TO_COME)
-    tile.box().template_icon(icon_value=icon, scale=big)
+    if f.kind == contents.MATERIAL:
+        _pressable(tile, ask.files[at], icon, big, s.dragging)
+    else:
+        tile.box().template_icon(icon_value=icon, scale=big)
     row = tile.row(align=True)
     if f.kind == contents.MODEL and len(s.files) > 1:
         box = row.row(align=True)
@@ -366,6 +371,22 @@ def _file_tile(context, tile, at: int, big: float) -> None:
         row.operator("hoard.choose_file", text=f.name, translate=False, depress=at == ask.file).at = at
     if big > 4:
         _import_button(row, f, at, text="", icon="IMPORT")
+
+
+def _pressable(tile, row, icon: int, big: float, dragging: bool) -> None:
+    """A material's picture that can be pressed, and dragged from, as its name can. Blender draws a picture this big only as a label,
+    which a press goes through, and a button's own picture only as small as its words. So the picture takes no room (BARELY), and
+    a button with nothing drawn on it, as big as the picture and its box (EDGES), is laid over it. While a drag is under way, an
+    empty label is there in its place, as the name's button has another (dragging.py)."""
+    under = tile.column(align=True)
+    under.ui_units_y = BARELY
+    under.box().template_icon(icon_value=icon, scale=big)
+    over = tile.column()
+    over.scale_y, over.emboss = big + EDGES, "NONE"
+    if dragging:
+        over.label(text="")
+    else:
+        over.prop_enum(row, "chosen", "YES", text="")
 
 
 def _sharp(context, big: float) -> bool:
@@ -747,7 +768,7 @@ class HOARD_PT_product(_Tab, bpy.types.Panel):
             else:
                 sub = layout.column()
                 sub.active = False
-                _wrapped(sub, context, say("Or drag its name onto a part of something in the 3D View."), "VIEW_PAN")
+                _wrapped(sub, context, say("Or drag its picture or its name onto a part of something in the 3D View."), "VIEW_PAN")
             return
         if item.kind == contents.BLEND:
             _import_button(col, item, ask.file, text="Choose what to import...", icon="IMPORT")
