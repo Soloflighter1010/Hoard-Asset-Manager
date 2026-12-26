@@ -2729,7 +2729,7 @@ let dlFade;
 async function confirmSync() {
   const data = (typeof DATA === "object" && DATA) || {};   // (not a store Hoard no longer reaches: 5.2.1)
   const on = Object.keys(STORE_NAMES).filter(s => (data.enabled || {})[s] !== false && !(data.retired || { jinxxy: true })[s]);
-  if (!on.length) { toast("No stores are switched on in Settings."); return; }
+  if (!on.length) { openStores(true); toast("Add a store first. Sync reads the ones you use."); return; }
   if (!await ask(tr("Sync reads what you own on {0}, then downloads anything new.", listed(on.map(s => STORE_NAMES[s]))) + "\n\n" +
                  tr("It can take a while. You can keep using Hoard, and stop it from Tasks."), "Start")) return;
   startSync();

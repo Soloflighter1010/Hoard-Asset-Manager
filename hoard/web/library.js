@@ -44,7 +44,7 @@ async function refreshView(response) {
   DATA = featureData(response, "items");   // (what a part of Hoard turned off has is left out: issue #422)
   DATA.items.forEach(noted);
   byKey = new Map(DATA.items.map(a => [a.key, a]));
-  if (APP.active !== "library") return;
+  if (APP.active !== "library") { if (!$("#stores").hidden) renderStores(); return; }   // (Stores opens over Downloads too)
   renderStores(); render(); showJob(DATA.job);
   if ((DATA.job && DATA.job.running) || (DATA.store_job || {}).running) startPolling();
   if (openKey && byKey.has(openKey)) showDetail(byKey.get(openKey), false);
@@ -144,15 +144,19 @@ function renderStoreSeg() {
 // The Stores panel: each store, whether you're signed in, its count, its buttons, and how its reads went (ui/StoreRows.svelte).
 function renderStores() {
   const inUse = new Set(DATA.stores_busy || []);   // (the stores a running task uses: the rest can be read beside it)
-  HoardUI.lists.show($("#storeRows"), "storeRows", usedStores().map(s => {
+  // (yours first; then any you haven't said you use, to add; then those Hoard no longer reaches)
+  const yours = usedStores().filter(s => !retired(s)), others = STORE_ORDER.filter(s => !shown(s) && !retired(s));
+  HoardUI.lists.show($("#storeRows"), "storeRows", [...yours, ...(others.length ? [null] : []), ...usedStores().filter(s => retired(s))].map(s => {
+    if (!s) return { add: others.map(o => ({ store: o, label: label(o) })), first: !yours.length };
     const info = DATA.stores[s] || {};
     const busy = inUse.has(s);
     if (retired(s)) return retiredRow(s, info);   // (no sign-in, reading or downloading: why, and its products kept)
-    // Sign in or Sign out, whichever applies (itch.io's sign-in is its API key)
+    // Sign in or Sign out, whichever applies (itch.io's sign-in is its API key); both, when a sign-in has ended and what it
+    // read is still here
     const signedIn = s === "itch" ? !!DATA.itch_key : !!(DATA.signed_in || {})[s];
     const meta = (info.updated ? `${plural(info.count, "item", "items")}, ${info.source === "import" ? "imported" : "refreshed"} ${ago(info.updated)}` : "Not refreshed yet")
       + (downloadable(s) ? "" : ". Listed, not downloaded");
-    return { store: s, label: label(s), meta, busy, itch: s === "itch", key: !!DATA.itch_key, signedIn, imported: info.source === "import",
+    return { store: s, label: label(s), meta, busy, itch: s === "itch", key: !!DATA.itch_key, signedIn, signOut: signedIn || (DATA.sign_out || []).includes(s), imported: info.source === "import",
       download: downloadable(s), import: importable(s), importing: !!importing,
       err: info.error ? { text: info.error, info: /^Signed out/.test(info.error) } : null,
       found: (info.found_shops || []).length ? tr(info.found_shops.length === 1 ? "Your library has products from {0} more Payhip shop on its own address."
@@ -160,10 +164,10 @@ function renderStores() {
       ...storeHealth(s) };
   }), tr);
   const running = !!((DATA.job || {}).running || (DATA.store_job || {}).running);   // (every store's, so they wait for whatever runs)
-  $("#refreshAll").disabled = $("#quickRefresh").disabled = running;
+  $("#refreshAll").disabled = $("#quickRefresh").disabled = running || !yours.length;
   $("#downloadAll").hidden = !usedStores().some(downloadable);
   $("#importPages").disabled = $("#importFolder").disabled = !!importing;
-  $("#signOutAll").disabled = running;
+  $("#signOutAll").disabled = running || !yours.length;
   $("#signinsPath").textContent = DATA.signins ? ` (${DATA.signins})` : "";
   // switch between the two messages; never replace them, since every refresh updates the parts inside
   const unprotected = (DATA.signins_note || "").startsWith("not saved");
@@ -389,6 +393,7 @@ async function runJob(url, stores, all = false, more = {}) {   // more: what els
 // Open the Stores panel or close it (open: which; else the other way).
 function openStores(open) {
   const p = $("#stores"); const show = open ?? p.hidden;
+  if (show) renderStores();   // (Hoard opened on Downloads: the Library's page, which draws the rows, hasn't been shown yet)
   p.hidden = !show; $("#storesBtn").setAttribute("aria-expanded", String(show));
 }
 
@@ -881,7 +886,8 @@ const storeLabel = s => s === "Itch" ? "itch.io" : s;
 
 /* ---------- closing Hoard while it's working: stop it first, carry on in the background, or close at once */
 /* ---------- the setup assistant: on first start, and from Settings (Set up Hoard) */
-const SETUP = { step: 0, st: null, timer: null, busy: false, watching: false, firstRun: false, picked: false,
+const SETUP = { asked: new Set(), step: 0,   // (asked: the stores whose sign-in it opened)
+  st: null, timer: null, busy: false, watching: false, firstRun: false, picked: false,
   kono: "", installFailed: null };   // kono: a KonoAsset data folder to bring in once the stores are read (issue #305);
                                      // installFailed: the browser download's failure, {error, reason}, shown on its step
 // Which stores the stores step ticks. The first time, only the ones you already have items from (all of them used to
@@ -911,7 +917,7 @@ async function setupStatus() {
 async function openSetup() {
   try { await setupStatus(); } catch (e) { toast(e instanceof TypeError ? "Hoard isn't running. Open it again." : e.message); return; }
   closeSettings(); openStores(false); openTagPanel(false);
-  SETUP.step = 0; SETUP.picked = false; SETUP.features = null; SETUP.installFailed = null;
+  SETUP.step = 0; SETUP.picked = false; SETUP.asked.clear(); SETUP.features = null; SETUP.installFailed = null;
   try {   // back after choosing a language (the page comes again in it): on to the next step
     const at = setupSteps().indexOf(sessionStorage.getItem("hoard-setup-step"));
     if (at > 0) SETUP.step = at;
@@ -1065,9 +1071,10 @@ const SETUP_WIRES = {
       viewListen("library", b, "click", async () => {
         if (b.dataset.signin === "itch") { openItchKey(async () => { await setupStatus(); renderSetup(); }); return; }
         // (refresh: false: the store isn't read straight after, so setup isn't held up while it is; Finish reads every
-        // store, issue #373)
+        // store you signed in to, issue #373)
         const r = await apiPost("/api/login", { stores: [b.dataset.signin], refresh: false });
         if (!r.ok) { toast(r.data.error || "Signing in didn't start."); return; }
+        SETUP.asked.add(b.dataset.signin);
         b.disabled = true;   // (only this store's: the others can be signed in to as well)
         const name = SETUP.st.stores[b.dataset.signin].label;
         $("#signinProgress").textContent = r.data.queued
@@ -1200,7 +1207,7 @@ function setupNotDone(name) {
   if (name === "browser" && !st.browser.ready && st.browser.can_install)
     return { ask: "Hoard's browser isn't installed, so Hoard can't sign in to or read your stores until it is. To install it later, open Settings and choose Set up Hoard again. Go on anyway?" };
   if (name === "stores" && ![...document.querySelectorAll("#setupBody [data-pick]")].some(c => c.checked))
-    return { ask: "You haven't picked a store, so Hoard won't read any purchases until you do. To pick one later, open Settings and look under Stores. Go on anyway?" };
+    return { ask: "You haven't picked a store, so Hoard won't read any purchases until you do. To pick one later, choose Stores in the Menu. Go on anyway?" };
   if (name === "payhip" && !$("#setupShops").value.trim())
     return { ask: "You haven't added a Payhip shop, so Hoard won't find your Payhip purchases until you do (in Settings, or by importing a shop's page). Go on anyway?" };
   if (name === "signin" && !STORE_ORDER.some(s => st.stores[s].enabled && st.stores[s].signed_in))
@@ -1221,7 +1228,9 @@ function wireSetup() {
         await apiPost("/api/setup/done", { done: true });
         closeSetup();
         await load();
-        const on = STORE_ORDER.filter(s => SETUP.st.stores[s].enabled && !SETUP.st.stores[s].retired);
+        // (only those you've signed in to, or whose sign-in may still be open: one read without has nothing to give)
+        const on = STORE_ORDER.filter(s => SETUP.st.stores[s].enabled && !SETUP.st.stores[s].retired
+                                           && (SETUP.st.stores[s].signed_in || SETUP.asked.has(s)));
         if (on.length) await runJob("/api/refresh", on, true);
         if (SETUP.kono && SETUP.konoLocal && !await featureNeeded("local")) SETUP.kono = "";   // (Local off: not brought in)
         if (SETUP.kono) {   // (queued after reading the stores, so what's in your library is matched)
@@ -1670,7 +1679,7 @@ viewListen("library", $("#sort"), "change", e => { state.sort = e.target.value; 
 viewListen("library", $("#creatorFind"), "input", e => { state.creatorFind = e.target.value; render(); });
 viewListen("library", $("#moreTags"), "click", () => { state.allTags = !state.allTags; render(); });
 // (on Downloads too: the Menu has Stores on both pages, and it did nothing there)
-$("#storesBtn").addEventListener("click", () => openStores());
+$("#storesBtn").addEventListener("click", () => openStores(true));   // (never closing it: Hoard opens it itself when a store can't be read)
 viewListen("library", $("#refreshAll"), "click", () => runJob("/api/refresh", usedStores().filter(s => !retired(s)), true));
 viewListen("library", $("#quickRefresh"), "click", () => runJob("/api/refresh", usedStores().filter(s => !retired(s)), true, { quick: true }));
 viewListen("library", $("#downloadAll"), "click", () => downloadNew(usedStores().filter(downloadable)));
@@ -1698,7 +1707,16 @@ async function signOutOf(store) {
                 (browser ? "\n\n" + tr("To read {0} with another browser, choose Sign in again instead: you don't need to sign out, and your list stays.", name) : ""),
                 "Sign out", true)) runJob("/api/logout", [store]);
 }
+// A store you hadn't said you use, from the Stores window: it's one of yours from now on, and its sign-in opens.
+async function addStore(store) {
+  const r = await apiPost("/api/settings", { stores: { [store]: { enabled: true } } });
+  if (!r.ok) { toast(r.data.error || "That wasn't saved."); return; }
+  await load();
+  if (store === "itch") openItchKey(); else runJob("/api/login", [store]);
+}
 viewListen("library", $("#storeRows"), "click", e => {
+  const add = e.target.closest("[data-add-store]");
+  if (add) { add.disabled = true; addStore(add.dataset.addStore).finally(() => { add.disabled = false; }); return; }
   const l = e.target.closest("[data-login]"), r = e.target.closest("[data-refresh]"), i = e.target.closest("[data-import]");
   const o = e.target.closest("[data-logout]"), q = e.target.closest("[data-quick]");
   const d = e.target.closest("[data-download]"), b = e.target.closest("[data-bring-back]");

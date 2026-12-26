@@ -13,6 +13,8 @@ import tarfile
 import zipfile
 from pathlib import Path
 
+from tests.blender import sample_prefabs
+
 BODY, HAIR, BODY_MAP, HAIR_MAP, NORMAL_MAP, FBX, SCRIPT, FOLDER, TRIM = (c * 32 for c in "123456ab7")
 PAGE = "https://booth.pm/en/items/4242"
 PRIVATE = "https://app.gumroad.com/d/0123456789abcdef"   # a buyer's own page, which nothing shared may have in it
@@ -52,6 +54,18 @@ def package(assets: dict, metas: dict | None = None) -> bytes:
     return gzip.compress(raw.getvalue())
 
 
+def outfits(models: Path) -> bytes:
+    """A package with several models in it: two use the same Unity material, two name the same picture, and one is damaged."""
+    guid = {n: f"{k:032x}" for k, n in enumerate(("Coat", "Boots", "Hood", "Scarf", "Broken", "Body", "body.png", "cloth.png"), 0xC0)}
+    read = lambda name: (models / name).read_bytes()   # noqa: E731
+    at = "Assets/Kitsu/Winter"
+    return package({
+        **{guid[n]: (f"{at}/{n}.fbx", read(f)) for n, f in (("Coat", "avatar.fbx"), ("Boots", "avatar.fbx"), ("Hood", "hoodie.fbx"), ("Scarf", "hoodie.fbx"))},
+        guid["Broken"]: (f"{at}/Broken.fbx", b"not a model"),
+        guid["Body"]: (f"{at}/Body.mat", material("Body", {"_MainTex": guid["body.png"]})),
+        guid["body.png"]: (f"{at}/Textures/body.png", read("body.png")), guid["cloth.png"]: (f"{at}/Textures/cloth.png", read("cloth.png"))})
+
+
 def avatar(models: Path) -> bytes:
     """An avatar's package: the model's settings give its Body material a Unity material with another name; its hair,
     which they leave alone, has a material of the same name."""
@@ -73,6 +87,15 @@ def avatar(models: Path) -> bytes:
         NORMAL_MAP: ("Assets/Kitsu/Rusk/Textures/body_n.png", read("body_n.png")),
         SCRIPT: ("Assets/Kitsu/Rusk/Editor/Setup.cs", b"class Setup {}"),
     }, {FBX: meta})
+
+
+def whole(models: Path) -> bytes:
+    """An avatar set up in Unity (sample_prefabs.py): with the models Blender made, or tiny ones where there's no Blender."""
+    there = [models / f for f in ("kitsu.fbx", "jacket.fbx", "single.fbx")]
+    files, metas = sample_prefabs.package(*([f.read_bytes() for f in there] if all(f.is_file() for f in there) else sample_prefabs.tiny_models()))
+    for name, picture in (("skin.png", "body.png"), ("cloth.png", "cloth.png")):
+        files[sample_prefabs.GUID[name]] = (f"Assets/Kitsu/Textures/{name}", (models / picture).read_bytes())
+    return package(files, metas)
 
 
 def zipped(files: dict) -> bytes:
@@ -115,6 +138,8 @@ def make(models: Path, home: Path) -> Path:
             "__MACOSX/._hoodie.fbx": b"x"})}, {"tags": ["clothing"]}),
         ("Gumroad", "Felt Hat", "Maker", {"Hat.zip": zipped(hat), "hat.blend": read("hat.blend"), "textures/felt.png": read("textures/felt.png"),
                                          "hat.glb": read("hat.glb")}, {"url": PRIVATE, "page": "https://maker.gumroad.com/l/hat"}),
+        ("Booth", "Winter Outfits", "Kitsu Studio", {"Winter.unitypackage": outfits(models), "extra.glb": read("hat.glb")}, {"tags": ["outfit"]}),
+        ("Booth", "Whole Avatar", "Prefab Maker", {"Whole.unitypackage": whole(models)}, {"tags": ["avatar"]}),
         ("Payhip", "Locked Box", "Someone", {"box.zip": locked(zipped({"box.fbx": b"x" * 40}))}, {}),
         ("Itch", "Painting Guide", "Author", {"guide.pdf": b"%PDF"}, {}),
         ("Itch", "Broken Pack", "Author", {"broken.unitypackage": gzip.compress(b"not a package" * 99), "bad.fbx": b"not a model"}, {}),

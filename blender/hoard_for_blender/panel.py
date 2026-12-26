@@ -14,7 +14,7 @@ from .words import say
 NO_ROOM = 6                      # rows a list shows until you drag it taller
 NO_PICTURE, TO_COME = (bpy.types.UILayout.bl_rna.functions["label"].parameters["icon"].enum_items[i].value for i in ("PACKAGE", "BLANK1"))
 SMALLEST, AS_BIG_AS_IT_GOES = 3.0, 100.0   # sizes of the products' pictures (HoardPreferences.wide)
-REST = 26                        # how tall the tab is without the pictures, in buttons: the search, the product chosen, its files, Import
+REST = 27                        # how tall the tab is without the pictures, in buttons: the search, the product chosen, its files, Import
 _sets: list = []                 # (Blender doesn't keep a menu's names for itself: they have to be held here)
 
 
@@ -34,8 +34,9 @@ def _product(self, context) -> None:
 
 
 def _kind(self, context) -> None:
-    """Models, .blend files or pictures."""
+    """Prefabs, models, .blend files, materials or pictures."""
     if not session.state.quiet:
+        session.state.kind = self.kind
         session.fill_files()
 
 
@@ -47,8 +48,29 @@ def _set_names(self, context) -> list:
     return _sets
 
 
+def _file_at(row):
+    """The file a row of the files' list shows, or None."""
+    files, at = session.state.files, int(row.path_from_id().rpartition("[")[2][:-1])
+    return files[at] if at < len(files) else None
+
+
+def _is_ticked(self) -> bool:
+    """Is the model on this row ticked?"""
+    return _file_at(self) in session.state.ticked
+
+
+def _tick(self, on: bool) -> None:
+    """Tick the model on this row, or untick it."""
+    f = _file_at(self)
+    if f is not None:
+        (session.state.ticked.add if on else session.state.ticked.discard)(f)
+
+
 class HoardRow(bpy.types.PropertyGroup):
-    """A place in a list. It holds nothing: what's shown there is in session.py, so it's never saved in your file."""
+    """A place in a list. It holds nothing: what's shown there, and whether it's ticked, is in session.py, so it's never
+    saved in your file."""
+    ticked: BoolProperty(name="Import with the others", description="Tick several to import them together. Drag down the boxes to tick many",
+                         options={"SKIP_SAVE"}, get=_is_ticked, set=_tick)
 
 
 class HoardAsk(bpy.types.PropertyGroup):
@@ -64,13 +86,17 @@ class HoardAsk(bpy.types.PropertyGroup):
     rows: CollectionProperty(type=HoardRow, options={"SKIP_SAVE"})
     row: IntProperty(default=-1, options={"SKIP_SAVE"}, update=_product)
     kind: EnumProperty(name="Files", options={"SKIP_SAVE"}, update=_kind, items=[
+        (contents.PREFAB, "Prefabs", "What's set up in Unity, ready to use: an avatar with its materials, or an outfit"),
         (contents.MODEL, "Models", "Models Blender can import"), (contents.BLEND, "Blend files", "Blender's own files"),
-        (contents.IMAGE, "Images", "Textures and other pictures")])
+        (contents.MATERIAL, "Materials", "Unity materials, made into Blender's"), (contents.IMAGE, "Images", "Textures and other pictures")])
     files: CollectionProperty(type=HoardRow, options={"SKIP_SAVE"})
     file: IntProperty(default=-1, options={"SKIP_SAVE"})
     textures: BoolProperty(name="With its textures", default=True,
                            description="Give a model the textures in its download: the ones it names, and for a Unity package, "
                                        "the ones its Unity materials use")
+    on_avatar: BoolProperty(name="Put it on the avatar", default=True,
+                            description="An outfit goes on the avatar you've selected, or the only one in this file: on its own bones, so it "
+                                        "moves with it")
     style: EnumProperty(name="Style", description="How the credits list is written", options={"SKIP_SAVE"}, items=[
         ("LIST", "List", "Name, creator, store and link"), ("MARKDOWN", "Markdown", "Names linked to their store pages"),
         ("CREATOR", "By creator", "One line for each creator")])
@@ -282,7 +308,8 @@ class HOARD_UL_products(bpy.types.UIList):
 
 class HOARD_UL_files(bpy.types.UIList):
     """The chosen product's files: what each is, and a button to bring it in."""
-    ICONS = {contents.MODEL: "MESH_DATA", contents.BLEND: "FILE_BLEND", contents.IMAGE: "IMAGE_DATA"}
+    ICONS = {contents.PREFAB: "OUTLINER_OB_ARMATURE", contents.MODEL: "MESH_DATA", contents.BLEND: "FILE_BLEND", contents.MATERIAL: "MATERIAL",
+             contents.IMAGE: "IMAGE_DATA"}
 
     def draw_item(self, context, layout, data, item, icon, active, active_name, index=0, flt_flag=0):
         """One file."""
@@ -291,6 +318,10 @@ class HOARD_UL_files(bpy.types.UIList):
             return
         f = files[index]
         row = layout.row(align=True)
+        if f.kind == contents.MODEL and len(files) > 1:
+            box = row.row(align=True)
+            box.enabled = bool(importing.importers(f.name))
+            box.prop(item, "ticked", text="")
         _named(row, context, f.name, f.source if f.name in session.state.twins else None, icon=self.ICONS[f.kind])   # (which is which)
         _import_button(row, f, index, text="", icon="IMPORT", emboss=False)
 
@@ -305,7 +336,8 @@ class HOARD_UL_files(bpy.types.UIList):
 
 def _import_button(layout, item, at: int, **how):
     """The button that brings a file in."""
-    name = {contents.MODEL: "hoard.import_model", contents.BLEND: "hoard.import_blend", contents.IMAGE: "hoard.import_picture"}[item.kind]
+    name = {contents.PREFAB: "hoard.import_prefab", contents.MODEL: "hoard.import_model", contents.BLEND: "hoard.import_blend",
+            contents.MATERIAL: "hoard.import_material", contents.IMAGE: "hoard.import_picture"}[item.kind]
     layout.operator(name, **how).at = at
 
 
@@ -409,14 +441,18 @@ class HOARD_PT_product(_Tab, bpy.types.Panel):
                 _wrapped(layout, context, say(s.failed), "ERROR")
             return
         if held.items:
-            row = layout.row(align=True)
-            for kind, name in ((contents.MODEL, "Models"), (contents.BLEND, "Blend files"), (contents.IMAGE, "Images")):
-                n = len(held.of(kind))
-                sub = row.row(align=True)
-                sub.enabled = bool(n)
-                sub.prop_enum(ask, "kind", kind, text=f"{say(name)} {n}")
+            self.kinds(context, layout, ask, held)
             layout.template_list("HOARD_UL_files", "", ask, "files", ask, "file", rows=min(max(len(s.files), 3), NO_ROOM))
-            if 0 <= ask.file < len(s.files):
+            ticked = [f for f in s.files if f in s.ticked] if s.ticked else []
+            if ask.kind == contents.MODEL and len(s.files) > 1:
+                row = layout.row(align=True)
+                row.operator("hoard.tick", text="Tick All").on = True
+                sub = row.row(align=True)
+                sub.enabled = bool(ticked)
+                sub.operator("hoard.tick", text="Untick All").on = False
+            if ticked:
+                self.several(context, layout, ask, ticked)
+            elif 0 <= ask.file < len(s.files):
                 self.file(context, layout, ask, s.files[ask.file])
         else:
             _wrapped(layout, context, say("There's nothing in it that Blender can open."), "INFO")
@@ -427,6 +463,33 @@ class HOARD_PT_product(_Tab, bpy.types.Panel):
                 _wrapped(box, context, say(why), limit=3)
             if len(held.unread) > 3:
                 box.label(text=say("and {} more").format(len(held.unread) - 3), translate=False)
+
+    @staticmethod
+    def kinds(context, layout, ask, held):
+        """The kinds of file it has, to choose one: over as many lines as they need."""
+        col, row, room = layout.column(align=True), None, 0
+        for kind, name in ((contents.PREFAB, "Prefabs"), (contents.MODEL, "Models"), (contents.BLEND, "Blend files"),
+                           (contents.MATERIAL, "Materials"), (contents.IMAGE, "Images")):
+            n = len(held.of(kind))
+            if not n:
+                continue
+            text = f"{say(name)} {n}"
+            if row is None or room < _wide(text) + 3:
+                row, room = col.row(align=True), _across(context) * 2.9
+            room -= _wide(text) + 3
+            row.prop_enum(ask, "kind", kind, text=text)
+
+    @staticmethod
+    def several(context, layout, ask, ticked):
+        """The models ticked: how many and how big, and the button for them all."""
+        sub = layout.column()
+        sub.active = False
+        _wrapped(sub, context, say("{} of {} ticked").format(len(ticked), len(session.state.files)) + f" ({_size(sum(f.size or 0 for f in ticked))})")
+        col = layout.column(align=True)
+        col.scale_y = 1.4
+        col.operator("hoard.import_models", icon="IMPORT", translate=False,
+                     text=say("Import {} Models").format(len(ticked)) if len(ticked) > 1 else say("Import 1 Model"))
+        layout.prop(ask, "textures")
 
     @staticmethod
     def file(context, layout, ask, item):
@@ -442,6 +505,11 @@ class HOARD_PT_product(_Tab, bpy.types.Panel):
             row.operator("hoard.import_picture", text="Add image", icon="IMAGE_DATA").at = ask.file
             op = row.operator("hoard.import_picture", text="As a material", icon="MATERIAL")
             op.at, op.material = ask.file, True
+            return
+        if item.kind in (contents.PREFAB, contents.MATERIAL):
+            _import_button(col, item, ask.file, text="Import", icon="IMPORT")
+            if item.kind == contents.PREFAB:
+                layout.prop(ask, "on_avatar")
             return
         if item.kind == contents.BLEND:
             _import_button(col, item, ask.file, text="Choose what to import...", icon="IMPORT")
@@ -542,6 +610,27 @@ class HOARD_OT_resize(bpy.types.Operator):
         if self.wide <= 0:
             return {"CANCELLED"}
         session.preferences().wide, session.state.first = self.wide, self.first
+        return {"FINISHED"}
+
+
+class HOARD_OT_tick(bpy.types.Operator):
+    """Tick every model in the list, or none."""
+    bl_idname = "hoard.tick"
+    bl_label = "Tick All"
+    bl_options = {"INTERNAL"}
+    on: BoolProperty(default=True, options={"HIDDEN", "SKIP_SAVE"})
+
+    @classmethod
+    def description(cls, context, properties):
+        """What each of its two buttons does."""
+        return say("Tick every model in this product, to import them together") if properties.on else say("Untick them all")
+
+    def execute(self, context):
+        """Those this Blender can open."""
+        s = session.state
+        ending = lambda f: os.path.splitext(f.name)[1].lower()   # noqa: E731
+        opens = {ending(f): bool(importing.importers(f.name)) for f in {ending(f): f for f in s.files}.values()}
+        s.ticked = {f for f in s.files if f.kind == contents.MODEL and opens[ending(f)]} if self.on else set()
         return {"FINISHED"}
 
 
@@ -667,6 +756,6 @@ class HOARD_OT_copy_credits(bpy.types.Operator):
 
 
 classes = (HoardRow, HoardAsk, HoardPreferences, HOARD_UL_products, HOARD_UL_files, HOARD_OT_reload,
-           HOARD_OT_choose_product, HOARD_OT_resize, HOARD_OT_turn_to, HOARD_OT_choose_folder,
+           HOARD_OT_choose_product, HOARD_OT_resize, HOARD_OT_tick, HOARD_OT_turn_to, HOARD_OT_choose_folder,
            HOARD_OT_open_page, HOARD_OT_open_in_hoard, HOARD_OT_open_folder, HOARD_OT_select_product, HOARD_OT_copy_credits,
            HOARD_PT_library, HOARD_PT_product, HOARD_PT_used)
