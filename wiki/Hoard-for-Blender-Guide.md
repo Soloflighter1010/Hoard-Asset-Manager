@@ -49,7 +49,8 @@ What's new in 0.8.0 is marked **New in 0.8.0**.
 - **Shape keys a prefab sets come in as it sets them,** where some came in at 0. See [Shape keys](#shape-keys).
 - **Your Unity projects are listed with any Hoard,** not only Hoard 6.0 beta 10 and newer, and a project the Creator Companion or ALCOM
   wrote with `/` or a slash at the end is no longer left out. See [Your Unity projects](#your-unity-projects).
-- **Import settings** before an import. See [Import settings](#import-settings).
+- **Settings before each import:** how big it comes in, where, and what comes with it, kept from one import to the next. See
+  [Import settings](#import-settings).
 
 ## What you need
 
@@ -226,7 +227,7 @@ Choose a model and **Import**. Hoard for Blender:
 3. Puts it in a collection named after its product, made once in your scene and used for everything else you import from that product.
 4. Deletes what it took out.
 
-Under **Import**:
+Its [import settings](#import-settings), which **Import** shows first, are:
 
 - **With its textures** (on at first) gives the model the textures in its download. For a model from a Unity package, that's the
   images its Unity materials use: their picture, colour and normal map, where Blender alone would bring it in grey. For any model,
@@ -234,6 +235,7 @@ Under **Import**:
   beside it (its `.bin`, its pictures, its `.mtl`). Shader effects such as lilToon's or Poiyomi's outlines and glitter are Unity's: they
   don't come with it.
 - **Keep shape keys in range** (for an `.fbx`, on at first). See [Shape keys](#shape-keys).
+- **Scale** and **At the 3D cursor:** how big it comes in, and where. See [Import settings](#import-settings).
 
 Some kinds need more:
 
@@ -256,7 +258,8 @@ When a product has more than one model, each has a tick box.
 - Tick the ones you want, or choose **Tick All** for every model shown that your Blender can open. **Untick All** clears them.
 - Drag down the boxes to tick many.
 - What you tick stays ticked as you open other folders, or search.
-- Below them, it says how many are ticked and how big they are, and **Import 3 Models** brings them all in.
+- Below them, it says how many are ticked and how big they are, and **Import 3 Models** brings them all in, with one look at the
+  [import settings](#import-settings) for all of them.
 
 Each goes in a collection of its own inside the product's, named after the model, so you can hide one without the others. The
 archive is read once for all of them. The status bar says which it's on, and **Esc** stops between two of them: those already in stay.
@@ -286,7 +289,7 @@ Choose an image:
 
 ## Unity materials
 
-Choose a material and **Import** to make a Blender material that looks like the Unity one, with its textures. It goes on the object
+Choose a material and **Import** (its [import settings](#import-settings) are **With matcaps** and **With glow**) to make a Blender material that looks like the Unity one, with its textures. It goes on the object
 you've selected, in its chosen material slot. With nothing selected, it's made and kept in your file.
 
 It reads materials made for Unity's own Standard shader, URP's Lit, lilToon and Poiyomi. The Blender material is a Principled BSDF
@@ -310,7 +313,8 @@ You can put a material straight onto the part of something where you want it.
 1. Press on the material's name, or **new in 0.8.0**, on its picture.
 2. Move the pointer, out of Hoard's tab and into the 3D View. A card with its picture and name goes along with the pointer.
 3. The faces it would go on light up as you pass over them, and the card says which part that is.
-4. Let go, and it's imported onto that part: into the material slot of the face you let go over.
+4. Let go, and it's imported onto that part: into the material slot of the face you let go over. It comes in with the
+   [import settings](#import-settings) as they are, without asking.
 
 **Esc**, or a right click, stops it. A press that doesn't move just chooses the material.
 
@@ -326,23 +330,33 @@ it, with its Unity materials and its shape keys as they're set.
 hidden at first. It says whether it's a whole avatar, how many parts it has, and how many files it uses that aren't in the download.
 With more than 12 parts, you can search them, by a part's name or its material's. It shows up to 60 parts.
 
-### The ticks under Import
+### Its import settings
 
-| Tick | On at first | What it does |
+**Import** shows these first (see [Import settings](#import-settings) for how):
+
+| Setting | On at first | What it does |
 |---|---|---|
 | **Merge armatures** | Yes | An outfit's bones become the avatar's own, as they do when the avatar is built in Unity. Off, each outfit keeps its own armature, which moves where the avatar does but not as it's posed |
 | **Put it on the avatar** | Yes | An outfit's own prefab goes on the avatar that's in your file already. See [Outfits on your avatar](#outfits-on-your-avatar). Only with **Merge armatures** on |
 | **With its constraints** | Yes | VRChat's constraints, and Unity's own, become Blender's. See [Constraints](#constraints) |
 | **Keep shape keys in range** | Yes | No shape key is set further than Unity shows it. See [Shape keys](#shape-keys) |
+| **Hide what Unity hides** | Yes | What's switched off in Unity is hidden here too. Off, it's shown |
+| **Set up its toggles** | Yes | Its toggles go under [Toggles](#toggles). Off, none are kept |
+| **With Unity's materials** | Yes | Each part gets its Unity materials, made into Blender's. Off, each keeps the ones its model came with, and their main textures |
+| **With matcaps** | Yes | The matcaps of its Unity materials. Only with **With Unity's materials** on |
+| **With glow** | Yes | What glows in its Unity materials. Only with **With Unity's materials** on |
+| **Scale** | 1 | How big it comes in, from Unity's size |
+| **At the 3D cursor** | No | It comes in where the 3D cursor is |
 
-They're remembered from one import to the next while Blender is open.
+An outfit put on an avatar that's in your file stays the avatar's size, on the avatar, whatever **Scale** and **At the 3D cursor** say.
 
 ### It starts as the avatar does in the game
 
 A prefab can hold ten outfits, all switched on in Unity, that the avatar begins without. Hoard for Blender works out how the avatar
 begins, from its own animator, from VRCFury and from Modular Avatar, with every setting at its default.
 
-- **What starts off is in your file, but hidden.** Switch it on under [Toggles](#toggles), or click its eye in the Outliner.
+- **What starts off is in your file, but hidden.** Switch it on under [Toggles](#toggles), or click its eye in the Outliner. To have it
+  all shown, untick **Hide what Unity hides** in the [import settings](#import-settings).
 - **Parts a shader doesn't draw** (Poiyomi's and lilToon's UV tile discard) are left out by a **Mask** modifier called **Hidden in
   Unity**. Switch it off to see them.
 - **Clothes by themselves are shown,** even when their toggle begins off.
@@ -462,23 +476,47 @@ list, or in one of your [Unity projects](#your-unity-projects), choose one, and 
 - **Big scenes** take a while. The status bar says how far it's got, and **Esc** stops it and leaves nothing of it behind. A scene in
   a project is only read, where it is.
 
-Under **Import** are **With its constraints** and **Keep shape keys in range**, as for a prefab.
+Its [import settings](#import-settings) are a prefab's, but for **Merge armatures** and **Put it on the avatar**.
 
 ## Import settings
 
-**New in 0.8.0.** These are the choices you can make before something comes in:
+**New in 0.8.0.** **Import** shows the settings for that kind of file first, with **Import** to go on and **Cancel** to change nothing.
+They're kept in Blender's preferences, so each import starts with what you chose last, in every file you open.
 
-| Choice | For | On at first |
-|---|---|---|
-| **With its textures** | Models | Yes |
-| **Keep shape keys in range** | `.fbx` models, prefabs, scenes | Yes |
-| **Merge armatures** | Prefabs | Yes |
-| **Put it on the avatar** | Prefabs | Yes |
-| **With its constraints** | Prefabs, scenes | Yes |
-| **Link instead** | `.blend` files | No |
+| Setting | Models | Prefabs | Scenes | Unity materials | On at first |
+|---|---|---|---|---|---|
+| **Merge armatures** | | Yes | | | Yes |
+| **Put it on the avatar** | | Yes | | | Yes |
+| **With its constraints** | | Yes | Yes | | Yes |
+| **Keep shape keys in range** | `.fbx` | Yes | Yes | | Yes |
+| **Hide what Unity hides** | | Yes | Yes | | Yes |
+| **Set up its toggles** | | Yes | Yes | | Yes |
+| **With its textures** | Yes | | | | Yes |
+| **With Unity's materials** | | Yes | Yes | | Yes |
+| **With matcaps** | | Yes | Yes | Yes | Yes |
+| **With glow** | | Yes | Yes | Yes | Yes |
+| **Scale** | Yes | Yes | Yes | | 1 |
+| **At the 3D cursor** | Yes | Yes | Yes | | No |
 
-Each is explained in its own section above. 0.8.0 adds a settings step before an import, so you can change them for that one
-import first.
+They're in three groups: **Putting it together**, **Materials** and **Where it goes**.
+
+- **Its materials.** Untick **With Unity's materials**, and each part keeps the materials its model came with, and their main textures,
+  in place of the ones Unity gives it. **With matcaps** and **With glow** leave those out of what's made from a Unity material.
+- **Hide what Unity hides.** Untick it, and what's switched off in Unity is shown too. A lower level of detail, and what a shader cuts
+  away whole, stay hidden.
+- **Set up its toggles.** Untick it, and its toggles aren't kept under [Toggles](#toggles).
+- **Where it goes.** **Scale** makes it bigger or smaller, from Unity's size, and **At the 3D cursor** brings it in where the 3D cursor
+  is, rather than where it is in its file. An outfit put on an avatar that's in your file stays the avatar's size, on the avatar.
+
+### Going straight on
+
+- Untick **Ask before each import**, in the settings or in the add-on's preferences, to import straight away with what you chose last.
+- The gear beside **Import** still shows the settings, without importing.
+- **Shift**-click **Import** does the other, once: with **Ask before each import** on, it goes straight on; with it off, it asks.
+- **Cancel** puts back the settings as they were.
+
+A `.blend` file asks what to bring in instead (with **Link instead**), and an image has its two buttons. Dragging a material onto a part
+brings it in with the settings as they are, without asking. A script, or Blender with no window, is never asked.
 
 ## Your Unity projects
 
@@ -582,9 +620,10 @@ In **Edit › Preferences › Add-ons**, open **Hoard**:
 | **Hoard's downloads folder** | Empty | Your library's folder, when it isn't where Hoard says. Empty uses the folder chosen in Hoard's Settings |
 | **Make a picture of your own files as you import them** | Yes | Something from **Local** with no picture gets one of what you imported |
 | **Draw pictures of what's in your Unity projects** | Yes | A project's prefabs, models and materials get a picture as you scroll to them |
+| **Ask before each import** | Yes | **Import** shows the [import settings](#import-settings) first. Off, it imports with the ones you chose last |
 
-How you show your products and their files (**Pictures** or **List**, how big, **In folders**) is kept with them too, for every file
-you open.
+How you show your products and their files (**Pictures** or **List**, how big, **In folders**), and the [import settings](#import-settings),
+are kept with them too, for every file you open.
 
 ## What it reads, writes and runs
 
@@ -700,7 +739,7 @@ material**. Or drag a material from the list onto it.
 ### An outfit didn't go on the avatar
 
 - Select the avatar, or its body, before you import the outfit, when there's more than one in your file.
-- Check that **Merge armatures** and **Put it on the avatar** are ticked.
+- Check that **Merge armatures** and **Put it on the avatar** are ticked in the [import settings](#import-settings).
 - An outfit with no VRCFury or Modular Avatar settings goes on by its bones' names. One whose bones are named nothing like the
   avatar's comes in by itself.
 
@@ -708,6 +747,7 @@ material**. Or drag a material from the list onto it.
 
 - It may be hidden as it is in the game: look under [Toggles](#toggles), or for its eye in the Outliner.
 - Part of a mesh may be left out by the **Hidden in Unity** Mask modifier. Switch the modifier off.
+- Untick **Hide what Unity hides** in the [import settings](#import-settings) to bring it in with everything shown.
 - PhysBones, contacts, lights, sounds and animations aren't brought in.
 
 ### Unity projects
