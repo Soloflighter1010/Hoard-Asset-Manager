@@ -211,8 +211,8 @@ From beta testers and the maintainer, after 6.0 beta 3.
 ## 6.0 beta 5 to 8
 
 Betas 5 to 7 were withdrawn: they were missing files (GitHub had no Mac to build them on). Beta 8 has everything in
-them, with all of its files for Windows and Linux. Mac support for betas is suspended until
-further notice.
+them, with all of its files for Windows and Linux. Betas 8 to 10 have no builds for Macs; from
+beta 11 a beta has them when they're built in time (#750).
 
 - [x] [#732](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/732) — What you change shows at once, and tasks run side by side: tags, types, notes, archiving, hiding and sets, with a store read or signed in to beside another store's download (PR [#655](https://github.com/Soloflighter1010/Hoard-Asset-Manager/pull/655)).
 - [x] [#733](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/733) — A first-time user's way through the app, and an audit of the code since beta 4: [docs/audit-2026-12-24.md](docs/audit-2026-12-24.md) (PR [#655](https://github.com/Soloflighter1010/Hoard-Asset-Manager/pull/655)).
@@ -261,7 +261,7 @@ The newest work, and what's left before 6.0 besides Unity 6 (#442).
 - [x] [#774](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/774) — Hoard for Blender: import from your Unity projects.
 - [x] [#775](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/775) — Projects: a picture of the scene, taken as Unity closes.
 - [x] [#777](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/777) — Select several: remove the ones you chose from Local.
-- [ ] [#750](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/750) — Mac builds back in the betas.
+- [x] [#750](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/750) — Mac builds back in the betas.
 - [ ] [#751](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/751) — The promo films, posters and store covers made again for 6.0.
 
 ## Later and research

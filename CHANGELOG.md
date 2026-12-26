@@ -1,5 +1,12 @@
 # Changelog
 
+## 6.0.0-beta.11
+
+### Better
+
+- **Betas are for Macs again,** when GitHub has a Mac free to build them on (#750). A beta no longer waits for one that never
+  comes: it goes out for Windows and Linux, and a Mac isn't offered it.
+
 ## 6.0.0-beta.10
 
 This beta shows you what's inside a prefab, lists any number of folders in Local, and puts each Unity project's scene on its

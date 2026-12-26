@@ -6,8 +6,8 @@ FOLDER holds each system's part, as .github/workflows/release.yml's "Sign the up
 each name Tauri's updater looks a system up by (windows-x86_64, darwin-aarch64, linux-x86_64-deb, ...), with the
 release's file for it and that file's signature, tab-separated. The manifest gives each its address on the release
 TAG, and the version from hoard/__init__.py. Hoard (hoard/updater.py) chooses the release; its window
-(shell/src/main.rs) installs the file for its system only if it matches its signature. --without-macs is for a release
-that has no files for Macs, as betas don't for now (release.yml).
+(shell/src/main.rs) installs the file for its system only if it matches its signature. --without-macs is for a beta
+whose Macs weren't built in time (release.yml's macs-in-time).
 """
 from __future__ import annotations
 

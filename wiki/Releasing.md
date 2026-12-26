@@ -57,11 +57,12 @@ A beta is a release of the next version before it's finished, for testers, from 
 3. Testers turn on **Get beta updates** (Settings, under Updates). Hoard then offers each newer beta, and the
    finished `3.1.0` when it's out. Hoard installs a beta itself, as it does a release (but the Flatpak).
 
-**Mac support for betas is suspended until further notice** (24 December 2026). GitHub is too often out of Apple silicon
-Macs, and one missing Mac kept a beta from everyone, so for a tag with `-beta.` in it the workflow builds, signs and
-waits for Windows and Linux only. A finished release still has the Macs, and Check still builds them. To bring them back
-for betas, change the one step that says so in `release.yml` (**Are the Macs built for this release**), and take the
-note out of [Settings](Settings) and its translations.
+**A beta never waits long for its Macs** (from 6.0 beta 11). GitHub is often out of Apple silicon Macs, and one missing Mac
+kept betas 5 to 7 from everyone. So for a tag with `-beta.` in it, the Macs are built beside the rest, and once Windows and
+Linux are built, `macs-in-time` (`scripts/wait_for_macs.py`) waits for them: up to 20 minutes more for a build that still
+has no machine, and up to 75 when both have one. Built in time, they're signed and added like the others. Otherwise, the
+beta goes out for Windows and Linux only, the run's notes say so, and a Mac isn't offered it. A finished release always
+waits for its Macs.
 
 When `3.1.0` is ready, fold the beta sections of `CHANGELOG.md` into one `## 3.1.0` and release it as usual.
 

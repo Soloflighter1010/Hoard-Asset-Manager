@@ -16,11 +16,13 @@ import unittest
 from tests.isolation import IsolatedTestCase
 import urllib.error
 from pathlib import Path
+from unittest import mock
 
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "scripts"))
 
 import scan_release_virustotal as vt  # noqa: E402
+import wait_for_macs as macs  # noqa: E402
 
 KEY = "test-key-not-real"
 
@@ -370,15 +372,16 @@ class TheWorkflow(IsolatedTestCase):
         self.assertLessEqual(limit, 90)
 
     def test_publishing_waits_for_the_scan(self):
-        self.assertIn("needs: [release, build, build-linux, build-windows, sign-windows-programs, bundle-windows, sign-windows, sign-linux, sign, flatpak-release, update-manifest]", self.jobs["virustotal"],
+        self.assertIn("needs: [release, build, build-linux, build-windows, sign-windows-programs, bundle-windows, sign-windows, sign-linux, sign, macs-in-time, sign-macs-beta, flatpak-release, update-manifest]", self.jobs["virustotal"],
                       "every file is attached first")
         self.assertIn("virustotal", re.search(r"needs: \[([^\]]*)\]", self.jobs["publish"]).group(1))
 
-    def released(self, macs=True, allow=False, **lost):
+    def released(self, macs=True, allow=False, have=True, **lost):
         """What becomes of each job, as GitHub works it out, when those in lost end that way instead of well: each after
         the ones it needs, by its if:. Without a status check of its own (failure(), cancelled()), a job runs only when
         every job before it, however far back, succeeded; failure() is any of them failing, which one that was
-        cancelled or skipped isn't."""
+        cancelled or skipped isn't. macs: a release that waits for its Macs (a beta doesn't); have: whether a beta's
+        were built in time."""
         import yaml
         jobs = yaml.safe_load(self.text)["jobs"]
         lost = {n.replace("_", "-"): how for n, how in lost.items()}
@@ -396,9 +399,11 @@ class TheWorkflow(IsolatedTestCase):
             asked = re.sub(r"^\$\{\{ | \}\}$", "", jobs[name].get("if", "")).strip()
             rule = re.sub(r"needs\.([a-z-]+)\.result", r"results['\1']", asked)
             rule = rule.replace("needs.release.outputs.macs", "macs").replace("inputs.allow_detections", "allow")
+            rule = rule.replace("needs.macs-in-time.outputs.have", "have")
             rule = rule.replace("inputs.keep_draft", "False").replace("&&", " and ").replace("||", " or ").replace("!", " not ")
             goes = bool(eval(rule or "True", {"__builtins__": {}}, {   # (the workflow's own text, from this repository)
                 "results": results, "allow": allow, "macs": ("true" if macs else "false") if done.get("release") == "success" else "",
+                "have": ("true" if have else "false") if done.get("macs-in-time") == "success" else "",
                 "failure": lambda: any(done[n] == "failure" for n in before[name]), "cancelled": lambda: False}))
             if not re.search(r"\b(failure|cancelled|success|always)\(\)", asked):
                 goes = goes and all(done[n] == "success" for n in before[name])
@@ -412,8 +417,9 @@ class TheWorkflow(IsolatedTestCase):
         """6.0.0 beta 5's Apple Silicon build got no machine from GitHub, which cancels it. That isn't a failure, so
         the jobs after it were skipped, and the draft was scanned and published for good without most of its files."""
         whole = self.released()
-        self.assertEqual({n for n, how in whole.items() if how != "success"}, {"clean-up"}, "a finished release: everything")
-        everything = [n for n in whole if n not in ("clean-up", "publish")]
+        for_betas = {"build-macs-beta", "macs-in-time", "sign-macs-beta", "let-macs-go"}
+        self.assertEqual({n for n, how in whole.items() if how != "success"}, {"clean-up"} | for_betas, "a finished release: everything")
+        everything = [n for n in whole if n not in {"clean-up", "publish"} | for_betas]
         self.assertIn("build", everything)
         for one in everything:
             for how in ("cancelled", "failure"):
@@ -426,29 +432,69 @@ class TheWorkflow(IsolatedTestCase):
         self.assertEqual({n for n, how in anyway.items() if how == "success"}, {"virustotal", "publish"})
         self.assertEqual(self.released(allow=True, virustotal="cancelled")["publish"], "skipped")
 
-    def test_a_beta_is_released_without_macs(self):
-        """Mac support for betas is suspended: a beta is built, signed, listed for updates and published for Windows and
-        Linux, with no Mac asked for, and still never with one of those missing."""
+    def test_a_beta_never_waits_long_for_its_macs(self):
+        """Issue #750: a beta has its Macs when they're built in time, and goes out for Windows and Linux when they aren't;
+        and still never with a file missing that it says it has."""
         beta = self.released(macs=False)
-        self.assertEqual({n for n, how in beta.items() if how != "success"}, {"build", "sign", "clean-up"})
-        for one in (n for n in beta if n not in ("build", "sign", "clean-up", "publish")):
-            for how in ("cancelled", "failure"):
-                with self.subTest(one=one, how=how):
-                    self.assertEqual(self.released(macs=False, **{one.replace("-", "_"): how})["publish"], "skipped")
-        self.assertIn("WITHOUT_MACS: ${{ needs.release.outputs.macs == 'false' && '--without-macs' || '' }}", self.jobs["update-manifest"])
+        self.assertEqual({n for n, how in beta.items() if how != "success"}, {"build", "sign", "let-macs-go", "clean-up"}, "with its Macs")
+        without = self.released(macs=False, have=False)
+        self.assertEqual({n for n, how in without.items() if how != "success"}, {"build", "sign", "sign-macs-beta", "clean-up"}, "without")
+        for have in (True, False):
+            for one in (n for n, how in self.released(macs=False, have=have).items() if how == "success"):
+                if one in ("publish", "let-macs-go", "build-macs-beta"):   # (nothing after them, or nothing waits for it)
+                    continue
+                for how in ("cancelled", "failure"):
+                    with self.subTest(have=have, one=one, how=how):
+                        self.assertEqual(self.released(macs=False, have=have, **{one.replace("-", "_"): how})["publish"], "skipped")
+        for how in ("cancelled", "failure"):
+            self.assertEqual(self.released(macs=False, have=False, build_macs_beta=how)["publish"], "success", "a Mac that never came")
+        self.assertIn("WITHOUT_MACS: ${{ needs.macs-in-time.outputs.have == 'false' && '--without-macs' || '' }}", self.jobs["update-manifest"])
         self.assertIn('update_manifest.py update "$TAG" $WITHOUT_MACS >', self.jobs["update-manifest"])
+        # its Macs are built and signed by the very steps a finished release's are
+        import yaml
+        jobs = yaml.safe_load(self.text)["jobs"]
+        for one, other in (("build", "build-macs-beta"), ("sign", "sign-macs-beta")):
+            for part in ("steps", "strategy", "env", "permissions", "runs-on"):
+                self.assertEqual(jobs[one][part], jobs[other][part], f"{one}'s {part}")
+        # and one still waiting for a machine is ended by the job in its group
+        self.assertEqual(jobs["build-macs-beta"]["concurrency"], jobs["let-macs-go"]["concurrency"])
+        self.assertEqual({m["name"] for m in jobs["build-macs-beta"]["strategy"]["matrix"]["include"]}, set(jobs["let-macs-go"]["strategy"]["matrix"]["name"]))
+
+    def test_whether_a_betas_macs_came_in_time(self):
+        """scripts/wait_for_macs.py: a build that's begun is waited for; one with no machine only a little."""
+        job = lambda mac: f"build (macos-15, {mac}, app,dmg)"   # noqa: E731
+        one, other = macs.MACS
+        both = {"built-" + mac for mac in macs.MACS}
+        look = lambda a, b, waited, files=(): macs.look({job(one): a, job(other): b, "sign (ubuntu-latest, macos-intel)": "completed"}, set(files), waited)   # noqa: E731
+        self.assertTrue(look("completed", "completed", 0, both))
+        self.assertIsNone(look("in_progress", "completed", macs.FOR_A_MACHINE + 1, {"built-" + other}), "it has a machine: worth waiting for")
+        self.assertIs(look("in_progress", "in_progress", macs.FOR_A_BUILD), False, "but not for ever")
+        self.assertIsNone(look("queued", "in_progress", macs.FOR_A_MACHINE - 1))
+        self.assertIs(look("queued", "in_progress", macs.FOR_A_MACHINE), False, "no machine came for one of them")
+        self.assertIs(look("completed", "in_progress", 0), False, "it ended with nothing kept: it failed, or got no machine")
+        self.assertIsNone(macs.look({}, set(), 0), "GitHub didn't answer")
+        self.assertIs(macs.look({}, set(), macs.FOR_A_MACHINE), False)
+        self.assertGreater(90 * 60, macs.FOR_A_BUILD + 5 * 60, "within its job's own limit")
+        self.assertIn("timeout-minutes: 90", self.jobs["macs-in-time"])
+        with tempfile.TemporaryDirectory() as folder:
+            out = Path(folder) / "output"
+            told = {"jobs": [{"name": job(m), "status": "completed"} for m in macs.MACS], "artifacts": [{"name": n} for n in both]}
+            with mock.patch.dict(os.environ, {"GITHUB_OUTPUT": str(out)}), mock.patch.object(macs, "listed", lambda run, what: told[what]), \
+                    contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual((macs.main(["12"]), macs.main(["12; x"])), (0, 2))
+            self.assertEqual(out.read_text("utf-8"), "have=true\n")
 
     @unittest.skipIf(os.name == "nt", "the step runs in bash, on Linux")
     def test_which_releases_have_macs(self):
-        """The one switch: a beta's tag has none, a finished release's does."""
+        """The one switch: a finished release waits for its Macs, a beta doesn't."""
         import yaml
         step = next(s for s in yaml.safe_load(self.text)["jobs"]["release"]["steps"] if s.get("id") == "macs")
-        for tag, build in (("v6.0.0-beta.8", "false"), ("v6.1.0-beta.12", "false"), ("v6.0.0", "true"), ("v5.3.5", "true")):
+        for tag, wait in (("v6.0.0-beta.8", "false"), ("v6.1.0-beta.12", "false"), ("v6.0.0", "true"), ("v5.3.5", "true")):
             with self.subTest(tag), tempfile.TemporaryDirectory() as folder:
                 out = Path(folder) / "output"
                 subprocess.run(["bash", "-e", "-c", step["run"]], check=True, capture_output=True, timeout=30,
                                env={**os.environ, "TAG": tag, "GITHUB_OUTPUT": str(out)})
-                self.assertEqual(out.read_text("utf-8"), f"build={build}\n")
+                self.assertEqual(out.read_text("utf-8"), f"wait={wait}\n")
 
     def test_only_the_scan_sees_the_key(self):
         self.assertEqual(self.text.count("secrets.VT_API_KEY"), 1)
@@ -488,7 +534,7 @@ class TheWorkflow(IsolatedTestCase):
         self.assertIn("needs: build-linux", self.jobs["sign-linux"])
         self.assertIn("needs: build", self.jobs["sign"])
         self.assertIn("needs: build-linux", self.jobs["flatpak"], "the Flatpak is skipped with Linux's build")
-        self.assertIn("needs: [release, build, build-linux, build-windows, sign-windows, sign-linux, sign]", self.jobs["update-manifest"], "skipped with the builds")
+        self.assertIn("needs: [release, build, build-linux, build-windows, sign-windows, sign-linux, sign, macs-in-time, sign-macs-beta]", self.jobs["update-manifest"], "skipped with the builds")
         self.assertIn("needs: flatpak", self.jobs["flatpak-release"])
         anyway = self.released(allow=True)
         self.assertEqual((anyway["release"], anyway["virustotal"], anyway["publish"]), ("skipped", "success", "success"))

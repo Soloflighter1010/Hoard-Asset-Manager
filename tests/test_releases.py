@@ -162,7 +162,7 @@ class FlatpakMetainfo(IsolatedTestCase):
         self.assertLess(wf.index("scripts/flatpak_metainfo.py --check"), wf.index("scripts/build_release.py"))
         job = wf[wf.index("  clean-up:"):wf.index("  virustotal:")]
         self.assertIn("needs: [release, build, build-linux, build-windows, sign-windows-programs, bundle-windows, sign-windows, "
-                      "sign-linux, sign, flatpak, flatpak-release, "
+                      "sign-linux, sign, macs-in-time, sign-macs-beta, flatpak, flatpak-release, "
                       "update-manifest]", job, "not VirusTotal's draft")
         self.assertIn("failure() && !inputs.keep_draft", job)
         self.assertIn('if [ "$draft" = "false" ]', job, "a published release is never touched")

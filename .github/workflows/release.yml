@@ -77,18 +77,16 @@ jobs:
       TAG: ${{ inputs.tag || github.ref_name }}
     outputs:
       made_tag: ${{ steps.tag.outputs.made }}   # for clean-up: a tag this run made goes again if the build fails
-      macs: ${{ steps.macs.outputs.build }}     # are the Macs built for this release (true or false)
+      macs: ${{ steps.macs.outputs.wait }}      # does this release wait for its Macs (true or false)
     steps:
-      # Mac support for betas is suspended until further notice (24 December 2026): GitHub is too often out of Apple
-      # silicon Macs, and one missing Mac kept a beta from everyone. A finished release still has the Macs. This is the
-      # one switch: with build=true for betas too, they're built, signed, listed for updates and waited for again.
-      - name: Are the Macs built for this release
+      # GitHub is often out of Apple silicon Macs, and one missing Mac kept a beta from everyone (issue #750). So only a
+      # finished release waits for its Macs, however long that is (build and sign). A beta builds them too, and has them
+      # when they're done in time (build-macs-beta, macs-in-time and sign-macs-beta); otherwise it goes out without.
+      - name: Does this release wait for its Macs
         id: macs
         run: |
-          case "$TAG" in
-            *-beta.*) echo "build=false" >> "$GITHUB_OUTPUT"; echo "::notice::Mac support for betas is suspended: $TAG is for Windows and Linux." ;;
-            *) echo "build=true" >> "$GITHUB_OUTPUT" ;;
-          esac
+          case "$TAG" in *-beta.*) wait=false ;; *) wait=true ;; esac
+          echo "wait=$wait" >> "$GITHUB_OUTPUT"
 
       - name: Make the tag, if Run workflow was given a new one
         id: tag
@@ -174,8 +172,8 @@ jobs:
   # files, built and signed by then, have to be there still.
   build:
     needs: release
-    if: ${{ needs.release.outputs.macs == 'true' }}   # (not for a beta, for now: the release job says)
-    strategy:
+    if: ${{ needs.release.outputs.macs == 'true' }}   # (a beta's are build-macs-beta)
+    strategy: &mac-builds
       fail-fast: false
       matrix:
         include:
@@ -305,6 +303,61 @@ jobs:
           path: dist/*.deb
           retention-days: 14
           if-no-files-found: error
+
+  # A beta's Macs: build's steps (the same, by their anchor), and nothing that publishes needs this job, so one with no
+  # machine holds nothing up. macs-in-time looks at how it's doing. In a group of its own, for let-macs-go to end it.
+  build-macs-beta:
+    name: build (${{ matrix.os }}, ${{ matrix.name }}, ${{ matrix.bundles }})
+    needs: release
+    if: ${{ needs.release.outputs.macs == 'false' }}
+    strategy: *mac-builds
+    runs-on: ${{ matrix.os }}
+    concurrency:
+      group: release-macs-${{ inputs.tag || github.ref_name }}-${{ matrix.name }}
+      cancel-in-progress: true
+    continue-on-error: true   # (the beta goes on without it)
+    permissions: *build-permissions
+    env: *build-env
+    defaults: *build-defaults
+    steps: *build-steps
+
+  # Once a beta's other systems are built: are its Macs too, or will they be in a little while (scripts/wait_for_macs.py,
+  # this workflow's own commit's)? It only reads this run's jobs.
+  macs-in-time:
+    needs: [release, build-linux, bundle-windows]
+    if: ${{ needs.release.outputs.macs == 'false' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90      # (it waits 75 minutes at most)
+    permissions:
+      contents: read
+      actions: read          # this run's jobs, and how they're doing
+    outputs:
+      have: ${{ steps.wait.outputs.have }}      # are both there (true or false)
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Wait for the Macs, for a while
+        id: wait
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/wait_for_macs.py "$GITHUB_RUN_ID"
+
+  # A beta that goes out without its Macs: their builds, still waiting for a machine, are ended (a job in the same group
+  # does that), so they don't take one later for nothing.
+  let-macs-go:
+    needs: macs-in-time
+    if: ${{ needs.macs-in-time.outputs.have == 'false' }}
+    strategy:
+      matrix:
+        name: [macos-apple-silicon, macos-intel]
+    runs-on: ubuntu-latest
+    concurrency:
+      group: release-macs-${{ inputs.tag || github.ref_name }}-${{ matrix.name }}
+      cancel-in-progress: true
+    permissions: {}
+    steps:
+      - run: echo "This beta goes out without ${{ matrix.name }}."
 
   # Linux's build: build's steps (the same, by their anchor), on their own so the Flatpak and Linux's signing need only
   # this one. Named as build's are.
@@ -626,12 +679,24 @@ jobs:
   # The Macs', after theirs (and skipped with them).
   sign:
     needs: build
-    strategy:
+    strategy: &mac-signing
       fail-fast: false
       matrix:
         include:
           - { os: ubuntu-latest, name: macos-apple-silicon }
           - { os: ubuntu-latest, name: macos-intel }
+    runs-on: ${{ matrix.os }}
+    permissions: *sign-permissions
+    env: *sign-env
+    defaults: *sign-defaults
+    steps: *sign-steps
+
+  # A beta's, when both were built in time.
+  sign-macs-beta:
+    name: sign (${{ matrix.os }}, ${{ matrix.name }})
+    needs: [release, macs-in-time]
+    if: ${{ needs.macs-in-time.outputs.have == 'true' }}
+    strategy: *mac-signing
     runs-on: ${{ matrix.os }}
     permissions: *sign-permissions
     env: *sign-env
@@ -700,10 +765,10 @@ jobs:
 
   # Hoard-update.json, from each system's part: what Hoard's window updates from (Tauri's updater's own format).
   # Only when the updates' key is there; without it, the window doesn't update itself, and Hoard says where to go.
-  # Every system's files have to be on the release first: the Macs' too, unless this release has none.
+  # Every system's files have to be on the release first: the Macs' too, unless it's a beta they weren't built in time for.
   update-manifest:
-    needs: [release, build, build-linux, build-windows, sign-windows, sign-linux, sign]
-    if: ${{ !failure() && !cancelled() && needs.sign-windows.result == 'success' && needs.sign-linux.result == 'success' && (needs.sign.result == 'success' || needs.release.outputs.macs == 'false') }}
+    needs: [release, build, build-linux, build-windows, sign-windows, sign-linux, sign, macs-in-time, sign-macs-beta]
+    if: ${{ !failure() && !cancelled() && needs.sign-windows.result == 'success' && needs.sign-linux.result == 'success' && (needs.sign.result == 'success' || needs.sign-macs-beta.result == 'success' || needs.macs-in-time.outputs.have == 'false') }}
     runs-on: ubuntu-latest
     permissions:
       contents: write        # add it to the release
@@ -726,7 +791,7 @@ jobs:
         if: env.HAS_UPDATE_KEY == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-          WITHOUT_MACS: ${{ needs.release.outputs.macs == 'false' && '--without-macs' || '' }}
+          WITHOUT_MACS: ${{ needs.macs-in-time.outputs.have == 'false' && '--without-macs' || '' }}
         run: |
           python3 scripts/update_manifest.py update "$TAG" $WITHOUT_MACS > Hoard-update.json
           cat Hoard-update.json
@@ -739,7 +804,7 @@ jobs:
   # made it, so the fix can be released with the same tag by running the workflow again. Not when VirusTotal is what
   # stopped it (that draft waits for a person to check the report, below), nor with "keep its draft" ticked.
   clean-up:
-    needs: [release, build, build-linux, build-windows, sign-windows-programs, bundle-windows, sign-windows, sign-linux, sign, flatpak, flatpak-release, update-manifest]
+    needs: [release, build, build-linux, build-windows, sign-windows-programs, bundle-windows, sign-windows, sign-linux, sign, macs-in-time, sign-macs-beta, flatpak, flatpak-release, update-manifest]
     if: ${{ failure() && !inputs.keep_draft }}
     runs-on: ubuntu-latest
     permissions:
@@ -773,13 +838,14 @@ jobs:
   # has checked the reports, and only with the flags its notes showed them. Needs the VT_API_KEY repository secret
   # (a free VirusTotal account's API key).
   #
-  # Only once every file is on the draft: update-manifest ran, which it does after every system's signing, and so did
+  # Only once every file is on the draft: update-manifest ran, which it does after every system's signing (a beta's Macs
+  # only when they were built in time), and so did
   # flatpak-release. A build GitHub found no machine for is cancelled, which isn't a failure, and the jobs after it are
   # skipped. Without asking for them, the draft was scanned, and published for good, with that build's files missing
   # (6.0.0 beta 5 was, with only the Flatpak and the source zip).
   # Re-run failed jobs builds just what's missing, then scans and publishes.
   virustotal:
-    needs: [release, build, build-linux, build-windows, sign-windows-programs, bundle-windows, sign-windows, sign-linux, sign, flatpak-release, update-manifest]
+    needs: [release, build, build-linux, build-windows, sign-windows-programs, bundle-windows, sign-windows, sign-linux, sign, macs-in-time, sign-macs-beta, flatpak-release, update-manifest]
     # (after every build, or with none: publishing anyway)
     if: ${{ !failure() && !cancelled() && (inputs.allow_detections || (needs.update-manifest.result == 'success' && needs.flatpak-release.result == 'success')) }}
     runs-on: ubuntu-latest
@@ -848,7 +914,7 @@ jobs:
 
   # Last: publishing makes the release immutable, so it waits until every file is attached and scanned.
   publish:
-    needs: [release, build, build-linux, build-windows, sign-windows-programs, bundle-windows, sign-windows, sign-linux, sign, flatpak-release, update-manifest, virustotal]
+    needs: [release, build, build-linux, build-windows, sign-windows-programs, bundle-windows, sign-windows, sign-linux, sign, macs-in-time, sign-macs-beta, flatpak-release, update-manifest, virustotal]
     # (the builds and the scan passed, or, publishing anyway, the scan)
     if: ${{ !failure() && !cancelled() && needs.virustotal.result == 'success' }}
     runs-on: ubuntu-latest
