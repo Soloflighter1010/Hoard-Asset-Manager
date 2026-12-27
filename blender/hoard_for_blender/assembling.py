@@ -111,9 +111,12 @@ class Rig:
 class Assembler:
     """Puts one prefab together in a collection."""
 
-    def __init__(self, context, prefab: prefabs.Prefab, dressed: dressing.Dressed, kits: dict[str, Kit], collection, material, merge: bool = True):
+    def __init__(self, context, prefab: prefabs.Prefab, dressed: dressing.Dressed, kits: dict[str, Kit], collection, material, merge: bool = True,
+                 share: dict | None = None):
         self.context, self.prefab, self.dressed, self.kits, self.collection, self.material = context, prefab, dressed, kits, collection, material
         self.merge = merge                   # whether an outfit's bones become the avatar's, or its skeleton stays its own
+        self.share = share                   # {(a mesh, its materials): the mesh data that's that}, for a scene: one of a hundred rocks is
+                                             # each of them (only one nothing bends or changes, and only within what's put together with it)
         self.sets: dict = {}                 # {what an armature is called in Unity: the avatar's bones that are its}
         self.past: set = set()               # {the shape keys that are set past what Unity shows}
         self.stood: dict = {}
@@ -122,9 +125,13 @@ class Assembler:
         self.made: dict = {}                 # {a node: its object}
         self.rigs: list[Rig] = []
         self.left_out: list[str] = []
+        self.unsettled: list[str] = []      # [the parts with points that couldn't be fitted on their own bones (settle())]
         self.inside: dict = {}               # {a model's own top node: {a name: the node}}
         self.hidden = set()
         self.rested: dict = {}               # {(an object, a shape key): 0 to 100, with every toggle off}
+        self.set_here: dict = {}             # {an object: {a shape key the prefab sets to more than nothing: 0 to 100}}
+        self.unlinked: list = []             # [(an object, a shape key)]: an outfit's, kept as its prefab sets it, not following the body's
+        self.unmatched: list = []            # [(a node's name, Unity's number for a shape key)]: set by the prefab, and its mesh hasn't got it
 
     # ------------------------------------------------------------------ where things are, in Unity's space
 
@@ -302,20 +309,26 @@ class Assembler:
             sources[node] = (kit, name)
         bound, rigid = [], []
         for node, (kit, name) in sources.items():
+            key = (node.mesh, tuple(node.materials) if node.materials is not None else None) if self.share is not None and not (
+                node.skinned or node.bones or node.shapes or node in self.dressed.cut) else None
+            shared = self.share.get(key) if key is not None else None
             if kit is None:
-                ob, base = primitive(name), Matrix()
+                ob, base = (bpy.data.objects.new(name, shared) if shared is not None else primitive(name)), Matrix()
             else:
                 source = kit.meshes[name]
                 base = kit.where[source]
                 if source in kit.used:
                     ob = source.copy()
-                    ob.data = source.data.copy()
+                    ob.data = shared if shared is not None else source.data.copy()
                 else:
                     ob = source
                     kit.used.add(source)
             ob.parent = None
             call(ob, bpy.data.objects, node.name)
-            call(ob.data, bpy.data.meshes, node.name)
+            if shared is None:   # (one that's shared is called what it is: the model's mesh, or Unity's cube)
+                call(ob.data, bpy.data.meshes, node.name if key is None else name)
+            if key is not None:
+                self.share.setdefault(key, ob.data)
             self.link(ob)
             self.made[node] = ob
             if not self.dressed.visible(node) or node.lod:
@@ -328,7 +341,8 @@ class Assembler:
         if rig is not None:
             self.add_bones(rig)
         for (node, ob, base, _kit, _name, groups), plan in plans:
-            self.bind(ob, base, groups, *plan)
+            if self.bind(ob, base, groups, *plan):
+                self.unsettled.append(node.name)
         for node, ob, base, kit, name, _groups in rigid:
             self.stand_on(rig, node, ob, base, kit, name)
         if rig is not None:
@@ -412,13 +426,15 @@ class Assembler:
             return
         grow(self.context, rig.ob, rig.added.values())
 
-    def bind(self, ob, base: Matrix, groups: dict, rig: Rig | None, moves: dict, names: dict) -> None:
-        """A mesh on a skeleton: its points put where, with the skeleton in its pose, they're where Unity has them."""
+    def bind(self, ob, base: Matrix, groups: dict, rig: Rig | None, moves: dict, names: dict) -> int:
+        """A mesh on a skeleton: its points put where, with the skeleton in its pose, they're where Unity has them. Returns how
+        many couldn't be fitted on their own bones (settle())."""
         if rig is None:
             ob.matrix_world = next(iter(moves.values())) @ base
-            return
-        settle(ob, groups, {g: moves[g] @ base for g in groups}, {g: rig.moves.get(names[g], rig.world) for g in groups})
+            return 0
+        out = settle(ob, groups, {g: moves[g] @ base for g in groups}, {g: rig.moves.get(names[g], rig.world) for g in groups})
         put_on(ob, rig.ob, names)
+        return out
 
     def stand_on(self, rig: Rig | None, node, ob, base: Matrix, kit, name: str) -> None:
         """A mesh with no bones of its own, where Unity has it: on the bone it's in, when it's in one."""
@@ -472,10 +488,16 @@ class Assembler:
                 key.value = 0
         names = self.prefab.shapes.get(node.mesh[0], {}).get(self.prefab.parts.get(node.mesh[0], {}).get(node.mesh[1], ("", ""))[1], [])
         for n, value in dressing.shapes_of(node).items():
-            key = keys.key_blocks.get(names[n]) if n < len(names) else None
+            key = shaping.find(ob, names[n]) if n < len(names) else None
             key = key or (keys.key_blocks[n + 1] if n + 1 < len(keys.key_blocks) else None)
-            if key is not None and shaping.put(ob, key, value * 100):
+            if key is None:
+                if value:
+                    self.unmatched.append((node.name, n))
+                continue
+            if shaping.put(ob, key, value * 100):
                 self.past.add(key.name)
+            if value:
+                self.set_here.setdefault(ob, {})[key.name] = value * 100
 
     def begin(self, others=()) -> None:
         """The shape keys that toggles set as the avatar begins (hiding what's under a jacket, say). others: the meshes of the avatar this has
@@ -529,7 +551,7 @@ class Assembler:
             mine, theirs = self.made.get(node), self.made.get(base)
             if mine is None or theirs is None or not mine.data.shape_keys or not theirs.data.shape_keys:
                 continue
-            goes_with(mine, theirs, given)
+            self.unlinked += [(mine, name) for name in goes_with(mine, theirs, given, self.set_here.get(mine))]
 
 
 def up(node) -> list:
@@ -558,13 +580,17 @@ def press(meshes, name: str, value: float) -> set[str]:
     return {name} if any(past) else set()
 
 
-def goes_with(ob, theirs, given: dict | None) -> None:
-    """A mesh's shape keys go with another's of the same name, or with those given ({its own: the other's})."""
-    source = theirs.data.shape_keys
+def goes_with(ob, theirs, given: dict | None, own: dict | None = None) -> list[str]:
+    """A mesh's shape keys go with another's of the same name, or with those given ({its own: the other's}). own: {a shape key its prefab
+    sets: to what, 0 to 100}; one of those set otherwise than the other's is kept as it is, since that's how you set it. Returns their names."""
+    source, kept = theirs.data.shape_keys, []
     for key in ob.data.shape_keys.key_blocks[1:]:
         name = key.name if given is None else given.get(key.name)
         other = source.key_blocks.get(name) if name else None
         if other is None:
+            continue
+        if own and key.name in own and abs(own[key.name] - shaping.weight(theirs, other)) > 0.01:
+            kept.append(key.name)
             continue
         key.slider_min, key.slider_max = min(key.slider_min, other.slider_min), max(key.slider_max, other.slider_max)
         driver = key.driver_add("value").driver
@@ -572,6 +598,7 @@ def goes_with(ob, theirs, given: dict | None) -> None:
         var = driver.variables.new()
         var.targets[0].id_type, var.targets[0].id = "KEY", source
         var.targets[0].data_path = other.path_from_id("value")
+    return kept
 
 
 def grow(context, armature, bones) -> None:
@@ -595,28 +622,69 @@ def grow(context, armature, bones) -> None:
         armature.hide_set(hidden)
 
 
-def settle(ob, groups: dict, given: dict, taken: dict) -> None:
+def settle(ob, groups: dict, given: dict, taken: dict) -> int:
     """Move a mesh's points to where they have to be for a skeleton to show them in their place. For each group: given, from the
-    mesh to where it should show, and taken, how the skeleton moves what's on its bone."""
+    mesh to where it should show, and taken, how the skeleton moves what's on its bone. Returns how many points couldn't be
+    fitted on their own bones (fitted() says how they were), so one bone scaled to nothing doesn't stop the whole import."""
     first_given, first_taken = next(iter(given.values())), next(iter(taken.values()))
-    if all(same(m, first_given) for m in given.values()) and all(same(m, first_taken) for m in taken.values()):
-        reshape(ob, np.array(undone(first_taken) @ first_given))
-        return
-    order = list(groups)
-    ways, there = (np.array([[list(r) for r in held[g]] for g in order]) for held in (given, taken))
     n = len(ob.data.vertices)
-    to, back, total = np.zeros((n, 4, 4)), np.zeros((n, 4, 4)), np.zeros(n)
-    for k, g in enumerate(order):
-        points, weights = groups[g]
-        to[points] += weights[:, None, None] * ways[k]
-        back[points] += weights[:, None, None] * there[k]
+    if all(same(m, first_given) for m in given.values()) and all(same(m, first_taken) for m in taken.values()):
+        ways, out = fitted([(np.zeros(1, dtype=int), np.ones(1))], 1, [first_given], [first_taken])   # (one move for all of them)
+        reshape(ob, ways[0])
+        return n if out else 0
+    order = list(groups)
+    ways, out = fitted([groups[g] for g in order], n, *(np.array([[list(r) for r in held[g]] for g in order], dtype=float) for held in (given, taken)))
+    reshape(ob, ways)
+    return out
+
+
+FLAT = 1e-12                     # a way back with less than this determinant has none: something on it is scaled to nothing
+
+
+def fitted(groups: list, n: int, given, taken) -> tuple:
+    """For each of n points: the move that puts it where the skeleton shows it in its place, and how many had to be fitted
+    some other way. groups: (its points, their weights) for each group, given and taken: each group's (4 4) matrices. A point
+    on bones Blender can't undo (one scaled to nothing, or with no number at all) is fitted on those of its bones that can be,
+    or on the first of all the groups' that can, or left where it is; and one whose place isn't a number is left where it is."""
+    eye = np.eye(4)
+    if not n:
+        return np.zeros((0, 4, 4)), 0
+    given, taken = np.asarray(given, dtype=float), np.asarray(taken, dtype=float)
+    good = lambda m: np.isfinite(m).all(axis=(-2, -1)) & (np.abs(np.linalg.det(np.nan_to_num(m))) >= FLAT)   # noqa: E731
+    known, undoable = np.isfinite(given).all(axis=(1, 2)), good(taken)
+    stand_to = given[known][0] if known.any() else eye
+    stand_back = taken[undoable][0] if undoable.any() else eye
+    known &= np.isfinite(taken).all(axis=(1, 2))   # (a bone that isn't a number: as if it weren't there; one scaled to nothing still counts)
+    given, taken = np.where(known[:, None, None], given, stand_to), np.where(known[:, None, None], taken, stand_back)
+    to, back, own = np.zeros((n, 4, 4)), np.zeros((n, 4, 4)), np.zeros((n, 4, 4))
+    total, owned, odd = np.zeros(n), np.zeros(n), np.zeros(n, dtype=bool)
+    for k, (points, weights) in enumerate(groups):
+        to[points] += weights[:, None, None] * given[k]
+        back[points] += weights[:, None, None] * taken[k]
         total[points] += weights
+        if undoable[k]:
+            own[points] += weights[:, None, None] * taken[k]
+            owned[points] += weights
+        if not known[k]:
+            odd[points] = True
     loose = total < 1e-6
-    to[loose], back[loose], total[loose] = np.array(first_given), np.array(first_taken), 1.0
+    to[loose], back[loose], total[loose] = stand_to, stand_back, 1.0
     to, back = to / total[:, None, None], back / total[:, None, None]
-    flat = np.abs(np.linalg.det(back)) < 1e-12
-    back[flat] = np.array(first_taken)
-    reshape(ob, np.linalg.solve(back, to))
+    flat = ~good(back)
+    mended = flat & (owned >= 1e-6)
+    back[mended] = own[mended] / owned[mended, None, None]   # (on the bones it has that can be undone)
+    back[~good(back)] = stand_back
+    ways = np.empty((n, 4, 4))
+    try:
+        ways[:] = np.linalg.solve(back, to)
+    except np.linalg.LinAlgError:   # (shouldn't be, now: the nearest there is, then, or where they are)
+        try:
+            ways[:] = np.linalg.pinv(back) @ to
+        except np.linalg.LinAlgError:
+            ways[:] = eye
+    lost = ~np.isfinite(ways).all(axis=(1, 2))
+    ways[lost] = eye
+    return ways, int(np.count_nonzero((odd | flat | lost) & ~loose))
 
 
 def put_on(ob, armature, names: dict) -> None:

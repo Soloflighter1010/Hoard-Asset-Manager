@@ -28,6 +28,7 @@ New here? Start with [Installing Hoard](Installing-Hoard), then [Getting started
 | Make and manage my Unity projects | [Projects](Projects) |
 | Import my assets in Unity | [Hoard for Unity](Hoard-for-Unity) |
 | Import my assets in Blender | [Hoard for Blender](Hoard-for-Blender) |
+| Learn everything Hoard for Blender does, in detail | [Hoard for Blender guide](Hoard-for-Blender-Guide) |
 | Script Hoard, or run it on a NAS | [Command line](Command-Line) |
 | Use Hoard from my phone or another computer | [Using Hoard on other devices](Using-Hoard-on-Other-Devices) |
 | Change a setting | [Settings](Settings) |

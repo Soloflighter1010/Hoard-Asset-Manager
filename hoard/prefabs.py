@@ -26,6 +26,10 @@ CONSTRAINTS = {1773428102: "parent", 1818360608: "position", 1818360609: "rotati
 NOTHING = ("", 0)
 BUILT_IN = "0000000000000000e000000000000000"   # Unity's own meshes, which no file has
 SHAPES = {10202: "Cube", 10206: "Cylinder", 10207: "Sphere", 10208: "Capsule", 10209: "Plane", 10210: "Quad"}
+# What a scene (or a prefab) can hold that isn't a model, and isn't brought in: counted, so it can be said (Prefab.left)
+LEFT_OUT = {108: "light", 20: "camera", 218: "terrain", 198: "particle system", 215: "reflection probe", 220: "light probe group", 82: "sound",
+            212: "sprite", 120: "line", 96: "trail", 102: "3D text", 223: "UI canvas", 328: "video", 182: "wind zone"}
+SCENE_ROOTS = 1660057539         # a scene's own list of its top objects, in the order Unity shows them (Unity 2022 and newer)
 
 
 class CantOpen(ValueError):
@@ -93,7 +97,9 @@ class Prefab:
     whether it has a mesh): [where each it's in, and it, is in the one above, the top one first]}}, in the model's own size; a model that
     Unity takes for its only top node has where that is under ("", False)), binds ({a model: {(a mesh's node's name, or "", a bone's name): (a 4 by 4
     matrix, how many nodes below it)}}: where a bone was in the model as its meshes were put on it, for that mesh or for all, which needn't be
-    where it rests; for a bone that has none, the nearest it's in that has), sizes ({a model: how many times that Unity makes it}) and set_keys (the models whose shape keys start as their file has them, not at 0)."""
+    where it rests; for a bone that has none, the nearest it's in that has), sizes ({a model: how many times that Unity makes it}), set_keys (the models whose shape keys start as their file has them, not at 0),
+    left ({what it holds that isn't brought in, by LEFT_OUT's names: how many}, as it begins: a light on something taken out isn't)
+    and unfound ([(the name of what a prefab uses, the field)]: a shape key a prefab sets on a part of what it uses that isn't there, or that Hoard couldn't find)."""
 
     def __init__(self):
         self.roots: list[Node] = []
@@ -107,6 +113,8 @@ class Prefab:
         self.sizes: dict[str, float] = {}
         self.set_keys: set[str] = set()
         self.by_number: dict[int, Node] = {}
+        self.left: dict[str, int] = {}
+        self.unfound: list[tuple[str, str]] = []
 
     @property
     def nodes(self):
@@ -129,6 +137,8 @@ class _Asset:
     def __init__(self):
         self.things: dict[int, _Thing] = {}
         self.top = 0
+        self.order: list[int] = []        # a scene's top objects, in Unity's order: their Transforms', or PrefabInstances', numbers
+        self.tops: dict[int, int] = {}    # {a PrefabInstance's number: its top Transform's number here}
 
 
 def _ref(value) -> tuple[str, int]:
@@ -371,6 +381,13 @@ class _Opener:
             if thing.kind == INSTANCE:
                 instances.append(thing)
                 continue
+            if thing.kind in LEFT_OUT:   # (kept only to be counted: it goes, as anything does, with what it's on)
+                out.things[thing.id] = made = _Thing(thing.kind)
+                made.holder = _ref(thing.fields.get("m_GameObject"))[1]
+                continue
+            if thing.kind == SCENE_ROOTS:
+                out.order = [_ref(r)[1] for r in thing.fields.get("m_Roots") or [] if isinstance(r, dict)][:MAX_THINGS]
+                continue
             if thing.kind not in (GAME_OBJECT, TRANSFORM, RECT, MESH_RENDERER, MESH_FILTER, SKINNED, SCRIPT, LODS) and thing.kind not in CONSTRAINTS:
                 continue
             made = _Thing(TRANSFORM if thing.kind == RECT else SCRIPT if thing.kind in CONSTRAINTS else thing.kind)
@@ -518,8 +535,13 @@ class _Opener:
                 if by_origin is None:
                     by_origin = {was: t for t in fresh.values() for was in t.was}
                 target = by_origin.get((its, n))
+            path = str(change.get("propertyPath", ""))
+            if target is None and path.startswith("m_BlendShapeWeights."):
+                target = self.only_skin(source, fresh)
+                if target is None:
+                    self.out.unfound.append((self.said(changes, "m_Name") or self.files.path(guid).rsplit("/", 1)[-1], path))
             if target is not None:
-                self.change(target, str(change.get("propertyPath", "")), change.get("value", ""), _ref(change.get("objectReference")))
+                self.change(target, path, change.get("value", ""), _ref(change.get("objectReference")))
         for gone in [*(changes.get("m_RemovedComponents") or f.get("m_RemovedComponents") or []), *(changes.get("m_RemovedGameObjects") or [])]:
             target = fresh.get(_ref(gone)[1])
             if target is not None:
@@ -531,6 +553,15 @@ class _Opener:
             if new.kind == TRANSFORM and not new.father:
                 new.father = above
             out.things[number(n)] = new
+        if source.top in fresh:
+            out.tops[thing.id] = number(source.top)
+
+    @staticmethod
+    def only_skin(source: _Asset, fresh: dict[int, _Thing]) -> _Thing | None:
+        """The one skinned mesh of what a prefab uses, when it has only one: a shape key it sets on a part whose number Hoard didn't
+        work out the way this Unity did can only be for that."""
+        skins = [n for n, t in source.things.items() if t.kind == SKINNED]
+        return fresh.get(skins[0]) if len(skins) == 1 and not source.things[skins[0]].gone else None
 
     @staticmethod
     def said(changes: dict, path: str) -> str:
@@ -612,6 +643,9 @@ class _Opener:
                 node.bones = [of.get(b) for b in thing.refs["bones"]] or None
                 node.root = of.get(thing.refs["root"])
                 node.moved = {thing.refs["named"][n]: of[b] for n, b in thing.refs.get("moved", {}).items() if b in of}
+            elif thing.kind in LEFT_OUT:
+                what = LEFT_OUT[thing.kind]
+                self.out.left[what] = self.out.left.get(what, 0) + 1
             elif thing.kind == LODS and isinstance(thing.fields, dict):
                 best: dict[int, int] = {}   # (one can be in several levels: it shows if it's in the nearest)
                 for level, lod in enumerate(thing.fields.get("m_LODs") or []):
@@ -623,6 +657,9 @@ class _Opener:
                         drawn.node.lod = level
         # (what an object's number means, for what a script says: its GameObject, or anything on it)
         self.by_number = {n: node for n, t in things.items() for node in [t.node or holders.get(t.holder)] if node is not None and not t.gone}
+        if asset.order:   # (a scene's, as Unity lists them; one it doesn't list comes after)
+            rank = {of.get(asset.tops.get(n, n)): k for k, n in enumerate(asset.order)}
+            tops.sort(key=lambda t: rank.get(t, len(rank)))
         kept, waiting = set(), list(tops)
         while waiting:   # (only what the tops lead to: never round in a circle)
             node = waiting.pop()

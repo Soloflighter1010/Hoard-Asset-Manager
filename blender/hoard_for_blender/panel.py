@@ -6,13 +6,13 @@ import webbrowser
 from urllib.parse import quote
 
 import bpy
-from bpy.props import BoolProperty, CollectionProperty, EnumProperty, FloatProperty, IntProperty, StringProperty
+from bpy.props import BoolProperty, CollectionProperty, EnumProperty, FloatProperty, IntProperty, PointerProperty, StringProperty
 
-from . import contents, credits, importing, keeping, library, picturing, seeing, sending, session, sketching, switching
+from . import contents, credits, importing, keeping, library, picturing, preparing, seeing, sending, session, sketching, switching
 from .words import say
 
 NO_ROOM = 6                      # rows a list shows until you drag it taller
-ICONS = {contents.PREFAB: "OUTLINER_OB_ARMATURE", contents.MODEL: "MESH_DATA", contents.BLEND: "FILE_BLEND", contents.MATERIAL: "MATERIAL",
+ICONS = {contents.PREFAB: "OUTLINER_OB_ARMATURE", contents.SCENE: "SCENE_DATA", contents.MODEL: "MESH_DATA", contents.BLEND: "FILE_BLEND", contents.MATERIAL: "MATERIAL",
          contents.IMAGE: "IMAGE_DATA"}
 FOLDER_ICONS = {contents.PACKAGE: "PACKAGE", contents.ARCHIVE: "FILE_ARCHIVE", contents.ROOT: "DISK_DRIVE", None: "FILE_FOLDER"}   # (contents.sort_of)
 _drawn = bpy.types.UILayout.bl_rna.functions["label"].parameters["icon"].enum_items
@@ -150,6 +150,7 @@ class HoardAsk(bpy.types.PropertyGroup):
     row: IntProperty(default=-1, options={"SKIP_SAVE"}, update=_product)
     kind: EnumProperty(name="Files", options={"SKIP_SAVE"}, update=_kind, items=[
         (contents.PREFAB, "Prefabs", "What's set up in Unity, ready to use: an avatar with its materials, or an outfit"),
+        (contents.SCENE, "Scenes", "Whole Unity scenes: their models and prefabs, where the scene has them, without lights, cameras or terrain"),
         (contents.MODEL, "Models", "Models Blender can import"), (contents.BLEND, "Blend files", "Blender's own files"),
         (contents.MATERIAL, "Materials", "Unity materials, made into Blender's"), (contents.IMAGE, "Images", "Textures and other pictures")])
     files: CollectionProperty(type=HoardRow, options={"SKIP_SAVE"})
@@ -157,19 +158,6 @@ class HoardAsk(bpy.types.PropertyGroup):
     find: StringProperty(name="Search", description="Words in the name of a file, or of a folder it's in",
                          options={"TEXTEDIT_UPDATE", "SKIP_SAVE"}, update=_find)
     part: StringProperty(name="Search", description="Words in the name of a part, or of a material on it", options={"TEXTEDIT_UPDATE", "SKIP_SAVE"})
-    textures: BoolProperty(name="With its textures", default=True,
-                           description="Give a model the textures in its download: the ones it names, and for a Unity package, "
-                                       "the ones its Unity materials use")
-    on_avatar: BoolProperty(name="Put it on the avatar", default=True,
-                            description="An outfit goes on the avatar you've selected, or the only one in this file: on its own bones, so it "
-                                        "moves with it")
-    merge: BoolProperty(name="Merge armatures", default=True,
-                        description="An outfit's bones become the avatar's own, as they do when the avatar is built in Unity. Off, each keeps "
-                                    "its own armature")
-    within: BoolProperty(name="Keep shape keys in range", default=True,
-                         description="No shape key is set further than Unity shows it, whatever its file says. Off, they can go past it")
-    held_so: BoolProperty(name="With its constraints", default=True,
-                          description="VRChat's constraints, and Unity's own, become Blender's on the same bones and parts")
     send_to: EnumProperty(name="Project", description="The Unity project it's sent to", options={"SKIP_SAVE"}, items=_your_projects)
     send_in: StringProperty(name="Folder", description="The folder in the project it goes in. It's made if it isn't there", default=sending.FOLDER)
     send_as: StringProperty(name="Name", description="What the file is called. Left empty, it's called what your model is", options={"SKIP_SAVE"})
@@ -225,6 +213,10 @@ class HoardPreferences(bpy.types.AddonPreferences):
     wide_files: FloatProperty(default=6.0, min=SMALLEST, max=AS_BIG_AS_IT_GOES, options={"HIDDEN"}, update=_shown_anew)
     folders: BoolProperty(name="In folders", default=True, update=_find,
                           description="Show a product's files in the folders they're in, when there are more than a few. Off, all of them together")
+    ask_first: BoolProperty(name="Ask before each import", default=True,
+                            description="Pressing Import shows its settings first. Off, it imports with the ones you chose last: the gear beside "
+                                        "Import shows them, and Shift-click asks once")
+    how: PointerProperty(type=preparing.HoardHow)   # the settings imports are made with (preparing.py)
 
     def draw(self, context):
         """Where the library is."""
@@ -233,6 +225,7 @@ class HoardPreferences(bpy.types.AddonPreferences):
         _wrapped(col, context, say("Leave it empty to use the folder chosen in Hoard's Settings."), width=90)
         col.prop(self, "pictures")
         col.prop(self, "draw_projects")
+        col.prop(self, "ask_first")
 
 
 # ----------------------------------------------------------------------------- drawing
@@ -495,9 +488,14 @@ class HOARD_UL_files(bpy.types.UIList):
 
 def _import_button(layout, item, at: int, **how):
     """The button that brings a file in."""
-    name = {contents.PREFAB: "hoard.import_prefab", contents.MODEL: "hoard.import_model", contents.BLEND: "hoard.import_blend",
+    name = {contents.PREFAB: "hoard.import_prefab", contents.SCENE: "hoard.import_scene", contents.MODEL: "hoard.import_model", contents.BLEND: "hoard.import_blend",
             contents.MATERIAL: "hoard.import_material", contents.IMAGE: "hoard.import_picture"}[item.kind]
     layout.operator(name, **how).at = at
+
+
+def _settings_button(layout, kind: str) -> None:
+    """The gear beside Import: the settings it's made with (preparing.py), without importing."""
+    layout.operator("hoard.import_settings", text="", icon="PREFERENCES").kind = kind
 
 
 class _Tab:
@@ -647,7 +645,7 @@ class HOARD_PT_product(_Tab, bpy.types.Panel):
             elif 0 <= ask.file < len(s.files):
                 item = s.files[ask.file]
                 self.file(context, layout, ask, item)
-                if item.kind == contents.PREFAB:
+                if item.kind in (contents.PREFAB, contents.SCENE):
                     self.parts(context, layout, ask.file, item)
                 big = min(_across(context) - 1, max(_tall(context) / 2, 10))
                 picture = listed and seeing.picture(item, _sharp(context, big))   # (it's big enough already, among the pictures)
@@ -715,7 +713,7 @@ class HOARD_PT_product(_Tab, bpy.types.Panel):
     def kinds(context, layout, ask, held):
         """The kinds of file it has, to choose one: over as many lines as they need."""
         col, row, room = layout.column(align=True), None, 0
-        for kind, name in ((contents.PREFAB, "Prefabs"), (contents.MODEL, "Models"), (contents.BLEND, "Blend files"),
+        for kind, name in ((contents.PREFAB, "Prefabs"), (contents.SCENE, "Scenes"), (contents.MODEL, "Models"), (contents.BLEND, "Blend files"),
                            (contents.MATERIAL, "Materials"), (contents.IMAGE, "Images")):
             n = len(held.of(kind))
             if not n:
@@ -735,11 +733,10 @@ class HOARD_PT_product(_Tab, bpy.types.Panel):
         _wrapped(sub, context, say("{} of {} ticked").format(len(ticked), len(session.state.contents.of(contents.MODEL))) + f" ({_size(sum(f.size or 0 for f in ticked))})")
         col = layout.column(align=True)
         col.scale_y = 1.4
-        col.operator("hoard.import_models", icon="IMPORT", translate=False,
+        row = col.row(align=True)
+        row.operator("hoard.import_models", icon="IMPORT", translate=False,
                      text=say("Import {} Models").format(len(ticked)) if len(ticked) > 1 else say("Import 1 Model"))
-        layout.prop(ask, "textures")
-        if any(f.name.lower().endswith(".fbx") for f in ticked):
-            layout.prop(ask, "within")
+        _settings_button(row, contents.MODEL)
 
     @staticmethod
     def file(context, layout, ask, item):
@@ -755,17 +752,19 @@ class HOARD_PT_product(_Tab, bpy.types.Panel):
             op = row.operator("hoard.import_picture", text="As a material", icon="MATERIAL")
             op.at, op.material = ask.file, True
             return
+        if item.kind == contents.SCENE:
+            row = col.row(align=True)
+            _import_button(row, item, ask.file, text="Import", icon="IMPORT")
+            _settings_button(row, item.kind)
+            sub = layout.column()
+            sub.active = False
+            _wrapped(sub, context, say("Its models and prefabs come in where the scene has them. Lights, cameras, terrain and scripts stay in Unity."), "INFO")
+            return
         if item.kind in (contents.PREFAB, contents.MATERIAL):
-            _import_button(col, item, ask.file, text="Import", icon="IMPORT")
-            if item.kind == contents.PREFAB:
-                col = layout.column(align=True)
-                col.prop(ask, "merge")
-                row = col.row()
-                row.active = ask.merge
-                row.prop(ask, "on_avatar")
-                col.prop(ask, "held_so")
-                col.prop(ask, "within")
-            else:
+            row = col.row(align=True)
+            _import_button(row, item, ask.file, text="Import", icon="IMPORT")
+            _settings_button(row, item.kind)
+            if item.kind == contents.MATERIAL:
                 sub = layout.column()
                 sub.active = False
                 _wrapped(sub, context, say("Or drag its picture or its name onto a part of something in the 3D View."), "VIEW_PAN")
@@ -776,10 +775,9 @@ class HOARD_PT_product(_Tab, bpy.types.Panel):
         if not importing.importers(item.name):
             _wrapped(layout, context, say("This Blender can't open {} files.").format(os.path.splitext(item.name)[1].lower()), "INFO")
             return
-        _import_button(col, item, ask.file, text="Import", icon="IMPORT")
-        layout.prop(ask, "textures")
-        if item.name.lower().endswith(".fbx"):
-            layout.prop(ask, "within")
+        row = col.row(align=True)
+        _import_button(row, item, ask.file, text="Import", icon="IMPORT")
+        _settings_button(row, item.kind)
         if item.name.lower().endswith(".vrm") and not importing.operator("import_scene.vrm"):
             _wrapped(layout, context, say("With the VRM add-on, Blender also brings in its expressions, springs and materials."), "INFO")
 
@@ -834,6 +832,8 @@ def _said(made: dict) -> list[tuple[str, str]]:
         out = [(" ".join(words), "NONE")]
     else:
         out = [(say("There's nothing to see in it. Prefabs like this hold things such as settings, sounds or lights."), "INFO")]
+    if made.get("left"):
+        out.append((say("Not brought in: {}.").format(importing.not_brought(made["left"])), "INFO"))
     needs = sum(made["needs"].values())
     if needs:
         out.append((say("Files it uses that Hoard couldn't find: {}.").format(needs), "ERROR"))
@@ -1059,14 +1059,14 @@ class HOARD_OT_whats_in_it(bpy.types.Operator):
     """What a prefab is made of."""
     bl_idname = "hoard.whats_in_it"
     bl_label = "What's in It"
-    bl_description = "List this prefab's parts, their materials, and what's hidden at first, without importing it"
+    bl_description = "List this prefab's or scene's parts, their materials, and what's hidden at first, without importing it"
     bl_options = {"INTERNAL"}
     at: IntProperty(default=-1, options={"HIDDEN", "SKIP_SAVE"})
 
     def execute(self, context):
         """Read it, and show it; or put it away again."""
         s = session.state
-        if not 0 <= self.at < len(s.files) or s.files[self.at].kind != contents.PREFAB:
+        if not 0 <= self.at < len(s.files) or s.files[self.at].kind not in (contents.PREFAB, contents.SCENE):
             return {"CANCELLED"}
         item = s.files[self.at]
         if s.open_parts == seeing.key(item):
