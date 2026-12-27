@@ -1,5 +1,14 @@
 # Changelog
 
+## 6.0.0-beta.13
+
+### Fixed
+
+- **A repository a DNS filter blocks says so** (#814): NextDNS, Pi-hole, AdGuard and a VPN's own DNS (Tailscale's) answer
+  0.0.0.0 for a site they block, and Hoard said that site "points at an address on this computer or your network". It now
+  says a DNS filter blocks it, and to allow it there. Blocking free hosting sites blocks most VPM repositories, which are on
+  GitHub Pages.
+
 ## 6.0.0-beta.12
 
 ### Fixed
