@@ -48,6 +48,8 @@ def blocked_here(error: BaseException) -> bool:
         chain.append(e)
         stack += [e.__cause__, e.__context__, *(getattr(e, "args", None) or ())]
     text = " ".join(str(e) for e in chain)
+    if "is blocked by a DNS filter" in text or "points at an address on this computer" in text:
+        return False   # (Hoard's own refusal of the address a name gave, not something on this computer blocking it)
     connecting = "Connection aborted" in text or any(
         isinstance(e, ConnectionError) or type(e).__name__ in ("ConnectionError", "ProtocolError", "NewConnectionError")
         for e in chain)

@@ -307,6 +307,26 @@ class WhyNotFetched(IsolatedTestCase):
         self.assertEqual(self.why(PermissionError("10.0.0.5 points at an address on this computer or your network")),
                          "10.0.0.5 points at an address on this computer or your network")
 
+    def test_a_dns_filters_block_is_said_as_one(self):
+        """NextDNS, Pi-hole and their like answer 0.0.0.0 (or ::) for a name they block: said as a DNS filter's block,
+        not as "is this computer online?" or "an address on your network" (every GitHub Pages repository at once)."""
+        import socket
+        from hoard import net, safety
+        from hoard.vpm import fetch
+        for blocked in ("0.0.0.0", "::"):
+            family = socket.AF_INET6 if ":" in blocked else socket.AF_INET
+            answer = [(family, socket.SOCK_STREAM, 6, "", (blocked, 443) if family == socket.AF_INET else (blocked, 443, 0, 0))]
+            with self.subTest(blocked), mock.patch("socket.getaddrinfo", return_value=answer):
+                with self.assertRaises(PermissionError) as refused:
+                    safety._public_addresses("lilxyzw.github.io", 443)
+                self.assertIn("lilxyzw.github.io is blocked by a DNS filter", str(refused.exception))
+                with self.assertRaises(fetch.FetchError) as said:
+                    fetch.get_json_bytes("https://lilxyzw.github.io/vpm-repos/vpm.json")
+                self.assertTrue(str(said.exception).startswith("lilxyzw.github.io is blocked by a DNS filter"),
+                                str(said.exception))
+                self.assertFalse(net.blocked_here(self.wrapped(refused.exception)),
+                                 "not security software on this computer: the DNS filter's answer, refused by Hoard")
+
     def test_offline_and_slow(self):
         import requests
         import socket

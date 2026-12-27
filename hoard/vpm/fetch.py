@@ -106,10 +106,12 @@ def _why(e: Exception) -> str:
         chain.append(x)
         stack += [x.__cause__, getattr(x, "reason", None), *(getattr(x, "args", None) or ()), x.__context__]
     text = " ".join(str(x) for x in chain)
-    for x in chain:   # (Hoard's own refusals, as they say them: an address on your network, a retired store's site)
+    for x in chain:   # (Hoard's own refusals, as they say them: a DNS filter's block, an address on your network,
+                      # a retired store's site)
         said = str(x)
         if isinstance(x, OSError) and not isinstance(x, requests.RequestException) \
-                and ("points at an address on this computer" in said or "Hoard doesn't connect" in said):
+                and ("points at an address on this computer" in said or "Hoard doesn't connect" in said
+                     or "is blocked by a DNS filter" in said):
             return said[:300]
     if any(isinstance(x, ssl.SSLCertVerificationError) for x in chain) or "CERTIFICATE_VERIFY_FAILED" in text:
         return ("its security certificate couldn't be checked (security software or a VPN that looks inside secure "
