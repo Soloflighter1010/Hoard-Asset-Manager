@@ -19,7 +19,7 @@ import bpy
 from bpy.props import BoolProperty, CollectionProperty, IntProperty, StringProperty
 from mathutils import Matrix
 
-from . import assembling, constraining, contents, library, materials, preparing, session, shaping, switching, unpacking, wearing
+from . import assembling, constraining, contents, library, materials, memory, preparing, session, shaping, switching, unpacking, wearing
 from .shared import fbxparts
 from .words import say
 
@@ -585,6 +585,14 @@ def _texture(tree, image, look: dict, shader, down: int):
     return node
 
 
+def _size_of(image) -> int:
+    """How large a picture's file is, that keeping it in the .blend file reads in: 0 when it isn't there."""
+    try:
+        return os.path.getsize(bpy.path.abspath(image.filepath)) if image.source == "FILE" and image.filepath else 0
+    except OSError:
+        return 0
+
+
 def _pack(images) -> None:
     """Keep pictures in the .blend file: what was taken out of an archive is about to go, and a file you share would name
     the folder on your computer the others are in, and be without them."""
@@ -788,25 +796,55 @@ def bring_prefab(context, lib, product, item, held, on_avatar: bool, merge: bool
         shutil.rmtree(folder, ignore_errors=True)
 
 
-def _models_of(context, u, tools, own, within: bool):
+class _Aside:
+    """While it's open, the objects that were in this file are called something no model's are, so each model's keep their names, and
+    then they're called what they were. (_OwnNames does that for each model, and for what came in before it, which takes too long when a
+    scene brings in hundreds.)"""
+
+    def __enter__(self):
+        self.was = []
+        for ob in list(bpy.data.objects):
+            if ob.library is None:
+                name = ob.name
+                try:
+                    ob.name = f"hoard was {len(self.was)}"
+                except (AttributeError, RuntimeError):
+                    continue
+                self.was.append((ob, name))
+        return self
+
+    def __exit__(self, *exc):
+        for ob, name in self.was:
+            try:
+                ob.name = name
+            except ReferenceError:   # (one an importer took away)
+                continue
+        return False
+
+
+def _models_of(context, u, tools, own, within: bool, watch: memory.Watch | None = None):
     """Each model a prefab or a scene uses, brought in once, in own: (kits ({its GUID: an assembling.Kit}), what went wrong, called ({a name each
-    object and material is given for now: what it's called in its model}), whose ({that name: its model's GUID})). A generator, as bring_models is."""
+    object and material is given for now: what it's called in its model}), whose ({that name: its model's GUID})). watch: a scene's, which
+    stops it (Short) when memory runs low. A generator, as bring_models is."""
     kits, wrong, called, whose = {}, [], {}, {}
-    for n, guid in enumerate(u.prefab.models):
-        yield holding(lambda tell, stop: stop(), say("Hoard: importing {} of {}. Esc to stop.").format(n + 1, len(u.prefab.models)))
-        path = u.package.picture(guid)
-        if path is None or path.suffix.lower() != ".fbx":   # (said, with what else it couldn't read)
-            continue
-        try:
-            with _OwnNames("objects") as names:
-                made, _ = _bring_in(context, u.package.items[guid], path, tools, own, within)
-        except Failed as e:
-            wrong.append(str(e))
-            continue
-        kits[guid] = assembling.Kit(made["objects"], list(u.prefab.shapes.get(guid, {})), names.names)
-        for k, thing in enumerate((*made["objects"], *made["materials"])):   # (so that a part can be called what it is in Unity)
-            called[f"hoard {n} {k}"], thing.name = thing.name, f"hoard {n} {k}"
-            whose[f"hoard {n} {k}"] = guid
+    with _Aside() if watch is not None else contextlib.nullcontext():
+        for n, guid in enumerate(u.prefab.models):
+            yield holding(lambda tell, stop: stop(), say("Hoard: importing {} of {}. Esc to stop.").format(n + 1, len(u.prefab.models)))
+            if watch is not None and watch.short():
+                raise Short(n, len(u.prefab.models))
+            path = u.package.picture(guid)
+            if path is None or path.suffix.lower() != ".fbx":   # (said, with what else it couldn't read)
+                continue
+            try:
+                with _OwnNames("objects") if watch is None else contextlib.nullcontext() as names:
+                    made, _ = _bring_in(context, u.package.items[guid], path, tools, own, within)
+            except Failed as e:
+                wrong.append(str(e))
+                continue
+            kits[guid] = assembling.Kit(made["objects"], list(u.prefab.shapes.get(guid, {})), names.names if names else {ob: ob.name for ob in made["objects"]})
+            for k, thing in enumerate((*made["objects"], *made["materials"])):   # (so that a part can be called what it is in Unity)
+                called[f"hoard {n} {k}"], thing.name = thing.name, f"hoard {n} {k}"
+                whose[f"hoard {n} {k}"] = guid
     return kits, wrong, called, whose
 
 
@@ -915,6 +953,14 @@ def _assemble(context, u, item, kits: dict, own, avatar, merge: bool, within: bo
 STEP = 0.25                      # seconds of putting a scene together, at most, between looks at Esc and the status bar
 
 
+class Short(Failed):
+    """Blender was running out of memory partway through a scene, so it was stopped and taken back: at which step of how many."""
+
+    def __init__(self, at: int, of: int):
+        super().__init__(say("Blender was running out of memory, so Hoard stopped the scene at {}% and took it back. Close other programs, "
+                             "untick With Unity's materials in Import Settings, or import its prefabs one at a time.").format(at * 100 // max(of, 1)))
+
+
 def not_brought(left: dict) -> str:
     """What a scene holds that isn't brought in, in words: "lights (3), cameras (1)"."""
     names = {"light": say("lights"), "camera": say("cameras"), "terrain": say("terrains"), "particle system": say("particle systems"),
@@ -942,10 +988,11 @@ def bring_scene(context, lib, product, item, held, within: bool = True, held_so:
         _object_mode(context)
         before, was, top = _held(), _all_held(), _own_collection(context, product)
         try:
+            watch = memory.Watch()
             scene = bpy.data.collections.new(Path(item.name).stem[:60])
             top.children.link(scene)
-            kits, wrong, called, whose = yield from _models_of(context, u, tools, scene, within)
-            maker, looks, shared = materials.Maker(u.package.picture, how.matcaps, how.glow), {}, {}
+            kits, wrong, called, whose = yield from _models_of(context, u, tools, scene, within, watch)
+            maker, looks, shared, names = materials.Maker(u.package.picture, how.matcaps, how.glow), {}, {}, {}
 
             def material(ref):
                 """A Unity material as Blender's, made once for the whole scene; None, and the model's own stays, when they aren't wanted."""
@@ -955,16 +1002,21 @@ def bring_scene(context, lib, product, item, held, within: bool = True, held_so:
                     look = u.package.look(ref[0]) if ref[0] else None
                     looks[ref] = maker.make(look) if look else None
                 return looks[ref]
-            objects, rigs, unplaced, past, how_many, left, toggles = [], [], [], set(), 0, 0, 0
+            objects, rigs, unplaced, past, how_many, left, toggles, groups = [], [], [], set(), 0, 0, 0, {}
             began = time.monotonic()
             with _Into(context, scene):
                 for k, (part, dressed) in enumerate(u.rooms):
                     if time.monotonic() - began > STEP:
                         yield holding(lambda tell, stop: stop(), say("Hoard: putting the scene together, {}%. Esc to stop.").format(k * 100 // len(u.rooms)))
                         began = time.monotonic()
-                    own = bpy.data.collections.new(assembling.free_name(bpy.data.collections, part.roots[0].name or "GameObject"))
-                    scene.children.link(own)
-                    work = assembling.Assembler(context, part, dressed, kits, own, material, share=shared)
+                    if watch.short():
+                        raise Short(k, len(u.rooms))
+                    own = groups.get(id(part.top))   # (a collection for each of its top objects: its parts go in that)
+                    if own is None:
+                        own = groups[id(part.top)] = bpy.data.collections.new(
+                            assembling.free_name(bpy.data.collections, part.top.name or "GameObject", tried=names.setdefault("collections", {})))
+                        scene.children.link(own)
+                    work = assembling.Assembler(context, part, dressed, kits, own, material, share=shared, names=names)
                     work.run()
                     made = list(work.made.values())
                     unplaced += work.left_out
@@ -978,6 +1030,7 @@ def bring_scene(context, lib, product, item, held, within: bool = True, held_so:
                         shown_all(work, dressed)
                     objects += made
                     rigs += [rig.ob for rig in work.rigs]
+                for own in groups.values():
                     here = list(own.objects)
                     if len(here) == 1:   # (one object by itself needs no collection: it goes in the scene's, hidden or not as it was)
                         hidden = here[0].hide_get()
@@ -989,6 +1042,9 @@ def bring_scene(context, lib, product, item, held, within: bool = True, held_so:
             assembling.clear(kits)
             if not objects:
                 raise Failed(say("There's nothing to see in {}: it's only settings, or Hoard couldn't find what it uses.").format(item.name))
+            pictures = sum(_size_of(i) for i in bpy.data.images if i.as_pointer() not in was["images"] and not i.packed_file)
+            if watch.short(pictures):   # (they're kept in the file next, as large as they are)
+                raise Short(len(u.rooms), len(u.rooms))
             missing = yield from _their_own(lib, product, held, u, called, whose, folder)
         except BaseException:
             _take_back(was)

@@ -1,4 +1,4 @@
-<!-- Translated from Hoard-for-Blender-Guide (English 73e2f80f77a6). When the English page changes: python3 scripts/wiki_translations.py --diff -->
+<!-- Translated from Hoard-for-Blender-Guide (English 4d446bbce5ab). When the English page changes: python3 scripts/wiki_translations.py --diff -->
 <p><sub><a href="Hoard-for-Blender-Guide">English</a> · <a href="Hoard-for-Blender詳しいガイド">日本語</a> · <b>한국어</b> · AI의 도움을 받아 영어판에서 번역한 페이지예요. 영어판과 내용이 다르면 영어판이 맞는 정보예요. 이상한 번역을 찾으면 <a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=translation.yml">번역 수정</a>으로 알려 주세요.</sub></p>
 
 [Hoard for Blender](Hoard-for-Blender-사용법)의 모든 것을 하나씩 설명하는 페이지예요. 모든 버튼과 설정, 가져오기가 파일에 무엇을 하는지, 메시지가 무슨 뜻인지 알 수 있어요. 무엇을 할 수 있는지 빠르게 보고 싶다면 [Hoard for Blender 사용법](Hoard-for-Blender-사용법)이 더 짧아요.
@@ -372,6 +372,7 @@ PhysBones, 콘택트, 라이트, 사운드, 애니메이션은 Unity에 남아�
 - **들어오지 않는 것:** 라이트, 카메라, 터레인, 파티클, 리플렉션 프로브와 라이트 프로브, 사운드, 스프라이트, 라인과 트레일, 3D 텍스트, UI, 비디오, 윈드 존, 스크립트, 라이트맵, 씬의 하늘과 안개. 각각 몇 개를 넣지 않았는지 메시지에 나오고, 가져오기 전에 **들어 있는 것**에서도 알 수 있어요.
 - **Unity가 만든 메시**(ProBuilder나 스크립트로 만든 것 등)는 어느 모델 파일에도 없어서 들어올 수 없어요. 넣지 못한 파트의 이름이 메시지에 나와요.
 - **큰 씬**은 시간이 걸려요. 얼마나 됐는지는 상태 표시줄에 나오고, **Esc**로 멈추면 아무것도 남지 않아요. 프로젝트의 씬은 그 자리에서 읽기만 해요.
+- **메모리가 모자랄 것 같으면**(0.8.1) Windows나 Linux가 Blender를 닫아 버리기 전에 Hoard가 씬을 멈추고, 가져온 것을 되돌리고, 그렇다고 알려 줘요. Blender의 되돌리기용 몫도 남겨 둬요. 다른 프로그램을 닫거나, **가져오기 설정**에서 **Unity 머티리얼도 함께**를 끄거나, 씬의 프리팹을 하나씩 가져와 보세요.
 
 [가져오기 설정](#가져오기-설정)은 **아마튜어 합치기**와 **아바타에 입히기**를 빼면 프리팹과 같아요.
 

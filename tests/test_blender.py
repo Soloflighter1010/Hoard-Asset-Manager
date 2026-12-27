@@ -44,7 +44,7 @@ class Built(IsolatedTestCase):
         package = types.ModuleType("hoard_blender_test")
         package.__path__ = [str(top / "installed" / build_blender.NAME)]
         with mock.patch.dict(sys.modules, {"hoard_blender_test": package}):
-            for name in ("library", "contents", "pictures", "unity", "credits", "unpacking"):
+            for name in ("library", "contents", "pictures", "unity", "credits", "unpacking", "memory"):
                 setattr(cls, name, importlib.import_module(f"hoard_blender_test.{name}"))
         models = top / "models"
         (models / "textures").mkdir(parents=True)
@@ -288,7 +288,7 @@ class YourUnityProjects(Built):
         package = self.contents.look(self.lib, product)
         found = []
         for where, listed in ((p, held), (product, package)):
-            [scene] = listed.of("SCENE")
+            [scene] = [i for i in listed.of("SCENE") if i.name == "Showroom.unity"]
             self.assertEqual(scene.path.rsplit("/", 2)[-2:], ["Scenes", "Showroom.unity"])
             with tempfile.TemporaryDirectory() as a, tempfile.TemporaryDirectory() as b:
                 got = self.unpacking.prefab(self.lib, where, scene, listed, Path(a), lambda part: None, lambda: None)
@@ -301,6 +301,44 @@ class YourUnityProjects(Built):
             self.assertEqual((got.missing, parts["left"]), ({}, {"light": 2, "camera": 1}))
         self.assertEqual(found[0], found[1])
         self.assertEqual(everything(self.mine), before, "nothing in the project is touched")
+
+    def test_a_big_scene_is_put_together_a_part_at_a_time(self):
+        """A top object of more parts than are put together at once, a child at a time; an avatar whole, each copy by itself; and once it's
+        worked out, what it no longer needs let go of."""
+        product = self.lib.by_key["Booth/Prefab Maker/Whole Avatar"]
+        package = self.contents.look(self.lib, product)
+        [crowd] = [i for i in package.of("SCENE") if i.name == "Crowd.unity"]
+        with tempfile.TemporaryDirectory() as folder:
+            got = self.unpacking.prefab(self.lib, product, crowd, package, Path(folder), lambda part: None, lambda: None)
+        tops = [(part.top.name, part.roots[0].name, part.alone) for part, _ in got.rooms]
+        self.assertEqual(tops, [("Field", f"Stone {k}", False) for k in range(45)] + [("Kitsu", "Kitsu", False)] * 2)
+        self.assertEqual([len(part.nodes) for part, _ in got.rooms[:2]], [1, 1], "each stone by itself")
+        self.assertEqual([dressed.avatar is not None for _, dressed in got.rooms[-2:]], [True, True])
+        self.assertIsNot(got.rooms[-2][0].roots[0], got.rooms[-1][0].roots[0])
+        self.assertEqual([g for g in got.package.texts if got.package.items[g].kind != "MATERIAL"], [], "the scene's text and its prefabs' are let go")
+        self.assertEqual([s for n in got.prefab.nodes for s in n.scripts], [], "and its scripts, which aren't constraints")
+        self.assertGreater(len(self.unpacking.parts_of(got.prefab.roots[0])), self.unpacking.MOST_IN_ROOM)
+        # (one with a mesh of its own, and more than are put together at once inside it: itself, alone, then them)
+        field = got.prefab.roots[0]
+        field.mesh = ("a", 1)
+        self.assertEqual(self.unpacking.parts_of(field)[:2], [(field, True), (field.children[0], False)])
+
+    def test_how_much_memory_is_left(self):
+        memory = self.memory
+        free, mine = memory.available(), memory.used()
+        if sys.platform.startswith("linux") or os.name == "nt":
+            self.assertGreater(free, 0)
+            self.assertGreater(mine, 0)
+        watch = memory.Watch()
+        with mock.patch.object(memory, "available", lambda: memory.FLOOR - 1):
+            self.assertTrue(watch.short(), "less than Blender needs to go on")
+        with mock.patch.object(memory, "available", lambda: memory.FLOOR + (1 << 30)):
+            self.assertFalse(watch.short())
+            self.assertTrue(watch.short(2 << 30), "nor room for what's to come")
+            with mock.patch.object(memory, "used", lambda: (watch.began or 0) + (4 << 30)):
+                self.assertTrue(watch.short(), "nor for the undo step of what's come in")
+        with mock.patch.object(memory, "available", lambda: None):
+            self.assertFalse(watch.short(), "where nothing can be told, nothing is stopped")
 
     def test_an_archive_listed_before_scenes_is_read_again(self):
         product = self.lib.by_key["Booth/Prefab Maker/Whole Avatar"]

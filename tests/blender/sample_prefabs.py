@@ -14,7 +14,7 @@ GUID = {n: f"{k:032x}" for k, n in enumerate((
     "Red.mat", "FX.controller", "Values.asset", "Scarf on.anim", "Scarf off.anim", "Badge off.anim", "skin.png", "cloth.png", "Bare.prefab", "Broken.prefab", "Plain.prefab",
     "Unpacked.prefab", "Twins.prefab", "Brooch.prefab", "Single.fbx", "Single.prefab", "Old jacket.fbx", "Old jacket.prefab",
     "Cape.fbx", "All unpacked.prefab", "Cape alone.prefab", "Odd.fbx", "Odd.prefab", "Held.prefab", "Moved.prefab", "Shiny.mat", "matcap.png", "mask.png", "Held jacket.prefab",
-    "Showroom.unity", "Lamp.prefab", "Lamps.unity", "Fitted.prefab", "Menu.asset", "Clothes menu.asset"), 0xE00)}
+    "Showroom.unity", "Lamp.prefab", "Lamps.unity", "Fitted.prefab", "Crowd.unity", "Menu.asset", "Clothes menu.asset"), 0xE00)}
 CUBE = "{fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}"
 NONE = "{fileID: 0}"
 DESCRIPTOR = "{fileID: 542108242, guid: 67cc4cb7839cd3741b63733d5adf0442, type: 3}"
@@ -373,7 +373,8 @@ def scene() -> dict:
     - Rocks: three of Unity's cubes, a metre apart, three metres back; two in red, the third in skin.
     - Hat: Hat.prefab by itself, its top object listed as Unity 2022 lists one: by its Transform.
     - Sun: a light. Main Camera: a camera. Lamp: a light that's switched off.
-    And the settings every scene has, which are nothing to see.
+    And the settings every scene has, which are nothing to see. And Crowd.unity, as a scene saved before Unity 2022 is: Field, 45 of Unity's
+    cubes in rows, more than are put together at once; and Kitsu.prefab twice, two metres to either side.
     """
     rocks = [*thing(40, "Rocks", 0, (0, 0, 3)), *thing(50, "Rock 1", 41, (-1, 0, 0), cube(50, "Red.mat")), *thing(60, "Rock 2", 41, (0, 0, 0), cube(60, "Red.mat")),
              *thing(70, "Rock 3", 41, (1, 0, 0), cube(70, "Skin.mat"))]
@@ -383,7 +384,9 @@ def scene() -> dict:
                 used(HATS, "Hat.prefab"), stand_in(31, 4, "Transform", "Hat.prefab", 11, HATS),
                 used(SHOWN, "Kitsu.prefab", [(102, "m_LocalPosition.x", 2)]),
                 (1660057539, TOP, "SceneRoots", {"m_ObjectHideFlags": 0, "m_Roots": [here(11), here(SHOWN), here(41), here(31), here(81), here(91), here(101)]}))
-    return {GUID["Showroom.unity"]: ("Assets/Kitsu/Scenes/Showroom.unity", data)}
+    crowd = text(*SETTINGS, *thing(10, "Field"), *(o for k in range(45) for o in thing(100 + 10 * k, f"Stone {k}", 11, (k % 9, 0, k // 9), cube(100 + 10 * k, "Red.mat"))),
+                 used(1 << 52, "Kitsu.prefab", [(102, "m_LocalPosition.x", -2)]), used(1 << 53, "Kitsu.prefab", [(102, "m_LocalPosition.x", 2)]))
+    return {GUID["Showroom.unity"]: ("Assets/Kitsu/Scenes/Showroom.unity", data), GUID["Crowd.unity"]: ("Assets/Kitsu/Scenes/Crowd.unity", crowd)}
 
 
 # ----------------------------------------------------------------------------- a tiny model
