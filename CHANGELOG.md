@@ -1,5 +1,12 @@
 # Changelog
 
+## 6.0.0-beta.14
+
+### New
+
+- **A secret behind the mascot.** Pet it enough times, quickly, and see what it does. Nothing in your library is changed
+  by it, and with Reduce motion nothing shakes or falls.
+
 ## 6.0.0-beta.13
 
 ### Fixed

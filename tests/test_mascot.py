@@ -10,6 +10,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+from tests.installed import needs
 from tests.isolation import IsolatedTestCase
 
 from hoard import config, diagnostics, safety, server
@@ -376,6 +377,222 @@ class InTheBar(IsolatedTestCase):
                                                  mascotRunners(host, 3); const n = host.querySelectorAll('.hm-runner').length;
                                                  host.remove(); return n; }"""), 0)
         page.evaluate("() => document.body.classList.remove('less-motion')")
+
+    # ---------- Hoard run: ten quick pets (mascot.js's mascotSecret, ui/Runner.svelte)
+    RUN_OPEN = "dialog.hr-win[open]"
+
+    def pets(self, page, n):
+        """Pet it n times, quickly, by its button."""
+        page.evaluate("() => { MASCOT.taps = []; MASCOT.flashUntil = 0; MASCOT.lastActive = Date.now(); mascotPaint(); }")
+        for _ in range(n):
+            page.click("#mascot")
+
+    def test_ten_quick_pets_open_hoard_run_and_the_library_comes_back(self):
+        page = self.open()
+        page.evaluate(self.SAY, {})
+        tiles = page.locator("#grid > *")
+        self.assertGreater(tiles.count(), 0)
+        had = page.evaluate("() => JSON.stringify(DATA.items)")
+        self.assertEqual(page.locator(".hr-win").count(), 0, "nothing of the game on the page until it's opened")
+        self.pets(page, 9)
+        page.wait_for_timeout(400)
+        self.assertEqual(page.locator(".hr-win").count(), 0, "nine aren't enough")
+        self.assertIsNone(page.get_attribute("#mascot", "data-secret"))
+        self.pets(page, 10)
+        self.assertEqual(page.get_attribute("#mascot", "data-secret"), "shake", "it shakes")
+        self.assertGreater(page.locator("#grid > .hm-fall").count(), 0, "the tiles in sight fall")
+        page.locator(self.RUN_OPEN).wait_for(timeout=5000)
+        self.assertIsNone(page.get_attribute("#mascot", "data-secret"), "done shaking")
+        self.assertTrue(page.evaluate("() => document.body.classList.contains('hm-secret')"))
+        self.assertEqual(page.evaluate("() => getComputedStyle(document.querySelector('#grid > .hm-fall')).animationName"), "hm-tile-fall")
+        self.assertEqual(page.evaluate("() => [...document.querySelectorAll('#grid > :not(.hm-fall)')].filter(t => getComputedStyle(t).visibility !== 'hidden').length"),
+                         0, "and the rest stay out of sight")
+        win = page.locator(self.RUN_OPEN)
+        self.assertEqual(win.locator("[data-runscore]").inner_text(), "Score 0")
+        self.assertEqual(win.locator("[data-runplace]").inner_text(), "The heap")
+        self.assertEqual(win.locator(".hr-me .hm").get_attribute("data-pose"), "idle", "the gold box itself, not the cat")
+        self.assertEqual(win.locator(".hr-me .hm-cat").evaluate("c => getComputedStyle(c).display"), "none")
+        self.assertGreater(win.locator("canvas").evaluate("c => c.width"), 0)
+        # Space starts it: it runs, the score climbs, and Space jumps
+        page.keyboard.press("Space")
+        page.wait_for_function("() => MASCOT.run.game().state === 'running' && MASCOT.run.game().score > 5", timeout=5000)
+        self.assertEqual(win.locator(".hr-me .hm").get_attribute("data-pose"), "run")
+        page.evaluate("() => { const g = MASCOT.run.game(); g.things = []; g.nextAt = 99999; }")   # (nothing in the way while it jumps)
+        page.keyboard.down("Space")
+        page.wait_for_function("() => MASCOT.run.game().y > 20", timeout=3000)
+        page.keyboard.up("Space")
+        page.wait_for_function("() => MASCOT.run.game().y === 0", timeout=3000)
+        heard = page.evaluate("() => [...HoardUI.runner.heard]")
+        self.assertEqual(heard[0], "start")
+        self.assertIn("jump", heard)
+        self.assertTrue(any(h.startswith("ambient:heap") for h in heard), "the heap's own sound")
+        # a box in its way: a crash, and its best kept in this browser
+        page.evaluate("() => { const g = MASCOT.run.game(); g.distance = 900; g.things.push({ kind: 'crates', x: 80, w: 22, h: 22, wide: 1, stores: [0] }); }")
+        page.wait_for_function("() => MASCOT.run.game().state === 'over'", timeout=3000)
+        self.assertEqual(win.locator(".hr-me .hm").get_attribute("data-pose"), "error")
+        best = page.evaluate("() => MASCOT.run.game().best")
+        self.assertGreaterEqual(best, 90)
+        self.assertEqual(page.evaluate("() => localStorage.getItem('hoard-run-best')"), str(best))
+        self.assertIn("A new best", win.locator(".hr-msg").inner_text())
+        self.assertIn("crash", page.evaluate("() => [...HoardUI.runner.heard]"))
+        # muted: remembered
+        win.locator("[data-runsound]").click()
+        self.assertEqual(win.locator("[data-runsound]").get_attribute("aria-pressed"), "true")
+        self.assertEqual(page.evaluate("() => localStorage.getItem('hoard-run-sound')"), "off")
+        win.locator("[data-runsound]").click()
+        # Esc: the game goes, and the library is as it was
+        win.locator(".hr-stage").focus()
+        page.keyboard.press("Escape")
+        page.wait_for_function("() => !document.querySelector('.hr-win') && !MASCOT.run", timeout=3000)
+        self.assertFalse(page.evaluate("() => document.body.classList.contains('hm-secret')"))
+        self.assertEqual(page.locator("#grid > .hm-fall").count(), 0)
+        page.wait_for_timeout(1300)
+        self.assertEqual(page.evaluate("() => [...document.querySelectorAll('#grid > *')].filter(t => getComputedStyle(t).visibility !== 'visible' || t.style.getPropertyValue('--fall-r')).length"),
+                         0, "every tile back")
+        self.assertEqual(page.evaluate("() => JSON.stringify(DATA.items)"), had, "nothing in the library changed")
+        self.assertEqual(page.evaluate("() => document.activeElement && document.activeElement.id"), "mascot")
+        self.pets(page, 10)   # (and it opens again)
+        page.locator(self.RUN_OPEN).wait_for(timeout=5000)
+        self.assertEqual(page.locator(".hr-win").count(), 1, "one game at a time")
+        page.locator(self.RUN_OPEN).locator("[data-runclose]").click()
+        page.wait_for_function("() => !document.querySelector('.hr-win')", timeout=3000)
+
+    def test_hoard_run_with_reduce_motion_shakes_nothing_and_drops_nothing(self):
+        page = self.open()
+        page.evaluate(self.SAY, {})
+        page.evaluate("() => document.body.classList.add('less-motion')")
+        self.pets(page, 10)
+        self.assertIsNone(page.get_attribute("#mascot", "data-secret"), "no shake")
+        page.locator(self.RUN_OPEN).wait_for(timeout=3000)
+        self.assertEqual(page.locator("#grid > .hm-fall").count(), 0, "no fall")
+        self.assertEqual(page.evaluate("() => [...document.querySelectorAll('#grid > *')].filter(t => getComputedStyle(t).visibility !== 'hidden').length"),
+                         0, "the tiles are out of sight all the same")
+        page.locator(self.RUN_OPEN).locator("[data-runclose]").click()
+        page.wait_for_function("() => !document.querySelector('.hr-win')", timeout=3000)
+        self.assertEqual(page.evaluate("() => [...document.querySelectorAll('#grid > *')].filter(t => getComputedStyle(t).visibility !== 'visible').length"), 0)
+        self.assertEqual(page.locator("#grid > .hm-back").count(), 0, "back without dropping in")
+        page.evaluate("() => document.body.classList.remove('less-motion')")
+
+    def test_hoard_run_is_in_the_theme_light_or_dark(self):
+        """Its colours are the theme's, read as it opens: the page's own in a dark theme, a light theme's in a light one
+        (one of your own as well: it's the same colours), and the mascot the logo's yellow in a light one."""
+        page = self.open()
+        page.evaluate(self.SAY, {})
+        cave = page.evaluate("() => getComputedStyle(document.documentElement).getPropertyValue('--cave').trim()")
+        self.pets(page, 10)
+        page.locator(self.RUN_OPEN).wait_for(timeout=5000)
+        dark = page.evaluate("() => { const p = MASCOT.run.palette(); return [p.light, p.cave]; }")
+        self.assertFalse(dark[0])
+        self.assertEqual(page.evaluate("c => { const x = document.createElement('canvas').getContext('2d'); x.fillStyle = c; return x.fillStyle; }", cave).lower(),
+                         "#%02x%02x%02x" % tuple(dark[1]))
+        self.assertGreaterEqual(page.locator(self.RUN_OPEN).evaluate("d => { const r = d.getBoundingClientRect(), g = document.querySelector('#grid').getBoundingClientRect(); "
+                                                                   "return d.classList.contains('hr-placed') ? Math.round(r.left - g.left) : -1; }"), 0,
+                                "over the library it emptied")
+        page.locator(self.RUN_OPEN).locator("[data-runclose]").click()
+        page.wait_for_function("() => !document.querySelector('.hr-win')", timeout=3000)
+        page.evaluate("""() => { document.getElementById('theme').textContent += ':root { color-scheme: light; --gold: #B07A00; --cave: #EEECE8; --bone: #2B2620; }'; }""")
+        self.pets(page, 10)
+        page.locator(self.RUN_OPEN).wait_for(timeout=5000)
+        light = page.evaluate("() => { const p = MASCOT.run.palette(); return [p.light, p.cave, p.bone, p.body]; }")
+        self.assertEqual(light, [True, [238, 236, 232], [43, 38, 32], [245, 189, 42]])
+        self.assertIn("hm-light", page.locator(self.RUN_OPEN).locator(".hr-me .hm").get_attribute("class"))
+        page.keyboard.press("Escape")
+        page.wait_for_function("() => !document.querySelector('.hr-win')", timeout=3000)
+
+
+@needs("acorn")
+class HoardRunsWorld(IsolatedTestCase):
+    """Hoard run's world (ui/runnergame.js), stepped on its own, with no page: how it jumps, ducks, crashes and scores,
+    its places, and that it can be played for minutes on end (a simple player that only looks ahead survives)."""
+    SCRIPT = r"""
+import * as w from %s;
+const out = {};
+const run = (g, s) => { for (let i = 0; i < s * 60 && g.state === 'running'; i++) w.step(g, 1 / 60); return g; };
+out.places = [0, 499, 500, 1199, 1200, 1999, 2000, 2999, 3000, 3700, 4400, 5100, 5800].map(s => w.envAt(s).id);
+out.speeds = [0, 1000, 100000].map(w.speedAt);
+let g = w.newGame({ seed: 3 }); w.start(g); g.nextAt = 1e9;
+w.jump(g); let top = 0; for (let i = 0; i < 120; i++) { w.step(g, 1 / 60); top = Math.max(top, g.y); }
+out.jump = [Math.round(top), g.y];
+g = w.newGame({ seed: 3 }); w.start(g); g.nextAt = 1e9;
+w.jump(g); w.step(g, 1 / 60); w.release(g); let hop = 0; for (let i = 0; i < 120; i++) { w.step(g, 1 / 60); hop = Math.max(hop, g.y); }
+out.hop = Math.round(hop);
+const stand = w.body(g); w.duck(g, true); const low = w.body(g);
+out.duck = [stand.b - stand.t, low.b - low.t];
+const alertAt = y => ({ kind: 'alert', x: w.RUNNER.x + 36, y, r: 12, wobble: 0 });
+out.mid = [w.hits(stand, w.box(alertAt(w.FLOOR - 47))), w.hits(low, w.box(alertAt(w.FLOOR - 47)))];
+out.high = w.hits(stand, w.box(alertAt(w.FLOOR - 92)));
+g = w.newGame({ seed: 4, best: 30 }); w.start(g); g.nextAt = 1e9; run(g, 1); w.events(g);
+g.things.push({ kind: 'crates', x: w.RUNNER.x + 30, w: 22, h: 22, wide: 1, stores: [0] }); w.step(g, 1 / 60);
+out.crash = [g.state, g.best === g.score && g.newBest, w.events(g)];
+g = w.newGame({ seed: 5 }); w.start(g); g.nextAt = 1e9; run(g, .5); const before = g.score;
+g.things.push({ kind: 'spark', x: w.RUNNER.x + 36, y: w.FLOOR - 30, r: 9, got: false }); w.step(g, 1 / 60);
+out.spark = [g.score - before >= w.SPARK_POINTS, w.events(g).includes('spark'), g.things.length];
+const a = w.newGame({ seed: 9 }), b = w.newGame({ seed: 9 }); w.start(a); w.start(b); run(a, 20); run(b, 20);
+out.same = JSON.stringify(a.things) === JSON.stringify(b.things) && a.score === b.score;
+out.lived = [];
+for (let seed = 1; seed <= 12; seed++) {
+  const p = w.newGame({ seed, width: 900 }); w.start(p);
+  for (let i = 0; i < 60 * 150 && p.state === 'running'; i++) {
+    const me = w.body(p), sp = w.speedAt(p.score);
+    const next = p.things.filter(t => t.kind !== 'spark' && w.box(t).r > me.l).sort((x, y) => x.x - y.x)[0];
+    let down = false;
+    if (next) {
+      const gap = w.box(next).l - me.r, mid = next.kind === 'alert' && next.y > w.FLOOR - 70 && next.y < w.FLOOR - 30;
+      const high = next.kind === 'alert' && next.y <= w.FLOOR - 70;
+      if (mid) down = gap < sp * .25; else if (!high && gap > 0 && gap < sp * .16 && p.y === 0) w.jump(p);
+    }
+    w.duck(p, down); w.step(p, 1 / 60); w.events(p);
+  }
+  out.lived.push(p.state === 'running' ? p.score : -p.score);
+}
+let idle = w.newGame({ seed: 1 }); w.start(idle); run(idle, 60);
+out.idle = idle.state;
+console.log(JSON.stringify(out));
+"""
+
+    @classmethod
+    def setUpClass(cls):
+        import subprocess
+        src = cls.SCRIPT % json.dumps((REPO / "ui" / "runnergame.js").as_uri())
+        done = subprocess.run(["node", "--input-type=module", "-e", src], capture_output=True, text=True, timeout=120)
+        if done.returncode:
+            raise AssertionError(done.stderr)
+        cls.out = json.loads(done.stdout)
+
+    def test_its_places_and_how_fast_it_goes(self):
+        self.assertEqual(self.out["places"], ["heap", "heap", "lane", "lane", "night", "night", "vault", "vault",
+                                              "heap", "lane", "night", "vault", "heap"], "four places, then round again")
+        self.assertEqual(self.out["speeds"][0], 380)
+        self.assertGreater(self.out["speeds"][1], self.out["speeds"][0], "faster as the score climbs")
+        self.assertEqual(self.out["speeds"][2], 920, "up to a point")
+
+    def test_a_jump_a_short_hop_and_a_duck(self):
+        top, landed = self.out["jump"]
+        self.assertGreater(top, 120, "over a stack of three boxes")
+        self.assertEqual(landed, 0, "and down again")
+        self.assertLess(self.out["hop"], top - 50, "let go early: a short hop")
+        stand, low = self.out["duck"]
+        self.assertLess(low, stand)
+        self.assertEqual(self.out["mid"], [True, False], "a \"!\" at head height: ducked under")
+        self.assertFalse(self.out["high"], "a high one: run under it")
+
+    def test_a_crash_ends_it_and_keeps_a_best(self):
+        state, best, happened = self.out["crash"]
+        self.assertEqual(state, "over")
+        self.assertTrue(best)
+        self.assertIn("crash", happened)
+
+    def test_a_spark_is_points(self):
+        self.assertEqual(self.out["spark"], [True, True, 0])
+
+    def test_the_same_seed_the_same_run(self):
+        self.assertTrue(self.out["same"])
+
+    def test_it_can_be_played_and_lost(self):
+        """A player who only looks ahead runs two and a half minutes every time, through every place; one who does
+        nothing doesn't last a minute."""
+        self.assertTrue(all(s > 3000 for s in self.out["lived"]), self.out["lived"])
+        self.assertEqual(self.out["idle"], "over")
 
 
 if __name__ == "__main__":
