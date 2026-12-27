@@ -1,7 +1,8 @@
-"""What a Unity prefab, or a material, needs from the downloads it's in: everything it names by its GUID, however many
+"""What a Unity prefab, a scene or a material needs from the downloads it's in: everything it names by its GUID, however many
 prefabs deep, and nothing else. What it comes to is worked out here too, beside Blender. No Blender in this file."""
 from __future__ import annotations
 
+import copy
 import re
 from pathlib import Path
 
@@ -90,13 +91,15 @@ class InProject(Package):
             return None
 
     def meta(self, guid: str) -> str:
-        """A model's settings."""
-        path = self.picture(guid)
-        try:
-            with open(f"{path}.meta", "rb") as fh:
-                return fh.read(unitymaterials.MAX_READ).decode("utf-8", "replace") if path else ""
-        except OSError:
-            return ""
+        """A model's settings, read once (a scene can ask for one model's many times)."""
+        if guid not in self.metas:
+            path = self.picture(guid)
+            try:
+                with open(f"{path}.meta", "rb") as fh:
+                    self.metas[guid] = fh.read(unitymaterials.MAX_READ).decode("utf-8", "replace") if path else ""
+            except OSError:
+                self.metas[guid] = ""
+        return self.metas[guid]
 
     def material(self, guid: str) -> unitymaterials.Material | None:
         """A material, read once."""
@@ -115,7 +118,7 @@ def _read_texts(lib, product, where: tuple, package: Package, tell, stop) -> Non
         """The ones that are read."""
         nonlocal total
         which = kinds.get(guid)
-        text, other = part == "asset" and which in (contents.PREFAB, contents.MATERIAL), part == "asset" and guid not in package.items
+        text, other = part == "asset" and which in contents.TEXTS, part == "asset" and guid not in package.items
         if not (text or part == "asset.meta" and which == contents.MODEL) and not (other and size <= animators.MAX_CONTROLLER) or \
                 size > prefabs.MAX_PREFAB or total + size > MOST_TEXT:
             return False
@@ -142,7 +145,7 @@ def _named(package: Package, first: str) -> tuple[set[str], set[tuple]]:
     while waiting:
         guid = waiting.pop()
         item = package.items.get(guid)
-        if item is not None and item.kind in (contents.PREFAB, contents.MATERIAL) and guid not in package.texts:
+        if item is not None and item.kind in contents.TEXTS and guid not in package.texts:
             more.add(item.archive)
         text = package.texts.get(guid) or package.metas.get(guid, "").encode()
         for found in map(bytes.decode, _GUID.findall(text)):
@@ -156,15 +159,23 @@ def _named(package: Package, first: str) -> tuple[set[str], set[tuple]]:
 def parts(lib, product, item, held, folder: Path, stop) -> dict:
     """What a prefab is made of, to read (prefabparts.said). Its models are taken out into folder. Raises contents.CantOpen."""
     got = prefab(lib, product, item, held, folder, lambda part: None, stop, pictures=False)
-    return prefabparts.said(got.prefab, got.dressed, got.package)
+    return {**prefabparts.said(got.prefab, got.dressed, got.package), "left": dict(got.prefab.left)}
 
 
 class Unpacked:
     """A prefab ready to be put together: prefab, dressed, package (where its files are), and missing (how many of what it uses
-    isn't in the product: {"a model": 2, "a material": 1}) and used (its parts' materials, by GUID)."""
+    isn't in the product: {"a model": 2, "a material": 1}) and used (its parts' materials, by GUID). A scene's has rooms too: [(one of
+    its top objects, as a prefab of its own, and how that's dressed)], each put together by itself, since each can be an avatar."""
 
-    def __init__(self, prefab, dressed, package, missing, used):
-        self.prefab, self.dressed, self.package, self.missing, self.used = prefab, dressed, package, missing, used
+    def __init__(self, prefab, dressed, package, missing, used, rooms=()):
+        self.prefab, self.dressed, self.package, self.missing, self.used, self.rooms = prefab, dressed, package, missing, used, list(rooms)
+
+
+def room(made: prefabs.Prefab, root: prefabs.Node) -> prefabs.Prefab:
+    """One of a scene's top objects, as a prefab of its own: what's known of its models is the scene's, shared."""
+    out = copy.copy(made)
+    out.roots = [root]
+    return out
 
 
 def _all_texts(lib, product, item, package: Package, tell, stop) -> set[str]:
@@ -180,7 +191,8 @@ def _all_texts(lib, product, item, package: Package, tell, stop) -> set[str]:
 
 
 def prefab(lib, product, item, held, folder: Path, tell, stop, pictures: bool = True) -> Unpacked:
-    """Everything a prefab needs, taken out into folder, and what it comes to. pictures: its materials' too. Raises contents.CantOpen."""
+    """Everything a prefab (or a scene) needs, taken out into folder, and what it comes to. pictures: its materials' too. Raises
+    contents.CantOpen."""
     if held.guids is not None:
         return _put_together(item, InProject(lib, product, held), stop)
     package = Package(held, item.archive)
@@ -205,13 +217,25 @@ def _put_together(item, package: Package, stop) -> Unpacked:
         made = prefabs.open_prefab(package, item.guid, stop=stop)
     except prefabs.CantOpen as e:
         raise contents.CantOpen(str(e)) from e
-    dressed = dressing.dress(made, package)
-    toggles.begin(dressed, made, package, stop)
+    rooms = []
+    if item.kind == contents.SCENE:   # (each top object by itself: a scene can hold several avatars, none of which is another's outfit)
+        dressed = dressing.Dressed()
+        for root in made.roots:
+            stop()
+            if not any(n.mesh for n in root.walk()):
+                continue
+            part = room(made, root)
+            rooms.append((part, dressing.dress(part, package)))
+            toggles.begin(rooms[-1][1], part, package, stop)
+            dressed.shows.update(rooms[-1][1].shows)
+    else:
+        dressed = dressing.dress(made, package)
+        toggles.begin(dressed, made, package, stop)
     used = list(dict.fromkeys(ref[0] for n in made.nodes if n.mesh for ref in n.materials or [] if ref[0]))
     missing: dict[str, int] = {}
     for sort in [*made.missing.values(), *("a material" for g in used if g not in package.items and g not in made.parts and g != _DEFAULT)]:
         missing[sort] = missing.get(sort, 0) + 1
-    return Unpacked(made, dressed, package, missing, used)
+    return Unpacked(made, dressed, package, missing, used, rooms)
 
 
 _DEFAULT = "0000000000000000f000000000000000"   # Unity's own materials

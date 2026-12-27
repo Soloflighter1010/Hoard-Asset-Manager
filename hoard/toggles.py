@@ -270,12 +270,13 @@ class _Begins:
             if guid and base is not None:
                 self.fx.append((base, guid, own, whose))
             for (path, what, field), (value, share) in said.floats.items():
-                self.put(self.at(base, path), what, field, value, share)
+                self.put(self.at(base, path), what, field, value, share, animated=True)
             for (path, field), to in said.swaps.items():
                 self.swap(self.at(base, path), field, to)
 
-    def put(self, node: Node | None, what: int, field: str, value: float, share: float = 1.0) -> None:
-        """One thing an animation sets. share: how much of it, the rest being as it was."""
+    def put(self, node: Node | None, what: int, field: str, value: float, share: float = 1.0, animated: bool = False) -> None:
+        """One thing an animation sets. share: how much of it, the rest being as it was. animated: an animator's, as it begins, which a
+        shape key the prefab itself sets is kept over: that's how Unity shows it, and how you set it."""
         if node is None:
             return
         out = self.out
@@ -287,7 +288,11 @@ class _Begins:
             node.draws = value + (1 - share) * node.draws >= 0.5
         elif field.startswith("blendShape.") and node.mesh:
             name = field[11:]
-            out.keys.append((node, name, value + (1 - share) * self.key(node, name)))
+            now, own = value + (1 - share) * self.key(node, name), self.own(node, name) if animated else None
+            if own is not None and abs(own - now) > 0.01:
+                out.kept.append((node, name, own, now))
+                return
+            out.keys.append((node, name, now))
         elif field.startswith("material.") and node.mesh:
             held = self.set.setdefault(node, {})
             held[field[9:]] = value + (1 - share) * held.get(field[9:], 0.0)
@@ -308,10 +313,13 @@ class _Begins:
     def key(self, node: Node, name: str, upto: int | None = None) -> float:
         """What a shape key is set to, 0 to 100: by the first upto of the keys set, or all of them."""
         found = next((v for n, k, v in self.out.keys[:upto][::-1] if k == name and n in (node, None)), None)
-        if found is None:
-            names = self.prefab.shapes.get(node.mesh[0], {}).get(self.prefab.parts.get(node.mesh[0], {}).get(node.mesh[1], ("", ""))[1], [])
-            found = num(node.shapes.get(names.index(name))) if name in names else 0.0
-        return found
+        return found if found is not None else self.own(node, name) or 0.0
+
+    def own(self, node: Node, name: str) -> float | None:
+        """What the prefab itself sets a mesh's shape key to, 0 to 100, when it sets it to more than nothing; or None."""
+        names = self.prefab.shapes.get(node.mesh[0], {}).get(self.prefab.parts.get(node.mesh[0], {}).get(node.mesh[1], ("", ""))[1], [])
+        found = num(node.shapes.get(names.index(name))) if name in names else 0.0
+        return found or None
 
     def swap(self, node: Node | None, field: str, to: tuple[str, int]) -> None:
         """A material an animation changes for another."""
@@ -352,9 +360,11 @@ class _Begins:
             begins = abs(now - value) < 1e-3
             for node, _ in shows:
                 self.out.rest.setdefault(node, off.shows.get(node, self.before[0].get(node, node.shows)))
-            self.out.keys += [(node, key, off.keys.get((node, key), self.key(node, key, self.before[1]))) for node, key, _ in keys]
+            # (a shape key the prefab itself sets begins as it sets it, as the animators' own do: the switch changes it)
+            self.out.keys += [(node, key, own if (own := self.own(node, key)) is not None else off.keys.get((node, key), self.key(node, key, self.before[1])))
+                              for node, key, _ in keys]
             if begins:
-                self.later += keys
+                self.later += [(node, key, v) for node, key, v in keys if self.own(node, key) is None]
             self.out.switches.append(Switch(name, begins, shows, keys, param if len(shared[(param, whose)]) > 1 else ""))
 
     def items(self) -> list[tuple[str, str, float, object]]:

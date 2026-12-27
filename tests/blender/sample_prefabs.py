@@ -14,7 +14,7 @@ GUID = {n: f"{k:032x}" for k, n in enumerate((
     "Red.mat", "FX.controller", "Values.asset", "Scarf on.anim", "Scarf off.anim", "Badge off.anim", "skin.png", "cloth.png", "Bare.prefab", "Broken.prefab", "Plain.prefab",
     "Unpacked.prefab", "Twins.prefab", "Brooch.prefab", "Single.fbx", "Single.prefab", "Old jacket.fbx", "Old jacket.prefab",
     "Cape.fbx", "All unpacked.prefab", "Cape alone.prefab", "Odd.fbx", "Odd.prefab", "Held.prefab", "Moved.prefab", "Shiny.mat", "matcap.png", "mask.png", "Held jacket.prefab",
-    "Menu.asset", "Clothes menu.asset"), 0xE00)}
+    "Showroom.unity", "Lamp.prefab", "Lamps.unity", "Fitted.prefab", "Menu.asset", "Clothes menu.asset"), 0xE00)}
 CUBE = "{fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}"
 NONE = "{fileID: 0}"
 DESCRIPTOR = "{fileID: 542108242, guid: 67cc4cb7839cd3741b63733d5adf0442, type: 3}"
@@ -249,7 +249,8 @@ def package(kitsu: bytes, jacket: bytes, single: bytes, cape: bytes, odd: bytes)
       faces a hand; and five that do nothing, or that Blender hasn't got.
     - Held jacket.prefab: Jacket.prefab, whose ribbon turns half as much as its sleeve, with a cube on it that stays by the sleeve.
     - Moved.prefab: the cape, whose sleeve's part of the mesh this prefab puts on the spine instead.
-    The last four are in a folder of their own. Shiny.mat has a matcap, half added to its colour where its mask is dark.
+    - Fitted.prefab: Kitsu.prefab with its smile at 40, and the jacket's own at 70: VRCFury links the jacket's to the body's.
+    The last five are in a folder of their own. Shiny.mat has a matcap, half added to its colour where its mask is dark.
     """
     of = {}
     for name, data in (("Kitsu.fbx", kitsu), ("Jacket.fbx", jacket), ("Single.fbx", single), ("Cape.fbx", cape), ("Odd.fbx", odd)):
@@ -341,11 +342,48 @@ def package(kitsu: bytes, jacket: bytes, single: bytes, cape: bytes, odd: bytes)
     sleeve = next([b.name for b in n.binds].index("Upper Arm_L") for n in fbxparts.read(cape).nodes if n.name == "Cape")
     files["Moved.prefab"] = text(used(COAT, "Cape.fbx", [(capes("SkinnedMeshRenderer", "Cape"), f"m_Bones.Array.data[{sleeve}]", here(330))]),
                                  stand_in(330, 4, "Transform", "Cape.fbx", capes("Transform", "Spine"), COAT))
-    folder = lambda name: "More" if name in ("Odd.prefab", "Held.prefab", "Held jacket.prefab", "Moved.prefab") else "Models" if name.endswith(".fbx") else "Animator" if name.endswith((".controller", ".anim", ".asset")) else "Materials" if name.endswith(".mat") else ""   # noqa: E731
+    files["Fitted.prefab"] = text(used(MINE, "Kitsu.prefab", [(inside(KITSU, skin), "m_BlendShapeWeights.Array.data[1]", 40),
+                                                               (inside(WORN_ONE, 204), "m_BlendShapeWeights.Array.data[0]", 70)]))
+    folder = lambda name: "More" if name in ("Odd.prefab", "Held.prefab", "Held jacket.prefab", "Moved.prefab", "Fitted.prefab") else "Models" if name.endswith(".fbx") else "Animator" if name.endswith((".controller", ".anim", ".asset")) else "Materials" if name.endswith(".mat") else ""   # noqa: E731
     return ({GUID[n]: ("/".join(filter(None, ("Assets/Kitsu", folder(n), n))), data) for n, data in files.items()},
             {GUID["Kitsu.fbx"]: meta("Kitsu.fbx", {"Skin": "Skin.mat"}), GUID["Old jacket.fbx"]: meta("Old jacket.fbx", {}), GUID["Single.fbx"]: meta("Single.fbx", {}),
              GUID["Cape.fbx"]: meta("Cape.fbx", {}), GUID["Odd.fbx"]: meta("Odd.fbx", {}) + b"    importBlendShapeDeformPercent: 1\n",
              GUID["Jacket.fbx"]: meta("Jacket.fbx", {"Cloth": "Cloth.mat"})})
+
+
+# ----------------------------------------------------------------------------- a scene
+
+SHOWN, HATS = 1 << 48, 1 << 49   # the scene's use of the avatar, and of the hat
+TOP = 9223372036854775807        # the number Unity gives a scene's own list of its top objects
+SETTINGS = ((29, 1, "OcclusionCullingSettings", {"serializedVersion": 2}), (104, 2, "RenderSettings", {"m_Fog": 0}),
+            (157, 3, "LightmapSettings", {"serializedVersion": 12}), (196, 4, "NavMeshSettings", {"serializedVersion": 2}))
+
+
+def light(number: int, on: int) -> tuple:
+    """One of Unity's lights."""
+    return (108, number, "Light", {"m_GameObject": here(on), "m_Enabled": 1, "serializedVersion": 10, "m_Type": 1, "m_Intensity": 1})
+
+
+def scene() -> dict:
+    """{a GUID: (its path, its bytes)} for Showroom.unity, which uses the package's prefabs (package()). What's in it, its top objects in the
+    order Unity lists them (they're written in another):
+
+    - Floor: one of Unity's cubes, ten metres across and a tenth of one high, in red.
+    - Kitsu: Kitsu.prefab, as it is, two metres to the side.
+    - Rocks: three of Unity's cubes, a metre apart, three metres back; two in red, the third in skin.
+    - Hat: Hat.prefab by itself, its top object listed as Unity 2022 lists one: by its Transform.
+    - Sun: a light. Main Camera: a camera. Lamp: a light that's switched off.
+    And the settings every scene has, which are nothing to see.
+    """
+    rocks = [*thing(40, "Rocks", 0, (0, 0, 3)), *thing(50, "Rock 1", 41, (-1, 0, 0), cube(50, "Red.mat")), *thing(60, "Rock 2", 41, (0, 0, 0), cube(60, "Red.mat")),
+             *thing(70, "Rock 3", 41, (1, 0, 0), cube(70, "Skin.mat"))]
+    data = text(*SETTINGS, *thing(100, "Lamp", 0, (1, 2, 1), [light(102, 100)], on=0),
+                *thing(90, "Main Camera", 0, (0, 1, -10), [(20, 92, "Camera", {"m_GameObject": here(90), "m_Enabled": 1})]),
+                *thing(80, "Sun", 0, (0, 3, 0), [light(82, 80)]), *rocks, *placed(10, "Floor", 0, ((0, 0, 0), (0, 0, 0, 1), (10, 0.1, 10)), cube(10, "Red.mat")),
+                used(HATS, "Hat.prefab"), stand_in(31, 4, "Transform", "Hat.prefab", 11, HATS),
+                used(SHOWN, "Kitsu.prefab", [(102, "m_LocalPosition.x", 2)]),
+                (1660057539, TOP, "SceneRoots", {"m_ObjectHideFlags": 0, "m_Roots": [here(11), here(SHOWN), here(41), here(31), here(81), here(91), here(101)]}))
+    return {GUID["Showroom.unity"]: ("Assets/Kitsu/Scenes/Showroom.unity", data)}
 
 
 # ----------------------------------------------------------------------------- a tiny model

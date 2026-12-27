@@ -10,6 +10,7 @@ import io
 import json
 import os
 import shutil
+import ssl
 import tempfile
 import threading
 import unittest
@@ -223,8 +224,10 @@ class Repositories(Served):
             repos.add_repo(settings, f"{self.a}/index.json")
         again = repos.Collection.load(environment.Settings.load(self.vcc))
         mine = next(r for r in again.repos if r.id == "com.example.repo")
+        mine.error = "it couldn't be reached (is this computer online?)"   # (a refresh while it was away)
         self.assertFalse(mine.refresh(), "unchanged: not fetched again")
         self.assertEqual(_Server.seen[-1][2].get("If-None-Match"), '"v1"')
+        self.assertIsNone(mine.error, "it answered (unchanged): the old error is over")
         self.assertTrue(repos.remove_repo(settings, str(mine.path)))
         self.assertFalse(mine.path.exists())
 
@@ -268,6 +271,108 @@ class Repositories(Served):
         self.assertEqual(str(c.find("com.example.tool", repos.Selector.specific(Version.parse("1.1.5"))).version), "1.1.5",
                          "an exact version is found even when it's yanked")
         self.assertEqual(len(r.packages["com.example.tool"]), 4, "the version filed under another name is left out")
+
+
+class WhyNotFetched(IsolatedTestCase):
+    """Every failing connection is "Max retries exceeded" to requests: what's inside it decides what's said, so a
+    certificate or a firewall isn't shown as "is this computer online?" for every repository at once."""
+
+    def wrapped(self, inner):
+        """inner, as requests raises it: inside urllib3's MaxRetryError, inside requests' own error."""
+        import requests
+        import urllib3.exceptions
+        retry = urllib3.exceptions.MaxRetryError(None, "/index.json", inner)
+        kind = requests.exceptions.SSLError if isinstance(inner, ssl.SSLError) else requests.exceptions.ConnectionError
+        err = kind(retry)
+        err.__context__ = retry
+        return err
+
+    def why(self, inner):
+        from hoard.vpm import fetch
+        return fetch._why(self.wrapped(inner))
+
+    def test_a_certificate_that_couldnt_be_checked(self):
+        cert = ssl.SSLCertVerificationError(1, "[SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: "
+                                               "unable to get local issuer certificate")
+        said = self.why(cert)
+        self.assertIn("certificate couldn't be checked", said)
+        self.assertNotIn("online", said)
+
+    def test_a_firewall_or_antivirus_block(self):
+        blocked = PermissionError(13, "An attempt was made to access a socket in a way forbidden by its access permissions")
+        blocked.winerror = 10013
+        self.assertIn("something on this computer stopped Hoard", self.why(blocked))
+
+    def test_hoards_own_refusal_is_said_as_itself(self):
+        self.assertEqual(self.why(PermissionError("10.0.0.5 points at an address on this computer or your network")),
+                         "10.0.0.5 points at an address on this computer or your network")
+
+    def test_a_dns_filters_block_is_said_as_one(self):
+        """NextDNS, Pi-hole and their like answer 0.0.0.0 (or ::) for a name they block: said as a DNS filter's block,
+        not as "is this computer online?" or "an address on your network" (every GitHub Pages repository at once)."""
+        import socket
+        from hoard import net, safety
+        from hoard.vpm import fetch
+        for blocked in ("0.0.0.0", "::"):
+            family = socket.AF_INET6 if ":" in blocked else socket.AF_INET
+            answer = [(family, socket.SOCK_STREAM, 6, "", (blocked, 443) if family == socket.AF_INET else (blocked, 443, 0, 0))]
+            with self.subTest(blocked), mock.patch("socket.getaddrinfo", return_value=answer):
+                with self.assertRaises(PermissionError) as refused:
+                    safety._public_addresses("lilxyzw.github.io", 443)
+                self.assertIn("lilxyzw.github.io is blocked by a DNS filter", str(refused.exception))
+                with self.assertRaises(fetch.FetchError) as said:
+                    fetch.get_json_bytes("https://lilxyzw.github.io/vpm-repos/vpm.json")
+                self.assertTrue(str(said.exception).startswith("lilxyzw.github.io is blocked by a DNS filter"),
+                                str(said.exception))
+                self.assertFalse(net.blocked_here(self.wrapped(refused.exception)),
+                                 "not security software on this computer: the DNS filter's answer, refused by Hoard")
+
+    def test_offline_and_slow(self):
+        import requests
+        import socket
+        from hoard.vpm import fetch
+        self.assertIn("address couldn't be looked up", self.why(socket.gaierror(11001, "getaddrinfo failed")))
+        self.assertEqual(fetch._why(requests.exceptions.ConnectTimeout("timed out")), "it didn't answer in time")
+        refused = ConnectionRefusedError(10061, "No connection could be made because the target machine actively refused it")
+        self.assertEqual(self.why(refused), "it couldn't be reached (is this computer online?)")
+
+
+class Certificates(IsolatedTestCase):
+    """Hoard's requests (VPM repositories, store files) trust the system's certificates as well as certifi's: a
+    certificate of security software or a VPN that's in the system's store, as ALCOM and the Creator Companion trust."""
+
+    def test_the_adapter_uses_hoards_certificates(self):
+        import requests
+        adapter = egress.session("Hoard-test").get_adapter("https://packages.vrchat.com/")
+        request = requests.Request("GET", "https://packages.vrchat.com/official?download").prepare()
+        _host, kwargs = adapter.build_connection_pool_key_attributes(request, True)
+        self.assertIs(kwargs.get("ssl_context"), egress._tls())
+        with self.assertRaises(egress.UnsafeRequest):
+            adapter.build_connection_pool_key_attributes(request, False)
+        ctx = egress._tls()
+        self.assertEqual(ctx.verify_mode, ssl.CERT_REQUIRED)
+        self.assertTrue(ctx.check_hostname)
+        self.assertGreater(ctx.cert_store_stats()["x509_ca"], 100, "certifi's, at least")
+
+    def test_a_connection_checks_against_them_and_never_without(self):
+        adapter = egress.session().get_adapter("https://example.com/")
+        conn = mock.Mock(ca_certs="certifi.pem", ca_cert_dir=None, cert_reqs=None)
+        adapter.cert_verify(conn, "https://example.com/", True, None)
+        self.assertEqual(conn.cert_reqs, "CERT_REQUIRED")
+        self.assertIsNone(conn.ca_certs, "not certifi's file alone: the context's certificates")
+        for off in (False, None, ""):
+            with self.assertRaises(egress.UnsafeRequest):
+                adapter.cert_verify(conn, "https://example.com/", off, None)
+
+    def test_the_systems_certificates_are_trusted(self):
+        """The system's certificates are loaded into the context (Windows' own store, most Linux): requests' own
+        default would have certifi's alone."""
+        real = ssl.SSLContext.load_default_certs
+        with mock.patch.object(egress, "_TLS", None), \
+                mock.patch("ssl.SSLContext.load_default_certs", autospec=True, side_effect=real) as system:
+            fresh = egress._tls()
+        system.assert_called()
+        self.assertIsNot(fresh, egress._tls(), "a context of its own, not the one kept")
 
 
 class Downloads(Served):

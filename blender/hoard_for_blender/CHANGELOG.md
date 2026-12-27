@@ -1,5 +1,52 @@
 # Changelog
 
+## 0.8.0
+
+- **Whole Unity scenes.** Choose **Scenes** in a product's list, or in one of your Unity projects, and import one. Every model and prefab
+  in it comes in where the scene has it, with its Unity materials and its shape keys, and what's switched off in Unity is hidden. The scene
+  gets a collection, and each of its top objects with more than one part gets one inside that. An avatar in it is put together with its
+  outfits, as its prefab would be, and its toggles and constraints come too.
+- **What stays in Unity is said.** Lights, cameras, terrain, particles, sounds, UI and scripts aren't brought in. Hoard says how many of
+  each it left out, and so does **What's in It**, which lists a scene's parts before you import it.
+- **Big scenes stay quick.** The same model used many times shares one mesh in Blender, and the status bar says how far it's got.
+  **Esc** stops it and leaves nothing behind. A project's scene is only read, where it is.
+- **Settings before each import.** **Import** shows the settings for that kind of file first: a model, a prefab, a scene or a Unity
+  material. Each import starts with what you chose last, in every file you open. Untick **Ask before each import** to go straight on;
+  the gear beside **Import** still shows them, and **Shift**-click does the other, once.
+- **New settings.** **Scale** and **At the 3D cursor** say how big it comes in and where. A prefab or a scene can leave out Unity's
+  materials (each part keeps its model's own), its matcaps or its glow, show what Unity hides, or leave its toggles out. **With its
+  textures**, **Merge armatures**, **Put it on the avatar**, **With its constraints** and **Keep shape keys in range** are there too,
+  and no longer under the button.
+- **Drag a material by its picture.** Press on a material's picture and move, as you can on its name: it goes along with the pointer, and
+  onto the part you let go over.
+- **Packages, `.zip`s and Assets stand out in the folders.** A Unity package has a box beside it, a `.zip` a zip, and the **Assets** and
+  **Packages** that a project or a package keeps its files in a drive, with each package in a project's **Packages** as a box too. They
+  used to look like any other folder. The folder that everything is in is in a frame at the top, and pointing at one says what it is.
+- **Get its updates in Blender.** Install it from Hoard's repository (in **Get Extensions**, add
+  `https://hoard.furryup.link/blender/index.json`) rather than by dragging in the `.zip`, which Blender keeps in its **Local**
+  repository and never updates. The wiki says how to move a copy you've already installed.
+- **An in-depth guide** to every part of it, with what to do when something goes wrong, in English, Japanese and Korean, on the wiki.
+- **Fixed: Unity projects didn't show with the latest Hoard release.** Only Hoard 6.0 beta 10 and newer tell Blender which projects
+  they have, so with Hoard 5, **Unity projects** stayed empty unless Hoard for Unity was in a project. Now the projects on Hoard's
+  **Projects** page are listed with any Hoard, the last one you opened from Hoard first, with the picture you chose for it. Choose
+  **Reload** once you've added one.
+- **Fixed: a project could be left out** when the Creator Companion or ALCOM wrote its folder with `/` instead of `\`, or with one at
+  the end.
+- **Fixed: a big prefab could stop importing with "Singular matrix".** When the first bone an outfit's mesh is on was scaled to nothing
+  in Unity, as parts that are switched off often are, Hoard couldn't work out where some of its points go, and the whole import stopped.
+  Now those points are fitted on the other bones they're on, or as near as Hoard can, the rest comes in as before, and the import
+  says which parts that was.
+- **Fixed: shape keys a prefab sets could come in at 0.** A shape key you set on a prefab in Unity now comes in as you set it, in three
+  cases where it didn't:
+  - **An outfit linked to the body.** VRCFury's Blendshape Link made each of the outfit's shape keys follow the body's of the same name,
+    even one the outfit's prefab sets itself. Now that one is kept as the prefab sets it, and the others still follow the body.
+  - **The avatar's animator.** One that begins a shape key at another value, such as a slider in its menu that starts at 0, no longer
+    changes one the prefab sets. VRCFury's and Modular Avatar's toggles still do, as before.
+  - **A part numbered another way.** When Hoard couldn't find the part of a model a prefab's setting is for, the setting was skipped
+    without a word. Now it goes on the model's skinned mesh, when it has only one.
+- The import says when it kept a shape key as the prefab sets it, and which, or when it couldn't put one on: the mesh hasn't got it, or
+  Hoard couldn't find the part. The System Console lists each, with why.
+
 ## 0.7.1
 
 - **See what you're dragging.** Press on a material's name and move: its picture and name go along with the pointer, out of Hoard's tab and

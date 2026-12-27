@@ -14,6 +14,7 @@
 - [Projects](Projects)
 - [Hoard for Unity](Hoard-for-Unity)
 - [Hoard for Blender](Hoard-for-Blender)
+- [Hoard for Blender guide](Hoard-for-Blender-Guide)
 - [Settings](Settings)
 
 **More**

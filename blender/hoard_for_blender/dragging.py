@@ -116,7 +116,7 @@ class HOARD_OT_drag_material(bpy.types.Operator):
                 self.report({"INFO"}, say("Another import is under way. Wait for it, or press Esc to stop it."))
                 return
             try:
-                bpy.ops.hoard.import_material("INVOKE_DEFAULT", at=self.at, onto=self.over[0].name, slot=self.over[1])
+                bpy.ops.hoard.import_material("INVOKE_DEFAULT", at=self.at, onto=self.over[0].name, slot=self.over[1], asked=True)   # (dropped where you want it: no settings first)
             except RuntimeError as e:   # (it wouldn't, and said why)
                 self.report({"ERROR"}, str(e).strip().splitlines()[-1].removeprefix("Error: "))
 

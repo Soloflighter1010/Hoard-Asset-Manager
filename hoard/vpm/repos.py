@@ -123,7 +123,8 @@ class Repo:
         except fetch.FetchError as e:
             self.error = str(e)
             return False
-        if data is None:
+        if data is None:   # (unchanged since it was last fetched: it answered, so whatever stopped it before is over)
+            self.error = None
             return False
         listing = _parse_listing(data)
         if listing is None:

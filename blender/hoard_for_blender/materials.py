@@ -17,10 +17,11 @@ def _node(tree, kind: str, x: float, y: float):
 
 
 class Maker:
-    """Makes a Blender material for each Unity one, once. pictures(a GUID) is where that picture is on the disk, or None."""
+    """Makes a Blender material for each Unity one, once. pictures(a GUID) is where that picture is on the disk, or None. caps, glow:
+    with the material's matcaps and emission, or without (preparing.py)."""
 
-    def __init__(self, pictures):
-        self.pictures, self.images, self.lost = pictures, {}, set()
+    def __init__(self, pictures, caps: bool = True, glow: bool = True):
+        self.pictures, self.images, self.lost, self.caps, self.glows = pictures, {}, set(), caps, glow
 
     def image(self, guid: str, data: bool = False):
         """A picture as Blender's image: data for one that's numbers, not colours. None when it isn't here."""
@@ -114,8 +115,10 @@ class Maker:
         m.diffuse_color = (*colour[:3], 1.0)
         self.see_through(m, tree, shader, main, look)
         self.surface(tree, shader, look)
-        self.glow(tree, shader, main, look)
-        self.matcaps(tree, shader, out, look)
+        if self.glows:
+            self.glow(tree, shader, main, look)
+        if self.caps:
+            self.matcaps(tree, shader, out, look)
         m.use_backface_culling = not look["two_sided"]
         return m
 
