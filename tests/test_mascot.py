@@ -474,31 +474,34 @@ class InTheBar(IsolatedTestCase):
         page.evaluate("() => document.body.classList.remove('less-motion')")
 
     def test_hoard_run_is_in_the_theme_light_or_dark(self):
-        """Its colours are the theme's, read as it opens: the page's own in a dark theme, a light theme's in a light one
-        (one of your own as well: it's the same colours), and the mascot the logo's yellow in a light one."""
+        """Its colours are the theme's, read as it opens: the page's own, a dark theme's in a dark one and a light theme's
+        in a light one (one of your own as well: it's the same colours), and the mascot the logo's yellow in a light one."""
         page = self.open()
         page.evaluate(self.SAY, {})
-        cave = page.evaluate("() => getComputedStyle(document.documentElement).getPropertyValue('--cave').trim()")
+        cave = page.evaluate("""() => { const x = document.createElement('canvas').getContext('2d');
+                                       x.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--cave').trim(); return x.fillStyle; }""")
         self.pets(page, 10)
         page.locator(self.RUN_OPEN).wait_for(timeout=5000)
-        dark = page.evaluate("() => { const p = MASCOT.run.palette(); return [p.light, p.cave]; }")
-        self.assertFalse(dark[0])
-        self.assertEqual(page.evaluate("c => { const x = document.createElement('canvas').getContext('2d'); x.fillStyle = c; return x.fillStyle; }", cave).lower(),
-                         "#%02x%02x%02x" % tuple(dark[1]))
+        self.assertEqual("#%02x%02x%02x" % tuple(page.evaluate("() => MASCOT.run.palette().cave")), cave.lower(), "the page's own")
         self.assertGreaterEqual(page.locator(self.RUN_OPEN).evaluate("d => { const r = d.getBoundingClientRect(), g = document.querySelector('#grid').getBoundingClientRect(); "
                                                                    "return d.classList.contains('hr-placed') ? Math.round(r.left - g.left) : -1; }"), 0,
                                 "over the library it emptied")
         page.locator(self.RUN_OPEN).locator("[data-runclose]").click()
         page.wait_for_function("() => !document.querySelector('.hr-win')", timeout=3000)
-        page.evaluate("""() => { document.getElementById('theme').textContent += ':root { color-scheme: light; --gold: #B07A00; --cave: #EEECE8; --bone: #2B2620; }'; }""")
-        self.pets(page, 10)
-        page.locator(self.RUN_OPEN).wait_for(timeout=5000)
-        light = page.evaluate("() => { const p = MASCOT.run.palette(); return [p.light, p.cave, p.bone, p.body]; }")
-        self.assertEqual(light, [True, [238, 236, 232], [43, 38, 32], [245, 189, 42]])
-        self.assertIn("hm-light", page.locator(self.RUN_OPEN).locator(".hr-me .hm").get_attribute("class"))
-        page.keyboard.press("Escape")
-        page.wait_for_function("() => !document.querySelector('.hr-win')", timeout=3000)
-
+        for scheme, colours, light in (("dark", "--cave: #1A1613; --bone: #F4EDE3;", False),
+                                       ("light", "--gold: #B07A00; --cave: #EEECE8; --bone: #2B2620;", True)):
+            with self.subTest(scheme=scheme):
+                page.evaluate("css => { document.getElementById('theme').textContent += css; }", f":root {{ color-scheme: {scheme}; {colours} }}")
+                self.pets(page, 10)
+                page.locator(self.RUN_OPEN).wait_for(timeout=5000)
+                got = page.evaluate("() => { const p = MASCOT.run.palette(); return [p.light, p.cave, p.bone, p.body]; }")
+                if light:
+                    self.assertEqual(got, [True, [238, 236, 232], [43, 38, 32], [245, 189, 42]])
+                    self.assertIn("hm-light", page.locator(self.RUN_OPEN).locator(".hr-me .hm").get_attribute("class"))
+                else:
+                    self.assertEqual(got[:3], [False, [26, 22, 19], [244, 237, 227]])
+                page.keyboard.press("Escape")
+                page.wait_for_function("() => !document.querySelector('.hr-win')", timeout=3000)
 
 @needs("acorn")
 class HoardRunsWorld(IsolatedTestCase):

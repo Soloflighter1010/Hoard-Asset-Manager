@@ -41,8 +41,9 @@
     const root = getComputedStyle(document.documentElement), svg = me && me.querySelector('.hm');
     const ownSvg = svg ? getComputedStyle(svg) : root;
     const v = name => root.getPropertyValue('--' + name);
-    const light = root.colorScheme.includes('light');
-    const c = { light, cave: rgb(v('cave'), '#1A1613'), ledge: rgb(v('ledge'), '#25201B'), stone: rgb(v('stone'), '#332C25'),
+    const cave = rgb(v('cave'), '#1A1613');
+    const light = (cave[0] * .299 + cave[1] * .587 + cave[2] * .114) / 255 > .5;   // (a light page, whatever it says it is)
+    const c = { light, cave, ledge: rgb(v('ledge'), '#25201B'), stone: rgb(v('stone'), '#332C25'),
       seam: rgb(v('seam'), '#4A4037'), bone: rgb(v('bone'), '#F4EDE3'), dust: rgb(v('dust'), '#B3A695'), gold: rgb(v('gold'), '#F0B429'),
       line: rgb(ownSvg.getPropertyValue('--hm-line'), light ? '#211C18' : '#1A1613'),
       alert: rgb(ownSvg.getPropertyValue('--hm-alert'), '#E5484D'), body: rgb(ownSvg.getPropertyValue('--hm-body'), '#F0B429'),

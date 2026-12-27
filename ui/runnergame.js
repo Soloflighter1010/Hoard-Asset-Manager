@@ -153,6 +153,7 @@ export function step(g, dt) {
 
 // It ran into something: the game's over, and a best kept if it's one.
 function crash(g) {
+  g.score = Math.floor(g.distance / 10);   // (as far as it got)
   g.state = 'over';
   g.ducking = false;
   if (g.score > g.best) { g.best = g.score; g.newBest = true; }
