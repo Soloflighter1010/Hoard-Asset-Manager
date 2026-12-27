@@ -220,6 +220,10 @@ class Thing:
             self._fields, self._text = inner if isinstance(inner, dict) else {}, ""
         return self._fields
 
+    def mentions(self, word: str) -> bool:
+        """Does its text have this in it, before its fields are read? (False once they have been.)"""
+        return word in self._text
+
     @property
     def script(self) -> tuple[str, int]:
         """The script a MonoBehaviour runs: its GUID, and its number in the .dll that GUID can be."""

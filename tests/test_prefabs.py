@@ -277,6 +277,14 @@ class AScene(IsolatedTestCase):
         self.assertIn("Hips", shown["Kitsu"][1], "its jacket goes on its hips")
         self.assertEqual({k: v for k, v in shown.items() if k != "Kitsu"}, dict.fromkeys(["Floor", "Rocks", "Hat", "Sun", "Main Camera", "Lamp"], (None, [])))
 
+    def test_a_worlds_scripts_are_passed_by(self):
+        """VRChat's world scripts (Udon) are most of a world scene, and nothing here reads them: they're left unread."""
+        udon = (114, 30, "MonoBehaviour", {"m_GameObject": here(20), "m_Enabled": 1, "m_Script": "{fileID: 11500000, guid: " + "4" * 32 + ", type: 3}",
+                                           "serializedProgramAsset": "{fileID: 11400000, guid: " + "5" * 32 + ", type: 2}", "publicVariablesBytes": "x" * 5000})
+        world = text(*sample.thing(20, "Door", 0, (0, 0, 0), [*sample.cube(20, "Red.mat"), udon, sample.fury(31, 20, ("Toggle", {"name": "Door"}))]))
+        made = prefabs.open_prefab(self.files, text=world.decode())
+        self.assertEqual([guid for (guid, _), _ in node(made, "Door").scripts], ["d9e94e501a2d4c95bff3d5601013d923"], "VRCFury's is read")
+
     def test_an_older_scene_without_its_list(self):
         """Before Unity 2022 a scene has no list of its top objects: they're as the file has them."""
         data = sample.scene()[GUID["Showroom.unity"]][1]

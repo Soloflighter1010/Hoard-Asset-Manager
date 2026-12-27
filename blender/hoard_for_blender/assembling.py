@@ -48,22 +48,26 @@ def same(a: Matrix, b: Matrix) -> bool:
     return all(abs(x - y) < CLOSE for r, s in zip(a, b) for x, y in zip(r, s))
 
 
-def free_name(all_of_them, name: str, most: int = 0) -> str:
+def free_name(all_of_them, name: str, most: int = 0, tried: dict | None = None) -> str:
     """This name, or with a number after it when something has it already. (Blender 4.0 would give it to the new one, and the
-    number to yours.) most: bytes it may have, when that isn't as many as an object's (a bone's are 63 in every Blender)."""
+    number to yours.) most: bytes it may have, when that isn't as many as an object's (a bone's are 63 in every Blender). tried: {a name:
+    the number to try first}, kept between calls, so that a thousand rocks called Rock don't each look past all those before them."""
     most = most or (contents.LONGEST_NAME if bpy.app.version < (5, 0, 0) else 255)
     short = lambda by: name.encode("utf-8")[:by].decode("utf-8", "ignore")   # noqa: E731
-    n, free = 0, short(most)
+    n = tried.get(name, 0) if tried is not None else 0
+    free = short(most) if not n else f"{short(most - 4)}.{n:03}"
     while free in all_of_them:
         n += 1
         free = f"{short(most - 4)}.{n:03}"
+    if tried is not None:
+        tried[name] = n + 1
     return free
 
 
-def call(thing, all_of_them, name: str) -> None:
-    """Give something a name nothing else has."""
+def call(thing, all_of_them, name: str, tried: dict | None = None) -> None:
+    """Give something a name nothing else has. tried: as free_name's."""
     if thing.name != name:
-        thing.name = free_name(all_of_them, name)
+        thing.name = free_name(all_of_them, name, tried=tried)
 
 
 class Kit:
@@ -112,11 +116,12 @@ class Assembler:
     """Puts one prefab together in a collection."""
 
     def __init__(self, context, prefab: prefabs.Prefab, dressed: dressing.Dressed, kits: dict[str, Kit], collection, material, merge: bool = True,
-                 share: dict | None = None):
+                 share: dict | None = None, names: dict | None = None):
         self.context, self.prefab, self.dressed, self.kits, self.collection, self.material = context, prefab, dressed, kits, collection, material
         self.merge = merge                   # whether an outfit's bones become the avatar's, or its skeleton stays its own
         self.share = share                   # {(a mesh, its materials): the mesh data that's that}, for a scene: one of a hundred rocks is
-                                             # each of them (only one nothing bends or changes, and only within what's put together with it)
+                                             # each of them (only one nothing bends or changes: kept for all of a scene's parts)
+        self.names = names                   # {"objects" or "meshes": free_name's tried}, kept for all of a scene's parts
         self.sets: dict = {}                 # {what an armature is called in Unity: the avatar's bones that are its}
         self.past: set = set()               # {the shape keys that are set past what Unity shows}
         self.stood: dict = {}
@@ -246,8 +251,13 @@ class Assembler:
         if not found or not found[0]:
             return None
         _, guid, rig = found
-        self.kits[guid].used.add(rig)
-        return self.stand(rig, self.kits[guid].where[rig], guid, top, nodes)
+        kit = self.kits[guid]
+        base = kit.where[rig]
+        if rig in kit.used:   # (a scene with the same avatar twice: each has a skeleton of its own)
+            rig = rig.copy()
+            rig.data = rig.data.copy()
+        kit.used.add(rig)
+        return self.stand(rig, base, guid, top, nodes)
 
     def its_own(self, kit: Kit, guid: str, node, bones: dict, groups: list[str]) -> Rig | None:
         """A skeleton for a mesh that isn't on the avatar's: its model's, one for each time the model is used."""
@@ -267,10 +277,14 @@ class Assembler:
             nodes = self.nodes_of(top) if node.whose else bones
             self.own[key] = self.stand(ob, kit.where[source], guid, top if node.whose else node.root or node, nodes)
             self.own[key].called = top.name
-            call(ob, bpy.data.objects, top.name)
+            self.call(ob, bpy.data.objects, top.name)
             if not self.dressed.visible(top):
                 self.hidden.add(ob)
         return self.own[key]
+
+    def call(self, thing, all_of_them, name: str, kind: str = "objects") -> None:
+        """Give something a name nothing else has, as call() does."""
+        call(thing, all_of_them, name, self.names.setdefault(kind, {}) if self.names is not None else None)
 
     def link(self, ob) -> None:
         """An object, in the prefab's collection and no other."""
@@ -289,7 +303,7 @@ class Assembler:
         rig = self.body()
         if rig is not None:
             self.link(rig.ob)
-            call(rig.ob, bpy.data.objects, (self.dressed.avatar or self.dressed.body).name)
+            self.call(rig.ob, bpy.data.objects, (self.dressed.avatar or self.dressed.body).name)
             if self.dressed.avatar is not None:
                 rig.ob[STANDS] = [x for row in rig.world for x in row]
         sources = {}
@@ -324,9 +338,9 @@ class Assembler:
                     ob = source
                     kit.used.add(source)
             ob.parent = None
-            call(ob, bpy.data.objects, node.name)
+            self.call(ob, bpy.data.objects, node.name)
             if shared is None:   # (one that's shared is called what it is: the model's mesh, or Unity's cube)
-                call(ob.data, bpy.data.meshes, node.name if key is None else name)
+                self.call(ob.data, bpy.data.meshes, node.name if key is None else name, "meshes")
             if key is not None:
                 self.share.setdefault(key, ob.data)
             self.link(ob)

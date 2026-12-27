@@ -1,4 +1,4 @@
-<!-- Translated from Hoard-for-Blender-Guide (English e65de3a947a7). When the English page changes: python3 scripts/wiki_translations.py --diff -->
+<!-- Translated from Hoard-for-Blender-Guide (English 614fb4fbab6e). When the English page changes: python3 scripts/wiki_translations.py --diff -->
 <p><sub><a href="Hoard-for-Blender-Guide">English</a> · <b>日本語</b> · <a href="Hoard-for-Blender-자세한-안내">한국어</a> · AIの助けを借りて英語版から翻訳したページです。英語版と内容が違うときは、英語版が正しい情報です。おかしな訳を見つけたら<a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=translation.yml">翻訳の修正</a>で教えてください。</sub></p>
 
 [Hoard for Blender](Hoard-for-Blenderの使い方)のすべてを、1つずつ説明するページです。すべてのボタンと設定、インポートがファイルに何をするか、メッセージの意味がわかります。何ができるかをざっと知りたいときは、[Hoard for Blenderの使い方](Hoard-for-Blenderの使い方)のほうが短くまとまっています。
@@ -372,6 +372,7 @@ PhysBones、コンタクト、ライト、サウンド、アニメーション�
 - **入らないもの:** ライト、カメラ、テレイン、パーティクル、リフレクションプローブとライトプローブ、サウンド、スプライト、ラインとトレイル、3Dテキスト、UI、ビデオ、ウィンドゾーン、スクリプト、ライトマップ、シーンの空と霧。それぞれ何個入れなかったかがメッセージに出て、インポートする前に **中身** でもわかります。
 - **Unityが作ったメッシュ**(ProBuilderやスクリプトで作ったものなど)は、どのモデルファイルにも入っていないので、入れられません。入れられなかったパーツの名前がメッセージに出ます。
 - **大きなシーン** は時間がかかります。進み具合はステータスバーに出て、**Esc** で中止すると、何も残りません。プロジェクトのシーンは、その場所で読むだけです。
+- **メモリーが足りなくなりそうなとき**(0.8.1)は、WindowsやLinuxがBlenderを閉じてしまう前にHoardがシーンを止め、取り込んだものを元に戻して、そう知らせます。Blenderの取り消し用の分も残しておきます。ほかのプログラムを閉じるか、**インポート設定** で **Unityのマテリアルを付ける** を外すか、シーンのプレハブを1つずつインポートしてください。
 
 [インポートの設定](#インポートの設定)は、**アーマチュアを統合する** と **アバターに着せる** を除いて、プレハブと同じです。
 
