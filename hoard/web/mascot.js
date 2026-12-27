@@ -309,6 +309,8 @@ function mascotPet() {
   MASCOT.lastActive = Date.now();
   mascotPaint();
   const now = Date.now();
+  MASCOT.taps = [...(MASCOT.taps || []).filter(t => now - t < MASCOT_SECRET_MS), now];
+  if (MASCOT.taps.length >= MASCOT_SECRET_TAPS) { MASCOT.taps = []; MASCOT.pets = []; mascotSecret(); return; }   // (Hoard run)
   MASCOT.pets = [...(MASCOT.pets || []).filter(t => now - t < MASCOT_SPIN_MS), now];
   if (MASCOT.pets.length >= 3) {   // (petted three times quickly: a spin, in the pet's place)
     clearTimeout(MASCOT.petTimer);
@@ -322,6 +324,77 @@ function mascotPet() {
   clearTimeout(MASCOT.petTimer);
   MASCOT.petTimer = setTimeout(() => delete svg.dataset.pet, 1000);
   if (svg.dataset.cat !== "on" && Math.random() < .35) mascotCat(true);
+}
+
+/* ---------- Hoard run: petted ten times quickly, it shakes, the tiles of the library (or whatever view is open) fall
+   out of their grid, and in their place it runs, in a game of its own (ui/Runner.svelte, HoardUI.runner). Closed, the
+   tiles come back as they were: nothing in your library is touched, only how the page shows it while the game is open
+   (body.hm-secret, mascot.css). With Reduce motion it doesn't shake and the tiles go without falling. */
+const MASCOT_SECRET_TAPS = 10, MASCOT_SECRET_MS = 4000;   // (ten pets within this)
+const MASCOT_SHAKE_MS = 650, MASCOT_FALL_MS = 1100;   // (how long it shakes, and how long the last tile takes to fall)
+// The tiles of the grids on show (the Library's, Downloads', Projects', Sets'...), the ones in sight first.
+function mascotTiles() {
+  const tall = innerHeight, all = [...document.querySelectorAll(".grid > *")].filter(t => t.offsetParent !== null);
+  const seen = all.filter(t => { const r = t.getBoundingClientRect(); return r.bottom > 0 && r.top < tall && r.width > 0; });
+  return { all, seen };
+}
+// Where the game goes: where the grid in sight was, from its top (or the window's) down (to the window's foot, at most
+// 560 pixels), as wide as it is; or nothing, for the middle of the window (Runner.svelte: when that's too small too).
+function mascotSecretRect(seen) {
+  const grid = seen.length ? seen[0].closest(".grid") : document.querySelector(".grid");
+  if (!grid || grid.offsetParent === null) return null;
+  const r = grid.getBoundingClientRect(), pad = 8;
+  const left = Math.max(pad, r.left), top = Math.max(pad, Math.min(r.top, innerHeight - 340)), right = Math.min(innerWidth - pad, r.right);
+  const bottom = Math.min(innerHeight - pad, top + 560);
+  return { left: Math.round(left), top: Math.round(top), width: Math.round(right - left), height: Math.round(bottom - top) };
+}
+// Shake, drop the tiles, and open the game (once: not while it's open).
+function mascotSecret() {
+  if (MASCOT.run || typeof HoardUI === "undefined" || !HoardUI.runner) return;
+  const b = document.getElementById("mascot"), svg = b && b.querySelector(".hm");
+  if (!svg) return;
+  const moving = mascotMotionOk(), { all, seen } = mascotTiles();
+  const rect = mascotSecretRect(seen);
+  MASCOT.run = { opening: true };
+  delete svg.dataset.act; delete svg.dataset.pet;
+  clearTimeout(MASCOT.petTimer);
+  if (moving) b.dataset.secret = "shake";
+  seen.slice(0, 400).forEach((t, i) => {   // each its own way down, one after another (the nearest the top first)
+    t.style.setProperty("--fall-d", `${Math.round(Math.min(i * 18, 500) + Math.random() * 120)}ms`);
+    t.style.setProperty("--fall-r", `${Math.round((Math.random() - .5) * 120)}deg`);
+    t.style.setProperty("--fall-x", `${Math.round((Math.random() - .5) * 160)}px`);
+    t.classList.add("hm-fall");
+  });
+  MASCOT.fallen = all;
+  setTimeout(() => {
+    delete b.dataset.secret;
+    document.body.classList.add("hm-secret");
+    if (!moving) all.forEach(t => t.classList.remove("hm-fall"));
+  }, moving ? MASCOT_SHAKE_MS : 0);
+  setTimeout(() => {
+    try {
+      MASCOT.run = HoardUI.runner.open({
+        face: mascotMarkup("idle"), rect, tr,
+        scheme: el => { mascotScheme(el); const s = el.querySelector(".hm"); if (s) mascotHat(s); },
+        onclose: mascotSecretOver });
+    } catch (e) { console.error(e); mascotSecretOver(); }   // (the game didn't open: the tiles back at once)
+  }, moving ? MASCOT_SHAKE_MS + MASCOT_FALL_MS * .6 : 0);
+}
+// The game closed: the tiles back where they were, falling back in, and a wave hello.
+function mascotSecretOver() {
+  const tiles = MASCOT.fallen || [];
+  MASCOT.fallen = null;
+  MASCOT.run = null;
+  document.body.classList.remove("hm-secret");
+  for (const t of document.querySelectorAll(".grid > .hm-fall")) t.classList.remove("hm-fall");
+  if (mascotMotionOk()) {
+    tiles.forEach(t => t.classList.add("hm-back"));
+    setTimeout(() => tiles.forEach(t => { t.classList.remove("hm-back"); for (const v of ["--fall-d", "--fall-r", "--fall-x"]) t.style.removeProperty(v); }), 1100);
+  } else tiles.forEach(t => { for (const v of ["--fall-d", "--fall-r", "--fall-x"]) t.style.removeProperty(v); });
+  const b = document.getElementById("mascot");
+  if (b) b.focus({ preventScroll: true });
+  mascotPaint();
+  setTimeout(() => mascotAct("wave"), 300);
 }
 
 /* ---------- Its moments (6.0 beta 3's notes: new animations and actions): on top of the idle pose (data-act, mascot.css),

@@ -3533,5 +3533,18 @@
  "Add a store": "ストアを追加",
  "Choose one to sign in to it. Hoard reads what you own there, using your own sign-in.": "選ぶと、そのストアのサインイン画面が開きます。Hoardはあなた自身のサインインで、購入したものを読み込みます。",
  "Add {0}": "{0}を追加",
- "No stores are switched on in Settings.": "設定でオンになっているストアがありません。"
+ "No stores are switched on in Settings.": "設定でオンになっているストアがありません。",
+ "Hoard run": "Hoardラン",
+ "The heap": "山積みの箱",
+ "The download lane": "ダウンロードの道",
+ "The night shelf": "夜の棚",
+ "The gold vault": "黄金の金庫",
+ "Score {0}": "スコア {0}",
+ "Best {0}": "ベスト {0}",
+ "Speed ×{0}": "スピード ×{0}",
+ "The mascot running through {0}": "{0}を走るマスコット",
+ "Press Space or tap to start.": "スペースキーを押すか、タップしてスタート。",
+ "A new best: {0}! Press Space or tap to run again.": "ベスト更新:{0}!スペースキーを押すか、タップしてもう一度走れます。",
+ "You ran {0}. Press Space or tap to run again.": "スコアは{0}。スペースキーを押すか、タップしてもう一度走れます。",
+ "Space or Up jumps (hold it to jump higher), Down ducks, M mutes and Esc leaves. A tap jumps, and a drag down ducks.": "スペースか上キーでジャンプ(長押しで高く)、下キーでしゃがむ、Mでミュート、Escで終了。タップでジャンプ、下へドラッグでしゃがみます。"
 }
