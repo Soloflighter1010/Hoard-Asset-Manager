@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- **Fixed: a big scene could close Blender.** Hoard now stops a scene before memory runs out, takes it back and says so, leaving room for
+  Blender's undo step. A big scene also takes less memory: a world's scripts aren't read, and what was read of the scene is let go once
+  it's worked out.
+- **A big top object is put together a part at a time,** so the status bar keeps moving and **Esc** works all the way through.
+- **Fixed: the same avatar twice in a scene** shared one armature. Each has its own now.
+- **Big scenes are quicker:** hundreds of models, or a thousand rocks of one name, no longer slow it down more and more as they come in.
+
 ## 0.8.0
 
 - **Whole Unity scenes.** Choose **Scenes** in a product's list, or in one of your Unity projects, and import one. Every model and prefab

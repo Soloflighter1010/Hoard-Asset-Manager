@@ -1,4 +1,4 @@
-<!-- Translated from Hoard-for-Blender (English f2f00af9bf47). When the English page changes: python3 scripts/wiki_translations.py --diff -->
+<!-- Translated from Hoard-for-Blender (English 435cbee68429). When the English page changes: python3 scripts/wiki_translations.py --diff -->
 <p><sub><a href="Hoard-for-Blender">English</a> · <a href="Hoard-for-Blenderの使い方">日本語</a> · <b>한국어</b> · AI의 도움을 받아 영어판에서 번역한 페이지예요. 영어판과 내용이 다르면 영어판이 맞는 정보예요. 이상한 번역을 찾으면 <a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=translation.yml">번역 수정</a>으로 알려 주세요.</sub></p>
 
 **Hoard for Blender**는 Hoard가 다운로드한 것을 Blender로 가져와요. 파일을 찾거나, 압축을 풀거나, 다시 다운로드하지 않고 모델을 가져올 수 있어요. Blender 4.0 이상에서 쓸 수 있어요.
@@ -127,6 +127,7 @@ Unity 씬(`.unity` 파일)은 월드, 쇼룸, 촬영용 세트처럼 한 장소 
 - **가져오지 않는 것:** 라이트, 카메라, 터레인, 파티클, 리플렉션 프로브와 라이트 프로브, 사운드, 스프라이트, 라인과 트레일, UI, 비디오, 스크립트, 라이트맵, 씬의 하늘과 안개. 각각 몇 개를 남겼는지 Hoard가 알려 줘요. 가져오기 전에도 **들어 있는 것**으로 알 수 있어요.
 - **Unity가 만든 메시**(ProBuilder나 스크립트로 만든 것 등)는 어떤 모델 파일에도 없어서 가져올 수 없어요. 넣지 못한 파츠의 이름을 Hoard가 알려 줘요.
 - **큰 씬**은 시간이 걸려요. 진행 상황은 상태 표시줄에 나오고, **Esc**로 멈추면 아무것도 남지 않아요. 프로젝트의 씬은 그 자리에서 읽기만 해요.
+- **메모리가 모자랄 것 같으면** Windows나 Linux가 Blender를 닫아 버리기 전에 Hoard가 씬을 멈추고, 가져온 것을 되돌리고, 그렇다고 알려 줘요. Blender의 되돌리기용 몫도 남겨 둬요. 다른 프로그램을 닫거나, **가져오기 설정**에서 **Unity 머티리얼도 함께**를 끄거나, 씬의 프리팹을 하나씩 가져와 보세요.
 
 ## 필요한 것
 

@@ -2083,9 +2083,9 @@ def prefabs_with_something_missing():
     same([o.name for o in bpy.data.objects], ["Broken"])
 
 
-def scene_put_together(product="Whole Avatar", **how):
-    """Import the sample's scene: (what Hoard says of it, its objects by name)."""
-    lib, product, item, held = importing.chosen(found(product, "SCENE", "Assets/Kitsu/Scenes/Showroom.unity"))
+def scene_put_together(product="Whole Avatar", path="Assets/Kitsu/Scenes/Showroom.unity", **how):
+    """Import one of the sample's scenes: (what Hoard says of it, its objects by name)."""
+    lib, product, item, held = importing.chosen(found(product, "SCENE", path))
     before = set(bpy.data.objects)
     work, answer = importing.bring_scene(bpy.context, lib, product, item, held, **how), None
     try:
@@ -2163,6 +2163,36 @@ def a_scene_thats_stopped_leaves_nothing():
         pass
     same({k: {t.as_pointer() for t in getattr(bpy.data, k)} for k in importing.ALL_KINDS}, before)
     same(len(bring("Whole Avatar", "SCENE", "Assets/Kitsu/Scenes/Showroom.unity")), 11, "and then the button brings it all in")
+
+
+def a_crowded_scene():
+    """More parts in one top object than are put together at once, in its one collection; the same avatar twice, each on a skeleton of its own."""
+    said, made = scene_put_together(path="Assets/Kitsu/Scenes/Crowd.unity")
+    assert said.startswith("Imported Crowd.unity: 57 objects."), said
+    scene = bpy.data.collections["Crowd"]
+    same([c.name for c in scene.children], ["Field", "Kitsu", "Kitsu.001"])
+    same(sorted(o.name for o in bpy.data.collections["Field"].objects), sorted(f"Stone {k}" for k in range(45)))
+    same(len({o.data for o in bpy.data.collections["Field"].objects}), 1, "one mesh for them all")
+    rigs = [next(o for o in c.objects if o.type == "ARMATURE") for c in scene.children[1:]]
+    same((len(bpy.data.armatures), rigs[0] is rigs[1], rigs[0].data is rigs[1].data), (2, False, False))
+    for c, rig, x in zip(scene.children[1:], rigs, (2, -2)):
+        same({o.parent for o in c.objects if o.type == "MESH"}, {rig}, c.name)
+        hat = next(o for o in c.objects if o.name.startswith("Hat"))
+        same(at(hat), [x, 0, 1.75], f"{c.name}'s hat on its own head")
+    same(at(made["Stone 10"]), [-1, -1, 0])
+
+
+def a_scene_short_of_memory_stops_and_leaves_nothing():
+    choose("Whole Avatar", "SCENE")
+    before = {k: {t.as_pointer() for t in getattr(bpy.data, k)} for k in importing.ALL_KINDS}
+    was = importing.memory.available
+    importing.memory.available = lambda: importing.memory.FLOOR - 1
+    try:
+        said = refused(bpy.ops.hoard.import_scene, at=found("Whole Avatar", "SCENE", "Assets/Kitsu/Scenes/Crowd.unity"))
+    finally:
+        importing.memory.available = was
+    assert "running out of memory" in said and "took it back" in said, said
+    same({k: {t.as_pointer() for t in getattr(bpy.data, k)} for k in importing.ALL_KINDS}, before)
 
 
 def a_unity_material():
@@ -2283,7 +2313,8 @@ for t in [the_library, choosing_a_product, a_unity_avatar_with_its_textures, sav
           each_file_has_a_picture, one_damaged_image_doesnt_stop_the_others, whats_in_a_prefab, from_a_unity_project, a_model_of_yours_goes_to_a_unity_project, only_in_the_projects_own_assets, kept_in_the_asset_browser, a_picture_of_something_of_your_own, a_pictures_edge_is_mended, animated_pictures, an_avatar_as_unity_has_it, an_outfit_goes_on_the_avatar_thats_here, an_outfit_with_no_avatar_to_go_on,
           into_a_collection_thats_hidden, an_avatar_whose_model_was_unpacked, an_outfit_thats_unusual_in_every_way, how_big_an_outfits_bones_become, an_avatars_toggles, toggles_of_what_an_avatar_is_given, one_model_used_twice, a_hard_part_on_an_outfits_own_bone, a_model_with_one_top_node,
           a_models_own_materials, two_groups_of_one_bone, a_bone_scaled_to_nothing, the_list_after_a_new_file, a_prefab_thats_stopped_leaves_nothing, prefabs_with_something_missing, a_unity_material,
-          a_whole_unity_scene, a_scene_from_a_unity_project, a_scene_thats_stopped_leaves_nothing,
+          a_whole_unity_scene, a_scene_from_a_unity_project, a_scene_thats_stopped_leaves_nothing, a_crowded_scene,
+          a_scene_short_of_memory_stops_and_leaves_nothing,
           shape_keys_blender_never_writes, shape_keys_an_outfits_prefab_sets, shape_keys_set_past_what_unity_shows, bones_in_collections, bones_that_are_added, constraints_bones_arent_sent_to_unity, ticks_in_other_folders_and_searches, a_drop_thats_refused, armatures_that_arent_merged, a_bone_a_prefab_puts_a_mesh_on_instead,
           an_avatars_constraints, an_outfits_constraints_on_the_avatar_thats_here, a_matcap, a_material_onto_a_part, what_dragging_a_material_lights_up, a_card_goes_with_the_pointer,
           a_drag_begins_once_blender_is_done_with_the_press, a_material_can_be_dragged_by_its_picture, a_product_in_its_folders, drawings_of_whats_in_a_unity_project, switched_off_and_on,

@@ -30,6 +30,7 @@ SHAPES = {10202: "Cube", 10206: "Cylinder", 10207: "Sphere", 10208: "Capsule", 1
 LEFT_OUT = {108: "light", 20: "camera", 218: "terrain", 198: "particle system", 215: "reflection probe", 220: "light probe group", 82: "sound",
             212: "sprite", 120: "line", 96: "trail", 102: "3D text", 223: "UI canvas", 328: "video", 182: "wind zone"}
 SCENE_ROOTS = 1660057539         # a scene's own list of its top objects, in the order Unity shows them (Unity 2022 and newer)
+UDON = "serializedProgramAsset:"  # what each of a VRChat world's scripts has, that nothing here reads: often most of a world scene
 
 
 class CantOpen(ValueError):
@@ -389,6 +390,8 @@ class _Opener:
                 out.order = [_ref(r)[1] for r in thing.fields.get("m_Roots") or [] if isinstance(r, dict)][:MAX_THINGS]
                 continue
             if thing.kind not in (GAME_OBJECT, TRANSFORM, RECT, MESH_RENDERER, MESH_FILTER, SKINNED, SCRIPT, LODS) and thing.kind not in CONSTRAINTS:
+                continue
+            if thing.kind == SCRIPT and thing.mentions(UDON):   # (passed by unread: the memory it would take is what matters in a big world)
                 continue
             made = _Thing(TRANSFORM if thing.kind == RECT else SCRIPT if thing.kind in CONSTRAINTS else thing.kind)
             out.things[thing.id] = made
