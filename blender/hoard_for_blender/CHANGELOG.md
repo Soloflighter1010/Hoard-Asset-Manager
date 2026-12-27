@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.8.1
 
 - **Fixed: a big scene could close Blender.** Hoard now stops a scene before memory runs out, takes it back and says so, leaving room for
   Blender's undo step. A big scene also takes less memory: a world's scripts aren't read, and what was read of the scene is let go once

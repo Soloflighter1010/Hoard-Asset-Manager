@@ -475,7 +475,7 @@ list, or in one of your [Unity projects](#your-unity-projects), choose one, and 
   parts it couldn't put in.
 - **Big scenes** take a while. The status bar says how far it's got, and **Esc** stops it and leaves nothing of it behind. A scene in
   a project is only read, where it is.
-- **If memory runs low**, Hoard stops the scene before Windows or Linux would close Blender, takes it back, and says so, with
+- **If memory runs low** (0.8.1), Hoard stops the scene before Windows or Linux would close Blender, takes it back, and says so, with
   room to spare for Blender's undo step of it. Close other programs, untick **With Unity's materials** in **Import Settings**, or import
   the scene's prefabs one at a time.
 
