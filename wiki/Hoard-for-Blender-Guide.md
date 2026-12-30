@@ -422,7 +422,8 @@ and buttons of its own menu in VRChat, worked out from its animators, and those 
 - A toggle is undone like anything else.
 - Up to 120 are listed.
 
-Sliders and the menu's puppets aren't listed. Use the Outliner and the shape keys for the rest.
+A radial puppet in its menu is a slider, with buttons for 0, 25, 50, 75 and 100. The avatar's animators are kept with it, so the toggles
+and sliders of its menu work out together, as they do in VRChat: what one does can depend on another. Two-axis puppets aren't listed.
 
 ## Constraints
 
@@ -793,7 +794,7 @@ with the picture, colour, normal map, metal, roughness, glow and matcaps.
 
 ### Can I import a VRChat avatar's whole menu?
 
-Its menu's toggles and buttons, and its VRCFury toggles, are under [Toggles](#toggles). Sliders and puppets aren't listed yet.
+Its menu's toggles, buttons and sliders, and its VRCFury toggles, are under [Toggles](#toggles). Two-axis puppets aren't listed yet.
 
 ### Why can't I link a `.blend` file?
 

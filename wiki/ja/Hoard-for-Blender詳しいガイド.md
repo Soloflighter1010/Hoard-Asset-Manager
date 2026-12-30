@@ -1,4 +1,4 @@
-<!-- Translated from Hoard-for-Blender-Guide (English 4d446bbce5ab). When the English page changes: python3 scripts/wiki_translations.py --diff -->
+<!-- Translated from Hoard-for-Blender-Guide (English a06b2f15bfdc). When the English page changes: python3 scripts/wiki_translations.py --diff -->
 <p><sub><a href="Hoard-for-Blender-Guide">English</a> · <b>日本語</b> · <a href="Hoard-for-Blender-자세한-안내">한국어</a> · AIの助けを借りて英語版から翻訳したページです。英語版と内容が違うときは、英語版が正しい情報です。おかしな訳を見つけたら<a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=translation.yml">翻訳の修正</a>で教えてください。</sub></p>
 
 [Hoard for Blender](Hoard-for-Blenderの使い方)のすべてを、1つずつ説明するページです。すべてのボタンと設定、インポートがファイルに何をするか、メッセージの意味がわかります。何ができるかをざっと知りたいときは、[Hoard for Blenderの使い方](Hoard-for-Blenderの使い方)のほうが短くまとまっています。
@@ -335,7 +335,7 @@ PhysBones、コンタクト、ライト、サウンド、アニメーション�
 - トグルは、ほかの操作と同じように元に戻せます。
 - 120個まで並びます。
 
-衣装の切り替えのように、アバターの同じパラメーターを使うトグルは、VRChatと同じく、ひとつをオンにすると他がオフになります。スライダーとメニューのパペットは並びません。それ以外は、アウトライナーとシェイプキーを使ってください。
+衣装の切り替えのように、アバターの同じパラメーターを使うトグルは、VRChatと同じく、ひとつをオンにすると他がオフになります。メニューのラジアルパペットはスライダーになり、0、25、50、75、100のボタンで動かせます。アバターのアニメーターも一緒に保存されるので、メニューのトグルとスライダーはVRChatと同じく組み合わせて動きます。2軸のパペットは並びません。
 
 ## コンストレイント
 
@@ -636,7 +636,7 @@ Hoard全体の[トラブルシューティング](トラブルシューティン
 
 ### VRChatのアバターのメニューを全部インポートできますか?
 
-メニューのトグルとボタン、VRCFuryのトグルは[トグル](#トグル)に並びます。スライダーとパペットは、まだ並びません。
+メニューのトグル、ボタン、スライダー、VRCFuryのトグルは[トグル](#トグル)に並びます。2軸のパペットは、まだ並びません。
 
 ### `.blend` ファイルをリンクできないのはなぜですか?
 

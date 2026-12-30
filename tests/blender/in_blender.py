@@ -1154,6 +1154,13 @@ def an_avatar_as_unity_has_it():
     made = {o.name: o for o in bring("Whole Avatar", "PREFAB", "Assets/Kitsu/Mine again.prefab")}
     same(sorted(made), ["Body", "Hat", "Jacket", "Kitsu", "Scarf"], "not the fish, that was taken out of it")
     same([n for n in made if made[n].hide_get()], ["Scarf"], "its animator turns it off")
+    rig = made["Kitsu"]
+    assert any(k.startswith(switching.LIVE) for k in rig.data.keys()), "its animators are kept with it, for its menu's toggles"
+    scarf = next((n, i) for n, i, name, _ in switching.listed(rig[switching.HELD]) if name == "Clothes/Scarf")
+    bpy.context.view_layer.objects.active = rig
+    for on in (True, False):
+        same(bpy.ops.hoard.toggle(prefab=scarf[0], toggle=scarf[1], on=on), {"FINISHED"})
+        same((made["Scarf"].hide_get(), made["Jacket"].hide_get()), (not on, False), "its menu's toggle, by its animator")
     same([c.name for c in bpy.data.collections["Whole Avatar"].children], ["Mine again"])
     same({o.users_collection[0].name for o in made.values()}, {"Mine again"})
     rig = made["Kitsu"]

@@ -1,4 +1,4 @@
-<!-- Translated from Hoard-for-Blender (English 27e344e78f8e). When the English page changes: python3 scripts/wiki_translations.py --diff -->
+<!-- Translated from Hoard-for-Blender (English f1a685071e8b). When the English page changes: python3 scripts/wiki_translations.py --diff -->
 <p><sub><a href="Hoard-for-Blender">English</a> · <a href="Hoard-for-Blenderの使い方">日本語</a> · <b>한국어</b> · AI의 도움을 받아 영어판에서 번역한 페이지예요. 영어판과 내용이 다르면 영어판이 맞는 정보예요. 이상한 번역을 찾으면 <a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=translation.yml">번역 수정</a>으로 알려 주세요.</sub></p>
 
 **Hoard for Blender**는 Hoard가 다운로드한 것을 Blender로 가져와요. 파일을 찾거나, 압축을 풀거나, 다시 다운로드하지 않고 모델을 가져올 수 있어요. Blender 4.0 이상에서 쓸 수 있어요.
@@ -115,7 +115,8 @@ Unity 패키지의 프리팹은 만든 사람이나 여러분이 설정해 둔 �
 - 아바타에 입힌 의상의 토글도 더해져요.
 - 끄면 셰이프 키는 가져왔을 때의 값으로 돌아가요.
 - 의상 선택처럼 아바타의 같은 파라미터를 쓰는 토글은 VRChat에서처럼 하나를 켜면 나머지가 꺼져요.
-- 슬라이더와 메뉴의 퍼펫은 나오지 않아요. 나머지는 아웃라이너와 셰이프 키로 바꾸세요.
+- 메뉴의 레이디얼 퍼펫은 슬라이더가 되고, 0부터 100까지의 버튼으로 움직여요. 메뉴의 토글은 VRChat에서처럼 함께 맞춰 움직여요.
+- 2축 퍼펫은 나오지 않아요.
 
 ## 씬
 

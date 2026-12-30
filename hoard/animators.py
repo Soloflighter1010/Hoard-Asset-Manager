@@ -8,6 +8,10 @@ Python, shared with Hoard for Blender.
 """
 from __future__ import annotations
 
+import base64
+import json
+import zlib
+
 from .unityyaml import Thing, Unreadable, num, objects, whole
 
 MAX_CONTROLLER = 32 << 20
@@ -16,6 +20,8 @@ MAX_STEPS = 60                   # states one layer goes through as it settles
 MAX_PASSES = 40                  # of all its layers: some work a value out for others, a little nearer each time
 MAX_TREES = 40                   # blend trees inside each other
 MAX_PARTS = 200_000              # animations blended for one avatar
+MAX_KEPT = 24 << 20              # of an avatar's animators kept with it, packed: past this they aren't, and its switches are as they were worked out
+WRONG = (TypeError, ValueError, AttributeError, KeyError, Unreadable, RecursionError)
 CLIP, CONTROLLER, SCRIPT, TREE, STEP, STATE, MACHINE = 74, 91, 114, 206, 1101, 1102, 1107
 ANIMATOR = 95                    # (an animation that sets one of the animator's own values)
 TRANSFORM = 4                    # (one that moves, turns or sizes a part)
@@ -330,3 +336,146 @@ class _Animator:
         parts = [(m, 1 / d) for d, m in spots]
         total = sum(w for _, w in parts)
         return [(m, w / total) for m, w in parts]
+
+
+def sized(node, axis: str, value: float, share: float, sizes: dict, shows: dict, size=(1.0, 1.0, 1.0)) -> None:
+    """An animation that sizes a part (sizes: {a part: how big, across, up and along}; size: how big it is to begin with): one made nothing
+    is as good as hidden, and one made something again shows."""
+    was = sizes.get(node, size)
+    held = sizes[node] = list(was)
+    held["xyz".index(axis)] = value + (1 - share) * held["xyz".index(axis)]
+    nothing = lambda size: all(abs(v) < 1e-4 for v in size)   # noqa: E731
+    if nothing(held):
+        shows[node] = False
+    elif nothing(was):
+        shows[node] = True
+
+
+class Live:
+    """An avatar's animators, kept with it so they can settle again with its settings changed: what its menu's toggles and sliders do,
+    together, as in VRChat. files ({a GUID: its text}: the controllers and every animation they play), fx ([(a controller's GUID, its own
+    settings, whose: 0 for the avatar's, or which VRCFury component's)]) and shared ({whose: the settings it shares with the avatar's own})."""
+
+    def __init__(self, files: dict[str, bytes], fx: list[tuple[str, dict, int]], shared: dict[int, set[str]], data=None, stop=lambda: None):
+        """data(a GUID, how much at most), when the files aren't all here yet: what it gives is kept in files."""
+        self.files, self.fx, self.shared = files, fx, shared
+        self.settled: dict[tuple, Said] = {}   # {(which of them, its settings): what it sets}
+
+        def read(guid: str, limit: int) -> bytes | None:
+            """A file, read once."""
+            if guid not in files and data is not None:
+                got = data(guid, limit)
+                if got is not None:
+                    files[guid] = got
+            found = files.get(guid)
+            return found if found is not None and len(found) <= limit else None
+        self.reader = Reader(read, stop)
+
+    def set(self, state: dict[int, dict[str, float]], param: str, value: float, whose: int) -> None:
+        """Change one setting, as the menu of whose does: its own, or the avatar's when it shares it."""
+        mine = self.shared.get(whose, set())
+        state.setdefault(0 if not whose or "*" in mine or param in mine else whose, {})[param] = value
+
+    def value(self, state: dict[int, dict[str, float]], param: str, whose: int) -> float:
+        """What one setting is."""
+        mine = self.shared.get(whose, set())
+        where = 0 if not whose or "*" in mine or param in mine else whose
+        if param in state.get(where, {}):
+            return state[where][param]
+        held = [own for _guid, own, w in self.fx if w == whose and param in own]
+        if held:
+            return held[0][param]
+        return next((v for guid, _own, w in self.fx if w == whose for k, v in self.defaults(guid).items() if k == param), 0.0)
+
+    def defaults(self, guid: str) -> dict[str, float]:
+        """A controller's own values to begin with."""
+        try:
+            return self.reader.defaults(guid)
+        except WRONG:
+            return {}
+
+    def said(self, state: dict[int, dict[str, float]]) -> list[Said]:
+        """What each of the animators sets, with the settings as state has them ({whose: {a setting: its value}})."""
+        out = []
+        for n, (guid, own, whose) in enumerate(self.fx):
+            self.reader.stop()
+            given = {**own, **state.get(0, {}), **(state.get(whose, {}) if whose else {})}
+            seen = (n, tuple(sorted(given.items())))
+            if seen not in self.settled:   # (one whose settings haven't changed settles as it did)
+                if len(self.settled) > 256:
+                    self.settled.clear()
+                try:
+                    self.settled[seen] = self.reader.begins(guid, given)
+                except WRONG:
+                    self.settled[seen] = Said()
+            out.append(self.settled[seen])
+        return out
+
+    def seen(self, state: dict, where, shown=lambda show: True, key=lambda part, name: 0.0, size=lambda show: (1.0, 1.0, 1.0)) -> tuple[dict, dict]:
+        """({what's shown: whether}, {(what has a shape key, its name): 0 to 100}), with the settings as state has them. where(which of the
+        animators, a path) is (what a path's object is, to show; to set shape keys on), either None. shown, key and size: how each is with
+        no animator (for what's set by part)."""
+        seen, keyed, sizes = {}, {}, {}
+        for n, said in enumerate(self.said(state)):
+            for (path, what, field), (value, share) in said.floats.items():
+                show, part = where(n, path)
+                if field == "m_IsActive" and show is not None:
+                    seen[show] = value + (1 - share) * seen.get(show, shown(show)) >= 0.5
+                elif field.startswith("m_LocalScale.") and what == TRANSFORM and show is not None:
+                    sized(show, field[-1], value, share, sizes, seen, size(show))
+                elif field.startswith("blendShape.") and part is not None:
+                    name = field[11:]
+                    keyed[(part, name)] = value + (1 - share) * keyed.get((part, name), key(part, name))
+        return seen, keyed
+
+    def paths(self) -> set[str]:
+        """Every path an animation that was read names."""
+        return {path for path, _what, _field in self.curves()}
+
+    def curves(self) -> set[tuple[str, int, str]]:
+        """Every (path, what kind of thing, field) an animation that was read sets."""
+        return {curve for clip in self.reader.clips.values() if clip is not None for curve in clip.curves}
+
+    def everything(self) -> None:
+        """Read every animation the controllers can play, whatever their settings: so all of them are kept."""
+        for guid, _own, _whose in self.fx:
+            self.reader.stop()
+            try:
+                animator = _Animator(self.reader, guid, {})
+            except WRONG:
+                continue
+            for thing in list(self.reader.things(animator.guid).values()):
+                motions = [thing.fields.get("m_Motion")] if thing.kind == STATE else [c.get("m_Motion") for c in dicts(thing.fields.get("m_Childs"))] \
+                    if thing.kind == TREE else []
+                for ref in motions:
+                    g, number = pointer(ref)
+                    g, number = animator.instead.get((g, number), (g, number))
+                    if number and self.reader.thing(g or animator.guid, number, TREE) is None:
+                        self.reader.clip(g or animator.guid, number)
+            for g, number in animator.instead.values():
+                self.reader.clip(g, number)
+
+    def used(self) -> dict[str, bytes]:
+        """The files that were read: all it needs."""
+        return {g: self.files[g] for g, held in self.reader.files.items() if held and g in self.files}
+
+    def pack(self) -> str:
+        """All of it as text, small, to keep: or "" when that's more than MAX_KEPT."""
+        said = {"files": {g: base64.b64encode(data).decode() for g, data in self.used().items()},
+                "fx": [[g, own, whose] for g, own, whose in self.fx], "shared": {str(k): sorted(v) for k, v in self.shared.items()}}
+        out = base64.b64encode(zlib.compress(json.dumps(said).encode(), 9)).decode()
+        return out if len(out) <= MAX_KEPT else ""
+
+    @classmethod
+    def unpack(cls, text: str) -> Live | None:
+        """What pack() kept, or None for what isn't."""
+        try:
+            unpacker = zlib.decompressobj()
+            said = json.loads(unpacker.decompress(base64.b64decode(text.encode()), MAX_KEPT * 8))
+            if unpacker.unconsumed_tail:
+                return None
+            files = {str(g): base64.b64decode(str(data).encode()) for g, data in said["files"].items()}
+            fx = [(str(g), {str(k): float(v) for k, v in own.items()}, int(whose)) for g, own, whose in said["fx"]]
+            return cls(files, fx, {int(k): {str(p) for p in v} for k, v in said["shared"].items()})
+        except (ValueError, TypeError, KeyError, AttributeError, zlib.error, RecursionError):
+            return None

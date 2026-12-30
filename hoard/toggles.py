@@ -20,7 +20,7 @@ WRONG = (TypeError, ValueError, AttributeError, KeyError, Unreadable, RecursionE
 _SLOT = re.compile(r"m_Materials\.Array\.data\[(\d{1,3})\]")
 _TILE = re.compile(r"_UDIMDiscardRow([0-3])_([0-3])(?:_(.+))?")
 _TAGS = re.compile(r"<[^<>]{0,80}>")    # (a menu's names can be in Unity's rich text: <b>Hat</b>, <color=#f00>Red</color>)
-BUTTON, TOGGLE, SUBMENU = 101, 102, 103   # the kinds of VRChat's menu controls this follows: the others are puppets, that move by hand
+BUTTON, TOGGLE, SUBMENU, RADIAL = 101, 102, 103, 203   # the kinds of VRChat's menu controls this follows (a radial puppet is a slider)
 MAX_ITEMS = 400                  # of a menu, with all those in it
 MAX_DEEP = 12                    # menus in menus
 
@@ -43,10 +43,21 @@ def _asset(value) -> tuple[str, int]:
 class Switch:
     """One of an avatar's toggles: name (its place in the menu, "Clothing/Shirt"), on (as the avatar begins), shows ([(a node, whether it's on
     with the switch on)]), keys ([(a node with a mesh, or None for all of them, a shape key, 0 to 100 with the switch on)]) and group (the
-    setting it shares with others of the menu, of which only one can be on: an outfit picker's, say; or "")."""
+    setting it shares with others of the menu, of which only one can be on: an outfit picker's, say; or ""). One of the avatar's menu has
+    setting ((the setting, what it sets it to, whose: as Live has them), or None): its animators work out what it does, with the others as
+    they are. slider: it's a radial puppet's, from 0 to 1, that setting its value as the avatar begins."""
 
-    def __init__(self, name: str, on: bool, shows: list, keys: list, group: str = ""):
-        self.name, self.on, self.shows, self.keys, self.group = name, on, shows, keys, group
+    def __init__(self, name: str, on: bool, shows: list, keys: list, group: str = "", setting=None, slider: bool = False):
+        self.name, self.on, self.shows, self.keys, self.group, self.setting, self.slider = name, on, shows, keys, group, setting, slider
+
+
+class Kept:
+    """The avatar's animators, kept with it (Live), with where (which of them, a path: the node it names) for every path their animations
+    name, state (its settings as it begins, as Live has them), and how what they set is with none of them: shown ({a node: whether}) and
+    keys ({(a node with a mesh, a shape key): 0 to 100})."""
+
+    def __init__(self, live: animators.Live, where: dict, state: dict, shown: dict | None = None, keys: dict | None = None):
+        self.live, self.where, self.state, self.shown, self.keys = live, where, state, shown or {}, keys or {}
 
 
 class _Seen:
@@ -92,11 +103,12 @@ class _Begins:
         self.set: dict[Node, dict[str, float]] = {}             # {a node: what its materials are told}
         self.materials: dict[str, unitymaterials.Material | None] = {}
         self.fx: list[tuple[Node, str, dict[str, float], object]] = []   # the animators: (where their paths begin, a GUID, their own settings, whose)
+        self.live: animators.Live | None = None                 # the same, to settle again with their settings changed
+        self.whose: dict[object, int] = {None: 0}               # {a VRCFury component, or None for the avatar: its number, as Live has them}
         self.menus: list[tuple[str, str, object]] = []          # (where in the menu, a menu's GUID, whose: the VRCFury component, or None)
         self.global_: dict[object, set[str]] = {}               # {a VRCFury component: the settings it shares with the avatar's own}
         self.before: tuple[dict, int] = ({}, 0)                 # (shows, how many keys) before the animators
         self.later: list[tuple] = []                            # keys of the menu's switches that begin on
-        self.saids: dict[tuple[str, int], animators.Said] = {}  # {(an animator's GUID, which of them): how it begins}
         self.sizes: dict[Node, list[float]] = {}                # {a part an animation sizes: how big, across, up and along}
 
     def work(self) -> None:
@@ -262,6 +274,9 @@ class _Begins:
                     self.at(self.top, text((c.fields.get("relativePathRoot") or {}).get("referencePath"))) if (c.fields.get("relativePathRoot") or {}).get("referencePath") else c.node)
                 todo.append((base, pointer(c.fields["animator"])[0], {}, None))
         self.before = (dict(self.out.shows), len(self.out.keys))
+        for _base, _guid, _own, whose in todo:
+            self.whose.setdefault(whose, len(self.whose))
+        self.live = animators.Live({}, [], {n: self.global_.get(c, set()) for c, n in self.whose.items() if n}, self.files.data, self.reader.stop)
         for base, guid, own, whose in todo:
             try:
                 said = self.reader.begins(guid, {**own, **self.values}) if guid and base is not None else animators.Said()
@@ -269,6 +284,7 @@ class _Begins:
                 continue
             if guid and base is not None:
                 self.fx.append((base, guid, own, whose))
+                self.live.fx.append((guid, own, self.whose[whose]))
             for (path, what, field), (value, share) in said.floats.items():
                 self.put(self.at(base, path), what, field, value, share, animated=True)
             for (path, field), to in said.swaps.items():
@@ -283,7 +299,7 @@ class _Begins:
         if field == "m_IsActive":
             out.shows[node] = value + (1 - share) * out.shows.get(node, node.shows) >= 0.5
         elif field.startswith("m_LocalScale.") and what == animators.TRANSFORM:
-            self.sized(node, field[-1], value, share, self.sizes, out.shows)
+            animators.sized(node, field[-1], value, share, self.sizes, out.shows, node.size)
         elif field == "m_Enabled" and what in (23, 137):
             node.draws = value + (1 - share) * node.draws >= 0.5
         elif field.startswith("blendShape.") and node.mesh:
@@ -296,19 +312,6 @@ class _Begins:
         elif field.startswith("material.") and node.mesh:
             held = self.set.setdefault(node, {})
             held[field[9:]] = value + (1 - share) * held.get(field[9:], 0.0)
-
-    @staticmethod
-    def sized(node: Node, axis: str, value: float, share: float, sizes: dict, shows: dict) -> None:
-        """An animation that sizes a part (sizes: {a part: how big, across, up and along}): one made nothing is as good as hidden, and
-        one made something again shows."""
-        was = sizes.get(node, node.size)
-        held = sizes[node] = list(was)
-        held["xyz".index(axis)] = value + (1 - share) * held["xyz".index(axis)]
-        nothing = lambda size: all(abs(v) < 1e-4 for v in size)   # noqa: E731
-        if nothing(held):
-            shows[node] = False
-        elif nothing(was):
-            shows[node] = True
 
     def key(self, node: Node, name: str, upto: int | None = None) -> float:
         """What a shape key is set to, 0 to 100: by the first upto of the keys set, or all of them."""
@@ -339,24 +342,31 @@ class _Begins:
 
     def menu(self) -> None:
         """Each toggle and button of the avatar's menu (VRChat's Expressions Menu, and those VRCFury adds), as a switch: what turning it on
-        changes, by the animators, against what it is with it off. Its puppets move by hand, and aren't followed."""
-        if not self.fx:
+        changes, by the animators, against what it is with it off; and each of its radial puppets, as a slider, by what it changes from 0
+        to 1. The animators are kept with them, to work out again what they do together."""
+        if not self.fx or self.live is None:
             return
         items = self.items()
         shared = {}
-        for _name, param, value, whose in items:
+        for _name, param, value, whose, _kind in items:
             shared.setdefault((param, whose), set()).add(value)
-        plain = self.seen({}, None)
+        state = {0: dict(self.values)}
+        plain = self.seen(state)
         taken = {s.name for s in self.out.switches}
-        for name, param, value, whose in items:
+        for name, param, value, whose, kind in items:
             self.reader.stop()
-            now = self.value(param, whose)
-            on, off = self.seen({param: value}, whose), plain if abs(now) < 1e-6 else self.seen({param: 0.0}, whose)
+            now = self.live.value(state, param, whose)
+            on = self.seen(self.changed(state, param, 1.0 if kind == RADIAL else value, whose))
+            off = plain if abs(now) < 1e-6 else self.seen(self.changed(state, param, 0.0, whose))
             shows = [(node, shown) for node, shown in on.shows.items() if shown != off.shows.get(node, self.before[0].get(node, node.shows))]
             keys = [(node, key, v) for (node, key), v in on.keys.items() if abs(v - off.keys.get((node, key), self.key(node, key, self.before[1]))) > 0.01]
             if not shows and not keys or name in taken:
                 continue
             taken.add(name)
+            setting = (param, value, whose)
+            if kind == RADIAL:   # (a slider changes nothing as the avatar begins: the animators have it as it is)
+                self.out.switches.append(Switch(name, now > 0, shows, keys, setting=(param, now, whose), slider=True))
+                continue
             begins = abs(now - value) < 1e-3
             for node, _ in shows:
                 self.out.rest.setdefault(node, off.shows.get(node, self.before[0].get(node, node.shows)))
@@ -365,14 +375,34 @@ class _Begins:
                               for node, key, _ in keys]
             if begins:
                 self.later += [(node, key, v) for node, key, v in keys if self.own(node, key) is None]
-            self.out.switches.append(Switch(name, begins, shows, keys, param if len(shared[(param, whose)]) > 1 else ""))
+            self.out.switches.append(Switch(name, begins, shows, keys, param if len(shared[(param, whose)]) > 1 else "", setting))
+        self.keep(state)
 
-    def items(self) -> list[tuple[str, str, float, object]]:
-        """[(a toggle's or a button's place in the menu, its setting, what it sets it to, whose it is)]."""
-        out: list[tuple[str, str, float, object]] = []
+    def keep(self, state: dict) -> None:
+        """The animators, with every animation they can play and where each names, kept with the avatar for its menu's switches."""
+        if not any(s.setting for s in self.out.switches):
+            return
+        self.live.everything()
+        paths = self.live.paths()
+        where = {(n, path): node for n, (base, _guid, _own, _whose) in enumerate(self.fx) for path in paths for node in [self.at(base, path)] if node is not None}
+        curves = self.live.curves()
+        shown = {node: self.before[0].get(node, node.shows) for (_n, path), node in where.items() if any(p == path and (f == "m_IsActive" or f.startswith("m_LocalScale.")) for p, _w, f in curves)}
+        keys = {(node, f[11:]): self.key(node, f[11:], self.before[1]) for (_n, path), node in where.items() if node.mesh
+                for p, _w, f in curves if p == path and f.startswith("blendShape.")}
+        self.out.live = Kept(self.live, where, {k: dict(v) for k, v in state.items()}, shown, keys)
+
+    def changed(self, state: dict, param: str, value: float, whose: int) -> dict:
+        """The settings, with one changed as the menu of whose does."""
+        out = {k: dict(v) for k, v in state.items()}
+        self.live.set(out, param, value, whose)
+        return out
+
+    def items(self) -> list[tuple[str, str, float, int, int]]:
+        """[(a toggle's, a button's or a slider's place in the menu, its setting, what it sets it to, whose it is, its kind)]."""
+        out: list[tuple[str, str, float, int, int]] = []
         seen: set[str] = set()
 
-        def walk(guid: str, at: str, whose, deep: int) -> None:
+        def walk(guid: str, at: str, whose: int, deep: int) -> None:
             """One menu, and those in it."""
             if not guid or guid in seen or deep > MAX_DEEP:
                 return
@@ -388,53 +418,29 @@ class _Begins:
                     elif kind in (BUTTON, TOGGLE) and param:
                         value = num(c.get("value"), 1.0)
                         if abs(value) > 1e-6:
-                            out.append((name or param, param, value, whose))
+                            out.append((name or param, param, value, whose, kind))
+                    elif kind == RADIAL:
+                        held = dicts(c.get("subParameters"))
+                        param = text(held[0].get("name")) if held else ""
+                        if param:
+                            out.append((name or param, param, 1.0, whose, kind))
             seen.discard(guid)   # (one menu can be in two places: it's in both)
         for at, guid, whose in self.menus:
-            walk(guid, at, whose, 0)
-        return out
+            walk(guid, at, self.whose.get(whose, -1), 0)
+        return [i for i in out if i[3] >= 0]
 
-    def value(self, param: str, whose) -> float:
-        """What one of the avatar's settings is to begin with."""
-        if param in self.values:
-            return self.values[param]
-        mine = [(guid, own) for _base, guid, own, w in self.fx if w is whose]
-        found = next((own[param] for _guid, own in mine if param in own), None)
-        if found is None:
-            found = next((held[param] for guid, _own in mine for held in [self.reader.defaults(guid)] if param in held), 0.0)
-        return found
-
-    def seen(self, given: dict[str, float], whose) -> _Seen:
-        """What the animators leave shown, and shape keys at, with some settings changed. whose: the VRCFury component whose menu changes
-        them; its settings are its own, unless it shares them."""
+    def seen(self, state: dict) -> _Seen:
+        """What the animators leave shown, and shape keys at, with their settings as state has them."""
         out = _Seen()
-        for n, (base, guid, own, w) in enumerate(self.fx):
-            shared = self.global_.get(whose if whose is not None else w, set())   # (VRCFury gives a component's settings names of their own)
-            shares = w is whose or "*" in shared or all(p in shared for p in given)
-            if given and shares:
-                try:
-                    said = self.reader.begins(guid, {**own, **self.values, **given})
-                except WRONG:
-                    continue
-            else:
-                if (guid, n) not in self.saids:
-                    try:
-                        self.saids[(guid, n)] = self.reader.begins(guid, {**own, **self.values})
-                    except WRONG:
-                        self.saids[(guid, n)] = animators.Said()
-                said = self.saids[(guid, n)]
-            for (path, what, field), (value, share) in said.floats.items():
-                node = self.at(base, path)
-                if node is None:
-                    continue
-                if field == "m_IsActive":
-                    out.shows[node] = value + (1 - share) * out.shows.get(node, self.before[0].get(node, node.shows)) >= 0.5
-                elif field.startswith("m_LocalScale.") and what == animators.TRANSFORM:
-                    self.sized(node, field[-1], value, share, out.sizes, out.shows)
-                elif field.startswith("blendShape.") and node.mesh:
-                    name = field[11:]
-                    out.keys[(node, name)] = value + (1 - share) * out.keys.get((node, name), self.key(node, name, self.before[1]))
+        out.shows, keys = self.live.seen(state, self.where, lambda node: self.before[0].get(node, node.shows),
+                                         lambda node, name: self.key(node, name, self.before[1]), lambda node: node.size)
+        out.keys = keys
         return out
+
+    def where(self, n: int, path: str) -> tuple:
+        """(the node a path of one of the animators names, the same when it has a mesh), either None."""
+        node = self.at(self.fx[n][0], path) if n < len(self.fx) else None
+        return node, node if node is not None and node.mesh else None
 
     # ------------------------------------------------------------------ Modular Avatar's own
 

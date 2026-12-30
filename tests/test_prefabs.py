@@ -614,6 +614,69 @@ class ItsMenu(IsolatedTestCase):
         self.assertIn(("Clothes/Smiling", True, [], [("Smile", 100.0)], ""), self.said(dressed))
         self.assertEqual([v for n, k, v in dressed.keys if k == "Smile" and n is body][-1], 40.0, "as Mine.prefab sets it")
 
+    @staticmethod
+    def layers(*layers, params=("A", "B")) -> dict:
+        """An animator with a layer for each of layers: [([(a Bool setting that has to be on)], an animation's GUID)], tried in order, from
+        nothing, or (a Float setting, [(where, an animation's GUID)]) for a blend tree."""
+        things = [(91, 1, "AnimatorController", {"m_AnimatorParameters": [{"m_Name": p, "m_Type": 4} for p in params] + [{"m_Name": "Size", "m_Type": 1}],
+                                                 "m_AnimatorLayers": [{"m_StateMachine": here(1000 * n + 2), "m_DefaultWeight": 1, "m_SyncedLayerIndex": -1}
+                                                                      for n in range(1, len(layers) + 1)]})]
+        for n, steps in enumerate(layers, 1):
+            at = 1000 * n
+            if isinstance(steps[0], str):
+                things += [(1107, at + 2, "AnimatorStateMachine", {"m_DefaultState": here(at + 3), "m_AnyStateTransitions": []}),
+                           (1102, at + 3, "AnimatorState", {"m_Motion": here(at + 4), "m_WriteDefaultValues": 1}),
+                           (206, at + 4, "BlendTree", {"m_BlendType": 0, "m_BlendParameter": steps[0], "m_Childs": [
+                               {"m_Motion": "{fileID: 7400000, guid: " + g + ", type: 2}", "m_Threshold": t} for t, g in steps[1]]})]
+                continue
+            things += [(1107, at + 2, "AnimatorStateMachine", {"m_DefaultState": here(at + 3), "m_AnyStateTransitions": [here(at + 100 + k) for k in range(len(steps))]}),
+                       (1102, at + 3, "AnimatorState", {"m_Motion": "{fileID: 0}", "m_WriteDefaultValues": 1})]
+            for k, (needs, clip_guid) in enumerate(steps):
+                things += [(1102, at + 10 + k, "AnimatorState", {"m_Motion": "{fileID: 7400000, guid: " + clip_guid + ", type: 2}", "m_WriteDefaultValues": 1}),
+                           (1101, at + 100 + k, "AnimatorStateTransition", {"m_Conditions": [{"m_ConditionMode": 1, "m_ConditionEvent": p, "m_EventTreshold": 0}
+                                                                                            for p in needs], "m_DstState": here(at + 10 + k), "m_HasExitTime": 0})]
+        return {"FX.controller": text(*things)}
+
+    @staticmethod
+    def settled(kept, **settings) -> tuple:
+        """({what shows: whether}, {a shape key: its value}) by the animators kept with the avatar, with these settings changed."""
+        state = {k: dict(v) for k, v in kept.state.items()}
+        for name, value in settings.items():
+            kept.live.set(state, name, value, 0)
+        shows, keys = kept.live.seen(state, lambda n, path: (kept.where.get((n, path)),) * 2)
+        return {n.name: on for n, on in shows.items()}, {k: round(v, 3) for (_n, k), v in keys.items()}
+
+    def test_switches_together(self):
+        """Its animators are kept with the avatar, so its switches work out together as they do in VRChat: here, with both on, a third
+        layer puts the smile back."""
+        smile, plain, hat = "51" * 16, "53" * 16, "52" * 16
+        files = Files({**self.layers([(["A"], smile)], [(["B"], hat)], [(["A", "B"], plain)]), smile: clip("Smile", ("Body", 137, "blendShape.Smile", 100)),
+                       plain: clip("Plain", ("Body", 137, "blendShape.Smile", 0)), hat: clip("No hat", ("Hat", 1, "m_IsActive", 0)),
+                       "Clothes menu.asset": sample.menu("Clothes", {"name": "Smile", "type": 102, "parameter": "A"},
+                                                         {"name": "Bare head", "type": 102, "parameter": "B"})})
+        _, dressed = opened("Kitsu.prefab", files)
+        found = {s[0]: s for s in self.said(dressed)}
+        self.assertEqual(found["Clothes/Smile"][1:4], (False, [], [("Smile", 100.0)]))
+        self.assertEqual(found["Clothes/Bare head"][1:4], (False, [("Hat", False)], []))
+        self.assertEqual([s.setting for s in dressed.switches if s.setting], [("A", 1.0, 0), ("B", 1.0, 0)])
+        kept = dressed.live
+        self.assertEqual(self.settled(kept, A=1)[1], {"Smile": 100.0})
+        self.assertEqual(self.settled(kept, A=1, B=1), ({"Hat": False}, {"Smile": 0.0}))
+        again = toggles.Kept(animators.Live.unpack(kept.live.pack()), kept.where, kept.state)
+        self.assertEqual(self.settled(again, A=1, B=1), ({"Hat": False}, {"Smile": 0.0}), "kept as text, and read back")
+        self.assertIsNone(animators.Live.unpack("not what it kept"))
+
+    def test_a_slider(self):
+        """A radial puppet: a slider, from 0 to 1, of a blend tree's setting."""
+        none, smile = "54" * 16, "51" * 16
+        files = Files({**self.layers(("Size", [(0, none), (1, smile)])), smile: clip("Smile", ("Body", 137, "blendShape.Smile", 100)),
+                       none: clip("None", ("Body", 137, "blendShape.Smile", 0)),
+                       "Clothes menu.asset": sample.menu("Clothes", {"name": "Grin", "type": 203, "subParameters": ["Size"]})})
+        _, dressed = opened("Kitsu.prefab", files)
+        grin = next(s for s in dressed.switches if s.name == "Clothes/Grin")
+        self.assertEqual((grin.slider, grin.on, grin.setting, [(k, v) for _, k, v in grin.keys]), (True, False, ("Size", 0.0, 0), [("Smile", 100.0)]))
+        self.assertEqual(self.settled(dressed.live, Size=0.5)[1], {"Smile": 50.0})
+
     def test_vrcfurys_own_menu(self):
         """A Full Controller's menu, under its prefix, works its own animator: a setting it doesn't share isn't the avatar's."""
         fc = lambda shared: sample.fury(9, 1, ("FullController", {   # noqa: E731
