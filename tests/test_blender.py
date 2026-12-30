@@ -658,6 +658,27 @@ class LookingInside(Built):
         self.assertEqual((picture(of["Rusk.fbx"]), of["hair.png"].picture), (png("cloth.png"), None), "past what's kept for one, the rest go without")
         self.assertIsNone(self.contents.look(lib, p, None).items[0].picture, "with nowhere to keep them, there are none")
 
+    def test_an_animator_in_another_of_its_packages(self):
+        """A creator can sell the avatar's animators in a package of their own, beside the one with its prefab."""
+        files, metas = sample.set_up(self.models)
+        switches = {g: f for g, f in files.items() if f[0].lower().endswith(self.contents.SWITCHES)}
+        self.assertTrue(any(f[0].endswith(".controller") for f in switches.values()))
+        folder = self.root / "Booth/Prefab Maker/Whole Avatar"
+        (folder / "Whole.unitypackage").write_bytes(sample.package({g: f for g, f in files.items() if g not in switches}, metas))
+        (folder / "FX.unitypackage").write_bytes(sample.package(switches))
+
+        def hidden(lib):
+            """Which of Kitsu.prefab's parts it begins without."""
+            product = lib.by_key["Booth/Prefab Maker/Whole Avatar"]
+            held = self.contents.look(lib, product, self.home / "kept")
+            item = next(i for i in (*held.of("AVATAR"), *held.of("PREFAB")) if i.name == "Kitsu.prefab")
+            with tempfile.TemporaryDirectory() as a:
+                return sorted(part["name"] for part in self.unpacking.parts(lib, product, item, held, Path(a), lambda: None)["parts"] if part["hidden"])
+        alone = hidden(self.library.load())
+        both = hidden(self.reseal(lambda doc: next(a for a in doc["assets"] if a["name"] == "Whole Avatar").update(files=["Whole.unitypackage", "FX.unitypackage"])))
+        self.assertNotIn("Scarf", alone, "without the animator, nothing turns the scarf off")
+        self.assertIn("Scarf", both, "the animator in the other package does")
+
     def test_pictures_of_archives_looked_in_longest_ago_go_first(self):
         keep = self.home / "kept"
         keep.mkdir()
