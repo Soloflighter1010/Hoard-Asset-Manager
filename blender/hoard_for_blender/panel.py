@@ -1304,6 +1304,7 @@ class HOARD_OT_toggle(bpy.types.Operator):
 class _Posing:
     """What's done with the controls of the avatar you've selected."""
     bl_options = {"UNDO", "INTERNAL"}
+    modes = ("OBJECT",)              # those it can be done in
 
     @classmethod
     def poll(cls, context):
@@ -1314,7 +1315,7 @@ class _Posing:
         """Do it, and be left in Pose Mode when there's something to pose."""
         rig, posed = posing.rig_of(context.active_object), context.mode == "POSE"
         try:
-            if self.bl_idname != "hoard.turn_limb":
+            if context.mode not in self.modes:
                 importing._object_mode(context)
             done = self.do(context, rig)
             if done and (posed or posing.KEPT in rig) and context.mode != "POSE":
@@ -1347,6 +1348,7 @@ class HOARD_OT_turn_limb(_Posing, bpy.types.Operator):
     bl_idname = "hoard.turn_limb"
     bl_label = "IK or FK"
     bl_description = "IK: it follows the control at its hand or foot. FK: you turn each of its bones. It keeps the pose it's in"
+    modes = ("OBJECT", "POSE")
     limb: StringProperty(options={"HIDDEN", "SKIP_SAVE"})
     ik: BoolProperty(options={"HIDDEN", "SKIP_SAVE"})
 

@@ -69,14 +69,15 @@ def avatar(data: bytes) -> bool | str:
 
 def avatars(said: dict) -> set[str]:
     """The GUIDs of the prefabs that are avatars, from what avatar() says of each: {a GUID: that}."""
-    out = set()
-    for guid in said:
-        at, way = guid, []
-        while isinstance(said.get(at), str) and at not in way:   # (a variant of a variant of one)
-            way.append(at)
-            at = said[at]
-        if said.get(at) is True or at in out:
-            out.update(way, [at])
+    made, out, todo = {}, set(), [guid for guid, says in said.items() if says is True]
+    for guid, says in said.items():
+        if isinstance(says, str):
+            made.setdefault(says, []).append(guid)
+    while todo:   # (those made from one are, and those made from those)
+        guid = todo.pop()
+        if guid not in out:
+            out.add(guid)
+            todo += made.get(guid, [])
     return out
 
 

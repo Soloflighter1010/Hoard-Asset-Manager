@@ -1686,6 +1686,33 @@ def controls_to_pose_an_avatar():
     assert not panel.HOARD_PT_posing.poll(bpy.context) and not bpy.ops.hoard.add_controls.poll()
 
 
+def an_outfit_on_an_avatar_with_controls():
+    """It goes on the avatar's own bones as ever, and moves as a control takes them."""
+    posing = importlib.import_module(f"{NAME}.posing")
+    rig = {o.name: o for o in bring("Whole Avatar", "PREFAB", "Assets/Kitsu/Plain.prefab")}["Kitsu"]
+    bpy.context.view_layer.objects.active = rig
+    same(bpy.ops.hoard.add_controls(), {"FINISHED"})
+    controls = {b.name for b in rig.data.bones if "hoard_helper" in b}
+    k = posing.kept(rig)["Left arm"]
+    hold = rig.pose.bones[k["hold"]]
+
+    def sleeve(ob):
+        """Where the corners of the part of the jacket on the upper arm show, in the armature."""
+        bpy.context.view_layer.update()
+        group, mesh = ob.vertex_groups["Upper Arm_L"].index, ob.evaluated_get(bpy.context.evaluated_depsgraph_get())
+        those = [v.co for v, own in zip(mesh.data.vertices, ob.data.vertices) if any(g.group == group and g.weight > 0.5 for g in own.groups)]
+        return [rig.matrix_world.inverted() @ ob.matrix_world @ v for v in those]
+    jacket = {o.name: o for o in bring("Whole Avatar", "PREFAB", "Assets/Kitsu/Jacket.prefab")}["Jacket"]
+    same((jacket.find_armature(), {b.name for b in rig.data.bones} >= controls), (rig, True))
+    same(sorted(g.name for g in jacket.vertex_groups if g.name in controls), [], "on the avatar's own bones")
+    bone = rig.pose.bones["Upper Arm_L"]
+    before, was = sleeve(jacket), bone.matrix.copy()
+    hold.location += hold.bone.matrix_local.to_3x3().inverted() @ (Vector((0, 0, 1)) * k["far"] * 0.5)
+    after = sleeve(jacket)
+    assert max((b - a).length for a, b in zip(before, after)) > 0.02, (before, after)
+    together(after, [bone.matrix @ was.inverted() @ v for v in before], "the sleeve goes with its arm")
+
+
 def whose_limbs_they_are():
     """As those who name bones otherwise have them: Left leg is a thigh, when what's in it is Left knee."""
     posing = importlib.import_module(f"{NAME}.posing")
@@ -2453,7 +2480,7 @@ for t in [the_library, choosing_a_product, a_unity_avatar_with_its_textures, sav
           a_models_own_materials, two_groups_of_one_bone, a_bone_scaled_to_nothing, the_list_after_a_new_file, how_far_an_import_has_got, a_prefab_thats_stopped_leaves_nothing, prefabs_with_something_missing, a_unity_material,
           a_whole_unity_scene, a_scene_from_a_unity_project, a_scene_thats_stopped_leaves_nothing, a_crowded_scene,
           a_scene_short_of_memory_stops_and_leaves_nothing,
-          shape_keys_blender_never_writes, shape_keys_an_outfits_prefab_sets, shape_keys_set_past_what_unity_shows, bones_in_collections, bones_that_are_added, constraints_bones_arent_sent_to_unity, controls_to_pose_an_avatar, whose_limbs_they_are, ticks_in_other_folders_and_searches, a_drop_thats_refused, armatures_that_arent_merged, a_bone_a_prefab_puts_a_mesh_on_instead,
+          shape_keys_blender_never_writes, shape_keys_an_outfits_prefab_sets, shape_keys_set_past_what_unity_shows, bones_in_collections, bones_that_are_added, constraints_bones_arent_sent_to_unity, controls_to_pose_an_avatar, an_outfit_on_an_avatar_with_controls, whose_limbs_they_are, ticks_in_other_folders_and_searches, a_drop_thats_refused, armatures_that_arent_merged, a_bone_a_prefab_puts_a_mesh_on_instead,
           an_avatars_constraints, an_outfits_constraints_on_the_avatar_thats_here, a_matcap, a_material_onto_a_part, what_dragging_a_material_lights_up, a_card_goes_with_the_pointer,
           a_drag_begins_once_blender_is_done_with_the_press, a_material_can_be_dragged_by_its_picture, a_product_in_its_folders, drawings_of_whats_in_a_unity_project, switched_off_and_on,
           settings_before_an_import, a_model_bigger_and_at_the_cursor, a_prefab_as_you_choose, a_material_without_its_matcaps, a_scene_bigger_and_at_the_cursor]:
