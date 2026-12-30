@@ -15,6 +15,7 @@ LIGHTING = 1120                  # Unity's number for what it keeps a scene's ba
 MAX_LIGHTING = 64 << 20          # one larger than this isn't read
 MAX_MAPS = 512                   # lightmaps of one scene
 _NAMED = re.compile(rb"m_LightingDataAsset: \{fileID: -?\d+, guid: ([0-9a-f]{32})")
+_BAKERYS = re.compile(rb"^  bakedScaleOffset:\r?\n  - ", re.M)
 UNITYS_OWN = b"0000000000000000f000000000000000"   # what a scene that was never baked names: nothing of its own
 _WHERE = ("x", "y", "z", "w")
 
@@ -29,16 +30,6 @@ class Baked:
         self.lit: dict = {}
 
 
-def is_lighting(data: bytes) -> bool:
-    """Is a file what Unity keeps a scene's baked lighting in?"""
-    if len(data) < 48 or data[:5] == b"%YAML" or data[8:11] != b"\0\0\0" or not unitybinary.OLDEST <= data[11] <= unitybinary.NEWEST:
-        return False
-    try:
-        return LIGHTING in unitybinary.File(data).objects.values()
-    except unitybinary.Unreadable:
-        return False
-
-
 def uv_map(meta: str) -> int | None:
     """Which of a model's UV maps its lightmap is for (or its only one, when it has fewer), by its settings (its .meta): None when Unity
     makes one itself as it brings the model in, which only Unity has."""
@@ -47,15 +38,21 @@ def uv_map(meta: str) -> int | None:
     return 0 if re.search(r"^\s+swapUVChannels: 1", meta, re.M) else 1
 
 
+def named(text: bytes) -> str | None:
+    """The file a scene has its baked lighting in, by its GUID: None without one, or when Bakery has some in the scene itself."""
+    found = _NAMED.search(text)
+    return found[1].decode() if found and found[1] != UNITYS_OWN and not _BAKERYS.search(text) else None
+
+
 def baked(made, text: bytes, data) -> Baked:
     """A scene's baked lighting: Bakery's when it has some, or Unity's own. made: the scene (prefabs.Prefab); text: its file; data(a GUID, how
     much at most): another file's, or None."""
     out = Baked()
     _bakery(made, out)
-    named = _NAMED.search(text) if not out.lit else None
-    if named is None or named[1] == UNITYS_OWN:
+    found = _NAMED.search(text) if not out.lit else None
+    if found is None or found[1] == UNITYS_OWN:
         return out
-    held = data(named[1].decode(), MAX_LIGHTING)
+    held = data(found[1].decode(), MAX_LIGHTING)
     out.missing = held is None
     if held:
         try:

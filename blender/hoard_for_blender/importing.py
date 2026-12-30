@@ -13,6 +13,7 @@ import shutil
 import tempfile
 import threading
 import time
+from collections import Counter
 from pathlib import Path
 
 import bpy
@@ -1009,6 +1010,9 @@ def bring_scene(context, lib, product, item, held, within: bool = True, held_so:
             scene = bpy.data.collections.new(Path(item.name).stem[:60])
             top.children.link(scene)
             kits, wrong, called, whose = yield from _models_of(context, u, tools, scene, within, watch, 0.65)
+            for (guid, number), count in Counter(node.mesh for node in u.prefab.nodes if node.mesh).items():
+                if count > 1 and guid in kits:
+                    kits[guid].again.add(u.prefab.parts.get(guid, {}).get(number, ("", ""))[1])
             (maker, material, paint), shared, names, alike = _painters(u, how), {}, {}, {}
             objects, rigs, unplaced, past, how_many, left, toggles, given_off, groups = [], [], [], set(), 0, 0, 0, 0, {}
             light = lighting.Light(u.baked, u.package.meta, maker.image) if u.baked and u.baked.lit else None
@@ -1051,8 +1055,6 @@ def bring_scene(context, lib, product, item, held, within: bool = True, held_so:
                         here[0].hide_set(hidden)
                     if len(here) < 2:
                         bpy.data.collections.remove(own)
-            if light:
-                light.over()
             assembling.clear(kits)
             if not objects:
                 raise Failed(say("There's nothing to see in {}: it's only settings, or Hoard couldn't find what it uses.").format(item.name))
@@ -1060,6 +1062,8 @@ def bring_scene(context, lib, product, item, held, within: bool = True, held_so:
             if watch.short(pictures):   # (they're kept in the file next, as large as they are)
                 raise Short(len(u.rooms), len(u.rooms))
             missing = yield from _their_own(lib, product, held, u, called, whose, folder)
+            if light:
+                light.finish()
         except BaseException:
             _take_back(was)
             raise

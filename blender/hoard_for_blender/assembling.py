@@ -73,14 +73,15 @@ def call(thing, all_of_them, name: str, tried: dict | None = None) -> None:
 class Kit:
     """A model as Blender brought it in: meshes ({its node's name: the object}), rig (its armature, or None), and where each
     object stood. What they're called in the model is said by called ({an object: its name there}), when Blender had to call
-    them something else."""
+    them something else. again: the names of the meshes that a scene uses more than once, each of which is a copy, so that none
+    starts as another was made to look."""
 
     def __init__(self, objects, names: list[str], called: dict | None = None):
         self.objects, called = objects, called or {}
         self.materials = {s.material for ob in objects if ob.type == "MESH" for s in ob.material_slots}
         self.where = {ob: ob.matrix_world.copy() for ob in objects}
         self.rigs = [ob for ob in objects if ob.type == "ARMATURE"]
-        self.meshes, self.used = {}, set()
+        self.meshes, self.used, self.again = {}, set(), set()
         for held in [*objects, *(ob.data for ob in objects if ob.data), *(ob.data.shape_keys for ob in objects if ob.type == "MESH" and ob.data.shape_keys)]:
             held.animation_data_clear()   # (a model's own animation would move it from where the prefab has it)
         left = [ob for ob in objects if ob.type == "MESH"]
@@ -335,7 +336,7 @@ class Assembler:
             else:
                 source = kit.meshes[name]
                 base = kit.where[source]
-                if source in kit.used:
+                if source in kit.used or name in kit.again:
                     ob = source.copy()
                     ob.data = shared if shared is not None else source.data.copy()
                 else:

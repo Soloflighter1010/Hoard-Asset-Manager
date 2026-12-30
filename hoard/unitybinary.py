@@ -165,6 +165,8 @@ class File:
         self.left = MAX_VALUES
         r, out = _Reader(self.data, where, where + long, self.order), {}
         for one in field.inside:
+            if only is not None and len(out) == len(only):
+                break
             value = self.value(r, one, where, 0)
             if only is None or one.name in only:
                 out[one.name] = value
@@ -183,8 +185,8 @@ class File:
                 raise Unreadable("it doesn't add up")
             count, one = r.count(1 << 30), holder.inside[1]
             if one.number and not one.aligned:   # (many of one number: all at once)
-                self.left -= count
-                if self.left < 0 and field.sort not in ("string", "TypelessData"):
+                self.left -= count if one.number not in "Bb" else 0   # (bytes stay together, no more of them than the file has)
+                if self.left < 0:
                     raise Unreadable("it's too large")
                 held = r.take(count * struct.calcsize(one.number))
                 out = held.decode("utf-8", "replace") if field.sort == "string" else held if one.number in "Bb" else \

@@ -10,6 +10,8 @@ piece instead: as bright as it is in Unity, but evenly.
 """
 from __future__ import annotations
 
+from contextlib import contextmanager
+
 import bpy
 import numpy as np
 
@@ -17,6 +19,7 @@ from .shared import lightmaps, prefabs
 
 GROUP = "Hoard: Baked Light"     # what every such material uses: its nodes ON and STRENGTH are for all of them
 PLACE = "Hoard: Lightmap Place"  # where on a lightmap a point of a part is
+GIVEN = (("Base Color", "Base Color"), ("Metallic", "Metallic"), ("Emission", "Emission Color"), ("Emission Strength", "Emission Strength"))   # (its sockets, and the shader's)
 PIECE = "hoard_light"            # on each part: how much of its lightmap is its own, across and up, and where that begins; or its even light
 ON, STRENGTH = "On", "Strength"
 SMALL = 512                      # a lightmap is looked at this many across, at most, for a part's average
@@ -108,8 +111,11 @@ class Light:
     def __init__(self, baked: lightmaps.Baked, meta, image):
         self.baked, self.meta, self.image = baked, meta, image
         self.made: dict = {}         # {(a material, a lightmap, a UV map's name): its copy}
+        self.copies: set = set()
         self.sums: dict = {}         # {a lightmap: (its colours, small; how much of each is part of something)}
-        self.there: dict = {}        # {a lightmap: it's here, and can be read}
+        self.sizes: dict = {}        # {a lightmap: how large it is, (0, 0) when it isn't here or can't be read}
+        self.later: list = []        # [(a part, which of its materials, a lightmap, a UV map's name)] still to be lit
+        self.white = None            # what a part without a material has
         self.parts = self.even = 0
 
     def on(self, node) -> int | None:
@@ -118,12 +124,12 @@ class Light:
         if held is None:
             return None
         which = held[0]
-        if which not in self.there:
+        if which not in self.sizes:
             image = self.image(self.baked.maps[which])
-            self.there[which] = image is not None and min(image.size) > 0
+            self.sizes[which] = tuple(image.size) if image is not None else (0, 0)
             if image is not None:
                 image.buffers_free()   # (its size is known by reading it in, and a large one is a quarter of a gigabyte)
-        return which if self.there[which] else None
+        return which if min(self.sizes[which]) > 0 else None
 
     def map_of(self, node, mesh) -> str | None:
         """What the UV map a part's lightmap is for is called on its mesh; None when only Unity has it."""
@@ -136,24 +142,50 @@ class Light:
         return layers[min(which, len(layers) - 1)].name if which is not None and layers else None
 
     def put(self, node, ob, slots) -> None:
-        """Light one part, by its materials in these slots, which are Unity's (a model's own aren't finished yet)."""
+        """Light one part: its materials in these slots, which are Unity's, now, and the others (its model's own, which aren't finished yet, and
+        none at all) with finish()."""
         which, where = self.baked.lit[node]
-        image, uv = self.image(self.baked.maps[which]), self.map_of(node, ob.data)
-        slots = [n for n in slots if any(node.type == "BSDF_PRINCIPLED" for node in ob.data.materials[n].node_tree.nodes)]
-        if not slots or uv is None and image.size[0] * image.size[1] > LARGEST:
+        uv, (wide, high) = self.map_of(node, ob.data), self.sizes[which]
+        if uv is None and wide * high > LARGEST:
             return
-        for n in slots:
-            ob.data.materials[n] = self.copy(ob.data.materials[n], which, image, uv)
-        ob[PIECE] = list(where) if uv is not None else [*self.average(which, image, where), 1.0]
+        if not ob.data.materials:
+            ob.data.materials.append(None)
+        for n, m in enumerate(ob.data.materials):
+            if n in slots:
+                ob.data.materials[n] = self.copy(m, which, uv)
+            else:
+                self.later.append((ob, n, which, uv))
+        ob[PIECE] = list(where) if uv is not None else [*self.average(which, where), 1.0]
         self.parts += 1
         self.even += uv is None
 
-    def copy(self, m, which: int, image, uv: str | None):
-        """A material lit by a lightmap, laid by that UV map (None: evenly, as each part says)."""
+    def finish(self) -> None:
+        """Light what put() left, once models' own materials are as they'll be; then take away those that only their copies are used of."""
+        for ob, n, which, uv in self.later:
+            ob.data.materials[n] = self.copy(ob.data.materials[n] or self.plain(), which, uv)
+        self.later.clear()
+        for m in {m for m, *_ in self.made}:
+            if not m.users:
+                bpy.data.materials.remove(m)
+
+    def plain(self):
+        """What a part without a material here has: as Unity's own is, plain and light."""
+        if self.white is None:
+            self.white = bpy.data.materials.new("Default-Material")
+            self.white.use_nodes = True
+        return self.white
+
+    def copy(self, m, which: int, uv: str | None):
+        """A material lit by a lightmap, laid by that UV map (None: evenly, as each part says). One that's lit already, by a part that shares its
+        mesh, stays; and one without the shader this is for."""
         key = (m, which if uv is not None else None, uv)
         if key in self.made:
             return self.made[key]
+        if m.node_tree is None or m in self.copies or not any(n.type == "BSDF_PRINCIPLED" for n in m.node_tree.nodes):
+            return m
+        image = self.image(self.baked.maps[which])
         out = self.made[key] = m.copy()
+        self.copies.add(out)
         if hasattr(out, "cycles"):
             out.cycles.emission_sampling = "NONE"   # (it's light that falls on it, not a lamp: Cycles needn't look for each part of a scene as one)
         tree = out.node_tree
@@ -175,7 +207,7 @@ class Light:
             own = tree.nodes.new("ShaderNodeAttribute")
             own.attribute_type, own.attribute_name, own.location = "OBJECT", PIECE, (x - 350, y - 1300)
             tree.links.new(own.outputs["Color"], group.inputs["Light"])
-        for name, own in (("Base Color", "Base Color"), ("Metallic", "Metallic"), ("Emission", "Emission Color"), ("Emission Strength", "Emission Strength")):
+        for name, own in GIVEN:
             socket = shader.inputs[own]
             if socket.is_linked:
                 tree.links.new(socket.links[0].from_socket, group.inputs[name])
@@ -185,13 +217,14 @@ class Light:
         for link in list(shader.inputs["Emission Strength"].links):
             tree.links.remove(link)
         tree.links.new(group.outputs["Emission"], shader.inputs["Emission Color"])
+        shader.inputs["Emission Color"].default_value = (0.0, 0.0, 0.0, 1.0)   # (what a program that can't follow the nodes takes it to be)
         shader.inputs["Emission Strength"].default_value = 1.0
         return out
 
-    def average(self, which: int, image, where: tuple) -> tuple[float, float, float]:
+    def average(self, which: int, where: tuple) -> tuple[float, float, float]:
         """The light on a part, all of it alike: the average of its piece, without what's part of nothing (black)."""
         if which not in self.sums:
-            self.sums[which] = _small(image)
+            self.sums[which] = _small(self.image(self.baked.maps[which]))
         colours, much = self.sums[which]
         high, wide = much.shape
         size, at = where[:2], where[2:]
@@ -199,12 +232,6 @@ class Light:
         piece = (slice(min(int(low), high - 1), max(int(np.ceil(up)), int(low) + 1)), slice(min(int(left), wide - 1), max(int(np.ceil(right)), int(left) + 1)))
         total = float(much[piece].sum())
         return tuple(float(c) for c in colours[piece].reshape(-1, 3).sum(axis=0) / total) if total > 0 else (0.0, 0.0, 0.0)
-
-    def over(self) -> None:
-        """Once all of it is lit: take away the materials that only their copies are used of."""
-        for m in {m for m, *_ in self.made}:
-            if not m.users:
-                bpy.data.materials.remove(m)
 
 
 def _small(image) -> tuple:
@@ -229,6 +256,39 @@ def _small(image) -> tuple:
 def groups() -> list:
     """Every group that puts baked light on materials: one that came from another file is numbered."""
     return [g for g in bpy.data.node_groups if g.name.startswith(GROUP) and g.library is None and g.users and ON in g.nodes and STRENGTH in g.nodes]
+
+
+@contextmanager
+def unlit(objects):
+    """While it's open, what these objects are made of is as it is without baked light, its pictures straight on the shader: to be written in a
+    file for a program that has lighting of its own, and couldn't follow Hoard's nodes."""
+    held = []
+    try:
+        for m in {slot.material for ob in objects for slot in ob.material_slots if slot.material is not None}:
+            nodes = m.node_tree.nodes if m.library is None and m.node_tree else ()
+            group = next((n for n in nodes if n.type == "GROUP" and n.node_tree is not None and n.node_tree.name.startswith(GROUP)), None)
+            shader = next((n for n in nodes if n.type == "BSDF_PRINCIPLED"), None)
+            if group is None or shader is None:
+                continue
+            for name, own in GIVEN:
+                given, socket = group.inputs[name], shader.inputs[own]
+                was = socket.default_value if socket.type == "VALUE" else tuple(socket.default_value)
+                held.append((m.node_tree.links, socket, was, socket.links[0].from_socket if socket.is_linked else None))
+                socket.default_value = given.default_value
+                _only_link(m.node_tree.links, given.links[0].from_socket if given.is_linked else None, socket)
+        yield
+    finally:
+        for links, socket, was, source in reversed(held):
+            socket.default_value = was
+            _only_link(links, source, socket)
+
+
+def _only_link(links, source, socket) -> None:
+    """Link a socket to that one and no other, or to none."""
+    for link in list(socket.links):
+        links.remove(link)
+    if source is not None:
+        links.new(source, socket)
 
 
 def is_on() -> bool:

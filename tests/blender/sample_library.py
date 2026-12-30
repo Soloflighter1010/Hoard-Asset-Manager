@@ -168,7 +168,7 @@ def make(models: Path, home: Path) -> Path:
         ("Gumroad", "Felt Hat", "Maker", {"Hat.zip": zipped(hat), "hat.blend": read("hat.blend"), "textures/felt.png": read("textures/felt.png"),
                                          "hat.glb": read("hat.glb")}, {"url": PRIVATE, "page": "https://maker.gumroad.com/l/hat"}),
         ("Booth", "Winter Outfits", "Kitsu Studio", {"Winter.unitypackage": outfits(models), "extra.glb": read("hat.glb")}, {"tags": ["outfit"]}),
-        ("Booth", "Whole Avatar", "Prefab Maker", {"Whole.unitypackage": whole(models)}, {"tags": ["avatar"]}),
+        ("Booth", "Whole Avatar", "Prefab Maker", {"Whole.unitypackage": whole(models), "Whole lighting.unitypackage": package(sample_lighting.apart(), {})}, {"tags": ["avatar"]}),
         ("Payhip", "Locked Box", "Someone", {"box.zip": locked(zipped({"box.fbx": b"x" * 40}))}, {}),
         ("Itch", "Painting Guide", "Author", {"guide.pdf": b"%PDF"}, {}),
         ("Itch", "Broken Pack", "Author", {"broken.unitypackage": gzip.compress(b"not a package" * 99), "bad.fbx": b"not a model"}, {}),

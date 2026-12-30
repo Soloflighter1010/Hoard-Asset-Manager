@@ -344,14 +344,14 @@ class YourUnityProjects(Built):
         """The file Unity keeps it in is in no list, being nothing to import; it's found all the same, when it's asked for."""
         product = self.lib.by_key["Booth/Prefab Maker/Whole Avatar"]
         package = self.contents.look(self.lib, product)
-        for name, lit, lost in (("Lit.unity", 5, False), ("Baked.unity", 3, False), ("Lost.unity", 0, True), ("Camp.unity", 0, False)):
+        for name, lit, lost in (("Lit.unity", 7, False), ("Baked.unity", 3, False), ("Lost.unity", 0, True), ("Apart.unity", 1, False), ("Camp.unity", 0, False)):
             [scene] = [i for i in package.of("SCENE") if i.name == name]
             with self.subTest(name), tempfile.TemporaryDirectory() as folder:
                 got = self.unpacking.prefab(self.lib, product, scene, package, Path(folder), lambda part: None, lambda: None, baked=True)
                 self.assertEqual((len(got.baked.lit), got.baked.missing), (lit, lost))
                 drawn = {n for part, _ in got.rooms for n in part.nodes}
                 self.assertTrue(set(got.baked.lit) <= drawn, "by the nodes that are put together")
-                self.assertEqual([Path(got.package.picture(g)).suffix for g in got.baked.maps], [".hdr"] * (2 if lit else 0))
+                self.assertEqual([Path(got.package.picture(g)).suffix for g in got.baked.maps], [".hdr"] * {0: 0, 1: 1}.get(lit, 2))
                 self.assertFalse([g for g, text in got.package.texts.items() if not text.startswith(b"%YAML")], "and isn't kept once it's read")
         with tempfile.TemporaryDirectory() as folder:
             [scene] = [i for i in package.of("SCENE") if i.name == "Lit.unity"]

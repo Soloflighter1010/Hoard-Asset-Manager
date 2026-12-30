@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import random
 import unittest
+from unittest import mock
 
 from hoard import lightmaps, prefabs, unitybinary
 from tests.blender import sample_lighting as sample
@@ -55,12 +56,16 @@ class ABinaryFile(IsolatedTestCase):
         self.assertIsNone(read(b""))
         self.assertIsNone(read(b"%YAML 1.1\n" * 20))
 
-    def test_which_files_are_a_scenes_lighting(self):
-        said = sample.lighting([GUID["Light 0.hdr"]], [])
-        self.assertTrue(lightmaps.is_lighting(said))
-        self.assertFalse(lightmaps.is_lighting(sample.binary(28, sample.LIGHTING, dict(unitybinary.File(said).read(112000000)), [])), "another kind of thing, saved so")
-        for other in (b"", b"%YAML 1.1\n%TAG !u! tag:unity3d.com,2011:\n", b"\0" * 100, *(said[:n] for n in (*range(1, 60), 200))):
-            self.assertFalse(lightmaps.is_lighting(other))
+    def test_a_great_many_bytes_dont_count_as_so_many_values(self):
+        """What Unity keeps there of its realtime lighting can be tens of megabytes: it's passed by, and what's after what was asked for isn't read."""
+        field = sample.field
+        shape = field("LightingDataAsset", "Base", field("vector", "m_SystemData", field("Array", "Array", field("int", "size"), field("UInt8", "data"), array=True, aligned=True)),
+                      field("int", "m_LightmapsMode"), field("vector", "m_Weights", field("Array", "Array", field("int", "size"), field("float", "data"), array=True)))
+        file = unitybinary.File(sample.binary(1120, shape, {"m_SystemData": b"\5" * 3001, "m_LightmapsMode": 7, "m_Weights": [0.5] * 3000}, []))
+        with mock.patch.object(unitybinary, "MAX_VALUES", 1000):
+            self.assertEqual(file.read(112000000, ("m_LightmapsMode",)), {"m_LightmapsMode": 7})
+            self.assertRaises(unitybinary.Unreadable, file.read, 112000000)
+        self.assertEqual(file.read(112000000)["m_SystemData"], b"\5" * 3001)
 
 
 class AScenesLighting(IsolatedTestCase):
@@ -82,7 +87,7 @@ class AScenesLighting(IsolatedTestCase):
         """Each part by its number, in the scene or in a model it uses; not one that isn't lit, nor one that isn't there."""
         out, lit = self.lit("Lit.unity")
         self.assertEqual(out.maps, [GUID["Light 0.hdr"], GUID["Light 1.hdr"]])
-        self.assertEqual(lit, {"Wall": (0, LOW), "Gate": (1, WHOLE), "Post": (0, HIGH), "House": (0, WHOLE), "Roof": (1, LOW)})
+        self.assertEqual(lit, {"Wall": (0, LOW), "Gate": (1, WHOLE), "Post": (0, HIGH), "House": (0, WHOLE), "Roof": (1, LOW), "Shelf": (1, WHOLE), "Barn": (1, WHOLE)})
         self.assertFalse(out.missing)
 
     def test_bakerys(self):
@@ -109,6 +114,12 @@ class AScenesLighting(IsolatedTestCase):
             self.files.files[GUID["Camp.unity"]] = (path, data.replace(b"LightmapSettings:\n", b"LightmapSettings:\n" + more))
             out, lit = self.lit("Camp.unity")
             self.assertEqual((out.missing, lit), (False, {}), "one that never had any")
+
+    def test_which_file_a_scene_names_for_it(self):
+        """So it can be looked for: not Unity's own, which is none, nor when Bakery has the scene's in the scene."""
+        said = {name: lightmaps.named(self.files.data(GUID[name], 1 << 30)) for name in ("Lit.unity", "Lost.unity", "Baked.unity")}
+        self.assertEqual(said, {"Lit.unity": GUID["LightingData.asset"], "Lost.unity": GUID["Lost lighting.asset"], "Baked.unity": None})
+        self.assertIsNone(lightmaps.named(b"  m_LightingDataAsset: {fileID: 20201, guid: 0000000000000000f000000000000000, type: 0}\n"))
 
     def test_one_that_cant_be_read(self):
         path, data = self.files.files[GUID["LightingData.asset"]]

@@ -8,11 +8,11 @@ from hoard import fbxparts, unitybinary
 from tests.blender import sample_prefabs
 from tests.blender.sample_prefabs import GUID, NONE, SETTINGS, cube, here, placed, ref, stand_in, text, thing, tiny, used
 
-HOUSE, LODGE = 1 << 50, 1 << 51  # the scene's two uses of the model
+HOUSE, LODGE, BARN = 1 << 50, 1 << 51, 1 << 52   # the scenes' uses of the model
 RED, GREEN, BLUE, DARK = (2.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 0.5), (0.0, 0.0, 0.0)
 NOT_LIT = 65535
 TILE = ((0, 0, 0), (0, 0, 0, 1), (1, 1, 1))
-WALL, POST, STONE, SHED, GATE = 10, 20, 30, 40, 50
+WALL, POST, STONE, SHED, GATE, SHELF = 10, 20, 30, 40, 50, 80
 
 
 # ----------------------------------------------------------------------------- a file of Unity's binary form
@@ -140,29 +140,38 @@ def scenes(house: bytes) -> tuple[dict, dict]:
 
     - Lit.unity, lit by Unity. Wall and Gate: quads in red, the first on the lower left quarter of the first lightmap (red), the second on all of
       the second one (blue). Post: a cube in red, on the upper right quarter of the first, half of it green and half dark. Stone: a cube that
-      isn't lit. House.fbx: its house is on all of the first lightmap, and its roof on the second's lower left quarter.
+      isn't lit. House.fbx: its house is on all of the first lightmap, and its roof on the second's lower left quarter. Shelf: a quad with Unity's
+      own material, on all of the second. House.fbx again, further off, with its own material: only its house is lit, by all of the second.
     - Baked.unity, by Bakery: Wall on the lower left quarter of the first lightmap, Shed (a cube) on all of the second; and House.fbx again, its
       house on the second lightmap, by the stand-in the scene has for it. Unity's own is there too, and says otherwise.
-    - Lost.unity: Lit.unity without the file its lighting is in.
+    - Lost.unity: Lit.unity without the file its lighting is in. Apart.unity: the same, whose file is in a package of its own (apart()).
     """
     drawn = {name: n for n, (what, name) in fbxparts.numbers(fbxparts.read(house)).items() if what == "MeshRenderer"}
     first = hdr([[DARK, DARK, DARK, GREEN], [DARK, DARK, DARK, GREEN], [RED, RED, DARK, DARK], [RED, RED, DARK, DARK]])
     second = hdr([[BLUE] * 4] * 4)
     low, high, whole = (0.5, 0.5, 0.0, 0.0), (0.5, 0.5, 0.5, 0.5), (1.0, 1.0, 0.0, 0.0)
     said = lighting([GUID["Light 0.hdr"], GUID["Light 1.hdr"]], [
-        (WALL + 3, 0, 0, low), (GATE + 3, 0, 1, whole), (POST + 3, 0, 0, high), (STONE + 3, 0, NOT_LIT, whole), (drawn["House"], HOUSE, 0, whole), (drawn["Roof"], HOUSE, 1, low), (999, 0, 0, low)])
+        (WALL + 3, 0, 0, low), (GATE + 3, 0, 1, whole), (POST + 3, 0, 0, high), (STONE + 3, 0, NOT_LIT, whole), (drawn["House"], HOUSE, 0, whole), (drawn["Roof"], HOUSE, 1, low), (999, 0, 0, low),
+        (SHELF + 3, 0, 1, whole), (drawn["House"], BARN, 1, whole)])
     settings = lambda name: [s if s[0] != 157 else (*s[:3], {**s[3], "m_LightingDataAsset": ref(name, 112000000, 2)}) for s in SETTINGS]   # noqa: E731
     standing = lambda number, name, x, how: placed(number, name, 0, ((x, 0, 0), *TILE[1:]), how(number, "Red.mat"))   # noqa: E731
     things = [*standing(WALL, "Wall", 0, quad), *standing(GATE, "Gate", 2, quad), *standing(POST, "Post", 4, cube), *standing(STONE, "Stone", 6, cube)]
     red = [(n, "m_Materials.Array.data[0]", ref("Red.mat", 2100000, 2)) for n in drawn.values()]
-    lit = text(*settings("LightingData.asset"), *things, used(HOUSE, "House.fbx", red))
-    lost = text(*settings("Lost lighting.asset"), *things)
+    shelf = [(k, n, name, {**more, **({"m_Materials": ["{fileID: 10303, guid: 0000000000000000f000000000000000, type: 0}"]} if k == 23 else {})}) for k, n, name, more in quad(SHELF, "Red.mat")]
+    lit = text(*settings("LightingData.asset"), *things, used(HOUSE, "House.fbx", red), *placed(SHELF, "Shelf", 0, ((8, 0, 0), *TILE[1:]), shelf),
+               used(BARN, "House.fbx", [(n, "m_Name", "Barn") for n, (what, name) in fbxparts.numbers(fbxparts.read(house)).items() if (what, name) == ("GameObject", "House")]))
+    lost, further = text(*settings("Lost lighting.asset"), *things), text(*settings("Apart lighting.asset"), *things)
     bakery = (114, 63, "MonoBehaviour", {
         "m_GameObject": here(60), "m_Enabled": 1, "m_Script": "{fileID: 11500000, guid: " + "8" * 32 + ", type: 3}", "maps": [ref("Light 0.hdr", 2800000), ref("Light 1.hdr", 2800000)], "masks": [],
         "bakedRenderers": [here(WALL + 3), here(SHED + 3), here(70), NONE], "bakedIDs": "00000000" + "01000000" * 2 + "ffffffff",
         "bakedScaleOffset": [f"{{x: {x}, y: {y}, z: {z}, w: {w}}}" for x, y, z, w in (low, whole, whole, whole)]})
     baked = text(*settings("LightingData.asset"), *standing(WALL, "Wall", 0, quad), *standing(SHED, "Shed", 2, cube), used(LODGE, "House.fbx", red),
                  stand_in(70, 23, "MeshRenderer", "House.fbx", drawn["House"], LODGE), *thing(60, "!ftraceLightmaps", 0, (0, 0, 0), [bakery]))
-    files = {"Lit.unity": ("Scenes/Lit.unity", lit), "Baked.unity": ("Scenes/Baked.unity", baked), "Lost.unity": ("Scenes/Lost.unity", lost), "House.fbx": ("Models/House.fbx", house),
+    files = {"Lit.unity": ("Scenes/Lit.unity", lit), "Baked.unity": ("Scenes/Baked.unity", baked), "Lost.unity": ("Scenes/Lost.unity", lost), "Apart.unity": ("Scenes/Apart.unity", further), "House.fbx": ("Models/House.fbx", house),
              "LightingData.asset": ("Scenes/Lit/LightingData.asset", said), "Light 0.hdr": ("Scenes/Lit/Light 0.hdr", first), "Light 1.hdr": ("Scenes/Lit/Light 1.hdr", second)}
     return {GUID[n]: (f"Assets/Kitsu/{path}", data) for n, (path, data) in files.items()}, {GUID["House.fbx"]: sample_prefabs.meta("House.fbx", {})}
+
+
+def apart() -> dict:
+    """The file Apart.unity's lighting is in, for a package of its own: its Wall is on the lower left quarter of the first lightmap."""
+    return {GUID["Apart lighting.asset"]: ("Assets/Kitsu/Scenes/Apart/LightingData.asset", lighting([GUID["Light 0.hdr"]], [(WALL + 3, 0, 0, (0.5, 0.5, 0.0, 0.0))]))}

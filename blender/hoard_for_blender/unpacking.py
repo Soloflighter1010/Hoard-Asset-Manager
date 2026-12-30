@@ -26,6 +26,7 @@ class Package(prefabs.Files):
         self.items: dict[str, contents.Item] = {}
         for item in sorted((i for i in held.items if i.guid), key=lambda i: i.archive != first):
             self.items.setdefault(item.guid, item)
+        self.packages = [where for where in held.looks if where]   # (every one of the product's, also those with nothing listed)
         self.texts: dict[str, bytes] = {}
         self.metas: dict[str, str] = {}
         self.where: dict[contents.Item, Path] = {}
@@ -122,8 +123,37 @@ class InProject(Package):
         return self.materials[guid]
 
 
+class _Found(Exception):
+    """What was looked for in a package is found: the rest of it needn't be read."""
+
+
+def _find_lighting(lib, product, item, package: Package, tell, stop) -> None:
+    """The file a scene's baked lighting is in, among the package's texts: from the scene's own package, or any other of the product's, which
+    can hold a scene's lighting by itself."""
+    guid = lightmaps.named(package.texts.get(item.guid) or b"")
+    if guid is None or guid in package.texts:
+        return
+
+    def read(found, part, size, gz) -> bool:
+        """That one."""
+        if found != guid or part != "asset" or size > lightmaps.MAX_LIGHTING:
+            return False
+        data = gz.read(size)
+        if len(data) == size:
+            package.texts[guid] = data
+        raise _Found
+    places = list(dict.fromkeys([item.archive, *package.packages]))
+    for n, where in enumerate(places):
+        try:
+            contents.through(lib, product, where, read, lambda part, n=n: tell((n + part) / len(places)), stop)
+        except _Found:
+            return
+        except contents.CantOpen:   # (the scene is here: it only has no lighting from this one)
+            continue
+
+
 def _read_texts(lib, product, where: tuple, package: Package, tell, stop) -> None:
-    """Every prefab, material and animator in one package, its scenes' baked lighting, and its models' settings."""
+    """Every prefab, material and animator in one package, and its models' settings."""
     kinds = {g: i.kind for g, i in package.items.items() if i.archive == where}
     total = 0
 
@@ -132,7 +162,7 @@ def _read_texts(lib, product, where: tuple, package: Package, tell, stop) -> Non
         nonlocal total
         which = kinds.get(guid)
         text, other = part == "asset" and which in contents.TEXTS, part == "asset" and guid not in package.items
-        if not (text or part == "asset.meta" and which == contents.MODEL) and not (other and size <= max(animators.MAX_CONTROLLER, lightmaps.MAX_LIGHTING)) or \
+        if not (text or part == "asset.meta" and which == contents.MODEL) and not (other and size <= animators.MAX_CONTROLLER) or \
                 size > prefabs.MAX_PREFAB or total + size > MOST_TEXT:
             return False
         data = gz.read(size)
@@ -140,10 +170,7 @@ def _read_texts(lib, product, where: tuple, package: Package, tell, stop) -> Non
             raise packagereader.NotAPackage("the package ends partway")
         if other:
             found = _SWITCHES.match(data)
-            if size > animators.MAX_CONTROLLER or not found or found[1] == b"74" and size > animators.MAX_CLIP:
-                if lightmaps.is_lighting(data):
-                    total += size
-                    package.texts[guid] = data
+            if not found or found[1] == b"74" and size > animators.MAX_CLIP:
                 return True
         total += size
         if text or other:
@@ -260,7 +287,9 @@ def prefab(lib, product, item, held, folder: Path, tell, stop, pictures: bool = 
     if held.guids is not None:
         return _put_together(item, InProject(lib, product, held), stop, baked)
     package = Package(held, item.archive)
-    named = _all_texts(lib, product, item, package, lambda part: tell(part * 0.3), stop)
+    named = _all_texts(lib, product, item, package, lambda part: tell(part * (0.2 if baked else 0.3)), stop)
+    if baked:
+        _find_lighting(lib, product, item, package, lambda part: tell(0.2 + part * 0.1), stop)
     of = lambda which: [package.items[g] for g in named if g in package.items and package.items[g].kind == which]   # noqa: E731
     models = [i for i in of(contents.MODEL) if i.name.lower().endswith(".fbx")]
     materials = [i.guid for i in of(contents.MATERIAL)]
