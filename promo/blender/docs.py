@@ -166,10 +166,12 @@ def on_screen(places: list, room: float) -> tuple:
 
 
 def settled(name: str):
-    """Until two photographs in a row are the same: Blender draws a scene better and better for a while."""
+    """Until two photographs in a row are the same: Blender draws a scene better and better for a while, and nothing of what it has no shaders for yet."""
     was, same = None, 0
-    for _ in range(60):
+    for _ in range(120):
         yield 2
+        if bpy.app.is_job_running("SHADER_COMPILATION"):
+            continue
         now = shoot(OUT / f"{name}-wait.png")
         same = same + 1 if now == was else 0
         if same == 2:
@@ -392,7 +394,8 @@ def story():
     beside("toggles")
     yield from snap("toggles", [("operator", "hoard.toggle", 0), ("operator", "hoard.toggle", 2), ("operator", "hoard.toggle", 3)])
     beside("particles")
-    yield from snap("particles", [[("operator", "hoard.show_particles", 0), ("operator", "hoard.show_particles", 1)], ("operator", "hoard.show_particles", 3), ("operator", "hoard.play_particles")], frame=THROWN)
+    yield from snap("particles", [[("operator", "hoard.show_particles", 0), ("operator", "hoard.show_particles", 1)], ("operator", "hoard.show_particles", 3), ("operator", "hoard.play_particles"),
+                                  [("operator", "ptcache.bake_all"), ("operator", "ptcache.free_bake_all")]], frame=THROWN)
     beside("posing")
     with there():
         bpy.ops.hoard.add_controls()
@@ -403,7 +406,9 @@ def story():
     hand.matrix = Matrix.Translation((.12, -.12, .42)) @ hand.matrix
     yield 1
     ring = lambda limb: {"at": [avatar.matrix_world @ avatar.pose.bones[limbs[limb]["hold"]].matrix.translation], "room": 62}   # noqa: E731
-    yield from snap("pose", [ring("Left arm"), ring("Left leg"), ("prop", f'["{posing.IK}"]'), ("operator", "hoard.turn_limb"), ("operator", "hoard.remove_controls")])
+    trunk = [avatar.pose.bones[posing.body(avatar)["parts"][part][0]] for part in ("Hips", "Head")]
+    body = {"at": [avatar.matrix_world @ trunk[0].head, avatar.matrix_world @ trunk[1].tail], "room": 26}
+    yield from snap("pose", [ring("Left arm"), ring("Left leg"), body, ("operator", "hoard.turn_body"), ("prop", f'["{posing.IK}"]'), ("operator", "hoard.turn_limb"), ("operator", "hoard.remove_controls")])
     space.overlay.show_bones = False
     with there():
         bpy.ops.object.mode_set(mode="OBJECT")

@@ -28,10 +28,10 @@ In the 3D View, open the sidebar (press **N**) and choose the **Hoard** tab.
 - **A whole avatar, as it is in Unity.** Import a Unity **prefab**, and Hoard puts it together: every model it uses, each part
   where Unity has it, with its Unity materials and its shape keys as they're set. Its outfits are on the avatar's own
   bones, so posing the avatar moves its clothes too. See [Prefabs](#prefabs).
-- **Pose it by its hands and feet** (0.9.0). Give an avatar controls, move a hand or a foot, and its arm or leg follows. See
-  [Pose controls](#pose-controls).
-- **Fire, sparks, smoke and rain** (0.10.0). A prefab's or a scene's particle systems come in too, and play with the timeline. Show and hide
-  them in Hoard's tab. See [Particles](#particles).
+- **Pose it by its hands, feet and tail** (0.9.0). Give an avatar controls, move a hand, a foot or the tip of its tail, and the rest of it
+  follows. Its body turns by bones that join up, from hips to head (0.12.0). See [Pose controls](#pose-controls).
+- **Fire, sparks, smoke and rain** (0.10.0). A prefab's or a scene's particle systems come in too, as Blender's own (0.12.0), and play with
+  the timeline. Show and hide them in Hoard's tab. See [Particles](#particles).
 - **A whole scene** (0.8.0). Import a Unity **scene**, and every model and prefab in it comes in where the scene has it, lit as it was
   baked in Unity (0.11.0). See [Scenes](#scenes).
 - **Unity materials:** import a `.mat` for a Blender material that looks like it, with its textures, on the object you've
@@ -221,27 +221,33 @@ jacket on.
 ### Pose controls
 
 Select an avatar you've imported, or any part of it, and open **Pose Controls** (0.9.0). **Add IK and FK Controls** gives it a ring at
-each hand and foot, and a ball for where each elbow and knee points. You're in Pose Mode, ready to move them.
+each hand and foot, a ball for where each elbow and knee points, and a ball at the tip of its tail (0.12.0). You're in Pose Mode, ready to
+move them.
 
-- **IK:** move or turn a ring, and the arm or leg follows it. Move the hips, and the feet stay where they are.
-- **FK:** you turn each of the limb's own bones yourself, as without controls. Each arm and leg has a button for each, and keeps
+- **IK:** move or turn a ring, and the arm or leg follows it. Move the hips, and the feet stay where they are. Move the ball at the tail's
+  tip, and the tail bends to it.
+- **FK:** you turn each of its own bones yourself, as without controls. Each arm, leg and tail has a button for each, and keeps
   the pose it's in when you change it. The slider beside them can be keyframed, and is part of the way between.
+- **The body** (0.12.0) gets yellow bones that join up from the hips to the head, to turn, and to move by the hips. Turn **Body** off to use
+  the avatar's own bones there.
 - **The avatar's own bones stay as they are:** their names, and what its meshes are on. The bones that are added aren't sent to Unity.
 - **Remove Controls** takes all of it away, and the avatar keeps its pose.
 
-It works on any armature whose arm or leg bones Hoard knows by Unity's settings or by their names, not only a prefab's.
+It works on any armature whose body, arm or leg bones Hoard knows by Unity's settings or by their names, not only a prefab's.
 
 ### Particles
 
 Unity's particle systems come in with their prefab or scene (0.10.0), and go with the bone or the part they're on. Play the timeline to
-see them. There's nothing to bake: any frame can be looked at or rendered by itself.
+see them. Each is an object with Blender's own particles (0.12.0).
 
 - **Particles**, in Hoard's tab, lists those of the avatar you've selected, or all in the scene. Show or hide each, or all at once. One
   that plays only once has a play button.
 - What's off in Unity begins hidden, and the avatar's own [toggles](#toggles) show and hide its particles too.
-- **To change one,** select it and open its modifier: how many, how big, how fast, and whether it loops.
+- **To change one,** select it and open the **Particles** tab of Blender's Properties: everything there works on it.
+- **Before you render,** choose **Bake All Physics** in Hoard's **Particles**, or play from the first frame. Blender works particles out frame
+  after frame, so one that you jump to can look wrong until then.
 - They look as Unity's do as a whole, but no single particle is where Unity had it. Particles that other particles give off, collisions and
-  the light they give aren't brought in, and a whole system goes with what it's on: none stay behind.
+  the light they give aren't brought in, and those that have come out stay behind when what they're on moves.
 - **Black in a Cycles render?** Set the number that **Particles** shows then to 32 or more.
 
 [The guide](Hoard-for-Blender-Guide#particles) says exactly what comes in and what doesn't.

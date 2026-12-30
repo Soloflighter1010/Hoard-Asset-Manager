@@ -6,6 +6,7 @@ What's new is marked with the version it came in: **New in 0.11.0**, or **New in
 
 ## On this page
 
+- [What's new in 0.12.0](#whats-new-in-0120)
 - [What's new in 0.11.0](#whats-new-in-0110)
 - [What's new in 0.10.0](#whats-new-in-0100)
 - [What's new in 0.9.0](#whats-new-in-090)
@@ -42,6 +43,14 @@ What's new is marked with the version it came in: **New in 0.11.0**, or **New in
 - [What the import message means](#what-the-import-message-means)
 - [Troubleshooting](#troubleshooting)
 - [FAQ](#faq)
+
+## What's new in 0.12.0
+
+- **Pose controls that join up.** An avatar's body gets bones that go from joint to joint, from its hips to its head, with a line to each
+  shoulder, leg and tail. See [Pose controls](#pose-controls).
+- **Tails.** Move the tip of a tail, and the tail follows (IK), or turn it bone by bone (FK). See [Tails](#tails).
+- **Particles are Blender's own.** Unity's particle systems become Blender's particle emitters rather than geometry nodes, so Blender's
+  **Particles** settings work on them, they're lighter, and they go nearer to where Unity's do. See [Particles](#particles).
 
 ## What's new in 0.11.0
 
@@ -457,22 +466,28 @@ Only toggles made with VRCFury are listed, and not its sliders. Use the Outliner
 
 ## Pose controls
 
-**New in 0.9.0.** Select an avatar you've imported, or any part of it, and open **Pose Controls**. **Add IK and FK Controls** gives
-each arm and leg two controls, and leaves you in Pose Mode:
+**New in 0.9.0.** Select an avatar you've imported, or any part of it, and open **Pose Controls**. **Add IK and FK Controls** gives it
+these, and leaves you in Pose Mode:
 
-- **A ring** at the hand or foot. Move it, and the limb follows. Turn it, and the hand or foot turns.
-- **A ball** behind the elbow, or in front of the knee. It's where the elbow or knee points.
+- **A ring** at each hand and foot. Move it, and the limb follows. Turn it, and the hand or foot turns.
+- **A small ball** behind each elbow, and in front of each knee. It's where the elbow or knee points.
+- **A ball** at the tip of its tail, if it has one (**new in 0.12.0**). Move it, and the tail bends to it.
+- **Bones that join up** from its hips to its head, and to its shoulders (**new in 0.12.0**). Turn them to turn the body.
 
-Orange is the avatar's left, and blue its right. Adding them doesn't change the pose, except that an elbow or a knee that was bent
-slightly the wrong way goes to its usual side.
+Orange is the avatar's left, blue its right, and yellow its middle. Adding them doesn't change the pose, except that an elbow or a knee
+that was bent slightly the wrong way goes to its usual side.
 
 ![An avatar with pose controls, its left hand raised by its ring](https://hoard.furryup.link/img/docs/blender-pose-en.webp)
 
 1. The ring at a hand: move it, and the arm follows.
 2. The ring at a foot, for the leg.
-3. How much each limb follows its ring.
-4. **IK** and **FK**, for each limb.
-5. Takes the controls away.
+3. The bones of the body: turn them to turn it.
+4. Whether the body follows those.
+5. How much each limb follows its ring. An avatar with a tail has a row for it too.
+6. **IK** and **FK**, for each limb.
+7. Takes the controls away.
+
+### Arms and legs
 
 | For each limb | What it does |
 |---|---|
@@ -484,12 +499,40 @@ slightly the wrong way goes to its usual side.
   comes back with the limb in place, and its twist undone.
 - With Blender's **Auto Keying** on, changing between them is keyframed too: it changes at that frame, and every frame before stays as it was.
 - An arm or a leg that's already animated starts in **FK**, so its animation goes on as it is.
+
+### The body
+
+**New in 0.12.0.** An avatar's own hips, spine, chest, neck and head often end short of each other, or point another way: Unity has no use
+for where a bone ends. The yellow bones go exactly from joint to joint instead, with a line to each shoulder, leg and tail, and the
+avatar's own turn as they do.
+
+- **Turn them** to turn the body. **Move the hips** to move all of it: the feet stay where they are, and so do the hands.
+- The avatar's own bones there are hidden meanwhile, as they'd be in the way. Its bones show in front of its meshes, as the controls are
+  inside it.
+- **Body** has two buttons, **On** and **Off**. Off, the yellow bones are hidden and you turn the avatar's own. It keeps the pose it's in, and
+  is keyframed as a limb is.
+- A body that's already animated begins with it off.
+
+### Tails
+
+**New in 0.12.0.** Each tail on an avatar's hips gets a ball at its tip.
+
+- **IK:** move the ball, and the tail bends to it. The ball goes along when you move or turn the hips.
+- **FK:** you turn each of the tail's own bones. It keeps the pose it's in when you go from one to the other, and in IK it bends from that
+  shape: to curl a tail your way, turn its bones in FK, choose IK, then move the ball.
+- An avatar with several tails has a ball and a row for each: **Tail 1**, **Tail 2** and so on.
+- A tail is found by its bones' names: **Tail**, **tail_01**, **しっぽ**, **꼬리** and the like. A ponytail isn't one, and nor are a coat's
+  tails. It needs two bones or more.
+
+### About all of them
+
 - **The avatar's own bones stay as they are:** their names, where they rest, and what its meshes are on. The added ones are in the bone
   collections **Pose Controls** and **Pose Controls (workings)**, which is hidden, and they aren't sent with [Send to Unity](#send-to-unity).
 - **Remove Controls** takes all of it away. The avatar keeps the pose it's in.
-- It works on any armature whose arms or legs Hoard knows, not only a prefab's: by Unity's own settings for the avatar, or by the
+- **Controls from before 0.12.0** go on as they are. **Add the Rest of Its Controls** adds the body's and the tail's.
+- It works on any armature whose body, arms or legs Hoard knows, not only a prefab's: by Unity's own settings for the avatar, or by the
   bones' names (**UpperArm_L**, **Left elbow**, **thigh.L** and the like). A limb it doesn't know has no controls.
-- Fingers, the spine, ears and tails have none: turn their own bones.
+- Fingers and ears have none: turn their own bones.
 
 ## Particles
 
@@ -498,8 +541,20 @@ timeline to see them.
 
 - **They're where Unity has them.** One on an avatar goes with the bone it's on. One that's switched off in Unity begins hidden, and the
   avatar's own [toggles](#toggles) show and hide its particles too.
-- **Any frame can be looked at or rendered by itself.** There's nothing to bake, and going back to a frame shows the same particles again.
+- **They're Blender's own** (**new in 0.12.0**). Each is an object with a particle system, so what you know of Blender's particles works on
+  them.
 - **Flat particles face you** as you turn the view. In a render they face the scene's camera.
+
+### Play them, or bake them
+
+Blender works its particles out one frame after another. Play from the scene's first frame, and each is where it should be. Jump to a frame
+that hasn't been played, and they can be in the wrong place there.
+
+- **Before you render,** choose **Bake All Physics** in **Particles**, in Hoard's tab. Then every frame is right, in any order.
+- The **X** beside it lets the baking go again. Do that before you change a system.
+- **Bake All Physics** is Blender's own, and bakes everything in the scene that can be: cloth and the like too.
+- **A scene that starts at frame 0 or 1** has smoke and rain in the air from the start, as Blender can work out what came before. In one that
+  starts later, they begin with the scene.
 
 ### Showing and hiding them
 
@@ -510,15 +565,26 @@ timeline to see them.
 1. Show them all, or hide them all.
 2. Show or hide one.
 3. Play one that plays only once, from the frame you're on.
+4. Bake them, or let the baking go.
 
 - **Show All** and **Hide All** switch all that are listed, in the viewport and in renders.
 - Each one's own button shows or hides it.
-- One that plays only once, such as an explosion, has a play button beside it: it begins at the frame you're on.
+- One that plays only once, such as an explosion, has a play button beside it: it begins at the frame you're on. If it was baked, bake again
+  before you render.
 
 ### Changing one
 
-Each is an object with a **Geometry Nodes** modifier. In the modifier are its **Amount**, **Size** and **Speed**, whether it
-**Loops**, where it starts, a **Random** number that gives you other particles of the same kind, and its **Material**.
+Select it, and open the **Particles** tab of Blender's Properties. How many there are is **Number** under **Emission**, how long they last
+**Lifetime**, how fast they go **Normal** under **Velocity**, and how big they are **Scale** under **Render**. Its material is on the pictures
+it shows, in the collection named under **Render**.
+
+A system with several kinds of particle, or with trails, has several particle systems in that tab.
+
+**Fit Them to the Scene** shows when the scene has become longer than when they came in, starts at another frame, or has another frame rate. It
+works them out again, as they are in Unity, so anything you've changed in their settings goes.
+
+**Particles that came in before 0.12.0** stay as they are, with their **Geometry Nodes** modifier, and still work. Import their prefab again to
+have Blender's own.
 
 ### What's as Unity has it
 
@@ -526,12 +592,17 @@ Each is an object with a **Geometry Nodes** modifier. In the modifier are its **
 |---|---|
 | How many there are, where they come from, how fast they go and how long they last | Particles that other particles give off. The message says how many of those systems were left out |
 | Gravity, forces, drag, and curves for speed, size, colour and turning | Bouncing off things, and light that particles give |
-| Pictures with several frames, meshes as particles, stretched ones and trails | Particles that stay behind when what they're on moves: all of a system goes with it |
+| Pictures with several frames, meshes as particles, stretched ones and trails | Particles that go along when what they're on moves: those that have come out stay where they are |
+| Ribbons, as a streak from each particle to the next | A ribbon that's one smooth band |
 | The material's picture, colour, light and how it blends | What only its shader does, such as bending what's behind it |
 
-- **Turbulence** (Unity's Noise) is alike, not the same.
+- **Where each goes** is worked out as Unity does it, and Blender's speed, gravity and drag are set to what comes nearest. Most end up within a
+  few hundredths of the way they went. Those that go round in circles go straight on instead.
+- **Turbulence** (Unity's Noise) is part of each one's own way, and of Blender's random movement. It's alike, not the same.
+- The import message says what a system does in Unity that Blender's particles don't.
 - Unity picks its random numbers itself, so no single particle is where Unity had it. The effect as a whole is the same.
-- At most 5,000 particles of one system are there at once, and fewer when each is a detailed mesh.
+- At most 5,000 particles of one system are there at once, and fewer when each is a detailed mesh. Over the whole scene it's 100,000: in a
+  very long scene, a dense system gives off fewer at a time.
 - Unity's Visual Effect Graph isn't brought in.
 - They're made for Blender, so [Send to Unity](#send-to-unity) leaves them out: your Unity project has the real ones.
 
@@ -853,6 +924,7 @@ in as it should, it's a warning. It can say:
 | **Its toggles are in Hoard's tab, under Toggles.** | It has VRCFury toggles: see [Toggles](#toggles) |
 | **Its particle systems are in Hoard's tab, under Particles: 6.** | **New in 0.10.0.** How many came in: see [Particles](#particles) |
 | **Particle systems left out, as other particles give them off: 1.** | **New in 0.10.0.** They only show as another system's particles land or end, which Blender's don't do |
+| **What they do in Unity that Blender's particles don't: collisions, lights.** | **New in 0.12.0.** The particles came in without that: see [What's as Unity has it](#whats-as-unity-has-it) |
 | **With its constraints: 6.** | How many constraints were set |
 | **Constraints that couldn't be set: 1.** | Blender has no match for them |
 | **Shape keys kept at what Unity shows, that were set to more: 2.** | **Keep shape keys in range** kept them there |
