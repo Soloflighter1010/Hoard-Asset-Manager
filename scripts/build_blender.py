@@ -26,7 +26,7 @@ from build_release import build_date  # noqa: E402
 
 SOURCE = REPO / "blender" / "hoard_for_blender"
 NAME = SOURCE.name
-SHARED = ("rules.py", "packagereader.py", "paths.py", "unityyaml.py", "unitymaterials.py", "fbxparts.py", "prefabs.py", "dressing.py", "animators.py", "toggles.py", "prefabparts.py", "constraints.py", "targa.py")   # Hoard's own: plain Python 3.10, nothing from the rest of Hoard
+SHARED = ("rules.py", "packagereader.py", "paths.py", "unityyaml.py", "unitymaterials.py", "fbxparts.py", "prefabs.py", "dressing.py", "animators.py", "toggles.py", "prefabparts.py", "constraints.py", "targa.py", "vpm/litedb.py")   # Hoard's own: plain Python 3.10, nothing from the rest of Hoard
 KEPT = (".py", ".json", ".toml", ".png", ".md")
 VERSION = re.compile(r"\d+\.\d+\.\d+")
 
@@ -49,7 +49,7 @@ def files() -> dict[str, bytes]:
            if p.is_file() and p.suffix in KEPT and "__pycache__" not in p.parts and p.relative_to(SOURCE).parts[0] != "shared"}
     out[f"{NAME}/shared/__init__.py"] = b'"""Parts of Hoard itself, as they are (scripts/build_blender.py puts them here)."""\n'
     for name in SHARED:
-        out[f"{NAME}/shared/{name}"] = (REPO / "hoard" / name).read_bytes()
+        out[f"{NAME}/shared/{Path(name).name}"] = (REPO / "hoard" / name).read_bytes()
     out[f"{NAME}/logo.png"] = (REPO / "packaging" / "icons" / "hoard-128.png").read_bytes()
     out[f"{NAME}/LICENSE"] = (REPO / "LICENSE").read_bytes()
     return out
@@ -61,9 +61,13 @@ def notes(ver: str) -> str:
     m = re.search(rf"^## {re.escape(ver)}\n(.*?)(?=^## |\Z)", text, re.M | re.S)
     if not m:
         sys.exit(f"blender/{NAME}/CHANGELOG.md has no '## {ver}' section")
-    return (m[1].strip() + "\n\n## Installing\n\nDownload `hoard-for-blender-" + ver + ".zip` below (don't unpack it), then drag it "
-            "into Blender's window. In Blender 4.0 and 4.1, choose **Edit › Preferences › Add-ons › Install...** instead. "
-            "It needs Blender 4.0 or newer, and the Hoard app with some downloads.\n\n"
+    return (m[1].strip() + "\n\n## Installing\n\n**Blender 4.2 or newer:** in **Edit › Preferences › Get Extensions › Repositories**, choose "
+            "**+ › Add Remote Repository...** and paste `https://hoard.furryup.link/blender/index.json`, then install **Hoard** "
+            "from the list. Blender then offers its updates. (A `.zip` dragged into Blender is kept in its **Local** repository, "
+            "which never gets updates.)\n\n"
+            "**Blender 4.0 or 4.1:** download `hoard-for-blender-" + ver + ".zip` below (don't unpack it), and choose "
+            "**Edit › Preferences › Add-ons › Install...**.\n\n"
+            "It needs the Hoard app with some downloads.\n\n"
             "[How to use it](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/Hoard-for-Blender)\n")
 
 

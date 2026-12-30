@@ -1119,7 +1119,7 @@ class InABrowser(IsolatedTestCase):
                     self.assertEqual(button.get_attribute("href"), "https://hoard.furryup.link/blender/hoard-for-blender-0.2.0.zip"
                                      "?repository=https%3A%2F%2Fhoard.furryup.link%2Fblender%2Findex.json&blender_version_min=4.2.0")
                     button.click()
-                    page.get_by_text("Then drag the .zip into Blender's window.", exact=False).last.wait_for()
+                    page.get_by_text("add the repository below instead", exact=False).last.wait_for()
                 else:
                     self.assertRegex(button.get_attribute("href"), by_name)
                 page.close()

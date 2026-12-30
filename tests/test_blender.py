@@ -44,7 +44,7 @@ class Built(IsolatedTestCase):
         package = types.ModuleType("hoard_blender_test")
         package.__path__ = [str(top / "installed" / build_blender.NAME)]
         with mock.patch.dict(sys.modules, {"hoard_blender_test": package}):
-            for name in ("library", "contents", "pictures", "unity", "credits", "unpacking"):
+            for name in ("library", "contents", "pictures", "unity", "credits", "unpacking", "memory"):
                 setattr(cls, name, importlib.import_module(f"hoard_blender_test.{name}"))
         models = top / "models"
         (models / "textures").mkdir(parents=True)
@@ -155,6 +155,80 @@ class YourUnityProjects(Built):
             listing.share([])
         self.assertEqual(self.library.load().projects, [], "a Hoard that says it has none is believed")
 
+    def _older_hoard(self):
+        """As a Hoard before 6.0 beta 10 leaves things (the latest release is one): no unity-projects.json, and no reports
+        unless Hoard for Unity is in a project. Its Projects page is the Creator Companion's list, in a folder of the test's."""
+        (self.home / "data" / "unity-projects.json").unlink()
+        vcc = self.home / "vcc"
+        vcc.mkdir()
+        env = mock.patch.dict(os.environ, {"HOARD_VCC_DIR": str(vcc)})
+        env.start()
+        self.addCleanup(env.stop)
+        return vcc
+
+    def test_from_the_latest_release_of_hoard(self):
+        """A new user's Hoard (issue: projects never showed): the ones on its Projects page, as Hoard itself adds them and notes
+        that you opened one, the last opened first, each with the Unity its project says and the picture you chose for it."""
+        from hoard.vpm import listing
+        self._older_hoard()
+        world, gone = self.home / "Unity" / "World", self.home / "Unity" / "Gone"
+        shutil.copytree(self.mine, world)
+        (world / "ProjectSettings" / "ProjectVersion.txt").write_text("m_EditorVersion: 2022.3.22f1\nm_EditorVersionWithRevision: x\n", "utf-8")
+        (self.home / "data" / "project-pictures").mkdir()
+        (self.home / "data" / "project-pictures" / "0123456789abcdef.png").write_bytes(PNG)
+        self.assertEqual(self.library.load().projects, [], "nothing on the list yet")
+        for p in (gone, world, self.mine):
+            listing.add(str(p))
+        listing.note(str(world), opened="2026-12-26T10:00:00", picture="0123456789abcdef.png")
+        listing.note(str(self.mine), opened="2026-12-25T10:00:00")
+        got = self.library.load().projects
+        self.assertEqual([(p.name, p.creator, p.location, p.picture) for p in got],
+                         [("World", "Unity 2022.3.22f1", str(world), self.home / "data" / "project-pictures" / "0123456789abcdef.png"),
+                          ("My Avatar", "Unity 2022.3.22f1", str(self.mine), None)])
+        self.assertEqual([p.key for p in got], [p.key for p in self.library.load().projects], "each always the same")
+        listing.note(str(self.mine), opened="2026-12-27T10:00:00")
+        self.assertEqual([p.name for p in self.library.load().projects], ["My Avatar", "World"], "opened again: first")
+
+    def test_from_an_older_hoard_with_hoard_for_unity_too(self):
+        """A project on the list that Hoard for Unity reported on is there once, by the name and Unity the report says; one only
+        reported on is there too, and the list's own way of writing a folder is followed."""
+        vcc = self._older_hoard()
+        second = shutil.copytree(self.mine, self.home / "Unity" / "Second")
+        reports = self.home / "data" / "projects"
+        reports.mkdir()
+        for n, (name, path, when) in enumerate((("Avatar (reported)", str(self.mine), "2026-12-20T10:00:00+00:00"), ("Second", str(second), "2026-12-01"))):
+            (reports / f"{n:016x}.json").write_text(json.dumps({"format": "hoard-project", "version": 1, "name": name, "path": path, "unity": "2022.3.6f1",
+                                                                "updated": when}))
+        written = str(self.mine).replace(os.sep, "/") + "/"
+        (vcc / "settings.json").write_bytes(b"\xef\xbb\xbf" + json.dumps({"userProjects": [written, str(self.mine), "../Sly", 7, "/not/there"]}).encode())
+        got = self.library.load().projects
+        self.assertEqual([(p.name, p.creator, p.location) for p in got], [("Avatar (reported)", "Unity 2022.3.6f1", str(self.mine)),
+                                                                          ("Second", "Unity 2022.3.6f1", str(second))])
+
+    def test_a_list_only_in_the_creator_companions_database(self):
+        """A newer Creator Companion may keep its list only in vcc.liteDb: Hoard reads it there, and so does this."""
+        import gzip
+        vcc = self._older_hoard()
+        (vcc / "vcc.liteDb").write_bytes(gzip.decompress((REPO / "tests" / "data" / "vcc-sample.liteDb.gz").read_bytes()))
+        listed, records = self.library.creator_companion()
+        self.assertEqual((len(listed), listed[0]), (41, "C:\\Users\\Someone\\ALCOM\\Projects\\Project 00"))
+        (vcc / "settings.json").write_text(json.dumps({"userProjects": [str(self.mine)]}), "utf-8")
+        self.assertEqual(self.library.creator_companion()[0], [str(self.mine)], "settings.json's list, while it has one")
+        self.assertEqual([p.name for p in self.library.load().projects], ["My Avatar"])
+        (vcc / "vcc.liteDb").write_bytes(b"not a database")
+        (vcc / "settings.json").write_text("{", "utf-8")
+        self.assertEqual(self.library.load().projects, [], "damaged: nothing, and nothing breaks")
+
+    def test_hoards_own_list_written_its_own_way(self):
+        """Hoard 6.0's list names a folder as the Creator Companion wrote it, which this follows; never one that goes up a folder."""
+        from hoard.vpm import listing
+        written = str(self.mine).replace(os.sep, "/") + "/"
+        found = [{"name": "My Avatar", "path": written, "unity": "2022.3.22f1", "picture": None, "opened": 5, "exists": True},
+                 {"name": "Sly", "path": str(self.mine / ".." / "My Avatar"), "unity": None, "picture": None, "opened": 4, "exists": True}]
+        with mock.patch.object(safety, "data_dir", lambda: self.home / "data"):
+            listing.share(found)
+        self.assertEqual([(p.name, p.location) for p in self.library.load().projects], [("My Avatar", str(self.mine))])
+
     def test_whats_in_one(self):
         [p] = self.lib.projects
         before = everything(self.mine)
@@ -205,6 +279,82 @@ class YourUnityProjects(Built):
                 self.assertEqual(here, there)
                 self.assertEqual(list(Path(a).iterdir()), [], "nothing is copied")
 
+    def test_a_scene_in_one_is_as_it_is_in_a_package(self):
+        """A whole scene, from either: each of its top objects with something to see, to be put together by itself."""
+        [p] = self.lib.projects
+        before = everything(self.mine)
+        held = self.contents.look_in_project(self.lib, p)
+        product = self.lib.by_key["Booth/Prefab Maker/Whole Avatar"]
+        package = self.contents.look(self.lib, product)
+        found = []
+        for where, listed in ((p, held), (product, package)):
+            [scene] = [i for i in listed.of("SCENE") if i.name == "Showroom.unity"]
+            self.assertEqual(scene.path.rsplit("/", 2)[-2:], ["Scenes", "Showroom.unity"])
+            with tempfile.TemporaryDirectory() as a, tempfile.TemporaryDirectory() as b:
+                got = self.unpacking.prefab(self.lib, where, scene, listed, Path(a), lambda part: None, lambda: None)
+                parts = self.unpacking.parts(self.lib, where, scene, listed, Path(b), lambda: None)
+            found.append(parts)
+            self.assertEqual([part.roots[0].name for part, _ in got.rooms], ["Floor", "Kitsu", "Rocks", "Hat"], "not the sun, the camera or the lamp")
+            self.assertEqual([dressed.avatar.name if dressed.avatar else None for _, dressed in got.rooms], [None, "Kitsu", None, None])
+            self.assertEqual({part.roots[0].name: len(part.nodes) < len(got.prefab.nodes) for part, _ in got.rooms}, dict.fromkeys(["Floor", "Kitsu", "Rocks", "Hat"], True))
+            self.assertIs(got.rooms[0][0].parts, got.prefab.parts, "what's known of its models is shared")
+            self.assertEqual((got.missing, parts["left"]), ({}, {"light": 2, "camera": 1}))
+        self.assertEqual(found[0], found[1])
+        self.assertEqual(everything(self.mine), before, "nothing in the project is touched")
+
+    def test_a_big_scene_is_put_together_a_part_at_a_time(self):
+        """A top object of more parts than are put together at once, a child at a time; an avatar whole, each copy by itself; and once it's
+        worked out, what it no longer needs let go of."""
+        product = self.lib.by_key["Booth/Prefab Maker/Whole Avatar"]
+        package = self.contents.look(self.lib, product)
+        [crowd] = [i for i in package.of("SCENE") if i.name == "Crowd.unity"]
+        with tempfile.TemporaryDirectory() as folder:
+            got = self.unpacking.prefab(self.lib, product, crowd, package, Path(folder), lambda part: None, lambda: None)
+        tops = [(part.top.name, part.roots[0].name, part.alone) for part, _ in got.rooms]
+        self.assertEqual(tops, [("Field", f"Stone {k}", False) for k in range(45)] + [("Kitsu", "Kitsu", False)] * 2)
+        self.assertEqual([len(part.nodes) for part, _ in got.rooms[:2]], [1, 1], "each stone by itself")
+        self.assertEqual([dressed.avatar is not None for _, dressed in got.rooms[-2:]], [True, True])
+        self.assertIsNot(got.rooms[-2][0].roots[0], got.rooms[-1][0].roots[0])
+        self.assertEqual([g for g in got.package.texts if got.package.items[g].kind != "MATERIAL"], [], "the scene's text and its prefabs' are let go")
+        self.assertEqual([s for n in got.prefab.nodes for s in n.scripts], [], "and its scripts, which aren't constraints")
+        self.assertGreater(len(self.unpacking.parts_of(got.prefab.roots[0])), self.unpacking.MOST_IN_ROOM)
+        # (one with a mesh of its own, and more than are put together at once inside it: itself, alone, then them)
+        field = got.prefab.roots[0]
+        field.mesh = ("a", 1)
+        self.assertEqual(self.unpacking.parts_of(field)[:2], [(field, True), (field.children[0], False)])
+
+    def test_how_much_memory_is_left(self):
+        memory = self.memory
+        free, mine = memory.available(), memory.used()
+        if sys.platform.startswith("linux") or os.name == "nt":
+            self.assertGreater(free, 0)
+            self.assertGreater(mine, 0)
+        watch = memory.Watch()
+        with mock.patch.object(memory, "available", lambda: memory.FLOOR - 1):
+            self.assertTrue(watch.short(), "less than Blender needs to go on")
+        with mock.patch.object(memory, "available", lambda: memory.FLOOR + (1 << 30)):
+            self.assertFalse(watch.short())
+            self.assertTrue(watch.short(2 << 30), "nor room for what's to come")
+            with mock.patch.object(memory, "used", lambda: (watch.began or 0) + (4 << 30)):
+                self.assertTrue(watch.short(), "nor for the undo step of what's come in")
+        with mock.patch.object(memory, "available", lambda: None):
+            self.assertFalse(watch.short(), "where nothing can be told, nothing is stopped")
+
+    def test_an_archive_listed_before_scenes_is_read_again(self):
+        product = self.lib.by_key["Booth/Prefab Maker/Whole Avatar"]
+        keep = self.home / "kept"
+        self.assertTrue(self.contents.look(self.lib, product, keep).of("SCENE"))
+        ours = set(keep.glob("*.json"))
+        with mock.patch.object(self.contents, "FORMAT", 3):
+            self.contents.look(self.lib, product, keep)
+        for kept in set(keep.glob("*.json")) - ours:   # (as an older add-on left it: without them)
+            held = json.loads(kept.read_text("utf-8"))
+            held["items"] = [i for i in held["items"] if i[0] != "SCENE"]
+            kept.write_text(json.dumps(held), "utf-8")
+        with mock.patch.object(self.contents, "FORMAT", 3):
+            self.assertFalse(self.contents.look(self.lib, product, keep).of("SCENE"))
+        self.assertTrue(self.contents.look(self.lib, product, keep).of("SCENE"), "this one's own is kept apart")
+
     def test_a_material_of_the_same_name_is_the_nearest_ones(self):
         [p] = self.lib.projects
         skin = self.mine / "Assets/Kitsu/Materials/Skin.mat"
@@ -235,6 +385,21 @@ class ProductsPictures(Built):
         for ext in ("avif", "webp", "gif", "jpg", "png"):   # (as Hoard's own pages choose, and Hoard for Unity: any of those two show, first)
             (folder / f"_thumbnail.{ext}").write_bytes(b"x")
             self.assertEqual(lib.picture(p), folder / f"_thumbnail.{ext}")
+
+    def test_which_folders_arent_like_the_others(self):
+        """A package, a .zip and the Assets or Packages they and a project keep their files in: each looks like what it is."""
+        sort = self.contents.sort_of
+        package, archive, root = self.contents.PACKAGE, self.contents.ARCHIVE, self.contents.ROOT
+        kitsu = ("Whole.unitypackage", "Assets", "Kitsu", "More")
+        self.assertEqual([sort(kitsu, n) for n in range(4)], [package, root, None, None])
+        self.assertEqual(sort(kitsu[:2]), root, "the last, unless it's said which")
+        self.assertEqual([sort(("Outfit v2.ZIP", "Extras", "Hair.unitypackage", "Packages", "com.kitsu.hair"), n) for n in range(5)],
+                         [archive, None, package, root, package], "a package in a .zip, and one it puts in Packages")
+        self.assertEqual([sort(("Assets", "Kitsu")), sort(("Packages", "com.vrchat.base")), sort(("Packages",))], [None, package, root],
+                         "a project's own")
+        self.assertEqual([sort(("Kitsu", "Assets")), sort(("Packages", "com.kitsu", "Packages")), sort(("Assets", "Packages", "x"))],
+                         [None, None, None], "a folder of the same name further in is like any other")
+        self.assertIsNone(sort(()))
 
     def test_what_kind_it_is(self):
         kind = lambda data: self.pictures.kind_of(self.picture("a.jpg", data))   # (by what's in it, not its name)
@@ -622,7 +787,7 @@ class TheAddOn(Built):
 
     def test_what_it_shares_with_hoard_stands_alone(self):
         """The files copied in from hoard/ import nothing else of Hoard's as they load, and nothing that isn't Python's."""
-        allowed = {f.removesuffix(".py") for f in build_blender.SHARED}
+        allowed = {Path(f).stem for f in build_blender.SHARED}
         for name in build_blender.SHARED:
             tree = ast.parse((REPO / "hoard" / name).read_text("utf-8"), feature_version=(3, 10))
             for node in tree.body:
@@ -675,7 +840,7 @@ class TheAddOn(Built):
     def words() -> set:
         """Everything the add-on says: say()'s, what's drawn, and why something couldn't be done."""
         out, drawn = set(), {"text", "name", "description"}
-        for f in ("library", "contents", "importing", "panel", "credits", "unpacking", "seeing", "picturing", "sending", "keeping", "carrying", "dragging", "prefabs"):   # (prefabs: Hoard's own, whose words it says)
+        for f in ("library", "contents", "importing", "panel", "credits", "unpacking", "seeing", "picturing", "sending", "keeping", "carrying", "dragging", "preparing", "prefabs"):   # (prefabs: Hoard's own, whose words it says)
             tree = ast.parse(((REPO / "hoard" if f == "prefabs" else SOURCE) / f"{f}.py").read_text("utf-8"))
             for n in ast.walk(tree):
                 if isinstance(n, ast.Call):

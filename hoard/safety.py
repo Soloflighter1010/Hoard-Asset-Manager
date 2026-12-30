@@ -317,11 +317,21 @@ def _is_public(ip) -> bool:
                                  or ip.is_reserved or ip.is_unspecified)
 
 
+# A name a DNS filter blocks (NextDNS, Pi-hole, AdGuard, a VPN's own DNS, as with Tailscale) is answered with 0.0.0.0:
+# "an address on your network" didn't say that, and every repository on GitHub Pages failed at once when free hosting
+# sites were blocked.
+DNS_BLOCKED = ("{host} is blocked by a DNS filter (NextDNS, Pi-hole, AdGuard, or a VPN's DNS such as Tailscale's): "
+               "allow {host} there, then try again")
+
+
 def _public_addresses(host: str, port: int) -> list[tuple]:
     """Look host up once and return its addresses, provided every one of them is public."""
     found = []
     for family, _type, _proto, _name, sockaddr in socket.getaddrinfo(host, port, type=socket.SOCK_STREAM):
-        if not _is_public(ipaddress.ip_address(sockaddr[0].split("%")[0])):
+        ip = ipaddress.ip_address(sockaddr[0].split("%")[0])
+        if ip.is_unspecified:   # 0.0.0.0 or ::, the answer a DNS filter gives for a name it blocks
+            raise PermissionError(DNS_BLOCKED.format(host=host))
+        if not _is_public(ip):
             raise PermissionError(f"{host} points at an address on this computer or your network")
         found.append((family, sockaddr))
     if not found:

@@ -107,6 +107,24 @@ class WhatsInOne(IsolatedTestCase):
             self.assertEqual(node(prefab, "Body").shapes, {0: 60.0})
             self.assertEqual(path(node(prefab, "Bow")), "Older/Armature/Hips/Spine/Chest/Neck/Head/Bow")
 
+    def test_an_outfits_own_shape_key(self):
+        """The jacket's smile, that Fitted.prefab sets, though VRCFury links the jacket's to the body's."""
+        prefab, dressed = opened("Fitted.prefab")
+        jacket = next(n for n in prefab.nodes if n.name == "Jacket" and n.mesh)
+        self.assertEqual((node(prefab, "Body").shapes, jacket.shapes, prefab.unfound), ({1: 40.0}, {0: 70.0}, []))
+        self.assertEqual([(a.name, b.name, given) for a, b, given in dressed.follow], [("Jacket", "Body", None)])
+
+    def test_a_shape_key_set_on_a_part_numbered_otherwise(self):
+        """A shape key a prefab sets on a model's part whose number Hoard didn't work out as that Unity did: with one skinned mesh in it,
+        it's for that one. With more, it's said, rather than left out without a word."""
+        files = Files({"Bare.prefab": text(sample.used(sample.KITSU, "Kitsu.fbx", [(12345, "m_BlendShapeWeights.Array.data[1]", 70)])),
+                       "Brooch.prefab": text(sample.used(sample.MINE, "Kitsu.prefab", [(12345, "m_BlendShapeWeights.Array.data[1]", 70)]))})
+        prefab = prefabs.open_prefab(files, GUID["Bare.prefab"])
+        self.assertEqual((node(prefab, "Body").shapes, prefab.unfound), ({1: 70.0}, []))
+        prefab = prefabs.open_prefab(files, GUID["Brooch.prefab"])
+        self.assertEqual((node(prefab, "Body").shapes, prefab.unfound), ({}, [("Kitsu.prefab", "m_BlendShapeWeights.Array.data[1]")]))
+        self.assertEqual(prefabs.open_prefab(files, GUID["Mine.prefab"]).unfound, [], "one it finds isn't said")
+
     def test_its_only_top_node_is_the_model(self):
         prefab, _ = opened("Single.prefab")
         self.assertEqual([path(n) for n in prefab.nodes], ["Holder", "Holder/Single", "Holder/Single/Tail", "Holder/Single/Fur"])
@@ -214,6 +232,64 @@ class WhatsInOne(IsolatedTestCase):
             files.files.pop(GUID["Bare.prefab"]) if data is None else None
             with self.assertRaisesRegex(prefabs.CantOpen, why):
                 prefabs.open_prefab(files, GUID["Bare.prefab"])
+
+
+class AScene(IsolatedTestCase):
+    """A whole scene, read as a prefab is: its top objects are each one of its roots (sample.scene())."""
+
+    def setUp(self):
+        self.files = Files()
+        self.files.files.update(sample.scene())
+
+    def test_its_top_objects_in_unitys_order(self):
+        prefab = prefabs.open_prefab(self.files, GUID["Showroom.unity"])
+        self.assertEqual([r.name for r in prefab.roots], ["Floor", "Kitsu", "Rocks", "Hat", "Sun", "Main Camera", "Lamp"],
+                         "as the scene lists them, by a Transform or by the prefab it uses, not as the file has them")
+        self.assertEqual((prefab.missing, prefab.odd), ({}, []))
+        self.assertEqual(sorted(path(n) for n in prefab.nodes if n.mesh), ["Floor", "Hat", "Kitsu/Body", "Kitsu/Fish", "Kitsu/Hat", "Kitsu/Jacket/Jacket",
+                                                                            "Kitsu/Scarf", "Rocks/Rock 1", "Rocks/Rock 2", "Rocks/Rock 3"])
+        self.assertEqual(node(prefab, "Kitsu").at, [2.0, 0.0, 0.0], "where the scene puts the avatar")
+        self.assertEqual(node(prefab, "Floor").size, [10.0, 0.1, 10.0])
+        self.assertEqual(node(prefab, "Rock 3").materials, [(GUID["Skin.mat"], 2100000)])
+
+    def test_what_isnt_brought_in_is_counted(self):
+        self.assertEqual(prefabs.open_prefab(self.files, GUID["Showroom.unity"]).left, {"light": 2, "camera": 1}, "one switched off is there all the same")
+        lamp = text(*sample.thing(10, "Lamp", 0, (0, 0, 0), [*sample.cube(10, "Red.mat"), sample.light(14, 10)]),
+                    *sample.thing(20, "Bulb", 11, (0, 1, 0), [sample.light(24, 20)]))
+        lamps = text(sample.used(1 << 50, "Lamp.prefab", gone=[20]), sample.used(1 << 51, "Lamp.prefab", parent=0))
+        files = Files({"Lamp.prefab": lamp, "Lamps.unity": lamps})
+        made = prefabs.open_prefab(files, GUID["Lamps.unity"])
+        self.assertEqual((made.left, [r.name for r in made.roots]), ({"light": 3}, ["Lamp", "Lamp"]), "in the prefabs it uses too, but not on what's taken out")
+        self.assertEqual(prefabs.open_prefab(files, GUID["Lamp.prefab"]).left, {"light": 2})
+
+    def test_each_top_object_is_dressed_by_itself(self):
+        """An avatar in a scene keeps its outfits, and nothing beside it becomes one of them."""
+        prefab = prefabs.open_prefab(self.files, GUID["Showroom.unity"])
+        shown = {}
+        for root in prefab.roots:
+            part = prefabs.Prefab()
+            part.__dict__.update(prefab.__dict__)
+            part.roots = [root]
+            dressed = dressing.dress(part, self.files)
+            toggles.begin(dressed, part, self.files)
+            shown[root.name] = (dressed.avatar.name if dressed.avatar else None, sorted(n.name for n in dressed.onto))
+        self.assertEqual(shown["Kitsu"][0], "Kitsu")
+        self.assertIn("Hips", shown["Kitsu"][1], "its jacket goes on its hips")
+        self.assertEqual({k: v for k, v in shown.items() if k != "Kitsu"}, dict.fromkeys(["Floor", "Rocks", "Hat", "Sun", "Main Camera", "Lamp"], (None, [])))
+
+    def test_a_worlds_scripts_are_passed_by(self):
+        """VRChat's world scripts (Udon) are most of a world scene, and nothing here reads them: they're left unread."""
+        udon = (114, 30, "MonoBehaviour", {"m_GameObject": here(20), "m_Enabled": 1, "m_Script": "{fileID: 11500000, guid: " + "4" * 32 + ", type: 3}",
+                                           "serializedProgramAsset": "{fileID: 11400000, guid: " + "5" * 32 + ", type: 2}", "publicVariablesBytes": "x" * 5000})
+        world = text(*sample.thing(20, "Door", 0, (0, 0, 0), [*sample.cube(20, "Red.mat"), udon, sample.fury(31, 20, ("Toggle", {"name": "Door"}))]))
+        made = prefabs.open_prefab(self.files, text=world.decode())
+        self.assertEqual([guid for (guid, _), _ in node(made, "Door").scripts], ["d9e94e501a2d4c95bff3d5601013d923"], "VRCFury's is read")
+
+    def test_an_older_scene_without_its_list(self):
+        """Before Unity 2022 a scene has no list of its top objects: they're as the file has them."""
+        data = sample.scene()[GUID["Showroom.unity"]][1]
+        older = data[:data.index(b"--- !u!1660057539")]
+        self.assertEqual([r.name for r in prefabs.open_prefab(self.files, text=older.decode()).roots][:3], ["Lamp", "Main Camera", "Sun"])
 
 
 class OnTheAvatar(IsolatedTestCase):
@@ -392,6 +468,18 @@ class AsItBegins(IsolatedTestCase):
                                               ("Jacket/Jacket", 137, "material._UDIMDiscardRow0_1", 1)),
                        "Cloth.mat": sample.material("Cloth", None, {"_EnableUDIMDiscardOptions": 1}, {"thry_rename_suffix": "My Cloth", "_UDIMDiscardRow0_1Animated": 2})})
         self.assertEqual(list(opened("Kitsu.prefab", files)[1].cut.values()), [[(0, 0, {(3, 2)})]])
+
+    def test_a_shape_key_the_prefab_sets_is_kept_over_its_animator(self):
+        """The scarf's layer begins off, and its animation sets the smile to nothing. Mine.prefab sets it to 40: that's kept, as Unity
+        shows it, and said. One the prefab doesn't set is as the animator has it."""
+        files = Files({"Scarf off.anim": clip("Scarf off", ("Scarf", 1, "m_IsActive", 0), ("Body", 137, "blendShape.Smile", 0), ("Body", 137, "blendShape.Hide chest", 30))})
+        _, dressed = opened("Mine.prefab", files)
+        self.assertEqual([(n and n.name, k, v) for n, k, v in dressed.keys], [("Body", "Hide chest", 30.0), (None, "Hide chest", 100.0)])
+        self.assertEqual([(n.name, k, own, then) for n, k, own, then in dressed.kept], [("Body", "Smile", 40.0, 0.0)])
+        _, dressed = opened("Kitsu.prefab", files)
+        self.assertEqual(([(n and n.name, k, v) for n, k, v in dressed.keys][:2], dressed.kept), ([("Body", "Smile", 0.0), ("Body", "Hide chest", 30.0)], []))
+        files = Files({"Scarf off.anim": clip("Scarf off", ("Scarf", 1, "m_IsActive", 0), ("Body", 137, "blendShape.Smile", 40))})
+        self.assertEqual(opened("Mine.prefab", files)[1].kept, [], "nor is one it sets the same")
 
     def test_a_damaged_toggle_changes_nothing(self):
         path, data = Files().files[GUID["Jacket.prefab"]]

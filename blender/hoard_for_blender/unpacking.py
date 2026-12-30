@@ -1,14 +1,17 @@
-"""What a Unity prefab, or a material, needs from the downloads it's in: everything it names by its GUID, however many
+"""What a Unity prefab, a scene or a material needs from the downloads it's in: everything it names by its GUID, however many
 prefabs deep, and nothing else. What it comes to is worked out here too, beside Blender. No Blender in this file."""
 from __future__ import annotations
 
+import copy
 import re
 from pathlib import Path
 
 from . import contents
-from .shared import animators, dressing, packagereader, prefabparts, prefabs, toggles, unitymaterials
+from .shared import animators, constraints, dressing, packagereader, prefabparts, prefabs, toggles, unitymaterials
 
 MOST_TEXT = 512 << 20            # of prefabs and materials, kept in memory while one is worked out
+MOST_IN_ROOM = 40                # parts of a scene put together at once: a top object with more is put together a part at a time, between
+                                 # looks at Esc and at how much memory is left (an avatar, or a model, is always put together whole)
 FEW = 80                         # pictures that come out with the models, rather than in a reading of their own
 _GUID = re.compile(rb"guid: ([0-9a-f]{32})")
 # What an avatar's switches are made of, by how it begins: an animator, an animation, a tree of them, or a script's settings
@@ -95,13 +98,15 @@ class InProject(Package):
             return None
 
     def meta(self, guid: str) -> str:
-        """A model's settings."""
-        path = self.picture(guid)
-        try:
-            with open(f"{path}.meta", "rb") as fh:
-                return fh.read(unitymaterials.MAX_READ).decode("utf-8", "replace") if path else ""
-        except OSError:
-            return ""
+        """A model's settings, read once (a scene can ask for one model's many times)."""
+        if guid not in self.metas:
+            path = self.picture(guid)
+            try:
+                with open(f"{path}.meta", "rb") as fh:
+                    self.metas[guid] = fh.read(unitymaterials.MAX_READ).decode("utf-8", "replace") if path else ""
+            except OSError:
+                self.metas[guid] = ""
+        return self.metas[guid]
 
     def material(self, guid: str) -> unitymaterials.Material | None:
         """A material, read once."""
@@ -120,7 +125,7 @@ def _read_texts(lib, product, where: tuple, package: Package, tell, stop) -> Non
         """The ones that are read."""
         nonlocal total
         which = kinds.get(guid)
-        text, other = part == "asset" and which in (contents.PREFAB, contents.MATERIAL), part == "asset" and guid not in package.items
+        text, other = part == "asset" and which in contents.TEXTS, part == "asset" and guid not in package.items
         if other and guid in package.texts:   # (one read from a package before this: the prefab's own comes first)
             return False
         if not (text or part == "asset.meta" and which == contents.MODEL) and not (other and size <= animators.MAX_CONTROLLER) or \
@@ -149,7 +154,7 @@ def _named(package: Package, first: str) -> tuple[set[str], set[tuple]]:
     while waiting:
         guid = waiting.pop()
         item = package.items.get(guid)
-        if item is not None and item.kind in (contents.PREFAB, contents.MATERIAL) and guid not in package.texts:
+        if item is not None and item.kind in contents.TEXTS and guid not in package.texts:
             more.add(item.archive)
         elif item is None and guid not in package.texts and guid in package.switches:   # (an animator in another of its packages)
             more.add(package.switches[guid])
@@ -165,15 +170,69 @@ def _named(package: Package, first: str) -> tuple[set[str], set[tuple]]:
 def parts(lib, product, item, held, folder: Path, stop) -> dict:
     """What a prefab is made of, to read (prefabparts.said). Its models are taken out into folder. Raises contents.CantOpen."""
     got = prefab(lib, product, item, held, folder, lambda part: None, stop, pictures=False)
-    return prefabparts.said(got.prefab, got.dressed, got.package)
+    return {**prefabparts.said(got.prefab, got.dressed, got.package), "left": dict(got.prefab.left)}
 
 
 class Unpacked:
     """A prefab ready to be put together: prefab, dressed, package (where its files are), and missing (how many of what it uses
-    isn't in the product: {"a model": 2, "a material": 1}) and used (its parts' materials, by GUID)."""
+    isn't in the product: {"a model": 2, "a material": 1}) and used (its parts' materials, by GUID). A scene's has rooms too: [(one of
+    its top objects, as a prefab of its own, and how that's dressed)], each put together by itself, since each can be an avatar."""
 
-    def __init__(self, prefab, dressed, package, missing, used):
-        self.prefab, self.dressed, self.package, self.missing, self.used = prefab, dressed, package, missing, used
+    def __init__(self, prefab, dressed, package, missing, used, rooms=()):
+        self.prefab, self.dressed, self.package, self.missing, self.used, self.rooms = prefab, dressed, package, missing, used, list(rooms)
+
+
+class Room(prefabs.Prefab):
+    """A part of a scene, put together as a prefab of its own: what's known of its models is the scene's, shared. top: the scene's top object
+    it's in (or is). alone: only its root, whose children are put together as parts of their own."""
+
+    @property
+    def nodes(self):
+        """Every node of it."""
+        return list(self.roots) if self.alone else [n for r in self.roots for n in r.walk()]
+
+
+def room(made: prefabs.Prefab, root: prefabs.Node, alone: bool = False) -> Room:
+    """One of a scene's parts, as a prefab of its own."""
+    out = Room()
+    out.__dict__.update(copy.copy(made).__dict__)
+    out.roots, out.alone = [root], alone
+    out.top = root
+    while out.top.parent is not None:
+        out.top = out.top.parent
+    return out
+
+
+def _whole(node: prefabs.Node) -> bool:
+    """Is it put together in one go: a model, or an avatar (each with what's on its bones)?"""
+    return node.model is not None and node.whose is None or any(s == dressing.AVATAR for s, _ in node.scripts)
+
+
+def parts_of(root: prefabs.Node) -> list[tuple[prefabs.Node, bool]]:
+    """A scene's top object, in the parts it's put together in: [(a node, alone)], in the order Unity has them. One of MOST_IN_ROOM parts
+    or fewer is put together whole; a bigger one, a child at a time (and itself alone, when it has a mesh), down to those small enough."""
+    seen = {}
+    waiting = [(root, False)]
+    while waiting:   # (how many meshes each has, those inside first)
+        node, done = waiting.pop()
+        if done:
+            seen[id(node)] = bool(node.mesh) + sum(seen[id(c)] for c in node.children)
+            continue
+        waiting.append((node, True))
+        waiting += [(c, False) for c in node.children]
+    out, waiting = [], [root]
+    while waiting:
+        node = waiting.pop()
+        count = seen.get(id(node), 0)
+        if not count:
+            continue
+        if count <= MOST_IN_ROOM or _whole(node) or not node.children:
+            out.append((node, False))
+            continue
+        if node.mesh:
+            out.append((node, True))
+        waiting += node.children[::-1]
+    return out
 
 
 def _all_texts(lib, product, item, package: Package, tell, stop) -> set[str]:
@@ -189,7 +248,8 @@ def _all_texts(lib, product, item, package: Package, tell, stop) -> set[str]:
 
 
 def prefab(lib, product, item, held, folder: Path, tell, stop, pictures: bool = True) -> Unpacked:
-    """Everything a prefab needs, taken out into folder, and what it comes to. pictures: its materials' too. Raises contents.CantOpen."""
+    """Everything a prefab (or a scene) needs, taken out into folder, and what it comes to. pictures: its materials' too. Raises
+    contents.CantOpen."""
     if held.guids is not None:
         return _put_together(item, InProject(lib, product, held), stop)
     package = Package(held, item.archive)
@@ -214,16 +274,40 @@ def _put_together(item, package: Package, stop) -> Unpacked:
         made = prefabs.open_prefab(package, item.guid, stop=stop)
     except prefabs.CantOpen as e:
         raise contents.CantOpen(str(e)) from e
-    dressed = dressing.dress(made, package)
-    toggles.begin(dressed, made, package, stop)
+    rooms = []
+    if item.kind == contents.SCENE:   # (each top object by itself: a scene can hold several avatars, none of which is another's outfit)
+        dressed = dressing.Dressed()
+        for root in made.roots:
+            for node, alone in parts_of(root):
+                stop()
+                part = room(made, node, alone)
+                rooms.append((part, dressing.dress(part, package)))
+                toggles.begin(rooms[-1][1], part, package, stop)
+                dressed.shows.update(rooms[-1][1].shows)
+        _let_go(made, package)
+    else:
+        dressed = dressing.dress(made, package)
+        toggles.begin(dressed, made, package, stop)
     used = list(dict.fromkeys(ref[0] for n in made.nodes if n.mesh for ref in n.materials or [] if ref[0]))
     missing: dict[str, int] = {}
     for sort in [*made.missing.values(), *("a material" for g in used if g not in package.items and g not in made.parts and g != _DEFAULT)]:
         missing[sort] = missing.get(sort, 0) + 1
-    return Unpacked(made, dressed, package, missing, used)
+    return Unpacked(made, dressed, package, missing, used, rooms)
 
 
 _DEFAULT = "0000000000000000f000000000000000"   # Unity's own materials
+
+
+def _let_go(made: prefabs.Prefab, package: Package) -> None:
+    """Once a scene is worked out, what it no longer needs: the text of its prefabs and of the scene itself (its materials' is read again), and
+    its scripts' settings but for its constraints'. A big scene's can be more than the rest of it."""
+    for guid in [g for g, item in package.items.items() if g in package.texts and item.kind != contents.MATERIAL]:
+        del package.texts[guid]
+    for guid in [g for g in package.texts if g not in package.items]:   # (its animators')
+        del package.texts[guid]
+    for node in made.nodes:
+        if node.scripts:
+            node.scripts = [s for s in node.scripts if s[0][0] == constraints.VRCHATS or s[0][0].startswith(prefabs.CONSTRAINT)]
 
 
 def material(lib, product, item, held, folder: Path, tell, stop) -> tuple[dict, Package]:

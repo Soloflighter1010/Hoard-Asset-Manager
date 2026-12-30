@@ -8,12 +8,12 @@ a model you send there.
 """
 import bpy
 
-from . import dragging, importing, panel, picturing, session, sketching, words
+from . import dragging, importing, panel, picturing, preparing, session, sketching, words
 
 bl_info = {
     "name": "Hoard",
     "author": "SoloFlighter",
-    "version": (0, 7, 1),
+    "version": (0, 8, 1),
     "blender": (4, 0, 0),
     "location": "3D View > Sidebar > Hoard",
     "description": "Import the assets you've downloaded with the Hoard app",
@@ -22,7 +22,7 @@ bl_info = {
     "category": "Import-Export",
 }
 
-classes = (*importing.classes, *dragging.classes, *panel.classes)
+classes = (*preparing.classes, *importing.classes, *dragging.classes, *panel.classes)
 
 
 def register():

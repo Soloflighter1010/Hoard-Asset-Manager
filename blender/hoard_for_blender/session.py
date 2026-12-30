@@ -361,7 +361,7 @@ def fill_files(choose: bool = False) -> None:
     else:
         state.files = _in_folders(every) if preferences().folders and len(every) > FEW else every
     state.first_file = 0
-    drawn = isinstance(product(), library.Project) and preferences().draw_projects and ask.kind != contents.BLEND   # (sketching.py)
+    drawn = isinstance(product(), library.Project) and preferences().draw_projects and ask.kind not in (contents.BLEND, contents.SCENE)   # (sketching.py)
     state.pictured = drawn or any(f.picture or f.kind == contents.IMAGE for f in state.files)
     state.ticked.intersection_update(held.items if held else ())   # (those of another product, or an older look at this one)
     names = [f.name for f in state.files] if state.tree is None else []

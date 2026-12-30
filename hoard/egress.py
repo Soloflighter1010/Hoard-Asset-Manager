@@ -17,6 +17,8 @@ import http.cookiejar
 import json
 import os
 import re
+import ssl
+import threading
 import time
 import weakref
 from pathlib import Path
@@ -69,13 +71,58 @@ class _PublicPool(HTTPSConnectionPool):
     ConnectionCls = _PublicConnection
 
 
+_TLS: "ssl.SSLContext | None" = None
+_TLS_LOCK = threading.Lock()
+
+
+def _tls() -> ssl.SSLContext:
+    """The certificates Hoard's requests trust: the system's (Windows' own store, most Linux) and certifi's, as
+    safety.tls_context, which Hoard's other requests use. requests on its own trusts certifi's alone, so where security
+    software or a VPN looks inside secure connections with a certificate of its own (one it put in the system's store),
+    every VPM repository failed its certificate check while the Creator Companion, ALCOM and the browser reached them.
+    One of its own, made once: urllib3 sets the connection's checks on the context it's given."""
+    global _TLS
+    with _TLS_LOCK:
+        if _TLS is None:
+            context = ssl.create_default_context()
+            try:
+                import certifi
+                context.load_verify_locations(cafile=certifi.where())
+            except (ImportError, OSError, ssl.SSLError):
+                pass   # the system's certificates alone
+            _TLS = context
+        return _TLS
+
+
 class _PublicAdapter(HTTPAdapter):
-    """requests' adapter, with every https connection going through the public-only connection."""
+    """requests' adapter, with every https connection going through the public-only connection, its certificate
+    checked against the system's certificates and certifi's (_tls)."""
 
     def init_poolmanager(self, *args, **kwargs):
         """Use the public-address pool for every https connection."""
         super().init_poolmanager(*args, **kwargs)
         self.poolmanager.pool_classes_by_scheme = {"https": _PublicPool}
+
+    def build_connection_pool_key_attributes(self, request, verify, cert=None):
+        """Every connection checks the certificate: against _tls's certificates, or (the tests' stand-in sites) a
+        file of them given as verify, in a context of its own so _tls's is never changed. Never unchecked."""
+        host_params, pool_kwargs = super().build_connection_pool_key_attributes(request, verify, cert)
+        if verify is True:
+            pool_kwargs["ssl_context"] = _tls()
+        elif isinstance(verify, str) and verify:
+            pool_kwargs["ssl_context"] = ssl.create_default_context(cafile=verify)
+        else:
+            raise UnsafeRequest("Hoard always checks a site's certificate")
+        return host_params, pool_kwargs
+
+    def cert_verify(self, conn, url, verify, cert):
+        """As requests does, except that with verify=True it doesn't name certifi's file, which urllib3 would then
+        load into the connection's context: _tls's certificates are already in it."""
+        if verify is not True and not (isinstance(verify, str) and verify):
+            raise UnsafeRequest("Hoard always checks a site's certificate")
+        super().cert_verify(conn, url, verify, cert)
+        if verify is True:
+            conn.ca_certs = conn.ca_cert_dir = None
 
 
 class _Refuse(HTTPAdapter):

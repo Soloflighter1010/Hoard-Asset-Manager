@@ -1,5 +1,36 @@
 # Changelog
 
+## 6.0.0-beta.14
+
+### New
+
+- **A secret behind the mascot.** Pet it enough times, quickly, and see what it does. Nothing in your library is changed
+  by it, and with Reduce motion nothing shakes or falls.
+
+## 6.0.0-beta.13
+
+### Fixed
+
+- **A repository a DNS filter blocks says so** (#814): NextDNS, Pi-hole, AdGuard and a VPN's own DNS (Tailscale's) answer
+  0.0.0.0 for a site they block, and Hoard said that site "points at an address on this computer or your network". It now
+  says a DNS filter blocks it, and to allow it there. Blocking free hosting sites blocks most VPM repositories, which are on
+  GitHub Pages.
+
+## 6.0.0-beta.12
+
+### Fixed
+
+- **VPM repositories shown as unreachable** (#802): Hoard checked a repository's secure connection against its own list of
+  certificates alone, so repositories whose certificates that list no longer covers (many on GitHub Pages) failed on a
+  computer that reaches them fine, while ALCOM and the Creator Companion did. It trusts the system's certificates too now.
+  When a repository still can't be fetched, Hoard says why (its certificate, something on this computer blocking Hoard, no
+  answer in time, an address that couldn't be looked up) instead of "is this computer online?" for all of them, and a
+  project's automatic package updates name each repository that couldn't be refreshed.
+
+### Better
+
+- **Prefabs read more fully** for Hoard for Blender 0.7: VRChat's constraints, materials' matcaps and every shape key.
+
 ## 6.0.0-beta.11
 
 ### New
