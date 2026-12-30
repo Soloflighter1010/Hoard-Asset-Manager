@@ -1,4 +1,4 @@
-<!-- Translated from Hoard-for-Blender-Guide (English 7eece0ac5697). When the English page changes: python3 scripts/wiki_translations.py --diff -->
+<!-- Translated from Hoard-for-Blender-Guide (English 45b8322c5e39). When the English page changes: python3 scripts/wiki_translations.py --diff -->
 <p><sub><a href="Hoard-for-Blender-Guide">English</a> · <a href="Hoard-for-Blender詳しいガイド">日本語</a> · <b>한국어</b> · AI의 도움을 받아 영어판에서 번역한 페이지예요. 영어판과 내용이 다르면 영어판이 맞는 정보예요. 이상한 번역을 찾으면 <a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=translation.yml">번역 수정</a>으로 알려 주세요.</sub></p>
 
 [Hoard for Blender](Hoard-for-Blender-사용법)의 모든 것을 하나씩 설명하는 페이지예요. 모든 버튼과 설정, 가져오기가 파일에 무엇을 하는지, 메시지가 무슨 뜻인지 알 수 있어요. 무엇을 할 수 있는지 빠르게 보고 싶다면 [Hoard for Blender 사용법](Hoard-for-Blender-사용법)이 더 짧아요.
@@ -364,7 +364,8 @@ VRCFury로 만든 토글만 나오고, 슬라이더는 나오지 않아요. 나�
 | 슬라이더 | 둘 사이예요. 1이 IK예요. 오른쪽 클릭으로 키프레임을 넣을 수 있어요 |
 
 - 서로 바꿔도 **지금 포즈가 유지돼요.** IK에서는 팔꿈치와 무릎이 한 방향으로만 굽어요. 비튼 포즈라면 팔다리의 위치는 그대로이고, 비튼 것만 풀려요.
-- Blender의 **자동 키잉**이 켜져 있으면, 바꿀 때도 키프레임이 들어가요.
+- Blender의 **자동 키잉**이 켜져 있으면, 바꿀 때도 키프레임이 들어가요. 그 프레임에서 바뀌고, 그 앞의 프레임은 그대로예요.
+- 이미 애니메이션이 있는 팔이나 다리는 **FK**로 시작해서, 애니메이션이 그대로 이어져요.
 - **아바타의 원래 본은 그대로예요.** 이름도, 레스트 위치도, 메시가 붙은 본도 바뀌지 않아요. 추가한 본은 본 컬렉션 **Pose Controls**와 숨겨진 **Pose Controls (workings)** 에 있고, [Unity로 보내기](#unity로-보내기)로 보내지 않아요.
 - **컨트롤 제거**를 누르면 모두 없어져요. 아바타는 지금 포즈를 유지해요.
 - 프리팹뿐 아니라, 팔다리를 알 수 있는 아마추어라면 모두 쓸 수 있어요. Unity의 아바타 설정이나 본 이름(**UpperArm_L**, **Left elbow**, **thigh.L** 등)으로 찾아요. 알 수 없는 팔다리에는 컨트롤이 생기지 않아요.

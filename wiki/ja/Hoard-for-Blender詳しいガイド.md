@@ -1,4 +1,4 @@
-<!-- Translated from Hoard-for-Blender-Guide (English 7eece0ac5697). When the English page changes: python3 scripts/wiki_translations.py --diff -->
+<!-- Translated from Hoard-for-Blender-Guide (English 45b8322c5e39). When the English page changes: python3 scripts/wiki_translations.py --diff -->
 <p><sub><a href="Hoard-for-Blender-Guide">English</a> · <b>日本語</b> · <a href="Hoard-for-Blender-자세한-안내">한국어</a> · AIの助けを借りて英語版から翻訳したページです。英語版と内容が違うときは、英語版が正しい情報です。おかしな訳を見つけたら<a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=translation.yml">翻訳の修正</a>で教えてください。</sub></p>
 
 [Hoard for Blender](Hoard-for-Blenderの使い方)のすべてを、1つずつ説明するページです。すべてのボタンと設定、インポートがファイルに何をするか、メッセージの意味がわかります。何ができるかをざっと知りたいときは、[Hoard for Blenderの使い方](Hoard-for-Blenderの使い方)のほうが短くまとまっています。
@@ -364,7 +364,8 @@ PhysBones、コンタクト、ライト、サウンド、アニメーション�
 | スライダー | 2つの中間です。1がIKです。右クリックでキーフレームを打てます |
 
 - 切り替えても、**今のポーズは保たれます。** IKでは、ひじやひざは1つの向きにしか曲がりません。ひねったポーズは、腕や脚の位置はそのままで、ひねりだけがなくなります。
-- Blenderの **自動キー挿入** がオンなら、切り替えにもキーフレームが打たれます。
+- Blenderの **自動キー挿入** がオンなら、切り替えにもキーフレームが打たれます。そのフレームで切り替わり、それより前のフレームは変わりません。
+- すでにアニメーションが付いている腕や脚は **FK** から始まるので、アニメーションはそのまま続きます。
 - **アバター自身のボーンはそのままです。** 名前も、レスト位置も、メッシュが付いているボーンも変わりません。追加したボーンは、ボーンコレクション **Pose Controls** と、隠れている **Pose Controls (workings)** にあり、[Unityに送る](#unityに送る)では送られません。
 - **コントロールを取り除く** を選ぶと、すべてなくなります。アバターは今のポーズのままです。
 - プレハブだけでなく、腕や脚がわかるアーマチュアなら、どれでも使えます。Unityでのアバターの設定か、ボーンの名前(**UpperArm_L**、**Left elbow**、**thigh.L** など)から見つけます。わからない腕や脚には、コントロールは付きません。

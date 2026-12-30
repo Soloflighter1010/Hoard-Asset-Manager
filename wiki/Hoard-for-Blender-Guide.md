@@ -453,7 +453,8 @@ slightly the wrong way goes to its usual side.
 
 - **It keeps the pose it's in** when you go from one to the other. In IK, the elbow or knee bends only one way, so a pose that twists it
   comes back with the limb in place, and its twist undone.
-- With Blender's **Auto Keying** on, changing between them is keyframed too.
+- With Blender's **Auto Keying** on, changing between them is keyframed too: it changes at that frame, and every frame before stays as it was.
+- An arm or a leg that's already animated starts in **FK**, so its animation goes on as it is.
 - **The avatar's own bones stay as they are:** their names, where they rest, and what its meshes are on. The added ones are in the bone
   collections **Pose Controls** and **Pose Controls (workings)**, which is hidden, and they aren't sent with [Send to Unity](#send-to-unity).
 - **Remove Controls** takes all of it away. The avatar keeps the pose it's in.

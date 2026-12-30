@@ -19,7 +19,9 @@ from .constraining import HELPER
 from .contents import LONGEST_NAME
 from .shared import dressing
 
-KEPT = "hoard_controls"          # on an armature: {a limb: the names of its bones and controls}, as text
+KEPT = "hoard_controls"          # on an armature: {a limb with controls: how far its aim is from its elbow or knee}, as text
+PART = "hoard_control"           # on each bone that's added: whose it is, and which: "Left arm|hold" (they can be renamed)
+PARTS = ("hold", "aim", "up", "low", "as_up", "as_low")   # a limb's: its two controls, the two that are bent, and what its own two turn as
 HUMANS = "hoard_humans"          # on an avatar's armature: {a human bone: its own bone for it}, as text, as Unity has them
 SHAPE = "hoard_shape"            # on what a control is drawn as: which it is
 IK = "IK"                        # on a hand's or a foot's control: 0 to 1, how far the limb follows it
@@ -95,11 +97,42 @@ def _read(text: str) -> dict:
 
 
 def kept(rig) -> dict[str, dict]:
-    """{a limb: its controls and the rest}, for those whose bones are all still there."""
-    bones = rig.data.bones
-    return {limb: k for limb, k in _read(str(rig.get(KEPT) or "{}")).items()
-            if limb in LIMBS and isinstance(k, dict) and all(k.get(n) in bones for n in ("hold", "aim", "up", "low", "as_up", "as_low"))
-            and isinstance(k.get("bones"), list) and len(k["bones"]) == 3 and all(b in bones for b in k["bones"])}
+    """{a limb: its controls, its own bones, and how far its aim is}, for those that have all of it. By the marks on what was added, and by
+    what follows it, so that any of these bones can be renamed."""
+    far, found, own = _read(str(rig.get(KEPT) or "{}")), {}, {}
+    if not far:
+        return {}
+    for bone in rig.data.bones:
+        limb, _, part = str(bone.get(PART) or "").partition("|")
+        if part in PARTS:
+            found.setdefault(limb, {}).setdefault(part, bone.name)
+    for bone in rig.pose.bones:
+        for c in _followed(bone):
+            own.setdefault(c.subtarget, bone.name)
+    out = {}
+    for limb in LIMBS:
+        k = found.get(limb, {})
+        bones = [own.get(k.get(part)) for part in ("as_up", "as_low", "hold")]
+        if len(k) == len(PARTS) and all(bones) and isinstance(far.get(limb), float):
+            out[limb] = {**k, "bones": bones, "far": far[limb]}
+    return out
+
+
+def _followed(bone) -> list:
+    """What has a bone turn as one of those that were added."""
+    return [c for c in bone.constraints if c.type == "COPY_ROTATION" and c.name.startswith(MARK)]
+
+
+def reachable(rig) -> bool:
+    """Can Blender change this armature now? Not while its collection is hidden, or when it isn't in this scene. (Hidden by itself, it can.)"""
+    hidden = rig.hide_get()
+    try:
+        rig.hide_set(False)
+    except RuntimeError:
+        return False
+    seen = rig.visible_get()
+    rig.hide_set(hidden)
+    return seen
 
 
 # ----------------------------------------------------------------------------- where everything goes
@@ -177,7 +210,7 @@ def add(context, rig) -> int:
         more = max(BENT - bend, 0.0)
         begins = Matrix.Translation(e) @ Matrix.Rotation(more, 4, hinge) @ Matrix.Translation(-e) @ lower
         k = {"bones": list(bones), "hold": fresh(hold), "aim": fresh(aim), **{part: fresh(f"{hold} ({part})") for part in ("up", "low", "as_up", "as_low")},
-             "far": sum(long) * 0.6, "bend": bend + more}
+             "far": sum(long) * 0.6}
         place = Matrix.LocRotScale(joints[2], three[2].matrix.to_quaternion(), None)
         new += [(k["hold"], None, place, long[1] * 0.25, False), (k["aim"], None, Matrix.Translation(joints[1] + out * k["far"]), sum(long) * 0.08, False),
                 (k["up"], above.name if above else None, upper, (e - s).length, False), (k["low"], k["up"], begins, (w - e).length, False),
@@ -185,30 +218,32 @@ def add(context, rig) -> int:
                 (k["as_low"], k["low"], begins @ undone(lower) @ _rigid(rests @ three[1].matrix), (w - e).length * 0.3, False)]
         sets[CONTROLS] += [k["hold"], k["aim"]]
         sets[WORKINGS] += [k[part] for part in ("up", "low", "as_up", "as_low")]
-        made[limb] = k, (joints[2] - joints[1]) if limb.endswith("arm") else joints[0] - joints[2], long
+        made[limb] = k, (joints[2] - joints[1]) if limb.endswith("arm") else joints[0] - joints[2], long, bend + more
     if not made:
         return 0
     grow(context, rig, new)
     gather(rig, sets)
     rig.data.collections[WORKINGS].is_visible = False
-    for name, *_ in new:
-        rig.data.bones[name][HELPER] = True
-    for limb, (k, along, long) in made.items():
-        _set(rig, limb, k, along, long)
-    rig[KEPT] = json.dumps({**_read(str(rig.get(KEPT) or "{}")), **{limb: k for limb, (k, *_) in made.items()}})
+    for limb, (k, along, long, bend) in made.items():
+        for part in PARTS:
+            bone = rig.data.bones[k[part]]
+            bone[HELPER], bone[PART] = True, f"{limb}|{part}"
+        _set(rig, limb, k, along, long, bend)
+    rig[KEPT] = json.dumps({**_read(str(rig.get(KEPT) or "{}")), **{limb: k["far"] for limb, (k, *_) in made.items()}})
     rig.update_tag()
     context.view_layer.update()
     return len(made)
 
 
-def _set(rig, limb: str, k: dict, along: Vector, long: list) -> None:
-    """One limb's constraints, and how its controls look."""
+def _set(rig, limb: str, k: dict, along: Vector, long: list, bend: float) -> None:
+    """One limb's constraints, and how its controls look. One that's animated already goes on as it is, until you choose IK."""
     pose = rig.pose.bones
     hold, aim, low = pose[k["hold"]], pose[k["aim"]], pose[k["low"]]
-    hold[IK] = 1.0
+    turned = tuple(f"{pose[bone].path_from_id()}.rotation" for bone in k["bones"])
+    hold[IK] = 0.0 if any(curve.data_path.startswith(turned) for curve in _curves(rig)) else 1.0
     hold.id_properties_ui(IK).update(min=0.0, max=1.0, soft_min=0.0, soft_max=1.0, default=1.0)
     low.lock_ik_x = low.lock_ik_y = low.use_ik_limit_z = True   # (an elbow and a knee bend one way)
-    low.ik_min_z, low.ik_max_z = -k["bend"], max(FOLDED - k["bend"], 0.0)
+    low.ik_min_z, low.ik_max_z = -bend, max(FOLDED - bend, 0.0)
     solve = low.constraints.new("IK")
     solve.name, solve.target, solve.subtarget, solve.pole_target, solve.pole_subtarget = MARK, rig, k["hold"], rig, k["aim"]
     solve.pole_angle, solve.chain_count, solve.use_stretch = 0.0, 2, False
@@ -255,18 +290,19 @@ def _shape(which: str):
 
 def remove(context, rig) -> None:
     """Take every control away, and leave the avatar in the pose it's in."""
-    all_of_them = kept(rig)
-    for limb, k in all_of_them.items():
-        if rig.pose.bones[k["hold"]].get(IK, 0.0) > 0:
-            turn(context, rig, limb, False)
-    for bone in rig.pose.bones:
-        for c in [c for c in bone.constraints if c.name.startswith(MARK) and c.type == "COPY_ROTATION"]:
+    if rig.data.users > 1:   # (a linked duplicate of it keeps its own)
+        rig.data = rig.data.copy()
+    rig.data.pose_position = "POSE"
+    context.view_layer.update()
+    held = [bone for bone in rig.pose.bones if _followed(bone)]
+    stand = [(bone, bone.matrix.copy()) for bone in held if any(c.influence > 0 for c in _followed(bone))]
+    for bone in held:
+        for c in _followed(bone):
             c.driver_remove("influence")
             bone.constraints.remove(c)
-    gone = [name for name in (_read(str(rig.get(KEPT) or "{}"))) if name in LIMBS]
-    names = {k[part] for k in all_of_them.values() for part in ("hold", "aim", "up", "low", "as_up", "as_low")}
-    names |= {b.name for n in (CONTROLS, WORKINGS) if n in rig.data.collections for b in rig.data.collections[n].bones if HELPER in b} if gone else set()
-    _cut(context, rig, names)
+    context.view_layer.update()
+    _turned(context, stand)
+    _cut(context, rig, {b.name for b in rig.data.bones if PART in b})
     for name in (CONTROLS, WORKINGS):
         there = rig.data.collections.get(name)
         if there is not None and not there.bones:
@@ -305,28 +341,85 @@ def follows(rig, k: dict) -> float:
 
 
 def turn(context, rig, limb: str, ik: bool) -> None:
-    """Have a limb follow its control, or have each of its bones turn by itself, in the pose it's in now."""
-    k, pose = kept(rig)[limb], rig.pose.bones
+    """Have a limb follow its control, or have each of its bones turn by itself, in the pose it's in now. When Blender keyframes by itself, this
+    is too: from this frame on, and as it was until the one before."""
+    rig.data.pose_position = "POSE"
     context.view_layer.update()
+    k, pose, scene = kept(rig)[limb], rig.pose.bones, context.scene
     three, hold, aim = [pose[b] for b in k["bones"]], pose[k["hold"]], pose[k["aim"]]
+    switch, following, turning = (hold, f'["{IK}"]'), [(hold, "location"), (hold, _way(hold)), (aim, "location")], [(b, _way(b)) for b in three]
+    keyed, now = scene.tool_settings.use_keyframe_insert_auto, scene.frame_current
+    if keyed and now > scene.frame_start:
+        _until(rig, now - 1, switch, [*following, *turning])
     stand = [b.matrix.copy() for b in three]
     if ik:
-        joints = [m.translation for m in stand]
+        joints = [m.translation.copy() for m in stand]
         usual = (stand[0].to_3x3() @ (undone(pose[k["as_up"]].bone.matrix_local) @ pose[k["up"]].bone.matrix_local).to_3x3()).col[0]
         out = _outward(joints, Vector(usual).normalized())
         hold.matrix = Matrix.LocRotScale(joints[2], stand[2].to_quaternion(), None)
         aim.matrix = Matrix.Translation(joints[1] + out * k["far"])
     hold[IK] = float(ik)
+    if keyed:   # (at once: what's animated goes back to its keys when Blender next works anything out)
+        for bone, what in [switch, *(following if ik else ())]:
+            bone.keyframe_insert(what)
     rig.update_tag()
     context.view_layer.update()
     if not ik:
-        for bone, there in zip(three, stand):
-            at, size = bone.location.copy(), bone.scale.copy()
-            bone.matrix = there
-            bone.location, bone.scale = at, size   # (only how it's turned is the controls')
-            context.view_layer.update()
-    if context.scene.tool_settings.use_keyframe_insert_auto:
-        hold.keyframe_insert(f'["{IK}"]')
-        for bone in (hold, aim) if ik else three:
-            for path in ("location",) * ik + ({"QUATERNION": "rotation_quaternion", "AXIS_ANGLE": "rotation_axis_angle"}.get(bone.rotation_mode, "rotation_euler"),):
-                bone.keyframe_insert(path)
+        _turned(context, list(zip(three, stand)), keyed)
+    if keyed:
+        for curve in _curves(rig):
+            if curve.data_path == _path(*switch):   # (all at once, not little by little from one key to the next)
+                for key in curve.keyframe_points:
+                    if key.co.x in (now - 1, now):
+                        key.interpolation = "CONSTANT"
+
+
+def _turned(context, stand: list, keyed: bool = False) -> None:
+    """Each bone turned as it was: [(it, its matrix then)], from the top down, and keyed if need be. Only that: where it is and its size were
+    never the controls'."""
+    for bone, there in stand:
+        at, size = bone.location.copy(), bone.scale.copy()
+        bone.matrix = there
+        bone.location, bone.scale = at, size
+        if keyed:
+            bone.keyframe_insert(_way(bone))
+        context.view_layer.update()
+
+
+# ----------------------------------------------------------------------------- keyframes
+
+def _way(bone) -> str:
+    """What says how a bone is turned."""
+    return {"QUATERNION": "rotation_quaternion", "AXIS_ANGLE": "rotation_axis_angle"}.get(bone.rotation_mode, "rotation_euler")
+
+
+def _path(bone, what: str) -> str:
+    """Where something of a bone's is, from its armature."""
+    return bone.path_from_id() + (what if what.startswith("[") else f".{what}")
+
+
+def _curves(rig) -> list:
+    """What's animated on an armature."""
+    data = rig.animation_data
+    if data is None or data.action is None:
+        return []
+    if not hasattr(data, "action_slot"):   # (before Blender 4.4)
+        return list(data.action.fcurves)
+    bags = [strip.channelbag(data.action_slot) for layer in data.action.layers for strip in layer.strips] if data.action_slot else []
+    return [curve for bag in bags if bag is not None for curve in bag.fcurves]
+
+
+def _until(rig, frame: int, switch: tuple, others: list) -> None:
+    """Have what's about to change stay as it is up to a frame: each (a bone, what of it). What has no keys is the same on every frame, and after
+    its last key it's the same from there on: a new one would change that."""
+    there: dict[str, list] = {}
+    for curve in _curves(rig):
+        there.setdefault(curve.data_path, []).append(curve)
+    for bone, what in (switch, *others):
+        curves = there.get(_path(bone, what))
+        if not curves:
+            bone.keyframe_insert(what, frame=frame)
+        for curve in curves or ():
+            keys = [key.co.x for key in curve.keyframe_points]
+            if frame not in keys and ((bone, what) == switch or max(keys, default=frame) < frame):
+                curve.keyframe_points.insert(frame, curve.evaluate(frame))

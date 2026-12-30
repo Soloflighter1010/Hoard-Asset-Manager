@@ -1314,18 +1314,17 @@ class _Posing:
     def execute(self, context):
         """Do it, and be left in Pose Mode when there's something to pose."""
         rig, posed = posing.rig_of(context.active_object), context.mode == "POSE"
-        try:
-            if context.mode not in self.modes:
-                importing._object_mode(context)
-            done = self.do(context, rig)
-            if done and (posed or posing.KEPT in rig) and context.mode != "POSE":
-                rig.hide_set(False)
-                rig.select_set(True)
-                context.view_layer.objects.active = rig
-                bpy.ops.object.mode_set(mode="POSE")
-        except RuntimeError:   # (its collection is hidden, or not in this scene)
+        if not posing.reachable(rig):   # (before anything's changed)
             self.report({"ERROR"}, say("Blender can't change its armature while it's hidden. Show its collection, then try again."))
             return {"CANCELLED"}
+        if context.mode not in self.modes:
+            importing._object_mode(context)
+        done = self.do(context, rig)
+        if done and (posed or posing.KEPT in rig) and context.mode != "POSE":
+            rig.hide_set(False)
+            rig.select_set(True)
+            context.view_layer.objects.active = rig
+            bpy.ops.object.mode_set(mode="POSE")
         return {"FINISHED"} if done else {"CANCELLED"}
 
 

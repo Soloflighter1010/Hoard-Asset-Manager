@@ -1686,6 +1686,149 @@ def controls_to_pose_an_avatar():
     assert not panel.HOARD_PT_posing.poll(bpy.context) and not bpy.ops.hoard.add_controls.poll()
 
 
+def one_with_controls():
+    """A made-up avatar that has controls, one of its hands moved, in Object Mode. Its armature, and where its limbs' own bones are."""
+    rig = {o.name: o for o in bring("Whole Avatar", "PREFAB", "Assets/Kitsu/Plain.prefab")}["Kitsu"]
+    bpy.context.view_layer.objects.active = rig
+    same(bpy.ops.hoard.add_controls(), {"FINISHED"})
+    bpy.ops.object.mode_set(mode="OBJECT")
+    posing = importlib.import_module(f"{NAME}.posing")
+    k = posing.kept(rig)["Left arm"]
+    reach_up(rig, k, 0.5)
+    return posing, rig, k["bones"]
+
+
+def reach_up(rig, k, far):
+    """Move a limb's control up, by this much of how long the limb is."""
+    hold = rig.pose.bones[k["hold"]]
+    hold.location += hold.bone.matrix_local.to_3x3().inverted() @ (Vector((0, 0, 1)) * k["far"] * far)
+    bpy.context.view_layer.update()
+
+
+def controls_of_one_thats_renamed_shared_or_at_rest():
+    """Whatever's been done to it since, its controls work, and taking them away leaves it in its pose, and any other as it is."""
+    posing, rig, own = one_with_controls()
+    posed = an_avatars_pose(rig, own)
+    for old, new in ((own[0], "Arm of mine"), ("Hand IK.L", "Paw"), ("Elbow aim.L", "Elbow")):
+        rig.data.bones[old].name = new
+    own[0] = "Arm of mine"
+    posed = {own[0] if name not in own else name: at for name, at in posed.items()}
+    k = posing.kept(rig)
+    same((list(k), k["Left arm"]["bones"], k["Left arm"]["hold"], k["Left arm"]["aim"]), (["Left arm", "Right arm", "Left leg", "Right leg"], own, "Paw", "Elbow"))
+    bpy.ops.object.select_all(action="DESELECT")
+    rig.select_set(True)
+    bpy.ops.object.duplicate(linked=True)
+    other = bpy.context.view_layer.objects.active
+    bpy.context.view_layer.objects.active = rig
+    assert other != rig and other.data == rig.data
+    still(other, posed, "it's in the same pose")
+    for ik in (False, True, False):
+        rig.data.pose_position = "REST"
+        same(bpy.ops.hoard.turn_limb(limb="Left arm", ik=ik), {"FINISHED"})
+        same(rig.data.pose_position, "POSE")
+        still(rig, posed, "at rest, it still has its pose")
+    same(bpy.ops.hoard.turn_limb(limb="Left arm", ik=True), {"FINISHED"})
+    rig.data.pose_position = "REST"
+    same(bpy.ops.hoard.remove_controls(), {"FINISHED"})
+    still(rig, posed, "without them")
+    same([b.name for b in rig.data.bones if "hoard_control" in b], [])
+    assert rig.data != other.data and len(posing.kept(other)) == 4, "the other has its own still"
+    other.data.pose_position = "POSE"   # (it was left at rest, as you had it)
+    still(other, posed, "in its pose")
+
+
+def controls_of_one_thats_hidden():
+    """Nothing's done by halves: it says so first, and it works once it's shown."""
+    posing, rig, own = one_with_controls()
+    posed = an_avatars_pose(rig, own)
+    bones, constraints = [b.name for b in rig.data.bones], sum(len(b.constraints) for b in rig.pose.bones)
+    layers, todo = [], [bpy.context.view_layer.layer_collection]
+    while todo:
+        layer = todo.pop()
+        todo += layer.children
+        layers += [layer] * (rig.name in layer.collection.objects)
+    for hidden in ("hide_viewport", "exclude"):
+        for layer in layers:
+            setattr(layer, hidden, True)
+        assert not posing.reachable(rig), hidden
+        with bpy.context.temp_override(active_object=rig):
+            for op, how in ((bpy.ops.hoard.turn_limb, {"limb": "Left arm", "ik": False}), (bpy.ops.hoard.remove_controls, {}), (bpy.ops.hoard.add_controls, {})):
+                try:
+                    said = op(**how)
+                except RuntimeError as e:
+                    said = {"CANCELLED"} if "while it's hidden" in str(e) else e
+                same(said, {"CANCELLED"}, hidden)
+        same(([b.name for b in rig.data.bones], sum(len(b.constraints) for b in rig.pose.bones), posing.follows(rig, posing.kept(rig)["Left arm"])), (bones, constraints, 1.0))
+        for layer in layers:
+            setattr(layer, hidden, False)
+    bpy.context.view_layer.objects.active = rig
+    rig.hide_set(True)
+    assert posing.reachable(rig) and rig.hide_get(), "hidden by itself, it can be"
+    same(bpy.ops.hoard.remove_controls(), {"FINISHED"})
+    still(rig, posed, "without them")
+
+
+def controls_that_are_keyframed():
+    """Turning a limb from one to the other, keyframed by itself, changes nothing on the frames before; and an animated limb goes on as it is."""
+    posing, rig, own = one_with_controls()
+    scene, k = bpy.context.scene, posing.kept(rig)["Left arm"]
+    scene.frame_start, hold = 1, rig.pose.bones[k["hold"]]
+    for frame, far in ((1, 0.0), (12, 0.3)):   # (its control is animated, and how far it follows that isn't)
+        scene.frame_set(frame)
+        reach_up(rig, k, -far)
+        hold.keyframe_insert("location", frame=frame)
+
+    def each():
+        """Its pose on each frame."""
+        out = {}
+        for frame in range(1, 41):
+            scene.frame_set(frame)
+            bpy.context.view_layer.update()
+            out[frame] = an_avatars_pose(rig, own)
+        return out
+
+    def unchanged(before, now, those, what):
+        """These frames are as they were."""
+        for frame in those:
+            for name in own:
+                a, b = before[frame][name], now[frame][name]
+                assert (a.translation - b.translation).length < 1e-3 and a.to_quaternion().rotation_difference(b.to_quaternion()).angle < 2e-2, (what, frame, name)
+    first = each()
+    assert (first[1][own[2]].translation - first[12][own[2]].translation).length > 0.05, "it moves"
+    scene.tool_settings.use_keyframe_insert_auto = True
+    try:
+        for frame, ik in ((20, False), (30, True), (35, False)):
+            scene.frame_set(frame)
+            same(bpy.ops.hoard.turn_limb(limb="Left arm", ik=ik), {"FINISHED"})
+        scene.frame_set(1)
+    finally:
+        scene.tool_settings.use_keyframe_insert_auto = False
+    unchanged(first, each(), range(1, 41), "in the same pose all through")
+    follows = []
+    for frame in (1, 19, 20, 29, 30, 34, 35, 40):
+        scene.frame_set(frame)
+        follows.append(posing.follows(rig, k))
+    same(follows, [1.0, 1.0, 0.0, 0.0, 1.0, 1.0, 0.0, 0.0], "all at once")
+    scene.frame_set(25)
+    was = an_avatars_pose(rig, own)
+    for ik in (True, False, True):
+        same(bpy.ops.hoard.turn_limb(limb="Left arm", ik=ik), {"FINISHED"})
+        same(posing.follows(rig, k), float(ik), "it can be turned when it isn't keyframed by itself, until the frame changes")
+        still(rig, was, "in its pose")
+    scene.frame_set(26)
+    same(posing.follows(rig, k), 0.0)
+    same(bpy.ops.hoard.remove_controls(), {"FINISHED"})
+    rig.animation_data_clear()
+    for frame, angle in ((1, 0.0), (12, 0.6)):
+        rig.pose.bones[own[0]].rotation_mode = "XYZ"
+        rig.pose.bones[own[0]].rotation_euler = (angle, 0, 0)
+        rig.pose.bones[own[0]].keyframe_insert("rotation_euler", frame=frame)
+    first = each()
+    same(bpy.ops.hoard.add_controls(), {"FINISHED"})
+    same([posing.follows(rig, k) for k in posing.kept(rig).values()], [0.0, 1.0, 1.0, 1.0], "the animated one goes on as it is")
+    unchanged(first, each(), range(1, 41), "its own animation")
+
+
 def an_outfit_on_an_avatar_with_controls():
     """It goes on the avatar's own bones as ever, and moves as a control takes them."""
     posing = importlib.import_module(f"{NAME}.posing")
@@ -2480,7 +2623,7 @@ for t in [the_library, choosing_a_product, a_unity_avatar_with_its_textures, sav
           a_models_own_materials, two_groups_of_one_bone, a_bone_scaled_to_nothing, the_list_after_a_new_file, how_far_an_import_has_got, a_prefab_thats_stopped_leaves_nothing, prefabs_with_something_missing, a_unity_material,
           a_whole_unity_scene, a_scene_from_a_unity_project, a_scene_thats_stopped_leaves_nothing, a_crowded_scene,
           a_scene_short_of_memory_stops_and_leaves_nothing,
-          shape_keys_blender_never_writes, shape_keys_an_outfits_prefab_sets, shape_keys_set_past_what_unity_shows, bones_in_collections, bones_that_are_added, constraints_bones_arent_sent_to_unity, controls_to_pose_an_avatar, an_outfit_on_an_avatar_with_controls, whose_limbs_they_are, ticks_in_other_folders_and_searches, a_drop_thats_refused, armatures_that_arent_merged, a_bone_a_prefab_puts_a_mesh_on_instead,
+          shape_keys_blender_never_writes, shape_keys_an_outfits_prefab_sets, shape_keys_set_past_what_unity_shows, bones_in_collections, bones_that_are_added, constraints_bones_arent_sent_to_unity, controls_to_pose_an_avatar, controls_of_one_thats_renamed_shared_or_at_rest, controls_of_one_thats_hidden, controls_that_are_keyframed, an_outfit_on_an_avatar_with_controls, whose_limbs_they_are, ticks_in_other_folders_and_searches, a_drop_thats_refused, armatures_that_arent_merged, a_bone_a_prefab_puts_a_mesh_on_instead,
           an_avatars_constraints, an_outfits_constraints_on_the_avatar_thats_here, a_matcap, a_material_onto_a_part, what_dragging_a_material_lights_up, a_card_goes_with_the_pointer,
           a_drag_begins_once_blender_is_done_with_the_press, a_material_can_be_dragged_by_its_picture, a_product_in_its_folders, drawings_of_whats_in_a_unity_project, switched_off_and_on,
           settings_before_an_import, a_model_bigger_and_at_the_cursor, a_prefab_as_you_choose, a_material_without_its_matcaps, a_scene_bigger_and_at_the_cursor]:
