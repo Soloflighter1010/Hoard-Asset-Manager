@@ -12,12 +12,22 @@ from mathutils import Euler, Vector
 
 WIDE = 640                       # pixels along each side of the picture
 BACKGROUND = (0.62, 0.60, 0.57)
+SYSTEM, PICTURE, FITS = "hoard_particles", "hoard_when", "hoard_fits"   # on a particle system, on a picture its particles have, and the scene it's for
+FACES = "Hoard: what particles face"                                    # what those are held by (all as particles.py has them)
+WAITS = 120                      # frames that it's waited for particles to come, at most
 
 
 def corners(objects, dg) -> list:
     """Points that everything drawn is within, as it's posed: some of its own, and enough of them."""
     out = []
+    systems = [ob for ob in objects if SYSTEM in ob]
+    for one in dg.object_instances if systems else ():
+        if one.is_instance and one.parent is not None and one.parent.original in systems:
+            place = numpy.array(one.matrix_world)
+            out.append(numpy.array([tuple(p) for p in one.object.bound_box]) @ place[:3, :3].T + place[:3, 3])
     for ob in objects:
+        if ob in systems:   # (its own mesh is only where they come from)
+            continue
         held = ob.evaluated_get(dg)
         mesh = held.to_mesh()
         if mesh is None or not mesh.vertices:
@@ -69,6 +79,22 @@ def without_whats_lost() -> None:
                     to.default_value = (0.7, 0.7, 0.7, 1)
 
 
+def begun(scene, systems: list, camera) -> None:
+    """Have the particles of these face the camera, and the scene at the first frame that about as many show at as ever do."""
+    for holder in bpy.data.objects:
+        for goes in holder.constraints if holder.name.startswith(FACES) else ():
+            if goes.target is None or goes.target.type == "CAMERA":
+                goes.target = camera
+    _, _, second = systems[0].get(FITS) or (0, 0, 24)
+    scene.render.fps, scene.render.fps_base = max(round(second), 1), max(round(second), 1) / second
+    first, many = min((max(int(held.settings.frame_start), 1) for ob in systems for held in ob.particle_systems), default=1), []
+    scene.frame_end = first + WAITS
+    for frame in range(first, first + WAITS):
+        scene.frame_set(frame)
+        many.append(sum(one.is_instance for one in bpy.context.evaluated_depsgraph_get().object_instances))
+    scene.frame_set(first + next(n for n, here in enumerate(many) if here >= 0.9 * max(many)))
+
+
 def main(work: Path) -> None:
     """Draw it."""
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -79,7 +105,7 @@ def main(work: Path) -> None:
     scene = bpy.context.scene
     drawn = []
     for ob, name in zip(here.objects, names):
-        if ob is None:
+        if ob is None or PICTURE in ob or name.startswith(FACES):   # (a particle's picture is only where the particle is)
             continue
         scene.collection.objects.link(ob)
         ob.hide_viewport, ob.hide_render = False, name not in shown or ob.type in ("LIGHT", "CAMERA")
@@ -98,6 +124,9 @@ def draw(scene, drawn: list, to: Path, wide: int = WIDE, samples: int = 32) -> b
     scene.collection.objects.link(camera)
     scene.render.resolution_x = scene.render.resolution_y = wide
     scene.render.resolution_percentage = 100
+    systems = [ob for ob in drawn if SYSTEM in ob]
+    if systems:
+        begun(scene, systems, camera)
     bpy.context.view_layer.update()
     dg = bpy.context.evaluated_depsgraph_get()
     points = corners(drawn, dg)

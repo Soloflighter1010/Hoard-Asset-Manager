@@ -125,6 +125,14 @@ class Maker:
         return m
 
     @staticmethod
+    def by_its_mesh(picture) -> bool:
+        """Is a picture laid where its mesh's own UV map has it? (A matcap's is by which way the mesh faces.)"""
+        into = picture.inputs["Vector"]
+        while into.is_linked and into.links[0].from_node.type == "MAPPING":
+            into = into.links[0].from_node.inputs["Vector"]
+        return not into.is_linked or into.links[0].from_node.type in ("TEX_COORD", "UVMAP")
+
+    @staticmethod
     def placed(tree, where, picture) -> None:
         """Lay a picture where its particle says (where: a socket), instead of where its mesh's own UV map has it."""
         into = picture.inputs["Vector"]
@@ -277,7 +285,7 @@ class Maker:
             m = self.make(look)
             tree = m.node_tree
             shader, (rgb, much, where) = next(n for n in tree.nodes if n.type == "BSDF_PRINCIPLED"), self.aged(tree, how, particles.UV)
-            for picture in [n for n in tree.nodes if n.type == "TEX_IMAGE"] if how["sheet"] else ():
+            for picture in [n for n in tree.nodes if n.type == "TEX_IMAGE" and self.by_its_mesh(n)] if how["sheet"] else ():
                 self.placed(tree, where, picture)
             for name, out in (("Base Color", rgb), ("Alpha", much)):
                 socket = shader.inputs[name]

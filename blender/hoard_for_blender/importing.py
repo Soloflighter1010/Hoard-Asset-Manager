@@ -698,7 +698,7 @@ def bring_picture(context, lib, product, item, material: bool):
 
 def takes_materials(ob) -> bool:
     """Can a material be put on this object? (Particles have one of their own, and what they're made from is shared.)"""
-    return ob is not None and particles.MARK not in ob and hasattr(ob.data, "materials") and ob.library is None and ob.data.library is None
+    return ob is not None and not particles.either(ob) and hasattr(ob.data, "materials") and ob.library is None and ob.data.library is None
 
 
 def _on_the_chosen(context, m, onto: tuple | None = None) -> str:

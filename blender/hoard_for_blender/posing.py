@@ -20,6 +20,7 @@ from math import atan2, cos, pi, radians, sin
 import bpy
 from mathutils import Matrix, Quaternion, Vector
 
+from .animated import curves
 from .assembling import free_name, gather, grow, undone
 from .constraining import HELPER
 from .contents import LONGEST_NAME
@@ -508,7 +509,7 @@ def _set_body(rig, parts: dict, lines: list) -> None:
     pose = rig.pose.bones
     hold = pose[parts["Hips"][0]]
     turned = tuple(f"{pose[own].path_from_id()}.{what}" for *_, own in parts.values() for what in ("rotation", "location"))
-    hold[FOLLOW] = 0.0 if any(curve.data_path.startswith(turned) for curve in _curves(rig)) else 1.0
+    hold[FOLLOW] = 0.0 if any(curve.data_path.startswith(turned) for curve in curves(rig)) else 1.0
     hold.id_properties_ui(FOLLOW).update(min=0.0, max=1.0, soft_min=0.0, soft_max=1.0, default=1.0)
     for part, (control, as_it, own) in parts.items():
         control = pose[control]
@@ -563,7 +564,7 @@ def _set(rig, limb: str, k: dict, along: Vector, long: list, bend: float) -> Non
     while above is not None:   # (what it's on carries it, and its control wouldn't go along)
         turned.append(f"{above.path_from_id()}.")
         above = above.parent
-    hold[IK] = 0.0 if any(curve.data_path.startswith(tuple(turned)) for curve in _curves(rig)) else 1.0
+    hold[IK] = 0.0 if any(curve.data_path.startswith(tuple(turned)) for curve in curves(rig)) else 1.0
     hold.id_properties_ui(IK).update(min=0.0, max=1.0, soft_min=0.0, soft_max=1.0, default=1.0)
     low.lock_ik_x = low.lock_ik_y = low.use_ik_limit_z = True   # (an elbow and a knee bend one way)
     low.ik_min_z, low.ik_max_z = -bend, max(FOLDED - bend, 0.0)
@@ -589,7 +590,7 @@ def _set_tail(rig, k: dict) -> None:
     pose = rig.pose.bones
     hold, bend = pose[k["hold"]], [pose[b] for b in k["bend"]]
     turned = tuple(f"{pose[bone].path_from_id()}.rotation" for bone in k["bones"])
-    hold[IK] = 0.0 if any(curve.data_path.startswith(turned) for curve in _curves(rig)) else 1.0
+    hold[IK] = 0.0 if any(curve.data_path.startswith(turned) for curve in curves(rig)) else 1.0
     hold.id_properties_ui(IK).update(min=0.0, max=1.0, soft_min=0.0, soft_max=1.0, default=1.0)
     _begun(bend, [Quaternion()] * len(bend))
     for bone in bend:
@@ -662,16 +663,17 @@ def remove(context, rig) -> None:
     held = [bone for bone in rig.pose.bones if _followed(bone)]
     stand = [(bone, bone.matrix.copy()) for bone in held if any(c.influence > 0 for c in _followed(bone))]
     moved = {bone.name for bone, _ in stand if any(c.type == "COPY_LOCATION" for c in _followed(bone))}
-    trunk, front = body(rig), _read(str(rig.get(KEPT) or "{}")).get(FRONT)
-    if trunk:
-        _show_body(rig, trunk["parts"], trunk["lines"], False)
+    added, own = _added(rig)
+    for bone in rig.data.bones:   # (whatever of the body's controls you've deleted since)
+        if bone.get(HID) and bone.name in own:
+            _hide(rig, own[bone.name], False)
     for bone in held:
         for c in _followed(bone):
             c.driver_remove("influence")
             bone.constraints.remove(c)
     context.view_layer.update()
     _turned(context, stand, moved=moved)
-    if trunk and front is False:
+    if BODY in added and _read(str(rig.get(KEPT) or "{}")).get(FRONT) is False:
         rig.show_in_front = False
     _cut(context, rig, {b.name for b in rig.data.bones if PART in b})
     for name in (CONTROLS, WORKINGS):
@@ -747,7 +749,7 @@ def _keyed(context, rig, switch: tuple, others: list) -> bool:
 def _at_once(context, rig, switch: tuple, keyed: bool) -> None:
     """A switch that was keyframed goes from one to the other all at once, not little by little from one key to the next."""
     now = context.scene.frame_current
-    for curve in _curves(rig) if keyed else ():
+    for curve in curves(rig) if keyed else ():
         if curve.data_path == _path(*switch):
             for key in curve.keyframe_points:
                 if key.co.x in (now - 1, now):
@@ -837,28 +839,17 @@ def _path(bone, what: str) -> str:
     return bone.path_from_id() + (what if what.startswith("[") else f".{what}")
 
 
-def _curves(rig) -> list:
-    """What's animated on an armature."""
-    data = rig.animation_data
-    if data is None or data.action is None:
-        return []
-    if not hasattr(data, "action_slot"):   # (before Blender 4.4)
-        return list(data.action.fcurves)
-    bags = [strip.channelbag(data.action_slot) for layer in data.action.layers for strip in layer.strips] if data.action_slot else []
-    return [curve for bag in bags if bag is not None for curve in bag.fcurves]
-
-
 def _until(rig, frame: int, switch: tuple, others: list) -> None:
     """Have what's about to change stay as it is up to a frame: each (a bone, what of it). What has no keys is the same on every frame, and after
     its last key it's the same from there on: a new one would change that."""
     there: dict[str, list] = {}
-    for curve in _curves(rig):
+    for curve in curves(rig):
         there.setdefault(curve.data_path, []).append(curve)
     for bone, what in (switch, *others):
-        curves = there.get(_path(bone, what))
-        if not curves:
+        its = there.get(_path(bone, what), ())
+        if not its:
             bone.keyframe_insert(what, frame=frame)
-        for curve in curves or ():
+        for curve in its:
             keys = [key.co.x for key in curve.keyframe_points]
             if frame not in keys and ((bone, what) == switch or max(keys, default=frame) < frame):
                 curve.keyframe_points.insert(frame, curve.evaluate(frame))

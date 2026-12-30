@@ -526,6 +526,8 @@ class Assembler:
                 if said["scaled"] == "shape" and said["from"]["kind"] != "point":
                     said["from"]["size"] = [s * by for s, by in zip(said["from"]["size"], (size.x, size.z, size.y))]
                     said["from"]["at"] = [s * by for s, by in zip(said["from"]["at"], (size.x, size.z, size.y))]
+            if own and look is None:   # (what they look like is left out: only their trails are to be seen)
+                said["drawn"]["as"] = "nothing"
             shape = said["from"]
             source = self.made.get(self.prefab.by_number.get(shape.get("of"))) if shape.get("of") else self.solid(shape["mesh"]) if shape["kind"] == "mesh" else None
             ob = particles.make(node.name, said, look, trails, self.solid(said["drawn"]["mesh"]), source)

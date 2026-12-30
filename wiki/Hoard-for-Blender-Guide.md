@@ -553,6 +553,8 @@ that hasn't been played, and they can be in the wrong place there.
 - **Before you render,** choose **Bake All Physics** in **Particles**, in Hoard's tab. Then every frame is right, in any order.
 - The **X** beside it lets the baking go again. Do that before you change a system.
 - **Bake All Physics** is Blender's own, and bakes everything in the scene that can be: cloth and the like too.
+- **A scene that starts at frame 0 or 1** has smoke and rain in the air from the start, as Blender can work out what came before. In one that
+  starts later, they begin with the scene.
 
 ### Showing and hiding them
 
@@ -567,7 +569,8 @@ that hasn't been played, and they can be in the wrong place there.
 
 - **Show All** and **Hide All** switch all that are listed, in the viewport and in renders.
 - Each one's own button shows or hides it.
-- One that plays only once, such as an explosion, has a play button beside it: it begins at the frame you're on.
+- One that plays only once, such as an explosion, has a play button beside it: it begins at the frame you're on. If it was baked, bake again
+  before you render.
 
 ### Changing one
 
@@ -577,8 +580,8 @@ it shows, in the collection named under **Render**.
 
 A system with several kinds of particle, or with trails, has several particle systems in that tab.
 
-**Fit Them to the Scene** shows when the scene has become longer than when they came in, or has another frame rate. It works them out again, as
-they are in Unity, so anything you've changed in their settings goes.
+**Fit Them to the Scene** shows when the scene has become longer than when they came in, starts at another frame, or has another frame rate. It
+works them out again, as they are in Unity, so anything you've changed in their settings goes.
 
 **Particles that came in before 0.12.0** stay as they are, with their **Geometry Nodes** modifier, and still work. Import their prefab again to
 have Blender's own.
@@ -598,7 +601,8 @@ have Blender's own.
 - **Turbulence** (Unity's Noise) is part of each one's own way, and of Blender's random movement. It's alike, not the same.
 - The import message says what a system does in Unity that Blender's particles don't.
 - Unity picks its random numbers itself, so no single particle is where Unity had it. The effect as a whole is the same.
-- At most 5,000 particles of one system are there at once, and fewer when each is a detailed mesh.
+- At most 5,000 particles of one system are there at once, and fewer when each is a detailed mesh. Over the whole scene it's 100,000: in a
+  very long scene, a dense system gives off fewer at a time.
 - Unity's Visual Effect Graph isn't brought in.
 - They're made for Blender, so [Send to Unity](#send-to-unity) leaves them out: your Unity project has the real ones.
 

@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 import time
 import zlib
 
@@ -23,6 +24,7 @@ import bpy
 import numpy as np
 from mathutils import Matrix, Vector
 
+from . import animated
 from .shared import particles
 from .words import say
 
@@ -35,7 +37,8 @@ START = "hoard_start"            # on the nodes of a system from before Hoard fo
 FACES = "Hoard: what particles face"
 WHEN, TINT, SHEET, ROUND = "hoard_when", "hoard_tint", "hoard_sheet", "hoard_round"   # what a picture says of its particles: materials.py reads them
 MANY = 5000                      # particles of one system at once, at most
-AGAIN = 4 * MANY                 # and of one that comes again and again in a round, in all of it; and in all of the scene
+AGAIN = 4 * MANY                 # and of one that comes again and again, in a round of it
+IN_ALL = 100_000                 # and in all of the scene: fewer come of one that would be more, for as long as the scene is
 EXACT = 1000                     # particles that Blender gives each its own face, however many there are
 SHOWN = 32                       # different pictures of one system, at most
 FINER = 6                        # as many times more, for those that are slowed down
@@ -46,6 +49,7 @@ UV = "UVMap"
 STAYS = 60.0                     # seconds of a system that has been going since before the scene began, at most
 STILL = 5e-4                     # metres a second: slower than this, Blender can't say which way something goes
 SPECK = 1e-3                     # metres: how big an emitter's faces are
+BEGAN = re.compile(r"frame([+-][\d.]+)")   # in what turns a picture as it goes: the frame it began at
 WANDERS = 0.3                    # how much of what the air stirs a particle by is left to chance on its way
 UNITYS = np.array(((-1.0, 0.0, 0.0), (0.0, 0.0, -1.0), (0.0, 1.0, 0.0)))   # Unity's x, y and z, in Blender
 
@@ -632,19 +636,24 @@ def fill(context, objects) -> None:
     for ob in those:
         _fill(context.scene, ob, places[ob], share)
     see(context.scene)
-    _woken(context)
     for ob in hidden:
         ob.hide_set(True)
+    woken(context, those)
 
 
-def _woken(context) -> None:
-    """Those that are on their way already are only where they should be when they've been seen at the first frame."""
-    scene, now = context.scene, context.scene.frame_current
-    if now != scene.frame_start:
-        scene.frame_set(scene.frame_start)
+def woken(context, objects) -> None:
+    """Have some begin where they begin, those that show: Blender only knows when each particle comes, and where those that are on their way already
+    are, once the scene has been at that frame, and it keeps what it saw at another before that. (It never begins one before the first.)"""
+    scene = context.scene
+    those = [ob for ob in objects if ob.name in context.view_layer.objects and not ob.hide_get()]
+    begin = sorted({max(int(held.settings.frame_start), 1) for ob in those for held in ob.particle_systems})
+    if begin and begin[0] < scene.frame_current:
+        with animated.staying(context):
+            for frame in [frame for frame in begin if frame < scene.frame_current]:
+                scene.frame_set(frame)
+        for held in {held.settings for ob in those for held in ob.particle_systems if held.settings.library is None}:
+            held.subframes = held.subframes   # (so that Blender has it all anew once it's at the first again, and doesn't go by what it kept of this frame)
     context.view_layer.update()
-    if now != scene.frame_start:
-        scene.frame_set(now)
 
 
 def _emptied(ob) -> None:
@@ -684,7 +693,6 @@ def _fill(scene, ob, place: Matrix, share: dict) -> None:
         if blank.users == 0:
             bpy.data.particles.remove(blank)
         held.name = settings.name
-        held.point_cache.frame_start, held.point_cache.frame_end = scene.frame_start, max(scene.frame_end, scene.frame_start + 1)
 
 
 class System:
@@ -708,9 +716,12 @@ class System:
         """Which particles there are, when each comes, and which picture it has: those that come one after another, in as few pictures as say when they
         did nearly enough."""
         said, scene = self.said, self.scene
-        self.first = scene.frame_start - start_of(said) * self.second if said["loops"] else float(scene.frame_start)
+        # (Blender has what began before the scene as it should be only from its frame 1: in a scene that starts later, they begin with it)
+        self.first = scene.frame_start - (start_of(said) * self.second if said["loops"] and scene.frame_start < 2 else 0.0)
         seconds = (scene.frame_end + 1 - self.first) / self.second * self.fast   # (in the system's own time)
-        rounds = min(max(math.ceil((seconds - when[0]) / again), 1), max(AGAIN // len(when), 1)) if said["loops"] else 1
+        rounds = min(max(math.ceil((seconds - when[0]) / again), 1), IN_ALL) if said["loops"] else 1
+        if rounds * len(when) > IN_ALL:
+            when = when[np.linspace(0, len(when) - 1, IN_ALL // rounds).astype(int)]
         grows = said["grows"][:3 if said["drawn"]["as"] == "mesh" else 2]
         self.uneven = said["grows"] if len(said["grows"]) == 3 and any(g != grows[0] for g in grows) and said["drawn"]["as"] != "stretched" else None
         aged = self.uneven or said["tints"] or said["sheet"] or any(not particles.nothing(s) for s in said["spins"]) or said["trail"]
@@ -791,6 +802,9 @@ class System:
         self.mesh.from_pydata(corners.tolist(), [], np.arange(len(corners)).reshape(-1, 3).tolist())
         whole = (self.last - self.first) / self.second * self.fast
         self.tables = {"When": (np.where(self.there, self.born / whole, 1.0), np.where(self.there, self.life / self.longest, 0.0)), "How": (fast, np.where(self.there, size, 0.0))}
+        if self.said["trail"]:   # (one ribbon joins them all; or only some leave a trail, and the others' is of no size)
+            leaves = self.there & (self.said["trail"]["joined"] | (self.each.random("trails") < self.said["trail"]["of"]))
+            self.tables["Trails"] = np.zeros(self.many), leaves.astype(float)
         for name, (across, up) in self.tables.items():
             self.mesh.uv_layers.new(name=name).data.foreach_set("uv", np.repeat(np.stack((across, up), 1), 3, axis=0).ravel().astype(np.float32))
 
@@ -878,6 +892,8 @@ class System:
             for n, slot in enumerate(p.texture_slots):
                 if slot is not None and slot.use_map_size:
                     p.texture_slots.clear(n)
+            if not self.tables["Trails"][1].all():
+                self.slot(p, _gradient(1), "size", "UV").uv_layer = "Trails"
             self.show(p, self.pictures.put(mesh, given["behind"], "way"), True, moving=True)
 
     def show(self, p, pictures, turns: bool, moving: bool) -> None:
@@ -917,14 +933,19 @@ def _stops(ramp, stops: list) -> None:
 
 
 def outgrown(scene, ob) -> bool:
-    """Is a scene longer than a system was made for, or are there more or fewer frames in a second of it?"""
+    """Does a scene begin or end elsewhere than the one that a system was made for, or are there more or fewer frames in a second of it?"""
     first, last, second = ob.get(FITS) or (0, math.inf, fps(scene))
-    return SAID in ob and (abs(second - fps(scene)) > 1e-3 or ob[MARK] == "loops" and (scene.frame_end > last or scene.frame_start < first))
+    return SAID in ob and (abs(second - fps(scene)) > 1e-3 or ob[MARK] == "loops" and (scene.frame_end > last or scene.frame_start != first))
 
 
 def fps(scene) -> float:
     """How many frames a scene has in a second."""
     return scene.render.fps / scene.render.fps_base
+
+
+def either(ob) -> bool:
+    """Is an object a particle system, or a picture that one's particles have?"""
+    return MARK in ob or WHEN in ob
 
 
 def of(ob) -> list:
@@ -952,16 +973,34 @@ def show(objects, on: bool) -> None:
         ob.hide_render = not on
         ob.hide_set(not on)
     if on:
-        _woken(bpy.context)
+        woken(bpy.context, objects)
+
+
+def _later(p, by: float) -> None:
+    """Have the pictures that some particles have begin to turn, and to grow, so many frames later."""
+    if p.instance_collection is None or not any(ob.animation_data and ob.animation_data.drivers for ob in p.instance_collection.objects):
+        return
+    if p.instance_collection.users > 1:   # (not those of another that's like it)
+        own = bpy.data.collections.new(p.instance_collection.name)
+        for ob in p.instance_collection.objects:
+            own.objects.link(ob.copy())
+        p.instance_collection = own
+    for ob in p.instance_collection.objects:
+        for goes in ob.animation_data.drivers if ob.animation_data else ():
+            goes.driver.expression = BEGAN.sub(lambda began: f"frame{float(began[1]) - by:+.4f}", goes.driver.expression)
 
 
 def play(context, ob) -> None:
     """Begin a system again, from the frame you're on."""
     now = context.scene.frame_current
     for held in ob.particle_systems:
+        if held.point_cache.is_baked:   # (or they'd stay where they were)
+            with context.temp_override(point_cache=held.point_cache):
+                bpy.ops.ptcache.free_bake()
         if held.settings.users > 1:   # (not those of another that's like it)
             held.settings = held.settings.copy()
         p = held.settings
+        _later(p, now - p.frame_start)
         p.frame_end = now + p.frame_end - p.frame_start   # (Blender keeps the end after the beginning)
         p.frame_start, p.frame_end = now, max(now + 1e-3, p.frame_end)
     nodes = next((m for m in ob.modifiers if m.type == "NODES" and m.node_group), None)   # (from before Hoard for Blender 0.12)

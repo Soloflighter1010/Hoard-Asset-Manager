@@ -921,7 +921,7 @@ class HOARD_PT_particles(_Tab, bpy.types.Panel):
             layout.label(text=say("and {} more").format(len(those) - MOST_TOGGLES), translate=False)
         if any(particles.outgrown(context.scene, ob) for ob in those):
             col = layout.column(align=True)
-            _wrapped(col, context, say("The scene is longer now, or has another frame rate, than when these came in."), "INFO")
+            _wrapped(col, context, say("The scene begins or ends elsewhere, or has another frame rate, than when these came in."), "INFO")
             col.operator("hoard.fit_particles", icon="FILE_REFRESH")
         if any(ob.particle_systems for ob in those):
             col = layout.column(align=True)
@@ -1408,8 +1408,8 @@ class HOARD_OT_play_particles(bpy.types.Operator):
         ob = context.view_layer.objects.get(self.name)
         if ob is None or particles.MARK not in ob:
             return {"CANCELLED"}
-        particles.show([ob], True)
         particles.play(context, ob)
+        particles.show([ob], True)
         return {"FINISHED"}
 
 

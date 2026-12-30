@@ -32,11 +32,15 @@ def under(context, x: int, y: int):
 
 def _hit(context, view, seen_by, at):
     """The nearest part along the line of sight, behind any particles: (the object, which of its slots, where it stands)."""
+    return _along(context, view3d_utils.region_2d_to_origin_3d(view, seen_by, at), view3d_utils.region_2d_to_vector_3d(view, seen_by, at))
+
+
+def _along(context, start, way):
+    """The nearest from here, this way."""
     graph = context.evaluated_depsgraph_get()
-    way, start = view3d_utils.region_2d_to_vector_3d(view, seen_by, at), view3d_utils.region_2d_to_origin_3d(view, seen_by, at)
     for _ in range(PAST):
         hit, where, _facing, face, ob, place = context.scene.ray_cast(graph, start, way)
-        if not hit or particles.MARK not in ob:
+        if not hit or not particles.either(ob):
             break
         start = where + way * 1e-4
     if not hit or ob is None or not importing.takes_materials(ob):

@@ -11,7 +11,8 @@
 - **Particles are Blender's own.** Unity's particle systems now become Blender's particle emitters instead of geometry nodes. They're lighter,
   go nearer to where Unity's do, and everything in Blender's **Particles** tab works on them. Ribbons come in too, as streaks.
 - **Bake before you render.** Blender works its own particles out frame after frame, so play from the first frame or choose **Bake All
-  Physics**, now in Hoard's **Particles** too. **Fit Them to the Scene** works them out again when the scene's length or frame rate changes.
+  Physics**, now in Hoard's **Particles** too. **Fit Them to the Scene** works them out again when the scene's
+  first or last frame, or its frame rate, changes.
 - The import message says what a particle system does in Unity that Blender's particles don't, such as collisions.
 - Particles that came in with an earlier version stay as they are. Import them again to have the new ones.
 

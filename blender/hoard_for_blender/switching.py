@@ -13,6 +13,7 @@ from functools import lru_cache
 
 import bpy
 
+from . import particles
 from .assembling import press
 
 HELD = "hoard_toggles"           # on an armature (or an outfit's first part): its toggles, as text
@@ -103,19 +104,22 @@ def switch(holder, which: int, toggle: int, on: bool) -> None:
     for t in said["toggles"]:
         for node, shown in t["shows"] if t["on"] else ():
             now[node] = shown
-    mine = {node for node, _ in about["shows"]}
+    mine, come = {node for node, _ in about["shows"]}, []
     for n, ob in parts[which]:
         needs, there = said["parts"][n]
         if mine & set(needs):
             shown = there and all(now[node] for node in needs)
             ob.hide_render = not shown
             try:
+                come += [ob] if shown and particles.MARK in ob and ob.hide_get() else []
                 ob.hide_set(not shown)
             except RuntimeError:   # (it isn't in this scene)
                 pass
         for name in dict.fromkeys(name for part, name, _ in about["keys"] if part in (None, n)):
             if any(key == name for m, key, _ in said["keys"] if m == n):
                 press([ob], name, _value(every, parts, ob, name))
+    if come:
+        particles.woken(bpy.context, come)
 
 
 def _value(every: list[dict], parts: list[list], ob, name: str) -> float:
