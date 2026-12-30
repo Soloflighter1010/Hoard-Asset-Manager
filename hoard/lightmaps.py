@@ -31,7 +31,7 @@ class Baked:
 
 def is_lighting(data: bytes) -> bool:
     """Is a file what Unity keeps a scene's baked lighting in?"""
-    if data[:5] == b"%YAML" or data[8:11] != b"\0\0\0" or not unitybinary.OLDEST <= data[11] <= unitybinary.NEWEST:
+    if len(data) < 48 or data[:5] == b"%YAML" or data[8:11] != b"\0\0\0" or not unitybinary.OLDEST <= data[11] <= unitybinary.NEWEST:
         return False
     try:
         return LIGHTING in unitybinary.File(data).objects.values()

@@ -102,7 +102,8 @@ class Node:
 class Prefab:
     """root (or roots, of a scene), missing ({GUID: what it is, "a model", "a prefab"...}), models (GUIDs, in the order they come),
     odd (what couldn't be read, or what isn't one it reads: [(name, why)]), parts ({a model's GUID: fbxparts.numbers of it}), by_number ({an object's number:
-    the node it's on}), stand_ins ({(the number of a prefab it uses, an object's number there): its number here, where the prefab gives it one}), shapes ({a model: {the node with a mesh: its shape keys' names, in order}}) rest ({a model: {(a node's name,
+    the node it's on}), stand_ins ({(the number of a prefab it uses, an object's number there): its number here, where the prefab gives it one}),
+    shapes ({a model: {the node with a mesh: its shape keys' names, in order}}) rest ({a model: {(a node's name,
     whether it has a mesh): [where each it's in, and it, is in the one above, the top one first]}}, in the model's own size; a model that
     Unity takes for its only top node has where that is under ("", False)), binds ({a model: {(a mesh's node's name, or "", a bone's name): (a 4 by 4
     matrix, how many nodes below it)}}: where a bone was in the model as its meshes were put on it, for that mesh or for all, which needn't be

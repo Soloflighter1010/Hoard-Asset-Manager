@@ -59,7 +59,7 @@ class ABinaryFile(IsolatedTestCase):
         said = sample.lighting([GUID["Light 0.hdr"]], [])
         self.assertTrue(lightmaps.is_lighting(said))
         self.assertFalse(lightmaps.is_lighting(sample.binary(28, sample.LIGHTING, dict(unitybinary.File(said).read(112000000)), [])), "another kind of thing, saved so")
-        for other in (b"", b"%YAML 1.1\n%TAG !u! tag:unity3d.com,2011:\n", b"\0" * 100, said[:200]):
+        for other in (b"", b"%YAML 1.1\n%TAG !u! tag:unity3d.com,2011:\n", b"\0" * 100, *(said[:n] for n in (*range(1, 60), 200))):
             self.assertFalse(lightmaps.is_lighting(other))
 
 

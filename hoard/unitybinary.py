@@ -11,7 +11,7 @@ from __future__ import annotations
 import struct
 
 MAX_TYPES = 4_000                # kinds of object in one file
-MAX_FIELDS = 20_000              # fields in one kind of object, with those inside
+MAX_FIELDS = 200_000             # fields in all of a file's kinds of object, with those inside
 MAX_OBJECTS = 400_000
 MAX_OUTSIDE = 100_000            # other files one names
 MAX_DEEP = 40                    # fields inside fields
@@ -105,6 +105,7 @@ class File:
         _platform, described = r.get("i?")
         if not described:
             raise Unreadable("it doesn't say how it's laid out")
+        self.fields = 0
         self.kinds: list[tuple[int, _Field | None]] = [self.kind(r) for _ in range(r.count(MAX_TYPES))]
         self.places: dict[int, tuple[int, int, int]] = {}
         for _ in range(r.count(MAX_OBJECTS)):
@@ -124,7 +125,8 @@ class File:
         """One kind of object: (its number, its fields)."""
         number, _stripped, _script = r.get("i?h")
         r.take(32 if number == 114 else 16)
-        count, letters = r.count(MAX_FIELDS), r.count(1 << 24)
+        count, letters = r.count(MAX_FIELDS - self.fields), r.count(1 << 24)
+        self.fields += count
         held = [(*r.get("HBBIIiii"), r.take(8) if self.form >= 19 else b"") for _ in range(count)]
         text = r.take(letters)
         if self.form >= 21:

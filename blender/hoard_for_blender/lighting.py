@@ -109,13 +109,21 @@ class Light:
         self.baked, self.meta, self.image = baked, meta, image
         self.made: dict = {}         # {(a material, a lightmap, a UV map's name): its copy}
         self.sums: dict = {}         # {a lightmap: (its colours, small; how much of each is part of something)}
+        self.there: dict = {}        # {a lightmap: it's here, and can be read}
         self.parts = self.even = 0
 
     def on(self, node) -> int | None:
         """Which lightmap a part uses, when it's here."""
         held = self.baked.lit.get(node)
-        image = self.image(self.baked.maps[held[0]]) if held else None
-        return held[0] if image is not None and min(image.size) > 0 else None
+        if held is None:
+            return None
+        which = held[0]
+        if which not in self.there:
+            image = self.image(self.baked.maps[which])
+            self.there[which] = image is not None and min(image.size) > 0
+            if image is not None:
+                image.buffers_free()   # (its size is known by reading it in, and a large one is a quarter of a gigabyte)
+        return which if self.there[which] else None
 
     def map_of(self, node, mesh) -> str | None:
         """What the UV map a part's lightmap is for is called on its mesh; None when only Unity has it."""
@@ -146,6 +154,8 @@ class Light:
         if key in self.made:
             return self.made[key]
         out = self.made[key] = m.copy()
+        if hasattr(out, "cycles"):
+            out.cycles.emission_sampling = "NONE"   # (it's light that falls on it, not a lamp: Cycles needn't look for each part of a scene as one)
         tree = out.node_tree
         shader = next(n for n in tree.nodes if n.type == "BSDF_PRINCIPLED")
         x, y = shader.location.x, shader.location.y
@@ -202,6 +212,7 @@ def _small(image) -> tuple:
     wide, high = image.size
     held = np.empty(wide * high * 4, np.float32)
     image.pixels.foreach_get(held)
+    image.buffers_free()
     np.nan_to_num(held, copy=False)
     np.clip(held, 0.0, 1e4, out=held)
     held = held.reshape(high, wide, 4)[:, :, :3]
