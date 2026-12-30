@@ -19,7 +19,7 @@ import bpy
 from bpy.props import BoolProperty, CollectionProperty, IntProperty, StringProperty
 from mathutils import Matrix
 
-from . import assembling, constraining, contents, library, materials, memory, particles, posing, preparing, progressing, session, shaping, switching, unpacking, wearing
+from . import assembling, constraining, contents, library, lighting, materials, memory, particles, posing, preparing, progressing, session, shaping, switching, unpacking, wearing
 from .shared import fbxparts
 from .words import say
 
@@ -996,7 +996,7 @@ def bring_scene(context, lib, product, item, held, within: bool = True, held_so:
     how = how or preparing.Settings()
     folder = temporary()
     try:
-        u = yield lambda tell, stop: unpacking.prefab(lib, product, item, held, folder, tell, stop)
+        u = yield lambda tell, stop: unpacking.prefab(lib, product, item, held, folder, tell, stop, baked=how.baked and how.unity_looks)
         tools = importers("a.fbx")
         if not tools and u.prefab.models:
             raise Failed(say("This Blender can't open {} files.").format(".fbx"))
@@ -1011,6 +1011,7 @@ def bring_scene(context, lib, product, item, held, within: bool = True, held_so:
             kits, wrong, called, whose = yield from _models_of(context, u, tools, scene, within, watch, 0.65)
             (maker, material, paint), shared, names, alike = _painters(u, how), {}, {}, {}
             objects, rigs, unplaced, past, how_many, left, toggles, given_off, groups = [], [], [], set(), 0, 0, 0, 0, {}
+            light = lighting.Light(u.baked, u.package.meta, maker.image) if u.baked and u.baked.lit else None
             began = time.monotonic()
             with _Into(context, scene):
                 for k, (part, dressed) in enumerate(u.rooms):
@@ -1024,7 +1025,7 @@ def bring_scene(context, lib, product, item, held, within: bool = True, held_so:
                         own = groups[id(part.top)] = bpy.data.collections.new(
                             assembling.free_name(bpy.data.collections, part.top.name or "GameObject", tried=names.setdefault("collections", {})))
                         scene.children.link(own)
-                    work = assembling.Assembler(context, part, dressed, kits, own, material, share=shared, names=names, paint=paint, alike=alike)
+                    work = assembling.Assembler(context, part, dressed, kits, own, material, share=shared, names=names, paint=paint, alike=alike, light=light)
                     work.run()
                     given_off += work.given_off
                     made = list(work.made.values())
@@ -1050,6 +1051,8 @@ def bring_scene(context, lib, product, item, held, within: bool = True, held_so:
                         here[0].hide_set(hidden)
                     if len(here) < 2:
                         bpy.data.collections.remove(own)
+            if light:
+                light.over()
             assembling.clear(kits)
             if not objects:
                 raise Failed(say("There's nothing to see in {}: it's only settings, or Hoard couldn't find what it uses.").format(item.name))
@@ -1080,11 +1083,13 @@ def bring_scene(context, lib, product, item, held, within: bool = True, held_so:
                 ((say("Shape keys kept at what Unity shows, that were set to more: {}.") if within else
                   say("Shape keys set to more than Unity shows: {}.")).format(len(past))) if past else "",
                 say("Its toggles are in Hoard's tab, under Toggles.") if toggles else "",
-                particles_said(made["objects"], given_off),
+                particles_said(made["objects"], given_off), baked_said(light),
                 say("Not brought in: {}.").format(not_brought(u.prefab.left)) if u.prefab.left else ""]
         text = " ".join(filter(None, [text, *said]))
         if u.missing:
             wrong.append(say("Files it uses that Hoard couldn't find: {}.").format(sum(u.missing.values())))
+        if u.baked and u.baked.missing:
+            wrong.append(say("Hoard couldn't find or read its baked lighting."))
         if u.prefab.odd:
             wrong.append(say("Couldn't be read: {}.").format(", ".join(dict.fromkeys(name for name, _ in u.prefab.odd))))
         if unplaced:
@@ -1105,6 +1110,14 @@ def particles_said(objects, given_off: int) -> str:
     said = [say("Its particle systems are in Hoard's tab, under Particles: {}.").format(count) if count else "",
             say("Particle systems left out, as other particles give them off: {}.").format(given_off) if given_off else ""]
     return " ".join(filter(None, said))
+
+
+def baked_said(light) -> str:
+    """What the import says of a scene's baked lighting: how many parts have it, where to turn it off, and those lit evenly."""
+    if not light or not light.parts:
+        return ""
+    said = say("Parts lit by its baked lighting: {}. It's in Hoard's tab, under Baked Lighting.").format(f"{light.parts:,}")
+    return said + (" " + say("Of those, lit evenly, as only Unity has the UV map for their lightmap: {}.").format(f"{light.even:,}") if light.even else "")
 
 
 def shape_keys_said(work, dressed, prefab) -> str:

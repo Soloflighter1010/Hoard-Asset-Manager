@@ -740,7 +740,7 @@ def one_damaged_image_doesnt_stop_the_others():
         return real(lib, product, items, *more, **how)
     choose("Whole Avatar", "IMAGE")
     names = sorted(f.name for f in state.files)
-    same(names, ["cloth.png", "mask.png", "matcap.png", "skin.png"])
+    same(names, ["Light 0.hdr", "Light 1.hdr", "cloth.png", "mask.png", "matcap.png", "skin.png"])
     first = state.files[0]
     lost = contents.Item("IMAGE", first.source, ("Assets/hat.png",), 40, "f" * 32)
     contents.take_out = take_out
@@ -2622,6 +2622,92 @@ def a_whole_unity_scene():
     same(importing.used_here()[0]["objects"], 11)
 
 
+def drawn(ob, way) -> np.ndarray:
+    """How an object looks by itself, 8 by 8, from the side a camera turned so sees: its colours as light, the lowest row first."""
+    scene = bpy.context.scene
+    camera = bpy.data.objects.get("Looking") or bpy.data.objects.new("Looking", bpy.data.cameras.new("Looking"))
+    if camera.name not in scene.collection.objects:
+        scene.collection.objects.link(camera)
+    scene.camera, camera.data.type, camera.data.ortho_scale, camera.rotation_euler = camera, "ORTHO", 1.0, way
+    camera.location = ob.matrix_world.translation + Euler(way).to_matrix() @ Vector((0, 0, 5))
+    scene.render.engine, scene.cycles.device, scene.cycles.samples, scene.cycles.use_denoising = "CYCLES", "CPU", 1, False
+    scene.render.resolution_x = scene.render.resolution_y = 8
+    scene.render.image_settings.file_format, scene.render.image_settings.color_depth = "OPEN_EXR", "32"
+    scene.render.filepath = os.path.join(tempfile.mkdtemp(), "drawn.exr")
+    was = {o: o.hide_render for o in scene.objects}
+    for o in was:
+        o.hide_render = o not in (ob, camera)
+    bpy.ops.render.render(write_still=True)
+    for o, hidden in was.items():
+        o.hide_render = hidden
+    image = bpy.data.images.load(scene.render.filepath)
+    out = np.array(image.pixels[:]).reshape(8, 8, 4)[:, :, :3]
+    bpy.data.images.remove(image)
+    return out
+
+
+FRONT, ABOVE = (math.pi / 2, 0, math.pi), (0, 0, 0)   # (from Unity's front, where its quads face, and from over it)
+
+
+def a_scenes_baked_lighting():
+    """Each part is as bright as its lightmap has it, with no light here at all; and it can be turned down, or off."""
+    lighting = importlib.import_module(f"{NAME}.lighting")
+    assert not panel.HOARD_PT_lighting.poll(bpy.context), "nothing to turn off yet"
+    said, made = scene_put_together(path="Assets/Kitsu/Scenes/Lit.unity")
+    assert "Parts lit by its baked lighting: 5. It's in Hoard's tab, under Baked Lighting. Of those, lit evenly, as only Unity has the UV map for their lightmap: 1." in said, said
+    same({n for n, o in made.items() if lighting.PIECE in o}, {"Wall", "Gate", "Post", "House", "Roof"})
+    base = np.array(next(n for n in made["Stone"].data.materials[0].node_tree.nodes if n.type == "BSDF_PRINCIPLED").inputs["Base Color"].default_value[:3])
+    red, green, blue = (base * c for c in ((2, 0, 0), (0, 1, 0), (0, 0, 0.5)))
+    parts = {"Wall": (FRONT, (slice(1, 5), slice(1, 5)), red), "Gate": (FRONT, ..., blue), "Post": (FRONT, ..., green), "Stone": (FRONT, ..., (0, 0, 0)),
+             "House": (ABOVE, (slice(0, 2), slice(0, 5)), red), "Roof": (ABOVE, ..., blue)}
+    for name, (way, where, colour) in parts.items():
+        near(np.abs(drawn(made[name], way)[where] - np.array(colour)).max(), 0, name)
+    near(np.abs(drawn(made["House"], ABOVE)[6:]).max(), 0, "laid by the model's second UV map, not its first")
+    # one switch for all of it, and one strength
+    assert panel.HOARD_PT_lighting.poll(bpy.context) and lighting.is_on()
+    [group] = lighting.groups()
+    group.nodes[lighting.STRENGTH].outputs[0].default_value = 0.5
+    near(np.abs(drawn(made["Gate"], FRONT) - blue / 2).max(), 0, "half as strong")
+    bpy.ops.hoard.switch_lighting(on=False)
+    same((lighting.is_on(), round(float(np.abs(drawn(made["Gate"], FRONT)).max()), 4)), (False, 0.0))
+    bpy.context.scene.world = world = bpy.data.worlds.new("White")
+    world.use_nodes = True
+    world.node_tree.nodes["Background"].inputs[0].default_value = (1, 1, 1, 1)
+    near(drawn(made["Gate"], FRONT)[4, 4], drawn(made["Stone"], FRONT)[4, 4], "lit by what's here, as what never had any is")
+    bpy.ops.hoard.switch_lighting(on=True)
+    lit = drawn(made["Gate"], FRONT)[4, 4]
+    assert lit.max() < 0.06 and drawn(made["Stone"], FRONT)[4, 4].max() > 0.9, f"{lit}: only its shine is from the light here"
+    # a material for each lightmap and UV map it's laid by, one that isn't lit, and none that nothing uses
+    same((len(bpy.data.materials), {m.users for m in bpy.data.materials}), (6, {1}))
+    said, more = scene_put_together(path="Assets/Kitsu/Scenes/Baked.unity")
+    assert "Parts lit by its baked lighting: 3." in said, said
+    same((len(lighting.groups()), [n for n, o in more.items() if lighting.PIECE in o and not o.name.startswith(("Wall", "Shed", "House"))]), (1, []), "one switch for both scenes")
+    # Unity's cube has all of a texture on each of its sides
+    layer = made["Stone"].data.uv_layers[0].data
+    same({frozenset(tuple(round(v, 3) for v in layer[k].uv) for k in p.loop_indices) for p in made["Stone"].data.polygons}, {frozenset({(0, 0), (0, 1), (1, 0), (1, 1)})})
+    # and from a project, as from a package
+    bpy.ops.wm.read_homefile(use_empty=True, use_factory_startup=False)
+    session.load()
+    ask = bpy.context.window_manager.hoard
+    try:
+        ask.where = "PROJECTS"
+        said, made = scene_put_together("My Avatar", "Assets/Kitsu/Scenes/Lit.unity")
+        assert "Parts lit by its baked lighting: 5." in said, said
+        near(np.abs(drawn(made["Gate"], FRONT) - blue).max(), 0)
+    finally:
+        ask.where = "PRODUCTS"
+
+
+def baked_lighting_left_out():
+    """Unticked, or with materials unticked, a scene's as it was; and one whose lighting isn't there says so."""
+    lighting = importlib.import_module(f"{NAME}.lighting")
+    for how in (dict(baked=False), dict(unity_looks=False)):
+        said, made = scene_put_together(path="Assets/Kitsu/Scenes/Lit.unity", how=preparing.Settings(**how))
+        same((any(lighting.PIECE in o for o in made.values()), "lighting" in said, lighting.groups()), (False, False, []), str(how))
+    said, made = scene_put_together(path="Assets/Kitsu/Scenes/Lost.unity")
+    assert "Hoard couldn't find or read its baked lighting." in said and len(made) == 4, said
+
+
 def a_scene_from_a_unity_project():
     """The same as from a package, and nothing in the project touched."""
     folder = Path(os.environ["HOARD_DATA_DIR"]).parent / "Unity" / "My Avatar"
@@ -2808,7 +2894,7 @@ for t in [the_library, choosing_a_product, a_unity_avatar_with_its_textures, sav
           each_file_has_a_picture, one_damaged_image_doesnt_stop_the_others, whats_in_a_prefab, from_a_unity_project, a_model_of_yours_goes_to_a_unity_project, only_in_the_projects_own_assets, kept_in_the_asset_browser, a_picture_of_something_of_your_own, a_pictures_edge_is_mended, animated_pictures, an_avatar_as_unity_has_it, an_outfit_goes_on_the_avatar_thats_here, an_outfit_with_no_avatar_to_go_on,
           into_a_collection_thats_hidden, an_avatar_whose_model_was_unpacked, an_outfit_thats_unusual_in_every_way, how_big_an_outfits_bones_become, an_avatars_toggles, toggles_of_what_an_avatar_is_given, one_model_used_twice, a_hard_part_on_an_outfits_own_bone, a_model_with_one_top_node,
           a_models_own_materials, two_groups_of_one_bone, a_bone_scaled_to_nothing, the_list_after_a_new_file, how_far_an_import_has_got, a_prefab_thats_stopped_leaves_nothing, prefabs_with_something_missing, a_unity_material,
-          a_prefabs_particle_systems, an_avatars_particles, particles_that_hardly_come, particles_looks_and_settings, a_camera_or_you_they_face, a_whole_unity_scene, a_scene_from_a_unity_project, a_scene_thats_stopped_leaves_nothing, a_crowded_scene,
+          a_prefabs_particle_systems, an_avatars_particles, particles_that_hardly_come, particles_looks_and_settings, a_camera_or_you_they_face, a_whole_unity_scene, a_scenes_baked_lighting, baked_lighting_left_out, a_scene_from_a_unity_project, a_scene_thats_stopped_leaves_nothing, a_crowded_scene,
           a_scene_short_of_memory_stops_and_leaves_nothing,
           shape_keys_blender_never_writes, shape_keys_an_outfits_prefab_sets, shape_keys_set_past_what_unity_shows, bones_in_collections, bones_that_are_added, constraints_bones_arent_sent_to_unity, controls_to_pose_an_avatar, controls_of_one_thats_renamed_shared_or_at_rest, controls_of_one_thats_hidden, controls_that_are_keyframed, an_outfit_on_an_avatar_with_controls, whose_limbs_they_are, ticks_in_other_folders_and_searches, a_drop_thats_refused, armatures_that_arent_merged, a_bone_a_prefab_puts_a_mesh_on_instead,
           an_avatars_constraints, an_outfits_constraints_on_the_avatar_thats_here, a_matcap, a_material_onto_a_part, what_dragging_a_material_lights_up, a_card_goes_with_the_pointer,

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.11.0
+
+- **A scene's baked lighting.** Import a Unity scene, and its parts are lit as they were baked in Unity, by Unity itself or by Bakery, with
+  no lights needed in Blender. Untick **With its baked lighting** as you import to leave it out.
+- **Turn it off, or up and down.** **Baked Lighting**, in Hoard's tab, has one switch and one strength for everything it lights. Off, your
+  own lights light the scene.
+- **Fixed: textures on Unity's own cubes, planes and quads.** They showed as one colour. Now each side has its texture as Unity lays it.
+
 ## 0.10.0
 
 - **Particle systems.** The fire, sparks, smoke and rain in a prefab or a scene come in too, and play with Blender's timeline: how many,

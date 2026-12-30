@@ -116,7 +116,7 @@ class Assembler:
     """Puts one prefab together in a collection."""
 
     def __init__(self, context, prefab: prefabs.Prefab, dressed: dressing.Dressed, kits: dict[str, Kit], collection, material, merge: bool = True,
-                 share: dict | None = None, names: dict | None = None, paint=None, alike: dict | None = None):
+                 share: dict | None = None, names: dict | None = None, paint=None, alike: dict | None = None, light=None):
         self.context, self.prefab, self.dressed, self.kits, self.collection, self.material = context, prefab, dressed, kits, collection, material
         self.merge = merge                   # whether an outfit's bones become the avatar's, or its skeleton stays its own
         self.share = share                   # {(a mesh, its materials): the mesh data that's that}, for a scene: one of a hundred rocks is
@@ -124,6 +124,7 @@ class Assembler:
         self.names = names                   # {"objects" or "meshes": free_name's tried}, kept for all of a scene's parts
         self.paint, self.alike = paint, alike if alike is not None else {}   # a particle's material, by Unity's for it (None: with no particles),
                                              # and particles.make's share, kept for all of a scene's parts
+        self.light = light                   # a scene's baked lighting (lighting.Light), or None
         self.given_off = 0                   # particle systems that only another's particles give off: those aren't brought in
         self.sets: dict = {}                 # {what an armature is called in Unity: the avatar's bones that are its}
         self.past: set = set()               # {the shape keys that are set past what Unity shows}
@@ -326,7 +327,7 @@ class Assembler:
             sources[node] = (kit, name)
         bound, rigid = [], []
         for node, (kit, name) in sources.items():
-            key = (node.mesh, tuple(node.materials) if node.materials is not None else None) if self.share is not None and not (
+            key = (node.mesh, tuple(node.materials) if node.materials is not None else None, self.light.on(node) if self.light else None) if self.share is not None and not (
                 node.skinned or node.bones or node.shapes or node in self.dressed.cut) else None
             shared = self.share.get(key) if key is not None else None
             if kit is None:
@@ -540,6 +541,7 @@ class Assembler:
         """Its materials, by Unity's numbers for them, and its shape keys as they're set: the others off."""
         if node.mesh[0] != prefabs.BUILT_IN:
             only_used(ob)
+        given = []
         for n, ref in enumerate(node.materials or []):
             made = self.material(ref)
             if made is None:
@@ -547,8 +549,12 @@ class Assembler:
             if n < len(ob.material_slots):
                 ob.material_slots[n].link = "DATA"
                 ob.data.materials[n] = made
+                given.append(n)
             elif not ob.data.materials:
                 ob.data.materials.append(made)
+                given.append(0)
+        if self.light and self.light.on(node) is not None:
+            self.light.put(node, ob, given)
         keys = ob.data.shape_keys
         if keys is None:
             return
@@ -844,11 +850,24 @@ def rename_groups(ob, names: dict) -> None:
         group.name = wanted[group.name]
 
 
+# Where a texture is on each side of Unity's cube, by which way (Unity's) the side faces: how far along it is from a point's x, y and z
+CUBE_UV = {(0, 0, 1): lambda x, y, z: (0.5 - x, 0.5 + y), (0, 0, -1): lambda x, y, z: (0.5 - x, 0.5 - y), (0, 1, 0): lambda x, y, z: (0.5 - x, 0.5 - z),
+           (0, -1, 0): lambda x, y, z: (0.5 - x, 0.5 + z), (1, 0, 0): lambda x, y, z: (0.5 + z, 0.5 + y), (-1, 0, 0): lambda x, y, z: (0.5 - z, 0.5 + y)}
+
+
 def primitive(shape: str):
-    """One of Unity's own meshes, the size Unity has it."""
+    """One of Unity's own meshes, the size Unity has it, with a texture where Unity has it on its cube, plane and quad."""
     mesh, bm = bpy.data.meshes.new(shape), bmesh.new()
+    laid = bm.loops.layers.uv.new("UVMap")   # (made first: Blender lays a texture on a shape only where it has a UV map already)
     if shape == "Cube":
-        bmesh.ops.create_cube(bm, size=1.0, calc_uvs=True)
+        bmesh.ops.create_cube(bm, size=1.0)
+        bm.normal_update()
+        for face in bm.faces:
+            n = face.normal
+            on = CUBE_UV[-round(n.x), round(n.z), -round(n.y)]
+            for corner in face.loops:
+                at = corner.vert.co
+                corner[laid].uv = on(-at.x, at.z, -at.y)
     elif shape in ("Sphere", "Capsule"):
         bmesh.ops.create_uvsphere(bm, u_segments=32, v_segments=16, radius=0.5, calc_uvs=True)
         if shape == "Capsule":
