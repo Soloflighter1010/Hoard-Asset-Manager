@@ -14,7 +14,9 @@ GUID = {n: f"{k:032x}" for k, n in enumerate((
     "Red.mat", "FX.controller", "Values.asset", "Scarf on.anim", "Scarf off.anim", "Badge off.anim", "skin.png", "cloth.png", "Bare.prefab", "Broken.prefab", "Plain.prefab",
     "Unpacked.prefab", "Twins.prefab", "Brooch.prefab", "Single.fbx", "Single.prefab", "Old jacket.fbx", "Old jacket.prefab",
     "Cape.fbx", "All unpacked.prefab", "Cape alone.prefab", "Odd.fbx", "Odd.prefab", "Held.prefab", "Moved.prefab", "Shiny.mat", "matcap.png", "mask.png", "Held jacket.prefab",
-    "Showroom.unity", "Lamp.prefab", "Lamps.unity", "Fitted.prefab", "Crowd.unity", "Sparks.prefab", "Spark.mat", "Camp.unity", "Breath.prefab"), 0xE00)}
+    "Showroom.unity", "Lamp.prefab", "Lamps.unity", "Fitted.prefab", "Crowd.unity", "Sparks.prefab", "Spark.mat", "Camp.unity", "Breath.prefab",
+    "Lit.unity", "Baked.unity", "Lost.unity", "House.fbx", "LightingData.asset", "Lost lighting.asset", "Light 0.hdr", "Light 1.hdr", "Apart.unity", "Apart lighting.asset",
+    "Posts.unity", "Posts lighting.asset", "Posts.fbx"), 0xE00)}
 CUBE = "{fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}"
 NONE = "{fileID: 0}"
 DESCRIPTOR = "{fileID: 542108242, guid: 67cc4cb7839cd3741b63733d5adf0442, type: 3}"

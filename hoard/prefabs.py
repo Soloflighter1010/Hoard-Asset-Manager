@@ -102,7 +102,8 @@ class Node:
 class Prefab:
     """root (or roots, of a scene), missing ({GUID: what it is, "a model", "a prefab"...}), models (GUIDs, in the order they come),
     odd (what couldn't be read, or what isn't one it reads: [(name, why)]), parts ({a model's GUID: fbxparts.numbers of it}), by_number ({an object's number:
-    the node it's on}), shapes ({a model: {the node with a mesh: its shape keys' names, in order}}) rest ({a model: {(a node's name,
+    the node it's on}), stand_ins ({(the number of a prefab it uses, an object's number there): its number here, where the prefab gives it one}),
+    shapes ({a model: {the node with a mesh: its shape keys' names, in order}}) rest ({a model: {(a node's name,
     whether it has a mesh): [where each it's in, and it, is in the one above, the top one first]}}, in the model's own size; a model that
     Unity takes for its only top node has where that is under ("", False)), binds ({a model: {(a mesh's node's name, or "", a bone's name): (a 4 by 4
     matrix, how many nodes below it)}}: where a bone was in the model as its meshes were put on it, for that mesh or for all, which needn't be
@@ -122,6 +123,7 @@ class Prefab:
         self.sizes: dict[str, float] = {}
         self.set_keys: set[str] = set()
         self.by_number: dict[int, Node] = {}
+        self.stand_ins: dict[tuple[int, int], int] = {}
         self.left: dict[str, int] = {}
         self.unfound: list[tuple[str, str]] = []
 
@@ -129,6 +131,11 @@ class Prefab:
     def nodes(self):
         """Every node."""
         return [n for r in self.roots for n in r.walk()]
+
+    def at(self, number: int, instance: int = 0) -> Node | None:
+        """The node an object is on, by its number: in the prefab itself, or in what one of the prefabs it uses (instance: that one's
+        number here) has it as."""
+        return self.by_number.get(self.stand_ins.get((instance, number), (instance ^ number) & _BIG) if instance else number)
 
 
 class _Thing:
@@ -141,11 +148,13 @@ class _Thing:
 
 
 class _Asset:
-    """A prefab or a model worked out: things {number: _Thing}, and top (the number of its first Transform)."""
+    """A prefab or a model worked out: things {number: _Thing}, top (the number of its first Transform), and stand_ins (as
+    Prefab's)."""
 
     def __init__(self):
         self.things: dict[int, _Thing] = {}
         self.top = 0
+        self.stand_ins: dict[tuple[int, int], int] = {}
         self.order: list[int] = []        # a scene's top objects, in Unity's order: their Transforms', or PrefabInstances', numbers
         self.tops: dict[int, int] = {}    # {a PrefabInstance's number: its top Transform's number here}
 
@@ -377,7 +386,8 @@ class _Opener:
 
     def prefab(self, text: str, deep: int) -> _Asset:
         """A prefab's (or a scene's) objects, with what it's made of put in and changed as it says."""
-        out, stand_ins, instances = _Asset(), {}, []
+        out, instances = _Asset(), []
+        stand_ins = out.stand_ins
         renderers, transforms = [], []
         for thing in unityyaml.objects(text):
             self.count += 1
@@ -716,7 +726,7 @@ def open_prefab(files: Files, guid: str = "", text: str | None = None, tell=lamb
             raise CantOpen("It's saved in Unity's binary form, which only Unity reads.") from e
         raise CantOpen("It couldn't be read. It may be damaged.") from e
     out.roots = opener.tree(asset)
-    out.by_number = opener.by_number
+    out.by_number, out.stand_ins = opener.by_number, asset.stand_ins
     drawn = [guid for n in out.nodes for guid, _ in ([n.mesh] if n.mesh else particles.meshes(n.particles) if n.particles else [])]
     for guid in drawn:   # (a model whose mesh is used on its own, its nodes unpacked in the prefab, is one of them too)
         if guid and guid != BUILT_IN and guid not in opener.parts and guid not in out.missing:

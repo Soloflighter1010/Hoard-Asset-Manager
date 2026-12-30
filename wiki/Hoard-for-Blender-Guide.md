@@ -2,10 +2,11 @@ This is the whole of [Hoard for Blender](Hoard-for-Blender), a part at a time: e
 does to your file, and what the messages mean. For a quick look at what it does, the [Hoard for Blender](Hoard-for-Blender) page
 is shorter.
 
-What's new is marked with the version it came in: **New in 0.10.0**, or **New in 0.9.0**.
+What's new is marked with the version it came in: **New in 0.11.0**, or **New in 0.10.0**.
 
 ## On this page
 
+- [What's new in 0.11.0](#whats-new-in-0110)
 - [What's new in 0.10.0](#whats-new-in-0100)
 - [What's new in 0.9.0](#whats-new-in-090)
 - [What's new in 0.8.0](#whats-new-in-080)
@@ -41,6 +42,11 @@ What's new is marked with the version it came in: **New in 0.10.0**, or **New in
 - [What the import message means](#what-the-import-message-means)
 - [Troubleshooting](#troubleshooting)
 - [FAQ](#faq)
+
+## What's new in 0.11.0
+
+- **A scene's baked lighting.** A Unity scene comes in lit as it was baked in Unity. Hoard's tab turns that off and on, and sets how strong
+  it is. See [Baked lighting](#baked-lighting).
 
 ## What's new in 0.10.0
 
@@ -561,7 +567,7 @@ list, or in one of your [Unity projects](#your-unity-projects), choose one, and 
 - **The same model many times** (a hundred rocks, say) shares one mesh in Blender, so a big scene stays light. Edit one, and they
   all change. Choose **Object › Relations › Make Single User** first to change only one.
 - **Not brought in:** lights, cameras, terrain, reflection and light probes, sounds, sprites, lines and trails, 3D text,
-  UI, videos, wind zones, scripts, lightmaps and the scene's sky and fog. The message says how many of each it left out, and
+  UI, videos, wind zones, scripts and the scene's sky and fog. The message says how many of each it left out, and
   **What's in It** says so before you import.
 - **Meshes Unity made** (with ProBuilder, say, or a script) aren't in any model file, so they can't come in. The message names the
   parts it couldn't put in.
@@ -571,7 +577,26 @@ list, or in one of your [Unity projects](#your-unity-projects), choose one, and 
   room to spare for Blender's undo step of it. Close other programs, untick **With Unity's materials** in **Import Settings**, or import
   the scene's prefabs one at a time.
 
-Its [import settings](#import-settings) are a prefab's, but for **Merge armatures** and **Put it on the avatar**.
+Its [import settings](#import-settings) are a prefab's, but for **Merge armatures** and **Put it on the avatar**, and with one of its own:
+**With its baked lighting**.
+
+### Baked lighting
+
+**New in 0.11.0.** Most worlds have their light worked out in Unity ahead of time, and kept in pictures called lightmaps. With **With its baked
+lighting** ticked, each part of a scene gets its own piece of that light, so the scene is lit with no lights in Blender.
+
+- **What's read:** what Unity's own lightmapper keeps with a scene, and what Bakery keeps.
+- **Baked Lighting**, in Hoard's tab, turns it off and on for everything it lights in your file, and sets its **Strength**. Off, your own
+  lights light the scene.
+- **While it's on, your own lights add only shine, and light only metal.** The rest has its light already, so nothing is lit twice.
+- **Some parts are lit evenly,** and the message says how many. For a model with **Generate Lightmap UVs** ticked in its settings, Unity works
+  out itself where the lightmap goes, and keeps that where Hoard can't read it. The same goes for Unity's own cubes, spheres, cylinders and
+  capsules. Each gets the average of its own light: as bright as in Unity, with no shadows across it.
+- **What moves isn't lit by it.** In Unity, avatars and other things that move get their light from light probes, which aren't brought in.
+  Turn it off, or add lights, to light them.
+- **Only what was baked:** lights that were live in Unity, and other lightmaps a world's scripts can switch to, aren't in it.
+- **For Unity's colours,** choose **Standard** for **View Transform**, under **Color Management** in Blender's Render Properties. Blender's own
+  first choice there is made for photographs, and looks greyer.
 
 ## Import settings
 
@@ -591,6 +616,7 @@ They're kept in Blender's preferences, so each import starts with what you chose
 | **With Unity's materials** | | Yes | Yes | | Yes |
 | **With matcaps** | | Yes | Yes | Yes | Yes |
 | **With glow** | | Yes | Yes | Yes | Yes |
+| **With its baked lighting** | | | Yes | | Yes |
 | **Scale** | Yes | Yes | Yes | | 1 |
 | **At the 3D cursor** | Yes | Yes | Yes | | No |
 
@@ -602,6 +628,8 @@ They're in three groups: **Putting it together**, **Materials** and **Where it g
   away whole, stay hidden.
 - **Set up its toggles.** Untick it, and its toggles aren't kept under [Toggles](#toggles).
 - **With its particle systems.** Untick it, and they're all left out. See [Particles](#particles).
+- **With its baked lighting.** Untick it, and a scene comes in without the light Unity baked. It needs **With Unity's materials** on. See
+  [Baked lighting](#baked-lighting).
 - **Where it goes.** **Scale** makes it bigger or smaller, from Unity's size, and **At the 3D cursor** brings it in where the 3D cursor
   is, rather than where it is in its file. An outfit put on an avatar that's in your file stays the avatar's size, on the avatar.
 
@@ -785,6 +813,9 @@ in as it should, it's a warning. It can say:
 | **Shape keys the prefab sets on parts Hoard couldn't find: Name.** | **New in 0.8.0.** The setting is for a part it couldn't find, and the model has more than one skinned mesh |
 | **Imported Showroom: 120 objects.** | **New in 0.8.0.** A scene is in, with how many objects |
 | **Not brought in: 3 lights, 1 camera.** | **New in 0.8.0.** What a scene has that stays in Unity |
+| **Parts lit by its baked lighting: 120.** | **New in 0.11.0.** How many parts of a scene have their light from Unity. See [Baked lighting](#baked-lighting) |
+| **Of those, lit evenly...: 30.** | **New in 0.11.0.** Parts with the right brightness, but no shadows across them. See [Baked lighting](#baked-lighting) |
+| **Hoard couldn't find or read its baked lighting.** | **New in 0.11.0.** The scene was baked, but the file its lighting is in isn't in the download or the project, or can't be read |
 | **Its animation is read from the file as it plays...** | See [Importing a model](#importing-a-model) |
 
 A message names the first few problems, and the rest are left out of it.
