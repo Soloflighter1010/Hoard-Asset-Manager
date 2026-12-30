@@ -8,6 +8,14 @@ button and setting, and what its messages mean.
 
 In the 3D View, open the sidebar (press **N**) and choose the **Hoard** tab.
 
+![The Hoard tab beside the 3D View, with the mascot brought in](https://hoard.furryup.link/img/docs/blender-tab-en.webp)
+
+1. What's listed: your downloads, or your Unity projects.
+2. Search by name, creator, store or tag.
+3. Big pictures or a list, and how big the pictures are.
+4. Click a product's name to choose it.
+5. Hides products with nothing for Blender in them.
+
 - **Find a product:** everything Hoard has downloaded, with its picture. Search by name, creator, store or tag, or show
   one store or one of your [sets](Sets). **Only what Blender may open** hides products with no model, `.blend` file or
   archive in them.
@@ -58,6 +66,14 @@ one step.
 It's in English, Japanese and Korean, whichever Blender is in.
 
 ## Seeing what's in a download
+
+![A chosen product, with the files in its download](https://hoard.furryup.link/img/docs/blender-product-en.webp)
+
+1. What's in the download, by kind.
+2. Click a file's name to choose it. The button beside it imports it.
+3. **Import** brings the chosen one in.
+4. The gear shows the [import settings](#import-settings).
+5. **What's in It** lists its parts, without importing it.
 
 - **In its folders** (0.7.0). When there are more than a few files, you see them in the folders they're in. Click a folder to open it, and the line
   above the list to go back out. The folder button beside the search turns this off, for one long list. Where the files came from has

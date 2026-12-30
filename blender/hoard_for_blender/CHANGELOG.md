@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.11.1
+
+- **Fixed: some Japanese and Korean words were Blender's, with another meaning.** Korean **Project**, under **Send to Unity**, said
+  "projection", and Korean **Scale** said "accumulation" in some Blenders. Each button and setting now says what the guide calls it.
+- **The guide has pictures,** with numbers on what to press.
+
 ## 0.11.0
 
 - **A scene's baked lighting.** Import a Unity scene, and its parts are lit as they were baked in Unity, by Unity itself or by Bakery, with

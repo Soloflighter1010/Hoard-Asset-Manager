@@ -501,6 +501,41 @@ def its_icons_and_words():
     view.language = was
 
 
+def its_own_words_and_not_blenders():
+    """Blender has its own Japanese and Korean for some of the add-on's words, and uses those first: "Project" would be a
+    projection. Everything it says, and every button, setting and choice, reads as its words.json has it."""
+    import ast
+    import json
+    from typing import get_type_hints
+    held = json.loads((Path(words.__file__).parent / "words.json").read_text("utf-8"))
+    asked = []   # (its English, what Blender looks it up under, where it is)
+    for module in [m for n, m in sorted(sys.modules.items()) if n.startswith(f"{NAME}.")]:
+        for cls in [c for c in vars(module).values() if isinstance(c, type) and c.__module__ == module.__name__ and issubclass(c, bpy.types.bpy_struct)]:
+            if hasattr(cls, "bl_label"):
+                asked.append((cls.bl_label, getattr(cls, "bl_translation_context", "") or ("Operator" if issubclass(cls, bpy.types.Operator) else "*"), cls.__name__))
+            for name in get_type_hints(cls):
+                prop = getattr(cls, "bl_rna", None) and cls.bl_rna.properties.get(name)
+                if prop:
+                    asked += [(said, prop.translation_context or "*", f"{cls.__name__}.{name}")
+                              for said in (prop.name, *(i.name for i in getattr(prop, "enum_items_static", ()))) if said != name]   # (one that's never shown has no name)
+        for n in ast.walk(ast.parse(Path(module.__file__).read_text("utf-8"))):   # what's drawn as it is
+            if isinstance(n, ast.Call) and getattr(n.func, "attr", "") in ("label", "prop", "menu", "popover", "operator") and not any(k.arg == "translate" for k in n.keywords):
+                asked += [(k.value.value, "Operator" if n.func.attr == "operator" else "*", f"{module.__name__}:{n.lineno}")
+                          for k in n.keywords if k.arg == "text" and isinstance(k.value, ast.Constant)]
+    assert len(asked) > 120 and any("." in where for _, _, where in asked), len(asked)   # (settings among them)
+    view, wrong = bpy.context.preferences.view, []
+    was, view.use_translate_interface = view.language, True
+    for lang, language in words.LANGUAGES.items():
+        view.language = language
+        wrong += [(lang, said, words.say(said)) for said, there in held[lang].items() if words.say(said) != there]
+        for said, context, where in asked:
+            there = bpy.app.translations.pgettext_iface(said, context)
+            if there != held[lang].get(said, said):
+                wrong.append((lang, said, there, where))
+    view.language = was
+    same(wrong, [], "Blender's words in place of its own")
+
+
 def a_name_keeps_its_room():
     """A row gives a long creator's name a third at most, a short one what it needs, and a narrow sidebar none."""
     from types import SimpleNamespace as Some
@@ -2974,7 +3009,7 @@ for t in [the_library, choosing_a_product, a_unity_avatar_with_its_textures, sav
           several_models_at_once, ticks_go_with_their_product, one_that_wont_open_doesnt_stop_the_rest,
           one_that_wont_come_out_doesnt_stop_the_rest, the_next_goes_in_the_products_own, esc_between_two, without_textures, a_zip_with_its_textures_beside_it, a_package_in_a_zip, every_kind_of_model, a_blend_file, a_blend_file_asks,
           pictures, from_edit_mode, what_wont_open, a_catalog_something_else_changed, the_credits, a_search_while_it_reloads,
-          a_folder_chosen_from_an_open_file, a_newer_download, its_icons_and_words, a_name_keeps_its_room, big_pictures, every_press_makes_them_bigger, the_files_in_a_product_are_pictures_too, an_image_drawn_big_is_sharp, pictures_are_read_a_few_at_a_time,
+          a_folder_chosen_from_an_open_file, a_newer_download, its_icons_and_words, its_own_words_and_not_blenders, a_name_keeps_its_room, big_pictures, every_press_makes_them_bigger, the_files_in_a_product_are_pictures_too, an_image_drawn_big_is_sharp, pictures_are_read_a_few_at_a_time,
           each_file_has_a_picture, one_damaged_image_doesnt_stop_the_others, whats_in_a_prefab, from_a_unity_project, a_model_of_yours_goes_to_a_unity_project, only_in_the_projects_own_assets, kept_in_the_asset_browser, a_picture_of_something_of_your_own, a_pictures_edge_is_mended, animated_pictures, an_avatar_as_unity_has_it, an_outfit_goes_on_the_avatar_thats_here, an_outfit_with_no_avatar_to_go_on,
           into_a_collection_thats_hidden, an_avatar_whose_model_was_unpacked, an_outfit_thats_unusual_in_every_way, how_big_an_outfits_bones_become, an_avatars_toggles, toggles_of_what_an_avatar_is_given, one_model_used_twice, a_hard_part_on_an_outfits_own_bone, a_model_with_one_top_node,
           a_models_own_materials, two_groups_of_one_bone, a_bone_scaled_to_nothing, the_list_after_a_new_file, how_far_an_import_has_got, a_prefab_thats_stopped_leaves_nothing, prefabs_with_something_missing, a_unity_material,

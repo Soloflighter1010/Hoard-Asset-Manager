@@ -439,6 +439,12 @@ went on one.
 Select an avatar you've imported, or any part of it, and open **Toggles**. Its toggles are listed, under the menus they're in: the toggles
 and buttons of its own menu in VRChat, worked out from its animators, and those made with VRCFury.
 
+![An avatar's toggles in Hoard's tab: its party hat on, and its bow off](https://hoard.furryup.link/img/docs/blender-toggles-en.webp)
+
+1. Blue is on: the party hat shows.
+2. Grey is off: the bow is hidden. Click one to change it.
+3. Effects can have toggles too, such as these sparkles.
+
 - Each one shows or hides what it does in VRChat, and sets the same shape keys, so the body under a jacket is hidden with the jacket
   on.
 - What two toggles set is as the last one that's on has it, and as it was before any when none is.
@@ -461,6 +467,14 @@ each arm and leg two controls, and leaves you in Pose Mode:
 
 Orange is the avatar's left, and blue its right. Adding them doesn't change the pose, except that an elbow or a knee that was bent
 slightly the wrong way goes to its usual side.
+
+![An avatar with pose controls, its left hand raised by its ring](https://hoard.furryup.link/img/docs/blender-pose-en.webp)
+
+1. The ring at a hand: move it, and the arm follows.
+2. The ring at a foot, for the leg.
+3. How much each limb follows its ring.
+4. **IK** and **FK**, for each limb.
+5. Takes the controls away.
 
 | For each limb | What it does |
 |---|---|
@@ -492,6 +506,12 @@ timeline to see them.
 ### Showing and hiding them
 
 **Particles**, in Hoard's tab, lists the particle systems of the avatar you've selected, or all of those in the scene:
+
+![Confetti and sparkles round the mascot, and Particles in Hoard's tab](https://hoard.furryup.link/img/docs/blender-particles-en.webp)
+
+1. Show them all, or hide them all.
+2. Show or hide one.
+3. Play one that plays only once, from the frame you're on.
 
 - **Show All** and **Hide All** switch all that are listed, in the viewport and in renders.
 - Each one's own button shows or hides it.
@@ -587,6 +607,11 @@ Its [import settings](#import-settings) are a prefab's, but for **Merge armature
 **New in 0.11.0.** Most worlds have their light worked out in Unity ahead of time, and kept in pictures called lightmaps. With **With its baked
 lighting** ticked, each part of a scene gets its own piece of that light, so the scene is lit with no lights in Blender.
 
+![The mascot in a room lit by the light Unity baked for it](https://hoard.furryup.link/img/docs/blender-lighting-en.webp)
+
+1. Turns the baked light off and on.
+2. How strong it is.
+
 - **What's read:** what Unity's own lightmapper keeps with a scene, and what Bakery keeps.
 - **Baked Lighting**, in Hoard's tab, turns it off and on for everything it lights in your file, and sets its **Strength**. Off, your own
   lights light the scene.
@@ -604,6 +629,15 @@ lighting** ticked, each part of a scene gets its own piece of that light, so the
 
 **New in 0.8.0.** **Import** shows the settings for that kind of file first, with **Import** to go on and **Cancel** to change nothing.
 They're kept in Blender's preferences, so each import starts with what you chose last, in every file you open.
+
+![The settings that come before an import](https://hoard.furryup.link/img/docs/blender-settings-en.webp)
+
+1. Puts an outfit on the avatar's own bones.
+2. What's switched off in Unity comes in hidden.
+3. Keeps the avatar's toggles, for [Toggles](#toggles).
+4. Makes materials like Unity's.
+5. Bigger or smaller than in Unity.
+6. Untick this to import straight away next time.
 
 | Setting | Models | Prefabs | Scenes | Unity materials | On at first |
 |---|---|---|---|---|---|
@@ -651,6 +685,13 @@ Choose **Unity projects** at the top of the tab to import from the projects on H
 for them, the one you opened from Hoard last first. Choose one to see the prefabs, scenes, models, materials and images in its
 **Assets** folder, and in the packages kept in its **Packages** folder. Importing works as it does from a download.
 
+![A Unity project in Hoard's tab, with the avatar in it](https://hoard.furryup.link/img/docs/blender-projects-en.webp)
+
+1. Choose **Unity projects**.
+2. Click a project's name to choose it.
+3. What's in it, by kind.
+4. **Import** brings in the one you've chosen.
+
 - **Importing changes nothing in a project.** Its files are read where they are, whether it's open in Unity or not. Files and folders
   whose names begin with a dot or end with `~`, which Unity passes by, are left out, and so is anything through a link.
 - **Your `.blend` file doesn't say which project something came from,** or where that is. A project's things aren't in your credits
@@ -669,6 +710,13 @@ When none are listed, the tab says to open **Projects** in the Hoard app once.
 
 Select a model and open **Send to Unity** to put it in one of the projects on Hoard's **Projects** page, as an `.fbx` in its
 **Assets**.
+
+![The mascot selected, and Send to Unity in Hoard's tab](https://hoard.furryup.link/img/docs/blender-send-en.webp)
+
+1. The project it goes to.
+2. The folder, and the file's name.
+3. Whether its pictures go in the file too.
+4. Sends what you've selected.
 
 - **Project:** which one it goes to.
 - **Folder:** where in the project, **Assets/From Blender** unless you name another. It's made if it isn't there. It has to be inside
@@ -693,6 +741,13 @@ Unity takes it in when you go back to it.
 ## In This File and your credits
 
 **In This File** lists the products your `.blend` file uses, with each one's creator:
+
+![In This File, with the product the mascot came from](https://hoard.furryup.link/img/docs/blender-credits-en.webp)
+
+1. Selects everything from that product.
+2. Keeps it in the Asset Browser.
+3. How the list is written.
+4. **Copy Credits** copies it.
 
 - The arrow selects everything from that product.
 - The button with books on it keeps it in the [Asset Browser](#the-asset-browser).

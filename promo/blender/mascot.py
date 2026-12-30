@@ -93,21 +93,27 @@ def ball(bm, where, radius, stretch=(1, 1, 1)):
     bmesh.ops.translate(bm, verts=made, vec=where)
 
 
-bpy.ops.wm.read_factory_settings(use_empty=True)
-bpy.ops.preferences.addon_enable(module="io_scene_fbx")
-gold, rim, limb = material("Gold", (.87, .46, .03)), material("Rim", (.015, .011, .009)), material("Limb", (.9, .85, .77))
-line = 12 * U   # where the lid meets the box
-whole = thing("Hoard mascot", slice_of(-1, line - .03), gold, None)   # (its box: everything else hangs from it)
-dress(whole)
-dress(thing("Lid", slice_of(line + .03, 1), gold, whole))
-thing("Rim", slice_of(line - .05, line + .05, .985), rim, whole)
-for side, name in ((-1, "left"), (1, "right")):
-    leg = tube([at(11 * side, 26), at(11 * side, 43)], .075)
-    ball(leg, at(11 * side, 44.6, -.1), .15, (1, 1.55, .62))
-    thing(f"Leg {name}", leg, limb, whole)
-    up = side == 1   # its left arm hangs; the other one waves
-    arm = tube([at(27 * side, 5), at(35 * side, 3 if up else 9), at(43 * side, -10 if up else 17)], .07)
-    ball(arm, at(43 * side, -11 if up else 18), .15)
-    thing(f"Arm {name}", arm, limb, whole)
-whole.location.z = 46.4 * U + .02
-bpy.ops.export_scene.fbx(filepath=sys.argv[sys.argv.index("--") + 1], path_mode="STRIP", object_types={"MESH"})
+def main(out):
+    """The whole of it, as one model with its parts on it."""
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    bpy.ops.preferences.addon_enable(module="io_scene_fbx")
+    gold, rim, limb = material("Gold", (.87, .46, .03)), material("Rim", (.015, .011, .009)), material("Limb", (.9, .85, .77))
+    line = 12 * U   # where the lid meets the box
+    whole = thing("Hoard mascot", slice_of(-1, line - .03), gold, None)   # (its box: everything else hangs from it)
+    dress(whole)
+    dress(thing("Lid", slice_of(line + .03, 1), gold, whole))
+    thing("Rim", slice_of(line - .05, line + .05, .985), rim, whole)
+    for side, name in ((-1, "left"), (1, "right")):
+        leg = tube([at(11 * side, 26), at(11 * side, 43)], .075)
+        ball(leg, at(11 * side, 44.6, -.1), .15, (1, 1.55, .62))
+        thing(f"Leg {name}", leg, limb, whole)
+        up = side == 1   # its left arm hangs; the other one waves
+        arm = tube([at(27 * side, 5), at(35 * side, 3 if up else 9), at(43 * side, -10 if up else 17)], .07)
+        ball(arm, at(43 * side, -11 if up else 18), .15)
+        thing(f"Arm {name}", arm, limb, whole)
+    whole.location.z = 46.4 * U + .02
+    bpy.ops.export_scene.fbx(filepath=out, path_mode="STRIP", object_types={"MESH"})
+
+
+if __name__ == "__main__":
+    main(sys.argv[sys.argv.index("--") + 1])

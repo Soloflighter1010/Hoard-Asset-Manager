@@ -7,6 +7,15 @@ The bar at the top has the pages beside the logo (**Library**, **Downloads**, **
 in Downloads) and **Report a problem**. In a window without room for them, they're in the **Menu** (5.2.0 beta 4).
 **Privacy**, **Terms** and **Made with AI** stay at the bottom of the page.
 
+![The Library, with its parts numbered](https://hoard.furryup.link/img/docs/library-en.webp)
+
+1. The pages: your Library, Downloads, Local, Sets and Wishlists, Tasks and Projects.
+2. Search everything you own.
+3. A tab for each store.
+4. Filters: your tags, what's downloaded, the type of product and more.
+5. How it's sorted, and **Stack copies**, which shows copies of the same product as one tile.
+6. **Sync** reads your stores, then downloads what's new.
+
 The logo is the Heap (5.2.0 beta 4): a box for each store you use, in its colour, the Projects box with a small cube on
 it, and Hoard's gold box with its sparkle on top. It stacks itself again when you switch a store on or off in
 [Settings](Settings). Point at it and its boxes fall over and build themselves up again. With **Reduce motion**, it
@@ -91,6 +100,15 @@ page.
 Click an item to open its details. The item stays outlined in gold in the grid while its details are open, so
 you can see where it is.
 
+![A product's details, beside the Library](https://hoard.furryup.link/img/docs/library-details-en.webp)
+
+1. **Show in Downloads** for what's on your computer (**Download** for what isn't yet).
+2. **Archive**, **Hide** or **Remove from library**.
+3. A note of your own.
+4. What kind of product it is, if Hoard guessed wrong.
+5. Give it a tag.
+6. Add it to a set.
+
 Something you own on more than one store has a striped spine along the bottom of its tile, in both stores'
 colours (the tile's label says so too, for screen readers). Point at a tile, or move to it with the keyboard, and
 its picture names every store you own it on (5.2.0 beta 2).
@@ -165,6 +183,14 @@ Local and add it again from where it is now, or connect its drive. Downloads has
 Tick an item's box (it shows when you point at a tile), or Ctrl-click it (Cmd-click on a Mac); Shift-click
 another to take in everything between. **Ctrl+A** chooses everything shown, and **Esc** lets go. On a touch screen,
 choose **Select**, then tap the items. A plain click still opens an item.
+
+![Three products chosen in the Library, and the bar at the bottom](https://hoard.furryup.link/img/docs/library-select-en.webp)
+
+1. **Download** them all.
+2. **Tags**: add or take off a tag.
+3. **Sets**: put them in a set.
+4. **Projects**: put them in a Unity project.
+5. **More**: archive, hide, remove and the rest.
 
 What's chosen gets a bar at the bottom: **Download** (one job, across stores; Payhip's are left out, as Hoard
 doesn't download from Payhip), **Tags** (add or take off a tag), **Sets**, **Projects** (put what's downloaded of them

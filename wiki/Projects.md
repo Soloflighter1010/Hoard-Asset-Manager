@@ -12,6 +12,13 @@ ALCOM or the Creator Companion installed: it chooses the same package versions, 
 
 ## The list
 
+![The list of projects](https://hoard.furryup.link/img/docs/projects-en.webp)
+
+1. **New project** makes one.
+2. **Add a project...** lists one you already have.
+3. A project: choose it for its details.
+4. **Backups** of your projects.
+
 Each project shows its kind (avatars or worlds), its Unity version, and when you last opened it, on its tile too
 (6.0.0 beta 15; rest the pointer on it for the date); the one you opened
 last is marked **Last opened**. **★** makes it a favourite, at the top of the list. From 5.2.0 beta 2, a project also shows what's new for it, two ways apart: how many
@@ -79,6 +86,13 @@ with what they use and their credits, and **Add to the list**.
 
 ## A new project
 
+![The New project page](https://hoard.furryup.link/img/docs/project-new-en.webp)
+
+1. Its name.
+2. What it starts from: avatars, worlds, blank, or a template of yours.
+3. The packages and products to put in it.
+4. **Make the project**.
+
 **New project** makes one in your projects folder, from:
 
 - **VRChat Avatars** or **VRChat Worlds**: VRChat's templates (the same as ALCOM's), for Unity 2022.3.22f1 (the
@@ -136,6 +150,14 @@ template, so ALCOM can make the same project. ALCOM can't open a package inside 
 (Hoard says which).
 
 ## Managing a project
+
+![A project's page, with its packages](https://hoard.furryup.link/img/docs/project-manage-en.webp)
+
+1. **Open in Unity**.
+2. **Back up** the project to a zip.
+3. **Add packages** from your repositories.
+4. **From your library**: what Hoard put in it, and more to add.
+5. Update every package with a newer version.
 
 **Manage** shows a project, with tabs of its own: **Packages** (in columns: each package, the version installed, any
 update, and the repository it comes from), **Add
@@ -226,6 +248,12 @@ A project on Unity 2019 has to move to Unity 2022.3.22f1 first.
 From 5.2.0 beta 4, a project's **Source control** tab keeps its history with Git: what changed, and when, to look
 back on or go back to. Hoard uses the Git you have installed (get it from [git-scm.com](https://git-scm.com/downloads);
 Hoard needs 2.28 or newer), and it needs no account: a repository online is up to you.
+
+![A project's Source control tab, with one change](https://hoard.furryup.link/img/docs/project-git-en.webp)
+
+1. The branch you're on.
+2. Tick what changed.
+3. **Stage** it, then write what changed below and **Commit**.
 
 - **Set up Git...** shows first what it writes: GitHub's Unity ignore rules in `.gitignore`, and VRChat's in
   `Packages/.gitignore`, as [VRChat recommends](https://vcc.docs.vrchat.com/vpm/source-control/). The project's own

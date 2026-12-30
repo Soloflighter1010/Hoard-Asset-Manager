@@ -12,7 +12,7 @@ import bpy
 from bpy.props import BoolProperty, FloatProperty, IntProperty, StringProperty
 
 from . import contents, session
-from .words import say
+from .words import OWN, say
 
 # The import operators that ask, and which kind of file each brings in. (A .blend file has its own dialog, of what's in it: HOARD_OT_choose;
 # a picture is one of two buttons, and nothing more.)
@@ -80,7 +80,7 @@ class HoardHow(bpy.types.PropertyGroup):
     baked: BoolProperty(name="With its baked lighting", default=True,
                         description="The light Unity baked into a scene goes on its parts, from its lightmaps. Hoard's tab can turn it off "
                                     "again, under Baked Lighting")
-    scale: FloatProperty(name="Scale", default=1.0, min=0.001, max=1000.0, soft_min=0.01, soft_max=100.0, precision=3,
+    scale: FloatProperty(name="Scale", translation_context=OWN, default=1.0, min=0.001, max=1000.0, soft_min=0.01, soft_max=100.0, precision=3,
                          description="How big it comes in, from Unity's size. An outfit put on an avatar that's here stays the avatar's size")
     at_cursor: BoolProperty(name="At the 3D cursor", default=False,
                             description="It comes in where the 3D cursor is, rather than where it is in its file. An outfit put on an avatar "
