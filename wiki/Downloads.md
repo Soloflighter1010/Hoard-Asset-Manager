@@ -253,6 +253,14 @@ ETag, date and size, in `.part-info`), and only resumes when the store says it's
 
 ## The Downloads view
 
+![The Downloads page, with its parts numbered](https://hoard.furryup.link/img/docs/downloads-en.webp)
+
+1. **Asset updates**: what the stores have a newer version of.
+2. **Disk space**: what takes the most room.
+3. **File types**: only products with a `.unitypackage`, say.
+4. **Add your own** packages and folders, to [Local](Your-Own-Packages).
+5. **Download new** gets everything you haven't downloaded yet.
+
 - **Search** matches names, creators, tags and file names, with the Library's prefixes (`type:zip` is a kind of
   file here: see [Finding things](Library#finding-things)). Filter by store, creator, tag or **File types**, and
   sort by name, creator, store, **Recently added** or **Largest**. The sort you choose is the Library's too, and Hoard
@@ -315,6 +323,21 @@ ETag, date and size, in `.part-info`), and only resumes when the store says it's
   tools' IDs from their own published releases. (4.0.0 to 4.0.2 also named which of your other products those files
   are in; from 4.0.3 they aren't named, as creators share and reuse files too often to tell a real need from noise.)
   Hoard for Unity uses the same list to warn you before importing.
+
+![A downloaded product's details, with its files](https://hoard.furryup.link/img/docs/downloads-details-en.webp)
+
+1. **Open folder** shows its files on your computer.
+2. **Make an editable copy**, to change anything in it.
+3. **Look inside** a package without importing it.
+4. **Check for updates** for this product alone.
+5. **Download more of it...**: the files you left out.
+
+![Look inside, open on a package of textures](https://hoard.furryup.link/img/docs/look-inside-en.webp)
+
+1. Search in the package.
+2. Tick the files or folders you want.
+3. Extract the ones you ticked.
+4. Or **Extract everything**.
 
 ### Checking your downloads
 

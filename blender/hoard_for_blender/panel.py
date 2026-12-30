@@ -9,7 +9,7 @@ import bpy
 from bpy.props import BoolProperty, CollectionProperty, EnumProperty, FloatProperty, IntProperty, PointerProperty, StringProperty
 
 from . import contents, credits, importing, keeping, library, lighting, particles, picturing, posing, preparing, seeing, sending, session, sketching, switching
-from .words import say
+from .words import OWN, say
 
 NO_ROOM = 6                      # rows a list shows until you drag it taller
 ICONS = {contents.AVATAR: "OUTLINER_OB_ARMATURE", contents.PREFAB: "OUTLINER_COLLECTION", contents.SCENE: "SCENE_DATA", contents.MODEL: "MESH_DATA", contents.BLEND: "FILE_BLEND", contents.MATERIAL: "MATERIAL",
@@ -141,7 +141,7 @@ class HoardAsk(bpy.types.PropertyGroup):
     where: EnumProperty(name="Import from", options={"SKIP_SAVE"}, update=_filter, items=[
         ("PRODUCTS", "Downloads", "What Hoard has downloaded, and your own files in Local"),
         ("PROJECTS", "Unity projects", "The Unity projects Hoard has. They're only read: nothing in them changes")])
-    store: EnumProperty(name="Which store", description="Show one store's products", options={"SKIP_SAVE"}, update=_filter,
+    store: EnumProperty(translation_context=OWN, name="Which store", description="Show one store's products", options={"SKIP_SAVE"}, update=_filter,
                         items=[("ALL", "All stores", "")] + [(s, library.label(s), "") for s in library.STORES])
     in_set: EnumProperty(name="Your sets", description="Show the products in one of the sets you've made in Hoard",
                          options={"SKIP_SAVE"}, items=_set_names, update=_filter)
@@ -149,7 +149,7 @@ class HoardAsk(bpy.types.PropertyGroup):
                                description="Hide products with no model, .blend file or archive in them")
     rows: CollectionProperty(type=HoardRow, options={"SKIP_SAVE"})
     row: IntProperty(default=-1, options={"SKIP_SAVE"}, update=_product)
-    kind: EnumProperty(name="Files", options={"SKIP_SAVE"}, update=_kind, items=[
+    kind: EnumProperty(name="Files", options={"SKIP_SAVE"}, translation_context=OWN, update=_kind, items=[
         (contents.AVATAR, "Avatars", "Prefabs with VRChat's Avatar Descriptor, ready to use: with their materials, toggles and outfits"),
         (contents.PREFAB, "Prefabs", "What else is set up in Unity, ready to use: an outfit with its materials, or a prop"),
         (contents.SCENE, "Scenes", "Whole Unity scenes: their models and prefabs, where the scene has them, without lights, cameras or terrain"),
@@ -160,7 +160,7 @@ class HoardAsk(bpy.types.PropertyGroup):
     find: StringProperty(name="Search", description="Words in the name of a file, or of a folder it's in",
                          options={"TEXTEDIT_UPDATE", "SKIP_SAVE"}, update=_find)
     part: StringProperty(name="Search", description="Words in the name of a part, or of a material on it", options={"TEXTEDIT_UPDATE", "SKIP_SAVE"})
-    send_to: EnumProperty(name="Project", description="The Unity project it's sent to", options={"SKIP_SAVE"}, items=_your_projects)
+    send_to: EnumProperty(name="Project", description="The Unity project it's sent to", options={"SKIP_SAVE"}, translation_context=OWN, items=_your_projects)
     send_in: StringProperty(name="Folder", description="The folder in the project it goes in. It's made if it isn't there", default=sending.FOLDER)
     send_as: StringProperty(name="Name", description="What the file is called. Left empty, it's called what your model is", options={"SKIP_SAVE"})
     send_textures: BoolProperty(name="With its textures", default=False, options={"SKIP_SAVE"},
@@ -200,7 +200,7 @@ class HoardPreferences(bpy.types.AddonPreferences):
     bl_idname = __package__
     folder: StringProperty(name="Hoard's downloads folder", subtype="DIR_PATH", update=_folder,
                            description="Leave it empty to use the folder chosen in Hoard's Settings")
-    view: EnumProperty(name="Show products as", default="PICTURES", update=_shown_anew, items=[
+    view: EnumProperty(name="Show products as", default="PICTURES", translation_context=OWN, update=_shown_anew, items=[
         ("PICTURES", "Pictures", "Big pictures, a page at a time", "IMGDISPLAY", 0),
         ("LIST", "List", "A line for each product", "LONGDISPLAY", 1)])
     pictures: BoolProperty(name="Make a picture of your own files as you import them", default=True,
@@ -209,7 +209,7 @@ class HoardPreferences(bpy.types.AddonPreferences):
                                 description="Prefabs, models and materials of a project get a picture as you scroll to them. Another Blender "
                                             "draws each once, in the background")
     wide: FloatProperty(default=6.0, min=SMALLEST, max=AS_BIG_AS_IT_GOES, options={"HIDDEN"}, update=_shown_anew)   # a picture's, in buttons
-    view_files: EnumProperty(name="Show files as", default="PICTURES", update=_shown_anew, items=[
+    view_files: EnumProperty(name="Show files as", default="PICTURES", translation_context=OWN, update=_shown_anew, items=[
         ("PICTURES", "Pictures", "Big pictures, a page at a time", "IMGDISPLAY", 0),
         ("LIST", "List", "A line for each file", "LONGDISPLAY", 1)])
     wide_files: FloatProperty(default=6.0, min=SMALLEST, max=AS_BIG_AS_IT_GOES, options={"HIDDEN"}, update=_shown_anew)

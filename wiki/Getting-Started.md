@@ -28,6 +28,12 @@ says where to do it later. Run again from Settings, it can be skipped or closed 
    (the first time, only stores you already have items from are ticked). Hoard only shows and
    reads the stores you pick. You can change this later in [Settings](Settings). Hoard keeps copies of your
    files from all of them but Payhip, which it lists: you download from Payhip yourself.
+
+   ![The setup assistant asking which stores you've bought from](https://hoard.furryup.link/img/docs/setup-stores-en.webp)
+
+   1. Tick the stores you've bought from.
+   2. **Next** goes on.
+
 7. **Your Payhip shops** (only if you picked Payhip). Payhip keeps your purchases in each shop you bought
    from, not in one library, so add each shop's address, one per line. Rather not sign in to Payhip? Leave
    this empty, save each shop's library page from your usual browser, and import them all from **Stores**
@@ -35,6 +41,13 @@ says where to do it later. Run again from Settings, it can be skipped or closed 
 8. **Sign in to your stores.** Each store opens in Hoard's own window. Sign in there as usual, then close the
    window. You can sign in to the next store, or go on, straight away: what you own is read when you choose
    **Finish**. If Hoard is busy with something else, the window opens when that's done (see **Tasks**).
+
+   ![The setup assistant's step for signing in to your stores](https://hoard.furryup.link/img/docs/setup-signin-en.webp)
+
+   1. **Sign in** opens that store in Hoard's own window.
+   2. itch.io takes an API key instead: **Add API key** (see [Stores](Stores#itchio)).
+   3. **Next**, once you're signed in. The other stores can wait.
+
 9. **Where should downloads go?** A `Hoard` folder in your Documents unless you choose another. Pick a drive
    with room to spare: VRChat assets add up. Hoard keeps the files there as the stores sent them, so don't change
    them there: to change one, make an editable copy (see [Downloads](Downloads#changing-a-download-make-an-editable-copy)).
@@ -109,3 +122,9 @@ Other ways in:
 - **Stores** is where you sign in again, refresh one store, or sign out. See [Stores](Stores).
 - **Tags** organises things your way. See [Tags](Tags).
 - Want your assets in Unity? See [Hoard for Unity](Hoard-for-Unity).
+
+![The Menu, open at the top right of the page](https://hoard.furryup.link/img/docs/menu-en.webp)
+
+1. **Tags**: your tags, and the ones Hoard suggests.
+2. **Stores**: sign in, refresh or sign out.
+3. **Settings**: everything you can change.

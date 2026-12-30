@@ -12,12 +12,27 @@ page opens it in the Library). Each set is a big square tile: the picture you ch
 [Its picture](#its-picture)), or four of its products' pictures, with how many products it has and how many are
 downloaded, yours to download, or still to buy.
 
+![The Sets and Wishlists tab, with three sets](https://hoard.furryup.link/img/docs/sets-en.webp)
+
+1. **New set** makes an empty one.
+2. **Add a shared set...** adds one from a link someone sent you.
+3. **Mix and match...** picks an outfit from what you own.
+4. A set: choose it to open it.
+5. **Read my wishlists...** brings in your wishlists from the stores.
+
 Sets are chosen as products are (**Select**, or Ctrl- or Shift-click). Right-click a set, or use the selection bar,
 for **Open**, **Share...**, **Download the N not downloaded**, **New project with this set...** (5.2.0: Projects'
 **New project**, with what's downloaded of the set already in it), **Choose a picture...**, **Rename** and **Delete**;
 with several chosen, **Download** and **Delete** work on them all.
 
 Open a set and it's a folder of its products. **Sets** above its name goes back to every set.
+
+![An open set, with its products](https://hoard.furryup.link/img/docs/set-en.webp)
+
+1. Back to every set.
+2. **Share...** makes a link to it.
+3. **Add products...** from your library.
+4. Download what's in it that you haven't downloaded yet.
 
 - **The ones on this page** are their usual tiles: open one for its details, or select several and use the
   selection bar or right-click as anywhere (**Sets**, **Take out of** this set, takes them out). In a set, these
@@ -92,6 +107,12 @@ one piece of **Clothing**, one **Hair** and one **Accessory** to go with it, for
 goes by each product's [type](Tags#product-types): Hoard guesses most, and you can set one in a product's details.
 Until you have an avatar and something to go with it, it says how to set them up.
 
+![Mix and match, with an avatar, clothing, hair and an accessory picked](https://hoard.furryup.link/img/docs/mix-en.webp)
+
+1. **Keep** holds on to a pick you like.
+2. **Pick again** picks the rest again.
+3. As a **List**, or as a **Slot machine**.
+
 - **Keep** beside a pick keeps it; **Pick again** picks the rest again.
 - **Only what shares a tag with the avatar** (on to begin with) picks what has one of the avatar's tags too, such as
   its name, so it's made for it. When nothing of a type does, that pick is from all of it, and Hoard says which.
@@ -114,6 +135,13 @@ opens the link sees the set's name, your note and photos, and each product with 
 page. Pasting the link into **Add a shared set...** in their Sets tab adds the set to their Hoard: what they own
 already shows as theirs, and what they don't says where to buy it. Sets added from a link show apart from your own,
 under **Sets you added from a link** (5.2.0 beta 2; ones added before then stay with yours).
+
+![A shared set, open in the set viewer on Hoard's website](https://hoard.furryup.link/img/docs/site-set-en.webp)
+
+1. **On Booth** (or whichever store it's from) opens the product's page there.
+2. **Open in Hoard** adds the set to their own Hoard, once they say so.
+3. **Copy the link**, or a message with the set's name and its link, to pass it on.
+4. **Try it in Hoard's demo** adds the set to a Hoard that runs in the browser, for anyone who doesn't have Hoard yet.
 
 While a set is being added, a card in the corner of the window shows what Hoard is doing: opening the short link,
 then reading the set and adding its products. It then says how it went: how many products came in, how many
@@ -188,6 +216,15 @@ You can make a set without Hoard on Hoard's website, at
 [hoard.furryup.link/set.html#new](https://hoard.furryup.link/set.html#new) (5.2.0). Give it a name and a note if
 you like, paste products' links on Booth, Gumroad, Jinxxy, Payhip or itch.io, one a line, and choose **Add them**.
 (The website only names a product from its link: it never reads a store's page.)
+
+![Making a set on Hoard's website, with two products added](https://hoard.furryup.link/img/docs/site-make-en.webp)
+
+1. The set's name.
+2. Products' links, one a line.
+3. **Add them** puts them in the set, below.
+4. Each product's name and its creator, for you to type.
+5. **18+**, for a product for adults.
+6. **Share** makes the set's link.
 
 - A web page can't read the stores' own pages, since they don't let other sites read them. So each product starts
   with what its link says (a Booth item's number, say, or the words in a Gumroad link), and you type its name and
