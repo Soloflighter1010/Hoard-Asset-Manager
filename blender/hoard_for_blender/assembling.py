@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import math
 import re
+from collections import Counter
 
 import bmesh
 import bpy
@@ -80,6 +81,8 @@ class Kit:
         self.objects, called = objects, called or {}
         self.materials = {s.material for ob in objects if ob.type == "MESH" for s in ob.material_slots}
         self.where = {ob: ob.matrix_world.copy() for ob in objects}
+        self.data = {ob: ob.data for ob in objects if ob.type == "MESH"}   # (as it came in)
+        self.shared = {data for data, many in Counter(self.data.values()).items() if many > 1}   # (Blender's own count of its users can be wrong here)
         self.rigs = [ob for ob in objects if ob.type == "ARMATURE"]
         self.meshes, self.used, self.again = {}, set(), set()
         for held in [*objects, *(ob.data for ob in objects if ob.data), *(ob.data.shape_keys for ob in objects if ob.type == "MESH" and ob.data.shape_keys)]:
@@ -258,10 +261,11 @@ class Assembler:
         _, guid, rig = found
         kit = self.kits[guid]
         base = kit.where[rig]
-        if rig in kit.used:   # (a scene with the same avatar twice: each has a skeleton of its own)
+        if rig in kit.used or kit.again:   # (a scene with the same avatar twice: each has a skeleton of its own)
             rig = rig.copy()
             rig.data = rig.data.copy()
-        kit.used.add(rig)
+        else:
+            kit.used.add(rig)
         return self.stand(rig, base, guid, top, nodes)
 
     def its_own(self, kit: Kit, guid: str, node, bones: dict, groups: list[str]) -> Rig | None:
@@ -272,7 +276,7 @@ class Assembler:
             source = next((r for r in kit.rigs if any(g in r.data.bones for g in groups)), None)
             if source is None:
                 return None
-            if source in kit.used:
+            if source in kit.used or kit.again:
                 ob = source.copy()
                 ob.data = source.data.copy()
             else:
@@ -304,6 +308,7 @@ class Assembler:
     def run(self) -> None:
         """All of it."""
         self.own: dict = {}
+        self.linked: dict = {}               # {(a mesh, its materials): the mesh data that's that}, of a model's objects that are of one mesh
         drawn = [n for n in self.prefab.nodes if n.mesh]
         rig = self.body()
         if rig is not None:
@@ -328,8 +333,9 @@ class Assembler:
             sources[node] = (kit, name)
         bound, rigid = [], []
         for node, (kit, name) in sources.items():
-            key = (node.mesh, tuple(node.materials) if node.materials is not None else None, self.light.on(node) if self.light else None) if self.share is not None and not (
-                node.skinned or node.bones or node.shapes or node in self.dressed.cut) else None
+            alike = (kit.data[kit.meshes[name]] if kit else node.mesh, tuple(node.materials) if node.materials is not None else None, self.light.on(node) if self.light else None)
+            plain = not (node.skinned or node.bones or node.shapes or node in self.dressed.cut)
+            key = alike if self.share is not None and plain else None
             shared = self.share.get(key) if key is not None else None
             if kit is None:
                 ob, base = (bpy.data.objects.new(name, shared) if shared is not None else primitive(name)), Matrix()
@@ -342,6 +348,13 @@ class Assembler:
                 else:
                     ob = source
                     kit.used.add(source)
+                    if shared is not None:
+                        ob.data = shared
+                    elif ob.data in kit.shared:   # (two of the model's objects are of one mesh, which has the materials: only those that look alike stay so)
+                        plain = plain and ob.data.shape_keys is None
+                        ob.data = plain and self.linked.get(alike) or ob.data.copy()
+                        if plain:
+                            self.linked[alike] = ob.data
             ob.parent = None
             self.call(ob, bpy.data.objects, node.name)
             if shared is None:   # (one that's shared is called what it is: the model's mesh, or Unity's cube)
@@ -890,6 +903,7 @@ def clear(kits: dict[str, Kit]) -> None:
     models name, which Unity's took the place of."""
     meshes, rigs, materials = set(), set(), set()
     for kit in kits.values():
+        meshes.update(kit.data.values())
         for ob in kit.objects:
             data = ob.data
             if ob.type == "MESH":

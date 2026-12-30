@@ -196,6 +196,9 @@ for name in ("House", "Roof"):   # (a flat one each: its second UV map, for a li
     for corner, one in zip(second.data, flat.data.uv_layers[0].data):
         corner.uv = (one.uv[0] / 2, one.uv[1])
 bpy.ops.export_scene.fbx(filepath=str(out / "house.fbx"), add_leaf_bones=False)
+left, right = bpy.data.objects["House"], bpy.data.objects["Roof"]   # (the same again, as two objects of one mesh)
+left.name, right.name, right.data, right.location.x = "Left post", "Right post", left.data, 2
+bpy.ops.export_scene.fbx(filepath=str(out / "posts.fbx"), add_leaf_bones=False)
 empty()
 cube("Rusk", [material("Body"), material("\u9aea Hair"), material("Body.001")])   # (a Body.001 of its own)
 bpy.ops.export_scene.fbx(filepath=str(out / "avatar.fbx"))

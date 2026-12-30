@@ -271,7 +271,7 @@ class YourUnityProjects(Built):
         before = everything(self.mine)
         held = self.contents.look_in_project(self.lib, p, self.home / "kept")
         names = {k: sorted(i.name for i in held.of(k)) for k in self.contents.ORDER}
-        self.assertEqual(names["MODEL"], ["Cape.fbx", "House.fbx", "Jacket.fbx", "Kitsu.fbx", "Odd.fbx", "Old jacket.fbx", "Single.fbx", "not seen yet.fbx"], "not what Unity passes by, nor its own Library")
+        self.assertEqual(names["MODEL"], ["Cape.fbx", "House.fbx", "Jacket.fbx", "Kitsu.fbx", "Odd.fbx", "Old jacket.fbx", "Posts.fbx", "Single.fbx", "not seen yet.fbx"], "not what Unity passes by, nor its own Library")
         self.assertEqual(names["MATERIAL"], ["Base.mat", "Cloth.mat", "Red.mat", "Shiny.mat", "Skin.mat", "Spark.mat"], "with those of packages kept in it")
         self.assertIn("Kitsu.prefab", names["AVATAR"])
         self.assertIn("Jacket.prefab", names["PREFAB"])

@@ -130,12 +130,17 @@ def tiny_house() -> bytes:
     return tiny([("House", None, (0, 0, 0), {"mesh": "House", "materials": ["Brick"]}), ("Roof", None, (0, 1, 0), {"mesh": "Roof", "materials": ["Brick"]})])
 
 
+def tiny_posts() -> bytes:
+    """The other one, whose two objects are of one mesh in make_models.py's."""
+    return tiny([(name, None, (x, 0, 0), {"mesh": "House", "materials": ["Brick"]}) for name, x in (("Left post", 0), ("Right post", 2))])
+
+
 def quad(number: int, material: str) -> list:
     """One of Unity's quads on an object, and what draws it."""
     return [(k, n, name, {**more, **({"m_Mesh": "{fileID: 10210, guid: 0000000000000000e000000000000000, type: 0}"} if k == 33 else {})}) for k, n, name, more in cube(number, material)]
 
 
-def scenes(house: bytes) -> tuple[dict, dict]:
+def scenes(house: bytes, posts: bytes) -> tuple[dict, dict]:
     """({a GUID: (its path, its bytes)}, {a GUID: its .meta}). What's in them:
 
     - Lit.unity, lit by Unity. Wall and Gate: quads in red, the first on the lower left quarter of the first lightmap (red), the second on all of
@@ -145,6 +150,7 @@ def scenes(house: bytes) -> tuple[dict, dict]:
     - Baked.unity, by Bakery: Wall on the lower left quarter of the first lightmap, Shed (a cube) on all of the second; and House.fbx again, its
       house on the second lightmap, by the stand-in the scene has for it. Unity's own is there too, and says otherwise.
     - Lost.unity: Lit.unity without the file its lighting is in. Apart.unity: the same, whose file is in a package of its own (apart()).
+    - Posts.unity: Posts.fbx in red, its left post on all of the first lightmap and its right one on all of the second.
     """
     drawn = {name: n for n, (what, name) in fbxparts.numbers(fbxparts.read(house)).items() if what == "MeshRenderer"}
     first = hdr([[DARK, DARK, DARK, GREEN], [DARK, DARK, DARK, GREEN], [RED, RED, DARK, DARK], [RED, RED, DARK, DARK]])
@@ -167,9 +173,12 @@ def scenes(house: bytes) -> tuple[dict, dict]:
         "bakedScaleOffset": [f"{{x: {x}, y: {y}, z: {z}, w: {w}}}" for x, y, z, w in (low, whole, whole, whole)]})
     baked = text(*settings("LightingData.asset"), *standing(WALL, "Wall", 0, quad), *standing(SHED, "Shed", 2, cube), used(LODGE, "House.fbx", red),
                  stand_in(70, 23, "MeshRenderer", "House.fbx", drawn["House"], LODGE), *thing(60, "!ftraceLightmaps", 0, (0, 0, 0), [bakery]))
-    files = {"Lit.unity": ("Scenes/Lit.unity", lit), "Baked.unity": ("Scenes/Baked.unity", baked), "Lost.unity": ("Scenes/Lost.unity", lost), "Apart.unity": ("Scenes/Apart.unity", further), "House.fbx": ("Models/House.fbx", house),
+    two = {name: n for n, (what, name) in fbxparts.numbers(fbxparts.read(posts)).items() if what == "MeshRenderer"}
+    both = text(*settings("Posts lighting.asset"), used(HOUSE, "Posts.fbx", [(n, "m_Materials.Array.data[0]", ref("Red.mat", 2100000, 2)) for n in two.values()]))
+    theirs = lighting([GUID["Light 0.hdr"], GUID["Light 1.hdr"]], [(two["Left post"], HOUSE, 0, whole), (two["Right post"], HOUSE, 1, whole)])
+    files = {"Posts.unity": ("Scenes/Posts.unity", both), "Posts lighting.asset": ("Scenes/Posts/LightingData.asset", theirs), "Posts.fbx": ("Models/Posts.fbx", posts), "Lit.unity": ("Scenes/Lit.unity", lit), "Baked.unity": ("Scenes/Baked.unity", baked), "Lost.unity": ("Scenes/Lost.unity", lost), "Apart.unity": ("Scenes/Apart.unity", further), "House.fbx": ("Models/House.fbx", house),
              "LightingData.asset": ("Scenes/Lit/LightingData.asset", said), "Light 0.hdr": ("Scenes/Lit/Light 0.hdr", first), "Light 1.hdr": ("Scenes/Lit/Light 1.hdr", second)}
-    return {GUID[n]: (f"Assets/Kitsu/{path}", data) for n, (path, data) in files.items()}, {GUID["House.fbx"]: sample_prefabs.meta("House.fbx", {})}
+    return {GUID[n]: (f"Assets/Kitsu/{path}", data) for n, (path, data) in files.items()}, {GUID[n]: sample_prefabs.meta(n, {}) for n in ("House.fbx", "Posts.fbx")}
 
 
 def apart() -> dict:

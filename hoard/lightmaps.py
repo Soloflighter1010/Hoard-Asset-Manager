@@ -21,13 +21,23 @@ _WHERE = ("x", "y", "z", "w")
 
 
 class Baked:
-    """maps (the lightmaps' GUIDs, in order), and lit ({a node: (which of them, (how much of it across, and up, and where that begins across, and
-    up))}); missing: the scene has some, but it isn't here, or can't be read."""
+    """maps (the GUIDs of the lightmaps that are used), and lit ({a node: (which of them, (how much of it across, and up, and where that begins
+    across, and up))}); missing: the scene has some, but it isn't here, or can't be read."""
 
     def __init__(self):
         self.missing = False
         self.maps: list[str] = []
         self.lit: dict = {}
+
+    def keep(self, pieces) -> None:
+        """Note the parts' pieces: [(a node or None, some lightmaps, which of them, (where it is))]. One that's no piece of a lightmap there is
+        is passed by, and of two for one part, the later counts."""
+        found = {}
+        for node, maps, which, where in pieces:
+            if node is not None and 0 <= which < len(maps) and maps[which] and where[0] and where[1] and all(abs(v) < 1e4 for v in where):
+                found[node] = (maps[which], where)
+        self.maps = list(dict.fromkeys(guid for guid, _ in found.values()))
+        self.lit = {node: (self.maps.index(guid), where) for node, (guid, where) in found.items()}
 
 
 def uv_map(meta: str) -> int | None:
@@ -39,68 +49,60 @@ def uv_map(meta: str) -> int | None:
 
 
 def named(text: bytes) -> str | None:
-    """The file a scene has its baked lighting in, by its GUID: None without one, or when Bakery has some in the scene itself."""
+    """The file a scene says Unity has its baked lighting in, by its GUID, or None."""
     found = _NAMED.search(text)
-    return found[1].decode() if found and found[1] != UNITYS_OWN and not _BAKERYS.search(text) else None
+    return found[1].decode() if found and found[1] != UNITYS_OWN else None
 
 
 def baked(made, text: bytes, data) -> Baked:
-    """A scene's baked lighting: Bakery's when it has some, or Unity's own. made: the scene (prefabs.Prefab); text: its file; data(a GUID, how
-    much at most): another file's, or None."""
-    out = Baked()
-    _bakery(made, out)
-    found = _NAMED.search(text) if not out.lit else None
-    if found is None or found[1] == UNITYS_OWN:
-        return out
-    held = data(found[1].decode(), MAX_LIGHTING)
-    out.missing = held is None
-    if held:
+    """A scene's baked lighting: Unity's own, and Bakery's over it, part by part, as they are in Unity. made: the scene (prefabs.Prefab); text:
+    its file; data(a GUID, how much at most): another file's, or None."""
+    out, pieces, guid = Baked(), [], named(text)
+    if guid is not None:
+        held = data(guid, MAX_LIGHTING)
         try:
-            _unitys(made, held, out)
+            pieces = list(_unitys(made, held or b""))
         except (unitybinary.Unreadable, KeyError, TypeError, AttributeError, IndexError):
-            out = Baked()
             out.missing = True
+    out.keep([*pieces, *_bakerys(made)])
+    if out.lit and _BAKERYS.search(text):   # (lit by Bakery, a scene can do without Unity's)
+        out.missing = False
     return out
 
 
-def _keep(out: Baked, node, which: int, where: tuple, begin: int = 0) -> None:
-    """Note one part's piece, when it's one: there's such a lightmap, and the piece is some of it."""
-    if node is not None and 0 <= which < len(out.maps) - begin and out.maps[begin + which] and where[0] and where[1] and all(abs(v) < 1e4 for v in where):
-        out.lit[node] = (begin + which, where)
-
-
-def _unitys(made, held: bytes, out: Baked) -> None:
-    """Unity's own."""
+def _unitys(made, held: bytes):
+    """Unity's own: (a node or None, the lightmaps, which, which piece) of each part."""
     file = unitybinary.File(held)
     number = next((n for n, kind in file.objects.items() if kind == LIGHTING), None)
     if number is None:
-        return
+        raise unitybinary.Unreadable("it's something else")
     said = file.read(number, ("m_Lightmaps", "m_LightmappedRendererData", "m_LightmappedRendererDataIDs"))
 
     def guid(ref: dict) -> str:
         """Which file a field names."""
         n = ref["m_FileID"]
         return file.outside[n - 1] if 0 < n <= len(file.outside) and ref["m_PathID"] else ""
-    out.maps = [guid(m["m_Lightmap"]) for m in said["m_Lightmaps"][:MAX_MAPS]]
+    maps = [guid(m["m_Lightmap"]) for m in said["m_Lightmaps"][:MAX_MAPS]]
     for whose, piece in zip(said["m_LightmappedRendererDataIDs"], said["m_LightmappedRendererData"]):
         where = piece["lightmapST"]
-        _keep(out, made.at(whose["targetObject"], whose["targetPrefab"]), piece["lightmapIndex"], tuple(num(where[k]) for k in _WHERE))
+        yield made.at(whose["targetObject"], whose["targetPrefab"]), maps, piece["lightmapIndex"], tuple(num(where[k]) for k in _WHERE)
 
 
-def _bakery(made, out: Baked) -> None:
-    """Bakery's: each of its scripts has lightmaps of its own."""
+def _bakerys(made):
+    """Bakery's, as _unitys gives Unity's: each of its scripts has lightmaps of its own."""
+    many = 0
     for node in made.nodes:
         for _script, fields in node.scripts:
             if not all(k in fields for k in ("maps", "bakedRenderers", "bakedIDs", "bakedScaleOffset")):
                 continue
             maps, parts, which, where = (fields[k] for k in ("maps", "bakedRenderers", "bakedIDs", "bakedScaleOffset"))
-            if not all(isinstance(v, list) for v in (maps, parts, where)) or len(out.maps) + len(maps) > MAX_MAPS:
+            if not all(isinstance(v, list) for v in (maps, parts, where)) or many + len(maps) > MAX_MAPS:
                 continue
-            begin = len(out.maps)
-            out.maps += [str(m.get("guid") or "") if isinstance(m, dict) else "" for m in maps]
+            many += len(maps)
+            maps = [str(m.get("guid") or "") if isinstance(m, dict) else "" for m in maps]
             for part, n, piece in zip(parts, _numbers(which), where):
                 if isinstance(part, dict) and isinstance(piece, dict):
-                    _keep(out, made.by_number.get(whole(part.get("fileID"))), n, tuple(num(piece.get(k)) for k in _WHERE), begin)
+                    yield made.by_number.get(whole(part.get("fileID"))), maps, n, tuple(num(piece.get(k)) for k in _WHERE)
 
 
 def _numbers(value) -> list[int]:

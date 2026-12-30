@@ -162,7 +162,8 @@ class Light:
     def finish(self) -> None:
         """Light what put() left, once models' own materials are as they'll be; then take away those that only their copies are used of."""
         for ob, n, which, uv in self.later:
-            ob.data.materials[n] = self.copy(ob.data.materials[n] or self.plain(), which, uv)
+            slot = ob.material_slots[n]   # (a model's can be on its object, not its mesh)
+            slot.material = self.copy(slot.material or self.plain(), which, uv)
         self.later.clear()
         for m in {m for m, *_ in self.made}:
             if not m.users:
@@ -270,7 +271,11 @@ def unlit(objects):
             shader = next((n for n in nodes if n.type == "BSDF_PRINCIPLED"), None)
             if group is None or shader is None:
                 continue
+            fed = {own for own in ("Base Color", "Emission Color") if any(link.from_node == group for link in shader.inputs[own].links)}
+            fed |= {"Emission Strength"} if "Emission Color" in fed else set()
             for name, own in GIVEN:
+                if own not in fed:   # (what you've changed since stays as you have it)
+                    continue
                 given, socket = group.inputs[name], shader.inputs[own]
                 was = socket.default_value if socket.type == "VALUE" else tuple(socket.default_value)
                 held.append((m.node_tree.links, socket, was, socket.links[0].from_socket if socket.is_linked else None))

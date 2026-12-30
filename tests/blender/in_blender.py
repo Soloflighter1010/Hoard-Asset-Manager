@@ -2706,6 +2706,15 @@ def a_scenes_baked_lighting():
         ask.where = "PRODUCTS"
 
 
+def two_parts_of_one_mesh_each_have_their_own_light():
+    said, made = scene_put_together(path="Assets/Kitsu/Scenes/Posts.unity")
+    assert "Parts lit by its baked lighting: 2." in said, said
+    left, right = (drawn(made[n], ABOVE)[:2, :5].reshape(-1, 3).mean(axis=0) for n in ("Left post", "Right post"))
+    assert left[0] > 1 and left[2] < 1e-3 and right[2] > 0.001 and right[0] < 1e-3, (left, right)
+    assert made["Left post"].data != made["Right post"].data
+    same([m.name for m in bpy.data.meshes if not m.users], [])
+
+
 def lighting_in_another_package():
     """A scene's baked lighting that's in a package of its own, of the same product."""
     said, made = scene_put_together(path="Assets/Kitsu/Scenes/Apart.unity")
@@ -2732,6 +2741,13 @@ def a_lit_part_goes_to_unity_as_it_was():
         same([k.from_node for k in shader.inputs["Base Color"].links], [texture])
         same((len(shader.inputs["Emission Color"].links), shader.inputs["Emission Strength"].default_value), (0, 0.0))
     same(how(), before)
+    # what you've changed since on the shader itself goes as you have it
+    links.remove(shader.inputs["Base Color"].links[0])
+    shader.inputs["Base Color"].default_value, shader.inputs["Metallic"].default_value = (0, 1, 0, 1), 1.0
+    with lighting.unlit([gate]):
+        same((len(shader.inputs["Base Color"].links), tuple(shader.inputs["Base Color"].default_value), shader.inputs["Metallic"].default_value), (0, (0, 1, 0, 1), 1.0))
+    links.new(group.outputs["Base Color"], shader.inputs["Base Color"])
+    before = how()
     bpy.ops.object.select_all(action="DESELECT")
     gate.select_set(True)
     project = next(p for p in sending.projects() if p.name == "My Avatar")
@@ -2812,6 +2828,10 @@ def a_crowded_scene():
         same({o.parent for o in c.objects if o.type == "MESH"}, {rig}, c.name)
         hat = next(o for o in c.objects if o.name.startswith("Hat"))
         same(at(hat), [x, 0, 1.75], f"{c.name}'s hat on its own head")
+    # and each is the skeleton as the model has it, whatever was done with the other's
+    same(*([(b.name, b.parent.name if b.parent else "", [round(v, 4) for v in (*b.head_local, *b.tail_local)]) for b in rig.data.bones] for rig in rigs))
+    same(*([(p.name, [round(v, 4) for row in p.matrix for v in row]) for p in rig.pose.bones] for rig in rigs))
+    same([o.name for o in bpy.data.objects if not o.users_collection], [], "nothing of the original is left")
     same(at(made["Stone 10"]), [-1, -1, 0])
 
 
@@ -2946,7 +2966,7 @@ for t in [the_library, choosing_a_product, a_unity_avatar_with_its_textures, sav
           each_file_has_a_picture, one_damaged_image_doesnt_stop_the_others, whats_in_a_prefab, from_a_unity_project, a_model_of_yours_goes_to_a_unity_project, only_in_the_projects_own_assets, kept_in_the_asset_browser, a_picture_of_something_of_your_own, a_pictures_edge_is_mended, animated_pictures, an_avatar_as_unity_has_it, an_outfit_goes_on_the_avatar_thats_here, an_outfit_with_no_avatar_to_go_on,
           into_a_collection_thats_hidden, an_avatar_whose_model_was_unpacked, an_outfit_thats_unusual_in_every_way, how_big_an_outfits_bones_become, an_avatars_toggles, toggles_of_what_an_avatar_is_given, one_model_used_twice, a_hard_part_on_an_outfits_own_bone, a_model_with_one_top_node,
           a_models_own_materials, two_groups_of_one_bone, a_bone_scaled_to_nothing, the_list_after_a_new_file, how_far_an_import_has_got, a_prefab_thats_stopped_leaves_nothing, prefabs_with_something_missing, a_unity_material,
-          a_prefabs_particle_systems, an_avatars_particles, particles_that_hardly_come, particles_looks_and_settings, a_camera_or_you_they_face, a_whole_unity_scene, a_scenes_baked_lighting, lighting_in_another_package, a_lit_part_goes_to_unity_as_it_was, baked_lighting_left_out, a_scene_from_a_unity_project, a_scene_thats_stopped_leaves_nothing, a_crowded_scene,
+          a_prefabs_particle_systems, an_avatars_particles, particles_that_hardly_come, particles_looks_and_settings, a_camera_or_you_they_face, a_whole_unity_scene, a_scenes_baked_lighting, two_parts_of_one_mesh_each_have_their_own_light, lighting_in_another_package, a_lit_part_goes_to_unity_as_it_was, baked_lighting_left_out, a_scene_from_a_unity_project, a_scene_thats_stopped_leaves_nothing, a_crowded_scene,
           a_scene_short_of_memory_stops_and_leaves_nothing,
           shape_keys_blender_never_writes, shape_keys_an_outfits_prefab_sets, shape_keys_set_past_what_unity_shows, bones_in_collections, bones_that_are_added, constraints_bones_arent_sent_to_unity, controls_to_pose_an_avatar, controls_of_one_thats_renamed_shared_or_at_rest, controls_of_one_thats_hidden, controls_that_are_keyframed, an_outfit_on_an_avatar_with_controls, whose_limbs_they_are, ticks_in_other_folders_and_searches, a_drop_thats_refused, armatures_that_arent_merged, a_bone_a_prefab_puts_a_mesh_on_instead,
           an_avatars_constraints, an_outfits_constraints_on_the_avatar_thats_here, a_matcap, a_material_onto_a_part, what_dragging_a_material_lights_up, a_card_goes_with_the_pointer,

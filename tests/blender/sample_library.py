@@ -118,8 +118,8 @@ def set_up(models: Path) -> tuple[dict, dict]:
     there = [models / f for f in ("kitsu.fbx", "jacket.fbx", "single.fbx", "cape.fbx", "odd.fbx")]
     files, metas = sample_prefabs.package(*([f.read_bytes() for f in there] if all(f.is_file() for f in there) else sample_prefabs.tiny_models()))
     files.update(sample_prefabs.scene())
-    house = models / "house.fbx"
-    lit, more = sample_lighting.scenes(house.read_bytes() if house.is_file() else sample_lighting.tiny_house())
+    house, posts = models / "house.fbx", models / "posts.fbx"
+    lit, more = sample_lighting.scenes(*((house.read_bytes(), posts.read_bytes()) if posts.is_file() else (sample_lighting.tiny_house(), sample_lighting.tiny_posts())))
     files.update(lit)
     metas.update(more)
     for name, picture in (("skin.png", "body.png"), ("cloth.png", "cloth.png"), ("matcap.png", "textures/felt.png"), ("mask.png", "body_n.png")):

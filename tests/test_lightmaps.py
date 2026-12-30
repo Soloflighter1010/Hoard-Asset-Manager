@@ -71,7 +71,7 @@ class ABinaryFile(IsolatedTestCase):
 class AScenesLighting(IsolatedTestCase):
     def setUp(self):
         self.files = Files()
-        files, metas = sample.scenes(sample.tiny_house())
+        files, metas = sample.scenes(sample.tiny_house(), sample.tiny_posts())
         self.files.files.update(files)
         self.files.metas.update(metas)
 
@@ -94,6 +94,23 @@ class AScenesLighting(IsolatedTestCase):
         """By its script in the scene, which counts over Unity's own; a part of a model by the scene's stand-in for it."""
         out, lit = self.lit("Baked.unity")
         self.assertEqual((out.maps, lit), ([GUID["Light 0.hdr"], GUID["Light 1.hdr"]], {"Wall": (0, LOW), "Shed": (1, WHOLE), "House": (1, WHOLE)}))
+        del self.files.files[GUID["LightingData.asset"]]
+        out, again = self.lit("Baked.unity")
+        self.assertEqual((again, out.missing), (lit, False), "which it can do without")
+
+    def test_both_part_by_part(self):
+        """A scene lit by Unity, with one thing in it that Bakery lit: the others keep Unity's."""
+        path, data = self.files.files[GUID["Baked.unity"]]
+        script = next(p for p in data.decode().split("--- ") if p.startswith("!u!114 ")).replace(f"{{fileID: {sample.SHED + 3}}}", f"{{fileID: {sample.STONE + 3}}}")
+        path, data = self.files.files[GUID["Lit.unity"]]
+        _, unitys = self.lit("Lit.unity")
+        self.files.files[GUID["Lit.unity"]] = (path, data + f"--- {script}".encode().replace(b"m_GameObject: {fileID: 60}", f"m_GameObject: {{fileID: {sample.STONE}}}".encode()))
+        out, lit = self.lit("Lit.unity")
+        named = lambda held: {n: (out.maps[which], where) for n, (which, where) in held.items()}   # noqa: E731
+        self.assertEqual({n: at for n, at in named(lit).items() if n != "Stone"}, {n: ([GUID["Light 0.hdr"], GUID["Light 1.hdr"]][which], where) for n, (which, where) in unitys.items()})
+        self.assertEqual(named(lit)["Stone"], (GUID["Light 1.hdr"], WHOLE))
+        del self.files.files[GUID["LightingData.asset"]]
+        self.assertEqual(set(self.lit("Lit.unity")[1]), {"Wall", "Stone"})
 
     def test_bakerys_in_a_prefab_of_its_own(self):
         """Each of its scripts has lightmaps of its own: the second's begin after the first's."""
@@ -103,7 +120,7 @@ class AScenesLighting(IsolatedTestCase):
         more = more.replace(f"- {{fileID: {sample.SHED + 3}}}\n  - {{fileID: 70}}", "- {fileID: 0}\n  - {fileID: 0}")
         self.files.files[GUID["Baked.unity"]] = (path, data + f"--- {more}".encode())
         out, lit = self.lit("Baked.unity")
-        self.assertEqual((len(out.maps), out.maps[2], lit["Shed"], lit["House"]), (4, "a" * 32, (2, LOW), (1, WHOLE)))
+        self.assertEqual((len(out.maps), out.maps[lit["Shed"][0]], lit["Shed"][1], out.maps[lit["House"][0]]), (3, "a" * 32, LOW, GUID["Light 1.hdr"]))
 
     def test_one_that_isnt_here(self):
         out, lit = self.lit("Lost.unity")
@@ -116,9 +133,9 @@ class AScenesLighting(IsolatedTestCase):
             self.assertEqual((out.missing, lit), (False, {}), "one that never had any")
 
     def test_which_file_a_scene_names_for_it(self):
-        """So it can be looked for: not Unity's own, which is none, nor when Bakery has the scene's in the scene."""
+        """So it can be looked for: not Unity's own, which is none."""
         said = {name: lightmaps.named(self.files.data(GUID[name], 1 << 30)) for name in ("Lit.unity", "Lost.unity", "Baked.unity")}
-        self.assertEqual(said, {"Lit.unity": GUID["LightingData.asset"], "Lost.unity": GUID["Lost lighting.asset"], "Baked.unity": None})
+        self.assertEqual(said, {"Lit.unity": GUID["LightingData.asset"], "Lost.unity": GUID["Lost lighting.asset"], "Baked.unity": GUID["LightingData.asset"]})
         self.assertIsNone(lightmaps.named(b"  m_LightingDataAsset: {fileID: 20201, guid: 0000000000000000f000000000000000, type: 0}\n"))
 
     def test_one_that_cant_be_read(self):

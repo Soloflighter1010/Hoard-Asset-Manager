@@ -7,7 +7,8 @@
 - **Turn it off, or up and down.** **Baked Lighting**, in Hoard's tab, has one switch and one strength for everything it lights. Off, your
   own lights light the scene.
 - **Fixed: textures on Unity's own cubes, planes and quads.** They showed as one colour. Now each side has its texture as Unity lays it.
-- **Fixed: a model that's in a scene several times.** One that keeps its own materials could be given those of another.
+- **Fixed: a model that's in a scene several times.** Some of its copies could come in at the wrong size, or with another copy's materials.
+  Two parts of a model that share one mesh could get each other's materials too.
 
 ## 0.10.0
 
