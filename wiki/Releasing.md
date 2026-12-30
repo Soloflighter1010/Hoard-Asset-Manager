@@ -280,7 +280,12 @@ The pictures in the wiki are Hoard's own pages, with numbers on what to press, i
 picture says what each number is. `python scripts/docs_pictures.py` takes them all again when the app's pages change
 (it needs Playwright and Pillow), into `site/img/docs/`, and says which things it can't find any more. To add one, add
 it to that script, then put its line and its list in the page and in its two translations. The products in them are
-the ones the website credits, so nothing else is needed to take them.
+the ones the website credits, so nothing else is needed to take them. It takes the website's own tools too (a shared
+set, making a set, the theme builder), from the pages in `site/`: they're in English in each language's pictures.
+
+Hoard for Blender's are taken in Blender itself (Linux, with Xvfb), by `python scripts/docs_pictures_blender.py`, when its
+tab changes. What it brings in is the mascot, made into an avatar with clothes to switch, sparkles and a room to stand
+in, so nobody's avatar is in them. What's shown, and what's numbered, is in `promo/blender/docs.py`.
 
 ## Checks on every change
 
