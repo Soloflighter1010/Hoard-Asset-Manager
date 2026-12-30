@@ -9,7 +9,7 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-from . import importing, library, session
+from . import importing, library, particles, session
 from .constraining import HELPER
 from .shared import rules
 
@@ -27,8 +27,9 @@ class Cant(Exception):
 
 
 def chosen(context) -> list:
-    """What's sent: the selected objects, and the armatures that move them (without which a mesh loses its weights)."""
-    out = [ob for ob in context.selected_objects if ob.type in SENT]
+    """What's sent: the selected objects, and the armatures that move them (without which a mesh loses its weights). Not particle systems:
+    Unity has its own."""
+    out = [ob for ob in context.selected_objects if ob.type in SENT and particles.MARK not in ob]
     for ob in list(out):
         for rig in (ob.find_armature(), ob.parent if ob.parent and ob.parent.type == "ARMATURE" else None):
             if rig is not None and rig not in out and rig.name in context.view_layer.objects:

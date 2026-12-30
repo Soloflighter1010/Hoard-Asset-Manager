@@ -122,6 +122,94 @@ class Maker:
         m.use_backface_culling = not look["two_sided"]
         return m
 
+    @staticmethod
+    def placed(tree, where, picture) -> None:
+        """Lay a picture where its particle says (where: a socket), instead of where its mesh's own UV map has it."""
+        into = picture.inputs["Vector"]
+        if into.is_linked:   # (it's repeated, or moved: that stays)
+            turned = into.links[0].from_node
+            into = turned.inputs["Vector"]
+            if into.is_linked:
+                tree.nodes.remove(into.links[0].from_node)
+        tree.links.new(where, into)
+
+    def particle(self, said: dict, look: dict | None, colour: str, uv: str):
+        """A particle's material. said: what shared/particles.painted() says of it. look: as make()'s, for one that's lit as the rest of the scene
+        is. colour, uv: what each particle's own colour, and its place in the picture, are called on its mesh."""
+        if said["lit"] and look:
+            m = self.make(look)
+            tree = m.node_tree
+            shader, own = next(n for n in tree.nodes if n.type == "BSDF_PRINCIPLED"), _node(tree, "ShaderNodeAttribute", -200, 700)
+            own.attribute_name = colour
+            for name, out in (("Base Color", own.outputs["Color"]), ("Alpha", own.outputs["Alpha"])):
+                socket = shader.inputs[name]
+                under = socket.links[0].from_socket if socket.is_linked else None
+                if name == "Base Color":
+                    tree.links.new(self.times(tree, out, under or tuple(socket.default_value), -100, 500), socket)
+                elif look["alpha"] != "SOLID":
+                    tree.links.new(self.maths(tree, "MULTIPLY", under or socket.default_value, out, -100, 150), socket)
+            m.use_backface_culling = False
+            return m
+        m = bpy.data.materials.new(said["name"][:60] or "Particles")
+        m.use_nodes = True
+        tree = m.node_tree
+        tree.nodes.clear()
+        end, own, where = _node(tree, "ShaderNodeOutputMaterial", 700, 0), _node(tree, "ShaderNodeAttribute", -700, -300), _node(tree, "ShaderNodeUVMap", -1200, 200)
+        own.attribute_name, where.uv_map = colour, uv
+        rgb, much = own.outputs["Color"], own.outputs["Alpha"]
+        main = self.picture(tree, said["main"], -900, 200)
+        if main:
+            self.placed(tree, where.outputs[0], main)
+            rgb, much = self.times(tree, main.outputs["Color"], rgb, -400, 200), self.maths(tree, "MULTIPLY", main.outputs["Alpha"], much, -400, -100)
+        elif said["main"] or said["dot"]:   # (Unity's own soft dot; or its picture isn't here, and a dot is nearer to it than a square)
+            middle, away = _node(tree, "ShaderNodeVectorMath", -1000, 200), _node(tree, "ShaderNodeVectorMath", -800, 200)
+            middle.operation, away.operation = "SUBTRACT", "LENGTH"
+            middle.inputs[1].default_value = (0.5, 0.5, 0.0)
+            tree.links.new(where.outputs[0], middle.inputs[0])
+            tree.links.new(middle.outputs[0], away.inputs[0])
+            near = self.maths(tree, "MAXIMUM", self.maths(tree, "SUBTRACT", 1.0, self.maths(tree, "MULTIPLY", away.outputs["Value"], 2.0, -650, 200), -500, 200), 0.0, -350, 200)
+            much = self.maths(tree, "MULTIPLY", self.maths(tree, "POWER", near, 1.6, -200, 200), much, -50, 100)
+        tint, glow = said["colour"], said["glow"]
+        bright = max(1.0, *(c + g for c, g in zip(tint, glow)))
+        if any(abs(c - 1) > 1e-3 for c in tint[:3]):
+            rgb = self.times(tree, rgb, [c / bright for c in tint[:3]], -100, 200)
+        if any(glow):
+            where_it = self.picture(tree, said["glows"], -900, -700)
+            more = [g / bright for g in glow]
+            if where_it:
+                self.placed(tree, where.outputs[0], where_it)
+                more = self.times(tree, where_it.outputs["Color"], more, -400, -600)
+            rgb = self.laid(tree, "ADD", rgb, more, 1.0, 0, 300)
+        much = self.maths(tree, "MULTIPLY", much, tint[3], 100, -100) if tint[3] < 0.999 else much
+        clear, light = _node(tree, "ShaderNodeBsdfTransparent", 200, 100), _node(tree, "ShaderNodeEmission", 200, 0)
+        light.inputs["Strength"].default_value = bright
+        tree.links.new(rgb, light.inputs["Color"])
+        how, out = said["how"], light.outputs[0]
+        if how == "cut":
+            much = self.maths(tree, "GREATER_THAN", much, said["cutoff"], 200, -200)
+        if how == "add":
+            both = _node(tree, "ShaderNodeAddShader", 450, 0)
+            tree.links.new(much if bright == 1.0 else self.maths(tree, "MULTIPLY", much, bright, 100, -250), light.inputs["Strength"])
+            tree.links.new(clear.outputs[0], both.inputs[0])
+            tree.links.new(light.outputs[0], both.inputs[1])
+            out = both.outputs[0]
+        elif how == "times":   # (what's behind it, darkened by its colour)
+            tree.links.new(self.laid(tree, "MIX", (1.0, 1.0, 1.0), rgb, much, 0, -400), clear.inputs["Color"])
+            out = clear.outputs[0]
+        elif how != "solid":
+            both = _node(tree, "ShaderNodeMixShader", 450, 0)
+            tree.links.new(much, both.inputs[0])
+            tree.links.new(clear.outputs[0], both.inputs[1])
+            tree.links.new(light.outputs[0], both.inputs[2])
+            out = both.outputs[0]
+        tree.links.new(out, end.inputs["Surface"])
+        m.diffuse_color = (*(c / bright for c in tint[:3]), 0.35)   # (in Solid view, where no material is drawn, you can see past it)
+        if bpy.app.version >= (4, 2, 0):
+            m.surface_render_method = "DITHERED" if how in ("cut", "solid") else "BLENDED"
+        else:
+            m.blend_method, m.shadow_method = {"cut": "CLIP", "solid": "OPAQUE"}.get(how, "BLEND"), "NONE"
+        return m
+
     def see_through(self, m, tree, shader, main, look: dict) -> None:
         """Its alpha, when that matters."""
         if look["alpha"] == "SOLID":
@@ -205,18 +293,21 @@ class Maker:
             tree.links.new(under, shader.inputs["Base Color"])
 
     def laid(self, tree, kind: str, under, over, much, x: float, y: float):
-        """A colour over another (None: over black), as far as much says (a socket, or 0 to 1)."""
+        """A colour over another (each a socket, or r g b; None: over black), as far as much says (a socket, or 0 to 1)."""
         mix = _node(tree, "ShaderNodeMix", x, y)
         mix.data_type, mix.blend_type = "RGBA", kind
         if hasattr(much, "links"):
             tree.links.new(much, mix.inputs[0])
         else:
             mix.inputs[0].default_value = much
-        if under is None:
-            mix.inputs[6].default_value = (0.0, 0.0, 0.0, 1.0)
+        if not hasattr(under, "links"):
+            mix.inputs[6].default_value = (*(under or (0.0, 0.0, 0.0))[:3], 1.0)
         else:
             tree.links.new(under, mix.inputs[6])
-        tree.links.new(over, mix.inputs[7])
+        if hasattr(over, "links"):
+            tree.links.new(over, mix.inputs[7])
+        else:
+            mix.inputs[7].default_value = (*over[:3], 1.0)
         return mix.outputs[2]
 
     def seen_from(self, tree, shader, cap: dict, faced: dict, y: float):

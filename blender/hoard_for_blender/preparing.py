@@ -19,12 +19,12 @@ from .words import say
 KIND_OF = {"hoard.import_model": contents.MODEL, "hoard.import_models": contents.MODEL, "hoard.import_prefab": contents.PREFAB,
            "hoard.import_scene": contents.SCENE, "hoard.import_material": contents.MATERIAL}
 # What each kind is asked, in these groups and this order. within only matters for an .fbx (shaping.py): a model of another kind isn't asked it.
-GROUPS = (("together", ("merge", "on_avatar", "held_so", "within", "hide", "toggles")),
+GROUPS = (("together", ("merge", "on_avatar", "held_so", "within", "hide", "toggles", "particles")),
           ("materials", ("textures", "unity_looks", "matcaps", "glow")),
           ("where", ("scale", "at_cursor")))
 SHOWN = {contents.MODEL: ("textures", "within", "scale", "at_cursor"),
-         **dict.fromkeys(contents.PREFABS, ("merge", "on_avatar", "held_so", "within", "hide", "toggles", "unity_looks", "matcaps", "glow", "scale", "at_cursor")),
-         contents.SCENE: ("held_so", "within", "hide", "toggles", "unity_looks", "matcaps", "glow", "scale", "at_cursor"),
+         **dict.fromkeys(contents.PREFABS, ("merge", "on_avatar", "held_so", "within", "hide", "toggles", "particles", "unity_looks", "matcaps", "glow", "scale", "at_cursor")),
+         contents.SCENE: ("held_so", "within", "hide", "toggles", "particles", "unity_looks", "matcaps", "glow", "scale", "at_cursor"),
          contents.MATERIAL: ("matcaps", "glow")}
 
 
@@ -39,6 +39,7 @@ class Settings:
     held_so: bool = True
     hide: bool = True
     toggles: bool = True
+    particles: bool = True
     unity_looks: bool = True
     matcaps: bool = True
     glow: bool = True
@@ -65,6 +66,9 @@ class HoardHow(bpy.types.PropertyGroup):
                        description="Parts that are switched off in Unity are hidden here too, in the viewport and in renders. Off, they're shown")
     toggles: BoolProperty(name="Set up its toggles", default=True,
                           description="Its menu's toggles go in Hoard's tab, under Toggles, to show and hide its parts as they do in VRChat")
+    particles: BoolProperty(name="With its particle systems", default=True,
+                            description="Unity's particle systems become Blender's: they play with the timeline, and Hoard's tab lists them, "
+                                        "under Particles, to show or hide")
     unity_looks: BoolProperty(name="With Unity's materials", default=True,
                               description="Each part gets the materials it has in Unity, made into Blender's. Off, each keeps the ones its model "
                                           "came with, and their main textures")

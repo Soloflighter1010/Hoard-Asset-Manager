@@ -8,7 +8,7 @@ from urllib.parse import quote
 import bpy
 from bpy.props import BoolProperty, CollectionProperty, EnumProperty, FloatProperty, IntProperty, PointerProperty, StringProperty
 
-from . import contents, credits, importing, keeping, library, picturing, posing, preparing, seeing, sending, session, sketching, switching
+from . import contents, credits, importing, keeping, library, particles, picturing, posing, preparing, seeing, sending, session, sketching, switching
 from .words import say
 
 NO_ROOM = 6                      # rows a list shows until you drag it taller
@@ -22,6 +22,7 @@ UNITYS = 128                     # pixels across Unity's own picture of a file: 
 BARELY = 0.01                    # buttons: how tall a material's picture says it is, so the button after it goes over it (_pressable)
 EDGES = 0.5                      # buttons: the room a box leaves around what's in it, above and below it together
 MOST_TOGGLES = 120               # of an avatar's, listed
+THROUGH = 32                     # see-through particles one behind another that Cycles should draw (Blender's own is 8)
 MOST_PARTS = 60                  # of a prefab, listed
 MOST_FOLDERS = 60                # in one, listed
 REST = 27                        # how tall the tab is without the pictures, in buttons: the search, the product chosen, its files, Import
@@ -832,7 +833,7 @@ class HOARD_PT_product(_Tab, bpy.types.Panel):
             row.active = not p["hidden"]
             if p["deep"]:
                 row.separator(factor=min(p["deep"], 6) * 1.5)
-            icon = "HIDE_ON" if p["hidden"] else "MESH_DATA" if p["part"] else "OUTLINER_OB_ARMATURE" if p["of"] else "EMPTY_AXIS"
+            icon = "HIDE_ON" if p["hidden"] else "PARTICLES" if p["particles"] else "MESH_DATA" if p["part"] else "OUTLINER_OB_ARMATURE" if p["of"] else "EMPTY_AXIS"
             _named(row, context, p["name"], ", ".join(m["name"] for m in p["materials"]) or None, icon=icon)
         more = len(parts) - MOST_PARTS + (0 if ask.part.strip() else made["more"])
         if more > 0:
@@ -888,6 +889,41 @@ class HOARD_PT_toggles(_Tab, bpy.types.Panel):
             op.prefab, op.toggle, op.on = prefab, toggle, not on
         if len(many) > MOST_TOGGLES:
             layout.label(text=say("and {} more").format(len(many) - MOST_TOGGLES), translate=False)
+
+
+class HOARD_PT_particles(_Tab, bpy.types.Panel):
+    """The particle systems of the avatar you've selected, or of the whole scene."""
+    bl_label = "Particles"
+    bl_parent_id = "HOARD_PT_library"
+
+    @classmethod
+    def poll(cls, context):
+        """Only when there are some."""
+        return any(particles.MARK in ob for ob in context.view_layer.objects)
+
+    def draw(self, context):
+        """All of them at once, and each: whether it shows, and playing one that only plays once."""
+        layout, those = self.layout, particles.of(context.active_object)
+        shown = [not ob.hide_get() for ob in those]
+        row = layout.row(align=True)
+        for text, on in ((say("Show All"), True), (say("Hide All"), False)):
+            part = row.row(align=True)
+            part.enabled = any(s != on for s in shown)
+            part.operator("hoard.show_particles", text=text, icon="HIDE_OFF" if on else "HIDE_ON", translate=False).on = on
+        col = layout.column(align=True)
+        for ob, on in zip(those[:MOST_TOGGLES], shown):
+            row = col.row(align=True)
+            op = row.operator("hoard.show_particles", text=ob.name, icon="HIDE_OFF" if on else "HIDE_ON", depress=on, translate=False)
+            op.name, op.on = ob.name, not on
+            if ob.get(particles.MARK) == "once":
+                row.operator("hoard.play_particles", text="", icon="PLAY").name = ob.name
+        if len(those) > MOST_TOGGLES:
+            layout.label(text=say("and {} more").format(len(those) - MOST_TOGGLES), translate=False)
+        cycles = getattr(context.scene, "cycles", None) if context.scene.render.engine == "CYCLES" else None
+        if cycles is not None and cycles.transparent_max_bounces < THROUGH:
+            col = layout.column(align=True)
+            _wrapped(col, context, say("Cycles draws black where there are more see-through particles, one behind another, than this:"), "INFO")
+            col.prop(cycles, "transparent_max_bounces")
 
 
 class HOARD_PT_posing(_Tab, bpy.types.Panel):
@@ -1301,6 +1337,40 @@ class HOARD_OT_toggle(bpy.types.Operator):
         return {"FINISHED"}
 
 
+class HOARD_OT_show_particles(bpy.types.Operator):
+    """Show or hide particle systems."""
+    bl_idname = "hoard.show_particles"
+    bl_label = "Show or Hide Particles"
+    bl_description = "Show or hide these particles, in the viewport and in renders"
+    bl_options = {"UNDO", "INTERNAL"}
+    name: StringProperty(options={"HIDDEN", "SKIP_SAVE"})   # which: none, for all that are listed
+    on: BoolProperty(options={"HIDDEN", "SKIP_SAVE"})
+
+    def execute(self, context):
+        """The one, or all of them."""
+        those = [ob for ob in particles.of(context.active_object) if self.name in ("", ob.name)]
+        particles.show(those, self.on)
+        return {"FINISHED"} if those else {"CANCELLED"}
+
+
+class HOARD_OT_play_particles(bpy.types.Operator):
+    """Play a particle system that only plays once."""
+    bl_idname = "hoard.play_particles"
+    bl_label = "Play From Here"
+    bl_description = "These particles play once: begin them at the frame you're on"
+    bl_options = {"UNDO", "INTERNAL"}
+    name: StringProperty(options={"HIDDEN", "SKIP_SAVE"})
+
+    def execute(self, context):
+        """Shown, from this frame."""
+        ob = context.view_layer.objects.get(self.name)
+        if ob is None or particles.MARK not in ob:
+            return {"CANCELLED"}
+        particles.show([ob], True)
+        particles.play(ob)
+        return {"FINISHED"}
+
+
 class _Posing:
     """What's done with the controls of the avatar you've selected."""
     bl_options = {"UNDO", "INTERNAL"}
@@ -1441,6 +1511,6 @@ class HOARD_OT_copy_credits(bpy.types.Operator):
 
 classes = (HoardRow, HoardAsk, HoardPreferences, HOARD_UL_products, HOARD_UL_files, HOARD_OT_reload,
            HOARD_OT_choose_product, HOARD_OT_choose_file, HOARD_OT_open_in, HOARD_OT_resize, HOARD_OT_tick, HOARD_OT_whats_in_it, HOARD_OT_make_picture, HOARD_OT_turn_to, HOARD_OT_choose_folder,
-           HOARD_OT_open_page, HOARD_OT_open_in_hoard, HOARD_OT_open_folder, HOARD_OT_select_product, HOARD_OT_keep_asset, HOARD_OT_send, HOARD_OT_toggle, HOARD_OT_add_controls, HOARD_OT_turn_limb, HOARD_OT_remove_controls,
+           HOARD_OT_open_page, HOARD_OT_open_in_hoard, HOARD_OT_open_folder, HOARD_OT_select_product, HOARD_OT_keep_asset, HOARD_OT_send, HOARD_OT_toggle, HOARD_OT_show_particles, HOARD_OT_play_particles, HOARD_OT_add_controls, HOARD_OT_turn_limb, HOARD_OT_remove_controls,
            HOARD_OT_copy_credits,
-           HOARD_PT_library, HOARD_PT_product, HOARD_PT_toggles, HOARD_PT_posing, HOARD_PT_send, HOARD_PT_used)
+           HOARD_PT_library, HOARD_PT_product, HOARD_PT_toggles, HOARD_PT_particles, HOARD_PT_posing, HOARD_PT_send, HOARD_PT_used)

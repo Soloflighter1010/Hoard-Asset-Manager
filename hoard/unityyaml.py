@@ -220,6 +220,10 @@ class Thing:
             self._fields, self._text = inner if isinstance(inner, dict) else {}, ""
         return self._fields
 
+    def forget(self) -> None:
+        """Let go of what it says, once that's been read."""
+        self._fields, self._text = {}, ""
+
     def mentions(self, word: str) -> bool:
         """Does its text have this in it, before its fields are read? (False once they have been.)"""
         return word in self._text

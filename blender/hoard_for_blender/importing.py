@@ -19,7 +19,7 @@ import bpy
 from bpy.props import BoolProperty, CollectionProperty, IntProperty, StringProperty
 from mathutils import Matrix
 
-from . import assembling, constraining, contents, library, materials, memory, posing, preparing, progressing, session, shaping, switching, unpacking, wearing
+from . import assembling, constraining, contents, library, materials, memory, particles, posing, preparing, progressing, session, shaping, switching, unpacking, wearing
 from .shared import fbxparts
 from .words import say
 
@@ -695,8 +695,8 @@ def bring_picture(context, lib, product, item, material: bool):
 
 
 def takes_materials(ob) -> bool:
-    """Can a material be put on this object?"""
-    return ob is not None and hasattr(ob.data, "materials") and ob.library is None and ob.data.library is None
+    """Can a material be put on this object? (Particles have one of their own, and what they're made from is shared.)"""
+    return ob is not None and particles.MARK not in ob and hasattr(ob.data, "materials") and ob.library is None and ob.data.library is None
 
 
 def _on_the_chosen(context, m, onto: tuple | None = None) -> str:
@@ -733,7 +733,7 @@ def bring_material(context, lib, product, item, held, onto: str = "", slot: int 
         shutil.rmtree(folder, ignore_errors=True)
 
 
-ALL_KINDS = ("objects", "collections", "meshes", "armatures", "materials", "images", "actions", "cameras", "lights")
+ALL_KINDS = ("objects", "collections", "meshes", "armatures", "materials", "images", "actions", "cameras", "lights", "node_groups")
 
 
 def _all_held() -> dict:
@@ -760,7 +760,7 @@ def bring_prefab(context, lib, product, item, held, on_avatar: bool, merge: bool
         tools = importers("a.fbx")
         if not tools and u.prefab.models:
             raise Failed(say("This Blender can't open {} files.").format(".fbx"))
-        if not any(n.mesh for n in u.prefab.nodes):
+        if not any(n.mesh or n.particles and how.particles for n in u.prefab.nodes):
             raise Failed(say("There's nothing to see in {}: it's only settings, or Hoard couldn't find what it uses.").format(item.name))
         _object_mode(context)
         before, was, top = _held(), _all_held(), _own_collection(context, product)
@@ -864,21 +864,35 @@ def _their_own(lib, product, held, u, called: dict, whose: dict, folder: Path):
                                                    for guid, names in plain.items()], folder, dict(u.package.where)))
 
 
+def _painters(u, how: preparing.Settings) -> tuple:
+    """What makes a prefab's (or a scene's) materials, and two that ask it for one, by Unity's number for that: each is made once. The first gives
+    a part's (None, and the model's own stays, when they aren't wanted), and the second a particle's (it's None when those aren't)."""
+    maker, looks, painted = materials.Maker(u.package.picture, how.matcaps, how.glow), {}, {}
+
+    def material(ref):
+        """A Unity material as Blender's."""
+        if not how.unity_looks:
+            return None
+        if ref not in looks:
+            look = u.package.look(ref[0]) if ref[0] else None
+            looks[ref] = maker.make(look) if look else None
+        return looks[ref]
+
+    def paint(ref):
+        """One of a particle's; None for one that only changes how the whole screen looks."""
+        if ref not in painted:
+            said, look = u.package.painted(ref[0])
+            painted[ref] = maker.particle(said, look, particles.COLOUR, particles.UV) if said["how"] != "screen" else None
+        return painted[ref]
+    return maker, material, paint if how.particles else None
+
+
 def _assemble(context, u, item, kits: dict, own, avatar, merge: bool, within: bool, held_so: bool, how: preparing.Settings | None = None) -> tuple:
     """Put a prefab together from its models, in its collection, and on the avatar when it's for one (bring_prefab says how). Returns what to say, what
     made its materials, and the names of the parts that aren't in its models."""
     how = how or preparing.Settings()
-    maker, made = materials.Maker(u.package.picture, how.matcaps, how.glow), {}
-
-    def material(ref):
-        """A Unity material as Blender's, made once; None, and the model's own stays, when they aren't wanted."""
-        if not how.unity_looks:
-            return None
-        if ref not in made:
-            look = u.package.look(ref[0]) if ref[0] else None
-            made[ref] = maker.make(look) if look else None
-        return made[ref]
-    work = assembling.Assembler(context, u.prefab, u.dressed, kits, own, material, merge)
+    maker, material, paint = _painters(u, how)
+    work = assembling.Assembler(context, u.prefab, u.dressed, kits, own, material, merge, paint=paint)
     work.run()
     assembling.clear(kits)
     objects, worn = [o for o in work.made.values()], False
@@ -947,6 +961,7 @@ def _assemble(context, u, item, kits: dict, own, avatar, merge: bool, within: bo
     if work.past:
         text += " " + (say("Shape keys kept at what Unity shows, that were set to more: {}.") if within else
                        say("Shape keys set to more than Unity shows: {}.")).format(len(work.past))
+    text += "".join(" " + t for t in [particles_said(objects, work.given_off)] if t)
     text += shape_keys_said(work, u.dressed, u.prefab)
     return text + (" " + say("Its toggles are in Hoard's tab, under Toggles.") if toggles else ""), maker, work.left_out
 
@@ -966,8 +981,7 @@ class Short(Failed):
 
 def not_brought(left: dict) -> str:
     """What a scene holds that isn't brought in, in words: "lights (3), cameras (1)"."""
-    names = {"light": say("lights"), "camera": say("cameras"), "terrain": say("terrains"), "particle system": say("particle systems"),
-             "reflection probe": say("reflection probes"), "light probe group": say("light probe groups"), "sound": say("sounds"),
+    names = {"light": say("lights"), "camera": say("cameras"), "terrain": say("terrains"), "reflection probe": say("reflection probes"), "light probe group": say("light probe groups"), "sound": say("sounds"),
              "sprite": say("sprites"), "line": say("lines"), "trail": say("trails"), "3D text": say("3D texts"), "UI canvas": say("UI canvases"),
              "video": say("videos"), "wind zone": say("wind zones")}
     return ", ".join(f"{names.get(what, what)} ({n:,})" for what, n in sorted(left.items(), key=lambda w: -w[1]))
@@ -995,17 +1009,8 @@ def bring_scene(context, lib, product, item, held, within: bool = True, held_so:
             scene = bpy.data.collections.new(Path(item.name).stem[:60])
             top.children.link(scene)
             kits, wrong, called, whose = yield from _models_of(context, u, tools, scene, within, watch, 0.65)
-            maker, looks, shared, names = materials.Maker(u.package.picture, how.matcaps, how.glow), {}, {}, {}
-
-            def material(ref):
-                """A Unity material as Blender's, made once for the whole scene; None, and the model's own stays, when they aren't wanted."""
-                if not how.unity_looks:
-                    return None
-                if ref not in looks:
-                    look = u.package.look(ref[0]) if ref[0] else None
-                    looks[ref] = maker.make(look) if look else None
-                return looks[ref]
-            objects, rigs, unplaced, past, how_many, left, toggles, groups = [], [], [], set(), 0, 0, 0, {}
+            (maker, material, paint), shared, names, alike = _painters(u, how), {}, {}, {}
+            objects, rigs, unplaced, past, how_many, left, toggles, given_off, groups = [], [], [], set(), 0, 0, 0, 0, {}
             began = time.monotonic()
             with _Into(context, scene):
                 for k, (part, dressed) in enumerate(u.rooms):
@@ -1019,8 +1024,9 @@ def bring_scene(context, lib, product, item, held, within: bool = True, held_so:
                         own = groups[id(part.top)] = bpy.data.collections.new(
                             assembling.free_name(bpy.data.collections, part.top.name or "GameObject", tried=names.setdefault("collections", {})))
                         scene.children.link(own)
-                    work = assembling.Assembler(context, part, dressed, kits, own, material, share=shared, names=names)
+                    work = assembling.Assembler(context, part, dressed, kits, own, material, share=shared, names=names, paint=paint, alike=alike)
                     work.run()
+                    given_off += work.given_off
                     made = list(work.made.values())
                     unplaced += work.left_out
                     past |= work.past
@@ -1074,6 +1080,7 @@ def bring_scene(context, lib, product, item, held, within: bool = True, held_so:
                 ((say("Shape keys kept at what Unity shows, that were set to more: {}.") if within else
                   say("Shape keys set to more than Unity shows: {}.")).format(len(past))) if past else "",
                 say("Its toggles are in Hoard's tab, under Toggles.") if toggles else "",
+                particles_said(made["objects"], given_off),
                 say("Not brought in: {}.").format(not_brought(u.prefab.left)) if u.prefab.left else ""]
         text = " ".join(filter(None, [text, *said]))
         if u.missing:
@@ -1090,6 +1097,14 @@ def bring_scene(context, lib, product, item, held, within: bool = True, held_so:
         return (" ".join([text, *wrong[:4]]), "WARNING") if wrong else text
     finally:
         shutil.rmtree(folder, ignore_errors=True)
+
+
+def particles_said(objects, given_off: int) -> str:
+    """What the import says of its particle systems: how many, where to switch them, and those that only come from another's particles."""
+    count = sum(1 for ob in objects if particles.MARK in ob)
+    said = [say("Its particle systems are in Hoard's tab, under Particles: {}.").format(count) if count else "",
+            say("Particle systems left out, as other particles give them off: {}.").format(given_off) if given_off else ""]
+    return " ".join(filter(None, said))
 
 
 def shape_keys_said(work, dressed, prefab) -> str:

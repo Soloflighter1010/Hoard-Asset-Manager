@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.10.0
+
+- **Particle systems.** The fire, sparks, smoke and rain in a prefab or a scene come in too, and play with Blender's timeline: how many,
+  from where, how they move, and their pictures and colours, as Unity has them. They go with the bone they're on, and there's nothing to
+  bake. In the viewport they face you, and in a render the camera.
+- **Turn them on and off.** **Particles**, in Hoard's tab, lists them. Show or hide each, or all at once, and play one that only plays once.
+  What's off in Unity begins hidden, and an avatar's own toggles work on its particles too. To leave them all out, untick **With its
+  particle systems** as you import.
+- **Fixed: something that isn't a bone could be taken for one.** On an avatar whose model was unpacked in Unity, an object that only had a
+  bone's name ("Head") could be used in its place. What VRCFury shows in first person now goes on the head as well.
+
 ## 0.9.0
 
 - **Avatars have a list of their own.** **Avatars** is beside **Prefabs** in a product's list and in your Unity projects: each prefab with

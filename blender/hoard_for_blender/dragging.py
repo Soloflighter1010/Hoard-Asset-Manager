@@ -7,9 +7,10 @@ import bpy
 from bpy.props import IntProperty
 from bpy_extras import view3d_utils
 
-from . import carrying, importing, session
+from . import carrying, importing, particles, session
 from .words import say
 
+PAST = 200                        # particles in front of a part, that a material goes past at most
 FAR = 6                          # pixels the mouse moves before a press is a drag
 SOON, WAIT = 0.01, 0.05          # seconds: until the panel is drawn again, and for the end of a press that's over already to come
 MOST = 50                        # times it's waited for that
@@ -30,10 +31,14 @@ def under(context, x: int, y: int):
 
 
 def _hit(context, view, seen_by, at):
-    """The nearest part along the line of sight: (the object, which of its slots, where it stands)."""
+    """The nearest part along the line of sight, behind any particles: (the object, which of its slots, where it stands)."""
     graph = context.evaluated_depsgraph_get()
     way, start = view3d_utils.region_2d_to_vector_3d(view, seen_by, at), view3d_utils.region_2d_to_origin_3d(view, seen_by, at)
-    hit, _where, _facing, face, ob, place = context.scene.ray_cast(graph, start, way)
+    for _ in range(PAST):
+        hit, where, _facing, face, ob, place = context.scene.ray_cast(graph, start, way)
+        if not hit or particles.MARK not in ob:
+            break
+        start = where + way * 1e-4
     if not hit or ob is None or not importing.takes_materials(ob):
         return None
     seen = ob.evaluated_get(graph).data
