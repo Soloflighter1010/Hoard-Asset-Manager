@@ -445,7 +445,8 @@ went on one.
 
 ## Toggles
 
-Select an avatar you've imported, or any part of it, and open **Toggles**. Its VRCFury toggles are listed, under the menus they're in.
+Select an avatar you've imported, or any part of it, and open **Toggles**. Its toggles are listed, under the menus they're in: the toggles
+and buttons of its own menu in VRChat, worked out from its animators, and those made with VRCFury.
 
 ![An avatar's toggles in Hoard's tab: its party hat on, and its bow off](https://hoard.furryup.link/img/docs/blender-toggles-en.webp)
 
@@ -456,13 +457,14 @@ Select an avatar you've imported, or any part of it, and open **Toggles**. Its V
 - Each one shows or hides what it does in VRChat, and sets the same shape keys, so the body under a jacket is hidden with the jacket
   on.
 - What two toggles set is as the last one that's on has it, and as it was before any when none is.
+- The toggles of an outfit picker, that share one of the avatar's settings, turn each other off, as they do in VRChat.
 - Turning one off puts its shape keys back as they were when it came in.
 - They're kept in your `.blend` file, on the avatar, so they work without the download, and after you rename things.
 - An outfit you put on the avatar adds its own.
 - A toggle is undone like anything else.
 - Up to 120 are listed.
 
-Only toggles made with VRCFury are listed, and not its sliders. Use the Outliner and the shape keys for the rest.
+Sliders and the menu's puppets aren't listed. Use the Outliner and the shape keys for the rest.
 
 ## Pose controls
 
@@ -921,7 +923,7 @@ in as it should, it's a warning. It can say:
 | **Stopped after 2 of 3 models.** | You pressed **Esc**. Those already in stay |
 | **Stopped. Nothing was imported.** | You pressed **Esc** before anything was in |
 | **Parts that are hidden, as they are in Unity: 4.** | They start off in the game. Switch them on under [Toggles](#toggles) or in the Outliner |
-| **Its toggles are in Hoard's tab, under Toggles.** | It has VRCFury toggles: see [Toggles](#toggles) |
+| **Its toggles are in Hoard's tab, under Toggles.** | It has toggles: see [Toggles](#toggles) |
 | **Its particle systems are in Hoard's tab, under Particles: 6.** | **New in 0.10.0.** How many came in: see [Particles](#particles) |
 | **Particle systems left out, as other particles give them off: 1.** | **New in 0.10.0.** They only show as another system's particles land or end, which Blender's don't do |
 | **What they do in Unity that Blender's particles don't: collisions, lights.** | **New in 0.12.0.** The particles came in without that: see [What's as Unity has it](#whats-as-unity-has-it) |
@@ -1050,7 +1052,7 @@ animations stay in Unity.
 
 ### Can I import a VRChat avatar's whole menu?
 
-Its VRCFury toggles are under [Toggles](#toggles). Sliders, and toggles made another way, aren't listed yet.
+Its menu's toggles and buttons, and its VRCFury toggles, are under [Toggles](#toggles). Sliders and puppets aren't listed yet.
 
 ### Why can't I link a `.blend` file?
 

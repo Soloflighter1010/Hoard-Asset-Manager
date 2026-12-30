@@ -1,4 +1,4 @@
-<!-- Translated from Hoard-for-Blender (English cd0c506e7108). When the English page changes: python3 scripts/wiki_translations.py --diff -->
+<!-- Translated from Hoard-for-Blender (English 32eb712549ff). When the English page changes: python3 scripts/wiki_translations.py --diff -->
 <p><sub><a href="Hoard-for-Blender">English</a> · <b>日本語</b> · <a href="Hoard-for-Blender-사용법">한국어</a> · AIの助けを借りて英語版から翻訳したページです。英語版と内容が違うときは、英語版が正しい情報です。おかしな訳を見つけたら<a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=translation.yml">翻訳の修正</a>で教えてください。</sub></p>
 
 **Hoard for Blender** は、HoardがダウンロードしたものをBlenderに持ち込みます。ファイルを探したり、展開したり、もう一度ダウンロードしたりせずに、モデルをインポートできます。Blender 4.0以降で使えます。
@@ -129,12 +129,13 @@ Unityパッケージのプレハブは、作者やあなたが設定したまま
 
 ### トグル
 
-インポートしたアバター、またはその一部を選択して **トグル** を開きます(0.6.0)。VRCFuryのトグルが、入っているメニューごとに並んでいます。VRChatと同じものを表示したり隠したりし、シェイプキーも同じように設定します。ジャケットをオンにすれば、その下の体も隠れます。
+インポートしたアバター、またはその一部を選択して **トグル** を開きます(0.6.0)。アバター自身のVRChatのメニューにあるトグルとボタン(アニメーターから読み取ります)と、VRCFuryで作ったトグルが、入っているメニューごとに並んでいます。VRChatと同じものを表示したり隠したりし、シェイプキーも同じように設定します。ジャケットをオンにすれば、その下の体も隠れます。
 
 - `.blend` ファイルに保存されるので、ダウンロードがなくても、名前を変えたあとでも使えます。
 - アバターに着せた衣装のトグルも加わります。
 - オフにすると、シェイプキーは取り込んだときの値に戻ります。
-- 並ぶのはVRCFuryで作ったトグルだけで、スライダーは含みません。それ以外はアウトライナーとシェイプキーで切り替えてください。
+- 衣装の切り替えのように、アバターの同じパラメーターを使うトグルは、VRChatと同じく、ひとつをオンにすると他がオフになります。
+- スライダーとメニューのパペットは並びません。それ以外はアウトライナーとシェイプキーで切り替えてください。
 
 ### ポーズ用コントロール
 

@@ -1,4 +1,4 @@
-<!-- Translated from Hoard-for-Blender-Guide (English 5bdc00f2e77c). When the English page changes: python3 scripts/wiki_translations.py --diff -->
+<!-- Translated from Hoard-for-Blender-Guide (English d9f77bbf26cc). When the English page changes: python3 scripts/wiki_translations.py --diff -->
 <p><sub><a href="Hoard-for-Blender-Guide">English</a> · <a href="Hoard-for-Blender詳しいガイド">日本語</a> · <b>한국어</b> · AI의 도움을 받아 영어판에서 번역한 페이지예요. 영어판과 내용이 다르면 영어판이 맞는 정보예요. 이상한 번역을 찾으면 <a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=translation.yml">번역 수정</a>으로 알려 주세요.</sub></p>
 
 [Hoard for Blender](Hoard-for-Blender-사용법)의 모든 것을 하나씩 설명하는 페이지예요. 모든 버튼과 설정, 가져오기가 파일에 무엇을 하는지, 메시지가 무슨 뜻인지 알 수 있어요. 무엇을 할 수 있는지 빠르게 보고 싶다면 [Hoard for Blender 사용법](Hoard-for-Blender-사용법)이 더 짧아요.
@@ -355,7 +355,7 @@ PhysBones, 콘택트, 라이트, 사운드, 애니메이션은 Unity에 남아�
 
 ## 토글
 
-가져온 아바타나 그 일부를 선택하고 **토글**을 여세요. VRCFury 토글이 들어 있는 메뉴별로 나와요.
+가져온 아바타나 그 일부를 선택하고 **토글**을 여세요. 아바타의 VRChat 메뉴에 있는 토글과 버튼(애니메이터에서 읽어요), 그리고 VRCFury로 만든 토글이 들어 있는 메뉴별로 나와요.
 
 ![Hoard 탭의 아바타 토글: 파티 모자는 켜짐, 리본은 꺼짐](https://hoard.furryup.link/img/docs/blender-toggles-ko.webp)
 
@@ -371,7 +371,7 @@ PhysBones, 콘택트, 라이트, 사운드, 애니메이션은 Unity에 남아�
 - 토글은 다른 작업처럼 되돌릴 수 있어요.
 - 120개까지 나와요.
 
-VRCFury로 만든 토글만 나오고, 슬라이더는 나오지 않아요. 나머지는 아웃라이너와 셰이프 키를 쓰세요.
+의상 선택처럼 아바타의 같은 파라미터를 쓰는 토글은 VRChat에서처럼 하나를 켜면 나머지가 꺼져요. 슬라이더와 메뉴의 퍼펫은 나오지 않아요. 나머지는 아웃라이너와 셰이프 키를 쓰세요.
 
 ## 포즈 컨트롤
 
@@ -740,7 +740,7 @@ Hoard 전체에 대해서는 [보안과 개인정보](보안과-개인정보)를
 | **중지했어요. 모델 2개는 가져왔어요(전체 3개).** | **Esc**를 눌렀어요. 이미 들어온 것은 남아요 |
 | **중지했어요. 아무것도 가져오지 않았어요.** | 무언가 들어오기 전에 **Esc**를 눌렀어요 |
 | **Unity에서처럼 숨긴 부분: 4개.** | 게임 안에서 처음에 꺼진 것이에요. [토글](#토글)이나 아웃라이너에서 켜세요 |
-| **토글은 Hoard 탭의 '토글'에 있어요.** | VRCFury 토글이 있어요. [토글](#토글)을 보세요 |
+| **토글은 Hoard 탭의 '토글'에 있어요.** | 토글이 있어요. [토글](#토글)을 보세요 |
 | **파티클 시스템은 Hoard 탭의 '파티클'에 있어요: 6개.** | **0.10.0에서 새로.** 들어온 수예요. [파티클](#파티클)을 보세요 |
 | **다른 파티클에서 나오는 것이라 가져오지 않은 파티클 시스템: 1개.** | **0.10.0에서 새로.** 다른 시스템의 파티클이 떨어지거나 사라질 때만 나오는 것이라, Blender의 것으로 만들 수 없어요 |
 | **Unity에서는 하지만 Blender의 파티클은 하지 않는 것: 물체에 부딪히기, 라이트.** | **0.12.0에서 새로.** 그것만 빼고 들어왔어요. [Unity와 같은 것](#unity와-같은-것)을 보세요 |
@@ -856,7 +856,7 @@ Hoard 전체의 [문제 해결](문제-해결)을 보세요. 거기서 **문제 
 
 ### VRChat 아바타의 메뉴를 전부 가져올 수 있나요?
 
-VRCFury 토글은 [토글](#토글)에 나와요. 슬라이더나 다른 방법으로 만든 토글은 아직 나오지 않아요.
+메뉴의 토글과 버튼, VRCFury 토글은 [토글](#토글)에 나와요. 슬라이더와 퍼펫은 아직 나오지 않아요.
 
 ### `.blend` 파일을 링크할 수 없는 이유는요?
 

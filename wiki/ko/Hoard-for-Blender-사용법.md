@@ -1,4 +1,4 @@
-<!-- Translated from Hoard-for-Blender (English cd0c506e7108). When the English page changes: python3 scripts/wiki_translations.py --diff -->
+<!-- Translated from Hoard-for-Blender (English 32eb712549ff). When the English page changes: python3 scripts/wiki_translations.py --diff -->
 <p><sub><a href="Hoard-for-Blender">English</a> · <a href="Hoard-for-Blenderの使い方">日本語</a> · <b>한국어</b> · AI의 도움을 받아 영어판에서 번역한 페이지예요. 영어판과 내용이 다르면 영어판이 맞는 정보예요. 이상한 번역을 찾으면 <a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=translation.yml">번역 수정</a>으로 알려 주세요.</sub></p>
 
 **Hoard for Blender**는 Hoard가 다운로드한 것을 Blender로 가져와요. 파일을 찾거나, 압축을 풀거나, 다시 다운로드하지 않고 모델을 가져올 수 있어요. Blender 4.0 이상에서 쓸 수 있어요.
@@ -129,12 +129,13 @@ Unity 패키지의 프리팹은 만든 사람이나 여러분이 설정해 둔 �
 
 ### 토글
 
-가져온 아바타나 그 일부를 선택하고 **토글**을 여세요(0.6.0). VRCFury 토글이 들어 있는 메뉴별로 나와요. VRChat에서와 같은 것을 보이거나 숨기고 셰이프 키도 똑같이 설정하므로, 재킷을 켜면 그 아래 몸도 숨겨져요.
+가져온 아바타나 그 일부를 선택하고 **토글**을 여세요(0.6.0). 아바타의 VRChat 메뉴에 있는 토글과 버튼(애니메이터에서 읽어요), 그리고 VRCFury로 만든 토글이 들어 있는 메뉴별로 나와요. VRChat에서와 같은 것을 보이거나 숨기고 셰이프 키도 똑같이 설정하므로, 재킷을 켜면 그 아래 몸도 숨겨져요.
 
 - `.blend` 파일에 저장되므로 다운로드가 없어도, 이름을 바꾼 뒤에도 쓸 수 있어요.
 - 아바타에 입힌 의상의 토글도 더해져요.
 - 끄면 셰이프 키는 가져왔을 때의 값으로 돌아가요.
-- VRCFury로 만든 토글만 나오고 슬라이더는 빠져요. 나머지는 아웃라이너와 셰이프 키로 바꾸세요.
+- 의상 선택처럼 아바타의 같은 파라미터를 쓰는 토글은 VRChat에서처럼 하나를 켜면 나머지가 꺼져요.
+- 슬라이더와 메뉴의 퍼펫은 나오지 않아요. 나머지는 아웃라이너와 셰이프 키로 바꾸세요.
 
 ### 포즈 컨트롤
 

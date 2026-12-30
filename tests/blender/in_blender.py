@@ -2,6 +2,7 @@
 everything the add-on does to a file, checked in the file. Prints what failed, and ends with 1 when anything did."""
 import dataclasses
 import importlib
+import json
 import math
 import os
 import shutil
@@ -1372,6 +1373,17 @@ def an_avatars_toggles():
     same([t[3] for t in switching.listed(rig[switching.HELD])], [True, False])
     for wrong in ({"prefab": 0, "toggle": 2}, {"prefab": 1, "toggle": 0}, {"prefab": -1, "toggle": 0}):
         same(bpy.ops.hoard.toggle(**wrong, on=True), {"CANCELLED"})
+    kept = rig[switching.HELD]
+    picker = json.loads(kept)
+    for t in picker[0]["toggles"]:
+        t["group"] = "Outfit"   # (as an outfit picker's are: one setting of the avatar's, one value each)
+    rig[switching.HELD] = json.dumps(picker)
+    same(bpy.ops.hoard.toggle(prefab=0, toggle=1, on=True), {"FINISHED"})
+    same(([t[3] for t in switching.listed(rig[switching.HELD])], cape.hide_get(), keys_of(body)), ([False, True], True, {"Hide chest": 0.0, "Smile": 40.0}),
+         "one of a group turns the others off")
+    same(bpy.ops.hoard.toggle(prefab=0, toggle=0, on=True), {"FINISHED"})
+    same([t[3] for t in switching.listed(rig[switching.HELD])], [True, False])
+    rig[switching.HELD] = kept
     bpy.ops.object.select_all(action="SELECT")
     bpy.ops.object.duplicate()
     twin = next(o for o in bpy.context.selected_objects if o.type == "ARMATURE")

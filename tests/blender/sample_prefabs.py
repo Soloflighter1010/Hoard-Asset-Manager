@@ -16,7 +16,7 @@ GUID = {n: f"{k:032x}" for k, n in enumerate((
     "Cape.fbx", "All unpacked.prefab", "Cape alone.prefab", "Odd.fbx", "Odd.prefab", "Held.prefab", "Moved.prefab", "Shiny.mat", "matcap.png", "mask.png", "Held jacket.prefab",
     "Showroom.unity", "Lamp.prefab", "Lamps.unity", "Fitted.prefab", "Crowd.unity", "Sparks.prefab", "Spark.mat", "Camp.unity", "Breath.prefab",
     "Lit.unity", "Baked.unity", "Lost.unity", "House.fbx", "LightingData.asset", "Lost lighting.asset", "Light 0.hdr", "Light 1.hdr", "Apart.unity", "Apart lighting.asset",
-    "Posts.unity", "Posts lighting.asset", "Posts.fbx"), 0xE00)}
+    "Posts.unity", "Posts lighting.asset", "Posts.fbx", "Menu.asset", "Clothes menu.asset"), 0xE00)}
 CUBE = "{fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}"
 NONE = "{fileID: 0}"
 DESCRIPTOR = "{fileID: 542108242, guid: 67cc4cb7839cd3741b63733d5adf0442, type: 3}"
@@ -186,6 +186,14 @@ def values(**given) -> bytes:
                                                   "parameters": [{"name": k.replace("_", "/"), "valueType": 2, "defaultValue": v} for k, v in given.items()]}))
 
 
+def menu(name: str, *controls: dict) -> bytes:
+    """One of VRChat's Expressions Menus: controls [{"name", "type" (101 a button, 102 a toggle, 103 a menu in it, 203 a radial puppet),
+    "parameter", "value", "subMenu"}]."""
+    return text((114, 11400000, "MonoBehaviour", {"m_Script": "{fileID: -340790334, guid: 67cc4cb7839cd3741b63733d5adf0442, type: 3}", "m_Name": name, "controls": [
+        {"name": c["name"], "icon": NONE, "type": c["type"], "parameter": {"name": c.get("parameter", "")}, "value": c.get("value", 1), "style": 0,
+         "subMenu": c.get("subMenu", NONE), "subParameters": [], "labels": []} for c in controls]}))
+
+
 def controller() -> bytes:
     """An animator with two layers. Scarf: off, until its setting is on. Badge: a blend tree with its animation all the way on, that
     tells the jacket's shader to leave out the tile the badge is in."""
@@ -319,6 +327,8 @@ def package(kitsu: bytes, jacket: bytes, single: bytes, cape: bytes, odd: bytes)
     jacket_top, ribbon = coat("GameObject", ""), coat("Transform", "Ribbon")
     files = {
         "Kitsu.fbx": kitsu, "Jacket.fbx": jacket, "Single.fbx": single, "Cape.fbx": cape, "Odd.fbx": odd, "Old jacket.fbx": jacket, "FX.controller": controller(), "Values.asset": values(Clothes_Scarf=0),
+        "Menu.asset": menu("Menu", {"name": "<b>Clothes</b>", "type": 103, "subMenu": ref("Clothes menu.asset", 11400000, 2)}),
+        "Clothes menu.asset": menu("Clothes", {"name": "Scarf", "type": 102, "parameter": "Clothes/Scarf"}, {"name": "Wave", "type": 101, "parameter": "Wave"}),
         "Sparks.prefab": sparks(), "Spark.mat": material("Spark", "skin.png", number=200, colours={"_TintColor": (0.5, 0.25, 0.125, 0.5)}),
         "Skin.mat": material("Skin", "skin.png"), "Red.mat": material("Red", None),
         "Cloth.mat": material("Cloth", "cloth.png", {"_ShaderOptimizerEnabled": 0, "_EnableUDIMDiscardOptions": 1, "_UDIMDiscardUV": 0, "_UDIMDiscardRow0_1": 0}),
@@ -342,7 +352,7 @@ def package(kitsu: bytes, jacket: bytes, single: bytes, cape: bytes, odd: bytes)
             used(KITSU, "Kitsu.fbx", [(body("GameObject", ""), "m_Name", "Kitsu")]), stand_in(101, 1, "GameObject", "Kitsu.fbx", body("GameObject", ""), KITSU),
             stand_in(102, 4, "Transform", "Kitsu.fbx", body("Transform", ""), KITSU),
             (114, 110, "MonoBehaviour", {"m_GameObject": here(101), "m_Enabled": 1, "m_Script": DESCRIPTOR, "m_Name": "", "customizeAnimationLayers": 1,
-                                         "expressionParameters": ref("Values.asset", 11400000, 2), "baseAnimationLayers": [
+                                         "expressionParameters": ref("Values.asset", 11400000, 2), "expressionsMenu": ref("Menu.asset", 11400000, 2), "baseAnimationLayers": [
                                              {"isEnabled": 0, "type": 0, "animatorController": NONE, "isDefault": 1},
                                              {"isEnabled": 0, "type": 5, "animatorController": ref("FX.controller", 9100000, 2), "isDefault": 0}]}),
             used(WORN_ONE, "Jacket.prefab", parent=102), used(HAT, "Hat.prefab", parent=102), used(FISH, "Fish.prefab", parent=102),
