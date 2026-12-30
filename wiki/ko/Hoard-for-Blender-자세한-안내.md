@@ -1,4 +1,4 @@
-<!-- Translated from Hoard-for-Blender-Guide (English 93151d9af2c5). When the English page changes: python3 scripts/wiki_translations.py --diff -->
+<!-- Translated from Hoard-for-Blender-Guide (English ed002eeba545). When the English page changes: python3 scripts/wiki_translations.py --diff -->
 <p><sub><a href="Hoard-for-Blender-Guide">English</a> · <a href="Hoard-for-Blender詳しいガイド">日本語</a> · <b>한국어</b> · AI의 도움을 받아 영어판에서 번역한 페이지예요. 영어판과 내용이 다르면 영어판이 맞는 정보예요. 이상한 번역을 찾으면 <a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=translation.yml">번역 수정</a>으로 알려 주세요.</sub></p>
 
 [Hoard for Blender](Hoard-for-Blender-사용법)의 모든 것을 하나씩 설명하는 페이지예요. 모든 버튼과 설정, 가져오기가 파일에 무엇을 하는지, 메시지가 무슨 뜻인지 알 수 있어요. 무엇을 할 수 있는지 빠르게 보고 싶다면 [Hoard for Blender 사용법](Hoard-for-Blender-사용법)이 더 짧아요.
@@ -457,6 +457,7 @@ Hoard 탭의 **파티클**에 선택한 아바타의 파티클 시스템이나, 
 1. 모두 보이거나 모두 숨겨요.
 2. 하나만 보이거나 숨겨요.
 3. 한 번만 재생되는 것을 지금 프레임부터 재생해요.
+4. 베이크하거나, 베이크한 것을 지워요.
 
 - **모두 보이기**와 **모두 숨기기**로 나온 것을 한꺼번에 바꿔요. 뷰포트와 렌더에 모두 적용돼요.
 - 각각의 버튼으로 하나씩 보이거나 숨겨요.

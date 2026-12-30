@@ -563,6 +563,7 @@ that hasn't been played, and they can be in the wrong place there.
 1. Show them all, or hide them all.
 2. Show or hide one.
 3. Play one that plays only once, from the frame you're on.
+4. Bake them, or let the baking go.
 
 - **Show All** and **Hide All** switch all that are listed, in the viewport and in renders.
 - Each one's own button shows or hides it.

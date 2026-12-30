@@ -394,7 +394,8 @@ def story():
     beside("toggles")
     yield from snap("toggles", [("operator", "hoard.toggle", 0), ("operator", "hoard.toggle", 2), ("operator", "hoard.toggle", 3)])
     beside("particles")
-    yield from snap("particles", [[("operator", "hoard.show_particles", 0), ("operator", "hoard.show_particles", 1)], ("operator", "hoard.show_particles", 3), ("operator", "hoard.play_particles")], frame=THROWN)
+    yield from snap("particles", [[("operator", "hoard.show_particles", 0), ("operator", "hoard.show_particles", 1)], ("operator", "hoard.show_particles", 3), ("operator", "hoard.play_particles"),
+                                  [("operator", "ptcache.bake_all"), ("operator", "ptcache.free_bake_all")]], frame=THROWN)
     beside("posing")
     with there():
         bpy.ops.hoard.add_controls()
