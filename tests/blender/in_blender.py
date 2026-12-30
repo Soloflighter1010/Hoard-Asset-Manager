@@ -2225,13 +2225,13 @@ def a_product_in_its_folders():
     state, ask = session.state, choose("Whole Avatar", "PREFAB")
     kitsu = ("Whole.unitypackage", "Assets", "Kitsu")
     names = lambda: [f.name for f in state.files]   # noqa: E731
-    same((state.place, state.folders, len(names())), (kitsu, [("More", (*kitsu, "More"), 3)], 10), "straight to where there's a choice")
+    same((state.place, state.folders, len(names())), (kitsu, [("More", (*kitsu, "More"), 4)], 10), "straight to where there's a choice")
     same([contents.sort_of(kitsu, n) for n in range(3)], [contents.PACKAGE, contents.ROOT, None], "the package it came in, and its Assets")
     same([icon for icon in panel.FOLDER_ICONS.values() if icon not in panel._drawn], [], "icons Blender has")
     same([panel.HOARD_OT_open_in.description(None, Some(sort=s)) for s in ("PACKAGE", "")],
          [words.say("A Unity package. Show what's in it"), words.say("Show what's in this folder")])
     same(bpy.ops.hoard.open_in(to="/".join((*kitsu, "More"))), {"FINISHED"})
-    same((sorted(names()), state.folders, len(ask.files)), (["Held jacket.prefab", "Moved.prefab", "Odd.prefab"], [], 3))
+    same((sorted(names()), state.folders, len(ask.files)), (["Held jacket.prefab", "Moved.prefab", "Odd.prefab", "Sparks.prefab"], [], 4))
     same((state.tree.outward(state.place), state.tree.outward(kitsu)), (kitsu, None))
     ask.kind = "MATERIAL"
     same((state.tree, len(names()) > 1), (None, True), "a few are shown together")
@@ -2248,10 +2248,10 @@ def a_product_in_its_folders():
     ask.find = "nothing like it"
     same((names(), ask.file), ([], -1))
     ask.find = ""
-    same(len(names()), 3)
+    same(len(names()), 4)
     session.preferences().folders = False
     try:
-        same((state.tree, len(names())), (None, 13), "or all of them together")
+        same((state.tree, len(names())), (None, 14), "or all of them together")
     finally:
         session.preferences().folders = True
     bpy.ops.hoard.open_in(to="not/here/now")
@@ -2463,6 +2463,86 @@ def a_prefabs_particle_systems():
     assert all(o.hide_get() and o.hide_render for o in those.values())
     bpy.ops.hoard.show_particles(name="Off", on=True)
     same([n for n, o in those.items() if not o.hide_get()], ["Off"])
+
+
+def an_avatars_particles():
+    """They go with the bone they're on, and the avatar's own toggle shows them."""
+    said, made = put_together("Assets/Kitsu/More/Breath.prefab")
+    particles = importlib.import_module(f"{NAME}.particles")
+    breath = next(o for o in made.values() if particles.MARK in o)
+    rig = next(o for o in made.values() if o.type == "ARMATURE" and "Hips" in o.data.bones)
+    assert "under Particles: 1." in said and "under Toggles." in said, said
+    same((breath.parent, breath.parent_type, breath.parent_bone), (rig, "BONE", "Head"))
+    assert breath.hide_get() and breath.hide_render
+    [toggle] = switching.listed(rig[switching.HELD])
+    same(toggle[2:], ("Effects/Breath", False))
+    bpy.context.view_layer.objects.active = rig
+    same(bpy.ops.hoard.toggle(prefab=toggle[0], toggle=toggle[1], on=True), {"FINISHED"})
+    assert not breath.hide_get() and not breath.hide_render
+    before = middles(breath, 30)
+    near(np.sort(before[:, 1]), np.sort(before[:, 1])[0] + np.arange(10) * 0.2, "forwards, in Blender's way round")
+    near(before[:, 2], [1.5] * 10)
+    hips = rig.pose.bones["Hips"]
+    hips.matrix = Matrix.Translation((0, 0, 0.5)) @ hips.matrix
+    bpy.context.view_layer.update()
+    near(middles(breath, 30)[:, 2] - before[:, 2], [0.5] * 10, "with the avatar")
+    same([o.name for o in particles.of(rig)], [breath.name])
+
+
+def particles_looks_and_settings():
+    """Each particle's picture, colour and light, as Unity's shader has them; and none of them at all when they aren't wanted."""
+    particles, preparing = (importlib.import_module(f"{NAME}.{n}") for n in ("particles", "preparing"))
+    _, made = put_together("Assets/Kitsu/More/Sparks.prefab")
+    look = lambda ob: next(m for m in ob.evaluated_get(bpy.context.evaluated_depsgraph_get()).data.materials if m)   # noqa: E731
+    spark = look(made["Jet"]).original
+    same(spark.name, "Spark")
+    kinds = sorted(n.type for n in spark.node_tree.nodes)
+    assert "ADD_SHADER" in kinds and "BSDF_TRANSPARENT" in kinds, kinds
+    same([n.image.name for n in spark.node_tree.nodes if n.type == "TEX_IMAGE"], ["skin.png"])
+    same([n.uv_map for n in spark.node_tree.nodes if n.type == "UVMAP"], ["UVMap"])
+    assert any(n.type == "ATTRIBUTE" and n.attribute_name == particles.COLOUR for n in spark.node_tree.nodes)
+    same(len({look(made[n]).name for n in ("Jet", "Rain", "Big")}), 1, "made once")
+    assert any(n.type == "BSDF_PRINCIPLED" for n in look(made["Cubes"]).original.node_tree.nodes), "lit, as the rest of the scene is"
+    groups = [made[n].modifiers[0].node_group for n in ("Jet", "Big", "Small")]
+    assert groups[0] == groups[2] != groups[1], "those that are alike share their nodes"
+    mesh = made["Jet"].evaluated_get(bpy.context.evaluated_depsgraph_get()).data
+    assert particles.COLOUR in mesh.attributes and len(mesh.polygons) == 10
+    how = preparing.Settings(particles=False)
+    count = len(bpy.data.objects)
+    try:
+        put_together("Assets/Kitsu/More/Sparks.prefab", how=how)
+    except importing.Failed as e:
+        assert "There's nothing to see in Sparks.prefab" in str(e), e
+    else:
+        raise AssertionError("there's nothing else in it")
+    same(len(bpy.data.objects), count)
+    # and a scene, with them twice
+    bpy.ops.wm.read_homefile(use_empty=True)
+    said, made = scene_put_together(path="Assets/Kitsu/Scenes/Camp.unity")
+    those = [o for o in made.values() if particles.MARK in o]
+    same((len(those), len({o.modifiers[0].node_group for o in those})), (24, 10), "two of each, and those that are alike, share their nodes")
+    assert "Its particle systems are in Hoard's tab, under Particles: 24." in said and "as other particles give them off: 2." in said, said
+    near(sorted(round(middles(o, 5)[0, 0], 3) for o in those if o.name.startswith("Jet")), [-3, 0], "each where the scene has it")
+    said, made = scene_put_together(path="Assets/Kitsu/Scenes/Camp.unity", how=how)
+    assert not any(particles.MARK in o for o in made.values()) and "Particles" not in said, said
+
+
+def a_camera_or_you_they_face():
+    """In a render they face its camera, and in the viewport you, wherever that is."""
+    particles = importlib.import_module(f"{NAME}.particles")
+    _, made = put_together("Assets/Kitsu/More/Sparks.prefab")
+    scene = bpy.context.scene
+    camera = bpy.data.objects.new("Camera", bpy.data.cameras.new("Camera"))
+    scene.collection.objects.link(camera)
+    scene.camera = camera
+    for at_, turned in (((5, 0, 1), (math.pi / 2, 0, math.pi / 2)), ((0, 0, 9), (0, 0, 0))):
+        camera.location, camera.rotation_euler = at_, turned
+        bpy.context.view_layer.update()
+        particles.see(scene, None)
+        each = pieces(made["Jet"], 10)
+        way = np.cross(each[:, 1] - each[:, 0], each[:, 2] - each[:, 0])
+        way /= np.linalg.norm(way, axis=1)[:, None]
+        near(np.abs(way @ np.array(camera.matrix_world.col[2][:3])), [1] * 10, "flat to it")
 
 
 def scene_put_together(product="Whole Avatar", path="Assets/Kitsu/Scenes/Showroom.unity", **how):
@@ -2695,7 +2775,7 @@ for t in [the_library, choosing_a_product, a_unity_avatar_with_its_textures, sav
           each_file_has_a_picture, one_damaged_image_doesnt_stop_the_others, whats_in_a_prefab, from_a_unity_project, a_model_of_yours_goes_to_a_unity_project, only_in_the_projects_own_assets, kept_in_the_asset_browser, a_picture_of_something_of_your_own, a_pictures_edge_is_mended, animated_pictures, an_avatar_as_unity_has_it, an_outfit_goes_on_the_avatar_thats_here, an_outfit_with_no_avatar_to_go_on,
           into_a_collection_thats_hidden, an_avatar_whose_model_was_unpacked, an_outfit_thats_unusual_in_every_way, how_big_an_outfits_bones_become, an_avatars_toggles, toggles_of_what_an_avatar_is_given, one_model_used_twice, a_hard_part_on_an_outfits_own_bone, a_model_with_one_top_node,
           a_models_own_materials, two_groups_of_one_bone, a_bone_scaled_to_nothing, the_list_after_a_new_file, how_far_an_import_has_got, a_prefab_thats_stopped_leaves_nothing, prefabs_with_something_missing, a_unity_material,
-          a_prefabs_particle_systems, a_whole_unity_scene, a_scene_from_a_unity_project, a_scene_thats_stopped_leaves_nothing, a_crowded_scene,
+          a_prefabs_particle_systems, an_avatars_particles, particles_looks_and_settings, a_camera_or_you_they_face, a_whole_unity_scene, a_scene_from_a_unity_project, a_scene_thats_stopped_leaves_nothing, a_crowded_scene,
           a_scene_short_of_memory_stops_and_leaves_nothing,
           shape_keys_blender_never_writes, shape_keys_an_outfits_prefab_sets, shape_keys_set_past_what_unity_shows, bones_in_collections, bones_that_are_added, constraints_bones_arent_sent_to_unity, controls_to_pose_an_avatar, controls_of_one_thats_renamed_shared_or_at_rest, controls_of_one_thats_hidden, controls_that_are_keyframed, an_outfit_on_an_avatar_with_controls, whose_limbs_they_are, ticks_in_other_folders_and_searches, a_drop_thats_refused, armatures_that_arent_merged, a_bone_a_prefab_puts_a_mesh_on_instead,
           an_avatars_constraints, an_outfits_constraints_on_the_avatar_thats_here, a_matcap, a_material_onto_a_part, what_dragging_a_material_lights_up, a_card_goes_with_the_pointer,

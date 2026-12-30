@@ -19,6 +19,7 @@ from mathutils import Matrix, Vector
 from .shared import particles, prefabs
 from .words import say
 
+START = "hoard_start"            # on a system's nodes: which of their inputs says when it began
 MARK = "hoard_particles"         # on an object that's a particle system: how it plays ("loops" or "once")
 FACES = "Hoard: what particles face"
 MANY = 5000                      # particles of one system at once, at most
@@ -244,6 +245,7 @@ class System(Nodes):
             if least is not None:
                 held.min_value = least
             self.inputs[key] = held.identifier
+        self.tree[START] = self.inputs["start"]                          # (its name is in whichever language made it)
         given = self.tree.nodes.new("NodeGroupInput")
         self.given = {key: next(s for s in given.outputs if s.identifier == at) for key, at in self.inputs.items()}
         self.seed = self.given["random"]
@@ -947,8 +949,6 @@ def play(ob) -> None:
     """Begin a system again, from the frame you're on."""
     how = next((m for m in ob.modifiers if m.type == "NODES" and m.node_group), None)
     scene = bpy.context.scene
-    held = next((i for i in how.node_group.interface.items_tree if i.item_type == "SOCKET" and i.in_out == "INPUT" and i.socket_type == "NodeSocketFloat"
-                 and i.name == say("Start (seconds)")), None) if how else None
-    if held is not None:
-        put(how, held.identifier, scene.frame_current / fps(scene))
+    if how is not None and START in how.node_group:
+        put(how, how.node_group[START], scene.frame_current / fps(scene))
         ob.update_tag()

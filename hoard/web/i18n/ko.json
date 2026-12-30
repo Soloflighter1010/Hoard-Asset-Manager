@@ -1010,6 +1010,7 @@
  "Opening your hoard": "컬렉션을 여는 중",
  "Opening your projects": "프로젝트를 여는 중",
  "Hidden": "숨긴 것",
+ "Particles": "파티클",
  "The Japanese and Korean translations were made with AI help, so some wording may be off. <0>Tell us what reads wrong</0>.": "일본어와 한국어 번역은 AI의 도움을 받아 만들어서 어색한 표현이 있을 수 있어요. 이상한 곳은 <0>알려 주세요</0>.",
  "only Hoard's own server on this computer": "이 컴퓨터의 Hoard 자체 서버만",
  "Hoard is already running, but isn't answering. If a Hoard command is running (a scheduled sync, say), let it finish; otherwise close Hoard (or restart your computer) and open it again.": "Hoard가 이미 실행 중이지만 응답하지 않아요. Hoard 명령(예약해 둔 동기화 등)이 실행 중이면 끝날 때까지 기다리세요. 그렇지 않으면 Hoard를 닫고(또는 컴퓨터를 다시 시작하고) 다시 여세요.",

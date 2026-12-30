@@ -22,6 +22,7 @@ UNITYS = 128                     # pixels across Unity's own picture of a file: 
 BARELY = 0.01                    # buttons: how tall a material's picture says it is, so the button after it goes over it (_pressable)
 EDGES = 0.5                      # buttons: the room a box leaves around what's in it, above and below it together
 MOST_TOGGLES = 120               # of an avatar's, listed
+THROUGH = 32                     # see-through particles one behind another that Cycles should draw (Blender's own is 8)
 MOST_PARTS = 60                  # of a prefab, listed
 MOST_FOLDERS = 60                # in one, listed
 REST = 27                        # how tall the tab is without the pictures, in buttons: the search, the product chosen, its files, Import
@@ -832,7 +833,7 @@ class HOARD_PT_product(_Tab, bpy.types.Panel):
             row.active = not p["hidden"]
             if p["deep"]:
                 row.separator(factor=min(p["deep"], 6) * 1.5)
-            icon = "HIDE_ON" if p["hidden"] else "MESH_DATA" if p["part"] else "OUTLINER_OB_ARMATURE" if p["of"] else "EMPTY_AXIS"
+            icon = "HIDE_ON" if p["hidden"] else "PARTICLES" if p["particles"] else "MESH_DATA" if p["part"] else "OUTLINER_OB_ARMATURE" if p["of"] else "EMPTY_AXIS"
             _named(row, context, p["name"], ", ".join(m["name"] for m in p["materials"]) or None, icon=icon)
         more = len(parts) - MOST_PARTS + (0 if ask.part.strip() else made["more"])
         if more > 0:
@@ -905,10 +906,10 @@ class HOARD_PT_particles(_Tab, bpy.types.Panel):
         layout, those = self.layout, particles.of(context.active_object)
         shown = [not ob.hide_get() for ob in those]
         row = layout.row(align=True)
-        for text, on in (("Show All", True), ("Hide All", False)):
+        for text, on in ((say("Show All"), True), (say("Hide All"), False)):
             part = row.row(align=True)
             part.enabled = any(s != on for s in shown)
-            part.operator("hoard.show_particles", text=text, icon="HIDE_OFF" if on else "HIDE_ON").on = on
+            part.operator("hoard.show_particles", text=text, icon="HIDE_OFF" if on else "HIDE_ON", translate=False).on = on
         col = layout.column(align=True)
         for ob, on in zip(those[:MOST_TOGGLES], shown):
             row = col.row(align=True)
@@ -918,6 +919,11 @@ class HOARD_PT_particles(_Tab, bpy.types.Panel):
                 row.operator("hoard.play_particles", text="", icon="PLAY").name = ob.name
         if len(those) > MOST_TOGGLES:
             layout.label(text=say("and {} more").format(len(those) - MOST_TOGGLES), translate=False)
+        cycles = getattr(context.scene, "cycles", None) if context.scene.render.engine == "CYCLES" else None
+        if cycles is not None and cycles.transparent_max_bounces < THROUGH:
+            col = layout.column(align=True)
+            _wrapped(col, context, say("Cycles draws black where there are more see-through particles, one behind another, than this:"), "INFO")
+            col.prop(cycles, "transparent_max_bounces")
 
 
 class HOARD_PT_posing(_Tab, bpy.types.Panel):

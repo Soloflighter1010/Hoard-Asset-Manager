@@ -14,7 +14,7 @@ GUID = {n: f"{k:032x}" for k, n in enumerate((
     "Red.mat", "FX.controller", "Values.asset", "Scarf on.anim", "Scarf off.anim", "Badge off.anim", "skin.png", "cloth.png", "Bare.prefab", "Broken.prefab", "Plain.prefab",
     "Unpacked.prefab", "Twins.prefab", "Brooch.prefab", "Single.fbx", "Single.prefab", "Old jacket.fbx", "Old jacket.prefab",
     "Cape.fbx", "All unpacked.prefab", "Cape alone.prefab", "Odd.fbx", "Odd.prefab", "Held.prefab", "Moved.prefab", "Shiny.mat", "matcap.png", "mask.png", "Held jacket.prefab",
-    "Showroom.unity", "Lamp.prefab", "Lamps.unity", "Fitted.prefab", "Crowd.unity", "Sparks.prefab", "Spark.mat", "Camp.unity"), 0xE00)}
+    "Showroom.unity", "Lamp.prefab", "Lamps.unity", "Fitted.prefab", "Crowd.unity", "Sparks.prefab", "Spark.mat", "Camp.unity", "Breath.prefab"), 0xE00)}
 CUBE = "{fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}"
 NONE = "{fileID: 0}"
 DESCRIPTOR = "{fileID: 542108242, guid: 67cc4cb7839cd3741b63733d5adf0442, type: 3}"
@@ -304,7 +304,9 @@ def package(kitsu: bytes, jacket: bytes, single: bytes, cape: bytes, odd: bytes)
     - Moved.prefab: the cape, whose sleeve's part of the mesh this prefab puts on the spine instead.
     - Fitted.prefab: Kitsu.prefab with its smile at 40, and the jacket's own at 70: VRCFury links the jacket's to the body's.
     - Sparks.prefab: particle systems and nothing else (sparks()).
-    The last six are in a folder of their own. Shiny.mat has a matcap, half added to its colour where its mask is dark.
+    - Breath.prefab: the avatar with its model unpacked, and beside its skeleton something else called Head. In that is a particle system that
+      begins switched off: its toggle switches it on, and VRCFury puts it in the avatar's head.
+    The last seven are in a folder of their own. Shiny.mat has a matcap, half added to its colour where its mask is dark.
     """
     of = {}
     for name, data in (("Kitsu.fbx", kitsu), ("Jacket.fbx", jacket), ("Single.fbx", single), ("Cape.fbx", cape), ("Odd.fbx", odd)):
@@ -397,7 +399,10 @@ def package(kitsu: bytes, jacket: bytes, single: bytes, cape: bytes, odd: bytes)
                                  stand_in(330, 4, "Transform", "Cape.fbx", capes("Transform", "Spine"), COAT))
     files["Fitted.prefab"] = text(used(MINE, "Kitsu.prefab", [(inside(KITSU, skin), "m_BlendShapeWeights.Array.data[1]", 40),
                                                                (inside(WORN_ONE, 204), "m_BlendShapeWeights.Array.data[0]", 70)]))
-    folder = lambda name: "More" if name in ("Odd.prefab", "Held.prefab", "Held jacket.prefab", "Moved.prefab", "Fitted.prefab", "Sparks.prefab") else "Models" if name.endswith(".fbx") else "Animator" if name.endswith((".controller", ".anim", ".asset")) else "Materials" if name.endswith(".mat") else ""   # noqa: E731
+    files["Breath.prefab"] = text(*unpacked(kitsu, "Kitsu.fbx"), (114, 5, "MonoBehaviour", {"m_GameObject": here(1000), "m_Enabled": 1, "m_Script": DESCRIPTOR, "m_Name": ""}),
+        *thing(400, "Head", 1001), *thing(410, "Breath", 401, (0, 1.5, 0.25), [*particles(412, 410, rate=10), fury(415, 410, ("ShowInFirstPerson", {})),
+            fury(416, 410, ("Toggle", {"name": "Effects/Breath", "state": does(1), "defaultOn": 0, "slider": 0}), ("ObjectToggleAction", {"obj": here(410), "mode": 0}))], on=0))
+    folder = lambda name: "More" if name in ("Breath.prefab", "Odd.prefab", "Held.prefab", "Held jacket.prefab", "Moved.prefab", "Fitted.prefab", "Sparks.prefab") else "Models" if name.endswith(".fbx") else "Animator" if name.endswith((".controller", ".anim", ".asset")) else "Materials" if name.endswith(".mat") else ""   # noqa: E731
     return ({GUID[n]: ("/".join(filter(None, ("Assets/Kitsu", folder(n), n))), data) for n, data in files.items()},
             {GUID["Kitsu.fbx"]: meta("Kitsu.fbx", {"Skin": "Skin.mat"}), GUID["Old jacket.fbx"]: meta("Old jacket.fbx", {}), GUID["Single.fbx"]: meta("Single.fbx", {}),
              GUID["Cape.fbx"]: meta("Cape.fbx", {}), GUID["Odd.fbx"]: meta("Odd.fbx", {}) + b"    importBlendShapeDeformPercent: 1\n",
