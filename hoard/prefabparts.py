@@ -26,12 +26,12 @@ def _shown(dressed: Dressed, node) -> bool:
 
 def said(made: Prefab, dressed: Dressed, files: Files) -> dict:
     """{"name", "avatar" (it's a whole avatar), "parts": [{"name", "deep" (how far in), "hidden", "of" (the model it's from, or ""),
-    "part" (there's something of it to see), "materials": [{"name", "guid", "images": [GUIDs]}]}], "more" (parts left out of the
+    "part" (there's something of it to see), "particles" (that's a particle system), "materials": [{"name", "guid", "images": [GUIDs]}]}], "more" (parts left out of the
     list), "needs": {what sort: how many it uses that aren't in the package}, "odd": [what couldn't be read]}. Bones, and what
     only holds settings, are left out."""
     kept: set = set()
     for node in made.nodes:
-        above = node if node.mesh else None
+        above = node if node.seen else None
         while above is not None and above not in kept:
             kept.add(above)
             above = above.parent
@@ -62,17 +62,17 @@ def said(made: Prefab, dressed: Dressed, files: Files) -> dict:
         node, deep = waiting.pop()
         inside = [c for c in node.children if c in kept]
         # (one that only holds one more, as an armature's do: what's in it is said to be in what it's in)
-        passed = deep and not node.mesh and len(inside) < 2 and not (node.model and not node.part)
+        passed = deep and not node.seen and len(inside) < 2 and not (node.model and not node.part)
         if not passed:
             count += 1
             if count <= MOST:
-                parts.append({"name": node.name, "deep": min(deep, 12), "hidden": not _shown(dressed, node), "of": model(node), "part": bool(node.mesh),
-                              "materials": worn(node) if node.mesh else []})
+                parts.append({"name": node.name, "deep": min(deep, 12), "hidden": not _shown(dressed, node), "of": model(node), "part": node.seen, "particles": node.particles is not None,
+                              "materials": worn(node) if node.seen else []})
         waiting += [(c, deep + (not passed)) for c in inside[::-1]]
     needs: dict[str, int] = {}
     for sort in made.missing.values():
         needs[sort] = needs.get(sort, 0) + 1
-    lost = {ref[0] for node in made.nodes if node.mesh for ref in node.materials or [] if ref[0]}
+    lost = {ref[0] for node in made.nodes if node.seen for ref in node.materials or [] if ref[0]}
     lost = {g for g in lost if not files.path(g) and not UNITYS.fullmatch(g)}
     if lost:
         needs["a material"] = len(lost)

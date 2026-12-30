@@ -17,7 +17,7 @@ import bpy
 import numpy as np
 from mathutils import Matrix, Quaternion, Vector
 
-from . import contents, shaping
+from . import contents, particles, shaping
 from .shared import dressing, prefabs
 
 TURN = Matrix(((-1, 0, 0, 0), (0, 0, -1, 0), (0, 1, 0, 0), (0, 0, 0, 1)))   # Unity's space to Blender's
@@ -116,12 +116,15 @@ class Assembler:
     """Puts one prefab together in a collection."""
 
     def __init__(self, context, prefab: prefabs.Prefab, dressed: dressing.Dressed, kits: dict[str, Kit], collection, material, merge: bool = True,
-                 share: dict | None = None, names: dict | None = None):
+                 share: dict | None = None, names: dict | None = None, paint=None, alike: dict | None = None):
         self.context, self.prefab, self.dressed, self.kits, self.collection, self.material = context, prefab, dressed, kits, collection, material
         self.merge = merge                   # whether an outfit's bones become the avatar's, or its skeleton stays its own
         self.share = share                   # {(a mesh, its materials): the mesh data that's that}, for a scene: one of a hundred rocks is
                                              # each of them (only one nothing bends or changes: kept for all of a scene's parts)
         self.names = names                   # {"objects" or "meshes": free_name's tried}, kept for all of a scene's parts
+        self.paint, self.alike = paint, alike if alike is not None else {}   # a particle's material, by Unity's for it (None: with no particles),
+                                             # and particles.make's share, kept for all of a scene's parts
+        self.given_off = 0                   # particle systems that only another's particles give off: those aren't brought in
         self.sets: dict = {}                 # {what an armature is called in Unity: the avatar's bones that are its}
         self.past: set = set()               # {the shape keys that are set past what Unity shows}
         self.stood: dict = {}
@@ -359,6 +362,9 @@ class Assembler:
                 self.unsettled.append(node.name)
         for node, ob, base, kit, name, _groups in rigid:
             self.stand_on(rig, node, ob, base, kit, name)
+        if self.paint is not None:
+            for node, ob, base in self.systems():
+                self.stand_on(rig, node, ob, base, None, node.name)
         if rig is not None:
             brought = {name for name, *_ in rig.added.values()}
             gather(rig.ob, {(self.dressed.avatar or self.dressed.body).name: [b.name for b in rig.ob.data.bones if b.name not in brought], **self.sets})
@@ -478,6 +484,55 @@ class Assembler:
         ob.parent_type, ob.parent_bone = "BONE", called
         held = rig.ob.data.bones[called]
         ob.matrix_parent_inverse = undone(rig.world @ rig.pose[called] @ Matrix.Translation((0, held.length, 0)))
+
+    # ------------------------------------------------------------------ its particle systems
+
+    def systems(self) -> list[tuple]:
+        """Its particle systems, each made as an object: [(its node, the object, how far its size differs from what it's in)]."""
+        out, theirs = [], [n for n in self.prefab.nodes if n.particles is not None]
+        given_off = {self.prefab.by_number.get(n) for node in theirs for n in particles.particles.gives_off(node.particles)}
+        for node in theirs:
+            said, ref = particles.particles.read(*node.particles), (node.materials or [prefabs.NOTHING])[0]
+            look = None if node in given_off or not particles.particles.seen(said) else self.paint(ref)
+            if look is None:
+                self.given_off += node in given_off
+                continue
+            world, base, node.draws = turned(self.stands(node)), Matrix(), node.draws and said["plays"]
+            if said["scaled"] != "whole":   # (only as big as it is itself; or as big as it says, from a shape that's as big as what it's in makes it)
+                at, turn, size = world.decompose()
+                mine = Vector((node.size[0], node.size[2], node.size[1])) if said["scaled"] == "own" else Vector((1.0, 1.0, 1.0))
+                base = undone(world) @ Matrix.LocRotScale(at, turn, mine)
+                if said["scaled"] == "shape" and said["from"]["kind"] != "point":
+                    said["from"]["size"] = [s * by for s, by in zip(said["from"]["size"], (size.x, size.z, size.y))]
+                    said["from"]["at"] = [s * by for s, by in zip(said["from"]["at"], (size.x, size.z, size.y))]
+            shape = said["from"]
+            source = self.made.get(self.prefab.by_number.get(shape.get("of"))) if shape.get("of") else self.solid(shape["mesh"]) if shape["kind"] == "mesh" else None
+            ob = particles.make(node.name, said, look, self.solid(said["drawn"]["mesh"]), source, self.alike)
+            self.call(ob, bpy.data.objects, node.name)
+            self.link(ob)
+            self.made[node] = ob
+            if not self.dressed.visible(node) or node.lod:
+                self.hidden.add(ob)
+            out.append((node, ob, base))
+        return out
+
+    def solid(self, ref):
+        """One of Unity's meshes by itself, as an object that's in no scene: for particles that are it, or that come from it. None when it isn't here."""
+        key = ("mesh", *(ref or prefabs.NOTHING))
+        if key not in self.alike:
+            guid, number, ob = *key[1:], None
+            what, name = self.prefab.parts.get(guid, {}).get(number, ("", ""))
+            kit = self.kits.get(guid)
+            if guid == prefabs.BUILT_IN and number in prefabs.SHAPES:
+                ob = primitive(prefabs.SHAPES[number])
+            elif kit is not None and what == "Mesh" and name in kit.meshes:
+                source = kit.meshes[name]
+                ob = bpy.data.objects.new(name, source.data.copy())
+                ob.shape_key_clear()
+                ob.data.materials.clear()
+                ob.data.transform(turned(Matrix.Scale(self.prefab.sizes.get(guid, 1.0), 4) @ undone(self.rest(guid, name, True))) @ kit.where[source])
+            self.alike[key] = ob
+        return self.alike[key]
 
     # ------------------------------------------------------------------ how they look
 

@@ -178,6 +178,7 @@ def main(work: Path) -> None:
     sys.modules[NAME] = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(sys.modules[NAME])
     contents_, drawing, importing, library_ = (importlib.import_module(f"{NAME}.{m}") for m in ("contents", "drawing", "importing", "library"))
+    how = importlib.import_module(f"{NAME}.preparing").Settings(particles=False)   # (they'd be drawn over what they're on, or a long way from it)
     asked = json.loads((work / "asked.json").read_text("utf-8", "surrogatepass"))
     lib = library_.load(Path(asked["root"]) if asked["root"] else None)
     product = lib.by_key[asked["product"]]
@@ -189,7 +190,7 @@ def main(work: Path) -> None:
             bpy.ops.wm.read_factory_settings(use_empty=True)
             context, item = bpy.context, items[source]
             if item.kind in contents_.PREFABS:
-                _done(importing.bring_prefab(context, lib, product, item, held, False, held_so=False))
+                _done(importing.bring_prefab(context, lib, product, item, held, False, held_so=False, how=how))
             elif item.kind == contents_.MODEL:
                 _done(importing.bring_models(context, lib, product, [item], held, True))
             else:

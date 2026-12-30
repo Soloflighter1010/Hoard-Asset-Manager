@@ -7,7 +7,7 @@ import re
 from pathlib import Path
 
 from . import contents
-from .shared import animators, constraints, dressing, packagereader, prefabparts, prefabs, toggles, unitymaterials
+from .shared import animators, constraints, dressing, packagereader, particles, prefabparts, prefabs, toggles, unitymaterials
 
 MOST_TEXT = 512 << 20            # of prefabs and materials, kept in memory while one is worked out
 MOST_IN_ROOM = 40                # parts of a scene put together at once: a top object with more is put together a part at a time, between
@@ -57,14 +57,25 @@ class Package(prefabs.Files):
         m = self.material(guid)
         return unitymaterials.look(unitymaterials.whole_of(m, self.material)) if m else None
 
+    def painted(self, guid: str) -> tuple[dict, dict | None]:
+        """What a particle's material comes to (particles.painted), and what it would look like on anything else: Unity's own dot, for one of
+        Unity's, or one that isn't here."""
+        m = self.material(guid) if guid else None
+        if m is None:
+            return particles.dotted(), None
+        m = unitymaterials.whole_of(m, self.material)
+        return particles.painted(m, self.path(m.shader).rsplit("/", 1)[-1]), unitymaterials.look(m)
+
     def picture(self, guid: str) -> Path | None:
         """Where a picture has been taken out to."""
         return self.where.get(self.items.get(guid))
 
-    def pictures_of(self, guids) -> list[contents.Item]:
-        """The pictures these materials show."""
+    def pictures_of(self, guids, those=()) -> list[contents.Item]:
+        """The pictures these materials show; and those, which are particles'."""
         looks = [look for look in map(self.look, guids) if look]
         wanted = [guid for look in looks for guid in unitymaterials.needed(look)]
+        for said, _ in map(self.painted, those):
+            wanted += [said[k]["guid"] for k in ("main", "glows") if said[k]]
         return [self.items[g] for g in dict.fromkeys(wanted) if g in self.items and self.items[g].kind == contents.IMAGE]
 
 
@@ -207,7 +218,7 @@ def parts_of(root: prefabs.Node) -> list[tuple[prefabs.Node, bool]]:
     while waiting:   # (how many meshes each has, those inside first)
         node, done = waiting.pop()
         if done:
-            seen[id(node)] = bool(node.mesh) + sum(seen[id(c)] for c in node.children)
+            seen[id(node)] = node.seen + sum(seen[id(c)] for c in node.children)
             continue
         waiting.append((node, True))
         waiting += [(c, False) for c in node.children]
@@ -220,7 +231,7 @@ def parts_of(root: prefabs.Node) -> list[tuple[prefabs.Node, bool]]:
         if count <= MOST_IN_ROOM or _whole(node) or not node.children:
             out.append((node, False))
             continue
-        if node.mesh:
+        if node.seen:
             out.append((node, True))
         waiting += node.children[::-1]
     return out
@@ -253,7 +264,8 @@ def prefab(lib, product, item, held, folder: Path, tell, stop, pictures: bool = 
     if models or early:
         package.where.update(contents.take_out(lib, product, [*models, *early], folder / "a", lambda part: tell(0.3 + part * 0.5), stop))
     out = _put_together(item, package, stop)
-    late = [i for i in package.pictures_of(out.used) if i not in package.where] if pictures else []
+    theirs = dict.fromkeys(ref[0] for n in out.prefab.nodes if n.particles for ref in (n.materials or [])[:1] if ref[0])
+    late = [i for i in package.pictures_of(out.used, theirs) if i not in package.where] if pictures else []
     if late:
         package.where.update(contents.take_out(lib, product, late, folder / "b", lambda part: tell(0.8 + part * 0.2), stop))
     return out
@@ -279,7 +291,7 @@ def _put_together(item, package: Package, stop) -> Unpacked:
     else:
         dressed = dressing.dress(made, package)
         toggles.begin(dressed, made, package, stop)
-    used = list(dict.fromkeys(ref[0] for n in made.nodes if n.mesh for ref in n.materials or [] if ref[0]))
+    used = list(dict.fromkeys(ref[0] for n in made.nodes if n.seen for ref in n.materials or [] if ref[0]))
     missing: dict[str, int] = {}
     for sort in [*made.missing.values(), *("a material" for g in used if g not in package.items and g not in made.parts and g != _DEFAULT)]:
         missing[sort] = missing.get(sort, 0) + 1
