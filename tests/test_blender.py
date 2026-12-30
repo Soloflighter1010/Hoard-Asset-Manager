@@ -271,11 +271,11 @@ class YourUnityProjects(Built):
         before = everything(self.mine)
         held = self.contents.look_in_project(self.lib, p, self.home / "kept")
         names = {k: sorted(i.name for i in held.of(k)) for k in self.contents.ORDER}
-        self.assertEqual(names["MODEL"], ["Cape.fbx", "Jacket.fbx", "Kitsu.fbx", "Odd.fbx", "Old jacket.fbx", "Single.fbx", "not seen yet.fbx"], "not what Unity passes by, nor its own Library")
+        self.assertEqual(names["MODEL"], ["Cape.fbx", "House.fbx", "Jacket.fbx", "Kitsu.fbx", "Odd.fbx", "Old jacket.fbx", "Posts.fbx", "Single.fbx", "not seen yet.fbx"], "not what Unity passes by, nor its own Library")
         self.assertEqual(names["MATERIAL"], ["Base.mat", "Cloth.mat", "Red.mat", "Shiny.mat", "Skin.mat", "Spark.mat"], "with those of packages kept in it")
         self.assertIn("Kitsu.prefab", names["AVATAR"])
         self.assertIn("Jacket.prefab", names["PREFAB"])
-        self.assertEqual((names["BLEND"], names["IMAGE"]), ([], ["cloth.png", "mask.png", "matcap.png", "skin.png"]))
+        self.assertEqual((names["BLEND"], names["IMAGE"]), ([], ["Light 0.hdr", "Light 1.hdr", "cloth.png", "mask.png", "matcap.png", "skin.png"]))
         self.assertIsNone(next(i for i in held.items if i.name == "not seen yet.fbx").guid)
         reads = mock.Mock(side_effect=self.contents._known)
         with mock.patch.object(self.contents, "_known", reads):
@@ -339,6 +339,25 @@ class YourUnityProjects(Built):
             self.assertEqual((got.missing, parts["left"]), ({}, {"light": 2, "camera": 1}))
         self.assertEqual(found[0], found[1])
         self.assertEqual(everything(self.mine), before, "nothing in the project is touched")
+
+    def test_a_scenes_baked_lighting_and_its_lightmaps_are_taken_out(self):
+        """The file Unity keeps it in is in no list, being nothing to import; it's found all the same, when it's asked for."""
+        product = self.lib.by_key["Booth/Prefab Maker/Whole Avatar"]
+        package = self.contents.look(self.lib, product)
+        for name, lit, lost in (("Lit.unity", 7, False), ("Baked.unity", 3, False), ("Lost.unity", 0, True), ("Apart.unity", 1, False), ("Camp.unity", 0, False)):
+            [scene] = [i for i in package.of("SCENE") if i.name == name]
+            with self.subTest(name), tempfile.TemporaryDirectory() as folder:
+                got = self.unpacking.prefab(self.lib, product, scene, package, Path(folder), lambda part: None, lambda: None, baked=True)
+                self.assertEqual((len(got.baked.lit), got.baked.missing), (lit, lost))
+                drawn = {n for part, _ in got.rooms for n in part.nodes}
+                self.assertTrue(set(got.baked.lit) <= drawn, "by the nodes that are put together")
+                self.assertEqual([Path(got.package.picture(g)).suffix for g in got.baked.maps], [".hdr"] * {0: 0, 1: 1}.get(lit, 2))
+                self.assertFalse([g for g, text in got.package.texts.items() if not text.startswith(b"%YAML")], "and isn't kept once it's read")
+        with tempfile.TemporaryDirectory() as folder:
+            [scene] = [i for i in package.of("SCENE") if i.name == "Lit.unity"]
+            got = self.unpacking.prefab(self.lib, product, scene, package, Path(folder), lambda part: None, lambda: None)
+            self.assertIsNone(got.baked)
+            self.assertFalse([p for p in Path(folder).rglob("*.hdr")], "not when it isn't")
 
     def test_a_big_scene_is_put_together_a_part_at_a_time(self):
         """A top object of more parts than are put together at once, a child at a time; an avatar whole, each copy by itself; and once it's
