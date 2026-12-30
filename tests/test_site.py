@@ -242,6 +242,25 @@ class TheSite(IsolatedTestCase):
         self.assertIn("<figcaption>Video: how to fix it</figcaption>", out)
         self.assertTrue(out.startswith("<p>Before.</p>") and out.endswith("<p>After.</p>"))
 
+    def test_a_wiki_picture_opens_at_its_full_size(self):
+        """A picture's line in the wiki is the picture on the site, with its size, so the page doesn't move as it loads;
+        in a list's step too. One that isn't there, or isn't a picture, stops the build."""
+        r = docs.Renderer(lambda t: t, up="../")
+        line = "![The \"Library\"](https://hoard.furryup.link/img/docs/%s.webp)"
+        self.assertEqual(r.blocks([line % "library-en"]),
+                         '<figure class="doc-pic"><a href="../img/docs/library-en.webp"><img src="../img/docs/library-en.webp" '
+                         'alt="The &quot;Library&quot;" width="1600" height="1000" loading="lazy" decoding="async"></a></figure>')
+        self.assertIn('class="doc-pic tall"', r.blocks([line % "library-details-ko"]))
+        self.assertIn('class="doc-pic"', r.blocks([line % "stores-en"]))   # (a little taller than it's wide: as wide as the rest)
+        out = r.blocks(["1. One.", "", "   " + line % "library-en", "", "   1. A number.", "", "2. Two."])
+        self.assertEqual((out.count("<figure"), out.count("<ol"), out.count("<li>")), (1, 2, 3))
+        with self.assertRaises(FileNotFoundError):
+            r.blocks([line % "nothing-en"])
+        folder = Path(tempfile.mkdtemp())
+        (folder / "bad-en.webp").write_bytes(PIXEL)
+        with mock.patch.object(docs, "PICTURES", folder), self.assertRaises(ValueError):
+            r.blocks([line % "bad-en"])
+
     def test_a_video_not_on_the_site_links_the_newest_media_release(self):
         """Each Media run makes a new release (media-<date>): build-listing.yml gives the newest as MEDIA_TAG, and only
         a media release's own name is taken from it."""

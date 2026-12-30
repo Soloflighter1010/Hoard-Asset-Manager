@@ -276,6 +276,12 @@ when it was translated. So when an English page changes, the tests fail until it
 
 The docs site builds them into `docs/ja/` and `docs/ko/`, each page at its English page's address there.
 
+The pictures in the wiki are Hoard's own pages, with numbers on what to press, in each language. The list after a
+picture says what each number is. `python scripts/docs_pictures.py` takes them all again when the app's pages change
+(it needs Playwright and Pillow), into `site/img/docs/`, and says which things it can't find any more. To add one, add
+it to that script, then put its line and its list in the page and in its two translations. The products in them are
+the ones the website credits, so nothing else is needed to take them.
+
 ## Checks on every change
 
 **Check** runs for every pull request and every push to `main`: the tests on Ubuntu and Windows (browser tests

@@ -333,6 +333,14 @@ h2.count { font-size: clamp(1.5rem, 2.6vw, 2rem); letter-spacing: .005em; }
 .doc-video { margin: 1.2em 0 1.4em; max-width: min(720px, max(400px, calc((100vh - 200px) * 16 / 9))); }
 .doc-video video { box-shadow: 0 12px 30px rgb(0 0 0 / .3); }
 .doc-video figcaption { margin-top: 8px; color: var(--dust); font-size: .9rem; }
+/* a picture of Hoard in the docs, with numbers on it that the list after it explains: as wide as the page's words (a tall
+   one narrower, so it fits a window), and choosing it opens it at its full size */
+.doc-pic { margin: 1.2em 0 .9em; }
+.doc-pic a { display: block; border-radius: 12px; }
+.doc-pic img { display: block; width: 100%; height: auto; border: 1px solid var(--seam); border-radius: 12px;
+  box-shadow: 0 12px 30px rgb(0 0 0 / .3); }
+.doc-pic.tall a { max-width: 380px; }
+@media (prefers-color-scheme: light) { .doc-pic img { box-shadow: 0 8px 20px rgb(60 40 20 / .1); } }
 @media (prefers-color-scheme: light) { .player, .doc-video video { box-shadow: 0 8px 20px rgb(60 40 20 / .1); } }
 
 /* tiles: a square picture with a store's spine along its foot, the name, and a line under it */

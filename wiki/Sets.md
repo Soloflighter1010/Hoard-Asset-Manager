@@ -12,12 +12,27 @@ page opens it in the Library). Each set is a big square tile: the picture you ch
 [Its picture](#its-picture)), or four of its products' pictures, with how many products it has and how many are
 downloaded, yours to download, or still to buy.
 
+![The Sets and Wishlists tab, with three sets](https://hoard.furryup.link/img/docs/sets-en.webp)
+
+1. **New set** makes an empty one.
+2. **Add a shared set...** adds one from a link someone sent you.
+3. **Mix and match...** picks an outfit from what you own.
+4. A set: choose it to open it.
+5. **Read my wishlists...** brings in your wishlists from the stores.
+
 Sets are chosen as products are (**Select**, or Ctrl- or Shift-click). Right-click a set, or use the selection bar,
 for **Open**, **Share...**, **Download the N not downloaded**, **New project with this set...** (5.2.0: Projects'
 **New project**, with what's downloaded of the set already in it), **Choose a picture...**, **Rename** and **Delete**;
 with several chosen, **Download** and **Delete** work on them all.
 
 Open a set and it's a folder of its products. **Sets** above its name goes back to every set.
+
+![An open set, with its products](https://hoard.furryup.link/img/docs/set-en.webp)
+
+1. Back to every set.
+2. **Share...** makes a link to it.
+3. **Add products...** from your library.
+4. Download what's in it that you haven't downloaded yet.
 
 - **The ones on this page** are their usual tiles: open one for its details, or select several and use the
   selection bar or right-click as anywhere (**Sets**, **Take out of** this set, takes them out). In a set, these
@@ -91,6 +106,12 @@ another library folder.
 one piece of **Clothing**, one **Hair** and one **Accessory** to go with it, for something new from what you have. It
 goes by each product's [type](Tags#product-types): Hoard guesses most, and you can set one in a product's details.
 Until you have an avatar and something to go with it, it says how to set them up.
+
+![Mix and match, with an avatar, clothing, hair and an accessory picked](https://hoard.furryup.link/img/docs/mix-en.webp)
+
+1. **Keep** holds on to a pick you like.
+2. **Pick again** picks the rest again.
+3. As a **List**, or as a **Slot machine**.
 
 - **Keep** beside a pick keeps it; **Pick again** picks the rest again.
 - **Only what shares a tag with the avatar** (on to begin with) picks what has one of the avatar's tags too, such as
