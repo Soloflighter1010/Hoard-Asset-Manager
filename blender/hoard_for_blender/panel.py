@@ -964,9 +964,9 @@ class HOARD_PT_posing(_Tab, bpy.types.Panel):
 
     @classmethod
     def poll(cls, context):
-        """Only for an avatar, or a part of one, whose body, arms or legs Hoard knows."""
+        """Only for an avatar, or a part of one, whose body, arms, legs or tail Hoard knows."""
         rig = posing.rig_of(context.active_object)
-        return rig is not None and bool(posing.KEPT in rig or posing.limbs_of(rig) or posing.body_of(rig))
+        return rig is not None and bool(posing.KEPT in rig or posing.limbs_of(rig) or posing.body_of(rig))   # (a tail is on a body)
 
     def draw(self, context):
         """Adding them; or each limb, how far it follows its control, and taking them away."""
@@ -974,7 +974,7 @@ class HOARD_PT_posing(_Tab, bpy.types.Panel):
         layout.label(text=rig.name, icon="OUTLINER_OB_ARMATURE", translate=False)
         if posing.KEPT not in rig:
             layout.operator("hoard.add_controls", icon="CON_KINEMATIC")
-            _wrapped(layout, context, say("Move a hand or a foot, and its arm or leg follows. Turn the body with bones that join up, from hips to head. The avatar's own bones stay as they are."))
+            _wrapped(layout, context, say("Move a hand, a foot or the tip of a tail, and the rest of it follows. Turn the body with bones that join up, from hips to head. The avatar's own bones stay as they are."))
             return
         names = {"Left arm": say("Left arm"), "Right arm": say("Right arm"), "Left leg": say("Left leg"), "Right leg": say("Right leg")}
         col, body = layout.column(align=True), posing.body(rig)
@@ -985,9 +985,11 @@ class HOARD_PT_posing(_Tab, bpy.types.Panel):
                 part = row.row(align=True)
                 part.scale_x = 0.6
                 part.operator("hoard.turn_body", text=way, depress=following == on, translate=False).on = on
-        elif posing.body_of(rig):   # (controls it was given before Hoard for Blender 0.12)
-            layout.operator("hoard.add_controls", text=say("Add the Body's Controls"), icon="CON_KINEMATIC", translate=False)
-        for limb, k in posing.kept(rig).items():
+        if posing.lacking(rig):
+            layout.operator("hoard.add_controls", text=say("Add the Rest of Its Controls"), icon="CON_KINEMATIC", translate=False)
+        tails = posing.tails(rig)
+        names.update({tail: say("Tail") if len(tails) < 2 else say("Tail {}").format(n) for n, tail in enumerate(tails, 1)})
+        for limb, k in [*posing.kept(rig).items(), *tails.items()]:
             row, ik = col.row(align=True), posing.follows(rig, k)
             row.prop(rig.pose.bones[k["hold"]], f'["{posing.IK}"]', text=names[limb], slider=True, translate=False)
             for way, on in (("IK", True), ("FK", False)):
@@ -1467,11 +1469,11 @@ class _Posing:
 
 
 class HOARD_OT_add_controls(_Posing, bpy.types.Operator):
-    """Give an avatar's body, arms and legs controls."""
+    """Give an avatar's body, arms, legs and tail controls."""
     bl_idname = "hoard.add_controls"
     bl_label = "Add IK and FK Controls"
-    bl_description = ("Give this avatar's hands and feet controls you can move (IK), and its body bones that join up, from hips to head, to turn (FK). "
-                      "Each arm and leg, and the body, can go back to being turned by the avatar's own bones")
+    bl_description = ("Give this avatar's hands, feet and tail controls you can move (IK), and its body bones that join up, from hips to head, to turn (FK). "
+                      "Each arm, leg and tail, and the body, can go back to being turned by the avatar's own bones")
 
     def do(self, context, rig) -> bool:
         """All it hasn't got."""
@@ -1482,17 +1484,17 @@ class HOARD_OT_add_controls(_Posing, bpy.types.Operator):
 
 
 class HOARD_OT_turn_limb(_Posing, bpy.types.Operator):
-    """One arm or leg from one to the other."""
+    """One arm, leg or tail from one to the other."""
     bl_idname = "hoard.turn_limb"
     bl_label = "IK or FK"
-    bl_description = "IK: it follows the control at its hand or foot. FK: you turn each of its bones. It keeps the pose it's in"
+    bl_description = "IK: it follows the control at its hand, its foot or its tip. FK: you turn each of its bones. It keeps the pose it's in"
     modes = ("OBJECT", "POSE")
     limb: StringProperty(options={"HIDDEN", "SKIP_SAVE"})
     ik: BoolProperty(options={"HIDDEN", "SKIP_SAVE"})
 
     def do(self, context, rig) -> bool:
         """In the pose it's in."""
-        if self.limb not in posing.kept(rig):
+        if self.limb not in {**posing.kept(rig), **posing.tails(rig)}:
             return False
         posing.turn(context, rig, self.limb, self.ik)
         return True
