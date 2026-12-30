@@ -283,6 +283,9 @@ The newest work, and what's left before 6.0 besides Unity 6 (#442).
 - [x] [#821](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/821) — Hoard for Blender: a VRChat world's baked lightmaps.
 - [x] [#822](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/822) — Hoard for Blender: a simple IK/FK rig for an imported avatar.
 - [ ] [#823](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/823) — Hoard for Blender: follow the avatar's whole Unity animator.
+- [x] [#832](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/832) — Hoard for Blender: pose controls that join up, from an avatar's hips to its head.
+- [x] [#833](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/833) — Hoard for Blender: particle systems as Blender's own emitters.
+- [x] [#834](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/834) — Hoard for Blender: IK and FK controls for an avatar's tail.
 - [ ] [#824](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/824) — More pictures in the documentation.
 - [ ] [#751](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/751) — The promo films, posters and store covers made again for 6.0.
 
