@@ -19,7 +19,7 @@ import bpy
 from bpy.props import BoolProperty, CollectionProperty, IntProperty, StringProperty
 from mathutils import Matrix
 
-from . import assembling, constraining, contents, library, materials, memory, preparing, session, shaping, switching, unpacking, wearing
+from . import assembling, constraining, contents, library, materials, memory, posing, preparing, progressing, session, shaping, switching, unpacking, wearing
 from .shared import fbxparts
 from .words import say
 
@@ -387,7 +387,7 @@ def bring_models(context, lib, product, items: list, held, textures: bool, withi
             own = top
             try:
                 if many:   # (between two of them, Blender shows how far it's got, and hears Esc)
-                    yield holding(lambda tell, stop: stop(), say("Hoard: importing {} of {}. Esc to stop.").format(n + 1, len(todo)))
+                    yield holding(lambda tell, stop: stop(), say("Models: {} of {}").format(n + 1, len(todo)), spread(0.4, 0.9, n, len(todo)))
                     own = bpy.data.collections.new(Path(item.name).stem[:60])
                     top.children.link(own)
                 came.append((item, *_bring_in(context, item, where[item], tools[item], own, within)))
@@ -403,7 +403,7 @@ def bring_models(context, lib, product, items: list, held, textures: bool, withi
             raise contents.Stopped if stopped else Failed(wrong[0])
         if many and not stopped:
             try:   # (Esc while Blender read the last one: they're all in, so there's nothing left to stop but their pictures)
-                yield holding(lambda tell, stop: stop(), say("Hoard: importing {} of {}. Esc to stop.").format(len(todo), len(todo)))
+                yield holding(lambda tell, stop: stop(), say("Models: {} of {}").format(len(todo), len(todo)), (0.9, 0.9))
             except contents.Stopped:
                 pass
         missing = (yield from _dress(lib, product, held, came, folder, where)) if textures else 0
@@ -459,7 +459,7 @@ def _dress(lib, product, held, came: list, folder: Path, where: dict):
               if i not in where]
     if wanted:
         try:
-            more = yield holding(lambda tell, stop: contents.take_out(lib, product, wanted, folder / "textures", tell, stop))
+            more = yield holding(lambda tell, stop: contents.take_out(lib, product, wanted, folder / "textures", tell, stop), say("Textures"), (0.92, 1.0))
             where.update(more)
         except (contents.Stopped, contents.CantOpen):   # (the models are in already: they stay, without them)
             pass
@@ -674,7 +674,7 @@ def bring_picture(context, lib, product, item, material: bool):
     """Add a picture to this file, or a new material that shows it, on the chosen object. A generator, as bring_models is."""
     folder = temporary()
     try:
-        where = yield lambda tell, stop: contents.take_out(lib, product, [item], folder, tell, stop)
+        where = yield reading(lambda tell, stop: contents.take_out(lib, product, [item], folder, tell, stop))
         try:
             image = bpy.data.images.load(str(where[item]), check_existing=False)
         except RuntimeError as e:
@@ -720,7 +720,7 @@ def bring_material(context, lib, product, item, held, onto: str = "", slot: int 
     how = how or preparing.Settings()
     folder = temporary()
     try:
-        look, package = yield lambda tell, stop: unpacking.material(lib, product, item, held, folder, tell, stop)
+        look, package = yield reading(lambda tell, stop: unpacking.material(lib, product, item, held, folder, tell, stop))
         before, maker = _held(), materials.Maker(package.picture, how.matcaps, how.glow)
         m = maker.make(look)
         made = _new(before)
@@ -769,6 +769,7 @@ def bring_prefab(context, lib, product, item, held, on_avatar: bool, merge: bool
             own = bpy.data.collections.new(Path(item.name).stem[:60])
             top.children.link(own)
             kits, wrong, called, whose = yield from _models_of(context, u, tools, own, within)
+            yield holding(lambda tell, stop: stop(), say("Putting it together"), (0.85, 0.85))
             with _Into(context, own):
                 text, maker, left_out = _assemble(context, u, item, kits, own, avatar, merge, within, held_so, how)
             missing = yield from _their_own(lib, product, held, u, called, whose, folder)
@@ -822,14 +823,14 @@ class _Aside:
         return False
 
 
-def _models_of(context, u, tools, own, within: bool, watch: memory.Watch | None = None):
+def _models_of(context, u, tools, own, within: bool, watch: memory.Watch | None = None, done: float = 0.85):
     """Each model a prefab or a scene uses, brought in once, in own: (kits ({its GUID: an assembling.Kit}), what went wrong, called ({a name each
     object and material is given for now: what it's called in its model}), whose ({that name: its model's GUID})). watch: a scene's, which
-    stops it (Short) when memory runs low. A generator, as bring_models is."""
+    stops it (Short) when memory runs low. done: how much of the import is, once they're in. A generator, as bring_models is."""
     kits, wrong, called, whose = {}, [], {}, {}
     with _Aside() if watch is not None else contextlib.nullcontext():
         for n, guid in enumerate(u.prefab.models):
-            yield holding(lambda tell, stop: stop(), say("Hoard: importing {} of {}. Esc to stop.").format(n + 1, len(u.prefab.models)))
+            yield holding(lambda tell, stop: stop(), say("Models: {} of {}").format(n + 1, len(u.prefab.models)), spread(0.4, done, n, len(u.prefab.models)))
             if watch is not None and watch.short():
                 raise Short(n, len(u.prefab.models))
             path = u.package.picture(guid)
@@ -930,6 +931,8 @@ def _assemble(context, u, item, kits: dict, own, avatar, merge: bool, within: bo
     context.view_layer.objects.active = avatar if worn else work.rigs[0].ob if work.rigs else objects[0]
     text = say("Put {} on {}.").format(item.name, avatar.name) if worn else say("Imported {}.").format(item.name)
     toggles = switching.keep(work, u.dressed, avatar if worn else work.rigs[0].ob if work.rigs else objects[0], body) if how.toggles else 0
+    for rig in () if worn else work.rigs:
+        posing.remember(rig.ob, u.dressed.human, rig.nodes)
     if not how.hide:
         shown_all(work, u.dressed)
     hidden = sum(1 for ob in objects if ob.hide_get())
@@ -991,7 +994,7 @@ def bring_scene(context, lib, product, item, held, within: bool = True, held_so:
             watch = memory.Watch()
             scene = bpy.data.collections.new(Path(item.name).stem[:60])
             top.children.link(scene)
-            kits, wrong, called, whose = yield from _models_of(context, u, tools, scene, within, watch)
+            kits, wrong, called, whose = yield from _models_of(context, u, tools, scene, within, watch, 0.65)
             maker, looks, shared, names = materials.Maker(u.package.picture, how.matcaps, how.glow), {}, {}, {}
 
             def material(ref):
@@ -1007,7 +1010,7 @@ def bring_scene(context, lib, product, item, held, within: bool = True, held_so:
             with _Into(context, scene):
                 for k, (part, dressed) in enumerate(u.rooms):
                     if time.monotonic() - began > STEP:
-                        yield holding(lambda tell, stop: stop(), say("Hoard: putting the scene together, {}%. Esc to stop.").format(k * 100 // len(u.rooms)))
+                        yield holding(lambda tell, stop: stop(), say("Putting it together"), spread(0.65, 0.92, k, len(u.rooms)))
                         began = time.monotonic()
                     if watch.short():
                         raise Short(k, len(u.rooms))
@@ -1026,6 +1029,8 @@ def bring_scene(context, lib, product, item, held, within: bool = True, held_so:
                         how_many, left = how_many + done, left + failed
                     if made and how.toggles:
                         toggles += switching.keep(work, dressed, work.rigs[0].ob if work.rigs else made[0])
+                    for rig in work.rigs:
+                        posing.remember(rig.ob, dressed.human, rig.nodes)
                     if not how.hide:
                         shown_all(work, dressed)
                     objects += made
@@ -1120,12 +1125,23 @@ def shape_keys_said(work, dressed, prefab) -> str:
 
 # ----------------------------------------------------------------------------- the operators
 
-def holding(work, text: str | None = None):
+def holding(work, said: str, of: tuple):
     """Slow work in the middle of an import, with some of it in the file already: nothing else can be done in Blender
-    until it's over (undoing it half way, say, would take away what's being worked on). text: what the status bar says
-    meanwhile, when it isn't how much has been read."""
-    work.holding, work.text = True, text
+    until it's over (undoing it half way, say, would take away what's being worked on). said: what's being done, in words; of: how
+    much of the whole import is done as it begins and as it ends, 0 to 1 (progressing.py)."""
+    work.holding, work.said, work.of = True, said, of
     return work
+
+
+def reading(work):
+    """Slow work that's nearly all of an import: once it's read, it's in."""
+    work.of = (0.0, 0.95)
+    return work
+
+
+def spread(start: float, end: float, n: int, many: int) -> tuple[float, float]:
+    """How much of an import is done as the nth of many things begins and ends, when they're all of what's between start and end."""
+    return start + (end - start) * n / many, start + (end - start) * (n + 1) / many
 
 
 class _Job:
@@ -1133,7 +1149,7 @@ class _Job:
     file is opened."""
 
     def __init__(self, todo):
-        self.todo, self.holding, self.text = todo, getattr(todo, "holding", False), getattr(todo, "text", None)
+        self.todo, self.holding, self.said, self.of = todo, getattr(todo, "holding", False), getattr(todo, "said", None), getattr(todo, "of", (0.0, 0.4))
         self.got = None        # (its answer, what went wrong), once it's done
         self.part, self.stopped = 0.0, False
         threading.Thread(target=self.run, name="hoard-import", daemon=True).start()
@@ -1147,6 +1163,11 @@ class _Job:
         """How far it's got."""
         self.part = part
 
+    @property
+    def done(self) -> float:
+        """How much of the whole import is done, 0 to 1."""
+        return self.of[0] + (self.of[1] - self.of[0]) * min(max(self.part, 0.0), 1.0)
+
     def run(self):
         """The thread: the work, or what stopped it."""
         try:
@@ -1156,8 +1177,8 @@ class _Job:
 
 
 class Slow:
-    """An operator whose work is a generator: what it yields is done beside Blender, with how far it's got in the status
-    bar and Esc to stop it, and the rest in Blender itself. One at a time: each has to tell what it added from what was
+    """An operator whose work is a generator: what it yields is done beside Blender, with how far it's got in a bar
+    (progressing.py) and Esc to stop it, and the rest in Blender itself. One at a time: each has to tell what it added from what was
     there. An import that has settings shows them first (preparing.py)."""
     asked: BoolProperty(options={"HIDDEN", "SKIP_SAVE"}, default=False)   # its settings have been shown: it starts now
 
@@ -1192,13 +1213,20 @@ class Slow:
             return {"CANCELLED"}
         if preparing.wanted(self, event):
             return preparing.ask(self)
+        s = session.state
         try:
             self.work, self.job = self.begin(context), None
+            s.bar = progressing.Bar(s.coming_in)
             if self.step(context, None, None):
+                self.away()
                 return self.result
         except (Failed, contents.CantOpen) as e:
+            self.away()
             self.report({"ERROR"}, say(str(e)))
             return {"CANCELLED"}
+        except BaseException:
+            self.away()
+            raise
         self.timer = context.window_manager.event_timer_add(0.1, window=context.window)
         context.window_manager.modal_handler_add(self)
         session.state.importing = True
@@ -1213,18 +1241,30 @@ class Slow:
             self.result = self.over(context, end.value)
             return True
         self.job = _Job(todo)
-        if self.job.text:   # (it may be over before the next look at it)
-            context.workspace.status_text_set(self.job.text)
+        self.tell()   # (it may be over before the next look at it)
         return False
 
+    def tell(self) -> None:
+        """How far it's got, on its bar."""
+        bar = session.state.bar
+        if bar is not None:
+            bar.at(self.job.said, self.job.done, self.job.holding)
+
+    @staticmethod
+    def away() -> None:
+        """Take its bar away."""
+        if session.state.bar is not None:
+            session.state.bar.over()
+            session.state.bar = None
+
     def modal(self, context, event):
-        """While it reads: the status bar, Esc, and going on when it's done."""
-        if event.type == "ESC":
+        """While it reads: its bar, Esc, and going on when it's done."""
+        if event.type == "ESC" or session.state.bar is not None and session.state.bar.stopped:
             self.job.stopped = True
         if event.type != "TIMER":
             return {"RUNNING_MODAL"} if event.type == "ESC" or self.job.holding else {"PASS_THROUGH"}
         if self.job.got is None:
-            context.workspace.status_text_set(self.job.text or say("Hoard: taking it out of its download, {}%. Esc to stop.").format(int(self.job.part * 100)))
+            self.tell()
             return {"PASS_THROUGH"}
         answer, wrong = self.job.got
         if self.job.stopped and wrong is None:   # (Esc, just as it was done: or while Blender itself was reading a model)
@@ -1239,7 +1279,7 @@ class Slow:
         except (Failed, contents.CantOpen) as e:
             self.report({"ERROR"}, say(str(e)))
         except BaseException:
-            self.tidy(context)   # (never leave the timer and the status bar's words behind)
+            self.tidy(context)   # (never leave the timer and the bar behind)
             raise
         self.tidy(context)
         return {"CANCELLED"}
@@ -1247,12 +1287,13 @@ class Slow:
     def cancel(self, context):
         """Another file was opened, or Blender is closing."""
         self.job.stopped, session.state.importing = True, False
+        self.away()
 
     def tidy(self, context) -> None:
-        """Take the timer and the status bar's words away."""
+        """Take the timer and the bar away."""
         session.state.importing = False
         context.window_manager.event_timer_remove(self.timer)
-        context.workspace.status_text_set(None)
+        self.away()
 
     def over(self, context, said):
         """It's done: say so. said: the words, or (the words, "WARNING")."""
@@ -1277,7 +1318,26 @@ def chosen(at: int | None = None):
     if not s.lib.trusted and not isinstance(product, library.Project):   # (your projects aren't in the catalog)
         raise Failed(say("Something other than Hoard changed your catalog, so nothing is imported from it. Choose Sync in Hoard, then Reload."))
     s.bringing = product
+    s.coming_in = s.files[at].name if at is not None else ticked[0].name if len(ticked) == 1 else say("{} models").format(len(ticked))
     return s.lib, product, ticked if at is None else s.files[at], s.contents
+
+
+class HOARD_OT_stop(bpy.types.Operator):
+    """Stop the import that's under way."""
+    bl_idname = "hoard.stop"
+    bl_label = "Stop"
+    bl_description = "Stop this import, as Esc does. A model that's already in by itself stays"
+    bl_options = {"INTERNAL"}
+
+    @classmethod
+    def poll(cls, context):
+        """Only while there's one."""
+        return session.state.bar is not None
+
+    def execute(self, context):
+        """It hears of it at its next look (Slow.modal)."""
+        session.state.bar.stopped = True
+        return {"FINISHED"}
 
 
 class HOARD_OT_import_model(Slow, bpy.types.Operator):
@@ -1401,7 +1461,7 @@ class HOARD_OT_import_blend(Slow, bpy.types.Operator):
         """From taking it out of its archive to bringing it in, everything in it. A generator."""
         folder = temporary()
         try:
-            where = yield lambda tell, stop: contents.take_out(lib, product, [item], folder, tell, stop)
+            where = yield reading(lambda tell, stop: contents.take_out(lib, product, [item], folder, tell, stop))
             holds = blend_holds(where[item])
             names = whole(holds)
             if not names:
@@ -1490,6 +1550,7 @@ class HOARD_OT_choose(Slow, bpy.types.Operator):
     def begin(self, context):
         """Bring in what was ticked."""
         a = asking
+        session.state.coming_in = a["item"].name
         return bring_blend(context, a["lib"], a["product"], a["item"], a["held"], a["path"], self.chosen_names,
                            self.link and not a["item"].inside, a["folder"])
 
@@ -1504,5 +1565,5 @@ class HOARD_OT_choose(Slow, bpy.types.Operator):
         asking.clear()
 
 
-classes = (HoardName, HOARD_OT_import_model, HOARD_OT_import_models, HOARD_OT_import_prefab, HOARD_OT_import_scene, HOARD_OT_import_material, HOARD_OT_import_picture,
+classes = (HoardName, HOARD_OT_stop, HOARD_OT_import_model, HOARD_OT_import_models, HOARD_OT_import_prefab, HOARD_OT_import_scene, HOARD_OT_import_material, HOARD_OT_import_picture,
            HOARD_OT_import_blend, HOARD_OT_choose)

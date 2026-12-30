@@ -55,7 +55,8 @@ def choose(name, kind=None):
 def found(product, kind, path):
     """Where one of a product's files is in the list, with its folder open."""
     choose(product, kind)
-    item = next(i for i in session.state.contents.of(kind) if (i.source, *i.inside)[-1] == path)
+    item = next(i for k in dict.fromkeys((kind, "AVATAR" if kind == "PREFAB" else kind)) for i in session.state.contents.of(k) if (i.source, *i.inside)[-1] == path)
+    choose(product, item.kind)   # (an avatar is a prefab, in a list of its own)
     if session.state.tree:
         session.open_folder(item.folder)
     return session.state.files.index(item)
@@ -252,7 +253,7 @@ def models_in(*names, stop_at=None):
     try:
         while True:
             todo = work.send(answer)
-            at += bool(getattr(todo, "text", None))
+            at += bool(getattr(todo, "said", None))
             answer = work.throw(contents.Stopped()) if stop_at and at == stop_at else None
             answer = (answer or todo)(lambda part: None, lambda: None)
             stop_at = None if stop_at and at == stop_at else stop_at
@@ -773,7 +774,7 @@ def one_damaged_image_doesnt_stop_the_others():
 def whats_in_a_prefab():
     """Listed without importing it."""
     state = session.state
-    choose("Whole Avatar", "PREFAB")
+    choose("Whole Avatar", "AVATAR")
     at = lambda name: next(i for i, f in enumerate(state.files) if f.name == name)   # noqa: E731
     objects = len(bpy.data.objects)
     same(bpy.ops.hoard.whats_in_it(at=at("Kitsu.prefab")), {"FINISHED"})
@@ -788,6 +789,7 @@ def whats_in_a_prefab():
     same((len(bpy.data.objects), len(bpy.data.images)), (objects, 0), "nothing is brought in")
     bpy.ops.hoard.whats_in_it(at=at("Kitsu.prefab"))
     same(state.open_parts, None, "and put away again")
+    choose("Whole Avatar", "PREFAB")
     bpy.ops.hoard.whats_in_it(at=at("Bare.prefab"))
     assert panel._said(seeing.parts(state.files[at("Bare.prefab")]))[0][0].startswith("There's nothing to see in it.")
     bpy.ops.hoard.whats_in_it(at=at("Broken.prefab"))
@@ -1150,7 +1152,7 @@ def boxes(ob, *bones):
 def an_avatar_as_unity_has_it():
     session.state.kind = session.Session().kind   # (as before you've chosen any)
     choose("Whole Avatar")
-    same(bpy.context.window_manager.hoard.kind, "PREFAB", "prefabs first, for a product with any")
+    same(bpy.context.window_manager.hoard.kind, "AVATAR", "avatars first, for a product with any")
     made = {o.name: o for o in bring("Whole Avatar", "PREFAB", "Assets/Kitsu/Mine again.prefab")}
     same(sorted(made), ["Body", "Hat", "Jacket", "Kitsu", "Scarf"], "not the fish, that was taken out of it")
     same([n for n in made if made[n].hide_get()], ["Scarf"], "its animator turns it off")
@@ -1610,6 +1612,274 @@ def constraints_bones_arent_sent_to_unity():
         shutil.rmtree(file.parent, ignore_errors=True)
 
 
+def an_avatars_pose(rig, own):
+    """Where each of its own bones is, in its armature."""
+    bpy.context.view_layer.update()
+    return {n: rig.pose.bones[n].matrix.copy() for n in own}
+
+
+def still(rig, was, what, near=2e-3):
+    """Its own bones are where they were."""
+    now = an_avatars_pose(rig, was)
+    size = max(rig.dimensions) / max(abs(v) for v in rig.scale)
+    off = {n: round(max(abs(a - b) for r, s in zip(now[n].normalized().to_3x3(), m.normalized().to_3x3()) for a, b in zip(r, s)), 4) for n, m in was.items()}
+    same({n: v for n, v in off.items() if v > 0.06}, {}, what + " (turned)")   # (a limb that's quite straight is within a degree or two)
+    same({n: 1 for n, m in was.items() if (now[n].translation - m.translation).length > near * size}, {}, what)
+
+
+def controls_to_pose_an_avatar():
+    """Issue #822: a hand's or a foot's control takes its limb with it; back to its own bones and again in the pose it's in; and nothing's left."""
+    posing = importlib.import_module(f"{NAME}.posing")
+    _said, made = put_together("Assets/Kitsu/Kitsu.prefab")
+    rig, body = made["Kitsu"], made["Body"]
+    own = [b.name for b in rig.data.bones]
+    limbs = posing.limbs_of(rig)
+    same((list(limbs), limbs["Left arm"], limbs["Right leg"]),
+         (["Left arm", "Right arm", "Left leg", "Right leg"], ("Upper Arm_L", "Lower Arm_L", "Hand_L"), ("Upper Leg_R", "Lower Leg_R", "Foot_R")))
+    del rig[posing.HUMANS]
+    same(posing.limbs_of(rig), limbs, "by their names, when Unity's settings aren't there")
+    held, parts = {n: [c.name for c in rig.pose.bones[n].constraints] for n in own}, {o.name for o in bpy.data.objects}
+    before = an_avatars_pose(rig, own)
+    bpy.context.view_layer.objects.active = body   # (a part of it will do)
+    assert panel.HOARD_PT_posing.poll(bpy.context)
+    same((bpy.ops.hoard.add_controls(), bpy.context.mode, bpy.context.view_layer.objects.active), ({"FINISHED"}, "POSE", rig))
+    still(rig, before, "nothing moves as they're added")
+    kept, pose = posing.kept(rig), rig.pose.bones
+    same((list(kept), [posing.follows(rig, k) for k in kept.values()]), (list(limbs), [1.0] * 4))
+    same(bpy.ops.hoard.add_controls(), {"CANCELLED"}, "it has them")
+    reach = {}
+    for limb, k in kept.items():
+        root, hold = pose[k["bones"][0]].matrix.translation, pose[k["hold"]]
+        at = hold.matrix.copy()
+        turn = Euler((0.3, 0.2, 0.4)).to_matrix().to_4x4()
+        reach[limb] = Matrix.Translation(root.lerp(at.translation, 0.75)) @ turn @ at.to_3x3().normalized().to_4x4()
+        hold.matrix = reach[limb]
+    posed = an_avatars_pose(rig, own)
+    forward = posing._forward(rig, limbs)
+    for limb, k in kept.items():
+        upper, lower, end = (posed[b] for b in k["bones"])
+        long = k["far"]
+        assert (end.translation - reach[limb].translation).length < 0.005 * long, f"{limb}: its end goes with its control"
+        assert end.to_quaternion().rotation_difference(reach[limb].to_quaternion()).angle < 1e-2, f"{limb}: turned as it is"
+        points = (lower.translation - (upper.translation + end.translation) / 2).dot(forward)
+        assert points * (-1 if limb.endswith("arm") else 1) > 0.05 * long, f"{limb}: an elbow points back, and a knee forward"
+    for limb in kept:
+        same(bpy.ops.hoard.turn_limb(limb=limb, ik=False), {"FINISHED"})
+    same([posing.follows(rig, k) for k in kept.values()], [0.0] * 4)
+    still(rig, posed, "the pose it's in is kept")
+    away = pose[kept["Left arm"]["hold"]]
+    away.location.x += 0.3 / rig.scale.x
+    still(rig, posed, "its control takes nothing with it now")
+    pose["Upper Arm_L"].rotation_quaternion = Euler((0.2, 0.1, 0.3)).to_quaternion() @ pose["Upper Arm_L"].rotation_quaternion
+    posed = an_avatars_pose(rig, own)
+    bpy.context.scene.tool_settings.use_keyframe_insert_auto = True
+    try:
+        bpy.ops.hoard.turn_limb(limb="Left arm", ik=True)
+    finally:
+        bpy.context.scene.tool_settings.use_keyframe_insert_auto = False
+    still(rig, posed, "and again")
+    bpy.context.scene.frame_set(20)
+    still(rig, posed, "keyframed, when Blender does that by itself")
+    rig.animation_data.action = None
+    same(bpy.ops.hoard.turn_limb(limb="Tail", ik=True), {"CANCELLED"})
+    project = next(p for p in sending.projects() if p.name == "My Avatar")
+    file = sending.send(bpy.context, project, "Assets/From Blender", "Posed", False, False)
+    try:
+        assert b"Hand_L" in file.read_bytes() and b"Hand IK" not in file.read_bytes(), "they aren't sent to Unity"
+    finally:
+        import shutil
+        shutil.rmtree(file.parent, ignore_errors=True)
+    same(bpy.ops.hoard.remove_controls(), {"FINISHED"})
+    still(rig, posed, "it stays in its pose once they're gone")
+    same(([b.name for b in rig.data.bones], {n: [c.name for c in pose[n].constraints] for n in own}), (own, held), "and has only what it had")
+    same((posing.KEPT in rig, [c.name for c in rig.data.collections if "Pose" in c.name], len(rig.animation_data.drivers), {o.name for o in bpy.data.objects} - parts), (False, [], 0, set()))
+    same(bpy.ops.hoard.remove_controls(), {"CANCELLED"})
+    bpy.context.view_layer.objects.active = None
+    assert not panel.HOARD_PT_posing.poll(bpy.context) and not bpy.ops.hoard.add_controls.poll()
+
+
+def one_with_controls():
+    """A made-up avatar that has controls, one of its hands moved, in Object Mode. Its armature, and where its limbs' own bones are."""
+    rig = {o.name: o for o in bring("Whole Avatar", "PREFAB", "Assets/Kitsu/Plain.prefab")}["Kitsu"]
+    bpy.context.view_layer.objects.active = rig
+    same(bpy.ops.hoard.add_controls(), {"FINISHED"})
+    bpy.ops.object.mode_set(mode="OBJECT")
+    posing = importlib.import_module(f"{NAME}.posing")
+    k = posing.kept(rig)["Left arm"]
+    reach_up(rig, k, 0.5)
+    return posing, rig, k["bones"]
+
+
+def reach_up(rig, k, far):
+    """Move a limb's control up, by this much of how long the limb is."""
+    hold = rig.pose.bones[k["hold"]]
+    hold.location += hold.bone.matrix_local.to_3x3().inverted() @ (Vector((0, 0, 1)) * k["far"] * far)
+    bpy.context.view_layer.update()
+
+
+def controls_of_one_thats_renamed_shared_or_at_rest():
+    """Whatever's been done to it since, its controls work, and taking them away leaves it in its pose, and any other as it is."""
+    posing, rig, own = one_with_controls()
+    posed = an_avatars_pose(rig, own)
+    for old, new in ((own[0], "Arm of mine"), ("Hand IK.L", "Paw"), ("Elbow aim.L", "Elbow")):
+        rig.data.bones[old].name = new
+    own[0] = "Arm of mine"
+    posed = {own[0] if name not in own else name: at for name, at in posed.items()}
+    k = posing.kept(rig)
+    same((list(k), k["Left arm"]["bones"], k["Left arm"]["hold"], k["Left arm"]["aim"]), (["Left arm", "Right arm", "Left leg", "Right leg"], own, "Paw", "Elbow"))
+    bpy.ops.object.select_all(action="DESELECT")
+    rig.select_set(True)
+    bpy.ops.object.duplicate(linked=True)
+    other = bpy.context.view_layer.objects.active
+    bpy.context.view_layer.objects.active = rig
+    assert other != rig and other.data == rig.data
+    still(other, posed, "it's in the same pose")
+    for ik in (False, True, False):
+        rig.data.pose_position = "REST"
+        same(bpy.ops.hoard.turn_limb(limb="Left arm", ik=ik), {"FINISHED"})
+        same(rig.data.pose_position, "POSE")
+        still(rig, posed, "at rest, it still has its pose")
+    same(bpy.ops.hoard.turn_limb(limb="Left arm", ik=True), {"FINISHED"})
+    rig.data.pose_position = "REST"
+    same(bpy.ops.hoard.remove_controls(), {"FINISHED"})
+    still(rig, posed, "without them")
+    same([b.name for b in rig.data.bones if "hoard_control" in b], [])
+    assert rig.data != other.data and len(posing.kept(other)) == 4, "the other has its own still"
+    other.data.pose_position = "POSE"   # (it was left at rest, as you had it)
+    still(other, posed, "in its pose")
+
+
+def controls_of_one_thats_hidden():
+    """Nothing's done by halves: it says so first, and it works once it's shown."""
+    posing, rig, own = one_with_controls()
+    posed = an_avatars_pose(rig, own)
+    bones, constraints = [b.name for b in rig.data.bones], sum(len(b.constraints) for b in rig.pose.bones)
+    layers, todo = [], [bpy.context.view_layer.layer_collection]
+    while todo:
+        layer = todo.pop()
+        todo += layer.children
+        layers += [layer] * (rig.name in layer.collection.objects)
+    for hidden in ("hide_viewport", "exclude"):
+        for layer in layers:
+            setattr(layer, hidden, True)
+        assert not posing.reachable(rig), hidden
+        with bpy.context.temp_override(active_object=rig):
+            for op, how in ((bpy.ops.hoard.turn_limb, {"limb": "Left arm", "ik": False}), (bpy.ops.hoard.remove_controls, {}), (bpy.ops.hoard.add_controls, {})):
+                try:
+                    said = op(**how)
+                except RuntimeError as e:
+                    said = {"CANCELLED"} if "while it's hidden" in str(e) else e
+                same(said, {"CANCELLED"}, hidden)
+        same(([b.name for b in rig.data.bones], sum(len(b.constraints) for b in rig.pose.bones), posing.follows(rig, posing.kept(rig)["Left arm"])), (bones, constraints, 1.0))
+        for layer in layers:
+            setattr(layer, hidden, False)
+    bpy.context.view_layer.objects.active = rig
+    rig.hide_set(True)
+    assert posing.reachable(rig) and rig.hide_get(), "hidden by itself, it can be"
+    same(bpy.ops.hoard.remove_controls(), {"FINISHED"})
+    still(rig, posed, "without them")
+
+
+def controls_that_are_keyframed():
+    """Turning a limb from one to the other, keyframed by itself, changes nothing on the frames before; and an animated limb goes on as it is."""
+    posing, rig, own = one_with_controls()
+    scene, k = bpy.context.scene, posing.kept(rig)["Left arm"]
+    scene.frame_start, hold = 1, rig.pose.bones[k["hold"]]
+    for frame, far in ((1, 0.0), (12, 0.3)):   # (its control is animated, and how far it follows that isn't)
+        scene.frame_set(frame)
+        reach_up(rig, k, -far)
+        hold.keyframe_insert("location", frame=frame)
+
+    def each():
+        """Its pose on each frame."""
+        out = {}
+        for frame in range(1, 41):
+            scene.frame_set(frame)
+            bpy.context.view_layer.update()
+            out[frame] = an_avatars_pose(rig, own)
+        return out
+
+    def unchanged(before, now, those, what):
+        """These frames are as they were."""
+        for frame in those:
+            for name in own:
+                a, b = before[frame][name], now[frame][name]
+                assert (a.translation - b.translation).length < 1e-3 and a.to_quaternion().rotation_difference(b.to_quaternion()).angle < 2e-2, (what, frame, name)
+    first = each()
+    assert (first[1][own[2]].translation - first[12][own[2]].translation).length > 0.05, "it moves"
+    scene.tool_settings.use_keyframe_insert_auto = True
+    try:
+        for frame, ik in ((20, False), (30, True), (35, False)):
+            scene.frame_set(frame)
+            same(bpy.ops.hoard.turn_limb(limb="Left arm", ik=ik), {"FINISHED"})
+        scene.frame_set(1)
+    finally:
+        scene.tool_settings.use_keyframe_insert_auto = False
+    unchanged(first, each(), range(1, 41), "in the same pose all through")
+    follows = []
+    for frame in (1, 19, 20, 29, 30, 34, 35, 40):
+        scene.frame_set(frame)
+        follows.append(posing.follows(rig, k))
+    same(follows, [1.0, 1.0, 0.0, 0.0, 1.0, 1.0, 0.0, 0.0], "all at once")
+    scene.frame_set(25)
+    was = an_avatars_pose(rig, own)
+    for ik in (True, False, True):
+        same(bpy.ops.hoard.turn_limb(limb="Left arm", ik=ik), {"FINISHED"})
+        same(posing.follows(rig, k), float(ik), "it can be turned when it isn't keyframed by itself, until the frame changes")
+        still(rig, was, "in its pose")
+    scene.frame_set(26)
+    same(posing.follows(rig, k), 0.0)
+    same(bpy.ops.hoard.remove_controls(), {"FINISHED"})
+    rig.animation_data_clear()
+    for frame, angle in ((1, 0.0), (12, 0.6)):
+        rig.pose.bones[own[0]].rotation_mode = "XYZ"
+        rig.pose.bones[own[0]].rotation_euler = (angle, 0, 0)
+        rig.pose.bones[own[0]].keyframe_insert("rotation_euler", frame=frame)
+    first = each()
+    same(bpy.ops.hoard.add_controls(), {"FINISHED"})
+    same([posing.follows(rig, k) for k in posing.kept(rig).values()], [0.0, 1.0, 1.0, 1.0], "the animated one goes on as it is")
+    unchanged(first, each(), range(1, 41), "its own animation")
+
+
+def an_outfit_on_an_avatar_with_controls():
+    """It goes on the avatar's own bones as ever, and moves as a control takes them."""
+    posing = importlib.import_module(f"{NAME}.posing")
+    rig = {o.name: o for o in bring("Whole Avatar", "PREFAB", "Assets/Kitsu/Plain.prefab")}["Kitsu"]
+    bpy.context.view_layer.objects.active = rig
+    same(bpy.ops.hoard.add_controls(), {"FINISHED"})
+    controls = {b.name for b in rig.data.bones if "hoard_helper" in b}
+    k = posing.kept(rig)["Left arm"]
+    hold = rig.pose.bones[k["hold"]]
+
+    def sleeve(ob):
+        """Where the corners of the part of the jacket on the upper arm show, in the armature."""
+        bpy.context.view_layer.update()
+        group, mesh = ob.vertex_groups["Upper Arm_L"].index, ob.evaluated_get(bpy.context.evaluated_depsgraph_get())
+        those = [v.co for v, own in zip(mesh.data.vertices, ob.data.vertices) if any(g.group == group and g.weight > 0.5 for g in own.groups)]
+        return [rig.matrix_world.inverted() @ ob.matrix_world @ v for v in those]
+    jacket = {o.name: o for o in bring("Whole Avatar", "PREFAB", "Assets/Kitsu/Jacket.prefab")}["Jacket"]
+    same((jacket.find_armature(), {b.name for b in rig.data.bones} >= controls), (rig, True))
+    same(sorted(g.name for g in jacket.vertex_groups if g.name in controls), [], "on the avatar's own bones")
+    bone = rig.pose.bones["Upper Arm_L"]
+    before, was = sleeve(jacket), bone.matrix.copy()
+    hold.location += hold.bone.matrix_local.to_3x3().inverted() @ (Vector((0, 0, 1)) * k["far"] * 0.5)
+    after = sleeve(jacket)
+    assert max((b - a).length for a, b in zip(before, after)) > 0.02, (before, after)
+    together(after, [bone.matrix @ was.inverted() @ v for v in before], "the sleeve goes with its arm")
+
+
+def whose_limbs_they_are():
+    """As those who name bones otherwise have them: Left leg is a thigh, when what's in it is Left knee."""
+    posing = importlib.import_module(f"{NAME}.posing")
+    bones = (("Hips", ""), ("Left leg", "Hips"), ("Left knee", "Left leg"), ("Left ankle", "Left knee"), ("Left toe", "Left ankle"),
+             ("Chest", "Hips"), ("Right arm", "Chest"), ("Right arm twist", "Right arm"), ("Right elbow", "Right arm twist"), ("Right wrist", "Right elbow"),
+             ("Left wrist", "Chest"), ("Left elbow", "Chest"), ("Left arm", "Chest"))   # (that arm's bones aren't in each other)
+    same(posing._limbs(bones, "{}"), {"Right arm": ("Right arm", "Right elbow", "Right wrist"), "Left leg": ("Left leg", "Left knee", "Left ankle")})
+    odd = (("a", ""), ("b", "a"), ("c", "b"))
+    same(posing._limbs(odd, '{"LeftUpperArm": "a", "LeftLowerArm": "b", "LeftHand": "c"}'), {"Left arm": ("a", "b", "c")}, "as Unity has them")
+    same((posing._limbs(odd, "not that"), posing._limbs(odd, "[]")), ({}, {}))
+
+
 def ticks_in_other_folders_and_searches():
     ask = ticking("Coat")
     ask.find = "boots"
@@ -1966,13 +2236,13 @@ def a_product_in_its_folders():
     state, ask = session.state, choose("Whole Avatar", "PREFAB")
     kitsu = ("Whole.unitypackage", "Assets", "Kitsu")
     names = lambda: [f.name for f in state.files]   # noqa: E731
-    same((state.place, state.folders, len(names())), (kitsu, [("More", (*kitsu, "More"), 5)], 16), "straight to where there's a choice")
+    same((state.place, state.folders, len(names())), (kitsu, [("More", (*kitsu, "More"), 3)], 10), "straight to where there's a choice")
     same([contents.sort_of(kitsu, n) for n in range(3)], [contents.PACKAGE, contents.ROOT, None], "the package it came in, and its Assets")
     same([icon for icon in panel.FOLDER_ICONS.values() if icon not in panel._drawn], [], "icons Blender has")
     same([panel.HOARD_OT_open_in.description(None, Some(sort=s)) for s in ("PACKAGE", "")],
          [words.say("A Unity package. Show what's in it"), words.say("Show what's in this folder")])
     same(bpy.ops.hoard.open_in(to="/".join((*kitsu, "More"))), {"FINISHED"})
-    same((sorted(names()), state.folders, len(ask.files)), (["Fitted.prefab", "Held jacket.prefab", "Held.prefab", "Moved.prefab", "Odd.prefab"], [], 5))
+    same((sorted(names()), state.folders, len(ask.files)), (["Held jacket.prefab", "Moved.prefab", "Odd.prefab"], [], 3))
     same((state.tree.outward(state.place), state.tree.outward(kitsu)), (kitsu, None))
     ask.kind = "MATERIAL"
     same((state.tree, len(names()) > 1), (None, True), "a few are shown together")
@@ -1980,16 +2250,19 @@ def a_product_in_its_folders():
     same(state.place, (*kitsu, "More"), "where you were")
     ask.find = "kitsu JACKET"
     same((sorted(names()), state.folders), (["Held jacket.prefab", "Jacket.prefab", "Old jacket.prefab"], []), "every word, in its name or its folders'")
-    same((state.matches["PREFAB"], state.matches["MODEL"], state.matches["IMAGE"]), (3, 2, 0))
+    same((state.matches["AVATAR"], state.matches["PREFAB"], state.matches["MODEL"], state.matches["IMAGE"]), (0, 3, 2, 0))
     ask.find = "more/held"
-    same(sorted(names()), ["Held jacket.prefab", "Held.prefab"])
+    same((names(), state.matches["AVATAR"]), (["Held jacket.prefab"], 1), "the avatar's in its own list")
+    ask.kind = "AVATAR"
+    same(names(), ["Held.prefab"])
+    ask.kind = "PREFAB"
     ask.find = "nothing like it"
     same((names(), ask.file), ([], -1))
     ask.find = ""
-    same(len(names()), 5)
+    same(len(names()), 3)
     session.preferences().folders = False
     try:
-        same((state.tree, len(names())), (None, 21), "or all of them together")
+        same((state.tree, len(names())), (None, 13), "or all of them together")
     finally:
         session.preferences().folders = True
     bpy.ops.hoard.open_in(to="not/here/now")
@@ -2055,11 +2328,46 @@ def drawings_of_whats_in_a_unity_project():
         ask.where = "PRODUCTS"
 
 
+def how_far_an_import_has_got():
+    """Issue #816: one bar for all of an import, that never goes back, and goes when it's over."""
+    progressing = importlib.import_module(f"{NAME}.progressing")
+    choose("Whole Avatar", "AVATAR")
+    lib, product, item, held = importing.chosen([f.name for f in session.state.files].index("Kitsu.prefab"))
+    same(session.state.coming_in, "Kitsu.prefab")
+    bar = session.state.bar = progressing.Bar(session.state.coming_in)
+    same((bpy.ops.hoard.stop.poll(), bar.said, bar.percent), (True, words.say("Reading it"), 0))
+    work, answer, seen = importing.bring_prefab(bpy.context, lib, product, item, held, True), None, []
+    try:
+        while True:
+            job = importing._Job.__new__(importing._Job)   # (without its thread: here it's done in this one)
+            job.todo = work.send(answer)
+            job.holding, job.said, job.of, job.part = (getattr(job.todo, name, given) for name, given in (("holding", False), ("said", None), ("of", (0.0, 0.4)), ("part", 0.0)))
+            job.stopped = False
+            for part in (0.0, 1.0):
+                job.tell(part)
+                bar.at(job.said, job.done, job.holding)
+                seen.append((bar.said, bar.part, bar.waits))
+            answer = job.todo(job.tell, job.stop)
+    except StopIteration:
+        pass
+    parts = [part for _, part, _ in seen]
+    same((parts, parts[0]), (sorted(parts), 0.0), "it never goes back")
+    assert 0.85 <= parts[-1] <= 1.0, parts   # (its textures come last, when a model's own need any)
+    same([said for said, _, _ in dict.fromkeys(seen)][:3:2], [words.say("Reading it"), words.say("Models: {} of {}").format(1, 2)])
+    same((seen[0][2], seen[-1][2]), (False, True), "nothing else can be done once some of it's in")
+    same(bpy.ops.hoard.stop(), {"FINISHED"})
+    same(bar.stopped, True)
+    bar.at("", 0.2)
+    same(bar.part, parts[-1])
+    session.opened()   # (another file: whatever became of the import, its bar goes)
+    same((session.state.bar, bar.drawn, bpy.ops.hoard.stop.poll()), (None, None, False))
+
+
 def a_prefab_thats_stopped_leaves_nothing():
     bpy.ops.mesh.primitive_cube_add()
     mine = bpy.context.active_object
     mine.name = "Body"
-    choose("Whole Avatar", "PREFAB")
+    choose("Whole Avatar", "AVATAR")
     before = {k: {t.as_pointer() for t in getattr(bpy.data, k)} for k in importing.ALL_KINDS}
     lib, product, item, held = importing.chosen([f.name for f in session.state.files].index("Kitsu.prefab"))
     work, answer, asked = importing.bring_prefab(bpy.context, lib, product, item, held, True), None, 0
@@ -2324,10 +2632,10 @@ for t in [the_library, choosing_a_product, a_unity_avatar_with_its_textures, sav
           a_folder_chosen_from_an_open_file, a_newer_download, its_icons_and_words, a_name_keeps_its_room, big_pictures, every_press_makes_them_bigger, the_files_in_a_product_are_pictures_too, an_image_drawn_big_is_sharp, pictures_are_read_a_few_at_a_time,
           each_file_has_a_picture, one_damaged_image_doesnt_stop_the_others, whats_in_a_prefab, from_a_unity_project, a_model_of_yours_goes_to_a_unity_project, only_in_the_projects_own_assets, kept_in_the_asset_browser, a_picture_of_something_of_your_own, a_pictures_edge_is_mended, animated_pictures, an_avatar_as_unity_has_it, an_outfit_goes_on_the_avatar_thats_here, an_outfit_with_no_avatar_to_go_on,
           into_a_collection_thats_hidden, an_avatar_whose_model_was_unpacked, an_outfit_thats_unusual_in_every_way, how_big_an_outfits_bones_become, an_avatars_toggles, toggles_of_what_an_avatar_is_given, one_model_used_twice, a_hard_part_on_an_outfits_own_bone, a_model_with_one_top_node,
-          a_models_own_materials, two_groups_of_one_bone, a_bone_scaled_to_nothing, the_list_after_a_new_file, a_prefab_thats_stopped_leaves_nothing, prefabs_with_something_missing, a_unity_material,
+          a_models_own_materials, two_groups_of_one_bone, a_bone_scaled_to_nothing, the_list_after_a_new_file, how_far_an_import_has_got, a_prefab_thats_stopped_leaves_nothing, prefabs_with_something_missing, a_unity_material,
           a_whole_unity_scene, a_scene_from_a_unity_project, a_scene_thats_stopped_leaves_nothing, a_crowded_scene,
           a_scene_short_of_memory_stops_and_leaves_nothing,
-          shape_keys_blender_never_writes, shape_keys_an_outfits_prefab_sets, shape_keys_set_past_what_unity_shows, bones_in_collections, bones_that_are_added, constraints_bones_arent_sent_to_unity, ticks_in_other_folders_and_searches, a_drop_thats_refused, armatures_that_arent_merged, a_bone_a_prefab_puts_a_mesh_on_instead,
+          shape_keys_blender_never_writes, shape_keys_an_outfits_prefab_sets, shape_keys_set_past_what_unity_shows, bones_in_collections, bones_that_are_added, constraints_bones_arent_sent_to_unity, controls_to_pose_an_avatar, controls_of_one_thats_renamed_shared_or_at_rest, controls_of_one_thats_hidden, controls_that_are_keyframed, an_outfit_on_an_avatar_with_controls, whose_limbs_they_are, ticks_in_other_folders_and_searches, a_drop_thats_refused, armatures_that_arent_merged, a_bone_a_prefab_puts_a_mesh_on_instead,
           an_avatars_constraints, an_outfits_constraints_on_the_avatar_thats_here, a_matcap, a_material_onto_a_part, what_dragging_a_material_lights_up, a_card_goes_with_the_pointer,
           a_drag_begins_once_blender_is_done_with_the_press, a_material_can_be_dragged_by_its_picture, a_product_in_its_folders, drawings_of_whats_in_a_unity_project, switched_off_and_on,
           settings_before_an_import, a_model_bigger_and_at_the_cursor, a_prefab_as_you_choose, a_material_without_its_matcaps, a_scene_bigger_and_at_the_cursor]:

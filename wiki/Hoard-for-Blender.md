@@ -14,12 +14,14 @@ In the 3D View, open the sidebar (press **N**) and choose the **Hoard** tab.
 - **As big as you like.** Your products are big pictures, a page at a time. The magnifying glasses with **+** and **-** make
   them bigger and smaller. Once one is as wide as the sidebar, drag the sidebar's edge: it grows with it. **Pictures** and
   **List** beside them switch between pictures and a list, and Blender remembers how you like it.
-- **See what's in it.** Choose a product, and Hoard lists the prefabs, scenes, models, `.blend` files, materials and images in its
+- **See what's in it.** Choose a product, and Hoard lists the avatars, prefabs, scenes, models, `.blend` files, materials and images in its
   downloads, the ones inside a `.zip`, a `.unitypackage`, or a `.unitypackage` in a `.zip` too. Nothing is unpacked to look, and what's
   in an archive is remembered, so the next look is instant.
 - **A whole avatar, as it is in Unity.** Import a Unity **prefab**, and Hoard puts it together: every model it uses, each part
   where Unity has it, with its Unity materials and its shape keys as they're set. Its outfits are on the avatar's own
   bones, so posing the avatar moves its clothes too. See [Prefabs](#prefabs).
+- **Pose it by its hands and feet** (0.9.0). Give an avatar controls, move a hand or a foot, and its arm or leg follows. See
+  [Pose controls](#pose-controls).
 - **A whole scene** (0.8.0). Import a Unity **scene**, and every model and prefab in it comes in where the scene has it. See
   [Scenes](#scenes).
 - **Unity materials:** import a `.mat` for a Blender material that looks like it, with its textures, on the object you've
@@ -46,8 +48,9 @@ In the 3D View, open the sidebar (press **N**) and choose the **Hoard** tab.
 - **Store Page** and **Folder** open the product's page on its store, and its folder in your library. **Open in Hoard** shows
   it in the Hoard app (6.0 or newer).
 
-A big package takes a moment to read. The status bar says how far it's got, and **Esc** stops it: of several models, those
-that are in already stay. One import runs at a time. An import can be undone like anything else in Blender, several models in
+A big package takes a moment to read. A bar over the 3D View says how far the import has got, from reading it to its last
+texture (0.9.0). The same bar is at the top of the Hoard tab, with a button to stop it. **Esc** stops it too: of several models,
+those that are in already stay. One import runs at a time. An import can be undone like anything else in Blender, several models in
 one step.
 
 It's in English, Japanese and Korean, whichever Blender is in.
@@ -153,8 +156,9 @@ settings are, without asking.
 
 ## Prefabs
 
-A Unity package's prefabs are its avatars and outfits as their maker, or you, set them up. Choose **Prefabs** in a product's
-list and import one:
+A Unity package's prefabs are its avatars and outfits as their maker, or you, set them up. Avatars have a list of their own
+(0.9.0): choose **Avatars** in a product's list, or in one of your Unity projects, for each prefab with VRChat's Avatar Descriptor,
+and each one made from such a prefab. Outfits and props are under **Prefabs**. Import one:
 
 - **It starts as the avatar does in the game.** What its toggles and animators have switched off is in your file, but hidden:
   switch it on under [Toggles](#toggles), or click its eye in the Outliner. That's read from the avatar's own animator, and from VRCFury and Modular Avatar.
@@ -195,6 +199,19 @@ hides what it does in VRChat, and sets the same shape keys, so the body under a 
 - The toggles of an outfit picker, that share one of the avatar's settings, turn each other off, as they do in VRChat.
 - Sliders and the menu's puppets aren't listed. Use the Outliner and the shape keys for the rest.
 
+### Pose controls
+
+Select an avatar you've imported, or any part of it, and open **Pose Controls** (0.9.0). **Add IK and FK Controls** gives it a ring at
+each hand and foot, and a ball for where each elbow and knee points. You're in Pose Mode, ready to move them.
+
+- **IK:** move or turn a ring, and the arm or leg follows it. Move the hips, and the feet stay where they are.
+- **FK:** you turn each of the limb's own bones yourself, as without controls. Each arm and leg has a button for each, and keeps
+  the pose it's in when you change it. The slider beside them can be keyframed, and is part of the way between.
+- **The avatar's own bones stay as they are:** their names, and what its meshes are on. The bones that are added aren't sent to Unity.
+- **Remove Controls** takes all of it away, and the avatar keeps its pose.
+
+It works on any armature whose arm or leg bones Hoard knows by Unity's settings or by their names, not only a prefab's.
+
 ## Scenes
 
 A Unity scene (a `.unity` file) is a whole place: a world, a showroom, a photo set. Choose **Scenes** in a product's list, or in one of
@@ -212,7 +229,7 @@ your [Unity projects](#your-unity-projects), and import one (0.8.0):
   scripts, lightmaps and the scene's sky and fog. Hoard says how many of each it left out, and **What's in It** says so before you import.
 - **Meshes Unity made** (with ProBuilder, say, or a script) aren't in any model file, so they can't come in. Hoard names the parts it
   couldn't put in.
-- **Big scenes** take a while. The status bar says how far it's got, and **Esc** stops it and leaves nothing of it behind. A scene in
+- **Big scenes** take a while. The bar says how far it's got, and **Esc** stops it and leaves nothing of it behind. A scene in
   a project is only read, where it is.
 - **If memory runs low** (0.8.1), Hoard stops the scene before Windows or Linux would close Blender, takes it back, and says so, with
   room to spare for Blender's undo step of it. Close other programs, untick **With Unity's materials** in **Import Settings**, or import

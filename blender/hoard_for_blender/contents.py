@@ -22,17 +22,18 @@ from urllib.parse import unquote
 from . import library, unity
 from .shared import packagereader, rules
 
-MODEL, BLEND, IMAGE, PREFAB, MATERIAL, SCENE = "MODEL", "BLEND", "IMAGE", "PREFAB", "MATERIAL", "SCENE"
-ORDER = (PREFAB, SCENE, MODEL, BLEND, MATERIAL, IMAGE)   # as the panel has them
+MODEL, BLEND, IMAGE, PREFAB, MATERIAL, SCENE, AVATAR = "MODEL", "BLEND", "IMAGE", "PREFAB", "MATERIAL", "SCENE", "AVATAR"
+PREFABS = (AVATAR, PREFAB)       # an avatar is a prefab with VRChat's avatar descriptor (unity.avatar): it's only listed apart
+ORDER = (AVATAR, PREFAB, SCENE, MODEL, BLEND, MATERIAL, IMAGE)   # as the panel has them
 KINDS = {**dict.fromkeys((".fbx", ".obj", ".glb", ".gltf", ".vrm", ".stl", ".ply", ".usd", ".usda", ".usdc", ".usdz", ".abc", ".dae"), MODEL),
          ".blend": BLEND,
          **dict.fromkeys((".png", ".jpg", ".jpeg", ".tga", ".tif", ".tiff", ".bmp", ".psd", ".exr", ".hdr", ".webp"), IMAGE)}
 PACKAGE, ARCHIVE, ROOT = "PACKAGE", "ARCHIVE", "ROOT"   # folders that aren't like the others (sort_of)
 ROOTS = ("Assets", "Packages")   # the outermost folders of a Unity project, and of what a package puts in one
 UNITY = {".prefab": PREFAB, ".unity": SCENE, ".mat": MATERIAL}   # what only a Unity package can say enough about: they name others by GUID
-TEXTS = (PREFAB, SCENE, MATERIAL)   # those Unity saves as text, to be read whole
+TEXTS = (*PREFABS, SCENE, MATERIAL)   # those Unity saves as text, to be read whole
 ARCHIVES = (".zip", ".unitypackage")
-FORMAT = 4                       # of what's kept about each archive: raised when more is (4: scenes)
+FORMAT = 5                       # of what's kept about each archive: raised when more is (4: scenes, 5: avatars)
 MAX_LISTED = 20_000              # files listed for one download
 MAX_IN_PROJECT = 300_000         # files and folders looked at in a Unity project
 SWITCHES = (".controller", ".anim", ".asset", ".overridecontroller", ".blendtree")   # what an avatar's toggles are made of: read, never listed
@@ -214,8 +215,8 @@ def why(e: BaseException) -> str:
 def _package(stream, at, stop, pictures: bytearray) -> dict:
     """What one .unitypackage holds, with Unity's own pictures of it added to pictures: {"items": [[kind, path, size, guid, [where its
     picture is in pictures, its size] or None]], "models": {guid: {a material in the model: a
-    Unity material's guid}}, "materials": {guid: unity.material(...)}, "images": {guid: path}}."""
-    models, materials, seen, held = {}, {}, {}, 0
+    Unity material's guid}}, "materials": {guid: unity.material(...)}, "images": {guid: path}, "avatars": {a prefab's guid: unity.avatar(...)}}."""
+    models, materials, avatars, seen, held = {}, {}, {}, {}, 0
 
     def picture(guid, png) -> bool:
         """Unity's picture of an asset, while there's room for more."""
@@ -227,10 +228,18 @@ def _package(stream, at, stop, pictures: bytearray) -> dict:
         return True
 
     def read(guid, part, size, gz) -> bool:
-        """A model's settings and each material are read; everything else is passed by."""
-        if size > unity.MAX_READ or (part == "asset.meta" and size < 200):
+        """A model's settings, each material and each prefab are read; everything else is passed by."""
+        if size > (unity.MAX_PREFAB if part == "asset" else unity.MAX_READ) or (part == "asset.meta" and size < 200):
             return False
-        data = gz.read(size)
+        data = gz.read(min(size, 5))
+        if part == "asset" and size > unity.MAX_READ and data != b"%YAML":   # (a texture or a model: never held whole)
+            left = size - len(data)
+            while left and (passed := len(gz.read(min(left, 1 << 20)))):
+                left -= passed
+            if left:
+                raise packagereader.NotAPackage("the package ends partway")
+            return True
+        data += gz.read(size - len(data))
         if len(data) != size:
             raise packagereader.NotAPackage("the package ends partway")
         if part == "asset.meta":
@@ -238,9 +247,11 @@ def _package(stream, at, stop, pictures: bytearray) -> dict:
             if uses:
                 models[guid] = uses
         else:
-            found = unity.material(data)
+            found = unity.material(data) if size <= unity.MAX_READ else None
             if found:
                 materials[guid] = found
+            elif says := unity.avatar(data):   # (a scene can have one too: only the prefabs' are kept, below)
+                avatars[guid] = says
         return True
 
     def checkpoint():
@@ -261,7 +272,7 @@ def _package(stream, at, stop, pictures: bytearray) -> dict:
         items.append([which, path, a["size"], guid, at])
     items.sort(key=lambda i: i[1].casefold())
     return {"items": items[:MAX_LISTED], "models": {g: m for g, m in models.items() if g in assets},
-            "materials": materials, "images": images}
+            "materials": materials, "images": images, "avatars": {g: a for g, a in avatars.items() if assets.get(g, {}).get("path", "").lower().endswith(".prefab")}}
 
 
 def _progress(fh, size, tell):
@@ -361,6 +372,14 @@ def _tidy(keep: Path) -> None:
             file.unlink()
 
 
+def _avatars_apart(out: Contents, said: dict) -> None:
+    """The prefabs that are avatars, as a kind of their own. said: {a prefab's GUID: unity.avatar(...)}."""
+    those = unity.avatars(said)
+    for item in out.items:
+        if item.kind == PREFAB and item.guid in those:
+            item.kind = AVATAR
+
+
 def look(lib, product, keep: Path | None = None, tell=lambda name, part: None, stop=lambda: None) -> Contents:
     """Everything in a product's downloads that Blender can open. tell(name, 0 to 1) as each archive is read; stop() is
     called often, and may raise to end it."""
@@ -386,6 +405,7 @@ def look(lib, product, keep: Path | None = None, tell=lambda name, part: None, s
         for under, looks in held["looks"]:
             out.looks[(rel, *under)] = looks
         out.unread += [(f"{rel} › {name}", reason) for name, reason in held["unread"]]
+    _avatars_apart(out, {g: a for looks in out.looks.values() for g, a in looks.get("avatars", {}).items()})
     out.items.sort(key=lambda i: (ORDER.index(i.kind), i.name.casefold(), i.source.casefold(), i.path.casefold()))
     return out
 
@@ -426,7 +446,7 @@ def _files_of(root: Path, stop) -> list[tuple[str, int, int]]:
 
 
 def _known(root: Path, rel: str) -> tuple[str | None, object]:
-    """(a project file's GUID, what a model's settings or a material say). Only read."""
+    """(a project file's GUID, what a model's settings or a material say, or whether a prefab is an avatar). Only read."""
     ending = os.path.splitext(rel)[1].lower()
     with open(root / (rel + ".meta"), "rb") as fh:
         meta = fh.read(unity.MAX_READ if ending == ".fbx" else 4096)
@@ -437,6 +457,9 @@ def _known(root: Path, rel: str) -> tuple[str | None, object]:
     elif ending == ".mat":
         with open(root / rel, "rb") as fh:
             more = unity.material(fh.read(unity.MAX_READ))
+    elif ending == ".prefab":
+        with open(root / rel, "rb") as fh:
+            more = unity.avatar(fh.read(unity.MAX_PREFAB)) or None
     return found[1].decode() if found else None, more
 
 
@@ -450,7 +473,7 @@ def look_in_project(lib, project, keep: Path | None = None, tell=lambda name, pa
     out.guids = {}
     looks = out.looks[()] = {"models": {}, "materials": {}, "images": {}, "paths": {}}
     at = keep / (hashlib.sha256(json.dumps(["project", FORMAT, str(root)]).encode("utf-8", "surrogatepass")).hexdigest()[:40] + ".json") if keep else None
-    held, now = {}, {}
+    held, now, avatars = {}, {}, {}
     try:
         held = json.loads(at.read_text("utf-8", "surrogatepass"))["files"] if at else {}
     except (OSError, ValueError, KeyError, TypeError, RecursionError):
@@ -476,6 +499,8 @@ def look_in_project(lib, project, keep: Path | None = None, tell=lambda name, pa
                 looks["models"][guid] = more
             elif which == MATERIAL and more:
                 looks["materials"][guid], looks["paths"][guid] = more, rel
+            elif which == PREFAB and more:
+                avatars[guid] = more
     if at and now != held:
         try:
             keep.mkdir(parents=True, exist_ok=True)
@@ -484,6 +509,7 @@ def look_in_project(lib, project, keep: Path | None = None, tell=lambda name, pa
             os.replace(draft, at)
         except OSError:
             pass   # (only kept to save time)
+    _avatars_apart(out, avatars)
     out.items.sort(key=lambda i: (ORDER.index(i.kind), i.name.casefold(), i.path.casefold()))
     out.items = out.items[:MAX_LISTED]
     return out

@@ -2,7 +2,7 @@ This is the whole of [Hoard for Blender](Hoard-for-Blender), a part at a time: e
 does to your file, and what the messages mean. For a quick look at what it does, the [Hoard for Blender](Hoard-for-Blender) page
 is shorter.
 
-What's new in 0.8.0 is marked **New in 0.8.0**.
+What's new is marked with the version it came in: **New in 0.9.0**, or **New in 0.8.0**.
 
 ## On this page
 
@@ -22,6 +22,7 @@ What's new in 0.8.0 is marked **New in 0.8.0**.
 - [Prefabs](#prefabs)
 - [Outfits on your avatar](#outfits-on-your-avatar)
 - [Toggles](#toggles)
+- [Pose controls](#pose-controls)
 - [Constraints](#constraints)
 - [Shape keys](#shape-keys)
 - [Scenes](#scenes)
@@ -37,6 +38,13 @@ What's new in 0.8.0 is marked **New in 0.8.0**.
 - [What the import message means](#what-the-import-message-means)
 - [Troubleshooting](#troubleshooting)
 - [FAQ](#faq)
+
+## What's new in 0.9.0
+
+- **Avatars have a list of their own,** apart from outfits and props, in a download and in your Unity projects. See
+  [Looking inside a download](#looking-inside-a-download).
+- **A bar you can't miss** says how far an import has got. See [Importing a model](#importing-a-model).
+- **Pose controls.** Move an avatar's hand or foot, and its arm or leg follows. See [Pose controls](#pose-controls).
 
 ## What's new in 0.8.0
 
@@ -174,7 +182,8 @@ The buttons above the files are the kinds it found, each with how many:
 
 | Button | What it lists |
 |---|---|
-| **Prefabs** | Unity prefabs (`.prefab`): an avatar or an outfit as it's set up in Unity, with its materials. See [Prefabs](#prefabs) |
+| **Avatars** | Unity prefabs (`.prefab`) with VRChat's Avatar Descriptor, and those made from one (its variants). **New in 0.9.0.** See [Prefabs](#prefabs) |
+| **Prefabs** | Every other Unity prefab: an outfit or a prop as it's set up in Unity, with its materials. See [Prefabs](#prefabs) |
 | **Scenes** | Unity scenes (`.unity`). **New in 0.8.0.** See [Scenes](#scenes) |
 | **Models** | `.fbx`, `.obj`, `.glb`, `.gltf`, `.vrm`, `.stl`, `.ply`, `.usd` (`.usda`, `.usdc`, `.usdz`), `.abc` and `.dae` |
 | **Blend files** | Blender's own `.blend` files |
@@ -248,8 +257,11 @@ Some kinds need more:
 
 The images are packed into your `.blend` file, so it has them wherever you take it. A picture two models use is in your file once.
 
-A big package takes a while to read. The status bar says how far it's got, and **Esc** stops it. One import runs at a time: while one
-is under way, another waits for it. An import is undone like anything else in Blender, in one step.
+**New in 0.9.0:** a bar near the bottom of every 3D View says how far an import has got: what's coming in, what Hoard is doing now, and
+how much of all of it is done, from reading it to its last texture. The same bar is at the top of the Hoard tab, with an **X** to stop
+it. **Esc** stops it too. Once Blender has begun to bring something in, the **X** waits, and **Esc** is what stops it.
+
+One import runs at a time: while one is under way, another waits for it. An import is undone like anything else in Blender, in one step.
 
 ## Several models at once
 
@@ -262,7 +274,7 @@ When a product has more than one model, each has a tick box.
   [import settings](#import-settings) for all of them.
 
 Each goes in a collection of its own inside the product's, named after the model, so you can hide one without the others. The
-archive is read once for all of them. The status bar says which it's on, and **Esc** stops between two of them: those already in stay.
+archive is read once for all of them. The bar says which it's on, and **Esc** stops between two of them: those already in stay.
 One that's damaged doesn't stop the rest; the message says which didn't come in. It's all one step to undo.
 
 ## Blend files
@@ -320,8 +332,8 @@ You can put a material straight onto the part of something where you want it.
 
 ## Prefabs
 
-A Unity package's prefabs are its avatars and outfits as their maker, or you, set them up. Choose **Prefabs** in a product's
-list, choose one, and **Import**. Hoard for Blender puts it together as it is in Unity: every model it uses, each part where Unity has
+A Unity package's prefabs are its avatars and outfits as their maker, or you, set them up. Choose **Avatars** or
+**Prefabs** in a product's list, choose one, and **Import**. Hoard for Blender puts it together as it is in Unity: every model it uses, each part where Unity has
 it, with its Unity materials and its shape keys as they're set.
 
 ### What's in It
@@ -380,7 +392,7 @@ is in the package.
 
 ### Big prefabs
 
-A prefab with many parts takes a while. The status bar says which model it's on, and **Esc** stops it. A prefab is all or nothing:
+A prefab with many parts takes a while. The bar says which model it's on, and **Esc** stops it. A prefab is all or nothing:
 stopped partway, or when one of its models won't open, nothing of it stays in your file.
 
 **New in 0.8.0:** a big prefab no longer stops with "Singular matrix". That happened when the first bone an outfit's mesh is on was
@@ -423,6 +435,34 @@ and buttons of its own menu in VRChat, worked out from its animators, and those 
 - Up to 120 are listed.
 
 Sliders and the menu's puppets aren't listed. Use the Outliner and the shape keys for the rest.
+
+## Pose controls
+
+**New in 0.9.0.** Select an avatar you've imported, or any part of it, and open **Pose Controls**. **Add IK and FK Controls** gives
+each arm and leg two controls, and leaves you in Pose Mode:
+
+- **A ring** at the hand or foot. Move it, and the limb follows. Turn it, and the hand or foot turns.
+- **A ball** behind the elbow, or in front of the knee. It's where the elbow or knee points.
+
+Orange is the avatar's left, and blue its right. Adding them doesn't change the pose, except that an elbow or a knee that was bent
+slightly the wrong way goes to its usual side.
+
+| For each limb | What it does |
+|---|---|
+| **IK** | It follows its ring. Move the hips, and the feet stay where they are |
+| **FK** | You turn each of its own bones yourself, as without controls |
+| The slider | Anything between the two, 1 being IK. Right-click it to keyframe it |
+
+- **It keeps the pose it's in** when you go from one to the other. In IK, the elbow or knee bends only one way, so a pose that twists it
+  comes back with the limb in place, and its twist undone.
+- With Blender's **Auto Keying** on, changing between them is keyframed too: it changes at that frame, and every frame before stays as it was.
+- An arm or a leg that's already animated starts in **FK**, so its animation goes on as it is.
+- **The avatar's own bones stay as they are:** their names, where they rest, and what its meshes are on. The added ones are in the bone
+  collections **Pose Controls** and **Pose Controls (workings)**, which is hidden, and they aren't sent with [Send to Unity](#send-to-unity).
+- **Remove Controls** takes all of it away. The avatar keeps the pose it's in.
+- It works on any armature whose arms or legs Hoard knows, not only a prefab's: by Unity's own settings for the avatar, or by the
+  bones' names (**UpperArm_L**, **Left elbow**, **thigh.L** and the like). A limb it doesn't know has no controls.
+- Fingers, the spine, ears and tails have none: turn their own bones.
 
 ## Constraints
 
@@ -475,7 +515,7 @@ list, or in one of your [Unity projects](#your-unity-projects), choose one, and 
   **What's in It** says so before you import.
 - **Meshes Unity made** (with ProBuilder, say, or a script) aren't in any model file, so they can't come in. The message names the
   parts it couldn't put in.
-- **Big scenes** take a while. The status bar says how far it's got, and **Esc** stops it and leaves nothing of it behind. A scene in
+- **Big scenes** take a while. The bar says how far it's got, and **Esc** stops it and leaves nothing of it behind. A scene in
   a project is only read, where it is.
 - **If memory runs low** (0.8.1), Hoard stops the scene before Windows or Linux would close Blender, takes it back, and says so, with
   room to spare for Blender's undo step of it. Close other programs, untick **With Unity's materials** in **Import Settings**, or import
@@ -790,6 +830,11 @@ files in **Local**, and a model you send to a project.
 
 Shader effects (outlines, glitter, dissolves) and PhysBones stay in Unity. Blender's material is as near as a Principled BSDF gets,
 with the picture, colour, normal map, metal, roughness, glow and matcaps.
+
+### Can I pose an avatar, or animate it?
+
+Yes. Its bones are Blender's like any other's, and [Pose controls](#pose-controls) let you move it by its hands and feet. Its
+animations stay in Unity.
 
 ### Can I import a VRChat avatar's whole menu?
 
