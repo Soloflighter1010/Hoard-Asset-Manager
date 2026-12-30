@@ -87,6 +87,31 @@ def everything(folder: Path) -> dict:
     return {p.relative_to(folder).as_posix(): (p.stat().st_mtime_ns, p.stat().st_size) for p in folder.rglob("*")}
 
 
+AVATARS = [f"{name}.prefab" for name in ("All unpacked", "Fitted", "Held", "Kitsu", "Mine again", "Mine", "Plain", "Unpacked")]   # of the sample's
+
+
+class WhichPrefabsAreAvatars(Built):
+    """What a prefab says of being one (unity.avatar)."""
+
+    def setUp(self):
+        super().setUp()
+        self.unity = self.contents.unity
+
+    def test_what_each_says(self):
+        head, a, b = b"%YAML 1.1\n%TAG !u! tag:unity3d.com,2011:\n", "a" * 32, "b" * 32
+        script = b"--- !u!114 &5\nMonoBehaviour:\n  m_Script: {fileID: 542108242, guid: 67cc4cb7839cd3741b63733d5adf0442, type: 3}\n"
+        inside = "--- !u!1001 &{}\nPrefabInstance:\n  m_Modification:\n    m_TransformParent: {{fileID: {}}}\n  m_SourcePrefab: {{fileID: 100100000, guid: {}, type: 3}}\n"
+        self.assertIs(self.unity.avatar(head + script), True)
+        self.assertEqual(self.unity.avatar(head + inside.format(1, 77, a).encode() + inside.format(2, 0, b).encode()), b, "a variant: the one at its top")
+        self.assertIs(self.unity.avatar(head + inside.format(1, 77, a).encode()), False, "one that only has another in it")
+        other = script.replace(b"542108242", b"-340790334")   # (its menu's, in the same file of VRChat's)
+        self.assertIs(self.unity.avatar(head + other), False)
+        self.assertIs(self.unity.avatar(b"\x00" + script), False, "one that isn't kept as text")
+
+    def test_variants_of_variants(self):
+        self.assertEqual(self.unity.avatars({"base": True, "one": "base", "two": "one", "hat": "cube", "round": "again", "again": "round"}), {"base", "one", "two"})
+
+
 class YourUnityProjects(Built):
     """Hoard's Projects, in Blender (issue #774)."""
 
@@ -101,6 +126,18 @@ class YourUnityProjects(Built):
         self.assertNotIn(p, self.lib.products, "not among your products")
         self.assertNotIn(str(self.mine), p.key)
         self.assertEqual((self.library.matching_projects(self.lib, "avatar MY"), self.library.matching_projects(self.lib, "hat")), ([p], []))
+
+    def test_the_avatars_among_its_prefabs(self):
+        """Issue #819: a prefab with VRChat's avatar descriptor, and one made from such a prefab, in a list of their own."""
+        [p] = self.lib.projects
+        held = self.contents.look_in_project(self.lib, p)
+        mine = sorted(i.name for i in held.of("AVATAR"))
+        self.assertEqual(mine, AVATARS)
+        self.assertEqual([n for n in ("Jacket.prefab", "Hat.prefab", "Cape alone.prefab") if n in {i.name for i in held.of("PREFAB")}],
+                         ["Jacket.prefab", "Hat.prefab", "Cape alone.prefab"], "not what goes on one")
+        package = self.contents.look(self.lib, self.lib.by_key["Booth/Prefab Maker/Whole Avatar"])
+        self.assertEqual(sorted(i.name for i in package.of("AVATAR")), AVATARS, "nor what's in a package")
+        self.assertEqual([i.kind for i in package.items][:len(AVATARS)], ["AVATAR"] * len(AVATARS), "first of all")
 
     def test_as_hoard_itself_writes_them(self):
         from hoard.vpm import listing
@@ -236,7 +273,8 @@ class YourUnityProjects(Built):
         names = {k: sorted(i.name for i in held.of(k)) for k in self.contents.ORDER}
         self.assertEqual(names["MODEL"], ["Cape.fbx", "Jacket.fbx", "Kitsu.fbx", "Odd.fbx", "Old jacket.fbx", "Single.fbx", "not seen yet.fbx"], "not what Unity passes by, nor its own Library")
         self.assertEqual(names["MATERIAL"], ["Base.mat", "Cloth.mat", "Red.mat", "Shiny.mat", "Skin.mat"], "with those of packages kept in it")
-        self.assertIn("Kitsu.prefab", names["PREFAB"])
+        self.assertIn("Kitsu.prefab", names["AVATAR"])
+        self.assertIn("Jacket.prefab", names["PREFAB"])
         self.assertEqual((names["BLEND"], names["IMAGE"]), ([], ["cloth.png", "mask.png", "matcap.png", "skin.png"]))
         self.assertIsNone(next(i for i in held.items if i.name == "not seen yet.fbx").guid)
         reads = mock.Mock(side_effect=self.contents._known)
@@ -272,7 +310,7 @@ class YourUnityProjects(Built):
         product = self.lib.by_key["Booth/Prefab Maker/Whole Avatar"]
         package = self.contents.look(self.lib, product)
         for name in ("Kitsu.prefab", "Mine again.prefab", "Broken.prefab"):
-            of = lambda c: next(i for i in c.of("PREFAB") if i.name == name)   # noqa: B023, E731
+            of = lambda c: next(i for i in (*c.of("AVATAR"), *c.of("PREFAB")) if i.name == name)   # noqa: B023, E731
             with tempfile.TemporaryDirectory() as a, tempfile.TemporaryDirectory() as b:
                 here = self.unpacking.parts(self.lib, p, of(held), held, Path(a), lambda: None)
                 there = self.unpacking.parts(self.lib, product, of(package), package, Path(b), lambda: None)
@@ -819,7 +857,7 @@ class TheAddOn(Built):
     def words() -> set:
         """Everything the add-on says: say()'s, what's drawn, and why something couldn't be done."""
         out, drawn = set(), {"text", "name", "description"}
-        for f in ("library", "contents", "importing", "panel", "credits", "unpacking", "seeing", "picturing", "sending", "keeping", "carrying", "dragging", "preparing", "prefabs"):   # (prefabs: Hoard's own, whose words it says)
+        for f in ("library", "contents", "importing", "panel", "credits", "unpacking", "seeing", "picturing", "sending", "keeping", "carrying", "dragging", "preparing", "progressing", "prefabs"):   # (prefabs: Hoard's own, whose words it says)
             tree = ast.parse(((REPO / "hoard" if f == "prefabs" else SOURCE) / f"{f}.py").read_text("utf-8"))
             for n in ast.walk(tree):
                 if isinstance(n, ast.Call):

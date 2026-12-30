@@ -275,6 +275,15 @@ The newest work, and what's left before 6.0 besides Unity 6 (#442).
 - [x] [#794](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/794) — Hoard for Blender: pictures of what's in a Unity project.
 - [ ] [#795](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/795) — Hoard for Blender: Poiyomi's glitter.
 - [x] [#798](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/798) — Hoard for Blender: show that a material is being dragged.
+- [x] [#816](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/816) — Hoard for Blender: a progress bar you can't miss while something's imported.
+- [x] [#817](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/817) — Restoring a backup as a new project no longer suggests the old project's folder.
+- [x] [#818](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/818) — Projects: when each was last opened, on its tile.
+- [x] [#819](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/819) — Hoard for Blender: a project's avatars in a section of their own.
+- [ ] [#820](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/820) — Hoard for Blender: Unity's particle systems, and turning them on and off.
+- [ ] [#821](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/821) — Hoard for Blender: a VRChat world's baked lightmaps.
+- [x] [#822](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/822) — Hoard for Blender: a simple IK/FK rig for an imported avatar.
+- [ ] [#823](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/823) — Hoard for Blender: follow the avatar's whole Unity animator.
+- [ ] [#824](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/824) — More pictures in the documentation.
 - [ ] [#751](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/751) — The promo films, posters and store covers made again for 6.0.
 
 ## Later and research

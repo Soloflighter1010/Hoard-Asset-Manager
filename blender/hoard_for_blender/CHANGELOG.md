@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.9.0
+
+- **Avatars have a list of their own.** **Avatars** is beside **Prefabs** in a product's list and in your Unity projects: each prefab with
+  VRChat's Avatar Descriptor, and each one made from such a prefab. Outfits and props stay under **Prefabs**.
+- **A progress bar you can't miss.** It's near the bottom of every 3D View while something is imported: what's coming in, what's being
+  done now, and how much of all of it is done, from reading it to its last texture. It's at the top of the Hoard tab too, with a button
+  to stop it. **Esc** still does.
+- **Pose controls.** Select an avatar, open **Pose Controls** and choose **Add IK and FK Controls**. Move the ring at a hand or a foot, and
+  its arm or leg follows (IK); a ball says where each elbow and knee points. Each limb can go back to being turned bone by bone (FK), and
+  back again, in the pose it's in. The avatar's own bones stay as they are, what's added isn't sent to Unity, and **Remove Controls** takes
+  it all away.
+
 ## 0.8.1
 
 - **Fixed: a big scene could close Blender.** Hoard now stops a scene before memory runs out, takes it back and says so, leaving room for
