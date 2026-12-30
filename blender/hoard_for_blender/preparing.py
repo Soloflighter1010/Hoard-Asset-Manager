@@ -19,12 +19,12 @@ from .words import say
 KIND_OF = {"hoard.import_model": contents.MODEL, "hoard.import_models": contents.MODEL, "hoard.import_prefab": contents.PREFAB,
            "hoard.import_scene": contents.SCENE, "hoard.import_material": contents.MATERIAL}
 # What each kind is asked, in these groups and this order. within only matters for an .fbx (shaping.py): a model of another kind isn't asked it.
-GROUPS = (("together", ("merge", "on_avatar", "held_so", "within", "hide", "toggles")),
-          ("materials", ("textures", "unity_looks", "matcaps", "glow")),
+GROUPS = (("together", ("merge", "on_avatar", "held_so", "within", "hide", "toggles", "particles")),
+          ("materials", ("textures", "unity_looks", "matcaps", "glow", "baked")),
           ("where", ("scale", "at_cursor")))
 SHOWN = {contents.MODEL: ("textures", "within", "scale", "at_cursor"),
-         **dict.fromkeys(contents.PREFABS, ("merge", "on_avatar", "held_so", "within", "hide", "toggles", "unity_looks", "matcaps", "glow", "scale", "at_cursor")),
-         contents.SCENE: ("held_so", "within", "hide", "toggles", "unity_looks", "matcaps", "glow", "scale", "at_cursor"),
+         **dict.fromkeys(contents.PREFABS, ("merge", "on_avatar", "held_so", "within", "hide", "toggles", "particles", "unity_looks", "matcaps", "glow", "scale", "at_cursor")),
+         contents.SCENE: ("held_so", "within", "hide", "toggles", "particles", "unity_looks", "matcaps", "glow", "baked", "scale", "at_cursor"),
          contents.MATERIAL: ("matcaps", "glow")}
 
 
@@ -39,9 +39,11 @@ class Settings:
     held_so: bool = True
     hide: bool = True
     toggles: bool = True
+    particles: bool = True
     unity_looks: bool = True
     matcaps: bool = True
     glow: bool = True
+    baked: bool = True
     scale: float = 1.0
     at_cursor: bool = False
 
@@ -65,6 +67,9 @@ class HoardHow(bpy.types.PropertyGroup):
                        description="Parts that are switched off in Unity are hidden here too, in the viewport and in renders. Off, they're shown")
     toggles: BoolProperty(name="Set up its toggles", default=True,
                           description="Its menu's toggles go in Hoard's tab, under Toggles, to show and hide its parts as they do in VRChat")
+    particles: BoolProperty(name="With its particle systems", default=True,
+                            description="Unity's particle systems become Blender's: they play with the timeline, and Hoard's tab lists them, "
+                                        "under Particles, to show or hide")
     unity_looks: BoolProperty(name="With Unity's materials", default=True,
                               description="Each part gets the materials it has in Unity, made into Blender's. Off, each keeps the ones its model "
                                           "came with, and their main textures")
@@ -72,6 +77,9 @@ class HoardHow(bpy.types.PropertyGroup):
                           description="A Unity material's matcaps, the shine a toon shader lays over it, are added to Blender's")
     glow: BoolProperty(name="With glow", default=True,
                        description="A Unity material's emission (the parts that glow) is added to Blender's")
+    baked: BoolProperty(name="With its baked lighting", default=True,
+                        description="The light Unity baked into a scene goes on its parts, from its lightmaps. Hoard's tab can turn it off "
+                                    "again, under Baked Lighting")
     scale: FloatProperty(name="Scale", default=1.0, min=0.001, max=1000.0, soft_min=0.01, soft_max=100.0, precision=3,
                          description="How big it comes in, from Unity's size. An outfit put on an avatar that's here stays the avatar's size")
     at_cursor: BoolProperty(name="At the 3D cursor", default=False,
@@ -159,7 +167,7 @@ class HOARD_OT_import_settings(bpy.types.Operator):
             box.label(text=titles[group], translate=False)
             for name in here:
                 row = box.row()
-                row.active = not ((name == "on_avatar" and not how.merge) or (name in ("matcaps", "glow") and self.kind != contents.MATERIAL
+                row.active = not ((name == "on_avatar" and not how.merge) or (name in ("matcaps", "glow", "baked") and self.kind != contents.MATERIAL
                                                                               and not how.unity_looks))
                 row.prop(how, name)
         layout.prop(session.preferences(), "ask_first")

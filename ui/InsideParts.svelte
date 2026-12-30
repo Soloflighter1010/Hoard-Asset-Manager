@@ -39,7 +39,7 @@
     <ul>
       {#each found.data.parts as p, i (i)}
         <li style:padding-left="{p.deep * 16}px" class:group={!p.part}>
-          <span class="part-nm"><span translate="no">{p.name}</span>{#if p.hidden}{" "}<span class="tag">{tr("Hidden")}</span>{/if}{#if p.of}{" "}<small translate="no">{p.of}</small>{/if}</span>
+          <span class="part-nm"><span translate="no">{p.name}</span>{#if p.particles}{" "}<span class="tag">{tr("Particles")}</span>{/if}{#if p.hidden}{" "}<span class="tag">{tr("Hidden")}</span>{/if}{#if p.of}{" "}<small translate="no">{p.of}</small>{/if}</span>
           {#each p.materials as m, j (j)}<span class="mat">{#if m.images.length}<InsidePicture ask={`p:${of.n}:${m.images[0]}`} {look} />{/if}<span translate="no">{m.name}</span></span>{/each}
         </li>
       {/each}

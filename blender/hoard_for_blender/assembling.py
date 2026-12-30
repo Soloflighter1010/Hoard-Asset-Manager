@@ -11,13 +11,14 @@ from __future__ import annotations
 
 import math
 import re
+from collections import Counter
 
 import bmesh
 import bpy
 import numpy as np
 from mathutils import Matrix, Quaternion, Vector
 
-from . import contents, shaping
+from . import contents, particles, shaping
 from .shared import dressing, prefabs
 
 TURN = Matrix(((-1, 0, 0, 0), (0, 0, -1, 0), (0, 1, 0, 0), (0, 0, 0, 1)))   # Unity's space to Blender's
@@ -73,14 +74,17 @@ def call(thing, all_of_them, name: str, tried: dict | None = None) -> None:
 class Kit:
     """A model as Blender brought it in: meshes ({its node's name: the object}), rig (its armature, or None), and where each
     object stood. What they're called in the model is said by called ({an object: its name there}), when Blender had to call
-    them something else."""
+    them something else. again: the names of the meshes that a scene uses more than once, each of which is a copy, so that none
+    starts as another was made to look."""
 
     def __init__(self, objects, names: list[str], called: dict | None = None):
         self.objects, called = objects, called or {}
         self.materials = {s.material for ob in objects if ob.type == "MESH" for s in ob.material_slots}
         self.where = {ob: ob.matrix_world.copy() for ob in objects}
+        self.data = {ob: ob.data for ob in objects if ob.type == "MESH"}   # (as it came in)
+        self.shared = {data for data, many in Counter(self.data.values()).items() if many > 1}   # (Blender's own count of its users can be wrong here)
         self.rigs = [ob for ob in objects if ob.type == "ARMATURE"]
-        self.meshes, self.used = {}, set()
+        self.meshes, self.used, self.again = {}, set(), set()
         for held in [*objects, *(ob.data for ob in objects if ob.data), *(ob.data.shape_keys for ob in objects if ob.type == "MESH" and ob.data.shape_keys)]:
             held.animation_data_clear()   # (a model's own animation would move it from where the prefab has it)
         left = [ob for ob in objects if ob.type == "MESH"]
@@ -116,12 +120,16 @@ class Assembler:
     """Puts one prefab together in a collection."""
 
     def __init__(self, context, prefab: prefabs.Prefab, dressed: dressing.Dressed, kits: dict[str, Kit], collection, material, merge: bool = True,
-                 share: dict | None = None, names: dict | None = None):
+                 share: dict | None = None, names: dict | None = None, paint=None, alike: dict | None = None, light=None):
         self.context, self.prefab, self.dressed, self.kits, self.collection, self.material = context, prefab, dressed, kits, collection, material
         self.merge = merge                   # whether an outfit's bones become the avatar's, or its skeleton stays its own
         self.share = share                   # {(a mesh, its materials): the mesh data that's that}, for a scene: one of a hundred rocks is
                                              # each of them (only one nothing bends or changes: kept for all of a scene's parts)
         self.names = names                   # {"objects" or "meshes": free_name's tried}, kept for all of a scene's parts
+        self.paint, self.alike = paint, alike if alike is not None else {}   # a particle's material, by Unity's for it (None: with no particles),
+                                             # and particles.make's share, kept for all of a scene's parts
+        self.light = light                   # a scene's baked lighting (lighting.Light), or None
+        self.given_off = 0                   # particle systems that only another's particles give off: those aren't brought in
         self.sets: dict = {}                 # {what an armature is called in Unity: the avatar's bones that are its}
         self.past: set = set()               # {the shape keys that are set past what Unity shows}
         self.stood: dict = {}
@@ -253,10 +261,11 @@ class Assembler:
         _, guid, rig = found
         kit = self.kits[guid]
         base = kit.where[rig]
-        if rig in kit.used:   # (a scene with the same avatar twice: each has a skeleton of its own)
+        if rig in kit.used or kit.again:   # (a scene with the same avatar twice: each has a skeleton of its own)
             rig = rig.copy()
             rig.data = rig.data.copy()
-        kit.used.add(rig)
+        else:
+            kit.used.add(rig)
         return self.stand(rig, base, guid, top, nodes)
 
     def its_own(self, kit: Kit, guid: str, node, bones: dict, groups: list[str]) -> Rig | None:
@@ -267,7 +276,7 @@ class Assembler:
             source = next((r for r in kit.rigs if any(g in r.data.bones for g in groups)), None)
             if source is None:
                 return None
-            if source in kit.used:
+            if source in kit.used or kit.again:
                 ob = source.copy()
                 ob.data = source.data.copy()
             else:
@@ -299,6 +308,7 @@ class Assembler:
     def run(self) -> None:
         """All of it."""
         self.own: dict = {}
+        self.linked: dict = {}               # {(a mesh, its materials): the mesh data that's that}, of a model's objects that are of one mesh
         drawn = [n for n in self.prefab.nodes if n.mesh]
         rig = self.body()
         if rig is not None:
@@ -323,20 +333,28 @@ class Assembler:
             sources[node] = (kit, name)
         bound, rigid = [], []
         for node, (kit, name) in sources.items():
-            key = (node.mesh, tuple(node.materials) if node.materials is not None else None) if self.share is not None and not (
-                node.skinned or node.bones or node.shapes or node in self.dressed.cut) else None
+            alike = (kit.data[kit.meshes[name]] if kit else node.mesh, tuple(node.materials) if node.materials is not None else None, self.light.on(node) if self.light else None)
+            plain = not (node.skinned or node.bones or node.shapes or node in self.dressed.cut)
+            key = alike if self.share is not None and plain else None
             shared = self.share.get(key) if key is not None else None
             if kit is None:
                 ob, base = (bpy.data.objects.new(name, shared) if shared is not None else primitive(name)), Matrix()
             else:
                 source = kit.meshes[name]
                 base = kit.where[source]
-                if source in kit.used:
+                if source in kit.used or name in kit.again:
                     ob = source.copy()
                     ob.data = shared if shared is not None else source.data.copy()
                 else:
                     ob = source
                     kit.used.add(source)
+                    if shared is not None:
+                        ob.data = shared
+                    elif ob.data in kit.shared:   # (two of the model's objects are of one mesh, which has the materials: only those that look alike stay so)
+                        plain = plain and ob.data.shape_keys is None
+                        ob.data = plain and self.linked.get(alike) or ob.data.copy()
+                        if plain:
+                            self.linked[alike] = ob.data
             ob.parent = None
             self.call(ob, bpy.data.objects, node.name)
             if shared is None:   # (one that's shared is called what it is: the model's mesh, or Unity's cube)
@@ -359,6 +377,9 @@ class Assembler:
                 self.unsettled.append(node.name)
         for node, ob, base, kit, name, _groups in rigid:
             self.stand_on(rig, node, ob, base, kit, name)
+        if self.paint is not None:
+            for node, ob, base in self.systems():
+                self.stand_on(rig, node, ob, base, None, node.name)
         if rig is not None:
             brought = {name for name, *_ in rig.added.values()}
             gather(rig.ob, {(self.dressed.avatar or self.dressed.body).name: [b.name for b in rig.ob.data.bones if b.name not in brought], **self.sets})
@@ -479,12 +500,62 @@ class Assembler:
         held = rig.ob.data.bones[called]
         ob.matrix_parent_inverse = undone(rig.world @ rig.pose[called] @ Matrix.Translation((0, held.length, 0)))
 
+    # ------------------------------------------------------------------ its particle systems
+
+    def systems(self) -> list[tuple]:
+        """Its particle systems, each made as an object: [(its node, the object, how far its size differs from what it's in)]."""
+        out, theirs = [], [n for n in self.prefab.nodes if n.particles is not None]
+        given_off = {self.prefab.by_number.get(n) for node in theirs for n in particles.particles.gives_off(node.particles)}
+        for node in theirs:
+            said, ref = particles.particles.read(*node.particles), (node.materials or [prefabs.NOTHING])[0]
+            look = None if node in given_off or not particles.particles.seen(said) else self.paint(ref)
+            if look is None:
+                self.given_off += node in given_off
+                continue
+            world, base, node.draws = turned(self.stands(node)), Matrix(), node.draws and said["plays"]
+            if said["scaled"] != "whole":   # (only as big as it is itself; or as big as it says, from a shape that's as big as what it's in makes it)
+                at, turn, size = world.decompose()
+                mine = Vector((node.size[0], node.size[2], node.size[1])) if said["scaled"] == "own" else Vector((1.0, 1.0, 1.0))
+                base = undone(world) @ Matrix.LocRotScale(at, turn, mine)
+                if said["scaled"] == "shape" and said["from"]["kind"] != "point":
+                    said["from"]["size"] = [s * by for s, by in zip(said["from"]["size"], (size.x, size.z, size.y))]
+                    said["from"]["at"] = [s * by for s, by in zip(said["from"]["at"], (size.x, size.z, size.y))]
+            shape = said["from"]
+            source = self.made.get(self.prefab.by_number.get(shape.get("of"))) if shape.get("of") else self.solid(shape["mesh"]) if shape["kind"] == "mesh" else None
+            ob = particles.make(node.name, said, look, self.solid(said["drawn"]["mesh"]), source, self.alike)
+            self.call(ob, bpy.data.objects, node.name)
+            self.link(ob)
+            self.made[node] = ob
+            if not self.dressed.visible(node) or node.lod:
+                self.hidden.add(ob)
+            out.append((node, ob, base))
+        return out
+
+    def solid(self, ref):
+        """One of Unity's meshes by itself, as an object that's in no scene: for particles that are it, or that come from it. None when it isn't here."""
+        key = ("mesh", *(ref or prefabs.NOTHING))
+        if key not in self.alike:
+            guid, number, ob = *key[1:], None
+            what, name = self.prefab.parts.get(guid, {}).get(number, ("", ""))
+            kit = self.kits.get(guid)
+            if guid == prefabs.BUILT_IN and number in prefabs.SHAPES:
+                ob = primitive(prefabs.SHAPES[number])
+            elif kit is not None and what == "Mesh" and name in kit.meshes:
+                source = kit.meshes[name]
+                ob = bpy.data.objects.new(name, source.data.copy())
+                ob.shape_key_clear()
+                ob.data.materials.clear()
+                ob.data.transform(turned(Matrix.Scale(self.prefab.sizes.get(guid, 1.0), 4) @ undone(self.rest(guid, name, True))) @ kit.where[source])
+            self.alike[key] = ob
+        return self.alike[key]
+
     # ------------------------------------------------------------------ how they look
 
     def dress(self, node, ob) -> None:
         """Its materials, by Unity's numbers for them, and its shape keys as they're set: the others off."""
         if node.mesh[0] != prefabs.BUILT_IN:
             only_used(ob)
+        given = []
         for n, ref in enumerate(node.materials or []):
             made = self.material(ref)
             if made is None:
@@ -492,8 +563,12 @@ class Assembler:
             if n < len(ob.material_slots):
                 ob.material_slots[n].link = "DATA"
                 ob.data.materials[n] = made
+                given.append(n)
             elif not ob.data.materials:
                 ob.data.materials.append(made)
+                given.append(0)
+        if self.light and self.light.on(node) is not None:
+            self.light.put(node, ob, given)
         keys = ob.data.shape_keys
         if keys is None:
             return
@@ -789,11 +864,24 @@ def rename_groups(ob, names: dict) -> None:
         group.name = wanted[group.name]
 
 
+# Where a texture is on each side of Unity's cube, by which way (Unity's) the side faces: how far along it is from a point's x, y and z
+CUBE_UV = {(0, 0, 1): lambda x, y, z: (0.5 - x, 0.5 + y), (0, 0, -1): lambda x, y, z: (0.5 - x, 0.5 - y), (0, 1, 0): lambda x, y, z: (0.5 - x, 0.5 - z),
+           (0, -1, 0): lambda x, y, z: (0.5 - x, 0.5 + z), (1, 0, 0): lambda x, y, z: (0.5 + z, 0.5 + y), (-1, 0, 0): lambda x, y, z: (0.5 - z, 0.5 + y)}
+
+
 def primitive(shape: str):
-    """One of Unity's own meshes, the size Unity has it."""
+    """One of Unity's own meshes, the size Unity has it, with a texture where Unity has it on its cube, plane and quad."""
     mesh, bm = bpy.data.meshes.new(shape), bmesh.new()
+    laid = bm.loops.layers.uv.new("UVMap")   # (made first: Blender lays a texture on a shape only where it has a UV map already)
     if shape == "Cube":
-        bmesh.ops.create_cube(bm, size=1.0, calc_uvs=True)
+        bmesh.ops.create_cube(bm, size=1.0)
+        bm.normal_update()
+        for face in bm.faces:
+            n = face.normal
+            on = CUBE_UV[-round(n.x), round(n.z), -round(n.y)]
+            for corner in face.loops:
+                at = corner.vert.co
+                corner[laid].uv = on(-at.x, at.z, -at.y)
     elif shape in ("Sphere", "Capsule"):
         bmesh.ops.create_uvsphere(bm, u_segments=32, v_segments=16, radius=0.5, calc_uvs=True)
         if shape == "Capsule":
@@ -815,6 +903,7 @@ def clear(kits: dict[str, Kit]) -> None:
     models name, which Unity's took the place of."""
     meshes, rigs, materials = set(), set(), set()
     for kit in kits.values():
+        meshes.update(kit.data.values())
         for ob in kit.objects:
             data = ob.data
             if ob.type == "MESH":

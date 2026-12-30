@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.11.0
+
+- **A scene's baked lighting.** Import a Unity scene, and its parts are lit as they were baked in Unity, by Unity itself or by Bakery, with
+  no lights needed in Blender. Untick **With its baked lighting** as you import to leave it out.
+- **Turn it off, or up and down.** **Baked Lighting**, in Hoard's tab, has one switch and one strength for everything it lights. Off, your
+  own lights light the scene.
+- **Fixed: textures on Unity's own cubes, planes and quads.** They showed as one colour. Now each side has its texture as Unity lays it.
+- **Fixed: a model that's in a scene several times.** Some of its copies could come in at the wrong size, or with another copy's materials.
+  Two parts of a model that share one mesh could get each other's materials too.
+
+## 0.10.0
+
+- **Particle systems.** The fire, sparks, smoke and rain in a prefab or a scene come in too, and play with Blender's timeline: how many,
+  from where, how they move, and their pictures and colours, as Unity has them. They go with the bone they're on, and there's nothing to
+  bake. In the viewport they face you, and in a render the camera.
+- **Turn them on and off.** **Particles**, in Hoard's tab, lists them. Show or hide each, or all at once, and play one that only plays once.
+  What's off in Unity begins hidden, and an avatar's own toggles work on its particles too. To leave them all out, untick **With its
+  particle systems** as you import.
+- **Fixed: something that isn't a bone could be taken for one.** On an avatar whose model was unpacked in Unity, an object that only had a
+  bone's name ("Head") could be used in its place. What VRCFury shows in first person now goes on the head as well.
+
 ## 0.9.0
 
 - **Avatars have a list of their own.** **Avatars** is beside **Prefabs** in a product's list and in your Unity projects: each prefab with

@@ -9,7 +9,7 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-from . import importing, library, session
+from . import importing, library, lighting, particles, session
 from .constraining import HELPER
 from .shared import rules
 
@@ -27,8 +27,9 @@ class Cant(Exception):
 
 
 def chosen(context) -> list:
-    """What's sent: the selected objects, and the armatures that move them (without which a mesh loses its weights)."""
-    out = [ob for ob in context.selected_objects if ob.type in SENT]
+    """What's sent: the selected objects, and the armatures that move them (without which a mesh loses its weights). Not particle systems:
+    Unity has its own."""
+    out = [ob for ob in context.selected_objects if ob.type in SENT and particles.MARK not in ob]
     for ob in list(out):
         for rig in (ob.find_armature(), ob.parent if ob.parent and ob.parent.type == "ARMATURE" else None):
             if rig is not None and rig not in out and rig.name in context.view_layer.objects:
@@ -100,7 +101,7 @@ def send(context, project, folder: str, name: str, textures: bool, replace: bool
         for bone in deforms:
             bone.use_deform = HELPER not in bone
         context.view_layer.update()
-        with context.temp_override(selected_objects=objects, active_object=active if active in objects else objects[0]):
+        with lighting.unlit(objects), context.temp_override(selected_objects=objects, active_object=active if active in objects else objects[0]):
             write(filepath=str(part), **{k: v for k, v in how.items() if k in known})
         _forget_where(part)
         os.replace(part, file)

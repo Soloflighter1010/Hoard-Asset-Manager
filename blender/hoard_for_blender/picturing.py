@@ -18,7 +18,7 @@ from pathlib import Path
 
 import bpy
 
-from . import importing, library, session
+from . import importing, library, particles, session
 
 LONGEST = 240                    # seconds it may take
 MOST = 20 << 20                  # bytes of a picture that's compared with those you chose
@@ -93,6 +93,7 @@ def start(p) -> None:
     if s.drawing:
         raise Cant("A picture is being drawn already. Wait for it.")
     shown = [ob for ob in objects if not (ob.hide_get() or ob.hide_viewport) and ob.type in ("MESH", "CURVE", "SURFACE", "META", "FONT")]
+    shown = [ob for ob in shown if particles.MARK not in ob] or shown   # (they'd be drawn over what they're on, or a long way from it)
     if not shown:
         raise Cant("Import it first: its picture is made from what's in this file.")
     folder = _own_folder(s.lib, p)

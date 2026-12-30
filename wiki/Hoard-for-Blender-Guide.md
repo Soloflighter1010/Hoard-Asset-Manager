@@ -2,10 +2,13 @@ This is the whole of [Hoard for Blender](Hoard-for-Blender), a part at a time: e
 does to your file, and what the messages mean. For a quick look at what it does, the [Hoard for Blender](Hoard-for-Blender) page
 is shorter.
 
-What's new is marked with the version it came in: **New in 0.9.0**, or **New in 0.8.0**.
+What's new is marked with the version it came in: **New in 0.11.0**, or **New in 0.10.0**.
 
 ## On this page
 
+- [What's new in 0.11.0](#whats-new-in-0110)
+- [What's new in 0.10.0](#whats-new-in-0100)
+- [What's new in 0.9.0](#whats-new-in-090)
 - [What's new in 0.8.0](#whats-new-in-080)
 - [What you need](#what-you-need)
 - [Installing and updating](#installing-and-updating)
@@ -23,6 +26,7 @@ What's new is marked with the version it came in: **New in 0.9.0**, or **New in 
 - [Outfits on your avatar](#outfits-on-your-avatar)
 - [Toggles](#toggles)
 - [Pose controls](#pose-controls)
+- [Particles](#particles)
 - [Constraints](#constraints)
 - [Shape keys](#shape-keys)
 - [Scenes](#scenes)
@@ -38,6 +42,16 @@ What's new is marked with the version it came in: **New in 0.9.0**, or **New in 
 - [What the import message means](#what-the-import-message-means)
 - [Troubleshooting](#troubleshooting)
 - [FAQ](#faq)
+
+## What's new in 0.11.0
+
+- **A scene's baked lighting.** A Unity scene comes in lit as it was baked in Unity. Hoard's tab turns that off and on, and sets how strong
+  it is. See [Baked lighting](#baked-lighting).
+
+## What's new in 0.10.0
+
+- **Particle systems.** The fire, sparks, smoke and rain of a prefab or a scene come in too, and play with the timeline. Hoard's tab lists
+  them, to show or hide. See [Particles](#particles).
 
 ## What's new in 0.9.0
 
@@ -354,6 +368,7 @@ With more than 12 parts, you can search them, by a part's name or its material's
 | **Keep shape keys in range** | Yes | No shape key is set further than Unity shows it. See [Shape keys](#shape-keys) |
 | **Hide what Unity hides** | Yes | What's switched off in Unity is hidden here too. Off, it's shown |
 | **Set up its toggles** | Yes | Its toggles go under [Toggles](#toggles). Off, none are kept |
+| **With its particle systems** | Yes | Unity's particle systems become Blender's. See [Particles](#particles) |
 | **With Unity's materials** | Yes | Each part gets its Unity materials, made into Blender's. Off, each keeps the ones its model came with, and their main textures |
 | **With matcaps** | Yes | The matcaps of its Unity materials. Only with **With Unity's materials** on |
 | **With glow** | Yes | What glows in its Unity materials. Only with **With Unity's materials** on |
@@ -462,6 +477,49 @@ slightly the wrong way goes to its usual side.
   bones' names (**UpperArm_L**, **Left elbow**, **thigh.L** and the like). A limb it doesn't know has no controls.
 - Fingers, the spine, ears and tails have none: turn their own bones.
 
+## Particles
+
+**New in 0.10.0.** With **With its particle systems** ticked, Unity's particle systems come in with their prefab or scene. Play the
+timeline to see them.
+
+- **They're where Unity has them.** One on an avatar goes with the bone it's on. One that's switched off in Unity begins hidden, and the
+  avatar's own [toggles](#toggles) show and hide its particles too.
+- **Any frame can be looked at or rendered by itself.** There's nothing to bake, and going back to a frame shows the same particles again.
+- **Flat particles face you** as you turn the view. In a render they face the scene's camera.
+
+### Showing and hiding them
+
+**Particles**, in Hoard's tab, lists the particle systems of the avatar you've selected, or all of those in the scene:
+
+- **Show All** and **Hide All** switch all that are listed, in the viewport and in renders.
+- Each one's own button shows or hides it.
+- One that plays only once, such as an explosion, has a play button beside it: it begins at the frame you're on.
+
+### Changing one
+
+Each is an object with a **Geometry Nodes** modifier. In the modifier are its **Amount**, **Size** and **Speed**, whether it
+**Loops**, where it starts, a **Random** number that gives you other particles of the same kind, and its **Material**.
+
+### What's as Unity has it
+
+| Comes in | Doesn't |
+|---|---|
+| How many there are, where they come from, how fast they go and how long they last | Particles that other particles give off. The message says how many of those systems were left out |
+| Gravity, forces, drag, and curves for speed, size, colour and turning | Bouncing off things, and light that particles give |
+| Pictures with several frames, meshes as particles, stretched ones and trails | Particles that stay behind when what they're on moves: all of a system goes with it |
+| The material's picture, colour, light and how it blends | What only its shader does, such as bending what's behind it |
+
+- **Turbulence** (Unity's Noise) is alike, not the same.
+- Unity picks its random numbers itself, so no single particle is where Unity had it. The effect as a whole is the same.
+- At most 5,000 particles of one system are there at once, and fewer when each is a detailed mesh.
+- Unity's Visual Effect Graph isn't brought in.
+- They're made for Blender, so [Send to Unity](#send-to-unity) leaves them out: your Unity project has the real ones.
+
+### They're black in a Cycles render
+
+Cycles looks through only so many see-through things, one behind another, and draws black after that. Blender allows 8, and smoke or fire
+often has more. The **Particles** panel then shows Blender's setting for it. Set it to 32 or more.
+
 ## Constraints
 
 With **With its constraints** ticked, VRChat's constraints, and Unity's own older ones, become Blender's on the same bones and
@@ -508,8 +566,8 @@ list, or in one of your [Unity projects](#your-unity-projects), choose one, and 
   your file already.
 - **The same model many times** (a hundred rocks, say) shares one mesh in Blender, so a big scene stays light. Edit one, and they
   all change. Choose **Object › Relations › Make Single User** first to change only one.
-- **Not brought in:** lights, cameras, terrain, particles, reflection and light probes, sounds, sprites, lines and trails, 3D text,
-  UI, videos, wind zones, scripts, lightmaps and the scene's sky and fog. The message says how many of each it left out, and
+- **Not brought in:** lights, cameras, terrain, reflection and light probes, sounds, sprites, lines and trails, 3D text,
+  UI, videos, wind zones, scripts and the scene's sky and fog. The message says how many of each it left out, and
   **What's in It** says so before you import.
 - **Meshes Unity made** (with ProBuilder, say, or a script) aren't in any model file, so they can't come in. The message names the
   parts it couldn't put in.
@@ -519,7 +577,26 @@ list, or in one of your [Unity projects](#your-unity-projects), choose one, and 
   room to spare for Blender's undo step of it. Close other programs, untick **With Unity's materials** in **Import Settings**, or import
   the scene's prefabs one at a time.
 
-Its [import settings](#import-settings) are a prefab's, but for **Merge armatures** and **Put it on the avatar**.
+Its [import settings](#import-settings) are a prefab's, but for **Merge armatures** and **Put it on the avatar**, and with one of its own:
+**With its baked lighting**.
+
+### Baked lighting
+
+**New in 0.11.0.** Most worlds have their light worked out in Unity ahead of time, and kept in pictures called lightmaps. With **With its baked
+lighting** ticked, each part of a scene gets its own piece of that light, so the scene is lit with no lights in Blender.
+
+- **What's read:** what Unity's own lightmapper keeps with a scene, and what Bakery keeps.
+- **Baked Lighting**, in Hoard's tab, turns it off and on for everything it lights in your file, and sets its **Strength**. Off, your own
+  lights light the scene.
+- **While it's on, your own lights add only shine, and light only metal.** The rest has its light already, so nothing is lit twice.
+- **Some parts are lit evenly,** and the message says how many. For a model with **Generate Lightmap UVs** ticked in its settings, Unity works
+  out itself where the lightmap goes, and keeps that where Hoard can't read it. The same goes for Unity's own cubes, spheres, cylinders and
+  capsules. Each gets the average of its own light: as bright as in Unity, with no shadows across it.
+- **What moves isn't lit by it.** In Unity, avatars and other things that move get their light from light probes, which aren't brought in.
+  Turn it off, or add lights, to light them.
+- **Only what was baked:** lights that were live in Unity, and other lightmaps a world's scripts can switch to, aren't in it.
+- **For Unity's colours,** choose **Standard** for **View Transform**, under **Color Management** in Blender's Render Properties. Blender's own
+  first choice there is made for photographs, and looks greyer.
 
 ## Import settings
 
@@ -534,10 +611,12 @@ They're kept in Blender's preferences, so each import starts with what you chose
 | **Keep shape keys in range** | `.fbx` | Yes | Yes | | Yes |
 | **Hide what Unity hides** | | Yes | Yes | | Yes |
 | **Set up its toggles** | | Yes | Yes | | Yes |
+| **With its particle systems** | | Yes | Yes | | Yes |
 | **With its textures** | Yes | | | | Yes |
 | **With Unity's materials** | | Yes | Yes | | Yes |
 | **With matcaps** | | Yes | Yes | Yes | Yes |
 | **With glow** | | Yes | Yes | Yes | Yes |
+| **With its baked lighting** | | | Yes | | Yes |
 | **Scale** | Yes | Yes | Yes | | 1 |
 | **At the 3D cursor** | Yes | Yes | Yes | | No |
 
@@ -548,6 +627,9 @@ They're in three groups: **Putting it together**, **Materials** and **Where it g
 - **Hide what Unity hides.** Untick it, and what's switched off in Unity is shown too. A lower level of detail, and what a shader cuts
   away whole, stay hidden.
 - **Set up its toggles.** Untick it, and its toggles aren't kept under [Toggles](#toggles).
+- **With its particle systems.** Untick it, and they're all left out. See [Particles](#particles).
+- **With its baked lighting.** Untick it, and a scene comes in without the light Unity baked. It needs **With Unity's materials** on. See
+  [Baked lighting](#baked-lighting).
 - **Where it goes.** **Scale** makes it bigger or smaller, from Unity's size, and **At the 3D cursor** brings it in where the 3D cursor
   is, rather than where it is in its file. An outfit put on an avatar that's in your file stays the avatar's size, on the avatar.
 
@@ -714,6 +796,8 @@ in as it should, it's a warning. It can say:
 | **Stopped. Nothing was imported.** | You pressed **Esc** before anything was in |
 | **Parts that are hidden, as they are in Unity: 4.** | They start off in the game. Switch them on under [Toggles](#toggles) or in the Outliner |
 | **Its toggles are in Hoard's tab, under Toggles.** | It has VRCFury toggles: see [Toggles](#toggles) |
+| **Its particle systems are in Hoard's tab, under Particles: 6.** | **New in 0.10.0.** How many came in: see [Particles](#particles) |
+| **Particle systems left out, as other particles give them off: 1.** | **New in 0.10.0.** They only show as another system's particles land or end, which Blender's don't do |
 | **With its constraints: 6.** | How many constraints were set |
 | **Constraints that couldn't be set: 1.** | Blender has no match for them |
 | **Shape keys kept at what Unity shows, that were set to more: 2.** | **Keep shape keys in range** kept them there |
@@ -729,6 +813,9 @@ in as it should, it's a warning. It can say:
 | **Shape keys the prefab sets on parts Hoard couldn't find: Name.** | **New in 0.8.0.** The setting is for a part it couldn't find, and the model has more than one skinned mesh |
 | **Imported Showroom: 120 objects.** | **New in 0.8.0.** A scene is in, with how many objects |
 | **Not brought in: 3 lights, 1 camera.** | **New in 0.8.0.** What a scene has that stays in Unity |
+| **Parts lit by its baked lighting: 120.** | **New in 0.11.0.** How many parts of a scene have their light from Unity. See [Baked lighting](#baked-lighting) |
+| **Of those, lit evenly...: 30.** | **New in 0.11.0.** Parts with the right brightness, but no shadows across them. See [Baked lighting](#baked-lighting) |
+| **Hoard couldn't find or read its baked lighting.** | **New in 0.11.0.** The scene was baked, but the file its lighting is in isn't in the download or the project, or can't be read |
 | **Its animation is read from the file as it plays...** | See [Importing a model](#importing-a-model) |
 
 A message names the first few problems, and the rest are left out of it.

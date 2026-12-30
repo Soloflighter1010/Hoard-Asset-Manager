@@ -19,13 +19,13 @@ _LIL_SOLID = {"df12117ecd77c31469c224178886498e", "efa77a80ca0344749b4f19fdd5891
 
 
 class Material:
-    """What a .mat says: name, shader (its GUID), parent (the GUID of the material it's a variant of, or ""), pictures ({a
+    """What a .mat says: name, shader (its GUID), number (which of that file's it is: for Unity's own), parent (the GUID of the material it's a variant of, or ""), pictures ({a
     property: {"guid", "scale", "offset"}}), floats, colours ({a property: [r, g, b, a]}), queue, words (keywords that are on), and
     tags (what its shader's own tools note on it)."""
-    __slots__ = ("name", "shader", "parent", "pictures", "floats", "colours", "queue", "words", "tags")
+    __slots__ = ("name", "shader", "number", "parent", "pictures", "floats", "colours", "queue", "words", "tags")
 
     def __init__(self):
-        self.name, self.shader, self.parent, self.pictures, self.floats, self.colours = "", "", "", {}, {}, {}
+        self.name, self.shader, self.number, self.parent, self.pictures, self.floats, self.colours = "", "", 0, "", {}, {}, {}
         self.queue, self.words, self.tags = -1, set(), {}
 
 
@@ -56,6 +56,7 @@ def read(data: bytes) -> Material | None:
     out.name = str(fields.get("m_Name", ""))
     guid = lambda v: str(v.get("guid") or "") if isinstance(v, dict) else ""   # noqa: E731
     out.shader, out.parent = guid(fields.get("m_Shader")), guid(fields.get("m_Parent"))
+    out.number = whole(fields["m_Shader"].get("fileID")) if isinstance(fields.get("m_Shader"), dict) else 0
     out.queue = whole(fields.get("m_CustomRenderQueue"), -1)
     words = fields.get("m_ValidKeywords")
     out.words = {str(w) for w in words} if isinstance(words, list) else set(str(fields.get("m_ShaderKeywords") or "").split())
@@ -90,7 +91,8 @@ def whole_of(material: Material, parent_of) -> Material:
     out = Material()
     out.name = material.name
     for m in chain[::-1]:
-        out.shader = m.shader or out.shader
+        if m.shader:
+            out.shader, out.number = m.shader, m.number
         out.queue = m.queue if m.queue != -1 else out.queue
         out.words |= m.words
         out.tags.update(m.tags)

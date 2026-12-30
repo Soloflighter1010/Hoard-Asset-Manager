@@ -22,8 +22,10 @@ In the 3D View, open the sidebar (press **N**) and choose the **Hoard** tab.
   bones, so posing the avatar moves its clothes too. See [Prefabs](#prefabs).
 - **Pose it by its hands and feet** (0.9.0). Give an avatar controls, move a hand or a foot, and its arm or leg follows. See
   [Pose controls](#pose-controls).
-- **A whole scene** (0.8.0). Import a Unity **scene**, and every model and prefab in it comes in where the scene has it. See
-  [Scenes](#scenes).
+- **Fire, sparks, smoke and rain** (0.10.0). A prefab's or a scene's particle systems come in too, and play with the timeline. Show and hide
+  them in Hoard's tab. See [Particles](#particles).
+- **A whole scene** (0.8.0). Import a Unity **scene**, and every model and prefab in it comes in where the scene has it, lit as it was
+  baked in Unity (0.11.0). See [Scenes](#scenes).
 - **Unity materials:** import a `.mat` for a Blender material that looks like it, with its textures, on the object you've
   selected. Or press on its name and drag it onto a part of something in the 3D View (0.7.0). Its picture goes along with the
   pointer, and the faces it would go on light up (0.7.1). Among the pictures, you can drag one by its picture too.
@@ -138,14 +140,16 @@ starts with what you chose last, in every file you open: they're kept with Blend
 
 - **Models:** **With its textures**, **Keep shape keys in range** (for an `.fbx`), and where it goes.
 - **Prefabs:** **Merge armatures**, **Put it on the avatar**, **With its constraints**, **Keep shape keys in range**, **Hide what Unity
-  hides**, **Set up its toggles**, its materials, and where it goes.
-- **Scenes:** the same as a prefab's, but for the two about an avatar that's in your file already.
+  hides**, **Set up its toggles**, **With its particle systems**, its materials, and where it goes.
+- **Scenes:** the same as a prefab's, but for the two about an avatar that's in your file already, and **With its baked lighting**.
 - **Unity materials:** **With matcaps** and **With glow**.
 - **Its materials.** Untick **With Unity's materials**, and each part keeps the materials its model came with, and their main textures,
   in place of the ones Unity gives it. **With matcaps** and **With glow** leave those out of what's made from a Unity material.
 - **Hide what Unity hides.** Untick it, and what's switched off in Unity is shown too. A lower level of detail, and what a shader cuts away
   whole, stay hidden.
 - **Set up its toggles.** Untick it, and its toggles aren't kept under [Toggles](#toggles).
+- **With its particle systems.** Untick it, and they're left out. See [Particles](#particles).
+- **With its baked lighting.** Untick it, and a scene comes in without the light Unity baked. See [Scenes](#scenes).
 - **Where it goes.** **Scale** makes it bigger or smaller, from Unity's size, and **At the 3D cursor** brings it in where the 3D cursor
   is. An outfit put on an avatar that's in your file stays the avatar's size, on the avatar.
 
@@ -211,6 +215,21 @@ each hand and foot, and a ball for where each elbow and knee points. You're in P
 
 It works on any armature whose arm or leg bones Hoard knows by Unity's settings or by their names, not only a prefab's.
 
+### Particles
+
+Unity's particle systems come in with their prefab or scene (0.10.0), and go with the bone or the part they're on. Play the timeline to
+see them. There's nothing to bake: any frame can be looked at or rendered by itself.
+
+- **Particles**, in Hoard's tab, lists those of the avatar you've selected, or all in the scene. Show or hide each, or all at once. One
+  that plays only once has a play button.
+- What's off in Unity begins hidden, and the avatar's own [toggles](#toggles) show and hide its particles too.
+- **To change one,** select it and open its modifier: how many, how big, how fast, and whether it loops.
+- They look as Unity's do as a whole, but no single particle is where Unity had it. Particles that other particles give off, collisions and
+  the light they give aren't brought in, and a whole system goes with what it's on: none stay behind.
+- **Black in a Cycles render?** Set the number that **Particles** shows then to 32 or more.
+
+[The guide](Hoard-for-Blender-Guide#particles) says exactly what comes in and what doesn't.
+
 ## Scenes
 
 A Unity scene (a `.unity` file) is a whole place: a world, a showroom, a photo set. Choose **Scenes** in a product's list, or in one of
@@ -224,8 +243,11 @@ your [Unity projects](#your-unity-projects), and import one (0.8.0):
   and its constraints, unless you untick **With its constraints**. Nothing in a scene goes on an avatar that's in your file already.
 - **The same model many times** (a hundred rocks, say) shares one mesh in Blender, so a big scene stays light. Edit one, and they all change;
   choose **Object › Relations › Make Single User** first to change only one.
-- **Not brought in:** lights, cameras, terrain, particles, reflection and light probes, sounds, sprites, lines and trails, UI, videos,
-  scripts, lightmaps and the scene's sky and fog. Hoard says how many of each it left out, and **What's in It** says so before you import.
+- **Lit as it was in Unity** (0.11.0). Light that Unity, or Bakery, baked into the scene comes in with it. **Baked Lighting**, in Hoard's tab,
+  turns it off and on, and sets how strong it is. While it's on, your own lights add only shine. Some parts are lit evenly, with no shadows
+  across them: [the guide](Hoard-for-Blender-Guide#baked-lighting) says why.
+- **Not brought in:** lights, cameras, terrain, reflection and light probes, sounds, sprites, lines and trails, UI, videos,
+  scripts and the scene's sky and fog. Hoard says how many of each it left out, and **What's in It** says so before you import.
 - **Meshes Unity made** (with ProBuilder, say, or a script) aren't in any model file, so they can't come in. Hoard names the parts it
   couldn't put in.
 - **Big scenes** take a while. The bar says how far it's got, and **Esc** stops it and leaves nothing of it behind. A scene in

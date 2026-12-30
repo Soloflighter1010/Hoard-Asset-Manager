@@ -13,6 +13,7 @@ import numpy as np
 from mathutils import Matrix, Vector
 
 from .assembling import STANDS, goes_with, grow, put_on, settle, undone, weighted
+from .particles import MARK
 from .shared import dressing
 
 NEAR = 0.003                     # metres: a better fit than this is no better
@@ -237,7 +238,7 @@ def hang_on(ob, avatar, bone: str) -> None:
 
 def meshes_of(avatar, leave=()) -> list:
     """The avatar's meshes."""
-    return [ob for ob in avatar.children_recursive if ob.type == "MESH" and ob not in leave]
+    return [ob for ob in avatar.children_recursive if ob.type == "MESH" and ob not in leave and MARK not in ob]
 
 
 def follow(ob, avatar, base: str, given: dict | None, leave=(), own: dict | None = None) -> list[str]:

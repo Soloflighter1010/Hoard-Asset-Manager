@@ -9,9 +9,10 @@ Look inside and Hoard for Blender.
 """
 from __future__ import annotations
 
+import collections
 import re
 
-from . import fbxparts, unityyaml
+from . import fbxparts, particles, unityyaml
 from .unityyaml import num, whole
 
 MAX_NESTED = 24                  # prefabs in prefabs
@@ -23,11 +24,12 @@ GAME_OBJECT, TRANSFORM, MESH_RENDERER, MESH_FILTER, SKINNED, SCRIPT, INSTANCE, L
 # Unity's own constraints: each is a script like any other here, whose GUID is this word and what kind it is (constraints.py)
 CONSTRAINT = "unity's "
 CONSTRAINTS = {1773428102: "parent", 1818360608: "position", 1818360609: "rotation", 1818360610: "scale", 895512359: "aim", 1183024399: "look"}
+PARTICLES = (particles.SYSTEM, particles.RENDERER)
 NOTHING = ("", 0)
 BUILT_IN = "0000000000000000e000000000000000"   # Unity's own meshes, which no file has
 SHAPES = {10202: "Cube", 10206: "Cylinder", 10207: "Sphere", 10208: "Capsule", 10209: "Plane", 10210: "Quad"}
 # What a scene (or a prefab) can hold that isn't a model, and isn't brought in: counted, so it can be said (Prefab.left)
-LEFT_OUT = {108: "light", 20: "camera", 218: "terrain", 198: "particle system", 215: "reflection probe", 220: "light probe group", 82: "sound",
+LEFT_OUT = {108: "light", 20: "camera", 218: "terrain", 215: "reflection probe", 220: "light probe group", 82: "sound",
             212: "sprite", 120: "line", 96: "trail", 102: "3D text", 223: "UI canvas", 328: "video", 182: "wind zone"}
 SCENE_ROOTS = 1660057539         # a scene's own list of its top objects, in the order Unity shows them (Unity 2022 and newer)
 UDON = "serializedProgramAsset:"  # what each of a VRChat world's scripts has, that nothing here reads: often most of a world scene
@@ -58,17 +60,18 @@ class Node:
     scale in its parent, as Unity has them), tag, and what's on it: mesh ((the model's or mesh asset's GUID, its number)),
     materials ([(GUID, number)], in slot order; None as the model has them), shapes ({n: 0 to 100}), draws (its renderer is
     on), skinned, bones ([Node or None]), root (its root bone), scripts ([(GUID, fields)]), lod (0, or which level of detail
-    this is). One that's a model's: model (its GUID), part (its place in the model, "" for the model itself), whose (the
+    this is), particles (a particle system's, and what draws it: particles.lean() of each; or None). One that's a model's: model (its GUID), part (its place in the model, "" for the model itself), whose (the
     model's own top node), own (its position, rotation and scale as the model has it), and moved ({the name of a bone its mesh is on in the
     model: the bone a prefab puts it on instead})."""
     __slots__ = ("name", "shows", "parent", "children", "at", "turn", "size", "tag", "mesh", "materials", "shapes", "draws",
-                 "skinned", "bones", "root", "scripts", "lod", "model", "part", "whose", "own", "ids", "rect", "moved")
+                 "skinned", "bones", "root", "scripts", "lod", "particles", "model", "part", "whose", "own", "ids", "rect", "moved")
 
     def __init__(self, name: str = ""):
         self.name, self.shows, self.parent, self.children = name, True, None, []
         self.at, self.turn, self.size = [0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 1.0], [1.0, 1.0, 1.0]
         self.tag, self.mesh, self.materials, self.shapes = "", None, None, {}
         self.draws, self.skinned, self.bones, self.root, self.scripts, self.lod = True, False, None, None, [], 0
+        self.particles: tuple[dict, dict] | None = None
         self.model, self.part, self.whose, self.own, self.ids, self.rect = None, "", None, None, (), False
         self.moved: dict[str, Node] = {}
 
@@ -79,6 +82,11 @@ class Node:
             node = waiting.pop()
             yield node
             waiting += node.children[::-1]
+
+    @property
+    def seen(self) -> bool:
+        """Is it something to see: a mesh, or a particle system?"""
+        return self.mesh is not None or self.particles is not None
 
     @property
     def visible(self) -> bool:
@@ -94,7 +102,8 @@ class Node:
 class Prefab:
     """root (or roots, of a scene), missing ({GUID: what it is, "a model", "a prefab"...}), models (GUIDs, in the order they come),
     odd (what couldn't be read, or what isn't one it reads: [(name, why)]), parts ({a model's GUID: fbxparts.numbers of it}), by_number ({an object's number:
-    the node it's on}), shapes ({a model: {the node with a mesh: its shape keys' names, in order}}) rest ({a model: {(a node's name,
+    the node it's on}), stand_ins ({(the number of a prefab it uses, an object's number there): its number here, where the prefab gives it one}),
+    shapes ({a model: {the node with a mesh: its shape keys' names, in order}}) rest ({a model: {(a node's name,
     whether it has a mesh): [where each it's in, and it, is in the one above, the top one first]}}, in the model's own size; a model that
     Unity takes for its only top node has where that is under ("", False)), binds ({a model: {(a mesh's node's name, or "", a bone's name): (a 4 by 4
     matrix, how many nodes below it)}}: where a bone was in the model as its meshes were put on it, for that mesh or for all, which needn't be
@@ -114,6 +123,7 @@ class Prefab:
         self.sizes: dict[str, float] = {}
         self.set_keys: set[str] = set()
         self.by_number: dict[int, Node] = {}
+        self.stand_ins: dict[tuple[int, int], int] = {}
         self.left: dict[str, int] = {}
         self.unfound: list[tuple[str, str]] = []
 
@@ -121,6 +131,11 @@ class Prefab:
     def nodes(self):
         """Every node."""
         return [n for r in self.roots for n in r.walk()]
+
+    def at(self, number: int, instance: int = 0) -> Node | None:
+        """The node an object is on, by its number: in the prefab itself, or in what one of the prefabs it uses (instance: that one's
+        number here) has it as."""
+        return self.by_number.get(self.stand_ins.get((instance, number), (instance ^ number) & _BIG) if instance else number)
 
 
 class _Thing:
@@ -133,11 +148,13 @@ class _Thing:
 
 
 class _Asset:
-    """A prefab or a model worked out: things {number: _Thing}, and top (the number of its first Transform)."""
+    """A prefab or a model worked out: things {number: _Thing}, top (the number of its first Transform), and stand_ins (as
+    Prefab's)."""
 
     def __init__(self):
         self.things: dict[int, _Thing] = {}
         self.top = 0
+        self.stand_ins: dict[tuple[int, int], int] = {}
         self.order: list[int] = []        # a scene's top objects, in Unity's order: their Transforms', or PrefabInstances', numbers
         self.tops: dict[int, int] = {}    # {a PrefabInstance's number: its top Transform's number here}
 
@@ -369,7 +386,8 @@ class _Opener:
 
     def prefab(self, text: str, deep: int) -> _Asset:
         """A prefab's (or a scene's) objects, with what it's made of put in and changed as it says."""
-        out, stand_ins, instances = _Asset(), {}, []
+        out, instances = _Asset(), []
+        stand_ins = out.stand_ins
         renderers, transforms = [], []
         for thing in unityyaml.objects(text):
             self.count += 1
@@ -385,6 +403,11 @@ class _Opener:
             if thing.kind in LEFT_OUT:   # (kept only to be counted: it goes, as anything does, with what it's on)
                 out.things[thing.id] = made = _Thing(thing.kind)
                 made.holder = _ref(thing.fields.get("m_GameObject"))[1]
+                continue
+            if thing.kind in PARTICLES:   # (a curve in one can be most of its file: only what's used is kept)
+                out.things[thing.id] = made = _Thing(thing.kind)
+                made.holder, made.fields = _ref(thing.fields.get("m_GameObject"))[1], particles.lean(thing.kind, thing.fields)
+                thing.forget()
                 continue
             if thing.kind == SCENE_ROOTS:
                 out.order = [_ref(r)[1] for r in thing.fields.get("m_Roots") or [] if isinstance(r, dict)][:MAX_THINGS]
@@ -575,11 +598,15 @@ class _Opener:
     def change(target: _Thing, path: str, value, ref: tuple[str, int]) -> None:
         """One of a prefab's changes to what it uses."""
         node, head = target.node, path.split(".", 1)[0]
+        given = {"fileID": str(ref[1]), **({"guid": ref[0]} if ref[0] else {})} if ref[1] else value
         if target.kind == SCRIPT:
             if head == "m_Enabled":
                 target.on = str(value) != "0"
             elif isinstance(target.fields, dict):
-                _put(target.fields, path, {"fileID": str(ref[1]), **({"guid": ref[0]} if ref[0] else {})} if ref[1] else value)
+                _put(target.fields, path, given)
+            return
+        if target.kind in PARTICLES:
+            _put(target.fields, path, given)
             return
         if node is None:
             return
@@ -636,12 +663,15 @@ class _Opener:
                 thing.node.parent = above
                 above.children.append(thing.node)
         holders = {n: t.node for n, t in things.items() if t.kind == GAME_OBJECT}
+        made: dict[int, dict] = collections.defaultdict(dict)
         for n, thing in things.items():
             node = holders.get(thing.holder)
             if node is None or thing.gone:
                 continue
             if thing.kind == SCRIPT and thing.on:
                 node.scripts.append((thing.script, thing.fields or {}))
+            elif thing.kind in PARTICLES:
+                made[id(node)][thing.kind] = thing.fields
             elif thing.kind == SKINNED and thing.refs:
                 node.bones = [of.get(b) for b in thing.refs["bones"]] or None
                 node.root = of.get(thing.refs["root"])
@@ -658,6 +688,12 @@ class _Opener:
                     drawn = things.get(number)
                     if drawn is not None and drawn.node is not None:
                         drawn.node.lod = level
+        for node in holders.values():
+            held = made.get(id(node), {})
+            if particles.SYSTEM in held and (particles.RENDERER in held or not node.mesh):
+                drawn, node.mesh = held.get(particles.RENDERER, {}), None   # (one object is drawn one way: a mesh left on it isn't)
+                node.particles, node.draws = (held[particles.SYSTEM], drawn), str(drawn.get("m_Enabled", "1")) != "0"
+                node.materials = [_ref(m) for m in drawn.get("m_Materials") or [] if isinstance(m, dict)]
         # (what an object's number means, for what a script says: its GameObject, or anything on it)
         self.by_number = {n: node for n, t in things.items() for node in [t.node or holders.get(t.holder)] if node is not None and not t.gone}
         if asset.order:   # (a scene's, as Unity lists them; one it doesn't list comes after)
@@ -690,9 +726,9 @@ def open_prefab(files: Files, guid: str = "", text: str | None = None, tell=lamb
             raise CantOpen("It's saved in Unity's binary form, which only Unity reads.") from e
         raise CantOpen("It couldn't be read. It may be damaged.") from e
     out.roots = opener.tree(asset)
-    out.by_number = opener.by_number
-    for node in out.nodes:   # (a model whose mesh is used on its own, its nodes unpacked in the prefab, is one of them too)
-        guid = node.mesh[0] if node.mesh else ""
+    out.by_number, out.stand_ins = opener.by_number, asset.stand_ins
+    drawn = [guid for n in out.nodes for guid, _ in ([n.mesh] if n.mesh else particles.meshes(n.particles) if n.particles else [])]
+    for guid in drawn:   # (a model whose mesh is used on its own, its nodes unpacked in the prefab, is one of them too)
         if guid and guid != BUILT_IN and guid not in opener.parts and guid not in out.missing:
             path = files.path(guid)
             if not path:
@@ -706,6 +742,6 @@ def open_prefab(files: Files, guid: str = "", text: str | None = None, tell=lamb
             elif guid not in out.models:
                 out.models.append(guid)
     out.parts = opener.parts
-    used = {g for n in out.nodes for g in (n.model, n.mesh and n.mesh[0]) if g}
+    used = {g for g in (*(n.model for n in out.nodes), *drawn) if g}
     out.models = [g for g in out.models if g in used]   # (not one that's only in what was taken out)
     return out
