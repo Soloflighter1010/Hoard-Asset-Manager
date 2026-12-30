@@ -24,8 +24,8 @@ In the 3D View, open the sidebar (press **N**) and choose the **Hoard** tab.
   [Pose controls](#pose-controls).
 - **Fire, sparks, smoke and rain** (0.10.0). A prefab's or a scene's particle systems come in too, and play with the timeline. Show and hide
   them in Hoard's tab. See [Particles](#particles).
-- **A whole scene** (0.8.0). Import a Unity **scene**, and every model and prefab in it comes in where the scene has it. See
-  [Scenes](#scenes).
+- **A whole scene** (0.8.0). Import a Unity **scene**, and every model and prefab in it comes in where the scene has it, lit as it was
+  baked in Unity (0.11.0). See [Scenes](#scenes).
 - **Unity materials:** import a `.mat` for a Blender material that looks like it, with its textures, on the object you've
   selected. Or press on its name and drag it onto a part of something in the 3D View (0.7.0). Its picture goes along with the
   pointer, and the faces it would go on light up (0.7.1). Among the pictures, you can drag one by its picture too.
@@ -141,7 +141,7 @@ starts with what you chose last, in every file you open: they're kept with Blend
 - **Models:** **With its textures**, **Keep shape keys in range** (for an `.fbx`), and where it goes.
 - **Prefabs:** **Merge armatures**, **Put it on the avatar**, **With its constraints**, **Keep shape keys in range**, **Hide what Unity
   hides**, **Set up its toggles**, **With its particle systems**, its materials, and where it goes.
-- **Scenes:** the same as a prefab's, but for the two about an avatar that's in your file already.
+- **Scenes:** the same as a prefab's, but for the two about an avatar that's in your file already, and **With its baked lighting**.
 - **Unity materials:** **With matcaps** and **With glow**.
 - **Its materials.** Untick **With Unity's materials**, and each part keeps the materials its model came with, and their main textures,
   in place of the ones Unity gives it. **With matcaps** and **With glow** leave those out of what's made from a Unity material.
@@ -149,6 +149,7 @@ starts with what you chose last, in every file you open: they're kept with Blend
   whole, stay hidden.
 - **Set up its toggles.** Untick it, and its toggles aren't kept under [Toggles](#toggles).
 - **With its particle systems.** Untick it, and they're left out. See [Particles](#particles).
+- **With its baked lighting.** Untick it, and a scene comes in without the light Unity baked. See [Scenes](#scenes).
 - **Where it goes.** **Scale** makes it bigger or smaller, from Unity's size, and **At the 3D cursor** brings it in where the 3D cursor
   is. An outfit put on an avatar that's in your file stays the avatar's size, on the avatar.
 
@@ -243,8 +244,11 @@ your [Unity projects](#your-unity-projects), and import one (0.8.0):
   and its constraints, unless you untick **With its constraints**. Nothing in a scene goes on an avatar that's in your file already.
 - **The same model many times** (a hundred rocks, say) shares one mesh in Blender, so a big scene stays light. Edit one, and they all change;
   choose **Object › Relations › Make Single User** first to change only one.
+- **Lit as it was in Unity** (0.11.0). Light that Unity, or Bakery, baked into the scene comes in with it. **Baked Lighting**, in Hoard's tab,
+  turns it off and on, and sets how strong it is. While it's on, your own lights add only shine. Some parts are lit evenly, with no shadows
+  across them: [the guide](Hoard-for-Blender-Guide#baked-lighting) says why.
 - **Not brought in:** lights, cameras, terrain, reflection and light probes, sounds, sprites, lines and trails, UI, videos,
-  scripts, lightmaps and the scene's sky and fog. Hoard says how many of each it left out, and **What's in It** says so before you import.
+  scripts and the scene's sky and fog. Hoard says how many of each it left out, and **What's in It** says so before you import.
 - **Meshes Unity made** (with ProBuilder, say, or a script) aren't in any model file, so they can't come in. Hoard names the parts it
   couldn't put in.
 - **Big scenes** take a while. The bar says how far it's got, and **Esc** stops it and leaves nothing of it behind. A scene in

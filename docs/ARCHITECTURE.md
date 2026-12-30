@@ -85,7 +85,8 @@ blender/hoard_for_blender/  Hoard for Blender, one add-on for Blender 4.0 and ne
                        contents.py (what's in a download, and taking files out), unity.py (Unity's materials) and
                        credits.py need no Blender; session.py reads beside Blender in a thread, importing.py brings
                        things in, and panel.py is the sidebar. particles.py makes Unity's particle systems, as
-                       hoard/particles.py reads them, into geometry nodes
+                       hoard/particles.py reads them, into geometry nodes. lighting.py puts a scene's baked lighting
+                       (hoard/lightmaps.py, which reads Unity's binary files by hoard/unitybinary.py) on its materials
 scripts/build_blender.py   builds it into one .zip with the parts of Hoard it shares (rules.py, packagereader.py,
                        paths.py) as they are, and the listing Blender reads for its updates
 scripts/try_blender.py   tries it in real Blenders (blender.yml; tests/blender/ has what runs there)
