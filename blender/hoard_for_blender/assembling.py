@@ -690,8 +690,9 @@ def goes_with(ob, theirs, given: dict | None, own: dict | None = None) -> list[s
     return kept
 
 
-def grow(context, armature, bones) -> None:
-    """New bones in an armature: [(its name, the bone it's in or None, where, how long, whether meshes move with it)]."""
+def grow(context, armature, bones, joined=()) -> None:
+    """New bones in an armature: [(its name, the bone it's in or None, where, how long, whether meshes move with it)]. joined: those that begin
+    where the one they're in ends."""
     view = context.view_layer
     was, hidden = view.objects.active, armature.hide_get()
     armature.hide_set(False)
@@ -705,6 +706,7 @@ def grow(context, armature, bones) -> None:
             bone.head, bone.tail = (0, 0, 0), (0, length, 0)
             bone.matrix = Matrix.LocRotScale(at, turn, None)
             bone.length, bone.parent, bone.use_deform = length, edit.get(parent) if parent else None, deform
+            bone.use_connect = name in joined
     finally:
         bpy.ops.object.mode_set(mode="OBJECT")
         view.objects.active = was
