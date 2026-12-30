@@ -38,7 +38,7 @@ class Session:
         self.folders: list = []                   # those in it (contents.Folder.listed),
         self.matches: dict = {}                   # and, while you search, {a kind: how many files match}
         self.ticked: set = set()                  # the models ticked, to import together
-        self.kind = contents.PREFAB               # the kind of file you last chose to see: shown first, for a product that has it
+        self.kind = contents.AVATAR               # the kind of file you last chose to see: shown first, for a product that has it
         self.product_key: str | None = None       # the product chosen
         self.contents: contents.Contents | None = None
         self.updates: dict = {}
@@ -62,7 +62,9 @@ class Session:
         self.quiet = False                        # rows and choices are being set here, not by you
         self.drawing: dict | None = None          # a picture of something of yours that's being drawn (picturing.py)
         self.importing = False                    # an import is under way (importing.Slow), and
-        self.bringing = None                      # the product it's from (or the last one was)
+        self.bringing = None                      # the product it's from (or the last one was),
+        self.coming_in = ""                       # what it brings in, in words,
+        self.bar = None                           # and how far it's got (progressing.Bar)
         self.dragging = False                     # a material's name is held down, or dragged (dragging.py)
         self.drawn = False                        # the files have been drawn since that began
         self.ended = False
@@ -87,6 +89,7 @@ def start() -> None:
 def opened(*_args) -> None:
     """Another file was opened, or a new one begun: the panel's lists start empty there, so they're filled again."""
     state.used_cache, state.importing = (0.0, None, []), False
+    _no_bar()
     if state.lib is not None:
         fill()
         fill_files(choose=True)
@@ -96,6 +99,7 @@ def end() -> None:
     """The add-on was switched off, or Blender is closing: whatever is being read stops."""
     state.ended = True
     state.turn += 1
+    _no_bar()
     if opened in bpy.app.handlers.load_post:
         bpy.app.handlers.load_post.remove(opened)
     for timer in (_timer, _more):
@@ -104,6 +108,13 @@ def end() -> None:
     if state.pictures is not None:
         bpy.utils.previews.remove(state.pictures)
         state.pictures = None
+
+
+def _no_bar() -> None:
+    """An import's bar goes, whatever became of the import."""
+    if state.bar is not None:
+        state.bar.over()
+        state.bar = None
 
 
 def preferences():

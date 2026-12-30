@@ -34,7 +34,7 @@ if __package__:                  # (in the add-on; the other Blender runs this f
 
 def able(item) -> bool:
     """Can a picture of this file be drawn? One in a Unity project, that Unity's own importers would read."""
-    return item.kind in (contents.PREFAB, contents.MODEL, contents.MATERIAL) and not item.inside and isinstance(session.product(), library.Project) and \
+    return item.kind in (*contents.PREFABS, contents.MODEL, contents.MATERIAL) and not item.inside and isinstance(session.product(), library.Project) and \
         bool(bpy.app.binary_path) and not bpy.app.background and session.preferences().draw_projects
 
 
@@ -188,7 +188,7 @@ def main(work: Path) -> None:
         try:
             bpy.ops.wm.read_factory_settings(use_empty=True)
             context, item = bpy.context, items[source]
-            if item.kind == contents_.PREFAB:
+            if item.kind in contents_.PREFABS:
                 _done(importing.bring_prefab(context, lib, product, item, held, False, held_so=False))
             elif item.kind == contents_.MODEL:
                 _done(importing.bring_models(context, lib, product, [item], held, True))

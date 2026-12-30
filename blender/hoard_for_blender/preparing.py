@@ -23,7 +23,7 @@ GROUPS = (("together", ("merge", "on_avatar", "held_so", "within", "hide", "togg
           ("materials", ("textures", "unity_looks", "matcaps", "glow")),
           ("where", ("scale", "at_cursor")))
 SHOWN = {contents.MODEL: ("textures", "within", "scale", "at_cursor"),
-         contents.PREFAB: ("merge", "on_avatar", "held_so", "within", "hide", "toggles", "unity_looks", "matcaps", "glow", "scale", "at_cursor"),
+         **dict.fromkeys(contents.PREFABS, ("merge", "on_avatar", "held_so", "within", "hide", "toggles", "unity_looks", "matcaps", "glow", "scale", "at_cursor")),
          contents.SCENE: ("held_so", "within", "hide", "toggles", "unity_looks", "matcaps", "glow", "scale", "at_cursor"),
          contents.MATERIAL: ("matcaps", "glow")}
 
