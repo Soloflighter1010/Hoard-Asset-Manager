@@ -360,6 +360,7 @@ class Live:
         """data(a GUID, how much at most), when the files aren't all here yet: what it gives is kept in files."""
         self.files, self.fx, self.shared = files, fx, shared
         self.settled: dict[tuple, Said] = {}   # {(which of them, its settings): what it sets}
+        self.known: dict[str, set[str]] = {}    # {a controller's GUID: the settings it has}
 
         def read(guid: str, limit: int) -> bytes | None:
             """A file, read once."""
@@ -399,7 +400,10 @@ class Live:
         out = []
         for n, (guid, own, whose) in enumerate(self.fx):
             self.reader.stop()
-            given = {**own, **state.get(0, {}), **(state.get(whose, {}) if whose else {})}
+            if guid not in self.known:
+                self.known[guid] = set(self.defaults(guid))
+            # (only the settings it has: one it hasn't can't change what it does, nor make it settle again)
+            given = {k: v for k, v in {**own, **state.get(0, {}), **(state.get(whose, {}) if whose else {})}.items() if k in self.known[guid]}
             seen = (n, tuple(sorted(given.items())))
             if seen not in self.settled:   # (one whose settings haven't changed settles as it did)
                 if len(self.settled) > 256:

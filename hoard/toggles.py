@@ -352,7 +352,7 @@ class _Begins:
             shared.setdefault((param, whose), set()).add(value)
         state = {0: dict(self.values)}
         plain = self.seen(state)
-        taken = {s.name for s in self.out.switches}
+        taken, slid = {s.name for s in self.out.switches}, []
         for name, param, value, whose, kind in items:
             self.reader.stop()
             now = self.live.value(state, param, whose)
@@ -366,6 +366,7 @@ class _Begins:
             setting = (param, value, whose)
             if kind == RADIAL:   # (a slider changes nothing as the avatar begins: the animators have it as it is)
                 self.out.switches.append(Switch(name, now > 0, shows, keys, setting=(param, now, whose), slider=True))
+                slid += [node for node, _ in shows]
                 continue
             begins = abs(now - value) < 1e-3
             for node, _ in shows:
@@ -376,6 +377,8 @@ class _Begins:
             if begins:
                 self.later += [(node, key, v) for node, key, v in keys if self.own(node, key) is None]
             self.out.switches.append(Switch(name, begins, shows, keys, param if len(shared[(param, whose)]) > 1 else "", setting))
+        for node in slid:   # (what a slider shows or hides is as it begins, as the animators have it)
+            self.out.rest.setdefault(node, plain.shows.get(node, self.before[0].get(node, node.shows)))
         self.keep(state)
 
     def keep(self, state: dict) -> None:

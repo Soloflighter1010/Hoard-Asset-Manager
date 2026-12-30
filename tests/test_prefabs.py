@@ -690,6 +690,18 @@ class ItsMenu(IsolatedTestCase):
         self.assertEqual((grin.slider, grin.on, grin.setting, [(k, v) for _, k, v in grin.keys]), (True, False, ("Size", 0.0, 0), [("Smile", 100.0)]))
         self.assertEqual(self.settled(dressed.live, Size=0.5)[1], {"Smile": 50.0})
 
+    def test_a_slider_that_hides_a_part(self):
+        """One that hides what no toggle does: that part is still one the switches are about, as it begins."""
+        none, gone = "54" * 16, "52" * 16
+        files = Files({**self.layers(("Size", [(0, none), (1, gone)])), gone: clip("No hat", ("Hat", 1, "m_IsActive", 0)),
+                       none: clip("None", ("Body", 137, "blendShape.Smile", 0)),
+                       "Clothes menu.asset": sample.menu("Clothes", {"name": "Hat size", "type": 203, "subParameters": ["Size"]})})
+        prefab, dressed = opened("Kitsu.prefab", files)
+        hat = node(prefab, "Hat")
+        slider = next(s for s in dressed.switches if s.name == "Clothes/Hat size")
+        self.assertEqual(([(n.name, on) for n, on in slider.shows], dressed.rest.get(hat)), ([("Hat", False)], True))
+        self.assertEqual(self.settled(dressed.live, Size=1)[0], {"Hat": False})
+
     def test_vrcfurys_own_menu(self):
         """A Full Controller's menu, under its prefix, works its own animator: a setting it doesn't share isn't the avatar's."""
         fc = lambda shared: sample.fury(9, 1, ("FullController", {   # noqa: E731
