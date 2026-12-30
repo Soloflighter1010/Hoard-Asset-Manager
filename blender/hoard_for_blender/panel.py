@@ -8,11 +8,11 @@ from urllib.parse import quote
 import bpy
 from bpy.props import BoolProperty, CollectionProperty, EnumProperty, FloatProperty, IntProperty, PointerProperty, StringProperty
 
-from . import contents, credits, importing, keeping, library, picturing, preparing, seeing, sending, session, sketching, switching
+from . import contents, credits, importing, keeping, library, picturing, posing, preparing, seeing, sending, session, sketching, switching
 from .words import say
 
 NO_ROOM = 6                      # rows a list shows until you drag it taller
-ICONS = {contents.PREFAB: "OUTLINER_OB_ARMATURE", contents.SCENE: "SCENE_DATA", contents.MODEL: "MESH_DATA", contents.BLEND: "FILE_BLEND", contents.MATERIAL: "MATERIAL",
+ICONS = {contents.AVATAR: "OUTLINER_OB_ARMATURE", contents.PREFAB: "OUTLINER_COLLECTION", contents.SCENE: "SCENE_DATA", contents.MODEL: "MESH_DATA", contents.BLEND: "FILE_BLEND", contents.MATERIAL: "MATERIAL",
          contents.IMAGE: "IMAGE_DATA"}
 FOLDER_ICONS = {contents.PACKAGE: "PACKAGE", contents.ARCHIVE: "FILE_ARCHIVE", contents.ROOT: "DISK_DRIVE", None: "FILE_FOLDER"}   # (contents.sort_of)
 _drawn = bpy.types.UILayout.bl_rna.functions["label"].parameters["icon"].enum_items
@@ -149,7 +149,8 @@ class HoardAsk(bpy.types.PropertyGroup):
     rows: CollectionProperty(type=HoardRow, options={"SKIP_SAVE"})
     row: IntProperty(default=-1, options={"SKIP_SAVE"}, update=_product)
     kind: EnumProperty(name="Files", options={"SKIP_SAVE"}, update=_kind, items=[
-        (contents.PREFAB, "Prefabs", "What's set up in Unity, ready to use: an avatar with its materials, or an outfit"),
+        (contents.AVATAR, "Avatars", "Prefabs with VRChat's Avatar Descriptor, ready to use: with their materials, toggles and outfits"),
+        (contents.PREFAB, "Prefabs", "What else is set up in Unity, ready to use: an outfit with its materials, or a prop"),
         (contents.SCENE, "Scenes", "Whole Unity scenes: their models and prefabs, where the scene has them, without lights, cameras or terrain"),
         (contents.MODEL, "Models", "Models Blender can import"), (contents.BLEND, "Blend files", "Blender's own files"),
         (contents.MATERIAL, "Materials", "Unity materials, made into Blender's"), (contents.IMAGE, "Images", "Textures and other pictures")])
@@ -486,9 +487,25 @@ class HOARD_UL_files(bpy.types.UIList):
         layout.label(text="Search above the list")
 
 
+def _under_way(layout, context, bar) -> None:
+    """The import that's under way: what it is, how far it's got, and Stop (while it's held, only Esc is heard)."""
+    box = layout.box()
+    _wrapped(box, context, say("Importing {}").format(bar.name), "IMPORT", limit=2)
+    row = box.row(align=True)
+    row.scale_y = 1.4
+    row.progress(factor=bar.part, text=f"{bar.percent}%")
+    sub = row.row(align=True)
+    sub.enabled = not bar.waits
+    sub.operator("hoard.stop", text="", icon="X")
+    sub = box.row()
+    sub.active = False
+    sub.label(text=bar.said, translate=False)
+    sub.label(text=say("Esc to stop."), translate=False)
+
+
 def _import_button(layout, item, at: int, **how):
     """The button that brings a file in."""
-    name = {contents.PREFAB: "hoard.import_prefab", contents.SCENE: "hoard.import_scene", contents.MODEL: "hoard.import_model", contents.BLEND: "hoard.import_blend",
+    name = {**dict.fromkeys(contents.PREFABS, "hoard.import_prefab"), contents.SCENE: "hoard.import_scene", contents.MODEL: "hoard.import_model", contents.BLEND: "hoard.import_blend",
             contents.MATERIAL: "hoard.import_material", contents.IMAGE: "hoard.import_picture"}[item.kind]
     layout.operator(name, **how).at = at
 
@@ -524,6 +541,8 @@ class HOARD_PT_library(_Tab, bpy.types.Panel):
             layout.label(text="Reading your library...")
             return
         lib = s.lib
+        if s.bar is not None:
+            _under_way(layout, context, s.bar)
         layout.row(align=True).prop(ask, "where", expand=True)
         if ask.where == "PROJECTS":
             self.projects(context, layout, ask, lib)
@@ -645,7 +664,7 @@ class HOARD_PT_product(_Tab, bpy.types.Panel):
             elif 0 <= ask.file < len(s.files):
                 item = s.files[ask.file]
                 self.file(context, layout, ask, item)
-                if item.kind in (contents.PREFAB, contents.SCENE):
+                if item.kind in (*contents.PREFABS, contents.SCENE):
                     self.parts(context, layout, ask.file, item)
                 big = min(_across(context) - 1, max(_tall(context) / 2, 10))
                 picture = listed and seeing.picture(item, _sharp(context, big))   # (it's big enough already, among the pictures)
@@ -713,7 +732,7 @@ class HOARD_PT_product(_Tab, bpy.types.Panel):
     def kinds(context, layout, ask, held):
         """The kinds of file it has, to choose one: over as many lines as they need."""
         col, row, room = layout.column(align=True), None, 0
-        for kind, name in ((contents.PREFAB, "Prefabs"), (contents.SCENE, "Scenes"), (contents.MODEL, "Models"), (contents.BLEND, "Blend files"),
+        for kind, name in ((contents.AVATAR, "Avatars"), (contents.PREFAB, "Prefabs"), (contents.SCENE, "Scenes"), (contents.MODEL, "Models"), (contents.BLEND, "Blend files"),
                            (contents.MATERIAL, "Materials"), (contents.IMAGE, "Images")):
             n = len(held.of(kind))
             if not n:
@@ -760,7 +779,7 @@ class HOARD_PT_product(_Tab, bpy.types.Panel):
             sub.active = False
             _wrapped(sub, context, say("Its models and prefabs come in where the scene has them. Lights, cameras, terrain and scripts stay in Unity."), "INFO")
             return
-        if item.kind in (contents.PREFAB, contents.MATERIAL):
+        if item.kind in (*contents.PREFABS, contents.MATERIAL):
             row = col.row(align=True)
             _import_button(row, item, ask.file, text="Import", icon="IMPORT")
             _settings_button(row, item.kind)
@@ -869,6 +888,38 @@ class HOARD_PT_toggles(_Tab, bpy.types.Panel):
             op.prefab, op.toggle, op.on = prefab, toggle, not on
         if len(many) > MOST_TOGGLES:
             layout.label(text=say("and {} more").format(len(many) - MOST_TOGGLES), translate=False)
+
+
+class HOARD_PT_posing(_Tab, bpy.types.Panel):
+    """Controls to pose the avatar you've selected."""
+    bl_label = "Pose Controls"
+    bl_parent_id = "HOARD_PT_library"
+
+    @classmethod
+    def poll(cls, context):
+        """Only for an avatar, or a part of one, whose arms or legs Hoard knows."""
+        rig = posing.rig_of(context.active_object)
+        return rig is not None and bool(posing.KEPT in rig or posing.limbs_of(rig))
+
+    def draw(self, context):
+        """Adding them; or each limb, how far it follows its control, and taking them away."""
+        layout, rig = self.layout, posing.rig_of(context.active_object)
+        layout.label(text=rig.name, icon="OUTLINER_OB_ARMATURE", translate=False)
+        if posing.KEPT not in rig:
+            layout.operator("hoard.add_controls", icon="CON_KINEMATIC")
+            _wrapped(layout, context, say("Move a hand or a foot, and its arm or leg follows. The avatar's own bones stay as they are."))
+            return
+        names = {"Left arm": say("Left arm"), "Right arm": say("Right arm"), "Left leg": say("Left leg"), "Right leg": say("Right leg")}
+        col = layout.column(align=True)
+        for limb, k in posing.kept(rig).items():
+            row, ik = col.row(align=True), posing.follows(rig, k)
+            row.prop(rig.pose.bones[k["hold"]], f'["{posing.IK}"]', text=names[limb], slider=True, translate=False)
+            for way, on in (("IK", True), ("FK", False)):
+                part = row.row(align=True)
+                part.scale_x = 0.6
+                op = part.operator("hoard.turn_limb", text=way, depress=(ik > 0.5) == on, translate=False)
+                op.limb, op.ik = limb, on
+        layout.operator("hoard.remove_controls", icon="X")
 
 
 class HOARD_PT_send(_Tab, bpy.types.Panel):
@@ -1066,7 +1117,7 @@ class HOARD_OT_whats_in_it(bpy.types.Operator):
     def execute(self, context):
         """Read it, and show it; or put it away again."""
         s = session.state
-        if not 0 <= self.at < len(s.files) or s.files[self.at].kind not in (contents.PREFAB, contents.SCENE):
+        if not 0 <= self.at < len(s.files) or s.files[self.at].kind not in (*contents.PREFABS, contents.SCENE):
             return {"CANCELLED"}
         item = s.files[self.at]
         if s.open_parts == seeing.key(item):
@@ -1250,6 +1301,78 @@ class HOARD_OT_toggle(bpy.types.Operator):
         return {"FINISHED"}
 
 
+class _Posing:
+    """What's done with the controls of the avatar you've selected."""
+    bl_options = {"UNDO", "INTERNAL"}
+    modes = ("OBJECT",)              # those it can be done in
+
+    @classmethod
+    def poll(cls, context):
+        """Only with one selected."""
+        return posing.rig_of(context.active_object) is not None
+
+    def execute(self, context):
+        """Do it, and be left in Pose Mode when there's something to pose."""
+        rig, posed = posing.rig_of(context.active_object), context.mode == "POSE"
+        if not posing.reachable(rig):   # (before anything's changed)
+            self.report({"ERROR"}, say("Blender can't change its armature while it's hidden. Show its collection, then try again."))
+            return {"CANCELLED"}
+        if context.mode not in self.modes:
+            importing._object_mode(context)
+        done = self.do(context, rig)
+        if done and (posed or posing.KEPT in rig) and context.mode != "POSE":
+            rig.hide_set(False)
+            rig.select_set(True)
+            context.view_layer.objects.active = rig
+            bpy.ops.object.mode_set(mode="POSE")
+        return {"FINISHED"} if done else {"CANCELLED"}
+
+
+class HOARD_OT_add_controls(_Posing, bpy.types.Operator):
+    """Give an avatar's arms and legs controls."""
+    bl_idname = "hoard.add_controls"
+    bl_label = "Add IK and FK Controls"
+    bl_description = "Give this avatar's hands and feet controls you can move (IK). Each arm and leg can go back to being turned bone by bone (FK)"
+
+    def do(self, context, rig) -> bool:
+        """All it hasn't got."""
+        if posing.add(context, rig):
+            return True
+        self.report({"WARNING"}, say("Hoard couldn't find arms or legs to give controls to."))
+        return False
+
+
+class HOARD_OT_turn_limb(_Posing, bpy.types.Operator):
+    """One arm or leg from one to the other."""
+    bl_idname = "hoard.turn_limb"
+    bl_label = "IK or FK"
+    bl_description = "IK: it follows the control at its hand or foot. FK: you turn each of its bones. It keeps the pose it's in"
+    modes = ("OBJECT", "POSE")
+    limb: StringProperty(options={"HIDDEN", "SKIP_SAVE"})
+    ik: BoolProperty(options={"HIDDEN", "SKIP_SAVE"})
+
+    def do(self, context, rig) -> bool:
+        """In the pose it's in."""
+        if self.limb not in posing.kept(rig):
+            return False
+        posing.turn(context, rig, self.limb, self.ik)
+        return True
+
+
+class HOARD_OT_remove_controls(_Posing, bpy.types.Operator):
+    """Take an avatar's controls away."""
+    bl_idname = "hoard.remove_controls"
+    bl_label = "Remove Controls"
+    bl_description = "Take these controls away. The avatar keeps the pose it's in"
+
+    def do(self, context, rig) -> bool:
+        """All of them."""
+        if posing.KEPT not in rig:
+            return False
+        posing.remove(context, rig)
+        return True
+
+
 class HOARD_OT_send(bpy.types.Operator):
     """Send the selected objects to a Unity project."""
     bl_idname = "hoard.send"
@@ -1318,5 +1441,6 @@ class HOARD_OT_copy_credits(bpy.types.Operator):
 
 classes = (HoardRow, HoardAsk, HoardPreferences, HOARD_UL_products, HOARD_UL_files, HOARD_OT_reload,
            HOARD_OT_choose_product, HOARD_OT_choose_file, HOARD_OT_open_in, HOARD_OT_resize, HOARD_OT_tick, HOARD_OT_whats_in_it, HOARD_OT_make_picture, HOARD_OT_turn_to, HOARD_OT_choose_folder,
-           HOARD_OT_open_page, HOARD_OT_open_in_hoard, HOARD_OT_open_folder, HOARD_OT_select_product, HOARD_OT_keep_asset, HOARD_OT_send, HOARD_OT_toggle, HOARD_OT_copy_credits,
-           HOARD_PT_library, HOARD_PT_product, HOARD_PT_toggles, HOARD_PT_send, HOARD_PT_used)
+           HOARD_OT_open_page, HOARD_OT_open_in_hoard, HOARD_OT_open_folder, HOARD_OT_select_product, HOARD_OT_keep_asset, HOARD_OT_send, HOARD_OT_toggle, HOARD_OT_add_controls, HOARD_OT_turn_limb, HOARD_OT_remove_controls,
+           HOARD_OT_copy_credits,
+           HOARD_PT_library, HOARD_PT_product, HOARD_PT_toggles, HOARD_PT_posing, HOARD_PT_send, HOARD_PT_used)
