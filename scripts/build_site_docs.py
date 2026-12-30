@@ -205,7 +205,7 @@ class Renderer:
             raise ValueError(f"{name}: not a picture as docs_pictures.py saves them")
         width, height = (int.from_bytes(head[k:k + 2], "little") & 0x3fff for k in (26, 28))
         src, label = f"{self.up}img/docs/{name}", html.escape(alt, quote=True)
-        return (f'<figure class="doc-pic{" tall" if height > width else ""}"><a href="{src}"><img src="{src}" alt="{label}" width="{width}" height="{height}" '
+        return (f'<figure class="doc-pic{" tall" if height > 1.25 * width else ""}"><a href="{src}"><img src="{src}" alt="{label}" width="{width}" height="{height}" '
                 f'loading="lazy" decoding="async"></a></figure>')
 
     def inline(self, text: str) -> str:

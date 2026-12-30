@@ -251,6 +251,7 @@ class TheSite(IsolatedTestCase):
                          '<figure class="doc-pic"><a href="../img/docs/library-en.webp"><img src="../img/docs/library-en.webp" '
                          'alt="The &quot;Library&quot;" width="1600" height="1000" loading="lazy" decoding="async"></a></figure>')
         self.assertIn('class="doc-pic tall"', r.blocks([line % "library-details-ko"]))
+        self.assertIn('class="doc-pic"', r.blocks([line % "stores-en"]))   # (a little taller than it's wide: as wide as the rest)
         out = r.blocks(["1. One.", "", "   " + line % "library-en", "", "   1. A number.", "", "2. Two."])
         self.assertEqual((out.count("<figure"), out.count("<ol"), out.count("<li>")), (1, 2, 3))
         with self.assertRaises(FileNotFoundError):

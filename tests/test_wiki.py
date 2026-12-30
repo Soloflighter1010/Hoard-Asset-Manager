@@ -117,6 +117,8 @@ class Wiki(IsolatedTestCase):
                 name: page for page, name in wiki_translations.names()[lang].items()}
             for name, text in texts.items():
                 found = PICTURE.findall(text)
+                self.assertNotRegex(text, r"/img/docs/[\w-]+\.webp\)\n\n(?:\d+\. .+\n)+\n1\. ",
+                                    f"{lang} {name}: GitHub makes one list of a picture's and a list right after it")
                 self.assertEqual(len(found), text.count("hoard.furryup.link/img/docs/"), f"{lang} {name}: a picture with no list after it")
                 for alt, picture, its, points in found:
                     with self.subTest(lang=lang, page=name, picture=picture):
