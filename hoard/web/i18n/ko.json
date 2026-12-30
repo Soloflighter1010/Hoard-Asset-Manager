@@ -3533,5 +3533,18 @@
  "Add a store": "스토어 추가",
  "Choose one to sign in to it. Hoard reads what you own there, using your own sign-in.": "고르면 그 스토어의 로그인 화면이 열려요. Hoard는 여러분의 로그인으로 구매한 것을 읽어요.",
  "Add {0}": "{0} 추가",
- "No stores are switched on in Settings.": "설정에서 켜진 스토어가 없어요."
+ "No stores are switched on in Settings.": "설정에서 켜진 스토어가 없어요.",
+ "Hoard run": "Hoard 런",
+ "The heap": "상자 더미",
+ "The download lane": "다운로드 길",
+ "The night shelf": "밤의 선반",
+ "The gold vault": "황금 금고",
+ "Score {0}": "점수 {0}",
+ "Best {0}": "최고 {0}",
+ "Speed ×{0}": "속도 ×{0}",
+ "The mascot running through {0}": "{0}을(를) 달리는 마스코트",
+ "Press Space or tap to start.": "스페이스 키를 누르거나 탭해서 시작하세요.",
+ "A new best: {0}! Press Space or tap to run again.": "최고 기록 경신: {0}! 스페이스 키를 누르거나 탭해서 다시 달리세요.",
+ "You ran {0}. Press Space or tap to run again.": "{0}만큼 달렸어요. 스페이스 키를 누르거나 탭해서 다시 달리세요.",
+ "Space or Up jumps (hold it to jump higher), Down ducks, M mutes and Esc leaves. A tap jumps, and a drag down ducks.": "스페이스나 위쪽 키로 점프(길게 누르면 더 높이), 아래쪽 키로 숙이기, M으로 음소거, Esc로 나가기. 탭하면 점프, 아래로 끌면 숙여요."
 }
