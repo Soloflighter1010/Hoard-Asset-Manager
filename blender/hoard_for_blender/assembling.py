@@ -586,33 +586,8 @@ class Assembler:
 
     def trim(self, ob, cut: list) -> None:
         """Leave out the parts of a mesh its shader doesn't draw: a Mask, so they're there when you want them."""
-        mesh = ob.data
-        count = len(mesh.polygons)
-        starts, slots, gone = np.empty(count, np.int32), np.empty(count, np.int32), np.zeros(count, bool)
-        if not count:
-            return
-        mesh.polygons.foreach_get("loop_start", starts)
-        mesh.polygons.foreach_get("material_index", slots)
-        corners = np.empty(len(mesh.loops), np.int32)
-        mesh.loops.foreach_get("vertex_index", corners)
-        many = np.diff(starts, append=len(mesh.loops))
-        for slot, which, tiles in cut:
-            if which >= len(mesh.uv_layers):
-                continue
-            flat = np.empty(len(mesh.loops) * 2, np.float32)
-            mesh.uv_layers[which].data.foreach_get("uv", flat)
-            at = np.floor(np.add.reduceat(flat.reshape(-1, 2), starts, axis=0) / many[:, None])
-            for across, up in tiles:
-                gone |= (slots == slot) & (at[:, 0] == across) & (at[:, 1] == up)
-        if gone.all():
+        if trimmed(ob, cut, first=True):
             self.hidden.add(ob)
-        elif gone.any():
-            kept = np.zeros(len(mesh.vertices), bool)
-            kept[corners[np.repeat(~gone, many)]] = True
-            group = ob.vertex_groups.new(name="Hidden in Unity")
-            group.add(np.flatnonzero(~kept).tolist(), 1.0, "REPLACE")
-            mask = ob.modifiers.new("Hidden in Unity", "MASK")
-            mask.vertex_group, mask.invert_vertex_group = group.name, True
 
     def follow(self) -> None:
         """Outfits whose shape keys go with the body's: a driver on each, so moving the body's moves theirs."""
@@ -891,3 +866,45 @@ def clear(kits: dict[str, Kit]) -> None:
     for image in pictures:
         if image.users == 0:
             bpy.data.images.remove(image)
+
+
+MASKED = "Hidden in Unity"   # the vertex group, and the Mask, of what a mesh's shader leaves out
+
+
+def trimmed(ob, cut: list, first: bool = False) -> bool:
+    """Leave out the parts of a mesh its shader doesn't draw (cut: [(which of its materials, which UV map, {(across, up): a tile it
+    leaves out})]), with a Mask, or put them back: again, with a toggle. first: as it comes in, when a mesh that's all left out is only
+    hidden. Whether it's all left out."""
+    mesh = ob.data
+    count = len(mesh.polygons)
+    starts, slots, gone = np.empty(count, np.int32), np.empty(count, np.int32), np.zeros(count, bool)
+    if not count:
+        return False
+    mesh.polygons.foreach_get("loop_start", starts)
+    mesh.polygons.foreach_get("material_index", slots)
+    corners = np.empty(len(mesh.loops), np.int32)
+    mesh.loops.foreach_get("vertex_index", corners)
+    many = np.diff(starts, append=len(mesh.loops))
+    for slot, which, tiles in cut:
+        if which >= len(mesh.uv_layers):
+            continue
+        flat = np.empty(len(mesh.loops) * 2, np.float32)
+        mesh.uv_layers[which].data.foreach_get("uv", flat)
+        at = np.floor(np.add.reduceat(flat.reshape(-1, 2), starts, axis=0) / many[:, None])
+        for across, up in tiles:
+            gone |= (slots == slot) & (at[:, 0] == across) & (at[:, 1] == up)
+    if first and gone.all():
+        return True
+    group = ob.vertex_groups.get(MASKED)
+    if group is None and not gone.any():
+        return False
+    if group is None:
+        group = ob.vertex_groups.new(name=MASKED)
+    group.remove(list(range(len(mesh.vertices))))
+    if gone.any():
+        kept = np.zeros(len(mesh.vertices), bool)
+        kept[corners[np.repeat(~gone, many)]] = True
+        group.add(np.flatnonzero(~kept).tolist(), 1.0, "REPLACE")
+    mask = ob.modifiers.get(MASKED) or ob.modifiers.new(MASKED, "MASK")
+    mask.vertex_group, mask.invert_vertex_group = group.name, True
+    return bool(gone.all())

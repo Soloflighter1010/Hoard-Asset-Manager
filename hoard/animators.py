@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import base64
 import json
+import re
 import zlib
 
 from .unityyaml import Thing, Unreadable, num, objects, whole
@@ -20,6 +21,7 @@ MAX_STEPS = 60                   # states one layer goes through as it settles
 MAX_PASSES = 40                  # of all its layers: some work a value out for others, a little nearer each time
 MAX_TREES = 40                   # blend trees inside each other
 MAX_PARTS = 200_000              # animations blended for one avatar
+_SLOT = re.compile(r"m_Materials\.Array\.data\[(\d{1,3})\]")   # a field of a renderer that names one of its materials
 MAX_KEPT = 24 << 20              # of an avatar's animators kept with it, packed: past this they aren't, and its switches are as they were worked out
 WRONG = (TypeError, ValueError, AttributeError, KeyError, Unreadable, RecursionError)
 CLIP, CONTROLLER, SCRIPT, TREE, STEP, STATE, MACHINE = 74, 91, 114, 206, 1101, 1102, 1107
@@ -415,10 +417,12 @@ class Live:
             out.append(self.settled[seen])
         return out
 
-    def seen(self, state: dict, where, shown=lambda show: True, key=lambda part, name: 0.0, size=lambda show: (1.0, 1.0, 1.0)) -> tuple[dict, dict]:
+    def seen(self, state: dict, where, shown=lambda show: True, key=lambda part, name: 0.0, size=lambda show: (1.0, 1.0, 1.0),
+             props: dict | None = None, swaps: dict | None = None) -> tuple[dict, dict]:
         """({what's shown: whether}, {(what has a shape key, its name): 0 to 100}), with the settings as state has them. where(which of the
         animators, a path) is (what a path's object is, to show; to set shape keys on), either None. shown, key and size: how each is with
-        no animator (for what's set by part)."""
+        no animator (for what's set by part). props, when given, gets what they tell its materials: {(what has a mesh, a property): value};
+        and swaps the materials they put on it: {(what has a mesh, which of its materials): (a GUID, a number)}."""
         seen, keyed, sizes = {}, {}, {}
         for n, said in enumerate(self.said(state)):
             for (path, what, field), (value, share) in said.floats.items():
@@ -430,11 +434,22 @@ class Live:
                 elif field.startswith("blendShape.") and part is not None:
                     name = field[11:]
                     keyed[(part, name)] = value + (1 - share) * keyed.get((part, name), key(part, name))
+                elif field.startswith("material.") and part is not None and props is not None:
+                    props[(part, field[9:])] = value + (1 - share) * props.get((part, field[9:]), 0.0)
+            for (path, field), to in said.swaps.items() if swaps is not None else ():
+                _show, part = where(n, path)
+                slot = _SLOT.fullmatch(field)
+                if part is not None and slot and to[0]:
+                    swaps[(part, int(slot[1]))] = to
         return seen, keyed
+
+    def worn(self) -> set[tuple[str, str, tuple[str, int]]]:
+        """Every material an animation that was read puts on something: {(its path, the field, (a GUID, a number))}."""
+        return {(path, field, to) for clip in self.reader.clips.values() if clip is not None for (path, field), to in clip.swaps.items() if to[0]}
 
     def paths(self) -> set[str]:
         """Every path an animation that was read names."""
-        return {path for path, _what, _field in self.curves()}
+        return {path for path, _what, _field in self.curves()} | {path for path, _field, _to in self.worn()}
 
     def curves(self) -> set[tuple[str, int, str]]:
         """Every (path, what kind of thing, field) an animation that was read sets."""

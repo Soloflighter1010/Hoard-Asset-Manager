@@ -702,6 +702,72 @@ class ItsMenu(IsolatedTestCase):
         self.assertEqual(([(n.name, on) for n, on in slider.shows], dressed.rest.get(hat)), ([("Hat", False)], True))
         self.assertEqual(self.settled(dressed.live, Size=1)[0], {"Hat": False})
 
+    def test_a_toggle_that_leaves_a_tile_out(self):
+        """One that only tells a Poiyomi material to leave a tile of its UV map out: a switch, that cuts that tile, as its animators have it."""
+        tile = "55" * 16
+        files = Files({**self.layers([(["A"], tile)]), tile: clip("No cuff", ("Jacket/Jacket", 137, "material._UDIMDiscardRow1_0", 1)),
+                       "Clothes menu.asset": sample.menu("Clothes", {"name": "No cuff", "type": 102, "parameter": "A"})})
+        prefab, dressed = opened("Kitsu.prefab", files)
+        jacket = next(n for n in prefab.nodes if n.name == "Jacket" and n.mesh)
+        cuff = next(s for s in dressed.switches if s.name == "Clothes/No cuff")
+        self.assertEqual((cuff.on, cuff.shows, cuff.keys, cuff.cuts), (False, [], [], [(jacket, 0, [(0, 1)])]))
+        self.assertEqual(dressed.cut.get(jacket), None, "it begins off")
+        kept = dressed.live
+        [tiling] = kept.tilings[jacket]
+        state = {k: dict(v) for k, v in kept.state.items()}
+        kept.live.set(state, "A", 1, 0)
+        props = {}
+        kept.live.seen(state, lambda n, path: (kept.where.get((n, path)),) * 2, props=props)
+        self.assertEqual(toggles.cut_of(tiling, {**tiling["given"], **{p: v for (n, p), v in props.items() if n is jacket}}), {(0, 1)})
+        self.assertEqual(toggles.cut_of(tiling, tiling["given"]), set())
+
+    def test_a_toggle_that_swaps_a_material(self):
+        """One that puts another material on a mesh: a switch, and the materials its animators can put on it are kept with them."""
+        red = "56" * 16
+        files = Files({**self.layers([(["A"], red)]), red: text((74, 7400000, "AnimationClip", {"m_Name": "Red", "m_FloatCurves": [], "m_PPtrCurves": [
+                           {"curve": [{"time": 0, "value": ref("Red.mat", 2100000, 2)}], "attribute": "m_Materials.Array.data[0]", "path": "Body", "classID": 137,
+                            "script": sample.NONE}], "m_AnimationClipSettings": {"m_LoopTime": 0}})),
+                       "Clothes menu.asset": sample.menu("Clothes", {"name": "Red", "type": 102, "parameter": "A"})})
+        prefab, dressed = opened("Kitsu.prefab", files)
+        body = node(prefab, "Body")
+        swap = next(s for s in dressed.switches if s.name == "Clothes/Red")
+        self.assertEqual((swap.on, swap.shows, swap.keys, swap.swaps), (False, [], [], [(body, 0, (GUID["Red.mat"], 2100000))]))
+        self.assertNotEqual(body.materials[0][0], GUID["Red.mat"], "it begins off")
+        self.assertEqual(dressed.live.worn[body], {0: [tuple(body.materials[0]), (GUID["Red.mat"], 2100000)]})
+        state = {k: dict(v) for k, v in dressed.live.state.items()}
+        dressed.live.live.set(state, "A", 1, 0)
+        swaps = {}
+        dressed.live.live.seen(state, lambda n, path: (dressed.live.where.get((n, path)),) * 2, swaps=swaps)
+        self.assertEqual(swaps, {(body, 0): (GUID["Red.mat"], 2100000)})
+
+    def test_a_toggle_that_only_works_with_another(self):
+        """One that changes nothing by itself, only with another on: a switch too, that changes nothing as it begins."""
+        hat, smile = "52" * 16, "51" * 16
+        files = Files({**self.layers([(["A"], smile)], [(["A", "B"], hat)]), smile: clip("Smile", ("Body", 137, "blendShape.Smile", 100)),
+                       hat: clip("No hat", ("Hat", 1, "m_IsActive", 0)),
+                       "Clothes menu.asset": sample.menu("Clothes", {"name": "Smile", "type": 102, "parameter": "A"}, {"name": "And no hat", "type": 102, "parameter": "B"})})
+        prefab, dressed = opened("Kitsu.prefab", files)
+        found = {s.name: s for s in dressed.switches}
+        both = found["Clothes/And no hat"]
+        self.assertEqual((both.together, both.on, both.shows, both.keys, both.setting), (True, False, [], [], ("B", 1.0, 0)))
+        self.assertEqual(dressed.rest.get(node(prefab, "Hat")), True, "what it shows with the other is one of the switches' parts")
+        self.assertTrue(dressed.visible(node(prefab, "Hat")))
+        self.assertEqual(self.settled(dressed.live, B=1), ({}, {}))
+        self.assertEqual(self.settled(dressed.live, A=1, B=1), ({"Hat": False}, {"Smile": 100.0}))
+
+    def test_a_two_axis_puppet(self):
+        """Its two settings, each a slider from -1 to 1: one that only does something one way is one too."""
+        none, smile, frown = "54" * 16, "51" * 16, "57" * 16
+        files = Files({**self.layers(("Size", [(-1, frown), (0, none), (1, smile)])), smile: clip("Smile", ("Body", 137, "blendShape.Smile", 100)),
+                       none: clip("None", ("Body", 137, "blendShape.Smile", 0)), frown: clip("Frown", ("Body", 137, "blendShape.Smile", 50)),
+                       "Clothes menu.asset": sample.menu("Clothes", {"name": "Face", "type": 201, "subParameters": ["Size", "Other"]})})
+        _, dressed = opened("Kitsu.prefab", files)
+        face = {s.name: s for s in dressed.switches if s.name.startswith("Clothes/Face")}
+        self.assertEqual(sorted(face), ["Clothes/Face (across)"], "the one way that does something")
+        across = face["Clothes/Face (across)"]
+        self.assertEqual((across.slider, across.low, across.setting), (True, -1.0, ("Size", 0.0, 0)))
+        self.assertEqual(self.settled(dressed.live, Size=-1)[1], {"Smile": 50.0})
+
     def test_vrcfurys_own_menu(self):
         """A Full Controller's menu, under its prefix, works its own animator: a setting it doesn't share isn't the avatar's."""
         fc = lambda shared: sample.fury(9, 1, ("FullController", {   # noqa: E731
