@@ -240,7 +240,46 @@ def projects(d: Docs) -> None:
     d.snap("project-new", ["#pjName", "#pjTemplate", ["[data-pj=addpkg]", "[data-pj=addset]"], "[data-pj=make]"], [".pj-h"], room=14)
 
 
-SCENES = [setup, library, panels, downloads, sets, projects]
+def website(d: Docs) -> None:
+    """The website's own tools: a shared set in its viewer, making a set, and the theme builder. They're in English, whatever language the docs are in."""
+    if d.only and not d.only & {"site-set", "site-make", "site-theme"}:
+        return
+    from urllib.parse import urlsplit
+    from hoard import sets as hoard_sets
+    here, page = "https://hoard.furryup.link", d.page
+    shown = [{k: html.unescape(v) for k, v in m.groupdict().items() if v} for m in CREDITED.finditer((REPO / "site" / "credits.html").read_text("utf-8"))]
+    shown = [p for p in shown if p["store"] == "booth" and p.get("url")][:4]
+    # Its pages, and the pictures of what's in the set (which come from their store), are the ones here: nothing's asked of either
+    page.route(f"{here}/**", lambda route: route.fulfill(path=REPO / "site" / urlsplit(route.request.url).path.lstrip("/")))
+    page.route("https://booth.pximg.net/**", lambda route: route.fulfill(path=REPO / "site" / "img" / "credits" / route.request.url.rsplit("/", 1)[-1]))
+    code = hoard_sets._pack({"name": "Winter meetup", "note": "What I'm bringing to the winter meetup."},
+                            [["booth", p["url"].rsplit("/", 1)[-1], p["name"], p["creator"], p["url"], f"https://booth.pximg.net/docs/{p['image']}"] for p in shown])
+    page.set_viewport_size(dict(zip(("width", "height"), TALL)))
+    page.goto(f"{here}/set.html#{code}")
+    page.locator("#setItems img").first.wait_for()
+    page.wait_for_timeout(700)
+    d.snap("site-set", ["#setItems .sv-item .button", "#setHoard", ["#setCopy", "#setMessage"], "#setDemo"], ["#setView .eyebrow", "#setView .lead", "#setItems", "#setHoardNote"], room=16)
+
+    page.goto(f"{here}/set.html#new")   # (the page reads itself again, as what's after its # changed)
+    page.locator("#makeName").wait_for()
+    page.fill("#makeName", "Winter meetup")
+    page.fill("#makeLinks", "\n".join(p["url"] for p in shown[:2]))
+    page.click("#makeAdd")
+    first = page.locator("#makeItems .sv-make-fields").first
+    first.locator("input").nth(0).fill(shown[0]["name"])
+    first.locator("input").nth(1).fill(shown[0]["creator"])
+    page.fill("#makeLinks", shown[2]["url"])
+    page.evaluate("document.activeElement.blur()")
+    d.snap("site-make", ["#makeName", "#makeLinks", "#makeAdd", "#makeItems .sv-make-fields", "#makeItems .sv-check", "#makeShare"], [".sv-make .eyebrow", ".sv-form"], room=16)
+
+    page.goto(f"{here}/theme-builder.html")
+    page.locator("#tbSave").wait_for()
+    page.wait_for_timeout(700)
+    d.snap("site-theme", [["#tbPreset", "#tbUsePreset"], ".tb-controls summary", "#tbColours .tb-colour", "#tbPreviews", "#tbFix", "#tbSave", "#tbLink"], ["#builder"], room=16)
+    page.unroute_all()
+
+
+SCENES = [setup, library, panels, downloads, sets, projects, website]
 
 
 def main(argv: list[str]) -> int:

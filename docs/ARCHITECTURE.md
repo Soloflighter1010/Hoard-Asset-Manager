@@ -97,7 +97,8 @@ Packages/, ProjectSettings/, Assets/, source.json, Website/   VRChat's template-
 site/demo/             Try Hoard (issue #394): demo.js stands in for Hoard's server in the visitor's browser,
                        answering the app's own pages (built at demo/ on deploy by scripts/build_site_demo.py,
                        with what a real Hoard's server answered them, and products.json's products)
-scripts/docs_pictures.py   takes the wiki's pictures of Hoard (site/img/docs/), numbers on what to press, in each language;
+scripts/docs_pictures.py   takes the wiki's pictures of Hoard (site/img/docs/), numbers on what to press, in each language,
+                       and of the website's own tools (the set viewer and maker, the theme builder), from site/;
                        docs_pictures_blender.py takes Hoard for Blender's, in Blender, with the mascot as an avatar
                        (promo/blender/avatar.py) and promo/blender/docs.py going through what's shown
 share/                 Hoard's share server, for short links: a Cloudflare Worker (worker.mjs) with Workers KV,
