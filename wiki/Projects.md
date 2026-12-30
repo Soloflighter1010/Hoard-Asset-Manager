@@ -13,7 +13,7 @@ ALCOM or the Creator Companion installed: it chooses the same package versions, 
 ## The list
 
 Each project shows its kind (avatars or worlds), its Unity version, and when you last opened it, on its tile too
-(6.0.0 beta 14; rest the pointer on it for the date); the one you opened
+(6.0.0 beta 15; rest the pointer on it for the date); the one you opened
 last is marked **Last opened**. **★** makes it a favourite, at the top of the list. From 5.2.0 beta 2, a project also shows what's new for it, two ways apart: how many
 of its packages have newer versions (outlined), and how many products from your library in it have updates (filled,
 from what [Hoard for Unity](Hoard-for-Unity) reported of it).
@@ -298,7 +298,7 @@ Selected** or **Move Selected**.
   backups folder or the folder you moved them to, are ever listed, deleted or moved. Anything else there is left as it
   is.
 - **New project from this...** (5.2.0), on each backup, makes a new project from it: a name (the project's, with the
-  backup's date) and the folder it goes in, which you choose (from 6.0.0 beta 14 nothing is filled in, so it can't be
+  backup's date) and the folder it goes in, which you choose (from 6.0.0 beta 15 nothing is filled in, so it can't be
   mistaken for the original's), then it's unpacked there as a task and put on the list. It never
   goes over the original project or any folder that's there. A backup with its Git history gets it back, on the
   branch it was on, and the project's packages are installed as it lists them.
