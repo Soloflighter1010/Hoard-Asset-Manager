@@ -1,222 +1,56 @@
-"""Unity's particle systems in Blender: an object for each, whose particles are worked out by geometry nodes as you play the timeline.
+"""Unity's particle systems in Blender: an object for each, that gives off Blender's own particles.
 
-What a system does is said by Hoard's own reader (shared/particles.py). Here that becomes a node group: where each particle is follows
-from the time alone, so any frame can be looked at or rendered on its own, with nothing to bake and nothing left running. Its nodes work
-in Unity's space, as the settings do, and turn to Blender's at the very end.
+What a system does is said by Hoard's own reader (shared/particles.py). Here each becomes an emitter: a mesh with one small face for each
+particle there'll ever be, where that one begins and turned the way it goes, and a table (two UV maps, that the emitter's textures read) of
+when it comes, how long it lasts, how fast it goes and how big it is. So Blender's own particle settings do the rest, and everything in
+Blender's Particles tab still works on them.
 
-A particle in Unity is a picture that faces whoever is looking. In a render, that's the scene's camera; in the viewport it's you, which
-nodes can't know: follow() tells them, as you turn the view.
+How a particle goes is worked out as Unity does it (ways()), and Blender's own speed, gravity and drag are the ones that come nearest (fitted()).
+What it looks like changes with its age, which EEVEE's materials can't ask of a particle. So each system has up to SHOWN pictures, that its
+particles take in turn, and each picture says when those that have it come (pictures()): its material works their age out from that.
+
+A particle in Unity is a picture that faces whoever is looking. In a render, that's the scene's camera; in the viewport it's you: each picture
+is there twice, in what faces the one and what faces the other (faces()), and follow() turns that as you turn the view.
 """
 from __future__ import annotations
 
 import json
 import math
 import time
+import zlib
 
 import bpy
+import numpy as np
 from mathutils import Matrix, Vector
 
-from .shared import particles, prefabs
+from .shared import particles
 from .words import say
 
-START = "hoard_start"            # on a system's nodes: which of their inputs says when it began
 MARK = "hoard_particles"         # on an object that's a particle system: how it plays ("loops" or "once")
+SAID = "hoard_system"            # and what particles.read() says of it
+GIVEN = {"look": "hoard_look", "behind": "hoard_trail_look", "mesh": "hoard_mesh", "source": "hoard_from"}   # its materials (its own, and its trails'),
+#                                  and the objects with the mesh its particles are, and with the one they come from
+FITS = "hoard_fits"              # the scene it was worked out for: its first and last frame, and how many there are in a second
+START = "hoard_start"            # on the nodes of a system from before Hoard for Blender 0.12: which of their inputs says when it began
 FACES = "Hoard: what particles face"
+WHEN, TINT, SHEET, ROUND = "hoard_when", "hoard_tint", "hoard_sheet", "hoard_round"   # what a picture says of its particles: materials.py reads them
 MANY = 5000                      # particles of one system at once, at most
-AGAIN = 4 * MANY                 # and of one that comes again and again in a round, in all of it
-HEAVY = 2_000_000                # points of the mesh they are, in all of them together
-STEPS = 20                       # how many steps a particle's way is worked out in, when something bends or slows it
-BITS = 16                        # how many pieces a trail is made of
+AGAIN = 4 * MANY                 # and of one that comes again and again in a round, in all of it; and in all of the scene
+EXACT = 1000                     # particles that Blender gives each its own face, however many there are
+SHOWN = 32                       # different pictures of one system, at most
+FINER = 6                        # as many times more, for those that are slowed down
+STEPS = 24                       # how many steps a particle's way is worked out in
+BITS = 12                        # how many pieces a trail is made of
 DOWN = 9.81
-COLOUR, UV = "Hoard Colour", "UVMap"
+UV = "UVMap"
 STAYS = 60.0                     # seconds of a system that has been going since before the scene began, at most
-
-_SUMS = {"ADD": lambda a, b: a + b, "SUBTRACT": lambda a, b: a - b, "MULTIPLY": lambda a, b: a * b, "DIVIDE": lambda a, b: a / b if b else 0.0,
-         "MINIMUM": min, "MAXIMUM": max, "POWER": lambda a, b: a ** b}
-
-
-class Nodes:
-    """A node group as it's written. Anything a node is given can be a number (or three), or another node's output; what's only
-    numbers is worked out here, and needs no node."""
-
-    def __init__(self, name: str):
-        self.tree = bpy.data.node_groups.new(name[:60], "GeometryNodeTree")
-        self.tree.is_modifier = True
-        self.seeds: dict[str, int] = {}
-        self.held: dict = {}
-        self.seed = None             # the group's own Random, that every other is added to
-
-    def node(self, kind: str, *given, **how):
-        """A new node: its settings, then what goes in, in order (None: as it is)."""
-        node = self.tree.nodes.new(kind)
-        for name, value in how.items():
-            setattr(node, name, value)
-        for socket, value in zip([s for s in node.inputs if s.enabled], given):
-            self.give(socket, value)
-        return node
-
-    def give(self, socket, value) -> None:
-        """What goes in a socket."""
-        if isinstance(value, bpy.types.NodeSocket):
-            self.tree.links.new(value, socket)
-        elif value is not None:
-            socket.default_value = value
-
-    def out(self, kind: str, *given, **how):
-        """A new node's first output."""
-        return next(s for s in self.node(kind, *given, **how).outputs if s.enabled)
-
-    # ------------------------------------------------------------------ numbers
-
-    def sum(self, kind: str, a, b=0.0):
-        """a + b, a * b..."""
-        if not is_node(a) and not is_node(b) and kind in _SUMS:
-            return _SUMS[kind](a, b)
-        if kind == "MULTIPLY" and (same(a, 0) or same(b, 0)):
-            return 0.0
-        for x, y in ((a, b), (b, a)):
-            if same(y, 0) and (kind == "ADD" or kind == "SUBTRACT" and y is b) or same(y, 1) and (kind == "MULTIPLY" or kind == "DIVIDE" and y is b):
-                return x
-        return self.out("ShaderNodeMath", a, b, operation=kind)
-
-    def between(self, least, most, part):
-        """From one to the other, part of the way."""
-        return self.sum("ADD", least, self.sum("MULTIPLY", self.sum("SUBTRACT", most, least), part))
-
-    def three(self, kind: str, a, b=None):
-        """Sums on three numbers at once."""
-        if kind == "SCALE" and not is_node(a) and not is_node(b):
-            return tuple(x * b for x in a)
-        if kind == "ADD" and (same3(a) or same3(b)):
-            return b if same3(a) else a
-        return self.out("ShaderNodeVectorMath", a, b, operation=kind)
-
-    def join(self, x, y, z):
-        """Three numbers as one."""
-        return self.out("ShaderNodeCombineXYZ", x, y, z) if any(map(is_node, (x, y, z))) else (x, y, z)
-
-    def split(self, v) -> tuple:
-        """One as three."""
-        return tuple(self.node("ShaderNodeSeparateXYZ", v).outputs) if is_node(v) else tuple(v)
-
-    def turn(self, v, axis: str, by):
-        """Turned about one of x, y and z, or about any (axis: a node's output)."""
-        if same(by, 0):
-            return v
-        about = axis if is_node(axis) else None
-        node = self.node("ShaderNodeVectorRotate", rotation_type="AXIS_ANGLE" if about else f"{axis}_AXIS")
-        self.give(node.inputs["Vector"], v)
-        self.give(node.inputs["Angle"], by)
-        if about is not None:
-            self.give(node.inputs["Axis"], about)
-        return node.outputs[0]
-
-    def random(self, what: str, least=0.0, most=1.0, who=None):
-        """A number of each particle's own: the same one whenever it's asked what it is. who: what has its own, when that isn't the particle."""
-        key = (what, least, most) if who is None and not is_node(least) and not is_node(most) else None
-        if key not in self.held or key is None:
-            at = self.seeds.setdefault(what, len(self.seeds) * 7 + 1)
-            self.held[key] = self.out("FunctionNodeRandomValue", least, most, self.read("who", "INT") if who is None else who, self.sum("ADD", self.seed, at),
-                                      data_type="FLOAT")
-        return self.held[key]
-
-    def curve(self, held, when):
-        """What a curve is at a time (or the number, when it's only that)."""
-        if not isinstance(held, list):
-            return held
-        least, most = min(v for _, v in held), max(v for _, v in held)
-        if most - least < 1e-9:
-            return most
-        node = self.node("ShaderNodeFloatCurve", 1.0, when)
-        line, last = node.mapping.curves[0], -1.0
-        kept = held if len(held) <= 60 else held[::math.ceil(len(held) / 60)] + held[-1:]
-        for n, (t, v) in enumerate(kept):
-            t = last + 1e-4 if t <= last else t   # (two at one time: a jump)
-            last, spot = t, (min(t, 1.0), (v - least) / (most - least))
-            point = line.points[n] if n < 2 else line.points.new(*spot)
-            point.location, point.handle_type = spot, "VECTOR"
-        node.mapping.update()
-        return self.between(least, most, node.outputs[0])
-
-    def amount(self, ends: list, when, what: str):
-        """An amount: each particle's own, between its ends."""
-        if len(ends) == 1:
-            return self.curve(ends[0], when)
-        if not any(isinstance(end, list) for end in ends):
-            return self.random(what, *ends)
-        return self.between(self.curve(ends[0], when), self.curve(ends[1], when), self.random(what))
-
-    def colour(self, held: dict, when, what: str) -> tuple:
-        """A colour, and how much of it there is."""
-        said, when = [], self.random(what) if held["any"] else when
-        for end in held["ends"]:
-            if not isinstance(end[0], (list, tuple)):
-                said.append((tuple(end[:3]), end[3]))
-                continue
-            ramp = self.node("ShaderNodeValToRGB", when)
-            stops = end if len(end) <= 32 else end[::math.ceil(len(end) / 31)] + end[-1:]
-            line = ramp.color_ramp.elements
-            for n, (t, *rgba) in enumerate(stops):
-                stop = line[n] if n < 2 else line.new(min(t, 1.0))
-                stop.position, stop.color = min(t, 1.0), rgba
-            said.append((ramp.outputs["Color"], ramp.outputs["Alpha"]))
-        if len(said) == 1:
-            return said[0]
-        part, (one, a), (other, b) = self.random(what), *said
-        return (self.three("ADD", self.three("SCALE", one, self.sum("SUBTRACT", 1.0, part)), self.three("SCALE", other, part)), self.between(a, b, part))
-
-    # ------------------------------------------------------------------ what each particle has
-
-    def write(self, geometry, name: str, value, kind: str = "FLOAT", domain: str = "POINT"):
-        """Something each particle keeps, by its name."""
-        return self.out("GeometryNodeStoreNamedAttribute", geometry, None, name, value, data_type=kind, domain=domain)
-
-    def read(self, name: str, kind: str = "FLOAT"):
-        """What it kept."""
-        if (name, kind) not in self.held:
-            self.held[name, kind] = self.out("GeometryNodeInputNamedAttribute", name, data_type=kind)
-        return self.held[name, kind]
-
-    def neat(self) -> None:
-        """Its nodes set out from left to right, each after those it's given by, for whoever opens it."""
-        deep: dict = {}
-        links: dict = {}
-        for link in self.tree.links:
-            links.setdefault(link.to_node, []).append(link.from_node)
-        for node in self.tree.nodes:
-            waiting = [node]
-            while waiting:
-                at = waiting[-1]
-                more = [n for n in links.get(at, ()) if n not in deep]
-                if more:
-                    waiting += more
-                    if len(waiting) > 10_000:
-                        return
-                    continue
-                deep[at] = 1 + max((deep[n] for n in links.get(at, ())), default=-1)
-                waiting.pop()
-        rows: dict = {}
-        for node, d in deep.items():
-            rows[d] = rows.get(d, 0) + 1
-            node.location, node.hide = (d * 190, -rows[d] * 60), True
+STILL = 5e-4                     # metres a second: slower than this, Blender can't say which way something goes
+SPECK = 1e-3                     # metres: how big an emitter's faces are
+WANDERS = 0.3                    # how much of what the air stirs a particle by is left to chance on its way
+UNITYS = np.array(((-1.0, 0.0, 0.0), (0.0, 0.0, -1.0), (0.0, 1.0, 0.0)))   # Unity's x, y and z, in Blender
 
 
-def is_node(value) -> bool:
-    """Is this another node's output, rather than a number?"""
-    return isinstance(value, bpy.types.NodeSocket)
-
-
-def same(value, number: float) -> bool:
-    """Is it this very number?"""
-    return not is_node(value) and value == number
-
-
-def same3(value) -> bool:
-    """Is it nothing at all, three times?"""
-    return not is_node(value) and not any(value)
-
-
-# ----------------------------------------------------------------------------- one system
+# ----------------------------------------------------------------------------- when they come
 
 def start_of(said: dict) -> float:
     """How long before the scene begins a system began, in seconds: one that loops has been going for long enough that there's something to see."""
@@ -228,605 +62,302 @@ def start_of(said: dict) -> float:
     return (rounds * said["long"] + 0.35 * min(life, said["long"]) + said["wait"]) / max(said["speed"], 1e-3)
 
 
-class System(Nodes):
-    """The node group of one system. said: what particles.read() says of it. mesh: (an object with the mesh its particles are, or None).
-    source: the object they come from, when that's a mesh. dot: its material is a picture with nothing round its edge."""
+def comes(said: dict) -> tuple:
+    """(when each particle comes, in seconds from when its system begins, in order; how long until the same come again)."""
+    long, life, rate = said["long"], max(particles.most_of(said["life"]), 1e-3), particles.most_of(said["rate"])
+    most, uneven = min(said["most"], MANY), any(isinstance(end, list) for end in said["rate"])
+    if rate > 0 and said["loops"] and not uneven and not said["bursts"]:
+        many = int(min(rate * life + 1, most))
+        return np.arange(many) / rate, max(many / rate, life * 1.001)
+    chance, one = np.random.default_rng(7), []
+    if uneven:   # (how many have come by each time, the other way round)
+        come = [particles.summed(end) for end in said["rate"]]
+        come = np.array([(t, (a + b) / 2) for (t, a), (_, b) in zip(come[0], come[-1])])
+        many = min(round(come[-1, 1] * long), AGAIN)
+        one += (np.interp((np.arange(many) + 0.5) / max(many, 1), come[:, 1] / max(come[-1, 1], 1e-9), come[:, 0]) * long).tolist()
+    elif rate > 0:
+        one += (np.arange(min(math.ceil(rate * long - 1e-6), AGAIN)) / rate).tolist()
+    for when, least, most_of_it, likely, times, gap in said["bursts"]:
+        for n in range(times):
+            if len(one) < AGAIN and chance.random() < likely:
+                one += [when + n * gap] * min(math.ceil(least + (most_of_it - least) * chance.random()), most)
+    if not one and said["bursts"]:   # (one that only sometimes comes: this time it does)
+        when, _, most_of_it, *_ = max(said["bursts"], key=lambda b: b[3])
+        one += [when] * min(math.ceil(most_of_it), most)
+    rounds = max(math.ceil(min(life, STAYS) / long), 1) if said["loops"] else 1
+    kept: list = []
+    for when in sorted(t + n * long for n in range(rounds) for t in one):
+        if len(kept) < most or kept[-most] + life <= when:   # (it gives off no more while there are as many as there may be)
+            kept.append(when)
+    again = max(rounds * long, life * 1.001, kept[-most] + life - kept[0] if len(kept) >= most else 0.0) if kept and said["loops"] else math.inf
+    return np.array(kept[:AGAIN]), again
 
-    def __init__(self, name: str, said: dict, mesh=None, source=None):
-        super().__init__(say("Particles") + ": " + name)
-        self.said, self.mesh, self.source = said, mesh, source
-        self.most = min(said["most"], MANY, max(HEAVY // max(len(mesh.data.vertices), 1), 1) if mesh is not None else MANY)
-        face = self.tree.interface
-        face.new_socket("Geometry", in_out="OUTPUT", socket_type="NodeSocketGeometry")
-        self.inputs = {}
-        for key, called, kind, value, least in (("amount", say("Amount"), "Float", 1.0, 0.0), ("size", say("Size"), "Float", 1.0, 0.0), ("speed", say("Speed"), "Float", 1.0, 0.0),
-                                                ("loop", say("Loop"), "Bool", said["loops"], None), ("start", say("Start (seconds)"), "Float", 0.0, None),
-                                                ("random", say("Random"), "Int", 0, 0), ("look", say("Material"), "Material", None, None)):
-            held = face.new_socket(called, in_out="INPUT", socket_type="NodeSocket" + kind)
-            if value is not None:
-                held.default_value = value
-            if least is not None:
-                held.min_value = least
-            self.inputs[key] = held.identifier
-        self.tree[START] = self.inputs["start"]                          # (its name is in whichever language made it)
-        given = self.tree.nodes.new("NodeGroupInput")
-        self.given = {key: next(s for s in given.outputs if s.identifier == at) for key, at in self.inputs.items()}
-        self.seed = self.given["random"]
-        me = self.node("GeometryNodeObjectInfo", self.out("GeometryNodeSelfObject"), transform_space="ORIGINAL")
-        self.me = me.outputs["Rotation"], me.outputs["Scale"]
-        self.build()
-        self.neat()
 
-    def build(self) -> None:
-        """All of it."""
-        said, seconds = self.said, self.node("GeometryNodeInputSceneTime").outputs["Seconds"]
-        self.now = self.sum("SUBTRACT", self.sum("MULTIPLY", self.sum("MULTIPLY", self.sum("SUBTRACT", seconds, self.given["start"]), self.given["speed"]), said["speed"]), said["wait"])
-        some = [*self.steady(), *self.bursts()] or [self.out("GeometryNodePoints", 0)]   # (it never comes to one whole particle)
-        points = some[0]
-        if len(some) > 1:
-            both = self.tree.nodes.new("GeometryNodeJoinGeometry")
-            for one in some[::-1]:
-                self.tree.links.new(one, both.inputs[0])
-            points = both.outputs[0]
-        points = self.move(self.begin(points))
-        drawn = [d for d in (self.drawn(points), self.trails(points)) if d is not None]
-        end = self.tree.nodes.new("NodeGroupOutput")
-        if len(drawn) > 1:
-            both = self.tree.nodes.new("GeometryNodeJoinGeometry")
-            for one in drawn[::-1]:
-                self.tree.links.new(one, both.inputs[0])
-            drawn = [both.outputs[0]]
-        if drawn:
-            self.give(end.inputs[0], drawn[0])
+class Each:
+    """Numbers for many at once: a particle each, or a picture each. The same ones whenever they're asked for."""
 
-    # ------------------------------------------------------------------ when each particle begins
+    def __init__(self, many: int, seed: int):
+        self.many, self.seed, self.held = many, seed, {}
 
-    def points(self, many, who, born, there):
-        """Some particles: which each is, when it began, and whether it did."""
-        out = self.write(self.out("GeometryNodePoints", many), "who", who, "INT")
-        out = self.write(out, "born", born)
-        ends = self.out("ShaderNodeMath", born, self.said["long"], operation="LESS_THAN")
-        there = self.sum("MULTIPLY", there, self.sum("MAXIMUM", self.given["loop"], ends))
-        dead = self.out("FunctionNodeCompare", there, 0.5, data_type="FLOAT", operation="LESS_THAN")
-        return self.out("GeometryNodeDeleteGeometry", out, dead, domain="POINT", mode="ALL")
+    def random(self, what: str, least: float = 0.0, most: float = 1.0):
+        """One of each's own, by what it's for."""
+        if what not in self.held:
+            self.held[what] = np.random.default_rng([self.seed, zlib.crc32(what.encode())]).random(self.many)
+        return least + (most - least) * self.held[what]
 
-    def steady(self) -> list:
-        """Those it gives off all the time: each place in the row is used again and again, once whoever had it has gone."""
-        rate, life = particles.most_of(self.said["rate"]), max(particles.most_of(self.said["life"]), 1e-3)
-        if rate <= 0 or any(isinstance(end, list) for end in self.said["rate"]):   # (one that's more at some times than at others: bursts())
-            return []
-        row = min(max(math.ceil(rate * life), 1), self.most)
-        many = self.out("ShaderNodeMath", self.sum("MULTIPLY", self.given["amount"], row), operation="CEIL")
-        gap, at = self.sum("DIVIDE", 1.0 / rate, self.given["amount"]), self.out("GeometryNodeInputIndex")
-        first, again = self.sum("MULTIPLY", at, gap), self.sum("MAXIMUM", self.sum("MULTIPLY", many, gap), life)
-        times = self.out("ShaderNodeMath", self.sum("DIVIDE", self.sum("SUBTRACT", self.now, first), again), operation="FLOOR")
-        born = self.sum("ADD", first, self.sum("MULTIPLY", times, again))
-        who = self.sum("ADD", at, self.sum("MULTIPLY", times, many))
-        there = self.sum("SUBTRACT", 1.0, self.out("ShaderNodeMath", times, 0.0, operation="LESS_THAN"))
-        return [self.points(many, who, born, there)]
+    def amount(self, ends: list, when, what: str):
+        """An amount at a time (or at each's own): its own, between the amount's ends."""
+        said = [np.interp(when, [t for t, _ in end], [v for _, v in end]) if isinstance(end, list) else end for end in ends]
+        return np.broadcast_to(said[0] if len(said) == 1 else said[0] + (said[1] - said[0]) * self.random(what), (self.many,)).astype(float)
 
-    def bursts(self) -> list:
-        """Those it gives off all at once, and those that come more at some times of its round than at others: as many rounds of them as are ever
-        there together."""
-        out, long, life, some = [], self.said["long"], particles.most_of(self.said["life"]), [(*b, None) for b in self.said["bursts"]]
-        if any(isinstance(end, list) for end in self.said["rate"]):
-            come = [particles.summed(end) for end in self.said["rate"]]
-            come = [(t, (a + b) / 2) for (t, a), (_, b) in zip(come[0], come[-1])]
-            if come[-1][1] * long >= 0.5:   # (when each comes: how many have, by each time, the other way round)
-                many = max(round(come[-1][1] * long), 1)
-                some.append((0.0, many, many, 1.0, 1, 0.0, [(v / come[-1][1], t) for t, v in come]))
-        for n, (when, least, most, likely, again_in, gap, spread) in enumerate(some):
-            in_one = min(math.ceil(most), self.most)
-            again_in = min(again_in, max(AGAIN // in_one, 1))
-            most, least = in_one * again_in, min(least, in_one)
-            rounds = min(max(math.ceil(min(life, 1e4) / long), 1), max(self.most // most, 1))
-            again = long * max(rounds, math.ceil(min(life, 1e4) / long))
-            each = self.out("ShaderNodeMath", self.sum("MULTIPLY", self.given["amount"], in_one), operation="CEIL")
-            many, at = self.sum("MULTIPLY", each, again_in), self.out("GeometryNodeInputIndex")
-            which = self.out("ShaderNodeMath", self.sum("DIVIDE", at, many), operation="FLOOR")
-            first, place = self.sum("ADD", when, self.sum("MULTIPLY", which, long)), self.out("ShaderNodeMath", at, many, operation="MODULO")
-            if again_in > 1:
-                time_of = self.out("ShaderNodeMath", self.sum("DIVIDE", place, each), operation="FLOOR")
-                first = self.sum("ADD", first, self.sum("MULTIPLY", time_of, gap))
-            if spread:
-                first = self.sum("ADD", first, self.sum("MULTIPLY", self.curve(spread, self.sum("DIVIDE", self.sum("ADD", place, 0.5), many)), long))
-            times = self.out("ShaderNodeMath", self.sum("DIVIDE", self.sum("SUBTRACT", self.now, first), again), operation="FLOOR")
-            born = self.sum("ADD", first, self.sum("MULTIPLY", times, again))
-            there = self.sum("SUBTRACT", 1.0, self.out("ShaderNodeMath", times, 0.0, operation="LESS_THAN"))
-            round_of = self.out("ShaderNodeMath", self.sum("DIVIDE", born, long), operation="FLOOR")
-            burst = self.sum("ADD", self.sum("MULTIPLY", round_of, again_in), time_of if again_in > 1 else 0.0)
-            if least < in_one:
-                room = self.sum("MULTIPLY", self.random(f"burst {n}", least, float(in_one), burst), self.given["amount"])
-                there = self.sum("MULTIPLY", there, self.out("ShaderNodeMath", self.out("ShaderNodeMath", place, each, operation="MODULO"), room, operation="LESS_THAN"))
-            if likely < 1:
-                there = self.sum("MULTIPLY", there, self.out("ShaderNodeMath", self.random(f"likely {n}", 0.0, 1.0, burst), likely, operation="LESS_THAN"))
-            who = self.sum("ADD", self.sum("ADD", place, 1_000_000 * (n + 1)), self.sum("MULTIPLY", round_of, many))
-            out.append(self.points(self.sum("MULTIPLY", many, rounds), who, born, there))
-        return out
+    def colour(self, held: dict, when, what: str):
+        """A colour, and how much of it there is: (many, 4)."""
+        said, when = [], self.random(what) if held["any"] else np.broadcast_to(when, (self.many,))
+        for end in held["ends"]:
+            runs = isinstance(end[0], (list, tuple))
+            said.append(np.stack([np.interp(when, [k[0] for k in end], [k[n + 1] for k in end]) for n in range(4)], 1) if runs else np.tile(end, (self.many, 1)))
+        return said[0] if len(said) == 1 else said[0] + (said[1] - said[0]) * self.random(what)[:, None]
 
-    def part_of_round(self, when):
-        """How far through a system's round a time is, 0 to 1."""
-        return self.out("ShaderNodeMath", self.sum("DIVIDE", when, self.said["long"]), operation="FRACT")
+    def any_way(self, what: str):
+        """Any way at all: (many, 3)."""
+        up, round_ = self.random(what + " up", -1.0, 1.0), self.random(what, 0.0, math.tau)
+        out = np.sqrt(np.maximum(1 - up * up, 0))
+        return np.stack((np.cos(round_) * out, np.sin(round_) * out, up), 1)
 
-    # ------------------------------------------------------------------ how each begins
 
-    def begin(self, points):
-        """Each particle's life, and where it begins, which way, how big and what colour: those whose life is over go."""
-        said, born = self.said, self.read("born")
-        when = self.part_of_round(born)
-        points = self.write(points, "life", self.sum("MAXIMUM", self.amount(said["life"], when, "life"), 1e-3))
-        points = self.write(points, "age", self.sum("SUBTRACT", self.now, born))
-        over = self.out("FunctionNodeCompare", self.read("age"), self.read("life"), data_type="FLOAT", operation="GREATER_EQUAL")
-        points = self.out("GeometryNodeDeleteGeometry", points, over, domain="POINT", mode="ALL")
-        place, way = self.shape(when)
-        points = self.write(points, "place", place, "FLOAT_VECTOR")
-        points = self.write(points, "way", way, "FLOAT_VECTOR")
-        points = self.write(points, "speed", self.three("SCALE", self.read("way", "FLOAT_VECTOR"), self.amount(said["fast"], when, "fast")), "FLOAT_VECTOR")
-        size = [self.sum("MULTIPLY", self.amount(s, when, "size" if len(said["size"]) == 1 else f"size {k}"), self.given["size"]) for k, s in enumerate(said["size"])]
-        points = self.write(points, "size", self.join(*(size if len(size) == 3 else size * 3)), "FLOAT_VECTOR")
-        turns = [self.amount(s, when, f"turn {k}") for k, s in enumerate(said["turn"])]
-        if said["other way"] > 0:
-            turned = self.between(1.0, -1.0, self.out("ShaderNodeMath", self.random("other way"), said["other way"], operation="LESS_THAN"))
-            turns = [self.sum("MULTIPLY", t, turned) for t in turns]
-        points = self.write(points, "turn", self.join(*turns), "FLOAT_VECTOR")
-        rgb, a = self.colour(said["colour"], when, "colour")
-        points = self.write(points, "colour", rgb, "FLOAT_VECTOR")
-        return self.write(points, "clear", a)
+# ----------------------------------------------------------------------------- where they begin, and which way they go
 
-    def unit(self, what: str):
-        """Any way at all."""
-        up = self.between(-1.0, 1.0, self.random(what + " up"))
-        out = self.out("ShaderNodeMath", self.sum("MAXIMUM", self.sum("SUBTRACT", 1.0, self.sum("MULTIPLY", up, up)), 0.0), operation="SQRT")
-        x, y = self.round(self.sum("MULTIPLY", self.random(what), math.tau))
-        return self.join(self.sum("MULTIPLY", x, out), self.sum("MULTIPLY", y, out), up)
+def unit(v):
+    """As long as one, whichever way it is."""
+    return v / np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-9)
 
-    def round(self, angle) -> tuple:
-        """Across and up, at an angle."""
-        return self.out("ShaderNodeMath", angle, operation="COSINE"), self.out("ShaderNodeMath", angle, operation="SINE")
 
-    def shape(self, when) -> tuple:
-        """(where a particle begins, which way it goes), from the shape it comes from."""
-        s = self.said["from"]
-        if s["kind"] == "point":
-            return (0.0, 0.0, 0.0), (0.0, 0.0, 1.0)
-        arc, part = s["arc"], self.random("round")
-        if s["goes round"] in ("on", "back"):
-            part = self.sum("MULTIPLY", self.read("born"), s["round speed"])
-            part = self.out("ShaderNodeMath", part, operation="FRACT") if s["goes round"] == "on" else self.out("ShaderNodeMath", part, 1.0, operation="PINGPONG")
-        elif s["goes round"] == "spread":
-            many = max([b[2] for b in self.said["bursts"]] or [min(particles.most_of(self.said["rate"]) * particles.most_of(self.said["life"]), self.most)])
-            part = self.out("ShaderNodeMath", self.sum("DIVIDE", self.read("who", "INT"), max(many, 1.0)), operation="FRACT")
-        across, up = self.round(self.sum("MULTIPLY", part, arc)) if s["kind"] in ("ball", "half ball", "cone", "circle", "ring") else (0.0, 0.0)
-        inner = 1.0 - s["thick"]
+def about(axis, by):
+    """How a turn about each axis (as long as one) by an angle turns things: (many, 3, 3)."""
+    x, y, z = np.moveaxis(np.asarray(axis, float), -1, 0)
+    c, s = np.cos(by), np.sin(by)
+    return np.moveaxis(np.array(((c + x * x * (1 - c), x * y * (1 - c) - z * s, x * z * (1 - c) + y * s), (y * x * (1 - c) + z * s, c + y * y * (1 - c), y * z * (1 - c) - x * s),
+                                 (z * x * (1 - c) - y * s, z * y * (1 - c) + x * s, c + z * z * (1 - c)))), (0, 1), (-2, -1))
 
-        def deep(power: float):
-            """How far out in it, so that it's as full everywhere."""
-            return self.sum("POWER", self.random("deep", inner ** power, 1.0), 1.0 / power) if s["thick"] > 1e-4 else 1.0
-        any_of = lambda what: self.random(what, -0.5, 0.5)   # noqa: E731
-        ahead, forward = (0.0, 0.0, 1.0), None
-        if s["kind"] in ("ball", "half ball"):
-            z = self.random("up", 0.0 if s["kind"] == "half ball" else -1.0, 1.0)
-            out = self.out("ShaderNodeMath", self.sum("MAXIMUM", self.sum("SUBTRACT", 1.0, self.sum("MULTIPLY", z, z)), 0.0), operation="SQRT")
-            forward = self.join(self.sum("MULTIPLY", across, out), self.sum("MULTIPLY", up, out), z)
-            place = self.three("SCALE", forward, self.sum("MULTIPLY", deep(3.0), s["radius"]))
-        elif s["kind"] == "cone":
-            out = deep(2.0)
-            leans = self.sum("MULTIPLY", out, s["angle"])
-            sine, along = self.out("ShaderNodeMath", leans, operation="SINE") if is_node(leans) else math.sin(leans), \
-                self.out("ShaderNodeMath", leans, operation="COSINE") if is_node(leans) else math.cos(leans)
-            forward = self.join(self.sum("MULTIPLY", across, sine), self.sum("MULTIPLY", up, sine), along)
-            wide = self.sum("MULTIPLY", out, s["radius"])
-            place = self.join(self.sum("MULTIPLY", across, wide), self.sum("MULTIPLY", up, wide), 0.0)
-            if s["long"]:
-                place = self.three("ADD", place, self.three("SCALE", forward, self.random("along", 0.0, s["long"])))
-        elif s["kind"] == "circle":
-            forward = self.join(across, up, 0.0)
-            place = self.three("SCALE", forward, self.sum("MULTIPLY", deep(2.0), s["radius"]))
-        elif s["kind"] == "ring":
-            x, z = self.round(self.random("about", 0.0, math.tau))
-            forward = self.join(self.sum("MULTIPLY", across, x), self.sum("MULTIPLY", up, x), z)
-            place = self.three("ADD", self.three("SCALE", self.join(across, up, 0.0), s["radius"]), self.three("SCALE", forward, self.sum("MULTIPLY", deep(2.0), s["ring"])))
-        elif s["kind"] == "line":
-            forward, place = (0.0, 1.0, 0.0), self.join(self.random("along", -s["radius"], s["radius"]), 0.0, 0.0)
-        elif s["kind"] == "mesh":
-            place, forward = self.surface(s)
-        else:
-            sides = [any_of("x"), any_of("y"), 0.0 if s["kind"] == "sheet" else any_of("z")]
-            if s["kind"] in ("box faces", "box edges"):   # (each one is moved out to a face; or to two, which meet at an edge)
-                which = self.out("ShaderNodeMath", self.random("side", 0.0, 2.9999), operation="FLOOR")
-                for k in range(3):
-                    here = self.out("ShaderNodeMath", which, float(k), operation="COMPARE") if s["kind"] == "box faces" else \
-                        self.sum("SUBTRACT", 1.0, self.out("ShaderNodeMath", which, float(k), operation="COMPARE"))
-                    face = self.sum("SUBTRACT", self.out("ShaderNodeMath", self.random(f"face {k}"), 0.5, operation="LESS_THAN"), 0.5)
-                    sides[k] = self.between(sides[k], face, here)
-            forward, place = ahead, self.join(*sides)
-        place = self.out("ShaderNodeVectorMath", place, tuple(s["size"]), operation="MULTIPLY") if s["size"] != [1.0, 1.0, 1.0] else place
-        for how_much, to in ((s["any way"], lambda: self.unit("any way")), (s["outward"], lambda: self.three("NORMALIZE", place))):
-            if how_much > 0:
-                forward = self.three("NORMALIZE", self.three("ADD", self.three("SCALE", forward, 1.0 - how_much), self.three("SCALE", to(), how_much)))
-        if s["loose"] > 0:
-            place = self.three("ADD", place, self.three("SCALE", self.unit("loose"), self.random("how loose", 0.0, s["loose"])))
-        if any(s["turn"]):
-            place, forward = (self.turned(v, [math.radians(a) for a in s["turn"]]) for v in (place, forward))
-        return self.three("ADD", place, tuple(s["at"])), forward
 
-    def turned(self, v, by):
-        """Turned by three angles, in the order Unity does."""
-        if not is_node(v) and not any(map(is_node, by)):
-            v = Vector(v)
-            for k in (2, 0, 1):
-                v = Matrix.Rotation(by[k], 3, "XYZ"[k]) @ v
-            return tuple(v)
-        for k in (2, 0, 1):
-            v = self.turn(v, "XYZ"[k], by[k])
-        return v
+def begins(said: dict, each: Each, born, source=None, own=None) -> tuple:
+    """(where each particle begins, which way it goes), in the system's own space as Unity has it, from the shape it comes from. source: the object
+    they come from, when that's a mesh. own: what takes something in the scene to that space."""
+    s, many = said["from"], each.many
+    none, ahead = np.zeros((many, 3)), np.tile((0.0, 0.0, 1.0), (many, 1))
+    if s["kind"] == "point":
+        return none, ahead
+    part = each.random("round")
+    if s["goes round"] == "on":
+        part = born * s["round speed"] % 1.0
+    elif s["goes round"] == "back":
+        part = 1 - np.abs(born * s["round speed"] % 2.0 - 1)
+    elif s["goes round"] == "spread":
+        together = max([b[2] for b in said["bursts"]] or [min(particles.most_of(said["rate"]) * particles.most_of(said["life"]), said["most"])])
+        part = np.arange(many) / max(together, 1.0) % 1.0
+    turned = np.stack((np.cos(part * s["arc"]), np.sin(part * s["arc"]), np.zeros(many)), 1)
+    deep = lambda power: each.random("deep", (1.0 - s["thick"]) ** power, 1.0) ** (1.0 / power)   # noqa: E731  (how far out in it: as full everywhere)
+    forward = ahead
+    if s["kind"] in ("ball", "half ball"):
+        up = each.random("up", 0.0 if s["kind"] == "half ball" else -1.0, 1.0)
+        forward = turned * np.sqrt(np.maximum(1 - up * up, 0))[:, None] + ahead * up[:, None]
+        place = forward * (deep(3.0) * s["radius"])[:, None]
+    elif s["kind"] == "cone":
+        out = deep(2.0)
+        forward = turned * np.sin(out * s["angle"])[:, None] + ahead * np.cos(out * s["angle"])[:, None]
+        place = turned * (out * s["radius"])[:, None] + forward * each.random("along", 0.0, s["long"])[:, None]
+    elif s["kind"] == "circle":
+        forward, place = turned, turned * (deep(2.0) * s["radius"])[:, None]
+    elif s["kind"] == "ring":
+        round_ = each.random("about", 0.0, math.tau)
+        forward = turned * np.cos(round_)[:, None] + ahead * np.sin(round_)[:, None]
+        place = turned * s["radius"] + forward * (deep(2.0) * s["ring"])[:, None]
+    elif s["kind"] == "line":
+        forward, place = np.tile((0.0, 1.0, 0.0), (many, 1)), np.stack((each.random("along", -s["radius"], s["radius"]), none[:, 0], none[:, 0]), 1)
+    elif s["kind"] == "mesh":
+        place, forward = _surface(s, each, source, own) if source is not None else (none, ahead)
+    else:
+        place = np.stack([each.random(k, -0.5, 0.5) for k in "xyz"], 1)
+        if s["kind"] == "sheet":
+            place[:, 2] = 0.0
+        else:   # (each one is moved out to a face; or to two, which meet at an edge)
+            side = np.floor(each.random("side", 0.0, 2.9999))
+            for k in range(3) if s["kind"] in ("box faces", "box edges") else ():
+                out = (side == k) == (s["kind"] == "box faces")
+                place[:, k] = np.where(out, np.where(each.random(f"face {k}") < 0.5, -0.5, 0.5), place[:, k])
+    place = place * s["size"]
+    for much, to in ((s["any way"], each.any_way("any way")), (s["outward"], unit(place))):
+        if much > 0:
+            forward = unit(forward * (1 - much) + to * much)
+    if s["loose"] > 0:
+        place = place + each.any_way("loose") * each.random("how loose", 0.0, s["loose"])[:, None]
+    for k in (2, 0, 1):   # (the order Unity turns things in)
+        if s["turn"][k]:
+            by = about(np.eye(3)[k], math.radians(s["turn"][k])).T
+            place, forward = place @ by, forward @ by
+    return place + s["at"], forward
 
-    def surface(self, s: dict) -> tuple:
-        """A place on the mesh they come from, and which way that faces."""
-        if self.source is None:
-            return (0.0, 0.0, 0.0), (0.0, 0.0, 1.0)
-        info = self.node("GeometryNodeObjectInfo", self.source, transform_space="RELATIVE" if s["of"] else "ORIGINAL")
-        mesh, domain = info.outputs["Geometry"], "POINT" if s["points"] else "FACE"
-        size = self.node("GeometryNodeAttributeDomainSize", mesh, component="MESH")
-        many = size.outputs["Point Count" if s["points"] else "Face Count"]
-        at = self.out("ShaderNodeMath", self.sum("MULTIPLY", self.random("on it", 0.0, 0.99999), many), operation="FLOOR")
-        spot, facing = (self.back(self.out("GeometryNodeSampleIndex", mesh, value, at, data_type="FLOAT_VECTOR", domain=domain))
-                        for value in (self.out("GeometryNodeInputPosition"), self.out("GeometryNodeInputNormal")))
-        return (self.three("ADD", spot, self.three("SCALE", facing, s["out"])) if s["out"] else spot), facing
 
-    # ------------------------------------------------------------------ from one space to the other
+def _surface(s: dict, each: Each, source, own) -> tuple:
+    """Places on the mesh they come from, and which way it faces there."""
+    mesh = source.data
+    held = mesh.vertices if s["points"] else mesh.polygons
+    if not len(held):
+        return np.zeros((each.many, 3)), np.tile((0.0, 0.0, 1.0), (each.many, 1))
+    at, spots, facing = np.floor(each.random("on it", 0.0, 0.99999) * len(held)).astype(int), np.empty(len(held) * 3, np.float32), np.empty(len(held) * 3, np.float32)
+    held.foreach_get("co" if s["points"] else "center", spots)
+    held.foreach_get("normal", facing)
+    spots, facing = spots.reshape(-1, 3)[at], facing.reshape(-1, 3)[at]
+    if s["of"]:   # (another part of the prefab: from where that is)
+        there = np.array(source.matrix_world)
+        spots, facing = (spots @ there[:3, :3].T + there[:3, 3]) @ own[:3, :3].T + own[:3, 3], unit(facing @ there[:3, :3].T @ own[:3, :3].T)
+    else:
+        spots, facing = spots @ UNITYS, facing @ UNITYS
+    return spots + facing * s["out"], facing
 
-    def back(self, v):
-        """Something in Blender's space, in Unity's."""
-        x, y, z = self.split(v)
-        return self.join(self.sum("MULTIPLY", x, -1.0), z, self.sum("MULTIPLY", y, -1.0))
 
-    def there(self, v):
-        """Something in Unity's space, in Blender's."""
-        x, y, z = self.split(v)
-        return self.join(self.sum("MULTIPLY", x, -1.0), self.sum("MULTIPLY", z, -1.0), y)
+# ----------------------------------------------------------------------------- how they go
 
-    def own(self, v):
-        """A way in the world (as Blender has it), in the system's own space as Unity has that, however it's been turned."""
-        key = ("own", v if is_node(v) else tuple(v))
-        if key not in self.held:
-            node = self.node("ShaderNodeVectorRotate", rotation_type="EULER_XYZ", invert=True)
-            self.give(node.inputs["Vector"], v)
-            self.give(node.inputs["Rotation"], self.me[0])
-            self.held[key] = self.back(self.out("ShaderNodeVectorMath", node.outputs[0], self.me[1], operation="DIVIDE"))
-        return self.held[key]
-
-    def worlds(self, v):
-        """A way in the world, as Unity has it, in the system's own space."""
-        key = ("worlds", v if is_node(v) else tuple(v))
-        if key not in self.held:
-            self.held[key] = self.own(self.there(v))
-        return self.held[key]
-
-    # ------------------------------------------------------------------ how they move
-
-    def far(self, ends: list, times: int, age, life, what: str):
-        """How far a speed that's an amount over a life has come by an age (times: 2, for a push)."""
-        said = []
-        for end in ends:
-            by = life if times == 1 else self.sum("MULTIPLY", life, life)
-            if isinstance(end, list):
-                said.append(self.sum("MULTIPLY", self.curve(particles.summed(end, times), self.sum("DIVIDE", age, life)), by))
-            else:
-                said.append(self.sum("MULTIPLY", age if times == 1 else self.sum("MULTIPLY", self.sum("MULTIPLY", age, age), 0.5), end))
-        return said[0] if len(said) == 1 else self.between(*said, self.random(what))
-
-    def pushes(self, of) -> tuple:
-        """What pushes a particle, each of its three numbers as of says (of(an amount, what it is))."""
-        said, out = self.said, (0.0, 0.0, 0.0)
-        if said["pushed"] and not all(map(particles.nothing, said["pushed"]["by"])):
-            by = self.join(*(of(end, f"pushed {k}") for k, end in enumerate(said["pushed"]["by"])))
-            out = self.worlds(by) if said["pushed"]["world"] else by
-        if not particles.nothing(said["falls"]):
-            down = self.worlds((0.0, -DOWN, 0.0))
-            out = self.three("ADD", out, self.three("SCALE", down, of(said["falls"], "falls")))
-        return out
-
-    def move(self, points):
-        """Each particle where it is at its age, with which way it's going then: its place and its speed, as they were as it began, become those."""
-        said, moves = self.said, self.said["moves"]
-        times = moves["times"] if moves else [1.0]
-        bends = moves and not (all(map(particles.nothing, moves["round"])) and particles.nothing(moves["out"]))
-        falls = said["pushed"] or not particles.nothing(said["falls"])
-        if said["held back"] or said["stirred"] or bends or falls and times != [1.0]:
-            return self.wander(points)
-        age, life = self.read("age"), self.read("life")
-        x = self.sum("DIVIDE", age, life)
-        speed = self.read("speed", "FLOAT_VECTOR")
-        way = self.three("SCALE", speed, self.far(times, 1, age, life, "times"))
-        now = speed if times == [1.0] else self.three("SCALE", speed, self.amount(times, x, "times"))
-        if moves and not all(map(particles.nothing, moves["by"])):
-            by = [particles.product(b, times) for b in moves["by"]]
-            gone, going = (self.join(*(self.far(b, 1, age, life, f"by {k}") for k, b in enumerate(by))), self.join(*(self.amount(b, x, f"by {k}") for k, b in enumerate(by))))
-            way = self.three("ADD", way, self.worlds(gone) if moves["world"] else gone)
-            now = self.three("ADD", now, self.worlds(going) if moves["world"] else going)
-        if falls:
-            way = self.three("ADD", way, self.pushes(lambda ends, what: self.far(ends, 2, age, life, what)))
-            now = self.three("ADD", now, self.pushes(lambda ends, what: self.far(ends, 1, age, life, what)))
-        points = self.write(points, "place", self.three("ADD", self.read("place", "FLOAT_VECTOR"), way), "FLOAT_VECTOR")
-        return self.write(points, "speed", now, "FLOAT_VECTOR")
-
-    def wander(self, points):
-        """The same, a step at a time, for what no sum says: held back by the air, stirred, or going round."""
-        said, moves, back = self.said, self.said["moves"], self.said["held back"]
-        first, last = self.tree.nodes.new("GeometryNodeRepeatInput"), self.tree.nodes.new("GeometryNodeRepeatOutput")
-        first.pair_with_output(last)
-        last.repeat_items.new("FLOAT", "Step")
-        self.give(first.inputs["Iterations"], STEPS)
-        self.give(first.inputs["Geometry"], points)
-        points, step = first.outputs["Geometry"], first.outputs["Step"]
-        place, speed, life = self.read("place", "FLOAT_VECTOR"), self.read("speed", "FLOAT_VECTOR"), self.read("life")
-        each = self.sum("DIVIDE", self.read("age"), STEPS)
-        x = self.sum("DIVIDE", self.sum("MULTIPLY", self.sum("ADD", step, 0.5), each), life)
-        push = self.pushes(lambda ends, what: self.amount(ends, x, what))
-        now = speed if same3(push) else self.three("ADD", speed, self.three("SCALE", push, each))
+def ways(said: dict, each: Each, place, speed, size, life, own):
+    """How far each particle has come from where it began, in the system's own space, at even steps of its life: (STEPS + 1, many, 3). own: what takes
+    a way in Unity's world to that space."""
+    moves, back, stirs, pushed = said["moves"], said["held back"], said["stirred"], said["pushed"]
+    three = lambda of, x, what: np.stack([each.amount(end, x, f"{what} {k}") for k, end in enumerate(of)], 1)   # noqa: E731
+    fine = FINER if back else 1   # (what's slowed down hard is mostly done with that in the first step)
+    begun, out, dt = place, [np.zeros_like(place)], (life / STEPS / fine)[:, None]
+    if stirs:   # (three waves on each axis, that go every way: near enough to Unity's noise)
+        chance = np.random.default_rng([each.seed, 3])
+        waves, shift = chance.normal(size=(3, 3, 3)), chance.random((3, 3)) * math.tau
+        waves *= stirs["fine"] * 3.0 / np.linalg.norm(waves, axis=-1, keepdims=True)
+    for n in range(STEPS * fine):
+        x = (n + 0.5) / STEPS / fine
+        push = np.array((0.0, -DOWN, 0.0)) @ own.T * each.amount(said["falls"], x, "falls")[:, None]
+        if pushed:
+            by = three(pushed["by"], x, "pushed")
+            push = push + (by @ own.T if pushed["world"] else by)
+        now = speed + push * dt
         if back:
-            fast = self.sum("MAXIMUM", self.out("ShaderNodeVectorMath", now, operation="LENGTH"), 1e-6)
+            fast = np.maximum(np.linalg.norm(now, axis=1), 1e-6)
             slower = fast
             if back["how much"] > 0:
-                keeps = self.sum("SUBTRACT", 1.0, self.sum("POWER", max(1.0 - back["how much"], 1e-4), self.sum("MULTIPLY", each, 30.0)))
-                over = self.sum("MAXIMUM", self.sum("SUBTRACT", fast, self.amount(back["speed"], x, "held to")), 0.0)
-                slower = self.sum("SUBTRACT", fast, self.sum("MULTIPLY", over, keeps))
-            if not particles.nothing(back["drag"]):
-                drag = self.amount(back["drag"], x, "drag")
-                if back["by size"]:
-                    wide = self.split(self.read("size", "FLOAT_VECTOR"))[0]
-                    drag = self.sum("MULTIPLY", drag, self.sum("MULTIPLY", self.sum("MULTIPLY", wide, wide), math.pi / 4))
-                if back["by speed"]:
-                    slower = self.sum("DIVIDE", slower, self.sum("ADD", 1.0, self.sum("MULTIPLY", self.sum("MULTIPLY", drag, slower), each)))
-                else:
-                    slower = self.sum("MULTIPLY", slower, self.out("ShaderNodeMath", self.sum("MULTIPLY", self.sum("MULTIPLY", drag, each), -1.0), operation="EXPONENT"))
-            now = self.three("SCALE", now, self.sum("DIVIDE", slower, fast))
-        half = self.write(points, "half", self.three("SCALE", self.three("ADD", speed, now), 0.5), "FLOAT_VECTOR")   # (as fast as it is halfway, or near it)
-        points = self.write(half, "speed", now, "FLOAT_VECTOR")
-        flow, spun = self.read("half", "FLOAT_VECTOR"), place
+                slower = fast - np.maximum(fast - each.amount(back["speed"], x, "held to"), 0) * (1 - max(1 - back["how much"], 1e-4) ** (dt[:, 0] * 30))
+            drag = each.amount(back["drag"], x, "drag") * (size * size * math.pi / 4 if back["by size"] else 1.0)
+            slower = slower / (1 + drag * slower * dt[:, 0]) if back["by speed"] else slower * np.exp(-drag * dt[:, 0])
+            now = now * (slower / fast)[:, None]
+        flow, speed, spun = (speed + now) / 2, now, place
         if moves:
-            if not all(map(particles.nothing, moves["by"])):
-                by = self.join(*(self.amount(b, x, f"by {k}") for k, b in enumerate(moves["by"])))
-                flow = self.three("ADD", flow, self.worlds(by) if moves["world"] else by)
-            middle = tuple(moves["about"])
-            if not particles.nothing(moves["out"]):
-                out = self.three("NORMALIZE", self.three("SUBTRACT", place, middle))
-                flow = self.three("ADD", flow, self.three("SCALE", out, self.amount(moves["out"], x, "out")))
-            if not all(map(particles.nothing, moves["round"])):
-                axis = self.join(*(self.amount(r, x, f"round {k}") for k, r in enumerate(moves["round"])))
-                about = axis if is_node(axis) else self.three("ADD", self.join(self.sum("MULTIPLY", each, 0.0), 0.0, 0.0), axis)
-                turn = self.node("ShaderNodeVectorRotate", rotation_type="AXIS_ANGLE")
-                for name, value in (("Vector", place), ("Center", middle), ("Axis", about)):
-                    self.give(turn.inputs[name], value)
-                self.give(turn.inputs["Angle"], self.sum("MULTIPLY", self.out("ShaderNodeVectorMath", about, operation="LENGTH"), each))
-                spun = turn.outputs[0]
-        if said["stirred"]:
-            flow = self.three("ADD", flow, self.stirred(place, x))
-        if moves and moves["times"] != [1.0]:
-            flow = self.three("SCALE", flow, self.amount(moves["times"], x, "times"))
-        points = self.write(points, "place", self.three("ADD", spun, self.three("SCALE", flow, each)), "FLOAT_VECTOR")
-        self.give(last.inputs["Geometry"], points)
-        self.give(last.inputs["Step"], self.sum("ADD", step, 1.0))
-        return last.outputs["Geometry"]
+            by, middle = three(moves["by"], x, "by"), np.array(moves["about"])
+            flow = flow + (by @ own.T if moves["world"] else by) + unit(place - middle) * each.amount(moves["out"], x, "out")[:, None]
+            axis = three(moves["round"], x, "round")
+            much = np.linalg.norm(axis, axis=1)
+            if much.any():
+                spun = np.einsum("nij,nj->ni", about(unit(axis), much * dt[:, 0]), place - middle) + middle
+        if stirs:
+            strong = three(stirs["by"], x, "stirred")
+            at = place[:, None, None, :] + np.array((0.0, 0.0, x * float(life.mean()) * stirs["drifts"] / stirs["fine"]))
+            flow = flow + np.sin((at * waves).sum(-1) + shift).sum(-1) * 0.4 * strong
+        if moves:
+            flow = flow * each.amount(moves["times"], x, "times")[:, None]
+        place = spun + flow * dt
+        if (n + 1) % fine == 0:
+            out.append(place - begun)
+    return np.array(out)
 
-    def stirred(self, place, x):
-        """What the air stirs a particle by, where it is."""
-        s = self.said["stirred"]
-        at = self.three("SCALE", place, s["fine"])
-        if s["drifts"]:
-            at = self.three("ADD", at, self.join(0.0, 0.0, self.sum("MULTIPLY", self.now, s["drifts"])))
-        node = self.node("ShaderNodeTexNoise", noise_dimensions="3D")
-        for name, value in (("Vector", at), ("Scale", 1.0), ("Detail", 0.0)):
-            self.give(node.inputs[name], value)
-        found = self.three("SUBTRACT", node.outputs["Color"], (0.5, 0.5, 0.5))
-        strong = [self.sum("MULTIPLY", self.amount(b, x, f"stirred {k}"), 3.0) for k, b in enumerate(s["by"])]
-        return self.three("MULTIPLY", found, self.join(*(strong if len(strong) == 3 else strong * 3)))
 
-    # ------------------------------------------------------------------ how they look
+def bends(drag: float, times, second: float) -> tuple:
+    """How far a speed of one, and a push of one, have come by each time: a frame at a time, as Blender goes."""
+    if drag <= 0:
+        return times, times * times / 2
+    keeps, steps = math.exp(-drag / second), times * second
+    gone = (1 - keeps ** steps) / (1 - keeps)
+    return gone / second, (keeps / (1 - keeps) * (steps - gone) + steps / 2) / second ** 2
 
-    def aged(self) -> tuple:
-        """A particle's three sizes, how it's turned, its colour and how much of that there is, at its age."""
-        said, x = self.said, self.sum("DIVIDE", self.read("age"), self.read("life"))
-        size = self.read("size", "FLOAT_VECTOR")
-        if said["grows"]:
-            grown = [self.amount(g, x, "grows" if len(said["grows"]) == 1 else f"grows {k}") for k, g in enumerate(said["grows"])]
-            size = self.three("SCALE", size, grown[0]) if len(grown) == 1 else self.three("MULTIPLY", size, self.join(*grown))
-        turn = self.read("turn", "FLOAT_VECTOR")
-        if said["spins"] and not all(map(particles.nothing, said["spins"])):
-            spun = self.join(*(self.far(s, 1, self.read("age"), self.read("life"), f"spins {k}") for k, s in enumerate(said["spins"])))
-            turned = self.between(1.0, -1.0, self.out("ShaderNodeMath", self.random("other way"), said["other way"], operation="LESS_THAN")) if said["other way"] > 0 else 1.0
-            turn = self.three("ADD", turn, self.three("SCALE", spun, turned))
-        rgb, a = self.read("colour", "FLOAT_VECTOR"), self.read("clear")
-        if said["tints"]:
-            over, clear = self.colour(said["tints"], x, "tints")
-            rgb, a = self.three("MULTIPLY", rgb, over), self.sum("MULTIPLY", a, clear)
-        return size, turn, rgb, a
 
-    def looks(self) -> dict:
-        """Which way is right, up and away for whoever is looking, in the system's own space, as long as its size there makes them."""
-        if "looks" not in self.held:
-            seen = self.tree.nodes.new("GeometryNodeGroup")
-            seen.node_tree = faces()
-            wide = self.split(self.me[1])[0]
-            self.held["looks"] = {name: self.three("SCALE", self.own(seen.outputs[name]), wide) for name in ("Right", "Up", "Away")}
-        return self.held["looks"]
+def fitted(way, life, second: float) -> tuple:
+    """Blender's own (where each begins, from where it does in Unity, and its speed as it does (many, 3), gravity, drag) that come nearest to ways,
+    in metres and seconds. way: (steps + 1, many, 3). second: how many frames there are in one."""
+    at = np.arange(len(way))[:, None] / (len(way) - 1) * life[None, :]
+    some = np.arange(len(life)) if len(life) <= 200 else np.linspace(0, len(life) - 1, 200).astype(int)
 
-    def axes(self) -> tuple:
-        """A particle's own right, up and forward, before it's turned."""
-        how, going = self.said["drawn"], self.read("speed", "FLOAT_VECTOR")
-        unit = ((1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0))
+    def nearest(drag: float, out: bool, those) -> tuple:
+        """The beginnings (out: they may be further out than Unity's), the speeds and the one gravity that come nearest with a drag, and how far off they are."""
+        times, there = at[:, those], way[:, those]
+        goes, falls = bends(drag, times, second)
+        counts = (times * second > 0.99).astype(float) if out else np.ones_like(times)   # (until the next frame no one sees where it is)
+        many = np.maximum(counts.sum(0), 1.0)
+        first = goes - (goes * counts).sum(0) / many if out else goes
+        first = first * counts
+        whole = np.maximum((first * first).sum(0), 1e-12)
 
-        def along(ahead) -> tuple:
-            """Facing a way, as upright as it can be."""
-            ahead = self.three("NORMALIZE", ahead)
-            right = self.three("NORMALIZE", self.three("CROSS_PRODUCT", (0.0, 1.0, 1e-3), ahead))
-            return right, self.three("CROSS_PRODUCT", ahead, right), ahead
-        if how["as"] == "flat":
-            return self.worlds(unit[0]), self.worlds(unit[2]), self.worlds((0.0, -1.0, 0.0))
-        if how["as"] == "upright":
-            x, y, _ = self.split(self.seen("Right"))   # (level, whichever way you look)
-            right = self.own(self.three("NORMALIZE", self.join(x, y, 0.0)))
-            return right, self.worlds(unit[1]), self.looks()["Away"]
-        if how["faces"] == "way":
-            return along(going)
-        if how["faces"] in ("own", "world"):
-            if self.said["from"].get("facing"):
-                return along(self.read("way", "FLOAT_VECTOR"))
-            return unit if how["faces"] == "own" else tuple(map(self.worlds, unit))
-        return tuple(self.looks().values())
+        def without(v):
+            """What's left of a way, when a beginning and a speed have done what they can."""
+            v = (v - (v * counts).sum(0) / many if out else v) * counts
+            return v - first * ((v * first).sum(0) / whole)
+        left, more = without(there[..., 2]), without(falls)
+        pull = float((left * more).sum() / max((more * more).sum(), 1e-12))
+        pull = pull if abs(pull) >= 1e-3 * DOWN else 0.0
+        rest = there - np.stack((np.zeros_like(falls), np.zeros_like(falls), pull * falls), -1)
+        speed = (rest * first[..., None]).sum(0) / whole[:, None]
+        begins = ((rest - speed * goes[..., None]) * counts[..., None]).sum(0) / many[:, None] if out else np.zeros_like(speed)
+        return begins, speed, pull, float((np.linalg.norm(rest - begins - speed * goes[..., None], axis=-1) ** 2 * counts).sum())
 
-    def seen(self, name: str):
-        """One of those ways, in the world."""
-        self.looks()
-        return next(n for n in self.tree.nodes if n.type == "GROUP").outputs[name]
-
-    def drawn(self, points):
-        """The particles themselves, as pictures or as meshes."""
-        how, said = self.said["drawn"], self.said
-        if how["as"] == "nothing" or how["as"] == "mesh" and self.mesh is None:
-            return None
-        size, turn, rgb, a = self.aged()
-        for name, value, kind in (("size", size, "FLOAT_VECTOR"), ("turn", turn, "FLOAT_VECTOR"), ("colour", rgb, "FLOAT_VECTOR"), ("clear", a, "FLOAT")):
-            points = self.write(points, name, value, kind)
-        if self.mesh is not None:
-            one = self.node("GeometryNodeObjectInfo", self.mesh, transform_space="ORIGINAL").outputs["Geometry"]
-            one = self.write(one, "corner", self.back(self.out("GeometryNodeInputPosition")), "FLOAT_VECTOR")
-            uv = self.mesh.data.uv_layers.active
-            one = self.write(one, UV, self.read(uv.name, "FLOAT_VECTOR") if uv else (0.5, 0.5, 0.0), "FLOAT2", "CORNER")
-        else:
-            one = self.node("GeometryNodeMeshGrid", 1.0, 1.0, 2, 2).outputs["Mesh"]
-            one = self.write(one, "corner", self.out("GeometryNodeInputPosition"), "FLOAT_VECTOR")
-            one = self.write(one, UV, self.three("ADD", self.read("corner", "FLOAT_VECTOR"), (0.5, 0.5, 0.0)), "FLOAT2", "CORNER")
-        all_of = self.out("GeometryNodeRealizeInstances", self.out("GeometryNodeInstanceOnPoints", points, None, one))
-        corner, size, turn = self.read("corner", "FLOAT_VECTOR"), self.read("size", "FLOAT_VECTOR"), self.read("turn", "FLOAT_VECTOR")
-        if any(how["flipped"]):
-            corner = self.three("MULTIPLY", corner, self.join(*(self.between(1.0, -1.0, self.out("ShaderNodeMath", self.random(f"flipped {k}"), f, operation="LESS_THAN"))
-                                                                if f > 0 else 1.0 for k, f in enumerate(how["flipped"]))))
-        if how["as"] == "stretched":
-            offset = self.stretched(corner, size)
-        else:
-            corner = self.three("MULTIPLY", self.three("ADD", corner, tuple(how["off"])), size)
-            x, y, z = self.split(turn)
-            if self.mesh is None:   # (a picture is turned clockwise, as whoever is looking sees it)
-                z = self.sum("MULTIPLY", z, -1.0)
-            flat = all(s == [0.0] for s in said["turn"]) and not said["spins"]
-            sides = self.split(corner if flat else self.turned(corner, [0.0 if said["turn"][k] == [0.0] and not (said["spins"] and said["spins"][k] != [0.0]) else v
-                                                                        for k, v in enumerate((x, y, z))]))
-            offset = (0.0, 0.0, 0.0)
-            for way, by in zip(self.axes(), sides):
-                offset = self.three("ADD", offset, self.three("SCALE", way, by))
-        all_of = self.out("GeometryNodeSetPosition", all_of, None, self.there(self.three("ADD", self.read("place", "FLOAT_VECTOR"), offset)))
-        if said["sheet"]:
-            all_of = self.write(all_of, UV, self.picture_of(self.read(UV, "FLOAT_VECTOR")), "FLOAT2", "CORNER")
-        return self.finish(all_of, self.read("colour", "FLOAT_VECTOR"), self.read("clear"))
-
-    def stretched(self, corner, size):
-        """A picture as long as it's fast, behind where it is."""
-        how, going = self.said["drawn"], self.read("speed", "FLOAT_VECTOR")
-        along, across, _ = self.split(corner)
-        wide = self.split(size)[0]
-        long = self.sum("ADD", self.sum("MULTIPLY", wide, how["longer"]), self.sum("MULTIPLY", self.out("ShaderNodeVectorMath", going, operation="LENGTH"), how["faster"]))
-        ahead = self.three("NORMALIZE", going)
-        side = self.three("NORMALIZE", self.three("CROSS_PRODUCT", self.looks()["Away"], ahead))
-        return self.three("ADD", self.three("SCALE", ahead, self.sum("MULTIPLY", self.sum("SUBTRACT", along, 0.5), long)), self.three("SCALE", side, self.sum("MULTIPLY", across, wide)))
-
-    def picture_of(self, uv):
-        """Which of the pictures in a sheet a particle shows at its age."""
-        s, x = self.said["sheet"], self.sum("DIVIDE", self.read("age"), self.read("life"))
-        many = s["across"] if s["row"] is not None else s["across"] * s["down"]
-        done = self.sum("MULTIPLY", self.read("age"), s["fps"] / many) if s["fps"] else self.sum("MULTIPLY", self.amount(s["over"], x, "sheet"), s["times"])
-        at = self.sum("ADD", done, self.amount(s["first"], 0.0, "sheet first"))
-        at = self.out("ShaderNodeMath", self.sum("MULTIPLY", self.out("ShaderNodeMath", at, operation="FRACT"), many), operation="FLOOR")
-        across = self.out("ShaderNodeMath", at, float(s["across"]), operation="MODULO")
-        if s["row"] is None:
-            down = self.out("ShaderNodeMath", self.sum("DIVIDE", at, float(s["across"])), operation="FLOOR")
-        else:
-            down = float(s["row"]) if s["row"] >= 0 else self.out("ShaderNodeMath", self.random("row", 0.0, s["down"] - 1e-4), operation="FLOOR")
-        u, v, _ = self.split(uv)
-        return self.join(self.sum("DIVIDE", self.sum("ADD", u, across), float(s["across"])), self.sum("DIVIDE", self.sum("ADD", v, self.sum("SUBTRACT", s["down"] - 1.0, down)), float(s["down"])), 0.0)
-
-    def finish(self, geometry, rgb, a):
-        """The colour each is, for its material, and that material."""
-        mixed = self.node("FunctionNodeCombineColor", *self.split(rgb), a, mode="RGB")
-        geometry = self.write(geometry, COLOUR, mixed.outputs[0], "FLOAT_COLOR")
-        return self.out("GeometryNodeSetMaterial", geometry, None, self.given["look"])
-
-    # ------------------------------------------------------------------ what they leave behind
-
-    def trails(self, points):
-        """The way each has come, as a ribbon behind it; or one ribbon through them all."""
-        t = self.said["trail"]
-        if not t:
-            return None
-        size, _, rgb, a = self.aged()
-        for name, value, kind in (("size", size, "FLOAT_VECTOR"), ("tint", rgb if t["tinted"] else (1.0, 1.0, 1.0), "FLOAT_VECTOR"), ("clear", a if t["tinted"] else 1.0, "FLOAT")):
-            points = self.write(points, name, value, kind)
-        if t["of"] < 1:
-            without = self.out("FunctionNodeCompare", self.random("trail"), t["of"], data_type="FLOAT", operation="GREATER_EQUAL")
-            points = self.out("GeometryNodeDeleteGeometry", points, without, domain="POINT", mode="ALL")
-        u, v, _ = self.split(self.read("corner", "FLOAT_VECTOR"))
-        if t["joined"]:
-            line = self.out("GeometryNodePointsToCurves", self.out("GeometryNodeSetPosition", points, None, self.read("place", "FLOAT_VECTOR")), 0, self.sum("MULTIPLY", self.read("born"), -1.0))
-            line = self.write(line, "along", self.node("GeometryNodeSplineParameter").outputs["Factor"])
-            line = self.write(line, "speed", self.out("GeometryNodeInputTangent"), "FLOAT_VECTOR")
-            side = self.out("GeometryNodeCurvePrimitiveLine", (0.0, 0.0, 0.0), (0.0, 1.0, 0.0), mode="POINTS")
-            side = self.write(side, "corner", self.out("GeometryNodeInputPosition"), "FLOAT_VECTOR")
-            band, u, behind = self.out("GeometryNodeCurveToMesh", line, side), self.read("along"), self.read("place", "FLOAT_VECTOR")
-        else:
-            strip = self.node("GeometryNodeMeshGrid", 1.0, 1.0, BITS + 1, 2).outputs["Mesh"]
-            strip = self.write(strip, "corner", self.three("ADD", self.out("GeometryNodeInputPosition"), (0.5, 0.5, 0.0)), "FLOAT_VECTOR")
-            began = self.write(points, "place", self.shape(self.part_of_round(self.read("born")))[0], "FLOAT_VECTOR")
-            began = self.write(began, "speed", self.three("SCALE", self.read("way", "FLOAT_VECTOR"),
-                                                         self.amount(self.said["fast"], self.part_of_round(self.read("born")), "fast")), "FLOAT_VECTOR")
-            band = self.out("GeometryNodeRealizeInstances", self.out("GeometryNodeInstanceOnPoints", began, None, strip))
-            lasts = self.sum("MULTIPLY", self.amount(t["life"], 0.0, "trail life"), self.read("life"))
-            band = self.move(self.write(band, "age", self.sum("MAXIMUM", self.sum("SUBTRACT", self.read("age"), self.sum("MULTIPLY", u, lasts)), 0.0)))
-            behind = self.read("place", "FLOAT_VECTOR")
-        wide = self.amount(t["wide"], u, "trail wide")
-        if t["sized"]:
-            wide = self.sum("MULTIPLY", wide, self.split(self.read("size", "FLOAT_VECTOR"))[0])
-        across = self.three("NORMALIZE", self.three("CROSS_PRODUCT", self.looks()["Away"], self.read("speed", "FLOAT_VECTOR")))
-        shift = self.three("SCALE", across, self.sum("MULTIPLY", self.sum("SUBTRACT", v, 0.5), wide))
-        band = self.out("GeometryNodeSetPosition", band, None, self.there(self.three("ADD", behind, shift)))
-        band = self.write(band, UV, self.join(self.sum("SUBTRACT", 1.0, u), v, 0.0), "FLOAT2", "CORNER")
-        (over, clear), tint = self.colour(t["colour"], u, "trail colour"), self.read("tint", "FLOAT_VECTOR")
-        return self.finish(band, self.three("MULTIPLY", tint, over), self.sum("MULTIPLY", self.read("clear"), clear))
+    def best(out: bool) -> tuple:
+        """(how far off it is, the drag that's nearest)"""
+        tried = [0.0, *(np.geomspace(0.05, 40, 48) / max(float(life.mean()), 1e-3))]
+        off = [nearest(d, out, some)[3] for d in tried]
+        n = int(np.argmin(off)) if min(off) < 0.98 * off[0] - 1e-9 else 0
+        if not n:
+            return off[0], 0.0
+        low, high = tried[max(n - 1, 0)], tried[min(n + 1, len(tried) - 1)]   # (between those on either side of it)
+        for _ in range(24):
+            a, b = low + (high - low) * 0.382, low + (high - low) * 0.618
+            low, high = (low, b) if nearest(a, out, some)[3] < nearest(b, out, some)[3] else (a, high)
+        return nearest((low + high) / 2, out, some)[3], (low + high) / 2
+    (off, drag), out = best(False), False
+    path = float((np.linalg.norm(np.diff(way[:, some], axis=0), axis=-1).sum(0) ** 2).sum()) * len(way)
+    if off > 0.05 ** 2 * path:   # (one that shoots out, then drifts: it's further out in a frame or two)
+        nearer, other = best(True)
+        further = nearest(other, True, some)[0]
+        soon = np.linalg.norm(way[:len(way) // 6 + 1, some] - further, axis=-1).mean(1).min() < 0.35 * np.linalg.norm(further, axis=-1).mean()
+        if nearer < 0.3 * off and soon:
+            drag, out = other, True
+    begins, speed, pull, _ = nearest(drag, out, np.arange(len(life)))
+    return begins, speed, pull, drag
 
 
 # ----------------------------------------------------------------------------- what they face
 
-def faces():
-    """The one group that says which way is right, up and away for whoever is looking: the camera in a render, and you in the viewport
-    (follow())."""
-    tree = next((tree for tree in those_facing() if tree.library is None), None)
-    if tree is not None:
-        return tree
-    n = Nodes(FACES)
-    tree, n.tree.is_modifier = n.tree, False
-    for name in ("Right", "Up", "Away"):
-        tree.interface.new_socket(name, in_out="OUTPUT", socket_type="NodeSocketVector")
-    sees = n.node("GeometryNodeObjectInfo", transform_space="ORIGINAL")
-    sees.name = "Camera"
-    if hasattr(bpy.types, "GeometryNodeInputActiveCamera"):
-        n.give(sees.inputs["Object"], n.out("GeometryNodeInputActiveCamera"))
-    here, found = n.out("GeometryNodeIsViewport"), []
-    for name, axis in (("Right", (1.0, 0.0, 0.0)), ("Up", (0.0, 1.0, 0.0))):
-        yours, theirs = n.node("FunctionNodeInputVector"), n.node("ShaderNodeVectorRotate", rotation_type="EULER_XYZ")
-        yours.name = yours.label = name
-        n.give(theirs.inputs["Vector"], axis)
-        n.give(theirs.inputs["Rotation"], sees.outputs["Rotation"])
-        found.append(n.out("GeometryNodeSwitch", here, theirs.outputs[0], yours.outputs[0], input_type="VECTOR"))
-    n.node("NodeGroupOutput", *found, n.three("CROSS_PRODUCT", found[1], found[0]))
-    n.neat()
-    see(bpy.context.scene)
-    return tree
+# For each way a particle can face: how Unity's right, up and away for it go, in what its pictures are held by
+FACING = {"you": ((1, 0, 0), (0, 1, 0), (0, 0, -1)), "upright": ((1, 0, 0), (0, 0, 1), (0, 1, 0)), "flat": ((-1, 0, 0), (0, 0, -1), (0, -1, 0)),
+          "own": ((-1, 0, 0), (0, 0, -1), (0, 1, 0)), "world": ((-1, 0, 0), (0, 0, -1), (0, 1, 0)), "way": ((0, 0, 1), (1, 0, 0), (0, 1, 0))}
+
+
+def faces(upright: bool, camera: bool):
+    """What a file's pictures are held by, so that they face whoever is looking: you, in the viewport (follow() turns it), or the scene's camera, in
+    a render. upright: only turned about, never tipped."""
+    name = FACES + (", in renders" if camera else "") + (", upright" if upright else "")
+    ob = bpy.data.objects.get((name, None))
+    if ob is None:
+        ob = bpy.data.objects.new(name, None)
+        ob.rotation_euler = (math.pi / 2, 0, 0)
+        if upright or camera:
+            goes = ob.constraints.new("COPY_ROTATION")
+            goes.target, goes.use_x, goes.use_y = faces(False, camera) if upright else bpy.context.scene.camera, not upright, not upright
+            ob.rotation_euler = (0 if upright else math.pi / 2, 0, 0)
+    return ob
 
 
 def see(scene, turned=None) -> bool:
     """Say which way whoever is looking faces: turned (their view's own turn), or the scene's camera's. Returns whether that's another way than before."""
     camera, changed = scene.camera if scene is not None else None, False
+    for holder in _holding(", in renders"):
+        for goes in holder.constraints:
+            if goes.type == "COPY_ROTATION" and goes.target != camera:
+                goes.target, changed = camera, True
     turned = turned or (camera.matrix_world.to_quaternion() if camera is not None else Matrix.Rotation(math.pi / 2, 4, "X").to_quaternion())
+    for holder in _holding(""):
+        if holder.rotation_euler.to_quaternion().rotation_difference(turned).angle > 1e-4:
+            holder.rotation_euler, changed = turned.to_euler(), True
     for tree in those_facing():
         sees = tree.nodes.get("Camera")
         if sees is not None and not sees.inputs["Object"].is_linked and sees.inputs["Object"].default_value != camera:
@@ -838,8 +369,20 @@ def see(scene, turned=None) -> bool:
     return changed
 
 
+def _holding(which: str) -> list:
+    """What holds pictures so (faces()): this file's, and those that came with what was added from another."""
+    out, name = [], FACES + which
+    for n in range(100):
+        ob = bpy.data.objects.get(name if n == 0 else f"{name}.{n:03}")
+        if ob is None and n:
+            break
+        if ob is not None:
+            out.append(ob)
+    return out
+
+
 def those_facing() -> list:
-    """The groups that say which way that is: this file's, and those that came with what was added from another."""
+    """The nodes that said which way that is, for particles from before Hoard for Blender 0.12."""
     return [tree for tree in bpy.data.node_groups if tree.name.startswith(FACES)]
 
 
@@ -852,7 +395,7 @@ class _Watch:
 
 def follow() -> float:
     """Particles face you as you turn the view: called again and again while Blender is open. Returns how soon it wants to be."""
-    if not any(tree.users for tree in those_facing()) or bpy.app.is_job_running("RENDER"):
+    if not (_holding("") or any(tree.users for tree in those_facing())) or bpy.app.is_job_running("RENDER"):
         return 1.0
     views = {}
     for window in bpy.context.window_manager.windows:
@@ -875,48 +418,508 @@ def follow() -> float:
     return 0.03 if moved else 0.1
 
 
+@bpy.app.handlers.persistent
+def _framed(scene, *_) -> None:
+    """Another frame: its camera may be another too."""
+    for holder in _holding(", in renders"):
+        for goes in holder.constraints:
+            if goes.type == "COPY_ROTATION" and goes.target != scene.camera:
+                goes.target = scene.camera
+
+
 def start() -> None:
     """The add-on is switched on."""
+    for when in (bpy.app.handlers.frame_change_pre, bpy.app.handlers.render_init):
+        when.append(_framed)
     if not bpy.app.background:
         bpy.app.timers.register(follow, first_interval=1.0, persistent=True)
 
 
 def stop() -> None:
     """And off."""
+    for when in (bpy.app.handlers.frame_change_pre, bpy.app.handlers.render_init):
+        if _framed in when:
+            when.remove(_framed)
     if bpy.app.timers.is_registered(follow):
         bpy.app.timers.unregister(follow)
 
 
+# ----------------------------------------------------------------------------- their pictures
+
+def over(said: dict) -> tuple:
+    """(what a system's own material does over a particle's life, and what its trails' does), as materials.py takes them. None: it has none of those."""
+    aged = {"tints": said["tints"], "sheet": {**said["sheet"], "fps": said["sheet"]["fps"] * max(said["speed"], 1e-3)} if said["sheet"] else None, "along": None, "over": [], "narrow": None, "lasts": 0.0}
+    t = said["trail"]
+    behind = {"tints": said["tints"] if t["tinted"] else None, "sheet": None, "along": None if t["joined"] else t["colour"], "over": [t["colour"], t["over"]] if t["joined"] else [t["over"]],
+              "narrow": narrows(said)[0], "lasts": 0.0 if t["joined"] else min(max(_middle(t["life"]), 1e-3), 1e3)} if t else None   # (a ribbon goes from the youngest to the oldest)
+    return aged if said["drawn"]["as"] != "nothing" else None, behind
+
+
+def narrows(said: dict) -> tuple:
+    """(how wide a system's trails are over a particle's life, of the widest: [(when, 0 to 1)], or None when that's all the same; the widest)."""
+    t = said["trail"]
+    runs = [*([said["grows"][0]] if t["sized"] and said["grows"] else []), *([t["wide"]] if t["joined"] else [])]
+    times = sorted({when for run in runs for end in run if isinstance(end, list) for when, _ in end} | {0.0, 1.0})
+    times = times if len(times) <= 32 else np.linspace(0, 1, 32).tolist()
+    much = [math.prod(abs(sum(particles.at(end, when) for end in run) / len(run)) for run in runs) for when in times]
+    most = max(*much, 1e-9)
+    return [(when, m / most) for when, m in zip(times, much)] if most - min(much) > 1e-3 * most else None, most
+
+
+def beyond(said: dict) -> list:
+    """What a system does that Blender's own particles don't, in words."""
+    moves, t = said["moves"], said["trail"]
+    return [*said["left"], *(["ribbons that join them"] if t and t["joined"] else []), *(["going round in circles"] if moves and not all(map(particles.nothing, moves["round"])) else [])]
+
+
+def _middle(ends: list) -> float:
+    """What an amount is all in all."""
+    return sum(float(np.trapezoid([v for _, v in e], [t for t, _ in e]) if hasattr(np, "trapezoid") else np.trapz([v for _, v in e], [t for t, _ in e]))
+               if isinstance(e, list) else e for e in ends) / len(ends)
+
+
+def _axes(facing: str) -> tuple:
+    """For each of a picture's own x, y and z: (which axis of what holds it that is, whether it goes the other way, and so does a turn about it)."""
+    to = np.array(FACING[facing], float)
+    return tuple((int(np.argmax(np.abs(to[:, k]))), float(to[:, k].sum()), float(to[:, k].sum() * np.linalg.det(to))) for k in range(3))
+
+
+def _quad(share: dict, facing: str, off) -> object:
+    """The mesh of a picture: a square, as long as one each way."""
+    key = ("quad", facing, tuple(off))
+    if key not in share:
+        share[key] = _mesh([((x - 0.5 + off[0], y - 0.5 + off[1], off[2]), (x, y)) for x, y in ((0, 0), (1, 0), (1, 1), (0, 1))], [(0, 1, 2, 3)], np.array(FACING[facing], float))
+    return share[key]
+
+
+def _mesh(corners: list, sides: list, to=None) -> object:
+    """A mesh from [(where, where in the picture)], with room for a material. to: how its x, y and z go."""
+    mesh = bpy.data.meshes.new(say("Particles"))
+    at = np.array([c for c, _ in corners], float)
+    mesh.from_pydata((at @ to.T if to is not None else at).tolist(), [], sides)
+    mesh.uv_layers.new(name=UV).data.foreach_set("uv", [n for side in sides for k in side for n in corners[k][1]])
+    mesh.materials.append(None)
+    return mesh
+
+
+def _streak(long: float, wide=None) -> object:
+    """What goes the way its particle does, and is seen from everywhere: two pictures, one across the other, behind where it is. wide: how wide
+    that is, as an amount from there back; as wide as one, without."""
+    corners, sides, bits = [], [], BITS if any(isinstance(end, list) for end in wide or ()) else 1
+    for across in ((0.0, 1.0, 0.0), (0.0, 0.0, 1.0)):
+        for n in range(bits + 1):
+            back = n / bits
+            half = (sum(particles.at(end, back) for end in wide) / len(wide) if wide is not None else 1.0) / 2
+            for side in (-1, 1):
+                corners.append(((-back * long, side * half * across[1], side * half * across[2]), (1 - back, (side + 1) / 2)))
+            if n:
+                k = len(corners)
+                sides.append((k - 4, k - 2, k - 1, k - 3))
+    return _mesh(corners, sides)
+
+
+def _solid(share: dict, ob, facing: str, off) -> object:
+    """One of Unity's meshes, for particles that are it."""
+    key = ("solid", ob.name, facing, tuple(off))
+    if key not in share:
+        mesh = share[key] = ob.data.copy()
+        to = np.array(FACING[facing], float)
+        turned = to @ UNITYS.T
+        mesh.transform(Matrix.Translation(Vector(to @ off)) @ Matrix(turned.tolist()).to_4x4())
+        if mesh.uv_layers.active:
+            mesh.uv_layers.active.name = UV
+        mesh.materials.clear()
+        mesh.materials.append(None)
+    return share[key]
+
+
+class Pictures:
+    """The pictures a system's particles take in turn, in a collection that's in no scene: particle n has picture n % many. each: numbers, one for
+    each of them. when: when those that have it come, 0 to 1 through all that the system gives off. life: how long they last, of the longest."""
+
+    def __init__(self, name: str, said: dict, each: Each, born, when, life, share: dict):
+        self.name, self.said, self.each, self.share = name, said, each, share
+        when_in_round = (born - said["wait"]) / said["long"] % 1.0
+        colour = each.colour(said["colour"], when_in_round, "colour")
+        self.says = [{WHEN: (float(w), float(l), float(a), float(b)), TINT: tuple(map(float, c))}
+                     for w, l, a, b, c in zip(when, life, each.random("tints"), each.random("sheet"), colour)]
+        other = np.where(each.random("other way") < said["other way"], -1.0, 1.0)
+        self.turn = np.stack([each.amount(end, when_in_round, f"turn {k}") * other for k, end in enumerate(said["turn"])], 1)
+        self.spin = np.stack([each.amount([_middle([end]) for end in one], 0.0, f"spins {k}") * other for k, one in enumerate(said["spins"] or [[0.0]] * 3)], 1)
+        self.flips = np.stack([np.where(each.random(f"flipped {k}") < f, -1.0, 1.0) for k, f in enumerate(said["drawn"]["flipped"])], 1)
+        if said["sheet"]:
+            s = said["sheet"]
+            row = np.floor(each.random("row", 0.0, s["down"] - 1e-4)) if s["row"] is not None and s["row"] < 0 else np.full(each.many, s["row"] or 0.0)
+            for one, first, r in zip(self.says, each.amount(s["first"], 0.0, "sheet first"), row):
+                one[SHEET] = (float(first), float(r), 0.0)
+
+    def put(self, mesh, look, facing: str, holder=None, wide=(1.0, 1.0, 1.0), turns: tuple | None = None, grows=None):
+        """All of them as objects. holder: what they're held by (None: by nothing, or by what faces you). turns: (the frame each begins at, how many frames
+        until it begins again, frames in a second, how many the longest lasts): turned as they begin, and as they go, when that's given. grows: how
+        they grow each way, when that isn't the same."""
+        pictures = bpy.data.collections.new(say("Particles") + ": " + self.name[:40])
+        both = facing in ("you", "upright")
+        for camera in (False, True) if both else (None,):
+            held = faces(facing == "upright", camera) if both else holder
+            for n in range(self.each.many):
+                ob = bpy.data.objects.new(f"{self.name[:40]} {n + 1:02}", mesh)
+                ob.parent = held
+                ob.material_slots[0].link = "OBJECT"
+                ob.material_slots[0].material = look
+                ob.visible_shadow = False
+                ob.hide_render, ob.hide_viewport = camera is False, camera is True
+                for key, value in self.says[n].items():
+                    ob[key] = value
+                if turns is not None:
+                    self._turned(ob, n, facing, wide, turns, grows)
+                pictures.objects.link(ob)
+        return pictures
+
+    def _turned(self, ob, n: int, facing: str, wide, turns: tuple, grows) -> None:
+        """How big one is each way, and how it's turned: as it begins, and more as it goes."""
+        axes, scale = _axes(facing), [1.0, 1.0, 1.0]
+        for (to, _, _), much, flip in zip(axes, wide, self.flips[n]):
+            scale[to] = much * flip
+        ob.scale = scale
+        ob.rotation_mode = "".join("XYZ"[axes[k][0]] for k in (2, 0, 1))   # (the order Unity turns things in)
+        begins, again, second, longest = turns
+        since = f"(frame-{begins[n]:.4f})" if math.isinf(again) else f"fmod(frame-{begins[n]:.4f},{again:.4f})"
+        for (to, _, _), run in zip(axes, grows or ()):   # (a driver's curve says how big it is at each age)
+            goes = ob.driver_add("scale", to)
+            for m in list(goes.modifiers):
+                goes.modifiers.remove(m)
+            goes.keyframe_points.clear()
+            goes.driver.type, goes.driver.expression = "SCRIPTED", f"{since}/{max(longest * self.says[n][WHEN][1], 1e-3):.4f}".replace("--", "+")
+            times = sorted({when for end in run if isinstance(end, list) for when, _ in end} | {0.0, 1.0})
+            for when in times:
+                key = goes.keyframe_points.insert(when, scale[to] * sum(particles.at(end, when) for end in run) / len(run))
+                key.interpolation = "LINEAR"
+        flat = self.said["drawn"]["as"] != "mesh"
+        for k, (to, _, sign) in enumerate(axes):
+            sign = -sign if flat and k == 2 else sign   # (a picture is turned clockwise, as whoever is looking sees it)
+            first, more = float(self.turn[n][k]) * sign, float(self.spin[n][k]) * sign / second * max(self.said["speed"], 1e-3)
+            ob.rotation_euler[to] = first
+            if abs(more) > 1e-7:
+                goes = ob.driver_add("rotation_euler", to).driver
+                goes.type = "SCRIPTED"
+                goes.expression = f"{first:.5f}+{more:.7f}*{since}".replace("--", "+").replace("+-", "-")
+
+
 # ----------------------------------------------------------------------------- systems as objects
 
-def make(name: str, said: dict, look, mesh=None, source=None, share: dict | None = None):
-    """A system as an object: one that shows nothing itself, with a modifier whose nodes give off its particles. look: their material. share: {what a
-    system is: its node group}, for a prefab or a scene, where many are alike."""
-    share = share if share is not None else {}
-    key = json.dumps([said, mesh.name if mesh else "", source.name if source else ""], sort_keys=True)
-    if key not in share:
-        share[key] = System(name, said, mesh, source)
-    system = share[key]
-    empty = share.get("")
-    if empty is None:
-        empty = share[""] = bpy.data.meshes.new(say("Particles"))
-    ob = bpy.data.objects.new(name, empty)
-    how = ob.modifiers.new(say("Particles"), "NODES")
-    how.node_group = system.tree
-    scene = bpy.context.scene
-    put(how, system.inputs["start"], scene.frame_start / fps(scene) - start_of(said))
-    put(how, system.inputs["look"], look)
-    ob.visible_shadow = False
-    ob[MARK] = "loops" if said["loops"] else "once"
+def make(name: str, said: dict, look=None, behind=None, mesh=None, source=None):
+    """A system as an object, that fill() gives its particles once it's where it goes. look, behind: its material, and its trails'. mesh: (an object
+    with the mesh its particles are, or None). source: the object they come from, when that's a mesh."""
+    ob = bpy.data.objects.new(name, bpy.data.meshes.new(name))
+    ob.show_instancer_for_render = ob.show_instancer_for_viewport = ob.visible_shadow = False
+    ob[MARK], ob[SAID] = "loops" if said["loops"] else "once", json.dumps(said, separators=(",", ":"))
+    for key, given in (("look", look), ("behind", behind), ("mesh", mesh), ("source", source)):
+        if given is not None:
+            ob[GIVEN[key]] = given
     return ob
 
 
-def put(how, called: str, value) -> None:
-    """What a modifier gives one of its nodes' inputs. (Blender 5 keeps them somewhere of their own.)"""
-    if hasattr(how, "properties"):
-        getattr(how.properties.inputs, called).value = value
-    else:
-        how[called] = value
+def fill(context, objects) -> None:
+    """Give systems their particles, for where each is, and for as long as the scene is: as they came in, or to have them again."""
+    those = [ob for ob in objects if MARK in ob and SAID in ob]
+    if not those:
+        return
+    hidden = [ob for ob in {*those, *(ob.get(GIVEN["source"]) for ob in those)} if ob is not None and ob.name in context.view_layer.objects and ob.hide_get()]
+    for ob in hidden:   # (Blender doesn't say where something hidden is)
+        ob.hide_set(False)
+    context.view_layer.update()
+    places, share = {ob: ob.matrix_world.copy() for ob in those}, {}
+    for ob in those:
+        _fill(context.scene, ob, places[ob], share)
+    see(context.scene)
+    _woken(context)
+    for ob in hidden:
+        ob.hide_set(True)
+
+
+def _woken(context) -> None:
+    """Those that are on their way already are only where they should be when they've been seen at the first frame."""
+    scene, now = context.scene, context.scene.frame_current
+    if now != scene.frame_start:
+        scene.frame_set(scene.frame_start)
+    context.view_layer.update()
+    if now != scene.frame_start:
+        scene.frame_set(now)
+
+
+def _emptied(ob) -> None:
+    """Without the particles it had."""
+    kept = [system.settings for system in ob.particle_systems]
+    for m in [m for m in ob.modifiers if m.type == "PARTICLE_SYSTEM"]:
+        ob.modifiers.remove(m)
+    for settings in kept:
+        if settings.users == 0 or settings.users == 1 and settings.use_fake_user:
+            pictures, ramps = settings.instance_collection, [slot.texture for slot in settings.texture_slots if slot is not None and slot.texture is not None]
+            bpy.data.particles.remove(settings)
+            shapes = {o.data for o in pictures.objects if o.data is not None} if pictures is not None and pictures.users == 0 else set()
+            if shapes:
+                bpy.data.batch_remove([*pictures.objects, pictures])
+            bpy.data.batch_remove([held for held in {*shapes, *ramps} if held.users == 0])
+
+
+def _fill(scene, ob, place: Matrix, share: dict) -> None:
+    """One of them. share: what's the same for those that are alike."""
+    said, second = json.loads(ob[SAID]), fps(scene)
+    given = {key: ob.get(held) for key, held in GIVEN.items()}
+    _emptied(ob)
+    ob[FITS] = (scene.frame_start, scene.frame_end, second)
+    own = said["drawn"]["faces"] == "own" and said["drawn"]["as"] in ("picture", "mesh")
+    moved = said["from"].get("of") and given["source"] is not None
+    key = ("system", ob[SAID], *((v.name if v is not None else "") for v in given.values()), *(round(v, 5) for row in place.to_3x3() for v in row), ob.name if own or moved else "")
+    if key not in share:
+        share[key] = System(scene, ob.name, said, given, np.array(place), share, ob if own else None)
+    system = share[key]
+    was, ob.data = ob.data, system.mesh
+    if was is not system.mesh and was.users == 0:
+        bpy.data.meshes.remove(was)
+    for settings in system.settings:
+        ob.modifiers.new(say("Particles"), "PARTICLE_SYSTEM")
+        held = ob.particle_systems[-1]
+        blank, held.settings = held.settings, settings
+        if blank.users == 0:
+            bpy.data.particles.remove(blank)
+        held.name = settings.name
+        held.point_cache.frame_start, held.point_cache.frame_end = scene.frame_start, max(scene.frame_end, scene.frame_start + 1)
+
+
+class System:
+    """What one of Unity's systems comes to in a scene: mesh, the emitter; and settings, those of its particles and, when they have them, of their
+    trails."""
+
+    def __init__(self, scene, name: str, said: dict, given: dict, place, share: dict, holder=None):
+        self.scene, self.name, self.said, self.given, self.share, self.holder = scene, name, said, given, share, holder
+        self.second, self.fast, self.settings = fps(scene), max(said["speed"], 1e-3), []
+        self.turned = place[:3, :3]
+        self.wide = np.linalg.norm(self.turned, axis=0)
+        self.mesh = bpy.data.meshes.new(name)
+        when, again = comes(said)
+        if not len(when) or min(self.wide) < 1e-9 or particles.most_of(said["life"]) <= 0:
+            return
+        self.come(when + said["wait"], again)
+        self.go(place)
+        self.look()
+
+    def come(self, when, again: float) -> None:
+        """Which particles there are, when each comes, and which picture it has: those that come one after another, in as few pictures as say when they
+        did nearly enough."""
+        said, scene = self.said, self.scene
+        self.first = scene.frame_start - start_of(said) * self.second if said["loops"] else float(scene.frame_start)
+        seconds = (scene.frame_end + 1 - self.first) / self.second * self.fast   # (in the system's own time)
+        rounds = min(max(math.ceil((seconds - when[0]) / again), 1), max(AGAIN // len(when), 1)) if said["loops"] else 1
+        grows = said["grows"][:3 if said["drawn"]["as"] == "mesh" else 2]
+        self.uneven = said["grows"] if len(said["grows"]) == 3 and any(g != grows[0] for g in grows) and said["drawn"]["as"] != "stretched" else None
+        aged = self.uneven or said["tints"] or said["sheet"] or any(not particles.nothing(s) for s in said["spins"]) or said["trail"]
+        varied = len(said["colour"]["ends"]) > 1 or isinstance(said["colour"]["ends"][0][0], (list, tuple)) or any(said["drawn"]["flipped"]) or \
+            any(len(t) > 1 or isinstance(t[0], list) for t in said["turn"])
+        many = min(len(when), SHOWN) if aged or varied else 1
+        which = np.arange(len(when)) * many // len(when) if aged else np.arange(len(when)) % many
+        row = np.arange(len(when)) - np.searchsorted(which, which) if aged else np.arange(len(when)) // many
+        rows = int(row.max()) + 1
+        self.many = rounds * rows * many
+        if self.many > EXACT:   # (of so many, Blender's sums give some the next one's face, unless they're a power of two)
+            self.many = 1 << (self.many - 1).bit_length()
+        apart = np.diff(when)
+        self.apart = float(np.median(apart[apart > 1e-6])) if (apart > 1e-6).any() else 0.0
+        slot, born = row * many + which, np.full(self.many, np.nan)
+        for n in range(rounds):
+            born[n * rows * many + slot] = when + (n * again if n else 0.0)
+        self.picture = np.arange(self.many) % many
+        self.there = born <= max(seconds, float(when[-1]) if not said["loops"] else 0.0)   # (the rest never come)
+        self.born = np.where(self.there, born, 0.0)
+        begins = np.array([when[which == k][0] if (which == k).any() else 0.0 for k in range(many)])   # (when the first of those that have each picture comes)
+        self.last = self.first + max(float(self.born.max()) / self.fast * self.second, 1e-3)
+        self.shown, self.each = Each(many, 11), Each(self.many, 5)
+        self.begins, self.again, self.aged = begins, again, bool(aged)
+        life_when = (begins - said["wait"]) / said["long"] % 1.0
+        lasts = self.shown.amount(said["life"], life_when, "life") if aged else None
+        self.life = lasts[self.picture] if aged else self.each.amount(said["life"], (self.born - said["wait"]) / said["long"] % 1.0, "life")
+        self.life = np.clip(self.life, 0.0, None)
+        self.longest = max(float(self.life.max()), 1e-6)
+        whole = (self.last - self.first) / self.second * self.fast
+        self.round = again / whole if math.isfinite(again) else 1e6
+        self.pictures = Pictures(self.name, said, self.shown, begins, begins / whole, (lasts if aged else np.full(many, self.longest)) / self.longest, self.share)
+
+    def go(self, place) -> None:
+        """Where each begins and how it goes, as Blender's particles do; and the emitter's mesh, that says so."""
+        said, each, whole = self.said, self.each, np.array(place)
+        local = whole[:3, :3] @ UNITYS                       # the system's own space, as Unity has it, to the scene
+        back = np.linalg.inv(local)
+        own = np.eye(4)
+        own[:3, :3], own[:3, 3] = back, -back @ whole[:3, 3]
+        when = (self.born - said["wait"]) / said["long"] % 1.0
+        spot, forward = begins(said, each, self.born, self.given["source"], own)
+        speed = forward * each.amount(said["fast"], when, "fast")[:, None]
+        self.sizes = [each.amount(s, when, f"size {k}") for k, s in enumerate(said["size"])]
+        life = np.maximum(self.life, 1e-3)
+        way = ways(said, each, spot, speed, np.abs(self.sizes[0]), life, back @ UNITYS) @ local.T
+        there = np.where(self.there & (self.life > 0))[0]
+        (self.speed, out), pull, drag = np.zeros((2, self.many, 3)), 0.0, 0.0
+        if len(there):
+            out[there], self.speed[there], pull, drag = fitted(way[:, there], life[there] / self.fast, self.second)
+        down = self.scene.gravity.z if self.scene.use_gravity else 0.0
+        self.pull = pull / down if down else 0.0
+        self.drag = min((1 - math.exp(-drag / self.second)) * self.second / 25, 1.0)
+        fast = np.linalg.norm(self.speed, axis=1)
+        self.fastest, self.still = float(fast.max()), False
+        goes = (way[-1] - way[0])                            # (one that only falls faces the way it will)
+        aim = unit(np.where((fast > 1e-3 * max(self.fastest, 1e-3))[:, None], self.speed, np.where((np.linalg.norm(goes, axis=1) > 1e-6)[:, None], goes, forward @ local.T)))
+        if self.fastest < STILL:   # (one that's turned the way it goes has to go somewhere, or Blender can't say which way that is)
+            turned = said["trail"] or said["drawn"]["as"] == "stretched" or said["drawn"]["faces"] == "way" or said["from"].get("facing")
+            self.fastest = STILL if turned else 0.0
+            fast = np.full(self.many, self.fastest)
+            self.still = not self.pull
+            self.drag = 1.0 if self.still else self.drag
+        self.mean = float(np.linalg.norm(np.diff(way[:, there], axis=0), axis=-1).sum(0).mean() / life[there].mean()) * self.fast if len(there) else 0.0
+        size = np.abs(self.sizes[self.main_axis()])
+        self.largest = max(float(size.max()), 1e-9)
+        self.table(spot @ UNITYS.T + out @ np.linalg.inv(whole[:3, :3]).T, unit(aim @ whole[:3, :3]), fast / max(self.fastest, STILL), size / self.largest)
+
+    def main_axis(self) -> int:
+        """Which of its sizes is the most, when it has three."""
+        return int(np.argmax([float(np.abs(s).mean()) for s in self.sizes[:3 if self.said["drawn"]["as"] == "mesh" else 2]]))
+
+    def table(self, spot, facing, fast, size) -> None:
+        """The emitter: a small face for each particle, where it begins and turned the way it goes; and what its two UV maps say."""
+        side = unit(np.cross(facing, np.where(np.abs(facing[:, :1]) < 0.9, (1.0, 0.0, 0.0), (0.0, 1.0, 0.0))))
+        up, speck = np.cross(facing, side), SPECK / max(float(self.wide.max()), 1e-9)
+        corners = np.stack([spot + (side * math.cos(a) + up * math.sin(a)) * speck for a in (0.0, math.tau / 3, 2 * math.tau / 3)], 1).reshape(-1, 3)
+        self.mesh.from_pydata(corners.tolist(), [], np.arange(len(corners)).reshape(-1, 3).tolist())
+        whole = (self.last - self.first) / self.second * self.fast
+        self.tables = {"When": (np.where(self.there, self.born / whole, 1.0), np.where(self.there, self.life / self.longest, 0.0)), "How": (fast, np.where(self.there, size, 0.0))}
+        for name, (across, up) in self.tables.items():
+            self.mesh.uv_layers.new(name=name).data.foreach_set("uv", np.repeat(np.stack((across, up), 1), 3, axis=0).ravel().astype(np.float32))
+
+    # ------------------------------------------------------------------ Blender's settings
+
+    def particles(self, name: str):
+        """Blender's settings for them, but for what they look like."""
+        p = bpy.data.particles.new(name)
+        p.count, p.frame_start, p.frame_end = self.many, self.first, self.last
+        p.lifetime = max(self.longest / self.fast * self.second, 1.0)
+        p.emit_from, p.distribution, p.use_emit_random, p.use_even_distribution = "FACE", "RAND", False, False   # (each from its own face)
+        quick = max(self.fastest / 1000, 1.0)   # (Blender has none that are faster: time goes faster for them instead)
+        p.physics_type, p.time_tweak = "NEWTON", 25 / self.second * quick   # (so that speeds are in metres a second, whatever the scene's is)
+        p.normal_factor, p.effector_weights.gravity, p.damping = self.fastest / quick, self.pull / quick ** 2, self.drag / quick
+        if self.said["stirred"]:
+            strong = max(particles.most_of(b) for b in self.said["stirred"]["by"]) * float(self.wide.max()) * self.fast
+            p.brownian_factor = min(WANDERS * 3 * strong * math.sqrt(self.second / max(self.longest / self.fast, 0.1)), 200.0)
+        p.display_method, p[ROUND] = "RENDER", self.round
+        for what, uv, way in (("time", "When", 0), ("life", "When", 1), ("velocity", "How", 0), ("size", "How", 1)):
+            if np.ptp(self.tables[uv][way]) > 1e-6 or what == "time":
+                self.slot(p, _gradient(way), what, "UV").uv_layer = uv
+        return p
+
+    @staticmethod
+    def slot(p, texture, what: str, where: str):
+        """One of an emitter's textures: what it says of its particles."""
+        slot = p.texture_slots.add()
+        slot.texture, slot.texture_coords, slot.use_map_time, slot.blend_type = texture, where, False, "MULTIPLY"
+        setattr(slot, "use_map_" + what, True)
+        setattr(slot, what + "_factor", 1.0)
+        return slot
+
+    def grown(self, p, wide: float) -> float:
+        """How big they are, as they begin and over their life. Returns how much smaller than Blender lets a particle be they are."""
+        grows, most = self.said["grows"] if not self.uneven else [], 1.0
+        if grows:
+            held = grows[min(self.main_axis(), len(grows) - 1)]
+            times = sorted({t for end in held if isinstance(end, list) for t, _ in end} | {0.0, 1.0})
+            times = times if len(times) <= 32 else np.linspace(0, 1, 32).tolist()
+            much = [abs(sum(particles.at(end, t) for end in held) / len(held)) for t in times]
+            most = max(*much, 1e-9)
+            if max(much) - min(much) > 1e-4 * most:
+                ramp = bpy.data.textures.new(say("Size over life"), "BLEND")
+                ramp.use_color_ramp = True
+                _stops(ramp.color_ramp, [(t, m / most, m / most, m / most, 1.0) for t, m in zip(times, much)])
+                self.slot(p, ramp, "size", "STRAND")
+        size = self.largest * most * wide
+        p.particle_size = max(size, 1e-3)
+        return min(size / 1e-3, 1.0)
+
+    def look(self) -> None:
+        """What they look like: their pictures, or their mesh; and their trails."""
+        said, given, how = self.said, self.given, self.said["drawn"]
+        what, facing = how["as"], how["faces"]
+        turns = ((self.first + self.begins / self.fast * self.second).tolist(), self.again / self.fast * self.second, self.second, self.longest / self.fast * self.second)
+        if what in ("flat", "upright"):
+            facing = what
+        elif what == "stretched" or facing in ("own", "world") and said["from"].get("facing"):
+            facing = "way"
+        if what != "nothing" and (what != "mesh" or given["mesh"] is not None):
+            p = self.particles(self.name)
+            wide = self.wide[[0, 2, 1]] if facing == "own" else np.full(3, self.wide[0])   # (Unity's x, y and z)
+            means = np.array([float(np.abs(s).mean()) for s in (self.sizes if len(self.sizes) == 3 else self.sizes * 3)]) * wide
+            main = self.main_axis()
+            less = self.grown(p, float(wide[main]))
+            shape = means / max(means[main], 1e-9) * less
+            if what == "stretched":
+                size = max(float(self.largest * np.mean(self.tables["How"][1][self.there]) * wide[0]), 1e-6)
+                mesh, shape = _streak(max(how["longer"] + how["faster"] * self.mean / size, 0.01)), np.full(3, less)
+                held = self.pictures.put(mesh, given["look"], "way", wide=shape)
+                for ob in held.objects:
+                    ob.scale = (less,) * 3
+            else:
+                mesh = _solid(self.share, given["mesh"], facing, how["off"]) if what == "mesh" else _quad(self.share, facing, how["off"])
+                held = self.pictures.put(mesh, given["look"], facing, self.beside() if facing == "own" else None, shape, turns, self.uneven)
+            self.show(p, held, facing == "way", moving=what == "stretched" or how["faces"] == "way")
+        t = said["trail"]
+        # what each leaves behind it; or, of a ribbon, what goes from each to the one that came before it
+        if t and given["behind"] is not None and (self.apart or not t["joined"]):
+            p = self.particles(self.name + " " + say("(trails)"))
+            long = max(self.mean * (self.apart if t["joined"] else min(_middle(t["life"]), 1e3) * float(self.life[self.there].mean())) / self.fast, 1e-3)
+            wide = float(self.wide[0]) * narrows(said)[1] * (float(np.abs(self.sizes[0][self.there]).mean()) if t["sized"] else 1.0)
+            mesh = _streak(long, [wide] if t["joined"] else [particles.product([end], [wide])[0] for end in t["wide"]])
+            p.particle_size = 1.0
+            for n, slot in enumerate(p.texture_slots):
+                if slot is not None and slot.use_map_size:
+                    p.texture_slots.clear(n)
+            self.show(p, self.pictures.put(mesh, given["behind"], "way"), True, moving=True)
+
+    def show(self, p, pictures, turns: bool, moving: bool) -> None:
+        """Show some of its particles as those pictures. turns: each is turned the way it goes: as it begins, or, moving, all the way."""
+        p.render_type, p.instance_collection, p.use_whole_collection, p.use_collection_pick_random = "COLLECTION", pictures, False, False
+        p.use_rotation_instance = p.use_scale_instance = True
+        if turns:
+            p.use_rotations, p.rotation_mode, p.rotation_factor_random = True, "VEL", 0.0
+            moving = moving and not self.still
+            p.use_dynamic_rotation, p.angular_velocity_mode, p.angular_velocity_factor = moving, "VELOCITY" if moving else "NONE", 0.0
+        self.settings.append(p)
+
+    def beside(self):
+        """What holds the pictures of a system whose particles are turned as it is."""
+        ob = bpy.data.objects.new(self.name[:50] + " " + say("(turned as it is)"), None)
+        goes = ob.constraints.new("COPY_ROTATION")
+        goes.target = self.holder
+        return ob
+
+
+def _gradient(way: int):
+    """The texture that says how far across a UV map something is, or how far up it."""
+    name = ("Hoard: across", "Hoard: up")[way]
+    held = bpy.data.textures.get((name, None))
+    if held is None:
+        held = bpy.data.textures.new(name, "BLEND")
+        held.use_flip_axis = ("HORIZONTAL", "VERTICAL")[way]
+    return held
+
+
+def _stops(ramp, stops: list) -> None:
+    """A run of colours: [(when, r, g, b, a)]."""
+    stops = stops if len(stops) <= 32 else stops[::math.ceil(len(stops) / 31)] + stops[-1:]
+    for n, (t, *rgba) in enumerate(stops):
+        stop = ramp.elements[n] if n < 2 else ramp.elements.new(min(t, 1.0))
+        stop.position, stop.color = min(t, 1.0), rgba
+
+
+def outgrown(scene, ob) -> bool:
+    """Is a scene longer than a system was made for, or are there more or fewer frames in a second of it?"""
+    first, last, second = ob.get(FITS) or (0, math.inf, fps(scene))
+    return SAID in ob and (abs(second - fps(scene)) > 1e-3 or ob[MARK] == "loops" and (scene.frame_end > last or scene.frame_start < first))
 
 
 def fps(scene) -> float:
@@ -948,12 +951,24 @@ def show(objects, on: bool) -> None:
     for ob in objects:
         ob.hide_render = not on
         ob.hide_set(not on)
+    if on:
+        _woken(bpy.context)
 
 
-def play(ob) -> None:
+def play(context, ob) -> None:
     """Begin a system again, from the frame you're on."""
-    how = next((m for m in ob.modifiers if m.type == "NODES" and m.node_group), None)
-    scene = bpy.context.scene
-    if how is not None and START in how.node_group:
-        put(how, how.node_group[START], scene.frame_current / fps(scene))
+    now = context.scene.frame_current
+    for held in ob.particle_systems:
+        if held.settings.users > 1:   # (not those of another that's like it)
+            held.settings = held.settings.copy()
+        p = held.settings
+        p.frame_end = now + p.frame_end - p.frame_start   # (Blender keeps the end after the beginning)
+        p.frame_start, p.frame_end = now, max(now + 1e-3, p.frame_end)
+    nodes = next((m for m in ob.modifiers if m.type == "NODES" and m.node_group), None)   # (from before Hoard for Blender 0.12)
+    if nodes is not None and START in nodes.node_group:
+        called, begins = nodes.node_group[START], now / fps(context.scene)
+        if hasattr(nodes, "properties"):   # (Blender 5 keeps them somewhere of their own)
+            getattr(nodes.properties.inputs, called).value = begins
+        else:
+            nodes[called] = begins
         ob.update_tag()

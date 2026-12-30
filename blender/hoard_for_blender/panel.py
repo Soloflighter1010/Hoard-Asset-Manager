@@ -919,6 +919,16 @@ class HOARD_PT_particles(_Tab, bpy.types.Panel):
                 row.operator("hoard.play_particles", text="", icon="PLAY").name = ob.name
         if len(those) > MOST_TOGGLES:
             layout.label(text=say("and {} more").format(len(those) - MOST_TOGGLES), translate=False)
+        if any(particles.outgrown(context.scene, ob) for ob in those):
+            col = layout.column(align=True)
+            _wrapped(col, context, say("The scene is longer now, or has another frame rate, than when these came in."), "INFO")
+            col.operator("hoard.fit_particles", icon="FILE_REFRESH")
+        if any(ob.particle_systems for ob in those):
+            col = layout.column(align=True)
+            _wrapped(col, context, say("To see any frame as it should be, play from the first one, or bake them:"))
+            row = col.row(align=True)
+            row.operator("ptcache.bake_all").bake = True
+            row.operator("ptcache.free_bake_all", text="", icon="X")
         cycles = getattr(context.scene, "cycles", None) if context.scene.render.engine == "CYCLES" else None
         if cycles is not None and cycles.transparent_max_bounces < THROUGH:
             col = layout.column(align=True)
@@ -1397,8 +1407,22 @@ class HOARD_OT_play_particles(bpy.types.Operator):
         if ob is None or particles.MARK not in ob:
             return {"CANCELLED"}
         particles.show([ob], True)
-        particles.play(ob)
+        particles.play(context, ob)
         return {"FINISHED"}
+
+
+class HOARD_OT_fit_particles(bpy.types.Operator):
+    """Work the particle systems out again, for the scene as it is now."""
+    bl_idname = "hoard.fit_particles"
+    bl_label = "Fit Them to the Scene"
+    bl_description = "Work these particles out again, as they are in Unity, for the scene's length and frame rate now. What you've changed in their settings goes"
+    bl_options = {"UNDO", "INTERNAL"}
+
+    def execute(self, context):
+        """Those that no longer fit."""
+        those = [ob for ob in particles.of(context.active_object) if particles.outgrown(context.scene, ob)]
+        particles.fill(context, those)
+        return {"FINISHED"} if those else {"CANCELLED"}
 
 
 class HOARD_OT_switch_lighting(bpy.types.Operator):
@@ -1573,6 +1597,6 @@ class HOARD_OT_copy_credits(bpy.types.Operator):
 
 classes = (HoardRow, HoardAsk, HoardPreferences, HOARD_UL_products, HOARD_UL_files, HOARD_OT_reload,
            HOARD_OT_choose_product, HOARD_OT_choose_file, HOARD_OT_open_in, HOARD_OT_resize, HOARD_OT_tick, HOARD_OT_whats_in_it, HOARD_OT_make_picture, HOARD_OT_turn_to, HOARD_OT_choose_folder,
-           HOARD_OT_open_page, HOARD_OT_open_in_hoard, HOARD_OT_open_folder, HOARD_OT_select_product, HOARD_OT_keep_asset, HOARD_OT_send, HOARD_OT_toggle, HOARD_OT_show_particles, HOARD_OT_play_particles, HOARD_OT_switch_lighting, HOARD_OT_add_controls, HOARD_OT_turn_limb, HOARD_OT_turn_body, HOARD_OT_remove_controls,
+           HOARD_OT_open_page, HOARD_OT_open_in_hoard, HOARD_OT_open_folder, HOARD_OT_select_product, HOARD_OT_keep_asset, HOARD_OT_send, HOARD_OT_toggle, HOARD_OT_show_particles, HOARD_OT_play_particles, HOARD_OT_fit_particles, HOARD_OT_switch_lighting, HOARD_OT_add_controls, HOARD_OT_turn_limb, HOARD_OT_turn_body, HOARD_OT_remove_controls,
            HOARD_OT_copy_credits,
            HOARD_PT_library, HOARD_PT_product, HOARD_PT_toggles, HOARD_PT_particles, HOARD_PT_lighting, HOARD_PT_posing, HOARD_PT_send, HOARD_PT_used)

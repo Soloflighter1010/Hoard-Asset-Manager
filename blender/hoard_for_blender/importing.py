@@ -8,6 +8,7 @@ its top objects as a prefab of its own. Nothing here ever turns on Blender's Aut
 """
 # (no "from __future__ import annotations" here: Blender reads the properties from the annotations themselves)
 import contextlib
+import json
 import os
 import shutil
 import tempfile
@@ -734,7 +735,7 @@ def bring_material(context, lib, product, item, held, onto: str = "", slot: int 
         shutil.rmtree(folder, ignore_errors=True)
 
 
-ALL_KINDS = ("objects", "collections", "meshes", "armatures", "materials", "images", "actions", "cameras", "lights", "node_groups")
+ALL_KINDS = ("objects", "collections", "meshes", "armatures", "materials", "images", "actions", "cameras", "lights", "node_groups", "particles", "textures")
 
 
 def _all_held() -> dict:
@@ -785,6 +786,7 @@ def bring_prefab(context, lib, product, item, held, on_avatar: bool, merge: bool
                 mark(thing, product, item)
         mark(top, product, item)
         place(context, made["objects"], how)
+        particles.fill(context, made["objects"])
         if u.missing:
             wrong.append(say("Files it uses that Hoard couldn't find: {}.").format(sum(u.missing.values())))
         if u.prefab.odd:
@@ -879,12 +881,13 @@ def _painters(u, how: preparing.Settings) -> tuple:
             looks[ref] = maker.make(look) if look else None
         return looks[ref]
 
-    def paint(ref):
-        """One of a particle's; None for one that only changes how the whole screen looks."""
-        if ref not in painted:
+    def paint(ref, over: dict):
+        """One of a particle's; None for one that only changes how the whole screen looks. over: what changes over its life (particles.over())."""
+        key = (ref, json.dumps(over, sort_keys=True))
+        if key not in painted:
             said, look = u.package.painted(ref[0])
-            painted[ref] = maker.particle(said, look, particles.COLOUR, particles.UV) if said["how"] != "screen" else None
-        return painted[ref]
+            painted[key] = maker.particle(said, look, over) if said["how"] != "screen" else None
+        return painted[key]
     return maker, material, paint if how.particles else None
 
 
@@ -962,7 +965,7 @@ def _assemble(context, u, item, kits: dict, own, avatar, merge: bool, within: bo
     if work.past:
         text += " " + (say("Shape keys kept at what Unity shows, that were set to more: {}.") if within else
                        say("Shape keys set to more than Unity shows: {}.")).format(len(work.past))
-    text += "".join(" " + t for t in [particles_said(objects, work.given_off)] if t)
+    text += "".join(" " + t for t in [particles_said(objects, work.given_off, work.beyond)] if t)
     text += shape_keys_said(work, u.dressed, u.prefab)
     return text + (" " + say("Its toggles are in Hoard's tab, under Toggles.") if toggles else ""), maker, work.left_out
 
@@ -1014,7 +1017,7 @@ def bring_scene(context, lib, product, item, held, within: bool = True, held_so:
                 if count > 1 and guid in kits:
                     kits[guid].again.add(u.prefab.parts.get(guid, {}).get(number, ("", ""))[1])
             (maker, material, paint), shared, names, alike = _painters(u, how), {}, {}, {}
-            objects, rigs, unplaced, past, how_many, left, toggles, given_off, groups = [], [], [], set(), 0, 0, 0, 0, {}
+            objects, rigs, unplaced, past, how_many, left, toggles, given_off, beyond, groups = [], [], [], set(), 0, 0, 0, 0, set(), {}
             light = lighting.Light(u.baked, u.package.meta, maker.image) if u.baked and u.baked.lit else None
             began = time.monotonic()
             with _Into(context, scene):
@@ -1032,6 +1035,7 @@ def bring_scene(context, lib, product, item, held, within: bool = True, held_so:
                     work = assembling.Assembler(context, part, dressed, kits, own, material, share=shared, names=names, paint=paint, alike=alike, light=light)
                     work.run()
                     given_off += work.given_off
+                    beyond |= work.beyond
                     made = list(work.made.values())
                     unplaced += work.left_out
                     past |= work.past
@@ -1080,6 +1084,7 @@ def bring_scene(context, lib, product, item, held, within: bool = True, held_so:
                 mark(thing, product, item)
         mark(top, product, item)
         place(context, made["objects"], how)
+        particles.fill(context, made["objects"])
         text = say("Imported {}: {} objects.").format(item.name, f"{len(objects) + len(rigs):,}")
         hidden = sum(1 for ob in objects if ob.hide_get())
         said = [say("Parts that are hidden, as they are in Unity: {}.").format(hidden) if hidden else "",
@@ -1087,7 +1092,7 @@ def bring_scene(context, lib, product, item, held, within: bool = True, held_so:
                 ((say("Shape keys kept at what Unity shows, that were set to more: {}.") if within else
                   say("Shape keys set to more than Unity shows: {}.")).format(len(past))) if past else "",
                 say("Its toggles are in Hoard's tab, under Toggles.") if toggles else "",
-                particles_said(made["objects"], given_off), baked_said(light),
+                particles_said(made["objects"], given_off, beyond), baked_said(light),
                 say("Not brought in: {}.").format(not_brought(u.prefab.left)) if u.prefab.left else ""]
         text = " ".join(filter(None, [text, *said]))
         if u.missing:
@@ -1108,11 +1113,13 @@ def bring_scene(context, lib, product, item, held, within: bool = True, held_so:
         shutil.rmtree(folder, ignore_errors=True)
 
 
-def particles_said(objects, given_off: int) -> str:
-    """What the import says of its particle systems: how many, where to switch them, and those that only come from another's particles."""
+def particles_said(objects, given_off: int, beyond: set) -> str:
+    """What the import says of its particle systems: how many, where to switch them, those that only come from another's particles, and what they do
+    in Unity that Blender's don't."""
     count = sum(1 for ob in objects if particles.MARK in ob)
     said = [say("Its particle systems are in Hoard's tab, under Particles: {}.").format(count) if count else "",
-            say("Particle systems left out, as other particles give them off: {}.").format(given_off) if given_off else ""]
+            say("Particle systems left out, as other particles give them off: {}.").format(given_off) if given_off else "",
+            say("What they do in Unity that Blender's particles don't: {}.").format(", ".join(say(what) for what in sorted(beyond))) if beyond else ""]
     return " ".join(filter(None, said))
 
 
