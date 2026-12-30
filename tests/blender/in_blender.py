@@ -19,9 +19,9 @@ import numpy as np
 from mathutils import Euler, Matrix, Vector
 
 NAME = next(a.module for a in bpy.context.preferences.addons if a.module.endswith("hoard_for_blender"))
-session, importing, contents, panel, words, seeing, picturing, sending, keeping, switching, assembling, sketching, preparing = (
+session, importing, contents, panel, words, seeing, picturing, sending, keeping, switching, assembling, sketching, preparing, tinting = (
     importlib.import_module(f"{NAME}.{m}") for m in ("session", "importing", "contents", "panel", "words", "seeing", "picturing", "sending", "keeping", "switching", "assembling",
-                                                     "sketching", "preparing"))
+                                                     "sketching", "preparing", "tinting"))
 failed = []
 
 
@@ -1227,6 +1227,139 @@ def an_avatar_as_unity_has_it():
     same(importing.used_here()[0]["objects"], 5)
 
 
+def lively():
+    """The avatar whose menu moves bones and changes materials: (its objects by name, press(a toggle's name, on, value))."""
+    _, made = put_together("Assets/Kitsu/More/Lively.prefab")
+    rig = made["Kitsu"]
+
+    def press(name, on=True, value=None):
+        """Press one of its toggles, or put a slider somewhere, as the panel does."""
+        [(prefab, toggle)] = [(n, i) for n, i, called, _ in switching.listed(rig[switching.HELD]) if called == name]
+        bpy.context.view_layer.objects.active = rig
+        same(bpy.ops.hoard.toggle(prefab=prefab, toggle=toggle, on=on, **({} if value is None else {"value": value})), {"FINISHED"})
+        bpy.context.view_layer.update()
+    return made, press
+
+
+def a_menu_that_moves_bones_and_parts():
+    wanted = put_together("Assets/Kitsu/More/Posed.prefab")[1]
+    look = lambda made: {"Body": points(made["Body"]), "Hat": points(made["Hat"]), "Jacket": boxes(made["Jacket"], "Chest", "Ribbon", "Ribbon end")}   # noqa: E731
+    wanted = look(wanted)
+    bpy.ops.wm.read_homefile(use_empty=True)
+    made, press = lively()
+    rig = made["Kitsu"]
+    same(sorted(name for _, _, name, _ in switching.listed(rig[switching.HELD])), ["Arm size", "Blue", "Clothes/Jacket", "Fade", "Glow", "Hat off", "Ribbon", "Shine"])
+    same(switching.beyond(rig[switching.HELD]), 2, "one that turns the arm its walking does, and a sound")
+    begins, sleeve = look(made), lambda: [a - b for a, b in zip(boxes(made["Jacket"], "Upper Arm_L"), boxes(made["Body"], "Upper Arm_L"))]
+    apart = sleeve()
+    press("Arm size", value=1.0)
+    press("Ribbon", value=1.0)
+    press("Hat off")
+    for name, at in look(made).items():
+        together(at, wanted[name], f"{name}, as if the prefab had it so")
+    assert (sleeve()[0] - apart[0]).length < 0.05, "the jacket's sleeve is round the bigger arm"
+    size = rig.pose.bones["Upper Arm_L"].scale
+    same([round(v, 3) for v in sorted(size)], [1.5, 2.0, 2.0])
+    press("Arm size", value=0.5)
+    same([round(v, 3) for v in sorted(size)], [1.25, 1.5, 1.5], "halfway")
+    press("Arm size", value=0.0)
+    press("Ribbon", value=0.0)
+    press("Hat off", False)
+    for name, at in look(made).items():
+        together(at, begins[name], f"{name}, back as it began")
+    # what you've posed since stays, and a pose you've cleared begins again
+    ribbon = rig.pose.bones["Ribbon"]
+    mine = Euler((0.3, 0, 0.2)).to_matrix().to_4x4()
+    ribbon.matrix_basis = ribbon.matrix_basis @ mine
+    before = ribbon.matrix_basis.copy()
+    for _ in range(3):
+        press("Ribbon", value=1.0)
+        assert max(abs(a - b) for r, s in zip(ribbon.matrix_basis, before) for a, b in zip(r, s)) > 0.05, "it turns, as you've posed it"
+        press("Ribbon", value=0.0)
+    same([[round(v, 3) for v in row] for row in ribbon.matrix_basis], [[round(v, 3) for v in row] for row in before], "and yours is there after, however often")
+    press("Ribbon", value=1.0)
+    turned = [round(v, 3) for v in ribbon.matrix_basis.to_quaternion() @ mine.to_quaternion().inverted()]
+    ribbon.matrix_basis = Matrix()
+    press("Ribbon", value=0.0)
+    press("Ribbon", value=1.0)
+    same([abs(v) for v in turned], [abs(round(v, 3)) for v in ribbon.matrix_basis.to_quaternion()], "without yours, once it's cleared")
+    # with its pose controls, that turn the arm: it's still resized
+    posing = importlib.import_module(f"{NAME}.posing")
+    press("Ribbon", value=0.0)
+    assert posing.add(bpy.context, rig), "it gets controls"
+    plain = points(made["Body"])
+    press("Arm size", value=1.0)
+    grown = max((a - b).length for a, b in zip(points(made["Body"]), plain))
+    assert grown > 0.02, f"the arm's bigger with its controls on too: {grown}"
+    press("Arm size", value=0.0)
+    together(points(made["Body"]), plain, "and back")
+    # an avatar that's been moved, and one of two
+    rig.location.x += 2
+    second = {o.name for o in put_together("Assets/Kitsu/More/Lively.prefab")[1].values()}
+    other = next(o for o in bpy.data.objects if o.name in second and o.type == "ARMATURE")
+    was = [b.matrix_basis.copy() for b in other.pose.bones]
+    press("Arm size", value=1.0)
+    same(was, [b.matrix_basis for b in other.pose.bones], "only the one you pressed it on")
+
+
+def a_menu_that_changes_materials():
+    made, press = lively()
+    rig, body, jacket = made["Kitsu"], made["Body"], made["Jacket"]
+    skin, silk = body.material_slots[0].material, jacket.material_slots[0].material
+    shader = lambda ob: next(n for n in ob.material_slots[0].material.node_tree.nodes if n.type == "BSDF_PRINCIPLED")   # noqa: E731
+    same((skin.name, silk.name), ("Skin", "Silk"), "as they are, with none of it on")
+    shader(body).inputs["Roughness"].default_value = 0.125   # (yours)
+    press("Blue")
+    blue = body.material_slots[0].material
+    assert blue != skin and blue.name.startswith("Skin"), blue.name
+    same([round(v, 2) for v in blue.diffuse_color], [0, 0, 1, 1])
+    same(look_of(picture_on(blue)[0]), [0.9, 0.7, 0.6], "with its picture still")
+    same(skin.diffuse_color[2] < 0.5, True, "its own is as it was")
+    press("Blue", False)
+    same((body.material_slots[0].material, round(shader(body).inputs["Roughness"].default_value, 3)), (skin, 0.125), "its own again, as you've changed it")
+    same([m.name for m in bpy.data.materials if tinting.OF in m], [], "and the copy's gone")
+    press("Glow", value=1.0)
+    same((round(shader(jacket).inputs["Emission Strength"].default_value, 2), [round(v, 2) for v in shader(jacket).inputs["Emission Color"].default_value[:3]]), (3.0, [0, 1, 0]))
+    press("Shine")
+    kept = {i.name for n in jacket.material_slots[0].material.node_tree.nodes if n.type == "TEX_IMAGE" for i in [n.image]}
+    assert any(name.startswith("matcap") for name in kept), kept
+    same(round(shader(jacket).inputs["Emission Strength"].default_value, 2), 3.0, "both at once")
+    press("Fade", value=0.75)
+    alpha = shader(jacket).inputs["Alpha"].links[0].from_node
+    same((alpha.operation, round(alpha.inputs[1].default_value, 2)), ("MULTIPLY", 0.25), "it's fading away")
+    # saved and opened again, with the download gone: its pictures are in the file
+    path = os.path.join(tempfile.mkdtemp(), "mine.blend")
+    press("Fade", value=0.0)
+    press("Shine", False)
+    press("Glow", value=0.0)
+    same([m.name for m in bpy.data.materials if tinting.OF in m], [])
+    bpy.ops.wm.save_as_mainfile(filepath=path)
+    bpy.ops.wm.open_mainfile(filepath=path)
+    switching._lives.clear()
+    rig, jacket = bpy.data.objects["Kitsu"], bpy.data.objects["Jacket"]
+    shine = next((n, i) for n, i, called, _ in switching.listed(rig[switching.HELD]) if called == "Shine")
+    bpy.context.view_layer.objects.active = rig
+    bpy.ops.hoard.toggle(prefab=shine[0], toggle=shine[1], on=True)
+    image = next(n.image for n in jacket.material_slots[0].material.node_tree.nodes if n.type == "TEX_IMAGE" and n.image.name.startswith("matcap"))
+    assert image.packed_file and image.size[0], "a picture nothing used when it was saved is in the file"
+    # one you've put on yourself is left alone
+    own = bpy.data.materials.new("Mine")
+    jacket.material_slots[0].material = own
+    bpy.ops.hoard.toggle(prefab=shine[0], toggle=shine[1], on=False)
+    bpy.ops.hoard.toggle(prefab=shine[0], toggle=shine[1], on=True)
+    same(jacket.material_slots[0].material, own)
+    # kept text that isn't what it was: the toggle still does the rest
+    keeper = switching._keeper(rig)
+    name = next(k for k in keeper.keys() if k.startswith(switching.LIVE))
+    live = switching.animators.Live.unpack(keeper[name])
+    for bad in ({"moves": {"nodes": [], "of": [[0, "Hat", 7, False]], "movers": [[[], [3], []]]}, "looks": {"materials": [], "tints": [[0, 0]], "told": {}, "pictures": [[1, 2, 3]], "with": []}},
+                {"moves": 3, "looks": [1]}, {"moves": {"nodes": "x"}, "looks": {"materials": 4}}):
+        live.more = bad
+        keeper[name] = live.pack()
+        switching._lives.clear()
+        same(bpy.ops.hoard.toggle(prefab=shine[0], toggle=shine[1], on=True), {"FINISHED"})
+
+
 def moved_and_posed(name):
     """An avatar that's been moved, turned, made bigger and posed since it came in: its objects, by name."""
     first = {o.name: o for o in bring("Whole Avatar", "PREFAB", f"Assets/Kitsu/{name}.prefab")}
@@ -1969,6 +2102,77 @@ def controls_for_the_body():
     same(bpy.ops.hoard.turn_body(on=True), {"CANCELLED"})
 
 
+def a_back_that_bends():
+    """The ring at its chest: move it, and its back bends from its hips up, its head and shoulders with it. Its back's bones still turn on top."""
+    posing = importlib.import_module(f"{NAME}.posing")
+    rig = {o.name: o for o in bring("Whole Avatar", "PREFAB", "Assets/Kitsu/Plain.prefab")}["Kitsu"]
+    bpy.context.view_layer.objects.active = rig
+    own, size = [b.name for b in rig.data.bones], max(rig.dimensions) / max(rig.scale)
+    before = an_avatars_pose(rig, own)
+    same(bpy.ops.hoard.add_controls(), {"FINISHED"})
+    still(rig, before, "nothing moves as they're added")
+    k, pose = posing.body(rig), rig.pose.bones
+    parts, ring = k["parts"], pose[k["reach"]]
+    chest, neck = pose[parts["Chest"][0]], pose["Neck"]
+    same((ring.name, ring.custom_shape_transform, posing._hidden(rig, ring.name)), ("Chest IK", chest, False))
+    assert (ring.head - neck.head).length < 1e-4 * size, "it's where its chest ends"
+
+    def to(way):
+        """Move the ring this far, in the armature."""
+        ring.matrix = Matrix.Translation(way) @ ring.matrix
+        bpy.context.view_layer.update()
+    whole = (neck.head - pose["Spine"].head).length
+    for way in (Vector((0.3, 0, -0.15)), Vector((-0.5, 0.3, -0.3)), Vector((0, -0.4, -0.2))):
+        to(way * whole)
+        assert (neck.head - ring.head).length < 0.01 * whole, f"its back bends to it: {(neck.head - ring.head).length / whole}"
+        now = an_avatars_pose(rig, own)
+        for n in ("Hips", "Foot_L", "Foot_R"):
+            assert (now[n].translation - before[n].translation).length < 1e-2 * size, f"{n} stays where it is"
+        for n in ("Head", "Shoulder_L", "Shoulder_R"):
+            [there] = [now["Chest"] @ before["Chest"].inverted() @ before[n].translation]
+            assert (now[n].translation - there).length < 2e-3 * size and (now[n].translation - before[n].translation).length > 0.1 * whole, f"{n} goes with its chest"
+        for part, (control, _, its) in parts.items():
+            assert (pose[control].head - pose[its].head).length < 1e-3 * size, f"{part}: its joint still meets its control's"
+        ring.location = (0, 0, 0)
+        still(rig, before, "back where it was")
+    # bent, and its back's own controls turned on top: that much, whichever way it's bent
+    to(Vector((0.3, 0, -0.15)) * whole)
+    bent = pose["Chest"].matrix.to_quaternion()
+    mine = Euler((0.1, 0.5, 0.2)).to_quaternion()
+    chest.rotation_quaternion = mine
+    posed = an_avatars_pose(rig, own)
+    turned = posed["Chest"].to_quaternion() @ bent.inverted()
+    assert abs(turned.angle - mine.angle) < 1e-3, (turned.angle, mine.angle)
+    pose[parts["Spine"][0]].rotation_quaternion = Euler((0.2, 0, 0.1)).to_quaternion()
+    posed = an_avatars_pose(rig, own)
+    # its hips take all of it with them
+    hips = pose[k["hold"]]
+    hips.location.x += 0.1 * size
+    now = an_avatars_pose(rig, own)
+    together([now["Neck"].translation - now["Hips"].translation], [posed["Neck"].translation - posed["Hips"].translation], "it goes with its hips")
+    hips.location.x -= 0.1 * size
+    # to its own bones, keyframed by itself, and back
+    scene = bpy.context.scene
+    scene.frame_start = 1
+    scene.frame_set(10)
+    scene.tool_settings.use_keyframe_insert_auto = True
+    try:
+        for frame, on in ((10, False), (20, True)):
+            scene.frame_set(frame)
+            same(bpy.ops.hoard.turn_body(on=on), {"FINISHED"})
+            still(rig, posed, "the pose it's in is kept")
+            same(posing._hidden(rig, ring.name), not on)
+    finally:
+        scene.tool_settings.use_keyframe_insert_auto = False
+    for frame in (1, 9, 10, 15, 19, 20, 30):
+        scene.frame_set(frame)
+        still(rig, posed, f"and on frame {frame}")
+    same([round(v, 4) for v in ring.location], [0, 0, 0], "nothing's left for it to bend")
+    same(bpy.ops.hoard.remove_controls(), {"FINISHED"})
+    still(rig, posed, "without them")
+    same([b.name for b in rig.data.bones], own)
+
+
 def controls_for_the_body_that_are_keyframed():
     """From its controls to its own bones, keyframed by itself: nothing changes on the frames before. And one that's animated goes on as it is."""
     posing = importlib.import_module(f"{NAME}.posing")
@@ -2168,6 +2372,7 @@ def controls_from_before_there_were_any_for_the_body():
     rig = {o.name: o for o in bring("Whole Avatar", "PREFAB", "Assets/Kitsu/Plain.prefab")}["Kitsu"]
     with_a_tail(rig)
     whole, posing.body_of = (posing.body_of, posing.tails_of), lambda rig: {}
+    reach, posing._set_reach = posing._set_reach, lambda *_: None
     posing.tails_of = lambda rig: []
     try:
         same((posing.lacking(rig), bpy.ops.hoard.add_controls(), bpy.ops.hoard.add_controls(), posing.body(rig), posing.lacking(rig)), (False, {"FINISHED"}, {"CANCELLED"}, {}, False))
@@ -2178,8 +2383,14 @@ def controls_from_before_there_were_any_for_the_body():
     reach_up(rig, k["Left arm"], 0.4)
     own = [b.name for b in rig.data.bones if "hoard_helper" not in b]
     posed = an_avatars_pose(rig, own)
-    same((bpy.ops.hoard.add_controls(), posing.kept(rig), len(posing.body(rig)["parts"]), list(posing.tails(rig)), posing.lacking(rig)), ({"FINISHED"}, k, 7, ["Tail"], False))
+    same((bpy.ops.hoard.add_controls(), posing.kept(rig), len(posing.body(rig)["parts"]), list(posing.tails(rig)), posing.lacking(rig)), ({"FINISHED"}, k, 7, ["Tail"], True))
     still(rig, posed, "in its pose")
+    posing._set_reach = reach
+    pose = rig.pose.bones
+    pose[posing.body(rig)["parts"]["Spine"][0]].rotation_quaternion = Euler((0.3, 0.1, 0)).to_quaternion()
+    posed = an_avatars_pose(rig, own)
+    same((posing.body(rig)["reach"], posing.lacking(rig), bpy.ops.hoard.add_controls(), posing.body(rig)["reach"], posing.lacking(rig)), (None, True, {"FINISHED"}, "Chest IK", False), "one from 0.12")
+    still(rig, posed, "in its pose, though its back's turned")
     same(bpy.ops.hoard.add_controls(), {"CANCELLED"}, "it has them all")
     same(bpy.ops.hoard.remove_controls(), {"FINISHED"})
     still(rig, posed, "without them")
@@ -2372,6 +2583,21 @@ def an_avatars_constraints():
                 assert turned[name].rotation_difference(turned["Upper Arm_R"]).angle < 1e-3
                 continue
             assert turned[name].angle < 1e-3 and shift[name].length < 1e-4, f"{name}'s do nothing"
+        # one that's held is still yours to pose: how you turn, move and size it by hand goes on top, and it goes on as its constraint has it
+        held, by = rig.pose.bones["Upper Arm_R"], rig.pose.bones["Upper Arm_L"]
+        rests = held.parent.matrix @ held.parent.bone.matrix_local.inverted() @ held.bone.matrix_local
+        begins, at = held.matrix_basis.copy(), held.matrix.copy()
+        yours = Matrix.Translation(at.translation + Vector((0.05, 0, 0))) @ Euler((0.2, 0.9, 0.1)).to_matrix().to_4x4() @ Matrix.Scale(1.2, 4) @ Matrix.Translation(at.translation).inverted()
+        goes = []
+        for turn in ((0.3, 0.8, 0.5), (0, 0, 0), (0.6, -0.4, 0)):
+            by.matrix_basis, held.matrix_basis = Euler(turn).to_matrix().to_4x4(), begins
+            bpy.context.view_layer.update()
+            without = held.matrix.copy()
+            held.matrix_basis = rests.inverted() @ yours @ rests @ begins
+            bpy.context.view_layer.update()
+            assert max(abs(a - b) for r, s in zip(held.matrix, yours @ without) for a, b in zip(r, s)) < 1e-3, f"yours goes on top: {held.matrix} {yours @ without}"
+            goes.append(without.to_quaternion())
+        assert all(a.rotation_difference(b).angle > 0.1 for a, b in zip(goes, goes[1:])), "and it's still held"
 
 
 def an_outfits_constraints_on_the_avatar_thats_here():
@@ -3721,12 +3947,12 @@ for t in [the_library, choosing_a_product, a_unity_avatar_with_its_textures, sav
           one_that_wont_come_out_doesnt_stop_the_rest, the_next_goes_in_the_products_own, esc_between_two, without_textures, a_zip_with_its_textures_beside_it, a_package_in_a_zip, every_kind_of_model, a_blend_file, a_blend_file_asks,
           pictures, from_edit_mode, what_wont_open, a_catalog_something_else_changed, the_credits, a_search_while_it_reloads,
           a_folder_chosen_from_an_open_file, a_newer_download, its_icons_and_words, its_own_words_and_not_blenders, a_name_keeps_its_room, big_pictures, every_press_makes_them_bigger, the_files_in_a_product_are_pictures_too, an_image_drawn_big_is_sharp, pictures_are_read_a_few_at_a_time,
-          each_file_has_a_picture, one_damaged_image_doesnt_stop_the_others, whats_in_a_prefab, from_a_unity_project, a_model_of_yours_goes_to_a_unity_project, only_in_the_projects_own_assets, kept_in_the_asset_browser, a_picture_of_something_of_your_own, a_pictures_edge_is_mended, animated_pictures, an_avatar_as_unity_has_it, an_outfit_goes_on_the_avatar_thats_here, an_outfit_with_no_avatar_to_go_on,
+          each_file_has_a_picture, one_damaged_image_doesnt_stop_the_others, whats_in_a_prefab, from_a_unity_project, a_model_of_yours_goes_to_a_unity_project, only_in_the_projects_own_assets, kept_in_the_asset_browser, a_picture_of_something_of_your_own, a_pictures_edge_is_mended, animated_pictures, an_avatar_as_unity_has_it, a_menu_that_moves_bones_and_parts, a_menu_that_changes_materials, an_outfit_goes_on_the_avatar_thats_here, an_outfit_with_no_avatar_to_go_on,
           into_a_collection_thats_hidden, an_avatar_whose_model_was_unpacked, an_outfit_thats_unusual_in_every_way, how_big_an_outfits_bones_become, an_avatars_toggles, toggles_of_what_an_avatar_is_given, one_model_used_twice, a_hard_part_on_an_outfits_own_bone, a_model_with_one_top_node,
           a_models_own_materials, two_groups_of_one_bone, a_bone_scaled_to_nothing, the_list_after_a_new_file, how_far_an_import_has_got, a_prefab_thats_stopped_leaves_nothing, prefabs_with_something_missing, a_unity_material,
           a_prefabs_particle_systems, an_avatars_particles, particles_that_hardly_come, particles_go_as_unity_says, particles_that_grow_one_way, particles_joined_by_a_ribbon, particles_are_as_old_as_they_look, particles_looks_and_settings, a_camera_or_you_they_face, particles_that_play_again, particles_whichever_frame_youre_on, many_particles_in_a_long_scene, only_some_particles_leave_a_trail, particles_arent_what_a_material_goes_on, a_picture_of_particles, particles_with_a_matcap, particles_from_before, a_whole_unity_scene, a_scenes_baked_lighting, two_parts_of_one_mesh_each_have_their_own_light, lighting_in_another_package, a_lit_part_goes_to_unity_as_it_was, baked_lighting_left_out, a_scene_from_a_unity_project, a_scene_thats_stopped_leaves_nothing, a_crowded_scene,
           a_scene_short_of_memory_stops_and_leaves_nothing,
-          shape_keys_blender_never_writes, shape_keys_an_outfits_prefab_sets, shape_keys_set_past_what_unity_shows, bones_in_collections, bones_that_are_added, constraints_bones_arent_sent_to_unity, controls_to_pose_an_avatar, controls_of_one_thats_renamed_shared_or_at_rest, controls_of_one_thats_hidden, controls_that_are_keyframed, an_outfit_on_an_avatar_with_controls, controls_for_the_body, controls_for_the_body_that_are_keyframed, controls_for_a_tail, controls_for_a_tail_that_are_keyframed, whose_tail_it_is, controls_from_before_there_were_any_for_the_body, controls_you_deleted_some_of, whose_body_it_is, controls_of_a_body_with_joints_in_one_place, whose_limbs_they_are, ticks_in_other_folders_and_searches, a_drop_thats_refused, armatures_that_arent_merged, a_bone_a_prefab_puts_a_mesh_on_instead,
+          shape_keys_blender_never_writes, shape_keys_an_outfits_prefab_sets, shape_keys_set_past_what_unity_shows, bones_in_collections, bones_that_are_added, constraints_bones_arent_sent_to_unity, controls_to_pose_an_avatar, controls_of_one_thats_renamed_shared_or_at_rest, controls_of_one_thats_hidden, controls_that_are_keyframed, an_outfit_on_an_avatar_with_controls, controls_for_the_body, a_back_that_bends, controls_for_the_body_that_are_keyframed, controls_for_a_tail, controls_for_a_tail_that_are_keyframed, whose_tail_it_is, controls_from_before_there_were_any_for_the_body, controls_you_deleted_some_of, whose_body_it_is, controls_of_a_body_with_joints_in_one_place, whose_limbs_they_are, ticks_in_other_folders_and_searches, a_drop_thats_refused, armatures_that_arent_merged, a_bone_a_prefab_puts_a_mesh_on_instead,
           an_avatars_constraints, an_outfits_constraints_on_the_avatar_thats_here, a_matcap, a_material_onto_a_part, what_dragging_a_material_lights_up, a_card_goes_with_the_pointer,
           a_drag_begins_once_blender_is_done_with_the_press, a_material_can_be_dragged_by_its_picture, a_product_in_its_folders, drawings_of_whats_in_a_unity_project, switched_off_and_on,
           settings_before_an_import, a_model_bigger_and_at_the_cursor, a_prefab_as_you_choose, a_material_without_its_matcaps, a_scene_bigger_and_at_the_cursor]:

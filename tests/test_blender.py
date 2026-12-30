@@ -87,7 +87,7 @@ def everything(folder: Path) -> dict:
     return {p.relative_to(folder).as_posix(): (p.stat().st_mtime_ns, p.stat().st_size) for p in folder.rglob("*")}
 
 
-AVATARS = [f"{name}.prefab" for name in ("All unpacked", "Breath", "Fitted", "Held", "Kitsu", "Mine again", "Mine", "Plain", "Unpacked")]   # of the sample's
+AVATARS = [f"{name}.prefab" for name in ("All unpacked", "Breath", "Fitted", "Held", "Kitsu", "Lively", "Mine again", "Mine", "Plain", "Posed", "Unpacked")]   # of the sample's
 
 
 class WhichPrefabsAreAvatars(Built):
@@ -272,7 +272,7 @@ class YourUnityProjects(Built):
         held = self.contents.look_in_project(self.lib, p, self.home / "kept")
         names = {k: sorted(i.name for i in held.of(k)) for k in self.contents.ORDER}
         self.assertEqual(names["MODEL"], ["Cape.fbx", "House.fbx", "Jacket.fbx", "Kitsu.fbx", "Odd.fbx", "Old jacket.fbx", "Posts.fbx", "Single.fbx", "not seen yet.fbx"], "not what Unity passes by, nor its own Library")
-        self.assertEqual(names["MATERIAL"], ["Base.mat", "Cloth.mat", "Red.mat", "Shiny.mat", "Skin.mat", "Spark.mat"], "with those of packages kept in it")
+        self.assertEqual(names["MATERIAL"], ["Base.mat", "Cloth.mat", "Red.mat", "Shiny.mat", "Silk.mat", "Skin.mat", "Spark.mat"], "with those of packages kept in it")
         self.assertIn("Kitsu.prefab", names["AVATAR"])
         self.assertIn("Jacket.prefab", names["PREFAB"])
         self.assertEqual((names["BLEND"], names["IMAGE"]), ([], ["Light 0.hdr", "Light 1.hdr", "cloth.png", "mask.png", "matcap.png", "skin.png"]))

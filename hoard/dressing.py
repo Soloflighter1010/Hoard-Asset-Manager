@@ -85,6 +85,7 @@ class Dressed:
         self.after: list[tuple[Node, str, dict | None]] = []
         self.switches: list = []
         self.live = None   # the animators of its menu's switches, kept with it (toggles.Kept), or None
+        self.beyond = 0    # how many of its menu's toggles and sliders do nothing you'd see here (a sound, or a game's setting)
         self.rest: dict[Node, bool] = {}
         self.from_switches = 0
         self.cut: dict[Node, list[tuple[int, int, set[tuple[int, int]]]]] = {}

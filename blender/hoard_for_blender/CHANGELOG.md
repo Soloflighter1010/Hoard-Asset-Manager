@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.13.0
+
+- **An avatar's whole menu.** Its animators are kept with it, so its toggles and sliders work out together, as they do in VRChat. A radial
+  puppet is a slider, and a two-axis puppet is a slider for each way it moves.
+- **Toggles and sliders do more.** They resize, move and turn bones and parts (a body's size, ears that go up), change a material's colours,
+  glow, matcaps, transparency and how far it's dissolved, put another material on a part, and leave out tiles of a UV map.
+- **What you've done yourself is kept.** Pose a bone, and a slider that moves it goes on from there. Change a material, and it's as you left
+  it once the toggle is off.
+- **It says how much of a menu has nothing to show in Blender,** such as sounds, or a camera's own controls.
+- **Bend the back by the chest.** An avatar's pose controls have a ring at its chest: move it, and the back bends from the hips up, the head
+  and shoulders with it. You can still turn each bone of the body on top. For an avatar that has its controls already, choose **Add the Rest
+  of Its Controls**.
+- **Twist bones are yours to pose.** A bone that one of the avatar's constraints turns, such as a twist bone, can now be turned, moved and
+  sized by hand too, and goes on following its constraint. Import the avatar again to have this.
+
 ## 0.12.0
 
 - **Pose controls that join up.** The bones you turn an avatar's body with now go from joint to joint, from its hips to its head, with a line

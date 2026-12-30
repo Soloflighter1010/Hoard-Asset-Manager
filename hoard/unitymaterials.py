@@ -7,6 +7,8 @@ Blender's material from it, and Look inside finds a material's pictures with it.
 """
 from __future__ import annotations
 
+import re
+
 from . import unityyaml
 from .unityyaml import num, whole
 
@@ -14,6 +16,14 @@ MAX_READ = 4 << 20               # a material larger than this isn't one
 MAIN = ("_MainTex", "_BaseMap", "_BaseColorMap", "_MainTexture", "_Albedo", "_BaseTex", "_Texture", "_DiffuseMap")   # best first
 NORMAL = ("_BumpMap", "_NormalMap", "_NormalTex")
 _KNOWN = {"0000000000000000f000000000000000", "933532a4fcc9baf4fa0491de14d08ed7"}   # Unity's Standard, and URP's Lit
+# Every setting look() goes by, and only a few more: a shader has thousands, and an avatar's are kept with it for its toggles (told())
+COUNTS = re.compile(r"_(Main|Base)?Color|_MainTex(HSVG|_ST)?|_(Base|BaseColor|Diffuse|Bump|Normal)Map(_ST)?|_(MainTexture|Albedo|BaseTex|Texture|NormalTex)(_ST)?|_BumpScale|"
+                    r"_Cutoff|_Cull(Mode)?|_Mode|_Surface|_AlphaClip|_AlphaToMask|_AlphaMod|_AlphaPremultiply|_SrcBlend|_TransparentMode|_Invisible|_lilToonVersion|_WorkflowMode|"
+                    r"_Use(Shadow|BumpMap|Emission|Reflection|MatCap(2nd)?)|_(Enable)?Emission(Map|Mask|Color|Strength|Blend|BaseColorAsMap|HueShift(Enabled)?)?[1-3]?(_ST)?|"
+                    r"_Metallic(GlossMap(_ST)?)?|_Smoothness|_Gloss(iness|MapScale)|_Mochie(BRDF|Metallic\w*|Roughness\w*)|_MainColorAdjustToggle|_MainHueShift(Toggle)?|_Saturation|"
+                    r"_MainBrightness|_MatCap\w*|_Matcap[2-4]?(Mask\w*|Color|Intensity|Border|Normal|Rotation|BaseColorMix|EmissionStrength|Enable|Replace|Multiply|Add|Screen|Mixed|_ST)?|"
+                    r"_GlobalMaskTexture\w*|_EnableDissolve|_DissolveAlpha[0-9]?|_DissolveTextureColor|_ShaderOptimizerEnabled|shader_is_using_thry_editor|_LightingMode|"
+                    r"_ForgotToLockMaterial|_LightingRampType")
 # lilToon's plain shaders that draw everything (with an outline, or without): its others cut out or fade by the alpha
 _LIL_SOLID = {"df12117ecd77c31469c224178886498e", "efa77a80ca0344749b4f19fdd5891cbe"}
 
@@ -111,6 +121,73 @@ def shader_of(m: Material) -> str:
     return "urp" if "_Surface" in m.floats or "_BaseMap" in m.pictures or "_WorkflowMode" in m.floats else "standard"
 
 
+def plain(name: str) -> str:
+    """A material's name as its shader's tools write it in a setting's: letters and numbers."""
+    return re.sub(r"[^0-9a-z]", "", name.lower())
+
+
+def _own_name(m: Material) -> str:
+    """What the settings that are only this material's end with, for a mesh with several (Poiyomi's Renamed ones), as plain() has it."""
+    return plain(m.tags.get("thry_rename_suffix") or m.name)
+
+
+def setting_of(m: Material, name: str) -> tuple[str, str]:
+    """(which of a material's settings a name in an animation is, which part of it: "" or one of r g b a x y z w), or ("", "") for none that
+    says how it looks here: one with another material's name after it, say."""
+    name, _, part = name.partition(".")
+    if COUNTS.fullmatch(name):
+        return (name, part) if m.tags.get(name + "Animated") != "2" else ("", "")
+    own = _own_name(m)
+    for at in [n for n, c in enumerate(name) if c == "_" and n > 1] if own else ():
+        if COUNTS.fullmatch(name[:at]) and plain(name[at:]) == own:
+            return name[:at], part
+    return "", ""
+
+
+def told(m: Material, props: dict[str, float]) -> Material:
+    """A material with some of its settings changed, as an animation does: props {a setting, as the animation names it: its value}."""
+    out = Material()
+    for k in Material.__slots__:
+        held = getattr(m, k)
+        setattr(out, k, {n: list(v) if isinstance(v, list) else dict(v) if isinstance(v, dict) else v for n, v in held.items()} if isinstance(held, dict) else held)
+    for given, value in props.items():
+        name, part = setting_of(m, given)
+        if not name:
+            continue
+        if not part:
+            out.floats[name] = value
+        elif name.endswith("_ST") and name not in out.colours:
+            picture, at = out.pictures.get(name[:-3]), "xyzw".find(part)
+            if picture and at >= 0:   # (how often a picture is repeated, then how far it's moved)
+                picture["scale" if at < 2 else "offset"] = [value if n == at % 2 else v for n, v in enumerate(picture["scale" if at < 2 else "offset"])]
+        else:
+            at = max("rgba".find(part), "xyzw".find(part))
+            if at >= 0:
+                out.colours.setdefault(name, [1.0, 1.0, 1.0, 1.0])[at] = value
+    return out
+
+
+def kept(m: Material) -> dict:
+    """What look() and told() need of a material, to keep as text: from_kept() is the way back."""
+    only = {n: v for n, v in m.tags.items() if n == "thry_rename_suffix" or v == "2" and n.endswith("Animated") and COUNTS.fullmatch(n[:-8])}
+    held = lambda d: {n: v for n, v in d.items() if COUNTS.fullmatch(n)}   # noqa: E731
+    return {"name": m.name, "shader": m.shader, "queue": m.queue, "words": sorted(w for w in m.words if w == "_EMISSION"), "tags": only,
+            "pictures": held(m.pictures), "floats": held(m.floats), "colours": held(m.colours)}
+
+
+def from_kept(said: dict) -> Material:
+    """A material from what kept() says of it. Raises ValueError, TypeError, KeyError or AttributeError for what it never said."""
+    out = Material()
+    out.name, out.shader, out.queue, out.words = str(said["name"]), str(said["shader"]), int(said["queue"]), {str(w) for w in said["words"]}
+    out.tags = {str(n): str(v) for n, v in said["tags"].items()}
+    out.pictures = {str(n): {"guid": str(p["guid"]), "scale": [float(v) for v in p["scale"]][:2], "offset": [float(v) for v in p["offset"]][:2]} for n, p in said["pictures"].items()}
+    out.floats = {str(n): float(v) for n, v in said["floats"].items()}
+    out.colours = {str(n): [float(v) for v in c][:4] for n, c in said["colours"].items()}
+    if any(len(c) != 4 for c in out.colours.values()) or any(len(p[k]) != 2 for p in out.pictures.values() for k in ("scale", "offset")):
+        raise ValueError(said["name"])
+    return out
+
+
 def as_light(colour) -> list[float]:
     """A colour as a screen shows it (sRGB), as Unity keeps one that isn't a glow's, as the light it is (linear), as Blender takes it."""
     return [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in colour]
@@ -121,14 +198,15 @@ def look(m: Material) -> dict:
     ([r, g, b, a], as light: Unity keeps it as a screen shows it), "hsv" ([hue moved by, saturation, brightness] or None), "alpha" ("SOLID", "CUT" or "BLEND"), "cutoff", "bump" (the
     normal map's strength), "metallic", "smooth" (0 to 1, times what's in the metal picture), "metal_in" and "smooth_in" (which of the
     metal picture's channels, "R", "G", "B" or "A", each is; "-G" for one that says how rough instead), "glow" ([r, g, b]), "strength"
-    (of the glow), "glow_mask" (a picture of where it glows), "glow_over" (whether it glows where it's see-through too), "matcaps" ([matcap()'s],
+    (of the glow), "glow_mask" (a picture of where it glows), "glow_over" (whether it glows where it's see-through too), "glow_hue" (its hue
+    moved by, 0 to 1), "left" (how much of it is left, 0 to 1, by what makes it vanish), "matcaps" ([matcap()'s],
     the first laid first), "two_sided", "toon"}."""
     f, kind = m.floats, shader_of(m)
     first = lambda names, held, otherwise=None: next((held[n] for n in names if n in held), otherwise)   # noqa: E731
     on = lambda name, otherwise=1.0: f.get(name, otherwise) > 0.5   # noqa: E731
     out = {"name": m.name, "main": first(MAIN, m.pictures), "colour": list(first(("_Color", "_BaseColor", "_MainColor"), m.colours, [1.0, 1.0, 1.0, 1.0])),
            "normal": first(NORMAL, m.pictures), "bump": f.get("_BumpScale", 1.0), "emission": None, "glow": [0.0, 0.0, 0.0], "strength": 0.0,
-           "glow_mask": None, "glow_over": False, "metal": None, "metallic": 0.0, "smooth": 0.0, "metal_in": "R", "smooth_in": None, "hsv": None, "alpha": "SOLID", "cutoff": f.get("_Cutoff", 0.5),
+           "glow_mask": None, "glow_over": False, "glow_hue": 0.0, "left": 1.0, "metal": None, "metallic": 0.0, "smooth": 0.0, "metal_in": "R", "smooth_in": None, "hsv": None, "alpha": "SOLID", "cutoff": f.get("_Cutoff", 0.5),
            "matcaps": [c for c in (poiyomis_matcap(m, n) for n in ("", "2", "3", "4")) if c] if kind == "poiyomi" else
            [c for c in (liltoons_matcap(m, n) for n in ("", "2nd")) if c] if kind == "liltoon" else [],
            "two_sided": f.get("_Cull", 2.0) < 0.5 or f.get("_CullMode", 2.0) < 0.5, "toon": kind in ("liltoon", "poiyomi")}
@@ -137,6 +215,7 @@ def look(m: Material) -> dict:
         if mode == 0 and m.shader and m.shader not in _LIL_SOLID and (m.queue >= 2450 or m.queue == -1 and f.get("_AlphaToMask", 0) > 0.5):
             mode = 1 if m.queue < 3000 else 2
         out["alpha"] = {0: "SOLID", 1: "CUT"}.get(mode, "BLEND")
+        out["left"] = 0.0 if on("_Invisible", 0.0) else 1.0
         if not on("_UseBumpMap", 0.0):
             out["normal"] = None
         if on("_UseEmission", 0.0):
@@ -157,6 +236,11 @@ def look(m: Material) -> dict:
             out["glow_over"] = out["alpha"] == "BLEND" and on("_AlphaPremultiply", 0.0) and whole(f.get("_SrcBlend"), 0) == 1
             if on("_EmissionBaseColorAsMap" + n, 0.0) and not out["emission"]:
                 out["emission"] = out["main"]
+            if on("_EmissionHueShiftEnabled" + n, 0.0):
+                out["glow_hue"] = f.get("_EmissionHueShift" + n, 0.0) % 1.0
+        if on("_EnableDissolve", 0.0) and out["alpha"] != "SOLID":   # (it goes, bit by bit, or becomes another picture where that has a colour)
+            gone = sum(max(v, 0.0) for n, v in f.items() if re.fullmatch(r"_DissolveAlpha[0-9]?", n))
+            out["left"] = 1.0 - min(gone, 1.0) * (1.0 - min(max(m.colours.get("_DissolveTextureColor", [1.0] * 4)[3], 0.0), 1.0))
         if on("_MochieBRDF", 0.0):
             maps, which = m.pictures.get("_MochieMetallicMaps"), lambda name, o: "RGBA"[min(max(whole(f.get(name), o), 0), 3)]   # noqa: E731
             # (its smoothness is called roughness in the file, and smoothness to whoever sets it)
@@ -193,7 +277,7 @@ def look(m: Material) -> dict:
     if most > 1:
         out["glow"], out["strength"] = [c / most for c in out["glow"]], out["strength"] * most
     out["colour"] = [*as_light(min(max(c, 0.0), 1.0) for c in out["colour"][:3]), min(max(out["colour"][3], 0.0), 1.0)]
-    for k in ("metallic", "smooth", "cutoff"):
+    for k in ("metallic", "smooth", "cutoff", "left"):
         out[k] = min(max(out[k], 0.0), 1.0)
     return out
 
@@ -244,8 +328,13 @@ def liltoons_matcap(m: Material, n: str) -> dict | None:
 
 def needed(seen: dict) -> list[str]:
     """The GUIDs of the pictures a look needs."""
-    return list(dict.fromkeys([*(seen[k]["guid"] for k in ("main", "normal", "emission", "metal", "glow_mask") if seen[k]),
-                               *(p["guid"] for c in seen["matcaps"] for p in (c["picture"], *(mask for mask, _, _ in c["masks"])))]))
+    return list(dict.fromkeys(guid for guid, _ in shown(seen)))
+
+
+def shown(seen: dict) -> list[tuple[str, bool]]:
+    """[(the GUID of a picture a look needs, whether it's numbers, not colours)]."""
+    return list(dict.fromkeys([*((seen[k]["guid"], k in ("normal", "metal", "glow_mask")) for k in ("main", "normal", "emission", "metal", "glow_mask") if seen[k]),
+                               *(p for c in seen["matcaps"] for p in ((c["picture"]["guid"], False), *((mask["guid"], True) for mask, _, _ in c["masks"])))]))
 
 
 def pictures(m: Material) -> list[str]:

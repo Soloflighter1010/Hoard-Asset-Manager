@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import base64
 import json
+import math
 import re
 import zlib
 
@@ -27,6 +28,8 @@ WRONG = (TypeError, ValueError, AttributeError, KeyError, Unreadable, RecursionE
 CLIP, CONTROLLER, SCRIPT, TREE, STEP, STATE, MACHINE = 74, 91, 114, 206, 1101, 1102, 1107
 ANIMATOR = 95                    # (an animation that sets one of the animator's own values)
 TRANSFORM = 4                    # (one that moves, turns or sizes a part)
+AT, TURN, SIZE, ANGLES = "m_LocalPosition", "m_LocalRotation", "m_LocalScale", "localEulerAnglesRaw"   # what it sets of it, as Unity calls them
+PLACES = (("m_PositionCurves", AT, "xyz"), ("m_RotationCurves", TURN, "xyzw"), ("m_ScaleCurves", SIZE, "xyz"), ("m_EulerCurves", ANGLES, "xyz"))
 # What VRChat gives an animator of someone standing still, seen by someone else
 STILL = {"IsLocal": 0.0, "Upright": 1.0, "Grounded": 1.0, "TrackingType": 3.0, "AvatarVersion": 3.0, "ScaleFactor": 1.0, "ScaleFactorInverse": 1.0,
          "EyeHeightAsMeters": 1.5, "EyeHeightAsPercent": 0.5}
@@ -42,9 +45,15 @@ def dicts(value) -> list[dict]:
     return [v for v in value if isinstance(v, dict)] if isinstance(value, list) else []
 
 
+def turned(x: float, y: float, z: float) -> tuple[float, float, float, float]:
+    """Unity's three angles (in degrees: turned by z first, then x, then y) as one turn: a quaternion, x y z w."""
+    (sx, cx), (sy, cy), (sz, cz) = ((math.sin(math.radians(a) / 2), math.cos(math.radians(a) / 2)) for a in (x, y, z))
+    return cy * sx * cz + sy * cx * sz, sy * cx * cz - cy * sx * sz, cy * cx * sz - sy * sx * cz, cy * cx * cz + sy * sx * sz
+
+
 class Clip:
     """An animation: curves {(a path, what kind of thing, its field): [(when, what)]}, swaps {(a path, a field): (GUID, number)}, length
-    and loops."""
+    and loops; and turns, the paths of what it turns, and angles, those it turns by angles."""
 
     def __init__(self, fields: dict):
         self.curves: dict[tuple[str, int, str], list[tuple[float, float]]] = {}
@@ -54,28 +63,39 @@ class Clip:
             keys = [(num(k.get("time")), num(k.get("value"))) for k in dicts(held.get("m_Curve") if isinstance(held, dict) else None)]
             if keys:
                 self.curves[(text(c.get("path")), whole(c.get("classID")), text(c.get("attribute")))] = keys
-        for c in dicts(fields.get("m_ScaleCurves")):   # (some avatars hide a part by making it nothing)
-            held = c.get("curve")
-            keys = [(num(k.get("time")), k.get("value")) for k in dicts(held.get("m_Curve") if isinstance(held, dict) else None)]
-            for axis in "xyz" if keys and all(isinstance(v, dict) for _, v in keys) else "":
-                self.curves.setdefault((text(c.get("path")), TRANSFORM, f"m_LocalScale.{axis}"), [(t, num(v.get(axis), 1.0)) for t, v in keys])
+        for held_in, field, axes in PLACES:   # (some avatars hide a part by making it nothing; a slider sizes the bones of a body)
+            for c in dicts(fields.get(held_in)):
+                held = c.get("curve")
+                keys = [(num(k.get("time")), k.get("value")) for k in dicts(held.get("m_Curve") if isinstance(held, dict) else None)]
+                for axis in axes if keys and all(isinstance(v, dict) for _, v in keys) else "":
+                    self.curves.setdefault((text(c.get("path")), TRANSFORM, f"{field}.{axis}"), [(t, num(v.get(axis), 1.0 if held_in == "m_ScaleCurves" else 0.0)) for t, v in keys])
         for c in dicts(fields.get("m_PPtrCurves")):
             keys = dicts(c.get("curve"))
             if keys:
                 self.swaps[(text(c.get("path")), text(c.get("attribute")))] = pointer(keys[-1].get("value"))
+        self.angles = {path for path, what, field in self.curves if what == TRANSFORM and field.startswith(ANGLES)}
+        self.turns = self.angles | {path for path, what, field in self.curves if what == TRANSFORM and field.startswith(TURN)}
         said = fields.get("m_AnimationClipSettings")
         self.loops = isinstance(said, dict) and str(said.get("m_LoopTime")) == "1"
         self.length = max((keys[-1][0] for keys in self.curves.values()), default=0.0)
 
     def at(self, share: float | None = None) -> dict[tuple[str, int, str], float]:
-        """What it sets, that far through it: once it's over, when share is None (or as it begins, for one that goes round)."""
+        """What it sets, that far through it: once it's over, when share is None (or as it begins, for one that goes round). How something's
+        turned is always a quaternion's four, TURN, also where the animation has its angles."""
         if share is None:
-            return {k: keys[0][1] if self.loops else keys[-1][1] for k, keys in self.curves.items()}
+            return self.quaternions({k: keys[0][1] if self.loops else keys[-1][1] for k, keys in self.curves.items()})
         when, out = min(max(share, 0.0), 1.0) * self.length, {}
         for k, keys in self.curves.items():
             after = next((n for n, (t, _) in enumerate(keys) if t >= when), len(keys) - 1)
             (t0, v0), (t1, v1) = keys[max(after - 1, 0)], keys[after]
             out[k] = v1 if t1 <= t0 or when >= t1 else v0 if when <= t0 else v0 + (v1 - v0) * (when - t0) / (t1 - t0)
+        return self.quaternions(out)
+
+    def quaternions(self, out: dict) -> dict:
+        """What it sets, with angles as the turn they are: 175 and -170 degrees are near each other, and between them isn't 2."""
+        for path in self.angles:
+            three = [out.pop((path, TRANSFORM, f"{ANGLES}.{axis}"), 0.0) for axis in "xyz"]
+            out.update({(path, TRANSFORM, f"{TURN}.{axis}"): v for axis, v in zip("xyzw", turned(*three))})
         return out
 
 
@@ -298,7 +318,12 @@ class _Animator:
         clip = self.reader.clip(guid or self.guid, number)
         if clip is None:
             return
-        for k, value in clip.at(share).items():
+        said = clip.at(share)
+        for path in clip.turns:   # (a turn is the same one with all its signs changed: as what it's added to has them)
+            four = [(path, TRANSFORM, f"{TURN}.{axis}") for axis in "xyzw"]
+            if sum(said.get(k, 0.0) * sums.get(k, (0.0,))[0] for k in four) < 0:
+                said.update({k: -said[k] for k in four if k in said})
+        for k, value in said.items():
             held = sums.setdefault(k, [0.0, 0.0])
             held[0] += value * weight
             held[1] += weight
@@ -363,6 +388,7 @@ class Live:
         self.files, self.fx, self.shared = files, fx, shared
         self.settled: dict[tuple, Said] = {}   # {(which of them, its settings): what it sets}
         self.known: dict[str, set[str]] = {}    # {a controller's GUID: the settings it has}
+        self.more: dict = {}                    # (what's kept with it: numbers and words only)
 
         def read(guid: str, limit: int) -> bytes | None:
             """A file, read once."""
@@ -443,6 +469,32 @@ class Live:
                     swaps[(part, int(slot[1]))] = to
         return seen, keyed
 
+    def moved(self, state: dict, which, stands) -> dict:
+        """{what they move, turn or size: [where it is, how it's turned (x y z w), how big it is]}, in what it's in, with the settings as state
+        has them. which(which of the animators, a path, AT or TURN or SIZE) is what that is, or None when it's not to be; stands(it): the same
+        as it is with no animator."""
+        out: dict = {}
+        for n, said in enumerate(self.said(state)):
+            mine: dict[tuple[str, str], dict[str, tuple[float, float]]] = {}
+            for (path, what, field), told in said.floats.items():
+                kind, _, axis = field.partition(".")
+                if what == TRANSFORM and kind in (AT, TURN, SIZE) and axis in tuple("xyzw" if kind == TURN else "xyz"):
+                    mine.setdefault((path, kind), {})[axis] = told
+            for (path, kind), axes in mine.items():
+                it = which(n, path, kind)
+                if it is None:
+                    continue
+                if it not in out:
+                    out[it] = [list(v) for v in stands(it)]
+                held = out[it][(AT, TURN, SIZE).index(kind)]
+                way = -1 if kind == TURN and sum(value * held["xyzw".index(axis)] for axis, (value, _) in axes.items()) < 0 else 1
+                for axis, (value, share) in axes.items():
+                    held["xyzw".index(axis)] = value * way + (1 - share) * held["xyzw".index(axis)]
+        for held in out.values():
+            long = math.sqrt(sum(v * v for v in held[1]))
+            held[1] = [v / long for v in held[1]] if long > 1e-6 else [0.0, 0.0, 0.0, 1.0]
+        return out
+
     def worn(self) -> set[tuple[str, str, tuple[str, int]]]:
         """Every material an animation that was read puts on something: {(its path, the field, (a GUID, a number))}."""
         return {(path, field, to) for clip in self.reader.clips.values() if clip is not None for (path, field), to in clip.swaps.items() if to[0]}
@@ -479,9 +531,9 @@ class Live:
         return {g: self.files[g] for g, held in self.reader.files.items() if held and g in self.files}
 
     def pack(self) -> str:
-        """All of it as text, small, to keep: or "" when that's more than MAX_KEPT."""
+        """All of it as text, small, to keep, with more ({anything that goes with it}): or "" when that's more than MAX_KEPT."""
         said = {"files": {g: base64.b64encode(data).decode() for g, data in self.used().items()},
-                "fx": [[g, own, whose] for g, own, whose in self.fx], "shared": {str(k): sorted(v) for k, v in self.shared.items()}}
+                "fx": [[g, own, whose] for g, own, whose in self.fx], "shared": {str(k): sorted(v) for k, v in self.shared.items()}, "more": self.more}
         out = base64.b64encode(zlib.compress(json.dumps(said).encode(), 9)).decode()
         return out if len(out) <= MAX_KEPT else ""
 
@@ -495,6 +547,8 @@ class Live:
                 return None
             files = {str(g): base64.b64decode(str(data).encode()) for g, data in said["files"].items()}
             fx = [(str(g), {str(k): float(v) for k, v in own.items()}, int(whose)) for g, own, whose in said["fx"]]
-            return cls(files, fx, {int(k): {str(p) for p in v} for k, v in said["shared"].items()})
+            out = cls(files, fx, {int(k): {str(p) for p in v} for k, v in said["shared"].items()})
+            out.more = said["more"] if isinstance(said.get("more"), dict) else {}
+            return out
         except (ValueError, TypeError, KeyError, AttributeError, zlib.error, RecursionError):
             return None

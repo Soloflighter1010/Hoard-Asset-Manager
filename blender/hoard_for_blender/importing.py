@@ -948,7 +948,7 @@ def _assemble(context, u, item, kits: dict, own, avatar, merge: bool, within: bo
         ob.select_set(True)   # (what's hidden can't be)
     context.view_layer.objects.active = avatar if worn else work.rigs[0].ob if work.rigs else objects[0]
     text = say("Put {} on {}.").format(item.name, avatar.name) if worn else say("Imported {}.").format(item.name)
-    toggles = switching.keep(work, u.dressed, avatar if worn else work.rigs[0].ob if work.rigs else objects[0], body) if how.toggles else 0
+    toggles = switching.keep(work, u.dressed, avatar if worn else work.rigs[0].ob if work.rigs else objects[0], body, maker if how.unity_looks else None) if how.toggles else 0
     for rig in () if worn else work.rigs:
         posing.remember(rig.ob, u.dressed.human, rig.nodes)
     if not how.hide:
@@ -1043,7 +1043,7 @@ def bring_scene(context, lib, product, item, held, within: bool = True, held_so:
                         done, failed = constraining.hold(context, work, part, {}, set(), work.rigs[0].ob if work.rigs else None, assembling.Matrix())
                         how_many, left = how_many + done, left + failed
                     if made and how.toggles:
-                        toggles += switching.keep(work, dressed, work.rigs[0].ob if work.rigs else made[0])
+                        toggles += switching.keep(work, dressed, work.rigs[0].ob if work.rigs else made[0], maker=maker if how.unity_looks else None)
                     for rig in work.rigs:
                         posing.remember(rig.ob, dressed.human, rig.nodes)
                     if not how.hide:

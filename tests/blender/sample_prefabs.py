@@ -7,7 +7,18 @@ from __future__ import annotations
 import struct
 import zlib
 
-from hoard import fbxparts
+from hoard import animators, fbxparts
+
+# What Lively.prefab's menu does: {an animation: (what it sets, as clip() has it, and what it moves)}
+ARM = "Armature/Hips/Spine/Chest/Shoulder_L/Upper Arm_L"
+SILK, SKIN = ("Jacket/Jacket", 137), ("Body", 137)
+LIVELY = {"Arm 1": ([], [(ARM, "Scale", (1, 1, 1))]), "Arm 2": ([], [(ARM, "Scale", (2, 1.5, 2))]), "Arm up": ([], [(ARM, "Euler", (0, 20, 60))]),
+          "Ribbon left": ([], [("Jacket/Armature/Hips/Spine/Chest/Ribbon", "Euler", (30, 0, 175))]), "Ribbon right": ([], [("Jacket/Armature/Hips/Spine/Chest/Ribbon", "Euler", (30, 0, -165))]),
+          "Hat off": ([], [("Hat", "Position", (0.25, 2.5, 0)), ("Hat", "Scale", (0.5, 0.5, 0.5))]),
+          "Blue": ([(*SKIN, f"material._Color.{c}", v) for c, v in zip("rgba", (0, 0, 1, 1))], []),
+          "Dark": ([(*SILK, "material._EmissionStrength", 0)], []), "Glowing": ([(*SILK, "material._EmissionStrength", 3)], []),
+          "Shine": ([(*SILK, "material._MatcapEnable", 1)], []), "There": ([(*SILK, "material._DissolveAlpha", 0)], []), "Gone": ([(*SILK, "material._DissolveAlpha", 1)], []),
+          "Heard": ([("Hat", 82, "m_Volume", 1)], [])}
 
 GUID = {n: f"{k:032x}" for k, n in enumerate((
     "Kitsu.fbx", "Jacket.fbx", "Kitsu.prefab", "Mine.prefab", "Mine again.prefab", "Jacket.prefab", "Hat.prefab", "Fish.prefab", "Skin.mat", "Cloth.mat",
@@ -16,7 +27,8 @@ GUID = {n: f"{k:032x}" for k, n in enumerate((
     "Cape.fbx", "All unpacked.prefab", "Cape alone.prefab", "Odd.fbx", "Odd.prefab", "Held.prefab", "Moved.prefab", "Shiny.mat", "matcap.png", "mask.png", "Held jacket.prefab",
     "Showroom.unity", "Lamp.prefab", "Lamps.unity", "Fitted.prefab", "Crowd.unity", "Sparks.prefab", "Spark.mat", "Camp.unity", "Breath.prefab",
     "Lit.unity", "Baked.unity", "Lost.unity", "House.fbx", "LightingData.asset", "Lost lighting.asset", "Light 0.hdr", "Light 1.hdr", "Apart.unity", "Apart lighting.asset",
-    "Posts.unity", "Posts lighting.asset", "Posts.fbx", "Menu.asset", "Clothes menu.asset"), 0xE00)}
+    "Posts.unity", "Posts lighting.asset", "Posts.fbx", "Menu.asset", "Clothes menu.asset", "Lively.prefab", "Posed.prefab", "Silk.mat", "Lively.controller", "Lively menu.asset",
+    *(f"{n}.anim" for n in LIVELY)), 0xE00)}
 CUBE = "{fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}"
 NONE = "{fileID: 0}"
 DESCRIPTOR = "{fileID: 542108242, guid: 67cc4cb7839cd3741b63733d5adf0442, type: 3}"
@@ -173,11 +185,37 @@ def material(name: str, picture: str | None, floats: dict | None = None, tags: d
                 {k: "{" + ", ".join(f"{c}: {n}" for c, n in zip("rgba", v)) + "}"} for k, v in (colours or {}).items())]}}))
 
 
-def clip(name: str, *curves) -> bytes:
-    """An animation that sets [(a path, what kind of thing, its field, a value)]."""
+def clip(name: str, *curves, moves=()) -> bytes:
+    """An animation that sets [(a path, what kind of thing, its field, a value)], and moves [(a path, "Position", "Euler" (its angles) or "Scale", to
+    what)]."""
+    ways = {f"m_{kind}Curves": [{"curve": {"serializedVersion": 2, "m_Curve": [{"serializedVersion": 3, "time": 0, "value": xyz(*to)}]}, "path": path} for path, k, to in moves if k == kind]
+            for kind in dict.fromkeys(kind for _, kind, _ in moves)}
     return text((74, 7400000, "AnimationClip", {"m_Name": name, "m_FloatCurves": [
         {"curve": {"serializedVersion": 2, "m_Curve": [{"serializedVersion": 3, "time": 0, "value": value}]}, "attribute": field, "path": path, "classID": kind,
-         "script": NONE} for path, kind, field, value in curves], "m_PPtrCurves": [], "m_AnimationClipSettings": {"m_LoopTime": 0}}))
+         "script": NONE} for path, kind, field, value in curves], "m_PPtrCurves": [], **ways, "m_AnimationClipSettings": {"m_LoopTime": 0}}))
+
+
+def layered(*layers, params=("A", "B")) -> bytes:
+    """An animator with a layer for each of layers: [([(a Bool setting that has to be on)], an animation's GUID)], tried in order, from
+    nothing, or (a Float setting, [(where, an animation's GUID)]) for a blend tree. params: the Bool ones."""
+    things = [(91, 1, "AnimatorController", {"m_AnimatorParameters": [{"m_Name": p, "m_Type": 4} for p in params] + [{"m_Name": s, "m_Type": 1} for s in dict.fromkeys(["Size", *(steps[0] for steps in layers if isinstance(steps[0], str))])],
+                                             "m_AnimatorLayers": [{"m_StateMachine": here(1000 * n + 2), "m_DefaultWeight": 1, "m_SyncedLayerIndex": -1}
+                                                                  for n in range(1, len(layers) + 1)]})]
+    for n, steps in enumerate(layers, 1):
+        at = 1000 * n
+        if isinstance(steps[0], str):
+            things += [(1107, at + 2, "AnimatorStateMachine", {"m_DefaultState": here(at + 3), "m_AnyStateTransitions": []}),
+                       (1102, at + 3, "AnimatorState", {"m_Motion": here(at + 4), "m_WriteDefaultValues": 1}),
+                       (206, at + 4, "BlendTree", {"m_BlendType": 0, "m_BlendParameter": steps[0], "m_Childs": [
+                           {"m_Motion": "{fileID: 7400000, guid: " + g + ", type: 2}", "m_Threshold": t} for t, g in steps[1]]})]
+            continue
+        things += [(1107, at + 2, "AnimatorStateMachine", {"m_DefaultState": here(at + 3), "m_AnyStateTransitions": [here(at + 100 + k) for k in range(len(steps))]}),
+                   (1102, at + 3, "AnimatorState", {"m_Motion": "{fileID: 0}", "m_WriteDefaultValues": 1})]
+        for k, (needs, clip_guid) in enumerate(steps):
+            things += [(1102, at + 10 + k, "AnimatorState", {"m_Motion": "{fileID: 7400000, guid: " + clip_guid + ", type: 2}", "m_WriteDefaultValues": 1}),
+                       (1101, at + 100 + k, "AnimatorStateTransition", {"m_Conditions": [{"m_ConditionMode": 1, "m_ConditionEvent": p, "m_EventTreshold": 0}
+                                                                                        for p in needs], "m_DstState": here(at + 10 + k), "m_HasExitTime": 0})]
+    return text(*things)
 
 
 def values(**given) -> bytes:
@@ -316,7 +354,9 @@ def package(kitsu: bytes, jacket: bytes, single: bytes, cape: bytes, odd: bytes)
     - Sparks.prefab: particle systems and nothing else (sparks()).
     - Breath.prefab: the avatar with its model unpacked, and beside its skeleton something else called Head. In that is a particle system that
       begins switched off: its toggle switches it on, and VRCFury puts it in the avatar's head.
-    The last seven are in a folder of their own. Shiny.mat has a matcap, half added to its colour where its mask is dark.
+    - Lively.prefab: Kitsu.prefab, whose jacket is of silk, with a menu that resizes and turns an arm, turns the jacket's ribbon, lifts the hat, and
+      changes its materials (LIVELY). Posed.prefab: Kitsu.prefab with those things where that menu puts them, all the way.
+    The last nine are in a folder of their own. Shiny.mat has a matcap, half added to its colour where its mask is dark.
     """
     of = {}
     for name, data in (("Kitsu.fbx", kitsu), ("Jacket.fbx", jacket), ("Single.fbx", single), ("Cape.fbx", cape), ("Odd.fbx", odd)):
@@ -414,7 +454,25 @@ def package(kitsu: bytes, jacket: bytes, single: bytes, cape: bytes, odd: bytes)
     files["Breath.prefab"] = text(*unpacked(kitsu, "Kitsu.fbx"), (114, 5, "MonoBehaviour", {"m_GameObject": here(1000), "m_Enabled": 1, "m_Script": DESCRIPTOR, "m_Name": ""}),
         *thing(400, "Head", 1001), *thing(410, "Breath", 401, (0, 1.5, 0.25), [*particles(412, 410, rate=10), fury(415, 410, ("ShowInFirstPerson", {})),
             fury(416, 410, ("Toggle", {"name": "Effects/Breath", "state": does(1), "defaultOn": 0, "slider": 0}), ("ObjectToggleAction", {"obj": here(410), "mode": 0}))], on=0))
-    folder = lambda name: "More" if name in ("Breath.prefab", "Odd.prefab", "Held.prefab", "Held jacket.prefab", "Moved.prefab", "Fitted.prefab", "Sparks.prefab") else "Models" if name.endswith(".fbx") else "Animator" if name.endswith((".controller", ".anim", ".asset")) else "Materials" if name.endswith(".mat") else ""   # noqa: E731
+    motion = lambda name: GUID[f"{name}.anim"]   # noqa: E731
+    files.update({f"{name}.anim": clip(name, *sets, moves=moves) for name, (sets, moves) in LIVELY.items()})
+    files["Lively.controller"] = layered([(["Arm up"], motion("Arm up"))], ("Arm size", [(0, motion("Arm 1")), (1, motion("Arm 2"))]),
+                                         ("Ribbon", [(0, motion("Ribbon left")), (1, motion("Ribbon right"))]), [(["Hat off"], motion("Hat off"))], [(["Blue"], motion("Blue"))],
+                                         ("Glow", [(0, motion("Dark")), (1, motion("Glowing"))]), [(["Shine"], motion("Shine"))], ("Fade", [(0, motion("There")), (1, motion("Gone"))]),
+                                         [(["Purr"], motion("Heard"))], params=("Arm up", "Hat off", "Blue", "Shine", "Purr"))
+    files["Lively menu.asset"] = menu("Lively", *({"name": n, "type": 102, "parameter": n} for n in ("Arm up", "Hat off", "Blue", "Shine", "Purr")),
+                                      *({"name": n, "type": 203, "subParameters": [n]} for n in ("Arm size", "Ribbon", "Glow", "Fade")))
+    files["Silk.mat"] = material("Silk", "cloth.png", {"_ShaderOptimizerEnabled": 0, "_Mode": 2, "_EnableEmission": 1, "_EmissionStrength": 0, "_MatcapEnable": 0, "_MatcapReplace": 1,
+                                                       "_EnableDissolve": 1, "_DissolveAlpha": 0}, more={"_Matcap": "matcap.png"},
+                                 colours={"_EmissionColor": (0, 1, 0, 1), "_DissolveTextureColor": (1, 1, 1, 0)})
+    files["Lively.prefab"] = text(used(MINE, "Kitsu.prefab", [
+        (110, "baseAnimationLayers.Array.data[1].animatorController", ref("Lively.controller", 9100000, 2)), (110, "expressionsMenu", ref("Lively menu.asset", 11400000, 2)),
+        (inside(WORN_ONE, 204), "m_Materials.Array.data[0]", ref("Silk.mat", 2100000, 2))]))
+    at = lambda number, field, value: [(number, f"{field}.{axis}", v) for axis, v in zip("xyzw", value)]   # noqa: E731
+    files["Posed.prefab"] = text(used(MINE, "Kitsu.prefab", [
+        *at(inside(KITSU, body("Transform", "Upper Arm_L")), "m_LocalScale", (2, 1.5, 2)), *at(inside(WORN_ONE, inside(COAT, ribbon)), "m_LocalRotation", animators.turned(30, 0, -165)),
+        *at(inside(HAT, 11), "m_LocalPosition", (0.25, 2.5, 0)), *at(inside(HAT, 11), "m_LocalScale", (0.5, 0.5, 0.5))]))
+    folder = lambda name: "More" if name in ("Lively.prefab", "Posed.prefab", "Breath.prefab", "Odd.prefab", "Held.prefab", "Held jacket.prefab", "Moved.prefab", "Fitted.prefab", "Sparks.prefab") else "Models" if name.endswith(".fbx") else "Animator" if name.endswith((".controller", ".anim", ".asset")) else "Materials" if name.endswith(".mat") else ""   # noqa: E731
     return ({GUID[n]: ("/".join(filter(None, ("Assets/Kitsu", folder(n), n))), data) for n, data in files.items()},
             {GUID["Kitsu.fbx"]: meta("Kitsu.fbx", {"Skin": "Skin.mat"}), GUID["Old jacket.fbx"]: meta("Old jacket.fbx", {}), GUID["Single.fbx"]: meta("Single.fbx", {}),
              GUID["Cape.fbx"]: meta("Cape.fbx", {}), GUID["Odd.fbx"]: meta("Odd.fbx", {}) + b"    importBlendShapeDeformPercent: 1\n",
