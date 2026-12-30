@@ -1119,7 +1119,7 @@ def particles_said(objects, given_off: int, beyond: set) -> str:
     count = sum(1 for ob in objects if particles.MARK in ob)
     said = [say("Its particle systems are in Hoard's tab, under Particles: {}.").format(count) if count else "",
             say("Particle systems left out, as other particles give them off: {}.").format(given_off) if given_off else "",
-            say("What they do in Unity that Blender's particles don't: {}.").format(", ".join(say(what) for what in sorted(beyond))) if beyond else ""]
+            say("What they do in Unity that Blender's particles don't: {}.").format(", ".join(sorted(beyond))) if beyond else ""]
     return " ".join(filter(None, said))
 
 

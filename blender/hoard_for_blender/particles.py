@@ -469,7 +469,7 @@ def narrows(said: dict) -> tuple:
 def beyond(said: dict) -> list:
     """What a system does that Blender's own particles don't, in words."""
     moves, t = said["moves"], said["trail"]
-    return [*said["left"], *(["ribbons that join them"] if t and t["joined"] else []), *(["going round in circles"] if moves and not all(map(particles.nothing, moves["round"])) else [])]
+    return [*map(say, said["left"]), *([say("ribbons that join them")] if t and t["joined"] else []), *([say("going round in circles")] if moves and not all(map(particles.nothing, moves["round"])) else [])]
 
 
 def _middle(ends: list) -> float:
