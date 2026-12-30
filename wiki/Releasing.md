@@ -282,6 +282,10 @@ picture says what each number is. `python scripts/docs_pictures.py` takes them a
 it to that script, then put its line and its list in the page and in its two translations. The products in them are
 the ones the website credits, so nothing else is needed to take them.
 
+Hoard for Blender's are taken in Blender itself (Linux, with Xvfb), by `python scripts/docs_pictures_blender.py`, when its
+tab changes. What it brings in is the mascot, made into an avatar with clothes to switch, sparkles and a room to stand
+in, so nobody's avatar is in them. What's shown, and what's numbered, is in `promo/blender/docs.py`.
+
 ## Checks on every change
 
 **Check** runs for every pull request and every push to `main`: the tests on Ubuntu and Windows (browser tests

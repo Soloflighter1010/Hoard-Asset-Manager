@@ -1,4 +1,4 @@
-<!-- Translated from Hoard-for-Blender (English 984d45b1385a). When the English page changes: python3 scripts/wiki_translations.py --diff -->
+<!-- Translated from Hoard-for-Blender (English 6aa6eb0659ae). When the English page changes: python3 scripts/wiki_translations.py --diff -->
 <p><sub><a href="Hoard-for-Blender">English</a> · <a href="Hoard-for-Blenderの使い方">日本語</a> · <b>한국어</b> · AI의 도움을 받아 영어판에서 번역한 페이지예요. 영어판과 내용이 다르면 영어판이 맞는 정보예요. 이상한 번역을 찾으면 <a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=translation.yml">번역 수정</a>으로 알려 주세요.</sub></p>
 
 **Hoard for Blender**는 Hoard가 다운로드한 것을 Blender로 가져와요. 파일을 찾거나, 압축을 풀거나, 다시 다운로드하지 않고 모델을 가져올 수 있어요. Blender 4.0 이상에서 쓸 수 있어요.
@@ -8,6 +8,14 @@
 ## 할 수 있는 일
 
 3D 뷰의 사이드바를 열고(**N** 키) **Hoard** 탭을 고르세요.
+
+![3D 뷰 옆의 Hoard 탭과 가져온 마스코트](https://hoard.furryup.link/img/docs/blender-tab-ko.webp)
+
+1. 보여 줄 것: 다운로드한 것이나 Unity 프로젝트.
+2. 이름, 제작자, 스토어, 태그로 검색해요.
+3. 큰 그림이나 목록, 그리고 그림의 크기.
+4. 상품의 이름을 눌러 골라요.
+5. Blender에서 쓸 것이 들어 있지 않은 상품을 숨겨요.
 
 - **상품 찾기:** Hoard가 다운로드한 모든 것이 그림과 함께 나와요. 이름, 제작자, 스토어, 태그로 검색하거나, 한 스토어나 [세트](세트) 하나만 볼 수 있어요. **Blender에서 열 수 있을 만한 것만**은 모델, `.blend` 파일, 압축 파일이 하나도 없는 상품을 숨겨요.
 - **원하는 크기로.** 상품은 큰 이미지로 한 페이지씩 나와요. **+**와 **-** 돋보기로 더 크게도 작게도 할 수 있어요. 이미지가 사이드바 너비에 꽉 차면, 사이드바 가장자리를 끌어 넓혀 보세요. 이미지도 함께 커져요. 그 옆의 **이미지**와 **목록**으로 이미지와 목록을 바꿀 수 있어요. 고른 방식은 Blender가 기억해요.
@@ -31,6 +39,14 @@
 화면은 Blender의 언어에 맞춰 영어, 일본어, 한국어로 나와요.
 
 ## 다운로드에 든 것 보기
+
+![고른 상품과 그 다운로드에 든 파일](https://hoard.furryup.link/img/docs/blender-product-ko.webp)
+
+1. 다운로드에 든 것을 종류별로.
+2. 파일의 이름을 눌러 골라요. 옆의 버튼으로 가져와요.
+3. **가져오기**로 고른 것을 가져와요.
+4. 톱니바퀴로 [가져오기 설정](#가져오기-설정)을 보여 줘요.
+5. **들어 있는 것**으로 가져오지 않고 파트 목록을 봐요.
 
 - **폴더별로**(0.7.0). 파일이 많으면 들어 있는 폴더별로 보여요. 폴더를 누르면 열리고, 목록 위의 줄을 누르면 밖으로 나가요. 검색 옆의 폴더 버튼으로 끄면 긴 목록 하나로 나와요. 파일이 어디서 왔는지는 아이콘으로 따로 보여요. Unity 패키지는 상자, `.zip`은 zip, 프로젝트나 패키지가 파일을 두는 **Assets**와 **Packages**는 드라이브이고, **Packages** 안의 패키지도 상자예요. 모두가 들어 있는 폴더는 맨 위에 테두리로 둘러서 나와요.
 - **검색**(0.7.0). 파일 이름이나 들어 있는 폴더 이름에 있는 단어를 입력하세요. 모든 폴더에서 찾고, **프리팹**, **모델** 등의 옆에 있는 숫자는 맞는 것이 몇 개인지 알려 줘요.
