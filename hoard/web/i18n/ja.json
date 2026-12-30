@@ -1078,6 +1078,7 @@
  "Library updated": "ライブラリを更新しました",
  "Stopped before Hoard's browser was installed. The install will start again next time.": "Hoardのブラウザーをインストールする前に停止しました。次回またインストールを始めます。",
  "Saving images for offline use: {0} of {1}": "オフライン用に画像を保存中:{0}/{1}",
+ "Choose a folder for it, by its full path.": "フォルダーを完全なパスで選んでください。",
  "Choose the folder as a full path, such as E:\\VRChat\\Hoard.": "フォルダーはE:\\VRChat\\Hoardのようなフルパスで選んでください。",
  "That folder isn't there. Connect its drive, or create the folder, then add it.": "そのフォルダーはありません。ドライブを接続するかフォルダーを作ってから、追加してください。",
  "That's a shortcut (a link). Choose the folder it leads to.": "それはショートカット(リンク)です。リンク先のフォルダーを選んでください。",

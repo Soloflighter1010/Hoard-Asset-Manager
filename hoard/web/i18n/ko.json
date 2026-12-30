@@ -1078,6 +1078,7 @@
  "Library updated": "라이브러리를 업데이트했어요",
  "Stopped before Hoard's browser was installed. The install will start again next time.": "Hoard 브라우저를 설치하기 전에 멈췄어요. 다음에 다시 설치를 시작해요.",
  "Saving images for offline use: {0} of {1}": "오프라인용 이미지 저장 중: {0}/{1}",
+ "Choose a folder for it, by its full path.": "폴더를 전체 경로로 골라 주세요.",
  "Choose the folder as a full path, such as E:\\VRChat\\Hoard.": "폴더는 E:\\VRChat\\Hoard처럼 전체 경로로 고르세요.",
  "That folder isn't there. Connect its drive, or create the folder, then add it.": "그 폴더가 없어요. 드라이브를 연결하거나 폴더를 만든 뒤 추가하세요.",
  "That's a shortcut (a link). Choose the folder it leads to.": "그것은 바로 가기(링크)예요. 연결된 폴더를 고르세요.",
