@@ -890,8 +890,9 @@ class HOARD_PT_toggles(_Tab, bpy.types.Panel):
                 at = sliders[(prefab, toggle)]
                 row = col.row(align=True)
                 row.label(text=own, icon="IPO_LINEAR", translate=False)
+                low = switching.lows(str(holder.get(switching.HELD))).get((prefab, toggle), 0.0)
                 for step in switching.STEPS:
-                    op = row.operator("hoard.toggle", text=f"{round(step * 100)}", depress=abs(at - step) < 0.01, translate=False)
+                    op = row.operator("hoard.toggle", text=f"{round((low + step * (1 - low)) * 100)}", depress=abs(at - step) < 0.01, translate=False)
                     op.prefab, op.toggle, op.on, op.value = prefab, toggle, step > 0, step
                 continue
             op = col.operator("hoard.toggle", text=own, icon="CHECKBOX_HLT" if on else "CHECKBOX_DEHLT", depress=on, translate=False)

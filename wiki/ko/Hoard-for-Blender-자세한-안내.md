@@ -1,4 +1,4 @@
-<!-- Translated from Hoard-for-Blender-Guide (English 060707822bdf). When the English page changes: python3 scripts/wiki_translations.py --diff -->
+<!-- Translated from Hoard-for-Blender-Guide (English 69640904f7ff). When the English page changes: python3 scripts/wiki_translations.py --diff -->
 <p><sub><a href="Hoard-for-Blender-Guide">English</a> · <a href="Hoard-for-Blender詳しいガイド">日本語</a> · <b>한국어</b> · AI의 도움을 받아 영어판에서 번역한 페이지예요. 영어판과 내용이 다르면 영어판이 맞는 정보예요. 이상한 번역을 찾으면 <a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=translation.yml">번역 수정</a>으로 알려 주세요.</sub></p>
 
 [Hoard for Blender](Hoard-for-Blender-사용법)의 모든 것을 하나씩 설명하는 페이지예요. 모든 버튼과 설정, 가져오기가 파일에 무엇을 하는지, 메시지가 무슨 뜻인지 알 수 있어요. 무엇을 할 수 있는지 빠르게 보고 싶다면 [Hoard for Blender 사용법](Hoard-for-Blender-사용법)이 더 짧아요.
@@ -353,7 +353,7 @@ PhysBones, 콘택트, 라이트, 사운드, 애니메이션은 Unity에 남아�
 - 토글은 다른 작업처럼 되돌릴 수 있어요.
 - 120개까지 나와요.
 
-의상 선택처럼 아바타의 같은 파라미터를 쓰는 토글은 VRChat에서처럼 하나를 켜면 나머지가 꺼져요. 메뉴의 레이디얼 퍼펫은 슬라이더가 되고, 0, 25, 50, 75, 100 버튼으로 움직여요. 아바타의 애니메이터도 함께 저장되니, 메뉴의 토글과 슬라이더는 VRChat에서처럼 함께 맞춰 움직여요. 2축 퍼펫은 나오지 않아요.
+의상 선택처럼 아바타의 같은 파라미터를 쓰는 토글은 VRChat에서처럼 하나를 켜면 나머지가 꺼져요. 메뉴의 레이디얼 퍼펫은 슬라이더가 되고, 0, 25, 50, 75, 100 버튼으로 움직여요. 아바타의 애니메이터도 함께 저장되니, 메뉴의 토글과 슬라이더는 VRChat에서처럼 함께 맞춰 움직여요. 다른 토글과 함께일 때만 무언가를 바꾸는 토글도 나와요. 2축 퍼펫은 움직이는 방향마다 -100부터 100까지의 슬라이더가 돼요. 토글은 파츠에 다른 머티리얼을 입히거나, 메시 하나로 된 옷의 토글처럼 Poiyomi나 lilToon 머티리얼이 UV 타일을 지우게 할 수도 있어요. 머티리얼의 다른 설정, 페이스 트래킹, 컨스트레인트, 카메라는 그대로예요.
 
 ## 포즈 컨트롤
 
@@ -724,7 +724,7 @@ Hoard 전체의 [문제 해결](문제-해결)을 보세요. 거기서 **문제 
 
 ### VRChat 아바타의 메뉴를 전부 가져올 수 있나요?
 
-메뉴의 토글, 버튼, 슬라이더와 VRCFury 토글은 [토글](#토글)에 나와요. 2축 퍼펫은 아직 나오지 않아요.
+메뉴의 토글, 버튼, 슬라이더, 퍼펫과 VRCFury 토글은 [토글](#토글)에 나와요. 머티리얼의 다른 설정, 페이스 트래킹, 컨스트레인트, 카메라만 바꾸는 것은 아직 나오지 않아요.
 
 ### `.blend` 파일을 링크할 수 없는 이유는요?
 

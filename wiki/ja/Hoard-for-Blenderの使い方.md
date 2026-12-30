@@ -1,4 +1,4 @@
-<!-- Translated from Hoard-for-Blender (English ba90b015b3a8). When the English page changes: python3 scripts/wiki_translations.py --diff -->
+<!-- Translated from Hoard-for-Blender (English a62d0b3b9952). When the English page changes: python3 scripts/wiki_translations.py --diff -->
 <p><sub><a href="Hoard-for-Blender">English</a> · <b>日本語</b> · <a href="Hoard-for-Blender-사용법">한국어</a> · AIの助けを借りて英語版から翻訳したページです。英語版と内容が違うときは、英語版が正しい情報です。おかしな訳を見つけたら<a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=translation.yml">翻訳の修正</a>で教えてください。</sub></p>
 
 **Hoard for Blender** は、HoardがダウンロードしたものをBlenderに持ち込みます。ファイルを探したり、展開したり、もう一度ダウンロードしたりせずに、モデルをインポートできます。Blender 4.0以降で使えます。
@@ -119,7 +119,7 @@ Unityパッケージのプレハブは、作者やあなたが設定したまま
 - オフにすると、シェイプキーは取り込んだときの値に戻ります。
 - 衣装の切り替えのように、アバターの同じパラメーターを使うトグルは、VRChatと同じく、ひとつをオンにすると他がオフになります。
 - メニューのラジアルパペットはスライダーになり、0から100のボタンで動かせます。メニューのトグルは、VRChatと同じく組み合わせて動きます。
-- 2軸のパペットは並びません。
+- 2軸のパペットは、動く向きごとにスライダーになります。トグルはパーツのマテリアルを替えたり、PoiyomiやlilToonのマテリアルのUVのタイルを消したりもできます。
 
 ### ポーズ用コントロール
 

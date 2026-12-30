@@ -159,6 +159,15 @@ def sliders(text: str) -> dict[tuple[int, int], float]:
         return {}
 
 
+@lru_cache(maxsize=8)
+def lows(text: str) -> dict[tuple[int, int], float]:
+    """The sliders that go below 0: {(which prefab's, which toggle): their least}."""
+    try:
+        return {(n, i): _low(t) for n, s in enumerate(json.loads(_read(text))) for i, t in enumerate(s["toggles"]) if t.get("slider") and _low(t)}
+    except (KeyError, TypeError):
+        return {}
+
+
 def _low(toggle: dict) -> float:
     """A slider's least: 0, or -1 for a two-axis puppet's."""
     try:
