@@ -22,7 +22,7 @@ _LEFT = {"SubModule": "sub emitters", "CollisionModule": "collisions", "LightsMo
 _DRAWN = ("m_Enabled", "m_Materials", "m_RenderMode", "m_RenderAlignment", "m_LengthScale", "m_VelocityScale", "m_Pivot", "m_Flip", "m_Mesh", "m_Mesh1",
           "m_Mesh2", "m_Mesh3")
 CUTS = 8                         # how many straight pieces a bend between two of a curve's keys becomes
-LONG = 60.0                      # seconds: a particle that lives longer than this is one that stays
+BURSTS = 50                      # of one system, at most
 
 Curve = list                     # [(when, 0 to 1), how much]: straight from each to the next
 Amount = list                    # [a number or a Curve], or [the least, the most]: each particle's is somewhere between
@@ -243,7 +243,8 @@ def shape(system: dict) -> dict:
 def bursts(emits: dict, long: float) -> list[list[float]]:
     """What it gives off all at once: [[when in its round, the least, the most, how likely, how many times, how long between them]]."""
     out = []
-    for b in emits.get("m_Bursts") or []:
+    held = emits.get("m_Bursts")
+    for b in held[:BURSTS] if isinstance(held, list) else []:
         if not isinstance(b, dict):
             continue
         many = amount(b.get("countCurve")) if "countCurve" in b else [num(b.get("minCount")), num(b.get("maxCount"))]

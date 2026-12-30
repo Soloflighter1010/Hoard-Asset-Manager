@@ -505,7 +505,7 @@ Each is an object with a **Geometry Nodes** modifier. In the modifier are its **
 
 - **Turbulence** (Unity's Noise) is alike, not the same.
 - Unity picks its random numbers itself, so no single particle is where Unity had it. The effect as a whole is the same.
-- At most 5,000 particles of one system are there at once.
+- At most 5,000 particles of one system are there at once, and fewer when each is a detailed mesh.
 - Unity's Visual Effect Graph isn't brought in.
 - They're made for Blender, so [Send to Unity](#send-to-unity) leaves them out: your Unity project has the real ones.
 

@@ -1,4 +1,4 @@
-<!-- Translated from Hoard-for-Blender-Guide (English 9cdb2bdf6092). When the English page changes: python3 scripts/wiki_translations.py --diff -->
+<!-- Translated from Hoard-for-Blender-Guide (English 7a755795b4c4). When the English page changes: python3 scripts/wiki_translations.py --diff -->
 <p><sub><a href="Hoard-for-Blender-Guide">English</a> · <b>日本語</b> · <a href="Hoard-for-Blender-자세한-안내">한국어</a> · AIの助けを借りて英語版から翻訳したページです。英語版と内容が違うときは、英語版が正しい情報です。おかしな訳を見つけたら<a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=translation.yml">翻訳の修正</a>で教えてください。</sub></p>
 
 [Hoard for Blender](Hoard-for-Blenderの使い方)のすべてを、1つずつ説明するページです。すべてのボタンと設定、インポートがファイルに何をするか、メッセージの意味がわかります。何ができるかをざっと知りたいときは、[Hoard for Blenderの使い方](Hoard-for-Blenderの使い方)のほうが短くまとまっています。
@@ -409,7 +409,7 @@ Hoardのタブの **パーティクル** に、選択中のアバターのパー
 
 - **乱れ**(UnityのNoise)は似た動きで、同じではありません。
 - 乱数はUnityが自分で選ぶため、1粒ごとの位置はUnityと同じになりません。全体の見た目は同じです。
-- 1つのシステムで同時に出るのは、5,000個までです。
+- 1つのシステムで同時に出るのは、5,000個までで、1つ1つが細かいメッシュのときは、もっと少なくなります。
 - UnityのVisual Effect Graphは入りません。
 - Blender用に作ったものなので、[Unityに送る](#unityに送る)では送りません。本物はUnityプロジェクトにあります。
 

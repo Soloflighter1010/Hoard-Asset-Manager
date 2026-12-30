@@ -2489,6 +2489,32 @@ def an_avatars_particles():
     same([o.name for o in particles.of(rig)], [breath.name])
 
 
+def particles_that_hardly_come():
+    """One that never comes to a whole particle, or whose particles have no life, is made like any other, and shows none."""
+    particles, reader = (importlib.import_module(f"{NAME}.{n}") for n in ("particles", "shared.particles"))
+    few = {"minMaxState": "1", "scalar": "1", "maxCurve": {"m_Curve": [{"time": "0", "value": "0"}, {"time": "1", "value": "0.1"}]}}
+    for rate, life in ((few, "1"), ("10", "0"), ("0.01", "1")):
+        said = reader.read({"lengthInSec": "2", "InitialModule": {"startLifetime": life}, "EmissionModule": {"enabled": "1", "rateOverTime": rate}}, {})
+        assert reader.seen(said)
+        ob = particles.make("Hardly", said, None)
+        bpy.context.scene.collection.objects.link(ob)
+        same(len(pieces(ob, 30)), 0, f"{life} {rate}")
+    # and one with far too many is made with fewer: bursts that come again and again, and a mesh of many points
+    burst = {"time": "0", "countCurve": "4000", "cycleCount": "0", "repeatInterval": "0.01"}
+    said = reader.read({"lengthInSec": "5", "InitialModule": {"startLifetime": "5", "maxNumParticles": "100000"}, "EmissionModule": {"enabled": "1", "m_Bursts": [burst]}}, {})
+    ob = particles.make("Many", said, None)
+    bpy.context.scene.collection.objects.link(ob)
+    assert 0 < len(pieces(ob, 30)) <= particles.AGAIN
+    solid = bpy.data.meshes.new("Heavy")
+    solid.vertices.add(50_000)
+    said = reader.read({"InitialModule": {"startLifetime": "5"}, "EmissionModule": {"enabled": "1", "rateOverTime": "1000"}}, {"m_RenderMode": "4"})
+    ob = particles.make("Heavy", said, None, bpy.data.objects.new("Heavy", solid))
+    bpy.context.scene.collection.objects.link(ob)
+    bpy.context.scene.frame_set(200)
+    held = ob.evaluated_get(bpy.context.evaluated_depsgraph_get()).data
+    assert 0 < len(held.vertices) <= particles.HEAVY, len(held.vertices)
+
+
 def particles_looks_and_settings():
     """Each particle's picture, colour and light, as Unity's shader has them; and none of them at all when they aren't wanted."""
     particles, preparing = (importlib.import_module(f"{NAME}.{n}") for n in ("particles", "preparing"))
@@ -2543,6 +2569,13 @@ def a_camera_or_you_they_face():
         way = np.cross(each[:, 1] - each[:, 0], each[:, 2] - each[:, 0])
         way /= np.linalg.norm(way, axis=1)[:, None]
         near(np.abs(way @ np.array(camera.matrix_world.col[2][:3])), [1] * 10, "flat to it")
+    # what came with something added from another file says it for its own
+    theirs = particles.faces().copy()
+    seen_so = lambda tree: [tuple(round(v, 3) for v in tree.nodes[n].vector) for n in ("Right", "Up")]   # noqa: E731
+    camera.rotation_euler = (math.pi / 2, 0, 0)
+    bpy.context.view_layer.update()
+    same((particles.see(scene, None), seen_so(theirs), seen_so(particles.faces())), (True, *[[(1.0, 0.0, 0.0), (0.0, 0.0, 1.0)]] * 2))
+    same(particles.see(scene, None), False, "nothing has turned")
 
 
 def scene_put_together(product="Whole Avatar", path="Assets/Kitsu/Scenes/Showroom.unity", **how):
@@ -2775,7 +2808,7 @@ for t in [the_library, choosing_a_product, a_unity_avatar_with_its_textures, sav
           each_file_has_a_picture, one_damaged_image_doesnt_stop_the_others, whats_in_a_prefab, from_a_unity_project, a_model_of_yours_goes_to_a_unity_project, only_in_the_projects_own_assets, kept_in_the_asset_browser, a_picture_of_something_of_your_own, a_pictures_edge_is_mended, animated_pictures, an_avatar_as_unity_has_it, an_outfit_goes_on_the_avatar_thats_here, an_outfit_with_no_avatar_to_go_on,
           into_a_collection_thats_hidden, an_avatar_whose_model_was_unpacked, an_outfit_thats_unusual_in_every_way, how_big_an_outfits_bones_become, an_avatars_toggles, toggles_of_what_an_avatar_is_given, one_model_used_twice, a_hard_part_on_an_outfits_own_bone, a_model_with_one_top_node,
           a_models_own_materials, two_groups_of_one_bone, a_bone_scaled_to_nothing, the_list_after_a_new_file, how_far_an_import_has_got, a_prefab_thats_stopped_leaves_nothing, prefabs_with_something_missing, a_unity_material,
-          a_prefabs_particle_systems, an_avatars_particles, particles_looks_and_settings, a_camera_or_you_they_face, a_whole_unity_scene, a_scene_from_a_unity_project, a_scene_thats_stopped_leaves_nothing, a_crowded_scene,
+          a_prefabs_particle_systems, an_avatars_particles, particles_that_hardly_come, particles_looks_and_settings, a_camera_or_you_they_face, a_whole_unity_scene, a_scene_from_a_unity_project, a_scene_thats_stopped_leaves_nothing, a_crowded_scene,
           a_scene_short_of_memory_stops_and_leaves_nothing,
           shape_keys_blender_never_writes, shape_keys_an_outfits_prefab_sets, shape_keys_set_past_what_unity_shows, bones_in_collections, bones_that_are_added, constraints_bones_arent_sent_to_unity, controls_to_pose_an_avatar, controls_of_one_thats_renamed_shared_or_at_rest, controls_of_one_thats_hidden, controls_that_are_keyframed, an_outfit_on_an_avatar_with_controls, whose_limbs_they_are, ticks_in_other_folders_and_searches, a_drop_thats_refused, armatures_that_arent_merged, a_bone_a_prefab_puts_a_mesh_on_instead,
           an_avatars_constraints, an_outfits_constraints_on_the_avatar_thats_here, a_matcap, a_material_onto_a_part, what_dragging_a_material_lights_up, a_card_goes_with_the_pointer,

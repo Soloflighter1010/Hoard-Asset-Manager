@@ -23,6 +23,8 @@ START = "hoard_start"            # on a system's nodes: which of their inputs sa
 MARK = "hoard_particles"         # on an object that's a particle system: how it plays ("loops" or "once")
 FACES = "Hoard: what particles face"
 MANY = 5000                      # particles of one system at once, at most
+AGAIN = 4 * MANY                 # and of one that comes again and again in a round, in all of it
+HEAVY = 2_000_000                # points of the mesh they are, in all of them together
 STEPS = 20                       # how many steps a particle's way is worked out in, when something bends or slows it
 BITS = 16                        # how many pieces a trail is made of
 DOWN = 9.81
@@ -233,6 +235,7 @@ class System(Nodes):
     def __init__(self, name: str, said: dict, mesh=None, source=None):
         super().__init__(say("Particles") + ": " + name)
         self.said, self.mesh, self.source = said, mesh, source
+        self.most = min(said["most"], MANY, max(HEAVY // max(len(mesh.data.vertices), 1), 1) if mesh is not None else MANY)
         face = self.tree.interface
         face.new_socket("Geometry", in_out="OUTPUT", socket_type="NodeSocketGeometry")
         self.inputs = {}
@@ -258,7 +261,7 @@ class System(Nodes):
         """All of it."""
         said, seconds = self.said, self.node("GeometryNodeInputSceneTime").outputs["Seconds"]
         self.now = self.sum("SUBTRACT", self.sum("MULTIPLY", self.sum("MULTIPLY", self.sum("SUBTRACT", seconds, self.given["start"]), self.given["speed"]), said["speed"]), said["wait"])
-        some = [*self.steady(), *self.bursts()]
+        some = [*self.steady(), *self.bursts()] or [self.out("GeometryNodePoints", 0)]   # (it never comes to one whole particle)
         points = some[0]
         if len(some) > 1:
             both = self.tree.nodes.new("GeometryNodeJoinGeometry")
@@ -292,7 +295,7 @@ class System(Nodes):
         rate, life = particles.most_of(self.said["rate"]), max(particles.most_of(self.said["life"]), 1e-3)
         if rate <= 0 or any(isinstance(end, list) for end in self.said["rate"]):   # (one that's more at some times than at others: bursts())
             return []
-        row = min(max(math.ceil(rate * life), 1), self.said["most"], MANY)
+        row = min(max(math.ceil(rate * life), 1), self.most)
         many = self.out("ShaderNodeMath", self.sum("MULTIPLY", self.given["amount"], row), operation="CEIL")
         gap, at = self.sum("DIVIDE", 1.0 / rate, self.given["amount"]), self.out("GeometryNodeInputIndex")
         first, again = self.sum("MULTIPLY", at, gap), self.sum("MAXIMUM", self.sum("MULTIPLY", many, gap), life)
@@ -313,9 +316,10 @@ class System(Nodes):
                 many = max(round(come[-1][1] * long), 1)
                 some.append((0.0, many, many, 1.0, 1, 0.0, [(v / come[-1][1], t) for t, v in come]))
         for n, (when, least, most, likely, again_in, gap, spread) in enumerate(some):
-            in_one = min(math.ceil(most), self.said["most"], MANY)
+            in_one = min(math.ceil(most), self.most)
+            again_in = min(again_in, max(AGAIN // in_one, 1))
             most, least = in_one * again_in, min(least, in_one)
-            rounds = min(max(math.ceil(min(life, 1e4) / long), 1), max(min(self.said["most"], MANY) // most, 1))
+            rounds = min(max(math.ceil(min(life, 1e4) / long), 1), max(self.most // most, 1))
             again = long * max(rounds, math.ceil(min(life, 1e4) / long))
             each = self.out("ShaderNodeMath", self.sum("MULTIPLY", self.given["amount"], in_one), operation="CEIL")
             many, at = self.sum("MULTIPLY", each, again_in), self.out("GeometryNodeInputIndex")
@@ -390,7 +394,7 @@ class System(Nodes):
             part = self.sum("MULTIPLY", self.read("born"), s["round speed"])
             part = self.out("ShaderNodeMath", part, operation="FRACT") if s["goes round"] == "on" else self.out("ShaderNodeMath", part, 1.0, operation="PINGPONG")
         elif s["goes round"] == "spread":
-            many = max([b[2] for b in self.said["bursts"]] or [min(particles.most_of(self.said["rate"]) * particles.most_of(self.said["life"]), MANY)])
+            many = max([b[2] for b in self.said["bursts"]] or [min(particles.most_of(self.said["rate"]) * particles.most_of(self.said["life"]), self.most)])
             part = self.out("ShaderNodeMath", self.sum("DIVIDE", self.read("who", "INT"), max(many, 1.0)), operation="FRACT")
         across, up = self.round(self.sum("MULTIPLY", part, arc)) if s["kind"] in ("ball", "half ball", "cone", "circle", "ring") else (0.0, 0.0)
         inner = 1.0 - s["thick"]
@@ -795,8 +799,8 @@ class System(Nodes):
 def faces():
     """The one group that says which way is right, up and away for whoever is looking: the camera in a render, and you in the viewport
     (follow())."""
-    tree = bpy.data.node_groups.get(FACES)
-    if tree is not None and tree.library is None:
+    tree = next((tree for tree in those_facing() if tree.library is None), None)
+    if tree is not None:
         return tree
     n = Nodes(FACES)
     tree, n.tree.is_modifier = n.tree, False
@@ -819,20 +823,24 @@ def faces():
     return tree
 
 
-def see(scene, turned=None) -> None:
-    """Say which way whoever is looking faces: turned (their view's own turn), or the scene's camera's."""
-    tree = bpy.data.node_groups.get(FACES)
-    if tree is None or tree.library is not None:
-        return
-    camera = scene.camera if scene is not None else None
-    sees = tree.nodes.get("Camera")
-    if sees is not None and not sees.inputs["Object"].is_linked and sees.inputs["Object"].default_value != camera:
-        sees.inputs["Object"].default_value = camera
+def see(scene, turned=None) -> bool:
+    """Say which way whoever is looking faces: turned (their view's own turn), or the scene's camera's. Returns whether that's another way than before."""
+    camera, changed = scene.camera if scene is not None else None, False
     turned = turned or (camera.matrix_world.to_quaternion() if camera is not None else Matrix.Rotation(math.pi / 2, 4, "X").to_quaternion())
-    for name, axis in (("Right", (1.0, 0.0, 0.0)), ("Up", (0.0, 1.0, 0.0))):
-        node, way = tree.nodes.get(name), turned.to_matrix() @ Vector(axis)
-        if node is not None and (Vector(node.vector) - way).length > 1e-4:
-            node.vector = way
+    for tree in those_facing():
+        sees = tree.nodes.get("Camera")
+        if sees is not None and not sees.inputs["Object"].is_linked and sees.inputs["Object"].default_value != camera:
+            sees.inputs["Object"].default_value = camera
+        for name, axis in (("Right", (1.0, 0.0, 0.0)), ("Up", (0.0, 1.0, 0.0))):
+            node, way = tree.nodes.get(name), turned.to_matrix() @ Vector(axis)
+            if node is not None and (Vector(node.vector) - way).length > 1e-4:
+                node.vector, changed = way, True
+    return changed
+
+
+def those_facing() -> list:
+    """The groups that say which way that is: this file's, and those that came with what was added from another."""
+    return [tree for tree in bpy.data.node_groups if tree.name.startswith(FACES)]
 
 
 class _Watch:
@@ -844,10 +852,9 @@ class _Watch:
 
 def follow() -> float:
     """Particles face you as you turn the view: called again and again while Blender is open. Returns how soon it wants to be."""
-    tree = bpy.data.node_groups.get(FACES)
-    if tree is None or not tree.users or bpy.app.is_job_running("RENDER"):
+    if not any(tree.users for tree in those_facing()) or bpy.app.is_job_running("RENDER"):
         return 1.0
-    views, scene = {}, None
+    views = {}
     for window in bpy.context.window_manager.windows:
         for area in window.screen.areas:
             if area.type == "VIEW_3D" and area.spaces.active.region_3d is not None:
@@ -861,9 +868,7 @@ def follow() -> float:
     if moved and _Watch.slow:   # (a scene full of them: once the view is still)
         return 0.15
     turned, window = views[_Watch.last]
-    scene, was = window.scene, [tuple(tree.nodes[n].vector) for n in ("Right", "Up") if n in tree.nodes]
-    see(scene, turned.to_quaternion())
-    if was != [tuple(tree.nodes[n].vector) for n in ("Right", "Up") if n in tree.nodes]:
+    if see(window.scene, turned.to_quaternion()):
         began = time.perf_counter()
         window.view_layer.update()
         _Watch.slow = time.perf_counter() - began > 0.05

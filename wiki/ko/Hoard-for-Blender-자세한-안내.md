@@ -1,4 +1,4 @@
-<!-- Translated from Hoard-for-Blender-Guide (English 9cdb2bdf6092). When the English page changes: python3 scripts/wiki_translations.py --diff -->
+<!-- Translated from Hoard-for-Blender-Guide (English 7a755795b4c4). When the English page changes: python3 scripts/wiki_translations.py --diff -->
 <p><sub><a href="Hoard-for-Blender-Guide">English</a> · <a href="Hoard-for-Blender詳しいガイド">日本語</a> · <b>한국어</b> · AI의 도움을 받아 영어판에서 번역한 페이지예요. 영어판과 내용이 다르면 영어판이 맞는 정보예요. 이상한 번역을 찾으면 <a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=translation.yml">번역 수정</a>으로 알려 주세요.</sub></p>
 
 [Hoard for Blender](Hoard-for-Blender-사용법)의 모든 것을 하나씩 설명하는 페이지예요. 모든 버튼과 설정, 가져오기가 파일에 무엇을 하는지, 메시지가 무슨 뜻인지 알 수 있어요. 무엇을 할 수 있는지 빠르게 보고 싶다면 [Hoard for Blender 사용법](Hoard-for-Blender-사용법)이 더 짧아요.
@@ -409,7 +409,7 @@ Hoard 탭의 **파티클**에 선택한 아바타의 파티클 시스템이나, 
 
 - **흔들림**(Unity의 Noise)은 비슷하지만 같지는 않아요.
 - 무작위 숫자는 Unity가 직접 고르기 때문에, 파티클 하나하나의 자리는 Unity와 달라요. 전체 효과는 같아요.
-- 한 시스템에서 동시에 나오는 것은 5,000개까지예요.
+- 한 시스템에서 동시에 나오는 것은 5,000개까지이고, 하나하나가 정교한 메시일 때는 더 적어요.
 - Unity의 Visual Effect Graph는 들어오지 않아요.
 - Blender용으로 만든 것이라 [Unity로 보내기](#unity로-보내기)로는 보내지 않아요. 진짜는 Unity 프로젝트에 있어요.
 
