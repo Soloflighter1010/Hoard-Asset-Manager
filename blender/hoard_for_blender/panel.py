@@ -8,7 +8,7 @@ from urllib.parse import quote
 import bpy
 from bpy.props import BoolProperty, CollectionProperty, EnumProperty, FloatProperty, IntProperty, PointerProperty, StringProperty
 
-from . import contents, credits, importing, keeping, library, picturing, preparing, seeing, sending, session, sketching, switching
+from . import contents, credits, importing, keeping, library, picturing, posing, preparing, seeing, sending, session, sketching, switching
 from .words import say
 
 NO_ROOM = 6                      # rows a list shows until you drag it taller
@@ -890,6 +890,38 @@ class HOARD_PT_toggles(_Tab, bpy.types.Panel):
             layout.label(text=say("and {} more").format(len(many) - MOST_TOGGLES), translate=False)
 
 
+class HOARD_PT_posing(_Tab, bpy.types.Panel):
+    """Controls to pose the avatar you've selected."""
+    bl_label = "Pose Controls"
+    bl_parent_id = "HOARD_PT_library"
+
+    @classmethod
+    def poll(cls, context):
+        """Only for an avatar, or a part of one, whose arms or legs Hoard knows."""
+        rig = posing.rig_of(context.active_object)
+        return rig is not None and bool(posing.KEPT in rig or posing.limbs_of(rig))
+
+    def draw(self, context):
+        """Adding them; or each limb, how far it follows its control, and taking them away."""
+        layout, rig = self.layout, posing.rig_of(context.active_object)
+        layout.label(text=rig.name, icon="OUTLINER_OB_ARMATURE", translate=False)
+        if posing.KEPT not in rig:
+            layout.operator("hoard.add_controls", icon="CON_KINEMATIC")
+            _wrapped(layout, context, say("Move a hand or a foot, and its arm or leg follows. The avatar's own bones stay as they are."))
+            return
+        names = {"Left arm": say("Left arm"), "Right arm": say("Right arm"), "Left leg": say("Left leg"), "Right leg": say("Right leg")}
+        col = layout.column(align=True)
+        for limb, k in posing.kept(rig).items():
+            row, ik = col.row(align=True), posing.follows(rig, k)
+            row.prop(rig.pose.bones[k["hold"]], f'["{posing.IK}"]', text=names[limb], slider=True, translate=False)
+            for way, on in (("IK", True), ("FK", False)):
+                part = row.row(align=True)
+                part.scale_x = 0.6
+                op = part.operator("hoard.turn_limb", text=way, depress=(ik > 0.5) == on, translate=False)
+                op.limb, op.ik = limb, on
+        layout.operator("hoard.remove_controls", icon="X")
+
+
 class HOARD_PT_send(_Tab, bpy.types.Panel):
     """Send what's selected to one of your Unity projects."""
     bl_label = "Send to Unity"
@@ -1269,6 +1301,77 @@ class HOARD_OT_toggle(bpy.types.Operator):
         return {"FINISHED"}
 
 
+class _Posing:
+    """What's done with the controls of the avatar you've selected."""
+    bl_options = {"UNDO", "INTERNAL"}
+
+    @classmethod
+    def poll(cls, context):
+        """Only with one selected."""
+        return posing.rig_of(context.active_object) is not None
+
+    def execute(self, context):
+        """Do it, and be left in Pose Mode when there's something to pose."""
+        rig, posed = posing.rig_of(context.active_object), context.mode == "POSE"
+        try:
+            if self.bl_idname != "hoard.turn_limb":
+                importing._object_mode(context)
+            done = self.do(context, rig)
+            if done and (posed or posing.KEPT in rig) and context.mode != "POSE":
+                rig.hide_set(False)
+                rig.select_set(True)
+                context.view_layer.objects.active = rig
+                bpy.ops.object.mode_set(mode="POSE")
+        except RuntimeError:   # (its collection is hidden, or not in this scene)
+            self.report({"ERROR"}, say("Blender can't change its armature while it's hidden. Show its collection, then try again."))
+            return {"CANCELLED"}
+        return {"FINISHED"} if done else {"CANCELLED"}
+
+
+class HOARD_OT_add_controls(_Posing, bpy.types.Operator):
+    """Give an avatar's arms and legs controls."""
+    bl_idname = "hoard.add_controls"
+    bl_label = "Add IK and FK Controls"
+    bl_description = "Give this avatar's hands and feet controls you can move (IK). Each arm and leg can go back to being turned bone by bone (FK)"
+
+    def do(self, context, rig) -> bool:
+        """All it hasn't got."""
+        if posing.add(context, rig):
+            return True
+        self.report({"WARNING"}, say("Hoard couldn't find arms or legs to give controls to."))
+        return False
+
+
+class HOARD_OT_turn_limb(_Posing, bpy.types.Operator):
+    """One arm or leg from one to the other."""
+    bl_idname = "hoard.turn_limb"
+    bl_label = "IK or FK"
+    bl_description = "IK: it follows the control at its hand or foot. FK: you turn each of its bones. It keeps the pose it's in"
+    limb: StringProperty(options={"HIDDEN", "SKIP_SAVE"})
+    ik: BoolProperty(options={"HIDDEN", "SKIP_SAVE"})
+
+    def do(self, context, rig) -> bool:
+        """In the pose it's in."""
+        if self.limb not in posing.kept(rig):
+            return False
+        posing.turn(context, rig, self.limb, self.ik)
+        return True
+
+
+class HOARD_OT_remove_controls(_Posing, bpy.types.Operator):
+    """Take an avatar's controls away."""
+    bl_idname = "hoard.remove_controls"
+    bl_label = "Remove Controls"
+    bl_description = "Take these controls away. The avatar keeps the pose it's in"
+
+    def do(self, context, rig) -> bool:
+        """All of them."""
+        if posing.KEPT not in rig:
+            return False
+        posing.remove(context, rig)
+        return True
+
+
 class HOARD_OT_send(bpy.types.Operator):
     """Send the selected objects to a Unity project."""
     bl_idname = "hoard.send"
@@ -1337,5 +1440,6 @@ class HOARD_OT_copy_credits(bpy.types.Operator):
 
 classes = (HoardRow, HoardAsk, HoardPreferences, HOARD_UL_products, HOARD_UL_files, HOARD_OT_reload,
            HOARD_OT_choose_product, HOARD_OT_choose_file, HOARD_OT_open_in, HOARD_OT_resize, HOARD_OT_tick, HOARD_OT_whats_in_it, HOARD_OT_make_picture, HOARD_OT_turn_to, HOARD_OT_choose_folder,
-           HOARD_OT_open_page, HOARD_OT_open_in_hoard, HOARD_OT_open_folder, HOARD_OT_select_product, HOARD_OT_keep_asset, HOARD_OT_send, HOARD_OT_toggle, HOARD_OT_copy_credits,
-           HOARD_PT_library, HOARD_PT_product, HOARD_PT_toggles, HOARD_PT_send, HOARD_PT_used)
+           HOARD_OT_open_page, HOARD_OT_open_in_hoard, HOARD_OT_open_folder, HOARD_OT_select_product, HOARD_OT_keep_asset, HOARD_OT_send, HOARD_OT_toggle, HOARD_OT_add_controls, HOARD_OT_turn_limb, HOARD_OT_remove_controls,
+           HOARD_OT_copy_credits,
+           HOARD_PT_library, HOARD_PT_product, HOARD_PT_toggles, HOARD_PT_posing, HOARD_PT_send, HOARD_PT_used)

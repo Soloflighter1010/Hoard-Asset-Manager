@@ -298,7 +298,21 @@
   "Importing {}": "{}をインポート中",
   "Esc to stop.": "Escで中止。",
   "Stop": "中止",
-  "Stop this import, as Esc does. A model that's already in by itself stays": "このインポートを中止します(Escと同じ)。単体で入れ終わったモデルは残ります"
+  "Stop this import, as Esc does. A model that's already in by itself stays": "このインポートを中止します(Escと同じ)。単体で入れ終わったモデルは残ります",
+  "Pose Controls": "ポーズ用コントロール",
+  "Move a hand or a foot, and its arm or leg follows. The avatar's own bones stay as they are.": "手や足を動かすと、腕や脚がついてきます。アバター自身のボーンはそのままです。",
+  "Left arm": "左腕",
+  "Right arm": "右腕",
+  "Left leg": "左脚",
+  "Right leg": "右脚",
+  "Blender can't change its armature while it's hidden. Show its collection, then try again.": "アーマチュアが隠れていると、Blenderでは変更できません。コレクションを表示して、もう一度お試しください。",
+  "Add IK and FK Controls": "IK・FKのコントロールを追加",
+  "Give this avatar's hands and feet controls you can move (IK). Each arm and leg can go back to being turned bone by bone (FK)": "このアバターの手と足に、動かせるコントロールを付けます(IK)。腕と脚は1本ずつ、ボーンを個別に回す方法(FK)に戻せます",
+  "Hoard couldn't find arms or legs to give controls to.": "コントロールを付けられる腕や脚が見つかりませんでした。",
+  "IK or FK": "IKかFK",
+  "IK: it follows the control at its hand or foot. FK: you turn each of its bones. It keeps the pose it's in": "IK:手や足のコントロールについてきます。FK:ボーンを1本ずつ回します。今のポーズは保たれます",
+  "Remove Controls": "コントロールを取り除く",
+  "Take these controls away. The avatar keeps the pose it's in": "コントロールを取り除きます。アバターは今のポーズのままです"
  },
  "ko": {
   "The catalog.json in that folder isn't Hoard's.": "그 폴더의 catalog.json은 Hoard의 것이 아니에요.",
@@ -599,6 +613,20 @@
   "Importing {}": "{} 가져오는 중",
   "Esc to stop.": "Esc로 멈춰요.",
   "Stop": "멈추기",
-  "Stop this import, as Esc does. A model that's already in by itself stays": "이 가져오기를 멈춰요(Esc와 같아요). 따로 다 들어온 모델은 남아요"
+  "Stop this import, as Esc does. A model that's already in by itself stays": "이 가져오기를 멈춰요(Esc와 같아요). 따로 다 들어온 모델은 남아요",
+  "Pose Controls": "포즈 컨트롤",
+  "Move a hand or a foot, and its arm or leg follows. The avatar's own bones stay as they are.": "손이나 발을 움직이면 팔이나 다리가 따라와요. 아바타의 원래 본은 그대로예요.",
+  "Left arm": "왼팔",
+  "Right arm": "오른팔",
+  "Left leg": "왼다리",
+  "Right leg": "오른다리",
+  "Blender can't change its armature while it's hidden. Show its collection, then try again.": "아마추어가 숨겨져 있으면 Blender에서 바꿀 수 없어요. 컬렉션을 표시한 뒤 다시 시도해 주세요.",
+  "Add IK and FK Controls": "IK·FK 컨트롤 추가",
+  "Give this avatar's hands and feet controls you can move (IK). Each arm and leg can go back to being turned bone by bone (FK)": "이 아바타의 손과 발에 움직일 수 있는 컨트롤을 달아요(IK). 팔과 다리는 하나씩 본을 직접 돌리는 방식(FK)으로 되돌릴 수 있어요",
+  "Hoard couldn't find arms or legs to give controls to.": "컨트롤을 달 팔이나 다리를 찾지 못했어요.",
+  "IK or FK": "IK 또는 FK",
+  "IK: it follows the control at its hand or foot. FK: you turn each of its bones. It keeps the pose it's in": "IK: 손이나 발의 컨트롤을 따라가요. FK: 본을 하나씩 돌려요. 지금 포즈는 그대로 유지돼요",
+  "Remove Controls": "컨트롤 제거",
+  "Take these controls away. The avatar keeps the pose it's in": "컨트롤을 없애요. 아바타는 지금 포즈를 유지해요"
  }
 }

@@ -1600,6 +1600,104 @@ def constraints_bones_arent_sent_to_unity():
         shutil.rmtree(file.parent, ignore_errors=True)
 
 
+def an_avatars_pose(rig, own):
+    """Where each of its own bones is, in its armature."""
+    bpy.context.view_layer.update()
+    return {n: rig.pose.bones[n].matrix.copy() for n in own}
+
+
+def still(rig, was, what, near=2e-3):
+    """Its own bones are where they were."""
+    now = an_avatars_pose(rig, was)
+    size = max(rig.dimensions) / max(abs(v) for v in rig.scale)
+    off = {n: round(max(abs(a - b) for r, s in zip(now[n].normalized().to_3x3(), m.normalized().to_3x3()) for a, b in zip(r, s)), 4) for n, m in was.items()}
+    same({n: v for n, v in off.items() if v > 0.06}, {}, what + " (turned)")   # (a limb that's quite straight is within a degree or two)
+    same({n: 1 for n, m in was.items() if (now[n].translation - m.translation).length > near * size}, {}, what)
+
+
+def controls_to_pose_an_avatar():
+    """Issue #822: a hand's or a foot's control takes its limb with it; back to its own bones and again in the pose it's in; and nothing's left."""
+    posing = importlib.import_module(f"{NAME}.posing")
+    _said, made = put_together("Assets/Kitsu/Kitsu.prefab")
+    rig, body = made["Kitsu"], made["Body"]
+    own = [b.name for b in rig.data.bones]
+    limbs = posing.limbs_of(rig)
+    same((list(limbs), limbs["Left arm"], limbs["Right leg"]),
+         (["Left arm", "Right arm", "Left leg", "Right leg"], ("Upper Arm_L", "Lower Arm_L", "Hand_L"), ("Upper Leg_R", "Lower Leg_R", "Foot_R")))
+    del rig[posing.HUMANS]
+    same(posing.limbs_of(rig), limbs, "by their names, when Unity's settings aren't there")
+    held, parts = {n: [c.name for c in rig.pose.bones[n].constraints] for n in own}, {o.name for o in bpy.data.objects}
+    before = an_avatars_pose(rig, own)
+    bpy.context.view_layer.objects.active = body   # (a part of it will do)
+    assert panel.HOARD_PT_posing.poll(bpy.context)
+    same((bpy.ops.hoard.add_controls(), bpy.context.mode, bpy.context.view_layer.objects.active), ({"FINISHED"}, "POSE", rig))
+    still(rig, before, "nothing moves as they're added")
+    kept, pose = posing.kept(rig), rig.pose.bones
+    same((list(kept), [posing.follows(rig, k) for k in kept.values()]), (list(limbs), [1.0] * 4))
+    same(bpy.ops.hoard.add_controls(), {"CANCELLED"}, "it has them")
+    reach = {}
+    for limb, k in kept.items():
+        root, hold = pose[k["bones"][0]].matrix.translation, pose[k["hold"]]
+        at = hold.matrix.copy()
+        turn = Euler((0.3, 0.2, 0.4)).to_matrix().to_4x4()
+        reach[limb] = Matrix.Translation(root.lerp(at.translation, 0.75)) @ turn @ at.to_3x3().normalized().to_4x4()
+        hold.matrix = reach[limb]
+    posed = an_avatars_pose(rig, own)
+    forward = posing._forward(rig, limbs)
+    for limb, k in kept.items():
+        upper, lower, end = (posed[b] for b in k["bones"])
+        long = k["far"]
+        assert (end.translation - reach[limb].translation).length < 0.005 * long, f"{limb}: its end goes with its control"
+        assert end.to_quaternion().rotation_difference(reach[limb].to_quaternion()).angle < 1e-2, f"{limb}: turned as it is"
+        points = (lower.translation - (upper.translation + end.translation) / 2).dot(forward)
+        assert points * (-1 if limb.endswith("arm") else 1) > 0.05 * long, f"{limb}: an elbow points back, and a knee forward"
+    for limb in kept:
+        same(bpy.ops.hoard.turn_limb(limb=limb, ik=False), {"FINISHED"})
+    same([posing.follows(rig, k) for k in kept.values()], [0.0] * 4)
+    still(rig, posed, "the pose it's in is kept")
+    away = pose[kept["Left arm"]["hold"]]
+    away.location.x += 0.3 / rig.scale.x
+    still(rig, posed, "its control takes nothing with it now")
+    pose["Upper Arm_L"].rotation_quaternion = Euler((0.2, 0.1, 0.3)).to_quaternion() @ pose["Upper Arm_L"].rotation_quaternion
+    posed = an_avatars_pose(rig, own)
+    bpy.context.scene.tool_settings.use_keyframe_insert_auto = True
+    try:
+        bpy.ops.hoard.turn_limb(limb="Left arm", ik=True)
+    finally:
+        bpy.context.scene.tool_settings.use_keyframe_insert_auto = False
+    still(rig, posed, "and again")
+    bpy.context.scene.frame_set(20)
+    still(rig, posed, "keyframed, when Blender does that by itself")
+    rig.animation_data.action = None
+    same(bpy.ops.hoard.turn_limb(limb="Tail", ik=True), {"CANCELLED"})
+    project = next(p for p in sending.projects() if p.name == "My Avatar")
+    file = sending.send(bpy.context, project, "Assets/From Blender", "Posed", False, False)
+    try:
+        assert b"Hand_L" in file.read_bytes() and b"Hand IK" not in file.read_bytes(), "they aren't sent to Unity"
+    finally:
+        import shutil
+        shutil.rmtree(file.parent, ignore_errors=True)
+    same(bpy.ops.hoard.remove_controls(), {"FINISHED"})
+    still(rig, posed, "it stays in its pose once they're gone")
+    same(([b.name for b in rig.data.bones], {n: [c.name for c in pose[n].constraints] for n in own}), (own, held), "and has only what it had")
+    same((posing.KEPT in rig, [c.name for c in rig.data.collections if "Pose" in c.name], len(rig.animation_data.drivers), {o.name for o in bpy.data.objects} - parts), (False, [], 0, set()))
+    same(bpy.ops.hoard.remove_controls(), {"CANCELLED"})
+    bpy.context.view_layer.objects.active = None
+    assert not panel.HOARD_PT_posing.poll(bpy.context) and not bpy.ops.hoard.add_controls.poll()
+
+
+def whose_limbs_they_are():
+    """As those who name bones otherwise have them: Left leg is a thigh, when what's in it is Left knee."""
+    posing = importlib.import_module(f"{NAME}.posing")
+    bones = (("Hips", ""), ("Left leg", "Hips"), ("Left knee", "Left leg"), ("Left ankle", "Left knee"), ("Left toe", "Left ankle"),
+             ("Chest", "Hips"), ("Right arm", "Chest"), ("Right arm twist", "Right arm"), ("Right elbow", "Right arm twist"), ("Right wrist", "Right elbow"),
+             ("Left wrist", "Chest"), ("Left elbow", "Chest"), ("Left arm", "Chest"))   # (that arm's bones aren't in each other)
+    same(posing._limbs(bones, "{}"), {"Right arm": ("Right arm", "Right elbow", "Right wrist"), "Left leg": ("Left leg", "Left knee", "Left ankle")})
+    odd = (("a", ""), ("b", "a"), ("c", "b"))
+    same(posing._limbs(odd, '{"LeftUpperArm": "a", "LeftLowerArm": "b", "LeftHand": "c"}'), {"Left arm": ("a", "b", "c")}, "as Unity has them")
+    same((posing._limbs(odd, "not that"), posing._limbs(odd, "[]")), ({}, {}))
+
+
 def ticks_in_other_folders_and_searches():
     ask = ticking("Coat")
     ask.find = "boots"
@@ -2355,7 +2453,7 @@ for t in [the_library, choosing_a_product, a_unity_avatar_with_its_textures, sav
           a_models_own_materials, two_groups_of_one_bone, a_bone_scaled_to_nothing, the_list_after_a_new_file, how_far_an_import_has_got, a_prefab_thats_stopped_leaves_nothing, prefabs_with_something_missing, a_unity_material,
           a_whole_unity_scene, a_scene_from_a_unity_project, a_scene_thats_stopped_leaves_nothing, a_crowded_scene,
           a_scene_short_of_memory_stops_and_leaves_nothing,
-          shape_keys_blender_never_writes, shape_keys_an_outfits_prefab_sets, shape_keys_set_past_what_unity_shows, bones_in_collections, bones_that_are_added, constraints_bones_arent_sent_to_unity, ticks_in_other_folders_and_searches, a_drop_thats_refused, armatures_that_arent_merged, a_bone_a_prefab_puts_a_mesh_on_instead,
+          shape_keys_blender_never_writes, shape_keys_an_outfits_prefab_sets, shape_keys_set_past_what_unity_shows, bones_in_collections, bones_that_are_added, constraints_bones_arent_sent_to_unity, controls_to_pose_an_avatar, whose_limbs_they_are, ticks_in_other_folders_and_searches, a_drop_thats_refused, armatures_that_arent_merged, a_bone_a_prefab_puts_a_mesh_on_instead,
           an_avatars_constraints, an_outfits_constraints_on_the_avatar_thats_here, a_matcap, a_material_onto_a_part, what_dragging_a_material_lights_up, a_card_goes_with_the_pointer,
           a_drag_begins_once_blender_is_done_with_the_press, a_material_can_be_dragged_by_its_picture, a_product_in_its_folders, drawings_of_whats_in_a_unity_project, switched_off_and_on,
           settings_before_an_import, a_model_bigger_and_at_the_cursor, a_prefab_as_you_choose, a_material_without_its_matcaps, a_scene_bigger_and_at_the_cursor]:
