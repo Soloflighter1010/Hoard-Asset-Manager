@@ -6,6 +6,8 @@ import math
 
 import bpy
 
+from . import particles
+
 ROUGH = 0.85                     # what a toon shader's own look is nearest to: no shine unless it says so
 
 
@@ -123,6 +125,14 @@ class Maker:
         return m
 
     @staticmethod
+    def by_its_mesh(picture) -> bool:
+        """Is a picture laid where its mesh's own UV map has it? (A matcap's is by which way the mesh faces.)"""
+        into = picture.inputs["Vector"]
+        while into.is_linked and into.links[0].from_node.type == "MAPPING":
+            into = into.links[0].from_node.inputs["Vector"]
+        return not into.is_linked or into.links[0].from_node.type in ("TEX_COORD", "UVMAP")
+
+    @staticmethod
     def placed(tree, where, picture) -> None:
         """Lay a picture where its particle says (where: a socket), instead of where its mesh's own UV map has it."""
         into = picture.inputs["Vector"]
@@ -133,15 +143,151 @@ class Maker:
                 tree.nodes.remove(into.links[0].from_node)
         tree.links.new(where, into)
 
-    def particle(self, said: dict, look: dict | None, colour: str, uv: str):
+    @staticmethod
+    def ages():
+        """The nodes that say how old a particle is, and what its picture says of it (particles.Pictures), the one time they're made. They ask the
+        picture, and the settings of what gave it off: that's all that EEVEE tells a material of a particle."""
+        name = "Hoard: a particle's age"
+        tree = bpy.data.node_groups.get((name, None))
+        if tree is not None:
+            return tree
+        tree = bpy.data.node_groups.new(name, "ShaderNodeTree")
+        end, sums = _node(tree, "NodeGroupOutput", 900, 0), {}
+
+        def asks(what: str, of: str, y: float):
+            """The node that asks for one thing."""
+            node = _node(tree, "ShaderNodeAttribute", -900, y)
+            node.attribute_name, node.attribute_type = what, of
+            return node
+
+        def sum_of(kind: str, a, b, x: float, y: float):
+            """One sum."""
+            node = sums[x, y] = _node(tree, "ShaderNodeMath", x, y)
+            node.operation = kind
+            for socket, value in zip(node.inputs, (a, b)):
+                if hasattr(value, "links"):
+                    tree.links.new(value, socket)
+                else:
+                    socket.default_value = value
+            return node.outputs[0]
+        frame, first, last, lasts, again = (asks(what, of, 900 - 180 * n).outputs["Fac"] for n, (what, of) in enumerate((
+            ("frame_current", "VIEW_LAYER"), ("frame_start", "INSTANCER"), ("frame_end", "INSTANCER"), ("lifetime", "INSTANCER"), (particles.ROUND, "INSTANCER"))))
+        when, tint, sheet = (asks(what, "OBJECT", -50 - 180 * n) for n, what in enumerate((particles.WHEN, particles.TINT, particles.SHEET)))
+        own, first_of = _node(tree, "ShaderNodeSeparateXYZ", -650, -50), _node(tree, "ShaderNodeSeparateXYZ", -650, -400)
+        tree.links.new(when.outputs["Vector"], own.inputs[0])
+        tree.links.new(sheet.outputs["Vector"], first_of.inputs[0])
+        whole = sum_of("MAXIMUM", sum_of("SUBTRACT", last, first, -650, 500), 1e-4, -450, 500)
+        since = sum_of("SUBTRACT", sum_of("DIVIDE", sum_of("SUBTRACT", frame, first, -650, 800), whole, -250, 800), own.outputs[0], -50, 800)
+        since = sum_of("MULTIPLY", sum_of("FRACT", sum_of("DIVIDE", since, again, 100, 800), 0.0, 250, 800), sum_of("MULTIPLY", again, whole, 100, 500), 400, 800)
+        age = sum_of("MINIMUM", sum_of("DIVIDE", since, sum_of("MAXIMUM", sum_of("MULTIPLY", lasts, own.outputs[1], -450, 200), 1e-4, -250, 200), 550, 800), 1.0, 700, 800)
+        seconds = sum_of("DIVIDE", since, sum_of("MAXIMUM", asks("render.fps", "VIEW_LAYER", 1080).outputs["Fac"], 1.0, -650, 1080), 550, 500)
+        for called, kind, out in (("Age", "Float", age), ("Seconds", "Float", seconds), ("Any", "Float", own.outputs[2]), ("Any other", "Float", when.outputs["Alpha"]),
+                                  ("Color", "Color", tint.outputs["Color"]), ("Alpha", "Float", tint.outputs["Alpha"]), ("First picture", "Float", first_of.outputs[0]),
+                                  ("Row", "Float", first_of.outputs[1])):
+            tree.interface.new_socket(called, in_out="OUTPUT", socket_type="NodeSocket" + kind)
+            tree.links.new(out, end.inputs[called])
+        return tree
+
+    def run(self, tree, held: dict, when, part, x: float, y: float) -> tuple:
+        """A colour that's a run of them, at a time (a socket): (it, how much of it there is). part: between two of them, how far along."""
+        said = []
+        for n, end in enumerate(held["ends"]):
+            if not isinstance(end[0], (list, tuple)):
+                said.append((tuple(end[:3]), end[3]))
+                continue
+            ramp = _node(tree, "ShaderNodeValToRGB", x, y - 260 * n)
+            tree.links.new(part if held["any"] else when, ramp.inputs[0])
+            particles._stops(ramp.color_ramp, end)
+            said.append((ramp.outputs["Color"], ramp.outputs["Alpha"]))
+        if len(said) == 1:
+            return said[0]
+        (one, a), (other, b) = said
+        return self.laid(tree, "MIX", one, other, part, x + 300, y), self.maths(tree, "ADD", self.maths(tree, "MULTIPLY", a, self.maths(tree, "SUBTRACT", 1.0, part, x + 300, y - 200), x + 450, y - 200),
+                                                                                self.maths(tree, "MULTIPLY", b, part, x + 450, y - 350), x + 600, y - 200)
+
+    def aged(self, tree, how: dict, uv: str) -> tuple:
+        """(a particle's colour, how much of it there is, where on its picture it is), at its age. how: what particles.over() says changes with it."""
+        age, where = _node(tree, "ShaderNodeGroup", -2300, 0), _node(tree, "ShaderNodeUVMap", -2300, 400)
+        age.node_tree, where.uv_map = self.ages(), uv
+        said, at = age.outputs, where.outputs[0]
+        rgb, much = said["Color"], said["Alpha"]
+
+        def tinted(held: dict | None, when, y: float) -> None:
+            """Its colour, times a run of them."""
+            nonlocal rgb, much
+            if held:
+                more, clear = self.run(tree, held, when, said["Any"], -2000, y)
+                rgb = self.times(tree, rgb, more, -1350, y) if hasattr(more, "links") or any(abs(c - 1) > 1e-3 for c in more) else rgb
+                much = self.maths(tree, "MULTIPLY", much, clear, -1350, y - 200) if hasattr(clear, "links") or clear < 0.999 else much
+        tinted(how["tints"], said["Age"], 0)
+        if how["along"]:   # (a trail: from the particle back, and only as far as it has come)
+            split = _node(tree, "ShaderNodeSeparateXYZ", -2300, -500)
+            tree.links.new(at, split.inputs[0])
+            behind = self.maths(tree, "SUBTRACT", 1.0, split.outputs[0], -2150, -500)
+            tinted(how["along"], behind, -600)
+            come = self.maths(tree, "LESS_THAN", self.maths(tree, "MULTIPLY", behind, how["lasts"], -2000, -1700), said["Age"], -1850, -1700)
+            much = self.maths(tree, "MULTIPLY", much, come, -1200, -500)
+        for n, held in enumerate(how["over"]):
+            tinted(held, said["Age"], -1200 - 600 * n)
+        if how["narrow"] or how["over"] and not how["along"]:
+            split, both = _node(tree, "ShaderNodeSeparateXYZ", -2300, -2000), _node(tree, "ShaderNodeCombineXYZ", -1300, -2000)
+            tree.links.new(at, split.inputs[0])
+            tree.links.new(split.outputs[0] if how["along"] else said["Age"], both.inputs[0])   # (how far along a ribbon a particle is goes with how old that is)
+            across = split.outputs[1]
+            if how["narrow"]:   # (it's as wide as its particle is by now: the picture's drawn that much narrower on what's as wide as it gets)
+                ramp = _node(tree, "ShaderNodeValToRGB", -2300, -2200)
+                tree.links.new(said["Age"], ramp.inputs[0])
+                particles._stops(ramp.color_ramp, [(when, wide, wide, wide, 1.0) for when, wide in how["narrow"]])
+                off = self.maths(tree, "DIVIDE", self.maths(tree, "SUBTRACT", across, 0.5, -2000, -2100), self.maths(tree, "MAXIMUM", ramp.outputs["Color"], 1e-4, -2000, -2250), -1850, -2100)
+                inside = self.maths(tree, "LESS_THAN", self.maths(tree, "ABSOLUTE", off, 0.0, -1700, -2250), 0.5, -1550, -2250)
+                across, much = self.maths(tree, "ADD", off, 0.5, -1550, -2100), self.maths(tree, "MULTIPLY", much, inside, -1100, -700)
+            tree.links.new(across, both.inputs[1])
+            at = both.outputs[0]
+        return rgb, much, self.shown(tree, how["sheet"], said, at) if how["sheet"] else at
+
+    def shown(self, tree, s: dict, said, at):
+        """Where on a sheet of pictures the one is that a particle shows at its age."""
+        many = s["across"] if s["row"] is not None else s["across"] * s["down"]
+        if s["fps"]:
+            done = self.maths(tree, "MULTIPLY", said["Seconds"], s["fps"] / many, -2000, 900)
+        else:
+            ends = []
+            for n, end in enumerate(s["over"]):
+                if not isinstance(end, list):
+                    ends.append(end)
+                    continue
+                if len(end) == 2 and end[0][0] == 0 and end[1][0] == 1:   # (straight from the one to the other)
+                    ends.append(self.maths(tree, "ADD", self.maths(tree, "MULTIPLY", said["Age"], end[1][1] - end[0][1], -2000, 900 + 200 * n), end[0][1], -1850, 900 + 200 * n))
+                    continue
+                low, high = min(v for _, v in end), max(v for _, v in end)
+                ramp = _node(tree, "ShaderNodeValToRGB", -2000, 900 + 250 * n)
+                tree.links.new(said["Age"], ramp.inputs[0])
+                particles._stops(ramp.color_ramp, [(t, *[(v - low) / (high - low)] * 3, (v - low) / (high - low)) for t, v in end])
+                ends.append(self.maths(tree, "ADD", self.maths(tree, "MULTIPLY", ramp.outputs["Alpha"], high - low, -1850, 900 + 200 * n), low, -1700, 900 + 200 * n))
+            done = ends[0]
+            if len(ends) > 1:
+                done = self.maths(tree, "ADD", done, self.maths(tree, "MULTIPLY", self.maths(tree, "SUBTRACT", ends[1], ends[0], -1550, 1100), said["Any other"], -1400, 1100), -1250, 1000)
+            done = self.maths(tree, "MULTIPLY", done, s["times"], -1550, 900)
+        which = self.maths(tree, "FLOOR", self.maths(tree, "MULTIPLY", self.maths(tree, "FRACT", self.maths(tree, "ADD", done, said["First picture"], -1700, 700), 0.0, -1550, 700),
+                                                     many, -1400, 700), 0.0, -1250, 700)
+        across = self.maths(tree, "MODULO", which, s["across"], -1100, 700)
+        down = self.maths(tree, "FLOOR", self.maths(tree, "DIVIDE", which, s["across"], -1100, 550), 0.0, -950, 550) if s["row"] is None else said["Row"]
+        split, both = _node(tree, "ShaderNodeSeparateXYZ", -1100, 400), _node(tree, "ShaderNodeCombineXYZ", -600, 500)
+        tree.links.new(at, split.inputs[0])
+        tree.links.new(self.maths(tree, "DIVIDE", self.maths(tree, "ADD", split.outputs[0], across, -900, 700), s["across"], -750, 700), both.inputs[0])
+        tree.links.new(self.maths(tree, "DIVIDE", self.maths(tree, "ADD", split.outputs[1], self.maths(tree, "SUBTRACT", s["down"] - 1, down, -800, 550), -750, 400), s["down"], -700, 300), both.inputs[1])
+        return both.outputs[0]
+
+    def particle(self, said: dict, look: dict | None, how: dict):
         """A particle's material. said: what shared/particles.painted() says of it. look: as make()'s, for one that's lit as the rest of the scene
-        is. colour, uv: what each particle's own colour, and its place in the picture, are called on its mesh."""
+        is. how: what changes over a particle's life (particles.over())."""
         if said["lit"] and look:
             m = self.make(look)
             tree = m.node_tree
-            shader, own = next(n for n in tree.nodes if n.type == "BSDF_PRINCIPLED"), _node(tree, "ShaderNodeAttribute", -200, 700)
-            own.attribute_name = colour
-            for name, out in (("Base Color", own.outputs["Color"]), ("Alpha", own.outputs["Alpha"])):
+            shader, (rgb, much, where) = next(n for n in tree.nodes if n.type == "BSDF_PRINCIPLED"), self.aged(tree, how, particles.UV)
+            for picture in [n for n in tree.nodes if n.type == "TEX_IMAGE" and self.by_its_mesh(n)] if how["sheet"] else ():
+                self.placed(tree, where, picture)
+            for name, out in (("Base Color", rgb), ("Alpha", much)):
                 socket = shader.inputs[name]
                 under = socket.links[0].from_socket if socket.is_linked else None
                 if name == "Base Color":
@@ -154,18 +300,17 @@ class Maker:
         m.use_nodes = True
         tree = m.node_tree
         tree.nodes.clear()
-        end, own, where = _node(tree, "ShaderNodeOutputMaterial", 700, 0), _node(tree, "ShaderNodeAttribute", -700, -300), _node(tree, "ShaderNodeUVMap", -1200, 200)
-        own.attribute_name, where.uv_map = colour, uv
-        rgb, much = own.outputs["Color"], own.outputs["Alpha"]
+        end = _node(tree, "ShaderNodeOutputMaterial", 700, 0)
+        rgb, much, where = self.aged(tree, how, particles.UV)
         main = self.picture(tree, said["main"], -900, 200)
         if main:
-            self.placed(tree, where.outputs[0], main)
+            self.placed(tree, where, main)
             rgb, much = self.times(tree, main.outputs["Color"], rgb, -400, 200), self.maths(tree, "MULTIPLY", main.outputs["Alpha"], much, -400, -100)
         elif said["main"] or said["dot"]:   # (Unity's own soft dot; or its picture isn't here, and a dot is nearer to it than a square)
             middle, away = _node(tree, "ShaderNodeVectorMath", -1000, 200), _node(tree, "ShaderNodeVectorMath", -800, 200)
             middle.operation, away.operation = "SUBTRACT", "LENGTH"
             middle.inputs[1].default_value = (0.5, 0.5, 0.0)
-            tree.links.new(where.outputs[0], middle.inputs[0])
+            tree.links.new(where, middle.inputs[0])
             tree.links.new(middle.outputs[0], away.inputs[0])
             near = self.maths(tree, "MAXIMUM", self.maths(tree, "SUBTRACT", 1.0, self.maths(tree, "MULTIPLY", away.outputs["Value"], 2.0, -650, 200), -500, 200), 0.0, -350, 200)
             much = self.maths(tree, "MULTIPLY", self.maths(tree, "POWER", near, 1.6, -200, 200), much, -50, 100)
@@ -177,7 +322,7 @@ class Maker:
             where_it = self.picture(tree, said["glows"], -900, -700)
             more = [g / bright for g in glow]
             if where_it:
-                self.placed(tree, where.outputs[0], where_it)
+                self.placed(tree, where, where_it)
                 more = self.times(tree, where_it.outputs["Color"], more, -400, -600)
             rgb = self.laid(tree, "ADD", rgb, more, 1.0, 0, 300)
         much = self.maths(tree, "MULTIPLY", much, tint[3], 100, -100) if tint[3] < 0.999 else much

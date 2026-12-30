@@ -929,6 +929,16 @@ class HOARD_PT_particles(_Tab, bpy.types.Panel):
                 row.operator("hoard.play_particles", text="", icon="PLAY").name = ob.name
         if len(those) > MOST_TOGGLES:
             layout.label(text=say("and {} more").format(len(those) - MOST_TOGGLES), translate=False)
+        if any(particles.outgrown(context.scene, ob) for ob in those):
+            col = layout.column(align=True)
+            _wrapped(col, context, say("The scene begins or ends elsewhere, or has another frame rate, than when these came in."), "INFO")
+            col.operator("hoard.fit_particles", icon="FILE_REFRESH")
+        if any(ob.particle_systems for ob in those):
+            col = layout.column(align=True)
+            _wrapped(col, context, say("To see any frame as it should be, play from the first one, or bake them:"))
+            row = col.row(align=True)
+            row.operator("ptcache.bake_all").bake = True
+            row.operator("ptcache.free_bake_all", text="", icon="X")
         cycles = getattr(context.scene, "cycles", None) if context.scene.render.engine == "CYCLES" else None
         if cycles is not None and cycles.transparent_max_bounces < THROUGH:
             col = layout.column(align=True)
@@ -964,9 +974,9 @@ class HOARD_PT_posing(_Tab, bpy.types.Panel):
 
     @classmethod
     def poll(cls, context):
-        """Only for an avatar, or a part of one, whose arms or legs Hoard knows."""
+        """Only for an avatar, or a part of one, whose body, arms, legs or tail Hoard knows."""
         rig = posing.rig_of(context.active_object)
-        return rig is not None and bool(posing.KEPT in rig or posing.limbs_of(rig))
+        return rig is not None and bool(posing.KEPT in rig or posing.limbs_of(rig) or posing.body_of(rig))   # (a tail is on a body)
 
     def draw(self, context):
         """Adding them; or each limb, how far it follows its control, and taking them away."""
@@ -974,11 +984,22 @@ class HOARD_PT_posing(_Tab, bpy.types.Panel):
         layout.label(text=rig.name, icon="OUTLINER_OB_ARMATURE", translate=False)
         if posing.KEPT not in rig:
             layout.operator("hoard.add_controls", icon="CON_KINEMATIC")
-            _wrapped(layout, context, say("Move a hand or a foot, and its arm or leg follows. The avatar's own bones stay as they are."))
+            _wrapped(layout, context, say("Move a hand, a foot or the tip of a tail, and the rest of it follows. Turn the body with bones that join up, from hips to head. The avatar's own bones stay as they are."))
             return
         names = {"Left arm": say("Left arm"), "Right arm": say("Right arm"), "Left leg": say("Left leg"), "Right leg": say("Right leg")}
-        col = layout.column(align=True)
-        for limb, k in posing.kept(rig).items():
+        col, body = layout.column(align=True), posing.body(rig)
+        if body:
+            row, following = col.row(align=True), posing.follows(rig, body) > 0.5
+            row.label(text=say("Body"), translate=False)
+            for way, on in ((say("On"), True), (say("Off"), False)):
+                part = row.row(align=True)
+                part.scale_x = 0.6
+                part.operator("hoard.turn_body", text=way, depress=following == on, translate=False).on = on
+        if posing.lacking(rig):
+            layout.operator("hoard.add_controls", text=say("Add the Rest of Its Controls"), icon="CON_KINEMATIC", translate=False)
+        tails = posing.tails(rig)
+        names.update({tail: say("Tail") if len(tails) < 2 else say("Tail {}").format(n) for n, tail in enumerate(tails, 1)})
+        for limb, k in [*posing.kept(rig).items(), *tails.items()]:
             row, ik = col.row(align=True), posing.follows(rig, k)
             row.prop(rig.pose.bones[k["hold"]], f'["{posing.IK}"]', text=names[limb], slider=True, translate=False)
             for way, on in (("IK", True), ("FK", False)):
@@ -1398,9 +1419,23 @@ class HOARD_OT_play_particles(bpy.types.Operator):
         ob = context.view_layer.objects.get(self.name)
         if ob is None or particles.MARK not in ob:
             return {"CANCELLED"}
+        particles.play(context, ob)
         particles.show([ob], True)
-        particles.play(ob)
         return {"FINISHED"}
+
+
+class HOARD_OT_fit_particles(bpy.types.Operator):
+    """Work the particle systems out again, for the scene as it is now."""
+    bl_idname = "hoard.fit_particles"
+    bl_label = "Fit Them to the Scene"
+    bl_description = "Work these particles out again, as they are in Unity, for the scene's length and frame rate now. What you've changed in their settings goes"
+    bl_options = {"UNDO", "INTERNAL"}
+
+    def execute(self, context):
+        """Those that no longer fit."""
+        those = [ob for ob in particles.of(context.active_object) if particles.outgrown(context.scene, ob)]
+        particles.fill(context, those)
+        return {"FINISHED"} if those else {"CANCELLED"}
 
 
 class HOARD_OT_switch_lighting(bpy.types.Operator):
@@ -1445,33 +1480,51 @@ class _Posing:
 
 
 class HOARD_OT_add_controls(_Posing, bpy.types.Operator):
-    """Give an avatar's arms and legs controls."""
+    """Give an avatar's body, arms, legs and tail controls."""
     bl_idname = "hoard.add_controls"
     bl_label = "Add IK and FK Controls"
-    bl_description = "Give this avatar's hands and feet controls you can move (IK). Each arm and leg can go back to being turned bone by bone (FK)"
+    bl_description = ("Give this avatar's hands, feet and tail controls you can move (IK), and its body bones that join up, from hips to head, to turn (FK). "
+                      "Each arm, leg and tail, and the body, can go back to being turned by the avatar's own bones")
 
     def do(self, context, rig) -> bool:
         """All it hasn't got."""
         if posing.add(context, rig):
             return True
-        self.report({"WARNING"}, say("Hoard couldn't find arms or legs to give controls to."))
+        self.report({"WARNING"}, say("Hoard couldn't find a body, arms or legs to give controls to."))
         return False
 
 
 class HOARD_OT_turn_limb(_Posing, bpy.types.Operator):
-    """One arm or leg from one to the other."""
+    """One arm, leg or tail from one to the other."""
     bl_idname = "hoard.turn_limb"
     bl_label = "IK or FK"
-    bl_description = "IK: it follows the control at its hand or foot. FK: you turn each of its bones. It keeps the pose it's in"
+    bl_description = "IK: it follows the control at its hand, its foot or its tip. FK: you turn each of its bones. It keeps the pose it's in"
     modes = ("OBJECT", "POSE")
     limb: StringProperty(options={"HIDDEN", "SKIP_SAVE"})
     ik: BoolProperty(options={"HIDDEN", "SKIP_SAVE"})
 
     def do(self, context, rig) -> bool:
         """In the pose it's in."""
-        if self.limb not in posing.kept(rig):
+        if self.limb not in {**posing.kept(rig), **posing.tails(rig)}:
             return False
         posing.turn(context, rig, self.limb, self.ik)
+        return True
+
+
+class HOARD_OT_turn_body(_Posing, bpy.types.Operator):
+    """The body by its controls, or by its own bones."""
+    bl_idname = "hoard.turn_body"
+    bl_label = "Body Controls"
+    bl_description = ("On: the body follows the controls from its hips to its head, and its own bones there are hidden. "
+                      "Off: you turn each of its own bones. It keeps the pose it's in")
+    modes = ("OBJECT", "POSE")
+    on: BoolProperty(options={"HIDDEN", "SKIP_SAVE"})
+
+    def do(self, context, rig) -> bool:
+        """In the pose it's in."""
+        if not posing.body(rig):
+            return False
+        posing.turn_body(context, rig, self.on)
         return True
 
 
@@ -1557,6 +1610,6 @@ class HOARD_OT_copy_credits(bpy.types.Operator):
 
 classes = (HoardRow, HoardAsk, HoardPreferences, HOARD_UL_products, HOARD_UL_files, HOARD_OT_reload,
            HOARD_OT_choose_product, HOARD_OT_choose_file, HOARD_OT_open_in, HOARD_OT_resize, HOARD_OT_tick, HOARD_OT_whats_in_it, HOARD_OT_make_picture, HOARD_OT_turn_to, HOARD_OT_choose_folder,
-           HOARD_OT_open_page, HOARD_OT_open_in_hoard, HOARD_OT_open_folder, HOARD_OT_select_product, HOARD_OT_keep_asset, HOARD_OT_send, HOARD_OT_toggle, HOARD_OT_show_particles, HOARD_OT_play_particles, HOARD_OT_switch_lighting, HOARD_OT_add_controls, HOARD_OT_turn_limb, HOARD_OT_remove_controls,
+           HOARD_OT_open_page, HOARD_OT_open_in_hoard, HOARD_OT_open_folder, HOARD_OT_select_product, HOARD_OT_keep_asset, HOARD_OT_send, HOARD_OT_toggle, HOARD_OT_show_particles, HOARD_OT_play_particles, HOARD_OT_fit_particles, HOARD_OT_switch_lighting, HOARD_OT_add_controls, HOARD_OT_turn_limb, HOARD_OT_turn_body, HOARD_OT_remove_controls,
            HOARD_OT_copy_credits,
            HOARD_PT_library, HOARD_PT_product, HOARD_PT_toggles, HOARD_PT_particles, HOARD_PT_lighting, HOARD_PT_posing, HOARD_PT_send, HOARD_PT_used)

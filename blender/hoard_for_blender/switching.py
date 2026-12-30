@@ -16,6 +16,7 @@ from functools import lru_cache
 
 import bpy
 
+from . import particles
 from .assembling import press, trimmed
 from .shared import animators, toggles as reading
 
@@ -226,14 +227,15 @@ def _switch(holder, which: int, toggle: int, on: bool) -> None:
     lives = [_animated(holder, s) for s in every]
     parts = _parts(holder, every)
     now = _now(said, lives[which])
-    mine = {node for node, _ in about["shows"]}
+    mine, come = {node for node, _ in about["shows"]}, []
     for n, ob in parts[which]:
         needs, there = said["parts"][n]
-        if mine & set(needs):
-            _show(ob, there and all(now[node] for node in needs))
+        if mine & set(needs) and _show(ob, there and all(now[node] for node in needs)):
+            come.append(ob)
         for name in dict.fromkeys(name for part, name, _ in about["keys"] if part in (None, n)):
             if any(key == name for m, key, _ in said["keys"] if m == n):
                 press([ob], name, _value(every, parts, lives, ob, name))
+    _woken(come)
 
 
 def _parts(holder, every: list[dict]) -> list[list]:
@@ -242,13 +244,21 @@ def _parts(holder, every: list[dict]) -> list[list]:
     return [[(ob[PART + s["of"]], ob) for ob in here if PART + s["of"] in ob] for s in every]   # (one you've duplicated is there twice)
 
 
-def _show(ob, shown: bool) -> None:
-    """Show a part, or hide it."""
+def _show(ob, shown: bool) -> bool:
+    """Show a part, or hide it: whether it's particles, and hidden until now (they're to be woken then)."""
     ob.hide_render = not shown
     try:
+        come = shown and particles.MARK in ob and ob.hide_get()
         ob.hide_set(not shown)
     except RuntimeError:   # (it isn't in this scene)
-        pass
+        return False
+    return come
+
+
+def _woken(systems: list) -> None:
+    """Have the particles of systems that now show be where they should be."""
+    if systems:
+        particles.woken(bpy.context, systems)
 
 
 def _now(said: dict, live) -> list[bool]:
@@ -272,11 +282,11 @@ def _settle(holder, every: list[dict], which: int) -> bool:
         return False
     parts = _parts(holder, every)
     lives = [live if n == which else _animated(holder, s) for n, s in enumerate(every)]
-    now = _now(said, live)
+    now, come = _now(said, live), []
     for n, ob in parts[which]:
         needs, there = said["parts"][n]
         if set(needs) & ({node for _, _, node, _ in said["live"]["shows"]} | {node for t in said["toggles"] for node, _ in t["shows"]}):
-            _show(ob, there and all(now[node] for node in needs))
+            come += [ob] if _show(ob, there and all(now[node] for node in needs)) else []
         for name in dict.fromkeys(name for m, name, _ in said["keys"] if m == n):
             press([ob], name, _value(every, parts, lives, ob, name))
         tiles = [t for m, t in said["live"].get("tiles", ()) if m == n]
@@ -285,6 +295,7 @@ def _settle(holder, every: list[dict], which: int) -> bool:
         for m, slot, those in said["live"].get("worn", ()):
             if m == n:
                 _wear(holder, ob, slot, those, live[3].get((n, slot)))
+    _woken(come)
     return True
 
 
