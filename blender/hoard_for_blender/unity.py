@@ -7,6 +7,7 @@ from __future__ import annotations
 import json
 import re
 
+from .shared.dressing import AVATAR
 from .shared.unitymaterials import as_light
 
 MAIN = ("_MainTex", "_BaseMap", "_BaseColorMap", "_MainTexture", "_Albedo")   # the usual shaders' names, best first
@@ -14,6 +15,7 @@ NORMAL = ("_BumpMap", "_NormalMap", "_NormalTex")
 COLOUR = ("_Color", "_BaseColor")
 SEE_THROUGH = ("_Mode", "_TransparentMode", "_AlphaClip", "_Surface")   # above 0 when alpha matters (Standard, lilToon, URP)
 MAX_READ = 1 << 20               # a material or a model's settings larger than this isn't one that's looked through
+MAX_PREFAB = 64 << 20            # nor is a prefab larger than this, for whether it's an avatar
 
 _NUMBER = r"(-?[0-9.]+(?:[eE][-+]?[0-9]+)?)"
 _TEXTURE = re.compile(
@@ -22,6 +24,8 @@ _TEXTURE = re.compile(
 _FLOAT = re.compile(r"(?:-[ ]+|name: )(_[A-Za-z0-9_]+)(?::[ ]+|[ ]*\r?\n[ ]*second: )" + _NUMBER + r"[ ]*\r?$", re.M)
 _COLOUR = re.compile(r"(?:-[ ]+|name: )(_[A-Za-z0-9_]+)(?::[ ]+|[ ]*\r?\n[ ]*second: )\{r: " + _NUMBER + r", g: " + _NUMBER + r", b: "
                      + _NUMBER + r", a: " + _NUMBER + r"\}")
+_DESCRIPTOR = f"fileID: {AVATAR[1]}, guid: {AVATAR[0]}".encode()   # VRChat's avatar descriptor, as Unity writes a script
+_VARIANT_OF = re.compile(rb"m_SourcePrefab: \{[^}\n]*?guid: ([0-9a-f]{32})")
 _NAME = re.compile(r"^  m_Name: ?(.*?)\r?$", re.M)
 _QUEUE = re.compile(r"^  m_CustomRenderQueue: (-?[0-9]+)", re.M)
 _USES = re.compile(r"type: UnityEngine:Material[ ]*\r?\n[ ]+assembly: [^\n]*\n[ ]+name: ([^\n]*)\n[ ]+second: \{[^}\n]*?guid: ([0-9a-f]{32})")
@@ -47,6 +51,33 @@ def model_materials(meta: bytes) -> dict[str, str]:
     if b"ModelImporter:" not in meta:
         return {}
     return {unquoted(name): guid for name, guid in _USES.findall(meta.decode("utf-8", "replace"))}
+
+
+def avatar(data: bytes) -> bool | str:
+    """From a Unity prefab: is it an avatar? True when something in it has VRChat's avatar descriptor; or, for a variant, the GUID of the
+    prefab it's made from, which says (avatars()). False for anything else."""
+    if not data.startswith(b"%YAML"):
+        return False
+    if _DESCRIPTOR in data:
+        return True
+    for part in data.split(b"\n--- !u!1001 ")[1:]:   # (the prefabs in it: a variant's own is at the top, in nothing)
+        part = part.partition(b"\n--- ")[0]
+        if b"\nPrefabInstance:" in part and b"m_TransformParent: {fileID: 0}" in part and (of := _VARIANT_OF.search(part)):
+            return of[1].decode()
+    return False
+
+
+def avatars(said: dict) -> set[str]:
+    """The GUIDs of the prefabs that are avatars, from what avatar() says of each: {a GUID: that}."""
+    out = set()
+    for guid in said:
+        at, way = guid, []
+        while isinstance(said.get(at), str) and at not in way:   # (a variant of a variant of one)
+            way.append(at)
+            at = said[at]
+        if said.get(at) is True or at in out:
+            out.update(way, [at])
+    return out
 
 
 def material(data: bytes) -> dict | None:

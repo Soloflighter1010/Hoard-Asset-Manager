@@ -12,7 +12,7 @@ from . import contents, credits, importing, keeping, library, picturing, prepari
 from .words import say
 
 NO_ROOM = 6                      # rows a list shows until you drag it taller
-ICONS = {contents.PREFAB: "OUTLINER_OB_ARMATURE", contents.SCENE: "SCENE_DATA", contents.MODEL: "MESH_DATA", contents.BLEND: "FILE_BLEND", contents.MATERIAL: "MATERIAL",
+ICONS = {contents.AVATAR: "OUTLINER_OB_ARMATURE", contents.PREFAB: "OUTLINER_COLLECTION", contents.SCENE: "SCENE_DATA", contents.MODEL: "MESH_DATA", contents.BLEND: "FILE_BLEND", contents.MATERIAL: "MATERIAL",
          contents.IMAGE: "IMAGE_DATA"}
 FOLDER_ICONS = {contents.PACKAGE: "PACKAGE", contents.ARCHIVE: "FILE_ARCHIVE", contents.ROOT: "DISK_DRIVE", None: "FILE_FOLDER"}   # (contents.sort_of)
 _drawn = bpy.types.UILayout.bl_rna.functions["label"].parameters["icon"].enum_items
@@ -149,7 +149,8 @@ class HoardAsk(bpy.types.PropertyGroup):
     rows: CollectionProperty(type=HoardRow, options={"SKIP_SAVE"})
     row: IntProperty(default=-1, options={"SKIP_SAVE"}, update=_product)
     kind: EnumProperty(name="Files", options={"SKIP_SAVE"}, update=_kind, items=[
-        (contents.PREFAB, "Prefabs", "What's set up in Unity, ready to use: an avatar with its materials, or an outfit"),
+        (contents.AVATAR, "Avatars", "Prefabs with VRChat's Avatar Descriptor, ready to use: with their materials, toggles and outfits"),
+        (contents.PREFAB, "Prefabs", "What else is set up in Unity, ready to use: an outfit with its materials, or a prop"),
         (contents.SCENE, "Scenes", "Whole Unity scenes: their models and prefabs, where the scene has them, without lights, cameras or terrain"),
         (contents.MODEL, "Models", "Models Blender can import"), (contents.BLEND, "Blend files", "Blender's own files"),
         (contents.MATERIAL, "Materials", "Unity materials, made into Blender's"), (contents.IMAGE, "Images", "Textures and other pictures")])
@@ -486,9 +487,25 @@ class HOARD_UL_files(bpy.types.UIList):
         layout.label(text="Search above the list")
 
 
+def _under_way(layout, context, bar) -> None:
+    """The import that's under way: what it is, how far it's got, and Stop (while it's held, only Esc is heard)."""
+    box = layout.box()
+    _wrapped(box, context, say("Importing {}").format(bar.name), "IMPORT", limit=2)
+    row = box.row(align=True)
+    row.scale_y = 1.4
+    row.progress(factor=bar.part, text=f"{bar.percent}%")
+    sub = row.row(align=True)
+    sub.enabled = not bar.waits
+    sub.operator("hoard.stop", text="", icon="X")
+    sub = box.row()
+    sub.active = False
+    sub.label(text=bar.said, translate=False)
+    sub.label(text=say("Esc to stop."), translate=False)
+
+
 def _import_button(layout, item, at: int, **how):
     """The button that brings a file in."""
-    name = {contents.PREFAB: "hoard.import_prefab", contents.SCENE: "hoard.import_scene", contents.MODEL: "hoard.import_model", contents.BLEND: "hoard.import_blend",
+    name = {**dict.fromkeys(contents.PREFABS, "hoard.import_prefab"), contents.SCENE: "hoard.import_scene", contents.MODEL: "hoard.import_model", contents.BLEND: "hoard.import_blend",
             contents.MATERIAL: "hoard.import_material", contents.IMAGE: "hoard.import_picture"}[item.kind]
     layout.operator(name, **how).at = at
 
@@ -524,6 +541,8 @@ class HOARD_PT_library(_Tab, bpy.types.Panel):
             layout.label(text="Reading your library...")
             return
         lib = s.lib
+        if s.bar is not None:
+            _under_way(layout, context, s.bar)
         layout.row(align=True).prop(ask, "where", expand=True)
         if ask.where == "PROJECTS":
             self.projects(context, layout, ask, lib)
@@ -645,7 +664,7 @@ class HOARD_PT_product(_Tab, bpy.types.Panel):
             elif 0 <= ask.file < len(s.files):
                 item = s.files[ask.file]
                 self.file(context, layout, ask, item)
-                if item.kind in (contents.PREFAB, contents.SCENE):
+                if item.kind in (*contents.PREFABS, contents.SCENE):
                     self.parts(context, layout, ask.file, item)
                 big = min(_across(context) - 1, max(_tall(context) / 2, 10))
                 picture = listed and seeing.picture(item, _sharp(context, big))   # (it's big enough already, among the pictures)
@@ -713,7 +732,7 @@ class HOARD_PT_product(_Tab, bpy.types.Panel):
     def kinds(context, layout, ask, held):
         """The kinds of file it has, to choose one: over as many lines as they need."""
         col, row, room = layout.column(align=True), None, 0
-        for kind, name in ((contents.PREFAB, "Prefabs"), (contents.SCENE, "Scenes"), (contents.MODEL, "Models"), (contents.BLEND, "Blend files"),
+        for kind, name in ((contents.AVATAR, "Avatars"), (contents.PREFAB, "Prefabs"), (contents.SCENE, "Scenes"), (contents.MODEL, "Models"), (contents.BLEND, "Blend files"),
                            (contents.MATERIAL, "Materials"), (contents.IMAGE, "Images")):
             n = len(held.of(kind))
             if not n:
@@ -760,7 +779,7 @@ class HOARD_PT_product(_Tab, bpy.types.Panel):
             sub.active = False
             _wrapped(sub, context, say("Its models and prefabs come in where the scene has them. Lights, cameras, terrain and scripts stay in Unity."), "INFO")
             return
-        if item.kind in (contents.PREFAB, contents.MATERIAL):
+        if item.kind in (*contents.PREFABS, contents.MATERIAL):
             row = col.row(align=True)
             _import_button(row, item, ask.file, text="Import", icon="IMPORT")
             _settings_button(row, item.kind)
@@ -1066,7 +1085,7 @@ class HOARD_OT_whats_in_it(bpy.types.Operator):
     def execute(self, context):
         """Read it, and show it; or put it away again."""
         s = session.state
-        if not 0 <= self.at < len(s.files) or s.files[self.at].kind not in (contents.PREFAB, contents.SCENE):
+        if not 0 <= self.at < len(s.files) or s.files[self.at].kind not in (*contents.PREFABS, contents.SCENE):
             return {"CANCELLED"}
         item = s.files[self.at]
         if s.open_parts == seeing.key(item):

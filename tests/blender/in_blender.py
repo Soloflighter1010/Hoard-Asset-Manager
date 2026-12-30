@@ -54,7 +54,8 @@ def choose(name, kind=None):
 def found(product, kind, path):
     """Where one of a product's files is in the list, with its folder open."""
     choose(product, kind)
-    item = next(i for i in session.state.contents.of(kind) if (i.source, *i.inside)[-1] == path)
+    item = next(i for k in dict.fromkeys((kind, "AVATAR" if kind == "PREFAB" else kind)) for i in session.state.contents.of(k) if (i.source, *i.inside)[-1] == path)
+    choose(product, item.kind)   # (an avatar is a prefab, in a list of its own)
     if session.state.tree:
         session.open_folder(item.folder)
     return session.state.files.index(item)
@@ -251,7 +252,7 @@ def models_in(*names, stop_at=None):
     try:
         while True:
             todo = work.send(answer)
-            at += bool(getattr(todo, "text", None))
+            at += bool(getattr(todo, "said", None))
             answer = work.throw(contents.Stopped()) if stop_at and at == stop_at else None
             answer = (answer or todo)(lambda part: None, lambda: None)
             stop_at = None if stop_at and at == stop_at else stop_at
@@ -772,7 +773,7 @@ def one_damaged_image_doesnt_stop_the_others():
 def whats_in_a_prefab():
     """Listed without importing it."""
     state = session.state
-    choose("Whole Avatar", "PREFAB")
+    choose("Whole Avatar", "AVATAR")
     at = lambda name: next(i for i, f in enumerate(state.files) if f.name == name)   # noqa: E731
     objects = len(bpy.data.objects)
     same(bpy.ops.hoard.whats_in_it(at=at("Kitsu.prefab")), {"FINISHED"})
@@ -787,6 +788,7 @@ def whats_in_a_prefab():
     same((len(bpy.data.objects), len(bpy.data.images)), (objects, 0), "nothing is brought in")
     bpy.ops.hoard.whats_in_it(at=at("Kitsu.prefab"))
     same(state.open_parts, None, "and put away again")
+    choose("Whole Avatar", "PREFAB")
     bpy.ops.hoard.whats_in_it(at=at("Bare.prefab"))
     assert panel._said(seeing.parts(state.files[at("Bare.prefab")]))[0][0].startswith("There's nothing to see in it.")
     bpy.ops.hoard.whats_in_it(at=at("Broken.prefab"))
@@ -1149,7 +1151,7 @@ def boxes(ob, *bones):
 def an_avatar_as_unity_has_it():
     session.state.kind = session.Session().kind   # (as before you've chosen any)
     choose("Whole Avatar")
-    same(bpy.context.window_manager.hoard.kind, "PREFAB", "prefabs first, for a product with any")
+    same(bpy.context.window_manager.hoard.kind, "AVATAR", "avatars first, for a product with any")
     made = {o.name: o for o in bring("Whole Avatar", "PREFAB", "Assets/Kitsu/Mine again.prefab")}
     same(sorted(made), ["Body", "Hat", "Jacket", "Kitsu", "Scarf"], "not the fish, that was taken out of it")
     same([n for n in made if made[n].hide_get()], ["Scarf"], "its animator turns it off")
@@ -1954,13 +1956,13 @@ def a_product_in_its_folders():
     state, ask = session.state, choose("Whole Avatar", "PREFAB")
     kitsu = ("Whole.unitypackage", "Assets", "Kitsu")
     names = lambda: [f.name for f in state.files]   # noqa: E731
-    same((state.place, state.folders, len(names())), (kitsu, [("More", (*kitsu, "More"), 5)], 16), "straight to where there's a choice")
+    same((state.place, state.folders, len(names())), (kitsu, [("More", (*kitsu, "More"), 3)], 10), "straight to where there's a choice")
     same([contents.sort_of(kitsu, n) for n in range(3)], [contents.PACKAGE, contents.ROOT, None], "the package it came in, and its Assets")
     same([icon for icon in panel.FOLDER_ICONS.values() if icon not in panel._drawn], [], "icons Blender has")
     same([panel.HOARD_OT_open_in.description(None, Some(sort=s)) for s in ("PACKAGE", "")],
          [words.say("A Unity package. Show what's in it"), words.say("Show what's in this folder")])
     same(bpy.ops.hoard.open_in(to="/".join((*kitsu, "More"))), {"FINISHED"})
-    same((sorted(names()), state.folders, len(ask.files)), (["Fitted.prefab", "Held jacket.prefab", "Held.prefab", "Moved.prefab", "Odd.prefab"], [], 5))
+    same((sorted(names()), state.folders, len(ask.files)), (["Held jacket.prefab", "Moved.prefab", "Odd.prefab"], [], 3))
     same((state.tree.outward(state.place), state.tree.outward(kitsu)), (kitsu, None))
     ask.kind = "MATERIAL"
     same((state.tree, len(names()) > 1), (None, True), "a few are shown together")
@@ -1968,16 +1970,19 @@ def a_product_in_its_folders():
     same(state.place, (*kitsu, "More"), "where you were")
     ask.find = "kitsu JACKET"
     same((sorted(names()), state.folders), (["Held jacket.prefab", "Jacket.prefab", "Old jacket.prefab"], []), "every word, in its name or its folders'")
-    same((state.matches["PREFAB"], state.matches["MODEL"], state.matches["IMAGE"]), (3, 2, 0))
+    same((state.matches["AVATAR"], state.matches["PREFAB"], state.matches["MODEL"], state.matches["IMAGE"]), (0, 3, 2, 0))
     ask.find = "more/held"
-    same(sorted(names()), ["Held jacket.prefab", "Held.prefab"])
+    same((names(), state.matches["AVATAR"]), (["Held jacket.prefab"], 1), "the avatar's in its own list")
+    ask.kind = "AVATAR"
+    same(names(), ["Held.prefab"])
+    ask.kind = "PREFAB"
     ask.find = "nothing like it"
     same((names(), ask.file), ([], -1))
     ask.find = ""
-    same(len(names()), 5)
+    same(len(names()), 3)
     session.preferences().folders = False
     try:
-        same((state.tree, len(names())), (None, 21), "or all of them together")
+        same((state.tree, len(names())), (None, 13), "or all of them together")
     finally:
         session.preferences().folders = True
     bpy.ops.hoard.open_in(to="not/here/now")
@@ -2043,11 +2048,46 @@ def drawings_of_whats_in_a_unity_project():
         ask.where = "PRODUCTS"
 
 
+def how_far_an_import_has_got():
+    """Issue #816: one bar for all of an import, that never goes back, and goes when it's over."""
+    progressing = importlib.import_module(f"{NAME}.progressing")
+    choose("Whole Avatar", "AVATAR")
+    lib, product, item, held = importing.chosen([f.name for f in session.state.files].index("Kitsu.prefab"))
+    same(session.state.coming_in, "Kitsu.prefab")
+    bar = session.state.bar = progressing.Bar(session.state.coming_in)
+    same((bpy.ops.hoard.stop.poll(), bar.said, bar.percent), (True, words.say("Reading it"), 0))
+    work, answer, seen = importing.bring_prefab(bpy.context, lib, product, item, held, True), None, []
+    try:
+        while True:
+            job = importing._Job.__new__(importing._Job)   # (without its thread: here it's done in this one)
+            job.todo = work.send(answer)
+            job.holding, job.said, job.of, job.part = (getattr(job.todo, name, given) for name, given in (("holding", False), ("said", None), ("of", (0.0, 0.4)), ("part", 0.0)))
+            job.stopped = False
+            for part in (0.0, 1.0):
+                job.tell(part)
+                bar.at(job.said, job.done, job.holding)
+                seen.append((bar.said, bar.part, bar.waits))
+            answer = job.todo(job.tell, job.stop)
+    except StopIteration:
+        pass
+    parts = [part for _, part, _ in seen]
+    same((parts, parts[0]), (sorted(parts), 0.0), "it never goes back")
+    assert 0.85 <= parts[-1] <= 1.0, parts   # (its textures come last, when a model's own need any)
+    same([said for said, _, _ in dict.fromkeys(seen)][:3:2], [words.say("Reading it"), words.say("Models: {} of {}").format(1, 2)])
+    same((seen[0][2], seen[-1][2]), (False, True), "nothing else can be done once some of it's in")
+    same(bpy.ops.hoard.stop(), {"FINISHED"})
+    same(bar.stopped, True)
+    bar.at("", 0.2)
+    same(bar.part, parts[-1])
+    session.opened()   # (another file: whatever became of the import, its bar goes)
+    same((session.state.bar, bar.drawn, bpy.ops.hoard.stop.poll()), (None, None, False))
+
+
 def a_prefab_thats_stopped_leaves_nothing():
     bpy.ops.mesh.primitive_cube_add()
     mine = bpy.context.active_object
     mine.name = "Body"
-    choose("Whole Avatar", "PREFAB")
+    choose("Whole Avatar", "AVATAR")
     before = {k: {t.as_pointer() for t in getattr(bpy.data, k)} for k in importing.ALL_KINDS}
     lib, product, item, held = importing.chosen([f.name for f in session.state.files].index("Kitsu.prefab"))
     work, answer, asked = importing.bring_prefab(bpy.context, lib, product, item, held, True), None, 0
@@ -2312,7 +2352,7 @@ for t in [the_library, choosing_a_product, a_unity_avatar_with_its_textures, sav
           a_folder_chosen_from_an_open_file, a_newer_download, its_icons_and_words, a_name_keeps_its_room, big_pictures, every_press_makes_them_bigger, the_files_in_a_product_are_pictures_too, an_image_drawn_big_is_sharp, pictures_are_read_a_few_at_a_time,
           each_file_has_a_picture, one_damaged_image_doesnt_stop_the_others, whats_in_a_prefab, from_a_unity_project, a_model_of_yours_goes_to_a_unity_project, only_in_the_projects_own_assets, kept_in_the_asset_browser, a_picture_of_something_of_your_own, a_pictures_edge_is_mended, animated_pictures, an_avatar_as_unity_has_it, an_outfit_goes_on_the_avatar_thats_here, an_outfit_with_no_avatar_to_go_on,
           into_a_collection_thats_hidden, an_avatar_whose_model_was_unpacked, an_outfit_thats_unusual_in_every_way, how_big_an_outfits_bones_become, an_avatars_toggles, toggles_of_what_an_avatar_is_given, one_model_used_twice, a_hard_part_on_an_outfits_own_bone, a_model_with_one_top_node,
-          a_models_own_materials, two_groups_of_one_bone, a_bone_scaled_to_nothing, the_list_after_a_new_file, a_prefab_thats_stopped_leaves_nothing, prefabs_with_something_missing, a_unity_material,
+          a_models_own_materials, two_groups_of_one_bone, a_bone_scaled_to_nothing, the_list_after_a_new_file, how_far_an_import_has_got, a_prefab_thats_stopped_leaves_nothing, prefabs_with_something_missing, a_unity_material,
           a_whole_unity_scene, a_scene_from_a_unity_project, a_scene_thats_stopped_leaves_nothing, a_crowded_scene,
           a_scene_short_of_memory_stops_and_leaves_nothing,
           shape_keys_blender_never_writes, shape_keys_an_outfits_prefab_sets, shape_keys_set_past_what_unity_shows, bones_in_collections, bones_that_are_added, constraints_bones_arent_sent_to_unity, ticks_in_other_folders_and_searches, a_drop_thats_refused, armatures_that_arent_merged, a_bone_a_prefab_puts_a_mesh_on_instead,
