@@ -120,13 +120,15 @@ def _own(top: Node):
 
 
 def skeleton(top: Node) -> dict[str, Node]:
-    """{a human bone: its node}, by the names of what's in a model's top node: the nearest the top, where two say so."""
+    """{a human bone: its node}, by the names of what's in a model's top node: the nearest the top, where two say so. All but the hips are in
+    the hips: something else beside them that's called Head, say, isn't one."""
+    named_so = [(human, node) for node in _own(top) if node is not top and node.mesh is None and (human := human_name(node.name))]
+    hips = next((node for human, node in named_so if human == "Hips"), None)
+    theirs = set(hips.walk()) if hips is not None else None
     out: dict[str, Node] = {}
-    for node in _own(top):
-        if node is not top:
-            human = human_name(node.name) if node.mesh is None else ""
-            if human:
-                out.setdefault(human, node)
+    for human, node in named_so:
+        if theirs is None or node in theirs:
+            out.setdefault(human, node)
     return out
 
 
@@ -240,7 +242,7 @@ def _joined(out: Dressed, prefab: Prefab, node: Node, fields: dict, inside: dict
     Blendshape Sync (known by their fields: it's a script like any other in the file)."""
     held = fields.get("references")
     for r in (held.get("RefIds") or []) if isinstance(held, dict) else []:   # VRCFury keeps its own in here
-        kind, data = str((r.get("type") or {}).get("class", "")), r.get("data")
+        kind, data = str((r.get("type") or {}).get("class", "")), r.get("data") or {}
         if not isinstance(data, dict):
             continue
         if kind == "ArmatureLink":
@@ -255,6 +257,8 @@ def _joined(out: Dressed, prefab: Prefab, node: Node, fields: dict, inside: dict
                     snapped = str(data.get("alignPosition", "0")) == "1" and str(data.get("alignRotation", "0")) == "1"
                     _onto(out, prop, bone, lambda name: name.replace(suffix, "") if suffix else name, str(data.get("recursive", "1")) == "1", sized(data) if snapped else None)
                     break
+        elif kind == "ShowInFirstPerson" and (bone := out.human.get("Head")) is not None and bone not in _above(node):   # (VRCFury puts it in the head)
+            _onto(out, node, bone, str, False, None)
         elif kind == "BlendShapeLink":
             base = _mesh_at(out, inside, str(data.get("baseObj") or "Body"))
             skins = [_named_object(prefab, s.get("renderer")) for s in data.get("linkSkins") or []] + [_named_object(prefab, o) for o in data.get("objs") or []]
@@ -290,11 +294,13 @@ def _wanting(out: Dressed, prefab: Prefab, node: Node, fields: dict) -> None:
     """The same, for an outfit on its own: what it's to go on, once there's an avatar."""
     held = fields.get("references")
     for r in (held.get("RefIds") or []) if isinstance(held, dict) else []:
-        kind, data = str((r.get("type") or {}).get("class", "")), r.get("data")
+        kind, data = str((r.get("type") or {}).get("class", "")), r.get("data") or {}
         if kind == "ArmatureLink" and isinstance(data, dict):
             prop, to = _named_object(prefab, data.get("propBone")), next(iter(data.get("linkTo") or []), {})
             if prop is not None and str(to.get("useBone")) == "1" and 0 <= whole(to.get("bone")) < len(HUMAN):
                 out.wants[prop] = HUMAN[whole(to.get("bone"))]
+        elif kind == "ShowInFirstPerson":
+            out.wants.setdefault(node, "Head")
         elif kind == "BlendShapeLink" and isinstance(data, dict):
             skins = [_named_object(prefab, s.get("renderer")) for s in data.get("linkSkins") or []] + [_named_object(prefab, o) for o in data.get("objs") or []]
             given = {str(i.get("nameOnLinked") or i.get("nameOnBase")): str(i.get("nameOnBase")) for i in data.get("includes") or [] if i.get("nameOnBase")}
@@ -311,6 +317,15 @@ def _wanting(out: Dressed, prefab: Prefab, node: Node, fields: dict) -> None:
             path, theirs = str((b.get("ReferenceMesh") or {}).get("referencePath") or ""), str(b.get("Blendshape") or "")
             if path and theirs:
                 out.after.append((node, path.rsplit("/", 1)[-1], {str(b.get("LocalBlendshape") or "") or theirs: theirs}))
+
+
+def _above(node: Node | None) -> list[Node]:
+    """What a node is in, the nearest first."""
+    out = []
+    while node is not None and node.parent is not None:
+        node = node.parent
+        out.append(node)
+    return out
 
 
 def _mesh_at(out: Dressed, inside: dict[str, Node], path: str) -> Node | None:

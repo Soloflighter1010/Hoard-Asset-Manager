@@ -9,6 +9,7 @@ import tempfile
 import threading
 import time
 import unittest
+from datetime import datetime, timedelta, timezone
 from tests.isolation import IsolatedTestCase
 from pathlib import Path
 from unittest import mock
@@ -338,6 +339,32 @@ class ProjectsPanel(IsolatedTestCase):
         self.assertFalse((self.tmp / "Unity" / "Rusk Avatar").exists())
         self.assertIn("Rusk Avatar 2", page.locator(".pj-row b").all_inner_texts())
 
+    def test_a_project_from_a_backup_goes_where_you_say(self):
+        """Issue #817: the folder a new project from a backup goes in isn't filled in: it was the original project's. What's wrong with either
+        box is said in the form, which keeps what's in them."""
+        page = self.page
+        page.evaluate("""() => { window.asked = []; const post = apiPost;
+          window.apiPost = apiPost = async (url, body) => { if (url !== "/api/vpm/from-backup") return post(url, body); asked.push(body);
+            const error = !body.name ? "That name can't be used as a folder name." : !body.location ? "Choose a folder for it, by its full path." : "";
+            return error ? { ok: false, data: { error } } : { ok: true, data: {} }; };
+          pjFromBackup({ path: "/backups/Rusk.zip", name: "Rusk.zip", project: "Rusk Avatar", when: "2026-10-30T10:00:00" }); }""")
+        form, where, make = page.locator("dialog[open]"), page.locator("#pjBkWhere"), page.get_by_role("button", name="Make it")
+        self.assertEqual((page.input_value("#pjBkName"), where.input_value(), form.locator(".warn").count()), ("Rusk Avatar 2026-10-30", "", 0))
+        page.fill("#pjBkName", "Rusk again")
+        make.click()
+        form.get_by_text("Choose a folder for it, by its full path.").wait_for()
+        self.assertEqual((page.input_value("#pjBkName"), where.input_value()), ("Rusk again", ""), "the name's kept")
+        page.fill("#pjBkName", "")
+        where.fill(str(self.tmp / "Elsewhere"))
+        make.click()
+        form.get_by_text("That name can't be used as a folder name.").wait_for()
+        self.assertEqual((form.get_by_text("Choose a folder for it").count(), where.input_value()), (0, str(self.tmp / "Elsewhere")), "and the folder")
+        page.fill("#pjBkName", "Rusk again")
+        make.click()
+        page.wait_for_function("() => asked.length === 3")
+        self.assertEqual(page.evaluate("asked[2]"), {"backup": "/backups/Rusk.zip", "name": "Rusk again", "location": str(self.tmp / "Elsewhere")})
+        form.wait_for(state="detached")
+
     def test_projects_as_tiles_with_folder_tiles(self):
         """Issue #250: projects as tiles (remembered), and a folder of them as one folder tile that opens to them."""
         page = self.page
@@ -350,6 +377,15 @@ class ProjectsPanel(IsolatedTestCase):
         self.assertEqual(folder.locator(".nm-t").inner_text(), "Avatars WIP")
         self.assertIn("1 project", folder.inner_text())
         self.assertEqual(page.locator(".pj-tile:not(.pj-folder-tile) .nm-t").all_inner_texts(), ["Old World"], "its project inside it")
+        # issue #818: when each was last opened, on its tile, with the date when the pointer rests on it (nothing before it's opened)
+        self.assertEqual(page.locator(".pj-tile .pj-when").count(), 0)
+        from hoard.vpm import listing
+        listing.note(str(self.tmp / "Unity" / "Old World"), opened=(datetime.now(timezone.utc) - timedelta(days=3)).isoformat())
+        page.evaluate("loadProjects()")
+        said = page.locator(".pj-tile", has_text="Old World").locator(".pj-when")
+        said.wait_for()
+        self.assertEqual(said.inner_text(), "opened 3 days ago")
+        self.assertRegex(said.get_attribute("title"), r"\d{4}")
         for art, ratio in ((".pj-tile:not(.pj-folder-tile) .pj-tile-art", 2), (".pj-folder-tile .pj-tile-art", 1)):
             box = page.locator(art).first.bounding_box()   # a project's twice as wide as tall; a folder's single wide
             self.assertAlmostEqual(box["width"] / box["height"], ratio, delta=0.05, msg=art)

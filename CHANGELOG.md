@@ -1,5 +1,17 @@
 # Changelog
 
+## 6.0.0-beta.15
+
+### New
+
+- **When you last opened each project, on its tile** (#818): Projects' tiles say it now, as its rows do. Rest the pointer on
+  it for the date.
+
+### Fixed
+
+- **New project from this backup no longer suggests the old project's folder** (#817): the folder it goes in is empty until
+  you choose one, by typing it or with **Browse…**.
+
 ## 6.0.0-beta.14
 
 ### New

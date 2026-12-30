@@ -3883,7 +3883,8 @@ function pjList() {
       path: p.path, name: p.name, initials: initials(p.name), hue: pjHue(p.type), kind: pjKind(p.type), unity: p.unity || "",
       exists: !!p.exists, on: PJ.selected === p.path, last: pjIsLast(p), favorite: !!p.favorite, src: pjPictureUrl(p),
       picture: pjPictureName(p), adult: pjBlurred(p), folder: p.folder && PJ.folder == null ? p.folder : "",
-      opened: p.opened ? ago(new Date(p.opened).toISOString()) : "", ...pjUpdates(p), hay: hay(p) })),
+      opened: p.opened ? ago(new Date(p.opened).toISOString()) : "", when: p.opened ? shortDay(new Date(p.opened).toISOString()) : "",
+      ...pjUpdates(p), hay: hay(p) })),
     folders: folders.map(([f, n], i) => {   // (a folder's tile: ui/FolderTile.svelte, issue #424)
       const inside = list.filter(p => p.folder === f);
       return { name: f, index: i, count: n, hay: norm([f, ...inside.map(p => p.name)].join(" ")),
@@ -4373,20 +4374,23 @@ async function pjLoadBackups() {
   return true;
 }
 // One backup, to tick.
-// Issue #386: a new project from a backup: a name (the project's, with the backup's date) and a folder (New projects
-// by default), then unpacked there as a task, with its Git history and packages; never over the original project or
-// any folder that's there.
+// Issue #386: a new project from a backup: a name (the project's, with the backup's date) and a folder, then unpacked
+// there as a task, with its Git history and packages; never over the original project or any folder that's there. The
+// folder is yours to choose (issue #817): the one that would be filled in is where the project it was made from is.
 async function pjFromBackup(b) {
-  const where = (PJ.data.settings || {}).projects_folder || "";
-  const res = await askForm({ cls: "pj-dlg", icon: "archive", title: tr("New project from this backup"), ok: tr("Make it"), keep: [b.name],
-    detail: tr("Unpacks the backup into a new folder and adds it to the list, with its Git history if the backup has one, then installs the packages the backup lists. The project it was made from isn't touched."),
-    blocks: [{ type: "text", text: b.name, translate: false },
-             { type: "field", id: "pjBkName", label: tr("Its folder's name"), value: `${b.project} ${String(b.when).slice(0, 10)}`, max: 255 },
-             { type: "field", id: "pjBkWhere", label: tr("In the folder"), value: where, max: 1000 }] });
-  if (!res.ok) return;
-  const name = res.fields.pjBkName.trim(), location = res.fields.pjBkWhere.trim();
-  if (!name || !location) return;
-  if (await pjRun("/api/vpm/from-backup", { backup: b.path, name, location })) { PJ.view = "list"; drawProjects(); }
+  let name = `${b.project} ${String(b.when).slice(0, 10)}`, location = "", wrong = "";
+  for (;;) {
+    const res = await askForm({ cls: "pj-dlg", icon: "archive", title: tr("New project from this backup"), ok: tr("Make it"), keep: [b.name],
+      detail: tr("Unpacks the backup into a new folder and adds it to the list, with its Git history if the backup has one, then installs the packages the backup lists. The project it was made from isn't touched."),
+      blocks: [{ type: "text", text: b.name, translate: false }, ...(wrong ? [{ type: "text", tone: "warn", text: tr(wrong) }] : []),
+               { type: "field", id: "pjBkName", label: tr("Its folder's name"), value: name, max: 255 },
+               { type: "field", id: "pjBkWhere", label: tr("In the folder"), value: location, placeholder: "E:\\Unity projects", browse: true, max: 1000 }] });
+    if (!res.ok) return;
+    name = res.fields.pjBkName.trim(); location = res.fields.pjBkWhere.trim();
+    wrong = "";   // (what's wrong with either is said in the form, which keeps what you chose)
+    if (await pjRun("/api/vpm/from-backup", { backup: b.path, name, location }, why => { wrong = why; })) { PJ.view = "list"; drawProjects(); }
+    if (!wrong) return;
+  }
 }
 // ---- Logs, as ALCOM's Logs page and the Creator Companion's Logs tab have theirs: what Hoard did to your projects,
 // packages and repositories since it started, and what went wrong (hoard/vpm/logbook.py), oldest first, found by its
@@ -4770,9 +4774,9 @@ async function pjShowChanges(body) {
   if (!res.ok) return false;
   return pjRun("/api/vpm/apply", body);
 }
-async function pjRun(url, body) {   // a task: started (or waiting its turn), and the project shown again when it's done
+async function pjRun(url, body, refused = toast) {   // a task: started (or waiting its turn), and the project shown again when it's done
   const r = await apiPost(url, body);
-  if (!r.ok) { toast(r.data.error || tr("That can't be done.")); return false; }
+  if (!r.ok) { refused(r.data.error || tr("That can't be done.")); return false; }
   toast(tr(r.data.queued ? "It waits its turn after Projects' task that's running now." : "Started. It shows at the top of Projects, and in Tasks."));
   PJ.ran = true;
   pjWatch();

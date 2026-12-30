@@ -14,7 +14,7 @@ GUID = {n: f"{k:032x}" for k, n in enumerate((
     "Red.mat", "FX.controller", "Values.asset", "Scarf on.anim", "Scarf off.anim", "Badge off.anim", "skin.png", "cloth.png", "Bare.prefab", "Broken.prefab", "Plain.prefab",
     "Unpacked.prefab", "Twins.prefab", "Brooch.prefab", "Single.fbx", "Single.prefab", "Old jacket.fbx", "Old jacket.prefab",
     "Cape.fbx", "All unpacked.prefab", "Cape alone.prefab", "Odd.fbx", "Odd.prefab", "Held.prefab", "Moved.prefab", "Shiny.mat", "matcap.png", "mask.png", "Held jacket.prefab",
-    "Showroom.unity", "Lamp.prefab", "Lamps.unity", "Fitted.prefab", "Crowd.unity", "Menu.asset", "Clothes menu.asset"), 0xE00)}
+    "Showroom.unity", "Lamp.prefab", "Lamps.unity", "Fitted.prefab", "Crowd.unity", "Sparks.prefab", "Spark.mat", "Camp.unity", "Breath.prefab", "Menu.asset", "Clothes menu.asset"), 0xE00)}
 CUBE = "{fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}"
 NONE = "{fileID: 0}"
 DESCRIPTOR = "{fileID: 542108242, guid: 67cc4cb7839cd3741b63733d5adf0442, type: 3}"
@@ -126,12 +126,44 @@ def unitys(number: int, on: int, kind: int, name: str, *sources, **more) -> tupl
                                  "m_Sources": [{"sourceTransform": here(source), "weight": share} for source, share in sources]})
 
 
+def ways(*value) -> dict:
+    """A number that a particle system has: always the same (one is given), anywhere between two, or a curve ([(when, how much)], straight from
+    each to the next)."""
+    if isinstance(value[0], list):
+        keys = value[0]
+        slope = lambda a, b: (b[1] - a[1]) / (b[0] - a[0])   # noqa: E731
+        return {"serializedVersion": 2, "minMaxState": 1, "scalar": 1, "minScalar": 1, "maxCurve": {"serializedVersion": 2, "m_Curve": [
+            {"serializedVersion": 3, "time": t, "value": v, "inSlope": slope(*keys[max(n - 1, 0):][:2]), "outSlope": slope(*keys[min(n, len(keys) - 2):][:2])}
+            for n, (t, v) in enumerate(keys)]}}
+    return {"serializedVersion": 2, "minMaxState": 3 * (len(value) > 1), "scalar": value[-1], "minScalar": value[0]}
+
+
+def rgba(*c) -> str:
+    """A colour."""
+    return "{" + ", ".join(f"{n}: {v}" for n, v in zip("rgba", c)) + "}"
+
+
+def particles(number: int, on: int, look: str = "Spark.mat", drawn: dict | None = None, first: dict | None = None, rate: float = 0, bursts=(), shape: dict | None = None,
+              more: dict | None = None, **system) -> list:
+    """A particle system, and what draws it (number + 1): ones that go 2 metres a second for a second along the way their part faces, a tenth of a
+    metre across, unless it's said. first: how each begins. bursts: [(when, how many)]. more: its other parts, by Unity's names for them."""
+    return [(198, number, "ParticleSystem", {"m_GameObject": here(on), "serializedVersion": 8, "lengthInSec": 2, "simulationSpeed": 1, "looping": 1, "playOnAwake": 1,
+        "moveWithTransform": 0, "scalingMode": 1, "startDelay": ways(0), **system,
+        "InitialModule": {"serializedVersion": 3, "enabled": 1, "startLifetime": ways(1), "startSpeed": ways(2), "startColor": {"minMaxState": 0, "maxColor": rgba(1, 1, 1, 1)},
+                          "startSize": ways(0.1), "maxNumParticles": 1000, **(first or {})},
+        "EmissionModule": {"enabled": 1, "serializedVersion": 4, "rateOverTime": ways(rate), "rateOverDistance": ways(0), "m_BurstCount": len(bursts), "m_Bursts": [
+            {"serializedVersion": 2, "time": when, "countCurve": ways(many), "cycleCount": 1, "repeatInterval": 0.01, "probability": 1} for when, many in bursts]},
+        "ShapeModule": {"serializedVersion": 6, "enabled": 1, "type": 4, "angle": 0, "radius": {"value": 0.0001}, "m_Scale": xyz(1, 1, 1), **(shape or {})}, **(more or {})}),
+        (199, number + 1, "ParticleSystemRenderer", {"m_GameObject": here(on), "m_Enabled": 1, "m_Materials": [ref(look, 2100000, 2)] if look else [NONE], "m_RenderMode": 0,
+                                                     "m_Mesh": NONE, **(drawn or {})})]
+
+
 # ----------------------------------------------------------------------------- the package
 
 def material(name: str, picture: str | None, floats: dict | None = None, tags: dict | None = None, shader: str = "0000000000000000f000000000000000",
-             more: dict | None = None, colours: dict | None = None) -> bytes:
-    """A material. more: its other pictures, and colours: its other colours, by what the shader calls them."""
-    return text((21, 2100000, "Material", {"serializedVersion": 8, "m_Name": name, "m_Shader": f"{{fileID: 46, guid: {shader}, type: 0}}",
+             more: dict | None = None, colours: dict | None = None, number: int = 46) -> bytes:
+    """A material. more: its other pictures, and colours: its other colours, by what the shader calls them. number: which of Unity's own it is."""
+    return text((21, 2100000, "Material", {"serializedVersion": 8, "m_Name": name, "m_Shader": f"{{fileID: {number}, guid: {shader}, type: 0}}",
         "m_CustomRenderQueue": -1, "stringTagMap": tags or "{}", "m_SavedProperties": {"serializedVersion": 3, "m_TexEnvs": [
             {"_MainTex": {"m_Texture": ref(picture, 2800000) if picture else NONE, "m_Scale": "{x: 1, y: 1}", "m_Offset": "{x: 0, y: 0}"}},
             *({k: {"m_Texture": ref(v, 2800000), "m_Scale": "{x: 1, y: 1}", "m_Offset": "{x: 0, y: 0}"}} for k, v in (more or {}).items())],
@@ -223,6 +255,35 @@ def numbered(data: bytes, name: str, first: int) -> int:
     return first + 10 + 10 * [n.name for n in fbxparts.read(data).nodes].index(name)
 
 
+def sparks() -> bytes:
+    """Sparks.prefab: a metre up, and turned so that what faces forwards in it faces up. What's in it:
+
+    - Jet: ten a second, always. Rain: five a second, that fall. Slow: ten a second, that air holds back.
+    - Pop: eight at once, half a second after it begins, that play once and are gone in half a second; each gives off Given off's.
+    - Cubes: four of Unity's cubes a second, that go sideways, and grow. Big, in something twice the size, is as big as that is; Small, in the same, isn't.
+    - Streaks: stretched the way they go. Ribbons: what's behind each is all that's seen. Pages: a picture that's four in one.
+    - Off: switched off. Later: only begins when something tells it to. Nothing: gives off nothing.
+    """
+    up = (0.7071068, 0, 0, -0.7071068)   # (a quarter of a turn, that takes Unity's forwards to up)
+    one = lambda number, name, on=1, within=11, **how: thing(number, name, within, (0, 0, 0), particles(number + 2, number, **how), on)   # noqa: E731
+    slow = {"ClampVelocityModule": {"enabled": 1, "dampen": 0, "magnitude": ways(1), "drag": ways(2)}}
+    page = {"UVModule": {"enabled": 1, "mode": 0, "timeMode": 0, "tilesX": 2, "tilesY": 2, "animationType": 0, "cycles": 1, "frameOverTime": ways([(0, 0), (1, 1)]), "startFrame": ways(0)}}
+    behind = {"TrailModule": {"enabled": 1, "mode": 0, "ratio": 1, "lifetime": ways(0.5), "widthOverTrail": ways(1), "colorOverTrail": {"minMaxState": 0, "maxColor": rgba(1, 1, 1, 1)},
+                              "colorOverLifetime": {"minMaxState": 0, "maxColor": rgba(1, 1, 1, 1)}}}
+    return text(
+        *placed(10, "Sparks", 0, ((0, 1, 0), up, (1, 1, 1))), *one(20, "Jet", rate=10), *one(30, "Rain", rate=5, first={"startSpeed": ways(0), "gravityModifier": ways(1)}),
+        *one(40, "Slow", rate=10, more=slow),
+        *one(50, "Pop", bursts=[(0.5, 8)], looping=0, lengthInSec=1, first={"startLifetime": ways(0.5)}, more={
+            "SubModule": {"enabled": 1, "subEmitters": [{"serializedVersion": 3, "emitter": here(62), "type": 2, "properties": 0, "emitProbability": 1}]}}),
+        *one(60, "Given off", bursts=[(0, 5)], looping=0),
+        *one(70, "Cubes", look="Red.mat", rate=4, drawn={"m_RenderMode": 4, "m_Mesh": CUBE}, first={"startSpeed": ways(0)}, more={
+            "VelocityModule": {"enabled": 1, "x": ways(1), "y": ways(0), "z": ways(0), "inWorldSpace": 0, "speedModifier": ways(1)},
+            "SizeModule": {"enabled": 1, "curve": ways([(0, 1), (1, 3)])}}),
+        *placed(80, "Twice", 11, ((0, 0, 0), (0, 0, 0, 1), (2, 2, 2))), *one(90, "Big", within=81, rate=10, scalingMode=0), *one(100, "Small", within=81, rate=10),
+        *one(110, "Streaks", rate=10, drawn={"m_RenderMode": 1, "m_LengthScale": 2, "m_VelocityScale": 0.1}), *one(120, "Ribbons", rate=2, drawn={"m_RenderMode": 5}, more=behind),
+        *one(130, "Pages", rate=10, more=page), *one(140, "Off", on=0, rate=10), *one(150, "Later", rate=10, playOnAwake=0), *one(160, "Nothing"))
+
+
 def package(kitsu: bytes, jacket: bytes, single: bytes, cape: bytes, odd: bytes) -> tuple[dict, dict]:
     """({a GUID: (its path, its bytes)}, {a GUID: its .meta}) for sample_library.package(). What's in it:
 
@@ -250,7 +311,10 @@ def package(kitsu: bytes, jacket: bytes, single: bytes, cape: bytes, odd: bytes)
     - Held jacket.prefab: Jacket.prefab, whose ribbon turns half as much as its sleeve, with a cube on it that stays by the sleeve.
     - Moved.prefab: the cape, whose sleeve's part of the mesh this prefab puts on the spine instead.
     - Fitted.prefab: Kitsu.prefab with its smile at 40, and the jacket's own at 70: VRCFury links the jacket's to the body's.
-    The last five are in a folder of their own. Shiny.mat has a matcap, half added to its colour where its mask is dark.
+    - Sparks.prefab: particle systems and nothing else (sparks()).
+    - Breath.prefab: the avatar with its model unpacked, and beside its skeleton something else called Head. In that is a particle system that
+      begins switched off: its toggle switches it on, and VRCFury puts it in the avatar's head.
+    The last seven are in a folder of their own. Shiny.mat has a matcap, half added to its colour where its mask is dark.
     """
     of = {}
     for name, data in (("Kitsu.fbx", kitsu), ("Jacket.fbx", jacket), ("Single.fbx", single), ("Cape.fbx", cape), ("Odd.fbx", odd)):
@@ -263,6 +327,7 @@ def package(kitsu: bytes, jacket: bytes, single: bytes, cape: bytes, odd: bytes)
         "Kitsu.fbx": kitsu, "Jacket.fbx": jacket, "Single.fbx": single, "Cape.fbx": cape, "Odd.fbx": odd, "Old jacket.fbx": jacket, "FX.controller": controller(), "Values.asset": values(Clothes_Scarf=0),
         "Menu.asset": menu("Menu", {"name": "<b>Clothes</b>", "type": 103, "subMenu": ref("Clothes menu.asset", 11400000, 2)}),
         "Clothes menu.asset": menu("Clothes", {"name": "Scarf", "type": 102, "parameter": "Clothes/Scarf"}, {"name": "Wave", "type": 101, "parameter": "Wave"}),
+        "Sparks.prefab": sparks(), "Spark.mat": material("Spark", "skin.png", number=200, colours={"_TintColor": (0.5, 0.25, 0.125, 0.5)}),
         "Skin.mat": material("Skin", "skin.png"), "Red.mat": material("Red", None),
         "Cloth.mat": material("Cloth", "cloth.png", {"_ShaderOptimizerEnabled": 0, "_EnableUDIMDiscardOptions": 1, "_UDIMDiscardUV": 0, "_UDIMDiscardRow0_1": 0}),
         "Shiny.mat": material("Shiny", None, {"_ShaderOptimizerEnabled": 0, "_MatcapEnable": 1, "_MatcapReplace": 0, "_MatcapAdd": 0.5, "_MatcapMaskChannel": 1,
@@ -344,7 +409,10 @@ def package(kitsu: bytes, jacket: bytes, single: bytes, cape: bytes, odd: bytes)
                                  stand_in(330, 4, "Transform", "Cape.fbx", capes("Transform", "Spine"), COAT))
     files["Fitted.prefab"] = text(used(MINE, "Kitsu.prefab", [(inside(KITSU, skin), "m_BlendShapeWeights.Array.data[1]", 40),
                                                                (inside(WORN_ONE, 204), "m_BlendShapeWeights.Array.data[0]", 70)]))
-    folder = lambda name: "More" if name in ("Odd.prefab", "Held.prefab", "Held jacket.prefab", "Moved.prefab", "Fitted.prefab") else "Models" if name.endswith(".fbx") else "Animator" if name.endswith((".controller", ".anim", ".asset")) else "Materials" if name.endswith(".mat") else ""   # noqa: E731
+    files["Breath.prefab"] = text(*unpacked(kitsu, "Kitsu.fbx"), (114, 5, "MonoBehaviour", {"m_GameObject": here(1000), "m_Enabled": 1, "m_Script": DESCRIPTOR, "m_Name": ""}),
+        *thing(400, "Head", 1001), *thing(410, "Breath", 401, (0, 1.5, 0.25), [*particles(412, 410, rate=10), fury(415, 410, ("ShowInFirstPerson", {})),
+            fury(416, 410, ("Toggle", {"name": "Effects/Breath", "state": does(1), "defaultOn": 0, "slider": 0}), ("ObjectToggleAction", {"obj": here(410), "mode": 0}))], on=0))
+    folder = lambda name: "More" if name in ("Breath.prefab", "Odd.prefab", "Held.prefab", "Held jacket.prefab", "Moved.prefab", "Fitted.prefab", "Sparks.prefab") else "Models" if name.endswith(".fbx") else "Animator" if name.endswith((".controller", ".anim", ".asset")) else "Materials" if name.endswith(".mat") else ""   # noqa: E731
     return ({GUID[n]: ("/".join(filter(None, ("Assets/Kitsu", folder(n), n))), data) for n, data in files.items()},
             {GUID["Kitsu.fbx"]: meta("Kitsu.fbx", {"Skin": "Skin.mat"}), GUID["Old jacket.fbx"]: meta("Old jacket.fbx", {}), GUID["Single.fbx"]: meta("Single.fbx", {}),
              GUID["Cape.fbx"]: meta("Cape.fbx", {}), GUID["Odd.fbx"]: meta("Odd.fbx", {}) + b"    importBlendShapeDeformPercent: 1\n",
@@ -374,7 +442,8 @@ def scene() -> dict:
     - Hat: Hat.prefab by itself, its top object listed as Unity 2022 lists one: by its Transform.
     - Sun: a light. Main Camera: a camera. Lamp: a light that's switched off.
     And the settings every scene has, which are nothing to see. And Crowd.unity, as a scene saved before Unity 2022 is: Field, 45 of Unity's
-    cubes in rows, more than are put together at once; and Kitsu.prefab twice, two metres to either side.
+    cubes in rows, more than are put together at once; and Kitsu.prefab twice, two metres to either side. Camp.unity: one of Unity's cubes, and
+    Sparks.prefab twice, one of them three metres to the side.
     """
     rocks = [*thing(40, "Rocks", 0, (0, 0, 3)), *thing(50, "Rock 1", 41, (-1, 0, 0), cube(50, "Red.mat")), *thing(60, "Rock 2", 41, (0, 0, 0), cube(60, "Red.mat")),
              *thing(70, "Rock 3", 41, (1, 0, 0), cube(70, "Skin.mat"))]
@@ -386,7 +455,8 @@ def scene() -> dict:
                 (1660057539, TOP, "SceneRoots", {"m_ObjectHideFlags": 0, "m_Roots": [here(11), here(SHOWN), here(41), here(31), here(81), here(91), here(101)]}))
     crowd = text(*SETTINGS, *thing(10, "Field"), *(o for k in range(45) for o in thing(100 + 10 * k, f"Stone {k}", 11, (k % 9, 0, k // 9), cube(100 + 10 * k, "Red.mat"))),
                  used(1 << 52, "Kitsu.prefab", [(102, "m_LocalPosition.x", -2)]), used(1 << 53, "Kitsu.prefab", [(102, "m_LocalPosition.x", 2)]))
-    return {GUID["Showroom.unity"]: ("Assets/Kitsu/Scenes/Showroom.unity", data), GUID["Crowd.unity"]: ("Assets/Kitsu/Scenes/Crowd.unity", crowd)}
+    camp = text(*SETTINGS, *thing(10, "Log", 0, (0, 0, 1), cube(10, "Red.mat")), used(1 << 52, "Sparks.prefab"), used(1 << 53, "Sparks.prefab", [(11, "m_LocalPosition.x", 3)]))
+    return {GUID[f"{name}.unity"]: (f"Assets/Kitsu/Scenes/{name}.unity", what) for name, what in (("Showroom", data), ("Crowd", crowd), ("Camp", camp))}
 
 
 # ----------------------------------------------------------------------------- a tiny model

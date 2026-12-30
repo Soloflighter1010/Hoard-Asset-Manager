@@ -317,6 +317,19 @@ class OnTheAvatar(IsolatedTestCase):
         self.assertEqual(path(dressed.bone(node(prefab, "Ribbon"))), "Unpacked/Armature/Hips/Spine/Chest", "not the jacket, that's still a model with a skeleton")
         self.assertEqual(sum(n.whose is dressed.body for n in prefab.nodes), len(sample.SKELETON))
 
+    def test_what_vrcfury_shows_in_first_person_is_in_the_head(self):
+        """The one that's in its skeleton, not something else called that beside it."""
+        prefab, dressed = opened("Breath.prefab")
+        breath = node(prefab, "Breath")
+        self.assertEqual(path(dressed.human["Head"]), "Unpacked/Armature/Hips/Spine/Chest/Neck/Head")
+        self.assertEqual((path(breath), path(dressed.bone(breath))), ("Unpacked/Head/Breath", "Unpacked/Armature/Hips/Spine/Chest/Neck/Head"))
+        self.assertFalse(dressed.visible(breath), "its toggle begins off")
+
+    def test_what_a_part_alone_wants_to_be_in(self):
+        alone = Files({"Bare.prefab": text(*sample.thing(10, "Breath", more=[*sample.particles(12, 10, rate=10), sample.fury(15, 10, ("ShowInFirstPerson", {}))]))})
+        _, dressed = opened("Bare.prefab", alone)
+        self.assertEqual({n.name: bone for n, bone in dressed.wants.items()}, {"Breath": "Head"})
+
     def test_how_big_what_vrcfury_joins_is(self):
         prefab, dressed = opened("All unpacked.prefab")
         first, bone, how = dressed.snapped[next(n for n in dressed.snapped if n.name == "Upper Arm_L")]
