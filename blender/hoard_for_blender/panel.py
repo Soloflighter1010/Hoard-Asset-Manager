@@ -8,7 +8,7 @@ from urllib.parse import quote
 import bpy
 from bpy.props import BoolProperty, CollectionProperty, EnumProperty, FloatProperty, IntProperty, PointerProperty, StringProperty
 
-from . import contents, credits, importing, keeping, library, particles, picturing, posing, preparing, seeing, sending, session, sketching, switching
+from . import contents, credits, importing, keeping, library, lighting, particles, picturing, posing, preparing, seeing, sending, session, sketching, switching
 from .words import say
 
 NO_ROOM = 6                      # rows a list shows until you drag it taller
@@ -936,6 +936,27 @@ class HOARD_PT_particles(_Tab, bpy.types.Panel):
             col.prop(cycles, "transparent_max_bounces")
 
 
+class HOARD_PT_lighting(_Tab, bpy.types.Panel):
+    """A Unity scene's baked lighting: whether it's on, and how strong."""
+    bl_label = "Baked Lighting"
+    bl_parent_id = "HOARD_PT_library"
+
+    @classmethod
+    def poll(cls, context):
+        """Only when something here has some."""
+        return bool(lighting.groups())
+
+    def draw(self, context):
+        """One switch and one strength, for all that has it. (What came from another file keeps a strength of its own.)"""
+        layout, on = self.layout, lighting.is_on()
+        op = layout.operator("hoard.switch_lighting", text=say("Unity's baked light"), icon="OUTLINER_OB_LIGHT" if on else "LIGHT", depress=on, translate=False)
+        op.on = not on
+        col = layout.column(align=True)
+        col.active = on
+        for group in lighting.groups():
+            col.prop(group.nodes[lighting.STRENGTH].outputs[0], "default_value", text=say("Strength"), translate=False)
+
+
 class HOARD_PT_posing(_Tab, bpy.types.Panel):
     """Controls to pose the avatar you've selected."""
     bl_label = "Pose Controls"
@@ -1382,6 +1403,20 @@ class HOARD_OT_play_particles(bpy.types.Operator):
         return {"FINISHED"}
 
 
+class HOARD_OT_switch_lighting(bpy.types.Operator):
+    """Turn a Unity scene's baked lighting on or off."""
+    bl_idname = "hoard.switch_lighting"
+    bl_label = "Baked Lighting On or Off"
+    bl_description = "Light Unity's scenes as they were baked there, or by Blender's own lights only"
+    bl_options = {"UNDO", "INTERNAL"}
+    on: BoolProperty(options={"HIDDEN", "SKIP_SAVE"})
+
+    def execute(self, context):
+        """Everywhere in this file."""
+        lighting.switch(self.on)
+        return {"FINISHED"}
+
+
 class _Posing:
     """What's done with the controls of the avatar you've selected."""
     bl_options = {"UNDO", "INTERNAL"}
@@ -1522,6 +1557,6 @@ class HOARD_OT_copy_credits(bpy.types.Operator):
 
 classes = (HoardRow, HoardAsk, HoardPreferences, HOARD_UL_products, HOARD_UL_files, HOARD_OT_reload,
            HOARD_OT_choose_product, HOARD_OT_choose_file, HOARD_OT_open_in, HOARD_OT_resize, HOARD_OT_tick, HOARD_OT_whats_in_it, HOARD_OT_make_picture, HOARD_OT_turn_to, HOARD_OT_choose_folder,
-           HOARD_OT_open_page, HOARD_OT_open_in_hoard, HOARD_OT_open_folder, HOARD_OT_select_product, HOARD_OT_keep_asset, HOARD_OT_send, HOARD_OT_toggle, HOARD_OT_show_particles, HOARD_OT_play_particles, HOARD_OT_add_controls, HOARD_OT_turn_limb, HOARD_OT_remove_controls,
+           HOARD_OT_open_page, HOARD_OT_open_in_hoard, HOARD_OT_open_folder, HOARD_OT_select_product, HOARD_OT_keep_asset, HOARD_OT_send, HOARD_OT_toggle, HOARD_OT_show_particles, HOARD_OT_play_particles, HOARD_OT_switch_lighting, HOARD_OT_add_controls, HOARD_OT_turn_limb, HOARD_OT_remove_controls,
            HOARD_OT_copy_credits,
-           HOARD_PT_library, HOARD_PT_product, HOARD_PT_toggles, HOARD_PT_particles, HOARD_PT_posing, HOARD_PT_send, HOARD_PT_used)
+           HOARD_PT_library, HOARD_PT_product, HOARD_PT_toggles, HOARD_PT_particles, HOARD_PT_lighting, HOARD_PT_posing, HOARD_PT_send, HOARD_PT_used)

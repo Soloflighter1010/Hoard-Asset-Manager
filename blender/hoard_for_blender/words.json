@@ -330,7 +330,17 @@
   "Random": "ランダム",
   "Material": "マテリアル",
   "Show All": "すべて表示",
-  "Hide All": "すべて非表示"
+  "Hide All": "すべて非表示",
+  "With its baked lighting": "ベイクした光も付ける",
+  "The light Unity baked into a scene goes on its parts, from its lightmaps. Hoard's tab can turn it off again, under Baked Lighting": "Unityがシーンにベイクした光を、ライトマップから各パーツに付けます。Hoardのタブの「ベイクした光」でオフに戻せます",
+  "Baked Lighting": "ベイクした光",
+  "Baked Lighting On or Off": "ベイクした光のオン・オフ",
+  "Light Unity's scenes as they were baked there, or by Blender's own lights only": "Unityのシーンを、ベイクした光で照らすか、Blenderのライトだけで照らすかを切り替えます",
+  "Unity's baked light": "Unityでベイクした光",
+  "Strength": "強さ",
+  "Parts lit by its baked lighting: {}. It's in Hoard's tab, under Baked Lighting.": "ベイクした光を付けたパーツ: {}個。Hoardのタブの「ベイクした光」にあります。",
+  "Of those, lit evenly, as only Unity has the UV map for their lightmap: {}.": "そのうち、ライトマップ用のUVマップがUnityにしかないため、全体を同じ明るさにしたパーツ: {}個。",
+  "Hoard couldn't find or read its baked lighting.": "ベイクした光が見つからないか、読めませんでした。"
  },
  "ko": {
   "The catalog.json in that folder isn't Hoard's.": "그 폴더의 catalog.json은 Hoard의 것이 아니에요.",
@@ -663,6 +673,16 @@
   "Random": "무작위",
   "Material": "머티리얼",
   "Show All": "모두 보이기",
-  "Hide All": "모두 숨기기"
+  "Hide All": "모두 숨기기",
+  "With its baked lighting": "베이크된 빛도 함께",
+  "The light Unity baked into a scene goes on its parts, from its lightmaps. Hoard's tab can turn it off again, under Baked Lighting": "Unity가 씬에 베이크한 빛을 라이트맵에서 각 파트에 입혀요. Hoard 탭의 '베이크된 빛'에서 다시 끌 수 있어요",
+  "Baked Lighting": "베이크된 빛",
+  "Baked Lighting On or Off": "베이크된 빛 켜기 또는 끄기",
+  "Light Unity's scenes as they were baked there, or by Blender's own lights only": "Unity 씬을 베이크된 빛으로 비출지, Blender의 라이트로만 비출지 바꿔요",
+  "Unity's baked light": "Unity에서 베이크한 빛",
+  "Strength": "세기",
+  "Parts lit by its baked lighting: {}. It's in Hoard's tab, under Baked Lighting.": "베이크된 빛을 입힌 파트: {}개. Hoard 탭의 '베이크된 빛'에 있어요.",
+  "Of those, lit evenly, as only Unity has the UV map for their lightmap: {}.": "그중 라이트맵용 UV 맵이 Unity에만 있어서 전체를 고르게 밝힌 파트: {}개.",
+  "Hoard couldn't find or read its baked lighting.": "베이크된 빛을 찾지 못했거나 읽지 못했어요."
  }
 }

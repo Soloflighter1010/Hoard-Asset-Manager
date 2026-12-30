@@ -7,7 +7,7 @@ import re
 from pathlib import Path
 
 from . import contents
-from .shared import animators, constraints, dressing, packagereader, particles, prefabparts, prefabs, toggles, unitymaterials
+from .shared import animators, constraints, dressing, lightmaps, packagereader, particles, prefabparts, prefabs, toggles, unitymaterials
 
 MOST_TEXT = 512 << 20            # of prefabs and materials, kept in memory while one is worked out
 MOST_IN_ROOM = 40                # parts of a scene put together at once: a top object with more is put together a part at a time, between
@@ -26,6 +26,7 @@ class Package(prefabs.Files):
         self.items: dict[str, contents.Item] = {}
         for item in sorted((i for i in held.items if i.guid), key=lambda i: i.archive != first):
             self.items.setdefault(item.guid, item)
+        self.packages = [where for where in held.looks if where]   # (every one of the product's, also those with nothing listed)
         self.texts: dict[str, bytes] = {}
         self.metas: dict[str, str] = {}
         self.where: dict[contents.Item, Path] = {}
@@ -122,6 +123,35 @@ class InProject(Package):
         return self.materials[guid]
 
 
+class _Found(Exception):
+    """What was looked for in a package is found: the rest of it needn't be read."""
+
+
+def _find_lighting(lib, product, item, package: Package, tell, stop) -> None:
+    """The file a scene's baked lighting is in, among the package's texts: from the scene's own package, or any other of the product's, which
+    can hold a scene's lighting by itself."""
+    guid = lightmaps.named(package.texts.get(item.guid) or b"")
+    if guid is None or guid in package.texts:
+        return
+
+    def read(found, part, size, gz) -> bool:
+        """That one."""
+        if found != guid or part != "asset" or size > lightmaps.MAX_LIGHTING:
+            return False
+        data = gz.read(size)
+        if len(data) == size:
+            package.texts[guid] = data
+        raise _Found
+    places = list(dict.fromkeys([item.archive, *package.packages]))
+    for n, where in enumerate(places):
+        try:
+            contents.through(lib, product, where, read, lambda part, n=n: tell((n + part) / len(places)), stop)
+        except _Found:
+            return
+        except contents.CantOpen:   # (the scene is here: it only has no lighting from this one)
+            continue
+
+
 def _read_texts(lib, product, where: tuple, package: Package, tell, stop) -> None:
     """Every prefab, material and animator in one package, and its models' settings."""
     kinds = {g: i.kind for g, i in package.items.items() if i.archive == where}
@@ -178,10 +208,12 @@ def parts(lib, product, item, held, folder: Path, stop) -> dict:
 class Unpacked:
     """A prefab ready to be put together: prefab, dressed, package (where its files are), and missing (how many of what it uses
     isn't in the product: {"a model": 2, "a material": 1}) and used (its parts' materials, by GUID). A scene's has rooms too: [(one of
-    its top objects, as a prefab of its own, and how that's dressed)], each put together by itself, since each can be an avatar."""
+    its top objects, as a prefab of its own, and how that's dressed)], each put together by itself, since each can be an avatar; and baked, its baked lighting (lightmaps.Baked), when that
+    was asked for."""
 
-    def __init__(self, prefab, dressed, package, missing, used, rooms=()):
+    def __init__(self, prefab, dressed, package, missing, used, rooms=(), baked=None):
         self.prefab, self.dressed, self.package, self.missing, self.used, self.rooms = prefab, dressed, package, missing, used, list(rooms)
+        self.baked = baked
 
 
 class Room(prefabs.Prefab):
@@ -249,13 +281,15 @@ def _all_texts(lib, product, item, package: Package, tell, stop) -> set[str]:
     return named
 
 
-def prefab(lib, product, item, held, folder: Path, tell, stop, pictures: bool = True) -> Unpacked:
-    """Everything a prefab (or a scene) needs, taken out into folder, and what it comes to. pictures: its materials' too. Raises
-    contents.CantOpen."""
+def prefab(lib, product, item, held, folder: Path, tell, stop, pictures: bool = True, baked: bool = False) -> Unpacked:
+    """Everything a prefab (or a scene) needs, taken out into folder, and what it comes to. pictures: its materials' too. baked: a scene's
+    baked lighting too. Raises contents.CantOpen."""
     if held.guids is not None:
-        return _put_together(item, InProject(lib, product, held), stop)
+        return _put_together(item, InProject(lib, product, held), stop, baked)
     package = Package(held, item.archive)
-    named = _all_texts(lib, product, item, package, lambda part: tell(part * 0.3), stop)
+    named = _all_texts(lib, product, item, package, lambda part: tell(part * (0.2 if baked else 0.3)), stop)
+    if baked:
+        _find_lighting(lib, product, item, package, lambda part: tell(0.2 + part * 0.1), stop)
     of = lambda which: [package.items[g] for g in named if g in package.items and package.items[g].kind == which]   # noqa: E731
     models = [i for i in of(contents.MODEL) if i.name.lower().endswith(".fbx")]
     materials = [i.guid for i in of(contents.MATERIAL)]
@@ -263,23 +297,26 @@ def prefab(lib, product, item, held, folder: Path, tell, stop, pictures: bool = 
     early = early if len(early) <= FEW else []
     if models or early:
         package.where.update(contents.take_out(lib, product, [*models, *early], folder / "a", lambda part: tell(0.3 + part * 0.5), stop))
-    out = _put_together(item, package, stop)
+    out = _put_together(item, package, stop, baked)
     theirs = dict.fromkeys(ref[0] for n in out.prefab.nodes if n.particles for ref in (n.materials or [])[:1] if ref[0])
     late = [i for i in package.pictures_of(out.used, theirs) if i not in package.where] if pictures else []
+    lights = [package.items[g] for g in dict.fromkeys(out.baked.maps if out.baked else ()) if g in package.items]
+    late += [i for i in lights if i.kind == contents.IMAGE and i not in package.where and i not in late]
     if late:
         package.where.update(contents.take_out(lib, product, late, folder / "b", lambda part: tell(0.8 + part * 0.2), stop))
     return out
 
 
-def _put_together(item, package: Package, stop) -> Unpacked:
+def _put_together(item, package: Package, stop, baked: bool = False) -> Unpacked:
     """What a prefab comes to, once everything it needs is where the package says."""
     try:
         made = prefabs.open_prefab(package, item.guid, stop=stop)
     except prefabs.CantOpen as e:
         raise contents.CantOpen(str(e)) from e
-    rooms = []
+    rooms, lit = [], None
     if item.kind == contents.SCENE:   # (each top object by itself: a scene can hold several avatars, none of which is another's outfit)
         dressed = dressing.Dressed()
+        lit = lightmaps.baked(made, package.data(item.guid, prefabs.MAX_PREFAB) or b"", package.data) if baked else None
         for root in made.roots:
             for node, alone in parts_of(root):
                 stop()
@@ -298,7 +335,7 @@ def _put_together(item, package: Package, stop) -> Unpacked:
     kept = getattr(dressed, "live", None)   # (the materials its menu's toggles put on: their pictures are needed too)
     used += [ref[0] for slots in (kept.worn.values() if kept is not None else ()) for refs in slots.values() for ref in refs
              if ref and ref[0] and ref[0] in package.items and ref[0] not in used]
-    return Unpacked(made, dressed, package, missing, used, rooms)
+    return Unpacked(made, dressed, package, missing, used, rooms, lit)
 
 
 _DEFAULT = "0000000000000000f000000000000000"   # Unity's own materials

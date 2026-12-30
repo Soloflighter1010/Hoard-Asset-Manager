@@ -13,7 +13,7 @@ import tarfile
 import zipfile
 from pathlib import Path
 
-from tests.blender import sample_prefabs
+from tests.blender import sample_lighting, sample_prefabs
 
 BODY, HAIR, BODY_MAP, HAIR_MAP, NORMAL_MAP, FBX, SCRIPT, FOLDER, TRIM = (c * 32 for c in "123456ab7")
 PAGE = "https://booth.pm/en/items/4242"
@@ -118,6 +118,10 @@ def set_up(models: Path) -> tuple[dict, dict]:
     there = [models / f for f in ("kitsu.fbx", "jacket.fbx", "single.fbx", "cape.fbx", "odd.fbx")]
     files, metas = sample_prefabs.package(*([f.read_bytes() for f in there] if all(f.is_file() for f in there) else sample_prefabs.tiny_models()))
     files.update(sample_prefabs.scene())
+    house, posts = models / "house.fbx", models / "posts.fbx"
+    lit, more = sample_lighting.scenes(*((house.read_bytes(), posts.read_bytes()) if posts.is_file() else (sample_lighting.tiny_house(), sample_lighting.tiny_posts())))
+    files.update(lit)
+    metas.update(more)
     for name, picture in (("skin.png", "body.png"), ("cloth.png", "cloth.png"), ("matcap.png", "textures/felt.png"), ("mask.png", "body_n.png")):
         files[sample_prefabs.GUID[name]] = (f"Assets/Kitsu/Textures/{name}", (models / picture).read_bytes())
     return files, metas
@@ -164,7 +168,7 @@ def make(models: Path, home: Path) -> Path:
         ("Gumroad", "Felt Hat", "Maker", {"Hat.zip": zipped(hat), "hat.blend": read("hat.blend"), "textures/felt.png": read("textures/felt.png"),
                                          "hat.glb": read("hat.glb")}, {"url": PRIVATE, "page": "https://maker.gumroad.com/l/hat"}),
         ("Booth", "Winter Outfits", "Kitsu Studio", {"Winter.unitypackage": outfits(models), "extra.glb": read("hat.glb")}, {"tags": ["outfit"]}),
-        ("Booth", "Whole Avatar", "Prefab Maker", {"Whole.unitypackage": whole(models)}, {"tags": ["avatar"]}),
+        ("Booth", "Whole Avatar", "Prefab Maker", {"Whole.unitypackage": whole(models), "Whole lighting.unitypackage": package(sample_lighting.apart(), {})}, {"tags": ["avatar"]}),
         ("Payhip", "Locked Box", "Someone", {"box.zip": locked(zipped({"box.fbx": b"x" * 40}))}, {}),
         ("Itch", "Painting Guide", "Author", {"guide.pdf": b"%PDF"}, {}),
         ("Itch", "Broken Pack", "Author", {"broken.unitypackage": gzip.compress(b"not a package" * 99), "bad.fbx": b"not a model"}, {}),

@@ -187,6 +187,19 @@ fur = on_bones("Fur", rig, places, ["Root", "Tail"], 0.1, material("Fur"), [])
 fur.parent = rig   # (so the model has one top node)
 bpy.ops.export_scene.fbx(filepath=str(out / "single.fbx"), add_leaf_bones=False)
 empty()
+for name in ("House", "Roof"):   # (a flat one each: its second UV map, for a lightmap, on its left half only)
+    bpy.ops.mesh.primitive_plane_add(size=1)
+    flat = bpy.context.active_object
+    flat.name = flat.data.name = name
+    flat.data.materials.append(bpy.data.materials.get("Brick") or material("Brick"))
+    second = flat.data.uv_layers.new(name="Lightmap")
+    for corner, one in zip(second.data, flat.data.uv_layers[0].data):
+        corner.uv = (one.uv[0] / 2, one.uv[1])
+bpy.ops.export_scene.fbx(filepath=str(out / "house.fbx"), add_leaf_bones=False)
+left, right = bpy.data.objects["House"], bpy.data.objects["Roof"]   # (the same again, as two objects of one mesh)
+left.name, right.name, right.data, right.location.x = "Left post", "Right post", left.data, 2
+bpy.ops.export_scene.fbx(filepath=str(out / "posts.fbx"), add_leaf_bones=False)
+empty()
 cube("Rusk", [material("Body"), material("\u9aea Hair"), material("Body.001")])   # (a Body.001 of its own)
 bpy.ops.export_scene.fbx(filepath=str(out / "avatar.fbx"))
 empty()
