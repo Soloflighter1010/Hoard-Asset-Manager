@@ -768,6 +768,25 @@ class ItsMenu(IsolatedTestCase):
         self.assertEqual((across.slider, across.low, across.setting), (True, -1.0, ("Size", 0.0, 0)))
         self.assertEqual(self.settled(dressed.live, Size=-1)[1], {"Smile": 50.0})
 
+    def test_a_tile_a_vrcfury_toggle_brings_back(self):
+        """A tile the material leaves out, that one of VRCFury's own toggles, on as it begins, brings back: a press of the menu's switches
+        goes by that too, and doesn't cut it again."""
+        jacket_text = Files().data(GUID["Jacket.prefab"], 10 ** 7).decode()
+        at = jacket_text.index("Clothes/Jacket")
+        head, tail = jacket_text[:at], jacket_text[at:]
+        tail = tail.replace("          - rid: 1002\n", "          - rid: 1002\n          - rid: 1003\n", 1).replace("        allRenderers: 1\n", (
+            "        allRenderers: 1\n    - rid: 1003\n      type: {class: PoiyomiUVTileAction, ns: VF.Model, asm: VRCFury}\n      data:\n"
+            "        renderer: {fileID: 204}\n        row: 1\n        column: 0\n"), 1)
+        tile = "55" * 16
+        files = Files({"Jacket.prefab": (head + tail).encode(), **self.layers([(["A"], tile)]),
+                       tile: clip("No cuff", ("Jacket/Jacket", 137, "material._UDIMDiscardRow2_0", 1)),
+                       "Clothes menu.asset": sample.menu("Clothes", {"name": "No cuff", "type": 102, "parameter": "A"})})
+        prefab, dressed = opened("Kitsu.prefab", files)
+        jacket = next(n for n in prefab.nodes if n.name == "Jacket" and n.mesh)
+        self.assertNotIn((0, 1), {t for _slot, _uv, tiles in dressed.cut.get(jacket, []) for t in tiles}, "it comes in with that tile")
+        [tiling] = dressed.live.tilings[jacket]
+        self.assertEqual(toggles.cut_of(tiling, tiling["given"]), set(), "nor does a press cut it")
+
     def test_vrcfurys_own_menu(self):
         """A Full Controller's menu, under its prefix, works its own animator: a setting it doesn't share isn't the avatar's."""
         fc = lambda shared: sample.fury(9, 1, ("FullController", {   # noqa: E731

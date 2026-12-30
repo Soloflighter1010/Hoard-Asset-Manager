@@ -340,6 +340,8 @@ class _Begins:
         elif field.startswith("material.") and node.mesh:
             held = self.set.setdefault(node, {})
             held[field[9:]] = value + (1 - share) * held.get(field[9:], 0.0)
+            if not animated and self.live is not None:   # (a toggle of VRCFury's own that begins on, after the animators: what a press goes by too)
+                self.given.setdefault(node, {})[field[9:]] = held[field[9:]]
 
     def key(self, node: Node, name: str, upto: int | None = None) -> float:
         """What a shape key is set to, 0 to 100: by the first upto of the keys set, or all of them."""

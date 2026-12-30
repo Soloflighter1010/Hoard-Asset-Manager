@@ -355,6 +355,13 @@ def _animated(holder, said: dict):
     for (part, slot), to in swaps.items():
         for mesh in meshes.get(part, ()):
             put[(mesh, slot)] = (str(to[0]), int(to[1]))
+    # (what a slider is about, that its animators say nothing of where it is now, is as it is with none of them: not as the avatar begins)
+    slid = [t for t in toggles if t.get("slider")]
+    for (mesh, name), value in plain_keys.items():
+        if any(name == key for t in slid for _, key, _ in t["keys"]):
+            out.setdefault((mesh, name), value)
+    for node in {node for t in slid for node, _ in t["shows"]} & set(plain):
+        seen.setdefault(node, plain[node])
     return seen, out, told, put
 
 
