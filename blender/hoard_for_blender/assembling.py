@@ -127,9 +127,10 @@ class Assembler:
                                              # each of them (only one nothing bends or changes: kept for all of a scene's parts)
         self.names = names                   # {"objects" or "meshes": free_name's tried}, kept for all of a scene's parts
         self.paint, self.alike = paint, alike if alike is not None else {}   # a particle's material, by Unity's for it (None: with no particles),
-                                             # and particles.make's share, kept for all of a scene's parts
+                                             # and the meshes they are, kept for all of a scene's parts
         self.light = light                   # a scene's baked lighting (lighting.Light), or None
         self.given_off = 0                   # particle systems that only another's particles give off: those aren't brought in
+        self.beyond: set = set()             # and what the others do that Blender's don't
         self.sets: dict = {}                 # {what an armature is called in Unity: the avatar's bones that are its}
         self.past: set = set()               # {the shape keys that are set past what Unity shows}
         self.stood: dict = {}
@@ -503,15 +504,20 @@ class Assembler:
     # ------------------------------------------------------------------ its particle systems
 
     def systems(self) -> list[tuple]:
-        """Its particle systems, each made as an object: [(its node, the object, how far its size differs from what it's in)]."""
+        """Its particle systems, each made as an object (that particles.fill() gives its particles, once all is where it goes): [(its node, the object,
+        how far its size differs from what it's in)]."""
         out, theirs = [], [n for n in self.prefab.nodes if n.particles is not None]
         given_off = {self.prefab.by_number.get(n) for node in theirs for n in particles.particles.gives_off(node.particles)}
         for node in theirs:
-            said, ref = particles.particles.read(*node.particles), (node.materials or [prefabs.NOTHING])[0]
-            look = None if node in given_off or not particles.particles.seen(said) else self.paint(ref)
-            if look is None:
+            said, refs = particles.particles.read(*node.particles), node.materials or [prefabs.NOTHING]
+            if node in given_off or not particles.particles.seen(said):
                 self.given_off += node in given_off
                 continue
+            own, behind = particles.over(said)
+            look, trails = own and self.paint(refs[0], own), behind and self.paint(refs[1] if len(refs) > 1 and refs[1][0] else refs[0], behind)
+            if look is None and trails is None:
+                continue
+            self.beyond.update(particles.beyond(said))
             world, base, node.draws = turned(self.stands(node)), Matrix(), node.draws and said["plays"]
             if said["scaled"] != "whole":   # (only as big as it is itself; or as big as it says, from a shape that's as big as what it's in makes it)
                 at, turn, size = world.decompose()
@@ -520,9 +526,11 @@ class Assembler:
                 if said["scaled"] == "shape" and said["from"]["kind"] != "point":
                     said["from"]["size"] = [s * by for s, by in zip(said["from"]["size"], (size.x, size.z, size.y))]
                     said["from"]["at"] = [s * by for s, by in zip(said["from"]["at"], (size.x, size.z, size.y))]
+            if own and look is None:   # (what they look like is left out: only their trails are to be seen)
+                said["drawn"]["as"] = "nothing"
             shape = said["from"]
             source = self.made.get(self.prefab.by_number.get(shape.get("of"))) if shape.get("of") else self.solid(shape["mesh"]) if shape["kind"] == "mesh" else None
-            ob = particles.make(node.name, said, look, self.solid(said["drawn"]["mesh"]), source, self.alike)
+            ob = particles.make(node.name, said, look, trails, self.solid(said["drawn"]["mesh"]), source)
             self.call(ob, bpy.data.objects, node.name)
             self.link(ob)
             self.made[node] = ob
@@ -690,8 +698,9 @@ def goes_with(ob, theirs, given: dict | None, own: dict | None = None) -> list[s
     return kept
 
 
-def grow(context, armature, bones) -> None:
-    """New bones in an armature: [(its name, the bone it's in or None, where, how long, whether meshes move with it)]."""
+def grow(context, armature, bones, joined=()) -> None:
+    """New bones in an armature: [(its name, the bone it's in or None, where, how long, whether meshes move with it)]. joined: those that begin
+    where the one they're in ends."""
     view = context.view_layer
     was, hidden = view.objects.active, armature.hide_get()
     armature.hide_set(False)
@@ -705,6 +714,7 @@ def grow(context, armature, bones) -> None:
             bone.head, bone.tail = (0, 0, 0), (0, length, 0)
             bone.matrix = Matrix.LocRotScale(at, turn, None)
             bone.length, bone.parent, bone.use_deform = length, edit.get(parent) if parent else None, deform
+            bone.use_connect = name in joined
     finally:
         bpy.ops.object.mode_set(mode="OBJECT")
         view.objects.active = was

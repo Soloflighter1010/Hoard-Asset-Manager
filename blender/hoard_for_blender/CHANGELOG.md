@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.12.0
+
+- **Pose controls that join up.** The bones you turn an avatar's body with now go from joint to joint, from its hips to its head, with a line
+  to each shoulder, leg and tail. The avatar's own bones turn as they do, and are hidden meanwhile. **Body** turns this off and on, in the
+  pose it's in.
+- **Tails.** An avatar's tail gets a control at its tip: move it, and the tail follows (IK), or turn the tail bone by bone (FK). It goes along
+  with the hips, and each of several tails has its own.
+- **An avatar that has its controls already** keeps them. **Add the Rest of Its Controls** adds the body's and the tail's.
+- **Particles are Blender's own.** Unity's particle systems now become Blender's particle emitters instead of geometry nodes. They're lighter,
+  go nearer to where Unity's do, and everything in Blender's **Particles** tab works on them. Ribbons come in too, as streaks.
+- **Bake before you render.** Blender works its own particles out frame after frame, so play from the first frame or choose **Bake All
+  Physics**, now in Hoard's **Particles** too. **Fit Them to the Scene** works them out again when the scene's
+  first or last frame, or its frame rate, changes.
+- The import message says what a particle system does in Unity that Blender's particles don't, such as collisions.
+- Particles that came in with an earlier version stay as they are. Import them again to have the new ones.
+
 ## 0.11.1
 
 - **Fixed: some Japanese and Korean words were Blender's, with another meaning.** Korean **Project**, under **Send to Unity**, said

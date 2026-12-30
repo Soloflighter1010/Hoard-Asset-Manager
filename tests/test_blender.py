@@ -20,7 +20,7 @@ REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "scripts"))
 
 import build_blender  # noqa: E402
-from hoard import safety  # noqa: E402
+from hoard import particles, safety  # noqa: E402
 from hoard.unitymaterials import as_light  # noqa: E402
 from tests.blender import sample_library as sample  # noqa: E402
 from tests.blender import sample_pictures as pics  # noqa: E402
@@ -893,6 +893,7 @@ class TheAddOn(Built):
                         out.add(n.value.value)
                 elif isinstance(n, (ast.Return, ast.List)) and f == "contents":
                     out |= {c.value for c in ast.walk(n) if isinstance(c, ast.Constant) and isinstance(c.value, str) and re.match(r"It('s| couldn't) ", c.value)}
+        out |= {w for w in particles._LEFT.values() if w} | {particles._AS_IT_MOVES}   # (what the reader of Unity's particle systems says is left out)
         return {w for w in out if isinstance(w, str) and re.search("[A-Za-z]{2}", w)} - {"Hoard"}
 
     def test_everything_it_says_is_in_japanese_and_korean(self):
