@@ -313,7 +313,7 @@ SHOW_PATHS = """work => {
 # Hoard's version isn't shown in the bar: the pictures outlast it
 # (nor the day's hat on the mascot, mascotHat: the pictures and the videos are looked at all year round)
 NO_VERSION = ("document.addEventListener('DOMContentLoaded', () => { const s = document.createElement('style'); "
-              "s.textContent = '#version, [data-version], .hm .hm-hat { display: none !important; }'; document.head.appendChild(s); });")
+              "s.textContent = '#version, [data-hoard-version], .hm .hm-hat { display: none !important; }'; document.head.appendChild(s); });")
 SEEDED = "(() => { let s = 20261021; Math.random = () => (s = (s * 16807) % 2147483647) / 2147483647; })()"   # (Mix and match's picks, the same each time)
 
 
@@ -596,10 +596,8 @@ def video_shots(page, browser, srv, snap, click, theme: str, lang: str, made: di
     page.evaluate("apiPost('/api/lock')")
 
 
-def shoot(items: list[dict], out: Path, style: str = "standard", themes=("dark", "light"), only=None,
-          lang: str = "en", regions: dict | None = None) -> None:
-    """Take every screenshot, in each theme, from a made-up library of the products."""
-    from playwright.sync_api import sync_playwright
+def started(items: list[dict], style: str = "standard", lang: str = "en") -> tuple:
+    """Hoard, running on a made-up library of the products: (its server, what's made up, the stores signed in to, which can be changed)."""
     root, made = build(items)
     made["cfg"]["display"] = {**made["cfg"].get("display", {}), "style": style, "language": lang}
     # what a usual computer says (this one may have no keyring, and its folders are made up for the pictures)
@@ -633,6 +631,14 @@ def shoot(items: list[dict], out: Path, style: str = "standard", themes=("dark",
          "outcome": "done", "message": "All files are as Hoard downloaded them.", "report": None, "log": []}]
     jobs.tasks_file = lambda: WORK / "tasks.json"
     threading.Thread(target=srv.serve_forever, daemon=True).start()
+    return srv, made, signed
+
+
+def shoot(items: list[dict], out: Path, style: str = "standard", themes=("dark", "light"), only=None,
+          lang: str = "en", regions: dict | None = None) -> None:
+    """Take every screenshot, in each theme, from a made-up library of the products."""
+    from playwright.sync_api import sync_playwright
+    srv, made, signed = started(items, style, lang)
     out.mkdir(parents=True, exist_ok=True)
     shots = []
     with sync_playwright() as pw:

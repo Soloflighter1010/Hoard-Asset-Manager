@@ -5,6 +5,13 @@ happens in the **Stores** panel (in the **Menu**, top right).
 
 ## The Stores panel
 
+![The Stores panel, with a row for each store](https://hoard.furryup.link/img/docs/stores-en.webp)
+
+1. **Sign in**, once for each store.
+2. **Refresh** reads what you own there.
+3. **Import pages** adds pages you saved yourself, without signing in.
+4. **Refresh all stores** reads every one of them.
+
 Each store you use has a row:
 
 - **Sign in** opens the store's sign-in page in Hoard's own window. Sign in as usual, then close the window.

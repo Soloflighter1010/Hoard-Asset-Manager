@@ -6,6 +6,13 @@ Unity like your downloads.
 
 Open **Local** (in the bar at the top, or the **Local** tab in Downloads) and choose **Add your own**:
 
+![Add to Local, with its four choices numbered](https://hoard.furryup.link/img/docs/local-add-en.webp)
+
+1. The folder or file to add.
+2. With folders inside it: one package, or one for each folder.
+3. Its name, and who made it.
+4. Copy it into Hoard, or list it where it is.
+
 1. Choose **Folder…** or **File…** to pick it, or type its full path (for example `D:\Packages\My Textures`). (In a
    web browser rather than Hoard's own window, there's no picker: type the path.)
 2. Give it a name (the folder's name if you leave it empty), who made it (**You** unless you say), and, if you

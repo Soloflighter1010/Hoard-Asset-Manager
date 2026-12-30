@@ -5,6 +5,7 @@ the code, so the wiki can't quietly drift from the app.
 """
 from __future__ import annotations
 
+import ast
 import json
 import os
 import re
@@ -26,11 +27,20 @@ from hoard import config  # noqa: E402
 WIKI = REPO / "wiki"
 BLOB = "https://github.com/Soloflighter1010/Hoard-Asset-Manager/blob/main/"
 LINK = re.compile(r"\]\(([^)\s]+)\)")
+PICTURE = re.compile(r"^ *!\[([^\]]+)\]\(https://hoard\.furryup\.link/img/docs/([\w-]+)-(en|ja|ko)\.webp\)\n\n((?: *\d+\. .+\n(?: +\S.*\n)*)+)", re.M)
 
 
 def pages() -> dict[str, str]:
     """Every page, by the name its address uses."""
     return {p.stem: p.read_text("utf-8") for p in sorted(WIKI.glob("*.md"))}
+
+
+def taken() -> dict[str, int]:
+    """The pictures scripts/docs_pictures.py takes, and how many things are numbered on each (read without importing it:
+    what it takes them with makes a made-up data folder)."""
+    code = ast.parse((REPO / "scripts" / "docs_pictures.py").read_text("utf-8"))
+    return {call.args[0].value: len(call.args[1].elts) for call in ast.walk(code)
+            if isinstance(call, ast.Call) and isinstance(call.func, ast.Attribute) and call.func.attr == "snap"}
 
 
 def translated(lang: str) -> dict[str, str]:
@@ -96,6 +106,32 @@ class Wiki(IsolatedTestCase):
             self.assertIn(f'<a href="{home}" lang="{lang}">{info["name"]}</a>', sidebar)
             linked = {t.partition("#")[0] for t in LINK.findall(translated(lang)[home]) if "://" not in t}
             self.assertEqual(linked - set(pages()), set(translated(lang)) - {home}, f"{lang}: its first page lists the rest")
+
+    def test_every_picture_is_there_with_what_its_numbers_are(self):
+        """The pictures of Hoard (issue #824): each page shows its own language's, from site/img/docs/, with a list after
+        it that says what each number on it is; every picture that's taken is shown, in the same places in each language."""
+        numbered, folder, shown = taken(), REPO / "site" / "img" / "docs", {}
+        self.assertGreaterEqual(len(numbered), 20)
+        for lang, texts in (("en", pages()), ("ja", translated("ja")), ("ko", translated("ko"))):
+            english = {name: name for name in texts} if lang == "en" else {
+                name: page for page, name in wiki_translations.names()[lang].items()}
+            for name, text in texts.items():
+                found = PICTURE.findall(text)
+                self.assertEqual(len(found), text.count("hoard.furryup.link/img/docs/"), f"{lang} {name}: a picture with no list after it")
+                for alt, picture, its, points in found:
+                    with self.subTest(lang=lang, page=name, picture=picture):
+                        self.assertEqual(its, lang)
+                        self.assertGreater(len(alt), 5)
+                        self.assertTrue((folder / f"{picture}-{lang}.webp").is_file())
+                        self.assertEqual([int(n) for n in re.findall(r"^ *(\d+)\. ", points, re.M)],
+                                         list(range(1, numbered[picture] + 1)))
+                    shown.setdefault(lang, []).append((english[name], picture))
+        self.assertEqual({picture for _, picture in shown["en"]}, set(numbered))
+        for lang in ("ja", "ko"):
+            self.assertEqual(sorted(shown[lang]), sorted(shown["en"]))
+        self.assertEqual({p.name for p in folder.iterdir()}, {f"{n}-{lang}.webp" for n in numbered for lang in shown})
+        for p in folder.iterdir():   # (a page of the docs is quick to open)
+            self.assertLess(p.stat().st_size, 200_000, p.name)
 
     def test_every_translation_is_there_and_up_to_date(self):
         """Every English page (but those for working on Hoard itself) has a Japanese and a Korean translation, each

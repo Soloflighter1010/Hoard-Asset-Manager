@@ -11,6 +11,12 @@ Each change is **saved as you make it**: a box or a list straight away, a folder
 the field. The title bar says **Saved**.
 
 
+![The Settings page](https://hoard.furryup.link/img/docs/settings-en.webp)
+
+1. Find a setting by a word.
+2. Its parts: choose one to go to it.
+3. Where your downloads are saved.
+
 - **Downloads folder:** where downloaded files are saved. A `Hoard` folder in your Documents unless you choose
   another: **Browse…** opens your system's folder picker (in Hoard's own window), or type the path. **Default**
   puts it back. Changing it doesn't move files you've already downloaded, so move those

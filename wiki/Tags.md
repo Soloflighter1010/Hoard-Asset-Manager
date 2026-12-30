@@ -24,6 +24,12 @@ tagged in the other. Filter by any tag from the sidebar; filters combine.
 
 **Tags** (in the **Menu**, top right) opens a list of all your tags and the suggestions:
 
+![The Tags panel, with Hoard's suggestions](https://hoard.furryup.link/img/docs/tags-en.webp)
+
+1. Type a new tag, then choose **Create**.
+2. **Keep** makes a suggestion your own tag.
+3. **Hide** puts a suggestion away.
+
 - **Keep** a suggestion to make it your tag on every item whose name has that word, including items you buy
   later. **Hide** one to stop it being suggested.
 - **Rename** a tag. Renaming it to an existing tag's name merges the two.

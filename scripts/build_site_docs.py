@@ -22,6 +22,13 @@ and opens the video:
 
 On the site it's a player, its thumbnail before it starts. When the video isn't there (the release couldn't be read
 on deploy), it's a link to it on the release instead.
+
+A picture is a line of its own too, one of those scripts/docs_pictures.py takes, in the page's own language:
+
+    ![What it shows](https://hoard.furryup.link/img/docs/NAME-en.webp)
+
+A list after it says what each number on it is. On the site, choosing the picture opens it at its full size. One that
+isn't in site/img/docs/ stops the build.
 """
 from __future__ import annotations
 
@@ -74,6 +81,8 @@ HEADING = re.compile(r"^(#{1,6}) +(.+?) *#* *$")
 SEPARATOR = re.compile(r"^ *\|? *:?-{3,}:? *(\| *:?-{3,}:? *)*\|? *$")
 VIDEO = re.compile(r"^\[!\[([^\]]+)\]\(https://hoard\.furryup\.link/videos/([\w-]+)\.jpg\)\]"
                    r"\(https://hoard\.furryup\.link/videos/\2\.mp4\)$")
+PICTURE = re.compile(r"^!\[([^\]]+)\]\(https://hoard\.furryup\.link/img/docs/([\w-]+\.webp)\)$")
+PICTURES = REPO / "site" / "img" / "docs"
 
 
 class BrokenLink(ValueError):
@@ -164,8 +173,8 @@ def indent_of(line: str) -> int:
 
 
 def starts_block(line: str) -> bool:
-    """Whether a line starts a block of its own (a list, code, a heading or a table), ending a paragraph."""
-    return bool(LIST.match(line) or FENCE.match(line) or HEADING.match(line) or line.lstrip().startswith("|"))
+    """Whether a line starts a block of its own (a list, code, a heading, a picture or a table), ending a paragraph."""
+    return bool(LIST.match(line) or FENCE.match(line) or HEADING.match(line) or PICTURE.match(line.strip()) or line.lstrip().startswith("|"))
 
 
 class Renderer:
@@ -188,6 +197,16 @@ class Renderer:
         return (f'<figure class="doc-video"><video controls preload="none" playsinline width="1920" height="1080"{poster} '
                 f'src="{src}.mp4" aria-label="{label}"><a href="{src}.mp4">{label}</a></video>'
                 f"<figcaption>{label}</figcaption></figure>")
+
+    def picture(self, alt: str, name: str) -> str:
+        """A picture of Hoard, with its size (so the page doesn't move as it loads), that opens at its full size."""
+        head = (PICTURES / name).read_bytes()[:30]   # (a lossy WebP, as docs_pictures.py saves them: its size is in its first frame)
+        if head[:4] != b"RIFF" or head[8:16] != b"WEBPVP8 ":
+            raise ValueError(f"{name}: not a picture as docs_pictures.py saves them")
+        width, height = (int.from_bytes(head[k:k + 2], "little") & 0x3fff for k in (26, 28))
+        src, label = f"{self.up}img/docs/{name}", html.escape(alt, quote=True)
+        return (f'<figure class="doc-pic{" tall" if height > width else ""}"><a href="{src}"><img src="{src}" alt="{label}" width="{width}" height="{height}" '
+                f'loading="lazy" decoding="async"></a></figure>')
 
     def inline(self, text: str) -> str:
         """A line's inline Markdown (links, code, emphasis) as HTML."""
@@ -212,6 +231,11 @@ class Renderer:
             m = VIDEO.match(line.strip())
             if m:   # a video: its player (see the top of this file)
                 out.append(self.video(m.group(1), m.group(2)))
+                i += 1
+                continue
+            m = PICTURE.match(line.strip())
+            if m:
+                out.append(self.picture(m.group(1), m.group(2)))
                 i += 1
                 continue
             if line.lstrip().startswith("<"):   # raw HTML (Home's logo): not on the site
@@ -280,6 +304,12 @@ class Renderer:
                 body.append(line[min(inner, indent_of(line)):])
                 i += 1
             items.append(body)
+            j = i
+            while j < n and not lines[j].strip():
+                j += 1
+            after = LIST.match(lines[j]) if j < n else None
+            if after and after.group(2) != "1.":   # the list goes on after a blank line (one from 1 is another list)
+                i = j
         tag = "ol" if ordered else "ul"
         start = int(first.group(2)[:-1]) if ordered else 1
         out.append(f"<{tag}{f' start={start}' if ordered and start != 1 else ''}>")
