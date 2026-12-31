@@ -236,6 +236,12 @@ class HoardPreferences(bpy.types.AddonPreferences):
 
 # ----------------------------------------------------------------------------- drawing
 
+def _search_box(layout, ask, name: str) -> None:
+    """A box to type a search in. What it says while it's empty is Hoard's: Blender's own "Search" there isn't in every language it has."""
+    says = {"placeholder": say("Search")} if bpy.app.version >= (4, 1, 0) else {}
+    layout.prop(ask, name, text="", icon="VIEWZOOM", **says)
+
+
 def _wrapped(layout, context, text: str, icon: str = "NONE", width: int | None = None, limit: int = 12) -> None:
     """Text over as many lines as it needs: Blender's labels don't wrap. A Japanese or Korean character is as wide as
     two others, and a line can end after one."""
@@ -568,7 +574,7 @@ class HOARD_PT_library(_Tab, bpy.types.Panel):
             _wrapped(layout.box(), context, say("Something other than Hoard changed your catalog, so nothing is imported from it. "
                                                 "Choose Sync in Hoard, then Reload."), "ERROR")
         row = layout.row(align=True)
-        row.prop(ask, "search", text="", icon="VIEWZOOM")
+        _search_box(row, ask, "search")
         row.operator("hoard.reload", text="", icon="FILE_REFRESH")
         row = layout.row(align=True)
         row.prop(ask, "store", text="")
@@ -592,7 +598,7 @@ class HOARD_PT_library(_Tab, bpy.types.Panel):
             layout.operator("hoard.reload", icon="FILE_REFRESH")
             return
         row = layout.row(align=True)
-        row.prop(ask, "search", text="", icon="VIEWZOOM")
+        _search_box(row, ask, "search")
         row.operator("hoard.reload", text="", icon="FILE_REFRESH")
         HOARD_PT_library.products(context, layout, ask)
         if not session.state.shown:
@@ -694,7 +700,7 @@ class HOARD_PT_product(_Tab, bpy.types.Panel):
     def search(context, layout, ask):
         """What to search its files for, and whether they're shown in their folders."""
         row = layout.row(align=True)
-        row.prop(ask, "find", text="", icon="VIEWZOOM")
+        _search_box(row, ask, "find")
         row.prop(session.preferences(), "folders", text="", icon="FILE_FOLDER")
 
     @staticmethod
@@ -831,7 +837,7 @@ class HOARD_PT_product(_Tab, bpy.types.Panel):
             return
         ask, parts = context.window_manager.hoard, made["parts"]
         if len(parts) > session.FEW:
-            box.prop(ask, "part", text="", icon="VIEWZOOM")
+            _search_box(box, ask, "part")
             words = ask.part.casefold().split()
             parts = [p for p in parts if all(any(w in t.casefold() for t in (p["name"], *(m["name"] for m in p["materials"]))) for w in words)]
             if not parts:
@@ -893,7 +899,7 @@ class HOARD_PT_toggles(_Tab, bpy.types.Panel):
         beyond, words = switching.beyond(text), ask.toggle.casefold().split()
         row = layout.row(align=True)
         if len(self.many) > FEW_TOGGLES or words:
-            row.prop(ask, "toggle", text="", icon="VIEWZOOM")
+            _search_box(row, ask, "toggle")
         if any(self.begins.values()) or any(on for *_, on in self.many):
             row.operator("hoard.reset_toggles", text="" if len(self.many) > FEW_TOGGLES or words else None, icon="LOOP_BACK")
         if beyond:

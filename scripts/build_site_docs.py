@@ -1,6 +1,8 @@
 """Build the website's docs (docs/ on the site) from the wiki's pages (wiki/*.md), so the docs and the GitHub wiki
 are the same pages, written once, in wiki/. The wiki's pages in other languages (wiki/ja/, wiki/ko/, wiki/pt-BR/: see
 scripts/wiki_translations.py) become docs/ja/, docs/ko/ and docs/pt-br/, each page at its English page's address there.
+In a language the website is in too (scripts/site_translations.py), the site's bar and footer are as well; the docs in
+the others have them in English.
 
 Run on deploy by build-listing.yml; nothing generated is kept in the repository. Each page gets the site's bar and
 footer (scripts/site_chrome.py), a sidebar from wiki/_Sidebar.md, a link on every heading, and the page's headings
@@ -43,6 +45,7 @@ from urllib.parse import quote
 REPO = Path(__file__).resolve().parent.parent
 WIKI = REPO / "wiki"
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import site_translations  # noqa: E402
 from site_chrome import COMPARE, GITHUB, footer, header, preloads  # noqa: E402
 from wiki_translations import FIRST, ISSUE, LANGS, UNTRANSLATED  # noqa: E402
 
@@ -52,7 +55,9 @@ _MEDIA = os.environ.get("MEDIA_TAG", "")
 MEDIA_TAG = _MEDIA if re.fullmatch(r"media(-[0-9-]+)?", _MEDIA) else "media"
 
 SITE = "https://hoard.furryup.link/docs/"
-# The docs' own words in each language the wiki is in (the site's bar and footer are in English)
+# each language's folder in docs/
+FOLDER = {"en": "", **{code: f"{code.lower()}/" for code in LANGS}}
+# The docs' own words in each language the wiki is in
 UI = {
     "en": {"name": "English", "docs": "Hoard docs", "skip": "Skip to the page", "search": "Search the docs",
            "none": "Nothing in the docs matches that.", "pages": "Docs pages", "toc": "On this page",
@@ -191,8 +196,10 @@ def starts_block(line: str) -> bool:
 class Renderer:
     """Turns a wiki page's Markdown into the website's HTML, collecting its headings for its contents. up: the way
     from the page to the site's root ("../"); videos: the site's videos/ folder, to see which videos are there."""
-    def __init__(self, link, anchor_label: str = UI["en"]["anchor"], up: str = "", videos: Path | None = None):
+    def __init__(self, link, anchor_label: str = UI["en"]["anchor"], up: str = "", videos: Path | None = None,
+                 also: dict[str, str] | None = None):
         self.link = link
+        self.also = also or {}   # (a translation's headings: each one's English anchor, that a link to it there has)
         self.anchor_label = anchor_label
         self.up, self.videos = up, videos
         self.headings: list[tuple[int, str, str]] = []   # (level, id, text), for the page's own contents
@@ -259,7 +266,9 @@ class Renderer:
                 anchor = slug(text)
                 level = max(level, 2)   # (the page's title is its only <h1>)
                 self.headings.append((level, anchor, re.sub(r"[*`]", "", text)))
-                out.append(f'<h{level} id="{html.escape(anchor, quote=True)}">{self.inline(text)}'
+                english = self.also.get(anchor, anchor)
+                other = f'<span id="{html.escape(english, quote=True)}"></span>' if english != anchor else ""
+                out.append(f'<h{level} id="{html.escape(anchor, quote=True)}">{other}{self.inline(text)}'
                            f'<a class="anchor" href="#{html.escape(anchor, quote=True)}" aria-label="{self.anchor_label}">#</a></h{level}>')
                 i += 1
                 continue
@@ -380,7 +389,7 @@ def languages(lang: str, page: str, have: dict[str, set[str]]) -> tuple[str, str
     links, alternates = [], []
     for code in have:
         there = (page_file(page) if page in have[code] else "index.html")
-        path = ("" if code == "en" else f"{code}/") + there
+        path = FOLDER[code] + there
         if page in have[code]:
             alternates.append(f'  <link rel="alternate" hreflang="{code}" href="{SITE}{path}">\n')
         if code == lang:
@@ -395,7 +404,7 @@ def languages(lang: str, page: str, have: dict[str, set[str]]) -> tuple[str, str
 
 
 PAGE = """<!doctype html>
-<html lang="{lang}">
+<html lang="{lang}"{folder}>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -475,7 +484,7 @@ def describe(text: str, limit: int = 200) -> str:
 
 def build(out: Path, folder: Path = WIKI) -> list[str]:
     """Write every page to out (a folder: docs/ on the site) with search.json, and each translation's to its own
-    folder in it (docs/ja/). Returns the pages written. Raises BrokenLink for a link to a page or heading that isn't
+    folder in it (docs/ja/, docs/pt-br/). Returns the pages written. Raises BrokenLink for a link to a page or heading that isn't
     there."""
     english = Pages(folder)
     every = {"en": english}
@@ -483,9 +492,34 @@ def build(out: Path, folder: Path = WIKI) -> list[str]:
     have = {lang: set(pages.named) for lang, pages in every.items()}
     written = []
     for lang, pages in every.items():
-        where = "" if lang == "en" else f"{lang}/"
-        written += [where + f for f in _build(lang, pages, out / where, have, out.parent / "videos")]
+        written += [FOLDER[lang] + f for f in _build(lang, pages, out / FOLDER[lang], have, out.parent / "videos")]
     return written
+
+
+def also(pages: Pages, name: str) -> dict[str, str]:
+    """Each heading's anchor on a translation's page, and the same heading's in English, so a link with the English one
+    (from the English page, or an old one) still leads there."""
+    page = pages.source[name]
+    if not pages.english or page not in pages.english.text:
+        return {}
+    ours, theirs = headings(pages.english.text[page]), headings(pages.text[name])
+    taken = set(theirs)   # (one a heading of its own has already)
+    return {t: e for t, e in zip(theirs, ours) if e not in taken} if len(ours) == len(theirs) else {}
+
+
+def bar_and_footer(lang: str, page: str, up: str, have: dict[str, set[str]]) -> tuple[str, str]:
+    """The site's bar and footer for a docs page, with the link to it in Portuguese (the docs' first page there, for a
+    page it hasn't got); in Portuguese, themselves too."""
+    tab = COMPARE if page == "Hoard-and-Other-Tools" else "docs/"   # (the comparison has a tab of its own)
+    if lang in site_translations.LANGS:
+        folder, said = f"docs/{FOLDER[lang]}", site_translations.words(lang)
+        here = "docs/" + ("" if page == "Home" else page_file(page))
+        return tuple(site_translations.chrome(part, lang, here, folder, said) for part in (header(tab), footer()))
+    [other] = site_translations.LANGS
+    if other not in have:   # (a trial build, of a wiki without it)
+        return header(tab, up=up), footer(up=up)
+    there = f"docs/{FOLDER[other]}" + (page_file(page) if page in have[other] and page != "Home" else "")
+    return header(tab, up=up, there=there), footer(up=up, there=there)
 
 
 def _build(lang: str, pages: Pages, out: Path, have: dict[str, set[str]], videos: Path | None = None) -> list[str]:
@@ -497,7 +531,7 @@ def _build(lang: str, pages: Pages, out: Path, have: dict[str, set[str]], videos
         if name.startswith("_"):
             continue
         page = pages.source[name]
-        r = Renderer(lambda target, here=name: pages.href(target, here), ui["anchor"], up, videos)
+        r = Renderer(lambda target, here=name: pages.href(target, here), ui["anchor"], up, videos, also(pages, name))
         body = r.blocks(text.splitlines())
         side, titles = sidebar(pages, page, lang)
         title = ui["docs"] if page == "Home" else titles.get(page, name.replace("-", " "))
@@ -505,21 +539,23 @@ def _build(lang: str, pages: Pages, out: Path, have: dict[str, set[str]], videos
         toc = "".join(f'<a class="l{lvl}" href="#{html.escape(a, quote=True)}">{html.escape(t)}</a>'
                       for lvl, a, t in r.headings if lvl <= 3)
         toc = f"<h2>{ui['toc']}</h2>{toc}" if toc else ""
-        where = "" if lang == "en" else f"{lang}/"
         langs, alternates = languages(lang, page, have)
-        edit = ui["edit"].format(wiki=f"{GITHUB}/wiki/{quote(name)}", source=f"{GITHUB}/blob/main/wiki/{where}{quote(name)}.md",
+        edit = ui["edit"].format(wiki=f"{GITHUB}/wiki/{quote(name)}", source=f"{GITHUB}/blob/main/wiki/{quote(name)}.md",
                                  english=f"../{page_file(page)}", issue=html.escape(ISSUE, quote=True))
-        tab = COMPARE if page == "Hoard-and-Other-Tools" else "docs/"   # (the comparison has a tab of its own)
-        text = (PAGE.replace("{header}", header(tab, up=up)).replace("{footer}", footer(up=up))
+        top, foot = bar_and_footer(lang, page, up, have)
+        folder = f' data-folder="{FOLDER[lang]}"' if lang in site_translations.LANGS else ""   # (the site's pages in it: site-ui/say.js)
+        text = (PAGE.replace("{header}", top).replace("{footer}", foot).replace("{folder}", folder)
                 .replace("{preloads}", preloads(up)).replace("{alternates}", alternates).replace("{up}", up)
                 .replace("{langs}", langs).replace("{sidebar}", side).replace("{tocs}", toc).replace("{edit}", edit)
                 .replace("{lang}", lang).replace("{skip}", ui["skip"]).replace("{docs}", ui["docs"])
                 .replace("{search}", ui["search"]).replace("{none}", ui["none"]).replace("{pages}", ui["pages"])
-                .replace("{toc}", ui["toc"]).replace("{SITE}", SITE).replace("{file}", where + page_file(page))
+                .replace("{toc}", ui["toc"]).replace("{SITE}", SITE).replace("{file}", FOLDER[lang] + page_file(page))
                 .replace("{description}", html.escape(intro, quote=True))
                 .replace("{headtitle}", html.escape(title if page == "Home" else f"{title} · {ui['docs']}"))
                 .replace("{title}", html.escape(title))
                 .replace("{body}", body))
+        if folder:
+            text = site_translations.with_words(text, site_translations.scripts_words(lang))
         (out / page_file(page)).write_text(text, "utf-8")
         written.append(page_file(page))
         # search: each section, by its heading, with its words

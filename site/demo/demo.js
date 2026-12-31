@@ -13,6 +13,9 @@
      read here (the website's manifest-rules.js and manifest-zip.js: HoardManifest) and shown in Local as Hoard shows
      it, with its picture, Hoard ready, until the page is left. The website's manifest maker hands one over (#try,
      with what it made in localStorage for a moment). Local has Hoard's example product (examples/) to look at.
+   - It comes in each language the website is in (Brazilian Portuguese at demo/pt-br/), and Settings' language goes
+     from one to the other. What's said here is written in English, and the app's own translator (web/shared.js) shows it
+     in the page's language, from the words the build put in the page (site/i18n/pt-BR.scripts.json's "demo.js").
    - What needs Hoard on your computer (downloading, opening folders, Unity, reading the stores) says so, with
      Download Hoard.
    - Pictures come from the stores' own image hosts (and a shared set's photos from the photo sites Hoard takes). The
@@ -23,7 +26,12 @@
   const DATA = JSON.parse(document.getElementById("demo-data").textContent);
   const KEPT = "hoard-demo";   // sessionStorage: what changed, and the sign-in, until the tab is closed
   const BASE = location.pathname.replace(/\/(downloads(\.html)?|index\.html)?$/, "");   // where the demo is: /demo
-  const DOWNLOAD = "/#download";
+  const LANG = document.documentElement.lang || "en", LANGUAGES = DATA.languages || { en: { folder: "" } };
+  const FOLDER = (LANGUAGES[LANG] || { folder: "" }).folder;   // the page's language's folder, there and on the website ("pt-br/")
+  const HOME = FOLDER ? BASE.slice(0, -FOLDER.length) : BASE;   // the demo in English: /demo
+  const CAME = location.hash;   // the address as it was opened (a set to bring in goes along to the demo in another language)
+  const GO = "hoard-demo-language";   // sessionStorage: the language just chosen in Settings, for the page as it comes again
+  const DOWNLOAD = `/${FOLDER}#download`, MAKER = `/${FOLDER}manifest.html`;
   const NEEDS = "That needs Hoard on your computer: this is the demo, in your browser.";
   const OURS = /^\/(api|thumb|setpic|setphoto|files|look|preview)\//;
   const SHARE = "https://hoard-share.furryup.link";   // Hoard's share server: where a short link's set is kept, locked
@@ -39,8 +47,18 @@
 
   // An answer's key: its path, and its query as name and value pairs in order (but the access key).
   const keyOf = url => JSON.stringify([url.pathname, [...url.searchParams].filter(([k]) => k !== "k").sort()]);
+  // Words for a name the demo gives something (a name is shown as it is), in the page's language: the app's tr().
+  const inWords = words => typeof tr === "function" ? tr(words) : words;
   // A deep copy of something read from JSON.
   const copy = x => JSON.parse(JSON.stringify(x));
+
+  // Another language chosen in Settings: the app has the page come again, and this goes on to the demo in it.
+  try {
+    const chosen = sessionStorage.getItem(GO);
+    sessionStorage.removeItem(GO);
+    if (chosen !== LANG && Object.keys(LANGUAGES).includes(chosen))
+      location.replace(`${HOME}/${LANGUAGES[chosen].folder}${location.pathname.slice(BASE.length + 1)}${location.search}${CAME}`);
+  } catch (e) { /* no storage: settingsChange says so */ }
 
   const answers = new Map();   // keyOf(url) -> the answer, as it is now
   for (const [key, value] of Object.entries(DATA.answers)) answers.set(keyOf(new URL(key, location.origin)), copy(value));
@@ -78,6 +96,10 @@
 
   // The answer at a path (no query), or null.
   const at = path => answers.get(keyOf(new URL(path, location.origin))) || null;
+  for (const path of ["/api/settings", "/api/library", "/api/assets"]) {   // (what's kept may be from the demo in another)
+    const view = at(path);
+    if (view && view.display) view.display.language = LANG;
+  }
   // Keep the answers that changed, for the rest of the tab's life.
   function keep(...paths) {
     for (const path of paths) {
@@ -203,7 +225,7 @@
     if (!items.length) throw new Error("That set has no products Hoard can show.");
     const photos = (Array.isArray(doc.p) ? doc.p.slice(0, 8) : []).map(u => https(u, PHOTO_HOSTS)).filter(Boolean);
     const note = typeof doc.d === "string" ? doc.d.split(/\r?\n/).slice(0, 20).map(l => text(l, 1000)).join("\n").trim() : "";
-    return { name: text(doc.n, 60) || "A shared set", note, photos, items };
+    return { name: text(doc.n, 60) || inWords("A shared set"), note, photos, items };
   }
   // A set from its JSON file (Export JSON...'s: hoard/sets.py's import_json).
   function fromFile(raw) {
@@ -333,14 +355,24 @@
                                            adult: s.items.some(i => i.adult) }));
   }
 
+  // The language, chosen in Settings: the demo's in it, when the website is (the page comes again there, see GO).
+  function languageChange(chosen) {
+    const has = Object.keys(LANGUAGES);
+    if (chosen === "system")   // (your computer's: the first of the browser's that the demo has)
+      chosen = (navigator.languages || []).map(l => has.find(h => h.split("-")[0] === l.toLowerCase().split("-")[0])).find(Boolean) || "en";
+    if (!has.includes(chosen)) return needs("Hoard in Japanese or Korean");
+    try { sessionStorage.setItem(GO, chosen); }
+    catch (e) { return needs("Hoard in another language"); }
+    return json({ ok: true, settings: at("/api/settings") });
+  }
+
   // Settings: how Hoard looks (its theme, style, text and the rest) changes here, as do the page's own choices it
   // keeps (a sort, a layout, the tour taken: "ui"); the rest needs Hoard.
   function settingsChange(body) {
     const settings = at("/api/settings");
     if (!settings) return needs("Settings");
-    const language = body.display && "language" in body.display;
-    if (Object.keys(body).some(k => k !== "display" && k !== "ui") || language)
-      return needs(language ? "Hoard in Japanese or Korean" : "That setting");
+    if (body.display && "language" in body.display) return languageChange(body.display.language);
+    if (Object.keys(body).some(k => k !== "display" && k !== "ui")) return needs("That setting");
     if (body.ui && typeof body.ui === "object") {   // (as Hoard keeps them: each part merged into what's there)
       for (const path of ["/api/library", "/api/assets"]) {
         const view = at(path);
@@ -478,6 +510,7 @@
 .demo-go { width: 100%; margin-top: 12px; padding: 12px; border: 0; border-radius: 12px; cursor: pointer;
   font: 700 16px "Zen Maru Gothic", system-ui, sans-serif; background: var(--gold, #F0B429); color: var(--gold-ink, #2A1D00); }
 .demo-go[disabled] { opacity: .7; cursor: progress; }
+.demo-language { display: block; width: fit-content; margin: 12px auto; color: var(--gold-text, var(--gold, #F0B429)); font-weight: 700; }
 .demo-note { position: fixed; left: 16px; bottom: 16px; z-index: 2147482000; display: flex; gap: 10px; align-items: center;
   max-width: calc(100vw - 32px); padding: 8px 10px 8px 14px; border-radius: 999px; background: var(--ledge, #2B2520);
   color: var(--bone, #F4EDE3); box-shadow: 0 6px 24px rgba(0,0,0,.35); font: 13px/1.3 "Zen Maru Gothic", system-ui, sans-serif; }
@@ -587,12 +620,17 @@
                              "Hoard never sees your password. The demo is signed in already, so there's nothing to type." }));
     picture.setAttribute("aria-label", "A picture of the demo's stores, signed in");
     const go = el("button", { className: "demo-go", type: "button", textContent: "Look around" });
+    const others = Object.entries(LANGUAGES).filter(([code]) => code !== LANG).map(([code, l]) => {
+      const a = el("a", { className: "demo-language", href: `${HOME}/${l.folder}${CAME}`, lang: code, hreflang: code, textContent: l.name });
+      a.setAttribute("translate", "no");
+      return a;
+    });
     const card = el("div", { className: "demo-card" },
       el("h1", { textContent: "Try Hoard" }),
       el("p", { textContent: "Hoard keeps what you've bought for VRChat, from Booth, Gumroad, Payhip and itch.io, in one " +
                              "library on your computer: it downloads your products, keeps them in order, and puts them " +
                              "into your Unity projects. This is Hoard in your browser, with a library of real products." }),
-      picture, go,
+      picture, go, ...others,
       el("p", { textContent: "Nothing you do here leaves your browser. Downloading, opening folders and Unity need " +
                              "Hoard on your computer." }));
     const cover = el("div", { className: "demo-cover", role: "dialog" }, card);
@@ -634,7 +672,7 @@
     if (!list) return null;
     const assets = list.assets || (list.assets = []);
     const model = copy(assets.find(a => a.store === "Local") || {});
-    const name = String((m && m.name) || asset.name || "Your product").slice(0, 300), creator = (m && m.creator) || "";
+    const name = String((m && m.name) || asset.name || inWords("Your product")).slice(0, 300), creator = (m && m.creator) || "";
     const folder = ["Local", creator, name].filter(Boolean).join("/");
     const listed = asset.sizes ? [...asset.sizes.entries()] : ((m && m.files) || []).map(f => [f, 0]);
     if (m && !listed.some(([f]) => f === "asset-manifest.json")) listed.push(["asset-manifest.json", 0]);
@@ -763,7 +801,7 @@
       el("p", { textContent: "Hoard would add it as if it had no manifest, named from its folder or zip, without Hoard ready:" }),
       el("ul", {}, ...problems.map(p => el("li", { textContent: p }))),
       el("p", { className: "demo-try-row" }, ...(asset.name ? [plain] : []),
-         el("a", { href: "/manifest.html", target: "_top", textContent: "Fix it in the manifest maker" })));
+         el("a", { href: MAKER, target: "_top", textContent: "Fix it in the manifest maker" })));
   }
 
   // The window Add your own opens, in the demo.
@@ -790,7 +828,7 @@
            })),
         folder, file, el("div", { className: "demo-try-said", role: "status" }),
         el("p", { className: "demo-try-row demo-try-foot" },
-           el("a", { href: "/manifest.html", target: "_top", textContent: "Make a manifest with the maker" }),
+           el("a", { href: MAKER, target: "_top", textContent: "Make a manifest with the maker" }),
            button("Close", "ghost", () => tryBox.close())));
       for (const input of [folder, file]) input.addEventListener("change", () => { if (input.files.length) tryChosen(input.files); input.value = ""; });
       tryBox.addEventListener("dragover", e => { e.preventDefault(); drop.classList.add("on"); });

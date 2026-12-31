@@ -397,14 +397,19 @@ def translated(name: str, lang: str, said: Words, scripts: dict[str, dict[str, s
     text = text.replace('<html lang="en"', f'<html lang="{lang}" data-folder="{folder}"', 1)
     here = "" if name == "index.html" else name
     text = text.replace(f'<meta property="og:url" content="{ADDRESS}{here}">', f'<meta property="og:url" content="{ADDRESS}{folder}{here}">', 1)
-    # the words of what its scripts draw, and the translator, before the first of them
+    return with_words(text, scripts)
+
+
+def with_words(text: str, scripts: dict[str, dict[str, str]]) -> str:
+    """A page in another language (one of the site's, or the docs') with the words of what its scripts draw, and the
+    translator (words.js), before the first of them."""
     body = text.index("<body")
-    loads = re.findall(r'<script src="\.\./([\w-]+\.js)"', text)
+    loads = re.findall(r'<script src="(?:\.\./)+([\w-]+\.js)"', text)
     drawn = {k: v for script in loads for k, v in scripts.get(script, {}).items()}
-    first = re.search(r"(?m)^ *<script src=", text[body:])
-    at = body + first.start() if first else text.index("</body>")
+    first = re.search(r'(?m)^ *<script src="((?:\.\./)+)', text[body:])
+    at, up = (body + first.start(), first.group(1)) if first else (text.index("</body>"), "../")
     blob = json.dumps(drawn, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
-    return f'{text[:at]}  <script type="application/json" id="i18n">{blob}</script>\n  <script src="../words.js"></script>\n{text[at:]}'
+    return f'{text[:at]}  <script type="application/json" id="i18n">{blob}</script>\n  <script src="{up}words.js"></script>\n{text[at:]}'
 
 
 def translator() -> str:

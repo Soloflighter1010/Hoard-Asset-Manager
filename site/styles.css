@@ -421,6 +421,7 @@ h2.count { font-size: clamp(1.5rem, 2.6vw, 2rem); letter-spacing: .005em; }
 @media (max-width: 360px) { .doc h1 { font-size: 1.75rem; } }   /* ("Troubleshooting", one word, was wider than a 320 px phone) */
 .doc h2 { font-size: 1.55rem; margin: 1.8em 0 .5em; scroll-margin-top: 90px; }
 .doc h3 { font-size: 1.15rem; margin: 1.6em 0 .4em; scroll-margin-top: 90px; }
+.doc :is(h2, h3) > span[id] { scroll-margin-top: 90px; }   /* the English heading's anchor, in a translated one */
 .doc .anchor { margin-left: .4em; color: var(--dust); text-decoration: none; opacity: 0; font: 700 .8em var(--body); }
 .doc h2:hover .anchor, .doc h3:hover .anchor, .doc .anchor:focus-visible { opacity: 1; }
 .doc p, .doc li { overflow-wrap: anywhere; }

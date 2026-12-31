@@ -26,7 +26,7 @@ avatar era? O Hoard responde sem você precisar abrir cinco pastas.
 - **Local:** adicione as pastas e os arquivos que você já tem. O Hoard lista tudo onde está ou, se você preferir, guarda
   uma cópia. Dê a cada item uma imagem, o nome de quem criou e uma nota, e organize tudo em pastas.
 - **Uma pasta de sincronização:** o que você coloca nela aparece no Hoard. O menu do botão direito do seu computador também
-  ganha a opção **Add to Hoard**.
+  ganha a opção **Adicionar ao Hoard**.
 - **Encontre o que procura:** pesquise por nome, criador, tag ou nome de arquivo, e veja o que há dentro de um
   `.unitypackage` ou `.zip` sem extrair nada.
 - **Projetos:** seus projetos do Unity, na mesma lista do Creator Companion e do ALCOM, com os pacotes, os backups e o
@@ -70,10 +70,12 @@ avatar era? O Hoard responde sem você precisar abrir cinco pastas.
 
 <sub>As imagens mostram a tela Local, a janela para adicionar algo seu, o conteúdo de um pacote, a biblioteca, os detalhes de um produto, um projeto do Unity e os conjuntos. São produtos reais da biblioteca pessoal de quem mantém o Hoard, com as imagens dos próprios criadores. <a href="https://hoard.furryup.link/credits.html">Veja quem criou cada produto e onde encontrá-lo</a>. Agradecemos a todos que criaram esses assets.</sub>
 
-A **[wiki](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki)** tem guias que vão da instalação à
-solução de problemas. Ela também está disponível em
+A **[wiki](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/Início)** tem guias que vão da instalação à
+solução de problemas, em português. Dá para ler tudo também no
+[site do Hoard](https://hoard.furryup.link/docs/pt-br/). (Os guias também estão em
+[inglês](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki),
 [japonês](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/ホーム) e
-[coreano](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/홈).
+[coreano](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/홈).)
 
 ---
 
@@ -105,16 +107,20 @@ solução de problemas. Ela também está disponível em
 
 ---
 
-**Experimente primeiro, no navegador:** o [Try Hoard](https://hoard.furryup.link/demo/) mostra as telas do próprio Hoard com uma biblioteca de produtos reais e um login de mentira (em inglês). Nada do que você faz lá sai do seu navegador.
+**Veja como é antes de instalar:** o [Experimente o Hoard](https://hoard.furryup.link/demo/pt-br/) mostra as telas do próprio Hoard, em português, com uma biblioteca de produtos reais e um login de mentira. Nada do que você faz lá sai do seu navegador.
 
 Esta página descreve a versão final mais recente. O que está marcado como **6.0 beta** só existe, por enquanto, na
 [versão 6.0 beta](https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases).
+
+**O Hoard em português chega com a 6.0 beta.** Os botões aparecem aqui com o nome em português. Na versão final, eles ainda
+estão em inglês: esse nome vem entre parênteses na primeira vez. Para escolher o idioma, abra **Configurações** e veja
+**Idioma**, em **Aparência**.
 
 ## Instalação (Windows)
 
 Você usa o Hoard 5.1 ou uma versão 5.2.0 beta anterior à beta 6? Essa versão foi feita de outro jeito e não
 consegue se atualizar sozinha para esta. Desinstale-a primeiro. O
-[guia de instalação](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/Installing-Hoard#moving-to-the-new-hoard)
+[guia de instalação](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/Como-instalar-o-Hoard#como-passar-para-o-novo-hoard)
 explica como fazer isso. Sua biblioteca, suas configurações e seus logins são preservados. Se você usa uma versão
 mais nova, basta atualizar (veja abaixo).
 
@@ -131,13 +137,14 @@ mais nova, basta atualizar (veja abaixo).
    `gh attestation verify Hoard-<version>-windows-setup.exe -R Soloflighter1010/Hoard-Asset-Manager`.
 3. Abra o **Hoard** pelo menu Iniciar. Na janela do aplicativo, um assistente ajuda você a escolher o idioma e
    os recursos de acessibilidade, como tamanho do texto, fonte que facilita a leitura para pessoas com dislexia,
-   espaçamento, cores e animações. Você também escolhe onde salvar os arquivos e quais lojas usa, se usar alguma. Para repetir a configuração, abra **Settings** (Configurações)
-   e selecione **Set up Hoard again**. Um breve tour apresenta os outros recursos usando os seus próprios itens. Para revê-lo, abra **Settings** e selecione **Take the tour**.
+   espaçamento, cores e animações. Você também escolhe onde salvar os arquivos e quais lojas usa, se usar alguma. Para repetir a configuração, abra **Configurações** (Settings)
+   e selecione **Configurar o Hoard de novo** (Set up Hoard again). Um breve tour apresenta os outros recursos usando os seus próprios itens. Para
+   revê-lo, abra **Configurações** e selecione **Fazer o tour** (Take the tour).
 
-**Para atualizar o Hoard**, abra **Settings › Hoard updates**, selecione **Check now** para buscar atualizações
-e depois **Update to** para instalar a versão indicada. O Hoard fecha, e a janela de atualização baixa a nova
+**Para atualizar o Hoard**, abra **Configurações › Atualizações do Hoard** (Hoard updates), selecione **Verificar agora** (Check now)
+para buscar atualizações e depois **Atualizar para** (Update to) para instalar a versão indicada. O Hoard fecha, e a janela de atualização baixa a nova
 versão. Ela só prossegue se o arquivo tiver a assinatura gerada com a chave do próprio Hoard. Depois da
-instalação, o aplicativo abre de novo. Ative **Check for updates automatically** para receber um aviso quando
+instalação, o aplicativo abre de novo. Ative **Procurar atualizações automaticamente** (Check for updates automatically) para receber um aviso quando
 houver uma atualização. Você também pode executar o novo instalador sobre a versão anterior. Suas configurações,
 biblioteca, logins e tags ficam em `%LOCALAPPDATA%\Hoard`, e os downloads ficam na pasta escolhida para eles. A
 instalação, a atualização e a desinstalação só alteram os arquivos do programa.
@@ -162,9 +169,9 @@ A janela do Hoard usa o Microsoft Edge WebView2, que já faz parte do Windows 11
 
 Em todos os formatos, o Hoard abre em sua própria janela. O aplicativo para Mac, o AppImage e o .deb têm o mesmo
 sistema de atualização do Windows. Para atualizar o Flatpak, instale o arquivo `.flatpak` mais recente da mesma
-forma que instalou o primeiro. A tela **Settings › Hoard updates** indica o método adequado à sua instalação.
+forma que instalou o primeiro. A tela **Configurações › Atualizações do Hoard** indica o método adequado à sua instalação.
 Saiba mais no
-[guia de instalação do Hoard](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/Installing-Hoard).
+[guia de instalação do Hoard](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/Como-instalar-o-Hoard).
 
 **Para executar a partir do código-fonte em qualquer sistema**, instale o
 [Python 3.10 ou posterior](https://www.python.org/downloads/), baixe `Hoard-<version>.zip`, extraia o conteúdo e
@@ -179,86 +186,85 @@ executava a versão 1.x.
 
 ### Adicione o que você já tem
 
-1. Abra **Local**, na barra superior, e escolha **Add your own** (Adicionar algo seu).
+1. Abra **Local**, na barra superior, e escolha **Adicionar os seus** (Add your own).
 2. Escolha uma pasta ou um arquivo, ou arraste-o para a janela do Hoard. (Arrastar uma pasta: **6.0 beta**.)
 3. Diga o que é: um produto só, ou uma pasta com um produto em cada pasta dentro dela. Se você guarda uma pasta por
    criador, com os produtos dentro, o Hoard pega dali o nome dos criadores.
 4. Escolha se os arquivos ficam onde estão ou se o Hoard guarda uma cópia. Se ficam onde estão, o Hoard só os lê: nunca
    move, renomeia nem altera nada na sua pasta.
 
-Cada produto ganha um cartão com uma das próprias imagens ou com uma que você escolher. **Edit...** muda o nome, quem criou, a
+Cada produto ganha um cartão com uma das próprias imagens ou com uma que você escolher. **Editar...** (Edit...) muda o nome, quem criou, a
 nota e a página em uma loja. Selecione alguns e clique com o botão direito para colocá-los em uma **pasta** do Local, por
 exemplo, uma para cada avatar.
 
 Se você mudar algo em uma pasta que adicionou, o Hoard mostra a mudança sozinho depois de alguns minutos (**6.0 beta**; antes
-disso, escolha **Rescan** nos detalhes).
+disso, escolha **Verificar pastas** (Rescan) nos detalhes).
 
-Vem de outro programa? Em **Settings**, dá para trazer o que você tem no
+Vem de outro programa? Em **Configurações**, dá para trazer o que você tem no
 [KonoAsset](https://github.com/siloneco/KonoAsset) ou no [BB's Library Manager](https://github.com/BunBnnuy/BBLM), com as tags e
 as imagens. O Hoard só lê as pastas deles.
 
-### A pasta de sincronização e o Add to Hoard
+### A pasta de sincronização e o Adicionar ao Hoard
 
 A pasta de sincronização é uma pasta que o Hoard acompanha. O que você coloca nela entra no Local sozinho: uma pasta é
 listada onde está, e um arquivo é copiado.
 
-- **Para criar uma**, escolha **Set up a sync folder** no Local (**6.0 beta**) ou selecione uma pasta em
-  **Settings › Local sync folder**. Enquanto está aberto, o Hoard confere a pasta a cada poucos minutos. **Refresh sync folder**,
-  no Local, faz a conferência na hora (**6.0 beta**).
-- **Add to Hoard:** com a pasta de sincronização pronta, clique com o botão direito em qualquer arquivo ou pasta do computador
-  e escolha **Add to Hoard**. No Windows 11, fica em **Mostrar mais opções**; no Mac, em **Ações Rápidas**. No Linux, aparece no
-  Arquivos do GNOME (em **Scripts**), no Dolphin e no Nemo. Dá para desativar em **Settings**.
+- **Para criar uma**, escolha **Criar uma pasta de sincronização** no Local (**6.0 beta**) ou selecione uma pasta em
+  **Configurações › Pasta de sincronização do Local** (Local sync folder). Enquanto está aberto, o Hoard confere a pasta a cada
+  poucos minutos. **Recarregar pasta de sincronização**, no Local, faz a conferência na hora (**6.0 beta**).
+- **Adicionar ao Hoard** (Add to Hoard): com a pasta de sincronização pronta, clique com o botão direito em qualquer arquivo ou pasta do computador
+  e escolha **Adicionar ao Hoard**. No Windows 11, fica em **Mostrar mais opções**; no Mac, em **Ações Rápidas**. No Linux, aparece no
+  Arquivos do GNOME (em **Scripts**), no Dolphin e no Nemo. Dá para desativar em **Configurações**.
 
-Veja mais na wiki: [Your own packages](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/Your-Own-Packages)
-(em inglês).
+Veja mais na wiki: [Seus próprios pacotes](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/Seus-próprios-pacotes).
 
 ### Encontre tudo de novo
 
 - A **busca** aceita um nome, um criador, uma tag ou o nome de um arquivo dentro de um produto. Os filtros da lateral podem
   ser combinados.
-- **Look inside** mostra o que há em um `.unitypackage` ou `.zip`, pasta por pasta, com as prévias que o Unity guarda, sem
+- **Ver o conteúdo** (Look inside) mostra o que há em um `.unitypackage` ou `.zip`, pasta por pasta, com as prévias que o Unity guarda, sem
   extrair nada.
-- **What it needs** lista o que os pacotes de um produto usam e não trazem: shaders e ferramentas como lilToon, Poiyomi ou
+- **Do que precisa** (What it needs) lista o que os pacotes de um produto usam e não trazem: shaders e ferramentas como lilToon, Poiyomi ou
   Modular Avatar, ou arquivos de outro produto, como um avatar base.
 - As **[tags](#tags)** são criadas por você. O Hoard também sugere algumas a partir dos nomes dos produtos.
-- Os **conjuntos** (**Sets**) reúnem o que você usa junto, como um avatar, suas roupas e seus shaders. O Hoard for Unity importa
+- Os **conjuntos** (Sets) reúnem o que você usa junto, como um avatar, suas roupas e seus shaders. O Hoard for Unity importa
   um conjunto inteiro de uma vez, e você pode compartilhá-lo por um link curto que mostra o que ele contém e onde comprar cada
   produto.
-- **Disk space** mostra o que ocupa mais espaço e o que você tem em dobro.
-- **Archive**, **Remove** e **Hide** tiram itens do caminho. **Hide** oculta itens com um PIN: é uma barreira de privacidade,
+- **Espaço em disco** (Disk space) mostra o que ocupa mais espaço e o que você tem em dobro.
+- **Arquivar** (Archive), **Remover** (Remove) e **Ocultar** (Hide) tiram itens do caminho. **Ocultar** esconde itens com um PIN: é uma barreira de privacidade,
   não criptografia. Ao definir o PIN, o Hoard mostra seis palavras de recuperação uma única vez. Anote-as, porque é com elas que
   você redefine um PIN esquecido.
 
-Veja mais na wiki (em inglês): [Your library](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/Library),
-[Downloads](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/Downloads),
-[Sets](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/Sets) e
-[Projects](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/Projects).
+Veja mais na wiki: [Sua biblioteca](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/Sua-biblioteca),
+[Seus downloads](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/Seus-downloads),
+[Conjuntos](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/Conjuntos) e
+[Projetos](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/Projetos).
 
 ### Traga o que você comprou
 
-Esta parte é opcional. Se você compra no Booth, Gumroad, Payhip ou itch.io, o Hoard pode listar suas compras na **Library**
-(Biblioteca) e guardar cópias em pastas organizadas por loja, criador e produto (`<Store>/<Creator>/<Product>`).
+Esta parte é opcional. Se você compra no Booth, Gumroad, Payhip ou itch.io, o Hoard pode listar suas compras na **Biblioteca**
+(Library) e guardar cópias em pastas organizadas por loja, criador e produto (`<Store>/<Creator>/<Product>`).
 
-1. Abra **Stores** (Lojas) e entre uma vez em cada loja que você usa, na janela do navegador que se abre para ela.
-2. Escolha **Sync** (Sincronizar). O Hoard lê o que você tem e baixa o que for novo. **Stop** pausa com segurança.
-3. **Check for updates** lista o que os criadores mudaram desde o seu download, e **Update** baixa a mudança. Os arquivos
-   substituídos ficam em **Previous versions**.
+1. Abra **Lojas** (Stores) e entre uma vez em cada loja que você usa, na janela do navegador que se abre para ela.
+2. Escolha **Sincronizar** (Sync). O Hoard lê o que você tem e baixa o que for novo. **Parar** (Stop) pausa com segurança.
+3. **Procurar atualizações** (Check for updates) lista o que os criadores mudaram desde o seu download, e **Atualizar** (Update)
+   baixa a mudança. Os arquivos substituídos ficam em **Versões anteriores** (Previous versions).
 
 | Loja | O que o Hoard faz |
 |---|---|
 | **Booth**, **Gumroad** | Lista o que você tem, baixa e avisa quando há uma atualização |
-| **itch.io** | O mesmo, com uma chave de API no lugar da senha: **Add API key**, em **Stores**, mostra onde criar uma |
+| **itch.io** | O mesmo, com uma chave de API no lugar da senha: **Adicionar chave de API** (Add API key), em **Lojas**, mostra onde criar uma |
 | **Payhip** | Lista o que você tem, com a página de download de cada produto. Você baixa os arquivos pelo Payhip |
 | **Jinxxy** | Nada, desde a 5.2.1, porque o Jinxxy não permite. Baixe no seu navegador e [adicione ao Local](#adicione-o-que-você-já-tem) |
 
 - **Prefere não entrar na conta?** Salve a página da sua biblioteca no navegador de costume (Ctrl+S, “Página da Web, arquivo
-  único”) e arraste-a para o Hoard, ou use **Import pages** em **Stores**.
+  único”) e arraste-a para o Hoard, ou use **Importar páginas** (Import pages) em **Lojas**.
 - **As senhas salvas no seu navegador** não estão na janela própria do Hoard. O assistente de login mostra onde encontrá-las no
   Chrome, Edge, Firefox, Safari ou em um gerenciador de senhas.
 
-Veja mais na wiki: [Stores](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/Stores) (em inglês).
+Veja mais na wiki: [Lojas](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/Lojas).
 
-O resto fica em **Settings** (Configurações): onde os arquivos são salvos, o tema, o tamanho do texto, uma fonte que facilita a
+O resto fica em **Configurações**: onde os arquivos são salvos, o tema, o tamanho do texto, uma fonte que facilita a
 leitura para pessoas com dislexia e o idioma (English, 日本語, 한국어 e, no beta da 6.0, Português). Também é possível usar todos os recursos pela linha de
 comando, inclusive em scripts e em computadores sem interface gráfica: [docs/COMMAND-LINE.md](docs/COMMAND-LINE.md).
 
@@ -274,8 +280,8 @@ janela. Se faltar um shader ou uma ferramenta de que o pacote precisa, o Hoard i
 pede confirmação antes de prosseguir. O plugin apenas lê o catálogo do Hoard, verifica seu selo de integridade e
 funciona exclusivamente no editor. Nada do plugin é incluído nos seus uploads.
 
-Para adicionar o plugin ao VRChat Creator Companion, abra o [site do Hoard](https://hoard.furryup.link/#unity) e
-selecione **Add to VCC**. Você também pode abrir **Settings › Packages › Add Repository** no VCC e colar
+Para adicionar o plugin ao VRChat Creator Companion, abra o [site do Hoard](https://hoard.furryup.link/pt-br/#unity) e
+selecione **Adicionar ao VCC**. Você também pode abrir **Settings › Packages › Add Repository** no VCC e colar
 `https://hoard.furryup.link/index.json`. Depois, adicione **Hoard** a um projeto. Se você não usa o VCC, importe
 o `.unitypackage` da versão mais recente do plugin: o link está na [página dele](https://hoard.furryup.link/vcc/).
 Veja mais em [Packages/soloflighter.hoard/README.md](Packages/soloflighter.hoard/README.md).
@@ -284,13 +290,13 @@ Veja mais em [Packages/soloflighter.hoard/README.md](Packages/soloflighter.hoard
 
 O **Hoard for Blender** é um complemento para o Blender 4.0 ou mais recente. Na barra lateral da janela 3D (**N**), a aba
 **Hoard** mostra seus downloads com as imagens. Escolha um produto para ver os modelos, os arquivos `.blend` e as imagens que
-estão nele, inclusive dentro de um `.zip` ou `.unitypackage`. **Import** traz só aquele, ou todos os modelos que você marcar. Um
-modelo de um pacote do Unity vem com as texturas que os materiais do Unity usam. **In This File** lista o que seu arquivo usa,
-com uma lista de créditos para copiar.
+estão nele, inclusive dentro de um `.zip` ou `.unitypackage`. **Importar** (Import) traz só aquele, ou todos os modelos que você
+marcar. Um modelo de um pacote do Unity vem com as texturas que os materiais do Unity usam. **Neste arquivo** (In This File) lista o que seu arquivo usa,
+com uma lista de créditos para copiar. A aba fica no idioma do Blender.
 
-Baixe no [site do Hoard](https://hoard.furryup.link/#blender): escolha **Get Hoard for Blender** e arraste o `.zip` para o Blender.
+Baixe no [site do Hoard](https://hoard.furryup.link/pt-br/#blender): escolha **Hoard for Blender** e arraste o `.zip` para o Blender.
 Como usar e como receber as atualizações dentro do Blender:
-[Hoard for Blender](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/Hoard-for-Blender) (em inglês).
+[Como usar o Hoard for Blender](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/Como-usar-o-Hoard-for-Blender).
 
 ## Manifestos de assets
 
@@ -303,7 +309,7 @@ digitar nada disso, e qualquer outra ferramenta pode ler o mesmo arquivo. O form
 
 O Hoard lê manifestos de assets a partir da **6.0 beta**.
 
-1. No **Local**, escolha **Add your own** e depois a pasta ou o zip do produto. (Também dá para arrastar para a janela ou colocar
+1. No **Local**, escolha **Adicionar os seus** e depois a pasta ou o zip do produto. (Também dá para arrastar para a janela ou colocar
    na pasta de sincronização.)
 2. O Hoard preenche o nome, o criador, a imagem, as tags e o link da página na loja com o que está no manifesto. O que você
    digitar vale mais.
@@ -316,9 +322,9 @@ de errado. O Hoard lê o arquivo no seu computador e nunca abre os links que est
 
 Para algo que você vende ou distribui:
 
-- **No site:** o [criador de manifestos](https://hoard.furryup.link/manifest.html) (em inglês). Escolha sua pasta ou seu zip,
+- **No site:** o [criador de manifestos](https://hoard.furryup.link/pt-br/manifest.html). Escolha sua pasta ou seu zip,
   preencha o que é e salve o arquivo. Tudo acontece no seu navegador, e nada é enviado. Há um produto de exemplo para começar.
-- **No Hoard** (**6.0 beta**): **Make an asset manifest…**, no **Menu**. Ele já salva o arquivo na pasta.
+- **No Hoard** (**6.0 beta**): **Fazer um manifesto de asset…**, no **Menu**. Ele já salva o arquivo na pasta.
 - **Pela página do seu produto:** [a extensão para navegador](#a-extensão-para-navegador).
 - **À mão:** copie isto e troque pelos dados do seu produto.
 
@@ -377,9 +383,9 @@ clientes. Por isso, desde a **5.2.1**, o Hoard não acessa o Jinxxy de forma nen
 inventário, presentes ou listas de desejos, não lê imagens nem páginas de produtos, e não baixa arquivos nem procura
 atualizações. O Hoard apaga o login do Jinxxy que tinha salvo no seu computador (saia também em jinxxy.com, se quiser
 encerrar essa sessão). O que você já tem do Jinxxy continua com você: os arquivos baixados, suas tags, sets e
-projetos. Em **Stores**, a linha do Jinxxy diz **Managed by hand**. Para adicionar algo novo, baixe em
+projetos. Em **Lojas** (Stores), a linha do Jinxxy diz **Você mesmo cuida** (Managed by hand). Para adicionar algo novo, baixe em
 [jinxxy.com](https://jinxxy.com/my/inventory) no seu navegador e depois adicione os arquivos em **Local**. Mais na
-wiki: [Jinxxy](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/Stores#jinxxy) (em inglês).
+wiki: [Jinxxy](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/Lojas#jinxxy).
 
 **A 5.2.1 tirou sua lista do Jinxxy quando o Hoard abriu de novo, e a 5.2.2 corrige isso.** Na primeira vez que
 abriu, a 5.2.1 apagou o login do Jinxxy, como planejado. Na vez seguinte, uma verificação mais antiga entendeu o login
@@ -392,14 +398,15 @@ nunca remove a lista de uma loja que o Hoard não consegue mais ler.
 Você precisa de um backup feito antes de a lista sumir (veja [Backups](#backups); eles ficam em Documentos › Hoard
 backups).
 
-1. Atualize para a **5.2.2**: **Settings** › **Check now**, ou pela [versão mais recente](https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases/latest).
-2. Abra **Menu** › **Stores**. Na linha do Jinxxy, escolha **Bring back from a backup…** e selecione o arquivo de backup.
+1. Atualize para a **5.2.2**: **Configurações** (Settings) › **Verificar agora** (Check now), ou pela [versão mais recente](https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases/latest).
+2. Abra **Menu** › **Lojas** (Stores). Na linha do Jinxxy, escolha **Trazer de volta de um backup…** (Bring back from a
+   backup…) e selecione o arquivo de backup.
 3. O Hoard mostra quantos produtos do Jinxxy o backup tem e pergunta antes de mudar qualquer coisa.
 
 Só os produtos do Jinxxy voltam. O que está na lista agora fica como está, e nada mais do backup é usado: suas
 configurações, tags e sets continuam iguais. Um produto que você baixou ganha a imagem da pasta dele nos seus
 downloads, já que o Hoard não consegue buscar imagens no Jinxxy. Um produto que você nunca baixou aparece com as
-iniciais, e **Open Jinxxy** leva você até lá para baixá-lo.
+iniciais, e **Abrir Jinxxy** (Open Jinxxy) leva você até lá para baixá-lo.
 
 Sem um backup, seus produtos do Jinxxy baixados continuam no disco e em **Downloads**, e suas tags e sets ainda os
 incluem. Só a lista do que você tem no Jinxxy não volta, porque o Hoard não consegue mais lê-la no Jinxxy.
@@ -419,14 +426,14 @@ Um backup é um arquivo com o que você configurou no Hoard: configurações, ta
 lista da biblioteca. Ele nunca guarda seus logins, chaves ou arquivos baixados: copie a pasta de downloads por conta
 própria se quiser guardá-los também. Faça um de vez em quando, e antes de atualizar.
 
-- **Fazer um:** **Menu** › **Settings** › **Backup** › **Make a backup**. Ele é salvo em Documentos › Hoard backups,
+- **Fazer um:** **Menu** › **Configurações** › **Backup** › **Fazer um backup** (Make a backup). Ele é salvo em Documentos › Hoard backups,
   com a data e a hora no nome, e nunca por cima de outro. Produtos ocultos só entram enquanto a biblioteca oculta
   está desbloqueada.
-- **Restaurar um:** **Restore a backup...** no mesmo lugar, e escolha o arquivo. O Hoard mostra o que ele contém e
+- **Restaurar um:** **Restaurar um backup...** (Restore a backup...) no mesmo lugar, e escolha o arquivo. O Hoard mostra o que ele contém e
   pergunta antes. Ele salva como as coisas estão agora em um backup próprio, para você poder desfazer. Depois, suas
   configurações, tags, sets e escolhas são trocados pelos do backup, e a lista da biblioteca só é preenchida para
   lojas que ainda não têm nada listado.
-- **Só a lista do Jinxxy:** **Bring back from a backup…** na linha do Jinxxy em **Stores** (acima) usa apenas os
+- **Só a lista do Jinxxy:** **Trazer de volta de um backup…** na linha do Jinxxy em **Lojas** (acima) usa apenas os
   produtos do Jinxxy do backup, e nada mais.
 
 ## Como o Hoard protege você
@@ -471,7 +478,7 @@ Veja como essas proteções funcionam no dia a dia. Os detalhes técnicos estão
 - **O Hoard remove caracteres ocultos dos nomes de arquivo.** Isso evita que o nome de um programa pareça o de
   uma imagem. Por exemplo, um arquivo chamado `Hoodie…exe` não pode aparecer como `Hoodie…jpg` por causa desses
   caracteres.
-- **Os botões das lojas só abrem a loja verdadeira.** O botão **Open on Booth**, por exemplo, só pode abrir o
+- **Os botões das lojas só abrem a loja verdadeira.** O botão **Abrir no Booth**, por exemplo, só pode abrir o
   domínio booth.pm. Ninguém pode trocar o destino por uma página falsa de login.
 - **O Hoard detecta adulterações.** Ele aplica um selo de integridade a cada registro que grava. Se outro
   programa alterar um registro, o Hoard avisa, guarda uma cópia para você examinar e deixa de confiar nos links
@@ -514,7 +521,7 @@ Veja como essas proteções funcionam no dia a dia. Os detalhes técnicos estão
 - Mantenha o Hoard em uma pasta sua, por exemplo, dentro da sua pasta de usuário.
 - Nunca compartilhe a pasta de dados do Hoard, indicada a seguir. Ela contém seus dados de login.
 - Antes de compartilhar arquivos de diagnóstico, confira o conteúdo. Eles podem mostrar o que você comprou.
-- Quando sair uma nova versão, atualize o Hoard em **Settings › Updates**.
+- Quando sair uma nova versão, atualize o Hoard em **Configurações › Atualizações do Hoard**.
 
 ## Acesso às suas contas
 
@@ -533,7 +540,7 @@ para cada loja dentro do caminho correspondente ao seu sistema.
   computador sem interface gráfica, como um NAS, você pode permitir o armazenamento sem chaveiro definindo
   `"allow_unprotected_signins": true` no `config.json` do Hoard. Nesse caso, a única proteção é a permissão de
   leitura restrita à sua conta de usuário.
-- **Para sair das contas**, abra **Stores** e escolha uma loja ou todas. Os itens da loja saem da biblioteca, e
+- **Para sair das contas**, abra **Lojas** e escolha uma loja ou todas. Os itens da loja saem da biblioteca, e
   os arquivos já baixados ficam no disco. Assim, as compras de pessoas que compartilham o computador não se
   misturam.
 - **Os dados de login das versões anteriores** ficavam em uma pasta compartilhada entre as lojas ou na pasta
@@ -560,17 +567,18 @@ Você pode aplicar e organizar as tags de várias formas.
   remover uma tag, clique no × ao lado dela. A tag que você adiciona também se aplica a todas as cópias do mesmo
   produto que você tem em outras lojas.
 - **Para vários itens**, marque as caixas de seleção, clique nos itens segurando Ctrl ou Shift, ou ative
-  **Select** e clique nos itens desejados. Também dá para filtrar, por exemplo, por criador, e usar
-  **Select all shown** para selecionar tudo o que aparece. Depois, abra **Tags** na barra de seleção ou clique
-  com o botão direito e escolha **Add a tag** para adicionar uma tag ou **Remove a tag** para removê-la.
+  **Selecionar** (Select) e clique nos itens desejados. Também dá para filtrar, por exemplo, por criador, e usar
+  **Selecionar todos os exibidos** (Select all shown) para pegar tudo o que aparece. Depois, abra **Tags** na barra de
+  seleção ou clique com o botão direito e escolha **Adicionar uma tag...** (Add a tag...) ou **Remover uma tag...** (Remove a
+  tag...).
 - **O painel de tags**, acessível pelo botão **Tags**, reúne suas tags e as sugestões.
-  - Use **Keep** para transformar uma sugestão em uma tag sua. Ela será aplicada a todos os itens cujo nome
-    contenha aquela palavra, inclusive os que você comprar no futuro. Use **Hide** para que a sugestão deixe de
+  - Use **Manter** (Keep) para transformar uma sugestão em uma tag sua. Ela será aplicada a todos os itens cujo nome
+    contenha aquela palavra, inclusive os que você comprar no futuro. Use **Ocultar** (Hide) para que a sugestão deixe de
     aparecer.
-  - Use **Rename** para renomear uma tag. Se você der a ela o nome de uma tag existente, as duas serão
+  - Use **Renomear** (Rename) para renomear uma tag. Se você der a ela o nome de uma tag existente, as duas serão
     mescladas.
-  - Use **Match names** para ativar essa mesma correspondência automática por nome em qualquer tag. Para
-    excluir uma tag, use **Delete**.
+  - Use **Nomes que correspondem** (Match names) para ativar essa mesma correspondência automática por nome em qualquer tag. Para
+    excluir uma tag, use **Apagar** (Delete).
 
 Suas tags ficam na pasta privada de dados do Hoard (`%LOCALAPPDATA%\Hoard\tags.json` no Windows). A biblioteca e
 a área de downloads usam as mesmas tags, então uma tag adicionada em uma tela também aparece na outra. Na barra
@@ -598,9 +606,9 @@ Quando uma loja está inacessível, o Hoard avisa e preserva a biblioteca e os d
 - **Encontrou uma falha?** Abra um
   [relatório de bug](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=bug_report.yml)
   e descreva o que você fez e o que aconteceu. Se o Hoard não estiver lendo os dados de uma loja corretamente,
-  selecione **Create report** ao lado do problema dessa loja em **Stores** (ou **Report a problem**, no alto do
+  selecione **Criar relatório** (Create report) ao lado do problema dessa loja em **Lojas** (ou **Relatar um problema**, no alto do
   Hoard) e anexe o relatório salvo. Para ir mais a fundo, `hoard-server debug <store>` salva a página da loja (a
-  página [Command line](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/Command-Line) diz onde ele
+  página [Linha de comando](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/Linha-de-comando) diz onde ele
   fica; a partir do código-fonte, use `Hoard.bat debug <store>` ou `./run.sh debug <store>`). Confira o que foi
   salvo antes de anexar. Esses arquivos podem mostrar suas compras, e as capturas de tela podem revelar o nome da
   sua conta.
@@ -617,7 +625,7 @@ Quando uma loja está inacessível, o Hoard avisa e preserva a biblioteca e os d
 
 O Claude, assistente de IA da Anthropic, produziu a maior parte do código, do design e da documentação do Hoard.
 A pessoa responsável pelo projeto orientou esse trabalho e testou os resultados. Isso inclui as traduções do
-aplicativo e deste README para japonês e coreano. Algumas expressões podem soar estranhas nesses idiomas. Se
+aplicativo, do site e deste README para japonês, coreano e português do Brasil. Algumas expressões podem soar estranhas nesses idiomas. Se
 encontrar uma delas,
 [avise a gente](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=translation.yml). O
 documento [AI-DISCLOSURE.md](AI-DISCLOSURE.md) explica o que isso significa para você. O Hoard em si não usa IA

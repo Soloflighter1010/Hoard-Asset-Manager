@@ -12,6 +12,8 @@ What it writes:
   Its policy lets it load pictures from the stores' image hosts (and a shared set's photos from the photo sites Hoard
   takes), and fetch nothing but a short link's locked set from Hoard's share server, when one's added: nothing else a
   visitor does can leave their browser.
+- pt-br/: the same two pages in Brazilian Portuguese (each language the website is in: scripts/site_translations.py), as
+  the app shows them in it, with the demo's own words (site/i18n/pt-BR.scripts.json's "demo.js") beside the app's.
 - fonts/: the app's fonts.
 
 The answers are a real Hoard's: a server with a data folder of its own (the products in products.json, two tags, a
@@ -27,6 +29,7 @@ Chromium (as the tests do).
 """
 from __future__ import annotations
 
+import html
 import json
 import os
 import re
@@ -41,6 +44,10 @@ from urllib.parse import parse_qsl, urlencode, urlparse
 REPO = Path(__file__).resolve().parent.parent
 SITE = "https://hoard.furryup.link"   # the website the demo is part of (its link previews' addresses)
 sys.path.insert(0, str(REPO))
+sys.path.insert(1, str(REPO / "scripts"))
+
+import site_translations  # noqa: E402
+
 PRODUCTS = REPO / "site" / "demo" / "products.json"
 STAND_IN = "demo.js"   # site/demo/demo.js, beside the pages it's built into
 # the website's asset manifest rules and zip reader (site/), beside it: Add to Local, in the demo, reads your manifest
@@ -60,6 +67,11 @@ SHOWN_HOME = "C:/Users/You"   # where the demo's folders seem to be (the build's
                               # home folder of the computer that built it: its backups, reports and ALCOM folders)
 SHOWN_SIGNINS = "encrypted by your Windows account"   # how the demo's sign-ins seem kept (browser.signin_protection's
                                                       # words on Windows), whatever computer built it
+MADE_UP = ("Spooky night", "For the Halloween world.", "Wishlist")   # its sets' names and note, as they're in its data
+# what a link to the demo shows where it's shared: what it is, its title, and what's in the picture
+CARD = ("Hoard in your browser, with a library of real VRChat products: look around, make sets, try the look. Nothing you do leaves your browser.",
+        "Try Hoard: the demo",
+        "Hoard's logo and \u201cYour assets and projects, in one hoard\u201d, beside a shelf of tiles in each store's colour")
 READS = ("/api/local/sync",)   # what the pages ask for with a POST and nothing in it, only to read (demo.js answers them)
 # what the walk through the pages does on each, as scripts/i18n_strings.py does: a selector to click, "Escape", or ""
 STEPS = {
@@ -147,7 +159,6 @@ def seed(root: Path, chosen: list[dict]):
     srv.lib.save()   # (sealed, as Hoard keeps it: its links and pictures are trusted)
     # The asset manifest's example product (scripts/example_product.py), added to Local as a creator's would be: its
     # manifest names it, and Hoard marks it Hoard ready
-    sys.path.insert(0, str(REPO / "scripts"))
     import example_product
     from hoard import local
     with tempfile.TemporaryDirectory() as tmp:
@@ -164,10 +175,11 @@ def seed(root: Path, chosen: list[dict]):
     detail = {keys[p["url"]]: {"store": p["store"], "id": p["id"], "name": p["name"], "creator": p["creator"],
                                "url": p["url"], "thumbnail": p["thumbnail"], "price": p["price"]} for p in chosen}
     sets_ = sets.SetStore()
-    sets_.change({"action": "create", "name": "Spooky night", "note": "For the Halloween world.",
-                  "items": [keys[p["url"]] for p in owned if re.search(r"warg|pazuzu|aqua tail", p["name"], re.I)]},
+    spooky, note, wishlist = MADE_UP
+    sets_.change({"action": "create", "name": spooky, "note": note,
+                  "items": [keys[p["url"]] for p in owned if re.search(r"warg|pazuzu|aqua tail|aqua pot|snek|ft ears", p["name"], re.I)]},
                  details=detail.get)
-    sets_.change({"action": "create", "name": "Wishlist", "kind": "wishlist",
+    sets_.change({"action": "create", "name": wishlist, "kind": "wishlist",
                   "items": [keys[p["url"]] for p in chosen if p["place"] == "wishlist"]}, details=detail.get)
     return srv
 
@@ -318,24 +330,57 @@ def record(srv) -> dict:
     return answers
 
 
-def page(name: str, cfg: dict, data: dict) -> bytes:
+def own_words(lang: str) -> dict[str, str]:
+    """What the demo says beside the app's own words, in a language: {English: translation}. English has none."""
+    listed = site_translations.scripts_words(lang) if lang in site_translations.LANGS else {}
+    return {english: said for script in (*SHARED, STAND_IN) for english, said in listed.get(script, {}).items()}
+
+
+def in_language(data: dict, lang: str) -> dict:
+    """The demo's data for its pages in another language: the names it made up (its sets', and their notes) in it, and
+    what's beside the English pages a folder up."""
+    said, up = own_words(lang), "../" * site_translations.LANGS[lang]["folder"].count("/")
+
+    def walk(v):
+        """v, with each of the made-up names in it."""
+        if isinstance(v, list):
+            return [walk(x) for x in v]
+        if isinstance(v, dict):
+            return {k: walk(x) for k, x in v.items()}
+        return said[v] if v in MADE_UP else v
+    return {**data, "answers": walk(data["answers"]),
+            "pictures": {k: up + v if v == EXAMPLE_PICTURE else v for k, v in data["pictures"].items()}}
+
+
+def as_json(value) -> str:
+    """JSON as a page has it in a script element that's never run, with nothing in it that could end the element early."""
+    return json.dumps(value, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
+
+
+def page(name: str, cfg: dict, data: dict, lang: str = "en") -> bytes:
     """The demo's page: the app's own (server.page_source), its pictures' addresses given by the stand-in, its fonts
     beside it, the stand-in and its data before the app's script, and a policy that lets nothing leave the browser but
-    a short link's set, asked for."""
+    a short link's set, asked for. In another language, it's in a folder of its own, and what's beside it a folder up."""
     from hoard import server
     from hoard.safety import content_security_policy
-    src = server.page_source(name, cfg)
+    folder = site_translations.LANGS[lang]["folder"] if lang != "en" else ""
+    up, own = "../" * folder.count("/"), own_words(lang)
+    src = server.page_source(name, {**cfg, "display": {**cfg["display"], "language": lang}})
+    if own:   # (the app's catalog, with the demo's own words)
+        catalog = re.compile(rb'(<script type="application/json" id="i18n">)(.*?)(</script>)', re.S)
+        if len(catalog.findall(src)) != 1:
+            raise SystemExit("The page's catalog isn't where the demo expects it (scripts/build_site_demo.py)")
+        src = catalog.sub(lambda m: m[1] + as_json({**json.loads(m[2]), **own}).encode() + m[3], src)
     given = b"const keyed = url => "
     if src.count(given) != 1:
         raise SystemExit("The page's keyed() isn't as the demo expects (scripts/build_site_demo.py)")
     src = src.replace(given, b"const keyed = url => window.HOARD_DEMO ? window.HOARD_DEMO.keyed(url) : ", 1)
-    src = src.replace(b'url("/fonts/', b'url("fonts/')
+    src = src.replace(b'url("/fonts/', f'url("{up}fonts/'.encode())
     # the page's own scripts, by their hashes as Hoard's server gives them (safety.content_security_policy): the
     # stand-in is a file, and its data is JSON that's never run
     hashes = re.search(r"script-src ([^;]+);", content_security_policy(src)).group(1).replace("'none'", "").strip()
-    blob = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
-    head = (f'<script type="application/json" id="demo-data">{blob}</script>\n'
-            + "".join(f'<script src="{f}"></script>\n' for f in (*SHARED, STAND_IN))).encode()
+    head = (f'<script type="application/json" id="demo-data">{as_json(data)}</script>\n'
+            + "".join(f'<script src="{up}{f}"></script>\n' for f in (*SHARED, STAND_IN))).encode()
     if src.count(b"\n<script>\n") != 1:
         raise SystemExit("The page's script isn't where the demo expects it (scripts/build_site_demo.py)")
     src = src.replace(b"\n<script>\n", b"\n" + head + b"<script>\n", 1)
@@ -349,19 +394,18 @@ def page(name: str, cfg: dict, data: dict) -> bytes:
     src = src.replace(b'<meta charset="utf-8">', b'<meta charset="utf-8">\n' + meta, 1)
     # what a link to the demo shows where it's shared (issue #458): Hoard's own picture and gold, as the website's
     # pages have them, and that it's the demo
-    address = SITE + "/demo/" + ("downloads" if name == "downloads.html" else "")
-    said = ("Hoard in your browser, with a library of real VRChat products: look around, make sets, try the look. "
-            "Nothing you do leaves your browser.")
+    address = SITE + "/demo/" + folder + ("downloads" if name == "downloads.html" else "")
+    said, title, picture = (html.escape(own.get(english, english)) for english in CARD)
     card = "\n".join(f'<meta {kind}="{key}" content="{value}">' for kind, key, value in (
-        ("name", "description", said), ("property", "og:site_name", "Hoard"), ("property", "og:title", "Try Hoard: the demo"),
+        ("name", "description", said), ("property", "og:site_name", "Hoard"), ("property", "og:title", title),
         ("property", "og:description", said), ("property", "og:type", "website"), ("property", "og:url", address),
         ("property", "og:image", SITE + "/img/social.jpg"), ("property", "og:image:type", "image/jpeg"),
         ("property", "og:image:width", "1200"), ("property", "og:image:height", "630"),
-        ("property", "og:image:alt", "Hoard's logo and \u201cYour assets and projects, in one hoard\u201d, beside a shelf of tiles in each store's colour"),
+        ("property", "og:image:alt", picture),
         ("name", "twitter:card", "summary_large_image"), ("name", "theme-color", "#F0B429")))
     src = re.sub(rb'<meta name="(?:description|theme-color)"[^>]*>\n?', b"", src)   # (the app's own, if it has them)
     src = src.replace(b"<title>", card.encode() + b"\n<title>", 1)
-    return re.sub(rb"<title>[^<]*</title>", b"<title>Try Hoard</title>", src, count=1)
+    return re.sub(rb"<title>[^<]*</title>", lambda _: f"<title>{html.escape(own.get('Try Hoard', 'Try Hoard'))}</title>".encode(), src, count=1)
 
 
 def build(out: Path, root: Path) -> None:
@@ -428,12 +472,17 @@ def build(out: Path, root: Path) -> None:
             # each theme's look today (Spooky Hoard's is Fall Hoard's outside October), and the looks with shapes of
             # their own (SHAPED), and which: a theme chosen in the demo shows them, as Hoard's own answer says
             "looks": {t: themes.look_id(t) for t in themes.THEMES}, "shapes": themes.SHAPED,
+            # each language the demo is in, and its folder: Settings goes from one to the other
+            "languages": {"en": {"folder": "", "name": "English"}, **site_translations.LANGS},
             "signin": [{"store": s, "label": label} for s, label in (("booth", "Booth"), ("gumroad", "Gumroad"))
                        if any(p["store"] == s for p in chosen)]}
     for name, file in (("library.html", "index.html"), ("downloads.html", "downloads.html")):
         (out / file).write_bytes(page(name, cfg, data))
+        for lang, info in site_translations.LANGS.items():
+            (out / info["folder"]).mkdir(parents=True, exist_ok=True)
+            (out / info["folder"] / file).write_bytes(page(name, cfg, in_language(data, lang), lang))
     # the app's fonts, as the website has them where it does: the Latin letters only (about 15 KB each, where the
-    # app's, with Japanese and Korean, are over 1 MB: the demo is in English, and mostly opened on a phone)
+    # app's, with Japanese and Korean, are over 1 MB: the demo isn't in those, and is mostly opened on a phone)
     fonts = out / "fonts"
     fonts.mkdir(exist_ok=True)
     for f in (REPO / "hoard" / "web" / "fonts").iterdir():
