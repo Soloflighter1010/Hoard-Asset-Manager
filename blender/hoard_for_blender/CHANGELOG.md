@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.14.0
+
+- **The mascot shows how far an import has got.** In place of the bar, it's built as an avatar: hollow and grey at first, then its armature
+  bone by bone, then its colours. Once everything is in, it opens its eyes, hops and waves.
+- **All of an avatar's menus, without the clutter.** Each menu in **Toggles** opens and closes, and says how many of its toggles are on. An
+  avatar with a lot of them begins with its menus closed, and there's a search.
+- **Toggles that were missing from their menus are there:** all of VRCFury's kinds, its sliders too, and Modular Avatar's menu items. A
+  button lists what only works in VRChat as well.
+- **A star on what's on by default,** and **Reset Toggles** to put everything back to that.
+- **Decals.** Poiyomi's four decals and lilToon's second and third colours come in, each where its shader puts it, with its masks, blending
+  and glow. Toggles change them too.
+- **An avatar with a lot of materials no longer freezes Blender, or has it closed.** Its materials are loaded one at a time, and **Esc** stops
+  that. Those there's no room for stay one plain colour, and **Materials Left Plain** loads them when you want.
+- **A prefab that would run Blender out of memory** is stopped and taken back, as a scene was already.
+- **Particles are right at any frame,** not only once you've played up to it, and are worked out again when you move or change them.
+- **Trails bend** as their particles go, and an effect that plays once begins when its toggle switches it on.
+- **Fixed: particles turned sideways** once their file was saved and opened again. Files from 0.12 and 0.13 are put right as they open.
+- Import an avatar again to have its decals, its stars and the toggles that were missing.
+
 ## 0.13.0
 
 - **An avatar's whole menu.** Its animators are kept with it, so its toggles and sliders work out together, as they do in VRChat. A radial

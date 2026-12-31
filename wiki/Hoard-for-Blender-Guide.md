@@ -2,10 +2,12 @@ This is the whole of [Hoard for Blender](Hoard-for-Blender), a part at a time: e
 does to your file, and what the messages mean. For a quick look at what it does, the [Hoard for Blender](Hoard-for-Blender) page
 is shorter.
 
-What's new is marked with the version it came in: **New in 0.11.0**, or **New in 0.10.0**.
+What's new is marked with the version it came in: **New in 0.14.0**, or **New in 0.13.0**.
 
 ## On this page
 
+- [What's new in 0.14.0](#whats-new-in-0140)
+- [What's new in 0.13.0](#whats-new-in-0130)
 - [What's new in 0.12.0](#whats-new-in-0120)
 - [What's new in 0.11.0](#whats-new-in-0110)
 - [What's new in 0.10.0](#whats-new-in-0100)
@@ -43,6 +45,18 @@ What's new is marked with the version it came in: **New in 0.11.0**, or **New in
 - [What the import message means](#what-the-import-message-means)
 - [Troubleshooting](#troubleshooting)
 - [FAQ](#faq)
+
+## What's new in 0.14.0
+
+- **The mascot shows how far an import has got.** It's built as an avatar while you wait, in place of a bar. See
+  [Importing a model](#importing-a-model).
+- **All of an avatar's menus, folded away.** Each menu opens and closes, there's a search, a star is on what's on by default, and what was
+  missing from some menus is there. See [Finding your way in its menus](#finding-your-way-in-its-menus).
+- **Decals.** Poiyomi's decals, and lilToon's second and third colours, come in with the material. See
+  [Unity materials](#unity-materials).
+- **An avatar with a lot of materials** no longer freezes Blender, or has it closed. See
+  [Avatars with a lot of materials](#avatars-with-a-lot-of-materials).
+- **Particles are right at any frame,** and still face you once a file is saved and opened again. See [Particles](#particles).
 
 ## What's new in 0.13.0
 
@@ -288,9 +302,10 @@ Some kinds need more:
 
 The images are packed into your `.blend` file, so it has them wherever you take it. A picture two models use is in your file once.
 
-**New in 0.9.0:** a bar near the bottom of every 3D View says how far an import has got: what's coming in, what Hoard is doing now, and
-how much of all of it is done, from reading it to its last texture. The same bar is at the top of the Hoard tab, with an **X** to stop
-it. **Esc** stops it too. Once Blender has begun to bring something in, the **X** waits, and **Esc** is what stops it.
+**New in 0.14.0:** Hoard's mascot shows how far an import has got, near the bottom of every 3D View. It begins hollow and grey, gets its
+armature bone by bone, and then its colours from its feet up. Once everything is in, it opens its eyes, hops and waves, and goes. Beside
+it are what's coming in, what Hoard is doing now, and how much of all of it is done, from reading it to its last texture. The mascot is
+at the top of the Hoard tab too, with an **X** to stop the import. **Esc** stops it too. Once Blender has begun to bring something in, the **X** waits, and **Esc** is what stops it.
 
 One import runs at a time: while one is under way, another waits for it. An import is undone like anything else in Blender, in one step.
 
@@ -305,7 +320,7 @@ When a product has more than one model, each has a tick box.
   [import settings](#import-settings) for all of them.
 
 Each goes in a collection of its own inside the product's, named after the model, so you can hide one without the others. The
-archive is read once for all of them. The bar says which it's on, and **Esc** stops between two of them: those already in stay.
+archive is read once for all of them. Beside the mascot it says which it's on, and **Esc** stops between two of them: those already in stay.
 One that's damaged doesn't stop the rest; the message says which didn't come in. It's all one step to undo.
 
 ## Blend files
@@ -344,7 +359,10 @@ with:
 - how metallic and how rough it is;
 - what glows, and how strongly;
 - its matcaps: Poiyomi's four and lilToon's two, with their masks, colours and how they're blended. Each is in a frame with its name
-  in the Shader Editor.
+  in the Shader Editor;
+- its decals (**new in 0.14.0**): Poiyomi's four, and lilToon's second and third colours. Each is where its shader puts it, with its size,
+  turn, mirroring, UV map, masks, colour, blending and glow, in a frame of its own in the Shader Editor. A decal that moves by itself
+  keeps still.
 
 Outlines, glitter, dissolves and other shader effects stay in Unity. A material that's a variant of another takes what it doesn't set
 itself from that one. When a picture it uses isn't in the download, the message says how many couldn't be found.
@@ -424,12 +442,30 @@ is in the package.
 
 ### Big prefabs
 
-A prefab with many parts takes a while. The bar says which model it's on, and **Esc** stops it. A prefab is all or nothing:
+A prefab with many parts takes a while. Beside the mascot it says which model it's on, and **Esc** stops it. A prefab is all or nothing:
 stopped partway, or when one of its models won't open, nothing of it stays in your file.
 
 **New in 0.8.0:** a big prefab no longer stops with "Singular matrix". That happened when the first bone an outfit's mesh is on was
 scaled to nothing in Unity, as parts that are switched off often are. Now those points are fitted on the other bones they're on, or
 as near as Hoard can, the rest comes in as before, and the message names the parts.
+
+### Avatars with a lot of materials
+
+**New in 0.14.0.** A picture takes many times its file's size once Blender shows it, in your computer's memory and on its graphics card. An
+avatar with a lot of materials could freeze Blender for minutes, or have it closed.
+
+- **One material at a time.** In a 3D View that shows materials, those with a lot of pictures are loaded one at a time, beside the
+  mascot. **Esc** stops there, and the rest stay one plain colour.
+- **Only what there's room for.** Hoard adds up what its pictures will take, and leaves the materials there's no room for plain, those on
+  hidden parts first. The import message says how many.
+- **Load them when you want.** **Materials Left Plain**, in Hoard's tab, shows when there are some. **Load on What's Selected** loads those
+  on the objects you've selected, and **Load Them All** goes on until memory runs low, or you press **Esc**.
+- **A toggle that brings out a hidden part** loads that part's materials, when there's room.
+- **Nothing is lost.** A plain material still has all its textures and settings in the Shader Editor.
+- **If memory runs low while a prefab comes in,** Hoard stops it before Windows or Linux would close Blender, takes it back, and says so, as
+  it does for scenes.
+
+To have less to load, untick **With matcaps**, or **With Unity's materials**, in the [import settings](#import-settings).
 
 ## Outfits on your avatar
 
@@ -454,7 +490,7 @@ went on one.
 ## Toggles
 
 Select an avatar you've imported, or any part of it, and open **Toggles**. Its toggles are listed, under the menus they're in: the toggles
-and buttons of its own menu in VRChat, worked out from its animators, and those made with VRCFury.
+and buttons of its own menu in VRChat, worked out from its animators, and those made with VRCFury or Modular Avatar.
 
 ![An avatar's toggles in Hoard's tab: its party hat on, and its bow off](https://hoard.furryup.link/img/docs/blender-toggles-en.webp)
 
@@ -470,11 +506,25 @@ and buttons of its own menu in VRChat, worked out from its animators, and those 
 - They're kept in your `.blend` file, on the avatar, so they work without the download, and after you rename things.
 - An outfit you put on the avatar adds its own.
 - A toggle is undone like anything else.
-- Up to 120 are listed.
 
 A radial puppet in its menu is a slider, with buttons for 0, 25, 50, 75 and 100. The avatar's animators are kept with it, so the toggles
 and sliders of its menu work out together, as they do in VRChat: what one does can depend on another, and one that only does
 something with another on is listed too. A two-axis puppet is a slider for each way it moves, from -100 to 100.
+
+### Finding your way in its menus
+
+**New in 0.14.0.** An avatar's menus are as they are in VRChat, each in the menu it's in.
+
+- **Click a menu's name** to open or close it. Beside it is how many of its toggles are on, such as 2 / 9. **Shift**-click does the same with
+  the menus in it. An avatar with more than 14 toggles begins with its menus closed.
+- **Search** with the box at the top: part of a toggle's name, or a menu's.
+- **A star** is beside each toggle that's on by default.
+- **Reset Toggles,** the arrow that turns back, puts every toggle and slider back to how the avatar has it by default.
+- **The ghost** lists what only works in VRChat too, greyed out, so you can see that nothing is missing.
+- Up to 120 are shown at once. Search for one that isn't among them.
+
+An avatar that came in with an earlier version has the menus and the search. Import it again for the stars, and for the toggles that were
+missing.
 
 ### What toggles and sliders change
 
@@ -490,7 +540,7 @@ something with another on is listed too. A two-axis puppet is a slider for each 
 
 - **Bones begin as the avatar's animators have them,** not as they lie in its model: a tail may already be up.
 - **A walking or sitting avatar's own bones** (arms, legs, spine, head) are only resized, as in VRChat its walking decides how they turn.
-- **More in its VRChat menu that Hoard can't show in Blender** counts the rest: sounds, effects that only a camera or a screen shows, or what
+- **More in its VRChat menu that Hoard can't show in Blender** counts the rest, which the ghost lists: sounds, effects that only a camera or a screen shows, or what
   only switches a headset's face tracking on. The shape keys of face tracking are on the mesh, for you to set. An avatar whose animators are
   too large to keep in your file has only the toggles that show, hide or set shape keys, and the others are counted here too.
 - Untick **With Unity's materials** in the [import settings](#import-settings), and toggles leave materials alone.
@@ -583,14 +633,20 @@ timeline to see them.
 
 ### Play them, or bake them
 
-Blender works its particles out one frame after another. Play from the scene's first frame, and each is where it should be. Jump to a frame
-that hasn't been played, and they can be in the wrong place there.
+**New in 0.14.0:** they're where they should be at any frame you go to. Hoard has Blender work them out for the whole timeline when they come
+in. Move or pose what they're on, or change one of their settings, and that's done again once you've left it alone for a moment.
 
-- **Before you render,** choose **Bake All Physics** in **Particles**, in Hoard's tab. Then every frame is right, in any order.
+Blender by itself works them out one frame after another, and forgets them when a file is closed. So bake them for a Blender that hasn't got
+Hoard for Blender, or that renders with no window:
+
+- **Before you render from the command line, or on a render farm,** choose **Bake All Physics** in **Particles**, in Hoard's tab, and save.
+  Then every frame is right there too, in any order.
 - The **X** beside it lets the baking go again. Do that before you change a system.
 - **Bake All Physics** is Blender's own, and bakes everything in the scene that can be: cloth and the like too.
 - **A scene that starts at frame 0 or 1** has smoke and rain in the air from the start, as Blender can work out what came before. In one that
   starts later, they begin with the scene.
+- **In a timeline of more than 3,000 frames,** or of fewer with a lot of particles, Hoard does the first part, and the rest is right as you
+  play it.
 
 ### Showing and hiding them
 
@@ -605,8 +661,8 @@ that hasn't been played, and they can be in the wrong place there.
 
 - **Show All** and **Hide All** switch all that are listed, in the viewport and in renders.
 - Each one's own button shows or hides it.
-- One that plays only once, such as an explosion, has a play button beside it: it begins at the frame you're on. If it was baked, bake again
-  before you render.
+- One that plays only once, such as an explosion, has a play button beside it: it begins at the frame you're on. It also begins when one of
+  the avatar's toggles switches it on. If it was baked, bake again.
 
 ### Changing one
 
@@ -619,6 +675,9 @@ A system with several kinds of particle, or with trails, has several particle sy
 **Fit Them to the Scene** shows when the scene has become longer than when they came in, starts at another frame, or has another frame rate. It
 works them out again, as they are in Unity, so anything you've changed in their settings goes.
 
+**Particles that came in with 0.12 or 0.13** no longer turn sideways to you once their file is opened again: Hoard puts that right as it
+opens.
+
 **Particles that came in before 0.12.0** stay as they are, with their **Geometry Nodes** modifier, and still work. Import their prefab again to
 have Blender's own.
 
@@ -628,7 +687,7 @@ have Blender's own.
 |---|---|
 | How many there are, where they come from, how fast they go and how long they last | Particles that other particles give off. The message says how many of those systems were left out |
 | Gravity, forces, drag, and curves for speed, size, colour and turning | Bouncing off things, and light that particles give |
-| Pictures with several frames, meshes as particles, stretched ones and trails | Particles that go along when what they're on moves: those that have come out stay where they are |
+| Pictures with several frames, meshes as particles, stretched ones, and trails that bend | Particles that go along when what they're on moves: those that have come out stay where they are |
 | Ribbons, as a streak from each particle to the next | A ribbon that's one smooth band |
 | The material's picture, colour, light and how it blends | What only its shader does, such as bending what's behind it |
 
@@ -701,7 +760,7 @@ list, or in one of your [Unity projects](#your-unity-projects), choose one, and 
   **What's in It** says so before you import.
 - **Meshes Unity made** (with ProBuilder, say, or a script) aren't in any model file, so they can't come in. The message names the
   parts it couldn't put in.
-- **Big scenes** take a while. The bar says how far it's got, and **Esc** stops it and leaves nothing of it behind. A scene in
+- **Big scenes** take a while. The mascot shows how far it's got, and **Esc** stops it and leaves nothing of it behind. A scene in
   a project is only read, where it is.
 - **If memory runs low** (0.8.1), Hoard stops the scene before Windows or Linux would close Blender, takes it back, and says so, with
   room to spare for Blender's undo step of it. Close other programs, untick **With Unity's materials** in **Import Settings**, or import
@@ -961,6 +1020,7 @@ in as it should, it's a warning. It can say:
 | **Stopped. Nothing was imported.** | You pressed **Esc** before anything was in |
 | **Parts that are hidden, as they are in Unity: 4.** | They start off in the game. Switch them on under [Toggles](#toggles) or in the Outliner |
 | **Its toggles are in Hoard's tab, under Toggles.** | It has toggles: see [Toggles](#toggles) |
+| **Materials left plain, so that Blender stays usable: 12.** | **New in 0.14.0.** See [Avatars with a lot of materials](#avatars-with-a-lot-of-materials) |
 | **Its particle systems are in Hoard's tab, under Particles: 6.** | **New in 0.10.0.** How many came in: see [Particles](#particles) |
 | **Particle systems left out, as other particles give them off: 1.** | **New in 0.10.0.** They only show as another system's particles land or end, which Blender's don't do |
 | **What they do in Unity that Blender's particles don't: collisions, lights.** | **New in 0.12.0.** The particles came in without that: see [What's as Unity has it](#whats-as-unity-has-it) |
@@ -1025,9 +1085,14 @@ A message names the first few problems, and the rest are left out of it.
 - **"It's saved in Unity's binary form":** in the Unity project, set **Edit › Project Settings › Editor › Asset Serialization** to
   **Force Text**, and export the package again.
 - **"It has too many objects", or "too many prefabs inside each other":** it's past what Hoard reads, to keep Blender safe.
+- **"Blender was running out of memory, so Hoard stopped the import at 60%":** nothing of it was left behind. Close other programs, untick
+  **With Unity's materials** in the [import settings](#import-settings), or, for a scene, import its prefabs one at a time.
 - **"It isn't a material this can read":** the `.mat` isn't one of Unity's materials, or is too big to be one.
 
 ### A model came in grey
+
+When **Materials Left Plain** is in Hoard's tab, there was no room for all its textures: see
+[Avatars with a lot of materials](#avatars-with-a-lot-of-materials). Otherwise:
 
 Its download may not say which textures it uses, or they aren't in it. Find them under **Images**, select the object and choose **As a
 material**. Or drag a material from the list onto it.
@@ -1080,7 +1145,7 @@ files in **Local**, and a model you send to a project.
 ### Why does a prefab look different from Unity?
 
 Shader effects (outlines, glitter, dissolves) and PhysBones stay in Unity. Blender's material is as near as a Principled BSDF gets,
-with the picture, colour, normal map, metal, roughness, glow and matcaps.
+with the picture, colour, decals, normal map, metal, roughness, glow and matcaps.
 
 ### Can I pose an avatar, or animate it?
 
@@ -1089,8 +1154,8 @@ animations stay in Unity.
 
 ### Can I import a VRChat avatar's whole menu?
 
-Its menu's toggles, buttons, sliders and puppets, and its VRCFury toggles, are under [Toggles](#toggles). Those that can't be
-shown in Blender aren't listed, and the panel says how many there are.
+Its menu's toggles, buttons, sliders and puppets, and those of VRCFury and Modular Avatar, are under [Toggles](#toggles). The panel says how
+many can't be shown in Blender, and the ghost at its top lists them.
 
 ### Why can't I link a `.blend` file?
 
