@@ -22,8 +22,8 @@ export const short = v => compact.format(v);
 export const pct = v => percent.format(v);
 // A count as a whole number, 0 for anything else.
 export const count = v => Number.isFinite(v) && v >= 0 ? Math.round(v) : 0;
-// A month and its year, in few letters: Dec 2026 (dez. de 2026 in Portuguese).
 const longDay = new Intl.DateTimeFormat(LANG, { dateStyle: "medium", timeZone: "UTC" }), longMonth = new Intl.DateTimeFormat(LANG, { month: "short", year: "numeric", timeZone: "UTC" });
+// A month and its year, in few letters: Dec 2026 (dez. de 2026 in Portuguese).
 const monthYear = (m, y) => ENGLISH ? `${MONTHS[m - 1]} ${y}` : longMonth.format(Date.UTC(y, m - 1, 1));
 // A day (2026-12-23) as people read it: Dec 23, 2026.
 export const dayName = d => { const [y, m, dd] = d.split("-").map(Number); return ENGLISH ? `${MONTHS[m - 1]} ${dd}, ${y}` : longDay.format(Date.UTC(y, m - 1, dd)); };

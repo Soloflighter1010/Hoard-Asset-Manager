@@ -85,6 +85,9 @@ UI = {
 }
 for _code, _info in LANGS.items():
     UI[_code]["name"] = _info["name"]
+# The picture a link to the docs shows (scripts/make_social_cards.py), and what it says is on it: in Portuguese, its own
+CARD = {"en": ("img/social-docs.jpg", "Hoard's logo and “Hoard docs”, beside a shelf of tiles in each store's colour"),
+        "pt-BR": ("img/pt-br/social-docs.jpg", "O logo do Hoard e “Documentação do Hoard”, ao lado de uma prateleira de quadros nas cores de cada loja")}
 
 LIST = re.compile(r"^( *)([-*]|\d+\.) +(.*)$")
 FENCE = re.compile(r"^ *```")
@@ -415,11 +418,11 @@ PAGE = """<!doctype html>
   <meta property="og:description" content="{description}">
   <meta property="og:type" content="article">
   <meta property="og:url" content="{SITE}{file}">
-  <meta property="og:image" content="https://hoard.furryup.link/img/social-docs.jpg">
+  <meta property="og:image" content="https://hoard.furryup.link/{card}">
   <meta property="og:image:type" content="image/jpeg">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="Hoard's logo and “Hoard docs”, beside a shelf of tiles in each store's colour">
+  <meta property="og:image:alt" content="{card_said}">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="theme-color" content="#F0B429">
   <meta name="color-scheme" content="dark light">
@@ -544,12 +547,14 @@ def _build(lang: str, pages: Pages, out: Path, have: dict[str, set[str]], videos
                                  english=f"../{page_file(page)}", issue=html.escape(ISSUE, quote=True))
         top, foot = bar_and_footer(lang, page, up, have)
         folder = f' data-folder="{FOLDER[lang]}"' if lang in site_translations.LANGS else ""   # (the site's pages in it: site-ui/say.js)
+        card, card_said = CARD.get(lang, CARD["en"])
         text = (PAGE.replace("{header}", top).replace("{footer}", foot).replace("{folder}", folder)
                 .replace("{preloads}", preloads(up)).replace("{alternates}", alternates).replace("{up}", up)
                 .replace("{langs}", langs).replace("{sidebar}", side).replace("{tocs}", toc).replace("{edit}", edit)
                 .replace("{lang}", lang).replace("{skip}", ui["skip"]).replace("{docs}", ui["docs"])
                 .replace("{search}", ui["search"]).replace("{none}", ui["none"]).replace("{pages}", ui["pages"])
                 .replace("{toc}", ui["toc"]).replace("{SITE}", SITE).replace("{file}", FOLDER[lang] + page_file(page))
+                .replace("{card}", card).replace("{card_said}", html.escape(card_said, quote=False))
                 .replace("{description}", html.escape(intro, quote=True))
                 .replace("{headtitle}", html.escape(title if page == "Home" else f"{title} · {ui['docs']}"))
                 .replace("{title}", html.escape(title))

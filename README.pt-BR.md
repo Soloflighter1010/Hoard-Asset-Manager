@@ -39,32 +39,32 @@ avatar era? O Hoard responde sem você precisar abrir cinco pastas.
 
 <p align="center">
 <picture>
-  <source srcset="site/img/local-folders-light.webp" media="(prefers-color-scheme: light)">
-  <img src="site/img/local-folders-dark.webp" width="99%" alt="Tela Local do Hoard: pastas suas, como avatares, roupas e mundos, em cartões grandes com as imagens dos produtos e, ao lado, outros produtos com o nome de quem criou cada um.">
+  <source srcset="site/img/pt-br/local-folders-light.webp" media="(prefers-color-scheme: light)">
+  <img src="site/img/pt-br/local-folders-dark.webp" width="99%" alt="Tela Local do Hoard: pastas suas, como avatares, roupas e mundos, em cartões grandes com as imagens dos produtos e, ao lado, outros produtos com o nome de quem criou cada um.">
 </picture>
 <picture>
-  <source srcset="site/img/local-add-light.webp" media="(prefers-color-scheme: light)">
-  <img src="site/img/local-add-dark.webp" width="49%" alt="Janela para adicionar algo seu: uma pasta foi escolhida, e o Hoard diz o que encontrou nela, com a opção de deixar os arquivos onde estão ou copiá-los para o Hoard.">
+  <source srcset="site/img/pt-br/local-add-light.webp" media="(prefers-color-scheme: light)">
+  <img src="site/img/pt-br/local-add-dark.webp" width="49%" alt="Janela para adicionar algo seu: uma pasta foi escolhida, e o Hoard diz o que encontrou nela, com a opção de deixar os arquivos onde estão ou copiá-los para o Hoard.">
 </picture>
 <picture>
-  <source srcset="site/img/inside-light.webp" media="(prefers-color-scheme: light)">
-  <img src="site/img/inside-dark.webp" width="49%" alt="Conteúdo de um pacote do Unity: as pastas e os arquivos, vistos sem descompactar o pacote.">
+  <source srcset="site/img/pt-br/inside-light.webp" media="(prefers-color-scheme: light)">
+  <img src="site/img/pt-br/inside-dark.webp" width="49%" alt="Conteúdo de um pacote do Unity: as pastas e os arquivos, vistos sem descompactar o pacote.">
 </picture>
 <picture>
-  <source srcset="site/img/library-light.webp" media="(prefers-color-scheme: light)">
-  <img src="site/img/library-dark.webp" width="49%" alt="Biblioteca do Hoard com produtos de várias lojas em cartões ilustrados. Há abas por loja, um campo de busca e, na lateral, as suas tags agrupadas por tipo.">
+  <source srcset="site/img/pt-br/library-light.webp" media="(prefers-color-scheme: light)">
+  <img src="site/img/pt-br/library-dark.webp" width="49%" alt="Biblioteca do Hoard com produtos de várias lojas em cartões ilustrados. Há abas por loja, um campo de busca e, na lateral, as suas tags agrupadas por tipo.">
 </picture>
 <picture>
-  <source srcset="site/img/downloads-details-light.webp" media="(prefers-color-scheme: light)">
-  <img src="site/img/downloads-details-dark.webp" width="49%" alt="Detalhes de um produto ao lado dos cartões. O painel mostra a loja, o projeto do Unity que usa o produto e os botões para abrir a pasta ou criar uma cópia editável.">
+  <source srcset="site/img/pt-br/downloads-details-light.webp" media="(prefers-color-scheme: light)">
+  <img src="site/img/pt-br/downloads-details-dark.webp" width="49%" alt="Detalhes de um produto ao lado dos cartões. O painel mostra a loja, o projeto do Unity que usa o produto e os botões para abrir a pasta ou criar uma cópia editável.">
 </picture>
 <picture>
-  <source srcset="site/img/project-manage-light.webp" media="(prefers-color-scheme: light)">
-  <img src="site/img/project-manage-dark.webp" width="49%" alt="Gerenciamento de um projeto do Unity no Hoard: os pacotes do VRChat com as atualizações e outras versões disponíveis, os produtos que vieram da biblioteca e as pastas que cada um adicionou.">
+  <source srcset="site/img/pt-br/project-manage-light.webp" media="(prefers-color-scheme: light)">
+  <img src="site/img/pt-br/project-manage-dark.webp" width="49%" alt="Gerenciamento de um projeto do Unity no Hoard: os pacotes do VRChat com as atualizações e outras versões disponíveis, os produtos que vieram da biblioteca e as pastas que cada um adicionou.">
 </picture>
 <picture>
-  <source srcset="site/img/sets-light.webp" media="(prefers-color-scheme: light)">
-  <img src="site/img/sets-dark.webp" width="49%" alt="Aba de conjuntos. Cada conjunto aparece em um cartão grande com as imagens de seus produtos. A aba também exibe as listas de desejos do Booth e do Gumroad.">
+  <source srcset="site/img/pt-br/sets-light.webp" media="(prefers-color-scheme: light)">
+  <img src="site/img/pt-br/sets-dark.webp" width="49%" alt="Aba de conjuntos. Cada conjunto aparece em um cartão grande com as imagens de seus produtos. A aba também exibe as listas de desejos do Booth e do Gumroad.">
 </picture>
 </p>
 

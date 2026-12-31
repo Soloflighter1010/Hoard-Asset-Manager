@@ -32,6 +32,7 @@ import example_product as example  # noqa: E402
 import build_extension  # noqa: E402
 import version_assets  # noqa: E402
 import site_chrome  # noqa: E402
+import site_translations  # noqa: E402
 import build_vcc_page  # noqa: E402
 import build_theme_presets  # noqa: E402
 
@@ -52,11 +53,12 @@ def deployed_videos(out: Path) -> None:
 
 
 def built_site() -> Path:
-    """The site as deployed: site/ with its What's new page built from CHANGELOG.md, the videos from the media
-    release, and the docs from wiki/."""
+    """The site as deployed: site/ with its What's new page built from CHANGELOG.md, its pages in other languages, the
+    videos from the media release, and the docs from wiki/."""
     out = Path(tempfile.mkdtemp()) / "site"
     shutil.copytree(SITE, out)
     changelog.main([str(out / "changelog.html")])
+    site_translations.build(out)
     deployed_videos(out)
     docs.build(out / "docs")
     press.build(out)
@@ -71,8 +73,12 @@ PAGES = ("index.html", "testers.html", "changelog.html", "credits.html", "how-it
 
 
 def every_page(site: Path) -> list[str]:
-    """Every page of the built site, the docs' too (in every language), by its path in the site."""
-    return list(PAGES) + sorted(p.relative_to(site).as_posix() for p in (site / "docs").rglob("*.html"))
+    """Every page of the built site, the docs' too, in every language, by its path in the site."""
+    return list(PAGES) + sorted(p.relative_to(site).as_posix() for folder in ("docs", *TRANSLATED) for p in (site / folder).rglob("*.html"))
+
+
+# The folders of the pages in other languages: the site's own, and the docs' (their bar and footer are translated too)
+TRANSLATED = tuple(info["folder"].rstrip("/") for info in site_translations.LANGS.values())
 
 
 def site_sources(entry: Path) -> list[Path]:
@@ -92,7 +98,7 @@ def drawn_ids(html: str) -> set[str]:
     """The ids a page's own scripts draw in it: those in the Svelte parts (site-ui/) its script is built from."""
     built = dict((src, entry) for entry, src in re.findall(r"'(site-ui/[\w-]+\.js)': '(site/[\w-]+\.js)'",
                                                         (REPO / "scripts" / "build_site_ui.mjs").read_text("utf-8")))
-    return {i for src in re.findall(r'<script src="([\w-]+\.js)"', html) if f"site/{src}" in built
+    return {i for src in re.findall(r'<script src="(?:\.\./)*([\w-]+\.js)"', html) if f"site/{src}" in built
             for part in site_sources(REPO / built[f"site/{src}"]) for i in re.findall(r'\bid="([A-Za-z][\w-]*)"', part.read_text("utf-8"))}
 
 
@@ -143,7 +149,8 @@ class TheSite(IsolatedTestCase):
                     self.assertEqual((name, value), ("404.html", "/"))
                     continue
                 if value.startswith("javascript:"):   # Save for Hoard's and Send to Hoard's bookmarks: on their own pages, to drag
-                    self.assertIn((name, tag), {("save-for-hoard.html", "a"), ("send-to-hoard.html", "a")}, f"{name}: a javascript: link")
+                    self.assertIn((name.rsplit("/", 1)[-1], tag), {("save-for-hoard.html", "a"), ("send-to-hoard.html", "a")},
+                                  f"{name}: a javascript: link")
                     continue
                 if value.startswith("#"):
                     self.assertIn(value[1:], page.ids, f"{name}: {value}")
@@ -533,25 +540,34 @@ class TheOtherPages(IsolatedTestCase):
 
     def test_it_looks_like_the_app(self):
         """Every page has the app's bar (its logo, the pages as tabs, GitHub and a gold Download) and its footer, the
-        same everywhere (scripts/site_chrome.py) but for which tab is the page you're on; the docs', one folder
-        down, with their links going up one."""
+        same everywhere (scripts/site_chrome.py) but for which tab is the page you're on and the page in the other
+        language; the docs', one folder down, with their links going up one. In another language, the same bar and
+        footer in it."""
         site = built_site()
         self.assertEqual(site_chrome.main([]), 0, "site/*.html carry scripts/site_chrome.py's bar and footer")
         for name in every_page(site):
             page = (site / name).read_text("utf-8")
             bar = re.search(r'<header class="bar">.*?</header>', page, re.S).group(0)
             foot = re.search(r'<footer class="foot">.*?</footer>', page, re.S).group(0)
-            if name.startswith("docs/"):
+            if any(folder in name.split("/")[:-1] for folder in TRANSLATED):
+                self.assertIn(">Baixar</a>", bar, name)
+                self.assertIn("Gratuito e de código aberto", foot, name)
+                for part in (bar, foot):   # (the way back to the same page in English)
+                    self.assertRegex(part, r'<a class="[^"]*lang-link"[^>]* lang="en" hreflang="en"[^>]*>', name)
+            elif name.startswith("docs/"):
                 up = "../" * name.count("/")
+                there = "docs/pt-br/" + ("" if re.search(r"/(index|Development|Releasing)\.html$", name) else name.rsplit("/", 1)[-1])
                 compare = name.rsplit("/", 1)[-1] == "Hoard-and-Other-Tools.html"   # (issue #293: a tab of its own)
                 tab = site_chrome.COMPARE if compare else "docs/"
-                self.assertEqual(bar, site_chrome.header(tab, up=up), name)
-                self.assertEqual(foot, site_chrome.footer(up=up), name)
+                self.assertEqual(bar, site_chrome.header(tab, up=up, there=there), name)
+                self.assertEqual(foot, site_chrome.footer(up=up, there=there), name)
                 self.assertIn(f'<a href="{up}{tab}" aria-current="page">{"Compare" if compare else "Docs"}</a>', bar)
             else:
-                self.assertEqual(bar, site_chrome.header(site_chrome.CURRENT.get(name)), name)
-                self.assertIn(foot, (site_chrome.footer(), site_chrome.footer(
-                    ' This page is built from <a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/blob/main/CHANGELOG.md">CHANGELOG.md</a>.')), name)
+                there = "pt-br/" + (name if name in site_translations.pages() and name != "index.html" else "")
+                self.assertEqual(bar, site_chrome.header(site_chrome.CURRENT.get(name), there=there), name)
+                self.assertIn(foot, (site_chrome.footer(there=there), site_chrome.footer(
+                    ' This page is built from <a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/blob/main/CHANGELOG.md">CHANGELOG.md</a>.',
+                    there=there)), name)
             self.assertIn('class="boxes heap"', bar, f"{name}: the app's logo, the Heap")
             self.assertIn('class="hb"', bar, f"{name}: whose boxes move")
         css = (SITE / "styles.css").read_text("utf-8")
@@ -582,36 +598,38 @@ class TheOtherPages(IsolatedTestCase):
         self.assertTrue(any(s["page"] == "Stores.html" and s["anchor"] == "payhip" for s in index))
         self.assertIn('<b lang="en">English</b> · <a href="ja/Settings.html" lang="ja" hreflang="ja">日本語</a>', settings)
 
-    def test_the_docs_in_japanese_and_korean(self):
-        """The wiki's translations are docs/ja/ and docs/ko/, each page at its English page's address there, in its
+    def test_the_docs_in_other_languages(self):
+        """The wiki's translations are docs/ja/, docs/ko/ and docs/pt-br/, each page at its English page's address there, in its
         own language: its words, its sidebar (an English page it has no translation of linked from the English
         docs), its search, and the same page in each language a click away."""
         site = built_site()
         english = {p.stem for p in (site / "docs").glob("*.html")}
-        for lang, home, settings_title, title in (("ja", "ホーム", "設定", "Hoardドキュメント"), ("ko", "홈", "설정", "Hoard 문서")):
-            built = {p.stem for p in (site / "docs" / lang).glob("*.html")}
+        for lang, folder, home, settings_title, title in (
+                ("ja", "ja", "ホーム", "設定", "Hoardドキュメント"), ("ko", "ko", "홈", "설정", "Hoard 문서"),
+                ("pt-BR", "pt-br", "Início", "Configurações", "Documentação do Hoard")):
+            built = {p.stem for p in (site / "docs" / folder).glob("*.html")}
             self.assertEqual(built, english - {"Development", "Releasing"}, lang)
-            page = (site / "docs" / lang / "Settings.html").read_text("utf-8")
-            self.assertIn(f'<html lang="{lang}">', page)
+            page = (site / "docs" / folder / "Settings.html").read_text("utf-8")
+            self.assertRegex(page, f'<html lang="{lang}"( data-folder="{folder}/")?>')
             self.assertIn(f"<title>{settings_title} · {title}</title>", page)
             self.assertIn(f'<a href="Settings.html" aria-current="page">{settings_title}</a>', page)
-            self.assertIn('<a href="../Development.html">Development</a>', (site / "docs" / lang / "index.html").read_text("utf-8"),
+            self.assertIn('<a href="../Development.html">Development</a>', (site / "docs" / folder / "index.html").read_text("utf-8"),
                           "the English page, where there's no translation")
             self.assertIn('<p class="docs-langs"><a href="../Settings.html" lang="en" hreflang="en">English</a> · ', page)
             self.assertIn(f'<b lang="{lang}">', page)
-            self.assertIn(f'<link rel="alternate" hreflang="{lang}" href="https://hoard.furryup.link/docs/{lang}/Settings.html">', page)
+            self.assertIn(f'<link rel="alternate" hreflang="{lang}" href="https://hoard.furryup.link/docs/{folder}/Settings.html">', page)
             self.assertIn('data-none="', page)
             self.assertNotIn("Translated from", page, "the wiki's first lines are the wiki's")
-            self.assertIn(f"<title>{title}</title>", (site / "docs" / lang / "index.html").read_text("utf-8"))
-            self.assertIn(f"{home}", (site / "docs" / lang / "index.html").read_text("utf-8"))
-            index = json.loads((site / "docs" / lang / "search.json").read_text("utf-8"))
+            self.assertIn(f"<title>{title}</title>", (site / "docs" / folder / "index.html").read_text("utf-8"))
+            self.assertIn(f"{home}", (site / "docs" / folder / "index.html").read_text("utf-8"))
+            index = json.loads((site / "docs" / folder / "search.json").read_text("utf-8"))
             self.assertTrue(any(s["page"] == "Stores.html" and s["anchor"] == "payhip" for s in index))
 
     def test_the_docs_sidebar_is_for_people_using_hoard(self):
         """The pages for working on Hoard itself (Development, Releasing) aren't in the sidebar of every page someone
         using Hoard reads: Home links them, and on their own pages the sidebar shows them."""
         site = built_site()
-        for lang in ("", "ja/", "ko/"):
+        for lang in ("", "ja/", "ko/", "pt-br/"):
             stores = (site / "docs" / f"{lang}Stores.html").read_text("utf-8")
             side = re.search(r'<nav aria-label="[^"]*">(.*?)</nav>', stores, re.S).group(1)
             self.assertNotIn("Development.html", side, lang)

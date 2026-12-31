@@ -171,6 +171,47 @@ class TryHoard(IsolatedTestCase):
         self.page.locator(".slot").first.wait_for(timeout=15000)
         self.assertEqual(self.errors, [])
 
+    def test_in_portuguese(self):
+        """Try Hoard in Brazilian Portuguese (demo/pt-br/): its card, the library, a set, Local and Add your own with nothing
+        left in English but the products' own names and tags; what needs Hoard says so in Portuguese, and its links lead to
+        the website's Portuguese pages."""
+        self.page.goto(self.base + "/demo/pt-br/")
+        self.assertEqual(self.evaluate("document.documentElement.lang"), "pt-BR")
+        self.assertIn("Bem-vindo", self.page.locator(".demo-cover, dialog[open], body").first.inner_text())
+        left = set(self.evaluate("I18N.untranslated()"))
+        self.page.locator(".demo-go").click()
+        self.page.locator(".slot").first.wait_for(timeout=15000)
+        left.update(self.evaluate("I18N.untranslated()"))
+        self.page.locator('#storeSeg [data-store="Sets"]').first.click()
+        self.page.get_by_text("Spooky night").first.click()
+        left.update(self.evaluate("I18N.untranslated()"))
+        self.page.goto(self.base + "/demo/pt-br/downloads#store=Local")
+        self.page.locator('#viewBar [data-local-do="add"]').first.click(timeout=15000)
+        self.page.locator(".demo-try").wait_for()
+        left.update(self.evaluate("I18N.untranslated()"))
+        names = json.dumps(self.data, ensure_ascii=False).lower()   # (the products, sets, creators and tags it's filled with)
+        plain = lambda text: re.sub(r"^#|[\s\d]+$", "", text).lower()   # noqa: E731
+        self.assertEqual([t for t in sorted(left) if plain(t) not in names], [])
+        self.assertEqual(self.evaluate("[...document.querySelectorAll('.demo-try a')].map(a => new URL(a.href).pathname)"), ["/pt-br/manifest.html"])
+        self.evaluate("fetch('/api/refresh', {method: 'POST', body: '{}'})")
+        self.assertRegex(self.page.locator(".demo-note").text_content(), r"precisa do Hoard|Hoard no seu computador")
+        self.assertEqual(self.errors, [])
+        self.assertEqual(self.elsewhere(), [])
+
+    def test_its_language_goes_there_and_back(self):
+        """Settings' language: English and Portuguese are the same demo at another address, opened there with what you've
+        changed; the system's own stays, and Japanese says it needs Hoard."""
+        self.signed_in()
+        choose = "to => fetch('/api/settings', {method: 'POST', body: JSON.stringify({display: {language: to}})}).then(r => { if (r.ok) location.reload(); return r.status; })"
+        for to, path in (("pt-BR", "/demo/pt-br/"), ("en", "/demo/")):
+            with self.page.expect_navigation(wait_until="load"):
+                self.evaluate(choose, to)
+            self.page.wait_for_url(self.base + path)
+            self.page.locator(".slot").first.wait_for(timeout=15000)
+            self.assertEqual(self.evaluate("document.documentElement.lang"), to)
+        self.assertEqual(self.evaluate(choose, "ja"), 409)
+        self.assertEqual(self.page.url, self.base + "/demo/")
+
     def test_changes_last_until_the_tab_is_closed(self):
         self.signed_in()
         key = self.data["answers"]["/api/library"]["items"][0]["tag_key"]

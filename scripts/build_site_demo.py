@@ -399,7 +399,7 @@ def page(name: str, cfg: dict, data: dict, lang: str = "en") -> bytes:
     card = "\n".join(f'<meta {kind}="{key}" content="{value}">' for kind, key, value in (
         ("name", "description", said), ("property", "og:site_name", "Hoard"), ("property", "og:title", title),
         ("property", "og:description", said), ("property", "og:type", "website"), ("property", "og:url", address),
-        ("property", "og:image", SITE + "/img/social.jpg"), ("property", "og:image:type", "image/jpeg"),
+        ("property", "og:image", SITE + "/" + (site_translations.picture("img/social.jpg", lang) if lang != "en" else "img/social.jpg")), ("property", "og:image:type", "image/jpeg"),
         ("property", "og:image:width", "1200"), ("property", "og:image:height", "630"),
         ("property", "og:image:alt", picture),
         ("name", "twitter:card", "summary_large_image"), ("name", "theme-color", "#F0B429")))

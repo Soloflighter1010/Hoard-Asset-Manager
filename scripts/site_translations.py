@@ -13,8 +13,10 @@ another order. An element's title, label and picture description are too, and th
 and anything marked translate="no" or in a language of its own (lang) stay as they are.
 
 A link goes to the same page in the language where there is one: the site's own pages, the docs (docs/pt-br/, at the
-same heading there: scripts/build_site_docs.py) and Try Hoard (demo/pt-br/). The rest (pictures, styles, scripts,
-the changelog) are the English site's, a folder up. The docs' bar and footer are translated the same way (chrome).
+same heading there: scripts/build_site_docs.py) and Try Hoard (demo/pt-br/). A picture is the one in the language
+where there is one (img/pt-br/: the screenshots, from scripts/site_images.py, and the cards a link shows, from
+scripts/make_social_cards.py). The rest (styles, scripts, the changelog) are the English site's, a folder up. The docs'
+bar and footer are translated the same way (chrome).
 
 What a page's script draws (site-ui/) is translated as it's drawn, by the app's own translator (hoard/web/shared.js's
 I18N, written out as words.js), from the words listed for that script (site/i18n/pt-BR.scripts.json). Standard library
@@ -338,6 +340,12 @@ def in_language(target: str, lang: str) -> str:
     return target
 
 
+def picture(path: str, lang: str) -> str:
+    """A picture (its address from the site's root) in this language, where there's one (img/pt-br/)."""
+    ours = path.replace("img/", f"img/{LANGS[lang]['folder']}", 1)
+    return ours if path.startswith("img/") and (SITE / ours).is_file() else path
+
+
 def _from(folder: str, path: str) -> str:
     """An address from the site's root, as a page in folder ("pt-br/") links to it."""
     if not path.startswith(folder):
@@ -355,9 +363,12 @@ def _relink(root: Node, lang: str, folder: str) -> None:
         for name in ("href", "src", "poster"):
             to = node.attrs.get(name)
             if to and not re.match(r"[a-z][a-z0-9+.-]*:|#|//", to, re.I):
-                _set(node, name, _from(folder, in_language(to, lang) if node.tag == "a" and "lang" not in node.attrs else to))
+                _set(node, name, _from(folder, in_language(to, lang) if node.tag == "a" and "lang" not in node.attrs else picture(to, lang)))
         if node.attrs.get("srcset"):
-            _set(node, "srcset", ", ".join(_from(folder, part.strip()) for part in node.attrs["srcset"].split(",")))
+            files = (part.split() for part in node.attrs["srcset"].split(","))
+            _set(node, "srcset", ", ".join(" ".join([_from(folder, picture(file, lang)), *width]) for file, *width in files))
+        if node.tag == "meta" and node.attrs.get("property") == "og:image":
+            _set(node, "content", ADDRESS + picture(node.attrs["content"].removeprefix(ADDRESS), lang))
 
 
 def _to_english(root: Node, here: str, folder: str) -> None:

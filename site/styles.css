@@ -479,6 +479,12 @@ h2.count { font-size: clamp(1.5rem, 2.6vw, 2rem); letter-spacing: .005em; }
   .flow { grid-template-columns: minmax(0, 520px); justify-content: center; gap: 36px; }
   .flow-step + .flow-step::before { content: "↓"; left: 50%; top: -30px; transform: translateX(-50%); }
 }
+@media (min-width: 861px) and (max-width: 1240px) {   /* a small laptop: a little tighter, so the bar is one row there too */
+  .apptabs a { font-size: 14px; }
+  .bar-tools { gap: 6px; }
+  .bar-tools :is(.ghost, .primary) { padding: 0 11px; font-size: 14px; }
+  .bar-tools .lang-link { padding: 0 8px; }
+}
 @media (max-width: 860px) {
   .bar-tools { margin-left: 0; }
   .bar { position: static; }
