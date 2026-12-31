@@ -341,6 +341,9 @@ def _put_together(item, package: Package, stop, baked: bool = False) -> Unpacked
     missing: dict[str, int] = {}
     for sort in [*made.missing.values(), *("a material" for g in used if g not in package.items and g not in made.parts and g != _DEFAULT)]:
         missing[sort] = missing.get(sort, 0) + 1
+    kept = getattr(dressed, "live", None)   # (the materials its menu's toggles put on: their pictures are needed too)
+    used += [ref[0] for slots in (kept.worn.values() if kept is not None else ()) for refs in slots.values() for ref in refs
+             if ref and ref[0] and ref[0] in package.items and ref[0] not in used]
     return Unpacked(made, dressed, package, missing, used, rooms, lit)
 
 

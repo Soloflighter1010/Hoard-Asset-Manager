@@ -464,7 +464,11 @@ and buttons of its own menu in VRChat, worked out from its animators, and those 
 - A toggle is undone like anything else.
 - Up to 120 are listed.
 
-Sliders and the menu's puppets aren't listed. Use the Outliner and the shape keys for the rest.
+A radial puppet in its menu is a slider, with buttons for 0, 25, 50, 75 and 100. The avatar's animators are kept with it, so the toggles
+and sliders of its menu work out together, as they do in VRChat: what one does can depend on another, and one that only does
+something with another on is listed too. A two-axis puppet is a slider for each way it moves, from -100 to 100. A toggle can also put
+another material on a part, or have a Poiyomi or lilToon material leave out tiles of its UV map, as a clothing toggle on one mesh does.
+Other settings of a material, face tracking, constraints and cameras stay as they are.
 
 ## Pose controls
 
@@ -1052,7 +1056,8 @@ animations stay in Unity.
 
 ### Can I import a VRChat avatar's whole menu?
 
-Its menu's toggles and buttons, and its VRCFury toggles, are under [Toggles](#toggles). Sliders and puppets aren't listed yet.
+Its menu's toggles, buttons, sliders and puppets, and its VRCFury toggles, are under [Toggles](#toggles). Those that only change a
+material's other settings, face tracking, constraints or cameras aren't listed yet.
 
 ### Why can't I link a `.blend` file?
 

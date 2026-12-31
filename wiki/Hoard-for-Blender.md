@@ -217,7 +217,9 @@ hides what it does in VRChat, and sets the same shape keys, so the body under a 
 - An outfit you put on the avatar adds its own.
 - Turning one off puts its shape keys back as they were when it came in.
 - The toggles of an outfit picker, that share one of the avatar's settings, turn each other off, as they do in VRChat.
-- Sliders and the menu's puppets aren't listed. Use the Outliner and the shape keys for the rest.
+- A radial puppet in its menu is a slider, with buttons for 0 to 100. Its menu's toggles work out together, as in VRChat.
+- A two-axis puppet is a slider for each way it moves. Toggles can swap a part's material, or leave out tiles of a Poiyomi or lilToon
+  material's UV map.
 
 ### Pose controls
 

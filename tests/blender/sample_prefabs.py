@@ -188,10 +188,10 @@ def values(**given) -> bytes:
 
 def menu(name: str, *controls: dict) -> bytes:
     """One of VRChat's Expressions Menus: controls [{"name", "type" (101 a button, 102 a toggle, 103 a menu in it, 203 a radial puppet),
-    "parameter", "value", "subMenu"}]."""
+    "parameter", "value", "subMenu", "subParameters": a radial puppet's setting}]."""
     return text((114, 11400000, "MonoBehaviour", {"m_Script": "{fileID: -340790334, guid: 67cc4cb7839cd3741b63733d5adf0442, type: 3}", "m_Name": name, "controls": [
         {"name": c["name"], "icon": NONE, "type": c["type"], "parameter": {"name": c.get("parameter", "")}, "value": c.get("value", 1), "style": 0,
-         "subMenu": c.get("subMenu", NONE), "subParameters": [], "labels": []} for c in controls]}))
+         "subMenu": c.get("subMenu", NONE), "subParameters": [{"name": n} for n in c.get("subParameters", ())], "labels": []} for c in controls]}))
 
 
 def controller() -> bytes:

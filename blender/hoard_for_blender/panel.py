@@ -879,12 +879,22 @@ class HOARD_PT_toggles(_Tab, bpy.types.Panel):
         col = layout.column(align=True)
         col.label(text=holder.name, icon="OUTLINER_OB_ARMATURE" if holder.type == "ARMATURE" else "OBJECT_DATA", translate=False)
         many = switching.listed(str(holder.get(switching.HELD)))
+        sliders = switching.sliders(str(holder.get(switching.HELD)))
         for prefab, toggle, name, on in sorted(many[:MOST_TOGGLES], key=lambda t: (t[0], t[2].rpartition("/")[0].casefold(), t[1])):
             within, _, own = name.rpartition("/")
             if (prefab, within) != menu:
                 menu, col = (prefab, within), layout.column(align=True)
                 if within:
                     col.label(text=within.replace("/", " > "), translate=False)
+            if (prefab, toggle) in sliders:   # (a slider: a button for each of a few places it can be)
+                at = sliders[(prefab, toggle)]
+                row = col.row(align=True)
+                row.label(text=own, icon="IPO_LINEAR", translate=False)
+                low = switching.lows(str(holder.get(switching.HELD))).get((prefab, toggle), 0.0)
+                for step in switching.STEPS:
+                    op = row.operator("hoard.toggle", text=f"{round((low + step * (1 - low)) * 100)}", depress=abs(at - step) < 0.01, translate=False)
+                    op.prefab, op.toggle, op.on, op.value = prefab, toggle, step > 0, step
+                continue
             op = col.operator("hoard.toggle", text=own, icon="CHECKBOX_HLT" if on else "CHECKBOX_DEHLT", depress=on, translate=False)
             op.prefab, op.toggle, op.on = prefab, toggle, not on
         if len(many) > MOST_TOGGLES:
@@ -1368,6 +1378,7 @@ class HOARD_OT_toggle(bpy.types.Operator):
     prefab: IntProperty(options={"HIDDEN", "SKIP_SAVE"})
     toggle: IntProperty(options={"HIDDEN", "SKIP_SAVE"})
     on: BoolProperty(options={"HIDDEN", "SKIP_SAVE"})
+    value: FloatProperty(default=-1.0, options={"HIDDEN", "SKIP_SAVE"})   # (for a slider: where to put it, 0 to 1)
 
     def execute(self, context):
         """On the avatar you've selected."""
@@ -1375,7 +1386,7 @@ class HOARD_OT_toggle(bpy.types.Operator):
         if holder is None or not any((n, i) == (self.prefab, self.toggle) for n, i, _, _ in switching.listed(str(holder.get(switching.HELD)))):
             return {"CANCELLED"}
         importing._object_mode(context)
-        switching.switch(holder, self.prefab, self.toggle, self.on)
+        switching.switch(holder, self.prefab, self.toggle, self.on, self.value if self.value >= 0 else None)
         return {"FINISHED"}
 
 
