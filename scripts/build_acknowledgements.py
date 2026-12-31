@@ -100,7 +100,7 @@ def render() -> str:
 </body>
 </html>
 """
-    return page
+    return site_chrome.apply(page, PAGE.name)   # (with where it is in the site's other languages)
 
 
 def main(argv: list[str]) -> int:
