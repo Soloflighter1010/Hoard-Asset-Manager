@@ -30,12 +30,13 @@ GUID = {n: f"{k:032x}" for k, n in enumerate((
     "Lit.unity", "Baked.unity", "Lost.unity", "House.fbx", "LightingData.asset", "Lost lighting.asset", "Light 0.hdr", "Light 1.hdr", "Apart.unity", "Apart lighting.asset",
     "Posts.unity", "Posts lighting.asset", "Posts.fbx", "Menu.asset", "Clothes menu.asset", "Lively.prefab", "Posed.prefab", "Silk.mat", "Lively.controller", "Lively menu.asset",
     "Patch.mat", "Red skin.anim", "Wand.prefab", "Wand.controller", "Wand menu.asset",
-    *(f"{n}.anim" for n in LIVELY)), 0xE00)}
+    *(f"{n}.anim" for n in LIVELY), "Busy.prefab"), 0xE00)}
 CUBE = "{fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}"
 NONE = "{fileID: 0}"
 DESCRIPTOR = "{fileID: 542108242, guid: 67cc4cb7839cd3741b63733d5adf0442, type: 3}"
 FURY = "{fileID: 11500000, guid: d9e94e501a2d4c95bff3d5601013d923, type: 3}"
 HELD_BY = "{fileID: 1, guid: 58e2f01a24261a14cb82e6d3399e8b16, type: 3}"   # VRChat's constraints: which one it is, its fields say
+SCRIPT = "{fileID: 11500000, guid: 0000000000000000000000000000e5c1, type: 3}"   # Modular Avatar's: Hoard knows them by their fields
 BIG = 0x7FFFFFFFFFFFFFFF
 KITSU, COAT, WORN_ONE, HAT, FISH, MINE, AGAIN, HELD = (1 << n for n in range(40, 48))   # one prefab's use of another: what's in it gets this in its number
 
@@ -327,6 +328,54 @@ def sparks() -> bytes:
         *one(130, "Pages", rate=10, more=page), *one(140, "Off", on=0, rate=10), *one(150, "Later", rate=10, playOnAwake=0), *one(160, "Nothing"))
 
 
+def item(number: int, on: int, kind: int, more: dict | None = None, **control) -> tuple:
+    """One of Modular Avatar's menu items: kind as menu() has it; more: its own fields; control: the control's."""
+    return (114, number, "MonoBehaviour", {"m_GameObject": here(on), "m_Enabled": 1, "m_Script": SCRIPT, "m_Name": "", "Control": {
+        "name": "", "icon": NONE, "type": kind, "parameter": {"name": ""}, "value": 1, "style": 0, "subMenu": NONE, "subParameters": [], "labels": [], **control},
+        "MenuSource": 1, "menuSource_otherObjectChildren": NONE, "isSynced": 1, "isSaved": 1, "isDefault": 0, "automaticValue": 1, "label": "", **(more or {})})
+
+
+def reacts(number: int, on: int, **fields) -> tuple:
+    """One of Modular Avatar's components that do something while their object is on."""
+    return (114, number, "MonoBehaviour", {"m_GameObject": here(on), "m_Enabled": 1, "m_Script": SCRIPT, "m_Name": "", "m_inverted": 0, **fields})
+
+
+def busy() -> list:
+    """What Busy.prefab puts on its avatar (300: its Transform; 301 and 302: the meshes of its body and its jacket; 303 and 304: their objects):
+
+    - Eight of VRCFury's toggles on one object: a slider for the smile, that begins a quarter of the way; a slider for the jacket's glow; one that
+      puts the body in red; one that plays an animation; one that goes with the menu's own Scarf; two hats and none, of which only one is on (the
+      tall one, to begin with); and a slider with three pages, each showing a sign.
+    - A menu of Modular Avatar's, Wardrobe: Cap (on to begin with) shows a cap, Cheeks sets a shape key while an object it shows is on, Paint puts
+      the body in red, and More is a menu in it, with a radial puppet of the avatar's own.
+    """
+    toggle = lambda name, count=1, **more: ("Toggle", {"name": name, "state": does(count), "defaultOn": 0, "slider": 0, **more})   # noqa: E731
+    shows = lambda number, mode=0: ("ObjectToggleAction", {"obj": here(number), "mode": mode})   # noqa: E731
+    at = lambda path, number: {"referencePath": path, "targetObject": here(number)}   # noqa: E731
+    hats = {"enableExclusiveTag": 1}
+    pages = [{"state": {"actions": [{"rid": 1002 + n}]}} for n in range(3)]
+    return [
+        *thing(1000, "Extras", 300, more=[
+            fury(1010, 1000, toggle("Face/Smile", slider=1, defaultSliderValue=0.25), ("BlendShapeAction", {"blendShape": "Smile", "blendShapeValue": 80, "allRenderers": 0, "renderer": here(301)})),
+            fury(1011, 1000, toggle("Looks/Glow", slider=1), ("MaterialPropertyAction", {"renderer2": here(303), "affectAllMeshes": 0, "propertyName": "_EmissionStrength", "propertyType": 0, "value": 3})),
+            fury(1012, 1000, toggle("Looks/Red skin"), ("MaterialAction", {"renderer": here(301), "materialIndex": 0, "mat": {"objRef": ref("Red.mat", 2100000, 2), "id": ""}})),
+            fury(1013, 1000, toggle("Looks/Hat off"), ("AnimationClipAction", {"clip": {"objRef": ref("Hat off.anim", 7400000, 2), "id": ""}})),
+            fury(1014, 1000, toggle("Looks/Scarf and sign", useGlobalParam=1, globalParam="Clothes/Scarf"), shows(1200)),
+            fury(1015, 1000, toggle("Hats/Tall", defaultOn=1, exclusiveTag="hat", **hats), shows(1210)),
+            fury(1016, 1000, toggle("Hats/Flat", 2, exclusiveTag="hat, head", **hats), shows(1220), ("ScaleAction", {"obj": here(1220), "scale": 2})),
+            fury(1017, 1000, toggle("Hats/None", 1, exclusiveTag="hat", exclusiveOffState=1, **hats), ("BlendShapeAction", {"blendShape": "Smile", "blendShapeValue": 100, "allRenderers": 1})),
+            fury(1018, 1000, toggle("Looks/Pages"), ("FlipBookBuilderAction", {"pages": pages}), shows(1230), shows(1240), shows(1250))]),
+        *(o for n, (name, number, on) in enumerate((("Sign", 1200, 0), ("Tall hat", 1210, 0), ("Flat hat", 1220, 0), ("Page 1", 1230, 0), ("Page 2", 1240, 0), ("Page 3", 1250, 0),
+                                                    ("Cap thing", 1260, 0), ("Helper", 1270, 0))) for o in thing(number, name, 300, (2 + n, 1, 0), cube(number, "Red.mat"), on=on)),
+        *thing(1300, "Wardrobe", 300, more=[item(1302, 1300, 103), (114, 1303, "MonoBehaviour", {"m_GameObject": here(1300), "m_Enabled": 1, "m_Script": SCRIPT, "m_Name": "",
+                                                                                              "menuToAppend": NONE, "installTargetMenu": NONE})]),
+        *thing(1310, "Cap", 1301, more=[item(1312, 1310, 102, {"isDefault": 1}), reacts(1313, 1310, m_objects=[{"Object": at("Cap thing", 1260), "Active": 1}])]),
+        *thing(1320, "Cheeks", 1301, more=[item(1322, 1320, 102, {"label": "<b>Cheeks</b>"}), reacts(1323, 1320, m_objects=[{"Object": at("Helper", 1270), "Active": 1}])]),
+        reacts(1273, 1270, m_shapes=[{"Object": at("Body", 304), "ShapeName": "Hide chest", "ChangeType": 1, "Value": 60}]),
+        *thing(1330, "Paint", 1301, more=[item(1332, 1330, 102), reacts(1333, 1330, m_objects=[{"Object": at("Body", 304), "Material": ref("Red.mat", 2100000, 2), "MaterialIndex": 0}])]),
+        *thing(1340, "More", 1301, more=[item(1342, 1340, 103)]), *thing(1350, "Scarf again", 1341, more=[item(1352, 1350, 102, {"automaticValue": 0}, parameter={"name": "Clothes/Scarf"})])]
+
+
 def package(kitsu: bytes, jacket: bytes, single: bytes, cape: bytes, odd: bytes) -> tuple[dict, dict]:
     """({a GUID: (its path, its bytes)}, {a GUID: its .meta}) for sample_library.package(). What's in it:
 
@@ -360,7 +409,8 @@ def package(kitsu: bytes, jacket: bytes, single: bytes, cape: bytes, odd: bytes)
     - Lively.prefab: Kitsu.prefab, whose jacket is of silk, with a menu that resizes and turns an arm, turns the jacket's ribbon, lifts the hat, and
       changes its materials (LIVELY), a patch whose shader leaves all of it out until its toggle's on, and a balloon that's nothing until its is. Wand.prefab: a handle and a star, and a
       VRCFury menu of its own that lifts the star. Posed.prefab: Kitsu.prefab with those things where that menu puts them, all the way.
-    The last ten are in a folder of their own. Shiny.mat has a matcap, half added to its colour where its mask is dark.
+    - Busy.prefab: Kitsu.prefab, whose menu is made by VRCFury's toggles and Modular Avatar's items, of every kind (busy()).
+    The last eleven are in a folder of their own. Shiny.mat has a matcap, half added to its colour where its mask is dark.
     """
     of = {}
     for name, data in (("Kitsu.fbx", kitsu), ("Jacket.fbx", jacket), ("Single.fbx", single), ("Cape.fbx", cape), ("Odd.fbx", odd)):
@@ -484,10 +534,14 @@ def package(kitsu: bytes, jacket: bytes, single: bytes, cape: bytes, odd: bytes)
         "menus": [{"menu": {"objRef": ref("Wand menu.asset", 11400000, 2), "id": ""}, "prefix": ""}], "prms": [], "globalParams": []}))]),
         *thing(20, "Handle", 11, (0, 0.25, 0), cube(20, "Red.mat")), *thing(30, "Star", 11, (0, 0.5, 0), cube(30, "Red.mat")))
     at = lambda number, field, value: [(number, f"{field}.{axis}", v) for axis, v in zip("xyzw", value)]   # noqa: E731
+    files["Busy.prefab"] = text(
+        used(MINE, "Kitsu.prefab", [(inside(WORN_ONE, 204), "m_Materials.Array.data[0]", ref("Silk.mat", 2100000, 2))]), stand_in(300, 4, "Transform", "Kitsu.prefab", 102, MINE),
+        stand_in(301, 137, "SkinnedMeshRenderer", "Kitsu.prefab", inside(KITSU, skin), MINE), stand_in(302, 137, "SkinnedMeshRenderer", "Kitsu.prefab", inside(WORN_ONE, 204), MINE),
+        stand_in(303, 1, "GameObject", "Kitsu.prefab", inside(WORN_ONE, 203), MINE), stand_in(304, 1, "GameObject", "Kitsu.prefab", inside(KITSU, body("GameObject", "Body")), MINE), *busy())
     files["Posed.prefab"] = text(used(MINE, "Kitsu.prefab", [
         *at(inside(KITSU, body("Transform", "Upper Arm_L")), "m_LocalScale", (2, 1.5, 2)), *at(inside(WORN_ONE, inside(COAT, ribbon)), "m_LocalRotation", animators.turned(30, 0, -165)),
         *at(inside(HAT, 11), "m_LocalPosition", (0.25, 2.5, 0)), *at(inside(HAT, 11), "m_LocalScale", (0.5, 0.5, 0.5))]))
-    folder = lambda name: "More" if name in ("Lively.prefab", "Wand.prefab", "Posed.prefab", "Breath.prefab", "Odd.prefab", "Held.prefab", "Held jacket.prefab", "Moved.prefab", "Fitted.prefab", "Sparks.prefab") else "Models" if name.endswith(".fbx") else "Animator" if name.endswith((".controller", ".anim", ".asset")) else "Materials" if name.endswith(".mat") else ""   # noqa: E731
+    folder = lambda name: "More" if name in ("Busy.prefab", "Lively.prefab", "Wand.prefab", "Posed.prefab", "Breath.prefab", "Odd.prefab", "Held.prefab", "Held jacket.prefab", "Moved.prefab", "Fitted.prefab", "Sparks.prefab") else "Models" if name.endswith(".fbx") else "Animator" if name.endswith((".controller", ".anim", ".asset")) else "Materials" if name.endswith(".mat") else ""   # noqa: E731
     return ({GUID[n]: ("/".join(filter(None, ("Assets/Kitsu", folder(n), n))), data) for n, data in files.items()},
             {GUID["Kitsu.fbx"]: meta("Kitsu.fbx", {"Skin": "Skin.mat"}), GUID["Old jacket.fbx"]: meta("Old jacket.fbx", {}), GUID["Single.fbx"]: meta("Single.fbx", {}),
              GUID["Cape.fbx"]: meta("Cape.fbx", {}), GUID["Odd.fbx"]: meta("Odd.fbx", {}) + b"    importBlendShapeDeformPercent: 1\n",

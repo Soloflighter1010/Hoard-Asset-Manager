@@ -59,8 +59,9 @@ In the 3D View, open the sidebar (press **N**) and choose the **Hoard** tab.
 - **Store Page** and **Folder** open the product's page on its store, and its folder in your library. **Open in Hoard** shows
   it in the Hoard app (6.0 or newer).
 
-A big package takes a moment to read. A bar over the 3D View says how far the import has got, from reading it to its last
-texture (0.9.0). The same bar is at the top of the Hoard tab, with a button to stop it. **Esc** stops it too: of several models,
+A big package takes a moment to read. Hoard's mascot shows how far the import has got (0.14.0): it's
+built as an avatar over the 3D View, from a hollow outline to its armature and its colours, and comes to life once everything is in. It's
+at the top of the Hoard tab too, with a button to stop the import. **Esc** stops it too: of several models,
 those that are in already stay. One import runs at a time. An import can be undone like anything else in Blender, several models in
 one step.
 
@@ -194,7 +195,8 @@ and each one made from such a prefab. Outfits and props are under **Prefabs**. I
   which moves where the avatar does but not as it's posed.
 - **Bone collections** (0.7.0). The avatar's bones are in one for each armature it's made of, called what it's called in Unity.
 - **Materials** for Unity's own shaders, lilToon and Poiyomi become Blender's: the picture, colour, see-through parts, normal
-  map, metal, roughness, glow and matcaps (0.7.0). Each matcap is in a frame with its name in the Shader Editor. Outlines, glitter and other
+  map, metal, roughness, glow and matcaps (0.7.0). Each matcap is in a frame with its name in the Shader Editor, and so is each decal
+  of Poiyomi's, and lilToon's second and third colours (0.14.0). Outlines, glitter and other
   effects stay in Unity.
 - **Constraints** (0.7.0), VRChat's and Unity's own, become Blender's on the same bones and parts. What they follow is in a hidden bone collection,
   **Constraints**. A bone that's held, such as a twist bone, can still be posed by hand, on top (0.13.0). One Blender has no match for isn't set, and Hoard says how many there were. Untick **With its constraints** to leave them
@@ -208,12 +210,19 @@ A prefab made with files from another download (an avatar set up in your own pro
 Hoard says how many it couldn't find. If you export a prefab from Unity yourself, keep **Include dependencies** ticked, so
 that all it uses is in the package.
 
+### Avatars with a lot of materials
+
+Blender could freeze on one, or be closed. Now its materials are loaded one at a time, and those there's no room for are left one plain
+colour (0.14.0). **Esc** stops it. **Materials Left Plain**, in Hoard's tab, loads the rest, or only those on what you've selected.
+[The guide](Hoard-for-Blender-Guide#avatars-with-a-lot-of-materials) says more.
+
 ### Toggles
 
 Select an avatar you've imported, or any part of it, and open **Toggles** (0.6.0). Its toggles are there, under the menus they're
-in: the toggles and buttons of its own menu in VRChat, worked out from its animators, and those made with VRCFury. Each one shows or
+in: the toggles and buttons of its own menu in VRChat, worked out from its animators, and those made with VRCFury or Modular Avatar. Each one shows or
 hides what it does in VRChat, and sets the same shape keys, so the body under a jacket is hidden with the jacket on.
 
+- **Its menus open and close** (0.14.0), with a search, a star on what's on by default, and **Reset Toggles** to go back to that.
 - They're kept in your `.blend` file, so they work without the download, and after you rename things.
 - An outfit you put on the avatar adds its own.
 - Turning one off puts its shape keys back as they were when it came in.
@@ -222,7 +231,8 @@ hides what it does in VRChat, and sets the same shape keys, so the body under a 
 - A two-axis puppet is a slider for each way it moves. Toggles can swap a part's material, or leave out tiles of a Poiyomi or lilToon
   material's UV map.
 - They also resize, move and turn bones and parts, and change a material's colours, glow, matcaps and transparency (0.13.0). Your own pose
-  and your own changes to a material are kept. What can't be shown in Blender is counted below them.
+  and your own changes to a material are kept. What can't be shown in Blender is counted below them, and the ghost
+  at the top lists it.
 
 ### Pose controls
 
@@ -250,8 +260,8 @@ see them. Each is an object with Blender's own particles (0.12.0).
   that plays only once has a play button.
 - What's off in Unity begins hidden, and the avatar's own [toggles](#toggles) show and hide its particles too.
 - **To change one,** select it and open the **Particles** tab of Blender's Properties: everything there works on it.
-- **Before you render,** choose **Bake All Physics** in Hoard's **Particles**, or play from the first frame. Blender works particles out frame
-  after frame, so one that you jump to can look wrong until then.
+- **They're right at any frame** you go to (0.14.0). To render from the command line or on a render farm, choose **Bake All Physics** in
+  Hoard's **Particles** first.
 - They look as Unity's do as a whole, but no single particle is where Unity had it. Particles that other particles give off, collisions and
   the light they give aren't brought in, and those that have come out stay behind when what they're on moves.
 - **Black in a Cycles render?** Set the number that **Particles** shows then to 32 or more.
@@ -278,7 +288,7 @@ your [Unity projects](#your-unity-projects), and import one (0.8.0):
   scripts and the scene's sky and fog. Hoard says how many of each it left out, and **What's in It** says so before you import.
 - **Meshes Unity made** (with ProBuilder, say, or a script) aren't in any model file, so they can't come in. Hoard names the parts it
   couldn't put in.
-- **Big scenes** take a while. The bar says how far it's got, and **Esc** stops it and leaves nothing of it behind. A scene in
+- **Big scenes** take a while. The mascot shows how far it's got, and **Esc** stops it and leaves nothing of it behind. A scene in
   a project is only read, where it is.
 - **If memory runs low** (0.8.1), Hoard stops the scene before Windows or Linux would close Blender, takes it back, and says so, with
   room to spare for Blender's undo step of it. Close other programs, untick **With Unity's materials** in **Import Settings**, or import

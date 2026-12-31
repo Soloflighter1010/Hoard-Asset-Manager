@@ -18,7 +18,7 @@ import bpy
 import numpy as np
 from mathutils import Matrix, Quaternion, Vector
 
-from . import contents, particles, shaping
+from . import contents, materials, particles, shaping
 from .shared import dressing, prefabs
 
 TURN = Matrix(((-1, 0, 0, 0), (0, 0, -1, 0), (0, 1, 0, 0), (0, 0, 0, 1)))   # Unity's space to Blender's
@@ -314,6 +314,11 @@ class Assembler:
 
     def run(self) -> None:
         """All of it."""
+        for _ in self.steps():
+            pass
+
+    def steps(self):
+        """All of it, a part at a time: how much is done after each, 0 to 1."""
         self.own: dict = {}
         self.linked: dict = {}               # {(a mesh, its materials): the mesh data that's that}, of a model's objects that are of one mesh
         drawn = [n for n in self.prefab.nodes if n.mesh]
@@ -338,8 +343,9 @@ class Assembler:
                     self.left_out.append(node.name)
                 continue
             sources[node] = (kit, name)
-        bound, rigid = [], []
-        for node, (kit, name) in sources.items():
+        bound, rigid, many = [], [], max(len(sources), 1)
+        for n, (node, (kit, name)) in enumerate(sources.items()):
+            yield 0.3 * n / many
             alike = (kit.data[kit.meshes[name]] if kit else node.mesh, tuple(node.materials) if node.materials is not None else None, self.light.on(node) if self.light else None)
             plain = not (node.skinned or node.bones or node.shapes or node in self.dressed.cut)
             key = alike if self.share is not None and plain else None
@@ -374,12 +380,14 @@ class Assembler:
                 self.hidden.add(ob)
             groups = weighted(ob) if kit is not None else {}
             (bound if groups and (node.skinned or node.bones) else rigid).append((node, ob, base, kit, name, groups))
-        for node, ob in self.made.items():   # (once every copy is made: each starts as the model has it)
+        for n, (node, ob) in enumerate(self.made.items()):   # (once every copy is made: each starts as the model has it)
+            yield 0.3 + 0.3 * n / many
             self.dress(node, ob)
         plans = [(b, self.plan(rig, *b)) for b in bound]
         if rig is not None:
             self.add_bones(rig)
-        for (node, ob, base, _kit, _name, groups), plan in plans:
+        for n, ((node, ob, base, _kit, _name, groups), plan) in enumerate(plans):
+            yield 0.6 + 0.4 * n / len(plans)
             if self.bind(ob, base, groups, *plan):
                 self.unsettled.append(node.name)
         for node, ob, base, kit, name, _groups in rigid:
@@ -585,6 +593,8 @@ class Assembler:
                 given.append(0)
         if self.light and self.light.on(node) is not None:
             self.light.put(node, ob, given)
+        if given:
+            materials.fit(ob)
         keys = ob.data.shape_keys
         if keys is None:
             return
@@ -611,7 +621,8 @@ class Assembler:
         first = self.dressed.from_switches
         for node, name, value in self.dressed.keys[:first]:
             self.past.update(press(whose(node), name, value))
-        for node, name in (*((node, name) for switch in self.dressed.switches for node, name, _ in switch.keys), *self.dressed.watched):
+        for node, name in (*((node, name) for switch in self.dressed.switches for node, name, _ in switch.keys), *self.dressed.watched,
+                           *((None, name) for switch in self.dressed.switches for name, _ in switch.others)):
             for ob in whose(node):   # (as they are with all its toggles off, to go back to)
                 key = shaping.find(ob, name)
                 if key is not None:

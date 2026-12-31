@@ -7,6 +7,7 @@ Blender's material from it, and Look inside finds a material's pictures with it.
 """
 from __future__ import annotations
 
+import math
 import re
 
 from . import unityyaml
@@ -23,9 +24,17 @@ COUNTS = re.compile(r"_(Main|Base)?Color|_MainTex(HSVG|_ST)?|_(Base|BaseColor|Di
                     r"_Metallic(GlossMap(_ST)?)?|_Smoothness|_Gloss(iness|MapScale)|_Mochie(BRDF|Metallic\w*|Roughness\w*)|_MainColorAdjustToggle|_MainHueShift(Toggle)?|_Saturation|"
                     r"_MainBrightness|_MatCap\w*|_Matcap[2-4]?(Mask\w*|Color|Intensity|Border|Normal|Rotation|BaseColorMix|EmissionStrength|Enable|Replace|Multiply|Add|Screen|Mixed|_ST)?|"
                     r"_GlobalMaskTexture\w*|_EnableDissolve|_DissolveAlpha[0-9]?|_DissolveTextureColor|_ShaderOptimizerEnabled|shader_is_using_thry_editor|_LightingMode|"
-                    r"_ForgotToLockMaterial|_LightingRampType")
+                    r"_ForgotToLockMaterial|_LightingRampType|"
+                    r"_Decal(Enabled|Texture|Position|Scale|SideOffset|Rotation|Tiled|Blend(Type|Alpha)|EmissionStrength|OverrideAlpha|HueShift(Enabled)?|SymmetryMode|Color)[1-3]?|"
+                    r"_DecalTexture[1-3]?UV|_DecalColor[1-3]?ThemeIndex|_DecalMask(UV|_ST)?|_Decal[0-3](MaskChannel|FaceMask|GlobalMask\w*)|_GlobalThemeColor[0-3]|"
+                    r"_UseMain(2nd|3rd)Tex|_Color(2nd|3rd)|_Main(2nd|3rd)(Tex(_UVMode|_ST|Angle|IsDecal|ShouldCopy|BlendMode|AlphaMode)?|BlendMask(_ST)?)")
 # lilToon's plain shaders that draw everything (with an outline, or without): its others cut out or fade by the alpha
 _LIL_SOLID = {"df12117ecd77c31469c224178886498e", "efa77a80ca0344749b4f19fdd5891cbe"}
+# How the GUIDs of lilToon's own shaders begin, to tell its materials from those that were its once, and are Poiyomi's now (or the other way round)
+_LILTOONS = set(("00795bf5 0c762f24 0e3ece1b 14006db8 165365ab 1c12a370 1e50f1bc 2683fad6 2bde4bd2 33aad051 33e950d0 34c2907e 381af8ba 3b3957e6 3b4aa199 3c79b10c 3eef4aee "
+                 "3fb94a39 51b2dee0 544c75f5 54bc8b41 55706696 583a8800 59b5e58e 5ba51788 61b4f98a 62df797f 67ed0252 69f861c1 6a77405f 701268c0 71716888 7a7ac427 7e398ea5 "
+                 "7e61dbad 7ec9f85e 82226adb 85d6126c 8773c83a 8a6ef048 8cf5267d 90f83c35 9294844b 94274b8e 9b0c2630 9cf05406 a8d94439 ad219df2 afa1a194 b269573b b957dce3 "
+                 "bbfffd55 bdf24b2e c6d605ee d28e4b78 d6e9e297 d7af54cd dc9ded9f dce3f3e2 df12117e efa77a80 f8d9dfac f96a8982 fba17785 fd68f522").split())
 
 
 class Material:
@@ -112,8 +121,8 @@ def whole_of(material: Material, parent_of) -> Material:
 
 
 def shader_of(m: Material) -> str:
-    """Whose shader a material is for, by the settings only it has: "liltoon", "poiyomi", "urp" or "standard"."""
-    if "_lilToonVersion" in m.floats or "_TransparentMode" in m.floats and "_UseShadow" in m.floats:
+    """Whose shader a material is for, by the settings only it has: "liltoon", "poiyomi", "urp" or "standard". (One that's been another shader's keeps the settings of that.)"""
+    if ("_lilToonVersion" in m.floats or "_TransparentMode" in m.floats and "_UseShadow" in m.floats) and ("_ShaderOptimizerEnabled" not in m.floats or m.shader[:8] in _LILTOONS):
         return "liltoon"
     if any(k in m.floats for k in ("_ShaderOptimizerEnabled", "shader_is_using_thry_editor", "_LightingMode", "_ForgotToLockMaterial")) or \
             "_LightingRampType" in m.floats:
@@ -214,7 +223,7 @@ def look(m: Material) -> dict:
     metal picture's channels, "R", "G", "B" or "A", each is; "-G" for one that says how rough instead), "glow" ([r, g, b]), "strength"
     (of the glow), "glow_mask" (a picture of where it glows), "glow_over" (whether it glows where it's see-through too), "glow_hue" (its hue
     moved by, 0 to 1), "left" (how much of it is left, 0 to 1, by what makes it vanish), "matcaps" ([matcap()'s],
-    the first laid first), "two_sided", "toon"}."""
+    the first laid first), "layers" ([layer()'s], the same: Poiyomi's decals, and lilToon's second and third colours), "two_sided", "toon"}."""
     f, kind = m.floats, shader_of(m)
     first = lambda names, held, otherwise=None: next((held[n] for n in names if n in held), otherwise)   # noqa: E731
     on = lambda name, otherwise=1.0: f.get(name, otherwise) > 0.5   # noqa: E731
@@ -223,6 +232,8 @@ def look(m: Material) -> dict:
            "glow_mask": None, "glow_over": False, "glow_hue": 0.0, "left": 1.0, "metal": None, "metallic": 0.0, "smooth": 0.0, "metal_in": "R", "smooth_in": None, "hsv": None, "alpha": "SOLID", "cutoff": f.get("_Cutoff", 0.5),
            "matcaps": [c for c in (poiyomis_matcap(m, n) for n in ("", "2", "3", "4")) if c] if kind == "poiyomi" else
            [c for c in (liltoons_matcap(m, n) for n in ("", "2nd")) if c] if kind == "liltoon" else [],
+           "layers": [c for c in (poiyomis_decal(m, n) for n in range(4)) if c] if kind == "poiyomi" else
+           [c for c in (liltoons_layer(m, n) for n in ("2nd", "3rd")) if c] if kind == "liltoon" else [],
            "two_sided": f.get("_Cull", 2.0) < 0.5 or f.get("_CullMode", 2.0) < 0.5, "toon": kind in ("liltoon", "poiyomi")}
     if kind == "liltoon":
         mode = whole(f.get("_TransparentMode"), 0)
@@ -309,20 +320,24 @@ def _matcap(picture, colour, strength: float, masks: list, **more) -> dict | Non
     return out if picture and out["strength"] > 0 and any(out[k] > 0 for k in (*MIXES, "glow")) else None
 
 
+def _shared_mask(m: Material, which: int) -> list:
+    """One of four pictures' channels, that all of a Poiyomi material shares (1 to 16), as a matcap's "masks" have one."""
+    held = m.pictures.get(f"_GlobalMaskTexture{(which - 1) // 4}") if 0 < which <= 16 and m.floats.get("_GlobalMaskTexturesEnable", 0.0) > 0.5 else None
+    return [(held, "RGBA"[(which - 1) % 4], False)] if held else []
+
+
 def poiyomis_matcap(m: Material, n: str) -> dict | None:
     """One of Poiyomi's four (the first has no number)."""
     own = "_Matcap" + n
     f = lambda name, otherwise=0.0: m.floats.get(own + name, otherwise)   # noqa: E731
     if f("Enable") < 0.5:
         return None
-    masks, shared = [], whole(f("MaskGlobalMask"))
+    masks = []
+    shared = whole(f("MaskGlobalMask"))
     mask = m.pictures.get(own + "Mask")
     if mask and not (shared and whole(f("MaskGlobalMaskBlendType", 2.0), 2) == 0):
         masks.append((mask, "RGBA"[min(max(whole(f("MaskChannel")), 0), 3)], f("MaskInvert") > 0.5))
-    if 0 < shared <= 16 and m.floats.get("_GlobalMaskTexturesEnable", 0.0) > 0.5:   # (one of four pictures' channels, that all of the material shares)
-        held = m.pictures.get(f"_GlobalMaskTexture{(shared - 1) // 4}")
-        if held:
-            masks.append((held, "RGBA"[(shared - 1) % 4], False))
+    masks += _shared_mask(m, shared)
     said = any(own + name in m.floats for name in ("Replace", "Multiply", "Add", "Screen", "Mixed"))
     return _matcap(m.pictures.get(own), m.colours.get(own + "Color", [1.0, 1.0, 1.0, 1.0]), f("Intensity", 1.0), masks, border=f("Border", 0.43), bumps=min(max(f("Normal", 1.0), 0.0), 1.0),
                    turn=f("Rotation"), tint=f("BaseColorMix"), glow=f("EmissionStrength"), replace=f("Replace", 0.0 if said else 1.0), multiply=f("Multiply"), add=f("Add"), screen=f("Screen"),
@@ -340,6 +355,63 @@ def liltoons_matcap(m: Material, n: str) -> dict | None:
                    bumps=min(max(f("NormalStrength", 1.0), 0.0), 1.0), tint=f("MainStrength"), **{how: 1.0})
 
 
+# How a layer goes over the colour under it, by the number its shader has for that: Blender's word for it, or "MIXED" (half a multiply, half an add)
+_POIYOMI_LAYS = {1: "DARKEN", 2: "MULTIPLY", 5: "LIGHTEN", 6: "SCREEN", 7: "SUBTRACT", 8: "ADD", 9: "OVERLAY", 20: "MIXED"}
+_LILTOON_LAYS = {1: "ADD", 2: "SCREEN", 3: "MULTIPLY"}
+
+
+def _layer(picture, colour, share: float, lays: str, **more) -> dict | None:
+    """A picture laid over a material's colour, somewhere on it: {"picture" (None: one colour), "colour" ([r, g, b], as light), "alpha" (how much of it there
+    is, times the picture's own), "share" (how much of it is laid, 0 to 1), "lays" (how: "MIX", "MULTIPLY"...), "glow" (how strongly it glows), "cuts" (what it
+    does to how see-through the material is: 0 nothing, 1 it's that, 2 times it, 3 and it, 4 less it, 5 the least of both, 6 the most), "clip" (whether there's only one
+    of it), "uv" (which of the mesh's UV maps it goes by), "mirror" (1: as in a mirror down the middle, 2: again on the other half), "turned" (whether it's turned
+    before it's sized), "at", "turn" (radians), "size" (where it is, as Blender's Mapping has them), "masks" (as _matcap()'s), "face" (1: only on the
+    front of a face, 2: on the back), "hue" (moved by, 0 to 1)}. None when it wouldn't be seen."""
+    out = {"picture": picture, "colour": as_light(max(c, 0.0) for c in colour[:3]), "alpha": max(colour[3], 0.0), "share": min(max(share, 0.0), 1.0), "lays": lays, "glow": 0.0, "cuts": 0,
+           "clip": False, "uv": 0, "mirror": 0, "turned": False, "at": [0.0, 0.0], "turn": 0.0, "size": [1.0, 1.0], "masks": [], "face": 0, "hue": 0.0, **more}
+    return out if 0 not in out["size"] and out["alpha"] > 0 and (out["share"] > 0 or out["glow"] > 0 or out["cuts"]) else None
+
+
+def poiyomis_decal(m: Material, k: int) -> dict | None:
+    """One of Poiyomi's four decals (the first has no number in most of its settings): its middle is at a place on the UV map, and it's as big as
+    its scale says, with a little more or less on each side of it."""
+    n = str(k or "")
+    f = lambda name, otherwise=0.0: m.floats.get(f"_Decal{name}{n}", otherwise)   # noqa: E731
+    uv = whole(m.floats.get(f"_DecalTexture{n}UV"), 0)
+    if f("Enabled") < 0.5 or uv not in (0, 1, 2, 3, 7):   # (7: the first one, that something ripples. The others aren't on the mesh)
+        return None
+    theme = whole(m.floats.get(f"_DecalColor{n}ThemeIndex"), 0)
+    colour = m.colours.get(f"_GlobalThemeColor{theme - 1}") if 1 <= theme <= 4 else None
+    colour = colour or m.colours.get("_DecalColor" + n, [1.0, 1.0, 1.0, 1.0])
+    (x, y, *_), (wide, high, *_) = m.colours.get("_DecalPosition" + n, [0.5, 0.5]), m.colours.get("_DecalScale" + n, [1.0, 1.0])
+    left, right, down, up = m.colours.get("_DecalSideOffset" + n, [0.0] * 4)
+    low, size = [x - wide / 2 - left, y - high / 2 - down], [wide + left + right, high + down + up]
+    middle = [x + (right - left) / 2, y + (up - down) / 2]
+    turn = math.radians(f("Rotation"))
+    dx, dy = middle[0] - low[0], middle[1] - low[1]   # (turned about its middle: where its corner is then)
+    at = [middle[0] - (dx * math.cos(turn) + dy * math.sin(turn)), middle[1] - (dy * math.cos(turn) - dx * math.sin(turn))]
+    mask, which = m.pictures.get("_DecalMask"), m.floats.get(f"_Decal{k}MaskChannel", float(k))
+    return _layer(m.pictures.get("_DecalTexture" + n), colour, f("BlendAlpha", 1.0), _POIYOMI_LAYS.get(whole(f("BlendType"), 0), "MIX"), glow=max(f("EmissionStrength"), 0.0),
+                  cuts=min(max(whole(f("OverrideAlpha"), 0), 0), 6), clip=f("Tiled") < 0.5, uv=uv % 7, mirror=min(max(whole(f("SymmetryMode"), 0), 0), 2), turned=True, at=at, turn=-turn, size=size,
+                  masks=[*([(mask, "RGBA"[min(max(whole(which, k), 0), 3)], False)] if mask else []), *_shared_mask(m, whole(m.floats.get(f"_Decal{k}GlobalMask"), 0))],
+                  face=min(max(whole(m.floats.get(f"_Decal{k}FaceMask"), 0), 0), 2), hue=f("HueShift") % 1.0 if f("HueShiftEnabled") > 0.5 else 0.0)
+
+
+def liltoons_layer(m: Material, n: str) -> dict | None:
+    """lilToon's second or third colour ("2nd", "3rd"): repeated and moved as its main picture is, and then turned."""
+    f = lambda name, otherwise=0.0: m.floats.get(f"_Main{n}Tex{name}", otherwise)   # noqa: E731
+    uv = whole(f("_UVMode"), 0)
+    if m.floats.get(f"_UseMain{n}Tex", 0.0) < 0.5 or uv not in (0, 1, 2, 3):
+        return None
+    picture, mask, turn = m.pictures.get(f"_Main{n}Tex"), m.pictures.get(f"_Main{n}BlendMask"), f("Angle")
+    scale, offset = (picture["scale"], picture["offset"]) if picture else ([1.0, 1.0], [0.0, 0.0])
+    x, y = offset[0] - 0.5, offset[1] - 0.5
+    at = [x * math.cos(turn) - y * math.sin(turn) + 0.5, x * math.sin(turn) + y * math.cos(turn) + 0.5]
+    colour, cuts = m.colours.get("_Color" + n, [1.0, 1.0, 1.0, 1.0]), min(max(whole(f("AlphaMode"), 0), 0), 4)
+    return _layer(picture, colour, 1.0, _LILTOON_LAYS.get(whole(f("BlendMode"), 0), "MIX"), cuts=cuts, clip=f("IsDecal") > 0.5, uv=uv, mirror=int(f("ShouldCopy") > 0.5), at=at, turn=turn,
+                  size=list(scale), masks=[(mask, "R", False)] if mask else [])
+
+
 def needed(seen: dict) -> list[str]:
     """The GUIDs of the pictures a look needs."""
     return list(dict.fromkeys(guid for guid, _ in shown(seen)))
@@ -348,7 +420,8 @@ def needed(seen: dict) -> list[str]:
 def shown(seen: dict) -> list[tuple[str, bool]]:
     """[(the GUID of a picture a look needs, whether it's numbers, not colours)]."""
     return list(dict.fromkeys([*((seen[k]["guid"], k in ("normal", "metal", "glow_mask")) for k in ("main", "normal", "emission", "metal", "glow_mask") if seen[k]),
-                               *(p for c in seen["matcaps"] for p in ((c["picture"]["guid"], False), *((mask["guid"], True) for mask, _, _ in c["masks"])))]))
+                               *(p for c in (*seen["layers"], *seen["matcaps"]) for p in (*([(c["picture"]["guid"], False)] if c["picture"] else []),
+                                                                                          *((mask["guid"], True) for mask, _, _ in c["masks"])))]))
 
 
 def pictures(m: Material) -> list[str]:

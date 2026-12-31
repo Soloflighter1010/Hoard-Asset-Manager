@@ -314,7 +314,8 @@ def trail(t: dict) -> dict | None:
         return None
     return {"joined": whole(t.get("mode")) == 1, "of": min(max(num(t.get("ratio"), 1.0), 0.0), 1.0), "life": amount(t.get("lifetime"), 1.0), "wide": amount(t.get("widthOverTrail"), 1.0),
             "sized": str(t.get("sizeAffectsWidth", "1")) == "1", "tinted": str(t.get("inheritParticleColor", "1")) == "1", "colour": colours(t.get("colorOverTrail")),
-            "over": colours(t.get("colorOverLifetime")), "tiled": whole(t.get("textureMode")) == 1}
+            "over": colours(t.get("colorOverLifetime")), "tiled": whole(t.get("textureMode")) == 1,
+            "dies": str(t.get("dieWithParticles", "1")) == "1"}
 
 
 def look(drawn: dict) -> dict:

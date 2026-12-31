@@ -16,7 +16,7 @@ from functools import lru_cache
 
 import bpy
 
-from . import moving, particles, tinting
+from . import loading, moving, particles, tinting
 from .assembling import MASKED, press, trimmed
 from .shared import animators, toggles as reading
 
@@ -24,6 +24,7 @@ HELD = "hoard_toggles"           # on an armature (or an outfit's first part): i
 PART = "hoard_part_"             # on each part, with a prefab's mark after it: which of what that prefab's toggles are about it is
 WORN = "hoard_worn_"             # on the same, with a prefab's mark and a number after it: a material its animators can put on
 LIVE = "hoard_animators_"        # on the same's data (its armature), with a prefab's mark after it: its animators, kept as text (animators.Live)
+MOST_NAMES = 2000                # of its menu's that do nothing here, kept to list
 STEPS = (0.0, 0.25, 0.5, 0.75, 1.0)   # where the panel's buttons put a slider
 _lives: dict[str, tuple[int, object]] = {}   # {a prefab's mark: (how long its kept animators are, as read)}
 
@@ -56,13 +57,13 @@ def keep(work, dressed, holder, others=(), maker=None) -> int:
     tinted = {(mesh, slot) for mesh, slot in looks.get("tints", ())}
     said = {"of": mark, "rest": [bool(v) for v in dressed.rest.values()], "parts": parts,
             "keys": [[which[ob], name, value] for (ob, name), value in work.rested.items() if ob in which],
-            "toggles": [{"name": s.name, "on": s.on, **({"group": s.group} if getattr(s, "group", "") else {}), "shows": [[nodes[node], bool(on)] for node, on in s.shows],
+            "toggles": [{"name": s.name, "on": s.on, **_begun(s), **({"group": s.group} if getattr(s, "group", "") else {}), "shows": [[nodes[node], bool(on)] for node, on in s.shows],
                          "keys": [[None if node is None else which[work.made[node]], name, value] for node, name, value in s.keys if node is None or node in work.made],
                          **_setting(s), **_cuts(s, work, which), **({"together": True} if getattr(s, "together", False) else {}),
                          **({"moves": True} if about & set(getattr(s, "moves", ())) else {}),
                          **({"tints": True} if any((which.get(work.made.get(node)), slot) in tinted for node, slot in getattr(s, "tints", ())) else {})}
                         for s in dressed.switches]}
-    every = len(said["toggles"])
+    named = [t["name"] for t in said["toggles"]]
     said["toggles"] = [t for t in said["toggles"] if does_something(said, t)]
     if not said["toggles"]:
         return 0
@@ -85,9 +86,9 @@ def keep(work, dressed, holder, others=(), maker=None) -> int:
     said["toggles"] = [t for t in said["toggles"] if does_something(said, t)]
     if not said["toggles"]:
         return 0
-    beyond = getattr(dressed, "beyond", 0) + every - len(said["toggles"])
-    if beyond:
-        said["beyond"] = beyond
+    unseen = [*getattr(dressed, "beyond", ()), *(name for name in named if name not in {t["name"] for t in said["toggles"]})]
+    if unseen:
+        said["beyond"], said["unseen"] = len(unseen), [name[:200] for name in unseen[:MOST_NAMES]]
     holder[HELD] = json.dumps([*held(holder), said])
     for ob, n in which.items():
         ob[PART + mark] = n
@@ -96,6 +97,17 @@ def keep(work, dressed, holder, others=(), maker=None) -> int:
             moving.begun(moves, moved, mark)
         _more(holder, said, [(n, ob) for ob, n in which.items()], (_animated(holder, said) or ({}, {}, {}, {}))[2])
     return len(said["toggles"])
+
+
+def _begun(switch) -> dict:
+    """How a toggle begins, kept with it ("begins": whether it's on, or where a slider is), and what it does to the others: "tags" (of those with
+    one in common, only one is on), "last" (it goes on when the last of those goes off), "also" ({another setting: what it sets it to}) and
+    "others" ([[a shape key, its value]]: of an avatar's own meshes, when it's an outfit's)."""
+    setting = getattr(switch, "setting", None)
+    begins = float(setting[1]) if setting and getattr(switch, "slider", False) else bool(switch.on)
+    held = {"tags": list(getattr(switch, "tags", ())), "last": bool(getattr(switch, "last", False)), "also": dict(getattr(switch, "also", {})),
+            "others": [[name, float(value)] for name, value in getattr(switch, "others", ())]}
+    return {"begins": begins, **{k: v for k, v in held.items() if v}}
 
 
 def _more(holder, said: dict, parts: list, told: dict) -> None:
@@ -138,7 +150,7 @@ def _setting(switch) -> dict:
 
 def _live(dressed, said: dict, nodes: dict, work, which: dict, holder, mark: str, more: dict) -> str:
     """The avatar's animators, as text to keep, when it has some its toggles set (or "", with too much to keep): and in said, where what they
-    set is here ("live": {"state": its settings as they are now ("now": files from before 0.13 have them as it begins), "shows": [[which animator, a path, which part, shown with none of them]],
+    set is here ("live": {"state": its settings as they are now ("now": files from before 0.13 have them as it begins), "begun": as it begins, "shows": [[which animator, a path, which part, shown with none of them]],
     "keys": [[the same, which mesh, a shape key, its value with none of them]], "tiles" and "meshes": a mesh's materials that leave tiles
     out, "sizes": {which part: how big it is}, "settings": [[which mesh, a setting of its materials, its value with none of them]], "worn": [[which mesh, which of its materials, [[a GUID, a number, where Blender's is kept], ...]]], the first as it is before
     them}). The materials they can put on are kept on holder's data too, so they stay in the file while they're on nothing. more: what
@@ -167,7 +179,7 @@ def _live(dressed, said: dict, nodes: dict, work, which: dict, holder, mark: str
                 those.append([str(ref[0]), int(ref[1]), name])
             if len(those) > 1:
                 worn.append([which[work.made[node]], int(slot), those])
-    said["live"] = {"now": True, "state": {str(k): v for k, v in kept.state.items()},
+    said["live"] = {"now": True, "state": {str(k): v for k, v in kept.state.items()}, "begun": {str(k): dict(v) for k, v in kept.state.items()},
                     "sizes": {str(nodes[node]): [float(v) for v in node.size] for node in kept.shown if node in nodes and any(abs(v - 1) > 1e-6 for v in node.size)},
                     "settings": [[which[work.made[node]], name, float(value)] for (node, name), value in getattr(kept, "settings", {}).items()
                                  if node in work.made and work.made[node] in which],
@@ -186,6 +198,7 @@ def does_something(said: dict, toggle: dict) -> bool:
     about = {n for n, _ in toggle["shows"]}
     named = {name for _, name, _ in said["keys"]}
     return any(about & set(needs) for needs, _ in said["parts"]) or any(name in named for _, name, _ in toggle["keys"]) or \
+        any(name in named for name, _ in toggle.get("others", ())) or \
         any(toggle.get(k) for k in ("cuts", "swaps", "together", "moves", "tints"))
 
 
@@ -232,6 +245,70 @@ def beyond(text: str) -> int:
         return 0
 
 
+@lru_cache(maxsize=8)
+def unseen(text: str) -> list[tuple[int, str]]:
+    """Those: [(which prefab's, its name)]."""
+    try:
+        return [(n, str(name)) for n, s in enumerate(json.loads(_read(text))) for name in s.get("unseen") or ()]
+    except (KeyError, TypeError):
+        return []
+
+
+@lru_cache(maxsize=8)
+def begins(text: str) -> dict[tuple[int, int], float]:
+    """How they begin, as the avatar does: {(which prefab's, which toggle): 1 for on, 0 for off, or where a slider is, as sliders() has it}.
+    Those kept before Hoard for Blender 0.14 aren't in it."""
+    try:
+        return {(n, i): min(max((float(t["begins"]) - _low(t)) / (1 - _low(t)), 0.0), 1.0) if t.get("slider") else float(bool(t["begins"]))
+                for n, s in enumerate(json.loads(_read(text))) for i, t in enumerate(s["toggles"]) if "begins" in t}
+    except (KeyError, TypeError, ValueError):
+        return {}
+
+
+class Menu:
+    """One of an avatar's menus: name, place (where it is: (which prefab's, "Clothing/Tops")), items ([(which toggle, its name, whether it's on)]),
+    menus (those in it), unseen (the names of what's in it that does nothing here), count (how many toggles are in it and in those) and on (how many are on)."""
+
+    def __init__(self, name: str, place: tuple[int, str]):
+        self.name, self.place = name, place
+        self.items: list[tuple[int, str, bool]] = []
+        self.menus: dict[str, Menu] = {}
+        self.unseen: list[str] = []
+        self.count = self.on = self.hidden = 0
+
+    def within(self, path: str) -> Menu:
+        """The menu at a path in this one, made when it isn't there."""
+        menu = self
+        for name in path.split("/") if path else ():
+            if name not in menu.menus:
+                menu.menus[name] = Menu(name, (menu.place[0], f"{menu.place[1]}/{name}" if menu.place[1] else name))
+            menu = menu.menus[name]
+        return menu
+
+    def total(self) -> None:
+        """Count what's in it."""
+        for menu in self.menus.values():
+            menu.total()
+        self.count = len(self.items) + sum(m.count for m in self.menus.values())
+        self.on = sum(on for *_, on in self.items) + sum(m.on for m in self.menus.values())
+        self.hidden = len(self.unseen) + sum(m.hidden for m in self.menus.values())
+
+
+@lru_cache(maxsize=8)
+def menus(text: str) -> list[Menu]:
+    """The menu each prefab brought, with its submenus: as the avatar has them in VRChat."""
+    tops: dict[int, Menu] = {}
+    for n, i, name, on in listed(text):
+        within, _, own = name.rpartition("/")
+        tops.setdefault(n, Menu("", (n, ""))).within(within).items.append((i, own, on))
+    for n, name in unseen(text):
+        within, _, own = name.rpartition("/")
+        tops.setdefault(n, Menu("", (n, ""))).within(within).unseen.append(own)
+    for top in tops.values():
+        top.total()
+    return [tops[n] for n in sorted(tops)]
+
+
 def _low(toggle: dict) -> float:
     """A slider's least: 0, or -1 for a two-axis puppet's."""
     try:
@@ -258,9 +335,50 @@ def holder_of(ob):
     return None
 
 
+@loading.brings_out
 def switch(holder, which: int, toggle: int, on: bool, value: float | None = None) -> None:
     """Turn one of them on or off, or put a slider at value (0 to 1 of the way from its least to 1). One of a group (an outfit picker's,
-    that's one setting of the avatar's) turns the others of it off."""
+    that's one setting of the avatar's) turns the others of it off, and so does one that VRCFury has only one of on at a time."""
+    those = held(holder)[which]["toggles"]
+    about = those[toggle]
+    on = bool(value) if value is not None and about.get("slider") else on
+    tags = set(map(str, about.get("tags") or ()))
+    with_it = [n for n, t in enumerate(those) if n != toggle and tags & set(map(str, t.get("tags") or ()))]
+    for n in with_it if on else ():
+        if those[n]["on"]:
+            _press(holder, which, n, False)
+    _press(holder, which, toggle, on, value)
+    if with_it and not on and not any(those[n]["on"] for n in with_it):
+        last = next((n for n in with_it if those[n].get("last")), None)
+        if last is not None:
+            _press(holder, which, last, True)
+
+
+@loading.brings_out
+def reset(holder) -> None:
+    """Put every one of them back as it is when the avatar begins: what its animators go by at once, and then the others."""
+    every = held(holder)
+    for which, said in enumerate(every):
+        live = _unpacked(holder, said)
+        begun = said["live"].get("begun") if live is not None and isinstance(said.get("live"), dict) else None
+        if not isinstance(begun, dict):
+            continue
+        try:
+            said["live"].update({"now": True, "state": {str(k): dict(v) for k, v in begun.items()}})
+            _is_now(said, live, _state(said, live))
+        except WRONG:
+            continue
+        holder[HELD] = json.dumps(every)
+        _settle(holder, every, which)
+    text = str(holder.get(HELD))
+    first, now, at = begins(text), {(n, i): on for n, i, _, on in listed(text)}, sliders(text)
+    changed = [k for k, v in first.items() if (abs(at[k] - v) > 1e-3 if k in at else now.get(k) != bool(v))]
+    for k in sorted(changed, key=lambda k: first[k]):   # (what's to be off first: one of an outfit picker's can take the others with it)
+        _press(holder, *k, bool(first[k]), first[k] if k in at else None)
+
+
+def _press(holder, which: int, toggle: int, on: bool, value: float | None = None) -> None:
+    """switch(), without those that VRCFury turns off with it."""
     every = held(holder)
     said = every[which]
     about, live = said["toggles"][toggle], _unpacked(holder, said)
@@ -271,12 +389,12 @@ def switch(holder, which: int, toggle: int, on: bool, value: float | None = None
         try:
             state = _state(said, live)
             live.set(state, str(param), to, int(whose))
+            told = {(live.place(str(param), int(whose)), str(param))}
+            for other, then in (about.get("also") or {}).items():
+                live.set(state, str(other), float(then) if on else 0.0, 0)
+                told.add((0, str(other)))
             said["live"].update({"now": True, "state": {str(k): v for k, v in state.items()}})
-            for t in _settable(said):
-                if t["set"][0] == param and live.place(str(param), int(t["set"][2])) == live.place(str(param), int(whose)):
-                    if t.get("slider"):
-                        t["value"] = min(max(to, _low(t)), 1.0)
-                    t["on"] = abs(t["value"]) > 1e-6 if t.get("slider") else abs(to - float(t["set"][1])) < 1e-3
+            _is_now(said, live, state, told)
         except WRONG:
             return
         holder[HELD] = json.dumps(every)
@@ -290,6 +408,18 @@ def switch(holder, which: int, toggle: int, on: bool, value: float | None = None
                 _switch(holder, which, n, False)
     for n in (toggle, *same):
         _switch(holder, which, n, on)
+
+
+def _is_now(said: dict, live, state: dict, told: set | None = None) -> None:
+    """Have each toggle that sets one of its animators' settings say whether it's on, and each slider where it is. told: only those that set one
+    of these [(whose, a setting)]."""
+    for t in _settable(said):
+        param, one, whose = str(t["set"][0]), float(t["set"][1]), int(t["set"][2])
+        if told is None or (live.place(param, whose), param) in told:
+            is_now = live.value(state, param, whose)
+            if t.get("slider"):
+                t["value"] = min(max(is_now, _low(t)), 1.0)
+            t["on"] = abs(t["value"]) > 1e-6 if t.get("slider") else abs(is_now - one) < 1e-3
 
 
 def _switch(holder, which: int, toggle: int, on: bool) -> None:
@@ -331,7 +461,10 @@ def _show(ob, shown: bool) -> bool:
 
 
 def _woken(systems: list) -> None:
-    """Have the particles of systems that now show be where they should be."""
+    """Have the particles of systems that now show be where they should be: those that play once do so now, as they do in Unity when they're switched on."""
+    for ob in systems:
+        if ob[particles.MARK] == "once":
+            particles.play(bpy.context, ob)
     if systems:
         particles.woken(bpy.context, systems)
 
@@ -497,4 +630,6 @@ def _value(every: list[dict], parts: list[list], lives: list, ob, name: str) -> 
             lit += [live[1][(n, name)] for n in sorted(mine) if (n, name) in live[1]]
         lit += [value for t in said["toggles"] if t["on"] and (live is None or "set" not in t)
                 for n, key, value in t["keys"] if key == name and (mine if n is None else n in mine)]
+        if live is None or not any((n, name) in live[1] for n in mine):   # (what an outfit's set on the avatar it's on, that its animators don't know of)
+            lit += [value * (float(t["value"]) if t.get("slider") else 1.0) for t in said["toggles"] if t["on"] and mine for key, value in t.get("others") or () if key == name]
     return (lit[-1:] or was)[0]

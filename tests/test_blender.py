@@ -87,7 +87,7 @@ def everything(folder: Path) -> dict:
     return {p.relative_to(folder).as_posix(): (p.stat().st_mtime_ns, p.stat().st_size) for p in folder.rglob("*")}
 
 
-AVATARS = [f"{name}.prefab" for name in ("All unpacked", "Breath", "Fitted", "Held", "Kitsu", "Lively", "Mine again", "Mine", "Plain", "Posed", "Unpacked")]   # of the sample's
+AVATARS = [f"{name}.prefab" for name in ("All unpacked", "Breath", "Busy", "Fitted", "Held", "Kitsu", "Lively", "Mine again", "Mine", "Plain", "Posed", "Unpacked")]   # of the sample's
 
 
 class WhichPrefabsAreAvatars(Built):
@@ -424,6 +424,35 @@ class YourUnityProjects(Built):
         near = [m["name"] for m in self.contents._beside(jacket, held.looks[()])]
         self.assertEqual(near[0], "Trim", "the nearest first")
         self.assertEqual((near.count("Trim"), near.count("Base")), (1, 0), "and none from another product's folder")
+
+
+class WhatPicturesTake(Built):
+    """How much of a computer's memory a picture takes, by its file's head (memory.picture), and what its graphics card has."""
+
+    def test_by_its_head(self):
+        import struct
+        memory, folder = self.memory, Path(self.enterContext(tempfile.TemporaryDirectory())) if hasattr(self, "enterContext") else Path(self._folder())
+        png = lambda bits: b"\x89PNG\r\n\x1a\n" + struct.pack(">I4sIIB", 13, b"IHDR", 4096, 2048, bits) + bytes(20)   # noqa: E731
+        jpeg = b"\xff\xd8" + b"\xff\xe1" + struct.pack(">H", 5000) + bytes(4998) + b"\xff\xc4\x00\x04ab" + b"\xff\xc2" + struct.pack(">HBHH", 17, 8, 2048, 4096) + bytes(20)
+        tiff = lambda o, mark: mark + struct.pack(o + "IH", 8, 3) + b"".join(struct.pack(o + "HHI", w, k, n) + v for w, k, n, v in (   # noqa: E731
+            (256, 3, 1, struct.pack(o + "Hxx", 4096)), (257, 4, 1, struct.pack(o + "I", 2048)), (258, 3, 1, struct.pack(o + "Hxx", 16))))
+        small, large = (4096 * 2048 * 4, 4096 * 2048 * 16 // 3), (4096 * 2048 * 16, 4096 * 2048 * 32 // 3)
+        for name, data, takes in (("a.png", png(8), small), ("b.png", png(16), large), ("c.jpg", jpeg, small), ("d.psd", b"8BPS" + struct.pack(">H6xHIIHH", 1, 4, 2048, 4096, 8, 3) + bytes(20), small),
+                                  ("e.tif", tiff("<", b"II*\0"), large), ("f.tif", tiff(">", b"MM\0*"), large), ("g.bmp", b"BM" + bytes(16) + struct.pack("<ii", 4096, -2048) + bytes(20), small),
+                                  ("h.dds", b"DDS " + struct.pack("<IIII", 124, 0, 2048, 4096) + bytes(20), small), ("i.TGA", bytes(12) + struct.pack("<HHBB", 4096, 2048, 32, 0) + bytes(20), small),
+                                  ("j.exr", bytes(1000), (8000, 8000)), ("k.png", png(8)[:20], (160, 160)), ("l.jpg", b"\xff\xd8\xff", (24, 24)), ("m.jpg", b"\xff\xd8" + bytes(100), (816, 816))):
+            path = folder / name
+            path.write_bytes(data)
+            self.assertEqual(memory.picture(str(path)), takes, name)
+        self.assertEqual(memory.picture(str(folder / "gone.png")), (0, 0))
+
+    def test_a_cards_memory(self):
+        memory = self.memory
+        two = [("Some Graphics 770", 1 << 27), ("Maker Fast 9000", 8 << 30), ("Maker Fast 9000 Ti", 12 << 30)]
+        for called, found, has in (("Maker Fast 9000/PCIe/SSE2", two, 8 << 30), ("Maker Fast 9000 Ti/PCIe/SSE2", two, 12 << 30), ("Some(R) Graphics 770", two, None), ("Other", two, None), ("Other", two[1:2], 8 << 30), ("Other", [], None)):
+            self.assertEqual(memory._card(called, found), has, called)
+        much = memory.graphics("whatever this computer has")
+        self.assertTrue(much is None or much > 0, much)
 
 
 class ProductsPictures(Built):
@@ -897,7 +926,7 @@ class TheAddOn(Built):
     def words() -> set:
         """Everything the add-on says: say()'s, what's drawn, and why something couldn't be done."""
         out, drawn = set(), {"text", "name", "description"}
-        for f in ("library", "contents", "importing", "panel", "credits", "unpacking", "seeing", "picturing", "sending", "keeping", "carrying", "dragging", "preparing", "progressing", "particles", "prefabs"):   # (prefabs: Hoard's own, whose words it says)
+        for f in ("library", "contents", "importing", "panel", "credits", "unpacking", "loading", "seeing", "picturing", "sending", "keeping", "carrying", "dragging", "preparing", "progressing", "particles", "prefabs"):   # (prefabs: Hoard's own, whose words it says)
             tree = ast.parse(((REPO / "hoard" if f == "prefabs" else SOURCE) / f"{f}.py").read_text("utf-8"))
             for n in ast.walk(tree):
                 if isinstance(n, ast.Call):

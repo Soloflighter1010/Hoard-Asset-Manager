@@ -8,12 +8,12 @@ a model you send there.
 """
 import bpy
 
-from . import dragging, importing, panel, particles, picturing, preparing, session, sketching, words
+from . import dragging, importing, loading, panel, particles, picturing, preparing, session, sketching, words
 
 bl_info = {
     "name": "Hoard",
     "author": "SoloFlighter",
-    "version": (0, 13, 0),
+    "version": (0, 14, 0),
     "blender": (4, 0, 0),
     "location": "3D View > Sidebar > Hoard",
     "description": "Import the assets you've downloaded with the Hoard app",
@@ -33,10 +33,12 @@ def register():
         bpy.utils.register_class(c)
     bpy.types.WindowManager.hoard = bpy.props.PointerProperty(type=panel.HoardAsk, options={"SKIP_SAVE"})
     particles.start()
+    loading.start()
 
 
 def unregister():
     """Switched off: whatever it was reading stops, and nothing of it is left behind."""
+    loading.stop()
     particles.stop()
     picturing.stop()
     sketching.end()

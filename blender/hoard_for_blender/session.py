@@ -58,6 +58,7 @@ class Session:
         self.sketching: dict | None = None        # those another Blender is drawing now
         self.parts: dict = {}                     # what each prefab you've asked about is made of
         self.open_parts: str | None = None        # and the one that's shown
+        self.menus_open: dict = {}                # an avatar's menus you've opened or closed, among its toggles
         self.spent = 0.0                          # seconds spent reading pictures, since the panel last waited for more
         self.quiet = False                        # rows and choices are being set here, not by you
         self.drawing: dict | None = None          # a picture of something of yours that's being drawn (picturing.py)
@@ -65,6 +66,7 @@ class Session:
         self.bringing = None                      # the product it's from (or the last one was),
         self.coming_in = ""                       # what it brings in, in words,
         self.bar = None                           # and how far it's got (progressing.Bar)
+        self.alive = None                         # the last one's, while it's still seen
         self.dragging = False                     # a material's name is held down, or dragged (dragging.py)
         self.drawn = False                        # the files have been drawn since that began
         self.ended = False
@@ -89,6 +91,7 @@ def start() -> None:
 def opened(*_args) -> None:
     """Another file was opened, or a new one begun: the panel's lists start empty there, so they're filled again."""
     state.used_cache, state.importing = (0.0, None, []), False
+    state.menus_open.clear()
     _no_bar()
     if state.lib is not None:
         fill()
@@ -111,10 +114,13 @@ def end() -> None:
 
 
 def _no_bar() -> None:
-    """An import's bar goes, whatever became of the import."""
+    """How far an import has got isn't shown any more, whatever became of the import."""
     if state.bar is not None:
         state.bar.over()
         state.bar = None
+    if state.alive is not None:
+        state.alive.gone()
+        state.alive = None
 
 
 def preferences():
