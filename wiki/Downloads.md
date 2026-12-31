@@ -263,8 +263,8 @@ ETag, date and size, in `.part-info`), and only resumes when the store says it's
 
 - **Search** matches names, creators, tags and file names, with the Library's prefixes (`type:zip` is a kind of
   file here: see [Finding things](Library#finding-things)). Filter by store, creator, tag or **File types**, and
-  sort by name, creator, store, **Recently added** or **Largest**. The sort you choose is the Library's too, and Hoard
-  remembers it next time it starts (5.0); **Largest** is only here, so the Library sorts by name meanwhile.
+  sort by name, creator, store, **Recently added** or **Largest first**. The sort you choose is the Library's too, and Hoard
+  remembers it next time it starts (5.0); **Largest first** is only here, so the Library sorts by name meanwhile.
 - Open a product to see its files, sizes and folder. **Open folder** opens it in Explorer (or Finder), **Show in
   folder** shows one file there, and **Copy path** copies the folder's location.
 - A file that's been moved or deleted since it was downloaded shows as missing. **Rescan** (in the **Menu**) checks the

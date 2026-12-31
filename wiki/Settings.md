@@ -143,11 +143,11 @@ the field. The title bar says **Saved**.
   set**. Set a product's target price with **Target** on its tile in a wishlist (see [Sets](Sets)): a product that
   reaches it, from above it, is always news, and its message says so.
 - **Appearance** (from 3.2):
-  - **Language** (from 3.3): **Match my computer**, **English**, **日本語** (Japanese) or **한국어** (Korean). Match
-    my computer uses the first of these your system or browser asks for, and English if it asks for none of them.
+  - **Language** (from 3.3): **Match my computer**, **English**, **日本語** (Japanese), **한국어** (Korean) or
+    **Português (Brasil)** (from 6.0). Match my computer uses the first of these your system or browser asks for, and English if it asks for none of them.
     The page reloads in the language you choose. Your product names, creators, tags and files are never
-    translated. The task log, Hoard for Unity and the website are in English. The Japanese and Korean were made
-    with AI help, so some wording may be off: [tell us](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=translation.yml) when something reads wrong.
+    translated. The task log, Hoard for Unity and the website are in English. The Japanese, Korean and Portuguese
+    were made with AI help, so some wording may be off: [tell us](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=translation.yml) when something reads wrong.
   - **Match my computer**, **Light** or **Dark**: Hoard follows your computer's light or dark setting, or stays the
     one you choose.
   - **A theme**, each in a light and a dark version. Settings shows them in tabs (5.3.4), each theme a card with

@@ -1,4 +1,4 @@
-<!-- Translated from Hoard-for-Blender-Guide (English 2b1489ddab60). When the English page changes: python3 scripts/wiki_translations.py --diff -->
+<!-- Translated from Hoard-for-Blender-Guide (English d1b4f7aa3e65). When the English page changes: python3 scripts/wiki_translations.py --diff -->
 <p><sub><a href="Hoard-for-Blender-Guide">English</a> · <a href="Hoard-for-Blender詳しいガイド">日本語</a> · <b>한국어</b> · AI의 도움을 받아 영어판에서 번역한 페이지예요. 영어판과 내용이 다르면 영어판이 맞는 정보예요. 이상한 번역을 찾으면 <a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=translation.yml">번역 수정</a>으로 알려 주세요.</sub></p>
 
 [Hoard for Blender](Hoard-for-Blender-사용법)의 모든 것을 하나씩 설명하는 페이지예요. 모든 버튼과 설정, 가져오기가 파일에 무엇을 하는지, 메시지가 무슨 뜻인지 알 수 있어요. 무엇을 할 수 있는지 빠르게 보고 싶다면 [Hoard for Blender 사용법](Hoard-for-Blender-사용법)이 더 짧아요.
@@ -173,7 +173,7 @@ Hoard의 약속을 어긴 상품도 목록에서 빠져요. 평범한 글자가 
 - **Unity로 보내기:** 모델을 Unity 프로젝트로 보내요. 보낼 프로젝트가 Hoard에 있을 때 나와요. [Unity로 보내기](#unity로-보내기)를 보세요.
 - **이 파일에서 쓰는 것:** `.blend` 파일이 쓰는 것과 크레딧 목록. [이 파일에서 쓰는 것과 크레딧](#이-파일에서-쓰는-것과-크레딧)을 보세요.
 
-탭은 Blender의 언어에 맞춰 영어, 일본어, 한국어로 나와요.
+탭은 Blender의 언어에 맞춰 영어, 일본어, 한국어, 브라질 포르투갈어로 나와요.
 
 ## 선택한 상품
 
@@ -969,7 +969,7 @@ Hoard 전체의 [문제 해결](문제-해결)을 보세요. 거기서 **문제 
 
 ### 어떤 언어로 쓸 수 있나요?
 
-Blender의 언어에 맞춰 영어, 일본어, 한국어예요.
+Blender의 언어에 맞춰 영어, 일본어, 한국어, 브라질 포르투갈어예요.
 
 ### 무료인가요?
 

@@ -1,4 +1,4 @@
-<!-- Translated from Hoard-and-Other-Tools (English 9a1d9dbc4bf7). When the English page changes: python3 scripts/wiki_translations.py --diff -->
+<!-- Translated from Hoard-and-Other-Tools (English 3dd11bbc96cd). When the English page changes: python3 scripts/wiki_translations.py --diff -->
 <p><sub><a href="Hoard-and-Other-Tools">English</a> · <a href="Hoardとほかのツール">日本語</a> · <b>한국어</b> · AI의 도움을 받아 영어판에서 번역한 페이지예요. 영어판과 내용이 다르면 영어판이 맞는 정보예요. 이상한 번역을 찾으면 <a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=translation.yml">번역 수정</a>으로 알려 주세요.</sub></p>
 
 VRChat 크리에이터가 쓰는 도구는 Hoard만 있는 게 아니에요. 자주 이야기되는 건 VRChat 공식 **Creator Companion**(VCC), **ALCOM**, **KonoAsset** 세 가지예요. 저마다 하는 일이 다르고, 여러 개를 함께 쓰는 사람도 많아요.
@@ -24,7 +24,7 @@ VRChat 크리에이터가 쓰는 도구는 Hoard만 있는 게 아니에요. 자
 | **Unity 프로젝트** | 라이브러리의 상품을 넣어서 만들기(VRChat 템플릿, 또는 빈 프로젝트), 패키지와 저장소, 백업, Git 소스 관리 | 템플릿으로 만들기, 기존 프로젝트 추가, 마이그레이션, 백업, 패키지, 다른 사람의 저장소(2.1.0부터) | 템플릿으로 만들기(내 템플릿도, 1.1.0부터), 백업, Unity 버전 바꾸기, 마이그레이션, 패키지와 저장소 | 없음 |
 | **Unity 안에서** | Hoard for Unity: 창에서 라이브러리 보기, 상품과 세트 가져오기, 크레딧 | VRChat SDK | 없음 | 없음 |
 | **운영체제** | Windows, macOS, Linux | Windows 10, 11(macOS와 Linux에서는 일부를 명령줄로) | Windows, macOS, Linux(Linux는 커뮤니티 지원) | Windows 10, 11 |
-| **언어** | 영어, 일본어, 한국어 | 영어 | 영어, 일본어, 한국어, 독일어, 프랑스어, 중국어(간체, 번체) | 일본어, 영어, 중국어(간체) |
+| **언어** | 영어, 일본어, 한국어, 포르투갈어(브라질) | 영어 | 영어, 일본어, 한국어, 독일어, 프랑스어, 중국어(간체, 번체) | 일본어, 영어, 중국어(간체) |
 | **가격** | 무료 | 무료 | 무료 | 무료 |
 | **소스** | 오픈 소스(MIT 라이선스) | VRChat 자체 앱으로, 오픈 소스가 아님 | 오픈 소스(MIT 라이선스) | 오픈 소스(MIT 라이선스) |
 

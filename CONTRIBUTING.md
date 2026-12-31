@@ -33,8 +33,8 @@ A pull request is reviewed and merged by the maintainer. Only the maintainer's r
 - **The safety rules.** Every store request goes through `hoard/egress.py`; files are written with
   `write_file_safely`; store text is escaped; every page request goes through `api()`. The wiki's Development page
   lists them all, and the security tests enforce them.
-- **Words, translated.** Everything the pages show is in Japanese and Korean too (`hoard/web/i18n/ja.json` and
-  `ko.json`): `tests/test_i18n.py` finds what isn't. If you don't speak them, say so in the pull request, and a
+- **Words, translated.** Everything the pages show is in Japanese, Korean and Brazilian Portuguese too (`ja.json`,
+  `ko.json` and `pt-BR.json` in `hoard/web/i18n/`): `tests/test_i18n.py` finds what isn't. If you don't speak them, say so in the pull request, and a
   translation will be added before it's merged.
 - **The wiki.** A change people will see is described in `wiki/` (in plain words: what happens and what to do,
   buttons named as they appear). When an English page changes, its Japanese and Korean pages are updated too;

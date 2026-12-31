@@ -24,6 +24,8 @@ class Notify(IsolatedTestCase):
                          "新しい商品2件とアップデート1件が見つかりました。Hoardを開いて、ダウンロードするものを選んでください。")
         self.assertEqual(notify.found_text({"new": 0, "updates": 3}, "ko"),
                          "업데이트 3개를 찾았어요. Hoard를 열어 다운로드할 것을 고르세요.")
+        self.assertEqual(notify.found_text({"new": 1, "updates": 1}, "pt-BR"),
+                         "1 produto novo e 1 atualização encontrados. Abra o Hoard para escolher o que baixar.")
         self.assertEqual(notify.found_text({"new": 1, "updates": 0}, "fr"), "Found 1 new product. Open Hoard to choose what to download.")
 
     def sent(self, platform, which=lambda name: "/usr/bin/" + name, text="Found 'it'; $(rm -rf ~)"):

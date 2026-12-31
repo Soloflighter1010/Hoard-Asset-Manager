@@ -154,11 +154,11 @@
           <label class="la-pick" class:off={!found.whole}><input type="radio" name="laWay" value={0} bind:group={way} onchange={draw} disabled={!found.whole || adding}>
             <span><b>{tr("One product")}</b><span class="la-dim">{found.whole ? found.one.name
               : tr("Hoard's downloads folder is inside this one, so it can't be added whole.")}</span></span>
-            {#if found.suggest === 0 && found.whole}<i class="la-chip">{tr("Suggested")}</i>{/if}</label>
+            {#if found.suggest === 0 && found.whole}<i class="la-chip">{tr("Recommended")}</i>{/if}</label>
           {#each ways as w (w.depth)}
             <label class="la-pick"><input type="radio" name="laWay" value={w.depth} bind:group={way} onchange={draw} disabled={adding}>
               <span><b>{tr(WAYS[w.depth])}</b><span class="la-dim">{products(w.count)}</span></span>
-              {#if found.suggest === w.depth}<i class="la-chip">{tr("Suggested")}</i>{/if}</label>
+              {#if found.suggest === w.depth}<i class="la-chip">{tr("Recommended")}</i>{/if}</label>
           {/each}
           {#if moreWays}<button type="button" class="linkish" data-la="ways" onclick={() => { everyWay = true; }}>{tr("My products are further down")}</button>{/if}
         </fieldset>

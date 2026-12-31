@@ -74,12 +74,12 @@ class WhoSaysSo(IsolatedTestCase):
             self.assertFalse(adult.by_tags([clean_tag(tag)]), tag)
         self.assertEqual({t for t in adult.TAGS if clean_tag(t) != t}, set(), "each as Hoard keeps a tag")
         for name in ("Body [Adults Only]", "Outfit (uncensored)", "衣装 成年向け", "素体 18歳以上", "テクスチャ 無修正",
-                     "アバター NSFW対応", "ＮＳＦＷ 衣装", "의상 성인 전용", "바디 19세 이상", "청소년 이용불가 의상",
+                     "アバター NSFW対応", "ＮＳＦＷ 衣装", "의상 성인 전용", "바디 19세 이상", "청소년 이용불가 의상", "Roupa sem censura", "Vestido para maiores de 18", "Pack [+18]",
                      "의상 미성년자 구매불가"):
             self.assertTrue(adult.by_name(name), name)
         for name in ("Mature Look Hair", "Sexy Dress", "Nude Heels", "Lingerie Set", "大人っぽい服", "セクシーな衣装",
                      "水着セット", "R-15 Outfit", "15禁 衣装", "Avatar (NSFW非対応)", "No NSFW Body", "Body non-R18",
-                     "NSFW-free outfit", "非R18版", "의상 NSFW 미지원", "성인 남성 아바타", "섹시 드레스", "Adult Body Base"):
+                     "NSFW-free outfit", "非R18版", "의상 NSFW 미지원", "성인 남성 아바타", "섹시 드레스", "Adult Body Base", "Lobo adulto", "Pack +18 poses"):
             self.assertFalse(adult.by_name(name), name)
 
     def test_what_a_stores_page_says(self):

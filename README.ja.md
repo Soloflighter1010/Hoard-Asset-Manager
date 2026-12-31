@@ -190,7 +190,7 @@ HoardのウィンドウはMicrosoft Edge WebView2を使います(Windows 11に�
 
 詳しくはWikiの[ストア](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/ストア)をご覧ください。
 
-そのほかは **設定** にあります。ファイルの保存先、テーマ、文字の大きさ、ディスレクシア向けフォント、言語(English、日本語、한국어)などです。すべての機能はコマンドラインからも使えます(スクリプトやデスクトップのないコンピューター向け): [docs/COMMAND-LINE.md](docs/COMMAND-LINE.md)(英語)
+そのほかは **設定** にあります。ファイルの保存先、テーマ、文字の大きさ、ディスレクシア向けフォント、言語(English、日本語、한국어、6.0ベータではPortuguêsも)などです。すべての機能はコマンドラインからも使えます(スクリプトやデスクトップのないコンピューター向け): [docs/COMMAND-LINE.md](docs/COMMAND-LINE.md)(英語)
 
 <a id="hoard-in-unity"></a>
 ## UnityでHoardを使う

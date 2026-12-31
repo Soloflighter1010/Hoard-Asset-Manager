@@ -66,7 +66,7 @@ at the top of the Hoard tab too, with a button to stop the import. **Esc** stops
 those that are in already stay. One import runs at a time. An import can be undone like anything else in Blender, several models in
 one step.
 
-It's in English, Japanese and Korean, whichever Blender is in.
+It's in English, Japanese, Korean and Brazilian Portuguese, whichever Blender is in.
 
 ## Seeing what's in a download
 

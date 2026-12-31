@@ -16,7 +16,7 @@ function fmtSize(n) {
   if (n == null) return "";
   const u = ["B", "KB", "MB", "GB", "TB"]; let i = 0;
   while (n >= 1024 && i < u.length - 1) { n /= 1024; i++; }
-  return (i ? n.toFixed(n < 10 ? 1 : 0) : n) + " " + u[i];
+  return (i ? decimals(n, n < 10 ? 1 : 0) : n) + " " + u[i];
 }
 // A tile's letters, colour and file type, for a download with no picture.
 function placeholder(a) {
@@ -181,7 +181,7 @@ function renderViews() {
   const onDisk = DATA.assets.filter(takesSpace).reduce((t, a) => t + a.size, 0);   // Disk space: its count is the size
   HoardUI.views.show($("#views"), Object.keys(VIEWS).filter(v => v === "downloads" || v === "updates" || v === state.view || n(v)
       || (v === "hidden" && p.pin_set) || (v === "space" && onDisk)).map(v =>
-    ({ key: v, label: VIEWS[v], icon: VIEW_ICONS[v], count: viewCount(v, n(v), !!whenChecked(), onDisk), checked: state.view === v,
+    ({ key: v, label: viewName(VIEWS[v]), icon: VIEW_ICONS[v], count: viewCount(v, n(v), !!whenChecked(), onDisk), checked: state.view === v,
        locked: v === "hidden" && !p.unlocked })));
   const bar = $("#viewBar");   // (the view's note, ui/ViewBar.svelte: Hidden's with Bring in all 18+ products, issue #450)
   const local = state.store === "Local" && state.view === "downloads" && featureOn("local") ? localBar() : null;
@@ -654,7 +654,8 @@ function renderIntegrity() {
   const done = v.checked && v.complete, bad = done && (v.changed || v.missing || v.data_changed);
   // (Disk space's own note on files not checked yet has the same Check now: one is enough)
   const offered = state.view === "space" && SPACE && !SPACE.failed && SPACE.unchecked;
-  HoardUI.lists.show(el, "integrity", { when, warn: bad ? { summary: v.summary, listed: !!v.listed } : null, summary: done && !bad ? v.summary : null,
+  const summary = tr(v.summary || "");
+  HoardUI.lists.show(el, "integrity", { when, warn: bad ? { summary, listed: !!v.listed } : null, summary: done && !bad ? summary : null,
     every: every ? tr("Hoard checks {0} as part of its routine check (Settings).", tr(every)) : tr("Hoard checks only when you ask (Settings)."), check: !offered }, tr);
 }
 // Issue #231: the files the last check found changed or missing, each with what can be done about it: a change kept as

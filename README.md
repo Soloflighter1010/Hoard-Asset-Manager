@@ -238,7 +238,7 @@ This part is optional. If you buy from Booth, Gumroad, Payhip or itch.io, Hoard 
 More in the wiki: [Stores](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/Stores).
 
 **Settings** has the rest: where files go, the theme, text size, a dyslexia-friendly font, and the language (English,
-日本語 or 한국어). Everything also works from the command line, for scripts and computers without a desktop:
+日本語, 한국어 or, in the 6.0 beta, Português). Everything also works from the command line, for scripts and computers without a desktop:
 [docs/COMMAND-LINE.md](docs/COMMAND-LINE.md).
 
 ## Hoard in Unity
@@ -497,7 +497,7 @@ The Library, Downloads and Local share your tags. More in the wiki:
 ## Made with AI
 
 Most of Hoard's code, design and documentation was written by an AI assistant (Anthropic's Claude),
-directed and tested by the maintainer. That includes the Japanese and Korean translations of the app and of this
+directed and tested by the maintainer. That includes the Japanese, Korean and Brazilian Portuguese translations of the app and of this
 README, so some of their wording may be off: [tell us](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=translation.yml) when something reads wrong.
 [AI-DISCLOSURE.md](AI-DISCLOSURE.md) explains what that means for you. Hoard itself doesn't use AI, and your data
 never goes to one.

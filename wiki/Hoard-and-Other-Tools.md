@@ -27,7 +27,7 @@ the bottom.
 | **Unity projects** | Make one (VRChat's templates, or blank) with products from your library; packages and repositories; back up; Git source control | Make one from a template, add your own, migrate, back up; packages; other people's repositories (from 2.1.0) | Make one from a template (and your own templates, from 1.1.0), back up, change its Unity version, migrate; packages and repositories | No |
 | **In Unity** | Hoard for Unity: your library in a window, importing products and sets, and their credits | The VRChat SDK | No | No |
 | **Systems** | Windows, macOS and Linux | Windows 10 and 11 (on macOS and Linux, some of it from the command line) | Windows, macOS and Linux (Linux supported by its community) | Windows 10 and 11 |
-| **Languages** | English, Japanese, Korean | English | English, Japanese, Korean, German, French, Chinese (Simplified and Traditional) | Japanese, English, Chinese (Simplified) |
+| **Languages** | English, Japanese, Korean, Portuguese (Brazil) | English | English, Japanese, Korean, German, French, Chinese (Simplified and Traditional) | Japanese, English, Chinese (Simplified) |
 | **Price** | Free | Free | Free | Free |
 | **Source** | Open source (MIT License) | VRChat's own, not open source | Open source (MIT License) | Open source (MIT License) |
 

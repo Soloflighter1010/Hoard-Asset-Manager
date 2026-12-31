@@ -1875,22 +1875,22 @@ def _drop_problem(problem: dict) -> None:
 
 
 def integrity_summary(r: dict) -> str:
-    """One line about a check, for the Tasks list and the page."""
+    """What a check found, for the Tasks list and the page: a sentence for each thing, as the pages translate them."""
     if not r["complete"]:
         return f"Stopped after checking {r['files']:,} files."
     problems = []
     if r["changed"]:
-        problems.append(f"{len(r['changed'])} changed since Hoard downloaded {'it' if len(r['changed']) == 1 else 'them'}")
+        problems.append(f"{len(r['changed']):,} changed since Hoard downloaded {'it' if len(r['changed']) == 1 else 'them'}.")
     if r["missing"]:
-        problems.append(f"{len(r['missing'])} missing")
+        problems.append(f"{len(r['missing']):,} {'is' if len(r['missing']) == 1 else 'are'} missing.")
     if r["data_changed"]:
-        problems.append(f"{len(r['data_changed'])} of Hoard's own records changed outside Hoard")
+        problems.append(f"{len(r['data_changed']):,} of Hoard's own records changed outside Hoard.")
     away = r.get("away") or []
     later = (f" {len(away)} library {'folder wasn' if len(away) == 1 else 'folders weren'}'t checked, as "
              f"{'its drive isn' if len(away) == 1 else 'their drives aren'}'t connected." if away else "")
     if not problems:
         return f"All {r['files']:,} files of {r['products']:,} downloads are as Hoard downloaded them." + later
-    return f"Checked {r['files']:,} files: " + ", ".join(problems) + "." + later
+    return f"Checked {r['files']:,} files. " + " ".join(problems) + later
 
 
 def _still_there(folder: Path, rel) -> bool:

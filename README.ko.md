@@ -190,7 +190,7 @@ Hoard 창은 Microsoft Edge WebView2를 써요(Windows 11에 포함되어 있고
 
 자세한 내용은 위키의 [스토어](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/스토어)에 있어요.
 
-나머지는 **설정**에 있어요. 파일 저장 위치, 테마, 글자 크기, 난독증 친화 글꼴, 언어(English, 日本語, 한국어) 같은 것들이에요. 스크립트나 데스크톱이 없는 컴퓨터를 위해 모든 기능을 명령줄에서도 쓸 수 있어요: [docs/COMMAND-LINE.md](docs/COMMAND-LINE.md)(영어)
+나머지는 **설정**에 있어요. 파일 저장 위치, 테마, 글자 크기, 난독증 친화 글꼴, 언어(English, 日本語, 한국어, 6.0 베타에서는 Português도) 같은 것들이에요. 스크립트나 데스크톱이 없는 컴퓨터를 위해 모든 기능을 명령줄에서도 쓸 수 있어요: [docs/COMMAND-LINE.md](docs/COMMAND-LINE.md)(영어)
 
 <a id="hoard-in-unity"></a>
 ## Unity에서 Hoard 쓰기

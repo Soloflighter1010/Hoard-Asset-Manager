@@ -1,4 +1,4 @@
-<!-- Translated from Hoard-for-Blender-Guide (English 2b1489ddab60). When the English page changes: python3 scripts/wiki_translations.py --diff -->
+<!-- Translated from Hoard-for-Blender-Guide (English d1b4f7aa3e65). When the English page changes: python3 scripts/wiki_translations.py --diff -->
 <p><sub><a href="Hoard-for-Blender-Guide">English</a> · <b>日本語</b> · <a href="Hoard-for-Blender-자세한-안내">한국어</a> · AIの助けを借りて英語版から翻訳したページです。英語版と内容が違うときは、英語版が正しい情報です。おかしな訳を見つけたら<a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=translation.yml">翻訳の修正</a>で教えてください。</sub></p>
 
 [Hoard for Blender](Hoard-for-Blenderの使い方)のすべてを、1つずつ説明するページです。すべてのボタンと設定、インポートがファイルに何をするか、メッセージの意味がわかります。何ができるかをざっと知りたいときは、[Hoard for Blenderの使い方](Hoard-for-Blenderの使い方)のほうが短くまとまっています。
@@ -173,7 +173,7 @@ Hoardの約束を破っている商品も、一覧から外れます。普通の
 - **Unityに送る:** モデルをUnityプロジェクトに送ります。送り先のプロジェクトがHoardにあるときに出ます。[Unityに送る](#unityに送る)をご覧ください。
 - **このファイルで使用中:** `.blend` ファイルが使っているものと、クレジットの一覧。[このファイルで使用中とクレジット](#このファイルで使用中とクレジット)をご覧ください。
 
-タブは、Blenderの言語に合わせて英語、日本語、韓国語になります。
+タブは、Blenderの言語に合わせて英語、日本語、韓国語、ブラジルポルトガル語になります。
 
 ## 選択中の商品
 
@@ -969,7 +969,7 @@ Hoard全体の[トラブルシューティング](トラブルシューティン
 
 ### どの言語で使えますか?
 
-Blenderの言語に合わせて、英語、日本語、韓国語です。
+Blenderの言語に合わせて、英語、日本語、韓国語、ブラジルポルトガル語です。
 
 ### 無料ですか?
 

@@ -1,0 +1,217 @@
+{
+ "extName": {
+  "message": "Manifesto de asset do Hoard"
+ },
+ "extDescription": {
+  "message": "Faça um asset-manifest.json do seu produto pela página da loja, passo a passo, para o Hoard e qualquer ferramenta que leia o formato."
+ },
+ "extAction": {
+  "message": "Fazer um manifesto de asset deste produto"
+ },
+ "guideTitle": {
+  "message": "Manifesto do asset"
+ },
+ "guideAbout": {
+  "message": "Um asset-manifest.json diz o que é o seu produto, para o Hoard e qualquer ferramenta que leia o formato. Coloque-o na raiz da pasta ou do zip que você vende."
+ },
+ "stepPage": {
+  "message": "A página"
+ },
+ "stepFiles": {
+  "message": "Seus arquivos"
+ },
+ "stepAbout": {
+  "message": "Sobre ele"
+ },
+ "stepSave": {
+  "message": "Conferir e salvar"
+ },
+ "store": {
+  "message": "Loja"
+ },
+ "link": {
+  "message": "A página dele"
+ },
+ "name": {
+  "message": "O nome dele"
+ },
+ "creator": {
+  "message": "Seu nome, como criador"
+ },
+ "pageIntro": {
+  "message": "Lido da página em que você estava. Confira: as lojas mudam as páginas, e só você sabe o que está certo."
+ },
+ "notProduct": {
+  "message": "Essa não é a página de um produto no Booth, Gumroad, Payhip ou itch.io. Abra a página do seu produto lá e clique de novo no botão do Hoard."
+ },
+ "unreadable": {
+  "message": "O navegador não deixa extensões lerem essa página."
+ },
+ "noJinxxy": {
+  "message": "O Hoard não lê as páginas do Jinxxy, então nada foi lido desta."
+ },
+ "fillYourself": {
+  "message": "Você ainda pode preencher tudo à mão."
+ },
+ "filesIntro": {
+  "message": "Escolha a pasta que você distribui, ou o zip que você vende. Só os nomes dos arquivos são lidos, aqui no seu navegador: nada é enviado."
+ },
+ "chooseFolder": {
+  "message": "Escolher uma pasta"
+ },
+ "chooseZip": {
+  "message": "Escolher um zip"
+ },
+ "all": {
+  "message": "Todos"
+ },
+ "none": {
+  "message": "Nenhum"
+ },
+ "picture": {
+  "message": "A imagem dele"
+ },
+ "noPicture": {
+  "message": "(nenhuma)"
+ },
+ "aboutIntro": {
+  "message": "O que o Hoard e outras ferramentas mostram sobre ele. O ID é o mesmo em todas as versões: o seu, e depois o do produto."
+ },
+ "id": {
+  "message": "O ID dele"
+ },
+ "version": {
+  "message": "Esta versão"
+ },
+ "category": {
+  "message": "De que tipo"
+ },
+ "notSaid": {
+  "message": "(não informado)"
+ },
+ "avatars": {
+  "message": "Avatares em que serve"
+ },
+ "oneALine": {
+  "message": "(um por linha)"
+ },
+ "needs": {
+  "message": "Do que ele precisa"
+ },
+ "needsHint": {
+  "message": "(shaders, ferramentas, outros assets: um por linha)"
+ },
+ "saveIntro": {
+  "message": "As verificações do próprio Hoard, as mesmas de quando ele lê um manifesto."
+ },
+ "checksOut": {
+  "message": "Está tudo certo."
+ },
+ "save": {
+  "message": "Salvar asset-manifest.json"
+ },
+ "copy": {
+  "message": "Copiar"
+ },
+ "saved": {
+  "message": "Salvo nos seus downloads. Coloque-o na raiz da pasta ou do zip que você vende."
+ },
+ "copied": {
+  "message": "Copiado."
+ },
+ "copyByHand": {
+  "message": "Selecione e copie com Ctrl+C (Cmd+C no Mac)."
+ },
+ "badge": {
+  "message": "Seu produto pode mostrar o selo Hoard Ready."
+ },
+ "badgeLink": {
+  "message": "Pegue no site do Hoard"
+ },
+ "back": {
+  "message": "Voltar"
+ },
+ "next": {
+  "message": "Avançar"
+ },
+ "privacy": {
+  "message": "Esta extensão só lê a página em que você clica no botão dela, e não envia nada a lugar nenhum."
+ },
+ "zipTooBig": {
+  "message": "Não dá para ler esse zip aqui. Escolha a pasta dele."
+ },
+ "notZip": {
+  "message": "Isso não é um zip."
+ },
+ "pId": {
+  "message": "O ID dele: letras minúsculas, números e -, em partes ligadas por pontos, como seu-nome.nome-do-asset."
+ },
+ "pNoName": {
+  "message": "Dê o nome dele."
+ },
+ "pNoCreator": {
+  "message": "Dê o seu nome."
+ },
+ "pNoFiles": {
+  "message": "Liste os arquivos dele."
+ },
+ "pVersion": {
+  "message": "A versão dele: letras, números, pontos, + e -, como 2.4.0."
+ },
+ "pTooMany": {
+  "message": "No máximo 500 arquivos."
+ },
+ "pPath": {
+  "message": "Um arquivo não é um caminho simples a partir da raiz da pasta ou do zip (com /, sem ..)."
+ },
+ "pTwice": {
+  "message": "Um arquivo está listado duas vezes."
+ },
+ "pSelf": {
+  "message": "Não liste o próprio asset-manifest.json."
+ },
+ "pPicture": {
+  "message": "A imagem dele: o caminho de um arquivo PNG, JPEG, WebP ou GIF no asset."
+ },
+ "pTwoPages": {
+  "message": "Duas páginas na mesma loja: dê só uma."
+ },
+ "filesCount": {
+  "message": "$CHOSEN$ de $ALL$ arquivos listados.",
+  "placeholders": {
+   "chosen": {
+    "content": "$1"
+   },
+   "all": {
+    "content": "$2"
+   }
+  }
+ },
+ "versionFromPage": {
+  "message": "Encontrada na página do produto: $V$. Confira se é esta versão.",
+  "placeholders": {
+   "v": {
+    "content": "$1"
+   }
+  }
+ },
+ "versionFromFiles": {
+  "message": "Encontrada nos nomes dos seus arquivos: $V$.",
+  "placeholders": {
+   "v": {
+    "content": "$1"
+   }
+  }
+ },
+ "savedInZipFolder": {
+  "message": "Salvo nos seus downloads. Coloque-o na pasta “$FOLDER$” do zip, ao lado dos arquivos que ele lista, e compacte de novo.",
+  "placeholders": {
+   "folder": {
+    "content": "$1"
+   }
+  }
+ },
+ "zipNames": {
+  "message": "Os nomes dos arquivos desse zip não estão em UTF-8, então o Hoard os leria de outro jeito. Compacte de novo com uma ferramenta que salve nomes em UTF-8 (7-Zip, ou o Finder no Mac), ou escolha a pasta dele."
+ }
+}

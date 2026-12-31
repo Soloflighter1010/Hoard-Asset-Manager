@@ -960,7 +960,7 @@ function closeSetup() {
 
 // the first step, so someone who doesn't read English can set Hoard up in their own language. Each language is
 // named in its own words; "Match my computer" says which one that is here.
-const LANGUAGE_NAMES = { en: "English", ja: "日本語", ko: "한국어" };
+const LANGUAGE_NAMES = { en: "English", ja: "日本語", ko: "한국어", "pt-BR": "Português (Brasil)" };
 // What each of the setup assistant's steps shows (ui/SetupStep.svelte, by the step's name), from what Hoard has now
 // (st: /api/setup); a step with none shows only its words.
 const SETUP_MODELS = {
@@ -1288,7 +1288,7 @@ function renderViews() {
   const n = v => (count[v] || new Set()).size;
   HoardUI.views.show($("#views"), Object.keys(VIEWS).filter(v => v === "library" || v === "archive" || state.view === v
       || (v === "removed" && n(v)) || (v === "hidden" && p.pin_set)).map(v =>
-    ({ key: v, label: VIEWS[v], icon: VIEW_ICONS[v], count: n(v), checked: state.view === v, locked: v === "hidden" && !p.unlocked })));
+    ({ key: v, label: viewName(VIEWS[v]), icon: VIEW_ICONS[v], count: n(v), checked: state.view === v, locked: v === "hidden" && !p.unlocked })));
   const bar = $("#viewBar");   // (the view's note, ui/ViewBar.svelte: Hidden's with Bring in all 18+ products, issue #450)
   bar.hidden = state.view === "library";
   HoardUI.lists.show(bar, "viewBar", ["archive", "removed"].includes(state.view) ? { kind: state.view }
