@@ -148,6 +148,42 @@ section { padding: 56px 0; border-top: 1px solid var(--seam); }
 section:first-child { border-top: 0; }
 .hero { text-align: center; padding-top: 40px; }
 .hero h1 { font-size: clamp(2rem, 5vw, 3.4rem); max-width: 16em; margin: 0 auto .4em; text-wrap: balance; }
+/* The front page's top: the headline big, with your assets on a gold box and your projects on the cream one with a cube, as
+   they are in the logo, and beside it the logo's heap, whose own gold box wakes as the mascot (site-ui/HeapMascot.svelte; without scripts it's the logo) */
+.hero-top { display: grid; justify-items: center; gap: 8px; }
+.hero-top h1 { font-size: clamp(1.6rem, 8.3vw, 3.4rem); line-height: 1.12; margin-bottom: .34em; }
+:lang(pt) .hero-top h1 { font-size: clamp(1.4rem, 6.7vw, 3rem); }
+.hero-sub { max-width: 30em; margin: 0 auto 14px; font-size: 1.2rem; font-weight: 700; line-height: 1.4; text-wrap: balance; }
+.gem { position: relative; display: inline-block; padding: .02em .26em .1em; margin: .2em -.04em .1em; border-radius: .26em; background: #F0B429; color: #2A1D00;
+  box-shadow: 0 .085em 0 #A87400; transform: rotate(-2deg); white-space: nowrap; animation: gem-in .7s cubic-bezier(.3, 1.7, .5, 1) .15s both; }
+.gem.of-projects { background: #EDE4D3; color: #211C18; box-shadow: 0 .085em 0 #A8987A; transform: rotate(1.4deg); animation-delay: .3s; animation-name: gem-in-2; }
+.gem .cube { width: .84em; height: .94em; margin: 0 .16em -.1em 0; }
+.gem:not(.of-projects)::after { content: ""; position: absolute; right: .1em; top: .1em; width: .34em; height: .34em; background: #FFF8E6;
+  clip-path: polygon(50% 0, 63.8% 36.2%, 100% 50%, 63.8% 63.8%, 50% 100%, 36.2% 63.8%, 0 50%, 36.2% 36.2%); animation: gem-spark 5s ease-in-out 1.2s infinite; }
+@keyframes gem-in { from { transform: rotate(-9deg) scale(.86); } }
+@keyframes gem-in-2 { from { transform: rotate(8deg) scale(.86); } }
+@keyframes gem-spark { 0%, 62%, 100% { transform: none; } 72% { transform: scale(1.5) rotate(90deg); } 82% { transform: scale(1) rotate(180deg); } }
+.hero-heap { position: relative; order: -1; width: min(140px, 38vw); aspect-ratio: 64 / 78; }
+.hero-heap::before { content: ""; position: absolute; inset: -14% -22% -12%; z-index: -1; border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(240 180 41 / .2), transparent); }
+.hero-heap > .heap { display: block; width: 100%; height: 100%; overflow: visible; }
+.hero-heap[data-is="stirring"] [data-box="gold"] { animation: gold-stirs .75s ease-in-out both; }
+.hero-heap:is([data-is="up"], [data-is="out"]) [data-box="gold"] { visibility: hidden; }
+.hero-heap .hb:not([data-box="gold"]) { transition: transform .3s cubic-bezier(.3, 1.6, .5, 1); }
+.hero-heap .hb:not([data-box="gold"]):hover { transform: translateY(-1.4px) rotate(6deg); }
+@keyframes gold-stirs { 0%, 100% { transform: none; } 18% { transform: rotate(-7deg); } 36% { transform: rotate(6deg); } 54% { transform: rotate(-6deg); }
+  72% { transform: rotate(4deg); } 90% { transform: scale(1.1, .82); } }
+@media (min-width: 900px) {
+  .hero-top { grid-template-columns: minmax(0, 1fr) clamp(230px, 25vw, 300px); align-items: center; gap: 24px; text-align: left; }
+  .hero-top :is(h1, .hero-sub, .lede) { margin-left: 0; margin-right: 0; }
+  .hero-top h1 { font-size: clamp(3.1rem, 5.6vw, 4.3rem); }
+  :lang(pt) .hero-top h1 { font-size: clamp(2.6rem, 4.7vw, 3.5rem); }
+  .hero-sub { max-width: none; }
+  .hero-top .actions { justify-content: flex-start; gap: 10px; }
+  .hero-top .actions a { padding-inline: 16px; }
+  .hero-heap { order: 0; width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) { .gem, .gem::after { animation: none; } .hero-heap .hb { transition: none; } .hero-heap .hb:hover { transform: none !important; } }
 .lede { font-size: 1.15rem; max-width: 38em; margin: 0 auto 1.4em; color: var(--dust); }
 .actions { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
 .shot { display: block; margin: 36px auto 0; }

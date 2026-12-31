@@ -130,6 +130,8 @@ class Reader(HTMLParser):
     def handle_decl(self, decl):
         """<!doctype html>, kept as it is."""
         self._as_it_is(f"<!{decl}>")
+# the pages' own scripts, each with Hoard's mascot in it (site-ui/mascots.js): its words are "mascot" in the scripts' words
+MASCOT = {"site.js", "set.js", "manifest.js", "stats.js", "theme-builder.js"}
 
 
 def _norm(text: str) -> str:
@@ -416,6 +418,8 @@ def with_words(text: str, scripts: dict[str, dict[str, str]]) -> str:
     translator (words.js), before the first of them."""
     body = text.index("<body")
     loads = re.findall(r'<script src="(?:\.\./)+([\w-]+\.js)"', text)
+    if MASCOT.intersection(loads):
+        loads.append("mascot")
     drawn = {k: v for script in loads for k, v in scripts.get(script, {}).items()}
     first = re.search(r'(?m)^ *<script src="((?:\.\./)+)', text[body:])
     at, up = (body + first.start(), first.group(1)) if first else (text.index("</body>"), "../")

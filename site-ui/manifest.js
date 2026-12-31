@@ -2,6 +2,7 @@
 // (ManifestPage.svelte), drawn in manifest.html's <main> where its <noscript> note is, between the page's head and
 // What goes in it. manifest-rules.js and manifest-zip.js, loaded before it, give it HoardManifest.
 import { mount } from "svelte";
+import "./mascots.js";
 import ManifestPage from "./ManifestPage.svelte";
 
 const spot = document.getElementById("maker");

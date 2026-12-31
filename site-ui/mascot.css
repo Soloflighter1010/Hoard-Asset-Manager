@@ -1,0 +1,73 @@
+
+/* ---------- on the website (site-ui/): it looks at the pointer (--look-x, --look-y, --lean, set on its drawing by
+   Mascot.svelte), its face going a little with its eyes; near it, it peeks out from under its lid. Something rushing past
+   makes it jump, and it lands with a squash. */
+.mascot-drawn { display: block; width: 100%; height: 100%; }
+.mascot-drawn .hm { width: 100%; height: 100%; }
+.mascot-drawn .hm-eyes-open { transform: translate(var(--look-x, 0), var(--look-y, 0)); transition: transform .14s ease-out; }
+.mascot-drawn .hm-face { transform: translate(calc(var(--look-x, 0px) * .5), calc(var(--look-y, 0px) * .5)); transition: transform .2s ease-out; }
+.mascot-drawn .hm[data-pose="idle"]:not([data-act]) .hm-tilt { transform: rotate(var(--lean, 0deg)); transition: transform .3s ease-out; }
+.mascot-drawn .hm[data-near][data-pose="idle"]:not([data-act]):not([data-pet]) .hm-lid { animation: hm-peek .45s ease-out both; }
+.mascot-drawn .hm[data-act="startle"] .hm-all { animation: hm-startle .65s ease-out both; }
+.mascot-drawn .hm[data-act="startle"] .hm-lid { animation: hm-startle-lid .65s ease-out both; }
+.mascot-drawn .hm[data-act="startle"] .hm-arm-l { transform: rotate(70deg); }
+.mascot-drawn .hm[data-act="startle"] .hm-arm-r { transform: rotate(-70deg); }
+.mascot-drawn .hm[data-act="startle"] .hm-eye { transform: scaleY(1.35); animation: none; }
+.mascot-drawn .hm[data-act="startle"] .hm-m-smile { display: none; }
+.mascot-drawn .hm[data-act="startle"] .hm-m-o { display: inline; }
+@keyframes hm-startle { 0% { transform: scale(1.06, .9); } 30% { transform: translateY(-13px) scale(.95, 1.07); } 62% { transform: scale(1.06, .93); } 100% { transform: none; } }
+@keyframes hm-startle-lid { 0%, 100% { transform: none; } 30% { transform: translate(-1px, -8px) rotate(-18deg); } 62% { transform: none; } }
+.mascot-drawn .hm[data-act="land"] .hm-all { animation: hm-land .42s ease-out both; }
+@keyframes hm-land { 0% { transform: scale(.94, 1.08); } 35% { transform: scale(1.16, .8); } 70% { transform: scale(.97, 1.04); } 100% { transform: none; } }
+
+/* The few words it says, over its head */
+.mascot-says { position: absolute; bottom: calc(100% - 4px); left: 50%; transform: translateX(-50%); width: max-content; max-width: 190px;
+  padding: 5px 12px 6px; border-radius: 13px; background: var(--bone); color: var(--cave); font: 700 14px/1.35 var(--body); text-align: center;
+  pointer-events: none; animation: says-in .28s cubic-bezier(.3, 1.6, .5, 1) both; transform-origin: 50% 100%; }
+:has(.hm[data-hat]) > .mascot-says { bottom: calc(100% + 8px); }   /* (over its hat) */
+.mascot-says::after { content: ""; position: absolute; left: 50%; top: 100%; margin: -1px 0 0 -6px; border: 6px solid transparent; border-top-color: var(--bone); border-bottom: 0; }
+@keyframes says-in { from { transform: translateX(-50%) scale(.5); opacity: 0; } }
+
+/* Going along with you (Companion.svelte): at the foot of the window, --x along it. Only its box takes a click; what's round
+   it is the page's. */
+.follower { position: fixed; left: 0; bottom: var(--floor); z-index: 8; width: var(--size); height: calc(var(--size) * 1.036); pointer-events: none;
+  transform: translateX(var(--x)); transition: transform var(--ms) linear; }
+.follower-hop { width: 100%; height: 100%; }
+.follower-stand { position: relative; translate: 0 var(--lift, 0); transform-origin: 50% 100%; }
+.follower-body { display: block; width: 100%; height: 100%; padding: 0; border: 0; background: none; color: inherit; cursor: pointer; transition: translate .25s ease-out;
+  -webkit-tap-highlight-color: transparent; }
+.follower-body .hm { pointer-events: none; }
+.follower-body :is(.hm-fill, .hm-line) { pointer-events: auto; }
+.follower-body.left .mascot-drawn { transform: scaleX(-1); }
+.follower.moving .follower-body :is(.hm-fill, .hm-line) { pointer-events: none; }
+.follower-body:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; border-radius: 16px; }
+.follower-away { position: absolute; top: 6px; right: -2px; display: grid; place-items: center; width: 26px; height: 26px; padding: 0 0 2px; border: 0; border-radius: 50%;
+  background: var(--ledge); color: var(--bone); box-shadow: inset 0 0 0 1px var(--seam); font: 700 16px/1 var(--body); cursor: pointer; pointer-events: auto;
+  opacity: 0; visibility: hidden; transition: opacity .15s, visibility .15s; }
+.follower:is(:hover, :focus-within):not(.moving) .follower-away { opacity: 1; visibility: visible; }
+.follower-away:hover { background: var(--stone); }
+/* no room beside the page: its top half only, up from the window's edge, until it's pointed at or has something to say; and
+   out of the way altogether while the page goes by, or the keyboard is there */
+.follower.peek .follower-body, .follower.peek .mascot-says { translate: 0 42%; }
+.follower.peek .mascot-says { translate: 0 28px; right: 0; left: auto; transform: none; transform-origin: 85% 100%; animation-name: says-in-corner; }
+.follower.peek .mascot-says::after { left: auto; right: 22px; }
+@keyframes says-in-corner { from { transform: scale(.5); opacity: 0; } }
+.follower.peek:is(:hover, :focus-within) .follower-body { translate: none; }
+.follower.peek:is(:hover, :focus-within) .mascot-says { translate: none; }
+.follower.ducked .follower-body { translate: 0 100%; }
+.follower.ducked .mascot-says, .follower.ducked .follower-away { display: none; }
+
+/* On the heap (HeapMascot.svelte): where the logo's gold box was, on its feet on the two under it */
+.heap-mascot { position: absolute; left: 22.76%; top: 7.74%; width: 54.02%; padding: 0; border: 0; background: none; color: inherit; cursor: pointer; pointer-events: none;
+  -webkit-tap-highlight-color: transparent; }
+.heap-mascot :is(.hm-fill, .hm-line) { pointer-events: auto; }
+.heap-mascot .hm { pointer-events: none; }
+.heap-mascot.gone { visibility: hidden; }
+.heap-mascot .mascot-says { font-size: 17px; padding: 6px 15px 8px; bottom: calc(100% - 16px); }
+.heap-mascot:has(.hm[data-hat]) > .mascot-says { bottom: calc(100% + 2px); }
+.heap-mascot .hm-shadow { display: none; }
+.heap-mascot:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; border-radius: 16px; }
+
+.foot-mascot { padding: 0; border: 0; background: none; color: var(--dust); font: inherit; cursor: pointer; }
+.foot-mascot:hover { color: var(--gold-text); text-decoration: underline; }
+@media print { .follower { display: none; } }
