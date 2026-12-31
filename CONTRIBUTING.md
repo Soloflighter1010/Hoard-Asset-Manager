@@ -37,8 +37,10 @@ A pull request is reviewed and merged by the maintainer. Only the maintainer's r
   `ko.json` and `pt-BR.json` in `hoard/web/i18n/`): `tests/test_i18n.py` finds what isn't. If you don't speak them, say so in the pull request, and a
   translation will be added before it's merged.
 - **The wiki.** A change people will see is described in `wiki/` (in plain words: what happens and what to do,
-  buttons named as they appear). When an English page changes, its Japanese and Korean pages are updated too;
+  buttons named as they appear). When an English page changes, its Japanese, Korean and Portuguese pages are updated too;
   `python3 scripts/wiki_translations.py` shows which are behind.
+- **The website, translated.** Its pages are in Brazilian Portuguese too, made from the English ones and their words in
+  `site/i18n/`: `python3 scripts/site_translations.py` shows what has no translation yet.
 - **Comments.** Each module, class and function says what it's for, in a sentence or two; anything that isn't
   obvious says why.
 - **Dependencies.** Avoid new ones. When one is needed, change `requirements.in` and regenerate every locked list

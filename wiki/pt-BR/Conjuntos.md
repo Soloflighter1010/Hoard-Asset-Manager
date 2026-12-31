@@ -23,7 +23,7 @@ quatro dos produtos dele, com quantos produtos ele tem e quantos estão baixados
 5. **Ler minhas listas de desejos...** traz as suas listas de desejos das lojas.
 
 Os conjuntos são escolhidos como os produtos (**Selecionar**, ou Ctrl ou Shift com o clique). Clique com o botão direito em um conjunto, ou
-use a barra da seleção, para **Abrir**, **Compartilhar...**, **Baixar os N que faltam**, **Novo projeto com este conjunto...** (5.2.0: o
+use a barra da seleção, para **Abrir**, **Compartilhar...**, **Baixar o que falta (N)**, **Novo projeto com este conjunto...** (5.2.0: o
 **Novo projeto** de Projetos, já com o que foi baixado do conjunto), **Escolher uma imagem...**, **Renomear** e **Apagar**; com vários
 escolhidos, **Baixar** e **Apagar** valem para todos.
 
@@ -45,7 +45,7 @@ Abra um conjunto e ele é uma pasta dos produtos dele. **Conjuntos**, acima do n
   tem**, diz quanto custam ao todo, e quantos estão sem preço (5.2.0). Um conjunto adicionado pelo link de alguém não tem preços (um link nunca
   os leva), então o Hoard os lê da página pública de cada produto, em segundo plano, quando você o abre, no máximo 30 produtos e uma vez por dia.
 
-Um conjunto também tem **Compartilhar...**, **Baixar os N que faltam** (todos os produtos dele que são seus e não estão baixados, de uma vez,
+Um conjunto também tem **Compartilhar...**, **Baixar o que falta (N)** (todos os produtos dele que são seus e não estão baixados, de uma vez,
 como **Baixar** faz na Biblioteca), **Novo projeto com este conjunto...**, **Escolher uma imagem...**, **Renomear** e **Apagar** (apagar um
 conjunto deixa os produtos dele como estão), e, em **Nota e fotos** (recolhido enquanto não há nada ali), uma **Nota** (para que ele serve, ou como
 montar) e **Fotos** (abaixo). Depois de salvas, elas aparecem como são compartilhadas, com **Editar** para mudá-las: ele abre a caixa da nota e o
@@ -224,7 +224,7 @@ Desde a 5.2.0 beta 11, um link `hoard://` abre o Hoard (ou o traz para a frente,
 ## A imagem dele
 
 **Escolher uma imagem...**, em um conjunto, usa uma imagem do seu computador no quadro dele: um PNG, JPEG, WebP ou GIF, com no máximo 640 pixels de largura. O Hoard a guarda em `set-pictures`, na pasta de dados dele; ela não é compartilhada com o conjunto (um
-link não leva imagens) nem guardada nos backups. **Tirar a imagem** volta às imagens dos produtos dele. Os seus próprios pacotes também podem ter uma imagem que você escolhe: veja [Seus próprios pacotes](Seus-próprios-pacotes#its-picture).
+link não leva imagens) nem guardada nos backups. **Tirar a imagem** volta às imagens dos produtos dele. Os seus próprios pacotes também podem ter uma imagem que você escolhe: veja [Seus próprios pacotes](Seus-próprios-pacotes#a-imagem-dele).
 
 ## Fotos
 
@@ -251,7 +251,7 @@ movem (com Shift, em passos maiores) e Delete a tira. Nada é guardado até **Sa
 
 ## No Hoard for Unity
 
-O botão **Sets** do Hoard for Unity lista os seus conjuntos, e **Import set** importa de uma vez os produtos baixados (veja [Hoard for Unity](Como-usar-o-Hoard-for-Unity)). Produtos de um conjunto que não estão baixados ainda não estão no Unity: **Baixar os N que faltam**, na aba Conjuntos, os
+O botão **Sets** do Hoard for Unity lista os seus conjuntos, e **Import set** importa de uma vez os produtos baixados (veja [Hoard for Unity](Como-usar-o-Hoard-for-Unity)). Produtos de um conjunto que não estão baixados ainda não estão no Unity: **Baixar o que falta (N)**, na aba Conjuntos, os
 traz, e comprar os que ainda não são seus.
 
 ## Listas de desejos

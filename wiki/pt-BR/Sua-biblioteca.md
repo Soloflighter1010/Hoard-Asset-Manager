@@ -27,7 +27,7 @@ Ao lado do logo, a caixa dourada do Hoard ganhou vida (6.0.0 beta 3): ela mostra
 as suas lojas, pega caixas com a tampa enquanto ele baixa, faz malabarismo enquanto ele move arquivos ou trabalha em um projeto, bate o pé
 enquanto as tarefas esperam a vez, levanta a tampa quando há uma atualização do Hoard, pula de alegria quando uma tarefa termina bem e faz cara
 de preocupação quando uma termina com problemas. Quando algo dá errado, fica vermelha com um "!": escolha-a para ver o que deu errado (veja
-[Como relatar um problema](Solução-de-problemas#reporting-a-problem)). Enquanto o Hoard está ocupado, escolha-a para abrir **Tarefas**; quando nada
+[Como relatar um problema](Solução-de-problemas#como-relatar-um-problema)). Enquanto o Hoard está ocupado, escolha-a para abrir **Tarefas**; quando nada
 está em andamento, escolhê-la é fazer um carinho, e ela se sacode, feliz. Ela abre bem a tampa quando você arrasta arquivos sobre o Hoard, pula de
 alegria no seu produto número 100, 1.000 (e assim por diante) ou quando um conjunto ou uma lista de desejos tem tudo o que há nele (com estrelas
 nos olhos), e cochila quando ninguém mexe no Hoard por alguns minutos. Põe os óculos para ler, uma lanterna de cabeça quando um download demora, e
@@ -181,7 +181,7 @@ um item.
 
 O que você escolheu ganha uma barra embaixo: **Baixar** (uma tarefa só, de várias lojas; os do Payhip ficam de fora, porque o Hoard não baixa do Payhip), **Tags**
 (adicionar ou tirar uma tag), **Conjuntos**, **Projetos** (colocar o que foi baixado deles em um projeto do Unity, ou começar um novo com eles: veja
-[Projetos](Projetos#from-anywhere-in-your-library)) e **Mais** (arquivar, ocultar ou remover, ou apagar os arquivos baixados), com **Selecionar todos os exibidos** e
+[Projetos](Projetos#de-qualquer-lugar-da-sua-biblioteca)) e **Mais** (arquivar, ocultar ou remover, ou apagar os arquivos baixados), com **Selecionar todos os exibidos** e
 **Pronto**. Clique com o botão direito em um quadro (ou aperte a tecla de menu) para ter o mesmo em um menu só; em um que você não escolheu, isso escolhe só ele.
 
 ## Arquivados, Removidos e Ocultos

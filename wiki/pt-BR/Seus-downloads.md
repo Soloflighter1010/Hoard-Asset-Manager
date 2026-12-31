@@ -125,7 +125,7 @@ ali. Cada loja, e cada etapa, é contada de novo desde o começo. Enquanto o Hoa
 dito: a tarefa diz o que ela espera, e a barra fica apagada até a contagem andar de novo. Quando a tarefa termina, para ou falha, o tempo restante some com ela.
 
 O Hoard espera um momento entre as páginas de uma loja (1 segundo do começo de uma ao da próxima, `request_delay` no
-[`config.json`](Configurações#settings-only-in-configjson)), por educação. As páginas dos próprios produtos (as tags dos criadores, e se são para adultos) são lidas de cada loja ao
+[`config.json`](Configurações#configurações-só-no-configjson)), por educação. As páginas dos próprios produtos (as tags dos criadores, e se são para adultos) são lidas de cada loja ao
 lado das outras, porque são sites diferentes.
 
 ## A sua pasta de downloads
@@ -339,11 +339,11 @@ Jeitos de filtrar os downloads:
   não as baixe de novo, e os arquivos baixados delas são apagados (qualquer coisa sua nas pastas delas fica). **Restaurar**, em **Removidos**, na [Biblioteca](Sua-biblioteca), traz uma de volta, para ser baixada
   de novo. Nada é removido até você escolher e confirmar. Uma cópia é removida pela chave do produto (a loja e o nome dela sem versões nem etiquetas, como as tags usam), então uma que tem a mesma chave da
   cópia que você mantém, ou de outro dos seus produtos ("Hair Pack 1" e "Hair Pack 2" do Booth), não é oferecida para remover: isso levaria o outro junto.
-- **Em nenhum projeto do Unity:** downloads que nenhum dos seus projetos usa, como o Hoard for Unity informa (veja [Projetos](Como-usar-o-Hoard-for-Unity#projects-in-hoard)).
+- **Em nenhum projeto do Unity:** downloads que nenhum dos seus projetos usa, como o Hoard for Unity informa (veja [Projetos](Como-usar-o-Hoard-for-Unity#os-projetos-no-hoard)).
 - **Arquivado** (desde a 5.3): downloads do que você arquivou na Biblioteca. Os arquivos deles ainda estão no disco.
 
 Escolha vários (marque as caixas, use Ctrl ou Shift com o clique, ou **Selecionar** em uma tela de toque) e depois use a barra da seleção ou o botão direito: **Tags**, **Conjuntos**, **Projetos** (colocá-los
-em um projeto do Unity, ou começar um novo com eles: veja [Projetos](Projetos#from-anywhere-in-your-library)), **Mover** (para outra pasta da biblioteca) e, em **Mais**, **Arquivar** (como na Biblioteca; os
+em um projeto do Unity, ou começar um novo com eles: veja [Projetos](Projetos#de-qualquer-lugar-da-sua-biblioteca)), **Mover** (para outra pasta da biblioteca) e, em **Mais**, **Arquivar** (como na Biblioteca; os
 arquivos ficam) ou **Apagar arquivos baixados** (depois de você confirmar; qualquer coisa sua nas pastas deles fica, e o que está na sua biblioteca pode ser baixado de novo). Para os seus, no Local, há também
 **Remover do Local** ali: veja [Seus próprios pacotes](Seus-próprios-pacotes). Isso funciona em todas as visões, não só nesta. Suas próprias pastas listadas no Local onde estão não são contadas: não cabe ao
 Hoard liberá-las.

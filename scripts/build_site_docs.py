@@ -1,6 +1,6 @@
 """Build the website's docs (docs/ on the site) from the wiki's pages (wiki/*.md), so the docs and the GitHub wiki
-are the same pages, written once, in wiki/. The wiki's Japanese and Korean pages (wiki/ja/, wiki/ko/: see
-scripts/wiki_translations.py) become docs/ja/ and docs/ko/, each page at its English page's address there.
+are the same pages, written once, in wiki/. The wiki's pages in other languages (wiki/ja/, wiki/ko/, wiki/pt-BR/: see
+scripts/wiki_translations.py) become docs/ja/, docs/ko/ and docs/pt-br/, each page at its English page's address there.
 
 Run on deploy by build-listing.yml; nothing generated is kept in the repository. Each page gets the site's bar and
 footer (scripts/site_chrome.py), a sidebar from wiki/_Sidebar.md, a link on every heading, and the page's headings

@@ -1,4 +1,4 @@
-"""The wiki in Japanese and Korean: wiki/ja/ and wiki/ko/, a page for each of the English pages in wiki/ (but those
+"""The wiki in Japanese, Korean and Brazilian Portuguese: wiki/ja/, wiki/ko/ and wiki/pt-BR/, a page for each of the English pages in wiki/ (but those
 for people working on Hoard itself, who read the code's English anyway).
 
 A translated page has its own name, in its own language (GitHub's wiki takes a page's title from its name, and keeps

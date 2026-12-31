@@ -1,5 +1,5 @@
 <!-- Translated from Hoard-and-Other-Tools (English 3dd11bbc96cd). When the English page changes: python3 scripts/wiki_translations.py --diff -->
-<p><sub><a href="Hoard-and-Other-Tools">English</a> · <a href="Hoardとほかのツール">日本語</a> · <b>한국어</b> · AI의 도움을 받아 영어판에서 번역한 페이지예요. 영어판과 내용이 다르면 영어판이 맞는 정보예요. 이상한 번역을 찾으면 <a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=translation.yml">번역 수정</a>으로 알려 주세요.</sub></p>
+<p><sub><a href="Hoard-and-Other-Tools">English</a> · <a href="Hoardとほかのツール">日本語</a> · <b>한국어</b> · <a href="O-Hoard-e-outras-ferramentas">Português (Brasil)</a> · AI의 도움을 받아 영어판에서 번역한 페이지예요. 영어판과 내용이 다르면 영어판이 맞는 정보예요. 이상한 번역을 찾으면 <a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=translation.yml">번역 수정</a>으로 알려 주세요.</sub></p>
 
 VRChat 크리에이터가 쓰는 도구는 Hoard만 있는 게 아니에요. 자주 이야기되는 건 VRChat 공식 **Creator Companion**(VCC), **ALCOM**, **KonoAsset** 세 가지예요. 저마다 하는 일이 다르고, 여러 개를 함께 쓰는 사람도 많아요.
 

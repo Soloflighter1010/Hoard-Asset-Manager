@@ -65,7 +65,7 @@ diz onde fazer isso depois. Quando você o abre de novo em Configurações, dá 
    **Só minha biblioteca** (sua biblioteca e seus downloads, com notificações) ou **Tudo**. Ou ligue e desligue cada parte você
    mesmo. **Mostrar produtos marcados como 18+** é uma escolha separada, que nenhuma predefinição muda. Uma parte desligada some
    dos menus e das páginas, e nada do que ela guarda é apagado. A escolha é salva quando você segue, e é a mesma de
-   **Recursos** em [Configurações](Configurações#features), onde dá para mudar depois. Com as **Notificações** desligadas, a próxima
+   **Recursos** em [Configurações](Configurações#recursos), onde dá para mudar depois. Com as **Notificações** desligadas, a próxima
    etapa não aparece.
 11. **Receba as notícias do Hoard onde você estiver** (onde o Apprise está instalado, como nos aplicativos do Hoard): escolha um
    serviço (Discord, Telegram, ntfy, e-mail e outros), preencha com o que ele fornece e escolha **Adicionar**. **Enviar um

@@ -234,4 +234,4 @@ O Hoard avisa ("Não foi possível acessar booth.pm, então o Booth não foi rec
 exatamente como estavam. Tente de novo quando tiver conexão.
 
 As lojas mudam seus sites de vez em quando, e a leitura de uma delas pode parar de funcionar até o Hoard ser atualizado. Se uma não for lida
-direito, veja [Solução de problemas](Solução-de-problemas#a-store-isnt-read-correctly).
+direito, veja [Solução de problemas](Solução-de-problemas#uma-loja-não-é-lida-direito).

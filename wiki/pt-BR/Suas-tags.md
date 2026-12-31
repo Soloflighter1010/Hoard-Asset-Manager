@@ -62,4 +62,4 @@ download, que lista quais produtos baixados têm cada tag, para outros programas
 [Onde o Hoard guarda as coisas](Onde-o-Hoard-guarda-as-coisas).
 
 Quando as sugestões aparecem (de quantos itens uma palavra precisa, e quão comum é comum demais) pode ser ajustado no `config.json`: veja
-[Configurações](Configurações#settings-only-in-configjson).
+[Configurações](Configurações#configurações-só-no-configjson).

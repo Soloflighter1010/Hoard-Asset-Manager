@@ -23,7 +23,7 @@ Chegou agora? Comece por [Como instalar o Hoard](Como-instalar-o-Hoard) e depois
 | Instalar ou atualizar o Hoard | [Como instalar o Hoard](Como-instalar-o-Hoard) |
 | Configurar pela primeira vez | [Primeiros passos](Primeiros-passos) |
 | Adicionar as pastas e os arquivos que já tenho | [Seus próprios pacotes](Seus-próprios-pacotes) |
-| Que tudo o que eu colocar em uma pasta seja adicionado sozinho | [A pasta de sincronização do Local](Seus-próprios-pacotes#the-local-sync-folder) |
+| Que tudo o que eu colocar em uma pasta seja adicionado sozinho | [A pasta de sincronização do Local](Seus-próprios-pacotes#a-pasta-de-sincronização-do-local) |
 | Organizar as coisas do meu jeito | [Suas tags](Suas-tags) |
 | Agrupar o que uso junto, ou manter minhas listas de desejos | [Conjuntos](Conjuntos) |
 | Encontrar, ordenar, arquivar ou ocultar o que tenho | [Sua biblioteca](Sua-biblioteca) |

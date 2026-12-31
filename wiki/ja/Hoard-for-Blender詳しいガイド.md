@@ -1,5 +1,5 @@
 <!-- Translated from Hoard-for-Blender-Guide (English d1b4f7aa3e65). When the English page changes: python3 scripts/wiki_translations.py --diff -->
-<p><sub><a href="Hoard-for-Blender-Guide">English</a> · <b>日本語</b> · <a href="Hoard-for-Blender-자세한-안내">한국어</a> · AIの助けを借りて英語版から翻訳したページです。英語版と内容が違うときは、英語版が正しい情報です。おかしな訳を見つけたら<a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=translation.yml">翻訳の修正</a>で教えてください。</sub></p>
+<p><sub><a href="Hoard-for-Blender-Guide">English</a> · <b>日本語</b> · <a href="Hoard-for-Blender-자세한-안내">한국어</a> · <a href="Guia-completo-do-Hoard-for-Blender">Português (Brasil)</a> · AIの助けを借りて英語版から翻訳したページです。英語版と内容が違うときは、英語版が正しい情報です。おかしな訳を見つけたら<a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=translation.yml">翻訳の修正</a>で教えてください。</sub></p>
 
 [Hoard for Blender](Hoard-for-Blenderの使い方)のすべてを、1つずつ説明するページです。すべてのボタンと設定、インポートがファイルに何をするか、メッセージの意味がわかります。何ができるかをざっと知りたいときは、[Hoard for Blenderの使い方](Hoard-for-Blenderの使い方)のほうが短くまとまっています。
 

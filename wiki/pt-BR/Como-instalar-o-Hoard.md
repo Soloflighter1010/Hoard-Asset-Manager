@@ -66,7 +66,7 @@ downloads, mas instalar, atualizar e desinstalar só mexem nos arquivos do próp
 
 Use **Configurações › Aplicativos** no Windows, como em qualquer outro aplicativo. Isso remove só o programa (a opção dele de apagar os
 dados do aplicativo remove só o cache da janela). Para remover tudo o que o Hoard guarda, veja
-[Onde o Hoard guarda as coisas](Onde-o-Hoard-guarda-as-coisas#deleting-everything).
+[Onde o Hoard guarda as coisas](Onde-o-Hoard-guarda-as-coisas#como-apagar-tudo).
 
 ### Como conferir um download
 
@@ -130,7 +130,7 @@ mensagem sobre o Hoard e escolha **Abrir Mesmo Assim**; confirme se o macOS perg
 Hoard a baixa, só a aceita se levar a assinatura do Hoard, troca o aplicativo em Aplicativos e o abre de novo.
 **Como desinstalar:** arraste o **Hoard** de Aplicativos para o Lixo. Suas configurações, sua biblioteca, seus logins e suas tags ficam em
 `~/Library/Application Support/Hoard`, e continuam lá até você apagar (veja
-[Onde o Hoard guarda as coisas](Onde-o-Hoard-guarda-as-coisas#deleting-everything)).
+[Onde o Hoard guarda as coisas](Onde-o-Hoard-guarda-as-coisas#como-apagar-tudo)).
 
 ## Linux
 
@@ -175,7 +175,7 @@ a pasta de downloads), e mais nada. O navegador do Hoard (Chromium, cerca de 150
 
 **Como atualizar:** quando **Configurações › Atualizações do Hoard** disser que há uma versão mais nova, baixe o `.flatpak` dela e
 abra-o como acima; ele substitui o antigo. **Como desinstalar:** remova o Hoard na sua central de programas. Isso deixa suas
-configurações e sua biblioteca; veja [Onde o Hoard guarda as coisas](Onde-o-Hoard-guarda-as-coisas#deleting-everything) para remover
+configurações e sua biblioteca; veja [Onde o Hoard guarda as coisas](Onde-o-Hoard-guarda-as-coisas#como-apagar-tudo) para remover
 também essas.
 
 ## A partir do código-fonte (Windows, macOS, Linux)
