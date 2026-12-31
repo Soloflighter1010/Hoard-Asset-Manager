@@ -29,6 +29,7 @@ import build_site_changelog as changelog  # noqa: E402
 import build_site_docs as docs  # noqa: E402
 import build_press_kit as press  # noqa: E402
 import example_product as example  # noqa: E402
+import build_extension  # noqa: E402
 import version_assets  # noqa: E402
 import site_chrome  # noqa: E402
 import build_vcc_page  # noqa: E402
@@ -60,6 +61,7 @@ def built_site() -> Path:
     docs.build(out / "docs")
     press.build(out)
     example.build(out / "examples")   # (the asset manifest's example product: manifest.html's download)
+    build_extension.for_site(out)      # (and its browser extension's, for Chrome and Firefox)
     return out
 
 
@@ -624,8 +626,8 @@ class TheOtherPages(IsolatedTestCase):
         way through ("...up to date when creators")."""
         site = built_site()
         home = (site / "docs" / "index.html").read_text("utf-8")
-        self.assertIn('<meta name="description" content="Hoard brings your Booth, Gumroad, Payhip and itch.io purchases, '
-                      'and what you add by hand, into one library you can search, filter and tag.">', home)
+        self.assertIn('<meta name="description" content="Point Hoard at the folders you already keep, and it shows what&#x27;s in them as '
+                      'one library with pictures, search and tags, beside the Unity projects you use them in. Your files stay where they are.">', home)
         for page in sorted((site / "docs").rglob("*.html")):
             said = re.search(r'<meta name="description" content="([^"]*)">', page.read_text("utf-8")).group(1)
             self.assertLessEqual(len(said), 200, page.name)
@@ -686,7 +688,8 @@ class TheOtherPages(IsolatedTestCase):
             self.assertIn(f'class="store {store}"', page)
         self.assertNotIn('class="store jinxxy"', page)
         steps = re.findall(r"<li>\s*<h3>([^<]+)</h3>", page)
-        self.assertEqual(len(steps), 7, steps)
+        self.assertEqual(len(steps), 8, steps)
+        self.assertLess(steps.index("You show it your folders"), steps.index("You can sign in to a store, on its own page"), "your own files first")
         self.assertIn("It looks after your projects", steps)
         self.assertIn('aria-current="page"', page)
 

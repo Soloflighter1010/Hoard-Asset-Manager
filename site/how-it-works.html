@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>How Hoard works</title>
-  <meta name="description" content="What Hoard does on your computer, from signing in to your stores to the Unity projects you make with what you bought, and what it never does.">
+  <meta name="description" content="What Hoard does on your computer, from the folders you show it to the Unity projects you make with what's in them, and what it never does.">
   <meta property="og:site_name" content="Hoard">
   <meta property="og:title" content="How Hoard works">
-  <meta property="og:description" content="What Hoard does on your computer, from signing in to your stores to the Unity projects you make with what you bought, and what it never does.">
+  <meta property="og:description" content="What Hoard does on your computer, from the folders you show it to the Unity projects you make with what's in them, and what it never does.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://hoard.furryup.link/how-it-works.html">
   <meta property="og:image" content="https://hoard.furryup.link/img/social-how-it-works.jpg">
@@ -58,18 +58,18 @@
   <main id="main">
     <section class="page-head">
       <h1>How Hoard works</h1>
-      <p class="lede">Hoard is an app on your computer. It signs in to your stores the way you would, reads what
-        you've bought, downloads it into a folder of yours, and keeps it up to date. Then it looks after the Unity
-        projects you make with it. There's no Hoard account, and
-        everything happens between your computer and your stores (except a short link to a set you share, if you make
-        one: it's kept, locked, on Hoard's share server).</p>
+      <p class="lede">Hoard is an app on your computer. You show it the folders you keep your assets in, and it lists what's
+        in them, where they are. If you use a store, it can sign in the way you would, read what you've bought and
+        download it too. Then it looks after the Unity projects you make with all of it. There's no Hoard account, and
+        everything happens on your computer, and between it and any stores you use (except a short link to a set you
+        share, if you make one: it's kept, locked, on Hoard's share server).</p>
     </section>
 
     <section aria-labelledby="flowTitle">
       <h2 id="flowTitle" class="visually-hidden">The journey of an asset</h2>
       <ol class="flow">
         <li class="flow-step">
-          <h3>Your stores</h3>
+          <h3>Your folders, and your stores if you use any</h3>
           <ul class="flow-stores">
             <li class="store booth">Booth</li>
             <li class="store gumroad">Gumroad</li>
@@ -79,11 +79,11 @@
         </li>
         <li class="flow-step here">
           <h3>Hoard, on your computer</h3>
-          <p>Your library, your downloads, your tags</p>
+          <p>One library, with your tags and your own folders</p>
         </li>
         <li class="flow-step">
-          <h3>Your downloads folder</h3>
-          <p>Ordinary files, one folder per product</p>
+          <h3>Your files, where they are</h3>
+          <p>Ordinary files in your own folders, and one folder per product for what Hoard downloads</p>
         </li>
         <li class="flow-step">
           <h3>Your Unity projects</h3>
@@ -102,15 +102,23 @@
             kept in Hoard's own folder on your computer, and your downloads in a folder you choose.</p>
         </li>
         <li>
-          <h3>You sign in on each store's own page</h3>
-          <p>Each store opens in a browser window of its own, and you sign in there, with your password, Google,
+          <h3>You show it your folders</h3>
+          <p>In <strong>Local</strong>, <strong>Add your own</strong> takes a folder or a file. Hoard looks inside, says what it
+            found, and lists it where it is: it only reads your folder, and never moves, renames or changes anything in it.
+            (Or it keeps its own copy, if you'd rather.) A sync folder adds whatever you put in it by itself, and
+            <strong>Add to Hoard</strong> is in your computer's right-click menu. If an asset's creator put an
+            <a href="manifest.html">asset manifest</a> in it, its name, creator, version and avatars come from there.</p>
+        </li>
+        <li>
+          <h3>You can sign in to a store, on its own page</h3>
+          <p>This part is up to you: Hoard works without any store. Each store opens in a browser window of its own, and you sign in there, with your password, Google,
             Discord or X, just as you would anywhere. Hoard never sees your password. It keeps only the "stay
             signed in" pass the store hands out, locked by your Windows account, your Mac's Keychain or your
             Linux keyring, and each store's pass is kept apart from the others. itch.io uses an API key instead,
             which you make on itch.io, as its own app does.</p>
         </li>
         <li>
-          <h3>It reads what you own</h3>
+          <h3>It reads what you bought</h3>
           <p><strong>Refresh</strong> reads each store's library the way you'd see it: Booth, Gumroad and Payhip in
             their signed-in windows, itch.io through its API. (Jinxxy doesn't allow apps to reach its customers'
             accounts, so what you buy there, you add by hand.) Rather not sign in somewhere? Save that
@@ -136,7 +144,7 @@
         </li>
         <li>
           <h3>It brings them into Unity</h3>
-          <p>Hoard writes a catalog of everything it's downloaded, and seals it so changes made by anything else
+          <p>Hoard writes a catalog of everything it has, and seals it so changes made by anything else
             are noticed. <a href="./#unity">Hoard for Unity</a> reads that catalog in the editor: search your
             assets with their pictures, see which are already in the open project, and import one through Unity's
             own import dialog, without downloading it again.</p>

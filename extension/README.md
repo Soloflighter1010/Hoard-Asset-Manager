@@ -24,10 +24,15 @@ ever. It has no access to any site until you click, never runs in the background
 reads (the store, the product's name and creator, its public page, a version the page mentions) is plain text, passed
 to the guide in its own address.
 
+## Installing it
+
+Download it from [Hoard's website](https://hoard.furryup.link/manifest.html#extension), which has the steps for Chrome,
+Edge, Brave, Opera, Vivaldi and Firefox. It isn't in the Chrome Web Store or on Firefox's add-ons site.
+
 ## Building it
 
 `python3 scripts/build_extension.py` writes `dist/extension/chrome/` and `dist/extension/firefox/`, with a zip of
-each, the website maker's rules copied in. To try one: Chrome's `chrome://extensions` (Developer mode, Load unpacked),
+each, the website maker's rules copied in (`--site` makes the website's downloads, as its deploy does). To try one: Chrome's `chrome://extensions` (Developer mode, Load unpacked),
 or Firefox's `about:debugging` (This Firefox, Load Temporary Add-on, its `manifest.json`).
 
 `tests/test_extension.py` checks what it may do, its words in each language, what it reads from each store's page,

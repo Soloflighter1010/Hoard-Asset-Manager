@@ -146,7 +146,7 @@ main::before, .docs::before { content: ""; position: absolute; inset: 0; z-index
 section { padding: 56px 0; border-top: 1px solid var(--seam); }
 section:first-child { border-top: 0; }
 .hero { text-align: center; padding-top: 40px; }
-.hero h1 { font-size: clamp(2rem, 5vw, 3.4rem); max-width: 16em; margin: 0 auto .4em; }
+.hero h1 { font-size: clamp(2rem, 5vw, 3.4rem); max-width: 16em; margin: 0 auto .4em; text-wrap: balance; }
 .lede { font-size: 1.15rem; max-width: 38em; margin: 0 auto 1.4em; color: var(--dust); }
 .actions { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
 .shot { display: block; margin: 36px auto 0; }
