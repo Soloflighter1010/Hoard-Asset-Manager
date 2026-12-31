@@ -16,6 +16,26 @@
   "ja": "メンテナー自身のライブラリにある実際の商品を、作者の画像で表示しています · クレジット: hoard.furryup.link/credits.html",
   "ko": "관리자 본인의 라이브러리에 있는 실제 상품을 제작자의 이미지로 보여 줘요 · 크레디트: hoard.furryup.link/credits.html"
  },
+ "guest": [
+  {
+   "clip": "windows-warning-1",
+   "at": 0,
+   "long": 6,
+   "out": 0.5
+  },
+  {
+   "clip": "windows-warning-2",
+   "at": 6,
+   "long": 27.6,
+   "out": 0.45
+  },
+  {
+   "clip": "windows-warning-3",
+   "at": 33.6,
+   "long": 7.3,
+   "in": 0.45
+  }
+ ],
  "text": {
   "en": {
    "label": "Help:",
@@ -292,12 +312,13 @@
      "working"
     ],
     [
-     11,
+     12,
      "success"
     ]
    ],
    "image": "help-blocked-stores",
    "step": 3,
+   "lensUntil": 4.75,
    "text": {
     "en": {
      "kicker": "Step 3",
