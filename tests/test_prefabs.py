@@ -917,6 +917,15 @@ class ItsMenu(IsolatedTestCase):
         self.assertEqual([(n.name, slot, to[0]) for n, slot, to in found["Wardrobe/Paint"].swaps], [("Body", 0, GUID["Red.mat"])])
         self.assertEqual(found["Wardrobe/Paint"].shows, [], "one for its material doesn't hide it")
 
+    def test_a_menu_that_is_in_itself(self):
+        """One of Modular Avatar's that shows what's in the menu it's in: that once, and not itself again and again."""
+        said = Files().data(GUID["Busy.prefab"], 1 << 30)
+        at = said.index(b"&1342")
+        files = Files({"Busy.prefab": said[:at] + said[at:].replace(b"menuSource_otherObjectChildren: {fileID: 0}", b"menuSource_otherObjectChildren: {fileID: 1300}", 1)})
+        _, dressed = opened("Busy.prefab", files)
+        self.assertEqual(sorted(s.name for s in dressed.switches if s.name.startswith("Wardrobe")),
+                         ["Wardrobe/Cap", "Wardrobe/Cheeks", "Wardrobe/More/Cap", "Wardrobe/More/Cheeks", "Wardrobe/More/Paint", "Wardrobe/Paint"])
+
     def test_a_menu_with_two_of_one_name(self):
         """Both are there, and each can be told from the other."""
         smile = "51" * 16

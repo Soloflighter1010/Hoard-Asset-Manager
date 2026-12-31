@@ -21,6 +21,7 @@ _SAFE = re.compile(r"[^A-Za-z0-9 _./()-]")
 _DOES = {"AnimationClipAction", "MaterialPropertyAction", "MaterialAction", "ScaleAction", "PoiyomiUVTileAction", "FlipBookBuilderAction"}   # (the rest, toggles.py does by itself)
 BUTTON, TOGGLE, SUBMENU, TWO_AXIS, FOUR_AXIS, RADIAL = 101, 102, 103, 201, 202, 203   # VRChat's kinds of menu controls
 MAX_DEEP = 12                    # menus in menus
+MAX_ITEMS = 2000                 # of a menu, with all those in it
 
 
 # ----------------------------------------------------------------------------- an animator, written
@@ -298,14 +299,17 @@ class Read:
         """Its part of the menu: ([(where in the menu, a menu's GUID)], its own items). where: {the GUID of a menu that's there: its place}."""
         menus: list[tuple[str, str]] = []
         out: list[Asked] = []
+        within: list = []            # the menu items that the one being read is in
         waiting = [c for c in self.of.scripts if "menuToAppend" in c.fields and "installTargetMenu" in c.fields]
         by_number = {c: [t.node for t in self.of.scripts if "installer" in t.fields and self.of.named(t.fields["installer"]) is c.node] for c in waiting}
 
         def entry(node, at: str, deep: int) -> None:
-            """The menu item on a node, and those in it."""
+            """The menu item on a node, and those in it. (A menu that's in itself isn't followed round and round.)"""
             fields = self.items.get(node)
-            if fields is None or deep > MAX_DEEP:
+            self.of.reader.stop()
+            if fields is None or deep > MAX_DEEP or node in within or len(out) + len(menus) >= MAX_ITEMS:
                 return
+            within.append(node)
             held, kind = fields["Control"], whole(fields["Control"].get("type"))
             name = "/".join(p for p in (at, plain_name(text(fields.get("label")) or node.name)) if p)
             if kind == SUBMENU:
@@ -323,6 +327,7 @@ class Read:
                 for way, p in zip(ways, dicts(held.get("subParameters"))):
                     if text(p.get("name")):
                         out.append(Asked(name + way, text(p["name"]), 1.0, TWO_AXIS if kind == TWO_AXIS else RADIAL))
+            within.pop()
 
         def under(node, at: str, deep: int) -> None:
             """The menu items on what's in a node, one after another."""

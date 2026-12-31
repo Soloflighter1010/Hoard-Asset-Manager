@@ -370,18 +370,21 @@ def mend(*_args) -> None:
     """Have what lost what it was held by held again: Hoard for Blender 0.12 and 0.13 made it so that Blender left that out of what it saved. And have what
     those made while this file is open kept."""
     for ob in [ob for ob in bpy.data.objects if MARK in ob and SAID in ob and ob.library is None]:
-        said = json.loads(ob[SAID])
-        drawn, beside = said["drawn"], None
+        try:
+            said = json.loads(ob[SAID])
+            how, by, facing, beside = said["drawn"]["as"], said["drawn"]["faces"], said["from"].get("facing"), None
+        except (AttributeError, KeyError, TypeError, ValueError):   # (one that something else has changed: the others are mended all the same)
+            continue
         for n, system in enumerate(ob.particle_systems):
             pictures = system.settings.instance_collection
-            own = n == 0 and drawn["faces"] == "own" and (drawn["as"] == "picture" or drawn["as"] == "mesh" and ob.get(GIVEN["mesh"]) is not None) and not said["from"].get("facing")
+            own = n == 0 and by == "own" and (how == "picture" or how == "mesh" and ob.get(GIVEN["mesh"]) is not None) and not facing
             for picture in pictures.objects if pictures is not None and pictures.library is None else ():
                 if WHEN not in picture or HOLDS in picture or picture.library is not None:
                     continue
                 if picture.parent is not None:
                     _hold(picture, picture.parent)
                 elif picture.hide_render != picture.hide_viewport:   # (one for you, and one for the camera)
-                    _hold(picture, faces(drawn["as"] == "upright", picture.hide_viewport))
+                    _hold(picture, faces(how == "upright", picture.hide_viewport))
                 elif own:
                     beside = beside or _beside(ob.name, ob)
                     _hold(picture, beside)

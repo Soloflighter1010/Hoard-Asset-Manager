@@ -4168,6 +4168,9 @@ def saved_particles_still_face_you():
         for ob in bpy.data.objects:   # (as they were in 0.12 and 0.13)
             if particles.HOLDS in ob:
                 del ob[particles.HOLDS]
+        damaged = bpy.data.objects.new("A damaged one", None)   # (it comes before the others, and none of them is worse for it)
+        damaged[particles.MARK], damaged[particles.SAID] = "loops", "[]"
+        bpy.context.scene.collection.objects.link(damaged)
         real, bpy.app.handlers.load_post[:] = list(bpy.app.handlers.load_post), []
         bpy.ops.wm.save_as_mainfile(filepath=path)
         bpy.ops.wm.open_mainfile(filepath=path)

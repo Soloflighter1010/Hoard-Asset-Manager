@@ -23,7 +23,7 @@ DISCARD, DISSOLVE = "_UDIMDiscardRow", "_UVTileDissolveAlpha_Row"   # a tile tha
 BUTTON, TOGGLE, SUBMENU, RADIAL = 101, 102, 103, 203   # the kinds of VRChat's menu controls this follows (a radial puppet is a slider)
 TWO_AXIS, FOUR_AXIS = 201, 202   # its puppets that move two ways: a slider from -1 to 1 for each of across and up, or one from 0 to 1 for each way
 _AXES = {TWO_AXIS: ("across", "up"), FOUR_AXIS: ("up", "right", "down", "left")}
-MAX_ITEMS = 2000                 # of a menu, with all those in it
+MAX_ITEMS = added.MAX_ITEMS      # of a menu, with all those in it
 MAX_DEEP = 12                    # menus in menus
 
 
