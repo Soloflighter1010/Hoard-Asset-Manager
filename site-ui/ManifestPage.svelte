@@ -8,6 +8,7 @@
   // copies of them): their functions are on HoardManifest.
   import { untrack } from "svelte";
   import { copyText } from "./copy.js";
+  import { UP, demo, tr } from "./say.js";
 
   const { checkManifest, readManifest, assetFrom, manifestOf, pictureKind } = window.HoardManifest;
   const SITE = "https://hoard.furryup.link";   // (where the badge's Markdown shows it from, and links to)
@@ -15,7 +16,7 @@
   const PICTURE_MAX = 20 * 1024 * 1024;        // the biggest picture shown here (local.MAX_PICTURE: Hoard keeps no bigger)
   const HANDED_PICTURE_MAX = 2 * 1024 * 1024;  // ...and handed to the demo (it goes through localStorage)
   const IMAGE = /\.(png|jpe?g|webp|gif)$/i;
-  const EXAMPLE_PICTURE = "examples/hoard-mascot-sticker.png";
+  const EXAMPLE_PICTURE = `${UP}examples/hoard-mascot-sticker.png`;
   const BADGE_WORDS = "Hoard Ready: this asset comes with an asset-manifest.json Hoard reads";
   const CATEGORIES = ["Avatar", "Clothing", "Accessory", "Hair", "Texture", "Shader", "Gimmick", "Script", "Tool", "Animation", "World", "Other"];
   // Hoard's example product's manifest (examples/hoard-mascot-sticker/asset-manifest.json: tests/test_asset_manifest.py
@@ -124,6 +125,9 @@
   // The pictures among the files, offered for Its picture.
   function offerPictures(names) { pictures = names.filter(n => IMAGE.test(n)).slice(0, 200); }
 
+  // The first few of what's wrong with a manifest, in one line (each in the page's language).
+  const firstOf = problems => problems.slice(0, 3).map(p => tr(p)).join(" ") + (problems.length > 3 ? " …" : "");
+
   // Step 1: a folder or zip you chose. Its files listed from where the manifest goes (a zip's one top folder, when its
   // files are all in one), its picture and version suggested, or its own manifest put in the fields.
   async function useAsset(chosenFiles) {
@@ -157,7 +161,7 @@
       // (what it says, to fix; or, for one that can't be read as a manifest, its files alone, to start again from)
       fill(given && typeof given === "object" && !Array.isArray(given) ? given : { files: names });
       filesSaid = !problems.length ? `It has an asset-manifest.json already, and it checks out: here's what it says. Change what you like and save it again.`
-        : `It has an asset-manifest.json, which doesn't check out: ${problems.slice(0, 3).join(" ")}${problems.length > 3 ? " …" : ""}`;
+        : tr("It has an asset-manifest.json, which doesn't check out: {0}", firstOf(problems));
       return;
     }
     files = names.join("\n");
@@ -181,7 +185,7 @@
     choose(null);
     fill(given || {});
     filesSaid = !problems.length ? "It checks out: here's what it says, to change if you like."
-      : `${problems.slice(0, 3).join(" ")}${problems.length > 3 ? " …" : ""}${given ? " What it says is in step 2, to fix." : ""}`;
+      : firstOf(problems) + (given ? " " + tr("What it says is in step 2, to fix.") : "");
   }
 
   // Start from the example: its manifest in the fields, and step 2 in view.
@@ -241,7 +245,7 @@
       try { localStorage.setItem(TRY, JSON.stringify({ ...handed, picture: "" })); }
       catch (e2) { trySaid = "Your browser won't keep it for the demo (its storage is off or full). Use Add your own in the demo instead."; return; }
     }
-    location.href = "demo/downloads#store=Local&try";
+    location.href = demo("downloads#store=Local&try");
   }
 
   // Save the manifest as a file, in the browser's downloads.
@@ -264,15 +268,15 @@
 <section id="example" class="mf-example">
   <!-- (its words say whose picture it is, as the page always has) -->
   <!-- svelte-ignore a11y_img_redundant_alt -->
-  <img src="examples/hoard-mascot-sticker.png" width="120" height="120" alt="Hoard Mascot Sticker's picture: Hoard's box mascot">
+  <img src={EXAMPLE_PICTURE} width="120" height="120" alt="Hoard Mascot Sticker's picture: Hoard's box mascot">
   <div>
     <h2>See one first</h2>
     <p>Hoard Mascot Sticker is a real product with its <code>asset-manifest.json</code>: Hoard's box mascot as a
       sticker for Unity. Open its zip to see where the manifest goes, beside the files it lists, or start yours
       from it.</p>
-    <p class="sv-buttons"><a class="button ghost" href="examples/hoard-mascot-sticker.zip" download>Download the example</a>
+    <p class="sv-buttons"><a class="button ghost" href="{UP}examples/hoard-mascot-sticker.zip" download>Download the example</a>
       <button class="button ghost" id="mfExample" type="button" onclick={useExample}>Start from the example</button>
-      <a class="button ghost" href="demo/downloads#store=Local">See it in Hoard's demo</a></p>
+      <a class="button ghost" href={demo("downloads#store=Local")}>See it in Hoard's demo</a></p>
   </div>
 </section>
 <section id="files">
@@ -350,12 +354,12 @@
   <h2>The Hoard Ready badge</h2>
   <p>Your manifest checks out. Once it's at the top of the folder or zip you sell, you can show this on the
     product's page, so buyers know Hoard reads it as you describe it.</p>
-  <p class="mf-badges"><img src="img/hoard-ready.png" width="388" height="80" alt={BADGE_WORDS}>
-    <img src="img/hoard-ready-light.png" width="388" height="80" alt={BADGE_WORDS}></p>
-  <p class="sv-buttons"><a class="button primary" href="img/hoard-ready.png" download>Save it (dark)</a>
-    <a class="button ghost" href="img/hoard-ready-light.png" download>Save it (light)</a>
-    <a class="button ghost" href="img/hoard-ready.svg" download>SVG (dark)</a>
-    <a class="button ghost" href="img/hoard-ready-light.svg" download>SVG (light)</a></p>
+  <p class="mf-badges"><img src="{UP}img/hoard-ready.png" width="388" height="80" alt={BADGE_WORDS}>
+    <img src="{UP}img/hoard-ready-light.png" width="388" height="80" alt={BADGE_WORDS}></p>
+  <p class="sv-buttons"><a class="button primary" href="{UP}img/hoard-ready.png" download>Save it (dark)</a>
+    <a class="button ghost" href="{UP}img/hoard-ready-light.png" download>Save it (light)</a>
+    <a class="button ghost" href="{UP}img/hoard-ready.svg" download>SVG (dark)</a>
+    <a class="button ghost" href="{UP}img/hoard-ready-light.svg" download>SVG (light)</a></p>
   <h3>Or show it with Markdown</h3>
   <p>For a README, or a store page that takes Markdown: it shows the badge, linked to Hoard's website.</p>
   <div class="sv-form mf-embed">

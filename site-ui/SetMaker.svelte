@@ -5,6 +5,7 @@
   import { onMount, tick } from "svelte";
   import { STORES, MAX_CODE, MAKE_MAX, text, fromLink, pack, madeSet, hoardLink } from "./set-core.js";
   import { copyText } from "./copy.js";
+  import { demo, shareable, tr } from "./say.js";
 
   let name = $state(""), note = $state(""), links = $state(""), said = $state("");
   let made = $state([]);   // the set being made: its products, in order
@@ -13,7 +14,7 @@
   // Share can be chosen once the set has a name and a product with one.
   const canShare = $derived(!!text(name, 60) && made.some(p => text(p.name, 300)));
 
-  onMount(() => { document.title = "Make a set · Hoard"; nameBox.focus(); });
+  onMount(() => { document.title = tr("Make a set · Hoard"); nameBox.focus(); });
 
   // Anything changed: the link shown for it no longer is the set's.
   function changed() { shared = null; }
@@ -41,7 +42,7 @@
     try { code = await pack(madeSet(name, note, made)); }
     catch (e) { said = "This browser can't pack the set. Use a current Chrome, Edge, Firefox or Safari."; return; }
     if (code.length > MAX_CODE) { said = "That's too much for one link: take some products out."; return; }
-    shared = { link: location.origin + location.pathname + "#" + code, code };
+    shared = { link: shareable(location.origin + location.pathname) + "#" + code, code };
     copied = "";
     await tick();
     linkBox.focus();
@@ -113,7 +114,7 @@
       <p class="sv-buttons"><button class="button primary" id="makeCopy" type="button" onclick={copyLink}>Copy the link</button>
         {#if open}<a class="button ghost" id="makeHoard" href={open}>Open in Hoard</a>{/if}
         <a class="button ghost" id="makeOpen" href={"#" + shared.code}>Open it</a>
-        <a class="button ghost" id="makeDemo" href={"demo/#import=" + encodeURIComponent(shared.code)}>Try it in Hoard's demo</a>
+        <a class="button ghost" id="makeDemo" href={demo("#import=" + encodeURIComponent(shared.code))}>Try it in Hoard's demo</a>
         <span id="makeCopied" class="small" aria-live="polite">{copied}</span></p>
       {#if !open}
         <p class="small" id="makeHoardNote">This set's link is too long for a browser to hand to Hoard: copy it,

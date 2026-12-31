@@ -5,6 +5,7 @@
 // your computer's dark or light, and a note at the bottom says so, with the way back to Hoard's own colours. Only
 // colours (#RRGGBB) and percentages are ever taken from what's kept, set one by one as the page's own custom
 // properties; the theme's name is shown as text. Nothing is fetched or sent.
+// Being in every page's head, it also offers a page that's in your browser's language in that language (the end).
 (function () {
   "use strict";
   const KEY = "hoard-site-theme";
@@ -55,7 +56,7 @@
     box.setAttribute("role", "status");
     text.append("You're seeing Hoard's website in ", name, ".");
     name.textContent = worn.name || "your theme";
-    edit.href = new URL("theme-builder.html", SRC).pathname;
+    edit.href = new URL((root.dataset.folder || "") + "theme-builder.html", SRC).pathname;   // (in the page's language)
     edit.textContent = "Change it";
     off.type = "button";
     off.textContent = "Back to Hoard's colours";
@@ -71,4 +72,39 @@
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", note); else note();
   // another tab (the builder, say) changing what's kept: this page follows
   window.addEventListener("storage", e => { if (e.key === KEY) { worn = kept(); paint(); note(); } });
+})();
+
+// The page in your language, offered: on a page in English that's also in the first language your browser asks for (its
+// head says which it's in: <link rel="alternate">), a line at the top says so in that language, with the link to it
+// (what's after the "#" too: a shared set's or theme's link opens it there). Closed, it stays closed on every page.
+// The page never goes there on its own.
+(function () {
+  "use strict";
+  const KEY = "hoard-site-english";   // "1" once it's been closed
+  const OFFER = { "pt-BR": ["Esta página também está em português.", "Ver em português", "Fechar"] };
+  // Draw the line, when there's a page to offer.
+  function offer() {
+    const wants = String((navigator.languages && navigator.languages[0]) || navigator.language || "").toLowerCase().split("-")[0];
+    const lang = Object.keys(OFFER).find(l => l.split("-")[0].toLowerCase() === wants);
+    if (document.documentElement.lang !== "en" || !lang) return;
+    const there = document.querySelector(`head link[rel="alternate"][hreflang="${lang}"]`);
+    try { if (!there || localStorage.getItem(KEY) === "1") return; } catch (e) { return; }
+    const [text, open, close] = OFFER[lang];
+    const box = document.createElement("aside"), words = document.createElement("span"), link = document.createElement("a"), off = document.createElement("button");
+    box.className = "lang-offer";
+    box.lang = lang;
+    words.textContent = text;
+    link.textContent = open;
+    link.hreflang = lang;
+    // (its path, on whichever address the site is at: a copy of it, or a computer's own)
+    const to = () => { link.href = new URL(there.href).pathname + location.hash; };
+    to();
+    window.addEventListener("hashchange", to);
+    off.type = "button";
+    off.textContent = close;
+    off.addEventListener("click", () => { try { localStorage.setItem(KEY, "1"); } catch (e) { /* (closed on this page alone) */ } box.remove(); });
+    box.append(words, link, off);
+    document.body.prepend(box);
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", offer); else offer();
 })();

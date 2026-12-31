@@ -96,6 +96,11 @@ def slug(heading: str) -> str:
     return re.sub(r"[^\w\- ]", "", heading.strip().lower()).replace(" ", "-")
 
 
+def headings(text: str) -> list[str]:
+    """Every heading's anchor on a page, in turn."""
+    return [slug(h) for h in re.findall(r"^#{1,6}\s+(.+?)\s*$", text, re.M)]
+
+
 def page_file(name: str) -> str:
     """A wiki page's file on the website."""
     return "index.html" if name == "Home" else f"{name}.html"
@@ -108,7 +113,7 @@ class Pages:
 
     def __init__(self, folder: Path = WIKI, english: Pages | None = None):
         self.text = {p.stem: p.read_text("utf-8") for p in sorted(folder.glob("*.md"))}
-        self.anchors = {n: {slug(h) for h in re.findall(r"^#{1,6}\s+(.+?)\s*$", t, re.M)} for n, t in self.text.items()}
+        self.anchors = {n: set(headings(t)) for n, t in self.text.items()}
         self.english = english
         self.source = {}   # each page's English page, by its own name
         for name, text in self.text.items():
