@@ -373,8 +373,11 @@
                     "/api/unlock/touch": () => json({ unlocked: false, lock_in: 0 }), "/api/sets/prices": quiet,
                     "/api/picture-looks": quiet, "/api/tasks/pictures": quiet, "/api/tasks/background": quiet,
                     "/api/unity-picture": quiet,
-                    // Settings' Local sync folder, read (a POST with nothing in it, as the build kept it); a change needs Hoard
-                    "/api/local/sync": body => Object.keys(body).length ? needs("Local's sync folder") : json(at("/api/local/sync") || { ok: true }) };
+                    // Local's sync folder, read (a POST with nothing in it, as the build kept it, with a folder to suggest, so
+                    // the window that explains it shows here too); a change needs Hoard
+                    "/api/local/sync": body => body.consider !== undefined ? json({ ok: true, place: { new: true, inside: 0 } })
+                      : Object.keys(body).length ? needs("Local's sync folder")
+                      : json({ ...(at("/api/local/sync") || { ok: true }), suggest: "D:\\Hoard Sync", explorer: { here: true, kind: "explorer", on: true } }) };
 
   // An answer saying what needs Hoard itself, and the note that says so on the page.
   function needs(what) {
@@ -851,7 +854,7 @@
     tourNotes();
     // Add your own: try a product of yours, here (the app's own window needs Hoard on your computer)
     document.addEventListener("click", e => {
-      if (!e.target.closest || !e.target.closest("#localAdd")) return;
+      if (!e.target.closest || !e.target.closest('[data-local-do="add"]')) return;
       e.preventDefault();
       e.stopImmediatePropagation();
       openTry();

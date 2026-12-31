@@ -3019,6 +3019,27 @@ class SetupAssistant(IsolatedTestCase):
             page.click("#setupNext")   # Standard, as it is
             page.locator("#setupTitle", has_text="Welcome to Hoard").wait_for()
             page.click("#setupNext")   # welcome
+            page.locator("#setupTitle", has_text="Which stores").wait_for()   # (no step for Hoard 1.x any more: #339)
+            boxes = page.locator("#setupBody [data-pick]").all()
+            self.assertFalse(any(b.is_checked() for b in boxes), "the first time, nothing you haven't used is ticked")
+            page.check('#setupBody [data-pick="payhip"]')   # a choice made, then changed
+            for box in boxes:
+                box.uncheck()
+            page.click("#setupNext")   # no store: asked too, and "no" stays
+            page.locator("#askDialog[open]").wait_for()
+            self.assertIn("Go on without a store?", page.locator("#askText").inner_text())
+            page.keyboard.press("Escape")
+            page.wait_for_timeout(300)
+            self.assertIn("Which stores", page.locator("#setupTitle").inner_text())
+            page.click("#setupNext")
+            page.click("#askDialog[open] button[value=yes]")   # only your own files: no browser, and nothing to sign in to
+            page.locator("#setupTitle", has_text="Where should downloads go?").wait_for()
+            self.assertEqual([s for s in page.evaluate("setupSteps()") if s in ("browser", "signin", "payhip")], [])
+            page.evaluate("() => { SETUP.step = setupSteps().length - 1; renderSetup(); }")
+            self.assertIn("Hoard opens Local", page.locator("#setupBody").inner_text())
+            page.evaluate("() => { SETUP.step = setupSteps().indexOf('stores'); renderSetup(); }")
+            page.check('#setupBody [data-pick="gumroad"]')
+            page.click("#setupNext")
             page.locator("#setupTitle", has_text="The browser Hoard signs in with").wait_for()
             page.click("#setupNext")   # no browser: asked, and "no" stays on the step
             page.locator("#askDialog[open]").wait_for()
@@ -3029,20 +3050,6 @@ class SetupAssistant(IsolatedTestCase):
             self.assertIn("browser", page.locator("#setupTitle").inner_text(), "held on the step")
             page.click("#setupNext")
             page.click("#askDialog[open] button[value=yes]")   # "yes" goes on without it (an install that failed)
-            page.locator("#setupTitle", has_text="Which stores").wait_for()   # (no step for Hoard 1.x any more: #339)
-            boxes = page.locator("#setupBody [data-pick]").all()
-            self.assertFalse(any(b.is_checked() for b in boxes), "the first time, nothing you haven't used is ticked")
-            page.check('#setupBody [data-pick="payhip"]')   # a choice made, then changed
-            for box in boxes:
-                box.uncheck()
-            page.click("#setupNext")   # no store: asked too, and "no" stays
-            page.locator("#askDialog[open]").wait_for()
-            self.assertIn("haven't picked a store", page.locator("#askText").inner_text())
-            page.keyboard.press("Escape")
-            page.wait_for_timeout(300)
-            self.assertIn("Which stores", page.locator("#setupTitle").inner_text())
-            page.check('#setupBody [data-pick="gumroad"]')
-            page.click("#setupNext")
             page.locator("#setupTitle", has_text="Sign in to your stores").wait_for()
             page.click("#setupNext")   # nobody signed in: asked, in Hoard's own dialog, and "no" stays
             page.locator("#askDialog[open]").wait_for()

@@ -12,7 +12,7 @@ OWN = {"data", "logs", "backups", "reports"}
 
 def places(cfg: dict, vpm_settings=None) -> list[dict]:
     """[{"id", "path", "exists", "label" (a library folder's own name, else None)}], in the order Settings shows them:
-    your files first (downloads, library folders, editable copies), then Hoard's own, then Projects' (the Creator
+    your files first (downloads, library folders, the Local sync folder, editable copies), then Hoard's own, then Projects' (the Creator
     Companion's folder, new projects, project backups) when its settings can be read."""
     from . import libraries
     from .backup import backups_dir
@@ -24,6 +24,8 @@ def places(cfg: dict, vpm_settings=None) -> list[dict]:
     for lib in libraries.view(cfg):
         out.append(_place("downloads" if lib["main"] else f"library-{lib['n']}", Path(lib["path"]),
                           None if lib["main"] else lib["label"]))
+    if str(cfg.get("local_sync") or "").strip():   # (your own folder: opened, never made or moved from here)
+        out.append(_place("sync", Path(str(cfg["local_sync"]).strip())))
     out.append(_place("edits", edits_dir(cfg)))
     out += [_place("data", data_dir()), _place("logs", logs_dir()), _place("backups", backups_dir()),
             _place("reports", support_report_dir()), _place("signins", signins_root(cfg))]

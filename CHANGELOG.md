@@ -1,5 +1,27 @@
 # Changelog
 
+## 6.0.0-beta.16
+
+### New
+
+- **Set up a sync folder from Local.** A sync folder is a folder on your computer that Hoard watches: what you put in it
+  shows up in Local by itself. Local has a button for it now. With no sync folder yet, it explains how one works, suggests
+  where to put it, and makes it once you say so. The same window adds **Add to Hoard** to your computer's right-click menu,
+  to send any file or folder to Hoard from there.
+- **Refresh sync folder**, once you have one: Hoard looks in it right away and says what it added, and what it couldn't add
+  and why. Press the folder's name beside it to open it.
+- **You don't need a store to use Hoard.** Pick none in the setup assistant and it leaves out the steps about stores, then
+  opens Local, where your own files go. The empty Library and Downloads offer **Add your own** too.
+
+### Better
+
+- **Add your own is easier to find and to use.** It's the first button in Local. Choose a folder or a file, drop it on
+  the window, or paste its path, and Hoard looks inside and suggests how to add it: as one product, or each folder inside it as
+  its own. It lists what it would add first. The name, creator, note and folder are there if you want them.
+- **Leave them where they are** comes first now, and **Copy them into Hoard** second. Hoard still remembers what you chose
+  last time.
+- Dropping a folder on Hoard's window opens the same window, with that folder in it.
+
 ## 6.0.0-beta.15
 
 ### New

@@ -51,7 +51,7 @@
   <p class="muted">You can change it later in Settings, under Appearance.</p>
 {:else if name === 'welcome'}
   <h2 id="setupTitle">Welcome to Hoard</h2>
-  <p>Let's get Hoard ready: choose your stores, sign in to them, and pick where downloads go. It takes a few minutes, and you can run this again from Settings.</p>
+  <p>Hoard keeps your asset files in order: the ones you made or already have, and the ones you buy. This gets it ready in a few minutes, and you can run it again from Settings.</p>
   <p class="muted">Hoard runs only on this computer. It never sees your passwords: you sign in on each store's own page, in a browser window that belongs to Hoard alone.</p>
 {:else if name === 'browser'}
   <h2 id="setupTitle">The browser Hoard signs in with</h2>
@@ -74,6 +74,7 @@
 {:else if name === 'stores'}
   <h2 id="setupTitle">Which stores have you bought from?</h2>
   <p>Hoard only shows and reads the stores you pick. You can change this later in Settings.</p>
+  <p>Only have your own files? Leave these unticked and choose Next. Hoard works without a store too.</p>
   <div class="storepick">{#each m.stores as s, i (i)}<label><input type="checkbox" data-pick={s.store} checked={s.picked}>{' '}<span class="dot {s.store}"></span>{s.label}</label>{/each}</div>
   <p class="muted">Hoard lists what you own on each one and keeps copies of everything except Payhip purchases. For
     Payhip, it lists what you bought and where to download it, and you download it from Payhip yourself.</p>
@@ -145,8 +146,11 @@
   <p class="muted">You can change this later in Settings, under Closing Hoard.</p>
 {:else if name === 'done'}
   <h2 id="setupTitle">Hoard's ready</h2>
-  <p>When you choose Finish, Hoard reads what you own from your stores. After that, choose <strong>Sync</strong> to read your stores and download what's new. Stores and Downloads have finer controls.</p>
-  <p>Once Hoard has read your library, a short tour can show you what else it does.</p>
+  {#if m.stores}<p>When you choose Finish, Hoard reads what you own from your stores. After that, choose <strong>Sync</strong> to read your stores and download what's new. Stores and Downloads have finer controls.</p>
+    {#if m.local}<p>Already have files on this computer? Add them in Local, with <strong>Add your own</strong>. Hoard can list them right where they are.</p>{/if}
+  {:else if m.local}<p>When you choose Finish, Hoard opens Local. Choose <strong>Add your own</strong> there to add the files you already have. Hoard can list them right where they are.</p>
+  {:else}<p>To add a store later, choose Stores in the Menu.</p>{/if}
+  <p>After that, a short tour can show you what else Hoard does.</p>
   <details class="setup-kono" open={m.kono}><summary>Coming from KonoAsset?</summary>
     <p>Hoard can bring in your KonoAsset library once it has read your stores. Products already in your library are matched by their BOOTH item, and the rest come in as Local products, left where they are. Their tags and memos come too. Nothing in KonoAsset's folder is changed.</p>
     <div class="field"><input id="setupKono" spellcheck="false" aria-label="KonoAsset's data folder" placeholder="KonoAsset's data folder (its Settings say where)">

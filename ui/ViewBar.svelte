@@ -1,8 +1,10 @@
 <script>
   // The note above the grid for the view you're in (the Library's Archive, Removed and Hidden; Downloads' Asset
-  // updates, Problems, Archive, Removed, Hidden and Disk space), with its buttons, each by its data attribute
-  // (data-privacy, data-upd). Disk space's is its own (ui/SpaceBar.svelte).
+  // updates, Problems, Archive, Removed, Hidden and Disk space; and Local's: Add your own, and its sync folder), with
+  // its buttons, each by its data attribute (data-privacy, data-upd, data-local-do). Disk space's is its own
+  // (ui/SpaceBar.svelte).
   import SpaceBar from './SpaceBar.svelte';
+  import Icon from './Icon.svelte';
   let { m, tr } = $props();
 </script>
 
@@ -20,4 +22,17 @@
 >{:else if m.kind === "dlHidden"}<p>Downloads of your hidden items, shown while the hidden library is unlocked. Change your PIN in the Library.</p>
   <button class="ghost sm" data-privacy="lock">Lock now</button
   >{#if m.adult}<button class="ghost sm" data-privacy="adult">Bring in all 18+ products</button>{/if
+}{:else if m.kind === "local"}<button class="primary vb-ic" data-local-do="add"><Icon name="plus" size={17} />{tr("Add your own")}</button
+  ><button class="ghost vb-ic" data-local-do="sync" disabled={m.busy}><Icon name="refresh" size={16} />{tr(m.folder ? "Refresh sync folder" : "Set up a sync folder")}</button
+  >{#if m.folder}<p class="vb-sync">{tr("Sync folder:")} <button class="linkish" data-local-do="open" title={tr("Open the sync folder")} translate="no">{m.folder}</button
+    >{#if m.error}<span class="vb-wrong">{m.error}</span>{:else if m.skipped}{" "}<button class="linkish vb-wrong" data-local-do="skipped">{tr(m.skipped === 1 ? "1 thing in it wasn't added" : "{0} things in it weren't added", m.skipped.toLocaleString())}</button>{/if}</p
+  >{:else}<p>{tr("Your own files, right where you keep them. You can also drop folders and files anywhere on this page.")}</p>{/if
 }{:else if m.kind === "space"}<SpaceBar m={m.space} {tr} />{/if}
+
+<style>
+  .vb-ic { display: inline-flex; align-items: center; gap: 7px; }
+  .vb-sync, .vb-ic ~ p { margin: 0; }
+  .vb-sync { overflow-wrap: anywhere; color: var(--dust); }
+  .vb-sync .linkish { font-size: inherit; text-align: left; overflow-wrap: anywhere; }
+  .vb-wrong { color: var(--warn); }
+</style>

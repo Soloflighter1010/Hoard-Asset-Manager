@@ -28,5 +28,6 @@ export * as manifest from './manifest.js';   // and the asset-manifest maker (Ma
 export * as progress from './progress.js';
 export * as localfolders from './localfolders.js';
 export * as localdrop from './localdrop.js';
+export * as localadd from './localadd.js';   // and Local's Add your own, and setting up its sync folder
 export * as space from './space.js';
 export * as themes from './themes.js';   // and Settings' themes, a tab for each kind (ThemePicker.svelte)

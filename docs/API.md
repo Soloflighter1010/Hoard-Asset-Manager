@@ -55,18 +55,19 @@ are JSON objects with an `error` string. See the handler for action-specific fie
 | GET | `/api/library` | key | no | — | object |
 | POST | `/api/link` | key | yes | — | object |
 | GET | `/api/loading` | key | no | — | object |
-| POST | `/api/local/add` | key | yes | `confirm: boolean`, `copy: any`, `creator: any`, `depth: any`, `folder: string`, `image: any`, `name: string`, `note: any`, `path: string` | object |
+| POST | `/api/local/add` | key | yes | `confirm: boolean`, `copy: any`, `creator: any`, `depth: any`, `folder: string`, `group: any`, `image: any`, `name: string`, `note: any`, `path: string` | object |
 | POST | `/api/local/drop` | key | yes | `action: string`, `at: integer`, `data: string`, `files: array`, `name: string`, `size: integer`, `token: string`, `tokens: array` | object |
 | POST | `/api/local/edit` | key | yes | `creator: any`, `folder: string`, `link: any`, `name: any`, `note: any` | object |
 | POST | `/api/local/from-page` | key | yes | `folder: string` | object |
 | POST | `/api/local/group` | key | yes | `folders: array`, `from: string`, `group: string`, `to: string` | object |
 | POST | `/api/local/group-rename` | key | yes | `folders: array`, `from: string`, `group: string`, `to: string` | object |
-| POST | `/api/local/link` | key | yes | `creator: any`, `depth: any`, `group: any`, `path: string` | object |
+| POST | `/api/local/link` | key | yes | `chosen: boolean`, `creator: any`, `depth: any`, `group: any`, `name: any`, `note: any`, `path: string` | object |
+| POST | `/api/local/look` | key | no | `path: string` | object |
 | POST | `/api/local/picture` | key | yes | `confirm: boolean`, `copy: any`, `creator: any`, `depth: any`, `folder: string`, `image: any`, `name: string`, `note: any`, `path: string` | object |
 | POST | `/api/local/preview` | key | no | `confirm: boolean`, `copy: any`, `creator: any`, `depth: any`, `folder: string`, `image: any`, `name: string`, `note: any`, `path: string` | object |
 | POST | `/api/local/remove` | key | yes | `confirm: boolean`, `copy: any`, `creator: any`, `depth: any`, `folder: string`, `folders: array`, `image: any`, `name: string`, `note: any`, `path: string` | object |
 | POST | `/api/local/rescan` | key | yes | `confirm: boolean`, `copy: any`, `creator: any`, `depth: any`, `folder: string`, `image: any`, `name: string`, `note: any`, `path: string` | object |
-| POST | `/api/local/sync` | key | yes | `explorer: boolean`, `folder: string`, `look: boolean` | object |
+| POST | `/api/local/sync` | key | yes | `consider: string`, `explorer: boolean`, `folder: string`, `look: boolean`, `make: boolean` | object |
 | POST | `/api/local/unitypackage` | key | no | `folder: string` | object |
 | POST | `/api/local/where` | key | no | `names: array`, `path: string` | object |
 | POST | `/api/lock` | key | yes | `confirm: boolean`, `current: any`, `keys: array`, `kind: any`, `on: any`, `phrase: string`, `pin: string` | object |

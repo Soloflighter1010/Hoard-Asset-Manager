@@ -1849,6 +1849,7 @@ const libsModel = list => ({ rows: (list || []).map(l => ({ n: l.n, main: !!l.ma
 const PLACES = {
   downloads: ["Downloads folder", "Where downloaded files are saved, as the stores sent them. To change one, make an editable copy (in its details in Downloads)."],
   library: ["", "A library folder on another drive."],
+  sync: ["Local sync folder", "What you put in it is added to Local by itself. To change it, see Local sync folder, below."],
   edits: ["Editable copies", "Copies of downloads you can change, and the files Look inside takes out (in its Extracted folder)."],
   data: ["Hoard's own folder", "Your settings, library list, tags, sets, and what Hoard keeps track of."],
   logs: ["Logs", "A log of each time Hoard runs, and Projects' logs."],
@@ -1884,6 +1885,7 @@ function showSyncFolder(v) {
   if (!$("#syncPath")) return;
   $("#syncPath").value = v.folder || "";
   $("#syncOff").hidden = !v.folder;
+  if ($("#syncMake")) $("#syncMake").hidden = !!v.folder;
   HoardUI.fields.show($("#syncSkipped"), "skipped",   // (ui/SyncSkipped.svelte)
     v.folder && v.skipped.length ? { items: v.skipped.map(x => ({ name: x.name, why: tr(x.why) })) } : null, tr);
   $("#syncMsg").textContent = v.folder && (v.last || {}).error ? v.last.error : "";
@@ -1907,7 +1909,7 @@ const ICON_REFUSED = {
 async function loadSyncFolder(body = {}) {   // (body: a change, or a look now)
   const r = await apiPost("/api/local/sync", body);
   if (!r.ok) { $("#syncMsg").textContent = r.data.error || tr("That folder can't be used."); return false; }
-  showSyncFolder(r.data);
+  keepSync(r.data);
   if (r.data.busy) $("#syncMsg").textContent = tr("Hoard looks at it once it finishes what it's doing.");
   return true;
 }
@@ -1920,6 +1922,7 @@ function wireSyncFolder() {
     if (folder && await loadSyncFolder({ folder })) toast(tr("Hoard adds what's in it to Local and keeps watching it."));
   });
   $("#syncPath").addEventListener("keydown", e => { if (e.key === "Enter") $("#syncUse").click(); });
+  $("#syncMake").addEventListener("click", () => setUpSync($("#syncPath").value.trim()));   // (what it does, and one made for you)
   $("#syncOff").addEventListener("click", async () => {
     if (await loadSyncFolder({ folder: "" })) toast(tr("The sync folder is off. What it added stays in Local."));
   });
@@ -6408,72 +6411,123 @@ async function dropToLocal(files) {
   const added = await HoardUI.localdrop.open({ files, tr, post: apiPost, size: sizeText });
   if (added) await afterQueuedJob(added, "add-local", () => load(true));   // (closed: nothing was added)
 }
-/* Folders dropped on Hoard's window from a file manager, linked into Local where they are (hoard/linkdrop.py): nothing
-   in them is copied, moved or changed, and Hoard picks up files added to them, changed or removed by itself. A page is
-   never told where a dropped folder is, but Hoard's own window is: it's found by its name (/api/local/where).
-   Where it can't be (a web browser, the apps on a Mac or Linux), you choose it, or type where it is. Each is linked
-   as one product, or each folder inside it as a product of its own, kept together in one of Local's folders (issue
-   #479). One that's linked already is checked for changes now, which is what dropping it again is for. */
+/* Folders dropped on Hoard's window from a file manager, added to Local in the Add your own window, which suggests how
+   (ui/LocalAdd.svelte). A page is never told where a dropped folder is, but Hoard's own window is: it's found by its name
+   (/api/local/where). Where it can't be (a web browser, the apps on a Mac or Linux), you choose it there, or paste where
+   it is. One that's in Local already is checked for changes now, which is what dropping it again is for. */
 async function dropFoldersToLocal(names) {
   if (!names.length || !await featureNeeded("local")) return;
   const r = await apiPost("/api/local/where", { names });
   if (!r.ok) { toast(tr(r.data.error || "That didn't work.")); return; }
-  const folders = [...r.data.folders];
-  for (const x of r.data.errors || []) toast(tr("{0} can't be linked: {1}", x.name, tr(x.error)));
-  for (const name of r.data.unknown || []) {   // (the window couldn't say where it is: you choose it)
-    const found = await chooseDroppedFolder(name);
-    if (found) folders.push(found);
-  }
-  for (const f of folders) await linkFolder(f);
-}
-// Where a dropped folder is, when Hoard's window couldn't say: chosen with the system's picker, or typed. Its
-// description (linkdrop.describe), or null if you didn't choose one.
-async function chooseDroppedFolder(name) {
-  let value = "";
-  for (;;) {
-    value = await HoardUI.dialogs.open({ kind: "folder", inputId: "linkWhere", icon: "folder", tr, norm, max: 1000, value,
-      title: tr("Where is {0}?", name), keep: [name], ok: tr("Next"), browse: canPick() ? input => browseInto(input) : null,
-      detail: tr("Hoard can't tell from here where a dropped folder is. Choose it, or type where it is. It's linked where it is: never copied, moved or changed.") });
-    if (!value) return null;
-    const r = await apiPost("/api/local/where", { path: value });
-    if (!r.ok) { toast(tr(r.data.error || "That didn't work.")); return null; }
-    if (r.data.folders.length) return r.data.folders[0];
-    toast(tr((r.data.errors[0] || {}).error || "That didn't work."));
-  }
+  for (const x of r.data.errors || []) toast(tr("{0} can't be added: {1}", x.name, tr(x.error)));
+  for (const f of r.data.folders) await addToLocal({ start: f.path });
+  for (const name of r.data.unknown || []) await addToLocal({ asked: name });   // (the window couldn't say where it is)
 }
 // More folders than this listed where they are, each a product of its own: said first that it could take a while. (Any
 // number can be: it was refused past 500.)
 const MANY_FOLDERS = 500, MANY_SAID = "That's {0} folders, so it could take a while. You can keep using Hoard meanwhile, and stop it from Tasks.";
-// Link one folder (linkdrop.describe's): asked how first, or, linked already, whether to check it for changes now.
-async function linkFolder(f) {
-  let body;
-  if (f.linked) {
-    if (!await ask(tr("{0} is linked in Local already. Check it for changes now?", f.name), "Check it now", false, "Not now")) return;
-    body = { path: f.path, depth: 0 };
-  } else {
-    const inside = f.folders > 0;
-    const blocks = [{ type: "text", text: f.path, cls: "link-where" },
-                    { type: "text", tone: "hint", text: tr("It stays where it is. Hoard only reads it, and picks up files added to it, changed or removed by itself.") }];
-    if (inside) blocks.push({ type: "radios", id: "linkHow", value: f.files ? "one" : "each", items: [
-      { value: "one", label: tr("As one product") },
-      { value: "each", label: tr(f.folders === 1 ? "Each folder inside it as a product of its own (1 folder)"
-                                                 : "Each folder inside it as a product of its own ({0} folders)", f.folders) }] });
-    if (f.folders > MANY_FOLDERS) blocks.push({ type: "text", tone: "warn", when: ["linkHow", "each"], text: tr(MANY_SAID, f.folders.toLocaleString()) });
-    if (f.inside_linked) blocks.push({ type: "text", tone: "hint", text: tr(f.inside_linked === 1
-      ? "1 folder inside it is linked already: it's checked for changes, not added again."
-      : "{0} folders inside it are linked already: they're checked for changes, not added again.", f.inside_linked) });
-    blocks.push({ type: "field", id: "linkGroup", label: tr("Keep in this folder in Local (optional)"), value: inside && !f.files ? f.name : "", max: 60 },
-                { type: "field", id: "linkCreator", label: tr("Made by (optional)"), value: "", max: 200, placeholder: tr("You") });
-    const res = await askForm({ icon: "folder", title: tr("Link {0} to Local?", f.name), keep: [f.name, f.path],
-                                ok: tr("Link to Local"), blocks });
-    if (!res || !res.ok) return;
-    body = { path: f.path, depth: res.fields.linkHow === "each" ? 1 : 0, group: res.fields.linkGroup || "",
-             creator: res.fields.linkCreator || "" };
-  }
-  const r = await apiPost("/api/local/link", body);
-  if (!r.ok) { toast(tr(r.data.error || "That didn't work.")); return; }
-  await afterQueuedJob(r, "add-local", () => load(true));
+/* Add your own (HoardUI.localadd.add, ui/LocalAdd.svelte): folders and files already on this computer, added to Local,
+   left where they are or copied into Hoard. start: a folder's path, known already; asked: the name of a dropped folder
+   Hoard couldn't place. True once something was added (a task: followed to its end, then the page is read again). */
+async function addToLocal({ start = "", asked = "" } = {}) {
+  if (!await featureNeeded("local")) return false;
+  if (!DATA || DATA.can_pick === undefined) await load();   // (chosen before the page had read what this Hoard can do)
+  await readSync();
+  const pick = canPick() ? async kind => { const box = { value: "" }; return await browseInto(box, kind) ? box.value : ""; } : null;
+  const done = await HoardUI.localadd.add({ start, asked, tr, post: apiPost, size: sizeText, browse: pick, syncing: !!LOCAL_SYNC.folder,
+                                            many: { over: MANY_FOLDERS, said: MANY_SAID } });
+  if (!done) return false;
+  if (done.added) { await afterQueuedJob(done.added, "add-local", () => load(true)); return true; }
+  if (done.kono) { konoBringIn(); return false; }
+  if (done.bblm) { bblmBringIn(); return false; }
+  if (done.sync !== undefined) return setUpSync(done.sync);
+  if (done.dirs.length) await dropFoldersToLocal(done.dirs);
+  if (done.files.length) await dropToLocal(done.files);
+  return true;
 }
+/* Local's sync folder (issue #388), from the Local tab: what /api/local/sync last said of it (its folder, what in it
+   wasn't added), Refresh sync folder, and, with none yet, the window that offers to make one (ui/LocalSync.svelte). */
+let LOCAL_SYNC = { folder: "", skipped: [], last: {} }, syncAsked = false, syncBusy = false;
+// Keep what Hoard says of the sync folder, and show it wherever it's shown (Local's bar, Settings).
+function keepSync(v) {
+  LOCAL_SYNC = { folder: v.folder || "", skipped: v.skipped || [], last: v.last || {}, explorer: v.explorer || {}, suggest: v.suggest || "" };
+  if (SETTINGS) { SETTINGS.local_sync = LOCAL_SYNC.folder; showSyncFolder(LOCAL_SYNC); }
+  if (APP.active === "downloads" && DATA) render();
+}
+// Ask about it once, as Local is first shown.
+async function readSync(again = false) {
+  if (syncAsked && !again) return;
+  syncAsked = true;
+  const r = await apiPost("/api/local/sync", {});
+  if (r.ok) keepSync(r.data); else syncAsked = false;
+}
+// Refresh sync folder: Hoard looks at it now, and says what it found. With no sync folder yet, it's offered.
+async function refreshSync() {
+  if (syncBusy || !await featureNeeded("local")) return;
+  if (!syncAsked) await readSync();
+  if (!LOCAL_SYNC.folder) { await setUpSync(); return; }
+  syncBusy = true; render();
+  let r;
+  try { r = await apiPost("/api/local/sync", { look: true }); } finally { syncBusy = false; }
+  if (!r.ok) { render(); toast(tr(r.data.error || "That didn't work.")); return; }
+  await sayLook(r.data, true);
+}
+// Several names in a line: the first three, and how many more.
+const someNames = names => listed(names.slice(0, 3)) + (names.length > 3 ? " " + tr("and {0} more", (names.length - 3).toLocaleString()) : "");
+// What a look at the sync folder did, in words, and the list read again when something came in. What changed a moment ago
+// may still be being copied, so Hoard left it: looked at again in half a minute (a few times at most).
+async function sayLook(v, asked, again = 4) {
+  keepSync(v);
+  const f = v.found || { added: [], count: 0, waiting: [], tasks: 0 };
+  if (f.count) await load(true);
+  const said = [
+    f.count && tr(f.count === 1 ? "Added {0} from your sync folder." : "Added {1} things from your sync folder: {0}.", someNames(f.added), f.count.toLocaleString()),
+    f.tasks && tr(f.tasks === 1 ? "1 big file is being copied in. Follow it in Tasks." : "{0} big files are being copied in. Follow them in Tasks.", f.tasks),
+    f.waiting.length && asked && tr(f.waiting.length === 1 ? "{0} changed a moment ago and may still be copying. Hoard adds it in about half a minute."
+                                                        : "{0} changed a moment ago and may still be copying. Hoard adds them in about half a minute.", someNames(f.waiting))].filter(Boolean);
+  if (said.length) toast(said.join(" "));
+  else if (asked) toast(v.busy ? tr("Hoard is busy with Local, so it looks at your sync folder in a couple of minutes.") : (v.last || {}).error ? tr(v.last.error)
+    : tr("Nothing new in your sync folder."));
+  if (f.waiting.length && again) setTimeout(async () => {
+    if (!LOCAL_SYNC.folder) return;
+    const r = await apiPost("/api/local/sync", { look: true });
+    if (r.ok) sayLook(r.data, false, again - 1);
+  }, 32000);
+}
+// Ask whether to make and use a sync folder (path: one already chosen for it), saying how it works and what Add to Hoard
+// in the right-click menu does. True once there's one: it's opened if you said so, and what's in it added.
+async function setUpSync(path = "") {
+  if (!await featureNeeded("local")) return false;
+  const now = await apiPost("/api/local/sync", {});
+  if (!now.ok) { toast(tr(now.data.error || "That didn't work.")); return false; }
+  const ex = now.data.explorer || {}, pick = canPick() ? async kind => { const box = { value: "" }; return await browseInto(box, kind) ? box.value : ""; } : null;
+  const done = await HoardUI.localadd.sync({ value: path || now.data.folder || now.data.suggest || "", kind: ex.here ? ex.kind || "explorer" : "", menuOn: ex.on !== false,
+                                             tr, post: apiPost, browse: pick, heap: drawHeapIn });
+  if (!done) return false;
+  if (done.show) apiPost("/api/folders/open", { id: "sync" });
+  const f = done.made.data.found || {};
+  if (!(f.count || (f.waiting || []).length || f.tasks)) toast(tr("Your sync folder is ready. What you put in it shows up in Local by itself."));
+  await sayLook(done.made.data, false);
+  return true;
+}
+// What in the sync folder wasn't added, and why.
+async function showSkipped() {
+  await askForm({ icon: "alert", title: tr("Not added from your sync folder"), ok: tr("OK"), cancel: "",
+    blocks: [{ type: "list", items: LOCAL_SYNC.skipped.map(x => ({ name: x.name, sub: tr(x.why) })) }] });
+}
+// The buttons of Local's bar and of the empty pages, by their data-local-do.
+document.addEventListener("click", async e => {
+  const b = e.target.closest("[data-local-do]");
+  if (!b) return;
+  const act = b.dataset.localDo;
+  if (act === "sync") refreshSync();
+  else if (act === "skipped") showSkipped();
+  else if (act === "open") { const r = await apiPost("/api/folders/open", { id: "sync" }); if (!r.ok) toast(tr(r.data.error || "That folder didn't open.")); }
+  else if (act === "add") {
+    const from = APP.active;
+    if (await addToLocal() && from === "library") navigateApp("/downloads#store=Local");   // (where what was added is)
+  }
+});
 // Do what a click in Sets and Wishlists says: open a set, select one, or one of its buttons.
 async function setAct(e) {
   const open = e.target.closest("[data-setopen]");
@@ -7341,7 +7395,8 @@ const TOUR_STEPS = [
     leave: () => showView("downloads") },
   { id: "local", page: "downloads", feature: "local", at: () => $('.apptabs a[href="/downloads#store=Local"]'),
     title: () => tr("Local"),
-    body: () => tourSay(tr("Your own packages, textures and materials can live here alongside what you've bought. Tag, search and import them into Unity like everything else, each with a picture of your choosing. Add your own, in Local, brings them in.")) },
+    body: () => tourSay(tr("The files you already have go here: packages, textures, models, and anything you've made or bought elsewhere. Hoard can list them right where they are. Tag, search and import them into Unity like everything else."),
+      tr("Add your own, in Local, adds a folder or a file. With a sync folder, whatever you put in it shows up here by itself.")) },
   { id: "projects", page: "downloads", feature: "projects", at: () => $("#projectsTab"),
     title: () => tr("Projects"),
     body: () => tourSay(tr("Projects lists your Unity projects: the same list as VRChat's Creator Companion and ALCOM (another app for managing VRChat projects). Make one from a template, with the packages and library products it needs, open it in Unity, and change its packages. With Hoard for Unity in a project, it also shows what the project uses and its credits."),

@@ -1,8 +1,11 @@
 The first time you open Hoard, a setup assistant walks you through everything. It takes a few minutes, and
 you can run it again any time from **Settings**, then **Set up Hoard again**.
 
+You don't need a store to use Hoard. With only files of your own, pick no store: the assistant leaves out the steps
+about stores, and opens [Local](Your-Own-Packages) at the end, where you add them.
+
 The first time, the assistant goes through to the end: it can't be skipped or closed, and going on from a step that
-isn't done (Hoard's browser not installed yet, no store picked, no store signed in to, no Payhip shop) asks first and
+isn't done (no store picked, Hoard's browser not installed yet, no store signed in to, no Payhip shop) asks first and
 says where to do it later. Run again from Settings, it can be skipped or closed at any step.
 
 ## The setup assistant, step by step
@@ -19,26 +22,28 @@ says where to do it later. Run again from Settings, it can be skipped or closed 
    saved at once; change it later in [Settings](Settings), under **Appearance**.
 4. **Welcome to Hoard.** What's about to happen. Hoard runs only on your computer and never sees your
    passwords.
-5. **The browser Hoard signs in with.** Hoard reads your stores through a browser it controls, kept apart from
-   the one you browse with: Microsoft Edge on Windows, and Hoard's own browser elsewhere (or on Windows without
-   Edge). If that isn't installed yet, **Install Hoard's browser** downloads it (about 150 MB, once). If the
-   download fails, the step says so, with the download's own words for why, and **Try again** starts it again.
-6. **Which stores have you bought from?** Booth, Gumroad, Payhip and itch.io (not Jinxxy, which
+5. **Which stores have you bought from?** Booth, Gumroad, Payhip and itch.io (not Jinxxy, which
    Hoard no longer reaches: see [Jinxxy](Stores#jinxxy)). Tick the ones you use
    (the first time, only stores you already have items from are ticked). Hoard only shows and
    reads the stores you pick. You can change this later in [Settings](Settings). Hoard keeps copies of your
    files from all of them but Payhip, which it lists: you download from Payhip yourself.
+   Only have your own files? Leave them all unticked, choose **Next**, and go on without a store. You can pick one later
+   in **Stores**, in the **Menu**.
 
    ![The setup assistant asking which stores you've bought from](https://hoard.furryup.link/img/docs/setup-stores-en.webp)
 
    1. Tick the stores you've bought from.
    2. **Next** goes on.
 
+6. **The browser Hoard signs in with** (only with a store picked). Hoard reads your stores through a browser it controls, kept apart from
+   the one you browse with: Microsoft Edge on Windows, and Hoard's own browser elsewhere (or on Windows without
+   Edge). If that isn't installed yet, **Install Hoard's browser** downloads it (about 150 MB, once). If the
+   download fails, the step says so, with the download's own words for why, and **Try again** starts it again.
 7. **Your Payhip shops** (only if you picked Payhip). Payhip keeps your purchases in each shop you bought
    from, not in one library, so add each shop's address, one per line. Rather not sign in to Payhip? Leave
    this empty, save each shop's library page from your usual browser, and import them all from **Stores**
    afterwards. See [Stores](Stores#payhip).
-8. **Sign in to your stores.** Each store opens in Hoard's own window. Sign in there as usual, then close the
+8. **Sign in to your stores** (only with a store picked). Each store opens in Hoard's own window. Sign in there as usual, then close the
    window. You can sign in to the next store, or go on, straight away: what you own is read when you choose
    **Finish**. If Hoard is busy with something else, the window opens when that's done (see **Tasks**).
 
@@ -69,7 +74,9 @@ says where to do it later. Run again from Settings, it can be skipped or closed 
    same choice as **Closing Hoard** in [Settings](Settings), where you can change it later. Hoard in your web
    browser doesn't ask: closing the tab is the browser's.
 13. **Hoard's ready.** When you choose **Finish**, Hoard reads what you own from your stores. After that, **Sync**
-   reads your stores and downloads what's new; **Stores** and **Downloads** have finer controls.
+   reads your stores and downloads what's new; **Stores** and **Downloads** have finer controls. Without a store,
+   Hoard opens **Local** instead: choose **Add your own** to add the files you already have. See
+   [Your own packages](Your-Own-Packages).
 
 ## The tour
 
@@ -113,6 +120,8 @@ Other ways in:
 
 ## After setup
 
+- **Local** is for the files you already have, or make: **Add your own** lists a folder right where it is, or copies it
+  in. See [Your own packages](Your-Own-Packages).
 - **Sync** (top right in the Library) reads what you own from each store, then downloads anything new, in one
   go, once you've said **Start**. See [Downloads](Downloads).
 - **Library** shows everything you own; **Downloads** shows what's on your computer. See

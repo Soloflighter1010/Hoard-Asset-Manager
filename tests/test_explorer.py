@@ -508,7 +508,7 @@ class InSettings(IsolatedTestCase):
         applied = []
         with mock.patch.object(explorer, "apply", lambda cfg, exe, was=None, win=None: applied.append(
                 (cfg.get("local_sync"), cfg.get("explorer"), was)) or {"icon": True, "menu": False}), \
-                mock.patch.object(explorer, "here", lambda: True), mock.patch.object(localsync, "tick"):
+                mock.patch.object(explorer, "here", lambda: True), mock.patch.object(localsync, "tick", return_value=None):
             got = self.post({})
             self.assertEqual(got["explorer"], {"here": True, "kind": "explorer", "on": True, "icon": False, "menu": False})
             self.assertEqual(applied, [], "only a change applies it")

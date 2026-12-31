@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import difflib
 import json
+import re
 import subprocess
 from html.parser import HTMLParser
 from pathlib import Path
@@ -44,8 +45,10 @@ def calls(files=None) -> list[dict]:
     """Parse translation calls, failing clearly if development dependencies are missing."""
     inputs = []
     for path in files or [*sorted(p for p in WEB.glob("*.js") if not p.name.endswith(".generated.js")),
-                          *sorted((ROOT / "ui").glob("*.svelte")), WEB / "library.html", WEB / "downloads.html"]:
+                          *sorted((ROOT / "ui").glob("*.svelte")), *sorted((ROOT / "ui").glob("*.js")), WEB / "library.html", WEB / "downloads.html"]:
         source = path.read_text("utf-8")
+        if path.parent.name == "ui" and path.suffix == ".js":   # (a module: what it says is found without its import and export lines' first words)
+            source = re.sub(r"^export (?!\*|\{|default)", "", re.sub(r"^(?:import|export \*|export \{).*$", "", source, flags=re.M), flags=re.M)
         if path.suffix == ".html":
             parser = Scripts()
             parser.feed(source)
