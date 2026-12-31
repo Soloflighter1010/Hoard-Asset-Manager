@@ -27,7 +27,13 @@ COUNTS = re.compile(r"_(Main|Base)?Color|_MainTex(HSVG|_ST)?|_(Base|BaseColor|Di
                     r"_ForgotToLockMaterial|_LightingRampType|"
                     r"_Decal(Enabled|Texture|Position|Scale|SideOffset|Rotation|Tiled|Blend(Type|Alpha)|EmissionStrength|OverrideAlpha|HueShift(Enabled)?|SymmetryMode|Color)[1-3]?|"
                     r"_DecalTexture[1-3]?UV|_DecalColor[1-3]?ThemeIndex|_DecalMask(UV|_ST)?|_Decal[0-3](MaskChannel|FaceMask|GlobalMask\w*)|_GlobalThemeColor[0-3]|"
-                    r"_UseMain(2nd|3rd)Tex|_Color(2nd|3rd)|_Main(2nd|3rd)(Tex(_UVMode|_ST|Angle|IsDecal|ShouldCopy|BlendMode|AlphaMode)?|BlendMask(_ST)?)")
+                    r"_UseMain(2nd|3rd)Tex|_Color(2nd|3rd)|_Main(2nd|3rd)(Tex(_UVMode|_ST|Angle|IsDecal|ShouldCopy|BlendMode|AlphaMode)?|BlendMask(_ST)?)|"
+                    r"_Background_Color|_[A-Za-z]+_[0-9]_(Enabled|Texture|Color|Opacity|Blend|Position|Scale|Rotation|IsRepeating|SpiralCount|Size|Polar(Angle|Length)_Multiply)")
+# For a shader Hoard doesn't know: a picture or a colour that isn't the colour of the thing itself, by what it's called, and one that likely is
+_NOT_ITS_PICTURE = re.compile(r"bump|norm|mask|noise|ramp|lut|distort|matcap|emis|metal|smooth|gloss|rough|spec|occlu|shad|flow|height|parallax|cube|refl|shake|caust|foam|alpha|pos|depth|grab|"
+                              r"dissolve|outline|detail|thick|curve|audio", re.I)
+_NOT_ITS_COLOUR = re.compile(r"emis|outline|shad|spec|rim|refl|fog|light|matcap|glow|edge|border|sss|scatter|dissolve", re.I)
+_ITS_OWN = re.compile(r"main|base|albedo|diff|colou?r|surface|skin|body|background|(^|_)bg", re.I)
 # lilToon's plain shaders that draw everything (with an outline, or without): its others cut out or fade by the alpha
 _LIL_SOLID = {"df12117ecd77c31469c224178886498e", "efa77a80ca0344749b4f19fdd5891cbe"}
 # How the GUIDs of lilToon's own shaders begin, to tell its materials from those that were its once, and are Poiyomi's now (or the other way round)
@@ -193,7 +199,8 @@ def value_of(m: Material, given: str) -> float | None:
 def kept(m: Material) -> dict:
     """What look() and told() need of a material, to keep as text: from_kept() is the way back."""
     only = {n: v for n, v in m.tags.items() if n == "thry_rename_suffix" or v == "2" and n.endswith("Animated") and COUNTS.fullmatch(n[:-8])}
-    held = lambda d: {n: v for n, v in d.items() if COUNTS.fullmatch(n)}   # noqa: E731
+    held = lambda d: {n: v for n, v in d.items() if COUNTS.fullmatch(n) or n in guessed}   # noqa: E731
+    guessed = _likeliest(m)
     return {"name": m.name, "shader": m.shader, "queue": m.queue, "words": sorted(w for w in m.words if w == "_EMISSION"), "tags": only,
             "pictures": held(m.pictures), "floats": held(m.floats), "colours": held(m.colours)}
 
@@ -235,6 +242,13 @@ def look(m: Material) -> dict:
            "layers": [c for c in (poiyomis_decal(m, n) for n in range(4)) if c] if kind == "poiyomi" else
            [c for c in (liltoons_layer(m, n) for n in ("2nd", "3rd")) if c] if kind == "liltoon" else [],
            "two_sided": f.get("_Cull", 2.0) < 0.5 or f.get("_CullMode", 2.0) < 0.5, "toon": kind in ("liltoon", "poiyomi")}
+    if kind in ("standard", "urp") and m.shader not in _KNOWN and not out["main"]:   # (it would come out blank)
+        out["layers"] = stacked(m)
+        picture, colour = _likeliest(m)
+        if out["layers"]:
+            out["colour"], out["toon"] = [*m.colours.get("_Background_Color", [0.0] * 3)[:3], 1.0], True
+        elif picture or colour:
+            out["main"], out["colour"] = m.pictures.get(picture), list(m.colours.get(colour, out["colour"]))
     if kind == "liltoon":
         mode = whole(f.get("_TransparentMode"), 0)
         if mode == 0 and m.shader and m.shader not in _LIL_SOLID and (m.queue >= 2450 or m.queue == -1 and f.get("_AlphaToMask", 0) > 0.5):
@@ -366,10 +380,17 @@ def _layer(picture, colour, share: float, lays: str, **more) -> dict | None:
     does to how see-through the material is: 0 nothing, 1 it's that, 2 times it, 3 and it, 4 less it, 5 the least of both, 6 the most), "clip" (whether there's only one
     of it), "uv" (which of the mesh's UV maps it goes by), "mirror" (1: as in a mirror down the middle, 2: again on the other half), "turned" (whether it's turned
     before it's sized), "at", "turn" (radians), "size" (where it is, as Blender's Mapping has them), "masks" (as _matcap()'s), "face" (1: only on the
-    front of a face, 2: on the back), "hue" (moved by, 0 to 1)}. None when it wouldn't be seen."""
+    front of a face, 2: on the back), "hue" (moved by, 0 to 1), "round" (None, or for a picture that goes round the middle of the UV map: how many times it does,
+    how far along it each doubling of the distance is, and how far up it)}. None when it wouldn't be seen."""
     out = {"picture": picture, "colour": as_light(max(c, 0.0) for c in colour[:3]), "alpha": max(colour[3], 0.0), "share": min(max(share, 0.0), 1.0), "lays": lays, "glow": 0.0, "cuts": 0,
-           "clip": False, "uv": 0, "mirror": 0, "turned": False, "at": [0.0, 0.0], "turn": 0.0, "size": [1.0, 1.0], "masks": [], "face": 0, "hue": 0.0, **more}
+           "clip": False, "uv": 0, "mirror": 0, "turned": False, "at": [0.0, 0.0], "turn": 0.0, "size": [1.0, 1.0], "masks": [], "face": 0, "hue": 0.0, "round": None, **more}
     return out if 0 not in out["size"] and out["alpha"] > 0 and (out["share"] > 0 or out["glow"] > 0 or out["cuts"]) else None
+
+
+def _corner(middle: list, size: list, turn: float) -> list[float]:
+    """Where the corner of a picture is that's turned about its middle."""
+    dx, dy = size[0] / 2, size[1] / 2
+    return [middle[0] - (dx * math.cos(turn) + dy * math.sin(turn)), middle[1] - (dy * math.cos(turn) - dx * math.sin(turn))]
 
 
 def poiyomis_decal(m: Material, k: int) -> dict | None:
@@ -385,11 +406,8 @@ def poiyomis_decal(m: Material, k: int) -> dict | None:
     colour = colour or m.colours.get("_DecalColor" + n, [1.0, 1.0, 1.0, 1.0])
     (x, y, *_), (wide, high, *_) = m.colours.get("_DecalPosition" + n, [0.5, 0.5]), m.colours.get("_DecalScale" + n, [1.0, 1.0])
     left, right, down, up = m.colours.get("_DecalSideOffset" + n, [0.0] * 4)
-    low, size = [x - wide / 2 - left, y - high / 2 - down], [wide + left + right, high + down + up]
-    middle = [x + (right - left) / 2, y + (up - down) / 2]
-    turn = math.radians(f("Rotation"))
-    dx, dy = middle[0] - low[0], middle[1] - low[1]   # (turned about its middle: where its corner is then)
-    at = [middle[0] - (dx * math.cos(turn) + dy * math.sin(turn)), middle[1] - (dy * math.cos(turn) - dx * math.sin(turn))]
+    size, turn = [wide + left + right, high + down + up], math.radians(f("Rotation"))
+    at = _corner([x + (right - left) / 2, y + (up - down) / 2], size, turn)
     mask, which = m.pictures.get("_DecalMask"), m.floats.get(f"_Decal{k}MaskChannel", float(k))
     return _layer(m.pictures.get("_DecalTexture" + n), colour, f("BlendAlpha", 1.0), _POIYOMI_LAYS.get(whole(f("BlendType"), 0), "MIX"), glow=max(f("EmissionStrength"), 0.0),
                   cuts=min(max(whole(f("OverrideAlpha"), 0), 0), 6), clip=f("Tiled") < 0.5, uv=uv % 7, mirror=min(max(whole(f("SymmetryMode"), 0), 0), 2), turned=True, at=at, turn=-turn, size=size,
@@ -410,6 +428,38 @@ def liltoons_layer(m: Material, n: str) -> dict | None:
     colour, cuts = m.colours.get("_Color" + n, [1.0, 1.0, 1.0, 1.0]), min(max(whole(f("AlphaMode"), 0), 0), 4)
     return _layer(picture, colour, 1.0, _LILTOON_LAYS.get(whole(f("BlendMode"), 0), "MIX"), cuts=cuts, clip=f("IsDecal") > 0.5, uv=uv, mirror=int(f("ShouldCopy") > 0.5), at=at, turn=turn,
                   size=list(scale), masks=[(mask, "R", False)] if mask else [])
+
+
+_STACK_LAYS = {1: "ADD", 2: "MULTIPLY", 18: "DIFFERENCE", 20: "SUBTRACT"}
+
+
+def stacked(m: Material) -> list[dict]:
+    """The layers of a shader that's made of them, each with a switch, a picture, a colour and an opacity of its own ("_Decal_1_Enabled", "_Decal_1_Texture"...): all
+    its first ones, then its second, with what goes round the middle over what doesn't; and its decals over them all. They move, in Unity: here each is still."""
+    out, often = [], lambda v: math.copysign(math.ceil(abs(v) - 0.01), v)   # (round the middle, a whole number of times: any other has a seam)   # noqa: E731
+    for own in [n[:-8] for n, v in m.floats.items() if v > 0.5 and re.fullmatch(r"_[A-Za-z]+_[0-9]_Enabled", n)]:
+        picture = m.pictures.get(own + "_Texture")
+        if picture is None:
+            continue
+        f = lambda name, otherwise=0.0, own=own: m.floats.get(f"{own}_{name}", otherwise)   # noqa: E731
+        (x, y, *_), (wide, high, *_), turn = m.colours.get(own + "_Position", [0.0, 0.0]), m.colours.get(own + "_Scale", [1.0, 1.0]), math.radians(f("Rotation"))
+        polar, coil = own + "_PolarAngle_Multiply" in m.floats, own + "_SpiralCount" in m.floats
+        spin = [often(f("PolarAngle_Multiply")), 0.0, f("PolarLength_Multiply", 1.0) / 9] if polar else [often(f("SpiralCount")), 4 / max(f("Size", 4.0), 0.01), 0.0] if coil else None
+        size = [wide or 1.0, high or 1.0]
+        layer = _layer(picture, m.colours.get(own + "_Color", [1.0] * 4), f("Opacity", 1.0), _STACK_LAYS.get(whole(f("Blend"), 0), "MIX"), turned=True, turn=-turn, size=size, round=spin,
+                       at=_corner([0.5 + x, 0.5 + y], size, turn), clip=spin is None and f("IsRepeating") < 0.5)
+        if layer:
+            out.append((("decal" in own.lower(), own[-1], 1 if polar else 2 if coil else 0, own), layer))
+    return [layer for _, layer in sorted(out, key=lambda one: one[0])][:12]
+
+
+def _likeliest(m: Material) -> tuple[str, str]:
+    """(the picture, and the colour, that are likeliest to be what a material looks like whose shader Hoard doesn't know: "" for none), by what they're called."""
+    best = lambda names: min(names, key=lambda n: (not _ITS_OWN.search(n), len(n)), default="")   # noqa: E731
+    if any(n in m.pictures for n in MAIN):
+        return "", ""
+    return (best([n for n in m.pictures if not _NOT_ITS_PICTURE.search(n)]),
+            "" if any(n in m.colours for n in ("_Color", "_BaseColor", "_MainColor")) else best([n for n in m.colours if re.search("colou?r|tint", n, re.I) and not _NOT_ITS_COLOUR.search(n)]))
 
 
 def needed(seen: dict) -> list[str]:

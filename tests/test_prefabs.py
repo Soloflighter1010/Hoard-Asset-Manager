@@ -857,17 +857,20 @@ class ItsMenu(IsolatedTestCase):
         found = {s.name: ([n.name for n in s.moves], [(n.name, slot) for n, slot in s.tints]) for s in dressed.switches if s.setting}
         self.assertEqual(found, {"Hat off": (["Hat"], []), "Blue": ([], [("Body", 0)]), "Shine": ([], [("Jacket", 0)]), "Arm size": (["Upper Arm_L"], []),
                                  "Ribbon": (["Ribbon"], []), "Glow": ([], [("Jacket", 0)]), "Fade": ([], [("Jacket", 0)]),
-                                 "Glow fully": ([], [("Jacket", 0)]), "Wink": ([], []), "Red skin": ([], []), "Patch": ([], []), "Balloon": (["Balloon"], [])})
+                                 "Glow fully": ([], [("Jacket", 0)]), "Wink": ([], []), "Red skin": ([], []), "Scales": ([], []), "Patch": ([], []), "Balloon": (["Balloon"], [])})
         self.assertEqual([(s.name, s.together) for s in dressed.switches if s.name in ("Wink", "Patch")], [("Patch", False), ("Wink", True)])
         self.assertEqual([(n.name, key) for n, key in dressed.watched], [("Body", "Smile")], "what a toggle only does with another on")
         self.assertEqual(dressed.beyond, ["Arm up", "Purr"], "one that only turns an arm, which an avatar's walking does, and a sound")
         kept = dressed.live
         self.assertEqual({n.name: sized for n, sized in kept.moved.items()}, {"Hat": False, "Balloon": False, "Ribbon": False, "Upper Arm_L": True})
-        self.assertEqual(({n.name: slots for n, slots in kept.tinted.items()}, sorted(kept.materials)), ({"Body": [0], "Jacket": [0]}, sorted(GUID[f"{m}.mat"] for m in ("Skin", "Silk", "Red"))))
+        self.assertEqual(({n.name: slots for n, slots in kept.tinted.items()}, sorted(kept.materials)), ({"Body": [0], "Jacket": [0]}, sorted(GUID[f"{m}.mat"] for m in ("Skin", "Silk", "Red", "Scales"))))
         self.assertEqual({(n.name, k): v for (n, k), v in kept.settings.items()}, {("Body", "_Color.r"): 1.0, ("Body", "_Color.g"): 0.5, ("Body", "_Color.b"): 0.25, ("Body", "_Color.a"): 1.0,
                                                                                    ("Jacket", "_EmissionStrength"): 1.0, ("Patch", "_UDIMDiscardRow0_0"): 1.0})
         self.assertEqual({n.name for n in kept.tilings}, {"Patch"}, "only what an animation tells a tile")
         self.assertIn((GUID["matcap.png"], False), kept.pictures, "a picture that only shows with one of them on")
+        self.assertIn((GUID["cloth.png"], False), kept.pictures)
+        files = Files({GUID["Scales.mat"]: sample.material("Scales", "mask.png", {"_ShaderOptimizerEnabled": 0, "_EnableEmission": 1, "_EmissionStrength": 1}, more={"_EmissionMap": "matcap.png"})})
+        self.assertLessEqual({(GUID["mask.png"], False), (GUID["matcap.png"], False)}, set(opened("Lively.prefab", files)[1].live.pictures), "of a material that's only on with another toggle")
 
     @staticmethod
     def settings(kept, **settings) -> dict:
@@ -1213,6 +1216,33 @@ class ReadingItsFiles(IsolatedTestCase):
         self.assertEqual((first["lays"], first["clip"], first["size"], [round(v, 3) for v in first["at"]], first["masks"][0][1]), ("MULTIPLY", True, [2.0, 4.0], [1.5, 1.0], "R"))
         self.assertEqual((other["picture"], other["lays"], other["alpha"], other["uv"], other["cuts"], other["clip"]), (None, "MIX", 0.25, 1, 2, False))
         self.assertEqual(layers(coat, _UseMain2ndTex=0, _Main3rdTex_UVMode=4), [], "nor one that goes by which way it faces")
+
+    def test_a_shader_hoard_doesnt_know(self):
+        """Its picture is the likeliest by its name, and one made of layers has each that's on: it doesn't come out blank."""
+        def read(more, floats=None, **colours):
+            """What one comes to, the same as when it's been kept as text with an avatar's toggles."""
+            m = unitymaterials.read(sample.material("Odd", None, floats, shader="ab" * 16, more=more, colours=colours))
+            m.colours = {n: c for n, c in m.colours.items() if n in colours}
+            seen = unitymaterials.look(m)
+            self.assertEqual(unitymaterials.look(unitymaterials.from_kept(json.loads(json.dumps(unitymaterials.kept(m))))), seen)
+            return seen
+        guid = lambda seen: seen["main"] and seen["main"]["guid"]   # noqa: E731
+        self.assertEqual(guid(read({"_NoiseTex": "mask.png", "_Sheet": "cloth.png", "_SurfaceTex": "skin.png"})), GUID["skin.png"])
+        self.assertEqual(guid(read({"_NoiseTex": "mask.png", "_Sheet": "cloth.png"})), GUID["cloth.png"])
+        self.assertEqual(guid(read({"_NoiseTex": "mask.png", "_Sheet": "cloth.png", "_MainTex": "skin.png"})), GUID["skin.png"], "one it says itself")
+        plain = read({"_NoiseTex": "mask.png"}, _OutlineColor=(1, 0, 0, 1), _SkinColor=(0, 1, 0, 1), _Tint2=(0, 0, 1, 1))
+        self.assertEqual((guid(plain), plain["colour"]), (None, [0.0, 1.0, 0.0, 1.0]))
+        self.assertEqual(read({})["colour"], [1.0] * 4)
+        on = lambda *names, **more: {**{f"_{n}_Enabled": 1 for n in names}, **more}   # noqa: E731
+        layers = read({"_Ring_1_Texture": "skin.png", "_Ring_1_Noise_Texture": "matcap.png", "_Ring_2_Texture": "cloth.png", "_Fan_1_Texture": "matcap.png", "_Decal_1_Texture": "mask.png", "_Flat_2_Texture": "cloth.png"},
+                      on("Ring_1", "Decal_1", "Flat_2", "Fan_1", "Gone_1", _Ring_2_Enabled=0, _Ring_1_SpiralCount=-1.5, _Ring_1_Size=2, _Fan_1_PolarAngle_Multiply=2, _Decal_1_Blend=20, _Decal_1_Opacity=0.5, _Decal_1_Rotation=90),
+                      _Decal_1_Scale=(0.5, 0.2, 0, 0), _Decal_1_Position=(-0.25, 0, 0, 0), _Decal_1_Color=(0, 1, 0, 1), _Background_Color=(0, 0, 1, 0))
+        self.assertEqual((guid(layers), layers["colour"], layers["alpha"]), (None, [0.0, 0.0, 1.0, 1.0], "SOLID"))
+        self.assertEqual([(c["picture"]["guid"], c["round"], c["clip"]) for c in layers["layers"]],
+                         [(GUID["matcap.png"], [2.0, 0.0, 1 / 9], False), (GUID["skin.png"], [-2.0, 2.0, 0.0], False), (GUID["cloth.png"], None, True), (GUID["mask.png"], None, True)],
+                         "its first ones, its second, and its decals")
+        last = layers["layers"][-1]
+        self.assertEqual((last["lays"], last["share"], last["colour"], [round(v, 3) for v in (*last["at"], *last["size"])]), ("SUBTRACT", 0.5, [0.0, 1.0, 0.0], [0.15, 0.75, 0.5, 0.2]), "where a Poiyomi one would be")
 
     def test_one_that_was_another_shaders(self):
         """It has the settings of both: its shader says which counts."""

@@ -146,6 +146,7 @@ class _Begins:
         self.settings_: dict[tuple[Node, str], float] = {}      # {(a mesh, a setting of its materials): what those have it at}
         self.wholes: dict[str, unitymaterials.Material | None] = {}   # {a GUID: that material, with what it takes from those it's a variant of}
         self.pictures: dict[tuple[str, bool], None] = {}        # the pictures its materials need with the menu's switches on (Kept.pictures)
+        self.told: dict[Node, dict[tuple, None]] = {}           # {a mesh: what the animators tell its materials ((a setting, its value), ...), each way that's been worked out}
         self.added: added.Read | None = None                    # what VRCFury's toggles and Modular Avatar's menu items add to the menu
         self.asked: dict[str, added.Asked] = {}                 # {one of the menu's: that, when it's one of those}
 
@@ -550,10 +551,13 @@ class _Begins:
                 if any(m is not None and unitymaterials.setting_of(m, name)[0] for m in those.values() for name in names):
                     kept.tinted.setdefault(node, []).append(slot)
                     kept.materials.update({guid: m for guid, m in those.items() if m is not None})
-        begun = self.seen(state)
-        for node, slots in kept.tinted.items():
-            for slot in slots:
-                self.needs(self.look(node, slot, begun))
+        self.seen(state)
+        for node, slots in kept.tinted.items():   # (every material that can be there, told each of what they are: one switch puts it on, and another colours it)
+            given = self.given.get(node, {})
+            for guid in {ref[0] for slot in slots for ref in (self.worn(node, slot), *worn.get(node, {}).get(slot, ())) if ref and ref[0] in kept.materials}:
+                self.reader.stop()
+                for props in ((), *self.told.get(node, ())):
+                    self.needs(unitymaterials.look(unitymaterials.told(kept.materials[guid], {**given, **dict(props)})))
         kept.pictures = list(self.pictures)
 
     def carries(self) -> set[Node]:
@@ -683,6 +687,11 @@ class _Begins:
         out.shows, keys = self.live.seen(state, self.where, lambda node: self.before[0].get(node, node.shows),
                                          lambda node, name: self.key(node, name, self.before[1]), lambda node: node.size, out.props, out.swaps, self.setting)
         out.keys, out.moves = keys, self.live.moved(state, self.movable, lambda node: (node.at, node.turn, node.size))
+        told: dict[Node, list] = {}
+        for (node, name), value in out.props.items():
+            told.setdefault(node, []).append((name, value))
+        for node, props in told.items():
+            self.told.setdefault(node, {})[tuple(sorted(props))] = None
         return out
 
     def setting(self, node: Node, name: str) -> float:

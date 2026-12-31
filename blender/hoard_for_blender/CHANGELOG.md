@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.15.0
+
+- **Fixed: a toggle that swaps a material left the part blank.** The other material now comes on with its pictures, colours too when another
+  toggle or slider changes them.
+- **Materials of a shader Hoard doesn't know** are no longer plain white. Hoard goes by what their pictures and colours are called.
+- **A control for the head.** Move the ring round it, and the neck follows. Turn it, and the head turns. **Head** has IK and FK, as a limb does.
+- **A control for the hips.** Move or turn the square round them, and the whole body goes along. Hands and feet on IK stay where they are.
+- **Blender's Auto IK works.** What you turn on FK is a chain that joins up, for each arm, leg and tail as well as the body: with **Auto IK**
+  on, pull any of its bones, and those before it bend. The switch is in **Pose Controls** too.
+- **IK, FK and Off for each arm, leg and tail,** Off being the avatar's own bones. **Back** has IK and FK as well.
+- **Only what can be moved shows,** so there's nothing to grab that does nothing. What only shows where a limb goes is a line.
+- **An arm or a leg keeps its twist** when you change it from FK to IK.
+- For an avatar that has its controls already, choose **Add the Rest of Its Controls**. It keeps its pose. Import an avatar again for the
+  materials.
+
 ## 0.14.0
 
 - **The mascot shows how far an import has got.** In place of the bar, it's built as an avatar: hollow and grey at first, then its armature

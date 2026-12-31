@@ -11,7 +11,13 @@ from . import particles
 ROUGH = 0.85                     # what a toon shader's own look is nearest to: no shine unless it says so
 
 
+GREY = "Hoard: grey"            # a picture that's as see-through as it's dark, by its settings in Unity: its own alpha says nothing
 WHICH = "Hoard: UV map "          # a node that says where on a mesh a decal is, that goes by its second UV map (1) or a later one, until fit() names that
+
+
+def pictured(m) -> set:
+    """The pictures a material uses."""
+    return {n.image for n in m.node_tree.nodes if n.type == "TEX_IMAGE" and n.image is not None} if m.node_tree is not None else set()
 
 
 def fit(ob) -> None:
@@ -35,10 +41,10 @@ def _node(tree, kind: str, x: float, y: float):
 
 class Maker:
     """Makes a Blender material for each Unity one, once. pictures(a GUID) is where that picture is on the disk, or None. caps, glow:
-    with the material's matcaps and emission, or without (preparing.py)."""
+    with the material's matcaps and emission, or without (preparing.py). grey(a GUID): whether Unity takes how see-through that picture is from how light it is."""
 
-    def __init__(self, pictures, caps: bool = True, glow: bool = True):
-        self.pictures, self.images, self.lost, self.caps, self.glows = pictures, {}, set(), caps, glow
+    def __init__(self, pictures, caps: bool = True, glow: bool = True, grey=lambda guid: False):
+        self.pictures, self.images, self.lost, self.caps, self.glows, self.grey = pictures, {}, set(), caps, glow, grey
 
     def image(self, guid: str, data: bool = False):
         """A picture as Blender's image: data for one that's numbers, not colours. None when it isn't here."""
@@ -50,6 +56,8 @@ class Maker:
                     image = bpy.data.images.load(str(path), check_existing=False)
                     if data:
                         image.colorspace_settings.name = "Non-Color"
+                    if self.grey(guid):
+                        image[GREY] = True
                     self.images[key] = image
                 except RuntimeError:
                     path = None
@@ -71,6 +79,14 @@ class Maker:
             tree.links.new(where.outputs["UV"], place.inputs["Vector"])
             tree.links.new(place.outputs["Vector"], node.inputs["Vector"])
         return node
+
+    def seen_through(self, tree, node):
+        """How much of a picture is there: as its alpha says, or as light as it is, where Unity takes it from that."""
+        if not node.image or GREY not in node.image:
+            return node.outputs["Alpha"]
+        light = _node(tree, "ShaderNodeRGBToBW", node.location[0] + 300, node.location[1] - 250)
+        tree.links.new(node.outputs["Color"], light.inputs[0])
+        return light.outputs[0] if node.image.colorspace_settings.name == "Non-Color" else self.maths(tree, "POWER", light.outputs[0], 1 / 2.2, node.location[0] + 450, node.location[1] - 250)
 
     def times(self, tree, out, colour, x: float, y: float):
         """A colour times another (a socket, or r g b)."""
@@ -98,7 +114,7 @@ class Maker:
     def channel(self, tree, node, which: str, x: float, y: float):
         """One channel of a picture."""
         if which == "A":
-            return node.outputs["Alpha"]
+            return self.seen_through(tree, node)
         split = next((link.to_node for link in node.outputs["Color"].links if link.to_node.type == "SEPARATE_COLOR"), None)
         if split is None:
             split = _node(tree, "ShaderNodeSeparateColor", x, y)
@@ -330,7 +346,7 @@ class Maker:
         main = self.picture(tree, said["main"], -900, 200)
         if main:
             self.placed(tree, where, main)
-            rgb, much = self.times(tree, main.outputs["Color"], rgb, -400, 200), self.maths(tree, "MULTIPLY", main.outputs["Alpha"], much, -400, -100)
+            rgb, much = self.times(tree, main.outputs["Color"], rgb, -400, 200), self.maths(tree, "MULTIPLY", self.seen_through(tree, main), much, -400, -100)
         elif lost or said["dot"]:   # (Unity's own soft dot, or what's shown instead: there's only the one, on a sheet too)
             if how["sheet"]:
                 where = _node(tree, "ShaderNodeUVMap", -1200, 200)
@@ -403,7 +419,8 @@ class Maker:
                 picture.image, picture.extension = image, "CLIP" if held["clip"] else "REPEAT"
                 tree.links.new(where, picture.inputs["Vector"])
                 colour = self.times(tree, picture.outputs["Color"], colour, -1100, y) if any(abs(c - 1) > 1e-3 for c in colour) else picture.outputs["Color"]
-                much = self.maths(tree, "MULTIPLY", picture.outputs["Alpha"], much, -1100, y - 200) if abs(much - 1) > 1e-3 else picture.outputs["Alpha"]
+                there = self.seen_through(tree, picture)
+                much = self.maths(tree, "MULTIPLY", there, much, -1100, y - 200) if abs(much - 1) > 1e-3 else there
             elif held["clip"] and (held["turn"] or held["at"] != [0.0, 0.0] or held["size"] != [1.0, 1.0]):   # (a plain square of one colour)
                 split = _node(tree, "ShaderNodeSeparateXYZ", -1600, y)
                 tree.links.new(where, split.inputs[0])
@@ -457,6 +474,8 @@ class Maker:
             out = at.outputs[0]
         else:
             out = _node(tree, "ShaderNodeTexCoord", -2400, y).outputs["UV"]
+        if held["round"]:
+            return self.round(tree, out, held, y)
         if held["mirror"]:
             split, both = _node(tree, "ShaderNodeSeparateXYZ", -2200, y), _node(tree, "ShaderNodeCombineXYZ", -1800, y)
             tree.links.new(out, split.inputs[0])
@@ -472,6 +491,22 @@ class Maker:
         place.inputs["Scale"].default_value = (*held["size"], 1.0)
         tree.links.new(out, place.inputs["Vector"])
         return place.outputs["Vector"]
+
+    def round(self, tree, out, held: dict, y: float):
+        """Where on a picture that goes round the middle of the UV map a point is: along it by which way from the middle that is, and up it by how far."""
+        times, coil, up = held["round"]
+        middle, split, both = _node(tree, "ShaderNodeVectorMath", -2250, y), _node(tree, "ShaderNodeSeparateXYZ", -2100, y), _node(tree, "ShaderNodeCombineXYZ", -1500, y)
+        middle.operation, middle.inputs[1].default_value = "SUBTRACT", (0.5, 0.5, 0.0)
+        tree.links.new(out, middle.inputs[0])
+        tree.links.new(middle.outputs[0], split.inputs[0])
+        far = _node(tree, "ShaderNodeVectorMath", -2100, y - 200)
+        far.operation = "LENGTH"
+        tree.links.new(middle.outputs[0], far.inputs[0])
+        far = self.maths(tree, "LOGARITHM", self.maths(tree, "MAXIMUM", far.outputs["Value"], 1e-4, -1950, y - 200), 2.0, -1800, y - 200)
+        turn = self.maths(tree, "MULTIPLY", self.maths(tree, "ARCTAN2", split.outputs[1], split.outputs[0], -1950, y), times / math.tau, -1800, y)
+        tree.links.new(self.maths(tree, "ADD", turn, self.maths(tree, "MULTIPLY", far, coil, -1650, y - 200), -1600, y) if coil else turn, both.inputs[0])
+        tree.links.new(self.maths(tree, "MULTIPLY", far, up, -1650, y - 350), both.inputs[1])
+        return both.outputs[0]
 
     def also_glows(self, tree, shader, glows: list) -> None:
         """Decals that glow, beside what glows already."""
@@ -492,7 +527,7 @@ class Maker:
         left = look["left"]
         if look["alpha"] == "SOLID" and left > 0.999:
             return
-        alpha, faded = main.outputs["Alpha"] if main and look["alpha"] != "SOLID" else None, look["colour"][3] if look["alpha"] != "SOLID" else 1.0
+        alpha, faded = self.seen_through(tree, main) if main and look["alpha"] != "SOLID" else None, look["colour"][3] if look["alpha"] != "SOLID" else 1.0
         cuts = cuts if look["alpha"] != "SOLID" else ()
         if alpha is None and not cuts:
             shader.inputs["Alpha"].default_value = faded * left
@@ -548,7 +583,7 @@ class Maker:
             picture = _node(tree, "ShaderNodeTexImage", -300, y)
             picture.image, picture.extension = self.image(cap["picture"]["guid"]), "EXTEND"
             tree.links.new(self.seen_from(tree, shader, cap, faced, y), picture.inputs["Vector"])
-            colour, much = picture.outputs["Color"], picture.outputs["Alpha"]
+            colour, much = picture.outputs["Color"], self.seen_through(tree, picture)
             tint = [c * cap["strength"] for c in cap["colour"]]
             if any(abs(c - 1) > 0.001 for c in tint):
                 colour = self.times(tree, colour, tint, 0, y)

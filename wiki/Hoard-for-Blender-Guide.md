@@ -46,6 +46,16 @@ What's new is marked with the version it came in: **New in 0.14.0**, or **New in
 - [Troubleshooting](#troubleshooting)
 - [FAQ](#faq)
 
+## What's new in 0.15.0
+
+- **A control for the head and one for the hips.** Move the ring round the head, and the neck follows. Move the square round the hips, and
+  the whole body goes along. See [The body](#the-body).
+- **Blender's Auto IK works** on an avatar's arms, legs, back, head and tail. See [Auto IK](#auto-ik).
+- **IK, FK and Off** for each arm, leg and tail. See [Arms and legs](#arms-and-legs).
+- **Toggles that swap a material** put on the other one with its pictures, where the part could turn blank.
+- **Materials of a shader Hoard doesn't know** come in by what their pictures and colours are called, not white. See
+  [Unity materials](#unity-materials).
+
 ## What's new in 0.14.0
 
 - **The mascot shows how far an import has got.** It's built as an avatar while you wait, in place of a bar. See
@@ -364,6 +374,10 @@ with:
   turn, mirroring, UV map, masks, colour, blending and glow, in a frame of its own in the Shader Editor. A decal that moves by itself
   keeps still.
 
+**A shader Hoard doesn't know** (**new in 0.15.0**) says nothing about what its settings are for, so Hoard goes by what they're called: the
+likeliest picture or colour is the main one. Layers that each have a switch, a picture and a colour come in one over the other. It may
+look plainer than in Unity.
+
 Outlines, glitter, dissolves and other shader effects stay in Unity. A material that's a variant of another takes what it doesn't set
 itself from that one. When a picture it uses isn't in the download, the message says how many couldn't be found.
 
@@ -553,8 +567,12 @@ these, and leaves you in Pose Mode:
 - **A ring** at each hand and foot. Move it, and the limb follows. Turn it, and the hand or foot turns.
 - **A small ball** behind each elbow, and in front of each knee. It's where the elbow or knee points.
 - **A ball** at the tip of its tail, if it has one (**new in 0.12.0**). Move it, and the tail bends to it.
-- **Bones that join up** from its hips to its head, and to its shoulders (**new in 0.12.0**). Turn them to turn the body.
+- **A square at its hips** (**new in 0.15.0**). Move or turn it, and the whole body goes along.
 - **A ring at its chest** (**new in 0.13.0**). Move it, and the back bends.
+- **A ring round its head** (**new in 0.15.0**). Turn it, and the head turns. Move it, and the neck follows.
+- **Bones that join up** from its hips to its head, and to its shoulders (**new in 0.12.0**). Turn them to turn the body.
+
+Only what can be moved shows. The thin lines show where a limb, the neck or a tail goes, and can't be selected.
 
 Orange is the avatar's left, blue its right, and yellow its middle. Adding them doesn't change the pose, except that an elbow or a knee
 that was bent slightly the wrong way goes to its usual side.
@@ -563,24 +581,26 @@ that was bent slightly the wrong way goes to its usual side.
 
 1. The ring at a hand: move it, and the arm follows.
 2. The ring at a foot, for the leg.
-3. The bones of the body: turn them to turn it. The ring among them, at the chest, bends the back when you move it.
+3. The body: the square at its hips moves all of it, the ring at its chest bends its back, and the one round its head turns that. You can
+   turn the bones between them too.
 4. Whether the body follows those.
-5. How much each limb follows its ring. An avatar with a tail has a row for it too.
-6. **IK** and **FK**, for each limb.
-7. Takes the controls away.
+5. How much each part follows its control. An avatar with a tail has a row for it too.
+6. **IK** and **FK**, and **Off** for each limb.
+7. Blender's own [Auto IK](#auto-ik).
+8. Takes the controls away.
 
 ### Arms and legs
 
 | For each limb | What it does |
 |---|---|
 | **IK** | It follows its ring. Move the hips, and the feet stay where they are |
-| **FK** | You turn each of its own bones yourself, as without controls |
-| The slider | Anything between the two, 1 being IK. Right-click it to keyframe it |
+| **FK** | You turn it bone by bone. The bones you turn join up (**new in 0.15.0**), and the avatar's own turn as they do |
+| **Off** (**new in 0.15.0**) | You turn each of its own bones, as without controls |
+| The slider | Anything between IK and the other one, 1 being IK. Right-click it to keyframe it |
 
-- **It keeps the pose it's in** when you go from one to the other. In IK, the elbow or knee bends only one way, so a pose that twists it
-  comes back with the limb in place, and its twist undone.
+- **It keeps the pose it's in** when you go from one to another, how far it's twisted too (0.15.0).
 - With Blender's **Auto Keying** on, changing between them is keyframed too: it changes at that frame, and every frame before stays as it was.
-- An arm or a leg that's already animated starts in **FK**, so its animation goes on as it is.
+- An arm or a leg that's already animated starts **Off**, so its animation goes on as it is.
 
 ### The body
 
@@ -588,14 +608,19 @@ that was bent slightly the wrong way goes to its usual side.
 for where a bone ends. The yellow bones go exactly from joint to joint instead, with a line to each shoulder, leg and tail, and the
 avatar's own turn as they do.
 
-- **Turn them** to turn the body. **Move the hips** to move all of it: the feet stay where they are, and so do the hands.
+- **Turn them** to turn the body.
+- **Move or turn the square at the hips** (**new in 0.15.0**), and all of it goes along: the feet stay where they are, and so do the hands,
+  while they're on IK. The bone at the hips, turned by itself, turns only them and what's on them.
 - **Move the ring at the chest** (**new in 0.13.0**), and the back bends from the hips up. The head and shoulders go with it, and the hips stay
   where they are. Both work together: turn the spine or the chest on top of it, whichever way it's bent. To straighten it, clear the ring's
   place (**Alt+G**).
+- **Move the ring round the head** (**new in 0.15.0**), and the neck follows. Turn it, and the head turns.
+- **Back** and **Head** have IK and FK too. On FK their ring is hidden, and you turn each bone. A head on IK shows its ring instead of the
+  bones of the neck and head.
 - The avatar's own bones there are hidden meanwhile, as they'd be in the way. Its bones show in front of its meshes, as the controls are
   inside it.
 - **Body** has two buttons, **On** and **Off**. Off, the yellow bones are hidden and you turn the avatar's own. It keeps the pose it's in, and
-  is keyframed as a limb is.
+  is keyframed as a limb is. A head on IK keeps its ring.
 - A body that's already animated begins with it off.
 
 ### Tails
@@ -603,11 +628,24 @@ avatar's own turn as they do.
 **New in 0.12.0.** Each tail on an avatar's hips gets a ball at its tip.
 
 - **IK:** move the ball, and the tail bends to it. The ball goes along when you move or turn the hips.
-- **FK:** you turn each of the tail's own bones. It keeps the pose it's in when you go from one to the other, and in IK it bends from that
-  shape: to curl a tail your way, turn its bones in FK, choose IK, then move the ball.
+- **FK:** you turn it bone by bone, with bones that join up. **Off** has you turn the tail's own. It keeps the pose it's in when you go from
+  one to another, and in IK it bends from that shape: to curl a tail your way, turn its bones in FK, choose IK, then move the ball.
 - An avatar with several tails has a ball and a row for each: **Tail 1**, **Tail 2** and so on.
 - A tail is found by its bones' names: **Tail**, **tail_01**, **しっぽ**, **꼬리** and the like. A ponytail isn't one, and nor are a coat's
   tails. It needs two bones or more.
+
+### Auto IK
+
+**New in 0.15.0.** Blender has an IK of its own, that needs no controls: with **Auto IK** on, pull a bone, and those before it bend. It only
+goes through bones that join up, which an avatar's own seldom do. The ones you turn on **FK** do, so it works on all of them.
+
+1. Choose **FK** for the limb or the tail, or for **Head**. The back works either way.
+2. Tick **Auto IK**, at the bottom of **Pose Controls**. It's Blender's own switch, that's also in **Tool** in the sidebar.
+3. Select a bone and press **G**. An arm or a leg bends from its shoulder or hip to the bone you pull, and the head, the neck and the back bend
+   from the hips up. **Page Up** and **Page Down** say how many bones go along.
+
+- **The first bone** of an arm, a leg or a tail only turns: there's nothing before it to bend.
+- **The square and the bone at the hips** are moved, as without it.
 
 ### About all of them
 
@@ -615,7 +653,8 @@ avatar's own turn as they do.
   collections **Pose Controls** and **Pose Controls (workings)**, which is hidden, and they aren't sent with [Send to Unity](#send-to-unity).
 - **Remove Controls** takes all of it away. The avatar keeps the pose it's in.
 - **Controls from an earlier version** go on as they are. **Add the Rest of Its Controls** adds what's new since: the body's and the tail's
-  (0.12.0), and the ring at the chest (0.13.0).
+  (0.12.0), the ring at the chest (0.13.0), and the head's, the hips' and the FK bones of the limbs (0.15.0). It keeps its pose, and what's
+  animated goes on as it is.
 - It works on any armature whose body, arms or legs Hoard knows, not only a prefab's: by Unity's own settings for the avatar, or by the
   bones' names (**UpperArm_L**, **Left elbow**, **thigh.L** and the like). A limb it doesn't know has no controls.
 - Fingers, ears and twist bones have none: turn their own bones.

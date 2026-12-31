@@ -29,7 +29,8 @@ In the 3D View, open the sidebar (press **N**) and choose the **Hoard** tab.
   where Unity has it, with its Unity materials and its shape keys as they're set. Its outfits are on the avatar's own
   bones, so posing the avatar moves its clothes too. See [Prefabs](#prefabs).
 - **Pose it by its hands, feet and tail** (0.9.0). Give an avatar controls, move a hand, a foot or the tip of its tail, and the rest of it
-  follows. Its body turns by bones that join up, from hips to head (0.12.0), and its back bends by its chest (0.13.0). See
+  follows. Its body turns by bones that join up, from hips to head (0.12.0), its back bends by its chest (0.13.0), and there's a control for
+  its head and its hips (0.15.0). See
   [Pose controls](#pose-controls).
 - **Fire, sparks, smoke and rain** (0.10.0). A prefab's or a scene's particle systems come in too, as Blender's own (0.12.0), and play with
   the timeline. Show and hide them in Hoard's tab. See [Particles](#particles).
@@ -197,7 +198,7 @@ and each one made from such a prefab. Outfits and props are under **Prefabs**. I
 - **Materials** for Unity's own shaders, lilToon and Poiyomi become Blender's: the picture, colour, see-through parts, normal
   map, metal, roughness, glow and matcaps (0.7.0). Each matcap is in a frame with its name in the Shader Editor, and so is each decal
   of Poiyomi's, and lilToon's second and third colours (0.14.0). Outlines, glitter and other
-  effects stay in Unity.
+  effects stay in Unity. A material of a shader Hoard doesn't know comes in by what its pictures and colours are called (0.15.0).
 - **Constraints** (0.7.0), VRChat's and Unity's own, become Blender's on the same bones and parts. What they follow is in a hidden bone collection,
   **Constraints**. A bone that's held, such as a twist bone, can still be posed by hand, on top (0.13.0). One Blender has no match for isn't set, and Hoard says how many there were. Untick **With its constraints** to leave them
   all out.
@@ -242,10 +243,12 @@ move them.
 
 - **IK:** move or turn a ring, and the arm or leg follows it. Move the hips, and the feet stay where they are. Move the ball at the tail's
   tip, and the tail bends to it.
-- **FK:** you turn each of its own bones yourself, as without controls. Each arm, leg and tail has a button for each, and keeps
-  the pose it's in when you change it. The slider beside them can be keyframed, and is part of the way between.
-- **The body** (0.12.0) gets yellow bones that join up from the hips to the head, to turn, and to move by the hips. Move the ring at its
-  chest (0.13.0), and its back bends. Turn **Body** off to use the avatar's own bones there.
+- **FK:** you turn it bone by bone, with bones that join up (0.15.0). **Off** has you turn the avatar's own. Each arm, leg and tail has a
+  button for each, and keeps the pose it's in when you change it. The slider beside them can be keyframed, and is part of the way between.
+- **The body** (0.12.0) gets yellow bones that join up from the hips to the head, to turn. Move the square at its hips, and all of it goes
+  along (0.15.0). Move the ring at its chest (0.13.0), and its back bends. Move or turn the ring round its head (0.15.0), and its neck and
+  head follow. Turn **Body** off to use the avatar's own bones there.
+- **Auto IK** (0.15.0), Blender's own, works on what's on FK: pull a bone, and those before it bend.
 - **The avatar's own bones stay as they are:** their names, and what its meshes are on. The bones that are added aren't sent to Unity.
 - **Remove Controls** takes all of it away, and the avatar keeps its pose.
 
