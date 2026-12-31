@@ -4,6 +4,8 @@ maker's rules (site/manifest-rules.js) copied in, so both check a manifest the s
 
     python3 scripts/build_extension.py              dist/extension/{chrome,firefox}/ and a zip of each, to load or upload
     python3 scripts/build_extension.py --out DIR    somewhere else
+    python3 scripts/build_extension.py --site SITE  SITE/extension/hoard-asset-manifest-{chrome,firefox}.zip, the
+                                                    website's downloads (manifest.html), as its deploy makes them
 
 Load one unpacked to try it: Chrome's chrome://extensions (Developer mode, Load unpacked: dist/extension/chrome), or
 Firefox's about:debugging (This Firefox, Load Temporary Add-on: dist/extension/firefox/manifest.json).
@@ -13,6 +15,7 @@ from __future__ import annotations
 import json
 import shutil
 import sys
+import tempfile
 import zipfile
 from pathlib import Path
 
@@ -54,8 +57,22 @@ def build(out: Path) -> list[Path]:
     return zips
 
 
+def for_site(site: Path) -> list[Path]:
+    """The website's downloads: each browser's zip in SITE/extension/, named without its version, so its link stays the
+    same from one version to the next."""
+    folder = site / "extension"
+    folder.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory() as tmp:
+        return [Path(shutil.copy2(z, folder / f"hoard-asset-manifest-{browser}.zip"))
+                for browser, z in zip(("chrome", "firefox"), build(Path(tmp)))]
+
+
 def main(argv: list[str]) -> int:
     """Build, and say where."""
+    if "--site" in argv:
+        for z in for_site(Path(argv[argv.index("--site") + 1])):
+            print(f"Wrote {z}")
+        return 0
     out = Path(argv[argv.index("--out") + 1]) if "--out" in argv else REPO / "dist" / "extension"
     out.mkdir(parents=True, exist_ok=True)
     for z in build(out):

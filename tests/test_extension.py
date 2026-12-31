@@ -72,6 +72,27 @@ class WhatItMayDo(IsolatedTestCase):
         self.assertEqual(json.loads((out / "chrome" / "manifest.json").read_text("utf-8"))["background"], {"service_worker": "background.js"})
 
 
+class GettingIt(IsolatedTestCase):
+    def test_the_websites_downloads(self):
+        """The website's downloads are the same files as the builds, named without a version so their link never changes,
+        and the maker's page says how to add each one."""
+        out = built()   # (which finds scripts/ too)
+        import build_extension
+        site = Path(tempfile.mkdtemp())
+        self.assertEqual([p.name for p in build_extension.for_site(site)],
+                         ["hoard-asset-manifest-chrome.zip", "hoard-asset-manifest-firefox.zip"])
+        page = (REPO / "site" / "manifest.html").read_text("utf-8")
+        for browser in ("chrome", "firefox"):
+            with self.subTest(browser), zipfile.ZipFile(site / "extension" / f"hoard-asset-manifest-{browser}.zip") as z:
+                self.assertEqual({n: z.read(n) for n in z.namelist()},
+                                 {f.relative_to(out / browser).as_posix(): f.read_bytes()
+                                  for f in (out / browser).rglob("*") if f.is_file()})
+                self.assertIn(f'href="extension/hoard-asset-manifest-{browser}.zip"', page)
+        for step in ("chrome://extensions", "Developer mode", "Load unpacked", "about:debugging#/runtime/this-firefox",
+                     "Load Temporary Add-on"):
+            self.assertIn(step, page)
+
+
 class ItsWords(IsolatedTestCase):
     def test_every_word_in_three_languages(self):
         used = set()

@@ -154,8 +154,8 @@ For a creator on their own product page: `extension/` (Chrome and Firefox, in En
 page you click its button on (the store, the product's name, your name, its public page, a version it mentions) and
 opens a guide: your files (a folder or a zip, read by name in your browser), what it is, then Hoard's own checks
 (`site/manifest-rules.js` and `site/manifest-zip.js`, shared with the website's maker and the demo) and saving the
-file. It may only read the tab you click on, then, and sends nothing anywhere. `extension/README.md` says how to build
-and try it.
+file. It may only read the tab you click on, then, and sends nothing anywhere. Get it, and how to install it, on
+[the maker's page](https://hoard.furryup.link/manifest.html#extension); `extension/README.md` says how to build it.
 
 ## The manifests Hoard writes beside your downloads
 

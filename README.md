@@ -16,68 +16,60 @@
   <a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/blob/main/LICENSE"><img src="https://img.shields.io/github/license/Soloflighter1010/Hoard-Asset-Manager?style=for-the-badge" alt="License"></a>
 </p>
 
-<p align="center"><b>Every avatar asset you've bought, and the projects you make with them, in one pile.</b><br>
-Booth, Gumroad, Payhip and itch.io purchases, and your own files, in a single library you can search, filter and keep, and the
-Unity projects you build with them.</p>
+<p align="center"><b>Every avatar asset you have, in one pile you can find things in.</b><br>
+Point Hoard at the folders you already keep. It shows what's in them as one library with pictures, search and tags,
+beside the Unity projects you use them in. Your files stay where they are.</p>
 
-You bought that hoodie. Was it on Booth or Gumroad? Did the creator update it? Do you still have the
-files? Hoard answers those without opening four tabs.
+You know you have that hoodie. It's in a zip, in a folder, on one of your drives. Which version is it? Which avatar was
+it for? Hoard answers that without you opening five folders.
 
-- **Library:** everything you own on Booth, Gumroad, Payhip and itch.io, and the files you add yourself, in one
-  page you can search, filter and tag. It spots products you own on more than one store. (Hoard no longer reaches
-  Jinxxy, since 5.2.1: what you have from it stays, and you add new purchases yourself. See
-  [Jinxxy](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/Stores#jinxxy).)
-- **Downloads:** keep local copies, in tidy `<Store>/<Creator>/<Product>` folders, kept up to date when
-  creators update their files. (Payhip is listed, not downloaded: see below.)
-- **Projects:** your Unity projects, the same list as the Creator Companion and ALCOM. Make one from VRChat's
-  templates with products from your library in it, update its packages, back it up, and keep its history with Git.
-- One app, one set of sign-ins, one set of tags, and it works offline.
+- **Local:** add the folders and files you already have. Hoard lists them where they are, or keeps its own copy if you'd
+  rather. Give each one a picture, a creator and a note, and sort them into folders.
+- **A sync folder:** drop something in it and it's in Hoard. Your computer's right-click menu gets **Add to Hoard** too.
+- **Find things:** search by name, creator, tag or file name, and look inside a `.unitypackage` or `.zip` without
+  extracting it.
+- **Projects:** your Unity projects, the same list as the Creator Companion and ALCOM, with their packages, backups and
+  Git history. [Hoard for Unity](#hoard-in-unity) and [Hoard for Blender](#hoard-in-blender) put your files inside both
+  editors.
+- **Stores, if you want them:** Hoard can also list what you bought on Booth, Gumroad, Payhip and itch.io, download it,
+  and keep it up to date. You can use Hoard without signing in to any of them.
+
+It's free and open source, runs on your own computer, and works offline.
 
 <p align="center">
 <picture>
-  <source srcset="site/img/library-light.webp" media="(prefers-color-scheme: light)">
-  <img src="site/img/library-dark.webp" width="49%" alt="Hoard's library: products from several stores as picture tiles, with store tabs, search, and your tags grouped by kind down the side.">
+  <source srcset="site/img/local-folders-light.webp" media="(prefers-color-scheme: light)">
+  <img src="site/img/local-folders-dark.webp" width="99%" alt="Local in Hoard: folders of your own, such as Avatars, Outfits and Worlds, as big tiles with their products' pictures, and more products beside them, each with its creator's name.">
 </picture>
 <picture>
-  <source srcset="site/img/downloads-details-light.webp" media="(prefers-color-scheme: light)">
-  <img src="site/img/downloads-details-dark.webp" width="49%" alt="Hoard's Downloads page, with a product's details open beside the tiles: its store, the Unity project that uses it, and buttons to open its folder or make an editable copy.">
-</picture>
-<picture>
-  <source srcset="site/img/project-details-light.webp" media="(prefers-color-scheme: light)">
-  <img src="site/img/project-details-dark.webp" width="49%" alt="Hoard's Projects: the Unity projects on the Creator Companion's list, with a project's details beside them: its size, packages, backups and branch.">
-</picture>
-<picture>
-  <source srcset="site/img/project-git-light.webp" media="(prefers-color-scheme: light)">
-  <img src="site/img/project-git-dark.webp" width="49%" alt="A project's Source control tab: its branch, its changes to stage, a box for the commit's message, its history and its remotes.">
-</picture>
-<picture>
-  <source srcset="site/img/project-manage-light.webp" media="(prefers-color-scheme: light)">
-  <img src="site/img/project-manage-dark.webp" width="49%" alt="Managing a Unity project in Hoard: its VRChat packages with updates and other versions to choose, the products put in from the library and the folders each added, and what Hoard for Unity found in it.">
+  <source srcset="site/img/local-add-light.webp" media="(prefers-color-scheme: light)">
+  <img src="site/img/local-add-dark.webp" width="49%" alt="Add your own: a folder has been chosen, and Hoard says what it found in it, with a choice to leave the files where they are or copy them into Hoard.">
 </picture>
 <picture>
   <source srcset="site/img/inside-light.webp" media="(prefers-color-scheme: light)">
   <img src="site/img/inside-dark.webp" width="49%" alt="Look inside a Unity package: its folders and files, read without unpacking it.">
 </picture>
 <picture>
+  <source srcset="site/img/library-light.webp" media="(prefers-color-scheme: light)">
+  <img src="site/img/library-dark.webp" width="49%" alt="Hoard's library: products from several stores as picture tiles, with store tabs, search, and your tags grouped by kind down the side.">
+</picture>
+<picture>
+  <source srcset="site/img/downloads-details-light.webp" media="(prefers-color-scheme: light)">
+  <img src="site/img/downloads-details-dark.webp" width="49%" alt="A product's details open beside the tiles: its store, the Unity project that uses it, and buttons to open its folder or make an editable copy.">
+</picture>
+<picture>
+  <source srcset="site/img/project-manage-light.webp" media="(prefers-color-scheme: light)">
+  <img src="site/img/project-manage-dark.webp" width="49%" alt="Managing a Unity project in Hoard: its VRChat packages with updates and other versions to choose, the products put in from the library and the folders each added.">
+</picture>
+<picture>
   <source srcset="site/img/sets-light.webp" media="(prefers-color-scheme: light)">
   <img src="site/img/sets-dark.webp" width="49%" alt="The Sets tab: sets as big tiles of their products' pictures, and wishlists read from Booth and Gumroad.">
 </picture>
-<picture>
-  <source srcset="site/img/wishlist-light.webp" media="(prefers-color-scheme: light)">
-  <img src="site/img/wishlist-dark.webp" width="49%" alt="A Booth wishlist in Hoard: each product with its price, one cheaper than before with the old price struck through, and a link to buy it.">
-</picture>
-<picture>
-  <source srcset="site/img/mix-light.webp" media="(prefers-color-scheme: light)">
-  <img src="site/img/mix-dark.webp" width="49%" alt="Mix and match: an avatar and an outfit picked at random from your clothing tags, with Keep beside each pick, Pick again and Make a set of them.">
-</picture>
-<picture>
-  <source srcset="site/img/local-add-light.webp" media="(prefers-color-scheme: light)">
-  <img src="site/img/local-add-dark.webp" width="49%" alt="The Add to Local panel: a folder or file, its name, who made it and who it's for, and a choice to copy it into Hoard or list it where it is.">
-</picture>
 </p>
 
-<sub>The Library, a product's details in Downloads, a project's details, its source control and its packages in Projects, Look inside, Sets, a wishlist, Mix and match and adding your own, with real products from the maintainer's own library, shown with their creators' pictures. <a href="https://hoard.furryup.link/credits.html">Who made
-each one, and where to get it</a>. Thank you for making them.</sub>
+<sub>Local, Add your own, Look inside, the Library, a product's details, a Unity project and Sets, with real products from
+the maintainer's own library, shown with their creators' pictures.
+<a href="https://hoard.furryup.link/credits.html">Who made each one, and where to get it</a>. Thank you for making them.</sub>
 
 Guides for everything, from installing to fixing a problem, are in the
 **[wiki](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki)**, also in [Japanese](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/ホーム) and [Korean](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/홈).
@@ -88,13 +80,22 @@ Guides for everything, from installing to fixing a problem, are in the
 - [Install (Windows)](#install-windows)
 - [Install (macOS and Linux)](#install-macos-and-linux)
 - [Using Hoard](#using-hoard)
+  - [Add what you already have](#add-what-you-already-have)
+  - [The sync folder, and Add to Hoard](#the-sync-folder-and-add-to-hoard)
+  - [Find it again](#find-it-again)
+  - [Bring in what you bought](#bring-in-what-you-bought)
 - [Hoard in Unity](#hoard-in-unity)
+- [Hoard in Blender](#hoard-in-blender)
+- [Asset manifests](#asset-manifests)
+  - [Add something that has one](#add-something-that-has-one)
+  - [Make one](#make-one)
+  - [The browser extension](#the-browser-extension)
 - [Jinxxy: what changed, and getting your list back](#jinxxy-what-changed-and-getting-your-list-back)
 - [Backups](#backups)
 - [How Hoard keeps you safe](#how-hoard-keeps-you-safe)
 - [Your sign-ins](#your-sign-ins)
 - [Tags](#tags)
-- [Offline](#offline)
+- [Things to know](#things-to-know)
 - [Reporting a Problem & Contributing](#reporting-a-problem--contributing)
 - [For developers](#for-developers)
 - [Legal](#legal)
@@ -103,6 +104,9 @@ Guides for everything, from installing to fixing a problem, are in the
 
 **Try it first, in your browser:** [Try Hoard](https://hoard.furryup.link/demo/) runs Hoard's own pages with a
 library of real products and a pretend sign-in. Nothing you do there leaves your browser.
+
+This page covers the latest release. What's marked **6.0 beta** is only in the
+[6.0 beta](https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases) for now.
 
 ## Install (Windows)
 
@@ -119,10 +123,9 @@ says how). Your library, settings and sign-ins stay. Anyone on a newer Hoard jus
    this project's GitHub build: `gh attestation verify Hoard-<version>-windows-setup.exe -R Soloflighter1010/Hoard-Asset-Manager`.
 3. Open **Hoard** from the Start menu. It opens in its own window. A short
    setup assistant walks you through the rest: your language, what makes Hoard easier to use (text size, a
-   dyslexia-friendly font, spacing, colours, motion), which stores you use, signing in to each one, your Payhip
-   shops, and where downloads go. Run it again any time from **Settings**, then **Set up Hoard again**. Once your
-   library is read, a short tour shows what else Hoard does, on your own things (again any time: **Settings**, **Take
-   the tour**).
+   dyslexia-friendly font, spacing, colours, motion), where files go, and which stores you use, if any. Run it again any
+   time from **Settings**, then **Set up Hoard again**. A short tour shows what else Hoard does, on your own things (again
+   any time: **Settings**, **Take the tour**).
 
 **Updating:** in **Settings**, **Hoard updates**, choose **Check now**, then **Update to** the new version: Hoard
 closes, and its window downloads the new version, keeps it only if it carries the signature of Hoard's own key,
@@ -157,66 +160,86 @@ your library list and downloads folder: choose the folder you ran 1.x from.
 
 ## Using Hoard
 
-- **Sync** (top right) reads what you own from each store you use, then downloads anything new, in one
-  go. Progress shows as it works, and **Stop** pauses it safely.
-- **Stores** (top right): sign in to each store once, in a browser window that opens for it. **Refresh**
-  reads what you've bought. **Download** keeps local copies of everything new from that store, and
-  **Download new** does all of them.
-- **Import pages** (in **Stores**) reads library pages you saved from your usual browser instead
-  (Ctrl+S, "Webpage, Single File"): choose any number at once, a whole folder of them, or drop them on the
-  window. Handy when a store blocks the refresh, or you'd rather not sign in there.
-- **Library** shows everything you own. Open an item to see its details, tag it, open its store page, or
-  **Download** it. Items you already have say **On disk**, with a link to them in Downloads, and have a
-  small download mark on their picture; **Downloaded** and **Not downloaded yet** (on the left) show just those.
-- **Tasks** shows what's running, what's waiting its turn, and what finished, with its progress. Start
-  something while another job runs and it's queued rather than refused; take it off the queue in Tasks.
-- **Tags**, **Stores** and **Settings** open as windows you can move and resize, and keep open side by side.
-  Settings are saved as you change them.
-- **Downloads** shows what's on your computer, with its files, sizes and folders. **Download new** fetches
-  anything new or updated, with progress as it goes; **Stop** pauses safely, and it carries on next time.
-  **Check for updates** (under **Updates**) lists what creators added or changed since you downloaded it,
-  without downloading anything; then **Update** one, or **Update all**. **Look inside** (beside a `.unitypackage`
-  or `.zip` in a product's files) shows every file it holds, in its folders, with the previews Unity keeps for
-  them, without extracting anything; for a `.zip`, what each Unity package in it holds too. **What it needs**
-  (in a product's details) lists what its packages use that isn't in them: shaders and tools such as lilToon,
-  Poiyomi or Modular Avatar, and whether it also uses files from other products (a base avatar, say). When an update
-  replaces a file, the old one is kept (**Previous versions**, with **Restore**). **Sets** group products you use
-  together (an avatar, its outfits, its shaders), downloaded or not, in a tab beside the stores: each set a big tile
-  (with a picture of your choosing, if you like), opening to a folder of its products; share one as a short link
-  that shows what's in it and where to buy each for 14 days (locked first, so Hoard's share server can't read it),
-  and Hoard for Unity imports a set in one go.
-- **Backup** (in **Settings**) saves what you've set up (settings, tags, sets, choices and your library list, never
-  sign-ins or keys) in one file, to keep or to move to another computer, and restores it.
-- **Payhip** is listed, not downloaded: Hoard shows everything you bought there, with each product's
-  download page, and you download the files from Payhip yourself. Payhip keeps your purchases under the
-  shops you bought from, one library page per shop, so the easy way in is to save each shop's library
-  page (every page of it) and import them all together; a shop you haven't added is added once you
-  confirm it. Or add your shops in **Settings** under **Payhip shops** (the address is in your purchase
-  email) and refresh: Payhip checks for automated browsers, so that opens a window where you can complete
-  the check.
-- **itch.io** signs in with an API key instead of a password, as itch.io's own app does (its website doesn't
-  let automated browsers sign in). In **Stores**, choose **Add API key** on itch.io's row: Hoard shows you where
-  to make one, checks it with itch.io, and keeps it protected by your operating system. Hoard then reads
-  everything in your itch.io library (what you bought, and what you claimed from bundles or "name your own
-  price" pages) and downloads it, checking each file against itch.io's checksum. Set Hoard up before 2.5.0?
-  Turn itch.io on in **Settings** first. Game builds (files the creator marked for Windows, macOS, Linux or
-  Android) are skipped unless you turn off **Skip game builds** in **Settings**, so a library with games in it
-  doesn't fill your drive.
-- **Signing in without your saved passwords:** Hoard's window is its own browser, so it doesn't have
-  the passwords your usual browser saved. The assistant shows where to find and copy them in Chrome,
-  Edge, Firefox, Safari or a password manager. If a store emails you a sign-in or confirmation link,
-  paste it into the assistant instead of clicking it, and it opens in Hoard's window.
-- **Archive, Removed and Hidden** (on the left): open an item, or choose several with **Select**, and
-  **Archive** older products you want out of the way (Gumroad's archived purchases start there),
-  **Remove** things that don't belong (they stay out, even after a refresh; delete them for good from
-  **Removed**), or **Hide** them behind a PIN. Hidden items stay out of view everywhere, Downloads
-  included, until you unlock them in that browser. It's a privacy screen, not encryption: the files on
-  your disk are still ordinary files. When you set your PIN, Hoard shows 6 recovery words once: write
-  them down, because they're how you reset a forgotten PIN without losing your hidden items.
-- **Settings** chooses where downloads go (a `Hoard` folder in Documents unless you pick another), which
-  stores to include, the browser used for store sign-ins (Microsoft Edge, unless you choose otherwise), and the
-  language Hoard is shown in: English, 日本語 (Japanese) or 한국어 (Korean), or whichever of them your computer uses.
-- **Tags** works the same in both views; see [Tags](#tags) below.
+### Add what you already have
+
+1. Open **Local**, in the bar at the top, and choose **Add your own**.
+2. Choose a folder or a file, or drop one on Hoard's window. (Dropping a folder: **6.0 beta**.)
+3. Say what it is: one product, or a folder with a product in each folder inside it. If you keep a folder per creator
+   with their products inside, Hoard takes the creators' names from it.
+4. Choose whether the files stay where they are or Hoard keeps its own copy. Left where they are, Hoard only reads
+   them: it never moves, renames or changes anything in your folder.
+
+Each product gets a tile with one of its own pictures, or one you choose. **Edit…** changes its name, who made it, its note
+and its page on a store. Select some and right-click to put them in a **folder** in Local, for example one per avatar.
+
+Change something in a folder you added, and Hoard shows it by itself after a few minutes (**6.0 beta**; before that,
+choose **Rescan** in its details).
+
+Coming from another tool? **Settings** can bring in what you have in
+[KonoAsset](https://github.com/siloneco/KonoAsset) or [BB's Library Manager](https://github.com/BunBnnuy/BBLM), with its tags
+and pictures. Hoard only reads their folders.
+
+### The sync folder, and Add to Hoard
+
+A sync folder is a folder Hoard watches. Whatever you put in it is added to Local by itself: a folder is listed where it
+is, and a file is copied in.
+
+- **Make one:** choose **Set up a sync folder** in Local (**6.0 beta**), or pick a folder under **Local sync folder** in
+  **Settings**. Hoard looks in it every couple of minutes while it's running. **Refresh sync folder** in Local has it look
+  right away (**6.0 beta**).
+- **Add to Hoard:** with a sync folder set up, right-click any file or folder on your computer and choose
+  **Add to Hoard**. On Windows 11 it's under **Show more options**, on a Mac under **Quick Actions**. On Linux it's there in
+  GNOME Files (under **Scripts**), Dolphin and Nemo. Settings can turn it off.
+
+More in the wiki: [Your own packages](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/Your-Own-Packages).
+
+### Find it again
+
+- **Search** takes a name, a creator, a tag or the name of a file inside a product. Filters down the side combine.
+- **Look inside** shows what's in a `.unitypackage` or `.zip` in its folders, with the previews Unity keeps, without
+  extracting anything.
+- **What it needs** lists what a product's packages use that isn't in them: shaders and tools such as lilToon, Poiyomi or
+  Modular Avatar, or files from another product, such as a base avatar.
+- **[Tags](#tags)** are yours to make. Hoard also suggests some from your products' names.
+- **Sets** keep things you use together, such as an avatar, its outfits and its shaders. Hoard for Unity imports a set in
+  one go, and you can share one as a short link that shows what's in it and where to buy each product.
+- **Disk space** shows what takes the most room, and the copies you have twice.
+- **Archive**, **Remove** and **Hide** clear things out of the way. **Hide** puts them behind a PIN: it's a privacy screen,
+  not encryption. Hoard shows 6 recovery words once when you set the PIN. Write them down, because they're how you reset a
+  forgotten PIN.
+
+More in the wiki: [Your library](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/Library),
+[Downloads](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/Downloads),
+[Sets](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/Sets) and
+[Projects](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/Projects).
+
+### Bring in what you bought
+
+This part is optional. If you buy from Booth, Gumroad, Payhip or itch.io, Hoard can list your purchases in the
+**Library** and keep copies in tidy `<Store>/<Creator>/<Product>` folders.
+
+1. Open **Stores** and sign in to each store you use, once, in a browser window that opens for it.
+2. Choose **Sync**. Hoard reads what you own, then downloads what's new. **Stop** pauses it safely.
+3. **Check for updates** lists what creators changed since you downloaded it, and **Update** gets it. The files it replaces are kept under
+   **Previous versions**.
+
+| Store | What Hoard does |
+|---|---|
+| **Booth**, **Gumroad** | Lists what you own, downloads it, and says when there's an update |
+| **itch.io** | The same, with an API key instead of a password: **Add API key** in **Stores** shows you where to make one |
+| **Payhip** | Lists what you own, with each product's download page. You download the files from Payhip yourself |
+| **Jinxxy** | Nothing, since 5.2.1: Jinxxy doesn't allow it. Download it in your own browser and [add it to Local](#add-what-you-already-have) |
+
+- **Rather not sign in?** Save your library page from your usual browser (Ctrl+S, "Webpage, Single File") and drop it on
+  Hoard, or use **Import pages** in **Stores**.
+- **Your saved passwords** aren't in Hoard's own browser window. The sign-in assistant shows where to find them in Chrome,
+  Edge, Firefox, Safari or a password manager.
+
+More in the wiki: [Stores](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/Stores).
+
+**Settings** has the rest: where files go, the theme, text size, a dyslexia-friendly font, and the language (English,
+日本語 or 한국어). Everything also works from the command line, for scripts and computers without a desktop:
+[docs/COMMAND-LINE.md](docs/COMMAND-LINE.md).
 
 ## Hoard in Unity
 
@@ -245,8 +268,77 @@ Get it from [Hoard's website](https://hoard.furryup.link/#blender): choose **Get
 into Blender. How to use it, and how to get its updates in Blender:
 [Hoard for Blender](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/Hoard-for-Blender).
 
-Everything also works from the command line, for scripts and computers without a desktop:
-[docs/COMMAND-LINE.md](docs/COMMAND-LINE.md).
+## Asset manifests
+
+An asset manifest is one small file, `asset-manifest.json`, at the top of the folder or zip a creator sells. It says what
+the product is: its name, creator, version, the avatars it fits and what it needs. Hoard reads it, so nobody has to type
+any of that in, and any other tool can read the same file. The format is open:
+[docs/ASSET-MANIFEST.md](docs/ASSET-MANIFEST.md).
+
+### Add something that has one
+
+Hoard reads asset manifests from the **6.0 beta** on.
+
+1. In **Local**, choose **Add your own**, then the product's folder or zip. (Dropping it on the window or putting it in your
+   sync folder works too.)
+2. Hoard fills in the name, the creator, the picture, the tags and the link to its store page from the manifest. Anything you
+   type yourself wins.
+3. Its details say **Hoard ready**, with its version and what it needs, and which of those you already have.
+
+A manifest with a mistake in it is left aside and the product is added as usual. `hoard-server manifest <folder or zip>` says
+what's wrong with it. Hoard reads the file on your computer and never opens the links in it.
+
+### Make one
+
+For something you sell or give away:
+
+- **On the website:** [the manifest maker](https://hoard.furryup.link/manifest.html). Choose your folder or zip, fill in what
+  it is, and save the file. It works in your browser and uploads nothing. There's an example product to start from.
+- **In Hoard** (**6.0 beta**): **Make an asset manifest…** in the **Menu**. It saves the file in the folder for you.
+- **From your product's page:** [the browser extension](#the-browser-extension).
+- **By hand:** copy this, and change it to yours.
+
+```json
+{
+  "schema_version": 1,
+  "asset_id": "example-creator.cyberpunk-jacket",
+  "name": "Cyberpunk Jacket",
+  "creator": "Example Creator",
+  "version": "2.4.0",
+  "category": "Clothing",
+  "compatible_avatars": ["Novabeast", "Rexouium"],
+  "store_links": {"booth": "https://booth.pm/en/items/1234567"},
+  "dependencies": ["Poiyomi Toon Shader"],
+  "thumbnail": "preview.png",
+  "files": ["CyberpunkJacket.unitypackage"]
+}
+```
+
+Put `asset-manifest.json` at the top of the folder or zip, beside the files it lists, and sell it as you always do. Once it
+checks out, the website's maker gives you the **Hoard Ready** badge for your product page.
+
+### The browser extension
+
+For creators. It starts a manifest from your product's own page, so you don't type in what the page already says. Open the
+page on Booth, Gumroad, Payhip or itch.io and click Hoard's button in the toolbar. A guide opens beside it with the name,
+your name and the link filled in, and the version if the page gives one. You choose your files, check it over and save.
+
+It reads only the page you click its button on, and sends nothing anywhere. It isn't in the Chrome Web Store or on Firefox's
+add-ons site, so you add it yourself:
+
+**Chrome, Edge, Brave, Opera and Vivaldi**
+
+1. [Download it for Chrome](https://hoard.furryup.link/extension/hoard-asset-manifest-chrome.zip) and extract the zip to a folder
+   you'll keep.
+2. Open `chrome://extensions` (in Edge, `edge://extensions`) and turn on **Developer mode**.
+3. Choose **Load unpacked** and pick the folder.
+4. Pin **Hoard asset manifest** from the toolbar's puzzle-piece menu.
+
+**Firefox** (128 or newer)
+
+1. [Download it for Firefox](https://hoard.furryup.link/extension/hoard-asset-manifest-firefox.zip). Leave it zipped.
+2. Open `about:debugging#/runtime/this-firefox`.
+3. Choose **Load Temporary Add-on…** and pick the zip. Firefox keeps it until you close Firefox.
 
 ## Jinxxy: what changed, and getting your list back
 
@@ -310,75 +402,52 @@ Make one now and then, and before updating.
 
 ## How Hoard keeps you safe
 
-In plain words, here's what protects you. [SECURITY.md](SECURITY.md) has the technical details.
-
-**Your store accounts**
-- **Hoard never sees your passwords.** You sign in on the store's own page. Hoard only keeps the
-  "stay signed in" pass the store hands out, the same thing your browser keeps.
-- **That pass is locked by your computer.** It's encrypted with your Windows account, your Mac's
-  Keychain or your Linux keyring, so copying Hoard's files to another computer doesn't give anyone access.
-- **Each store is kept separate.** Your Booth sign-in and your Gumroad sign-in never mix.
-- **Signing out really signs you out.** Hoard asks the store to end the session, deletes what it saved,
-  checks nothing is left behind, and tells you what it did. That store's items leave your library too, so
-  the next person to sign in never sees what you bought. Your downloaded files stay.
-
-**Your computer**
-- **Only you can see Hoard's pages.** They only open on the computer running Hoard. Sharing them with
-  your other devices is something you have to switch on, and it then needs a secure connection and a key.
-- **Websites can't use Hoard against you.** Other sites can't read Hoard's pages, press its buttons, or
-  hide it inside their own pages.
-- **Nothing from a store can run on your computer.** Names, links and pictures from stores are shown as
-  plain text and ordinary images, never as code.
-- **Downloads only go where they should.** Every download and store request is checked at each step:
-  secure connections only, never to your computer or home network, and your store sign-in is only ever
-  sent to that store, never to the servers that host its files.
-- **Hoard stays out of your home network.** It only fetches product pictures from the public internet,
-  never from your router, NAS or other devices.
+In plain words, here's what protects you. [SECURITY.md](SECURITY.md) has the technical details, and
+[Security and privacy](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/Security-and-Privacy) in the wiki says more.
 
 **Your files**
-- **Downloads stay in your download folder.** Nothing a store sends, and nothing written into Hoard's
-  records, can make it save a file anywhere else.
-- **File names can't pretend to be something else.** Hidden characters that can make a program's name
-  look like a picture's (so a file really named `Hoodie…exe` shows up as `Hoodie…jpg`) are removed.
-- **Store buttons only go to the real store.** An **Open on Booth** button can only ever open booth.pm,
-  so no one can swap it for a fake sign-in page.
-- **Tampering gets noticed.** Hoard seals every record it writes. If another program changes one, Hoard
-  tells you, keeps a copy to look at, and doesn't trust the changed links.
-- **A damaged file doesn't break anything.** It's set aside for you to look at, and Hoard carries on.
+- **What you list where it is stays as it is.** Hoard only reads it. It never moves, renames or writes in your folder.
+- **Downloads stay in your download folder.** Nothing a store sends can make Hoard save a file anywhere else.
+- **File names can't pretend to be something else.** Hidden characters that make a program's name look like a picture's are
+  removed.
+- **Tampering gets noticed.** Hoard seals every record it writes. If another program changes one, Hoard tells you, keeps a
+  copy to look at, and doesn't trust the changed links.
+
+**Your computer**
+- **Only you can see Hoard's pages.** They open only on the computer running Hoard. Sharing them with your other devices is
+  something you switch on, and it needs a secure connection and a key.
+- **Websites can't use Hoard against you.** Other sites can't read Hoard's pages, press its buttons, or hide it inside their
+  own pages.
+- **Nothing from a store runs on your computer.** Names, links and pictures from stores are shown as plain text and images.
+- **Downloads only go where they should.** Every request is checked at each step: secure connections only, and never to your
+  computer or home network.
+
+**Your store accounts, if you use them**
+- **Hoard never sees your passwords.** You sign in on the store's own page. Hoard keeps only the "stay signed in" pass the
+  store hands out, as your browser does, locked by your computer.
+- **Each store is kept separate**, and its sign-in is only ever sent to that store.
+- **Signing out really signs you out.** Hoard asks the store to end the session, deletes what it saved, checks nothing is left
+  behind, and tells you what it did. Your downloaded files stay.
 
 **Hoard itself**
-- **Other people on your computer can't change Hoard.** Setup makes sure only your account can change
-  the program's files.
-- **What Setup installs is checked.** Every package is compared against a fingerprint recorded in
-  advance, so a tampered one won't install. The browser comes from its official source, at a fixed version.
-- **Releases are built in the open.** GitHub builds each release straight from the source code and
-  publishes checksums with it, so you can confirm your download is genuine.
+- **Releases are built in the open.** GitHub builds each one from the source code and publishes checksums with it.
+- **What Setup installs is checked** against fingerprints recorded in advance.
 - **Every change is security-tested** automatically before it's released.
 
 **Your privacy**
-- **Nothing is sent to the developer** unless you choose to. No accounts, no tracking, no ads, and no analytics
-  unless you turn on **Share anonymous counts** (three numbers a day, with no ID). Hoard only talks
-  to the stores you use (and, if you make a short link for a set, Hoard's share server, which keeps it locked
-  so it can't read it; and a photo site, when you add a set's photo by its page there). [PRIVACY.md](PRIVACY.md) lists everything it keeps and how to delete it.
-- **It works offline** for everything except refreshing, signing in and downloading.
+- **Nothing is sent to the developer** unless you choose to. No accounts, no tracking, no ads, and no analytics unless you
+  turn on **Share anonymous counts** (three numbers a day, with no ID). Hoard talks only to the stores you use. If you make a
+  short link for a set, it also talks to Hoard's share server, which can't read the set, and if you add a set's photo by its
+  page on a photo site, to that site. [PRIVACY.md](PRIVACY.md) lists everything Hoard keeps and how to delete it.
 
-**What no app can protect you from**
-- **Malware already on your computer.** A virus running as you could use your signed-in stores just as
-  you can. Keep your computer up to date and scanned.
-- **Someone with administrator access** to your computer.
-- **Problems on the stores' own websites.**
-
-**Staying safe yourself**
-- Keep Hoard in a folder of your own, such as one inside your user folder.
-- Never share Hoard's app-data folder (listed below); it holds your sign-ins.
-- Before sharing troubleshooting files, read them: they can show what you've bought.
-- Update when a new version comes out (**Settings**, **Updates**).
+**What no app can protect you from:** malware already running on your computer, someone with administrator access to it, and
+problems on the stores' own websites. Keep your computer up to date, update Hoard when a new version comes out, never share
+its app-data folder, and read troubleshooting files before you share them: they can show what you've bought.
 
 ## Your sign-ins
 
-You sign in to each store once, in a browser window that belongs to Hoard alone (never your everyday
-browser). The Library and Downloads share them, so you sign in once. They're kept here, one folder per
-store:
+You only have sign-ins if you use a store. You sign in to each one once, in a browser window that belongs to Hoard alone.
+They're kept here, one folder per store:
 
 | Windows | macOS | Linux |
 |---|---|---|
@@ -391,54 +460,30 @@ store:
   being readable by your user account alone.
 - **Signing out:** from **Stores**, for one store or all of them. That store's items leave your library
   (your downloaded files stay), so sharing a computer doesn't mix two people's purchases.
-- **Older versions' sign-ins** (one shared folder, or `.browser-profile` next to the program) are split
-  into one folder per store automatically on first run, and the old copies removed.
 
-**Using one download folder from two computers** (say, a NAS): each computer's Hoard seals its records
-with its own key, so each would treat the other's changes as unverified and fetch store links again. To
-share the folder, copy `integrity.key` from Hoard's app-data folder on one computer to the same place on
-the other.
+**Using one download folder from two computers** (say, a NAS): each computer's Hoard seals its records with its own key.
+To share the folder, copy `integrity.key` from Hoard's app-data folder on one computer to the same place on the other.
 
 ## Tags
 
-Hoard has two kinds of tags:
+- **One item:** open it, then type a tag under **Tags**, or click a suggestion to add it.
+- **Many items:** select them (tick their boxes, Ctrl- or Shift-click, or **Select all shown** after filtering), then choose
+  **Tags** in the selection bar, or right-click.
+- **The Tags panel** (the **Tags** button) lists all your tags and the ones Hoard suggests from words your products' names
+  share. **Keep** a suggestion to put it on every item whose name has that word, including ones you add later. **Hide** it to
+  stop it being suggested. **Rename** a tag to another tag's name to merge the two.
 
-- **Your tags**, which you create and put on items yourself.
-- **Suggested tags**: words that turn up in several item names (`FoxyHoodie v2` gives `foxy` and
-  `hoodie`), with filler words and version numbers left out.
-
-Ways to tag:
-
-- **One item:** open it, then type a tag under **Tags**, or click a suggestion to add it. Remove a tag
-  with the × next to it. A tag you add applies to every copy of that product you own on other stores.
-- **Many items:** choose them (tick their boxes, Ctrl- or Shift-click, or **Select** then click; or **Select all
-  shown** after filtering, say by a creator), then **Tags** in the selection bar, or right-click: **Add a tag** or
-  **Remove a tag**.
-- **The Tags panel** (the **Tags** button) lists all your tags and the suggestions:
-  - **Keep** a suggestion to make it your tag on every item whose name has that word, including items
-    you buy later. **Hide** one to stop it being suggested.
-  - **Rename** a tag. Renaming it to an existing tag's name merges the two.
-  - **Match names** gives any tag that automatic matching. **Delete** removes a tag.
-
-Your tags are saved in Hoard's private app-data folder (`%LOCALAPPDATA%\Hoard\tags.json` on
-Windows), and the Library and Downloads share them: tag something in one and it's tagged in the other.
-Filter by any tag from the sidebar; filters combine.
-
-## Offline
-
-Hoard works without an internet connection for everything except refreshing, signing in and
-downloading. It saves every product image after each refresh, so your whole library, its search and
-its images work offline, and its typefaces come with it. When a store can't be reached, Hoard says so
-and leaves your saved library and downloads as they were.
+The Library, Downloads and Local share your tags. More in the wiki:
+[Tags](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/Tags).
 
 ## Things to know
 
-- Hoard is unofficial, not affiliated with or endorsed by Booth (pixiv), Gumroad, Jinxxy, Payhip or
-  itch.io. It only reads purchases in your own accounts, with your own sign-in.
-- Stores change their websites. When one does, its reader can stop working until it's updated.
-  Payhip already checks for automated browsers: Hoard works around it with your help (a visible
-  window you can complete the check in, or pages you save from your own browser).
-- Downloading doesn't change what you're allowed to do with an asset. Follow each creator's license
+- Hoard works without an internet connection for everything except reading stores, signing in and downloading. Pictures are
+  saved on your computer, so your whole library and its search work offline.
+- Hoard is unofficial, not affiliated with or endorsed by Booth (pixiv), Gumroad, Jinxxy, Payhip, itch.io or VRChat. It only
+  reads purchases in your own accounts, with your own sign-in.
+- Stores change their websites. When one does, Hoard may not be able to read it until Hoard is updated.
+- Adding or downloading something doesn't change what you're allowed to do with it. Follow each creator's license
   and each store's terms.
 
 ## Reporting a Problem & Contributing

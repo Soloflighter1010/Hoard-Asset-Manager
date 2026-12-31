@@ -16,67 +16,58 @@
   <a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/blob/main/LICENSE"><img src="https://img.shields.io/github/license/Soloflighter1010/Hoard-Asset-Manager?style=for-the-badge" alt="라이선스"></a>
 </p>
 
-<p align="center"><b>구매한 아바타 에셋도, 그걸로 만드는 프로젝트도 전부 한곳에.</b><br>
-Booth, Gumroad, Payhip, itch.io에서 구매한 것과 직접 추가한 파일을 검색하고, 거르고, 보관할 수 있는 하나의 라이브러리로 모으고, 그걸로 만드는 Unity 프로젝트도 관리해요.</p>
+<p align="center"><b>가진 아바타 에셋을 모두, 찾기 쉬운 한 무더기로.</b><br>
+늘 쓰던 폴더를 Hoard에 알려 주기만 하세요. 안에 든 것을 그림, 검색, 태그가 있는 라이브러리 하나로 보여 주고, 그걸 쓰는 Unity 프로젝트도 나란히 관리해요. 파일은 지금 있는 곳에 그대로 있어요.</p>
 
-그 후드티, Booth에서 샀나요, Gumroad에서 샀나요? 제작자가 업데이트했나요? 파일은 아직 가지고 있나요?
-Hoard가 있으면 탭을 네 개나 열지 않아도 답을 알 수 있어요.
+그 후드티, 분명히 어딘가에 있죠. 어느 드라이브의, 어느 폴더의, 어느 zip 안에요. 몇 버전이죠? 어떤 아바타용이었죠?
+Hoard가 있으면 폴더를 다섯 개나 열지 않아도 답을 알 수 있어요.
 
 > **이 페이지와 Hoard의 한국어 번역은 AI의 도움을 받아 만들었어요.** 어색한 표현이나 잘못된 곳이 있을 수 있어요. 찾으면 [번역 수정](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=translation.yml)으로 알려 주세요.
 >
 > 이 페이지는 영어 [README](README.md)의 번역이에요. 내용이 다르면 영어판이 맞는 정보예요. Hoard 앱도 한국어로 쓸 수 있어요(**설정 › 모양 › 언어**, 또는 처음 설정할 때 첫 화면에서 고를 수 있어요).
 
-- **라이브러리:** Booth, Gumroad, Payhip, itch.io에서 가진 모든 것을 검색하고, 거르고, 태그를 붙일 수 있는 한 페이지에. 여러 스토어에서 가진 상품도 찾아내요. (5.2.1부터 Hoard는 Jinxxy에 접근하지 않아요. Jinxxy에서 받은 것은 그대로 남고, 새로 산 것은 직접 추가해요. [Jinxxy](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/스토어#jinxxy)를 보세요.)
-- **다운로드:** `<스토어>/<제작자>/<상품>`으로 깔끔하게 정리된 폴더에 로컬 사본을 저장하고, 제작자가 파일을 업데이트하면 최신으로 유지해요. (Payhip은 목록만 보여주고 다운로드하지 않아요. 아래를 보세요.)
-- **프로젝트:** Creator Companion, ALCOM과 같은 목록의 내 Unity 프로젝트. VRChat 템플릿으로 라이브러리의 상품을 넣어 만들고, 패키지를 업데이트하고, 백업하고, Git으로 기록을 남겨요.
-- 앱도, 로그인도, 태그도 하나뿐이고, 오프라인에서도 돼요.
+- **로컬:** 이미 가진 폴더와 파일을 추가하세요. Hoard는 지금 있는 곳 그대로 목록에 올려요. 원하면 Hoard가 사본을 가지고 있게 할 수도 있어요. 그림, 만든 사람, 메모를 붙이고 폴더로 정리하세요.
+- **동기화 폴더:** 넣기만 하면 Hoard에 들어와요. 컴퓨터의 오른쪽 클릭 메뉴에도 **Hoard에 추가**가 생겨요.
+- **바로 찾기:** 이름, 제작자, 태그, 파일 이름으로 검색해요. `.unitypackage`나 `.zip`은 풀지 않고도 안을 볼 수 있어요.
+- **프로젝트:** Creator Companion, ALCOM과 같은 목록의 내 Unity 프로젝트. 패키지, 백업, Git 기록까지 관리해요. [Hoard for Unity](#hoard-in-unity)와 [Hoard for Blender](#hoard-in-blender)로 두 에디터 안에서도 내 파일을 쓸 수 있어요.
+- **스토어는 쓰고 싶을 때만:** Booth, Gumroad, Payhip, itch.io에서 산 것을 목록으로 보고, 다운로드하고, 최신으로 유지할 수도 있어요. 어디에도 로그인하지 않아도 Hoard를 쓸 수 있어요.
+
+무료 오픈 소스이고, 내 컴퓨터에서 돌아가며, 오프라인에서도 돼요.
 
 <p align="center">
+<picture>
+  <source srcset="site/img/local-folders-light.webp" media="(prefers-color-scheme: light)">
+  <img src="site/img/local-folders-dark.webp" width="99%" alt="Hoard의 로컬: 아바타, 의상, 월드처럼 직접 만든 폴더가 안에 든 상품 그림이 담긴 큰 타일로 나오고, 옆에 다른 상품이 제작자 이름과 함께 있어요.">
+</picture>
+<picture>
+  <source srcset="site/img/local-add-light.webp" media="(prefers-color-scheme: light)">
+  <img src="site/img/local-add-dark.webp" width="49%" alt="내 것 추가: 폴더를 고른 모습. Hoard가 안에서 무엇을 찾았는지 알려 주고, 파일을 지금 있는 곳에 그대로 둘지 Hoard로 복사할지 고를 수 있어요.">
+</picture>
+<picture>
+  <source srcset="site/img/inside-light.webp" media="(prefers-color-scheme: light)">
+  <img src="site/img/inside-dark.webp" width="49%" alt="Unity 패키지 내용 보기: 풀지 않고 읽은 폴더와 파일.">
+</picture>
 <picture>
   <source srcset="site/img/library-light.webp" media="(prefers-color-scheme: light)">
   <img src="site/img/library-dark.webp" width="49%" alt="Hoard 라이브러리: 여러 스토어의 상품이 이미지 타일로 나오고, 스토어 탭, 검색, 종류별로 묶인 태그가 있어요.">
 </picture>
 <picture>
   <source srcset="site/img/downloads-details-light.webp" media="(prefers-color-scheme: light)">
-  <img src="site/img/downloads-details-dark.webp" width="49%" alt="Hoard 다운로드 페이지: 타일 옆에 상품 상세가 열리고, 스토어, 사용하는 Unity 프로젝트, 폴더 열기 버튼과 편집용 사본 만들기 버튼이 있어요.">
-</picture>
-<picture>
-  <source srcset="site/img/project-details-light.webp" media="(prefers-color-scheme: light)">
-  <img src="site/img/project-details-dark.webp" width="49%" alt="Hoard의 프로젝트: Creator Companion 목록에 있는 Unity 프로젝트와, 옆에 프로젝트 상세 정보(크기, 패키지, 백업, 브랜치).">
-</picture>
-<picture>
-  <source srcset="site/img/project-git-light.webp" media="(prefers-color-scheme: light)">
-  <img src="site/img/project-git-dark.webp" width="49%" alt="프로젝트의 소스 관리 탭: 브랜치, 스테이지할 변경, 커밋 메시지 칸, 기록, 리모트.">
+  <img src="site/img/downloads-details-dark.webp" width="49%" alt="타일 옆에 열린 상품 상세: 스토어, 이 상품을 쓰는 Unity 프로젝트, 폴더를 여는 버튼과 편집용 사본을 만드는 버튼.">
 </picture>
 <picture>
   <source srcset="site/img/project-manage-light.webp" media="(prefers-color-scheme: light)">
-  <img src="site/img/project-manage-dark.webp" width="49%" alt="Hoard에서 Unity 프로젝트 관리: VRChat 패키지와 업데이트, 고를 수 있는 다른 버전, 라이브러리에서 넣은 상품과 각각이 추가한 폴더, Hoard for Unity가 찾은 것이 있어요.">
-</picture>
-<picture>
-  <source srcset="site/img/inside-light.webp" media="(prefers-color-scheme: light)">
-  <img src="site/img/inside-dark.webp" width="49%" alt="Unity 패키지 내용 보기: 폴더와 파일을 풀지 않고 보여 줘요.">
+  <img src="site/img/project-manage-dark.webp" width="49%" alt="Hoard에서 Unity 프로젝트 관리: VRChat 패키지와 그 업데이트, 라이브러리에서 넣은 상품과 각각 추가한 폴더.">
 </picture>
 <picture>
   <source srcset="site/img/sets-light.webp" media="(prefers-color-scheme: light)">
-  <img src="site/img/sets-dark.webp" width="49%" alt="세트 탭: 상품 이미지로 된 큰 타일의 세트와, Booth와 Gumroad에서 읽어 온 위시리스트.">
-</picture>
-<picture>
-  <source srcset="site/img/wishlist-light.webp" media="(prefers-color-scheme: light)">
-  <img src="site/img/wishlist-dark.webp" width="49%" alt="Hoard의 Booth 위시리스트: 상품마다 가격이 있고, 전보다 싸진 상품은 이전 가격에 취소선이 그어져 있으며, 구매 링크가 있어요.">
-</picture>
-<picture>
-  <source srcset="site/img/mix-light.webp" media="(prefers-color-scheme: light)">
-  <img src="site/img/mix-dark.webp" width="49%" alt="조합하기: 의상 태그에서 무작위로 고른 아바타와 코디. 각각에 「남기기」, 「다시 고르기」와 「세트로 만들기」가 있어요.">
-</picture>
-<picture>
-  <source srcset="site/img/local-add-light.webp" media="(prefers-color-scheme: light)">
-  <img src="site/img/local-add-dark.webp" width="49%" alt="로컬에 추가하는 창: 폴더나 파일, 이름, 만든 사람과 대상, 그리고 Hoard에 복사할지 그 자리에 둔 채 목록에 넣을지 고르는 선택.">
+  <img src="site/img/sets-dark.webp" width="49%" alt="세트 탭: 상품 그림으로 된 큰 타일의 세트와, Booth와 Gumroad에서 읽은 위시리스트.">
 </picture>
 </p>
 
-<sub>라이브러리, 다운로드의 상품 상세, 프로젝트의 상세 정보·소스 관리·패키지, 내용 보기, 세트, 위시리스트, 조합하기, 내 것 추가하기 화면이에요. 관리자 본인의 라이브러리에 있는 실제 상품을 제작자의 그림과 함께 보여줘요. <a href="https://hoard.furryup.link/credits.html">각각 누가 만들었고 어디서 구할 수 있는지</a>. 멋진 작품을 만들어 주셔서 고마워요.</sub>
+<sub>로컬, 내 것 추가, 내용 보기, 라이브러리, 상품 상세, Unity 프로젝트, 세트예요. 관리자 본인의 라이브러리에 있는 실제 상품이고, 그림은 제작자의 것이에요. <a href="https://hoard.furryup.link/credits.html">누가 만들었고 어디서 구할 수 있는지</a>. 만들어 주셔서 고마워요.</sub>
 
-설치부터 문제 해결까지 모든 안내는 **[wiki](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/홈)**에 있어요(한국어. [영어판](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki)도 있어요).
+설치부터 문제 해결까지 모든 안내는 **[위키](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/홈)**에 있어요(한국어).
 
 ---
 
@@ -84,7 +75,16 @@ Hoard가 있으면 탭을 네 개나 열지 않아도 답을 알 수 있어요.
 - [설치 (Windows)](#install-windows)
 - [설치 (macOS, Linux)](#install-macos-linux)
 - [Hoard 사용법](#using-hoard)
+  - [이미 가진 것 추가하기](#add-yours)
+  - [동기화 폴더와 Hoard에 추가](#sync-folder)
+  - [다시 찾기](#find)
+  - [산 것도 가져오기](#stores)
 - [Unity에서 Hoard 쓰기](#hoard-in-unity)
+- [Blender에서 Hoard 쓰기](#hoard-in-blender)
+- [에셋 매니페스트](#asset-manifests)
+  - [매니페스트가 있는 것 추가하기](#manifest-add)
+  - [매니페스트 만들기](#manifest-make)
+  - [브라우저 확장 프로그램](#extension)
 - [Jinxxy: 바뀐 점과 목록 되돌리기](#jinxxy)
 - [백업](#backups)
 - [Hoard가 나를 지키는 방법](#keeping-you-safe)
@@ -98,6 +98,10 @@ Hoard가 있으면 탭을 네 개나 열지 않아도 답을 알 수 있어요.
 
 ---
 
+**먼저 브라우저에서 써 보기:** [Try Hoard](https://hoard.furryup.link/demo/)에서는 실제 상품이 든 라이브러리와 가짜 로그인으로 Hoard의 화면을 그대로 써 볼 수 있어요. 거기서 한 일은 브라우저 밖으로 나가지 않아요.
+
+이 페이지는 최신 릴리스에 대한 설명이에요. **6.0 베타**라고 적힌 것은 지금은 [6.0 베타](https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases)에만 있어요.
+
 <a id="install-windows"></a>
 **먼저 브라우저에서 써 보세요:** [Hoard 체험](https://hoard.furryup.link/demo/)에서는 실제 상품 라이브러리와 가짜 로그인으로 Hoard의 화면을 그대로 써 볼 수 있어요(영어). 거기서 무엇을 해도 브라우저 밖으로 나가지 않아요.
 
@@ -107,7 +111,7 @@ Hoard 5.1이나 beta 6보다 앞선 5.2.0 beta에서 옮겨 오나요? 그 Hoard
 
 1. [최신 릴리스](https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases/latest)에서 **`Hoard-<버전>-windows-setup.exe`**를 다운로드해서 실행하세요. 내 계정에만 설치되고, 관리자 확인 창은 뜨지 않아요. 시작 메뉴에 Hoard가 추가돼요.
 2. 릴리스 직후에는 한동안 **"Windows의 PC 보호"** 창이 뜰 수 있어요. Hoard는 코드 서명이 되어 있지만(**추가 정보**를 고르면 게시자로 Hoard 관리자가 나와요), 새 게시자는 먼저 Microsoft의 신뢰를 쌓아야 해요. [CODE_SIGNING.md](CODE_SIGNING.md)(영어)를 보세요. **실행**을 고르세요. 다운로드한 파일이 이 프로젝트의 GitHub 빌드에서 왔는지 확인하려면: `gh attestation verify Hoard-<버전>-windows-setup.exe -R Soloflighter1010/Hoard-Asset-Manager`
-3. 시작 메뉴에서 **Hoard**를 여세요. 전용 창에서 열려요. 짧은 설정 도우미가 언어, 쓰기 쉽게 하는 설정(글자 크기, 난독증용 글꼴, 간격, 색, 움직임), 쓰는 스토어, 각 스토어 로그인, Payhip 상점, 다운로드 저장 위치를 차례로 안내해요. **설정**의 **Hoard 다시 설정**에서 언제든 다시 할 수 있어요. 라이브러리를 읽고 나면 짧은 둘러보기가 내 것으로 그 밖에 할 수 있는 것을 보여 줘요(**설정**의 **둘러보기**에서 언제든).
+3. 시작 메뉴에서 **Hoard**를 여세요. 전용 창에서 열려요. 짧은 설정 도우미가 언어, 쓰기 쉽게 하는 설정(글자 크기, 난독증용 글꼴, 간격, 색, 움직임), 파일 저장 위치, 쓰는 스토어(있다면)를 차례로 안내해요. **설정**의 **Hoard 다시 설정**에서 언제든 다시 할 수 있어요. 짧은 둘러보기가 내 것으로 그 밖에 할 수 있는 것을 보여 줘요(**설정**의 **둘러보기**에서 언제든).
 
 **업데이트:** **설정**의 **Hoard 업데이트**에서 **지금 확인**을 고르고, 새 버전으로 **업데이트**를 고르세요. Hoard가 닫히고, 창이 새 버전을 다운로드해서 Hoard 자신의 키로 서명된 경우에만 남기고, 설치한 뒤 Hoard를 다시 열어요. (**업데이트 자동 확인**으로 새 버전이 나왔을 때 알려줘요.) 새 설치 파일을 직접 지금의 Hoard 위에 실행해도 돼요. 설정, 라이브러리, 로그인, 태그는 `%LOCALAPPDATA%\Hoard`에, 다운로드는 다운로드 폴더에 있어요. 설치, 업데이트, 제거는 프로그램 자신의 파일만 건드려요.
 
@@ -128,20 +132,65 @@ Hoard 창은 Microsoft Edge WebView2를 써요(Windows 11에 포함되어 있고
 <a id="using-hoard"></a>
 ## Hoard 사용법
 
-- **동기화**(오른쪽 위)는 쓰는 스토어마다 가진 것을 읽고, 새로운 것을 한 번에 다운로드해요. 진행 상황이 보이고, **중지**로 안전하게 멈출 수 있어요.
-- **스토어**(오른쪽 위): 전용 브라우저 창에서 스토어마다 한 번만 로그인해요. **새로고침**은 구매한 것을 읽어요. **다운로드**는 그 스토어의 새로운 것을 모두 로컬에 저장하고, **새 항목 다운로드**는 모든 스토어를 한 번에 해요.
-- **페이지 가져오기**(**스토어** 안)는 평소 브라우저에서 저장한 라이브러리 페이지(Ctrl+S, "웹페이지, 단일 파일")를 대신 읽어요. 몇 개든 한 번에 고를 수 있고, 폴더째로도, 창에 끌어다 놓아도 돼요. 스토어가 새로고침을 막을 때나 그곳에 로그인하고 싶지 않을 때 편해요.
-- **라이브러리**에는 가진 모든 것이 나와요. 상품을 열면 상세를 보고, 태그를 붙이고, 스토어 페이지를 열고, **다운로드**할 수 있어요. 이미 가진 것에는 **디스크에 있음**이 표시되고, 다운로드로 가는 링크와 그림 위에 작은 다운로드 표시가 붙어요. 왼쪽의 **다운로드됨**과 **아직 다운로드 안 함**으로 그것만 볼 수 있어요.
-- **작업**에는 실행 중인 것, 차례를 기다리는 것, 끝난 것이 진행 상황과 함께 나와요. 다른 작업 중에 무언가를 시작하면 거절되지 않고 대기열에 들어가요. 작업에서 대기열에서 뺄 수도 있어요.
-- **태그**, **스토어**, **설정**은 옮기고 크기를 바꿀 수 있는 창으로 열리고, 나란히 열어 둘 수 있어요. 설정은 바꾸는 즉시 저장돼요.
-- **다운로드**에는 컴퓨터에 있는 것이 파일, 크기, 폴더와 함께 나와요. **새 항목 다운로드**는 새로운 것이나 업데이트된 것을 가져오고, 진행 상황이 보여요. **중지**로 안전하게 멈추고, 다음에 이어서 해요. **업데이트 확인**(**업데이트** 안)은 다운로드한 뒤 제작자가 추가하거나 바꾼 것을 아무것도 다운로드하지 않고 목록으로 보여줘요. 그다음 하나씩 **업데이트**하거나 **모두 업데이트**하세요. **내용 보기**(상품 파일 목록에서 `.unitypackage`나 `.zip` 옆)는 아무것도 풀지 않고 안의 파일을 폴더별로, Unity가 저장해 둔 미리보기와 함께 보여줘요. `.zip`이면 안에 든 각 Unity 패키지의 내용도 볼 수 있어요. **필요한 것**(상품 상세)에는 그 패키지가 쓰지만 안에 들어 있지 않은 것이 나와요. lilToon, Poiyomi, Modular Avatar 같은 셰이더와 도구, 그리고 다른 상품(아바타 본체 등)의 파일도 쓰는지예요. 업데이트로 파일이 바뀌면 이전 것이 남아요(**이전 버전**, **되돌리기**로 돌릴 수 있어요). **세트**로 함께 쓰는 상품(아바타, 의상, 셰이더)을 묶으면 Hoard for Unity에서 한 번에 가져올 수 있어요.
-- **백업**(**설정** 안)은 설정, 태그, 세트, 고른 내용, 라이브러리 목록(로그인이나 키는 빼고)을 파일 하나로 저장해서 보관하거나 다른 컴퓨터로 옮길 수 있고, 거기서 되돌릴 수도 있어요.
-- **Payhip**은 목록만 보여주고 다운로드하지 않아요. Payhip에서 산 모든 것을 상품마다 다운로드 페이지와 함께 보여주고, 파일은 Payhip에서 직접 다운로드하세요. Payhip은 구매품을 구매한 상점마다 라이브러리 페이지 하나로 보관해요. 가장 쉬운 방법은 상점마다 라이브러리 페이지(모든 페이지)를 저장해서 한꺼번에 가져오는 거예요. 아직 추가하지 않은 상점은 확인하면 추가돼요. 또는 **설정**의 **Payhip 상점**에 상점을 추가하고(주소는 구매 이메일에 있어요) 새로고침하세요. Payhip은 자동화된 브라우저를 확인하기 때문에, 확인을 마칠 수 있는 창이 열려요.
-- **itch.io**는 itch.io 공식 앱처럼 비밀번호 대신 API 키로 로그인해요(itch.io 웹사이트는 자동화된 브라우저의 로그인을 허용하지 않아요). **스토어**의 itch.io 줄에서 **API 키 추가**를 고르면, Hoard가 키 만드는 곳을 알려주고, itch.io에서 확인한 뒤, OS의 보호를 받아 보관해요. 그다음 itch.io 라이브러리에 있는 모든 것(구매한 것, 번들이나 "원하는 가격" 페이지에서 받은 것)을 읽고 다운로드하며, 파일마다 itch.io의 체크섬과 맞춰 봐요. 2.5.0 이전에 Hoard를 설정했다면 먼저 **설정**에서 itch.io를 켜세요. 게임 빌드(제작자가 Windows, macOS, Linux, Android용으로 표시한 파일)는 **설정**에서 게임 빌드 건너뛰기를 끄지 않는 한 건너뛰어서, 게임이 든 라이브러리도 드라이브를 가득 채우지 않아요.
-- **저장된 비밀번호 없이 로그인하기:** Hoard 창은 전용 브라우저라서 평소 브라우저에 저장한 비밀번호가 없어요. 도우미가 Chrome, Edge, Firefox, Safari, 비밀번호 관리자에서 비밀번호를 찾아 복사하는 방법을 알려줘요. 스토어가 로그인이나 확인 링크를 이메일로 보내면, 클릭하지 말고 도우미에 붙여 넣으세요. Hoard 창에서 열려요.
-- **보관, 삭제한 것, 숨긴 것**(왼쪽): 상품을 열거나 **선택**으로 여러 개를 골라, 방해되는 오래된 상품은 **보관**하고(Gumroad에서 보관한 구매품도 여기서 시작해요), 상관없는 것은 **삭제**하거나(새로고침해도 돌아오지 않아요. **삭제한 것**에서 완전히 지울 수 있어요), PIN으로 잠가 **숨기기**할 수 있어요. 숨긴 것은 그 브라우저에서 잠금을 풀 때까지 다운로드를 포함해 어디에도 나오지 않아요. 이건 사생활 가리개일 뿐 암호화가 아니에요. 디스크의 파일은 그대로 평범한 파일이에요. PIN을 정하면 Hoard가 복구 단어 6개를 한 번만 보여줘요. 꼭 적어 두세요. 숨긴 것을 잃지 않고 잊어버린 PIN을 재설정하는 방법이에요.
-- **설정**에서는 다운로드 저장 위치(따로 고르지 않으면 문서 안의 `Hoard` 폴더), 포함할 스토어, 스토어 로그인에 쓸 브라우저(따로 고르지 않으면 Microsoft Edge), 화면 언어를 고를 수 있어요.
-- **태그**는 두 화면에서 똑같이 써요. 아래 [태그](#tags)를 보세요.
+<a id="add-yours"></a>
+### 이미 가진 것 추가하기
+
+1. 위쪽 막대에서 **로컬**을 열고 **내 것 추가**를 고르세요.
+2. 폴더나 파일을 고르거나, Hoard 창에 끌어다 놓으세요(폴더 끌어다 놓기는 **6.0 베타**).
+3. 무엇인지 고르세요. 상품 하나인지, 안에 든 폴더마다 상품 하나씩인지요. 제작자별 폴더 안에 상품을 넣어 두었다면 제작자 이름도 거기서 가져와요.
+4. 파일을 지금 있는 곳에 그대로 둘지, Hoard가 사본을 가지고 있게 할지 고르세요. 그대로 두면 Hoard는 읽기만 해요. 폴더 안의 무엇도 옮기거나, 이름을 바꾸거나, 고치지 않아요.
+
+상품마다 안에 든 그림이나 직접 고른 그림이 타일에 나와요. **편집...**에서 이름, 만든 사람, 메모, 스토어 페이지를 바꿀 수 있어요. 여러 개를 골라 오른쪽 클릭하면 로컬의 **폴더**(예를 들어 아바타마다 하나씩)에 넣을 수 있어요.
+
+추가한 폴더의 내용을 바꾸면 몇 분 뒤 저절로 반영돼요(**6.0 베타**. 그전 버전에서는 상세에서 **다시 검사**를 고르세요).
+
+다른 도구에서 옮겨 오나요? **설정**에서 [KonoAsset](https://github.com/siloneco/KonoAsset)이나 [BB's Library Manager](https://github.com/BunBnnuy/BBLM)에 있는 것을 태그, 그림과 함께 가져올 수 있어요. Hoard는 그 폴더를 읽기만 해요.
+
+<a id="sync-folder"></a>
+### 동기화 폴더와 Hoard에 추가
+
+동기화 폴더는 Hoard가 지켜보는 폴더예요. 거기에 넣은 것은 저절로 로컬에 추가돼요. 폴더는 지금 있는 곳 그대로 목록에 오르고, 파일은 복사돼요.
+
+- **만들기:** 로컬에서 **동기화 폴더 설정**을 고르거나(**6.0 베타**), **설정**의 **로컬 동기화 폴더**에서 폴더를 고르세요. Hoard가 켜져 있는 동안 몇 분마다 안을 봐요. 로컬의 **동기화 폴더 새로 고침**을 누르면 바로 봐요(**6.0 베타**).
+- **Hoard에 추가:** 동기화 폴더가 있으면 컴퓨터의 어떤 파일이나 폴더든 오른쪽 클릭해서 **Hoard에 추가**를 고를 수 있어요. Windows 11에서는 **추가 옵션 표시** 안에, Mac에서는 **빠른 동작** 안에 있어요. Linux에서는 GNOME 파일(**스크립트** 안), Dolphin, Nemo에서 돼요. 설정에서 끌 수 있어요.
+
+자세한 내용은 위키의 [내 패키지](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/내-패키지)에 있어요.
+
+<a id="find"></a>
+### 다시 찾기
+
+- **검색**은 이름, 제작자, 태그, 상품 안의 파일 이름으로 찾아요. 왼쪽 필터는 함께 쓸 수 있어요.
+- **내용 보기**는 `.unitypackage`나 `.zip` 안을 풀지 않고 폴더별로, Unity가 저장해 둔 미리보기와 함께 보여 줘요.
+- **필요한 것**에는 상품의 패키지가 쓰지만 안에 들어 있지 않은 것이 나와요. lilToon, Poiyomi, Modular Avatar 같은 셰이더와 도구, 아바타 본체처럼 다른 상품에 있는 파일이에요.
+- **[태그](#tags)**는 직접 만들어요. 상품 이름에서 뽑은 추천도 있어요.
+- **세트**는 아바타, 의상, 셰이더처럼 함께 쓰는 것을 묶어요. Hoard for Unity에서 한 번에 가져올 수 있고, 무엇이 들었고 어디서 사는지 보여 주는 짧은 링크로 공유할 수도 있어요.
+- **디스크 공간**은 자리를 많이 차지하는 것과 두 번 가진 것을 보여 줘요.
+- **보관**, **삭제**, **숨기기**로 방해되는 것을 치울 수 있어요. **숨기기**는 PIN으로 가리지만, 사생활 가리개일 뿐 암호화가 아니에요. PIN을 정하면 Hoard가 복구 단어 6개를 한 번만 보여 줘요. 잊어버린 PIN을 재설정하는 방법이니 꼭 적어 두세요.
+
+자세한 내용은 위키의 [라이브러리](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/라이브러리), [다운로드](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/다운로드), [세트](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/세트), [프로젝트](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/프로젝트)에 있어요.
+
+<a id="stores"></a>
+### 산 것도 가져오기
+
+이 부분은 쓰고 싶을 때만 하면 돼요. Booth, Gumroad, Payhip, itch.io에서 산다면 Hoard가 구매한 것을 **라이브러리**에 목록으로 보여 주고, `<스토어>/<제작자>/<상품>`으로 깔끔하게 정리된 폴더에 사본을 저장할 수 있어요.
+
+1. **스토어**를 열고, 쓰는 스토어마다 전용 브라우저 창에서 한 번만 로그인하세요.
+2. **동기화**를 고르세요. 가진 것을 읽은 다음 새로운 것을 다운로드해요. **중지**로 안전하게 멈출 수 있어요.
+3. **업데이트 확인**은 다운로드한 뒤 제작자가 바꾼 것을 목록으로 보여 주고, **업데이트**로 받아요. 바뀐 파일의 이전 것은 **이전 버전**에 남아요.
+
+| 스토어 | Hoard가 하는 일 |
+|---|---|
+| **Booth**, **Gumroad** | 가진 것을 목록으로 보여 주고, 다운로드하고, 업데이트가 있으면 알려 줘요 |
+| **itch.io** | 똑같아요. 비밀번호 대신 API 키를 써요. **스토어**의 **API 키 추가**가 만드는 곳을 알려 줘요 |
+| **Payhip** | 가진 것을 상품마다 다운로드 페이지와 함께 목록으로 보여 줘요. 파일은 Payhip에서 직접 다운로드하세요 |
+| **Jinxxy** | 5.2.1부터 아무것도 하지 않아요. Jinxxy가 허용하지 않기 때문이에요. 평소 브라우저로 다운로드해서 [로컬에 추가](#add-yours)하세요 |
+
+- **로그인하고 싶지 않다면** 평소 브라우저에서 라이브러리 페이지를 저장(Ctrl+S, "웹페이지, 단일 파일")해서 Hoard에 끌어다 놓거나, **스토어**의 **페이지 가져오기**를 쓰세요.
+- **저장해 둔 비밀번호**는 Hoard 전용 브라우저 창에는 없어요. 로그인 도우미가 Chrome, Edge, Firefox, Safari, 비밀번호 관리자에서 찾는 방법을 알려 줘요.
+
+자세한 내용은 위키의 [스토어](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/스토어)에 있어요.
+
+나머지는 **설정**에 있어요. 파일 저장 위치, 테마, 글자 크기, 난독증 친화 글꼴, 언어(English, 日本語, 한국어) 같은 것들이에요. 스크립트나 데스크톱이 없는 컴퓨터를 위해 모든 기능을 명령줄에서도 쓸 수 있어요: [docs/COMMAND-LINE.md](docs/COMMAND-LINE.md)(영어)
 
 <a id="hoard-in-unity"></a>
 ## Unity에서 Hoard 쓰기
@@ -150,7 +199,76 @@ Hoard 창은 Microsoft Edge WebView2를 써요(Windows 11에 포함되어 있고
 
 VRChat Creator Companion에서 추가하려면 [Hoard 웹사이트](https://hoard.furryup.link/#unity)를 열고 **Add to VCC**를 고르거나, **Settings › Packages › Add Repository**에서 `https://hoard.furryup.link/index.json`을 붙여 넣으세요. 그다음 프로젝트에 **Hoard**를 추가하세요. VCC 없이 쓰려면 [Releases](https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases?q=unity-v&expanded=true) 페이지의 릴리스("Hoard for Unity ...", 태그 `unity-v...`)에서 `.unitypackage`를 가져오세요. 자세한 내용은 [Packages/soloflighter.hoard/README.md](Packages/soloflighter.hoard/README.md)(영어)에 있어요.
 
-스크립트나 데스크톱이 없는 컴퓨터를 위해 모든 기능을 명령줄에서도 쓸 수 있어요: [docs/COMMAND-LINE.md](docs/COMMAND-LINE.md)(영어)
+<a id="hoard-in-blender"></a>
+## Blender에서 Hoard 쓰기
+
+**Hoard for Blender**는 Blender 4.0 이상용 애드온이에요. 3D 뷰의 사이드바(**N**)에 있는 **Hoard** 탭에 다운로드한 것이 그림과 함께 나와요. 상품을 고르면 `.zip`이나 `.unitypackage` 안까지 포함해 모델, `.blend` 파일, 이미지가 보이고, **가져오기**로 그것만, 또는 체크한 모델을 한꺼번에 꺼낼 수 있어요. Unity 패키지의 모델은 Unity 머티리얼이 쓰는 텍스처와 함께 들어와요.
+
+[Hoard 웹사이트](https://hoard.furryup.link/#blender)에서 **Get Hoard for Blender**를 고르고, `.zip`을 Blender로 끌어다 놓으세요. 쓰는 방법과 업데이트하는 방법은 [Hoard for Blender 사용법](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/Hoard-for-Blender-사용법)에 있어요.
+
+<a id="asset-manifests"></a>
+## 에셋 매니페스트
+
+에셋 매니페스트는 제작자가 파는 폴더나 zip의 맨 위에 넣는 `asset-manifest.json`이라는 작은 파일이에요. 상품의 이름, 만든 사람, 버전, 맞는 아바타, 필요한 것이 적혀 있어요. Hoard가 그걸 읽으니 아무도 직접 입력하지 않아도 되고, 다른 도구도 같은 파일을 읽을 수 있어요. 형식은 공개되어 있어요: [docs/ASSET-MANIFEST.md](docs/ASSET-MANIFEST.md)(영어)
+
+<a id="manifest-add"></a>
+### 매니페스트가 있는 것 추가하기
+
+Hoard는 **6.0 베타**부터 에셋 매니페스트를 읽어요.
+
+1. **로컬**에서 **내 것 추가**를 고르고, 상품의 폴더나 zip을 고르세요. (창에 끌어다 놓거나 동기화 폴더에 넣어도 돼요.)
+2. 이름, 만든 사람, 그림, 태그, 스토어 페이지 링크가 매니페스트에서 채워져요. 직접 입력한 것이 있으면 그게 먼저예요.
+3. 상세에 **Hoard ready**가 나오고, 버전과 필요한 것, 그중 이미 가진 것을 알려 줘요.
+
+잘못된 곳이 있는 매니페스트는 쓰지 않고, 상품은 평소처럼 추가돼요. 무엇이 잘못됐는지는 `hoard-server manifest <폴더나 zip>`이 알려 줘요. Hoard는 파일을 내 컴퓨터에서 읽기만 하고, 안에 든 링크를 여는 일은 없어요.
+
+<a id="manifest-make"></a>
+### 매니페스트 만들기
+
+팔거나 나눠 주는 것을 위해:
+
+- **웹사이트에서:** [매니페스트 만들기](https://hoard.furryup.link/manifest.html)(영어). 폴더나 zip을 고르고, 무엇인지 적고, 파일을 저장하세요. 브라우저 안에서만 돌아가고 아무것도 업로드하지 않아요. 예시 상품에서 시작할 수도 있어요.
+- **Hoard에서**(**6.0 베타**): **메뉴**의 **에셋 매니페스트 만들기…**. 폴더에 바로 저장해 줘요.
+- **상품 페이지에서:** [브라우저 확장 프로그램](#extension).
+- **직접:** 이걸 복사해서 내 상품에 맞게 바꾸세요.
+
+```json
+{
+  "schema_version": 1,
+  "asset_id": "example-creator.cyberpunk-jacket",
+  "name": "Cyberpunk Jacket",
+  "creator": "Example Creator",
+  "version": "2.4.0",
+  "category": "Clothing",
+  "compatible_avatars": ["Novabeast", "Rexouium"],
+  "store_links": {"booth": "https://booth.pm/en/items/1234567"},
+  "dependencies": ["Poiyomi Toon Shader"],
+  "thumbnail": "preview.png",
+  "files": ["CyberpunkJacket.unitypackage"]
+}
+```
+
+`asset-manifest.json`을 폴더나 zip의 맨 위, 안에 적은 파일들 옆에 두고 평소처럼 판매하세요. 검사를 통과하면 웹사이트에서 상품 페이지에 넣을 **Hoard Ready** 배지를 받을 수 있어요.
+
+<a id="extension"></a>
+### 브라우저 확장 프로그램
+
+제작자를 위한 거예요. 상품 페이지에서 매니페스트를 시작하니까 페이지에 있는 내용을 다시 입력하지 않아도 돼요. Booth, Gumroad, Payhip, itch.io의 상품 페이지를 열고 도구 모음의 Hoard 버튼을 누르면 옆에 안내가 열려요. 상품 이름, 만든 사람, 링크가 들어 있고, 페이지에 버전이 있으면 그것도 들어 있어요. 파일을 고르고, 확인하고, 저장하세요. 한국어로 쓸 수 있어요.
+
+버튼을 누른 그 페이지만 읽고, 어디에도 아무것도 보내지 않아요. Chrome 웹 스토어나 Firefox 부가 기능 사이트에는 없어서 직접 추가해야 해요.
+
+**Chrome, Edge, Brave, Opera, Vivaldi**
+
+1. [Chrome용 다운로드](https://hoard.furryup.link/extension/hoard-asset-manifest-chrome.zip) 후, 지우지 않고 둘 폴더에 압축을 푸세요.
+2. `chrome://extensions`(Edge에서는 `edge://extensions`)를 열고 **개발자 모드**를 켜세요.
+3. **압축해제된 확장 프로그램을 로드합니다**를 고르고 그 폴더를 고르세요.
+4. 도구 모음의 퍼즐 모양 메뉴에서 **Hoard 에셋 매니페스트**를 고정하세요.
+
+**Firefox**(128 이상)
+
+1. [Firefox용 다운로드](https://hoard.furryup.link/extension/hoard-asset-manifest-firefox.zip) 후, 압축은 풀지 마세요.
+2. `about:debugging#/runtime/this-firefox`를 여세요.
+3. **임시 부가 기능 로드…**를 고르고 zip을 고르세요. Firefox를 닫을 때까지 쓸 수 있어요.
 
 <a id="jinxxy"></a>
 ## Jinxxy: 바뀐 점과 목록 되돌리기
@@ -207,6 +325,7 @@ Hoard는 [MIT 라이선스](LICENSE)의 자유 소프트웨어이며, "있는 �
 - **집 네트워크에는 들어가지 않아요.** 상품 그림은 공개 인터넷에서만 가져오고, 공유기나 NAS, 다른 기기에서는 가져오지 않아요.
 
 **내 파일**
+- **있는 곳 그대로 목록에 올린 것은 그대로예요.** Hoard는 읽기만 해요. 폴더 안의 무엇도 옮기거나, 이름을 바꾸거나, 거기에 쓰지 않아요.
 - **다운로드는 다운로드 폴더 안에만 저장돼요.** 스토어가 보낸 것도, Hoard 기록에 적힌 것도 다른 곳에 파일을 저장하게 만들 수 없어요.
 - **파일 이름으로 다른 것인 척할 수 없어요.** 프로그램 이름을 그림처럼 보이게 하는 숨은 문자(실제 이름이 `Hoodie…exe`인 파일을 `Hoodie…jpg`로 보이게 하는 것)는 지워요.
 - **스토어 버튼은 진짜 스토어로만 가요.** **Booth에서 열기** 버튼은 booth.pm만 열 수 있어서, 가짜 로그인 페이지로 바꿔치기할 수 없어요.
@@ -237,7 +356,7 @@ Hoard는 [MIT 라이선스](LICENSE)의 자유 소프트웨어이며, "있는 �
 <a id="sign-ins"></a>
 ## 로그인 정보
 
-스토어마다 Hoard 전용 브라우저 창(평소 브라우저가 아니에요)에서 한 번만 로그인해요. 라이브러리와 다운로드가 함께 쓰니까 로그인은 한 번이면 돼요. 스토어마다 폴더 하나씩, 여기에 보관돼요:
+스토어를 쓰지 않으면 로그인 정보도 없어요. 쓰는 스토어마다 Hoard 전용 브라우저 창(평소 브라우저가 아니에요)에서 한 번만 로그인해요. 라이브러리와 다운로드가 함께 쓰니까 로그인은 한 번이면 돼요. 스토어마다 폴더 하나씩, 여기에 보관돼요:
 
 | Windows | macOS | Linux |
 |---|---|---|

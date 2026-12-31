@@ -76,10 +76,40 @@
         <li><a href="#check">Check and save</a></li>
         <li><a href="#try">Try it in Hoard</a></li>
       </ol>
+      <p class="small">Or start from your product's page, with <a href="#extension">the browser extension</a>.</p>
     </nav>
     <!-- the four steps and the Hoard Ready badge: drawn here by manifest.js (site-ui/ManifestPage.svelte) -->
     <noscript id="maker"><p class="lede">The maker works with JavaScript, here in your browser: nothing you choose or
       type is sent anywhere. Turn JavaScript on to use it.</p></noscript>
+
+    <section id="extension">
+      <h2>Make it from your product's page</h2>
+      <p>The browser extension saves you the typing. Open your product's page on Booth, Gumroad, Payhip or itch.io, click
+        Hoard's button in the toolbar, and a guide opens with the product's name, your name and its link already in it, and
+        its version if the page gives one. Then it's the same steps as here: your files, what it is, and the same checks before you save.</p>
+      <p>It reads only the page you click its button on, then and never by itself, and it sends nothing anywhere.
+        <a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/tree/main/extension">Its code is on GitHub</a>.
+        It isn't in the Chrome Web Store or on Firefox's add-ons site, so you add it yourself:</p>
+      <h3>Chrome, Edge, Brave, Opera and Vivaldi</h3>
+      <ol>
+        <li><a href="extension/hoard-asset-manifest-chrome.zip" download>Download it for Chrome</a> and extract the zip to a
+          folder you'll keep: the browser reads the extension from that folder each time it starts.</li>
+        <li>Open <code>chrome://extensions</code> (in Edge, <code>edge://extensions</code>) and turn on
+          <b>Developer mode</b>.</li>
+        <li>Choose <b>Load unpacked</b> and pick the folder.</li>
+        <li>Pin <b>Hoard asset manifest</b> from the toolbar's puzzle-piece menu, so its button is always there.</li>
+      </ol>
+      <h3>Firefox</h3>
+      <ol>
+        <li><a href="extension/hoard-asset-manifest-firefox.zip" download>Download it for Firefox</a> (version 128 or newer).
+          There's no need to extract it.</li>
+        <li>Open <code>about:debugging#/runtime/this-firefox</code>.</li>
+        <li>Choose <b>Load Temporary Add-on…</b> and pick the zip. Firefox keeps it until you close Firefox, so do this
+          again the next time you need it.</li>
+      </ol>
+      <p class="small">To update it, download it again. In Chrome, extract it over the same folder and choose the reload
+        arrow on its card in <code>chrome://extensions</code>.</p>
+    </section>
 
     <section id="what">
       <h2>What goes in it, and doesn't</h2>

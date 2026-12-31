@@ -16,67 +16,58 @@
   <a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/blob/main/LICENSE"><img src="https://img.shields.io/github/license/Soloflighter1010/Hoard-Asset-Manager?style=for-the-badge" alt="ライセンス"></a>
 </p>
 
-<p align="center"><b>買ったアバターアセットも、それで作るプロジェクトも、ぜんぶひとつの場所に。</b><br>
-Booth、Gumroad、Payhip、itch.ioで購入したものと自分で追加したファイルを、検索・絞り込み・保管ができるひとつのライブラリにまとめ、それで作るUnityプロジェクトも管理します。</p>
+<p align="center"><b>手元のアバターアセットを、探せるひとつの山に。</b><br>
+いつも使っているフォルダーをHoardに教えるだけ。中身を画像・検索・タグのあるひとつのライブラリとして表示し、それを使うUnityプロジェクトも並べて管理できます。ファイルは今の場所のままです。</p>
 
-あのパーカー、買ったのはBoothでしたか、それともGumroad?クリエイターはアップデートしましたか?ファイルはまだ手元にありますか?
-Hoardなら、タブを4つも開かずに答えが分かります。
+あのパーカー、どこかのドライブのどこかのフォルダーの、どこかのzipに入っているはず。バージョンはいくつ?どのアバター用?
+Hoardなら、フォルダーを5つも開かずに答えが分かります。
 
 > **このページとHoardの日本語訳は、AIの助けを借りて作りました。** 不自然な表現や誤りがあるかもしれません。見つけたら[翻訳の修正](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=translation.yml)で教えてください。
 >
 > このページは英語版の[README](README.md)の翻訳です。内容が異なる場合は英語版が正しい情報です。Hoardのアプリ自体も日本語で使えます(**設定 › 外観 › 言語**、または初回セットアップの最初の画面で選べます)。
 
-- **ライブラリ:** Booth、Gumroad、Payhip、itch.ioで持っているものを、検索・絞り込み・タグづけができる1つのページに。複数のストアで持っている商品も見つけます。(5.2.1から、HoardはJinxxyにアクセスしません。Jinxxyで手に入れたものはそのまま残り、新しい購入品は自分で追加します。[Jinxxy](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/ストア#jinxxy)を見てください。)
-- **ダウンロード:** `<ストア>/<クリエイター>/<商品>` の整ったフォルダーにローカルコピーを保存し、クリエイターがファイルを更新したら最新に保ちます(Payhipは一覧表示のみで、ダウンロードはしません。下記参照)。
-- **プロジェクト:** Creator CompanionやALCOMと同じ一覧の、自分のUnityプロジェクト。VRChatのテンプレートからライブラリの商品入りで作り、パッケージを更新し、バックアップし、Gitで履歴を残せます。
-- アプリもサインインもタグもひとつだけ。オフラインでも使えます。
+- **ローカル:** 今持っているフォルダーやファイルを追加します。Hoardは今の場所のまま一覧に載せます。Hoardにコピーを作らせることもできます。画像、作った人、メモをつけて、フォルダーにまとめられます。
+- **同期フォルダー:** 入れたものが、そのままHoardに入ります。コンピューターの右クリックメニューにも **Hoardに追加** が加わります。
+- **すぐ見つかる:** 名前、クリエイター、タグ、ファイル名で検索できます。`.unitypackage` や `.zip` は、展開せずに中身を見られます。
+- **プロジェクト:** Creator CompanionやALCOMと同じ一覧の、自分のUnityプロジェクト。パッケージ、バックアップ、Gitの履歴も管理できます。[Hoard for Unity](#hoard-in-unity)と[Hoard for Blender](#hoard-in-blender)で、どちらのエディターの中からもファイルを使えます。
+- **ストアは、使いたいときだけ:** Booth、Gumroad、Payhip、itch.ioで買ったものを一覧にし、ダウンロードして最新に保つこともできます。どこにもサインインしなくてもHoardは使えます。
+
+無料のオープンソースで、自分のコンピューターで動き、オフラインでも使えます。
 
 <p align="center">
 <picture>
-  <source srcset="site/img/library-light.webp" media="(prefers-color-scheme: light)">
-  <img src="site/img/library-dark.webp" width="49%" alt="Hoardのライブラリ:複数のストアの商品が画像タイルで並び、ストアのタブ、検索、種類ごとにまとまったタグがあります。">
-</picture>
-<picture>
-  <source srcset="site/img/downloads-details-light.webp" media="(prefers-color-scheme: light)">
-  <img src="site/img/downloads-details-dark.webp" width="49%" alt="Hoardのダウンロードページ:タイルの横に商品の詳細が開き、ストア、使っているUnityプロジェクト、フォルダーを開くボタンと編集用コピーを作るボタンがあります。">
-</picture>
-<picture>
-  <source srcset="site/img/project-details-light.webp" media="(prefers-color-scheme: light)">
-  <img src="site/img/project-details-dark.webp" width="49%" alt="Hoardのプロジェクト:Creator Companionの一覧にあるUnityプロジェクトと、その横にプロジェクトの詳細(サイズ、パッケージ、バックアップ、ブランチ)。">
-</picture>
-<picture>
-  <source srcset="site/img/project-git-light.webp" media="(prefers-color-scheme: light)">
-  <img src="site/img/project-git-dark.webp" width="49%" alt="プロジェクトのソース管理タブ:ブランチ、ステージする変更、コミットメッセージの欄、履歴、リモート。">
-</picture>
-<picture>
-  <source srcset="site/img/project-manage-light.webp" media="(prefers-color-scheme: light)">
-  <img src="site/img/project-manage-dark.webp" width="49%" alt="HoardでのUnityプロジェクトの管理:VRChatのパッケージと更新、選べるほかのバージョン、ライブラリから入れた商品とそれぞれが追加したフォルダー、Hoard for Unityが見つけたものがあります。">
-</picture>
-<picture>
-  <source srcset="site/img/inside-light.webp" media="(prefers-color-scheme: light)">
-  <img src="site/img/inside-dark.webp" width="49%" alt="Unityパッケージの中身を見る:フォルダーとファイルを、展開せずに表示します。">
-</picture>
-<picture>
-  <source srcset="site/img/sets-light.webp" media="(prefers-color-scheme: light)">
-  <img src="site/img/sets-dark.webp" width="49%" alt="セットのタブ:商品の画像を並べた大きなタイルのセットと、BoothとGumroadから読み込んだほしい物リスト。">
-</picture>
-<picture>
-  <source srcset="site/img/wishlist-light.webp" media="(prefers-color-scheme: light)">
-  <img src="site/img/wishlist-dark.webp" width="49%" alt="HoardでのBoothのほしい物リスト:各商品と価格、前より安くなった商品は前の価格に取り消し線がつき、購入リンクがあります。">
-</picture>
-<picture>
-  <source srcset="site/img/mix-light.webp" media="(prefers-color-scheme: light)">
-  <img src="site/img/mix-dark.webp" width="49%" alt="組み合わせ:衣装のタグからランダムに選んだアバターとコーディネート。それぞれに「残す」、「選び直す」と「セットにする」があります。">
+  <source srcset="site/img/local-folders-light.webp" media="(prefers-color-scheme: light)">
+  <img src="site/img/local-folders-dark.webp" width="99%" alt="Hoardのローカル:アバター、衣装、ワールドなど自分で作ったフォルダーが、中の商品の画像つきの大きなタイルで並び、その横にほかの商品がクリエイターの名前つきで並んでいます。">
 </picture>
 <picture>
   <source srcset="site/img/local-add-light.webp" media="(prefers-color-scheme: light)">
-  <img src="site/img/local-add-dark.webp" width="49%" alt="ローカルに追加する画面:フォルダーかファイル、名前、作った人と対象、そしてHoardにコピーするかその場所のまま一覧に入れるかの選択。">
+  <img src="site/img/local-add-dark.webp" width="49%" alt="自分のものを追加:フォルダーを選んだところ。中に何が見つかったかをHoardが伝え、ファイルを今の場所のままにするか、Hoardにコピーするかを選べます。">
+</picture>
+<picture>
+  <source srcset="site/img/inside-light.webp" media="(prefers-color-scheme: light)">
+  <img src="site/img/inside-dark.webp" width="49%" alt="Unityパッケージの中身を見る:展開せずに読み取ったフォルダーとファイル。">
+</picture>
+<picture>
+  <source srcset="site/img/library-light.webp" media="(prefers-color-scheme: light)">
+  <img src="site/img/library-dark.webp" width="49%" alt="Hoardのライブラリ:いくつものストアの商品が画像のタイルで並び、ストアのタブ、検索、種類ごとにまとまったタグがあります。">
+</picture>
+<picture>
+  <source srcset="site/img/downloads-details-light.webp" media="(prefers-color-scheme: light)">
+  <img src="site/img/downloads-details-dark.webp" width="49%" alt="タイルの横に開いた商品の詳細:ストア、使っているUnityプロジェクト、フォルダーを開くボタンと編集用コピーを作るボタン。">
+</picture>
+<picture>
+  <source srcset="site/img/project-manage-light.webp" media="(prefers-color-scheme: light)">
+  <img src="site/img/project-manage-dark.webp" width="49%" alt="HoardでUnityプロジェクトを管理:VRChatのパッケージとそのアップデート、ライブラリから入れた商品と、それぞれが追加したフォルダー。">
+</picture>
+<picture>
+  <source srcset="site/img/sets-light.webp" media="(prefers-color-scheme: light)">
+  <img src="site/img/sets-dark.webp" width="49%" alt="セットのタブ:商品の画像でできた大きなタイルのセットと、BoothとGumroadから読み込んだウィッシュリスト。">
 </picture>
 </p>
 
-<sub>ライブラリ、ダウンロードの商品の詳細、プロジェクトの詳細・ソース管理・パッケージ、中身を見る、セット、ほしい物リスト、組み合わせ、自分のものの追加の画面です。メンテナー自身のライブラリにある実際の商品を、クリエイターの画像とともに表示しています。<a href="https://hoard.furryup.link/credits.html">それぞれの作者と入手先</a>。素敵な作品をありがとうございます。</sub>
+<sub>ローカル、自分のものを追加、中身を見る、ライブラリ、商品の詳細、Unityプロジェクト、セット。写っているのはメンテナー自身のライブラリにある実際の商品で、画像はクリエイターのものです。<a href="https://hoard.furryup.link/credits.html">それぞれの作者と入手先</a>。作ってくださった皆さん、ありがとうございます。</sub>
 
-インストールからトラブル解決まで、すべてのガイドは**[wiki](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/ホーム)**にあります(日本語。[英語版](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki)もあります)。
+インストールから問題の解決まで、すべてのガイドは **[Wiki](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/ホーム)** にあります(日本語)。
 
 ---
 
@@ -84,7 +75,16 @@ Hoardなら、タブを4つも開かずに答えが分かります。
 - [インストール(Windows)](#install-windows)
 - [インストール(macOS・Linux)](#install-macos-linux)
 - [Hoardの使い方](#using-hoard)
+  - [今あるものを追加する](#add-yours)
+  - [同期フォルダーとHoardに追加](#sync-folder)
+  - [見つける](#find)
+  - [買ったものも入れる](#stores)
 - [UnityでHoardを使う](#hoard-in-unity)
+- [BlenderでHoardを使う](#hoard-in-blender)
+- [アセットマニフェスト](#asset-manifests)
+  - [マニフェストのあるものを追加する](#manifest-add)
+  - [マニフェストを作る](#manifest-make)
+  - [ブラウザー拡張機能](#extension)
 - [Jinxxy: 変更点とリストの戻し方](#jinxxy)
 - [バックアップ](#backups)
 - [Hoardがあなたを守るしくみ](#keeping-you-safe)
@@ -98,6 +98,10 @@ Hoardなら、タブを4つも開かずに答えが分かります。
 
 ---
 
+**まずはブラウザーで試す:** [Try Hoard](https://hoard.furryup.link/demo/)では、実際の商品のライブラリと見せかけのサインインで、Hoardそのものの画面を動かせます。そこでしたことは、ブラウザーの外へは出ません。
+
+このページは最新リリースについて書いています。**6.0ベータ** とあるものは、今は[6.0ベータ](https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases)だけにあります。
+
 <a id="install-windows"></a>
 **まずはブラウザーで試せます:** [Hoardを試す](https://hoard.furryup.link/demo/)では、本物の商品のライブラリーと仮のサインインで、Hoard自身の画面を動かせます(英語)。そこで何をしても、ブラウザーの外には出ません。
 
@@ -107,7 +111,7 @@ Hoard 5.1、またはbeta 6より前の5.2.0 betaを使っている場合、そ�
 
 1. [最新リリース](https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases/latest)から **`Hoard-<バージョン>-windows-setup.exe`** をダウンロードして実行します。自分のアカウントだけにインストールされ、管理者の確認は出ません。スタートメニューにHoardが追加されます。
 2. リリース直後はしばらく **「WindowsによってPCが保護されました」** と表示されることがあります。Hoardはコード署名されています(**詳細情報**を選ぶと、発行元としてHoardのメンテナーが表示されます)が、新しい発行元はまずMicrosoftの信頼を得る必要があります。[CODE_SIGNING.md](CODE_SIGNING.md)(英語)をご覧ください。**実行**を選んでください。ダウンロードがこのプロジェクトのGitHubビルドから来たものか確かめるには:`gh attestation verify Hoard-<バージョン>-windows-setup.exe -R Soloflighter1010/Hoard-Asset-Manager`
-3. スタートメニューから **Hoard** を開きます。専用のウィンドウで開きます。短いセットアップアシスタントが、言語、使いやすさ(文字の大きさ、ディスレクシア向けフォント、間隔、色、動き)、使うストア、各ストアへのサインイン、Payhipのショップ、ダウンロードの保存先を順番に案内します。**設定** の **Hoardをもう一度セットアップ** からいつでもやり直せます。ライブラリを読み込んだあとは、短いツアーがあなた自身のものを使ってほかにできることを紹介します(**設定** の **ツアーを見る** からいつでも)。
+3. スタートメニューから **Hoard** を開きます。専用のウィンドウで開きます。短いセットアップアシスタントが、言語、使いやすさ(文字の大きさ、ディスレクシア向けフォント、間隔、色、動き)、ファイルの保存先、使うストア(あれば)を順番に案内します。**設定** の **Hoardをもう一度セットアップ** からいつでもやり直せます。短いツアーがあなた自身のものを使ってほかにできることを紹介します(**設定** の **ツアーを見る** からいつでも)。
 
 **アップデート:** **設定** の **Hoardのアップデート** で **今すぐ確認** を選び、新しいバージョンへの **アップデート** を選びます。Hoardが閉じ、ウィンドウが新しいバージョンをダウンロードして、Hoard自身の鍵の署名があるときだけ残し、インストールしてHoardをもう一度開きます(**アップデートを自動で確認** で、新しいバージョンが出たときに知らせます)。新しいセットアップを自分で上書きで実行してもかまいません。設定、ライブラリ、サインイン、タグは `%LOCALAPPDATA%\Hoard` に、ダウンロードはダウンロードフォルダーにあります。インストール・アップデート・アンインストールで触れるのは、プログラム自身のファイルだけです。
 
@@ -128,20 +132,65 @@ HoardのウィンドウはMicrosoft Edge WebView2を使います(Windows 11に�
 <a id="using-hoard"></a>
 ## Hoardの使い方
 
-- **同期**(右上)は、使っている各ストアから持っているものを読み込み、新しいものをまとめてダウンロードします。進み具合が表示され、**停止** で安全に一時停止できます。
-- **ストア**(右上):専用のブラウザーウィンドウで、各ストアに一度だけサインインします。**更新** で購入したものを読み込みます。**ダウンロード** でそのストアの新しいものをすべてローカルに保存し、**新しいものをダウンロード** ですべてのストアをまとめて行います。
-- **ページを取り込む**(**ストア** 内)は、いつものブラウザーで保存したライブラリページ(Ctrl+S、「ウェブページ、単一ファイル」)を代わりに読み込みます。何件でも一度に選べ、フォルダーごとでも、ウィンドウにドロップしてもかまいません。ストアに更新をブロックされたときや、そこにサインインしたくないときに便利です。
-- **ライブラリ** には持っているものすべてが表示されます。商品を開くと、詳細の確認、タグづけ、ストアのページを開く、**ダウンロード** ができます。すでに持っているものには **ディスク上** と表示され、ダウンロードへのリンクと、画像に小さなダウンロードの印がつきます。左の **ダウンロード済み** と **未ダウンロード** でそれだけを表示できます。
-- **タスク** には、実行中のもの、順番待ちのもの、終わったものが進み具合とともに表示されます。ほかの作業中に何かを始めても、断られずに順番待ちに入ります。タスクから外すこともできます。
-- **タグ**、**ストア**、**設定** は、動かしたりサイズを変えたりできるウィンドウで開き、並べて開いておけます。設定は変えるとすぐに保存されます。
-- **ダウンロード** には、コンピューターにあるものがファイル、サイズ、フォルダーとともに表示されます。**新しいものをダウンロード** で新しいものや更新されたものを取得し、進み具合が表示されます。**停止** で安全に一時停止し、次回続きから再開します。**アップデートを確認**(**アップデート** 内)は、ダウンロードした後にクリエイターが追加・変更したものを、何もダウンロードせずに一覧にします。そのあと1つずつ **アップデート** するか、**すべてアップデート** します。**中身を見る**(商品のファイル一覧で `.unitypackage` や `.zip` の横)は、何も展開せずに、中のファイルをフォルダーごとに、Unityが保存しているプレビューとともに表示します。`.zip` なら、中の各Unityパッケージの中身も見られます。**必要なもの**(商品の詳細)には、そのパッケージが使っていて中に入っていないものが表示されます。lilToon、Poiyomi、Modular Avatarなどのシェーダーやツールと、ほかの商品(素体など)のファイルも使っているかどうかです。アップデートでファイルが置き換わると、古いものは残ります(**以前のバージョン**、**元に戻す** で戻せます)。**セット** で一緒に使う商品(素体、衣装、シェーダー)をまとめると、Hoard for Unityでまとめてインポートできます。
-- **バックアップ**(**設定** 内)は、設定、タグ、セット、選んだ内容、ライブラリの一覧(サインインやキーは入りません)を1つのファイルに保存し、保管や別のコンピューターへの引っ越しに使えます。そこから戻すこともできます。
-- **Payhip** は一覧表示のみで、ダウンロードはしません。Payhipで買ったものすべてを、各商品のダウンロードページとともに表示します。ファイルはPayhipでご自身でダウンロードしてください。Payhipは購入品を、購入したショップごとに1つのライブラリページで保管しています。いちばん簡単なのは、各ショップのライブラリページ(全ページ)を保存してまとめて取り込む方法です。まだ追加していないショップは、確認すると追加されます。または **設定** の **Payhipのショップ** にショップを追加して(アドレスは購入時のメールに載っています)更新してください。Payhipは自動操作のブラウザーを確認するため、確認を済ませられるウィンドウが開きます。
-- **itch.io** は、itch.io公式アプリと同じく、パスワードの代わりにAPIキーでサインインします(itch.ioのWebサイトは自動操作のブラウザーでのサインインを許可していません)。**ストア** のitch.ioの行で **APIキーを追加** を選ぶと、Hoardがキーの作り方を案内し、itch.ioで確認して、OSで保護して保存します。そのあと、itch.ioのライブラリにあるもの(購入したもの、バンドルや「価格は自由」のページで受け取ったもの)をすべて読み込んでダウンロードし、各ファイルをitch.ioのチェックサムと照合します。2.5.0より前にHoardを設定した場合は、先に **設定** でitch.ioをオンにしてください。ゲームのビルド(クリエイターがWindows、macOS、Linux、Android用としたファイル)は、**設定** でゲームのビルドのスキップをオフにしない限りスキップされるので、ゲームの入ったライブラリでもドライブがいっぱいになりません。
-- **保存したパスワードなしでサインインする:** Hoardのウィンドウは専用のブラウザーなので、いつものブラウザーに保存したパスワードは使えません。アシスタントが、Chrome、Edge、Firefox、Safari、パスワードマネージャーでパスワードを見つけてコピーする方法を案内します。ストアからサインインや確認のリンクがメールで届いたら、クリックせずにアシスタントに貼り付けると、Hoardのウィンドウで開きます。
-- **アーカイブ、削除済み、非表示**(左側):商品を開くか、**選択** で複数選んで、じゃまな古い商品を **アーカイブ**(Gumroadでアーカイブした購入品もここから始まります)、関係ないものを **削除**(更新してもライブラリに戻りません。**削除済み** から完全に削除できます)、またはPINで守って **非表示** にできます。非表示のものは、そのブラウザーでロックを解除するまで、ダウンロードも含めどこにも表示されません。これはプライバシー用の目隠しで、暗号化ではありません。ディスク上のファイルは普通のファイルのままです。PINを決めると、Hoardが6つの復元ワードを一度だけ表示します。書き留めておいてください。非表示のものを失わずにPINをリセットするために必要です。
-- **設定** では、ダウンロードの保存先(選ばなければドキュメント内の `Hoard` フォルダー)、含めるストア、ストアのサインインに使うブラウザー(選ばなければMicrosoft Edge)、表示する言語を選べます。
-- **タグ** はどちらの画面でも同じように使えます。下の[タグ](#tags)をご覧ください。
+<a id="add-yours"></a>
+### 今あるものを追加する
+
+1. 上のバーの **ローカル** を開き、**自分のものを追加** を選びます。
+2. フォルダーかファイルを選ぶか、Hoardのウィンドウにドロップします(フォルダーのドロップは **6.0ベータ**)。
+3. それが何かを選びます。ひとつの商品か、中のフォルダーごとに別の商品か。クリエイターごとのフォルダーに商品を入れているなら、クリエイターの名前もそこから取ります。
+4. ファイルを今の場所のままにするか、Hoardにコピーを作らせるかを選びます。今の場所のままなら、Hoardは読むだけです。フォルダーの中を動かしたり、名前を変えたり、書き換えたりすることはありません。
+
+商品には、中の画像か自分で選んだ画像がタイルにつきます。**編集...** で名前、作った人、メモ、ストアのページを変えられます。いくつか選んで右クリックすると、ローカルの **フォルダー**(アバターごとなど)にまとめられます。
+
+追加したフォルダーの中を変えると、数分後には自動で反映されます(**6.0ベータ**。それより前は、詳細の **再スキャン** を選びます)。
+
+ほかのツールから移る場合は、**設定** から[KonoAsset](https://github.com/siloneco/KonoAsset)や[BB's Library Manager](https://github.com/BunBnnuy/BBLM)にあるものを、タグや画像ごと取り込めます。Hoardはそのフォルダーを読むだけです。
+
+<a id="sync-folder"></a>
+### 同期フォルダーとHoardに追加
+
+同期フォルダーは、Hoardが見ているフォルダーです。入れたものは自動でローカルに追加されます。フォルダーは今の場所のまま一覧に載り、ファイルはコピーされます。
+
+- **作る:** ローカルの **同期フォルダーを設定** を選ぶか(**6.0ベータ**)、**設定** の **ローカルの同期フォルダー** でフォルダーを選びます。Hoardは動いている間、数分おきに中を見ます。ローカルの **同期フォルダーを更新** で、すぐに見に行きます(**6.0ベータ**)。
+- **Hoardに追加:** 同期フォルダーがあれば、コンピューターのどのファイルやフォルダーも、右クリックして **Hoardに追加** を選べます。Windows 11では **その他のオプションを確認**、Macでは **クイックアクション** の中にあります。LinuxではGNOMEのファイル(**スクリプト** の中)、Dolphin、Nemoで使えます。設定でオフにできます。
+
+詳しくはWikiの[自分のパッケージ](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/自分のパッケージ)をご覧ください。
+
+<a id="find"></a>
+### 見つける
+
+- **検索** は、名前、クリエイター、タグ、商品の中のファイル名で探せます。左側の絞り込みは組み合わせられます。
+- **中身を見る** は、`.unitypackage` や `.zip` の中身を、展開せずにフォルダーごとに、Unityが保存しているプレビューつきで表示します。
+- **必要なもの** には、商品のパッケージが使っていて中に入っていないものが出ます。lilToon、Poiyomi、Modular Avatarなどのシェーダーやツール、素体などほかの商品のファイルです。
+- **[タグ](#tags)** は自分で作れます。商品名からのおすすめもあります。
+- **セット** は、アバター、衣装、シェーダーなど一緒に使うものをまとめます。Hoard for Unityでまとめてインポートでき、中身と買える場所が分かる短いリンクで共有もできます。
+- **ディスク容量** は、場所を取っているものと、2つ持っているものを見せます。
+- **アーカイブ**、**削除**、**非表示** で、じゃまなものを片づけられます。**非表示** はPINで守りますが、プライバシー用の目隠しで、暗号化ではありません。PINを決めると、Hoardが6つの復元ワードを一度だけ表示します。忘れたPINをリセットするのに必要なので、書き留めておいてください。
+
+詳しくはWikiの[ライブラリ](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/ライブラリ)、[ダウンロード](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/ダウンロード)、[セット](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/セット)、[プロジェクト](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/プロジェクト)をご覧ください。
+
+<a id="stores"></a>
+### 買ったものも入れる
+
+ここは、使いたい場合だけで大丈夫です。Booth、Gumroad、Payhip、itch.ioで買っているなら、**ライブラリ** に購入品を一覧にし、`<ストア>/<クリエイター>/<商品>` の整ったフォルダーにコピーを保存できます。
+
+1. **ストア** を開き、使っているストアそれぞれに、専用のブラウザーウィンドウで一度だけサインインします。
+2. **同期** を選びます。持っているものを読み込んでから、新しいものをダウンロードします。**停止** で安全に一時停止できます。
+3. **アップデートを確認** は、ダウンロードした後にクリエイターが変えたものを一覧にし、**アップデート** で取得します。置き換えたファイルは **以前のバージョン** に残ります。
+
+| ストア | Hoardがすること |
+|---|---|
+| **Booth**、**Gumroad** | 持っているものを一覧にし、ダウンロードし、アップデートを知らせます |
+| **itch.io** | 同じです。パスワードの代わりにAPIキーを使います。**ストア** の **APIキーを追加** が作り方を案内します |
+| **Payhip** | 持っているものを、各商品のダウンロードページつきで一覧にします。ファイルはPayhipでご自身でダウンロードしてください |
+| **Jinxxy** | 5.2.1からは何もしません。Jinxxyが許可していないためです。いつものブラウザーでダウンロードして、[ローカルに追加](#add-yours)してください |
+
+- **サインインしたくない場合は**、いつものブラウザーでライブラリページを保存(Ctrl+S、「ウェブページ、単一ファイル」)して、Hoardにドロップするか、**ストア** の **ページを取り込む** を使ってください。
+- **保存したパスワード** は、Hoard専用のブラウザーウィンドウにはありません。サインインのアシスタントが、Chrome、Edge、Firefox、Safari、パスワードマネージャーでの見つけ方を案内します。
+
+詳しくはWikiの[ストア](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/ストア)をご覧ください。
+
+そのほかは **設定** にあります。ファイルの保存先、テーマ、文字の大きさ、ディスレクシア向けフォント、言語(English、日本語、한국어)などです。すべての機能はコマンドラインからも使えます(スクリプトやデスクトップのないコンピューター向け): [docs/COMMAND-LINE.md](docs/COMMAND-LINE.md)(英語)
 
 <a id="hoard-in-unity"></a>
 ## UnityでHoardを使う
@@ -150,7 +199,76 @@ HoardのウィンドウはMicrosoft Edge WebView2を使います(Windows 11に�
 
 VRChat Creator Companionで追加するには、[HoardのWebサイト](https://hoard.furryup.link/#unity)を開いて **Add to VCC** を選ぶか、**Settings › Packages › Add Repository** を開いて `https://hoard.furryup.link/index.json` を貼り付けます。そのあと、プロジェクトに **Hoard** を追加します。VCCを使わない場合は、[Releases](https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases?q=unity-v&expanded=true)ページのリリース(「Hoard for Unity ...」、タグ `unity-v...`)から `.unitypackage` をインポートしてください。詳しくは[Packages/soloflighter.hoard/README.md](Packages/soloflighter.hoard/README.md)(英語)をご覧ください。
 
-スクリプトやデスクトップのないコンピューター向けに、すべての機能はコマンドラインからも使えます:[docs/COMMAND-LINE.md](docs/COMMAND-LINE.md)(英語)
+スクリプトやデスクトップのないコンピューター向けに、<a id="hoard-in-blender"></a>
+## BlenderでHoardを使う
+
+**Hoard for Blender** は、Blender 4.0以降のアドオンです。3Dビューのサイドバー(**N**)の **Hoard** タブに、ダウンロードしたものが画像つきで並びます。商品を選ぶと、`.zip` や `.unitypackage` の中も含めて、モデル、`.blend` ファイル、画像が表示され、**インポート** でそれだけ、またはチェックを入れたモデルをまとめて取り出せます。Unityパッケージのモデルは、Unityのマテリアルが使うテクスチャつきで入ります。
+
+[HoardのWebサイト](https://hoard.furryup.link/#blender)で **Get Hoard for Blender** を選び、`.zip` をBlenderにドラッグしてください。使い方とアップデートのしかたは[Hoard for Blenderの使い方](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/Hoard-for-Blenderの使い方)にあります。
+
+<a id="asset-manifests"></a>
+## アセットマニフェスト
+
+アセットマニフェストは、クリエイターが販売するフォルダーやzipのいちばん上に入れる、`asset-manifest.json` という小さなファイルです。商品の名前、作った人、バージョン、対応アバター、必要なものが書いてあります。Hoardがそれを読むので、誰も手で入力しなくて済みます。ほかのツールも同じファイルを読めます。形式は公開されています: [docs/ASSET-MANIFEST.md](docs/ASSET-MANIFEST.md)(英語)
+
+<a id="manifest-add"></a>
+### マニフェストのあるものを追加する
+
+Hoardがアセットマニフェストを読むのは **6.0ベータ** からです。
+
+1. **ローカル** で **自分のものを追加** を選び、商品のフォルダーかzipを選びます(ウィンドウにドロップしても、同期フォルダーに入れてもかまいません)。
+2. 名前、作った人、画像、タグ、ストアのページへのリンクが、マニフェストから入ります。自分で入力したものがあれば、そちらが優先されます。
+3. 詳細に **Hoard ready** と表示され、バージョン、必要なもの、そのうち持っているものが分かります。
+
+まちがいのあるマニフェストは使われず、商品はいつもどおり追加されます。どこがまちがっているかは `hoard-server manifest <フォルダーかzip>` で分かります。Hoardはファイルを自分のコンピューターで読むだけで、中のリンクを開くことはありません。
+
+<a id="manifest-make"></a>
+### マニフェストを作る
+
+販売するもの、配布するもののために:
+
+- **Webサイトで:** [マニフェストメーカー](https://hoard.furryup.link/manifest.html)(英語)。フォルダーかzipを選び、内容を書いて、ファイルを保存します。ブラウザーの中で動き、何もアップロードしません。見本の商品から始めることもできます。
+- **Hoardで**(**6.0ベータ**):**メニュー** の **アセットマニフェストを作る…**。フォルダーにそのまま保存します。
+- **商品のページから:** [ブラウザー拡張機能](#extension)。
+- **手で:** これをコピーして、自分の商品に合わせて書き換えます。
+
+```json
+{
+  "schema_version": 1,
+  "asset_id": "example-creator.cyberpunk-jacket",
+  "name": "Cyberpunk Jacket",
+  "creator": "Example Creator",
+  "version": "2.4.0",
+  "category": "Clothing",
+  "compatible_avatars": ["Novabeast", "Rexouium"],
+  "store_links": {"booth": "https://booth.pm/en/items/1234567"},
+  "dependencies": ["Poiyomi Toon Shader"],
+  "thumbnail": "preview.png",
+  "files": ["CyberpunkJacket.unitypackage"]
+}
+```
+
+`asset-manifest.json` をフォルダーやzipのいちばん上、中に書いたファイルと同じ場所に置いて、いつもどおり販売してください。チェックが通ると、Webサイトのメーカーで商品ページ用の **Hoard Ready** バッジを受け取れます。
+
+<a id="extension"></a>
+### ブラウザー拡張機能
+
+クリエイター向けです。商品のページからマニフェストを作り始めるので、ページに書いてあることを入力し直さなくて済みます。Booth、Gumroad、Payhip、itch.ioの商品ページを開いて、ツールバーのHoardのボタンを押すと、横にガイドが開きます。商品名、作った人、リンクが入っていて、ページにバージョンがあればそれも入ります。ファイルを選び、確認して、保存します。日本語で使えます。
+
+読むのは、ボタンを押したそのページだけです。どこにも何も送りません。Chromeウェブストアにも、Firefoxのアドオンサイトにもないので、自分で追加します。
+
+**Chrome、Edge、Brave、Opera、Vivaldi**
+
+1. [Chrome用をダウンロード](https://hoard.furryup.link/extension/hoard-asset-manifest-chrome.zip)して、消さずに置いておくフォルダーに展開します。
+2. `chrome://extensions`(Edgeでは `edge://extensions`)を開き、**デベロッパー モード** をオンにします。
+3. **パッケージ化されていない拡張機能を読み込む** を選び、そのフォルダーを選びます。
+4. ツールバーのパズルの形のメニューから、**Hoard アセットマニフェスト** を固定します。
+
+**Firefox**(128以降)
+
+1. [Firefox用をダウンロード](https://hoard.furryup.link/extension/hoard-asset-manifest-firefox.zip)します。zipのままにしておきます。
+2. `about:debugging#/runtime/this-firefox` を開きます。
+3. **一時的なアドオンを読み込む…** を選び、zipを選びます。Firefoxを閉じるまで使えます。
 
 <a id="jinxxy"></a>
 ## Jinxxy: 変更点とリストの戻し方
@@ -207,6 +325,7 @@ Hoardは[MITライセンス](LICENSE)のフリーソフトウェアで、「現�
 - **家庭内ネットワークには入りません。** 商品の画像はインターネット上からだけ取得し、ルーターやNAS、ほかの機器からは取得しません。
 
 **あなたのファイル**
+- **今の場所のまま一覧に載せたものは、そのままです。** Hoardは読むだけです。フォルダーの中を動かしたり、名前を変えたり、書き込んだりすることはありません。
 - **ダウンロードはダウンロードフォルダーの中にだけ保存されます。** ストアが送ってきたものも、Hoardの記録に書き込まれたものも、ほかの場所にファイルを保存させることはできません。
 - **ファイル名で別のものになりすますことはできません。** プログラムの名前を画像のように見せかける隠し文字(実際の名前が `Hoodie…exe` のファイルを `Hoodie…jpg` と見せるもの)は取り除かれます。
 - **ストアのボタンは本物のストアにだけ向かいます。** **Boothで開く** ボタンはbooth.pmしか開けないので、偽のサインインページにすり替えられることはありません。
@@ -237,7 +356,7 @@ Hoardは[MITライセンス](LICENSE)のフリーソフトウェアで、「現�
 <a id="sign-ins"></a>
 ## サインイン情報
 
-各ストアには、Hoard専用のブラウザーウィンドウ(いつものブラウザーではありません)で一度だけサインインします。ライブラリとダウンロードで共有するので、サインインは一度で済みます。ストアごとに1つのフォルダーで、ここに保存されます:
+ストアを使わなければ、サインイン情報はありません。使うストアには、Hoard専用のブラウザーウィンドウ(いつものブラウザーではありません)で一度だけサインインします。ライブラリとダウンロードで共有するので、サインインは一度で済みます。ストアごとに1つのフォルダーで、ここに保存されます:
 
 | Windows | macOS | Linux |
 |---|---|---|

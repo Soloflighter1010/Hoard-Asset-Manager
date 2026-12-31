@@ -34,6 +34,7 @@ on:
             "wiki/**", "scripts/build_site_docs.py", "scripts/site_chrome.py",   # (the docs, and every page's bar)
             "scripts/build_press_kit.py",   # (the press kit's download)
             "scripts/example_product.py", "examples/**",   # (the asset manifest's example product, a download)
+            "scripts/build_extension.py", "extension/**",   # (the asset manifest's browser extension, a download)
             "scripts/build_vcc_page.py", "Packages/soloflighter.hoard/package.json",   # (the listing's page)
             "scripts/build_blender.py",     # (Hoard for Blender's listing)
             "scripts/version_assets.py",    # (each page's links to the stylesheets and scripts, with their version)
@@ -243,6 +244,14 @@ jobs:
         run: |
           python3 scripts/example_product.py "${{ env.listPublishDirectory }}/examples"
           test -s "${{ env.listPublishDirectory }}/examples/hoard-mascot-sticker.zip"
+
+      # The asset manifest's browser extension (manifest.html's downloads), for Chrome and the browsers made from it, and
+      # for Firefox: this commit's, with the maker's own rules in it.
+      - name: Build the browser extension
+        run: |
+          python3 scripts/build_extension.py --site "${{ env.listPublishDirectory }}"
+          test -s "${{ env.listPublishDirectory }}/extension/hoard-asset-manifest-chrome.zip"
+          test -s "${{ env.listPublishDirectory }}/extension/hoard-asset-manifest-firefox.zip"
 
       # The press kit's download (press.html): the logos, the screenshots and the page's words, zipped.
       - name: Build the press kit
