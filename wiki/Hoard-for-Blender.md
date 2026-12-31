@@ -29,7 +29,8 @@ In the 3D View, open the sidebar (press **N**) and choose the **Hoard** tab.
   where Unity has it, with its Unity materials and its shape keys as they're set. Its outfits are on the avatar's own
   bones, so posing the avatar moves its clothes too. See [Prefabs](#prefabs).
 - **Pose it by its hands, feet and tail** (0.9.0). Give an avatar controls, move a hand, a foot or the tip of its tail, and the rest of it
-  follows. Its body turns by bones that join up, from hips to head (0.12.0). See [Pose controls](#pose-controls).
+  follows. Its body turns by bones that join up, from hips to head (0.12.0), and its back bends by its chest (0.13.0). See
+  [Pose controls](#pose-controls).
 - **Fire, sparks, smoke and rain** (0.10.0). A prefab's or a scene's particle systems come in too, as Blender's own (0.12.0), and play with
   the timeline. Show and hide them in Hoard's tab. See [Particles](#particles).
 - **A whole scene** (0.8.0). Import a Unity **scene**, and every model and prefab in it comes in where the scene has it, lit as it was
@@ -196,7 +197,7 @@ and each one made from such a prefab. Outfits and props are under **Prefabs**. I
   map, metal, roughness, glow and matcaps (0.7.0). Each matcap is in a frame with its name in the Shader Editor. Outlines, glitter and other
   effects stay in Unity.
 - **Constraints** (0.7.0), VRChat's and Unity's own, become Blender's on the same bones and parts. What they follow is in a hidden bone collection,
-  **Constraints**. One Blender has no match for isn't set, and Hoard says how many there were. Untick **With its constraints** to leave them
+  **Constraints**. A bone that's held, such as a twist bone, can still be posed by hand, on top (0.13.0). One Blender has no match for isn't set, and Hoard says how many there were. Untick **With its constraints** to leave them
   all out.
 - **Shape keys stay in range** (0.7.0). One that's set further than Unity shows it is kept at the most Unity shows. Untick **Keep shape keys in range** to have it
   as far as it's set.
@@ -220,6 +221,8 @@ hides what it does in VRChat, and sets the same shape keys, so the body under a 
 - A radial puppet in its menu is a slider, with buttons for 0 to 100. Its menu's toggles work out together, as in VRChat.
 - A two-axis puppet is a slider for each way it moves. Toggles can swap a part's material, or leave out tiles of a Poiyomi or lilToon
   material's UV map.
+- They also resize, move and turn bones and parts, and change a material's colours, glow, matcaps and transparency (0.13.0). Your own pose
+  and your own changes to a material are kept. What can't be shown in Blender is counted below them.
 
 ### Pose controls
 
@@ -231,8 +234,8 @@ move them.
   tip, and the tail bends to it.
 - **FK:** you turn each of its own bones yourself, as without controls. Each arm, leg and tail has a button for each, and keeps
   the pose it's in when you change it. The slider beside them can be keyframed, and is part of the way between.
-- **The body** (0.12.0) gets yellow bones that join up from the hips to the head, to turn, and to move by the hips. Turn **Body** off to use
-  the avatar's own bones there.
+- **The body** (0.12.0) gets yellow bones that join up from the hips to the head, to turn, and to move by the hips. Move the ring at its
+  chest (0.13.0), and its back bends. Turn **Body** off to use the avatar's own bones there.
 - **The avatar's own bones stay as they are:** their names, and what its meshes are on. The bones that are added aren't sent to Unity.
 - **Remove Controls** takes all of it away, and the avatar keeps its pose.
 

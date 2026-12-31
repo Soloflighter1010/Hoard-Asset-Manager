@@ -3,6 +3,9 @@
 Unity's put a part where its sources are, whatever it's in; it stands as they left it when the prefab was saved. So each source gets a
 bone of its own standing just where the held part does now (or an empty, for a source that's no bone), and the held one copies that:
 nothing moves as it comes in, and from then on it goes as it does in Unity. Those bones are in a bone collection that's hidden.
+
+A bone isn't held itself, or nothing you did to it by hand would show (a twist bone's, say): one beside it is, in the same bone, and it's
+moved on as that one is from where it was.
 """
 from __future__ import annotations
 
@@ -15,6 +18,7 @@ from .shared import constraints
 
 HELPERS = "Constraints"          # the bone collection of what the held ones copy
 HELPER = "hoard_helper"          # on each of those bones: it isn't the avatar's, so it isn't sent to Unity with it (sending.py)
+HOLDS = "Held"                   # what the constraints on a bone that's held are called, that have it go on as the one beside it does
 APART = 1e-3                     # moved by more than this as it's set, it isn't what Unity has: it's switched off
 AXES = {"x": 0, "y": 2, "z": 1}  # Blender's ways, in something turned as Unity has it: which of Unity's each is
 
@@ -28,6 +32,8 @@ class Holder:
         self.new: dict = {}              # {an armature: the bones to add to it}
         self.names: dict = {}            # {an armature: names taken in it}
         self.fresh: dict = {}            # {something added: (where it rests in its armature, where it is in the scene)}
+        self.beside_it: dict = {}        # {a bone that's held: the one beside it that's held instead}
+        self.ways: dict = {}             # {the same: what its constraints do to it: "moves", "turns", "sizes"}
         self.set, self.left = 0, 0
 
     # ------------------------------------------------------------------ what's what
@@ -121,6 +127,16 @@ class Holder:
         inside = self.helper(space, turn(c.node), name + " (held)")
         return inside, space, turn(c.node), self.helper(inside, stands, name + " (as held)")
 
+    def instead(self, owner, stands: Matrix):
+        """What a constraint on this is set on: itself, or for a bone, one beside it that stands as it does."""
+        ob, name = owner
+        if not name:
+            return owner
+        if owner not in self.beside_it:
+            above = ob.data.bones[name].parent
+            self.beside_it[owner] = self.helper((ob, above.name if above else ""), stands, name + " (held)")
+        return self.beside_it[owner]
+
     # ------------------------------------------------------------------ setting them
 
     def run(self, found: list) -> None:
@@ -159,7 +175,8 @@ class Holder:
                 if copy:
                     steps.append((c, on, space, targets, 1.0 - c.how_much))
                     space, targets = None, [(copy, 1.0)]
-                owners.append((owner, stands, (c, owner, space, targets, 1.0 - sum(share for _, share in targets))))
+                self.ways.setdefault(owner, set()).update(way for way in ("moves", "turns", "sizes") if any(getattr(c, way)))
+                owners.append((owner, stands, (c, self.instead(owner, stands), space, targets, 1.0 - sum(share for _, share in targets))))
         for armature, bones in self.new.items():
             grow(self.context, armature, bones)
             gather(armature, {HELPERS: [name for name, *_ in bones]})
@@ -171,6 +188,8 @@ class Holder:
         for step in steps:
             self.copies(*step)
         made = [(owner, stands, self.copies(*step)) for owner, stands, step in owners]
+        for owner, held in self.beside_it.items():
+            self.goes_as(owner, held, self.ways[owner])
         self.context.view_layer.update()
         self.fresh.clear()
         for owner, stands, added in made:   # (one that isn't as it was, because Unity hadn't settled it or it goes round in a ring)
@@ -199,6 +218,26 @@ class Holder:
             self.within(made, space)
         elif self.body:
             made.owner_space = made.target_space = "POSE"
+
+    @staticmethod
+    def goes_as(owner, held, ways) -> None:
+        """Have a bone move on, turn on and grow as the one beside it that's held does from where it was, on top of how it's posed. Each by itself:
+        how far it goes has nothing to do with how it's turned, or how big it is."""
+        (ob, name), (_, beside) = owner, held
+        bone, other = ob.data.bones[name], ob.data.bones[beside]
+        other.use_inherit_rotation, other.inherit_scale, other.use_local_location = bone.use_inherit_rotation, bone.inherit_scale, bone.use_local_location
+        for way, kind, called in (("moves", "COPY_LOCATION", "place"), ("turns", "COPY_ROTATION", "turn"), ("sizes", "COPY_SCALE", "size")):
+            if way not in ways:
+                continue
+            made = ob.pose.bones[name].constraints.new(kind)
+            made.name, made.target, made.subtarget = f"{HOLDS} ({called})", ob, beside
+            made.owner_space = made.target_space = "LOCAL"
+            if way == "turns":
+                made.mix_mode = "AFTER"
+            else:
+                made.use_offset = True
+            if way == "moves":   # (the one beside it rests turned as this one stands, not as it rests)
+                made.target_space = "LOCAL_OWNER_ORIENT"
 
     @staticmethod
     def tracks(holder, target) -> None:

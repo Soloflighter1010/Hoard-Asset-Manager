@@ -1,12 +1,13 @@
 """Controls to pose an avatar: move a hand or a foot, and its arm or leg follows (IK), or turn each of its own bones (FK); and turn its body
-from joint to joint, hips to head. A tail's tip can be moved as a hand can.
+from joint to joint, hips to head, or move its chest, and its back bends. A tail's tip can be moved as a hand can.
 
 Everything the avatar has stays as it is: its bones, their names, and what its meshes are on. For each arm and leg, two bones that don't show go
 exactly from joint to joint and are bent by Blender's IK; the avatar's own only turn as those do, whichever way they point themselves. How far
 they do is IK on the hand's or the foot's control, so it can be keyframed. Turning a limb from one to the other keeps the pose it's in.
 An avatar's own hips, spine, chest, neck and head often end short of each other, or point another way (Unity has no use for where a bone ends).
 Their controls are one chain that's joined at every joint, with a line from it to each shoulder and leg; the avatar's own turn as those do, how
-far is Follow on the hips', and they're hidden while they do.
+far is Follow on the hips', and they're hidden while they do. A ring at the chest bends as many bones that don't show, from the hips up, and the
+back's controls take that bend before how you've turned them: so both work at once, and there's nothing to choose.
 A tail has as many bones that don't show as it has of its own, joint to joint, and one control at its tip, which goes where what it's on does.
 The bones added are marked as Hoard's, so they aren't sent to Unity (sending.py), and Remove takes all of it away.
 """
@@ -22,7 +23,7 @@ from mathutils import Matrix, Quaternion, Vector
 
 from .animated import curves
 from .assembling import free_name, gather, grow, undone
-from .constraining import HELPER
+from .constraining import HELPER, HOLDS
 from .contents import LONGEST_NAME
 from .shared import dressing
 
@@ -36,6 +37,7 @@ FOLLOW = "Follow"                # on the hips' control: 0 to 1, how far the bod
 HID = "hoard_hid"                # on what a bone of the body turns as: that bone was hidden for its control
 FRONT = "front"                  # in what's KEPT: whether its bones showed in front of its meshes before
 MARK = "Hoard IK"                # what each constraint is called
+BENDS = "Bent by the chest"      # and those of the back's controls, that take what the ring at the chest does
 CONTROLS, WORKINGS = "Pose Controls", "Pose Controls (workings)"   # their bone collections
 LEFT, RIGHT, MIDDLE = (1.0, 0.45, 0.25), (0.25, 0.75, 1.0), (1.0, 0.8, 0.2)   # (seen on a dark view and on a light one)
 # Each limb: Unity's names for its bones, what its controls are called (never what an avatar's own bone would be), and its colour
@@ -48,6 +50,8 @@ TRUNK = ("Hips", "Spine", "Chest", "UpperChest", "Neck", "Head")   # each is in 
 # What the body's controls are called, and their colour
 TORSO = {"Hips": ("Hips FK", MIDDLE), "Spine": ("Spine FK", MIDDLE), "Chest": ("Chest FK", MIDDLE), "UpperChest": ("Upper chest FK", MIDDLE),
          "Neck": ("Neck FK", MIDDLE), "Head": ("Head FK", MIDDLE), "LeftShoulder": ("Shoulder FK.L", LEFT), "RightShoulder": ("Shoulder FK.R", RIGHT)}
+BACK = ("Spine", "Chest", "UpperChest")   # those the ring at the chest bends
+REACH = "Chest IK"               # what that ring is called
 TAIL = "Tail"                    # whose its bones are; a second tail's are "Tail 2"
 TIP = "Tail IK"                  # what the control at its tip is called
 A_TAIL = re.compile(r"tail(?!or)|しっぽ|尻尾|尾巴|尾|꼬리", re.I)
@@ -225,14 +229,15 @@ def kept(rig) -> dict[str, dict]:
 
 def body(rig) -> dict:
     """The body's controls, as kept() has a limb's: hold (the hips', that has Follow), and {one of TORSO: (its control, what its own bone turns
-    as, that bone)} as parts, for those that have all three, and lines. Nothing when it has none."""
+    as, that bone)} as parts, for those that have all three, lines, and reach (the ring at its chest, or None). Nothing when it has none."""
     found, own = _added(rig) if KEPT in rig else ({}, {})
     k, parts = found.get(BODY, {}), {}
     for part in TORSO:
         control, as_it = k.get(part), k.get(f"as {part}")
         if control and own.get(as_it):
             parts[part] = control, as_it, own[as_it]
-    return {"hold": parts["Hips"][0], "parts": parts, "lines": [bone for part, bone in k.items() if part.startswith("line")]} if "Hips" in parts else {}
+    lines = [bone for part, bone in k.items() if part.startswith("line")]
+    return {"hold": parts["Hips"][0], "parts": parts, "lines": lines, "reach": k.get("reach")} if "Hips" in parts else {}
 
 
 def tails(rig) -> dict[str, dict]:
@@ -249,8 +254,14 @@ def tails(rig) -> dict[str, dict]:
 
 
 def lacking(rig) -> bool:
-    """Has it controls, but not those for its body or its tail? (It was given them before Hoard for Blender 0.12.)"""
-    return KEPT in rig and bool(not body(rig) and body_of(rig) or not tails(rig) and tails_of(rig))
+    """Has it controls, but not those for its body or its tail (it was given them before Hoard for Blender 0.12), or its chest (0.13)?"""
+    return KEPT in rig and bool(not body(rig) and body_of(rig) or not tails(rig) and tails_of(rig) or _unbent(rig))
+
+
+def _unbent(rig) -> bool:
+    """Has its body controls, and a back, but no ring at its chest to bend it by?"""
+    k = body(rig)
+    return bool(k) and not k["reach"] and any(part in k["parts"] for part in BACK)
 
 
 def _added(rig) -> tuple[dict, dict]:
@@ -330,7 +341,8 @@ def add(context, rig) -> int:
     every, whole, theirs = limbs_of(rig), {} if body(rig) else body_of(rig), tails_of(rig)
     limbs = {limb: bones for limb, bones in every.items() if limb not in kept(rig)}
     behind = {TAIL + (f" {n}" if n > 1 else ""): bones for n, (_, bones) in enumerate(theirs, 1)} if not tails(rig) else {}
-    if not limbs and not whole and not behind:
+    unbent = _unbent(rig)
+    if not limbs and not whole and not behind and not unbent:
         return 0
     if rig.data.users > 1:   # (another avatar has the same: its own are left alone)
         rig.data = rig.data.copy()
@@ -375,7 +387,7 @@ def add(context, rig) -> int:
     behind = {whose: _behind(rig, bones, forward, fresh, new, joined) for whose, bones in behind.items()}
     sets[CONTROLS] += [k["hold"] for k in behind.values()]
     sets[WORKINGS] += [bone for k in behind.values() for bone in (*k["bend"], *k["as"])]
-    if not made and not parts and not behind:
+    if not made and not parts and not behind and not unbent:
         return 0
     grow(context, rig, new, joined)
     gather(rig, sets)
@@ -398,9 +410,11 @@ def add(context, rig) -> int:
     if parts:
         _set_body(rig, parts, lines)
         rig.show_in_front = True   # (they're inside it)
+    if _unbent(rig):
+        _set_reach(context, rig, forward)
     rig.update_tag()
     context.view_layer.update()
-    return len(made) + bool(parts) + len(behind)
+    return len(made) + bool(parts or unbent) + len(behind)
 
 
 def _behind(rig, bones: list, forward: Vector, fresh, new: list, joined: set) -> dict:
@@ -480,6 +494,49 @@ def _chain(rig, whole: dict, limbs: dict, tails: list, forward: Vector, fresh, n
             lines.append(fresh(called))
             new.append((lines[-1], parts[held][0], _rigid(rests @ _frame(begins, along, out)), (rests.to_3x3() @ along).length, False))
     return parts, joined, lines
+
+
+def _set_reach(context, rig, forward: Vector) -> None:
+    """Give a body that has controls the ring at its chest, that bends its back: as many bones as its back's controls, resting as they do."""
+    k, bones, taken = body(rig), rig.data.bones, {b.name for b in rig.data.bones}
+    back = [part for part in BACK if part in k["parts"]]
+    controls, names = [k["parts"][part][0] for part in back], []
+    for name in (*(f"{REACH} (bend {n + 1})" for n in range(len(back))), REACH):
+        names.append(free_name(taken, name, LONGEST_NAME))
+        taken.add(names[-1])
+    *bend, hold = names
+    top = bones[controls[-1]]
+    tall = max((bones[k["parts"][next(part for part in reversed(TRUNK) if part in k["parts"])][0]].head_local - bones[k["hold"]].head_local).length, top.length)
+    way = top.matrix_local.to_3x3() @ Vector((0, 1, 0))
+    new = [(bone, inside, bones[control].matrix_local.copy(), bones[control].length, False) for bone, inside, control in zip(bend, (k["hold"], *bend), controls)]
+    new.append((hold, k["hold"], _frame(top.tail_local.copy(), way, forward if forward.cross(way).length > 0.1 else way.orthogonal()), 0.1 * tall, False))
+    grow(context, rig, new, {bone for bone, control in zip(bend[1:], controls[1:]) if bones[control].use_connect})
+    gather(rig, {CONTROLS: [hold], WORKINGS: bend})
+    rig.data.collections[WORKINGS].is_visible = False
+    for name, part in ((hold, "reach"), *zip(bend, (f"bend {part}" for part in back))):
+        bone = rig.data.bones[name]
+        bone[HELPER], bone[PART] = True, f"{BODY}|{part}"
+    pose = rig.pose.bones
+    ring, those = pose[hold], [pose[name] for name in bend]
+    _begun(those, [Quaternion()] * len(those))
+    for bone in those:
+        bone.ik_stiffness_y = 0.99   # (it hardly twists: that's for its controls)
+    solve = those[-1].constraints.new("IK")
+    solve.name, solve.target, solve.subtarget, solve.chain_count, solve.use_stretch = MARK, rig, hold, len(those), False
+    for control, bone in zip(controls, bend):
+        bends = pose[control].constraints.new("COPY_ROTATION")
+        bends.name, bends.target, bends.subtarget, bends.mix_mode = BENDS, rig, bone, "BEFORE"
+        bends.owner_space = bends.target_space = "LOCAL"
+    ring.lock_rotation = ring.lock_scale = (True, True, True)
+    ring.lock_rotation_w = True
+    size = 0.32 * tall
+    ring.custom_shape, ring.use_custom_shape_bone_size, ring.custom_shape_scale_xyz = _shape("ring"), False, (size, size, size)
+    ring.custom_shape_rotation_euler = (radians(90), 0, 0)   # (flat round the body)
+    ring.custom_shape_transform, ring.custom_shape_translation = pose[controls[-1]], (0, top.length, 0)   # (seen where the chest is, however its back's turned)
+    _colour(ring, MIDDLE)
+    if hasattr(ring, "custom_shape_wire_width"):   # (Blender 4.2 and newer)
+        ring.custom_shape_wire_width = 3.0
+    _hide(rig, hold, follows(rig, k) <= 0.5)
 
 
 def _way_up(at: dict, trunk: list, forward: Vector) -> Vector:
@@ -612,7 +669,7 @@ def _begun(bend: list, turns: list) -> None:
     """What a tail is bent from: each of its bones turned so. A straight one a little, its middle up and back, so that Blender's IK can bend it."""
     ways = [bone.bone.matrix_local.to_quaternion() for bone in bend]
     joints = [((a.inverted() @ b) @ turn @ Vector((0, 1, 0))).angle(Vector((0, 1, 0)), 0.0) for a, b, turn in zip(ways, ways[1:], turns[1:])]
-    if max(joints) < CURL:
+    if max(joints, default=CURL) < CURL:   # (one alone has nothing to bend at)
         turns = [turn @ Quaternion((0, 0, 1), CURL if n else -CURL * (len(bend) - 1) / 2) for n, turn in enumerate(turns)]
     for bone, turn in zip(bend, turns):
         bone.rotation_quaternion = turn
@@ -718,10 +775,15 @@ def turn_body(context, rig, on: bool) -> None:
     rig.data.pose_position = "POSE"
     context.view_layer.update()
     k, pose = body(rig), rig.pose.bones
+    reach = [pose[k["reach"]]] if k["reach"] else []
     hold, controls, own = pose[k["hold"]], [pose[c] for c, *_ in k["parts"].values()], [pose[b] for *_, b in k["parts"].values()]
     moved = {bone.name for bone in (hold, own[0]) if not own[0].bone.use_connect}
-    keyed = _keyed(context, rig, (hold, f'["{FOLLOW}"]'), [(b, what) for b in (*controls, *own) for what in ((_way(b), "location") if b.name in moved else (_way(b),))])
+    keyed = _keyed(context, rig, (hold, f'["{FOLLOW}"]'), [*((b, "location") for b in reach), *((b, what) for b in (*controls, *own) for what in ((_way(b), "location") if b.name in moved else (_way(b),)))])
     stand = [b.matrix.copy() for b in own]
+    for ring in reach if on else ():   # (its controls are turned as its own bones are, and nothing's left for the ring to bend)
+        ring.location = (0, 0, 0)
+        if keyed:
+            ring.keyframe_insert("location")
     if on:   # (each control as its own bone is, seen from what that one turns as)
         rest = lambda name: rig.data.bones[name].matrix_local.to_quaternion()   # noqa: E731
         turned = [m.to_quaternion() @ rest(as_it).inverted() @ rest(control) for m, (control, as_it, _) in zip(stand, k["parts"].values())]
@@ -734,7 +796,7 @@ def turn_body(context, rig, on: bool) -> None:
     if not on:
         _turned(context, list(zip(own, stand)), keyed, moved)
     _at_once(context, rig, (hold, f'["{FOLLOW}"]'), keyed)
-    _show_body(rig, k["parts"], k["lines"], on)
+    _show_body(rig, k["parts"], k["lines"] + [ring.name for ring in reach], on)
 
 
 def _keyed(context, rig, switch: tuple, others: list) -> bool:
@@ -821,6 +883,13 @@ def _turned(context, stand: list, keyed: bool = False, moved=()) -> None:
         bone.scale = size
         if bone.name not in moved:
             bone.location = at
+        if any(c.name.startswith(HOLDS) and not c.mute for c in bone.constraints):   # (one an avatar's own constraint moves on from there)
+            context.view_layer.update()
+            turn, went = there.to_quaternion(), bone.matrix.copy()
+            bone.matrix = Matrix.LocRotScale(2 * there.translation - went.translation, turn @ went.to_quaternion().inverted() @ turn, there.to_scale())
+            bone.scale = size
+            if bone.name not in moved:
+                bone.location = at
         if keyed:
             for what in (_way(bone), "location")[:1 + (bone.name in moved)]:
                 bone.keyframe_insert(what)

@@ -356,22 +356,25 @@ class Maker:
         return m
 
     def see_through(self, m, tree, shader, main, look: dict) -> None:
-        """Its alpha, when that matters."""
-        if look["alpha"] == "SOLID":
+        """Its alpha, when that matters, and how much of it is left when a toggle has it vanish."""
+        left = look["left"]
+        if look["alpha"] == "SOLID" and left > 0.999:
             return
-        alpha, faded = main.outputs["Alpha"] if main else None, look["colour"][3]
+        alpha, faded = main.outputs["Alpha"] if main and look["alpha"] != "SOLID" else None, look["colour"][3] if look["alpha"] != "SOLID" else 1.0
         if alpha is None:
-            shader.inputs["Alpha"].default_value = faded
+            shader.inputs["Alpha"].default_value = faded * left
         else:
             if faded < 0.999:
                 alpha = self.maths(tree, "MULTIPLY", alpha, faded, -600, 60)
             if look["alpha"] == "CUT":
                 alpha = self.maths(tree, "GREATER_THAN", alpha, look["cutoff"], -400, 60)
+            if left < 0.999:
+                alpha = self.maths(tree, "MULTIPLY", alpha, left, -250, 60)
             tree.links.new(alpha, shader.inputs["Alpha"])
         if bpy.app.version >= (4, 2, 0):
             m.surface_render_method = "DITHERED"
         else:
-            m.blend_method = "CLIP" if look["alpha"] == "CUT" else "HASHED"
+            m.blend_method = "CLIP" if look["alpha"] == "CUT" and left > 0.999 else "HASHED"
             m.shadow_method = "HASHED"
 
     def surface(self, tree, shader, look: dict) -> None:
@@ -500,6 +503,15 @@ class Maker:
                 given.outputs[0].default_value = (*look["glow"], 1.0)
                 out = given.outputs[0]
             out = self.times(tree, out, mask.outputs["Color"], -400, -750)
+        if look["glow_hue"] > 1e-3:
+            if out is None:
+                given = _node(tree, "ShaderNodeRGB", -600, -900)
+                given.outputs[0].default_value = (*look["glow"], 1.0)
+                out = given.outputs[0]
+            shift = _node(tree, "ShaderNodeHueSaturation", -200, -750)
+            shift.inputs["Hue"].default_value = (0.5 + look["glow_hue"]) % 1.0
+            tree.links.new(out, shift.inputs["Color"])
+            out = shift.outputs["Color"]
         strength = shader.inputs["Emission Strength"]
         if look["glow_over"]:   # (added to what's seen through it, however see-through it is)
             end = next(n for n in tree.nodes if n.type == "OUTPUT_MATERIAL")
@@ -513,4 +525,4 @@ class Maker:
             tree.links.new(out, colour)
         else:
             colour.default_value = (*look["glow"], 1.0)
-        strength.default_value = min(look["strength"], 50.0)
+        strength.default_value = min(look["strength"], 50.0) * (look["left"] if look["glow_over"] else 1.0)   # (one that's vanished doesn't glow)

@@ -897,6 +897,9 @@ class HOARD_PT_toggles(_Tab, bpy.types.Panel):
                 continue
             op = col.operator("hoard.toggle", text=own, icon="CHECKBOX_HLT" if on else "CHECKBOX_DEHLT", depress=on, translate=False)
             op.prefab, op.toggle, op.on = prefab, toggle, not on
+        beyond = switching.beyond(str(holder.get(switching.HELD)))
+        if beyond:
+            _wrapped(layout, context, say("More in its VRChat menu that Hoard can't show in Blender: {}.").format(beyond), "INFO")
         if len(many) > MOST_TOGGLES:
             layout.label(text=say("and {} more").format(len(many) - MOST_TOGGLES), translate=False)
 
@@ -984,7 +987,7 @@ class HOARD_PT_posing(_Tab, bpy.types.Panel):
         layout.label(text=rig.name, icon="OUTLINER_OB_ARMATURE", translate=False)
         if posing.KEPT not in rig:
             layout.operator("hoard.add_controls", icon="CON_KINEMATIC")
-            _wrapped(layout, context, say("Move a hand, a foot or the tip of a tail, and the rest of it follows. Turn the body with bones that join up, from hips to head. The avatar's own bones stay as they are."))
+            _wrapped(layout, context, say("Move a hand, a foot, the chest or the tip of a tail, and the rest of it follows. Turn the body with bones that join up, from hips to head. The avatar's own bones stay as they are."))
             return
         names = {"Left arm": say("Left arm"), "Right arm": say("Right arm"), "Left leg": say("Left leg"), "Right leg": say("Right leg")}
         col, body = layout.column(align=True), posing.body(rig)

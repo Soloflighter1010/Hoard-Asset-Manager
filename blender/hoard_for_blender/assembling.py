@@ -109,11 +109,11 @@ class Kit:
 class Rig:
     """A skeleton in the scene: ob, nodes ({a bone: its node}), moves ({a bone: from a place in the armature at rest to where it
     is in the scene, posed}), world (the armature's own place), names of bones that were added (added), and base (where the
-    armature stood as it came in), and called (its name in Unity)."""
+    armature stood as it came in), called (its name in Unity), and after ({a bone: from its node's place to its own, which never changes})."""
 
     def __init__(self, ob, base: Matrix):
         self.called = ob.name
-        self.ob, self.base, self.nodes, self.moves, self.world, self.added, self.pose = ob, base, {}, {}, base.copy(), {}, {}
+        self.ob, self.base, self.nodes, self.moves, self.world, self.added, self.pose, self.after = ob, base, {}, {}, base.copy(), {}, {}, {}
 
 
 class Assembler:
@@ -137,6 +137,8 @@ class Assembler:
         self.plain: dict = {}
         self.rests: dict = {}
         self.made: dict = {}                 # {a node: its object}
+        self.after: dict = {}                # {a node whose object no bones bend: from that node's place to the object's, which never changes}
+        self.hangs: dict = {}                # {the same: (the Rig it's on, the bone of it)}
         self.rigs: list[Rig] = []
         self.left_out: list[str] = []
         self.unsettled: list[str] = []      # [the parts with points that couldn't be fitted on their own bones (settle())]
@@ -210,8 +212,11 @@ class Assembler:
 
     def moved(self, node, guid: str, name: str, mesh: bool = False, of: str = "") -> Matrix:
         """How far the node is from where the model has the one of this name, in Blender's space."""
-        by = self.prefab.sizes.get(guid, 1.0)
-        return turned(self.stands(node) @ Matrix.Scale(by, 4) @ undone(self.rest(guid, name, mesh, of)))
+        return TURN @ self.stands(node) @ self.within(guid, name, mesh, of)
+
+    def within(self, guid: str, name: str, mesh: bool = False, of: str = "") -> Matrix:
+        """From a node's own place, in Unity's space, to the model's as Blender brought it in: the same wherever that node is."""
+        return Matrix.Scale(self.prefab.sizes.get(guid, 1.0), 4) @ undone(self.rest(guid, name, mesh, of)) @ BACK
 
     # ------------------------------------------------------------------ skeletons
 
@@ -234,6 +239,7 @@ class Assembler:
             if node is not None:
                 rig.nodes[bone.name] = node
                 rig.moves[bone.name] = self.moved(node, guid, bone.name) @ base
+                rig.after[bone.name] = self.within(guid, bone.name) @ base @ bone.matrix_local
             else:
                 rig.moves[bone.name] = rig.moves[bone.parent.name] if bone.parent else rig.world
         ob.parent, ob.matrix_world = None, rig.world
@@ -392,7 +398,7 @@ class Assembler:
         self.begin()
         for node, cut in self.dressed.cut.items():
             if node in self.made:
-                self.trim(self.made[node], cut)
+                self.trim(self.made[node], cut, node in getattr(self.dressed.live, "tilings", ()))
         for ob in self.hidden:
             ob.hide_render = True
             ob.hide_set(True)
@@ -474,7 +480,8 @@ class Assembler:
 
     def stand_on(self, rig: Rig | None, node, ob, base: Matrix, kit, name: str) -> None:
         """A mesh with no bones of its own, where Unity has it: on the bone it's in, when it's in one."""
-        world = (self.moved(node, node.mesh[0], name, True) if kit is not None else turned(self.stands(node))) @ base
+        self.after[node] = (self.within(node.mesh[0], name, True) if kit is not None else BACK) @ base
+        world = TURN @ self.stands(node) @ self.after[node]
         for m in [m for m in ob.modifiers if m.type == "ARMATURE"]:
             ob.modifiers.remove(m)
         bone = self.dressed.bone(node) if rig is not None else None
@@ -498,6 +505,7 @@ class Assembler:
             ob.parent_type, ob.matrix_parent_inverse = "OBJECT", undone(rig.world)
             return
         ob.parent_type, ob.parent_bone = "BONE", called
+        self.hangs[node] = rig, called
         held = rig.ob.data.bones[called]
         ob.matrix_parent_inverse = undone(rig.world @ rig.pose[called] @ Matrix.Translation((0, held.length, 0)))
 
@@ -603,18 +611,18 @@ class Assembler:
         first = self.dressed.from_switches
         for node, name, value in self.dressed.keys[:first]:
             self.past.update(press(whose(node), name, value))
-        for switch in self.dressed.switches:   # (as they are with all its toggles off, to go back to)
-            for node, name, _ in switch.keys:
-                for ob in whose(node):
-                    key = shaping.find(ob, name)
-                    if key is not None:
-                        self.rested.setdefault((ob, name), shaping.weight(ob, key))
+        for node, name in (*((node, name) for switch in self.dressed.switches for node, name, _ in switch.keys), *self.dressed.watched):
+            for ob in whose(node):   # (as they are with all its toggles off, to go back to)
+                key = shaping.find(ob, name)
+                if key is not None:
+                    self.rested.setdefault((ob, name), shaping.weight(ob, key))
         for node, name, value in self.dressed.keys[first:]:
             self.past.update(press(whose(node), name, value))
 
-    def trim(self, ob, cut: list) -> None:
-        """Leave out the parts of a mesh its shader doesn't draw: a Mask, so they're there when you want them."""
-        if trimmed(ob, cut, first=True):
+    def trim(self, ob, cut: list, switched: bool = False) -> None:
+        """Leave out the parts of a mesh its shader doesn't draw: a Mask, so they're there when you want them. switched: its toggles can bring them
+        back, so it isn't hidden, though none of it is left."""
+        if trimmed(ob, cut, first=not switched) and not switched:
             self.hidden.add(ob)
 
     def follow(self) -> None:

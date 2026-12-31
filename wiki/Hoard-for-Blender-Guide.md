@@ -44,6 +44,14 @@ What's new is marked with the version it came in: **New in 0.11.0**, or **New in
 - [Troubleshooting](#troubleshooting)
 - [FAQ](#faq)
 
+## What's new in 0.13.0
+
+- **An avatar's whole menu.** Its toggles and sliders work out together, as in VRChat, and also resize, move and turn bones, and change a
+  material's colours, glow and transparency. See [Toggles](#toggles).
+- **Bend the back by the chest.** Move the ring at an avatar's chest, and its back bends from the hips up. See [The body](#the-body).
+- **Twist bones are yours to pose.** A bone that one of the avatar's constraints turns can be posed by hand too. See
+  [Constraints](#constraints).
+
 ## What's new in 0.12.0
 
 - **Pose controls that join up.** An avatar's body gets bones that go from joint to joint, from its hips to its head, with a line to each
@@ -466,9 +474,26 @@ and buttons of its own menu in VRChat, worked out from its animators, and those 
 
 A radial puppet in its menu is a slider, with buttons for 0, 25, 50, 75 and 100. The avatar's animators are kept with it, so the toggles
 and sliders of its menu work out together, as they do in VRChat: what one does can depend on another, and one that only does
-something with another on is listed too. A two-axis puppet is a slider for each way it moves, from -100 to 100. A toggle can also put
-another material on a part, or have a Poiyomi or lilToon material leave out tiles of its UV map, as a clothing toggle on one mesh does.
-Other settings of a material, face tracking, constraints and cameras stay as they are.
+something with another on is listed too. A two-axis puppet is a slider for each way it moves, from -100 to 100.
+
+### What toggles and sliders change
+
+**New in 0.13.0**, but for the first row:
+
+| They change | How it goes in Blender |
+|---|---|
+| What's shown, and shape keys | As in VRChat |
+| The size, place and turn of a bone or a part | On top of your own pose: turn a tail yourself, and a slider that moves it goes on from there. Clear the bone's pose, and it's as the slider has it from the next press |
+| A material's colours, glow, matcaps, transparency, and how far it's dissolved | The part gets a copy of its material, called "(toggled)", while it isn't as it began. Its own comes back as you've changed it. If you've put another material on the part yourself, it stays |
+| Which material a part has | The other one, made as the avatar came in |
+| Which tiles of its UV map a Poiyomi or lilToon material leaves out | By a **Mask** modifier, as a clothing toggle on one mesh does |
+
+- **Bones begin as the avatar's animators have them,** not as they lie in its model: a tail may already be up.
+- **A walking or sitting avatar's own bones** (arms, legs, spine, head) are only resized, as in VRChat its walking decides how they turn.
+- **More in its VRChat menu that Hoard can't show in Blender** counts the rest: sounds, effects that only a camera or a screen shows, or what
+  only switches a headset's face tracking on. The shape keys of face tracking are on the mesh, for you to set. An avatar whose animators are
+  too large to keep in your file has only the toggles that show, hide or set shape keys, and the others are counted here too.
+- Untick **With Unity's materials** in the [import settings](#import-settings), and toggles leave materials alone.
 
 ## Pose controls
 
@@ -479,6 +504,7 @@ these, and leaves you in Pose Mode:
 - **A small ball** behind each elbow, and in front of each knee. It's where the elbow or knee points.
 - **A ball** at the tip of its tail, if it has one (**new in 0.12.0**). Move it, and the tail bends to it.
 - **Bones that join up** from its hips to its head, and to its shoulders (**new in 0.12.0**). Turn them to turn the body.
+- **A ring at its chest** (**new in 0.13.0**). Move it, and the back bends.
 
 Orange is the avatar's left, blue its right, and yellow its middle. Adding them doesn't change the pose, except that an elbow or a knee
 that was bent slightly the wrong way goes to its usual side.
@@ -487,7 +513,7 @@ that was bent slightly the wrong way goes to its usual side.
 
 1. The ring at a hand: move it, and the arm follows.
 2. The ring at a foot, for the leg.
-3. The bones of the body: turn them to turn it.
+3. The bones of the body: turn them to turn it. The ring among them, at the chest, bends the back when you move it.
 4. Whether the body follows those.
 5. How much each limb follows its ring. An avatar with a tail has a row for it too.
 6. **IK** and **FK**, for each limb.
@@ -513,6 +539,9 @@ for where a bone ends. The yellow bones go exactly from joint to joint instead, 
 avatar's own turn as they do.
 
 - **Turn them** to turn the body. **Move the hips** to move all of it: the feet stay where they are, and so do the hands.
+- **Move the ring at the chest** (**new in 0.13.0**), and the back bends from the hips up. The head and shoulders go with it, and the hips stay
+  where they are. Both work together: turn the spine or the chest on top of it, whichever way it's bent. To straighten it, clear the ring's
+  place (**Alt+G**).
 - The avatar's own bones there are hidden meanwhile, as they'd be in the way. Its bones show in front of its meshes, as the controls are
   inside it.
 - **Body** has two buttons, **On** and **Off**. Off, the yellow bones are hidden and you turn the avatar's own. It keeps the pose it's in, and
@@ -535,10 +564,11 @@ avatar's own turn as they do.
 - **The avatar's own bones stay as they are:** their names, where they rest, and what its meshes are on. The added ones are in the bone
   collections **Pose Controls** and **Pose Controls (workings)**, which is hidden, and they aren't sent with [Send to Unity](#send-to-unity).
 - **Remove Controls** takes all of it away. The avatar keeps the pose it's in.
-- **Controls from before 0.12.0** go on as they are. **Add the Rest of Its Controls** adds the body's and the tail's.
+- **Controls from an earlier version** go on as they are. **Add the Rest of Its Controls** adds what's new since: the body's and the tail's
+  (0.12.0), and the ring at the chest (0.13.0).
 - It works on any armature whose body, arms or legs Hoard knows, not only a prefab's: by Unity's own settings for the avatar, or by the
   bones' names (**UpperArm_L**, **Left elbow**, **thigh.L** and the like). A limb it doesn't know has no controls.
-- Fingers and ears have none: turn their own bones.
+- Fingers, ears and twist bones have none: turn their own bones.
 
 ## Particles
 
@@ -625,6 +655,9 @@ parts: parent, position, rotation, scale, aim and look at.
 - Nothing moves as it comes in. From then on, it goes as it does in Unity.
 - What they follow is in a hidden bone collection called **Constraints**: a bone for each source, standing where the held part is
   now.
+- **You can still pose a bone that's held** (**new in 0.13.0**), such as a twist bone: turn, move or size it by hand, and that goes on top of
+  what its constraint does. The bone's own constraint is called **Held**: lower its **Influence** to have less of it. An avatar you imported
+  before 0.13.0 has to come in again for this.
 - One that Blender has no match for isn't set, and the message says how many there were.
 
 Untick **With its constraints** to leave them all out.
@@ -1056,8 +1089,8 @@ animations stay in Unity.
 
 ### Can I import a VRChat avatar's whole menu?
 
-Its menu's toggles, buttons, sliders and puppets, and its VRCFury toggles, are under [Toggles](#toggles). Those that only change a
-material's other settings, face tracking, constraints or cameras aren't listed yet.
+Its menu's toggles, buttons, sliders and puppets, and its VRCFury toggles, are under [Toggles](#toggles). Those that can't be
+shown in Blender aren't listed, and the panel says how many there are.
 
 ### Why can't I link a `.blend` file?
 

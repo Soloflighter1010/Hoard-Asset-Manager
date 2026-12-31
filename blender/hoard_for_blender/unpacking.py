@@ -310,6 +310,7 @@ def prefab(lib, product, item, held, folder: Path, tell, stop, pictures: bool = 
     theirs = dict.fromkeys(ref[0] for n in out.prefab.nodes if n.particles for ref in (n.materials or [])[:1] if ref[0])
     late = [i for i in package.pictures_of(out.used, theirs) if i not in package.where] if pictures else []
     lights = [package.items[g] for g in dict.fromkeys(out.baked.maps if out.baked else ()) if g in package.items]
+    lights += [package.items[g] for g in out.more if g in package.items] if pictures else []   # (and those its toggles need, as they change its materials)
     late += [i for i in lights if i.kind == contents.IMAGE and i not in package.where and i not in late]
     if late:
         package.where.update(contents.take_out(lib, product, late, folder / "b", lambda part: tell(0.8 + part * 0.2), stop))
@@ -341,10 +342,12 @@ def _put_together(item, package: Package, stop, baked: bool = False) -> Unpacked
     missing: dict[str, int] = {}
     for sort in [*made.missing.values(), *("a material" for g in used if g not in package.items and g not in made.parts and g != _DEFAULT)]:
         missing[sort] = missing.get(sort, 0) + 1
-    kept = getattr(dressed, "live", None)   # (the materials its menu's toggles put on: their pictures are needed too)
-    used += [ref[0] for slots in (kept.worn.values() if kept is not None else ()) for refs in slots.values() for ref in refs
-             if ref and ref[0] and ref[0] in package.items and ref[0] not in used]
-    return Unpacked(made, dressed, package, missing, used, rooms, lit)
+    kept = [d.live for d in (dressed, *(d for _, d in rooms)) if d.live is not None]   # (the materials its menu's toggles put on: their pictures are needed too)
+    used += [g for g in dict.fromkeys(ref[0] for k in kept for slots in k.worn.values() for refs in slots.values() for ref in refs if ref and ref[0])
+             if g in package.items and g not in used]
+    out = Unpacked(made, dressed, package, missing, used, rooms, lit)
+    out.more = list(dict.fromkeys(guid for k in kept for guid, _ in k.pictures))
+    return out
 
 
 _DEFAULT = "0000000000000000f000000000000000"   # Unity's own materials
